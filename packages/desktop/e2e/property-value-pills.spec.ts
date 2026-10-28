@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
-import { CLONE_ROW, gotoSection, launchWith, VALUE_PILLS, type Workspace } from './workspace.js'
+import { CLONE_ROW, gotoSection, launchWith, VALUE_PILLS, type Workspace, workspaceText } from './workspace.js'
 
 async function openDraft(page: Page) {
   await gotoSection(page, 'Library')
@@ -57,7 +57,7 @@ function focused(page: Page) {
 }
 
 function orgFile(ws: Workspace) {
-  return readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+  return workspaceText(ws.dir)
 }
 
 async function withDraft(fn: (page: Page, ws: Workspace) => Promise<void>) {

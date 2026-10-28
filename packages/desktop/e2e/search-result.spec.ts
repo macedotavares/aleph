@@ -8,7 +8,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
-import { gotoSection, launchWith, openFieldFromTray, type Workspace } from './workspace.js'
+import { gotoSection, launchWith, openFieldFromTray, type Workspace, workspaceText } from './workspace.js'
 
 const STAMP = '[2026-09-26 Sat 09:00]'
 const d = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -48,7 +48,7 @@ ${d('tv000000-0000-4000-a000-000000000030', ':KIND: fields\n')}***** [[ref:${PRO
 ${d('00000000-0000-0000-0000-000000000005')}*** project
 ${declaration[declared]}`
 
-const org = (ws: Workspace) => readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+const org = (ws: Workspace) => workspaceText(ws.dir)
 const launchDrawer = (ws: Workspace) => org(ws).split('*** Launch')[1]?.split(':END:')[0] ?? ''
 /** The Library's rows, as headings. */
 const libraryOf = (ws: Workspace) => (org(ws).split('** Library')[1] ?? '').split(/^\*\* /m)[0] ?? ''

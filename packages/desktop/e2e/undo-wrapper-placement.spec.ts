@@ -6,10 +6,10 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
-import { CLONE_ROW, gotoSection, launchWith, type Workspace } from './workspace.js'
+import { CLONE_ROW, gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
 
 const ANTONIO = 'a1000000-0000-4000-a000-0000000000c1'
-const org = (ws: Workspace) => readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+const org = (ws: Workspace) => workspaceText(ws.dir)
 
 test('Tab under a clone, then undo: the place is the node\'s own again', async () => {
   const ws = await launchWith(CLONE_ROW)

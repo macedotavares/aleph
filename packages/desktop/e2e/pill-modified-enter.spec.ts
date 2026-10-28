@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { CLONE_ROW, gotoSection, launchWith } from './workspace.js'
+import { CLONE_ROW, gotoSection, launchWith, workspaceText } from './workspace.js'
 import type { Page } from 'playwright'
 
 // The first António pill on Home, at rest and selected.
@@ -90,7 +90,7 @@ test('a space typed first beside a pill keeps one space between the link and the
     await page.mouse.click(box.x + box.width + 30, box.y + box.height / 2)
     await expect(pill).toHaveAttribute('data-slot', 'caretRight')
     await page.keyboard.type(' still here')
-    await expect.poll(() => readFileSync(join(ws.dir, 'workspace.org'), 'utf8')).toMatch(/\]\] still here\n/)
+    await expect.poll(() => workspaceText(ws.dir)).toMatch(/\]\] still here\n/)
   } finally {
     await ws.close()
   }

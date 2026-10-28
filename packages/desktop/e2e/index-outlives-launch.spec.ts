@@ -7,7 +7,7 @@ import { expect, test } from '@playwright/test'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import type { Page } from 'playwright'
-import { gotoSection, launchWith, type Workspace } from './workspace.js'
+import { gotoSection, launchWith, type Workspace, writeWorkspaceText } from './workspace.js'
 
 const STAMP = '[2026-09-30 Wed 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -20,7 +20,8 @@ ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** Only in the other workspace
 ${drawer('ac000000-0000-4000-a000-000000000002')}`
 
-const orgPath = (ws: Workspace) => join(ws.dir, 'workspace.org')
+/** Home's file, where its rows are level-1 headings (EA12a). */
+const orgPath = (ws: Workspace) => join(ws.dir, 'home.org')
 const rowText = (page: Page, text: string) =>
   page.locator('.outline-item-row .block-editor-input', { hasText: new RegExp(`^${text}$`) })
 
@@ -46,7 +47,7 @@ test('a relaunch opens the kept index, and takes an outside edit by heading', as
 
     // Emacs, or a git pull, while Aleph is closed.
     await ws.app.close()
-    writeFileSync(orgPath(ws), readFileSync(orgPath(ws), 'utf8').replace('*** Alpha', '*** Alpha, edited in Emacs'))
+    writeFileSync(orgPath(ws), readFileSync(orgPath(ws), 'utf8').replace('* Alpha', '* Alpha, edited in Emacs'))
     const again = await ws.relaunch()
     await gotoSection(again, 'Home')
     await expect(rowText(again, 'Alpha, edited in Emacs')).toHaveCount(1)
@@ -61,11 +62,11 @@ test('switching to another workspace and back happens in the window', async () =
   const ws = await launchWith(ORG)
   try {
     const { page, app } = ws
-    // The second workspace is a folder of its own (a second root .org would
-    // make the first one ambiguous).
+    // The second workspace is a folder of its own, inside the first, which
+    // its load leaves out.
     const other = join(ws.dir, 'other')
     mkdirSync(other)
-    writeFileSync(join(other, 'other.org'), OTHER, 'utf8')
+    writeWorkspaceText(other, OTHER)
     const configPath = join(ws.dir, 'userdata', 'config.json')
     const config = JSON.parse(readFileSync(configPath, 'utf8'))
     writeFileSync(configPath, JSON.stringify({ ...config, recentWorkspaces: [config.workspaceDir, other] }), 'utf8')

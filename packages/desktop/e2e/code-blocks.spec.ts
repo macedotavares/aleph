@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
-import { gotoSection, launchWith } from './workspace.js'
+import { gotoSection, launchWith, workspaceText } from './workspace.js'
 
 const STAMP = '[2026-10-06 Tue 09:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -38,7 +38,7 @@ const row = (page: Page, start: string) =>
 
 /** The workspace file without the drawers' own lines. */
 const file = (dir: string) =>
-  readFileSync(join(dir, 'workspace.org'), 'utf8')
+  workspaceText(dir)
     .split('\n')
     .filter((l) => !/^:(ID|CREATED|UPDATED|PROPERTIES|END):/.test(l))
     .join('\n')

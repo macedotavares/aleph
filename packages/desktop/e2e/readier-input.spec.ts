@@ -7,10 +7,10 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG } from './workspace.js'
+import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG, workspaceText } from './workspace.js'
 import type { Page } from 'playwright'
 
-const org = (dir: string) => readFileSync(join(dir, 'workspace.org'), 'utf8')
+const org = (dir: string) => workspaceText(dir)
 const focused = (page: Page) => page.locator('.outline-item-row .block-editor-input:focus')
 const rows = (page: Page) => page.locator('.outline-item-row[data-placement-id] .block-editor-input')
 

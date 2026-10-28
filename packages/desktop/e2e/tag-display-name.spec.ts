@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { gotoSection, launchWith, type Workspace } from './workspace.js'
+import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
 import type { Page } from 'playwright'
 
 const STAMP = '[2026-09-28 Mon 09:00]'
@@ -20,7 +20,7 @@ ${drawer('00000000-0000-0000-0000-000000000004')}*** recipe_book
 ${drawer('bb000000-0000-4000-a000-000000000009')}** Properties
 ${drawer('00000000-0000-0000-0000-000000000005')}`
 
-const org = (ws: Workspace) => readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+const org = (ws: Workspace) => workspaceText(ws.dir)
 
 async function gotoTagsRoot(page: Page) {
   await gotoSection(page, 'Tags')

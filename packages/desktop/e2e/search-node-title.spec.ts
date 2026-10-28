@@ -7,7 +7,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG } from './workspace.js'
+import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG, workspaceText } from './workspace.js'
 import type { Page } from 'playwright'
 
 async function placeholderOf(page: Page) {
@@ -51,7 +51,7 @@ test('"? " makes a search node whose title is typed straight in', async () => {
 
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
     await page.waitForTimeout(1500)
-    const org = readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+    const org = workspaceText(ws.dir)
     expect(org).toMatch(/\*\*\* Books to read\n:PROPERTIES:[\s\S]*?:KIND: search/)
     expect(org).not.toContain('Untitled')
   } finally {
@@ -71,7 +71,7 @@ test('a search node left untitled saves an empty headline and reloads with the p
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
     await page.waitForTimeout(1500)
 
-    const org = readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+    const org = workspaceText(ws.dir)
     expect(org).toMatch(/\*\*\* \n:PROPERTIES:[\s\S]*?:KIND: search/)
 
     const next = await ws.reopen()

@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { graphNode, waitForSettled } from './graph.js'
-import { gotoSection, launchWith, type Workspace } from './workspace.js'
+import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
 
 const STAMP = '[2026-10-06 Tue 09:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -27,7 +27,7 @@ ${drawer(DAY)}****** breakfast with Ana
 ${drawer('00000000-0000-0000-0000-000000000005')}*** when
 ${drawer(WHEN, definition)}`
 
-const readOrg = (ws: Workspace) => readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+const readOrg = (ws: Workspace) => workspaceText(ws.dir)
 
 async function openMeeting(ws: Workspace) {
   const { page } = ws

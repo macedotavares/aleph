@@ -9,7 +9,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { dayString, PHONE_CAPTURES_DIR, SNAPSHOT_FILE, type GraphSnapshot, type PhoneCapture } from '@aleph/shared'
-import { gotoSection, launchWith } from './workspace.js'
+import { gotoSection, launchWith, workspaceText } from './workspace.js'
 
 const STAMP = '[2026-10-20 Tue 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -49,7 +49,6 @@ function readSnapshot(workspace: string): GraphSnapshot | null {
 test('a capture put in captures/ shows under its day with no reload, and the snapshot holds it', async () => {
   const ws = await launchWith(ORG)
   const { page } = ws
-  const org = join(ws.dir, 'workspace.org')
   try {
     // The Calendar opens on today.
     await gotoSection(page, 'Calendar')
@@ -70,7 +69,7 @@ test('a capture put in captures/ shows under its day with no reload, and the sna
 
     // In the file with its own id, its tag and its box; then gone from the folder.
     await expect
-      .poll(() => readFileSync(org, 'utf8'))
+      .poll(() => workspaceText(ws.dir))
       .toMatch(new RegExp(`\\* TODO Captured on the phone {2}:idea:\\n:PROPERTIES:\\n:ID: ${CAPTURE}\\n:CREATED: \\[`))
     await expect.poll(() => existsSync(path)).toBe(false)
 

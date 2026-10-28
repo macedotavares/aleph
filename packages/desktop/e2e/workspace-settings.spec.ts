@@ -10,7 +10,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
-import { launchWith, ONE_PROPERTY_ONE_TAG } from './workspace.js'
+import { launchWith, ONE_PROPERTY_ONE_TAG, writeWorkspaceText } from './workspace.js'
 
 async function openWorkspacePage(page: Page): Promise<void> {
   await page.keyboard.press('Meta+,')
@@ -112,7 +112,7 @@ test('a folder opened with no settings starts from the open workspace’s, and e
     // A second workspace on the recent list, a folder of its own with no settings.
     const other = join(ws.dir, 'other')
     mkdirSync(other)
-    writeFileSync(join(other, 'other.org'), '', 'utf8')
+    writeWorkspaceText(other, '')
     const configPath = join(ws.dir, 'userdata', 'config.json')
     const config = JSON.parse(readFileSync(configPath, 'utf8')) as { workspaceDir: string }
     writeFileSync(configPath, JSON.stringify({ ...config, recentWorkspaces: [config.workspaceDir, other] }), 'utf8')

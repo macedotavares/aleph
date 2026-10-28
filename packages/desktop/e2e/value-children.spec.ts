@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { gotoSection, launchWith, type Workspace } from './workspace.js'
+import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
 
 const STAMP = '[2026-10-09 Fri 09:00]'
 const h = (lvl: number, title: string, id: string, extra = '') =>
@@ -30,7 +30,7 @@ const SOURCE =
   h(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
   h(3, 'resumo', RESUMO, ':TYPE: text\n:MULTI: false\n')
 
-const org = (ws: Workspace) => readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+const org = (ws: Workspace) => workspaceText(ws.dir)
 
 test("Shift+Enter on a value makes its child, which the file keeps under the value's heading", async () => {
   const ws = await launchWith(SOURCE)

@@ -13,7 +13,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG } from './workspace.js'
+import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG, workspaceText } from './workspace.js'
 import type { Page } from 'playwright'
 import { withoutPropertyDrawers } from '../test-support/org-text.js'
 
@@ -43,7 +43,7 @@ async function blurEditor(page: Page) {
 }
 
 function orgText(dir: string): string {
-  return readFileSync(join(dir, 'workspace.org'), 'utf8')
+  return workspaceText(dir)
 }
 
 test.describe('a new tag, given fields from its page', () => {

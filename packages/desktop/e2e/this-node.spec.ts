@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
-import { gotoSection, launchWith } from './workspace.js'
+import { gotoSection, launchWith, workspaceText } from './workspace.js'
 
 const OLD = '[2026-01-05 Mon 09:00]'
 const SEARCH = 'fd200000-0000-4000-a000-000000000099'
@@ -21,7 +21,7 @@ ${drawer(id(2))}**** About the sea
 ${drawer(id(3))}*** Elsewhere
 ${drawer(id(4))}`
 
-const org = (dir: string) => readFileSync(join(dir, 'workspace.org'), 'utf8')
+const org = (dir: string) => workspaceText(dir)
 
 /** The rows listed under the search node, by title. */
 async function results(page: Page): Promise<string[]> {

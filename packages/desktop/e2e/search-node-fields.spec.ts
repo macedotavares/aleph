@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
-import { gotoSection, launchWith, openFieldFromTray, type Workspace } from './workspace.js'
+import { gotoSection, launchWith, openFieldFromTray, type Workspace, workspaceText } from './workspace.js'
 
 const STAMP = '[2026-10-11 Sun 09:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -33,7 +33,7 @@ ${drawer('00000000-0000-0000-0000-000000000005')}*** subject
 ${drawer(SUBJECT, ':TYPE: text\n:MULTI: false\n')}*** owner
 ${drawer(OWNER, ':TYPE: text\n:MULTI: false\n')}`
 
-const org = (ws: Workspace) => readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+const org = (ws: Workspace) => workspaceText(ws.dir)
 const searchRow = (page: Page) => page.locator(`.outline-item-row[data-row-block-id="${SEARCH}"]`).first()
 
 /** Top edges, in order down the page, of the Properties, the setup and the first result. */

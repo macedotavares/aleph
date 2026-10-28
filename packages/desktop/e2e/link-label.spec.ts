@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { gotoSection, launchWith } from './workspace.js'
+import { gotoSection, launchWith, workspaceText } from './workspace.js'
 import type { Page } from 'playwright'
 
 const STAMP = '[2026-09-25 Thu 09:00]'
@@ -18,7 +18,7 @@ ${drawer('00000000-0000-0000-0000-000000000002')}*** Dune
 ${drawer(DUNE)}*** Read [[id:${DUNE}][Dune]] next
 `
 
-const org = (dir: string) => readFileSync(join(dir, 'workspace.org'), 'utf8')
+const org = (dir: string) => workspaceText(dir)
 
 const pill = (page: Page) => page.locator(`.block-editor-input .inline-link[data-link-id="${DUNE}"]`).first()
 

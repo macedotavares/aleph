@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { gotoSection, launchWith } from './workspace.js'
+import { gotoSection, launchWith, workspaceText } from './workspace.js'
 
 const STAMP = '[2026-10-06 Tue 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -20,7 +20,7 @@ ${drawer('cu000000-0000-4000-a000-000000000002')}*** last
 ${drawer('cu000000-0000-4000-a000-000000000003')}`
 
 const headings = (dir: string) =>
-  readFileSync(join(dir, 'workspace.org'), 'utf8').split('\n').filter((l) => l.startsWith('*** '))
+  workspaceText(dir).split('\n').filter((l) => l.startsWith('*** '))
 
 test('cutting text that holds a pill keeps the link, undoes, and pastes live', async () => {
   const ws = await launchWith(ORG)

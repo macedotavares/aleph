@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
-import { gotoSection, launchWith } from './workspace.js'
+import { gotoSection, launchWith, workspaceText } from './workspace.js'
 
 const STAMP = '[2026-10-18 Sun 10:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -18,7 +18,7 @@ ${drawer('tk000000-0000-4000-a000-000000000002')}** Tags
 ${drawer('00000000-0000-0000-0000-000000000004')}*** project
 ${drawer('tk000000-0000-4000-a000-0000000000a1')}`
 
-const fileText = (dir: string) => readFileSync(join(dir, 'workspace.org'), 'utf8')
+const fileText = (dir: string) => workspaceText(dir)
 const childrenRow = (page: Page) => page.locator('.settings-row').filter({ hasText: 'Children' }).first()
 const editor = (page: Page, text: string) => page.locator('.block-editor-input', { hasText: new RegExp(`^${text}$`) }).first()
 

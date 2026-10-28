@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { launchWith } from './workspace.js'
+import { launchWith, workspaceText } from './workspace.js'
 
 const STAMP = '[2026-10-06 Tue 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -55,7 +55,7 @@ test('on a month’s page a row dragged between two days stays in its day', asyn
     await expect(page.locator('.outliner-dnd-indicator.is-invalid')).toHaveCount(1)
     await page.mouse.up()
     await page.waitForTimeout(1500)
-    const text = readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+    const text = workspaceText(ws.dir)
     const tenth = text.indexOf(`***** ${day(10)}`)
     const twelfth = text.indexOf(`***** ${day(12)}`)
     const row = text.indexOf('****** tenth two')

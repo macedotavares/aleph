@@ -7,7 +7,7 @@
 import { expect, test } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG } from './workspace.js'
+import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG, workspaceText } from './workspace.js'
 import { withoutPropertyDrawers } from '../test-support/org-text.js'
 import type { ElectronApplication, Page } from 'playwright'
 
@@ -47,12 +47,12 @@ test('a pasted block of lines makes a row of each line, nested by its indentatio
     await ws.page.locator('.section-title').first().click()
     await ws.page.waitForTimeout(1500)
     const nested = '*** one\n**** two\n***** three\n'
-    expect(withoutPropertyDrawers(readFileSync(join(ws.dir, 'workspace.org'), 'utf8'))).toContain(nested)
+    expect(withoutPropertyDrawers(workspaceText(ws.dir))).toContain(nested)
     // A rebuilt index starts every row closed: the file keeps the nesting.
     const page = await ws.reopen()
     await gotoSection(page, 'Home')
     expect(await homeRows(page)).toContain('one')
-    expect(withoutPropertyDrawers(readFileSync(join(ws.dir, 'workspace.org'), 'utf8'))).toContain(nested)
+    expect(withoutPropertyDrawers(workspaceText(ws.dir))).toContain(nested)
   } finally {
     await ws.close()
   }

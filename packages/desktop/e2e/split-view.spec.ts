@@ -10,7 +10,7 @@ import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { dayHeading, monthHeading } from '@aleph/shared'
-import { gotoSection, launchWith } from './workspace.js'
+import { gotoSection, launchWith, workspaceText } from './workspace.js'
 
 const STAMP = '[2026-10-09 Fri 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -123,10 +123,10 @@ test('a row dragged from the page into the pane lands there, and only the pane u
     await page.mouse.up()
 
     // The row is Project's first child now, in the file and in the pane; once.
-    await expect.poll(() => readFileSync(join(ws.dir, 'workspace.org'), 'utf8')).toMatch(
+    await expect.poll(() => workspaceText(ws.dir)).toMatch(
       /\*\*\* Project\n(?:.*\n)*?\*\*\*\* Notes on \[\[id:[^\]]+\]\[Project\]\]\n(?:.*\n)*?\*\*\*\* A step\n/,
     )
-    expect(readFileSync(join(ws.dir, 'workspace.org'), 'utf8').match(/Notes on \[\[id:/g)).toHaveLength(1)
+    expect(workspaceText(ws.dir).match(/Notes on \[\[id:/g)).toHaveLength(1)
     await expect(side(page).locator('.block-editor-input', { hasText: /^Notes on/ }).first()).toBeVisible()
   } finally {
     await ws.close()
@@ -148,7 +148,7 @@ ${drawer('00000000-0000-0000-0000-000000000008')}${H(3, 'Source', 'w3d00000-0000
 ${drawer('00000000-0000-0000-0000-000000000003')}${H(3, String(today.getFullYear()), 'w3d00000-0000-4000-a000-0000000000a1')}${H(4, monthHeading(today.getFullYear(), today.getMonth() + 1), 'w3d00000-0000-4000-a000-0000000000a2')}${H(5, dayHeading(today.getFullYear(), today.getMonth() + 1, today.getDate()), DAY)}`
 
 const headings = (dir: string) =>
-  readFileSync(join(dir, 'workspace.org'), 'utf8').split('\n').filter((l) => /^\*+ (Source|Target|Existing|Empty|Item|\d{4}$|\d{4}-\d{2}-\d{2} \w+$)/.test(l)).join(' | ')
+  workspaceText(dir).split('\n').filter((l) => /^\*+ (Source|Target|Existing|Empty|Item|\d{4}$|\d{4}-\d{2}-\d{2} \w+$)/.test(l)).join(' | ')
 
 async function sourceToTheSide(page: Page) {
   await gotoSection(page, 'Home')

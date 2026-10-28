@@ -8,7 +8,7 @@ import { expect, test } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Page } from 'playwright'
-import { gotoSection, launchWith, type Workspace } from './workspace.js'
+import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
 
 const STAMP = '[2026-10-08 Thu 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:UPDATED: ${STAMP}\n:END:\n`
@@ -22,7 +22,7 @@ ${drawer(PROJECT)}**** Kickoff
 ${drawer(KICKOFF)}**** Budget
 ${drawer(BUDGET)}`
 
-const org = (ws: Workspace) => readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+const org = (ws: Workspace) => workspaceText(ws.dir)
 const row = (page: Page, text: string) => page.locator('.outline-item-row', { has: page.locator('.block-editor-input', { hasText: new RegExp(`^${text}$`) }) }).first()
 
 async function openProject(page: Page): Promise<void> {

@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { gotoSection, launchWith, type Workspace } from './workspace.js'
+import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
 
 const STAMP = '[2026-10-09 Fri 09:00]'
 const h = (lvl: number, title: string, id: string, extra = '') =>
@@ -45,7 +45,7 @@ const SOURCE =
   h(3, 'nota', NOTE, ':TYPE: text\n')
 
 const drawerOf = (ws: Workspace, blockId: string) => {
-  const text = readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+  const text = workspaceText(ws.dir)
   const at = text.indexOf(`:ID: ${blockId}`)
   return text.slice(at, text.indexOf(':END:', at))
 }

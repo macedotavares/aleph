@@ -18,7 +18,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
-import { gotoSection, launchWith, openFieldFromTray, UNDO_HOME as SOURCE, UNDO_IDS, type Workspace } from './workspace.js'
+import { gotoSection, launchWith, openFieldFromTray, UNDO_HOME as SOURCE, UNDO_IDS, type Workspace, workspaceText } from './workspace.js'
 
 const { RAFAEL } = UNDO_IDS
 
@@ -113,7 +113,7 @@ function parseOrg(text: string): Heading[] {
   return roots
 }
 
-const readOrg = (ws: Workspace) => readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+const readOrg = (ws: Workspace) => workspaceText(ws.dir)
 
 function allHeadings(roots: Heading[]): Heading[] {
   const out: Heading[] = []

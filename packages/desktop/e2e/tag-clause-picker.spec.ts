@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { gotoSection, launchWith } from './workspace.js'
+import { gotoSection, launchWith, workspaceText } from './workspace.js'
 import type { Page } from 'playwright'
 
 const STAMP = '[2026-10-06 Tue 09:00]'
@@ -81,7 +81,7 @@ test('the tag picker makes a tag it names, last in its list', async () => {
     await expect(page.locator('.search-clause-row').last().locator('.search-clause-chip')).toHaveText(['meeting notes'])
     // The tag is a block under Tags, and the clause names it in the query.
     await expect.poll(() => {
-      const text = readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+      const text = workspaceText(ws.dir)
       return /^\*\*\* meeting_notes$/mu.test(text) && /:QUERY: .*meeting_notes/u.test(text)
     }, { timeout: 5000 }).toBe(true)
     // The picker stays open with its query, the new tag picked in it; an

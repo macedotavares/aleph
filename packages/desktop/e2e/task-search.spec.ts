@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
-import { gotoSection, launchWith } from './workspace.js'
+import { gotoSection, launchWith, workspaceText } from './workspace.js'
 import { withoutPropertyDrawers } from '../test-support/org-text.js'
 
 const STAMP = '[2026-09-26 Sat 09:00]'
@@ -20,7 +20,7 @@ ${drawer(SEARCH, ':KIND: search\n')}*** Project
 *** TODO Water the plants
 `
 
-const org = (dir: string) => readFileSync(join(dir, 'workspace.org'), 'utf8')
+const org = (dir: string) => workspaceText(dir)
 
 async function openTasks(page: Page) {
   await gotoSection(page, 'Home')

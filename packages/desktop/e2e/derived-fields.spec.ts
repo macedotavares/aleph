@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
-import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG, openFieldFromTray, type Workspace } from './workspace.js'
+import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG, openFieldFromTray, type Workspace, workspaceText } from './workspace.js'
 
 const WHERE = 'a1000000-0000-4000-a000-0000000000c1'
 // #task binds status (filled on the one block) and where (empty: no row).
@@ -19,7 +19,7 @@ const TWO_FIELDS =
   ) +
   `*** where\n:PROPERTIES:\n:ID: ${WHERE}\n:CREATED: [2026-09-23 Wed 09:03]\n:TYPE: text\n:MULTI: false\n:END:\n`
 
-const org = (ws: Workspace) => readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+const org = (ws: Workspace) => workspaceText(ws.dir)
 
 const keys = (page: Page) => page.locator('.property-table-key .clone-pill')
 const tray = (page: Page) => page.locator('.property-tray .dashed-add-button')

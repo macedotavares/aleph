@@ -1,13 +1,15 @@
 // Launch the PACKAGED app against a disposable workspace.
 //
 // Never the real one: every test gets its own `--user-data-dir` and its own
-// `.org` file in a temp directory, so a test can create, delete and retype
+// workspace folder in a temp directory, its org files cut from the text the
+// spec gives (EA12a, `splitText`), so a test can create, delete and retype
 // whatever it likes. The packaged binary is used on purpose — it is the
 // artifact the user actually runs, native module and all.
 
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
+import { joinFolder, namedByLayout, splitText } from '@aleph/org'
 import { _electron as electron, type ElectronApplication, type Page } from 'playwright'
 
 // The one `pnpm package` builds, or `E2E_APP`: a build kept apart, so a
@@ -94,13 +96,12 @@ export interface Workspace {
  * screen again after each landing.
  */
 export async function launchWith(org: string, { checkChanges = true }: { checkChanges?: boolean } = {}): Promise<Workspace> {
-  // `dir` is the workspace folder (docs/plans/workspace-vault.md): its one
-  // root .org file, with the test's own user-data directory tucked inside.
+  // `dir` is the workspace folder (docs/plans/workspace-vault.md): its org
+  // files, with the test's own user-data directory tucked inside.
   const dir = mkdtempSync(join(tmpdir(), 'aleph-e2e-'))
   const userData = join(dir, 'userdata')
   mkdirSync(userData, { recursive: true })
-  const orgPath = join(dir, 'workspace.org')
-  writeFileSync(orgPath, org, 'utf8')
+  writeWorkspaceText(dir, org)
   writeFileSync(
     join(userData, 'config.json'),
     JSON.stringify({ workspaceDir: dir }),
@@ -552,3 +553,41 @@ ${undoDrawer(U_ROLE, ':TYPE: text\n:MULTI: false\n')}*** notes
 ${undoDrawer(U_NOTES, ':TYPE: text\n:MULTI: false\n')}`
 
 export const UNDO_IDS = { RAFAEL: U_RAFAEL, ROLE: U_ROLE, NOTES: U_NOTES, DESIGNER: U_DESIGNER }
+
+/** `text`, one text as the writer writes it whole, written into the workspace folder `dir` as its files. */
+export function writeWorkspaceText(dir: string, text: string): void {
+  for (const [path, file] of splitText(text)) {
+    mkdirSync(dirname(join(dir, path)), { recursive: true })
+    writeFileSync(join(dir, path), file, 'utf8')
+  }
+}
+
+/** The org files of the workspace folder `dir`, by their paths in it. */
+export function workspaceFiles(dir: string): Map<string, string> {
+  const out = new Map<string, string>()
+  for (const place of ['', 'calendar', 'library']) {
+    let names: string[]
+    try {
+      names = readdirSync(join(dir, place))
+    } catch {
+      continue
+    }
+    for (const name of names) {
+      const path = place === '' ? name : `${place}/${name}`
+      if (namedByLayout(path)) out.set(path, readFileSync(join(dir, path), 'utf8'))
+    }
+  }
+  return out
+}
+
+/** What a load of the workspace folder `dir` reads: its org files joined into one text. */
+export function workspaceText(dir: string): string {
+  return joinFolder(workspaceFiles(dir)).text
+}
+
+/** The path of the org file in `dir` that holds `id`'s heading, for an edit made outside Aleph. */
+export function fileHolding(dir: string, id: string): string {
+  const found = [...workspaceFiles(dir)].find(([, text]) => text.includes(`:ID: ${id}\n`))
+  if (found === undefined) throw new Error(`no org file in ${dir} holds ${id}`)
+  return join(dir, found[0])
+}

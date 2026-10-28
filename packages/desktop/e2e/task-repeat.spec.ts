@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { gotoSection, launchWith, type Workspace } from './workspace.js'
+import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
 
 const STAMP = '[2026-10-06 Tue 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -16,7 +16,7 @@ ${drawer('00000000-0000-0000-0000-000000000008')}*** TODO Weekly review
 SCHEDULED: <2026-10-02 Fri +1w>
 ${drawer('tr000000-0000-4000-a000-000000000001')}`
 
-const readOrg = (ws: Workspace) => readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+const readOrg = (ws: Workspace) => workspaceText(ws.dir)
 
 test('a repeating task moves its date on and stays to do; undo puts it back', async () => {
   const ws = await launchWith(SOURCE)

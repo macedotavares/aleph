@@ -70,7 +70,7 @@ const pause = (page: Page, ms: number) => page.waitForTimeout(ms)
 
 test('the gestures', async () => {
   const s = await openSession(label)
-  const t = findTargets(readFileSync(s.orgPath, 'utf8'))
+  const t = findTargets(s.text())
   console.log(`${s.run.blocks} blocks; page "${t.page.title}" (${t.page.rows} rows), day ${t.day.title} (${t.day.rows}), tag #${t.tag.name} (${t.tag.rows}), word "${t.word}"`)
   const failed: string[] = []
 
@@ -195,11 +195,12 @@ test('the gestures', async () => {
     // A gesture that saved is followed by its save's later work, `<gesture>, after` (harness.ts).
     // What comes from outside, and what runs with nothing pressed.
     await step('a live reload', async () => {
-      // The page's heading, a word longer: the line before its drawer.
-      const org = readFileSync(s.orgPath, 'utf8')
+      // The page's heading, a word longer: the line before its drawer, in its file.
+      const file = s.fileOf(t.page.id)
+      const org = readFileSync(file, 'utf8')
       const at = org.indexOf(`\n:PROPERTIES:\n:ID: ${t.page.id}`)
       if (at === -1) throw new Error('the page has no drawer to find it by')
-      writeFileSync(s.orgPath, `${org.slice(0, at)} edited${org.slice(at)}`)
+      writeFileSync(file, `${org.slice(0, at)} edited${org.slice(at)}`)
     }, { quiet: 6000, settle: true })
     await step('a phone capture filed', async () => {
       const folder = join(s.dir, 'captures')

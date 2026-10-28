@@ -10,7 +10,7 @@ import { expect, test } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Locator, Page } from 'playwright'
-import { gotoSection, launchWith } from './workspace.js'
+import { gotoSection, launchWith, workspaceText } from './workspace.js'
 
 const STAMP = '[2026-10-04 Sun 10:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:UPDATED: ${STAMP}\n${extra}:END:\n`
@@ -24,7 +24,7 @@ ${drawer('ab000000-0000-4000-a000-000000000c03')}** Library
 ${drawer('00000000-0000-0000-0000-000000000002')}`
 
 const headings = (dir: string) =>
-  readFileSync(join(dir, 'workspace.org'), 'utf8').split('\n').filter((l) => l.startsWith('*')).join('\n')
+  workspaceText(dir).split('\n').filter((l) => l.startsWith('*')).join('\n')
 
 async function caret(page: Page, editor: Locator, at: 'start' | 'end' | number) {
   await editor.click()

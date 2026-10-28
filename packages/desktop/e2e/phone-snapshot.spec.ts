@@ -11,7 +11,7 @@ import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { SNAPSHOT_FILE, type GraphSnapshot } from '@aleph/shared'
-import { gotoSection, launchWith } from './workspace.js'
+import { gotoSection, launchWith, workspaceText } from './workspace.js'
 
 const STAMP = '[2026-10-20 Tue 09:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -37,7 +37,7 @@ function readSnapshot(dir: string): GraphSnapshot | null {
   }
 }
 
-const orgText = (dir: string) => readFileSync(join(dir, 'workspace.org'), 'utf8')
+const orgText = (dir: string) => workspaceText(dir)
 const sha256 = (text: string) => createHash('sha256').update(text, 'utf8').digest('hex')
 const titles = (dir: string) => Object.values(readSnapshot(dir)?.nodes ?? {}).map(n => n.title)
 

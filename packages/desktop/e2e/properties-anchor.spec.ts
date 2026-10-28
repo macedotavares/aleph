@@ -11,7 +11,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG } from './workspace.js'
+import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG, workspaceText } from './workspace.js'
 import type { Locator, Page } from 'playwright'
 
 function row(page: Page, text: string) {
@@ -54,7 +54,7 @@ test.describe('a row added under Properties', () => {
       await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
       await page.waitForTimeout(1500)
 
-      const org = readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+      const org = workspaceText(ws.dir)
       expect(org).toMatch(/\*\*\* servings\n:PROPERTIES:\n:ID: [0-9a-f-]+\n:CREATED: [^\n]+\n:UPDATED: [^\n]+\n:TYPE: text\n/)
 
       // And it is still a property after the index is rebuilt from the file.

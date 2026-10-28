@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { gotoSection, launchWith } from './workspace.js'
+import { gotoSection, launchWith, workspaceText } from './workspace.js'
 
 const STAMP = '[2026-10-19 Mon 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -28,7 +28,7 @@ test('Link this turns a plain mention of the page into a link', async () => {
     await unlinked.locator('.disclosure-toggle, button').first().click()
     const row = unlinked.locator(`.outline-item-row[data-row-block-id="${ROW}"]`)
     await row.locator('.references-entry-link-button', { hasText: 'Link this' }).click()
-    await expect.poll(() => readFileSync(join(ws.dir, 'workspace.org'), 'utf8')).toContain(`Reunião com a [[id:${PAGE}][Lusomar]] sobre a loja online`)
+    await expect.poll(() => workspaceText(ws.dir)).toContain(`Reunião com a [[id:${PAGE}][Lusomar]] sobre a loja online`)
   } finally {
     await ws.close()
   }

@@ -7,7 +7,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { gotoSection, IDS, launchWith, ONE_PROPERTY_ONE_TAG, type Workspace } from './workspace.js'
+import { gotoSection, IDS, launchWith, ONE_PROPERTY_ONE_TAG, type Workspace, workspaceText } from './workspace.js'
 import type { Page } from 'playwright'
 
 const WITH_ROWS = ONE_PROPERTY_ONE_TAG.replace(
@@ -20,7 +20,7 @@ const REQUIRED = WITH_ROWS.replace(
   `:KIND: fields\n:REQUIRED: status\n:END:`,
 )
 
-const org = (ws: Workspace) => readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+const org = (ws: Workspace) => workspaceText(ws.dir)
 
 // Tagging by typing leaves the space before the tag in the text for now
 // (a separate TASKS.md bug), so a title may end in blanks.

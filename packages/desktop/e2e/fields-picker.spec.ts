@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG, type Workspace } from './workspace.js'
+import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG, type Workspace, workspaceText } from './workspace.js'
 import type { Page } from 'playwright'
 
 function row(page: Page, text: string) {
@@ -39,14 +39,14 @@ async function newRow(page: Page) {
 }
 
 function bindingNames(ws: Workspace): string[] {
-  const org = readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+  const org = workspaceText(ws.dir)
   const start = org.indexOf(':KIND: fields')
   const end = org.indexOf('** Properties', start)
   return [...org.slice(start, end).matchAll(/\[\[ref:[^\]]+\]\[([^\]]*)\]\]/g)].map(m => m[1]!)
 }
 
 function definitionCount(ws: Workspace): number {
-  return (readFileSync(join(ws.dir, 'workspace.org'), 'utf8').match(/^:TYPE: /gm) ?? []).length
+  return (workspaceText(ws.dir).match(/^:TYPE: /gm) ?? []).length
 }
 
 const entries = (page: Page) => page.locator('.field-candidate')

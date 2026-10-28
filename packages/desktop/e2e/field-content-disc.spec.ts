@@ -7,7 +7,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
-import { gotoSection, launchWith } from './workspace.js'
+import { gotoSection, launchWith, workspaceText } from './workspace.js'
 
 const S = '[2026-10-13 Tue 09:00]'
 const d = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${S}\n${extra}:END:\n`
@@ -91,7 +91,7 @@ test('a tag typed as #tag starts with its Fields, in the file too', async () => 
     await disc(page, 'brandnew').click()
     await expect(row(page, 'Fields')).toBeVisible()
     await expect
-      .poll(() => readFileSync(join(ws.dir, 'workspace.org'), 'utf8'))
+      .poll(() => workspaceText(ws.dir))
       .toMatch(/^(\*+) brandnew\n(?:.*\n)*?\1\* Fields\n:PROPERTIES:\n(?:.*\n)*?:KIND: fields\n/m)
   } finally {
     await ws.close()

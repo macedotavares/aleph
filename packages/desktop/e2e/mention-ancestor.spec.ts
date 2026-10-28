@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { gotoSection, launchWith } from './workspace.js'
+import { gotoSection, launchWith, workspaceText } from './workspace.js'
 
 const STAMP = '[2026-09-30 Wed 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -52,7 +52,7 @@ test('mentioning the parent a row sits under leaves a row with a link', async ()
     await expect(project.locator('.outline-item-children .pill-widget')).toHaveCount(0)
     await expect(project.locator('.outline-item-children .inline-link', { hasText: 'Projeto Aleph' })).toHaveCount(1)
     // And the file holds it as a block of its own, under the project.
-    const org = readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+    const org = workspaceText(ws.dir)
     expect(org).toMatch(new RegExp(`\\*\\*\\*\\* \\[\\[(id|ref):${PROJECT}\\]\\[Projeto Aleph\\]\\]\\n:PROPERTIES:`))
   } finally {
     await ws.close()

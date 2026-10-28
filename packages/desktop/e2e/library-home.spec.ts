@@ -11,7 +11,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
-import { gotoSection, launchWith, type Workspace } from './workspace.js'
+import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
 import { withoutPropertyDrawers } from '../test-support/org-text.js'
 
 const STAMP = '[2026-09-27 Sun 09:00]'
@@ -29,7 +29,7 @@ ${drawer(ALICE)}*** Leads Weekly
 ${drawer('00000000-0000-0000-0000-000000000004')}*** person
 `
 
-const org = (ws: Workspace) => readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+const org = (ws: Workspace) => workspaceText(ws.dir)
 const section = (text: string, from: string, to: string) => text.slice(text.indexOf(from), text.indexOf(to))
 
 /** A Home row by its text, as an editor or as a pill. */

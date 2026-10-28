@@ -9,7 +9,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { gotoSection, launchWith } from './workspace.js'
+import { gotoSection, launchWith, workspaceText } from './workspace.js'
 import type { Page } from 'playwright'
 
 const STAMP = '[2026-09-28 Mon 09:00]'
@@ -25,7 +25,7 @@ ${drawer('00000000-0000-0000-0000-000000000008')}*** Alpha
 *** Delta
 `
 
-const org = (dir: string) => readFileSync(join(dir, 'workspace.org'), 'utf8')
+const org = (dir: string) => workspaceText(dir)
 
 const text = (page: Page, start: string) =>
   page.locator('.block-editor-input', { hasText: new RegExp(`^${start}`) }).first()

@@ -9,7 +9,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { gotoSection, launchWith, type Workspace } from './workspace.js'
+import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
 
 const STAMP = '[2026-10-14 Tue 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -22,7 +22,7 @@ ${drawer('wl000000-0000-4000-a000-000000000001')}*** read the docs today
 ${drawer('wl000000-0000-4000-a000-000000000002')}*** bare [[https://y.org]] here
 ${drawer('wl000000-0000-4000-a000-000000000003')}`
 
-const readOrg = (ws: Workspace) => readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+const readOrg = (ws: Workspace) => workspaceText(ws.dir)
 const row = (page: Page, start: RegExp) => page.locator('.block-editor-input', { hasText: start }).first()
 const saved = async (ws: Workspace, text: string) => expect.poll(() => readOrg(ws), { timeout: 5000 }).toContain(text)
 

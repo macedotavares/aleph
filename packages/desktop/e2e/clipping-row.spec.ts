@@ -6,7 +6,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { gotoSection, launchWith } from './workspace.js'
+import { gotoSection, launchWith, workspaceText } from './workspace.js'
 import { pdfOf } from './pdf-fixture.js'
 
 const STAMP = '[2026-10-17 Sat 09:00]'
@@ -286,7 +286,7 @@ ${drawer('00000000-0000-0000-0000-000000000008')}*** Reading the paper
 ${drawer(PDF_ROW)}*** the passage that matters
 ${drawer(CLIP, ':KIND: quote\n:NOTER_PAGE: 2\n:NOTER_DOCUMENT: assets/paper.pdf\n')}`)
   const { page } = ws
-  const org = () => readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+  const org = () => workspaceText(ws.dir)
   try {
     await gotoSection(page, 'Home')
     const clipRow = page.locator('.outline-item-row.is-quote-block').first()
@@ -361,7 +361,7 @@ ${drawer('cr000000-0000-4000-a000-000000000013')}`)
     await expect(row).toBeFocused()
     await page.keyboard.press('Meta+Shift+Backspace')
     await expect(page.locator('.block-editor-input .file-chip')).toHaveCount(0)
-    const org = () => readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+    const org = () => workspaceText(ws.dir)
     await expect.poll(org).toMatch(/\n\*\* Library\n[\s\S]*\n\*\*\* \[\[file:assets\/paper\.pdf\]\[paper\.pdf\]\]\n[\s\S]*a passage under it/)
     await gotoSection(page, 'Library')
     await expect(page.locator('.file-chip', { hasText: 'paper.pdf' }).first()).toBeVisible()

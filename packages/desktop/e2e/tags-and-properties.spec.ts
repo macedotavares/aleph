@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
-import { gotoSection, IDS, launchWith, ONE_PROPERTY_ONE_TAG } from './workspace.js'
+import { gotoSection, IDS, launchWith, ONE_PROPERTY_ONE_TAG, workspaceText } from './workspace.js'
 
 const crumbs = (page: Page) => page.locator('.breadcrumb-bar .crumb')
 
@@ -74,7 +74,7 @@ const topRows = (page: Page) =>
 test('a sort on Tags and on Properties orders the section and lands on its drawer, the file keeping its order', async () => {
   const ws = await launchWith(SECTIONS)
   const { page } = ws
-  const org = () => readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+  const org = () => workspaceText(ws.dir)
   try {
     await gotoSection(page, 'Tags')
     await expect.poll(() => topRows(page)).toEqual(['zebra', 'apple'])

@@ -6,7 +6,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { gotoSection, launchWith } from './workspace.js'
+import { gotoSection, launchWith, workspaceText } from './workspace.js'
 import { clip, pdfOf } from './pdf-fixture.js'
 import { withoutPropertyDrawers } from '../test-support/org-text.js'
 
@@ -18,7 +18,7 @@ ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** [[file:assets/paper.pdf][paper.pdf]]
 ${drawer('ct000000-0000-4000-a000-000000000001')}`
 
-const fileText = (dir: string) => readFileSync(join(dir, 'workspace.org'), 'utf8')
+const fileText = (dir: string) => workspaceText(dir)
 
 test('a clipping made after the default tag is chosen takes it; one made before keeps none', async () => {
   const ws = await launchWith(SOURCE)

@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
-import { gotoSection, launchWith, type Workspace } from './workspace.js'
+import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
 
 const STAMP = '[2026-10-09 Fri 09:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -38,7 +38,7 @@ ${drawer(TODO)}***** Doing
 ${drawer(DOING)}*** participants
 ${drawer('v1000000-0000-4000-a000-000000000014', ':TYPE: text\n:MULTI: false\n')}`
 
-const org = (ws: Workspace) => readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+const org = (ws: Workspace) => workspaceText(ws.dir)
 /** The drawer of a block's heading in the file. */
 const drawerOf = (ws: Workspace, blockId: string) => {
   const text = org(ws)

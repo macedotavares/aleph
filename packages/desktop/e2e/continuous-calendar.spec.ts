@@ -8,7 +8,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { launchWith } from './workspace.js'
+import { launchWith, workspaceText } from './workspace.js'
 import type { Page } from 'playwright'
 
 const STAMP = '[2026-10-06 Tue 09:00]'
@@ -154,15 +154,15 @@ test('writing under a day with nothing in it makes the day, as its datetree head
     const t = dated(-2)
     const heading = `***** ${t.y}-${pad(t.m)}-${pad(t.d)} ${t.weekday}`
     await expect.poll(() => {
-      const text = readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+      const text = workspaceText(ws.dir)
       const at = text.indexOf(heading)
       return at >= 0 && text.slice(at).split('\n').slice(0, 8).some((l) => l === '****** written on an empty day')
     }, { timeout: 5000 }).toBe(true)
     // Scrolling past days makes none.
-    const before = readFileSync(join(ws.dir, 'workspace.org'), 'utf8').match(/^\*{5} \d{4}-/gmu)?.length
+    const before = workspaceText(ws.dir).match(/^\*{5} \d{4}-/gmu)?.length
     await page.evaluate(() => { document.querySelector<HTMLElement>('.app-main')!.scrollTop += 3000 })
     await page.waitForTimeout(1500)
-    expect(readFileSync(join(ws.dir, 'workspace.org'), 'utf8').match(/^\*{5} \d{4}-/gmu)?.length).toBe(before)
+    expect(workspaceText(ws.dir).match(/^\*{5} \d{4}-/gmu)?.length).toBe(before)
   } finally {
     await ws.close()
   }

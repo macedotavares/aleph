@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
-import { gotoSection, launchWith } from './workspace.js'
+import { gotoSection, launchWith, workspaceText } from './workspace.js'
 import { withoutPropertyDrawers } from '../test-support/org-text.js'
 
 const STAMP = '[2026-09-26 Sat 09:00]'
@@ -22,7 +22,7 @@ ${drawer(DUNE)}*** TODO Finish [[id:${DUNE}][Dune]]
 `
 
 // The outline's shape, with every row's property drawer taken out (docs/plans/row-ids-and-times.md).
-const org = (dir: string) => withoutPropertyDrawers(readFileSync(join(dir, 'workspace.org'), 'utf8'))
+const org = (dir: string) => withoutPropertyDrawers(workspaceText(dir))
 
 function row(page: Page, title: string) {
   return page

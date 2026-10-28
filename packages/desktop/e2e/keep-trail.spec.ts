@@ -12,7 +12,7 @@ import { expect, test } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Page } from 'playwright'
-import { gotoSection, launchWith, type Workspace } from './workspace.js'
+import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
 
 const STAMP = '[2026-10-20 Tue 09:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -62,7 +62,7 @@ const plain = (texts: string[]) => texts.map((t) => t.replace(/\u200b/g, '').tri
 const trailRowsIn = (page: Page) =>
   page.locator('.app-main:not(.app-main--side) .outline-item-row .block-editor-input').filter({ hasText: / → / })
 
-const file = (ws: Workspace) => readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+const file = (ws: Workspace) => workspaceText(ws.dir)
 
 test('Keep keeps a path as a trail on today\'s day, and Dismiss beside it asks again without that path', async () => {
   const ws = await launchWith(ORG)

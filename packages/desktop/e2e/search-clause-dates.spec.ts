@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from 'playwright'
-import { gotoSection, launchWith, type Workspace } from './workspace.js'
+import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
 
 const STAMP = '[2026-10-11 Sun 09:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -29,7 +29,7 @@ ${drawer('00000000-0000-0000-0000-000000000005')}*** due
 ${drawer('cd000000-0000-4000-a000-000000000020', ':TYPE: date\n:MULTI: false\n')}`
 
 const queryOf = (ws: Workspace) => {
-  const text = readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+  const text = workspaceText(ws.dir)
   const at = text.indexOf(`:ID: ${SEARCH}`)
   return text.slice(at, text.indexOf(':END:', at))
 }

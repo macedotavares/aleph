@@ -8,7 +8,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { gotoSection, launchWith, type Workspace } from './workspace.js'
+import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
 
 const STAMP = '[2026-10-12 Mon 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -22,7 +22,7 @@ ${drawer('st000000-0000-4000-a000-000000000001')}*** Ana
 ${drawer(ANA)}*** Notes for the week
 ${drawer('st000000-0000-4000-a000-000000000003')}`
 
-const readOrg = (ws: Workspace) => readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+const readOrg = (ws: Workspace) => workspaceText(ws.dir)
 const toolbar = (page: Page) => page.locator('.selection-toolbar')
 const button = (page: Page, id: string) => toolbar(page).locator(`[data-action="${id}"]`)
 

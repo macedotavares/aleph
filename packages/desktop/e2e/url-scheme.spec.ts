@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { gotoSection, launchWith } from './workspace.js'
+import { gotoSection, launchWith, workspaceText } from './workspace.js'
 
 const STAMP = '[2026-10-06 Tue 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -27,7 +27,7 @@ test('an aleph://id link opens the node; a link to nothing opens nothing; Copy l
     await gotoSection(page, 'Home')
     // The file once the load's own save is through: the links must leave it so.
     await page.waitForTimeout(1500)
-    const before = readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+    const before = workspaceText(ws.dir)
     const openUrl = (url: string) => app.evaluate(({ app: electronApp }, url) => {
       electronApp.emit('open-url', { preventDefault() {} }, url)
     }, url)
@@ -52,7 +52,7 @@ test('an aleph://id link opens the node; a link to nothing opens nothing; Copy l
     await expect(page.locator('.hoist-title')).toHaveText('Read Dune next')
     // Nothing was written.
     await page.waitForTimeout(1500)
-    expect(readFileSync(join(ws.dir, 'workspace.org'), 'utf8')).toBe(before)
+    expect(workspaceText(ws.dir)).toBe(before)
   } finally {
     await ws.close()
   }

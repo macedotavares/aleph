@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { gotoSection, launchWith } from './workspace.js'
+import { gotoSection, launchWith, workspaceText } from './workspace.js'
 
 const STAMP = '[2026-10-06 Tue 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -22,7 +22,7 @@ ${drawer(OTHER)}** Library
 ${drawer('00000000-0000-0000-0000-000000000002')}*** Zeferino
 ${drawer(ZEF)}`
 
-const org = (dir: string) => readFileSync(join(dir, 'workspace.org'), 'utf8')
+const org = (dir: string) => workspaceText(dir)
 
 test('the space typed after a new name stays after its link, and the node is named without it', async () => {
   const ws = await launchWith(ORG)

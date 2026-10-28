@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { gotoSection, launchWith } from './workspace.js'
+import { gotoSection, launchWith, workspaceText } from './workspace.js'
 import type { Page } from 'playwright'
 
 const STAMP = '[2026-09-25 Thu 09:00]'
@@ -79,17 +79,17 @@ test('a tag clause opens as "is one of" and widens with the picker', async () =>
 
     // Any of the two lists all three; all of them only the one carrying both.
     await page.waitForTimeout(1500)
-    const org = readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+    const org = workspaceText(ws.dir)
     expect(org).toContain('{"kind":"tag","op":"has-any","tags":["album","book"]}')
 
     await clause.locator('.search-clause-op-select').selectOption('all-of')
     await page.waitForTimeout(1500)
-    const all = readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+    const all = workspaceText(ws.dir)
     expect(all).toContain('{"kind":"tag","op":"has-all","tags":["album","book"]}')
 
     await clause.locator('.search-clause-op-select').selectOption('none-of')
     await page.waitForTimeout(1500)
-    const none = readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+    const none = workspaceText(ws.dir)
     expect(none).toContain('{"kind":"not","child":{"kind":"tag","op":"has-any","tags":["album","book"]}}')
   } finally {
     await ws.close()
@@ -134,7 +134,7 @@ test('an op changed and left at once is saved', async () => {
     await page.keyboard.press('Meta+2')
     await expect(page.locator('.sidebar-item--active .sidebar-item-label')).toHaveText('Calendar')
     await expect
-      .poll(() => readFileSync(join(ws.dir, 'workspace.org'), 'utf8'))
+      .poll(() => workspaceText(ws.dir))
       .toContain('{"kind":"not","child":{"kind":"tag","op":"has-any","tags":["album"]}}')
   } finally {
     await ws.close()

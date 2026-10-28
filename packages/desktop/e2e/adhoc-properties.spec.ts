@@ -7,7 +7,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG, type Workspace } from './workspace.js'
+import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG, type Workspace, workspaceText } from './workspace.js'
 import type { Page } from 'playwright'
 
 const WITH_MOOD = ONE_PROPERTY_ONE_TAG.replace(
@@ -27,7 +27,7 @@ function row(page: Page, text: string) {
 }
 
 function org(ws: Workspace): string {
-  return readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+  return workspaceText(ws.dir)
 }
 
 function bindingNames(ws: Workspace): string[] {

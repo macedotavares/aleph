@@ -7,12 +7,12 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG, type Workspace } from './workspace.js'
+import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG, type Workspace, workspaceText } from './workspace.js'
 import type { Page } from 'playwright'
 
 const ORG = ONE_PROPERTY_ONE_TAG.replace('*** in progress', '*** Buy milk\n*** Call mum\n*** in progress')
 
-const org = (ws: Workspace) => readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+const org = (ws: Workspace) => workspaceText(ws.dir)
 const heading = (ws: Workspace, title: string) =>
   org(ws).split('\n').find(l => l.startsWith('*') && l.includes(title))
 

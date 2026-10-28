@@ -9,7 +9,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { gotoSection, launchWith, openFieldFromTray, type Workspace } from './workspace.js'
+import { gotoSection, launchWith, openFieldFromTray, type Workspace, workspaceText } from './workspace.js'
 import type { Page } from 'playwright'
 
 const STAMP = '[2026-09-30 Wed 12:00]'
@@ -42,7 +42,7 @@ ${drawer(DOING)}***** Done
 ${drawer(DONE)}`
 }
 
-const org = (ws: Workspace) => readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+const org = (ws: Workspace) => workspaceText(ws.dir)
 
 function row(page: Page, blockId: string) {
   return page

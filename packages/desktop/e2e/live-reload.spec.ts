@@ -7,7 +7,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
-import { gotoSection, launchWith } from './workspace.js'
+import { gotoSection, launchWith, workspaceText } from './workspace.js'
 
 const STAMP = '[2026-10-19 Mon 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -35,7 +35,8 @@ const caretOffset = (page: Page) =>
 test('a heading written into the file shows in the open window, with no reload, and the toast says so', async () => {
   const ws = await launchWith(ORG)
   const { page } = ws
-  const org = join(ws.dir, 'workspace.org')
+  // Home's file, where its rows are level-1 headings (EA12a).
+  const org = join(ws.dir, 'home.org')
   try {
     await gotoSection(page, 'Home')
     await expect(editorOf(page, SECOND)).toHaveText('Second row')
@@ -43,13 +44,13 @@ test('a heading written into the file shows in the open window, with no reload, 
       ;(window as unknown as { beforeReload: boolean }).beforeReload = true
     })
     // Claude writes a heading under Home.
-    writeFileSync(org, readFileSync(org, 'utf8').replace('*** Second row\n', '*** Written by Claude\n*** Second row\n'))
+    writeFileSync(org, readFileSync(org, 'utf8').replace('* Second row\n', '* Written by Claude\n* Second row\n'))
     await expect(page.locator('.block-editor-input', { hasText: /^Written by Claude$/ })).toBeVisible()
     await expect(page.locator('.toast')).toHaveText('Updated from the file: 1 heading')
     // The same page: no window reload.
     expect(await page.evaluate(() => (window as unknown as { beforeReload?: boolean }).beforeReload)).toBe(true)
     // The heading has its id in the file, written back by the load.
-    await expect.poll(() => readFileSync(org, 'utf8')).toMatch(/\*\*\* Written by Claude\n:PROPERTIES:\n:ID: /)
+    await expect.poll(() => readFileSync(org, 'utf8')).toMatch(/^\* Written by Claude\n:PROPERTIES:\n:ID: /m)
     // It holds 3 s and leaves.
     await expect(page.locator('.toast')).toHaveCount(0, { timeout: 6000 })
   } finally {
@@ -60,20 +61,21 @@ test('a heading written into the file shows in the open window, with no reload, 
 test('a row typed in Aleph and a heading appended to the file in the same second both survive, the caret where it was', async () => {
   const ws = await launchWith(ORG)
   const { page } = ws
-  const org = join(ws.dir, 'workspace.org')
+  // Home's file, where its rows are level-1 headings (EA12a).
+  const org = join(ws.dir, 'home.org')
   try {
     await gotoSection(page, 'Home')
     await editorOf(page, FIRST).click()
     await page.keyboard.press('End')
     await page.keyboard.type(', typed')
     // Within the save's second, the file gains a heading under Home.
-    writeFileSync(org, readFileSync(org, 'utf8').replace('*** Second row\n', '*** Appended by Claude\n*** Second row\n'))
+    writeFileSync(org, readFileSync(org, 'utf8').replace('* Second row\n', '* Appended by Claude\n* Second row\n'))
     await expect(page.locator('.block-editor-input', { hasText: /^Appended by Claude$/ })).toBeVisible()
     await expect(editorOf(page, FIRST)).toBeFocused()
     expect(await caretOffset(page)).toBe('First row, typed'.length)
     // Typing goes on in the same row.
     await page.keyboard.type(' still')
-    await expect.poll(() => readFileSync(org, 'utf8')).toContain('*** First row, typed still\n')
+    await expect.poll(() => readFileSync(org, 'utf8')).toContain('* First row, typed still\n')
     expect(readFileSync(org, 'utf8')).toContain('Appended by Claude')
   } finally {
     await ws.close()
@@ -83,22 +85,23 @@ test('a row typed in Aleph and a heading appended to the file in the same second
 test('an undo never reverts an edit made outside: the step is dropped, with the bell', async () => {
   const ws = await launchWith(ORG)
   const { page } = ws
-  const org = join(ws.dir, 'workspace.org')
+  // Home's file, where its rows are level-1 headings (EA12a).
+  const org = join(ws.dir, 'home.org')
   try {
     await gotoSection(page, 'Home')
     await editorOf(page, SECOND).click()
     await page.keyboard.press('End')
     await page.keyboard.type(' typed')
-    await expect.poll(() => readFileSync(org, 'utf8')).toContain('*** Second row typed\n')
+    await expect.poll(() => readFileSync(org, 'utf8')).toContain('* Second row typed\n')
     // Claude rewrites the row the step typed into.
-    writeFileSync(org, readFileSync(org, 'utf8').replace('*** Second row typed\n', '*** Rewritten by Claude\n'))
+    writeFileSync(org, readFileSync(org, 'utf8').replace('* Second row typed\n', '* Rewritten by Claude\n'))
     await expect(page.locator('.toast')).toHaveText('Updated from the file: 1 heading')
     await expect(editorOf(page, SECOND)).toHaveText('Rewritten by Claude')
     await editorOf(page, FIRST).click()
     await page.keyboard.press('Meta+z')
     await page.waitForTimeout(1500)
     await expect(editorOf(page, SECOND)).toHaveText('Rewritten by Claude')
-    expect(readFileSync(org, 'utf8')).toContain('*** Rewritten by Claude\n')
+    expect(readFileSync(org, 'utf8')).toContain('* Rewritten by Claude\n')
   } finally {
     await ws.close()
   }
@@ -110,18 +113,19 @@ test('an undo never reverts an edit made outside: the step is dropped, with the 
 test("today's page, a day with no rows, keeps its day through a reload", async () => {
   const ws = await launchWith(ORG)
   const { page } = ws
-  const org = join(ws.dir, 'workspace.org')
+  // Home's file, where its rows are level-1 headings (EA12a).
+  const org = join(ws.dir, 'home.org')
   try {
     const title = page.locator('.section-title')
     await expect(page.locator('.section-title-wrapper .today-marker')).toBeVisible()
     const today = await title.textContent()
-    writeFileSync(org, readFileSync(org, 'utf8').replace('*** Second row\n', '*** Written by Claude\n*** Second row\n'))
+    writeFileSync(org, readFileSync(org, 'utf8').replace('* Second row\n', '* Written by Claude\n* Second row\n'))
     await expect(page.locator('.toast')).toHaveText('Updated from the file: 1 heading')
     await expect(title).toHaveText(today!)
     // A row made there lands in the day, and the file then holds it.
     await page.locator('.outline-item-add-row').last().click()
     await page.keyboard.type('after the reload')
-    await expect.poll(() => readFileSync(org, 'utf8')).toContain('after the reload')
+    await expect.poll(() => workspaceText(ws.dir)).toContain('after the reload')
   } finally {
     await ws.close()
   }
@@ -132,14 +136,15 @@ test("today's page, a day with no rows, keeps its day through a reload", async (
 test('a page whose node an edit outside deleted moves up its path', async () => {
   const ws = await launchWith(ORG)
   const { page } = ws
-  const org = join(ws.dir, 'workspace.org')
+  // Home's file, where its rows are level-1 headings (EA12a).
+  const org = join(ws.dir, 'home.org')
   try {
     await gotoSection(page, 'Home')
     const second = page.locator('.outline-item-row').filter({ has: page.locator('.block-editor-input', { hasText: /^Second row$/ }) }).first()
     await second.locator('.outline-item-bullet').first().dblclick()
     await expect(page.locator('.hoist-title')).toContainText('Second row')
     // Claude deletes the row's heading, its drawer with it.
-    writeFileSync(org, readFileSync(org, 'utf8').replace(/\*\*\* Second row\n(?::[^\n]*\n)*?:END:\n/, ''))
+    writeFileSync(org, readFileSync(org, 'utf8').replace(/^\* Second row\n(?::[^\n]*\n)*?:END:\n/m, ''))
     await expect(page.locator('.toast')).toHaveText(/^Updated from the file/)
     await expect(page.locator('.hoist-title')).toHaveCount(0)
     await expect(editorOf(page, FIRST)).toHaveText('First row')

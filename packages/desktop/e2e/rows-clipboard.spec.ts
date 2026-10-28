@@ -9,7 +9,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { gotoSection, launchWith } from './workspace.js'
+import { gotoSection, launchWith, workspaceText } from './workspace.js'
 import type { ElectronApplication, Page } from 'playwright'
 import { withoutPropertyDrawers } from '../test-support/org-text.js'
 
@@ -34,7 +34,7 @@ ${drawer(NOTE)}`
 
 const TOP = ['Meeting', 'Bruno', 'Plans', 'see Meeting']
 
-const fileText = (dir: string) => readFileSync(join(dir, 'workspace.org'), 'utf8')
+const fileText = (dir: string) => workspaceText(dir)
 const org = (dir: string) => withoutPropertyDrawers(fileText(dir))
 
 const row = (page: Page, title: string) =>

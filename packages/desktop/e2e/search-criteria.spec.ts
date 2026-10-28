@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { gotoSection, launchWith } from './workspace.js'
+import { gotoSection, launchWith, workspaceText } from './workspace.js'
 import type { Page } from 'playwright'
 
 const OLD = '[2026-01-05 Mon 09:00]'
@@ -35,7 +35,7 @@ ${drawer('aa000000-0000-4000-a000-000800000020')}***** Todo
 ${drawer(TODO)}***** Doing
 ${drawer(DOING)}`
 
-const org = (dir: string) => readFileSync(join(dir, 'workspace.org'), 'utf8')
+const org = (dir: string) => workspaceText(dir)
 
 async function openShelf(page: Page) {
   await gotoSection(page, 'Library')

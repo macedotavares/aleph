@@ -5,7 +5,7 @@
 import { expect, test } from '@playwright/test'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { launchWith } from './workspace.js'
+import { launchWith, writeWorkspaceText } from './workspace.js'
 
 const STAMP = '[2026-09-28 Mon 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -19,10 +19,10 @@ test('the tick lines up with the remove button, and Show in Finder reveals the f
   try {
     const { page, app } = ws
     // A second recent workspace, read when the menu opens: a folder of its
-    // own, since a second root .org would make the first one ambiguous.
+    // own, inside the first, which its load leaves out.
     const other = join(ws.dir, 'other')
     mkdirSync(other)
-    writeFileSync(join(other, 'other.org'), ORG, 'utf8')
+    writeWorkspaceText(other, ORG)
     const configPath = join(ws.dir, 'userdata', 'config.json')
     const config = JSON.parse(readFileSync(configPath, 'utf8'))
     writeFileSync(configPath, JSON.stringify({ ...config, recentWorkspaces: [config.workspaceDir, other] }), 'utf8')

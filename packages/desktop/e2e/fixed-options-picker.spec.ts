@@ -6,9 +6,9 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
-import { gotoSection, launchWith, openFieldFromTray, VALUE_EDITING, type Workspace } from './workspace.js'
+import { gotoSection, launchWith, openFieldFromTray, VALUE_EDITING, type Workspace, workspaceText } from './workspace.js'
 
-const org = (ws: Workspace) => readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+const org = (ws: Workspace) => workspaceText(ws.dir)
 
 /** Draft's drawer, where its property values are written. */
 const draftDrawer = (ws: Workspace) => org(ws).split('*** Draft')[1]?.split(':END:')[0] ?? ''

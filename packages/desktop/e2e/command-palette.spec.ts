@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { gotoSection, launchWith, type Workspace } from './workspace.js'
+import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
 
 const STAMP = '[2026-10-06 Tue 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -21,7 +21,7 @@ ${drawer(CODE)}*** Reading list
 ${drawer(TRAIL)}*** and/or 9/10
 ${drawer(WORDS)}`
 
-const readOrg = (ws: Workspace) => readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+const readOrg = (ws: Workspace) => workspaceText(ws.dir)
 const palette = (ws: Workspace) => ws.page.getByRole('dialog', { name: 'Actions' })
 
 test('Cmd+K lists the actions with their keys, and runs one', async () => {

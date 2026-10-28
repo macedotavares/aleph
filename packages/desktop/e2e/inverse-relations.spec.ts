@@ -8,7 +8,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { gotoSection, launchWith } from './workspace.js'
+import { gotoSection, launchWith, workspaceText } from './workspace.js'
 
 const STAMP = '[2026-10-19 Mon 09:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -30,7 +30,7 @@ ${drawer(SITE, ':TYPE: search-result\n:MULTI: false\n')}`
 test('a node lists who points at it under the field’s name, and the name is set on the field', async () => {
   const ws = await launchWith(ORG)
   const { page } = ws
-  const org = () => readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+  const org = () => workspaceText(ws.dir)
   try {
     await gotoSection(page, 'Home')
     await page.locator(`.outline-item-row[data-row-block-id="${LARDO}"] .outline-item-bullet`).first().dblclick()
@@ -98,7 +98,7 @@ ${drawer('ie000000-0000-4000-a000-000000000033', field(':PART_OF: t\n'))}`
 test('a part-of field lists its holders as Parts, each opening to its own, and the Part of clause follows the chain', async () => {
   const ws = await launchWith(PARTS)
   const { page } = ws
-  const org = () => readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+  const org = () => workspaceText(ws.dir)
   const queryOf = () => {
     const text = org()
     const at = text.indexOf(`:ID: ${PLACES}`)

@@ -15,15 +15,18 @@
 // clones, links, search nodes, attachments) at the size asked, with one
 // schema, as a workspace that grows by writing more does.
 //
-// The folder gets the org file, a copy of `assets/` (a clone, on APFS),
+// The workspace is a folder of org files (EA12a,
+// docs/plans/ea12-the-folder-of-org-files.md): the source's files are read
+// joined into the one text a load reads, grown, and cut into the folder's
+// files again. The folder gets them, a copy of `assets/` (a clone, on APFS),
 // and the source's `.aleph/` settings, trash file, graph positions and
 // image widths; no snapshot, which the first open makes. The trash file's
-// places name the source's own rows, which the grown file keeps.
+// places name the source's own rows, which the grown files keep.
 //
 // `--history` grows the source's History too (EA3,
 // docs/plans/efficiency-refactor.md): each of its versions, or the last `N`,
-// grown as the file is, by the same number of copies, with its writer, its
-// time and its message, the blocks and pages it names joined by their
+// grown as the files are, by the same number of copies, with its writer,
+// its time and its message, the blocks and pages it names joined by their
 // copies'. They go into the folder's `.aleph/history.bundle`, which the
 // first open reads in, so History measures at the size with a past as long
 // as the source's. Without it the folder has no history.
@@ -31,9 +34,11 @@
 
 import { spawn, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { constants, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { constants, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
+import { HOME_FILE, joinFolder, namedByLayout, splitText } from '@aleph/org'
+import { listOrgFiles, readOrgTexts } from '../electron/main/workspace-folder.js'
 
 const args = process.argv.slice(2)
 function arg(name: string): string | undefined {
@@ -55,9 +60,8 @@ if (existsSync(outDir) && readdirSync(outDir).length > 0) {
   process.exit(1)
 }
 
-const orgName = readdirSync(from).find(f => f.endsWith('.org'))
-if (orgName === undefined) {
-  console.error(`no .org file in ${from}`)
+if (!existsSync(join(from, HOME_FILE))) {
+  console.error(`no ${HOME_FILE} in ${from}: not a workspace folder`)
   process.exit(1)
 }
 
@@ -157,9 +161,15 @@ function grow(lines: string[], copies?: number): Grown {
   return { lines: grown, copies: n, defined, base, libraryBlocks: blocks(libraryRows), yearBlocks: blocks(yearRows), year }
 }
 
-const grown = grow(readFileSync(join(from, orgName), 'utf8').split('\n'))
+/** The text a load of `files` reads, cut into them again once grown: the folder's files. */
+const sourceText = joinFolder(readOrgTexts(from, [...listOrgFiles(from).keys()].filter(namedByLayout))).text
+const grown = grow(sourceText.split('\n'))
 mkdirSync(outDir, { recursive: true })
-writeFileSync(join(outDir, orgName), grown.lines.join('\n'))
+const grownFiles = splitText(grown.lines.join('\n'))
+for (const [path, text] of grownFiles) {
+  mkdirSync(dirname(join(outDir, path)), { recursive: true })
+  writeFileSync(join(outDir, path), text)
+}
 if (existsSync(join(from, 'assets'))) {
   cpSync(join(from, 'assets'), join(outDir, 'assets'), { recursive: true, mode: constants.COPYFILE_FICLONE })
 }
@@ -170,8 +180,8 @@ for (const f of kept) {
 }
 
 console.log(
-  `${orgName}: ${grown.base} blocks, ${grown.libraryBlocks + grown.yearBlocks} a copy (the Library's ${grown.libraryBlocks}, ${grown.year}'s ${grown.yearBlocks}); ` +
-    `${grown.copies} copies, ${grown.year - grown.copies} to ${grown.year - 1}: ${blocks(grown.lines)} blocks in ${outDir}`,
+  `${from}: ${grown.base} blocks, ${grown.libraryBlocks + grown.yearBlocks} a copy (the Library's ${grown.libraryBlocks}, ${grown.year}'s ${grown.yearBlocks}); ` +
+    `${grown.copies} copies, ${grown.year - grown.copies} to ${grown.year - 1}: ${blocks(grown.lines)} blocks in ${grownFiles.size} files in ${outDir}`,
 )
 
 // --- the History ----------------------------------------------------------------
@@ -183,6 +193,16 @@ function git(gitDir: string, argv: string[]): string {
   const run = spawnSync(GIT, argv, { env: { ...process.env, GIT_DIR: gitDir }, encoding: 'utf8', maxBuffer: 1 << 30 })
   if (run.status !== 0) throw new Error(`git ${argv.join(' ')}: ${run.stderr}`)
   return run.stdout
+}
+
+/** A version's files, by their paths in the folder. */
+function filesAt(gitDir: string, commit: string): Map<string, string> {
+  const out = new Map<string, string>()
+  for (const entry of git(gitDir, ['ls-tree', '-r', '-z', commit]).split('\0')) {
+    const m = /^\d+ blob ([0-9a-f]{40})\t(.+)$/su.exec(entry)
+    if (m !== null) out.set(m[2]!, git(gitDir, ['cat-file', 'blob', m[1]!]))
+  }
+  return out
 }
 
 /** A message's lists joined by the copies of what they name, its summary's count with them. */
@@ -248,13 +268,12 @@ async function growHistory(last: number, copies: number): Promise<void> {
       const message = raw.slice(split + 2)
       const author = headers.find(h => h.startsWith('author '))!.slice('author '.length)
       const committer = headers.find(h => h.startsWith('committer '))!.slice('committer '.length)
-      const blob = /blob ([0-9a-f]{40})\t/.exec(git(source, ['ls-tree', commit]))![1]!
-      const text = git(source, ['cat-file', 'blob', blob])
-      let grownText = text
+      const files = filesAt(source, commit)
+      let grownFiles: ReadonlyMap<string, string> = files
       let grownMsg = message
       try {
-        const g = grow(text.split('\n'), copies)
-        grownText = g.lines.join('\n')
+        const g = grow(joinFolder(files).text.split('\n'), copies)
+        grownFiles = splitText(g.lines.join('\n'))
         grownMsg = grownMessage(message, g.defined, copies)
       } catch {
         // A version without the Library or a year stays as it was.
@@ -262,8 +281,11 @@ async function growHistory(last: number, copies: number): Promise<void> {
       }
       await write(`commit refs/heads/main\nauthor ${author}\ncommitter ${committer}\n`)
       await data(grownMsg)
-      await write(`M 100644 inline ${orgName}\n`)
-      await data(grownText)
+      await write('deleteall\n')
+      for (const [path, text] of grownFiles) {
+        await write(`M 100644 inline ${path}\n`)
+        await data(text)
+      }
       if ((n + 1) % 50 === 0) console.log(`  ${n + 1} of ${commits.length} versions`)
     }
     await write('done\n')

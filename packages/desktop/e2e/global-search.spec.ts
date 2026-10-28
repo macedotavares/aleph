@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Page } from 'playwright'
 import type { SemanticStatus } from '@aleph/shared'
-import { gotoSection, launchWith, type Workspace } from './workspace.js'
+import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
 
 const STAMP = '[2026-09-30 Wed 10:00]'
 const block = (id: string, text: string, note = '') =>
@@ -59,7 +59,7 @@ const titles = (page: Page) => page.locator('.global-search-item .suggestion-row
 const labels = (page: Page) => page.locator('.global-search-group-label').allInnerTexts()
 /** The list has answered what's typed: a row, or "No results". */
 const answered = (page: Page) => expect(page.locator('.global-search-item, .global-search-empty').first()).toBeVisible({ timeout: 10_000 })
-const org = (ws: Workspace) => readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+const org = (ws: Workspace) => workspaceText(ws.dir)
 /** Home's part of the file: its heading to the end, Home being the last section. */
 const home = (ws: Workspace) => org(ws).split('\n** Home\n')[1] ?? ''
 /** The rows of the page in view with no text. */

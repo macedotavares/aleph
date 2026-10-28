@@ -10,7 +10,7 @@ import { expect, test } from '@playwright/test'
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Page } from 'playwright'
-import { VALUE_EDITING, gotoSection, launchWith, openFieldFromTray } from './workspace.js'
+import { VALUE_EDITING, gotoSection, launchWith, openFieldFromTray, workspaceText } from './workspace.js'
 
 const STAMP = '[2026-09-28 Mon 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:UPDATED: ${STAMP}\n:END:\n`
@@ -69,7 +69,7 @@ async function dragFileTo(page: Page, name: string, x: number, y: number): Promi
 const loaded = (img: ReturnType<Page['locator']>) =>
   img.evaluate(el => (el as HTMLImageElement).naturalWidth)
 
-const orgText = (dir: string) => readFileSync(join(dir, 'workspace.org'), 'utf8')
+const orgText = (dir: string) => workspaceText(dir)
 
 test('a pasted image is a chip whose figure opens as it lands and collapses on the chip', async () => {
   const ws = await launchWith(ORG)

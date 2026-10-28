@@ -14,7 +14,7 @@
 import { expect, test } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { CANONICAL_AND_WRAPPER, CLONE_IDS, gotoSection, launchWith } from './workspace.js'
+import { CANONICAL_AND_WRAPPER, CLONE_IDS, gotoSection, launchWith, workspaceText } from './workspace.js'
 
 test.describe('mentioning a block that has a wrapper', () => {
   test('the picker lists the name once, and Enter links the block itself', async () => {
@@ -52,7 +52,7 @@ test.describe('mentioning a block that has a wrapper', () => {
       // The org file is the source of truth, so ask it rather than the index.
       await page.locator('.hoist-title, .section-title').first().click()
       await page.waitForTimeout(1200)
-      const org = readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+      const org = workspaceText(ws.dir)
       expect(org).toContain(`Reunião [[id:${CLONE_IDS.LARA}][lara]]`)
       expect(org).not.toContain(`[[id:${CLONE_IDS.WRAPPER}]`)
     } finally {

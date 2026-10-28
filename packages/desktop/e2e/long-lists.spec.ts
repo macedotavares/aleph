@@ -7,7 +7,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { gotoSection, launchWith, type Workspace } from './workspace.js'
+import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
 
 const STAMP = '[2026-10-27 Tue 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -19,7 +19,7 @@ const TAGS = `** Tags\n${drawer('00000000-0000-0000-0000-000000000004')}`
 
 const main = (page: Page) => page.locator('.app-main')
 const editor = (page: Page, text: string) => page.locator('.block-editor-input', { hasText: new RegExp(`^${text}$`) })
-const readOrg = (ws: Workspace) => readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+const readOrg = (ws: Workspace) => workspaceText(ws.dir)
 
 /** Every distinct text `texts` reads, the view scrolled down from the top a screen at a time to the end. */
 async function textsScrolledThrough(page: Page, texts: () => Promise<string[]>): Promise<Set<string>> {

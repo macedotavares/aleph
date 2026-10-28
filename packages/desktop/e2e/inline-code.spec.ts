@@ -12,7 +12,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
-import { gotoSection, launchWith } from './workspace.js'
+import { gotoSection, launchWith, workspaceText } from './workspace.js'
 
 const STAMP = '[2026-10-05 Mon 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -29,7 +29,7 @@ const row = (page: Page, start: string) =>
   page.locator('.block-editor-input', { hasText: new RegExp(`^${start}`) }).first()
 
 const headings = (dir: string) =>
-  readFileSync(join(dir, 'workspace.org'), 'utf8').split('\n').filter((l) => l.startsWith('*** '))
+  workspaceText(dir).split('\n').filter((l) => l.startsWith('*** '))
 
 /** The focused editor's HTML and the caret's offset in its text. */
 async function state(page: Page) {

@@ -13,7 +13,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
-import { gotoSection, launchWith, type Workspace } from './workspace.js'
+import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
 import { withoutPropertyDrawers } from '../test-support/org-text.js'
 
 const STAMP = '[2026-09-29 Tue 09:00]'
@@ -197,7 +197,7 @@ test.describe('split and merge', () => {
       await expectScreen(page, ['Alpha', 'Bravo one', '  b1', '  b2', 'Charlie', 'Del', 'xyzta four', 'Echo'])
       await blur(page)
       await page.waitForTimeout(1500)
-      const org = withoutPropertyDrawers(readFileSync(join(ws.dir, 'workspace.org'), 'utf8'))
+      const org = withoutPropertyDrawers(workspaceText(ws.dir))
       expect(org).toContain('*** Del\n*** xyzta four\n*** Echo')
     })
   })
@@ -346,7 +346,7 @@ test('a row dropped into a clone stays in that place', async () => {
     await dragBullet(page, 'coisas', { y: clone.y + clone.height / 2 }, 900)
     await page.mouse.up()
     await page.waitForTimeout(1500)
-    const org = () => withoutPropertyDrawers(readFileSync(join(ws.dir, 'workspace.org'), 'utf8'))
+    const org = () => withoutPropertyDrawers(workspaceText(ws.dir))
     // The clone became a local wrapper holding the row; the node took no child.
     expect(org()).toMatch(/\*\*\* mais coisas\n\*\*\*\* \[\[id:[^\]]+\]\[António\]\]\n\*\*\*\*\* coisas\n/)
     expect(org()).toMatch(/\*\*\* António\n\*\*\*\* detalhe\n\*\* /)

@@ -12,7 +12,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { ElectronApplication, Page } from 'playwright'
-import { gotoSection, launchWith } from './workspace.js'
+import { gotoSection, launchWith, workspaceText } from './workspace.js'
 import { withoutPropertyDrawers } from '../test-support/org-text.js'
 
 const STAMP = '[2026-10-18 Sun 09:00]'
@@ -31,7 +31,7 @@ ${drawer('ap000000-0000-4000-a000-000000000003')}*** plans
 ${drawer('ap000000-0000-4000-a000-000000000004')}*** 
 ${drawer('ap000000-0000-4000-a000-000000000005')}`
 
-const org = (dir: string) => withoutPropertyDrawers(readFileSync(join(dir, 'workspace.org'), 'utf8'))
+const org = (dir: string) => withoutPropertyDrawers(workspaceText(dir))
 /** Home's part of the file: the Library follows it. */
 const home = (dir: string) => org(dir).split('** Library')[0]!
 const editor = (page: Page, text: RegExp) => page.locator('.block-editor-input', { hasText: text }).first()

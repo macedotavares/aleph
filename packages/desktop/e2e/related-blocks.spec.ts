@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { gotoSection, launchWith } from './workspace.js'
+import { gotoSection, launchWith, workspaceText } from './workspace.js'
 
 const STAMP = '[2026-10-19 Mon 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -52,11 +52,11 @@ test('a page lists what is near it in meaning and tied to it by nothing, and Cop
     }
 
     // Copy Link copies a link, and writes nothing.
-    const before = readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+    const before = workspaceText(ws.dir)
     await bream.locator('.references-entry-link-button', { hasText: 'Copy Link' }).click()
     await expect.poll(() => ws.app.evaluate(({ clipboard }) => clipboard.readText())).toBe(`aleph://id/${BREAM}`)
     await page.waitForTimeout(1500)
-    expect(readFileSync(join(ws.dir, 'workspace.org'), 'utf8')).toBe(before)
+    expect(workspaceText(ws.dir)).toBe(before)
   } finally {
     await ws.close()
   }

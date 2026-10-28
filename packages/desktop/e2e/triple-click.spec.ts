@@ -7,7 +7,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { gotoSection, launchWith } from './workspace.js'
+import { gotoSection, launchWith, workspaceText } from './workspace.js'
 import type { Page } from 'playwright'
 
 const STAMP = '[2026-09-25 Thu 09:00]'
@@ -24,7 +24,7 @@ ${drawer(READ)}**** a child row
 *** the row ends with [[id:${DUNE}][Dune]]
 `
 
-const org = (dir: string) => readFileSync(join(dir, 'workspace.org'), 'utf8')
+const org = (dir: string) => workspaceText(dir)
 
 /** The selection as offsets into the focused editor's text, with its length. */
 function selection(page: Page) {

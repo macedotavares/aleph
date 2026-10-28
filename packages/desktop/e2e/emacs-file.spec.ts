@@ -6,7 +6,7 @@
 import { expect, test } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { gotoSection, launchWith } from './workspace.js'
+import { gotoSection, launchWith, workspaceText } from './workspace.js'
 import { withoutPropertyDrawers } from '../test-support/org-text.js'
 
 const STAMP = '[2026-09-28 Mon 09:00]'
@@ -44,7 +44,7 @@ test('a save after an edit keeps the preamble, the planning lines and the LOGBOO
     await page.keyboard.press('End')
     await page.keyboard.type(' beta')
     await page.keyboard.press('Escape')
-    const file = () => readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+    const file = () => workspaceText(ws.dir)
     await expect.poll(file, { timeout: 10_000 }).toContain('*** Alpha beta\n')
 
     const text = file()

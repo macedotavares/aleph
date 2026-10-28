@@ -10,7 +10,7 @@ import { expect, test } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
 import { readdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { APP, gotoSection, launchWith } from './workspace.js'
+import { APP, gotoSection, launchWith, workspaceText, workspaceFiles } from './workspace.js'
 
 // The git the build carries, beside the app's binary in its bundle.
 const GIT = join(dirname(dirname(APP)), 'Resources/git/bin/git')
@@ -41,9 +41,10 @@ test('an edit, then a quit, is a version that names the block', async () => {
     const subjects = git('log', '--format=%s', 'main').trim().split('\n')
     expect(subjects[subjects.length - 1]).toBe('History starts')
     expect(git('log', '-1', '--format=%B', 'main')).toContain(`Blocks: ${NOTE}`)
-    const file = readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+    const file = workspaceText(ws.dir)
     expect(file).toContain('A first thought, kept')
-    expect(git('cat-file', 'blob', 'main:workspace.org')).toBe(file)
+    // Each of HEAD's files is the folder's (EA12a).
+    for (const [path, text] of workspaceFiles(ws.dir)) expect(git('cat-file', 'blob', `main:${path}`)).toBe(text)
 
     // Nothing new: the relaunch's open finds the file as HEAD holds it.
     await ws.relaunch()

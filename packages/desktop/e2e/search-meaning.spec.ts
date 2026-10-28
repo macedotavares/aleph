@@ -8,7 +8,7 @@ import { expect, test } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Page } from 'playwright'
-import { gotoSection, launchWith } from './workspace.js'
+import { gotoSection, launchWith, workspaceText } from './workspace.js'
 
 const STAMP = '[2026-10-04 Sun 10:00]'
 const SEARCH = 'ab000000-0000-4000-a000-000900000001'
@@ -37,7 +37,7 @@ const ORG = `* Root
 :END:
 ${block(COD, 'Receita de bacalhau com natas')}${block(TIRED, 'Estou estoirado, hoje deito-me cedo')}${block(SHOP, 'Reunião com a Lusomar sobre a loja online')}${block(BREAD, 'Comprar pão e leite')}`
 
-const org = (dir: string) => readFileSync(join(dir, 'workspace.org'), 'utf8')
+const org = (dir: string) => workspaceText(dir)
 
 async function openDinner(page: Page) {
   await gotoSection(page, 'Library')

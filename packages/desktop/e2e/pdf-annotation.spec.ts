@@ -10,7 +10,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
-import { gotoSection, launchWith } from './workspace.js'
+import { gotoSection, launchWith, workspaceText } from './workspace.js'
 import { clip, pdfOf } from './pdf-fixture.js'
 
 const STAMP = '[2026-10-15 Thu 09:00]'
@@ -78,7 +78,7 @@ test('a passage selected in the viewer becomes a quote pill under the PDF, in pa
     await page.keyboard.press('Escape')
 
     // The file: the quote blocks with their places and their PDF, the row's document.
-    const org = () => readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+    const org = () => workspaceText(ws.dir)
     await expect.poll(() => org().includes('Near the bottom of page one\n#+end_quote'), { timeout: 10_000 }).toBe(true)
     const text = org()
     expect(text).toMatch(/\[\[file:assets\/paper\.pdf\]\[paper\.pdf\]\]\n:PROPERTIES:\n(?::[^\n]+\n)*:NOTER_DOCUMENT: assets\/paper\.pdf\n:END:\n/u)

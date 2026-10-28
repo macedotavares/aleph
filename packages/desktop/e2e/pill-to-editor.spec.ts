@@ -13,7 +13,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
-import { gotoSection, launchWith, type Workspace } from './workspace.js'
+import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
 
 const STAMP = '[2026-09-26 Sat 09:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -27,7 +27,7 @@ ${drawer('00000000-0000-0000-0000-000000000004')}*** pessoa
 `
 
 /** Everything above the Library: Home's own rows. */
-const homeOf = (ws: Workspace) => readFileSync(join(ws.dir, 'workspace.org'), 'utf8').split('** Library')[0] ?? ''
+const homeOf = (ws: Workspace) => workspaceText(ws.dir).split('** Library')[0] ?? ''
 
 const pessoas = (page: Page) =>
   page.locator('.outline-item', { has: page.locator('.block-editor-input', { hasText: /^Pessoas$/ }) }).first()

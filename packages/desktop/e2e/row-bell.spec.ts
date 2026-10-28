@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { gotoSection, launchWith } from './workspace.js'
+import { gotoSection, launchWith, workspaceText } from './workspace.js'
 import type { Page } from 'playwright'
 
 const STAMP = '[2026-09-28 Mon 09:00]'
@@ -186,7 +186,7 @@ test('a merge whose row holds a node already under the row above rings, and chan
   try {
     await gotoSection(page, 'Home')
     await expect(row(page, 'Bravo')).toBeVisible()
-    const before = readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+    const before = workspaceText(ws.dir)
     await page.locator('.block-editor-input', { hasText: /^Bravo$/ }).click()
     await page.evaluate(() => {
       const el = document.activeElement as HTMLElement
@@ -202,7 +202,7 @@ test('a merge whose row holds a node already under the row above rings, and chan
     await expect(row(page, 'Bravo')).toBeVisible()
     // Nothing was written: the file is as it was.
     await page.waitForTimeout(1500)
-    expect(readFileSync(join(ws.dir, 'workspace.org'), 'utf8')).toBe(before)
+    expect(workspaceText(ws.dir)).toBe(before)
   } finally {
     await ws.close()
   }

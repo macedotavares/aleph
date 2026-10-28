@@ -7,7 +7,7 @@
 // that only checks the row disappears would have passed against the bug.
 
 import { expect, test } from '@playwright/test'
-import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG } from './workspace.js'
+import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG, workspaceText } from './workspace.js'
 import { centreBelow, elementInk } from './ink.js'
 import type { Page } from 'playwright'
 
@@ -130,7 +130,7 @@ ${drawer('rt000000-0000-4000-a000-000000000011', ':COLOR: red\n')}*** disco
 ${drawer('rt000000-0000-4000-a000-000000000012', ':COLOR: blue\n')}`)
   const { readFileSync } = await import('node:fs')
   const { join } = await import('node:path')
-  const org = () => readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+  const org = () => workspaceText(ws.dir)
   try {
     const page = ws.page
     await gotoSection(page, 'Tags')

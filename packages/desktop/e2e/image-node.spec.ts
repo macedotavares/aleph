@@ -8,7 +8,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
-import { gotoSection, launchWith, type Workspace } from './workspace.js'
+import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
 
 const STAMP = '[2026-10-06 Tue 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -32,7 +32,7 @@ ${drawer(COPY)}*** Meeting
 **** [[ref:${IMG}][beach.png]]
 `
 
-const org = (ws: Workspace) => readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+const org = (ws: Workspace) => workspaceText(ws.dir)
 const asset = (ws: Workspace, name: string) => existsSync(join(ws.dir, 'assets', name))
 const editor = (page: Page, id: string) => page.locator(`.block-editor-input[data-block-id="${id}"]`).first()
 

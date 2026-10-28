@@ -12,7 +12,9 @@
 // Never the workspace itself: the copy is a clone in a temporary folder, its
 // app data beside it, and both go when the run ends.
 
-import { constants, cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { constants, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { HOME_FILE, joinFolder, namedByLayout } from '@aleph/org'
+import { listOrgFiles, readOrgTexts } from '../electron/main/workspace-folder.js'
 import { homedir, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { _electron as electron, type CDPSession, type ElectronApplication, type Page } from 'playwright'
@@ -91,7 +93,10 @@ export interface Session {
   page: Page
   /** The workspace copy's folder. */
   dir: string
-  orgPath: string
+  /** The one text a load of the workspace reads: its org files joined (EA12a). */
+  text(): string
+  /** The org file, its full path, that holds `id`'s heading. */
+  fileOf(id: string): string
   run: Run
   /**
    * `settle` waits for the later work even when the gesture didn't save
@@ -280,13 +285,13 @@ export async function openSession(label: string, source = sourceFolder()): Promi
   const dir = join(root, 'workspace')
   // Every link inside followed too: the copy holds files, never a way back to the workspace.
   cpSync(realpathSync(source), dir, { recursive: true, dereference: true, mode: constants.COPYFILE_FICLONE })
-  const orgName = readdirSync(dir).find(f => f.endsWith('.org'))
-  if (orgName === undefined) throw new Error(`no .org file in ${source}`)
+  if (!existsSync(join(dir, HOME_FILE))) throw new Error(`no ${HOME_FILE} in ${source}: not a workspace folder`)
+  const files = () => readOrgTexts(dir, [...listOrgFiles(dir).keys()].filter(namedByLayout))
   const userData = join(root, 'userdata')
   mkdirSync(userData, { recursive: true })
   writeFileSync(join(userData, 'config.json'), JSON.stringify({ workspaceDir: dir }))
 
-  const blocks = readFileSync(join(dir, orgName), 'utf8').split('\n:ID: ').length - 1
+  const blocks = [...files().values()].reduce((n, text) => n + text.split('\n:ID: ').length - 1, 0)
   const run: Run = { label, source, blocks, started: new Date().toISOString(), results: [], log: [] }
   const started = Date.now()
   let { app, page } = await launch(userData, run.log)
@@ -318,7 +323,12 @@ export async function openSession(label: string, source = sourceFolder()): Promi
       return page
     },
     dir,
-    orgPath: join(dir, orgName),
+    text: () => joinFolder(files()).text,
+    fileOf: (id: string) => {
+      const found = [...files()].find(([, text]) => text.includes(`:ID: ${id}\n`))
+      if (found === undefined) throw new Error(`no file holds ${id}`)
+      return join(dir, found[0])
+    },
     run,
     async measure(gesture, act, opts = {}) {
       if (opts.profile === true) {
