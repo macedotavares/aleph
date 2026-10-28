@@ -86,6 +86,7 @@ pnpm efficiency:report --gesture "the Trash" # one gesture: calls, statements, f
 | E17 | Each re-test lists the Calendar (✅ fixed 2026-10-26) | 14 ms a typed word; 0.5 ms since | 32 ms; 1.4 ms since | 51 ms; 2.6 ms since | 101 ms; 5.4 ms since | every write, at each kept query it reaches |
 | E18 | A list past 32,764 rows can't be read (✅ fixed 2026-10-27) | the Library's 1,447 rows | | | the Library's 27,423 rows; about 125,000 blocks reach the limit; read 500 rows at a time since | every open of such a list, every delete of a tag on that many rows |
 | E19 | A short search lists every match before keeping 40 (✅ fixed 2026-10-27) | a picker's "p" 6.9 ms; 3.4 ms since | 70 ms; 8.8 ms since | 90 ms; 9.2 ms since | 203 ms; 10.5 ms since | every keystroke in a picker or Cmd+F, a short query most |
+| E20 | History's copy in the folder is written whole, and grows with every version | 5.5 MB, showoff's 1,354 versions | not measured | not measured | not measured | each bundle write: every History timer with a new version, and every close |
 
 Each finding below gives its numbers, its cause in the code, the
 direction of its fix and the test that will hold it. The fixes are planned
@@ -843,6 +844,26 @@ same 40, in the same order, for 17 queries.
 (7 ms to 29 ms), its names read 400 rows the values' check reads; under the
 100 ms a delay starts to feel slow at every size measured.
 
+### E20 — History's copy in the folder is written whole *(medium, grows for years)*
+
+Found 2026-10-28 while planning EA12's build
+([`plans/ea12-the-folder-of-org-files.md`](./plans/ea12-the-folder-of-org-files.md),
+EA12d). `.aleph/history.bundle` holds every version, and is written again
+whole whenever History has a version the last bundle lacks
+(`history/workspace-history.ts`, `writeBundle`, on the session's timer and
+at close); iCloud then uploads it whole. It took 0.2 s and 1.7 MB for 644
+versions on 2026-10-21 (listed under Measured and fine until today), and
+holds 5.5 MB for showoff's 1,354 versions a week later. Its size grows
+with every version for as long as the workspace lives; at a million blocks
+by month each version adds 1.3 to 3.4 MB before git packs it (EA12,
+Measured).
+
+**Fix** (EA12d): a bundle a month (`.aleph/history/2026-10.bundle`), each
+holding the versions since the one before, so a write touches the current
+month's alone; a new Mac reads them in order. **Test**: a version made
+writes only the current month's bundle, and a repo rebuilt from the
+bundles holds every ref the session's holds.
+
 ## Measured and fine
 
 - **Typing**: a word is 22 calls and one save at every size; the save's
@@ -851,8 +872,6 @@ same 40, in the same order, for 17 queries.
 - **The arrows**: 37 to 41 calls for 20 presses, one activity event a
   caret move, at every size (their long tasks at 25k and above are E3's).
 - **Collapse all**: 5 calls at every size.
-- **History's bundle**: 0.2 s and 1.7 MB for 644 versions, written only
-  when History has a version the last bundle lacks.
 - **A minute idle**: no work beyond the polls of the folder and the
   captures (each a stat and a listing every 5 s), and, with the caret in a
   row, its breath (E15).

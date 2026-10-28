@@ -9,8 +9,9 @@ XL; the plan splits it once the layout is settled: the writer and the open,
 History, then what reads the folder.
 
 **Status: begun 2026-10-28.** Decide first answered the same day, after
-the measurements: **by month** (The choice, at the end). The build's
-sections follow.
+the measurements: **by month** (The choice). The build is planned in four
+parts (The build), and two questions on it wait for you (Decide first, the
+build, at the end).
 
 ## The problem
 
@@ -195,3 +196,284 @@ a new Mac, and seconds at an open after a day away.
 **Your answer, 2026-10-28: by month.** `calendar/2026-10.org` for a month
 of days, `library/2026-10.org` for the pages made that month, and
 `home.org`, `tags.org`, `properties.org` and `favorites.org` whole.
+
+## The build
+
+Four parts, each its own run of commits, in this order:
+
+| Part | What it does | Size |
+|---|---|---|
+| EA12a | The folder written and read: the writer, the open, the reload, History, the backlog script and the conversion | L–XL |
+| EA12b | The writer leaves memory: a save reads the files it writes from the index | M |
+| EA12c | The drawer trimmed: new ids carry their time, and the times are written when they say something | M |
+| EA12d | What else reads the folder: the Emacs companion, and History's copy in the folder kept in parts | M |
+
+**EA12a is one cut.** Everything that reads or writes the file speaks
+folders on the day showoff converts: a writer that splits beside an open
+that reads one file, or a backlog script that writes one file, would lose
+work. Its writer keeps P2's model and cache, so it changes the format and
+what reaches the disk, held by today's tests. EA12b then changes how the
+writer reads, under the same tests. EA12c changes what a drawer holds,
+once the folder stands. EA12d comes last: Emacs's config lives outside the
+app, and History's copy grows slowly.
+
+### 1. The folder
+
+```text
+showoff/
+  home.org               Home: its own lines at the top, its rows
+  library.org            the Library's own lines (its sort)
+  library/2026-10.org    the pages made in October 2026
+  calendar.org           the Calendar's own lines
+  calendar/2026.org      the year 2026's own lines
+  calendar/2026-10.org   October 2026: its own lines, its days
+  tags.org
+  properties.org
+  favorites.org
+  assets/  captures/  .aleph/
+```
+
+- **A file named for a node** holds the node's own lines as a drawer at
+  the top of the file, before any heading, which Org reads as the file's
+  own properties (org-roam's file nodes use it), and the node's children as
+  level-1 headings. Home, the Library, the Calendar, Tags, Properties,
+  Favorites, each year and each month have one. Root has none: the folder
+  is Root, and the load makes it with its fixed id and Home's times.
+  Question 2 asks whether the three files you didn't name (`library.org`,
+  `calendar.org`, a year's) are the right home for those lines.
+- **A Library month** (`library/2026-10.org`) is no node and has no drawer.
+  It holds each page whose home is the Library and whose `:CREATED:` falls
+  in that month, local time, as the drawer writes it, each at level 1 with
+  its rows under it. A page tagged in October that was made in March moves,
+  with its rows, from its day's month file to `library/2026-03.org`.
+- **A day** is a level-1 heading of its month's file, with its drawer and
+  its rows under it, as today one level deeper. Every heading's level is its
+  depth under its file's node.
+- **The Library's order** is its pages' creation order: the months in
+  order, each file oldest first, ties by id (question 1). In showoff the
+  Library's stored order is the order pages were filed: 40 of its 1,493
+  neighbouring pairs fall out of month order today.
+- **A file with nothing left in it goes**: a month whose days all emptied,
+  a Library month whose pages all left. The pruning rule for empty days
+  (`isEmptyCalendarSubtree`) applies to months and years as today.
+- **Files the layout doesn't name are left out of the load**: `home 2.org`,
+  iCloud's conflict copy, or a file put in `library/` by hand. The window
+  says so once, in the toast a reload from outside shows (LR1), naming the
+  file, so you can open it in Emacs.
+- **A file iCloud evicted** (Optimize Mac Storage) keeps its name, size and
+  time on the Mac, and its text in the cloud. The open's check passes it
+  without reading it. A read downloads it; a read that fails, offline, fails
+  the load or the reload, which writes nothing and keeps the index as it
+  was.
+- **The order a load reads the files in** is the order today's file
+  writes its sections: Home, the Library's months, the Calendar's years
+  and months, Tags, Properties, Favorites. A heading found twice (rule 3)
+  is a copy where it is read second.
+
+### 2. EA12a — The folder written and read
+
+**The writer by file.** The serializer's walk knows the layout: which
+nodes start a file, and the level their children write at. P2's model and
+cache stay. A save finds the files its writes touched: a changed block's
+file is its home's, found up its home placements to the node that starts a
+file, and a block whose home moved names its old file too, from the
+parent the triggers record. It renders those files and writes each whose
+text changed. A file's text is a function of the index, so every Mac
+writes the same bytes from the same state, which EA13 needs.
+`org-writer.test.ts` holds each save's files equal to a full render of
+the folder.
+
+**A save that writes several files** (a move between files, a tag that
+moves a page, a reload's write-back) lands whole or not at all. The new
+texts are written in app data, on the same disk, beside a list of the
+renames that place them; then each lands by a rename, as a save does today;
+then the list goes. An open that finds a list finishes its renames. A save
+of one file needs no list. Nothing temporary lands in the synced folder
+beyond the rename's own moment, as today.
+
+**The record.** `org_file_state` holds a row per file: its path, hash,
+size and time (a migration). Each save records the files it wrote;
+`org_unwritten` stays as it is.
+
+**The open by file.** An open reads each recorded file's size and time and
+lists the files the layout names: 0.06 s for a million blocks' 250 files
+(measured above). Every file as recorded, and the index built by this
+load's version: the index opens as it is, and no org file is read. A file
+changed, added or gone goes to the reload by file. A file whose size or
+time changed and whose hash didn't is no change. macOS's file events stay
+unused: at this count the walk takes 0.06 s, and their answer after a day
+away 1.4 to 2.2 s (measured above).
+
+**The reload by file.** EA11's reload compares, by heading, what the index
+holds with the new text. It takes the changed files alone: each file as
+the index renders it, against the file's new text; the other files are not
+read. A heading that left one changed file for another is a move. Aleph
+holding an unsaved edit merges by heading as today, with each changed
+file's last-written text as the base, kept per file. `reload.test.ts`
+holds it to a full load of the folder over random edits to random files,
+moves between files among them.
+
+**The idle check** renders, whole and without the cache, the files the
+saves wrote since the last check, and compares each with its record. E1's
+full render at every quiet stretch, 1.3 s at 100k, becomes a few
+milliseconds a file. A full render of the folder runs in the tests and
+after a rebuild.
+
+**History by file.** A commit's tree holds the folder's files at their
+paths. A commit hashes the files changed since HEAD and makes the trees
+above them (the root's, `library/`'s, `calendar/`'s) again; every other
+entry is HEAD's. The message keeps its `Blocks:` and `Pages:`, from the
+changed files' sections. A node's history (H2) finds its versions with
+`--grep` as today, and reads the node from the files its commit changed,
+since a version that names a block changed the file that holds it.
+Restore reads the same way. A version opened whole (`version-indexes.ts`)
+loads its tree's files. The bundle stays as it is until EA12d.
+
+**The workspace.** A workspace is a folder holding `home.org`. V1's rule,
+one `.org` at its root, retires with the `ambiguous` status. The lock and
+the recents speak folders; the index and History are keyed by the folder
+already (`workspaceKey`), so a conversion keeps both. The first run writes
+the folder from `first-run.org`, split by the writer. File › Rebuild Index
+loads every file.
+
+**The backlog script** (`scripts/backlog.ts`) loads the folder and the
+trash file into its throwaway index, checks as today, and writes the files
+its ops changed, by the save's list when there are several. It refuses a
+file that changed while it ran. A running Aleph reloads them by file.
+
+**The phone** reads `.aleph/snapshot.json` and writes `captures/`, which
+don't change. Nothing on the phone changes.
+
+**The conversion.** A script, run once on showoff after you say so, with a
+backup of the folder. It splits `showoff.org` by the layout and checks that
+a load of the folder builds what a load of the file builds: every block,
+field, place, id and order, the Library's order aside (question 1).
+**History converts with it**: each of its 1,354 versions is split the same
+way and committed again with its date and message (`git fast-import`), so
+History reads as if the folder had always been, and a Restore from before
+the conversion reads its files. Each converted version is checked to join
+back into its original text. The old repo stays beside the new one in app
+data until you say so. Taken as Claude's default, 2026-10-28: it loses
+nothing, and the script's time is the only cost. The friend's workspace,
+by V2's answer: the same script, sent with the build.
+
+**Tests.** `org-writer.test.ts`, `reload.test.ts`, `kept-index.test.ts` and
+`load-version.test.ts` (its corpus as folders, `LOAD_VERSION` raised) over
+the folder; a save of two files stopped between its renames, finished at
+the next open; a History commit after a one-file edit writes one blob and
+keeps HEAD's other entries; H2 and Restore read a node from a version's
+files. The refactor's test, counted by `pnpm efficiency`: a one-word edit
+writes one file, of a size independent of the workspace, and History hashes
+that file alone; opening an unchanged folder reads no org file. The full
+e2e suite (about 40 minutes).
+
+**The rules that change, in EA12a's commit**: CLAUDE.md's "The workspace
+is a single `.org` file", its write path and serialization rule 3 (one
+heading per `:ID:` across the folder), with the layout as a rule of its
+own; the spec's file chapters; `docs/plans/workspace-vault.md`; V1's
+folder rule.
+
+### 3. EA12b — The writer leaves memory
+
+The writer keeps no model of the whole workspace and no lines for every
+placement. A save reads from the index the blocks of the files it writes,
+renders them, and keeps the lines of the few files written last, the month
+you work in above all. A file it doesn't hold is read whole from the
+index: measured first, since a month file at a million blocks is 3 to 10
+MB, and P2 found a full read and render at 15 to 25 ms a megabyte on the
+main process. The last-written texts the reload's merge reads move to app
+data, a copy per file written with each save. A copy of rows to the
+clipboard (`currentData`) reads the rows it copies. Measured with `pnpm
+efficiency`: the main process's memory at 100k with and without them.
+`org-writer.test.ts` holds it as before.
+
+### 4. EA12c — The drawer trimmed
+
+By question 7's answer (2026-10-22): a new block's id is a UUIDv7, made in
+one place in `@aleph/shared` for every caller, the window's instant edits
+(P4) among them. Its `:CREATED:` is written only when it differs from the
+id's time to the minute (an import, a copy keeping its date), and
+`:UPDATED:` only when its minute differs from the creation's. A row made
+before keeps its `:CREATED:`, since its id holds no time. The load reads a
+missing `:CREATED:` from the id, and a missing `:UPDATED:` as the creation;
+`LOAD_VERSION` rises, and the first save of each file after it drops the
+lines it no longer needs. Serialization rule 1 and the decision of
+2026-09-29 are amended in its commit. The page's month (The folder) reads
+the same time.
+
+### 5. EA12d — What else reads the folder
+
+- **The Emacs companion** (`~/.emacs.d/init.el`, set up 2026-10-06):
+  `aleph-open-workspace` opens `home.org`; every file under the open
+  workspace's folder opens read-only, since no file holds Root's id any
+  more; ids are found across the folder (`org-id-extra-files`, and
+  `org-id-update-id-locations` once: 7.7 s at 100k, about 80 s at a
+  million); a row's creation time is shown from its id where its drawer
+  leaves `:CREATED:` out. Checked in batch Emacs on a copy of showoff.
+- **History's copy in the folder, in parts.** `.aleph/history.bundle` is
+  written whole whenever History has a version it lacks: 5.5 MB for
+  showoff's 1,354 versions today, growing with every version, and iCloud
+  uploads it whole each time. It becomes a bundle a month
+  (`.aleph/history/2026-10.bundle`), each holding the versions since the one
+  before, read in order by a new Mac. Filed as E20 in the audit.
+
+## What you see
+
+- **In the app**, nothing changes, apart from two things: the Library's
+  order with its sort turned off (question 1), and a toast naming a file the
+  open left out, with the motion of LR1's toast.
+- **In Finder and Emacs**, the folder above. A word typed in today's page
+  writes `calendar/2026-10.org`, 34 KB in showoff, where each save writes
+  2.2 MB today. A backlog item ticked writes `library/2026-10.org`, 1.2 MB,
+  since every backlog item was made this month.
+
+## Risks
+
+- **A save of several files cut short**: the list of renames, finished at
+  the next open.
+- **A heading in two files** after an edit in Emacs: rule 3, a copy where
+  it is read second.
+- **iCloud's conflict copies**: left out of the load and named.
+- **An evicted file read offline**: the load fails, and nothing is written.
+- **The conversion**: a backup, the checks above, and History's old repo
+  kept.
+
+## Decide first, the build
+
+### 1. The Library's order
+
+Recorded: the Library refuses a row put in or taken out by hand, and
+Cmd+Shift+↑/↓ still reorders its pages (O7,
+[`o7-home-and-library.md`](./o7-home-and-library.md), No manual writes to
+the Library). Its view sorts by Created, newest first, and a sorted list
+shows no order made by hand.
+
+A case: you turn the Library's sort off and move "Mike" above "Kickoff
+Aurora" with Cmd+Shift+↑. Mike was made in October and Kickoff Aurora in
+February, so each lives in its own month's file, and no file can say that
+Mike comes first.
+
+- **Creation order** (recommended): the Library's order is the order its
+  pages were made. With the sort off, it lists them oldest first, and
+  Cmd+Shift+↑/↓ does nothing at its top level, as Enter and Tab already do
+  there. The filing puts a page at its creation's place. Nothing changes
+  with the sort on.
+- **A hand order kept**: a page moved by hand carries a position line in its
+  drawer, which Emacs shows, and the load reads it. A new drawer key, and
+  every Library move rewrites the moved page's month file.
+
+### 2. Where a node's own lines go
+
+Recorded: your answer named `home.org`, `tags.org`, `properties.org`,
+`favorites.org` and the month files. Five nodes keep lines of their own
+outside those: the Library (its sort), the Calendar, each year, and Root
+(times only).
+
+- **A file per node with lines of its own** (recommended): `library.org`,
+  `calendar.org` and a file per year, each holding a drawer and nothing
+  else; every month file and every whole file starts with its node's
+  drawer. Root takes Home's times. Each file says what node it is.
+- **One `workspace.org`** at the root holding Root, the six anchors and the
+  years as headings with their drawers, and no rows; every content file
+  starts with its rows. One small file for the folder's own lines, whose
+  headings show no children, since their rows live in other files.
