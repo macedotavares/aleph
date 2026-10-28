@@ -9,7 +9,7 @@
 // reads such an id by where it sits and what it says.
 
 import { describe, expect, it } from 'vitest'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
@@ -468,7 +468,6 @@ describe('a reload by heading builds what a full load of the new text builds', (
         return edited.texts
       })
       if (diff !== '') failures.push(`seed ${seed} (${done.join('; ')}):\n${diff}`)
-      if (process.env['RELOAD_SHOW'] === String(seed)) compare(before => { const e = edit(before, seed, 1 + (seed % most)).texts; writeFileSync(join(tmpdir(), 'aleph-reload-before.org'), before.text); writeFileSync(join(tmpdir(), 'aleph-reload-after.org'), e.text); return e })
     }
     expect(`${failures.length} of ${seeds} differ\n${failures.slice(0, 3).join('\n\n')}`).toBe(`0 of ${seeds} differ\n`)
   }, 600_000)
