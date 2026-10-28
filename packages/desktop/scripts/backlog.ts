@@ -1,20 +1,22 @@
 #!/usr/bin/env -S npx tsx
 // The backlog's tool (docs/plans/backlog-in-aleph.md, Working the backlog).
 // The backlog lives in the workspace, under 🔘 Aleph › ✅ Tasks; this reads
-// it and changes it from outside. A change loads the file into a throwaway
-// index, makes the change through Aleph's own services, renders the file
-// with Aleph's serializer, checks the result, and writes it by a rename, so
-// every heading is written as Aleph writes it. A running Aleph reloads it
-// (LR1), and History keeps the version before. The trash file,
-// `.aleph/trash.org`, loads and writes with it (EA4): what the change puts
-// in the trash is written there first, so that reload lists it in the Trash.
+// it and changes it from outside. A change loads the workspace's folder of
+// org files (EA12a, docs/plans/ea12-the-folder-of-org-files.md) into a
+// throwaway index, makes the change through Aleph's own services, renders
+// the files with Aleph's serializer, checks the result, and writes the files
+// it changed, each by a rename, so every heading is written as Aleph writes
+// it. A running Aleph reloads them (LR1), and History keeps the version
+// before. The trash file, `.aleph/trash.org`, loads and writes with them
+// (EA4): what the change puts in the trash is written there first, so that
+// reload lists it in the Trash.
 //
 //   pnpm backlog show [<ref>] [--depth N]   the rows under ✅ Tasks (or <ref>), with ids, tags, fields and notes
 //   pnpm backlog apply <ops.json | json>    a batch of changes, written once
 //   pnpm backlog apply … --dry-run          the same, with the file left as it is
 //   pnpm backlog watch                      a line on stdout for each row that lands in the Inbox
 //
-// `--org <file>` names another workspace file (default showoff's, in iCloud Drive since 2026-10-21).
+// `--workspace <folder>` names another workspace (default showoff, in iCloud Drive since 2026-10-21).
 //
 // A ref is a block id or a unique start of one (8 characters or more), a
 // list (`tasks`, `inbox`, `next-up`, `open`, `parked`, `done`), an area
@@ -50,12 +52,13 @@
 import { randomUUID } from 'node:crypto'
 import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, watch, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
-import { basename, dirname, join, resolve } from 'node:path'
-import { flattenOrgLabel, scanSections } from '@aleph/org'
+import { join, resolve } from 'node:path'
+import { flattenOrgLabel, joinFolder, namedByLayout, scanSections } from '@aleph/org'
 import { generateKeyBetween, LIBRARY_BLOCK_ID, NO_VIEW, type BlockView, type SearchQuery } from '@aleph/shared'
 import { openDatabase } from '../electron/main/db/index.js'
 import { loadFiles } from '../electron/main/org-sync/load-files.js'
-import { renderWorkspace } from '../electron/main/org-sync/sync.js'
+import { renderFolder } from '../electron/main/org-sync/sync.js'
+import { listOrgFiles, readOrgTexts, writeOrgFiles } from '../electron/main/workspace-folder.js'
 import type { Ctx } from '../electron/main/services/context.js'
 import {
   addPropertyValue,
@@ -111,23 +114,37 @@ type Op =
   | { op: 'trash'; id: string }
   | { op: 'define'; tag: string; field: string; type?: string; multi?: boolean; options?: string[] }
 
-// --- the file ---------------------------------------------------------------------
+// --- the files --------------------------------------------------------------------
 
-/** The org file's text and the trash file's, as the workspace holds them. */
+/** The folder's org files, by their paths in it, and the trash file's text, as the workspace holds them. */
 interface Files {
-  text: string
+  org: ReadonlyMap<string, string>
   trash: string
 }
 
-const load = (db: Db, files: Files) => loadFiles(db, files.text, files.trash)
+const load = (db: Db, files: Files) => loadFiles(db, joinFolder(files.org).text, files.trash)
 
-/** The two files as Aleph writes the index. */
+/** The files as Aleph writes the index. */
 function render(db: Db): Files {
-  const { text, written } = renderWorkspace(db)
-  return { text, trash: renderTrash(db, written).text }
+  const { files, written } = renderFolder(db)
+  return { org: files, trash: renderTrash(db, written).text }
 }
 
-const same = (a: Files, b: Files) => a.text === b.text && a.trash === b.trash
+/** The org files whose text `b` changed from `a`: a text for each written, null for each gone. */
+function changes(a: Files, b: Files): Map<string, string | null> {
+  const out = new Map<string, string | null>()
+  for (const [path, text] of b.org) if (a.org.get(path) !== text) out.set(path, text)
+  for (const path of a.org.keys()) if (!b.org.has(path)) out.set(path, null)
+  return out
+}
+
+const same = (a: Files, b: Files) => a.trash === b.trash && changes(a, b).size === 0
+
+/** The workspace in `folder`: the org files a load reads, and the trash file. */
+function readFiles(folder: string): Files {
+  const org = readOrgTexts(folder, [...listOrgFiles(folder).keys()].filter(namedByLayout))
+  return { org, trash: readTrash(folder) }
+}
 
 /** A throwaway index of the two files, handed to `use`, then gone. */
 function withIndex<T>(files: Files, use: (ctx: Ctx) => T): T {
@@ -142,10 +159,10 @@ function withIndex<T>(files: Files, use: (ctx: Ctx) => T): T {
   }
 }
 
-/** The trash file beside `orgPath`, empty when there is none. */
-function readTrash(orgPath: string): string {
+/** The trash file in `folder`, empty when there is none. */
+function readTrash(folder: string): string {
   try {
-    return readFileSync(join(dirname(orgPath), '.aleph', TRASH_FILE), 'utf8')
+    return readFileSync(join(folder, '.aleph', TRASH_FILE), 'utf8')
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code === 'ENOENT') return ''
     throw e
@@ -154,7 +171,7 @@ function readTrash(orgPath: string): string {
 
 /** Write `text` to `path` by a rename, as Aleph writes its files. */
 function writeByRename(path: string, text: string): void {
-  const tmp = join(dirname(path), `.${basename(path)}.backlog-${randomUUID()}`)
+  const tmp = `${path}.backlog-${randomUUID()}`
   writeFileSync(tmp, text)
   renameSync(tmp, path)
 }
@@ -440,18 +457,20 @@ function inboxRows(text: string): Map<string, string> {
   return rows
 }
 
-function watchInbox(orgPath: string): void {
-  let seen = new Set(inboxRows(readFileSync(orgPath, 'utf8')).keys())
-  console.error(`watching the Inbox of ${orgPath}: ${seen.size} rows there now`)
+function watchInbox(folder: string): void {
+  const text = () => joinFolder(readFiles(folder).org).text
+  let seen = new Set(inboxRows(text()).keys())
+  console.error(`watching the Inbox of ${folder}: ${seen.size} rows there now`)
   let timer: NodeJS.Timeout | null = null
-  // The folder, since Aleph and this tool write the file by a rename.
-  watch(dirname(orgPath), (_event, name) => {
-    if (name !== null && name !== basename(orgPath)) return
+  // The folder and the layout's folders in it, since Aleph and this tool
+  // write each file by a rename.
+  watch(folder, { recursive: true }, (_event, name) => {
+    if (name !== null && !namedByLayout(name)) return
     if (timer !== null) clearTimeout(timer)
     timer = setTimeout(() => {
       let rows: Map<string, string>
       try {
-        rows = inboxRows(readFileSync(orgPath, 'utf8'))
+        rows = inboxRows(text())
       } catch {
         return
       }
@@ -476,37 +495,44 @@ function readOps(source: string): Op[] {
 }
 
 function main(): void {
-  const orgPath = resolve(arg('org')?.replace(/^~/, homedir()) ?? join(homedir(), 'Library/Mobile Documents/com~apple~CloudDocs/showoff/showoff.org'))
-  const valued = new Set(['--org', '--depth'])
+  const folder = resolve(arg('workspace')?.replace(/^~/, homedir()) ?? join(homedir(), 'Library/Mobile Documents/com~apple~CloudDocs/showoff'))
+  const valued = new Set(['--workspace', '--depth'])
   const [command, operand] = process.argv.slice(2).filter((a, i, all) => !a.startsWith('--') && !valued.has(all[i - 1] ?? ''))
   if (command === 'show') {
     const depth = Number(arg('depth') ?? 2)
-    withIndex({ text: readFileSync(orgPath, 'utf8'), trash: readTrash(orgPath) }, (ctx) => {
+    withIndex(readFiles(folder), (ctx) => {
       const root = resolveRef(ctx.db, operand ?? 'tasks', new Map())
       for (const line of show(ctx.db, root, depth)) console.log(line)
     })
   } else if (command === 'apply') {
     if (operand === undefined) throw new Error('apply takes the ops: a JSON file or a JSON array')
-    const before: Files = { text: readFileSync(orgPath, 'utf8'), trash: readTrash(orgPath) }
+    const before = readFiles(folder)
     const { files, log } = applyOps(before, readOps(operand))
     for (const line of log) console.log(line)
     if (process.argv.includes('--dry-run')) {
       console.log('dry run: nothing written')
       return
     }
-    if (!same({ text: readFileSync(orgPath, 'utf8'), trash: readTrash(orgPath) }, before)) {
-      throw new Error(`${orgPath} or its trash file changed while the tool ran: nothing written, run it again`)
+    if (!same(readFiles(folder), before)) {
+      throw new Error(`a file in ${folder}, or its trash file, changed while the tool ran: nothing written, run it again`)
     }
-    // The trash file first: a running Aleph reloads at the org file's
+    // The trash file first: a running Aleph reloads at the org files'
     // write, and finds the rows there to list.
     if (files.trash !== before.trash) {
-      mkdirSync(join(dirname(orgPath), '.aleph'), { recursive: true })
-      writeByRename(join(dirname(orgPath), '.aleph', TRASH_FILE), files.trash)
+      mkdirSync(join(folder, '.aleph'), { recursive: true })
+      writeByRename(join(folder, '.aleph', TRASH_FILE), files.trash)
     }
-    writeByRename(orgPath, files.text)
-    console.log('written')
+    // The org files it changed, each by a rename, several behind a list.
+    const staging = mkdtempSync(join(tmpdir(), 'aleph-backlog-write-'))
+    try {
+      const written = changes(before, files)
+      writeOrgFiles(folder, staging, written)
+      console.log(`written: ${[...written.keys()].join(', ') || 'nothing'}`)
+    } finally {
+      rmSync(staging, { recursive: true, force: true })
+    }
   } else if (command === 'watch') {
-    watchInbox(orgPath)
+    watchInbox(folder)
   } else {
     console.error('pnpm backlog show [<ref>] [--depth N] | apply <ops> [--dry-run] | watch   (see scripts/backlog.ts)')
     process.exitCode = 1
