@@ -13,6 +13,8 @@ import { usePinnedBlocks, useShowPinned } from '../hooks/usePinnedBlocks.js'
 import { useRecentNodes } from '../hooks/useRecentNodes.js'
 import { SidebarSection } from './SidebarSection.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
+import { useSidePane } from '../contexts/SidePaneContext.js'
+import { useOpenElsewhere, type OpenKeys } from '../hooks/useOpenElsewhere.js'
 import { useDataVersion, useTopicVersion } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
 import { formatBlockLabel } from '../lib/calendar.js'
@@ -29,7 +31,9 @@ function collapseKey(blockId: string) {
 // 2026-10-18), whose rows open their node by the way they were reached.
 function PinnedNode({ block, depth, isRoot, via = 'pin' }: { block: BlockWithPlacement; depth: number; isRoot: boolean; via?: 'pin' | 'recent' }) {
   const { toggleCollapsed } = useCollapseContext()
-  const { jumpToBlock } = useNavigationContext()
+  const { jumpToBlock, openInNewTab } = useNavigationContext()
+  const openElsewhere = useOpenElsewhere()
+  const sidePane = useSidePane()
   const { bump } = useDataVersion()
   const key = collapseKey(block.block.id)
   const collapsed = useCollapsed(key)
@@ -103,14 +107,23 @@ function PinnedNode({ block, depth, isRoot, via = 'pin' }: { block: BlockWithPla
     void jumpToBlock(block.block.id, via)
   }, [block.block.id, jumpToBlock, via])
 
-  // Unpin is only meaningful at the top level of the sidebar tree —
-  // descendant rows are rendered through their parent's pin and don't
-  // have their own placement under Favorites to remove.
+  // With Cmd in a new tab, with Shift in the side pane, as a bullet or a
+  // link opens (your Inbox, 2026-10-28): a click on the name, a double
+  // click on the bullet.
+  const openKeyed = useCallback(
+    (keys: OpenKeys) => openElsewhere(block.block.id, keys),
+    [openElsewhere, block.block.id],
+  )
+
+  // Every entry opens elsewhere from its menu too. Unpin is only meaningful
+  // at the top level of Pinned: descendant rows are rendered through their
+  // parent's pin and don't have their own placement under Favorites to
+  // remove.
+  const canUnpin = isRoot && via === 'pin'
   const handleContextMenu = useCallback((e: ReactMouseEvent<HTMLDivElement>) => {
-    if (!isRoot || via !== 'pin') return
     e.preventDefault()
     setMenuPos({ x: e.clientX, y: e.clientY })
-  }, [isRoot, via])
+  }, [])
 
   const closeMenu = useCallback(() => setMenuPos(null), [])
 
@@ -134,10 +147,14 @@ function PinnedNode({ block, depth, isRoot, via = 'pin' }: { block: BlockWithPla
           glyph={glyph}
           onToggleCollapse={() => toggleCollapsed(key)}
           onHoist={() => { void navigate() }}
+          onOpenElsewhere={openKeyed}
         />
         <button
           className="sidebar-pinned-title"
-          onClick={() => { void navigate() }}
+          onClick={(e) => {
+            if (openKeyed(e)) return
+            void navigate()
+          }}
           title={label}
         >
           {label || '(untitled)'}
@@ -157,10 +174,34 @@ function PinnedNode({ block, depth, isRoot, via = 'pin' }: { block: BlockWithPla
           <button
             className="block-context-menu-item"
             onMouseDown={(e) => e.preventDefault()}
-            onClick={() => { void handleUnpin() }}
+            onClick={() => {
+              closeMenu()
+              void openInNewTab(block.block.id)
+            }}
           >
-            <span className="block-context-menu-label">Unpin from sidebar</span>
+            <span className="block-context-menu-label">Open in new tab</span>
           </button>
+          {sidePane.available && (
+            <button
+              className="block-context-menu-item"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                closeMenu()
+                void sidePane.openToSide(block.block.id)
+              }}
+            >
+              <span className="block-context-menu-label">Open to the side</span>
+            </button>
+          )}
+          {canUnpin && (
+            <button
+              className="block-context-menu-item"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => { void handleUnpin() }}
+            >
+              <span className="block-context-menu-label">Unpin from sidebar</span>
+            </button>
+          )}
         </ContextMenu>
       )}
     </>

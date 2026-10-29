@@ -107,3 +107,55 @@ test('Shift opens the side pane from a link, a pill row, a clone pill and a bull
     await ws.close()
   }
 })
+
+// Pinned's and Recent's entries open elsewhere the same way, and from their
+// menu (your Inbox, 2026-10-28); Unpin stays Pinned's own.
+const PINNED = `${SOURCE}** Favorites
+${drawer('00000000-0000-0000-0000-000000000006')}*** [[id:${PROJECT}][Project]]
+`
+const sidebarEntry = (page: Page, list: string, name: string) =>
+  page
+    .locator('.sidebar-section', { has: page.locator('.sidebar-section-title', { hasText: list }) })
+    .locator('.sidebar-pinned-title', { hasText: new RegExp(`^${name}$`) })
+
+test('Pinned\'s and Recent\'s entries open in a new tab with Cmd, the side pane with Shift, and from their menu', async () => {
+  const ws = await launchWith(PINNED)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Home')
+    // Meeting opened once, from Cmd+F, so Recent lists it; then back to Home.
+    await page.keyboard.press('Meta+f')
+    await page.locator('.global-search-input').fill('Meeting')
+    await page.locator('.global-search-item', { hasText: 'Meeting' }).first().click()
+    await expect(page.locator('.hoist-title')).toHaveText(['Meeting'])
+    await gotoSection(page, 'Home')
+    await expect(page.locator('.hoist-title')).toHaveCount(0)
+
+    await sidebarEntry(page, 'Pinned', 'Project').click({ modifiers: ['Meta'] })
+    await expect(tabs(page)).toHaveText(['Home', 'Project'])
+    await expect(activeTab(page)).toHaveText('Project')
+    await backHome(page)
+
+    await sidebarEntry(page, 'Recent', 'Meeting').click({ modifiers: ['Shift'] })
+    await expect(sideTitle(page)).toHaveText('Meeting')
+    // The page stayed on Home.
+    await expect(page.locator('.app-main:not(.app-main--side) .hoist-title')).toHaveCount(0)
+    await page.locator('.side-pane').getByLabel('Close the side pane').click()
+
+    await sidebarEntry(page, 'Pinned', 'Project').click({ button: 'right' })
+    const menu = page.locator('.block-context-menu')
+    await expect(menu.locator('.block-context-menu-label')).toHaveText(['Open in new tab', 'Open to the side', 'Unpin from sidebar'])
+    await menu.getByText('Open to the side').click()
+    await expect(sideTitle(page)).toHaveText('Project')
+    await page.locator('.side-pane').getByLabel('Close the side pane').click()
+
+    await sidebarEntry(page, 'Recent', 'Meeting').click({ button: 'right' })
+    await expect(menu.locator('.block-context-menu-label')).toHaveText(['Open in new tab', 'Open to the side'])
+    await menu.getByText('Open in new tab').click()
+    // A new tab opens beside the one in view.
+    await expect(tabs(page)).toHaveText(['Home', 'Meeting', 'Project'])
+    await expect(activeTab(page)).toHaveText('Meeting')
+  } finally {
+    await ws.close()
+  }
+})
