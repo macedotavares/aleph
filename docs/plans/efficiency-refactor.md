@@ -42,7 +42,9 @@ a large import, with years of History):
   32-bit floats at 1.5 KB a block, 1.5 GB at a million
   (`semantic/vector-store.ts`). A fourth comes with the CRDT, its document
   on every device, the phone included: the spike (EA7) measures what it
-  holds before anything stands on it.
+  holds before anything stands on it. The first two left the main process
+  in EA12b (2026-10-29): the writer keeps the last few files it wrote, and
+  the snapshot is built on a thread of its own and keeps no texts.
 - **A quarter second is the felt time**: from the input to the last frame
   the gesture changes. The ledger's `busy` runs on to the last work a
   gesture causes, its save a second later included; it stays the measure of

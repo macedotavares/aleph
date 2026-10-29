@@ -76,7 +76,7 @@ pnpm efficiency:report --gesture "the Trash" # one gesture: calls, statements, f
 | E4 | The Trash reads every past version back from History (✅ fixed 2026-10-23) | 14.6 s, 1.9M statements; 6.9 s on 2026-10-22; 0.35 s since | 23 s with a grown History; 0.34 s since | 32 s, a 1.2 GB heap; 0.34 s since | 69 s, a 1.6 GB heap; 0.50 s since | every visit, and every refresh while it shows |
 | E5 | Writes that change nothing, and saves that write the whole file anyway (✅ fixed 2026-10-22) | 2 MB | 9.5 MB | 19 MB | 38 MB | every open and every visit to the Calendar |
 | E6 | Live search reruns every search node on screen at every write (✅ fixed 2026-10-26) | 8 ms a query; no query since | 27 ms; none since | 47 ms; none since | 79 ms; none since | every write, per search node in view |
-| E7 | Every save rewrites the whole org file, into the synced folder (✅ built 2026-10-29 on the `ea12a` branch, unmerged) | 2 MB; 43 KB since | 9.5 MB; 43 KB since | 19 MB; 43 KB since | 38 MB; not measured since | every save |
+| E7 | Every save rewrites the whole org file, into the synced folder (✅ built 2026-10-29, EA12a; by file from the index, EA12b) | 2 MB; 43 KB since | 9.5 MB; 43 KB since | 19 MB; 43 KB since | 38 MB; not measured since | every save |
 | E8 | A change from outside rebuilds the whole index (✅ fixed 2026-10-28; read by file 2026-10-29, on the `ea12a` branch) | 5.3 s; shown in 0.74 s since, the reload 0.04 s by file | 6.7 s; 2.27 s since, 0.08 s by file | 11 s; 2.24 s since, 0.10 s by file | 60 s; not measured since | every outside edit |
 | E9 | Each row reads for itself as it mounts (✅ fixed 2026-10-24; a search's results 2026-10-26; a long list's rows 2026-10-27) | 507 calls a page; 38 since | 507; 38 since | 507; 38 since | 507; 38 since | every page, every expand |
 | E10 | One row's change renders the whole page (✅ fixed 2026-10-24) | 1,257 renders; 22 since | 1,257; 22 since | 1,257; 22 since | 1,855; 22 since | every open and close of a row |
@@ -195,6 +195,19 @@ read each block of the file with a statement of its own (121,000 at
 hold less than about a quarter of the workspace. A month of a real
 Library holds the pages made in it, so the share falls as the workspace
 grows.
+
+**A small file read alone reads only its own blocks** (f5eac817,
+2026-10-29): at 100k the check read about 60,000 blocks for a month of a
+few KB, 0.7 s a file, its level-by-level read going ahead into every
+sibling list on the way down; 7 ms since.
+
+**The snapshot on a thread of its own** (EA12b, 2026-10-29,
+`plans/ea12-the-folder-of-org-files.md`): built from a read of the index
+and written there, the main process running only the search nodes it
+names. Built and written, the log's line, which now times the thread:
+111 → 158 ms at 6k, 414 → 1,068 ms at 50k, on another core; the main
+process's share was the whole of it before (E1's table above: 0.7 s at
+100k after each pause).
 
 ### E2 — Statements that read a whole table, per row or per write *(critical)*
 
@@ -458,6 +471,26 @@ every heading's lines and assembles every file's text before comparing
 them, which EA12b ends. A write to a file the grown workspaces made
 large (the Library's month, 11 MB at 50k) saves in 114–134 ms. The
 snapshot, 10 s later, is still written whole into the folder (E1).
+
+**By file, from the index, 2026-10-29** (EA12b, 9aa62ed0, ad4c70fc,
+939dfb64; `plans/ea12-the-folder-of-org-files.md`): the writer keeps no
+model of the workspace. A save renders the files its writes reach, each
+alone from the index, the last four written kept with what they read.
+The probe's saves, the log's line (6k and 50k on the build before
+939dfb64, which also rendered each month's year):
+
+| | 6k | 25k | 50k |
+|---|---|---|---|
+| A save to a day's file, EA12a → EA12b | 11–28 → 9–38 ms | 19–42 → 9–30 ms | 33–75 → 10–28 ms |
+| A save to the grown Library month (1.2 / 5 / 11 MB): its first, then kept | 124, then 54–59 ms | 399, then 124–131 ms | 981, then 194 ms; 821 once dropped |
+| The main process's heap, median over the gestures, EA11 → EA12b | 33.7 → 21 MB | 101 → 29 MB | 168 → 39 MB |
+
+A day's file now saves in the same time at every size. The grown
+workspaces' Library October, 45% of their blocks, is read whole the first
+time a session writes it, and at 50k it and the day's month passed the
+16 MB of text the writer keeps, so the redo read it again. A month of a
+real Library holds the pages made in it, 1.2 MB in showoff, where a kept
+save takes 6 ms outside the app.
 
 ### E8 — A change from outside rebuilds the whole index *(high)*
 
@@ -1007,7 +1040,11 @@ bundles holds every ref the session's holds.
   semantic worker's vectors at 1.5 KB a block. The probe will read each
   process's heap and resident memory at a gesture's end. (✅ 2026-10-22,
   EA3: each process's resident memory and the main process's and the
-  window's heaps, at every gesture's end.)
+  window's heaps, at every gesture's end.) (✅ 2026-10-29, EA12b: the
+  writer keeps the last few files it wrote, and the snapshot is built on a
+  thread of its own and keeps no texts. The main process's heap, the
+  median over the probe's gestures: 33.7 → 21 MB at 6k, 168 → 39 MB at
+  50k; 338 MB of it at 100k was the writer, measured outside the app.)
 - At rest the window isn't idle: over a minute with nothing pressed, 1.3 s
   of CPU in the window and 2.6 s in the GPU process, at every size. What
   runs is to find. (✅ found 2026-10-22, EA3: the caret's breath, E15,

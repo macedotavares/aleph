@@ -366,7 +366,7 @@ designed for two writers. The refactor's plan, with the author's answers of
 | EA9 | The semantic index by change, int8 vectors, the GPU measured | M–L | ✅ shipped 2026-10-26 |
 | EA10 | Long lists by window | M–L | ✅ shipped 2026-10-27 |
 | EA11 | A reload that takes what changed; a new build keeps the index | L | ✅ shipped 2026-10-28 |
-| EA12 | The folder of org files, the drawer trimmed | XL | EA12a shipped 2026-10-29 |
+| EA12 | The folder of org files, the drawer trimmed | XL | EA12a and EA12b shipped 2026-10-29 |
 | EA13 | Devices in sync through the CRDT, a second Mac included | XL | |
 | EA14 | The Graph at a million: a neighbourhood | M–L | |
 | EA15 | The budgets, and a run at a million blocks | M | |

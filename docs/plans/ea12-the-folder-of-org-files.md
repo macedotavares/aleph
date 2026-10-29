@@ -15,8 +15,9 @@ recommended (Decide first, the build, at the end): the Library keeps its
 pages in creation order, and a file per node holds each node's own lines.
 **EA12a shipped 2026-10-29**: built on the branch `ea12a` from 2026-10-28,
 merged into main on 2026-10-29 with showoff's conversion (Built, below).
-EA12b to EA12d are ahead; EA12b planned 2026-10-29, its two questions
-answered the same day as recommended.
+**EA12b built 2026-10-29** (9aa62ed0, ad4c70fc; Built (EA12b), below),
+its two questions answered the same day as recommended. EA12c and EA12d
+are ahead.
 
 ## Built (EA12a, 2026-10-28 and 29)
 
@@ -145,6 +146,89 @@ before it files (`reload.ts`, steps 15 and 15b). The long walk then differs
 in one seed of 400, both ways: seed 267, where a trail's two rows stand in
 another order after a reload until the next save. It predates EA12a and
 the Library, and is filed in the backlog.
+
+## Built (EA12b, 2026-10-29)
+
+- **The writer by file** (`org-sync/org-writer.ts`). It keeps no model of
+  the workspace. A save finds the files its writes reach
+  (`touchedFiles`): the triggers' records, with two new ones (the blocks
+  whose places or trash entry changed, and the blocks whose links in
+  changed), grown by the rules the model applied, each read from the
+  index: what lies under a block whose places changed and has a place
+  elsewhere; the holders of a value with no place of its own; a date
+  whose links in changed; the holders a definition's new drawer key
+  moves; a Library page's month after it left the Library or its time
+  changed; a date's own file after it moved, and a year's months'. Past a
+  quarter of the index changed, the folder is rendered whole.
+- **The last files kept** (your answer to question 2; `HeldFile`,
+  `org-sync/file-scope.ts`). The four files written last, within 16 MB
+  of text, keep their walk with what it read from the index, their model
+  and every placement's lines. Every save hands each one what its writes
+  named, reached or not, and its next render forgets those blocks, walks
+  the file again from what it holds, and brings its model up to date for
+  them alone (`SerializeModel.refreshFiles`), what their text reads from
+  elsewhere read again exactly. A value two holders or more hold is never
+  written on its line, so its holders are left as they are.
+- **What a save records.** What the files leave out (`org_unwritten`) is
+  asked again of the blocks a save named, the dates above them, what the
+  record already holds, what lies under a block the files no longer
+  carry, and every block of a trash file rendered again
+  (`unwrittenAfter`, `workspace-trash.ts`). Whether the files carry a
+  block is read from the rendered texts, and from the record for the
+  files a save left alone (`FilesCarry`).
+- **The reload's merge** renders the files it reads, each alone from the
+  index, which the reload rolls back to before each read.
+- **Copy and Duplicate** read the rows they copy
+  (`SerializeModel.loadRows`).
+- **The snapshot on a thread of its own** (your answer to question 1;
+  `org-sync/snapshot-builds.ts`, `snapshot-worker.ts`). The thread builds
+  the snapshot from one read of the index, and builds none while the
+  index holds a write the files lack; the main process runs the search
+  nodes it names and sends back their results, which the thread writes.
+  A switch's flush builds on the main process. The text cache it kept
+  between builds is gone.
+- **Found on the way.** The idle check read about 60,000 blocks for a
+  small file at 100k (0.7 s a file), and the Library's month read every
+  Library page: fixed in f5eac817, 7 ms a small month. Eleven more seeds
+  of the writer's walk found `IndexFiles` naming one year's file for two
+  year headings reading the same year; the first in order takes it, as
+  the writer's walk gives it (`firstDated`).
+- **Measured outside the app** (2026-10-29), the writer's render alone,
+  a word typed and Enter, ten of each:
+
+  | | The first save | Then, the file kept | The writer holds |
+  |---|---|---|---|
+  | Showoff, the backlog's October (1.2 MB) | 88–94 ms | 6 ms | 15 MB |
+  | Showoff, today's month (37 KB) | 20 ms | 2 ms | 3 MB |
+  | 100k, a Library month (5.7 MB) | 650–950 ms | 21 ms | 65 MB |
+  | 100k, a month of days | 44 ms | 6 ms | 3 MB |
+
+  The old writer held 19 MB in showoff and 338 MB at 100k, and walked
+  every heading at each save: 4 ms in showoff, 78 ms at 100k.
+- **Measured in the app** (`pnpm efficiency`, 2026-10-29, the probe's
+  workspaces grown again from showoff; the ledger's E7 has the table).
+  The main process's heap, the median over the gestures: 33.7 → 21 MB at
+  6k, 101 → 29 MB at 25k, 168 → 39 MB at 50k. A save to a day's file:
+  9–38 / 9–30 / 10–28 ms, where EA12a's grew from 11–28 to 33–75 ms. A
+  save to the grown Library month, 45% of those workspaces' blocks: the
+  first 124 / 399 / 981 ms, then 54–59 / 124–131 / 194 ms kept; at 50k
+  it and the day's month passed the 16 MB the writer keeps, and the redo
+  read it again (821 ms), where EA12a's whole model saved it in 114–134
+  ms. The snapshot, built and written on its thread: 158 ms at 6k, 537
+  ms at 25k, 1,068 ms at 50k, off the main process. The first 25k run
+  lost the probe's hold on its window after six gestures, the page alive
+  in the app; the run again passed whole.
+- **Tests.** `org-writer.test.ts` keeps a copy of the folder that only
+  the saves change, and holds every file of it after each save to a full
+  render, with the trash file and the record of what the files leave
+  out, and every 10 steps three copied rows read alone against the whole
+  index. Twelve seeds of its 2,000-step walk pass (`WRITER_SEEDS`,
+  `WRITER_SEED_FROM`). `snapshot.test.ts` holds the thread's snapshot to
+  the main process's. The desktop unit suite passes, the History pack
+  test aside, which times out under the suite's load on main's code too.
+  The full e2e suite on the build of 939dfb64, every save checked against
+  a full render: 758 of 760, the two left (the continuous calendar's and
+  the section fade's "Today" label) the two that fail on main's build.
 
 ## The problem
 
