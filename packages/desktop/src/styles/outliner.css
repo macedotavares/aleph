@@ -420,8 +420,9 @@ body.outliner-dnd-active * {
    its height follows its lines (BlockNote). docs/design-system.md, "Note
    text". */
 .block-note {
-  flex: 0 0 calc(100% - 24px);
-  margin: 0 0 var(--space-1) 24px;
+  --note-inset: 24px;
+  flex: 0 0 calc(100% - var(--note-inset));
+  margin: 0 0 var(--space-1) var(--note-inset);
   box-sizing: border-box;
   display: block;
   padding: 0;
@@ -452,6 +453,13 @@ body.outliner-dnd-active * {
   padding-bottom: calc(var(--space-1) + 1px);
 }
 
+/* A task's note starts where its text does, past the box: the box's 2px
+   margin, its 14px and the 6px after it (`.task-checkbox`). Your Inbox,
+   2026-10-27. */
+.outline-item-row.has-task > .block-note--row {
+  --note-inset: calc(24px + 2px + 14px + 6px);
+}
+
 /* The guide under a row with its children open starts at the bullet's line,
    as on a row with nothing under its text: beside a note or an image under
    the text, the line runs down their left. The indent they take is padding
@@ -461,7 +469,7 @@ body.outliner-dnd-active * {
 .outline-item:not(.block-properties-item, .is-day-heading):has(> .outline-item-children) > .outline-item-row > :is(.block-note--row, .attachment-previews, .row-view) {
   flex-basis: calc(100% - 9px);
   margin-left: 9px;
-  padding-left: 15px;
+  padding-left: calc(var(--note-inset, 24px) - 9px);
   background: linear-gradient(var(--surface-active), var(--surface-active)) 0 0 / 1px 100% no-repeat;
 }
 
@@ -5861,6 +5869,7 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   flex: none;
   align-self: flex-start;
   box-sizing: border-box;
+  /* Its margin, width and gap set where a task's note starts (`.block-note--row`). */
   width: 14px;
   height: 14px;
   margin: calc(var(--row-first-line-center) - 7px) 6px 0 2px;

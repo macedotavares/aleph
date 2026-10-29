@@ -7,6 +7,7 @@ import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { gotoSection, launchWith, type Workspace } from './workspace.js'
 import { withoutPropertyDrawers } from '../test-support/org-text.js'
+import { inkIn, textInk } from './ink.js'
 
 const STAMP = '[2026-09-26 Sat 09:00]'
 const TARGET = 'ee000000-0000-4000-a000-000000000001'
@@ -222,4 +223,44 @@ test("a references entry shows the mentioning row's note", async () => {
     await expect(page.locator('.block-note--title')).toHaveCount(0)
     await expect(noteOf(page, 'Mentions Target')).toHaveValue("the mentioning row's note")
   })
+})
+
+// A task's note starts where its text starts, past the box (your Inbox,
+// 2026-10-27): with nothing under the row, and with its children open,
+// where the guide runs down the note's left.
+const TASKS = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** The plain row
+Then a plain note
+*** TODO Task row
+Then a task's note
+*** TODO Task parent
+Then a parent task's note
+**** Task child
+`
+
+test("a row's note starts where its text starts, past a task's box", async () => {
+  const ws = await launchWith(TASKS)
+  try {
+    const page = ws.page
+    await gotoSection(page, 'Home')
+    for (const title of ['The plain row', 'Task row', 'Task parent']) {
+      const note = noteOf(page, title)
+      await expect(note).toBeVisible()
+      // Where its text starts: its box, past the padding the guide draws in.
+      const box = await note.evaluate((el) => {
+        const b = el.getBoundingClientRect()
+        return { x: b.x + parseFloat(getComputedStyle(el).paddingLeft), y: b.y }
+      })
+      const textBox = (await text(page, title).boundingBox())!
+      expect(Math.abs(box.x - textBox.x), title).toBeLessThan(0.5)
+      // And by ink: the note's first letter against the row's, both a T.
+      const noteInk = await inkIn(page, { x: box.x - 3, y: box.y, width: 12, height: 14 })
+      const rowInk = await textInk(page, text(page, title), 'T')
+      expect(noteInk, title).not.toBeNull()
+      expect(Math.abs(noteInk!.left - rowInk.left), title).toBeLessThan(0.75)
+    }
+  } finally {
+    await ws.close()
+  }
 })
