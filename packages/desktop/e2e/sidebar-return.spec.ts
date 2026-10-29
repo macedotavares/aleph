@@ -61,16 +61,17 @@ test('Home returns to its own view of a node a link opened from the Library', as
 
 // Your steps from TASKS.md (Outliner, 2026-10-05): a tagged node created in
 // Home, linked from today. Its page opens with no Library in the
-// breadcrumbs, through its one place, Home (your answer of 2026-10-08),
-// and Back returns to today.
-test('a link to a tagged node opens it through its one place, and Back returns to today', async () => {
+// breadcrumbs, and, since the Library holds it, with no path at all (your
+// answer of 2026-10-28, which replaced the one of 2026-10-08 for such a
+// node); Back returns to today.
+test('a link to a tagged node opens it with no path, and Back returns to today', async () => {
   const ws = await launchWith(SOURCE)
   try {
     const { page } = ws
     await gotoSection(page, 'Calendar')
     await page.locator('.inline-link', { hasText: 'José Silva' }).first().click()
     await expect(page.locator('.hoist-title')).toHaveText('José Silva')
-    await expect(page.locator('.breadcrumb-bar .crumb')).toHaveText(['Home'])
+    await expect(page.locator('.breadcrumb-bar .crumb')).toHaveCount(0)
 
     await page.keyboard.press('Meta+BracketLeft')
     await expect(page.locator('.hoist-title')).toHaveCount(0)
