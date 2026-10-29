@@ -531,6 +531,26 @@ lines it no longer needs. Serialization rule 1 and the decision of
 2026-09-29 are amended in its commit. The page's month (The folder) reads
 the same time.
 
+**A node's file only when it says something** (your answer, 2026-10-29,
+after seeing showoff's folder: `library.org` and `calendar.org` "always
+the same and virtually empty"). A file named for a node is written only
+while its drawer holds something beyond what a load would make anyway, and
+goes, as an emptied month does, when it no longer does:
+
+- `calendar.org` goes: the Calendar's id is fixed, and its times say
+  nothing.
+- A year's file goes: a year's id comes from its date, the same at every
+  load on every Mac, so no file has to keep it. A year made before keeps
+  its id until nothing points at it; in showoff nothing in the files
+  points at 2026's today.
+- `library.org` stays while the Library has a view of its own (showoff's
+  sorts by Created, newest first), and goes when the view is the default.
+- A missing node file loads as the node with its fixed or derived id and
+  the default view. The load, the reload by file and the idle check join
+  the case; the corpus gains a folder with none of the three.
+
+This amends question 2's answer (a file per node, 2026-10-28).
+
 ### 5. EA12d — What else reads the folder
 
 - **The Emacs companion** (`~/.emacs.d/init.el`, set up 2026-10-06):
@@ -621,3 +641,7 @@ outside those: the Library (its sort), the Calendar, each year, and Root
 **Your answer, 2026-10-28: a file per node.** `library.org`, `calendar.org`
 and a file per year hold their node's drawer; every file starts with its
 node's drawer, then its rows.
+
+**Amended 2026-10-29, for EA12c**: a node's file only while it holds
+something of its own; `calendar.org` and the year files go, `library.org`
+stays while the Library has its own view (EA12c, below).
