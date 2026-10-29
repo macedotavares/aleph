@@ -9,6 +9,8 @@ import { contentToPlainText } from '../lib/render-links.js'
 import { formatBlockLabel } from '../lib/calendar.js'
 import { isModKey } from '../lib/keys.js'
 import { insertLinkAt, releaseInsertTarget, type InsertTarget } from '../lib/insert-link.js'
+import { readRecentSearches, rememberSearch } from '../lib/recent-searches.js'
+import { workspaceService } from '../services/workspace-service.js'
 import { SuggestionRow } from './SuggestionRow.js'
 import { Icon } from './Icon.js'
 
@@ -43,9 +45,27 @@ export function GlobalSearch({ onClose, insertTarget = null, initialQuery = '', 
   const { results, pending } = useSearchAll(query)
   const status = useSemanticStatus()
 
+  // The workspace's recent searches, newest first, and the one ↑ brought
+  // back into the field: null once you type (your Inbox, 2026-10-27).
+  const workspace = useRef<string | null>(null)
+  const recent = useRef<string[]>([])
+  const [recalled, setRecalled] = useState<number | null>(null)
+
   useEffect(() => {
     inputRef.current?.focus()
+    let gone = false
+    workspaceService.getStatus().then((s) => {
+      if (gone || s.dir === null) return
+      workspace.current = s.dir
+      recent.current = readRecentSearches(s.dir)
+    }).catch(() => {})
+    return () => { gone = true }
   }, [])
+
+  /** The search a result opened or linked: the newest of the recent ones. */
+  const remember = useCallback(() => {
+    if (workspace.current !== null) rememberSearch(workspace.current, query)
+  }, [query])
 
   // The row the box holds goes back to its blur when the box closes by any
   // way not below (lib/insert-link.ts); a release already made is a no-op.
@@ -75,6 +95,7 @@ export function GlobalSearch({ onClose, insertTarget = null, initialQuery = '', 
   const openResult = useCallback(
     async (result: BlockWithPlacement) => {
       const id = result.block.id
+      remember()
       // For a new tab, the result opens in one, a tag's page too.
       if (inNewTab) {
         await openInNewTab(id)
@@ -102,7 +123,7 @@ export function GlobalSearch({ onClose, insertTarget = null, initialQuery = '', 
       await jumpToBlock(id, 'search')
       onClose()
     },
-    [jumpToBlock, navigateToTag, openInNewTab, onClose, insertTarget, inNewTab],
+    [jumpToBlock, navigateToTag, openInNewTab, onClose, insertTarget, inNewTab, remember],
   )
 
   // Cmd+Enter: a link to the result, at the caret of the row being edited.
@@ -110,12 +131,13 @@ export function GlobalSearch({ onClose, insertTarget = null, initialQuery = '', 
   const insertResult = useCallback(
     (result: BlockWithPlacement) => {
       if (insertTarget === null || isTagBlock(result)) return
+      remember()
       const label = formatBlockLabel(result.block.content, result.ancestors) || result.block.id.slice(0, 8)
       linking.current = true
       onClose()
       requestAnimationFrame(() => insertLinkAt(insertTarget, result.block.id, label))
     },
-    [insertTarget, onClose],
+    [insertTarget, onClose, remember],
   )
 
   const handleKeyDown = useCallback(
@@ -123,6 +145,22 @@ export function GlobalSearch({ onClose, insertTarget = null, initialQuery = '', 
       if (e.key === 'Escape') {
         e.preventDefault()
         leave(true)
+        return
+      }
+      // In an empty field, or on a search ↑ brought back, the arrows step
+      // through the recent searches: ↑ an older one, ↓ a newer one, and
+      // past the newest the field empties. Once you type, they move
+      // through the results.
+      if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !e.metaKey && !e.altKey && (recalled !== null || query === '')) {
+        e.preventDefault()
+        const at = e.key === 'ArrowUp' ? (recalled ?? -1) + 1 : (recalled ?? 0) - 1
+        if (at < 0) {
+          setRecalled(null)
+          setQuery('')
+        } else if (at < recent.current.length) {
+          setRecalled(at)
+          setQuery(recent.current[at]!)
+        }
         return
       }
       if (e.key === 'ArrowDown') {
@@ -144,7 +182,7 @@ export function GlobalSearch({ onClose, insertTarget = null, initialQuery = '', 
         return
       }
     },
-    [results, selectedIndex, openResult, insertResult, leave],
+    [results, selectedIndex, openResult, insertResult, leave, recalled, query],
   )
 
   const row = (r: BlockWithPlacement, i: number) => {
@@ -190,7 +228,10 @@ export function GlobalSearch({ onClose, insertTarget = null, initialQuery = '', 
             type="text"
             placeholder="Search blocks…"
             value={query}
-            onChange={e => setQuery(e.target.value)}
+            onChange={e => {
+              setRecalled(null)
+              setQuery(e.target.value)
+            }}
             onKeyDown={handleKeyDown}
             // Search queries are often partial words, names, or block ids
             // — auto-correction and friends mangle them and surface the
