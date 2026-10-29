@@ -6847,8 +6847,25 @@ button.day-heading-label:hover {
   width: 180px;
 }
 
+/* The emoji's remove button sits inside its box, at its right, as a search
+   field holds its clear button (your Inbox, 2026-10-28): the box's 28px
+   leave 4px round the button's 20px square, and the emoji keeps 8px from
+   the box's left and 4px from the square, so the emoji's ink and the ×'s
+   stand as far from the box's sides. */
+.settings-workspace-emoji-box {
+  position: relative;
+  display: inline-flex;
+}
+
 .settings-workspace-emoji.has-emoji {
   font-size: var(--type-body-size);
+  padding: 0 calc(var(--space-2) + 20px + var(--space-2)) 0 var(--space-4);
+}
+
+.settings-workspace-emoji-remove {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
 }
 
 .settings-workspace-emoji-input {
