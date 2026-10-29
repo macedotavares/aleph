@@ -35,7 +35,7 @@ import { loadWorkspace } from './load.js'
 import { OrgWriter } from './org-writer.js'
 import { loadSerializeData } from './serialize-data.js'
 import { renderFolder } from './sync.js'
-import { renderFiles } from './file-scope.js'
+import { IndexFiles, renderFiles } from './file-scope.js'
 import { throughFolder } from './test-support.js'
 
 /** `got` against `want`, line by line, failing where they part. */
@@ -81,6 +81,31 @@ async function withWorkspace(fn: (ctx: Ctx, check: Check) => void | Promise<void
       same(`${label}: the files join into another text than the index's`, joinFolder(saved.files).text, whole(db))
       // And each file rendered alone, as the idle check renders it (EA12a).
       for (const path of full.files.keys()) seen.add(path)
+      // And where the index says each heading and each placement line is
+      // written: the reload by file reads the files those name (EA12a).
+      const where = new IndexFiles(db)
+      for (const [path, text] of full.files) {
+        let level = 0
+        let line: string | null = null
+        for (const l of text.split('\n')) {
+          const stars = /^(\*+) (.*)$/u.exec(l)
+          if (stars !== null) {
+            level = stars[1]!.length
+            line = stars[2]!
+            const link = /^\[\[(?:id|ref):([^\]]+)\]\[[^\]]*\]\]$/u.exec(line)
+            if (link !== null && !where.placeFiles(link[1]!).includes(path)) {
+              expect.fail(`${label}: the line placing ${link[1]} is in ${path}, and the index names ${where.placeFiles(link[1]!).join(', ')}`)
+            }
+            continue
+          }
+          const id = /^:ID: (\S+)$/u.exec(l)
+          if (id === null || line === null) continue
+          if (where.headingFile(id[1]!) !== path) {
+            expect.fail(`${label}: the heading of ${id[1]} (${line}, level ${level}) is in ${path}, and the index names ${where.headingFile(id[1]!)}`)
+          }
+          line = null
+        }
+      }
       // One at a time: what a file reads from the others comes from the index.
       for (const path of seen) {
         const alone = renderFiles(db, [path])

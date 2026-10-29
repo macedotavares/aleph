@@ -237,8 +237,12 @@ export class OrgWriter {
     return this.refresh().model.data
   }
 
-  /** The texts the folder's files should hold now. */
-  render(): RenderedOrg {
+  /**
+   * The texts the folder's files should hold now. `keep` leaves what the
+   * writes touched for the save's own render: a reload reads what Aleph
+   * holds unsaved so, and the save after it still hears the writes.
+   */
+  render(keep = false): RenderedOrg {
     const { model, full, read, lists } = this.refresh()
     const db = this.db
 
@@ -260,7 +264,7 @@ export class OrgWriter {
     }
 
     const touched = { blocks: [...this.touched.blocks], parents: [...this.touched.parents], globals: this.touched.globals }
-    this.touched = { blocks: new Set(), parents: new Set(), globals: false }
+    if (!keep) this.touched = { blocks: new Set(), parents: new Set(), globals: false }
     return { files, written, unwritten, full, read, lists, rendered: this.cache.rendered, touched }
   }
 

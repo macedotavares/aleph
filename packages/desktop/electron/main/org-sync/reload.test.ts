@@ -15,11 +15,15 @@ import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { openDatabase } from '../db/index.js'
 import { loadFiles } from './load-files.js'
-import { reloadByHeading, type WorkspaceTexts } from './reload.js'
-import { renderWorkspace } from './sync.js'
+import { reloadByFiles, reloadByHeading, type WorkspaceTexts } from './reload.js'
+import { renderFolder, renderWorkspace } from './sync.js'
+import { joinFolder, splitText } from '@aleph/org'
 import { corpusText, graphDiff, graphOf } from './test-support.js'
 import { renderTrash } from './trash-render.js'
-import { syncTagTemplate } from '../services/blocks.js'
+import { addPropertyValue, createBlock, syncTagTemplate } from '../services/blocks.js'
+import { loadWorkspace } from './load.js'
+import { throughFolder } from './test-support.js'
+import { DIRECTOR, FILM, SOURCE, WRITE, valueBlockOf } from '../../../test-support/writer-workspace.js'
 
 const NOW = Date.UTC(2026, 9, 28, 12)
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
@@ -148,6 +152,15 @@ const EDITS: Record<string, Edit> = {
     const h = pick(rows(lines).filter(h => h.id !== null))
     lines.splice(h.end, 0, ...lines.slice(h.at, h.end))
     return `copy ${h.title} with its ids`
+  },
+  copyElsewhere(lines, pick) {
+    // Pasted with its ids under another row, in Home, a page or a day: in another file, often.
+    const hs = rows(lines)
+    const h = pick(hs.filter(h => h.id !== null))
+    const target = pick(hs.filter(t => t.id !== null && (t.at < h.at || t.at >= h.end)))
+    const copy = lines.slice(h.at, h.end).map(l => (/^\*+ /u.test(l) ? l.replace(/^\*+/u, s => '*'.repeat(s.length - h.level + target.level + 1)) : l))
+    lines.splice(target.end, 0, ...copy)
+    return `copy ${h.title} with its ids under ${target.title}`
   },
   tag(lines, pick) {
     const h = pick(rows(lines).filter(h => h.id !== null))
@@ -470,5 +483,158 @@ describe('a reload by heading builds what a full load of the new text builds', (
       if (diff !== '') failures.push(`seed ${seed} (${done.join('; ')}):\n${diff}`)
     }
     expect(`${failures.length} of ${seeds} differ\n${failures.slice(0, 3).join('\n\n')}`).toBe(`0 of ${seeds} differ\n`)
+  }, 600_000)
+})
+
+// ---------------------------------------------------------------------------
+// By file (EA12a): the changed files alone, held to a full load of the folder
+// ---------------------------------------------------------------------------
+
+/** How much the reloads by file read, of every file the folder holds. */
+const reads = { read: 0, all: 0, reloads: 0 }
+
+/**
+ * Load the corpus, take the files a save writes, make `change` to their
+ * joined text and cut it into files again; reload by file from the files
+ * that differ, load the folder afresh, and compare the two.
+ */
+function compareByFiles(change: (before: WorkspaceTexts) => WorkspaceTexts, from: WorkspaceTexts = corpus): string {
+  const root = mkdtempSync(join(tmpdir(), 'aleph-reload-files-'))
+  try {
+    const first = load(from, join(root, 'first'))
+    const rendered = renderFolder(first)
+    const files = rendered.files
+    const before: WorkspaceTexts = { text: joinFolder(files).text, trash: renderTrash(first, rendered.written).text }
+    first.close()
+    const kept = load(before, join(root, 'kept'))
+    const edited = change(before)
+    const afterFiles = splitText(edited.text, NOW)
+    const changed = new Map<string, string | null>()
+    for (const [path, text] of afterFiles) if (files.get(path) !== text) changed.set(path, text)
+    for (const path of files.keys()) if (!afterFiles.has(path)) changed.set(path, null)
+    const among = (texts: ReadonlyMap<string, string>, paths: ReadonlySet<string>) => new Map([...texts].filter(([path]) => paths.has(path)))
+    const all = new Set([...files.keys(), ...afterFiles.keys()])
+    try {
+      const reloaded = reloadByFiles(
+        kept,
+        {
+          changed,
+          all,
+          texts: paths => ({ before: joinFolder(among(files, paths)).text, after: joinFolder(among(afterFiles, paths)).text, conflicts: 0 }),
+          trash: { before: before.trash, after: edited.trash },
+        },
+        {
+          syncTagTemplate: (dd, tag, at) => syncTagTemplate({ db: dd, requestOrgSync: () => {} }, tag, at),
+          now: NOW,
+        },
+      )
+      if (!reloaded.ok) return `refused: ${reloaded.reason}`
+      reads.read += reloaded.read
+      reads.all += all.size
+      reads.reloads++
+      const fresh = load({ text: joinFolder(afterFiles).text, trash: edited.trash }, join(root, 'fresh'))
+      try {
+        const known = new Set([...joinFolder(afterFiles).text.matchAll(UUID), ...edited.trash.matchAll(UUID)].map(m => m[0]))
+        const k = graphText(kept, known)
+        const f = graphText(fresh, known)
+        const diff = graphDiff(k, f)
+        if (!diff.includes('file: ')) return diff
+        const kl = k.file.split('\n')
+        const fl = f.file.split('\n')
+        const at = kl.findIndex((l, i) => l !== fl[i])
+        return `${diff}\n  reloaded: ${kl.slice(Math.max(0, at - 3), at + 4).join('\n            ')}\n  loaded:   ${fl.slice(Math.max(0, at - 3), at + 4).join('\n            ')}`
+      } finally {
+        fresh.close()
+      }
+    } finally {
+      kept.close()
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+}
+
+describe('a reload by file builds what a full load of the folder builds (EA12a)', () => {
+  it('from the files Aleph wrote, unchanged', () => {
+    expect(compareByFiles(texts => texts)).toBe('')
+  })
+
+  // A value that keeps children is written under its first holder (FD5):
+  // the film's director is the task's too, and the task, first by id,
+  // lives in a Library month. A note typed under the film, in home.org,
+  // reads the film's fields again, and leaves the value's heading where
+  // the read doesn't reach.
+  it('keeps a value’s heading under its first holder, in a file the read leaves out (FD5)', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'aleph-reload-files-'))
+    let from: WorkspaceTexts
+    try {
+      const db = openDatabase(dir)
+      loadWorkspace(db, throughFolder(SOURCE))
+      const ctx = { db, requestOrgSync: () => {} }
+      const director = valueBlockOf(db, FILM)
+      createBlock(ctx, 'a note on the director', null, director, 'a0')
+      addPropertyValue(ctx, { id: 'w', blockId: WRITE, propertyId: DIRECTOR }, 'Directed by Ana', director)
+      const { text, written } = renderWorkspace(db)
+      from = { text, trash: renderTrash(db, written).text }
+      db.close()
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+    const read = reads.read
+    const diff = compareByFiles(
+      texts => ({ ...texts, text: texts.text.replace(/^(\*+ In the Mood for Love\n:PROPERTIES:\n(?:.*\n)*?:END:\n)/mu, '$1A note typed in Emacs.\n') }),
+      from,
+    )
+    expect(diff).toBe('')
+    // home.org alone: the Library month holding the value's heading was not read.
+    expect(reads.read - read).toBe(1)
+  })
+
+  for (const name of Object.keys(EDITS)) {
+    it(`after one edit: ${name}`, () => {
+      const failures: string[] = []
+      const applied: string[] = []
+      for (let seed = 1; seed <= 6; seed++) {
+        let what: string | null = null
+        const diff = compareByFiles(before => {
+          const r = rng(seed)
+          const pick = <T,>(xs: readonly T[]): T => {
+            if (xs.length === 0) throw new Error('nothing to pick')
+            return xs[Math.floor(r() * xs.length)]!
+          }
+          const lines = before.text.split('\n')
+          const trash = before.trash.split('\n')
+          try {
+            what = EDITS[name]!(lines, pick, seed, trash)
+          } catch {
+            what = null
+          }
+          return { text: lines.join('\n'), trash: trash.join('\n') }
+        })
+        if (what !== null) applied.push(what)
+        if (what !== null && diff !== '') failures.push(`seed ${seed}, ${what}:\n${diff}`)
+      }
+      expect(applied.length).toBeGreaterThan(0)
+      expect(failures.slice(0, 2).join('\n\n')).toBe('')
+    }, 60_000)
+  }
+
+  // `RELOAD_SEEDS=400 RELOAD_EDITS=6` runs a longer walk by hand.
+  it('after random edits, a few at a time, reading fewer files than the folder holds', () => {
+    const seeds = Number(process.env['RELOAD_SEEDS'] ?? 60)
+    const most = Number(process.env['RELOAD_EDITS'] ?? 4)
+    const failures: string[] = []
+    for (let seed = 1; seed <= seeds; seed++) {
+      let done: string[] = []
+      const diff = compareByFiles(before => {
+        const edited = edit(before, seed, 1 + (seed % most))
+        done = edited.done
+        return edited.texts
+      })
+      if (diff !== '') failures.push(`seed ${seed} (${done.join('; ')}):\n${diff}`)
+    }
+    expect(`${failures.length} of ${seeds} differ\n${failures.slice(0, 3).join('\n\n')}`).toBe(`0 of ${seeds} differ\n`)
+    // The point of it: most reloads read a few of the files.
+    expect(reads.read).toBeLessThan(reads.all / 2)
   }, 600_000)
 })

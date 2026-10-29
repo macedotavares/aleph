@@ -23,7 +23,7 @@ import { changedSections, joinFolder, mergeOrg, namedByLayout, scanSections, spl
 import type { WorkspaceReload, WorkspaceStatus } from '@aleph/shared'
 import { DB_FILENAME, openDatabase, removeIndex } from './db/index.js'
 import { loadBroadcast, loadFiles } from './org-sync/load-files.js'
-import { reloadByHeading, type Reloaded, type WorkspaceTexts } from './org-sync/reload.js'
+import { reloadByFiles, reloadByHeading, type Reloaded, type WorkspaceTexts } from './org-sync/reload.js'
 import { OrgWriter } from './org-sync/org-writer.js'
 import { SnapshotWriter } from './org-sync/snapshot.js'
 import { renderFolder, renderWorkspace } from './org-sync/sync.js'
@@ -726,38 +726,45 @@ export function createWorkspaceSession(
       const start = performance.now()
       const pending = dirty || timer !== null
       const records = readOrgFileRecords(db)
-      // What Aleph last wrote, and the files as found.
-      const base = last.readAll(records.keys())
-      const theirs = withChanges(base, changed)
-      const baseText = joinFolder(base).text
-      let content = joinFolder(theirs).text
-      let conflicts = 0
-      let ours: ReadonlySet<string> | null = null
-      /** The texts the index holds: the merge's `ours` when Aleph holds an unsaved edit. */
-      let held: WorkspaceTexts | null = null
-      if (pending) {
-        const full = renderFolder(db)
-        const text = joinFolder(full.files).text
-        held = { text, trash: renderTrash(db, full.written).text }
-        const merged = mergeOrg(baseText, text, content, {
-          newId: randomUUID,
-          conflictNote: conflictNote(new Date()),
-        })
-        content = merged.text
-        conflicts = merged.conflicts.length
-        ours = full.written
-      }
-      const trash = trashForReload(ours)
+      // What Aleph holds unsaved, as the writer renders it: the merge's
+      // `ours`, read from the writer's model, so its save still hears the
+      // writes. Every block the files carry, for the trash file's places.
+      const ours = pending ? writer.render(true) : null
+      const carriedNow = () => ours?.written ?? carried ?? writer.render(true).written
+      const trash = trashForReload(ours?.written ?? null, carriedNow)
       if (history !== null) {
         // Aleph's last save first, then the files as found.
         history.commitPending()
         history.record(changed, 'outside')
       }
 
-      // By heading, in place.
-      let byHeading: Reloaded
+      // By heading, in place, reading the changed files and what they ask
+      // for (EA12a): what Aleph last wrote to each, and the files as found,
+      // merged with an unsaved edit by heading.
+      let byHeading: ReturnType<typeof reloadByFiles> | Extract<Reloaded, { ok: false }>
+      let conflicts = 0
       try {
-        byHeading = reloadByHeading(db, held ?? { text: baseText, trash: heldTrash() }, { text: content, trash }, { syncTagTemplate: loadBroadcast })
+        byHeading = reloadByFiles(
+          db,
+          {
+            changed,
+            all: new Set([...records.keys(), ...changed.keys()]),
+            texts: paths => {
+              const base = last.readAll([...paths].filter(path => records.has(path)))
+              const theirs = withChanges(base, new Map([...changed].filter(([path]) => paths.has(path))))
+              if (ours === null) return { before: joinFolder(base).text, after: joinFolder(theirs).text, conflicts: 0 }
+              const held = joinFolder(new Map([...ours.files].filter(([path]) => paths.has(path)))).text
+              const merged = mergeOrg(joinFolder(base).text, held, joinFolder(theirs).text, {
+                newId: randomUUID,
+                conflictNote: conflictNote(new Date()),
+              })
+              return { before: held, after: merged.text, conflicts: merged.conflicts.length }
+            },
+            trash: { before: ours === null ? heldTrash(carriedNow) : renderTrash(db, ours.written).text, after: trash },
+          },
+          { syncTagTemplate: loadBroadcast },
+        )
+        if (byHeading.ok) conflicts = byHeading.conflicts
       } catch (err) {
         byHeading = { ok: false, reason: err instanceof Error ? (err.stack ?? err.message) : String(err) }
       }
@@ -784,7 +791,7 @@ export function createWorkspaceSession(
         if (verifyingReloads) verifyReload()
         console.log(
           `[org] reloaded ${changed.size} ${changed.size === 1 ? 'file' : 'files'} by heading in ${Math.round(performance.now() - start)} ms` +
-            ` (${byHeading.headings} headings and ${byHeading.lists} lists written, ${byHeading.outside} headings changed outside` +
+            ` (${byHeading.read} of ${records.size} files read, ${byHeading.headings} headings and ${byHeading.lists} lists written, ${byHeading.outside} headings changed outside` +
             `${pending ? `, merged with an unsaved edit, ${conflicts} conflicts` : ''})`,
         )
         onReload({ changed: byHeading.changed, headings: byHeading.outside, conflicts })
@@ -793,6 +800,17 @@ export function createWorkspaceSession(
         return 'reloaded'
       }
       console.error(`[org] the reload by heading refused the files (${byHeading.reason}); the index is built again`)
+      // Built again from every file: what Aleph last wrote and the files as
+      // found, whole, and the merge with an unsaved edit, whole.
+      const base = last.readAll(records.keys())
+      const theirs = withChanges(base, changed)
+      const baseText = joinFolder(base).text
+      let content = joinFolder(theirs).text
+      if (ours !== null) {
+        const merged = mergeOrg(baseText, joinFolder(ours.files).text, content, { newId: randomUUID, conflictNote: conflictNote(new Date()) })
+        content = merged.text
+        conflicts = merged.conflicts.length
+      }
       const sections = changedSections(scanSections(baseText), scanSections(joinFolder(theirs).text))
 
       // The index is built again from the files, beside the old one, which
@@ -844,10 +862,10 @@ export function createWorkspaceSession(
      * on its way (`ours`, what its full render wrote), joined to another
      * writer's file; otherwise the folder's, joined so.
      */
-    const trashForReload = (ours: ReadonlySet<string> | null): string => {
+    const trashForReload = (ours: ReadonlySet<string> | null, written: () => ReadonlySet<string> = () => renderFolder(db).written): string => {
       const found = readTrashFile(folder)
       const record = trashRecord(db)
-      const own = () => renderTrash(db, ours ?? renderFolder(db).written)
+      const own = () => renderTrash(db, ours ?? written())
       if (ours !== null && trashFileStands(record, found)) return own().text
       return trashToLoad(found, record, own)
     }
@@ -981,10 +999,10 @@ export function createWorkspaceSession(
      * The trash file's text the index holds: the folder's, when it is the one
      * this Mac last wrote, or a render of the index's.
      */
-    const heldTrash = (): string => {
+    const heldTrash = (written: () => ReadonlySet<string> = () => renderFolder(db).written): string => {
       const found = readTrashFile(folder)
       if (found.kind === 'text' && trashFileStands(trashRecord(db), found)) return found.text
-      return renderTrash(db, renderFolder(db).written).text
+      return renderTrash(db, written()).text
     }
 
     /** What Aleph last wrote to the files, as the one text a load reads. */

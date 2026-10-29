@@ -14,14 +14,27 @@
 // A text it can't make exactly returns a reason, and the caller rebuilds.
 // `reload.test.ts` holds the result equal to a full load of `after`, over
 // random edits.
+//
+// By file (EA12a, docs/plans/ea12-the-folder-of-org-files.md, §2): the
+// texts are the changed files alone, with the files of the nodes above them
+// (`reloadByFiles`), joined; what the other files hold is the index's, which
+// `IndexFiles` reads. Where the comparison would read a file it doesn't hold
+// (a heading copied in from one, a block placed there as well, a trash entry
+// with places there, a field renamed, which every file's drawers read), it
+// writes nothing and names the files, and the reload runs again with them.
 
 import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
 import {
+  ANCHOR_FILE,
   ANCHOR_IDS,
+  CALENDAR_DIR,
   DAYS_BLOCK_ID,
+  HOME_FILE,
+  LIBRARY_DIR,
   LIBRARY_BLOCK_ID,
   PROPERTIES_BLOCK_ID,
+  ROOT_BLOCK_ID,
   TAGS_BLOCK_ID,
   TEMPLATE_KIND,
   extractInlineLinks,
@@ -29,7 +42,9 @@ import {
   indexToKey,
   parse,
   parsePreamble,
+  parseTrashPlace,
   resolveDrawerKey,
+  yearFile,
   type OrgBlock,
 } from '@aleph/org'
 import { generateNKeysBetween } from '@aleph/shared'
@@ -47,6 +62,7 @@ import { reconcileTaskFieldsAtLoad } from '../services/tag-tasks.js'
 import { settleTrashHeld } from '../services/trash-held.js'
 import { readDrawerView } from '../services/views.js'
 import { convertDayClonesToLinks, convertSoleLinkWrappers } from './clone-repairs.js'
+import { IndexFiles } from './file-scope.js'
 import { settleDateValues } from './date-stamps.js'
 import {
   clearOrphanTemplateMarks,
@@ -91,7 +107,36 @@ export type Reloaded =
       /** The headings that read differently in the text: what the toast counts. */
       outside: number
     }
-  | { ok: false; reason: string }
+  | {
+      ok: false
+      reason: string
+      /** The files a reload by file needs read as well, or every file: it ran with fewer and wrote nothing. */
+      need?: string[] | 'all'
+    }
+
+/**
+ * A reload that read some of the folder's files (EA12a): what the others
+ * hold is the index's.
+ */
+export interface ReadScope {
+  /** The files the texts hold. */
+  files: ReadonlySet<string>
+  /** Where the index's blocks are written. */
+  where: IndexFiles
+}
+
+/** The comparison needs files it doesn't hold: it writes nothing, and the reload runs again with them. */
+class NeedFiles extends Error {
+  constructor(readonly need: string[] | 'all') {
+    super(need === 'all' ? 'every file' : need.join(', '))
+  }
+}
+
+/** The files of `paths` outside `scope`'s, or none with no scope. */
+function beyond(scope: ReadScope | undefined, paths: Iterable<string | null>): string[] {
+  if (scope === undefined) return []
+  return [...new Set([...paths].filter((p): p is string => p !== null && !scope.files.has(p)))]
+}
 
 /** A place in a parent's list: the block placed, and how (`home`, `link`, `ref`, `def`). */
 interface Entry {
@@ -211,6 +256,15 @@ function keysReadDifferently(h: OrgBlock, x: FieldLookups, y: FieldLookups): boo
   return view(x) !== view(y)
 }
 
+/**
+ * Whether `parent`'s list spans files: Root's anchors, the Library's pages,
+ * the Calendar's years and a year's months each start one.
+ */
+function spansFiles(parent: string, a: Read, b: Read): boolean {
+  if (parent === ROOT_BLOCK_ID || parent === LIBRARY_BLOCK_ID || parent === DAYS_BLOCK_ID) return true
+  return (a.byId.get(parent) ?? b.byId.get(parent))?.parentId === DAYS_BLOCK_ID
+}
+
 /** The rows a heading owns, besides its block and its places. */
 const OWN_TABLES: ReadonlyArray<[table: string, column: string]> = [
   ['block_tags', 'block_id'],
@@ -242,9 +296,27 @@ export function reloadByHeading(
      * rebuild behind the window's catch-up takes the kept index's (§2).
      */
     placementId?: (blockId: string, parentId: string) => string | undefined
+    /** The texts are some of the folder's files (`reloadByFiles`). */
+    scope?: ReadScope
   } = {},
 ): Reloaded {
+  try {
+    return compareAndWrite(db, before, after, opts)
+  } catch (err) {
+    if (err instanceof NeedFiles) return { ok: false, reason: `the files read leave out ${err.message}`, need: err.need }
+    throw err
+  }
+}
+
+function compareAndWrite(
+  db: Database,
+  before: WorkspaceTexts,
+  after: WorkspaceTexts,
+  opts: Parameters<typeof reloadByHeading>[3] & {} = {},
+): Reloaded {
   const now = opts.now ?? Date.now()
+  /** The files the texts hold, when they are some of the folder's. */
+  const reads = opts.scope
   // The same texts: nothing to read. A rebuild behind the window whose
   // files nothing wrote while it built catches up so (§2).
   if (before.text === after.text && before.trash === after.trash) return { ok: true, headings: 0, lists: 0, changed: [], outside: 0 }
@@ -280,6 +352,14 @@ export function reloadByHeading(
   for (const id of a.byId.keys()) if (b.defs.has(id)) own.add(id)
   for (const id of a.defs.keys()) if (b.byId.has(id)) own.add(id)
 
+  // A heading the read files gained that the index holds in a file they
+  // leave out: a copy, and which of the two keeps the id reads both files.
+  if (reads !== undefined) {
+    const gained = [...own].filter(id => a.byId.get(id)?.minted !== true && !b.byId.has(id) && !b.defs.has(id))
+    const need = beyond(reads, gained.map(id => reads.where.headingFile(id)))
+    if (need.length > 0) throw new NeedFiles(need)
+  }
+
   const lists = new Set<string>()
   for (const [parent, entries] of a.lists) if (b.lists.get(parent) !== entries) lists.add(parent)
   for (const parent of b.lists.keys()) if (!a.lists.has(parent)) lists.add(parent)
@@ -312,6 +392,8 @@ export function reloadByHeading(
   }
 
   const trashChanged = [...a.trashed].some(([id, at]) => b.trashed.get(id) !== at) || [...b.trashed.keys()].some(id => !a.trashed.has(id))
+  // The preamble is home.org's top: a read without it leaves the index's.
+  const readsPreamble = reads === undefined || reads.files.has(HOME_FILE)
   const preamble = parsePreamble(after.text)
 
   if (own.size === 0 && went.size === 0 && lists.size === 0 && tags.size === 0 && !trashChanged && preamble === parsePreamble(before.text)) {
@@ -324,7 +406,7 @@ export function reloadByHeading(
       // How each drawer key reads now, before a definition changes.
       const fieldsBefore = readFieldLookups(db)
       const preambleNow = db.prepare('SELECT text FROM org_preamble WHERE id = 1').pluck().get() as string | undefined
-      if ((preambleNow ?? '') !== preamble) {
+      if (readsPreamble && (preambleNow ?? '') !== preamble) {
         db.prepare('DELETE FROM org_preamble').run()
         if (preamble !== '') db.prepare('INSERT INTO org_preamble (id, text) VALUES (1, ?)').run(preamble)
       }
@@ -344,7 +426,10 @@ export function reloadByHeading(
       const dropFields = db.prepare('DELETE FROM block_properties WHERE block_id = ?')
       const dropBlock = db.prepare('DELETE FROM blocks WHERE id = ?')
       const drops = OWN_TABLES.map(([table, column]) => db.prepare(`DELETE FROM ${table} WHERE ${column} = ?`))
-      const isHeading = (id: string) => a.byId.has(id) || a.defs.has(id) || b.byId.has(id) || b.defs.has(id)
+      // A heading in a file the read leaves out is a heading too: a value's,
+      // written under a holder there (FD5).
+      const isHeading = (id: string) =>
+        a.byId.has(id) || a.defs.has(id) || b.byId.has(id) || b.defs.has(id) || beyond(reads, [reads?.where.headingFile(id) ?? null]).length > 0
       const dropped = new Set<string>()
       // What a heading read anew named before: the passes look at those too.
       const linksOf = db.prepare("SELECT target FROM block_links WHERE source_kind = 'block' AND source_id = ?").pluck()
@@ -407,7 +492,9 @@ export function reloadByHeading(
             }
           }
         }
-        // Otherwise, written whole.
+        // Otherwise, written whole: the files a read leaves out place rows
+        // in Root's, the Library's, the Calendar's and a year's lists too.
+        if (between === null && reads !== undefined && spansFiles(parent, a, b)) throw new NeedFiles('all')
         if (between === null) {
           start = 0
           end = 0
@@ -445,6 +532,17 @@ export function reloadByHeading(
       for (const [id, parents] of a.placesOf) {
         if (parents.includes('\n') && (b.placesOf.get(id) !== parents || placed.has(id))) reorder.add(id)
       }
+      // A block placed again whose other places are in files the read leaves
+      // out: its places' order says which one writes its heading, unless the
+      // Library holds it, whose place does whatever their order.
+      if (reads !== undefined) {
+        const need = new Set<string>()
+        for (const id of new Set([...reorder, ...placed])) {
+          if (reads.where.inLibrary(id) || a.placesOf.get(id)?.split('\n').includes(LIBRARY_BLOCK_ID)) continue
+          for (const file of beyond(reads, reads.where.placeFiles(id))) need.add(file)
+        }
+        if (need.size > 0) throw new NeedFiles([...need])
+      }
 
       writeDefinitions(db, a.definitions, now, scope)
       if (tags.size > 0) {
@@ -454,7 +552,8 @@ export function reloadByHeading(
       }
       const fields = readFieldLookups(db)
       // A field renamed, come or gone changes what a drawer key names: each
-      // heading whose keys read differently now is read anew.
+      // heading whose keys read differently now is read anew, in every file.
+      if (!sameFields(fieldsBefore, fields) && reads !== undefined) throw new NeedFiles('all')
       if (!sameFields(fieldsBefore, fields)) {
         for (const [id, step] of a.byId) {
           if (!own.has(id) && keysReadDifferently(step.heading, fieldsBefore, fields)) own.add(id)
@@ -498,6 +597,7 @@ export function reloadByHeading(
         tagsBefore: carriedBefore,
         trashMoved: new Set([...a.trashed.keys(), ...b.trashed.keys()].filter(id => a.trashed.get(id) !== b.trashed.get(id))),
         lookups,
+        scope: reads,
       })
     })()
   } finally {
@@ -526,6 +626,7 @@ interface Touched {
   /** Trash entries that came, went or moved. */
   trashMoved: ReadonlySet<string>
   lookups: TreeLookups
+  scope: ReadScope | undefined
 }
 
 /**
@@ -627,7 +728,7 @@ function settle(db: Database, now: number, opts: Pick<LoadOptions, 'syncTagTempl
 
   // 5, 6: a block named with no heading gets a row, in the order a load
   // meets its first link; one nothing names any more goes.
-  const stubs = settleNamed(db, now, a, inOrder([...linksIn(db, written), ...t.went, ...t.named]))
+  const stubs = settleNamed(db, now, a, inOrder([...linksIn(db, written), ...t.went, ...t.named]), t.scope)
 
   // 8, 8b: each field row's source, and a task its mapped field disagrees with.
   const sourced = inOrder([...t.own, ...[...changedTags].flatMap(name => blocksAtOrBelow(db, name))])
@@ -726,7 +827,7 @@ function linksIn(db: Database, ids: readonly string[]): string[] {
  * one only a value names gets a row alone (`settleUnheadedBlocks`). A row
  * the load made so, that nothing names any more, goes. Returns the rows made.
  */
-function settleNamed(db: Database, now: number, a: Read, candidates: readonly string[]): string[] {
+function settleNamed(db: Database, now: number, a: Read, candidates: readonly string[], scope: ReadScope | undefined): string[] {
   const made: string[] = []
   const linkers = db.prepare(
     "SELECT l.source_id FROM block_links l WHERE l.target = ? AND l.kind = 'id' AND l.source_kind = 'block' AND l.source_id NOT IN (SELECT block_id FROM trash)",
@@ -737,10 +838,14 @@ function settleNamed(db: Database, now: number, a: Read, candidates: readonly st
   const placedAt = db.prepare('SELECT 1 FROM placements WHERE block_id = ? LIMIT 1').pluck()
   const inTrash = db.prepare('SELECT 1 FROM trash WHERE block_id = ?').pluck()
   const dropBlock = db.prepare('DELETE FROM blocks WHERE id = ?')
-  // The first live text linking each, in the order a load reads the texts.
+  // The first live text linking each, in the order a load reads the texts:
+  // a text in a file the read leaves out, that file read too.
   const firstLink = (id: string): { label: string; at: number } | null => {
     let best: { label: string; at: number } | null = null
-    for (const source of linkers.all(id) as string[]) {
+    const sources = linkers.all(id) as string[]
+    const need = beyond(scope, sources.filter(source => !a.order.has(source)).map(source => scope!.where.headingFile(source)))
+    if (need.length > 0) throw new NeedFiles(need)
+    for (const source of sources) {
       const at = a.order.get(source) ?? Number.MAX_SAFE_INTEGER
       if (best !== null && at >= best.at) continue
       const label = extractInlineLinks((content.get(source) as string | undefined) ?? '').find(([uuid]) => uuid === id)?.[1]
@@ -763,4 +868,144 @@ function settleNamed(db: Database, now: number, a: Read, candidates: readonly st
   for (const { id, label } of linked) if (makeStub(db, id, label, !a.trashed.has(id), now)) made.push(id)
   for (const { id, label } of valued) makeStub(db, id, label, false, now)
   return made
+}
+
+// ---------------------------------------------------------------------------
+// By file (EA12a)
+// ---------------------------------------------------------------------------
+
+/** The files a reload by file read, joined: as the index holds them, and as they load. */
+export interface FilesTexts {
+  before: string
+  after: string
+  /** Headings changed on both sides, when `after` merges an edit Aleph holds unsaved. */
+  conflicts: number
+}
+
+/** What a reload by file reads from: the session's files, its copies and its trash. */
+export interface FilesReload {
+  /** The files changed outside Aleph since it last wrote them: a text, or null for one gone. */
+  changed: ReadonlyMap<string, string | null>
+  /** Every file of the folder, recorded or found: reading them all is EA11's whole reload. */
+  all: ReadonlySet<string>
+  /** The files at `paths`, joined, as the index holds them and as they load. */
+  texts(paths: ReadonlySet<string>): FilesTexts
+  /** The trash file's text as the index holds it, and as it loads. */
+  trash: { before: string; after: string }
+}
+
+/** How many times a reload reads more files before it reads them all. */
+const MOST_READS = 6
+
+/**
+ * Bring the index to the folder `reload` finds (EA12a): the changed files
+ * are read, with the files of the nodes above them; the comparison asks for
+ * any other it needs, and after a few asks every file is read.
+ */
+export function reloadByFiles(
+  db: Database,
+  reload: FilesReload,
+  opts: Omit<Parameters<typeof reloadByHeading>[3] & {}, 'scope'> = {},
+): Reloaded & { conflicts: number; read: number } {
+  let read = withNodes(reload.changed.keys())
+  for (let tries = 0; ; tries++) {
+    const whole = tries >= MOST_READS || [...reload.all].every(path => read.has(path))
+    if (whole) read = new Set([...reload.all, ...read])
+    const texts = reload.texts(read)
+    if (whole) {
+      const r = reloadByHeading(db, { text: texts.before, trash: reload.trash.before }, { text: texts.after, trash: reload.trash.after }, opts)
+      return { ...r, conflicts: texts.conflicts, read: read.size }
+    }
+    const where = new IndexFiles(db)
+    const trash = trashRead(read, texts, reload.trash, where)
+    if (trash.need !== null) {
+      read = trash.need === 'all' ? new Set(reload.all) : withNodes([...read, ...trash.need])
+      continue
+    }
+    const r = reloadByHeading(db, { text: texts.before, trash: trash.before }, { text: texts.after, trash: trash.after }, {
+      ...opts,
+      scope: { files: read, where },
+    })
+    if (!r.ok && r.need !== undefined) {
+      read = r.need === 'all' ? new Set(reload.all) : withNodes([...read, ...r.need])
+      continue
+    }
+    return { ...r, conflicts: texts.conflicts, read: read.size }
+  }
+}
+
+/** `paths` with the files of the nodes above them: a load reads a month's year and the Calendar, a page's Library, from theirs. */
+function withNodes(paths: Iterable<string>): Set<string> {
+  const out = new Set<string>()
+  for (const path of paths) {
+    out.add(path)
+    if (path.startsWith(`${LIBRARY_DIR}/`)) out.add(ANCHOR_FILE.get(LIBRARY_BLOCK_ID)!)
+    if (path.startsWith(`${CALENDAR_DIR}/`)) out.add(ANCHOR_FILE.get(DAYS_BLOCK_ID)!)
+    const month = /^calendar\/(\d{4})-\d{2}\.org$/u.exec(path)
+    if (month !== null) out.add(yearFile(Number(month[1])))
+  }
+  return out
+}
+
+const DRAWER_ID = /^:ID:\s+(\S+)\s*$/gmu
+const TRASHED_FROM = /^:TRASHED_FROM\+?:\s*(.*)$/gmu
+
+/** The ids of the headings in `text`. */
+function idsIn(text: string): string[] {
+  return [...text.matchAll(DRAWER_ID)].map(m => m[1]!)
+}
+
+/** A trash file's text cut into its entries, each a top-level heading with its rows, after the lines before them. */
+function trashEntries(text: string): { head: string; entries: Array<{ key: string; text: string }> } {
+  const at = text.search(/^\* /mu)
+  if (at === -1) return { head: text, entries: [] }
+  const entries = text
+    .slice(at)
+    .split(/^(?=\* )/mu)
+    .map(entry => ({ key: idsIn(entry)[0] ?? entry, text: entry }))
+  return { head: text.slice(0, at), entries }
+}
+
+/**
+ * The trash entries a reload by file reads (EA4's graft): those with a place
+ * or a heading in the files read. One with places in files the read leaves
+ * out needs them read; one changed with no place left anywhere goes to the
+ * Library as an orphan, beyond the read, which then reads everything. The
+ * others are the index's.
+ */
+function trashRead(
+  read: ReadonlySet<string>,
+  texts: FilesTexts,
+  trash: { before: string; after: string },
+  where: IndexFiles,
+): { before: string; after: string; need: string[] | 'all' | null } {
+  const held = new Set([...idsIn(texts.before), ...idsIn(texts.after)])
+  const before = trashEntries(trash.before)
+  const after = trashEntries(trash.after)
+  const was = new Map(before.entries.map(e => [e.key, e.text]))
+  const is = new Map(after.entries.map(e => [e.key, e.text]))
+  const outside = (id: string): string | null => {
+    if (held.has(id)) return null
+    const file = where.headingFile(id)
+    return file !== null && !read.has(file) ? file : null
+  }
+  const need = new Set<string>()
+  const relevant = new Set<string>()
+  for (const entry of [...before.entries, ...after.entries]) {
+    // Each place's parent, and the row it goes after there, which the graft finds in the files.
+    const places = [...entry.text.matchAll(TRASHED_FROM)]
+      .map(m => parseTrashPlace(m[1]!))
+      .flatMap(p => (p === null ? [] : p.afterId === null ? [p.parentId] : [p.parentId, p.afterId]))
+    const ids = idsIn(entry.text)
+    const touches = [...places, ...ids].some(id => held.has(id))
+    const changed = was.get(entry.key) !== is.get(entry.key)
+    if (touches) relevant.add(entry.key)
+    if (!touches && !changed) continue
+    const files = [...places, ...ids].map(outside).filter((f): f is string => f !== null)
+    for (const file of files) need.add(file)
+    if (!touches && files.length === 0) return { before: '', after: '', need: 'all' }
+  }
+  if (need.size > 0) return { before: '', after: '', need: [...need] }
+  const keep = (t: { head: string; entries: Array<{ key: string; text: string }> }) => t.head + t.entries.filter(e => relevant.has(e.key)).map(e => e.text).join('')
+  return { before: keep(before), after: keep(after), need: null }
 }

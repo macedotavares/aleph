@@ -22,9 +22,13 @@ import {
   HOME_BLOCK_ID,
   LIBRARY_BLOCK_ID,
   PROPERTIES_BLOCK_ID,
+  HOME_FILE,
   ROOT_BLOCK_ID,
   TAGS_BLOCK_ID,
+  libraryFile,
+  monthFile,
   serializeFiles,
+  yearFile,
   type FileRequest,
 } from '@aleph/org'
 import { readMonthHeading, readYearHeading } from '@aleph/shared'
@@ -74,40 +78,215 @@ interface Place {
   rowid: number
 }
 
-class FileScopeWalk {
-  /** Every block the files write, as a heading or a placement line, and the values they hold. */
-  private readonly blocks = new Set<string>()
-  /** The blocks whose lists are read. */
-  private readonly parents = new Set<string>()
-  private readonly reachable = new Set<string>([ROOT_BLOCK_ID])
+/**
+ * What the writer's walk reads of the index, block by block: each block's
+ * places, whether a place's parent reaches Root, and so each block's
+ * canonical place (`SerializeModel.setCanonical`), read as asked.
+ */
+class IndexWalk {
+  protected readonly reachable = new Set<string>([ROOT_BLOCK_ID])
   private readonly unreachable = new Set<string>()
-  private readonly valueHeadings = new Map<string, string[]>()
   private readonly placesOf = new Map<string, Place[]>()
   private readonly trashed = new Set<string>()
-  private readonly visited = new Set<string>()
-  private readonly valuesHeld = new Map<string, string[]>()
   private defs: Set<string> | null = null
   private readonly childrenOf: Statement
-  private readonly rowOf: Statement
-  private readonly valuesOf: Statement
-  private readonly firstHolder: Statement
+  protected readonly rowOf: Statement
+  protected readonly firstHolder: Statement
 
-  constructor(private readonly db: Database) {
+  constructor(protected readonly db: Database) {
     this.childrenOf = db
       .prepare('SELECT block_id FROM placements WHERE parent_id = ? AND block_id NOT IN (SELECT block_id FROM trash) ORDER BY position, rowid')
       .pluck()
     this.rowOf = db.prepare('SELECT content FROM blocks WHERE id = ?').pluck()
-    this.valuesOf = db
-      .prepare(
-        'SELECT DISTINCT v.ref_block_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id ' +
-          'WHERE bp.block_id = ? AND v.ref_block_id IS NOT NULL',
-      )
-      .pluck()
     // `setValueHeadings`: the first live holder by id, the value itself aside.
     this.firstHolder = db
       .prepare(
         'SELECT MIN(bp.block_id) FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id ' +
           'JOIN blocks b ON b.id = bp.block_id WHERE v.ref_block_id = ? AND bp.block_id != ? AND bp.block_id NOT IN (SELECT block_id FROM trash)',
+      )
+      .pluck()
+  }
+
+  /** Whether the writer puts `id` under `parent` as a placement line: its canonical place is elsewhere. */
+  protected elsewhere(id: string, parent: string): boolean {
+    const canonical = this.canonical(id)
+    return canonical !== undefined && canonical !== parent && !ANCHORS.has(id)
+  }
+
+  /** `setCanonical`'s answer: a definition's is Properties; a block in several reached places, the Library's or its first. */
+  protected canonical(id: string): string | undefined {
+    if (this.definitions().has(id)) return PROPERTIES_BLOCK_ID
+    if (this.isTrashed(id)) return undefined
+    const parents = this.reachedParents(id)
+    if (parents.length <= 1) return undefined
+    return parents.includes(LIBRARY_BLOCK_ID) ? LIBRARY_BLOCK_ID : parents[0]
+  }
+
+  /** The parents of `id`'s places that the walk reaches, in the order the places were made. */
+  protected reachedParents(id: string): string[] {
+    return this.places([id]).get(id)!.map(p => p.parent).filter(p => this.reaches(p))
+  }
+
+  /** Each of `ids`' places, read once, with whether each place's parent reaches Root. */
+  protected places(ids: readonly string[]): Map<string, Place[]> {
+    const wanted = ids.filter(id => !this.placesOf.has(id))
+    if (wanted.length > 0) {
+      const json = JSON.stringify(wanted)
+      for (const id of wanted) this.placesOf.set(id, [])
+      for (const r of this.db
+        .prepare(
+          'SELECT block_id, parent_id, rowid FROM placements WHERE parent_id IS NOT NULL AND block_id IN (SELECT value FROM json_each(?)) ORDER BY rowid',
+        )
+        .all(json) as Array<{ block_id: string; parent_id: string; rowid: number }>) {
+        this.placesOf.get(r.block_id)!.push({ parent: r.parent_id, rowid: r.rowid })
+      }
+      for (const id of this.db.prepare('SELECT block_id FROM trash WHERE block_id IN (SELECT value FROM json_each(?))').pluck().all(json) as string[]) {
+        this.trashed.add(id)
+      }
+      const parents = new Set<string>()
+      for (const id of wanted) for (const p of this.placesOf.get(id)!) parents.add(p.parent)
+      this.settleReach([...parents])
+    }
+    return new Map(ids.map(id => [id, this.placesOf.get(id)!]))
+  }
+
+  protected isTrashed(id: string): boolean {
+    this.places([id])
+    return this.trashed.has(id)
+  }
+
+  /** The writer's `reachable`: Root, or a live block placed under one that is. */
+  protected reaches(id: string): boolean {
+    this.settleReach([id])
+    return this.reachable.has(id)
+  }
+
+  private settleReach(ids: readonly string[]): void {
+    const open = ids.filter(id => !this.reachable.has(id) && !this.unreachable.has(id))
+    if (open.length === 0) return
+    const reached = new Set(
+      this.db
+        .prepare(
+          'WITH RECURSIVE up(start, id) AS (SELECT value, value FROM json_each(?) ' +
+            'UNION SELECT up.start, p.parent_id FROM up JOIN placements p ON p.block_id = up.id ' +
+            'WHERE up.id != ? AND p.parent_id IS NOT NULL AND up.id NOT IN (SELECT block_id FROM trash)) ' +
+            'SELECT DISTINCT start FROM up WHERE id = ?',
+        )
+        .pluck()
+        .all(JSON.stringify(open), ROOT_BLOCK_ID, ROOT_BLOCK_ID) as string[],
+    )
+    for (const id of open) (reached.has(id) ? this.reachable : this.unreachable).add(id)
+  }
+
+  protected definitions(): Set<string> {
+    return (this.defs ??= new Set(liveDefinitionIds(this.db)))
+  }
+
+  protected children(id: string): string[] {
+    return this.childrenOf.all(id) as string[]
+  }
+
+  protected content(id: string): string {
+    return (this.rowOf.get(id) as string | undefined) ?? ''
+  }
+}
+
+/**
+ * Where the index's blocks are written in the folder (EA12a's reload by
+ * file, `./reload.ts`): the file each block's heading is in, and the file
+ * each of its places is written in, as a full render cuts them. Null for a
+ * block no file writes as a heading: trashed, under the trash only, a
+ * value written on its line, or gone.
+ */
+export class IndexFiles extends IndexWalk {
+  private readonly headings = new Map<string, string | null>()
+
+  /** The file `id`'s heading is in. */
+  headingFile(id: string, depth = 0): string | null {
+    const known = this.headings.get(id)
+    if (known !== undefined) return known
+    const file = this.findHeading(id, depth)
+    this.headings.set(id, file)
+    return file
+  }
+
+  /** The files each of `id`'s places is written in, reached or not: a parent no file writes gives none. */
+  placeFiles(id: string): string[] {
+    const files = new Set<string>()
+    for (const p of this.places([id]).get(id)!) {
+      const file = this.placeFile(id, p.parent)
+      if (file !== null) files.add(file)
+    }
+    return [...files]
+  }
+
+  /** Whether one of `id`'s places is under the Library, whose place is its canonical one whatever their order. */
+  inLibrary(id: string): boolean {
+    return this.places([id]).get(id)!.some(p => p.parent === LIBRARY_BLOCK_ID)
+  }
+
+  /** The file the line placing `id` under `parent` is in: the file `id` starts there, or the one `parent`'s heading is in. */
+  private placeFile(id: string, parent: string): string | null {
+    const own = this.fileStartedUnder(id, parent)
+    if (own !== null) return own
+    return parent === ROOT_BLOCK_ID ? HOME_FILE : this.headingFile(parent)
+  }
+
+  /** The file `id` starts when placed under `parent`: an anchor's, a Library page's month, a year's, a month's; null for none. */
+  private fileStartedUnder(id: string, parent: string): string | null {
+    if (parent === ROOT_BLOCK_ID) return ANCHOR_FILE.get(id) ?? null
+    if (parent === LIBRARY_BLOCK_ID) return libraryFile((this.createdOf.get(id) as number | undefined) ?? 0)
+    if (parent === DAYS_BLOCK_ID) {
+      const y = readYearHeading(this.content(id))
+      return y === null || this.elsewhere(id, parent) ? null : yearFile(y)
+    }
+    // A month under a year that starts its own file.
+    const y = this.reachedParents(parent).includes(DAYS_BLOCK_ID) && !this.elsewhere(parent, DAYS_BLOCK_ID) ? readYearHeading(this.content(parent)) : null
+    if (y === null) return null
+    const m = readMonthHeading(this.content(id))
+    return m === null || m.y !== y || this.elsewhere(id, parent) ? null : monthFile(y, m.m)
+  }
+
+  private findHeading(id: string, depth: number): string | null {
+    if (depth > 256) return null
+    if (this.definitions().has(id)) return 'properties.org'
+    if (this.isTrashed(id) || this.rowOf.get(id) === undefined) return null
+    const parents = this.reachedParents(id)
+    if (parents.length === 0) {
+      // Under a value's heading (FD5), which no place reaches: the walk
+      // writes it in full there all the same.
+      for (const p of this.places([id]).get(id)!) {
+        const file = this.headingFile(p.parent, depth + 1)
+        if (file !== null) return file
+      }
+      // A value that keeps children, written under its first live holder (FD5).
+      if (this.places([id]).get(id)!.length > 0 || this.children(id).length === 0) return null
+      const holder = this.firstHolder.get(id, id) as string | null | undefined
+      return holder === null || holder === undefined ? null : this.headingFile(holder, depth + 1)
+    }
+    const parent = parents.length === 1 ? parents[0]! : parents.includes(LIBRARY_BLOCK_ID) ? LIBRARY_BLOCK_ID : parents[0]!
+    return this.fileStartedUnder(id, parent) ?? (parent === ROOT_BLOCK_ID ? HOME_FILE : this.headingFile(parent, depth + 1))
+  }
+
+  private readonly createdOf = this.db.prepare('SELECT created_at FROM blocks WHERE id = ?').pluck()
+}
+
+class FileScopeWalk extends IndexWalk {
+  /** Every block the files write, as a heading or a placement line, and the values they hold. */
+  private readonly blocks = new Set<string>()
+  /** The blocks whose lists are read. */
+  private readonly parents = new Set<string>()
+  private readonly valueHeadings = new Map<string, string[]>()
+  private readonly visited = new Set<string>()
+  private readonly valuesHeld = new Map<string, string[]>()
+  private readonly valuesOf: Statement
+
+  constructor(db: Database) {
+    super(db)
+    this.valuesOf = db
+      .prepare(
+        'SELECT DISTINCT v.ref_block_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id ' +
+          'WHERE bp.block_id = ? AND v.ref_block_id IS NOT NULL',
       )
       .pluck()
   }
@@ -332,72 +511,6 @@ class FileScopeWalk {
     this.visit(ref, 'children')
   }
 
-  /** Whether the writer puts `id` under `parent` as a placement line: its canonical place is elsewhere. */
-  private elsewhere(id: string, parent: string): boolean {
-    const canonical = this.canonical(id)
-    return canonical !== undefined && canonical !== parent && !ANCHORS.has(id)
-  }
-
-  /** `setCanonical`'s answer: a definition's is Properties; a block in several reached places, the Library's or its first. */
-  private canonical(id: string): string | undefined {
-    if (this.definitions().has(id)) return PROPERTIES_BLOCK_ID
-    if (this.isTrashed(id)) return undefined
-    const parents = this.places([id]).get(id)!.map(p => p.parent).filter(p => this.reaches(p))
-    if (parents.length <= 1) return undefined
-    return parents.includes(LIBRARY_BLOCK_ID) ? LIBRARY_BLOCK_ID : parents[0]
-  }
-
-  /** Each of `ids`' places, read once, with whether each place's parent reaches Root. */
-  private places(ids: readonly string[]): Map<string, Place[]> {
-    const wanted = ids.filter(id => !this.placesOf.has(id))
-    if (wanted.length > 0) {
-      const json = JSON.stringify(wanted)
-      for (const id of wanted) this.placesOf.set(id, [])
-      for (const r of this.db
-        .prepare(
-          'SELECT block_id, parent_id, rowid FROM placements WHERE parent_id IS NOT NULL AND block_id IN (SELECT value FROM json_each(?)) ORDER BY rowid',
-        )
-        .all(json) as Array<{ block_id: string; parent_id: string; rowid: number }>) {
-        this.placesOf.get(r.block_id)!.push({ parent: r.parent_id, rowid: r.rowid })
-      }
-      for (const id of this.db.prepare('SELECT block_id FROM trash WHERE block_id IN (SELECT value FROM json_each(?))').pluck().all(json) as string[]) {
-        this.trashed.add(id)
-      }
-      const parents = new Set<string>()
-      for (const id of wanted) for (const p of this.placesOf.get(id)!) parents.add(p.parent)
-      this.settleReach([...parents])
-    }
-    return new Map(ids.map(id => [id, this.placesOf.get(id)!]))
-  }
-
-  private isTrashed(id: string): boolean {
-    this.places([id])
-    return this.trashed.has(id)
-  }
-
-  /** The writer's `reachable`: Root, or a live block placed under one that is. */
-  private reaches(id: string): boolean {
-    this.settleReach([id])
-    return this.reachable.has(id)
-  }
-
-  private settleReach(ids: readonly string[]): void {
-    const open = ids.filter(id => !this.reachable.has(id) && !this.unreachable.has(id))
-    if (open.length === 0) return
-    const reached = new Set(
-      this.db
-        .prepare(
-          'WITH RECURSIVE up(start, id) AS (SELECT value, value FROM json_each(?) ' +
-            'UNION SELECT up.start, p.parent_id FROM up JOIN placements p ON p.block_id = up.id ' +
-            'WHERE up.id != ? AND p.parent_id IS NOT NULL AND up.id NOT IN (SELECT block_id FROM trash)) ' +
-            'SELECT DISTINCT start FROM up WHERE id = ?',
-        )
-        .pluck()
-        .all(JSON.stringify(open), ROOT_BLOCK_ID, ROOT_BLOCK_ID) as string[],
-    )
-    for (const id of open) (reached.has(id) ? this.reachable : this.unreachable).add(id)
-  }
-
   /** The values `holder`'s fields hold, as blocks. */
   private values(holder: string): string[] {
     let refs = this.valuesHeld.get(holder)
@@ -405,15 +518,4 @@ class FileScopeWalk {
     return refs
   }
 
-  private definitions(): Set<string> {
-    return (this.defs ??= new Set(liveDefinitionIds(this.db)))
-  }
-
-  private children(id: string): string[] {
-    return this.childrenOf.all(id) as string[]
-  }
-
-  private content(id: string): string {
-    return (this.rowOf.get(id) as string | undefined) ?? ''
-  }
 }
