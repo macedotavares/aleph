@@ -15,7 +15,8 @@ recommended (Decide first, the build, at the end): the Library keeps its
 pages in creation order, and a file per node holds each node's own lines.
 **EA12a shipped 2026-10-29**: built on the branch `ea12a` from 2026-10-28,
 merged into main on 2026-10-29 with showoff's conversion (Built, below).
-EA12b to EA12d are ahead; EA12b planned 2026-10-29, two questions open.
+EA12b to EA12d are ahead; EA12b planned 2026-10-29, its two questions
+answered the same day as recommended.
 
 ## Built (EA12a, 2026-10-28 and 29)
 
@@ -507,8 +508,8 @@ folder rule.
 
 ### 3. EA12b — The writer leaves memory
 
-**Status: planned 2026-10-29**, two questions below (Decide first,
-EA12b). Size L: planning found two more readers of the writer's model.
+**Status: planned 2026-10-29**, its two questions answered the same day
+as recommended (Decide first, EA12b). Size L: planning found two more readers of the writer's model.
 
 The writer keeps no model of the whole workspace and no lines for every
 placement. A save finds the files its writes touched, reads each from the
@@ -625,6 +626,9 @@ Mac builds the snapshot. In showoff that takes the main process about
 
 Either way the writer reads the index, so M6 only removes the snapshot.
 
+**Your answer, 2026-10-29: on a thread of its own**, reading the index at
+each build.
+
 **2. A save of the file you're writing.** A case: you add a row under a
 backlog item. The save writes `library/2026-10.org`, 1.2 MB in showoff.
 
@@ -640,6 +644,9 @@ backlog item. The save writes `library/2026-10.org`, 1.2 MB in showoff.
   A miss writes a file wrong: the walk test catches it, and in the app
   the idle check, which renders each saved file afresh, writes it right
   within 30 s.
+
+**Your answer, 2026-10-29: the last files kept**, brought up to date at
+each save.
 
 ### 4. EA12c — The drawer trimmed
 
