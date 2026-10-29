@@ -33,6 +33,7 @@ import {
   type OwnLinesCache,
 } from '@aleph/org'
 import { readMonthHeading, readYearHeading } from '@aleph/shared'
+import { statement } from '../db/statements.js'
 import { SerializeModel, liveDefinitionIds, type FileScope } from './serialize-data.js'
 
 const ANCHORS = new Set<string>(ANCHOR_IDS)
@@ -125,39 +126,48 @@ class IndexWalk {
 
   /** The parents of `id`'s places that the walk reaches, in the order the places were made. */
   protected reachedParents(id: string): string[] {
-    return this.places([id]).get(id)!.map(p => p.parent).filter(p => this.reaches(p))
+    return this.places(id).map(p => p.parent).filter(p => this.reaches(p))
   }
 
   /** Each of `ids`' places, read once, with whether each place's parent reaches Root. */
-  protected places(ids: readonly string[]): Map<string, Place[]> {
+  protected readPlaces(ids: readonly string[]): void {
     const wanted = ids.filter(id => !this.placesOf.has(id))
-    if (wanted.length > 0) {
-      const json = JSON.stringify(wanted)
-      for (const id of wanted) this.placesOf.set(id, [])
-      for (const r of this.db
-        .prepare(
-          'SELECT block_id, parent_id, rowid FROM placements WHERE parent_id IS NOT NULL AND block_id IN (SELECT value FROM json_each(?)) ORDER BY rowid',
-        )
-        .all(json) as Array<{ block_id: string; parent_id: string; rowid: number }>) {
-        this.placesOf.get(r.block_id)!.push({ parent: r.parent_id, rowid: r.rowid })
-      }
-      for (const id of this.db.prepare('SELECT block_id FROM trash WHERE block_id IN (SELECT value FROM json_each(?))').pluck().all(json) as string[]) {
-        this.trashed.add(id)
-      }
-      const parents = new Set<string>()
-      for (const id of wanted) for (const p of this.placesOf.get(id)!) parents.add(p.parent)
-      this.settleReach([...parents])
+    if (wanted.length === 0) return
+    const json = JSON.stringify(wanted)
+    for (const id of wanted) this.placesOf.set(id, [])
+    for (const r of statement(
+      this.db,
+      'SELECT block_id, parent_id, rowid FROM placements WHERE parent_id IS NOT NULL AND block_id IN (SELECT value FROM json_each(?)) ORDER BY rowid',
+    ).all(json) as Array<{ block_id: string; parent_id: string; rowid: number }>) {
+      this.placesOf.get(r.block_id)!.push({ parent: r.parent_id, rowid: r.rowid })
     }
-    return new Map(ids.map(id => [id, this.placesOf.get(id)!]))
+    for (const id of statement(this.db, 'SELECT block_id FROM trash WHERE block_id IN (SELECT value FROM json_each(?))', { pluck: true }).all(
+      json,
+    ) as string[]) {
+      this.trashed.add(id)
+    }
+    const parents = new Set<string>()
+    for (const id of wanted) for (const p of this.placesOf.get(id)!) parents.add(p.parent)
+    this.settleReach([...parents])
+  }
+
+  /** `id`'s places, read once. */
+  protected places(id: string): Place[] {
+    const known = this.placesOf.get(id)
+    if (known !== undefined) return known
+    this.readPlaces([id])
+    return this.placesOf.get(id)!
   }
 
   protected isTrashed(id: string): boolean {
-    this.places([id])
+    this.places(id)
     return this.trashed.has(id)
   }
 
   /** The writer's `reachable`: Root, or a live block placed under one that is. */
   protected reaches(id: string): boolean {
+    if (this.reachable.has(id)) return true
+    if (this.unreachable.has(id)) return false
     this.settleReach([id])
     return this.reachable.has(id)
   }
@@ -166,15 +176,14 @@ class IndexWalk {
     const open = ids.filter(id => !this.reachable.has(id) && !this.unreachable.has(id))
     if (open.length === 0) return
     const reached = new Set(
-      this.db
-        .prepare(
-          'WITH RECURSIVE up(start, id) AS (SELECT value, value FROM json_each(?) ' +
-            'UNION SELECT up.start, p.parent_id FROM up JOIN placements p ON p.block_id = up.id ' +
-            'WHERE up.id != ? AND p.parent_id IS NOT NULL AND up.id NOT IN (SELECT block_id FROM trash)) ' +
-            'SELECT DISTINCT start FROM up WHERE id = ?',
-        )
-        .pluck()
-        .all(JSON.stringify(open), ROOT_BLOCK_ID, ROOT_BLOCK_ID) as string[],
+      statement(
+        this.db,
+        'WITH RECURSIVE up(start, id) AS (SELECT value, value FROM json_each(?) ' +
+          'UNION SELECT up.start, p.parent_id FROM up JOIN placements p ON p.block_id = up.id ' +
+          'WHERE up.id != ? AND p.parent_id IS NOT NULL AND up.id NOT IN (SELECT block_id FROM trash)) ' +
+          'SELECT DISTINCT start FROM up WHERE id = ?',
+        { pluck: true },
+      ).all(JSON.stringify(open), ROOT_BLOCK_ID, ROOT_BLOCK_ID) as string[],
     )
     for (const id of open) (reached.has(id) ? this.reachable : this.unreachable).add(id)
   }
@@ -214,7 +223,7 @@ export class IndexFiles extends IndexWalk {
   /** The files each of `id`'s places is written in, reached or not: a parent no file writes gives none. */
   placeFiles(id: string): string[] {
     const files = new Set<string>()
-    for (const p of this.places([id]).get(id)!) {
+    for (const p of this.places(id)) {
       const file = this.placeFile(id, p.parent)
       if (file !== null) files.add(file)
     }
@@ -223,7 +232,7 @@ export class IndexFiles extends IndexWalk {
 
   /** Whether one of `id`'s places is under the Library, whose place is its canonical one whatever their order. */
   inLibrary(id: string): boolean {
-    return this.places([id]).get(id)!.some(p => p.parent === LIBRARY_BLOCK_ID)
+    return this.places(id).some(p => p.parent === LIBRARY_BLOCK_ID)
   }
 
   /** The file the line placing `id` under `parent` is in: the file `id` starts there, or the one `parent`'s heading is in. */
@@ -277,12 +286,12 @@ export class IndexFiles extends IndexWalk {
     if (parents.length === 0) {
       // Under a value's heading (FD5), which no place reaches: the walk
       // writes it in full there all the same.
-      for (const p of this.places([id]).get(id)!) {
+      for (const p of this.places(id)) {
         const file = this.headingFile(p.parent, depth + 1)
         if (file !== null) return file
       }
       // A value that keeps children, written under its first live holder (FD5).
-      if (this.places([id]).get(id)!.length > 0 || this.children(id).length === 0) return null
+      if (this.places(id).length > 0 || this.children(id).length === 0) return null
       const holder = this.firstHolder.get(id, id) as string | null | undefined
       return holder === null || holder === undefined ? null : this.headingFile(holder, depth + 1)
     }
@@ -516,7 +525,7 @@ class FileScopeWalk extends IndexWalk {
     // reaches it, as `list` says.
     for (const b of deep) if (this.reachable.has(b)) for (const kid of this.lists.get(b)!) this.reachable.add(kid)
     const values = batch.slice(deep.length)
-    this.places([...deep.flatMap(b => this.lists.get(b)!), ...values])
+    this.readPlaces([...deep.flatMap(b => this.lists.get(b)!), ...values])
     for (const b of deep) {
       if (!this.filesUnder.has(b)) for (const kid of this.lists.get(b)!) if (fresh(kid) && !this.elsewhere(kid, b)) this.ahead.add(kid)
       for (const ref of this.valuesHeld.get(b)!) if (fresh(ref)) this.aheadValues.add(ref)
@@ -572,7 +581,7 @@ class FileScopeWalk extends IndexWalk {
     }
     // Every block's places, and whether each place's parent reaches Root:
     // what its canonical place is read from.
-    this.places([...this.blocks])
+    this.readPlaces([...this.blocks])
     return {
       requests,
       empty,
@@ -653,7 +662,7 @@ class FileScopeWalk extends IndexWalk {
       this.root()
       let pages = this.pages.get(path)
       if (pages === undefined) this.pages.set(path, (pages = this.libraryMonth(Number(page[1]), Number(page[2]))))
-      this.places(pages)
+      this.readPlaces(pages)
       for (const id of pages) if (!this.elsewhere(id, LIBRARY_BLOCK_ID)) this.ahead.add(id)
       for (const id of pages) this.child(id, LIBRARY_BLOCK_ID)
       return { path, kind: 'library', pages }
@@ -724,7 +733,7 @@ class FileScopeWalk extends IndexWalk {
   private list(parent: string): string[] {
     const kids = this.children(parent)
     this.parents.add(parent)
-    this.places(kids)
+    this.readPlaces(kids)
     for (const kid of kids) {
       this.blocks.add(kid)
       if (this.reachable.has(parent)) this.reachable.add(kid)
@@ -792,7 +801,7 @@ class FileScopeWalk extends IndexWalk {
   /** A value `holder` holds, written as a heading under it when it keeps children, has no place, and `holder` is its first live holder (FD5). */
   private valueHeading(ref: string, holder: string): void {
     if (ref === holder || !this.hasRow(ref) || this.isTrashed(ref)) return
-    if (this.children(ref).length === 0 || this.places([ref]).get(ref)!.length > 0) return
+    if (this.children(ref).length === 0 || this.places(ref).length > 0) return
     if (this.firstHolder.get(ref, ref) !== holder) return
     const list = this.valueHeadings.get(holder)
     if (list === undefined) this.valueHeadings.set(holder, [ref])

@@ -34,6 +34,7 @@ import {
   type PropertyDef,
   type SerializeData,
 } from '@aleph/org'
+import { statement } from '../db/statements.js'
 import { readNames } from '../services/names.js'
 import { readShowFields, viewDrawerValues } from '../services/views.js'
 import { formatTrailEnd } from '../services/trail-question.js'
@@ -350,10 +351,10 @@ export class SerializeModel {
     model.setGlobals(readGlobals(db))
     fillScope(db, SCOPE, scope.blocks)
     fillScope(db, SCOPE_PARENTS, scope.parents)
-    for (const id of db.prepare(`SELECT id FROM blocks WHERE id IN (SELECT id FROM ${SCOPE})`).pluck().all() as string[]) {
+    for (const id of statement(db, `SELECT id FROM blocks WHERE id IN (SELECT id FROM ${SCOPE})`, { pluck: true }).all() as string[]) {
       model.ids.add(id)
     }
-    for (const id of db.prepare(`SELECT block_id FROM trash WHERE block_id IN (SELECT id FROM ${SCOPE})`).pluck().all() as string[]) {
+    for (const id of statement(db, `SELECT block_id FROM trash WHERE block_id IN (SELECT id FROM ${SCOPE})`, { pluck: true }).all() as string[]) {
       model.trashed.add(id)
     }
     model.readBlocks(db, true, new Set())
@@ -386,6 +387,7 @@ export class SerializeModel {
    */
   refreshFiles(db: Database, scope: FileScope, named: ReadonlySet<string>): Set<string> {
     const before = this.scoped!
+    const countsBefore = new Map(this.valueCount)
     const dirty = new Set<string>()
     /** Blocks whose `ownLine` facts may have changed: their holders render again. */
     const touched = new Set<string>()
@@ -409,10 +411,10 @@ export class SerializeModel {
     }
     if (reread.size > 0) {
       fillScope(db, SCOPE, reread)
-      for (const id of db.prepare(`SELECT id FROM blocks WHERE id IN (SELECT id FROM ${SCOPE})`).pluck().all() as string[]) {
+      for (const id of statement(db, `SELECT id FROM blocks WHERE id IN (SELECT id FROM ${SCOPE})`, { pluck: true }).all() as string[]) {
         this.ids.add(id)
       }
-      for (const id of db.prepare(`SELECT block_id FROM trash WHERE block_id IN (SELECT id FROM ${SCOPE})`).pluck().all() as string[]) {
+      for (const id of statement(db, `SELECT block_id FROM trash WHERE block_id IN (SELECT id FROM ${SCOPE})`, { pluck: true }).all() as string[]) {
         this.trashed.add(id)
       }
       this.readBlocks(db, true, touched)
@@ -442,9 +444,13 @@ export class SerializeModel {
     this.readLinksIn(db, [...exact].filter(id => scope.blocks.has(id)))
 
     // The drawers that read them: a value written as its target's text
-    // (`ownLine`) changes with the target.
+    // (`ownLine`) changes with the target. One two holders or more hold is
+    // never written so, before or after, and its holders keep their lines.
     const drawers = new Set<string>([...reread, ...leaving])
-    for (const target of [...exact, ...touched]) for (const holder of this.refHolders.get(target)?.keys() ?? []) drawers.add(holder)
+    const once = (id: string) => (countsBefore.get(id) ?? 0) <= 1 || (this.valueCount.get(id) ?? 0) <= 1
+    for (const target of new Set([...exact, ...touched])) {
+      if (once(target)) for (const holder of this.refHolders.get(target)?.keys() ?? []) drawers.add(holder)
+    }
     for (const holder of this.keyHolders) drawers.add(holder)
     this.keyHolders.clear()
     for (const holder of drawers) {
@@ -466,49 +472,44 @@ export class SerializeModel {
   private readLinksIn(db: Database, blocks: Iterable<string>): void {
     const ids = JSON.stringify([...blocks])
     const content = new Set(
-      db
-        .prepare(
-          "SELECT DISTINCT l.target FROM block_links l JOIN blocks b ON b.id = l.source_id WHERE l.target IN (SELECT value FROM json_each(?)) " +
-            "AND l.kind = 'id' AND l.source_kind = 'block' AND l.source_id NOT IN (SELECT block_id FROM trash) AND (b.kind IS NULL OR b.kind != ?)",
-        )
-        .pluck()
-        .all(ids, CODE_KIND) as string[],
+      statement(
+        db,
+        "SELECT DISTINCT l.target FROM block_links l JOIN blocks b ON b.id = l.source_id WHERE l.target IN (SELECT value FROM json_each(?)) " +
+          "AND l.kind = 'id' AND l.source_kind = 'block' AND l.source_id NOT IN (SELECT block_id FROM trash) AND (b.kind IS NULL OR b.kind != ?)",
+        { pluck: true },
+      ).all(ids, CODE_KIND) as string[],
     )
     const query = new Set<string>()
-    for (const r of db
-      .prepare(
-        "SELECT l.target, q.query_json FROM block_links l JOIN block_search_queries q ON q.block_id = l.source_id " +
-          "WHERE l.target IN (SELECT value FROM json_each(?)) AND l.source_kind = 'query'",
-      )
-      .all(ids) as Array<{ target: string; query_json: string }>) {
+    for (const r of statement(
+      db,
+      "SELECT l.target, q.query_json FROM block_links l JOIN block_search_queries q ON q.block_id = l.source_id " +
+        "WHERE l.target IN (SELECT value FROM json_each(?)) AND l.source_kind = 'query'",
+    ).all(ids) as Array<{ target: string; query_json: string }>) {
       const named = new Set<string>()
       collectQueryTargets(r.query_json, named)
       if (named.has(r.target)) query.add(r.target)
     }
     const trail = new Set<string>()
-    for (const r of db
-      .prepare(
-        'SELECT from_id, to_id FROM block_trails WHERE from_id IN (SELECT value FROM json_each(?)) OR to_id IN (SELECT value FROM json_each(?))',
-      )
-      .all(ids, ids) as Array<{ from_id: string | null; to_id: string | null }>) {
+    for (const r of statement(
+      db,
+      'SELECT from_id, to_id FROM block_trails WHERE from_id IN (SELECT value FROM json_each(?)) OR to_id IN (SELECT value FROM json_each(?))',
+    ).all(ids, ids) as Array<{ from_id: string | null; to_id: string | null }>) {
       if (r.from_id !== null) trail.add(r.from_id)
       if (r.to_id !== null) trail.add(r.to_id)
     }
     const values = new Map(
-      (db
-        .prepare(
-          'SELECT ref_block_id AS id, COUNT(*) AS n FROM block_property_values WHERE ref_block_id IN (SELECT value FROM json_each(?)) GROUP BY ref_block_id',
-        )
-        .all(ids) as Array<{ id: string; n: number }>).map(r => [r.id, r.n]),
+      (statement(
+        db,
+        'SELECT ref_block_id AS id, COUNT(*) AS n FROM block_property_values WHERE ref_block_id IN (SELECT value FROM json_each(?)) GROUP BY ref_block_id',
+      ).all(ids) as Array<{ id: string; n: number }>).map(r => [r.id, r.n]),
     )
     const sources = new Set(
-      db
-        .prepare(
-          'SELECT DISTINCT template_source_id FROM blocks WHERE template_source_id IN (SELECT value FROM json_each(?)) ' +
-            'AND id NOT IN (SELECT block_id FROM trash)',
-        )
-        .pluck()
-        .all(ids) as string[],
+      statement(
+        db,
+        'SELECT DISTINCT template_source_id FROM blocks WHERE template_source_id IN (SELECT value FROM json_each(?)) ' +
+          'AND id NOT IN (SELECT block_id FROM trash)',
+        { pluck: true },
+      ).all(ids) as string[],
     )
     const exactly = (counts: Map<string, number>, id: string, n: number) => {
       if (n > 0) counts.set(id, n)
@@ -715,42 +716,34 @@ export class SerializeModel {
   private readBlocks(db: Database, scoped: boolean, touched: Set<string>): void {
     const where = (col: string) => (scoped ? ` AND ${col} IN (SELECT id FROM ${SCOPE})` : '')
 
-    for (const r of db
-      .prepare(
-        'SELECT id, content, created_at, updated_at, kind, template_tag, template_source_id, note, task_state, closed_at, planning, last_repeat, code_header, clip_place, clip_document, aliases FROM blocks ' +
-          `WHERE ${this.withTrashed ? '1' : 'id NOT IN (SELECT block_id FROM trash)'}${where('id')}`,
-      )
-      .all() as RowRecord[]) {
+    for (const r of statement(
+      db,
+      'SELECT id, content, created_at, updated_at, kind, template_tag, template_source_id, note, task_state, closed_at, planning, last_repeat, code_header, clip_place, clip_document, aliases FROM blocks ' +
+        `WHERE ${this.withTrashed ? '1' : 'id NOT IN (SELECT block_id FROM trash)'}${where('id')}`,
+    ).all() as RowRecord[]) {
       this.addRow(r, touched)
     }
 
-    for (const r of db
-      .prepare(`SELECT block_id, query_json FROM block_search_queries WHERE 1${where('block_id')}`)
-      .all() as Array<{ block_id: string; query_json: string }>) {
+    for (const r of statement(db, `SELECT block_id, query_json FROM block_search_queries WHERE 1${where('block_id')}`).all() as Array<{ block_id: string; query_json: string }>) {
       this.addQuery(r.block_id, r.query_json, touched)
     }
 
-    for (const r of db
-      .prepare(`SELECT block_id, from_id, from_label, to_id, to_label FROM block_trails WHERE 1${where('block_id')}`)
-      .all() as TrailRecordRow[]) {
+    for (const r of statement(db, `SELECT block_id, from_id, from_label, to_id, to_label FROM block_trails WHERE 1${where('block_id')}`).all() as TrailRecordRow[]) {
       this.addTrail(r, touched)
     }
 
     // Tags, already ascending so the writer's suffix order is fixed.
-    for (const r of db
-      .prepare(`SELECT block_id, tag FROM block_tags WHERE 1${where('block_id')} ORDER BY block_id, tag ASC`)
-      .all() as Array<{ block_id: string; tag: string }>) {
+    for (const r of statement(db, `SELECT block_id, tag FROM block_tags WHERE 1${where('block_id')} ORDER BY block_id, tag ASC`).all() as Array<{ block_id: string; tag: string }>) {
       const list = this.data.tags.get(r.block_id)
       if (list) list.push(r.tag)
       else this.data.tags.set(r.block_id, [r.tag])
     }
 
-    for (const r of db
-      .prepare(
-        'SELECT block_id, parent_id, rowid AS rowid, is_reference FROM placements ' +
-          `WHERE parent_id IS NOT NULL${where('block_id')} ORDER BY rowid ASC`,
-      )
-      .all() as Array<{ block_id: string; parent_id: string; rowid: number; is_reference: number | null }>) {
+    for (const r of statement(
+      db,
+      'SELECT block_id, parent_id, rowid AS rowid, is_reference FROM placements ' +
+        `WHERE parent_id IS NOT NULL${where('block_id')} ORDER BY rowid ASC`,
+    ).all() as Array<{ block_id: string; parent_id: string; rowid: number; is_reference: number | null }>) {
       const fact: PlacementFact = { parent: r.parent_id, rowid: r.rowid, isReference: r.is_reference === 1 }
       const list = this.placementsOf.get(r.block_id)
       if (list) list.push(fact)
@@ -765,12 +758,11 @@ export class SerializeModel {
 
     // Field rows and their values. A row's order is its creation, then its
     // insertion: a load stamps every row with one time.
-    const rows = db
-      .prepare(
-        `SELECT bp.block_id, bp.id, bp.key, bp.property_id FROM block_properties bp WHERE 1${where('bp.block_id')} ` +
-          'ORDER BY bp.block_id, bp.created_at ASC, bp.rowid ASC',
-      )
-      .all() as Array<{ block_id: string; id: string; key: string; property_id: string | null }>
+    const rows = statement(
+      db,
+      `SELECT bp.block_id, bp.id, bp.key, bp.property_id FROM block_properties bp WHERE 1${where('bp.block_id')} ` +
+        'ORDER BY bp.block_id, bp.created_at ASC, bp.rowid ASC',
+    ).all() as Array<{ block_id: string; id: string; key: string; property_id: string | null }>
     const byRow = new Map<string, PropRowFact>()
     for (const r of rows) {
       const fact: PropRowFact = { id: r.id, key: r.key, propertyId: r.property_id, values: [] }
@@ -779,24 +771,22 @@ export class SerializeModel {
       if (list) list.push(fact)
       else this.propRowsOf.set(r.block_id, [fact])
     }
-    const values = db
-      .prepare(
-        'SELECT v.property_id, v.value, v.ref_block_id FROM block_property_values v ' +
-          (scoped ? `JOIN block_properties bp ON bp.id = v.property_id WHERE bp.block_id IN (SELECT id FROM ${SCOPE}) ` : '') +
-          'ORDER BY v.property_id, v.position ASC, v.rowid ASC',
-      )
-      .all() as Array<{ property_id: string; value: string; ref_block_id: string | null }>
+    const values = statement(
+      db,
+      'SELECT v.property_id, v.value, v.ref_block_id FROM block_property_values v ' +
+        (scoped ? `JOIN block_properties bp ON bp.id = v.property_id WHERE bp.block_id IN (SELECT id FROM ${SCOPE}) ` : '') +
+        'ORDER BY v.property_id, v.position ASC, v.rowid ASC',
+    ).all() as Array<{ property_id: string; value: string; ref_block_id: string | null }>
     for (const v of values) byRow.get(v.property_id)?.values.push([v.value, v.ref_block_id])
     for (const r of rows) this.addPropRow(r.block_id, byRow.get(r.id)!, touched)
 
     // The tag fields hidden on each block (P3). Their keys are the
     // definitions' drawer keys, so a rename moves them as it moves a value's.
-    for (const r of db
-      .prepare(
-        `SELECT block_id, property_id FROM block_hidden_fields WHERE 1${where('block_id')} ` +
-          'ORDER BY block_id, created_at ASC, rowid ASC',
-      )
-      .all() as Array<{ block_id: string; property_id: string }>) {
+    for (const r of statement(
+      db,
+      `SELECT block_id, property_id FROM block_hidden_fields WHERE 1${where('block_id')} ` +
+        'ORDER BY block_id, created_at ASC, rowid ASC',
+    ).all() as Array<{ block_id: string; property_id: string }>) {
       const list = this.hiddenOf.get(r.block_id)
       if (list) list.push(r.property_id)
       else this.hiddenOf.set(r.block_id, [r.property_id])
@@ -805,12 +795,11 @@ export class SerializeModel {
 
     // Each list's view (V1). Its fields are named by their drawer keys, so
     // a rename moves them as it moves a value's.
-    for (const r of db
-      .prepare(
-        'SELECT block_id, sort_by, sort_property_id, sort_desc, group_property_id, hide_done, show_fields, show_path FROM block_views ' +
-          `WHERE 1${where('block_id')}`,
-      )
-      .all() as Array<{
+    for (const r of statement(
+      db,
+      'SELECT block_id, sort_by, sort_property_id, sort_desc, group_property_id, hide_done, show_fields, show_path FROM block_views ' +
+        `WHERE 1${where('block_id')}`,
+    ).all() as Array<{
       block_id: string
       sort_by: string | null
       sort_property_id: string | null
@@ -841,14 +830,13 @@ export class SerializeModel {
    */
   private readChildren(db: Database, parents: Set<string> | null, touched?: Set<string>): void {
     const lists = new Map<string, string[]>()
-    for (const r of db
-      .prepare(
-        'SELECT p.parent_id, p.block_id FROM placements p ' +
-          `WHERE ${this.withTrashed ? '1' : 'p.block_id NOT IN (SELECT block_id FROM trash)'} AND p.parent_id IS NOT NULL` +
-          (parents === null ? '' : ` AND p.parent_id IN (SELECT id FROM ${SCOPE_PARENTS})`) +
-          ' ORDER BY p.parent_id, p.position ASC, p.rowid ASC',
-      )
-      .all() as Array<{ parent_id: string; block_id: string }>) {
+    for (const r of statement(
+      db,
+      'SELECT p.parent_id, p.block_id FROM placements p ' +
+        `WHERE ${this.withTrashed ? '1' : 'p.block_id NOT IN (SELECT block_id FROM trash)'} AND p.parent_id IS NOT NULL` +
+        (parents === null ? '' : ` AND p.parent_id IN (SELECT id FROM ${SCOPE_PARENTS})`) +
+        ' ORDER BY p.parent_id, p.position ASC, p.rowid ASC',
+    ).all() as Array<{ parent_id: string; block_id: string }>) {
       const list = lists.get(r.parent_id)
       if (list) list.push(r.block_id)
       else lists.set(r.parent_id, [r.block_id])
@@ -1289,7 +1277,7 @@ export class SerializeModel {
 function fillScope(db: Database, table: string, ids: Iterable<string>): void {
   db.exec(`CREATE TABLE IF NOT EXISTS ${table} (id TEXT PRIMARY KEY)`)
   db.exec(`DELETE FROM ${table}`)
-  db.prepare(`INSERT OR IGNORE INTO ${table} (id) SELECT value FROM json_each(?)`).run(JSON.stringify([...ids]))
+  statement(db, `INSERT OR IGNORE INTO ${table} (id) SELECT value FROM json_each(?)`).run(JSON.stringify([...ids]))
 }
 
 /** The tags or definitions a read takes: the live ones, or the trashed ones in the scope table (EA4). */

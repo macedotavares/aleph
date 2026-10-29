@@ -526,7 +526,7 @@ function touchedFiles(db: Database, recorded: Recorded, keysBefore: Map<string, 
     }
   }
   const changes: WalkChanges = {
-    blocks: new Set([...asked, ...recorded.moved]),
+    blocks: new Set([...blocks, ...linked, ...lists, ...recorded.trashed, ...recorded.moved]),
     unreached,
     library: lists.has(LIBRARY_BLOCK_ID) || recorded.redated.length > 0,
     definitions,
