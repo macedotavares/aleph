@@ -93,7 +93,8 @@ conversion, which merges the branch.
   edit kind and 60 seeds, reading fewer than half the files on average;
   breaking any of its asks fails it. The full e2e suite on the branch's
   build: 752 of 754, the two left (the continuous calendar's and the
-  section fade's "Today" label) failing the same way on main's build.
+  section fade's "Today" label) failing the same way on main's build;
+  on its build of 2026-10-29 (be3fd8bb), 753 of 755, the same two.
 
 **Settled in the build**, each to check:
 
