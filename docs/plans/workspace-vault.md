@@ -24,8 +24,7 @@ file below is V1's model, kept as it was decided:
 - **Open** takes a folder holding `home.org`; any other is "Workspace not
   found". The refusal of several root `.org` files (decision 2) retired
   with the `ambiguous` status.
-- **Adoption** went: a workspace of one file converts once with
-  `pnpm convert-to-folder`, Aleph quit, which keeps History and a backup.
+- **Adoption** went: Aleph opens folders alone.
 - **The lock** is keyed by the folder's real path (it was the file's).
 - **The watcher** watches the folder and its `calendar/` and `library/`
   for the files the layout names, and reads the names of the others.

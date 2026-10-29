@@ -35,7 +35,9 @@ Merged into main on 2026-10-29, the day showoff converted to the folder.
   `home.org`; the lock and the index are keyed by the folder.
 - **The backlog script** reads and writes the folder; `--org <file>` is
   `--workspace <folder>`.
-- **The conversion** (`pnpm convert-to-folder`, a dry run unless `--apply`).
+- **The conversion** (`pnpm convert-to-folder`, a dry run unless `--apply`;
+  run on showoff 2026-10-29, then taken out of the repo the same day, since
+  the app has no path for a workspace of one file).
   Its dry run on showoff: 28 files, and History's 1,379 versions each keep
   every line. With `--apply` it refuses while an Aleph holds the
   workspace's lock (this build's, by the folder, or main's, by the file),
@@ -523,13 +525,12 @@ By question 7's answer (2026-10-22): a new block's id is a UUIDv7, made in
 one place in `@aleph/shared` for every caller, the window's instant edits
 (P4) among them. Its `:CREATED:` is written only when it differs from the
 id's time to the minute (an import, a copy keeping its date), and
-`:UPDATED:` only when its minute differs from the creation's. A row made
-before keeps its `:CREATED:`, since its id holds no time. The load reads a
-missing `:CREATED:` from the id, and a missing `:UPDATED:` as the creation;
-`LOAD_VERSION` rises, and the first save of each file after it drops the
-lines it no longer needs. Serialization rule 1 and the decision of
-2026-09-29 are amended in its commit. The page's month (The folder) reads
-the same time.
+`:UPDATED:` only when its minute differs from the creation's. A heading
+whose id holds no time, one typed in Emacs (whose `org-id` makes random
+ids), keeps its `:CREATED:`. The load reads a missing `:CREATED:` from the
+id, and a missing `:UPDATED:` as the creation; `LOAD_VERSION` rises.
+Serialization rule 1 and the decision of 2026-09-29 are amended in its
+commit. The page's month (The folder) reads the same time.
 
 **A node's file only when it says something** (your answer, 2026-10-29,
 after seeing showoff's folder: `library.org` and `calendar.org` "always
@@ -540,18 +541,13 @@ goes, as an emptied month does, when it no longer does:
 - `calendar.org` goes: the Calendar's id is fixed, and its times say
   nothing.
 - A year's file goes: a year's id comes from its date, the same at every
-  load on every Mac, so no file has to keep it. A year made before keeps
-  its id until nothing points at it; in showoff nothing in the files
-  points at 2026's today.
+  load on every Mac, so no file has to keep it.
 - `library.org` goes too (your word, 2026-10-29: no file in the folder
   only to remember the Library's sort). The Library's default view becomes
   Created, newest first, showoff's today, so showoff keeps nothing. A view
   you change on the Library is kept in `.aleph/settings.json`, beside the
   workspace's name, emoji, colours and sidebar: hidden, synced with the
-  folder, kept through an index rebuild and on a second Mac. The first
-  open after EA12c moves a `:SORT:`, `:GROUP:`, `:FILTER:` or `:SHOW:`
-  that differs from the new default out of `library.org` into it, and the
-  file goes.
+  folder, kept through an index rebuild and on a second Mac.
   CLAUDE.md's rule that a view you configure is a block in the file gains
   the Library as its exception in EA12c's commit: the files hold the
   Library in creation order whatever its view, and Emacs reads no view.
@@ -560,6 +556,15 @@ goes, as an emptied month does, when it no longer does:
   the case; the corpus gains a folder with none of the three.
 
 This amends question 2's answer (a file per node, 2026-10-28).
+
+**Showoff's files, once, outside the app.** The app reads and writes the
+new form alone, with no path for a file an older build wrote (your rule of
+2026-10-13, said again 2026-10-29). When EA12c ships, a script run once
+from the scratchpad, with Aleph quit and a backup kept, puts showoff in
+that form: it rewrites every drawer as the writer now writes it, gives
+2026 its date's id (nothing in the files points at its old one), and
+removes `calendar.org`, `library.org` (its sort is the new default) and
+`calendar/2026.org`. History keeps the version before.
 
 ### 5. EA12d — What else reads the folder
 

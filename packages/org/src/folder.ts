@@ -344,10 +344,10 @@ function headingsOf(lines: readonly string[]): Heading[] {
 /**
  * The one text cut into the folder's files: `joinFolder`'s inverse for a
  * text in the shape the writer writes whole, Root at level 1 and its
- * anchors under it, known by their ids. Tests and the e2e harness write a
- * workspace so, and the folder's conversion cuts every version History
- * keeps. A Library page with no `:CREATED:` goes in `now`'s month, as the
- * load dates it.
+ * anchors under it, known by their ids: a new workspace's first files, a
+ * merge's result, and the workspaces tests and the e2e harness write. A
+ * Library page with no `:CREATED:` goes in `now`'s month, as the load dates
+ * it.
  */
 export function splitText(text: string, now: number = Date.now()): Map<string, string> {
   const lines = text.split('\n')

@@ -41,8 +41,6 @@ cd packages/desktop
 electron-vite build && electron-builder --mac --dir -c.directories.output=<dir>   # a build apart from the Aleph in use
 AUDIT_APP=<dir>/mac-arm64/Aleph.app/Contents/MacOS/Aleph AUDIT_LABEL=6k pnpm efficiency
 AUDIT_APP=… AUDIT_WORKSPACE=<grown folder> AUDIT_LABEL=25k pnpm efficiency
-# On the ea12a branch a workspace is a folder: convert a one-file copy first,
-# pnpm convert-to-folder --workspace <copy> --app-data <scratch> --backup <scratch> --apply
 pnpm efficiency:report                       # every gesture, one row a size
 pnpm efficiency:report --gesture "the Trash" # one gesture: calls, statements, files, scopes, renders
 ```

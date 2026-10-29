@@ -565,13 +565,6 @@ index, the vectors and the activity log stay in app data.
   configured folder that has moved or gone, or holds no `home.org`, shows
   "Workspace not found" with the same choices. A file in the folder the
   layout doesn't name is left out, and named in a toast (§3.2).
-- **A workspace of one file**, from before EA12a, converts once, with Aleph
-  quit: `pnpm convert-to-folder` cuts the file into the folder's files,
-  checks that a load of them builds what a load of the file built, converts
-  every version History keeps, and keeps a backup of the folder. The index
-  is keyed by the folder, so it stays, and the next open rebuilds it once.
-  A build from EA12a on opens folders alone. (V1's adoption, which moved a
-  bare `.org` into a folder, went with it.)
 - **One copy per workspace.** A second launch of Aleph brings the open
   window forward. A second copy with its own data directory (a dev build
   beside the packaged app) finds the workspace locked and shows "Workspace
@@ -4062,11 +4055,6 @@ the files joined into one text, in this order: Home, the Library's months,
 the Calendar's years and months, Tags, Properties, Favorites. A heading
 found a second time, in a file read later, is a copy. Files the layout
 doesn't name are left out, and named (§3.2).
-
-Until EA12a the workspace was one file: `* Root` with the anchors as its
-children, each holding its subtree a level deeper. The conversion
-(`pnpm convert-to-folder`) cuts such a file into the folder, and every
-version History keeps with it.
 
 **A heading** is `{stars} {TODO |DONE }{text}{  :tag1:tag2:}`: one space after
 the stars (an empty row is `*** ` with its trailing space), an optional task
