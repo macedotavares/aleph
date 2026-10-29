@@ -66,12 +66,24 @@ conversion, which merges the branch.
   `serializeFiles`, the writer's own walk. A file apart, or a shape it
   can't scope (two years under one heading, an anchor below Root), takes
   the full render. At quit, a write that forgot to ask for its save is
-  taken from the writer's record.
+  taken from the writer's record. Its walk reads a level at a time, a
+  statement each for the frontier's lists, values and rows (be3fd8bb).
 - **The toast naming a file the layout leaves out** (2026-10-29): "Left
   out of the workspace: home 2.org", once a session, at the open (a window
   asks as it starts) or within the watch's next look.
 - **The docs**: the spec's file chapters (§3.2, §4.2, §4.3, §6.3, §7.2,
   §8, §9.7, §15.1, §18.1, §18.2) and `workspace-vault.md` speak the folder.
+- **Measured** (2026-10-29, `pnpm efficiency` at every gesture on the
+  probe's workspaces converted to folders: 28, 76 and 124 files at 6k,
+  25k and 50k; the ledger's E1, E7 and E8 give the tables). A typed word
+  writes 43 KB at every size (2.2 / 9.6 / 19 MB in one file). A reload of
+  a one-word edit reads 1 file and takes 39 / 77 / 99 ms (233 / 829 /
+  1,587 ms in EA11). The idle check after a write to a day's file takes
+  17 to 58 ms at every size (a full render: 0.07 / 0.2 / 0.4 s). After a
+  write to the Library's month it took 142 / 559 / 1,227 ms, more than
+  the full render, since the grown workspaces made 45% of their blocks in
+  one month; read a level at a time, 67 / 349 / 627 ms. A save of one
+  file still grows with the workspace, 11–28 / 19–42 / 33–75 ms: EA12b's.
 - **Tests**: every unit test on the folder (desktop 2,196 since
   2026-10-29, shared 212, org 224); the writer's 2,000-step walk holds each
   save's files joined into the text the index renders whole, every file

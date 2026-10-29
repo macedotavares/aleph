@@ -24,6 +24,9 @@ whole lists. Measured again 2026-10-26 (EA9), the same workspaces, by a
 probe of its own: E12 and E13 give their numbers then. Measured again
 2026-10-27 (EA10) at every gesture, on the same grown workspaces without
 History or trash: E9, E18 and To check give the long lists' numbers then.
+Measured again 2026-10-29 (EA12a, on its branch) at every gesture, on the
+same workspaces as folders of org files (28, 76 and 124 files at 6k, 25k
+and 50k): E1's idle check, E7 and E8 give its numbers then.
 
 Last full measure: 2026-10-21 (EA2), on the packaged app with
 `ALEPH_AUDIT=1`, at 5,478 blocks (a copy of showoff), 25,772, 51,157 and
@@ -38,6 +41,8 @@ cd packages/desktop
 electron-vite build && electron-builder --mac --dir -c.directories.output=<dir>   # a build apart from the Aleph in use
 AUDIT_APP=<dir>/mac-arm64/Aleph.app/Contents/MacOS/Aleph AUDIT_LABEL=6k pnpm efficiency
 AUDIT_APP=… AUDIT_WORKSPACE=<grown folder> AUDIT_LABEL=25k pnpm efficiency
+# On the ea12a branch a workspace is a folder: convert a one-file copy first,
+# pnpm convert-to-folder --workspace <copy> --app-data <scratch> --backup <scratch> --apply
 pnpm efficiency:report                       # every gesture, one row a size
 pnpm efficiency:report --gesture "the Trash" # one gesture: calls, statements, files, scopes, renders
 ```
@@ -73,8 +78,8 @@ pnpm efficiency:report --gesture "the Trash" # one gesture: calls, statements, f
 | E4 | The Trash reads every past version back from History (✅ fixed 2026-10-23) | 14.6 s, 1.9M statements; 6.9 s on 2026-10-22; 0.35 s since | 23 s with a grown History; 0.34 s since | 32 s, a 1.2 GB heap; 0.34 s since | 69 s, a 1.6 GB heap; 0.50 s since | every visit, and every refresh while it shows |
 | E5 | Writes that change nothing, and saves that write the whole file anyway (✅ fixed 2026-10-22) | 2 MB | 9.5 MB | 19 MB | 38 MB | every open and every visit to the Calendar |
 | E6 | Live search reruns every search node on screen at every write (✅ fixed 2026-10-26) | 8 ms a query; no query since | 27 ms; none since | 47 ms; none since | 79 ms; none since | every write, per search node in view |
-| E7 | Every save rewrites the whole org file, into the synced folder | 2 MB | 9.5 MB | 19 MB | 38 MB | every save |
-| E8 | A change from outside rebuilds the whole index (✅ fixed 2026-10-28) | 5.3 s; shown in 0.74 s since | 6.7 s; 2.27 s since | 11 s; 2.24 s since | 60 s; not measured since | every outside edit |
+| E7 | Every save rewrites the whole org file, into the synced folder (✅ built 2026-10-29 on the `ea12a` branch, unmerged) | 2 MB; 43 KB since | 9.5 MB; 43 KB since | 19 MB; 43 KB since | 38 MB; not measured since | every save |
+| E8 | A change from outside rebuilds the whole index (✅ fixed 2026-10-28; read by file 2026-10-29, on the `ea12a` branch) | 5.3 s; shown in 0.74 s since, the reload 0.04 s by file | 6.7 s; 2.27 s since, 0.08 s by file | 11 s; 2.24 s since, 0.10 s by file | 60 s; not measured since | every outside edit |
 | E9 | Each row reads for itself as it mounts (✅ fixed 2026-10-24; a search's results 2026-10-26; a long list's rows 2026-10-27) | 507 calls a page; 38 since | 507; 38 since | 507; 38 since | 507; 38 since | every page, every expand |
 | E10 | One row's change renders the whole page (✅ fixed 2026-10-24) | 1,257 renders; 22 since | 1,257; 22 since | 1,257; 22 since | 1,855; 22 since | every open and close of a row |
 | E11 | Refreshes of everything (✅ fixed 2026-10-24; a live reload's 2026-10-28) | 219 calls an undo; 31 since | 252; 31 since | 293; 31 since | 363; 31 since | undo, redo, restore, a capture, a reload, about 55 sites |
@@ -170,6 +175,28 @@ window at every size). The measure also found E17. **Since P5 (shipped
 2026-10-26)** the relations past a block and the queries by meaning are
 kept by change, and a pause runs only the clock's queries whole, each
 bounded by its window.
+
+**The idle check by file** (EA12a, 2026-10-29, on the `ea12a` branch,
+`plans/ea12-the-folder-of-org-files.md`): it renders only the files the
+saves wrote since it last ran, each alone from the index. Measured in the
+probe, 30 s after each gesture:
+
+| | 6k | 25k | 50k |
+|---|---|---|---|
+| The idle check, a full render (above) | 0.07 s | 0.2 s | 0.4 s |
+| After any other write of the probe | 17–34 ms | 22–36 ms | 28–58 ms |
+| After a write to the Library's month, first build | 142 ms | 559 ms | 1,227 ms |
+| The same, read a level at a time (be3fd8bb), outside the app | 67 ms | 349 ms | 627 ms |
+
+The grown workspaces made their copies of showoff's pages in one month,
+so `library/2026-10.org` holds 2,800, 12,500 and 22,300 of their blocks,
+about 45%: a write to it costs more than a full render. The first build
+read each block of the file with a statement of its own (121,000 at
+50k); the walk now reads a level at a time (187). A file costs about 28
+µs a block, a full render 8: the check wins wherever the files it renders
+hold less than about a quarter of the workspace. A month of a real
+Library holds the pages made in it, so the share falls as the workspace
+grows.
 
 ### E2 — Statements that read a whole table, per row or per write *(critical)*
 
@@ -414,6 +441,26 @@ file in 4.6 s at 25k and 10.6 s at 100k (walking its 123,000 headings,
 answered: a folder of org files, a save writing only the files that
 changed.
 
+**✅ Built 2026-10-29** (EA12a, on the `ea12a` branch, unmerged;
+`plans/ea12-the-folder-of-org-files.md`): the workspace is a folder of
+org files, a file per anchor, year and month, and the Library's pages in
+a file per month of their making. A save writes the files whose text
+changed, each through app data and a rename. Measured on the same
+workspaces as folders:
+
+| | 6k | 25k | 50k |
+|---|---|---|---|
+| Written by a typed word, EA10 → EA12a | 2,155 → 43 KB | 9,564 → 43 KB | 19,085 → 43 KB |
+| Written by Enter | 4,310 → 65 KB | 19,128 → 65 KB | 38,170 → 65 KB |
+| Written by a phone capture | 4,311 → 102 KB | 19,130 → 96 KB | 38,171 → 96 KB |
+| The save of one file, the log's line | 22–36 → 11–28 ms | 62–93 → 19–42 ms | 122–140 → 33–75 ms |
+
+A save of one file still grows with the workspace: the writer holds
+every heading's lines and assembles every file's text before comparing
+them, which EA12b ends. A write to a file the grown workspaces made
+large (the Library's month, 11 MB at 50k) saves in 114–134 ms. The
+snapshot, 10 s later, is still written whole into the folder (E1).
+
 ### E8 — A change from outside rebuilds the whole index *(high)*
 
 A one-word edit made outside Aleph: 5.3 / 6.7 / 11.2 / 60.4 s busy, 79,000
@@ -435,6 +482,21 @@ renders; a row added runs 194 statements at every size. Left: the two
 texts are read in JavaScript, about 80 ms a megabyte of Org (0.23 / 0.83 /
 1.59 s), which EA12's files bound; 100k was not measured (the Mac short of
 memory).
+
+**Read by file 2026-10-29** (EA12a, on the `ea12a` branch): the reload
+reads the files that changed, and the files of the nodes above them,
+against what Aleph last wrote to each; it asks for another file only
+where the comparison needs it. The same one-word edit:
+
+| | 6k | 25k | 50k |
+|---|---|---|---|
+| The reload, the log's line, EA11 → EA12a | 233 → 39 ms | 829 → 77 ms | 1,587 → 99 ms |
+| Files read | 1 of 28 | 1 of 76 | 1 of 124 |
+| Its statements | 964 → 335 | 1,695 → 334 | 2,407 → 334 |
+| The main process's CPU | 0.73 → 0.21 s | 1.76 → 0.27 s | 2.43 → 0.30 s |
+
+What it reads is the changed file and its node's file, and the time
+follows their size.
 
 ### E9 — Each row reads for itself as it mounts *(medium-high)*
 
@@ -874,7 +936,9 @@ bundles holds every ref the session's holds.
 - **Collapse all**: 5 calls at every size.
 - **A minute idle**: no work beyond the polls of the folder and the
   captures (each a stat and a listing every 5 s), and, with the caret in a
-  row, its breath (E15).
+  row, its breath (E15). On a folder (EA12a) each poll lists the folder's
+  three places and reads the index's record of each file: 124 rows every
+  5 s at 50k, 3 ms a minute.
 
 ## To check
 
