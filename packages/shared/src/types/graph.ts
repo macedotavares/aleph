@@ -5,6 +5,8 @@ export interface GraphNode {
   kind: GraphNodeKind
   label: string
   tag: string | null
+  /** A calendar day: the card's Show days hides it with its edges. */
+  day?: true
   degree: number
   x: number | null
   y: number | null

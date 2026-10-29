@@ -102,6 +102,60 @@ test('"Show in graph" on an untagged block turns "Show untagged" on', async () =
   }
 })
 
+// Your Inbox, 2026-10-28: "Graph View: option to exclude day nodes." A day
+// a row links to is a node; Show days leaves it out with its edges, and
+// "Show in graph" on the day brings it back.
+const DAY = 'ee000000-0000-4000-a000-000000000004'
+const MEETING = 'ee000000-0000-4000-a000-000000000005'
+const WITH_DAY = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Kickoff on [[id:${DAY}][Tuesday, 29 September]]  :person:
+${drawer(MEETING)}** Calendar
+${drawer('00000000-0000-0000-0000-000000000003')}*** 2026
+**** 2026-09 September
+***** 2026-09-29 Tuesday
+${drawer(DAY)}****** a row on the day
+** Tags
+${drawer('00000000-0000-0000-0000-000000000004')}*** person
+`
+
+test('"Show days" leaves the calendar\'s days out with their edges, and "Show in graph" on a day brings them back', async () => {
+  const ws = await launchWith(WITH_DAY)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Graph')
+    await waitForGraph(page)
+    await shown(page, DAY).toBe(true)
+    const dayEdges = () =>
+      expect.poll(async () => (await graphScene(page)).edges.filter(e => (e.source === DAY || e.target === DAY) && !e.hidden).length)
+    await dayEdges().toBeGreaterThan(0)
+
+    const days = switchRow(page, 'Show days')
+    await expect(days.locator('.switch')).toHaveAttribute('aria-checked', 'true')
+    await days.click()
+    await shown(page, DAY).toBe(false)
+    await dayEdges().toBe(0)
+    await shown(page, MEETING).toBe(true)
+
+    // A day asked for in the graph turns the switch back on.
+    await gotoSection(page, 'Home')
+    await page
+      .locator('.outline-item-row')
+      .filter({ has: page.locator('.block-editor-input', { hasText: /^Kickoff on/ }) })
+      .first()
+      .locator(`.inline-link[data-link-id="${DAY}"]`)
+      .click()
+    const title = page.locator('.hoist-title, .section-title').first()
+    await expect(title).toHaveText('Tuesday, 29 September')
+    await title.click({ button: 'right' })
+    await page.locator('.block-context-menu-item', { hasText: 'Show in graph' }).click()
+    await shown(page, DAY).toBe(true)
+    await expect(days.locator('.switch')).toHaveAttribute('aria-checked', 'true')
+  } finally {
+    await ws.close()
+  }
+})
+
 test('flipping a switch re-arranges the layout, not just what is drawn', async () => {
   const ws = await launchWith(ORG)
   try {
