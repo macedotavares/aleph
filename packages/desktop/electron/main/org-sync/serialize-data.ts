@@ -1137,8 +1137,7 @@ export class SerializeModel {
 function fillScope(db: Database, table: string, ids: Iterable<string>): void {
   db.exec(`CREATE TABLE IF NOT EXISTS ${table} (id TEXT PRIMARY KEY)`)
   db.exec(`DELETE FROM ${table}`)
-  const insert = db.prepare(`INSERT OR IGNORE INTO ${table} (id) VALUES (?)`)
-  for (const id of ids) insert.run(id)
+  db.prepare(`INSERT OR IGNORE INTO ${table} (id) SELECT value FROM json_each(?)`).run(JSON.stringify([...ids]))
 }
 
 /** The tags or definitions a read takes: the live ones, or the trashed ones in the scope table (EA4). */
