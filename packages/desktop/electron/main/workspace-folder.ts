@@ -39,7 +39,7 @@ export interface OrgFileStamp {
 /** The places a load reads files from: the folder's root, and the two folders the layout writes in. */
 const PLACES = ['', CALENDAR_DIR, LIBRARY_DIR] as const
 
-/** Whether a name is one a listing reads: an `.org` file, not hidden. */
+/** Whether a name is one a listing reads: a visible `.org` file. */
 const orgName = (name: string) => !name.startsWith('.') && name.toLowerCase().endsWith('.org')
 
 /** Whether `path`, inside the folder, is a file `listOrgFiles` would list: what a watch reads the names of. */

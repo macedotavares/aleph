@@ -42,6 +42,7 @@ import { openDatabase } from '../electron/main/db/index.js'
 import { loadFiles } from '../electron/main/org-sync/load-files.js'
 import { renderFolder, serializeWorkspace } from '../electron/main/org-sync/sync.js'
 import { workspaceKey } from '../electron/main/workspace-index.js'
+import { acquireWorkspaceLock } from '../electron/main/workspace-lock.js'
 import { TRASH_FILE } from '../electron/main/workspace-trash.js'
 
 const args = process.argv.slice(2)
@@ -67,7 +68,17 @@ if (existsSync(join(folder, HOME_FILE))) fail(`${folder} holds ${HOME_FILE} alre
 const orgs = readdirSync(folder).filter(f => f.toLowerCase().endsWith('.org'))
 if (orgs.length !== 1) fail(`${folder} holds ${orgs.length} .org files at its root; the conversion takes one`)
 const orgName = orgs[0]!
-if (apply && spawnSync('pgrep', ['-f', 'Aleph.app/Contents/MacOS/Aleph']).status === 0) fail('Aleph is running: quit it first')
+// The workspace open in an Aleph, this build's, which keys its lock by the
+// folder, or the one before, which keys it by the file: quit it first. Held
+// to the end, so none opens it meanwhile; an Aleph with another workspace
+// open is no matter.
+if (apply) {
+  for (const key of [join(folder, orgName), folder]) {
+    const lock = acquireWorkspaceLock(key)
+    if (!lock.held) fail(`Aleph has ${basename(folder)} open (process ${lock.ownerPid}): quit it first`)
+    process.on('exit', lock.release)
+  }
+}
 const text = readFileSync(join(folder, orgName), 'utf8')
 const trash = existsSync(join(folder, '.aleph', TRASH_FILE)) ? readFileSync(join(folder, '.aleph', TRASH_FILE), 'utf8') : ''
 
