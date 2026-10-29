@@ -177,13 +177,17 @@ export function jumpPathFrom(stack: string[]): number {
 
 /**
  * Where a jump opens a node, from its breadcrumbs: through its one place
- * outside the Library and the pins, tagged or not, with that place as the
- * path; with none, or several, where it lives, with no path (Miguel's answer
- * of 2026-10-08; docs/plans/library-out-of-paths.md). Every jump takes it: a
- * link, Cmd+F, the graph, a pin, Recent, the side pane.
+ * outside the Library and the pins, with that place as the path, the path
+ * stopping at the nearest node the Library holds; a node the Library holds,
+ * or one with no such place or several, where it lives, with no path
+ * (Miguel's answers of 2026-10-08 and 2026-10-28;
+ * docs/plans/library-out-of-paths.md). Every jump takes it: a link, Cmd+F,
+ * the graph, a pin, Recent, the side pane.
  */
-export function jumpPlace(crumbs: { ancestors: string[]; solePlace?: string[] }): { stack: string[]; pathFrom: number } {
-  if (crumbs.solePlace !== undefined && crumbs.solePlace.length > 0) return { stack: crumbs.solePlace, pathFrom: 0 }
+export function jumpPlace(crumbs: { ancestors: string[]; solePlace?: string[]; solePathFrom?: number }): { stack: string[]; pathFrom: number } {
+  if (crumbs.solePlace !== undefined && crumbs.solePlace.length > 0) {
+    return { stack: crumbs.solePlace, pathFrom: crumbs.solePathFrom ?? 0 }
+  }
   return { stack: crumbs.ancestors, pathFrom: jumpPathFrom(crumbs.ancestors) }
 }
 

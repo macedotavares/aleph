@@ -87,9 +87,16 @@ export interface BlockBreadcrumbs {
    * The ancestors through the block's one place outside the Library and
    * the pins, when it has exactly one: a jump (a link, Cmd+F, the graph, a
    * pin) shows that place as the trail (Miguel's answer of 2026-10-08,
-   * TASKS.md, Outliner). Absent for a node with no such place, or several.
+   * TASKS.md, Outliner). Absent for a node the Library holds, a node with
+   * no such place, or several (his answer of 2026-10-28).
    */
   solePlace?: string[]
+  /**
+   * Where the path starts in `solePlace`: at the nearest node the Library
+   * holds, so a row under Kickoff opens under Kickoff; 0, the whole of it,
+   * when absent.
+   */
+  solePathFrom?: number
   /**
    * Same chain as `ancestors`, but each entry carries the block's content.
    * Surfaces that detect roles by ancestor content (formatting a day block
@@ -2542,17 +2549,25 @@ export function getBlockAncestors(ctx: Ctx, blockId: string): string[] {
 
 // --- hoist breadcrumbs (ancestors + optional property-field suffix) --------
 
+/** Whether the Library holds `blockId`: a place of it is under the Library. */
+function inLibrary(ctx: Ctx, blockId: string): boolean {
+  return (
+    (pluckGet<number>(ctx, 'SELECT EXISTS(SELECT 1 FROM placements WHERE block_id = ? AND parent_id = ?)', blockId, LIBRARY_BLOCK_ID) ?? 0) !== 0
+  )
+}
+
 /**
  * The path through the block's one place outside the Library and the pins,
  * or null when it has none or several: its parent there, under the parent's
- * own path (`BlockBreadcrumbs.solePlace`). A parent whose own path runs
- * through the Library is read through its own one place outside it, so a
- * row under Kickoff, filed in the Library with a link line under its day,
- * opens under the day and Kickoff, as the outline shows it; a parent with no
- * such place leaves none: no path names the Library
+ * own path (`BlockBreadcrumbs.solePlace`). The path stops at the nearest
+ * node the Library holds (Miguel's answer of 2026-10-28): a row under
+ * Kickoff, which the Library holds, opens under Kickoff alone, its stack
+ * the Library and Kickoff and its path from Kickoff. A parent outside the
+ * Library whose own path runs through it is read through its own one
+ * place; a parent with no such place leaves none: no path names the Library
  * (docs/plans/library-out-of-paths.md).
  */
-function solePlaceOf(ctx: Ctx, blockId: string, depth = 0): string[] | null {
+function solePlaceOf(ctx: Ctx, blockId: string, depth = 0): { stack: string[]; from: number } | null {
   if (depth > 15) return null
   const parents = ctx.db
     .prepare(
@@ -2565,11 +2580,15 @@ function solePlaceOf(ctx: Ctx, blockId: string, depth = 0): string[] | null {
   if (parents.length !== 1) return null
   const parent = parents[0]!
   const walked = walkAncestors(ctx, parent)
+  if (inLibrary(ctx, parent)) {
+    const stack = [...walked, parent].filter((id) => id !== ROOT_BLOCK_ID)
+    return { stack, from: stack.length - 1 }
+  }
   if (!walked.includes(LIBRARY_BLOCK_ID) && !walked.includes(FAVORITES_BLOCK_ID)) {
-    return [...walked, parent].filter((id) => id !== ROOT_BLOCK_ID)
+    return { stack: [...walked, parent].filter((id) => id !== ROOT_BLOCK_ID), from: 0 }
   }
   const through = solePlaceOf(ctx, parent, depth + 1)
-  return through === null ? null : [...through, parent]
+  return through === null ? null : { stack: [...through.stack, parent], from: through.from }
 }
 
 function walkAncestors(ctx: Ctx, startId: string): string[] {
@@ -2614,11 +2633,12 @@ export function getBlockBreadcrumbs(ctx: Ctx, blockId: string): BlockBreadcrumbs
 
   const ancestors = walkAncestors(ctx, blockId)
   if (ancestors.length > 0) {
-    const sole = solePlaceOf(ctx, blockId)
+    // A node the Library holds opens where it lives, with no path.
+    const sole = inLibrary(ctx, blockId) ? null : solePlaceOf(ctx, blockId)
     return {
       ancestors,
       ancestorEntries: fetchAncestorEntries(ctx, ancestors),
-      ...(sole !== null ? { solePlace: sole } : {}),
+      ...(sole !== null ? { solePlace: sole.stack, ...(sole.from > 0 ? { solePathFrom: sole.from } : {}) } : {}),
     }
   }
 

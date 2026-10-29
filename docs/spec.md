@@ -3057,13 +3057,16 @@ around the focused one. A References entry's crumb, or a hoist under the
 entry, takes the path the entry showed. A gesture with no "from" in the
 outline is a jump: a pill or link, a value's bullet, Cmd+F, the graph, a
 pin, Recent, a node picked in a search clause, a row in a link's Alt+click
-peek, Cmd+. with no row, the side pane. A jump opens a node with one place
-outside the Library and the pins through that place, with it as the path,
-tagged or not; a row under a node the Library holds reads through that
-node's one place, so a row of Kickoff, filed in the Library with a link line
-under its day, opens under the day and Kickoff (since 2026-10-10 and
-2026-10-19, `jumpPlace`). A node with no such place, or several, opens with
-no breadcrumbs. Two frames stay on a jump: a year, month or day keeps Calendar ›
+peek, Cmd+. with no row, the side pane. A jump opens a node the Library
+holds with no breadcrumbs, whatever its other places: Command Center, a
+#projecto made under a row of a day's task, opens from a meeting's projecto
+with no path (since 2026-10-29). A node outside the Library with one place
+outside it and the pins opens through that place, with it as the path, as
+Tarefas does under Home, and a path stops at the nearest node the Library
+holds, so a row of Kickoff, filed in the Library with a link line under its
+day, opens under Kickoff alone (since 2026-10-10, revised 2026-10-29,
+`jumpPlace`). A node with no such place, or several, opens with no
+breadcrumbs. Two frames stay on a jump: a year, month or day keeps Calendar ›
 year › month, and a tag's or a property's page keeps Tags or Properties. After the title's Move to…, the path runs to where the block
 went.
 
