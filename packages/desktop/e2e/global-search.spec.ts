@@ -248,3 +248,58 @@ test('opening a result from an empty row leaves no empty row behind', async () =
   // Reopened for the afterEach's Escape.
   await ws.page.keyboard.press('Meta+f')
 })
+
+// Your Inbox, 2026-10-27: ↑ in the empty field goes back through the
+// searches that opened a result, newest first, kept across a relaunch.
+test('↑ in the empty field brings back the recent searches, ↓ the newer ones', async () => {
+  const own = await launchWith(ORG)
+  try {
+    let page = own.page
+    const field = () => page.locator('.global-search-input')
+    const opened = async (query: string) => {
+      await openSearch(page, query)
+      await expect.poll(async () => (await titles(page)).length, { timeout: 10_000 }).toBeGreaterThan(0)
+      await page.keyboard.press('Enter')
+      await expect(page.locator('.global-search-modal')).toHaveCount(0)
+    }
+    await opened('bacalhau')
+    await opened('Lusomar')
+    // Typed and left: no search to keep.
+    await openSearch(page, 'equipa')
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.global-search-modal')).toHaveCount(0)
+
+    await page.keyboard.press('Meta+f')
+    await expect(field()).toHaveValue('')
+    await page.keyboard.press('ArrowUp')
+    await expect(field()).toHaveValue('Lusomar')
+    await page.keyboard.press('ArrowUp')
+    await expect(field()).toHaveValue('bacalhau')
+    // The oldest stays.
+    await page.keyboard.press('ArrowUp')
+    await expect(field()).toHaveValue('bacalhau')
+    await page.keyboard.press('ArrowDown')
+    await expect(field()).toHaveValue('Lusomar')
+    await page.keyboard.press('ArrowDown')
+    await expect(field()).toHaveValue('')
+
+    // Run again, a search moves to the top; and kept across a relaunch.
+    await page.keyboard.press('Escape')
+    await opened('bacalhau')
+    page = await own.relaunch()
+    await page.keyboard.press('Meta+f')
+    await expect(field()).toBeFocused()
+    await page.keyboard.press('ArrowUp')
+    await expect(field()).toHaveValue('bacalhau')
+    await page.keyboard.press('ArrowUp')
+    await expect(field()).toHaveValue('Lusomar')
+    // Once typed, the arrows move through the results.
+    await page.keyboard.type('x')
+    await expect(field()).toHaveValue('Lusomarx')
+    await page.keyboard.press('ArrowUp')
+    await expect(field()).toHaveValue('Lusomarx')
+    await page.keyboard.press('Escape')
+  } finally {
+    await own.close()
+  }
+})

@@ -1,6 +1,8 @@
-// A jump's path (docs/plans/library-out-of-paths.md; Miguel's answer of
-// 2026-10-08): a node with one place outside the Library and the pins opens
-// through it, `solePlace`; with none, or several, a jump keeps the home path.
+// A jump's path (docs/plans/library-out-of-paths.md; Miguel's answers of
+// 2026-10-08 and 2026-10-28): a node outside the Library with one place
+// outside it and the pins opens through it, `solePlace`, the path stopping
+// at the nearest node the Library holds; a node the Library holds, or one
+// with no such place or several, keeps the home path, with no path shown.
 import { describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -26,6 +28,7 @@ const KICKOFF = 'sp000000-0000-4000-a000-000000000009'
 const HELENA = 'sp000000-0000-4000-a000-00000000000a'
 const BOTH = 'sp000000-0000-4000-a000-00000000000b'
 const UNDER_BOTH = 'sp000000-0000-4000-a000-00000000000c'
+const UNDER_HELENA = 'sp000000-0000-4000-a000-00000000000d'
 
 const ORG = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
@@ -44,7 +47,8 @@ ${drawer(LIBRARY)}*** Zeferino  :pessoa:
 ${drawer(ZEFERINO)}**** a note under Zeferino
 ${drawer(NOTE)}*** Kickoff  :reuniao:
 ${drawer(KICKOFF)}**** Helena: usam, mas de outra maneira
-${drawer(HELENA)}*** Both  :reuniao:
+${drawer(HELENA)}***** what she said next
+${drawer(UNDER_HELENA)}*** Both  :reuniao:
 ${drawer(BOTH)}**** a row under Both
 ${drawer(UNDER_BOTH)}** Favorites
 ${drawer('00000000-0000-0000-0000-000000000006')}*** [[id:${TAREFAS}][Tarefas]]
@@ -70,30 +74,36 @@ function withCtx<T>(fn: (ctx: Ctx) => T): T {
 }
 
 describe('a jump through a node\'s one place', () => {
-  it('names the place outside the Library and the pins, tagged or not', () =>
+  it('names the place outside the Library and the pins, for a node outside the Library', () =>
     withCtx((ctx) => {
-      expect(getBlockBreadcrumbs(ctx, JOSE).solePlace).toEqual([HOME, PEOPLE])
       expect(getBlockBreadcrumbs(ctx, TAREFAS).solePlace).toEqual([HOME])
+      expect(getBlockBreadcrumbs(ctx, TAREFAS).solePathFrom).toBeUndefined()
     }))
 
-  it('is absent for a node in the Library alone, a row under one, and a node in several places', () =>
+  it('is absent for a node the Library holds, whatever its other places, and a node in several places', () =>
     withCtx((ctx) => {
-      expect(getBlockBreadcrumbs(ctx, ZEFERINO).solePlace).toBeUndefined()
-      // Its one place is under Zeferino, whose path runs through the Library: no path names it.
-      expect(getBlockBreadcrumbs(ctx, NOTE).solePlace).toBeUndefined()
-      expect(getBlockBreadcrumbs(ctx, ZEFERINO).ancestors).toEqual([LIBRARY])
+      // José, tagged, lives in Home › People besides the Library; Kickoff
+      // has a link line under its day; Zeferino is in the Library alone
+      // (Miguel's answer of 2026-10-28: Command Center, opened from a
+      // meeting's projecto, showed the row it was first made under).
+      for (const id of [JOSE, KICKOFF, ZEFERINO]) {
+        expect(getBlockBreadcrumbs(ctx, id).solePlace).toBeUndefined()
+        expect(getBlockBreadcrumbs(ctx, id).ancestors).toEqual([LIBRARY])
+      }
       expect(getBlockBreadcrumbs(ctx, TWICE).solePlace).toBeUndefined()
-      // A row under a Library node with two places outside it: no path, as the node has none.
-      expect(getBlockBreadcrumbs(ctx, UNDER_BOTH).solePlace).toBeUndefined()
     }))
 
-  it('reads a row under a Library node through that node\'s one place outside it', () =>
+  it('stops a path at the nearest node the Library holds', () =>
     withCtx((ctx) => {
-      // Kickoff lives in the Library, with a link line under the day: the
-      // row under it opens with the path the outline gives it (TASKS.md,
-      // Outliner, 2026-10-18: "Helena: Usam, mas de outra maneira…" from
-      // Recent).
-      expect(getBlockBreadcrumbs(ctx, KICKOFF).solePlace).toEqual([HOME, DAY])
-      expect(getBlockBreadcrumbs(ctx, HELENA).solePlace).toEqual([HOME, DAY, KICKOFF])
+      // A row under Kickoff opens under Kickoff, as one under Zeferino under
+      // Zeferino and one under Both under Both (TASKS.md, Outliner,
+      // 2026-10-18: "Helena: Usam, mas de outra maneira…" from Recent).
+      for (const [row, node] of [[HELENA, KICKOFF], [NOTE, ZEFERINO], [UNDER_BOTH, BOTH]] as const) {
+        expect(getBlockBreadcrumbs(ctx, row).solePlace).toEqual([LIBRARY, node])
+        expect(getBlockBreadcrumbs(ctx, row).solePathFrom).toBe(1)
+      }
+      // Deeper, the path runs from Kickoff down.
+      expect(getBlockBreadcrumbs(ctx, UNDER_HELENA).solePlace).toEqual([LIBRARY, KICKOFF, HELENA])
+      expect(getBlockBreadcrumbs(ctx, UNDER_HELENA).solePathFrom).toBe(1)
     }))
 })

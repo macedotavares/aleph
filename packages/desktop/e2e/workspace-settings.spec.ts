@@ -11,6 +11,7 @@ import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { launchWith, ONE_PROPERTY_ONE_TAG, writeWorkspaceText } from './workspace.js'
+import { centreBelow, elementInk, textInk } from './ink.js'
 
 async function openWorkspacePage(page: Page): Promise<void> {
   await page.keyboard.press('Meta+,')
@@ -45,6 +46,18 @@ test('a name and an emoji set in Settings show in the switcher and the title, an
     await page.keyboard.insertText('🦊')
     await expect(trigger(page).locator('.sidebar-workspace-trigger-emoji')).toHaveText('🦊')
     await expect(page.locator('.settings-workspace-emoji')).toHaveText('🦊')
+    // Its remove button sits inside its box (your Inbox, 2026-10-28), on the
+    // emoji's line, as far from the box's right as the emoji from its left.
+    const emojiBox = (await page.locator('.settings-workspace-emoji').boundingBox())!
+    const removeBox = (await page.getByLabel('Remove the emoji').boundingBox())!
+    expect(removeBox.x).toBeGreaterThan(emojiBox.x)
+    expect(removeBox.x + removeBox.width).toBeLessThan(emojiBox.x + emojiBox.width)
+    expect(removeBox.y).toBeGreaterThan(emojiBox.y)
+    expect(removeBox.y + removeBox.height).toBeLessThan(emojiBox.y + emojiBox.height)
+    const emojiInk = await textInk(page, page.locator('.settings-workspace-emoji'), '🦊')
+    const removeInk = await elementInk(page, page.locator('.settings-workspace-emoji-remove .icon'), 0)
+    expect(Math.abs(centreBelow(emojiInk, removeInk))).toBeLessThan(0.75)
+    expect(Math.abs(emojiInk.left - emojiBox.x - (emojiBox.x + emojiBox.width - removeInk.right))).toBeLessThan(1)
     // A window shows a change at once; the main process keeps it just after.
     await expect.poll(() => JSON.parse(readFileSync(file, 'utf8'))).toEqual({ name: 'Notas de casa', emoji: '🦊' })
 

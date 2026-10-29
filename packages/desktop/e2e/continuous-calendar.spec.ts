@@ -250,7 +250,9 @@ test('a date picked past the week takes its place among the days ahead, in the l
     target.setDate(1)
     target.setMonth(target.getMonth() + 3)
     await expect(page.locator('.day-stream')).toBeVisible()
-    await expect.poll(() => dayAtLine(page)).toBe(`${DAYS[target.getDay()]}, 1 ${MONTHS[target.getMonth()]}`)
+    // A day of next year names its year (your answer, 2026-10-28).
+    const year = target.getFullYear() === new Date().getFullYear() ? '' : ` ${target.getFullYear()}`
+    await expect.poll(() => dayAtLine(page)).toBe(`${DAYS[target.getDay()]}, 1 ${MONTHS[target.getMonth()]}${year}`)
     await expect(page.locator('.day-stream-ahead', { hasText: /months/ })).toHaveCount(1)
   } finally {
     await ws.close()

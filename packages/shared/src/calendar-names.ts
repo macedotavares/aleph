@@ -8,7 +8,7 @@
 // and a day typed with the wrong weekday reads by its date. Where a row sits
 // under Calendar says it is a year, a month or a day; these read which.
 
-import { DAY_NAMES, MONTH_NAMES, formatDayLabel } from './day-label.js'
+import { DAY_NAMES, MONTH_NAMES, formatDayLabel, type DayYear } from './day-label.js'
 
 /** A calendar date: `m` is 1–12. */
 export interface CalendarDate {
@@ -63,9 +63,10 @@ export type CalendarLevel = 'year' | 'month' | 'day'
 
 /**
  * What a calendar row shows on screen, from its heading: "2026", "September",
- * "Thursday, 24 September". Null when the text doesn't read at its level.
+ * "Thursday, 24 September", a day of another year with it. Null when the
+ * text doesn't read at its level.
  */
-export function calendarLabel(level: CalendarLevel, text: string): string | null {
+export function calendarLabel(level: CalendarLevel, text: string, withYear: DayYear = 'other-years'): string | null {
   if (level === 'year') {
     const y = readYearHeading(text)
     return y === null ? null : String(y)
@@ -75,5 +76,5 @@ export function calendarLabel(level: CalendarLevel, text: string): string | null
     return month === null ? null : MONTH_NAMES[month.m - 1]!
   }
   const day = readDayHeading(text)
-  return day === null ? null : formatDayLabel(day.d, MONTH_NAMES[day.m - 1]!, day.y)
+  return day === null ? null : formatDayLabel(day.d, MONTH_NAMES[day.m - 1]!, day.y, withYear)
 }

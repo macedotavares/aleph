@@ -1,8 +1,11 @@
 // The Library out of paths (docs/plans/library-out-of-paths.md): no path
 // names the Library or Pinned, a path under a search result names where the
 // node lives, and a pin goes with the node's last place. A jump (a pin, a
-// link, Cmd+F) to a node with one place outside the Library shows that place
-// as the path (Miguel's answer of 2026-10-08); with none, or several, no path.
+// link, Cmd+F) to a node outside the Library with one place outside it shows
+// that place as the path (Miguel's answer of 2026-10-08); a node the Library
+// holds, or one with no such place or several, opens with no path, and a
+// path stops at the nearest node the Library holds (his answer of
+// 2026-10-28).
 
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
@@ -36,7 +39,7 @@ ${drawer('lp000000-0000-4000-a000-000000000005')}`
 
 const pin = (page: Page, name: string) => page.locator('.sidebar-pinned-title', { hasText: name }).first()
 
-test("a pin opens its node with its one place as the path, and a jump to a node in several places with none", async () => {
+test("a pin opens a node outside the Library with its one place as the path, and one the Library holds with none", async () => {
   const ws = await launchWith(ORG)
   try {
     const { page } = ws
@@ -44,12 +47,12 @@ test("a pin opens its node with its one place as the path, and a jump to a node 
     await pin(page, 'Tarefas').click()
     await expect(page.locator('.hoist-title')).toHaveText('Tarefas')
     await expect(page.locator('.breadcrumb-bar .crumb')).toHaveCount(1)
-    // José, tagged, lives in Home › People besides the Library: that place is the path.
+    // José, tagged, lives in Home › People besides the Library, which holds
+    // him: no path.
     await pin(page, 'José Silva').click()
     // The last title: the one before it is still fading out.
     await expect(page.locator('.hoist-title').last()).toHaveText('José Silva')
-    await expect(page.locator('.breadcrumb-bar .crumb').last()).toHaveText('People')
-    await expect(page.locator('.breadcrumb-bar .crumb')).toHaveCount(2)
+    await expect(page.locator('.breadcrumb-bar .crumb')).toHaveCount(0)
   } finally {
     await ws.close()
   }
@@ -104,7 +107,9 @@ test('a node Cmd+F opened, filed in the Library, has no Library crumb', async ()
     await page.locator('.global-search-input').fill('a note under')
     await page.locator('.global-search-item', { hasText: 'a note under Zeferino' }).first().click()
     await expect(page.locator('.hoist-title')).toHaveText('a note under Zeferino')
-    await expect(page.locator('.breadcrumb-bar')).toHaveCount(0)
+    // Its path stops at Zeferino, whom the Library holds (Miguel's answer of
+    // 2026-10-28), and names no Library.
+    await expect(page.locator('.breadcrumb-bar .crumb')).toHaveText(['Zeferino'])
   } finally {
     await ws.close()
   }
@@ -158,8 +163,8 @@ test("a pin goes with the node's last place, and undo brings both back", async (
 // TASKS.md, Outliner, 2026-10-18: "Helena: Usam, mas de outra maneira…", a
 // row of Kickoff, which is filed in the Library with a link line under its
 // day, opened from Recent with nothing above its title. A row under a
-// Library node opens through that node's one place outside it, from Recent
-// and from a link as from a walk.
+// Library node opens under that node, from Recent and from a link; a walk
+// keeps the way it came (Miguel's answer of 2026-10-28).
 const DAY = 'lp000000-0000-4000-a000-000000000011'
 const KICKOFF = 'lp000000-0000-4000-a000-000000000012'
 const HELENA = 'lp000000-0000-4000-a000-000000000013'
@@ -175,7 +180,7 @@ ${drawer(HELENA)}** Tags
 ${drawer('00000000-0000-0000-0000-000000000004')}*** reuniao
 ${drawer('lp000000-0000-4000-a000-000000000015')}`
 
-test("a row under a Library node opens through that node's one place, from Recent and from a link", async () => {
+test("a row under a Library node opens under that node, from Recent and from a link", async () => {
   const ws = await launchWith(UNDER_LIBRARY)
   try {
     const { page } = ws
@@ -190,20 +195,28 @@ test("a row under a Library node opens through that node's one place, from Recen
     await expect(page.locator('.hoist-title')).toHaveText(['Helena'])
     await expect(crumbs).toHaveText(['Home', 'Tuesday', 'Kickoff'])
 
-    // From Recent, the same path.
+    // From Recent, under Kickoff alone.
     await crumbs.first().click()
     await expect(page.locator('.hoist-title')).toHaveCount(0)
     const recent = page.locator('.sidebar-section', { has: page.locator('.sidebar-section-title', { hasText: 'Recent' }) })
     await recent.locator('.sidebar-pinned-title', { hasText: 'Helena' }).click()
     await expect(page.locator('.hoist-title')).toHaveText(['Helena'])
-    await expect(crumbs).toHaveText(['Home', 'Tuesday', 'Kickoff'])
+    await expect(crumbs).toHaveText(['Kickoff'])
 
-    // From a link on Home, the same path.
-    await crumbs.first().click()
-    await expect(page.locator('.hoist-title')).toHaveCount(0)
+    // From a link on Home, the same.
+    await gotoSection(page, 'Home')
+    while (await page.locator('.hoist-title').count() > 0) {
+      await page.keyboard.press('Meta+Shift+.')
+      await page.waitForTimeout(150)
+    }
     await page.locator(`.inline-link[data-link-id="${HELENA}"]`).first().click()
     await expect(page.locator('.hoist-title')).toHaveText(['Helena'])
-    await expect(crumbs).toHaveText(['Home', 'Tuesday', 'Kickoff'])
+    await expect(crumbs).toHaveText(['Kickoff'])
+
+    // Kickoff itself, from Recent: no path.
+    await recent.locator('.sidebar-pinned-title', { hasText: 'Kickoff' }).click()
+    await expect(page.locator('.hoist-title').last()).toHaveText('Kickoff')
+    await expect(crumbs).toHaveCount(0)
   } finally {
     await ws.close()
   }

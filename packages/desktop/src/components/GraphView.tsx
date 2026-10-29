@@ -236,6 +236,8 @@ const persistedGraphState = {
   // and their links, and the tag rings come in when asked for.
   showTags: false,
   showUntagged: true,
+  // The calendar's days, on until you leave them out (your Inbox, 2026-10-28).
+  showDays: true,
   alwaysShowLabels: false,
   searchQuery: '',
   camera: null as { k: number; x: number; y: number } | null,
@@ -362,6 +364,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
   const [panelOpen, setPanelOpen] = useState(() => persistedGraphState.panelOpen)
   const [showTags, setShowTags] = useState(() => persistedGraphState.showTags)
   const [showUntagged, setShowUntagged] = useState(() => persistedGraphState.showUntagged)
+  const [showDays, setShowDays] = useState(() => persistedGraphState.showDays)
   const [alwaysShowLabels, setAlwaysShowLabels] = useState(() => persistedGraphState.alwaysShowLabels)
   const [searchQuery, setSearchQuery] = useState(() => persistedGraphState.searchQuery)
   // The tuning sliders and the Animate toggle (module comment above). The
@@ -377,7 +380,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
   const reflowRef = useRef<(() => void) | null>(null)
   const reflowOnToggle = useRef(false)
   // The switches, for the build effect, which runs outside React.
-  const visibilityRef = useRef({ showTags, showUntagged, alwaysShowLabels })
+  const visibilityRef = useRef({ showTags, showUntagged, showDays, alwaysShowLabels })
 
   // Mirror panel state into the module-level cache so the next mount of
   // this component restores what the user left behind. Camera transform
@@ -385,13 +388,14 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
   useEffect(() => { persistedGraphState.panelOpen = panelOpen }, [panelOpen])
   useEffect(() => { persistedGraphState.showTags = showTags }, [showTags])
   useEffect(() => { persistedGraphState.showUntagged = showUntagged }, [showUntagged])
+  useEffect(() => { persistedGraphState.showDays = showDays }, [showDays])
   useEffect(() => { persistedGraphState.alwaysShowLabels = alwaysShowLabels }, [alwaysShowLabels])
   useEffect(() => { persistedGraphState.searchQuery = searchQuery }, [searchQuery])
 
   // A switch applies to the scene without re-running the build effect: the
   // simulation is expensive to rebuild.
   useEffect(() => {
-    visibilityRef.current = { showTags, showUntagged, alwaysShowLabels }
+    visibilityRef.current = { showTags, showUntagged, showDays, alwaysShowLabels }
     applySwitchesRef.current?.()
     // Only a switch the user flipped re-arranges; "Show in graph" turning
     // one on quietly must not re-lay the graph out under them.
@@ -399,7 +403,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       reflowOnToggle.current = false
       reflowRef.current?.()
     }
-  }, [showTags, showUntagged, alwaysShowLabels])
+  }, [showTags, showUntagged, showDays, alwaysShowLabels])
   useEffect(() => {
     tuningRef.current = tuning
     persistedGraphState.tuning = tuning
@@ -486,10 +490,10 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
   // nothing.
   const searchMatches = useMemo<Set<string>>(() => {
     if (searchQuery.trim().length === 0) return new Set()
-    const shown = simNodes.filter((n) => !((!showTags && n.kind === 'tag') || (!showUntagged && n.kind === 'block' && !n.tag)))
+    const shown = simNodes.filter((n) => !((!showTags && n.kind === 'tag') || (!showUntagged && n.kind === 'block' && !n.tag) || (!showDays && n.day)))
     const name = (n: SimNode) => (n.kind === 'tag' && n.tag ? `${n.label} ${n.tag.replace(/_/g, ' ')}` : n.label)
     return new Set(rankByWords(shown, searchQuery, name, 1).filter((r) => r.match !== null).map((r) => r.item.id))
-  }, [searchQuery, simNodes, showTags, showUntagged])
+  }, [searchQuery, simNodes, showTags, showUntagged, showDays])
 
   // Build / rebuild the simulation and the scene when data changes. The
   // canvas is painted imperatively, a frame at a time, so React never pays
@@ -528,16 +532,18 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       adjacency.get(a)!.add(b)
     }
     // Edges that touch an untagged block go with the "Show untagged"
-    // switch, tag edges with "Show tags".
+    // switch, tag edges with "Show tags", and a day's with "Show days".
     const mutedIds = new Set<string>()
+    const dayIds = new Set<string>()
     for (const n of simNodes) {
       if (n.kind === 'block' && !n.tag) mutedIds.add(n.id)
+      if (n.day) dayIds.add(n.id)
     }
     // What the switches hide, for the forces and the drag: a hidden node
     // holds its spot, pinned, and exerts nothing (applyVisibilityToForces).
     function isHidden(n: SimNode): boolean {
-      const { showTags, showUntagged } = visibilityRef.current
-      return (!showTags && n.kind === 'tag') || (!showUntagged && n.kind === 'block' && !n.tag)
+      const { showTags, showUntagged, showDays } = visibilityRef.current
+      return (!showTags && n.kind === 'tag') || (!showUntagged && n.kind === 'block' && !n.tag) || (!showDays && n.day === true)
     }
 
     // The scene: the nodes and edges as the painter reads them. We capture
@@ -547,6 +553,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     const scene: GraphScene = createScene(simNodes.length, simEdges.length, tuningRef.current.fadeZoom)
     const edgeEndpoints: Array<{ sourceId: string; targetId: string }> = []
     const mutedEdge = new Uint8Array(simEdges.length)
+    const dayEdge = new Uint8Array(simEdges.length)
     simNodes.forEach((n, i) => {
       scene.r[i] = nodeRadius(n)
       scene.tag[i] = n.kind === 'tag' ? 1 : 0
@@ -559,6 +566,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       scene.target[i] = indexOf.get(targetId) ?? 0
       scene.dashed[i] = e.kind === 'supertag' ? 1 : 0
       if (mutedIds.has(sourceId) || mutedIds.has(targetId)) mutedEdge[i] = 1
+      if (dayIds.has(sourceId) || dayIds.has(targetId)) dayEdge[i] = 1
       linkAdjacency(sourceId, targetId)
       linkAdjacency(targetId, sourceId)
     })
@@ -571,11 +579,11 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     }
     syncPositions()
     function applyVisibility() {
-      const { showTags, showUntagged, alwaysShowLabels } = visibilityRef.current
+      const { showTags, showUntagged, showDays, alwaysShowLabels } = visibilityRef.current
       for (let i = 0; i < simNodes.length; i++) scene.hidden[i] = isHidden(simNodes[i]!) ? 1 : 0
       for (let e = 0; e < simEdges.length; e++) {
         scene.edgeHidden[e] =
-          (scene.dashed[e] !== 0 && !showTags) || (mutedEdge[e] !== 0 && !showUntagged) ? 1 : 0
+          (scene.dashed[e] !== 0 && !showTags) || (mutedEdge[e] !== 0 && !showUntagged) || (dayEdge[e] !== 0 && !showDays) ? 1 : 0
       }
       scene.alwaysLabels = alwaysShowLabels
     }
@@ -1749,6 +1757,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     if (!node) return
     revealedFocusRef.current = focusBlockId
     if (node.kind === 'block' && !node.tag) setShowUntagged(true)
+    if (node.day) setShowDays(true)
   }, [focusBlockId, data])
 
   // Apply / clear search highlight when matches or the simulation change.
@@ -1828,6 +1837,13 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
               <Switch checked={showUntagged} onChange={(on) => {
                 reflowOnToggle.current = true
                 setShowUntagged(on)
+              }} />
+            </label>
+            <label className="graph-control-row">
+              <span className="graph-control-label">Show days</span>
+              <Switch checked={showDays} onChange={(on) => {
+                reflowOnToggle.current = true
+                setShowDays(on)
               }} />
             </label>
             <label className="graph-control-row">

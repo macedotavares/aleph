@@ -74,24 +74,29 @@ export function WorkspaceSettingsSection() {
     <SettingsPage>
       <SettingsGroup title="Name and emoji">
         {/* One row, the emoji first, as the switcher shows them (your Inbox,
-            2026-10-20); its remove button stays with it, before the name. */}
+            2026-10-20); its remove button inside its box, as a search
+            field holds its clear button (your Inbox, 2026-10-28). */}
         <SettingsRow
           label="Name"
           description="The emoji and the name show in the switcher and the recent workspaces, the name in the window's title. Its folder keeps its own."
         >
-          <button
-            type="button"
-            className={settings.emoji === null ? 'btn settings-workspace-emoji' : 'btn settings-workspace-emoji has-emoji'}
-            title="Choose the workspace's emoji"
-            onClick={() => {
-              // The picker types into whatever has focus: a field of our own.
-              emojiInput.current?.focus()
-              void showEmojiPanel()
-            }}
-          >
-            {settings.emoji ?? 'Emoji…'}
-          </button>
-          {settings.emoji !== null && <RemoveButton onClick={() => void update({ emoji: null })} title="Remove the emoji" />}
+          <span className="settings-workspace-emoji-box">
+            <button
+              type="button"
+              className={settings.emoji === null ? 'btn settings-workspace-emoji' : 'btn settings-workspace-emoji has-emoji'}
+              title="Choose the workspace's emoji"
+              onClick={() => {
+                // The picker types into whatever has focus: a field of our own.
+                emojiInput.current?.focus()
+                void showEmojiPanel()
+              }}
+            >
+              {settings.emoji ?? 'Emoji…'}
+            </button>
+            {settings.emoji !== null && (
+              <RemoveButton className="settings-workspace-emoji-remove" onClick={() => void update({ emoji: null })} title="Remove the emoji" />
+            )}
+          </span>
           <input
             ref={emojiInput}
             className="settings-workspace-emoji-input"

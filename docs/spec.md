@@ -3110,13 +3110,16 @@ around the focused one. A References entry's crumb, or a hoist under the
 entry, takes the path the entry showed. A gesture with no "from" in the
 outline is a jump: a pill or link, a value's bullet, Cmd+F, the graph, a
 pin, Recent, a node picked in a search clause, a row in a link's Alt+click
-peek, Cmd+. with no row, the side pane. A jump opens a node with one place
-outside the Library and the pins through that place, with it as the path,
-tagged or not; a row under a node the Library holds reads through that
-node's one place, so a row of Kickoff, filed in the Library with a link line
-under its day, opens under the day and Kickoff (since 2026-10-10 and
-2026-10-19, `jumpPlace`). A node with no such place, or several, opens with
-no breadcrumbs. Two frames stay on a jump: a year, month or day keeps Calendar ›
+peek, Cmd+. with no row, the side pane. A jump opens a node the Library
+holds with no breadcrumbs, whatever its other places: Command Center, a
+#projecto made under a row of a day's task, opens from a meeting's projecto
+with no path (since 2026-10-29). A node outside the Library with one place
+outside it and the pins opens through that place, with it as the path, as
+Tarefas does under Home, and a path stops at the nearest node the Library
+holds, so a row of Kickoff, filed in the Library with a link line under its
+day, opens under Kickoff alone (since 2026-10-10, revised 2026-10-29,
+`jumpPlace`). A node with no such place, or several, opens with no
+breadcrumbs. Two frames stay on a jump: a year, month or day keeps Calendar ›
 year › month, and a tag's or a property's page keeps Tags or Properties. After the title's Move to…, the path runs to where the block
 went.
 
@@ -3128,7 +3131,9 @@ block is the title and has no crumb. Crumbs are cut at 30 characters, with
 the full label in a tooltip only when cut. A path stays on one line, above a
 page and in References alike: when it doesn't fit, the crumbs after the first
 fold into a `…`, as many of the last as fit stay, and a click on the `…`
-lists the folded ones; a pick opens the place. Days read "Friday, 1 May", tags
+lists the folded ones; a pick opens the place. Days read "Friday, 1 May", a
+day of another year with its year, "Thursday, 27 December 2012", as it reads
+wherever a day is named (since 2026-10-29), but under its year's crumb; tags
 read with spaces. A path that starts at Home, the Calendar, the Library, Tags
 or Properties starts with the section's icon, its name in the tooltip (ST1, since
 2026-10-09), above a page and in References alike. At a section's root, and
@@ -3513,8 +3518,9 @@ workspace switch and a lost index. "Reset layout" clears them all.
 A frosted card at the top right, titled "Graph", folds away. It holds a
 "Search" field ("Find a node…") that highlights matching labels and tag
 names and frames them, the switches "Show tags" (off as the graph first
-opens; a tagged block stays in view whatever it links to), "Show untagged"
-and "Always show labels", and the buttons "Zoom to fit" and "Reset layout".
+opens; a tagged block stays in view whatever it links to), "Show untagged",
+"Show days" (the calendar's days and their edges, since 2026-10-29) and
+"Always show labels", and the buttons "Zoom to fit" and "Reset layout".
 Flipping a switch re-arranges the graph, not just what is drawn: a hidden
 node leaves the forces and holds its spot, pinned, and the visible layout
 re-settles — tags cluster their blocks, so the layout without them is a
@@ -3523,7 +3529,7 @@ are chosen) folds open to sliders — text fade threshold, node size, link
 thickness, centre, repel and link force, link distance. They act in real
 time: a force slider re-settles the layout as it moves, which then re-pins
 and saves, and the values persist locally. Search skips what the switches hide, and "Show in graph"
-on an untagged block turns "Show untagged" on. A badge at the bottom right
+on an untagged block turns "Show untagged" on, and on a day "Show days". A badge at the bottom right
 reads "N nodes · M edges". The card's state and the camera last for the
 session.
 

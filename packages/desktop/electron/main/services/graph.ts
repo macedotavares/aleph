@@ -665,6 +665,7 @@ export function getGraphData(ctx: Ctx): GraphData {
       kind: 'block',
       label,
       tag: blockFirstTag.get(id) ?? null,
+      ...(dayLabels.has(id) ? { day: true as const } : {}),
       degree: degree.get(id) ?? 0,
       x: pos ? pos[0] : null,
       y: pos ? pos[1] : null,

@@ -270,3 +270,22 @@ one function, `jumpPlace` (`NavigationContext.tsx`), which every jump
 takes: `jumpToBlock` did, and a link clicked in a row, a row hoisted from a
 portal and the side pane's first open read the home path with no path until
 then.
+
+## Revised 2026-10-29: a node the Library holds opens with no path
+
+Miguel's answer of 2026-10-28 (the backlog, Outliner: Command Center,
+opened from a meeting's projecto, showed Calendar › 2026 › October ›
+Monday, 26 October › pedido da Marta Miranda › Projectos desde Outubro de
+2025, the row it was first made under, "precisely the kind of arbitrary
+'original placement' from Tana that I wanted to avoid"): a node the Library
+holds opens with no path on every jump (a value, a link, Cmd+F, the graph, a
+pin, Recent), whatever its other places, and a path stops at the nearest
+node the Library holds, so a row under Kickoff opens under Kickoff alone. A
+node outside the Library keeps opening through its one place, as Tarefas
+does under Home. This replaces the revision of 2026-10-10 for nodes the
+Library holds (José now opens with no path), and the one of 2026-10-19 for a
+row under one (Helena opens under Kickoff, where she opened under the day
+and Kickoff). `getBlockBreadcrumbs` leaves `solePlace` out for a node the
+Library holds, and gives `solePathFrom`, where the path starts in
+`solePlace`, when it stops at one; `jumpPlace` takes it. A walk keeps the
+way it came. `sole-place.test.ts`; `e2e/library-out-of-paths.spec.ts`.
