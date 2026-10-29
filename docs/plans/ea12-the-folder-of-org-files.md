@@ -37,10 +37,49 @@ conversion, which merges the branch.
   `--workspace <folder>`.
 - **The conversion** (`pnpm convert-to-folder`, a dry run unless `--apply`).
   Its dry run on showoff: 28 files, and History's 1,379 versions each keep
-  every line.
-- **Tests**: every unit test on the folder (desktop 2,168, shared 212, org
-  224); the writer's 2,000-step walk holds each save's files joined into
-  the text the index renders whole. The full e2e suite on the branch's
+  every line. With `--apply` it refuses while an Aleph holds the
+  workspace's lock (this build's, by the folder, or main's, by the file),
+  and holds both to the end; an Aleph with another workspace open is no
+  matter (2026-10-29).
+- **The reload by file** (2026-10-29, `reloadByFiles` in
+  `org-sync/reload.ts`). It reads the changed files and the files of the
+  nodes above them (`library.org`, `calendar.org`, a year's file), joined;
+  what the other files hold is the index's, read by `IndexFiles`
+  (`org-sync/file-scope.ts`): the file a block's heading is in, and the file
+  each of its places is written in. Where the comparison needs a file it
+  didn't read, it rolls back, names the files, and runs again with them:
+  a heading the read gained that another file holds (a paste with ids); a
+  trash entry with a place, or the row it goes after, in another file; a
+  block placed again with its other places in other files and no Library
+  place; a stub's label read from another file. A field renamed, or a list
+  spanning files (Root's, the Library's, the Calendar's, a year's) written
+  whole, reads every file, as does a seventh ask. A value's heading under a
+  first holder in another file is kept (FD5). With an unsaved edit, the
+  merge runs over the files read, `ours` from the writer's own render.
+- **The idle check by file** (2026-10-29, `renderFiles` in
+  `org-sync/file-scope.ts`). It renders the files the saves and reloads
+  wrote since it last ran, each alone from the index: the file's blocks
+  found from its node down as the writer's walk finds them, read by
+  `SerializeModel.loadFiles` with what their text reads from elsewhere
+  taken exactly (a block's other places and whether they reach Root, a
+  value's links and first holder, a day's links), rendered by
+  `serializeFiles`, the writer's own walk. A file apart, or a shape it
+  can't scope (two years under one heading, an anchor below Root), takes
+  the full render. At quit, a write that forgot to ask for its save is
+  taken from the writer's record.
+- **The toast naming a file the layout leaves out** (2026-10-29): "Left
+  out of the workspace: home 2.org", once a session, at the open (a window
+  asks as it starts) or within the watch's next look.
+- **The docs**: the spec's file chapters (§3.2, §4.2, §4.3, §6.3, §7.2,
+  §8, §9.7, §15.1, §18.1, §18.2) and `workspace-vault.md` speak the folder.
+- **Tests**: every unit test on the folder (desktop 2,196 since
+  2026-10-29, shared 212, org 224); the writer's 2,000-step walk holds each
+  save's files joined into the text the index renders whole, every file
+  rendered alone, one at a time, to the full render, and `IndexFiles` to
+  where the full render writes every heading and placement line. The
+  reload's walk by file holds it to a full load of the folder over each
+  edit kind and 60 seeds, reading fewer than half the files on average;
+  breaking any of its asks fails it. The full e2e suite on the branch's
   build: 752 of 754, the two left (the continuous calendar's and the
   section fade's "Today" label) failing the same way on main's build.
 
@@ -67,12 +106,21 @@ conversion, which merges the branch.
 6. **A node's file top** is its drawer, then its heading's text as
    `#+title:`, then its planning line and note.
 
-**Left in EA12a**: the reload taking the changed files alone (it reads
-every file's last-written copy, as EA11 read the whole text); the idle
-check rendering only the files saved since; the toast naming a file the
-layout leaves out; `pnpm efficiency`; the spec's file chapters and
-`workspace-vault.md`; then the conversion of showoff, at your word, with
-the merge.
+**Left in EA12a**: the Library's same-minute pages on a reload (below);
+then the conversion of showoff, at your word, with the merge.
+
+**Found by the reload's long walk (2026-10-29), to fix before the merge.**
+At 400 seeds of up to six edits (`RELOAD_SEEDS=400 RELOAD_EDITS=6`), 5
+seeds end with the reload and a fresh load ordering the Library's pages
+made in one minute differently, in EA11's whole reload as in the reload by
+file; HEAD's own walk, before today's work, finds 3 in 1,000. In seed 62
+a page the edit moved under a row, which the filing puts back in the
+Library, stands before a page made in the same minute after the reload,
+and after it in a fresh load; the trash file's `after` line follows. The
+cause isn't traced yet. The next save writes the
+reload's order, which a load then reads as written, so the two agree
+again; until then the index differs from a load of the files. The default
+60-seed walk passes.
 
 ## The problem
 

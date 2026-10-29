@@ -236,17 +236,25 @@ Xcode project, with no `package.json`, so pnpm and Turborepo pass it by.
 `blocks.health` query and a Supabase client left from Draft 16. Phase 3
 rebuilds it.
 
-### 3.2 The Org File Is the Source of Truth
+### 3.2 The Org Files Are the Source of Truth
 
-A workspace is a folder Aleph manages, holding a single `.org` file at its
-root (since 2026-10-02, V1, `docs/plans/workspace-vault.md`). The file is
-the canonical store for the private graph, and it stays valid Org: open it
-in Emacs, edit it, sync the folder with Dropbox or git. SQLite is a derived index. Each workspace keeps its own,
-and a launch rebuilds it from the file only when the file changed outside
-Aleph or a new build arrived (since 2026-09-30, P1).
+A workspace is a folder of `.org` files Aleph manages (since 2026-10-29,
+EA12a, `docs/plans/ea12-the-folder-of-org-files.md`): `home.org`,
+`library.org`, `calendar.org`, `tags.org`, `properties.org` and
+`favorites.org` at its root, a file per year and per month of the Calendar
+in `calendar/`, and the Library's pages in a file per month of their making
+in `library/` (§18.1). From 2026-10-02 (V1, `docs/plans/workspace-vault.md`)
+to EA12a it held one `.org` file. The files are the canonical store for the
+private graph, and they stay valid Org: open them in Emacs, edit them, sync
+the folder with Dropbox or git. A load reads them joined into one text, as
+if they were one file. SQLite is a derived index. Each workspace keeps its
+own, and a launch reads the files only when one changed outside Aleph, and
+builds the index again only when a new version of the load arrived (since
+2026-09-30, P1).
 
 **The hierarchy.** Heading nesting is parent and child; heading sequence is
-sibling order. A block's text is its heading; lines under the heading are its
+sibling order. A heading's level is its depth under the node its file is
+named for. A block's text is its heading; lines under the heading are its
 note. Every block's heading carries a `:PROPERTIES:` drawer with its `:ID:`,
 when it was made and when it was last edited, so a block keeps its identity
 and its times across launches (since 2026-09-29). A heading with no drawer
@@ -257,47 +265,59 @@ whose text is one link marks a placement of another block (§7.1, §18.1).
 1. An edit in the renderer calls the local data service, which crosses the
    preload bridge to the main process.
 2. A main-process service writes SQLite synchronously and asks for an org
-   sync. A write that changed nothing the file holds (a row written as it
+   sync. A write that changed nothing the files hold (a row written as it
    was, a day found) asks for none, and no window hears of it (since
    2026-10-22, EA3, `docs/plans/efficiency-refactor.md`).
-3. After 1 s without further writes, the writer checks that the file still
-   holds what Aleph last wrote, reads again only the blocks the writes
+3. After 1 s without further writes, the writer checks that the files still
+   hold what Aleph last wrote, reads again only the blocks the writes
    touched (temporary triggers on the index record them), renders their
-   headings, takes every other heading's text from the last save, and
-   writes the whole text to a temporary file that replaces the org file
-   (since 2026-10-05, P2, `docs/plans/p2-saves-write-what-changed.md`: a
-   one-row edit saves in 45 ms at 50,000 blocks, where a full render took
-   half a second). The text is byte for byte what a full render writes.
-   A text the file holds already is not written, and no version, snapshot
-   or semantic pass follows it (EA3).
+   headings, takes every other heading's text from the last save (since
+   2026-10-05, P2, `docs/plans/p2-saves-write-what-changed.md`: a one-row
+   edit saves in 45 ms at 50,000 blocks, where a full render took half a
+   second), and writes each file whose text changed (EA12a). A word typed
+   in today's page writes its month's file. Each text is written first in
+   app data, on the same disk, and lands by a rename; a save of several
+   files writes the list of its renames first, and an open finishes a list
+   a crash left. The texts are byte for byte what a full render writes. A
+   save that changes no file's text writes nothing, and no version,
+   snapshot or semantic pass follows it (EA3).
 4. On quit, and before a workspace switch, a final write runs
-   synchronously; then a full render is compared with the file, and
-   written when the two differ. The same check runs once 30 s after a save
-   with no write since. A difference is logged as a bug in
-   `org-write-divergence.log` in the workspace's index folder.
+   synchronously, and takes a write that forgot to ask for its save. Then
+   the files the saves wrote since the last check are each rendered alone
+   from the index, whole, and compared with what they were given. The same
+   check runs 30 s after a save with no write since. Until EA12a it
+   rendered the whole workspace each time: 1.3 s at 100,000 blocks. A file
+   found apart takes a full render, which writes what it finds, and the
+   difference is logged as a bug in `org-write-divergence.log` in the
+   workspace's index folder.
 
-The index is written first, and the file follows within about a second. That
-keeps file I/O off the keystroke path (`docs/plans/org-sync-refactor.md`). A
-crash inside that second no longer loses those edits: the index marks itself
-changed, and the next launch writes them to the file (P1).
+The index is written first, and the files follow within about a second.
+That keeps file I/O off the keystroke path (`docs/plans/org-sync-refactor.md`).
+A crash inside that second no longer loses those edits: the index marks
+itself changed, and the next launch writes them to the files (P1).
 
-**What the index knows about the file.** Every write records, in the index,
-the hash and size of the text it wrote, when, and the build that wrote it,
-with the blocks it left out of the file (`docs/plans/p1-index-outlives-launch.md`).
-At launch Aleph hashes the file:
+**What the index knows about the files.** Every write records, in the
+index, each file it wrote: its git blob id, its size and its time
+(`org_files`, EA12a), with the build that wrote it and the blocks the files
+left out (`docs/plans/p1-index-outlives-launch.md`). What Aleph last wrote
+to each file is kept beside the index (`written/`): a file changed outside
+Aleph is read against it. At launch Aleph lists the folder's files with
+their sizes and times, and reads none of them:
 
-- **As Aleph wrote it**, by this build's load: the index opens as it is, with no
-  load and no write (59 ms at 100,000 blocks, where a load takes 11.5 s).
-  What the last write left out, a trashed block with what hung only under
-  it or an empty calendar day, is dropped the way a load would drop it, and
-  each field takes the source a load would give it. When the index had
-  changed after its last write (a crash), the open writes it to the file.
+- **As Aleph wrote them**, by this build's load: the index opens as it is,
+  with no load and no write (59 ms at 100,000 blocks, where a load takes
+  11.5 s). A file whose size or time moved and whose blob didn't is no
+  change. What the last write left out, a trashed block with what hung only
+  under it or an empty calendar day, is dropped the way a load would drop
+  it, and each field takes the source a load would give it. When the index
+  had changed after its last write (a crash), the open writes it to the
+  files.
 - **Changed outside Aleph** while Aleph was closed: the index takes the
-  file by heading, from a render of what it holds (since 2026-10-28, EA11),
-  with no question, and History records the file as an edit made outside
-  (LR1, since 2026-10-19; an alert asked from 2026-10-05). An index that
-  also held an edit the file lacks has its version recorded in History
-  first, and is rebuilt from the file.
+  changed files by heading (since 2026-10-28, EA11), with no question, and
+  History records the files as an edit made outside (LR1, since
+  2026-10-19; an alert asked from 2026-10-05). An index that also held an
+  edit the files lack has its version recorded in History first, and is
+  rebuilt from the files.
 - **Built by another version of the load**: the index opens as it is and
   serves, and a worker thread builds a fresh one from the files behind the
   window; once it is done, the fresh one takes what the session wrote
@@ -306,8 +326,8 @@ At launch Aleph hashes the file:
   load's version is raised by a change to what a load builds (EA11,
   `docs/plans/ea11-a-reload-that-takes-what-changed.md`); until 2026-10-28
   every new build rebuilt, with the window waiting.
-- **With no record**: the index is rebuilt from the file into a fresh one,
-  which then takes the old one's place, and the file is written back.
+- **With no record**: the index is rebuilt from the files into a fresh one,
+  which then takes the old one's place, and the files are written back.
 - **File → Rebuild Index** rebuilds it on request.
 
 Since the load's repair passes run on a rebuild alone, a new version of the
@@ -315,47 +335,58 @@ load rebuilds every workspace once, so a new or fixed pass reaches each of
 them.
 
 **Live reload** (LR1, 2026-10-19, `docs/plans/live-reload.md`). A watch
-on the workspace folder notices an edit made to the file outside Aleph
+on the workspace folder notices an edit made to a file outside Aleph
 while it runs (Emacs, `git pull`, a sync service, Claude), by the file's
-size and time and then its hash, 300 ms after the last change; the size
-and time are also read every 5 s. With nothing pending, the index takes
-the file in place, with no question and no window reload, by heading
-(since 2026-10-28, EA11, `docs/plans/ea11-a-reload-that-takes-what-changed.md`):
-the text the index holds and the file are read by the load's own walks
-and compared heading by heading, and only the headings and child lists
-that read differently are written, with the load's repair passes over
-what they touched. The writes go through the session's triggers, so every
-window reads again what the change set names, keeping its tabs, caret,
-scroll and selection, since the placements keep their ids; the save right
-after writes back what the passes changed. A text it can't take so (an
-anchor's heading gone) builds the index again from the file, as every
-reload did before. With an edit Aleph hasn't saved yet (the second before a
-save), the two merge by heading first: base the text Aleph last wrote,
-ours the index, theirs the file. Each side's change to a heading's own
-lines or its child list lands; a heading changed on both sides keeps
-Aleph's text, and the file's goes beside it as a copy whose first row
-says "Changed outside Aleph at 14:03; Aleph's edit kept above". A save
-and quit that find the file changed take the same merge. History keeps
-the file's version and the one Aleph writes back. A toast at the bottom
-of the window says "Updated from the file: 3 headings", with "1 kept
-beside yours" after a conflict, and an undo step that names a heading
-changed outside is dropped when reached, with the bell. Aleph never
-writes over an edit made outside. The phone never writes the file
-(phase 2), and multiplayer has to settle what the file means for shared
-blocks (phase 4).
+size and time and then its blob, 300 ms after the last change; the sizes
+and times are also read every 5 s. With nothing pending, the index takes
+the changed files in place, with no question and no window reload, by
+heading (since 2026-10-28, EA11,
+`docs/plans/ea11-a-reload-that-takes-what-changed.md`): what Aleph last
+wrote to each and the file as found are read by the load's own walks and
+compared heading by heading, and only the headings and child lists that
+read differently are written, with the load's repair passes over what they
+touched. Since EA12a it reads the changed files alone, with the small files
+of the nodes above them (`library.org`, `calendar.org`, a year's file), and
+what the other files hold is the index's. Where the comparison needs
+another file, it reads that one too: a heading pasted with its ids from
+another file, a row whose other places are in another file and that has no
+Library place, a trash entry with a place in another file. A field renamed,
+which every file's drawers read, reads every file. The writes go through
+the session's triggers, so every window reads again what the change set
+names, keeping its tabs, caret, scroll and selection, since the placements
+keep their ids; the save right after writes back what the passes changed.
+A text it can't take so (an anchor's heading gone) builds the index again
+from the files, as every reload did before. With an edit Aleph hasn't saved
+yet (the second before a save), the two merge by heading first: base the
+text Aleph last wrote, ours the index, theirs the files. Each side's change
+to a heading's own lines or its child list lands; a heading changed on both
+sides keeps Aleph's text, and the file's goes beside it as a copy whose
+first row says "Changed outside Aleph at 14:03; Aleph's edit kept above". A
+save and quit that find a file changed take the same merge. History keeps
+the files' version and the one Aleph writes back. A toast at the bottom of
+the window says "Updated from the file: 3 headings", with "1 kept beside
+yours" after a conflict, and an undo step that names a heading changed
+outside is dropped when reached, with the bell. Aleph never writes over an
+edit made outside. The phone never writes the files (phase 2), and
+multiplayer has to settle what the files mean for shared blocks (phase 4).
 
-**What the index keeps beside the file.** The graph's node positions and
+**Files the layout doesn't name** (`home 2.org`, iCloud's conflict copy; a
+file put in `library/` by hand) are left out of the load. The toast names
+each once a session, at the open or as it appears: "Left out of the
+workspace: home 2.org", so it can be opened in Emacs and merged by hand.
+
+**What the index keeps beside the files.** The graph's node positions and
 image widths survive a rebuild. Since V2 (phase 2) each has a copy in the
 folder's `.aleph/`, written whole and reconciled at every open, so a new Mac
 or a moved folder finds them, and losing the index loses nothing. The trash
 keeps its blocks' rows in the index across opens, and since EA4 they are
-Org in `.aleph/trash.org`, which a rebuild loads with the org file
+Org in `.aleph/trash.org`, which a rebuild loads with the org files
 (`docs/plans/ea4-trash-from-the-index.md`, §8.1). The schema version and the
 record of the files describe the index itself.
 
 ### 3.3 Two Layers, Clean Interface
 
-- **The private graph**: the org file and its index. No server, no account,
+- **The private graph**: the org files and their index. No server, no account,
   no network connection.
 - **The published graph** (phase 3): instance-hosted, reached through tRPC,
   authorised by the author's key pair.
@@ -509,10 +540,11 @@ alongside phase 1.
 
 ### 4.2 Workspaces and Local Storage
 
-A workspace is a folder wherever the user puts it, holding one `.org` file
-at its root plus whatever Aleph writes beside it (since 2026-10-02, V1,
-`docs/plans/workspace-vault.md`); the folder is the unit to move, sync and
-back up, and one is open at a time. What lives in the folder is what should
+A workspace is a folder wherever the user puts it, holding its `.org` files
+(§3.2, §18.1) plus whatever Aleph writes beside it (a folder since
+2026-10-02, V1, `docs/plans/workspace-vault.md`; of one `.org` file until
+EA12a); the folder is the unit to move, sync and back up, and one is open
+at a time. What lives in the folder is what should
 survive sync, backup and restore; derived and machine-local state stays in
 app data. Since V2 (phase 2's first stage,
 `docs/plans/v2-self-contained-workspace.md`) the folder carries everything
@@ -524,24 +556,28 @@ and the phone's captures in `captures/` until the desktop files them. The
 index, the vectors and the activity log stay in app data.
 
 - **First run** shows "Welcome to Aleph": "Create new workspace" (a save
-  dialog naming a new folder, which gets `<Name>.org` inside), "Open
+  dialog naming a new folder, which gets the workspace's files), "Open
   existing workspace" (a folder picker), and recent workspaces. The
   workspace made there, the first on the Mac, starts with tips: a row per
   feature under Home, each showing it in place (a tagged row, a field, a
   link, a task, a search node), and today's day node pointing to them
   (`docs/plans/first-run-tips.md`). Any later workspace starts empty. A
-  configured folder that has moved or gone, or whose file is gone, shows
-  "Workspace not found" with the same choices; one that grew a second root
-  `.org` file stops at setup and names the model, one file per workspace.
-- **Adoption.** A config from before this model names a bare `.org` file;
-  setup offers the one-time move into a folder named after it, beside it or
-  where the user points, and the move carries the kept index and the
-  semantic vectors over, so nothing rebuilds.
+  configured folder that has moved or gone, or holds no `home.org`, shows
+  "Workspace not found" with the same choices. A file in the folder the
+  layout doesn't name is left out, and named in a toast (§3.2).
+- **A workspace of one file**, from before EA12a, converts once, with Aleph
+  quit: `pnpm convert-to-folder` cuts the file into the folder's files,
+  checks that a load of them builds what a load of the file built, converts
+  every version History keeps, and keeps a backup of the folder. The index
+  is keyed by the folder, so it stays, and the next open rebuilds it once.
+  A build from EA12a on opens folders alone. (V1's adoption, which moved a
+  bare `.org` into a folder, went with it.)
 - **One copy per workspace.** A second launch of Aleph brings the open
   window forward. A second copy with its own data directory (a dev build
   beside the packaged app) finds the workspace locked and shows "Workspace
-  already open", with "Try again". The lock is keyed by the org file's real
-  path and kept in the system's temp folder, never in the workspace folder;
+  already open", with "Try again". The lock is keyed by the workspace
+  folder's real path and kept in the system's temp folder, never in the
+  workspace folder;
   a lock left by a crash is taken over.
 - **The workspace's own settings** live in `.aleph/settings.json` in its
   folder, carried with it (since 2026-10-20,
@@ -553,7 +589,7 @@ index, the vectors and the activity log stay in app data.
   the Sidebar page. The theme, the global keys and Record activity stay this
   Mac's. They apply before the window's first paint, and a workspace with no
   settings starts from the open one's. A key at its default isn't written;
-  History versions the org file alone.
+  History versions the org files alone.
 - **The switcher** in the sidebar lists up to five recent workspaces, each
   with its own name and emoji, the open one ticked, with Show in Finder and Remove on hover, then
   "New workspace…" and "Open…". A switch saves the choice, writes what is
@@ -565,15 +601,17 @@ index, the vectors and the activity log stay in app data.
   `workspaces/<key>/` (one per recent workspace: its index, `index.db`; its
   semantic vectors, `vectors.db`; its activity log, `activity.db`; History's
   repo, `history.git`, rebuilt from the folder's bundle when it is missing;
-  `workspace.json`, naming its folder and file; `last-open.json`, how the
-  last open went), and crash and startup logs. `<key>` is a hash of the
+  `written/`, what Aleph last wrote to each org file; `org-write/`, a save of
+  several files on its way to the folder; `workspace.json`, naming its
+  folder; `last-open.json`, how the last open went), and crash and startup
+  logs. `<key>` is a hash of the
   workspace folder's real path, so a moved folder gets a new key: its index
   and vectors rebuild, its activity log starts empty, and the rest comes
   from `.aleph/`. A workspace that leaves the recents takes its index folder
   with it, and its `history.git` stays.
-- **The index** is kept per workspace and caught up with the file at each
-  open (§3.2). One that won't open is deleted and built again. A file that
-  won't load is left exactly as it was, and so is the old index: the app
+- **The index** is kept per workspace and caught up with the files at each
+  open (§3.2). One that won't open is deleted and built again. Files that
+  won't load are left exactly as they were, and so is the old index: the app
   shows "Couldn't read the workspace", with the error in
   `startup-error.log` and "Try again".
 
@@ -711,12 +749,16 @@ that holds pills or chips puts their canonical syntax on the clipboard
 
 ### 4.3 Cross-Device Sync (Private Graph)
 
-Bring your own sync. The org file can sit in any folder that iCloud, Dropbox,
-Syncthing or git keeps in step, and each device builds its own index from it.
-It is safe while one machine runs Aleph at a time. Aleph reloads a file
-changed outside it and never writes over one (LR1), and reconciles the copies
-in `.aleph/` at each open (V2), but two Macs with the workspace open at once
-race on the trash and the graph's layout. On one machine the workspace lock keeps a
+Bring your own sync. The workspace folder can sit in any folder that iCloud,
+Dropbox, Syncthing or git keeps in step, and each device builds its own index
+from its files. A save writes the files that changed, a month of work at
+most (EA12a), and iCloud takes a fresh edit ahead of its backlog: 4 to 9 s to
+reach the cloud on this Mac's connection, measured at 3 and 9 MB. It is safe
+while one machine runs Aleph at a time. Aleph reloads a file changed outside
+it and never writes over one (LR1), leaves iCloud's conflict copies out of the
+load and names them (§3.2), and reconciles the copies in `.aleph/` at each open
+(V2), but two Macs with the workspace open at once race on the trash and the
+graph's layout. On one machine the workspace lock keeps a
 second copy off it (§4.2); across machines, nothing does. The phone reads a snapshot the desktop writes
 into the synced folder and sends its captures in files of their own (phase
 2, §9.7). Aleph-managed sync, once
@@ -728,7 +770,7 @@ its collaboration machinery becomes sync between one author's devices.
 Publishing signs a block with the author's private key and pushes it to an
 instance, which verifies the signature and stores it. The block gets a public
 HTTPS URL. Updates are manual: the author pushes changes when ready.
-Unpublishing removes the block from the instance and leaves the org file
+Unpublishing removes the block from the instance and leaves the org files
 alone.
 
 ### 4.5 Instance Hosting (phase 3)
@@ -1264,7 +1306,7 @@ Not built: default values and system variables.
 ### 5.6 Tasks
 
 Any content block can be a task: a checkbox between its bullet and its text,
-unticked or ticked. In the org file the state is Org's own keyword, first on
+unticked or ticked. In the org files the state is Org's own keyword, first on
 the heading (`*** TODO Buy milk`, `*** DONE Call the plumber  :home:`). Only
 `TODO` and `DONE`, upper case, are read; `NEXT`, `WAIT` and priorities stay
 text. Typing `[] `, `[ ] ` or `TODO `
@@ -1420,9 +1462,16 @@ bell, Shift+Enter still makes a first child, and a row emptied there goes
 only when it is an orphan. Deleting a top-level row dissolves the node
 (§8.3).
 
+**Its order is the order its pages were made** (since EA12a,
+`docs/plans/ea12-the-folder-of-org-files.md`, question 1): with the sort
+off it lists them oldest first, and Cmd+Shift+↑/↓ does nothing at its top
+level. Pages made in one minute keep the order they were filed in, since
+the files write `:CREATED:` to the minute. Each page is written in the file
+of the month it was made (`library/2026-10.org`, §18.1), which no tag or
+move changes.
+
 It is folded at the sidebar's bottom, with Tags, Properties and the Trash
-(TV1, 2026-10-09), and the Library's layout in the file is an open Emacs
-decision.
+(TV1, 2026-10-09).
 
 ### 6.4 Calendar
 
@@ -1825,7 +1874,7 @@ Functions are stored as ordinary org headings. `#function`, `#call`, `#bind`, an
 ***** sq-b  :ref:
 ```
 
-Computed annotations (`→ value`) are ephemeral UI state. They are not written to the org file.
+Computed annotations (`→ value`) are ephemeral UI state. They are not written to the org files.
 
 ---
 
@@ -1909,7 +1958,8 @@ when:
 Filing happens at once, in the same step as the change that caused it, and
 undo reverses both. A load runs the same rule over the whole workspace.
 Anchors, everything under Tags and Properties, and calendar years, months
-and days are never filed. New entries go at the end of the Library.
+and days are never filed. A new entry goes where its making puts it in the
+Library's order (§6.3).
 
 Filing moves nothing on screen, and it changes how rows look: once a node
 has two or more places, each place shows it as a clone (§7.4).
@@ -2072,10 +2122,10 @@ while the entry is pointed at; its rows open under it, read-only, to see
 what you are deleting. Since EA4 (2026-10-22,
 `docs/plans/ea4-trash-from-the-index.md`) a trashed block keeps its rows in
 the index across opens, and the view lists from the index, with no read of
-History. The trash file holds each entry as Org, written as the org file
-writes the block where it stood, with `:TRASHED:` (when it went, to the
+History. The trash file holds each entry as Org, written as the org files
+write the block where it stood, with `:TRASHED:` (when it went, to the
 minute) and a `:TRASHED_FROM:` line for each place it held: the parent and
-the row before it there. A rebuild loads it with the org file, each entry
+the row before it there. A rebuild loads it with the org files, each entry
 put back under its parent, still trashed, so another Mac or a moved folder
 lists and restores the same blocks. A trashed tag is written as a tag and a
 trashed field as a definition, each an entry of its own. Every row that
@@ -2180,9 +2230,12 @@ Designed, and in no phase yet.
 - **Versioning.** History is git, under the hood (decided 2026-10-05; H1
   shipped 2026-10-08, `docs/plans/history.md`). Aleph ships its own git and
   owns one bare repo per workspace in app data
-  (`workspaces/<key>/history.git`), committing the org file's text from
+  (`workspaces/<key>/history.git`), committing the org files' texts from
   memory, with no work tree: the folder gains no `.git`, git never reads or
-  writes it, and the user never sees git. A version is committed at every
+  writes it, and the user never sees git. A version is a tree of the
+  folder's files; a commit hashes the files changed since the one before and
+  keeps every other entry (since EA12a), and a node's history reads the node
+  from the files its versions changed. A version is committed at every
   open, when a row is left (at the save its edit waits for, since
   2026-10-18), 30 s after the last save, every 10 minutes of unbroken editing,
   around an edit made outside Aleph, and at quit and at a switch. Each
@@ -2241,7 +2294,7 @@ knowledge. The flow:
    `@alice@aleph.so/block-uuid`.
 
 Updates are manual pushes. Unpublishing removes the block from the instance;
-the org file is unaffected.
+the org files are unaffected.
 
 ### 9.3 Identity & Handle Resolution (phase 3)
 
@@ -2292,7 +2345,7 @@ instances are phase 5's decide-first list.
 
 Real-time collaborative editing, CRDT-based (Yjs or Automerge). Before any
 code, phase 4 decides what is shared (a subtree, a published block with
-grants, a workspace), what the org file means for a shared subtree, how
+grants, a workspace), what the org files mean for a shared subtree, how
 changes travel, how grants are signed, and what undo means with a second
 author.
 
@@ -2304,14 +2357,14 @@ it.
 - **It reads the whole graph, read-only**: Home, the Calendar and the
   Library, any node's outline, its links and mentions, tags, fields and
   notes. It reads them from a snapshot of the graph the desktop writes into
-  the synced folder after each save, so it never parses the org file. An
+  the synced folder after each save, so it never parses the org files. An
   edit made outside Aleph reaches the phone once Aleph has opened it.
 - **It captures into today's day node.** A capture lands under the day it was
   made. Sorting captures means moving rows off the day node, on the desktop.
-- **It never writes the org file.** Each capture is a file of its own in the
+- **It never writes the org files.** Each capture is a file of its own in the
   same synced folder, and the desktop files each one under its day as it
-  arrives, making the day's node if needed, then deletes it. The org file
-  keeps one writer. Until a capture is filed, the phone shows it as pending
+  arrives, making the day's node if needed, then deletes it. The org files
+  keep one writer. Until a capture is filed, the phone shows it as pending
   under its day.
 - **Search** starts as keyword search, over an index the phone builds from
   the snapshot. The embedding model stays possible on iOS through ONNX.
@@ -2328,7 +2381,7 @@ it.
   is written 10 s after the last save, at most a minute behind, and at
   quit, which waits up to 2 s for its searches. A capture is `captures/<id>.json`, a capture draft and its day:
   the desktop files it at the end of that day, keeping its id and time,
-  and deletes the file once the org file holds it; it is a version of its
+  and deletes the file once the org files hold it; it is a version of its
   own in History, by the phone, and no undo step on the Mac.
 - **The phone half is built** (M1, M3, M4, 2026-10-21,
   `docs/plans/m3-read.md`, `docs/plans/m4-capture.md`), in
@@ -2432,7 +2485,7 @@ hidden children. Deleting one removes them too, with no prompt; undo brings
 them back whole.
 
 Collapse state is kept per placement, so each clone folds on its own, and
-per view, in local storage. It never enters the org file. The main outline
+per view, in local storage. It never enters the org files. The main outline
 starts with rows collapsed.
 
 ---
@@ -2818,7 +2871,7 @@ graph positions, and removing a key from a block's Properties.
 
 ### 11.7 Clipboard and Paste
 
-Rows travel as the org file would write them
+Rows travel as the org files would write them
 (`docs/plans/rows-on-the-clipboard.md`).
 
 **Copy and cut of rows.** With rows selected, Cmd+C copies the top-most
@@ -3661,7 +3714,7 @@ press or drag lets go and at each key step, and closing the pane keeps
 what it shows. "Use defaults" puts back the designed palette; "Revert"
 returns to the colours the pane opened with, enabled once they differ.
 The theme applies at once, as a discrete setting. The colours are the workspace's, kept in its
-settings (V2), the theme this Mac's; neither enters the org file
+settings (V2), the theme this Mac's; neither enters the org files
 (`docs/plans/appearance-settings.md`).
 
 **Text settings** (E2, 2026-10-09, `docs/plans/text-settings.md`), in the
@@ -3812,13 +3865,15 @@ in stage N3.
 
 ## 15. Export & Import
 
-### 15.1 The Org File
+### 15.1 The Org Files
 
-The org file is the primary export. A user can copy or move it at any time,
-and read it in Emacs or any Org tool. Aleph rewrites it after each burst of
-edits, and at a launch that rebuilt the index, in its own canonical layout. The graph's layout,
-the trash (`trash.org`, EA4) and the workspace's settings live beside it in `.aleph/` (V2); view state
-(collapse, sidebar width, theme) stays on the Mac.
+The workspace's org files are the primary export. A user can copy or move
+the folder at any time, and read the files in Emacs or any Org tool. Aleph
+rewrites the files a burst of edits changed, and at a launch that rebuilt
+the index, in its own canonical layout (§18.1). The graph's layout, the
+trash (`trash.org`, EA4) and the workspace's settings live beside them in
+`.aleph/` (V2); view state (collapse, sidebar width, theme) stays on the
+Mac.
 
 ### 15.2 Manual Export (X1, deferred 2026-09-30)
 
@@ -3830,14 +3885,14 @@ nodes), where the command lives, and where the export goes.
 ### 15.3 Archival Export (unscheduled)
 
 Silent and hourly in the background: an Obsidian vault on disk derived from
-the org file, with day files, tagged blocks as files in `Library/`, an index,
+the org files, with day files, tagged blocks as files in `Library/`, an index,
 and untagged blocks nested in their parents' files, linked with `[[links]]`
 and `![[embeds]]`.
 
 ### 15.4 Import (not built)
 
 From Obsidian, Tana, Workflowy and Notion, each through its own reader into
-the org file. It fits the first release's onboarding (phase 3).
+the org files. It fits the first release's onboarding (phase 3).
 
 ---
 
@@ -3911,30 +3966,47 @@ hosted instance or a managed service stays open to any model.
 ---
 ## 18. Data Model
 
-### 18.1 The Org File
+### 18.1 The Org Files
 
-The format contract is `packages/org/src/serialize.ts`; this section
-describes what it writes. A small workspace:
+The format contract is `packages/org/src/serialize.ts` and, for the
+folder, `packages/org/src/folder.ts`; this section describes what they
+write. A small workspace (since 2026-10-29, EA12a,
+`docs/plans/ea12-the-folder-of-org-files.md`):
+
+```text
+Notes/
+  home.org               Home: its own lines at the top, its rows
+  library.org            the Library's own lines
+  library/2026-09.org    the pages made in September 2026
+  calendar.org           the Calendar's own lines
+  calendar/2026.org      the year's own lines
+  calendar/2026-09.org   September 2026: its own lines, its days
+  tags.org  properties.org  favorites.org
+  assets/  captures/  .aleph/
+```
+
+`home.org`:
 
 ```org
-* Root
 :PROPERTIES:
-:ID: 00000000-0000-0000-0000-000000000001
+:ID: 00000000-0000-0000-0000-000000000008
 :CREATED: [2026-09-11 Fri 09:00]
 :UPDATED: [2026-09-11 Fri 09:00]
 :END:
-** Home
-:PROPERTIES: …
-*** Projects
+#+title: Home
+* Projects
 :PROPERTIES:
 :ID: 7c41…
 :CREATED: [2026-09-12 Sat 18:02]
 :UPDATED: [2026-09-28 Mon 22:40]
 :END:
-**** [[id:5b0c…][Mercury]]
-** Library
-:PROPERTIES: …
-*** Mercury  :project:
+** [[id:5b0c…][Mercury]]
+```
+
+`library/2026-09.org`, a page tagged `project`, with a field and a task under it:
+
+```org
+* Mercury  :project:
 :PROPERTIES:
 :ID: 5b0c…
 :CREATED: [2026-09-20 Sun 16:40]
@@ -3942,57 +4014,53 @@ describes what it writes. A small workspace:
 :estado: [[id:9e1a…][activo]]
 :END:
 A launch planned for the spring.
-**** TODO Draft the brief
-:PROPERTIES: …
-** Calendar
-:PROPERTIES: …
-*** 2026
-:PROPERTIES: …
-**** 2026-09 September
-:PROPERTIES: …
-***** 2026-09-25 Friday
-:PROPERTIES: …
-****** Call Rafael about [[id:5b0c…][Mercury]]
-:PROPERTIES: …
-** Tags
-:PROPERTIES: …
-*** project
-:PROPERTIES: …
-**** Fields
-:PROPERTIES:
-:ID: …
-:CREATED: …
-:UPDATED: …
-:KIND: fields
-:END:
-***** [[ref:3f2d…][estado]]
-** Properties
-:PROPERTIES: …
-*** estado
-:PROPERTIES:
-:ID: 3f2d…
-:CREATED: …
-:UPDATED: …
-:TYPE: text
-:MULTI: false
-:VALUES: fixed
-:END:
-***** Options
-:PROPERTIES: …
-…
-** Favorites
+** TODO Draft the brief
 :PROPERTIES: …
 ```
 
-`:PROPERTIES: …` stands for a drawer like the one under Projects. The
-headings with no drawer, `**** [[id:5b0c…][Mercury]]` under Projects and the
-`Fields` binding, are placement lines (§7.1).
+`calendar/2026-09.org`:
 
-**The layout.** Any lines before the first heading (a `#+title:`, a
-`#+startup:`) are kept and written back first. Then one tree, `* Root`, with
-the anchors as its children in a fixed order: Home, Library, Calendar,
-Tags, Properties, Favorites. The file ends with a
-newline; blank lines appear only inside notes.
+```org
+:PROPERTIES: …
+#+title: 2026-09 September
+* 2026-09-25 Friday
+:PROPERTIES: …
+** Call Rafael about [[id:5b0c…][Mercury]]
+:PROPERTIES: …
+```
+
+`tags.org` holds each tag with its `Fields` (`*** [[ref:3f2d…][estado]]`
+under `** Fields`, whose drawer says `:KIND: fields`) and `properties.org`
+each definition (`* estado`, its drawer with `:TYPE: text`, `:MULTI: false`,
+`:VALUES: fixed`, then its `** Options`). `:PROPERTIES: …` stands for a
+drawer like the one under Projects. The headings with no drawer,
+`** [[id:5b0c…][Mercury]]` under Projects and the `Fields` binding, are
+placement lines (§7.1).
+
+**The layout.** Each of Root's anchors, each year and each month starts a
+file named for it. The file's top holds the node's own lines: its drawer,
+which Org reads as the file's own properties, then its heading's text as
+`#+title:`, then its planning line and its note; its children follow as
+level-1 headings, and a heading's level is its depth under that node.
+`library.org`, `calendar.org` and a year's file hold their node's top
+alone. A Library month is no node: it holds the pages whose `:CREATED:`
+falls in that month, local time, each at level 1, oldest first; a page
+keeps its file, since its making never changes. Root has no file: the
+folder is Root, and a load makes it with its fixed id and Home's times. A
+row Root holds beside its anchors is written at the end of `home.org`.
+Lines before `home.org`'s drawer (a `#+startup:`) are the workspace's
+preamble, kept and written back first. A file with nothing left in it goes:
+a month whose days all emptied, a Library month whose pages all left. Each
+file ends with a newline; blank lines appear only inside notes. A load reads
+the files joined into one text, in this order: Home, the Library's months,
+the Calendar's years and months, Tags, Properties, Favorites. A heading
+found a second time, in a file read later, is a copy. Files the layout
+doesn't name are left out, and named (§3.2).
+
+Until EA12a the workspace was one file: `* Root` with the anchors as its
+children, each holding its subtree a level deeper. The conversion
+(`pnpm convert-to-folder`) cuts such a file into the folder, and every
+version History keeps with it.
 
 **A heading** is `{stars} {TODO |DONE }{text}{  :tag1:tag2:}`: one space after
 the stars (an empty row is `*** ` with its trailing space), an optional task
@@ -4088,19 +4156,24 @@ written `:key+:`, as Org adds to a property; a repeated key, plain or `+`, is a
 multi-valued field. Older files with several links space-joined on one line
 read back as several values.
 
-**The anchors' subtrees:**
+**The anchors' files:**
 
-- **Home**: the user's outline.
-- **Library**: filed nodes, in full (§7.2).
-- **Calendar**: `*** 2026` / `**** 2026-09 September` /
-  `***** 2026-09-25 Friday`, Org's datetree names, in date order; empty
-  levels aren't written.
-- **Tags**: one heading per tag, holding its `Fields`
+- **Home**, `home.org`: the user's outline.
+- **Library**: filed nodes, in full (§7.2), each page in `library/` by the
+  month it was made.
+- **Calendar**: a file per year (`calendar/2026.org`, its own lines) and a
+  file per month (`calendar/2026-09.org`, its days at level 1, `* 2026-09-25
+  Friday`), Org's datetree names, in date order; a year or a month with
+  nothing in it has no file, and a day with nothing in it isn't written.
+  A row goes in a day: a move or a place straight under the Calendar, a year
+  or a month is refused, and a date's heading can't be retyped.
+- **Tags**, `tags.org`: one heading per tag, holding its `Fields`
   (bindings as `[[ref:<definition>][name]]`, with `:REQUIRED:`) and its
   `Template`.
-- **Properties**: one heading per definition, written from the
-  index, with its note, its `Options` container and any other content.
-- **Favorites**: pins, as placement lines.
+- **Properties**, `properties.org`: one heading per definition, written
+  from the index, with its note, its `Options` container and any other
+  content.
+- **Favorites**, `favorites.org`: pins, as placement lines.
 
 **Read from older files, and no longer written**: level-1 `* Tags` and
 `* Properties`, and anchors in the wrong place (moved to their parent with
@@ -4141,8 +4214,9 @@ connection for the org writer. Each workspace keeps its own (§4.2).
 | `org_preamble` | the lines before the first heading |
 | `trash` | trashed block IDs and when, and for a row held with a trashed block, that block (`root_id`); their rows stay across opens, and a rebuild loads them from `.aleph/trash.org` (EA4, §8.1) |
 | `graph_node_positions` | graph layout; survives the rebuild |
-| `org_file_state` | the text last written to the file: hash, size, time, build, and whether the index changed since (P1) |
-| `org_unwritten` | the blocks that write left out of both files, dropped at the next open (P1, EA4) |
+| `org_files` | each file the last writes put in the folder, by its path: its git blob id, size and time (EA12a); an open whose listing matches them reads no file |
+| `org_file_state` | the last write: a hash over the files' records, their size, the time, the build, and whether the index changed since (P1) |
+| `org_unwritten` | the blocks the last write left out of the org files and the trash file, dropped at the next open (P1, EA4) |
 
 **The schema** starts from one baseline (`electron/main/db/schema.ts`,
 2026-10-13), which replaced the 47 development migrations: an empty index
@@ -4150,7 +4224,7 @@ is made from it whole. Its version is SQLite's `user_version`, the baseline
 1. A schema change from there is a migration at the end of the list in
 `electron/main/db/migrations/index.ts`, forward-only. An index at a version
 the build can't upgrade (one from before the baseline, or from a newer
-build) is rebuilt from the file and the trash file, keeping graph positions
+build) is rebuilt from the files and the trash file, keeping graph positions
 and image widths. A kept index outlives a new build whose load builds what the
 last one did (EA11), so a migration carries the index's rows forward, or raises
 the load's version.
@@ -4251,7 +4325,7 @@ FTS5 table with its three triggers.
 | Instance DB split, migration tool, file storage | Phase 3, N3 |
 | Key backup and recovery; keys across devices | Phase 3 and later |
 | What `parent_id` means for a block in several places | Phase 3, N2 |
-| CRDT library, and what the org file means for shared blocks | Phase 4 |
+| CRDT library, and what the org files mean for shared blocks | Phase 4 |
 | The federation protocol, JSON-LD, the open format spec | Phase 5 |
 | AI | Undecided (§16) |
 | Virtualisation library, and how much is virtualized | Decided 2026-10-09: the page's top-level rows, with `@tanstack/react-virtual` (VZ1, `docs/plans/virtualization.md`) |

@@ -198,7 +198,12 @@ The write path is (`docs/plans/org-sync-refactor.md`):
   equal to a full render, and joined into the text the index renders whole: extend it,
   and the triggers in `org-writer.ts`,
   when the writer reads a new table. Each write records each file it wrote in the index
-  (`org_files`): its git blob id, size and time.
+  (`org_files`): its git blob id, size and time. The idle check renders the files the
+  saves wrote since it last ran, each alone from the index (`org-sync/file-scope.ts`,
+  `renderFiles`: a file's blocks found from its node down, with what their text reads
+  from other files read exactly), and `org-writer.test.ts` holds every file rendered
+  alone to the full render: a fact a heading's text reads from another block joins
+  `SerializeModel.loadFiles`.
   Each call's writes reach every window as one change set, what they changed by kind
   (EA6, `docs/plans/ea6-every-write-says-what-it-changed.md`), recorded by temporary
   triggers beside the writer's (`change-sets.ts`): a table a window shows joins
@@ -274,7 +279,12 @@ The write path is (`docs/plans/org-sync-refactor.md`):
   from what Aleph last wrote to it (EA11, `org-sync/reload.ts`: the
   load's walks read both texts, and only what reads differently is written, through the
   session's triggers; `reload.test.ts` holds it to a full load over random edits, so a
-  heading shape or pass the load gains joins its edits), merged by heading with an edit Aleph holds
+  heading shape or pass the load gains joins its edits). It reads the changed files and
+  the files of the nodes above them (`reloadByFiles`, EA12a); what the others hold is
+  the index's (`IndexFiles`), and where the comparison needs another file it writes
+  nothing and asks for it (`NeedFiles`): a new place the reload reads another file's
+  blocks joins those asks, and `reload.test.ts`'s walk by file, held to a full load of
+  the folder. It merges by heading with an edit Aleph holds
   unsaved, a heading changed on both sides keeping Aleph's text with the file's beside
   it as a copy; a launch loads it, and History keeps every version. A state the session keeps that a load would not rebuild (a trashed
   block's rows, a field's `trashed` source, a field row whose last value went) is settled at the next open, and

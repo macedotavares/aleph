@@ -8,11 +8,33 @@ the phone's capture file "in the same synced folder", and P2's open
 question about splitting the big file would add more files still. Three
 features converge on a folder; this plan makes it the model.
 
+**Since EA12a (2026-10-29), the folder holds the workspace's org files**,
+a file per anchor, per year and month of the Calendar, and per month of
+the Library's pages (`docs/plans/ea12-the-folder-of-org-files.md`; the
+layout in `docs/spec.md` §18.1). A workspace is a folder holding
+`home.org`. The folder stays the unit, and this plan's boundary, the
+lock, the index's key and the recents stand; what speaks of one `.org`
+file below is V1's model, kept as it was decided:
+
+- **The model's one file** became the folder's files. A file the layout
+  doesn't name (iCloud's `home 2.org`, a file put there by hand) is left
+  out of the load and named in a toast, once a session.
+- **Create** writes the new folder's files from `first-run.org`, cut by
+  the writer.
+- **Open** takes a folder holding `home.org`; any other is "Workspace not
+  found". The refusal of several root `.org` files (decision 2) retired
+  with the `ambiguous` status.
+- **Adoption** went: a workspace of one file converts once with
+  `pnpm convert-to-folder`, Aleph quit, which keeps History and a backup.
+- **The lock** is keyed by the folder's real path (it was the file's).
+- **The watcher** watches the folder and its `calendar/` and `library/`
+  for the files the layout names, and reads the names of the others.
+
 ## The model
 
 A **workspace is a folder, and Aleph manages it** (user, 2026-10-02).
 It holds exactly one `.org` file at its root — the source of truth, as
-ever — plus whatever Aleph puts beside it:
+ever — plus whatever Aleph puts beside it (until EA12a; above):
 
 ```
 Notes/
