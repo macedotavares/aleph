@@ -288,6 +288,12 @@ class FileScopeWalk extends IndexWalk {
   private readonly ahead = new Set<string>()
   /** The values the blocks read ahead hold, read with the next level and walked no further. */
   private readonly aheadValues = new Set<string>()
+  /**
+   * The blocks whose children start files of their own: Root's anchors, the
+   * Library's pages, the Calendar's years, a year's months. The walk reaches
+   * those through a file's request alone, so nothing is read ahead into them.
+   */
+  private readonly filesUnder = new Set<string>([ROOT_BLOCK_ID, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID])
   private readonly listsOf: Statement
   private readonly valuesOf: Statement
   private readonly rowsOf: Statement
@@ -334,7 +340,7 @@ class FileScopeWalk extends IndexWalk {
     const values = batch.slice(deep.length)
     this.places([...deep.flatMap(b => this.lists.get(b)!), ...values])
     for (const b of deep) {
-      for (const kid of this.lists.get(b)!) if (fresh(kid) && !this.elsewhere(kid, b)) this.ahead.add(kid)
+      if (!this.filesUnder.has(b)) for (const kid of this.lists.get(b)!) if (fresh(kid) && !this.elsewhere(kid, b)) this.ahead.add(kid)
       for (const ref of this.valuesHeld.get(b)!) if (fresh(ref)) this.aheadValues.add(ref)
     }
   }
@@ -462,7 +468,11 @@ class FileScopeWalk extends IndexWalk {
     const years = this.list(DAYS_BLOCK_ID)
     let found: string | null = null
     for (const child of years) {
-      if (readYearHeading(this.content(child)) !== y || this.elsewhere(child, DAYS_BLOCK_ID)) continue
+      const read = readYearHeading(this.content(child))
+      if (read === null || this.elsewhere(child, DAYS_BLOCK_ID)) continue
+      // Its months start files of their own.
+      this.filesUnder.add(child)
+      if (read !== y) continue
       if (found !== null) throw new Unscoped()
       found = child
     }
@@ -488,9 +498,12 @@ class FileScopeWalk extends IndexWalk {
     start.setHours(0, 0, 0, 0)
     const end = new Date(start)
     end.setMonth(end.getMonth() + 1)
+    // The month's blocks by their time, then each one's Library place: the
+    // Library's every page took 114 ms at 100,000 blocks. CROSS JOIN keeps
+    // that order, which the planner, with no statistics, doesn't choose.
     return this.db
       .prepare(
-        'SELECT p.block_id FROM blocks b JOIN placements p ON p.block_id = b.id AND p.parent_id = ? ' +
+        'SELECT p.block_id FROM blocks b CROSS JOIN placements p ON p.block_id = b.id AND p.parent_id = ? ' +
           'WHERE b.created_at >= ? AND b.created_at < ? AND b.id NOT IN (SELECT block_id FROM trash) ORDER BY p.position, p.rowid',
       )
       .pluck()
