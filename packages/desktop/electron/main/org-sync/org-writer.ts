@@ -21,6 +21,7 @@ import type { Database, Statement } from 'better-sqlite3'
 import { HOME_FILE, LIBRARY_BLOCK_ID, ROOT_BLOCK_ID, libraryFile, monthFile, yearFile } from '@aleph/org'
 import { readMonthHeading, readYearHeading } from '@aleph/shared'
 import { FilesCarry, HeldFile, IndexFiles, renderHeld, type WalkChanges } from './file-scope.js'
+import { readOrgFileRecords } from '../org-file-state.js'
 import { definitionKeys } from './serialize-data.js'
 import { renderFolder } from './sync.js'
 
@@ -269,7 +270,23 @@ export class OrgWriter {
       // it read from the index may have changed all the same.
       for (const file of this.held.values()) file.heard(reached.changes)
       const rendering = [...reached.paths].map(path => this.held.get(path) ?? new HeldFile(db, path))
-      const files = renderHeld(rendering)
+      let files = renderHeld(rendering)
+      // A month's file that went or came may take its year's with it.
+      if (files !== null) {
+        const records = readOrgFileRecords(db)
+        const years = new Set<string>()
+        for (const [path, text] of files) {
+          const month = MONTH_FILE.exec(path)
+          if (month !== null && (text === null) === records.has(path)) years.add(yearFile(Number(month[1])))
+        }
+        const more = [...years].filter(path => !files!.has(path)).map(path => this.held.get(path) ?? new HeldFile(db, path))
+        const yearsRendered = more.length === 0 ? new Map() : renderHeld(more)
+        if (yearsRendered === null) files = null
+        else {
+          for (const [path, text] of yearsRendered) files.set(path, text)
+          rendering.push(...more)
+        }
+      }
       if (files !== null) {
         this.keep(rendering)
         return {
@@ -504,11 +521,6 @@ function touchedFiles(db: Database, recorded: Recorded, keysBefore: Map<string, 
     }
   }
   if (recorded.globals) for (const path of WHOLE_FILES) paths.add(path)
-  // A month's file going or coming may take its year's with it.
-  for (const path of [...paths]) {
-    const month = MONTH_FILE.exec(path)
-    if (month !== null) paths.add(yearFile(Number(month[1])))
-  }
 
   // The blocks whose place in the files may have changed, with the dates
   // above each: a day emptied may empty its month, and a month its year.

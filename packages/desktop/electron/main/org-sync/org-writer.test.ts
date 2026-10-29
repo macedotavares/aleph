@@ -30,7 +30,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { openDatabase } from '../db/index.js'
-import { leftOut, recordUnwritten, unwrittenBlocks } from '../org-file-state.js'
+import { blobId, leftOut, recordUnwritten, unwrittenBlocks } from '../org-file-state.js'
 import { addTag, addTagProperty, getOrCreateDate, removeTagProperty, updateBlock } from '../services/blocks.js'
 import type { Ctx } from '../services/context.js'
 import { FAVORITES_BLOCK_ID, HOME_BLOCK_ID, ROOT_BLOCK_ID, joinFolder, serialize, serializeSubtree } from '@aleph/org'
@@ -95,6 +95,17 @@ async function withWorkspace(fn: (ctx: Ctx, check: Check) => void | Promise<void
     // session records them: from the load, then only what each save changes.
     const start = renderFolder(db)
     const folder = new Map<string, string>(start.files)
+    // And each file recorded, as a save records it: what a month's file was
+    // before a save is read from there.
+    const record = (path: string, text: string | null) => {
+      if (text === null) db.prepare('DELETE FROM org_files WHERE path = ?').run(path)
+      else {
+        db.prepare(
+          'INSERT INTO org_files (path, blob, size, mtime_ms) VALUES (?, ?, ?, 0) ON CONFLICT(path) DO UPDATE SET blob = excluded.blob, size = excluded.size',
+        ).run(path, blobId(text), Buffer.byteLength(text))
+      }
+    }
+    for (const [path, text] of start.files) record(path, text)
     const trashFile = new TrashFile(db, dir)
     let trash: RenderedTrash | null = trashFile.render(start.written, { blocks: [], parents: [], globals: true })
     recordUnwritten(db, { all: unwrittenBeside(db, leftOut(db, start.written), trash) })
@@ -106,8 +117,15 @@ async function withWorkspace(fn: (ctx: Ctx, check: Check) => void | Promise<void
       for (const [path, text] of saved.files) {
         if (text === null) folder.delete(path)
         else folder.set(path, text)
+        record(path, text)
       }
-      if (saved.whole) for (const path of [...folder.keys()]) if (!saved.files.has(path)) folder.delete(path)
+      if (saved.whole) {
+        for (const path of [...folder.keys()]) {
+          if (saved.files.has(path)) continue
+          folder.delete(path)
+          record(path, null)
+        }
+      }
       const full = renderFolder(db)
       const extra = [...folder.keys()].filter(path => !full.files.has(path))
       const missing = [...full.files.keys()].filter(path => !folder.has(path))
