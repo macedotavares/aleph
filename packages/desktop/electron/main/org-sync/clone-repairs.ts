@@ -64,7 +64,8 @@ export function convertDayClonesToLinks(db: Database, among?: readonly string[])
   const repoint = db.prepare('UPDATE placements SET block_id = ?, is_reference = 0 WHERE id = ?')
   for (const { day, month, heading } of days) {
     // A row written inside a month that names no day is content, never a day.
-    const label = calendarLabel('day', heading)
+    // The label is written in the file: as a load always wrote it.
+    const label = calendarLabel('day', heading, 'never')
     if (label === null) continue
     const clones = elsewhere.all(day, month, FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID) as Array<{
       id: string

@@ -314,3 +314,38 @@ test("a Date value's block reads as its day: in the graph, and as a page", async
     await ws.close()
   }
 })
+
+// A date of another year than this one names its year (your answer,
+// 2026-10-28): a Date value, the day's title; a crumb under its year's
+// crumb names the day alone.
+const LAST_DECADE = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Meeting
+${drawer(MEETING, ':when: <2012-12-27 Thu>\n')}** Calendar
+${drawer('00000000-0000-0000-0000-000000000003')}*** 2012
+**** 2012-12 December
+***** 2012-12-27 Thursday
+${drawer(DAY)}****** breakfast with Ana
+** Properties
+${drawer('00000000-0000-0000-0000-000000000005')}*** when
+${drawer(WHEN, ':TYPE: date\n:MULTI: false\n')}`
+
+test('a date of another year names its year, but a crumb under its year', async () => {
+  const ws = await launchWith(LAST_DECADE)
+  const { page } = ws
+  try {
+    const value = await openMeeting(ws)
+    await expect(value.locator('.pill-widget .clone-pill')).toHaveText('Thursday, 27 December 2012')
+    await value.locator('.outline-item-bullet').dblclick()
+    await expect(page.locator('.hoist-title, .section-title').first()).toHaveText('Thursday, 27 December 2012')
+    const crumbs = page.locator('.breadcrumb-bar .crumb')
+    await expect(crumbs).toHaveText(['Calendar', '2012', 'December'])
+    // A row under the day: its crumb follows the year's, the day alone.
+    await page.locator('.outline-item-row', { has: page.locator('.block-editor-input', { hasText: /^breakfast with Ana$/ }) })
+      .first().locator('.outline-item-bullet').dblclick()
+    await expect(page.locator('.hoist-title')).toHaveText('breakfast with Ana')
+    await expect(crumbs).toHaveText(['Calendar', '2012', 'December', 'Thursday, 27 December'])
+  } finally {
+    await ws.close()
+  }
+})

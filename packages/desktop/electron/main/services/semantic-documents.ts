@@ -169,7 +169,7 @@ function pathLabel(id: string, chain: readonly string[], row: DocumentRow | unde
   if (ANCHOR_BLOCK_IDS.has(id) || row === undefined) return null
   const depth = calendarDepth(chain)
   if (depth === 1 || depth === 2) return null
-  if (depth === 3) return calendarLabel('day', row.content) ?? row.content
+  if (depth === 3) return calendarLabel('day', row.content, 'never') ?? row.content
   return blockLabel(row.content, row.kind).trim() || null
 }
 

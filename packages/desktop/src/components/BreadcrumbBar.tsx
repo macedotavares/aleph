@@ -25,6 +25,8 @@ interface CrumbProps {
   rootId: string
   /** The crumb's level, when the trail walks the calendar: it reads as "September", "Friday, 1 May". */
   calendarLevel: CalendarLevel | null
+  /** A day's crumb under its year's: the day alone (your answer, 2026-10-28). */
+  yearShown?: boolean
   onClick: () => void
   /** The crumb is a tag's block, directly under the Tags anchor. */
   isTag?: boolean
@@ -48,7 +50,7 @@ function useTodayBlock(blockId: string | null): Block | null {
   return blockId === null ? null : today
 }
 
-function Crumb({ blockId, rootId, calendarLevel, isTag = false, onClick }: CrumbProps) {
+function Crumb({ blockId, rootId, calendarLevel, yearShown = false, isTag = false, onClick }: CrumbProps) {
   const { block: shown, missing } = useBlock(blockId)
   const absent = useHistoryInView() && missing && blockId !== rootId
   const today = useTodayBlock(absent ? blockId : null)
@@ -73,7 +75,7 @@ function Crumb({ blockId, rootId, calendarLevel, isTag = false, onClick }: Crumb
       label = contentToPlainText(raw)
     }
   } else {
-    const calendar = calendarLevel === null ? null : calendarLabel(calendarLevel, raw)
+    const calendar = calendarLevel === null ? null : calendarLabel(calendarLevel, raw, yearShown ? 'never' : 'other-years')
     if (calendar !== null) {
       label = calendar
     } else {
@@ -131,6 +133,8 @@ export function BreadcrumbBar({ hoistStack, pathFrom, rootId, hoistedBlockId, on
   // year, a month and a day read from their headings: the path's, the
   // title's, and the open rows' under it, outermost first.
   const levelAt = (depth: number) => (rootId === DAYS_BLOCK_ID ? calendarLevelAt(depth) : null)
+  // A day under its year's crumb names the day alone.
+  const yearShown = rootId === DAYS_BLOCK_ID && visible.some((c) => calendarLevelAt(c.index) === 'year')
 
   const crumb = (blockId: string, depth: number, key: string, onClick: () => void, isTag: boolean) => (
     <Crumb
@@ -138,6 +142,7 @@ export function BreadcrumbBar({ hoistStack, pathFrom, rootId, hoistedBlockId, on
       blockId={blockId}
       rootId={rootId}
       calendarLevel={levelAt(depth)}
+      yearShown={yearShown}
       isTag={isTag}
       onClick={onClick}
     />

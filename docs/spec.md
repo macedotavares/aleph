@@ -3078,7 +3078,9 @@ block is the title and has no crumb. Crumbs are cut at 30 characters, with
 the full label in a tooltip only when cut. A path stays on one line, above a
 page and in References alike: when it doesn't fit, the crumbs after the first
 fold into a `…`, as many of the last as fit stay, and a click on the `…`
-lists the folded ones; a pick opens the place. Days read "Friday, 1 May", tags
+lists the folded ones; a pick opens the place. Days read "Friday, 1 May", a
+day of another year with its year, "Thursday, 27 December 2012", as it reads
+wherever a day is named (since 2026-10-29), but under its year's crumb; tags
 read with spaces. A path that starts at Home, the Calendar, the Library, Tags
 or Properties starts with the section's icon, its name in the tooltip (ST1, since
 2026-10-09), above a page and in References alike. At a section's root, and
