@@ -79,7 +79,9 @@ describe('a tick on a repeating task', () => {
         writer.render()
         for (const id of [WEEKLY, CATCH_UP, WATER, MONTHLY, HOURLY]) {
           expect(setTaskState(ctx, id, 'done').repeat).not.toBeNull()
-          expect(writer.render().files, id).toEqual(renderFolder(ctx.db).files)
+          // Each file the save reached, as a full render writes it (EA12b).
+          const full = renderFolder(ctx.db).files
+          for (const [path, text] of writer.render().files) expect(text, `${id}: ${path}`).toBe(full.get(path) ?? null)
         }
       } finally {
         writer.uninstall()

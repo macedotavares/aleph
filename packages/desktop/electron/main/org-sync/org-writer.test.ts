@@ -1,12 +1,13 @@
 // P2's guarantee (docs/plans/p2-saves-write-what-changed.md): a save that
 // reads only what changed writes the files a full render writes (by file
-// since EA12a, docs/plans/ea12-the-folder-of-org-files.md), and the files
-// join into the one text the index renders whole: a load of them builds
-// what the index holds, the order of every list included. Each case drives
-// the services, then renders through the writer and in full, and holds them
-// equal; a seeded random walk then mixes the same operations.
-// The cases and the walk are shared with the change sets' test
-// (`test-support/writer-workspace.ts`).
+// since EA12a, and rendering only the files its writes reach since EA12b,
+// docs/plans/ea12-the-folder-of-org-files.md), and the files join into the
+// one text the index renders whole: a load of them builds what the index
+// holds, the order of every list included. Each case drives the services,
+// then saves through the writer into a copy of the folder that only the
+// saves change, and holds every file of it to a full render; a seeded random
+// walk then mixes the same operations. The cases and the walk are shared
+// with the change sets' test (`test-support/writer-workspace.ts`).
 
 import { linkRows } from '../../../test-support/link-rows.js'
 import {
@@ -27,16 +28,20 @@ import { describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import type { Database } from 'better-sqlite3'
 import { openDatabase } from '../db/index.js'
+import { leftOut, recordUnwritten, unwrittenBlocks } from '../org-file-state.js'
 import { addTag, addTagProperty, getOrCreateDate, removeTagProperty, updateBlock } from '../services/blocks.js'
 import type { Ctx } from '../services/context.js'
-import { HOME_BLOCK_ID, ROOT_BLOCK_ID, joinFolder, serialize } from '@aleph/org'
+import { FAVORITES_BLOCK_ID, HOME_BLOCK_ID, ROOT_BLOCK_ID, joinFolder, serialize, serializeSubtree } from '@aleph/org'
+import { TrashFile, unwrittenAfter, unwrittenBeside } from '../workspace-trash.js'
 import { loadWorkspace } from './load.js'
-import { OrgWriter } from './org-writer.js'
-import { loadSerializeData } from './serialize-data.js'
+import { OrgWriter, type RenderedOrg } from './org-writer.js'
+import { SerializeModel, loadSerializeData } from './serialize-data.js'
 import { renderFolder } from './sync.js'
 import { IndexFiles, renderFiles } from './file-scope.js'
 import { throughFolder } from './test-support.js'
+import { renderTrash, type RenderedTrash } from './trash-render.js'
 
 /** `got` against `want`, line by line, failing where they part. */
 function same(label: string, got: string, want: string): void {
@@ -60,8 +65,24 @@ function whole(db: Parameters<typeof loadSerializeData>[0]): string {
   return serialize({ ...data, blocks })
 }
 
+/** Each file the render reached, against a full render's. */
+function sameAsFull(db: Database, out: RenderedOrg): void {
+  const full = renderFolder(db).files
+  for (const [path, text] of out.files) expect(text, path).toBe(full.get(path) ?? null)
+}
+
 /** How often each file rendered alone (`renderFiles`, the idle check's) found a shape it can't scope. */
 const unscoped = { checks: 0, whole: 0 }
+
+/** Whether a copied row's child goes in as a link: `livesElsewhere` in `rows-clipboard.ts`. */
+function copyAsLink(db: Database): (blockId: string, parentId: string) => boolean {
+  const others = db
+    .prepare(
+      'SELECT COUNT(*) FROM placements WHERE block_id = ? AND parent_id IS NOT ? AND parent_id IS NOT ? AND parent_id NOT IN (SELECT block_id FROM trash)',
+    )
+    .pluck()
+  return (blockId, parentId) => Number(others.get(blockId, parentId, FAVORITES_BLOCK_ID) ?? 0) > 0
+}
 
 async function withWorkspace(fn: (ctx: Ctx, check: Check) => void | Promise<void>): Promise<void> {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-org-writer-'))
@@ -70,15 +91,42 @@ async function withWorkspace(fn: (ctx: Ctx, check: Check) => void | Promise<void
     loadWorkspace(db, throughFolder(SOURCE))
     const writer = new OrgWriter(db)
     writer.install()
-    expect(writer.render().full).not.toBeNull()
+    // The folder as the saves leave it, and what it leaves out, as the
+    // session records them: from the load, then only what each save changes.
+    const start = renderFolder(db)
+    const folder = new Map<string, string>(start.files)
+    const trashFile = new TrashFile(db, dir)
+    let trash: RenderedTrash | null = trashFile.render(start.written, { blocks: [], parents: [], globals: true })
+    recordUnwritten(db, { all: unwrittenBeside(db, leftOut(db, start.written), trash) })
     // Every file a render has written, so one the index no longer writes is asked for too.
     const seen = new Set<string>()
+    let steps = 0
     const check = (label: string) => {
       const saved = writer.render()
+      for (const [path, text] of saved.files) {
+        if (text === null) folder.delete(path)
+        else folder.set(path, text)
+      }
+      if (saved.whole) for (const path of [...folder.keys()]) if (!saved.files.has(path)) folder.delete(path)
       const full = renderFolder(db)
-      expect([...saved.files.keys()].sort(), label).toEqual([...full.files.keys()].sort())
-      for (const [path, text] of full.files) same(`${label}: the save of ${path} differs from a full render`, saved.files.get(path)!, text)
-      same(`${label}: the files join into another text than the index's`, joinFolder(saved.files).text, whole(db))
+      const extra = [...folder.keys()].filter(path => !full.files.has(path))
+      const missing = [...full.files.keys()].filter(path => !folder.has(path))
+      expect({ extra, missing }, `${label}: the files, the save reaching ${[...saved.files.keys()].join(', ')}`).toEqual({ extra: [], missing: [] })
+      for (const [path, text] of full.files) same(`${label}: ${path} as the saves left it differs from a full render`, folder.get(path)!, text)
+      same(`${label}: the files join into another text than the index's`, joinFolder(folder).text, whole(db))
+
+      // The trash file from the save's answer of what the files carry, and
+      // the record of what they leave out, kept by the blocks each save asks
+      // about again, as the session keeps them.
+      const before = trash
+      trash = trashFile.render(saved.carries, saved.touched)
+      const fullTrash = renderTrash(db, full.written)
+      same(`${label}: the trash file from the save's answer`, trash.text, fullTrash.text)
+      recordUnwritten(db, unwrittenAfter(db, saved, trash, before))
+      expect(unwrittenBlocks(db).sort(), `${label}: what the files leave out`).toEqual(
+        unwrittenBeside(db, leftOut(db, full.written), fullTrash).sort(),
+      )
+
       // And each file rendered alone, as the idle check renders it (EA12a).
       for (const path of full.files.keys()) seen.add(path)
       // And where the index says each heading and each placement line is
@@ -87,15 +135,23 @@ async function withWorkspace(fn: (ctx: Ctx, check: Check) => void | Promise<void
       for (const [path, text] of full.files) {
         let level = 0
         let line: string | null = null
+        // A heading whose whole text is one link is a placement line when no
+        // drawer follows it (rule 2); a row whose text is a link has its own.
+        let placing: string | null = null
+        const placed = () => {
+          if (placing !== null && !where.placeFiles(placing).includes(path)) {
+            expect.fail(`${label}: the line placing ${placing} is in ${path}, and the index names ${where.placeFiles(placing).join(', ')}`)
+          }
+          placing = null
+        }
         for (const l of text.split('\n')) {
+          if (placing !== null && l !== ':PROPERTIES:') placed()
+          placing = null
           const stars = /^(\*+) (.*)$/u.exec(l)
           if (stars !== null) {
             level = stars[1]!.length
             line = stars[2]!
-            const link = /^\[\[(?:id|ref):([^\]]+)\]\[[^\]]*\]\]$/u.exec(line)
-            if (link !== null && !where.placeFiles(link[1]!).includes(path)) {
-              expect.fail(`${label}: the line placing ${link[1]} is in ${path}, and the index names ${where.placeFiles(link[1]!).join(', ')}`)
-            }
+            placing = /^\[\[(?:id|ref):([^\]]+)\]\[[^\]]*\]\]$/u.exec(line)?.[1] ?? null
             continue
           }
           const id = /^:ID: (\S+)$/u.exec(l)
@@ -116,9 +172,28 @@ async function withWorkspace(fn: (ctx: Ctx, check: Check) => void | Promise<void
         }
         same(`${label}: ${path} rendered alone differs from a full render`, alone.get(path) ?? '(no file)', full.files.get(path) ?? '(no file)')
       }
+
+      // Rows copied from a read of their own (EA12b), as from the whole index.
+      if (steps++ % 10 === 0) {
+        const asLink = copyAsLink(db)
+        const rows = db
+          .prepare('SELECT block_id, parent_id FROM placements WHERE parent_id IS NOT NULL AND block_id NOT IN (SELECT block_id FROM trash) ORDER BY rowid')
+          .all() as Array<{ block_id: string; parent_id: string }>
+        const all = loadSerializeData(db)
+        for (const r of [0, 1, 2].map(k => rows[(steps * 7 + k * 31) % rows.length]!)) {
+          const roots = [{ blockId: r.block_id, parentId: r.parent_id, asLink: false }]
+          const own = SerializeModel.loadRows(db, [{ id: r.block_id, whole: true }], asLink).data
+          for (const drawers of [true, false]) {
+            same(
+              `${label}: ${r.block_id} copied from its own rows`,
+              serializeSubtree(own, roots, { drawers, childAsLink: asLink }),
+              serializeSubtree(all, roots, { drawers, childAsLink: asLink }),
+            )
+          }
+        }
+      }
     }
-    // A copy of rows reads the writer's own model, as the session's does.
-    await fn({ db, requestOrgSync: () => {}, serializeData: () => writer.currentData() }, check)
+    await fn({ db, requestOrgSync: () => {} }, check)
     writer.uninstall()
   } finally {
     db.close()
@@ -143,12 +218,14 @@ describe('a tag change writes what it touches (P3)', () => {
       writer.render()
       addTagProperty(ctx, 'task', DIRECTOR)
       const saved = writer.render()
-      expect(saved.files).toEqual(renderFolder(db).files)
-      // The definition's heading and its new line in Fields. Before P3 each
-      // of the seven blocks carrying #task took an empty row and rendered.
-      expect(saved.rendered).toBeLessThanOrEqual(3)
+      sameAsFull(db, saved)
+      // The definition's heading and its new line in Fields, and the files
+      // the tags' bindings are read with. Before P3 each of the seven blocks
+      // carrying #task took an empty row and rendered.
+      const schema = ['home.org', 'properties.org', 'tags.org']
+      expect([...saved.files.keys()].filter(path => !schema.includes(path))).toEqual([])
       removeTagProperty(ctx, 'task', DIRECTOR)
-      expect(writer.render().rendered).toBeLessThanOrEqual(3)
+      expect([...writer.render().files.keys()].filter(path => !schema.includes(path))).toEqual([])
       writer.uninstall()
     } finally {
       db.close()
@@ -180,7 +257,7 @@ describe('what a write changed (E5, docs/efficiency-audit.md)', () => {
       getOrCreateDate(ctx, 2026, 10, 1)
       expect(asked).toBe(1)
       expect(writer.changed()).toBe(true)
-      expect(writer.render().files).toEqual(renderFolder(db).files)
+      sameAsFull(db, writer.render())
       expect(writer.changed()).toBe(false)
       // A column changed is a change, as before.
       updateBlock(ctx, STEP, 'A step, retold', null)
@@ -189,10 +266,10 @@ describe('what a write changed (E5, docs/efficiency-audit.md)', () => {
       // The tables read whole name no block, and still stale the file.
       db.prepare('UPDATE tag_properties SET required = 1 - required WHERE tag = ?').run('task')
       expect(writer.changed()).toBe(true)
-      expect(writer.render().files).toEqual(renderFolder(db).files)
+      sameAsFull(db, writer.render())
       db.prepare('INSERT OR REPLACE INTO org_preamble (id, text) VALUES (1, ?)').run('#+TITLE: Notes')
       expect(writer.changed()).toBe(true)
-      expect(writer.render().files).toEqual(renderFolder(db).files)
+      sameAsFull(db, writer.render())
       expect(writer.changed()).toBe(false)
       writer.uninstall()
     } finally {
@@ -202,10 +279,14 @@ describe('what a write changed (E5, docs/efficiency-audit.md)', () => {
   })
 })
 
+// More walks, each from a seed of its own: `WRITER_SEEDS=20` runs twenty.
+const SEEDS = Number(process.env['WRITER_SEEDS'] ?? 1)
+const FIRST_SEED = Number(process.env['WRITER_SEED_FROM'] ?? 0)
+
 describe('a random walk over the same operations', () => {
-  it('2,000 steps, each save equal to a full render', async () => {
+  it.each(Array.from({ length: SEEDS }, (_, i) => FIRST_SEED + i))('2,000 steps, each save equal to a full render (seed %i)', async seed => {
     await withWorkspace(async (ctx, check) => {
-      const { ops, at, pick, clipboardSteps } = walkOps(ctx, seeded())
+      const { ops, at, pick, clipboardSteps } = walkOps(ctx, seeded(0x5eed + seed))
       for (at.n = 0; at.n < 2000; at.n++) {
         // A statement's native memory goes back when the process yields, as
         // the app does between requests; a loop that never yields keeps it.
@@ -219,11 +300,13 @@ describe('a random walk over the same operations', () => {
         check(`step ${at.n}`)
       }
       expect(clipboardSteps()).toBeGreaterThan(100)
-      // The idle check rendered the files alone nearly always.
-      expect(unscoped.whole).toBeLessThan(unscoped.checks / 20)
+      // The idle check rendered the files alone nearly always: on this seed's
+      // walk; another may keep a shape no file alone holds (two years under
+      // one heading) for hundreds of steps.
+      if (seed === 0) expect(unscoped.whole).toBeLessThan(unscoped.checks / 20)
       // And the links table kept through all of it, as a parse of every text reads them (EA5).
       const links = linkRows(ctx.db)
       expect(links.table).toEqual(links.texts)
     })
-  }, 120_000)
+  }, 300_000)
 })

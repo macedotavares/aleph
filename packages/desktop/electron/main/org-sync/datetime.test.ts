@@ -128,7 +128,11 @@ describe('a pick', () => {
       writer.install()
       try {
         writer.render()
-        const check = (label: string) => expect(writer.render().files, label).toEqual(renderFolder(ctx.db).files)
+        // Each file the save reached, as a full render writes it (EA12b).
+        const check = (label: string) => {
+          const full = renderFolder(ctx.db).files
+          for (const [path, text] of writer.render().files) expect(text, `${label}: ${path}`).toBe(full.get(path) ?? null)
+        }
         setDatePropertyValue(ctx, valueOf(ctx, MEETING).id, '2026-10-08T22:00/2026-10-09T01:00')
         check('a range across midnight')
         setDatePropertyValue(ctx, valueOf(ctx, CALL).id, '2026-10-09T09:00')
@@ -159,7 +163,11 @@ describe('a repeat set in Aleph (DT4)', () => {
       writer.install()
       try {
         writer.render()
-        const check = (label: string) => expect(writer.render().files, label).toEqual(renderFolder(ctx.db).files)
+        // Each file the save reached, as a full render writes it (EA12b).
+        const check = (label: string) => {
+          const full = renderFolder(ctx.db).files
+          for (const [path, text] of writer.render().files) expect(text, `${label}: ${path}`).toBe(full.get(path) ?? null)
+        }
         const meeting = valueOf(ctx, MEETING)
         expect(meeting.repeat).toBeUndefined()
         expect(valueOf(ctx, CALL).repeat).toBe('+1w')

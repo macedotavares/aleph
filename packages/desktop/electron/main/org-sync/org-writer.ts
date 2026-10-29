@@ -1,48 +1,60 @@
-// The writer between the index and the folder of org files, kept for the
-// session (P2, docs/plans/p2-saves-write-what-changed.md; the folder since
-// EA12a, docs/plans/ea12-the-folder-of-org-files.md).
+// The writer between the index and the folder of org files (P2,
+// docs/plans/p2-saves-write-what-changed.md; the folder since EA12a, and by
+// file since EA12b, docs/plans/ea12-the-folder-of-org-files.md, §3).
 //
-// A save used to read the whole index and build the whole text: 0.5–1 s on
-// the main process at 100,000 blocks. The writer keeps the serializer's input
-// (`SerializeModel`) and every placement's own lines (`OwnLinesCache`)
-// between saves. Temporary triggers record the ids each write touches; a
-// save reads those blocks again, drops their placements from the cache, and
-// runs the serializer's walk, which renders only what the cache lacks.
+// Temporary triggers record the ids each write touches. A save reads those
+// records, finds the files they reach (`touchedFiles`), and renders each
+// alone from the index (`renderFiles`, `./file-scope.ts`). It keeps no
+// model of the workspace between saves: at 100,000 blocks the model and
+// every placement's lines held 338 MB, and a save walked every heading.
 //
-// The triggers and their table are temporary: they live in the connection
+// The triggers and their tables are temporary: they live in the connection
 // that writes the index, need no migration, and go when it closes. A
 // rollback takes their rows with it.
 //
 // An update that changes no column records nothing, and the tables read
 // whole at every save record that they changed, so the session can tell a
-// write that changed nothing the file holds (`changed`): it then asks for no
+// write that changed nothing the files hold (`changed`): it then asks for no
 // save and tells no window (E5, docs/efficiency-audit.md).
 
 import type { Database, Statement } from 'better-sqlite3'
-import { serializeFolder, type OwnLinesCache, type SerializeData } from '@aleph/org'
-import { holdsRows, isAnchor } from '../org-file-state.js'
-import { SerializeModel } from './serialize-data.js'
+import { HOME_FILE, LIBRARY_BLOCK_ID, ROOT_BLOCK_ID, libraryFile, monthFile, yearFile } from '@aleph/org'
+import { readMonthHeading, readYearHeading } from '@aleph/shared'
+import { FilesCarry, HeldFile, IndexFiles, renderHeld, type WalkChanges } from './file-scope.js'
+import { definitionKeys } from './serialize-data.js'
+import { renderFolder } from './sync.js'
 
 const CHANGES = 'temp.org_changes'
-/** Parents whose child lists changed: only these lists are read again. */
+/** Parents whose child lists changed. */
 const PARENTS = 'temp.org_changed_parents'
 /** The tables read whole that changed: they name no block, and stale the file. */
 const GLOBALS = 'temp.org_changed_globals'
+/** Blocks whose places or trash entry changed: what lies under them may be written elsewhere now. */
+const MOVED = 'temp.org_moved'
+/** Blocks into or out of the trash: their links stop or start counting. */
+const TRASHED = 'temp.org_trashed'
+/** Blocks whose links in changed: a value written on its line reads them, and so does an empty date. */
+const LINKED = 'temp.org_linked'
+/** Blocks whose creation time changed, with the old one: a Library page's month file. */
+const REDATED = 'temp.org_redated'
+
+type Into = typeof CHANGES | typeof PARENTS | typeof MOVED | typeof TRASHED | typeof LINKED
 
 /**
- * The tables the writer reads per block, and the ids a row names: the block
- * it belongs to, a value's holder and target, and for a placement its block
- * and, as a parent whose child list changed, its parent. The small global
- * tables (tag settings, bindings, the preamble) are read in full every save.
+ * The tables the files read per block, and the ids a row names: the block it
+ * belongs to, a value's holder and target, a placement's block and, as a
+ * list that changed, its parent; and what else each says about a block
+ * elsewhere. The small tables read whole (the tags' bindings, the preamble)
+ * name no block.
  */
-type Named = readonly [expr: string, into: typeof CHANGES | typeof PARENTS]
+type Named = readonly [expr: string, into: Into]
 const WATCHED: ReadonlyArray<readonly [table: string, ids: (row: 'new' | 'old') => Named[]]> = [
-  ['blocks', r => [[`${r}.id`, CHANGES]]],
-  ['trash', r => [[`${r}.block_id`, CHANGES]]],
-  ['placements', r => [[`${r}.block_id`, CHANGES], [`${r}.parent_id`, PARENTS]]],
+  ['blocks', r => [[`${r}.id`, CHANGES], [`${r}.template_source_id`, LINKED]]],
+  ['trash', r => [[`${r}.block_id`, CHANGES], [`${r}.block_id`, MOVED], [`${r}.block_id`, TRASHED]]],
+  ['placements', r => [[`${r}.block_id`, CHANGES], [`${r}.parent_id`, PARENTS], [`${r}.block_id`, MOVED]]],
   ['block_tags', r => [[`${r}.block_id`, CHANGES]]],
   ['block_search_queries', r => [[`${r}.block_id`, CHANGES]]],
-  ['block_trails', r => [[`${r}.block_id`, CHANGES]]],
+  ['block_trails', r => [[`${r}.block_id`, CHANGES], [`${r}.from_id`, LINKED], [`${r}.to_id`, LINKED]]],
   ['block_properties', r => [[`${r}.block_id`, CHANGES]]],
   ['block_hidden_fields', r => [[`${r}.block_id`, CHANGES]]],
   ['block_views', r => [[`${r}.block_id`, CHANGES]]],
@@ -53,8 +65,9 @@ const WATCHED: ReadonlyArray<readonly [table: string, ids: (row: 'new' | 'old') 
       [`${r}.ref_block_id`, CHANGES],
     ],
   ],
+  ['block_links', r => [[`${r}.target`, LINKED]]],
   ['property_definitions', r => [[`${r}.id`, CHANGES]]],
-  // Read in full every save, but a tag's settings also say whether a tag
+  // A tag's settings are written on its heading, and say whether a tag
   // block the files leave out holds rows (`recordOrgFiles`).
   ['tag_colors', r => [[`${r}.tag_id`, CHANGES]]],
   ['tag_extends', r => [[`${r}.tag_id`, CHANGES], [`${r}.parent_id`, CHANGES]]],
@@ -64,7 +77,10 @@ const WATCHED: ReadonlyArray<readonly [table: string, ids: (row: 'new' | 'old') 
 ]
 /** The tables read whole at every save that name no block: the tags' bindings and the preamble. */
 const READ_WHOLE = ['tag_properties', 'org_preamble'] as const
+/** The files those are written in. */
+const WHOLE_FILES = [HOME_FILE, 'tags.org', 'properties.org']
 const EVENTS = ['insert', 'update', 'delete'] as const
+const MONTH_FILE = /^calendar\/(\d{4})-\d{2}\.org$/u
 
 /** An update's condition: a column changed. One that writes what was there records nothing. */
 function whenChanged(db: Database, table: string): string {
@@ -72,37 +88,17 @@ function whenChanged(db: Database, table: string): string {
   return `WHEN ${columns.map(c => `old."${c}" IS NOT new."${c}"`).join(' OR ')}`
 }
 
-/** Above this share of the index changed, a full read costs less than limited ones. */
-const FULL_READ_SHARE = 0.25
+/** The files the writer keeps between saves, at most: the last ones written (EA12b). */
+const HELD_FILES = 4
+/** And their texts' length, past which the oldest go; the last file written stays, whatever its length. */
+const HELD_TEXT = 16 * 1024 * 1024
+/** The ids a kept file's unrendered writes may name before a fresh read costs less. */
+const HELD_OWED = 50_000
 
-/** Own lines by placement, dropped block by block. */
-class OwnLines implements OwnLinesCache {
-  private readonly byBlock = new Map<string, Map<string, string>>()
-  /** Placements rendered since the counter was last read. */
-  rendered = 0
-
-  get(blockId: string, parentId: string): string | undefined {
-    return this.byBlock.get(blockId)?.get(parentId)
-  }
-
-  set(blockId: string, parentId: string, text: string): void {
-    let lines = this.byBlock.get(blockId)
-    if (lines === undefined) {
-      lines = new Map()
-      this.byBlock.set(blockId, lines)
-    }
-    lines.set(parentId, text)
-    this.rendered++
-  }
-
-  drop(blockId: string): void {
-    this.byBlock.delete(blockId)
-  }
-
-  clear(): void {
-    this.byBlock.clear()
-  }
-}
+/** Above this share of the index changed, a full render costs less than reading what each block reaches. */
+const FULL_RENDER_SHARE = 0.25
+/** Below this many blocks changed, the share isn't asked. */
+const FULL_RENDER_FLOOR = 5_000
 
 /** What the writes since the last render touched: the trash file renders again when they reach it (EA4). */
 export interface Touched {
@@ -113,50 +109,78 @@ export interface Touched {
   globals: boolean
 }
 
+/** What the triggers recorded since the last render. */
+interface Recorded {
+  changed: string[]
+  parents: string[]
+  globals: boolean
+  moved: string[]
+  trashed: string[]
+  linked: string[]
+  redated: Array<{ id: string; was: number }>
+}
+
 /** What a render produced, and how. */
 export interface RenderedOrg {
-  /** Each file's text, by its path in the folder (`serializeFolder`). */
-  files: Map<string, string>
-  /** Every block the files carry (`serializeFolder`'s `written`). */
-  written: Set<string>
-  /** The blocks the files leave out that still hold rows, for `recordOrgFiles`. */
-  unwritten: string[]
-  /** Why everything was read, or null for a save that read what changed. */
+  /**
+   * Each file the writes reached, as it should read now: a text, or null for
+   * a file the folder no longer holds. A file whose text is the one it holds
+   * is here too: the caller compares each with its record.
+   */
+  files: Map<string, string | null>
+  /** Every file was rendered: a file the records name and `files` doesn't is gone. */
+  whole: boolean
+  /** Whether the files carry a block, as a full render's `written` says. */
+  carries: { has(id: string): boolean }
+  /**
+   * The blocks whose place in the files the writes may have changed: the
+   * record of what the files leave out asks again about these alone. Null
+   * after a full render, which asks about every block.
+   */
+  asked: string[] | null
+  /**
+   * The blocks whose places or trash entry changed: one the files no longer
+   * carry takes what lies under it out of them too.
+   */
+  moved: string[]
+  /** Why everything was rendered, or null for a save that rendered what the writes reached. */
   full: string | null
-  /** Blocks read again. */
+  /** Blocks the writes named. */
   read: number
-  /** Child lists read again. */
+  /** Child lists the writes changed. */
   lists: number
-  /** Placements rendered. */
+  /** Files rendered. */
   rendered: number
-  /** What the writes since the last render touched, a copy's read included. */
+  /** What the writes since the last render touched. */
   touched: Touched
 }
 
 export class OrgWriter {
-  private model: SerializeModel | null = null
-  private readonly cache = new OwnLines()
-  /**
-   * For each block the file leaves out, whether it holds rows (P1's record of
-   * what the next open drops). Most are values written on drawer lines, and
-   * asking SQLite about each at every save cost more than the rest of it.
-   * An answer changes only with the block's own rows or a child list under
-   * it, so a save asks again only for those.
-   */
-  private readonly holds = new Map<string, boolean>()
-  private coldReason = 'the first save of the session'
+  /** Why the next render takes the whole folder, or null for one by file. */
+  private coldReason: string | null
   private anyChange: Statement | null = null
-  /** What the reads since the last render consumed, for that render to report. */
-  private touched = { blocks: new Set<string>(), parents: new Set<string>(), globals: false }
+  /** Each live definition's drawer key at the last render: a rename moves its holders' keys. */
+  private keys: Map<string, string> | null = null
+  /** The files kept between saves, the last written last (EA12b). */
+  private readonly held = new Map<string, HeldFile>()
 
-  constructor(private readonly db: Database) {}
+  /**
+   * `whole` renders the folder whole at the first save: after a rebuild,
+   * whose load may have written what the files lack.
+   */
+  constructor(
+    private readonly db: Database,
+    whole: string | null = null,
+  ) {
+    this.coldReason = whole
+  }
 
   /** Start recording what each write touches. Call once the open is done. */
   install(): void {
     const db = this.db
-    db.exec(`CREATE TABLE IF NOT EXISTS ${CHANGES} (id TEXT PRIMARY KEY)`)
-    db.exec(`CREATE TABLE IF NOT EXISTS ${PARENTS} (id TEXT PRIMARY KEY)`)
+    for (const table of [CHANGES, PARENTS, MOVED, TRASHED, LINKED]) db.exec(`CREATE TABLE IF NOT EXISTS ${table} (id TEXT PRIMARY KEY)`)
     db.exec(`CREATE TABLE IF NOT EXISTS ${GLOBALS} (name TEXT PRIMARY KEY)`)
+    db.exec(`CREATE TABLE IF NOT EXISTS ${REDATED} (id TEXT PRIMARY KEY, was INTEGER NOT NULL)`)
     const trigger = (table: string, event: (typeof EVENTS)[number], body: string) =>
       db.exec(
         `CREATE TEMP TRIGGER IF NOT EXISTS org_changes_${table}_${event} ` +
@@ -186,9 +210,14 @@ export class OrgWriter {
         trigger(table, event, `INSERT INTO ${GLOBALS} (name) SELECT '${table}' WHERE NOT EXISTS (SELECT 1 FROM ${GLOBALS} WHERE name = '${table}');`)
       }
     }
+    db.exec(
+      `CREATE TEMP TRIGGER IF NOT EXISTS org_redated AFTER UPDATE OF created_at ON main.blocks WHEN old.created_at IS NOT new.created_at ` +
+        `BEGIN INSERT INTO ${REDATED} (id, was) SELECT old.id, old.created_at WHERE NOT EXISTS (SELECT 1 FROM ${REDATED} WHERE id = old.id); END`,
+    )
     this.anyChange = db.prepare(
       `SELECT EXISTS (SELECT 1 FROM ${CHANGES}) OR EXISTS (SELECT 1 FROM ${PARENTS}) OR EXISTS (SELECT 1 FROM ${GLOBALS})`,
     ).pluck()
+    this.keys = definitionKeys(db)
   }
 
   /** Stop recording; the connection may close after. */
@@ -198,15 +227,14 @@ export class OrgWriter {
         this.db.exec(`DROP TRIGGER IF EXISTS temp.org_changes_${table}_${event}`)
       }
     }
+    this.db.exec('DROP TRIGGER IF EXISTS temp.org_redated')
     this.anyChange = null
-    this.db.exec(`DROP TABLE IF EXISTS ${CHANGES}`)
-    this.db.exec(`DROP TABLE IF EXISTS ${PARENTS}`)
-    this.db.exec(`DROP TABLE IF EXISTS ${GLOBALS}`)
+    for (const table of [CHANGES, PARENTS, GLOBALS, MOVED, TRASHED, LINKED, REDATED]) this.db.exec(`DROP TABLE IF EXISTS ${table}`)
     this.reset('the writer stopped')
   }
 
   /**
-   * Whether a write since the last render changed what the file holds. A
+   * Whether a write since the last render changed what the files hold. A
    * writer not recording says so, since it can't tell.
    */
   changed(): boolean {
@@ -214,88 +242,294 @@ export class OrgWriter {
   }
 
   /**
-   * Forget the model and the cache: the next render reads everything. After
-   * a write that failed, or a check that found the file and the index apart.
+   * The next render takes the whole folder: after a write that failed, or a
+   * check that found the files and the index apart.
    */
   reset(reason: string): void {
-    this.model = null
-    this.cache.clear()
-    this.holds.clear()
     this.coldReason = reason
-    // Whatever reads this writer's renders reads everything again too.
-    this.touched.globals = true
   }
 
-  /**
-   * The writer's input as of now: the model brought up to the index, with no
-   * save. A copy of rows writes its clipboard text from it
-   * (docs/plans/rows-on-the-clipboard.md), so a copy reads what changed and
-   * no more, as a save does. Call it outside a transaction that may roll
-   * back: the model would keep what the rollback undid.
-   */
-  currentData(): SerializeData {
-    return this.refresh().model.data
-  }
-
-  /**
-   * The texts the folder's files should hold now. `keep` leaves what the
-   * writes touched for the save's own render: a reload reads what Aleph
-   * holds unsaved so, and the save after it still hears the writes.
-   */
-  render(keep = false): RenderedOrg {
-    const { model, full, read, lists } = this.refresh()
+  /** The texts of the files the writes since the last render reached. */
+  render(): RenderedOrg {
     const db = this.db
-
-    this.cache.rendered = 0
-    const written = new Set<string>()
-    const files = serializeFolder(model.data, written, this.cache)
-
-    const unwritten: string[] = []
-    let ask: ((id: string) => boolean) | null = null
-    for (const id of model.blockIds) {
-      if (written.has(id) || isAnchor(id)) continue
-      let held = this.holds.get(id)
-      if (held === undefined) {
-        ask ??= holdsRows(db)
-        held = ask(id)
-        this.holds.set(id, held)
+    const recorded = this.drain()
+    const touched: Touched = { blocks: recorded.changed, parents: recorded.parents, globals: recorded.globals }
+    const counts = { read: recorded.changed.length, lists: recorded.parents.length }
+    if (
+      this.coldReason === null &&
+      recorded.changed.length > FULL_RENDER_FLOOR &&
+      recorded.changed.length > (db.prepare('SELECT COUNT(*) FROM blocks').pluck().get() as number) * FULL_RENDER_SHARE
+    ) {
+      this.coldReason = `${recorded.changed.length} blocks changed`
+    }
+    if (this.coldReason === null) {
+      const reached = touchedFiles(db, recorded, this.keys)
+      this.keys = reached.keys
+      // Every kept file hears what the writes named, reached or not: what
+      // it read from the index may have changed all the same.
+      for (const file of this.held.values()) file.heard(reached.changes)
+      const rendering = [...reached.paths].map(path => this.held.get(path) ?? new HeldFile(db, path))
+      const files = renderHeld(rendering)
+      if (files !== null) {
+        this.keep(rendering)
+        return {
+          files,
+          whole: false,
+          carries: new FilesCarry(db, files),
+          asked: reached.asked,
+          moved: reached.moved,
+          full: null,
+          ...counts,
+          rendered: files.size,
+          touched,
+        }
       }
-      if (held) unwritten.push(id)
+      this.coldReason = 'a file a render alone can\'t scope'
     }
-
-    const touched = { blocks: [...this.touched.blocks], parents: [...this.touched.parents], globals: this.touched.globals }
-    if (!keep) this.touched = { blocks: new Set(), parents: new Set(), globals: false }
-    return { files, written, unwritten, full, read, lists, rendered: this.cache.rendered, touched }
+    const full = this.coldReason
+    this.coldReason = null
+    this.held.clear()
+    this.keys = definitionKeys(db)
+    const rendered = renderFolder(db)
+    return {
+      files: rendered.files,
+      whole: true,
+      carries: rendered.written,
+      asked: null,
+      moved: [],
+      full,
+      ...counts,
+      rendered: rendered.files.size,
+      // Whatever reads this writer's renders reads everything again too.
+      touched: { ...touched, globals: true },
+    }
   }
 
-  /** Bring the model up to the index: what the writes since the last call touched, or all of it. */
-  private refresh(): { model: SerializeModel; full: string | null; read: number; lists: number } {
+  /** Keep the files just rendered, the last written last, within the bounds. */
+  private keep(rendered: readonly HeldFile[]): void {
+    for (const file of rendered) {
+      this.held.delete(file.path)
+      this.held.set(file.path, file)
+    }
+    let text = 0
+    for (const file of this.held.values()) text += file.text?.length ?? 0
+    for (const [path, file] of this.held) {
+      const last = this.held.size === 1
+      if (!last && (this.held.size > HELD_FILES || text > HELD_TEXT || file.owed > HELD_OWED || file.text === null)) {
+        this.held.delete(path)
+        text -= file.text?.length ?? 0
+      }
+    }
+  }
+
+  /** Read and clear what the triggers recorded. */
+  private drain(): Recorded {
     const db = this.db
-    const changed = db.prepare(`SELECT id FROM ${CHANGES}`).pluck().all() as string[]
-    const parents = db.prepare(`SELECT id FROM ${PARENTS}`).pluck().all() as string[]
-    if (db.prepare(`SELECT EXISTS (SELECT 1 FROM ${GLOBALS})`).pluck().get() === 1) this.touched.globals = true
-    for (const id of changed) this.touched.blocks.add(id)
-    for (const id of parents) this.touched.parents.add(id)
-    db.prepare(`DELETE FROM ${CHANGES}`).run()
-    db.prepare(`DELETE FROM ${PARENTS}`).run()
-    db.prepare(`DELETE FROM ${GLOBALS}`).run()
-
-    let full: string | null = null
-    let read = changed.length
-    if (this.model !== null && changed.length > this.model.blockIds.size * FULL_READ_SHARE) {
-      this.reset(`${changed.length} blocks changed`)
+    const ids = (table: string) => db.prepare(`SELECT id FROM ${table}`).pluck().all() as string[]
+    const recorded: Recorded = {
+      changed: ids(CHANGES),
+      parents: ids(PARENTS),
+      globals: db.prepare(`SELECT EXISTS (SELECT 1 FROM ${GLOBALS})`).pluck().get() === 1,
+      moved: ids(MOVED),
+      trashed: ids(TRASHED),
+      linked: ids(LINKED),
+      redated: db.prepare(`SELECT id, was FROM ${REDATED}`).all() as Array<{ id: string; was: number }>,
     }
-    if (this.model === null) {
-      full = this.coldReason
-      this.model = SerializeModel.load(db)
-      this.cache.clear()
-      read = this.model.blockIds.size
-    } else {
-      const { dirty } = this.model.patch(db, changed, parents)
-      for (const id of dirty) this.cache.drop(id)
-      for (const id of changed) this.holds.delete(id)
-      for (const id of parents) this.holds.delete(id)
-    }
-    return { model: this.model, full, read, lists: full === null ? parents.length : 0 }
+    for (const table of [CHANGES, PARENTS, GLOBALS, MOVED, TRASHED, LINKED, REDATED]) db.prepare(`DELETE FROM ${table}`).run()
+    return recorded
   }
+}
+
+/** The files a save renders, the blocks it asks about, and the definitions' keys it compared. */
+interface Reached {
+  paths: Set<string>
+  /** Every block whose place in the files the writes may have changed. */
+  asked: string[]
+  /** The blocks whose places or trash entry changed. */
+  moved: string[]
+  keys: Map<string, string>
+  /** What the kept files read again. */
+  changes: WalkChanges
+}
+
+/**
+ * The files the recorded writes reach, as the writer's model found them
+ * when it held the workspace (P2's `patch`), each fact read from the index.
+ * A block's files are the file its heading is in and the files its places
+ * are written in, after the writes; the file a block left is its old
+ * parent's, which the triggers record. Beside the blocks the writes named:
+ *
+ * - what lies under a block whose places changed, placed elsewhere too: its
+ *   home may be another place now (a block into the trash, or out of it);
+ * - the holders of a value whose facts changed: a value written on its
+ *   line reads its row, its places, its children and the links into it;
+ * - a date whose links in changed: an empty one is written while linked;
+ * - the holders a definition's new drawer key moves;
+ * - a Library page's month, after it left the Library or its time changed;
+ * - a date's own file, after it moved, and a year's months' files.
+ *
+ * `org-writer.test.ts`'s walk holds every file, after each save, to a full
+ * render: a fact a heading's text reads from another block joins here.
+ */
+function touchedFiles(db: Database, recorded: Recorded, keysBefore: Map<string, string> | null): Reached {
+  const where = new IndexFiles(db)
+  const json = (ids: Iterable<string>) => JSON.stringify([...ids])
+  const paths = new Set<string>()
+  const add = (path: string | null) => {
+    if (path !== null) paths.add(path)
+  }
+  const blocks = new Set(recorded.changed)
+  // The lists that changed: the triggers', and those a block into or out of
+  // the trash left or joined, its places' parents.
+  const lists = new Set(recorded.parents)
+  if (recorded.trashed.length > 0) {
+    for (const id of db
+      .prepare('SELECT DISTINCT parent_id FROM placements WHERE block_id IN (SELECT value FROM json_each(?)) AND parent_id IS NOT NULL')
+      .pluck()
+      .all(json(recorded.trashed)) as string[]) {
+      lists.add(id)
+    }
+  }
+
+  // What lies under a block whose places changed: its reach may have
+  // changed, and one placed elsewhere too may have its home there now.
+  const unreached = new Set([...recorded.moved, ...recorded.trashed])
+  if (unreached.size > 0) {
+    for (const r of db
+      .prepare(
+        'WITH RECURSIVE under(id) AS (SELECT p.block_id FROM placements p WHERE p.parent_id IN (SELECT value FROM json_each(?)) ' +
+          'UNION SELECT p.block_id FROM placements p JOIN under ON p.parent_id = under.id) ' +
+          'SELECT id, (SELECT COUNT(*) FROM placements q WHERE q.block_id = under.id AND q.parent_id IS NOT NULL) AS places FROM under',
+      )
+      .all(json(unreached)) as Array<{ id: string; places: number }>) {
+      unreached.add(r.id)
+      if (r.places > 1) blocks.add(r.id)
+    }
+  }
+
+  // The links a block into or out of the trash makes stop or start counting.
+  const linked = new Set(recorded.linked)
+  if (recorded.trashed.length > 0) {
+    for (const id of db
+      .prepare('SELECT target FROM block_links WHERE source_id IN (SELECT value FROM json_each(?))')
+      .pluck()
+      .all(json(recorded.trashed)) as string[]) {
+      linked.add(id)
+    }
+  }
+
+  // A definition whose drawer key changed moves its holders' keys.
+  const keys = keysBefore === null || blocks.size > 0 ? definitionKeys(db) : keysBefore
+  let definitions = false
+  if (keysBefore !== null && keys !== keysBefore) {
+    const moved = [...new Set([...keysBefore.keys(), ...keys.keys()])].filter(id => keysBefore.get(id) !== keys.get(id))
+    definitions = moved.length > 0
+    if (moved.length > 0) {
+      const named = json(moved)
+      for (const id of db
+        .prepare(
+          'SELECT block_id FROM block_properties WHERE property_id IN (SELECT value FROM json_each(@named)) ' +
+            'UNION SELECT block_id FROM block_hidden_fields WHERE property_id IN (SELECT value FROM json_each(@named)) ' +
+            'UNION SELECT v.block_id FROM block_views v, json_each(@named) d ' +
+            'WHERE v.sort_property_id = d.value OR v.group_property_id = d.value OR instr(v.show_fields, d.value) > 0',
+        )
+        .pluck()
+        .all({ named }) as string[]) {
+        blocks.add(id)
+      }
+    }
+  }
+
+  // The holders of a value whose facts changed: only a value with no place
+  // is written from its row (`ownLine`) or under its first holder (FD5),
+  // and one whose places changed may have just lost or gained its last.
+  // And the values a changed holder keeps children of (FD5), whose heading
+  // may move to another holder.
+  for (const id of db
+    .prepare(
+      'SELECT DISTINCT bp.block_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id ' +
+        'WHERE v.ref_block_id IN (SELECT value FROM json_each(@facts)) AND (v.ref_block_id IN (SELECT value FROM json_each(@moved)) ' +
+        'OR NOT EXISTS (SELECT 1 FROM placements p WHERE p.block_id = v.ref_block_id AND p.parent_id IS NOT NULL))',
+    )
+    .pluck()
+    .all({ facts: json([...blocks, ...linked, ...lists]), moved: json(recorded.moved) }) as string[]) {
+    blocks.add(id)
+  }
+  for (const id of db
+    .prepare(
+      'SELECT DISTINCT v.ref_block_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id ' +
+        'WHERE bp.block_id IN (SELECT value FROM json_each(?)) AND v.ref_block_id IS NOT NULL ' +
+        'AND EXISTS (SELECT 1 FROM placements c WHERE c.parent_id = v.ref_block_id) ' +
+        'AND NOT EXISTS (SELECT 1 FROM placements p WHERE p.block_id = v.ref_block_id AND p.parent_id IS NOT NULL)',
+    )
+    .pluck()
+    .all(json(recorded.changed)) as string[]) {
+    blocks.add(id)
+  }
+
+  for (const id of blocks) {
+    add(where.headingFile(id))
+    for (const path of where.placeFiles(id)) paths.add(path)
+  }
+  for (const parent of lists) add(parent === ROOT_BLOCK_ID ? HOME_FILE : where.headingFile(parent))
+  // An empty date is written while something links to it.
+  for (const id of linked) {
+    const path = where.headingFile(id)
+    if (path !== null && path.startsWith('calendar/')) paths.add(path)
+  }
+  // A page that left the Library, or whose time moved, leaves its month.
+  if (lists.has(LIBRARY_BLOCK_ID)) {
+    const created = db.prepare('SELECT id, created_at FROM blocks WHERE id IN (SELECT value FROM json_each(?))').all(json(recorded.changed)) as Array<{
+      id: string
+      created_at: number
+    }>
+    for (const r of created) paths.add(libraryFile(r.created_at))
+  }
+  for (const r of recorded.redated) paths.add(libraryFile(r.was))
+  // A date that moved leaves the file it started, and a year its months'.
+  if (recorded.moved.length > 0) {
+    const text = db.prepare('SELECT content FROM blocks WHERE id = ?').pluck()
+    const children = db.prepare('SELECT block_id FROM placements WHERE parent_id = ?').pluck()
+    for (const id of recorded.moved) {
+      const content = (text.get(id) as string | undefined) ?? ''
+      const month = readMonthHeading(content)
+      if (month !== null) paths.add(monthFile(month.y, month.m))
+      const y = readYearHeading(content)
+      if (y === null) continue
+      paths.add(yearFile(y))
+      for (const child of children.all(id) as string[]) {
+        const m = readMonthHeading((text.get(child) as string | undefined) ?? '')
+        if (m !== null && m.y === y) paths.add(monthFile(y, m.m))
+      }
+    }
+  }
+  if (recorded.globals) for (const path of WHOLE_FILES) paths.add(path)
+  // A month's file going or coming may take its year's with it.
+  for (const path of [...paths]) {
+    const month = MONTH_FILE.exec(path)
+    if (month !== null) paths.add(yearFile(Number(month[1])))
+  }
+
+  // The blocks whose place in the files may have changed, with the dates
+  // above each: a day emptied may empty its month, and a month its year.
+  const asked = new Set([...blocks, ...linked, ...lists, ...recorded.trashed])
+  if (asked.size > 0) {
+    for (const id of db
+      .prepare(
+        'WITH RECURSIVE up(id, depth) AS (SELECT value, 0 FROM json_each(?) ' +
+          'UNION SELECT p.parent_id, up.depth + 1 FROM up JOIN placements p ON p.block_id = up.id WHERE up.depth < 3 AND p.parent_id IS NOT NULL) ' +
+          'SELECT id FROM up',
+      )
+      .pluck()
+      .all(json(asked)) as string[]) {
+      asked.add(id)
+    }
+  }
+  const changes: WalkChanges = {
+    blocks: new Set([...asked, ...recorded.moved]),
+    unreached,
+    library: lists.has(LIBRARY_BLOCK_ID) || recorded.redated.length > 0,
+    definitions,
+  }
+  return { paths, asked: [...asked], keys, moved: recorded.moved, changes }
 }

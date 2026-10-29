@@ -170,8 +170,9 @@ it held; a rebuild loads it with the org file, and a session writes it before th
 file. A row that hangs only under a trashed block has a trash row of its own naming that
 block (`root_id`, settled by `settleTrashHeld`), so every statement that leaves the trash
 out leaves it out too (EA4, `docs/plans/ea4-trash-from-the-index.md`).
-The phone reads the graph from `.aleph/snapshot.json`, which the desktop writes once its
-saves settle, and sends each capture as `captures/<id>.json`, which the desktop files
+The phone reads the graph from `.aleph/snapshot.json`, which the desktop builds on a
+thread of its own and writes once its saves settle (`org-sync/snapshot-builds.ts`, EA12b),
+and sends each capture as `captures/<id>.json`, which the desktop files
 under its day and deletes once the file holds it (M2, `docs/plans/m2-snapshot-and-captures.md`).
 A view the user configures (a search node's query, a sort, filter or group, a trail)
 is something they make: it is a block in the file. Transient view state (collapse,
@@ -190,14 +191,16 @@ history).
 The write path is (`docs/plans/org-sync-refactor.md`):
   User edits in the UI → local data service → a main-process service writes SQLite →
   a debounced writer saves the folder's files (1 s after the last write, and on quit). It
-  renders only the headings the writes touched, which temporary triggers record, and
-  takes every other heading's text from the last save
-  (`docs/plans/p2-saves-write-what-changed.md`), and writes only the files whose text
-  changed, each through app data and a rename, several behind a list an open finishes
-  (`workspace-folder.ts`, EA12a); `org-sync/org-writer.test.ts` holds each save's files
+  keeps no model of the workspace (EA12b, `docs/plans/ea12-the-folder-of-org-files.md`,
+  §3): temporary triggers record what the writes touched, `touchedFiles` finds the files
+  that reaches, and each is rendered alone from the index, the last few files written
+  kept with what they read (`HeldFile`, `org-sync/file-scope.ts`), so a save reads again
+  only the blocks it named; it writes only the files whose text changed, each through
+  app data and a rename, several behind a list an open finishes (`workspace-folder.ts`,
+  EA12a). `org-sync/org-writer.test.ts` holds every file of the folder, after each save,
   equal to a full render, and joined into the text the index renders whole: extend it,
-  and the triggers in `org-writer.ts`,
-  when the writer reads a new table. Each write records each file it wrote in the index
+  and the triggers and `touchedFiles` in `org-writer.ts`, when a heading's text reads a
+  new table or another block's fact. Each write records each file it wrote in the index
   (`org_files`): its git blob id, size and time. The idle check renders the files the
   saves wrote since it last ran, each alone from the index (`org-sync/file-scope.ts`,
   `renderFiles`: a file's blocks found from its node down, with what their text reads

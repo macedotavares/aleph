@@ -124,8 +124,13 @@ export interface RenderedTrash {
   entries: Array<{ id: string; at: number; text: string }>
 }
 
+/** Whether the folder's files carry a block: a full render's `written`, or a save's answer (`FilesCarry`). */
+export interface Carried {
+  has(id: string): boolean
+}
+
 /** The trash file for the index, beside an org file that carries `mainWritten`. */
-export function renderTrash(db: Database, mainWritten: ReadonlySet<string>): RenderedTrash {
+export function renderTrash(db: Database, mainWritten: Carried): RenderedTrash {
   const shown = trashShown(db)
   if (shown.length === 0) return { text: '', held: new Set(), trashed: new Set(), reads: new Set(), entries: [] }
 

@@ -12,7 +12,6 @@ import type { WorkspaceHistory } from '../history/workspace-history.js'
 import type { VersionIndexes } from '../history/version-indexes.js'
 import type { Database } from 'better-sqlite3'
 import type { Block, BlockKind, ContentKind, Placement } from '@aleph/shared'
-import type { SerializeData } from '@aleph/org'
 import { readNames } from './names.js'
 
 /**
@@ -41,12 +40,6 @@ export interface Ctx {
    * past version, where a read sorts its list whole.
    */
   lists?: ListKeeper
-  /**
-   * The org writer's input as of now, for a copy of rows
-   * (docs/plans/rows-on-the-clipboard.md): the session's writer brought up
-   * to the index. Absent in tests, where a copy reads it whole.
-   */
-  serializeData?: () => SerializeData
   /** The open workspace's key, which a copy of rows stamps on its payload. */
   workspace?: string
   /** The open workspace's activity log; absent in tests. */

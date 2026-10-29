@@ -2,12 +2,13 @@
 // `.aleph/snapshot.json` in the workspace folder, written whole once the
 // saves settle, and read by the phone, which never reads the org file.
 //
-// It is built whole each time from the writer's model (`OrgWriter.currentData`,
-// P2): the rows, tags, child order, clones, notes, tasks and colours. The
-// writer drains its trigger tables at each save, and what a row shows reaches
-// past the blocks a save touched (a clone, an orphan), so a snapshot patched
-// as the file is would need a tracker of its own; built whole, it costs
-// milliseconds. Beside the model it reads what the windows read: the clone
+// It is built whole each time from a read of the index (`loadSerializeData`):
+// the rows, tags, child order, clones, notes, tasks and colours, on a thread
+// of its own since EA12b (`snapshot-builds.ts`; 0.7 s of the main process at
+// 100,000 blocks before). What a row shows reaches past the blocks a save
+// touched (a clone, an orphan), so a snapshot patched as the files are would
+// need a tracker of its own; it retires when the phone becomes a peer (M6).
+// Beside the rows it reads what the windows read: the clone
 // rule, the Library's orphans, the Calendar's days, a list's view order and
 // the filled values. It holds what the file holds, as a load would read it
 // back: what the last save left out (an empty day, the rows under a trashed
@@ -50,6 +51,8 @@ import {
   type TagColorName,
 } from '@aleph/shared'
 import { placementKey, type SerializeData } from '@aleph/org'
+import { loadSerializeData } from './serialize-data.js'
+import type { SnapshotBuilds } from './snapshot-builds.js'
 import { readOrgFileState, unwrittenBlocks } from '../org-file-state.js'
 import { writeCopyText } from '../workspace-files.js'
 import { SETTINGS_DIR } from '../workspace-settings.js'
@@ -133,30 +136,6 @@ function readRowText(content: string, kind: BlockKind | undefined): RowText {
   return { title, runs: pieces.map(runOf) }
 }
 
-/**
- * Each text's read, kept from one build to the next: a build reads again
- * only the texts that changed. Reading all of showoff's rows takes about
- * 40 ms.
- */
-export class TextReads {
-  private last = new Map<string, RowText>()
-  private next = new Map<string, RowText>()
-
-  read(content: string, kind: BlockKind | undefined): RowText {
-    // A kind holds no NUL, so the key splits one way.
-    const key = `${kind ?? ''}\u0000${content}`
-    const text = this.next.get(key) ?? this.last.get(key) ?? readRowText(content, kind)
-    this.next.set(key, text)
-    return text
-  }
-
-  /** A build is done: what it didn't read goes. */
-  settle(): void {
-    this.last = this.next
-    this.next = new Map()
-  }
-}
-
 // --- the build ----------------------------------------------------------------------
 
 interface FieldOf {
@@ -226,11 +205,10 @@ function viewRow(data: SerializeData, id: string, parent: string): BlockWithPlac
  * Call it with no save on its way: what the last save left out of the file
  * (`org_unwritten`) is what the snapshot leaves out.
  */
-export function buildSnapshot(ctx: Ctx, data: SerializeData, opts: { texts?: TextReads } = {}): GraphSnapshot | null {
+export function buildSnapshot(ctx: Ctx, data: SerializeData): GraphSnapshot | null {
   const db = ctx.db
   const record = readOrgFileState(db)
   if (record === null) return null
-  const texts = opts.texts ?? new TextReads()
   const unwritten = new Set(unwrittenBlocks(db))
   const defs = new Set(data.propDefs.map(d => d.id))
   const fieldsOf = filledFields(ctx, defs)
@@ -296,7 +274,7 @@ export function buildSnapshot(ctx: Ctx, data: SerializeData, opts: { texts?: Tex
   for (const id of reached) {
     const [content, created, updated] = data.blocks.get(id)!
     const kind = kindOf(data.blockKinds.get(id))
-    const text = texts.read(content, kind)
+    const text = readRowText(content, kind)
     const node: SnapshotNode = { title: text.title, created: toMinute(created), updated: toMinute(updated ?? created) }
     if (text.runs !== undefined) node.runs = text.runs
     if (kind !== undefined) node.kind = kind
@@ -345,7 +323,6 @@ export function buildSnapshot(ctx: Ctx, data: SerializeData, opts: { texts?: Tex
     })
   }
 
-  texts.settle()
   return {
     version: 1,
     writtenAt: Date.now(),
@@ -380,13 +357,12 @@ const nextTurn = () => new Promise<void>(resolve => setImmediate(resolve))
  */
 export async function searchResults(
   ctx: Ctx,
-  snapshot: GraphSnapshot,
+  nodes: readonly string[],
   stop: () => boolean = () => false,
   kept: { last: ReadonlyMap<string, string[]>; changed: ReadonlySet<string> } | null = null,
 ): Promise<Map<string, string[]> | null> {
   const out = new Map<string, string[]>()
-  for (const [id, node] of Object.entries(snapshot.nodes)) {
-    if (node.kind !== 'search') continue
+  for (const id of nodes) {
     const held = kept !== null && !kept.changed.has(id) ? kept.last.get(id) : undefined
     if (held !== undefined) {
       out.set(id, held)
@@ -407,6 +383,11 @@ export async function searchResults(
     out.set(id, found.map(r => r.block.id))
   }
   return stop() ? null : out
+}
+
+/** The search nodes a snapshot holds, which `searchResults` runs. */
+export function searchNodesOf(snapshot: GraphSnapshot): string[] {
+  return Object.entries(snapshot.nodes).flatMap(([id, node]) => (node.kind === 'search' ? [id] : []))
 }
 
 /** `snapshot` with `results` on its search nodes, run on the file `sha`; a result it doesn't hold is left out. */
@@ -474,8 +455,8 @@ export interface SnapshotSession {
   folder: string
   /** The session's context, or null once it writes nothing more. */
   ctx(): Ctx | null
-  /** The writer's model brought up to the index (`OrgWriter.currentData`). */
-  data(): SerializeData
+  /** Where the snapshot is built and written: its thread, or the main process (`snapshot-builds.ts`). */
+  builds(): SnapshotBuilds
   /** A save is on its way: the snapshot waits for it, to name the file that save writes. */
   pending(): boolean
 }
@@ -499,7 +480,6 @@ export class SnapshotWriter {
   private resultsSha = ''
   /** The search nodes the change sets named since the last run, or all of them (EA8). */
   private changed: Set<string> | 'all' = 'all'
-  private readonly texts = new TextReads()
 
   constructor(private readonly session: SnapshotSession) {}
 
@@ -552,8 +532,9 @@ export class SnapshotWriter {
 
   /**
    * At a switch, and at the close a quit makes, after the last save: what is
-   * due, now, with the last run's results. A save that didn't land leaves the
-   * snapshot as it was, for the next open to write.
+   * due, now, with the last run's results, built here on the main process,
+   * since the thread goes with the session. A save that didn't land leaves
+   * the snapshot as it was, for the next open to write.
    */
   flush(): void {
     if (this.closed) return
@@ -562,7 +543,8 @@ export class SnapshotWriter {
     try {
       const ctx = this.session.ctx()
       if (ctx === null) return
-      const snapshot = this.build(ctx)
+      this.first = null
+      const snapshot = buildSnapshot(ctx, loadSerializeData(ctx.db))
       if (snapshot === null) return
       writeSnapshot(this.session.folder, withResults(snapshot, this.results ?? new Map(), this.resultsSha))
     } catch (err) {
@@ -591,11 +573,13 @@ export class SnapshotWriter {
       }, ms)
     })
     try {
-      const snapshot = this.build(ctx)
-      if (snapshot === null) return
+      const builds = this.session.builds()
+      this.first = null
+      const snapshot = await Promise.race([builds.build(), waited])
+      if (snapshot === null || this.closed) return
       const stop = () => late || this.closed || this.session.ctx()?.db !== ctx.db
       const { kept, putBack } = this.takeChanged()
-      const results = await Promise.race([searchResults(ctx, snapshot, stop, kept), waited])
+      const results = await Promise.race([searchResults(ctx, snapshot.searchNodes, stop, kept), waited])
       if (results === null) putBack()
       // Closed meanwhile, or a reload replaced the index: the close writes
       // the snapshot of the new one.
@@ -604,7 +588,7 @@ export class SnapshotWriter {
         this.results = results
         this.resultsSha = snapshot.orgSha256
       }
-      writeSnapshot(this.session.folder, withResults(snapshot, this.results ?? new Map(), this.resultsSha))
+      await builds.write(this.results ?? new Map(), this.resultsSha)
     } catch (err) {
       console.error('[snapshot] the last snapshot could not be written:', err)
     } finally {
@@ -633,12 +617,6 @@ export class SnapshotWriter {
     this.timer = null
   }
 
-  /** The snapshot as of now; it takes every save so far, built or not, so a failure waits for the next. */
-  private build(ctx: Ctx): GraphSnapshot | null {
-    this.first = null
-    return buildSnapshot(ctx, this.session.data(), { texts: this.texts })
-  }
-
   private async run(): Promise<void> {
     // A run still out starts the next when it ends; a save on its way arms
     // the timer again.
@@ -648,12 +626,15 @@ export class SnapshotWriter {
     this.running = true
     try {
       const start = performance.now()
-      const snapshot = this.build(ctx)
-      if (snapshot === null) return
+      // It takes every save so far, built or not, so a failure waits for the next.
+      this.first = null
+      const builds = this.session.builds()
+      const snapshot = await builds.build()
+      if (snapshot === null || this.closed) return
       const built = performance.now() - start
       const searched = performance.now()
       const { kept, putBack } = this.takeChanged()
-      const results = await searchResults(ctx, snapshot, () => this.closed || this.session.ctx()?.db !== ctx.db, kept)
+      const results = await searchResults(ctx, snapshot.searchNodes, () => this.closed || this.session.ctx()?.db !== ctx.db, kept)
       if (results === null) {
         putBack()
         return
@@ -661,7 +642,7 @@ export class SnapshotWriter {
       this.results = results
       this.resultsSha = snapshot.orgSha256
       const written = performance.now()
-      writeSnapshot(this.session.folder, withResults(snapshot, results, snapshot.orgSha256))
+      await builds.write(results, snapshot.orgSha256)
       console.log(
         `[snapshot] written: built in ${Math.round(built)} ms, ${results.size} searches in ` +
           `${Math.round(written - searched)} ms, written in ${Math.round(performance.now() - written)} ms`,

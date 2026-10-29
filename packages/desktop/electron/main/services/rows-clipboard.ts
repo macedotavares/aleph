@@ -35,7 +35,7 @@ import {
   type SubtreeRoot,
 } from '@aleph/org'
 import type { Database } from 'better-sqlite3'
-import { loadSerializeData } from '../org-sync/serialize-data.js'
+import { SerializeModel } from '../org-sync/serialize-data.js'
 import { nowMs, type Ctx } from './context.js'
 import { isClonePlacement } from './placements.js'
 
@@ -53,18 +53,17 @@ interface PlacementFacts {
 
 /** The rows as Aleph's flavour, the plain flavour and HTML. */
 export function copyRows(ctx: Ctx, request: CopyRowsRequest): CopiedRows {
-  const data = ctx.serializeData?.() ?? loadSerializeData(ctx.db)
   const copied = request.rows.map(row => copiedRoot(ctx, row, false)).filter((r): r is CopiedRoot => r !== null)
-  return flavours(ctx, data, copied, request.mode)
+  return flavours(ctx, copied, request.mode)
 }
 
 /**
  * Duplicate's text for one run of sibling rows: the rows in full, a clone row
  * included, since a node sits under a parent once.
  */
-export function duplicateText(ctx: Ctx, data: SerializeData, rows: ClipboardSourceRow[]): RowsClipboardPayload {
+export function duplicateText(ctx: Ctx, rows: ClipboardSourceRow[]): RowsClipboardPayload {
   const copied = rows.map(row => copiedRoot(ctx, row, true)).filter((r): r is CopiedRoot => r !== null)
-  return flavours(ctx, data, copied, 'copy').payload
+  return flavours(ctx, copied, 'copy').payload
 }
 
 /** What a selected row copies as, or null for a row that doesn't copy. */
@@ -91,10 +90,16 @@ function copiedRoot(ctx: Ctx, row: ClipboardSourceRow, whole: boolean): CopiedRo
   return { kind: 'subtree', root: { blockId: row.blockId, parentId: p.parent_id, asLink }, placementId: row.placementId }
 }
 
-function flavours(ctx: Ctx, data: SerializeData, copied: CopiedRoot[], mode: 'copy' | 'cut'): CopiedRows {
+function flavours(ctx: Ctx, copied: CopiedRoot[], mode: 'copy' | 'cut'): CopiedRows {
   const { db } = ctx
   const elsewhere = livesElsewhere(db)
   const childAsLink = (blockId: string, parentId: string) => elsewhere(blockId, parentId)
+  // The copied rows alone, read from the index (EA12b).
+  const data = SerializeModel.loadRows(
+    db,
+    copied.map(c => (c.kind === 'day' ? { id: c.dayId, whole: true } : { id: c.root.blockId, whole: !c.root.asLink })),
+    childAsLink,
+  ).data
   const placementOf = db.prepare('SELECT id FROM placements WHERE block_id = ? AND parent_id = ?').pluck()
 
   const org: string[] = []

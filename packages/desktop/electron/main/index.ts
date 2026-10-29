@@ -21,12 +21,14 @@ import {
   type LeftOutListener,
   type ReloadListener,
   type StartSearchRuns,
+  type StartSnapshots,
   type StartSemanticIndex,
   type WorkspaceSession,
 } from './workspace-session.js'
 import { APP_MODEL } from '@aleph/embeddings'
 import { startSemanticIndex } from './services/semantic-search.js'
 import { startSearchRuns } from './services/search-runs.js'
+import { startSnapshotThread } from './org-sync/snapshot-builds.js'
 import { startRebuildWorker } from './rebuild-behind.js'
 import { DEFAULT_WINDOW_SIZE, placeOnDisplays, readWindowState, writeWindowState } from './window-state.js'
 import { preferenceStore, type PreferenceStore } from './preferences.js'
@@ -311,6 +313,9 @@ function bootstrap(): void {
     startSearchRuns({ workerPath: path.join(__dirname, 'search-worker.js'), indexPath })
   // And the rebuild behind the window (EA11).
   const startRebuild = startRebuildWorker(path.join(__dirname, 'rebuild-worker.js'))
+  // And the phone's snapshot (EA12b).
+  const startSnapshots: StartSnapshots = (indexPath, folder, db) =>
+    startSnapshotThread({ workerPath: path.join(__dirname, 'snapshot-worker.js'), indexPath, folder, db })
   const current = createWorkspaceSession(
     appDataDir,
     buildStamp(),
@@ -321,6 +326,7 @@ function bootstrap(): void {
     startSearch,
     startRebuild,
     tellWindowsLeftOut,
+    startSnapshots,
   )
   session = current
 

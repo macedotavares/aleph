@@ -7,7 +7,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import type { BlockWithPlacement, GraphSnapshot, SnapshotNode } from '@aleph/shared'
 import { blobId, folderHash, markIndexDirty, readOrgFileState } from '../org-file-state.js'
@@ -36,15 +36,16 @@ import { createWorkspaceSession, type WorkspaceSession } from '../workspace-sess
 import { loadWorkspace } from './load.js'
 import { OrgWriter } from './org-writer.js'
 import { loadSerializeData } from './serialize-data.js'
-import { buildSnapshot, searchResults, SnapshotWriter, withResults } from './snapshot.js'
-import { joinFolder } from '@aleph/org'
-import { saveFolder, writeFolderText } from './test-support.js'
+import { buildSnapshot, searchNodesOf, searchResults, SnapshotWriter, withResults } from './snapshot.js'
+import { snapshotsHere, startSnapshotThread } from './snapshot-builds.js'
+import { DB_FILENAME } from '../db/index.js'
+import { readFolderText, saveFolder, writeFolderText } from './test-support.js'
 
 /** The hash of the folder's files as they stand: what the index records of them. */
 const folderHashOf = (folder: string) =>
   folderHash(new Map([...readOrgTexts(folder, listOrgFiles(folder).keys())].map(([path, text]) => [path, { blob: blobId(text) }])))
 import { renderTrash } from './trash-render.js'
-import { unwrittenBeside, writeTrashFile } from '../workspace-trash.js'
+import { writeTrashFile } from '../workspace-trash.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
 
@@ -110,7 +111,7 @@ function openIndex(dir: string, folder: string): Database {
 async function snapshotOf(ctx: Ctx, data = loadSerializeData(ctx.db)): Promise<GraphSnapshot> {
   const snapshot = buildSnapshot(ctx, data)
   if (snapshot === null) throw new Error('the index holds no record of the file')
-  const results = await searchResults(ctx, snapshot)
+  const results = await searchResults(ctx, searchNodesOf(snapshot))
   return withResults(snapshot, results!, snapshot.orgSha256)
 }
 
@@ -243,14 +244,14 @@ describe('the snapshot is the one a fresh load of the file builds', () => {
 
       // Saved as the session saves it (`workspace-session.ts`): the trash file first.
       const out = writer.render()
-      const trash = renderTrash(db, out.written)
-      writeTrashFile(db, root, trash)
-      saveFolder(db, root, join(root, 'live'), { ...out, unwritten: unwrittenBeside(db, out.unwritten, trash) })
-      const live = await snapshotOf(ctx, writer.currentData())
+      writeTrashFile(db, root, renderTrash(db, out.carries))
+      saveFolder(db, root, join(root, 'live'), out)
+      const saved = readFolderText(root)
+      const live = await snapshotOf(ctx)
 
       fresh = openIndex(join(root, 'fresh'), root)
       const rebuilt = await snapshotOf({ db: fresh, requestOrgSync: () => {} })
-      expectSame(live, rebuilt, joinFolder(out.files).text)
+      expectSame(live, rebuilt, saved)
       // The fixture the phone's tests decode (packages/mobile, ContractTests.swift):
       // written again with `ALEPH_WRITE_FIXTURES=1` when the contract changes.
       if (process.env['ALEPH_WRITE_FIXTURES'] === '1') {
@@ -364,7 +365,7 @@ describe('the snapshot’s cadence', () => {
   const file = () => join(root, '.aleph', 'snapshot.json')
   const written = (): GraphSnapshot | null => (existsSync(file()) ? (JSON.parse(readFileSync(file(), 'utf8')) as GraphSnapshot) : null)
   const snapshots = () =>
-    new SnapshotWriter({ folder: root, ctx: () => (open ? ctx : null), data: () => writer.currentData(), pending: () => pending })
+    new SnapshotWriter({ folder: root, ctx: () => (open ? ctx : null), builds: () => snapshotsHere(root, () => (open ? db : null)), pending: () => pending })
   /** An edit, saved as the session saves it. */
   const edit = (text: string) => {
     updateBlock(ctx, STEP, text, null)
@@ -713,5 +714,42 @@ describe('a session’s snapshot', () => {
     expect(quit.resultsSha256).toBe(quit.orgSha256)
     expect(quit.orgSha256).toBe(folderHashOf(folder))
     expect(s.getCtx()).toBeNull()
+  })
+})
+
+describe('the snapshot’s thread (EA12b)', () => {
+  it('builds and writes what the main process does, and builds nothing over a write the files lack', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'aleph-snapshot-thread-'))
+    const db = openIndex(join(root, 'index'), (writeFolderText(join(root, 'w'), WITH_SEARCH), join(root, 'w')))
+    // The thread's TypeScript runs through tsx, by a shim that registers it.
+    process.env['ALEPH_TSX_WORKER_ENTRY'] = resolve(import.meta.dirname, '../snapshot-worker.ts')
+    const thread = startSnapshotThread({
+      workerPath: resolve(import.meta.dirname, '../../../test-support/tsx-worker.mjs'),
+      indexPath: join(root, 'index', DB_FILENAME),
+      folder: join(root, 'w'),
+      db: () => db,
+    })
+    const ctx: Ctx = { db, requestOrgSync: () => {} }
+    const file = join(root, 'w', '.aleph', 'snapshot.json')
+    const read = () => ({ ...(JSON.parse(readFileSync(file, 'utf8')) as GraphSnapshot), writtenAt: 0 })
+    try {
+      const built = (await thread.build())!
+      const here = snapshotsHere(join(root, 'w'), () => db)
+      expect(await here.build()).toEqual(built)
+      expect(built.searchNodes).toEqual([SEARCH])
+      const results = (await searchResults(ctx, built.searchNodes))!
+      await here.write(results, built.orgSha256)
+      const fromHere = read()
+      await thread.write(results, built.orgSha256)
+      expect(read()).toEqual(fromHere)
+      expect(fromHere.nodes[SEARCH]!.results).toEqual([WRITE])
+      // A write the files lack waits for its save's snapshot.
+      markIndexDirty(db)
+      expect(await thread.build()).toBeNull()
+    } finally {
+      thread.stop()
+      db.close()
+      rmSync(root, { recursive: true, force: true })
+    }
   })
 })

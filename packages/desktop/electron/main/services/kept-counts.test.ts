@@ -44,7 +44,7 @@ function session(): Ctx {
   writer.render()
   const trashHeld = new TrashHeldWatch(db)
   trashHeld.install()
-  return { db, requestOrgSync: () => trashHeld.settle(), serializeData: () => writer.currentData() }
+  return { db, requestOrgSync: () => trashHeld.settle() }
 }
 
 /** Each tag's live, placed carriers, through its lineage, counted from the tables. */

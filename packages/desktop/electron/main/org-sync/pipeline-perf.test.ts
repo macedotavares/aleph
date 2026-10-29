@@ -295,7 +295,8 @@ describe.skipIf(!process.env['ALEPH_PERF'])('the pipeline is fast enough (pnpm t
       mkdirSync(folder)
       const result = withDb((db) => {
         loadWorkspace(db, taggedOrg(SCALE))
-        const writer = new OrgWriter(db)
+        // The first save renders the folder whole, as after a rebuild.
+        const writer = new OrgWriter(db, 'the first save')
         writer.install()
         const save = () => {
           const out = writer.render()

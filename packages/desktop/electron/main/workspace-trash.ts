@@ -16,9 +16,9 @@
 
 import type { Database } from 'better-sqlite3'
 import { TAGS_BLOCK_ID, parse } from '@aleph/org'
-import { hashText } from './org-file-state.js'
-import { renderTrash, type RenderedTrash } from './org-sync/trash-render.js'
-import type { Touched } from './org-sync/org-writer.js'
+import { hashText, holdsRows, isAnchor, leftOut, type Unwritten } from './org-file-state.js'
+import { renderTrash, type Carried, type RenderedTrash } from './org-sync/trash-render.js'
+import type { RenderedOrg, Touched } from './org-sync/org-writer.js'
 import { forgetFile, readRecords, readText, recordFile, writeCopyText, type FileRecord, type FoundText } from './workspace-files.js'
 
 export const TRASH_FILE = 'trash.org'
@@ -104,6 +104,63 @@ export function unwrittenBeside(db: Database, leftOut: readonly string[], trash:
 }
 
 /**
+ * `unwrittenBeside`'s answer for the blocks in `asked` alone, the ones a
+ * save's writes may have moved in or out of the files (EA12b): each block
+ * the index holds that the files leave out, holding rows, and the trash file
+ * doesn't hold, and each trash row the trash file leaves out.
+ */
+export function unwrittenAmong(db: Database, asked: readonly string[], carries: Carried, trash: RenderedTrash): string[] {
+  if (asked.length === 0) return []
+  const json = JSON.stringify(asked)
+  const live = new Set(db.prepare('SELECT id FROM blocks WHERE id IN (SELECT value FROM json_each(?))').pluck().all(json) as string[])
+  const trashed = new Set(db.prepare('SELECT block_id FROM trash WHERE block_id IN (SELECT value FROM json_each(?))').pluck().all(json) as string[])
+  const holds = holdsRows(db)
+  return asked.filter(id => {
+    if (trash.held.has(id)) return false
+    // A trash row the trash file leaves out, a block of its own or not.
+    if (trashed.has(id)) return true
+    return live.has(id) && !isAnchor(id) && !carries.has(id) && holds(id)
+  })
+}
+
+/**
+ * What the files leave out after a render (`org_unwritten`): every block
+ * after a whole one; after one by file (EA12b), the blocks its writes may
+ * have moved, and every block of the trash file when it rendered again
+ * (`before`, the trash file the last save rendered).
+ */
+export function unwrittenAfter(
+  db: Database,
+  out: Pick<RenderedOrg, 'asked' | 'moved' | 'carries'>,
+  trash: RenderedTrash,
+  before: RenderedTrash | null,
+): Unwritten {
+  if (out.asked === null) return { all: unwrittenBeside(db, leftOut(db, out.carries), trash) }
+  // What the files left out before, which a block placed again brings back;
+  // and what lies under a block the files no longer carry, which goes with it.
+  const asked = new Set([...out.asked, ...(db.prepare('SELECT block_id FROM org_unwritten').pluck().all() as string[])])
+  const gone = out.moved.filter(id => !out.carries.has(id))
+  if (gone.length > 0) {
+    for (const id of db
+      .prepare(
+        'WITH RECURSIVE under(id) AS (SELECT block_id FROM placements WHERE parent_id IN (SELECT value FROM json_each(?)) ' +
+          'UNION SELECT p.block_id FROM placements p JOIN under ON p.parent_id = under.id) SELECT id FROM under',
+      )
+      .pluck()
+      .all(JSON.stringify(gone)) as string[]) {
+      asked.add(id)
+    }
+  }
+  if (trash !== before) {
+    for (const id of db.prepare('SELECT block_id FROM trash').pluck().all() as string[]) asked.add(id)
+    for (const id of trash.held) asked.add(id)
+    for (const id of before?.held ?? []) asked.add(id)
+  }
+  const ids = [...asked]
+  return { asked: ids, left: unwrittenAmong(db, ids, out.carries, trash) }
+}
+
+/**
  * The trash file beside a session's index. A save renders it again when the
  * writes since the last touched what it reads, a block in or out of the
  * trash, a definition or a tag, and writes it, before the org file, when its
@@ -119,13 +176,13 @@ export class TrashFile {
   ) {}
 
   /** The trash beside an org file carrying `written`, after writes that touched `touched`. */
-  render(written: ReadonlySet<string>, touched: Touched): RenderedTrash {
+  render(written: Carried, touched: Touched): RenderedTrash {
     if (this.last === null || this.reaches(this.last, touched)) this.last = renderTrash(this.db, written)
     return this.last
   }
 
   /** The idle check's: rendered afresh, and written when the file lags it. */
-  check(written: ReadonlySet<string>): RenderedTrash {
+  check(written: Carried): RenderedTrash {
     const fresh = renderTrash(this.db, written)
     if (this.last !== null && this.last.text !== fresh.text) {
       console.error('[workspace] the trash file lagged the index: a write it should have heard; written again')

@@ -738,7 +738,8 @@ describe('a gesture made at the key', () => {
     expect(viewMoves).toBeGreaterThan(5)
     expect(pasted).toBeGreaterThan(20)
     expect(duplicated).toBeGreaterThan(10)
-  }, 120_000)
+  // About 40 s alone; beside the writer's walk in the full suite, three times that.
+  }, 300_000)
 
   it('refuses an edit whose row moved since it was made, writing nothing', () => {
     const ctx = ctxOf()

@@ -24,10 +24,11 @@ import type { WorkspaceReload, WorkspaceStatus } from '@aleph/shared'
 import { DB_FILENAME, openDatabase, removeIndex } from './db/index.js'
 import { loadBroadcast, loadFiles } from './org-sync/load-files.js'
 import { reloadByFiles, reloadByHeading, type Reloaded, type WorkspaceTexts } from './org-sync/reload.js'
-import { OrgWriter } from './org-sync/org-writer.js'
+import { OrgWriter, type RenderedOrg } from './org-sync/org-writer.js'
 import { SnapshotWriter } from './org-sync/snapshot.js'
 import { renderFolder, renderWorkspace } from './org-sync/sync.js'
-import { renderFiles } from './org-sync/file-scope.js'
+import { snapshotsHere, type SnapshotBuilds } from './org-sync/snapshot-builds.js'
+import { FilesCarry, renderFiles } from './org-sync/file-scope.js'
 import type { Ctx } from './services/context.js'
 import type { SemanticIndex } from './services/semantic-search.js'
 import { notifyGraphChanged, sendEverything, sendMeaning, sendSearchResults, setChangeSource } from './ipc/graph-changed.js'
@@ -48,6 +49,7 @@ import {
   readOrgFileState,
   recordFound,
   recordOrgFiles,
+  type Unwritten,
 } from './org-file-state.js'
 import {
   LastWritten,
@@ -65,9 +67,9 @@ import {
 } from './workspace-folder.js'
 import { workspaceIndexDir, workspaceKey } from './workspace-index.js'
 import { WorkspaceCopies } from './workspace-files.js'
-import { TrashFile, readTrashFile, trashFileStands, trashRecord, trashToLoad, unwrittenBeside } from './workspace-trash.js'
+import { TrashFile, readTrashFile, trashFileStands, trashRecord, trashToLoad, unwrittenAfter, unwrittenBeside } from './workspace-trash.js'
 import { TrashHeldWatch } from './services/trash-held.js'
-import { renderTrash, type RenderedTrash } from './org-sync/trash-render.js'
+import { renderTrash, type Carried, type RenderedTrash } from './org-sync/trash-render.js'
 import { settleAllLabels } from './services/labels.js'
 import { openActivityLog, type ActivityLog } from './services/activity-log.js'
 import type { PreferenceStore } from './preferences.js'
@@ -118,6 +120,9 @@ export type StartSemanticIndex = (files: {
  * which knows where the thread's code is.
  */
 export type StartSearchRuns = (indexPath: string) => SearchRuns | null
+
+/** The snapshot's thread (EA12b), for the index at `indexPath` and the workspace at `folder`. */
+export type StartSnapshots = (indexPath: string, folder: string, db: () => Database | null) => SnapshotBuilds
 
 /** After the last event for the file, how long the watcher waits for quiet (LR1). */
 const WATCH_SETTLE_MS = 300
@@ -202,6 +207,8 @@ interface OpenWorkspace {
   semantic: SemanticIndex | null
   /** The thread that runs search queries whole (EA8). */
   searchRuns: SearchRuns | null
+  /** The thread the phone's snapshot is built on (EA12b). */
+  snapshotBuilds: SnapshotBuilds
   history: WorkspaceHistory | null
   /** Where the windows' check writes what they showed wrongly; null with no check. */
   windowMisses: string | null
@@ -232,6 +239,8 @@ export function createWorkspaceSession(
   startRebuild?: StartRebuild,
   /** Hears the files the load leaves out; the app tells the windows. */
   onLeftOut: LeftOutListener = () => false,
+  /** The snapshot's thread; without it the main process builds the snapshot (tests). */
+  startSnapshots?: StartSnapshots,
 ): WorkspaceSession {
   let status: WorkspaceStatus = { path: null, dir: null, status: 'not_configured' }
   let current: OpenWorkspace | null = null
@@ -332,16 +341,10 @@ export function createWorkspaceSession(
      * build's, or another until the rebuild behind the window swaps (EA11).
      */
     let indexLoad = opened.builtBy ?? LOAD_STAMP
-    /**
-     * Each file's text as the last save rendered it, which the next save
-     * compares with to write only the files that changed; null until the
-     * session's first save, which compares with the blobs the index recorded.
-     */
-    let lastRendered: Map<string, string> | null = null
     /** The files the saves and reloads wrote since the idle check last ran: the ones it renders (EA12a). */
     let savedSince = new Set<string>()
-    /** Every block the files carried at the last save: what the trash file's places are read against. */
-    let carried: ReadonlySet<string> | null = null
+    /** The trash file as the last save rendered it: a new render asks again about every block it holds (EA12b). */
+    let lastTrash: RenderedTrash | null = null
     // What the open wrote (a rebuild's rewrite, a recovery) is a version
     // of its own, after the files as found.
     history?.catchUp(recordedBlobs(db), paths => last.readAll(paths))
@@ -369,6 +372,9 @@ export function createWorkspaceSession(
       }) ?? null
     // And the thread a search query runs whole on (EA8).
     const searchRuns = startSearchRuns?.(join(dir, DB_FILENAME)) ?? null
+    // And the thread the phone's snapshot is built on (EA12b).
+    const liveDb = () => (stopped || !db.open ? null : db)
+    const snapshotBuilds = startSnapshots?.(join(dir, DB_FILENAME), folder, liveDb) ?? snapshotsHere(folder, liveDb)
     // The activity log, in a file of its own beside them.
     let activity: ActivityLog | null = null
     if (preferences !== undefined) {
@@ -459,7 +465,7 @@ export function createWorkspaceSession(
     const snapshots = new SnapshotWriter({
       folder,
       ctx: () => (stopped || !db.open ? null : (current?.ctx ?? null)),
-      data: () => writer.currentData(),
+      builds: () => snapshotBuilds,
       pending: () => dirty || timer !== null,
     })
     // Every save checks every one; the e2e harness sets it.
@@ -502,13 +508,12 @@ export function createWorkspaceSession(
     // render, so no write from the window lands between the two. The trash
     // file goes first: a crash between the two leaves no trashed row out of
     // both (EA4). Only the files whose text changed are written (EA12a).
-    const commit = (changes: FolderChanges, written: Set<string>, trash: RenderedTrash, unwritten: readonly string[], by: HistoryWriter = 'aleph') => {
+    const commit = (changes: FolderChanges, trash: RenderedTrash, unwritten: Unwritten, by: HistoryWriter = 'aleph') => {
       trashFile.write(trash)
       const { wrote, gone } = writeOrgFiles(folder, staging, changes)
-      recordOrgFiles(db, wrote, gone, written, indexLoad, Date.now(), unwritten)
+      recordOrgFiles(db, wrote, gone, unwritten, indexLoad, Date.now())
       last.write(changes)
       for (const path of changes.keys()) savedSince.add(path)
-      carried = written
       // The phone's captures the files now hold leave their files, and not before (M2).
       captures.written()
       dirty = false
@@ -531,19 +536,20 @@ export function createWorkspaceSession(
 
     /**
      * What a render changed in the folder: each file whose text differs from
-     * what the last save rendered (or, before the session's first, from the
-     * blob the index recorded), and each file the render no longer writes.
+     * the blob the index recorded, and each file it no longer writes; after
+     * a render of the whole folder, each recorded file it left out too.
      */
-    const changesFrom = (files: ReadonlyMap<string, string>): Map<string, string | null> => {
+    const changesFrom = (files: ReadonlyMap<string, string | null>, whole: boolean): Map<string, string | null> => {
       const changes = new Map<string, string | null>()
-      const records = lastRendered === null ? readOrgFileRecords(db) : null
+      const records = readOrgFileRecords(db)
       for (const [path, text] of files) {
-        const was = lastRendered?.get(path)
-        if (was !== undefined ? was !== text : records?.get(path)?.blob !== blobId(text)) changes.set(path, text)
+        const record = records.get(path)
+        if (text === null ? record !== undefined : record?.blob !== blobId(text)) changes.set(path, text)
       }
-      for (const path of lastRendered?.keys() ?? records!.keys()) if (!files.has(path)) changes.set(path, null)
+      if (whole) for (const path of records.keys()) if (!files.has(path)) changes.set(path, null)
       return changes
     }
+
 
     // Leaving a row cuts a version (your answer, 2026-10-18): its edit is in
     // the index already, the window sends its last save first. A save still
@@ -575,44 +581,48 @@ export function createWorkspaceSession(
     /** Render what changed and write it; `by` names its version's writer. */
     const save = (by: HistoryWriter = 'aleph') => {
       const start = performance.now()
-      let out
+      let out: RenderedOrg
       try {
         out = writer.render()
       } catch (err) {
         writer.reset('a render failed')
         throw err
       }
-      let { files, written } = out
-      let unwritten: readonly string[] = out.unwritten
-      let touched = out.touched
+      let changes = changesFrom(out.files, out.whole)
       if (verifyEverySave) {
+        // Every file as the save leaves the folder, against a full render.
         const full = renderFolder(db)
-        const apart = [...new Set([...files.keys(), ...full.files.keys()])].filter(path => files.get(path) !== full.files.get(path))
+        const records = readOrgFileRecords(db)
+        const blob = (path: string) => {
+          if (!changes.has(path)) return records.get(path)?.blob ?? null
+          const text = changes.get(path)!
+          return text === null ? null : blobId(text)
+        }
+        const apart = [...new Set([...records.keys(), ...changes.keys(), ...full.files.keys()])].filter(path => {
+          const text = full.files.get(path)
+          return blob(path) !== (text === undefined ? null : blobId(text))
+        })
         if (apart.length > 0) {
-          for (const path of apart) divergence(path, files.get(path) ?? '', full.files.get(path) ?? '')
-          files = full.files
-          written = full.written
-          unwritten = leftOut(db, written)
-          touched = { ...touched, globals: true }
+          for (const path of apart) divergence(path, (changes.has(path) ? changes.get(path) : last.read(path)) ?? '', full.files.get(path) ?? '')
+          out = { ...out, files: full.files, whole: true, carries: full.written, asked: null, touched: { ...out.touched, globals: true } }
+          changes = changesFrom(out.files, true)
         }
       }
-      // The trash file beside it, and what neither holds (EA4).
-      const trash = trashFile.render(written, touched)
-      unwritten = unwrittenBeside(db, unwritten, trash)
+      // The trash file beside them, and what neither holds (EA4).
+      const trash = trashFile.render(out.carries, out.touched)
+      const unwritten = unwrittenAfter(db, out, trash, lastTrash)
+      lastTrash = trash
       const how =
         out.full === null
-          ? `${out.read} blocks and ${out.lists} child lists read, ${out.rendered} placements rendered`
+          ? `${out.read} blocks and ${out.lists} child lists named, ${out.rendered} ${out.rendered === 1 ? 'file' : 'files'} rendered`
           : `everything rendered: ${out.full}`
-      const changes = changesFrom(files)
-      lastRendered = files
       if (changes.size === 0) {
         // The texts the files hold already: nothing is written, and no
         // version, snapshot or semantic pass follows (E5,
         // docs/efficiency-audit.md). The index is recorded as matching the
         // files, and the trash file follows the index.
         trashFile.write(trash)
-        recordOrgFiles(db, new Map(), [], written, indexLoad, Date.now(), unwritten)
-        carried = written
+        recordOrgFiles(db, new Map(), [], unwritten, indexLoad, Date.now())
         captures.written()
         dirty = false
         if (history !== null && by !== 'phone' && (cutAtSave || history.pendingFor() >= HISTORY_MAX_WAIT_MS)) history.commitPending()
@@ -621,10 +631,9 @@ export function createWorkspaceSession(
         return
       }
       try {
-        commit(changes, written, trash, unwritten, by)
+        commit(changes, trash, unwritten, by)
       } catch (err) {
         writer.reset('a write failed')
-        lastRendered = null
         throw err
       }
       console.log(`[org] saved ${changes.size} ${changes.size === 1 ? 'file' : 'files'} in ${Math.round(performance.now() - start)} ms (${how})`)
@@ -640,10 +649,10 @@ export function createWorkspaceSession(
     const checkSaved = () => {
       const paths = [...savedSince]
       savedSince = new Set()
-      if (carried !== null) trashFile.check(carried)
-      if (paths.length === 0) return
-      const alone = renderFiles(db, paths)
+      const alone = paths.length === 0 ? new Map<string, string | null>() : renderFiles(db, paths)
       if (alone === null) return checkFull()
+      lastTrash = trashFile.check(new FilesCarry(db, alone))
+      if (paths.length === 0) return
       const records = readOrgFileRecords(db)
       const apart = paths.filter(path => {
         const text = alone.get(path) ?? null
@@ -657,14 +666,14 @@ export function createWorkspaceSession(
     const checkFull = () => {
       const full = renderFolder(db)
       const trash = trashFile.check(full.written)
+      lastTrash = trash
       const records = readOrgFileRecords(db)
       const changes = new Map<string, string | null>()
       for (const [path, text] of full.files) if (records.get(path)?.blob !== blobId(text)) changes.set(path, text)
       for (const path of records.keys()) if (!full.files.has(path)) changes.set(path, null)
       if (changes.size === 0) return
       for (const [path, text] of changes) divergence(path, last.read(path) ?? '', text ?? '')
-      commit(changes, full.written, trash, unwrittenBeside(db, leftOut(db, full.written), trash))
-      lastRendered = full.files
+      commit(changes, trash, { all: unwrittenBeside(db, leftOut(db, full.written), trash) })
       // Written whole just now: nothing is left to check.
       savedSince = new Set()
     }
@@ -726,12 +735,16 @@ export function createWorkspaceSession(
       const start = performance.now()
       const pending = dirty || timer !== null
       const records = readOrgFileRecords(db)
-      // What Aleph holds unsaved, as the writer renders it: the merge's
-      // `ours`, read from the writer's model, so its save still hears the
-      // writes. Every block the files carry, for the trash file's places.
-      const ours = pending ? writer.render(true) : null
-      const carriedNow = () => ours?.written ?? carried ?? writer.render(true).written
-      const trash = trashForReload(ours?.written ?? null, carriedNow)
+      // What Aleph holds unsaved, the merge's `ours`: each file the reload
+      // reads, rendered alone from the index (EA12b), which the reload rolls
+      // back to before each read; the save after it still hears the writes.
+      // Whether the files carry a block, for the trash file's places.
+      const carries = new FilesCarry(db, new Map())
+      const ours = (paths: ReadonlySet<string>): Map<string, string> => {
+        const alone = renderFiles(db, paths) ?? new Map([...renderFolder(db).files].filter(([path]) => paths.has(path)))
+        return new Map([...alone].filter((e): e is [string, string] => e[1] !== null))
+      }
+      const trash = trashForReload(pending ? carries : null, () => carries)
       if (history !== null) {
         // Aleph's last save first, then the files as found.
         history.commitPending()
@@ -752,15 +765,15 @@ export function createWorkspaceSession(
             texts: paths => {
               const base = last.readAll([...paths].filter(path => records.has(path)))
               const theirs = withChanges(base, new Map([...changed].filter(([path]) => paths.has(path))))
-              if (ours === null) return { before: joinFolder(base).text, after: joinFolder(theirs).text, conflicts: 0 }
-              const held = joinFolder(new Map([...ours.files].filter(([path]) => paths.has(path)))).text
+              if (!pending) return { before: joinFolder(base).text, after: joinFolder(theirs).text, conflicts: 0 }
+              const held = joinFolder(ours(paths)).text
               const merged = mergeOrg(joinFolder(base).text, held, joinFolder(theirs).text, {
                 newId: randomUUID,
                 conflictNote: conflictNote(new Date()),
               })
               return { before: held, after: merged.text, conflicts: merged.conflicts.length }
             },
-            trash: { before: ours === null ? heldTrash(carriedNow) : renderTrash(db, ours.written).text, after: trash },
+            trash: { before: pending ? renderTrash(db, carries).text : heldTrash(() => carries), after: trash },
           },
           { syncTagTemplate: loadBroadcast },
         )
@@ -779,7 +792,6 @@ export function createWorkspaceSession(
         last.write(changed)
         // The idle check renders them as the index now holds them.
         for (const path of changed.keys()) savedSince.add(path)
-        lastRendered = null
         trashHeld.settle()
         save()
         history?.commitPending()
@@ -806,8 +818,8 @@ export function createWorkspaceSession(
       const theirs = withChanges(base, changed)
       const baseText = joinFolder(base).text
       let content = joinFolder(theirs).text
-      if (ours !== null) {
-        const merged = mergeOrg(baseText, joinFolder(ours.files).text, content, { newId: randomUUID, conflictNote: conflictNote(new Date()) })
+      if (pending) {
+        const merged = mergeOrg(baseText, joinFolder(renderFolder(db).files).text, content, { newId: randomUUID, conflictNote: conflictNote(new Date()) })
         content = merged.text
         conflicts = merged.conflicts.length
       }
@@ -837,11 +849,11 @@ export function createWorkspaceSession(
       indexLoad = LOAD_STAMP
       dirty = false
       cutAtSave = false
-      lastRendered = null
       // What the load wrote back: the merge, the ids it gave new headings.
       history?.catchUp(recordedBlobs(db), paths => last.readAll(paths))
       semantic?.reopened()
       searchRuns?.reopened()
+      snapshotBuilds.reopened()
       startWatching()
       armMidnight()
       scheduleIdleCheck()
@@ -862,7 +874,7 @@ export function createWorkspaceSession(
      * on its way (`ours`, what its full render wrote), joined to another
      * writer's file; otherwise the folder's, joined so.
      */
-    const trashForReload = (ours: ReadonlySet<string> | null, written: () => ReadonlySet<string> = () => renderFolder(db).written): string => {
+    const trashForReload = (ours: Carried | null, written: () => Carried = () => new FilesCarry(db, new Map())): string => {
       const found = readTrashFile(folder)
       const record = trashRecord(db)
       const own = () => renderTrash(db, ours ?? written())
@@ -884,7 +896,8 @@ export function createWorkspaceSession(
     /** Take `next` as the index: the session's triggers, keepers and copies on it. */
     const takeIndex = (next: Database) => {
       db = next
-      writer = new OrgWriter(db)
+      // Built again: the first save renders the folder whole.
+      writer = new OrgWriter(db, 'the index was built again')
       writer.install()
       changes = new ChangeSets(db, changesLog)
       changes.install()
@@ -984,6 +997,7 @@ export function createWorkspaceSession(
       history?.commitPending()
       semantic?.reopened()
       searchRuns?.reopened()
+      snapshotBuilds.reopened()
       startWatching()
       armMidnight()
       scheduleIdleCheck()
@@ -999,7 +1013,7 @@ export function createWorkspaceSession(
      * The trash file's text the index holds: the folder's, when it is the one
      * this Mac last wrote, or a render of the index's.
      */
-    const heldTrash = (written: () => ReadonlySet<string> = () => renderFolder(db).written): string => {
+    const heldTrash = (written: () => Carried = () => new FilesCarry(db, new Map())): string => {
       const found = readTrashFile(folder)
       if (found.kind === 'text' && trashFileStands(trashRecord(db), found)) return found.text
       return renderTrash(db, written()).text
@@ -1256,7 +1270,6 @@ export function createWorkspaceSession(
         ...(semantic === null ? {} : { semantic }),
         searches,
         lists,
-        serializeData: () => writer.currentData(),
         workspace: workspaceKey(folder),
         indexDir: dir,
         ...(activity === null ? {} : { activity }),
@@ -1275,6 +1288,7 @@ export function createWorkspaceSession(
       snapshots,
       semantic,
       searchRuns,
+      snapshotBuilds,
       history,
       windowMisses: verifying ? join(dir, 'window-change-misses.log') : null,
     }
@@ -1320,7 +1334,7 @@ export function createWorkspaceSession(
   function close(): void {
     if (current === null) return
     flush()
-    const { ctx, release, semantic, searchRuns, history } = current
+    const { ctx, release, semantic, searchRuns, snapshotBuilds, history } = current
     const writer = current.writer()
     const changes = current.changes()
     const copies = current.copies()
@@ -1338,6 +1352,7 @@ export function createWorkspaceSession(
     history?.close()
     semantic?.stop()
     searchRuns?.stop()
+    snapshotBuilds.stop()
     ctx.activity?.close()
     try {
       // The folder's copies, last, while the index is still open.

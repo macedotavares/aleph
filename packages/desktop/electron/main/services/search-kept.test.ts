@@ -137,7 +137,7 @@ function session(): {
   const searches = new SearchKeeper({ margin: 2, movedRows: 3 })
   let pools = passOver(db)
   const semantic = { pool: async (text: string, limit: number) => (pools.get(text) ?? []).slice(0, limit) } as unknown as NonNullable<Ctx['semantic']>
-  const whole: Ctx = { db, requestOrgSync: () => trashHeld.settle(), serializeData: () => writer.currentData(), semantic }
+  const whole: Ctx = { db, requestOrgSync: () => trashHeld.settle(), semantic }
   const ctx: Ctx = { ...whole, searches }
   // A semantic pass: the pools as the index stands now, and the nodes whose
   // texts it names, which the session sends as a change set of their own.

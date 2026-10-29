@@ -52,7 +52,6 @@ import {
 } from '@aleph/org'
 import type { Database } from 'better-sqlite3'
 import { statement } from '../db/statements.js'
-import { loadSerializeData } from '../org-sync/serialize-data.js'
 import { addTag, resolveTagForTemplateBlock, syncTagTemplate } from './blocks.js'
 import { blockLabel } from './code-blocks.js'
 import { canonicalizeContentLinks } from './canonical.js'
@@ -119,12 +118,11 @@ export function pasteRows(ctx: Ctx, request: PasteRowsRequest): PastedRows {
 
 /**
  * Copies of the rows, each run of siblings' right after the run, in one
- * transaction. The text is written before the transaction opens: the
- * writer's model must not read rows a rollback would take back.
+ * transaction. The text is written before the transaction opens, from the
+ * rows as they stand.
  */
 export function duplicateRows(ctx: Ctx, request: DuplicateRowsRequest): PastedRows {
   const { db } = ctx
-  const data = ctx.serializeData?.() ?? loadSerializeData(db)
   const parentOf = statement(db, 'SELECT parent_id FROM placements WHERE id = ?', { pluck: true })
   const runs: Array<{ last: string; rows: DuplicateRowsRequest['rows'] }> = []
   let runParent: string | null | undefined
@@ -141,7 +139,7 @@ export function duplicateRows(ctx: Ctx, request: DuplicateRowsRequest): PastedRo
       runParent = parent
     }
   }
-  const texts = runs.map(run => ({ last: run.last, payload: duplicateText(ctx, data, run.rows) }))
+  const texts = runs.map(run => ({ last: run.last, payload: duplicateText(ctx, run.rows) }))
   const merged = db.transaction(() => {
     const all: PastedRows = {
       rows: [],

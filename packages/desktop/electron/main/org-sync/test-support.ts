@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { joinFolder, namedByLayout, splitText } from '@aleph/org'
 import { parseOrgDate } from '@aleph/shared'
-import { readOrgFileRecords, recordOrgFiles } from '../org-file-state.js'
+import { leftOut, readOrgFileRecords, recordOrgFiles } from '../org-file-state.js'
 import { listOrgFiles, orgWriteStaging, readOrgTexts, writeOrgFiles } from '../workspace-folder.js'
 import { openDatabase } from '../db/index.js'
 import { searchBlocks } from '../services/blocks.js'
@@ -16,7 +16,9 @@ import type { Ctx } from '../services/context.js'
 import { settleCounts } from '../services/kept-counts.js'
 import { readTrashWindows } from '../services/trash-view.js'
 import { loadWorkspace } from './load.js'
-import { renderWorkspace, serializeWorkspace } from './sync.js'
+import { renderWorkspace, serializeWorkspace, type RenderedFolder } from './sync.js'
+import type { RenderedOrg } from './org-writer.js'
+import { unwrittenAfter } from '../workspace-trash.js'
 import { renderTrash } from './trash-render.js'
 
 export { withoutPropertyDrawers } from '../../../test-support/org-text.js'
@@ -50,21 +52,25 @@ export function readFolderText(folder: string): string {
 
 /**
  * A render's files saved into `folder` and recorded, as a session's save
- * does: every file written, the ones the render left out removed. `indexDir`
- * holds a save's staging.
+ * does: a whole render's every file written, the ones it left out removed;
+ * the writer's files reached by its writes (EA12b), and what they leave out
+ * asked again of the blocks it names. `indexDir` holds a save's staging.
  */
 export function saveFolder(
   db: Database,
   folder: string,
   indexDir: string,
-  out: { files: ReadonlyMap<string, string>; written: ReadonlySet<string>; unwritten?: readonly string[] },
+  out: RenderedFolder | RenderedOrg,
   loadVersion = 'b',
   now = Date.now(),
 ): void {
+  const whole = !('whole' in out) || out.whole
   const changes = new Map<string, string | null>(out.files)
-  for (const path of readOrgFileRecords(db).keys()) if (!out.files.has(path)) changes.set(path, null)
+  if (whole) for (const path of readOrgFileRecords(db).keys()) if (!out.files.has(path)) changes.set(path, null)
   const { wrote, gone } = writeOrgFiles(folder, orgWriteStaging(indexDir), changes)
-  recordOrgFiles(db, wrote, gone, out.written, loadVersion, now, out.unwritten)
+  const carries = 'written' in out ? out.written : out.carries
+  const unwritten = 'written' in out ? { all: leftOut(db, out.written) } : unwrittenAfter(db, out, renderTrash(db, carries), null)
+  recordOrgFiles(db, wrote, gone, unwritten, loadVersion, now)
 }
 
 /** Load `text` into a fresh index and write it back. */

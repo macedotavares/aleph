@@ -30,9 +30,10 @@ import {
   serializeFiles,
   yearFile,
   type FileRequest,
+  type OwnLinesCache,
 } from '@aleph/org'
 import { readMonthHeading, readYearHeading } from '@aleph/shared'
-import { SerializeModel, liveDefinitionIds } from './serialize-data.js'
+import { SerializeModel, liveDefinitionIds, type FileScope } from './serialize-data.js'
 
 const ANCHORS = new Set<string>(ANCHOR_IDS)
 const YEAR_FILE = /^calendar\/(\d{4})\.org$/u
@@ -85,10 +86,10 @@ interface Place {
  */
 class IndexWalk {
   protected readonly reachable = new Set<string>([ROOT_BLOCK_ID])
-  private readonly unreachable = new Set<string>()
-  private readonly placesOf = new Map<string, Place[]>()
-  private readonly trashed = new Set<string>()
-  private defs: Set<string> | null = null
+  protected readonly unreachable = new Set<string>()
+  protected readonly placesOf = new Map<string, Place[]>()
+  protected readonly trashed = new Set<string>()
+  protected defs: Set<string> | null = null
   private readonly childrenOf: Statement
   protected readonly rowOf: Statement
   protected readonly firstHolder: Statement
@@ -238,13 +239,34 @@ export class IndexFiles extends IndexWalk {
     if (parent === LIBRARY_BLOCK_ID) return libraryFile((this.createdOf.get(id) as number | undefined) ?? 0)
     if (parent === DAYS_BLOCK_ID) {
       const y = readYearHeading(this.content(id))
-      return y === null || this.elsewhere(id, parent) ? null : yearFile(y)
+      return y === null || !this.firstDated(id, parent, other => readYearHeading(other) === y) ? null : yearFile(y)
     }
     // A month under a year that starts its own file.
-    const y = this.reachedParents(parent).includes(DAYS_BLOCK_ID) && !this.elsewhere(parent, DAYS_BLOCK_ID) ? readYearHeading(this.content(parent)) : null
+    const year = this.reachedParents(parent).includes(DAYS_BLOCK_ID) ? readYearHeading(this.content(parent)) : null
+    const y = year !== null && this.firstDated(parent, DAYS_BLOCK_ID, other => readYearHeading(other) === year) ? year : null
     if (y === null) return null
     const m = readMonthHeading(this.content(id))
-    return m === null || m.y !== y || this.elsewhere(id, parent) ? null : monthFile(y, m.m)
+    if (m === null || m.y !== y) return null
+    return this.firstDated(id, parent, other => {
+      const read = readMonthHeading(other)
+      return read !== null && read.y === y && read.m === m.m
+    })
+      ? monthFile(y, m.m)
+      : null
+  }
+
+  /**
+   * Whether `id` is the first of `parent`'s blocks living there whose heading
+   * reads its date: the one whose file it is, as the writer's walk gives the
+   * file to the first it reaches (`writeCalendarFile`).
+   */
+  private firstDated(id: string, parent: string, same: (content: string) => boolean): boolean {
+    if (this.elsewhere(id, parent)) return false
+    for (const child of this.children(parent)) {
+      if (child === id) return true
+      if (!this.elsewhere(child, parent) && same(this.content(child))) return false
+    }
+    return false
   }
 
   private findHeading(id: string, depth: number): string | null {
@@ -271,6 +293,160 @@ export class IndexFiles extends IndexWalk {
   private readonly createdOf = this.db.prepare('SELECT created_at FROM blocks WHERE id = ?').pluck()
 }
 
+/** Own lines by placement, dropped block by block (P2's cache, kept per file since EA12b). */
+class OwnLines implements OwnLinesCache {
+  private readonly byBlock = new Map<string, Map<string, string>>()
+
+  get(blockId: string, parentId: string): string | undefined {
+    return this.byBlock.get(blockId)?.get(parentId)
+  }
+
+  set(blockId: string, parentId: string, text: string): void {
+    let lines = this.byBlock.get(blockId)
+    if (lines === undefined) {
+      lines = new Map()
+      this.byBlock.set(blockId, lines)
+    }
+    lines.set(parentId, text)
+  }
+
+  drop(blockId: string): void {
+    this.byBlock.delete(blockId)
+  }
+}
+
+/**
+ * A file the writer keeps between saves (EA12b, the last files kept, your
+ * answer of 2026-10-29): its walk with what the walk read from the index,
+ * its model, and every placement's own lines. Each save hands it what the
+ * writes named, whether or not they reached it; its next render reads again
+ * those blocks alone, walks the file again from what it holds, and renders
+ * again the lines of the blocks whose text changed.
+ */
+export class HeldFile {
+  private readonly walker: FileScopeWalk
+  private model: SerializeModel | null = null
+  private readonly lines = new OwnLines()
+  private pending = noChanges()
+  /** The file's text at its last render, or null for a file the folder doesn't hold. */
+  text: string | null = null
+
+  constructor(
+    private readonly db: Database,
+    readonly path: string,
+  ) {
+    this.walker = new FileScopeWalk(db)
+  }
+
+  /** What a save's writes named, for the next render to read again. */
+  heard(changes: WalkChanges): void {
+    joinChanges(this.pending, changes)
+  }
+
+  /** How much the writes it hasn't rendered named: past a point, a fresh read costs less. */
+  get owed(): number {
+    return this.pending.blocks.size + this.pending.unreached.size
+  }
+
+  /**
+   * The file as the index holds it now. Throws `Unscoped` for a shape the
+   * walk can't scope (`renderHeld` catches it).
+   */
+  render(): string | null {
+    const changes = this.pending
+    this.pending = noChanges()
+    this.walker.forget(changes)
+    const { requests, scope } = this.walker.walk([this.path])
+    if (requests.length === 0) {
+      this.model = null
+      return (this.text = null)
+    }
+    if (this.model === null) {
+      this.model = SerializeModel.loadFiles(this.db, scope)
+    } else {
+      for (const id of this.model.refreshFiles(this.db, scope, changes.blocks)) this.lines.drop(id)
+    }
+    return (this.text = serializeFiles(this.model.data, requests, this.lines).get(this.path) ?? null)
+  }
+}
+
+/**
+ * Each of `files` as the index holds it now, or null when a file holds a
+ * shape the walk can't scope: the caller renders the folder whole.
+ */
+export function renderHeld(files: readonly HeldFile[]): Map<string, string | null> | null {
+  try {
+    return new Map(files.map(file => [file.path, file.render()]))
+  } catch (err) {
+    if (err instanceof Unscoped) return null
+    throw err
+  }
+}
+
+/**
+ * Whether the files carry a block, as a full render's `written` says (EA12b,
+ * `./org-writer.ts`): its heading's file holds its id. The files a save
+ * rendered are read from their texts, where an empty date the render left
+ * out has no line; a block whose heading is in a file the save left alone is
+ * carried as the last save left it, which the record of what the files leave
+ * out says (`org_unwritten`).
+ */
+export class FilesCarry {
+  private readonly where: IndexFiles
+  private readonly ids = new Map<string, Set<string>>()
+  private left: Set<string> | null = null
+
+  constructor(
+    private readonly db: Database,
+    private readonly rendered: ReadonlyMap<string, string | null>,
+  ) {
+    this.where = new IndexFiles(db)
+  }
+
+  has(id: string): boolean {
+    const path = this.where.headingFile(id)
+    if (path === null) return false
+    if (!this.rendered.has(path)) {
+      this.left ??= new Set(this.db.prepare('SELECT block_id FROM org_unwritten').pluck().all() as string[])
+      return !this.left.has(id)
+    }
+    let ids = this.ids.get(path)
+    if (ids === undefined) {
+      ids = new Set()
+      for (const m of (this.rendered.get(path) ?? '').matchAll(/^:ID: (\S+)$/gmu)) ids.add(m[1]!)
+      this.ids.set(path, ids)
+    }
+    return ids.has(id)
+  }
+}
+
+/**
+ * What the writes since a kept walk's last named (EA12b): what it reads
+ * again from the index.
+ */
+export interface WalkChanges {
+  /** Blocks whose rows, places, values or lists changed. */
+  blocks: Set<string>
+  /** Blocks whose reach may have changed: under a block that moved, or into or out of the trash. */
+  unreached: Set<string>
+  /** The Library's list changed, or a page's time: each month's pages are read again. */
+  library: boolean
+  /** The definitions changed. */
+  definitions: boolean
+}
+
+export function noChanges(): WalkChanges {
+  return { blocks: new Set(), unreached: new Set(), library: false, definitions: false }
+}
+
+/** `into` with `more` added. */
+export function joinChanges(into: WalkChanges, more: WalkChanges): void {
+  for (const id of more.blocks) into.blocks.add(id)
+  for (const id of more.unreached) into.unreached.add(id)
+  into.library ||= more.library
+  into.definitions ||= more.definitions
+}
+
 class FileScopeWalk extends IndexWalk {
   /** Every block the files write, as a heading or a placement line, and the values they hold. */
   private readonly blocks = new Set<string>()
@@ -284,6 +460,8 @@ class FileScopeWalk extends IndexWalk {
   private readonly rows = new Set<string>()
   /** The text of the blocks a walk reads it for: the Calendar's, the Tags', the Properties' lists. */
   private readonly texts = new Map<string, string>()
+  /** Each Library month's pages, by its path. */
+  private readonly pages = new Map<string, string[]>()
   /** The blocks the walk reaches next: the children of the lists read ahead that it writes in full. */
   private readonly ahead = new Set<string>()
   /** The values the blocks read ahead hold, read with the next level and walked no further. */
@@ -363,11 +541,26 @@ class FileScopeWalk extends IndexWalk {
   }
 
   render(paths: readonly string[]): Map<string, string | null> {
-    const out = new Map<string, string | null>()
+    const { requests, empty, scope } = this.walk(paths)
+    const out = new Map<string, string | null>(empty.map(path => [path, null]))
+    const model = SerializeModel.loadFiles(this.db, scope)
+    for (const [path, text] of serializeFiles(model.data, requests)) out.set(path, text)
+    return new Map(paths.map(path => [path, out.get(path)!]))
+  }
+
+  /**
+   * Walk the files at `paths` from their nodes: each one's request (`empty`
+   * names those no node takes), and the scope a model of them reads. A walk
+   * kept between saves reads again only what `forget` dropped.
+   */
+  walk(paths: readonly string[]): { requests: FileRequest[]; empty: string[]; scope: FileScope } {
+    for (const set of [this.blocks, this.parents, this.visited, this.ahead, this.aheadValues]) set.clear()
+    this.valueHeadings.clear()
     const requests: FileRequest[] = []
+    const empty: string[] = []
     for (const path of paths) {
       const request = this.request(path)
-      if (request === null) out.set(path, null)
+      if (request === null) empty.push(path)
       else requests.push(request)
     }
     // The values the files' drawers write: `ownLine` reads their rows.
@@ -380,14 +573,30 @@ class FileScopeWalk extends IndexWalk {
     // Every block's places, and whether each place's parent reaches Root:
     // what its canonical place is read from.
     this.places([...this.blocks])
-    const model = SerializeModel.loadFiles(this.db, {
-      blocks: this.blocks,
-      parents: this.parents,
-      reachable: this.reachable,
-      valueHeadings: this.valueHeadings,
-    })
-    for (const [path, text] of serializeFiles(model.data, requests)) out.set(path, text)
-    return new Map(paths.map(path => [path, out.get(path)!]))
+    return {
+      requests,
+      empty,
+      scope: { blocks: this.blocks, parents: this.parents, reachable: this.reachable, valueHeadings: this.valueHeadings },
+    }
+  }
+
+  /** Drop what the writes changed from what the walk read, for its next walk to read again. */
+  forget(changes: WalkChanges): void {
+    for (const id of changes.blocks) {
+      this.lists.delete(id)
+      this.valuesHeld.delete(id)
+      this.rows.delete(id)
+      this.texts.delete(id)
+      this.placesOf.delete(id)
+      this.trashed.delete(id)
+    }
+    for (const id of changes.unreached) {
+      this.reachable.delete(id)
+      this.unreachable.delete(id)
+    }
+    this.reachable.add(ROOT_BLOCK_ID)
+    if (changes.definitions) this.defs = null
+    if (changes.library) this.pages.clear()
   }
 
   /** A path's request, its blocks walked; null for a date's file no node takes. */
@@ -442,7 +651,8 @@ class FileScopeWalk extends IndexWalk {
     // Only the spelling `libraryFile` writes: another is a file the writer never makes.
     if (page !== null && path === `library/${Number(page[1])}-${page[2]}.org`) {
       this.root()
-      const pages = this.libraryMonth(Number(page[1]), Number(page[2]))
+      let pages = this.pages.get(path)
+      if (pages === undefined) this.pages.set(path, (pages = this.libraryMonth(Number(page[1]), Number(page[2]))))
       this.places(pages)
       for (const id of pages) if (!this.elsewhere(id, LIBRARY_BLOCK_ID)) this.ahead.add(id)
       for (const id of pages) this.child(id, LIBRARY_BLOCK_ID)

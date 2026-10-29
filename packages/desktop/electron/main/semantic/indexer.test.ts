@@ -186,7 +186,7 @@ describe('a pass by change', () => {
     trashHeld.install()
     const changes = new ChangeSets(db)
     changes.install()
-    const ctx: Ctx = { db, requestOrgSync: () => trashHeld.settle(), serializeData: () => writer.currentData() }
+    const ctx: Ctx = { db, requestOrgSync: () => trashHeld.settle() }
     const store = openVectorStore(join(dir, `vectors-${Math.random().toString(36).slice(2)}.db`), { id: 'fake', dimensions: 8 })
     const index = new VectorIndex(8)
     await runWhole(ctx, store, index, fakeEmbedder().embed)

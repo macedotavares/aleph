@@ -393,7 +393,7 @@ export function writeWorkspaceFiles(
   // Every file the index writes is recorded, the ones it left as they were too.
   for (const [path, text] of files) if (!wrote.has(path)) wrote.set(path, recordOf(folder, path, text))
   const stale = [...readOrgFileRecords(db).keys()].filter(path => !files.has(path))
-  recordOrgFiles(db, wrote, [...gone, ...stale], written, loadVersion, now, unwrittenBeside(db, leftOut(db, written), trash))
+  recordOrgFiles(db, wrote, [...gone, ...stale], { all: unwrittenBeside(db, leftOut(db, written), trash) }, loadVersion, now)
   const copies = new LastWritten(lastWrittenDir(indexDir))
   if (whole) copies.replaceAll(files)
   else copies.write(changes)

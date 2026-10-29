@@ -9,7 +9,7 @@ import type { Database } from 'better-sqlite3'
 import { openDatabase } from './db/index.js'
 import { loadWorkspace } from './org-sync/load.js'
 import { renderFolder } from './org-sync/sync.js'
-import { blobId, folderHash, markIndexDirty, readOrgFileRecords, readOrgFileState, recordOrgFiles, unwrittenBlocks } from './org-file-state.js'
+import { blobId, folderHash, leftOut, markIndexDirty, readOrgFileRecords, readOrgFileState, recordOrgFiles, unwrittenBlocks } from './org-file-state.js'
 import { getOrCreateDate } from './services/blocks.js'
 import { trashBlock } from './services/trash.js'
 
@@ -45,7 +45,7 @@ function withDb<T>(fn: (db: Database) => T): T {
 const record = (db: Database) => {
   const { files, written } = renderFolder(db)
   const wrote = new Map([...files].map(([path, text], i) => [path, { blob: blobId(text), size: Buffer.byteLength(text), mtimeMs: i }]))
-  recordOrgFiles(db, wrote, [], written, 'b', 1000)
+  recordOrgFiles(db, wrote, [], { all: leftOut(db, written) }, 'b', 1000)
   return files
 }
 

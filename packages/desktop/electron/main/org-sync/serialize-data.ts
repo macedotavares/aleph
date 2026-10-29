@@ -181,6 +181,17 @@ export function liveDefinitionIds(db: Database): string[] {
   return readPropertyDefs(db, 'live').map(d => d.id)
 }
 
+/**
+ * Each live definition's drawer key, by id: what a holder's drawer writes
+ * for it. A save compares them with the last save's to find the holders a
+ * rename, or a collision of names, moved (`./org-writer.ts`).
+ */
+export function definitionKeys(db: Database): Map<string, string> {
+  const defs = readPropertyDefs(db, 'live')
+  const slugIndex = buildPropertySlugIndex(defs.map(d => ({ id: d.id, name: d.name })))
+  return new Map(defs.map(d => [d.id, propertyDrawerKey(d.id, d.name, slugIndex)]))
+}
+
 /** What a patch changed: the blocks whose placements render again. */
 export interface PatchResult {
   dirty: Set<string>
@@ -352,7 +363,108 @@ export class SerializeModel {
 
     // Who links to each block, across the index: what `ownLine` and the
     // calendar's pruning read.
-    const ids = JSON.stringify([...scope.blocks])
+    model.readLinksIn(db, scope.blocks)
+
+    for (const holder of new Set([...model.propRowsOf.keys(), ...model.hiddenOf.keys(), ...model.viewOf.keys()])) {
+      model.setDrawer(holder)
+    }
+    model.data.valueHeadings = new Map([...scope.valueHeadings].map(([holder, refs]) => [holder, [...refs].sort()]))
+    model.scoped = { blocks: new Set(scope.blocks), parents: new Set(scope.parents) }
+    return model
+  }
+
+  /** The scope `loadFiles`, or the last `refreshFiles`, read: what a refresh compares with. */
+  private scoped: { blocks: Set<string>; parents: Set<string> } | null = null
+
+  /**
+   * Bring a model `loadFiles` read up to the index (EA12b, the writer's kept
+   * files). `scope` is a walk of the files made again, `named` the blocks
+   * the writes since the last read named: their rows, places, values or
+   * lists. Blocks that left the scope go, blocks that joined it are read,
+   * the named ones are read again, and what their text reads from elsewhere
+   * is read again exactly. Returns the blocks whose own lines render again.
+   */
+  refreshFiles(db: Database, scope: FileScope, named: ReadonlySet<string>): Set<string> {
+    const before = this.scoped!
+    const dirty = new Set<string>()
+    /** Blocks whose `ownLine` facts may have changed: their holders render again. */
+    const touched = new Set<string>()
+    const leaving = [...before.blocks].filter(id => !scope.blocks.has(id))
+    const reread = new Set([...scope.blocks].filter(id => named.has(id) || !before.blocks.has(id)))
+    // The blocks each count is read again for: those whose links in the
+    // dropped and the read rows add or take away.
+    const exact = new Set<string>()
+    const linksOf = (id: string) => {
+      for (const t of this.outContent.get(id) ?? []) exact.add(t)
+      for (const t of this.outQuery.get(id) ?? []) exact.add(t)
+      for (const t of this.outTrail.get(id) ?? []) exact.add(t)
+      for (const r of this.propRowsOf.get(id) ?? []) for (const [, ref] of r.values) if (ref !== null) exact.add(ref)
+      const source = this.rows.get(id)?.templateSource
+      if (source !== null && source !== undefined && source !== '') exact.add(source)
+    }
+    for (const id of [...leaving, ...reread]) {
+      linksOf(id)
+      this.dropBlock(id, touched)
+      dirty.add(id)
+    }
+    if (reread.size > 0) {
+      fillScope(db, SCOPE, reread)
+      for (const id of db.prepare(`SELECT id FROM blocks WHERE id IN (SELECT id FROM ${SCOPE})`).pluck().all() as string[]) {
+        this.ids.add(id)
+      }
+      for (const id of db.prepare(`SELECT block_id FROM trash WHERE block_id IN (SELECT id FROM ${SCOPE})`).pluck().all() as string[]) {
+        this.trashed.add(id)
+      }
+      this.readBlocks(db, true, touched)
+      for (const id of reread) linksOf(id)
+    }
+    // The lists the writes named and those the scope gained; those it lost go.
+    for (const id of before.parents) if (!scope.parents.has(id)) this.data.children.delete(id)
+    const lists = new Set([...scope.parents].filter(id => named.has(id) || !before.parents.has(id)))
+    if (lists.size > 0) {
+      fillScope(db, SCOPE_PARENTS, lists)
+      this.readChildren(db, lists, touched)
+    }
+
+    // The globals, and the holders a definition's new key moves.
+    this.patchGlobals(db, dirty, new Set())
+    // Each block's canonical place, from the walk's reach.
+    for (const id of new Set([...this.placementsOf.keys(), ...this.defIds])) {
+      const was = this.data.clonedCanonical.get(id)
+      this.setCanonical(id, scope.reachable)
+      if (this.data.clonedCanonical.get(id) !== was) {
+        dirty.add(id)
+        touched.add(id)
+      }
+    }
+    // Who links to each block named, read again exactly.
+    for (const id of [...named, ...reread, ...touched]) exact.add(id)
+    this.readLinksIn(db, [...exact].filter(id => scope.blocks.has(id)))
+
+    // The drawers that read them: a value written as its target's text
+    // (`ownLine`) changes with the target.
+    const drawers = new Set<string>([...reread, ...leaving])
+    for (const target of [...exact, ...touched]) for (const holder of this.refHolders.get(target)?.keys() ?? []) drawers.add(holder)
+    for (const holder of this.keyHolders) drawers.add(holder)
+    this.keyHolders.clear()
+    for (const holder of drawers) {
+      const d = this.data
+      const was = [d.blockProps.get(holder), d.hiddenFields.get(holder), d.views.get(holder)]
+      this.setDrawer(holder)
+      if (!sameJson(was, [d.blockProps.get(holder), d.hiddenFields.get(holder), d.views.get(holder)])) dirty.add(holder)
+    }
+    this.data.valueHeadings = new Map([...scope.valueHeadings].map(([holder, refs]) => [holder, [...refs].sort()]))
+    this.scoped = { blocks: new Set(scope.blocks), parents: new Set(scope.parents) }
+    return dirty
+  }
+
+  /**
+   * Who links to each of `blocks`, across the index, read exactly: what
+   * `ownLine` and the calendar's pruning read. A scoped model counts only
+   * what it holds, so each count it keeps is read whole here.
+   */
+  private readLinksIn(db: Database, blocks: Iterable<string>): void {
+    const ids = JSON.stringify([...blocks])
     const content = new Set(
       db
         .prepare(
@@ -402,20 +514,60 @@ export class SerializeModel {
       if (n > 0) counts.set(id, n)
       else counts.delete(id)
     }
-    for (const id of scope.blocks) {
-      exactly(model.contentCount, id, content.has(id) ? 1 : 0)
-      exactly(model.queryCount, id, query.has(id) ? 1 : 0)
-      exactly(model.trailCount, id, trail.has(id) ? 1 : 0)
-      exactly(model.valueCount, id, values.get(id) ?? 0)
-      exactly(model.sourceCount, id, sources.has(id) ? 1 : 0)
-      model.syncLinked(id)
+    for (const id of blocks) {
+      exactly(this.contentCount, id, content.has(id) ? 1 : 0)
+      exactly(this.queryCount, id, query.has(id) ? 1 : 0)
+      exactly(this.trailCount, id, trail.has(id) ? 1 : 0)
+      exactly(this.valueCount, id, values.get(id) ?? 0)
+      exactly(this.sourceCount, id, sources.has(id) ? 1 : 0)
+      this.syncLinked(id)
     }
+  }
 
-    for (const holder of new Set([...model.propRowsOf.keys(), ...model.hiddenOf.keys(), ...model.viewOf.keys()])) {
-      model.setDrawer(holder)
+  /**
+   * Rows copied out of the outline (Copy and Duplicate,
+   * docs/plans/rows-on-the-clipboard.md; EA12b): the blocks under `roots`,
+   * down to each child `asLink` puts in as a placement line, and the values
+   * their drawers write, read as `loadFiles` reads a file's. A root that
+   * goes in as a link is read for its line alone.
+   */
+  static loadRows(
+    db: Database,
+    roots: ReadonlyArray<{ id: string; whole: boolean }>,
+    asLink: (blockId: string, parentId: string) => boolean,
+  ): SerializeModel {
+    const blocks = new Set<string>()
+    const parents = new Set<string>()
+    const childrenOf = db
+      .prepare('SELECT block_id FROM placements WHERE parent_id = ? AND block_id NOT IN (SELECT block_id FROM trash) ORDER BY position, rowid')
+      .pluck()
+    const stack: string[] = []
+    for (const root of roots) {
+      blocks.add(root.id)
+      if (root.whole) stack.push(root.id)
     }
-    model.data.valueHeadings = new Map([...scope.valueHeadings].map(([holder, refs]) => [holder, [...refs].sort()]))
-    return model
+    while (stack.length > 0) {
+      const id = stack.pop()!
+      if (parents.has(id)) continue
+      parents.add(id)
+      for (const child of childrenOf.all(id) as string[]) {
+        blocks.add(child)
+        // A child that is one of its own ancestors goes in as a link.
+        if (!parents.has(child) && !asLink(child, id)) stack.push(child)
+      }
+    }
+    // The values their drawers write: `ownLine` reads their rows and lists.
+    for (const ref of db
+      .prepare(
+        'SELECT DISTINCT v.ref_block_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id ' +
+          'WHERE bp.block_id IN (SELECT value FROM json_each(?)) AND v.ref_block_id IS NOT NULL',
+      )
+      .pluck()
+      .all(JSON.stringify([...blocks])) as string[]) {
+      blocks.add(ref)
+      parents.add(ref)
+    }
+    return SerializeModel.loadFiles(db, { blocks, parents, reachable: new Set(), valueHeadings: new Map() })
   }
 
   /** The definitions the drawers of `holders` name, for what renders them again. */

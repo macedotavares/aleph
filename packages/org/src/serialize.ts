@@ -613,9 +613,11 @@ export type FileRequest =
  * or null when it writes none: the idle check's (EA12a), from a model that
  * holds the files' blocks and little else. The walk is `serializeFolder`'s;
  * a node that starts another file is left to that file, and what lands in
- * files not asked for is dropped.
+ * files not asked for is dropped. `cache`, when given, supplies the own
+ * lines of every placement it holds and keeps the ones rendered now: the
+ * writer's kept files' (EA12b).
  */
-export function serializeFiles(data: SerializeData, requests: readonly FileRequest[]): Map<string, string | null> {
+export function serializeFiles(data: SerializeData, requests: readonly FileRequest[], cache?: OwnLinesCache): Map<string, string | null> {
   const out = new Map<string, string | null>()
   const written = new Set<string>()
   for (const request of requests) {
@@ -626,9 +628,9 @@ export function serializeFiles(data: SerializeData, requests: readonly FileReque
         continue
       }
       const parts = folderFile(folder, request.path)
-      for (const page of request.pages) writeBlock(page, 1, parts, data, LIBRARY_BLOCK_ID, null, written, undefined, folder)
+      for (const page of request.pages) writeBlock(page, 1, parts, data, LIBRARY_BLOCK_ID, null, written, cache, folder)
     } else if (request.kind === 'anchor') {
-      writeNodeFile(request.nodeId, ROOT_BLOCK_ID, request.path, null, data, written, undefined, folder)
+      writeNodeFile(request.nodeId, ROOT_BLOCK_ID, request.path, null, data, written, cache, folder)
       if (request.nodeId === HOME_BLOCK_ID) {
         // What Root holds beside its anchors, and the preamble, as `serializeFolder` places them.
         const home = folderFile(folder, request.path)
@@ -637,7 +639,7 @@ export function serializeFiles(data: SerializeData, requests: readonly FileReque
         for (const child of data.children.get(ROOT_BLOCK_ID) ?? []) {
           const path = ANCHOR_FILE.get(child)
           if (path !== undefined && !anchors.has(path)) anchors.add(path)
-          else writeBlock(child, 1, home, data, ROOT_BLOCK_ID, null, written, undefined, folder)
+          else writeBlock(child, 1, home, data, ROOT_BLOCK_ID, null, written, cache, folder)
         }
       }
     } else if (request.kind === 'year') {
@@ -646,13 +648,13 @@ export function serializeFiles(data: SerializeData, requests: readonly FileReque
         continue
       }
       folder.years.set(request.nodeId, request.year)
-      writeNodeFile(request.nodeId, DAYS_BLOCK_ID, request.path, 1, data, written, undefined, folder)
+      writeNodeFile(request.nodeId, DAYS_BLOCK_ID, request.path, 1, data, written, cache, folder)
     } else {
       if (isEmptyCalendarSubtree(request.nodeId, 2, data)) {
         out.set(request.path, null)
         continue
       }
-      writeNodeFile(request.nodeId, request.yearId, request.path, 2, data, written, undefined, folder)
+      writeNodeFile(request.nodeId, request.yearId, request.path, 2, data, written, cache, folder)
     }
     out.set(request.path, folder.files.get(request.path)?.join('') ?? null)
   }

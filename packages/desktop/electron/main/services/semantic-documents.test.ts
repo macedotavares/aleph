@@ -191,7 +191,7 @@ describe('semantic documents by id', () => {
     writer.render()
     const trashHeld = new TrashHeldWatch(db)
     trashHeld.install()
-    return { db, requestOrgSync: () => trashHeld.settle(), serializeData: () => writer.currentData() }
+    return { db, requestOrgSync: () => trashHeld.settle() }
   }
 
   for (const [name, run] of SCENARIOS) {

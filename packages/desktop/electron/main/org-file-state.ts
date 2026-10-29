@@ -86,19 +86,16 @@ export function readOrgFileRecords(db: Database): Map<string, OrgFileRecord> {
  * keep their records.
  *
  * Call it in the same synchronous tick as the serialize that produced the
- * texts and `written`, so no write from the window lands between the two.
+ * texts and what they leave out, so no write from the window lands between the two.
  */
 export function recordOrgFiles(
   db: Database,
   wrote: ReadonlyMap<string, OrgFileRecord>,
   gone: Iterable<string>,
-  written: ReadonlySet<string>,
+  unwritten: Unwritten,
   loadVersion: string,
   now: number = Date.now(),
-  /** What the files leave out, when the caller worked it out (P2's writer). */
-  unwritten?: readonly string[],
 ): void {
-  unwritten ??= leftOut(db, written)
   db.transaction(() => {
     const record = db.prepare(
       'INSERT INTO org_files (path, blob, size, mtime_ms) VALUES (?, ?, ?, ?) ' +
@@ -114,11 +111,28 @@ export function recordOrgFiles(
         'ON CONFLICT(id) DO UPDATE SET sha256 = excluded.sha256, size = excluded.size, ' +
         'written_at = excluded.written_at, dirty = 0, build = excluded.build',
     ).run(folderHash(all), size, now, loadVersion)
-    db.prepare('DELETE FROM org_unwritten').run()
-    const insert = db.prepare('INSERT INTO org_unwritten (block_id) VALUES (?)')
-    for (const id of unwritten) insert.run(id)
+    recordUnwritten(db, unwritten)
   })()
 }
+
+/** What the files leave out, recorded (`org_unwritten`): whole, or for the blocks a save asked about again. */
+export function recordUnwritten(db: Database, unwritten: Unwritten): void {
+  const insert = db.prepare('INSERT OR IGNORE INTO org_unwritten (block_id) VALUES (?)')
+  if ('all' in unwritten) {
+    db.prepare('DELETE FROM org_unwritten').run()
+    for (const id of unwritten.all) insert.run(id)
+  } else {
+    db.prepare('DELETE FROM org_unwritten WHERE block_id IN (SELECT value FROM json_each(?))').run(JSON.stringify(unwritten.asked))
+    for (const id of unwritten.left) insert.run(id)
+  }
+}
+
+/**
+ * What the files leave out (`org_unwritten`): every block, after a full
+ * render; or, after a save by file (EA12b), the blocks it asked about again
+ * and which of them the files leave out.
+ */
+export type Unwritten = { all: readonly string[] } | { asked: readonly string[]; left: readonly string[] }
 
 /**
  * The files a reload took from the folder as it found them, recorded as
@@ -161,7 +175,7 @@ export function unwrittenBlocks(db: Database): string[] {
  * A row with none of those is a stub, the shape a load gives a block the file
  * only links to, and needs nothing done.
  */
-export function leftOut(db: Database, written: ReadonlySet<string>): string[] {
+export function leftOut(db: Database, written: { has(id: string): boolean }): string[] {
   const ids = db.prepare('SELECT id FROM blocks').pluck().all() as string[]
   const candidates = ids.filter(id => !written.has(id) && !ANCHORS.has(id))
   if (candidates.length === 0) return []

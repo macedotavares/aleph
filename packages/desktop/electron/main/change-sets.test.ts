@@ -96,7 +96,7 @@ function session(): { ctx: Ctx; changes: ChangeSets; misses: () => string } {
   const log = join(dir, 'change-set-misses.log')
   const changes = new ChangeSets(db, log)
   changes.install()
-  const ctx: Ctx = { db, requestOrgSync: () => trashHeld.settle(), serializeData: () => writer.currentData() }
+  const ctx: Ctx = { db, requestOrgSync: () => trashHeld.settle() }
   return { ctx, changes, misses: () => (existsSync(log) ? readFileSync(log, 'utf8') : '') }
 }
 
