@@ -543,8 +543,18 @@ goes, as an emptied month does, when it no longer does:
   load on every Mac, so no file has to keep it. A year made before keeps
   its id until nothing points at it; in showoff nothing in the files
   points at 2026's today.
-- `library.org` stays while the Library has a view of its own (showoff's
-  sorts by Created, newest first), and goes when the view is the default.
+- `library.org` goes too (your word, 2026-10-29: no file in the folder
+  only to remember the Library's sort). The Library's default view becomes
+  Created, newest first, showoff's today, so showoff keeps nothing. A view
+  you change on the Library is kept in `.aleph/settings.json`, beside the
+  workspace's name, emoji, colours and sidebar: hidden, synced with the
+  folder, kept through an index rebuild and on a second Mac. The first
+  open after EA12c moves a `:SORT:`, `:GROUP:`, `:FILTER:` or `:SHOW:`
+  that differs from the new default out of `library.org` into it, and the
+  file goes.
+  CLAUDE.md's rule that a view you configure is a block in the file gains
+  the Library as its exception in EA12c's commit: the files hold the
+  Library in creation order whatever its view, and Emacs reads no view.
 - A missing node file loads as the node with its fixed or derived id and
   the default view. The load, the reload by file and the idle check join
   the case; the corpus gains a folder with none of the three.
@@ -643,5 +653,5 @@ and a file per year hold their node's drawer; every file starts with its
 node's drawer, then its rows.
 
 **Amended 2026-10-29, for EA12c**: a node's file only while it holds
-something of its own; `calendar.org` and the year files go, `library.org`
-stays while the Library has its own view (EA12c, below).
+something of its own; `calendar.org`, `library.org` and the year files go,
+a view you give the Library kept in `.aleph/settings.json` (EA12c, below).
