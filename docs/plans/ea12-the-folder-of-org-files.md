@@ -15,7 +15,7 @@ recommended (Decide first, the build, at the end): the Library keeps its
 pages in creation order, and a file per node holds each node's own lines.
 **EA12a shipped 2026-10-29**: built on the branch `ea12a` from 2026-10-28,
 merged into main on 2026-10-29 with showoff's conversion (Built, below).
-EA12b to EA12d are ahead.
+EA12b to EA12d are ahead; EA12b planned 2026-10-29, two questions open.
 
 ## Built (EA12a, 2026-10-28 and 29)
 
@@ -336,7 +336,7 @@ Four parts, each its own run of commits, in this order:
 | Part | What it does | Size |
 |---|---|---|
 | EA12a | The folder written and read: the writer, the open, the reload, History, the backlog script and the conversion | L–XL |
-| EA12b | The writer leaves memory: a save reads the files it writes from the index | M |
+| EA12b | The writer leaves memory: a save reads the files it writes from the index; the snapshot and Copy read for themselves | L |
 | EA12c | The drawer trimmed: new ids carry their time, and the times are written when they say something | M |
 | EA12d | What else reads the folder: the Emacs companion, and History's copy in the folder kept in parts | M |
 
@@ -507,17 +507,139 @@ folder rule.
 
 ### 3. EA12b — The writer leaves memory
 
+**Status: planned 2026-10-29**, two questions below (Decide first,
+EA12b). Size L: planning found two more readers of the writer's model.
+
 The writer keeps no model of the whole workspace and no lines for every
-placement. A save reads from the index the blocks of the files it writes,
-renders them, and keeps the lines of the few files written last, the month
-you work in above all. A file it doesn't hold is read whole from the
-index: measured first, since a month file at a million blocks is 3 to 10
-MB, and P2 found a full read and render at 15 to 25 ms a megabyte on the
-main process. The last-written texts the reload's merge reads move to app
-data, a copy per file written with each save. A copy of rows to the
-clipboard (`currentData`) reads the rows it copies. Measured with `pnpm
-efficiency`: the main process's memory at 100k with and without them.
-`org-writer.test.ts` holds it as before.
+placement. A save finds the files its writes touched, reads each from the
+index, renders it, and writes it when its text changed. The last-written
+texts the reload's merge reads are in app data already (EA12a, settled
+point 5).
+
+**Found while planning** (2026-10-29):
+
+- **The writer is the main process's memory.** Measured outside the app
+  on the probe's 100k workspace (109,089 blocks, 244 files, 38.4 MB of
+  Org): the model 181 MB, the lines of every placement and the last
+  render's texts 157 MB more, 338 MB in all. The probe's main process held
+  a median of 330 MB at 100k (EA10). In showoff, 19 MB. A save's walk over
+  every heading takes 4 ms in showoff and 78 ms at 100k, about 0.8 s at a
+  million blocks.
+- **Two more readers lean on the model.** The phone's snapshot is built
+  from it after each pause (`buildSnapshot`, M2), and Copy and Duplicate
+  write their text from it (`copyRows`, `duplicateRows`). The plan named
+  the copy. The snapshot decides how much EA12b can free (question 1).
+- **A file read alone is mostly reading.** Of the 380 ms the 5.7 MB
+  `library/2026-09.org` takes at 100k, the walk and the model's reads
+  take about 85%, the render 15%. Keeping a file's lines, as this section
+  first had it, saves the 15%. A file kept warm keeps its read (question
+  2).
+- **The idle check read half the workspace for a small file** at 100k,
+  0.7 s a file: its level-by-level read went ahead into every sibling list
+  on the way down. Fixed in f5eac817, with the Library month's read by
+  creation time. A small month renders alone in 7 ms, Home in 9, Tags in 4.
+
+**Measured** (2026-10-29), each file rendered alone from the index, the
+median of five runs:
+
+| File | Showoff (6,661 blocks) | 100k |
+|---|---|---|
+| Today's month, `calendar/2026-10.org` | 37 KB, 4 ms | a few KB, 7 ms |
+| `home.org` | 47 KB, 5 ms | 9 ms |
+| `tags.org` | 18 KB, 2 ms | 4 ms |
+| The backlog's month, `library/2026-10.org` | 1.2 MB, 63 ms | |
+| `library/2026-09.org` | 0.3 MB, 16 ms | 5.7 MB, 380 ms |
+| The grown workspace's Library month | | 21.9 MB, 1,415 ms |
+
+About 50 to 65 ms a megabyte. A month's file holds a month of work, so
+its read is bounded by the month whatever the workspace's size: about
+200 ms for 3 MB, a month at ten years' pace at a million blocks, and
+about 650 ms for 10 MB, three years' pace.
+
+The snapshot's time on the main process after each pause, built and
+written (the probe's logs, EA10 and EA11): about 50 ms at 6k, 280 ms at
+25k, 430 ms at 50k and 720 ms at 100k.
+
+**The design.**
+
+- **The files a save writes**, found from what its writes touched. The
+  triggers record, as today, the blocks a write touched, the lists that
+  changed and the tables read whole. Two records join them: the blocks
+  whose places or trash entry changed, and the blocks whose links in
+  changed. The rules the model applies today grow the set, each read from
+  the index: a value's holders, whose drawer lines write the value's text
+  (`ownLine`); a renamed field's holders, whose drawer keys name it; a
+  block whose reach changed (into the trash or out of it), with the
+  blocks under it that have a place elsewhere. A block's files are the
+  file its heading is in and the files its places are written in
+  (`IndexFiles`); the file a moved block left is its old parent's, which
+  the triggers record. A write to a table read whole renders the files
+  that hold it.
+- **Each file read and rendered alone** (`renderFiles`, the idle check's
+  walk), held as question 2 answers.
+- **What a save records.** The blocks the files leave out
+  (`org_unwritten`) are kept by change: a save asks again only about the
+  blocks it named. The trash file asks the index whether the files carry
+  a block (`IndexFiles`), where it read the set of every block a full
+  render wrote. The last render's texts go: a rendered file is compared
+  with its record's blob id.
+- **The reload's merge** renders the files it reads from the index.
+- **Copy and Duplicate** read the rows they copy, with what their text
+  reads from elsewhere (the trash file's scoped read,
+  `SerializeModel.loadScope`).
+- **The snapshot**, as question 1 answers.
+
+**Tests.** `org-writer.test.ts`'s walk holds, after each save, every file
+of the folder equal to a full render, the files the save left alone
+included, and `org_unwritten` equal to what a full render leaves out;
+breaking any rule above fails it. The trash file's tests hold
+`IndexFiles`'s answer to the set it replaces. Copy and Duplicate keep
+their tests. `pnpm efficiency` at 6k, 25k and 50k, before and after: the
+main process's memory, a save's time, and the snapshot's.
+
+#### Decide first, EA12b
+
+**1. Where the phone's snapshot reads the graph.** Recorded: the snapshot
+retires when the phone becomes a peer (M6, phase 2; the refactor's
+question 2). Until then it is written whole, 10 s after the last save,
+from the writer's model.
+
+A case: you type a line in today's page and stop. Ten seconds later the
+Mac builds the snapshot. In showoff that takes the main process about
+50 ms; at 100k about 0.7 s, and a click in that moment waits for it.
+
+- **Its own copy, kept until M6.** The model moves from the writer to the
+  snapshot and stays current as today. Nothing gets slower. The main
+  process keeps the copy: 11 MB in showoff, 181 MB at 100k, about 1.8 GB
+  at a million. The snapshot's 0.7 s at 100k stays on the main process.
+  The least work.
+- **Read on a thread of its own at each build** (recommended). The
+  snapshot is built on a worker thread from a read of the index, and
+  written there. The main process holds nothing for it, and its 0.7 s at
+  100k leaves the main process. Each build reads the whole graph again:
+  33 ms in showoff, about 1 s of another core at 100k, about 10 s at a
+  million, once after each pause; its memory is held while it builds,
+  then freed. About a day more. A new way to break: the thread reads while
+  the main process writes; SQLite gives each read one consistent state,
+  and the snapshot's tests hold the build to today's.
+
+Either way the writer reads the index, so M6 only removes the snapshot.
+
+**2. A save of the file you're writing.** A case: you add a row under a
+backlog item. The save writes `library/2026-10.org`, 1.2 MB in showoff.
+
+- **Read again at each save.** Nothing is held. A save of the backlog's
+  month takes 63 ms in showoff, where today's writer takes 4; about
+  200 ms for a month of 3 MB at a million blocks. The least work.
+- **The last files kept, brought up to date at each save** (recommended).
+  The files the last saves wrote keep their read, and a save changes in
+  it only what its writes touched, as today's writer does for the whole
+  workspace. Every save takes a few milliseconds at every size. It holds
+  about ten times the files' text: 12 MB for the backlog's October. About
+  a day more, for the subtlest code in the writer written again by file.
+  A miss writes a file wrong: the walk test catches it, and in the app
+  the idle check, which renders each saved file afresh, writes it right
+  within 30 s.
 
 ### 4. EA12c — The drawer trimmed
 
