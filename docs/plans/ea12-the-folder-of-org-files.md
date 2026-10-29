@@ -13,13 +13,13 @@ the measurements: **by month** (The choice). The build is planned in four
 parts (The build); its two questions were answered the same day, as
 recommended (Decide first, the build, at the end): the Library keeps its
 pages in creation order, and a file per node holds each node's own lines.
-EA12a in progress since 2026-10-28, on the branch `ea12a` (Built so far,
-below).
+**EA12a shipped 2026-10-29**: built on the branch `ea12a` from 2026-10-28,
+merged into main on 2026-10-29 with showoff's conversion (Built, below).
+EA12b to EA12d are ahead.
 
-## Built so far (EA12a, 2026-10-28)
+## Built (EA12a, 2026-10-28 and 29)
 
-On the branch `ea12a`. Main keeps writing showoff as one file until the
-conversion, which merges the branch.
+Merged into main on 2026-10-29, the day showoff converted to the folder.
 
 - **The layout** (`@aleph/org`'s `folder.ts`): `serializeFolder` cuts the
   writer's walk into the files, `joinFolder` puts them back into the one
@@ -84,7 +84,7 @@ conversion, which merges the branch.
   the full render, since the grown workspaces made 45% of their blocks in
   one month; read a level at a time, 67 / 349 / 627 ms. A save of one
   file still grows with the workspace, 11–28 / 19–42 / 33–75 ms: EA12b's.
-- **Tests**: every unit test on the folder (desktop 2,196 since
+- **Tests**: every unit test on the folder (desktop 2,198 since
   2026-10-29, shared 212, org 224); the writer's 2,000-step walk holds each
   save's files joined into the text the index renders whole, every file
   rendered alone, one at a time, to the full render, and `IndexFiles` to
@@ -94,7 +94,9 @@ conversion, which merges the branch.
   breaking any of its asks fails it. The full e2e suite on the branch's
   build: 752 of 754, the two left (the continuous calendar's and the
   section fade's "Today" label) failing the same way on main's build;
-  on its build of 2026-10-29 (be3fd8bb), 753 of 755, the same two.
+  on its build of 2026-10-29 (be3fd8bb), 753 of 755, the same two; on the
+  build merged with main (31324e83), 758 of 760, the same two (seven more
+  failed beside a typecheck and four loads of showoff, and passed alone).
 
 **Settled in the build**, each to check:
 
@@ -119,21 +121,27 @@ conversion, which merges the branch.
 6. **A node's file top** is its drawer, then its heading's text as
    `#+title:`, then its planning line and note.
 
-**Left in EA12a**: the Library's same-minute pages on a reload (below);
-then the conversion of showoff, at your word, with the merge.
-
-**Found by the reload's long walk (2026-10-29), to fix before the merge.**
-At 400 seeds of up to six edits (`RELOAD_SEEDS=400 RELOAD_EDITS=6`), 5
-seeds end with the reload and a fresh load ordering the Library's pages
-made in one minute differently, in EA11's whole reload as in the reload by
-file; HEAD's own walk, before today's work, finds 3 in 1,000. In seed 62
-a page the edit moved under a row, which the filing puts back in the
-Library, stands before a page made in the same minute after the reload,
-and after it in a fresh load; the trash file's `after` line follows. The
-cause isn't traced yet. The next save writes the
-reload's order, which a load then reads as written, so the two agree
-again; until then the index differs from a load of the files. The default
-60-seed walk passes.
+**Found by the reload's long walk (2026-10-29), fixed the same day.** At
+400 seeds of up to six edits (`RELOAD_SEEDS=400 RELOAD_EDITS=6`), 5 seeds
+ended with the reload and a fresh load ordering the Library's pages
+differently. In seed 62 (`RELOAD_FROM=62 RELOAD_SEEDS=62` runs it alone)
+the edit moves Ana, made on 30 September, under a row, and the filing puts
+her back in the Library; a trashed task made on 1 October stood after her
+after the reload, and before her after a fresh load. The fresh load was
+wrong. A load files a page among pages it hasn't sorted yet, and the key
+the filing found between those of its time's neighbours was one a page made
+later already held. The sort then handed the keys round and left Ana and
+the task on one key, standing in the order they went in. The sort now gives
+each page a key of its own (`sortLibrary`, held by `library-filing.test.ts`),
+and `LOAD_VERSION` rose to 4. In seeds 47 and 284 the reload was wrong: an
+edit tags a row, which the filing puts in the Library, while a page the
+text added to the Library still stood where the text put it, among pages
+made later. The filing found no key between its time's neighbours and put
+the row last. A reload now puts the text's pages at their creation's place
+before it files (`reload.ts`, steps 15 and 15b). The long walk then differs
+in one seed of 400, both ways: seed 267, where a trail's two rows stand in
+another order after a reload until the next save. It predates EA12a and
+the Library, and is filed in the backlog.
 
 ## The problem
 
@@ -532,6 +540,11 @@ the same time.
   `org-id-update-id-locations` once: 7.7 s at 100k, about 80 s at a
   million); a row's creation time is shown from its id where its drawer
   leaves `:CREATED:` out. Checked in batch Emacs on a copy of showoff.
+  The first three came ahead, with the conversion (2026-10-29): the
+  opener takes `home.org`, a file in a workspace folder Aleph knows opens
+  read-only, and a link looks for its id in its own file, then in the
+  folder's others (a scan of the files, kept until a workspace's size
+  calls for `org-id-extra-files`).
 - **History's copy in the folder, in parts.** `.aleph/history.bundle` is
   written whole whenever History has a version it lacks: 5.5 MB for
   showoff's 1,354 versions today, growing with every version, and iCloud

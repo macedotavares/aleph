@@ -16,7 +16,7 @@ import { addTag, createBlock, createLinkTarget, getBlock, removeTag, updateBlock
 import type { Ctx } from './context.js'
 import { deleteRendering } from './delete-rendering.js'
 import { dissolveLibraryNode, libraryNodeUsage, undissolveLibraryNode } from './library-dissolve.js'
-import { libraryOrphans } from './library-filing.js'
+import { libraryOrphans, sortLibrary } from './library-filing.js'
 import { createPlacement, getChildren, movePlacement, pinBlock, removePlacement } from './placements.js'
 import { restoreBlock, trashBlock } from './trash.js'
 import { withoutPropertyDrawers } from '../org-sync/test-support.js'
@@ -481,5 +481,47 @@ describe('deleting a Library row', () => {
     withCtx(ctx => {
       expect(getChildren(ctx, ROOT)[0]!.block.id).toBe(HOME)
     })
+  })
+})
+
+// A load files a page among pages it hasn't sorted yet (EA12a): the key the
+// filing finds between those of its time's neighbours can be one a page made
+// later already holds. The sort gives each page a key of its own, or two
+// sharing one stand in the order they went in (the reload walk's seed 62).
+describe('the Library in the order its pages were made', () => {
+  const made = (id: string, stamp: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${stamp}\n:END:\n`
+  const MADE = `* Root
+${drawer(ROOT)}** Home
+${drawer(HOME)}** Library
+${drawer(LIBRARY)}*** First
+${made('ef000000-0000-4000-a000-000000000001', '[2026-09-30 Wed 11:00]')}*** Late
+${made('ef000000-0000-4000-a000-000000000002', '[2026-10-28 Wed 12:00]')}*** Middle
+${made('ef000000-0000-4000-a000-000000000003', '[2026-10-01 Thu 08:00]')}*** Early
+${made('ef000000-0000-4000-a000-000000000004', '[2026-09-30 Wed 11:00]')}`
+
+  const library = (ctx: Ctx) =>
+    ctx.db
+      .prepare('SELECT b.content AS content, p.position AS position FROM placements p JOIN blocks b ON b.id = p.block_id WHERE p.parent_id = ? ORDER BY p.position, p.rowid')
+      .all(LIBRARY) as Array<{ content: string; position: string }>
+
+  it('gives each page a key of its own when the filing left two sharing one', () => {
+    withCtx(ctx => {
+      expect(library(ctx).map(p => p.content)).toEqual(['First', 'Early', 'Middle', 'Late'])
+      // Early filed between First and Middle while Late still stood there.
+      const setKey = ctx.db.prepare('UPDATE placements SET position = ? WHERE parent_id = ? AND block_id = (SELECT id FROM blocks WHERE content = ?)')
+      for (const [content, key] of [['First', 'a0'], ['Late', 'a1'], ['Middle', 'a2'], ['Early', 'a1']]) setKey.run(key, LIBRARY, content)
+      sortLibrary(ctx.db)
+      const pages = library(ctx)
+      expect(pages.map(p => p.content)).toEqual(['First', 'Early', 'Middle', 'Late'])
+      expect(new Set(pages.map(p => p.position)).size).toBe(pages.length)
+    }, MADE)
+  })
+
+  it('writes nothing to a list already in order', () => {
+    withCtx(ctx => {
+      const before = library(ctx)
+      sortLibrary(ctx.db)
+      expect(library(ctx)).toEqual(before)
+    }, MADE)
   })
 })

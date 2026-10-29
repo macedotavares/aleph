@@ -409,7 +409,10 @@ export function refileInLibrary(db: Database, blockIds: readonly string[]): void
  * The Library in the order its pages were made, those made in one minute in
  * the order the files list them: a load's pass. Each page takes the key at
  * its place in the list as it stands, so a list already in order writes
- * nothing.
+ * nothing. A key two pages share goes to the first, and the second takes one
+ * between it and the next: the filing places a page among pages this pass
+ * hasn't sorted yet, and the key it finds between those of its time's
+ * neighbours can be one a page made later already holds.
  */
 export function sortLibrary(db: Database): void {
   const rows = db
@@ -418,11 +421,18 @@ export function sortLibrary(db: Database): void {
         'JOIN blocks b ON b.id = p.block_id WHERE p.parent_id = ? ORDER BY p.position, p.rowid',
     )
     .all(LIBRARY_BLOCK_ID) as Array<{ placement: string; position: string; created: number }>
+  const keys = rows.map(row => row.position)
+  for (let i = 1; i < keys.length; i++) {
+    if (keys[i]! > keys[i - 1]!) continue
+    let next = i + 1
+    while (next < keys.length && keys[next]! <= keys[i - 1]!) next++
+    keys[i] = generateKeyBetween(keys[i - 1]!, keys[next] ?? null)
+  }
   // Stable: pages made at one time keep their order.
   const sorted = [...rows].sort((a, b) => a.created - b.created)
   const setPosition = db.prepare('UPDATE placements SET position = ? WHERE id = ?')
   sorted.forEach((row, i) => {
-    if (row.placement !== rows[i]!.placement) setPosition.run(rows[i]!.position, row.placement)
+    if (row.position !== keys[i]) setPosition.run(keys[i], row.placement)
   })
 }
 

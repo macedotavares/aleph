@@ -764,16 +764,18 @@ function settle(db: Database, now: number, opts: Pick<LoadOptions, 'syncTagTempl
   // 14a: date values.
   settleDateValues(db, [...t.own])
 
-  // 15: the Library's filing.
+  // 15: the Library in the order its pages were made: a page the text placed
+  // in it goes to its creation's place, as the filing places one, and the
+  // rest stay where the list had them. First, so the filing finds every page
+  // in that order: a page the text put among pages made later would leave it
+  // no key between its time's neighbours.
+  if (t.lists.has(LIBRARY_BLOCK_ID)) refileInLibrary(db, [...t.placed])
+  // 15b: the Library's filing.
   // Only blocks with a row: the load files what its rows hold, and a place
   // whose heading went keeps no row (a load writes it as an empty heading).
   const hasRow = db.prepare('SELECT 1 FROM blocks WHERE id = ?').pluck()
   const filing = inOrder([...written, ...t.named, ...linksIn(db, written), ...stubs, ...madeTags, ...[...t.trashMoved].flatMap(id => subtree(db, id))])
   reconcileFilingInOrder(db, filing.filter(id => hasRow.get(id) !== undefined))
-  // 15b: the Library in the order its pages were made: a page the text placed
-  // in it goes to its creation's place, as the filing places one, and the
-  // rest stay where the list had them.
-  if (t.lists.has(LIBRARY_BLOCK_ID)) refileInLibrary(db, [...t.placed])
 
   // 16: what the trash holds, after the places the passes changed.
   if (nearTrash) settleTrashHeld(db)

@@ -468,12 +468,14 @@ describe('a reload by heading builds what a full load of the new text builds', (
     }
   })
 
-  // `RELOAD_SEEDS=400 RELOAD_EDITS=6` runs a longer walk by hand.
+  // `RELOAD_SEEDS=400 RELOAD_EDITS=6` runs a longer walk by hand, and
+  // `RELOAD_FROM=62 RELOAD_SEEDS=62` one seed of it.
   it('after random edits, a few at a time', () => {
     const seeds = Number(process.env['RELOAD_SEEDS'] ?? 60)
     const most = Number(process.env['RELOAD_EDITS'] ?? 4)
+    const first = Number(process.env['RELOAD_FROM'] ?? 1)
     const failures: string[] = []
-    for (let seed = 1; seed <= seeds; seed++) {
+    for (let seed = first; seed <= seeds; seed++) {
       let done: string[] = []
       const diff = compare(before => {
         const edited = edit(before, seed, 1 + (seed % most))
@@ -482,7 +484,7 @@ describe('a reload by heading builds what a full load of the new text builds', (
       })
       if (diff !== '') failures.push(`seed ${seed} (${done.join('; ')}):\n${diff}`)
     }
-    expect(`${failures.length} of ${seeds} differ\n${failures.slice(0, 3).join('\n\n')}`).toBe(`0 of ${seeds} differ\n`)
+    expect(`${failures.length} of ${seeds - first + 1} differ\n${failures.slice(0, 3).join('\n\n')}`).toBe(`0 of ${seeds - first + 1} differ\n`)
   }, 600_000)
 })
 
@@ -619,12 +621,14 @@ describe('a reload by file builds what a full load of the folder builds (EA12a)'
     }, 60_000)
   }
 
-  // `RELOAD_SEEDS=400 RELOAD_EDITS=6` runs a longer walk by hand.
+  // `RELOAD_SEEDS=400 RELOAD_EDITS=6` runs a longer walk by hand, and
+  // `RELOAD_FROM=62 RELOAD_SEEDS=62` one seed of it.
   it('after random edits, a few at a time, reading fewer files than the folder holds', () => {
     const seeds = Number(process.env['RELOAD_SEEDS'] ?? 60)
     const most = Number(process.env['RELOAD_EDITS'] ?? 4)
+    const first = Number(process.env['RELOAD_FROM'] ?? 1)
     const failures: string[] = []
-    for (let seed = 1; seed <= seeds; seed++) {
+    for (let seed = first; seed <= seeds; seed++) {
       let done: string[] = []
       const diff = compareByFiles(before => {
         const edited = edit(before, seed, 1 + (seed % most))
@@ -633,8 +637,9 @@ describe('a reload by file builds what a full load of the folder builds (EA12a)'
       })
       if (diff !== '') failures.push(`seed ${seed} (${done.join('; ')}):\n${diff}`)
     }
-    expect(`${failures.length} of ${seeds} differ\n${failures.slice(0, 3).join('\n\n')}`).toBe(`0 of ${seeds} differ\n`)
-    // The point of it: most reloads read a few of the files.
-    expect(reads.read).toBeLessThan(reads.all / 2)
+    expect(`${failures.length} of ${seeds - first + 1} differ\n${failures.slice(0, 3).join('\n\n')}`).toBe(`0 of ${seeds - first + 1} differ\n`)
+    // The point of it: most reloads read a few of the files, which a walk
+    // from a later seed, of a few, says nothing about.
+    if (first === 1) expect(reads.read).toBeLessThan(reads.all / 2)
   }, 600_000)
 })
