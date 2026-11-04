@@ -6,6 +6,7 @@
 // above is routing only (rule §1/§2).
 
 import { randomUUID } from 'node:crypto'
+import { newBlockId } from '@aleph/shared'
 import { Buffer } from 'node:buffer'
 import {
   ANCHOR_BLOCK_IDS,
@@ -1528,7 +1529,7 @@ export function reifyPlacementToWrapper(
 
   // 3. Insert the wrapper block W. created_at and updated_at are the same
   // instant, so `now` is bound twice.
-  const wrapperId = given.wrapperId ?? randomUUID()
+  const wrapperId = given.wrapperId ?? newBlockId(now)
   ctx.db
     .prepare(
       'INSERT INTO blocks (id, content, type, kind, created_at, updated_at) ' +

@@ -19,6 +19,7 @@ import {
   TAGS_BLOCK_ID,
   rowsEdit,
   type BlockWithPlacement,
+  newBlockId,
   type ClipboardSourceRow,
   type CreateOp,
   type PasteRowsRequest,
@@ -156,7 +157,8 @@ export function useRowsClipboard() {
    */
   const makeAtKey = useCallback(
     async (label: string, slot: PasteSlot, nodes: PastedNode[], closed: (i: number) => boolean, primaryBlockId: string): Promise<PastedRows | null> => {
-      const made = rowsEdit(slot, nodes, () => ({ blockId: crypto.randomUUID(), placementId: crypto.randomUUID() }), Date.now())
+      const at = Date.now()
+      const made = rowsEdit(slot, nodes, () => ({ blockId: newBlockId(at), placementId: crypto.randomUUID() }), at)
       if (made === null) return null
       const created = made.edit.ops.filter((op): op is CreateOp => op.kind === 'create')
       const last = made.top[made.top.length - 1]!

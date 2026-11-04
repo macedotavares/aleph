@@ -15,7 +15,7 @@
 // or a quit that finds a file changed first takes the same merge.
 
 import type { Database } from 'better-sqlite3'
-import { randomUUID } from 'node:crypto'
+import { newBlockId } from '@aleph/shared'
 import { appendFileSync, rmSync, watch, writeFileSync, type FSWatcher } from 'node:fs'
 import { auditScope } from './audit.js'
 import { dirname, join } from 'node:path'
@@ -768,7 +768,7 @@ export function createWorkspaceSession(
               if (!pending) return { before: joinFolder(base).text, after: joinFolder(theirs).text, conflicts: 0 }
               const held = joinFolder(ours(paths)).text
               const merged = mergeOrg(joinFolder(base).text, held, joinFolder(theirs).text, {
-                newId: randomUUID,
+                newId: () => newBlockId(),
                 conflictNote: conflictNote(new Date()),
               })
               return { before: held, after: merged.text, conflicts: merged.conflicts.length }
@@ -819,7 +819,7 @@ export function createWorkspaceSession(
       const baseText = joinFolder(base).text
       let content = joinFolder(theirs).text
       if (pending) {
-        const merged = mergeOrg(baseText, joinFolder(renderFolder(db).files).text, content, { newId: randomUUID, conflictNote: conflictNote(new Date()) })
+        const merged = mergeOrg(baseText, joinFolder(renderFolder(db).files).text, content, { newId: () => newBlockId(), conflictNote: conflictNote(new Date()) })
         content = merged.text
         conflicts = merged.conflicts.length
       }
@@ -1230,7 +1230,7 @@ export function createWorkspaceSession(
         const theirs = withChanges(base, changed)
         const full = renderFolder(db)
         const merged = mergeOrg(joinFolder(base).text, joinFolder(full.files).text, joinFolder(theirs).text, {
-          newId: randomUUID,
+          newId: () => newBlockId(),
           conflictNote: conflictNote(new Date()),
         })
         const files = splitText(merged.text)

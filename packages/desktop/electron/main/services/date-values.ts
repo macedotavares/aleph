@@ -3,7 +3,7 @@
 // as the Org timestamp the file holds. The writer writes that block's
 // stamp, bare, on the holder's drawer line (`ownLine`).
 
-import { randomUUID } from 'node:crypto'
+import { newBlockId } from '@aleph/shared'
 import { formatDateValue, formatOrgDate, parseDateValue, parseOrgDate, repeaterOf, setRepeater } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import { AppError, nowMs, type Ctx } from './context.js'
@@ -42,7 +42,7 @@ export function setDatePropertyValue(ctx: Ctx, valueId: string, value: string, r
   if (own) {
     statement(db, 'UPDATE blocks SET content = ?, updated_at = ? WHERE id = ?').run(text, now, ref)
   } else {
-    ref = randomUUID()
+    ref = newBlockId(now)
     statement(db, 'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)').run(
       ref,
       text,

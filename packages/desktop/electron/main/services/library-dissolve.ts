@@ -14,6 +14,7 @@
 // Everything done is written into a receipt, so undo puts it all back.
 
 import { randomUUID } from 'node:crypto'
+import { newBlockId } from '@aleph/shared'
 import type { Database } from 'better-sqlite3'
 import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, unescapeOrgLabel } from '@aleph/org'
 import type { DissolvedLibraryNode, LibraryNodeUsage } from '@aleph/shared'
@@ -110,7 +111,7 @@ function copyChildren(db: Database, sourceId: string, targetId: string, now: num
       insertPlacement.run(randomUUID(), child.id, targetId, child.position, now)
       continue
     }
-    const copyId = randomUUID()
+    const copyId = newBlockId(now)
     insertBlock.run(copyId, child.content, child.note, now, now)
     insertPlacement.run(randomUUID(), copyId, targetId, child.position, now)
     copyChildren(db, child.id, copyId, now)
@@ -137,7 +138,7 @@ export function dissolveLibraryNode(ctx: Ctx, blockId: string): DissolvedLibrary
 
   db.transaction(() => {
     for (const place of outsidePlaces(db, blockId, live)) {
-      const copyId = randomUUID()
+      const copyId = newBlockId(now)
       db.prepare('INSERT INTO blocks (id, content, type, note, created_at, updated_at) VALUES (?, ?, NULL, ?, ?, ?)').run(
         copyId,
         node.content,
@@ -169,7 +170,7 @@ export function dissolveLibraryNode(ctx: Ctx, blockId: string): DissolvedLibrary
       .pluck()
       .all(blockId) as string[]
     for (const valueId of values) {
-      const plainId = randomUUID()
+      const plainId = newBlockId(now)
       db.prepare('INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)').run(
         plainId,
         text,

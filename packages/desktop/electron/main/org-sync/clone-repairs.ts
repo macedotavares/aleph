@@ -14,7 +14,7 @@
 //   stays a row holding the link.
 
 import type { Database } from 'better-sqlite3'
-import { randomUUID } from 'node:crypto'
+import { newBlockId } from '@aleph/shared'
 import { ANCHOR_BLOCK_IDS, FAVORITES_BLOCK_ID, HOME_BLOCK_ID, LIBRARY_BLOCK_ID, calendarLabel, formatOrgLink } from '@aleph/shared'
 import { DAYS_BLOCK_ID } from '@aleph/org'
 import { AppError } from '../services/context.js'
@@ -73,7 +73,7 @@ export function convertDayClonesToLinks(db: Database, among?: readonly string[])
     }>
     if (clones.length === 0) continue
     for (const clone of clones) {
-      const row = randomUUID()
+      const row = newBlockId(clone.created_at)
       insertBlock.run(row, formatOrgLink(day, label), clone.created_at, clone.created_at)
       repoint.run(row, clone.id)
     }

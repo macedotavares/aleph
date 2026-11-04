@@ -19,6 +19,7 @@ import type { Database } from 'better-sqlite3'
 import type { BlockWithPlacement, FilterNode, PrimitiveType, SearchQuery } from '@aleph/shared'
 import { tagFilterParts } from '@aleph/shared'
 import { randomUUID } from 'node:crypto'
+import { newBlockId } from '@aleph/shared'
 import { nowMs, type Ctx } from './context.js'
 import { positionAfterLast } from './positions.js'
 import { getSearchQuery, setSearchQuery } from './search.js'
@@ -88,7 +89,7 @@ export function createSourceSearch(ctx: Ctx, defId: string): BlockWithPlacement 
   const { db } = ctx
   if (searchChildren(db, defId).length > 0) return null
   const now = nowMs()
-  const id = randomUUID()
+  const id = newBlockId(now)
   const placementId = randomUUID()
   const position = positionAfterLast(db, defId)
   db.prepare(

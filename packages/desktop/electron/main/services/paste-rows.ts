@@ -13,6 +13,7 @@
 // receipt is what undo and redo need.
 
 import { randomUUID } from 'node:crypto'
+import { newBlockId } from '@aleph/shared'
 import {
   DAYS_BLOCK_ID,
   FAVORITES_BLOCK_ID,
@@ -415,7 +416,7 @@ function insertNode(
   // Rule 3: an ID the index holds, live or trashed, is a copy's; one it
   // doesn't hold is kept, with its times and other names.
   const kept = block.id !== null && !blockExists(db, block.id) && !ANCHORS.has(block.id)
-  const blockId = kept ? block.id! : randomUUID()
+  const blockId = kept ? block.id! : newBlockId(run.now)
   const createdAt = kept ? (block.createdAt ?? run.now) : run.now
   const updatedAt = kept ? (block.updatedAt ?? createdAt) : run.now
   const isCode = block.kind === 'code'
@@ -527,7 +528,7 @@ function writeFields(
       if (ref === null) {
         // A free-text value gets a value block of its own, as the loader
         // gives one: shared with the original, an edit would change both.
-        ref = randomUUID()
+        ref = newBlockId(now)
         insertValueBlock.run(ref, settleLinks(db, val, ref), now, now)
         label = stripOrgLinks(val)
       }

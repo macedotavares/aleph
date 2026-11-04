@@ -8,7 +8,7 @@ import { RANK } from '../lib/visible-rows.js'
 import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, MouseEvent as ReactMouseEvent, ReactNode } from 'react'
 import type { BlockKind, Placement , BoundFieldRow } from '@aleph/shared'
-import { hasFigure, isImageFileName, LIST_FIRST_WINDOW, isSchemaContainerKind, ANCHOR_BLOCK_IDS, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, ROOT_BLOCK_ID, TAGS_BLOCK_ID, PROPERTIES_BLOCK_ID, CODE_KIND, QUOTE_KIND, FIELDS_KIND, TEMPLATE_KIND, generateKeyBetween, canonicalTagName, displayTagName, noterPage, indentEdit, outdentEdit, splitEdit, childEdit, swapEdit, removeEdit, linesEdit, tickEdit, mergeEdit, listKey, type KeyEdit, type NoterPlace, type TaskState } from '@aleph/shared'
+import { hasFigure, isImageFileName, LIST_FIRST_WINDOW, isSchemaContainerKind, ANCHOR_BLOCK_IDS, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, ROOT_BLOCK_ID, TAGS_BLOCK_ID, PROPERTIES_BLOCK_ID, CODE_KIND, QUOTE_KIND, FIELDS_KIND, TEMPLATE_KIND, generateKeyBetween, newBlockId, canonicalTagName, displayTagName, noterPage, indentEdit, outdentEdit, splitEdit, childEdit, swapEdit, removeEdit, linesEdit, tickEdit, mergeEdit, listKey, type KeyEdit, type NoterPlace, type TaskState } from '@aleph/shared'
 import { QuoteBlockTools } from './QuoteBlockTools.js'
 import { useRowsClipboard } from '../hooks/useRowsClipboard.js'
 import { CLONE_WARNING_HOLD_MS } from '../lib/motion.js'
@@ -964,7 +964,8 @@ function OutlineItemRow({
         const where = head === '' ? 'above' : hasChildren && !collapsed ? 'first' : 'after'
         const under = where === 'first' ? item.block.id : parentBlockId
         if (under !== null && childTagsKnown(under)?.length === 0) {
-          const newBlockId = crypto.randomUUID()
+          const at = Date.now()
+          const madeId = newBlockId(at)
           const made = splitEdit({
             row: { ...item, placement },
             list: siblings,
@@ -973,17 +974,17 @@ function OutlineItemRow({
             tail,
             before: divRef.current ? serializeEditorDOM(divRef.current) : item.block.content,
             where,
-            made: { blockId: newBlockId, placementId: crypto.randomUUID(), at: Date.now() },
+            made: { blockId: madeId, placementId: crypto.randomUUID(), at },
             task: taskState !== null ? 'todo' : null,
           })
           // A tail was on screen a moment ago, in this row: its new row shows
           // it at once, with no fade (lib/row-presence.ts).
-          if (made !== null && editAtKey({ label: 'enter-split', ...made, primaryBlockId: item.block.id, ...(tail !== '' && where !== 'above' ? { still: [newBlockId] } : {}) })) {
+          if (made !== null && editAtKey({ label: 'enter-split', ...made, primaryBlockId: item.block.id, ...(tail !== '' && where !== 'above' ? { still: [madeId] } : {}) })) {
             // The row keeps its tail until the list shows the new row, and
             // drops it in that commit (the layout effect below).
-            if (where !== 'above') pendingCutRef.current = { newBlockId, head }
+            if (where !== 'above') pendingCutRef.current = { newBlockId: madeId, head }
             // The caret goes to the start of the new row (SPEC §11.3).
-            landIn(newBlockId, where === 'above' ? undefined : 0)
+            landIn(madeId, where === 'above' ? undefined : 0)
             isProcessing.current = false
             return
           }
@@ -1139,14 +1140,15 @@ function OutlineItemRow({
       const contents = lines.slice(1).map(textToContent)
       contents[contents.length - 1] = joinContent(contents[contents.length - 1] ?? '', tail)
       if (atKeyRow && parentBlockId !== null && childTagsKnown(parentBlockId)?.length === 0) {
+        const at = Date.now()
         const made = linesEdit({
           row: { ...item, placement },
           list: siblings,
           content: joinContent(head, textToContent(lines[0] ?? '')),
           before,
           contents,
-          made: contents.map(() => ({ blockId: crypto.randomUUID(), placementId: crypto.randomUUID() })),
-          at: Date.now(),
+          made: contents.map(() => ({ blockId: newBlockId(at), placementId: crypto.randomUUID() })),
+          at,
         })
         const last = made?.edit.ops.at(-1)
         // The editor rewrote the row before the key's step: the step is told
@@ -1246,13 +1248,14 @@ function OutlineItemRow({
       const row = { ...item, placement }
       const wrapper = item.isClone === true ? wrapperFor(row) : undefined
       if ((wrapper !== undefined && wrapper !== 'as-is') || childTagsKnown(item.block.id)?.length === 0) {
-        const newBlockId = crypto.randomUUID()
-        const made = childEdit(row, heldList(item.block.id) ?? null, { blockId: newBlockId, placementId: crypto.randomUUID(), at: Date.now() }, wrapper)
+        const at = Date.now()
+        const madeId = newBlockId(at)
+        const made = childEdit(row, heldList(item.block.id) ?? null, { blockId: madeId, placementId: crypto.randomUUID(), at }, wrapper)
         if (made !== null && editAtKey({ label: 'shift-enter-create-child', ...made, primaryBlockId: item.block.id })) {
           // Forced open so the new row shows, under the row or its wrapper,
           // which keeps the placement.
           ensureExpanded(placement.id)
-          ctx.requestFocus(newBlockId)
+          ctx.requestFocus(madeId)
           return
         }
       }

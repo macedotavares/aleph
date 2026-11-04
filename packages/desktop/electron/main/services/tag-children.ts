@@ -12,6 +12,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
+import { newBlockId } from '@aleph/shared'
 import { TAGS_BLOCK_ID } from '@aleph/org'
 import type { NamedTag } from '@aleph/shared'
 import { addTag } from './blocks.js'
@@ -49,7 +50,7 @@ export function loadTagChildren(db: Database, pending: PendingChildren[], now: n
   for (const { tagId, name } of pending) {
     let childId = tagIdByName.get(name)
     if (childId === undefined) {
-      childId = randomUUID()
+      childId = newBlockId(now)
       insertBlock.run(childId, name, now, now)
       insertPlacement.run(randomUUID(), childId, TAGS_BLOCK_ID, positionAfterLast(db, TAGS_BLOCK_ID), now)
       tagIdByName.set(name, childId)

@@ -9,7 +9,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
-import { getOrCreateToday, peekToday } from './blocks.js'
+import { getOrCreateDate, getOrCreateToday, peekToday } from './blocks.js'
+import { yearBlockId } from '@aleph/shared'
+import { trashBlock } from './trash.js'
 import type { Ctx } from './context.js'
 
 const STAMP = '[2026-09-28 Mon 09:00]'
@@ -56,6 +58,31 @@ describe("today's node", () => {
       expect(contentOf(ctx, path.monthId)).toBe('2026-10 October')
       expect(contentOf(ctx, path.dayId)).toBe('2026-10-07 Wednesday')
       expect(peekToday(ctx)).toEqual(path)
+    })
+  })
+})
+
+describe('a year by its date (EA12c)', () => {
+  it('takes its id from its date', () => {
+    withCtx(ctx => {
+      expect(getOrCreateDate(ctx, 2027, 3, 14).yearId).toBe(yearBlockId(2027))
+    })
+  })
+
+  it('comes back out of the trash for a new day, its months staying there', () => {
+    withCtx(ctx => {
+      const march = getOrCreateDate(ctx, 2027, 3, 14)
+      trashBlock(ctx, march.yearId)
+      const trashed = (id: string) => ctx.db.prepare('SELECT root_id FROM trash WHERE block_id = ?').get(id) as { root_id: string | null } | undefined
+      expect(trashed(march.monthId)).toEqual({ root_id: march.yearId })
+
+      const may = getOrCreateDate(ctx, 2027, 5, 2)
+      expect(may.yearId).toBe(yearBlockId(2027))
+      expect(trashed(may.yearId)).toBeUndefined()
+      expect(trashed(march.monthId)).toEqual({ root_id: null })
+      expect(trashed(march.dayId)).toEqual({ root_id: march.monthId })
+      expect(trashed(may.monthId)).toBeUndefined()
+      expect(peekToday(ctx)).toBeNull()
     })
   })
 })

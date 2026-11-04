@@ -20,6 +20,7 @@
 // receipt: undo writes the one back, redo the other.
 
 import { randomUUID } from 'node:crypto'
+import { newBlockId } from '@aleph/shared'
 import type { Database } from 'better-sqlite3'
 import { indexToKey } from '@aleph/org'
 import {
@@ -224,7 +225,7 @@ export function restoreVersion(ctx: Ctx, version: Database, pageId: string): Res
 
   /** A copy of the version's `from` and everything under it, under fresh ids. */
   const copySubtree = (from: string, seen = new Set<string>()): string => {
-    const fresh = randomUUID()
+    const fresh = newBlockId()
     copies.set(fresh, from)
     copied += 1
     if (seen.has(from)) return fresh

@@ -16,11 +16,10 @@
 // Lines before the first heading are notes for whoever edits the template,
 // and are dropped.
 
-import { randomUUID } from 'node:crypto'
-import { MONTH_NAMES, dayHeading, formatDayLabel, monthHeading } from '@aleph/shared'
+import { MONTH_NAMES, newBlockId, dayHeading, formatDayLabel, monthHeading } from '@aleph/shared'
 import template from './first-run.org?raw'
 
-export function firstRunOrg(today: Date = new Date(), newId: () => string = randomUUID): string {
+export function firstRunOrg(today: Date = new Date(), newId: () => string = () => newBlockId(today.getTime())): string {
   const ids = new Map<string, string>()
   const body = template.slice(Math.max(0, template.search(/^\* /m)))
   const month = MONTH_NAMES[today.getMonth()]!

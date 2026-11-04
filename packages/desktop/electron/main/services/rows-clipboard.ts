@@ -7,7 +7,7 @@
 // tagged node, which the Library files, or a node placed twice) goes in as a
 // placement line, so a paste keeps it the same node; the rest is copied.
 
-import { randomUUID } from 'node:crypto'
+import { newBlockId } from '@aleph/shared'
 import {
   CODE_KIND,
   CONTAINER_KINDS,
@@ -29,7 +29,6 @@ import {
 import {
   ANCHOR_IDS,
   flattenOrgLabel,
-  formatOrgTimestamp,
   serializeSubtree,
   type SerializeData,
   type SubtreeRoot,
@@ -112,8 +111,7 @@ function flavours(ctx: Ctx, copied: CopiedRoot[], mode: 'copy' | 'cut'): CopiedR
       // A day copies as a row holding its date link, the shape a load gives
       // a day's clone, with its rows under it.
       const link = formatOrgLink(c.dayId, c.label)
-      const now = formatOrgTimestamp(nowMs())
-      org.push(`* ${link}\n:PROPERTIES:\n:ID: ${randomUUID()}\n:CREATED: ${now}\n:UPDATED: ${now}\n:END:\n`)
+      org.push(`* ${link}\n:PROPERTIES:\n:ID: ${newBlockId(nowMs())}\n:END:\n`)
       plain.push(`* ${link}\n`)
       placements.push(null)
       rows.push({ placementId: c.placementId, blockId: c.dayId, clone: false })

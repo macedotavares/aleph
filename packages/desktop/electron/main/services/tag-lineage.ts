@@ -12,6 +12,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
+import { newBlockId } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import { TAGS_BLOCK_ID } from '@aleph/org'
 import type { InheritedTagField } from '@aleph/shared'
@@ -314,7 +315,7 @@ export function loadTagExtends(db: Database, pending: PendingExtends[], now: num
   const resolve = (name: string): string => {
     const found = tagIdByName.get(name)
     if (found !== undefined) return found
-    const id = randomUUID()
+    const id = newBlockId(now)
     insertBlock.run(id, name, now, now)
     insertPlacement.run(randomUUID(), id, TAGS_BLOCK_ID, positionAfterLast(db, TAGS_BLOCK_ID), now)
     tagIdByName.set(name, id)

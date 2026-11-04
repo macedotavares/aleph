@@ -12,6 +12,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
+import { newBlockId } from '@aleph/shared'
 import { FIELDS_KIND, OPTIONS_KIND, TEMPLATE_KIND, indexToKey } from '@aleph/org'
 import { CODE_KIND, TRAIL_KIND, generateNKeysBetween } from '@aleph/shared'
 import { statement } from '../db/statements.js'
@@ -145,7 +146,7 @@ export function broadcastTemplate(
 
   /** A new copy of `row` and everything under it, under `parentId`. */
   const copy = (row: SourceRow, parentId: string, position: string): void => {
-    const id = randomUUID()
+    const id = newBlockId(now)
     blocks.push([id, row.content, row.id, row.code, row.code === CODE_KIND ? row.header : null])
     if (row.code === 'search') searches.push([id, row.id])
     if (row.code === TRAIL_KIND) trails.push([id, row.id])

@@ -10,7 +10,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
-import { TRAIL_KIND, generateKeyBetween, isTagColorName, readDayHeading, readMonthHeading, readYearHeading } from '@aleph/shared'
+import { TRAIL_KIND, generateKeyBetween, newBlockId, isTagColorName, readDayHeading, readMonthHeading, readYearHeading } from '@aleph/shared'
 import { ANCHOR_LABELS, seedIfNeeded } from '../db/seed.js'
 import { statement } from '../db/statements.js'
 import {
@@ -306,7 +306,7 @@ export function readDefinitions(blocks: readonly OrgBlock[]): DefinitionHeading[
     // Deeper descendants are skipped but do NOT close the section.
     if (block.level !== propertiesLevel + 1) continue
 
-    out.push({ heading: block, id: block.id ?? randomUUID(), slot: positionCounter })
+    out.push({ heading: block, id: block.id ?? newBlockId(block.createdAt ?? undefined), slot: positionCounter })
     positionCounter += 1
   }
   return out
@@ -682,10 +682,10 @@ export function readTree(blocks: readonly OrgBlock[], definitionIdOf: ReadonlyMa
       }
     }
 
-    // A heading with no :ID: (typed in Emacs) gets a fresh one, which the
-    // next save writes.
+    // A heading with no :ID: (typed in Emacs) gets a fresh one, holding its
+    // `:CREATED:` when it has one (EA12c), which the next save writes.
     const minted = block.id === null || seenIds.has(block.id)
-    const blockId = minted ? randomUUID() : block.id!
+    const blockId = minted ? newBlockId(block.createdAt ?? undefined) : block.id!
     seenIds.add(blockId)
     const ownDate = calendarDateOf(blockId, parentId, block.content)
 

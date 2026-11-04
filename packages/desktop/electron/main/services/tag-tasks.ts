@@ -15,6 +15,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
+import { newBlockId } from '@aleph/shared'
 import { OPTIONS_KIND, TAGS_BLOCK_ID } from '@aleph/org'
 import {
   ANCHOR_BLOCK_IDS,
@@ -239,7 +240,7 @@ function insertValue(db: Database, rowId: string, value: string, refBlockId: str
 
 /** A private value block holding `content`, as a value cell makes one. */
 function newValueBlock(db: Database, content: string, now: number): string {
-  const id = randomUUID()
+  const id = newBlockId(now)
   db.prepare('INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)').run(id, content, now, now)
   return id
 }

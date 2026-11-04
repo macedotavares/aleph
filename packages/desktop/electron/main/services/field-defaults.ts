@@ -6,7 +6,7 @@
 // moment, Block created the block's own; an option is named by its link;
 // anything else is the text. A field set by a variable takes no default.
 
-import { randomUUID } from 'node:crypto'
+import { newBlockId } from '@aleph/shared'
 import { formatDateValue, resolveSystemVariable, systemVariable, type PrimitiveType } from '@aleph/shared'
 import type { Ctx } from './context.js'
 import { nowMs } from './context.js'
@@ -24,7 +24,7 @@ function optionTarget(raw: string): string | null {
 
 /** A value block of its own, unplaced, as every value the app makes has. */
 function valueBlock(ctx: Ctx, content: string, now: number): string {
-  const id = randomUUID()
+  const id = newBlockId(now)
   statement(ctx.db, 'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)').run(
     id,
     content,

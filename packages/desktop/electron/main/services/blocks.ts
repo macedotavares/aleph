@@ -58,7 +58,7 @@ import {
   indexToKey,
   normalizeNote,
 } from '@aleph/org'
-import { ANCHOR_BLOCK_IDS, CODE_KIND, QUOTE_KIND, TRAIL_KIND, WordMatch, canonicalTagName, matchesWords, rankByWords, searchWords, startsWithWords, typedWords, wordMatchOf, type Typed, dayHeading, formatOrgLink, formatRepeater, liveVariablesFor, monthHeading, optionsApply, parseOrgDate, readDayHeading, readYearHeading, repeaterOf, type SystemVariableId } from '@aleph/shared'
+import { ANCHOR_BLOCK_IDS, newBlockId, yearBlockId, CODE_KIND, QUOTE_KIND, TRAIL_KIND, WordMatch, canonicalTagName, matchesWords, rankByWords, searchWords, startsWithWords, typedWords, wordMatchOf, type Typed, dayHeading, formatOrgLink, formatRepeater, liveVariablesFor, monthHeading, optionsApply, parseOrgDate, readDayHeading, readYearHeading, repeaterOf, type SystemVariableId } from '@aleph/shared'
 import { notCode } from './code-blocks.js'
 import { deferLabels, keepRelabelReceipt, relabelRename, takeDeferredLabels } from './labels.js'
 import { copyTrailQuestion } from './trail-question.js'
@@ -171,7 +171,7 @@ export function findOrCreateTagBlock(ctx: Ctx, tag: string, now: number): string
   if (existing !== null) {
     return existing
   }
-  const blockId = randomUUID()
+  const blockId = newBlockId(now)
   db.prepare(
     'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)',
   ).run(blockId, tag, now, now)
@@ -224,26 +224,26 @@ export function deepCopySubtree(
     const srcChildId = child[0] as string
     const content = child[1] as string
     const position = child[2] as string
-    const newBlockId = randomUUID()
+    const copyId = newBlockId(now)
     statement(
       db,
       'INSERT INTO blocks (id, content, type, template_tag, template_source_id, kind, code_header, clip_place, clip_document, created_at, updated_at) ' +
         'VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?)',
-    ).run(newBlockId, content, templateTag, srcChildId, child[3] ?? null, child[4] ?? null, child[5] ?? null, child[6] ?? null, now, now)
+    ).run(copyId, content, templateTag, srcChildId, child[3] ?? null, child[4] ?? null, child[5] ?? null, child[6] ?? null, now, now)
     const newPlacementId = randomUUID()
     statement(
       db,
       'INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)',
-    ).run(newPlacementId, newBlockId, targetBlockId, position, now)
+    ).run(newPlacementId, copyId, targetBlockId, position, now)
     if (child[3] === 'search') {
       statement(
         db,
         'INSERT OR IGNORE INTO block_search_queries (block_id, query_json, updated_at) ' +
           'SELECT ?, query_json, ? FROM block_search_queries WHERE block_id = ?',
-      ).run(newBlockId, now, srcChildId)
+      ).run(copyId, now, srcChildId)
     }
-    if (child[3] === TRAIL_KIND) copyTrailQuestion(db, srcChildId, newBlockId, now)
-    deepCopySubtree(ctx, srcChildId, newBlockId, now, templateTag)
+    if (child[3] === TRAIL_KIND) copyTrailQuestion(db, srcChildId, copyId, now)
+    deepCopySubtree(ctx, srcChildId, copyId, now, templateTag)
   }
 }
 
@@ -333,7 +333,7 @@ export function ensureTagContainer(ctx: Ctx, tagBlockId: string, kind: string, n
   const existing = getTagContainer(ctx, tagBlockId, kind)
   if (existing !== null) return existing
   const { db } = ctx
-  const id = randomUUID()
+  const id = newBlockId(now)
   db.prepare(
     'INSERT INTO blocks (id, content, type, kind, created_at, updated_at) VALUES (?, ?, NULL, ?, ?, ?)',
   ).run(id, kind === FIELDS_KIND ? 'Fields' : 'Template', kind, now, now)
@@ -1595,8 +1595,8 @@ export function createBlock(
   if (underProperties) assertDefinitionNameFree(db, content, null)
 
   const now = given.at ?? nowMs()
-  const blockId = given.id ?? randomUUID()
   const createdAt = given.created ?? now
+  const blockId = given.id ?? newBlockId(createdAt)
   const placementId = given.placementId ?? randomUUID()
 
   db.prepare(
@@ -1892,7 +1892,7 @@ export function updateBlock(
 export function createLinkTarget(ctx: Ctx, content: string): BlockWithPlacement {
   const { db } = ctx
   const now = nowMs()
-  const id = randomUUID()
+  const id = newBlockId(now)
   db.prepare('INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)').run(
     id,
     content,
@@ -3028,7 +3028,7 @@ export function findOrCreatePropertyDefinition(
     return existing
   }
   // Create new
-  const defId = randomUUID()
+  const defId = newBlockId(now)
   db.prepare(
     'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)',
   ).run(defId, name, now, now)
@@ -3085,7 +3085,7 @@ export function createPropertyDefinition(
 ): PropertyDefinition {
   const { db } = ctx
   const now = nowMs()
-  const defId = randomUUID()
+  const defId = newBlockId(now)
   db.prepare(
     'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)',
   ).run(defId, name, now, now)
@@ -3227,7 +3227,7 @@ function ensureOptionsContainer(ctx: Ctx, defId: string, now: number): string {
   )
   if (existing !== undefined && existing !== null) return existing
 
-  const containerId = randomUUID()
+  const containerId = newBlockId(now)
   db.prepare(
     'INSERT INTO blocks (id, content, type, kind, created_at, updated_at) VALUES (?, ?, NULL, ?, ?, ?)',
   ).run(containerId, 'Options', OPTIONS_KIND, now, now)
@@ -3758,8 +3758,10 @@ function findOrCreateCalendarChild(
   if (existing !== null) {
     return { id: existing, made: false }
   }
-  // Create new
-  const blockId = randomUUID()
+  // Create new: a year by its date (EA12c), since no file keeps its id.
+  const year = depth === 1 ? readYearHeading(heading) : null
+  const blockId = year !== null ? yearBlockId(year) : newBlockId(now)
+  if (year !== null && yearBackFromTrash(db, blockId)) return { id: blockId, made: true }
   db.prepare(
     'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)',
   ).run(blockId, heading, now, now)
@@ -3770,6 +3772,24 @@ function findOrCreateCalendarChild(
     'INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)',
   ).run(placementId, blockId, parentId, nextPos, now)
   return { id: blockId, made: true }
+}
+
+/**
+ * A year you deleted, wanted again: its id is its date's, so the year comes
+ * out of the trash, and its months stay there, each an entry of its own. A
+ * new day in 2027 brings back none of the days you deleted with 2027.
+ */
+function yearBackFromTrash(db: Database, yearId: string): boolean {
+  const trashedAt = db.prepare('SELECT trashed_at FROM trash WHERE block_id = ? AND root_id IS NULL').pluck().get(yearId) as
+    | number
+    | undefined
+  if (trashedAt === undefined) return false
+  db.prepare(
+    'INSERT OR REPLACE INTO trash (block_id, trashed_at) SELECT block_id, ? FROM placements WHERE parent_id = ?',
+  ).run(trashedAt, yearId)
+  db.prepare('DELETE FROM trash WHERE block_id = ?').run(yearId)
+  settleTrashHeld(db)
+  return true
 }
 
 /**
