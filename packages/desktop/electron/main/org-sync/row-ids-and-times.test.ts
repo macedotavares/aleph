@@ -1,5 +1,6 @@
 // Every row keeps its :ID: and its times in the file
-// (docs/plans/row-ids-and-times.md).
+// (docs/plans/row-ids-and-times.md), the times written where the id doesn't
+// hold them (EA12c, docs/plans/ea12-the-folder-of-org-files.md).
 
 import { describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -12,6 +13,7 @@ import { createPlacement, getChildren, movePlacement } from '../services/placeme
 import { loadWorkspace } from './load.js'
 import { serializeWorkspace } from './sync.js'
 import { reserialize } from './test-support.js'
+import { createdOfId } from '@aleph/org'
 
 const STAMP = '[2026-09-20 Sun 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:UPDATED: ${STAMP}\n:END:\n`
@@ -57,17 +59,25 @@ const times = (ctx: Ctx, id: string) =>
     created: number
     updated: number
   }
-/** The drawer written under the first heading reading `heading`. */
+/** The drawer written under the first heading reading `heading`: its id, and its times where written. */
 const drawerUnder = (text: string, heading: string) =>
-  new RegExp(`\\n\\*+ ${heading}\\n:PROPERTIES:\\n:ID: ([^\\n]+)\\n:CREATED: (\\[[^\\]]+\\])\\n:UPDATED: (\\[[^\\]]+\\])\\n`, 'u').exec(text)
+  new RegExp(
+    `\\n\\*+ ${heading}\\n:PROPERTIES:\\n:ID: ([^\\n]+)\\n(?::CREATED: (\\[[^\\]]+\\])\\n)?(?::UPDATED: (\\[[^\\]]+\\])\\n)?`,
+    'u',
+  ).exec(text)
 
 describe('every row keeps its ID and its times', () => {
   it('gives a plain row a drawer, and keeps its ID and times through a reload', () => {
     const first = withCtx(OLD, ctx => serializeWorkspace(ctx.db))
     const alpha = drawerUnder(first, 'Alpha')
     expect(alpha).not.toBeNull()
+    // Its id holds its time: the drawer needs neither line.
+    expect(createdOfId(alpha![1]!)).not.toBeNull()
+    expect(alpha![2]).toBeUndefined()
+    expect(alpha![3]).toBeUndefined()
     withCtx(first, ctx => {
       expect(idOf(ctx, 'Alpha')).toBe(alpha![1])
+      expect(times(ctx, alpha![1]!)).toEqual({ created: createdOfId(alpha![1]!), updated: createdOfId(alpha![1]!) })
       expect(serializeWorkspace(ctx.db)).toBe(first)
     })
     expect(reserialize(first)).toBe(first)
@@ -90,8 +100,27 @@ describe('every row keeps its ID and its times', () => {
   it('a move leaves the edited time alone', () => {
     withCtx(OLD, ctx => {
       const note = getChildren(ctx, HOME).find(c => c.block.id === NOTE)!
+      const before = times(ctx, NOTE)
       movePlacement(ctx, note.placement.id, HOME, 'a0')
-      expect(drawerUnder(serializeWorkspace(ctx.db), 'Note')![3]).toBe(STAMP)
+      expect(times(ctx, NOTE)).toEqual(before)
+      // Edited in its creation's minute: no :UPDATED: line.
+      const written = drawerUnder(serializeWorkspace(ctx.db), 'Note')!
+      expect(written[2]).toBe(STAMP)
+      expect(written[3]).toBeUndefined()
+    })
+  })
+
+  it('a row made in the app writes its id alone, and keeps its times through a reload', () => {
+    const first = withCtx(OLD, ctx => {
+      createBlock(ctx, 'Made today', null, HOME, 'z0')
+      return serializeWorkspace(ctx.db)
+    })
+    const made = drawerUnder(first, 'Made today')!
+    expect(made[2]).toBeUndefined()
+    expect(made[3]).toBeUndefined()
+    withCtx(first, ctx => {
+      expect(times(ctx, made[1]!)).toEqual({ created: createdOfId(made[1]!), updated: createdOfId(made[1]!) })
+      expect(serializeWorkspace(ctx.db)).toBe(first)
     })
   })
 

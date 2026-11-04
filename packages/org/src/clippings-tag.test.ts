@@ -36,7 +36,7 @@ describe(':CLIPPINGS: on a tag block', () => {
     data.tagClippings.add(TAG)
     data.tagClippings.add(OTHER)
     const out = serialize(data)
-    expect(out).toContain(`:UPDATED: ${STAMP}\n:TASK: on\n:CLIPPINGS: on\n:END:\n`)
+    expect(out).toContain(`:CREATED: ${STAMP}\n:TASK: on\n:CLIPPINGS: on\n:END:\n`)
     expect(out.match(/:CLIPPINGS:/gu)).toHaveLength(1)
     expect(parse(out).find(b => b.id === TAG)).toMatchObject({ tagClippings: true })
   })

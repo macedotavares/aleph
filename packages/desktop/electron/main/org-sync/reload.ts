@@ -165,12 +165,12 @@ interface Read {
   order: Map<string, number>
 }
 
-function read(texts: WorkspaceTexts): Read {
+function read(texts: WorkspaceTexts, now: number): Read {
   const grafted = graftTrash(parse(texts.text), parse(texts.trash))
   const blocks = grafted.blocks
-  const definitions = readDefinitions(blocks)
+  const definitions = readDefinitions(blocks, now)
   const bindings = readBindings(blocks, new Set(grafted.trashed.keys()))
-  const tree = readTree(blocks, definitionIds(definitions))
+  const tree = readTree(blocks, definitionIds(definitions), now)
   const byId = new Map<string, TreeBlock>()
   const entries = new Map<string, Entry[]>()
   const parents = new Map<string, string[]>()
@@ -320,8 +320,8 @@ function compareAndWrite(
   // The same texts: nothing to read. A rebuild behind the window whose
   // files nothing wrote while it built catches up so (§2).
   if (before.text === after.text && before.trash === after.trash) return { ok: true, headings: 0, lists: 0, changed: [], outside: 0 }
-  const b = read(before)
-  const a = read(after)
+  const b = read(before, now)
+  const a = read(after, now)
 
   // The index's ids are the ones `before` names: a heading there with none
   // would have one only the index knows.

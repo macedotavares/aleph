@@ -49,7 +49,7 @@ export { escapeNoteLine, normalizeNote, noteBodyLines, unescapeNoteLine } from '
 export { escapeSrcLine, srcBlockLines, unescapeSrcLine } from './src-block.js'
 export { isQuoteBegin, isQuoteEnd, joinQuoteLines, quoteBlockLines } from './quote-block.js'
 export { parseTaskKeyword, taskKeywordPrefix } from './task-keyword.js'
-export { formatOrgTimestamp, parseCreatedValue } from './timestamp.js'
+export { createdOfId, formatOrgTimestamp, parseCreatedValue } from './timestamp.js'
 export { indexToKey } from './position.js'
 export {
   buildPropertySlugIndex,

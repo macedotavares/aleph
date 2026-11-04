@@ -36,7 +36,7 @@ describe(':HIDDEN: on a block', () => {
     data.hiddenFields.set(NOTE, ['status', 'due'])
     data.blockProps.set(NOTE, [['priority', 'high']])
     expect(serialize(data)).toContain(
-      `** A task  :task:\n:PROPERTIES:\n:ID: ${NOTE}\n:CREATED: ${STAMP}\n:UPDATED: ${STAMP}\n:HIDDEN: status due\n:priority: high\n:END:\n`,
+      `** A task  :task:\n:PROPERTIES:\n:ID: ${NOTE}\n:CREATED: ${STAMP}\n:HIDDEN: status due\n:priority: high\n:END:\n`,
     )
   })
 

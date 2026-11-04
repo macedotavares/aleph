@@ -1,5 +1,5 @@
 // `:COLOR:` on a tag block (docs/plans/tag-colours.md): a reserved drawer
-// key, read into `color`, written after `:UPDATED:` and only under Tags.
+// key, read into `color`, written after the times and only under Tags.
 
 import { describe, expect, it } from 'vitest'
 import { parse } from './parse.js'
@@ -25,7 +25,7 @@ describe(':COLOR: on a tag block', () => {
     expect(user).toMatchObject({ color: null, properties: [['color', 'teal']] })
   })
 
-  it('serializes after :UPDATED: on the tag block', () => {
+  it('serializes after the times on the tag block', () => {
     const data = emptySerializeData()
     const at = new Date(2026, 8, 29, 23, 40).getTime()
     data.blocks.set(ROOT_BLOCK_ID, ['Root', at])
@@ -35,7 +35,7 @@ describe(':COLOR: on a tag block', () => {
     data.children.set(TAGS_BLOCK_ID, [TAG])
     data.tagColors.set(TAG, 'teal')
     expect(serialize(data)).toContain(
-      `*** pessoa\n:PROPERTIES:\n:ID: ${TAG}\n:CREATED: ${STAMP}\n:UPDATED: ${STAMP}\n:COLOR: teal\n:END:\n`,
+      `*** pessoa\n:PROPERTIES:\n:ID: ${TAG}\n:CREATED: ${STAMP}\n:COLOR: teal\n:END:\n`,
     )
   })
 

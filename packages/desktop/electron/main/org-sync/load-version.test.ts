@@ -17,10 +17,10 @@ import type { Database } from 'better-sqlite3'
 import { openDatabase } from '../db/index.js'
 import { loadFiles } from './load-files.js'
 import { LOAD_VERSION } from './load-version.js'
-import { joinFolder } from '@aleph/org'
+import { createdOfId, joinFolder } from '@aleph/org'
 import { listOrgFiles, readOrgTexts } from '../workspace-folder.js'
 
-const RECORDED = { version: 4, digest: '871caf44afa9f8a1' }
+const RECORDED = { version: 5, digest: 'bd8e1fca63f6f8ad' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 
@@ -34,7 +34,8 @@ function wallClock(ms: number): string {
 /**
  * Every table's rows, each as JSON: the ids a load mints (a placement's, a
  * value's, a block's for a heading with none) as one word, the load's clock
- * as another, and every other time as the wall clock the file wrote.
+ * as another, a time the row's id holds as a third (EA12c), and every other
+ * time as the wall clock the file wrote.
  */
 function tables(db: Database, known: ReadonlySet<string>, from: number, to: number): Record<string, string[]> {
   const virtual = new Set(
@@ -47,17 +48,19 @@ function tables(db: Database, known: ReadonlySet<string>, from: number, to: numb
   for (const name of names) {
     const rows = db.prepare(`SELECT * FROM "${name}"`).all() as Array<Record<string, unknown>>
     out[name] = rows
-      .map(row =>
-        JSON.stringify(
+      .map(row => {
+        const idTime = typeof row['id'] === 'string' ? createdOfId(row['id']) : null
+        return JSON.stringify(
           Object.fromEntries(
             Object.entries(row).map(([k, v]) => {
               if (typeof v === 'string') return [k, v.replace(UUID, id => (known.has(id) ? id : '<minted>'))]
+              if (typeof v === 'number' && v === idTime) return [k, '<its id>']
               if (typeof v === 'number' && v >= 1e12) return [k, v >= from && v <= to ? '<now>' : wallClock(v)]
               return [k, v]
             }),
           ),
-        ),
-      )
+        )
+      })
       .sort()
   }
   return out

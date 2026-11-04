@@ -343,12 +343,21 @@ They exist to keep the org files valid Org, readable, and stable across a
 load and a save. See `packages/org/src/serialize.ts` and `folder.ts` for the
 format contract.
 
-1. **Every block heading carries a property drawer**, with `:ID:`,
-   `:CREATED:` and `:UPDATED:`, the last two in local time as Emacs writes
-   them. Since 2026-09-29 (`docs/plans/row-ids-and-times.md`) every block has
-   a stable identity and keeps its times across launches: plain rows, tag
-   blocks, calendar years, months and days, containers, definitions and
-   anchors alike. The drawer then carries whatever else the block has, in a
+1. **Every block heading carries a property drawer**, with its `:ID:`, and
+   `:CREATED:` and `:UPDATED:` where the id doesn't say them, in local time
+   as Emacs writes them. Since 2026-09-29 (`docs/plans/row-ids-and-times.md`)
+   every block has a stable identity and keeps its times across launches:
+   plain rows, tag blocks, calendar years, months and days, containers,
+   definitions and anchors alike. Since EA12c (2026-11-04,
+   `docs/plans/ea12-the-folder-of-org-files.md`) a new block's id is a
+   UUIDv7 holding when it was made, from `@aleph/shared`'s `newBlockId`, the
+   one maker every caller uses: `:CREATED:` is written only when the id
+   holds no time or another minute (a block made before, an id Emacs made,
+   an import, a copy keeping its date), and `:UPDATED:` only when its minute
+   is not the creation's. A load reads a missing `:CREATED:` from the id, to
+   the minute, and a missing `:UPDATED:` as the creation. A year of the
+   Calendar takes its id from its date (`yearBlockId`). The drawer then
+   carries whatever else the block has, in a
    fixed key order: `:ALIASES:` (its other names, in org-roam's quoting,
    `docs/plans/other-names.md`), `:KIND:`, `:QUERY:`, `:FROM:` and `:TO:`
    (a trail's question, each a link, `docs/plans/trail-queries.md`),

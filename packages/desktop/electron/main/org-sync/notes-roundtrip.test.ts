@@ -158,7 +158,7 @@ describe('notes through the org file', () => {
     // note; its other places are link lines.
     expect(text).toContain(`*** [[id:${CLONED}][Cloned]]\n*** Holder`)
     expect(text).toContain(
-      `*** Cloned\n:PROPERTIES:\n:ID: ${CLONED}\n:CREATED: ${STAMP}\n:UPDATED: ${STAMP}\n:END:\nthe clone's note\n** Calendar`,
+      `*** Cloned\n:PROPERTIES:\n:ID: ${CLONED}\n:CREATED: ${STAMP}\n:END:\nthe clone's note\n** Calendar`,
     )
   })
 
@@ -181,7 +181,7 @@ describe('notes through the org file', () => {
       return serializeWorkspace(ctx.db)
     })
     expect(text).toMatch(
-      /\*\*\* \[\[id:[^\]]+\]\[Target\]\]\n:PROPERTIES:\n:ID: [^\n]+\n:CREATED: [^\n]+\n:UPDATED: [^\n]+\n:END:\nwhy this link is here\n/,
+      /\*\*\* \[\[id:[^\]]+\]\[Target\]\]\n:PROPERTIES:\n:ID: [^\n]+\n(?::CREATED: [^\n]+\n)?(?::UPDATED: [^\n]+\n)?:END:\nwhy this link is here\n/,
     )
     withCtx(text, ctx => {
       const row = getChildren(ctx, HOME).find(c => c.block.content === `[[id:${TARGET}][Target]]`)!

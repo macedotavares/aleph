@@ -126,7 +126,7 @@ describe('Keep', () => {
       const heading = file.slice(file.indexOf('Carolina Pires → App Aurora'))
       expect(heading).toMatch(
         new RegExp(
-          `^Carolina Pires → App Aurora\\n:PROPERTIES:\\n:ID: ${kept.trailId}\\n:CREATED: .*\\n:UPDATED: .*\\n` +
+          `^Carolina Pires → App Aurora\\n:PROPERTIES:\\n:ID: ${kept.trailId}\\n(?::CREATED: .*\\n)?(?::UPDATED: .*\\n)?` +
             `:KIND: trail\\n:FROM: \\[\\[id:${CAROL}\\]\\[Carolina Pires\\]\\]\\n:TO: \\[\\[id:${AURORA}\\]\\[App Aurora\\]\\]\\n:END:\\n` +
             `\\*+ from → \\[\\[id:${CAROL}\\]\\[Carolina Pires\\]\\]\\n`,
         ),

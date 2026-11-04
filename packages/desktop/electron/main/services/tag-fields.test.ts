@@ -50,7 +50,7 @@ const NOTE = 'fd000000-0000-4000-a000-000000000003'
 const TEMPLATE = 'fe000000-0000-4000-a000-000000000003'
 
 const h = (lvl: number, title: string, id: string, extra = '') =>
-  `${'*'.repeat(lvl)} ${title}\n:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:UPDATED: ${STAMP}\n${extra}:END:\n`
+  `${'*'.repeat(lvl)} ${title}\n:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
 
 // Two books, one with a note under it and a rating; #book binds author and
 // rating and has an empty Template; #media binds year.
@@ -208,7 +208,7 @@ describe('× hides a tag field on one block', () => {
       expect(fields(ctx, DUNE)).toEqual(['rating tag = 5', 'author tag hidden'])
       expect(fields(ctx, EMMA)).toEqual(['author tag', 'rating tag'])
       expect(storedRows(ctx)).toEqual([{ block_id: DUNE, property_id: RATING }])
-      expect(serializeWorkspace(ctx.db)).toContain(`:ID: ${DUNE}\n:CREATED: ${STAMP}\n:UPDATED: ${STAMP}\n:HIDDEN: author\n:rating: `)
+      expect(serializeWorkspace(ctx.db)).toContain(`:ID: ${DUNE}\n:CREATED: ${STAMP}\n:HIDDEN: author\n:rating: `)
       showBlockField(ctx, DUNE, AUTHOR)
       expect(fields(ctx, DUNE)).toEqual(['author tag', 'rating tag = 5'])
       expect(serializeWorkspace(ctx.db)).not.toContain(':HIDDEN:')

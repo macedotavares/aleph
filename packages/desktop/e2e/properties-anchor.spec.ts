@@ -55,7 +55,7 @@ test.describe('a row added under Properties', () => {
       await page.waitForTimeout(1500)
 
       const org = workspaceText(ws.dir)
-      expect(org).toMatch(/\*\*\* servings\n:PROPERTIES:\n:ID: [0-9a-f-]+\n:CREATED: [^\n]+\n:UPDATED: [^\n]+\n:TYPE: text\n/)
+      expect(org).toMatch(/\*\*\* servings\n:PROPERTIES:\n:ID: [0-9a-f-]+\n(?::CREATED: [^\n]+\n)?(?::UPDATED: [^\n]+\n)?:TYPE: text\n/)
 
       // And it is still a property after the index is rebuilt from the file.
       const next = await ws.reopen()

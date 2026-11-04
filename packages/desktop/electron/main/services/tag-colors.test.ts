@@ -118,7 +118,7 @@ describe('setTagColor', () => {
       const c = { ...ctx, requestOrgSync: () => { synced += 1 } }
       setTagColor(c, BOOK, 'pink')
       expect(colourOf(c, 'book')).toBe('pink')
-      expect(serializeWorkspace(c.db)).toContain(`:ID: ${BOOK}\n:CREATED: ${STAMP}\n:UPDATED: ${STAMP}\n:COLOR: pink\n`)
+      expect(serializeWorkspace(c.db)).toContain(`:ID: ${BOOK}\n:CREATED: ${STAMP}\n:COLOR: pink\n`)
     })
     expect(synced).toBe(1)
   })

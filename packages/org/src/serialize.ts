@@ -18,7 +18,7 @@
 // keeps an `OwnLinesCache` across saves runs the same walk and renders only
 // the placements it dropped, so the two can't disagree on a byte.
 
-import { CODE_KIND, QUOTE_KIND, codeTitle, formatOrgLink, readMonthHeading, readYearHeading } from '@aleph/shared'
+import { CODE_KIND, QUOTE_KIND, codeTitle, formatOrgLink, readMonthHeading, readYearHeading, timeOfId } from '@aleph/shared'
 import { formatAliases } from './aliases.js'
 import { ANCHOR_FILE, HOME_FILE, libraryFile, monthFile, ownLinesAsTop, yearFile } from './folder.js'
 import { flattenOrgLabel } from './links.js'
@@ -97,6 +97,21 @@ function renderLinkLine(blockId: string, parentId: string, data: SerializeData):
 }
 
 /**
+ * A drawer's times, as EA12c trims them (docs/plans/ea12-the-folder-of-org-files.md,
+ * The drawer trimmed): `:CREATED:` only when the id holds no time, or holds
+ * another minute (an import, a copy keeping its date), and `:UPDATED:` only
+ * when its minute is not the creation's. A load reads what's left out back:
+ * the creation from the id, the last edit as the creation.
+ */
+function timeLines(id: string, createdAt: number, updatedAt: number): string {
+  const created = formatOrgTimestamp(createdAt)
+  const idTime = timeOfId(id)
+  const lines = idTime !== null && formatOrgTimestamp(idTime) === created ? '' : `:CREATED: ${created}\n`
+  const updated = formatOrgTimestamp(updatedAt)
+  return updated === created ? lines : `${lines}:UPDATED: ${updated}\n`
+}
+
+/**
  * A block's heading, planning line, drawer and note, after the stars. The
  * clipboard's plain flavour asks for it with no drawer
  * (docs/plans/rows-on-the-clipboard.md); the file always has one.
@@ -160,15 +175,14 @@ function renderBlock(
   }
 
   // Every block heading carries a drawer: its :ID:, and when it was made
-  // and last edited (docs/plans/row-ids-and-times.md). The placement lines
-  // stay bare, because a bare heading that is only a link is how the file
-  // marks a placement.
+  // and last edited where the id doesn't say (docs/plans/row-ids-and-times.md,
+  // EA12c). The placement lines stay bare, because a bare heading that is
+  // only a link is how the file marks a placement.
   // Fixed key order. Alphabetising is invisible to the parser but fails
   // byte comparison on every drawer in the file.
   out.push(':PROPERTIES:\n')
   out.push(`:ID: ${blockId}\n`)
-  out.push(`:CREATED: ${formatOrgTimestamp(createdAt)}\n`)
-  out.push(`:UPDATED: ${formatOrgTimestamp(updatedAt)}\n`)
+  out.push(timeLines(blockId, createdAt, updatedAt))
   // Its other names, after its times (docs/plans/other-names.md).
   const aliases = data.aliases.get(blockId)
   if (aliases !== undefined && aliases.length > 0) out.push(`:ALIASES: ${formatAliases(aliases)}\n`)
@@ -254,8 +268,7 @@ function renderDefinition(def: PropertyDef, data: SerializeData, marks: readonly
   out.push(` ${def.name}\n`)
   out.push(':PROPERTIES:\n')
   out.push(`:ID: ${def.id}\n`)
-  out.push(`:CREATED: ${formatOrgTimestamp(def.createdAt)}\n`)
-  out.push(`:UPDATED: ${formatOrgTimestamp(def.updatedAt ?? def.createdAt)}\n`)
+  out.push(timeLines(def.id, def.createdAt, def.updatedAt ?? def.createdAt))
   out.push(`:TYPE: ${def.type}\n`)
   out.push(`:MULTI: ${def.multi ? 'true' : 'false'}\n`)
   // The system variable it shows live (docs/plans/system-variables.md).
@@ -288,8 +301,7 @@ function renderTag(tagBlockId: string, data: SerializeData, marks: readonly stri
   out.push(` ${tagName}\n`)
   out.push(':PROPERTIES:\n')
   out.push(`:ID: ${tagBlockId}\n`)
-  out.push(`:CREATED: ${formatOrgTimestamp(tagCreated)}\n`)
-  out.push(`:UPDATED: ${formatOrgTimestamp(entry?.[2] ?? tagCreated)}\n`)
+  out.push(timeLines(tagBlockId, tagCreated, entry?.[2] ?? tagCreated))
   // The tag's colour, after its times (docs/plans/tag-colours.md). Only
   // a tag block carries one: a `:COLOR:` read on any other heading is
   // never written back.

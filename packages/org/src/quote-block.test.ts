@@ -149,7 +149,7 @@ describe("the PDF a row names (MD2b)", () => {
       d.clipDocuments.set('h', 'assets/paper.pdf')
     })
     const text = serialize(data)
-    expect(text).toMatch(/:ID: h\n:CREATED: [^\n]+\n:UPDATED: [^\n]+\n:NOTER_DOCUMENT: assets\/paper\.pdf\n:END:\n/u)
+    expect(text).toMatch(/:ID: h\n:CREATED: [^\n]+\n:NOTER_DOCUMENT: assets\/paper\.pdf\n:END:\n/u)
     const back = parse(text).find(b => b.id === 'h')!
     expect(back.properties).toEqual([])
     expect(back.clipDocument).toBe('assets/paper.pdf')

@@ -152,8 +152,8 @@ describe('serializeTrash', () => {
       },
     ])
     expect(text).toBe(
-      `* T\n:PROPERTIES:\n:ID: ${T}\n:CREATED: ${STAMP}\n:UPDATED: ${STAMP}\n:rating: 4\n${marks.join('\n')}\n:END:\n` +
-        `** a row\n:PROPERTIES:\n:ID: ${CHILD}\n:CREATED: ${STAMP}\n:UPDATED: ${STAMP}\n:END:\n` +
+      `* T\n:PROPERTIES:\n:ID: ${T}\n:CREATED: ${STAMP}\n:rating: 4\n${marks.join('\n')}\n:END:\n` +
+        `** a row\n:PROPERTIES:\n:ID: ${CHILD}\n:CREATED: ${STAMP}\n:END:\n` +
         `** [[id:${A}][A]]\n`,
     )
     // And reads back: the entry, its time and its place, the rows under it.

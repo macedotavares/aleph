@@ -28,7 +28,7 @@ const TAG = 'fb000000-0000-4000-a000-000000000001'
 const RATING = 'fc000000-0000-4000-a000-000000000001'
 
 const h = (lvl: number, title: string, id: string, extra = '') =>
-  `${'*'.repeat(lvl)} ${title}\n:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:UPDATED: ${STAMP}\n${extra}:END:\n`
+  `${'*'.repeat(lvl)} ${title}\n:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
 const SOURCE =
   h(1, 'Root', '00000000-0000-0000-0000-000000000001') +
   h(2, 'Home', HOME) +
@@ -161,7 +161,7 @@ describe('the trash file', () => {
     withIndex((ctx, again) => {
       deleteTag(ctx, 'book')
       const { trash, loaded, trashBack } = roundTrip(ctx, again)
-      expect(trash).toMatch(new RegExp(`^\\* book\\n:PROPERTIES:\\n:ID: ${TAG}\\n:CREATED: \\S+ \\S+ \\S+\\n:UPDATED: \\S+ \\S+ \\S+\\n:COLOR: teal\\n:TRASHED: `, 'm'))
+      expect(trash).toMatch(new RegExp(`^\\* book\\n:PROPERTIES:\\n:ID: ${TAG}\\n:CREATED: \\S+ \\S+ \\S+\\n(?::UPDATED: \\S+ \\S+ \\S+\\n)?:COLOR: teal\\n:TRASHED: `, 'm'))
       // The field it bound stays under Properties: in the trash file a
       // placement line in the tag's Fields, a binding no load makes.
       expect(trash).not.toMatch(new RegExp(`^\\* rating\\n`, 'm'))

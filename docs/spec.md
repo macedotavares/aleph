@@ -834,9 +834,14 @@ The workspace is a tree, and a graph, of blocks. A block has:
 - **An ID**, written as `:ID:` in its drawer, stable across launches.
 - **Timestamps**: when it was made, `:CREATED:`, and last edited,
   `:UPDATED:`, both in local time, to the minute. An edit to its text, note,
-  task state, tags or values moves the edited time; a move doesn't. A row
-  typed in Emacs with no `:CREATED:` takes the date of the calendar day
-  above it, or the time Aleph first loads it.
+  task state, tags or values moves the edited time; a move doesn't. Since
+  EA12c (2026-11-04) a new row's ID is a UUIDv7 that holds the time it was
+  made, so its drawer writes `:CREATED:` only when the row keeps another
+  date (an import, a copy keeping its date), and `:UPDATED:` only once an
+  edit lands in another minute; a load reads them back from the ID. A row
+  made before keeps its `:CREATED:`. A row typed in Emacs with no
+  `:CREATED:` takes the date of the calendar day above it, or the time Aleph
+  first loads it.
 
 Private blocks have no author: the workspace is single-user by definition.
 Published blocks carry `author_pubkey` and `signature` (phase 3, §9.3).
@@ -992,8 +997,8 @@ values Aleph knows without the user typing them: Block created, Last
 edited, Task done, Today and Now, one table in `shared/src/system-variables.ts`. A
 Date field's **Set by** row is You, Block created, Last edited or Task
 done: set by a variable, the field shows its value for the block, read
-only, and writes no value, since the drawer already holds `:CREATED:` and
-`:UPDATED:`, and a done task its `CLOSED:` line (Task done is empty while
+only, and writes no value, since the drawer or the ID already holds when
+the block was made and edited, and a done task its `CLOSED:` line (Task done is empty while
 the task is open, 2026-10-19); it has no Multi or Default (setting Set by
 turns Multi off, so the file writes `:MULTI: false`, and the field turned
 back to You starts single, 2026-10-20), and the property clause leaves it
@@ -1459,7 +1464,7 @@ only when it is an orphan. Deleting a top-level row dissolves the node
 `docs/plans/ea12-the-folder-of-org-files.md`, question 1): with the sort
 off it lists them oldest first, and Cmd+Shift+↑/↓ does nothing at its top
 level. Pages made in one minute keep the order they were filed in, since
-the files write `:CREATED:` to the minute. Each page is written in the file
+the files hold a page's creation to the minute. Each page is written in the file
 of the month it was made (`library/2026-10.org`, §18.1), which no tag or
 move changes.
 
@@ -3990,7 +3995,6 @@ Notes/
 :PROPERTIES:
 :ID: 00000000-0000-0000-0000-000000000008
 :CREATED: [2026-09-11 Fri 09:00]
-:UPDATED: [2026-09-11 Fri 09:00]
 :END:
 #+title: Home
 * Projects
@@ -4000,7 +4004,15 @@ Notes/
 :UPDATED: [2026-09-28 Mon 22:40]
 :END:
 ** [[id:5b0c…][Mercury]]
+* Ideas for the offsite
+:PROPERTIES:
+:ID: 019a4e2f-6c10-7b3e-9a41-…
+:END:
 ```
+
+Home's drawer has no `:UPDATED:`, since it was last edited in the minute it
+was made. "Ideas for the offsite" was made after EA12c: its ID holds when,
+so its drawer holds the ID alone.
 
 `library/2026-09.org`, a page tagged `project`, with a field and a task under it:
 

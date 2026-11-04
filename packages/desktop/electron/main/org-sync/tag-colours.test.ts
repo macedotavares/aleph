@@ -110,7 +110,7 @@ describe('the loader', () => {
       loadWorkspace(ctx.db, text)
       return [text, ensureTagColors(ctx.db), serializeWorkspace(ctx.db)] as const
     })
-    expect(first).toContain(`*** a\n:PROPERTIES:\n:ID: ${tagId(1)}\n:CREATED: ${STAMP}\n:UPDATED: ${STAMP}\n:COLOR: neutral\n:END:\n`)
+    expect(first).toContain(`*** a\n:PROPERTIES:\n:ID: ${tagId(1)}\n:CREATED: ${STAMP}\n:COLOR: neutral\n:END:\n`)
     expect(first).toContain(':COLOR: teal\n')
     expect(first).toContain(':COLOR: magenta\n')
     expect(assignedAgain).toBe(0)

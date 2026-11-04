@@ -1,5 +1,5 @@
 // `:ALIASES:`, a node's other names (docs/plans/other-names.md): org-roam's
-// format, read into `aliases`, written after `:UPDATED:` and only when the
+// format, read into `aliases`, written after the times and only when the
 // node has one.
 
 import { describe, expect, it } from 'vitest'
@@ -60,7 +60,7 @@ describe(':ALIASES: on a block', () => {
     data.aliases.set(NODE, ['marta', 'Marta T.'])
     data.blockKinds.set(NODE, 'search')
     expect(serialize(data)).toContain(
-      `** Marta Pereira\n:PROPERTIES:\n:ID: ${NODE}\n:CREATED: ${STAMP}\n:UPDATED: ${STAMP}\n:ALIASES: marta "Marta T."\n:KIND: search\n`,
+      `** Marta Pereira\n:PROPERTIES:\n:ID: ${NODE}\n:CREATED: ${STAMP}\n:ALIASES: marta "Marta T."\n:KIND: search\n`,
     )
   })
 

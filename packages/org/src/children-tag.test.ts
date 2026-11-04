@@ -33,7 +33,7 @@ describe(':CHILDREN: on a tag block', () => {
     data.tagExtends.set(TAG, ['work'])
     data.tagChildren.set(TAG, 'task')
     const out = serialize(data)
-    expect(out).toContain(`:UPDATED: ${STAMP}\n:EXTENDS: work\n:CHILDREN: task\n:END:\n`)
+    expect(out).toContain(`:CREATED: ${STAMP}\n:EXTENDS: work\n:CHILDREN: task\n:END:\n`)
     expect(parse(out).find(b => b.id === TAG)).toMatchObject({ tagChildren: 'task' })
   })
 })

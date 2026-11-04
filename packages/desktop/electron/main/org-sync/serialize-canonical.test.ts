@@ -28,7 +28,7 @@ const PARENT = 'ff000000-0000-4000-a000-000000000001'
 const CLONE = 'ff000000-0000-4000-a000-000000000002'
 const OTHER = 'ff000000-0000-4000-a000-000000000003'
 const SEARCH = 'ff000000-0000-4000-a000-000000000004'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:UPDATED: ${STAMP}\n:END:\n`
+const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
 
 const HEAD = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Library

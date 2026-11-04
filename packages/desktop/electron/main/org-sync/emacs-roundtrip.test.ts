@@ -17,7 +17,7 @@ import { serializeWorkspace } from './sync.js'
 import { reserialize, withoutPropertyDrawers } from './test-support.js'
 
 const STAMP = '[2026-09-28 Mon 09:00]'
-const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:UPDATED: ${STAMP}\n${extra}:END:\n`
+const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
 const HOME = '00000000-0000-0000-0000-000000000008'
 const PLUMBER = 'ee000000-0000-4000-a000-0000000000e1'
 const LINKED = 'ee000000-0000-4000-a000-0000000000e2'

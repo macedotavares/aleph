@@ -24,7 +24,7 @@
 // Library its pages in the order they were made.
 
 import { ANCHOR_LABELS, monthHeading, readMonthHeading, readYearHeading } from '@aleph/shared'
-import { parseCreatedValue } from './timestamp.js'
+import { createdOfId, parseCreatedValue } from './timestamp.js'
 import {
   DAYS_BLOCK_ID,
   FAVORITES_BLOCK_ID,
@@ -251,7 +251,7 @@ export function joinFolder(files: ReadonlyMap<string, string>): JoinedFolder {
   const home = homeText === undefined ? null : readTop(cut(homeText).top, 'Home', HOME_BLOCK_ID)
   if (home !== null) out.push(home.preamble)
   const created = home?.created ?? null
-  const times = created === null ? '' : `:CREATED: ${created}\n:UPDATED: ${created}\n`
+  const times = created === null ? '' : `:CREATED: ${created}\n`
   out.push(`* Root\n:PROPERTIES:\n:ID: ${ROOT_BLOCK_ID}\n${times}:END:\n`)
 
   for (const [id, path] of ANCHOR_FILES) {
@@ -296,7 +296,7 @@ interface Heading {
   text: string
   /** The `:ID:` of the drawer that opens its body; null for a placement line or a heading with none. */
   id: string | null
-  /** The `:CREATED:` of that drawer, read as a time; null with none. */
+  /** The `:CREATED:` of that drawer, read as a time, or with none its id's (EA12c); null with neither. */
   created: number | null
   /** The index past its subtree's last line. */
   end: number
@@ -332,6 +332,7 @@ function headingsOf(lines: readonly string[]): Heading[] {
         const stamp = DRAWER_CREATED.exec(lines[j]!)?.[1]
         if (stamp !== undefined && created === null) created = parseCreatedValue(stamp)
       }
+      if (created === null && id !== null) created = createdOfId(id)
     }
     const heading: Heading = { at: i, level, text: lines[i]!.slice(level).trim(), id, created, end: lines.length, children: [] }
     ;(open.length === 0 ? top : open[open.length - 1]!.children).push(heading)

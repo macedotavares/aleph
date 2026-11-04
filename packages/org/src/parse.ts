@@ -40,7 +40,7 @@ import { parseTaskKeyword } from './task-keyword.js'
 import { normalizeNote, unescapeNoteLine } from './note.js'
 import { isSrcEnd, readSrcBegin, readSrcLine } from './src-block.js'
 import { isQuoteBegin, isQuoteEnd, joinQuoteLines } from './quote-block.js'
-import { parseCreatedValue, parseOrgLocalTimestamp } from './timestamp.js'
+import { createdOfId, parseCreatedValue, parseOrgLocalTimestamp } from './timestamp.js'
 import { RESERVED_KEYS, type OrgBlock, type OrgTagTask } from './types.js'
 import { CODE_KIND, QUOTE_KIND, type TaskState } from '@aleph/shared'
 
@@ -266,7 +266,8 @@ export function parse(content: string): OrgBlock[] {
       clipDocument: cur.clipDocument,
       id: cur.id,
       tags: cur.tags,
-      createdAt: cur.createdAt,
+      // With no `:CREATED:`, the time its id holds (EA12c).
+      createdAt: cur.createdAt ?? (cur.id === null ? null : createdOfId(cur.id)),
       updatedAt: cur.updatedAt,
       aliases: cur.aliases,
       properties: cur.properties,

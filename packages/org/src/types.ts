@@ -48,7 +48,7 @@ export interface OrgBlock {
   aliases: string[]
   /** From the trailing `  :a:b:` suffix, in file order. */
   tags: string[]
-  /** Epoch ms from `:CREATED:`. Null on absent or unparseable. */
+  /** Epoch ms from `:CREATED:`, or with none the minute its id holds (EA12c). Null with neither. */
   createdAt: number | null
   /** Epoch ms from `:UPDATED:`, the last edit. Null on absent or unparseable. */
   updatedAt: number | null

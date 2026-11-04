@@ -207,14 +207,14 @@ export function loadIntoSqlite(db: Database, content: string, opts: LoadOptions 
       insertAnchor.run(id, ANCHOR_LABELS[id] ?? '', parsedAnchorCreated.get(id) ?? anchorFallback, now)
     }
 
-    const definitions = readDefinitions(blocks)
+    const definitions = readDefinitions(blocks, now)
     writeDefinitions(db, definitions, now)
     writeBindings(db, readBindings(blocks, held), now)
 
     const pendingExtends: PendingExtends[] = []
     const pendingTagTasks: TreeLookups['pendingTagTasks'] = []
     const pendingChildren: PendingChildren[] = []
-    writeTree(db, readTree(blocks, definitionIds(definitions)), now, {
+    writeTree(db, readTree(blocks, definitionIds(definitions), now), now, {
       ...readFieldLookups(db),
       pendingExtends,
       pendingTagTasks,
@@ -284,7 +284,7 @@ export interface DefinitionHeading {
 }
 
 /** The definitions: the Properties anchor's direct children. */
-export function readDefinitions(blocks: readonly OrgBlock[]): DefinitionHeading[] {
+export function readDefinitions(blocks: readonly OrgBlock[], now: number): DefinitionHeading[] {
   const out: DefinitionHeading[] = []
   let propertiesLevel: number | null = null
   // Counts across the WHOLE file, and is not reset by a second Properties
@@ -306,7 +306,7 @@ export function readDefinitions(blocks: readonly OrgBlock[]): DefinitionHeading[
     // Deeper descendants are skipped but do NOT close the section.
     if (block.level !== propertiesLevel + 1) continue
 
-    out.push({ heading: block, id: block.id ?? newBlockId(block.createdAt ?? undefined), slot: positionCounter })
+    out.push({ heading: block, id: block.id ?? newBlockId(block.createdAt ?? now), slot: positionCounter })
     positionCounter += 1
   }
   return out
@@ -558,7 +558,7 @@ export interface TreeLink {
 export type TreeStep = TreeBlock | TreeLink
 
 /** Every heading of the tree pass, in file order, as it will be written. */
-export function readTree(blocks: readonly OrgBlock[], definitionIdOf: ReadonlyMap<OrgBlock, string>): TreeStep[] {
+export function readTree(blocks: readonly OrgBlock[], definitionIdOf: ReadonlyMap<OrgBlock, string>, now: number): TreeStep[] {
   const steps: TreeStep[] = []
   const parentStack: Array<[number, string]> = []
   const siblingIndex = new Map<string, number>()
@@ -682,10 +682,11 @@ export function readTree(blocks: readonly OrgBlock[], definitionIdOf: ReadonlyMa
       }
     }
 
-    // A heading with no :ID: (typed in Emacs) gets a fresh one, holding its
-    // `:CREATED:` when it has one (EA12c), which the next save writes.
+    // A heading with no :ID: (typed in Emacs) gets a fresh one, which the
+    // next save writes, holding its `:CREATED:`, or the load's clock, which
+    // dates it where nothing else does (EA12c).
     const minted = block.id === null || seenIds.has(block.id)
-    const blockId = minted ? newBlockId(block.createdAt ?? undefined) : block.id!
+    const blockId = minted ? newBlockId(block.createdAt ?? now) : block.id!
     seenIds.add(blockId)
     const ownDate = calendarDateOf(blockId, parentId, block.content)
 

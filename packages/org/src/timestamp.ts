@@ -3,6 +3,8 @@
 // reads the same in the other (docs/plans/row-ids-and-times.md). RFC 3339,
 // as other Org tools write it, reads too.
 
+import { timeOfId } from '@aleph/shared'
+
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const
 
 function pad(n: number, w = 2): string {
@@ -85,4 +87,14 @@ export function parseOrgLocalTimestamp(raw: string): number | null {
   const dt = new Date(y, mo - 1, d, h, min)
   if (dt.getMonth() !== mo - 1 || dt.getDate() !== d) return null
   return dt.getTime()
+}
+
+/**
+ * The creation a drawer with no `:CREATED:` reads from its id (EA12c), to
+ * the minute, as a `:CREATED:` line holds it; null for an id that holds no
+ * time.
+ */
+export function createdOfId(id: string): number | null {
+  const at = timeOfId(id)
+  return at === null ? null : Math.floor(at / 60_000) * 60_000
 }

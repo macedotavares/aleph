@@ -68,7 +68,7 @@ describe('a code block through the writer and back', () => {
   it('writes an empty heading, the drawer, then the source block', () => {
     const text = write('def greet(name):\n    return name', d => d.codeHeaders.set('c', 'python'))
     expect(text).toMatch(
-      /\n\*\* \n:PROPERTIES:\n:ID: c\n:CREATED: [^\n]*\n:UPDATED: [^\n]*\n:KIND: code\n:END:\n#\+begin_src python\ndef greet\(name\):\n {4}return name\n#\+end_src\n$/u,
+      /\n\*\* \n:PROPERTIES:\n:ID: c\n:CREATED: [^\n]*\n:KIND: code\n:END:\n#\+begin_src python\ndef greet\(name\):\n {4}return name\n#\+end_src\n$/u,
     )
     expect(readBack(text)).toMatchObject({ kind: 'code', content: 'def greet(name):\n    return name', codeHeader: 'python', note: '' })
   })

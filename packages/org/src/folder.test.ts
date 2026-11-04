@@ -95,14 +95,12 @@ describe('the folder', () => {
         ':PROPERTIES:',
         `:ID: ${HOME_BLOCK_ID}`,
         ':CREATED: [2026-09-25 Fri 14:00]',
-        ':UPDATED: [2026-09-25 Fri 14:00]',
         ':END:',
         '#+title: Home',
         '* A row on Home',
         ':PROPERTIES:',
         ':ID: h1',
         ':CREATED: [2026-09-25 Fri 14:00]',
-        ':UPDATED: [2026-09-25 Fri 14:00]',
         ':END:',
         ',* not a heading',
         'second line',
@@ -110,7 +108,6 @@ describe('the folder', () => {
         ':PROPERTIES:',
         ':ID: h2',
         ':CREATED: [2026-09-25 Fri 14:00]',
-        ':UPDATED: [2026-09-25 Fri 14:00]',
         ':END:',
         '',
       ].join('\n'),
@@ -135,7 +132,7 @@ describe('the folder', () => {
     data.blocks.set(ROOT_BLOCK_ID, ['Root', at(2020, 1, 1), at(2021, 1, 1)])
     const joined = joinFolder(serializeFolder(data)).text
     expect(joined.slice(0, joined.indexOf('** Home'))).toBe(
-      `* Root\n:PROPERTIES:\n:ID: ${ROOT_BLOCK_ID}\n:CREATED: [2026-09-25 Fri 14:00]\n:UPDATED: [2026-09-25 Fri 14:00]\n:END:\n`,
+      `* Root\n:PROPERTIES:\n:ID: ${ROOT_BLOCK_ID}\n:CREATED: [2026-09-25 Fri 14:00]\n:END:\n`,
     )
   })
 

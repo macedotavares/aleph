@@ -111,8 +111,8 @@ test('the first two tags take neutral and purple, on the chip, the bullet and in
     expect(both.bullet).not.toBe(beta.bullet)
 
     // The initial sync wrote the assignment to the file.
-    await expect.poll(() => org(ws)).toMatch(/\*\*\* alpha\n:PROPERTIES:\n:ID: [^\n]+\n:CREATED: [^\n]+\n:UPDATED: [^\n]+\n:COLOR: neutral\n/)
-    await expect.poll(() => org(ws)).toMatch(/\*\*\* beta\n:PROPERTIES:\n:ID: [^\n]+\n:CREATED: [^\n]+\n:UPDATED: [^\n]+\n:COLOR: purple\n/)
+    await expect.poll(() => org(ws)).toMatch(/\*\*\* alpha\n:PROPERTIES:\n:ID: [^\n]+\n(?::CREATED: [^\n]+\n)?(?::UPDATED: [^\n]+\n)?:COLOR: neutral\n/)
+    await expect.poll(() => org(ws)).toMatch(/\*\*\* beta\n:PROPERTIES:\n:ID: [^\n]+\n(?::CREATED: [^\n]+\n)?(?::UPDATED: [^\n]+\n)?:COLOR: purple\n/)
   } finally {
     await ws.close()
   }
