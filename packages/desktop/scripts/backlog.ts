@@ -429,13 +429,22 @@ export function show(db: Db, rootId: string, depth: number): string[] {
       WHERE p.parent_id = ? AND b.id NOT IN (SELECT block_id FROM trash) ORDER BY p.position`,
   )
   const tags = db.prepare('SELECT tag FROM block_tags WHERE block_id = ? ORDER BY created_at').pluck()
+  // The shortest start of an id, 8 characters or more, that names it alone:
+  // a UUIDv7 starts with its time (EA12c), so rows made in one minute share
+  // their first 8.
+  const sharing = db.prepare('SELECT COUNT(*) FROM blocks WHERE id LIKE ?').pluck()
+  const short = (id: string) => {
+    let n = 8
+    while (n < id.length && (sharing.get(`${id.slice(0, n)}%`) as number) > 1) n++
+    return id.slice(0, n)
+  }
   const walk = (parent: string, level: number) => {
     for (const r of children.all(parent) as Array<{ id: string; content: string; note: string; task: string | null; kind: string | null }>) {
       const box = r.task === 'done' ? '[x] ' : r.task === 'todo' ? '[ ] ' : ''
       const tagged = (tags.all(r.id) as string[]).map((t) => ` #${t}`).join('')
       const kind = r.kind === 'search' ? ' (search)' : ''
       const pad = '  '.repeat(level)
-      out.push(`${pad}${r.id.slice(0, 8)} ${box}${r.content}${tagged}${kind}`)
+      out.push(`${pad}${short(r.id)} ${box}${r.content}${tagged}${kind}`)
       for (const f of fieldsOf(db, r.id)) out.push(`${pad}         · ${f}`)
       if (r.note !== '') out.push(`${pad}         ‣ ${r.note}`)
       if (level + 1 < depth) walk(r.id, level + 1)
