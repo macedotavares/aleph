@@ -4,8 +4,10 @@ The efficiency refactor's eleventh stage
 ([`efficiency-refactor.md`](./efficiency-refactor.md), EA13). Begun
 2026-10-25 from EA7's measure of the buckets
 ([`ea7-the-crdt-measured.md`](./ea7-the-crdt-measured.md), The buckets,
-measured), and planned in full when its turn comes, after EA12's folder of
-org files, which it projects to.
+measured), and planned in full 2026-11-04, after EA12's folder of org
+files, which it projects to. Its questions are at the end, under Decide
+first. The design below takes each recommendation and names the question
+whose answer would change it.
 
 ## What EA7 settled
 
@@ -29,37 +31,425 @@ org files, which it projects to.
 
 ## What EA13 starts from
 
-Found by EA7, each to be designed in:
+Found by EA7, each designed in below:
 
 1. **Its own record of what changed.** EA6's change sets name what the
    windows show: a word typed into a node that 585 rows hold as a value
    named all 585 holders. The document keeps such a value by the node's id,
-   so its write path records only what it keeps, by triggers of its own.
+   so its write path records only what it keeps, by triggers of its own
+   (§3).
 2. **Every handle let go once used.** A container's handle holds its whole
-   document in WASM until it goes, and WASM's memory never shrinks.
+   document in WASM until it goes, and WASM's memory never shrinks (§2).
 3. **The CRDT work after the gesture's answer.** The index answers the
    window first; a cold bucket's 1 to 4 ms then never holds a key back. A
-   worker, if the budgets ask for one.
+   worker, if the budgets ask for one (§3).
 4. **Another device's day in 1 s.** Folded, it takes 1.06 s at 4,096
    buckets in one thread; split over workers, its 0.8 s of loads and imports
-   is to be measured.
+   is measured in EA13d.
 5. **Calendar blocks two devices make apart.** A day made on two devices
-   before they meet is two days with one date, unless a year's, month's and
-   day's ids come from their dates.
+   before they meet is two days with one date, unless its id comes from its
+   date. A year's has since EA12c (`yearBlockId`); a month's and a day's
+   follow (§2).
 
-## Decide first, when it's planned
+## The case
 
-- **The bucket count**: 4,096 recommended, with its cost to a smaller
-  workspace (showoff becomes 4,096 buckets of one or two blocks, 5.0 MB where
-  one document is 3.2 MB, and a new device's first read takes 0.4 s).
-- **The files**: how 4,096 buckets travel through the folder (a file each,
-  or packs), beside EA12's layout and its iCloud measurements, and what each
-  device keeps in app data.
-- **Each device's log**: its file in the folder, how often it is folded,
-  and when the folded state becomes the snapshot a new device starts from.
-- **Labels**: a row's text carries its links' labels as the file writes
-  them, so a node's rename rewrites every row that links it, each in its own
-  bucket. Kept in the document, or derived when the files are written.
-- **A new device**: every bucket read takes 10 to 16.5 s at a million, in
-  WASM and on the Mac's native core, and 16.7 s on the iPhone 15 Pro at a
-  peak of 12.5 MB; the phone's store is M6's.
+Your workspace on two Macs and the phone. Aleph is left open on a Mac at
+home while you work on a laptop at a café, and on the bus the phone
+captures "call Marta". Today one Mac at a time is safe (spec §4.3): two
+Macs writing one file within iCloud's delay (4 to 9 s for an edit to reach
+the cloud, EA12's measure) leave one write set aside where Aleph can't see
+it. After EA13 each device writes its changes into files of its own in the
+folder, every device merges the others' into its document, and the org
+files stay what Emacs reads.
+
+## The design
+
+### 1. A device
+
+- Each Mac makes a device id at its first open of a workspace and keeps it
+  in app data (`workspaces/<key>/device.json`), with the Mac's name (System
+  Settings › General › Sharing).
+- Each process that writes the document takes a Loro peer id of its own at
+  each start. Two writers with one peer id corrupt a document, and the
+  backlog script runs beside a running Aleph.
+
+### 2. The document
+
+- **4,096 buckets** (question 6). What a bucket holds is EA7's, above, with
+  what this stage adds:
+  - **Labels derived** (question 4). A mention whose label follows its node
+    (today's rule, `services/labels.ts`: the label is the node's main name
+    or one of its other names) is kept as `[[id:X]]`. Each device writes the
+    label from the node's current name into its index and its files, so a
+    rename is one write. A label of your own is kept as written.
+  - **Calendar ids from their dates.** A month's and a day's id come from
+    its date, as a year's does, so a day two devices make apart is one day.
+    Showoff's months and days are converted once, their ids and the links to
+    them, by a scratchpad script (the rule for dev-stage files).
+  - **The workspace's settings, graph positions and image widths** (§9).
+- Each device keeps its buckets in app data, in a database of their own
+  (`workspaces/<key>/document.db`, a row a bucket: its snapshot and the
+  updates past it), with 64 loaded at most (EA7: about 40 MB at a million).
+- Every handle is let go as soon as it is used, and a test holds WASM's
+  memory flat over a long walk.
+
+### 3. The write path
+
+- The services write the index as today. Temporary triggers of the
+  document's own, beside the writer's and the change sets', record what the
+  document keeps: a block's row, its tags, its values by holder and node, a
+  child list, a definition's or a tag's settings, a view, the trash.
+- Once the call has answered the window, the translator reads those rows
+  from the index and writes them into their buckets: a record's keys set
+  where they differ, a child list brought to the index's order by the
+  fewest moves, inserts and deletes, a move between parents a delete and an
+  insert naming where it came from. Each bucket it touched commits once. A
+  cold bucket costs 1 to 4 ms at a million (EA7), after the key's answer; a
+  worker comes only if EA15's budgets ask for one.
+- The commit's updates join the device's log (§4) once the saves settle,
+  with the org files.
+- Undo and redo are writes like any other.
+
+### 4. The folder (question 2)
+
+```text
+.aleph/devices/<device>/device.json          its name, its kind, its state (§6)
+.aleph/devices/<device>/log/2026-11/05.loro  its updates of a day
+.aleph/document/<version>/manifest.json      the base: the version it holds
+.aleph/document/<version>/pack-00.loro …     … and the whole document, 64 packs
+```
+
+- **Every file has one writer.** A device writes only into its own folder.
+  The base is written by the Mac that writes the files (§6).
+- **A day's log** is appended at each settle, a record a bucket touched,
+  and folded into one update a bucket when the day ends (EA7: a heavy day
+  1 MB, 0.56 MB folded). A month a directory, about 30 files.
+- **The base** is the whole document, 64 packs of 64 buckets, refreshed
+  once a month or when the logs past it pass 10 MB, in a new directory named
+  for the version it holds; the old one goes once the new one is complete.
+  A device's logs the base holds go after 90 days. In showoff the base is
+  about 5 MB; at a million blocks about 400 MB, the size of the org files.
+- A file per bucket was weighed and passed over: 4,096 files would take
+  iCloud about 6 minutes to upload at the conversion and on every new
+  device (EA12: 10,000 small files took 15 minutes).
+
+### 5. Another device's writes
+
+- A watch on `.aleph/devices/`, with the 5 s poll the captures use, finds a
+  log that grew. The device reads its new records, loads each bucket,
+  imports them, and reads from Loro's events the records and child lists
+  they changed.
+- Those are written into the index the reload's way (EA11): only the rows
+  that read differently, through the session's triggers. The change set
+  reaches the windows, the kept searches, the semantic pass and the writer
+  as any write's does.
+- **The repairs after a merge** are EA7's: a row moved two ways keeps the
+  later move, and a row put under its own descendant goes back where it came
+  from, each written by the device whose write lost.
+- **The upkeep a merge needs** (template copies, clone repairs, the tags'
+  reconciliation) runs over what the merge touched on the Mac that writes
+  the files alone, so two devices never make the same copy twice.
+- **A row's text changed on two devices** keeps the later text, with the
+  other beside it as a copy, as a live reload does (LR1). An edit you hold
+  unsaved in a row another device changed meets the same rule.
+
+### 6. The org files: one writer at a time (question 3)
+
+- **The Mac in use writes the files.** Each Mac's `device.json` says when
+  it last had a gesture. The one with the latest writes the org files and
+  does the workspace's chores: the upkeep after a merge, filing the phone's
+  captures, the phone's snapshot, the trash file, the JSON copies, History
+  (question 5) and the base. The other Macs write none of them.
+- **The role moves at a gesture.** A Mac you start using takes the role
+  once it holds every version of every file the last writer named. Until
+  then its edits wait in its document and its log, for iCloud's few
+  seconds. A writer whose `device.json` hasn't moved in two minutes
+  (asleep, quit, offline) gives the role to the next gesture anywhere.
+- **Each write names what it wrote.** The writer records in its
+  `device.json` each file it wrote, with its git blob id and the document's
+  version it projects. A Mac that sees a file change to a named blob reads
+  it as that device's write, and keeps it as the file's last written text
+  (`LastWritten`, the base an outside edit is read against). A change
+  nobody named is an edit made outside Aleph: Emacs, the backlog script.
+- **An edit made outside Aleph** becomes the document's operations on the
+  Mac that writes the files, through the reload by heading (EA11). A Mac
+  without the role that sees one leaves it for the writer; with no writer
+  fresh, it takes the role and reads it.
+- **With no Mac running**, the phone's captures wait in the folder, as
+  today, and its edits (M7) in its log; the files catch up at the next open.
+- **A Mac cut off from the network** keeps writing. Once it's back, the two
+  Macs' versions of a file can meet in iCloud. The document holds both
+  sides' edits, the Mac that keeps the role writes the files again, and a
+  copy iCloud made of a version a log names is removed. A copy no log names
+  stays in the folder for you.
+
+### 7. The seed
+
+A workspace with no document (its first open after EA13, or
+`.aleph/document/` and every log lost) is seeded from its org files and
+trash file: every record and list written by one fixed peer id, in the
+files' order. The seed is a function of the files alone, so two Macs that
+seed the same files apart make the same operations, and their merge holds
+one copy of each.
+
+### 8. A new device
+
+A Mac that opens a workspace it holds no index for loads the index from the
+org files, as an open does today (17 s at 100k, the ledger's E14), then the
+base and the logs, and applies to the index what they hold past the version
+the files project (the writer's `device.json` names it). Reading every
+bucket (10 to 16.5 s at a million, EA7) is how the phone builds its store
+(M6); a Mac has the files.
+
+### 9. The rest of `.aleph/`
+
+| File | Today | After EA13 |
+|---|---|---|
+| `settings.json` | written by the Mac | the document's; the file its projection |
+| `graph-positions.json`, `image-widths.json` | written by the Mac | the document's, by block; the files its projection |
+| `trash.org` | written by the Mac | the projection of the document's trash |
+| `snapshot.json` | written by the Mac | written by the writer, until M6 retires it |
+| `captures/` | filed by the Mac | filed by the writer |
+| `history/` | a bundle a month | question 5 |
+| `trash.json` | left over from before EA4 | removed by showoff's conversion |
+
+Semantic vectors stay each Mac's own, as EA9's answer left them, until a
+second Mac's first build is felt: about a minute at showoff's size, 12
+minutes at 100k in macOS's background band.
+
+### 10. History (question 5)
+
+One History. The Mac that writes the files commits each version as today,
+naming the device that made the change (a Mac, the phone, or an edit from
+outside); the other Macs fetch its bundles into their own repository, so
+History on any Mac shows the same versions. The role moves only once the
+new writer holds the last bundle the old one named, so the bundles keep one
+line.
+
+## What you see
+
+- With one Mac, nothing changes on screen.
+- Rows another device changes land as another window's write does (W1),
+  with the motion rows take as they arrive and leave (U3b).
+- A row whose text changed on two devices shows the other text beside it as
+  a copy, as a live reload does.
+- A second Mac's first open shows the window at launch while its index
+  loads, as today.
+- Question 7: a Devices group in Settings › Workspace. With it, each
+  device is a row (its name, "This Mac", when it was last heard from, and a
+  mark on the one that writes the files), read-only; one device alone shows
+  this Mac's row; a device unheard from for a day says since when. Its rows'
+  text updates in place, with no motion.
+
+## The build
+
+Four parts, each its own run of commits, in this order:
+
+| Part | What it does | Size |
+|---|---|---|
+| EA13a | The document on one Mac: the device, the buckets in app data, the document's triggers and translator, labels derived, calendar ids from their dates, the seed, the log and the base in the folder | L |
+| EA13b | Another device's writes: the watch and the import, the index written from them, the repairs, the role and its handover, edits from outside | L–XL |
+| EA13c | The rest of the folder: settings, positions and widths in the document, the trash, the snapshot and the captures by the writer, History, a new device, the Devices group | M–L |
+| EA13d | Showoff seeded and converted, the live check, the measure, the rules amended | M |
+
+## Tests
+
+- **`document.test.ts`**: after each write of a random walk through the
+  services, the document read back equals the index (every record, list,
+  tag, value and setting), and a seed of the files the walk saved equals
+  it. A rename writes one record.
+- **`devices.test.ts`**, the stage's property: two sessions, each with its
+  own index, document and app data over one folder, make random writes
+  apart, the crossings among them (a row moved two ways, a cycle, a text
+  edited on both, a row tagged on both, a day made on both), then read each
+  other's logs. Their indexes are equal, and the files the writer writes
+  are byte for byte the ones the other would. An edit made in a file
+  reaches the other session as operations.
+- **The probe**: a write's added cost at 6k, 25k, 50k and 100k, and another
+  device's day, in the ledger.
+
+## Risks
+
+- **Two processes with one peer id** corrupt a document: each start takes
+  its own (§1).
+- **The document's files** are what the folder can't lose. The org files
+  seed a new document if they go, without its merge history (§7).
+- **The base grows with the document's history**: a heavy year at a
+  million blocks adds 200 to 370 MB (EA7). A shallow base trims it; its
+  cost is that a device offline since before the base's version can't merge
+  the edits it never sent. Built once the base passes a size EA13d
+  measures.
+- **An edit made in Emacs on one Mac while the other writes the same file**
+  within iCloud's delay can be set aside by iCloud (§6).
+- **A change set that misses a change** misses the document too: held by
+  `document.test.ts` and `ALEPH_VERIFY_CHANGES`.
+
+## Decide first
+
+Questions 1 to 4 shape EA13a's code and are asked first; 5 to 8 follow.
+
+### 1. How your devices reach each other
+
+Your note of 2026-10-24 asked for the devices to talk to each other
+directly, and the answer of 2026-10-27 under it listed five catches and
+proposed both ways at once, for this plan to settle.
+
+Today the phone's captures reach the Mac through the iCloud folder, and one
+Mac at a time is safe. A case: on the bus the phone captures "call Marta"
+while the Mac at home sleeps; that evening you type under today on the Mac
+with the phone open beside it.
+
+| | Through the folder (iCloud) | Directly, device to device |
+|---|---|---|
+| The capture on the bus | waits in iCloud, filed when the Mac wakes | waits on the phone until the two meet |
+| A change while both are open | 4 to 9 s to reach iCloud, then the other's download | under a second on the same Wi-Fi |
+| Away from home | iCloud carries it | needs a server to carry it |
+| A new Mac | starts from the folder | starts from another device that is on |
+
+- **The folder now, a direct path later** (recommended). EA13 syncs
+  through the folder; a stage after M7, when the phone edits, adds the
+  direct path on the same Wi-Fi. EA13 keeps its size, and the direct path
+  arrives when the phone, the device it helps most, edits. Until then a
+  change takes iCloud's seconds.
+- **Both, in EA13.** Two Macs on one Wi-Fi in step at once. EA13 grows by
+  about half: pairing (a code or a QR you scan), encryption, finding each
+  other, macOS's local-network prompt, each a new way to fail, caught only
+  on two real devices.
+- **The folder alone.** The least to build and keep; every change waits on
+  iCloud, for good.
+- **The devices alone, no iCloud.** A server to run for devices apart, the
+  phone in step only while Aleph is open on it, and a new device starting
+  from another that is on.
+
+The folder is needed by every design that keeps a sleeping Mac and a new
+device working, and the CRDT merges changes in any order, so a direct path
+can join later without changing what EA13 builds.
+
+### 2. What the folder keeps of the document
+
+Today `.aleph/` holds the settings, the trash, the phone's snapshot, graph
+positions, image widths and History. EA13 adds each device's changes, and
+what a new device starts from. A case: in a year you set up a new Mac with
+showoff.
+
+- **Logs and a base** (recommended). Each device writes its changes into a
+  folder of its own, a file a day; the Mac that writes the files keeps a
+  base, the whole document in 64 files, refreshed monthly. The new Mac
+  reads the base and the month since. A new device's start stays the size
+  of the workspace at any age, and changes older than 90 days go. It costs
+  one more chore for the Mac that writes the files, and a refresh that
+  sends the base to iCloud once a month: about 5 MB in showoff, about 400 MB
+  at a million blocks, as large as the org files there.
+- **Logs alone.** Each device's changes kept for good, and no shared file.
+  The least to build. The new Mac replays every change ever made: small in
+  showoff for years, 200 to 370 MB more each year at a million blocks of
+  heavy use, never trimmed.
+
+Logs and a base, since otherwise a new device's start and the folder grow
+every year with nothing to trim them.
+
+### 3. Which Mac writes the org files
+
+Today one Mac runs, and it writes the files and does the chores: filing the
+phone's captures, the phone's snapshot, the trash file and History. With
+two Macs open, both would. A case: Aleph is left open on the Mac at home
+while you work on the laptop, and you edit `calendar/2026-11.org` in Emacs
+on the laptop afterwards. Aleph's window looks the same with either answer;
+what differs is the files.
+
+- **The Mac in use writes them** (recommended). The other writes nothing
+  shared. The role moves at your first gesture on the other Mac, once it
+  has received what the first wrote, a few seconds. Two Macs never write
+  one file at once, and every chore has one place. Right after a switch, the
+  new Mac's files show its own edits a few seconds late (Emacs and the
+  backlog script read the files; Aleph's window doesn't wait). It costs a
+  role passed between Macs through their files, with its handover, which
+  the two-session test covers.
+- **Each Mac writes its own edits' files.** The phone's captures, a
+  merge's upkeep and the chores still go to one Mac by a fixed rule. Each
+  Mac's files show its own edits at once. When both Macs change one month
+  within seconds, iCloud keeps one write and sets the other aside; Aleph
+  writes the right version after, but an Emacs edit made in that moment can
+  be set aside with it. Two kinds of writer to build and test.
+
+The Mac in use, since one writer at a time is the rule under which iCloud
+sets nothing aside, and the delay it costs lands only at a switch and only
+on what reads the files.
+
+### 4. Links' labels
+
+Today a mention keeps its label in the row's text. Renaming Marta to "Marta
+Tavares" rewrites each of the 22 rows that link to her (labels follow
+renames). A case: you rename her on the Mac while the other Mac, or the
+phone once it edits (M7), adds "lunch with Marta" and edits a row that
+mentions her. The org files read the same with either answer: each mention
+writes its label.
+
+- **Derived** (recommended). The document keeps a mention that follows its
+  node as a link alone; each device writes the current name into its index
+  and its files. The rename is one write. After the merge the new row shows
+  "Marta Pereira", and the edited row keeps your edit. The translator tells
+  a following label from your own by today's rule.
+- **Kept in the text.** The rename writes all 22 rows, each a change the
+  other devices take (at a million, a node linked 5,000 times sends 5,000).
+  The row edited on the other device ends with two texts, yours and the
+  relabelled one beside it as a copy, and the new row keeps "Marta".
+
+Derived, since it is the way a rename and an edit on two devices both
+survive.
+
+### 5. History with two Macs
+
+Today History keeps every version of the files in a repository in app data,
+with its copy in `.aleph/history/`, a bundle a month (44 MB for October in
+showoff). A case: you work on the laptop all afternoon while the home Mac
+sleeps; in the evening, on the home Mac, you open History on today's page.
+
+- **One History** (recommended). The Mac that writes the files commits
+  every version, naming the device that made it; the others fetch its
+  bundles. The home Mac shows the afternoon's versions one by one. The
+  role's handover waits for the last bundle too.
+- **Each Mac its own.** Each commits the versions it sees. The home Mac
+  woke to where the afternoon ended, and shows one version for it. The
+  folder keeps a set of bundles per Mac.
+
+### 6. How many buckets
+
+- **4,096** (recommended). Each gesture's document work stays within its
+  10 ms at a million blocks (Tab 3.3 ms cold), and another device's day
+  takes 1.06 s against its 1 s. Showoff's document takes about 5 MB, and a
+  new device's first read 0.4 s.
+- **1,024.** Tab and Shift+Tab take 10 to 13 ms cold at a million, past
+  their 10 ms, and another device's day 1.7 s. Showoff's document about
+  4 MB, a first read 0.2 s.
+
+### 7. Devices in Settings
+
+Today nothing shows which devices share a workspace. A case: the laptop's
+edits don't show on the home Mac, and you want to know whether it has heard
+from the laptop at all.
+
+- **A Devices group in Settings › Workspace** (recommended): read-only, a
+  row a device (What you see, above). A small group on SettingsLayout's
+  rows.
+- **Nothing.** Sync stays invisible, and a stuck device shows only by its
+  missing changes.
+
+### 8. A second Mac for the live check
+
+EA13d checks the sync on real devices. With a second Mac signed into your
+iCloud, the two run it. Without one, two sessions on this Mac share the
+real iCloud folder, and the iPhone writes beside them to see what iCloud
+does with two writers.
+
+## What it changes elsewhere
+
+- `CLAUDE.md`: the first rule (the document holds the truth, and the org
+  files are its complete projection, read and edited in Emacs), the write
+  path, and rule §11's upkeep (the phone's captures filed by the Mac that
+  writes the files).
+- `docs/spec.md`: §4.3, sync.
+- `docs/roadmap.md`: EA13 shipped; the direct path's stage, if question 1
+  places one.
+- The backlog: "Sync between your own devices" (35428956) and its question
+  (0e516424) take the answers.
