@@ -425,7 +425,10 @@ function compareAndWrite(
       const dropValues = db.prepare('DELETE FROM block_property_values WHERE property_id IN (SELECT id FROM block_properties WHERE block_id = ?)')
       const dropFields = db.prepare('DELETE FROM block_properties WHERE block_id = ?')
       const dropBlock = db.prepare('DELETE FROM blocks WHERE id = ?')
-      const drops = OWN_TABLES.map(([table, column]) => db.prepare(`DELETE FROM ${table} WHERE ${column} = ?`))
+      // The Library's view is the folder's settings', which no file reads anew (EA12c).
+      const drops = OWN_TABLES.map(([table, column]) =>
+        db.prepare(`DELETE FROM ${table} WHERE ${column} = ?${table === 'block_views' ? ` AND ${column} <> '${LIBRARY_BLOCK_ID}'` : ''}`),
+      )
       // A heading in a file the read leaves out is a heading too: a value's,
       // written under a holder there (FD5).
       const isHeading = (id: string) =>
@@ -909,7 +912,7 @@ export function reloadByFiles(
   reload: FilesReload,
   opts: Omit<Parameters<typeof reloadByHeading>[3] & {}, 'scope'> = {},
 ): Reloaded & { conflicts: number; read: number } {
-  let read = withNodes(reload.changed.keys())
+  let read = withNodes(reload.changed.keys(), reload.all)
   for (let tries = 0; ; tries++) {
     const whole = tries >= MOST_READS || [...reload.all].every(path => read.has(path))
     if (whole) read = new Set([...reload.all, ...read])
@@ -921,7 +924,7 @@ export function reloadByFiles(
     const where = new IndexFiles(db)
     const trash = trashRead(read, texts, reload.trash, where)
     if (trash.need !== null) {
-      read = trash.need === 'all' ? new Set(reload.all) : withNodes([...read, ...trash.need])
+      read = trash.need === 'all' ? new Set(reload.all) : withNodes([...read, ...trash.need], reload.all)
       continue
     }
     const r = reloadByHeading(db, { text: texts.before, trash: trash.before }, { text: texts.after, trash: trash.after }, {
@@ -929,22 +932,36 @@ export function reloadByFiles(
       scope: { files: read, where },
     })
     if (!r.ok && r.need !== undefined) {
-      read = r.need === 'all' ? new Set(reload.all) : withNodes([...read, ...r.need])
+      read = r.need === 'all' ? new Set(reload.all) : withNodes([...read, ...r.need], reload.all)
       continue
     }
     return { ...r, conflicts: texts.conflicts, read: read.size }
   }
 }
 
-/** `paths` with the files of the nodes above them: a load reads a month's year and the Calendar, a page's Library, from theirs. */
-function withNodes(paths: Iterable<string>): Set<string> {
+/**
+ * `paths` with the files of the nodes above them: a load reads a month's
+ * year and the Calendar, a page's Library, from theirs. A year with no file
+ * of its own (EA12c) is made by the join from a month of it, so asking for
+ * the year reads its first month, of the folder's files `all`.
+ */
+function withNodes(paths: Iterable<string>, all: ReadonlySet<string>): Set<string> {
   const out = new Set<string>()
+  // A node's file the folder doesn't hold says nothing, which the join makes.
+  const node = (path: string) => {
+    if (all.has(path)) out.add(path)
+  }
   for (const path of paths) {
     out.add(path)
-    if (path.startsWith(`${LIBRARY_DIR}/`)) out.add(ANCHOR_FILE.get(LIBRARY_BLOCK_ID)!)
-    if (path.startsWith(`${CALENDAR_DIR}/`)) out.add(ANCHOR_FILE.get(DAYS_BLOCK_ID)!)
+    if (path.startsWith(`${LIBRARY_DIR}/`)) node(ANCHOR_FILE.get(LIBRARY_BLOCK_ID)!)
+    if (path.startsWith(`${CALENDAR_DIR}/`)) node(ANCHOR_FILE.get(DAYS_BLOCK_ID)!)
     const month = /^calendar\/(\d{4})-\d{2}\.org$/u.exec(path)
-    if (month !== null) out.add(yearFile(Number(month[1])))
+    if (month !== null) node(yearFile(Number(month[1])))
+    const year = /^calendar\/(\d{4})\.org$/u.exec(path)
+    if (year !== null && !all.has(path)) {
+      const first = [...all].filter(p => p.startsWith(`${CALENDAR_DIR}/${year[1]}-`)).sort()[0]
+      if (first !== undefined) out.add(first)
+    }
   }
   return out
 }

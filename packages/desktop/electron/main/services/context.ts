@@ -50,6 +50,11 @@ export interface Ctx {
    * tests.
    */
   indexDir?: string
+  /**
+   * The workspace's folder: what is the workspace's beside its files, in
+   * `.aleph/` (the Library's view, EA12c). Absent in tests.
+   */
+  folder?: string
   /** The open workspace's history (H1, docs/plans/history.md); absent without git. */
   history?: WorkspaceHistory
   /** The versions a node's history has open for reading (H2). */

@@ -141,7 +141,10 @@ describe('a workspace’s history', () => {
     const home = await h.versionsOf(HOME)
     expect(home).toHaveLength(3)
     expect(home[0]!.pages).toContain(HOME)
-    expect(await h.textAt(ana[0]!.commit)).toBe(V2)
+    // The join makes the Calendar and the Library, which no file holds (EA12c).
+    expect(await h.textAt(ana[0]!.commit)).toBe(
+      `${V2}** Library\n:PROPERTIES:\n:ID: 00000000-0000-0000-0000-000000000002\n:END:\n** Calendar\n:PROPERTIES:\n:ID: 00000000-0000-0000-0000-000000000003\n:END:\n`,
+    )
     // Many at once, each as its own read gives it, and an unknown id the
     // first version alone.
     const many = await h.versionsOfMany(['ana', HOME, 'nobody'])

@@ -10,6 +10,10 @@
 // and each month of the Calendar. A file named for a node holds the node's
 // own lines at its top, as Org's file-level property drawer with the
 // heading's text as `#+title:`, and the node's children as level-1 headings.
+// The Calendar's, the Library's and a year's file is written only while it
+// says something a load wouldn't make anyway (EA12c, `quietTop`): their ids
+// are fixed or their date's, and their times say nothing, so a folder holds
+// none of the three until one holds a note, a heading or a title of its own.
 // A Library month is no node: it holds the pages whose `:CREATED:` falls in
 // it, at level 1. The folder is Root, which no file holds: the join makes it
 // with its fixed id and Home's creation time.
@@ -23,7 +27,7 @@
 // the Calendar and each year their dated children in date order, and the
 // Library its pages in the order they were made.
 
-import { ANCHOR_LABELS, monthHeading, readMonthHeading, readYearHeading } from '@aleph/shared'
+import { ANCHOR_LABELS, monthHeading, readMonthHeading, readYearHeading, yearBlockId, yearOfId } from '@aleph/shared'
 import { createdOfId, parseCreatedValue } from './timestamp.js'
 import {
   DAYS_BLOCK_ID,
@@ -98,6 +102,26 @@ export function namedByLayout(path: string): boolean {
 }
 
 // --- a node's own lines at the top of its file ------------------------------------
+
+/**
+ * Whether a node's times say nothing (EA12c): the Calendar and the Library,
+ * whose ids are fixed, and a year, whose id is its date's. The writer
+ * writes them no times, and a load dates them itself.
+ */
+export function isQuietNode(id: string): boolean {
+  return id === DAYS_BLOCK_ID || id === LIBRARY_BLOCK_ID || yearOfId(id) !== null
+}
+
+/**
+ * The top a quiet node's file would hold if it said nothing: the drawer with
+ * its id, and its title. A file that holds this alone isn't written, and the
+ * join makes it where the file is missing. Null for any other node.
+ */
+export function quietTop(id: string): string | null {
+  const year = yearOfId(id)
+  const title = year !== null ? String(year) : id === DAYS_BLOCK_ID || id === LIBRARY_BLOCK_ID ? ANCHOR_LABELS[id] : undefined
+  return title === undefined ? null : `:PROPERTIES:\n:ID: ${id}\n:END:\n#+title: ${title}\n`
+}
 
 /**
  * A node's own lines as its file's top: the property drawer first, which Org
@@ -256,11 +280,12 @@ export function joinFolder(files: ReadonlyMap<string, string>): JoinedFolder {
 
   for (const [id, path] of ANCHOR_FILES) {
     const text = id === HOME_BLOCK_ID ? homeText : take(path)
-    if (text === undefined) continue
+    // The Calendar and the Library stand with no file of their own (EA12c).
+    if (text === undefined && !isQuietNode(id)) continue
     const title = ANCHOR_LABELS[id] ?? ''
     if (id === HOME_BLOCK_ID) {
       // Its preamble went before Root, as the one text holds it.
-      out.push('**', home!.own, deeper(cut(text).body, 2))
+      out.push('**', home!.own, deeper(cut(text ?? '').body, 2))
     } else if (id === LIBRARY_BLOCK_ID) {
       node(text, 2, title, id, () => {
         for (const month of library) {
@@ -272,7 +297,7 @@ export function joinFolder(files: ReadonlyMap<string, string>): JoinedFolder {
     } else if (id === DAYS_BLOCK_ID) {
       node(text, 2, title, id, () => {
         for (const [y, year] of [...years].sort(([a], [b]) => a - b)) {
-          node(year.path === null ? undefined : take(year.path), 3, String(y), null, () => {
+          node(year.path === null ? undefined : take(year.path), 3, String(y), yearBlockId(y), () => {
             for (const month of year.months.sort((a, b) => a.m - b.m)) node(take(month.path), 4, monthHeading(y, month.m), null)
           })
         }
@@ -374,11 +399,18 @@ export function splitText(text: string, now: number = Date.now()): Map<string, s
     for (let i = h.at + 1; i < end; i++) text += line(i)
     return ownLinesAsTop(text)
   }
-  /** A node in a file of its own: its own lines, then its children, each `place`d or at level 1. */
-  const node = (h: Heading, path: string, place: (child: Heading) => boolean = () => false) => {
+  /**
+   * A node in a file of its own: its own lines, then its children, each
+   * `place`d or at level 1. A quiet node's file (EA12c) that says nothing
+   * isn't written: its top is `quietTop`, or its title alone, which the join
+   * gives the same drawer.
+   */
+  const node = (h: Heading, path: string, place: (child: Heading) => boolean = () => false, quiet: string | null = h.id) => {
     const parts = file(path)
     parts.push(own(h))
     for (const child of h.children) if (!place(child)) subtree(child, h.level, parts)
+    const top = quiet === null || (h.id !== null && h.id !== quiet) ? null : quietTop(quiet)
+    if (top !== null && parts.length === 1 && (parts[0] === top || parts[0] === top.slice(top.indexOf('#+title:')))) files.delete(path)
   }
 
   const roots = headingsOf(lines)
@@ -402,12 +434,17 @@ export function splitText(text: string, now: number = Date.now()): Map<string, s
       node(anchor, path, year => {
         const y = readYearHeading(year.text)
         if (y === null || files.has(yearFile(y))) return false
-        node(year, yearFile(y), month => {
-          const m = readMonthHeading(month.text)
-          if (m === null || m.y !== y || files.has(monthFile(y, m.m))) return false
-          node(month, monthFile(y, m.m))
-          return true
-        })
+        node(
+          year,
+          yearFile(y),
+          month => {
+            const m = readMonthHeading(month.text)
+            if (m === null || m.y !== y || files.has(monthFile(y, m.m))) return false
+            node(month, monthFile(y, m.m))
+            return true
+          },
+          yearBlockId(y),
+        )
         return true
       })
     } else {

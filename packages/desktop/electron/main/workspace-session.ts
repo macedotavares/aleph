@@ -34,6 +34,8 @@ import type { SemanticIndex } from './services/semantic-search.js'
 import { notifyGraphChanged, sendEverything, sendMeaning, sendSearchResults, setChangeSource } from './ipc/graph-changed.js'
 import { ChangeSets } from './change-sets.js'
 import { SearchKeeper } from './services/search-kept.js'
+import { applyLibraryView } from './services/views.js'
+import { readWorkspaceSettings } from './workspace-settings.js'
 import { ListKeeper } from './services/list-kept.js'
 import type { SearchRuns } from './services/search-runs.js'
 import { acquireWorkspaceLock } from './workspace-lock.js'
@@ -336,6 +338,8 @@ export function createWorkspaceSession(
     }
 
     let db = opened.db
+    // The Library's view, which no file holds, from the folder's settings (EA12c).
+    applyLibraryView(db, readWorkspaceSettings(folder).library, Date.now())
     /**
      * The load's version that built the index, which every save records: this
      * build's, or another until the rebuild behind the window swaps (EA11).
@@ -845,6 +849,7 @@ export function createWorkspaceSession(
         return 'failed'
       }
       takeIndex(opened.db)
+      applyLibraryView(opened.db, readWorkspaceSettings(folder).library, Date.now())
       // Built by this build's load: nothing is left to rebuild behind.
       indexLoad = LOAD_STAMP
       dirty = false
@@ -1272,6 +1277,7 @@ export function createWorkspaceSession(
         lists,
         workspace: workspaceKey(folder),
         indexDir: dir,
+        folder,
         ...(activity === null ? {} : { activity }),
         ...(history === null
           ? {}

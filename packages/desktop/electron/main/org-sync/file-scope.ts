@@ -32,7 +32,7 @@ import {
   type FileRequest,
   type OwnLinesCache,
 } from '@aleph/org'
-import { readMonthHeading, readYearHeading } from '@aleph/shared'
+import { readMonthHeading, readYearHeading, yearOfId } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import { SerializeModel, liveDefinitionIds, type FileScope } from './serialize-data.js'
 
@@ -413,6 +413,18 @@ export class FilesCarry {
   }
 
   has(id: string): boolean {
+    // The Calendar and the Library stand with no file of their own, and a
+    // year whose file says nothing while a month of it stands (EA12c).
+    if (id === DAYS_BLOCK_ID || id === LIBRARY_BLOCK_ID) return true
+    if (yearOfId(id) !== null && !this.inOwnFile(id)) {
+      const months = this.db.prepare('SELECT block_id FROM placements WHERE parent_id = ?').pluck().all(id) as string[]
+      return months.some(month => this.has(month))
+    }
+    return this.inOwnFile(id)
+  }
+
+  /** Whether the file `id`'s heading is in carries it. */
+  private inOwnFile(id: string): boolean {
     const path = this.where.headingFile(id)
     if (path === null) return false
     if (!this.rendered.has(path)) {

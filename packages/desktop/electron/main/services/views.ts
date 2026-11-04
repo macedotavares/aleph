@@ -5,9 +5,11 @@
 // values at each row's end, and a search node's results' paths above them.
 
 import type { Database } from 'better-sqlite3'
+import { buildPropertySlugIndex, propertyDrawerKey } from '@aleph/org'
 import {
   FIELDS_KIND,
   FILTER_HIDE_DONE,
+  LIBRARY_BLOCK_ID,
   OPTIONS_KIND,
   TAGS_BLOCK_ID,
   TEMPLATE_KIND,
@@ -29,7 +31,10 @@ import {
   type ViewGroup,
   type ViewSort,
   type ViewSortKey,
+  type DrawerViewLines,
+  type LibrarySettings,
 } from '@aleph/shared'
+import { updateWorkspaceSettings } from '../workspace-settings.js'
 import { AppError, nowMs, type Ctx } from './context.js'
 import { statement } from '../db/statements.js'
 import { stripOrgLinks } from './placements.js'
@@ -158,10 +163,54 @@ export function setBlockView(ctx: Ctx, blockId: string, view: BlockView | null):
   const now = nowMs()
   const shown = view?.showFields == null ? view : { ...view, showFields: [...new Set(view.showFields)] }
   writeViewRow(db, blockId, shown, now)
+  // The Library's view is the folder's settings', and no file's (EA12c).
+  if (blockId === LIBRARY_BLOCK_ID) {
+    if (ctx.folder !== undefined) {
+      const row = shown === null ? null : viewRowValues(shown)
+      const keys = drawerKeys(db)
+      const lines = row === null ? null : viewDrawerValues(
+        { ...row, sortDesc: row.sortDesc === 1, hideDone: row.hideDone === 1, showFields: shown?.showFields ?? null, showPath: row.showPath === 1 },
+        id => keys.get(id) ?? null,
+      )
+      updateWorkspaceSettings(ctx.folder, () => ({ library: { view: lines } }))
+    }
+    return
+  }
   // A view is something the user made: the block's time moves, as a search
   // node's does when its query changes.
   statement(db, 'UPDATE blocks SET updated_at = ? WHERE id = ?').run(now, blockId)
   ctx.requestOrgSync()
+}
+
+/** Each live field's drawer key, by its definition's id: what a drawer names it by. */
+function drawerKeys(db: Database): Map<string, string> {
+  const defs = statement(
+    db,
+    'SELECT d.id AS id, b.content AS name FROM property_definitions d JOIN blocks b ON b.id = d.id WHERE d.id NOT IN (SELECT block_id FROM trash)',
+  ).all() as Array<{ id: string; name: string }>
+  const slugIndex = buildPropertySlugIndex(defs)
+  return new Map(defs.map(d => [d.id, propertyDrawerKey(d.id, d.name, slugIndex)]))
+}
+
+/**
+ * The Library's view as the folder's settings hold it (EA12c), brought into
+ * the index: at every open, since no load reads it from a file. True when
+ * the index's changed.
+ */
+export function applyLibraryView(db: Database, settings: LibrarySettings, now: number): boolean {
+  const byKey = new Map([...drawerKeys(db)].map(([id, key]) => [key, id]))
+  const lines: DrawerViewLines | null = settings.view
+  const view =
+    lines === null
+      ? null
+      : readDrawerView(
+          { viewSort: lines.sort, viewGroup: lines.group, viewFilter: lines.filter, viewShow: lines.show },
+          key => byKey.get(key) ?? null,
+        )
+  const before = JSON.stringify(getBlockView(db, LIBRARY_BLOCK_ID))
+  if (JSON.stringify(view) === before) return false
+  writeViewRow(db, LIBRARY_BLOCK_ID, view, now)
+  return true
 }
 
 // --- the file ----------------------------------------------------------------

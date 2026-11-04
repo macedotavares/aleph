@@ -153,9 +153,11 @@ New capabilities are added as new packages. Nothing is bolted onto existing ones
 ## The Org Files Are the Source of Truth
 
 The workspace is a folder of `.org` files (EA12a, `docs/plans/ea12-the-folder-of-org-files.md`):
-`home.org`, `library.org`, `calendar.org`, `tags.org`, `properties.org` and `favorites.org`
-at its root, a file per year and per month in `calendar/`, and the Library's pages in a
-file per month of their making in `library/`. Together they are the canonical store for
+`home.org`, `tags.org`, `properties.org` and `favorites.org` at its root, a file per
+month in `calendar/`, and the Library's pages in a file per month of their making in
+`library/`. The Calendar, the Library and a year have a file of their own
+(`calendar.org`, `library.org`, `calendar/2026.org`) only while it says something a load
+wouldn't make anyway (EA12c, `@aleph/org`'s `quietTop`). Together they are the canonical store for
 the private graph; a folder holding `home.org` is a workspace. A load reads them joined
 into one text (`@aleph/org`'s `joinFolder`), so the load and its passes read the folder as
 they read one file; the writer cuts the same walk into the files (`serializeFolder`).
@@ -176,7 +178,10 @@ and sends each capture as `captures/<id>.json`, which the desktop files
 under its day and deletes once the file holds it (M2, `docs/plans/m2-snapshot-and-captures.md`).
 A view the user configures (a search node's query, a sort, filter or group, a trail)
 is something they make: it is a block in the file. Transient view state (collapse,
-scroll, window) stays out of it.
+scroll, window) stays out of it. The Library's view is the exception (EA12c): the files
+hold its pages in the order they were made, whatever it shows, and its view lives in
+`.aleph/settings.json` (its `library` section, in the drawer's words), which every open
+brings into the index (`applyLibraryView`); a load gives it Created, newest first.
 
 Version history is git, kept out of sight: one repo per workspace in app data
 (`workspaces/<key>/history.git`), each version a tree of the folder's org files, a commit
@@ -329,6 +334,10 @@ The org files' structure encodes the block hierarchy:
     year and each month starts a file named for it, which holds the node's own lines at
     its top (the drawer, Org's file-level one, then its heading as `#+title:`) and its
     children as level-1 headings; a heading's level is its depth under its file's node.
+    The Calendar's, the Library's and a year's file is written only while it holds
+    something beyond its id and title: their ids are fixed or their date's
+    (`yearBlockId`), their times say nothing, and the join makes them where no file
+    holds them (EA12c).
     The Library's pages are written in a file per month of their making, and the Library
     keeps them in the order they were made; rows go in a day, never straight under the
     Calendar, a year or a month. The folder is Root, which no file holds: a load makes it

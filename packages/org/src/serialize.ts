@@ -20,7 +20,7 @@
 
 import { CODE_KIND, QUOTE_KIND, codeTitle, formatOrgLink, readMonthHeading, readYearHeading, timeOfId } from '@aleph/shared'
 import { formatAliases } from './aliases.js'
-import { ANCHOR_FILE, HOME_FILE, libraryFile, monthFile, ownLinesAsTop, yearFile } from './folder.js'
+import { ANCHOR_FILE, HOME_FILE, isQuietNode, libraryFile, monthFile, ownLinesAsTop, quietTop, yearFile } from './folder.js'
 import { flattenOrgLabel } from './links.js'
 import { noteBodyLines } from './note.js'
 import { srcBlockLines } from './src-block.js'
@@ -182,7 +182,8 @@ function renderBlock(
   // byte comparison on every drawer in the file.
   out.push(':PROPERTIES:\n')
   out.push(`:ID: ${blockId}\n`)
-  out.push(timeLines(blockId, createdAt, updatedAt))
+  // The Calendar's, the Library's and a year's times say nothing (EA12c).
+  if (!isQuietNode(blockId)) out.push(timeLines(blockId, createdAt, updatedAt))
   // Its other names, after its times (docs/plans/other-names.md).
   const aliases = data.aliases.get(blockId)
   if (aliases !== undefined && aliases.length > 0) out.push(`:ALIASES: ${formatAliases(aliases)}\n`)
@@ -210,7 +211,9 @@ function renderBlock(
   const document = data.clipDocuments.get(blockId)
   if (document !== undefined) out.push(`:NOTER_DOCUMENT: ${document}\n`)
   // How the list under it shows (V1), after what a search node lists.
-  const view = data.views.get(blockId)
+  // The Library's view is kept in `.aleph/settings.json` (EA12c): the files
+  // hold its pages in the order they were made, whatever it shows.
+  const view = blockId === LIBRARY_BLOCK_ID ? undefined : data.views.get(blockId)
   if (view !== undefined) {
     if (view.sort !== null) out.push(`:SORT: ${view.sort}\n`)
     if (view.group !== null) out.push(`:GROUP: ${view.group}\n`)
@@ -520,6 +523,8 @@ function writeNodeFile(
   parts.push(ownLinesAsTop(own))
   written.add(nodeId)
   writeChildren(nodeId, 0, parts, data, calendarDepth, written, cache, folder)
+  // A quiet node's file that says nothing isn't written (EA12c).
+  if (parts.length === 1 && parts[0] === quietTop(nodeId)) folder.files.delete(path)
 }
 
 /**

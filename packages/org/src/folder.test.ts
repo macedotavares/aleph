@@ -1,6 +1,7 @@
 // The folder's layout (EA12, docs/plans/ea12-the-folder-of-org-files.md):
 // the writer's cut into files, and the join a load reads.
 
+import { yearBlockId } from '@aleph/shared'
 import { describe, expect, it } from 'vitest'
 import { joinFolder, libraryFile, namedByLayout, ownLinesAsTop, splitText } from './folder.js'
 import { serialize, serializeFolder } from './serialize.js'
@@ -16,6 +17,7 @@ import {
 } from './types.js'
 
 const at = (y: number, m: number, d: number, h = 9) => new Date(y, m - 1, d, h, 0).getTime()
+const Y2026 = yearBlockId(2026)
 
 /** A small workspace: rows on Home, two Library months, a day, a tag and a field. */
 function workspace(): SerializeData {
@@ -48,19 +50,19 @@ function workspace(): SerializeData {
   data.tags.set('p1', ['pessoa'])
   data.views.set(LIBRARY_BLOCK_ID, { sort: 'created desc', group: null, filter: null, show: null })
 
-  block('y', '2026')
+  block(Y2026, '2026')
   block('m', '2026-10 October')
   block('d', '2026-10-28 Wednesday')
   block('d1', 'met [[id:p1][Mike]]')
-  place(DAYS_BLOCK_ID, 'y')
-  place('y', 'm')
+  place(DAYS_BLOCK_ID, Y2026)
+  place(Y2026, 'm')
   place('m', 'd')
   place('d', 'd1', 'p2')
   data.clonedCanonical.set('p2', LIBRARY_BLOCK_ID)
   data.linkedIds.add('p1')
   // An empty month: no file at all.
   block('m9', '2026-09 September')
-  place('y', 'm9', 'm')
+  place(Y2026, 'm9', 'm')
 
   block('t', 'pessoa')
   place(TAGS_BLOCK_ID, 't')
@@ -78,13 +80,11 @@ function workspace(): SerializeData {
 describe('the folder', () => {
   it('cuts the tree into a file per anchor, year, month and Library month', () => {
     const files = serializeFolder(workspace())
+    // No file for the Calendar, the Library or the year, which say nothing (EA12c).
     expect([...files.keys()].sort()).toEqual([
-      'calendar.org',
       'calendar/2026-10.org',
-      'calendar/2026.org',
       'favorites.org',
       'home.org',
-      'library.org',
       'library/2026-03.org',
       'library/2026-10.org',
       'properties.org',
@@ -112,14 +112,10 @@ describe('the folder', () => {
         '',
       ].join('\n'),
     )
-    // The Library's own lines, its sort among them, and nothing else.
-    expect(files.get('library.org')).toContain(':SORT: created desc\n:END:\n#+title: Library\n')
-    expect(files.get('library.org')).not.toContain('\n* ')
     expect(files.get('library/2026-10.org')).toMatch(/^\* Kickoff\n(.|\n)*\n\* Notes\n(.|\n)*\n\*\* a row of Notes\n/u)
     // A day is a level-1 heading of its month, its rows under it.
     expect(files.get('calendar/2026-10.org')).toContain('#+title: 2026-10 October\n* 2026-10-28 Wednesday\n')
     expect(files.get('calendar/2026-10.org')).toContain('** [[id:p2][Kickoff]]\n')
-    expect(files.get('calendar/2026.org')).toMatch(/#\+title: 2026\n$/u)
   })
 
   it('joins back into the one text', () => {
@@ -167,13 +163,26 @@ describe('the folder', () => {
     files.set('calendar/2026.org', '')
     const text = joinFolder(files).text
     expect(text).toContain(`** Tags\n:PROPERTIES:\n:ID: ${TAGS_BLOCK_ID}\n:END:\n*** pessoa\n`)
-    expect(text).toContain('*** 2026\n**** 2026-10 October\n')
+    expect(text).toContain(`*** 2026\n:PROPERTIES:\n:ID: ${Y2026}\n:END:\n**** 2026-10 October\n`)
   })
 
-  it('puts a year whose file went back above its months', () => {
-    const files = new Map(serializeFolder(workspace()))
-    files.delete('calendar/2026.org')
-    expect(joinFolder(files).text).toContain('*** 2026\n**** 2026-10 October\n')
+  it('makes the Calendar, the Library and a year where no file holds them, a year with its date’s id (EA12c)', () => {
+    const files = serializeFolder(workspace())
+    expect(files.has('calendar/2026.org')).toBe(false)
+    const text = joinFolder(files).text
+    expect(text).toContain(`** Library\n:PROPERTIES:\n:ID: ${LIBRARY_BLOCK_ID}\n:END:\n*** Mike`)
+    expect(text).toContain(`** Calendar\n:PROPERTIES:\n:ID: ${DAYS_BLOCK_ID}\n:END:\n*** 2026\n:PROPERTIES:\n:ID: ${Y2026}\n:END:\n**** 2026-10 October\n`)
+  })
+
+  it('writes a quiet node’s file once it says something', () => {
+    const data = workspace()
+    data.notes.set(LIBRARY_BLOCK_ID, 'where pages live')
+    data.notes.set(Y2026, 'a year of work')
+    const files = serializeFolder(data)
+    expect(files.get('library.org')).toBe(`:PROPERTIES:\n:ID: ${LIBRARY_BLOCK_ID}\n:END:\n#+title: Library\nwhere pages live\n`)
+    expect(files.get('calendar/2026.org')).toBe(`:PROPERTIES:\n:ID: ${Y2026}\n:END:\n#+title: 2026\na year of work\n`)
+    expect(files.has('calendar.org')).toBe(false)
+    expect(joinFolder(files).text).toBe(serialize(data))
   })
 
   it('cuts the one text into the files the writer writes', () => {
@@ -209,12 +218,10 @@ describe('the folder', () => {
       ].join('\n'),
       now,
     )
+    // The Calendar, the Library and the year say nothing: no file (EA12c).
     expect(Object.fromEntries(files)).toEqual({
       'home.org': `:PROPERTIES:\n:ID: ${HOME_BLOCK_ID}\n:END:\n#+title: Home\n* a row\n* Something else\n`,
-      'library.org': `:PROPERTIES:\n:ID: ${LIBRARY_BLOCK_ID}\n:END:\n#+title: Library\n`,
       'library/2026-10.org': '* a page\n',
-      'calendar.org': `:PROPERTIES:\n:ID: ${DAYS_BLOCK_ID}\n:END:\n#+title: Calendar\n`,
-      'calendar/2026.org': '#+title: 2026\n',
       'calendar/2026-10.org': '#+title: 2026-10 October\n* 2026-10-28 Wednesday\n',
     })
   })

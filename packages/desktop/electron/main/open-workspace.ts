@@ -32,7 +32,7 @@ import Sqlite from 'better-sqlite3'
 import type { Database } from 'better-sqlite3'
 import { existsSync, renameSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import { HOME_FILE, joinFolder, namedByLayout } from '@aleph/org'
+import { HOME_FILE, LIBRARY_BLOCK_ID, joinFolder, namedByLayout } from '@aleph/org'
 import { DB_FILENAME, IndexVersionMismatch, indexFiles, openDatabase, removeIndex } from './db/index.js'
 import {
   compactUnwritten,
@@ -523,6 +523,8 @@ export function carryLocalState(db: Database, from: Database): void {
   const widths = from.prepare('SELECT block_id, path, width, updated_at FROM asset_widths').all() as LocalState['assetWidths']
   const records = readRecords(from)
   const calendar = readCalendarBlocks(from)
+  // The Library's view, which no file holds (EA12c).
+  const libraryView = from.prepare('SELECT * FROM block_views WHERE block_id = ?').get(LIBRARY_BLOCK_ID) as Record<string, unknown> | undefined
   db.pragma('foreign_keys = OFF')
   try {
     db.transaction(() => {
@@ -533,6 +535,11 @@ export function carryLocalState(db: Database, from: Database): void {
       const width = db.prepare('INSERT INTO asset_widths (block_id, path, width, updated_at) VALUES (?, ?, ?, ?)')
       for (const r of widths) width.run(r.block_id, r.path, r.width, r.updated_at)
       for (const [name, r] of records) recordFile(db, name, r.sha256, r.writtenAt)
+      db.prepare('DELETE FROM block_views WHERE block_id = ?').run(LIBRARY_BLOCK_ID)
+      if (libraryView !== undefined) {
+        const columns = Object.keys(libraryView)
+        db.prepare(`INSERT INTO block_views (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`).run(...columns.map(c => libraryView[c]))
+      }
     })()
   } finally {
     db.pragma('foreign_keys = ON')

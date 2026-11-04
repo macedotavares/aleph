@@ -2,6 +2,7 @@ import { DEFAULT_APPEARANCE, DEFAULT_TEXT_SETTINGS, type AppearanceSettings, typ
 import type { Keymap } from './keymap.js'
 import { DEFAULT_PREVIEW_SETTINGS, type PreviewSettings } from './link-preview.js'
 import { DEFAULT_SIDEBAR_SETTINGS, type SidebarSettings } from './sidebar.js'
+import { DEFAULT_LIBRARY_SETTINGS, type LibrarySettings } from './library-settings.js'
 
 /**
  * `in_use`: the configured file is open in another copy of Aleph on this
@@ -108,6 +109,8 @@ export interface WorkspaceSettings {
   shortcuts: Keymap
   /** Settings › Sidebar: Recent's count, and the lists shown. */
   sidebar: SidebarSettings
+  /** The Library's view, which no file holds (EA12c). */
+  library: LibrarySettings
 }
 
 export const DEFAULT_WORKSPACE_SETTINGS: WorkspaceSettings = {
@@ -120,6 +123,7 @@ export const DEFAULT_WORKSPACE_SETTINGS: WorkspaceSettings = {
   previews: DEFAULT_PREVIEW_SETTINGS,
   shortcuts: {},
   sidebar: DEFAULT_SIDEBAR_SETTINGS,
+  library: DEFAULT_LIBRARY_SETTINGS,
 }
 
 /** Whether two settings, or two of their sections, hold the same: by value, an object's keys in any order. */

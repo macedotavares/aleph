@@ -10,7 +10,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
-import { TRAIL_KIND, generateKeyBetween, newBlockId, isTagColorName, readDayHeading, readMonthHeading, readYearHeading } from '@aleph/shared'
+import { DEFAULT_LIBRARY_SETTINGS, TRAIL_KIND, generateKeyBetween, newBlockId, yearBlockId, isTagColorName, readDayHeading, readMonthHeading, readYearHeading } from '@aleph/shared'
 import { ANCHOR_LABELS, seedIfNeeded } from '../db/seed.js'
 import { statement } from '../db/statements.js'
 import {
@@ -47,7 +47,7 @@ import { fillLinks, restLinkTriggers } from '../db/links.js'
 import { fillSearchWords } from '../db/search-words.js'
 import { fillCounts, restCountTriggers } from '../services/kept-counts.js'
 import { stripOrgLinks } from '../services/placements.js'
-import { readDrawerView, writeViewRow } from '../services/views.js'
+import { applyLibraryView, readDrawerView, writeViewRow } from '../services/views.js'
 import { blockLabel } from '../services/code-blocks.js'
 import { namesColumn, normalizeNames } from '../services/names.js'
 import { ensureTagColors } from '../services/tag-colors.js'
@@ -232,6 +232,9 @@ export function loadIntoSqlite(db: Database, content: string, opts: LoadOptions 
     // read as a session does (EA4).
     settleTrashHeld(db)
     runRepairPasses(db, now, trashedSet, held, opts, pendingExtends, pendingTagTasks, pendingChildren)
+    // The Library's view is no file's (EA12c): a load gives it the default,
+    // and the open the one the folder's settings hold.
+    applyLibraryView(db, DEFAULT_LIBRARY_SETTINGS, now)
     if (countTriggersBack !== null) {
       fillCounts(db)
       countTriggersBack()
@@ -686,7 +689,10 @@ export function readTree(blocks: readonly OrgBlock[], definitionIdOf: ReadonlyMa
     // next save writes, holding its `:CREATED:`, or the load's clock, which
     // dates it where nothing else does (EA12c).
     const minted = block.id === null || seenIds.has(block.id)
-    const blockId = minted ? newBlockId(block.createdAt ?? now) : block.id!
+    // A year takes its date's id, which no file need keep (EA12c).
+    const year = minted && parentId === DAYS_BLOCK_ID ? readYearHeading(block.content) : null
+    const blockId =
+      year !== null && !seenIds.has(yearBlockId(year)) ? yearBlockId(year) : minted ? newBlockId(block.createdAt ?? now) : block.id!
     seenIds.add(blockId)
     const ownDate = calendarDateOf(blockId, parentId, block.content)
 
@@ -730,6 +736,8 @@ export interface TreeScope {
 
 const EVERYTHING: TreeScope = { own: () => true, place: (_parent, slot) => indexToKey(slot), placementId: () => randomUUID() }
 
+const ANCHOR_SET: ReadonlySet<string> = new Set(ANCHOR_IDS)
+
 export function writeTree(db: Database, steps: readonly TreeStep[], now: number, lookups: TreeLookups, scope: TreeScope = EVERYTHING): void {
   const insertBlock = db.prepare(
     'INSERT INTO blocks (id, content, type, kind, template_tag, template_source_id, note, task_state, closed_at, planning, last_repeat, code_header, clip_place, clip_document, aliases, created_at, updated_at) ' +
@@ -741,6 +749,7 @@ export function writeTree(db: Database, steps: readonly TreeStep[], now: number,
       'planning = excluded.planning, last_repeat = excluded.last_repeat, code_header = excluded.code_header, clip_place = excluded.clip_place, clip_document = excluded.clip_document, aliases = excluded.aliases, ' +
       'updated_at = excluded.updated_at',
   )
+  const anchorCreated = db.prepare('SELECT created_at FROM blocks WHERE id = ?').pluck()
   const insertSearchQuery = db.prepare(
     'INSERT OR REPLACE INTO block_search_queries (block_id, query_json, updated_at) VALUES (?, ?, ?)',
   )
@@ -782,7 +791,10 @@ export function writeTree(db: Database, steps: readonly TreeStep[], now: number,
     }
     const { id: blockId, heading: block, parentId } = step
     const own = scope.own(blockId)
-    const blockCreatedAt = block.createdAt ?? step.ownDate ?? step.dateAbove ?? now
+    // An anchor the file dates nowhere, as the Calendar and the Library are
+    // (EA12c), keeps the time it holds: the workspace's creation.
+    const blockCreatedAt =
+      block.createdAt ?? step.ownDate ?? step.dateAbove ?? (ANCHOR_SET.has(blockId) ? (anchorCreated.get(blockId) as number | undefined) : undefined) ?? now
     const blockUpdatedAt = block.updatedAt ?? blockCreatedAt
 
     if (own) {
@@ -928,8 +940,9 @@ export function writeTree(db: Database, steps: readonly TreeStep[], now: number,
 
     // The list's view (V1, docs/plans/views.md). A field named by a key that
     // names no definition is dropped, and the rest of the view stays.
+    // Not the Library's, which the folder's settings hold (EA12c).
     const view = readDrawerView(block, (key) => resolveDrawerKey(key, lookups.propDefIds, lookups.propSlugToIds))
-    if (view !== null) writeViewRow(db, blockId, view, now)
+    if (view !== null && blockId !== LIBRARY_BLOCK_ID) writeViewRow(db, blockId, view, now)
   }
 }
 

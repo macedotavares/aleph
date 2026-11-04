@@ -20,7 +20,7 @@ import { LOAD_VERSION } from './load-version.js'
 import { createdOfId, joinFolder } from '@aleph/org'
 import { listOrgFiles, readOrgTexts } from '../workspace-folder.js'
 
-const RECORDED = { version: 5, digest: 'bd8e1fca63f6f8ad' }
+const RECORDED = { version: 6, digest: '04f1e65587e9ffb1' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 

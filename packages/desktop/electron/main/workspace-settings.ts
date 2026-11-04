@@ -21,6 +21,7 @@ import {
   readAppearanceSettings,
   readCalendarSettings,
   readKeymap,
+  readLibrarySettings,
   readPreviewSettings,
   readSidebarSettings,
   readTextSettings,
@@ -56,6 +57,7 @@ export function readSettingsJson(raw: unknown): WorkspaceSettings {
     // The global actions' keys are this Mac's (`preferences.ts`).
     shortcuts: splitKeymap(readKeymap(o['shortcuts'])).workspace,
     sidebar: readSidebarSettings(o['sidebar']),
+    library: readLibrarySettings(o['library']),
   }
 }
 

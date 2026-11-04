@@ -3762,9 +3762,11 @@ function findOrCreateCalendarChild(
   const year = depth === 1 ? readYearHeading(heading) : null
   const blockId = year !== null ? yearBlockId(year) : newBlockId(now)
   if (year !== null && yearBackFromTrash(db, blockId)) return { id: blockId, made: true }
+  // A year's times say nothing, and a load gives it its first day (EA12c).
+  const at = year !== null ? new Date(year, 0, 1).getTime() : now
   db.prepare(
     'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)',
-  ).run(blockId, heading, now, now)
+  ).run(blockId, heading, at, at)
   // In date order among its siblings.
   const nextPos = calendarPosition(db, parentId, depth, heading)
   const placementId = randomUUID()

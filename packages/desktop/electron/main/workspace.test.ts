@@ -3,7 +3,7 @@
 // docs/plans/ea12-the-folder-of-org-files.md).
 
 import { describe, expect, it, vi } from 'vitest'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -95,7 +95,9 @@ describe('createWorkspace', () => {
       const first = join(root, 'First')
       createWorkspace(data, first, () => {})
       expect(readFileSync(join(first, 'home.org'), 'utf8')).toMatch(/#\+title: Home\n\* /)
-      expect(existsSync(join(first, 'calendar.org'))).toBe(true)
+      // Today's month holds the welcome row; the Calendar and the year say nothing (EA12c).
+      expect(readdirSync(join(first, 'calendar'))).toEqual([expect.stringMatching(/^\d{4}-\d{2}\.org$/u)])
+      expect(existsSync(join(first, 'calendar.org'))).toBe(false)
 
       const second = join(root, 'Second')
       createWorkspace(data, second, () => {})

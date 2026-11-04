@@ -160,6 +160,18 @@ const placementOf = (ctx: Ctx, blockId: string, parentId: string) =>
     .pluck()
     .get(blockId, parentId) as string
 
+/** The Library's view as a load gives it, Created, newest first (EA12c). */
+const LIBRARY_VIEW = {
+  block_id: '00000000-0000-0000-0000-000000000002',
+  sort_by: 'created',
+  sort_property_id: null,
+  sort_desc: 1,
+  group_property_id: null,
+  hide_done: 0,
+  show_fields: null,
+  show_path: 0,
+}
+
 describe('an index opened without a load is the one a rebuild makes', () => {
   // The load's clone repairs (./clone-repairs.ts) are part of what a
   // rebuild makes, so a kept index already carries them.
@@ -376,7 +388,9 @@ describe('an index opened without a load is the one a rebuild makes', () => {
     })
     expectSame(kept, rebuilt)
     // The group and the filter stay; the sort and the view sorted alone go.
+    // The Library's is its default, which no file holds (EA12c).
     expect(kept.views).toEqual([
+      LIBRARY_VIEW,
       { block_id: PROJECT, sort_by: null, sort_property_id: null, sort_desc: 0, group_property_id: STATUS, hide_done: 1, show_fields: null, show_path: 0 },
     ])
   })
@@ -395,6 +409,7 @@ describe('an index opened without a load is the one a rebuild makes', () => {
     })
     expectSame(kept, rebuilt)
     expect(kept.views).toEqual([
+      LIBRARY_VIEW,
       { block_id: HOME, sort_by: null, sort_property_id: null, sort_desc: 0, group_property_id: null, hide_done: 0, show_fields: JSON.stringify([STATUS]), show_path: 1 },
       { block_id: PROJECT, sort_by: null, sort_property_id: null, sort_desc: 0, group_property_id: null, hide_done: 0, show_fields: expect.stringMatching(/^\["[^"]+"\]$/), show_path: 0 },
     ].sort((a, b) => (a.block_id < b.block_id ? -1 : 1)))

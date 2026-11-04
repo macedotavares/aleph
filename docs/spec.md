@@ -346,7 +346,8 @@ wrote to each and the file as found are read by the load's own walks and
 compared heading by heading, and only the headings and child lists that
 read differently are written, with the load's repair passes over what they
 touched. Since EA12a it reads the changed files alone, with the small files
-of the nodes above them (`library.org`, `calendar.org`, a year's file), and
+of the nodes above them where the folder holds one (`library.org`,
+`calendar.org`, a year's file, or a month of the year when it has none), and
 what the other files hold is the index's. Where the comparison needs
 another file, it reads that one too: a heading pasted with its ids from
 another file, a row whose other places are in another file and that has no
@@ -3980,10 +3981,7 @@ write. A small workspace (since 2026-10-29, EA12a,
 ```text
 Notes/
   home.org               Home: its own lines at the top, its rows
-  library.org            the Library's own lines
   library/2026-09.org    the pages made in September 2026
-  calendar.org           the Calendar's own lines
-  calendar/2026.org      the year's own lines
   calendar/2026-09.org   September 2026: its own lines, its days
   tags.org  properties.org  favorites.org
   assets/  captures/  .aleph/
@@ -4053,8 +4051,13 @@ file named for it. The file's top holds the node's own lines: its drawer,
 which Org reads as the file's own properties, then its heading's text as
 `#+title:`, then its planning line and its note; its children follow as
 level-1 headings, and a heading's level is its depth under that node.
-`library.org`, `calendar.org` and a year's file hold their node's top
-alone. A Library month is no node: it holds the pages whose `:CREATED:`
+The Calendar, the Library and a year have a file of their own
+(`calendar.org`, `library.org`, `calendar/2026.org`) only while it says
+something a load wouldn't make anyway, such as a note (EA12c): their ids are
+fixed or their date's, their times say nothing, and a load makes them where
+no file holds them, the Calendar and the Library dated by Home, a year by
+its first day. The Library's view is no file's: it lives in
+`.aleph/settings.json`, Created, newest first, until you change it. A Library month is no node: it holds the pages whose `:CREATED:`
 falls in that month, local time, each at level 1, oldest first; a page
 keeps its file, since its making never changes. Root has no file: the
 folder is Root, and a load makes it with its fixed id and Home's times. A
@@ -4167,10 +4170,10 @@ read back as several values.
 - **Home**, `home.org`: the user's outline.
 - **Library**: filed nodes, in full (§7.2), each page in `library/` by the
   month it was made.
-- **Calendar**: a file per year (`calendar/2026.org`, its own lines) and a
-  file per month (`calendar/2026-09.org`, its days at level 1, `* 2026-09-25
-  Friday`), Org's datetree names, in date order; a year or a month with
-  nothing in it has no file, and a day with nothing in it isn't written.
+- **Calendar**: a file per month (`calendar/2026-09.org`, its days at level
+  1, `* 2026-09-25 Friday`), Org's datetree names, in date order; a year has
+  no file while it says nothing of its own, a month with nothing in it has
+  no file, and a day with nothing in it isn't written.
   A row goes in a day: a move or a place straight under the Calendar, a year
   or a month is refused, and a date's heading can't be retyped.
 - **Tags**, `tags.org`: one heading per tag, holding its `Fields`
