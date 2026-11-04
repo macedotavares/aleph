@@ -64,6 +64,7 @@ import { readDrawerView } from '../services/views.js'
 import { convertDayClonesToLinks, convertSoleLinkWrappers } from './clone-repairs.js'
 import { IndexFiles } from './file-scope.js'
 import { settleDateValues } from './date-stamps.js'
+import { readIndexZone } from '../org-file-state.js'
 import {
   clearOrphanTemplateMarks,
   collapseDuplicatePlacements,
@@ -165,12 +166,13 @@ interface Read {
   order: Map<string, number>
 }
 
-function read(texts: WorkspaceTexts, now: number): Read {
-  const grafted = graftTrash(parse(texts.text), parse(texts.trash))
+/** What a load reads in `texts`, their times in `zone`. */
+function read(texts: WorkspaceTexts, now: number, zone: string): Read {
+  const grafted = graftTrash(parse(texts.text, zone), parse(texts.trash, zone))
   const blocks = grafted.blocks
   const definitions = readDefinitions(blocks, now)
   const bindings = readBindings(blocks, new Set(grafted.trashed.keys()))
-  const tree = readTree(blocks, definitionIds(definitions), now)
+  const tree = readTree(blocks, definitionIds(definitions), now, zone)
   const byId = new Map<string, TreeBlock>()
   const entries = new Map<string, Entry[]>()
   const parents = new Map<string, string[]>()
@@ -320,8 +322,11 @@ function compareAndWrite(
   // The same texts: nothing to read. A rebuild behind the window whose
   // files nothing wrote while it built catches up so (§2).
   if (before.text === after.text && before.trash === after.trash) return { ok: true, headings: 0, lists: 0, changed: [], outside: 0 }
-  const b = read(before, now)
-  const a = read(after, now)
+  // Both read in the zone the index read the files in, which the save
+  // after writes them in (docs/plans/home-time-zone.md).
+  const zone = readIndexZone(db)
+  const b = read(before, now, zone)
+  const a = read(after, now, zone)
 
   // The index's ids are the ones `before` names: a heading there with none
   // would have one only the index knows.

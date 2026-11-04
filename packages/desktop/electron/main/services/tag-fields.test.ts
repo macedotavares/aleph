@@ -8,7 +8,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import { generateKeyBetween } from '@aleph/shared'
+import { generateKeyBetween, hostTimeZone } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import { markIndexDirty } from '../org-file-state.js'
 import { openWorkspaceIndex, type LaunchPath } from '../open-workspace.js'
@@ -93,7 +93,7 @@ function withCtx<T>(fn: (ctx: Ctx) => T, source = SOURCE): T {
 function nextOpen<T>(act: (ctx: Ctx) => void, check: (ctx: Ctx, path: LaunchPath) => T): T {
   const root = mkdtempSync(join(tmpdir(), 'aleph-tag-fields-open-'))
   const folder = join(root, 'w')
-  const opts = { load: (db: Database, content: string) => loadWorkspace(db, content), loadVersion: 'b' }
+  const opts = { load: (db: Database, content: string) => loadWorkspace(db, content), loadVersion: 'b', zone: hostTimeZone() }
   const open = () => {
     const opened = openWorkspaceIndex(join(root, 'index'), folder, opts)
     if (!opened.ok) throw opened.error

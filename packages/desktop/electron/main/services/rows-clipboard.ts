@@ -7,7 +7,7 @@
 // tagged node, which the Library files, or a node placed twice) goes in as a
 // placement line, so a paste keeps it the same node; the rest is copied.
 
-import { newBlockId } from '@aleph/shared'
+import { hostTimeZone, newBlockId } from '@aleph/shared'
 import {
   CODE_KIND,
   CONTAINER_KINDS,
@@ -93,12 +93,16 @@ function flavours(ctx: Ctx, copied: CopiedRoot[], mode: 'copy' | 'cut'): CopiedR
   const { db } = ctx
   const elsewhere = livesElsewhere(db)
   const childAsLink = (blockId: string, parentId: string) => elsewhere(blockId, parentId)
-  // The copied rows alone, read from the index (EA12b).
-  const data = SerializeModel.loadRows(
-    db,
-    copied.map(c => (c.kind === 'day' ? { id: c.dayId, whole: true } : { id: c.root.blockId, whole: !c.root.asLink })),
-    childAsLink,
-  ).data
+  // The copied rows alone, read from the index (EA12b), their times in the
+  // Mac's zone: the clipboard is this Mac's (docs/plans/home-time-zone.md).
+  const data = {
+    ...SerializeModel.loadRows(
+      db,
+      copied.map(c => (c.kind === 'day' ? { id: c.dayId, whole: true } : { id: c.root.blockId, whole: !c.root.asLink })),
+      childAsLink,
+    ).data,
+    zone: hostTimeZone(),
+  }
   const placementOf = db.prepare('SELECT id FROM placements WHERE block_id = ? AND parent_id = ?').pluck()
 
   const org: string[] = []

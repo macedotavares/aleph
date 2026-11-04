@@ -56,7 +56,9 @@ they are.
    diff (the open Emacs question in `TASKS.md`). Recommended: local time,
    for both, matching `CLOSED:` and Emacs. *Answered: local time.* A
    `:CREATED:` written in UTC before this reads as local once, a shift of
-   the UTC offset (an hour in Lisbon's summer).
+   the UTC offset (an hour in Lisbon's summer). *Refined 2026-11-04
+   ([home-time-zone.md](home-time-zone.md)): local time at home, the
+   workspace's home zone abroad, which its settings record.*
 3. **Existing rows' created time**, which nothing recorded. Recommended: the
    date of the nearest calendar day above the row, where there is one, and
    the time of the upgrade otherwise; the edited time starts equal to it.

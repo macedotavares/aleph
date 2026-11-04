@@ -10,6 +10,7 @@ import { dirname, join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { DB_FILENAME, INDEX_VERSION, openDatabase } from './db/index.js'
 import { formatOrgTimestamp } from '@aleph/org'
+import { hostTimeZone } from '@aleph/shared'
 import { loadWorkspace } from './org-sync/load.js'
 import { blobId, markIndexDirty, readOrgFileRecords, readOrgFileState } from './org-file-state.js'
 import { openWorkspaceIndex, writeWorkspaceFiles, type OpenOptions } from './open-workspace.js'
@@ -81,6 +82,7 @@ function options(extra: Partial<OpenOptions> = {}): OpenOptions & { loads: () =>
       loadWorkspace(db, content, { trash })
     },
     loadVersion: 'load:1',
+    zone: hostTimeZone(),
     loads: () => loads,
     ...extra,
   }
@@ -138,7 +140,7 @@ const putTrash = (org: string, text: string) => {
 /** An entry of the trash file, as another Mac writes one: a row under Home, first there. */
 const entry = (id: string, at: number, title: string) =>
   `* ${title}\n:PROPERTIES:\n:ID: ${id}\n:CREATED: [2026-09-29 Tue 09:00]\n:UPDATED: [2026-09-29 Tue 09:00]\n` +
-  `:TRASHED: ${formatOrgTimestamp(at)}\n:TRASHED_FROM: [[id:${HOME}][Home]]\n:END:\n`
+  `:TRASHED: ${formatOrgTimestamp(at, hostTimeZone())}\n:TRASHED_FROM: [[id:${HOME}][Home]]\n:END:\n`
 const positionsOf = (db: Database) => db.prepare('SELECT node_id, x, y FROM graph_node_positions ORDER BY node_id').all()
 const widthsOf = (db: Database) => db.prepare('SELECT block_id, path, width FROM asset_widths ORDER BY block_id, path').all()
 

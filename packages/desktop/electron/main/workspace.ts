@@ -24,7 +24,7 @@ import { firstRunOrg } from './first-run.js'
 import { canonicalPath, describeRecents, forgetRecent, pushRecent } from './recents.js'
 import { AppError } from './services/context.js'
 import { pruneWorkspaceIndexes } from './workspace-index.js'
-import { seedWorkspaceSettings } from './workspace-settings.js'
+import { homeTimeZone, seedWorkspaceSettings } from './workspace-settings.js'
 
 export type { WorkspaceStatus, WorkspaceStatusKind } from '@aleph/shared'
 
@@ -175,11 +175,13 @@ export function createWorkspace(
   // writes every file whole.
   const content = isFirstRun(appDataDir) ? firstRunOrg() : ''
   mkdirSync(target)
-  for (const [path, text] of splitText(content)) {
+  // Its settings first: its home zone cuts the Library's months
+  // (docs/plans/home-time-zone.md).
+  startSettings(target, from)
+  for (const [path, text] of splitText(content, homeTimeZone(target))) {
     mkdirSync(dirname(join(target, path)), { recursive: true })
     writeFileSync(join(target, path), text, 'utf8')
   }
-  startSettings(target, from)
   recordWorkspace(appDataDir, target)
   switchTo(target)
 }

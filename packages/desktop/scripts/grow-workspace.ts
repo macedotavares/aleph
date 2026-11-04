@@ -38,6 +38,7 @@ import { constants, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmS
 import { homedir, tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { HOME_FILE, joinFolder, namedByLayout, splitText } from '@aleph/org'
+import { hostTimeZone } from '@aleph/shared'
 import { listOrgFiles, readOrgTexts } from '../electron/main/workspace-folder.js'
 
 const args = process.argv.slice(2)
@@ -165,7 +166,7 @@ function grow(lines: string[], copies?: number): Grown {
 const sourceText = joinFolder(readOrgTexts(from, [...listOrgFiles(from).keys()].filter(namedByLayout))).text
 const grown = grow(sourceText.split('\n'))
 mkdirSync(outDir, { recursive: true })
-const grownFiles = splitText(grown.lines.join('\n'))
+const grownFiles = splitText(grown.lines.join('\n'), hostTimeZone())
 for (const [path, text] of grownFiles) {
   mkdirSync(dirname(join(outDir, path)), { recursive: true })
   writeFileSync(join(outDir, path), text)
@@ -273,7 +274,7 @@ async function growHistory(last: number, copies: number): Promise<void> {
       let grownMsg = message
       try {
         const g = grow(joinFolder(files).text.split('\n'), copies)
-        grownFiles = splitText(g.lines.join('\n'))
+        grownFiles = splitText(g.lines.join('\n'), hostTimeZone())
         grownMsg = grownMessage(message, g.defined, copies)
       } catch {
         // A version without the Library or a year stays as it was.

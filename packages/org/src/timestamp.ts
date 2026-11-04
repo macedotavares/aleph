@@ -1,9 +1,10 @@
 // Drawer timestamps, `:CREATED:` and `:UPDATED:`, and the `CLOSED:` stamp:
-// all in LOCAL time, as Emacs writes them, so a line written by either one
-// reads the same in the other (docs/plans/row-ids-and-times.md). RFC 3339,
-// as other Org tools write it, reads too.
+// wall-clock times as Emacs writes them, in the workspace's home zone, which
+// its settings record, wherever the Mac is (docs/plans/home-time-zone.md;
+// docs/plans/row-ids-and-times.md). Each is a moment: Aleph shows it in the
+// Mac's zone. RFC 3339, as other Org tools write it, reads too.
 
-import { timeOfId } from '@aleph/shared'
+import { timeOfId, wallTime, zonedInstant } from '@aleph/shared'
 
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const
 
@@ -11,14 +12,12 @@ function pad(n: number, w = 2): string {
   return String(n).padStart(w, '0')
 }
 
-/** Org's `[%Y-%m-%d %a %H:%M]` in local time. Seconds are deliberately dropped. */
-export function formatOrgTimestamp(epochMs: number): string {
-  const d = new Date(Number.isFinite(epochMs) ? epochMs : 0)
-  if (Number.isNaN(d.getTime())) return formatOrgTimestamp(0)
-  return (
-    `[${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` +
-    ` ${DOW[d.getDay()]} ${pad(d.getHours())}:${pad(d.getMinutes())}]`
-  )
+/** Org's `[%Y-%m-%d %a %H:%M]` in `zone`. Seconds are deliberately dropped. */
+export function formatOrgTimestamp(epochMs: number, zone: string): string {
+  const ms = Number.isFinite(epochMs) ? epochMs : 0
+  if (Number.isNaN(new Date(ms).getTime())) return formatOrgTimestamp(0, zone)
+  const w = wallTime(ms, zone)
+  return `[${w.y}-${pad(w.m)}-${pad(w.d)} ${DOW[w.dow]} ${pad(w.h)}:${pad(w.min)}]`
 }
 
 function parseYmd(s: string): { y: number; m: number; d: number } | null {
@@ -40,13 +39,16 @@ function parseHm(s: string): { h: number; min: number } | null {
   return { h, min }
 }
 
+/** An ISO date and time with no offset, which reads in the zone. */
+const ISO_LOCAL = /^(\d{4})-(\d{2})-(\d{2})[Tt](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d+))?)?$/u
+
 /**
  * Accepts, in order:
- *   1. `[YYYY-MM-DD Dow HH:MM]` or `[YYYY-MM-DD Dow]`  (day-of-week unvalidated)
- *   2. RFC 3339 / ISO 8601
+ *   1. `[YYYY-MM-DD Dow HH:MM]` or `[YYYY-MM-DD Dow]`  (day-of-week unvalidated), in `zone`
+ *   2. RFC 3339 / ISO 8601, in `zone` when it names no offset
  * Returns epoch milliseconds, or null when none apply.
  */
-export function parseCreatedValue(raw: string): number | null {
+export function parseCreatedValue(raw: string, zone: string): number | null {
   const s = raw.trim()
 
   if (s.startsWith('[') && s.endsWith(']')) {
@@ -55,16 +57,23 @@ export function parseCreatedValue(raw: string): number | null {
     if (parts.length === 3) {
       const date = parseYmd(parts[0]!)
       const time = parseHm(parts[2]!)
-      if (date && time) return new Date(date.y, date.m - 1, date.d, time.h, time.min).getTime()
+      if (date && time) return zonedInstant(date.y, date.m, date.d, time.h, time.min, zone)
     } else if (parts.length === 2) {
       const date = parseYmd(parts[0]!)
-      if (date) return new Date(date.y, date.m - 1, date.d).getTime()
+      if (date) return zonedInstant(date.y, date.m, date.d, 0, 0, zone)
     }
     // Any other token count falls through to the forms below.
   }
 
   // RFC 3339 requires a full date-time with offset; be strict so that a bare
   // integer never reaches Date.parse (which would accept it as a year).
+  const local = ISO_LOCAL.exec(s)
+  if (local) {
+    const date = parseYmd(`${local[1]}-${local[2]}-${local[3]}`)
+    const time = parseHm(`${local[4]}:${local[5]}`)
+    const seconds = Number(local[6] ?? 0) * 1000 + Number((local[7] ?? '').slice(0, 3).padEnd(3, '0'))
+    return date && time && seconds < 60_000 ? zonedInstant(date.y, date.m, date.d, time.h, time.min, zone) + seconds : null
+  }
   if (/^\d{4}-\d{2}-\d{2}[Tt].+/.test(s)) {
     const t = Date.parse(s)
     if (!Number.isNaN(t)) return t
@@ -75,18 +84,16 @@ export function parseCreatedValue(raw: string): number | null {
 
 /**
  * The inverse, lenient where Emacs varies: the day name may be localised
- * and the time left out. Null for anything else.
+ * and the time left out; in `zone`. Null for anything else.
  */
-export function parseOrgLocalTimestamp(raw: string): number | null {
+export function parseOrgLocalTimestamp(raw: string, zone: string): number | null {
   const m = /^\[(\d{4})-(\d{2})-(\d{2})(?: [^\s\]]+)?(?: (\d{2}):(\d{2}))?\]$/u.exec(raw.trim())
   if (!m) return null
   const y = Number(m[1]), mo = Number(m[2]), d = Number(m[3])
   const h = m[4] !== undefined ? Number(m[4]) : 0
   const min = m[5] !== undefined ? Number(m[5]) : 0
-  if (mo < 1 || mo > 12 || d < 1 || d > 31 || h > 23 || min > 59) return null
-  const dt = new Date(y, mo - 1, d, h, min)
-  if (dt.getMonth() !== mo - 1 || dt.getDate() !== d) return null
-  return dt.getTime()
+  if (h > 23 || min > 59 || parseYmd(`${m[1]}-${m[2]}-${m[3]}`) === null) return null
+  return zonedInstant(y, mo, d, h, min, zone)
 }
 
 /**

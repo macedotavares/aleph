@@ -9,6 +9,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import Sqlite from 'better-sqlite3'
+import { hostTimeZone } from '@aleph/shared'
 import { openDatabase } from './db/index.js'
 import { readOrgFileState } from './org-file-state.js'
 import { loadFiles } from './org-sync/load-files.js'
@@ -116,7 +117,7 @@ describe('the rebuild behind the window', () => {
     const fresh = openDatabase(join(root, 'fresh'))
     try {
       const trash = readTrashFile(join(root, 'workspace'))
-      loadFiles(fresh, file, trash.kind === 'text' ? trash.text : '')
+      loadFiles(fresh, file, { zone: hostTimeZone(), trash: trash.kind === 'text' ? trash.text : '' })
       expect(graphDiff(graphOf(ctx().db), graphOf(fresh))).toBe('')
     } finally {
       fresh.close()

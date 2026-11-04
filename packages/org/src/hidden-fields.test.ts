@@ -4,10 +4,15 @@
 // the value lines.
 
 import { describe, expect, it } from 'vitest'
-import { parse } from './parse.js'
+import { hostTimeZone } from '@aleph/shared'
+import { parse as parseIn } from './parse.js'
 import { serialize } from './serialize.js'
 import { emptySerializeData } from './serialize-types.js'
 import { DAYS_BLOCK_ID, ROOT_BLOCK_ID } from './types.js'
+
+/** The Mac's zone: the times these tests write and read are its. */
+const ZONE = hostTimeZone()
+const parse = (text: string) => parseIn(text, ZONE)
 
 const NOTE = 'aa000000-0000-4000-a000-000000000001'
 const DEF = 'dd000000-0000-4000-a000-000000000001'
@@ -27,7 +32,7 @@ describe(':HIDDEN: on a block', () => {
   })
 
   it('serializes before the value lines', () => {
-    const data = emptySerializeData()
+    const data = emptySerializeData(ZONE)
     const at = new Date(2026, 9, 5, 12, 0).getTime()
     data.blocks.set(ROOT_BLOCK_ID, ['Root', at])
     data.blocks.set(NOTE, ['A task', at])
@@ -41,7 +46,7 @@ describe(':HIDDEN: on a block', () => {
   })
 
   it('keeps a calendar day that holds one', () => {
-    const data = emptySerializeData()
+    const data = emptySerializeData(ZONE)
     const at = new Date(2026, 9, 5, 12, 0).getTime()
     const [year, month, day] = ['yy', 'mm', 'dd']
     data.blocks.set(ROOT_BLOCK_ID, ['Root', at])

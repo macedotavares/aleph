@@ -8,7 +8,7 @@ became 08:00 for a September meeting), left a few as written, and the mix
 moved 29 of the Library's 309 pages in their files. The files were put
 back the same day and the index read again in Cape Verde time.
 
-**Status: planned 2026-11-04, its question answered the same day.**
+**Status: built 2026-11-04** (Built, at the end); showoff's settings and the times written in Cape Verde time converted the same day.
 
 ## Cause
 
@@ -96,10 +96,9 @@ What stays as it is:
    drawer table (§ Org file format) and its Library layout, and
    `row-ids-and-times.md`'s question 2, each saying home time.
 
-**Emacs abroad.** Emacs writes a `CLOSED:` or a time it inserts in the
-Mac's zone, so a task ticked in Emacs in Cape Verde reads an hour off in
-Aleph. EA12d's companion can make Emacs write the workspace's home zone
-while it visits the folder; noted there.
+**Emacs abroad.** Emacs opens the workspace's files read-only since EA12a,
+so it writes no time. The companion shows a row's creation from its id, in
+Emacs's zone: EA12d makes it read the home zone; noted there.
 
 ## What you see
 
@@ -137,3 +136,53 @@ Verde takes a few seconds longer, once.
    *Your answer, 2026-11-04: no row now.* The row is an item of its own
    (App & settings, "Settings › Workspace names the workspace's home time
    zone").
+
+## Built
+
+2026-11-04. As planned, with these found on the way:
+
+- **The clock** is `@aleph/shared`'s `time-zone.ts` (`wallTime`,
+  `zonedInstant`, `hostTimeZone`, `isTimeZone`). `time-zone.test.ts`
+  holds it to `Date` in seven zones (Lisbon, Cape Verde, New York, Lord
+  Howe, Kathmandu, São Paulo, Apia), every minute four hours either side
+  of each change from 2000 to 2035 and 3,000 instants from 1970 to 2100,
+  the process set to each zone in turn.
+- **The clipboard is the Mac's.** Rows copied as Org write their times in
+  the Mac's zone, and a paste reads Org in it, Aleph's own or Emacs's: the
+  zone Emacs on this Mac writes. The files alone take the home zone.
+- **A calendar day's midnight.** A row the file gives no `:CREATED:`
+  under a day (one typed in Emacs) takes the day's midnight, and the load
+  read it in the Mac's zone, so the next save wrote `02:00` on Cape Verde
+  time. It is the home zone's midnight now, and a year made in a session
+  starts at the home zone's 1 January. The load-version guard found it:
+  its digest of the corpus changed with the Mac's zone. The guard now
+  loads its corpus in Lisbon, and its digest holds in any zone.
+- **A Library month rendered alone** found its pages by a range in the
+  Mac's zone (`libraryMonth` in `file-scope.ts`), so the idle check left a
+  page made at 00:30 on the 1st out of its file. Home zone now;
+  `home-zone.test.ts` failed on it before the fix.
+- **The drawer compares minutes as moments.** It formatted three times a
+  block to decide which lines to write; it now compares minutes and
+  formats only a line it writes. A save formats fewer times than before
+  the zone was added, and the hour a clock goes back, whose two minutes
+  read alike, keeps a `:CREATED:` or `:UPDATED:` it used to drop.
+- **A window never changes the zone.** The settings' IPC drops a
+  `timeZone` a window sends: a zone changed without rewriting the files
+  would read every time in another zone.
+- **`LOAD_VERSION` 7**: a load records the zone it read in
+  (`index_zone`, migration v21), so every index is built again once,
+  behind the window; one read in another zone than the settings', at the
+  open.
+- **`loadFiles` takes named options** (`{ zone, trash?, now? }`), since a
+  zone in the trash's place would have passed the type checker. The
+  tests' `loadWorkspace` reads in the Mac's zone unless told.
+
+Tests: `time-zone.test.ts` (shared); `home-zone.test.ts` and
+`timestamp`-based cases in `drawer-times`, `folder` and `leaf` (org);
+`home-zone.test.ts` in the desktop (a folder written in Lisbon opened on
+Cape Verde time: its files unchanged, a row trashed at 16:30 there written
+17:30, a file changed while closed read by heading in Lisbon's time, a
+month rendered alone, an index read in Cape Verde time read again with an
+edit it held unsaved kept, and a folder with no zone taking the Mac's);
+the writer's walk run a second time, 500 steps, with the workspace in
+Lisbon and the process on Cape Verde time.

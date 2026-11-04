@@ -17,6 +17,7 @@ import type { Database } from 'better-sqlite3'
 import { parse } from '@aleph/org'
 import { openDatabase } from '../db/index.js'
 import { TEMPLATE_KIND } from '@aleph/org'
+import { hostTimeZone } from '@aleph/shared'
 import {
   addTagProperty,
   createBlock,
@@ -158,14 +159,14 @@ describe('the pipeline keeps everything at size', () => {
     const { first, second, written, rewritten } = roundTrip(flatOrg(1000))
     expect(second).toEqual(first)
     expect(rewritten).toBe(written)
-    expect(parse(written).filter(b => b.content.startsWith('Block ')).length).toBe(1000)
+    expect(parse(written, hostTimeZone()).filter(b => b.content.startsWith('Block ')).length).toBe(1000)
   })
 
   it('500 nested blocks: the counts survive, and a second pass changes nothing', () => {
     const { first, second, written, rewritten } = roundTrip(deepOrg(500))
     expect(second).toEqual(first)
     expect(rewritten).toBe(written)
-    expect(parse(written).filter(b => b.content.startsWith('Nested ')).length).toBe(500)
+    expect(parse(written, hostTimeZone()).filter(b => b.content.startsWith('Nested ')).length).toBe(500)
   })
 
   it('1000 tagged blocks with a value each keep every value', () => {
@@ -184,7 +185,7 @@ describe.skipIf(!process.env['ALEPH_PERF'])('the pipeline is fast enough (pnpm t
     ['parse 1000 nested blocks', () => deepOrg(1000), 500],
   ] as const)('%s', (label, make, budget) => {
     const org = make()
-    const { value, ms } = time(() => parse(org))
+    const { value, ms } = time(() => parse(org, hostTimeZone()))
     report(label, ms)
     expect(value.length).toBeGreaterThan(0)
     expect(ms).toBeLessThan(budget)
@@ -245,7 +246,7 @@ describe.skipIf(!process.env['ALEPH_PERF'])('the pipeline is fast enough (pnpm t
     try {
       const folder = join(root, 'w')
       writeFolderText(folder, taggedOrg(SCALE))
-      const opts = { load: (db: Database, content: string) => loadWorkspace(db, content), loadVersion: 'perf' }
+      const opts = { load: (db: Database, content: string) => loadWorkspace(db, content), loadVersion: 'perf', zone: hostTimeZone() }
       const open = () => {
         const opened = openWorkspaceIndex(join(root, 'index'), folder, opts)
         if (!opened.ok) throw opened.error

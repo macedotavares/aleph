@@ -5,16 +5,21 @@
 // repeat older files hold included.
 
 import { describe, expect, it } from 'vitest'
-import { parse } from './parse.js'
+import { hostTimeZone } from '@aleph/shared'
+import { parse as parseIn } from './parse.js'
 import { serialize } from './serialize.js'
 import { emptySerializeData } from './serialize-types.js'
 import { ROOT_BLOCK_ID } from './types.js'
+
+/** The Mac's zone: the times these tests write and read are its. */
+const ZONE = hostTimeZone()
+const parse = (text: string) => parseIn(text, ZONE)
 
 const MEETING = 'aa000000-0000-4000-a000-000000000001'
 
 describe("a field's later values", () => {
   it('are written as :key+:', () => {
-    const data = emptySerializeData()
+    const data = emptySerializeData(ZONE)
     const at = new Date(2026, 9, 12, 12, 0).getTime()
     data.blocks.set(ROOT_BLOCK_ID, ['Root', at])
     data.blocks.set(MEETING, ['Kick-off', at])
@@ -38,7 +43,7 @@ describe("a field's later values", () => {
   })
 
   it('round-trip', () => {
-    const data = emptySerializeData()
+    const data = emptySerializeData(ZONE)
     const at = new Date(2026, 9, 12, 12, 0).getTime()
     data.blocks.set(ROOT_BLOCK_ID, ['Root', at])
     data.blocks.set(MEETING, ['Kick-off', at])

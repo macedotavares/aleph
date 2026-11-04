@@ -4,11 +4,16 @@
 // load, and `serializeTrash` closing a drawer with them.
 
 import { describe, expect, it } from 'vitest'
-import { parse } from './parse.js'
+import { hostTimeZone } from '@aleph/shared'
+import { parse as parseIn } from './parse.js'
 import { serializeTrash } from './serialize.js'
 import { emptySerializeData } from './serialize-types.js'
 import { formatTrashPlace, graftTrash, parseTrashPlace } from './trash.js'
 import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, ROOT_BLOCK_ID } from './types.js'
+
+/** The Mac's zone: the times these tests write and read are its. */
+const ZONE = hostTimeZone()
+const parse = (text: string) => parseIn(text, ZONE)
 
 const HOME = '00000000-0000-0000-0000-000000000008'
 const A = 'aa000000-0000-4000-a000-000000000001'
@@ -131,7 +136,7 @@ describe('the graft', () => {
 
 describe('serializeTrash', () => {
   it('closes each drawer with the trash’s lines, its rows and placement lines under it', () => {
-    const data = emptySerializeData()
+    const data = emptySerializeData(ZONE)
     const at = new Date(2026, 9, 22, 14, 31).getTime()
     data.blocks.set(T, ['T', at, at])
     data.blocks.set(CHILD, ['a row', at, at])

@@ -24,10 +24,14 @@ export interface Fragment {
   preamble: string
 }
 
-/** A pasted fragment as a tree. Levels are kept as written; nesting follows them. */
-export function parseFragment(text: string): Fragment {
+/**
+ * A pasted fragment as a tree. Levels are kept as written; nesting follows
+ * them. Its times read in `zone`: the clipboard is the Mac's, so the Mac's
+ * (docs/plans/home-time-zone.md).
+ */
+export function parseFragment(text: string, zone: string): Fragment {
   const normalized = text.replace(/\r\n?/gu, '\n')
-  const blocks = parse(normalized)
+  const blocks = parse(normalized, zone)
   const roots: FragmentNode[] = []
   const stack: Array<[number, FragmentNode]> = []
   for (const block of blocks) {

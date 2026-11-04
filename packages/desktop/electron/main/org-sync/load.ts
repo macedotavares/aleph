@@ -10,9 +10,10 @@
 
 import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
-import { DEFAULT_LIBRARY_SETTINGS, TRAIL_KIND, generateKeyBetween, newBlockId, yearBlockId, isTagColorName, readDayHeading, readMonthHeading, readYearHeading } from '@aleph/shared'
+import { DEFAULT_LIBRARY_SETTINGS, TRAIL_KIND, generateKeyBetween, hostTimeZone, newBlockId, yearBlockId, isTagColorName, readDayHeading, readMonthHeading, readYearHeading, zonedInstant } from '@aleph/shared'
 import { ANCHOR_LABELS, seedIfNeeded } from '../db/seed.js'
 import { statement } from '../db/statements.js'
+import { recordIndexZone } from '../org-file-state.js'
 import {
   extractInlineLinks,
   graftTrash,
@@ -75,6 +76,12 @@ export interface LoadOptions {
    * the file holds. Without it the trash rows already in the index stay.
    */
   trash?: string
+  /**
+   * The zone the files' times read in, the workspace's home zone
+   * (docs/plans/home-time-zone.md), which the index records. The app's loads
+   * name it (`loadFiles`); a test's reads in the Mac's.
+   */
+  zone?: string
   /** Overridable for tests. Defaults to the wall clock. */
   now?: number
 }
@@ -104,8 +111,9 @@ export function loadWorkspace(db: Database, content: string, opts: LoadOptions =
  */
 export function loadIntoSqlite(db: Database, content: string, opts: LoadOptions = {}): void {
   const now = opts.now ?? Date.now()
-  const grafted = opts.trash === undefined ? null : graftTrash(parse(content), parse(opts.trash))
-  const blocks = grafted?.blocks ?? parse(content)
+  const zone = opts.zone ?? hostTimeZone()
+  const grafted = opts.trash === undefined ? null : graftTrash(parse(content, zone), parse(opts.trash, zone))
+  const blocks = grafted?.blocks ?? parse(content, zone)
   // The trash file's blocks, which keep their place in the trash.
   const held = new Set(grafted?.trashed.keys() ?? [])
 
@@ -174,6 +182,8 @@ export function loadIntoSqlite(db: Database, content: string, opts: LoadOptions 
     // writer puts them back first.
     const preamble = parsePreamble(content)
     if (preamble !== '') db.prepare('INSERT INTO org_preamble (id, text) VALUES (1, ?)').run(preamble)
+    // The zone the times read in, which every render writes them in.
+    recordIndexZone(db, zone)
 
     // Pre-create the anchors so foreign keys from property definitions and
     // tag_properties resolve — those load before the main tree.
@@ -214,7 +224,7 @@ export function loadIntoSqlite(db: Database, content: string, opts: LoadOptions 
     const pendingExtends: PendingExtends[] = []
     const pendingTagTasks: TreeLookups['pendingTagTasks'] = []
     const pendingChildren: PendingChildren[] = []
-    writeTree(db, readTree(blocks, definitionIds(definitions), now), now, {
+    writeTree(db, readTree(blocks, definitionIds(definitions), now, zone), now, {
       ...readFieldLookups(db),
       pendingExtends,
       pendingTagTasks,
@@ -561,7 +571,7 @@ export interface TreeLink {
 export type TreeStep = TreeBlock | TreeLink
 
 /** Every heading of the tree pass, in file order, as it will be written. */
-export function readTree(blocks: readonly OrgBlock[], definitionIdOf: ReadonlyMap<OrgBlock, string>, now: number): TreeStep[] {
+export function readTree(blocks: readonly OrgBlock[], definitionIdOf: ReadonlyMap<OrgBlock, string>, now: number, zone: string): TreeStep[] {
   const steps: TreeStep[] = []
   const parentStack: Array<[number, string]> = []
   const siblingIndex = new Map<string, number>()
@@ -587,7 +597,8 @@ export function readTree(blocks: readonly OrgBlock[], definitionIdOf: ReadonlyMa
   const seenIds = new Set<string>()
 
   // The calendar's dates, for a row the file gives no :CREATED:: the day
-  // above it, at midnight. A year is its first day, a month its first.
+  // above it, at midnight in the home zone, as the drawer will write it
+  // (docs/plans/home-time-zone.md). A year is its first day, a month its first.
   const calendarYears = new Set<string>()
   const calendarMonths = new Set<string>()
   const calendarDate = new Map<string, number>()
@@ -597,17 +608,17 @@ export function readTree(blocks: readonly OrgBlock[], definitionIdOf: ReadonlyMa
       const y = readYearHeading(content)
       if (y !== null) {
         calendarYears.add(blockId)
-        calendarDate.set(blockId, new Date(y, 0, 1).getTime())
+        calendarDate.set(blockId, zonedInstant(y, 1, 1, 0, 0, zone))
       }
     } else if (parentId !== null && calendarYears.has(parentId)) {
       const month = readMonthHeading(content)
       if (month !== null) {
         calendarMonths.add(blockId)
-        calendarDate.set(blockId, new Date(month.y, month.m - 1, 1).getTime())
+        calendarDate.set(blockId, zonedInstant(month.y, month.m, 1, 0, 0, zone))
       }
     } else if (parentId !== null && calendarMonths.has(parentId)) {
       const day = readDayHeading(content)
-      if (day !== null) calendarDate.set(blockId, new Date(day.y, day.m - 1, day.d).getTime())
+      if (day !== null) calendarDate.set(blockId, zonedInstant(day.y, day.m, day.d, 0, 0, zone))
     }
     return calendarDate.get(blockId) ?? null
   }

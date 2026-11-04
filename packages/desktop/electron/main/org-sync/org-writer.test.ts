@@ -30,10 +30,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { openDatabase } from '../db/index.js'
-import { blobId, leftOut, recordUnwritten, unwrittenBlocks } from '../org-file-state.js'
+import { blobId, leftOut, readIndexZone, recordUnwritten, unwrittenBlocks } from '../org-file-state.js'
 import { addTag, addTagProperty, getOrCreateDate, removeTagProperty, updateBlock } from '../services/blocks.js'
 import type { Ctx } from '../services/context.js'
 import { FAVORITES_BLOCK_ID, HOME_BLOCK_ID, ROOT_BLOCK_ID, joinFolder, serialize, serializeSubtree } from '@aleph/org'
+import { hostTimeZone } from '@aleph/shared'
 import { TrashFile, unwrittenAfter, unwrittenBeside } from '../workspace-trash.js'
 import { loadWorkspace } from './load.js'
 import { OrgWriter, type RenderedOrg } from './org-writer.js'
@@ -84,11 +85,12 @@ function copyAsLink(db: Database): (blockId: string, parentId: string) => boolea
   return (blockId, parentId) => Number(others.get(blockId, parentId, FAVORITES_BLOCK_ID) ?? 0) > 0
 }
 
-async function withWorkspace(fn: (ctx: Ctx, check: Check) => void | Promise<void>): Promise<void> {
+/** `fn` on SOURCE's workspace, its times read and written in `zone`, the Mac's unless named. */
+async function withWorkspace(fn: (ctx: Ctx, check: Check) => void | Promise<void>, zone = hostTimeZone()): Promise<void> {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-org-writer-'))
   const db = openDatabase(dir)
   try {
-    loadWorkspace(db, throughFolder(SOURCE))
+    loadWorkspace(db, throughFolder(SOURCE, zone), { zone })
     const writer = new OrgWriter(db)
     writer.install()
     // The folder as the saves leave it, and what it leaves out, as the
@@ -295,6 +297,31 @@ describe('what a write changed (E5, docs/efficiency-audit.md)', () => {
       rmSync(dir, { recursive: true, force: true })
     }
   })
+})
+
+describe('away from home (docs/plans/home-time-zone.md)', () => {
+  it('500 steps with the workspace in Lisbon and the Mac on Cape Verde time, each save equal to a full render', async () => {
+    const was = process.env['TZ']
+    process.env['TZ'] = 'Atlantic/Cape_Verde'
+    try {
+      await withWorkspace(async (ctx, check) => {
+        expect(readIndexZone(ctx.db)).toBe('Europe/Lisbon')
+        const { ops, at, pick } = walkOps(ctx, seeded(0x5eed))
+        for (at.n = 0; at.n < 500; at.n++) {
+          if (at.n % 100 === 0) await new Promise(resolve => setImmediate(resolve))
+          try {
+            pick(ops)()
+          } catch {
+            // A refused operation changes nothing.
+          }
+          check(`step ${at.n}`)
+        }
+      }, 'Europe/Lisbon')
+    } finally {
+      if (was === undefined) delete process.env['TZ']
+      else process.env['TZ'] = was
+    }
+  }, 300_000)
 })
 
 // More walks, each from a seed of its own: `WRITER_SEEDS=20` runs twenty.

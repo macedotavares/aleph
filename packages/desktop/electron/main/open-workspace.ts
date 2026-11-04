@@ -49,6 +49,7 @@ import { isCalendarBlock, keepCalendarBlocks, readCalendarBlocks, type KeptCalen
 import {
   blobId,
   leftOut,
+  readIndexZone,
   readOrgFileRecords,
   readOrgFileState,
   recordOrgFiles,
@@ -127,6 +128,12 @@ export interface OpenOptions {
   reload?: (db: Database, before: { text: string; trash: string }, after: { text: string; trash: string }) => { ok: boolean }
   /** The load's version (`LOAD_STAMP`): an index another version built is rebuilt. */
   loadVersion: string
+  /**
+   * The workspace's home zone, which `load` reads the files' times in
+   * (docs/plans/home-time-zone.md): an index that read them in another is
+   * brought up to its files in its own zone, then built again.
+   */
+  zone: string
   /** Rebuild whatever the record says: the Rebuild Index command, and a reload (LR1). */
   rebuild?: boolean
   /**
@@ -274,7 +281,9 @@ export function openWorkspaceIndex(dir: string, folder: string, opts: OpenOption
           // A year, month or day the files leave out stays, with its id: a
           // page, an undo step or Recent may name it (`keepCalendarBlocks`).
           const unwritten = unwrittenBlocks(kept).filter(id => !isCalendarBlock(kept, id))
-          if (!needsRebuild(kept, unwritten)) {
+          const zone = readIndexZone(kept)
+          if (zone !== opts.zone) console.log(`[startup] the index read the files' times in ${zone}; reading them in ${opts.zone}`)
+          else if (!needsRebuild(kept, unwritten)) {
             settleFieldSources(kept)
             settleTrails(kept)
             settleSearchQueries(kept)

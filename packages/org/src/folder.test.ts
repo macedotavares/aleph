@@ -1,7 +1,7 @@
 // The folder's layout (EA12, docs/plans/ea12-the-folder-of-org-files.md):
 // the writer's cut into files, and the join a load reads.
 
-import { yearBlockId } from '@aleph/shared'
+import { hostTimeZone, yearBlockId } from '@aleph/shared'
 import { describe, expect, it } from 'vitest'
 import { joinFolder, libraryFile, namedByLayout, ownLinesAsTop, splitText } from './folder.js'
 import { serialize, serializeFolder } from './serialize.js'
@@ -16,12 +16,15 @@ import {
   TAGS_BLOCK_ID,
 } from './types.js'
 
+/** The Mac's zone: the times these tests write and read are its. */
+const ZONE = hostTimeZone()
+
 const at = (y: number, m: number, d: number, h = 9) => new Date(y, m - 1, d, h, 0).getTime()
 const Y2026 = yearBlockId(2026)
 
 /** A small workspace: rows on Home, two Library months, a day, a tag and a field. */
 function workspace(): SerializeData {
-  const data = emptySerializeData()
+  const data = emptySerializeData(ZONE)
   const created = at(2026, 9, 25, 14)
   const block = (id: string, content: string, when = created) => data.blocks.set(id, [content, when, when])
   const place = (parent: string, ...kids: string[]) => data.children.set(parent, kids)
@@ -188,7 +191,7 @@ describe('the folder', () => {
   it('cuts the one text into the files the writer writes', () => {
     const data = workspace()
     data.preamble = '# -*- mode: org -*-\n'
-    expect(splitText(serialize(data))).toEqual(serializeFolder(data))
+    expect(splitText(serialize(data), ZONE)).toEqual(serializeFolder(data))
   })
 
   it('cuts a text written by hand, its pages with no time in today’s month', () => {
@@ -216,6 +219,7 @@ describe('the folder', () => {
         '** Something else',
         '',
       ].join('\n'),
+      ZONE,
       now,
     )
     // The Calendar, the Library and the year say nothing: no file (EA12c).
@@ -233,6 +237,6 @@ describe('the folder', () => {
     for (const path of ['home 2.org', 'calendar/2026-13.org', 'library/2026.org', 'showoff.org', 'pages/x.org']) {
       expect(namedByLayout(path)).toBe(false)
     }
-    expect(libraryFile(at(2026, 10, 31, 23))).toBe('library/2026-10.org')
+    expect(libraryFile(at(2026, 10, 31, 23), ZONE)).toBe('library/2026-10.org')
   })
 })

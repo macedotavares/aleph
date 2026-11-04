@@ -18,8 +18,13 @@ import { readFileSync, existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { unified } from 'unified'
 import uniorgParse from 'uniorg-parse'
-import { parse } from './parse.js'
+import { hostTimeZone } from '@aleph/shared'
+import { parse as parseIn } from './parse.js'
 import { RESERVED_KEYS } from './types.js'
+
+/** The Mac's zone: the times these tests write and read are its. */
+const ZONE = hostTimeZone()
+const parse = (text: string) => parseIn(text, ZONE)
 
 const REPO = resolve(import.meta.dirname, '../../..')
 const CORPUS = [

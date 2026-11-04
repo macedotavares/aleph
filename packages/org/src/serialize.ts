@@ -101,14 +101,14 @@ function renderLinkLine(blockId: string, parentId: string, data: SerializeData):
  * The drawer trimmed): `:CREATED:` only when the id holds no time, or holds
  * another minute (an import, a copy keeping its date), and `:UPDATED:` only
  * when its minute is not the creation's. A load reads what's left out back:
- * the creation from the id, the last edit as the creation.
+ * the creation from the id, the last edit as the creation. Minutes are
+ * compared as moments, and only a line written is formatted, in `zone`.
  */
-function timeLines(id: string, createdAt: number, updatedAt: number): string {
-  const created = formatOrgTimestamp(createdAt)
+function timeLines(id: string, createdAt: number, updatedAt: number, zone: string): string {
+  const minute = (ms: number) => Math.floor(ms / 60_000)
   const idTime = timeOfId(id)
-  const lines = idTime !== null && formatOrgTimestamp(idTime) === created ? '' : `:CREATED: ${created}\n`
-  const updated = formatOrgTimestamp(updatedAt)
-  return updated === created ? lines : `${lines}:UPDATED: ${updated}\n`
+  const lines = idTime !== null && minute(idTime) === minute(createdAt) ? '' : `:CREATED: ${formatOrgTimestamp(createdAt, zone)}\n`
+  return minute(updatedAt) === minute(createdAt) ? lines : `${lines}:UPDATED: ${formatOrgTimestamp(updatedAt, zone)}\n`
 }
 
 /**
@@ -157,7 +157,7 @@ function renderBlock(
   const closedAt = data.closedAt.get(blockId)
   const planning = data.planning.get(blockId)
   const planningLine = [
-    closedAt !== undefined ? `CLOSED: ${formatOrgTimestamp(closedAt)}` : null,
+    closedAt !== undefined ? `CLOSED: ${formatOrgTimestamp(closedAt, data.zone)}` : null,
     planning ?? null,
   ].filter(p => p !== null).join(' ')
   if (planningLine !== '') out.push(`${planningLine}\n`)
@@ -183,7 +183,7 @@ function renderBlock(
   out.push(':PROPERTIES:\n')
   out.push(`:ID: ${blockId}\n`)
   // The Calendar's, the Library's and a year's times say nothing (EA12c).
-  if (!isQuietNode(blockId)) out.push(timeLines(blockId, createdAt, updatedAt))
+  if (!isQuietNode(blockId)) out.push(timeLines(blockId, createdAt, updatedAt, data.zone))
   // Its other names, after its times (docs/plans/other-names.md).
   const aliases = data.aliases.get(blockId)
   if (aliases !== undefined && aliases.length > 0) out.push(`:ALIASES: ${formatAliases(aliases)}\n`)
@@ -249,7 +249,7 @@ function renderBlock(
   }
   // Last, where Emacs appends it (DT3).
   const lastRepeat = data.lastRepeat.get(blockId)
-  if (lastRepeat !== undefined) out.push(`:LAST_REPEAT: ${formatOrgTimestamp(lastRepeat)}\n`)
+  if (lastRepeat !== undefined) out.push(`:LAST_REPEAT: ${formatOrgTimestamp(lastRepeat, data.zone)}\n`)
   // The trash file's own lines, last (EA4).
   for (const line of marks) out.push(`${line}\n`)
   out.push(':END:\n')
@@ -271,7 +271,7 @@ function renderDefinition(def: PropertyDef, data: SerializeData, marks: readonly
   out.push(` ${def.name}\n`)
   out.push(':PROPERTIES:\n')
   out.push(`:ID: ${def.id}\n`)
-  out.push(timeLines(def.id, def.createdAt, def.updatedAt ?? def.createdAt))
+  out.push(timeLines(def.id, def.createdAt, def.updatedAt ?? def.createdAt, data.zone))
   out.push(`:TYPE: ${def.type}\n`)
   out.push(`:MULTI: ${def.multi ? 'true' : 'false'}\n`)
   // The system variable it shows live (docs/plans/system-variables.md).
@@ -304,7 +304,7 @@ function renderTag(tagBlockId: string, data: SerializeData, marks: readonly stri
   out.push(` ${tagName}\n`)
   out.push(':PROPERTIES:\n')
   out.push(`:ID: ${tagBlockId}\n`)
-  out.push(timeLines(tagBlockId, tagCreated, entry?.[2] ?? tagCreated))
+  out.push(timeLines(tagBlockId, tagCreated, entry?.[2] ?? tagCreated, data.zone))
   // The tag's colour, after its times (docs/plans/tag-colours.md). Only
   // a tag block carries one: a `:COLOR:` read on any other heading is
   // never written back.
@@ -487,7 +487,7 @@ function writeChildren(
   // and the Calendar's years and months each into a file of its own.
   if (folder !== null && blockId === LIBRARY_BLOCK_ID) {
     for (const child of kids ?? []) {
-      writeBlock(child, 1, folderFile(folder, libraryFile(data.blocks.get(child)?.[1] ?? 0)), data, blockId, null, written, cache, folder)
+      writeBlock(child, 1, folderFile(folder, libraryFile(data.blocks.get(child)?.[1] ?? 0, data.zone)), data, blockId, null, written, cache, folder)
     }
     return
   }

@@ -7,7 +7,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { GHOST_PREFIX } from '@aleph/shared'
+import { GHOST_PREFIX, hostTimeZone } from '@aleph/shared'
 import { splitText } from '@aleph/org'
 import { loadWorkspace } from '../org-sync/load.js'
 import { getChildren } from '../services/placements.js'
@@ -39,8 +39,8 @@ afterEach(() => rmSync(root, { recursive: true, force: true }))
 describe('a version opened for reading', () => {
   it('reads the page as it was, with the removed row back as a ghost, and marks', async () => {
     const history = WorkspaceHistory.open({ gitPath: GIT, dir: root, build: 'b' })!
-    history.record(splitText(BEFORE), 'aleph')
-    history.record(splitText(AFTER), 'aleph')
+    history.record(splitText(BEFORE, hostTimeZone()), 'aleph')
+    history.record(splitText(AFTER, hostTimeZone()), 'aleph')
     await history.settled()
     const [newest] = await history.versionsOf(PAGE)
     const versions = new VersionIndexes(history, (db, text) => loadWorkspace(db, text), 'w')

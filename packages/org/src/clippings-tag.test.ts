@@ -2,10 +2,15 @@
 // PDF (Settings › PDFs, TASKS.md 2026-10-18).
 
 import { describe, expect, it } from 'vitest'
-import { parse } from './parse.js'
+import { hostTimeZone } from '@aleph/shared'
+import { parse as parseIn } from './parse.js'
 import { serialize } from './serialize.js'
 import { emptySerializeData } from './serialize-types.js'
 import { ROOT_BLOCK_ID, TAGS_BLOCK_ID } from './types.js'
+
+/** The Mac's zone: the times these tests write and read are its. */
+const ZONE = hostTimeZone()
+const parse = (text: string) => parseIn(text, ZONE)
 
 const TAG = 'bb000000-0000-4000-a000-000000000002'
 const OTHER = 'cc000000-0000-4000-a000-000000000003'
@@ -25,7 +30,7 @@ describe(':CLIPPINGS: on a tag block', () => {
   })
 
   it('serializes after the task setting, only when on, only on a tag block, and reads back', () => {
-    const data = emptySerializeData()
+    const data = emptySerializeData(ZONE)
     data.blocks.set(ROOT_BLOCK_ID, ['Root', AT])
     data.blocks.set(TAGS_BLOCK_ID, ['Tags', AT])
     data.blocks.set(TAG, ['quote', AT])

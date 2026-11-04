@@ -58,7 +58,7 @@ import {
   indexToKey,
   normalizeNote,
 } from '@aleph/org'
-import { ANCHOR_BLOCK_IDS, newBlockId, yearBlockId, CODE_KIND, QUOTE_KIND, TRAIL_KIND, WordMatch, canonicalTagName, matchesWords, rankByWords, searchWords, startsWithWords, typedWords, wordMatchOf, type Typed, dayHeading, formatOrgLink, formatRepeater, liveVariablesFor, monthHeading, optionsApply, parseOrgDate, readDayHeading, readYearHeading, repeaterOf, type SystemVariableId } from '@aleph/shared'
+import { ANCHOR_BLOCK_IDS, newBlockId, yearBlockId, CODE_KIND, QUOTE_KIND, TRAIL_KIND, WordMatch, canonicalTagName, matchesWords, rankByWords, searchWords, startsWithWords, typedWords, wordMatchOf, type Typed, dayHeading, formatOrgLink, formatRepeater, liveVariablesFor, monthHeading, optionsApply, parseOrgDate, readDayHeading, readYearHeading, repeaterOf, type SystemVariableId, zonedInstant } from '@aleph/shared'
 import { notCode } from './code-blocks.js'
 import { deferLabels, keepRelabelReceipt, relabelRename, takeDeferredLabels } from './labels.js'
 import { copyTrailQuestion } from './trail-question.js'
@@ -104,6 +104,7 @@ import {
   writeBox,
 } from './tag-tasks.js'
 import { sourceOf } from './search-result-sources.js'
+import { readIndexZone } from '../org-file-state.js'
 
 // --- binding helpers --------------------------------------------------------
 //
@@ -3762,8 +3763,9 @@ function findOrCreateCalendarChild(
   const year = depth === 1 ? readYearHeading(heading) : null
   const blockId = year !== null ? yearBlockId(year) : newBlockId(now)
   if (year !== null && yearBackFromTrash(db, blockId)) return { id: blockId, made: true }
-  // A year's times say nothing, and a load gives it its first day (EA12c).
-  const at = year !== null ? new Date(year, 0, 1).getTime() : now
+  // A year's times say nothing, and a load gives it its first day (EA12c),
+  // in the home zone.
+  const at = year !== null ? zonedInstant(year, 1, 1, 0, 0, readIndexZone(db)) : now
   db.prepare(
     'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)',
   ).run(blockId, heading, at, at)

@@ -18,6 +18,7 @@ import { loadFiles } from './load-files.js'
 import { reloadByFiles, reloadByHeading, type WorkspaceTexts } from './reload.js'
 import { renderFolder, renderWorkspace } from './sync.js'
 import { joinFolder, splitText } from '@aleph/org'
+import { hostTimeZone } from '@aleph/shared'
 import { corpusText, graphDiff, graphOf } from './test-support.js'
 import { renderTrash } from './trash-render.js'
 import { addPropertyValue, createBlock, syncTagTemplate } from '../services/blocks.js'
@@ -353,7 +354,7 @@ function graphText(db: Database, known: ReadonlySet<string>) {
 
 const load = (texts: WorkspaceTexts, dir: string): Database => {
   const db = openDatabase(dir)
-  loadFiles(db, texts.text, texts.trash, NOW)
+  loadFiles(db, texts.text, { zone: hostTimeZone(), trash: texts.trash, now: NOW })
   return db
 }
 
@@ -510,7 +511,7 @@ function compareByFiles(change: (before: WorkspaceTexts) => WorkspaceTexts, from
     first.close()
     const kept = load(before, join(root, 'kept'))
     const edited = change(before)
-    const afterFiles = splitText(edited.text, NOW)
+    const afterFiles = splitText(edited.text, hostTimeZone(), NOW)
     const changed = new Map<string, string | null>()
     for (const [path, text] of afterFiles) if (files.get(path) !== text) changed.set(path, text)
     for (const path of files.keys()) if (!afterFiles.has(path)) changed.set(path, null)

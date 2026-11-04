@@ -1,11 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { unified } from 'unified'
 import uniorgParse from 'uniorg-parse'
-import { parse } from './parse.js'
+import { hostTimeZone } from '@aleph/shared'
+import { parse as parseIn } from './parse.js'
 import { serialize } from './serialize.js'
 import { emptySerializeData } from './serialize-types.js'
 import { escapeSrcLine, readSrcBegin, srcBlockLines, unescapeSrcLine } from './src-block.js'
 import { ROOT_BLOCK_ID } from './types.js'
+
+/** The Mac's zone: the times these tests write and read are its. */
+const ZONE = hostTimeZone()
+const parse = (text: string) => parseIn(text, ZONE)
 
 // Code blocks (C3, docs/plans/code-and-type.md): a `:KIND: code` heading with
 // no text, its code an Org source block after the drawer.
@@ -14,7 +19,7 @@ function write(
   code: string,
   extra: (d: ReturnType<typeof emptySerializeData>) => void = () => {},
 ): string {
-  const data = emptySerializeData()
+  const data = emptySerializeData(ZONE)
   data.blocks.set(ROOT_BLOCK_ID, ['Root', 0])
   data.blocks.set('c', [code, 0])
   data.blockKinds.set('c', 'code')
@@ -121,7 +126,7 @@ describe('a code block through the writer and back', () => {
   })
 
   it('reads its first line as a clone placement\'s label', () => {
-    const data = emptySerializeData()
+    const data = emptySerializeData(ZONE)
     data.blocks.set(ROOT_BLOCK_ID, ['Root', 0])
     data.blocks.set('h', ['Home', 0])
     data.blocks.set('c', ['\n  first line  \nsecond', 0])

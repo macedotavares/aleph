@@ -35,7 +35,7 @@ import { notifyGraphChanged, sendEverything, sendMeaning, sendSearchResults, set
 import { ChangeSets } from './change-sets.js'
 import { SearchKeeper } from './services/search-kept.js'
 import { applyLibraryView } from './services/views.js'
-import { readWorkspaceSettings } from './workspace-settings.js'
+import { homeTimeZone, readWorkspaceSettings } from './workspace-settings.js'
 import { ListKeeper } from './services/list-kept.js'
 import type { SearchRuns } from './services/search-runs.js'
 import { acquireWorkspaceLock } from './workspace-lock.js'
@@ -47,6 +47,7 @@ import {
   forgetOrgFiles,
   leftOut,
   markIndexDirty,
+  readIndexZone,
   readOrgFileRecords,
   readOrgFileState,
   recordFound,
@@ -259,10 +260,6 @@ export function createWorkspaceSession(
     if (!onLeftOut(fresh)) pendingLeftOut.push(...fresh)
   }
 
-  // The trash file's text rides along (EA4); a past version, read for
-  // History, has none.
-  const load = (db: Database, content: string, trash?: string) => loadFiles(db, content, trash)
-
   function open(next: WorkspaceStatus, request: OpenRequest = {}): void {
     close()
     status = next
@@ -284,6 +281,13 @@ export function createWorkspaceSession(
 
     // `dir` here is the workspace's INDEX folder in app data.
     const dir = workspaceIndexDir(appDataDir, folder)
+    // The zone the files write every time in, wherever the Mac is
+    // (docs/plans/home-time-zone.md). An index read in another is read again.
+    const zone = homeTimeZone(folder)
+    // The trash file's text rides along (EA4); a past version, read for
+    // History, has none.
+    const load = (db: Database, content: string, trash?: string) =>
+      loadFiles(db, content, { zone, ...(trash === undefined ? {} : { trash }) })
     // What Aleph last wrote to each file, beside the index (EA12a), and
     // where a save of several files waits to land.
     const last = new LastWritten(lastWrittenDir(dir))
@@ -305,6 +309,7 @@ export function createWorkspaceSession(
       load,
       reload: (d, before, after) => reloadByHeading(d, before, after, { syncTagTemplate: loadBroadcast }),
       loadVersion: LOAD_STAMP,
+      zone,
       behind: startRebuild !== undefined,
       rebuild: request.rebuild === true,
       ...(history === null ? {} : { history }),
@@ -832,7 +837,7 @@ export function createWorkspaceSession(
       // The index is built again from the files, beside the old one, which
       // must be closed first; files that won't load leave it as it was.
       releaseIndex()
-      const opened = openWorkspaceIndex(dir, folder, { load, loadVersion: LOAD_STAMP, rebuild: true, trash, ...(pending ? { content } : {}) })
+      const opened = openWorkspaceIndex(dir, folder, { load, loadVersion: LOAD_STAMP, zone, rebuild: true, trash, ...(pending ? { content } : {}) })
       if (!opened.ok) {
         console.error('[org] the files changed outside Aleph and would not load; the index stays as it was:', opened.error)
         try {
@@ -926,7 +931,7 @@ export function createWorkspaceSession(
     let behind: RebuildBehind | null = null
     const rebuildBehind = () => {
       if (startRebuild === undefined || stopped) return
-      const files = { text: lastText(), trash: heldTrash() }
+      const files = { text: lastText(), trash: heldTrash(), zone: readIndexZone(db) }
       const started = performance.now()
       console.log(`[startup] the index was built by ${indexLoad}; building it again behind the window for ${LOAD_STAMP}`)
       const job = startRebuild({ dir, name: `${DB_FILENAME}.behind`, ...files })
@@ -1040,7 +1045,7 @@ export function createWorkspaceSession(
         try {
           const found = readTrashFile(folder)
           const files = readOrgTexts(folder, [...listOrgFiles(folder).keys()].filter(namedByLayout))
-          loadFiles(fresh, joinFolder(files).text, found.kind === 'text' ? found.text : '')
+          loadFiles(fresh, joinFolder(files).text, { zone: readIndexZone(db), trash: found.kind === 'text' ? found.text : '' })
           const ours = renderWorkspace(db)
           const theirs = renderWorkspace(fresh)
           const oursTrash = renderTrash(db, ours.written).text
@@ -1238,7 +1243,7 @@ export function createWorkspaceSession(
           newId: () => newBlockId(),
           conflictNote: conflictNote(new Date()),
         })
-        const files = splitText(merged.text)
+        const files = splitText(merged.text, readIndexZone(db))
         const changes = new Map<string, string | null>()
         for (const [path, text] of files) if (theirs.get(path) !== text) changes.set(path, text)
         for (const path of theirs.keys()) if (!files.has(path)) changes.set(path, null)

@@ -18,17 +18,21 @@ import { openDatabase } from '../db/index.js'
 import { loadFiles } from './load-files.js'
 import { LOAD_VERSION } from './load-version.js'
 import { createdOfId, joinFolder } from '@aleph/org'
+import { wallTime } from '@aleph/shared'
 import { listOrgFiles, readOrgTexts } from '../workspace-folder.js'
 
-const RECORDED = { version: 6, digest: '04f1e65587e9ffb1' }
+const RECORDED = { version: 7, digest: 'dd99b480b58b0227' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 
-/** A time as the file writes one, in local time, so the digest holds in any zone. */
+/** The corpus's home zone, which its times read in, wherever the Mac is (docs/plans/home-time-zone.md). */
+const ZONE = 'Europe/Lisbon'
+
+/** A time as the file writes one, in the corpus's zone, so the digest holds in any. */
 function wallClock(ms: number): string {
-  const d = new Date(ms)
+  const d = wallTime(ms, ZONE)
   const p = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`
+  return `${d.y}-${p(d.m)}-${p(d.d)} ${p(d.h)}:${p(d.min)}:${p(new Date(ms).getUTCSeconds())}`
 }
 
 /**
@@ -79,7 +83,7 @@ describe('the load version', () => {
       const db = openDatabase(dir)
       const from = Date.now() - 60_000
       try {
-        loadFiles(db, text, trash, Date.now())
+        loadFiles(db, text, { zone: ZONE, trash, now: Date.now() })
         const all = tables(db, known, from, Date.now() + 60_000)
         // A load that builds nothing would hold any version.
         expect(all['blocks']!.length).toBeGreaterThan(50)

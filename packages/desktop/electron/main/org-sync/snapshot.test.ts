@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import type { BlockWithPlacement, GraphSnapshot, SnapshotNode } from '@aleph/shared'
+import { hostTimeZone } from '@aleph/shared'
 import { blobId, folderHash, markIndexDirty, readOrgFileState } from '../org-file-state.js'
 import { listOrgFiles, readOrgTexts } from '../workspace-folder.js'
 import { openWorkspaceIndex } from '../open-workspace.js'
@@ -98,7 +99,7 @@ const SOURCE =
   h(5, 'Done', DONE) +
   h(2, 'Favorites', FAVORITES)
 
-const opts = { load: (db: Database, content: string, trash: string) => loadWorkspace(db, content, { trash }), loadVersion: 'b' }
+const opts = { load: (db: Database, content: string, trash: string) => loadWorkspace(db, content, { trash }), loadVersion: 'b', zone: hostTimeZone() }
 
 /** The index in `dir` of the workspace folder `folder`. */
 function openIndex(dir: string, folder: string): Database {

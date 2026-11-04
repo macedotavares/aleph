@@ -85,6 +85,8 @@ import { positionAfterLast, positionBeforeFirst } from '../electron/main/service
 import { fieldRowId } from '../electron/main/services/tag-fields.js'
 import { renderTrash } from '../electron/main/org-sync/trash-render.js'
 import { TRASH_FILE } from '../electron/main/workspace-trash.js'
+import { homeTimeZone } from '../electron/main/workspace-settings.js'
+import { readIndexZone } from '../electron/main/org-file-state.js'
 
 // ✅ Tasks and its lists, as made in the workspace on 2026-10-19.
 const LISTS: Record<string, string> = {
@@ -116,18 +118,23 @@ type Op =
 
 // --- the files --------------------------------------------------------------------
 
-/** The folder's org files, by their paths in it, and the trash file's text, as the workspace holds them. */
+/**
+ * The folder's org files, by their paths in it, and the trash file's text, as
+ * the workspace holds them; with the home zone their times read in
+ * (docs/plans/home-time-zone.md).
+ */
 interface Files {
   org: ReadonlyMap<string, string>
   trash: string
+  zone: string
 }
 
-const load = (db: Db, files: Files) => loadFiles(db, joinFolder(files.org).text, files.trash)
+const load = (db: Db, files: Files) => loadFiles(db, joinFolder(files.org).text, { zone: files.zone, trash: files.trash })
 
 /** The files as Aleph writes the index. */
 function render(db: Db): Files {
   const { files, written } = renderFolder(db)
-  return { org: files, trash: renderTrash(db, written).text }
+  return { org: files, trash: renderTrash(db, written).text, zone: readIndexZone(db) }
 }
 
 /** The org files whose text `b` changed from `a`: a text for each written, null for each gone. */
@@ -143,7 +150,7 @@ const same = (a: Files, b: Files) => a.trash === b.trash && changes(a, b).size =
 /** The workspace in `folder`: the org files a load reads, and the trash file. */
 function readFiles(folder: string): Files {
   const org = readOrgTexts(folder, [...listOrgFiles(folder).keys()].filter(namedByLayout))
-  return { org, trash: readTrash(folder) }
+  return { org, trash: readTrash(folder), zone: homeTimeZone(folder) }
 }
 
 /** A throwaway index of the two files, handed to `use`, then gone. */

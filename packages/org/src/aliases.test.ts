@@ -3,11 +3,16 @@
 // node has one.
 
 import { describe, expect, it } from 'vitest'
+import { hostTimeZone } from '@aleph/shared'
 import { formatAliases, parseAliases } from './aliases.js'
-import { parse } from './parse.js'
+import { parse as parseIn } from './parse.js'
 import { serialize } from './serialize.js'
 import { emptySerializeData } from './serialize-types.js'
 import { ROOT_BLOCK_ID } from './types.js'
+
+/** The Mac's zone: the times these tests write and read are its. */
+const ZONE = hostTimeZone()
+const parse = (text: string) => parseIn(text, ZONE)
 
 const NODE = 'aa000000-0000-4000-a000-000000000001'
 const STAMP = '[2026-10-06 Tue 12:00]'
@@ -52,7 +57,7 @@ describe(':ALIASES: on a block', () => {
   })
 
   it('serializes after the times, before the kind', () => {
-    const data = emptySerializeData()
+    const data = emptySerializeData(ZONE)
     const at = new Date(2026, 9, 6, 12, 0).getTime()
     data.blocks.set(ROOT_BLOCK_ID, ['Root', at])
     data.blocks.set(NODE, ['Marta Pereira', at])
@@ -65,7 +70,7 @@ describe(':ALIASES: on a block', () => {
   })
 
   it('writes nothing for a node without one', () => {
-    const data = emptySerializeData()
+    const data = emptySerializeData(ZONE)
     const at = new Date(2026, 9, 6, 12, 0).getTime()
     data.blocks.set(ROOT_BLOCK_ID, ['Root', at])
     data.blocks.set(NODE, ['marta', at])

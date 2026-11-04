@@ -18,6 +18,8 @@ export interface RebuildJob {
   name: string
   text: string
   trash: string
+  /** The zone the files' times read in, the serving index's (docs/plans/home-time-zone.md). */
+  zone: string
 }
 
 export type Rebuilt = { ok: true } | { ok: false; error: string }
@@ -43,7 +45,7 @@ export function buildBehind(job: RebuildJob): void {
   } finally {
     kept.close()
   }
-  buildIndex(job.dir, job.name, job.text, (db, content) => loadFiles(db, content, job.trash), local)
+  buildIndex(job.dir, job.name, job.text, (db, content) => loadFiles(db, content, { zone: job.zone, trash: job.trash }), local)
 }
 
 /** The worker thread that builds, at `workerPath` beside the main process's code. */

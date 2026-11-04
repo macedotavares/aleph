@@ -24,6 +24,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { ANCHOR_IDS } from '@aleph/org'
+import { hostTimeZone } from '@aleph/shared'
 
 export interface OrgFileState {
   /** The hash of every file's blob (`folderHash`). */
@@ -67,6 +68,20 @@ export function readOrgFileState(db: Database): OrgFileState | null {
     .get() as { sha256: string; size: number; written_at: number; dirty: number; build: string } | undefined
   if (row === undefined) return null
   return { sha256: row.sha256, size: row.size, writtenAt: row.written_at, dirty: row.dirty !== 0, loadVersion: row.build }
+}
+
+/**
+ * The zone the index read the files' times in, which every render writes
+ * them in (docs/plans/home-time-zone.md); an index with none was read in the
+ * Mac's.
+ */
+export function readIndexZone(db: Database): string {
+  return (db.prepare('SELECT zone FROM index_zone WHERE id = 1').pluck().get() as string | undefined) ?? hostTimeZone()
+}
+
+/** Record the zone a load read the files' times in. */
+export function recordIndexZone(db: Database, zone: string): void {
+  db.prepare('INSERT INTO index_zone (id, zone) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET zone = excluded.zone').run(zone)
 }
 
 /** Each file the last writes put in the folder, by its path inside it. */

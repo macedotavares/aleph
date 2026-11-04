@@ -3,7 +3,12 @@
 // See docs/plans/a1-org-spec/read-path.md.
 
 import { describe, it, expect } from 'vitest'
-import { parse, parsePreamble } from './parse.js'
+import { hostTimeZone } from '@aleph/shared'
+import { parse as parseIn, parsePreamble } from './parse.js'
+
+/** The Mac's zone: the times these tests write and read are its. */
+const ZONE = hostTimeZone()
+const parse = (text: string) => parseIn(text, ZONE)
 
 describe('parser formats (ported from Rust)', () => {
   it('parses_v4_named_keys_and_org_timestamp', () => {

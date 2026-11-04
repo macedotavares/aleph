@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
+import { hostTimeZone } from '@aleph/shared'
 import { parseFragment } from './fragment.js'
 import { serializeSubtree } from './serialize.js'
 import { emptySerializeData, placementKey } from './serialize-types.js'
+
+/** The Mac's zone: the times these tests write and read are its. */
+const ZONE = hostTimeZone()
 
 const A = 'aaaaaaaa-0000-4000-8000-000000000001'
 const B = 'bbbbbbbb-0000-4000-8000-000000000002'
@@ -15,31 +19,32 @@ function shape(nodes: ReturnType<typeof parseFragment>['roots']): unknown[] {
 
 describe('parseFragment', () => {
   it('nests by stars, the shallowest headings as roots wherever they start', () => {
-    const { roots } = parseFragment('** one\n*** two\n**** three\n** four\n')
+    const { roots } = parseFragment('** one\n*** two\n**** three\n** four\n', ZONE)
     expect(shape(roots)).toEqual([['one', [['two', ['three']]]], 'four'])
   })
 
   it('puts a heading that skips a level under the nearest shallower one', () => {
-    const { roots } = parseFragment('* one\n**** deep\n** two\n')
+    const { roots } = parseFragment('* one\n**** deep\n** two\n', ZONE)
     expect(shape(roots)).toEqual([['one', ['deep', 'two']]])
   })
 
   it('reads drawers, tags, task keywords and notes as a load does', () => {
     const { roots } = parseFragment(
       `* TODO Call Ana  :task:\n:PROPERTIES:\n:ID: ${A}\n:END:\nbring the plan\n`,
+      ZONE,
     )
     const block = roots[0]!.block
     expect(block).toMatchObject({ id: A, content: 'Call Ana', tags: ['task'], task: 'todo', note: 'bring the plan' })
   })
 
   it('keeps the lines before the first heading apart', () => {
-    const { roots, preamble } = parseFragment('loose line\n* row\n')
+    const { roots, preamble } = parseFragment('loose line\n* row\n', ZONE)
     expect(shape(roots)).toEqual(['row'])
     expect(preamble).toBe('loose line\n')
   })
 
   it('reads a code block that lost its drawer as code', () => {
-    const { roots } = parseFragment('* \n#+begin_src js\nconst a = 1\n,* not a heading\n#+end_src\nits note\n')
+    const { roots } = parseFragment('* \n#+begin_src js\nconst a = 1\n,* not a heading\n#+end_src\nits note\n', ZONE)
     expect(roots).toHaveLength(1)
     expect(roots[0]!.block).toMatchObject({
       kind: 'code',
@@ -50,13 +55,13 @@ describe('parseFragment', () => {
   })
 
   it('reads Windows line endings', () => {
-    expect(shape(parseFragment('* one\r\n** two\r\n').roots)).toEqual([['one', ['two']]])
+    expect(shape(parseFragment('* one\r\n** two\r\n', ZONE).roots)).toEqual([['one', ['two']]])
   })
 })
 
 describe('serializeSubtree', () => {
   function data() {
-    const d = emptySerializeData()
+    const d = emptySerializeData(ZONE)
     d.blocks.set(A, ['Meeting', 0, 0])
     d.blocks.set(B, ['Agreed on budget', 0, 0])
     d.blocks.set(C, ['José', 0, 0])
@@ -107,7 +112,7 @@ describe('serializeSubtree', () => {
       drawers: true,
       childAsLink: id => id === C,
     })
-    const { roots } = parseFragment(text)
+    const { roots } = parseFragment(text, ZONE)
     expect(shape(roots)).toEqual([['Meeting', ['Agreed on budget', `[[id:${C}][José]]`]]])
     expect(roots[0]!.block.id).toBe(A)
     expect(roots[0]!.children[0]!.block.note).toBe('a note')

@@ -111,6 +111,11 @@ export interface WorkspaceSettings {
   sidebar: SidebarSettings
   /** The Library's view, which no file holds (EA12c). */
   library: LibrarySettings
+  /**
+   * The zone the files write every time in, an IANA name
+   * (docs/plans/home-time-zone.md); null until an open records the Mac's.
+   */
+  timeZone: string | null
 }
 
 export const DEFAULT_WORKSPACE_SETTINGS: WorkspaceSettings = {
@@ -124,6 +129,7 @@ export const DEFAULT_WORKSPACE_SETTINGS: WorkspaceSettings = {
   shortcuts: {},
   sidebar: DEFAULT_SIDEBAR_SETTINGS,
   library: DEFAULT_LIBRARY_SETTINGS,
+  timeZone: null,
 }
 
 /** Whether two settings, or two of their sections, hold the same: by value, an object's keys in any order. */

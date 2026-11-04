@@ -16,7 +16,7 @@
 // See docs/plans/a1-org-spec/write-path.md.
 
 import type { Database } from 'better-sqlite3'
-import { CODE_KIND, QUOTE_KIND, formatOrgLink, isTagColorName, parseOrgDate, type TaskState } from '@aleph/shared'
+import { CODE_KIND, QUOTE_KIND, formatOrgLink, hostTimeZone, isTagColorName, parseOrgDate, type TaskState } from '@aleph/shared'
 import {
   FIELDS_KIND,
   LIBRARY_BLOCK_ID,
@@ -35,6 +35,7 @@ import {
   type SerializeData,
 } from '@aleph/org'
 import { statement } from '../db/statements.js'
+import { readIndexZone } from '../org-file-state.js'
 import { readNames } from '../services/names.js'
 import { readShowFields, viewDrawerValues } from '../services/views.js'
 import { formatTrailEnd } from '../services/trail-question.js'
@@ -160,6 +161,8 @@ interface Globals {
   tagClippings: Set<string>
   tagChildren: Map<string, string>
   preamble: string
+  /** The zone the index read the files' times in, which they are written in (docs/plans/home-time-zone.md). */
+  zone: string
 }
 
 /**
@@ -246,7 +249,7 @@ function sameJson(a: unknown, b: unknown): boolean {
 }
 
 export class SerializeModel {
-  readonly data: SerializeData = emptySerializeData()
+  readonly data: SerializeData = emptySerializeData(hostTimeZone())
 
   /** Every block id the index holds, trashed ones included. */
   private readonly ids = new Set<string>()
@@ -1214,6 +1217,7 @@ export class SerializeModel {
     d.tagClippings = g.tagClippings
     d.tagChildren = g.tagChildren
     d.preamble = g.preamble
+    d.zone = g.zone
   }
 
   /**
@@ -1510,6 +1514,7 @@ function readGlobals(db: Database): Globals {
     tagChildren,
     preamble:
       (db.prepare('SELECT text FROM org_preamble WHERE id = 1').get() as { text: string } | undefined)?.text ?? '',
+    zone: readIndexZone(db),
   }
 }
 

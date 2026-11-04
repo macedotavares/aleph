@@ -834,7 +834,8 @@ The workspace is a tree, and a graph, of blocks. A block has:
   (§7.4), written as `:ALIASES:`. Not on a tag, a field or a day.
 - **An ID**, written as `:ID:` in its drawer, stable across launches.
 - **Timestamps**: when it was made, `:CREATED:`, and last edited,
-  `:UPDATED:`, both in local time, to the minute. An edit to its text, note,
+  `:UPDATED:`, both to the minute, written in the workspace's home zone
+  and shown in the Mac's (below, the drawer). An edit to its text, note,
   task state, tags or values moves the edited time; a move doesn't. Since
   EA12c (2026-11-04) a new row's ID is a UUIDv7 that holds the time it was
   made, so its drawer writes `:CREATED:` only when the row keeps another
@@ -4058,7 +4059,7 @@ fixed or their date's, their times say nothing, and a load makes them where
 no file holds them, the Calendar and the Library dated by Home, a year by
 its first day. The Library's view is no file's: it lives in
 `.aleph/settings.json`, Created, newest first, until you change it. A Library month is no node: it holds the pages whose `:CREATED:`
-falls in that month, local time, each at level 1, oldest first; a page
+falls in that month in the workspace's home zone, each at level 1, oldest first; a page
 keeps its file, since its making never changes. Root has no file: the
 folder is Root, and a load makes it with its fixed id and Home's times. A
 row Root holds beside its anchors is written at the end of `home.org`.
@@ -4078,7 +4079,7 @@ allow letters, digits, `_`, `@`, `#` and `%`. The reader takes tags after one
 space too, as Org does, when every name in the run is a tag name.
 
 **The planning line** sits directly under the heading: `CLOSED: [YYYY-MM-DD
-Dow HH:MM]` in local time on a done task, then any `SCHEDULED: <…>` and
+Dow HH:MM]` in the home zone on a done task, then any `SCHEDULED: <…>` and
 `DEADLINE: <…>`, kept as written.
 
 **The drawer**, in a fixed key order:
@@ -4086,8 +4087,8 @@ Dow HH:MM]` in local time on a done task, then any `SCHEDULED: <…>` and
 ```
 :PROPERTIES:
 :ID: <uuid>
-:CREATED: [YYYY-MM-DD Dow HH:MM]        local time
-:UPDATED: [YYYY-MM-DD Dow HH:MM]        the last edit, local time
+:CREATED: [YYYY-MM-DD Dow HH:MM]        the home zone
+:UPDATED: [YYYY-MM-DD Dow HH:MM]        the last edit, the home zone
 :ALIASES: marta "Marta T."              its other names, org-roam's quoting
 :KIND: search|code|quote|trail|fields|template|options|value
 :QUERY: <one-line JSON>                 search nodes
@@ -4102,7 +4103,7 @@ Dow HH:MM]` in local time on a done task, then any `SCHEDULED: <…>` and
 :REQUIRED: <key> <key>                  Fields containers
 :HIDDEN: <key> <key>                    tag fields hidden on this block
 :<key>: <value>                         one line per value
-:LAST_REPEAT: [YYYY-MM-DD Dow HH:MM]    a repeating task's last tick, local time
+:LAST_REPEAT: [YYYY-MM-DD Dow HH:MM]    a repeating task's last tick, the home zone
 :END:
 ```
 
@@ -4116,8 +4117,14 @@ TASK_FIELD TASK_DONE TASK_TODO CLIPPINGS`, case-sensitive. `:ALIASES:` separates
 by spaces and quotes a name holding whitespace, `"` or `\`, escaping those
 two, as org-roam writes `:ROAM_ALIASES:`. The two times read in four
 forms (with or without the time, RFC 3339, epoch milliseconds) and are
-written in the first, in local time. A `:CREATED:` written in UTC before
-2026-09-29 reads as local, shifted once by the UTC offset.
+written in the first. Every time in the files is a moment, written on the
+clock of the workspace's home zone (2026-11-04,
+`docs/plans/home-time-zone.md`): `timeZone` in `.aleph/settings.json`,
+which an open sets to the Mac's zone when the folder records none. A trip
+rewrites nothing: abroad, Aleph shows each time in the Mac's zone, and the
+file keeps the home zone's. Nothing in Settings shows the zone yet. A
+`:CREATED:` written in UTC before 2026-09-29 reads in the home zone,
+shifted once by the UTC offset.
 
 **Every block heading carries a drawer**, since 2026-09-29
 (`docs/plans/row-ids-and-times.md`): plain rows, tag blocks, calendar years,

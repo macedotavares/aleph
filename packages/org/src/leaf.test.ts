@@ -5,6 +5,7 @@
 // docs/plans/a1-org-spec/test-inventory.md.
 
 import { describe, it, expect } from 'vitest'
+import { hostTimeZone } from '@aleph/shared'
 import { formatOrgTimestamp, parseCreatedValue } from './timestamp.js'
 import {
   slugifyPropertyName,
@@ -17,26 +18,29 @@ import { indexToKey } from './position.js'
 import { parseHeadingTags } from './heading-tags.js'
 import { extractInlineLinks, parsePropertyValues } from './property-values.js'
 
+/** The Mac's zone: the times these tests write and read are its. */
+const ZONE = hostTimeZone()
+
 describe('timestamp', () => {
   it('round_trip_org_timestamp', () => {
     // Local time, as Emacs writes it (docs/plans/row-ids-and-times.md).
     const ms = new Date(2025, 5, 1, 0, 0).getTime()
-    const formatted = formatOrgTimestamp(ms)
+    const formatted = formatOrgTimestamp(ms, ZONE)
     expect(formatted).toBe('[2025-06-01 Sun 00:00]')
-    expect(parseCreatedValue(formatted)).toBe(ms)
+    expect(parseCreatedValue(formatted, ZONE)).toBe(ms)
   })
 
   it('parses_iso_8601', () => {
-    expect(parseCreatedValue('2025-06-01T00:00:00Z')).toBe(1748736000000)
+    expect(parseCreatedValue('2025-06-01T00:00:00Z', ZONE)).toBe(1748736000000)
   })
 
   it('parses_org_timestamp_without_time', () => {
-    expect(parseCreatedValue('[2025-06-01 Sun]')).toBe(new Date(2025, 5, 1).getTime())
+    expect(parseCreatedValue('[2025-06-01 Sun]', ZONE)).toBe(new Date(2025, 5, 1).getTime())
   })
 
   it('rejects_garbage', () => {
-    expect(parseCreatedValue('not a date')).toBeNull()
-    expect(parseCreatedValue('[]')).toBeNull()
+    expect(parseCreatedValue('not a date', ZONE)).toBeNull()
+    expect(parseCreatedValue('[]', ZONE)).toBeNull()
   })
 })
 

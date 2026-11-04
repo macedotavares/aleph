@@ -98,14 +98,14 @@ const PLANNING_ENTRY = /(CLOSED|SCHEDULED|DEADLINE):\s*(\[[^\]]*\]|<[^>]*>)/gu
  * Emacs's agenda. Null for a line that is not one, or whose `CLOSED:` time
  * doesn't read, so it stays note text as before.
  */
-function parsePlanning(line: string): { closedAt: number | null; planning: string | null } | null {
+function parsePlanning(line: string, zone: string): { closedAt: number | null; planning: string | null } | null {
   if (!/^(CLOSED|SCHEDULED|DEADLINE): /u.test(line)) return null
   if (line.replace(PLANNING_ENTRY, '').trim() !== '') return null
   let closedAt: number | null = null
   const kept: string[] = []
   for (const [, keyword, stamp] of line.matchAll(PLANNING_ENTRY)) {
     if (keyword === 'CLOSED') {
-      closedAt = parseOrgLocalTimestamp(stamp!)
+      closedAt = parseOrgLocalTimestamp(stamp!, zone)
       if (closedAt === null) return null
     } else {
       kept.push(`${keyword}: ${stamp}`)
@@ -244,7 +244,7 @@ function emptyToNull(v: string): string | null {
   return s === '' ? null : s
 }
 
-export function parse(content: string): OrgBlock[] {
+export function parse(content: string, zone: string): OrgBlock[] {
   const blocks: OrgBlock[] = []
   let cur = emptyAccum()
   let inProps = false
@@ -357,7 +357,7 @@ export function parse(content: string): OrgBlock[] {
     // Org's planning line (O8b): only directly under the heading, indented
     // or not. Anywhere else it is note text.
     if (hasBlock && cur.bodyLines === 0) {
-      const planning = parsePlanning(trimStart(t))
+      const planning = parsePlanning(trimStart(t), zone)
       if (planning !== null) {
         cur.closedAt = planning.closedAt
         cur.planning = planning.planning
@@ -389,15 +389,15 @@ export function parse(content: string): OrgBlock[] {
       if (t.startsWith(':ID:')) {
         cur.id = t.slice(':ID:'.length).trim()
       } else if (t.startsWith(':CREATED:')) {
-        cur.createdAt = parseCreatedValue(t.slice(':CREATED:'.length))
+        cur.createdAt = parseCreatedValue(t.slice(':CREATED:'.length), zone)
       } else if (t.startsWith(':UPDATED:')) {
-        cur.updatedAt = parseCreatedValue(t.slice(':UPDATED:'.length))
+        cur.updatedAt = parseCreatedValue(t.slice(':UPDATED:'.length), zone)
       } else if (t.startsWith(':LAST_REPEAT:')) {
         // When a repeating task was last done (DT3), as Emacs writes it.
-        cur.lastRepeat = parseOrgLocalTimestamp(t.slice(':LAST_REPEAT:'.length))
+        cur.lastRepeat = parseOrgLocalTimestamp(t.slice(':LAST_REPEAT:'.length), zone)
       } else if (t.startsWith(':TRASHED:')) {
         // When it went to the trash, in the trash file (EA4).
-        cur.trashedAt = parseCreatedValue(t.slice(':TRASHED:'.length))
+        cur.trashedAt = parseCreatedValue(t.slice(':TRASHED:'.length), zone)
       } else if (t.startsWith(':TRASHED_FROM:') || t.startsWith(':TRASHED_FROM+:')) {
         // A place it held, the trash file's too.
         cur.trashedFrom.push(t.slice(t.indexOf(':', 1) + 1).trim())

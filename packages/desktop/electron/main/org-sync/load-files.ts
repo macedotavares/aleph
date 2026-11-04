@@ -14,11 +14,11 @@ import { loadWorkspace } from './load.js'
 export const loadBroadcast = (db: Database, tag: string, now: number): void =>
   syncTagTemplate({ db, requestOrgSync: () => {} }, tag, now)
 
-/** Load `content` into `db`; a past version, read for History, has no trash text. */
-export function loadFiles(db: Database, content: string, trash?: string, now?: number): void {
-  loadWorkspace(db, content, {
-    syncTagTemplate: loadBroadcast,
-    ...(trash === undefined ? {} : { trash }),
-    ...(now === undefined ? {} : { now }),
-  })
+/**
+ * Load `content` into `db`, its times read in the workspace's home zone,
+ * `zone` (docs/plans/home-time-zone.md); a past version, read for History,
+ * has no trash text.
+ */
+export function loadFiles(db: Database, content: string, opts: { zone: string; trash?: string; now?: number }): void {
+  loadWorkspace(db, content, { syncTagTemplate: loadBroadcast, ...opts })
 }

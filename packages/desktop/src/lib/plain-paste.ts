@@ -8,6 +8,7 @@
 
 import {
   ROWS_CLIPBOARD_VERSION,
+  hostTimeZone,
   isNoView,
   parseOutlineText,
   pasteIsOrg,
@@ -40,7 +41,8 @@ export function pastedNodes(payloadJson: string | null, text: string, asClones: 
   if (payload !== null) {
     // A cut's rows come back whole, and another workspace's IDs may be kept.
     if (payload.mode !== 'copy' || ownWorkspace === null || payload.workspace !== ownWorkspace) return null
-    roots = parseFragment(payload.org).roots
+    // The clipboard's times are the Mac's (docs/plans/home-time-zone.md).
+    roots = parseFragment(payload.org, hostTimeZone()).roots
   } else {
     roots = textRoots(text)
     // A heading of Org from elsewhere keeps an ID this workspace lacks.
@@ -106,7 +108,7 @@ function readPayload(json: string | null): RowsClipboardPayload | null {
 /** Text from outside Aleph as headings: Org when it is Org, else indented text and Markdown. */
 function textRoots(text: string): FragmentNode[] {
   if (pasteIsOrg(text)) {
-    const { roots, preamble } = parseFragment(text)
+    const { roots, preamble } = parseFragment(text, hostTimeZone())
     return [...outlineRoots(parseOutlineText(preamble), 1), ...roots]
   }
   return outlineRoots(parseOutlineText(text), 1)

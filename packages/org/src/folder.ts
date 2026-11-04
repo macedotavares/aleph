@@ -27,7 +27,7 @@
 // the Calendar and each year their dated children in date order, and the
 // Library its pages in the order they were made.
 
-import { ANCHOR_LABELS, monthHeading, readMonthHeading, readYearHeading, yearBlockId, yearOfId } from '@aleph/shared'
+import { ANCHOR_LABELS, monthHeading, readMonthHeading, readYearHeading, wallTime, yearBlockId, yearOfId } from '@aleph/shared'
 import { createdOfId, parseCreatedValue } from './timestamp.js'
 import {
   DAYS_BLOCK_ID,
@@ -70,11 +70,15 @@ export function monthFile(y: number, m: number): string {
   return `${CALENDAR_DIR}/${y}-${pad(m)}.org`
 }
 
-/** The Library month a page made at `createdAt` lives in, in local time, as its drawer writes it. */
-export function libraryFile(createdAt: number): string {
-  const d = new Date(Number.isFinite(createdAt) ? createdAt : 0)
-  const at = Number.isNaN(d.getTime()) ? new Date(0) : d
-  return `${LIBRARY_DIR}/${at.getFullYear()}-${pad(at.getMonth() + 1)}.org`
+/**
+ * The Library month a page made at `createdAt` lives in, in the workspace's
+ * home zone, as its drawer writes it (docs/plans/home-time-zone.md): a trip
+ * moves no page between files.
+ */
+export function libraryFile(createdAt: number, zone: string): string {
+  const ms = Number.isFinite(createdAt) && !Number.isNaN(new Date(createdAt).getTime()) ? createdAt : 0
+  const at = wallTime(ms, zone)
+  return `${LIBRARY_DIR}/${at.y}-${pad(at.m)}.org`
 }
 
 const YEAR_FILE = /^calendar\/(\d{4})\.org$/u
@@ -339,8 +343,8 @@ function levelOf(line: string): number {
   return n === line.length || line[n] === ' ' || line.slice(n).trim() === '' ? n : 0
 }
 
-/** The headings of `lines`, as a tree: each with its drawer's id and time. */
-function headingsOf(lines: readonly string[]): Heading[] {
+/** The headings of `lines`, as a tree: each with its drawer's id and time, read in `zone`. */
+function headingsOf(lines: readonly string[], zone: string): Heading[] {
   const top: Heading[] = []
   const open: Heading[] = []
   for (let i = 0; i < lines.length; i++) {
@@ -355,7 +359,7 @@ function headingsOf(lines: readonly string[]): Heading[] {
       for (j++; j < lines.length && lines[j]!.trim() !== ':END:' && levelOf(lines[j]!) === 0; j++) {
         id ??= DRAWER_ID.exec(lines[j]!)?.[1] ?? null
         const stamp = DRAWER_CREATED.exec(lines[j]!)?.[1]
-        if (stamp !== undefined && created === null) created = parseCreatedValue(stamp)
+        if (stamp !== undefined && created === null) created = parseCreatedValue(stamp, zone)
       }
       if (created === null && id !== null) created = createdOfId(id)
     }
@@ -373,9 +377,9 @@ function headingsOf(lines: readonly string[]): Heading[] {
  * anchors under it, known by their ids: a new workspace's first files, a
  * merge's result, and the workspaces tests and the e2e harness write. A
  * Library page with no `:CREATED:` goes in `now`'s month, as the load dates
- * it.
+ * it; each month in the workspace's home zone, `zone`.
  */
-export function splitText(text: string, now: number = Date.now()): Map<string, string> {
+export function splitText(text: string, zone: string, now: number = Date.now()): Map<string, string> {
   const lines = text.split('\n')
   if (lines[lines.length - 1] === '') lines.pop()
   const line = (i: number) => `${lines[i]}\n`
@@ -413,7 +417,7 @@ export function splitText(text: string, now: number = Date.now()): Map<string, s
     if (top !== null && parts.length === 1 && (parts[0] === top || parts[0] === top.slice(top.indexOf('#+title:')))) files.delete(path)
   }
 
-  const roots = headingsOf(lines)
+  const roots = headingsOf(lines, zone)
   const root = roots[0]
   if (root === undefined) return new Map([[HOME_FILE, lines.map((_, i) => line(i)).join('')]])
   const preamble: string[] = []
@@ -427,7 +431,7 @@ export function splitText(text: string, now: number = Date.now()): Map<string, s
     }
     if (anchor.id === LIBRARY_BLOCK_ID) {
       node(anchor, path, page => {
-        subtree(page, anchor.level, file(libraryFile(page.created ?? now)))
+        subtree(page, anchor.level, file(libraryFile(page.created ?? now, zone)))
         return true
       })
     } else if (anchor.id === DAYS_BLOCK_ID) {

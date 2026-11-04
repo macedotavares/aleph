@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { joinFolder, namedByLayout, splitText } from '@aleph/org'
-import { parseOrgDate } from '@aleph/shared'
+import { hostTimeZone, parseOrgDate } from '@aleph/shared'
 import { leftOut, readOrgFileRecords, recordOrgFiles } from '../org-file-state.js'
 import { listOrgFiles, orgWriteStaging, readOrgTexts, writeOrgFiles } from '../workspace-folder.js'
 import { openDatabase } from '../db/index.js'
@@ -23,9 +23,9 @@ import { renderTrash } from './trash-render.js'
 
 export { withoutPropertyDrawers } from '../../../test-support/org-text.js'
 
-/** `text`, one text in the writer's shape, written into `folder` as its files (EA12a). */
-export function writeFolderText(folder: string, text: string): void {
-  for (const [path, file] of splitText(text)) {
+/** `text`, one text in the writer's shape, written into `folder` as its files (EA12a), its months in `zone`. */
+export function writeFolderText(folder: string, text: string, zone = hostTimeZone()): void {
+  for (const [path, file] of splitText(text, zone)) {
     mkdirSync(dirname(join(folder, path)), { recursive: true })
     writeFileSync(join(folder, path), file, 'utf8')
   }
@@ -34,10 +34,10 @@ export function writeFolderText(folder: string, text: string): void {
 /**
  * `text` as a load reads it once it is a folder (EA12a): cut into the files
  * and joined again, Root's anchors in their files' order and Root made from
- * Home's creation.
+ * Home's creation; its months in `zone`.
  */
-export function throughFolder(text: string): string {
-  return joinFolder(splitText(text)).text
+export function throughFolder(text: string, zone = hostTimeZone()): string {
+  return joinFolder(splitText(text, zone)).text
 }
 
 /** The load version's corpus (`corpus/workspace/`, EA12a), as the one text a load of it reads. */

@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { parse } from './parse.js'
+import { hostTimeZone } from '@aleph/shared'
+import { parse as parseIn } from './parse.js'
 import { serialize } from './serialize.js'
 import { emptySerializeData } from './serialize-types.js'
 import { parseTaskKeyword, taskKeywordPrefix } from './task-keyword.js'
 import { ROOT_BLOCK_ID } from './types.js'
+
+/** The Mac's zone: the times these tests write and read are its. */
+const ZONE = hostTimeZone()
+const parse = (text: string) => parseIn(text, ZONE)
 
 describe('the task keyword (O8)', () => {
   it('reads TODO and DONE first on the heading, and nothing else', () => {
@@ -33,7 +38,7 @@ describe('the task keyword (O8)', () => {
 
 describe('a task through the writer (O8)', () => {
   function write(content: string, task: 'todo' | 'done' | null, extra: (d: ReturnType<typeof emptySerializeData>) => void = () => {}) {
-    const data = emptySerializeData()
+    const data = emptySerializeData(ZONE)
     data.blocks.set(ROOT_BLOCK_ID, ['Root', 0])
     data.blocks.set('t', [content, 0])
     data.children.set(ROOT_BLOCK_ID, ['t'])
@@ -93,7 +98,7 @@ describe("a done task's CLOSED line (O8b)", () => {
   })
 
   it('writes the planning line before the drawer, CLOSED first', () => {
-    const data = emptySerializeData()
+    const data = emptySerializeData(ZONE)
     const at = new Date(2026, 8, 26, 14, 5).getTime()
     data.blocks.set(ROOT_BLOCK_ID, ['Root', 0])
     data.blocks.set('t', ['Call the plumber', 0])
@@ -113,7 +118,7 @@ describe("a done task's CLOSED line (O8b)", () => {
   })
 
   it('writes it under the heading and before the drawer, and reads it back', () => {
-    const data = emptySerializeData()
+    const data = emptySerializeData(ZONE)
     const at = new Date(2026, 8, 26, 14, 5).getTime()
     data.blocks.set(ROOT_BLOCK_ID, ['Root', 0])
     data.blocks.set('t', ['Call the plumber', 0])
@@ -128,7 +133,7 @@ describe("a done task's CLOSED line (O8b)", () => {
   })
 
   it('escapes a note line that would read as one', () => {
-    const data = emptySerializeData()
+    const data = emptySerializeData(ZONE)
     data.blocks.set(ROOT_BLOCK_ID, ['Root', 0])
     data.blocks.set('t', ['plain', 0])
     data.children.set(ROOT_BLOCK_ID, ['t'])

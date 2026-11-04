@@ -11,6 +11,7 @@ import { readFolderText, writeFolderText } from './org-sync/test-support.js'
 import Sqlite from 'better-sqlite3'
 import type { Database } from 'better-sqlite3'
 import { formatOrgTimestamp } from '@aleph/org'
+import { hostTimeZone } from '@aleph/shared'
 import { DB_FILENAME, openDatabase } from './db/index.js'
 import { registerIndexFunctions } from './db/links.js'
 import { hashText } from './org-file-state.js'
@@ -36,7 +37,7 @@ const ORG = h(1, 'Root', '00000000-0000-0000-0000-000000000001') + h(2, 'Home', 
 /** An entry as another writer puts one in the file: a row under Home, first there. */
 const entry = (id: string, at: number, title: string) =>
   `* ${title}\n:PROPERTIES:\n:ID: ${id}\n:CREATED: [2026-10-20 Tue 09:00]\n:UPDATED: [2026-10-20 Tue 09:00]\n` +
-  `:TRASHED: ${formatOrgTimestamp(at)}\n:TRASHED_FROM: [[id:${HOME}][Home]]\n:END:\n`
+  `:TRASHED: ${formatOrgTimestamp(at, hostTimeZone())}\n:TRASHED_FROM: [[id:${HOME}][Home]]\n:END:\n`
 
 let root: string
 const dbs: Database[] = []

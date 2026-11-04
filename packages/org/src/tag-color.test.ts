@@ -2,10 +2,15 @@
 // key, read into `color`, written after the times and only under Tags.
 
 import { describe, expect, it } from 'vitest'
-import { parse } from './parse.js'
+import { hostTimeZone } from '@aleph/shared'
+import { parse as parseIn } from './parse.js'
 import { serialize } from './serialize.js'
 import { emptySerializeData } from './serialize-types.js'
 import { ROOT_BLOCK_ID, TAGS_BLOCK_ID } from './types.js'
+
+/** The Mac's zone: the times these tests write and read are its. */
+const ZONE = hostTimeZone()
+const parse = (text: string) => parseIn(text, ZONE)
 
 const TAG = 'bb000000-0000-4000-a000-000000000001'
 const NOTE = 'aa000000-0000-4000-a000-000000000001'
@@ -26,7 +31,7 @@ describe(':COLOR: on a tag block', () => {
   })
 
   it('serializes after the times on the tag block', () => {
-    const data = emptySerializeData()
+    const data = emptySerializeData(ZONE)
     const at = new Date(2026, 8, 29, 23, 40).getTime()
     data.blocks.set(ROOT_BLOCK_ID, ['Root', at])
     data.blocks.set(TAGS_BLOCK_ID, ['Tags', at])
@@ -40,7 +45,7 @@ describe(':COLOR: on a tag block', () => {
   })
 
   it('writes no :COLOR: on a heading that is not a tag block', () => {
-    const data = emptySerializeData()
+    const data = emptySerializeData(ZONE)
     const at = new Date(2026, 8, 29, 23, 40).getTime()
     data.blocks.set(ROOT_BLOCK_ID, ['Root', at])
     data.blocks.set(NOTE, ['A note', at])

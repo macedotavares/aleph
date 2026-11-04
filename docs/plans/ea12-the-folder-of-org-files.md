@@ -293,7 +293,8 @@ the Library, and is filed in the backlog.
   read where it was loaded, so any launch in another zone does this at the
   first save of each file; the conversion made every file save at once.
   The files were put back as converted and read again in Cape Verde time,
-  and the bug is filed, critical (Org file & data integrity).
+  and the bug is filed, critical (Org file & data integrity). Fixed the
+  same day: [home-time-zone.md](home-time-zone.md).
 - **Tests.** `block-id.test.ts`, `drawer-times.test.ts`,
   `library-view.test.ts`, the year's cases in `calendar-today.test.ts`
   and `folder.test.ts`; `row-ids-and-times.test.ts` holds the amended
@@ -864,7 +865,10 @@ removes `calendar.org`, `library.org` (its sort is the new default) and
   opener takes `home.org`, a file in a workspace folder Aleph knows opens
   read-only, and a link looks for its id in its own file, then in the
   folder's others (a scan of the files, kept until a workspace's size
-  calls for `org-id-extra-files`).
+  calls for `org-id-extra-files`). The creation shown from an id reads in
+  the workspace's home zone, as the drawer writes it (`timeZone` in
+  `.aleph/settings.json`, [home-time-zone.md](home-time-zone.md)), so a
+  trip leaves it as Aleph's file writes it.
 - **History's copy in the folder, in parts.** `.aleph/history.bundle` is
   written whole whenever History has a version it lacks: 5.5 MB for
   showoff's 1,354 versions today, growing with every version, and iCloud

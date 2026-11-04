@@ -40,6 +40,12 @@ export interface PropertyDef {
 
 export interface SerializeData {
   /**
+   * The zone every time is written in, an IANA name: the workspace's home
+   * zone, as the index read the files in it (docs/plans/home-time-zone.md);
+   * the Mac's, for the clipboard.
+   */
+  zone: string
+  /**
    * blockId -> [content, createdAtMs, updatedAtMs]. Trashed blocks are
    * absent. A missing updated time is the created time.
    */
@@ -157,8 +163,9 @@ export interface SerializeData {
   preamble: string
 }
 
-export function emptySerializeData(): SerializeData {
+export function emptySerializeData(zone: string): SerializeData {
   return {
+    zone,
     blocks: new Map(),
     tags: new Map(),
     children: new Map(),

@@ -38,7 +38,7 @@ import { deleteRendering } from '../services/delete-rendering.js'
 import { createPlacement, movePlacement } from '../services/placements.js'
 import { duplicateRows, pasteRows, undoPasteRows } from '../services/paste-rows.js'
 import { copyRows } from '../services/rows-clipboard.js'
-import { CODE_KIND, QUOTE_KIND, type PasteReceipt } from '@aleph/shared'
+import { CODE_KIND, QUOTE_KIND, type PasteReceipt, hostTimeZone } from '@aleph/shared'
 import { setBlockKind, setSearchQuery } from '../services/search.js'
 import { setBlockView } from '../services/views.js'
 import { keepTrail, replaceTrailPath } from '../services/trail-keep.js'
@@ -117,7 +117,7 @@ function sessionOf(source: string, ...acts: Array<(ctx: Ctx) => void>): {
   rebuilt: Graph
 } {
   const root = mkdtempSync(join(tmpdir(), 'aleph-kept-index-'))
-  const opts = { load: (db: Database, content: string, trash: string) => loadWorkspace(db, content, { trash }), loadVersion: 'b' }
+  const opts = { load: (db: Database, content: string, trash: string) => loadWorkspace(db, content, { trash }), loadVersion: 'b', zone: hostTimeZone() }
   // The workspace folder, written from `source` (EA12a).
   const folder = join(root, 'w')
   const open = (dir: string) => {
@@ -630,7 +630,7 @@ describe('an index opened without a load is the one a rebuild makes', () => {
     try {
       for (let i = 0; i < 3; i++) {
         const db = openDatabase(join(root, String(i)))
-        loadFiles(db, files.text, files.trash)
+        loadFiles(db, files.text, { zone: hostTimeZone(), trash: files.trash })
         const copies = db
           .prepare("SELECT COUNT(*) FROM placements p JOIN blocks b ON b.id = p.block_id WHERE p.parent_id = ? AND b.template_tag = 'task'")
           .pluck()

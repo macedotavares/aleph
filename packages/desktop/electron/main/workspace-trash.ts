@@ -56,8 +56,9 @@ export function trashToLoad(found: FoundText, record: FileRecord | null, own: ((
 
 /** `text` with the entries of `own` it lacks that went after `since`, those first, as the file lists newest first. */
 export function joinTrash(text: string, own: RenderedTrash, since: number): string {
+  // Its entries' ids alone are read, and no time: any zone reads them.
   const there = new Set(
-    parse(text)
+    parse(text, 'UTC')
       .filter(b => b.level === 1 && b.id !== null)
       .map(b => b.id!),
   )

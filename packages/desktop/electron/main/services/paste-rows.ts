@@ -13,7 +13,7 @@
 // receipt is what undo and redo need.
 
 import { randomUUID } from 'node:crypto'
-import { newBlockId } from '@aleph/shared'
+import { hostTimeZone, newBlockId } from '@aleph/shared'
 import {
   DAYS_BLOCK_ID,
   FAVORITES_BLOCK_ID,
@@ -217,7 +217,8 @@ export function redoPasteRows(ctx: Ctx, receipt: PasteReceipt): PasteReceipt {
 
 function pasteInTransaction(ctx: Ctx, request: PasteRowsRequest): PastedRows {
   const payload = readPayload(request.payload)
-  const roots = payload !== null ? parseFragment(payload.org).roots : textRoots(request.text)
+  // The clipboard's times are the Mac's (docs/plans/home-time-zone.md).
+  const roots = payload !== null ? parseFragment(payload.org, hostTimeZone()).roots : textRoots(request.text)
   return placeRoots(ctx, request.target, roots, payload, request.asClones === true)
 }
 
@@ -563,7 +564,7 @@ function readPayload(json: string | null): RowsClipboardPayload | null {
 /** Text from outside Aleph as headings: Org when it is Org, else indented text and Markdown. */
 function textRoots(text: string): FragmentNode[] {
   if (pasteIsOrg(text)) {
-    const { roots, preamble } = parseFragment(text)
+    const { roots, preamble } = parseFragment(text, hostTimeZone())
     return [...outlineRoots(parseOutlineText(preamble), 1), ...roots]
   }
   return outlineRoots(parseOutlineText(text), 1)

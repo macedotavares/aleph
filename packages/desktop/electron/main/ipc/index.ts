@@ -279,7 +279,10 @@ export function registerIpc(deps: IpcDeps): void {
   ipcMain.handle('aleph:set_workspace_settings', (_e, patch: Partial<WorkspaceSettings>) => {
     const dir = openDir()
     if (dir === null || patch === null || typeof patch !== 'object') return DEFAULT_WORKSPACE_SETTINGS
-    const next = writeWorkspaceSettings(dir, patch)
+    // The home zone is the open's (docs/plans/home-time-zone.md): a window
+    // never changes it, since the files' times would read in another zone.
+    const { timeZone: _zone, ...sections } = patch
+    const next = writeWorkspaceSettings(dir, sections)
     tellWindows(next)
     return next
   })

@@ -18,6 +18,8 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { join } from 'node:path'
 import {
   DEFAULT_WORKSPACE_SETTINGS,
+  hostTimeZone,
+  isTimeZone,
   readAppearanceSettings,
   readCalendarSettings,
   readKeymap,
@@ -58,6 +60,7 @@ export function readSettingsJson(raw: unknown): WorkspaceSettings {
     shortcuts: splitKeymap(readKeymap(o['shortcuts'])).workspace,
     sidebar: readSidebarSettings(o['sidebar']),
     library: readLibrarySettings(o['library']),
+    timeZone: isTimeZone(o['timeZone']) ? o['timeZone'] : null,
   }
 }
 
@@ -128,6 +131,15 @@ export function updateWorkspaceSettings(
 /** `patch` over the settings the folder holds, written; the settings as they now stand. */
 export function writeWorkspaceSettings(dir: string, patch: Partial<WorkspaceSettings>): WorkspaceSettings {
   return updateWorkspaceSettings(dir, () => patch)
+}
+
+/**
+ * The zone the workspace's files write every time in (docs/plans/home-time-zone.md):
+ * the one its settings record, or, for a folder that records none (one made
+ * in Emacs, the first open on a new Mac), the Mac's, recorded now.
+ */
+export function homeTimeZone(dir: string): string {
+  return updateWorkspaceSettings(dir, (now) => (now.timeZone === null ? { timeZone: hostTimeZone() } : {})).timeZone!
 }
 
 /**

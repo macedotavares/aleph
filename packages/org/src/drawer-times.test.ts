@@ -2,20 +2,24 @@
 // block whose id holds its creation writes no `:CREATED:`, and `:UPDATED:` is
 // written only when its minute is not the creation's. A load reads both back.
 
-import { newBlockId } from '@aleph/shared'
+import { hostTimeZone, newBlockId } from '@aleph/shared'
 import { describe, expect, it } from 'vitest'
 import { splitText } from './folder.js'
-import { parse } from './parse.js'
+import { parse as parseIn } from './parse.js'
 import { serialize } from './serialize.js'
 import { emptySerializeData } from './serialize-types.js'
 import { ROOT_BLOCK_ID } from './types.js'
+
+/** The Mac's zone: the times these tests write and read are its. */
+const ZONE = hostTimeZone()
+const parse = (text: string) => parseIn(text, ZONE)
 
 const OLD = 'aa000000-0000-4000-a000-000000000001'
 const made = new Date(2026, 10, 4, 10, 14, 33).getTime()
 
 /** The drawer the writer gives one block under Root. */
 function drawerOf(id: string, createdAt: number, updatedAt: number): string {
-  const data = emptySerializeData()
+  const data = emptySerializeData(ZONE)
   data.blocks.set(ROOT_BLOCK_ID, ['Root', made])
   data.blocks.set(id, ['A row', createdAt, updatedAt])
   data.children.set(ROOT_BLOCK_ID, [id])
@@ -73,6 +77,7 @@ describe('the drawer trimmed (EA12c)', () => {
         `:PROPERTIES:\n:ID: ${page}\n:END:`,
         '',
       ].join('\n'),
+      ZONE,
       made,
     )
     expect(files.get('library/2025-03.org')).toBe(`* A page\n:PROPERTIES:\n:ID: ${page}\n:END:\n`)

@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { splitText } from '@aleph/org'
+import { hostTimeZone } from '@aleph/shared'
 import { writeFolderText } from '../org-sync/test-support.js'
 import { updateBlock } from '../services/blocks.js'
 import { workspaceKey } from '../workspace-index.js'
@@ -108,7 +109,7 @@ describe('a session’s history', () => {
     // A file Aleph didn't write is rewritten at its first open (times, anchors).
     expect(subjects()).toHaveLength(2)
     expect(subjects()[1]).toBe('History starts')
-    expect(createGit(GIT, repo()).runSync(['cat-file', 'blob', 'main~1:home.org'])).toBe(splitText(ORG).get('home.org'))
+    expect(createGit(GIT, repo()).runSync(['cat-file', 'blob', 'main~1:home.org'])).toBe(splitText(ORG, hostTimeZone()).get('home.org'))
     expect(headText()).toBe(readFileSync(org, 'utf8'))
     s.close()
     const again = start()

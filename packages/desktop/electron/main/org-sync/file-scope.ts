@@ -32,9 +32,10 @@ import {
   type FileRequest,
   type OwnLinesCache,
 } from '@aleph/org'
-import { readMonthHeading, readYearHeading, yearOfId } from '@aleph/shared'
+import { readMonthHeading, readYearHeading, yearOfId, zonedInstant } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import { SerializeModel, liveDefinitionIds, type FileScope } from './serialize-data.js'
+import { readIndexZone } from '../org-file-state.js'
 
 const ANCHORS = new Set<string>(ANCHOR_IDS)
 const YEAR_FILE = /^calendar\/(\d{4})\.org$/u
@@ -94,8 +95,11 @@ class IndexWalk {
   private readonly childrenOf: Statement
   protected readonly rowOf: Statement
   protected readonly firstHolder: Statement
+  /** The zone the index read the files' times in, which cuts the Library's months. */
+  protected readonly zone: string
 
   constructor(protected readonly db: Database) {
+    this.zone = readIndexZone(db)
     this.childrenOf = db
       .prepare('SELECT block_id FROM placements WHERE parent_id = ? AND block_id NOT IN (SELECT block_id FROM trash) ORDER BY position, rowid')
       .pluck()
@@ -245,7 +249,7 @@ export class IndexFiles extends IndexWalk {
   /** The file `id` starts when placed under `parent`: an anchor's, a Library page's month, a year's, a month's; null for none. */
   private fileStartedUnder(id: string, parent: string): string | null {
     if (parent === ROOT_BLOCK_ID) return ANCHOR_FILE.get(id) ?? null
-    if (parent === LIBRARY_BLOCK_ID) return libraryFile((this.createdOf.get(id) as number | undefined) ?? 0)
+    if (parent === LIBRARY_BLOCK_ID) return libraryFile((this.createdOf.get(id) as number | undefined) ?? 0, this.zone)
     if (parent === DAYS_BLOCK_ID) {
       const y = readYearHeading(this.content(id))
       return y === null || !this.firstDated(id, parent, other => readYearHeading(other) === y) ? null : yearFile(y)
@@ -722,13 +726,10 @@ class FileScopeWalk extends IndexWalk {
     return found
   }
 
-  /** The Library's pages made in month `m` of `y`, local time, in its order. */
+  /** The Library's pages made in month `m` of `y`, in the home zone, in its order. */
   private libraryMonth(y: number, m: number): string[] {
-    const start = new Date(0)
-    start.setFullYear(y, m - 1, 1)
-    start.setHours(0, 0, 0, 0)
-    const end = new Date(start)
-    end.setMonth(end.getMonth() + 1)
+    const start = zonedInstant(y, m, 1, 0, 0, this.zone)
+    const end = m === 12 ? zonedInstant(y + 1, 1, 1, 0, 0, this.zone) : zonedInstant(y, m + 1, 1, 0, 0, this.zone)
     // The month's blocks by their time, then each one's Library place: the
     // Library's every page took 114 ms at 100,000 blocks. CROSS JOIN keeps
     // that order, which the planner, with no statistics, doesn't choose.
@@ -738,7 +739,7 @@ class FileScopeWalk extends IndexWalk {
           'WHERE b.created_at >= ? AND b.created_at < ? AND b.id NOT IN (SELECT block_id FROM trash) ORDER BY p.position, p.rowid',
       )
       .pluck()
-      .all(LIBRARY_BLOCK_ID, start.getTime(), end.getTime()) as string[]
+      .all(LIBRARY_BLOCK_ID, start, end) as string[]
   }
 
   /** `parent`'s live list, its blocks in the scope with their places read; each reached when `parent` is. */

@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { parse } from './parse.js'
+import { hostTimeZone } from '@aleph/shared'
+import { parse as parseIn } from './parse.js'
 import { serialize } from './serialize.js'
 import { emptySerializeData } from './serialize-types.js'
 import { isQuoteBegin, isQuoteEnd, joinQuoteLines, quoteBlockLines } from './quote-block.js'
 import { ROOT_BLOCK_ID } from './types.js'
+
+/** The Mac's zone: the times these tests write and read are its. */
+const ZONE = hostTimeZone()
+const parse = (text: string) => parseIn(text, ZONE)
 
 // Quote blocks (MD2, docs/plans/media-figures.md): a `:KIND: quote` heading
 // with no text, its passage an Org quote block after the drawer, and a
@@ -13,7 +18,7 @@ function write(
   passage: string,
   extra: (d: ReturnType<typeof emptySerializeData>) => void = () => {},
 ): string {
-  const data = emptySerializeData()
+  const data = emptySerializeData(ZONE)
   data.blocks.set(ROOT_BLOCK_ID, ['Root', 0])
   data.blocks.set('q', [passage, 0])
   data.blockKinds.set('q', 'quote')
@@ -132,7 +137,7 @@ describe('a quote block in the file', () => {
 
 describe("the PDF a row names (MD2b)", () => {
   const host = (extra: (d: ReturnType<typeof emptySerializeData>) => void) => {
-    const data = emptySerializeData()
+    const data = emptySerializeData(ZONE)
     data.blocks.set(ROOT_BLOCK_ID, ['Root', 0])
     data.blocks.set('h', ['[[file:assets/paper.pdf][paper.pdf]]', 0])
     data.blocks.set('q', ['A clipping.', 0])
@@ -182,7 +187,7 @@ describe("the PDF a row names (MD2b)", () => {
 })
 
 function dataOf(passage: string) {
-  const data = emptySerializeData()
+  const data = emptySerializeData(ZONE)
   data.blocks.set(ROOT_BLOCK_ID, ['Root', 0])
   data.blocks.set('q', [passage, 0])
   data.blockKinds.set('q', 'quote')

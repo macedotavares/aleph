@@ -353,8 +353,14 @@ load and a save. See `packages/org/src/serialize.ts` and `folder.ts` for the
 format contract.
 
 1. **Every block heading carries a property drawer**, with its `:ID:`, and
-   `:CREATED:` and `:UPDATED:` where the id doesn't say them, in local time
-   as Emacs writes them. Since 2026-09-29 (`docs/plans/row-ids-and-times.md`)
+   `:CREATED:` and `:UPDATED:` where the id doesn't say them, as Emacs
+   writes them, in the workspace's home zone wherever the Mac is (since
+   2026-11-04, `docs/plans/home-time-zone.md`): `timeZone` in
+   `.aleph/settings.json`, the Mac's zone at an open that finds none. The
+   index records the zone it read the files in, every render writes them
+   in it, and an open whose home zone is another reads the files again; a
+   load dates a calendar day at its midnight there. The clipboard is the
+   Mac's, in its zone. Since 2026-09-29 (`docs/plans/row-ids-and-times.md`)
    every block has a stable identity and keeps its times across launches:
    plain rows, tag blocks, calendar years, months and days, containers,
    definitions and anchors alike. Since EA12c (2026-11-04,

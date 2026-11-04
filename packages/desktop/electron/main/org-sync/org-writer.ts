@@ -21,7 +21,7 @@ import type { Database, Statement } from 'better-sqlite3'
 import { HOME_FILE, LIBRARY_BLOCK_ID, ROOT_BLOCK_ID, libraryFile, monthFile, yearFile } from '@aleph/org'
 import { readMonthHeading, readYearHeading } from '@aleph/shared'
 import { FilesCarry, HeldFile, IndexFiles, renderHeld, type WalkChanges } from './file-scope.js'
-import { readOrgFileRecords } from '../org-file-state.js'
+import { readIndexZone, readOrgFileRecords } from '../org-file-state.js'
 import { definitionKeys } from './serialize-data.js'
 import { renderFolder } from './sync.js'
 
@@ -500,9 +500,9 @@ function touchedFiles(db: Database, recorded: Recorded, keysBefore: Map<string, 
       id: string
       created_at: number
     }>
-    for (const r of created) paths.add(libraryFile(r.created_at))
+    for (const r of created) paths.add(libraryFile(r.created_at, readIndexZone(db)))
   }
-  for (const r of recorded.redated) paths.add(libraryFile(r.was))
+  for (const r of recorded.redated) paths.add(libraryFile(r.was, readIndexZone(db)))
   // A date that moved leaves the file it started, and a year its months'.
   if (recorded.moved.length > 0) {
     const text = db.prepare('SELECT content FROM blocks WHERE id = ?').pluck()

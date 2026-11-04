@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
+import { hostTimeZone } from '@aleph/shared'
 import { loadWorkspace } from './org-sync/load.js'
 import { openWorkspaceIndex, writeWorkspaceFiles } from './open-workspace.js'
 import { setAssetWidth } from './services/asset-widths.js'
@@ -75,7 +76,7 @@ describe('a workspace’s index folder', () => {
           h(3, 'A note', NOTE) +
           h(3, 'Another', KEPT),
       )
-      const opts = { load: (db: Database, content: string, trash: string) => loadWorkspace(db, content, { trash }), loadVersion: 'b' }
+      const opts = { load: (db: Database, content: string, trash: string) => loadWorkspace(db, content, { trash }), loadVersion: 'b', zone: hostTimeZone() }
       const open = () => {
         const opened = openWorkspaceIndex(workspaceIndexDir(data, ws), ws, opts)
         if (!opened.ok) throw opened.error

@@ -22,6 +22,7 @@ import { createGit } from './git.js'
 import { HISTORY_REPO, historyBundlePath, WorkspaceHistory, type HistoryOptions } from './workspace-history.js'
 import { pruneWorkspaceIndexes, workspaceKey } from '../workspace-index.js'
 import { HOME_BLOCK_ID as HOME, ROOT_BLOCK_ID as ROOT, splitText } from '@aleph/org'
+import { hostTimeZone } from '@aleph/shared'
 
 const GIT = fileURLToPath(new URL('../../../node_modules/dugite/git/bin/git', import.meta.url))
 
@@ -33,9 +34,9 @@ let root: string
 let clock: number
 const opts = (dir: string): HistoryOptions => ({ gitPath: GIT, dir, build: 'b1', now: () => clock })
 /** A text cut into the folder's files (EA12a): what a save hands History. */
-const files = (text: string) => splitText(text)
+const files = (text: string) => splitText(text, hostTimeZone())
 /** Home's file, where these texts' rows live. */
-const homeOf = (text: string) => splitText(text).get('home.org')
+const homeOf = (text: string) => splitText(text, hostTimeZone()).get('home.org')
 const log = (dir: string) => createGit(GIT, join(dir, HISTORY_REPO)).runSync(['log', '--format=%s|%b%x1e', 'main'])
 const commits = (dir: string) => log(dir).split('\x1e').map(s => s.trim()).filter(s => s !== '')
 

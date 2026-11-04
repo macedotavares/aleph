@@ -26,6 +26,7 @@ import {
   type TrashPlace,
 } from '@aleph/org'
 import { SerializeModel } from './serialize-data.js'
+import { readIndexZone } from '../org-file-state.js'
 
 /** A trashed block the Trash shows, and when it went. */
 export interface ShownTrash {
@@ -133,6 +134,7 @@ export interface Carried {
 export function renderTrash(db: Database, mainWritten: Carried): RenderedTrash {
   const shown = trashShown(db)
   if (shown.length === 0) return { text: '', held: new Set(), trashed: new Set(), reads: new Set(), entries: [] }
+  const zone = readIndexZone(db)
 
   const childrenOf = db.prepare('SELECT block_id, is_reference FROM placements WHERE parent_id = ? ORDER BY position ASC, rowid ASC')
   // The values a block holds that keep children and have no place (FD5):
@@ -250,7 +252,7 @@ export function renderTrash(db: Database, mainWritten: Carried): RenderedTrash {
     // An entry's home first: where its heading goes back.
     const home = places.findIndex(p => p.parentId === node.parentId && !p.reference)
     if (home > 0) places.unshift(...places.splice(home, 1))
-    node.marks.push(`:TRASHED: ${formatOrgTimestamp(at)}`)
+    node.marks.push(`:TRASHED: ${formatOrgTimestamp(at, zone)}`)
     places.forEach((p, i) => {
       node.marks.push(`:TRASHED_FROM${i === 0 ? '' : '+'}: ${formatTrashPlace(p, labelOf)}`)
       reads.add(p.parentId)
