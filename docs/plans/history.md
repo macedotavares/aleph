@@ -239,6 +239,9 @@ call then.
   `docs/plans/v2-self-contained-workspace.md`): the folder carries every
   version in `.aleph/history.bundle`, written at quit, at a switch and every
   30 minutes, and an open whose key has no repo rebuilds it from the bundle.
+  Since EA12d (2026-11-04) the copy is a bundle a month in `.aleph/history/`,
+  each write building the current month's alone, read in order
+  ([ea12-the-folder-of-org-files.md](./ea12-the-folder-of-org-files.md)).
   A bundle holding versions the repo lacks is fetched at open: `main` moves
   forward, or a diverged line is kept under a ref of its own. Until V2 an
   open looked for a repo whose folder was gone and whose HEAD blob was the

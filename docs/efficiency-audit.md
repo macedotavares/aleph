@@ -89,7 +89,7 @@ pnpm efficiency:report --gesture "the Trash" # one gesture: calls, statements, f
 | E17 | Each re-test lists the Calendar (✅ fixed 2026-10-26) | 14 ms a typed word; 0.5 ms since | 32 ms; 1.4 ms since | 51 ms; 2.6 ms since | 101 ms; 5.4 ms since | every write, at each kept query it reaches |
 | E18 | A list past 32,764 rows can't be read (✅ fixed 2026-10-27) | the Library's 1,447 rows | | | the Library's 27,423 rows; about 125,000 blocks reach the limit; read 500 rows at a time since | every open of such a list, every delete of a tag on that many rows |
 | E19 | A short search lists every match before keeping 40 (✅ fixed 2026-10-27) | a picker's "p" 6.9 ms; 3.4 ms since | 70 ms; 8.8 ms since | 90 ms; 9.2 ms since | 203 ms; 10.5 ms since | every keystroke in a picker or Cmd+F, a short query most |
-| E20 | History's copy in the folder is written whole, and grows with every version | 5.5 MB, showoff's 1,354 versions | not measured | not measured | not measured | each bundle write: every History timer with a new version, and every close |
+| E20 | History's copy in the folder is written whole, and grows with every version (✅ fixed 2026-11-04 ba42491a) | 5.5 MB, showoff's 1,354 versions; 45.3 MB in 0.75 s for its 1,569 on 2026-11-04, a month's 1.6 MB in 0.3 s since | not measured | not measured | not measured | each bundle write: every History timer with a new version, and every close |
 
 Each finding below gives its numbers, its cause in the code, the
 direction of its fix and the test that will hold it. The fixes are planned
@@ -956,6 +956,16 @@ holding the versions since the one before, so a write touches the current
 month's alone; a new Mac reads them in order. **Test**: a version made
 writes only the current month's bundle, and a repo rebuilt from the
 bundles holds every ref the session's holds.
+
+**✅ Fixed 2026-11-04 ba42491a** (EA12d, `plans/ea12-the-folder-of-org-files.md`,
+Built (EA12d)): a bundle a month in `.aleph/history/`, named for the
+month of its write, holding the refs the months before don't reach with
+the commits since their heads; an open reads them in order. Measured on
+showoff that day, before its conversion: the whole copy had grown to
+45.3 MB for 1,569 versions (EA12a's versions by file), written in 0.75 s;
+a write is November's 51 versions, 1.6 MB in 0.3 s, and stays a month's
+however long the workspace lives. October's bundle, 44.1 MB, is written
+once. Held by `workspace-history.test.ts`'s month cases.
 
 ## Measured and fine
 

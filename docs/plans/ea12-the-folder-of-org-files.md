@@ -18,7 +18,9 @@ merged into main on 2026-10-29 with showoff's conversion (Built, below).
 **EA12b built 2026-10-29** (9aa62ed0, ad4c70fc; Built (EA12b), below),
 its two questions answered the same day as recommended. **EA12c built
 2026-11-04** (aa6030a4, 267ff918, df00714f; Built (EA12c), below), and shipped the
-same day with showoff's conversion. EA12d is ahead.
+same day with showoff's conversion. **EA12d shipped 2026-11-04** (Built
+(EA12d), below), with showoff's History converted at your word the same
+day, which ends EA12.
 
 ## Built (EA12a, 2026-10-28 and 29)
 
@@ -302,6 +304,54 @@ the Library, and is filed in the backlog.
   (`reload.test.ts`) and the kept index's pass. The desktop unit tests
   ran in parts under a memory guard, at your word of 2026-11-04 (two
   workers); the full suite and the e2e suite wait for your go-ahead.
+
+## Built (EA12d, 2026-11-04)
+
+- **History's copy, a bundle a month** (`history/workspace-history.ts`).
+  `.aleph/history/2026-11.bundle` is named for the month of its write, in
+  the workspace's home zone, and holds the refs whose tips the bundles
+  named before it don't reach (`for-each-ref --no-merged`), with the
+  commits since their heads (`bundle create --all ^<head>…`). A write
+  reads in first any bundle new or changed since (another Mac's), skips
+  when the month's refs are its file's already or when it has none, and
+  never writes over a bundle it couldn't read in. An open reads them in
+  name order, each as the one file was read. An earlier bundle that
+  can't be read is tried again once one before it comes in, and its heads
+  count for nothing until then, so a write never names a commit the repo
+  lacks: the month's own bundle then holds what that one held.
+- **Measured on showoff**: 1,569 versions, 1,518 of them October's. A
+  write was the whole history, 45.3 MB in 0.75 s, every half hour with a
+  version and at quit, each uploaded whole by iCloud; it is November's,
+  1.6 MB in 0.3 s, and stays a month of versions as the years go.
+- **Showoff's conversion** (`convert-ea12d.sh`, a scratchpad script, never
+  committed), at your word of 2026-11-04, with Aleph quit: the old copy
+  cut at October's last version into `2026-10.bundle` (44.1 MB) and
+  `2026-11.bundle` (0.3 MB), checked by a repo rebuilt from the two
+  holding every version and by November's refs being the ones the app
+  writes, then `history.bundle` deleted, its backup in `~/Documents/Aleph
+  backups/showoff before EA12d 2026-11-04-23-22`. The new build opened
+  the kept index in 191 ms and rewrote neither bundle.
+- **The Emacs companion** (`~/.emacs.d/init.el`, outside the repo; the
+  file before in the session's scratchpad): a drawer that leaves
+  `:CREATED:` out shows the one its UUIDv7 id holds after the id, dimmed,
+  `:CREATED: [2026-11-04 Wed 17:18]`, in the workspace's home zone from
+  `.aleph/settings.json` (`aleph--created-of-id`, drawn by font-lock, so
+  only what is on screen is read), and `org-entry-get` answers it, so
+  column view and a sort by the property see every row. Checked in batch
+  Emacs on a copy of showoff: the three rows made since EA12c show 17:18,
+  17:20 and 17:20, the times their ids hold in Lisbon; `home.org`'s 229
+  drawers, which write their `:CREATED:`, show nothing more; the October
+  Library file (1.2 MB) fontifies whole in 0.35 s. `org-id-extra-files`
+  waits, as planned, for a workspace whose size calls for it.
+- **Tests.** `workspace-history.test.ts`: a new month's version writes
+  that month's bundle alone, needing October's head, and a repo rebuilt
+  from them holds every ref; a month with no version makes no file; a
+  clock a month back writes a bundle the later one still reads after; an
+  earlier month that can't be read leaves its heads out, and the month's
+  bundle holds every version. The bundle tests before it, and
+  `session-history.test.ts`, on the month files; `e2e/history.spec.ts`
+  against the packaged app. `scripts/grow-workspace.ts` reads the months
+  in order and writes its grown History as one.
 
 ## The problem
 
@@ -875,6 +925,46 @@ removes `calendar.org`, `library.org` (its sort is the new default) and
   uploads it whole each time. It becomes a bundle a month
   (`.aleph/history/2026-10.bundle`), each holding the versions since the one
   before, read in order by a new Mac. Filed as E20 in the audit.
+
+#### The build, EA12d (2026-11-04)
+
+Measured first, on showoff's History that day: 1,569 versions, 1,518 of
+them in October; the bundle is 45 MB, since EA12a's per-file versions,
+and each write uploads all of it. November's versions alone bundle to
+1.6 MB in 0.07 s.
+
+- **A bundle is named for the month it is written in**, in the
+  workspace's home zone. It holds every ref whose tip the bundles named
+  before it don't reach, and only the commits since their heads (`git
+  bundle create … --all ^<each earlier head>`), so a write builds the
+  current month's file alone, and the months before stay as written.
+  Naming by the write's month keeps every bundle readable after the ones
+  before it whatever the commits' dates: a Mac whose clock reads a
+  month back writes a bundle that repeats what a later one holds, which
+  costs room and loses nothing.
+- **The refs a write would bundle** are `for-each-ref --no-merged <each
+  earlier head>`. A write is skipped when they are the current file's
+  heads, and when there are none: the month's first version makes its
+  file.
+- **An open reads the bundles in name order**, each as the one file was
+  read: fetched when the repo doesn't reach its heads, the branch moved
+  forward when it descends, a diverged line kept under `refs/kept/`. A
+  write reads first any bundle whose size or time changed since (another
+  Mac's). A bundle that can't be read is never written over; an earlier
+  one's heads count only once it has been read, so a write never names a
+  commit the repo lacks.
+- **Showoff's conversion** (a scratchpad script, never committed): with
+  Aleph quit, the repo cut at October's last version into
+  `2026-10.bundle` and `2026-11.bundle`, checked by a repo rebuilt from
+  them holding every ref, and `history.bundle` deleted. Another
+  workspace's `history.bundle` stays where it is, read by nothing: its
+  first write with the new build puts every version in the month's file.
+- **The Emacs companion**: a row whose drawer leaves `:CREATED:` out
+  shows one, drawn at the end of its `:ID:` line, dimmed, in the
+  workspace's home zone, where an open drawer shows it; Org's own reads
+  of the property (`org-entry-get`) answer it from the id too, so column
+  view and sorting by it see every row. Taken as Claude's default, since
+  the plan said "shown" and no more.
 
 ## What you see
 

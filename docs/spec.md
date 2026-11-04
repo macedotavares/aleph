@@ -2243,9 +2243,11 @@ Designed, and in no phase yet.
   and the blocks and pages it
   changed; a block's versions are the commits that name it, kept with no
   cap. Leaving the recents keeps a workspace's history. The folder carries
-  every version as one file, `.aleph/history.bundle`, written at quit, at a
-  switch and every 30 minutes; an open with no repo, on a new Mac or after a
-  move, rebuilds it from the bundle (V2). **A node's
+  every version in `.aleph/history/`, a bundle a month
+  (`2026-11.bundle`) holding the versions the months before it lack,
+  written at quit, at a switch and every 30 minutes, each write building
+  the current month's alone (EA12d); an open with no repo, on a new Mac or
+  after a move, rebuilds it from the bundles, read in order (V2). **A node's
   history** (H2, 2026-10-08): "History" on a row's menu or the title's
   shows the node's page as it was at each version, read-only, under a bar
   (Older, Newer, every version by day, Restore, Close); links in it stay in

@@ -837,7 +837,15 @@ headings it changed; `kept-index.test.ts` gains the property that a reload
 by heading leaves the index equal to a full load of the new text, over
 random edits.
 
-### EA12 — The folder of org files (XL)
+### EA12 — The folder of org files (XL) (✅ shipped 2026-11-04)
+
+Planned, built and measured in
+[`ea12-the-folder-of-org-files.md`](./ea12-the-folder-of-org-files.md), by
+month at your word of 2026-10-28, in four parts (EA12a to EA12d); its
+Built sections say where the build went past this sketch (no `workspace.org`
+and no files for the Calendar, the Library or a year while they say
+nothing; the Library's view in `.aleph/settings.json`; History's copy a
+bundle a month; the files' times in the workspace's home zone).
 
 Takes E7, the idle check (a full render at every quiet stretch, 1.3 s at
 100k, E1's table), History per file, and questions 6 and 7's answers. Waits

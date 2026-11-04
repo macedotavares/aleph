@@ -186,7 +186,8 @@ brings into the index (`applyLibraryView`); a load gives it Created, newest firs
 Version history is git, kept out of sight: one repo per workspace in app data
 (`workspaces/<key>/history.git`), each version a tree of the folder's org files, a commit
 hashing the files that changed since HEAD alone, and every version carried in the folder
-as one file, `.aleph/history.bundle`, from which an open with no repo rebuilds it (V2).
+in `.aleph/history/`, a git bundle a month holding what the months before it lack (EA12d),
+from which an open with no repo rebuilds it, reading them in order (V2).
 What Aleph last wrote to each file has a copy beside the index (`workspaces/<key>/written/`,
 `LastWritten`), the base a file changed outside Aleph is read against. Never
 put a `.git`, a lock file or a live database in the workspace folder, which syncs
