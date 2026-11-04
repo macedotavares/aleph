@@ -17,9 +17,8 @@ pages in creation order, and a file per node holds each node's own lines.
 merged into main on 2026-10-29 with showoff's conversion (Built, below).
 **EA12b built 2026-10-29** (9aa62ed0, ad4c70fc; Built (EA12b), below),
 its two questions answered the same day as recommended. **EA12c built
-2026-11-04** (aa6030a4, 267ff918, df00714f; Built (EA12c), below), with
-showoff's conversion checked and waiting for Aleph to quit. EA12d is
-ahead.
+2026-11-04** (aa6030a4, 267ff918, df00714f; Built (EA12c), below), and shipped the
+same day with showoff's conversion. EA12d is ahead.
 
 ## Built (EA12a, 2026-10-28 and 29)
 
@@ -284,7 +283,17 @@ the Library, and is filed in the backlog.
   file 340 to 312 lines; 2026 from `cc8739fe…` to its date's id, which
   nothing in the files named. Rows made before keep their `:CREATED:`;
   the trim grows with the rows made from now on, each drawer three lines
-  where it was five.
+  where it was five. Written the same day with Aleph quit, the backup in
+  `~/Documents/Aleph backups/showoff before EA12c 2026-11-04-17-10`.
+- **Found on the way: a launch in another time zone.** The Mac was on
+  Cape Verde time (UTC−1). The new build, started there, wrote 1,406
+  blocks' times an hour or two earlier at its open, left a few as
+  written, and the mix moved 29 of the Library's 309 pages in their files.
+  The files hold wall-clock times with no zone and the index the instant
+  read where it was loaded, so any launch in another zone does this at the
+  first save of each file; the conversion made every file save at once.
+  The files were put back as converted and read again in Cape Verde time,
+  and the bug is filed, critical (Org file & data integrity).
 - **Tests.** `block-id.test.ts`, `drawer-times.test.ts`,
   `library-view.test.ts`, the year's cases in `calendar-today.test.ts`
   and `folder.test.ts`; `row-ids-and-times.test.ts` holds the amended
