@@ -8,7 +8,7 @@
 //   <userData>/workspaces/<key>/org-write/     a save of several files on its way (EA12a)
 //   <userData>/workspaces/<key>/vectors.db     semantic search's vectors, which no rebuild touches
 //   <userData>/workspaces/<key>/history.git    every version of the org files (H1, docs/plans/history.md),
-//                                              copied whole into the folder's `.aleph/history.bundle` (V2)
+//                                              copied into the folder's `.aleph/history/`, a bundle a month (V2, EA12d)
 //   <userData>/workspaces/<key>/capture-draft.json  quick capture's draft until it lands (docs/plans/capture-draft.md)
 //
 // `<key>` is the first 16 hex digits of the SHA-256 of the workspace

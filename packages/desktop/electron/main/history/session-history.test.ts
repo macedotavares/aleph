@@ -19,7 +19,7 @@ import { updateBlock } from '../services/blocks.js'
 import { workspaceKey } from '../workspace-index.js'
 import { createWorkspaceSession, type WorkspaceSession } from '../workspace-session.js'
 import { createGit } from './git.js'
-import { HISTORY_REPO, historyBundlePath } from './workspace-history.js'
+import { HISTORY_REPO, historyBundleDir, historyBundles } from './workspace-history.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
 
@@ -85,14 +85,17 @@ const versions = (dir = folder()) => createGit(GIT, repo(dir)).runSync(['log', '
 /** Home's file at HEAD. */
 const headText = () => createGit(GIT, repo()).runSync(['cat-file', 'blob', 'main:home.org'])
 const main = () => createGit(GIT, repo()).runSync(['rev-parse', 'main']).trim()
-/** The refs in the folder's copy of the history, HEAD left out. */
-const copied = () =>
-  createGit(GIT, repo())
-    .runSync(['bundle', 'list-heads', historyBundlePath(folder())])
+/** The refs in the folder's copy of the history, its one month's bundle, HEAD left out. */
+const copied = () => {
+  const [month, ...more] = historyBundles(historyBundleDir(folder()))
+  expect(more).toEqual([])
+  return createGit(GIT, repo())
+    .runSync(['bundle', 'list-heads', join(historyBundleDir(folder()), month!)])
     .trim()
     .split('\n')
     .filter(line => !line.endsWith(' HEAD'))
-const settled = (s: WorkspaceSession) => s.getCtx()!.history!.settled()
+}
+const settled =(s: WorkspaceSession) => s.getCtx()!.history!.settled()
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 async function until(check: () => boolean, ms = 4000): Promise<void> {
   const end = Date.now() + ms
@@ -285,7 +288,7 @@ describe('the folder’s copy of the history', () => {
     expect(headText()).toContain('Typed before the switch')
     expect(copied()).toEqual([`${main()} refs/heads/main`])
     // The one opened has none until its own close.
-    expect(existsSync(historyBundlePath(other))).toBe(false)
+    expect(existsSync(historyBundleDir(other))).toBe(false)
   })
 
   it('is written every half hour, until the session closes', async () => {
@@ -295,7 +298,7 @@ describe('the folder’s copy of the history', () => {
     updateBlock(s.getCtx()!, NOTE, 'Typed in the first half hour', null)
     await vi.advanceTimersByTimeAsync(29 * 60_000)
     await settled(s)
-    expect(existsSync(historyBundlePath(folder()))).toBe(false)
+    expect(existsSync(historyBundleDir(folder()))).toBe(false)
     await vi.advanceTimersByTimeAsync(60_000)
     await settled(s)
     expect(headText()).toContain('Typed in the first half hour')

@@ -27,8 +27,8 @@
 // docs/plans/efficiency-refactor.md): each of its versions, or the last `N`,
 // grown as the files are, by the same number of copies, with its writer,
 // its time and its message, the blocks and pages it names joined by their
-// copies'. They go into the folder's `.aleph/history.bundle`, which the
-// first open reads in, so History measures at the size with a past as long
+// copies'. They go into one bundle in the folder's `.aleph/history/`, named
+// for this month (EA12d), which the first open reads in, so History measures at the size with a past as long
 // as the source's. Without it the folder has no history.
 // The source is only read.
 
@@ -39,6 +39,7 @@ import { homedir, tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { HOME_FILE, joinFolder, namedByLayout, splitText } from '@aleph/org'
 import { hostTimeZone } from '@aleph/shared'
+import { historyBundleDir, historyBundles, monthBundle } from '../electron/main/history/workspace-history.js'
 import { listOrgFiles, readOrgTexts } from '../electron/main/workspace-folder.js'
 
 const args = process.argv.slice(2)
@@ -226,9 +227,9 @@ function grownMessage(message: string, defined: Set<string>, copies: number): st
 }
 
 async function growHistory(last: number, copies: number): Promise<void> {
-  const bundle = join(from, '.aleph', 'history.bundle')
-  if (!existsSync(bundle)) {
-    console.error(`no history in ${from} (.aleph/history.bundle)`)
+  const bundles = historyBundles(historyBundleDir(from)).map(name => join(historyBundleDir(from), name))
+  if (bundles.length === 0) {
+    console.error(`no history in ${from} (.aleph/history/)`)
     process.exit(1)
   }
   const scratch = mkdtempSync(join(tmpdir(), 'aleph-grow-history-'))
@@ -236,7 +237,8 @@ async function growHistory(last: number, copies: number): Promise<void> {
     const source = join(scratch, 'source.git')
     const grownRepo = join(scratch, 'grown.git')
     git(source, ['init', '--bare', '--quiet'])
-    git(source, ['fetch', '--quiet', '--no-tags', bundle, 'refs/heads/main:refs/heads/main'])
+    // The months in order, each after the one it needs.
+    for (const bundle of bundles) git(source, ['fetch', '--quiet', '--no-tags', bundle, 'refs/heads/main:refs/heads/main'])
     git(grownRepo, ['init', '--bare', '--quiet', '--initial-branch=main'])
     const all = git(source, ['rev-list', '--reverse', 'refs/heads/main']).split('\n').filter(s => s !== '')
     const commits = all.slice(Math.max(0, all.length - last))
@@ -293,9 +295,11 @@ async function growHistory(last: number, copies: number): Promise<void> {
     importer.stdin.end()
     const code = await exited
     if (code !== 0) throw new Error(`git fast-import exited with ${code}`)
-    git(grownRepo, ['bundle', 'create', '--quiet', join(outDir, '.aleph', 'history.bundle'), 'refs/heads/main'])
+    const grownBundle = monthBundle(Date.now(), hostTimeZone())
+    mkdirSync(historyBundleDir(outDir), { recursive: true })
+    git(grownRepo, ['bundle', 'create', '--quiet', join(historyBundleDir(outDir), grownBundle), 'refs/heads/main'])
     console.log(
-      `History: ${commits.length} of ${all.length} versions grown into .aleph/history.bundle` +
+      `History: ${commits.length} of ${all.length} versions grown into .aleph/history/${grownBundle}` +
         (unchanged > 0 ? `, ${unchanged} kept as they were (no Library or year)` : ''),
     )
   } finally {

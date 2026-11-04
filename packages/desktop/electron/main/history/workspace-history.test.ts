@@ -19,7 +19,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createGit } from './git.js'
-import { HISTORY_REPO, historyBundlePath, WorkspaceHistory, type HistoryOptions } from './workspace-history.js'
+import { HISTORY_REPO, historyBundleDir, WorkspaceHistory, type HistoryOptions } from './workspace-history.js'
 import { pruneWorkspaceIndexes, workspaceKey } from '../workspace-index.js'
 import { HOME_BLOCK_ID as HOME, ROOT_BLOCK_ID as ROOT, splitText } from '@aleph/org'
 import { hostTimeZone } from '@aleph/shared'
@@ -228,9 +228,10 @@ describe('surviving the recents', () => {
   })
 })
 
-// The folder's copy of the history (V2, docs/plans/v2-self-contained-workspace.md):
+// The folder's copy of the history (V2, docs/plans/v2-self-contained-workspace.md),
+// a bundle a month since EA12d (docs/plans/ea12-the-folder-of-org-files.md):
 // each history below is a key's repo in app data, and `folder` the workspace
-// folder whose `.aleph/history.bundle` they share.
+// folder whose `.aleph/history/` they share. The clock starts in October.
 describe('the folder’s copy of the history', () => {
   let folder: string
   beforeEach(() => {
@@ -241,16 +242,25 @@ describe('the folder’s copy of the history', () => {
   /** A key's history in app data, carrying the copy in `into`. */
   const carried = (key: string, into = folder): HistoryOptions => {
     mkdirSync(join(root, key), { recursive: true })
-    return { ...opts(join(root, key)), bundle: historyBundlePath(into) }
+    return { ...opts(join(root, key)), bundles: historyBundleDir(into), zone: 'Europe/Lisbon' }
   }
+  /** A month's bundle in `into`. */
+  const bundleOf = (into = folder, month = '2026-10') => join(historyBundleDir(into), `${month}.bundle`)
+  /** The commits a bundle needs the repo to hold: its header's `-` lines. */
+  const needs = (path: string) =>
+    readFileSync(path, 'latin1')
+      .split('\n\n')[0]!
+      .split('\n')
+      .filter(line => line.startsWith('-'))
+      .map(line => line.slice(1, 41))
   const gitOf = (key: string) => createGit(GIT, join(root, key, HISTORY_REPO))
   const mainOf = (key: string) => gitOf(key).runSync(['rev-parse', 'main']).trim()
   const refsOf = (key: string) =>
     gitOf(key).runSync(['for-each-ref', '--format=%(objectname) %(refname)']).trim().split('\n').sort()
-  /** The refs the copy in `into` holds, HEAD left out. */
-  const copied = (into = folder) =>
+  /** The refs October's bundle in `into` holds, HEAD left out. */
+  const copied = (into = folder, month = '2026-10') =>
     gitOf('a')
-      .runSync(['bundle', 'list-heads', historyBundlePath(into)])
+      .runSync(['bundle', 'list-heads', bundleOf(into, month)])
       .trim()
       .split('\n')
       .filter(line => !line.endsWith(' HEAD'))
@@ -267,7 +277,8 @@ describe('the folder’s copy of the history', () => {
     expect(gitOf('a').runSync(['cat-file', 'blob', 'main:home.org'])).toBe(homeOf(V2))
     expect(copied()).toEqual([`${mainOf('a')} refs/heads/main`])
     // No lock and no temporary file, in the folder or in app data.
-    expect(readdirSync(join(folder, '.aleph'))).toEqual(['history.bundle'])
+    expect(readdirSync(join(folder, '.aleph'))).toEqual(['history'])
+    expect(readdirSync(historyBundleDir(folder))).toEqual(['2026-10.bundle'])
     expect(readdirSync(join(root, 'a'))).toEqual([HISTORY_REPO])
   })
 
@@ -295,7 +306,7 @@ describe('the folder’s copy of the history', () => {
     first.record(files(V1), 'aleph')
     await first.settled()
     first.close()
-    const written = statSync(historyBundlePath(folder))
+    const written = statSync(bundleOf())
     const again = WorkspaceHistory.open(carried('a'))!
     expect(again.fromBundle).toBe(false)
     // HEAD's text: no version, and nothing new to copy.
@@ -303,7 +314,7 @@ describe('the folder’s copy of the history', () => {
     again.bundle()
     await again.settled()
     again.close()
-    const now = statSync(historyBundlePath(folder))
+    const now = statSync(bundleOf())
     expect([now.ino, now.mtimeMs]).toEqual([written.ino, written.mtimeMs])
   })
 
@@ -362,16 +373,16 @@ describe('the folder’s copy of the history', () => {
     other.record(files(V2), 'aleph')
     await other.settled()
     other.close()
-    mkdirSync(join(folder, '.aleph'))
-    copyFileSync(historyBundlePath(elsewhere), historyBundlePath(folder))
+    mkdirSync(historyBundleDir(folder), { recursive: true })
+    copyFileSync(bundleOf(elsewhere), bundleOf())
     mine.close()
     expect(copied()).toEqual([`${mainOf('a')} refs/heads/main`, `${mainOf('b')} refs/kept/${mainOf('b')}`].sort())
   })
 
   it('never writes over a copy it could not read in', async () => {
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
-    mkdirSync(join(folder, '.aleph'))
-    const path = historyBundlePath(folder)
+    mkdirSync(historyBundleDir(folder), { recursive: true })
+    const path = bundleOf()
     writeFileSync(path, 'not a bundle\n')
     const h = WorkspaceHistory.open(carried('a'))!
     h.record(files(V1), 'aleph')
@@ -387,7 +398,7 @@ describe('the folder’s copy of the history', () => {
     other.record(files(V2), 'aleph')
     await other.settled()
     other.close()
-    const whole = readFileSync(historyBundlePath(elsewhere))
+    const whole = readFileSync(bundleOf(elsewhere))
     const cut = whole.subarray(0, whole.length - 30)
     writeFileSync(path, cut)
     const fresh = WorkspaceHistory.open(carried('c'))!
@@ -414,5 +425,99 @@ describe('the folder’s copy of the history', () => {
     expect(gitOf('a').runSync(['cat-file', 'blob', 'main:home.org'])).toBe(homeOf(V2))
     expect(copied()).toEqual([`${mainOf('a')} refs/heads/main`])
     expect(readdirSync(join(root, 'a'))).toEqual([HISTORY_REPO])
+  })
+
+  const V3 = V2.replace('*** Rui\n', '*** Rui Costa\n')
+  const NOVEMBER = Date.UTC(2026, 10, 3, 9, 0, 0)
+
+  it('writes a new month’s version into that month’s bundle alone, and a repo rebuilt from them holds every ref', async () => {
+    const h = WorkspaceHistory.open(carried('a'))!
+    h.record(files(V1), 'aleph')
+    h.bundle()
+    await h.settled()
+    const october = statSync(bundleOf())
+    const first = mainOf('a')
+    clock = NOVEMBER
+    h.record(files(V2), 'aleph')
+    await h.settled()
+    h.close()
+    expect(readdirSync(historyBundleDir(folder))).toEqual(['2026-10.bundle', '2026-11.bundle'])
+    const now = statSync(bundleOf())
+    expect([now.ino, now.mtimeMs]).toEqual([october.ino, october.mtimeMs])
+    // November's holds November's version, and needs October's.
+    expect(copied(folder, '2026-11')).toEqual([`${mainOf('a')} refs/heads/main`])
+    expect(needs(bundleOf(folder, '2026-11'))).toEqual([first])
+    // A new Mac reads them in order.
+    const again = WorkspaceHistory.open(carried('b'))!
+    expect(again.fromBundle).toBe(true)
+    expect(refsOf('b')).toEqual(refsOf('a'))
+    const versions = await again.versionsOf('ana')
+    expect(versions).toEqual(await h.versionsOf('ana'))
+    for (const v of versions) expect(await again.textAt(v.commit)).toBe(await h.textAt(v.commit))
+    // It has nothing November's bundle lacks.
+    const november = statSync(bundleOf(folder, '2026-11'))
+    again.close()
+    const after = statSync(bundleOf(folder, '2026-11'))
+    expect([after.ino, after.mtimeMs]).toEqual([november.ino, november.mtimeMs])
+  })
+
+  it('makes no bundle for a month with no version yet', async () => {
+    const h = WorkspaceHistory.open(carried('a'))!
+    h.record(files(V1), 'aleph')
+    await h.settled()
+    h.close()
+    clock = NOVEMBER
+    const again = WorkspaceHistory.open(carried('a'))!
+    // HEAD's text: no version.
+    again.record(files(V1), 'aleph')
+    again.bundle()
+    await again.settled()
+    again.close()
+    expect(readdirSync(historyBundleDir(folder))).toEqual(['2026-10.bundle'])
+  })
+
+  it('writes a bundle the later ones still read after when the clock reads a month back', async () => {
+    const h = WorkspaceHistory.open(carried('a'))!
+    h.record(files(V1), 'aleph')
+    await h.settled()
+    clock = NOVEMBER
+    h.record(files(V2), 'aleph')
+    await h.settled()
+    h.bundle()
+    await h.settled()
+    clock = Date.UTC(2026, 9, 30, 9, 0, 0)
+    h.record(files(V3), 'aleph')
+    await h.settled()
+    h.close()
+    // October's holds every version now; November's still needs October's first.
+    expect(copied()).toEqual([`${mainOf('a')} refs/heads/main`])
+    expect(needs(bundleOf())).toEqual([])
+    WorkspaceHistory.open(carried('c'))!.close()
+    expect(refsOf('c')).toEqual(refsOf('a'))
+  })
+
+  it('leaves out the heads of a month before it could not read, and writes its own month whole', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    // Another Mac's October, cut short on its way into the folder.
+    const elsewhere = join(root, 'Elsewhere')
+    mkdirSync(elsewhere)
+    const other = WorkspaceHistory.open(carried('b', elsewhere))!
+    other.record(files(V1), 'aleph')
+    await other.settled()
+    other.close()
+    const whole = readFileSync(bundleOf(elsewhere))
+    mkdirSync(historyBundleDir(folder), { recursive: true })
+    writeFileSync(bundleOf(), whole.subarray(0, whole.length - 30))
+    clock = NOVEMBER
+    const h = WorkspaceHistory.open(carried('a'))!
+    expect(errors).toHaveBeenCalledWith(expect.stringContaining('2026-10.bundle in the folder’s copy'), expect.anything())
+    h.record(files(V2), 'aleph')
+    await h.settled()
+    h.close()
+    // November's needs nothing, so a new Mac has every version from it.
+    expect(needs(bundleOf(folder, '2026-11'))).toEqual([])
+    WorkspaceHistory.open(carried('c'))!.close()
+    expect(refsOf('c')).toEqual(refsOf('a'))
+    errors.mockRestore()
   })
 })

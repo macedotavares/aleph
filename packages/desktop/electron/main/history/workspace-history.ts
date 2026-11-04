@@ -4,7 +4,7 @@
 // folder carries (V2, docs/plans/v2-self-contained-workspace.md).
 //
 //   <userData>/workspaces/<key>/history.git   bare, one branch, the folder's files per tree
-//   <folder>/.aleph/history.bundle            a git bundle of every ref in it
+//   <folder>/.aleph/history/2026-11.bundle    a git bundle a month: what the months before lack
 //
 // Aleph commits the texts it wrote through git's plumbing (`hash-object`,
 // `mktree`, `commit-tree`, `update-ref`), so git never reads or writes the
@@ -24,18 +24,22 @@
 // History never holds up a save: a failure is logged, and the next commit
 // point tries again.
 //
-// The bundle is how the versions move with the folder: to a new Mac, to a
-// moved folder's new key, into a zip. The open reads it in before anything
-// is committed, and a repo that lacks its versions fetches them: the branch
-// moves forward when the bundle's descends from it, and a line that has
-// diverged is kept under a ref of its own, which every later bundle
-// carries. It is written at close, after the last commit, and on the
+// The bundles are how the versions move with the folder: to a new Mac, to a
+// moved folder's new key, into a zip. The open reads them in, in name order,
+// before anything is committed, and a repo that lacks a bundle's versions
+// fetches them: the branch moves forward when the bundle's descends from
+// it, and a line that has diverged is kept under a ref of its own, which
+// every later bundle carries. A write builds the bundle of the month it
+// runs in alone (EA12d, docs/plans/ea12-the-folder-of-org-files.md; E20):
+// the refs whose tips the months before don't reach, with the commits since
+// their heads, so the bundles before stay as written and iCloud uploads a
+// month of versions. It runs at close, after the last commit, and on the
 // session's timer, built in app data and renamed in, since `git bundle
-// create` takes a lock beside its output. A write is skipped when the refs
-// are the ones last bundled, and while the folder's bundle holds versions
+// create` takes a lock beside its output. A write is skipped when its refs
+// are the month's bundle's already, and while that bundle holds versions
 // the repo couldn't read in: writing over it would lose them.
 
-import { copyFileSync, existsSync, mkdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { auditScope } from '../audit.js'
 import { dirname, join } from 'node:path'
 import {
@@ -70,12 +74,31 @@ const BUILD = { background: 'history-background.bundle', close: 'history-close.b
  */
 const TEXT = { background: 'history-background', close: 'history-close' }
 
-import type { HistoryWriter } from '@aleph/shared'
+import { hostTimeZone, wallTime, type HistoryWriter } from '@aleph/shared'
 export type { HistoryWriter }
 
-/** The workspace folder's copy of its history. */
-export function historyBundlePath(workspaceDir: string): string {
-  return join(workspaceDir, SETTINGS_DIR, 'history.bundle')
+/** The workspace folder's copy of its history: a bundle a month. */
+export function historyBundleDir(workspaceDir: string): string {
+  return join(workspaceDir, SETTINGS_DIR, 'history')
+}
+
+const BUNDLE_NAME = /^\d{4}-\d{2}\.bundle$/u
+
+/** The month bundles in `dir` (`historyBundleDir`), by name, in the order they are read. */
+export function historyBundles(dir: string): string[] {
+  let names: string[]
+  try {
+    names = readdirSync(dir)
+  } catch {
+    return []
+  }
+  return names.filter(name => BUNDLE_NAME.test(name)).sort()
+}
+
+/** The bundle a write at `ms` builds: its month's, in `zone`. */
+export function monthBundle(ms: number, zone: string): string {
+  const { y, m } = wallTime(ms, zone)
+  return `${y}-${String(m).padStart(2, '0')}.bundle`
 }
 
 export interface HistoryOptions {
@@ -86,10 +109,12 @@ export interface HistoryOptions {
   /** This build (`buildStamp`), named in every commit. */
   build: string
   /**
-   * The workspace folder's copy of the history (`historyBundlePath`): read
-   * in at open, written at close and by `bundle()`. None is kept without it.
+   * The workspace folder's copy of the history (`historyBundleDir`): read in
+   * at open, written at close and by `bundle()`. None is kept without it.
    */
-  bundle?: string
+  bundles?: string
+  /** The workspace's home zone, which names a write's month; the Mac's without it. */
+  zone?: string
   now?: () => number
 }
 
@@ -140,12 +165,14 @@ interface Waiting {
   done: boolean
 }
 
-/** The folder's bundle as this session last read it in or wrote it. */
+/** A month's bundle as this session last read it in or wrote it. */
 interface Bundled {
   /** Its refs, a `<commit> <ref>` line each, sorted. */
   refs: string
-  /** Its file's size and time, null when there was none: another Mac's write changes it. */
-  stamp: string | null
+  /** Its file's size and time: another Mac's write changes it. */
+  stamp: string
+  /** Whether the repo holds its versions: a bundle read in or written. */
+  read: boolean
 }
 
 function message(writer: HistoryWriter, build: string, first: boolean, blocks: Set<string>, pages: Set<string>): string {
@@ -196,11 +223,11 @@ export class WorkspaceHistory {
   private pending: Map<string, string | null> | null = null
   private pendingSince: number | null = null
   private closed = false
-  /** The folder's bundle as last read in or written; null until its versions are read in. */
-  private bundled: Bundled | null = null
+  /** The folder's bundles as last read in or written, by name; null until they are read in. */
+  private bundled: Map<string, Bundled> | null = null
   private bundleTimer: NodeJS.Timeout | null = null
   /**
-   * The open moved the branch to the folder's bundle's (a new Mac, a moved
+   * The open moved the branch to a bundle's in the folder (a new Mac, a moved
    * folder, another Mac's versions): the last version was written
    * elsewhere, so a file that differs from it changed outside Aleph.
    */
@@ -215,7 +242,7 @@ export class WorkspaceHistory {
 
   /**
    * Open the workspace's history, made if it is new, with the folder's
-   * bundle read in; null when git can't run.
+   * bundles read in; null when git can't run.
    */
   static open(opts: HistoryOptions): WorkspaceHistory | null {
     const repo = join(opts.dir, HISTORY_REPO)
@@ -231,13 +258,7 @@ export class WorkspaceHistory {
       return null
     }
     const history = new WorkspaceHistory(git, opts)
-    if (opts.bundle !== undefined) {
-      try {
-        history.fromBundle = history.driveSync(history.readBundle(opts.bundle))
-      } catch (err) {
-        console.error('[history] the folder’s copy of the history could not be read in; it is not written over:', err)
-      }
-    }
+    if (opts.bundles !== undefined) history.fromBundle = history.driveSync(history.readBundles(opts.bundles))
     return history
   }
 
@@ -351,27 +372,27 @@ export class WorkspaceHistory {
     if (changes !== null) this.commitSync({ changes }, 'aleph', this.now())
   }
 
-  /** Write the folder's bundle in the background, after the commits asked for so far. */
+  /** Write the month's bundle in the background, after the commits asked for so far. */
   bundle(): void {
-    const path = this.opts.bundle
-    if (this.closed || path === undefined) return
+    const dir = this.opts.bundles
+    if (this.closed || dir === undefined) return
     this.chain = this.chain
-      .then(() => this.drive(this.writeBundle(path, join(this.opts.dir, BUILD.background)), this.upkeepGit))
+      .then(() => this.drive(this.writeBundle(dir, join(this.opts.dir, BUILD.background)), this.upkeepGit))
       .catch(err => {
         if (!this.closed) console.error('[history] the folder’s copy of the history was not written:', err)
       })
   }
 
-  /** Write the folder's bundle every `ms`, in the background, until close. */
+  /** Write the month's bundle every `ms`, in the background, until close. */
   bundleEvery(ms: number): void {
-    if (this.closed || this.opts.bundle === undefined) return
+    if (this.closed || this.opts.bundles === undefined) return
     if (this.bundleTimer !== null) clearInterval(this.bundleTimer)
     this.bundleTimer = setInterval(() => auditScope('history-bundle', () => this.bundle()), ms)
     this.bundleTimer.unref()
   }
 
   /**
-   * Flush, write the folder's bundle, and stop: no more commits, and a
+   * Flush, write the month's bundle, and stop: no more commits, and a
    * repack or a background bundle in progress is stopped.
    */
   close(): void {
@@ -381,9 +402,9 @@ export class WorkspaceHistory {
     this.upkeepGit.stopAll()
     this.flushSync()
     // After the last commit, while the process waits.
-    if (this.opts.bundle !== undefined) {
+    if (this.opts.bundles !== undefined) {
       try {
-        this.driveSync(this.writeBundle(this.opts.bundle, join(this.opts.dir, BUILD.close)))
+        this.driveSync(this.writeBundle(this.opts.bundles, join(this.opts.dir, BUILD.close)))
       } catch (err) {
         console.error('[history] the folder’s copy of the history was not written:', err)
       }
@@ -592,17 +613,42 @@ export class WorkspaceHistory {
   }
 
   /**
-   * Read in the versions the folder's bundle holds and the repo lacks: the
-   * branch moves forward to the bundle's when it descends from it, and a
-   * line that has diverged is kept under a ref of its own. Returns whether
-   * the branch moved.
+   * Read in the folder's bundles, in name order, each one new to this
+   * session or changed since (another Mac's write). One that fails is read
+   * again once one before it comes in, which may hold what it needs; until
+   * one is read, it is never written over. Returns whether the branch moved.
    */
-  private *readBundle(path: string): Generator<GitCall, boolean, string> {
-    const stamp = stampOf(path)
-    if (stamp === null) {
-      this.bundled = { refs: '', stamp: null }
-      return false
+  private *readBundles(dir: string): Generator<GitCall, boolean, string> {
+    const bundled = (this.bundled ??= new Map())
+    const names = historyBundles(dir)
+    for (const name of bundled.keys()) if (!names.includes(name)) bundled.delete(name)
+    let moved = false
+    let readIn = false
+    for (const name of names) {
+      const path = join(dir, name)
+      const stamp = stampOf(path)
+      const was = bundled.get(name)
+      if (stamp === null || (was?.stamp === stamp && (was.read || !readIn))) continue
+      try {
+        const read = yield* this.readBundle(path)
+        bundled.set(name, { refs: read.refs, stamp, read: true })
+        moved ||= read.moved
+        readIn = true
+      } catch (err) {
+        bundled.set(name, { refs: '', stamp, read: false })
+        console.error(`[history] ${name} in the folder’s copy of the history could not be read in; it is not written over:`, err)
+      }
     }
+    return moved
+  }
+
+  /**
+   * Read in the versions a bundle holds and the repo lacks: the branch
+   * moves forward to the bundle's when it descends from it, and a line that
+   * has diverged is kept under a ref of its own. Returns its refs, and
+   * whether the branch moved.
+   */
+  private *readBundle(path: string): Generator<GitCall, { refs: string; moved: boolean }, string> {
     const refs = refLines(yield { args: ['bundle', 'list-heads', path] })
     const heads = refs.map(line => line.split(' ') as [commit: string, ref: string])
     // The branch first, so the other lines are measured against where it lands.
@@ -626,8 +672,7 @@ export class WorkspaceHistory {
       }
       if (moved) console.log('[history] the versions in the folder’s copy of the history came in')
     }
-    this.bundled = { refs: refs.join('\n'), stamp }
-    return moved
+    return { refs: refs.join('\n'), moved }
   }
 
   /** Whether the repo's refs reach every one of `commits`; not when it lacks one. */
@@ -646,31 +691,40 @@ export class WorkspaceHistory {
   }
 
   /**
-   * Write the folder's bundle: built at `build`, in app data, then renamed
-   * in. A bundle another Mac wrote since is read in first; the write is
-   * skipped when the refs are the ones last bundled.
+   * Write the month's bundle: the refs whose tips the bundles named before
+   * it don't reach, with the commits since their heads, built at `build`, in
+   * app data, then renamed in. A bundle another Mac wrote since is read in
+   * first; the write is skipped when its refs are the month's bundle's
+   * already, or when there are none.
    */
-  private *writeBundle(path: string, build: string): Generator<GitCall, void, string> {
-    if (this.bundled === null || stampOf(path) !== this.bundled.stamp) {
-      try {
-        yield* this.readBundle(path)
-      } catch (err) {
-        console.error('[history] the folder’s copy of the history could not be read in; it is not written over:', err)
-        return
-      }
+  private *writeBundle(dir: string, build: string): Generator<GitCall, void, string> {
+    yield* this.readBundles(dir)
+    const bundled = this.bundled!
+    const name = monthBundle(this.now(), this.opts.zone ?? hostTimeZone())
+    const month = bundled.get(name)
+    if (month?.read === false) return
+    // The heads of the months before, those whose versions the repo holds.
+    const before = new Set<string>()
+    for (const [other, b] of bundled) {
+      if (other >= name || !b.read || b.refs === '') continue
+      for (const line of b.refs.split('\n')) before.add(line.slice(0, line.indexOf(' ')))
     }
-    const refs = refLines(yield { args: ['for-each-ref', '--format=%(objectname) %(refname)'] }).join('\n')
-    if (refs === this.bundled?.refs) return
+    const refs = refLines(
+      yield { args: ['for-each-ref', '--format=%(objectname) %(refname)', ...[...before].flatMap(c => ['--no-merged', c])] },
+    ).join('\n')
+    if (refs === '' || refs === month?.refs) return
+    const path = join(dir, name)
     // Left by a write that was stopped before it could let it go.
     rmSync(`${build}.lock`, { force: true })
-    yield { args: ['bundle', 'create', '--quiet', build, '--all'] }
+    yield { args: ['bundle', 'create', '--quiet', build, '--all', ...[...before].map(c => `^${c}`)] }
     try {
       // A background write close overtook leaves close's in place.
       if (!this.closed) moveInto(build, path)
     } finally {
       rmSync(build, { force: true })
     }
-    this.bundled = { refs, stamp: stampOf(path) }
+    const stamp = stampOf(path)
+    if (stamp !== null) bundled.set(name, { refs, stamp, read: true })
   }
 
   /**
@@ -750,12 +804,12 @@ function stampOf(path: string): string | null {
 }
 
 /**
- * Rename `from` over `to`, making `to`'s folder when it is new, though
- * never the workspace folder above it. Across two volumes, a copy beside
- * `to` is renamed over it.
+ * Rename `from` over `to`, making `to`'s folder and `.aleph` above it when
+ * they are new, though never the workspace folder above them. Across two
+ * volumes, a copy beside `to` is renamed over it.
  */
 function moveInto(from: string, to: string): void {
-  if (!existsSync(dirname(to))) mkdirSync(dirname(to))
+  for (const dir of [dirname(dirname(to)), dirname(to)]) if (!existsSync(dir)) mkdirSync(dir)
   try {
     renameSync(from, to)
   } catch (err) {

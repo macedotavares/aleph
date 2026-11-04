@@ -4,7 +4,7 @@
 // block, and holds the file as Aleph left it. A relaunch with nothing new
 // adds no version. And the folder carries a copy (V2,
 // docs/plans/v2-self-contained-workspace.md): a relaunch with fresh app data
-// finds every version in `.aleph/history.bundle`.
+// finds every version in `.aleph/history/`, a bundle a month (EA12d).
 
 import { expect, test } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
@@ -67,10 +67,13 @@ test('a relaunch with fresh app data finds every version in the folder’s copy'
     const versions = git('log', '--format=%H %s', 'main')
     expect(versions.trim().split('\n').length).toBeGreaterThan(1)
     // Written at quit, after the last commit: its branch is the repo's.
-    const bundle = join(ws.dir, '.aleph', 'history.bundle')
-    expect(git('bundle', 'list-heads', bundle)).toContain(`${git('rev-parse', 'main').trim()} refs/heads/main`)
+    // This month's: the versions start here.
+    const bundles = join(ws.dir, '.aleph', 'history')
+    const months = readdirSync(bundles).filter(name => /^\d{4}-\d{2}\.bundle$/.test(name))
+    expect(months).toHaveLength(1)
+    expect(git('bundle', 'list-heads', join(bundles, months[0]!))).toContain(`${git('rev-parse', 'main').trim()} refs/heads/main`)
     // Built in app data and renamed in: no lock and no temporary file in the folder.
-    expect(readdirSync(join(ws.dir, '.aleph')).filter(name => /\.(lock|tmp)$/.test(name))).toEqual([])
+    expect(readdirSync(bundles).filter(name => /\.(lock|tmp)$/.test(name))).toEqual([])
 
     // The index and the repo go with app data; the folder brings the versions back.
     await ws.reopen()

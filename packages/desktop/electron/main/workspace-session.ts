@@ -76,7 +76,7 @@ import { renderTrash, type Carried, type RenderedTrash } from './org-sync/trash-
 import { settleAllLabels } from './services/labels.js'
 import { openActivityLog, type ActivityLog } from './services/activity-log.js'
 import type { PreferenceStore } from './preferences.js'
-import { historyBundlePath, WorkspaceHistory, type HistoryWriter } from './history/workspace-history.js'
+import { historyBundleDir, WorkspaceHistory, type HistoryWriter } from './history/workspace-history.js'
 import { VersionIndexes } from './history/version-indexes.js'
 import { PhoneCaptures } from './phone-captures.js'
 
@@ -302,7 +302,8 @@ export function createWorkspaceSession(
         gitPath,
         dir,
         build,
-        bundle: historyBundlePath(folder),
+        bundles: historyBundleDir(folder),
+        zone,
       })
     }
     const opened = openWorkspaceIndex(dir, folder, {
