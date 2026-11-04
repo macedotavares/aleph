@@ -16,8 +16,10 @@ pages in creation order, and a file per node holds each node's own lines.
 **EA12a shipped 2026-10-29**: built on the branch `ea12a` from 2026-10-28,
 merged into main on 2026-10-29 with showoff's conversion (Built, below).
 **EA12b built 2026-10-29** (9aa62ed0, ad4c70fc; Built (EA12b), below),
-its two questions answered the same day as recommended. EA12c and EA12d
-are ahead.
+its two questions answered the same day as recommended. **EA12c built
+2026-11-04** (aa6030a4, 267ff918, df00714f; Built (EA12c), below), with
+showoff's conversion checked and waiting for Aleph to quit. EA12d is
+ahead.
 
 ## Built (EA12a, 2026-10-28 and 29)
 
@@ -229,6 +231,67 @@ the Library, and is filed in the backlog.
   The full e2e suite on the build of 939dfb64, every save checked against
   a full render: 758 of 760, the two left (the continuous calendar's and
   the section fade's "Today" label) the two that fail on main's build.
+
+## Built (EA12c, 2026-11-04)
+
+- **A new block's id carries its time** (aa6030a4). `@aleph/shared`'s
+  `newBlockId` makes a UUIDv7 holding the millisecond a block is made, and
+  every place that makes a block calls it: the services, the window's
+  instant edits (P4), paste, wrappers, captures, copies, merges, the
+  first run, and a heading the load finds with no `:ID:`, which takes its
+  `:CREATED:` or the load's clock. Placements and value rows keep random
+  ids, since no file holds them. The phone's captures keep the ids the
+  phone makes (Swift's `UUID()`), so a capture writes its `:CREATED:`, as
+  any id that holds no time does; the phone makes UUIDv7s when it makes
+  rows itself (M7).
+- **The drawer trimmed** (267ff918). The writer writes `:CREATED:` only
+  when the id holds no time or another minute, and `:UPDATED:` only when
+  its minute is not the creation's (`timeLines`, `serialize.ts`). A row
+  made in the app and not edited in another minute is `:PROPERTIES:`,
+  `:ID:`, `:END:`. A load reads a missing `:CREATED:` from the id, to the
+  minute as a drawer writes one (`createdOfId`): kept to the millisecond,
+  two pages made in one minute sorted otherwise after a reload than
+  after a load, which the reload's walk found.
+- **A node's file only when it says something** (df00714f). The
+  Calendar, the Library and a year write no times (`isQuietNode`), and
+  their file goes while it holds only its id and title (`quietTop`). The
+  join makes them where no file holds them, a year with its date's id
+  (`yearBlockId`, `00000000-0000-0000-0003-000000002026`); a load dates
+  the Calendar and the Library by the workspace's creation, and a year by
+  its first day. The writer counts them carried with no file
+  (`FilesCarry`), and the reload by file reads a node's file only where
+  the folder holds one, a year with none through its first month.
+- **A year you deleted**, wanted again for a new day, comes back out of
+  the trash, since its id is its date's, and its months stay there, each
+  an entry of its own (`yearBackFromTrash`, `blocks.ts`). Before, a new
+  2027 was made beside the trashed one.
+- **The Library's view** lives in `.aleph/settings.json`, its `library`
+  section in the drawer's words (`"sort": "created desc"`). A load gives
+  the Library Created, newest first; a view you set is written there and
+  to no file (`setBlockView`); every open brings it into the index
+  (`applyLibraryView`), and the rebuild behind the window carries it
+  (`carryLocalState`). A view on the Library's drawer, from a file before,
+  is read by no load.
+- **`LOAD_VERSION` is 6.** The corpus gains a row whose time is its id's
+  and one edited in another minute, and loses `calendar.org`,
+  `library.org` and `calendar/2026.org`.
+- **Showoff's conversion** (a scratchpad script, `convert-ea12c.mts`,
+  never committed): it loads the folder leaving out the three files that
+  say nothing, renders it with the new writer, and checks that a load of
+  the new files builds what a load of the old ones built, the year's id
+  aside, and that a save writes them unchanged. On 2026-11-04: 29 files to
+  26, 42,599 lines to 37,861 (11% fewer), 2.28 to 2.13 MB; the trash
+  file 340 to 312 lines; 2026 from `cc8739fe…` to its date's id, which
+  nothing in the files named. Rows made before keep their `:CREATED:`;
+  the trim grows with the rows made from now on, each drawer three lines
+  where it was five.
+- **Tests.** `block-id.test.ts`, `drawer-times.test.ts`,
+  `library-view.test.ts`, the year's cases in `calendar-today.test.ts`
+  and `folder.test.ts`; `row-ids-and-times.test.ts` holds the amended
+  rule. The writer's walk (`org-writer.test.ts`, seed 0), the reload's
+  (`reload.test.ts`) and the kept index's pass. The desktop unit tests
+  ran in parts under a memory guard, at your word of 2026-11-04 (two
+  workers); the full suite and the e2e suite wait for your go-ahead.
 
 ## The problem
 
