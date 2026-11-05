@@ -10,7 +10,10 @@ import { join } from 'node:path'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { getOrCreateDate, getOrCreateToday, peekToday } from './blocks.js'
-import { yearBlockId } from '@aleph/shared'
+import { dayBlockId, monthBlockId, yearBlockId, zonedInstant } from '@aleph/shared'
+import { renderFolder } from '../org-sync/sync.js'
+import { readIndexZone } from '../org-file-state.js'
+import { createBlock } from './blocks.js'
 import { trashBlock } from './trash.js'
 import type { Ctx } from './context.js'
 
@@ -83,6 +86,60 @@ describe('a year by its date (EA12c)', () => {
       expect(trashed(march.dayId)).toEqual({ root_id: march.monthId })
       expect(trashed(may.monthId)).toBeUndefined()
       expect(peekToday(ctx)).toBeNull()
+    })
+  })
+})
+
+describe('a month and a day by their date (EA13)', () => {
+  it('take their ids from their date, made at its midnight', () => {
+    withCtx(ctx => {
+      const path = getOrCreateDate(ctx, 2027, 3, 14)
+      expect(path.monthId).toBe(monthBlockId(2027, 3))
+      expect(path.dayId).toBe(dayBlockId(2027, 3, 14))
+      const zone = readIndexZone(ctx.db)
+      const times = (id: string) => ctx.db.prepare('SELECT created_at, updated_at FROM blocks WHERE id = ?').get(id)
+      expect(times(path.monthId)).toEqual({ created_at: zonedInstant(2027, 3, 1, 0, 0, zone), updated_at: zonedInstant(2027, 3, 1, 0, 0, zone) })
+      expect(times(path.dayId)).toEqual({ created_at: zonedInstant(2027, 3, 14, 0, 0, zone), updated_at: zonedInstant(2027, 3, 14, 0, 0, zone) })
+    })
+  })
+
+  it('write their id and no times, which their id holds', () => {
+    withCtx(ctx => {
+      const path = getOrCreateDate(ctx, 2027, 3, 14)
+      createBlock(ctx, 'a row', null, path.dayId, 'a0')
+      const month = renderFolder(ctx.db).files.get('calendar/2027-03.org')!
+      expect(month).toContain(`:PROPERTIES:\n:ID: ${path.monthId}\n:END:\n#+title: 2027-03 March\n`)
+      expect(month).toContain(`* 2027-03-14 Sunday\n:PROPERTIES:\n:ID: ${path.dayId}\n:END:\n`)
+    })
+  })
+
+  it("load with their date's id when the file gives them none", () => {
+    const dir = mkdtempSync(join(tmpdir(), 'aleph-today-'))
+    try {
+      const db = openDatabase(dir)
+      try {
+        loadWorkspace(db, `${SOURCE}*** 2027\n**** 2027-03 March\n***** 2027-03-14 Sunday\n****** a row\n`)
+        const ids = db.prepare('SELECT id FROM blocks WHERE content IN (?, ?)').pluck().all('2027-03 March', '2027-03-14 Sunday')
+        expect(ids.sort()).toEqual([dayBlockId(2027, 3, 14), monthBlockId(2027, 3)].sort())
+      } finally {
+        db.close()
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('comes back out of the trash for its date, its rows staying there', () => {
+    withCtx(ctx => {
+      const day = getOrCreateDate(ctx, 2027, 3, 14)
+      const row = createBlock(ctx, 'a row', null, day.dayId, 'a0').block.id
+      trashBlock(ctx, day.dayId)
+      const trashed = (id: string) => ctx.db.prepare('SELECT root_id FROM trash WHERE block_id = ?').get(id) as { root_id: string | null } | undefined
+      expect(trashed(row)).toEqual({ root_id: day.dayId })
+
+      expect(getOrCreateDate(ctx, 2027, 3, 14)).toEqual(day)
+      expect(trashed(day.dayId)).toBeUndefined()
+      expect(trashed(row)).toEqual({ root_id: null })
     })
   })
 })

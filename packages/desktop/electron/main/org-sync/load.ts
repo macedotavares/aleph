@@ -10,7 +10,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
-import { DEFAULT_LIBRARY_SETTINGS, TRAIL_KIND, generateKeyBetween, hostTimeZone, newBlockId, yearBlockId, isTagColorName, readDayHeading, readMonthHeading, readYearHeading, zonedInstant } from '@aleph/shared'
+import { DEFAULT_LIBRARY_SETTINGS, TRAIL_KIND, generateKeyBetween, hostTimeZone, newBlockId, yearBlockId, monthBlockId, dayBlockId, isTagColorName, readDayHeading, readMonthHeading, readYearHeading, zonedInstant } from '@aleph/shared'
 import { ANCHOR_LABELS, seedIfNeeded } from '../db/seed.js'
 import { statement } from '../db/statements.js'
 import { recordIndexZone } from '../org-file-state.js'
@@ -622,6 +622,22 @@ export function readTree(blocks: readonly OrgBlock[], definitionIdOf: ReadonlyMa
     }
     return calendarDate.get(blockId) ?? null
   }
+  /** A calendar heading's id from its date, as `findOrCreateCalendarChild` makes it; null for any other heading. */
+  const datedId = (parentId: string | null, content: string): string | null => {
+    if (parentId === DAYS_BLOCK_ID) {
+      const y = readYearHeading(content)
+      return y === null ? null : yearBlockId(y)
+    }
+    if (parentId !== null && calendarYears.has(parentId)) {
+      const month = readMonthHeading(content)
+      return month === null ? null : monthBlockId(month.y, month.m)
+    }
+    if (parentId !== null && calendarMonths.has(parentId)) {
+      const day = readDayHeading(content)
+      return day === null ? null : dayBlockId(day.y, day.m, day.d)
+    }
+    return null
+  }
   const dateAboveStack = (): number | null => {
     for (let i = parentStack.length - 1; i >= 0; i--) {
       const date = calendarDate.get(parentStack[i]![1])
@@ -700,10 +716,10 @@ export function readTree(blocks: readonly OrgBlock[], definitionIdOf: ReadonlyMa
     // next save writes, holding its `:CREATED:`, or the load's clock, which
     // dates it where nothing else does (EA12c).
     const minted = block.id === null || seenIds.has(block.id)
-    // A year takes its date's id, which no file need keep (EA12c).
-    const year = minted && parentId === DAYS_BLOCK_ID ? readYearHeading(block.content) : null
-    const blockId =
-      year !== null && !seenIds.has(yearBlockId(year)) ? yearBlockId(year) : minted ? newBlockId(block.createdAt ?? now) : block.id!
+    // A year takes its date's id, which no file need keep (EA12c), and a
+    // month and a day theirs, as Aleph makes them (EA13).
+    const dated = minted ? datedId(parentId, block.content) : null
+    const blockId = dated !== null && !seenIds.has(dated) ? dated : minted ? newBlockId(block.createdAt ?? now) : block.id!
     seenIds.add(blockId)
     const ownDate = calendarDateOf(blockId, parentId, block.content)
 

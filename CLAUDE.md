@@ -372,7 +372,10 @@ format contract.
    an import, a copy keeping its date), and `:UPDATED:` only when its minute
    is not the creation's. A load reads a missing `:CREATED:` from the id, to
    the minute, and a missing `:UPDATED:` as the creation. A year of the
-   Calendar takes its id from its date (`yearBlockId`). The drawer then
+   Calendar takes its id from its date (`yearBlockId`), and since EA13 a
+   month and a day theirs (`monthBlockId`, `dayBlockId`), so two devices
+   that make a day apart make one; their id holds their date's midnight in
+   the home zone, as a UUIDv7 holds its time. The drawer then
    carries whatever else the block has, in a
    fixed key order: `:ALIASES:` (its other names, in org-roam's quoting,
    `docs/plans/other-names.md`), `:KIND:`, `:QUERY:`, `:FROM:` and `:TO:`

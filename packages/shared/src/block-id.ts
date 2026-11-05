@@ -7,7 +7,10 @@
 //
 // A year of the Calendar has no file of its own, so its id comes from its date,
 // the same at every load on every Mac: the Calendar's `3` in its fourth group,
-// the year in its last.
+// the year in its last. A month's and a day's come from theirs too (EA13,
+// docs/plans/ea13-devices-in-sync.md, §2), so a day two devices make before
+// they meet is one day: the year, month and day in the last group, the day
+// `00` for a month.
 
 const hex = (b: number): string => b.toString(16).padStart(2, '0')
 
@@ -45,4 +48,33 @@ const YEAR_ID = /^00000000-0000-0000-0003-0{8}(\d{4})$/u
 export function yearOfId(id: string): number | null {
   const m = YEAR_ID.exec(id)
   return m === null ? null : Number(m[1])
+}
+
+const two = (n: number) => String(n).padStart(2, '0')
+
+/** A month's id in the Calendar, from its date. */
+export function monthBlockId(y: number, m: number): string {
+  return `00000000-0000-0000-0003-0000${String(y).padStart(4, '0')}${two(m)}00`
+}
+
+/** A day's id in the Calendar, from its date. */
+export function dayBlockId(y: number, m: number, d: number): string {
+  return `00000000-0000-0000-0003-0000${String(y).padStart(4, '0')}${two(m)}${two(d)}`
+}
+
+const DATE_ID = /^00000000-0000-0000-0003-0000(\d{4})(\d{2})(\d{2})$/u
+
+/**
+ * The date a month's or a day's id names, `d` null for a month; null for any
+ * other id. A year's id names none: `yearOfId` reads it.
+ */
+export function dateOfId(id: string): { y: number; m: number; d: number | null } | null {
+  const match = DATE_ID.exec(id)
+  if (match === null) return null
+  const m = Number(match[2])
+  const d = Number(match[3])
+  const y = Number(match[1])
+  // A year's id reads as year 0, which no calendar holds.
+  if (y < 1 || m < 1 || m > 12 || d > 31) return null
+  return { y, m, d: d === 0 ? null : d }
 }

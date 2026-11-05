@@ -18,7 +18,7 @@
 // keeps an `OwnLinesCache` across saves runs the same walk and renders only
 // the placements it dropped, so the two can't disagree on a byte.
 
-import { CODE_KIND, QUOTE_KIND, codeTitle, formatOrgLink, readMonthHeading, readYearHeading, timeOfId } from '@aleph/shared'
+import { CODE_KIND, QUOTE_KIND, codeTitle, dateOfId, formatOrgLink, readMonthHeading, readYearHeading, timeOfId, zonedInstant } from '@aleph/shared'
 import { formatAliases } from './aliases.js'
 import { ANCHOR_FILE, HOME_FILE, isQuietNode, libraryFile, monthFile, ownLinesAsTop, quietTop, yearFile } from './folder.js'
 import { flattenOrgLabel } from './links.js'
@@ -106,7 +106,10 @@ function renderLinkLine(blockId: string, parentId: string, data: SerializeData):
  */
 function timeLines(id: string, createdAt: number, updatedAt: number, zone: string): string {
   const minute = (ms: number) => Math.floor(ms / 60_000)
-  const idTime = timeOfId(id)
+  // A month's or a day's id holds its date, which a load reads as its
+  // midnight in the home zone (EA13).
+  const date = dateOfId(id)
+  const idTime = timeOfId(id) ?? (date === null ? null : zonedInstant(date.y, date.m, date.d ?? 1, 0, 0, zone))
   const lines = idTime !== null && minute(idTime) === minute(createdAt) ? '' : `:CREATED: ${formatOrgTimestamp(createdAt, zone)}\n`
   return minute(updatedAt) === minute(createdAt) ? lines : `${lines}:UPDATED: ${formatOrgTimestamp(updatedAt, zone)}\n`
 }

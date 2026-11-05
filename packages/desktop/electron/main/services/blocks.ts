@@ -58,7 +58,7 @@ import {
   indexToKey,
   normalizeNote,
 } from '@aleph/org'
-import { ANCHOR_BLOCK_IDS, newBlockId, yearBlockId, CODE_KIND, QUOTE_KIND, TRAIL_KIND, WordMatch, canonicalTagName, matchesWords, rankByWords, searchWords, startsWithWords, typedWords, wordMatchOf, type Typed, dayHeading, formatOrgLink, formatRepeater, liveVariablesFor, monthHeading, optionsApply, parseOrgDate, readDayHeading, readYearHeading, repeaterOf, type SystemVariableId, zonedInstant } from '@aleph/shared'
+import { ANCHOR_BLOCK_IDS, newBlockId, yearBlockId, monthBlockId, dayBlockId, CODE_KIND, QUOTE_KIND, TRAIL_KIND, WordMatch, canonicalTagName, matchesWords, rankByWords, searchWords, startsWithWords, typedWords, wordMatchOf, type Typed, dayHeading, formatOrgLink, formatRepeater, liveVariablesFor, monthHeading, optionsApply, parseOrgDate, readDayHeading, readMonthHeading, readYearHeading, repeaterOf, type SystemVariableId, zonedInstant } from '@aleph/shared'
 import { notCode } from './code-blocks.js'
 import { deferLabels, keepRelabelReceipt, relabelRename, takeDeferredLabels } from './labels.js'
 import { copyTrailQuestion } from './trail-question.js'
@@ -3759,13 +3759,16 @@ function findOrCreateCalendarChild(
   if (existing !== null) {
     return { id: existing, made: false }
   }
-  // Create new: a year by its date (EA12c), since no file keeps its id.
-  const year = depth === 1 ? readYearHeading(heading) : null
-  const blockId = year !== null ? yearBlockId(year) : newBlockId(now)
-  if (year !== null && yearBackFromTrash(db, blockId)) return { id: blockId, made: true }
-  // A year's times say nothing, and a load gives it its first day (EA12c),
-  // in the home zone.
-  const at = year !== null ? zonedInstant(year, 1, 1, 0, 0, readIndexZone(db)) : now
+  // Create new, by its date: a year since no file keeps its id (EA12c), a
+  // month and a day so two devices that make one apart make the same (EA13).
+  const dated = calendarIdOf(depth, heading)
+  if (dated !== null && blockBackFromTrash(db, dated.id)) return { id: dated.id, made: true }
+  // One with its date's id kept elsewhere (a day moved out of its month, or
+  // renamed in Emacs) leaves the id to it.
+  const blockId = dated !== null && !blockExists(db, dated.id) ? dated.id : newBlockId(now)
+  // Its times say nothing: a load gives it its first moment, in the home
+  // zone, which its id holds (EA12c, EA13).
+  const at = blockId === dated?.id ? zonedInstant(dated.y, dated.m, dated.d, 0, 0, readIndexZone(db)) : now
   db.prepare(
     'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)',
   ).run(blockId, heading, at, at)
@@ -3778,20 +3781,39 @@ function findOrCreateCalendarChild(
   return { id: blockId, made: true }
 }
 
+/** A calendar heading's id from its date, with the date's first day; null for one that names none. */
+function calendarIdOf(depth: number, heading: string): { id: string; y: number; m: number; d: number } | null {
+  if (depth === 1) {
+    const y = readYearHeading(heading)
+    return y === null ? null : { id: yearBlockId(y), y, m: 1, d: 1 }
+  }
+  if (depth === 2) {
+    const month = readMonthHeading(heading)
+    return month === null ? null : { id: monthBlockId(month.y, month.m), y: month.y, m: month.m, d: 1 }
+  }
+  const day = readDayHeading(heading)
+  return day === null ? null : { id: dayBlockId(day.y, day.m, day.d), ...day }
+}
+
+function blockExists(db: Database, id: string): boolean {
+  return db.prepare('SELECT 1 FROM blocks WHERE id = ?').get(id) !== undefined
+}
+
 /**
- * A year you deleted, wanted again: its id is its date's, so the year comes
- * out of the trash, and its months stay there, each an entry of its own. A
- * new day in 2027 brings back none of the days you deleted with 2027.
+ * A year, month or day you deleted, wanted again: its id is its date's, so
+ * it comes out of the trash, and what was under it stays there, each an
+ * entry of its own. A new day in 2027 brings back none of the days you
+ * deleted with 2027, and today's page none of the rows you deleted with it.
  */
-function yearBackFromTrash(db: Database, yearId: string): boolean {
-  const trashedAt = db.prepare('SELECT trashed_at FROM trash WHERE block_id = ? AND root_id IS NULL').pluck().get(yearId) as
+function blockBackFromTrash(db: Database, id: string): boolean {
+  const trashedAt = db.prepare('SELECT trashed_at FROM trash WHERE block_id = ? AND root_id IS NULL').pluck().get(id) as
     | number
     | undefined
   if (trashedAt === undefined) return false
   db.prepare(
     'INSERT OR REPLACE INTO trash (block_id, trashed_at) SELECT block_id, ? FROM placements WHERE parent_id = ?',
-  ).run(trashedAt, yearId)
-  db.prepare('DELETE FROM trash WHERE block_id = ?').run(yearId)
+  ).run(trashedAt, id)
+  db.prepare('DELETE FROM trash WHERE block_id = ?').run(id)
   settleTrashHeld(db)
   return true
 }

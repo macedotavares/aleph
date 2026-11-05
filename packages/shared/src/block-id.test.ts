@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { newBlockId, timeOfId, yearBlockId, yearOfId } from './block-id.js'
+import { dateOfId, dayBlockId, monthBlockId, newBlockId, timeOfId, yearBlockId, yearOfId } from './block-id.js'
 
 describe('block ids (EA12c)', () => {
   it('makes a UUIDv7 holding the time it is given', () => {
@@ -27,5 +27,18 @@ describe('block ids (EA12c)', () => {
     expect(yearOfId(yearBlockId(2026))).toBe(2026)
     expect(yearOfId(yearBlockId(1999))).toBe(1999)
     expect(yearOfId('00000000-0000-0000-0000-000000000003')).toBeNull()
+  })
+
+  it('names a month and a day by their date, and reads them back (EA13)', () => {
+    expect(monthBlockId(2026, 11)).toBe('00000000-0000-0000-0003-000020261100')
+    expect(dayBlockId(2026, 11, 5)).toBe('00000000-0000-0000-0003-000020261105')
+    expect(dateOfId(monthBlockId(2026, 11))).toEqual({ y: 2026, m: 11, d: null })
+    expect(dateOfId(dayBlockId(2026, 1, 31))).toEqual({ y: 2026, m: 1, d: 31 })
+    // A year's id is no month's or day's, and theirs no year's.
+    expect(dateOfId(yearBlockId(2026))).toBeNull()
+    expect(yearOfId(monthBlockId(2026, 11))).toBeNull()
+    expect(yearOfId(dayBlockId(2026, 11, 5))).toBeNull()
+    expect(timeOfId(dayBlockId(2026, 11, 5))).toBeNull()
+    expect(dateOfId('00000000-0000-0000-0000-000000000003')).toBeNull()
   })
 })
