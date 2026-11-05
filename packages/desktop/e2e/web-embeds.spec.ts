@@ -5,8 +5,10 @@
 // card; the answer is kept and listed in Settings › Previews. A local server
 // stands in for the web.
 
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
+import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith } from './workspace.js'
 
@@ -166,6 +168,42 @@ ${drawer('md300000-0000-4000-a000-000000000001')}`
 
     await expect(page.locator('.web-embed-ask')).toHaveCount(0)
     await expect(page.locator('.web-embed-card .web-embed-card-title')).toHaveText('A Field Guide to Moss')
+  } finally {
+    await ws.close()
+  }
+})
+
+test('under a task row, a web embed and a figure start where its text starts, as its note does', async () => {
+  // They started under the task's box, 22px short of its text (filed
+  // 2026-10-29, beside the fix for a task's note).
+  const source = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** TODO ${origin}/moss
+${drawer('md300000-0000-4000-a000-000000000011')}*** TODO see the pic [[file:assets/pic.png][pic.png]]
+${drawer('md300000-0000-4000-a000-000000000012')}*** see the pic again [[file:assets/pic.png][pic.png]]
+${drawer('md300000-0000-4000-a000-000000000013')}`
+  const ws = await launchWith(source)
+  try {
+    const { page } = ws
+    mkdirSync(join(ws.dir, 'assets'), { recursive: true })
+    writeFileSync(join(ws.dir, 'assets', 'pic.png'), PNG)
+    await page.reload()
+    await page.waitForSelector('.sidebar-item-label', { timeout: 30_000 })
+    await gotoSection(page, 'Home')
+    const rowWith = (inner: string) => page.locator('.outline-item-row[data-row-key]', { has: page.locator(inner) }).first()
+    const left = async (selector: string, row: ReturnType<typeof rowWith>) => (await row.locator(selector).first().boundingBox())!.x
+
+    await expect(page.locator('.web-embed-ask')).toHaveCount(1)
+    const linkRow = rowWith('.web-embed')
+    await expect(linkRow.locator('.task-checkbox')).toHaveCount(1)
+    expect(Math.abs((await left('.web-embed', linkRow)) - (await left('.block-editor-input', linkRow)))).toBeLessThan(0.5)
+
+    for (const title of ['see the pic', 'see the pic again']) {
+      const row = page.locator('.outline-item-row[data-row-key]', { has: page.locator('.block-editor-input', { hasText: new RegExp(`^${title} `) }) }).first()
+      await row.locator('.file-chip').click()
+      await expect(row.locator('.attachment-image')).toHaveCount(1)
+      expect(Math.abs((await left('.attachment-image', row)) - (await left('.block-editor-input', row))), title).toBeLessThan(0.5)
+    }
   } finally {
     await ws.close()
   }

@@ -415,12 +415,23 @@ body.outliner-dnd-active * {
   display: inline-block;
 }
 
-/* A block's note (O6): its own line under the row's text, in the text column
-   (20px toggle + 4px gap), smaller and subdued. A textarea dressed as text;
-   its height follows its lines (BlockNote). docs/design-system.md, "Note
-   text". */
+/* Where a row's text starts: past the 20px toggle and its 4px gap, and on a
+   task row past the box too, its 2px margin, its 14px and the 6px after it
+   (`.task-checkbox`). What stands under the text starts there: its note, its
+   figures and a web embed. Your Inbox, 2026-10-27. */
+.outline-item-row {
+  --text-inset: 24px;
+}
+
+.outline-item-row.has-task {
+  --text-inset: calc(24px + 2px + 14px + 6px);
+}
+
+/* A block's note (O6): its own line under the row's text, in the text column,
+   smaller and subdued. A textarea dressed as text; its height follows its
+   lines (BlockNote). docs/design-system.md, "Note text". */
 .block-note {
-  --note-inset: 24px;
+  --note-inset: var(--text-inset, 24px);
   flex: 0 0 calc(100% - var(--note-inset));
   margin: 0 0 var(--space-1) var(--note-inset);
   box-sizing: border-box;
@@ -451,13 +462,6 @@ body.outliner-dnd-active * {
 .block-note--row {
   margin-bottom: -1px;
   padding-bottom: calc(var(--space-1) + 1px);
-}
-
-/* A task's note starts where its text does, past the box: the box's 2px
-   margin, its 14px and the 6px after it (`.task-checkbox`). Your Inbox,
-   2026-10-27. */
-.outline-item-row.has-task > .block-note--row {
-  --note-inset: calc(24px + 2px + 14px + 6px);
 }
 
 /* The guide under a row with its children open starts at the bullet's line,
@@ -2279,8 +2283,9 @@ span.file-chip-thumb {
   /* The row is a wrapping flex line (bullet, content, extras); the figures
      take a full line below the text, indented to it, the way the note
      does. */
-  flex: 0 0 calc(100% - 24px);
-  margin-left: 24px;
+  --note-inset: var(--text-inset, 24px);
+  flex: 0 0 calc(100% - var(--note-inset));
+  margin-left: var(--note-inset);
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -6379,8 +6384,8 @@ button.day-heading-label:hover {
    text is one web link, a full line indented to the text, as the figures
    are. The question comes first; then a player, or a card. */
 .web-embed {
-  flex: 0 0 calc(100% - 24px);
-  margin-left: 24px;
+  flex: 0 0 calc(100% - var(--text-inset, 24px));
+  margin-left: var(--text-inset, 24px);
   padding: var(--space-2) 0;
 }
 
