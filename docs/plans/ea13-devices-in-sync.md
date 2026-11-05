@@ -81,11 +81,23 @@ files stay what Emacs reads.
     (today's rule, `services/labels.ts`: the label is the node's main name
     or one of its other names) is kept as `[[id:X]]`. Each device writes the
     label from the node's current name into its index and its files, so a
-    rename is one write. A label of your own is kept as written.
+    rename is one write. A label of your own is kept as written. A label
+    that is one of the node's other names is kept as written too, since
+    `[[id:X]]` would come back as the main name; an edit of that name
+    writes the rows that show it, which is rare. A value's label and a
+    trail's ends follow the same rule, and a block's tags, a binding's tag
+    and a template copy's tag are kept by the tag's id, so a tag's rename
+    is one write too.
+  - **A rename edits only the renamed node** (question 9). Relabelling the
+    rows that show its name leaves their edit time, so the document has
+    nothing to send for them.
   - **Calendar ids from their dates.** A month's and a day's id come from
     its date, as a year's does, so a day two devices make apart is one day.
     Showoff's months and days are converted once, their ids and the links to
-    them, by a scratchpad script (the rule for dev-stage files).
+    them, by a scratchpad script (the rule for dev-stage files). Like a
+    year, a month and a day with such an id are quiet: the file writes their
+    `:ID:` and no times, and a load dates them at their midnight in the home
+    zone (Claude's call, 2026-11-05).
   - **The workspace's settings, graph positions and image widths** (§9).
 - Each device keeps its buckets in app data, in a database of their own
   (`workspaces/<key>/document.db`, a row a bucket: its snapshot and the
@@ -287,7 +299,8 @@ Four parts, each its own run of commits, in this order:
 ## Decide first
 
 All eight answered 2026-11-04, each as recommended, and question 8 with no
-second Mac.
+second Mac. Question 9, found in EA13a's reading of the code, answered
+2026-11-05 as recommended.
 
 ### 1. How your devices reach each other
 
@@ -465,6 +478,27 @@ Mac over the iCloud folder, each with its own app data, and the measure's
 iPhone app (`packages/mobile/CRDTMeasure/Host`) writes a file beside them.
 The Devices group and the role's handover are checked with the two
 sessions.
+
+### 9. A rename and the rows that show the name
+
+Found 2026-11-05, reading the code EA13a touches. Today a rename stamps
+every row that shows the name with a new edit time: the bullet's tooltip
+("Edited 5 Nov, 14:03"), a field set to Last edited, and the `:UPDATED:`
+line in the files. A case: renaming Marta to "Marta Pereira" marks the 22
+rows that link her as edited now, and renaming #bug the 250 rows tagged
+with it.
+
+- **The renamed node alone is edited** (recommended). The 22 rows show the
+  new name and keep their own edit times; their text changes in the files
+  and their `:UPDATED:` lines stay. A rename is one change between devices
+  however many rows show the name. "Edited" already means the row's own
+  text and fields (`lib/block-times.ts`).
+- **Every row that shows the name is stamped**, as today. A rename is one
+  change a row (251 for #bug), and at a million blocks a tag on 50,000
+  rows reaches nearly every bucket: 4 to 16 s of document work after the
+  gesture, on every device.
+
+**Your answer, 2026-11-05: the renamed node alone.**
 
 ## What it changes elsewhere
 
