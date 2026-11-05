@@ -1,4 +1,4 @@
-import { useCallback, useContext, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useContext, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { TaskState } from '@aleph/shared'
 import { useHistoryInView, useHistoryMark } from '../contexts/HistoryContext.js'
 import type { MouseEvent, ReactNode, Ref } from 'react'
@@ -11,6 +11,9 @@ import { DataVersionContext, useRowTravel } from '../contexts/DataVersion.js'
 import { SPRING, tween } from '../lib/motion.js'
 import { leaveAsSpace } from '../lib/row-leave.js'
 import { CollapsibleBody } from './CollapsibleBody.js'
+
+/** A travel's progress, of motion's 1000, past which its row reads as landed: the thread to it comes back. */
+const LANDED = 990
 
 interface BlockRowShellProps {
   // 28px ellipsis/actions column. Pass `null` to render an empty column for
@@ -198,6 +201,22 @@ export function BlockRowShell({
     if (typeof itemRef === 'function') itemRef(el)
     else if (itemRef) (itemRef as { current: HTMLDivElement | null }).current = el
   }, [itemRef])
+  // The thread to the active row (D90) ends where the row's layout puts it,
+  // which a travel's transform doesn't move, so the thread to a row on its
+  // way is hidden (`styles/outliner.css`). It comes back once the row is a
+  // hundredth of its way from its place (`data-landed`), before the
+  // spring's tail; the mark goes at each edit's commit, the frame before a
+  // next travel's first.
+  useLayoutEffect(() => {
+    element.current?.removeAttribute('data-landed')
+  }, [travel])
+  const layoutTransition = useMemo(() => ({
+    ...SPRING.row,
+    onUpdate: (progress: number) => {
+      const el = element.current
+      if (progress >= LANDED && el !== null && !el.hasAttribute('data-landed')) el.setAttribute('data-landed', '')
+    },
+  }), [])
   // The row as of the last commit, and the placement it showed. A layout
   // effect's cleanup runs while React removes the row, before its element
   // leaves the document.
@@ -287,7 +306,7 @@ export function BlockRowShell({
       {...(arriving ? { initial: { opacity: 0 }, animate: { opacity: 1 } } : {})}
       // Travel springs (motion rule 5): a held Tab or Cmd+Shift+↓ flows from
       // one move into the next. An arrival fades on the tokens.
-      transition={{ layout: SPRING.row, opacity: tween() }}
+      transition={{ layout: layoutTransition, opacity: tween() }}
     >
       {above}
       <div

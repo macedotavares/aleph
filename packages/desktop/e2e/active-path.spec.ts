@@ -86,3 +86,60 @@ test('the thread runs from each ancestor down to the active row, and goes with f
     await ws.close()
   }
 })
+
+// A row's travel (a Tab, a move) is a transform the thread's anchor doesn't
+// follow: the thread to it ended where the row would land, through its
+// bullet on its way (your Inbox, 2026-10-28, "Show year in dates" indented
+// under Inbox). It waits for the row to land, then fades in.
+const TRAVEL = `* Root
+${d('00000000-0000-0000-0000-000000000001')}** Home
+${d('00000000-0000-0000-0000-000000000008')}*** Inbox
+${d(id(11))}**** An older row
+${d(id(12))}**** Another
+${d(id(13))}*** Show year in dates
+${d(id(14))}*** After it
+${d(id(15))}`
+
+for (const keys of [['Tab'], ['Tab', 'Tab']]) {
+  test(`the thread to a row on its way waits for it to land: ${keys.join(', ')}`, async () => {
+    const ws = await launchWith(TRAVEL)
+    try {
+      const { page } = ws
+      await gotoSection(page, 'Home')
+      await editor(page, 'Show year in dates').click()
+      await page.waitForTimeout(300)
+      // Each frame: the thread's last part, and how far the row is drawn
+      // from where the layout puts it, where the thread ends.
+      const sampling = page.evaluate(() => new Promise<{ opacity: number; off: number }[]>((resolve) => {
+        const out: { opacity: number; off: number }[] = []
+        const start = performance.now()
+        const step = () => {
+          const row = [...document.querySelectorAll('.outline-item')].find((el) =>
+            el.querySelector(':scope > .outline-item-row .block-editor-input')?.textContent?.startsWith('Show year'))
+          const list = row?.parentElement?.closest('.outline-item-children')
+          if (row !== undefined && list !== null && list !== undefined) {
+            let shift = 0
+            for (let el: Element | null = row; el !== null; el = el.parentElement) {
+              const t = getComputedStyle(el).transform
+              if (t !== 'none') shift += new DOMMatrixReadOnly(t).m42
+            }
+            out.push({ opacity: parseFloat(getComputedStyle(list, '::after').opacity), off: Math.abs(shift) })
+          }
+          if (performance.now() - start < 700) requestAnimationFrame(step)
+          else resolve(out)
+        }
+        requestAnimationFrame(step)
+      }))
+      for (const key of keys) {
+        await page.keyboard.press(key)
+        await page.waitForTimeout(50)
+      }
+      const frames = await sampling
+      expect(frames.some((f) => f.off > 20)).toBe(true)
+      expect(frames.filter((f) => f.opacity > 0.05 && f.off > 1)).toEqual([])
+      expect(frames.at(-1)).toEqual({ opacity: 1, off: 0 })
+    } finally {
+      await ws.close()
+    }
+  })
+}

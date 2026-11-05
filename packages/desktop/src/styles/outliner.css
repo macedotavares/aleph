@@ -576,6 +576,7 @@ body.outliner-dnd-active * {
   border-bottom: 1px solid var(--accent);
   border-bottom-left-radius: 8px;
   pointer-events: none;
+  transition: opacity var(--motion-quick) var(--ease-out);
 }
 
 /* From the ancestor's own bullet down to its children, past its text and
@@ -590,6 +591,19 @@ body.outliner-dnd-active * {
   bottom: -1px;
   background: var(--accent);
   pointer-events: none;
+  transition: opacity var(--motion-quick) var(--ease-out);
+}
+
+/* While the row on the path travels (a Tab, a move, a row above it come or
+   gone), motion moves it by a transform the anchor doesn't follow, so the
+   thread would end where the row lands, through its bullet still on its way
+   (your Inbox, 2026-10-28). Its last part, from its parent's bullet, goes
+   from the travel's first frame, and fades back in over `quick` once the
+   row has landed (`BlockRowShell`'s `data-landed`). */
+.outline-item-children:has(> .outline-item:not(.block-properties-item):focus-within[style*='translate']:not([data-landed]))::after,
+.outline-item:has(> .outline-item-children > .outline-item:not(.block-properties-item):focus-within[style*='translate']:not([data-landed])) > .outline-item-row::after {
+  opacity: 0;
+  transition: none;
 }
 
 /* Where the property table and the removed-field tray above it start, one
