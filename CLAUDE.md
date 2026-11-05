@@ -288,6 +288,18 @@ The write path is (`docs/plans/org-sync-refactor.md`):
   after each write of a walk and to a seed of the saved files after each of
   the writer's cases: a table, column or rule the files gain that the document
   must keep joins the reader, and the write that changes it the triggers.
+  Another device's writes come in by its log (EA13b): the session takes what
+  each log gained at its poll and as `.aleph/devices/` changes, writes the
+  index from the records (`document/applier.ts`), then the repairs a merge
+  leaves (`document/repairs.ts`), and on the computer that writes the files
+  the upkeep a merge needs (`document/merge-upkeep.ts`). One computer writes
+  the files and does the chores, the one in use (`document/role.ts`, each
+  computer's part in its `device.json`). Another saves into its log alone,
+  holds back the files its render reads otherwise (`org_files_ahead`), and
+  takes a file a writer named as written. Anything that writes the folder's
+  shared files asks `role.writing` first. `devices.test.ts` holds two devices
+  alike after each crossing of a walk, and `writer-role.test.ts` holds the role
+  with two sessions, cut off from each other too.
   At launch (`docs/plans/p1-index-outlives-launch.md`), a folder whose every file has its
   recorded size and time opens the kept index with no load and no file read (a file whose
   size or time moved is read, and is no change while its blob is the recorded one); one

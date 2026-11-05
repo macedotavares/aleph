@@ -179,6 +179,26 @@ export class WriterRole {
     return false
   }
 
+  /**
+   * The tenures of the other computers that wrote the files while this one
+   * did: cut off from it, or opened within the sync's delay (§6). None while
+   * it doesn't write. Their files are read again first.
+   */
+  alongside(): Tenure[] {
+    const mine = this.mine.writes
+    if (mine === null || !holds(this.mine)) return []
+    this.read()
+    const out: Tenure[] = []
+    for (const o of this.others.values()) if (o.writes !== null && (o.writes.yielded === null || o.writes.yielded > mine.since)) out.push(o.writes)
+    return out
+  }
+
+  /** Whether a computer named a file with `blob`, under any path: a sync service's copy of a version a log holds. */
+  namedBlob(blob: string): boolean {
+    for (const s of [this.mine, ...this.others.values()]) if (s.writes !== null && Object.values(s.writes.files).includes(blob)) return true
+    return false
+  }
+
   /** Whether another fresh computer holds the role now, as the files say: the open leaves an edit outside Aleph to it. */
   anotherWrites(): boolean {
     this.read()
@@ -235,7 +255,9 @@ export class WriterRole {
         console.log(`[role] ${this.name} gives the files to another computer, used since`)
         break
       case 'drop':
-        this.mine.writes = null
+        // Its tenure ends now, its files still named: what it wrote while
+        // the other wrote too is read there as its writes (§6).
+        this.mine.writes = { ...this.mine.writes!, yielded: now, heard: this.hooks.heard() }
         this.hooks.left()
         console.log(`[role] another computer writes the files now; ${this.name} stops`)
         break

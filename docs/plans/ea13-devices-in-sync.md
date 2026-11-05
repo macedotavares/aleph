@@ -350,7 +350,7 @@ For EA13b:
   hold the document to the index, and a seed to it only up to that step
   (`document.test.ts`, `SEED_STOPS`).
 
-### EA13b, as built (begun 2026-11-05)
+### EA13b, as built (2026-11-05)
 
 **Another device's writes into the index** (§5). Each take reads what the
 other devices' logs gained since the last (`heard` in `document.db`: a
@@ -632,6 +632,42 @@ and each fails without the upkeep. It holds that a copy removed on one
 computer stays removed. Its first walk has the taking computer write the
 files, so the upkeep finds nothing to do after ordinary gestures: over four
 walks of 1,000 steps it wrote nothing back.
+
+**Two computers cut off from each other** (§6, a Mac cut off from the
+network). A computer whose network goes keeps writing the files, and the
+other, hearing nothing from it for 2 minutes, takes the role and writes them
+too. Once they hear each other again, the later to take the role keeps it,
+as for two that opened at once. Where both wrote one file, the sync keeps
+one version and may put the other beside it (iCloud's `home 2.org`).
+
+- **A computer that drops the role keeps its files named**, its tenure
+  ended at the drop. It named nothing after a drop before, so the writer
+  read its files as edits made outside Aleph, by heading from the writer's
+  own last write, which took out the writer's own edits of the same hours.
+- **The writer reads a file named by a computer that wrote alongside it**
+  (a tenure still running after its own began) as that computer's write, as
+  it reads a late file of the one it took the role from: recorded as
+  written, and written again from its index, which takes the other's edits
+  by its log.
+- **A writer reads the devices' files before it reads a file as an edit
+  made outside Aleph**, so one that has lost the role finds out first.
+- **The writer takes away a sync's copy of a version a computer named**,
+  into the system's Trash, and nobody is told of it. It is found by its
+  text, a version a computer named under any path, and so by no sync
+  service's way of naming copies. A copy no computer named stays, told as
+  any file the layout leaves out.
+
+The case left: the order the sync brings things in. A file another computer
+wrote that arrives before the `device.json` naming it is read as an edit
+made outside Aleph, with the loss above. The test brings both together.
+EA13d's live check watches the order iCloud keeps, with the iPhone app
+writing beside two sessions. No computer meets the case before a second one
+shares the workspace.
+
+`writer-role.test.ts` cuts two copies of the folder apart with a stand-in
+sync service, and joins them again, keeping each computer's file in turn.
+Before the fix, the first lost the second computer's edit, and the second
+kept the sync's copy.
 
 ## Tests
 

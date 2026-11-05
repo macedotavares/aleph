@@ -165,9 +165,14 @@ describe('two computers over one folder', () => {
     // The writer sleeps: it says nothing for two minutes.
     pass(ROLE_STALE_MS, b)
     expect(b.role.writing).toBe(true)
+    // Or it was cut off, and wrote a file the other never saw.
+    a.role.wrote(new Map([['calendar/2026-11.org', 'blob-cut-off']]))
     a.role.tick()
     expect(a.role.writing).toBe(false)
     expect(a.log.at(-1)).toBe('left')
+    // It keeps that file named, and the writer reads its tenure as one beside its own.
+    expect(b.role.alongside().map(t => t.files)).toEqual([{ 'calendar/2026-11.org': 'blob-cut-off' }])
+    expect(b.role.namedBlob('blob-cut-off')).toBe(true)
   })
 
   it('gives the role up at its close, to the computer left open', () => {

@@ -327,6 +327,7 @@ function bootstrap(): void {
     startRebuild,
     tellWindowsLeftOut,
     startSnapshots,
+    file => void shell.trashItem(file).catch(err => console.error('[org] a sync copy could not go to the Trash:', err)),
   )
   session = current
 

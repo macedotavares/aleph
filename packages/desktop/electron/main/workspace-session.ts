@@ -75,6 +75,7 @@ import {
   writeOrgFiles,
   type FolderChanges,
   type FolderTexts,
+  type OrgFileStamp,
 } from './workspace-folder.js'
 import { workspaceIndexDir, workspaceKey } from './workspace-index.js'
 import { WorkspaceCopies, recordFile } from './workspace-files.js'
@@ -264,6 +265,8 @@ export function createWorkspaceSession(
   onLeftOut: LeftOutListener = () => false,
   /** The snapshot's thread; without it the main process builds the snapshot (tests). */
   startSnapshots?: StartSnapshots,
+  /** Takes away a sync service's copy of a version the logs hold (EA13b): the app puts it in the system's Trash. */
+  removeCopy: (file: string) => void = file => rmSync(file, { force: true }),
 ): WorkspaceSession {
   let status: WorkspaceStatus = { path: null, dir: null, status: 'not_configured' }
   let current: OpenWorkspace | null = null
@@ -359,6 +362,38 @@ export function createWorkspaceSession(
     const role = new WriterRole(new DocumentFolder(folder, identity.id), identity.name, roleHooks)
     /** Another computer writes the files as this one opens: the open writes none of them. */
     const anotherWrites = role.anotherWrites()
+    /** Each file the layout leaves out, by its size and time when read: its blob, null for none. */
+    const leftOutBlobs = new Map<string, OrgFileStamp & { blob: string | null }>()
+    /**
+     * The files of `listing` the layout leaves out, but for a sync service's
+     * copies (EA13b, §6): a file whose text is a version a computer named,
+     * made where two computers' writes met while cut off from each other.
+     * The logs hold its edits. The writer takes it away; nobody is told.
+     */
+    const leftOutBut = (listing: ReadonlyMap<string, OrgFileStamp>): string[] => {
+      const out: string[] = []
+      for (const [path, stamp] of listing) {
+        if (namedByLayout(path)) continue
+        let known = leftOutBlobs.get(path)
+        if (known === undefined || known.size !== stamp.size || known.mtimeMs !== stamp.mtimeMs) {
+          let blob: string | null = null
+          try {
+            blob = blobId(readFileSync(join(folder, path), 'utf8'))
+          } catch {
+            // Gone since the listing.
+          }
+          known = { ...stamp, blob }
+          leftOutBlobs.set(path, known)
+        }
+        if (known.blob === null || !role.namedBlob(known.blob)) out.push(path)
+        else if (role.writing) {
+          removeCopy(join(folder, path))
+          leftOutBlobs.delete(path)
+          console.log(`[org] ${path}, a sync copy of a version the devices' logs hold, taken away`)
+        }
+      }
+      return out
+    }
     // Every version of the file, in a repo beside the index (H1,
     // docs/plans/history.md), with the copy the folder carries read in
     // before the file as found is committed: a moved folder, or a new Mac,
@@ -402,7 +437,7 @@ export function createWorkspaceSession(
     // and this is how a launch on the user's machine says which path it took.
     console.log(`[startup] ${folder}: index ${opened.path} in ${opened.ms} ms`)
     if (opened.leftOut.length > 0) console.log(`[startup] left out of the load, which the layout doesn't name: ${opened.leftOut.join(', ')}`)
-    noticeLeftOut(opened.leftOut)
+    if (opened.leftOut.length > 0) noticeLeftOut(leftOutBut(listOrgFiles(folder)))
     try {
       writeFileSync(
         join(dir, 'last-open.json'),
@@ -885,17 +920,22 @@ export function createWorkspaceSession(
       if (stopped || !db.open) return 'unchanged'
       const changed = outside(listing)
       if (changed.size === 0) return 'unchanged'
-      // Another computer writes the files (EA13b, §6): what it named is
-      // recorded as written, and an edit made outside Aleph left to it.
+      // The devices' files first: a writer that another computer's file
+      // says has lost the role finds out before it reads a file (EA13b, §6).
+      role.tick()
+      // Another computer writes the files: what it named is recorded as
+      // written, and an edit made outside Aleph left to it.
       if (!role.writing) {
         takeNamed(changed, (path, blob) => role.named(path, blob), hash => role.namedTrash(hash))
         return 'unchanged'
       }
       // A file the last writer named that arrived after this computer took
-      // the role is its write: recorded, and written again from the index.
-      if (predecessor !== null) {
-        const from = predecessor
-        const late = takeNamed(changed, (path, blob) => namedIn(from, path, blob), hash => hash === from.trash)
+      // the role is its write, and so is one named by a computer that wrote
+      // the files alongside this one, cut off from it: recorded, and written
+      // again from the index, which takes its edits by its log.
+      const writers = [...(predecessor === null ? [] : [predecessor]), ...role.alongside()]
+      if (writers.length > 0) {
+        const late = takeNamed(changed, (path, blob) => writers.some(t => namedIn(t, path, blob)), hash => writers.some(t => t.trash === hash))
         if (late.length > 0) {
           for (const path of late) changed.delete(path)
           writer.touch(late)
@@ -1371,7 +1411,7 @@ export function createWorkspaceSession(
         if (watchTimer !== null || stopped || !db.open) return
         const records = readOrgFileRecords(db)
         const found = listOrgFiles(folder)
-        noticeLeftOut(found.keys())
+        noticeLeftOut(leftOutBut(found))
         const listing = [...found].filter(([path]) => namedByLayout(path))
         const moved = listing.length !== records.size || listing.some(([path, stamp]) => records.get(path)?.size !== stamp.size || records.get(path)?.mtimeMs !== stamp.mtimeMs)
         if (moved) watchSoon(0)
@@ -1394,7 +1434,7 @@ export function createWorkspaceSession(
         if (current?.ctx.db !== db || stopped) return
         try {
           const listing = listOrgFiles(folder)
-          noticeLeftOut(listing.keys())
+          noticeLeftOut(leftOutBut(listing))
           const result = reloadFromFile(waited >= WATCH_WAITS, listing)
           if (result === 'wait' || (result === 'missing' && waited < WATCH_WAITS)) watchSoon(waited + 1)
         } catch (err) {

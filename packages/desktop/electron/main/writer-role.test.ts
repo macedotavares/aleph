@@ -4,12 +4,14 @@
 // and the other's edits reach them through its log; the role follows your
 // gesture; an edit made outside Aleph is read once, by the writer, and
 // reaches the other as operations; a computer that closes leaves the role to
-// the one still open.
+// the one still open. Two computers cut off from each other each write the
+// files, and once the network is back both one's edits and the other's stand.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
+import { ROLE_STALE_MS } from './document/role.js'
 import { asWindow } from './ipc/graph-changed.js'
 import { writeFolderText } from './org-sync/test-support.js'
 import { updateBlock } from './services/blocks.js'
@@ -144,4 +146,164 @@ describe('which computer writes the files', () => {
     updateBlock(ctxOf(b), OTHER, 'Written once the first closed', null)
     await until(() => file().includes('Written once the first closed'))
   }, 60_000)
+})
+
+/**
+ * A sync service between two copies of the folder, as iCloud is between two
+ * computers: each copy's changes reach the other, until the network is cut.
+ * Joined again, a file both copies changed keeps the version of copy `wins`
+ * and puts the other beside it, `home 2.org`.
+ */
+class Sync {
+  up = true
+  /** Each file as both copies last held it. */
+  private base = new Map<string, Buffer>()
+  private timer: ReturnType<typeof setInterval> | null = null
+
+  constructor(
+    private readonly dirs: readonly [string, string],
+    private readonly wins: 0 | 1,
+  ) {}
+
+  start(): void {
+    this.timer = setInterval(() => {
+      if (this.up) this.step()
+    }, 100)
+  }
+
+  stop(): void {
+    if (this.timer !== null) clearInterval(this.timer)
+  }
+
+  /** `data` at `path` in copy `side`, as the service brought it there. */
+  arrive(side: 0 | 1, path: string, data: Buffer): void {
+    this.put(side, path, data)
+    this.base.set(path, data)
+  }
+
+  step(): void {
+    const a = files(this.dirs[0])
+    const b = files(this.dirs[1])
+    for (const path of new Set([...a.keys(), ...b.keys()])) {
+      const x = a.get(path)
+      const y = b.get(path)
+      const o = this.base.get(path)
+      if (same(x, y)) {
+        if (x === undefined) this.base.delete(path)
+        else this.base.set(path, x)
+        continue
+      }
+      const xMoved = !same(x, o)
+      const yMoved = !same(y, o)
+      if (xMoved && !yMoved) this.both(path, x)
+      else if (yMoved && !xMoved) this.both(path, y)
+      else if (x === undefined || y === undefined) this.both(path, x ?? y)
+      else {
+        const [kept, set] = this.wins === 0 ? [x, y] : [y, x]
+        this.both(path, kept)
+        this.both(path.replace(/(\.[^./]+)$/, ' 2$1'), set)
+      }
+    }
+  }
+
+  private both(path: string, data: Buffer | undefined): void {
+    this.put(0, path, data)
+    this.put(1, path, data)
+    if (data === undefined) this.base.delete(path)
+    else this.base.set(path, data)
+  }
+
+  private put(side: 0 | 1, path: string, data: Buffer | undefined): void {
+    const target = join(this.dirs[side], path)
+    if (data === undefined) {
+      rmSync(target, { force: true })
+      return
+    }
+    if (existsSync(target) && readFileSync(target).equals(data)) return
+    // Through a rename, as a sync service lands a file.
+    const staged = join(root, `sync-${side}`)
+    writeFileSync(staged, data)
+    mkdirSync(dirname(target), { recursive: true })
+    renameSync(staged, target)
+  }
+}
+
+const same = (x: Buffer | undefined, y: Buffer | undefined) => (x === undefined ? y === undefined : y !== undefined && x.equals(y))
+
+/** Every file under `dir`, by its path in it. */
+function files(dir: string, under = ''): Map<string, Buffer> {
+  const out = new Map<string, Buffer>()
+  for (const e of readdirSync(join(dir, under), { withFileTypes: true })) {
+    const path = under === '' ? e.name : `${under}/${e.name}`
+    if (e.isDirectory()) for (const [p, data] of files(dir, path)) out.set(p, data)
+    else if (e.isFile()) {
+      try {
+        out.set(path, readFileSync(join(dir, path)))
+      } catch {
+        // Gone since the listing.
+      }
+    }
+  }
+  return out
+}
+
+describe('two computers cut off from each other', () => {
+  let sync: Sync | null = null
+  afterEach(() => sync?.stop())
+
+  for (const wins of [0, 1] as const) {
+    it(`keeps the edits both made once the network is back, the sync keeping the ${wins === 0 ? 'first' : 'second'}’s file`, async () => {
+      const dirs = [join(root, 'copy-a'), join(root, 'copy-b')] as const
+      for (const d of dirs) mkdirSync(d, { recursive: true })
+      writeFolderText(dirs[0], ORG)
+      sync = new Sync(dirs, wins)
+      sync.step()
+      const at = async (name: string, dir: string) => {
+        const s = createWorkspaceSession(join(root, `app-${name}`), 'build-1')
+        s.open({ path: join(dir, 'home.org'), dir, status: 'ready' })
+        open.push(s)
+        await sleep(250)
+        return s
+      }
+      const homeIn = (i: 0 | 1) => readFileSync(join(dirs[i], 'home.org'), 'utf8')
+      const a = await at('a', dirs[0])
+      const [first] = readdirSync(join(dirs[0], '.aleph', 'devices'))
+      // The second starts from the folder as the first left it.
+      sync.step()
+      sync.start()
+      const b = await at('b', dirs[1])
+      typeOn(a, NOTE, 'Typed on the first')
+      await until(() => a.writesFiles() && !b.writesFiles())
+      await until(() => homeIn(1).includes('Typed on the first') && contentOf(b, NOTE) === 'Typed on the first')
+
+      // The network goes. Two minutes on, the second hears nothing from the
+      // first, as from a computer asleep, and takes the role; the first,
+      // hearing nothing either, keeps it.
+      sync.up = false
+      const device = join('.aleph', 'devices', first!, 'device.json')
+      const quiet = JSON.parse(readFileSync(join(dirs[1], device), 'utf8')) as { seen: number }
+      sync.arrive(1, device, Buffer.from(JSON.stringify({ ...quiet, seen: Date.now() - ROLE_STALE_MS - 5000 })))
+      await until(() => b.writesFiles())
+      expect(a.writesFiles()).toBe(true)
+      typeOn(a, NOTE, 'Typed on the first, cut off')
+      typeOn(b, OTHER, 'Typed on the second, cut off')
+      await until(() => homeIn(0).includes('Typed on the first, cut off') && homeIn(1).includes('Typed on the second, cut off'))
+
+      // Back: the sync keeps one computer's file, the other's beside it.
+      sync.up = true
+      const both = (text: string) => text.includes('Typed on the first, cut off') && text.includes('Typed on the second, cut off')
+      await until(() => both(homeIn(0)) && both(homeIn(1)), 30_000)
+      await until(() => contentOf(a, OTHER) === 'Typed on the second, cut off' && contentOf(b, NOTE) === 'Typed on the first, cut off')
+      // The later to take the role keeps it, and takes the sync's copy away.
+      await until(() => b.writesFiles() && !a.writesFiles())
+      await until(() => !existsSync(join(dirs[0], 'home 2.org')) && !existsSync(join(dirs[1], 'home 2.org')))
+      // And nothing undoes either edit after.
+      await sleep(2000)
+      for (const s of [a, b]) {
+        expect(contentOf(s, NOTE)).toBe('Typed on the first, cut off')
+        expect(contentOf(s, OTHER)).toBe('Typed on the second, cut off')
+      }
+      expect(both(homeIn(0)) && both(homeIn(1))).toBe(true)
+    }, 90_000)
+  }
 })
