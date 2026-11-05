@@ -18,7 +18,9 @@
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import type { DocumentEntry } from '@aleph/shared'
+import { bucketOf, type DocumentEntry } from '@aleph/shared'
+import { updateBlock } from '../services/blocks.js'
+import { copyNote, keepTextCopy } from '../services/text-copy.js'
 import { SETTINGS } from './reader.js'
 import { Applier, DocumentSide, noNames, type Applied, type DocumentNames } from './applier.js'
 import { deviceIdentity, newPeer, type DeviceIdentity } from './device.js'
@@ -47,6 +49,9 @@ const BASE_PAST_BYTES = 10 * 1024 * 1024
 
 /** A device's own logs the base holds go once they're this old. */
 const LOGS_KEPT_MS = 90 * 24 * 3600 * 1000
+
+/** The rows a take changed the text of that the document remembers, for a copy the window asks for. */
+const TEXTS_TAKEN = 256
 
 /** Loops a take breaks at most, one a pass: two rows each put under the other is one. */
 const LOOPS_A_TAKE = 16
@@ -108,6 +113,10 @@ export class WorkspaceDocument {
   private upkept: { at: number; day: string } | null = null
   /** The past days whose logs are folded. */
   private readonly folded = new Set<string>()
+  /** The device whose log brought each peer's operations, as the takes read them. */
+  private readonly peers = new Map<Loro.PeerID, string>()
+  /** The rows whose text a take changed lately: the peer whose edit it was, and when that was made. */
+  private readonly textsTaken = new Map<string, { peer: Loro.PeerID; at: number }>()
 
   constructor(
     private db: Database,
@@ -296,7 +305,7 @@ export class WorkspaceDocument {
    */
   take(): Applied | null {
     if (this.closed || this.seeding !== null || !this.db.open) return null
-    const byBucket = new Map<number, Uint8Array[]>()
+    const byBucket = new Map<number, Array<{ device: string; bytes: Uint8Array }>>()
     const heard: Array<[device: string, log: LogFile, h: Heard]> = []
     for (const device of this.folder.others()) {
       for (const log of this.folder.logs(device)) {
@@ -313,8 +322,9 @@ export class WorkspaceDocument {
         }
         for (const [b, bytes] of got.records) {
           const list = byBucket.get(b)
-          if (list === undefined) byBucket.set(b, [bytes])
-          else list.push(bytes)
+          if (list === undefined) byBucket.set(b, [{ device, bytes }])
+          else list.push({ device, bytes })
+          this.hear(device, bytes)
         }
         heard.push([device, log, { size: log.size, mtime: log.mtime, offset: got.end, folded: got.folded ? 1 : 0 }])
       }
@@ -327,16 +337,22 @@ export class WorkspaceDocument {
     this.flush()
     const names = noNames()
     for (const parent of this.waiting) names.lists.add(parent)
-    for (const [b, updates] of byBucket) {
+    const imported = new Map<number, Map<Loro.PeerID, Loro.CounterSpan>>()
+    for (const [b, records] of byBucket) {
+      const updates = records.map(r => r.bytes)
       const doc = this.store.doc(b)
       const before = doc.frontiers()
       const status = doc.importBatch(updates)
       const after = doc.frontiers()
       if (doc.cmpFrontiers(before, after) !== 0) nameChanges(doc, before, after, names)
       if (status.success.size > 0 || (status.pending?.size ?? 0) > 0) this.store.keepTaken(b, updates)
+      imported.set(b, status.success)
     }
+    // Read before the index takes the merge, which writes over them.
+    const lost = this.lostTexts(names, imported)
     const applied = this.applier.apply(names, this.now())
     this.repair(names, applied)
+    this.keepLost(lost, applied)
     this.waiting = new Set(applied.waiting)
     for (const [device, log, h] of heard) this.store.setHeard(device, log.day, h)
     this.store.trim()
@@ -363,6 +379,128 @@ export class WorkspaceDocument {
       if (!take(broken)) break
       take(this.repairs.places(broken.lists, broken.inserted))
     }
+  }
+
+  /**
+   * The rows whose text this device set and the import wrote over unseen
+   * (§5): another device's edit that didn't know this one's, which Loro's
+   * merge kept. Each with this device's text as the index holds it, when
+   * each was made, and the device whose edit the merge kept. An edit another
+   * device had seen is forgotten: there is nothing more to tell of it.
+   */
+  private lostTexts(names: DocumentNames, imported: ReadonlyMap<number, ReadonlyMap<Loro.PeerID, Loro.CounterSpan>>): LostText[] {
+    const out: LostText[] = []
+    const side = new DocumentSide(this.store)
+    const content = this.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck()
+    this.reader.begin()
+    for (const id of names.records) {
+      const now = side.record(id)
+      const was = this.reader.block(id)
+      if (now === null || was === null || now.own['text'] === was.own['text']) continue
+      const b = bucketOf(id, this.store.n)
+      this.noteTextTaken(id, b, Number(now.own['updated'] ?? this.now()))
+      const own = this.store.ownText(id)
+      if (own === undefined) continue
+      const doc = this.store.doc(b)
+      const blocks = doc.getMap('blocks')
+      const m = blocks.get(id) as Loro.LoroMap | undefined
+      blocks.free()
+      if (m === undefined) continue
+      const winner = m.getLastEditor('text')
+      const cid = m.id
+      m.free()
+      const span = winner === undefined ? undefined : imported.get(b)?.get(winner)
+      if (winner === undefined || span === undefined) continue
+      // The change that set the text, and what it had seen.
+      let seen: Loro.OpId[] | null = null
+      for (const change of doc.exportJsonInIdSpan({ peer: winner, counter: span.start, length: span.end - span.start })) {
+        if (!change.ops.some(op => op.container === cid && 'key' in op.content && op.content.key === 'text')) continue
+        const [counter] = change.id.split('@')
+        seen = change.deps.map(d => {
+          const [c, p] = d.split('@')
+          return { peer: p as Loro.PeerID, counter: Number(c) }
+        })
+        if (Number(counter) > 0) seen.push({ peer: winner, counter: Number(counter) - 1 })
+      }
+      if (seen === null) continue
+      const order = doc.cmpFrontiers([{ peer: own.peer, counter: own.counter }], seen)
+      if (order === -1 || order === 0) {
+        this.store.forgetOwnText(id)
+        continue
+      }
+      out.push({
+        id,
+        mine: content.get(id) as string,
+        mineAt: Number(was.own['updated'] ?? own.at),
+        by: this.deviceName(winner),
+        theirsAt: Number(now.own['updated'] ?? this.now()),
+      })
+    }
+    return out
+  }
+
+  /** The peers whose operations a record of `device`'s log holds: that device's. */
+  private hear(device: string, bytes: Uint8Array): void {
+    const meta = loro.decodeImportBlobMeta(bytes, false)
+    for (const peer of meta.partialEndVersionVector.toJSON().keys()) this.peers.set(peer, device)
+    meta.partialStartVersionVector.free()
+    meta.partialEndVersionVector.free()
+  }
+
+  /** The name of the device whose log brought `peer`'s operations. */
+  private deviceName(peer: Loro.PeerID): string {
+    const device = this.peers.get(peer)
+    return (device === undefined ? null : this.folder.readDevice(device)?.name) ?? 'another device'
+  }
+
+  /** A row whose text a take changed: who made the edit, and when, for a copy the window may ask for. */
+  private noteTextTaken(id: string, b: number, at: number): void {
+    const doc = this.store.doc(b)
+    const blocks = doc.getMap('blocks')
+    const m = blocks.get(id) as Loro.LoroMap | undefined
+    blocks.free()
+    const peer = m?.getLastEditor('text')
+    m?.free()
+    if (peer === undefined) return
+    this.textsTaken.delete(id)
+    this.textsTaken.set(id, { peer, at })
+    if (this.textsTaken.size > TEXTS_TAKEN) this.textsTaken.delete(this.textsTaken.keys().next().value!)
+  }
+
+  /** The device whose take last changed `id`'s text, and when that edit was made; null when none did lately. */
+  textFrom(id: string): { by: string; at: number } | null {
+    const t = this.textsTaken.get(id)
+    return t === undefined ? null : { by: this.deviceName(t.peer), at: t.at }
+  }
+
+  /**
+   * Each lost text settled once the index holds the merge: the row keeps the
+   * later of the two edits, by when each was made to the minute, and the
+   * other goes beside it as a copy. Loro's merge keeps the edit it orders
+   * last, close to a coin's toss for two edits made apart, so when this
+   * device's edit is the later it writes it again over the merge, an edit
+   * the other device then takes as seen. Either way this device alone writes
+   * the copy: the other found nothing written over.
+   */
+  private keepLost(lost: readonly LostText[], applied: Applied): void {
+    if (lost.length === 0) return
+    const ctx = { db: this.db, requestOrgSync: () => {} }
+    const content = this.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck()
+    this.db.transaction(() => {
+      for (const t of lost) {
+        let copy: string | null
+        if (t.mineAt > t.theirsAt) {
+          const theirs = content.get(t.id) as string
+          updateBlock(ctx, t.id, t.mine, null)
+          copy = keepTextCopy(ctx, t.id, theirs, copyNote(t.by, t.theirsAt, this.identity.name))
+          applied.blocks.push(t.id)
+        } else {
+          copy = keepTextCopy(ctx, t.id, t.mine, copyNote(this.identity.name, t.mineAt, t.by))
+        }
+        if (copy !== null) applied.blocks.push(copy)
+        this.store.forgetOwnText(t.id)
+      }
+    })()
   }
 
   // --- a day's log, folded --------------------------------------------------------
@@ -422,6 +560,7 @@ export class WorkspaceDocument {
     }
     const old = this.folder.logFile(this.now() - LOGS_KEPT_MS, this.opts.zone).day
     for (const l of logs) if (l.day <= held && l.day < old) this.folder.removeLog(l.path)
+    this.store.forgetOwnTextsBefore(this.now() - LOGS_KEPT_MS)
   }
 
   private startBase(): void {
@@ -476,6 +615,17 @@ export class WorkspaceDocument {
     this.triggers.uninstall()
     this.store.close()
   }
+}
+
+/** A row's text this device set that another device's edit wrote over unseen. */
+interface LostText {
+  id: string
+  /** This device's text, as the index held it, and when it was set, to the minute. */
+  mine: string
+  mineAt: number
+  /** The name of the device whose edit the merge kept, and when that was made, to the minute. */
+  by: string
+  theirsAt: number
 }
 
 /** The tables whose rows the document keeps by their owner. */

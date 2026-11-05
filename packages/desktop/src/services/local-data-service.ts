@@ -71,7 +71,7 @@ import type {
   DateRepeatChange,
 } from '@aleph/shared'
 import * as ipc from '../lib/ipc.js'
-import { RELOADED_TEXT_EVENT, serializeEditorDOM, setEditorContent } from '../lib/editor-dom.js'
+import { RELOADED_TEXT_EVENT, serializeEditorDOM, setEditorContent, type ReloadedText } from '../lib/editor-dom.js'
 import { GRAPH_CHANGED_TOPIC, GRAPH_SETTLED_TOPIC, bridgeHear, bridgeNotify } from './data-version-bridge.js'
 import { announceTagAdded } from './tag-added-signal.js'
 
@@ -103,6 +103,12 @@ export interface LocalDataService {
   updateBlock(id: string, content: string, blockType: string | null, opts?: { labelsLater?: boolean; keepLabels?: boolean }): Promise<Block>
   /** The edit of `id`'s text ended: the labels its typing deferred follow. Returns what changed. */
   settleLabels(id: string): Promise<RelabelReceipt | null>
+  /**
+   * Another device's text for a row, kept beside it as a copy: it came while
+   * the row was being typed in, and the typing stands (EA13b,
+   * docs/plans/ea13-devices-in-sync.md, §5).
+   */
+  keepDeviceText(id: string, text: string): Promise<string | null>
   /** What the last write of `id`'s text relabelled, taken once (docs/plans/clones-pills-links.md). */
   takeRelabelReceipt(id: string): Promise<RelabelReceipt | null>
   /** Put back what a rename's relabel changed. */
@@ -658,6 +664,7 @@ class ElectronLocalDataService implements LocalDataService {
   clipPassage(hostId: string, passage: string, place: string, path: string) { return ipc.clipPassage(hostId, passage, place, path) }
   listClippings(path: string, hostId: string | null) { return ipc.listClippings(path, hostId) }
   settleLabels(id: string) { return ipc.settleLabels(id) }
+  keepDeviceText(id: string, text: string) { return ipc.keepDeviceText(id, text) }
   takeRelabelReceipt(id: string) { return ipc.takeRelabelReceipt(id) }
   restoreLabels(receipt: RelabelReceipt) { return ipc.restoreLabels(receipt) }
   mayHaveOtherNames(id: string) { return ipc.mayHaveOtherNames(id) }
@@ -719,21 +726,23 @@ const GRAPH_SETTLED_MS = 1000
 
 /**
  * A row's editor owns its text once painted, so when its block changed
- * outside this window (another window's write, W1; a reload, LR1) the rows
- * not being typed in take their block's text from the index again: those of
- * `blocks`, or every row for a reload. No input event goes out, so nothing
- * is written back.
+ * outside this window (another window's write, W1; a reload, LR1; another
+ * device's, EA13b) the rows not being typed in take their block's text from
+ * the index again: those of `blocks`, or every row for a reload. No input
+ * event goes out, so nothing is written back.
  */
-async function repaintEditorsFromIndex(changed: ReadonlySet<string>, every = false): Promise<void> {
+async function repaintEditorsFromIndex(changed: ReadonlySet<string>, every = false, outside: 'file' | 'device' | null = every ? 'file' : null): Promise<void> {
   const active = document.activeElement
   const all = [...document.querySelectorAll<HTMLElement>('.block-editor-input[data-block-id]:not([data-pill-widget])')]
-  // The editor being typed in, its block changed outside Aleph (a reload,
-  // LR1): its hook takes the new text, or keeps typing not yet saved.
+  // The editor being typed in, its block changed outside this Mac's windows
+  // (a reload, LR1; another device, EA13b): its hook takes the new text, or
+  // keeps typing not yet saved.
   const focused = all.find(el => el === active || el.contains(active))
-  if (every && focused !== undefined && changed.has(focused.dataset['blockId']!)) {
+  if (outside !== null && focused !== undefined && changed.has(focused.dataset['blockId']!)) {
     const id = focused.dataset['blockId']!
     void ipc.getBlock(id).then(b => {
-      focused.dispatchEvent(new CustomEvent(RELOADED_TEXT_EVENT, { detail: b.content }))
+      const detail: ReloadedText = { text: b.content, device: outside === 'device' }
+      focused.dispatchEvent(new CustomEvent(RELOADED_TEXT_EVENT, { detail }))
     }).catch(() => {})
   }
   const editors = all.filter(el => el !== focused && (every || changed.has(el.dataset['blockId']!)))
@@ -836,6 +845,15 @@ export function listenForGraphChanges(): void {
     if (changes.related.length > 0 || changes.globals.includes('meaning')) return
     changed()
     settled()
+    // Another device's writes (EA13b) land as a reload's do on what they
+    // changed: no undo step reverts them, and the row being typed in hears.
+    if (changes.device === true) {
+      const blocks = new Set(changes.blocks)
+      endTextEditOn(blocks)
+      historyStore.forget(changes.blocks)
+      void repaintEditorsFromIndex(blocks, false, 'device')
+      return
+    }
     if (!others) return
     for (const id of changes.blocks) repaint.add(id)
     if (elsewhere !== null) clearTimeout(elsewhere)

@@ -584,6 +584,7 @@ export class RecordedLocalDataService implements LocalDataService {
   // deferred are no undo step of their own: what they changed joins the
   // step that records the text (`attachRelabel`).
   settleLabels(id: string) { return this.raw.settleLabels(id) }
+  keepDeviceText(id: string, text: string) { return this.raw.keepDeviceText(id, text) }
   takeRelabelReceipt(id: string) { return this.raw.takeRelabelReceipt(id) }
   restoreLabels(receipt: RelabelReceipt) { return this.raw.restoreLabels(receipt) }
   mayHaveOtherNames(id: string) { return this.raw.mayHaveOtherNames(id) }

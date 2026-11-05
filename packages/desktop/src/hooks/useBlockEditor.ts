@@ -39,6 +39,7 @@ import {
   typeOverWebLinkEnd,
   unlinkSelection,
   RELOADED_TEXT_EVENT,
+  type ReloadedText,
 } from '../lib/editor-dom.js'
 import { asWebAddress, contentToPlainText, hasWebLink, joinContent, textToContent } from '../lib/render-links.js'
 import { typedTaskPrefix } from '../lib/task.js'
@@ -773,16 +774,22 @@ export function useBlockEditor({
   const unlinkSelectionMention = useCallback(() => editCapturedSelection(unlinkSelection), [editCapturedSelection])
 
   // A reload from the file changed this block while it is being edited (LR1,
-  // docs/plans/live-reload.md). With no save waiting, the editor takes the
-  // file's text, the caret at the offset it stood at, and typing goes on
-  // from it as a new step. With one waiting (a key in the last 300 ms), the
-  // typing stands and its save writes it; the file's version is in History.
+  // docs/plans/live-reload.md), or another device's writes did (EA13b). With
+  // no save waiting, the editor takes the new text, the caret at the offset
+  // it stood at, and typing goes on from it as a new step. With one waiting
+  // (a key in the last 300 ms), the typing stands and its save writes it;
+  // the file's version is in History, and another device's text goes beside
+  // the row as a copy.
   useEffect(() => {
     const el = divRef.current
     if (!el) return
     const onReloaded = (e: Event) => {
-      const content = (e as CustomEvent<string>).detail
-      if (saveTimer.current !== null || serializeEditorDOM(el) === content) return
+      const { text: content, device } = (e as CustomEvent<ReloadedText>).detail
+      if (serializeEditorDOM(el) === content) return
+      if (saveTimer.current !== null) {
+        if (device) void rawLocalDataService.keepDeviceText(blockId, content).catch(() => {})
+        return
+      }
       const offset = getCursorOffset(el)
       setEditorContent(el, content)
       if (document.activeElement === el) setCursorAt(el, Math.min(offset, el.textContent?.length ?? 0))

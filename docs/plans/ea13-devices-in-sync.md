@@ -244,8 +244,10 @@ line.
 - With one Mac, nothing changes on screen.
 - Rows another device changes land as another window's write does (W1),
   with the motion rows take as they arrive and leave (U3b).
-- A row whose text changed on two devices shows the other text beside it as
-  a copy, as a live reload does.
+- A row whose text changed on two devices keeps the later edit, and shows
+  the other beside it as a copy, as a live reload does: "Changed on
+  Miguel’s MacBook Air at 14:03; Miguel’s iMac’s edit kept above". A row you
+  are typing in keeps your typing, the other device's text beside it.
 - A second Mac's first open shows the window at launch while its index
   loads, as today.
 - A Devices group in Settings › Workspace (question 7). Each
@@ -407,6 +409,51 @@ Claude's calls, 2026-11-05:
 makes one every other round on top of its random writes: over three walks
 of 1,000 steps, about 230 repairs, the devices reading alike after each
 round and no row under itself.
+
+**A row's text changed on two devices** (§5, `document.ts`, `lostTexts`;
+`services/text-copy.ts`). Each device keeps, in `document.db`, the
+operation by which it last set each row's text. At a take, a row whose text
+the import changed is checked against it: Loro says whether the other
+device's edit had seen this one. Seen, it was a later edit, and nothing is
+kept. Unseen, the two were made apart, and this device, whose text the merge
+set aside, settles it alone, so one copy is made:
+
+- **The row keeps the later edit**, by when each was made, to the minute;
+  within one minute, Loro's order. Loro's merge keeps the edit it orders
+  last, close to a coin's toss for two edits made apart, so when this
+  device's edit is the later, it writes it again over the merge, an edit the
+  other device then takes as seen.
+- **The other goes beside it as a copy**: a new row just after it, its first
+  child saying "Changed on Miguel’s MacBook Air at 14:03; Miguel’s iMac’s edit
+  kept above", in LR1's words with the devices' names.
+- **A row typed in when the other device's text comes** follows LR1's rule
+  for a reload: with no save waiting it takes the new text, the caret where
+  it stood; with one waiting, the typing stands, and the window asks for the
+  other device's text to be kept beside it (`keep_device_text`). A change
+  set taken from another device's log says so (`device`), and the window
+  lands it as a reload's: the rows not typed in take their text, and no undo
+  step reverts it.
+
+Claude's calls, 2026-11-05:
+
+- **Only a plain row is copied.** A tag's, a field's or an option's name
+  copied beside it would make another tag, field or option, and a day's
+  title is its date. The edit set aside stays in History.
+- **The note's words**: LR1's, with the device that made each edit named.
+
+The main process's half is held by `devices.test.ts`, both ways round and
+for an edit made after the other's. The window's half has no test of its
+own until EA13d's live check, two sessions on this Mac.
+
+Found on the way:
+
+- **A day placed beside an empty day took its key.** The applier wrote a
+  list's keys between the places the document holds, and a day the files
+  leave out keeps its key in the index alone. A day another device placed
+  after it could take the same key, and the next day made in that month
+  failed halfway, its block made and never placed. The keys stop short of
+  such a place now, and a calendar list is put in date order after, as a
+  reload puts it (`writeList`, `inDateOrder`).
 
 ## Tests
 

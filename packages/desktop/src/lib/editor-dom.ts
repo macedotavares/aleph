@@ -1880,9 +1880,16 @@ export function applyCodeEdit(el: HTMLElement, edit: { code: string; start: numb
 }
 
 /**
- * Sent to the focused editor when a reload from the file (LR1) changed its
- * block, with the block's new text as `detail`. The editor's hook decides:
- * with no save waiting it takes the text, the caret where it stood; with
- * one, its typing stands (`useBlockEditor`).
+ * Sent to the focused editor when a reload from the file (LR1) or another
+ * device's writes (EA13b) changed its block, with the block's new text as
+ * `detail`. The editor's hook decides: with no save waiting it takes the
+ * text, the caret where it stood; with one, its typing stands, and another
+ * device's text is kept beside the row as a copy (`useBlockEditor`).
  */
 export const RELOADED_TEXT_EVENT = 'aleph:reloaded-text'
+
+/** What `RELOADED_TEXT_EVENT` carries: the block's text now, and whether another device wrote it. */
+export interface ReloadedText {
+  text: string
+  device: boolean
+}

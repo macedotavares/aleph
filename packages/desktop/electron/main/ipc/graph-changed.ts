@@ -15,7 +15,8 @@
 // with them in one commit, whichever of the two arrives first. A change set
 // names the windows whose calls wrote (W1, docs/plans/tabs-and-windows.md):
 // another window lands it once the writes pause. A write with no known
-// window (one finishing after an await, the flusher's own) names none.
+// window (one finishing after an await, the flusher's own) names none; one
+// taken from another device's log says so (EA13b).
 
 import { BrowserWindow } from 'electron'
 import type { ChangeSet } from '@aleph/shared'
@@ -44,6 +45,9 @@ let pending = false
 let scheduled = false
 const writers = new Set<number>()
 let current: number | null = null
+/** Another device's writes are being taken; and some were, since the last drain. */
+let taking = false
+let fromDevice = false
 
 /** Runs `fn` as a call from the window `webContentsId`: its writes name it. */
 export function asWindow<T>(webContentsId: number, fn: () => T): T {
@@ -56,16 +60,29 @@ export function asWindow<T>(webContentsId: number, fn: () => T): T {
   }
 }
 
+/** Runs `fn` as the take of another device's writes (EA13b): the change set says so. */
+export function asDevice<T>(fn: () => T): T {
+  const before = taking
+  taking = true
+  try {
+    return fn()
+  } finally {
+    taking = before
+  }
+}
+
 /** Record changes from the session's index open now, or from none. What wasn't sent goes. */
 export function setChangeSource(next: ChangeSource | null): void {
   source = next
   pending = false
+  fromDevice = false
   writers.clear()
 }
 
 /** A write was made: what it changed goes when its call is done, or in a microtask. */
 export function notifyGraphChanged(): void {
   if (current !== null) writers.add(current)
+  if (taking) fromDevice = true
   pending = true
   if (scheduled) return
   scheduled = true
@@ -86,8 +103,10 @@ export function sendChangeSet(): void {
   pending = false
   const from = [...writers]
   writers.clear()
+  const device = fromDevice
+  fromDevice = false
   const body = source?.drain() ?? null
-  if (body !== null) send({ ...body, seq: ++seq, from })
+  if (body !== null) send(device ? { ...body, seq: ++seq, from, device } : { ...body, seq: ++seq, from })
 }
 
 /**
@@ -96,6 +115,7 @@ export function sendChangeSet(): void {
  */
 export function sendEverything(): void {
   pending = false
+  fromDevice = false
   writers.clear()
   send({ seq: ++seq, from: [], blocks: [], lists: [], places: [], tags: [], tagNames: [], fields: [], refs: [], queries: [], results: [], related: [], globals: [], all: true })
 }

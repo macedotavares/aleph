@@ -725,6 +725,11 @@ export async function settleLabels(id: string): Promise<RelabelReceipt | null> {
   return invoke<RelabelReceipt | null>('settle_labels', { id })
 }
 
+/** Another device's text for `id`, kept beside the row as a copy: the typing in it stands (EA13b). */
+export async function keepDeviceText(id: string, text: string): Promise<string | null> {
+  return invoke<string | null>('keep_device_text', { id, text })
+}
+
 export async function mayHaveOtherNames(id: string): Promise<boolean> {
   return invoke<boolean>('may_have_other_names', { id })
 }

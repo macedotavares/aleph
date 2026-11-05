@@ -58,4 +58,10 @@ export interface ChangeSet {
   globals: ChangeSetGlobal[]
   /** The index was built again (a reload from the file): read everything. */
   all?: true
+  /**
+   * Written from another device's log (EA13b, docs/plans/ea13-devices-in-sync.md,
+   * §5): every window takes it as another window's write, and the row being
+   * typed in as a reload's (LR1).
+   */
+  device?: true
 }

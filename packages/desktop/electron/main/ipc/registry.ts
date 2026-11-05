@@ -55,6 +55,7 @@ import * as fieldMentions from '../services/field-mentions.js'
 import * as fieldDefaults from '../services/field-defaults.js'
 import * as quickCapture from '../services/quick-capture.js'
 import * as nodeHistory from '../history/restore.js'
+import * as textCopy from '../services/text-copy.js'
 
 /** Anything the renderer can send. Handlers narrow it themselves. */
 type Args = Record<string, never> | Record<string, unknown>
@@ -86,6 +87,7 @@ export const HANDLERS: Record<string, Handler> = {
   update_block: (c, x) =>
     blocks.updateBlock(c, a(x, 'id'), a(x, 'content'), a(x, 'blockType'), { labels: a<'now' | 'later' | 'keep' | undefined>(x, 'labels') ?? 'now' }),
   settle_labels: (c, x) => labels.settleLabels(c, a(x, 'id')),
+  keep_device_text: (c, x) => textCopy.keepOtherDeviceText(c, a(x, 'id'), a(x, 'text')),
   take_relabel_receipt: (c, x) => labels.takeRelabelReceipt(c.db, a(x, 'id')),
   restore_labels: (c, x) => labels.restoreLabels(c, a<RelabelReceipt>(x, 'receipt')),
   may_have_other_names: (c, x) => otherNames.mayHaveOtherNames(c, a(x, 'id')),

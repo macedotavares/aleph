@@ -17,6 +17,7 @@ import { randomUUID } from 'node:crypto'
 import type { Database } from 'better-sqlite3'
 import {
   CODE_KIND,
+  DAYS_BLOCK_ID,
   DOCUMENT_ROOTS,
   LIBRARY_BLOCK_ID,
   TAGS_BLOCK_ID,
@@ -33,6 +34,7 @@ import {
 import { asRelabel } from '../db/relabel.js'
 import { statement } from '../db/statements.js'
 import { getOrCreateDate } from '../services/blocks.js'
+import { sortCalendar } from '../services/calendar-blocks.js'
 import { blockLabel } from '../services/code-blocks.js'
 import { relabelRename } from '../services/labels.js'
 import { libraryPosition } from '../services/library-filing.js'
@@ -487,8 +489,10 @@ export class Applier {
    * A parent's places brought to the document's list: the places at its
    * start and its end that read alike stay, and the ones between are
    * written, each keeping its id, at keys between their neighbours. A year,
-   * month or day the files leave out keeps its place. An entry whose block
-   * the index doesn't hold yet waits for the import that brings it.
+   * month or day the files leave out keeps its place, and its key: the keys
+   * written stop short of it, and the calendar's list is put in date order
+   * after, as a reload puts it (EA11). An entry whose block the index
+   * doesn't hold yet waits for the import that brings it.
    */
   private writeList(parent: string, entries: readonly DocumentEntry[], now: number): 'same' | 'written' | 'waiting' {
     const db = this.db
@@ -530,7 +534,13 @@ export class Applier {
     while (start < visible.length && start < target.length && alike(visible[start]!, target[start]!)) start++
     while (end < visible.length - start && end < target.length - start && alike(visible[visible.length - 1 - end]!, target[target.length - 1 - end]!)) end++
     const lo = start > 0 ? byBlock.get(visible[start - 1]!.b)!.position : null
-    const hi = end > 0 ? byBlock.get(visible[visible.length - end]!.b)!.position : null
+    let hi = end > 0 ? byBlock.get(visible[visible.length - end]!.b)!.position : null
+    // A place the document's list leaves out, between the two: the keys stop short of it.
+    const shown = new Set(visible.map(e => e.b))
+    for (const r of rows) {
+      if (shown.has(r.block_id) || (lo !== null && r.position <= lo)) continue
+      if (hi === null || r.position < hi) hi = r.position
+    }
     const middle = target.slice(start, target.length - end)
     const keep = new Set(target.map(e => e.b))
     for (const e of visible.slice(start, visible.length - end)) {
@@ -552,10 +562,17 @@ export class Applier {
         statement(db, 'UPDATE placements SET position = ?, is_reference = ? WHERE id = ?').run(keys[i]!, ref, had.id)
       }
     })
+    this.inDateOrder(parent)
     return waiting ? 'waiting' : 'written'
   }
 
-  /** Every place of a list written again, in order, each keeping its id. */
+  /** The Calendar's, a year's or a month's list in date order, its places the files leave out among them. */
+  private inDateOrder(parent: string): void {
+    const depth = parent === DAYS_BLOCK_ID ? 0 : this.reader.calendarDepth(parent)
+    if (depth !== null && depth < 3) sortCalendar(this.db, [{ parentId: parent, depth: depth + 1 }])
+  }
+
+  /** Every place of a list written again, in order, each keeping its id; the places the document's list leaves out after them. */
   private writeWhole(
     pid: string | null,
     target: readonly DocumentEntry[],
@@ -566,13 +583,16 @@ export class Applier {
     const keep = new Set(target.map(e => e.b))
     const visible = new Set(this.reader.list(pid ?? DOCUMENT_ROOTS).map(e => e.b))
     for (const [b, row] of byBlock) if (visible.has(b) && !keep.has(b)) statement(db, 'DELETE FROM placements WHERE id = ?').run(row.id)
-    const keys = generateNKeysBetween(null, null, target.length)
+    const left = [...byBlock].filter(([b]) => !visible.has(b) && !keep.has(b)).sort(([, x], [, y]) => (x.position < y.position ? -1 : 1))
+    const keys = generateNKeysBetween(null, null, target.length + left.length)
     target.forEach((e, i) => {
       const had = byBlock.get(e.b)
       const ref = e.r === 1 ? 1 : 0
       if (had === undefined) statement(db, 'INSERT INTO placements (id, block_id, parent_id, position, created_at, is_reference) VALUES (?, ?, ?, ?, ?, ?)').run(randomUUID(), e.b, pid, keys[i]!, now, ref)
       else statement(db, 'UPDATE placements SET position = ?, is_reference = ? WHERE id = ?').run(keys[i]!, ref, had.id)
     })
+    left.forEach(([, row], i) => statement(db, 'UPDATE placements SET position = ? WHERE id = ?').run(keys[target.length + i]!, row.id))
+    this.inDateOrder(pid ?? DOCUMENT_ROOTS)
     return null
   }
 

@@ -55,7 +55,13 @@ export interface Ctx {
    * `.aleph/` (the Library's view, EA12c). Absent in tests.
    */
   folder?: string
-  /** The open workspace's history (H1, docs/plans/history.md); absent without git. */
+  /**
+   * This Mac among the workspace's devices (EA13b, docs/plans/ea13-devices-in-sync.md,
+   * §5): its name, and who last changed a row's text from another device,
+   * and when, as the takes heard it. Absent in tests and without a document.
+   */
+  devices?: DevicesView
+    /** The open workspace's history (H1, docs/plans/history.md); absent without git. */
   history?: WorkspaceHistory
   /** The versions a node's history has open for reading (H2). */
   versions?: VersionIndexes
@@ -74,6 +80,13 @@ export interface Ctx {
    * wrote becomes a version, so the newest version is the page as you left it.
    */
   settleVersion?: () => Promise<void>
+}
+
+/** This Mac among the workspace's devices, as a service reads it. */
+export interface DevicesView {
+  name: string
+  /** The device whose take last changed `id`'s text, and when that edit was made; null when none did lately. */
+  textFrom(id: string): { by: string; at: number } | null
 }
 
 /** Milliseconds since the epoch. Matches the Rust `now_ms`. */

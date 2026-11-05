@@ -31,7 +31,7 @@ import { snapshotsHere, type SnapshotBuilds } from './org-sync/snapshot-builds.j
 import { FilesCarry, renderFiles } from './org-sync/file-scope.js'
 import type { Ctx } from './services/context.js'
 import type { SemanticIndex } from './services/semantic-search.js'
-import { notifyGraphChanged, sendEverything, sendMeaning, sendSearchResults, setChangeSource } from './ipc/graph-changed.js'
+import { asDevice, notifyGraphChanged, sendEverything, sendMeaning, sendSearchResults, setChangeSource } from './ipc/graph-changed.js'
 import { ChangeSets } from './change-sets.js'
 import { WorkspaceDocument } from './document/document.js'
 import { SearchKeeper } from './services/search-kept.js'
@@ -1149,7 +1149,8 @@ export function createWorkspaceSession(
         `[document] took another device's writes in ${Math.round(performance.now() - start)} ms` +
           ` (${applied.blocks.length} blocks, ${applied.lists} lists and ${applied.settings} settings written${applied.waiting.length > 0 ? `, ${applied.waiting.length} lists waiting` : ''})`,
       )
-      requestOrgSync()
+      // The windows hear it as another device's (EA13b): a row being typed in follows it as a reload's.
+      asDevice(requestOrgSync)
     }
 
     const cancel = () => {
@@ -1333,6 +1334,7 @@ export function createWorkspaceSession(
         indexDir: dir,
         folder,
         ...(activity === null ? {} : { activity }),
+        ...(document === null ? {} : { devices: { name: document.identity.name, textFrom: (id: string) => document!.textFrom(id) } }),
         ...(history === null
           ? {}
           : { history, versions: new VersionIndexes(history, load, workspaceKey(folder)) }),

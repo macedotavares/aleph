@@ -7,7 +7,7 @@
 // merge leaves say (`repairs.ts`): one place for a row moved two ways, and
 // no row under itself.
 
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -16,8 +16,10 @@ import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { renderWorkspace } from '../org-sync/sync.js'
 import { throughFolder } from '../org-sync/test-support.js'
+import { createBlock, getOrCreateDate, updateBlock } from '../services/blocks.js'
 import type { Ctx } from '../services/context.js'
 import { createPlacement, movePlacement } from '../services/placements.js'
+import { keepOtherDeviceText } from '../services/text-copy.js'
 import { positionAfterLast } from '../services/positions.js'
 import { FILM, MENTION, PERSON, PROJECT, SOURCE, STEP, WRITE, placementOf, seeded, walkOps } from '../../../test-support/writer-workspace.js'
 import { WorkspaceDocument } from './document.js'
@@ -110,9 +112,9 @@ function cycles(db: Ctx['db']): string[] {
 
 /**
  * A crossing made on purpose from a state both devices share: one row moved
- * two ways, the same row moved under one parent on both, or two rows each
- * put under the other. A move the app would refuse (a row under its own) is
- * refused here too.
+ * two ways, the same row moved under one parent on both, one row's text
+ * edited on both, or two rows each put under the other. A move the app would
+ * refuse (a row under its own) is refused here too.
  */
 function crossing(a: Device, b: Device, live: () => string[], random: () => number): void {
   const pick = <T>(xs: readonly T[]): T | undefined => xs[Math.floor(random() * xs.length)]
@@ -130,13 +132,18 @@ function crossing(a: Device, b: Device, live: () => string[], random: () => numb
   const from = x === undefined ? undefined : pick(parentsOf(a, x))
   if (x === undefined || from === undefined) return
   const kind = random()
-  if (kind < 0.4) {
+  if (kind < 0.3) {
     tryMove(a, x, from, pick([HOME_BLOCK_ID, ...rows])!)
     tryMove(b, x, from, pick([HOME_BLOCK_ID, ...rows])!)
-  } else if (kind < 0.6) {
+  } else if (kind < 0.45) {
     const to = pick([HOME_BLOCK_ID, ...rows])!
     tryMove(a, x, from, to)
     tryMove(b, x, from, to)
+  } else if (kind < 0.7) {
+    for (const d of [a, b]) {
+      updateBlock(d.ctx, x, `Crossed on ${d === a ? 'a' : 'b'} ${Math.floor(random() * 1000)}`, null)
+      settled(d)
+    }
   } else {
     const y = pick(rows)!
     const yFrom = pick(parentsOf(a, y))
@@ -199,6 +206,115 @@ describe('the crossings (EA13b, §5)', () => {
         expect(parentsOf(d, PERSON)).toEqual([FILM])
         expect(parentsOf(d, FILM)).toEqual([HOME_BLOCK_ID])
       }
+      same(a, b, 'after')
+    })
+  })
+
+  describe("a row's text edited on both", () => {
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    /** `id`'s text set on `d` at `minute` past noon. */
+    const edit = (d: Device, id: string, text: string, minute: number) => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(Date.UTC(2026, 10, 5, 12, minute))
+      d.clock.now = Date.now()
+      updateBlock(d.ctx, id, text, null)
+      settled(d)
+      vi.useRealTimers()
+    }
+    const contentOf = (d: Device, id: string) => d.ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(id) as string
+    /** The row placed right after `id` under `parent`, and its first child's text. */
+    const after = (d: Device, id: string, parent: string) => {
+      const rows = d.ctx.db.prepare('SELECT block_id FROM placements WHERE parent_id = ? ORDER BY position').pluck().all(parent) as string[]
+      const next = rows[rows.indexOf(id) + 1]!
+      const note = d.ctx.db.prepare('SELECT b.content FROM placements p JOIN blocks b ON b.id = p.block_id WHERE p.parent_id = ? ORDER BY p.position').pluck().get(next)
+      return { text: contentOf(d, next), note }
+    }
+
+    for (const [later, earlier] of [['b', 'a'], ['a', 'b']] as const) {
+      it(`keeps the later, on ${later}, and the other beside it as a copy`, async () => {
+        await withDevices((a, b) => {
+          const by = { a, b }
+          edit(by[earlier], PERSON, `Ana, edited on ${earlier}`, 5)
+          edit(by[later], PERSON, `Ana, edited on ${later}`, 9)
+          exchange([a, b])
+          for (const d of [a, b]) {
+            expect(contentOf(d, PERSON)).toBe(`Ana, edited on ${later}`)
+            const copy = after(d, PERSON, HOME_BLOCK_ID)
+            expect(copy.text).toBe(`Ana, edited on ${earlier}`)
+            expect(copy.note).toMatch(/^Changed on .+ at \d\d:\d\d; .+’s edit kept above$/u)
+          }
+          same(a, b, 'after')
+        })
+      })
+    }
+
+    it('typing not yet saved stands, and the other device’s text goes beside it, named', async () => {
+      await withDevices((a, b) => {
+        // Both Macs share a name here: a's is told apart for the note.
+        a.doc.folder.writeDevice({ name: 'The other Mac', kind: 'mac' })
+        edit(a, PERSON, 'Ana, from the other Mac', 7)
+        b.doc.take()
+        expect(b.doc.textFrom(PERSON)).toEqual({ by: 'The other Mac', at: Date.UTC(2026, 10, 5, 12, 7) })
+        // b's window held typing in the row: it asks for the copy, then its save lands.
+        const ctx: Ctx = { ...b.ctx, devices: { name: 'This Mac', textFrom: id => b.doc.textFrom(id) } }
+        keepOtherDeviceText(ctx, PERSON, contentOf(b, PERSON))
+        updateBlock(b.ctx, PERSON, 'Ana, typed here', null)
+        settled(b)
+        exchange([a, b])
+        for (const d of [a, b]) {
+          expect(contentOf(d, PERSON)).toBe('Ana, typed here')
+          const copy = after(d, PERSON, HOME_BLOCK_ID)
+          expect(copy.text).toBe('Ana, from the other Mac')
+          expect(copy.note).toMatch(/^Changed on The other Mac at \d\d:\d\d; This Mac’s edit kept above$/u)
+        }
+        same(a, b, 'after')
+      })
+    })
+
+        it('an edit made after taking the other device’s keeps no copy', async () => {
+      await withDevices((a, b) => {
+        edit(a, PERSON, 'Ana, first', 5)
+        exchange([a, b])
+        edit(b, PERSON, 'Ana, then', 6)
+        exchange([a, b])
+        for (const d of [a, b]) {
+          expect(contentOf(d, PERSON)).toBe('Ana, then')
+          expect(after(d, PERSON, HOME_BLOCK_ID).text).not.toMatch(/^Ana/u)
+        }
+        same(a, b, 'after')
+      })
+    })
+  })
+
+  it('a day another device places beside an empty day takes a key of its own, in date order', async () => {
+    await withDevices((a, b) => {
+      const dated = (d: Device, day: number, row: boolean) => {
+        const { dayId } = getOrCreateDate(d.ctx, 2026, 10, day)
+        if (row) createBlock(d.ctx, `On the ${day}th`, null, dayId, positionAfterLast(d.ctx.db, dayId))
+        settled(d)
+        return dayId
+      }
+      dated(a, 1, true)
+      exchange([a, b])
+      // An empty day, which the files and the document leave out, on b alone.
+      const empty = dated(b, 3, false)
+      dated(a, 5, true)
+      exchange([a, b])
+      const month = b.ctx.db.prepare('SELECT parent_id FROM placements WHERE block_id = ?').pluck().get(empty) as string
+      const days = () =>
+        b.ctx.db.prepare('SELECT b.content, p.position FROM placements p JOIN blocks b ON b.id = p.block_id WHERE p.parent_id = ? ORDER BY p.position').all(month) as Array<{
+          content: string
+          position: string
+        }>
+      expect(new Set(days().map(d => d.position)).size).toBe(days().length)
+      expect(days().map(d => d.content.slice(0, 10))).toEqual(['2026-10-01', '2026-10-03', '2026-10-05'])
+      // A day made between them finds its place.
+      dated(b, 4, true)
+      expect(days().map(d => d.content.slice(0, 10))).toEqual(['2026-10-01', '2026-10-03', '2026-10-04', '2026-10-05'])
+      exchange([a, b])
       same(a, b, 'after')
     })
   })

@@ -119,7 +119,17 @@ export class DocumentFolder {
     return join(this.aleph, 'document')
   }
 
-  /** The device's facts, written when they changed. */
+  /** A device's facts, as it wrote them; null where it wrote none, or none that read. */
+  readDevice(device: string): DeviceFile | null {
+    try {
+      const read = JSON.parse(readFileSync(join(this.dirOf(device), 'device.json'), 'utf8')) as Partial<DeviceFile>
+      return typeof read.name === 'string' ? { name: read.name, kind: read.kind === 'phone' ? 'phone' : 'mac' } : null
+    } catch {
+      return null
+    }
+  }
+
+    /** The device's facts, written when they changed. */
   writeDevice(file: DeviceFile): void {
     const path = join(this.deviceDir, 'device.json')
     const text = `${JSON.stringify(file, null, 2)}\n`

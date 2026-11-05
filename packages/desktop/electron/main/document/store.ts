@@ -15,6 +15,10 @@
 // unloaded: a rename reads the rows that show the name, as its relabel does,
 // and loads only the node's bucket. A changed name has the rows whose label
 // it reads read again.
+//
+// And this device's last edit of each row's text (EA13b, §5): the operation
+// that set it, so a take can tell whether another device's text was written
+// over it unseen, which leaves this one's text beside the row as a copy.
 
 import Database from 'better-sqlite3'
 import type { Database as Db } from 'better-sqlite3'
@@ -39,6 +43,7 @@ CREATE TABLE IF NOT EXISTS outbox (seq INTEGER PRIMARY KEY AUTOINCREMENT, bucket
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS projected (id TEXT PRIMARY KEY, hash TEXT NOT NULL, names TEXT NOT NULL) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS heard (device TEXT NOT NULL, day TEXT NOT NULL, size INTEGER NOT NULL, mtime INTEGER NOT NULL, offset INTEGER NOT NULL, folded INTEGER NOT NULL, PRIMARY KEY (device, day)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS texts (id TEXT PRIMARY KEY, peer TEXT NOT NULL, counter INTEGER NOT NULL, at INTEGER NOT NULL) WITHOUT ROWID;
 `
 
 /** What the document holds for a block, as `projected` keeps it. */
@@ -46,6 +51,13 @@ export interface Projection {
   hash: string
   /** The names a label that follows the block reads, as `DocumentReader.names` gives them. */
   names: string
+}
+
+/** The operation by which this device last set a row's text, and when. */
+export interface OwnText {
+  peer: `${number}`
+  counter: number
+  at: number
 }
 
 /** How far another device's log of a day was read. */
@@ -222,12 +234,31 @@ export class BucketStore {
     else this.db.prepare('INSERT OR REPLACE INTO projected (id, hash, names) VALUES (?, ?, ?)').run(id, p.hash, p.names)
   }
 
+  /** This device's last edit of `id`'s text, while no other device is known to have seen it. */
+  ownText(id: string): OwnText | undefined {
+    return this.db.prepare('SELECT peer, counter, at FROM texts WHERE id = ?').get(id) as OwnText | undefined
+  }
+
+  setOwnText(id: string, t: OwnText): void {
+    this.db.prepare('INSERT OR REPLACE INTO texts (id, peer, counter, at) VALUES (?, ?, ?, ?)').run(id, t.peer, t.counter, t.at)
+  }
+
+  /** `id`'s last edit seen by another device, or kept as a copy: nothing to tell any more. */
+  forgetOwnText(id: string): void {
+    this.db.prepare('DELETE FROM texts WHERE id = ?').run(id)
+  }
+
+  /** The edits older than `at`: every device has long heard them, or never will before the base holds them. */
+  forgetOwnTextsBefore(at: number): void {
+    this.db.prepare('DELETE FROM texts WHERE at < ?').run(at)
+  }
+
   /** Every bucket, update and projection gone: a seed writes them again. */
   clearAll(): void {
     for (const doc of this.cache.values()) doc.free()
     this.cache.clear()
     this.transaction(() => {
-      for (const table of ['buckets', 'updates', 'projected', 'heard']) this.db.prepare(`DELETE FROM ${table}`).run()
+      for (const table of ['buckets', 'updates', 'projected', 'heard', 'texts']) this.db.prepare(`DELETE FROM ${table}`).run()
     })
   }
 

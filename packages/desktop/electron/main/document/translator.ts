@@ -56,29 +56,38 @@ function holds(map: Loro.LoroMap, key: string): boolean {
 // --- records ------------------------------------------------------------------------
 
 /** A block's record set to what the index holds; null takes it away. */
-export function writeRecord(doc: Loro.LoroDoc, id: string, rec: BlockRecord | null): void {
+/** A block's record set to `rec`, key by key where it differs; true when its text was set. */
+export function writeRecord(doc: Loro.LoroDoc, id: string, rec: BlockRecord | null): boolean {
   const blocks = doc.getMap('blocks')
   try {
     if (rec === null) {
       if (holds(blocks, id)) blocks.delete(id)
-      return
+      return false
     }
     // Mergeable: a day two devices make apart is one record (§2).
     const m = blocks.ensureMergeableMap(id)
+    let text = false
     try {
       for (const k of m.keys()) {
         if (k === 'tags' || k === 'fields') continue
-        if (!(k in rec.own)) m.delete(k)
+        if (!(k in rec.own)) {
+          m.delete(k)
+          if (k === 'text') text = true
+        }
       }
       for (const [k, v] of Object.entries(rec.own)) {
         const had = m.get(k)
-        if (!same(had, v)) m.set(k, v as Loro.Value)
+        if (!same(had, v)) {
+          m.set(k, v as Loro.Value)
+          if (k === 'text') text = true
+        }
       }
       writeTags(m, rec.tags)
       writeFields(m, rec.fields)
     } finally {
       m.free()
     }
+    return text
   } finally {
     blocks.free()
   }
@@ -358,12 +367,22 @@ export class Translator {
       }
       return t.doc
     }
-    for (const [id, rec] of records) writeRecord(docFor(id), id, rec)
+    // A text this device sets is its own until another device is known to have seen it (§5).
+    const texted = new Map<number, string[]>()
+    for (const [id, rec] of records) {
+      if (!writeRecord(docFor(id), id, rec) || rec === null) continue
+      const b = bucketOf(id, this.store.n)
+      const ids = texted.get(b)
+      if (ids === undefined) texted.set(b, [id])
+      else ids.push(id)
+    }
     this.writeLists(lists, docFor)
     for (const [table, owner, rows] of settings) writeSettings(docFor(owner), table, owner, rows)
 
     // The commits, and what each bucket keeps.
     const changed: number[] = []
+    const peer = this.store.peer.toString() as `${number}`
+    const at = this.now()
     this.store.transaction(() => {
       for (const [id, p] of projections) this.store.project(id, p)
       for (const [b, t] of touched) {
@@ -371,6 +390,13 @@ export class Translator {
         if (t.doc.cmpFrontiers(t.frontiers, t.doc.oplogFrontiers()) !== 0) {
           this.store.keep(b, t.doc.export({ mode: 'update', from: t.from }))
           changed.push(b)
+          const ids = texted.get(b)
+          if (ids !== undefined) {
+            const version = t.doc.oplogVersion()
+            const counter = (version.get(this.store.peer) ?? 0) - 1
+            version.free()
+            for (const id of ids) this.store.setOwnText(id, { peer, counter, at })
+          }
         }
         t.from.free()
       }
