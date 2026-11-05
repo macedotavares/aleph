@@ -10,7 +10,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
-import { DEFAULT_LIBRARY_SETTINGS, TRAIL_KIND, generateKeyBetween, hostTimeZone, newBlockId, yearBlockId, monthBlockId, dayBlockId, isTagColorName, readDayHeading, readMonthHeading, readYearHeading, zonedInstant } from '@aleph/shared'
+import { DEFAULT_LIBRARY_SETTINGS, TRAIL_KIND, generateKeyBetween, hostTimeZone, newBlockId, yearBlockId, monthBlockId, dayBlockId, dateOfId, isTagColorName, readDayHeading, readMonthHeading, readYearHeading, zonedInstant } from '@aleph/shared'
 import { ANCHOR_LABELS, seedIfNeeded } from '../db/seed.js'
 import { statement } from '../db/statements.js'
 import { recordIndexZone } from '../org-file-state.js'
@@ -721,7 +721,10 @@ export function readTree(blocks: readonly OrgBlock[], definitionIdOf: ReadonlyMa
     const dated = minted ? datedId(parentId, block.content) : null
     const blockId = dated !== null && !seenIds.has(dated) ? dated : minted ? newBlockId(block.createdAt ?? now) : block.id!
     seenIds.add(blockId)
-    const ownDate = calendarDateOf(blockId, parentId, block.content)
+    // A month's or a day's id holds its midnight wherever its heading
+    // stands, as the drawer leaves it out (EA13).
+    const idDate = dateOfId(blockId)
+    const ownDate = calendarDateOf(blockId, parentId, block.content) ?? (idDate === null ? null : zonedInstant(idDate.y, idDate.m, idDate.d ?? 1, 0, 0, zone))
 
     // A value's heading (FD5, docs/plans/fields.md): the value's block, named
     // by its holder's drawer line, with no place in the outline; its

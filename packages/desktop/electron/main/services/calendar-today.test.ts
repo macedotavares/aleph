@@ -11,7 +11,7 @@ import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { getOrCreateDate, getOrCreateToday, peekToday } from './blocks.js'
 import { dayBlockId, monthBlockId, yearBlockId, zonedInstant } from '@aleph/shared'
-import { renderFolder } from '../org-sync/sync.js'
+import { renderFolder, renderWorkspace } from '../org-sync/sync.js'
 import { readIndexZone } from '../org-file-state.js'
 import { createBlock } from './blocks.js'
 import { trashBlock } from './trash.js'
@@ -111,6 +111,27 @@ describe('a month and a day by their date (EA13)', () => {
       expect(month).toContain(`:PROPERTIES:\n:ID: ${path.monthId}\n:END:\n#+title: 2027-03 March\n`)
       expect(month).toContain(`* 2027-03-14 Sunday\n:PROPERTIES:\n:ID: ${path.dayId}\n:END:\n`)
     })
+  })
+
+  it('load back at their midnight from the file a save writes', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'aleph-today-'))
+    try {
+      withCtx(ctx => {
+        const path = getOrCreateDate(ctx, 2027, 3, 14)
+        createBlock(ctx, 'a row', null, path.dayId, 'a0')
+        const fresh = openDatabase(dir)
+        try {
+          loadWorkspace(fresh, renderWorkspace(ctx.db).text, { zone: readIndexZone(ctx.db) })
+          const times = (db: typeof fresh, id: string) => db.prepare('SELECT created_at, updated_at FROM blocks WHERE id = ?').get(id)
+          expect(times(fresh, path.dayId)).toEqual(times(ctx.db, path.dayId))
+          expect(times(fresh, path.monthId)).toEqual(times(ctx.db, path.monthId))
+        } finally {
+          fresh.close()
+        }
+      })
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 
   it("load with their date's id when the file gives them none", () => {
