@@ -237,7 +237,8 @@ describe('the document (EA13a)', () => {
         if (seeding) expect(differences(seedOfSaved(ctx.db), state), `seed after ${label}`).toEqual([])
       })
     })
-  })
+    // A seed of the saved files at each step.
+  }, 30_000)
 
   it('writes one record for a rename, whatever rows show the name', async () => {
     await withDocument(({ ctx, doc }) => {

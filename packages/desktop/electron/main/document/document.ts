@@ -22,11 +22,14 @@ import { BucketStore, DOCUMENT_DB } from './store.js'
 import { seedBuckets, seedPlan, Translator, type SeedPlan } from './translator.js'
 import { DocumentTriggers, type DocumentChanges } from './triggers.js'
 
-/** The ids a tick of the translator reads at most: a whole read is spread over ticks. */
-const TICK_IDS = 2000
+/**
+ * The ids a tick of the translator reads at most: a whole read is spread
+ * over ticks of a frame or so each (a record reads in about 0.1 ms).
+ */
+const TICK_IDS = 200
 
-/** Buckets a tick of the seed or the base takes. */
-const TICK_BUCKETS = 64
+/** Buckets a tick of the seed takes: about 1.5 ms each in showoff (2026-11-05), a frame or so a tick. */
+const TICK_BUCKETS = 8
 
 /** A base older than this is written again. */
 const BASE_EVERY_MS = 30 * 24 * 3600 * 1000

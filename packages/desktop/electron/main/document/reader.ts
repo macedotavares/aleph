@@ -121,12 +121,15 @@ export interface SettingsRow {
 export class DocumentReader {
   private readonly tagIds = new Map<string, string>()
   private readonly columns = new Map<string, string[]>()
+  /** The calendar's years, months and days by their depth, read once a read. */
+  private calendar: Map<string, number> | null = null
 
   constructor(private readonly db: Database) {}
 
-  /** A new read: the names a tag or a label reads may have changed since the last. */
+  /** A new read: the names a tag or a label reads, and the calendar, may have changed since the last. */
   begin(): void {
     this.tagIds.clear()
+    this.calendar = null
   }
 
   // --- blocks -----------------------------------------------------------------------
@@ -347,20 +350,20 @@ export class DocumentReader {
 
   /** Where `id` stands in the calendar: 1 for a year under it, 2 for a month, 3 for a day; null anywhere else. */
   calendarDepth(id: string): number | null {
-    const up = statement(
-      this.db,
-      `SELECT p1.parent_id AS a, p2.parent_id AS b, p3.parent_id AS c FROM placements p1
-         LEFT JOIN placements p2 ON p2.block_id = p1.parent_id
-         LEFT JOIN placements p3 ON p3.block_id = p2.parent_id
-        WHERE p1.block_id = ?`,
-      { raw: true },
-    ).all(id) as Array<[string | null, string | null, string | null]>
-    for (const [a, b, c] of up) {
-      if (a === DAYS_BLOCK_ID) return 1
-      if (b === DAYS_BLOCK_ID) return 2
-      if (c === DAYS_BLOCK_ID) return 3
+    if (this.calendar === null) {
+      this.calendar = new Map()
+      const rows = statement(
+        this.db,
+        `SELECT p1.block_id, 1 FROM placements p1 WHERE p1.parent_id = '${DAYS_BLOCK_ID}'
+         UNION ALL SELECT p2.block_id, 2 FROM placements p2 JOIN placements p1 ON p2.parent_id = p1.block_id WHERE p1.parent_id = '${DAYS_BLOCK_ID}'
+         UNION ALL SELECT p3.block_id, 3 FROM placements p3 JOIN placements p2 ON p3.parent_id = p2.block_id
+                     JOIN placements p1 ON p2.parent_id = p1.block_id WHERE p1.parent_id = '${DAYS_BLOCK_ID}'`,
+        { raw: true },
+      ).all() as Array<[string, number]>
+      // A block in two places of the calendar stands at the shallower.
+      for (const [block, depth] of rows) if (!this.calendar.has(block)) this.calendar.set(block, depth)
     }
-    return null
+    return this.calendar.get(id) ?? null
   }
 
   /** A year, month or day the files leave out: the writer's calendar pruning (`@aleph/org`'s `isEmptyCalendarSubtree`). */

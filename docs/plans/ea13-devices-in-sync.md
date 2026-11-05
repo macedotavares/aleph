@@ -293,6 +293,23 @@ building it, each taken as Claude's call:
   saw (`org_file_state`'s hash and the trash file's), and an open that finds
   others reads the index whole into it.
 
+Measured on a copy of showoff (6,800 blocks, 2026-11-05, the Mac busy
+with a call): the seed takes 3,280 buckets, 5.7 MB, about 5 s, in ticks of
+8 buckets (about 15 ms each), and the base 0.5 s more. What a write adds
+after the window has its answer:
+
+| Gesture | The document's work | Buckets loaded |
+|---|---|---|
+| A keystroke | 2 to 4 ms | 0 |
+| A row made on today, the first write | 44 ms | 5 |
+| Ximena renamed, 44 rows showing her | 65 ms | 2 |
+| #bug renamed, 250 rows tagged | 5 ms | 2 |
+| A row moved to Home | 11 ms | 1 |
+
+A rename's cost is its rows' reads, about 1.5 ms a row: at a million
+blocks, a node 5,000 rows link would take some 7 s. EA13d measures it at
+each size, with the seed, which a worker takes at a million.
+
 For EA13b:
 
 - **A seed is a function of the files Aleph saved**, where every heading has
