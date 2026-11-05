@@ -134,11 +134,19 @@ export class WorkspaceDocument {
     this.triggers = new DocumentTriggers(db)
   }
 
-  /** Start: the triggers on the session's connection, then the seed or a whole read where the document needs one. */
-  open(): void {
+  /**
+   * Start: the triggers on the session's connection, then the seed or a
+   * whole read where the document needs one. `how.intoIndex`: the index was
+   * built again from files that may lack edits the document holds (EA13b, a
+   * computer that doesn't write them), and the document is read into it.
+   * `how.whole`: the index may hold edits the document lacks (an open that
+   * found it dirty), and it is read whole into the document.
+   */
+  open(how: { intoIndex?: boolean; whole?: boolean } = {}): void {
     this.triggers.install()
     try {
-      this.folder.writeDevice({ name: this.identity.name, kind: 'desktop' })
+      // Its part in the role (`role.ts`) kept as it stands.
+      this.folder.writeDevice({ ...this.folder.readDevice(this.identity.id), name: this.identity.name, kind: 'desktop' })
     } catch (err) {
       console.error('[document] the device file could not be written:', err)
     }
@@ -147,13 +155,19 @@ export class WorkspaceDocument {
       const signature = filesSignature(this.db)
       this.seeding = { plan: seedPlan(this.db, this.reader, this.store.n), next: 0, peer: seedPeer(signature) }
       this.schedule()
-    } else if (this.store.meta('files') !== filesSignature(this.db)) {
+    } else if (how.intoIndex === true) {
+      this.intoIndex()
+    } else if (how.whole === true || this.store.meta('files') !== filesSignature(this.db)) {
       this.readWhole()
     }
   }
 
-  /** The session's connection replaced (a reload, a rebuild): the triggers on the new one, and the document read again whole. */
-  reopened(db: Database): void {
+  /**
+   * The session's connection replaced (a reload, a rebuild): the triggers on
+   * the new one, and the document read again whole; with `intoIndex`, the
+   * document read into the new index instead, as `open` reads it.
+   */
+  reopened(db: Database, intoIndex = false): void {
     this.triggers.uninstall()
     this.db = db
     this.reader = new DocumentReader(db)
@@ -163,12 +177,49 @@ export class WorkspaceDocument {
     this.triggers = new DocumentTriggers(db)
     try {
       this.triggers.install()
-      this.readWhole()
+      if (intoIndex && this.seeding === null) this.intoIndex()
+      else this.readWhole()
     } catch (err) {
       // Read again whole at the next open.
       console.error('[document] the document could not follow the new index:', err)
       this.store.setMeta('files', null)
     }
+  }
+
+  /**
+   * The whole document written into the index (EA13b, §6), bucket by bucket
+   * so the applier's reads find each in the cache: an index built from
+   * files that lack edits the document holds (its own, before the computer
+   * that writes the files wrote them) takes them back, where reading it into
+   * the document would send their removal. The document then holds what the
+   * index does: nothing is left to read back.
+   */
+  private intoIndex(): void {
+    this.triggers.drain()
+    const names = noNames()
+    for (const b of this.store.stored()) {
+      const doc = this.store.doc(b)
+      for (const root of ['blocks', 'lists', ...SETTINGS_TABLES]) {
+        const map = doc.getMap(root)
+        for (const key of map.keys()) {
+          if (root === 'blocks') names.records.add(key)
+          else if (root === 'lists') names.lists.add(key)
+          else {
+            let owners = names.settings.get(root)
+            if (owners === undefined) names.settings.set(root, (owners = new Set()))
+            owners.add(key.split('/')[0]!)
+          }
+        }
+        map.free()
+      }
+    }
+    const applied = this.applier.apply(names, this.now())
+    this.waiting = new Set(applied.waiting)
+    this.store.trim()
+    // What the applier wrote reads as the document already holds it.
+    this.triggers.drain()
+    this.store.setMeta('files', filesSignature(this.db))
+    console.log(`[document] read into the rebuilt index: ${applied.blocks.length} blocks, ${applied.lists} lists and ${applied.settings} settings written`)
   }
 
   /** Every record, list and settings row read again: the index may hold what the document doesn't. */
@@ -465,6 +516,29 @@ export class WorkspaceDocument {
     this.textsTaken.delete(id)
     this.textsTaken.set(id, { peer, at })
     if (this.textsTaken.size > TEXTS_TAKEN) this.textsTaken.delete(this.textsTaken.keys().next().value!)
+  }
+
+  /**
+   * How far the index has taken each device's log (§6): the others' as the
+   * takes read them, and this device's own to its last log's end. A writer
+   * names it with its files; a computer taking the role checks it holds as
+   * much (`holds`).
+   */
+  heardVersion(): Record<string, [day: string, end: number]> {
+    const out: Record<string, [string, number]> = {}
+    for (const [device, h] of this.store.lastHeard()) out[device] = [h.day, h.offset]
+    const own = this.folder.logs().at(-1)
+    if (own !== undefined) out[this.identity.id] = [own.day, own.size]
+    return out
+  }
+
+  /** Whether the index has taken each log as far as `heard` says, this device's own aside. */
+  holds(heard: Readonly<Record<string, readonly [day: string, end: number]>>): boolean {
+    for (const [device, [day, end]] of Object.entries(heard)) {
+      if (device === this.identity.id) continue
+      if (!this.store.heardTo(device, day, end)) return false
+    }
+    return true
   }
 
   /** The device whose take last changed `id`'s text, and when that edit was made; null when none did lately. */

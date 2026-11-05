@@ -478,6 +478,95 @@ Found on the way:
   such a place now, and a calendar list is put in date order after, as a
   reload puts it (`writeList`, `inDateOrder`).
 
+**Which computer writes the files** (§6, `document/role.ts`). Each
+computer's `device.json` in the folder carries its part in the role:
+
+- `seen`: when it last said it runs, every 30 s while it is open, and 0
+  once it closes.
+- `used`: when you last made a write in its window. A take, a reload, a
+  filed capture or a repair is no gesture.
+- `writes`: its time as the writer. Since when; when it gave the role up
+  (`yielded`); each file it wrote or took in since, by its blob (null for
+  a file it removed), and the trash file's hash; and how far its index had
+  taken each device's log, its own included.
+
+Every computer decides alike from these (`decideRole`). A computer is
+fresh while its `seen` is under 2 minutes old, and a phone never takes
+part.
+
+- **The writer keeps the role** while no fresh computer was used after it.
+  Once one was, it yields: its waiting saves are written, and `yielded`
+  set.
+- **The computer used last takes it** once no fresh computer holds it. It
+  first checks that the folder holds each file the last writer named, as
+  named, and that its index has taken each log as far as the writer's had.
+  After 2 minutes of waiting it takes the role anyway.
+- **A writer that finds another took the role drops it at once**: it slept
+  past 2 minutes, or two computers opened within iCloud's delay.
+- **With one computer**, it holds the role from its open.
+
+A computer that doesn't hold the role:
+
+- **Saves into its log alone.** Its save renders the files as the writer's
+  does and writes none of them. The files its render reads otherwise than
+  the folder are kept (`org_files_ahead`), and written by it once it holds
+  the role. Its index counts as saved, since its log holds the edit.
+- **Takes the writer's files as written.** A file changed to a blob a
+  writer named is recorded as written, at the watch and at an open, and
+  its text becomes the base an outside edit is read against
+  (`LastWritten`). What it holds arrives by the writer's log.
+- **Leaves an edit made outside Aleph to the writer**, which reads it by
+  heading as today (EA11). The writer names the blob it read, and its
+  operations reach the others by its log.
+- **Does none of the workspace's chores**: History's versions and bundles,
+  the phone's snapshot, the phone's captures. EA13c brings History's
+  versions to every computer.
+- **Reads the document into its index after a rebuild** (a new build's
+  load, File › Rebuild Index). The writer reads its index into the
+  document after one, as EA13a does. A computer without the role holds
+  edits its files lack until the writer writes them, so its index read
+  into the document would send their removal.
+
+Claude's calls, 2026-11-05:
+
+- **A gesture is a write from a window**, read where the window's call
+  runs (`asWindow`). A filed capture or a take counted as one would pull
+  the role to the computer that made it while you type on another.
+- **A beat every 30 s**, a write of a file under 1 KB, while Aleph is
+  open: what tells a computer asleep from one at rest.
+- **The checks wait 2 minutes at most.** A file the last writer named that
+  never arrives (removed by hand, or iCloud stuck) would otherwise keep
+  every computer from writing the files. Taken without it, the new writer
+  reads such a file as an edit made outside Aleph, by heading.
+- **A computer alone in the folder writes no `device.json`.** Nobody reads
+  it, and a beat every 30 s would be a write for nothing (E5). Once another
+  computer's file appears, it writes what it holds and beats. The cost: the
+  first time two computers meet, each may find no writer and take the role;
+  the later keeps it, and the other drops it at its next poll, a few
+  seconds in which both may write a file.
+- **The watch takes `.aleph/devices/` as it lands**, 200 ms after the last
+  change there: another device's log and the role's handover no longer wait
+  for the 5 s poll.
+
+Found on the way:
+
+- **The open wrote the files too.** Its recovery of an index left dirty
+  and its rebuild both write the folder's files. With another computer
+  writing, they hold them back instead (`holdWorkspaceFiles`).
+- **A rebuild on a computer whose files lack its edits** read the index
+  into the document, which sent their removal to every device:
+  `writer-role.test.ts` failed so ("Another note" where the edit stood)
+  before the document was read into the index there.
+- **One copy of Aleph per computer still holds** (`workspace-lock.ts`, a
+  lock in the system's temp folder). EA13d's live check, two sessions on
+  this Mac, lifts it for the run.
+
+`writer-role.test.ts` holds the role with two sessions over one folder, each
+with its own app data: the role follows your gesture both ways, the other's
+edit reaches the files through the writer, an edit made in Emacs is read
+once and reaches the other with one id, the rebuild above, and a writer's
+close. `role.test.ts` holds the rule.
+
 ## Tests
 
 - **`document.test.ts`**: after each write of a random walk through the

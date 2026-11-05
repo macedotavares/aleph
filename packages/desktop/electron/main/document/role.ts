@@ -1,0 +1,298 @@
+// Which computer writes the org files (EA13b, docs/plans/ea13-devices-in-sync.md,
+// §6, question 3): the one in use. Each computer's `device.json` in the folder
+// says when it last ran (`seen`), when you last made a write in its window
+// (`used`), and its time as the writer (`writes`): the files it wrote or took
+// in, and how far its index had taken each device's log. Every computer
+// decides alike from them (`decideRole`).
+//
+// The writer keeps the role while no fresh computer was used after it, and
+// yields to one that was. The computer used last takes it once no fresh one
+// holds it, after checking that the folder holds what the last writer named
+// and its index has taken what that writer's had; after ROLE_WAIT_MS it
+// takes it anyway. A writer that finds another took the role (it slept, or
+// two opened at once) drops it. The others write nothing shared: their saves
+// go into their logs, which the writer takes.
+
+import type { DeviceFile, DocumentFolder } from './folder.js'
+
+/** A running computer says so this often. */
+export const ROLE_BEAT_MS = 30_000
+
+/** A computer silent this long is asleep, quit or offline: it holds nothing. */
+export const ROLE_STALE_MS = 120_000
+
+/** The longest a computer due the role waits for what the last writer named. */
+export const ROLE_WAIT_MS = 120_000
+
+/** A computer's time as the writer, as its `device.json` says. */
+export interface Tenure {
+  since: number
+  /** When it gave the role up, to a computer used later or at its close; null while it writes. */
+  yielded: number | null
+  /** Each org file it wrote or took in, by its path in the folder: its blob, null for one it removed. */
+  files: Record<string, string | null>
+  /** The trash file's hash as it last wrote or took it in; null for none. */
+  trash: string | null
+  /** How far its index had taken each device's log, its own included: the day and the end of its last whole record. */
+  heard: Record<string, [day: string, end: number]>
+}
+
+/** A computer's part in the role. */
+export interface RoleState {
+  kind: DeviceFile['kind']
+  /** When it last said it runs; 0 once it closed. */
+  seen: number
+  /** When you last made a write in its window; 0 for never. */
+  used: number
+  writes: Tenure | null
+}
+
+/** What a computer does next about the role. */
+export type RoleStep =
+  /** It holds the role and keeps it. */
+  | { do: 'write' }
+  /** It holds the role, and `to` was used later: its saves written, it gives it up. */
+  | { do: 'yield'; to: string }
+  /** Another took the role while it held it: it stops at once. */
+  | { do: 'drop' }
+  /** It takes the role, once what `from`'s tenure named is here; `from` null with none to check. */
+  | { do: 'take'; from: string | null }
+  /** It is due the role, and `on` still holds it. */
+  | { do: 'wait'; on: string }
+  /** Another computer is due the role. */
+  | { do: 'none' }
+
+const holds = (s: RoleState): s is RoleState & { writes: Tenure } => s.writes !== null && s.writes.yielded === null
+
+/**
+ * Whether `a` (with id `ai`) is due the role before `b`: used later, or as
+ * late and holding it, or as late with the smaller id, so every computer
+ * reads one order and an open with no gesture moves nothing.
+ */
+const dueBefore = (a: RoleState, ai: string, b: RoleState, bi: string): boolean =>
+  a.used > b.used || (a.used === b.used && !holds(b) && (holds(a) || ai < bi))
+
+/** Whether `a` took the role after `b`, by the same order. */
+const tookAfter = (a: Tenure, ai: string, b: Tenure, bi: string): boolean => a.since > b.since || (a.since === b.since && ai < bi)
+
+/**
+ * What `me` does about the role, from its own state and the others' as their
+ * files say. `mine.seen` is when it last said it runs, before this step: a
+ * computer that slept past ROLE_STALE_MS has lost what it held.
+ */
+export function decideRole(me: string, mine: RoleState, others: ReadonlyMap<string, RoleState>, now: number): RoleStep {
+  const fresh = (s: RoleState) => s.kind === 'desktop' && s.seen > 0 && now - s.seen < ROLE_STALE_MS
+  if (holds(mine)) {
+    if (now - mine.seen >= ROLE_STALE_MS && others.size > 0) return { do: 'drop' }
+    for (const [id, o] of others) if (holds(o) && tookAfter(o.writes, id, mine.writes, me)) return { do: 'drop' }
+    for (const [id, o] of others) if (fresh(o) && dueBefore(o, id, mine, me)) return { do: 'yield', to: id }
+    return { do: 'write' }
+  }
+  for (const [id, o] of others) if (fresh(o) && dueBefore(o, id, mine, me)) return { do: 'none' }
+  // The one that holds it, the last to have taken it; else the last that held it.
+  let holder: string | null = null
+  let last: string | null = null
+  for (const [id, o] of others) {
+    if (o.writes === null) continue
+    if (holds(o)) {
+      if (holder === null || tookAfter(o.writes, id, others.get(holder)!.writes!, holder)) holder = id
+    } else if (last === null || tookAfter(o.writes, id, others.get(last)!.writes!, last)) last = id
+  }
+  if (holder !== null) return fresh(others.get(holder)!) ? { do: 'wait', on: holder } : { do: 'take', from: holder }
+  // A tenure of this computer's own that ended after the others' names nothing it lacks.
+  if (last !== null && mine.writes !== null && tookAfter(mine.writes, me, others.get(last)!.writes!, last)) return { do: 'take', from: null }
+  return { do: 'take', from: last }
+}
+
+/** Whether a tenure named `path` with `blob` (null: removed): a writer's write, or a file it took in. */
+export function namedIn(tenure: Tenure, path: string, blob: string | null): boolean {
+  return Object.hasOwn(tenure.files, path) && tenure.files[path] === blob
+}
+
+/** What the session does for the role. */
+export interface RoleHooks {
+  /** The saves still waiting, written now: the last files of a tenure that ends. */
+  flush(): void
+  /** Whether the folder holds what `tenure` named, and the index has taken what it had: the role can pass. */
+  ready(tenure: Tenure): boolean
+  /** The role taken: what `from` named recorded as written, and the files held back written. */
+  took(from: Tenure | null): void
+  /** The role given up or lost: nothing shared is written from now. */
+  left(): void
+  /** How far this computer's index has taken each device's log, its own included. */
+  heard(): Tenure['heard']
+}
+
+/**
+ * This computer's part in the role, kept in its `device.json`, and the steps
+ * it takes as the others' files change. The session asks `writing` before it
+ * writes anything shared, and calls `tick` at its poll.
+ */
+export class WriterRole {
+  private mine: RoleState
+  private others = new Map<string, RoleState>()
+  /** When it started waiting for the role, or null. */
+  private waitingSince: number | null = null
+  private lastWrite = 0
+  /** A change to this computer's file that waits for the next tick: written at most once a second. */
+  private owed = false
+  private closed = false
+
+  constructor(
+    private readonly folder: DocumentFolder,
+    private readonly name: string,
+    private readonly hooks: RoleHooks,
+    private readonly now: () => number = Date.now,
+  ) {
+    const was = folder.readDevice(folder.device)
+    let writes = was?.writes ?? null
+    // A tenure a session left without its close ended when it last ran, unless that was a moment ago.
+    if (writes !== null && writes.yielded === null && now() - (was?.seen ?? 0) >= ROLE_STALE_MS) writes = { ...writes, yielded: was?.seen ?? 0 }
+    this.mine = { kind: 'desktop', seen: was?.seen ?? 0, used: was?.used ?? 0, writes }
+  }
+
+  get id(): string {
+    return this.folder.device
+  }
+
+  /** Whether this computer writes the files now. */
+  get writing(): boolean {
+    return !this.closed && holds(this.mine)
+  }
+
+  /** The other computers' states, as their files said at the last tick. */
+  get states(): ReadonlyMap<string, RoleState> {
+    return this.others
+  }
+
+  /** Whether a writer named `path` with `blob`: this computer's own tenure, or another's. */
+  named(path: string, blob: string | null): boolean {
+    if (this.mine.writes !== null && namedIn(this.mine.writes, path, blob)) return true
+    for (const o of this.others.values()) if (o.writes !== null && namedIn(o.writes, path, blob)) return true
+    return false
+  }
+
+  /** Whether a writer named the trash file with `hash`. */
+  namedTrash(hash: string | null): boolean {
+    if (this.mine.writes !== null && this.mine.writes.trash === hash) return true
+    for (const o of this.others.values()) if (o.writes !== null && o.writes.trash === hash) return true
+    return false
+  }
+
+  /** Whether another fresh computer holds the role now, as the files say: the open leaves an edit outside Aleph to it. */
+  anotherWrites(): boolean {
+    this.read()
+    const now = this.now()
+    for (const o of this.others.values()) if (holds(o) && o.kind === 'desktop' && o.seen > 0 && now - o.seen < ROLE_STALE_MS) return true
+    return false
+  }
+
+  /** The others' files read again. */
+  private read(): void {
+    const next = new Map<string, RoleState>()
+    for (const id of this.folder.others()) {
+      const f = this.folder.readDevice(id)
+      if (f !== null) next.set(id, { kind: f.kind, seen: f.seen ?? 0, used: f.used ?? 0, writes: f.writes ?? null })
+    }
+    this.others = next
+  }
+
+  /** You made a write in this computer's window: it says so at once, so a writer elsewhere yields. */
+  gesture(): void {
+    if (this.closed) return
+    this.mine.used = this.now()
+    // The writer's own gesture tells the others nothing they act on: its next save or beat carries it.
+    if (!holds(this.mine)) this.write()
+  }
+
+  /** What this computer's tenure wrote or took in: named in its file, with how far its index had taken the logs. */
+  wrote(files: ReadonlyMap<string, string | null>, trash?: string | null): void {
+    if (!holds(this.mine)) return
+    for (const [path, blob] of files) this.mine.writes.files[path] = blob
+    if (trash !== undefined) this.mine.writes.trash = trash
+    this.mine.writes.heard = this.hooks.heard()
+    this.write()
+  }
+
+  /** The step the files call for, and a beat when one is due. */
+  tick(): void {
+    if (this.closed) return
+    this.read()
+    const now = this.now()
+    const step = decideRole(this.id, this.mine, this.others, now)
+    switch (step.do) {
+      case 'write':
+      case 'none':
+        this.waitingSince = null
+        break
+      case 'wait':
+        this.waitingSince ??= now
+        break
+      case 'yield':
+        this.hooks.flush()
+        this.mine.writes = { ...this.mine.writes!, yielded: this.now(), heard: this.hooks.heard() }
+        this.hooks.left()
+        console.log(`[role] ${this.name} gives the files to another computer, used since`)
+        break
+      case 'drop':
+        this.mine.writes = null
+        this.hooks.left()
+        console.log(`[role] another computer writes the files now; ${this.name} stops`)
+        break
+      case 'take': {
+        const from = step.from === null ? null : (this.others.get(step.from)?.writes ?? null)
+        this.waitingSince ??= now
+        if (from !== null && !this.hooks.ready(from) && now - this.waitingSince < ROLE_WAIT_MS) break
+        this.waitingSince = null
+        this.mine.writes = { since: now, yielded: null, files: {}, trash: null, heard: this.hooks.heard() }
+        // Written before the files it holds back: a writer elsewhere that slept reads it first.
+        this.flushFile()
+        this.hooks.took(from)
+        console.log(`[role] ${this.name} writes the files`)
+        return
+      }
+    }
+    if (step.do === 'yield' || step.do === 'drop' || this.owed || now - this.lastWrite >= ROLE_BEAT_MS) this.flushFile()
+    // Alone, it says it runs all the same: a computer that slept reads itself as having slept only by another's.
+    else this.mine.seen = now
+  }
+
+  /** At the close: a tenure ends, and the others read this computer as gone. */
+  close(): void {
+    if (this.closed) return
+    if (holds(this.mine)) {
+      this.hooks.flush()
+      this.mine.writes = { ...this.mine.writes, yielded: this.now(), heard: this.hooks.heard() }
+    }
+    this.flushFile(0)
+    this.closed = true
+  }
+
+  /** This computer's file written now, or at the next tick when it was written within the second. */
+  private write(): void {
+    if (this.now() - this.lastWrite < 1000) this.owed = true
+    else this.flushFile()
+  }
+
+  /** Whether another computer shares the folder: alone, nobody reads this one's file, and nothing is written. */
+  private shared(): boolean {
+    for (const o of this.others.values()) if (o.kind === 'desktop') return true
+    return false
+  }
+
+  /** This computer's file written, saying it runs (`seen` now, or 0 at its close); kept for later while it is alone. */
+  private flushFile(seen = this.now()): void {
+    this.mine.seen = seen
+    if (!this.shared()) {
+      this.owed = true
+      return
+    }
+    this.lastWrite = this.now()
+    this.owed = false
+    try {
+      this.folder.writeDevice({ name: this.name, kind: 'desktop', seen: this.mine.seen, used: this.mine.used, writes: this.mine.writes })
+    } catch (err) {
+      console.error('[role] the device file could not be written:', err)
+    }
+  }
+}

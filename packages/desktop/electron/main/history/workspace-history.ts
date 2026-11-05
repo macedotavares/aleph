@@ -115,6 +115,12 @@ export interface HistoryOptions {
   bundles?: string
   /** The workspace's home zone, which names a write's month; the Mac's without it. */
   zone?: string
+  /**
+   * Whether this computer writes the folder's bundles now: the one that
+   * writes the files (EA13b, docs/plans/ea13-devices-in-sync.md, §6); always,
+   * without it.
+   */
+  writesBundles?: () => boolean
   now?: () => number
 }
 
@@ -375,7 +381,7 @@ export class WorkspaceHistory {
   /** Write the month's bundle in the background, after the commits asked for so far. */
   bundle(): void {
     const dir = this.opts.bundles
-    if (this.closed || dir === undefined) return
+    if (this.closed || dir === undefined || this.opts.writesBundles?.() === false) return
     this.chain = this.chain
       .then(() => this.drive(this.writeBundle(dir, join(this.opts.dir, BUILD.background)), this.upkeepGit))
       .catch(err => {
@@ -402,7 +408,7 @@ export class WorkspaceHistory {
     this.upkeepGit.stopAll()
     this.flushSync()
     // After the last commit, while the process waits.
-    if (this.opts.bundles !== undefined) {
+    if (this.opts.bundles !== undefined && this.opts.writesBundles?.() !== false) {
       try {
         this.driveSync(this.writeBundle(this.opts.bundles, join(this.opts.dir, BUILD.close)))
       } catch (err) {

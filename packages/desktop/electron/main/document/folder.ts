@@ -1,7 +1,7 @@
 // The document in the workspace's folder (EA13, docs/plans/ea13-devices-in-sync.md,
 // §4, question 2):
 //
-//   .aleph/devices/<device>/device.json          its name, its kind
+//   .aleph/devices/<device>/device.json          its name, its kind, its part in the role (§6)
 //   .aleph/devices/<device>/log/2026-11/05.loro  its updates of a day
 //   .aleph/document/<version>/manifest.json      the base: the version it holds
 //   .aleph/document/<version>/pack-00.loro …     … and the whole document, 64 packs
@@ -17,6 +17,7 @@
 import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { wallTime } from '@aleph/shared'
+import type { Tenure } from './role.js'
 
 const ALEPH_DIR = '.aleph'
 
@@ -64,6 +65,10 @@ export interface DeviceFile {
   name: string
   /** A computer can write the org files (§6); a phone never does. */
   kind: 'desktop' | 'phone'
+  /** A computer's part in who writes the files (`role.ts`): when it last ran, when it was last used, its time as the writer. */
+  seen?: number
+  used?: number
+  writes?: Tenure | null
 }
 
 /** The base's manifest. */
@@ -124,13 +129,20 @@ export class DocumentFolder {
   readDevice(device: string): DeviceFile | null {
     try {
       const read = JSON.parse(readFileSync(join(this.dirOf(device), 'device.json'), 'utf8')) as Partial<DeviceFile>
-      return typeof read.name === 'string' ? { name: read.name, kind: read.kind === 'phone' ? 'phone' : 'desktop' } : null
+      if (typeof read.name !== 'string') return null
+      return {
+        name: read.name,
+        kind: read.kind === 'phone' ? 'phone' : 'desktop',
+        ...(typeof read.seen === 'number' ? { seen: read.seen } : {}),
+        ...(typeof read.used === 'number' ? { used: read.used } : {}),
+        ...(isTenure(read.writes) ? { writes: read.writes } : {}),
+      }
     } catch {
       return null
     }
   }
 
-    /** The device's facts, written when they changed. */
+  /** The device's facts, written when they changed, through a rename: a reader never finds half of them. */
   writeDevice(file: DeviceFile): void {
     const path = join(this.deviceDir, 'device.json')
     const text = `${JSON.stringify(file, null, 2)}\n`
@@ -140,7 +152,9 @@ export class DocumentFolder {
       // Not written yet.
     }
     mkdirSync(this.deviceDir, { recursive: true })
-    writeFileSync(path, text)
+    const staged = `${path}.writing`
+    writeFileSync(staged, text)
+    renameSync(staged, path)
   }
 
   // --- the log ------------------------------------------------------------------
@@ -273,4 +287,19 @@ export class DocumentFolder {
     }
     return out
   }
+}
+
+/** A tenure as a device's file holds it, checked: a file another build wrote may hold anything. */
+function isTenure(v: unknown): v is Tenure {
+  if (typeof v !== 'object' || v === null) return false
+  const t = v as Partial<Tenure>
+  return (
+    typeof t.since === 'number' &&
+    (t.yielded === null || typeof t.yielded === 'number') &&
+    typeof t.files === 'object' &&
+    t.files !== null &&
+    (t.trash === null || typeof t.trash === 'string') &&
+    typeof t.heard === 'object' &&
+    t.heard !== null
+  )
 }

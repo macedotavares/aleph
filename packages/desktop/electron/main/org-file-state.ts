@@ -166,6 +166,36 @@ export function recordFound(db: Database, found: ReadonlyMap<string, OrgFileReco
   })()
 }
 
+/**
+ * A save on a computer that doesn't write the files (EA13b,
+ * docs/plans/ea13-devices-in-sync.md, §6): the files its render reads
+ * otherwise than their records kept to write once it holds the role, what
+ * they leave out recorded, and the index as saved, since its log holds the
+ * edit.
+ */
+export function recordAhead(db: Database, paths: Iterable<string>, unwritten: Unwritten): void {
+  db.transaction(() => {
+    const insert = db.prepare('INSERT OR IGNORE INTO org_files_ahead (path) VALUES (?)')
+    for (const path of paths) insert.run(path)
+    db.prepare('UPDATE org_file_state SET dirty = 0 WHERE id = 1').run()
+    recordUnwritten(db, unwritten)
+  })()
+}
+
+/** Whether the index holds files back: edits the folder's files lack, which its document holds. */
+export function holdsBack(db: Database): boolean {
+  return db.prepare('SELECT 1 FROM org_files_ahead LIMIT 1').pluck().get() !== undefined
+}
+
+/** The files held back, taken: the writer renders them at its next save. */
+export function takeAhead(db: Database): string[] {
+  return db.transaction(() => {
+    const paths = db.prepare('SELECT path FROM org_files_ahead ORDER BY path').pluck().all() as string[]
+    db.prepare('DELETE FROM org_files_ahead').run()
+    return paths
+  })()
+}
+
 /** Forget every file's record: the next open reads the folder. */
 export function forgetOrgFiles(db: Database): void {
   db.transaction(() => {

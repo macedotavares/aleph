@@ -135,6 +135,21 @@ export class BucketStore {
     return this.db.prepare('SELECT size, mtime, offset, folded FROM heard WHERE device = ? AND day = ?').get(device, day) as Heard | undefined
   }
 
+  /** Each device's last day of log this device read, and how far. */
+  lastHeard(): Map<string, { day: string; offset: number }> {
+    const rows = this.db
+      .prepare('SELECT device, day, offset FROM heard h WHERE day = (SELECT max(day) FROM heard WHERE device = h.device)')
+      .all() as Array<{ device: string; day: string; offset: number }>
+    return new Map(rows.map(r => [r.device, { day: r.day, offset: r.offset }]))
+  }
+
+  /** Whether this device read `device`'s log of `day` to `end` at least: whole once folded, or a later day's. */
+  heardTo(device: string, day: string, end: number): boolean {
+    const h = this.heard(device, day)
+    if (h !== undefined && (h.folded === 1 || h.offset >= end)) return true
+    return this.db.prepare('SELECT 1 FROM heard WHERE device = ? AND day > ?').pluck().get(device, day) !== undefined
+  }
+
   setHeard(device: string, day: string, h: Heard): void {
     this.db
       .prepare('INSERT OR REPLACE INTO heard (device, day, size, mtime, offset, folded) VALUES (?, ?, ?, ?, ?, ?)')

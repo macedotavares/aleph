@@ -164,6 +164,8 @@ export class OrgWriter {
   private keys: Map<string, string> | null = null
   /** The files kept between saves, the last written last (EA12b). */
   private readonly held = new Map<string, HeldFile>()
+  /** Files the next render takes whatever the writes reached, and whether the trash file renders again (`touch`). */
+  private forced: { paths: Set<string>; trash: boolean } | null = null
 
   /**
    * `whole` renders the folder whole at the first save: after a rebuild,
@@ -239,7 +241,17 @@ export class OrgWriter {
    * writer not recording says so, since it can't tell.
    */
   changed(): boolean {
-    return this.anyChange === null || this.anyChange.get() === 1
+    return this.forced !== null || this.anyChange === null || this.anyChange.get() === 1
+  }
+
+  /**
+   * The next render takes `paths` too, and the trash file whole: the files a
+   * computer held back while another wrote them (EA13b,
+   * docs/plans/ea13-devices-in-sync.md, §6), written once it holds the role.
+   */
+  touch(paths: Iterable<string>): void {
+    this.forced ??= { paths: new Set(), trash: true }
+    for (const path of paths) this.forced.paths.add(path)
   }
 
   /**
@@ -254,7 +266,9 @@ export class OrgWriter {
   render(): RenderedOrg {
     const db = this.db
     const recorded = this.drain()
-    const touched: Touched = { blocks: recorded.changed, parents: recorded.parents, globals: recorded.globals }
+    const forced = this.forced
+    this.forced = null
+    const touched: Touched = { blocks: recorded.changed, parents: recorded.parents, globals: recorded.globals || forced?.trash === true }
     const counts = { read: recorded.changed.length, lists: recorded.parents.length }
     if (
       this.coldReason === null &&
@@ -269,7 +283,8 @@ export class OrgWriter {
       // Every kept file hears what the writes named, reached or not: what
       // it read from the index may have changed all the same.
       for (const file of this.held.values()) file.heard(reached.changes)
-      const rendering = [...reached.paths].map(path => this.held.get(path) ?? new HeldFile(db, path))
+      const paths = forced === null ? reached.paths : new Set([...reached.paths, ...forced.paths])
+      const rendering = [...paths].map(path => this.held.get(path) ?? new HeldFile(db, path))
       let files = renderHeld(rendering)
       // A month's file that went or came may take its year's with it.
       if (files !== null) {

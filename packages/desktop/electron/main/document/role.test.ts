@@ -1,0 +1,223 @@
+// Which computer writes the files (EA13b, docs/plans/ea13-devices-in-sync.md,
+// §6): the rule every computer decides by, and two computers' roles over one
+// folder handing it over as you move between them.
+
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { DocumentFolder } from './folder.js'
+import { ROLE_STALE_MS, ROLE_WAIT_MS, WriterRole, decideRole, type RoleHooks, type RoleState, type Tenure } from './role.js'
+
+const T = Date.UTC(2026, 10, 5, 12)
+
+const tenure = (since: number, more: Partial<Tenure> = {}): Tenure => ({ since, yielded: null, files: {}, trash: null, heard: {}, ...more })
+const state = (more: Partial<RoleState> = {}): RoleState => ({ kind: 'desktop', seen: T, used: 0, writes: null, ...more })
+
+describe('decideRole', () => {
+  it('takes the role alone, with nothing to check', () => {
+    expect(decideRole('a', state(), new Map(), T)).toEqual({ do: 'take', from: null })
+  })
+
+  it('keeps it while no fresh computer was used later, an open with no gesture included', () => {
+    const mine = state({ used: T - 5000, writes: tenure(T - 60_000) })
+    expect(decideRole('b', mine, new Map([['a', state({ used: T - 9000 })]]), T)).toEqual({ do: 'write' })
+    const idle = state({ writes: tenure(T - 60_000) })
+    expect(decideRole('b', idle, new Map([['a', state()]]), T)).toEqual({ do: 'write' })
+    expect(decideRole('a', state(), new Map([['b', idle]]), T)).toEqual({ do: 'none' })
+  })
+
+  it('yields to a computer used later, which waits for it, then takes it from it', () => {
+    const holder = state({ used: T - 9000, writes: tenure(T - 60_000) })
+    const other = state({ used: T - 1000 })
+    expect(decideRole('a', holder, new Map([['b', other]]), T)).toEqual({ do: 'yield', to: 'b' })
+    expect(decideRole('b', other, new Map([['a', holder]]), T)).toEqual({ do: 'wait', on: 'a' })
+    const yielded = { ...holder, writes: { ...holder.writes!, yielded: T } }
+    expect(decideRole('b', other, new Map([['a', yielded]]), T)).toEqual({ do: 'take', from: 'a' })
+    expect(decideRole('a', yielded, new Map([['b', other]]), T)).toEqual({ do: 'none' })
+  })
+
+  it('takes it from a writer gone quiet, which drops it when it wakes', () => {
+    const asleep = state({ seen: T - ROLE_STALE_MS, used: T - 9000, writes: tenure(T - 600_000) })
+    const other = state({ used: T - 300_000 })
+    expect(decideRole('b', other, new Map([['a', asleep]]), T)).toEqual({ do: 'take', from: 'a' })
+    // Waking before the other took it: it slept past what it held all the same.
+    expect(decideRole('a', asleep, new Map([['b', other]]), T)).toEqual({ do: 'drop' })
+  })
+
+  it('leaves the role to the later of two that took it at once', () => {
+    const a = state({ writes: tenure(T - 2000) })
+    const b = state({ writes: tenure(T - 1000) })
+    expect(decideRole('a', a, new Map([['b', b]]), T)).toEqual({ do: 'drop' })
+    expect(decideRole('b', b, new Map([['a', a]]), T)).toEqual({ do: 'write' })
+  })
+
+  it('counts no phone, nor a computer that closed', () => {
+    const phone = state({ kind: 'phone', used: T })
+    const closed = state({ seen: 0, used: T, writes: tenure(T - 5000, { yielded: T - 1000 }) })
+    const mine = state({ used: T - 9000, writes: tenure(T - 60_000) })
+    expect(decideRole('a', mine, new Map([['p', phone], ['c', closed]]), T)).toEqual({ do: 'write' })
+    expect(decideRole('a', state(), new Map([['c', closed]]), T)).toEqual({ do: 'take', from: 'c' })
+  })
+
+  it('checks nothing when the last tenure was its own', () => {
+    const mine = state({ writes: tenure(T - 5000, { yielded: T - 1000 }) })
+    const other = state({ writes: tenure(T - 60_000, { yielded: T - 30_000 }) })
+    expect(decideRole('a', mine, new Map([['b', other]]), T)).toEqual({ do: 'take', from: null })
+  })
+
+  it('reads one order for two used at the same moment: the smaller id', () => {
+    expect(decideRole('a', state({ used: T }), new Map([['b', state({ used: T })]]), T)).toEqual({ do: 'take', from: null })
+    expect(decideRole('b', state({ used: T }), new Map([['a', state({ used: T })]]), T)).toEqual({ do: 'none' })
+  })
+})
+
+describe('two computers over one folder', () => {
+  let root: string
+  let clock: { now: number }
+
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'aleph-role-'))
+    clock = { now: T }
+  })
+  afterEach(() => rmSync(root, { recursive: true, force: true }))
+
+  interface Computer {
+    role: WriterRole
+    log: string[]
+    /** Whether `ready` says the files and logs are here. */
+    here: { ready: boolean }
+  }
+
+  function computer(id: string): Computer {
+    const log: string[] = []
+    const here = { ready: true }
+    const hooks: RoleHooks = {
+      flush: () => log.push('flush'),
+      ready: () => here.ready,
+      took: from => log.push(`took ${from === null ? 'nothing' : Object.keys(from.files).join(',') || 'none'}`),
+      left: () => log.push('left'),
+      heard: () => ({}),
+    }
+    // Its device file, as its document's open writes it.
+    const folder = new DocumentFolder(join(root, 'folder'), id)
+    folder.writeDevice({ name: id, kind: 'desktop' })
+    return { role: new WriterRole(folder, id, hooks, () => clock.now), log, here }
+  }
+
+  /** Time passes in polls of 5 s, each awake computer ticking at each. */
+  const pass = (ms: number, ...awake: Computer[]) => {
+    for (let t = 0; t < ms; t += 5000) {
+      clock.now += Math.min(5000, ms - t)
+      for (const c of awake) c.role.tick()
+    }
+  }
+
+  it('passes the role at a gesture, once the writer has yielded and named its files', () => {
+    const a = computer('a')
+    const b = computer('b')
+    a.role.tick()
+    b.role.tick()
+    expect(a.role.writing).toBe(true)
+    expect(b.role.writing).toBe(false)
+    a.role.wrote(new Map([['calendar/2026-11.org', 'blob-1']]))
+    // You turn to the other computer.
+    pass(5000, a, b)
+    b.role.gesture()
+    b.role.tick()
+    expect(b.role.writing).toBe(false)
+    a.role.tick()
+    expect(a.role.writing).toBe(false)
+    expect(a.log).toEqual(['took nothing', 'flush', 'left'])
+    // What the writer named is in the folder, and the index has taken its log.
+    b.role.tick()
+    expect(b.role.writing).toBe(true)
+    expect(b.log).toEqual(['took calendar/2026-11.org'])
+    expect(b.role.named('calendar/2026-11.org', 'blob-1')).toBe(true)
+    // And back: the first computer, used again, takes it once the second yields.
+    pass(5000, a, b)
+    a.role.gesture()
+    pass(10_000, a, b)
+    expect(a.role.writing).toBe(true)
+    expect(b.role.writing).toBe(false)
+  })
+
+  it('waits for what the writer named, and takes the role anyway after the wait', () => {
+    const a = computer('a')
+    const b = computer('b')
+    a.role.tick()
+    b.here.ready = false
+    pass(5000, a, b)
+    b.role.gesture()
+    pass(ROLE_WAIT_MS - 5000, a, b)
+    expect(a.role.writing).toBe(false)
+    expect(b.role.writing).toBe(false)
+    pass(10_000, a, b)
+    expect(b.role.writing).toBe(true)
+  })
+
+  it('takes the role from a writer that went quiet, which drops it when it wakes', () => {
+    const a = computer('a')
+    const b = computer('b')
+    a.role.tick()
+    pass(5000, a, b)
+    b.role.gesture()
+    // The writer sleeps: it says nothing for two minutes.
+    pass(ROLE_STALE_MS, b)
+    expect(b.role.writing).toBe(true)
+    a.role.tick()
+    expect(a.role.writing).toBe(false)
+    expect(a.log.at(-1)).toBe('left')
+  })
+
+  it('gives the role up at its close, to the computer left open', () => {
+    const a = computer('a')
+    const b = computer('b')
+    a.role.tick()
+    a.role.gesture()
+    pass(5000, a, b)
+    expect(b.role.writing).toBe(false)
+    a.role.close()
+    expect(a.log.at(-1)).toBe('flush')
+    b.role.tick()
+    expect(b.role.writing).toBe(true)
+  })
+
+  it('leaves the role to the later of two that met for the first time each holding it', () => {
+    const a = computer('a')
+    a.role.tick()
+    // The other's first open, before this one said it runs: it finds no writer.
+    const b = computer('b')
+    pass(1000, b)
+    expect(a.role.writing).toBe(true)
+    expect(b.role.writing).toBe(true)
+    pass(5000, a, b)
+    expect(a.role.writing).toBe(false)
+    expect(b.role.writing).toBe(true)
+  })
+
+  it('beats while open beside another, and writes its file no more often than that when nothing changes', () => {
+    const a = computer('a')
+    computer('b')
+    a.role.tick()
+    const folder = new DocumentFolder(join(root, 'folder'), 'b')
+    const seen = () => folder.readDevice('a')!.seen
+    const first = seen()
+    pass(25_000, a)
+    expect(seen()).toBe(first)
+    pass(5000, a)
+    expect(seen()).toBe(clock.now)
+  })
+
+  it('writes nothing into its file while alone in the folder, and all it holds once another comes', () => {
+    const a = computer('a')
+    const folder = new DocumentFolder(join(root, 'folder'), 'b')
+    a.role.tick()
+    a.role.wrote(new Map([['home.org', 'blob-1']]))
+    pass(60_000, a)
+    expect(folder.readDevice('a')).toEqual({ name: 'a', kind: 'desktop' })
+    computer('b')
+    pass(5000, a)
+    expect(folder.readDevice('a')?.writes?.files).toEqual({ 'home.org': 'blob-1' })
+  })
+})

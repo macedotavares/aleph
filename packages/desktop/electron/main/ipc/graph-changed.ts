@@ -60,6 +60,17 @@ export function asWindow<T>(webContentsId: number, fn: () => T): T {
   }
 }
 
+/**
+ * Whether a write now is a window's own call: a gesture of yours, which
+ * pulls the role of writing the files to this computer (EA13b,
+ * docs/plans/ea13-devices-in-sync.md, §6). A filed capture runs as no
+ * window (a negative id), and a take, a reload or the flusher's own
+ * outside any call.
+ */
+export function inWindow(): boolean {
+  return current !== null && current >= 0 && !taking
+}
+
 /** Runs `fn` as the take of another device's writes (EA13b): the change set says so. */
 export function asDevice<T>(fn: () => T): T {
   const before = taking

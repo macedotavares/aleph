@@ -16,7 +16,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { newBlockId } from '@aleph/shared'
-import { appendFileSync, rmSync, watch, writeFileSync, type FSWatcher } from 'node:fs'
+import { appendFileSync, mkdirSync, readFileSync, rmSync, watch, writeFileSync, type FSWatcher } from 'node:fs'
 import { auditScope } from './audit.js'
 import { dirname, join } from 'node:path'
 import { changedSections, joinFolder, mergeOrg, namedByLayout, scanSections, splitText } from '@aleph/org'
@@ -31,9 +31,12 @@ import { snapshotsHere, type SnapshotBuilds } from './org-sync/snapshot-builds.j
 import { FilesCarry, renderFiles } from './org-sync/file-scope.js'
 import type { Ctx } from './services/context.js'
 import type { SemanticIndex } from './services/semantic-search.js'
-import { asDevice, notifyGraphChanged, sendEverything, sendMeaning, sendSearchResults, setChangeSource } from './ipc/graph-changed.js'
+import { asDevice, inWindow, notifyGraphChanged, sendEverything, sendMeaning, sendSearchResults, setChangeSource } from './ipc/graph-changed.js'
 import { ChangeSets } from './change-sets.js'
 import { WorkspaceDocument } from './document/document.js'
+import { deviceIdentity } from './document/device.js'
+import { DocumentFolder } from './document/folder.js'
+import { WriterRole, namedIn, type RoleHooks, type Tenure } from './document/role.js'
 import { SearchKeeper } from './services/search-kept.js'
 import { applyLibraryView } from './services/views.js'
 import { homeTimeZone, readWorkspaceSettings } from './workspace-settings.js'
@@ -46,13 +49,17 @@ import { LOAD_STAMP } from './org-sync/load-version.js'
 import {
   blobId,
   forgetOrgFiles,
+  holdsBack,
   leftOut,
   markIndexDirty,
   readIndexZone,
   readOrgFileRecords,
   readOrgFileState,
+  recordAhead,
   recordFound,
   recordOrgFiles,
+  takeAhead,
+  type OrgFileRecord,
   type Unwritten,
 } from './org-file-state.js'
 import {
@@ -70,8 +77,8 @@ import {
   type FolderTexts,
 } from './workspace-folder.js'
 import { workspaceIndexDir, workspaceKey } from './workspace-index.js'
-import { WorkspaceCopies } from './workspace-files.js'
-import { TrashFile, readTrashFile, trashFileStands, trashRecord, trashToLoad, unwrittenAfter, unwrittenBeside } from './workspace-trash.js'
+import { WorkspaceCopies, recordFile } from './workspace-files.js'
+import { TRASH_FILE, TrashFile, readTrashFile, trashFileStands, trashRecord, trashToLoad, unwrittenAfter, unwrittenBeside } from './workspace-trash.js'
 import { TrashHeldWatch } from './services/trash-held.js'
 import { renderTrash, type Carried, type RenderedTrash } from './org-sync/trash-render.js'
 import { settleAllLabels } from './services/labels.js'
@@ -134,6 +141,12 @@ const WATCH_SETTLE_MS = 300
 /** After the last change set, how long before the search nodes no re-test keeps are named (EA8). */
 const SEARCHES_SETTLE_MS = 1000
 
+/** After a change in the devices' folder, how long the watch waits for the rest of it (EA13b). */
+const DEVICES_SETTLE_MS = 200
+
+/** A path in the folder that is a device's: its file or its log (EA13, `document/folder.ts`). */
+const DEVICE_PATH = /^\.aleph[\\/]devices[\\/]/u
+
 /** How many quiet stretches a file that doesn't end its last line gets to finish. */
 const WATCH_WAITS = 3
 
@@ -187,6 +200,8 @@ export interface WorkspaceSession {
    * session: a window asks as it starts, since the open's come before it.
    */
   takeLeftOut(): string[]
+  /** Whether this computer writes the folder's files now (EA13b, `document/role.ts`). */
+  writesFiles(): boolean
 }
 
 interface OpenWorkspace {
@@ -208,6 +223,8 @@ interface OpenWorkspace {
   trashHeld: () => TrashHeldWatch
   /** The document your devices keep in step (EA13a); null when it failed to open. */
   document: WorkspaceDocument | null
+  /** Which computer writes the files (EA13b). */
+  role: WriterRole
   /** The phone's snapshot (M2): one for the session, reading the index open now at each call. */
   snapshots: SnapshotWriter
   semantic: SemanticIndex | null
@@ -295,6 +312,51 @@ export function createWorkspaceSession(
     // where a save of several files waits to land.
     const last = new LastWritten(lastWrittenDir(dir))
     const staging = orgWriteStaging(dir)
+    // Which computer writes the files (EA13b, docs/plans/ea13-devices-in-sync.md,
+    // §6): this one's part, read before the open, which takes what a writer
+    // named as written. Its steps call the session's own, defined below.
+    mkdirSync(dir, { recursive: true })
+    const identity = deviceIdentity(dir)
+    /** The tenure this computer took the role from: a file it named that arrives late is its write. */
+    let predecessor: Tenure | null = null
+    const roleHooks: RoleHooks = {
+      flush: () => {
+        // After the session's own last save (a close) there is nothing more to write.
+        if (stopped || !db.open || current?.ctx.db !== db) return
+        if (timer !== null) clearTimeout(timer)
+        timer = null
+        if (dirty || writer.changed()) save()
+        history?.commitPending()
+      },
+      ready: tenure => {
+        const records = readOrgFileRecords(db)
+        for (const [path, blob] of Object.entries(tenure.files)) {
+          if (blob === null ? !records.has(path) : records.get(path)?.blob === blob) continue
+          if (blobInFolder(path) !== blob) return false
+        }
+        if (tenure.trash !== null) {
+          const found = readTrashFile(folder)
+          if (found.kind !== 'text' || found.sha256 !== tenure.trash) return false
+        }
+        return document === null || document.holds(tenure.heard)
+      },
+      took: from => {
+        predecessor = from
+        if (from !== null) takeNamed(new Map(Object.keys(from.files).map(path => [path, readFolderFile(path)])), (path, blob) => namedIn(from, path, blob), hash => hash === from.trash)
+        // What this computer held back while another wrote the files, and the trash file whole.
+        const ahead = takeAhead(db)
+        if (from === null && ahead.length === 0) return
+        writer.touch(ahead)
+        requestOrgSync()
+      },
+      left: () => {
+        predecessor = null
+      },
+      heard: () => document?.heardVersion() ?? {},
+    }
+    const role = new WriterRole(new DocumentFolder(folder, identity.id), identity.name, roleHooks)
+    /** Another computer writes the files as this one opens: the open writes none of them. */
+    const anotherWrites = role.anotherWrites()
     // Every version of the file, in a repo beside the index (H1,
     // docs/plans/history.md), with the copy the folder carries read in
     // before the file as found is committed: a moved folder, or a new Mac,
@@ -307,6 +369,7 @@ export function createWorkspaceSession(
         build,
         bundles: historyBundleDir(folder),
         zone,
+        writesBundles: () => role.writing,
       })
     }
     const opened = openWorkspaceIndex(dir, folder, {
@@ -317,6 +380,7 @@ export function createWorkspaceSession(
       behind: startRebuild !== undefined,
       rebuild: request.rebuild === true,
       ...(history === null ? {} : { history }),
+      named: { file: (path, blob) => role.named(path, blob), trash: hash => role.namedTrash(hash), leave: anotherWrites },
     })
     if (!opened.ok) {
       history?.close()
@@ -415,7 +479,10 @@ export function createWorkspaceSession(
     let document: WorkspaceDocument | null = null
     try {
       document = new WorkspaceDocument(db, { dir, folder, zone })
-      document.open()
+      // An index built again from files that may lack this computer's edits
+      // takes them from the document (EA13b); one that held an edit the
+      // files lacked at a crash is read whole into it.
+      document.open({ intoIndex: opened.path === 'rebuilt' && (anotherWrites || opened.heldBack === true), whole: opened.path === 'recovered' })
     } catch (err) {
       console.error('[document] the document could not open; the session goes on without it:', err)
       document = null
@@ -490,7 +557,8 @@ export function createWorkspaceSession(
     // index and the writer open now, which a reload replaces, at each call.
     const snapshots = new SnapshotWriter({
       folder,
-      ctx: () => (stopped || !db.open ? null : (current?.ctx ?? null)),
+      // The computer that writes the files writes it (EA13b).
+      ctx: () => (stopped || !db.open || !role.writing ? null : (current?.ctx ?? null)),
       builds: () => snapshotBuilds,
       pending: () => dirty || timer !== null,
     })
@@ -507,6 +575,7 @@ export function createWorkspaceSession(
     let cutAtSave = false
     let watcher: FSWatcher | null = null
     let watchTimer: NodeJS.Timeout | null = null
+    let devicesTimer: NodeJS.Timeout | null = null
     let watchPoll: NodeJS.Timeout | null = null
     /** The phone's captures (M2), filed as they arrive: watched while the file is. */
     const captures = new PhoneCaptures(folder, file => fileFromPhone(file))
@@ -559,6 +628,8 @@ export function createWorkspaceSession(
         }
       }
       cutAtSave = false
+      // Named in this computer's file, after its log took the save: a computer taking the role checks both (EA13b).
+      role.wrote(new Map([...changes].map(([path, text]) => [path, text === null ? null : blobId(text)])), trashRecord(db)?.sha256 ?? null)
       scheduleIdleCheck()
     }
 
@@ -644,6 +715,18 @@ export function createWorkspaceSession(
         out.full === null
           ? `${out.read} blocks and ${out.lists} child lists named, ${out.rendered} ${out.rendered === 1 ? 'file' : 'files'} rendered`
           : `everything rendered: ${out.full}`
+      if (!role.writing) {
+        // Another computer writes the files (EA13b): those this one's render
+        // reads otherwise are held back for when it takes the role, and its
+        // log takes the edit, which the writer writes into them.
+        recordAhead(db, changes.keys(), unwritten)
+        dirty = false
+        cutAtSave = false
+        semantic?.saved()
+        document?.saved()
+        console.log(`[org] ${changes.size} ${changes.size === 1 ? 'file' : 'files'} held back for the computer that writes them, in ${Math.round(performance.now() - start)} ms (${how})`)
+        return
+      }
       if (changes.size === 0) {
         // The texts the files hold already: nothing is written, and no
         // version, snapshot or semantic pass follows (E5,
@@ -651,6 +734,7 @@ export function createWorkspaceSession(
         // files, and the trash file follows the index.
         trashFile.write(trash)
         recordOrgFiles(db, new Map(), [], unwritten, indexLoad, Date.now())
+        role.wrote(new Map(), trashRecord(db)?.sha256 ?? null)
         captures.written()
         dirty = false
         if (history !== null && by !== 'phone' && (cutAtSave || history.pendingFor() >= HISTORY_MAX_WAIT_MS)) history.commitPending()
@@ -714,14 +798,56 @@ export function createWorkspaceSession(
     const outside = (listing = listOrgFiles(folder)): Map<string, string | null> =>
       changedFiles(folder, readOrgFileRecords(db), namedByLayout, listing, (path, r) => recordFound(db, new Map([[path, r]]), []))
 
+    /** A file of the folder's text, null when it holds none. */
+    const readFolderFile = (path: string): string | null => {
+      try {
+        return readFileSync(join(folder, path), 'utf8')
+      } catch {
+        return null
+      }
+    }
+    const blobInFolder = (path: string): string | null => {
+      const text = readFolderFile(path)
+      return text === null ? null : blobId(text)
+    }
+
+    /**
+     * The files of `changed` a writer named (EA13b, §6), and the trash file,
+     * recorded as written: the base an edit made outside Aleph is read
+     * against. Their content arrives by that writer's log. The paths taken.
+     */
+    const takeNamed = (
+      changed: ReadonlyMap<string, string | null>,
+      named: (path: string, blob: string | null) => boolean,
+      namedTrash: (hash: string) => boolean,
+    ): string[] => {
+      const found = new Map<string, OrgFileRecord>()
+      const gone: string[] = []
+      const texts = new Map<string, string | null>()
+      for (const [path, text] of changed) {
+        if (!named(path, text === null ? null : blobId(text))) continue
+        if (text === null) gone.push(path)
+        else found.set(path, recordOf(folder, path, text))
+        texts.set(path, text)
+      }
+      if (texts.size > 0) {
+        recordFound(db, found, gone)
+        last.write(texts)
+      }
+      const trash = readTrashFile(folder)
+      if (trash.kind === 'text' && !trashFileStands(trashRecord(db), trash) && namedTrash(trash.sha256)) recordFile(db, TRASH_FILE, trash.sha256, Date.now())
+      return [...texts.keys()]
+    }
+
     const scheduleIdleCheck = () => {
       if (idleTimer !== null) clearTimeout(idleTimer)
       idleTimer = setTimeout(() => auditScope('idle-check', () => {
         idleTimer = null
         if (!db.open) return
         // A save on its way, or an outside edit the watcher will reload:
-        // the check waits for the next quiet stretch.
-        if (dirty || stopped || timer !== null) return
+        // the check waits for the next quiet stretch. Another computer
+        // writing the files checks them (EA13b).
+        if (dirty || stopped || timer !== null || !role.writing) return
         if (outside().size > 0) return
         try {
           checkSaved()
@@ -757,6 +883,24 @@ export function createWorkspaceSession(
       if (stopped || !db.open) return 'unchanged'
       const changed = outside(listing)
       if (changed.size === 0) return 'unchanged'
+      // Another computer writes the files (EA13b, §6): what it named is
+      // recorded as written, and an edit made outside Aleph left to it.
+      if (!role.writing) {
+        takeNamed(changed, (path, blob) => role.named(path, blob), hash => role.namedTrash(hash))
+        return 'unchanged'
+      }
+      // A file the last writer named that arrived after this computer took
+      // the role is its write: recorded, and written again from the index.
+      if (predecessor !== null) {
+        const from = predecessor
+        const late = takeNamed(changed, (path, blob) => namedIn(from, path, blob), hash => hash === from.trash)
+        if (late.length > 0) {
+          for (const path of late) changed.delete(path)
+          writer.touch(late)
+          requestOrgSync()
+          if (changed.size === 0) return 'unchanged'
+        }
+      }
       // Gone, or between a sync service's delete and its write.
       if (changed.has('home.org') && changed.get('home.org') === null) return 'missing'
       if (!final && [...changed.values()].some(t => t !== null && t.length > 0 && !t.endsWith('\n'))) return 'wait'
@@ -818,6 +962,8 @@ export function createWorkspaceSession(
         for (const [path, text] of changed) if (text !== null) found.set(path, recordOf(folder, path, text))
         recordFound(db, found, [...changed].filter(([, text]) => text === null).map(([path]) => path))
         last.write(changed)
+        // Named as taken in, for the computers that don't write the files to record (EA13b).
+        role.wrote(new Map([...changed].map(([path, text]) => [path, text === null ? null : blobId(text)])))
         // The idle check renders them as the index now holds them.
         for (const path of changed.keys()) savedSince.add(path)
         trashHeld.settle()
@@ -874,6 +1020,9 @@ export function createWorkspaceSession(
       }
       takeIndex(opened.db)
       applyLibraryView(opened.db, readWorkspaceSettings(folder).library, Date.now())
+      // What the load wrote back, as the files now hold it, named for the others (EA13b).
+      const rebuilt = readOrgFileRecords(db)
+      role.wrote(new Map([...changed.keys()].map(path => [path, rebuilt.get(path)?.blob ?? null])), trashRecord(db)?.sha256 ?? null)
       // Built by this build's load: nothing is left to rebuild behind.
       indexLoad = LOAD_STAMP
       dirty = false
@@ -924,8 +1073,12 @@ export function createWorkspaceSession(
       db.close()
     }
 
-    /** Take `next` as the index: the session's triggers, keepers and copies on it. */
-    const takeIndex = (next: Database) => {
+    /**
+     * Take `next` as the index: the session's triggers, keepers and copies on
+     * it. `intoIndex`: built from files that may lack this computer's edits,
+     * it takes them from the document (EA13b).
+     */
+    const takeIndex = (next: Database, intoIndex = false) => {
       db = next
       // Built again: the first save renders the folder whole.
       writer = new OrgWriter(db, 'the index was built again')
@@ -942,7 +1095,7 @@ export function createWorkspaceSession(
       trashHeld = new TrashHeldWatch(db)
       trashHeld.install()
       // The document reads the new index whole: it was built from the files.
-      document?.reopened(db)
+      document?.reopened(db, intoIndex)
       if (current !== null) current.ctx = { ...current.ctx, db }
     }
 
@@ -1014,10 +1167,13 @@ export function createWorkspaceSession(
         console.error('[org] the index built behind the window could not catch up; the index serves as it is:', err)
         return removeIndex(dir, name)
       }
+      // Built from what the folder's files hold: without the role, or with
+      // files held back, they lack edits the document holds (EA13b).
+      const intoIndex = !role.writing || holdsBack(db)
       releaseIndex()
       replaceIndex(dir, name)
       try {
-        takeIndex(openDatabase(dir))
+        takeIndex(openDatabase(dir), intoIndex)
       } catch (err) {
         console.error('[org] the index failed to open after the swap; nothing more is written this session:', err)
         stopped = true
@@ -1114,6 +1270,8 @@ export function createWorkspaceSession(
     const fileFromPhone = (file: (ctx: Ctx) => number): boolean => {
       const ctx = current?.ctx
       if (stopped || ctx === undefined || ctx.db !== db || !db.open) return false
+      // The computer that writes the files files them (EA13b).
+      if (!role.writing) return false
       if (outside().size > 0) return false
       if (timer !== null) clearTimeout(timer)
       timer = null
@@ -1162,6 +1320,8 @@ export function createWorkspaceSession(
       watchTimer = null
       if (watchPoll !== null) clearInterval(watchPoll)
       watchPoll = null
+      if (devicesTimer !== null) clearTimeout(devicesTimer)
+      devicesTimer = null
       watcher?.close()
       watcher = null
       captures.stop()
@@ -1185,6 +1345,12 @@ export function createWorkspaceSession(
       captures.start()
       try {
         watcher = watch(folder, { recursive: true }, (_event, file) => {
+          // Another device's log or file: its writes, and the role, taken
+          // as they land rather than at the poll (EA13b).
+          if (file !== null && DEVICE_PATH.test(file)) {
+            devicesSoon()
+            return
+          }
           // A file the layout doesn't name is read for its name alone: the
           // window hears of one the load leaves out.
           if (file !== null && !namedByLayout(file) && !listedByFolder(file)) return
@@ -1195,9 +1361,11 @@ export function createWorkspaceSession(
         console.error('[org] the workspace folder can’t be watched; edits made outside Aleph load at the next check:', err)
       }
       watchPoll = setInterval(() => auditScope('watch-poll', () => {
-        // The poll reads the captures' folder too, and the other devices' logs (EA13b).
+        // The poll reads the captures' folder too, and the other devices' logs
+        // and files, which may pass the role (EA13b).
         captures.poll()
         takeFromDevices()
+        role.tick()
         if (watchTimer !== null || stopped || !db.open) return
         const records = readOrgFileRecords(db)
         const found = listOrgFiles(folder)
@@ -1207,6 +1375,15 @@ export function createWorkspaceSession(
         if (moved) watchSoon(0)
       }), WATCH_POLL_MS)
       watchPoll.unref()
+    }
+    const devicesSoon = () => {
+      if (devicesTimer !== null) clearTimeout(devicesTimer)
+      devicesTimer = setTimeout(() => auditScope('devices', () => {
+        devicesTimer = null
+        if (stopped || current?.ctx.db !== db) return
+        takeFromDevices()
+        role.tick()
+      }), DEVICES_SETTLE_MS)
     }
     const watchSoon = (waited: number) => {
       if (watchTimer !== null) clearTimeout(watchTimer)
@@ -1249,6 +1426,8 @@ export function createWorkspaceSession(
     // signal here, so file I/O never sits on the keystroke path.
     function requestOrgSync(): void {
       if (stopped) return
+      // A write from a window is your gesture: the role follows it here (EA13b).
+      if (inWindow()) role.gesture()
       // A write that changed what the trash holds: its held rows first, so
       // every read after it leaves them out (EA4).
       trashHeld.settle()
@@ -1282,6 +1461,11 @@ export function createWorkspaceSession(
       if (stopped) return
       // Positions and widths still waiting on their second (V2).
       copies.flushLayout()
+      // Another computer writes the files (EA13b): this one's log takes what it holds.
+      if (!role.writing) {
+        if (dirty || writer.changed()) save()
+        return
+      }
       const changed = dirty ? outside() : new Map<string, string | null>()
       if (changed.size > 0) {
         // The files changed outside Aleph with an edit pending: the two merge
@@ -1348,6 +1532,7 @@ export function createWorkspaceSession(
       copies: () => copies,
       trashHeld: () => trashHeld,
       document,
+      role,
       snapshots,
       semantic,
       searchRuns,
@@ -1355,6 +1540,10 @@ export function createWorkspaceSession(
       history,
       windowMisses: verifying ? join(dir, 'window-change-misses.log') : null,
     }
+    // What the other devices wrote since this one last ran, then the role,
+    // before the first save (EA13b).
+    takeFromDevices()
+    role.tick()
     startWatching()
     armMidnight()
     if (indexLoad !== LOAD_STAMP) rebuildBehind()
@@ -1403,6 +1592,7 @@ export function createWorkspaceSession(
     const copies = current.copies()
     const trashHeld = current.trashHeld()
     const document = current.document
+    const role = current.role
     // The final save scheduled an idle check; the index it would read is
     // about to close.
     current.cancel()
@@ -1414,6 +1604,8 @@ export function createWorkspaceSession(
     // versions open for reading go with the session.
     ctx.versions?.closeAll()
     history?.close()
+    // The role given up, after History's last bundle and before the document closes (EA13b).
+    role.close()
     semantic?.stop()
     searchRuns?.stop()
     snapshotBuilds.stop()
@@ -1451,5 +1643,6 @@ export function createWorkspaceSession(
       pendingLeftOut = []
       return files
     },
+    writesFiles: () => current?.role.writing ?? false,
   }
 }
