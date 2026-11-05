@@ -1,7 +1,8 @@
-// This Mac, as a device of the workspace (EA13, docs/plans/ea13-devices-in-sync.md,
+// This computer, as a device of the workspace (EA13, docs/plans/ea13-devices-in-sync.md,
 // §1): an id made at its first open of the workspace and kept in app data
-// (`workspaces/<key>/device.json`), with the Mac's name (System Settings ›
-// General › Sharing). And the Loro peer each process that writes the
+// (`workspaces/<key>/device.json`), with the computer's name as its system
+// shows it (on a Mac, System Settings › General › Sharing; elsewhere, the
+// host's name). And the Loro peer each process that writes the
 // document takes at each start: two writers with one peer corrupt a
 // document, and the backlog script runs beside a running Aleph.
 
@@ -16,13 +17,15 @@ export interface DeviceIdentity {
   name: string
 }
 
-/** The Mac's name, as Sharing shows it; the host's name where none is read. */
-function macName(): string {
-  try {
-    const name = execFileSync('/usr/sbin/scutil', ['--get', 'ComputerName'], { encoding: 'utf8', timeout: 2000 }).trim()
-    if (name !== '') return name
-  } catch {
-    // Not a Mac, or no name set.
+/** The computer's name: a Mac's as Sharing shows it, any other's its host's. */
+function computerName(): string {
+  if (process.platform === 'darwin') {
+    try {
+      const name = execFileSync('/usr/sbin/scutil', ['--get', 'ComputerName'], { encoding: 'utf8', timeout: 2000 }).trim()
+      if (name !== '') return name
+    } catch {
+      // No name set.
+    }
   }
   return hostname().replace(/\.local$/u, '')
 }
@@ -36,7 +39,7 @@ export function deviceIdentity(dir: string): DeviceIdentity {
   } catch {
     // Its first open.
   }
-  const made = { id: randomUUID(), name: macName() }
+  const made = { id: randomUUID(), name: computerName() }
   writeFileSync(path, `${JSON.stringify(made, null, 2)}\n`)
   return made
 }

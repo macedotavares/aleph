@@ -56,7 +56,7 @@ export interface Ctx {
    */
   folder?: string
   /**
-   * This Mac among the workspace's devices (EA13b, docs/plans/ea13-devices-in-sync.md,
+   * This computer among the workspace's devices (EA13b, docs/plans/ea13-devices-in-sync.md,
    * §5): its name, and who last changed a row's text from another device,
    * and when, as the takes heard it. Absent in tests and without a document.
    */
@@ -82,7 +82,7 @@ export interface Ctx {
   settleVersion?: () => Promise<void>
 }
 
-/** This Mac among the workspace's devices, as a service reads it. */
+/** This computer among the workspace's devices, as a service reads it. */
 export interface DevicesView {
   name: string
   /** The device whose take last changed `id`'s text, and when that edit was made; null when none did lately. */

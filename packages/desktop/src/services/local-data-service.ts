@@ -734,7 +734,7 @@ const GRAPH_SETTLED_MS = 1000
 async function repaintEditorsFromIndex(changed: ReadonlySet<string>, every = false, outside: 'file' | 'device' | null = every ? 'file' : null): Promise<void> {
   const active = document.activeElement
   const all = [...document.querySelectorAll<HTMLElement>('.block-editor-input[data-block-id]:not([data-pill-widget])')]
-  // The editor being typed in, its block changed outside this Mac's windows
+  // The editor being typed in, its block changed outside this computer's windows
   // (a reload, LR1; another device, EA13b): its hook takes the new text, or
   // keeps typing not yet saved.
   const focused = all.find(el => el === active || el.contains(active))

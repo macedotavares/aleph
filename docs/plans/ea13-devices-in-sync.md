@@ -9,6 +9,29 @@ files, which it projects to. Its questions are at the end, under Decide
 first. The design below takes each recommendation and names the question
 whose answer would change it.
 
+## Platforms
+
+Aleph will run on macOS, Windows and Linux, and on more than one kind of
+phone. "Mac" below stands for any computer Aleph runs on, and "the phone"
+for any phone: nothing in the design reads the platform. The document, the
+logs, the base, the repairs and the role are files and rules every platform
+keeps alike, and the rules a merge decides by are in `@aleph/shared` for a
+phone to port. The platform shows in four places:
+
+- **The folder's sync.** The measures here are iCloud Drive's (4 to 9 s for
+  an edit, 15 minutes for 10,000 small files). Any service that syncs a
+  folder carries the same files: OneDrive or Dropbox on Windows, Syncthing
+  on Linux, which iCloud has no client for. Each file has one writer, which
+  is what such services handle well. M8's direct path between devices needs
+  none.
+- **A device's name**: a Mac's as Sharing shows it, any other computer's
+  its host name (`device.ts`).
+- **A device's kind** in its `device.json`: `desktop` or `phone`. A
+  computer can write the org files; a phone never does (§6).
+- **The Devices group's label** (EA13c): the platform's own word for the
+  computer you're on, "This Mac", "This PC" or "This computer" (Claude's
+  call, 2026-11-05).
+
 ## What EA7 settled
 
 - **The truth between your devices** is Loro in buckets (your answer of
@@ -251,7 +274,7 @@ line.
 - A second Mac's first open shows the window at launch while its index
   loads, as today.
 - A Devices group in Settings › Workspace (question 7). Each
-  device is a row (its name, "This Mac", when it was last heard from, and a
+  device is a row (its name, "This Mac" or its platform's word, when it was last heard from, and a
   mark on the one that writes the files), read-only; one device alone shows
   this Mac's row; a device unheard from for a day says since when. Its rows'
   text updates in place, with no motion.

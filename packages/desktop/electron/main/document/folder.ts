@@ -7,7 +7,7 @@
 //   .aleph/document/<version>/pack-00.loro …     … and the whole document, 64 packs
 //
 // Every file has one writer: a device writes only into its own folder, and
-// the base is written by the Mac that writes the files. A day's log is
+// the base is written by the computer that writes the files. A day's log is
 // appended at each settle, a record a bucket touched, and folded into one
 // update a bucket once the day is over. A log or a pack is a run of records,
 // each a bucket's number and its bytes' length (32 bits each, little-endian)
@@ -62,7 +62,8 @@ export function decodeRecordsTo(buf: Buffer, at = 0): { records: DocumentRecord[
 /** A device's facts in the folder. */
 export interface DeviceFile {
   name: string
-  kind: 'mac' | 'phone'
+  /** A computer can write the org files (§6); a phone never does. */
+  kind: 'desktop' | 'phone'
 }
 
 /** The base's manifest. */
@@ -123,7 +124,7 @@ export class DocumentFolder {
   readDevice(device: string): DeviceFile | null {
     try {
       const read = JSON.parse(readFileSync(join(this.dirOf(device), 'device.json'), 'utf8')) as Partial<DeviceFile>
-      return typeof read.name === 'string' ? { name: read.name, kind: read.kind === 'phone' ? 'phone' : 'mac' } : null
+      return typeof read.name === 'string' ? { name: read.name, kind: read.kind === 'phone' ? 'phone' : 'desktop' } : null
     } catch {
       return null
     }

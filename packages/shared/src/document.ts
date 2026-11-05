@@ -1,9 +1,10 @@
 // The document your devices keep in step (EA13,
 // docs/plans/ea13-devices-in-sync.md, §2): the workspace as 4,096 Loro
 // documents, the buckets, a block's bucket a hash of its id that never
-// changes (EA7, docs/plans/ea7-the-crdt-measured.md, The buckets). The Mac
-// writes it from the index (`electron/main/document/`); the phone will read
-// and write it in Swift (M6, M7), so its shape is named here.
+// changes (EA7, docs/plans/ea7-the-crdt-measured.md, The buckets). A computer
+// writes it from the index (`electron/main/document/`); a phone will read
+// and write it in its own language (Swift on the iPhone, M6, M7), so its
+// shape, and the rules a merge decides by, are named here.
 //
 // A bucket holds
 //

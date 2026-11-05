@@ -253,13 +253,13 @@ describe('the crossings (EA13b, §5)', () => {
 
     it('typing not yet saved stands, and the other device’s text goes beside it, named', async () => {
       await withDevices((a, b) => {
-        // Both Macs share a name here: a's is told apart for the note.
-        a.doc.folder.writeDevice({ name: 'The other Mac', kind: 'mac' })
-        edit(a, PERSON, 'Ana, from the other Mac', 7)
+        // Both devices share a name here: a's is told apart for the note.
+        a.doc.folder.writeDevice({ name: 'The other laptop', kind: 'desktop' })
+        edit(a, PERSON, 'Ana, from the other laptop', 7)
         b.doc.take()
-        expect(b.doc.textFrom(PERSON)).toEqual({ by: 'The other Mac', at: Date.UTC(2026, 10, 5, 12, 7) })
+        expect(b.doc.textFrom(PERSON)).toEqual({ by: 'The other laptop', at: Date.UTC(2026, 10, 5, 12, 7) })
         // b's window held typing in the row: it asks for the copy, then its save lands.
-        const ctx: Ctx = { ...b.ctx, devices: { name: 'This Mac', textFrom: id => b.doc.textFrom(id) } }
+        const ctx: Ctx = { ...b.ctx, devices: { name: 'This laptop', textFrom: id => b.doc.textFrom(id) } }
         keepOtherDeviceText(ctx, PERSON, contentOf(b, PERSON))
         updateBlock(b.ctx, PERSON, 'Ana, typed here', null)
         settled(b)
@@ -267,8 +267,8 @@ describe('the crossings (EA13b, §5)', () => {
         for (const d of [a, b]) {
           expect(contentOf(d, PERSON)).toBe('Ana, typed here')
           const copy = after(d, PERSON, HOME_BLOCK_ID)
-          expect(copy.text).toBe('Ana, from the other Mac')
-          expect(copy.note).toMatch(/^Changed on The other Mac at \d\d:\d\d; This Mac’s edit kept above$/u)
+          expect(copy.text).toBe('Ana, from the other laptop')
+          expect(copy.note).toMatch(/^Changed on The other laptop at \d\d:\d\d; This laptop’s edit kept above$/u)
         }
         same(a, b, 'after')
       })

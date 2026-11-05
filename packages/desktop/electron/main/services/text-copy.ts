@@ -66,5 +66,5 @@ export function keepTextCopy(ctx: Ctx, blockId: string, text: string, note: stri
  */
 export function keepOtherDeviceText(ctx: Ctx, blockId: string, text: string): string | null {
   const from = ctx.devices?.textFrom(blockId) ?? { by: 'another device', at: nowMs() }
-  return keepTextCopy(ctx, blockId, text, copyNote(from.by, from.at, ctx.devices?.name ?? 'this Mac'))
+  return keepTextCopy(ctx, blockId, text, copyNote(from.by, from.at, ctx.devices?.name ?? 'this device'))
 }

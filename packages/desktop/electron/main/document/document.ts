@@ -1,4 +1,4 @@
-// The workspace's document on this Mac (EA13a, docs/plans/ea13-devices-in-sync.md):
+// The workspace's document on this computer (EA13a, docs/plans/ea13-devices-in-sync.md):
 // the device, its buckets in app data, the triggers and the translator that
 // write the session's changes into them once each call has answered, the
 // seed, and the device's log and the base in the folder.
@@ -82,7 +82,7 @@ export function filesSignature(db: Database): string {
   return `${files ?? ''}/${trash ?? ''}`
 }
 
-/** The seed's peer, from what it seeds: two Macs seeding the same files share it, and different files never do. */
+/** The seed's peer, from what it seeds: two computers seeding the same files share it, and different files never do. */
 export function seedPeer(signature: string): bigint {
   const peer = createHash('sha256').update(`aleph-seed/${signature}`).digest().readBigUInt64BE(0)
   return peer === 0n ? 1n : peer
@@ -138,7 +138,7 @@ export class WorkspaceDocument {
   open(): void {
     this.triggers.install()
     try {
-      this.folder.writeDevice({ name: this.identity.name, kind: 'mac' })
+      this.folder.writeDevice({ name: this.identity.name, kind: 'desktop' })
     } catch (err) {
       console.error('[document] the device file could not be written:', err)
     }

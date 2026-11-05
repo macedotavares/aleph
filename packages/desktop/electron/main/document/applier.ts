@@ -498,7 +498,7 @@ export class Applier {
     const db = this.db
     const exists = statement(db, 'SELECT 1 FROM blocks WHERE id = ?', { pluck: true })
     // A parent the index doesn't hold: a day another device made and left
-    // out of the files (its rows went to the trash before this Mac took
+    // out of the files (its rows went to the trash before this computer took
     // it) is made from its date, as it would be here; anything else waits
     // for the import that brings it.
     if (parent !== DOCUMENT_ROOTS && exists.get(parent) === undefined) {

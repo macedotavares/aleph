@@ -459,7 +459,7 @@ export class Translator {
 /**
  * The buckets seeded from the index, `from` to `to`: every record, list and
  * settings row whose id falls in them, written by `peer` in a fixed order
- * into empty buckets (§7). Two Macs that seed the same files make the same
+ * into empty buckets (§7). Two computers that seed the same files make the same
  * operations, and their merge holds one copy of each.
  */
 export function seedBuckets(db: Database, reader: DocumentReader, store: BucketStore, peer: bigint, buckets: readonly number[], plan: SeedPlan): void {
