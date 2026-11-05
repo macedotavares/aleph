@@ -1,0 +1,227 @@
+// A device's buckets (EA13, docs/plans/ea13-devices-in-sync.md, §2): kept in
+// app data, in a database of their own (`workspaces/<key>/document.db`), a
+// row a bucket holding its snapshot and the updates past it, and 64 of them
+// loaded at most. A bucket that leaves the cache with eight updates or more
+// has them folded into its snapshot, so a cold load replays few (EA7), and
+// one the cache keeps is folded where it stands at 64.
+//
+// Each update this device makes waits in the outbox until the saves settle,
+// when it joins the device's log in the folder (`folder.ts`): a crash between
+// the two loses nothing.
+//
+// Beside them, each record's projection: a hash of what the document holds
+// for the block, and the names a label that follows it reads. A record the
+// translator reads again that hashes the same is left, and its bucket stays
+// unloaded: a rename reads the rows that show the name, as its relabel does,
+// and loads only the node's bucket. A changed name has the rows whose label
+// it reads read again.
+
+import Database from 'better-sqlite3'
+import type { Database as Db } from 'better-sqlite3'
+import { DOCUMENT_BUCKETS } from '@aleph/shared'
+import { loro, type Loro } from './loro.js'
+
+export const DOCUMENT_DB = 'document.db'
+
+/** The buckets kept loaded between writes (EA7: about 40 MB at a million blocks). */
+const CACHE = 64
+
+/** A bucket leaving the cache with this many updates is folded into its snapshot. */
+const FOLD_AT = 8
+
+/** A bucket the cache keeps with this many is folded where it stands: a row typed into for an hour. */
+const FOLD_HELD_AT = 64
+
+const SCHEMA = `
+CREATE TABLE IF NOT EXISTS buckets (bucket INTEGER PRIMARY KEY, snapshot BLOB NOT NULL);
+CREATE TABLE IF NOT EXISTS updates (bucket INTEGER NOT NULL, seq INTEGER NOT NULL, bytes BLOB NOT NULL, PRIMARY KEY (bucket, seq)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS outbox (seq INTEGER PRIMARY KEY AUTOINCREMENT, bucket INTEGER NOT NULL, bytes BLOB NOT NULL);
+CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS projected (id TEXT PRIMARY KEY, hash TEXT NOT NULL, names TEXT NOT NULL) WITHOUT ROWID;
+`
+
+/** What the document holds for a block, as `projected` keeps it. */
+export interface Projection {
+  hash: string
+  /** The names a label that follows the block reads, as `DocumentReader.names` gives them. */
+  names: string
+}
+
+export class BucketStore {
+  private readonly db: Db
+  private readonly cache = new Map<number, Loro.LoroDoc>()
+  /** Loads since the store opened, for the tests and the measure. */
+  loads = 0
+
+  constructor(
+    path: string,
+    /** This process's peer: each start takes its own (§1). */
+    readonly peer: bigint,
+    readonly n: number = DOCUMENT_BUCKETS,
+  ) {
+    this.db = new Database(path)
+    this.db.pragma('journal_mode = WAL')
+    this.db.exec(SCHEMA)
+  }
+
+  /** A bucket, loaded when the cache doesn't hold it, and the most recently used now. */
+  doc(b: number): Loro.LoroDoc {
+    const hit = this.cache.get(b)
+    if (hit !== undefined) {
+      this.cache.delete(b)
+      this.cache.set(b, hit)
+      return hit
+    }
+    const doc = this.load(b)
+    doc.setPeerId(this.peer)
+    this.cache.set(b, doc)
+    return doc
+  }
+
+  /** A bucket as the store holds it, loaded apart from the cache: the caller lets it go. */
+  load(b: number): Loro.LoroDoc {
+    const snapshot = this.db.prepare('SELECT snapshot FROM buckets WHERE bucket = ?').pluck().get(b) as Buffer | undefined
+    const doc = snapshot === undefined ? new loro.LoroDoc() : loro.LoroDoc.fromSnapshot(snapshot)
+    const updates = this.db.prepare('SELECT bytes FROM updates WHERE bucket = ? ORDER BY seq').pluck().all(b) as Buffer[]
+    if (updates.length > 0) doc.importBatch(updates)
+    this.loads++
+    return doc
+  }
+
+  /** A bucket's update this device made: kept past its snapshot, and in the outbox for the log. */
+  keep(b: number, update: Uint8Array): void {
+    const seq = (this.db.prepare('SELECT ifnull(max(seq), 0) + 1 FROM updates WHERE bucket = ?').pluck().get(b) as number)
+    this.db.prepare('INSERT INTO updates (bucket, seq, bytes) VALUES (?, ?, ?)').run(b, seq, update)
+    this.db.prepare('INSERT INTO outbox (bucket, bytes) VALUES (?, ?)').run(b, update)
+    const held = this.cache.get(b)
+    if (held !== undefined && seq >= FOLD_HELD_AT) this.fold(b, held)
+  }
+
+  /** A bucket's updates folded into its snapshot. */
+  private fold(b: number, doc: Loro.LoroDoc): void {
+    const snapshot = doc.export({ mode: 'snapshot' })
+    this.transaction(() => {
+      this.db.prepare('INSERT OR REPLACE INTO buckets (bucket, snapshot) VALUES (?, ?)').run(b, snapshot)
+      this.db.prepare('DELETE FROM updates WHERE bucket = ?').run(b)
+    })
+  }
+
+  /** `fn` in one transaction of the store. */
+  transaction<T>(fn: () => T): T {
+    return this.db.transaction(fn)()
+  }
+
+  /** The least recently used buckets go, down to the cache's size. */
+  trim(): void {
+    for (const [b, doc] of this.cache) {
+      if (this.cache.size <= CACHE) break
+      this.cache.delete(b)
+      this.evict(b, doc)
+    }
+  }
+
+  /** A bucket leaving the cache, its updates folded into its snapshot when they're many. */
+  private evict(b: number, doc: Loro.LoroDoc): void {
+    const count = this.db.prepare('SELECT count(*) FROM updates WHERE bucket = ?').pluck().get(b) as number
+    if (count >= FOLD_AT) this.fold(b, doc)
+    doc.free()
+  }
+
+  /** Every cached bucket goes. */
+  drop(): void {
+    for (const [b, doc] of this.cache) this.evict(b, doc)
+    this.cache.clear()
+  }
+
+  /** A bucket's whole state, as a snapshot: the stored one when nothing is past it. */
+  snapshot(b: number): Uint8Array | null {
+    const updates = this.db.prepare('SELECT count(*) FROM updates WHERE bucket = ?').pluck().get(b) as number
+    if (updates === 0) {
+      const stored = this.db.prepare('SELECT snapshot FROM buckets WHERE bucket = ?').pluck().get(b) as Buffer | undefined
+      return stored === undefined ? null : new Uint8Array(stored)
+    }
+    const cached = this.cache.get(b)
+    if (cached !== undefined) return cached.export({ mode: 'snapshot' })
+    const doc = this.load(b)
+    const bytes = doc.export({ mode: 'snapshot' })
+    doc.free()
+    return bytes
+  }
+
+  /** A bucket's snapshot written whole, as a seed makes it, with nothing past it. */
+  replace(b: number, snapshot: Uint8Array): void {
+    const cached = this.cache.get(b)
+    if (cached !== undefined) {
+      cached.free()
+      this.cache.delete(b)
+    }
+    this.db.prepare('INSERT OR REPLACE INTO buckets (bucket, snapshot) VALUES (?, ?)').run(b, snapshot)
+    this.db.prepare('DELETE FROM updates WHERE bucket = ?').run(b)
+  }
+
+  /** A bucket emptied: a seed that writes nothing in it. */
+  clear(b: number): void {
+    const cached = this.cache.get(b)
+    if (cached !== undefined) {
+      cached.free()
+      this.cache.delete(b)
+    }
+    this.db.prepare('DELETE FROM buckets WHERE bucket = ?').run(b)
+    this.db.prepare('DELETE FROM updates WHERE bucket = ?').run(b)
+  }
+
+  /** The updates waiting for the log, in order, and forget them. */
+  takeOutbox(): Array<[bucket: number, update: Uint8Array]> {
+    return this.transaction(() => {
+      const rows = this.db.prepare('SELECT bucket, bytes FROM outbox ORDER BY seq').raw().all() as Array<[number, Buffer]>
+      if (rows.length > 0) this.db.prepare('DELETE FROM outbox').run()
+      return rows.map(([b, bytes]) => [b, new Uint8Array(bytes)] as [number, Uint8Array])
+    })
+  }
+
+  /** What the document holds for `id`, as last written; undefined for a block it holds no record of. */
+  projection(id: string): Projection | undefined {
+    return this.db.prepare('SELECT hash, names FROM projected WHERE id = ?').get(id) as Projection | undefined
+  }
+
+  /** A record's projection, as just written; null for a record taken away. */
+  project(id: string, p: Projection | null): void {
+    if (p === null) this.db.prepare('DELETE FROM projected WHERE id = ?').run(id)
+    else this.db.prepare('INSERT OR REPLACE INTO projected (id, hash, names) VALUES (?, ?, ?)').run(id, p.hash, p.names)
+  }
+
+  /** Every bucket, update and projection gone: a seed writes them again. */
+  clearAll(): void {
+    for (const doc of this.cache.values()) doc.free()
+    this.cache.clear()
+    this.transaction(() => {
+      for (const table of ['buckets', 'updates', 'projected']) this.db.prepare(`DELETE FROM ${table}`).run()
+    })
+  }
+
+  /** The buckets that hold anything, in order: all, or those from `from` up to `to`. */
+  stored(from = 0, to = this.n): number[] {
+    return this.db
+      .prepare('SELECT bucket FROM buckets WHERE bucket >= @from AND bucket < @to UNION SELECT bucket FROM updates WHERE bucket >= @from AND bucket < @to ORDER BY 1')
+      .pluck()
+      .all({ from, to }) as number[]
+  }
+
+  meta(key: string): string | null {
+    return (this.db.prepare('SELECT value FROM meta WHERE key = ?').pluck().get(key) as string | undefined) ?? null
+  }
+
+  setMeta(key: string, value: string | null): void {
+    if (value === null) this.db.prepare('DELETE FROM meta WHERE key = ?').run(key)
+    else this.db.prepare('INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)').run(key, value)
+  }
+
+  get cached(): number {
+    return this.cache.size
+  }
+
+  close(): void {
+    this.drop()
+    this.db.close()
+  }
+}

@@ -264,6 +264,47 @@ Four parts, each its own run of commits, in this order:
 | EA13c | The rest of the folder: settings, positions and widths in the document, the trash, the snapshot and the captures by the writer, History, a new device, the Devices group | M–L |
 | EA13d | Showoff seeded and converted, the live check, the measure, the rules amended | M |
 
+### EA13a, as built (2026-11-05)
+
+The document holds what the files hold, and no more, so a seed of the
+saved files and the document the session wrote are the same. Found while
+building it, each taken as Claude's call:
+
+- **A value written as its own line** (`:director: Directed by [[id:…][Ana]]`)
+  is kept as that line, and its block has no record: the file names no id
+  for it, and every load gives it a new one.
+- **A year, month or day the files leave out**, holding no row, is left out
+  of the document too, and of its parent's list.
+- **Times to the minute**, as the files write them. A field's source (a
+  tag's, or its own) is read from the block's tags, as a load reads it, and
+  isn't kept.
+- **A label is derived from the rows as they read**: a mention that says its
+  node's name is `[[id:X]]`. A node renamed, turned into code, or edited in
+  the file has the rows holding its old or new label read again, which is
+  the relabel's own work. A record that reads the same as its projection (a
+  hash kept beside the buckets in `document.db`) loads no bucket, so a
+  rename writes one record and loads one bucket. A tag's rename is marked
+  (`db/relabel.ts`) and records nothing on its carriers.
+- **A tag kept by its block's id**: a tag block placed in Tags or taken out,
+  trashed or restored has the carriers of its name read again, since the
+  name may name another block now.
+- **The open's writes** (a file edited while Aleph was closed, a rebuild) come
+  before the document's triggers: the document records the files it last
+  saw (`org_file_state`'s hash and the trash file's), and an open that finds
+  others reads the index whole into it.
+
+For EA13b:
+
+- **A seed is a function of the files Aleph saved**, where every heading has
+  its id. A heading typed in Emacs with none takes a new id at each load, as
+  a load-made block does (a tag's `Fields`), so two Macs seeding such files
+  apart would hold two records for it. The merge's repairs take them.
+- **The cases a load builds otherwise by the file's design** (a row whose
+  whole text is one link, a value's block linked from elsewhere, two fields
+  whose drawer keys collide, a trashed row under a day the files leave out)
+  hold the document to the index, and a seed to it only up to that step
+  (`document.test.ts`, `SEED_STOPS`).
+
 ## Tests
 
 - **`document.test.ts`**: after each write of a random walk through the

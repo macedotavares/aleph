@@ -1,0 +1,234 @@
+// The document in the workspace's folder (EA13, docs/plans/ea13-devices-in-sync.md,
+// §4, question 2):
+//
+//   .aleph/devices/<device>/device.json          its name, its kind
+//   .aleph/devices/<device>/log/2026-11/05.loro  its updates of a day
+//   .aleph/document/<version>/manifest.json      the base: the version it holds
+//   .aleph/document/<version>/pack-00.loro …     … and the whole document, 64 packs
+//
+// Every file has one writer: a device writes only into its own folder, and
+// the base is written by the Mac that writes the files. A day's log is
+// appended at each settle, a record a bucket touched, and folded into one
+// update a bucket once the day is over. A log or a pack is a run of records,
+// each a bucket's number and its bytes' length (32 bits each, little-endian)
+// and the bytes; a reader stops at a record cut short, which the next append
+// completes.
+
+import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { wallTime } from '@aleph/shared'
+
+const ALEPH_DIR = '.aleph'
+
+/** A log's first bytes, then its flags: whether it is folded. */
+const LOG_MAGIC = Buffer.from('ALG1', 'ascii')
+const FOLDED = 1
+
+/** Buckets a pack holds: 4,096 buckets in 64 packs. */
+export const PACK_BUCKETS = 64
+
+export type DocumentRecord = [bucket: number, bytes: Uint8Array]
+
+/** Records as a log or a pack holds them. */
+export function encodeRecords(records: Iterable<DocumentRecord>): Buffer {
+  const parts: Buffer[] = []
+  for (const [b, bytes] of records) {
+    const head = Buffer.alloc(8)
+    head.writeUInt32LE(b, 0)
+    head.writeUInt32LE(bytes.byteLength, 4)
+    parts.push(head, Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength))
+  }
+  return Buffer.concat(parts)
+}
+
+/** The records in `buf` from `at`, up to the first cut short. */
+export function decodeRecords(buf: Buffer, at = 0): DocumentRecord[] {
+  const out: DocumentRecord[] = []
+  while (at + 8 <= buf.length) {
+    const b = buf.readUInt32LE(at)
+    const len = buf.readUInt32LE(at + 4)
+    if (at + 8 + len > buf.length) break
+    out.push([b, new Uint8Array(buf.subarray(at + 8, at + 8 + len))])
+    at += 8 + len
+  }
+  return out
+}
+
+/** A device's facts in the folder. */
+export interface DeviceFile {
+  name: string
+  kind: 'mac' | 'phone'
+}
+
+/** The base's manifest. */
+export interface BaseManifest {
+  version: string
+  buckets: number
+  packs: number
+  made: number
+  by: string
+  /** Each device's last day of log the base holds, `YYYY-MM/DD`. */
+  logs: Record<string, string>
+}
+
+/** A log file of the device's own, by its day. */
+export interface LogFile {
+  /** `YYYY-MM/DD`. */
+  day: string
+  path: string
+  size: number
+}
+
+export class DocumentFolder {
+  constructor(
+    readonly folder: string,
+    readonly device: string,
+  ) {}
+
+  private get aleph(): string {
+    return join(this.folder, ALEPH_DIR)
+  }
+
+  get deviceDir(): string {
+    return join(this.aleph, 'devices', this.device)
+  }
+
+  private get documentDir(): string {
+    return join(this.aleph, 'document')
+  }
+
+  /** The device's facts, written when they changed. */
+  writeDevice(file: DeviceFile): void {
+    const path = join(this.deviceDir, 'device.json')
+    const text = `${JSON.stringify(file, null, 2)}\n`
+    try {
+      if (readFileSync(path, 'utf8') === text) return
+    } catch {
+      // Not written yet.
+    }
+    mkdirSync(this.deviceDir, { recursive: true })
+    writeFileSync(path, text)
+  }
+
+  // --- the log ------------------------------------------------------------------
+
+  /** The log file of the day `at` falls on in the home zone. */
+  logFile(at: number, zone: string): LogFile {
+    const t = wallTime(at, zone)
+    const day = `${t.y}-${String(t.m).padStart(2, '0')}/${String(t.d).padStart(2, '0')}`
+    const path = join(this.deviceDir, 'log', `${day}.loro`)
+    return { day, path, size: existsSync(path) ? statSync(path).size : 0 }
+  }
+
+  /** The records appended to the log of the day `at` falls on. */
+  append(records: readonly DocumentRecord[], at: number, zone: string): void {
+    if (records.length === 0) return
+    const { path } = this.logFile(at, zone)
+    mkdirSync(join(path, '..'), { recursive: true })
+    const head = existsSync(path) ? Buffer.alloc(0) : Buffer.concat([LOG_MAGIC, Buffer.alloc(4)])
+    appendFileSync(path, Buffer.concat([head, encodeRecords(records)]))
+  }
+
+  /** The device's own logs, oldest first. */
+  logs(): LogFile[] {
+    const root = join(this.deviceDir, 'log')
+    const out: LogFile[] = []
+    let months: string[]
+    try {
+      months = readdirSync(root).filter(m => /^\d{4}-\d{2}$/u.test(m)).sort()
+    } catch {
+      return out
+    }
+    for (const month of months) {
+      for (const file of readdirSync(join(root, month)).filter(f => /^\d{2}\.loro$/u.test(f)).sort()) {
+        const path = join(root, month, file)
+        out.push({ day: `${month}/${file.slice(0, 2)}`, path, size: statSync(path).size })
+      }
+    }
+    return out
+  }
+
+  /** Whether a log is folded, read from its first bytes alone. */
+  isFolded(path: string): boolean {
+    const head = Buffer.alloc(8)
+    const fd = openSync(path, 'r')
+    try {
+      if (readSync(fd, head, 0, 8, 0) < 8 || !head.subarray(0, 4).equals(LOG_MAGIC)) return false
+    } finally {
+      closeSync(fd)
+    }
+    return (head.readUInt32LE(4) & FOLDED) !== 0
+  }
+
+  /** A log's records, and whether it is folded. */
+  readLog(path: string): { folded: boolean; records: DocumentRecord[] } {
+    const buf = readFileSync(path)
+    if (buf.length < 8 || !buf.subarray(0, 4).equals(LOG_MAGIC)) return { folded: false, records: [] }
+    return { folded: (buf.readUInt32LE(4) & FOLDED) !== 0, records: decodeRecords(buf, 8) }
+  }
+
+  /** A day's log written again, folded: one update a bucket. */
+  writeFolded(path: string, records: readonly DocumentRecord[]): void {
+    const flags = Buffer.alloc(4)
+    flags.writeUInt32LE(FOLDED, 0)
+    const staged = `${path}.folding`
+    writeFileSync(staged, Buffer.concat([LOG_MAGIC, flags, encodeRecords(records)]))
+    renameSync(staged, path)
+  }
+
+  /** A log the base holds, gone: its records live in the base. */
+  removeLog(path: string): void {
+    rmSync(path, { force: true })
+  }
+
+  // --- the base -----------------------------------------------------------------
+
+  /** The newest base whose manifest is written, or null. */
+  latestBase(): BaseManifest | null {
+    let versions: string[]
+    try {
+      versions = readdirSync(this.documentDir).filter(v => !v.endsWith('.partial')).sort()
+    } catch {
+      return null
+    }
+    for (const v of versions.reverse()) {
+      try {
+        return JSON.parse(readFileSync(join(this.documentDir, v, 'manifest.json'), 'utf8')) as BaseManifest
+      } catch {
+        // Not complete: an older one serves.
+      }
+    }
+    return null
+  }
+
+  /** A base being written: its packs go into a folder of their own until its manifest completes it. */
+  beginBase(version: string): void {
+    const dir = join(this.documentDir, `${version}.partial`)
+    rmSync(dir, { recursive: true, force: true })
+    mkdirSync(dir, { recursive: true })
+  }
+
+  writePack(version: string, pack: number, records: readonly DocumentRecord[]): void {
+    writeFileSync(join(this.documentDir, `${version}.partial`, `pack-${String(pack).padStart(2, '0')}.loro`), encodeRecords(records))
+  }
+
+  /** The base complete: its manifest written, it takes its name, and the older ones go. */
+  finishBase(manifest: BaseManifest): void {
+    const partial = join(this.documentDir, `${manifest.version}.partial`)
+    writeFileSync(join(partial, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`)
+    renameSync(partial, join(this.documentDir, manifest.version))
+    for (const v of readdirSync(this.documentDir)) {
+      if (v !== manifest.version) rmSync(join(this.documentDir, v), { recursive: true, force: true })
+    }
+  }
+
+  /** A base's packs' records, every bucket it holds. */
+  readBase(manifest: BaseManifest): DocumentRecord[] {
+    const out: DocumentRecord[] = []
+    for (let p = 0; p < manifest.packs; p++) {
+      const path = join(this.documentDir, manifest.version, `pack-${String(p).padStart(2, '0')}.loro`)
+      if (existsSync(path)) out.push(...decodeRecords(readFileSync(path)))
+    }
+    return out
+  }
+}

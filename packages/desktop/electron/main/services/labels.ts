@@ -204,6 +204,11 @@ export function deferLabels(db: Database, id: string, fromContent: string): void
   if (!map.has(id)) map.set(id, fromContent)
 }
 
+/** The text a block's labels still read while its typing defers them; undefined when none wait. */
+export function deferredLabelsFrom(db: Database, id: string): string | undefined {
+  return deferred.get(db)?.get(id)
+}
+
 /** The text the block's labels still read, if its typing deferred them. Clears it. */
 export function takeDeferredLabels(db: Database, id: string): string | undefined {
   const map = deferred.get(db)

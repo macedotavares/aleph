@@ -273,6 +273,21 @@ The write path is (`docs/plans/org-sync-refactor.md`):
   exactly, and the gesture goes the way above. `outline-edit.test.ts` holds each
   rule to the main process's read over a random walk: a gesture or a write path a
   rule reaches joins it.
+  Each write reaches the document your devices keep in step (EA13a,
+  `docs/plans/ea13-devices-in-sync.md`): Loro in 4,096 buckets, a block's
+  bucket a hash of its id (`@aleph/shared`'s `document.ts`), kept in app data
+  (`workspaces/<key>/document.db`) with this device's log and the base in the
+  folder's `.aleph/devices/` and `.aleph/document/`. Temporary triggers of its
+  own (`document/triggers.ts`) name what a write changed of what it keeps;
+  once the call has answered, the translator (`document/translator.ts`) reads
+  each again in the document's form (`document/reader.ts`: what the files
+  hold, a name another block shows kept by id, a value written as its own line
+  kept as that line, a year, month or day the files leave out left out, times
+  to the minute) and loads a bucket only where a record reads differently from
+  its projection. `document/document.test.ts` holds the document to the index
+  after each write of a walk and to a seed of the saved files after each of
+  the writer's cases: a table, column or rule the files gain that the document
+  must keep joins the reader, and the write that changes it the triggers.
   At launch (`docs/plans/p1-index-outlives-launch.md`), a folder whose every file has its
   recorded size and time opens the kept index with no load and no file read (a file whose
   size or time moved is read, and is no change while its blob is the recorded one); one

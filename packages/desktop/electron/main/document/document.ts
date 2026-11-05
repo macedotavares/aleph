@@ -1,0 +1,376 @@
+// The workspace's document on this Mac (EA13a, docs/plans/ea13-devices-in-sync.md):
+// the device, its buckets in app data, the triggers and the translator that
+// write the session's changes into them once each call has answered, the
+// seed, and the device's log and the base in the folder.
+//
+// The open loads no bucket. A workspace with no document is seeded from the
+// index, which is what a load of its files builds (§7), a few buckets at a
+// time; an index whose files changed since the document last saw them (an
+// edit made while Aleph was closed, a rebuild) is read again whole into it.
+// What each save settles joins the device's log; a past day's log is folded
+// once, and the base is written after the seed and again once a month, or
+// once the logs since it pass 10 MB.
+
+import { createHash } from 'node:crypto'
+import { join } from 'node:path'
+import type { Database } from 'better-sqlite3'
+import { deviceIdentity, newPeer, type DeviceIdentity } from './device.js'
+import { DocumentFolder, PACK_BUCKETS, type DocumentRecord } from './folder.js'
+import { loro, type Loro } from './loro.js'
+import { DocumentReader } from './reader.js'
+import { BucketStore, DOCUMENT_DB } from './store.js'
+import { seedBuckets, seedPlan, Translator, type SeedPlan } from './translator.js'
+import { DocumentTriggers, type DocumentChanges } from './triggers.js'
+
+/** The ids a tick of the translator reads at most: a whole read is spread over ticks. */
+const TICK_IDS = 2000
+
+/** Buckets a tick of the seed or the base takes. */
+const TICK_BUCKETS = 64
+
+/** A base older than this is written again. */
+const BASE_EVERY_MS = 30 * 24 * 3600 * 1000
+
+/** Logs past the base this large have it written again. */
+const BASE_PAST_BYTES = 10 * 1024 * 1024
+
+/** A device's own logs the base holds go once they're this old. */
+const LOGS_KEPT_MS = 90 * 24 * 3600 * 1000
+
+/** The folder's upkeep (a past day's log folded, the base due) runs at a save at most this often, and on a new day. */
+const UPKEEP_EVERY_MS = 10 * 60 * 1000
+
+/** How the session runs the document's work after the call that asked for it. */
+export type Later = (fn: () => void) => void
+
+export interface DocumentOptions {
+  /** The workspace's index folder in app data. */
+  dir: string
+  /** The workspace's folder. */
+  folder: string
+  /** The home zone, which names a log's day. */
+  zone: string
+  /** Runs work once the window has its answer; tests run it at once. */
+  later?: Later
+  /** The clock, for the tests. */
+  now?: () => number
+}
+
+/** The files the index projects, as the document last saw them: a changed one has it read again. */
+export function filesSignature(db: Database): string {
+  const files = db.prepare('SELECT sha256 FROM org_file_state WHERE id = 1').pluck().get() as string | undefined
+  const trash = db.prepare("SELECT sha256 FROM aleph_file_state WHERE name = 'trash.org'").pluck().get() as string | undefined
+  return `${files ?? ''}/${trash ?? ''}`
+}
+
+/** The seed's peer, from what it seeds: two Macs seeding the same files share it, and different files never do. */
+export function seedPeer(signature: string): bigint {
+  const peer = createHash('sha256').update(`aleph-seed/${signature}`).digest().readBigUInt64BE(0)
+  return peer === 0n ? 1n : peer
+}
+
+export class WorkspaceDocument {
+  readonly identity: DeviceIdentity
+  readonly store: BucketStore
+  readonly folder: DocumentFolder
+  private triggers: DocumentTriggers
+  private reader: DocumentReader
+  private translator: Translator
+  private readonly later: Later
+  private readonly now: () => number
+  /** What the triggers named that the translator hasn't read yet. */
+  private queue: DocumentChanges = new Map()
+  private scheduled = false
+  /** The seed's plan while it runs, and the next bucket it takes. */
+  private seeding: { plan: SeedPlan; next: number; peer: bigint } | null = null
+  /** The base being written, and the next pack. */
+  private basing: { version: string; next: number; day: string } | null = null
+  private closed = false
+  /** When the folder's upkeep last ran, and on which day. */
+  private upkept: { at: number; day: string } | null = null
+  /** The past days whose logs are folded. */
+  private readonly folded = new Set<string>()
+
+  constructor(
+    private db: Database,
+    private readonly opts: DocumentOptions,
+  ) {
+    this.later = opts.later ?? (fn => setImmediate(fn))
+    this.now = opts.now ?? Date.now
+    this.identity = deviceIdentity(opts.dir)
+    this.store = new BucketStore(join(opts.dir, DOCUMENT_DB), newPeer())
+    this.folder = new DocumentFolder(opts.folder, this.identity.id)
+    this.reader = new DocumentReader(db)
+    this.translator = new Translator(db, this.store, this.reader, this.identity.id)
+    this.triggers = new DocumentTriggers(db)
+  }
+
+  /** Start: the triggers on the session's connection, then the seed or a whole read where the document needs one. */
+  open(): void {
+    this.triggers.install()
+    try {
+      this.folder.writeDevice({ name: this.identity.name, kind: 'mac' })
+    } catch (err) {
+      console.error('[document] the device file could not be written:', err)
+    }
+    if (this.store.meta('seeded') !== '1') {
+      this.store.clearAll()
+      const signature = filesSignature(this.db)
+      this.seeding = { plan: seedPlan(this.db, this.reader, this.store.n), next: 0, peer: seedPeer(signature) }
+      this.schedule()
+    } else if (this.store.meta('files') !== filesSignature(this.db)) {
+      this.readWhole()
+    }
+  }
+
+  /** The session's connection replaced (a reload, a rebuild): the triggers on the new one, and the document read again whole. */
+  reopened(db: Database): void {
+    this.triggers.uninstall()
+    this.db = db
+    this.reader = new DocumentReader(db)
+    this.translator = new Translator(db, this.store, this.reader, this.identity.id)
+    this.triggers = new DocumentTriggers(db)
+    try {
+      this.triggers.install()
+      this.readWhole()
+    } catch (err) {
+      // Read again whole at the next open.
+      console.error('[document] the document could not follow the new index:', err)
+      this.store.setMeta('files', null)
+    }
+  }
+
+  /** Every record, list and settings row read again: the index may hold what the document doesn't. */
+  readWhole(): void {
+    this.triggers.everything()
+    this.schedule()
+  }
+
+  /** A call's writes were drained: the document follows once the window has its answer. */
+  changed(): void {
+    if (this.triggers.pending()) this.schedule()
+  }
+
+  private schedule(): void {
+    if (this.scheduled || this.closed) return
+    this.scheduled = true
+    this.later(() => {
+      this.scheduled = false
+      this.tick()
+    })
+  }
+
+  /** One tick of the document's work: the seed's next buckets, else the translator's next ids, else the base's next packs. */
+  private tick(): void {
+    if (this.closed || !this.db.open) return
+    try {
+      if (this.seeding !== null) {
+        this.seedStep()
+      } else {
+        this.translateStep(TICK_IDS)
+        if (this.queue.size === 0 && this.basing !== null) this.baseStep()
+      }
+    } catch (err) {
+      // The document may now miss what was drained: it is read again whole at the next open.
+      console.error('[document] a write into the document failed:', err)
+      this.store.setMeta('files', null)
+      this.queue = new Map()
+    }
+    if (this.seeding !== null || this.queue.size > 0 || this.triggers.pending() || this.basing !== null) this.schedule()
+  }
+
+  private seedStep(): void {
+    const s = this.seeding!
+    const to = Math.min(s.next + TICK_BUCKETS, s.plan.buckets.length)
+    this.store.transaction(() => seedBuckets(this.db, this.reader, this.store, s.peer, s.plan.buckets.slice(s.next, to), s.plan))
+    s.next = to
+    if (to < s.plan.buckets.length) return
+    this.seeding = null
+    this.store.setMeta('seeded', '1')
+    this.store.setMeta('seed', s.peer.toString())
+    this.store.setMeta('files', filesSignature(this.db))
+    this.startBase()
+  }
+
+  /** Up to `limit` of what the triggers named, written into the buckets. */
+  private translateStep(limit: number): void {
+    for (const [kind, ids] of this.triggers.drain()) {
+      let into = this.queue.get(kind)
+      if (into === undefined) this.queue.set(kind, (into = new Set()))
+      for (const id of ids) into.add(id)
+    }
+    if (this.queue.size === 0) return
+    const take: DocumentChanges = new Map()
+    let n = 0
+    for (const [kind, ids] of this.queue) {
+      if (n >= limit) break
+      const taken = new Set<string>()
+      for (const id of ids) {
+        if (n >= limit) break
+        taken.add(id)
+        n++
+      }
+      for (const id of taken) ids.delete(id)
+      if (ids.size === 0) this.queue.delete(kind)
+      take.set(kind, taken)
+    }
+    this.translator.translate(take)
+  }
+
+  /** Everything the triggers named, written now: before a save's log, and at the close. */
+  flush(): void {
+    if (this.seeding !== null || !this.db.open) return
+    try {
+      while (this.triggers.pending() || this.queue.size > 0) this.translateStep(Number.MAX_SAFE_INTEGER)
+    } catch (err) {
+      console.error('[document] a write into the document failed:', err)
+      this.store.setMeta('files', null)
+      this.queue = new Map()
+    }
+  }
+
+  /**
+   * The saves settled: what the document took since joins the device's log,
+   * and the document has seen the files the index now projects. A past day's
+   * log is folded, and the base written again when it is due.
+   */
+  saved(): void {
+    if (this.closed) return
+    this.flush()
+    this.writeLog()
+    if (this.seeding === null && this.queue.size === 0) this.store.setMeta('files', filesSignature(this.db))
+    const now = this.now()
+    const day = this.folder.logFile(now, this.opts.zone).day
+    if (this.upkept !== null && this.upkept.day === day && now - this.upkept.at < UPKEEP_EVERY_MS) return
+    this.upkept = { at: now, day }
+    try {
+      this.foldPastDays()
+      this.keepBase()
+    } catch (err) {
+      console.error('[document] the folder upkeep failed:', err)
+    }
+  }
+
+  private writeLog(): void {
+    const records = this.store.takeOutbox()
+    if (records.length === 0) return
+    try {
+      this.folder.append(records, this.now(), this.opts.zone)
+    } catch (err) {
+      // Kept in the buckets: the base will hold them.
+      console.error('[document] the log could not be written:', err)
+    }
+  }
+
+  // --- a day's log, folded --------------------------------------------------------
+
+  /** Each of the device's logs from a day before today, folded once: one update a bucket. */
+  private foldPastDays(): void {
+    const today = this.folder.logFile(this.now(), this.opts.zone).day
+    for (const log of this.folder.logs()) {
+      if (log.day >= today || this.folded.has(log.day)) continue
+      if (!this.folder.isFolded(log.path)) {
+        const { records } = this.folder.readLog(log.path)
+        if (records.length > 0) this.folder.writeFolded(log.path, this.fold(records))
+      }
+      this.folded.add(log.day)
+    }
+  }
+
+  /** A day's records, one update a bucket: the range of each peer's operations the day's updates hold, from the bucket. */
+  private fold(records: readonly DocumentRecord[]): DocumentRecord[] {
+    const spans = new Map<number, Map<string, [number, number]>>()
+    for (const [b, bytes] of records) {
+      const meta = loro.decodeImportBlobMeta(bytes, false)
+      const start = meta.partialStartVersionVector.toJSON()
+      const end = meta.partialEndVersionVector.toJSON()
+      meta.partialStartVersionVector.free()
+      meta.partialEndVersionVector.free()
+      let byPeer = spans.get(b)
+      if (byPeer === undefined) spans.set(b, (byPeer = new Map()))
+      for (const [peer, to] of end) {
+        const from = start.get(peer) ?? 0
+        const had = byPeer.get(peer)
+        byPeer.set(peer, had === undefined ? [from, to] : [Math.min(had[0], from), Math.max(had[1], to)])
+      }
+    }
+    const out: DocumentRecord[] = []
+    for (const [b, byPeer] of spans) {
+      const doc = this.store.doc(b)
+      const ranges = [...byPeer].map(([peer, [from, to]]) => ({ id: { peer: peer as Loro.PeerID, counter: from }, len: to - from }))
+      out.push([b, doc.export({ mode: 'updates-in-range', spans: ranges })])
+    }
+    this.store.trim()
+    return out
+  }
+
+  // --- the base ----------------------------------------------------------------
+
+  /** The base written again when there is none, it's a month old, or the logs past it pass 10 MB; the logs it holds go after 90 days. */
+  private keepBase(): void {
+    if (this.seeding !== null || this.basing !== null) return
+    const base = this.folder.latestBase()
+    const logs = this.folder.logs()
+    const held = base?.logs[this.identity.id] ?? ''
+    const past = logs.filter(l => l.day > held).reduce((s, l) => s + l.size, 0)
+    if (base === null || this.now() - base.made > BASE_EVERY_MS || past > BASE_PAST_BYTES) {
+      this.startBase()
+      return
+    }
+    const old = this.folder.logFile(this.now() - LOGS_KEPT_MS, this.opts.zone).day
+    for (const l of logs) if (l.day <= held && l.day < old) this.folder.removeLog(l.path)
+  }
+
+  private startBase(): void {
+    const at = this.now()
+    const stamp = new Date(at).toISOString().replace(/[-:]/gu, '').replace(/\.\d+Z$/u, 'Z')
+    const version = `${stamp}-${this.identity.id.slice(0, 8)}`
+    this.basing = { version, next: 0, day: this.folder.logFile(at, this.opts.zone).day }
+    this.folder.beginBase(version)
+    this.schedule()
+  }
+
+  private baseStep(): void {
+    const b = this.basing!
+    const pack = b.next
+    const records: DocumentRecord[] = []
+    for (const bucket of this.store.stored(pack * PACK_BUCKETS, (pack + 1) * PACK_BUCKETS)) {
+      const snapshot = this.store.snapshot(bucket)
+      if (snapshot !== null) records.push([bucket, snapshot])
+    }
+    this.folder.writePack(b.version, pack, records)
+    b.next++
+    if (b.next * PACK_BUCKETS < this.store.n) return
+    this.basing = null
+    this.folder.finishBase({
+      version: b.version,
+      buckets: this.store.n,
+      packs: Math.ceil(this.store.n / PACK_BUCKETS),
+      made: this.now(),
+      by: this.identity.id,
+      logs: { [this.identity.id]: b.day },
+    })
+  }
+
+  /** The seed, the translator and the base run to their end now: the tests. */
+  settle(): void {
+    while (this.seeding !== null) this.seedStep()
+    this.flush()
+    while (this.basing !== null) this.baseStep()
+  }
+
+  /**
+   * The session closes: what waits is written, and the log takes it. A seed
+   * cut short starts again at the next open, and a base cut short is begun
+   * again when it is next due.
+   */
+  close(): void {
+    if (this.closed) return
+    this.flush()
+    this.writeLog()
+    if (this.seeding === null && this.db.open && this.queue.size === 0) this.store.setMeta('files', filesSignature(this.db))
+    this.closed = true
+    this.triggers.uninstall()
+    this.store.close()
+  }
+}

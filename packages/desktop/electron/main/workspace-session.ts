@@ -33,6 +33,7 @@ import type { Ctx } from './services/context.js'
 import type { SemanticIndex } from './services/semantic-search.js'
 import { notifyGraphChanged, sendEverything, sendMeaning, sendSearchResults, setChangeSource } from './ipc/graph-changed.js'
 import { ChangeSets } from './change-sets.js'
+import { WorkspaceDocument } from './document/document.js'
 import { SearchKeeper } from './services/search-kept.js'
 import { applyLibraryView } from './services/views.js'
 import { homeTimeZone, readWorkspaceSettings } from './workspace-settings.js'
@@ -205,6 +206,8 @@ interface OpenWorkspace {
   copies: () => WorkspaceCopies
   /** The watch on what the trash holds (EA4), new with each index too. */
   trashHeld: () => TrashHeldWatch
+  /** The document your devices keep in step (EA13a); null when it failed to open. */
+  document: WorkspaceDocument | null
   /** The phone's snapshot (M2): one for the session, reading the index open now at each call. */
   snapshots: SnapshotWriter
   semantic: SemanticIndex | null
@@ -405,6 +408,18 @@ export function createWorkspaceSession(
     const changesLog = verifying ? join(dir, 'change-set-misses.log') : null
     let changes = new ChangeSets(db, changesLog)
     changes.install()
+    // And for the document your devices keep in step (EA13a,
+    // docs/plans/ea13-devices-in-sync.md): its own triggers, its buckets in
+    // app data, and its log and base in the folder. It takes each write once
+    // the call has answered the window.
+    let document: WorkspaceDocument | null = null
+    try {
+      document = new WorkspaceDocument(db, { dir, folder, zone })
+      document.open()
+    } catch (err) {
+      console.error('[document] the document could not open; the session goes on without it:', err)
+      document = null
+    }
     // And kept in every search node's results, before any window hears of
     // them (EA8, docs/plans/ea8-search-kept-current.md).
     const searches = new SearchKeeper({ runs: searchRuns === null ? null : (filter, limit, meaning) => searchRuns.run(filter, limit, meaning) })
@@ -436,6 +451,7 @@ export function createWorkspaceSession(
     }
     const keeping = (from: ChangeSets) => ({
       drain: () => {
+        document?.changed()
         const body = from.drain()
         if (body === null) return body
         // What a document reads goes to the semantic index, `renamed` with
@@ -531,6 +547,8 @@ export function createWorkspaceSession(
       semantic?.saved()
       // And the phone's snapshot's, which follows once the saves settle (M2).
       snapshots.saved()
+      // And the document's log takes what the document took since (EA13a).
+      document?.saved()
       if (history !== null) {
         // A filing of the phone's captures is a version of its own (M2).
         if (by === 'phone') {
@@ -896,6 +914,8 @@ export function createWorkspaceSession(
     /** Let go of the index: its timers, triggers, copies' writes and connection. */
     const releaseIndex = () => {
       cancel()
+      // The document takes what the old index's writes left it.
+      document?.flush()
       writer.uninstall()
       changes.uninstall()
       trashHeld.uninstall()
@@ -921,6 +941,8 @@ export function createWorkspaceSession(
       trashFile = new TrashFile(db, folder)
       trashHeld = new TrashHeldWatch(db)
       trashHeld.install()
+      // The document reads the new index whole: it was built from the files.
+      document?.reopened(db)
       if (current !== null) current.ctx = { ...current.ctx, db }
     }
 
@@ -1297,6 +1319,7 @@ export function createWorkspaceSession(
       changes: () => changes,
       copies: () => copies,
       trashHeld: () => trashHeld,
+      document,
       snapshots,
       semantic,
       searchRuns,
@@ -1351,6 +1374,7 @@ export function createWorkspaceSession(
     const changes = current.changes()
     const copies = current.copies()
     const trashHeld = current.trashHeld()
+    const document = current.document
     // The final save scheduled an idle check; the index it would read is
     // about to close.
     current.cancel()
@@ -1367,8 +1391,10 @@ export function createWorkspaceSession(
     snapshotBuilds.stop()
     ctx.activity?.close()
     try {
-      // The folder's copies, last, while the index is still open.
+      // The folder's copies, last, while the index is still open, and the
+      // document, whose log takes what it holds.
       copies.close()
+      document?.close()
       writer.uninstall()
       setChangeSource(null)
       changes.uninstall()

@@ -105,6 +105,7 @@ import {
 } from './tag-tasks.js'
 import { sourceOf } from './search-result-sources.js'
 import { readIndexZone } from '../org-file-state.js'
+import { asRelabel } from '../db/relabel.js'
 
 // --- binding helpers --------------------------------------------------------
 //
@@ -482,8 +483,9 @@ export function renameTag(ctx: Ctx, oldName: string, newName: string): void {
     throw AppError.invalidInput(`tag '${newName}' already exists`)
   }
 
-  // Block-tag membership.
-  db.prepare('UPDATE block_tags SET tag = ? WHERE tag = ?').run(newName, oldName)
+  // Block-tag membership: the carriers show the new name, which the
+  // document keeps by the tag's id (EA13).
+  asRelabel(db, () => db.prepare('UPDATE block_tags SET tag = ? WHERE tag = ?').run(newName, oldName))
 
   // The tag block itself, when it still carries the old name. Renaming the
   // row in the Tags outline has already saved the new one by the time this
@@ -499,11 +501,12 @@ export function renameTag(ctx: Ctx, oldName: string, newName: string): void {
   if (tagBlocks > 0) ensureTagColors(db)
 
   // Template copies are marked with the tag's name; left alone, the next
-  // template sync would not recognise them and seed a second set.
-  db.prepare('UPDATE blocks SET template_tag = ? WHERE template_tag = ?').run(newName, oldName)
-
-  // Schema binding.
-  db.prepare('UPDATE tag_properties SET tag = ? WHERE tag = ?').run(newName, oldName)
+  // template sync would not recognise them and seed a second set. And the
+  // schema binding. The document keeps both by the tag's id.
+  asRelabel(db, () => {
+    db.prepare('UPDATE blocks SET template_tag = ? WHERE template_tag = ?').run(newName, oldName)
+    db.prepare('UPDATE tag_properties SET tag = ? WHERE tag = ?').run(newName, oldName)
+  })
 
   // Search-node queries: rewrite tag-kind filter nodes naming the old tag.
   rewriteSavedQueries(db, 'tag', 'tags', oldName, newName, now)
