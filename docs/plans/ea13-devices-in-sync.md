@@ -157,7 +157,8 @@ files stay what Emacs reads.
   as any write's does.
 - **The repairs after a merge** are EA7's: a row moved two ways keeps the
   later move, and a row put under its own descendant goes back where it came
-  from, each written by the device whose write lost.
+  from, each written by every device that finds it (Claude's call,
+  2026-11-05, in EA13b as built).
 - **The upkeep a merge needs** (template copies, clone repairs, the tags'
   reconciliation) runs over what the merge touched on the Mac that writes
   the files alone, so two devices never make the same copy twice.
@@ -369,6 +370,44 @@ Found on the way:
   which the walk otherwise picks like a row's, trashing a year or moving a
   month, as the app never does.
 
+**The repairs after a merge** (§5, `document/repairs.ts`). After each
+take, every device reads the merged lists and decides each repair alike:
+
+- **A list holding a row twice** (two devices moved it under one parent)
+  keeps one entry: a move outranks a place never moved, and of two moves
+  the later, by time and then by device.
+- **Two entries of a row that continue one place** are one row moved two
+  ways, and the later move stays. Each move's entry names where the place
+  stood before its first move (`o`), carried through the moves after it, so
+  a row moved twice on one Mac and once on the other is found too: EA7's
+  test, two entries naming the parent they came from, missed it. A clone
+  placed where its row once stood, then moved, would claim that place too:
+  the move takes the older entry's stamp, which makes it a clone's place.
+- **A row under itself** (two rows each put under the other): the latest
+  move on the loop goes back to the parent it came from, at the end of its
+  list; where that parent is gone, trashed or inside the loop, the next
+  latest; with none, the row goes to Home.
+
+Claude's calls, 2026-11-05:
+
+- **Every device writes the repairs it finds.** The plan had the device
+  whose write lost write them. A stray place now goes on every device as
+  soon as it takes the merge, also while the device whose move lost sleeps,
+  or the phone is offline. EA7 left them to that device because two devices
+  putting a row back would put it back twice; that is now a list holding
+  the row twice, which the first repair takes at the next take.
+- **The case left**: a clone placed where its row once stood, moved on one
+  device while the other moves the row's old place, in the same seconds.
+  Both entries continue one place, and one goes: the clone loses that
+  place, and the row keeps its other. Telling them apart needs an id on every place, about
+  20 bytes on each of a million entries, for a case that needs four
+  gestures to meet within iCloud's delay.
+
+`devices.test.ts` makes each crossing on purpose, and the two-device walk
+makes one every other round on top of its random writes: over three walks
+of 1,000 steps, about 230 repairs, the devices reading alike after each
+round and no row under itself.
+
 ## Tests
 
 - **`document.test.ts`**: after each write of a random walk through the
@@ -378,8 +417,8 @@ Found on the way:
 - **`devices.test.ts`**, the stage's property: two sessions, each with its
   own index, document and app data over one folder, make random writes
   apart, the crossings among them (a row moved two ways, a cycle, a text
-  edited on both, a row tagged on both, a day made on both), then read each
-  other's logs. Their indexes are equal, and the files the writer writes
+  edited on both, a row tagged on both, a day made on both; the moves made
+  on purpose every other round), then read each other's logs. Their indexes are equal, and the files the writer writes
   are byte for byte the ones the other would. An edit made in a file
   reaches the other session as operations.
 - **The probe**: a write's added cost at 6k, 25k, 50k and 100k, and another

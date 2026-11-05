@@ -12,7 +12,7 @@
 
 import { createHash } from 'node:crypto'
 import type { Database, Statement } from 'better-sqlite3'
-import { DAYS_BLOCK_ID, DOCUMENT_ROOTS, LIBRARY_BLOCK_ID, bucketOf, formatOrgLink, type DocumentEntry, type DocumentField } from '@aleph/shared'
+import { DAYS_BLOCK_ID, DOCUMENT_ROOTS, LIBRARY_BLOCK_ID, bucketOf, entryOrigin, formatOrgLink, type DocumentEntry, type DocumentField } from '@aleph/shared'
 import { loro, type Loro } from './loro.js'
 import { SETTINGS, type BlockRecord, type DocumentReader, type SettingsRow, type SettingsTable } from './reader.js'
 import type { BucketStore, Projection } from './store.js'
@@ -159,7 +159,7 @@ export function setList(list: Loro.LoroMovableList, target: readonly DocumentEnt
 }
 
 /** The movable list of `parent` in its bucket; made only when it will hold entries. */
-function listOf(doc: Loro.LoroDoc, parent: string, make: boolean): Loro.LoroMovableList | undefined {
+export function listOf(doc: Loro.LoroDoc, parent: string, make: boolean): Loro.LoroMovableList | undefined {
   const lists = doc.getMap('lists')
   try {
     const had = lists.get(parent) as Loro.LoroMovableList | undefined
@@ -216,6 +216,8 @@ export class Translator {
     private readonly reader: DocumentReader,
     /** Who a move's entry names: this device. */
     private readonly device: string,
+    /** When a move's entry says it was made. */
+    private readonly now: () => number = Date.now,
   ) {
     this.mentioning = db
       .prepare(
@@ -381,27 +383,48 @@ export class Translator {
   /**
    * Each named list set to the index's children. A block taken out of one
    * list and put in another by these writes was moved: its new entry names
-   * the parent it left, when, and this device (EA7, Moves).
+   * the parent it left, when, and this device (EA7, Moves), and the place
+   * it continues (`o`, EA13b). Another entry of the block that claims that
+   * place too is from before: it is a clone's now, and loses its stamp, so
+   * no merge reads the two as one row moved two ways.
    */
   private writeLists(lists: ReadonlyMap<string, DocumentEntry[]>, docFor: (id: string) => Loro.LoroDoc): void {
-    const plans: Array<{ list: Loro.LoroMovableList; target: DocumentEntry[] }> = []
-    const left = new Map<string, string>()
+    const plans: Array<{ parent: string; list: Loro.LoroMovableList; target: DocumentEntry[] }> = []
+    const left = new Map<string, { parent: string; origin: string }>()
     for (const [parent, target] of lists) {
       const list = listOf(docFor(parent), parent, target.length > 0)
       if (list === undefined) continue
       const want = new Set(target.map(e => e.b))
-      for (const e of list.toArray() as unknown as DocumentEntry[]) if (!want.has(e.b)) left.set(e.b, parent)
-      plans.push({ list, target })
+      for (const e of list.toArray() as unknown as DocumentEntry[]) if (!want.has(e.b)) left.set(e.b, { parent, origin: entryOrigin(e, parent) })
+      plans.push({ parent, list, target })
     }
-    const stamp = { t: Date.now(), p: this.device }
-    for (const { list, target } of plans) {
+    const stamp = { t: this.now(), p: this.device }
+    const moved = new Map<string, { to: string; origin: string }>()
+    for (const { parent, list, target } of plans) {
       try {
         setList(list, target, b => {
           const from = left.get(b)
-          return from === undefined ? null : { from, ...stamp }
+          if (from === undefined) return null
+          moved.set(b, { to: parent, origin: from.origin })
+          return from.origin === from.parent ? { from: from.parent, ...stamp } : { from: from.parent, o: from.origin, ...stamp }
         })
       } finally {
         list.free()
+      }
+    }
+    for (const [b, { to, origin }] of moved) {
+      for (const parent of this.parents.all(b) as string[]) {
+        if (parent === to || parent === LIBRARY_BLOCK_ID) continue
+        const list = listOf(docFor(parent), parent, false)
+        if (list === undefined) continue
+        try {
+          const entries = list.toArray() as unknown as DocumentEntry[]
+          const i = entries.findIndex(e => e.b === b)
+          const e = entries[i]
+          if (e?.from !== undefined && entryOrigin(e, parent) === origin) list.set(i, (e.r === 1 ? { b, r: 1 } : { b }) as unknown as Loro.Value)
+        } finally {
+          list.free()
+        }
       }
     }
   }

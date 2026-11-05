@@ -481,13 +481,13 @@ export function seeded(start = 0x5eed): () => number {
  * the step, for the texts they write. With `calendar: false` it leaves the
  * Calendar's years, months and days where they are, as the app does: the
  * walk's workspace gives them ids of its own, which the walk would
- * otherwise pick like any row's.
+ * otherwise pick like any row's. `live` lists the rows it picks from.
  */
 export function walkOps(
   ctx: Ctx,
   random: () => number,
   opts: { calendar?: boolean } = {},
-): { ops: Array<() => void>; at: { n: number }; pick: <T>(xs: readonly T[]) => T; clipboardSteps: () => number } {
+): { ops: Array<() => void>; at: { n: number }; pick: <T>(xs: readonly T[]) => T; live: () => string[]; clipboardSteps: () => number } {
   const calendar =
     opts.calendar === false
       ? ` AND b.id NOT IN (SELECT p1.block_id FROM placements p1 WHERE p1.parent_id = '${DAYS_BLOCK_ID}'
@@ -629,5 +629,5 @@ export function walkOps(
         }).receipt,
       ),
   ]
-  return { ops, at, pick, clipboardSteps: () => clipboardSteps }
+  return { ops, at, pick, live, clipboardSteps: () => clipboardSteps }
 }

@@ -50,10 +50,12 @@ export interface DocumentNames {
   lists: Set<string>
   /** A settings table's name, to the owners whose rows changed. */
   settings: Map<string, Set<string>>
+  /** The blocks it put in a list, for the repairs a merge leaves (`repairs.ts`). */
+  inserted: Set<string>
 }
 
 export function noNames(): DocumentNames {
-  return { records: new Set(), lists: new Set(), settings: new Map() }
+  return { records: new Set(), lists: new Set(), settings: new Map(), inserted: new Set() }
 }
 
 /** What the index took. */

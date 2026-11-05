@@ -47,13 +47,33 @@ export function bucketOf(id: string, n: number = DOCUMENT_BUCKETS): number {
  * An entry of a child list: the block placed, a mark for a reference, and
  * for an entry a move made, the parent it came from, with when (epoch ms)
  * and the device that moved it, for the repairs after a merge (EA7, Moves).
+ * `o` is where the place stood before its first move, kept through the
+ * moves after it, when it isn't `from`: a row moved twice on one device and
+ * once on another is two entries of one origin (EA13b).
  */
 export interface DocumentEntry {
   b: string
   r?: 1
   from?: string
+  o?: string
   t?: number
   p?: string
+}
+
+/** The place an entry continues: where it stood before its first move, or `parent` for one never moved. */
+export function entryOrigin(e: DocumentEntry, parent: string): string {
+  return e.from === undefined ? parent : (e.o ?? e.from)
+}
+
+/**
+ * Whether entry `a` outranks `b` for the place they both claim: a move
+ * outranks a place never moved, and of two moves the later, by time and
+ * then by device. Every device ranks alike from the merged state.
+ */
+export function entryOutranks(a: DocumentEntry, b: DocumentEntry): boolean {
+  if ((a.t === undefined) !== (b.t === undefined)) return a.t !== undefined
+  if (a.t === undefined || b.t === undefined) return false
+  return a.t > b.t || (a.t === b.t && (a.p ?? '') > (b.p ?? ''))
 }
 
 /** A field's value: a text, or a node by id, with the label written for it when it doesn't follow the node. */

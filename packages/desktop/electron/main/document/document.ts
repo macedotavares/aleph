@@ -18,12 +18,14 @@
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
+import type { DocumentEntry } from '@aleph/shared'
 import { SETTINGS } from './reader.js'
 import { Applier, DocumentSide, noNames, type Applied, type DocumentNames } from './applier.js'
 import { deviceIdentity, newPeer, type DeviceIdentity } from './device.js'
 import { DocumentFolder, PACK_BUCKETS, type DocumentRecord, type LogFile } from './folder.js'
 import { loro, type Loro } from './loro.js'
 import { DocumentReader } from './reader.js'
+import { Repairs } from './repairs.js'
 import { BucketStore, DOCUMENT_DB, type Heard } from './store.js'
 import { seedBuckets, seedPlan, Translator, type SeedPlan } from './translator.js'
 import { DocumentTriggers, type DocumentChanges } from './triggers.js'
@@ -45,6 +47,9 @@ const BASE_PAST_BYTES = 10 * 1024 * 1024
 
 /** A device's own logs the base holds go once they're this old. */
 const LOGS_KEPT_MS = 90 * 24 * 3600 * 1000
+
+/** Loops a take breaks at most, one a pass: two rows each put under the other is one. */
+const LOOPS_A_TAKE = 16
 
 /** The folder's upkeep (a past day's log folded, the base due) runs at a save at most this often, and on a new day. */
 const UPKEEP_EVERY_MS = 10 * 60 * 1000
@@ -86,6 +91,7 @@ export class WorkspaceDocument {
   private reader: DocumentReader
   private translator: Translator
   private applier: Applier
+  private repairs: Repairs
   /** Lists left waiting for a block another import brings: written again at each take. */
   private waiting = new Set<string>()
   private readonly later: Later
@@ -113,8 +119,9 @@ export class WorkspaceDocument {
     this.store = new BucketStore(join(opts.dir, DOCUMENT_DB), newPeer())
     this.folder = new DocumentFolder(opts.folder, this.identity.id)
     this.reader = new DocumentReader(db)
-    this.translator = new Translator(db, this.store, this.reader, this.identity.id)
+    this.translator = new Translator(db, this.store, this.reader, this.identity.id, this.now)
     this.applier = new Applier(db, this.reader, new DocumentSide(this.store))
+    this.repairs = new Repairs(db, this.store, this.identity.id, this.now)
     this.triggers = new DocumentTriggers(db)
   }
 
@@ -141,8 +148,9 @@ export class WorkspaceDocument {
     this.triggers.uninstall()
     this.db = db
     this.reader = new DocumentReader(db)
-    this.translator = new Translator(db, this.store, this.reader, this.identity.id)
+    this.translator = new Translator(db, this.store, this.reader, this.identity.id, this.now)
     this.applier = new Applier(db, this.reader, new DocumentSide(this.store))
+    this.repairs = new Repairs(db, this.store, this.identity.id, this.now)
     this.triggers = new DocumentTriggers(db)
     try {
       this.triggers.install()
@@ -328,10 +336,33 @@ export class WorkspaceDocument {
       if (status.success.size > 0 || (status.pending?.size ?? 0) > 0) this.store.keepTaken(b, updates)
     }
     const applied = this.applier.apply(names, this.now())
+    this.repair(names, applied)
     this.waiting = new Set(applied.waiting)
     for (const [device, log, h] of heard) this.store.setHeard(device, log.day, h)
     this.store.trim()
     return applied
+  }
+
+  /**
+   * The repairs the merge leaves (`repairs.ts`), written into the document
+   * and from it into the index, as the import was; what they wrote joins
+   * `applied`, and their updates join this device's log.
+   */
+  private repair(names: DocumentNames, applied: Applied): void {
+    const take = (more: DocumentNames): boolean => {
+      if (more.lists.size === 0) return false
+      const a = this.applier.apply(more, this.now())
+      applied.blocks.push(...a.blocks)
+      applied.lists += a.lists
+      applied.settings += a.settings
+      return true
+    }
+    take(this.repairs.places(names.lists, names.inserted))
+    for (let i = 0; i < LOOPS_A_TAKE; i++) {
+      const broken = this.repairs.loops(names.inserted)
+      if (!take(broken)) break
+      take(this.repairs.places(broken.lists, broken.inserted))
+    }
   }
 
   // --- a day's log, folded --------------------------------------------------------
@@ -452,14 +483,17 @@ const SETTINGS_TABLES = new Set(SETTINGS.map(t => t.table))
 
 /**
  * What an import changed in a bucket, from Loro's diff: a record, its tags
- * or fields; a child list; a settings row, by its owner, a row's key's
- * first part.
+ * or fields; a child list, and the blocks put in it; a settings row, by its
+ * owner, a row's key's first part.
  */
 function nameChanges(doc: Loro.LoroDoc, before: Loro.OpId[], after: Loro.OpId[], into: DocumentNames): void {
   for (const [cid, diff] of doc.diff(before, after, false)) {
     const path = doc.getPathToContainer(cid)
     if (path === undefined || path.length === 0) continue
     const root = String(path[0])
+    if (root === 'lists' && path.length === 2 && diff.type === 'list') {
+      for (const d of diff.diff) if (d.insert !== undefined) for (const e of d.insert as unknown as DocumentEntry[]) into.inserted.add(e.b)
+    }
     // A root map's own keys: records, lists or settings rows that came or went.
     const keys = path.length === 1 && diff.type === 'map' ? Object.keys(diff.updated) : path.length > 1 ? [String(path[1])] : []
     for (const key of keys) {
