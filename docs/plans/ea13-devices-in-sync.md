@@ -358,6 +358,12 @@ Found on the way:
   that brings its parent, and is written again at each take.
 - **A moved entry's reference mark** went unwritten by EA13a's translator,
   which set it only on an entry left in order (`setList`); fixed.
+- **A tag two devices made apart** is two tag blocks of one name, and the
+  index keeps a row's tags by name. Each Mac read the name as the block it
+  made first and wrote the rows back by its id, the other undoing it at each
+  take. The name now reads as the first of its blocks under Tags, an order
+  every device shares and a load reads the files in. The two blocks stay
+  until the upkeep a merge needs joins them (§5).
 - **The walk's calendar.** `devices.test.ts` walks with `calendar: false`:
   the walk's workspace gives its years, months and days ids of its own,
   which the walk otherwise picks like a row's, trashing a year or moving a

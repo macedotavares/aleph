@@ -300,7 +300,12 @@ export class DocumentReader {
     ).all(id) as string[]
   }
 
-  /** A tag's id from its name: the live tag block's, else one in the trash, else the name itself. */
+  /**
+   * A tag's id from its name: the live tag block's, else one in the trash,
+   * else the name itself. Of two blocks of one name (two devices made the
+   * tag apart), the first under Tags, whose order every device shares and a
+   * load reads the files in.
+   */
   tagId(name: string): string {
     let id = this.tagIds.get(name)
     if (id === undefined) {
@@ -308,7 +313,7 @@ export class DocumentReader {
         (statement(
           this.db,
           `SELECT b.id FROM placements p JOIN blocks b ON b.id = p.block_id WHERE p.parent_id = '${TAGS_BLOCK_ID}' AND b.content = ?
-            ORDER BY b.id IN (SELECT block_id FROM trash), p.rowid LIMIT 1`,
+            ORDER BY b.id IN (SELECT block_id FROM trash), p.position, p.rowid LIMIT 1`,
           { pluck: true },
         ).get(name) as string | undefined) ?? `name:${name}`
       this.tagIds.set(name, id)

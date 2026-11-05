@@ -1,7 +1,8 @@
 // Two devices over one folder (EA13b, docs/plans/ea13-devices-in-sync.md,
 // Tests): each with its own index, document and app data, seeded from the
 // same files. One writes and the other takes its log: the second's index
-// reads as the first's, and its document writes nothing back.
+// reads as the first's, and its document writes nothing back. Both write
+// apart and take each other's: their documents and indexes read the same.
 
 import { describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -65,6 +66,8 @@ const SEEDS = Number(process.env['DEVICES_SEEDS'] ?? 1)
 const STEPS = Number(process.env['DEVICES_STEPS'] ?? 300)
 /** Steps between the second device's takes. */
 const EVERY = 3
+/** Steps each device writes apart before they take each other's. */
+const APART = 5
 
 describe('another device (EA13b)', () => {
   it.each(Array.from({ length: SEEDS }, (_, i) => i))("takes another device's writes from its log (seed %i)", async seed => {
@@ -86,6 +89,45 @@ describe('another device (EA13b)', () => {
         expect(differences(indexState(b.ctx.db), indexState(a.ctx.db)), `step ${at.n}`).toEqual([])
         expect(differences(documentState(b.doc.store), documentState(a.doc.store)), `step ${at.n}`).toEqual([])
         expect(b.doc.store.takeOutbox().map(([bucket]) => bucket), `step ${at.n}: written back`).toEqual([])
+      }
+    })
+  }, 300_000)
+
+  it.each(Array.from({ length: SEEDS }, (_, i) => i))("write apart and take each other's, and read the same (seed %i)", async seed => {
+    await withDevices(async (a, b) => {
+      const walks = [walkOps(a.ctx, seeded(0xa5a + seed), { calendar: false }), walkOps(b.ctx, seeded(0xb5b + seed), { calendar: false })]
+      const both = [a, b]
+      for (let round = 0; round * APART < STEPS; round++) {
+        await new Promise(resolve => setImmediate(resolve))
+        // Each writes apart.
+        for (const [i, d] of both.entries()) {
+          const { ops, at, pick } = walks[i]!
+          for (let k = 0; k < APART; k++, at.n++) {
+            try {
+              pick(ops)()
+            } catch {
+              // Refused.
+            }
+            d.doc.changed()
+            d.doc.settle()
+          }
+          d.doc.saved()
+        }
+        // Then each takes the other's, and what that writes back, until neither writes.
+        for (let pass = 0; pass < 4; pass++) {
+          let wrote = false
+          for (const d of both) {
+            d.doc.take()
+            d.doc.settle()
+            d.doc.saved()
+          }
+          for (const d of both) if (d.doc.take() !== null) wrote = true
+          for (const d of both) d.doc.settle()
+          if (!wrote) break
+        }
+        const label = `round ${round}`
+        expect(differences(documentState(b.doc.store), documentState(a.doc.store)), label).toEqual([])
+        expect(differences(indexState(b.ctx.db), indexState(a.ctx.db)), label).toEqual([])
       }
     })
   }, 300_000)
