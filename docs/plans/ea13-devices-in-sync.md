@@ -235,7 +235,7 @@ line.
   a copy, as a live reload does.
 - A second Mac's first open shows the window at launch while its index
   loads, as today.
-- Question 7: a Devices group in Settings › Workspace. With it, each
+- A Devices group in Settings › Workspace (question 7). Each
   device is a row (its name, "This Mac", when it was last heard from, and a
   mark on the one that writes the files), read-only; one device alone shows
   this Mac's row; a device unheard from for a day says since when. Its rows'
@@ -286,7 +286,8 @@ Four parts, each its own run of commits, in this order:
 
 ## Decide first
 
-Questions 1 to 4 shape EA13a's code and are asked first; 5 to 8 follow.
+All eight answered 2026-11-04, each as recommended, and question 8 with no
+second Mac.
 
 ### 1. How your devices reach each other
 
@@ -423,6 +424,8 @@ sleeps; in the evening, on the home Mac, you open History on today's page.
   woke to where the afternoon ended, and shows one version for it. The
   folder keeps a set of bundles per Mac.
 
+**Your answer, 2026-11-04: one History.**
+
 ### 6. How many buckets
 
 - **4,096** (recommended). Each gesture's document work stays within its
@@ -432,6 +435,8 @@ sleeps; in the evening, on the home Mac, you open History on today's page.
 - **1,024.** Tab and Shift+Tab take 10 to 13 ms cold at a million, past
   their 10 ms, and another device's day 1.7 s. Showoff's document about
   4 MB, a first read 0.2 s.
+
+**Your answer, 2026-11-04: 4,096.**
 
 ### 7. Devices in Settings
 
@@ -445,12 +450,21 @@ from the laptop at all.
 - **Nothing.** Sync stays invisible, and a stuck device shows only by its
   missing changes.
 
+**Your answer, 2026-11-04: a Devices group.** Built in EA13c, its states
+and motion as What you see has them.
+
 ### 8. A second Mac for the live check
 
 EA13d checks the sync on real devices. With a second Mac signed into your
 iCloud, the two run it. Without one, two sessions on this Mac share the
 real iCloud folder, and the iPhone writes beside them to see what iCloud
 does with two writers.
+
+**Your answer, 2026-11-04: no second Mac.** EA13d runs two sessions on this
+Mac over the iCloud folder, each with its own app data, and the measure's
+iPhone app (`packages/mobile/CRDTMeasure/Host`) writes a file beside them.
+The Devices group and the role's handover are checked with the two
+sessions.
 
 ## What it changes elsewhere
 
