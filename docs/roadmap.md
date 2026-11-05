@@ -153,7 +153,7 @@ U2 ✅ → U3a ✅ → T7 ✅ → T9 ✅ → P1 ✅ → S1 ✅ → S2 ✅ → S3
 → LR1 ✅ → RB1 ✅ (→ RB2, only if RB1's evaluation asks for it)
 → TQ0 ✅ → TQ1 ✅ → TQ2 ✅ → TQ3 ✅ → TQ4 ✅ → TQ5 ✅
 → EA1 ✅ → EA2 ✅ → EA3 ✅ → EA4 ✅ → EA5 ✅ → EA6 ✅ → EA7 ✅ → P4 ✅ → EA8 ✅ → EA9 ✅ → P5 ✅ → EA10 ✅ → S5 ✅ → EA11 ✅ → EA12 ✅ → EA13 → EA14 → EA15
-→ (phase 2's M6 and M7) → VZ3
+→ (phase 2's M6, M7 and M8) → VZ3
 ```
 
 Rationale:
@@ -954,6 +954,13 @@ showed the setup works: `iCloud Drive/showoff`, with a link at
    edits, and the phone's operations go into its own file in the folder;
    new rows take UUIDv7 ids. Rule §10's exception for the SwiftUI outline
    widens, and M3's checklist with it.
+9. **M8 — Device to device** (M–L, added 2026-11-04). Your devices in
+   step directly when they share a Wi-Fi, beside the iCloud folder EA13
+   syncs through: pairing, encryption, finding each other (Bonjour), and
+   the local-network prompts on macOS and iOS. The CRDT merges what arrives
+   either way. After M7, when the phone edits and gains most from it (your
+   answer to EA13's question 1,
+   [`plans/ea13-devices-in-sync.md`](./plans/ea13-devices-in-sync.md)).
 
 ---
 

@@ -325,6 +325,10 @@ The folder is needed by every design that keeps a sleeping Mac and a new
 device working, and the CRDT merges changes in any order, so a direct path
 can join later without changing what EA13 builds.
 
+**Your answer, 2026-11-04: the folder now, a direct path later.** The
+direct path on the same Wi-Fi is M8, a stage of phase 2 after M7 (the
+roadmap, and the backlog's item 0e516424).
+
 ### 2. What the folder keeps of the document
 
 Today `.aleph/` holds the settings, the trash, the phone's snapshot, graph
@@ -347,6 +351,8 @@ showoff.
 
 Logs and a base, since otherwise a new device's start and the folder grow
 every year with nothing to trim them.
+
+**Your answer, 2026-11-04: logs and a base.**
 
 ### 3. Which Mac writes the org files
 
@@ -376,6 +382,8 @@ The Mac in use, since one writer at a time is the rule under which iCloud
 sets nothing aside, and the delay it costs lands only at a switch and only
 on what reads the files.
 
+**Your answer, 2026-11-04: the Mac in use.**
+
 ### 4. Links' labels
 
 Today a mention keeps its label in the row's text. Renaming Marta to "Marta
@@ -397,6 +405,8 @@ writes its label.
 
 Derived, since it is the way a rename and an edit on two devices both
 survive.
+
+**Your answer, 2026-11-04: derived.**
 
 ### 5. History with two Macs
 
@@ -449,7 +459,7 @@ does with two writers.
   path, and rule §11's upkeep (the phone's captures filed by the Mac that
   writes the files).
 - `docs/spec.md`: §4.3, sync.
-- `docs/roadmap.md`: EA13 shipped; the direct path's stage, if question 1
-  places one.
+- `docs/roadmap.md`: EA13 shipped. M8, the direct path, joined phase 2
+  with question 1's answer.
 - The backlog: "Sync between your own devices" (35428956) and its question
   (0e516424) take the answers.
