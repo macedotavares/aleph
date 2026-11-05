@@ -1,0 +1,618 @@
+// Another device's writes, into the index (EA13b, docs/plans/ea13-devices-in-sync.md,
+// §5): the reader's inverse. An import names the records, child lists and
+// settings rows its updates changed; each is read from its bucket, compared
+// with the index read in the document's form (`reader.ts`), and written
+// where the two differ, with what the index derives from it: a label that
+// follows its node written from the node's name, a tag's name from its tag
+// block, a value written as its own line made a value block again, the
+// Library's places from each record's mark. A record costs what it touches,
+// where reading the files again would cost a month's file at each import.
+//
+// The session's triggers record every write, so the windows, the kept
+// searches and the writer hear them as any write's. The document's own
+// triggers name them too, and its translator finds nothing to write: the
+// index now reads as the document does, which `devices.test.ts` holds.
+
+import { randomUUID } from 'node:crypto'
+import type { Database } from 'better-sqlite3'
+import {
+  CODE_KIND,
+  DOCUMENT_ROOTS,
+  LIBRARY_BLOCK_ID,
+  TAGS_BLOCK_ID,
+  bucketOf,
+  codeTitle,
+  dateOfId,
+  dayBlockId,
+  formatOrgLink,
+  generateNKeysBetween,
+  type DocumentEntry,
+  type DocumentField,
+  type DocumentValue,
+} from '@aleph/shared'
+import { asRelabel } from '../db/relabel.js'
+import { statement } from '../db/statements.js'
+import { getOrCreateDate } from '../services/blocks.js'
+import { blockLabel } from '../services/code-blocks.js'
+import { relabelRename } from '../services/labels.js'
+import { libraryPosition } from '../services/library-filing.js'
+import { stripOrgLinks } from '../services/placements.js'
+import { fieldRowId, settleStoredSources } from '../services/tag-fields.js'
+import { settleTrashHeld } from '../services/trash-held.js'
+import type { Loro } from './loro.js'
+import { NOT_KEPT, OWN, SETTINGS, type BlockRecord, type DocumentReader, type OwnValue, type SettingsRow, type SettingsTable } from './reader.js'
+import type { BucketStore } from './store.js'
+import { same } from './translator.js'
+
+/** What an import changed in the document: the records, the child lists and the settings rows, by the block each belongs to. */
+export interface DocumentNames {
+  records: Set<string>
+  lists: Set<string>
+  /** A settings table's name, to the owners whose rows changed. */
+  settings: Map<string, Set<string>>
+}
+
+export function noNames(): DocumentNames {
+  return { records: new Set(), lists: new Set(), settings: new Map() }
+}
+
+/** What the index took. */
+export interface Applied {
+  /** The blocks whose own rows were written, came or went. */
+  blocks: string[]
+  /** The parents whose places were written again. */
+  lists: number
+  /** The settings rows' owners written again. */
+  settings: number
+  /** Lists left with an entry whose block the index doesn't hold yet: written again at the next import. */
+  waiting: string[]
+}
+
+const LINK = /\[\[id:([^\][]+)\]\]/gu
+
+/** A container's handle let go. */
+function release(v: unknown): void {
+  if (v !== null && typeof v === 'object' && 'free' in v && typeof (v as { free: unknown }).free === 'function') (v as { free(): void }).free()
+}
+
+/** The document's side: each record, list and settings row as its bucket holds it now. */
+export class DocumentSide {
+  constructor(private readonly store: BucketStore) {}
+
+  private doc(id: string): Loro.LoroDoc {
+    return this.store.doc(bucketOf(id, this.store.n))
+  }
+
+  /** A block's record, or null when its bucket holds none. */
+  record(id: string): BlockRecord | null {
+    const blocks = this.doc(id).getMap('blocks')
+    let json: Record<string, unknown> | undefined
+    try {
+      const m = blocks.get(id) as Loro.LoroMap | undefined
+      if (m === undefined) return null
+      json = m.toJSON() as Record<string, unknown>
+      release(m)
+    } finally {
+      blocks.free()
+    }
+    const { tags, fields, ...own } = json!
+    return {
+      own: own as Record<string, OwnValue>,
+      tags: Object.keys((tags as object | undefined) ?? {}).sort(),
+      fields: new Map(Object.entries((fields as Record<string, DocumentField> | undefined) ?? {})),
+    }
+  }
+
+  /** A parent's child list, in order. */
+  list(parent: string): DocumentEntry[] {
+    const lists = this.doc(parent).getMap('lists')
+    try {
+      const l = lists.get(parent) as Loro.LoroMovableList | undefined
+      if (l === undefined) return []
+      const out = l.toArray() as unknown as DocumentEntry[]
+      release(l)
+      return out
+    } finally {
+      lists.free()
+    }
+  }
+
+  /** The rows of `table` that belong to `owner`, by their key. */
+  settings(table: SettingsTable, owner: string): SettingsRow[] {
+    const map = this.doc(owner).getMap(table.table)
+    try {
+      const mine = (k: string) => (table.key.length === 1 || table.owner === null ? k === owner : k.startsWith(`${owner}/`))
+      const out: SettingsRow[] = []
+      for (const k of map.keys()) if (mine(k)) out.push({ key: k, value: map.get(k) as Record<string, string | number> })
+      return out.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
+    } finally {
+      map.free()
+    }
+  }
+}
+
+/** Whether two records read the same. */
+function sameRecord(a: BlockRecord | null, b: BlockRecord | null): boolean {
+  if (a === null || b === null) return a === b
+  return same(a.own, b.own) && same(a.tags, b.tags) && same(Object.fromEntries(a.fields), Object.fromEntries(b.fields))
+}
+
+/** A list's entries as the index keeps them: the block and its reference mark. */
+function sameEntries(a: readonly DocumentEntry[], b: readonly DocumentEntry[]): boolean {
+  return a.length === b.length && a.every((e, i) => e.b === b[i]!.b && (e.r ?? 0) === (b[i]!.r ?? 0))
+}
+
+const minute = (ms: number) => Math.floor(ms / 60_000) * 60_000
+
+/** The record keys the blocks row writes, beside `text` and `templateTag`. */
+const COLUMNS = new Map(OWN.map(([column, key]) => [key, column]))
+const TIME_KEYS = new Set(['created', 'updated', 'closed', 'repeat'])
+
+export class Applier {
+  constructor(
+    private readonly db: Database,
+    private readonly reader: DocumentReader,
+    private readonly side: DocumentSide,
+  ) {}
+
+  /** What `names` names, written into the index where it reads differently: one transaction. */
+  apply(names: DocumentNames, now: number): Applied {
+    return this.db.transaction(() => this.write(names, now))()
+  }
+
+  private write(names: DocumentNames, now: number): Applied {
+    const db = this.db
+    const reader = this.reader
+    const side = this.side
+    reader.begin()
+
+    // The records that read differently, and those the document no longer keeps.
+    const written = new Map<string, BlockRecord>()
+    const unkept: string[] = []
+    for (const id of names.records) {
+      const doc = side.record(id)
+      const idx = reader.block(id)
+      if (sameRecord(doc, idx)) continue
+      if (doc !== null) written.set(id, doc)
+      else if (idx !== null) unkept.push(id)
+    }
+
+    // Each written record's text, its following labels from its nodes' names
+    // as this import leaves them.
+    const filled = new Map<string, string>()
+    const filling = new Set<string>()
+    const contentRow = statement(db, 'SELECT content, kind FROM blocks WHERE id = ?')
+    const contentOf = (id: string): { content: string; kind: string | null } | undefined => {
+      const rec = written.get(id)
+      if (rec === undefined) return contentRow.get(id) as { content: string; kind: string | null } | undefined
+      return { content: fill(id), kind: typeof rec.own['kind'] === 'string' ? rec.own['kind'] : null }
+    }
+    const fill = (id: string): string => {
+      const done = filled.get(id)
+      if (done !== undefined) return done
+      const text = String(written.get(id)?.own['text'] ?? '')
+      // Two rows naming each other: the inner one reads the index's name.
+      if (filling.has(id)) return (contentRow.get(id) as { content: string } | undefined)?.content ?? text
+      filling.add(id)
+      const out = this.fillLabels(text, contentOf)
+      filling.delete(id)
+      filled.set(id, out)
+      return out
+    }
+    const tagName = (tagId: string): string => (tagId.startsWith('name:') ? tagId.slice(5) : (contentOf(tagId)?.content ?? tagId))
+
+    // A tag renamed: its carriers, template copies and bindings take the
+    // name, as a rename's own writes do (`renameTag`), which the document
+    // keeps by the tag's id.
+    const isTag = statement(db, `SELECT 1 FROM placements WHERE block_id = ? AND parent_id = '${TAGS_BLOCK_ID}'`, { pluck: true })
+    const before = new Map<string, { content: string; kind: string | null }>()
+    for (const id of written.keys()) {
+      const was = contentRow.get(id) as { content: string; kind: string | null } | undefined
+      if (was !== undefined) before.set(id, was)
+    }
+    for (const [id, was] of before) {
+      const to = fill(id)
+      if (was.content === to || was.content === '' || isTag.get(id) === undefined) continue
+      asRelabel(db, () => {
+        db.prepare('UPDATE block_tags SET tag = ? WHERE tag = ?').run(to, was.content)
+        db.prepare('UPDATE blocks SET template_tag = ? WHERE template_tag = ?').run(to, was.content)
+        db.prepare('UPDATE tag_properties SET tag = ? WHERE tag = ?').run(to, was.content)
+      })
+    }
+
+    // A node renamed: the rows whose labels followed it follow, keeping
+    // their edit times. First, so a row the import writes takes the
+    // document's text, a label of its own included.
+    for (const [id, was] of before) {
+      const rec = written.get(id)!
+      relabelRename(db, id, was.content, fill(id), typeof rec.own['kind'] === 'string' ? rec.own['kind'] : null, now)
+    }
+    for (const [id, rec] of written) this.writeRow(id, rec, fill(id), tagName)
+    const fieldsWritten: string[] = []
+    for (const [id, rec] of written) {
+      this.writeTags(id, rec.tags.map(tagName), now)
+      this.writeHidden(id, (rec.own['hidden'] as string[] | undefined) ?? [], now)
+      if (this.writeFields(id, rec, tagName, contentOf, now)) fieldsWritten.push(id)
+    }
+
+    // The trash, which says whether a day holds a row and which of two tags
+    // of one name is live; then the lists, the Library's marks and each
+    // block's places in order; then the other settings, which name tags by
+    // their place under Tags.
+    const TRASH = SETTINGS.filter(t => t.table === 'trash')
+    let settings = this.writeSettingsOf(TRASH, names, contentOf, now)
+    const waiting: string[] = []
+    let lists = 0
+    for (const parent of names.lists) {
+      if (parent === LIBRARY_BLOCK_ID) continue
+      const r = this.writeList(parent, side.list(parent), now)
+      if (r === 'written' || r === 'waiting') lists++
+      if (r === 'waiting') waiting.push(parent)
+    }
+    for (const [id, rec] of written) {
+      this.writeLibrary(id, rec.own['lib'] === 1)
+      this.writePlaces(id, rec.own['places'] as string[] | undefined)
+    }
+    settings += this.writeSettingsOf(SETTINGS.filter(t => t.table !== 'trash'), names, contentOf, now)
+
+    // A block the document keeps no record of went for good, unless the
+    // index, with the rest written, reads none of it either: a day whose
+    // last row went to the trash, a value written as its line.
+    reader.begin()
+    const gone = unkept.filter(id => reader.block(id) !== null)
+    for (const id of gone) this.drop(id)
+
+    const touched = [...written.keys(), ...gone]
+    if (touched.length > 0) settleStoredSources(db, [...new Set([...fieldsWritten, ...written.keys()])])
+    if ((names.settings.get('trash')?.size ?? 0) > 0 || names.lists.size > 0) settleTrashHeld(db)
+    return { blocks: touched, lists, settings, waiting }
+  }
+
+  /** The settings rows of `tables` the import named, written where they read differently. */
+  private writeSettingsOf(
+    tables: readonly SettingsTable[],
+    names: DocumentNames,
+    contentOf: (id: string) => { content: string; kind: string | null } | undefined,
+    now: number,
+  ): number {
+    const reader = this.reader
+    const side = this.side
+    reader.begin()
+    let settings = 0
+    const byKey = (a: SettingsRow, b: SettingsRow) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)
+    for (const table of tables) {
+      const owners = names.settings.get(table.table) ?? new Set<string>()
+      if (owners.size === 0) continue
+      if (table.table === 'tag_properties') {
+        // The index keeps a binding by its tag's name: each name's rows,
+        // whichever of its tags the document keeps them under.
+        reader.begin()
+        const tagNames = new Set([...owners].map(owner => (owner.startsWith('name:') ? owner.slice(5) : contentOf(owner)?.content)).filter((n): n is string => n !== undefined))
+        for (const name of tagNames) {
+          const want = reader.tagOwners(name).flatMap(owner => side.settings(table, owner).map(r => ({ key: `${name}/${r.key.slice(owner.length + 1)}`, value: r.value })))
+          const had = reader.settings(table, reader.tagId(name)).map(r => ({ key: `${name}/${r.key.slice(reader.tagId(name).length + 1)}`, value: r.value }))
+          if (same(had.sort(byKey), want.sort(byKey))) continue
+          this.writeSettings(table, `name:${name}`, want.map(r => ({ key: `name:${r.key}`, value: r.value })), contentOf, now)
+          settings++
+        }
+        continue
+      }
+      for (const owner of owners) {
+        const want = side.settings(table, owner)
+        if (same(reader.settings(table, owner).sort(byKey), want)) continue
+        this.writeSettings(table, owner, want, contentOf, now)
+        settings++
+      }
+    }
+    reader.begin()
+    return settings
+
+  }
+
+  /** `[[id:X]]` as the label that follows X: its name. */
+  private fillLabels(text: string, contentOf: (id: string) => { content: string; kind: string | null } | undefined): string {
+    if (!text.includes('[[id:')) return text
+    return text.replace(LINK, (whole, target: string) => {
+      const node = contentOf(target)
+      return node === undefined ? whole : formatOrgLink(target, blockLabel(node.content, node.kind))
+    })
+  }
+
+  /** The block's own row, where any column reads differently. */
+  private writeRow(id: string, rec: BlockRecord, content: string, tagName: (id: string) => string): void {
+    const db = this.db
+    const had = statement(db, 'SELECT * FROM blocks WHERE id = ?').get(id) as Record<string, string | number | null> | undefined
+    const row: Record<string, string | number | null> = {
+      content,
+      kind: null,
+      template_tag: typeof rec.own['templateTag'] === 'string' ? tagName(rec.own['templateTag']) : null,
+      note: '',
+    }
+    for (const [key, column] of COLUMNS) {
+      const v = rec.own[key]
+      if (v === undefined) {
+        if (!(column in row)) row[column] = null
+        continue
+      }
+      // The files keep a time to the minute: the index keeps its own seconds within it.
+      if (TIME_KEYS.has(key) && had !== undefined && typeof had[column] === 'number' && minute(had[column] as number) === v) row[column] = had[column]!
+      else row[column] = v as string | number
+    }
+    const created = (row['created_at'] as number | null) ?? Date.now()
+    row['created_at'] = created
+    row['updated_at'] ??= created
+    if (had !== undefined && Object.entries(row).every(([c, v]) => had[c] === v)) return
+    const cols = Object.keys(row)
+    if (had === undefined) {
+      db.prepare(`INSERT INTO blocks (id, ${cols.join(', ')}) VALUES (@id, ${cols.map(c => `@${c}`).join(', ')})`).run({ id, ...row })
+    } else {
+      const changed = cols.filter(c => had[c] !== row[c])
+      db.prepare(`UPDATE blocks SET ${changed.map(c => `${c} = @${c}`).join(', ')} WHERE id = @id`).run({ id, ...Object.fromEntries(changed.map(c => [c, row[c]])) })
+    }
+  }
+
+  private writeTags(id: string, names: readonly string[], now: number): void {
+    const db = this.db
+    const had = new Set(statement(db, 'SELECT tag FROM block_tags WHERE block_id = ?', { pluck: true }).all(id) as string[])
+    const want = new Set(names)
+    for (const t of had) if (!want.has(t)) statement(db, 'DELETE FROM block_tags WHERE block_id = ? AND tag = ?').run(id, t)
+    for (const t of want) if (!had.has(t)) statement(db, 'INSERT INTO block_tags (block_id, tag, created_at) VALUES (?, ?, ?)').run(id, t, now)
+  }
+
+  private writeHidden(id: string, fields: readonly string[], now: number): void {
+    const db = this.db
+    const had = statement(db, 'SELECT property_id FROM block_hidden_fields WHERE block_id = ? ORDER BY created_at, rowid', { pluck: true }).all(id) as string[]
+    if (same(had, fields)) return
+    statement(db, 'DELETE FROM block_hidden_fields WHERE block_id = ?').run(id)
+    for (const f of fields) statement(db, 'INSERT INTO block_hidden_fields (block_id, property_id, created_at) VALUES (?, ?, ?)').run(id, f, now)
+  }
+
+  /**
+   * The block's fields written again where they read differently: its rows
+   * and values, as a load writes a drawer (`load.ts`, `writeTree`). A value
+   * written as its own line is a value block of its own again.
+   */
+  private writeFields(
+    id: string,
+    rec: BlockRecord,
+    tagName: (id: string) => string,
+    contentOf: (id: string) => { content: string; kind: string | null } | undefined,
+    now: number,
+  ): boolean {
+    const db = this.db
+    const idx = this.reader.block(id)
+    if (idx !== null && same(Object.fromEntries(idx.fields), Object.fromEntries(rec.fields))) return false
+    // What the block's values were: a value's line is the load's own block, made again with it.
+    const refs = statement(
+      db,
+      `SELECT v.ref_block_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id
+        WHERE bp.block_id = ? AND bp.source != 'trashed' AND v.ref_block_id IS NOT NULL`,
+      { pluck: true },
+    ).all(id) as string[]
+    const lines = refs.filter(ref => this.reader.ownLine(ref) !== null)
+    statement(db, `DELETE FROM block_property_values WHERE property_id IN (SELECT id FROM block_properties WHERE block_id = ? AND source != 'trashed')`).run(id)
+    statement(db, `DELETE FROM block_properties WHERE block_id = ? AND source != 'trashed'`).run(id)
+    for (const ref of lines) {
+      if (statement(db, 'SELECT 1 FROM block_property_values WHERE ref_block_id = ?', { pluck: true }).get(ref) === undefined) {
+        statement(db, 'DELETE FROM blocks WHERE id = ?').run(ref)
+      }
+    }
+    const tags = rec.tags.map(tagName)
+    const bound = statement(db, 'SELECT 1 FROM tag_properties WHERE tag = ? AND property_id = ?', { pluck: true })
+    const defName = statement(db, 'SELECT content FROM blocks WHERE id = ?', { pluck: true })
+    const fields = [...rec.fields].sort(([, a], [, b]) => a.o - b.o)
+    for (const [field, { v }] of fields) {
+      const propertyId = field.startsWith('key:') ? null : field
+      const key = propertyId === null ? field.slice(4) : ((defName.get(propertyId) as string | undefined) ?? propertyId)
+      const values = v.map(value => this.indexValue(value, contentOf, now))
+      const source = propertyId !== null && tags.some(t => bound.get(t, propertyId) !== undefined) ? 'tag' : 'adhoc'
+      const rowId = propertyId !== null ? fieldRowId(id, propertyId) : randomUUID()
+      statement(
+        db,
+        'INSERT OR REPLACE INTO block_properties (id, block_id, key, value, source, property_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      ).run(rowId, id, key, values.map(x => x.label).join(', '), source, propertyId, now, now)
+      values.forEach((x, pos) => {
+        statement(db, 'INSERT INTO block_property_values (id, property_id, value, ref_block_id, position, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(
+          randomUUID(),
+          rowId,
+          x.label,
+          x.ref,
+          pos,
+          now,
+          now,
+        )
+      })
+    }
+    return true
+  }
+
+  /** A value as the index keeps it: its label and the block it names, a line's own made for it. */
+  private indexValue(value: DocumentValue, contentOf: (id: string) => { content: string; kind: string | null } | undefined, now: number): { label: string; ref: string } {
+    if (typeof value === 'string') {
+      const line = this.fillLabels(value, contentOf)
+      const ref = randomUUID()
+      statement(this.db, 'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)').run(ref, line, now, now)
+      return { label: stripOrgLinks(line), ref }
+    }
+    if (value.label !== undefined) return { label: value.label, ref: value.ref }
+    const node = contentOf(value.ref)
+    const label = node === undefined ? '' : node.kind === CODE_KIND ? codeTitle(node.content) : stripOrgLinks(node.content)
+    return { label, ref: value.ref }
+  }
+
+  /** The rows of `table` that belong to `owner`, written as the document holds them. */
+  private writeSettings(
+    table: SettingsTable,
+    owner: string,
+    rows: readonly SettingsRow[],
+    contentOf: (id: string) => { content: string; kind: string | null } | undefined,
+    now: number,
+  ): void {
+    const db = this.db
+    const where = table.where === undefined ? '' : ` AND ${table.where}`
+    // A binding names its tag by name.
+    const by = table.table === 'tag_properties' ? (owner.startsWith('name:') ? owner.slice(5) : (contentOf(owner)?.content ?? null)) : owner
+    if (table.owner === null) db.prepare(`DELETE FROM ${table.table} WHERE 1${where}`).run()
+    else if (by !== null) db.prepare(`DELETE FROM ${table.table} WHERE ${table.owner} = ?${where}`).run(by)
+    if (by === null) return
+    const columns = new Set(db.prepare(`SELECT name FROM pragma_table_info(?, 'main')`).pluck().all(table.table) as string[])
+    for (const row of rows) {
+      const out: Record<string, string | number | null> = {}
+      if (table.owner === null) {
+        for (const c of table.key) out[c] = 1
+      } else {
+        const parts = row.key.split('/')
+        table.key.forEach((c, i) => (out[c] = c === table.owner ? by : parts[i]!))
+      }
+      for (const [c, v] of Object.entries(row.value)) out[c] = v
+      // A trail's end whose label follows its node takes the node's name.
+      if (table.table === 'block_trails') {
+        for (const end of ['from', 'to'] as const) {
+          const target = out[`${end}_id`]
+          if (typeof target === 'string' && out[`${end}_label`] === undefined) {
+            const node = contentOf(target)
+            out[`${end}_label`] = node === undefined ? '' : blockLabel(node.content, node.kind)
+          }
+        }
+      }
+      for (const c of NOT_KEPT) if (columns.has(c) && c !== 'root_id') out[c] = now
+      const cols = Object.keys(out).filter(c => columns.has(c))
+      db.prepare(`INSERT OR REPLACE INTO ${table.table} (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`).run(...cols.map(c => out[c]))
+    }
+  }
+
+  /**
+   * A parent's places brought to the document's list: the places at its
+   * start and its end that read alike stay, and the ones between are
+   * written, each keeping its id, at keys between their neighbours. A year,
+   * month or day the files leave out keeps its place. An entry whose block
+   * the index doesn't hold yet waits for the import that brings it.
+   */
+  private writeList(parent: string, entries: readonly DocumentEntry[], now: number): 'same' | 'written' | 'waiting' {
+    const db = this.db
+    const exists = statement(db, 'SELECT 1 FROM blocks WHERE id = ?', { pluck: true })
+    // A parent the index doesn't hold: a day another device made and left
+    // out of the files (its rows went to the trash before this Mac took
+    // it) is made from its date, as it would be here; anything else waits
+    // for the import that brings it.
+    if (parent !== DOCUMENT_ROOTS && exists.get(parent) === undefined) {
+      const date = dateOfId(parent)
+      if (date === null || date.d === null || dayBlockId(date.y, date.m, date.d) !== parent) return 'waiting'
+      getOrCreateDate({ db, requestOrgSync: () => {} }, date.y, date.m, date.d)
+      this.reader.begin()
+    }
+    const seen = new Set<string>()
+    let waiting = false
+    const target: DocumentEntry[] = []
+    for (const e of entries) {
+      if (seen.has(e.b)) continue
+      seen.add(e.b)
+      if (exists.get(e.b) === undefined) {
+        waiting = true
+        continue
+      }
+      target.push(e.r === 1 ? { b: e.b, r: 1 } : { b: e.b })
+    }
+    const visible = this.reader.list(parent)
+    if (sameEntries(visible, target)) return waiting ? 'waiting' : 'same'
+    const pid = parent === DOCUMENT_ROOTS ? null : parent
+    const rows = (
+      pid === null
+        ? statement(db, 'SELECT id, block_id, position, is_reference FROM placements WHERE parent_id IS NULL').all()
+        : statement(db, 'SELECT id, block_id, position, is_reference FROM placements WHERE parent_id = ?').all(pid)
+    ) as Array<{ id: string; block_id: string; position: string; is_reference: number }>
+    const byBlock = new Map(rows.map(r => [r.block_id, r]))
+    let start = 0
+    let end = 0
+    const alike = (x: DocumentEntry, y: DocumentEntry) => x.b === y.b && (x.r ?? 0) === (y.r ?? 0)
+    while (start < visible.length && start < target.length && alike(visible[start]!, target[start]!)) start++
+    while (end < visible.length - start && end < target.length - start && alike(visible[visible.length - 1 - end]!, target[target.length - 1 - end]!)) end++
+    const lo = start > 0 ? byBlock.get(visible[start - 1]!.b)!.position : null
+    const hi = end > 0 ? byBlock.get(visible[visible.length - end]!.b)!.position : null
+    const middle = target.slice(start, target.length - end)
+    const keep = new Set(target.map(e => e.b))
+    for (const e of visible.slice(start, visible.length - end)) {
+      if (!keep.has(e.b)) statement(db, 'DELETE FROM placements WHERE id = ?').run(byBlock.get(e.b)!.id)
+    }
+    let keys: string[]
+    try {
+      keys = generateNKeysBetween(lo, hi, middle.length)
+    } catch {
+      // Neighbours the index holds out of order: the whole list written again.
+      return this.writeWhole(pid, target, byBlock, now) ?? (waiting ? 'waiting' : 'written')
+    }
+    middle.forEach((e, i) => {
+      const had = byBlock.get(e.b)
+      const ref = e.r === 1 ? 1 : 0
+      if (had === undefined) {
+        statement(db, 'INSERT INTO placements (id, block_id, parent_id, position, created_at, is_reference) VALUES (?, ?, ?, ?, ?, ?)').run(randomUUID(), e.b, pid, keys[i]!, now, ref)
+      } else if (had.position !== keys[i] || had.is_reference !== ref) {
+        statement(db, 'UPDATE placements SET position = ?, is_reference = ? WHERE id = ?').run(keys[i]!, ref, had.id)
+      }
+    })
+    return waiting ? 'waiting' : 'written'
+  }
+
+  /** Every place of a list written again, in order, each keeping its id. */
+  private writeWhole(
+    pid: string | null,
+    target: readonly DocumentEntry[],
+    byBlock: ReadonlyMap<string, { id: string; position: string; is_reference: number }>,
+    now: number,
+  ): null {
+    const db = this.db
+    const keep = new Set(target.map(e => e.b))
+    const visible = new Set(this.reader.list(pid ?? DOCUMENT_ROOTS).map(e => e.b))
+    for (const [b, row] of byBlock) if (visible.has(b) && !keep.has(b)) statement(db, 'DELETE FROM placements WHERE id = ?').run(row.id)
+    const keys = generateNKeysBetween(null, null, target.length)
+    target.forEach((e, i) => {
+      const had = byBlock.get(e.b)
+      const ref = e.r === 1 ? 1 : 0
+      if (had === undefined) statement(db, 'INSERT INTO placements (id, block_id, parent_id, position, created_at, is_reference) VALUES (?, ?, ?, ?, ?, ?)').run(randomUUID(), e.b, pid, keys[i]!, now, ref)
+      else statement(db, 'UPDATE placements SET position = ?, is_reference = ? WHERE id = ?').run(keys[i]!, ref, had.id)
+    })
+    return null
+  }
+
+  /** The Library's place, by the record's mark: at its place in the order pages were made. */
+  private writeLibrary(id: string, lib: boolean): void {
+    const db = this.db
+    const had = statement(db, `SELECT id FROM placements WHERE block_id = ? AND parent_id = '${LIBRARY_BLOCK_ID}'`, { pluck: true }).get(id) as string | undefined
+    if (lib && had === undefined) {
+      statement(db, 'INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)').run(randomUUID(), id, LIBRARY_BLOCK_ID, libraryPosition(db, id), Date.now())
+    } else if (!lib && had !== undefined) {
+      statement(db, 'DELETE FROM placements WHERE id = ?').run(had)
+    }
+  }
+
+  /** A block in several places, its places made again in the record's order: the first writes its heading. */
+  private writePlaces(id: string, places: readonly string[] | undefined): void {
+    if (places === undefined) return
+    const db = this.db
+    const rows = statement(db, `SELECT * FROM placements WHERE block_id = ? AND parent_id IS NOT NULL AND parent_id != '${LIBRARY_BLOCK_ID}' ORDER BY rowid`).all(id) as Array<
+      Record<string, unknown> & { parent_id: string }
+    >
+    if (same(rows.map(r => r.parent_id), places)) return
+    const order = new Map(places.map((p, i) => [p, i]))
+    const sorted = [...rows].sort((a, b) => (order.get(a.parent_id) ?? places.length) - (order.get(b.parent_id) ?? places.length))
+    for (const r of rows) statement(db, 'DELETE FROM placements WHERE id = ?').run(r['id'])
+    for (const r of sorted) {
+      const cols = Object.keys(r)
+      db.prepare(`INSERT INTO placements (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`).run(...cols.map(c => r[c]))
+    }
+  }
+
+  /** A block gone for good, with its own rows and places. */
+  private drop(id: string): void {
+    const db = this.db
+    const refs = statement(
+      db,
+      'SELECT v.ref_block_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE bp.block_id = ? AND v.ref_block_id IS NOT NULL',
+      { pluck: true },
+    ).all(id) as string[]
+    const lines = refs.filter(ref => this.reader.ownLine(ref) !== null)
+    statement(db, 'DELETE FROM placements WHERE block_id = ?').run(id)
+    statement(db, 'DELETE FROM blocks WHERE id = ?').run(id)
+    for (const ref of lines) statement(db, 'DELETE FROM blocks WHERE id = ?').run(ref)
+  }
+}

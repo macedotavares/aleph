@@ -10,7 +10,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import { DAYS_BLOCK_ID, DOCUMENT_ROOTS, LIBRARY_BLOCK_ID, bucketOf, hostTimeZone } from '@aleph/shared'
+import { DAYS_BLOCK_ID, bucketOf, hostTimeZone } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { renderWorkspace } from '../org-sync/sync.js'
@@ -22,102 +22,7 @@ import { PERSON, SCENARIOS, SOURCE, TASK, seeded, walkOps } from '../../../test-
 import { WorkspaceDocument } from './document.js'
 import { DocumentFolder } from './folder.js'
 import { loro, wasmBytes } from './loro.js'
-import { DocumentReader, SETTINGS } from './reader.js'
-import type { BucketStore } from './store.js'
-
-/** What the document holds, as plain values: records, lists and settings rows. */
-interface State {
-  blocks: Record<string, Record<string, unknown>>
-  lists: Record<string, Array<{ b: string; r?: 1 }>>
-  settings: Record<string, Record<string, unknown>>
-}
-
-/** A block's record as the state compares it: tags as a sorted list, nothing empty. */
-function canonical(own: Record<string, unknown>, tags: string[], fields: Record<string, unknown>): Record<string, unknown> {
-  const out: Record<string, unknown> = { ...own }
-  if (tags.length > 0) out['tags'] = [...tags].sort()
-  if (Object.keys(fields).length > 0) out['fields'] = fields
-  return out
-}
-
-/** Buckets' plain values folded into a state. */
-function addBucket(state: State, json: Record<string, unknown>): void {
-  for (const [name, value] of Object.entries(json)) {
-    const entries = value as Record<string, unknown>
-    if (name === 'blocks') {
-      for (const [id, rec] of Object.entries(entries as Record<string, Record<string, unknown>>)) {
-        const { tags, fields, ...own } = rec
-        state.blocks[id] = canonical(own, Object.keys((tags as object | undefined) ?? {}), (fields as Record<string, unknown> | undefined) ?? {})
-      }
-    } else if (name === 'lists') {
-      for (const [parent, list] of Object.entries(entries as Record<string, Array<Record<string, unknown>>>)) {
-        if (list.length === 0) continue
-        state.lists[parent] = list.map(e => (e['r'] === 1 ? { b: String(e['b']), r: 1 } : { b: String(e['b']) }))
-      }
-    } else {
-      for (const [key, row] of Object.entries(entries)) (state.settings[name] ??= {})[key] = row
-    }
-  }
-}
-
-/** The document as the store holds it. */
-function documentState(store: BucketStore): State {
-  const state: State = { blocks: {}, lists: {}, settings: {} }
-  for (const b of store.stored()) {
-    const doc = store.load(b)
-    addBucket(state, doc.toJSON() as Record<string, unknown>)
-    doc.free()
-  }
-  return state
-}
-
-/** The index in the document's form. */
-function indexState(db: Database): State {
-  const reader = new DocumentReader(db)
-  reader.begin()
-  const state: State = { blocks: {}, lists: {}, settings: {} }
-  for (const id of db.prepare('SELECT id FROM blocks').pluck().all() as string[]) {
-    // A value's block written as its line has no record.
-    const rec = reader.block(id)
-    if (rec !== null) state.blocks[id] = canonical(rec.own, rec.tags, Object.fromEntries(rec.fields))
-  }
-  const parents = db.prepare(`SELECT DISTINCT ifnull(parent_id, '') FROM placements WHERE parent_id IS NULL OR parent_id != ?`).pluck().all(LIBRARY_BLOCK_ID) as string[]
-  for (const p of parents) {
-    const list = reader.list(p)
-    if (list.length > 0) state.lists[p] = list
-  }
-  for (const table of SETTINGS) {
-    const where = table.where === undefined ? '' : ` WHERE ${table.where}`
-    let owners =
-      table.owner === null
-        ? db.prepare(`SELECT 1 FROM ${table.table}${where} LIMIT 1`).get() === undefined
-          ? []
-          : [DOCUMENT_ROOTS]
-        : (db.prepare(`SELECT DISTINCT ${table.owner} FROM ${table.table}${where}`).pluck().all() as string[])
-    if (table.table === 'tag_properties') owners = owners.map(name => reader.tagId(name))
-    for (const owner of owners) for (const row of reader.settings(table, owner)) (state.settings[table.table] ??= {})[row.key] = row.value
-  }
-  return state
-}
-
-/** The differences between two states, one line each, for a failure that names where they part. */
-function differences(got: State, want: State): string[] {
-  const out: string[] = []
-  for (const part of ['blocks', 'lists', 'settings'] as const) {
-    const g = got[part] as Record<string, unknown>
-    const w = want[part] as Record<string, unknown>
-    for (const k of new Set([...Object.keys(g), ...Object.keys(w)])) {
-      if (JSON.stringify(sortKeys(g[k])) !== JSON.stringify(sortKeys(w[k]))) out.push(`${part} ${k}: ${JSON.stringify(g[k])} != ${JSON.stringify(w[k])}`)
-    }
-  }
-  return out
-}
-
-function sortKeys(v: unknown): unknown {
-  if (Array.isArray(v)) return v.map(sortKeys)
-  if (v === null || typeof v !== 'object') return v
-  return Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, x]) => [k, sortKeys(x)]))
-}
+import { addBucket, differences, documentState, indexState, type State } from './test-support.js'
 
 interface Session {
   ctx: Ctx

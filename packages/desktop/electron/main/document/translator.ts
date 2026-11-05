@@ -126,6 +126,15 @@ export function setList(list: Loro.LoroMovableList, target: readonly DocumentEnt
       cur.splice(i, 1)
     }
   }
+  // A reference's mark set where it changed.
+  const mark = (at: number, r: 1 | undefined) => {
+    if ((cur[at]!.r ?? 0) === (r ?? 0)) return
+    const entry: DocumentEntry = { ...cur[at]! }
+    if (r === 1) entry.r = 1
+    else delete entry.r
+    list.set(at, entry as unknown as Loro.Value)
+    cur[at] = entry
+  }
   let prev = -1
   for (const e of target) {
     const j = cur.findIndex(c => c.b === e.b)
@@ -137,14 +146,7 @@ export function setList(list: Loro.LoroMovableList, target: readonly DocumentEnt
       continue
     }
     if (j > prev) {
-      // In order; a reference's mark set where it changed.
-      if ((cur[j]!.r ?? 0) !== (e.r ?? 0)) {
-        const entry: DocumentEntry = { ...cur[j]! }
-        if (e.r === 1) entry.r = 1
-        else delete entry.r
-        list.set(j, entry as unknown as Loro.Value)
-        cur[j] = entry
-      }
+      mark(j, e.r)
       prev = j
       continue
     }
@@ -152,6 +154,7 @@ export function setList(list: Loro.LoroMovableList, target: readonly DocumentEnt
     list.move(j, prev)
     const [moving] = cur.splice(j, 1)
     cur.splice(prev, 0, moving!)
+    mark(prev, e.r)
   }
 }
 

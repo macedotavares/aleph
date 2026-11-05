@@ -3,6 +3,10 @@
 // write the session's changes into them once each call has answered, the
 // seed, and the device's log and the base in the folder.
 //
+// Another device's writes come through its log (EA13b, §5): each take reads
+// what the logs gained since the last, imports it into the buckets, and
+// writes into the index what it changed (`applier.ts`).
+//
 // The open loads no bucket. A workspace with no document is seeded from the
 // index, which is what a load of its files builds (§7), a few buckets at a
 // time; an index whose files changed since the document last saw them (an
@@ -14,11 +18,13 @@
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
+import { SETTINGS } from './reader.js'
+import { Applier, DocumentSide, noNames, type Applied, type DocumentNames } from './applier.js'
 import { deviceIdentity, newPeer, type DeviceIdentity } from './device.js'
-import { DocumentFolder, PACK_BUCKETS, type DocumentRecord } from './folder.js'
+import { DocumentFolder, PACK_BUCKETS, type DocumentRecord, type LogFile } from './folder.js'
 import { loro, type Loro } from './loro.js'
 import { DocumentReader } from './reader.js'
-import { BucketStore, DOCUMENT_DB } from './store.js'
+import { BucketStore, DOCUMENT_DB, type Heard } from './store.js'
 import { seedBuckets, seedPlan, Translator, type SeedPlan } from './translator.js'
 import { DocumentTriggers, type DocumentChanges } from './triggers.js'
 
@@ -79,6 +85,9 @@ export class WorkspaceDocument {
   private triggers: DocumentTriggers
   private reader: DocumentReader
   private translator: Translator
+  private applier: Applier
+  /** Lists left waiting for a block another import brings: written again at each take. */
+  private waiting = new Set<string>()
   private readonly later: Later
   private readonly now: () => number
   /** What the triggers named that the translator hasn't read yet. */
@@ -105,6 +114,7 @@ export class WorkspaceDocument {
     this.folder = new DocumentFolder(opts.folder, this.identity.id)
     this.reader = new DocumentReader(db)
     this.translator = new Translator(db, this.store, this.reader, this.identity.id)
+    this.applier = new Applier(db, this.reader, new DocumentSide(this.store))
     this.triggers = new DocumentTriggers(db)
   }
 
@@ -132,6 +142,7 @@ export class WorkspaceDocument {
     this.db = db
     this.reader = new DocumentReader(db)
     this.translator = new Translator(db, this.store, this.reader, this.identity.id)
+    this.applier = new Applier(db, this.reader, new DocumentSide(this.store))
     this.triggers = new DocumentTriggers(db)
     try {
       this.triggers.install()
@@ -265,6 +276,64 @@ export class WorkspaceDocument {
     }
   }
 
+  // --- another device's writes ---------------------------------------------------
+
+  /**
+   * Another device's updates that the folder holds and this one hasn't
+   * taken (§5): each log read from where the last take stopped, a log
+   * folded since read whole (what it repeats imports as nothing), imported
+   * into the buckets, and what they changed written into the index. What
+   * this device wrote is in the document first, so the index takes the
+   * merge. Null when nothing new came.
+   */
+  take(): Applied | null {
+    if (this.closed || this.seeding !== null || !this.db.open) return null
+    const byBucket = new Map<number, Uint8Array[]>()
+    const heard: Array<[device: string, log: LogFile, h: Heard]> = []
+    for (const device of this.folder.others()) {
+      for (const log of this.folder.logs(device)) {
+        const was = this.store.heard(device, log.day)
+        if (was !== undefined && was.size === log.size && was.mtime === log.mtime) continue
+        let got: ReturnType<DocumentFolder['readLogFrom']>
+        try {
+          got = this.folder.readLogFrom(log.path, was?.offset ?? 0)
+          if (was !== undefined && got.folded !== (was.folded === 1)) got = this.folder.readLogFrom(log.path, 0)
+        } catch (err) {
+          // Gone between the listing and the read, or not yet whole: the next take.
+          console.error(`[document] a log of ${device} could not be read:`, err)
+          continue
+        }
+        for (const [b, bytes] of got.records) {
+          const list = byBucket.get(b)
+          if (list === undefined) byBucket.set(b, [bytes])
+          else list.push(bytes)
+        }
+        heard.push([device, log, { size: log.size, mtime: log.mtime, offset: got.end, folded: got.folded ? 1 : 0 }])
+      }
+    }
+    if (byBucket.size === 0 && this.waiting.size === 0) {
+      for (const [device, log, h] of heard) this.store.setHeard(device, log.day, h)
+      return null
+    }
+    // What this device holds goes in first: the index is written from the merge.
+    this.flush()
+    const names = noNames()
+    for (const parent of this.waiting) names.lists.add(parent)
+    for (const [b, updates] of byBucket) {
+      const doc = this.store.doc(b)
+      const before = doc.frontiers()
+      const status = doc.importBatch(updates)
+      const after = doc.frontiers()
+      if (doc.cmpFrontiers(before, after) !== 0) nameChanges(doc, before, after, names)
+      if (status.success.size > 0 || (status.pending?.size ?? 0) > 0) this.store.keepTaken(b, updates)
+    }
+    const applied = this.applier.apply(names, this.now())
+    this.waiting = new Set(applied.waiting)
+    for (const [device, log, h] of heard) this.store.setHeard(device, log.day, h)
+    this.store.trim()
+    return applied
+  }
+
   // --- a day's log, folded --------------------------------------------------------
 
   /** Each of the device's logs from a day before today, folded once: one update a bucket. */
@@ -375,5 +444,32 @@ export class WorkspaceDocument {
     this.closed = true
     this.triggers.uninstall()
     this.store.close()
+  }
+}
+
+/** The tables whose rows the document keeps by their owner. */
+const SETTINGS_TABLES = new Set(SETTINGS.map(t => t.table))
+
+/**
+ * What an import changed in a bucket, from Loro's diff: a record, its tags
+ * or fields; a child list; a settings row, by its owner, a row's key's
+ * first part.
+ */
+function nameChanges(doc: Loro.LoroDoc, before: Loro.OpId[], after: Loro.OpId[], into: DocumentNames): void {
+  for (const [cid, diff] of doc.diff(before, after, false)) {
+    const path = doc.getPathToContainer(cid)
+    if (path === undefined || path.length === 0) continue
+    const root = String(path[0])
+    // A root map's own keys: records, lists or settings rows that came or went.
+    const keys = path.length === 1 && diff.type === 'map' ? Object.keys(diff.updated) : path.length > 1 ? [String(path[1])] : []
+    for (const key of keys) {
+      if (root === 'blocks') into.records.add(key)
+      else if (root === 'lists') into.lists.add(key)
+      else if (SETTINGS_TABLES.has(root)) {
+        let owners = into.settings.get(root)
+        if (owners === undefined) into.settings.set(root, (owners = new Set()))
+        owners.add(key.split('/')[0]!)
+      }
+    }
   }
 }

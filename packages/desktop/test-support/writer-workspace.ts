@@ -476,11 +476,25 @@ export function seeded(start = 0x5eed): () => number {
   }
 }
 
-/** The random walk's operations on `ctx`, picking with `random`. `at.n` is the step, for the texts they write. */
+/**
+ * The random walk's operations on `ctx`, picking with `random`. `at.n` is
+ * the step, for the texts they write. With `calendar: false` it leaves the
+ * Calendar's years, months and days where they are, as the app does: the
+ * walk's workspace gives them ids of its own, which the walk would
+ * otherwise pick like any row's.
+ */
 export function walkOps(
   ctx: Ctx,
   random: () => number,
+  opts: { calendar?: boolean } = {},
 ): { ops: Array<() => void>; at: { n: number }; pick: <T>(xs: readonly T[]) => T; clipboardSteps: () => number } {
+  const calendar =
+    opts.calendar === false
+      ? ` AND b.id NOT IN (SELECT p1.block_id FROM placements p1 WHERE p1.parent_id = '${DAYS_BLOCK_ID}'
+           UNION SELECT p2.block_id FROM placements p2 JOIN placements p1 ON p2.parent_id = p1.block_id WHERE p1.parent_id = '${DAYS_BLOCK_ID}'
+           UNION SELECT p3.block_id FROM placements p3 JOIN placements p2 ON p3.parent_id = p2.block_id
+                   JOIN placements p1 ON p2.parent_id = p1.block_id WHERE p1.parent_id = '${DAYS_BLOCK_ID}')`
+      : ''
   const at = { n: 0 }
   const pick = <T>(xs: readonly T[]): T => xs[Math.floor(random() * xs.length)]!
   // Every list the walk picks from is in the order its rows came, so
@@ -493,7 +507,7 @@ export function walkOps(
         'SELECT b.id FROM blocks b JOIN placements p ON p.block_id = b.id ' +
           "WHERE b.id NOT IN (SELECT block_id FROM trash) AND b.kind IS NULL AND p.parent_id IN (SELECT id FROM blocks WHERE kind IS NULL) " +
           'AND b.id NOT IN (SELECT id FROM property_definitions) AND b.id NOT IN (SELECT block_id FROM placements WHERE parent_id = ?) ' +
-          'AND b.id NOT LIKE ? ORDER BY b.rowid',
+          `AND b.id NOT LIKE ?${calendar} ORDER BY b.rowid`,
       )
       .pluck()
       .all(TAGS, '00000000-%') as string[]
@@ -502,7 +516,7 @@ export function walkOps(
       .prepare(
         'SELECT p.id FROM placements p JOIN blocks b ON b.id = p.block_id ' +
           "WHERE b.id NOT IN (SELECT block_id FROM trash) AND b.id NOT LIKE '00000000-%' AND p.parent_id != ? " +
-          'AND b.id NOT IN (SELECT id FROM property_definitions) ORDER BY p.rowid',
+          `AND b.id NOT IN (SELECT id FROM property_definitions)${calendar} ORDER BY p.rowid`,
       )
       .pluck()
       .all(TAGS) as string[]

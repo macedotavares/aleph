@@ -43,15 +43,20 @@ export function encodeRecords(records: Iterable<DocumentRecord>): Buffer {
 
 /** The records in `buf` from `at`, up to the first cut short. */
 export function decodeRecords(buf: Buffer, at = 0): DocumentRecord[] {
-  const out: DocumentRecord[] = []
+  return decodeRecordsTo(buf, at).records
+}
+
+/** The records in `buf` from `at`, and where the last whole one ends. */
+export function decodeRecordsTo(buf: Buffer, at = 0): { records: DocumentRecord[]; end: number } {
+  const records: DocumentRecord[] = []
   while (at + 8 <= buf.length) {
     const b = buf.readUInt32LE(at)
     const len = buf.readUInt32LE(at + 4)
     if (at + 8 + len > buf.length) break
-    out.push([b, new Uint8Array(buf.subarray(at + 8, at + 8 + len))])
+    records.push([b, new Uint8Array(buf.subarray(at + 8, at + 8 + len))])
     at += 8 + len
   }
-  return out
+  return { records, end: at }
 }
 
 /** A device's facts in the folder. */
@@ -71,12 +76,13 @@ export interface BaseManifest {
   logs: Record<string, string>
 }
 
-/** A log file of the device's own, by its day. */
+/** A device's log file, by its day. */
 export interface LogFile {
   /** `YYYY-MM/DD`. */
   day: string
   path: string
   size: number
+  mtime: number
 }
 
 export class DocumentFolder {
@@ -90,7 +96,23 @@ export class DocumentFolder {
   }
 
   get deviceDir(): string {
-    return join(this.aleph, 'devices', this.device)
+    return this.dirOf(this.device)
+  }
+
+  private dirOf(device: string): string {
+    return join(this.aleph, 'devices', device)
+  }
+
+  /** The other devices that write into the folder. */
+  others(): string[] {
+    try {
+      return readdirSync(join(this.aleph, 'devices'), { withFileTypes: true })
+        .filter(d => d.isDirectory() && d.name !== this.device && !d.name.startsWith('.'))
+        .map(d => d.name)
+        .sort()
+    } catch {
+      return []
+    }
   }
 
   private get documentDir(): string {
@@ -117,7 +139,8 @@ export class DocumentFolder {
     const t = wallTime(at, zone)
     const day = `${t.y}-${String(t.m).padStart(2, '0')}/${String(t.d).padStart(2, '0')}`
     const path = join(this.deviceDir, 'log', `${day}.loro`)
-    return { day, path, size: existsSync(path) ? statSync(path).size : 0 }
+    const st = existsSync(path) ? statSync(path) : null
+    return { day, path, size: st?.size ?? 0, mtime: Math.floor(st?.mtimeMs ?? 0) }
   }
 
   /** The records appended to the log of the day `at` falls on. */
@@ -129,9 +152,9 @@ export class DocumentFolder {
     appendFileSync(path, Buffer.concat([head, encodeRecords(records)]))
   }
 
-  /** The device's own logs, oldest first. */
-  logs(): LogFile[] {
-    const root = join(this.deviceDir, 'log')
+  /** A device's logs, this one's by default, oldest first. */
+  logs(device = this.device): LogFile[] {
+    const root = join(this.dirOf(device), 'log')
     const out: LogFile[] = []
     let months: string[]
     try {
@@ -142,7 +165,8 @@ export class DocumentFolder {
     for (const month of months) {
       for (const file of readdirSync(join(root, month)).filter(f => /^\d{2}\.loro$/u.test(f)).sort()) {
         const path = join(root, month, file)
-        out.push({ day: `${month}/${file.slice(0, 2)}`, path, size: statSync(path).size })
+        const st = statSync(path)
+        out.push({ day: `${month}/${file.slice(0, 2)}`, path, size: st.size, mtime: Math.floor(st.mtimeMs) })
       }
     }
     return out
@@ -162,9 +186,16 @@ export class DocumentFolder {
 
   /** A log's records, and whether it is folded. */
   readLog(path: string): { folded: boolean; records: DocumentRecord[] } {
+    const { folded, records } = this.readLogFrom(path, 0)
+    return { folded, records }
+  }
+
+  /** A log's records from `offset` on (its start, with 0), whether it is folded, and where its last whole record ends. */
+  readLogFrom(path: string, offset: number): { folded: boolean; records: DocumentRecord[]; end: number } {
     const buf = readFileSync(path)
-    if (buf.length < 8 || !buf.subarray(0, 4).equals(LOG_MAGIC)) return { folded: false, records: [] }
-    return { folded: (buf.readUInt32LE(4) & FOLDED) !== 0, records: decodeRecords(buf, 8) }
+    if (buf.length < 8 || !buf.subarray(0, 4).equals(LOG_MAGIC)) return { folded: false, records: [], end: 0 }
+    const { records, end } = decodeRecordsTo(buf, Math.max(8, offset))
+    return { folded: (buf.readUInt32LE(4) & FOLDED) !== 0, records, end }
   }
 
   /** A day's log written again, folded: one update a bucket. */

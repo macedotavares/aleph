@@ -78,7 +78,7 @@ export const SETTINGS: readonly SettingsTable[] = [
 ]
 
 /** The columns no settings row keeps: its own times, and what the trash settles. */
-const NOT_KEPT = new Set(['created_at', 'updated_at', 'root_id'])
+export const NOT_KEPT = new Set(['created_at', 'updated_at', 'root_id'])
 
 /** A time as the files write it: to the minute. */
 const minute = (ms: number) => Math.floor(ms / 60_000) * 60_000
@@ -87,7 +87,7 @@ const minute = (ms: number) => Math.floor(ms / 60_000) * 60_000
 const TIMES = new Set(['created_at', 'updated_at', 'closed_at', 'last_repeat'])
 
 /** A row's own facts, by the record's keys, in the order the seed writes them. */
-const OWN: readonly [column: string, key: string][] = [
+export const OWN: readonly [column: string, key: string][] = [
   ['created_at', 'created'],
   ['updated_at', 'updated'],
   ['kind', 'kind'],

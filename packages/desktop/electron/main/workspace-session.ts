@@ -1127,6 +1127,31 @@ export function createWorkspaceSession(
       return true
     }
 
+    /**
+     * Another device's writes, from its log in the folder (EA13b,
+     * docs/plans/ea13-devices-in-sync.md, §5): the document takes them and
+     * writes into the index what they changed, which the save and the
+     * windows then hear as any write's.
+     */
+    const takeFromDevices = (): void => {
+      const ctx = current?.ctx
+      if (stopped || document === null || ctx === undefined || ctx.db !== db || !db.open) return
+      const start = performance.now()
+      let applied: ReturnType<WorkspaceDocument['take']>
+      try {
+        applied = document.take()
+      } catch (err) {
+        console.error("[document] another device's writes could not be taken:", err)
+        return
+      }
+      if (applied === null || (applied.blocks.length === 0 && applied.lists === 0 && applied.settings === 0)) return
+      console.log(
+        `[document] took another device's writes in ${Math.round(performance.now() - start)} ms` +
+          ` (${applied.blocks.length} blocks, ${applied.lists} lists and ${applied.settings} settings written${applied.waiting.length > 0 ? `, ${applied.waiting.length} lists waiting` : ''})`,
+      )
+      requestOrgSync()
+    }
+
     const cancel = () => {
       if (timer !== null) clearTimeout(timer)
       timer = null
@@ -1169,8 +1194,9 @@ export function createWorkspaceSession(
         console.error('[org] the workspace folder can’t be watched; edits made outside Aleph load at the next check:', err)
       }
       watchPoll = setInterval(() => auditScope('watch-poll', () => {
-        // The poll reads the captures' folder too.
+        // The poll reads the captures' folder too, and the other devices' logs (EA13b).
         captures.poll()
+        takeFromDevices()
         if (watchTimer !== null || stopped || !db.open) return
         const records = readOrgFileRecords(db)
         const found = listOrgFiles(folder)

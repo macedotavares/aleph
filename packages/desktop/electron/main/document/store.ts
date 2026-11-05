@@ -38,6 +38,7 @@ CREATE TABLE IF NOT EXISTS updates (bucket INTEGER NOT NULL, seq INTEGER NOT NUL
 CREATE TABLE IF NOT EXISTS outbox (seq INTEGER PRIMARY KEY AUTOINCREMENT, bucket INTEGER NOT NULL, bytes BLOB NOT NULL);
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS projected (id TEXT PRIMARY KEY, hash TEXT NOT NULL, names TEXT NOT NULL) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS heard (device TEXT NOT NULL, day TEXT NOT NULL, size INTEGER NOT NULL, mtime INTEGER NOT NULL, offset INTEGER NOT NULL, folded INTEGER NOT NULL, PRIMARY KEY (device, day)) WITHOUT ROWID;
 `
 
 /** What the document holds for a block, as `projected` keeps it. */
@@ -45,6 +46,14 @@ export interface Projection {
   hash: string
   /** The names a label that follows the block reads, as `DocumentReader.names` gives them. */
   names: string
+}
+
+/** How far another device's log of a day was read. */
+export interface Heard {
+  size: number
+  mtime: number
+  offset: number
+  folded: number
 }
 
 export class BucketStore {
@@ -95,6 +104,29 @@ export class BucketStore {
     this.db.prepare('INSERT INTO outbox (bucket, bytes) VALUES (?, ?)').run(b, update)
     const held = this.cache.get(b)
     if (held !== undefined && seq >= FOLD_HELD_AT) this.fold(b, held)
+  }
+
+  /**
+   * Another device's updates to a bucket, which the caller imported into
+   * `doc(b)`: kept past its snapshot, and in no outbox, since its own log
+   * holds them.
+   */
+  keepTaken(b: number, updates: readonly Uint8Array[]): void {
+    let seq = this.db.prepare('SELECT ifnull(max(seq), 0) FROM updates WHERE bucket = ?').pluck().get(b) as number
+    for (const update of updates) this.db.prepare('INSERT INTO updates (bucket, seq, bytes) VALUES (?, ?, ?)').run(b, ++seq, update)
+    const held = this.cache.get(b)
+    if (held !== undefined && seq >= FOLD_HELD_AT) this.fold(b, held)
+  }
+
+  /** How far this device read another's log of a day: its size and time then, the end of its last whole record, and whether it was folded. */
+  heard(device: string, day: string): Heard | undefined {
+    return this.db.prepare('SELECT size, mtime, offset, folded FROM heard WHERE device = ? AND day = ?').get(device, day) as Heard | undefined
+  }
+
+  setHeard(device: string, day: string, h: Heard): void {
+    this.db
+      .prepare('INSERT OR REPLACE INTO heard (device, day, size, mtime, offset, folded) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(device, day, h.size, h.mtime, h.offset, h.folded)
   }
 
   /** A bucket's updates folded into its snapshot. */
@@ -195,7 +227,7 @@ export class BucketStore {
     for (const doc of this.cache.values()) doc.free()
     this.cache.clear()
     this.transaction(() => {
-      for (const table of ['buckets', 'updates', 'projected']) this.db.prepare(`DELETE FROM ${table}`).run()
+      for (const table of ['buckets', 'updates', 'projected', 'heard']) this.db.prepare(`DELETE FROM ${table}`).run()
     })
   }
 

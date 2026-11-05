@@ -322,6 +322,47 @@ For EA13b:
   hold the document to the index, and a seed to it only up to that step
   (`document.test.ts`, `SEED_STOPS`).
 
+### EA13b, as built (begun 2026-11-05)
+
+**Another device's writes into the index** (§5). Each take reads what the
+other devices' logs gained since the last (`heard` in `document.db`: a
+log's size, time and the end of its last whole record; a log folded since
+is read whole, and what it repeats imports as nothing), imports the records
+into their buckets, and asks Loro's diff what they changed: records, child
+lists and settings rows by owner. The session takes at its 5 s poll, beside
+the phone's captures, and saves as after any write.
+
+The index is written record by record from the document
+(`document/applier.ts`), the reader's inverse: a record is compared with
+the index read in the document's form and written where they differ, a
+following label from its node's name, a tag's name from its tag block, a
+value's line made a value block again, the Library's place from the
+record's mark. A rename relabels the rows outside the import first, so a
+row the import writes keeps a label of its own. The trash goes in before
+the lists, which read it (a day whose last row went to the trash is left
+out), and the other settings after them, which find a tag by its place
+under Tags; a block the document no longer keeps goes only if the index,
+with the rest written, still reads a record of it.
+
+Claude's call, 2026-11-05: record by record, where the reload by heading
+would have rendered the document's files and read them again. That costs a
+month's file at each import, 40 to 100 ms a file by EA12's measures and
+growing with the month, on the Mac in use whenever the phone edits (M7); a
+record costs what it touches.
+
+Found on the way:
+
+- **A parent this Mac doesn't hold.** A day another device made and left
+  out of the files before this Mac took it (its rows went to the trash
+  first) is made from its date here; any other list waits for the import
+  that brings its parent, and is written again at each take.
+- **A moved entry's reference mark** went unwritten by EA13a's translator,
+  which set it only on an entry left in order (`setList`); fixed.
+- **The walk's calendar.** `devices.test.ts` walks with `calendar: false`:
+  the walk's workspace gives its years, months and days ids of its own,
+  which the walk otherwise picks like a row's, trashing a year or moving a
+  month, as the app never does.
+
 ## Tests
 
 - **`document.test.ts`**: after each write of a random walk through the
