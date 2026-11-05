@@ -96,7 +96,7 @@ export function relinkAsset(ctx: Ctx, from: string, to: string): RelinkedText[] 
     // A file node's name is its file's: the mentions that said the old name
     // say the new one.
     for (const id of fileNodes) {
-      for (const t of rewriteMentionLabels(db, id, basename(from), basename(to), now)) touched.set(t.id, t.after)
+      for (const t of rewriteMentionLabels(db, id, basename(from), basename(to))) touched.set(t.id, t.after)
     }
     const values = db
       .prepare(

@@ -454,8 +454,8 @@ export function removeTag(ctx: Ctx, blockId: string, tag: string): TaskBoxChange
  * Rename `oldName` to `newName` everywhere a tag string appears: on
  * `block_tags`, on `tag_properties` (preserving the schema binding), and
  * inside any `block_search_queries.query_json` that references the tag in a
- * `kind: "tag"` filter node. Bumps `updated_at` on every block touched so
- * the org-sync watcher rewrites the file with the new tag names. Rejects
+ * `kind: "tag"` filter node. The carriers keep their edit time (EA13,
+ * question 9). Rejects
  * empty names, no-ops on identical names, and refuses to rename onto an
  * existing tag (caller can manually re-tag if a merge is desired).
  */
@@ -508,13 +508,10 @@ export function renameTag(ctx: Ctx, oldName: string, newName: string): void {
   // Search-node queries: rewrite tag-kind filter nodes naming the old tag.
   rewriteSavedQueries(db, 'tag', 'tags', oldName, newName, now)
 
-  // Bump every block now carrying the renamed tag so the org rewriter
-  // emits the new heading-tag string.
-  db.prepare(
-    'UPDATE blocks SET updated_at = ? ' +
-      'WHERE id IN (SELECT block_id FROM block_tags WHERE tag = ?)',
-  ).run(now, newName)
-
+  // Its carriers keep their edit time: the rename edited the tag alone, and
+  // the document keeps a block's tags by the tag's id, so a rename is one
+  // change between devices (EA13, question 9). The writer's triggers name
+  // each carrier's file from `block_tags`.
   ctx.requestOrgSync()
 }
 

@@ -27,9 +27,11 @@ type Change = { id: string; before: string; after: string }
 /**
  * Every `[[id:<id>][from]]` in another block's text, as `[[id:<id>][to]]`.
  * A link with any other label is left alone: the match misses it. Returns
- * each text it changed.
+ * each text it changed. The rows keep their edit time: the rename edited
+ * the node alone, and the document keeps a label that follows as the link
+ * alone, so a rename is one change between devices (EA13, question 9).
  */
-export function rewriteMentionLabels(db: Database, id: string, from: string, to: string, now: number): Change[] {
+export function rewriteMentionLabels(db: Database, id: string, from: string, to: string): Change[] {
   if (from === '' || from === to) return []
   const oldPattern = formatOrgLink(id, from)
   const newPattern = formatOrgLink(id, to)
@@ -43,12 +45,12 @@ export function rewriteMentionLabels(db: Database, id: string, from: string, to:
         AND ${notCode('b')}
         AND b.id != ?`,
   ).all(id, id) as Array<{ id: string; content: string }>
-  const update = statement(db, 'UPDATE blocks SET content = ?, updated_at = ? WHERE id = ?')
+  const update = statement(db, 'UPDATE blocks SET content = ? WHERE id = ?')
   const touched: Change[] = []
   for (const candidate of candidates) {
     if (!candidate.content.includes(oldPattern)) continue
     const updated = candidate.content.split(oldPattern).join(newPattern)
-    update.run(updated, now, candidate.id)
+    update.run(updated, candidate.id)
     touched.push({ id: candidate.id, before: candidate.content, after: updated })
   }
   return touched
@@ -112,7 +114,7 @@ export function relabelRename(
   const valueFrom = isCode ? codeTitle(fromContent) : stripOrgLinks(fromContent)
   const valueTo = isCode ? codeTitle(toContent) : stripOrgLinks(toContent)
   const values = rewriteValueLabels(db, id, valueFrom, valueTo, now, true)
-  const texts = fromContent !== '' ? rewriteMentionLabels(db, id, blockLabel(fromContent, kind), blockLabel(toContent, kind), now) : []
+  const texts = fromContent !== '' ? rewriteMentionLabels(db, id, blockLabel(fromContent, kind), blockLabel(toContent, kind)) : []
   const trails = fromContent !== '' ? rewriteTrailLabels(db, id, blockLabel(fromContent, kind), blockLabel(toContent, kind), now) : []
   const main = blockLabel(toContent, kind)
   const column = statement(db, 'SELECT aliases FROM blocks WHERE id = ?', { pluck: true }).get(id) as string | null
@@ -135,8 +137,8 @@ export function restoreLabels(ctx: Ctx, receipt: RelabelReceipt): void {
   const { db } = ctx
   const now = nowMs()
   db.transaction(() => {
-    const text = statement(db, 'UPDATE blocks SET content = ?, updated_at = ? WHERE id = ? AND content = ?')
-    for (const t of receipt.texts) text.run(t.before, now, t.id, t.after)
+    const text = statement(db, 'UPDATE blocks SET content = ? WHERE id = ? AND content = ?')
+    for (const t of receipt.texts) text.run(t.before, t.id, t.after)
     const value = statement(db, 'UPDATE block_property_values SET value = ?, updated_at = ? WHERE id = ? AND value = ?')
     for (const v of receipt.values) value.run(v.before, now, v.id, v.after)
     for (const t of receipt.trails) {

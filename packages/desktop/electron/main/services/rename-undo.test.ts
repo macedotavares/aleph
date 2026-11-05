@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
-import { getBlock, updateBlock } from './blocks.js'
+import { addTag, getBlock, renameTag, updateBlock } from './blocks.js'
 import type { Ctx } from './context.js'
 import { restoreLabels, settleLabels, takeRelabelReceipt } from './labels.js'
 
@@ -95,6 +95,36 @@ describe('undo of a rename', () => {
       updateBlock(ctx, DINNER, `Jantar com [[id:${MARTA}][Marta Pereira]] amanhã`, null)
       undo(ctx, 'marta', receipt)
       expect(text(ctx, DINNER)).toBe(`Jantar com [[id:${MARTA}][Marta Pereira]] amanhã`)
+    })
+  })
+})
+
+// A rename edits the renamed node alone (EA13, question 9,
+// docs/plans/ea13-devices-in-sync.md): the rows that show its name show the
+// new one and keep their edit time, so a rename is one change between devices.
+describe('a rename and the rows that show the name', () => {
+  const edited = (ctx: Ctx, id: string) => ctx.db.prepare('SELECT updated_at FROM blocks WHERE id = ?').pluck().get(id) as number
+
+  it("keeps a mention's row's edit time, and its undo too", () => {
+    withCtx(ctx => {
+      const before = edited(ctx, DINNER)
+      updateBlock(ctx, MARTA, 'Marta Pereira', null)
+      expect(text(ctx, DINNER)).toBe(`Jantar com [[id:${MARTA}][Marta Pereira]] hoje`)
+      expect(edited(ctx, DINNER)).toBe(before)
+      expect(edited(ctx, MARTA)).toBeGreaterThan(before)
+      undo(ctx, 'marta', takeRelabelReceipt(ctx.db, MARTA))
+      expect(text(ctx, DINNER)).toBe(`Jantar com [[id:${MARTA}][marta]] hoje`)
+      expect(edited(ctx, DINNER)).toBe(before)
+    })
+  })
+
+  it("keeps a tag's carriers' edit time", () => {
+    withCtx(ctx => {
+      addTag(ctx, DINNER, 'plans')
+      ctx.db.prepare('UPDATE blocks SET updated_at = 1 WHERE id = ?').run(DINNER)
+      renameTag(ctx, 'plans', 'outings')
+      expect(ctx.db.prepare('SELECT tag FROM block_tags WHERE block_id = ?').pluck().all(DINNER)).toEqual(['outings'])
+      expect(edited(ctx, DINNER)).toBe(1)
     })
   })
 })
