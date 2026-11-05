@@ -103,6 +103,35 @@ test.describe('the visual bell', () => {
     }
   })
 
+  for (const section of ['Home', 'Calendar']) {
+    test(`Enter on an empty row with no level to leave shakes it and adds no row: ${section === 'Home' ? 'a page’s top level' : 'a day’s'}`, async () => {
+      // Enter on an empty row takes it a level out (A2); at a page's top
+      // level nothing happened, with no bell (filed 2026-11-04, "enter on a
+      // new line no-ops and deserves a bell"). Under a day, Shift+Tab's
+      // bell rang already.
+      const ws = await launchWith(LEVELS)
+      try {
+        const { page } = ws
+        await gotoSection(page, section)
+        if (section === 'Home') {
+          await row(page, 'Second').locator('.block-editor-input').click()
+          await caretToEnd(page)
+          await page.keyboard.press('Enter')
+        } else {
+          // An empty day's + row makes its first row at the click.
+          await page.locator('.outline-item-add-row').first().click()
+        }
+        await expect(page.locator('.block-editor-input:focus')).toHaveText('')
+        const before = await page.locator('.outline-item-row[data-row-key]').count()
+        expect(await rang(page, 'Enter')).toEqual([''])
+        expect(await page.locator('.outline-item-row[data-row-key]').count()).toBe(before)
+        await expect(page.locator('.block-editor-input:focus')).toHaveText('')
+      } finally {
+        await ws.close()
+      }
+    })
+  }
+
   test('Cmd+Opt+← closes an open level, silent, and with every level closed shakes the caret’s row', async () => {
     const ws = await launchWith(LEVELS)
     try {

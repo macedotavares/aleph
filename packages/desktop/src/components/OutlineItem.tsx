@@ -1220,7 +1220,8 @@ function OutlineItemRow({
   // a forward-reference / stale-closure problem.
   const shiftTabRef = useRef<() => void>(() => {})
 
-  // A2: Enter on empty block → outdent (or no-op at root).
+  // A2: Enter on empty block → outdent; at a page's top level, with no
+  // level to leave, the bell (filed 2026-11-04).
   // An empty task loses its box first, and stays where it is; the next
   // Enter outdents it (O8, user 2026-09-26), the way a checklist ends.
   const handleEnterEmpty = useCallback(() => {
@@ -1229,7 +1230,7 @@ function OutlineItemRow({
       return
     }
     if (grandparentBlockId !== null) shiftTabRef.current()
-    // else: at root depth, no-op
+    else ringRowBell(divRef.current)
   }, [grandparentBlockId, taskState, taskActions])
 
   // A3: Shift+Enter → create first child.
