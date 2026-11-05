@@ -16,12 +16,32 @@ import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { renderWorkspace } from '../org-sync/sync.js'
 import { throughFolder } from '../org-sync/test-support.js'
-import { createBlock, getOrCreateDate, updateBlock } from '../services/blocks.js'
+import { TEMPLATE_KIND } from '@aleph/org'
+import { addPropertyValue, addTag, addTagProperty, createBlock, ensureTagContainer, getBlockProperties, getOrCreateDate, setBlockNote, setTaskState, updateBlock } from '../services/blocks.js'
 import type { Ctx } from '../services/context.js'
 import { createPlacement, movePlacement } from '../services/placements.js'
+import { deleteRendering } from '../services/delete-rendering.js'
+import { setTagTask } from '../services/tag-tasks.js'
 import { keepOtherDeviceText } from '../services/text-copy.js'
 import { positionAfterLast } from '../services/positions.js'
-import { FILM, MENTION, PERSON, PROJECT, SOURCE, STEP, WRITE, placementOf, seeded, walkOps } from '../../../test-support/writer-workspace.js'
+import {
+  DIRECTOR,
+  DONE,
+  FILM,
+  MENTION,
+  PERSON,
+  PROJECT,
+  SOURCE,
+  STATUS,
+  STEP,
+  TAGS,
+  TASK,
+  TODO,
+  WRITE,
+  placementOf,
+  seeded,
+  walkOps,
+} from '../../../test-support/writer-workspace.js'
 import { WorkspaceDocument } from './document.js'
 import { differences, documentState, indexState } from './test-support.js'
 
@@ -29,15 +49,18 @@ interface Device {
   ctx: Ctx
   doc: WorkspaceDocument
   clock: { now: number }
+  /** Whether it writes the files, which settles what a merge leaves (§6). */
+  role: { writes: boolean }
 }
 
 /**
  * Two devices over one folder, each seeded from the walk's workspace as
  * Aleph saves it: a load gives a heading the file names no id for a new
  * one each time (a tag's `Fields`), and a seed is a function of the files
- * Aleph saved. Everything goes after `fn`.
+ * Aleph saved. Everything goes after `fn`. Each writes the files unless
+ * `writes` says otherwise.
  */
-async function withDevices(fn: (a: Device, b: Device) => void | Promise<void>): Promise<void> {
+async function withDevices(fn: (a: Device, b: Device) => void | Promise<void>, writes: readonly [boolean, boolean] = [true, true]): Promise<void> {
   const root = mkdtempSync(join(tmpdir(), 'aleph-devices-'))
   const zone = hostTimeZone()
   const folder = join(root, 'folder')
@@ -47,16 +70,17 @@ async function withDevices(fn: (a: Device, b: Device) => void | Promise<void>): 
     loadWorkspace(first, throughFolder(SOURCE, zone), { zone })
     const text = renderWorkspace(first).text
     first.close()
-    for (const name of ['a', 'b']) {
+    for (const [i, name] of ['a', 'b'].entries()) {
       const dir = join(root, name)
       const db = openDatabase(dir)
       loadWorkspace(db, text, { zone })
       const clock = { now: Date.UTC(2026, 10, 5, 12) }
-      const doc = new WorkspaceDocument(db, { dir, folder, zone, later: () => {}, now: () => clock.now })
+      const role = { writes: writes[i]! }
+      const doc = new WorkspaceDocument(db, { dir, folder, zone, later: () => {}, now: () => clock.now, writes: () => role.writes })
       doc.open()
       doc.settle()
       doc.store.takeOutbox()
-      made.push({ ctx: { db, requestOrgSync: () => {} }, doc, clock })
+      made.push({ ctx: { db, requestOrgSync: () => {} }, doc, clock, role })
     }
     await fn(made[0]!, made[1]!)
   } finally {
@@ -332,6 +356,184 @@ describe('the crossings (EA13b, §5)', () => {
   })
 })
 
+/** Whether `name` is a live tag block under Tags: each one. */
+const tagBlocksOf = (d: Device, name: string): string[] =>
+  d.ctx.db
+    .prepare('SELECT b.id FROM placements p JOIN blocks b ON b.id = p.block_id WHERE p.parent_id = ? AND b.content = ? AND b.id NOT IN (SELECT block_id FROM trash)')
+    .pluck()
+    .all(TAGS, name) as string[]
+
+/** The live copies of `source` standing under `carrier`. */
+const copiesOf = (d: Device, carrier: string, source: string): string[] =>
+  d.ctx.db
+    .prepare(
+      'SELECT b.id FROM placements p JOIN blocks b ON b.id = p.block_id WHERE p.parent_id = ? AND b.template_source_id = ? AND b.id NOT IN (SELECT block_id FROM trash)',
+    )
+    .pluck()
+    .all(carrier, source) as string[]
+
+/** A row "Summary" in #task's Template, made on `d`; its id. */
+function templateRow(d: Device): string {
+  const template = ensureTagContainer(d.ctx, TASK, TEMPLATE_KIND, d.clock.now)
+  const id = createBlock(d.ctx, 'Summary', null, template, positionAfterLast(d.ctx.db, template)).block.id
+  settled(d)
+  return id
+}
+
+function tag(d: Device, id: string, name: string): void {
+  addTag(d.ctx, id, name)
+  settled(d)
+}
+
+describe('the upkeep a merge needs, on the computer that writes the files (EA13b, §5)', () => {
+  for (const [rowOn, tagOn] of [
+    ['a', 'b'],
+    ['b', 'a'],
+  ] as const) {
+    it(`a Template row made on ${rowOn} reaches a block tagged on ${tagOn}`, async () => {
+      await withDevices(
+        (a, b) => {
+          const by = { a, b }
+          const row = templateRow(by[rowOn])
+          tag(by[tagOn], PERSON, 'task')
+          exchange([a, b])
+          for (const d of [a, b]) {
+            expect(copiesOf(d, PERSON, row)).toHaveLength(1)
+            expect(copiesOf(d, WRITE, row)).toHaveLength(1)
+          }
+          same(a, b, 'after')
+        },
+        [true, false],
+      )
+    })
+  }
+
+  for (const writer of ['a', 'b'] as const) {
+    it(`a Template row trashed on a leaves no copy on a block tagged on b, ${writer} writing the files`, async () => {
+      await withDevices(
+        (a, b) => {
+          const row = templateRow(a)
+          exchange([a, b])
+          const template = a.ctx.db.prepare('SELECT parent_id FROM placements WHERE block_id = ?').pluck().get(row) as string
+          deleteRendering(a.ctx, placementOf(a.ctx.db, row, template))
+          settled(a)
+          tag(b, PERSON, 'task')
+          exchange([a, b])
+          for (const d of [a, b]) {
+            expect(copiesOf(d, PERSON, row)).toEqual([])
+            expect(copiesOf(d, WRITE, row)).toEqual([])
+          }
+          same(a, b, 'after')
+        },
+        writer === 'a' ? [true, false] : [false, true],
+      )
+    })
+  }
+
+  it('a copy removed on one computer stays removed once the other takes it', async () => {
+    await withDevices(
+      (a, b) => {
+        const row = templateRow(a)
+        exchange([a, b])
+        const [copy] = copiesOf(b, WRITE, row)
+        deleteRendering(b.ctx, placementOf(b.ctx.db, copy!, WRITE))
+        updateBlock(b.ctx, WRITE, 'TODO Write the thing, again', null)
+        settled(b)
+        exchange([a, b])
+        for (const d of [a, b]) expect(copiesOf(d, WRITE, row)).toEqual([])
+        same(a, b, 'after')
+      },
+      [true, false],
+    )
+  })
+
+  it('a tag made on both is one, with what each gave it', async () => {
+    await withDevices(
+      (a, b) => {
+        tag(a, PERSON, 'idea')
+        addTagProperty(a.ctx, 'idea', DIRECTOR)
+        settled(a)
+        tag(b, FILM, 'idea')
+        addTagProperty(b.ctx, 'idea', STATUS)
+        const theirs = tagBlocksOf(b, 'idea')[0]!
+        updateBlock(b.ctx, MENTION, `Lunch about [[id:${theirs}][idea]]`, null)
+        settled(b)
+        exchange([a, b])
+        for (const d of [a, b]) {
+          const tags = tagBlocksOf(d, 'idea')
+          expect(tags).toHaveLength(1)
+          const kept = tags[0]!
+          for (const id of [PERSON, FILM]) expect(d.ctx.db.prepare('SELECT tag FROM block_tags WHERE block_id = ?').pluck().all(id)).toContain('idea')
+          const fields = d.ctx.db.prepare('SELECT property_id FROM tag_properties WHERE tag = ? ORDER BY property_id').pluck().all('idea')
+          expect(fields).toEqual([STATUS, DIRECTOR].sort())
+          const bound = d.ctx.db
+            .prepare(
+              `SELECT p.block_id FROM placements p JOIN blocks f ON f.id = p.parent_id JOIN placements fp ON fp.block_id = f.id
+                WHERE fp.parent_id = ? AND f.kind = 'fields' ORDER BY p.block_id`,
+            )
+            .pluck()
+            .all(kept)
+          expect(bound).toEqual([STATUS, DIRECTOR].sort())
+          const text = d.ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(MENTION) as string
+          if (kept !== theirs) expect(text).toContain(`[[id:${kept}]`)
+        }
+        same(a, b, 'after')
+      },
+      [true, false],
+    )
+  })
+
+  it('a task ticked on one while the other set its field: the box and the field agree', async () => {
+    await withDevices(
+      (a, b) => {
+        // On a, #task's box sets its status, and the task is ticked.
+        setTagTask(a.ctx, TASK, { mode: 'on', fieldId: STATUS, doneId: DONE, todoId: TODO })
+        setTaskState(a.ctx, WRITE, 'done')
+        settled(a)
+        // On b, which has no such setting yet, the status is set by hand,
+        // after edits enough to the row that its write wins the merge.
+        for (const note of ['One', 'Two', 'Three']) {
+          setBlockNote(b.ctx, WRITE, note)
+          settled(b)
+        }
+        const status = getBlockProperties(b.ctx, WRITE).find(p => p.propertyId === STATUS)!
+        addPropertyValue(b.ctx, status, 'Todo', TODO)
+        settled(b)
+        exchange([a, b])
+        for (const d of [a, b]) {
+          expect(d.ctx.db.prepare('SELECT task_state FROM blocks WHERE id = ?').pluck().get(WRITE)).toBe('done')
+          const word = d.ctx.db
+            .prepare('SELECT v.ref_block_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE bp.block_id = ? AND bp.property_id = ?')
+            .pluck()
+            .all(WRITE, STATUS)
+          expect(word).toEqual([DONE])
+        }
+        same(a, b, 'after')
+      },
+      [true, false],
+    )
+  })
+
+  it('a computer that takes the role settles the merges it took before', async () => {
+    await withDevices(
+      (a, b) => {
+        const row = templateRow(a)
+        tag(b, PERSON, 'task')
+        exchange([a, b])
+        for (const d of [a, b]) expect(copiesOf(d, PERSON, row)).toEqual([])
+        b.role.writes = true
+        expect(b.doc.settleOwed()).toBe(true)
+        settled(b)
+        exchange([a, b])
+        for (const d of [a, b]) expect(copiesOf(d, PERSON, row)).toHaveLength(1)
+        expect(b.doc.settleOwed()).toBe(false)
+        same(a, b, 'after')
+      },
+      [false, false],
+    )
+  })
+})
+
 // More walks, longer: `DEVICES_SEEDS=5 DEVICES_STEPS=2000`.
 const SEEDS = Number(process.env['DEVICES_SEEDS'] ?? 1)
 const STEPS = Number(process.env['DEVICES_STEPS'] ?? 300)
@@ -404,6 +606,6 @@ describe('another device (EA13b)', () => {
         expect(differences(indexState(b.ctx.db), indexState(a.ctx.db)), label).toEqual([])
         expect(cycles(a.ctx.db), label).toEqual([])
       }
-    })
+    }, [true, false])
   }, 300_000)
 })

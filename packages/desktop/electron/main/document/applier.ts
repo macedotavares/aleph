@@ -70,6 +70,12 @@ export interface Applied {
   settings: number
   /** Lists left with an entry whose block the index doesn't hold yet: written again at the next import. */
   waiting: string[]
+  /** The blocks it brought that the index held no row of. */
+  made: string[]
+  /** The blocks it gave a tag. */
+  tagged: string[]
+  /** The blocks it gave a text where they had none. */
+  filled: string[]
 }
 
 const LINK = /\[\[id:([^\][]+)\]\]/gu
@@ -233,8 +239,9 @@ export class Applier {
     }
     for (const [id, rec] of written) this.writeRow(id, rec, fill(id), tagName)
     const fieldsWritten: string[] = []
+    const tagged: string[] = []
     for (const [id, rec] of written) {
-      this.writeTags(id, rec.tags.map(tagName), now)
+      if (this.writeTags(id, rec.tags.map(tagName), now)) tagged.push(id)
       this.writeHidden(id, (rec.own['hidden'] as string[] | undefined) ?? [], now)
       if (this.writeFields(id, rec, tagName, contentOf, now)) fieldsWritten.push(id)
     }
@@ -269,7 +276,15 @@ export class Applier {
     const touched = [...written.keys(), ...gone]
     if (touched.length > 0) settleStoredSources(db, [...new Set([...fieldsWritten, ...written.keys()])])
     if ((names.settings.get('trash')?.size ?? 0) > 0 || names.lists.size > 0) settleTrashHeld(db)
-    return { blocks: touched, lists, settings, waiting }
+    return {
+      blocks: touched,
+      lists,
+      settings,
+      waiting,
+      made: [...written.keys()].filter(id => !before.has(id)),
+      tagged,
+      filled: [...written.keys()].filter(id => (before.get(id)?.content ?? '') === '' && fill(id) !== ''),
+    }
   }
 
   /** The settings rows of `tables` the import named, written where they read differently. */
@@ -355,12 +370,19 @@ export class Applier {
     }
   }
 
-  private writeTags(id: string, names: readonly string[], now: number): void {
+  /** A block's tags written again where they read differently; true when it gained one. */
+  private writeTags(id: string, names: readonly string[], now: number): boolean {
     const db = this.db
     const had = new Set(statement(db, 'SELECT tag FROM block_tags WHERE block_id = ?', { pluck: true }).all(id) as string[])
     const want = new Set(names)
+    let gained = false
     for (const t of had) if (!want.has(t)) statement(db, 'DELETE FROM block_tags WHERE block_id = ? AND tag = ?').run(id, t)
-    for (const t of want) if (!had.has(t)) statement(db, 'INSERT INTO block_tags (block_id, tag, created_at) VALUES (?, ?, ?)').run(id, t, now)
+    for (const t of want) {
+      if (had.has(t)) continue
+      statement(db, 'INSERT INTO block_tags (block_id, tag, created_at) VALUES (?, ?, ?)').run(id, t, now)
+      gained = true
+    }
+    return gained
   }
 
   private writeHidden(id: string, fields: readonly string[], now: number): void {

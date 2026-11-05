@@ -342,6 +342,8 @@ export function createWorkspaceSession(
       },
       took: from => {
         predecessor = from
+        // The merges this computer took while another wrote the files, settled now (EA13b, §5).
+        if (document?.settleOwed() === true) requestOrgSync()
         if (from !== null) takeNamed(new Map(Object.keys(from.files).map(path => [path, readFolderFile(path)])), (path, blob) => namedIn(from, path, blob), hash => hash === from.trash)
         // What this computer held back while another wrote the files, and the trash file whole.
         const ahead = takeAhead(db)
@@ -478,7 +480,7 @@ export function createWorkspaceSession(
     // the call has answered the window.
     let document: WorkspaceDocument | null = null
     try {
-      document = new WorkspaceDocument(db, { dir, folder, zone })
+      document = new WorkspaceDocument(db, { dir, folder, zone, writes: () => role.writing })
       // An index built again from files that may lack this computer's edits
       // takes them from the document (EA13b); one that held an edit the
       // files lacked at a crash is read whole into it.

@@ -182,9 +182,11 @@ files stay what Emacs reads.
   later move, and a row put under its own descendant goes back where it came
   from, each written by every device that finds it (Claude's call,
   2026-11-05, in EA13b as built).
-- **The upkeep a merge needs** (template copies, clone repairs, the tags'
-  reconciliation) runs over what the merge touched on the Mac that writes
-  the files alone, so two devices never make the same copy twice.
+- **The upkeep a merge needs**: the follow-ups each gesture ran on its own
+  device (a tag's Template seeded, a Template row's copies, a trashed row's
+  cascade, a task box and its field) run again on the merged state, and two
+  tags of one name made apart are joined, by the Mac that writes the files
+  alone, so two devices never make the same copy twice (EA13b as built).
 - **A row's text changed on two devices** keeps the later text, with the
   other beside it as a copy, as a live reload does (LR1). An edit you hold
   unsaved in a row another device changed meets the same rule.
@@ -388,8 +390,8 @@ Found on the way:
   index keeps a row's tags by name. Each Mac read the name as the block it
   made first and wrote the rows back by its id, the other undoing it at each
   take. The name now reads as the first of its blocks under Tags, an order
-  every device shares and a load reads the files in. The two blocks stay
-  until the upkeep a merge needs joins them (§5).
+  every device shares and a load reads the files in. The upkeep a merge
+  needs joins the two blocks (below).
 - **The walk's calendar.** `devices.test.ts` walks with `calendar: false`:
   the walk's workspace gives its years, months and days ids of its own,
   which the walk otherwise picks like a row's, trashing a year or moving a
@@ -566,6 +568,70 @@ with its own app data: the role follows your gesture both ways, the other's
 edit reaches the files through the writer, an edit made in Emacs is read
 once and reaches the other with one id, the rebuild above, and a writer's
 close. `role.test.ts` holds the rule.
+
+**The upkeep a merge needs** (§5, `document/merge-upkeep.ts`). Each
+gesture runs its follow-ups on its own device's state: a tag given seeds
+its Template on the block, a Template row's first text reaches every block
+the tag is on, a trashed Template row takes its copies with it. A merge
+joins two states each made without the other. The computer that writes the
+files runs the same follow-ups on the joined state, over what the take
+brought:
+
+- **A tag given** brings its Template to the block. A row added to #book's
+  Template on one computer reaches a book tagged on the other.
+- **A Template row made, or given its first text**, and a tag whose lineage
+  changed, bring the tag's Template to every block at or below it.
+- **A Template row put in the trash** takes its copies, as the trash's
+  cascade does. A copy new to this computer of a row in the trash goes the
+  same way.
+- **Two tags of one name**, made apart, are joined into the first under
+  Tags. It takes the other's fields, Template rows, colour where it has
+  none, its other settings, the tags that extend it and the links to it,
+  and the other block goes. History keeps the version before.
+- **A task box and its mapped field** are made to agree, by the box. A
+  merge can keep one computer's box and the other's field, since each is a
+  key of its own in the row's record.
+
+The writer settles each take it makes. A computer without the role keeps
+what its takes wrote in `document.db`, 5,000 ids at most, and settles it
+once it takes the role: a writer that gave the role up before taking a
+crossing would otherwise leave it to no one.
+
+Claude's calls, 2026-11-05:
+
+- **The gestures' follow-ups, and no other pass.** The reload (EA11) runs
+  the load's repair passes over what it touched. At a take they would undo
+  what you did on the other computer: a copy you removed from one book
+  would come back seconds later, and a row that is one link would become a
+  placement while you type in it. The two-device walk found a third: a
+  clipping in two places took a Library entry its gesture hadn't given it.
+- **The join keeps the first tag under Tags**, the one the index already
+  reads the name as, with its colour.
+- **Only a tag block new to this computer is joined.** Restoring a tag from
+  the trash beside a tag of that name made since makes two tags of one name
+  on one computer, with no merge in it. That case is filed in the backlog.
+
+The cases left:
+
+- **A block tagged on both computers apart** carries its Template's rows
+  twice. Telling those copies from a copy you pasted under the same block
+  needs the row's history; you delete one.
+- **A Template row renamed on one computer while a block is tagged on the
+  other** leaves that block's copy with the old name. A copy that never
+  followed its row reads as one you edited.
+
+Found on the way:
+
+- **A block a take brought and the upkeep removed** stayed in the document:
+  the translator held no record of having written it, and read that as
+  nothing to remove. The take now hands its own writes to the translator
+  before the upkeep runs.
+
+`devices.test.ts` makes each crossing with each computer writing the files,
+and each fails without the upkeep. It holds that a copy removed on one
+computer stays removed. Its first walk has the taking computer write the
+files, so the upkeep finds nothing to do after ordinary gestures: over four
+walks of 1,000 steps it wrote nothing back.
 
 ## Tests
 
