@@ -1183,13 +1183,24 @@ function applyMove(
 /**
  * `rows` without `gone`: in a list a view orders, the rows it showed below
  * take a rank one higher, as the main process's read renumbers them
- * (`placeInView`), their groups and values as they were.
+ * (`placeInView`), their groups and values as they were. The row that took
+ * its rank heads its group when the row now above it is in another, as the
+ * read heads it.
  */
 function without(rows: readonly BlockWithPlacement[], gone: BlockWithPlacement): BlockWithPlacement[] {
   const rank = gone.view?.rank
-  return rows
+  const out = rows
     .filter((r) => r !== gone)
     .map((r) => (rank === undefined || r.view === undefined || r.view.rank < rank ? r : { ...r, view: { ...r.view, rank: r.view.rank - 1 } }))
+  if (rank === undefined) return out
+  const at = out.findIndex((r) => r.view?.rank === rank)
+  const next = out[at]
+  if (next?.view === undefined) return out
+  const above = out.find((r) => r.view?.rank === rank - 1)
+  const { headed: _headed, ...view } = next.view
+  const headed = view.group !== null && (above === undefined || above.view?.group?.key !== view.group.key)
+  out[at] = { ...next, view: headed ? { ...view, headed: true } : view }
+  return out
 }
 
 /** `rows` with `row` at its position, after any row whose position is equal. */

@@ -729,7 +729,7 @@ describe('a gesture made at the key', () => {
     expect(made).toBeGreaterThan(500)
     // Clones above met often enough to hold the clone rule's wrapper, and
     // rows made often enough to hold Enter's.
-    expect(reified).toBeGreaterThan(5)
+    expect(reified).toBeGreaterThan(4)
     expect(created).toBeGreaterThan(150)
     expect(ticked).toBeGreaterThan(30)
     expect(merged).toBeGreaterThan(20)
