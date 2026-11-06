@@ -195,3 +195,26 @@ export function settingsFromLeaves(leaves: Iterable<SettingsLeaf>, defaults: unk
 export function workspaceDisplayName(path: string, settings: WorkspaceSettings): string {
   return settings.name ?? workspaceName(path)
 }
+
+/** A device that shares the workspace, as Settings › Workspace lists it (EA13c, docs/plans/ea13-devices-in-sync.md, What you see). */
+export interface WorkspaceDevice {
+  id: string
+  /** As the device names itself: a Mac's as Sharing shows it, another computer's its host name. */
+  name: string
+  kind: 'desktop' | 'phone'
+  /** The computer this window runs on. */
+  self: boolean
+  /** When it was last heard from, in ms; null for never. */
+  heardAt: number | null
+  /** Running now: heard from within the last two minutes. */
+  open: boolean
+  /** It writes the folder's files. */
+  writes: boolean
+}
+
+/** The workspace's devices, this computer first. */
+export interface WorkspaceDevices {
+  /** The platform's own word for the computer you're on: "This Mac", "This PC", "This computer". */
+  thisComputer: string
+  devices: WorkspaceDevice[]
+}

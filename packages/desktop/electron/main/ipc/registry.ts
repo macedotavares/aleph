@@ -12,6 +12,7 @@
 import { TRAIL_CONFIG, type ActivityReport, type BlockKind, type BlockView, type CaptureDraft, type ClearedTemplateMark, type GraphPosition, type HiddenBlockField, type KeepTrailRequest, type RelabelReceipt, type ReplaceTrailPathRequest, type RestoreReceipt, type SearchQuery } from '@aleph/shared'
 import type { Ctx } from '../services/context.js'
 import * as blocks from '../services/blocks.js'
+import * as devices from '../services/devices.js'
 import * as placements from '../services/placements.js'
 import * as listWindow from '../services/list-window.js'
 import * as entriesWindow from '../services/entries-window.js'
@@ -300,6 +301,8 @@ export const HANDLERS: Record<string, Handler> = {
   // Cmd+F's one list: the text search and the meaning index, merged.
   search_all: (c, x) => globalSearch.searchAll(c, a(x, 'query'), a(x, 'limit')),
   semantic_status: (c) => semantic.semanticStatus(c),
+  // --- the devices that share the workspace (EA13c) ---------------------------
+  list_devices: (c) => devices.listDevices(c),
   execute_search_query: (c, x) =>
     search.executeSearchQuery(c, a(x, 'blockId'), a<SearchQuery>(x, 'query')),
 

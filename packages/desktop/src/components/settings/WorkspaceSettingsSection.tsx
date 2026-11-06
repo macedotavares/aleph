@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { workspaceName } from '@aleph/shared'
 import { useSemanticStatus } from '../../hooks/useSemanticSearch.js'
+import { useWorkspaceDevices } from '../../hooks/useWorkspaceDevices.js'
+import { deviceLine } from '../../lib/device-line.js'
 import { useWorkspaceSettings } from '../../hooks/useWorkspaceSettings.js'
 import { getWorkspaceStatus, showEmojiPanel } from '../../lib/ipc.js'
 import { RemoveButton } from '../buttons/RemoveButton.js'
@@ -41,6 +43,24 @@ function SemanticIndexGroup() {
   return (
     <SettingsGroup title="Search by meaning">
       <SettingsRow label="Index" description={says} />
+    </SettingsGroup>
+  )
+}
+
+/**
+ * The devices that share the workspace (EA13c, docs/plans/ea13-devices-in-sync.md,
+ * What you see, question 7): a row a device, read-only, this computer
+ * first. Each row's text changes in place as its device's file does, with
+ * no motion.
+ */
+function DevicesGroup() {
+  const read = useWorkspaceDevices()
+  if (read === null) return null
+  return (
+    <SettingsGroup title="Devices" note="The computers and phones that share this workspace through its folder.">
+      {read.list.devices.map((d) => (
+        <SettingsRow key={d.id} label={d.name} description={deviceLine(d, read.list.thisComputer, read.now)} />
+      ))}
     </SettingsGroup>
   )
 }
@@ -131,6 +151,7 @@ export function WorkspaceSettingsSection() {
           />
         </SettingsRow>
       </SettingsGroup>
+      <DevicesGroup />
       <SemanticIndexGroup />
     </SettingsPage>
   )

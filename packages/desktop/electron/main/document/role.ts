@@ -13,6 +13,7 @@
 // two opened at once) drops it. The others write nothing shared: their saves
 // go into their logs, which the writer takes.
 
+import type { WorkspaceDevice } from '@aleph/shared'
 import type { DeviceFile, DocumentFolder } from './folder.js'
 
 /** A running computer says so this often. */
@@ -106,6 +107,28 @@ export function decideRole(me: string, mine: RoleState, others: ReadonlyMap<stri
   // A tenure of this computer's own that ended after the others' names nothing it lacks.
   if (last !== null && mine.writes !== null && tookAfter(mine.writes, me, others.get(last)!.writes!, last)) return { do: 'take', from: null }
   return { do: 'take', from: last }
+}
+
+/**
+ * The devices that share the workspace, this computer first, the others as
+ * their files say, the one heard from last first (EA13c, Settings ›
+ * Workspace's Devices group). A device's file says when it last ran while
+ * it runs, and nothing once it closed: then its file's time is when.
+ */
+export function listDevices(role: WriterRole, folder: DocumentFolder, name: string, now: number): WorkspaceDevice[] {
+  const self: WorkspaceDevice = { id: role.id, name, kind: 'desktop', self: true, heardAt: now, open: true, writes: role.writing }
+  const others: WorkspaceDevice[] = []
+  for (const id of folder.others()) {
+    const f = folder.readDevice(id)
+    if (f === null) continue
+    const seen = f.seen ?? 0
+    const open = seen > 0 && now - seen < ROLE_STALE_MS
+    const heardAt = seen > 0 ? seen : folder.deviceWrittenAt(id)
+    const writes = open && f.kind === 'desktop' && f.writes != null && f.writes.yielded === null
+    others.push({ id, name: f.name, kind: f.kind, self: false, heardAt, open, writes })
+  }
+  others.sort((a, b) => (b.heardAt ?? 0) - (a.heardAt ?? 0) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+  return [self, ...others]
 }
 
 /** Whether a tenure named `path` with `blob` (null: removed): a writer's write, or a file it took in. */

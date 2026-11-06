@@ -44,6 +44,11 @@ export function deviceIdentity(dir: string): DeviceIdentity {
   return made
 }
 
+/** The platform's own word for the computer you're on (EA13c, Platforms). */
+export function thisComputerWord(): string {
+  return process.platform === 'darwin' ? 'This Mac' : process.platform === 'win32' ? 'This PC' : 'This computer'
+}
+
 /** A peer of this process's own: 64 random bits, never 0. */
 export function newPeer(): bigint {
   const [peer] = crypto.getRandomValues(new BigUint64Array(1))

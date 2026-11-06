@@ -120,6 +120,7 @@ export class RecordedLocalDataService implements LocalDataService {
   searchBlocks(query: string) { return this.raw.searchBlocks(query) }
   searchAll(query: string, limit: number) { return this.raw.searchAll(query, limit) }
   semanticStatus() { return this.raw.semanticStatus() }
+  listDevices() { return this.raw.listDevices() }
   recentBlocks() { return this.raw.recentBlocks() }
   findPropertyOwner(blockId: string) { return this.raw.findPropertyOwner(blockId) }
   readTrashWindows(windows: ReadonlyArray<readonly [number, number]>) { return this.raw.readTrashWindows(windows) }

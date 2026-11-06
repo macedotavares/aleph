@@ -328,6 +328,7 @@ export const CHANNELS: Record<string, ChannelUse> = {
   set_block_view: on('blockId'),
   search_all: READ,
   semantic_status: READ,
+  list_devices: READ,
   execute_search_query: READ,
 
   // --- the activity log -----------------------------------------------------

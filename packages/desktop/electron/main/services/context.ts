@@ -11,7 +11,7 @@ import type { ActivityLog } from './activity-log.js'
 import type { WorkspaceHistory } from '../history/workspace-history.js'
 import type { VersionIndexes } from '../history/version-indexes.js'
 import type { Database } from 'better-sqlite3'
-import type { Block, BlockKind, ContentKind, Placement } from '@aleph/shared'
+import type { Block, BlockKind, ContentKind, Placement, WorkspaceDevices } from '@aleph/shared'
 import { readNames } from './names.js'
 
 /**
@@ -87,6 +87,8 @@ export interface DevicesView {
   name: string
   /** The device whose take last changed `id`'s text, and when that edit was made; null when none did lately. */
   textFrom(id: string): { by: string; at: number } | null
+  /** Every device that shares the workspace, this computer first (EA13c). */
+  list(): WorkspaceDevices
 }
 
 /** Milliseconds since the epoch. Matches the Rust `now_ms`. */

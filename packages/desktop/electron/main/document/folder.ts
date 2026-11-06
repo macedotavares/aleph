@@ -142,6 +142,15 @@ export class DocumentFolder {
     }
   }
 
+  /** When a device last wrote its file, in ms; null where it wrote none. */
+  deviceWrittenAt(device: string): number | null {
+    try {
+      return Math.floor(statSync(join(this.dirOf(device), 'device.json')).mtimeMs)
+    } catch {
+      return null
+    }
+  }
+
   /** The device's facts, written when they changed, through a rename: a reader never finds half of them. */
   writeDevice(file: DeviceFile): void {
     const path = join(this.deviceDir, 'device.json')

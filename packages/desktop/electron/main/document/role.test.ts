@@ -3,11 +3,11 @@
 // folder handing it over as you move between them.
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync, utimesSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DocumentFolder } from './folder.js'
-import { ROLE_STALE_MS, ROLE_WAIT_MS, WriterRole, decideRole, type RoleHooks, type RoleState, type Tenure } from './role.js'
+import { ROLE_STALE_MS, ROLE_WAIT_MS, WriterRole, decideRole, listDevices, type RoleHooks, type RoleState, type Tenure } from './role.js'
 
 const T = Date.UTC(2026, 10, 5, 12)
 
@@ -224,5 +224,34 @@ describe('two computers over one folder', () => {
     computer('b')
     pass(5000, a)
     expect(folder.readDevice('a')?.writes?.files).toEqual({ 'home.org': 'blob-1' })
+  })
+})
+
+describe('the devices Settings › Workspace lists (EA13c)', () => {
+  let root: string
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'aleph-devices-list-'))
+  })
+  afterEach(() => rmSync(root, { recursive: true, force: true }))
+
+  it('lists this computer first, then the others by when they were last heard from, marking the one that writes the files', () => {
+    const at = (device: string) => new DocumentFolder(join(root, 'folder'), device)
+    const here = at('here')
+    here.writeDevice({ name: 'Miguel’s MacBook Air', kind: 'desktop' })
+    // Open and writing, a beat ago.
+    at('imac').writeDevice({ name: 'Miguel’s iMac', kind: 'desktop', seen: T - 20_000, used: T - 60_000, writes: tenure(T - 600_000) })
+    // Closed: its file's time says when.
+    at('laptop').writeDevice({ name: 'The other laptop', kind: 'desktop', seen: 0, used: T - 3_600_000, writes: tenure(T - 7_200_000, { yielded: T - 3_600_000 }) })
+    utimesSync(join(root, 'folder', '.aleph', 'devices', 'laptop', 'device.json'), new Date(T - 3_600_000), new Date(T - 3_600_000))
+    // Asleep past two minutes, still holding a tenure: it writes nothing now.
+    at('sleeper').writeDevice({ name: 'Asleep', kind: 'desktop', seen: T - ROLE_STALE_MS - 1, used: 0, writes: tenure(T - 900_000) })
+    const role = new WriterRole(here, 'Miguel’s MacBook Air', { flush: () => {}, ready: () => true, took: () => {}, left: () => {}, heard: () => ({}) }, () => T)
+    const list = listDevices(role, here, 'Miguel’s MacBook Air', T)
+    expect(list.map(d => [d.name, d.self, d.open, d.writes, d.heardAt])).toEqual([
+      ['Miguel’s MacBook Air', true, true, false, T],
+      ['Miguel’s iMac', false, true, true, T - 20_000],
+      ['Asleep', false, false, false, T - ROLE_STALE_MS - 1],
+      ['The other laptop', false, false, false, T - 3_600_000],
+    ])
   })
 })

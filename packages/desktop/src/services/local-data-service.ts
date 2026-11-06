@@ -37,6 +37,7 @@ import type {
   BlockWithPlacement,
   NodeNames,
   SemanticStatus,
+  WorkspaceDevices,
   CalendarPath,
   GraphData,
   GraphMembership,
@@ -249,6 +250,8 @@ export interface LocalDataService {
   /** Cmd+F's one list (S3, revised 2026-10-14): the text search and the meaning index, merged. */
   searchAll(query: string, limit: number): Promise<BlockWithPlacement[]>
   semanticStatus(): Promise<SemanticStatus>
+  /** The devices that share the workspace (EA13c); null without the document. */
+  listDevices(): Promise<WorkspaceDevices | null>
   /** The blocks edited most recently: a node picker's list before anything is typed. */
   recentBlocks(): Promise<BlockWithPlacement[]>
   findPropertyOwner(blockId: string): Promise<string | null>
@@ -546,6 +549,7 @@ class ElectronLocalDataService implements LocalDataService {
   searchBlocks(query: string) { return ipc.searchBlocks(query) }
   searchAll(query: string, limit: number) { return ipc.searchAll(query, limit) }
   semanticStatus() { return ipc.semanticStatus() }
+  listDevices() { return ipc.listDevices() }
   recentBlocks() { return ipc.recentBlocks() }
   findPropertyOwner(blockId: string) { return ipc.findPropertyOwner(blockId) }
   trashBlock(blockId: string) { return ipc.trashBlock(blockId) }

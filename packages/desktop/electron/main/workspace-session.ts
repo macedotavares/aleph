@@ -34,9 +34,9 @@ import type { SemanticIndex } from './services/semantic-search.js'
 import { asDevice, inWindow, notifyGraphChanged, sendEverything, sendMeaning, sendSearchResults, setChangeSource } from './ipc/graph-changed.js'
 import { ChangeSets } from './change-sets.js'
 import { WorkspaceDocument } from './document/document.js'
-import { deviceIdentity } from './document/device.js'
+import { deviceIdentity, thisComputerWord } from './document/device.js'
 import { DocumentFolder } from './document/folder.js'
-import { WriterRole, namedIn, type RoleHooks, type Tenure } from './document/role.js'
+import { WriterRole, listDevices, namedIn, type RoleHooks, type Tenure } from './document/role.js'
 import { SearchKeeper } from './services/search-kept.js'
 import { applyLibraryView } from './services/views.js'
 import { homeTimeZone, keepSettingsIn, settingsFromIndex, settingsTaken, writeSettingsToIndex } from './workspace-settings.js'
@@ -1612,7 +1612,15 @@ export function createWorkspaceSession(
         indexDir: dir,
         folder,
         ...(activity === null ? {} : { activity }),
-        ...(document === null ? {} : { devices: { name: document.identity.name, textFrom: (id: string) => document!.textFrom(id) } }),
+        ...(document === null
+          ? {}
+          : {
+              devices: {
+                name: document.identity.name,
+                textFrom: (id: string) => document!.textFrom(id),
+                list: () => ({ thisComputer: thisComputerWord(), devices: listDevices(role, document!.folder, document!.identity.name, Date.now()) }),
+              },
+            }),
         ...(history === null
           ? {}
           : { history, versions: new VersionIndexes(history, load, workspaceKey(folder)) }),

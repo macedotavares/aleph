@@ -20,6 +20,7 @@ import type {
   SavedAsset,
   AddedTag,
   SemanticStatus,
+  WorkspaceDevices,
   SetTagTaskResult,
   TagTaskInfo,
   TagTaskSetting,
@@ -1218,6 +1219,11 @@ export async function searchAll(query: string, limit: number): Promise<BlockWith
 /** How far the semantic index has got. */
 export async function semanticStatus(): Promise<SemanticStatus> {
   return invoke<SemanticStatus>('semantic_status', {})
+}
+
+/** The devices that share the workspace (EA13c); null without the document. */
+export async function listDevices(): Promise<WorkspaceDevices | null> {
+  return invoke<WorkspaceDevices | null>('list_devices', {})
 }
 
 export async function searchBlocks(query: string): Promise<BlockWithPlacement[]> {

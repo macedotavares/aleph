@@ -283,7 +283,7 @@ describe('the crossings (EA13b, §5)', () => {
         b.doc.take()
         expect(b.doc.textFrom(PERSON)).toEqual({ by: 'The other laptop', at: Date.UTC(2026, 10, 5, 12, 7) })
         // b's window held typing in the row: it asks for the copy, then its save lands.
-        const ctx: Ctx = { ...b.ctx, devices: { name: 'This laptop', textFrom: id => b.doc.textFrom(id) } }
+        const ctx: Ctx = { ...b.ctx, devices: { name: 'This laptop', textFrom: id => b.doc.textFrom(id), list: () => ({ thisComputer: 'This Mac', devices: [] }) } }
         keepOtherDeviceText(ctx, PERSON, contentOf(b, PERSON))
         updateBlock(b.ctx, PERSON, 'Ana, typed here', null)
         settled(b)
