@@ -358,7 +358,8 @@ function creationKey(db: Database, created: number, at: string | null, moving: r
       ? null
       : ((statement(
           db,
-          `SELECT ${sql}(p.position) FROM blocks b JOIN placements p ON p.block_id = b.id AND p.parent_id = @library ` +
+          // The pages made at that time first, by the time index: the Library's every page otherwise (EA13d).
+          `SELECT ${sql}(p.position) FROM blocks b CROSS JOIN placements p ON p.block_id = b.id AND p.parent_id = @library ` +
             `WHERE b.created_at = @time AND ${notMoving}${extra}`,
           PLUCK,
         ).get({ ...near, time }) as string | null) ?? null)

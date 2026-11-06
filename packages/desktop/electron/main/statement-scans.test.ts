@@ -306,6 +306,37 @@ describe("the statements a gesture's services run", () => {
     })
   }
 
+  // A row tagged files its page in the Library, beside the pages made at its
+  // time: found by the time index, never by walking the Library's every page
+  // (EA13d: 27 ms a page at 100,000 blocks, in every tag given and every
+  // other device's day taken).
+  it('a tagged row filed in the Library walks not the Library', () => {
+    // A page made after row 23 stands last in the Library, so row 23 files before it.
+    ctx.db.prepare('UPDATE blocks SET created_at = created_at + 60000 WHERE id = ?').run(id(22))
+    addTag(ctx, id(22), 'task')
+    ran.clear()
+    recording = true
+    try {
+      addTag(ctx, id(23), 'task')
+    } finally {
+      recording = false
+      removeTag(ctx, id(23), 'task')
+      removeTag(ctx, id(22), 'task')
+      ctx.db.prepare('UPDATE blocks SET created_at = created_at - 60000 WHERE id = ?').run(id(22))
+    }
+    // The pages made at a time, each side of the page's place.
+    const byTime = [...ran].filter(([sql]) => sql.includes('created_at = @time'))
+    expect(byTime.length).toBeGreaterThan(0)
+    // Their arguments are named: the plan is read whole.
+    const walks = byTime.flatMap(([sql, { db, args }]) =>
+      (db.prepare(`EXPLAIN QUERY PLAN ${sql}`).all(...args) as Array<{ detail: string }>)
+        .map((row) => row.detail)
+        .filter((detail) => /INDEX idx_placements_parent_position \(parent_id=\?\)$/.test(detail))
+        .map((walk) => `${walk}\n    ${sql.replace(/\s+/g, ' ').slice(0, 220)}`),
+    )
+    expect(walks).toEqual([])
+  })
+
   // A kept query's re-test runs at every write the query could see, once a
   // query: it reads the rows it tests, and builds nothing from the tables.
   const retests: Array<[string, FilterNode]> = [
