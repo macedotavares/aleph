@@ -507,7 +507,13 @@ app.on('before-quit', event => {
     .catch(err => console.error('[org] the quit could not close the workspace:', err))
     .finally(() => {
       quitReady = true
-      app.quit()
+      // On the event loop's next turn: a quit macOS asks for (Cmd+Q, the
+      // Dock) calls this handler from native code, and with no snapshot due
+      // the session's quit settles as the handler returns, inside Electron's
+      // first quit. A quit asked there would be marked cancelled by the
+      // first's prevented default once both return, and the windows would
+      // close with the process left running.
+      setImmediate(() => app.quit())
     })
 })
 
