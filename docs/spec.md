@@ -516,7 +516,8 @@ The private graph runs on the user's machine alone. The published graph
 | Instance DB | PostgreSQL hosted, SQLite self-hosted (the split is open) | phase 3 |
 | File storage | Instance-local or S3-compatible (open) | phase 3 |
 | Containerisation | Docker Compose | stale; phase 3 |
-| Collaboration | A CRDT, Yjs or Automerge | phase 4 |
+| Devices in sync | Loro (`loro-crdt`), the workspace in 4,096 buckets | built (EA13) |
+| Collaboration | Loro's document, shared beyond one author | phase 4 |
 
 Aleph is licensed GPL-3.0-or-later (`LICENSE`, every `package.json`). The
 instance server run as a hosted service is not distribution under GPL-3, so a
@@ -743,21 +744,37 @@ that holds pills or chips puts their canonical syntax on the clipboard
 
 ### 4.3 Cross-Device Sync (Private Graph)
 
-Bring your own sync. The workspace folder can sit in any folder that iCloud,
-Dropbox, Syncthing or git keeps in step, and each device builds its own index
-from its files. A save writes the files that changed, a month of work at
-most (EA12a), and iCloud takes a fresh edit ahead of its backlog: 4 to 9 s to
-reach the cloud on this Mac's connection, measured at 3 and 9 MB. It is safe
-while one machine runs Aleph at a time. Aleph reloads a file changed outside
-it and never writes over one (LR1), leaves iCloud's conflict copies out of the
-load and names them (§3.2), and reconciles the copies in `.aleph/` at each open
-(V2), but two Macs with the workspace open at once race on the trash and the
-graph's layout. On one machine the workspace lock keeps a
-second copy off it (§4.2); across machines, nothing does. The phone reads a snapshot the desktop writes
-into the synced folder and sends its captures in files of their own (phase
-2, §9.7). Aleph-managed sync, once
-named as a possible source of revenue, is in no phase; phase 4 asks whether
-its collaboration machinery becomes sync between one author's devices.
+The workspace folder sits in any folder a service keeps in step (iCloud
+Drive, OneDrive, Dropbox, Syncthing), and Aleph keeps your computers in step
+through it (EA13, `docs/plans/ea13-devices-in-sync.md`). A document your
+devices share holds the truth between them: Loro, the workspace cut into
+4,096 buckets, a block's bucket a hash of its id. Each computer keeps its
+buckets in app data, and writes what it changed into a log of its own in
+the folder's `.aleph/devices/`; the others take each log as it grows, and a
+base in `.aleph/document/` holds the whole document for a computer new to
+the workspace, which joins from it and the logs. The org files are the
+document's projection, written by one computer, the one in use: the others
+write their edits into their logs alone, and the role follows your hands.
+Settings › Workspace lists the computers, with the one that writes the
+files (the Devices group). Graph positions, image widths and the
+workspace's settings travel in the document too; their files in `.aleph/`
+are its copies.
+
+A row's text edited on two computers apart keeps the later edit, the other
+beside it as a copy; a row moved two ways keeps the later move, and a move
+that would make a cycle goes back. History is one: the computer that writes
+the files commits the versions, and the others read its bundles in. A file
+changed outside Aleph is read in as an edit (LR1), and never written over;
+iCloud's conflict copies are left out of the load and named (§3.2). A save
+writes the files that changed, a month of work at most (EA12a), and iCloud
+takes a fresh edit ahead of its backlog: 4 to 9 s to reach the cloud on
+this Mac's connection, measured at 3 and 9 MB.
+
+The phone reads a snapshot the desktop writes into the folder and sends its
+captures in files of their own (phase 2, §9.7); it joins the document as a
+peer in M6, and your devices reach each other directly on the same Wi-Fi in
+M8. On one computer the workspace lock keeps a second copy of Aleph off the
+folder (§4.2).
 
 ### 4.4 Publishing Flow (phase 3)
 
@@ -2345,7 +2362,8 @@ instances are phase 5's decide-first list.
 
 ### 9.6 Multiplayer (phase 4)
 
-Real-time collaborative editing, CRDT-based (Yjs or Automerge). Before any
+Real-time collaborative editing, on the Loro document your devices share
+(EA13, §4.3). Before any
 code, phase 4 decides what is shared (a subtree, a published block with
 grants, a workspace), what the org files mean for a shared subtree, how
 changes travel, how grants are signed, and what undo means with a second
@@ -4343,7 +4361,7 @@ FTS5 table with its three triggers.
 | Instance DB split, migration tool, file storage | Phase 3, N3 |
 | Key backup and recovery; keys across devices | Phase 3 and later |
 | What `parent_id` means for a block in several places | Phase 3, N2 |
-| CRDT library, and what the org files mean for shared blocks | Phase 4 |
+| What the org files mean for shared blocks (the CRDT is Loro, EA7) | Phase 4 |
 | The federation protocol, JSON-LD, the open format spec | Phase 5 |
 | AI | Undecided (§16) |
 | Virtualisation library, and how much is virtualized | Decided 2026-10-09: the page's top-level rows, with `@tanstack/react-virtual` (VZ1, `docs/plans/virtualization.md`) |
