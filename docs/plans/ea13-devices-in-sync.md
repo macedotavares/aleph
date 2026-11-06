@@ -998,6 +998,18 @@ iPhone app (`packages/mobile/CRDTMeasure/Host`) writes a file beside them.
 The Devices group and the role's handover are checked with the two
 sessions.
 
+**Your answer, 2026-11-06: a copy of showoff in iCloud Drive.** The live
+check runs two hidden sessions over a copy of showoff's folder in iCloud
+Drive, deleted once the check is done. Showoff itself only has its
+document seeded again. Both sessions read one disk, so iCloud carries
+nothing between them: the order iCloud brings a file and the
+`device.json` naming it waits for a second computer.
+
+**Claude's call, 2026-11-06:** the phone's part is a capture written into
+the copy's `captures/` folder as the phone writes one. The measure's
+iPhone app writes nothing into a workspace, and pointing the phone app at
+the copy would change your phone's folder for the run.
+
 ### 9. A rename and the rows that show the name
 
 Found 2026-11-05, reading the code EA13a touches. Today a rename stamps
