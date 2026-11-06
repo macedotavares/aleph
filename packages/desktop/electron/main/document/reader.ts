@@ -170,6 +170,13 @@ export class DocumentReader {
       const v = row[column]
       if (v !== null && v !== undefined && v !== '') own[key] = TIMES.has(column) ? minute(Number(v)) : v
     }
+    // A field's value its holders' lines name by link alone, with no rows of
+    // its own, has no heading in the files, and so no times: each load gives
+    // it the load's own, which no other device shares.
+    if (this.headless(id)) {
+      delete own['created']
+      delete own['updated']
+    }
     const text = this.text(row.content, row.kind)
     if (text !== '') own['text'] = text
     if (row.template_tag !== null && row.template_tag !== '') own['templateTag'] = this.tagId(row.template_tag)
@@ -389,6 +396,17 @@ export class DocumentReader {
   }
 
   /** A year, month or day the files leave out: the writer's calendar pruning (`@aleph/org`'s `isEmptyCalendarSubtree`). */
+  /** Whether the files write no heading for `id`: it stands nowhere and holds no rows. */
+  private headless(id: string): boolean {
+    return (
+      statement(
+        this.db,
+        'SELECT NOT EXISTS (SELECT 1 FROM placements WHERE block_id = @id) AND NOT EXISTS (SELECT 1 FROM placements WHERE parent_id = @id)',
+        { pluck: true },
+      ).get({ id }) === 1
+    )
+  }
+
   private leftOutOfCalendar(id: string): boolean {
     const depth = this.calendarDepth(id)
     return depth !== null && this.emptyCalendar(id, depth)

@@ -21,6 +21,7 @@ import type { Ctx } from '../services/context.js'
 import { PERSON, SCENARIOS, SOURCE, TASK, seeded, walkOps } from '../../../test-support/writer-workspace.js'
 import { WorkspaceDocument } from './document.js'
 import { DocumentFolder } from './folder.js'
+import { DocumentReader } from './reader.js'
 import { loro, wasmBytes } from './loro.js'
 import { addBucket, differences, documentState, indexState, layoutOps, type State } from './test-support.js'
 
@@ -183,6 +184,44 @@ describe('the document (EA13a)', () => {
     }
     expect(snapshots[0]!.size).toBeGreaterThan(10)
     expect([...snapshots[1]!]).toEqual([...snapshots[0]!])
+  })
+
+  it('makes the same document from the same files, loaded a day apart', async () => {
+    // A field's value its holder names by link alone has no heading in the
+    // files, so no times: each load gives it the load's own (found in
+    // EA13d: a new computer's join rewrote 407 of showoff's blocks).
+    const VALUE = '69629186-a4b0-4fd0-812c-1c58dcbd852c'
+    const drawer = (id: string, more = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: [2026-05-29 Fri 20:40]\n${more}:END:\n`
+    const source = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}** Calendar
+${drawer('00000000-0000-0000-0000-000000000003')}** Favorites
+${drawer('00000000-0000-0000-0000-000000000006')}** Tags
+${drawer('00000000-0000-0000-0000-000000000004')}** Library
+${drawer('00000000-0000-0000-0000-000000000002')}*** Farol Retail
+${drawer('aa000000-0000-4000-a000-000100000001', `:sector: [[id:${VALUE}][retalho]]\n`)}** Properties
+${drawer('00000000-0000-0000-0000-000000000005')}*** sector
+${drawer('edd05a71-2e21-4e1b-bea3-fac525627256', ':TYPE: text\n:MULTI: false\n')}`
+    const zone = hostTimeZone()
+    const states: State[] = []
+    for (const now of [Date.UTC(2026, 10, 5, 12), Date.UTC(2026, 10, 6, 12)]) {
+      const root = mkdtempSync(join(tmpdir(), 'aleph-document-day-'))
+      const db = openDatabase(join(root, 'index'))
+      try {
+        loadWorkspace(db, source, { zone, now })
+        expect(db.prepare('SELECT count(*) FROM placements WHERE block_id = ? OR parent_id = ?').pluck().get(VALUE, VALUE)).toBe(0)
+        expect(new DocumentReader(db).block(VALUE)?.own['text']).toBe('retalho')
+        const doc = new WorkspaceDocument(db, { dir: join(root, 'index'), folder: join(root, 'folder'), zone, later: () => {}, now: () => now })
+        doc.open()
+        doc.settle()
+        states.push(documentState(doc.store))
+        doc.close()
+      } finally {
+        db.close()
+        rmSync(root, { recursive: true, force: true })
+      }
+    }
+    expect(differences(states[1]!, states[0]!)).toEqual([])
   })
 
   it("keeps WASM's memory flat over a long walk", async () => {
