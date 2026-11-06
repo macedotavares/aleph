@@ -1114,11 +1114,19 @@ the workspace grows: minutes at a million.
   meanwhile merges by the usual rules.
 - **Leave it for EA15**: 40 s at 100,000 blocks until then.
 
-**Your answer, 2026-11-06: what is best for the user.** Taken as B with
-A's check inside it, so the work behind the window is short too. The
-files' first load, 20 s at 100,000 blocks, still holds the window on a
-new computer: the backlog's "The window shows at launch" (34929b34),
-which EA15 takes.
+**Your answer, 2026-11-06: what is best for the user.** Taken first as B
+with A's check inside it. B left one case: an edit made during the join,
+to a row the files show behind the document, would write the row's stale
+text over another computer's newer text, so B needed either a read-only
+outline until the join lands or a three-way merge of every field kind.
+
+**Your answer, the same day: no hampered usage at any time; when
+something blocks normal usage for long enough, show skeleton components
+or progress bars.** So no read-only state: the join stays inside the
+open, with A's check, which makes it short when the folder holds what the
+last writer wrote, and the open, when long, shows the loading state of
+the backlog's "The window shows at launch" (34929b34), the files' first
+load and the join each a phase of it.
 
 ## What it changes elsewhere
 
