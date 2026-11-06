@@ -17,31 +17,39 @@ export interface DeviceIdentity {
   name: string
 }
 
-/** The computer's name: a Mac's as Sharing shows it, any other's its host's. */
-function computerName(): string {
+/** The computer's name: a Mac's as Sharing shows it, any other's its host's; null when a Mac's can't be read now. */
+function computerName(): string | null {
   if (process.platform === 'darwin') {
     try {
       const name = execFileSync('/usr/sbin/scutil', ['--get', 'ComputerName'], { encoding: 'utf8', timeout: 2000 }).trim()
-      if (name !== '') return name
+      return name === '' ? hostName() : name
     } catch {
-      // No name set.
+      // Not read now (a busy Mac's first open timed out on it, EA13d).
+      return null
     }
   }
-  return hostname().replace(/\.local$/u, '')
+  return hostName()
 }
 
-/** This device for the workspace whose index lives in `dir`: read, or made at its first open. */
+const hostName = () => hostname().replace(/\.local$/u, '')
+
+/**
+ * This device for the workspace whose index lives in `dir`: read, or made
+ * at its first open. Its name is read again at each open, so it follows the
+ * computer's renames, and a read that fails keeps the last one.
+ */
 export function deviceIdentity(dir: string): DeviceIdentity {
   const path = join(dir, 'device.json')
+  let read: Partial<DeviceIdentity> = {}
   try {
-    const read = JSON.parse(readFileSync(path, 'utf8')) as Partial<DeviceIdentity>
-    if (typeof read.id === 'string' && typeof read.name === 'string') return { id: read.id, name: read.name }
+    read = JSON.parse(readFileSync(path, 'utf8')) as Partial<DeviceIdentity>
   } catch {
     // Its first open.
   }
-  const made = { id: randomUUID(), name: computerName() }
-  writeFileSync(path, `${JSON.stringify(made, null, 2)}\n`)
-  return made
+  const id = typeof read.id === 'string' ? read.id : randomUUID()
+  const name = computerName() ?? (typeof read.name === 'string' ? read.name : hostName())
+  if (id !== read.id || name !== read.name) writeFileSync(path, `${JSON.stringify({ id, name }, null, 2)}\n`)
+  return { id, name }
 }
 
 /** The platform's own word for the computer you're on (EA13c, Platforms). */
