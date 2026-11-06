@@ -21,6 +21,7 @@ import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { bucketOf, type DocumentEntry } from '@aleph/shared'
+import { auditScope } from '../audit.js'
 import { updateBlock } from '../services/blocks.js'
 import { copyNote, keepTextCopy } from '../services/text-copy.js'
 import { SETTINGS, SETTINGS_BY_TABLE, ownerOf } from './reader.js'
@@ -318,7 +319,7 @@ export class WorkspaceDocument {
     this.scheduled = true
     this.later(() => {
       this.scheduled = false
-      this.tick()
+      auditScope('document', () => this.tick())
     })
   }
 
@@ -397,6 +398,10 @@ export class WorkspaceDocument {
    * log is folded, and the base written again when it is due.
    */
   saved(): void {
+    auditScope('document-log', () => this.settleSaved())
+  }
+
+  private settleSaved(): void {
     if (this.closed) return
     this.flush()
     this.writeLog()
