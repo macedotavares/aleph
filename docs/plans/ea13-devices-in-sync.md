@@ -783,6 +783,70 @@ sessions; the copies' case fails without the naming),
 `workspace-leaves.test.ts`, `role.test.ts`'s device list and
 `device-line.test.ts`.
 
+### EA13d, as built (2026-11-06)
+
+**Showoff's document seeded again** at 13:34, by a scratchpad script's
+steps (app data's `document.db` and the folder's `.aleph/document/` and
+`.aleph/devices/` set aside, then an open): its 2,460 graph positions, 7
+image widths and 24 settings match the index's. Its 181 blocks fewer than
+the index are its 173 date values and 5 image values written as their
+lines, and 2 days the files leave out, as EA13a has them.
+
+**The live check** (your answer of 2026-11-06): two hidden sessions of the
+packaged app over a copy of showoff in iCloud Drive, each with its own app
+data and temp folder (the workspace lock lives in the temp folder), driven
+through the app's own calls. Three runs. What held: a computer new to the
+workspace joined from the base and the logs and showed the other's row in
+45 to 135 ms; each one's writes reached the other in 0.1 to 5 s; the role
+followed the computer used, both ways; a row's text edited on both at once
+kept both texts, one beside the row as a copy; a phone's capture, written
+into `captures/` as the phone writes it, was filed once, by the computer
+that writes the files, and its file went; History followed the last
+writer's line on both.
+
+Found, each fixed with a test that fails without it:
+
+- **A quit macOS asks for left Aleph running** (1c3a07c7), since M2
+  (2026-10-21), and not EA13's: Cmd+Q, the Dock's Quit and a logout call
+  the quit from native code, and with no phone snapshot due the session's
+  quit settled inside Electron's first quit, which marked the second one
+  cancelled. The windows closed and the process stayed, idle, until
+  another quit. Your Aleph did so at the seed's quit. `e2e/quit.spec.ts`.
+- **A diverged line a copy carries again was kept again** (82fbb6db): the
+  computer that stopped writing the files logged its own old line as kept
+  at every bundle it read in. And the background commit the handover's held
+  commit took said a version was not kept, though the handover had
+  committed it. `workspace-history.test.ts`.
+- **A field's value with no heading kept the load's times** (44b6ee47): a
+  value its holders' lines name by link alone (`:sector:
+  [[id:…][retalho]]`) has no heading in the files, so no times, and each
+  load gave it the load's own. A computer that loaded the files in another
+  minute than the seed's read every such value as changed: a join on
+  showoff's copy rewrote 407 blocks. The document keeps no times for them,
+  as the files keep none. `document.test.ts`, loaded a day apart.
+- **A computer's name was read once** (c78fc14e): a busy Mac's first open
+  timed out reading the name Sharing shows, and kept the host name for
+  good ("Miguels-MacBook-Air" in the Devices group). It is read at each
+  open, which follows a rename too.
+
+Seen and left as designed:
+
+- **Two computers used at the same moment** each took the role for about
+  half a second, and the one that found the other holding it dropped it
+  (§6). Neither wrote an org file meanwhile.
+- **Each index keeps its own position keys**: the two indexes held the same
+  rows in the same order under different keys. The document keeps a list's
+  order; a window computes its keys from its own index (P4).
+- **A value written as its line has an id of each computer's own** (EA13a):
+  179 date and image values differed by id alone.
+- **A session closed under a test's debugger** aborted after Node's last
+  step ("Waiting for the debugger to disconnect"); no crash report, and no
+  quit without a debugger did so.
+
+**What the check can't show**: both sessions read one disk, so iCloud
+carried nothing between them. The order iCloud brings a file and the
+`device.json` naming it waits for a second computer.
+
 ## Tests
 
 - **`document.test.ts`**: after each write of a random walk through the
