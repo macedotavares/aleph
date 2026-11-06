@@ -639,6 +639,17 @@ describe("the folder's shared files (EA13c)", () => {
       settled(b)
       expect(b.doc.folder.logs().map(l => l.day)).toEqual(['2027-02/04'])
       expect(bases()).toEqual([base.version])
+
+      // A base begun by a writer that then gives the role up is left to the next writer.
+      a.clock.now += 31 * DAY
+      updateBlock(a.ctx, PERSON, 'Ana Lima', null)
+      a.doc.changed()
+      a.doc.flush()
+      a.doc.saved()
+      expect(bases()).toHaveLength(2)
+      a.role.writes = false
+      a.doc.settle()
+      expect(bases()).toEqual([base.version])
     }, [true, false])
   })
 })

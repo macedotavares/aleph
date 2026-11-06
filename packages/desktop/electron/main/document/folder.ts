@@ -268,6 +268,11 @@ export class DocumentFolder {
     writeFileSync(join(this.documentDir, `${version}.partial`, `pack-${String(pack).padStart(2, '0')}.loro`), encodeRecords(records))
   }
 
+  /** A base begun and left unfinished, gone. */
+  dropBase(version: string): void {
+    rmSync(join(this.documentDir, `${version}.partial`), { recursive: true, force: true })
+  }
+
   /** The base complete: its manifest written, it takes its name, and the older ones go. */
   finishBase(manifest: BaseManifest): void {
     const partial = join(this.documentDir, `${manifest.version}.partial`)

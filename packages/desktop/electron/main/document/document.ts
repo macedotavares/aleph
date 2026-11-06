@@ -747,6 +747,12 @@ export class WorkspaceDocument {
 
   private baseStep(): void {
     const b = this.basing!
+    // The role given up meanwhile: the next writer writes it.
+    if (!this.writes()) {
+      this.basing = null
+      this.folder.dropBase(b.version)
+      return
+    }
     const pack = b.next
     const records: DocumentRecord[] = []
     for (const bucket of this.store.stored(pack * PACK_BUCKETS, (pack + 1) * PACK_BUCKETS)) {
