@@ -1095,6 +1095,31 @@ with it.
 
 **Your answer, 2026-11-05: the renamed node alone.**
 
+### 10. A computer new to the workspace, and its first open
+
+Found 2026-11-06 by EA13d's measure. A computer opening a workspace for
+the first time loads the files into its index, then joins the document
+(§8) before the window shows anything: the join reads every block in both
+forms and writes what reads differently. It adds 0.6 s at showoff's 6,800
+blocks, 2.7 s at 31,000, 6.6 s at 55,000 and 40 s at 109,000, faster than
+the workspace grows: minutes at a million.
+
+- **Skip the comparison when the folder holds what the last writer wrote**
+  (A): the base read alone, about 2.5 s at 100,000 blocks; the comparison
+  whenever the files differ, as on a new Mac whose iCloud is still
+  downloading.
+- **Join behind the window** (B): the window opens once the files are
+  loaded, and the document joins in ticks behind it; other computers'
+  edits not yet in the files land a few seconds later, and an edit made
+  meanwhile merges by the usual rules.
+- **Leave it for EA15**: 40 s at 100,000 blocks until then.
+
+**Your answer, 2026-11-06: what is best for the user.** Taken as B with
+A's check inside it, so the work behind the window is short too. The
+files' first load, 20 s at 100,000 blocks, still holds the window on a
+new computer: the backlog's "The window shows at launch" (34929b34),
+which EA15 takes.
+
 ## What it changes elsewhere
 
 - `CLAUDE.md`: the first rule (the document holds the truth, and the org
