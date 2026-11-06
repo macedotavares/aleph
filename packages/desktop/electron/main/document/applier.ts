@@ -535,6 +535,8 @@ export class Applier {
     // it) is made from its date, as it would be here; anything else waits
     // for the import that brings it.
     if (parent !== DOCUMENT_ROOTS && exists.get(parent) === undefined) {
+      // An empty list of a block gone has nothing to place (EA13c: a new computer reads every list).
+      if (entries.length === 0) return 'same'
       const date = dateOfId(parent)
       if (date === null || date.d === null || dayBlockId(date.y, date.m, date.d) !== parent) return 'waiting'
       getOrCreateDate({ db, requestOrgSync: () => {} }, date.y, date.m, date.d)

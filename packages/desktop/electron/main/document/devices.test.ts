@@ -656,3 +656,58 @@ describe("the folder's shared files (EA13c)", () => {
     }, [true, false])
   })
 })
+
+describe('a computer new to the workspace (EA13c, §8)', () => {
+  it.each(Array.from({ length: SEEDS }, (_, i) => i))("joins the document from the base and the logs, and reads as the others once it takes their writes (seed %i)", async seed => {
+    await withDevices(async (a, b) => {
+      // A while of writes on both, each taking the other's, as before the new one comes.
+      const walks = [walkOps(a.ctx, seeded(0x1a1 + seed), { calendar: false }), walkOps(b.ctx, seeded(0x1b1 + seed), { calendar: false })]
+      for (const [i, d] of [a, b].entries()) walks[i]!.ops.push(...layoutOps(d.ctx, walks[i]!))
+      for (let round = 0; round < 6; round++) {
+        for (const [i, d] of [a, b].entries()) {
+          const { ops, at, pick } = walks[i]!
+          for (let k = 0; k < 20; k++, at.n++) {
+            try {
+              pick(ops)()
+            } catch {
+              // Refused.
+            }
+            d.doc.changed()
+            d.doc.settle()
+          }
+          d.doc.saved()
+        }
+        exchange([a, b])
+      }
+      // The new computer: an index from the files as the writer saved them, and no document.
+      const dir = join(a.doc.folder.folder, '..', 'c')
+      const db = openDatabase(dir)
+      const zone = hostTimeZone()
+      loadWorkspace(db, renderWorkspace(a.ctx.db).text, { zone })
+      const clock = { now: a.clock.now }
+      const doc = new WorkspaceDocument(db, { dir, folder: a.doc.folder.folder, zone, later: () => {}, now: () => clock.now, writes: () => false })
+      const c: Device = { ctx: { db, requestOrgSync: () => {} }, doc, clock, role: { writes: false } }
+      try {
+        doc.open()
+        doc.settle()
+        // Nothing of a seed of its own: what it holds is the others'.
+        expect(doc.store.takeOutbox()).toEqual([])
+        expect(differences(documentState(c.doc.store), documentState(a.doc.store))).toEqual([])
+        expect(differences(indexState(c.ctx.db), indexState(a.ctx.db))).toEqual([])
+        // Its edits reach the others, and theirs reach it.
+        updateBlock(c.ctx, PERSON, 'Written on the new computer', null)
+        settled(c)
+        updateBlock(a.ctx, PROJECT, 'Written on the first', null)
+        settled(a)
+        exchange([a, b, c])
+        for (const d of [b, c]) {
+          expect(differences(indexState(d.ctx.db), indexState(a.ctx.db))).toEqual([])
+          expect(differences(documentState(d.doc.store), documentState(a.doc.store))).toEqual([])
+        }
+      } finally {
+        doc.close()
+        db.close()
+      }
+    }, [true, false])
+  }, 300_000)
+})

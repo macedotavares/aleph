@@ -286,11 +286,14 @@ export class DocumentFolder {
   /** A base's packs' records, every bucket it holds. */
   readBase(manifest: BaseManifest): DocumentRecord[] {
     const out: DocumentRecord[] = []
-    for (let p = 0; p < manifest.packs; p++) {
-      const path = join(this.documentDir, manifest.version, `pack-${String(p).padStart(2, '0')}.loro`)
-      if (existsSync(path)) out.push(...decodeRecords(readFileSync(path)))
-    }
+    for (let p = 0; p < manifest.packs; p++) out.push(...this.readPack(manifest, p))
     return out
+  }
+
+  /** One pack of a base's: the snapshots of its 64 buckets; none when the pack is missing. */
+  readPack(manifest: BaseManifest, pack: number): DocumentRecord[] {
+    const path = join(this.documentDir, manifest.version, `pack-${String(pack).padStart(2, '0')}.loro`)
+    return existsSync(path) ? decodeRecords(readFileSync(path)) : []
   }
 }
 

@@ -26,7 +26,7 @@ import { copyNote, keepTextCopy } from '../services/text-copy.js'
 import { SETTINGS, SETTINGS_BY_TABLE, ownerOf } from './reader.js'
 import { Applier, DocumentSide, noNames, type Applied, type DocumentNames } from './applier.js'
 import { deviceIdentity, newPeer, type DeviceIdentity } from './device.js'
-import { DocumentFolder, PACK_BUCKETS, type DocumentRecord, type LogFile } from './folder.js'
+import { DocumentFolder, PACK_BUCKETS, type BaseManifest, type DocumentRecord, type LogFile } from './folder.js'
 import { loro, type Loro } from './loro.js'
 import { settleMerge, type MergeTouched } from './merge-upkeep.js'
 import { DocumentReader } from './reader.js'
@@ -165,6 +165,12 @@ export class WorkspaceDocument {
     }
     if (this.store.meta('seeded') !== '1') {
       this.store.clearAll()
+      // Another computer seeded the workspace: this one joins its document (§8).
+      const base = this.folder.latestBase()
+      if (base !== null) {
+        this.join(base)
+        return
+      }
       const signature = filesSignature(this.db)
       this.seeding = { plan: seedPlan(this.db, this.reader, this.store.n), next: 0, peer: seedPeer(signature) }
       this.schedule()
@@ -173,6 +179,58 @@ export class WorkspaceDocument {
     } else if (how.whole === true || this.store.meta('files') !== filesSignature(this.db)) {
       this.readWhole()
     }
+  }
+
+  /**
+   * A computer new to a workspace another has seeded (§8), with an index
+   * the org files loaded: the base's buckets taken as they stand, every
+   * device's logs imported, its own included (a document lost from app
+   * data), and the document written into the index whole, as after a
+   * rebuild on a computer that doesn't write the files. A seed of its own
+   * would hold a second entry of every row in every list once merged.
+   */
+  private join(base: BaseManifest): void {
+    const start = performance.now()
+    let buckets = 0
+    for (let pack = 0; pack < base.packs; pack++) {
+      const records = this.folder.readPack(base, pack)
+      this.store.transaction(() => {
+        for (const [b, snapshot] of records) this.store.replace(b, snapshot)
+      })
+      buckets += records.length
+    }
+    let records = 0
+    for (const device of [this.identity.id, ...this.folder.others()]) {
+      for (const log of this.folder.logs(device)) {
+        let got: ReturnType<DocumentFolder['readLogFrom']>
+        try {
+          got = this.folder.readLogFrom(log.path, 0)
+        } catch (err) {
+          // Not yet whole: the next take reads it.
+          console.error(`[document] a log of ${device} could not be read as this computer joined:`, err)
+          continue
+        }
+        const byBucket = new Map<number, Uint8Array[]>()
+        for (const [b, bytes] of got.records) {
+          const list = byBucket.get(b)
+          if (list === undefined) byBucket.set(b, [bytes])
+          else list.push(bytes)
+          if (device !== this.identity.id) this.hear(device, bytes)
+        }
+        this.store.transaction(() => {
+          for (const [b, updates] of byBucket) {
+            this.store.doc(b).importBatch(updates)
+            this.store.keepTaken(b, updates)
+          }
+        })
+        records += got.records.length
+        if (device !== this.identity.id) this.store.setHeard(device, log.day, { size: log.size, mtime: log.mtime, offset: got.end, folded: got.folded ? 1 : 0 })
+      }
+      this.store.trim()
+    }
+    this.store.setMeta('seeded', '1')
+    this.intoIndex()
+    console.log(`[document] joined the workspace's document: ${buckets} buckets from the base, ${records} records from the logs, in ${Math.round(performance.now() - start)} ms`)
   }
 
   /**
@@ -226,6 +284,10 @@ export class WorkspaceDocument {
         map.free()
       }
     }
+    // And every block the index holds: one the document keeps no record of
+    // goes where the index reads one (a load gives a tag's `Fields` a new id
+    // at each load, and the document keeps the one the others hold).
+    for (const id of this.db.prepare('SELECT id FROM blocks').pluck().all() as string[]) names.records.add(id)
     const applied = this.applier.apply(names, this.now())
     this.waiting = new Set(applied.waiting)
     this.store.trim()
