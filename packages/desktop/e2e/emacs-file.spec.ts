@@ -55,7 +55,9 @@ test('a save after an edit keeps the preamble, the planning lines and the LOGBOO
       '*** TODO Water the plants\nSCHEDULED: <2026-09-29 Tue +1w>\n:LOGBOOK:\n' +
         '- Note taken on [2026-09-28 Mon 08:00] \\\\\n  moved to the balcony\n:END:\n',
     )
-    expect(text).toContain(`*** The plan\nDEADLINE: <2026-10-01 Thu>\n${drawer(PLAN)}`)
+    // Its drawer as it was, with no :UPDATED: line, which a save writes only
+    // when it says another minute than :CREATED: (EA12c).
+    expect(text).toContain(`*** The plan\nDEADLINE: <2026-10-01 Thu>\n:PROPERTIES:\n:ID: ${PLAN}\n:CREATED: ${STAMP}\n:END:\n`)
   } finally {
     await ws.close()
   }

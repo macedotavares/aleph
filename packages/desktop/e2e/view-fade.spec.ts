@@ -82,19 +82,22 @@ function arrivesWhole(frames: Frame[], titles: [string, string]) {
 
 const sidebar = (page: Page, label: string) => page.locator('.sidebar-item-label', { hasText: label }).first()
 
+/** Today's page title: its date (D109, 2026-10-28). */
+const TODAY = `${now.toLocaleDateString('en-GB', { weekday: 'long' })}, ${now.getDate()} ${now.toLocaleDateString('en-GB', { month: 'long' })}`
+
 test.describe('views cross-fade', () => {
   test('section switches, Back and Forward arrive whole under a fade', async () => {
     const ws = await launchWith(SOURCE)
     try {
       const { page } = ws
       await gotoSection(page, 'Home')
-      arrivesWhole(await record(page, 700, () => sidebar(page, 'Calendar').click()), ['Home', 'Today'])
+      arrivesWhole(await record(page, 700, () => sidebar(page, 'Calendar').click()), ['Home', TODAY])
       await page.waitForTimeout(200)
-      arrivesWhole(await record(page, 700, () => sidebar(page, 'Home').click()), ['Today', 'Home'])
+      arrivesWhole(await record(page, 700, () => sidebar(page, 'Home').click()), [TODAY, 'Home'])
       await page.waitForTimeout(200)
-      arrivesWhole(await record(page, 700, () => page.keyboard.press('Meta+[')), ['Home', 'Today'])
+      arrivesWhole(await record(page, 700, () => page.keyboard.press('Meta+[')), ['Home', TODAY])
       await page.waitForTimeout(200)
-      arrivesWhole(await record(page, 700, () => page.keyboard.press('Meta+]')), ['Today', 'Home'])
+      arrivesWhole(await record(page, 700, () => page.keyboard.press('Meta+]')), [TODAY, 'Home'])
     } finally {
       await ws.close()
     }

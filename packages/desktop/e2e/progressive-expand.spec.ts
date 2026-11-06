@@ -124,7 +124,8 @@ test('in the continuous calendar Cmd+Opt+← stops at the days, and leaves a day
   try {
     await page.evaluate(() => window.aleph.setWorkspaceSettings({ calendar: { continuous: true } }))
     await page.reload()
-    const today = page.locator('.outline-item.is-day-heading', { has: page.locator('.day-heading-label', { hasText: 'Today' }) })
+    // Today's heading is its date, with its marker beside it (D109).
+    const today = page.locator('.outline-item.is-day-heading', { has: page.locator('.today-marker') })
     await expect(today).toBeVisible()
     // Today's row open on its month's page: the stream shares that page's state.
     const dayKey = (await today.locator(':scope > .outline-item-row').getAttribute('data-row-key'))!

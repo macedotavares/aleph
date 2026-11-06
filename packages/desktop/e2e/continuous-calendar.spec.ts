@@ -89,7 +89,12 @@ async function press(page: Page, label: string) {
 }
 
 /** The workspace's settings file, as it is now. */
-const settingsFile = (dir: string): unknown => JSON.parse(readFileSync(join(dir, '.aleph', 'settings.json'), 'utf8'))
+/** The workspace's settings, but for the home time zone an open records beside them (docs/plans/home-time-zone.md). */
+const settingsFile = (dir: string): unknown => {
+  const settings = JSON.parse(readFileSync(join(dir, '.aleph', 'settings.json'), 'utf8')) as Record<string, unknown>
+  delete settings['timeZone']
+  return settings
+}
 
 async function continuous(page: Page) {
   await page.evaluate(() => window.aleph.setWorkspaceSettings({ calendar: { continuous: true } }))
