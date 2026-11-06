@@ -330,6 +330,8 @@ export function createWorkspaceSession(
         timer = null
         if (dirty || writer.changed()) save()
         history?.commitPending()
+        // The versions so far reach the folder's copy, for the next writer to hold (EA13c).
+        history?.handOver()
       },
       ready: tenure => {
         const records = readOrgFileRecords(db)
@@ -341,10 +343,14 @@ export function createWorkspaceSession(
           const found = readTrashFile(folder)
           if (found.kind !== 'text' || found.sha256 !== tenure.trash) return false
         }
+        // And the versions it named (EA13c, §10).
+        if (tenure.history !== undefined && history !== null && !history.holdsVersion(tenure.history)) return false
         return document === null || document.holds(tenure.heard)
       },
       took: from => {
         predecessor = from
+        // History's versions continue the last writer's (EA13c, §10).
+        if (from?.history !== undefined) history?.follow(from.history)
         // The merges this computer took while another wrote the files, settled now (EA13b, §5).
         if (document?.settleOwed() === true) requestOrgSync()
         if (from !== null) takeNamed(new Map(Object.keys(from.files).map(path => [path, readFolderFile(path)])), (path, blob) => namedIn(from, path, blob), hash => hash === from.trash)
@@ -364,6 +370,8 @@ export function createWorkspaceSession(
     const role = new WriterRole(new DocumentFolder(folder, identity.id), identity.name, roleHooks)
     /** Another computer writes the files as this one opens: the open writes none of them. */
     const anotherWrites = role.anotherWrites()
+    /** The role's first step is taken, after the open (EA13c). */
+    let roleDecided = false
     /** Each file the layout leaves out, by its size and time when read: its blob, null for none. */
     const leftOutBlobs = new Map<string, OrgFileStamp & { blob: string | null }>()
     /**
@@ -408,7 +416,12 @@ export function createWorkspaceSession(
         build,
         bundles: historyBundleDir(folder),
         zone,
-        writesBundles: () => role.writing,
+        // The computer that writes the files commits the versions and writes
+        // the bundles (EA13c, §10); until the role's first step, one that
+        // finds no other writing counts as writing, so the open's versions
+        // are kept.
+        writes: () => role.writing || (!roleDecided && !anotherWrites),
+        bundled: head => role.wroteHistory(head),
       })
     }
     const opened = openWorkspaceIndex(dir, folder, {
@@ -1423,6 +1436,8 @@ export function createWorkspaceSession(
         captures.poll()
         takeFromDevices()
         role.tick()
+        // The writer's versions, as its bundles land (EA13c).
+        if (!role.writing) history?.takeBundles()
         if (watchTimer !== null || stopped || !db.open) return
         const records = readOrgFileRecords(db)
         const found = listOrgFiles(folder)
@@ -1623,6 +1638,7 @@ export function createWorkspaceSession(
     // before the first save (EA13b).
     takeFromDevices()
     role.tick()
+    roleDecided = true
     startWatching()
     armMidnight()
     if (indexLoad !== LOAD_STAMP) rebuildBehind()

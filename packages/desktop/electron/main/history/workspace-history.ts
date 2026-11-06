@@ -38,6 +38,13 @@
 // create` takes a lock beside its output. A write is skipped when its refs
 // are the month's bundle's already, and while that bundle holds versions
 // the repo couldn't read in: writing over it would lose them.
+//
+// With other computers in the folder (EA13c, docs/plans/ea13-devices-in-sync.md,
+// §10), one History: the computer that writes the files commits the
+// versions and writes the bundles, naming the version its last bundle holds;
+// the others commit nothing and read its bundles in as they land, so History
+// on each shows the same versions. A computer takes the role once it holds
+// the version the last writer named, so the versions keep one line.
 
 import { copyFileSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { auditScope } from '../audit.js'
@@ -66,7 +73,7 @@ const KEPT = 'refs/kept/'
  * Where a bundle is built in app data. Close builds under a name of its
  * own: a background write it stops may still hold its lock for a moment.
  */
-const BUILD = { background: 'history-background.bundle', close: 'history-close.bundle' }
+const BUILD = { background: 'history-background.bundle', close: 'history-close.bundle', handOver: 'history-handover.bundle' }
 /**
  * Where a commit's texts wait for `hash-object`, in app data, one folder a
  * driver as the bundle's builds: a background commit still running when
@@ -116,11 +123,13 @@ export interface HistoryOptions {
   /** The workspace's home zone, which names a write's month; the Mac's without it. */
   zone?: string
   /**
-   * Whether this computer writes the folder's bundles now: the one that
-   * writes the files (EA13b, docs/plans/ea13-devices-in-sync.md, §6); always,
-   * without it.
+   * Whether this computer commits versions and writes the folder's bundles
+   * now: the one that writes the files (EA13b, EA13c,
+   * docs/plans/ea13-devices-in-sync.md, §6, §10); always, without it.
    */
-  writesBundles?: () => boolean
+  writes?: () => boolean
+  /** A bundle written or found current: the version it holds, which the writer names (EA13c). */
+  bundled?: (head: string) => void
   now?: () => number
 }
 
@@ -232,6 +241,8 @@ export class WorkspaceHistory {
   /** The folder's bundles as last read in or written, by name; null until they are read in. */
   private bundled: Map<string, Bundled> | null = null
   private bundleTimer: NodeJS.Timeout | null = null
+  /** A read of the folder's bundles running in the background (EA13c). */
+  private taking = false
   /**
    * The open moved the branch to a bundle's in the folder (a new Mac, a moved
    * folder, another Mac's versions): the last version was written
@@ -297,8 +308,13 @@ export class WorkspaceHistory {
     this.ask({ all: files }, writer)
   }
 
+  /** Whether this computer commits versions now (EA13c). */
+  private commits(): boolean {
+    return this.opts.writes?.() !== false
+  }
+
   private ask(asked: Asked, writer: HistoryWriter): void {
-    if (this.closed) return
+    if (this.closed || !this.commits()) return
     const item: Waiting = { asked, writer, at: this.now(), done: false }
     this.waiting.push(item)
     this.chain = this.chain
@@ -337,7 +353,7 @@ export class WorkspaceHistory {
    * otherwise.
    */
   catchUp(blobs: ReadonlyMap<string, string>, read: (paths: readonly string[]) => FolderTexts): void {
-    if (this.closed || blobs.size === 0) return
+    if (this.closed || blobs.size === 0 || !this.commits()) return
     // What was asked before goes first: the files as an open found them.
     this.drainSync()
     let tree: Tree
@@ -358,6 +374,7 @@ export class WorkspaceHistory {
   }
 
   private commitSync(asked: Asked, writer: HistoryWriter, at: number): void {
+    if (!this.commits()) return
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
         this.driveSync(this.plan(asked, writer, at, join(this.opts.dir, TEXT.close)))
@@ -381,12 +398,82 @@ export class WorkspaceHistory {
   /** Write the month's bundle in the background, after the commits asked for so far. */
   bundle(): void {
     const dir = this.opts.bundles
-    if (this.closed || dir === undefined || this.opts.writesBundles?.() === false) return
+    if (this.closed || dir === undefined || !this.commits()) return
     this.chain = this.chain
       .then(() => this.drive(this.writeBundle(dir, join(this.opts.dir, BUILD.background)), this.upkeepGit))
       .catch(err => {
         if (!this.closed) console.error('[history] the folder’s copy of the history was not written:', err)
       })
+  }
+
+  /**
+   * The role given up (EA13c): what waits committed and the month's bundle
+   * written now, holding the process, so the next writer's versions follow
+   * this one's.
+   */
+  handOver(): void {
+    if (this.closed || this.opts.bundles === undefined || !this.commits()) return
+    this.flushSync()
+    try {
+      this.driveSync(this.writeBundle(this.opts.bundles, join(this.opts.dir, BUILD.handOver)))
+    } catch (err) {
+      console.error('[history] the folder’s copy of the history was not written at the handover:', err)
+    }
+  }
+
+  /**
+   * The folder's bundles read in, in the background, on a computer that
+   * doesn't write them (EA13c): the versions the writer made since come in.
+   */
+  takeBundles(): void {
+    const dir = this.opts.bundles
+    if (this.closed || dir === undefined || this.commits() || this.taking) return
+    this.taking = true
+    this.drive(this.readBundles(dir), this.upkeepGit)
+      .catch(err => {
+        if (!this.closed) console.error('[history] the folder’s copy of the history could not be read in:', err)
+      })
+      .finally(() => {
+        this.taking = false
+      })
+  }
+
+  /** Whether the repo holds `commit`, the folder's bundles read in first when it doesn't: the role's handover (EA13c). */
+  holdsVersion(commit: string): boolean {
+    if (this.closed) return false
+    try {
+      if (this.driveSync(this.reaches([commit]))) return true
+      if (this.opts.bundles !== undefined) this.driveSync(this.readBundles(this.opts.bundles))
+      return this.driveSync(this.reaches([commit]))
+    } catch {
+      return false
+    }
+  }
+
+  /**
+   * The role taken (EA13c): the branch follows the version the last writer
+   * named. A line this computer made apart from it (two computers that met
+   * for the first time, each keeping its open's version) is kept beside, as
+   * a diverged line from a bundle is.
+   */
+  follow(commit: string): void {
+    if (this.closed) return
+    try {
+      this.driveSync(this.followPlan(commit))
+    } catch (err) {
+      console.error('[history] the versions could not follow the last writer’s:', err)
+    }
+  }
+
+  private *followPlan(commit: string): Generator<GitCall, void, string> {
+    // Not here after the role's wait: the line stays as it is.
+    if (!(yield* this.reaches([commit]))) return
+    const main = (yield { args: ['for-each-ref', '--format=%(objectname)', BRANCH] }).trim()
+    if (main === commit || (main !== '' && (yield* this.holds(main, commit)))) return
+    if (main !== '') yield { args: ['update-ref', `${KEPT}${main}`, main] }
+    yield { args: ['update-ref', BRANCH, commit, main === '' ? NO_COMMIT : main] }
+    this.head = null
+    console.log(`[history] the versions follow the last writer’s${main === '' ? '' : `; this computer’s own kept as ${KEPT}${main}`}`)
   }
 
   /** Write the month's bundle every `ms`, in the background, until close. */
@@ -408,7 +495,7 @@ export class WorkspaceHistory {
     this.upkeepGit.stopAll()
     this.flushSync()
     // After the last commit, while the process waits.
-    if (this.opts.bundles !== undefined && this.opts.writesBundles?.() !== false) {
+    if (this.opts.bundles !== undefined && this.commits()) {
       try {
         this.driveSync(this.writeBundle(this.opts.bundles, join(this.opts.dir, BUILD.close)))
       } catch (err) {
@@ -718,7 +805,10 @@ export class WorkspaceHistory {
     const refs = refLines(
       yield { args: ['for-each-ref', '--format=%(objectname) %(refname)', ...[...before].flatMap(c => ['--no-merged', c])] },
     ).join('\n')
-    if (refs === '' || refs === month?.refs) return
+    if (refs === '' || refs === month?.refs) {
+      yield* this.nameBundled()
+      return
+    }
     const path = join(dir, name)
     // Left by a write that was stopped before it could let it go.
     rmSync(`${build}.lock`, { force: true })
@@ -731,6 +821,14 @@ export class WorkspaceHistory {
     }
     const stamp = stampOf(path)
     if (stamp !== null) bundled.set(name, { refs, stamp, read: true })
+    yield* this.nameBundled()
+  }
+
+  /** The version the folder's bundles hold now, named (EA13c): the branch, which a write leaves in them. */
+  private *nameBundled(): Generator<GitCall, void, string> {
+    if (this.opts.bundled === undefined) return
+    const head = (yield { args: ['for-each-ref', '--format=%(objectname)', BRANCH] }).trim()
+    if (head !== '') this.opts.bundled(head)
   }
 
   /**

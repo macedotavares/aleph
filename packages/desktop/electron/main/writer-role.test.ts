@@ -11,6 +11,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { createGit } from './history/git.js'
+import { HISTORY_REPO } from './history/workspace-history.js'
+import { workspaceKey } from './workspace-index.js'
 import { ROLE_STALE_MS } from './document/role.js'
 import { asWindow } from './ipc/graph-changed.js'
 import { writeFolderText } from './org-sync/test-support.js'
@@ -376,4 +380,62 @@ describe("the folder's copies (EA13c)", () => {
     await until(() => settingsText().includes('"face": "serif"'))
     expect(settingsFromIndex(ctxOf(a).db)).toEqual(settingsFromIndex(ctxOf(b).db))
   }, 60_000)
+})
+
+describe('one History (EA13c)', () => {
+  const GIT = fileURLToPath(new URL('../../node_modules/dugite/git/bin/git', import.meta.url))
+  const repoOf = (name: string) => join(root, `app-${name}`, 'workspaces', workspaceKey(folder), HISTORY_REPO)
+  const git = (name: string, args: string[]) => createGit(GIT, repoOf(name)).runSync(args).trim()
+  const mainOf = (name: string) => git(name, ['rev-parse', 'main'])
+  /** Whether `commit` is on the line of `name`'s History. */
+  const onLine = (name: string, commit: string) => {
+    try {
+      git(name, ['merge-base', '--is-ancestor', commit, 'main'])
+      return true
+    } catch {
+      return false
+    }
+  }
+  async function computerWithHistory(name: string): Promise<WorkspaceSession> {
+    const s = createWorkspaceSession(join(root, `app-${name}`), 'build-1', undefined, undefined, undefined, GIT)
+    s.open({ path: org, dir: folder, status: 'ready' })
+    open.push(s)
+    await sleep(250)
+    return s
+  }
+  const committed = async (s: WorkspaceSession) => {
+    ctxOf(s).history!.commitPending()
+    await ctxOf(s).history!.settled()
+  }
+
+  it('the writer’s versions reach the other at the handover, which continues them on one line; the other commits none', async () => {
+    const a = await computerWithHistory('a')
+    const b = await computerWithHistory('b')
+    typeOn(a, NOTE, 'Version one, on the first')
+    await until(() => a.writesFiles() && !b.writesFiles())
+    await until(() => file().includes('Version one, on the first'))
+    await committed(a)
+
+    // You turn to the other: the first hands its versions over, and the other continues them.
+    typeOn(b, OTHER, 'Version two, on the second')
+    await until(() => b.writesFiles() && !a.writesFiles())
+    const handedOver = mainOf('a')
+    expect(onLine('b', handedOver)).toBe(true)
+    await until(() => file().includes('Version two, on the second'))
+    await committed(b)
+    expect(mainOf('b')).not.toBe(handedOver)
+    expect(onLine('b', handedOver)).toBe(true)
+    // The first, which no longer writes, commits nothing.
+    await committed(a)
+    expect(mainOf('a')).toBe(handedOver)
+
+    // And back: the first holds the second's versions before it writes.
+    typeOn(a, NOTE, 'Version three, on the first')
+    await until(() => a.writesFiles() && !b.writesFiles())
+    expect(onLine('a', mainOf('b'))).toBe(true)
+    await until(() => file().includes('Version three, on the first'))
+    await committed(a)
+    expect(onLine('a', mainOf('b'))).toBe(true)
+    expect(mainOf('a')).not.toBe(mainOf('b'))
+  }, 90_000)
 })

@@ -306,6 +306,7 @@ function isTenure(v: unknown): v is Tenure {
     (t.trash === null || typeof t.trash === 'string') &&
     typeof t.heard === 'object' &&
     t.heard !== null &&
-    (t.copies === undefined || (typeof t.copies === 'object' && t.copies !== null))
+    (t.copies === undefined || (typeof t.copies === 'object' && t.copies !== null)) &&
+    (t.history === undefined || typeof t.history === 'string')
   )
 }

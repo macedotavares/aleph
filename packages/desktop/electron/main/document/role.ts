@@ -35,6 +35,8 @@ export interface Tenure {
   trash: string | null
   /** Each of `.aleph/`'s JSON copies it wrote or took in (EA13c, §9), by its name: its hash. */
   copies?: Record<string, string>
+  /** The version of History its last bundle in the folder holds (EA13c, §10): the next writer holds it before it takes the role. */
+  history?: string
   /** How far its index had taken each device's log, its own included: the day and the end of its last whole record. */
   heard: Record<string, [day: string, end: number]>
 }
@@ -246,6 +248,13 @@ export class WriterRole {
   wroteCopy(name: string, hash: string): void {
     if (!holds(this.mine) || this.mine.writes.copies?.[name] === hash) return
     this.mine.writes.copies = { ...this.mine.writes.copies, [name]: hash }
+    this.write()
+  }
+
+  /** A bundle of History this computer's tenure wrote, or found current: the version it holds, named in its file. */
+  wroteHistory(head: string): void {
+    if (!holds(this.mine) || this.mine.writes.history === head) return
+    this.mine.writes = { ...this.mine.writes, history: head }
     this.write()
   }
 
