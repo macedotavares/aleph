@@ -1128,6 +1128,27 @@ last writer wrote, and the open, when long, shows the loading state of
 the backlog's "The window shows at launch" (34929b34), the files' first
 load and the join each a phase of it.
 
+**Found building A's check, the same evening.** The short path reads only
+what the logs changed past the base, so it needs a load of the files the
+writer saved to give back the writer's index, read in the document's form.
+A probe over 30 random walks found about ten kinds of difference, each in
+a third to half of the walks: a tag with no fields has no `Fields` heading,
+so each load gives it a new one; a row in two places reads its places in
+another order; a select field's options take the load's time; tags sharing
+a name lose a binding or their children's tag; a day whose id predates
+EA13's dated ids loses its rows. The whole comparison absorbs them, and
+without it the new computer's first edit to such a row writes its version
+over the others'. The join's test, run at six seeds (one until then),
+failed at three with the whole comparison too. Bounding the comparison's
+bucket cache took it from 40 s to 20 s at 100,000 blocks, and from 686 to
+527 MB.
+
+**Your answer, the same evening: A, closing the gaps.** Each kind is fixed
+at its source: the files write what the document keeps, or the document
+keeps only what the files hold. A test holds a load of the saved files to
+the writer's index over random walks, and the short path goes on once it
+runs clean. The comparison's own failures go first.
+
 ## What it changes elsewhere
 
 - `CLAUDE.md`: the first rule (the document holds the truth, and the org
