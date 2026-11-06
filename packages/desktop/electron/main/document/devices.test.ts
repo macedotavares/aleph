@@ -8,7 +8,7 @@
 // no row under itself.
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { HOME_BLOCK_ID, LIBRARY_BLOCK_ID, hostTimeZone } from '@aleph/shared'
@@ -608,4 +608,37 @@ describe('another device (EA13b)', () => {
       }
     }, [true, false])
   }, 300_000)
+})
+
+describe("the folder's shared files (EA13c)", () => {
+  it('the computer that writes the files writes the base, naming how far it holds each log; each drops its own logs the base holds after 90 days', async () => {
+    await withDevices(async (a, b) => {
+      const DAY = 24 * 3600 * 1000
+      const bases = () => readdirSync(join(a.doc.folder.folder, '.aleph', 'document'))
+      // Each seeded; only the writer wrote a base.
+      expect(bases()).toHaveLength(1)
+      expect(a.doc.folder.latestBase()?.by).toBe(a.doc.identity.id)
+
+      updateBlock(b.ctx, PERSON, 'Ana Sousa', null)
+      settled(b)
+      a.doc.take()
+      settled(a)
+      // A month on, the writer's next save writes the base again, holding b's log as far as a took it.
+      a.clock.now += 31 * DAY
+      updateBlock(a.ctx, PERSON, 'Ana Sousa Lima', null)
+      settled(a)
+      a.doc.settle()
+      const base = a.doc.folder.latestBase()!
+      expect(base.made).toBe(a.clock.now)
+      expect(base.logs).toEqual({ [a.doc.identity.id]: '2026-12/06', [b.doc.identity.id]: '2026-11/05' })
+      expect(bases()).toEqual([base.version])
+
+      // b, which writes nothing shared, drops its own log once the base has held it 90 days.
+      b.clock.now += 91 * DAY
+      updateBlock(b.ctx, PERSON, 'Ana', null)
+      settled(b)
+      expect(b.doc.folder.logs().map(l => l.day)).toEqual(['2027-02/04'])
+      expect(bases()).toEqual([base.version])
+    }, [true, false])
+  })
 })

@@ -119,8 +119,8 @@ export class WorkspaceDocument {
   private scheduled = false
   /** The seed's plan while it runs, and the next bucket it takes. */
   private seeding: { plan: SeedPlan; next: number; peer: bigint } | null = null
-  /** The base being written, and the next pack. */
-  private basing: { version: string; next: number; day: string } | null = null
+  /** The base being written, the next pack, and each device's last day of log it holds. */
+  private basing: { version: string; next: number; logs: Record<string, string> } | null = null
   private closed = false
   /** When the folder's upkeep last ran, and on which day. */
   private upkept: { at: number; day: string } | null = null
@@ -284,7 +284,7 @@ export class WorkspaceDocument {
     this.store.setMeta('seeded', '1')
     this.store.setMeta('seed', s.peer.toString())
     this.store.setMeta('files', filesSignature(this.db))
-    this.startBase()
+    if (this.writes()) this.startBase()
   }
 
   /** Up to `limit` of what the triggers named, written into the buckets. */
@@ -702,27 +702,45 @@ export class WorkspaceDocument {
 
   // --- the base ----------------------------------------------------------------
 
-  /** The base written again when there is none, it's a month old, or the logs past it pass 10 MB; the logs it holds go after 90 days. */
+  /**
+   * The base written again by the computer that writes the files (§4, §6)
+   * when there is none, it's a month old, or the devices' logs past it pass
+   * 10 MB. On every computer, its own logs the base holds go after 90 days.
+   */
   private keepBase(): void {
     if (this.seeding !== null || this.basing !== null) return
     const base = this.folder.latestBase()
-    const logs = this.folder.logs()
-    const held = base?.logs[this.identity.id] ?? ''
-    const past = logs.filter(l => l.day > held).reduce((s, l) => s + l.size, 0)
-    if (base === null || this.now() - base.made > BASE_EVERY_MS || past > BASE_PAST_BYTES) {
-      this.startBase()
-      return
+    if (this.writes()) {
+      let past = 0
+      for (const device of [this.identity.id, ...this.folder.others()]) {
+        const held = base?.logs[device] ?? ''
+        for (const l of this.folder.logs(device)) if (l.day > held) past += l.size
+      }
+      if (base === null || this.now() - base.made > BASE_EVERY_MS || past > BASE_PAST_BYTES) {
+        this.startBase()
+        return
+      }
     }
+    if (base === null) return
+    const held = base.logs[this.identity.id] ?? ''
     const old = this.folder.logFile(this.now() - LOGS_KEPT_MS, this.opts.zone).day
-    for (const l of logs) if (l.day <= held && l.day < old) this.folder.removeLog(l.path)
+    for (const l of this.folder.logs()) if (l.day <= held && l.day < old) this.folder.removeLog(l.path)
     this.store.forgetOwnTextsBefore(this.now() - LOGS_KEPT_MS)
   }
 
+  /** Whether this computer writes the folder's shared files now (§6). */
+  private writes(): boolean {
+    return this.opts.writes?.() !== false
+  }
+
+  /** The base begun, naming how far it holds each device's log: as far as the index has taken it. */
   private startBase(): void {
     const at = this.now()
     const stamp = new Date(at).toISOString().replace(/[-:]/gu, '').replace(/\.\d+Z$/u, 'Z')
     const version = `${stamp}-${this.identity.id.slice(0, 8)}`
-    this.basing = { version, next: 0, day: this.folder.logFile(at, this.opts.zone).day }
+    const logs = Object.fromEntries(Object.entries(this.heardVersion()).map(([device, [day]]) => [device, day]))
+    logs[this.identity.id] ??= this.folder.logFile(at, this.opts.zone).day
+    this.basing = { version, next: 0, logs }
     this.folder.beginBase(version)
     this.schedule()
   }
@@ -745,7 +763,7 @@ export class WorkspaceDocument {
       packs: Math.ceil(this.store.n / PACK_BUCKETS),
       made: this.now(),
       by: this.identity.id,
-      logs: { [this.identity.id]: b.day },
+      logs: b.logs,
     })
   }
 
