@@ -669,6 +669,120 @@ sync service, and joins them again, keeping each computer's file in turn.
 Before the fix, the first lost the second computer's edit, and the second
 kept the sync's copy.
 
+### EA13c, as built (2026-11-06)
+
+Snapshot, captures and the trash file already waited for the computer that
+writes the files (EA13b). EA13c built the rest of §8 to §10 and the Devices
+group, in six commits (3dc334d9 to 0a9c180a).
+
+**The base** (§4). Every computer wrote a base of its own, and a base named
+only its maker's log, so another device's logs never went. The computer
+that writes the files writes it now, naming how far its index had taken
+each device's log, and each computer drops its own logs a base has held for
+90 days. A base begun by a computer that then gives the role up is dropped,
+for the next writer to write.
+
+**Graph positions and image widths** (§9). The document keeps a graph
+node's place by its node and an image's width by its row. Their files in
+`.aleph/` are its projection: the computer that writes the org files writes
+them and names each version in its `device.json` (`copies`), and an open
+or a write takes a version a computer named as read, its rows arriving by
+that computer's log. A change nobody named is an edit by hand: the writer
+reads it as before, and the others leave it to the writer.
+
+- **Found: a write the org files don't hold reached no log.** A node
+  dragged or an image resized asked for no save, and only a save wrote the
+  log. The log now takes such a write once the writes pause, a second
+  after the last.
+- **Claude's call: a tag's node keeps its name**, `tag:<name>`, as the
+  index and the file key it. A tag renamed leaves its place, as today.
+- **The cost to measure in EA13d**: a node is its own owner, so a Reset
+  layout, or the graph's first layout, touches a bucket a node. That's
+  about 2,000 buckets in showoff, and every one of the 4,096 at a million
+  blocks: 4 to 16 s of the document's work after the gesture, in ticks of a
+  frame.
+
+**The workspace's settings** (§9). A session keeps them in its index, a
+row a setting by its path (migration v23, `workspace_settings`), and
+windows read and write them there (`keepSettingsIn`). `.aleph/settings.json`
+is a third copy beside positions and widths, written and named as they
+are. Settings another computer changed reach every window as they land.
+
+- **Claude's call: a row a setting.** The document keeps each as its own
+  owner, so two settings changed on two computers apart both stand, and
+  one changed on both keeps the later edit. A row a section would have kept
+  one computer's whole section: a site answered on one and read-ahead
+  turned off on the other would lose one.
+- **The Library's view is one of the settings** (EA12c). Its view row in
+  the index is written from the setting, and the document keeps the
+  setting alone. It kept both before, each of which could have merged
+  apart.
+- **An edit made in the file by hand** reaches the index when a window
+  takes focus, on the computer that writes the files, as a sync's change
+  did before. A new workspace starts from the open one's settings as its
+  session holds them, which its file follows a second later.
+
+**One History** (§10). The computer that writes the files commits the
+versions and writes the bundles; the others commit none and read its
+bundles in at each poll. Giving up the role commits what waits and writes
+the bundle at once, naming the version it holds in the tenure (`history`).
+A computer takes the role once it holds that version, so the versions keep
+one line.
+
+- **Found: two computers meeting for the first time** each keep a version
+  at their open, before either sees the other: two lines. The computer
+  taking the role follows the last writer's line, and keeps its own beside
+  it, as a diverged line from a bundle is kept.
+- **What you may notice**: History on a computer you aren't using shows the
+  versions up to the writer's last bundle. Bundles go every half hour, at a
+  handover and at a close. A write on that computer makes it the writer,
+  and it holds every version before it writes one.
+
+**A new computer** (§8). It made a seed of its own, which would have held
+a second entry of every row in every list once merged. It now takes the
+base's buckets as they stand, imports every device's logs, its own
+included (a document lost from app data), and writes the document into the
+index the org files loaded.
+
+- **Claude's call: the document written in whole**, where the plan named
+  only what the logs hold past the version the files project. The whole
+  write also covers a base newer than the files and the blocks a load
+  makes with a new id each time. Its cost: every bucket read once beside
+  the index's load, 10 to 16.5 s at a million blocks by EA7's measure,
+  once per computer. EA13d measures it.
+- **Found on the way**: writing the document into the index whole now names
+  every block the index holds, so one the document keeps no record of goes
+  (a load gives a tag's `Fields` a new id each time; a rebuild on a
+  computer that doesn't write the files met it too). An empty list of a
+  block gone no longer waits for its parent.
+- **The case left**: a writer that crashed between writing the files and
+  its log leaves files that hold an edit no log does. A new computer
+  takes the document's version until the writer's next open reads its
+  index into the document.
+
+**The Devices group** in Settings › Workspace (question 7). Each device
+is a row, read-only, this computer first: its name, then "This Mac" (the
+platform's word) for this one, "Open now" or when another was last heard
+from, "Not heard from since 4 Nov" after a day's silence, and "Writes the
+files" on the one that does. A closed computer's file says nothing of when
+it ran, so its file's time does. The rows are read again every 30 seconds,
+each computer's beat, and their text changes in place, with no motion.
+
+For EA13d:
+
+- **Showoff's document is seeded again.** A document seeded before EA13c
+  holds no positions, widths or settings, and no read brings them in.
+- **A table the document gains after a release** needs every document read
+  again, raised as `LOAD_VERSION` is. Not built: no document outside this
+  Mac exists yet.
+
+Tests: `devices.test.ts` (the base, a computer new to the workspace, and
+the walks with a node placed, an image resized and a setting changed),
+`writer-role.test.ts` (positions, settings and one History over two
+sessions; the copies' case fails without the naming),
+`workspace-leaves.test.ts`, `role.test.ts`'s device list and
+`device-line.test.ts`.
+
 ## Tests
 
 - **`document.test.ts`**: after each write of a random walk through the

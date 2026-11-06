@@ -165,7 +165,12 @@ SQLite is a derived index, one per workspace, kept between launches: it must alw
 what a load of the org files would build. Anything the user makes must reach the files.
 Graph positions and image widths, which a load can't rebuild, live in the index with a
 copy of each in the folder's hidden `.aleph/`, reconciled at every open, beside the
-workspace's settings (V2, `docs/plans/v2-self-contained-workspace.md`). The trash keeps
+workspace's settings (V2, `docs/plans/v2-self-contained-workspace.md`), which a session
+keeps in its index too, a row a setting (`workspace_settings`, `keepSettingsIn`, EA13c).
+The document between your devices keeps all three, and the computer that writes the
+files writes their copies, naming each version in its `device.json`: an open or a write
+takes a named version as read, and a change nobody named as an edit by hand
+(`workspace-files.ts`, `CopyRules`). The trash keeps
 its blocks' rows in the index across opens, and as Org in `.aleph/trash.org`, each entry
 written as the org file writes the block where it stood, with `:TRASHED:` and the places
 it held; a rebuild loads it with the org file, and a session writes it before the org
@@ -180,14 +185,19 @@ A view the user configures (a search node's query, a sort, filter or group, a tr
 is something they make: it is a block in the file. Transient view state (collapse,
 scroll, window) stays out of it. The Library's view is the exception (EA12c): the files
 hold its pages in the order they were made, whatever it shows, and its view lives in
-`.aleph/settings.json` (its `library` section, in the drawer's words), which every open
-brings into the index (`applyLibraryView`); a load gives it Created, newest first.
+the settings (its `library` section, in the drawer's words), which every open and every
+take of another device's settings bring into its view row (`applyLibraryView`); a load
+gives it Created, newest first.
 
 Version history is git, kept out of sight: one repo per workspace in app data
 (`workspaces/<key>/history.git`), each version a tree of the folder's org files, a commit
 hashing the files that changed since HEAD alone, and every version carried in the folder
 in `.aleph/history/`, a git bundle a month holding what the months before it lack (EA12d),
 from which an open with no repo rebuilds it, reading them in order (V2).
+With other computers in the folder there is one History (EA13c): the computer that writes
+the files commits the versions and writes the bundles, naming the version its last bundle
+holds; the others commit none and read its bundles in, and a computer takes the role once
+it holds that version.
 What Aleph last wrote to each file has a copy beside the index (`workspaces/<key>/written/`,
 `LastWritten`), the base a file changed outside Aleph is read against. Never
 put a `.git`, a lock file or a live database in the workspace folder, which syncs
@@ -297,9 +307,14 @@ The write path is (`docs/plans/org-sync-refactor.md`):
   computer's part in its `device.json`). Another saves into its log alone,
   holds back the files its render reads otherwise (`org_files_ahead`), and
   takes a file a writer named as written. Anything that writes the folder's
-  shared files asks `role.writing` first. `devices.test.ts` holds two devices
-  alike after each crossing of a walk, and `writer-role.test.ts` holds the role
-  with two sessions, cut off from each other too.
+  shared files asks `role.writing` first: the base, History's versions and
+  bundles, and the `.aleph/` copies too (EA13c). A computer new to a workspace
+  another has seeded joins its document from the base and the logs and writes
+  it into the index whole, never seeding its own (`WorkspaceDocument.join`).
+  A write the org files don't hold reaches the log once the writes pause.
+  `devices.test.ts` holds two devices alike after each crossing of a walk, and
+  a third joining late, and `writer-role.test.ts` holds the role with two
+  sessions, cut off from each other too.
   At launch (`docs/plans/p1-index-outlives-launch.md`), a folder whose every file has its
   recorded size and time opens the kept index with no load and no file read (a file whose
   size or time moved is read, and is no change while its blob is the recorded one); one
