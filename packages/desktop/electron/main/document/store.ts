@@ -23,6 +23,7 @@
 import Database from 'better-sqlite3'
 import type { Database as Db } from 'better-sqlite3'
 import { DOCUMENT_BUCKETS } from '@aleph/shared'
+import { statement } from '../db/statements.js'
 import { loro, type Loro } from './loro.js'
 
 export const DOCUMENT_DB = 'document.db'
@@ -101,9 +102,9 @@ export class BucketStore {
 
   /** A bucket as the store holds it, loaded apart from the cache: the caller lets it go. */
   load(b: number): Loro.LoroDoc {
-    const snapshot = this.db.prepare('SELECT snapshot FROM buckets WHERE bucket = ?').pluck().get(b) as Buffer | undefined
+    const snapshot = statement(this.db, 'SELECT snapshot FROM buckets WHERE bucket = ?', { pluck: true }).get(b) as Buffer | undefined
     const doc = snapshot === undefined ? new loro.LoroDoc() : loro.LoroDoc.fromSnapshot(snapshot)
-    const updates = this.db.prepare('SELECT bytes FROM updates WHERE bucket = ? ORDER BY seq').pluck().all(b) as Buffer[]
+    const updates = statement(this.db, 'SELECT bytes FROM updates WHERE bucket = ? ORDER BY seq', { pluck: true }).all(b) as Buffer[]
     if (updates.length > 0) doc.importBatch(updates)
     this.loads++
     return doc
@@ -111,9 +112,9 @@ export class BucketStore {
 
   /** A bucket's update this device made: kept past its snapshot, and in the outbox for the log. */
   keep(b: number, update: Uint8Array): void {
-    const seq = (this.db.prepare('SELECT ifnull(max(seq), 0) + 1 FROM updates WHERE bucket = ?').pluck().get(b) as number)
-    this.db.prepare('INSERT INTO updates (bucket, seq, bytes) VALUES (?, ?, ?)').run(b, seq, update)
-    this.db.prepare('INSERT INTO outbox (bucket, bytes) VALUES (?, ?)').run(b, update)
+    const seq = (statement(this.db, 'SELECT ifnull(max(seq), 0) + 1 FROM updates WHERE bucket = ?', { pluck: true }).get(b) as number)
+    statement(this.db, 'INSERT INTO updates (bucket, seq, bytes) VALUES (?, ?, ?)').run(b, seq, update)
+    statement(this.db, 'INSERT INTO outbox (bucket, bytes) VALUES (?, ?)').run(b, update)
     const held = this.cache.get(b)
     if (held !== undefined && seq >= FOLD_HELD_AT) this.fold(b, held)
   }
@@ -124,21 +125,20 @@ export class BucketStore {
    * holds them.
    */
   keepTaken(b: number, updates: readonly Uint8Array[]): void {
-    let seq = this.db.prepare('SELECT ifnull(max(seq), 0) FROM updates WHERE bucket = ?').pluck().get(b) as number
-    for (const update of updates) this.db.prepare('INSERT INTO updates (bucket, seq, bytes) VALUES (?, ?, ?)').run(b, ++seq, update)
+    let seq = statement(this.db, 'SELECT ifnull(max(seq), 0) FROM updates WHERE bucket = ?', { pluck: true }).get(b) as number
+    for (const update of updates) statement(this.db, 'INSERT INTO updates (bucket, seq, bytes) VALUES (?, ?, ?)').run(b, ++seq, update)
     const held = this.cache.get(b)
     if (held !== undefined && seq >= FOLD_HELD_AT) this.fold(b, held)
   }
 
   /** How far this device read another's log of a day: its size and time then, the end of its last whole record, and whether it was folded. */
   heard(device: string, day: string): Heard | undefined {
-    return this.db.prepare('SELECT size, mtime, offset, folded FROM heard WHERE device = ? AND day = ?').get(device, day) as Heard | undefined
+    return statement(this.db, 'SELECT size, mtime, offset, folded FROM heard WHERE device = ? AND day = ?').get(device, day) as Heard | undefined
   }
 
   /** Each device's last day of log this device read, and how far. */
   lastHeard(): Map<string, { day: string; offset: number }> {
-    const rows = this.db
-      .prepare('SELECT device, day, offset FROM heard h WHERE day = (SELECT max(day) FROM heard WHERE device = h.device)')
+    const rows = statement(this.db, 'SELECT device, day, offset FROM heard h WHERE day = (SELECT max(day) FROM heard WHERE device = h.device)')
       .all() as Array<{ device: string; day: string; offset: number }>
     return new Map(rows.map(r => [r.device, { day: r.day, offset: r.offset }]))
   }
@@ -147,12 +147,11 @@ export class BucketStore {
   heardTo(device: string, day: string, end: number): boolean {
     const h = this.heard(device, day)
     if (h !== undefined && (h.folded === 1 || h.offset >= end)) return true
-    return this.db.prepare('SELECT 1 FROM heard WHERE device = ? AND day > ?').pluck().get(device, day) !== undefined
+    return statement(this.db, 'SELECT 1 FROM heard WHERE device = ? AND day > ?', { pluck: true }).get(device, day) !== undefined
   }
 
   setHeard(device: string, day: string, h: Heard): void {
-    this.db
-      .prepare('INSERT OR REPLACE INTO heard (device, day, size, mtime, offset, folded) VALUES (?, ?, ?, ?, ?, ?)')
+    statement(this.db, 'INSERT OR REPLACE INTO heard (device, day, size, mtime, offset, folded) VALUES (?, ?, ?, ?, ?, ?)')
       .run(device, day, h.size, h.mtime, h.offset, h.folded)
   }
 
@@ -160,8 +159,8 @@ export class BucketStore {
   private fold(b: number, doc: Loro.LoroDoc): void {
     const snapshot = doc.export({ mode: 'snapshot' })
     this.transaction(() => {
-      this.db.prepare('INSERT OR REPLACE INTO buckets (bucket, snapshot) VALUES (?, ?)').run(b, snapshot)
-      this.db.prepare('DELETE FROM updates WHERE bucket = ?').run(b)
+      statement(this.db, 'INSERT OR REPLACE INTO buckets (bucket, snapshot) VALUES (?, ?)').run(b, snapshot)
+      statement(this.db, 'DELETE FROM updates WHERE bucket = ?').run(b)
     })
   }
 
@@ -181,7 +180,7 @@ export class BucketStore {
 
   /** A bucket leaving the cache, its updates folded into its snapshot when they're many. */
   private evict(b: number, doc: Loro.LoroDoc): void {
-    const count = this.db.prepare('SELECT count(*) FROM updates WHERE bucket = ?').pluck().get(b) as number
+    const count = statement(this.db, 'SELECT count(*) FROM updates WHERE bucket = ?', { pluck: true }).get(b) as number
     if (count >= FOLD_AT) this.fold(b, doc)
     doc.free()
   }
@@ -194,9 +193,9 @@ export class BucketStore {
 
   /** A bucket's whole state, as a snapshot: the stored one when nothing is past it. */
   snapshot(b: number): Uint8Array | null {
-    const updates = this.db.prepare('SELECT count(*) FROM updates WHERE bucket = ?').pluck().get(b) as number
+    const updates = statement(this.db, 'SELECT count(*) FROM updates WHERE bucket = ?', { pluck: true }).get(b) as number
     if (updates === 0) {
-      const stored = this.db.prepare('SELECT snapshot FROM buckets WHERE bucket = ?').pluck().get(b) as Buffer | undefined
+      const stored = statement(this.db, 'SELECT snapshot FROM buckets WHERE bucket = ?', { pluck: true }).get(b) as Buffer | undefined
       return stored === undefined ? null : new Uint8Array(stored)
     }
     const cached = this.cache.get(b)
@@ -214,8 +213,8 @@ export class BucketStore {
       cached.free()
       this.cache.delete(b)
     }
-    this.db.prepare('INSERT OR REPLACE INTO buckets (bucket, snapshot) VALUES (?, ?)').run(b, snapshot)
-    this.db.prepare('DELETE FROM updates WHERE bucket = ?').run(b)
+    statement(this.db, 'INSERT OR REPLACE INTO buckets (bucket, snapshot) VALUES (?, ?)').run(b, snapshot)
+    statement(this.db, 'DELETE FROM updates WHERE bucket = ?').run(b)
   }
 
   /** A bucket emptied: a seed that writes nothing in it. */
@@ -225,52 +224,52 @@ export class BucketStore {
       cached.free()
       this.cache.delete(b)
     }
-    this.db.prepare('DELETE FROM buckets WHERE bucket = ?').run(b)
-    this.db.prepare('DELETE FROM updates WHERE bucket = ?').run(b)
+    statement(this.db, 'DELETE FROM buckets WHERE bucket = ?').run(b)
+    statement(this.db, 'DELETE FROM updates WHERE bucket = ?').run(b)
   }
 
   /** Whether updates wait in the outbox for the log. */
   owesLog(): boolean {
-    return this.db.prepare('SELECT 1 FROM outbox LIMIT 1').get() !== undefined
+    return statement(this.db, 'SELECT 1 FROM outbox LIMIT 1').get() !== undefined
   }
 
   /** The updates waiting for the log, in order, and forget them. */
   takeOutbox(): Array<[bucket: number, update: Uint8Array]> {
     return this.transaction(() => {
-      const rows = this.db.prepare('SELECT bucket, bytes FROM outbox ORDER BY seq').raw().all() as Array<[number, Buffer]>
-      if (rows.length > 0) this.db.prepare('DELETE FROM outbox').run()
+      const rows = statement(this.db, 'SELECT bucket, bytes FROM outbox ORDER BY seq', { raw: true }).all() as Array<[number, Buffer]>
+      if (rows.length > 0) statement(this.db, 'DELETE FROM outbox').run()
       return rows.map(([b, bytes]) => [b, new Uint8Array(bytes)] as [number, Uint8Array])
     })
   }
 
   /** What the document holds for `id`, as last written; undefined for a block it holds no record of. */
   projection(id: string): Projection | undefined {
-    return this.db.prepare('SELECT hash, names FROM projected WHERE id = ?').get(id) as Projection | undefined
+    return statement(this.db, 'SELECT hash, names FROM projected WHERE id = ?').get(id) as Projection | undefined
   }
 
   /** A record's projection, as just written; null for a record taken away. */
   project(id: string, p: Projection | null): void {
-    if (p === null) this.db.prepare('DELETE FROM projected WHERE id = ?').run(id)
-    else this.db.prepare('INSERT OR REPLACE INTO projected (id, hash, names) VALUES (?, ?, ?)').run(id, p.hash, p.names)
+    if (p === null) statement(this.db, 'DELETE FROM projected WHERE id = ?').run(id)
+    else statement(this.db, 'INSERT OR REPLACE INTO projected (id, hash, names) VALUES (?, ?, ?)').run(id, p.hash, p.names)
   }
 
   /** This device's last edit of `id`'s text, while no other device is known to have seen it. */
   ownText(id: string): OwnText | undefined {
-    return this.db.prepare('SELECT peer, counter, at FROM texts WHERE id = ?').get(id) as OwnText | undefined
+    return statement(this.db, 'SELECT peer, counter, at FROM texts WHERE id = ?').get(id) as OwnText | undefined
   }
 
   setOwnText(id: string, t: OwnText): void {
-    this.db.prepare('INSERT OR REPLACE INTO texts (id, peer, counter, at) VALUES (?, ?, ?, ?)').run(id, t.peer, t.counter, t.at)
+    statement(this.db, 'INSERT OR REPLACE INTO texts (id, peer, counter, at) VALUES (?, ?, ?, ?)').run(id, t.peer, t.counter, t.at)
   }
 
   /** `id`'s last edit seen by another device, or kept as a copy: nothing to tell any more. */
   forgetOwnText(id: string): void {
-    this.db.prepare('DELETE FROM texts WHERE id = ?').run(id)
+    statement(this.db, 'DELETE FROM texts WHERE id = ?').run(id)
   }
 
   /** The edits older than `at`: every device has long heard them, or never will before the base holds them. */
   forgetOwnTextsBefore(at: number): void {
-    this.db.prepare('DELETE FROM texts WHERE at < ?').run(at)
+    statement(this.db, 'DELETE FROM texts WHERE at < ?').run(at)
   }
 
   /** Every bucket, update and projection gone: a seed writes them again. */
@@ -278,25 +277,24 @@ export class BucketStore {
     for (const doc of this.cache.values()) doc.free()
     this.cache.clear()
     this.transaction(() => {
-      for (const table of ['buckets', 'updates', 'projected', 'heard', 'texts']) this.db.prepare(`DELETE FROM ${table}`).run()
+      for (const table of ['buckets', 'updates', 'projected', 'heard', 'texts']) statement(this.db, `DELETE FROM ${table}`).run()
     })
   }
 
   /** The buckets that hold anything, in order: all, or those from `from` up to `to`. */
   stored(from = 0, to = this.n): number[] {
-    return this.db
-      .prepare('SELECT bucket FROM buckets WHERE bucket >= @from AND bucket < @to UNION SELECT bucket FROM updates WHERE bucket >= @from AND bucket < @to ORDER BY 1')
+    return statement(this.db, 'SELECT bucket FROM buckets WHERE bucket >= @from AND bucket < @to UNION SELECT bucket FROM updates WHERE bucket >= @from AND bucket < @to ORDER BY 1')
       .pluck()
       .all({ from, to }) as number[]
   }
 
   meta(key: string): string | null {
-    return (this.db.prepare('SELECT value FROM meta WHERE key = ?').pluck().get(key) as string | undefined) ?? null
+    return (statement(this.db, 'SELECT value FROM meta WHERE key = ?', { pluck: true }).get(key) as string | undefined) ?? null
   }
 
   setMeta(key: string, value: string | null): void {
-    if (value === null) this.db.prepare('DELETE FROM meta WHERE key = ?').run(key)
-    else this.db.prepare('INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)').run(key, value)
+    if (value === null) statement(this.db, 'DELETE FROM meta WHERE key = ?').run(key)
+    else statement(this.db, 'INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)').run(key, value)
   }
 
   get cached(): number {

@@ -487,10 +487,10 @@ export class Applier {
     const where = table.where === undefined ? '' : ` AND ${table.where}`
     // A binding names its tag by name.
     const by = table.table === 'tag_properties' ? (owner.startsWith('name:') ? owner.slice(5) : (contentOf(owner)?.content ?? null)) : owner
-    if (table.owner === null) db.prepare(`DELETE FROM ${table.table} WHERE 1${where}`).run()
-    else if (by !== null) db.prepare(`DELETE FROM ${table.table} WHERE ${table.owner} = ?${where}`).run(by)
+    if (table.owner === null) statement(db, `DELETE FROM ${table.table} WHERE 1${where}`).run()
+    else if (by !== null) statement(db, `DELETE FROM ${table.table} WHERE ${table.owner} = ?${where}`).run(by)
     if (by === null) return
-    const columns = new Set(db.prepare(`SELECT name FROM pragma_table_info(?, 'main')`).pluck().all(table.table) as string[])
+    const columns = new Set(statement(db, `SELECT name FROM pragma_table_info(?, 'main')`, { pluck: true }).all(table.table) as string[])
     for (const row of rows) {
       const out: Record<string, string | number | null> = {}
       if (table.owner === null) {
@@ -514,7 +514,7 @@ export class Applier {
       }
       for (const c of NOT_KEPT) if (columns.has(c) && c !== 'root_id') out[c] = now
       const cols = Object.keys(out).filter(c => columns.has(c))
-      db.prepare(`INSERT OR REPLACE INTO ${table.table} (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`).run(...cols.map(c => out[c]))
+      statement(db, `INSERT OR REPLACE INTO ${table.table} (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`).run(...cols.map(c => out[c]))
     }
   }
 
