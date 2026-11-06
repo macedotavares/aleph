@@ -15,6 +15,8 @@ import { ROLE_STALE_MS } from './document/role.js'
 import { asWindow } from './ipc/graph-changed.js'
 import { writeFolderText } from './org-sync/test-support.js'
 import { updateBlock } from './services/blocks.js'
+import { saveGraphPositions } from './services/graph.js'
+import { hashText } from './org-file-state.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
@@ -306,4 +308,49 @@ describe('two computers cut off from each other', () => {
       expect(both(homeIn(0)) && both(homeIn(1))).toBe(true)
     }, 90_000)
   }
+})
+
+describe("the folder's copies (EA13c)", () => {
+  const positions = () => join(folder, '.aleph', 'graph-positions.json')
+  const copyText = () => (existsSync(positions()) ? readFileSync(positions(), 'utf8') : '')
+  const placeOf = (s: WorkspaceSession, id: string) =>
+    ctxOf(s).db.prepare('SELECT x, y FROM graph_node_positions WHERE node_id = ?').get(id) as { x: number; y: number } | undefined
+  /** A node placed on `s` with no gesture, as the window's call would ask for its save. */
+  const place = (s: WorkspaceSession, id: string, x: number, y: number) => {
+    saveGraphPositions(ctxOf(s), [{ nodeId: id, x, y }])
+    ctxOf(s).requestOrgSync()
+  }
+  /** What the computer that writes the files named of the copy. */
+  const namedCopies = () =>
+    readdirSync(join(folder, '.aleph', 'devices')).map(d => {
+      try {
+        return (JSON.parse(readFileSync(join(folder, '.aleph', 'devices', d, 'device.json'), 'utf8')) as { writes?: { copies?: Record<string, string> } }).writes?.copies?.['graph-positions.json']
+      } catch {
+        return undefined
+      }
+    })
+
+  it('a node placed on the other computer reaches the writer, which alone writes the copy, and a reopen keeps the other’s own place', async () => {
+    const [a, b] = await two()
+    place(b, NOTE, 10, 20)
+    await until(() => placeOf(a, NOTE)?.x === 10)
+    await until(() => copyText().includes(`"${NOTE}": [10, 20]`))
+    await until(() => namedCopies().includes(hashText(copyText())))
+    expect(placeOf(b, NOTE)).toEqual({ x: 10, y: 20 })
+
+    // Placed again on the other; the writer closes before taking it, and
+    // then the other: the copy holds the writer's version, which it named.
+    place(b, NOTE, 30, 40)
+    for (const s of [a, b]) {
+      open.splice(open.indexOf(s), 1)
+      s.close()
+    }
+    expect(copyText()).toContain(`"${NOTE}": [10, 20]`)
+    // The other opens alone: the writer's version is no edit of yours, and its own place stands.
+    const again = await computer('b')
+    expect(placeOf(again, NOTE)).toEqual({ x: 30, y: 40 })
+    await until(() => again.writesFiles())
+    await until(() => copyText().includes(`"${NOTE}": [30, 40]`))
+    expect(placeOf(again, NOTE)).toEqual({ x: 30, y: 40 })
+  }, 60_000)
 })

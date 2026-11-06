@@ -23,7 +23,7 @@ import type { Database } from 'better-sqlite3'
 import { bucketOf, type DocumentEntry } from '@aleph/shared'
 import { updateBlock } from '../services/blocks.js'
 import { copyNote, keepTextCopy } from '../services/text-copy.js'
-import { SETTINGS } from './reader.js'
+import { SETTINGS, SETTINGS_BY_TABLE, ownerOf } from './reader.js'
 import { Applier, DocumentSide, noNames, type Applied, type DocumentNames } from './applier.js'
 import { deviceIdentity, newPeer, type DeviceIdentity } from './device.js'
 import { DocumentFolder, PACK_BUCKETS, type DocumentRecord, type LogFile } from './folder.js'
@@ -220,7 +220,7 @@ export class WorkspaceDocument {
           else {
             let owners = names.settings.get(root)
             if (owners === undefined) names.settings.set(root, (owners = new Set()))
-            owners.add(key.split('/')[0]!)
+            owners.add(ownerOf(SETTINGS_BY_TABLE.get(root)!, key))
           }
         }
         map.free()
@@ -239,6 +239,11 @@ export class WorkspaceDocument {
   readWhole(): void {
     this.triggers.everything()
     this.schedule()
+  }
+
+  /** Whether writes wait for the document, or its log: a save, or the log alone, takes them. */
+  pending(): boolean {
+    return !this.closed && (this.triggers.pending() || this.queue.size > 0 || this.store.owesLog())
   }
 
   /** A call's writes were drained: the document follows once the window has its answer. */
@@ -834,7 +839,7 @@ function nameChanges(doc: Loro.LoroDoc, before: Loro.OpId[], after: Loro.OpId[],
       else if (SETTINGS_TABLES.has(root)) {
         let owners = into.settings.get(root)
         if (owners === undefined) into.settings.set(root, (owners = new Set()))
-        owners.add(key.split('/')[0]!)
+        owners.add(ownerOf(SETTINGS_BY_TABLE.get(root)!, key))
       }
     }
   }

@@ -33,6 +33,8 @@ export interface Tenure {
   files: Record<string, string | null>
   /** The trash file's hash as it last wrote or took it in; null for none. */
   trash: string | null
+  /** Each of `.aleph/`'s JSON copies it wrote or took in (EA13c, §9), by its name: its hash. */
+  copies?: Record<string, string>
   /** How far its index had taken each device's log, its own included: the day and the end of its last whole record. */
   heard: Record<string, [day: string, end: number]>
 }
@@ -172,6 +174,12 @@ export class WriterRole {
     return false
   }
 
+  /** Whether a writer named the copy `name` (`graph-positions.json`, …) with `hash`. */
+  namedCopy(name: string, hash: string): boolean {
+    for (const s of [this.mine, ...this.others.values()]) if (s.writes?.copies?.[name] === hash) return true
+    return false
+  }
+
   /** Whether a writer named the trash file with `hash`. */
   namedTrash(hash: string | null): boolean {
     if (this.mine.writes !== null && this.mine.writes.trash === hash) return true
@@ -234,6 +242,13 @@ export class WriterRole {
     this.write()
   }
 
+  /** A copy in `.aleph/` this computer's tenure wrote or took in: named in its file. */
+  wroteCopy(name: string, hash: string): void {
+    if (!holds(this.mine) || this.mine.writes.copies?.[name] === hash) return
+    this.mine.writes.copies = { ...this.mine.writes.copies, [name]: hash }
+    this.write()
+  }
+
   /** The step the files call for, and a beat when one is due. */
   tick(): void {
     if (this.closed) return
@@ -266,7 +281,7 @@ export class WriterRole {
         this.waitingSince ??= now
         if (from !== null && !this.hooks.ready(from) && now - this.waitingSince < ROLE_WAIT_MS) break
         this.waitingSince = null
-        this.mine.writes = { since: now, yielded: null, files: {}, trash: null, heard: this.hooks.heard() }
+        this.mine.writes = { since: now, yielded: null, files: {}, trash: null, copies: {}, heard: this.hooks.heard() }
         // Written before the files it holds back: a writer elsewhere that slept reads it first.
         this.flushFile()
         this.hooks.took(from)

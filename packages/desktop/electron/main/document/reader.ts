@@ -75,7 +75,20 @@ export const SETTINGS: readonly SettingsTable[] = [
   // The trash's own entries; a row held under one is settled from it (EA4).
   { table: 'trash', key: ['block_id'], owner: 'block_id', where: 'root_id IS NULL' },
   { table: 'org_preamble', key: ['id'], owner: null },
+  // The folder's `.aleph/` copies (EA13c, §9): a graph node's place, by its
+  // node (a block's id, or `tag:<name>`), and an image's width, by its row.
+  { table: 'graph_node_positions', key: ['node_id'], owner: 'node_id' },
+  { table: 'asset_widths', key: ['block_id', 'path'], owner: 'block_id' },
 ]
+
+/** The tables by name. */
+export const SETTINGS_BY_TABLE: ReadonlyMap<string, SettingsTable> = new Map(SETTINGS.map(t => [t.table, t]))
+
+/** The owner of a settings row kept under `key`: the whole key where it is the owner alone (a tag's graph node may hold a slash). */
+export function ownerOf(table: SettingsTable, key: string): string {
+  const slash = key.indexOf('/')
+  return table.key.length === 1 || table.owner === null || slash < 0 ? key : key.slice(0, slash)
+}
 
 /** The columns no settings row keeps: its own times, and what the trash settles. */
 export const NOT_KEPT = new Set(['created_at', 'updated_at', 'root_id'])

@@ -43,7 +43,7 @@ import {
   walkOps,
 } from '../../../test-support/writer-workspace.js'
 import { WorkspaceDocument } from './document.js'
-import { differences, documentState, indexState } from './test-support.js'
+import { differences, documentState, indexState, layoutOps } from './test-support.js'
 
 interface Device {
   ctx: Ctx
@@ -545,7 +545,9 @@ const APART = 5
 describe('another device (EA13b)', () => {
   it.each(Array.from({ length: SEEDS }, (_, i) => i))("takes another device's writes from its log (seed %i)", async seed => {
     await withDevices(async (a, b) => {
-      const { ops, at, pick } = walkOps(a.ctx, seeded(0xde5 + seed), { calendar: false })
+      const walk = walkOps(a.ctx, seeded(0xde5 + seed), { calendar: false })
+      const { at, pick } = walk
+      const ops = [...walk.ops, ...layoutOps(a.ctx, walk)]
       for (at.n = 0; at.n < STEPS; at.n++) {
         if (at.n % 50 === 0) await new Promise(resolve => setImmediate(resolve))
         try {
@@ -569,6 +571,7 @@ describe('another device (EA13b)', () => {
   it.each(Array.from({ length: SEEDS }, (_, i) => i))("write apart and take each other's, and read the same (seed %i)", async seed => {
     await withDevices(async (a, b) => {
       const walks = [walkOps(a.ctx, seeded(0xa5a + seed), { calendar: false }), walkOps(b.ctx, seeded(0xb5b + seed), { calendar: false })]
+      for (const [i, d] of [a, b].entries()) walks[i]!.ops.push(...layoutOps(d.ctx, walks[i]!))
       const crossings = seeded(0xc55 + seed)
       const both = [a, b]
       for (let round = 0; round * APART < STEPS; round++) {

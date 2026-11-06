@@ -229,6 +229,11 @@ export class BucketStore {
     this.db.prepare('DELETE FROM updates WHERE bucket = ?').run(b)
   }
 
+  /** Whether updates wait in the outbox for the log. */
+  owesLog(): boolean {
+    return this.db.prepare('SELECT 1 FROM outbox LIMIT 1').get() !== undefined
+  }
+
   /** The updates waiting for the log, in order, and forget them. */
   takeOutbox(): Array<[bucket: number, update: Uint8Array]> {
     return this.transaction(() => {

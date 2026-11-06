@@ -130,6 +130,8 @@ const WATCHED: readonly Watch[] = [
     ],
   },
   { table: 'org_preamble', names: () => [{ kind: 's:org_preamble', id: "''" }] },
+  { table: 'graph_node_positions', names: r => [{ kind: 's:graph_node_positions', id: `${r}.node_id` }] },
+  { table: 'asset_widths', names: r => [{ kind: 's:asset_widths', id: `${r}.block_id` }] },
 ]
 
 /** Every column of `table` but its own times. */

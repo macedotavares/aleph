@@ -22,7 +22,7 @@ import { PERSON, SCENARIOS, SOURCE, TASK, seeded, walkOps } from '../../../test-
 import { WorkspaceDocument } from './document.js'
 import { DocumentFolder } from './folder.js'
 import { loro, wasmBytes } from './loro.js'
-import { addBucket, differences, documentState, indexState, type State } from './test-support.js'
+import { addBucket, differences, documentState, indexState, layoutOps, type State } from './test-support.js'
 
 interface Session {
   ctx: Ctx
@@ -113,7 +113,9 @@ describe('the document (EA13a)', () => {
   // `kept-index.test.ts`'s, and the writer's cases below hold the seed.
   it.each(Array.from({ length: SEEDS }, (_, i) => i))('after each write of a random walk, holds what the index holds (seed %i)', async seed => {
     await withDocument(async ({ ctx, doc }) => {
-      const { ops, at, pick } = walkOps(ctx, seeded(0xd0c + seed))
+      const walk = walkOps(ctx, seeded(0xd0c + seed))
+      const { at, pick } = walk
+      const ops = [...walk.ops, ...layoutOps(ctx, walk)]
       for (at.n = 0; at.n < STEPS; at.n++) {
         if (at.n % 50 === 0) await new Promise(resolve => setImmediate(resolve))
         try {

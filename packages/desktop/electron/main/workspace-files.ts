@@ -30,6 +30,14 @@
 // them readable is another file's, and unreadable.
 // The open reads them as it reads the org file, synchronously, so a file
 // iCloud evicted downloads as it is read.
+//
+// With other computers in the folder (EA13c, docs/plans/ea13-devices-in-sync.md,
+// §9), the document holds positions and widths, and the files are its
+// projection, written by the computer that writes the org files alone. A
+// file changed to a version a computer named (`CopyRules`) is recorded as
+// read, its rows arriving by that computer's log; a change nobody named is
+// an edit made by hand, which the writer reads as above and any other
+// computer leaves to it.
 
 import type { Database } from 'better-sqlite3'
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
@@ -68,6 +76,24 @@ export type Found<R> =
   | { kind: 'missing' }
   | { kind: 'unreadable'; error: unknown }
   | { kind: 'read'; text: string; sha256: string; rows: R[] }
+
+/** How a file changed since this computer last wrote or read it is taken when other computers share the folder (EA13c). */
+export interface CopyRules {
+  /** Whether a computer that writes the files named the copy `name` with `sha256`: its write, recorded as read. */
+  named(name: string, sha256: string): boolean
+  /** Another computer writes the files now: a change nobody named is left to it, and nothing is written. */
+  leave: boolean
+}
+
+/** A changed file a computer named, or one left to the computer that writes the files: the index's rows stand. */
+type Held = { kind: 'held'; sha256: string; named: boolean }
+
+/** `found` as `rules` take it: held where a computer named it, or another computer writes the files. */
+function heldBy<R>(name: string, found: Found<R>, last: FileRecord | null, rules: CopyRules | undefined): Found<R> | Held {
+  if (rules === undefined || found.kind !== 'read' || found.sha256 === last?.sha256) return found
+  if (rules.named(name, found.sha256)) return { kind: 'held', sha256: found.sha256, named: true }
+  return rules.leave ? { kind: 'held', sha256: found.sha256, named: false } : found
+}
 
 /** One of the three files, and the index's table it copies. */
 export interface Copy<R> {
@@ -270,7 +296,7 @@ export function forgetFile(db: Database, name: string): void {
  * this Mac last wrote or read it, or was never recorded; then the file's. A
  * missing or unreadable file leaves the index's.
  */
-function reconciled<R>(index: readonly R[], last: FileRecord | null, found: Found<R>): R[] {
+function reconciled<R>(index: readonly R[], last: FileRecord | null, found: Found<R> | Held): R[] {
   if (found.kind !== 'read' || found.sha256 === last?.sha256) return [...index]
   return [...found.rows]
 }
@@ -322,20 +348,21 @@ export interface LocalCopies {
 }
 
 /** The copies a rebuild seeds before its load: the old index's, as the open's rules leave them. */
-export function seedCopies(local: LocalCopies, found: FoundCopies): Pick<LocalCopies, 'positions' | 'assetWidths'> {
+export function seedCopies(local: LocalCopies, found: FoundCopies, rules?: CopyRules): Pick<LocalCopies, 'positions' | 'assetWidths'> {
   const last = (name: string) => local.records.get(name) ?? null
+  const held = <R>(copy: Copy<R>, f: Found<R>) => heldBy(copy.name, f, last(copy.name), rules)
   return {
-    positions: reconciled(local.positions, last(POSITIONS.name), found.positions),
-    assetWidths: reconciled(local.assetWidths, last(WIDTHS.name), found.widths),
+    positions: reconciled(local.positions, last(POSITIONS.name), held(POSITIONS, found.positions)),
+    assetWidths: reconciled(local.assetWidths, last(WIDTHS.name), held(WIDTHS, found.widths)),
   }
 }
 
 /** The open that keeps the index, after its compaction: each copy reconciled with its file in place. */
-export function reconcileKept(db: Database, found: FoundCopies): void {
+export function reconcileKept(db: Database, found: FoundCopies, rules?: CopyRules): void {
   const records = readRecords(db)
   const last = (name: string) => records.get(name) ?? null
-  replaceRows(db, POSITIONS, reconciled(POSITIONS.rows(db), last(POSITIONS.name), found.positions))
-  replaceRows(db, WIDTHS, reconciled(WIDTHS.rows(db), last(WIDTHS.name), found.widths))
+  replaceRows(db, POSITIONS, reconciled(POSITIONS.rows(db), last(POSITIONS.name), heldBy(POSITIONS.name, found.positions, last(POSITIONS.name), rules)))
+  replaceRows(db, WIDTHS, reconciled(WIDTHS.rows(db), last(WIDTHS.name), heldBy(WIDTHS.name, found.widths, last(WIDTHS.name), rules)))
 }
 
 /**
@@ -343,16 +370,22 @@ export function reconcileKept(db: Database, found: FoundCopies): void {
  * (a trashed block keeps its rows since EA4); then each file is written
  * where the index's copy differs from it, and recorded. Positions stay for
  * the graph's own prune (`services/graph.ts`). An unreadable file loses its
- * record and waits: the session's first write replaces it.
+ * record and waits: the session's first write replaces it. A file a
+ * computer named is recorded as read; with another computer writing the
+ * files, none is written (EA13c).
  */
-export function settleCopies(db: Database, folder: string, found: FoundCopies, now: number): void {
+export function settleCopies(db: Database, folder: string, found: FoundCopies, now: number, rules?: CopyRules): void {
   try {
     db.prepare('DELETE FROM asset_widths WHERE block_id NOT IN (SELECT id FROM blocks)').run()
   } catch (err) {
     console.error('[workspace] the widths of blocks gone could not be dropped:', err)
   }
-  eachCopy(found, (copy, f) => {
+  const records = readRecords(db)
+  eachCopy(found, (copy, read) => {
     try {
+      const f = heldBy(copy.name, read, records.get(copy.name) ?? null, rules)
+      if (f.kind === 'held' && f.named) recordFile(db, copy.name, f.sha256, now)
+      if (rules?.leave === true || f.kind === 'held') return
       if (f.kind === 'unreadable') {
         forgetFile(db, copy.name)
         return
@@ -381,20 +414,33 @@ export function settleCopies(db: Database, folder: string, found: FoundCopies, n
  * reconciles it. True once the file is in step; false when it couldn't be,
  * logged.
  */
-function writeCopy<R>(db: Database, folder: string, copy: Copy<R>, now: number): boolean {
+function writeCopy<R>(
+  db: Database,
+  folder: string,
+  copy: Copy<R>,
+  now: number,
+  role?: { named(name: string, sha256: string): boolean; wrote(name: string, sha256: string): void },
+): boolean {
   try {
-    const last = readRecords(db).get(copy.name) ?? null
+    let last = readRecords(db).get(copy.name) ?? null
     const index = copy.rows(db)
     let text = copy.render(index)
     if (hashText(text) === (last?.sha256 ?? EMPTY_HASH)) return true
     // Parsed only when it moved off the record.
     const raw = readText(folder, copy.name)
+    // Another computer's write (EA13c): recorded as read, its rows in the index by its log.
+    if (raw.kind === 'text' && raw.sha256 !== last?.sha256 && role?.named(copy.name, raw.sha256) === true) {
+      recordFile(db, copy.name, raw.sha256, now)
+      last = { sha256: raw.sha256, writtenAt: now }
+      if (text === raw.text) return true
+    }
     const found = raw.kind === 'text' && raw.sha256 === last?.sha256 ? raw : parsed(copy, raw, now)
     if (found.kind === 'read' && found.sha256 !== last?.sha256) {
       replaceRows(db, copy, reconciled(index, last, found))
       text = copy.render(copy.rows(db))
       if (text === found.text) {
         recordFile(db, copy.name, found.sha256, now)
+        role?.wrote(copy.name, found.sha256)
         return true
       }
     } else if (found.kind === 'missing' && text === EMPTY) {
@@ -405,6 +451,7 @@ function writeCopy<R>(db: Database, folder: string, copy: Copy<R>, now: number):
     }
     writeCopyText(folder, copy.name, text)
     recordFile(db, copy.name, hashText(text), now)
+    role?.wrote(copy.name, hashText(text))
     return true
   } catch (err) {
     console.error(`[workspace] .aleph/${copy.name} could not be written:`, err)
@@ -435,6 +482,8 @@ export class WorkspaceCopies {
   constructor(
     private readonly db: Database,
     private readonly folder: string,
+    /** With other computers in the folder (EA13c): whether this one writes the files, what the writers named, and each write named. */
+    private readonly role?: { writes(): boolean; named(name: string, sha256: string): boolean; wrote(name: string, sha256: string): void },
   ) {}
 
   /** Start hearing changes. Call once the open is done. */
@@ -460,14 +509,21 @@ export class WorkspaceCopies {
     }
   }
 
-  /** Graph positions' and image widths' files, when they changed; the wait ends. */
+  /** Graph positions' and image widths' files, when they changed; the wait ends. Another computer writing the files, they wait for this one to take the role. */
   flushLayout(now: number = Date.now()): void {
     if (this.timer !== null) clearTimeout(this.timer)
     this.timer = null
     if (!this.layoutChanged || this.closed || !this.db.open) return
-    const positions = writeCopy(this.db, this.folder, POSITIONS, now)
-    const widths = writeCopy(this.db, this.folder, WIDTHS, now)
+    if (this.role !== undefined && !this.role.writes()) return
+    const positions = writeCopy(this.db, this.folder, POSITIONS, now, this.role)
+    const widths = writeCopy(this.db, this.folder, WIDTHS, now, this.role)
     if (positions && widths) this.layoutChanged = false
+  }
+
+  /** The role taken (EA13c): the files are checked against the index at once. */
+  taken(): void {
+    this.layoutChanged = true
+    this.flushLayout()
   }
 
   private heardLayout(): void {

@@ -348,6 +348,8 @@ export function createWorkspaceSession(
         // The merges this computer took while another wrote the files, settled now (EA13b, §5).
         if (document?.settleOwed() === true) requestOrgSync()
         if (from !== null) takeNamed(new Map(Object.keys(from.files).map(path => [path, readFolderFile(path)])), (path, blob) => namedIn(from, path, blob), hash => hash === from.trash)
+        // The folder's copies checked against the index (EA13c).
+        copies.taken()
         // What this computer held back while another wrote the files, and the trash file whole.
         const ahead = takeAhead(db)
         if (from === null && ahead.length === 0) return
@@ -417,7 +419,7 @@ export function createWorkspaceSession(
       behind: startRebuild !== undefined,
       rebuild: request.rebuild === true,
       ...(history === null ? {} : { history }),
-      named: { file: (path, blob) => role.named(path, blob), trash: hash => role.namedTrash(hash), leave: anotherWrites },
+      named: { file: (path, blob) => role.named(path, blob), trash: hash => role.namedTrash(hash), copy: (name, hash) => role.namedCopy(name, hash), leave: anotherWrites },
     })
     if (!opened.ok) {
       history?.close()
@@ -583,7 +585,13 @@ export function createWorkspaceSession(
     setChangeSource(keeping(changes))
     // And heard for the folder's copies (V2): positions and widths a second
     // after their last change. The trash file follows each save (EA4).
-    let copies = new WorkspaceCopies(db, folder)
+    // The computer that writes the files writes them, naming each (EA13c).
+    const copiesRole = {
+      writes: () => role.writing,
+      named: (name: string, hash: string) => role.namedCopy(name, hash),
+      wrote: (name: string, hash: string) => role.wroteCopy(name, hash),
+    }
+    let copies = new WorkspaceCopies(db, folder, copiesRole)
     copies.install()
     let trashFile = new TrashFile(db, folder)
     // And the rows the trash holds follow its entries (EA4).
@@ -605,6 +613,8 @@ export function createWorkspaceSession(
     const verifyingReloads = process.env['ALEPH_VERIFY_RELOAD'] === '1'
     let dirty = false
     let timer: NodeJS.Timeout | null = null
+    /** The document's log, waiting on a write the files don't hold (EA13c). */
+    let logTimer: NodeJS.Timeout | null = null
     let idleTimer: NodeJS.Timeout | null = null
     /** The session closed, or its index failed to reopen after a reload: nothing more is written. */
     let stopped = false
@@ -1131,7 +1141,7 @@ export function createWorkspaceSession(
       searches.clear()
       lists.clear()
       snapshots.searchesChanged('all')
-      copies = new WorkspaceCopies(db, folder)
+      copies = new WorkspaceCopies(db, folder, copiesRole)
       copies.install()
       trashFile = new TrashFile(db, folder)
       trashHeld = new TrashHeldWatch(db)
@@ -1356,6 +1366,8 @@ export function createWorkspaceSession(
     const cancel = () => {
       if (timer !== null) clearTimeout(timer)
       timer = null
+      if (logTimer !== null) clearTimeout(logTimer)
+      logTimer = null
       if (idleTimer !== null) clearTimeout(idleTimer)
       idleTimer = null
       if (watchTimer !== null) clearTimeout(watchTimer)
@@ -1475,8 +1487,19 @@ export function createWorkspaceSession(
       trashHeld.settle()
       // A write that changed nothing the file holds leaves no trace: no mark,
       // no save and no window told (E5, docs/efficiency-audit.md). An edit
-      // still waiting for its save keeps it asked for.
-      if (!dirty && !writer.changed()) return
+      // still waiting for its save keeps it asked for. One the document keeps
+      // beside the files (a graph node placed, an image resized: EA13c)
+      // reaches its log once the writes pause.
+      if (!dirty && !writer.changed()) {
+        if (document?.pending() === true) {
+          if (logTimer !== null) clearTimeout(logTimer)
+          logTimer = setTimeout(() => {
+            logTimer = null
+            if (!stopped) document?.saved()
+          }, ORG_FLUSH_DEBOUNCE_MS)
+        }
+        return
+      }
       markDirty()
       if (timer !== null) clearTimeout(timer)
       timer = setTimeout(() => auditScope('org-save', () => {

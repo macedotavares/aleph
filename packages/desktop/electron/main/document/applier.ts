@@ -487,8 +487,10 @@ export class Applier {
       if (table.owner === null) {
         for (const c of table.key) out[c] = 1
       } else {
+        // The last part takes the rest: an image's path holds slashes.
         const parts = row.key.split('/')
-        table.key.forEach((c, i) => (out[c] = c === table.owner ? by : parts[i]!))
+        const tail = parts.splice(table.key.length - 1).join('/')
+        table.key.forEach((c, i) => (out[c] = c === table.owner ? by : i === table.key.length - 1 ? tail : parts[i]!))
       }
       for (const [c, v] of Object.entries(row.value)) out[c] = v
       // A trail's end whose label follows its node takes the node's name.

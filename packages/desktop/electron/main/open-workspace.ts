@@ -67,6 +67,7 @@ import {
   reconcileKept,
   seedCopies,
   settleCopies,
+  type CopyRules,
   type FoundText,
   type LocalCopies,
 } from './workspace-files.js'
@@ -182,6 +183,8 @@ export interface OpenOptions {
   named?: {
     file(path: string, blob: string | null): boolean
     trash(hash: string): boolean
+    /** A JSON copy in `.aleph/` by its name, to a hash (EA13c). */
+    copy(name: string, hash: string): boolean
     leave: boolean
   }
   now?: () => number
@@ -205,6 +208,8 @@ export function openWorkspaceIndex(dir: string, folder: string, opts: OpenOption
   })
   /** The open's write of the files: none while another computer writes them (EA13b), which holds them back. */
   const hold = opts.named?.leave === true
+  /** How the JSON copies are taken (EA13c): a version a computer named is its write. */
+  const copyRules: CopyRules | undefined = opts.named === undefined ? undefined : { named: opts.named.copy, leave: hold }
 
   let listing: ReturnType<typeof listOrgFiles>
   try {
@@ -349,8 +354,8 @@ export function openWorkspaceIndex(dir: string, folder: string, opts: OpenOption
               if (trashShown(kept).length > 0) writeTrashFile(kept, folder, renderTrash(kept, renderFolder(kept).written), now())
             }
             // The folder's copies, reconciled in place.
-            reconcileKept(kept, settled)
-            settleCopies(kept, folder, settled, now())
+            reconcileKept(kept, settled, copyRules)
+            settleCopies(kept, folder, settled, now(), copyRules)
             return done(kept, path, version === opts.loadVersion ? undefined : version)
           }
         }
@@ -384,7 +389,7 @@ export function openWorkspaceIndex(dir: string, folder: string, opts: OpenOption
 
   let db: Database
   try {
-    db = rebuildInto(dir, opts.content ?? joinFolder(found).text, (d, c) => opts.load(d, c, trash), { ...local, ...seedCopies(local, settled) })
+    db = rebuildInto(dir, opts.content ?? joinFolder(found).text, (d, c) => opts.load(d, c, trash), { ...local, ...seedCopies(local, settled, copyRules) })
   } catch (error) {
     return { ok: false, error }
   }
@@ -397,7 +402,7 @@ export function openWorkspaceIndex(dir: string, folder: string, opts: OpenOption
   } catch (err) {
     console.error('[org] the write after the load failed:', err)
   }
-  settleCopies(db, folder, settled, now())
+  settleCopies(db, folder, settled, now(), copyRules)
   return done(db, 'rebuilt', undefined, heldBack)
 }
 

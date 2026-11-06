@@ -3,8 +3,25 @@
 
 import type { Database } from 'better-sqlite3'
 import { DOCUMENT_ROOTS, LIBRARY_BLOCK_ID } from '@aleph/shared'
+import { setAssetWidth } from '../services/asset-widths.js'
+import type { Ctx } from '../services/context.js'
+import { saveGraphPositions } from '../services/graph.js'
 import { DocumentReader, SETTINGS } from './reader.js'
 import type { BucketStore } from './store.js'
+
+/**
+ * A walk's writes to what the folder's `.aleph/` copies hold (EA13c, §9),
+ * which the document keeps beside the files: a graph node placed (a block,
+ * or a tag's node, whose name may hold a slash) and an image's width set or
+ * cleared (its path holds slashes).
+ */
+export function layoutOps(ctx: Ctx, walk: { at: { n: number }; pick: <T>(xs: readonly T[]) => T; live: () => string[] }): Array<() => void> {
+  const { at, pick, live } = walk
+  return [
+    () => saveGraphPositions(ctx, [{ nodeId: pick([...live(), 'tag:task', 'tag:area/sub']), x: at.n, y: -at.n }]),
+    () => setAssetWidth(ctx, pick(live()), pick(['assets/a.png', 'assets/sub/b.png']), at.n % 3 === 0 ? null : 100 + at.n),
+  ]
+}
 
 /** What the document holds, as plain values: records, lists and settings rows. */
 export interface State {
