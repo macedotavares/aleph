@@ -41,6 +41,8 @@ import { libraryPosition } from '../services/library-filing.js'
 import { stripOrgLinks } from '../services/placements.js'
 import { fieldRowId, settleStoredSources } from '../services/tag-fields.js'
 import { settleTrashHeld } from '../services/trash-held.js'
+import { applyLibraryView } from '../services/views.js'
+import { settingsFromIndex } from '../workspace-settings.js'
 import type { Loro } from './loro.js'
 import { NOT_KEPT, OWN, SETTINGS, type BlockRecord, type DocumentReader, type OwnValue, type SettingsRow, type SettingsTable } from './reader.js'
 import type { BucketStore } from './store.js'
@@ -76,6 +78,8 @@ export interface Applied {
   tagged: string[]
   /** The blocks it gave a text where they had none. */
   filled: string[]
+  /** The settings tables the import named. */
+  tables: string[]
 }
 
 const LINK = /\[\[id:([^\][]+)\]\]/gu
@@ -265,6 +269,10 @@ export class Applier {
       this.writePlaces(id, rec.own['places'] as string[] | undefined)
     }
     settings += this.writeSettingsOf(SETTINGS.filter(t => t.table !== 'trash'), names, contentOf, now)
+    // The Library's view row follows its setting (EA13c).
+    if ([...(names.settings.get('workspace_settings') ?? [])].some(key => key.startsWith('["library"'))) {
+      applyLibraryView(db, settingsFromIndex(db).library, now)
+    }
 
     // A block the document keeps no record of went for good, unless the
     // index, with the rest written, reads none of it either: a day whose
@@ -284,6 +292,7 @@ export class Applier {
       made: [...written.keys()].filter(id => !before.has(id)),
       tagged,
       filled: [...written.keys()].filter(id => (before.get(id)?.content ?? '') === '' && fill(id) !== ''),
+      tables: [...names.settings.keys()],
     }
   }
 

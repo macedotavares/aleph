@@ -524,7 +524,7 @@ export interface LocalState extends LocalCopies {
 }
 
 /** No old index, or one that can't be read: the folder's copies alone. */
-export const NO_LOCAL_STATE: LocalState = { positions: [], assetWidths: [], records: new Map(), placements: [], calendar: [] }
+export const NO_LOCAL_STATE: LocalState = { positions: [], assetWidths: [], settings: [], records: new Map(), placements: [], calendar: [] }
 
 export function readLocalState(db: Database): LocalState | null {
   try {
@@ -535,6 +535,7 @@ export function readLocalState(db: Database): LocalState | null {
       assetWidths: db
         .prepare('SELECT block_id, path, width, updated_at FROM asset_widths')
         .all() as LocalState['assetWidths'],
+      settings: readSettingsIfAny(db),
       records: readRecords(db),
       placements: db.prepare('SELECT id, block_id, parent_id FROM placements').all() as LocalState['placements'],
       calendar: readCalendarBlocks(db),
@@ -544,6 +545,12 @@ export function readLocalState(db: Database): LocalState | null {
     console.error('[startup] the old index could not be read; its graph positions and widths come from the folder alone:', err)
     return null
   }
+}
+
+/** The settings an index keeps, when it is one that keeps them (EA13c). */
+function readSettingsIfAny(db: Database): LocalState['settings'] {
+  const has = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'workspace_settings'").pluck().get() !== undefined
+  return has ? (db.prepare('SELECT key, value, updated_at FROM workspace_settings').all() as LocalState['settings']) : []
 }
 
 /** The files an index held back, when it is one that keeps them (EA13b). */
@@ -605,6 +612,8 @@ export function buildIndex(
         'INSERT OR IGNORE INTO asset_widths (block_id, path, width, updated_at) VALUES (?, ?, ?, ?)',
       )
       for (const r of local.assetWidths) width.run(r.block_id, r.path, r.width, r.updated_at)
+      const setting = db.prepare('INSERT OR IGNORE INTO workspace_settings (key, value, updated_at) VALUES (?, ?, ?)')
+      for (const r of local.settings) setting.run(r.key, r.value, r.updated_at)
     })()
     db.pragma('foreign_keys = ON')
     load(db, content)
@@ -632,6 +641,7 @@ export function buildIndex(
 export function carryLocalState(db: Database, from: Database): void {
   const positions = from.prepare('SELECT node_id, x, y, updated_at FROM graph_node_positions').all() as LocalState['positions']
   const widths = from.prepare('SELECT block_id, path, width, updated_at FROM asset_widths').all() as LocalState['assetWidths']
+  const settings = readSettingsIfAny(from)
   const records = readRecords(from)
   const calendar = readCalendarBlocks(from)
   // The Library's view, which no file holds (EA12c).
@@ -645,6 +655,9 @@ export function carryLocalState(db: Database, from: Database): void {
       db.prepare('DELETE FROM asset_widths').run()
       const width = db.prepare('INSERT INTO asset_widths (block_id, path, width, updated_at) VALUES (?, ?, ?, ?)')
       for (const r of widths) width.run(r.block_id, r.path, r.width, r.updated_at)
+      db.prepare('DELETE FROM workspace_settings').run()
+      const setting = db.prepare('INSERT INTO workspace_settings (key, value, updated_at) VALUES (?, ?, ?)')
+      for (const r of settings) setting.run(r.key, r.value, r.updated_at)
       for (const [name, r] of records) recordFile(db, name, r.sha256, r.writtenAt)
       db.prepare('DELETE FROM block_views WHERE block_id = ?').run(LIBRARY_BLOCK_ID)
       if (libraryView !== undefined) {

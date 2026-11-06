@@ -79,6 +79,10 @@ export const SETTINGS: readonly SettingsTable[] = [
   // node (a block's id, or `tag:<name>`), and an image's width, by its row.
   { table: 'graph_node_positions', key: ['node_id'], owner: 'node_id' },
   { table: 'asset_widths', key: ['block_id', 'path'], owner: 'block_id' },
+  // The workspace's settings, a row a setting by its path, each its own
+  // owner: two settings changed apart both stand. The Library's view is one
+  // of them, and its view row the index's own (`applyLibraryView`).
+  { table: 'workspace_settings', key: ['key'], owner: 'key' },
 ]
 
 /** The tables by name. */
@@ -448,6 +452,8 @@ export class DocumentReader {
     if (table.owner === null) {
       rows = statement(this.db, `SELECT * FROM ${table.table} WHERE 1${where}`).all() as Array<Record<string, unknown>>
     } else {
+      // The Library's view is a setting's (EA13c), which the document keeps.
+      if (table.table === 'block_views' && owner === LIBRARY_BLOCK_ID) return []
       // A binding names its tag by name: its rows are the tag block's that name names.
       const by = table.table === 'tag_properties' ? this.tagName(owner) : owner
       if (by === null || (table.table === 'tag_properties' && this.tagId(by) !== owner)) return []

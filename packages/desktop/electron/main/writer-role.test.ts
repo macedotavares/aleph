@@ -17,6 +17,9 @@ import { writeFolderText } from './org-sync/test-support.js'
 import { updateBlock } from './services/blocks.js'
 import { saveGraphPositions } from './services/graph.js'
 import { hashText } from './org-file-state.js'
+import { getBlockView } from './services/views.js'
+import { settingsFromIndex, writeSettingsToIndex } from './workspace-settings.js'
+import { LIBRARY_BLOCK_ID, type WorkspaceSettings } from '@aleph/shared'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
@@ -352,5 +355,25 @@ describe("the folder's copies (EA13c)", () => {
     await until(() => again.writesFiles())
     await until(() => copyText().includes(`"${NOTE}": [30, 40]`))
     expect(placeOf(again, NOTE)).toEqual({ x: 30, y: 40 })
+  }, 60_000)
+
+  it('a setting changed on the other computer reaches the writer and the file, and the Library’s view follows its setting', async () => {
+    const [a, b] = await two()
+    const settingsText = () => readFileSync(join(folder, '.aleph', 'settings.json'), 'utf8')
+    // Two sessions in one process share one store a folder: each computer's index is written directly.
+    const change = (s: WorkspaceSession, fn: (now: WorkspaceSettings) => WorkspaceSettings) => {
+      writeSettingsToIndex(ctxOf(s).db, fn(settingsFromIndex(ctxOf(s).db)), Date.now())
+      ctxOf(s).requestOrgSync()
+    }
+    change(b, now => ({ ...now, text: { ...now.text, size: 'large' }, library: { view: { sort: 'text asc', group: null, filter: null, show: null } } }))
+    await until(() => settingsFromIndex(ctxOf(a).db).text.size === 'large')
+    expect(getBlockView(ctxOf(a).db, LIBRARY_BLOCK_ID)?.sort).toEqual({ by: 'text', propertyId: null, desc: false })
+    await until(() => settingsText().includes('"size": "large"'))
+    // Changed apart on both, each a setting of its own: both stand.
+    change(a, now => ({ ...now, spellcheck: false }))
+    change(b, now => ({ ...now, text: { ...now.text, face: 'serif' } }))
+    await until(() => settingsFromIndex(ctxOf(a).db).text.face === 'serif' && !settingsFromIndex(ctxOf(b).db).spellcheck)
+    await until(() => settingsText().includes('"face": "serif"'))
+    expect(settingsFromIndex(ctxOf(a).db)).toEqual(settingsFromIndex(ctxOf(b).db))
   }, 60_000)
 })

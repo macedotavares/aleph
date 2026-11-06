@@ -34,7 +34,7 @@ import { relinkAsset } from '../services/asset-links.js'
 import { copyRows } from '../services/rows-clipboard.js'
 import { AppError } from '../services/context.js'
 import type { PreferenceStore } from '../preferences.js'
-import { readWorkspaceSettings, updateWorkspaceSettings, workspaceSettings, writeWorkspaceSettings } from '../workspace-settings.js'
+import { onSettingsTaken, readWorkspaceSettings, updateWorkspaceSettings, workspaceSettings, writeWorkspaceSettings } from '../workspace-settings.js'
 import {
   createWorkspace,
   forgetRecentWorkspace,
@@ -108,6 +108,10 @@ export function registerIpc(deps: IpcDeps): void {
   const tellWindows = (settings: WorkspaceSettings): void => {
     for (const win of BrowserWindow.getAllWindows()) win.webContents.send('aleph:workspace-settings-changed', settings)
   }
+  // Settings another device changed reach every window as they land (EA13c).
+  onSettingsTaken(dir => {
+    if (dir === openDir()) tellWindows(readWorkspaceSettings(dir))
+  })
   /** The open workspace's previews (MD3), as the main process keeps them: a link's check asks no disk. */
   const previews = (): PreviewSettings | null => {
     const dir = openDir()

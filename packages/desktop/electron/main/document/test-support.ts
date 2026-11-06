@@ -2,10 +2,11 @@
 // the other (EA13, docs/plans/ea13-devices-in-sync.md, Tests).
 
 import type { Database } from 'better-sqlite3'
-import { DOCUMENT_ROOTS, LIBRARY_BLOCK_ID } from '@aleph/shared'
+import { DOCUMENT_ROOTS, LIBRARY_BLOCK_ID, type WorkspaceSettings } from '@aleph/shared'
 import { setAssetWidth } from '../services/asset-widths.js'
 import type { Ctx } from '../services/context.js'
 import { saveGraphPositions } from '../services/graph.js'
+import { settingsFromIndex, writeSettingsToIndex } from '../workspace-settings.js'
 import { DocumentReader, SETTINGS } from './reader.js'
 import type { BucketStore } from './store.js'
 
@@ -20,6 +21,20 @@ export function layoutOps(ctx: Ctx, walk: { at: { n: number }; pick: <T>(xs: rea
   return [
     () => saveGraphPositions(ctx, [{ nodeId: pick([...live(), 'tag:task', 'tag:area/sub']), x: at.n, y: -at.n }]),
     () => setAssetWidth(ctx, pick(live()), pick(['assets/a.png', 'assets/sub/b.png']), at.n % 3 === 0 ? null : 100 + at.n),
+    // A setting changed, as a window's Settings writes it (EA13c).
+    () => {
+      const now = settingsFromIndex(ctx.db)
+      const site = pick(['github.com', 'mas.to', 'example.com'])
+      const sites = { ...now.previews.sites }
+      if (at.n % 3 === 0) delete sites[site]
+      else sites[site] = at.n % 2 === 0
+      const next = pick<WorkspaceSettings>([
+        { ...now, previews: { ...now.previews, sites } },
+        { ...now, text: { ...now.text, size: pick(['small', 'default', 'large'] as const) } },
+        { ...now, library: { view: at.n % 4 === 0 ? null : { sort: pick(['created desc', 'text asc']), group: null, filter: null, show: null } } },
+      ])
+      writeSettingsToIndex(ctx.db, next, at.n)
+    },
   ]
 }
 

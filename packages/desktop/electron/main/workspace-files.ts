@@ -6,6 +6,8 @@
 //
 //   .aleph/graph-positions.json  { "<node id>": [x, y] }, in whole pixels
 //   .aleph/image-widths.json     { "<block id>": { "assets/<file>": px } }
+//   .aleph/settings.json         the workspace's settings, once a session
+//                                keeps them in its index (EA13c)
 //
 // A node is a block or `tag:<name>`. The index keeps each as its working
 // copy: the graph and the figures read them. A file is written whole, as
@@ -44,7 +46,14 @@ import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node
 import { auditScope } from './audit.js'
 import { join } from 'node:path'
 import { hashText } from './org-file-state.js'
-import { SETTINGS_DIR } from './workspace-settings.js'
+import {
+  SETTINGS_DIR,
+  readSettingsJson,
+  settingsFileText,
+  settingsOfRows,
+  settingsRows,
+  type SettingRow,
+} from './workspace-settings.js'
 
 /** How long after the last change to positions or widths their files wait. */
 const LAYOUT_DEBOUNCE_MS = 1000
@@ -212,6 +221,26 @@ export const WIDTHS: Copy<WidthRow> = {
   },
 }
 
+/** The workspace's settings (EA13c): a row a setting, the file as `workspace-settings.ts` writes it. */
+export const SETTINGS_COPY: Copy<SettingRow> = {
+  name: 'settings.json',
+  parse: (raw, now) => (isObject(raw) ? settingsRows(readSettingsJson(raw), now) : null),
+  render: rows => settingsFileText(settingsOfRows(rows)),
+  rows: db => db.prepare('SELECT key, value, updated_at FROM workspace_settings').all() as SettingRow[],
+  key: r => r.key,
+  same: (a, b) => a.value === b.value,
+  put: db => {
+    const put = db.prepare(
+      'INSERT INTO workspace_settings (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at',
+    )
+    return r => put.run(r.key, r.value, r.updated_at)
+  },
+  remove: db => {
+    const remove = db.prepare('DELETE FROM workspace_settings WHERE key = ?')
+    return r => remove.run(r.key)
+  },
+}
+
 // --- the files ----------------------------------------------------------------------
 
 /** A file's text and hash, before it is parsed. */
@@ -316,22 +345,25 @@ function replaceRows<R>(db: Database, copy: Copy<R>, rows: readonly R[]): void {
   })()
 }
 
-/** The two files as an open found them. */
+/** The three files as an open found them. */
 export interface FoundCopies {
   positions: Found<PositionRow>
   widths: Found<WidthRow>
+  settings: Found<SettingRow>
 }
 
 function eachCopy(found: FoundCopies, fn: <R>(copy: Copy<R>, found: Found<R>) => void): void {
   fn(POSITIONS, found.positions)
   fn(WIDTHS, found.widths)
+  fn(SETTINGS_COPY, found.settings)
 }
 
-/** The two files in `folder`, read for an open; an unreadable one is logged. */
+/** The three files in `folder`, read for an open; an unreadable one is logged. */
 export function readCopies(folder: string, now: number): FoundCopies {
   const found: FoundCopies = {
     positions: readCopy(folder, POSITIONS, now),
     widths: readCopy(folder, WIDTHS, now),
+    settings: readCopy(folder, SETTINGS_COPY, now),
   }
   eachCopy(found, (copy, f) => {
     if (f.kind !== 'unreadable') return
@@ -340,20 +372,23 @@ export function readCopies(folder: string, now: number): FoundCopies {
   return found
 }
 
-/** What a rebuild carries of the two, and the record of the folder's files. */
+/** What a rebuild carries of the three, and the record of the folder's files. */
 export interface LocalCopies {
   positions: PositionRow[]
   assetWidths: WidthRow[]
+  /** None from an index made before the settings were kept in it. */
+  settings: SettingRow[]
   records: ReadonlyMap<string, FileRecord>
 }
 
 /** The copies a rebuild seeds before its load: the old index's, as the open's rules leave them. */
-export function seedCopies(local: LocalCopies, found: FoundCopies, rules?: CopyRules): Pick<LocalCopies, 'positions' | 'assetWidths'> {
+export function seedCopies(local: LocalCopies, found: FoundCopies, rules?: CopyRules): Pick<LocalCopies, 'positions' | 'assetWidths' | 'settings'> {
   const last = (name: string) => local.records.get(name) ?? null
   const held = <R>(copy: Copy<R>, f: Found<R>) => heldBy(copy.name, f, last(copy.name), rules)
   return {
     positions: reconciled(local.positions, last(POSITIONS.name), held(POSITIONS, found.positions)),
     assetWidths: reconciled(local.assetWidths, last(WIDTHS.name), held(WIDTHS, found.widths)),
+    settings: reconciled(local.settings, last(SETTINGS_COPY.name), held(SETTINGS_COPY, found.settings)),
   }
 }
 
@@ -363,6 +398,7 @@ export function reconcileKept(db: Database, found: FoundCopies, rules?: CopyRule
   const last = (name: string) => records.get(name) ?? null
   replaceRows(db, POSITIONS, reconciled(POSITIONS.rows(db), last(POSITIONS.name), heldBy(POSITIONS.name, found.positions, last(POSITIONS.name), rules)))
   replaceRows(db, WIDTHS, reconciled(WIDTHS.rows(db), last(WIDTHS.name), heldBy(WIDTHS.name, found.widths, last(WIDTHS.name), rules)))
+  replaceRows(db, SETTINGS_COPY, reconciled(SETTINGS_COPY.rows(db), last(SETTINGS_COPY.name), heldBy(SETTINGS_COPY.name, found.settings, last(SETTINGS_COPY.name), rules)))
 }
 
 /**
@@ -461,7 +497,7 @@ function writeCopy<R>(
 
 /** The function the triggers call, and what each table's change marks. */
 const CHANGED = 'aleph_copy_changed'
-const HEARD: readonly string[] = ['graph_node_positions', 'asset_widths']
+const HEARD: readonly string[] = ['graph_node_positions', 'asset_widths', 'workspace_settings']
 const EVENTS = ['insert', 'update', 'delete'] as const
 
 /**
@@ -517,7 +553,20 @@ export class WorkspaceCopies {
     if (this.role !== undefined && !this.role.writes()) return
     const positions = writeCopy(this.db, this.folder, POSITIONS, now, this.role)
     const widths = writeCopy(this.db, this.folder, WIDTHS, now, this.role)
-    if (positions && widths) this.layoutChanged = false
+    const settings = writeCopy(this.db, this.folder, SETTINGS_COPY, now, this.role)
+    if (positions && widths && settings) this.layoutChanged = false
+  }
+
+  /**
+   * The settings' file checked now, as a window takes focus: an edit made
+   * in it by hand reaches the index, as at an open, on the computer that
+   * writes the files. True when the index's settings changed.
+   */
+  checkSettings(now: number = Date.now()): boolean {
+    if (this.closed || !this.db.open || (this.role !== undefined && !this.role.writes())) return false
+    const before = settingsOfRows(SETTINGS_COPY.rows(this.db))
+    writeCopy(this.db, this.folder, SETTINGS_COPY, now, this.role)
+    return JSON.stringify(settingsOfRows(SETTINGS_COPY.rows(this.db))) !== JSON.stringify(before)
   }
 
   /** The role taken (EA13c): the files are checked against the index at once. */

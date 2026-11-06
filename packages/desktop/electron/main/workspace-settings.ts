@@ -13,7 +13,15 @@
 // so a sync never reads half of it. What a folder holds is kept once read,
 // so a link's preview asks no disk; a write, a window's boot and its focus
 // read the file again.
+//
+// The workspace open in a session keeps its settings in its index (EA13c,
+// docs/plans/ea13-devices-in-sync.md, §9), a row a setting, which the
+// document between your devices keeps: the session registers its store
+// (`keepSettingsIn`), and reads and writes go there. The file is then their
+// copy in the folder, written by the computer that writes the files
+// (`workspace-files.ts`).
 
+import type { Database } from 'better-sqlite3'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
@@ -28,6 +36,8 @@ import {
   readSidebarSettings,
   readTextSettings,
   settingsEqual,
+  settingsFromLeaves,
+  settingsLeaves,
   splitKeymap,
   type WorkspaceSettings,
 } from '@aleph/shared'
@@ -78,9 +88,41 @@ function readFile(dir: string): WorkspaceSettings {
 /** Each folder's settings, as last read or written. */
 const known = new Map<string, WorkspaceSettings>()
 
-/** The workspace's settings, as its folder holds them now; kept for the next ask. */
+/** Where an open session keeps a workspace's settings: its index (EA13c). */
+export interface SettingsStore {
+  read(): WorkspaceSettings
+  write(next: WorkspaceSettings): void
+  /** An edit made in the folder's file by hand, read now where this computer reads it. */
+  check?(): void
+}
+
+const stores = new Map<string, SettingsStore>()
+
+/** The session open on `dir` keeps its settings in `store`; null once it closes. */
+export function keepSettingsIn(dir: string, store: SettingsStore | null): void {
+  if (store === null) stores.delete(dir)
+  else stores.set(dir, store)
+}
+
+/** Who hears that another device's settings reached a workspace's index: the windows. */
+const takenListeners = new Set<(dir: string) => void>()
+
+/** `fn` hears each workspace whose settings another device changed; the returned function stops it. */
+export function onSettingsTaken(fn: (dir: string) => void): () => void {
+  takenListeners.add(fn)
+  return () => takenListeners.delete(fn)
+}
+
+/** Another device's settings reached the index of the workspace in `dir` (EA13c). */
+export function settingsTaken(dir: string): void {
+  for (const fn of takenListeners) fn(dir)
+}
+
+/** The workspace's settings, as its session or its folder holds them now; kept for the next ask. */
 export function readWorkspaceSettings(dir: string): WorkspaceSettings {
-  const settings = readFile(dir)
+  const store = stores.get(dir)
+  store?.check?.()
+  const settings = store?.read() ?? readFile(dir)
   known.set(dir, settings)
   return settings
 }
@@ -98,7 +140,7 @@ function sorted(value: unknown): unknown {
 }
 
 /** The file's text for `settings`: the sections that differ from their default. */
-function fileText(settings: WorkspaceSettings): string {
+export function settingsFileText(settings: WorkspaceSettings): string {
   const out: Record<string, unknown> = {}
   for (const key of Object.keys(DEFAULT_WORKSPACE_SETTINGS) as Array<keyof WorkspaceSettings>) {
     if (!settingsEqual(settings[key], DEFAULT_WORKSPACE_SETTINGS[key])) out[key] = settings[key]
@@ -115,13 +157,21 @@ export function updateWorkspaceSettings(
   dir: string,
   change: (now: WorkspaceSettings) => Partial<WorkspaceSettings>,
 ): WorkspaceSettings {
+  const store = stores.get(dir)
+  if (store !== undefined) {
+    const now = store.read()
+    const next = readSettingsJson({ ...now, ...change(now) })
+    if (!settingsEqual(now, next)) store.write(next)
+    known.set(dir, next)
+    return next
+  }
   const path = settingsPath(dir)
   const now = readFile(dir)
   const next = readSettingsJson({ ...now, ...change(now) })
   if (!existsSync(path) || !settingsEqual(now, next)) {
     mkdirSync(join(dir, SETTINGS_DIR), { recursive: true })
     const tmp = `${path}.${process.pid}.tmp`
-    writeFileSync(tmp, fileText(next), 'utf8')
+    writeFileSync(tmp, settingsFileText(next), 'utf8')
     renameSync(tmp, path)
   }
   known.set(dir, next)
@@ -149,6 +199,64 @@ export function homeTimeZone(dir: string): string {
  */
 export function seedWorkspaceSettings(dir: string, from: string): void {
   if (existsSync(settingsPath(dir))) return
-  const { name: _name, emoji: _emoji, ...sections } = readFile(from)
+  // As the open workspace's session holds them: its file follows a second later.
+  const { name: _name, emoji: _emoji, ...sections } = readWorkspaceSettings(from)
   writeWorkspaceSettings(dir, sections)
+}
+
+// --- in the index (EA13c) -------------------------------------------------------
+
+/** A setting's row: its path and its value, each as JSON with its keys in order. */
+export interface SettingRow {
+  key: string
+  value: string
+  updated_at: number
+}
+
+/** The rows `settings` makes: one a setting that differs from its default. */
+export function settingsRows(settings: WorkspaceSettings, now: number): SettingRow[] {
+  return settingsLeaves(settings).map(([path, value]) => ({ key: JSON.stringify(path), value: JSON.stringify(sorted(value)), updated_at: now }))
+}
+
+/** The settings `rows` hold, over the defaults, read as the file's are. */
+export function settingsOfRows(rows: ReadonlyArray<Pick<SettingRow, 'key' | 'value'>>): WorkspaceSettings {
+  const leaves: Array<readonly [string[], unknown]> = []
+  for (const r of rows) {
+    try {
+      const path = JSON.parse(r.key) as unknown
+      if (Array.isArray(path) && path.every(p => typeof p === 'string')) leaves.push([path, JSON.parse(r.value) as unknown])
+    } catch {
+      // A row another build wrote: its setting is the default.
+    }
+  }
+  return readSettingsJson(settingsFromLeaves(leaves))
+}
+
+/** The settings the index holds. */
+export function settingsFromIndex(db: Database): WorkspaceSettings {
+  return settingsOfRows(db.prepare('SELECT key, value FROM workspace_settings').all() as SettingRow[])
+}
+
+/** The index's settings made `next`, writing only the rows that differ; whether any did. */
+export function writeSettingsToIndex(db: Database, next: WorkspaceSettings, now: number): boolean {
+  const want = new Map(settingsRows(next, now).map(r => [r.key, r.value]))
+  const have = new Map((db.prepare('SELECT key, value FROM workspace_settings').all() as SettingRow[]).map(r => [r.key, r.value]))
+  let changed = false
+  db.transaction(() => {
+    const remove = db.prepare('DELETE FROM workspace_settings WHERE key = ?')
+    const put = db.prepare(
+      'INSERT INTO workspace_settings (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at',
+    )
+    for (const key of have.keys()) {
+      if (want.has(key)) continue
+      remove.run(key)
+      changed = true
+    }
+    for (const [key, value] of want) {
+      if (have.get(key) === value) continue
+      put.run(key, value, now)
+      changed = true
+    }
+  })()
+  return changed
 }

@@ -145,6 +145,52 @@ export function settingsEqual(a: unknown, b: unknown): boolean {
   return keys.length === Object.keys(y).length && keys.every((k) => Object.hasOwn(y, k) && settingsEqual(x[k], y[k]))
 }
 
+/** A plain object: followed into by the leaves below. */
+const isPlainObject = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v)
+
+/** A setting a path names, and its value. */
+export type SettingsLeaf = readonly [path: readonly string[], value: unknown]
+
+/**
+ * Settings as leaves (EA13c, docs/plans/ea13-devices-in-sync.md, §9): each
+ * value a path names, an object followed into, a list or a plain value a
+ * leaf, and a leaf at its default left out. The document between your
+ * devices keeps a leaf a row, so two settings changed on two devices apart
+ * both stand; one setting changed on both keeps the later.
+ */
+export function settingsLeaves(settings: unknown, defaults: unknown = DEFAULT_WORKSPACE_SETTINGS): SettingsLeaf[] {
+  const out: SettingsLeaf[] = []
+  const walk = (value: unknown, def: unknown, path: string[]) => {
+    if (isPlainObject(value)) {
+      for (const key of Object.keys(value).sort()) walk(value[key], isPlainObject(def) ? def[key] : undefined, [...path, key])
+      return
+    }
+    if (def !== undefined && settingsEqual(value, def)) return
+    out.push([path, value])
+  }
+  walk(settings, defaults, [])
+  return out
+}
+
+/**
+ * Settings from their leaves, over the defaults: `settingsLeaves`'s inverse.
+ * A shorter path goes first, so a leaf inside one that another device set to
+ * a plain value (a view set where the other cleared it) still stands.
+ */
+export function settingsFromLeaves(leaves: Iterable<SettingsLeaf>, defaults: unknown = DEFAULT_WORKSPACE_SETTINGS): Record<string, unknown> {
+  const root = structuredClone(defaults) as Record<string, unknown>
+  for (const [path, value] of [...leaves].sort((a, b) => a[0].length - b[0].length)) {
+    if (path.length === 0) continue
+    let at = root
+    for (const key of path.slice(0, -1)) {
+      if (!isPlainObject(at[key])) at[key] = {}
+      at = at[key] as Record<string, unknown>
+    }
+    at[path.at(-1)!] = value
+  }
+  return root
+}
+
 /** The name a workspace shows: its own, else its folder's. */
 export function workspaceDisplayName(path: string, settings: WorkspaceSettings): string {
   return settings.name ?? workspaceName(path)

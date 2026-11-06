@@ -39,7 +39,7 @@ import { DocumentFolder } from './document/folder.js'
 import { WriterRole, namedIn, type RoleHooks, type Tenure } from './document/role.js'
 import { SearchKeeper } from './services/search-kept.js'
 import { applyLibraryView } from './services/views.js'
-import { homeTimeZone, readWorkspaceSettings } from './workspace-settings.js'
+import { homeTimeZone, keepSettingsIn, settingsFromIndex, settingsTaken, writeSettingsToIndex } from './workspace-settings.js'
 import { ListKeeper } from './services/list-kept.js'
 import type { SearchRuns } from './services/search-runs.js'
 import { acquireWorkspaceLock } from './workspace-lock.js'
@@ -450,8 +450,9 @@ export function createWorkspaceSession(
     }
 
     let db = opened.db
-    // The Library's view, which no file holds, from the folder's settings (EA12c).
-    applyLibraryView(db, readWorkspaceSettings(folder).library, Date.now())
+    // The Library's view, which no file holds, from the settings (EA12c),
+    // which the index keeps since EA13c.
+    applyLibraryView(db, settingsFromIndex(db).library, Date.now())
     /**
      * The load's version that built the index, which every save records: this
      * build's, or another until the rebuild behind the window swaps (EA11).
@@ -1071,7 +1072,7 @@ export function createWorkspaceSession(
         return 'failed'
       }
       takeIndex(opened.db)
-      applyLibraryView(opened.db, readWorkspaceSettings(folder).library, Date.now())
+      applyLibraryView(opened.db, settingsFromIndex(opened.db).library, Date.now())
       // What the load wrote back, as the files now hold it, named for the others (EA13b).
       const rebuilt = readOrgFileRecords(db)
       role.wrote(new Map([...changed.keys()].map(path => [path, rebuilt.get(path)?.blob ?? null])), trashRecord(db)?.sha256 ?? null)
@@ -1361,6 +1362,8 @@ export function createWorkspaceSession(
       )
       // The windows hear it as another device's (EA13b): a row being typed in follows it as a reload's.
       asDevice(requestOrgSync)
+      // And the settings it brought (EA13c).
+      if (applied.tables.includes('workspace_settings')) settingsTaken(folder)
     }
 
     const cancel = () => {
@@ -1570,6 +1573,17 @@ export function createWorkspaceSession(
       checkSaved()
     }
 
+    // The workspace's settings are the index's while the session is open
+    // (EA13c): a window reads and writes them there, and its focus has the
+    // writer read an edit made in the file by hand.
+    keepSettingsIn(folder, {
+      read: () => settingsFromIndex(db),
+      write: next => {
+        if (writeSettingsToIndex(db, next, Date.now())) requestOrgSync()
+      },
+      check: () => copies.checkSettings(),
+    })
+
     current = {
       ctx: {
         db,
@@ -1658,6 +1672,8 @@ export function createWorkspaceSession(
     const trashHeld = current.trashHeld()
     const document = current.document
     const role = current.role
+    // The settings are the folder's file's again (EA13c).
+    if (ctx.folder !== undefined) keepSettingsIn(ctx.folder, null)
     // The final save scheduled an idle check; the index it would read is
     // about to close.
     current.cancel()
