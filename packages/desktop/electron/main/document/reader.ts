@@ -138,8 +138,8 @@ export interface SettingsRow {
 export class DocumentReader {
   private readonly tagIds = new Map<string, string>()
   private readonly columns = new Map<string, string[]>()
-  /** The calendar's years, months and days by their depth, read once a read. */
-  private calendar: Map<string, number> | null = null
+  /** Each block's depth in the calendar, as asked, kept for a read. */
+  private calendar: Map<string, number | null> | null = null
 
   constructor(private readonly db: Database) {}
 
@@ -379,23 +379,28 @@ export class DocumentReader {
 
   /** Where `id` stands in the calendar: 1 for a year under it, 2 for a month, 3 for a day; null anywhere else. */
   calendarDepth(id: string): number | null {
-    if (this.calendar === null) {
-      this.calendar = new Map()
-      const rows = statement(
-        this.db,
-        `SELECT p1.block_id, 1 FROM placements p1 WHERE p1.parent_id = '${DAYS_BLOCK_ID}'
-         UNION ALL SELECT p2.block_id, 2 FROM placements p2 JOIN placements p1 ON p2.parent_id = p1.block_id WHERE p1.parent_id = '${DAYS_BLOCK_ID}'
-         UNION ALL SELECT p3.block_id, 3 FROM placements p3 JOIN placements p2 ON p3.parent_id = p2.block_id
-                     JOIN placements p1 ON p2.parent_id = p1.block_id WHERE p1.parent_id = '${DAYS_BLOCK_ID}'`,
-        { raw: true },
-      ).all() as Array<[string, number]>
-      // A block in two places of the calendar stands at the shallower.
-      for (const [block, depth] of rows) if (!this.calendar.has(block)) this.calendar.set(block, depth)
-    }
-    return this.calendar.get(id) ?? null
+    // Walked up from the block, its places sought by its id: listing the
+    // Calendar's every year, month and day at each pass cost every write
+    // the workspace's days (EA13d, 5 ms a typed word at 100,000 blocks).
+    const cache = (this.calendar ??= new Map())
+    const known = cache.get(id)
+    if (known !== undefined) return known
+    // A block in two places of the calendar stands at the shallower.
+    const depth = statement(
+      this.db,
+      `SELECT CASE
+         WHEN EXISTS (SELECT 1 FROM placements p1 WHERE p1.block_id = @id AND p1.parent_id = @days) THEN 1
+         WHEN EXISTS (SELECT 1 FROM placements p2 CROSS JOIN placements p1 ON p1.block_id = p2.parent_id
+                      WHERE p2.block_id = @id AND p1.parent_id = @days) THEN 2
+         WHEN EXISTS (SELECT 1 FROM placements p3 CROSS JOIN placements p2 ON p2.block_id = p3.parent_id
+                      CROSS JOIN placements p1 ON p1.block_id = p2.parent_id WHERE p3.block_id = @id AND p1.parent_id = @days) THEN 3
+       END`,
+      { pluck: true },
+    ).get({ id, days: DAYS_BLOCK_ID }) as number | null
+    cache.set(id, depth)
+    return depth
   }
 
-  /** A year, month or day the files leave out: the writer's calendar pruning (`@aleph/org`'s `isEmptyCalendarSubtree`). */
   /** Whether the files write no heading for `id`: it stands nowhere and holds no rows. */
   private headless(id: string): boolean {
     return (
@@ -407,6 +412,7 @@ export class DocumentReader {
     )
   }
 
+  /** A year, month or day the files leave out: the writer's calendar pruning (`@aleph/org`'s `isEmptyCalendarSubtree`). */
   private leftOutOfCalendar(id: string): boolean {
     const depth = this.calendarDepth(id)
     return depth !== null && this.emptyCalendar(id, depth)
