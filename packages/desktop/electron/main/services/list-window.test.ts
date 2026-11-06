@@ -56,7 +56,10 @@ const VIEWS: Array<BlockView | null> = [
 /** A whole list as `getChildren` reads it, in the order it shows it. */
 function wholeShown(ctx: Ctx, parentId: string | null, orphansOnly: boolean): BlockWithPlacement[] {
   const rows = getChildren(ctx, parentId).filter((row) => !orphansOnly || row.orphan === true)
-  return rows.some((row) => row.view !== undefined) ? [...rows].sort((a, b) => a.view!.rank - b.view!.rank) : rows
+  if (!rows.some((row) => row.view !== undefined)) return rows
+  const shown = [...rows].sort((a, b) => a.view!.rank - b.view!.rank)
+  // The Library's orphans alone rank among themselves, as their window shows them.
+  return orphansOnly ? shown.map((row, i) => ({ ...row, view: { ...row.view!, rank: i } })) : shown
 }
 
 /** Every parent with a row, the roots among them. */
@@ -207,7 +210,7 @@ describe('a list read by window', () => {
     // the director field named the other way at times, so Ana's holders
     // move between References and a named section.
     const city = createBlock(ctx, 'Lisboa', null, HOME, 'lx').block.id
-    const live = () => db.prepare("SELECT id FROM blocks WHERE id NOT IN (SELECT block_id FROM trash) AND kind IS NULL AND id NOT LIKE '00000000-%' ORDER BY rowid").pluck().all() as string[]
+    const live = () => db.prepare("SELECT id FROM blocks WHERE id NOT IN (SELECT block_id FROM trash) AND kind IS NULL AND id NOT LIKE '00000000-0000-0000-0000-%' ORDER BY rowid").pluck().all() as string[]
     ops.push(
       () => createBlock(ctx, `Back in Lisboa ${at.n}`, null, pick([HOME, ...live()]), `lx${String(at.n).padStart(5, '0')}`),
       () => updateBlock(ctx, pick(live()), `Lisboa, again ${at.n}`, null),
@@ -236,7 +239,7 @@ describe('a list read by window', () => {
             'SELECT parent_id FROM placements WHERE parent_id IS NOT NULL AND parent_id NOT LIKE ? GROUP BY parent_id HAVING COUNT(*) > 1 ORDER BY parent_id',
           )
           .pluck()
-          .all('00000000-%') as string[]
+          .all('00000000-0000-0000-0000-%') as string[]
         try {
           if (ids.length > 0) setBlockView(ctx, pick(ids), VIEWS[Math.floor(at.n / 10) % VIEWS.length]!)
         } catch {

@@ -213,7 +213,7 @@ describe("a long list's kept order", () => {
       setBlockView(ctx, LIBRARY_BLOCK_ID, VIEWS[0]!)
       step()
       const live = () =>
-        db.prepare("SELECT id FROM blocks WHERE id NOT IN (SELECT block_id FROM trash) AND kind IS NULL AND id NOT LIKE '00000000-%' ORDER BY rowid").pluck().all() as string[]
+        db.prepare("SELECT id FROM blocks WHERE id NOT IN (SELECT block_id FROM trash) AND kind IS NULL AND id NOT LIKE '00000000-0000-0000-0000-%' ORDER BY rowid").pluck().all() as string[]
       ops.push(
         () => trashBlock(ctx, pick(live())),
         // An option moved, renamed: the rows its field orders move with it.
@@ -245,7 +245,7 @@ describe("a long list's kept order", () => {
           const ids = db
             .prepare('SELECT parent_id FROM placements WHERE parent_id IS NOT NULL AND parent_id NOT LIKE ? GROUP BY parent_id HAVING COUNT(*) > 1 ORDER BY parent_id')
             .pluck()
-            .all('00000000-%') as string[]
+            .all('00000000-0000-0000-0000-%') as string[]
           try {
             if (ids.length > 0) setBlockView(ctx, pick(ids), VIEWS[Math.floor(at.n / 10) % VIEWS.length]!)
           } catch {

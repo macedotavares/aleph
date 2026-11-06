@@ -513,7 +513,7 @@ describe("a random walk over the writer's operations, and the rest of a change s
       db
         .prepare(
           'SELECT b.id FROM blocks b WHERE b.id NOT IN (SELECT block_id FROM trash) AND b.kind IS NULL ' +
-            "AND b.id NOT IN (SELECT id FROM property_definitions) AND b.id NOT LIKE '00000000-%' " +
+            "AND b.id NOT IN (SELECT id FROM property_definitions) AND b.id NOT LIKE '00000000-0000-0000-0000-%' " +
             'AND EXISTS (SELECT 1 FROM placements p WHERE p.block_id = b.id AND p.parent_id != ?) ORDER BY b.rowid',
         )
         .pluck()

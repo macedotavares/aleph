@@ -308,7 +308,7 @@ describe('a search node\'s kept results', () => {
     const { ops, at, pick } = walkOps(ctx, random)
     const live = () =>
       db
-        .prepare("SELECT id FROM blocks WHERE id NOT IN (SELECT block_id FROM trash) AND kind IS NULL AND id NOT LIKE '00000000-%' ORDER BY rowid")
+        .prepare("SELECT id FROM blocks WHERE id NOT IN (SELECT block_id FROM trash) AND kind IS NULL AND id NOT LIKE '00000000-0000-0000-0000-%' ORDER BY rowid")
         .pluck()
         .all() as string[]
     ops.push(

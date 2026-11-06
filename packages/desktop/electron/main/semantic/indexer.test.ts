@@ -328,7 +328,7 @@ describe('a pass by change', () => {
       const { ops, at, pick } = walkOps(s.ctx, random)
       const live = () =>
         s.db
-          .prepare("SELECT id FROM blocks WHERE id NOT IN (SELECT block_id FROM trash) AND id NOT LIKE '00000000-%' ORDER BY rowid")
+          .prepare("SELECT id FROM blocks WHERE id NOT IN (SELECT block_id FROM trash) AND id NOT LIKE '00000000-0000-0000-0000-%' ORDER BY rowid")
           .pluck()
           .all() as string[]
       ops.push(

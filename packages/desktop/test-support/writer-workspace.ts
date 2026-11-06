@@ -5,7 +5,7 @@
 // well. Each case drives the services and calls `check` after each step.
 
 import type { Database } from 'better-sqlite3'
-import { DAYS_BLOCK_ID, FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, type PasteReceipt, type RelabelReceipt } from '@aleph/shared'
+import { DAYS_BLOCK_ID, FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, dayBlockId, monthBlockId, yearBlockId, type PasteReceipt, type RelabelReceipt } from '@aleph/shared'
 import {
   addPropertyValue,
   addTag,
@@ -67,15 +67,18 @@ export const WRITE = 'fd000000-0000-4000-a000-000000000006'
 export const FILM = 'fd000000-0000-4000-a000-000000000007'
 export const SHARED = 'fd000000-0000-4000-a000-000000000008'
 export const SEARCH = 'fd000000-0000-4000-a000-000000000009'
-export const YEAR = 'fe100000-0000-4000-a000-000000000001'
-export const MONTH = 'fe100000-0000-4000-a000-000000000002'
-export const DAY = 'fe100000-0000-4000-a000-000000000003'
+// The calendar's ids are their dates' (EA13a), as every day a session makes takes.
+export const YEAR = yearBlockId(2026)
+export const MONTH = monthBlockId(2026, 9)
+export const DAY = dayBlockId(2026, 9, 30)
 export const DAY_ROW = 'fe100000-0000-4000-a000-000000000004'
 export const FIELDS = 'fe000000-0000-4000-a000-000000000001'
 export const OPTIONS = 'fe000000-0000-4000-a000-000000000002'
 
 const h = (lvl: number, title: string, id: string, extra = '') =>
   `${'*'.repeat(lvl)} ${title}\n:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:UPDATED: ${STAMP}\n${extra}:END:\n`
+/** A year, a month or a day of the calendar, whose id holds its date: Aleph writes it no times. */
+const dated = (lvl: number, title: string, id: string) => `${'*'.repeat(lvl)} ${title}\n:PROPERTIES:\n:ID: ${id}\n:END:\n`
 
 // A project with a step and a detail under it, the detail also placed under
 // Home with no Library entry (a clone whose home is the earliest place); a
@@ -99,9 +102,9 @@ export const SOURCE =
   h(3, 'In the Mood for Love', FILM, `:director: Directed by [[id:${PERSON}][Ana]]\n`) +
   h(3, 'Open tasks', SEARCH, `:KIND: search\n:QUERY: {"filter":{"kind":"relation","target":"${PROJECT}"}}\n`) +
   h(2, 'Calendar', DAYS_BLOCK_ID) +
-  h(3, '2026', YEAR) +
-  h(4, '2026-09 September', MONTH) +
-  h(5, '2026-09-30 Wednesday', DAY) +
+  dated(3, '2026', YEAR) +
+  dated(4, '2026-09 September', MONTH) +
+  dated(5, '2026-09-30 Wednesday', DAY) +
   h(6, 'Something happened', DAY_ROW) +
   h(2, 'Favorites', FAVORITES_BLOCK_ID) +
   `*** [[id:${PROJECT}][Project]]\n` +
@@ -510,12 +513,12 @@ export function walkOps(
           `AND b.id NOT LIKE ?${calendar} ORDER BY b.rowid`,
       )
       .pluck()
-      .all(TAGS, '00000000-%') as string[]
+      .all(TAGS, '00000000-0000-0000-0000-%') as string[]
   const placements = () =>
     ctx.db
       .prepare(
         'SELECT p.id FROM placements p JOIN blocks b ON b.id = p.block_id ' +
-          "WHERE b.id NOT IN (SELECT block_id FROM trash) AND b.id NOT LIKE '00000000-%' AND p.parent_id != ? " +
+          "WHERE b.id NOT IN (SELECT block_id FROM trash) AND b.id NOT LIKE '00000000-0000-0000-0000-%' AND p.parent_id != ? " +
           `AND b.id NOT IN (SELECT id FROM property_definitions)${calendar} ORDER BY p.rowid`,
       )
       .pluck()
