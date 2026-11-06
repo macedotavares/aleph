@@ -178,6 +178,8 @@ interface Waiting {
   writer: HistoryWriter
   at: number
   done: boolean
+  /** Committed by a commit that held the process (a handover, a close) while it ran in the background. */
+  taken: boolean
 }
 
 /** A month's bundle as this session last read it in or wrote it. */
@@ -315,7 +317,7 @@ export class WorkspaceHistory {
 
   private ask(asked: Asked, writer: HistoryWriter): void {
     if (this.closed || !this.commits()) return
-    const item: Waiting = { asked, writer, at: this.now(), done: false }
+    const item: Waiting = { asked, writer, at: this.now(), done: false, taken: false }
     this.waiting.push(item)
     this.chain = this.chain
       .then(() => auditScope('history-commit', async () => {
@@ -329,8 +331,8 @@ export class WorkspaceHistory {
         }
       }))
       .catch(err => {
-        // A commit close made while this one ran wins the race: no loss.
-        if (!this.closed) console.error('[history] a version was not kept:', err)
+        // A commit close or a handover made while this one ran wins the race: no loss.
+        if (!this.closed && !item.taken) console.error('[history] a version was not kept:', err)
       })
   }
 
@@ -512,6 +514,7 @@ export class WorkspaceHistory {
     for (const item of waiting) {
       if (item.done) continue
       item.done = true
+      item.taken = true
       this.commitSync(item.asked, item.writer, item.at)
     }
   }
@@ -760,6 +763,8 @@ export class WorkspaceHistory {
           moved = true
           continue
         }
+        // A line this repo keeps already, which the copy carries again.
+        if (yield* this.reaches([commit])) continue
         yield { args: ['update-ref', `${KEPT}${commit}`, commit] }
         console.log(`[history] a line in the folder’s copy diverged from this history; kept as ${KEPT}${commit}`)
       }

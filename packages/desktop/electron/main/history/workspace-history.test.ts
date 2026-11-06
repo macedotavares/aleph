@@ -163,7 +163,8 @@ describe('a workspace’s history', () => {
     expect(h.pendingFor()).toBe(5_000)
   })
 
-  it('packs the repo once loose versions pile up', async () => {
+  // 22 commits and a repack: near the default 5 s on a busy Mac.
+  it('packs the repo once loose versions pile up', { timeout: 20_000 }, async () => {
     const h = WorkspaceHistory.open(opts(root))!
     let text = V1
     for (let i = 0; i < 22; i++) {
@@ -360,6 +361,43 @@ describe('the folder’s copy of the history', () => {
     // A repo rebuilt from that copy has both lines.
     WorkspaceHistory.open(carried('c'))!.close()
     expect(refsOf('c')).toEqual(both)
+  })
+
+  it('keeps a diverged line once, however many copies carry it again', async () => {
+    const kept = vi.spyOn(console, 'log').mockImplementation(() => {})
+    try {
+      // A third Mac's line, in a copy of its own.
+      const elsewhere = join(root, 'Elsewhere')
+      mkdirSync(elsewhere)
+      const third = WorkspaceHistory.open(carried('c', elsewhere))!
+      third.record(files(V2), 'aleph')
+      await third.settled()
+      third.close()
+      const apart = mainOf('c')
+      // The writer meets it in the folder's copy and keeps it beside its own.
+      const writer = WorkspaceHistory.open(carried('a'))!
+      writer.record(files(V1), 'aleph')
+      await writer.settled()
+      mkdirSync(historyBundleDir(folder), { recursive: true })
+      copyFileSync(bundleOf(elsewhere), bundleOf())
+      writer.close()
+      // This Mac reads the writer's copy in: the kept line is new to it once.
+      WorkspaceHistory.open(carried('b'))!.close()
+      // The writer goes on, and its next copy carries the kept line again.
+      const goesOn = WorkspaceHistory.open(carried('a'))!
+      clock += 60_000
+      goesOn.record(files(V2.replace('*** Rui\n', '*** Rui Costa\n')), 'aleph')
+      await goesOn.settled()
+      goesOn.close()
+      kept.mockClear()
+      const again = WorkspaceHistory.open(carried('b'))!
+      expect(again.fromBundle).toBe(true)
+      expect(mainOf('b')).toBe(mainOf('a'))
+      again.close()
+      expect(kept.mock.calls.map(c => String(c[0])).filter(l => l.includes(`refs/kept/${apart}`))).toEqual([])
+    } finally {
+      kept.mockRestore()
+    }
   })
 
   it('reads in a copy another Mac wrote while it was open, before writing its own', async () => {
