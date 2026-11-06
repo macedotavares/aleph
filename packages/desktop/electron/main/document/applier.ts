@@ -93,8 +93,11 @@ function release(v: unknown): void {
 export class DocumentSide {
   constructor(private readonly store: BucketStore) {}
 
+  /** `id`'s bucket, the least used going past the cache's size: a whole read keeps no more loaded than a write. */
   private doc(id: string): Loro.LoroDoc {
-    return this.store.doc(bucketOf(id, this.store.n))
+    const doc = this.store.doc(bucketOf(id, this.store.n))
+    this.store.trim()
+    return doc
   }
 
   /** A block's record, or null when its bucket holds none. */

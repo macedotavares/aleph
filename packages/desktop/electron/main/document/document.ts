@@ -270,7 +270,8 @@ export class WorkspaceDocument {
     this.triggers.drain()
     const names = noNames()
     for (const b of this.store.stored()) {
-      const doc = this.store.doc(b)
+      // Read apart from the cache, and let go.
+      const doc = this.store.load(b)
       for (const root of ['blocks', 'lists', ...SETTINGS_TABLES]) {
         const map = doc.getMap(root)
         for (const key of map.keys()) {
@@ -284,6 +285,7 @@ export class WorkspaceDocument {
         }
         map.free()
       }
+      doc.free()
     }
     // And every block the index holds: one the document keeps no record of
     // goes where the index reads one (a load gives a tag's `Fields` a new id
