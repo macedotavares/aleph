@@ -56,7 +56,7 @@ import { resolveTagForTemplateBlock, syncTagTemplate,
 } from './blocks.js'
 import { assertNotIntoCalendar, calendarDayDate, isCalendarBlock } from './calendar-blocks.js'
 import { DATE_COVERS_DAY_SQL } from './date-values.js'
-import { isTagBlock, routeUnderTag } from './tag-containers.js'
+import { isTagBlock, isTagContainerOnTag, routeUnderTag } from './tag-containers.js'
 import { isPropertyDefinition } from './properties-anchor.js'
 import { positionAfterLast } from './positions.js'
 import { assertNotIntoLibrary, libraryOrphans, libraryPositionAt, livenessOf, placesOutsideLibrary, reconcileLibraryFiling } from './library-filing.js'
@@ -986,6 +986,10 @@ export function movePlacement(
       getTagContainer(ctx, requestedParentId, FIELDS_KIND) === before.parent_id)
   ) {
     throw AppError.invalidInput('A tag’s rows stay in its Fields or Template.')
+  }
+  // And a tag's Fields and Template stay on it.
+  if (before.parent_id !== requestedParentId && isTagContainerOnTag(ctx, before.block_id, [FIELDS_KIND, TEMPLATE_KIND])) {
+    throw AppError.invalidInput('A tag’s Fields and Template stay on it.')
   }
   const newParentId =
     before.parent_id === requestedParentId

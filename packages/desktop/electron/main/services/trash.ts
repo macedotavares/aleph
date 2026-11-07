@@ -7,15 +7,24 @@
 // hang only under it are held with it, each a row naming it
 // (`settleTrashHeld`, EA4), and come back with it.
 
-import { TAGS_BLOCK_ID } from '@aleph/org'
-import { fieldsParentsOfBlock, reconcileTagFields } from './blocks.js'
+import { FIELDS_KIND, TAGS_BLOCK_ID } from '@aleph/org'
+import type { RestoredBlock } from '@aleph/shared'
+import { fieldsParentsOfBlock, getTagContainer, reconcileTagFields, syncTagTemplate } from './blocks.js'
 import { AppError, nowMs, type Ctx } from './context.js'
-import { reconcileSubtree } from './library-filing.js'
+import { fileIfOrphaned, reconcileSubtree } from './library-filing.js'
 import { ensureTagColors } from './tag-colors.js'
+import { isTagContainerOnTag } from './tag-containers.js'
+import { joinTag } from './tag-join.js'
+import { blocksAtOrBelow } from './tag-lineage.js'
 import { settleTrashHeld } from './trash-held.js'
 import { rebindKeysTo } from './adhoc-properties.js'
 
 export function trashBlock(ctx: Ctx, blockId: string): void {
+  // A block gone for good has nothing to trash: a redo reaching a tag a
+  // restore joined into another (`joinRestoredTag`).
+  if (ctx.db.prepare('SELECT 1 FROM blocks WHERE id = ?').get(blockId) === undefined) return
+  // A tag holds its Fields from the start, and they go with it.
+  if (isTagContainerOnTag(ctx, blockId, [FIELDS_KIND])) throw AppError.invalidInput('A tag’s Fields go with the tag.')
   const now = nowMs()
   // Captured before the trash row lands, so the containers are still
   // reachable; reconciled after, so they see the block as gone.
@@ -104,18 +113,30 @@ export function cascadeTrashTemplateCopies(ctx: Ctx, sourceId: string, now: numb
   }
 }
 
-export function restoreBlock(ctx: Ctx, blockId: string): void {
+export function restoreBlock(ctx: Ctx, blockId: string): RestoredBlock {
   const info = ctx.db.prepare('DELETE FROM trash WHERE block_id = ? AND root_id IS NULL').run(blockId)
 
   if (info.changes === 0) {
     throw AppError.notFound(blockId)
+  }
+  // The rows it held come back with it, before anything below asks what is
+  // live: a clone under one of them was filed as if it stood in one place
+  // fewer (EA13d).
+  settleTrashHeld(ctx.db)
+  // A tag beside a live tag of its name joins it: a tag's name is one tag.
+  const joinedInto = joinRestoredTag(ctx, blockId)
+  if (joinedInto !== null) {
+    ctx.requestOrgSync()
+    return { joinedInto }
   }
   // The inverse of `trashBlock`'s unbinding: a restored definition is bound
   // again by every `Fields` container that still holds it, and takes back
   // the keys an open read as ad hoc while it was gone.
   for (const fields of fieldsParentsOfBlock(ctx, blockId)) reconcileTagFields(ctx, fields)
   rebindKeysTo(ctx, blockId)
-  // And the subtree is back in the outline, with the places it brings.
+  // And the subtree is back in the outline, with the places it brings; with
+  // every place it held in the trash, in the Library.
+  fileIfOrphaned(ctx.db, blockId)
   reconcileSubtree(ctx, blockId)
   // A restored tag is live again. Its colour row survived the trash; one
   // whose row is gone takes a colour here (docs/plans/tag-colours.md).
@@ -124,11 +145,41 @@ export function restoreBlock(ctx: Ctx, blockId: string): void {
       .prepare('SELECT EXISTS(SELECT 1 FROM placements WHERE block_id = ? AND parent_id = ?)')
       .pluck()
       .get(blockId, TAGS_BLOCK_ID) as number | undefined) ?? 0
-  if (isTag !== 0) ensureTagColors(ctx.db)
-  // The rows it held come back with it.
-  settleTrashHeld(ctx.db)
+  if (isTag !== 0) {
+    ensureTagColors(ctx.db)
+    // Its Fields bind again what they hold: the tag's delete took its bindings.
+    const fields = getTagContainer(ctx, blockId, FIELDS_KIND)
+    if (fields !== null) reconcileTagFields(ctx, fields)
+  }
 
   ctx.requestOrgSync()
+  return { joinedInto: null }
+}
+
+/**
+ * A restored tag block whose name a live tag block holds, joined into that
+ * one (`joinTag`, as two devices' tags of one name join), and the tag's
+ * Template reaching what it is on; the live tag's id, or null.
+ */
+function joinRestoredTag(ctx: Ctx, blockId: string): string | null {
+  const { db } = ctx
+  const name = db
+    .prepare('SELECT b.content FROM blocks b JOIN placements p ON p.block_id = b.id WHERE b.id = ? AND p.parent_id = ?')
+    .pluck()
+    .get(blockId, TAGS_BLOCK_ID) as string | undefined
+  if (name === undefined || name === '') return null
+  const live = db
+    .prepare(
+      'SELECT b.id FROM blocks b JOIN placements p ON p.block_id = b.id ' +
+        'WHERE p.parent_id = ? AND b.content = ? AND b.id != ? AND b.id NOT IN (SELECT block_id FROM trash) ORDER BY p.position, p.rowid',
+    )
+    .pluck()
+    .get(TAGS_BLOCK_ID, name, blockId) as string | undefined
+  if (live === undefined) return null
+  const now = nowMs()
+  joinTag(ctx, now, live, blockId, name)
+  if (blocksAtOrBelow(db, name).length > 0) syncTagTemplate(ctx, name, now)
+  return live
 }
 
 /**

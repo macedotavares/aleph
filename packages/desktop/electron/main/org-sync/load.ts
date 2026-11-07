@@ -912,15 +912,10 @@ export function writeTree(db: Database, steps: readonly TreeStep[], now: number,
           ? 'tag'
           : 'adhoc'
 
-      // Collapse identical (label, ref) pairs: listing one value twice for a
-      // property is meaningless.
-      const seen = new Set<string>()
-      const parsedValues = parsedRaw.filter(([v, r]) => {
-        const k = `${v}\u0000${r ?? ''}`
-        if (seen.has(k)) return false
-        seen.add(k)
-        return true
-      })
+      // Each value the line lists, one listed twice twice: the file holds
+      // what the index wrote, and a save after the load writes it back
+      // (EA13d; until then a load kept one, and that save dropped the other).
+      const parsedValues = parsedRaw
 
       // A key with no value is no field: a tag's empty field is read from the
       // tag (P3), and the writer writes no line for an empty one.

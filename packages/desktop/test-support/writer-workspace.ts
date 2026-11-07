@@ -555,7 +555,9 @@ export function walkOps(
       const rows = getBlockProperties(ctx, pick(live())).filter(p => p.propertyId === STATUS)
       if (rows.length > 0) addPropertyValue(ctx, rows[0]!, pick(['Todo', 'Done']), pick([TODO, DONE]))
     },
-    () => updatePropertyDefinition(ctx, DIRECTOR, { name: pick(['director', 'directed by', 'status']) }),
+    // "Status" slugs as "status" does: the two keys carry their ids. A name
+    // another field has is refused (EA13d).
+    () => updatePropertyDefinition(ctx, DIRECTOR, { name: pick(['director', 'directed by', 'Status']) }),
     () => setTagColor(ctx, TASK, pick(['red', 'teal', 'blue'])),
     () => setClippingsTag(ctx, random() < 0.5 ? TASK : null),
     () => setTagChildTag(ctx, TASK, random() < 0.5 ? NOTE_TAG : null),

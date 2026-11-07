@@ -126,10 +126,10 @@ export class RecordedLocalDataService implements LocalDataService {
   readTrashWindows(windows: ReadonlyArray<readonly [number, number]>) { return this.raw.readTrashWindows(windows) }
   onWorkspaceReloaded(callback: (reload: WorkspaceReload) => void) { return this.raw.onWorkspaceReloaded(callback) }
   onWorkspaceLeftOut(callback: (files: string[]) => void) { return this.raw.onWorkspaceLeftOut(callback) }
-  /** Restore from the Trash view (TV1): one undo step. */
+  /** Restore from the Trash view (TV1): one undo step, none for a tag that joined a live tag of its name and is gone. */
   async restoreFromTrash(blockId: string) {
-    await this.raw.restoreBlock(blockId)
-    historyStore.run({ kind: 'restoreFromTrash', blockId }, blockId)
+    const restored = await this.raw.restoreBlock(blockId)
+    if (restored.joinedInto === null) historyStore.run({ kind: 'restoreFromTrash', blockId }, blockId)
   }
   // Gone for good: no undo step, as the view asks first.
   deleteForGood(ids: string[]) { return this.raw.deleteForGood(ids) }

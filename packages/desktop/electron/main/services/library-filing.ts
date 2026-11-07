@@ -655,6 +655,22 @@ export function assertNotIntoLibrary(fromParentId: string | null, toParentId: st
 }
 
 /**
+ * A node restored with every place it held in the trash is filed, as a load
+ * of the trash file files it (`graftTrash`): until EA13d it came back under
+ * its trashed parent, shown nowhere until a load put it in the Library.
+ */
+export function fileIfOrphaned(db: Database, blockId: string): void {
+  if (filedApart(db, blockId) || isTrashed(db, blockId)) return
+  const placed = statement(db, 'SELECT COUNT(*) FROM placements WHERE block_id = ?', PLUCK).get(blockId) as number
+  if (placed === 0) return
+  if (statement(db, 'SELECT 1 FROM placements WHERE block_id = ? AND parent_id = ?', PLUCK).get(blockId, LIBRARY_BLOCK_ID) !== undefined) return
+  const live = livenessOf(db)
+  const parents = statement(db, 'SELECT parent_id FROM placements WHERE block_id = ? AND parent_id IS NOT NULL', PLUCK).all(blockId) as string[]
+  // A pin is a link line, no home.
+  if (!parents.some(p => p !== FAVORITES_BLOCK_ID && live.has(p))) addLibraryPlacement(db, blockId)
+}
+
+/**
  * A node that outlived the delete of its last place and has no placement
  * left is filed, so it keeps a heading for its note and children. The filing
  * rule can't do this itself: a free-text value is a block with no placement

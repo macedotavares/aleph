@@ -1,6 +1,6 @@
 import { historyScope } from './history-scope.js'
 import { DEFAULT_WORKSPACE_SETTINGS, type WorkspaceSettings } from '@aleph/shared'
-import type { ChangeSet, ChildPlace, ChildrenWindowRead, ConvertedToClone, EntriesWindowRead, ListWindow, ClearedTemplateMark, RemovedEmptyRow, RemovedRow, OutlineEdit, OutlineEditAnswer, Clipping, InverseRelation, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload } from '@aleph/shared'
+import type { ChangeSet, ChildPlace, ChildrenWindowRead, ConvertedToClone, EntriesWindowRead, ListWindow, ClearedTemplateMark, RemovedEmptyRow, RemovedRow, OutlineEdit, OutlineEditAnswer, Clipping, InverseRelation, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, RestoredBlock, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload } from '@aleph/shared'
 import type {
   BlockView,
   CaptureKeyStatus,
@@ -976,8 +976,8 @@ export async function removePlacement(placementId: string): Promise<void> {
   return invoke<void>('remove_placement', { placementId })
 }
 
-export async function restoreBlock(blockId: string): Promise<void> {
-  return invoke<void>('restore_block', { blockId })
+export async function restoreBlock(blockId: string): Promise<RestoredBlock> {
+  return invoke<RestoredBlock>('restore_block', { blockId })
 }
 
 /** The Trash's windows, each its entries from its start, newest first, with how many it lists (EA10). */

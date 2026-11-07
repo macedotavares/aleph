@@ -68,7 +68,10 @@ export function slugifyPropertyName(name: string): string | null {
 /**
  * The drawer key written for a property definition.
  *  - unique slug            -> the plain slug
- *  - slug shared by several -> `slug@<first 8 chars of the definition id>`
+ *  - slug shared by several -> `slug@<the shortest start of the definition id,
+ *    8 chars or more, that no other id of the slug starts with>`: a UUIDv7
+ *    starts with its time, so two made within a minute share their first 8
+ *    (EA13d)
  *  - slug that is a reserved name, in any case -> the same `slug@…` form:
  *    Aleph's own keys and the keys Org gives a meaning (`ORG_PROPERTY_KEYS`),
  *    which Org compares without case, so `:priority:` would read in Emacs as
@@ -82,8 +85,17 @@ export function propertyDrawerKey(
 ): string {
   const slug = slugifyPropertyName(name)
   if (slug === null) return `prop@${defId}`
-  const holders = slugIndex.get(slug)
-  if ((holders && holders.length > 1) || RESERVED_NAMES.has(slug.toUpperCase())) return `${slug}@${defId.slice(0, 8)}`
+  const holders = slugIndex.get(slug) ?? []
+  if (holders.length > 1 || RESERVED_NAMES.has(slug.toUpperCase())) {
+    let length = 8
+    for (const other of holders) {
+      if (other === defId) continue
+      let shared = 0
+      while (shared < defId.length && defId[shared] === other[shared]) shared++
+      length = Math.max(length, shared + 1)
+    }
+    return `${slug}@${defId.slice(0, length)}`
+  }
   return slug
 }
 

@@ -27,14 +27,14 @@
 // which a pass at each take would undo on the other computer.
 
 import type { Database } from 'better-sqlite3'
-import { FIELDS_KIND, TEMPLATE_KIND } from '@aleph/org'
-import { TAGS_BLOCK_ID, formatOrgLink } from '@aleph/shared'
+import { TEMPLATE_KIND } from '@aleph/org'
+import { TAGS_BLOCK_ID } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import { ensureTagContainers } from '../org-sync/load.js'
-import { ensureTagContainer, getTagContainer, rebindPropertyValueRef, reconcileTagFields, syncTagTemplate, updateBlock } from '../services/blocks.js'
+import { syncTagTemplate } from '../services/blocks.js'
 import type { Ctx } from '../services/context.js'
-import { positionAfterLast } from '../services/positions.js'
-import { blocksAtOrBelow, lineageOf, wouldCycle } from '../services/tag-lineage.js'
+import { blocksAtOrBelow, lineageOf } from '../services/tag-lineage.js'
+import { joinTag } from '../services/tag-join.js'
 import { reconcileTaskFieldsAtLoad } from '../services/tag-tasks.js'
 import { cascadeTrashTemplateCopies } from '../services/trash.js'
 import { settleTrashHeld } from '../services/trash-held.js'
@@ -197,77 +197,4 @@ function joinTagsOfOneName(ctx: Ctx, now: number, tagBlocks: readonly string[]):
     kept.push(first)
   }
   return kept
-}
-
-/** `other`, a second tag block of `name`, joined into `kept`. */
-function joinTag(ctx: Ctx, now: number, kept: string, other: string, name: string): void {
-  const { db } = ctx
-  const childrenOf = statement(db, 'SELECT id, block_id FROM placements WHERE parent_id = ? ORDER BY position, rowid')
-  const holds = statement(db, 'SELECT 1 FROM placements WHERE parent_id = ? AND block_id = ?', { pluck: true })
-  const moveTo = statement(db, 'UPDATE placements SET parent_id = ?, position = ? WHERE id = ?')
-  const dropPlace = statement(db, 'DELETE FROM placements WHERE id = ?')
-  const moveAll = (from: string, to: string) => {
-    for (const c of childrenOf.all(from) as Array<{ id: string; block_id: string }>) {
-      if (holds.get(to, c.block_id) !== undefined) dropPlace.run(c.id)
-      else moveTo.run(to, positionAfterLast(db, to), c.id)
-    }
-  }
-
-  // Its fields, its Template's rows, and any row of its own, which the
-  // containers' pass files into the Template.
-  const containers: string[] = []
-  for (const kind of [FIELDS_KIND, TEMPLATE_KIND]) {
-    const from = getTagContainer(ctx, other, kind)
-    if (from === null) continue
-    containers.push(from)
-    moveAll(from, ensureTagContainer(ctx, kept, kind, now))
-  }
-  for (const c of childrenOf.all(other) as Array<{ id: string; block_id: string }>) {
-    if (containers.includes(c.block_id)) continue
-    if (holds.get(kept, c.block_id) !== undefined) dropPlace.run(c.id)
-    else moveTo.run(kept, positionAfterLast(db, kept), c.id)
-  }
-  const fields = getTagContainer(ctx, kept, FIELDS_KIND)
-  if (fields !== null) reconcileTagFields(ctx, fields)
-
-  // Its settings, where the kept tag has none of its own; the tags it
-  // extends, unless that would close a loop; the tags that extend it, and
-  // the tag it is a default of, now the kept one.
-  for (const table of ['tag_colors', 'tag_tasks', 'tag_clippings', 'tag_children']) {
-    const columns = (db.prepare(`SELECT name FROM pragma_table_info('${table}')`).pluck().all() as string[]).filter(c => c !== 'tag_id')
-    const list = columns.join(', ')
-    db.prepare(`INSERT OR IGNORE INTO ${table} (tag_id${columns.length > 0 ? `, ${list}` : ''}) SELECT ?${columns.length > 0 ? `, ${list}` : ''} FROM ${table} WHERE tag_id = ?`).run(kept, other)
-  }
-  const extendsOf = db.prepare('SELECT parent_id, position FROM tag_extends WHERE tag_id = ? ORDER BY position').all(other) as Array<{ parent_id: string; position: number }>
-  const extendNext = statement(db, 'SELECT COALESCE(MAX(position), -1) + 1 FROM tag_extends WHERE tag_id = ?', { pluck: true })
-  for (const e of extendsOf) {
-    if (e.parent_id === kept || wouldCycle(db, kept, e.parent_id)) continue
-    db.prepare('INSERT OR IGNORE INTO tag_extends (tag_id, parent_id, position) VALUES (?, ?, ?)').run(kept, e.parent_id, extendNext.get(kept))
-  }
-  for (const tagId of db.prepare('SELECT tag_id FROM tag_extends WHERE parent_id = ?').pluck().all(other) as string[]) {
-    if (tagId === kept || wouldCycle(db, tagId, kept)) continue
-    db.prepare('INSERT OR IGNORE INTO tag_extends (tag_id, parent_id, position) VALUES (?, ?, ?)').run(tagId, kept, extendNext.get(tagId))
-  }
-  db.prepare('UPDATE OR IGNORE tag_children SET child_id = ? WHERE child_id = ?').run(kept, other)
-
-  // Links to it, in texts and in values, and its places outside Tags: a pin, a clone.
-  const linkTo = new RegExp(`\\[\\[id:${other}\\](?:\\[(?:[^\\]]|\\](?!\\]))*\\])?\\]`, 'g')
-  const texts = db
-    .prepare(
-      "SELECT id, content FROM blocks WHERE id IN (SELECT source_id FROM block_links WHERE target = ? AND kind = 'id' AND source_kind = 'block')",
-    )
-    .all(other) as Array<{ id: string; content: string }>
-  for (const t of texts) {
-    const after = t.content.replace(linkTo, formatOrgLink(kept, name))
-    if (after !== t.content) updateBlock(ctx, t.id, after, null)
-  }
-  for (const valueId of db.prepare('SELECT id FROM block_property_values WHERE ref_block_id = ?').pluck().all(other) as string[]) {
-    rebindPropertyValueRef(ctx, valueId, kept, name)
-  }
-  db.prepare(`UPDATE OR IGNORE placements SET block_id = ? WHERE block_id = ? AND parent_id != '${TAGS_BLOCK_ID}'`).run(kept, other)
-
-  // It goes, with its emptied containers: History keeps the version before.
-  const gone = [other, ...containers]
-  db.prepare('DELETE FROM placements WHERE block_id IN (SELECT value FROM json_each(?))').run(JSON.stringify(gone))
-  db.prepare('DELETE FROM blocks WHERE id IN (SELECT value FROM json_each(?))').run(JSON.stringify(gone))
 }

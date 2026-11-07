@@ -1,4 +1,4 @@
-import type { ChildPlace, ChildrenWindowRead, ClearedTemplateMark, ConvertedToClone, EntriesWindowRead, RemovedEmptyRow, RemovedRow, ListWindow, Clipping, OutlineEdit, OutlineEditAnswer, InverseRelation, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload } from '@aleph/shared'
+import type { ChildPlace, ChildrenWindowRead, ClearedTemplateMark, ConvertedToClone, EntriesWindowRead, RemovedEmptyRow, RemovedRow, ListWindow, Clipping, OutlineEdit, OutlineEditAnswer, InverseRelation, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, RestoredBlock, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload } from '@aleph/shared'
 import type {
   CaptureDraft,
   HiddenBlockField,
@@ -285,7 +285,7 @@ export interface LocalDataService {
   pinBlock(blockId: string): Promise<Placement>
   unpinBlock(blockId: string): Promise<void>
   getPinnedBlocks(): Promise<BlockWithPlacement[]>
-  restoreBlock(blockId: string): Promise<void>
+  restoreBlock(blockId: string): Promise<RestoredBlock>
   /** The Trash view (TV1). Delete for good and Empty are not undoable. */
   /** The Trash's windows, each its entries from its start, newest first, with how many it lists (EA10). */
   readTrashWindows(windows: ReadonlyArray<readonly [number, number]>): Promise<Array<ListWindow<TrashEntry>>>
@@ -575,7 +575,7 @@ class ElectronLocalDataService implements LocalDataService {
     return () => { reloadListeners.delete(callback) }
   }
   onWorkspaceLeftOut(callback: (files: string[]) => void) { return ipc.onWorkspaceLeftOut(callback) }
-  restoreFromTrash(blockId: string) { return this.restoreBlock(blockId) }
+  async restoreFromTrash(blockId: string) { await this.restoreBlock(blockId) }
   deleteForGood(ids: string[]) { return ipc.deleteForGood(ids) }
   emptyTrash() { return ipc.emptyTrash() }
   isBlockTrashed(blockId: string) { return ipc.isBlockTrashed(blockId) }

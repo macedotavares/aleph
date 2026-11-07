@@ -9,7 +9,7 @@
 // that the org file still has, after its row, and every other place as a
 // placement line, so the load builds the whole outline in one pass.
 
-import { CODE_KIND, codeTitle, formatOrgLink } from '@aleph/shared'
+import { CODE_KIND, DAYS_BLOCK_ID, codeTitle, dateOfId, dayBlockId, dayHeading, formatOrgLink, monthBlockId, monthHeading, yearBlockId } from '@aleph/shared'
 import { plainOrgBlock } from './fragment.js'
 import { flattenOrgLabel, parseSolePlacementHeading } from './links.js'
 import { LIBRARY_BLOCK_ID, ROOT_BLOCK_ID, type OrgBlock } from './types.js'
@@ -62,9 +62,10 @@ interface Item {
  * is gone goes last under its parent; an entry with no parent left goes to
  * the Library, as Restore files an orphan.
  */
-export function graftTrash(main: readonly OrgBlock[], trash: readonly OrgBlock[]): GraftedTrash {
+export function graftTrash(files: readonly OrgBlock[], trash: readonly OrgBlock[]): GraftedTrash {
   const trashed = new Map<string, number>()
-  if (trash.length === 0) return { blocks: [...main], trashed }
+  if (trash.length === 0) return { blocks: [...files], trashed }
+  const main = withCalendarPlaces(files, trash)
 
   // Where each heading's subtree ends, and each id's heading.
   const end = subtreeEnds(main)
@@ -135,6 +136,49 @@ export function graftTrash(main: readonly OrgBlock[], trash: readonly OrgBlock[]
   })
   emit(main.length)
   return { blocks, trashed }
+}
+
+/**
+ * `main` with a heading for each month and day of the calendar, and the
+ * year above it, that a trashed block's place names and the files leave out
+ * for holding no rows (EA12c): its id holds its date, so a load makes it
+ * where it stood, and the row goes back to it, as the index that wrote the
+ * trash file holds it (EA13d).
+ */
+function withCalendarPlaces(main: readonly OrgBlock[], trash: readonly OrgBlock[]): readonly OrgBlock[] {
+  const held = new Set(main.map(b => b.id))
+  const named = new Set<string>()
+  for (const b of trash) {
+    for (const raw of b.trashedFrom) {
+      const place = parseTrashPlace(raw)
+      if (place !== null && !held.has(place.parentId) && dateOfId(place.parentId) !== null) named.add(place.parentId)
+    }
+  }
+  const calendar = main.findIndex(b => b.id === DAYS_BLOCK_ID)
+  if (named.size === 0 || calendar === -1) return main
+  const out = [...main]
+  for (const id of [...named].sort()) {
+    const { y, m, d } = dateOfId(id)!
+    const chain: Array<[string, string]> = [[yearBlockId(y), String(y)], [monthBlockId(y, m), monthHeading(y, m)]]
+    if (d !== null) chain.push([dayBlockId(y, m, d), dayHeading(y, m, d)])
+    let parent = calendar
+    for (const [own, title] of chain) {
+      const end = subtreeEnds(out)
+      let at = end[parent]!
+      let found = -1
+      for (let j = parent + 1; j < end[parent]!; j = end[j]!) {
+        if (out[j]!.id === own) found = j
+        // Its siblings' ids hold their dates, in their order.
+        else if (found === -1 && at === end[parent]! && (out[j]!.id ?? '') > own) at = j
+      }
+      if (found === -1) {
+        out.splice(at, 0, { ...plainOrgBlock(title, out[parent]!.level + 1), id: own })
+        found = at
+      }
+      parent = found
+    }
+  }
+  return out
 }
 
 /** The trash file's entries: each top-level heading with its rows. */

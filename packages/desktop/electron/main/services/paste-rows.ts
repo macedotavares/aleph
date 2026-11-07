@@ -57,7 +57,7 @@ import { addTag, resolveTagForTemplateBlock, syncTagTemplate } from './blocks.js
 import { blockLabel } from './code-blocks.js'
 import { canonicalizeContentLinks } from './canonical.js'
 import { AppError, nowMs, type Ctx } from './context.js'
-import { assertNotIntoLibrary, reconcileLibraryFiling } from './library-filing.js'
+import { assertNotIntoLibrary, fileIfUnplaced, reconcileLibraryFiling } from './library-filing.js'
 import { namesColumn, normalizeNames } from './names.js'
 import { isInsideItself, movePlacement, removePlacement, stripOrgLinks } from './placements.js'
 import { calendarDepth, duplicateText } from './rows-clipboard.js'
@@ -180,7 +180,13 @@ export function undoPasteRows(ctx: Ctx, receipt: PasteReceipt): void {
       }
       if (!isTrashed(db, row.blockId)) trashBlock(ctx, row.blockId)
     }
-    for (const row of receipt.placed) if (placementExists(db, row.placementId)) removePlacement(ctx, row.placementId)
+    for (const row of receipt.placed) {
+      if (!placementExists(db, row.placementId)) continue
+      removePlacement(ctx, row.placementId)
+      // A node a cut kept, placed by the paste alone: filed, as a delete files
+      // one (EA13d; until then it stood nowhere, and a load dropped it).
+      fileIfUnplaced(db, row.blockId)
+    }
     for (const row of receipt.created) if (!isTrashed(db, row.blockId)) trashBlock(ctx, row.blockId)
     for (const tagBlockId of receipt.tagBlocks) if (!isTrashed(db, tagBlockId)) trashBlock(ctx, tagBlockId)
     if (receipt.replaced !== null && isTrashed(db, receipt.replaced)) restoreBlock(ctx, receipt.replaced)
@@ -508,15 +514,8 @@ function writeFields(
   for (const [key, parsedRaw] of grouped) {
     const propertyId = resolveDrawerKey(key, lookups.propDefIds, lookups.propSlugToIds)
     const source = propertyId !== null && canonicalTags.some(t => lookups.tagPropSet.has(`${t}|${propertyId}`)) ? 'tag' : 'adhoc'
-    const seen = new Set<string>()
-    const values = parsedRaw
-      .map(([v, r]): [string, string | null] => (r !== null && !isLive(db, r) ? [v, null] : [v, r]))
-      .filter(([v, r]) => {
-        const k = `${v}\u0000${r ?? ''}`
-        if (seen.has(k)) return false
-        seen.add(k)
-        return true
-      })
+    // Each value the line lists, as a load reads it.
+    const values = parsedRaw.map(([v, r]): [string, string | null] => (r !== null && !isLive(db, r) ? [v, null] : [v, r]))
     if (values.length === 0) continue
     const legacyValue = values.map(([v, r]) => (r === null ? stripOrgLinks(v) : v)).join(', ')
     const displayKey = propertyId !== null ? (lookups.propDefNames.get(propertyId) ?? key) : key

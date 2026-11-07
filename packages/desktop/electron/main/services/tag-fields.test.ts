@@ -248,8 +248,9 @@ describe('× hides a tag field on one block', () => {
       expect(serializeWorkspace(ctx.db)).toContain(':HIDDEN: writer\n')
       updatePropertyDefinition(ctx, YEAR, { name: 'Writer' })
       const text = serializeWorkspace(ctx.db)
-      // Two names that slug alike: each key carries its id's first block.
-      expect(text).toContain(`:HIDDEN: writer@${AUTHOR.slice(0, 8)}\n`)
+      // Two names that slug alike: each key carries as much of its id as
+      // tells it from the other's, here all of it.
+      expect(text).toContain(`:HIDDEN: writer@${AUTHOR}\n`)
       withCtx((reloaded) => {
         // The helper names fields by id: the key found the right definition.
         expect(fields(reloaded, DUNE)).toEqual(['rating tag = 5', 'author tag hidden'])

@@ -1194,7 +1194,9 @@ a tag's binding holds is its own: the Required flag and its place in the
 order, and for an inherited field the nearest binding's (§5.4).
 
 A definition is created by typing a row under Properties (placeholder
-"Property name") or by naming a new field in a tag's `Fields`. It opens onto
+"Property name") or by naming a new field in a tag's `Fields`. A name
+another field has is refused when a field is made or renamed whole (your
+answer of 2026-11-07); typed into a field's row, not yet (backlog). It opens onto
 its settings, rows with a hollow `◦` bullet:
 
 - **Type**: one of the types in §5.3 (default Text).
@@ -2155,7 +2157,11 @@ is emptied. "The trash is empty"
 shows only once the list is known empty.
 
 - **Restore** puts the block back under the parent it had, at its place, as
-  undo does; a parent gone since files it in the Library. One undo step.
+  undo does; a parent gone or in the trash since files it in the Library.
+  One undo step. A tag whose name a live tag took meanwhile joins that tag
+  instead, as two Macs' tags of one name join (§4.3): its fields, Template
+  rows, settings and links go to the live tag, and the restore leaves no
+  undo step (your answer of 2026-11-07).
 - **Delete for good** drops the block and what only it held from the index
   and the trash list, after a confirm. Undo can't bring it back; the
   history keeps every version of the file.
@@ -4182,8 +4188,10 @@ otherwise (§5.2).
   2026-10-09 is rewritten as the day's stamp at the next load.
 
 **Property values.** The key is the definition's drawer key: the slug of its
-name (lower case, separators collapsed to `_`); `slug@<first 8 characters of
-the id>` when two names share a slug, and when the slug is a key Org gives a
+name (lower case, separators collapsed to `_`); `slug@<the start of the id>`
+when two names share a slug, as much of the id as tells it from the others',
+8 characters at least (a UUIDv7 starts with its time, so two made within a
+minute share their first 8; 2026-11-07), and when the slug is a key Org gives a
 meaning or one of Aleph's own, in any case, since Org compares keys without
 case (`org-special-properties`, `org-default-properties`, Effort; 2026-10-11);
 `prop@<uuid>` for a name that won't slug. Ad-hoc keys are written as found. A value line is a link (a reference

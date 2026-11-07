@@ -3078,6 +3078,18 @@ function valueRowSource(
   return { propertySourceTag: sourceTag, propertyHasSource: hasSource, propertySetBy: liveVariable(setBy, type) }
 }
 
+/**
+ * Refuses a name another live field has, as a tag's rename refuses a tag's
+ * (your answer of 2026-11-07): a row holds one field of a name, and a picker
+ * can't tell two apart.
+ */
+function assertFieldNameFree(db: Database, name: string, except: string | null): void {
+  const taken = db
+    .prepare('SELECT 1 FROM property_definitions d JOIN blocks b ON b.id = d.id WHERE b.content = ? AND d.id IS NOT ? AND d.id NOT IN (SELECT block_id FROM trash)')
+    .get(name, except)
+  if (taken !== undefined) throw AppError.invalidInput(`A field named “${name}” exists.`)
+}
+
 export function createPropertyDefinition(
   ctx: Ctx,
   name: string,
@@ -3085,6 +3097,7 @@ export function createPropertyDefinition(
   multi: boolean,
 ): PropertyDefinition {
   const { db } = ctx
+  assertFieldNameFree(db, name, null)
   const now = nowMs()
   const defId = newBlockId(now)
   db.prepare(
@@ -3145,6 +3158,7 @@ export function updatePropertyDefinition(
   const now = nowMs()
   const before = getPropertyDefinition(ctx, id)
   const name = patch.name ?? before.name
+  if (name !== before.name) assertFieldNameFree(db, name, id)
   const propType = patch.type ?? before.type
   const valuesMode = patch.valuesMode ?? before.valuesMode
   const suggestSaved = patch.suggestSaved ?? before.suggestSaved

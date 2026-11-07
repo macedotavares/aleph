@@ -16,7 +16,7 @@
 // See docs/plans/a1-org-spec/write-path.md.
 
 import type { Database } from 'better-sqlite3'
-import { CODE_KIND, QUOTE_KIND, formatOrgLink, hostTimeZone, isTagColorName, parseOrgDate, type TaskState } from '@aleph/shared'
+import { CODE_KIND, FAVORITES_BLOCK_ID, QUOTE_KIND, formatOrgLink, hostTimeZone, isTagColorName, parseOrgDate, type TaskState } from '@aleph/shared'
 import {
   FIELDS_KIND,
   LIBRARY_BLOCK_ID,
@@ -1065,7 +1065,10 @@ export class SerializeModel {
    * (docs/plans/library-home-clones.md, D1, 2026-09-27; this reverses O7's
    * "keeps its full heading where the user put it"). With no Library entry,
    * the EARLIEST-inserted (lowest rowid) wins, which is the one that came
-   * first in the file. The Library rule also keeps a save stable: the
+   * first in the file, and a pin only when nothing else is reached: a pin
+   * is a bare link line (EA13d; a pin made before a clone, with the row's
+   * first place gone, wrote the heading in Favorites, and a load put the
+   * clone first, so the save after it moved the heading). The Library rule also keeps a save stable: the
    * earliest-inserted rule alone moved a heading on the next load when
    * filing added the Library entry after the node's own placement, since
    * the Library comes earlier in the file.
@@ -1089,7 +1092,7 @@ export class SerializeModel {
     }
     // Only multi-placed blocks are clones; a single-placement block renders
     // in full where it sits.
-    if (parents.length > 1) map.set(id, parents.includes(LIBRARY_BLOCK_ID) ? LIBRARY_BLOCK_ID : parents[0]!)
+    if (parents.length > 1) map.set(id, parents.includes(LIBRARY_BLOCK_ID) ? LIBRARY_BLOCK_ID : (parents.find(p => p !== FAVORITES_BLOCK_ID) ?? parents[0]!))
     else map.delete(id)
   }
 
@@ -1243,12 +1246,14 @@ export class SerializeModel {
     }
 
     // A drawer key is the definition's slug, or `slug@id` when two names
-    // share it. A collision that starts or ends moves every key of that slug.
+    // share it, as much of the id as tells it from the others'. A
+    // collision that starts, ends or takes another id moves the keys of
+    // that slug.
     const collided = new Set<string>()
     for (const slug of new Set([...before.slugIndex.keys(), ...after.slugIndex.keys()])) {
-      if (((before.slugIndex.get(slug)?.length ?? 0) > 1) !== ((after.slugIndex.get(slug)?.length ?? 0) > 1)) {
-        collided.add(slug)
-      }
+      const was = before.slugIndex.get(slug) ?? []
+      const is = after.slugIndex.get(slug) ?? []
+      if ((was.length > 1 || is.length > 1) && (was.length !== is.length || was.some(id => !is.includes(id)))) collided.add(slug)
     }
     if (renamed.size > 0 || collided.size > 0) {
       for (const [propertyId, holders] of this.defHolders) {

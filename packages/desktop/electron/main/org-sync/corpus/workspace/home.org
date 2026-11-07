@@ -86,6 +86,7 @@ From page three.
 :PROPERTIES:
 :ID: 11111111-0000-4000-a000-000000000001
 :mood: sunny
+:mood+: sunny
 :hora: <2026-10-01 Thu>
 :END:
 * TODO An Emacs task

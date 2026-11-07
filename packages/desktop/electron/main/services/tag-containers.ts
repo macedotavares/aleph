@@ -35,6 +35,24 @@ function tagName(ctx: Ctx, tagBlockId: string): string | null {
   return row === undefined || row === '' ? null : row
 }
 
+/**
+ * Whether `blockId` is one of a live tag's containers of `kinds`, placed on
+ * it. The file writes a tag's fields and template as its containers' rows,
+ * and a load reads them only on a tag (EA13d): a container off its tag, or
+ * its Fields in the trash while the tag isn't, loses them at the next load.
+ */
+export function isTagContainerOnTag(ctx: Ctx, blockId: string, kinds: readonly string[]): boolean {
+  return (
+    ctx.db
+      .prepare(
+        'SELECT 1 FROM blocks c JOIN placements p ON p.block_id = c.id JOIN placements t ON t.block_id = p.parent_id ' +
+          `WHERE c.id = ? AND c.kind IN (${kinds.map(() => '?').join(', ')}) AND t.parent_id = ? ` +
+          'AND p.parent_id NOT IN (SELECT block_id FROM trash)',
+      )
+      .get(blockId, ...kinds, TAGS_BLOCK_ID) !== undefined
+  )
+}
+
 /** Is `blockId` a live tag block — a named direct child of the Tags anchor? */
 export function isTagBlock(ctx: Ctx, blockId: string): boolean {
   return tagName(ctx, blockId) !== null

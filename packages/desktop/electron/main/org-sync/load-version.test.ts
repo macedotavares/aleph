@@ -21,7 +21,7 @@ import { createdOfId, joinFolder } from '@aleph/org'
 import { wallTime } from '@aleph/shared'
 import { listOrgFiles, readOrgTexts } from '../workspace-folder.js'
 
-const RECORDED = { version: 7, digest: 'dd99b480b58b0227' }
+const RECORDED = { version: 8, digest: 'a8f413ef426408dc' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 

@@ -414,7 +414,7 @@ function outlineRow(row: BlockWithPlacement): boolean {
 describe('a gesture made at the key', () => {
   it('lands in the window as the main process holds it, over the random walk', () => {
     const ctx = ctxOf()
-    const random = seeded(0x9a88)
+    const random = seeded(0x9a8a)
     const { ops, at, pick } = walkOps(ctx, random)
     let made = 0
     let reified = 0

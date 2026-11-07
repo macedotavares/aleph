@@ -89,6 +89,22 @@ describe('drawer keys', () => {
     expect(propertyDrawerKey('11111111-2222-3333-4444-555555555555', 'Role', idx)).toBe('role@11111111')
   })
 
+  // Ids made within a minute of each other start alike (UUIDv7): each key
+  // takes as much of its id as tells it from the others', and reads back.
+  it('colliding_ids_that_start_alike_take_more_of_the_id', () => {
+    const defs = [
+      def('01a1b347-1ecf-7bf3-9a90-1cff680fe23f', 'Status'),
+      def('01a1b347-1e9c-7606-bc92-885fa177763f', 'status'),
+      def('01a1b347-1e9c-7606-bc92-885fa1777640', 'status!'),
+      def('99999999-0000-0000-0000-000000000000', 'country'),
+    ]
+    const idx = buildPropertySlugIndex(defs)
+    const keys = defs.slice(0, 3).map(d => propertyDrawerKey(d.id, d.name, idx))
+    expect(keys).toEqual(['status@01a1b347-1ec', 'status@01a1b347-1e9c-7606-bc92-885fa177763', 'status@01a1b347-1e9c-7606-bc92-885fa177764'])
+    const ids = new Set(defs.map(d => d.id))
+    expect(keys.map(k => resolveDrawerKey(k, ids, idx))).toEqual(defs.slice(0, 3).map(d => d.id))
+  })
+
   // Change 7 (docs/plans/emacs-org-file.md): Org compares keys without
   // case, so a slug that is Org's or Aleph's own key takes the id suffix.
   it('reserved_name_in_any_case_gets_shortid_suffix', () => {

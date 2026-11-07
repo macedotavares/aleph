@@ -1061,3 +1061,12 @@ export interface TrashEntry {
   trashedAt: number
   entry: ReferenceEntry
 }
+
+/**
+ * What a restore did. A tag restored beside a live tag of its name joins it
+ * (EA13d, your answer of 2026-11-07): `joinedInto` names that tag, and the
+ * restored block is gone, so the restore leaves no step for an undo.
+ */
+export interface RestoredBlock {
+  joinedInto: string | null
+}
