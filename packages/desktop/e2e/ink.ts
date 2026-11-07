@@ -26,7 +26,13 @@ export interface Clip {
  * background, as a box in the page's CSS pixels; null when nothing draws
  * there. Read at the device's scale, so to a fraction of a CSS pixel.
  */
-export async function inkIn(page: Page, clip: Clip): Promise<Ink | null> {
+export async function inkIn(page: Page, area: Clip): Promise<Ink | null> {
+  // Whole pixels: a clip with a fraction draws shifted by it, so one edge
+  // read a pixel apart from one clip to the next, and a 1 and a 2 on one
+  // line came out 1.5px apart (2026-11-07).
+  const x = Math.floor(area.x)
+  const y = Math.floor(area.y)
+  const clip = { x, y, width: Math.ceil(area.x + area.width) - x, height: Math.ceil(area.y + area.height) - y }
   const png = await page.screenshot({ clip, scale: 'device', caret: 'initial', animations: 'disabled' })
   return page.evaluate(async ({ b64, clip }) => {
     // The page's content policy refuses a data: fetch; the bytes decode here.
