@@ -1,5 +1,5 @@
 // The caret is drawn (docs/plans/u3c-drawn-caret.md, design-system D47):
-// 2.5px on a 2× display and 2px at 1×, rounded, in the accent, one element
+// 2.5px on a 2× display and 3px at 1×, rounded, in the accent, one element
 // for every surface. It breathes
 // beside the focused text only, typing holds it solid for a moment, and
 // reduced motion hands it the system's blink. Where it stands is
@@ -98,7 +98,7 @@ test.describe('the caret', () => {
     }
   })
 
-  test('is 2px at 1×, and re-centres on its boundary when the density changes', async () => {
+  test('is 3px at 1×, and re-centres on its boundary when the density changes', async () => {
     const ws = await launchWith(LIST)
     try {
       const { page } = ws
@@ -125,7 +125,7 @@ test.describe('the caret', () => {
       // A move to a 1× display, with no key pressed after it.
       const cdp = await page.context().newCDPSession(page)
       await cdp.send('Emulation.setDeviceMetricsOverride', { width: 0, height: 0, deviceScaleFactor: 1, mobile: false })
-      await expect.poll(async () => (await placed()).width).toBe('2px')
+      await expect.poll(async () => (await placed()).width).toBe('3px')
       await expect.poll(async () => (await placed()).off).toBeLessThanOrEqual(0.5)
     } finally {
       await ws.close()

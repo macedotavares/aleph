@@ -470,14 +470,14 @@
   --motion-mark: 600ms;
 
   /* ── Caret ─────────────────────────────────────────────────────────────
-     Drawn, fully rounded and as tall as its line, in the accent (D47): 2px
+     Drawn, fully rounded and as tall as its line, in the accent (D47): 3px
      wide at the base text size, 2.5px on a 2× display (below), each a
      whole number of device pixels. It breathes as iA Writer's caret does:
      each `--caret-breath`, solid, a soft fade to `--caret-floor`, a moment
      there and a soft fade back (global.css has the measured shape). Typing
      or moving it holds it solid (`useDrawnCaret`). Under reduced motion it
      blinks as the system draws it. */
-  --caret-width: calc(2px * var(--type-scale));
+  --caret-width: calc(3px * var(--type-scale));
   --caret-color: var(--accent);
   --caret-breath: 1s;
   --caret-floor: 0%;
@@ -623,8 +623,8 @@
 }
 
 /* On a 2× display the caret is 2.5px, five device pixels. At 1× that would
-   be two pixels and a half-covered third, soft on one side, so it stays 2px
-   there. */
+   be two pixels and a half-covered third, soft on one side, so it is 3px
+   there, three whole pixels (your entry of 2026-10-28; 2px from 2026-10-06). */
 @media (min-resolution: 2dppx) {
   :root {
     --caret-width: calc(2.5px * var(--type-scale));
