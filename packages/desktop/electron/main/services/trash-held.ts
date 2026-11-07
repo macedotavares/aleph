@@ -14,7 +14,11 @@
 // a load). A held row's time is its entry's.
 
 import type { Database } from 'better-sqlite3'
+import { statement } from '../db/statements.js'
 import { liveAmong } from './library-filing.js'
+
+/** Each connection's watch, told when a settle has run, so the session's doesn't run it again. */
+const watches = new WeakMap<Database, TrashHeldWatch>()
 
 /**
  * Bring the held rows to what the entries hold: walked down from each entry
@@ -23,12 +27,13 @@ import { liveAmong } from './library-filing.js'
  */
 export function settleTrashHeld(db: Database): void {
   const entries = new Map(
-    (db.prepare('SELECT block_id, trashed_at FROM trash WHERE root_id IS NULL').all() as Array<{ block_id: string; trashed_at: number }>).map(
+    (statement(db, 'SELECT block_id, trashed_at FROM trash WHERE root_id IS NULL').all() as Array<{ block_id: string; trashed_at: number }>).map(
       (r) => [r.block_id, r.trashed_at],
     ),
   )
   const held = new Map<string, string>()
-  const childrenOf = db.prepare(
+  const childrenOf = statement(
+    db,
     'SELECT parent_id AS parent, block_id AS id FROM placements WHERE parent_id IN (SELECT value FROM json_each(?)) ORDER BY parent_id, position, rowid',
   )
   // Each level: the frontier's children, then which of them live on.
@@ -50,14 +55,15 @@ export function settleTrashHeld(db: Database): void {
   }
 
   const current = new Map(
-    (db.prepare('SELECT block_id, trashed_at, root_id FROM trash WHERE root_id IS NOT NULL').all() as Array<{
+    (statement(db, 'SELECT block_id, trashed_at, root_id FROM trash WHERE root_id IS NOT NULL').all() as Array<{
       block_id: string
       trashed_at: number
       root_id: string
     }>).map((r) => [r.block_id, r]),
   )
-  const drop = db.prepare('DELETE FROM trash WHERE block_id = ?')
-  const hold = db.prepare(
+  const drop = statement(db, 'DELETE FROM trash WHERE block_id = ?')
+  const hold = statement(
+    db,
     'INSERT INTO trash (block_id, trashed_at, root_id) VALUES (?, ?, ?) ' +
       'ON CONFLICT(block_id) DO UPDATE SET trashed_at = excluded.trashed_at, root_id = excluded.root_id',
   )
@@ -71,6 +77,9 @@ export function settleTrashHeld(db: Database): void {
   }
   if (db.inTransaction) write()
   else db.transaction(write)()
+  // What it wrote holds the entries as they stand: the session's settle
+  // before the save has nothing left to do, until a write marks it again.
+  watches.get(db)?.settled()
 }
 
 /** The function the triggers call. */
@@ -116,6 +125,7 @@ export class TrashHeldWatch {
   constructor(private readonly db: Database) {}
 
   install(): void {
+    watches.set(this.db, this)
     this.db.function(HEARD, () => {
       this.stale = true
     })
@@ -125,8 +135,14 @@ export class TrashHeldWatch {
   }
 
   uninstall(): void {
+    if (watches.get(this.db) === this) watches.delete(this.db)
     if (!this.db.open) return
     for (const [name] of TRIGGERS) this.db.exec(`DROP TRIGGER IF EXISTS temp.${HEARD}_${name}`)
+  }
+
+  /** A settle ran: the held rows hold what the entries do. */
+  settled(): void {
+    this.stale = false
   }
 
   /** Settle the held rows when a write since the last settle may have changed them. */
