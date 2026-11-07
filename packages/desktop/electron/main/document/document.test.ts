@@ -79,9 +79,11 @@ function outboxBuckets(doc: WorkspaceDocument): number[] {
   return [...new Set(doc.store.takeOutbox().map(([b]) => b))].sort((a, b) => a - b)
 }
 
-// More walks, longer: `DOCUMENT_SEEDS=5 DOCUMENT_STEPS=2000` runs five of 2,000 steps.
+// More walks, longer: `DOCUMENT_SEEDS=5 DOCUMENT_STEPS=2000` runs five of 2,000 steps;
+// `DOCUMENT_LOAD_SEEDS` sets the walks a load of the saved files is held over.
 const SEEDS = Number(process.env['DOCUMENT_SEEDS'] ?? 1)
 const STEPS = Number(process.env['DOCUMENT_STEPS'] ?? 400)
+const LOAD_SEEDS = Number(process.env['DOCUMENT_LOAD_SEEDS'] ?? 6)
 
 /**
  * The writer's cases that reach a state a load of the files builds
@@ -91,14 +93,13 @@ const STEPS = Number(process.env['DOCUMENT_STEPS'] ?? 400)
 const SEED_STOPS: ReadonlyArray<[caseStart: string, step: string]> = [
   // A row whose whole text is one link is the file's placement line: it loads as a place of its node.
   ['after rows Aleph takes away for good', 'a row of one link'],
-  // A row in the trash under a day the files leave out loads where the trash file can put it, in the Library.
-  ['after days visited', 'the day emptied'],
   ['after a trail kept', 'the Keep undone'],
   // A value's block linked from elsewhere is written as a link, and loads back from that link's label.
   ['after values, and a value written as its own line', 'the own-line value linked to'],
-  // Two definitions whose drawer keys collide: a value or a view loads under the first.
-  ['after a field hidden, renamed while hidden, made to collide', 'a slug collision while hidden'],
-  ['after a view set, its field renamed and made to collide', 'a slug collision'],
+  // A field in the trash: the index keeps its rows and views for an undo, the
+  // files key the rows by their own names and drop the views' sort and group,
+  // and the next open rebuilds (EA4).
+  ['after a view set, its field renamed and made to collide', 'its group field trashed, a field shown'],
 ]
 
 describe('the document (EA13a)', () => {
@@ -130,6 +131,40 @@ describe('the document (EA13a)', () => {
       }
     })
   }, 300_000)
+
+  // A load of the files a writer saved reads as its index, in the
+  // document's form, wherever a walk of the app's gestures leaves it: what
+  // a computer new to the workspace needs to read only what the logs
+  // changed past the base (EA13d, question 10).
+  it.each(Array.from({ length: LOAD_SEEDS }, (_, i) => i))('a load of the files a walk saved reads as the index that saved them (seed %i)', async seed => {
+    await withDocument(async ({ ctx }) => {
+      const zone = hostTimeZone()
+      const walk = walkOps(ctx, seeded(0x10ad + seed), { calendar: false })
+      const { at, pick } = walk
+      const ops = [...walk.ops, ...layoutOps(ctx, walk)]
+      for (at.n = 0; at.n < STEPS; at.n++) {
+        try {
+          pick(ops)()
+        } catch {
+          // A refused operation changes nothing.
+        }
+        if (at.n % 50 !== 49) continue
+        await new Promise(resolve => setImmediate(resolve))
+        const saved = renderWorkspace(ctx.db)
+        const root = mkdtempSync(join(tmpdir(), 'aleph-document-load-'))
+        const loaded = openDatabase(join(root, 'index'))
+        try {
+          loadWorkspace(loaded, saved.text, { zone, trash: renderTrash(ctx.db, saved.written).text })
+          // The folder's `.aleph/` copies load apart from the files.
+          const apart = (lines: string[]) => lines.filter(l => !/^settings (graph_node_positions|asset_widths|workspace_settings):/.test(l))
+          expect(apart(differences(indexState(loaded), indexState(ctx.db))), `step ${at.n}`).toEqual([])
+        } finally {
+          loaded.close()
+          rmSync(root, { recursive: true, force: true })
+        }
+      }
+    })
+  }, 120_000)
 
   it.each(SCENARIOS)('after the writer\'s case %s, holds what the index holds, and what a seed of the saved files holds', async (name, run) => {
     // The seed holds until a case reaches what a load of the files builds

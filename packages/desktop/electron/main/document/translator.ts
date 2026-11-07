@@ -218,6 +218,10 @@ export class Translator {
   private readonly children: Statement
   /** The blocks a tag's name is on: its carriers, and its template copies. */
   private readonly carriers: Statement
+  /** The blocks under a parent that stand in more than one place. */
+  private readonly clonesUnder: Statement
+  /** The tags that extend a tag, or take it for their children: what they read leaves it out while it is in the trash. */
+  private readonly linkingTag: Statement
 
   constructor(
     private readonly db: Database,
@@ -237,6 +241,10 @@ export class Translator {
     this.parents = db.prepare('SELECT parent_id FROM placements WHERE block_id = ? AND parent_id IS NOT NULL').pluck()
     this.children = db.prepare('SELECT block_id FROM placements WHERE parent_id = ?').pluck()
     this.carriers = db.prepare('SELECT block_id FROM block_tags WHERE tag = ? UNION SELECT id FROM blocks WHERE template_tag = ?').pluck()
+    this.clonesUnder = db
+      .prepare('SELECT p.block_id FROM placements p WHERE p.parent_id = ? AND EXISTS (SELECT 1 FROM placements q WHERE q.block_id = p.block_id AND q.id != p.id)')
+      .pluck()
+    this.linkingTag = db.prepare("SELECT 'tag_extends', tag_id FROM tag_extends WHERE parent_id = ? UNION SELECT 'tag_children', tag_id FROM tag_children WHERE child_id = ?").raw()
     this.linked = db.prepare("SELECT DISTINCT target FROM block_links WHERE source_kind = 'block' AND source_id = ?").pluck()
     this.trailsNaming = db.prepare('SELECT block_id FROM block_trails WHERE (from_id = ? AND from_label = ?) OR (to_id = ? AND to_label = ?)').pluck()
     this.valuesNaming = db
@@ -272,6 +280,19 @@ export class Translator {
     // child under it, a day with its first row or its last).
     for (const parent of listed) if (parent !== DOCUMENT_ROOTS) blocks.add(parent)
     for (const id of get('s:trash')) for (const parent of this.parents.all(id) as string[]) blocks.add(parent)
+    // A clone placed under a block in or out of the trash: the place its
+    // heading is written under may be another now.
+    for (const id of get('s:trash')) for (const clone of this.clonesUnder.all(id) as string[]) blocks.add(clone)
+    // A tag in or out of the trash: the tags that extend it or take it for
+    // their children read it again (`SETTINGS`' where).
+    const owners = new Map<string, Set<string>>()
+    for (const id of get('s:trash')) {
+      for (const [table, tag] of this.linkingTag.all(id, id) as Array<[string, string]>) {
+        let set = owners.get(table)
+        if (set === undefined) owners.set(table, (set = new Set(get(`s:${table}`))))
+        set.add(tag)
+      }
+    }
     // A block whose names changed: the rows holding a label one name gives
     // and the other doesn't read it differently now, as following or as
     // their own (a rename's relabel, a node turned into code, an edit in
@@ -346,13 +367,13 @@ export class Translator {
     for (const parent of listed) if (parent !== LIBRARY_BLOCK_ID) lists.set(parent, reader.list(parent))
     const settings: Array<[SettingsTable, string, SettingsRow[]]> = []
     for (const table of SETTINGS) {
-      const owners =
+      const of =
         table.table === 'tag_properties'
           ? [...tagNames].flatMap(name => reader.tagOwners(name))
           : table.table === 'block_trails'
             ? [...trails]
-            : [...get(`s:${table.table}`)]
-      for (const owner of new Set(owners)) settings.push([table, owner, reader.settings(table, owner)])
+            : [...(owners.get(table.table) ?? get(`s:${table.table}`))]
+      for (const owner of new Set(of)) settings.push([table, owner, reader.settings(table, owner)])
     }
 
     // The writes.

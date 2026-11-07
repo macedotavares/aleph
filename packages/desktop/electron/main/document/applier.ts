@@ -652,7 +652,9 @@ export class Applier {
     const rows = statement(db, `SELECT * FROM placements WHERE block_id = ? AND parent_id IS NOT NULL AND parent_id != '${LIBRARY_BLOCK_ID}' ORDER BY rowid`).all(id) as Array<
       Record<string, unknown> & { parent_id: string }
     >
-    if (same(rows.map(r => r.parent_id), places)) return
+    // Placed alike, in another order the document leaves out.
+    const now = this.reader.places(id)
+    if (Array.isArray(now) && same(now, places)) return
     const order = new Map(places.map((p, i) => [p, i]))
     const sorted = [...rows].sort((a, b) => (order.get(a.parent_id) ?? places.length) - (order.get(b.parent_id) ?? places.length))
     for (const r of rows) statement(db, 'DELETE FROM placements WHERE id = ?').run(r['id'])

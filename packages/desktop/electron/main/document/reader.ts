@@ -13,12 +13,14 @@
 // `{ ref }`, a trail's end its id, a tag its tag block's id.
 
 import type { Database } from 'better-sqlite3'
-import { parsePropertyValues } from '@aleph/org'
+import { flattenOrgLabel, parsePropertyValues } from '@aleph/org'
 import {
   CODE_KIND,
   DAYS_BLOCK_ID,
   DOCUMENT_ROOTS,
+  FAVORITES_BLOCK_ID,
   LIBRARY_BLOCK_ID,
+  PROPERTIES_BLOCK_ID,
   TAGS_BLOCK_ID,
   codeTitle,
   formatOrgLink,
@@ -65,10 +67,13 @@ export const SETTINGS: readonly SettingsTable[] = [
   // A binding names its tag by name; the document keeps the tag's id.
   { table: 'tag_properties', key: ['tag', 'property_id'], owner: 'tag', rank: 'position' },
   { table: 'tag_colors', key: ['tag_id'], owner: 'tag_id' },
-  { table: 'tag_extends', key: ['tag_id', 'parent_id'], owner: 'tag_id', rank: 'position' },
+  // A tag in the trash is left out of what a tag extends and of the tag its
+  // children take, as the files leave it out: the index keeps the row for an
+  // undo, and the next open rebuilds without it (EA4, `namesTrashedSchema`).
+  { table: 'tag_extends', key: ['tag_id', 'parent_id'], owner: 'tag_id', rank: 'position', where: 'parent_id NOT IN (SELECT block_id FROM trash)' },
   { table: 'tag_tasks', key: ['tag_id'], owner: 'tag_id' },
   { table: 'tag_clippings', key: ['tag_id'], owner: 'tag_id' },
-  { table: 'tag_children', key: ['tag_id'], owner: 'tag_id' },
+  { table: 'tag_children', key: ['tag_id'], owner: 'tag_id', where: 'child_id NOT IN (SELECT block_id FROM trash)' },
   { table: 'block_search_queries', key: ['block_id'], owner: 'block_id' },
   { table: 'block_trails', key: ['block_id'], owner: 'block_id' },
   { table: 'block_views', key: ['block_id'], owner: 'block_id' },
@@ -177,18 +182,17 @@ export class DocumentReader {
       delete own['created']
       delete own['updated']
     }
+    // The files write when a task closed while it is done (`CLOSED:`): a
+    // merge can keep one device's tick undone and the other's time.
+    if (row.task_state !== 'done') delete own['closed']
     const text = this.text(row.content, row.kind)
     if (text !== '') own['text'] = text
     if (row.template_tag !== null && row.template_tag !== '') own['templateTag'] = this.tagId(row.template_tag)
 
-    // Its places: the Library's mark, and the other parents in the order they
-    // were made, which picks the one a clone's heading is written under.
-    const parents = statement(db, 'SELECT parent_id FROM placements WHERE block_id = ? AND parent_id IS NOT NULL ORDER BY rowid', {
-      pluck: true,
-    }).all(id) as string[]
-    // A clone the Library holds is written in full there, wherever else it stands.
-    if (parents.includes(LIBRARY_BLOCK_ID)) own['lib'] = 1
-    else if (parents.length > 1) own['places'] = parents
+    // Its places: the Library's mark, or where a clone is written in full and the others.
+    const places = this.places(id)
+    if (places === 'lib') own['lib'] = 1
+    else if (places !== null) own['places'] = places
 
     const hidden = statement(db, 'SELECT property_id FROM block_hidden_fields WHERE block_id = ? ORDER BY created_at, rowid', {
       pluck: true,
@@ -268,12 +272,17 @@ export class DocumentReader {
    * A value: a text, or a node by id, its label kept only when it doesn't
    * follow the node. A value's label is the node's plain text (a code
    * block's title), and an empty one is the label a value is made with.
+   * The file writes a label flattened, a file link its words (EA13d): a
+   * label follows its node as the index holds it or as a load reads it.
    */
   private value(value: string, ref: string | null): DocumentValue {
     if (ref === null) return value
     const line = this.ownLine(ref)
     if (line !== null) return this.text(line, null)
-    const follows = value === '' || this.following(ref, (content, kind) => (kind === CODE_KIND ? codeTitle(content) : stripOrgLinks(content))).includes(value)
+    const flat = flattenOrgLabel(value)
+    const follows =
+      value === '' ||
+      this.following(ref, (content, kind) => (kind === CODE_KIND ? codeTitle(content) : stripOrgLinks(content))).some(l => l === value || flattenOrgLabel(l) === flat)
     return follows ? { ref } : { ref, label: value }
   }
 
@@ -465,6 +474,30 @@ export class DocumentReader {
       if (c === DAYS_BLOCK_ID) return [a!, b!]
     }
     return []
+  }
+
+  /**
+   * A block's places as its record keeps them: 'lib' for a clone the Library
+   * holds, written in full there wherever else it stands; null for one
+   * place. Else the parent its heading is written under, then the others by
+   * id: the writer writes it under the first place made whose parent is out
+   * of the trash, a pin last (a definition under Properties), and a load makes the
+   * others in the order the files and the trash file name them, which the
+   * document leaves out.
+   */
+  places(id: string): 'lib' | string[] | null {
+    const parents = statement(
+      this.db,
+      'SELECT parent_id, parent_id IN (SELECT block_id FROM trash) AS trashed FROM placements WHERE block_id = ? AND parent_id IS NOT NULL ORDER BY rowid',
+      { raw: true },
+    ).all(id) as Array<[string, number]>
+    if (parents.some(([p]) => p === LIBRARY_BLOCK_ID)) return 'lib'
+    if (parents.length < 2) return null
+    const definition = statement(this.db, 'SELECT 1 FROM property_definitions WHERE id = ?', { pluck: true }).get(id) !== undefined
+    const live = parents.filter(([, trashed]) => trashed === 0).map(([p]) => p)
+    const home = definition ? PROPERTIES_BLOCK_ID : (live.find(p => p !== FAVORITES_BLOCK_ID) ?? live[0])
+    const others = parents.map(([p]) => p).filter(p => p !== home).sort()
+    return home === undefined ? others : [home, ...others]
   }
 
   // --- settings ---------------------------------------------------------------------

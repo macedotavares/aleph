@@ -1149,6 +1149,60 @@ keeps only what the files hold. A test holds a load of the saved files to
 the writer's index over random walks, and the short path goes on once it
 runs clean. The comparison's own failures go first.
 
+**Closing the gaps, 2026-11-07.** A probe loaded the files after each step
+of random walks and held the load to the writer's index in the document's
+form; each difference went back to its source. Most were the app's own
+bugs, which the files only showed:
+
+- Two fields whose names slug alike, made within a minute, took one drawer
+  key: a UUIDv7's first 8 characters are its time. A key takes as much of
+  the id as tells it from the others'.
+- A pinned row whose first place went, with a clone left, was written in
+  full in Favorites; a load put the clone first, and the save after it
+  moved the heading. A pin is home only when nothing else is reached.
+- A tag's `Fields` could be dragged off the tag or deleted alone, losing
+  its fields at the next load. Both are refused.
+- A field holding a value twice lost one at a load, and the save after it
+  rewrote the line. A load reads each value the line lists.
+- A row trashed from a day that held nothing else came back in the
+  Library: the files leave the day out. The trash's graft makes the day,
+  its id holding its date.
+- A restore filed its rows before the rows held with it came back, so a
+  clone among them lost its Library entry; a row restored after its
+  parent went to the trash showed nowhere; a restored tag didn't bind its
+  fields again; undoing a paste could leave a node a cut kept in no place.
+  Each is fixed in the service.
+- A restored tag beside a live tag of its name made two tags of one name;
+  a field renamed to another's name failed halfway when a row held both.
+
+**Your answers, 2026-11-07:** a restored tag joins the live tag of its
+name, as two Macs' tags join (`services/tag-join.ts`, from the merge's
+upkeep), and leaves no undo step; a field's name another field has is
+refused. Typed into a field's row, one save a keystroke, a name passes
+through others on its way: that refusal waits for a check at the edit's
+end, filed in the backlog.
+
+The document now keeps what the files hold where the index keeps more: a
+tag's child tag or parent in the trash is left out (`SETTINGS`' where), a
+clone's places are its home and the rest by id, a closed time only on a
+done task, and a value's label follows its node read flattened as the
+file writes it. The rest of the trash's dormant links (a field bound to a
+trashed definition, a binding, a task setting, a view or hidden mark naming
+one) stay the index's until the next open rebuilds (EA4). `document.test.ts`
+holds a load of the saved files to the writer's index over six walks; the
+probe ran clean over 200 walks of 300 steps, and after every step of 20.
+The join reading every block passes the late joiner at 20 seeds.
+
+**The short path waits.** The late joiner reading past the base still
+parts at 2 of 20 seeds, and not by the load: after a merge, the writer's
+index can lag its own document (a clone's Library entry the document holds
+and the index doesn't), and catches up later with no record in any log, so
+a computer reading past the base never hears of it. Reading every block
+masks it. The short path (`Tenure.held`, `sinceBase`, and a save naming its
+files with no base while a row names something in the trash) waits on the
+local branch `ea13d-join-short-path` until the writer holds its document
+after every merge.
+
 ## What it changes elsewhere
 
 - `CLAUDE.md`: the first rule (the document holds the truth, and the org
