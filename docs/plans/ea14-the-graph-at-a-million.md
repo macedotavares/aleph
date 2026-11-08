@@ -186,6 +186,21 @@ of up to 84 ms.
 **Memory at a million**: cosmos.gl's window 596 MB and its GPU process
 449 MB; the WebGL renderer's 215 MB and 165 MB. Both within the budget.
 
+**The far view's level of detail**, measured after: the nodes as the GPU's
+points with no multisampling, and the links drawn with no instancing, each
+reading its ends from a texture, faded out past 150 px on screen as
+cosmos.gl fades them.
+
+| | 100k | 340k | 1M |
+|---|---|---|---|
+| The nodes | 5 (6) | 10 (12) | 11 to 14 (16 to 17) |
+| The nodes and the links, the whole graph on screen | 9.5 (11) | 14 (17) | 47 to 52 (55 to 61) |
+| The same, zoomed in eight times | 9 (12) | 14 (16) | 12 (16) |
+
+Leaving out the links shorter than 1.5 or 3 px changes nothing: at a
+million, in this layout, the far view's cost is its links of 3 to 150 px,
+blended over each other in the dense middle.
+
 ### What it says
 
 1. **The open from kept places is solved**: the kept graph in blobs, read
@@ -194,10 +209,13 @@ of up to 84 ms.
    faster than today's. A million still takes many minutes to settle in
    its space; a layout in levels (a summary of the graph laid out first,
    each level refining the one above) cuts the steps it needs.
-3. **The far view of a million can't draw every node and edge each frame
-   at 60 frames a second**, by either renderer: the nodes alone take 55 ms
-   on the M4, a frame 16.7 ms. Up to about 340k nodes on screen, live
-   drawing holds 60 frames with long edges faded.
+3. **Drawing holds 60 frames a second with a level of detail**, the
+   nodes as points and the links long on screen faded: up to 340k nodes
+   with the whole graph on screen, and a million once zoomed in. The far
+   view of a million with every link takes three frames (50 ms); drawn
+   across frames into a layer kept between them, its links catch up
+   within about four frames of the camera stopping while the nodes stay
+   live. cosmos.gl's own drawing takes 149 ms at a million.
 4. **Labels and hover need new methods**: the label pass grows with the
    square of the nodes, and hover tests every node.
 5. **Today's whole-graph steps go with the kept graph**: the read's sort,
