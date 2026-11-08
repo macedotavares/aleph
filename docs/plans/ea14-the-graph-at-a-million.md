@@ -16,6 +16,131 @@ question 8). The design below, a neighbourhood by default, is replaced; this
 plan is written again from that answer. Its question 2 (a node with
 hundreds of links) still holds for the local graph.
 
+## EA14a — The measure
+
+Begun 2026-11-08 at your word ("do it"), as EA7 measured the shared
+document before EA13 was designed. Each of the Graph's four parts at a
+million nodes, on this Mac (an M4 with a 10-core GPU and 16 GB), in
+Electron 44's own renderer.
+
+### The data
+
+Showoff's graph as the app projects it (`projectGraph`), tiled: each tile a
+copy of its blocks and their edges, the tags shared by every tile, and one
+link in ten pointed at the same block in another tile, so the whole is one
+graph with showoff's local shape and tags with many carriers. Three sizes:
+
+- **100,000 nodes**, the probe's largest workspace drawn whole;
+- **340,000 nodes**, a million blocks if a third of them are in the graph,
+  as in showoff (2,326 nodes of 6,870 blocks);
+- **1,000,000 nodes**, every block in the graph, the bound.
+
+### What is measured
+
+1. **Drawing**: a frame with everything on screen, then zoomed in, while
+   the camera moves; the time of each frame's work to the GPU's finish,
+   median and 95th percentile over 120 frames. Today's canvas as the
+   baseline, a WebGL renderer written for the measure, and the libraries
+   cosmos.gl and sigma.js.
+2. **The layout**: the time of a step, and of a whole settling, for today's
+   d3-force in a worker, ForceAtlas2 in a worker (graphology), and
+   cosmos.gl's layout on the GPU; each result drawn to a picture, to judge
+   by eye.
+3. **The open from kept places**: the graph read from tables in the index
+   into arrays of numbers in the main process, and sent to the window.
+4. **The saved places**: today's `graph-positions.json` at each size, its
+   bytes and its write.
+5. **Memory**: the window's and the GPU's, at each size.
+
+### What counts as a hit (Claude's call)
+
+- **Drawing**: 10 ms or less at the 95th percentile with everything on
+  screen at a million nodes, leaving the rest of a 16 ms frame for hover,
+  labels and the compositor.
+- **The layout while it runs**: no long task on the window's thread (50 ms),
+  and 4 ms or less of it a frame.
+- **The first layout**: no budget; measured, and given a designed progress
+  whatever it takes.
+- **The open from kept places**: the first dots within a quarter second,
+  everything drawn within a second, at a million nodes.
+- **Memory**: the window within 1.5 GB at a million nodes, GPU included.
+
+### The code
+
+In the scratchpad while it measures: a small Electron app on the
+desktop's own Electron, its pages bundled by esbuild, the libraries
+installed beside it. What the design keeps moves into the repo with EA14b.
+
+### Measured, the CPU's half (2026-11-08)
+
+The graphs: 100,020 nodes and 199,520 edges; 341,820 and 682,080;
+1,002,120 and 1,999,840 (showoff's 2,370 nodes and 4,640 edges tiled 43,
+147 and 431 times). Two thirds of the edges are links, drawn as the Graph
+opens; the rest join a block to its tag.
+
+**The open from kept places** meets its budget at every size, kept as
+blocks of numbers. The kept graph in two shapes, a row a node and a row an
+edge, or blobs of 65,536 nodes (kind, tag and place) and of 131,072 edges:
+
+| | 100k | 340k | 1M |
+|---|---|---|---|
+| Rows read into arrays | 0.15 s | 0.49 s | 1.6 s |
+| Blobs read | 1.5 ms | 4 ms | 15 ms |
+| In the window: the first blob, all of them | 3 ms, 4 ms | 4 to 7 ms, 7 to 11 ms | 17 ms, 24 to 26 ms |
+| The window's long tasks | none | none | none |
+
+**Today's code** at each size, the steps that read the whole graph:
+
+| | 100k | 340k | 1M |
+|---|---|---|---|
+| The read's sort of node ids by code point (main process) | 1.0 s | 3.6 s | 11.4 s |
+| The read sent as JSON | 35 MB | 119 MB | 351 MB |
+| `useGraphData`'s check that a read draws the same (the window, at every settle while it shows) | 0.28 s | 1.1 s | 5.3 s |
+| Label placement, `labelZooms` (the window) | 53 s | | |
+| Hover: every node tested at each pointer move | a scan | a scan | a scan |
+
+Label placement grows with about the square of the nodes: 0.5 s at
+10,000, 4.2 s at 30,000 and 53 s at 100,000, measured on parts of the
+100k layout. At a million it would run for hours. A quadtree for hover
+builds in 50 ms, 0.2 s and 0.8 s, and finds the node under the pointer in
+4 µs at every size.
+
+**The layout on the CPU**, in a worker, with today's forces (75 steps to
+settle) and with ForceAtlas2 (graphology's, Barnes–Hut):
+
+| | 100k | 340k | 1M |
+|---|---|---|---|
+| Today's layout, a step | 1.2 s | 5.7 s | 25 s |
+| Today's layout, settled | 95 s | about 7 minutes | about 32 minutes |
+| ForceAtlas2, a step | 0.75 s | 4.8 s (40 s at worst) | 135 s |
+| The window's long tasks | none | none | one of 175 ms, the arrays handed to the worker |
+| The window's memory | | | 1.5 GB |
+
+Today's layout from scratch at 100k settles as a tangle: 75 steps don't
+undo the seed. ForceAtlas2 shows each tile's hubs as spokes, the nodes with
+no link in a ring. Neither reaches a million.
+
+**cosmos.gl's layout in software** (no GPU, below): 30 ms a step at 100k,
+and in 20 seconds the tags' colours gather into regions. Its GPU numbers
+come with the GPU's half.
+
+**The saved places**, `.aleph/graph-positions.json` as written today:
+
+| | 100k | 340k | 1M |
+|---|---|---|---|
+| The file | 5.3 MB | 18 MB | 53 MB |
+| Written: JSON made, on the main process | 44 ms | 190 ms | 600 ms |
+| Read and parsed | 89 ms | 232 ms | 448 ms |
+| One of the document's 4,096 buckets | 1.3 KB | 4.3 KB | 12.6 KB |
+| Binary, 24 bytes a node | 2.4 MB | 8.2 MB | 24 MB |
+
+**Found on the way: the command sandbox keeps Electron off the GPU.** A
+session's commands run in a sandbox (`.claude/settings.local.json`) where
+Electron's GPU process can't start (`gl=none`), and the window draws in
+software. Every number above is the CPU's and holds; anything drawn from a
+sandboxed session, the probe's frames of the Graph included, is software's.
+The GPU's half runs outside it (`gpu-run.sh`).
+
 ## What EA14 starts from
 
 - **Your answer of 2026-10-22** (question 8): at a million blocks the Graph
