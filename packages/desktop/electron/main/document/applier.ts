@@ -78,6 +78,8 @@ export interface Applied {
   tagged: string[]
   /** The blocks it gave a text where they had none. */
   filled: string[]
+  /** The blocks it put in a list or took out of one: their Library filing follows (`merge-upkeep.ts`). */
+  placed: string[]
   /** The settings tables the import named. */
   tables: string[]
   /**
@@ -275,10 +277,11 @@ export class Applier {
     const TRASH = SETTINGS.filter(t => t.table === 'trash')
     let settings = this.writeSettingsOf(TRASH, names, contentOf, now)
     const waiting: string[] = []
+    const placed = new Set<string>()
     let lists = 0
     for (const parent of names.lists) {
       if (parent === LIBRARY_BLOCK_ID) continue
-      const r = this.writeList(parent, side.list(parent), now)
+      const r = this.writeList(parent, side.list(parent), now, placed)
       if (r === 'written' || r === 'waiting') lists++
       if (r === 'waiting') waiting.push(parent)
     }
@@ -312,6 +315,7 @@ export class Applier {
       made: [...written.keys()].filter(id => !before.has(id)),
       tagged,
       filled: [...written.keys()].filter(id => (before.get(id)?.content ?? '') === '' && fill(id) !== ''),
+      placed: [...placed],
       tables: [...names.settings.keys()],
       unheld: this.project(kept),
     }
@@ -571,7 +575,7 @@ export class Applier {
    * after, as a reload puts it (EA11). An entry whose block the index
    * doesn't hold yet waits for the import that brings it.
    */
-  private writeList(parent: string, entries: readonly DocumentEntry[], now: number): 'same' | 'written' | 'waiting' {
+  private writeList(parent: string, entries: readonly DocumentEntry[], now: number, placed: Set<string>): 'same' | 'written' | 'waiting' {
     const db = this.db
     const exists = statement(db, 'SELECT 1 FROM blocks WHERE id = ?', { pluck: true })
     // A parent the index doesn't hold: a day another device made and left
@@ -600,6 +604,11 @@ export class Applier {
     }
     const visible = this.reader.list(parent)
     if (sameEntries(visible, target)) return waiting ? 'waiting' : 'same'
+    // The blocks that come into the list or leave it.
+    const had = new Set(visible.map(e => e.b))
+    const wants = new Set(target.map(e => e.b))
+    for (const b of had) if (!wants.has(b)) placed.add(b)
+    for (const b of wants) if (!had.has(b)) placed.add(b)
     const pid = parent === DOCUMENT_ROOTS ? null : parent
     const rows = (
       pid === null

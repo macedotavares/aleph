@@ -18,7 +18,7 @@ import { loadWorkspace } from '../org-sync/load.js'
 import { renderWorkspace } from '../org-sync/sync.js'
 import { throughFolder } from '../org-sync/test-support.js'
 import { TEMPLATE_KIND } from '@aleph/org'
-import { addPropertyValue, addTag, addTagProperty, createBlock, ensureTagContainer, getBlockProperties, getOrCreateDate, setBlockNote, setTaskState, updateBlock } from '../services/blocks.js'
+import { addPropertyValue, addTag, addTagProperty, createBlock, ensureTagContainer, getBlockProperties, getOrCreateDate, hideBlockField, renameTag, setBlockNote, setTaskState, updateBlock } from '../services/blocks.js'
 import type { Ctx } from '../services/context.js'
 import { createPlacement, movePlacement } from '../services/placements.js'
 import { deleteRendering } from '../services/delete-rendering.js'
@@ -484,6 +484,32 @@ describe('the upkeep a merge needs, on the computer that writes the files (EA13b
     )
   })
 
+  for (const writer of ['a', 'b'] as const) {
+    it(`a tag renamed on one to a name the other gave a new tag is one, ${writer} writing the files`, async () => {
+      await withDevices(
+        (a, b) => {
+          tag(b, FILM, 'notion')
+          addTagProperty(b.ctx, 'notion', STATUS)
+          settled(b)
+          exchange([a, b])
+          tag(a, PERSON, 'idea')
+          addTagProperty(a.ctx, 'idea', DIRECTOR)
+          settled(a)
+          renameTag(b.ctx, 'notion', 'idea')
+          settled(b)
+          exchange([a, b])
+          for (const d of [a, b]) {
+            expect(tagBlocksOf(d, 'idea')).toHaveLength(1)
+            for (const id of [PERSON, FILM]) expect(d.ctx.db.prepare('SELECT tag FROM block_tags WHERE block_id = ?').pluck().all(id)).toContain('idea')
+            expect(d.ctx.db.prepare('SELECT property_id FROM tag_properties WHERE tag = ? ORDER BY property_id').pluck().all('idea')).toEqual([STATUS, DIRECTOR].sort())
+          }
+          same(a, b, 'after')
+        },
+        writer === 'a' ? [true, false] : [false, true],
+      )
+    })
+  }
+
   it('a task ticked on one while the other set its field: the box and the field agree', async () => {
     await withDevices(
       (a, b) => {
@@ -508,6 +534,59 @@ describe('the upkeep a merge needs, on the computer that writes the files (EA13b
             .pluck()
             .all(WRITE, STATUS)
           expect(word).toEqual([DONE])
+        }
+        same(a, b, 'after')
+      },
+      [true, false],
+    )
+  })
+
+  it('a clone that lost a place on one and gained one on the other is filed in the Library, as in two places', async () => {
+    await withDevices(
+      (a, b) => {
+        const filed = (d: Device) => d.ctx.db.prepare('SELECT 1 FROM placements WHERE block_id = ? AND parent_id = ?').pluck().get(MENTION, LIBRARY_BLOCK_ID) === 1
+        createPlacement(a.ctx, MENTION, PERSON, positionAfterLast(a.ctx.db, PERSON))
+        settled(a)
+        exchange([a, b])
+        expect(filed(a)).toBe(true)
+        // On a, back to one place, and out of the Library; on b, a third.
+        deleteRendering(a.ctx, placementOf(a.ctx.db, MENTION, PERSON))
+        settled(a)
+        expect(filed(a)).toBe(false)
+        createPlacement(b.ctx, MENTION, FILM, positionAfterLast(b.ctx.db, FILM))
+        settled(b)
+        exchange([a, b])
+        for (const d of [a, b]) {
+          expect(parentsOf(d, MENTION)).toEqual([HOME_BLOCK_ID, FILM].sort())
+          expect(filed(d)).toBe(true)
+        }
+        same(a, b, 'after')
+      },
+      [true, false],
+    )
+  })
+
+  it('a field hidden on one as the other gave it a value shows the value', async () => {
+    await withDevices(
+      (a, b) => {
+        hideBlockField(a.ctx, WRITE, STATUS)
+        settled(a)
+        // On b, edits enough to the row that its fields win the merge.
+        for (const note of ['One', 'Two', 'Three']) {
+          setBlockNote(b.ctx, WRITE, note)
+          settled(b)
+        }
+        const status = getBlockProperties(b.ctx, WRITE).find(p => p.propertyId === STATUS)!
+        addPropertyValue(b.ctx, status, 'Done', DONE)
+        settled(b)
+        exchange([a, b])
+        for (const d of [a, b]) {
+          const values = d.ctx.db
+            .prepare('SELECT v.ref_block_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE bp.block_id = ? AND bp.property_id = ?')
+            .pluck()
+            .all(WRITE, STATUS)
+          expect(values).toContain(DONE)
+          expect(d.ctx.db.prepare('SELECT 1 FROM block_hidden_fields WHERE block_id = ? AND property_id = ?').get(WRITE, STATUS)).toBeUndefined()
         }
         same(a, b, 'after')
       },

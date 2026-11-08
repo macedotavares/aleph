@@ -12,13 +12,18 @@
 // - A Template row trashed: the trash's cascade over its copies, as
 //   `trashBlock` runs it; and a copy new to this computer of a row in the
 //   trash goes as the cascade would have taken it.
-// - Two tags of one name, made on two devices before they met (`renameTag`
-//   refuses a name in use, so none other makes them): one, the first under
-//   Tags, which every device orders alike, taking the other's fields,
-//   Template rows, settings and links.
+// - Two tags of one name, made or renamed on two devices before they met
+//   (`renameTag` refuses a name in use, so none other makes them): one, the
+//   first under Tags, which every device orders alike, taking the other's
+//   fields, Template rows, settings and links.
 // - A task box and the field it maps agree, by the box (T9), as the box's
 //   gesture keeps them; a merge can keep one device's box and the other's
 //   field.
+// - A field hidden on a row (×) on one device as the other gave it a value:
+//   the value shows, as a load reads a drawer that holds both.
+// - The Library's filing (O7), a rule over a row's tags and places: one
+//   device took a clone's second place away, unfiling it, as the other gave
+//   it a third; the merge left it in two places and out of the Library.
 //
 // What a follow-up only adds where something is missing finds the rest done
 // by the gesture itself. The load's other passes stay out: they mend what an
@@ -36,6 +41,7 @@ import type { Ctx } from '../services/context.js'
 import { blocksAtOrBelow, lineageOf } from '../services/tag-lineage.js'
 import { joinTag } from '../services/tag-join.js'
 import { reconcileTaskFieldsAtLoad } from '../services/tag-tasks.js'
+import { reconcileLibraryFilingOf, reconcileSubtree } from '../services/library-filing.js'
 import { cascadeTrashTemplateCopies } from '../services/trash.js'
 import { settleTrashHeld } from '../services/trash-held.js'
 
@@ -49,6 +55,8 @@ export interface MergeTouched {
   tagged: Iterable<string>
   /** Those it gave a text where they had none. */
   filled: Iterable<string>
+  /** Those it put in a list or took out of one. */
+  placed: Iterable<string>
   /** The tags whose lineage it changed. */
   extended: Iterable<string>
   /** The blocks it put in the trash or took out. */
@@ -67,9 +75,10 @@ export function settleMerge(ctx: Ctx, now: number, touched: MergeTouched): void 
   const made = live(touched.made)
   const tagged = live(touched.tagged)
   const filled = live(touched.filled)
+  const placed = live(touched.placed)
   const extended = live(touched.extended)
   const trashed = live(touched.trashed)
-  if (blocks.length + made.length + tagged.length + filled.length + extended.length + trashed.length === 0) return
+  if (blocks.length + made.length + tagged.length + filled.length + placed.length + extended.length + trashed.length === 0) return
   db.transaction(() => {
     const parentOf = statement(db, 'SELECT parent_id FROM placements WHERE block_id = ? ORDER BY rowid LIMIT 1', { pluck: true })
     const kindOf = statement(db, 'SELECT kind FROM blocks WHERE id = ?', { pluck: true })
@@ -77,9 +86,10 @@ export function settleMerge(ctx: Ctx, now: number, touched: MergeTouched): void 
     const inTrash = statement(db, 'SELECT 1 FROM trash WHERE block_id = ?', { pluck: true })
 
     // Two tags of one name, joined first: what follows reads one tag. A tag
-    // block new to this computer alone: one restored from the trash beside a
-    // tag made since is two tags of your own, which a merge didn't make.
-    const newTags = made.filter(id => parentOf.get(id) === TAGS_BLOCK_ID)
+    // block new to this computer, or one the take renamed: one restored from
+    // the trash beside a tag made since is two tags of your own, which a
+    // merge didn't make, and its restore joins them (`tag-join.ts`).
+    const newTags = [...new Set([...made, ...blocks])].filter(id => parentOf.get(id) === TAGS_BLOCK_ID)
     const kept = joinTagsOfOneName(ctx, now, newTags)
     // A row the other held of its own goes into the kept tag's Template, as a load files one.
     if (kept.length > 0) ensureTagContainers(db, now, kept)
@@ -119,7 +129,21 @@ export function settleMerge(ctx: Ctx, now: number, touched: MergeTouched): void 
 
     // Each task box and the field it maps.
     reconcileTaskFieldsAtLoad(db, now, blocks)
+
+    // A field hidden here and given a value there shows its value.
+    const shown = statement(
+      db,
+      `DELETE FROM block_hidden_fields WHERE block_id = @id AND property_id IN (
+         SELECT bp.property_id FROM block_properties bp WHERE bp.block_id = @id
+            AND EXISTS (SELECT 1 FROM block_property_values v WHERE v.property_id = bp.id))`,
+    )
+    for (const id of blocks) shown.run({ id })
     if (trashes > 0) settleTrashHeld(db)
+
+    // The Library's filing, over the rows whose tags or places the take
+    // changed, and what stands under a row in or out of the trash.
+    reconcileLibraryFilingOf(ctx, [...new Set([...blocks, ...made, ...placed])])
+    for (const id of trashed) reconcileSubtree(ctx, id)
 
     /** The tag whose Template holds `id`, by name; null for a block under none. */
     function templateTagOf(id: string): string | null {

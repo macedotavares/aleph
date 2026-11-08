@@ -304,12 +304,14 @@ export class WorkspaceDocument {
     const applied = this.applier.apply(names, this.now())
     this.waiting = new Set(applied.waiting)
     this.store.trim()
-    // What the applier wrote reads as the document already holds it.
+    // What the applier wrote reads as the document already holds it. A
+    // record the index reads otherwise even now is one the files left out:
+    // the document holds it as the others do, and the translator writes
+    // what the index reads only once a write names it again.
     this.triggers.drain()
-    this.unheld(applied.unheld)
-    // Seen once the translator wrote what the index reads otherwise (`settleSaved`).
-    if (applied.unheld.length === 0) this.store.setMeta('files', filesSignature(this.db))
-    console.log(`[document] read into the rebuilt index: ${applied.blocks.length} blocks, ${applied.lists} lists and ${applied.settings} settings written`)
+    this.store.setMeta('files', filesSignature(this.db))
+    const unheld = applied.unheld.length === 0 ? '' : `; ${applied.unheld.length} records the index reads otherwise (${applied.unheld.slice(0, 5).join(', ')})`
+    console.log(`[document] read into the rebuilt index: ${applied.blocks.length} blocks, ${applied.lists} lists and ${applied.settings} settings written${unheld}`)
   }
 
   /** Every record, list and settings row read again: the index may hold what the document doesn't. */
@@ -509,6 +511,7 @@ export class WorkspaceDocument {
       made: applied.made,
       tagged: applied.tagged,
       filled: applied.filled,
+      placed: applied.placed,
       extended: names.settings.get('tag_extends') ?? [],
       trashed: names.settings.get('trash') ?? [],
     })
@@ -547,6 +550,7 @@ export class WorkspaceDocument {
       made: [...touched.made, ...owed.made],
       tagged: [...touched.tagged, ...owed.tagged],
       filled: [...touched.filled, ...owed.filled],
+      placed: [...touched.placed, ...owed.placed],
       extended: [...touched.extended, ...owed.extended],
       trashed: [...touched.trashed, ...owed.trashed],
     })
@@ -560,14 +564,15 @@ export class WorkspaceDocument {
   settleOwed(): boolean {
     if (this.closed || !this.db.open) return false
     if (!Object.values(this.owed()).some(ids => ids.length > 0)) return false
-    this.upkeep({ blocks: [], made: [], tagged: [], filled: [], extended: [], trashed: [] })
+    this.upkeep({ blocks: [], made: [], tagged: [], filled: [], placed: [], extended: [], trashed: [] })
     return true
   }
 
   /** What takes made while another computer wrote the files left to settle. */
   private owed(): Owed {
     const raw = this.store.meta('owed')
-    return raw === null ? { blocks: [], made: [], tagged: [], filled: [], extended: [], trashed: [] } : (JSON.parse(raw) as Owed)
+    const none: Owed = { blocks: [], made: [], tagged: [], filled: [], placed: [], extended: [], trashed: [] }
+    return raw === null ? none : { ...none, ...(JSON.parse(raw) as Partial<Owed>) }
   }
 
   private owe(touched: MergeTouched): void {
@@ -578,6 +583,7 @@ export class WorkspaceDocument {
       made: keep(owed.made, touched.made),
       tagged: keep(owed.tagged, touched.tagged),
       filled: keep(owed.filled, touched.filled),
+      placed: keep(owed.placed, touched.placed),
       extended: keep(owed.extended, touched.extended),
       trashed: keep(owed.trashed, touched.trashed),
     }
@@ -597,6 +603,7 @@ export class WorkspaceDocument {
       applied.made.push(...a.made)
       applied.tagged.push(...a.tagged)
       applied.filled.push(...a.filled)
+      applied.placed.push(...a.placed)
       applied.lists += a.lists
       applied.settings += a.settings
       this.unheld(a.unheld)
