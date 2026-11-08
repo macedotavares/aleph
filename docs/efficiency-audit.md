@@ -343,6 +343,13 @@ mounting, 3 s of related blocks), which the probe can't tell apart. The other ha
 layout off the window's thread and the Graph opening on a neighbourhood, is
 EA14's. `e2e/graph-rest.spec.ts`.
 
+**Measured for EA14, 2026-11-08** (EA14a, at your answer that the Graph
+works whole at every size; `plans/ea14-the-graph-at-a-million.md`): the
+kept graph as blobs opens in 26 ms at a million nodes; cosmos.gl's layout
+on the GPU steps 40 to 80 times faster than today's; the far view of a
+million draws every node in 55 ms a frame on an M4, and needs a level of
+detail; the label pass grows with the square of the nodes (53 s at 100k).
+
 ### E4 — The Trash reads every past version back from History *(critical)*
 
 Opening the Trash at showoff's size: 100 calls, **1.9 million statements**,

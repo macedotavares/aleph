@@ -120,9 +120,9 @@ Today's layout from scratch at 100k settles as a tangle: 75 steps don't
 undo the seed. ForceAtlas2 shows each tile's hubs as spokes, the nodes with
 no link in a ring. Neither reaches a million.
 
-**cosmos.gl's layout in software** (no GPU, below): 30 ms a step at 100k,
-and in 20 seconds the tags' colours gather into regions. Its GPU numbers
-come with the GPU's half.
+**cosmos.gl's layout on the GPU**, a first run: 30 ms a step at 100k, and
+in 20 seconds the tags' colours gather into regions. The GPU's half
+measures it at every size.
 
 **The saved places**, `.aleph/graph-positions.json` as written today:
 
@@ -134,12 +134,75 @@ come with the GPU's half.
 | One of the document's 4,096 buckets | 1.3 KB | 4.3 KB | 12.6 KB |
 | Binary, 24 bytes a node | 2.4 MB | 8.2 MB | 24 MB |
 
-**Found on the way: the command sandbox keeps Electron off the GPU.** A
-session's commands run in a sandbox (`.claude/settings.local.json`) where
-Electron's GPU process can't start (`gl=none`), and the window draws in
-software. Every number above is the CPU's and holds; anything drawn from a
-sandboxed session, the probe's frames of the Graph included, is software's.
-The GPU's half runs outside it (`gpu-run.sh`).
+**Found on the way: Electron's GPU status reads "disabled" until its GPU
+process is up.** `app.getGPUFeatureStatus()` asked as the app starts says
+WebGL is off, in the session's sandbox and outside it; a page asked a
+moment later draws on `ANGLE Metal Renderer: Apple M4`. A check of the GPU
+asks a page for its WebGL renderer (`gpuinfo2.cjs`).
+
+### Measured, the GPU's half (2026-11-08)
+
+On the M4's GPU through ANGLE's Metal renderer, in a hidden window of
+1,440 × 900 points at twice the pixels.
+
+**Drawing**, a frame with the whole graph on screen, each laid out by
+cosmos.gl (below; at a million after five minutes, still settling). The
+median, and the 95th percentile in brackets, in ms. The WebGL renderer
+written for the measure waits for the GPU at each frame, which adds a floor
+of 4 to 5 ms; cosmos.gl draws on its own loop and is timed by the gaps
+between the window's frames, where 16.7 ms is 60 frames a second.
+
+| | 100k | 340k | 1M |
+|---|---|---|---|
+| WebGL by hand, the nodes alone | 13 (15) | 14 (15) | 55 (71) |
+| WebGL by hand, the nodes and every link | 13 (15) | 51 (58) | 212 (230) |
+| cosmos.gl, the nodes and its links | 16.7 (18) | 17 (50) | 149 (217) |
+| Today's canvas, as cheap as it gets | 2,100 | stopped: three frames passed 20 minutes | not run |
+| Zoomed in eight times: WebGL's links, cosmos.gl's | 27, 16.7 | 70, 33 | 140, 84 |
+
+A tangled layout costs ten to twenty times as much: its edges cross the
+window, and the GPU fills every pixel they pass. WebGL's links take 140 ms
+on the seed at 100k and 1.4 s at a million. cosmos.gl fades an edge that is
+long on screen, which keeps it at 60 frames up to 340k.
+
+**The layout on the GPU**, cosmos.gl's:
+
+| | 100k | 340k | 1M |
+|---|---|---|---|
+| A step | 29 ms | 106 ms | 320 ms |
+| The first frame | 0.36 s | 1.1 s | 1.9 s |
+| In five minutes | settled at its 5,000th step, in 149 s | 2,803 steps, still moving | 931 steps, still moving |
+
+Against today's layout on the CPU, a step is 40 to 80 times faster. At
+100k the tags' colours gather into regions within 20 seconds, and the nodes
+with no link ring the space's edge. At a million the graph presses against
+cosmos.gl's square space (8,192 units across) and is still settling after
+five minutes.
+
+**The window during a layout**: today's layout at 100k drawn as each step
+lands costs the window 26 ms a step (47 at the 95th), with four long tasks
+of up to 84 ms.
+
+**Memory at a million**: cosmos.gl's window 596 MB and its GPU process
+449 MB; the WebGL renderer's 215 MB and 165 MB. Both within the budget.
+
+### What it says
+
+1. **The open from kept places is solved**: the kept graph in blobs, read
+   in 15 ms and in the window within 26 ms at a million nodes.
+2. **The layout needs the GPU.** cosmos.gl's steps are 40 to 80 times
+   faster than today's. A million still takes many minutes to settle in
+   its space; a layout in levels (a summary of the graph laid out first,
+   each level refining the one above) cuts the steps it needs.
+3. **The far view of a million can't draw every node and edge each frame
+   at 60 frames a second**, by either renderer: the nodes alone take 55 ms
+   on the M4, a frame 16.7 ms. Up to about 340k nodes on screen, live
+   drawing holds 60 frames with long edges faded.
+4. **Labels and hover need new methods**: the label pass grows with the
+   square of the nodes, and hover tests every node.
+5. **Today's whole-graph steps go with the kept graph**: the read's sort,
+   its JSON, the check that a read draws the same, and the places file
+   written whole.
 
 ## What EA14 starts from
 
