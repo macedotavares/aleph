@@ -847,6 +847,33 @@ Seen and left as designed:
 carried nothing between them. The order iCloud brings a file and the
 `device.json` naming it waits for a second computer.
 
+### EA13d, measured (2026-11-08)
+
+On a quiet Mac, three computers over a copy of each grown folder in one
+process: one writes and saves, one joins reading every block, one joins
+past the base its files were saved with. The whole table is in the
+ledger (`docs/efficiency-audit.md`, Devices in sync, measured).
+
+| Blocks | A load of the files | Join, every block | Join, past the base | A typed word's document work | Another device's day taken |
+|---|---|---|---|---|---|
+| 6,862 | 0.7 s | 0.9 s | 0.25 s | 0.3 ms | 106 ms |
+| 30,771 | 3.8 s | 4.6 s | 0.8 s | 0.5 ms | 181 ms |
+| 54,695 | 8.0 s | 8.1 s | 1.4 s | 0.5 ms | 197 ms |
+| 108,524 | 16.9 s | 17.2 s | 3.5 s | 0.5 ms | 287 ms |
+
+The join past the base costs about what reading the base costs, as
+question 10 estimated; no log had grown past the base here, and a real
+join reads up to a month of logs beside it. On 2026-11-06 the join reading
+every block took 40 s at 100k. One finding: another device's Reset layout
+(34,543 nodes at 100k) is taken in one 5.5 s pass on the main process,
+where the gesture on its own device works in ticks. It is E21 in the
+ledger, filed under Performance.
+
+The full unit suite, single worker, at the stage's end: the desktop's
+2,316 of 2,317 (the activity log's channel map lacked EA13b's
+`keep_device_text`, 25eca4bc), the org package's 244 and the shared
+package's 229.
+
 ## Tests
 
 - **`document.test.ts`**: after each write of a random walk through the

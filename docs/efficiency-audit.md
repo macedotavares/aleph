@@ -90,6 +90,7 @@ pnpm efficiency:report --gesture "the Trash" # one gesture: calls, statements, f
 | E18 | A list past 32,764 rows can't be read (✅ fixed 2026-10-27) | the Library's 1,447 rows | | | the Library's 27,423 rows; about 125,000 blocks reach the limit; read 500 rows at a time since | every open of such a list, every delete of a tag on that many rows |
 | E19 | A short search lists every match before keeping 40 (✅ fixed 2026-10-27) | a picker's "p" 6.9 ms; 3.4 ms since | 70 ms; 8.8 ms since | 90 ms; 9.2 ms since | 203 ms; 10.5 ms since | every keystroke in a picker or Cmd+F, a short query most |
 | E20 | History's copy in the folder is written whole, and grows with every version (✅ fixed 2026-11-04 ba42491a) | 5.5 MB, showoff's 1,354 versions; 45.3 MB in 0.75 s for its 1,569 on 2026-11-04, a month's 1.6 MB in 0.3 s since | not measured | not measured | not measured | each bundle write: every History timer with a new version, and every close |
+| E21 | Another device's large change is taken in one pass on the main process (found 2026-11-08, EA13d) | 0.46 s, a Reset layout of 2,503 nodes | 2.3 s, 10,032 nodes | 3.2 s, 17,575 nodes | 5.5 s, 34,543 nodes | every take of another device's Reset layout, and of any write that touches as many rows |
 
 Each finding below gives its numbers, its cause in the code, the
 direction of its fix and the test that will hold it. The fixes are planned
@@ -967,6 +968,27 @@ a write is November's 51 versions, 1.6 MB in 0.3 s, and stays a month's
 however long the workspace lives. October's bundle, 44.1 MB, is written
 once. Held by `workspace-history.test.ts`'s month cases.
 
+### E21 — Another device's large change is taken in one pass *(high at scale, rare)*
+
+Found 2026-11-08 by EA13d's measure
+([`plans/ea13-devices-in-sync.md`](./plans/ea13-devices-in-sync.md),
+EA13d, measured). A take (`WorkspaceDocument.take`) imports everything
+the other devices' logs gained, writes it into the index and settles the
+merge in one call on the main process. Another device's Reset layout, its
+every graph node placed again, took 0.46 / 2.3 / 3.2 / 5.5 s at 6k / 25k /
+50k / 100k, the window waiting meanwhile. The gesture on its own device
+answers at once and does its document work in ticks: 0.13 / 2.4 / 4.9 /
+11 s of them at the same sizes, a frame or so each. Any write that changes
+as many rows (a large paste, a tag removed from thousands of rows) takes
+alike.
+
+**Fix**: a take in ticks, as the translator's: the import first, then the
+index written a few hundred records, lists or settings rows a tick, the
+window's lists landing at the end, and a gesture made meanwhile merged
+after it as any write. **Test**: a take of a write that touches 30,000
+settings rows spends no tick past a frame, and the index ends as a take in
+one pass ends.
+
 ## Measured and fine
 
 - **Typing**: a word is 22 calls and one save at every size; the save's
@@ -1103,6 +1125,38 @@ million nothing grows but the bucket count: showoff in 4,096 buckets is
 5.0 MB (3.0 with zstd) where one document is 3.2 MB, and a new device's
 first read takes 0.4 s. On your iPhone 15 Pro a new device reads the
 million in 16.7 s at a peak of 12.5 MB, 2% of its budget. EA7 is done.
+
+## Devices in sync, measured (EA13d, 2026-11-08)
+
+A quiet Mac, three computers over a copy of each folder in one process
+(the scratchpad's `join/measure.mts`): one writes and saves, one joins
+reading every block, one joins past the base its files were saved with
+(EA13d, question 10's short path), then the writer's gestures and the
+others' takes of them.
+
+| | 6k | 25k | 50k | 100k |
+|---|---|---|---|---|
+| Blocks | 6,862 | 30,771 | 54,695 | 108,524 |
+| A load of the files (before EA13's work) | 0.7 s | 3.8 s | 8.0 s | 16.9 s |
+| A new computer joins, every block read | 0.9 s | 4.6 s | 8.1 s | 17.2 s |
+| A new computer joins, past the base | 0.25 s | 0.8 s | 1.4 s | 3.5 s |
+| A typed word's document work, median (p95) | 0.3 ms (1.4) | 0.5 ms (2.9) | 0.5 ms (2.3) | 0.5 ms (2.7) |
+| A new row's | 0.9 ms | 2.8 ms | 4.6 ms | 10.6 ms |
+| A tag given, median (p95) | 0.3 ms (3.8) | 0.6 ms (12.5) | 0.6 ms (23) | 0.6 ms (76) |
+| A rename shown on 44 rows: service, document | 16, 6 ms | 39, 9 ms | 36, 8 ms | 25, 8 ms |
+| Another device's day (65 blocks) taken | 106 ms | 181 ms | 197 ms | 287 ms |
+| Another device's Reset layout taken (E21) | 0.46 s | 2.3 s | 3.2 s | 5.5 s |
+| The process at the end, three computers | 542 MB | 950 MB | 1,244 MB | 1,450 MB |
+
+Against 2026-11-06's first measure: the join reading every block took 40 s
+at 100k, a typed word's document work 5.1 ms, another device's day 1.0 s.
+The join past the base reads the base and the logs past it; here no log
+had grown past the base, and a real join reads up to a month of logs, or
+10 MB, beside it. The load of the files comes first on a new computer and
+is EA15's budget. Three costs pass a quarter of a second at 100k: the
+join, once a computer, which the open's loading state covers (the
+backlog's "The window shows at launch"); another device's day taken, 287
+ms; and E21.
 
 ## How this ledger plugs into the plans
 
