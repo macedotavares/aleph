@@ -1,0 +1,10 @@
+node_modules/
+package-lock.json
+out/
+db/
+layouts/
+shots/
+*.bin
+results.jsonl
+# Holds the workspace's own labels.
+showoff-graph.json

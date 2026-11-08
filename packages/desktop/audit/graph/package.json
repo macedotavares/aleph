@@ -1,0 +1,12 @@
+{
+  "name": "aleph-graph-measure",
+  "private": true,
+  "description": "EA14a: the Graph measured at a million nodes (docs/plans/ea14-the-graph-at-a-million.md). Its own install: npm install here, then ./build.sh.",
+  "devDependencies": {
+    "@cosmos.gl/graph": "3.5.1",
+    "d3-force": "3.0.1",
+    "d3-quadtree": "3.0.1",
+    "esbuild": "0.28.2",
+    "graphology-layout-forceatlas2": "0.10.1"
+  }
+}

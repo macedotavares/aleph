@@ -1,0 +1,28 @@
+import { done, loadGraph, log, params } from './common.js'
+import { drawCanvas, drawLod, drawWebGL } from './draw.js'
+import { drawCosmos, layoutCosmos } from './cosmos.js'
+import { layoutWorker, picture } from './layout.js'
+import { open, places } from './open.js'
+
+type Test = (g: ReturnType<typeof loadGraph>, size: string, layout?: string) => Promise<void>
+const tests: Record<string, Test> = {
+  'draw-webgl': drawWebGL,
+  'draw-canvas': drawCanvas,
+  'draw-lod': drawLod,
+  'draw-cosmos': drawCosmos,
+  'layout-cosmos': (g, s) => layoutCosmos(g, s),
+  'layout-d3': (g, s) => layoutWorker('d3', g, s),
+  'layout-fa2': (g, s) => layoutWorker('fa2', g, s),
+  'picture': picture,
+  'open': open as Test,
+  'places': places as Test,
+}
+
+async function main() {
+  const size = params['size']!
+  const t0 = performance.now()
+  const g = loadGraph(size)
+  log(`loaded ${g.n} nodes, ${g.m} edges in ${Math.round(performance.now() - t0)} ms`)
+  await tests[params['test']!]!(g, size, params['layout'])
+}
+main().catch(e => log(`ERROR ${e?.stack ?? e}`)).finally(done)
