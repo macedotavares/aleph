@@ -45,8 +45,8 @@ import { applyLibraryView } from '../services/views.js'
 import { settingsFromIndex } from '../workspace-settings.js'
 import type { Loro } from './loro.js'
 import { NOT_KEPT, OWN, SETTINGS, type BlockRecord, type DocumentReader, type OwnValue, type SettingsRow, type SettingsTable } from './reader.js'
-import type { BucketStore } from './store.js'
-import { same } from './translator.js'
+import type { BucketStore, Projection } from './store.js'
+import { recordHash, same } from './translator.js'
 
 /** What an import changed in the document: the records, the child lists and the settings rows, by the block each belongs to. */
 export interface DocumentNames {
@@ -80,6 +80,11 @@ export interface Applied {
   filled: string[]
   /** The settings tables the import named. */
   tables: string[]
+  /**
+   * The records the index reads otherwise than the document even once it
+   * took it: the translator writes them back (`project`).
+   */
+  unheld: string[]
 }
 
 const LINK = /\[\[id:([^\][]+)\]\]/gu
@@ -134,6 +139,13 @@ export class DocumentSide {
     }
   }
 
+  /** What the document holds for each block, as the translator reads it against the index. */
+  project(projections: Iterable<[id: string, p: Projection | null]>): void {
+    this.store.transaction(() => {
+      for (const [id, p] of projections) this.store.project(id, p)
+    })
+  }
+
   /** The rows of `table` that belong to `owner`, by their key. */
   settings(table: SettingsTable, owner: string): SettingsRow[] {
     const map = this.doc(owner).getMap(table.table)
@@ -186,8 +198,11 @@ export class Applier {
     // The records that read differently, and those the document no longer keeps.
     const written = new Map<string, BlockRecord>()
     const unkept: string[] = []
+    // What the document holds of each, its hash: its projection once the index has taken it.
+    const kept = new Map<string, string | null>()
     for (const id of names.records) {
       const doc = side.record(id)
+      kept.set(id, doc === null ? null : recordHash(doc))
       const idx = reader.block(id)
       if (sameRecord(doc, idx)) continue
       if (doc !== null) written.set(id, doc)
@@ -279,9 +294,11 @@ export class Applier {
 
     // A block the document keeps no record of went for good, unless the
     // index, with the rest written, reads none of it either: a day whose
-    // last row went to the trash, a value written as its line.
+    // last row went to the trash, a value written as its line. A year, month
+    // or day stays while rows stand under it: one device emptied it as the
+    // other gave it a row, and the translator writes its record again.
     reader.begin()
-    const gone = unkept.filter(id => reader.block(id) !== null)
+    const gone = unkept.filter(id => reader.block(id) !== null && reader.calendarDepth(id) === null)
     for (const id of gone) this.drop(id)
 
     const touched = [...written.keys(), ...gone]
@@ -296,7 +313,31 @@ export class Applier {
       tagged,
       filled: [...written.keys()].filter(id => (before.get(id)?.content ?? '') === '' && fill(id) !== ''),
       tables: [...names.settings.keys()],
+      unheld: this.project(kept),
     }
+  }
+
+  /**
+   * Each record the import named, its projection set to what the document
+   * holds now. The translator writes a record only where the index reads
+   * otherwise than its projection, and an import changes the document under
+   * it: a day another device gave its first row, then emptied here, kept
+   * its record. The records the index reads otherwise even now are the
+   * translator's to write back: a day the merge left empty while each
+   * device saw another row in it, or gave a row while the other emptied it.
+   */
+  private project(kept: ReadonlyMap<string, string | null>): string[] {
+    const reader = this.reader
+    reader.begin()
+    const unheld: string[] = []
+    const projections: Array<[string, Projection | null]> = []
+    for (const [id, hash] of kept) {
+      const rec = reader.block(id)
+      if ((rec === null ? null : recordHash(rec)) !== hash) unheld.push(id)
+      projections.push([id, hash === null ? null : { hash, names: reader.names(id) }])
+    }
+    this.side.project(projections)
+    return unheld
   }
 
   /** The settings rows of `tables` the import named, written where they read differently. */

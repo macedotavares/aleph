@@ -29,11 +29,25 @@ export function same(a: unknown, b: unknown): boolean {
   return ka.length === kb.length && ka.every(k => same((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]))
 }
 
-/** A record's hash, as its projection keeps it. */
+/**
+ * A record's hash, as its projection keeps it: the same read from the index
+ * or from the document, which hold its keys in orders of their own.
+ */
 export function recordHash(rec: BlockRecord): string {
   return createHash('sha1')
-    .update(JSON.stringify([rec.own, rec.tags, [...rec.fields]]))
+    .update(JSON.stringify(inOrder([rec.own, [...rec.tags].sort(), Object.fromEntries(rec.fields)])))
     .digest('base64')
+}
+
+/** A value with every object's keys in order. */
+function inOrder(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(inOrder)
+  if (v === null || typeof v !== 'object') return v
+  return Object.fromEntries(
+    Object.keys(v)
+      .sort()
+      .map(k => [k, inOrder((v as Record<string, unknown>)[k])]),
+  )
 }
 
 /** What is in one list and not the other. */

@@ -5,7 +5,8 @@
 // apart and take each other's: their documents and indexes read the same.
 // The crossings, made on purpose and inside the walk, end as the repairs a
 // merge leaves say (`repairs.ts`): one place for a row moved two ways, and
-// no row under itself.
+// no row under itself. Each device's document reads as its own index after
+// its writes, whatever its takes changed under its translator.
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mkdtempSync, readdirSync, rmSync } from 'node:fs'
@@ -590,6 +591,8 @@ describe('another device (EA13b)', () => {
             d.doc.changed()
             d.doc.settle()
           }
+          // Each holds its own document: what a take wrote under the translator reads as the index does.
+          expect(differences(documentState(d.doc.store), indexState(d.ctx.db)), `round ${round}, ${d === a ? 'a' : 'b'}'s own`).toEqual([])
           d.doc.saved()
         }
         // Then each takes the other's, and what that writes back, until neither writes.
@@ -605,6 +608,7 @@ describe('another device (EA13b)', () => {
           if (!wrote) break
         }
         const label = `round ${round}`
+        for (const d of both) expect(differences(documentState(d.doc.store), indexState(d.ctx.db)), `${label}, ${d === a ? 'a' : 'b'}'s own`).toEqual([])
         expect(differences(documentState(b.doc.store), documentState(a.doc.store)), label).toEqual([])
         expect(differences(indexState(b.ctx.db), indexState(a.ctx.db)), label).toEqual([])
         expect(cycles(a.ctx.db), label).toEqual([])

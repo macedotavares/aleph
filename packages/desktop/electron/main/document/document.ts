@@ -306,7 +306,9 @@ export class WorkspaceDocument {
     this.store.trim()
     // What the applier wrote reads as the document already holds it.
     this.triggers.drain()
-    this.store.setMeta('files', filesSignature(this.db))
+    this.unheld(applied.unheld)
+    // Seen once the translator wrote what the index reads otherwise (`settleSaved`).
+    if (applied.unheld.length === 0) this.store.setMeta('files', filesSignature(this.db))
     console.log(`[document] read into the rebuilt index: ${applied.blocks.length} blocks, ${applied.lists} lists and ${applied.settings} settings written`)
   }
 
@@ -499,6 +501,7 @@ export class WorkspaceDocument {
     // Read before the index takes the merge, which writes over them.
     const lost = this.lostTexts(names, imported)
     const applied = this.applier.apply(names, this.now())
+    this.unheld(applied.unheld)
     this.repair(names, applied)
     this.keepLost(lost, applied)
     this.upkeep({
@@ -513,6 +516,15 @@ export class WorkspaceDocument {
     for (const [device, log, h] of heard) this.store.setHeard(device, log.day, h)
     this.store.trim()
     return applied
+  }
+
+  /** Records the index reads otherwise than the document once it took it (`Applied.unheld`): the translator writes them. */
+  private unheld(ids: readonly string[]): void {
+    if (ids.length === 0) return
+    let into = this.queue.get('block')
+    if (into === undefined) this.queue.set('block', (into = new Set()))
+    for (const id of ids) into.add(id)
+    this.schedule()
   }
 
   /**
@@ -587,6 +599,7 @@ export class WorkspaceDocument {
       applied.filled.push(...a.filled)
       applied.lists += a.lists
       applied.settings += a.settings
+      this.unheld(a.unheld)
       return true
     }
     take(this.repairs.places(names.lists, names.inserted))
