@@ -214,7 +214,7 @@ describe('the document (EA13a)', () => {
     const snapshots: Array<Map<number, string>> = []
     for (let i = 0; i < 2; i++) {
       await withDocument(({ doc }) => {
-        snapshots.push(new Map(doc.store.stored().map(b => [b, Buffer.from(doc.store.snapshot(b)!).toString('base64')])))
+        snapshots.push(new Map(doc.store.stored().map(b => [b, Buffer.from(doc.store.snapshot(b)!.snapshot).toString('base64')])))
       }, saved)
     }
     expect(snapshots[0]!.size).toBeGreaterThan(10)
@@ -308,7 +308,7 @@ ${drawer('edd05a71-2e21-4e1b-bea3-fac525627256', ':TYPE: text\n:MULTI: false\n')
 
       // A device reading the base and the logs builds the same buckets.
       const read = new Map<number, Uint8Array[]>()
-      for (const [b, bytes] of files.readBase(base!)) read.set(b, [bytes])
+      for (const [b, bytes] of files.readBase(base!)) read.set(b, [...(read.get(b) ?? []), bytes])
       for (const log of files.logs()) for (const [b, bytes] of files.readLog(log.path).records) read.set(b, [...(read.get(b) ?? []), bytes])
       const state: State = { blocks: {}, lists: {}, settings: {} }
       for (const [, blobs] of read) {

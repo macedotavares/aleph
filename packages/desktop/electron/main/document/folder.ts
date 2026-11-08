@@ -299,7 +299,7 @@ export class DocumentFolder {
     return out
   }
 
-  /** One pack of a base's: the snapshots of its 64 buckets; none when the pack is missing. */
+  /** One pack of a base's: the snapshots of its 64 buckets, each followed by what it held still waiting for an operation it builds on; none when the pack is missing. */
   readPack(manifest: BaseManifest, pack: number): DocumentRecord[] {
     const path = join(this.documentDir, manifest.version, `pack-${String(pack).padStart(2, '0')}.loro`)
     return existsSync(path) ? decodeRecords(readFileSync(path)) : []

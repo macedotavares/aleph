@@ -196,9 +196,19 @@ export class WorkspaceDocument {
     for (let pack = 0; pack < base.packs; pack++) {
       const records = this.folder.readPack(base, pack)
       this.store.transaction(() => {
-        for (const [b, snapshot] of records) this.store.replace(b, snapshot)
+        // A bucket's snapshot, then what it held still waiting for an operation it builds on.
+        const replaced = new Set<number>()
+        for (const [b, bytes] of records) {
+          if (!replaced.has(b)) {
+            this.store.replace(b, bytes)
+            replaced.add(b)
+          } else {
+            this.store.doc(b).import(bytes)
+            this.store.keepTaken(b, [bytes])
+          }
+        }
+        buckets += replaced.size
       })
-      buckets += records.length
     }
     let records = 0
     for (const device of [this.identity.id, ...this.folder.others()]) {
@@ -830,8 +840,10 @@ export class WorkspaceDocument {
     const pack = b.next
     const records: DocumentRecord[] = []
     for (const bucket of this.store.stored(pack * PACK_BUCKETS, (pack + 1) * PACK_BUCKETS)) {
-      const snapshot = this.store.snapshot(bucket)
-      if (snapshot !== null) records.push([bucket, snapshot])
+      const whole = this.store.snapshot(bucket)
+      if (whole === null) continue
+      records.push([bucket, whole.snapshot])
+      if (whole.pending !== undefined) records.push([bucket, whole.pending])
     }
     this.folder.writePack(b.version, pack, records)
     b.next++

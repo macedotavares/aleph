@@ -155,12 +155,19 @@ export class BucketStore {
       .run(device, day, h.size, h.mtime, h.offset, h.folded)
   }
 
-  /** A bucket's updates folded into its snapshot. */
+  /**
+   * A bucket's updates folded into its snapshot. Another device's operations
+   * still waiting for one they build on, which a snapshot leaves out, stay
+   * past it as its one update: a computer joining reads one device's log
+   * before another's, and a fold between them lost them.
+   */
   private fold(b: number, doc: Loro.LoroDoc): void {
     const snapshot = doc.export({ mode: 'snapshot' })
+    const pending = doc.exportPendingUpdates()
     this.transaction(() => {
       statement(this.db, 'INSERT OR REPLACE INTO buckets (bucket, snapshot) VALUES (?, ?)').run(b, snapshot)
       statement(this.db, 'DELETE FROM updates WHERE bucket = ?').run(b)
+      if (pending !== undefined) statement(this.db, 'INSERT INTO updates (bucket, seq, bytes) VALUES (?, 1, ?)').run(b, pending)
     })
   }
 
@@ -191,19 +198,23 @@ export class BucketStore {
     this.cache.clear()
   }
 
-  /** A bucket's whole state, as a snapshot: the stored one when nothing is past it. */
-  snapshot(b: number): Uint8Array | null {
+  /**
+   * A bucket's whole state: its snapshot, the stored one when nothing is past
+   * it, and the operations still waiting for one they build on, which the
+   * snapshot leaves out.
+   */
+  snapshot(b: number): { snapshot: Uint8Array; pending?: Uint8Array } | null {
     const updates = statement(this.db, 'SELECT count(*) FROM updates WHERE bucket = ?', { pluck: true }).get(b) as number
     if (updates === 0) {
       const stored = statement(this.db, 'SELECT snapshot FROM buckets WHERE bucket = ?', { pluck: true }).get(b) as Buffer | undefined
-      return stored === undefined ? null : new Uint8Array(stored)
+      return stored === undefined ? null : { snapshot: new Uint8Array(stored) }
     }
     const cached = this.cache.get(b)
-    if (cached !== undefined) return cached.export({ mode: 'snapshot' })
-    const doc = this.load(b)
-    const bytes = doc.export({ mode: 'snapshot' })
-    doc.free()
-    return bytes
+    const doc = cached ?? this.load(b)
+    const snapshot = doc.export({ mode: 'snapshot' })
+    const pending = doc.exportPendingUpdates()
+    if (cached === undefined) doc.free()
+    return pending === undefined ? { snapshot } : { snapshot, pending }
   }
 
   /** A bucket's snapshot written whole, as a seed makes it, with nothing past it. */

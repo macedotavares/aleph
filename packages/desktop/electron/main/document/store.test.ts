@@ -1,0 +1,73 @@
+// The bucket store (EA13, docs/plans/ea13-devices-in-sync.md, §2): another
+// device's operations still waiting for one they build on outlive a fold and
+// reach the base. A computer joining a workspace reads one device's log
+// before another's, so the first device's operations that build on the
+// second's wait meanwhile, and a snapshot leaves them out.
+
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { loro } from './loro.js'
+import { BucketStore } from './store.js'
+
+/** One device's update to a row, and another's eight that build on it, one at a time. */
+function twoDevices(): { first: Uint8Array; after: Uint8Array[] } {
+  const one = new loro.LoroDoc()
+  one.setPeerId(1n)
+  one.getMap('blocks').set('x', 'one')
+  one.commit()
+  const first = one.export({ mode: 'update' })
+  const other = new loro.LoroDoc()
+  other.setPeerId(2n)
+  other.import(first)
+  const after: Uint8Array[] = []
+  for (let i = 0; i < 8; i++) {
+    const from = other.oplogVersion()
+    other.getMap('blocks').set('x', `other ${i}`)
+    other.commit()
+    after.push(other.export({ mode: 'update', from }))
+  }
+  one.free()
+  other.free()
+  return { first, after }
+}
+
+describe('the bucket store (EA13)', () => {
+  let root: string
+  let store: BucketStore
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'aleph-store-'))
+    store = new BucketStore(join(root, 'document.db'), 3n)
+  })
+  afterEach(() => {
+    store.close()
+    rmSync(root, { recursive: true, force: true })
+  })
+
+  it('keeps operations waiting for one they build on through a fold, and in the base', () => {
+    const { first, after } = twoDevices()
+    // The other device's log read first: its operations wait.
+    const status = store.doc(0).importBatch(after)
+    expect(status.pending?.size).toBe(1)
+    store.keepTaken(0, after)
+    // The bucket leaves the cache, its eight updates folded.
+    for (let b = 1; b <= 64; b++) store.doc(b)
+    store.trim()
+
+    // The base holds them beside the snapshot.
+    const whole = store.snapshot(0)!
+    expect(whole.pending).toBeDefined()
+    const based = loro.LoroDoc.fromSnapshot(whole.snapshot)
+    based.import(whole.pending!)
+    based.import(first)
+    expect(based.getMap('blocks').get('x')).toBe('other 7')
+    based.free()
+
+    // The first device's log read next: every operation lands.
+    store.doc(0).import(first)
+    store.keepTaken(0, [first])
+    expect(store.doc(0).getMap('blocks').get('x')).toBe('other 7')
+    expect(store.snapshot(0)!.pending).toBeUndefined()
+  })
+})
