@@ -1,0 +1,291 @@
+# EA14 — The Graph at a million
+
+The efficiency refactor's twelfth stage
+([`efficiency-refactor.md`](./efficiency-refactor.md), EA14, and its
+question 8). Planned 2026-11-08, after EA13. It takes E3's other half from
+the ledger ([`../efficiency-audit.md`](../efficiency-audit.md)): the
+layout off the window's thread, and the Graph opening on a neighbourhood.
+Its questions are at the end, under Decide first. The design below takes
+each recommendation and names the question whose answer would change it.
+
+## What EA14 starts from
+
+- **Your answer of 2026-10-22** (question 8): at a million blocks the Graph
+  opens on a neighbourhood, the node you came from to a depth you pick, two
+  to start, and the whole graph stays on offer up to a size this stage
+  measures. The local graph came out of Parked with it (the backlog's
+  b9d663e2); its filters by tag and date stay parked.
+- **The read.** `getGraphData` (`services/graph.ts`, `projectGraph`) reads
+  every block's text, every tag, every field value that is a block, every
+  reference placement, every date value and every saved position, at each
+  open and again each time the writes settle while the Graph shows.
+- **The layout.** `GraphView.tsx` runs d3-force on the window's thread. At
+  100,000 blocks the Graph's own long tasks came to 74 s, and it was still
+  settling when the probe gave up at a minute (E3, measured 2026-10-22).
+  EA3 shipped the plain half: the layout rests while the Graph is hidden
+  (`e2e/graph-rest.spec.ts`).
+- **Membership per block** (E16, 2026-10-24): `getGraphMembership` applies
+  the graph's rule to the blocks it's asked about, each read from its own
+  tags and links (`endsAKeptLink`). `graph-data.test.ts` holds it equal to
+  the nodes the whole read draws.
+- **The canvas** (`docs/plans/graph-canvas.md`): nodes, edges and labels
+  drawn on one canvas, hover and click by hit-testing, zoom at 60 fps on
+  showoff's graph.
+- **Two Graph items meet it.** "Edges named by their field" (b7fb73e0, its
+  plan `edges-by-field.md` with four questions) and "The Graph shows what a
+  field's values connect, without a spoke to every value that links
+  nothing else" (f853a3f2, Ask first). EA14 builds neither. Question 2
+  decides how the walk treats a value many blocks hold, which the second
+  builds on.
+
+## The case
+
+Showoff on 2026-11-08: 6,870 blocks, and a whole graph of about 2,300
+nodes. Two pages to centre on:
+
+| Centred on | Its links | Depth 1 | Depth 2 | Depth 3 |
+|---|---|---|---|---|
+| Sapiens | 3 field values: Yuval Noah Harari (autor), 3 (nota), lido (leitura) | 5 nodes | 31 | 85 |
+| The backlog item "Edges named by their field" | 4 field values: Phase 1 (iniciativa), activo (estado), Desktop (App), its Plan | 6 | 736 | 1,072 |
+
+Sapiens's depth 2 is its three values, its tag, Harari's tag (#pessoa)
+and the 25 other books marked lido. The backlog item's depth 2 is most of the backlog: Phase 1 is a value
+680 items hold, Desktop 155, activo 91. At a million blocks a value like
+Phase 1 is held by tens of thousands of items, and a walk through it reads
+and lays out every one.
+
+## The design
+
+### 1. The focus (question 1)
+
+The Graph shows a focus, a block or a tag, and its neighbourhood.
+
+- **"Show in graph"** on a row centres the Graph on that row's node, as
+  today.
+- **The sidebar's Graph** centres it on the page you're on, when that page
+  has a node (your case of 2026-10-22). From a page with none (Home, the
+  Library, the Tags page, a row with no tag and no link) it shows what you
+  last looked at in the Graph. The first time, with nothing looked at, it
+  opens on an empty canvas with "Find a node…" ready.
+- **Moving the focus inside the Graph** (Claude's call): a click selects a
+  node, as today, and the card offers "Centre here" for it; Enter does the
+  same. A double-click still opens the node's page.
+- **"Find a node…"** finds any block in the workspace by the one search
+  rule (S5, `search-words.ts`), and picking a result centres the Graph on
+  it. Matches among the nodes drawn light up as you type, as today.
+- **Back and Forward** step through the foci: each focus is a view in the
+  tab's history, as "Show in graph" already makes one (`NavigationContext`,
+  `focusBlockId`).
+
+### 2. The walk (question 2)
+
+From the focus, breadth first, to the depth you pick: 1, 2 or 3, two to
+start, on a stepper in the card. An edge is one the Graph draws today
+(spec §12.3): a link in a row's text, a field value that is a block, a
+reference placement, a date value's day, and a block's tag.
+
+- **A tag never extends the walk** (Claude's call). A tag shows beside
+  every block drawn that carries it, when Show tags is on. The walk goes
+  from a tag to its blocks only when the tag is the focus. A tag is a kind,
+  and its page lists its blocks.
+- **A node with many links stops the walk.** It's drawn, with a count of
+  the links it leaves out ("+680" beside Phase 1), and the walk goes no
+  further through it. The focus is always walked. The limit starts at 50
+  links, on a slider in the card's Tuning section while you judge it.
+- **A cap holds every neighbourhood**: at most 2,000 nodes to start, the
+  number this stage measures (below). Past the cap the walk stops, the most
+  connected nodes kept first, and the badge says so ("2,000 of 41,312
+  nodes"). It holds when the focus is itself a hub: centred on Phase 1 at a
+  million blocks, the Graph draws its 2,000 best-connected holders.
+
+### 3. The read
+
+`getNeighbourhood(ctx, focus, depth)` in `services/graph.ts` reads each
+node's edges from the indexes, one node at a time, as `endsAKeptLink` reads
+them for membership. The two share one rule: `keptEdges(db, id)` returns a
+block's kept edges, membership asks it for the first, and the walk for all
+of them. A node's count of links is one indexed count. Labels and saved
+places are read for the nodes drawn.
+
+What the read costs follows the neighbourhood: Sapiens at depth 2 reads the
+same rows at 6,000 blocks and at a million. While the Graph shows, it reads
+again once the writes settle, as today (`useGraphData`), and keeps what it
+has when nothing drawn changed. A neighbourhood's read is cheap enough that
+change sets need no narrowing here (Claude's call).
+
+### 4. The layout in a worker
+
+d3-force moves to a worker of the window's own. The worker holds the
+simulation and sends the positions each frame as one transferred array of
+numbers (16 KB a frame at 2,000 nodes). The camera, hover, click, labels,
+zoom and painting stay in the window. A drag sends the pointer to the
+worker, which runs the simulation around the dragged node as today: one
+frame of lag, under the 16 ms a frame takes. The rest while hidden (EA3)
+pauses the worker.
+
+### 5. Where a node sits (question 3)
+
+Every node keeps one saved place, in the index and its copy in `.aleph/`
+(V2), as today. A neighbourhood starts from those places and settles around
+its focus: a placed node is held to its place by a soft pull, which lets
+the neighbourhood draw together. What it settles to is saved only for a
+node that had no place yet, and for a node you drag. Reset layout clears
+every place, as today.
+
+### 6. The whole graph
+
+A switch in the card, Whole graph, draws everything as today's Graph does,
+read by `getGraphData` and laid out in the same worker. It's on offer while
+the workspace holds fewer blocks than a limit this stage measures: the
+largest size whose whole graph shows its first frame within a second and
+settles within five, read and layout together. Past the limit the switch is
+off and disabled, with the reason under it ("Too large to draw whole").
+Showoff's 6,870 blocks are well under any limit the probe's numbers point
+to. With the switch on, a focus is the selected node, framed by the camera,
+as "Show in graph" shows it today.
+
+### 7. The card
+
+The card gains, at its top: the focus's name ("Centred on Sapiens"), the
+Depth stepper, Whole graph, and "Centre here" while a node other than the
+focus is selected. Search, the switches, Zoom to fit and Reset layout stay.
+The badge reads "31 nodes · 44 edges".
+
+## What you see
+
+Each state, with the motion rule and token it takes
+(`docs/design-system.md`, Motion):
+
+| State | What moves | Rule, token |
+|---|---|---|
+| The Graph opening | the view fades in over the backdrop, as today | 2, `slow` |
+| A new focus (Centre here, Find, Show in graph, Back) | nodes in both neighbourhoods travel to their new places as the layout runs; the camera glides to the focus | 3 and 5, view spring |
+| | nodes that leave fade out | 4, `quick` |
+| | nodes that arrive fade in, starting beside the node they link to | 4, `base` |
+| Depth up or down, Whole graph on or off | as a new focus, the camera staying | 3, 4, 5 |
+| A hub's count ("+680") | shows with its node; a new number changes at once | 2 |
+| Centre here | appears and goes with the selection, at once | 6 |
+| The empty canvas, first open | "Find a node…" focused, the canvas empty, no motion | 2 |
+| A read past 300 ms | the scene you had stays until the new one is in | D45 |
+| Reduced motion | the camera jumps; arrivals and exits fade at `quick` | 7 |
+
+## The build
+
+1. **The rule shared** (`services/graph.ts`): `keptEdges`, membership on
+   it, `getNeighbourhood` with the cap and the hub limit; a type in
+   `@aleph/shared` for its answer (the nodes, the edges, each hub's left-out
+   count, the totals). `graph-data.test.ts` first.
+2. **The worker**: the simulation and the drag moved out of `GraphView.tsx`,
+   the scene fed from the worker's arrays.
+3. **The focus**: the sidebar's rule, Centre here, Find over the workspace,
+   Back and Forward, the card's new controls, the hub counts on the canvas.
+4. **Places**: the soft pull, saving only new and dragged nodes.
+5. **The measure**: the cap and the whole graph's limit from the probe at
+   6k, 25k, 50k and 100k; the ledger's E3 closed.
+
+## Tests
+
+- `graph-data.test.ts`: on random workspaces, every neighbourhood equals a
+  breadth-first walk over the whole projection under the same rules (tags,
+  hubs, cap), and membership still equals the nodes the whole graph draws.
+- The probe (`pnpm efficiency`): the Graph's gesture at each size reads a
+  number of rows that follows the neighbourhood and stays flat from 6k to
+  100k for the same focus, and the window has no long task while it lays
+  out.
+- e2e: the Graph opened from a page centres on it; from Home it shows the
+  last focus; depth up and down; Centre here; Back; Whole graph on and off;
+  the rest while hidden (`graph-rest.spec.ts`).
+
+## Risks
+
+- **The drag across the worker.** A frame of lag under the pointer; the
+  probe's frames and a recorded drag check it.
+- **The soft pull's strength.** Too weak and a node wanders from its place;
+  too strong and a neighbourhood stays spread out. A Tuning slider while
+  you judge it, as the forces have.
+- **The hub limit's number.** 50 keeps Phase 1 out of the backlog item's
+  neighbourhood and lets lido's 26 books into Sapiens's. A slider while you
+  judge it.
+
+## Decide first
+
+### 1. What the Graph opens on from a page with no node
+
+Decided: from a page that has a node, the Graph centres on it (your case of
+2026-10-22, Sapiens). Open: Home, the Library, the Tags page, a plain row,
+and the very first open. Today the sidebar's Graph shows the whole graph,
+about 2,300 nodes in showoff.
+
+A case: you're on Home and click Graph.
+
+- **What you last looked at** (recommended): the last focus, or the whole
+  graph if you last had it on. The first time, an empty canvas with "Find a
+  node…" ready. The same click means the same thing at every size. Small
+  to build.
+- **The whole graph while it fits, then the last focus.** From Home,
+  showoff looks as it does today. The same click shows two different things
+  depending on a size you can't see, and one day it changes without
+  warning. Small to build, one more state to test.
+
+### 2. A node with hundreds of links
+
+Today the whole graph draws every node, so a value many items hold sits in
+the middle with its spokes. In a neighbourhood it decides the size.
+
+A case: centred on the backlog item "Edges named by their field", depth 2.
+
+| | That item's neighbourhood | Sapiens's |
+|---|---|---|
+| A node with many links stops the walk | 6 nodes; Phase 1 drawn with "+680" | 31 |
+| The walk goes everywhere, a cap cuts it | 736 nodes, most of the backlog | 31 |
+| A value is walked one way | 6 nodes | 5 |
+
+- **A node with many links stops the walk** (recommended). It's drawn with
+  a count of what it leaves out, and you centre on it to see its holders.
+  A neighbourhood stays about its focus. The limit (50 links) is a number
+  to tune, and the read counts each node's links, one indexed count.
+- **The walk goes everywhere, a cap cuts it** at 2,000 nodes. One simple
+  rule and the least to build. A backlog item's depth 2 is the backlog, and
+  past the cap what's left out is arbitrary.
+- **A field's value is walked one way**: from a block to its value, never
+  back to the value's other holders. No number to tune. It loses real
+  connections: from Sapiens, the other books by its author and the 25
+  other books you've read no longer show; you centre on the writer to see
+  their books.
+
+The cap holds in every option, for a focus that is itself a hub.
+
+### 3. Where a node sits
+
+Today every node has one saved place, pinned where it settled; a drag moves
+it for good, and Reset layout clears them all. At a million blocks the
+whole graph is never laid out at once, so places are made a neighbourhood
+at a time.
+
+A case: you centre on Sapiens, then on Yuval Noah Harari. Both nodes are in
+both neighbourhoods.
+
+- **One map, held loosely** (recommended). Each node keeps one place; a
+  neighbourhood starts from the places and draws together around its focus,
+  saving only new nodes and the ones you drag. Sapiens shows up in about
+  the same spot each time, and every neighbourhood stays compact. A node
+  can sit a little off its saved place. Medium to build: a soft pull in the
+  worker, and its strength to tune.
+- **One map, pinned**: a placed node never moves unless you drag it;
+  today's rule. Exact places. Neighbourhoods laid out on different visits
+  overlap, or spread far apart when a later one joins them, with long lines
+  across the screen until you drag them or Reset. The least to build.
+- **Each neighbourhood fresh**: laid out around its focus every time,
+  places kept for the whole graph alone. Always compact, and nothing stored
+  grows. The same node lands somewhere new each time, and a drag lasts as
+  long as the view. Small to build.
+
+## What it changes elsewhere
+
+- **The spec**, §12 in the implementation's commit: 12.1 (the Graph opens
+  on a focus), 12.2 (a local graph built), 12.5 (places in a
+  neighbourhood), 12.7 (the card's new controls; depth no longer "not
+  built").
+- **The backlog**: the local graph (b9d663e2) ticked with the stage; the
+  spokes item (f853a3f2) gets question 2's answer under it.
+- **The ledger**: E3 closed with the stage's numbers.
