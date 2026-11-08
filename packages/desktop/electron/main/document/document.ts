@@ -16,12 +16,19 @@
 // What each save settles joins the device's log; a past day's log is folded
 // once, and the base is written after the seed and again once a month, or
 // once the logs since it pass 10 MB.
+//
+// A computer new to the workspace joins from the base and the logs (§8),
+// and reads into its index, loaded from the files, what reads differently.
+// Where a writer named those files as written from an index that held the
+// base (`Tenure.held`, EA13d, question 10), only what the logs changed past
+// the base can: the rest of the index is read no further.
 
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { bucketOf, type DocumentEntry } from '@aleph/shared'
 import { auditScope } from '../audit.js'
+import { namesTrashedSchema } from '../org-sync/compact.js'
 import { updateBlock } from '../services/blocks.js'
 import { copyNote, keepTextCopy } from '../services/text-copy.js'
 import { SETTINGS, SETTINGS_BY_TABLE, ownerOf } from './reader.js'
@@ -35,6 +42,7 @@ import { Repairs } from './repairs.js'
 import { BucketStore, DOCUMENT_DB, type Heard } from './store.js'
 import { seedBuckets, seedPlan, Translator, type SeedPlan } from './translator.js'
 import { DocumentTriggers, type DocumentChanges } from './triggers.js'
+import type { Held } from './role.js'
 
 /**
  * The ids a tick of the translator reads at most: a whole read is spread
@@ -131,6 +139,8 @@ export class WorkspaceDocument {
   private readonly peers = new Map<Loro.PeerID, string>()
   /** The rows whose text a take changed lately: the peer whose edit it was, and when that was made. */
   private readonly textsTaken = new Map<string, { peer: Loro.PeerID; at: number }>()
+  /** How this session's join read the index, for the tests and the measure: what the logs changed past the base, or every block. */
+  joined: 'past the base' | 'whole' | null = null
 
   constructor(
     private db: Database,
@@ -166,6 +176,8 @@ export class WorkspaceDocument {
     }
     if (this.store.meta('seeded') !== '1') {
       this.store.clearAll()
+      this.store.setMeta('base', null)
+      this.store.setMeta('held', null)
       // Another computer seeded the workspace: this one joins its document (§8).
       const base = this.folder.latestBase()
       if (base !== null) {
@@ -186,9 +198,11 @@ export class WorkspaceDocument {
    * A computer new to a workspace another has seeded (§8), with an index
    * the org files loaded: the base's buckets taken as they stand, every
    * device's logs imported, its own included (a document lost from app
-   * data), and the document written into the index whole, as after a
-   * rebuild on a computer that doesn't write the files. A seed of its own
-   * would hold a second entry of every row in every list once merged.
+   * data), and the document written into the index: what the logs changed
+   * past the base, when a writer named the files the index was loaded from
+   * with it (`sinceBase`), else whole, as after a rebuild on a computer that
+   * doesn't write the files. A seed of its own would hold a second entry of
+   * every row in every list once merged.
    */
   private join(base: BaseManifest): void {
     const start = performance.now()
@@ -210,6 +224,8 @@ export class WorkspaceDocument {
         buckets += replaced.size
       })
     }
+    // Each bucket's version as the base holds it, where a log changes it.
+    const based = new Map<number, Loro.OpId[]>()
     let records = 0
     for (const device of [this.identity.id, ...this.folder.others()]) {
       for (const log of this.folder.logs(device)) {
@@ -230,7 +246,9 @@ export class WorkspaceDocument {
         }
         this.store.transaction(() => {
           for (const [b, updates] of byBucket) {
-            this.store.doc(b).importBatch(updates)
+            const doc = this.store.doc(b)
+            if (!based.has(b)) based.set(b, doc.frontiers())
+            doc.importBatch(updates)
             this.store.keepTaken(b, updates)
           }
         })
@@ -240,8 +258,53 @@ export class WorkspaceDocument {
       this.store.trim()
     }
     this.store.setMeta('seeded', '1')
-    this.intoIndex()
-    console.log(`[document] joined the workspace's document: ${buckets} buckets from the base, ${records} records from the logs, in ${Math.round(performance.now() - start)} ms`)
+    const named = this.filesHeldWith(base.version)
+    this.holdBase(base.version)
+    if (named) this.sinceBase(based)
+    else this.intoIndex()
+    this.joined = named ? 'past the base' : 'whole'
+    console.log(
+      `[document] joined the workspace's document: ${buckets} buckets from the base, ${records} records from the logs, ` +
+        `${named ? 'what they changed past the base' : 'every block'} read into the index, in ${Math.round(performance.now() - start)} ms`,
+    )
+  }
+
+  /** Whether a computer named the files the index was loaded from as written from an index that held the base `version`. */
+  private filesHeldWith(version: string): boolean {
+    const files = filesSignature(this.db)
+    for (const device of [this.identity.id, ...this.folder.others()]) {
+      const held = this.folder.readDevice(device)?.writes?.held
+      if (held !== undefined && held.files === files && held.base === version) return true
+    }
+    return false
+  }
+
+  /**
+   * The document holds the base `version` (it wrote it, or joined from it):
+   * the files a save writes from now on are written from an index that
+   * holds it, whose every update the document's are.
+   */
+  private holdBase(version: string): void {
+    this.store.setMeta('base', version)
+    this.store.setMeta('held', null)
+  }
+
+  /**
+   * A save wrote the files from the index: the files the index records now
+   * hold every update of the base the document holds, which the next to
+   * join from it reads no further (`held`). Called in the tick of the save.
+   */
+  rendered(): void {
+    if (this.closed || !this.db.open || this.store.meta('base') === null) return
+    this.store.setMeta('held', namesTrashed(this.db) ? null : filesSignature(this.db))
+  }
+
+  /** The last files a save wrote since the document held its base, and the base (`Tenure.held`); null for none. */
+  held(): Held | null {
+    if (this.closed) return null
+    const base = this.store.meta('base')
+    const files = this.store.meta('held')
+    return base === null || files === null ? null : { files, base }
   }
 
   /**
@@ -301,6 +364,80 @@ export class WorkspaceDocument {
     // goes where the index reads one (a load gives a tag's `Fields` a new id
     // at each load, and the document keeps the one the others hold).
     for (const id of this.db.prepare('SELECT id FROM blocks').pluck().all() as string[]) names.records.add(id)
+    this.readInto(names, 'read into the rebuilt index')
+  }
+
+  /**
+   * The document read into an index loaded from files a writer named as
+   * written from an index that held the base (EA13d, question 10): those
+   * files hold every update the base does, so of what the files hold, only
+   * what the logs changed past the base reads differently, named as a take
+   * names it. A record, list or settings row the logs left as the base holds
+   * it is read no further. What the files don't vouch for is compared as
+   * `intoIndex` compares it: the blocks the index and the document don't
+   * both keep (what a load makes that no file names), with the lists they
+   * stand in, and every settings row, which `.aleph/`'s copies load.
+   */
+  private sinceBase(based: ReadonlyMap<number, Loro.OpId[]>): void {
+    this.triggers.drain()
+    const names = noNames()
+    for (const [b, from] of based) {
+      const doc = this.store.doc(b)
+      const to = doc.frontiers()
+      if (doc.cmpFrontiers(from, to) !== 0) nameChanges(doc, from, to, names)
+      this.store.trim()
+    }
+    const indexOnly = new Set(this.db.prepare('SELECT id FROM blocks').pluck().all() as string[])
+    const documentOnly = new Set<string>()
+    for (const b of this.store.stored()) {
+      // Read apart from the cache, and let go.
+      const doc = this.store.load(b)
+      try {
+        const blocks = doc.getMap('blocks')
+        for (const id of blocks.keys()) if (!indexOnly.delete(id)) documentOnly.add(id)
+        blocks.free()
+        for (const root of SETTINGS_TABLES) {
+          const map = doc.getMap(root)
+          const keys = map.keys()
+          map.free()
+          if (keys.length === 0) continue
+          let owners = names.settings.get(root)
+          if (owners === undefined) names.settings.set(root, (owners = new Set()))
+          for (const key of keys) owners.add(ownerOf(SETTINGS_BY_TABLE.get(root)!, key))
+        }
+      } finally {
+        doc.free()
+      }
+    }
+    // Each with its own list, and the lists it stands in.
+    const parents = this.db.prepare('SELECT parent_id FROM placements WHERE block_id = ? AND parent_id IS NOT NULL').pluck()
+    for (const id of indexOnly) {
+      names.records.add(id)
+      names.lists.add(id)
+      for (const parent of parents.all(id) as string[]) names.lists.add(parent)
+    }
+    if (documentOnly.size > 0) {
+      for (const id of documentOnly) {
+        names.records.add(id)
+        names.lists.add(id)
+      }
+      for (const b of this.store.stored()) {
+        const doc = this.store.load(b)
+        try {
+          const map = doc.getMap('lists')
+          const lists = map.toJSON() as Record<string, DocumentEntry[]>
+          map.free()
+          for (const [parent, entries] of Object.entries(lists)) if (entries.some(e => documentOnly.has(e.b))) names.lists.add(parent)
+        } finally {
+          doc.free()
+        }
+      }
+    }
+    this.readInto(names, 'read into the index what the logs changed past the base')
+  }
+
+  /** What `names` names written into the index where it reads differently, the document holding what the index does after. */
+  private readInto(names: DocumentNames, what: string): void {
     const applied = this.applier.apply(names, this.now())
     this.waiting = new Set(applied.waiting)
     this.store.trim()
@@ -311,8 +448,9 @@ export class WorkspaceDocument {
     this.triggers.drain()
     this.store.setMeta('files', filesSignature(this.db))
     const unheld = applied.unheld.length === 0 ? '' : `; ${applied.unheld.length} records the index reads otherwise (${applied.unheld.slice(0, 5).join(', ')})`
-    console.log(`[document] read into the rebuilt index: ${applied.blocks.length} blocks, ${applied.lists} lists and ${applied.settings} settings written${unheld}`)
+    console.log(`[document] ${what}: ${applied.blocks.length} blocks, ${applied.lists} lists and ${applied.settings} settings written${unheld}`)
   }
+
 
   /** Every record, list and settings row read again: the index may hold what the document doesn't. */
   readWhole(): void {
@@ -877,6 +1015,7 @@ export class WorkspaceDocument {
       by: this.identity.id,
       logs: b.logs,
     })
+    this.holdBase(b.version)
   }
 
   /** The seed, the translator and the base run to their end now: the tests. */
@@ -944,4 +1083,27 @@ function nameChanges(doc: Loro.LoroDoc, before: Loro.OpId[], after: Loro.OpId[],
       }
     }
   }
+}
+
+/**
+ * Whether a row of the index names a field or a tag in the trash: a field
+ * bound to one, a binding, a tag extending one or taking it for its
+ * children, a task setting, a view's sort, group or shown fields, a hidden
+ * mark. The index keeps it for an undo and the files leave it out (EA4), so
+ * until the next open rebuilds without it a load of the files builds another
+ * index, and the files vouch for no join that reads past the base (EA13d).
+ */
+function namesTrashed(db: Database): boolean {
+  if (namesTrashedSchema(db)) return true
+  const trashed = 'IN (SELECT block_id FROM trash)'
+  return (
+    db
+      .prepare(
+        `SELECT EXISTS (SELECT 1 FROM block_views WHERE sort_property_id ${trashed} OR group_property_id ${trashed}) ` +
+          `OR EXISTS (SELECT 1 FROM block_views v JOIN trash t ON instr(v.show_fields, t.block_id) > 0) ` +
+          `OR EXISTS (SELECT 1 FROM block_hidden_fields WHERE property_id ${trashed})`,
+      )
+      .pluck()
+      .get() === 1
+  )
 }

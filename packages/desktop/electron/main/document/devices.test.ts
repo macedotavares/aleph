@@ -14,14 +14,17 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { HOME_BLOCK_ID, LIBRARY_BLOCK_ID, hostTimeZone } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
+import { blobId, recordOrgFiles } from '../org-file-state.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { renderWorkspace } from '../org-sync/sync.js'
+import { renderTrash } from '../org-sync/trash-render.js'
 import { throughFolder } from '../org-sync/test-support.js'
 import { TEMPLATE_KIND } from '@aleph/org'
 import { addPropertyValue, addTag, addTagProperty, createBlock, ensureTagContainer, getBlockProperties, getOrCreateDate, hideBlockField, renameTag, setBlockNote, setTaskState, updateBlock } from '../services/blocks.js'
 import type { Ctx } from '../services/context.js'
 import { createPlacement, movePlacement } from '../services/placements.js'
 import { deleteRendering } from '../services/delete-rendering.js'
+import { setTagChildTag } from '../services/tag-children.js'
 import { setTagTask } from '../services/tag-tasks.js'
 import { keepOtherDeviceText } from '../services/text-copy.js'
 import { positionAfterLast } from '../services/positions.js'
@@ -741,7 +744,19 @@ describe("the folder's shared files (EA13c)", () => {
 })
 
 describe('a computer new to the workspace (EA13c, §8)', () => {
-  it.each(Array.from({ length: SEEDS }, (_, i) => i))("joins the document from the base and the logs, and reads as the others once it takes their writes (seed %i)", async seed => {
+  /**
+   * How the files the new computer loads stand to what the writer named
+   * (EA13d, question 10): as it named them with the base, so the join reads
+   * what the logs changed past it; apart from them; or named with a base
+   * the writer has since written again. The last two read every block.
+   */
+  const CASES = [
+    ['named with the base', 'past the base'],
+    ['apart from what the writer named', 'whole'],
+    ['named with an older base', 'whole'],
+  ] as const
+  const cases = CASES.flatMap(([files, joined]) => Array.from({ length: SEEDS }, (_, seed) => [files, joined, seed] as const))
+  it.each(cases)("joins the document from the base and the logs, and reads as the others once it takes their writes: files %s, read %s (seed %i)", async (files, joined, seed) => {
     await withDevices(async (a, b) => {
       // A while of writes on both, each taking the other's, as before the new one comes.
       const walks = [walkOps(a.ctx, seeded(0x1a1 + seed), { calendar: false }), walkOps(b.ctx, seeded(0x1b1 + seed), { calendar: false })]
@@ -762,17 +777,55 @@ describe('a computer new to the workspace (EA13c, §8)', () => {
         }
         exchange([a, b])
       }
+      // A month on, the writer writes the base again, then saves the files:
+      // it names them with that base.
+      const rebase = () => {
+        a.clock.now += 31 * 24 * 3600 * 1000
+        // A tag's child tag in the trash, which the walks leave, stays in the
+        // index for an undo and out of the files (EA4): files saved with it
+        // vouch for no join (`document.test.ts`).
+        setTagChildTag(a.ctx, TASK, null)
+        updateBlock(a.ctx, PROJECT, `Rebased ${a.clock.now}`, null)
+        settled(a)
+        a.doc.settle()
+      }
+      rebase()
+      const base = a.doc.folder.latestBase()!.version
+      expect(a.doc.held(), 'no files saved since the base').toBeNull()
+      // The files as the writer saved them, the trash file beside them.
+      const saved = renderWorkspace(a.ctx.db)
+      const text = saved.text
+      const trash = renderTrash(a.ctx.db, saved.written).text
+      const recordFiles = (db: Ctx['db'], content: string) =>
+        recordOrgFiles(db, new Map([['home.org', { blob: blobId(content), size: content.length, mtimeMs: 0 }]]), [], { all: [] }, 'test')
+      recordFiles(a.ctx.db, text)
+      a.doc.rendered()
+      const held = a.doc.held()
+      expect(held?.base).toBe(base)
+      a.doc.folder.writeDevice({ name: 'a', kind: 'desktop', seen: a.clock.now, used: 0, writes: { since: 0, yielded: null, files: {}, trash: null, heard: {}, held: held! } })
+      if (files === 'named with an older base') {
+        rebase()
+        expect(a.doc.held(), 'no files saved since the newer base').toBeNull()
+      }
+      // Writes past those files on both, each taking the other's.
+      updateBlock(a.ctx, PERSON, 'Written after the save', null)
+      settled(a)
+      updateBlock(b.ctx, STEP, 'Written on the other, after the save', null)
+      settled(b)
+      exchange([a, b])
       // The new computer: an index from the files as the writer saved them, and no document.
       const dir = join(a.doc.folder.folder, '..', 'c')
       const db = openDatabase(dir)
       const zone = hostTimeZone()
-      loadWorkspace(db, renderWorkspace(a.ctx.db).text, { zone })
+      loadWorkspace(db, text, { zone, trash })
+      recordFiles(db, files === 'apart from what the writer named' ? `${text}\n` : text)
       const clock = { now: a.clock.now }
       const doc = new WorkspaceDocument(db, { dir, folder: a.doc.folder.folder, zone, later: () => {}, now: () => clock.now, writes: () => false })
       const c: Device = { ctx: { db, requestOrgSync: () => {} }, doc, clock, role: { writes: false } }
       try {
         doc.open()
         doc.settle()
+        expect(doc.joined).toBe(joined)
         // Nothing of a seed of its own: what it holds is the others'.
         expect(doc.store.takeOutbox()).toEqual([])
         expect(differences(documentState(c.doc.store), documentState(a.doc.store))).toEqual([])

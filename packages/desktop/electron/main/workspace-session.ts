@@ -366,6 +366,7 @@ export function createWorkspaceSession(
         predecessor = null
       },
       heard: () => document?.heardVersion() ?? {},
+      held: () => document?.held() ?? null,
     }
     const role = new WriterRole(new DocumentFolder(folder, identity.id), identity.name, roleHooks)
     /** Another computer writes the files as this one opens: the open writes none of them. */
@@ -668,6 +669,8 @@ export function createWorkspaceSession(
       trashFile.write(trash)
       const { wrote, gone } = writeOrgFiles(folder, staging, changes)
       recordOrgFiles(db, wrote, gone, unwritten, indexLoad, Date.now())
+      // Written from the index, which holds the document's base (EA13d).
+      document?.rendered()
       last.write(changes)
       for (const path of changes.keys()) savedSince.add(path)
       // The phone's captures the files now hold leave their files, and not before (M2).
@@ -795,6 +798,7 @@ export function createWorkspaceSession(
         // files, and the trash file follows the index.
         trashFile.write(trash)
         recordOrgFiles(db, new Map(), [], unwritten, indexLoad, Date.now())
+        document?.rendered()
         role.wrote(new Map(), trashRecord(db)?.sha256 ?? null)
         captures.written()
         dirty = false

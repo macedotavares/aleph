@@ -309,12 +309,22 @@ The write path is (`docs/plans/org-sync-refactor.md`):
   takes a file a writer named as written. Anything that writes the folder's
   shared files asks `role.writing` first: the base, History's versions and
   bundles, and the `.aleph/` copies too (EA13c). A computer new to a workspace
-  another has seeded joins its document from the base and the logs and writes
-  it into the index whole, never seeding its own (`WorkspaceDocument.join`).
+  another has seeded joins its document from the base and the logs, never
+  seeding its own (`WorkspaceDocument.join`): into an index loaded from files
+  a writer named with the base (`Tenure.held`) it reads what the logs changed
+  past it, else every block. That holds while a load of the files a writer
+  saved reads as its index in the document's form, which `document.test.ts`
+  holds over random walks: a state the index keeps and the files can't
+  joins the reader's projection, or `namesTrashed` (EA13d).
   A write the org files don't hold reaches the log once the writes pause.
-  `devices.test.ts` holds two devices alike after each crossing of a walk, and
-  a third joining late, and `writer-role.test.ts` holds the role with two
-  sessions, cut off from each other too.
+  `devices.test.ts` holds two devices alike after each crossing of a walk,
+  each device's document to its own index, and a third joining late, and
+  `writer-role.test.ts` holds the role with two sessions, cut off from each
+  other too. A take sets the projections of the records it changed to what
+  the document holds (`Applier.project`), and a state a merge leaves that no
+  gesture makes, which a load of the files would build otherwise, joins the
+  merge's upkeep (`merge-upkeep.ts`): the Library's filing, a hidden field
+  given a value.
   At launch (`docs/plans/p1-index-outlives-launch.md`), a folder whose every file has its
   recorded size and time opens the kept index with no load and no file read (a file whose
   size or time moved is read, and is no change while its blob is the recorded one); one

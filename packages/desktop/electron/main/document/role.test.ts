@@ -98,6 +98,7 @@ describe('two computers over one folder', () => {
       took: from => log.push(`took ${from === null ? 'nothing' : Object.keys(from.files).join(',') || 'none'}`),
       left: () => log.push('left'),
       heard: () => ({}),
+      held: () => null,
     }
     // Its device file, as its document's open writes it.
     const folder = new DocumentFolder(join(root, 'folder'), id)
@@ -245,7 +246,7 @@ describe('the devices Settings › Workspace lists (EA13c)', () => {
     utimesSync(join(root, 'folder', '.aleph', 'devices', 'laptop', 'device.json'), new Date(T - 3_600_000), new Date(T - 3_600_000))
     // Asleep past two minutes, still holding a tenure: it writes nothing now.
     at('sleeper').writeDevice({ name: 'Asleep', kind: 'desktop', seen: T - ROLE_STALE_MS - 1, used: 0, writes: tenure(T - 900_000) })
-    const role = new WriterRole(here, 'Miguel’s MacBook Air', { flush: () => {}, ready: () => true, took: () => {}, left: () => {}, heard: () => ({}) }, () => T)
+    const role = new WriterRole(here, 'Miguel’s MacBook Air', { flush: () => {}, ready: () => true, took: () => {}, left: () => {}, heard: () => ({}), held: () => null }, () => T)
     const list = listDevices(role, here, 'Miguel’s MacBook Air', T)
     expect(list.map(d => [d.name, d.self, d.open, d.writes, d.heardAt])).toEqual([
       ['Miguel’s MacBook Air', true, true, false, T],

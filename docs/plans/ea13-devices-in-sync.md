@@ -1203,6 +1203,84 @@ files with no base while a row names something in the trash) waits on the
 local branch `ea13d-join-short-path` until the writer holds its document
 after every merge.
 
+**The lag found, 2026-11-08: two gaps, both fixed.** A check added to the
+two-device walk, each device's document against its own index after each
+device's writes, parted at 10 to 12 of 20 seeds. And the join reading every
+block failed too, about one run of 20 seeds in three: its passes at 20
+seeds had been luck, since the ids hold the real clock and each run lays
+the buckets out anew.
+
+- **Operations waiting for one they build on were lost** (341c390b). A
+  computer joining reads one device's log, then the next. The first
+  device's operations that build on the second's wait meanwhile, and Loro
+  leaves them out of a snapshot. A bucket folded between the two logs (as
+  it left the cache with eight updates) lost them for good: the new
+  computer held fewer operations than the others, and read otherwise. A
+  fold keeps them past the snapshot as the bucket's one update, and the
+  base writes them after the bucket's snapshot. `store.test.ts`.
+- **The translator compared the index with a stale picture of the
+  document** (9a4330d6). It writes a record only where the index reads
+  otherwise than the record's projection, the hash of what it last wrote,
+  and an import changed records under it without one. A day another
+  computer gave its first row kept its record here once emptied, and a day
+  emptied there lost its record here though a row came into it. That is
+  the lag the short path met. The applier sets each record an import names
+  to what the document holds, and hands the translator the records the
+  index reads otherwise even then: a day the merge left empty while each
+  computer saw another row in it. It no longer drops a year, month or day
+  whose record another computer took away while rows stand under it here;
+  it dropped the day and left the rows under nothing.
+
+`devices.test.ts` keeps the check: each device's document reads as its
+own index after its writes and after each round, which fails at 6 of 20
+seeds without the second fix.
+
+With both fixed, the short path still parted at about 1 join in 60. A
+probe loaded the files the writer would save after each write and each
+exchange of the late joiner's walk, and held the load to the writer's
+document. Every first difference came right after an exchange, never
+after a device's own write: a state the merge left that no gesture makes,
+which a load builds otherwise. Three kinds, each now settled by the
+merge's upkeep on the computer that writes the files (`merge-upkeep.ts`,
+2673d595), as the gestures settle them on their own device:
+
+- **The Library's filing**, a rule over a row's tags and places. One
+  device took a clone's second place away, which unfiles it, as the other
+  gave it a third: the merge left it in two places and out of the
+  Library, and a load filed it. The upkeep files and unfiles the rows a
+  take put in a list or took out, gave or took a tag, and what stands under
+  a row in or out of the trash.
+- **A field hidden on a row (×) on one device as the other gave it a
+  value**: the merge kept the mark and the value, and a load shows the
+  value, as it reads any drawer that holds both. The upkeep takes the mark
+  away.
+- **Two tags of one name**, where one device renamed a tag to the name the
+  other gave a new one. The upkeep joined two tags of one name only when a
+  tag was new to the computer, so the writer kept both, and its files wrote
+  one's bindings under the other's name: a field bound to a second tag's
+  `Fields` that a load left out. Tags a take renamed are joined too.
+
+Each has a test in `devices.test.ts` that fails without it. A join no
+longer hands the translator a record its index reads otherwise than the
+document after the applier: there the document is right and the files
+left something out, and writing the index's reading would carry the loss
+to every device. The join logs them. The short path then passed the late
+joiner's three cases at 40 seeds, and 60 more three times over with no
+record left unheld, and is on `main`. The probe saw two more kinds,
+neither of which parted a join:
+
+- On the computer that doesn't write the files, a row's label that
+  follows a node another device renamed reads the old name in the file
+  that computer would write, until its deferred relabel lands. It writes
+  no files while it doesn't hold the role; one that takes the role with
+  the relabel pending would write the old label.
+- Once in 40 walks, the writer's document held a field bound to a second
+  tag's `Fields` that its files left out; the next exchange healed it.
+  Likely the tags of one name above, seen before that fix.
+
+Both are filed in the backlog under Org file & data integrity, the second
+to close once the probe runs clean past it.
+
 ## What it changes elsewhere
 
 - `CLAUDE.md`: the first rule (the document holds the truth, and the org

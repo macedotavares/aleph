@@ -40,6 +40,14 @@ export interface Tenure {
   history?: string
   /** How far its index had taken each device's log, its own included: the day and the end of its last whole record. */
   heard: Record<string, [day: string, end: number]>
+  /** Files its saves wrote from an index that held a base (EA13d, question 10): a computer new to the workspace that finds both reads only what the logs changed past it. */
+  held?: Held
+}
+
+/** Files a save wrote, by their signature (`filesSignature`), and the base whose every update the index that wrote them held. */
+export interface Held {
+  files: string
+  base: string
 }
 
 /** A computer's part in the role. */
@@ -148,6 +156,8 @@ export interface RoleHooks {
   left(): void
   /** How far this computer's index has taken each device's log, its own included. */
   heard(): Tenure['heard']
+  /** The last files a save wrote from an index that held a base, and the base; null for none. */
+  held(): Held | null
 }
 
 /**
@@ -264,6 +274,9 @@ export class WriterRole {
     for (const [path, blob] of files) this.mine.writes.files[path] = blob
     if (trash !== undefined) this.mine.writes.trash = trash
     this.mine.writes.heard = this.hooks.heard()
+    const held = this.hooks.held()
+    if (held === null) delete this.mine.writes.held
+    else this.mine.writes.held = held
     this.write()
   }
 

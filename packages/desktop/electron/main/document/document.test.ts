@@ -18,7 +18,9 @@ import { throughFolder } from '../org-sync/test-support.js'
 import { renderTrash } from '../org-sync/trash-render.js'
 import { renameTag, updateBlock } from '../services/blocks.js'
 import type { Ctx } from '../services/context.js'
-import { PERSON, SCENARIOS, SOURCE, TASK, seeded, walkOps } from '../../../test-support/writer-workspace.js'
+import { NOTE_TAG, PERSON, SCENARIOS, SOURCE, TASK, seeded, walkOps } from '../../../test-support/writer-workspace.js'
+import { setTagChildTag } from '../services/tag-children.js'
+import { trashBlock } from '../services/trash.js'
 import { WorkspaceDocument } from './document.js'
 import { DocumentFolder } from './folder.js'
 import { DocumentReader } from './reader.js'
@@ -182,6 +184,26 @@ describe('the document (EA13a)', () => {
     })
     // A seed of the saved files at each step.
   }, 30_000)
+
+  it('names the files it saves as holding its base, unless a row names a tag or a field in the trash (EA13d)', async () => {
+    await withDocument(({ ctx, doc }) => {
+      doc.rendered()
+      expect(doc.held()).not.toBeNull()
+      // #task's new rows take #note, and #note goes to the trash: the link
+      // stays for an undo, and the files leave it out until the next open.
+      setTagChildTag(ctx, TASK, NOTE_TAG)
+      trashBlock(ctx, NOTE_TAG)
+      doc.changed()
+      doc.settle()
+      doc.rendered()
+      expect(doc.held()).toBeNull()
+      setTagChildTag(ctx, TASK, null)
+      doc.changed()
+      doc.settle()
+      doc.rendered()
+      expect(doc.held()).not.toBeNull()
+    })
+  })
 
   it('writes one record for a rename, whatever rows show the name', async () => {
     await withDocument(({ ctx, doc }) => {
