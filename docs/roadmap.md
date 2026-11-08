@@ -368,7 +368,7 @@ designed for two writers. The refactor's plan, with the author's answers of
 | EA11 | A reload that takes what changed; a new build keeps the index | L | ✅ shipped 2026-10-28 |
 | EA12 | The folder of org files, the drawer trimmed | XL | ✅ shipped 2026-11-04 (EA12a and EA12b 2026-10-29, EA12c and EA12d 2026-11-04) |
 | EA13 | Devices in sync through the CRDT, a second Mac included | XL | ✅ shipped 2026-11-08 (EA13a and EA13b 2026-11-05, EA13c 2026-11-06, EA13d 2026-11-08) |
-| EA14 | The Graph at a million: a neighbourhood | M–L | |
+| EA14 | The whole Graph at a million, never blocking; the local graph an option (revised 2026-11-08) | XL | |
 | EA15 | The budgets, and a run at a million blocks | M | |
 
 **Decided 2026-10-22** (the plan's Decide first): the Trash's rows in
@@ -378,7 +378,8 @@ phase 2 through its own log, as a full peer holding the document (M6, M7);
 semantic vectors as int8, a GPU path measured; Org kept; the drawer
 trimmed, `:UPDATED:` only when it differs and `:CREATED:` carried by the
 UUIDv7 ids of new rows; the Graph opens on a neighbourhood, which brings
-the local graph back. Put in their stages: the document's shape (EA7), when
+the local graph back (**revised 2026-11-08**: the whole graph at every
+size, never blocking, the local graph an option you choose). Put in their stages: the document's shape (EA7), when
 a new build rebuilds (EA11), what one file holds (EA12), and vectors shared
 between Macs (EA9, which left them to EA13 at the author's word of
 2026-10-26).

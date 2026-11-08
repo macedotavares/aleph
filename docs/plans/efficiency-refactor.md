@@ -305,6 +305,16 @@ minutes after you leave it), and draws them all.
 **Your answer, 2026-10-22: a neighbourhood.** The local graph comes out of
 Parked with it; its filters by tag and date stay parked.
 
+**Your answer, 2026-11-08, revising it: the whole graph at any size.** Shown
+EA14's plan, which opened the Graph on a neighbourhood past a measured
+size: "I want local graph to be *an option*, not the default past a certain
+graph size. I don't care how much optimization, caching, lazy loading,
+whatever is needed to ensure this. graph view MUST work regardless of size,
+with any acceptable progression animation or designed wait states, but
+never blocking." The Graph opens whole at every size; the local graph is a
+view you choose, for its own sake. EA14 is planned again from this answer
+([`ea14-the-graph-at-a-million.md`](./ea14-the-graph-at-a-million.md)).
+
 ### What the answers bring
 
 - **Two stages join**: EA7, the CRDT measured, right after the change sets
@@ -920,7 +930,7 @@ the other session as operations.
 
 ### EA14 — The Graph at a million (M–L)
 
-Takes E3's other half, by question 8's answer.
+Takes E3's other half, by question 8's answer. **Revised 2026-11-08** (question 8): the whole graph at every size, never blocking, the local graph an option; the design below is the one that answer replaced, and EA14's own plan holds the current one.
 
 - The Graph opens on the node it came from: its links in and out and its
   tags, to a depth you pick (two to start), read per node from the links

@@ -8,6 +8,14 @@ layout off the window's thread, and the Graph opening on a neighbourhood.
 Its questions are at the end, under Decide first. The design below takes
 each recommendation and names the question whose answer would change it.
 
+**Revised 2026-11-08, before any code.** Your answer the same day, to the
+plan below: the Graph opens whole at every size and never blocks the
+window; the local graph is an option you choose for its own sake, never the
+default past a size ([`efficiency-refactor.md`](./efficiency-refactor.md),
+question 8). The design below, a neighbourhood by default, is replaced; this
+plan is written again from that answer. Its question 2 (a node with
+hundreds of links) still holds for the local graph.
+
 ## What EA14 starts from
 
 - **Your answer of 2026-10-22** (question 8): at a million blocks the Graph
