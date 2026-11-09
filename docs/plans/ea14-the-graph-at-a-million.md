@@ -481,7 +481,11 @@ since it ranks every label there, so that part moved after it (Claude,
    graph's nodes; the window lights the slots it returns.
 5. **The window keyed by slot**: the open reads the chunks alone, and the
    ids and labels of the nodes on screen, around them and under the
-   pointer are read by slot (`graph_names`) as they're needed.
+   pointer are read by slot (`graph_names`) as they're needed. Moved into
+   EA14d (Claude, 2026-11-09): it reworks how the view holds d3-force's
+   nodes, which cosmos.gl replaces there, so it is done once, with the
+   layout. At showoff's size the open's read of every id and label costs
+   a few milliseconds; at 100k, 288 ms.
 6. **The level of detail**: a node a few pixels across or less drawn as
    one GPU point, a link long on screen faded, and past 400,000 nodes on
    screen the links drawn across frames into a kept layer. The long
@@ -545,6 +549,13 @@ Claude's call, for you to overturn: the find reads what the pickers read,
 so it now also finds a row by its words past where its label is cut (80
 characters), by its other names, and a code block by any line of its code;
 the window's rank read the label alone.
+
+**The long links' fade, tried 2026-11-09** on a build kept apart, at
+cosmos.gl's rule (a link fades from 75 px on screen and is gone at 150):
+in showoff's fitted view the faint web of long links thins; half way in
+(1.7×) nearly every link is gone, since most run past 150 px there. A fade
+by length alone takes the Graph's connections away whenever it's zoomed
+in. Asked of you before part 6 (Decide first, below).
 
 ## Risks
 
