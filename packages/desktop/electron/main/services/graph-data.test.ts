@@ -14,7 +14,8 @@ import { loadWorkspace } from '../org-sync/load.js'
 import { WorkspaceCopies } from '../workspace-files.js'
 import type { Ctx } from './context.js'
 import { saveGraphPositions } from './graph.js'
-import { getGraphData, getGraphMembership, settleGraph } from './graph-kept.js'
+import { getGraphMembership, settleGraph } from './graph-kept.js'
+import { readGraph } from '../../../test-support/graph-read.js'
 import { trashBlock } from './trash.js'
 
 const STAMP = '[2026-09-28 Mon 09:00]'
@@ -63,7 +64,7 @@ function withCtx<T>(source: string, fn: (ctx: Ctx, dir: string) => T): T {
 describe('the graph', () => {
   it("leaves a tag's Fields container, and the properties it binds, out", () => {
     withCtx(SOURCE, ctx => {
-      const { nodes, edges } = getGraphData(ctx)
+      const { nodes, edges } = readGraph(ctx)
       const ids = nodes.map(n => n.id)
       expect(ids).not.toContain(FIELDS)
       expect(ids).not.toContain(ROLE)
@@ -75,7 +76,7 @@ describe('the graph', () => {
 
   it('names a day node the way every other surface does', () => {
     withCtx(SOURCE, ctx => {
-      const day = getGraphData(ctx).nodes.find(n => n.id === DAY)
+      const day = readGraph(ctx).nodes.find(n => n.id === DAY)
       expect(day?.label).toBe('Friday, 25 September')
     })
   })
@@ -135,7 +136,7 @@ describe('the graph', () => {
       const tagBlock = (name: string) =>
         ctx.db.prepare("SELECT b.id FROM placements p JOIN blocks b ON b.id = p.block_id WHERE p.parent_id = '00000000-0000-0000-0000-000000000004' AND b.content = ?").pluck().get(name) as string
       // Every block node of the graph, by its own id, and nothing more.
-      const blockNodes = getGraphData(ctx).nodes.filter(n => n.kind === 'block').map(n => n.id).sort()
+      const blockNodes = readGraph(ctx).nodes.filter(n => n.kind === 'block').map(n => n.id).sort()
       expect(Object.entries(nodeOf).filter(([id, node]) => id === node).map(([id]) => id).sort()).toEqual(blockNodes)
       expect(nodeOf[ANA]).toBe(ANA)
       expect(nodeOf[DAY]).toBe(DAY)
@@ -201,7 +202,7 @@ ${drawer('00000000-0000-0000-0000-000000000006')}`
     withCtx(source, ctx => {
       trashBlock(ctx, n(15))
       trashBlock(ctx, n(17))
-      const drawn = new Set(getGraphData(ctx).nodes.map(node => node.id))
+      const drawn = new Set(readGraph(ctx).nodes.map(node => node.id))
       const blocks = ctx.db.prepare('SELECT id, content FROM blocks').all() as Array<{ id: string; content: string }>
       const tagBlocks = new Set(
         ctx.db.prepare('SELECT block_id FROM placements WHERE parent_id = ?').pluck().all('00000000-0000-0000-0000-000000000004') as string[],

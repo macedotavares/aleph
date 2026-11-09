@@ -14,7 +14,7 @@ import type { Ctx } from './context.js'
 import { addTag, createBlock, getBlock, updateBlock } from './blocks.js'
 import { resolveCanonicalTarget } from './canonical.js'
 import { setCodeHeader } from './code-blocks.js'
-import { getGraphData } from './graph-kept.js'
+import { readGraph } from '../../../test-support/graph-read.js'
 import { countBlockMentions, getBlockReferences, getChildren, getUnlinkedMentions } from './placements.js'
 import { setBlockKind } from './search.js'
 
@@ -99,7 +99,7 @@ describe('a code block in the index (C3)', () => {
     withCtx((ctx) => {
       // A tag puts it in the graph, so its label shows.
       addTag(ctx, CODE, 'shell')
-      const graph = getGraphData(ctx)
+      const graph = readGraph(ctx)
       expect(graph.edges.filter(e => e.source === CODE || e.source === SOLE).map(e => e.kind)).toEqual(['supertag'])
       expect(graph.nodes.find(n => n.id === CODE)?.label).toBe('# greet Ana')
     })

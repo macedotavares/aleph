@@ -24,7 +24,8 @@ import type {
   BlockWithPlacement,
   CaptureDraft,
   CalendarPath,
-  GraphData,
+  GraphNames,
+  GraphOpen,
   GraphMembership,
   GraphPosition,
   Placement,
@@ -176,7 +177,8 @@ export class RecordedLocalDataService implements LocalDataService {
   getBlockBreadcrumbs(blockId: string): Promise<tauri.BlockBreadcrumbs> {
     return this.raw.getBlockBreadcrumbs(blockId)
   }
-  getGraphData(): Promise<GraphData> { return this.raw.getGraphData() }
+  openGraph(): Promise<GraphOpen> { return this.raw.openGraph() }
+  graphNames(slots: readonly number[]): Promise<GraphNames> { return this.raw.graphNames(slots) }
   getGraphMembership(ids: readonly string[]): Promise<GraphMembership> { return this.raw.getGraphMembership(ids) }
   getGraphPositions(): Promise<GraphPosition[]> { return this.raw.getGraphPositions() }
   getSearchQuery(blockId: string): Promise<SearchQuery | null> { return this.raw.getSearchQuery(blockId) }

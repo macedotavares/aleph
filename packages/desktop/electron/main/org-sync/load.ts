@@ -85,6 +85,11 @@ export interface LoadOptions {
   zone?: string
   /** Overridable for tests. Defaults to the wall clock. */
   now?: number
+  /**
+   * False to leave the kept graph (EA14b) to the first read that needs it:
+   * a past version History reads has none.
+   */
+  graph?: boolean
 }
 
 /**
@@ -255,7 +260,8 @@ export function loadIntoSqlite(db: Database, content: string, opts: LoadOptions 
       countTriggersBack()
     }
     if (graphTriggersBack !== null) {
-      buildGraph(db)
+      if (opts.graph === false) db.prepare("INSERT OR IGNORE INTO graph_pending (kind, id) VALUES ('all', '')").run()
+      else buildGraph(db)
       graphTriggersBack()
     }
     if (searchIndex) db.prepare('DELETE FROM search_fts_paused').run()

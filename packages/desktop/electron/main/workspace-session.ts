@@ -1635,7 +1635,11 @@ export function createWorkspaceSession(
             }),
         ...(history === null
           ? {}
-          : { history, versions: new VersionIndexes(history, load, workspaceKey(folder)) }),
+          : {
+              history,
+              // A past version's graph is left to a read that needs it (EA14b).
+              versions: new VersionIndexes(history, (db, content) => loadFiles(db, content, { zone, graph: false }), workspaceKey(folder)),
+            }),
       },
       homePath,
       release: lock.release,

@@ -11,18 +11,28 @@
 
 import type { Database } from 'better-sqlite3'
 
+/**
+ * Rows logged from a select, once each. The insert never meets a row it
+ * would duplicate: a trigger's own conflict clause gives way to the outer
+ * statement's, and an upsert's would abort it.
+ */
+const logAll = (kind: string, select: string) => `
+  INSERT INTO graph_pending (kind, id)
+    SELECT DISTINCT ${kind}, logged.id FROM (${select}) logged
+     WHERE logged.id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM graph_pending g WHERE g.kind = ${kind} AND g.id = logged.id);`
+
 /** A block for the graph's rule to read again. */
-const block = (id: string) => `INSERT OR IGNORE INTO graph_pending (kind, id) VALUES ('b', ${id});`
+const block = (id: string) => logAll("'b'", `SELECT ${id} AS id`)
 
 /**
  * The holder of a field's row, for a value's write: the node it names, or
  * its text where the field is a Date, which a rename's labels leave alone.
  */
-const holder = (row: string) => `INSERT OR IGNORE INTO graph_pending (kind, id) SELECT 'b', block_id FROM block_properties WHERE id = ${row}.property_id;`
+const holder = (row: string) => logAll("'b'", `SELECT block_id AS id FROM block_properties WHERE id = ${row}.property_id`)
 
 /** The parent of a reference placement: the edge from it is its own. */
 const referrer = (row: string) =>
-  `INSERT OR IGNORE INTO graph_pending (kind, id) SELECT 'b', ${row}.parent_id WHERE ${row}.is_reference = 1 AND ${row}.parent_id IS NOT NULL;`
+  logAll("'b'", `SELECT ${row}.parent_id AS id WHERE ${row}.is_reference = 1`)
 
 const DAYS = '00000000-0000-0000-0000-000000000003'
 
@@ -30,17 +40,32 @@ const DAYS = '00000000-0000-0000-0000-000000000003'
  * The days under a year or a month whose placement changed: whether each is
  * a calendar day, which its edges and its node read, changes with it.
  */
-const daysUnder = (row: string) => `
-  INSERT OR IGNORE INTO graph_pending (kind, id)
-    SELECT 'b', d.block_id FROM placements m JOIN placements d ON d.parent_id = m.block_id
-     WHERE ${row}.parent_id = '${DAYS}' AND m.parent_id = ${row}.block_id;
-  INSERT OR IGNORE INTO graph_pending (kind, id)
-    SELECT 'b', d.block_id FROM placements d
-     WHERE d.parent_id = ${row}.block_id AND EXISTS (SELECT 1 FROM placements y WHERE y.block_id = ${row}.parent_id AND y.parent_id = '${DAYS}');`
+const daysUnder = (row: string) =>
+  logAll(
+    "'b'",
+    `SELECT d.block_id AS id FROM placements m JOIN placements d ON d.parent_id = m.block_id
+      WHERE ${row}.parent_id = '${DAYS}' AND m.parent_id = ${row}.block_id
+     UNION ALL
+     SELECT d.block_id AS id FROM placements d
+      WHERE d.parent_id = ${row}.block_id AND EXISTS (SELECT 1 FROM placements y WHERE y.block_id = ${row}.parent_id AND y.parent_id = '${DAYS}')`,
+  )
 
 /** Every holder of a definition's fields, whose date values it reads. */
-const holders = (definition: string) =>
-  `INSERT OR IGNORE INTO graph_pending (kind, id) SELECT 'b', block_id FROM block_properties WHERE property_id = ${definition};`
+const holders = (definition: string) => logAll("'b'", `SELECT block_id AS id FROM block_properties WHERE property_id = ${definition}`)
+
+/**
+ * A changed text: for its edges, where what the graph reads of it changed
+ * (`../graph-text.ts`), else for its label.
+ */
+const text = () => `
+  INSERT INTO graph_pending (kind, id)
+    SELECT logged.kind, NEW.id FROM (
+      SELECT CASE WHEN OLD.kind IS NOT NEW.kind OR aleph_graph_text(OLD.content) IS NOT aleph_graph_text(NEW.content) THEN 'b' ELSE 'l' END AS kind
+    ) logged
+     WHERE NOT EXISTS (SELECT 1 FROM graph_pending g WHERE g.kind = logged.kind AND g.id = NEW.id);`
+
+/** A node whose place was saved, moved or cleared. */
+const place = (id: string) => logAll("'p'", `SELECT ${id} AS id`)
 
 export function v24(db: Database): void {
   db.exec(`
@@ -70,11 +95,7 @@ export function v24(db: Database): void {
 
     CREATE TRIGGER graph_pending_block_insert AFTER INSERT ON blocks BEGIN ${block('NEW.id')} END;
     CREATE TRIGGER graph_pending_block_update AFTER UPDATE OF content, kind ON blocks
-      WHEN OLD.content IS NOT NEW.content OR OLD.kind IS NOT NEW.kind BEGIN
-      INSERT OR IGNORE INTO graph_pending (kind, id) VALUES (
-        CASE WHEN OLD.kind IS NOT NEW.kind OR aleph_graph_text(OLD.content) IS NOT aleph_graph_text(NEW.content) THEN 'b' ELSE 'l' END,
-        NEW.id);
-    END;
+      WHEN OLD.content IS NOT NEW.content OR OLD.kind IS NOT NEW.kind BEGIN ${text()} END;
     CREATE TRIGGER graph_pending_block_delete AFTER DELETE ON blocks BEGIN ${block('OLD.id')} END;
 
     CREATE TRIGGER graph_pending_tag_insert AFTER INSERT ON block_tags BEGIN ${block('NEW.block_id')} END;
@@ -112,14 +133,8 @@ export function v24(db: Database): void {
       WHEN OLD.type IS NOT NEW.type BEGIN ${holders('NEW.id')} END;
     CREATE TRIGGER graph_pending_definition_delete AFTER DELETE ON property_definitions BEGIN ${holders('OLD.id')} END;
 
-    CREATE TRIGGER graph_pending_place_saved AFTER INSERT ON graph_node_positions BEGIN
-      INSERT OR IGNORE INTO graph_pending (kind, id) VALUES ('p', NEW.node_id);
-    END;
-    CREATE TRIGGER graph_pending_place_moved AFTER UPDATE ON graph_node_positions BEGIN
-      INSERT OR IGNORE INTO graph_pending (kind, id) VALUES ('p', NEW.node_id);
-    END;
-    CREATE TRIGGER graph_pending_place_cleared AFTER DELETE ON graph_node_positions BEGIN
-      INSERT OR IGNORE INTO graph_pending (kind, id) VALUES ('p', OLD.node_id);
-    END;
+    CREATE TRIGGER graph_pending_place_saved AFTER INSERT ON graph_node_positions BEGIN ${place('NEW.node_id')} END;
+    CREATE TRIGGER graph_pending_place_moved AFTER UPDATE ON graph_node_positions BEGIN ${place('NEW.node_id')} END;
+    CREATE TRIGGER graph_pending_place_cleared AFTER DELETE ON graph_node_positions BEGIN ${place('OLD.node_id')} END;
   `)
 }

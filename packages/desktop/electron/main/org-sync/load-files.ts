@@ -19,6 +19,6 @@ export const loadBroadcast = (db: Database, tag: string, now: number): void =>
  * `zone` (docs/plans/home-time-zone.md); a past version, read for History,
  * has no trash text.
  */
-export function loadFiles(db: Database, content: string, opts: { zone: string; trash?: string; now?: number }): void {
+export function loadFiles(db: Database, content: string, opts: { zone: string; trash?: string; now?: number; graph?: boolean }): void {
   loadWorkspace(db, content, { syncTagTemplate: loadBroadcast, ...opts })
 }

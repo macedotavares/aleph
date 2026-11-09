@@ -4,8 +4,8 @@
 // whole (`open_graph`) and kept by each change set's `graph` part, which says
 // how each slot it changed stands now. Labels and ids are asked by slot.
 
-import type { GraphDelta, GraphOpen } from '@aleph/shared'
-import { GRAPH_CHUNK, GRAPH_EDGE_WORDS, GRAPH_NODE_WORDS } from '@aleph/shared'
+import type { GraphData, GraphDelta, GraphEdge, GraphNode, GraphOpen } from '@aleph/shared'
+import { GRAPH_CHUNK, GRAPH_EDGE_LINK, GRAPH_EDGE_WORDS, GRAPH_NODE_DAY, GRAPH_NODE_TAG, GRAPH_NODE_WORDS } from '@aleph/shared'
 
 export class HeldGraph {
   /** Node records, `GRAPH_NODE_WORDS` words a slot: kind and tag as integers. */
@@ -78,4 +78,47 @@ export class HeldGraph {
     edges.set(this.edges)
     this.edges = edges
   }
+}
+
+/**
+ * A copy as nodes and edges by id, each node with its degree, for the
+ * canvas that draws them today: the slots whose ids are known.
+ */
+export function graphDataOf(held: HeldGraph, ids: ReadonlyMap<number, string>, labels: ReadonlyMap<number, string>): GraphData {
+  const degree = new Map<number, number>()
+  const edges: GraphEdge[] = []
+  for (let slot = 0; slot < held.edgeSlots; slot++) {
+    const at = slot * GRAPH_EDGE_WORDS
+    const kind = held.edges[at + 2]!
+    if (kind === 0) continue
+    const s = held.edges[at]!
+    const t = held.edges[at + 1]!
+    const source = ids.get(s)
+    const target = ids.get(t)
+    if (source === undefined || target === undefined) continue
+    degree.set(s, (degree.get(s) ?? 0) + 1)
+    degree.set(t, (degree.get(t) ?? 0) + 1)
+    edges.push({ source, target, kind: kind === GRAPH_EDGE_LINK ? 'link' : 'supertag' })
+  }
+  const nodes: GraphNode[] = []
+  for (let slot = 0; slot < held.nodeSlots; slot++) {
+    const at = slot * GRAPH_NODE_WORDS
+    const kind = held.nodes[at]!
+    const id = ids.get(slot)
+    if (kind === 0 || id === undefined) continue
+    const tag = held.nodes[at + 1]!
+    const x = held.places[at + 2]!
+    const y = held.places[at + 3]!
+    nodes.push({
+      id,
+      kind: kind === GRAPH_NODE_TAG ? 'tag' : 'block',
+      label: labels.get(slot) ?? '',
+      tag: tag < 0 ? null : (held.tags[tag] ?? null),
+      ...(kind === GRAPH_NODE_DAY ? { day: true as const } : {}),
+      degree: degree.get(slot) ?? 0,
+      x: Number.isNaN(x) ? null : x,
+      y: Number.isNaN(y) ? null : y,
+    })
+  }
+  return { nodes, edges }
 }

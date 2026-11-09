@@ -39,8 +39,10 @@ import type {
   SemanticStatus,
   WorkspaceDevices,
   CalendarPath,
-  GraphData,
+  GraphDelta,
   GraphMembership,
+  GraphNames,
+  GraphOpen,
   GraphPosition,
   Placement,
   PropertyDefinition,
@@ -382,7 +384,10 @@ export interface LocalDataService {
   isCalendarBlock(blockId: string): Promise<boolean>
   getBlockAncestors(blockId: string): Promise<string[]>
   getBlockBreadcrumbs(blockId: string): Promise<ipc.BlockBreadcrumbs>
-  getGraphData(): Promise<GraphData>
+  /** The kept graph's chunks (EA14b), as of the change set the answer names. */
+  openGraph(): Promise<GraphOpen>
+  /** The ids and labels of the node slots asked. */
+  graphNames(slots: readonly number[]): Promise<GraphNames>
   /** Which of `ids` the graph draws, as which node (a tag's block as its tag's). */
   getGraphMembership(ids: readonly string[]): Promise<GraphMembership>
   getGraphPositions(): Promise<GraphPosition[]>
@@ -658,7 +663,8 @@ class ElectronLocalDataService implements LocalDataService {
   isCalendarBlock(blockId: string) { return ipc.isCalendarBlock(blockId) }
   getBlockAncestors(blockId: string) { return ipc.getBlockAncestors(blockId) }
   getBlockBreadcrumbs(blockId: string) { return ipc.getBlockBreadcrumbs(blockId) }
-  getGraphData() { return ipc.getGraphData() }
+  openGraph() { return ipc.openGraph() }
+  graphNames(slots: readonly number[]) { return ipc.graphNames(slots) }
   getGraphMembership(ids: readonly string[]) { return ipc.getGraphMembership(ids) }
   getGraphPositions() { return ipc.getGraphPositions() }
   saveGraphPositions(positions: GraphPosition[]) { return ipc.saveGraphPositions(positions) }
@@ -726,7 +732,7 @@ const GRAPH_CHANGED_SETTLE_MS = 50
 const OTHER_WINDOW_SETTLE_MS = 50
 
 /** How long writes must pause before the collapsed search nodes catch up. */
-const GRAPH_SETTLED_MS = 1000
+export const GRAPH_SETTLED_MS = 1000
 
 /**
  * A row's editor owns its text once painted, so when its block changed
@@ -789,6 +795,22 @@ export interface NamedSince {
 
 const trackers = new Set<{ ids: Set<string>; all: boolean }>()
 
+/**
+ * What a change set changed of the kept graph (EA14b): its part, null for
+ * none, and `all` when the index was built again.
+ */
+export type GraphListener = (seq: number, delta: GraphDelta | null, all: boolean) => void
+
+const graphListeners = new Set<GraphListener>()
+
+/** Hear the kept graph's part of each change set from now on; returns the unsubscribe. */
+export function onGraphDelta(listener: GraphListener): () => void {
+  graphListeners.add(listener)
+  return () => {
+    graphListeners.delete(listener)
+  }
+}
+
 /** Gather what the change sets name from now on, until `stop`; `take` hands it over and starts again. */
 export function trackNamed(): { take(): NamedSince; stop(): void } {
   const tracker = { ids: new Set<string>(), all: false }
@@ -840,6 +862,9 @@ export function listenForGraphChanges(): void {
   ipc.onGraphChanged((changes) => {
     const others = own !== null && changes.from.some((id) => id !== own)
     bridgeHear(changes, !others)
+    if (changes.graph !== undefined || changes.all === true) {
+      for (const listener of graphListeners) listener(changes.seq, changes.graph ?? null, changes.all === true)
+    }
     for (const tracker of trackers) {
       if (changes.all === true) tracker.all = true
       for (const id of [...changes.blocks, ...changes.places]) tracker.ids.add(id)

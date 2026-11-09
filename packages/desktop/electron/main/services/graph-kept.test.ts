@@ -229,9 +229,14 @@ describe('the kept graph', () => {
       () => createPlacement(ctx, pick(live()), pick([HOME, ...live()]), `r${String(at.n).padStart(5, '0')}`, true),
       () => updateBlock(ctx, pick(live()), `[[id:${pick(live())}][pill]]`, null),
       // A node's place saved, or every place cleared.
+      // Saved twice before a settle, as a drag's save and the layout's at
+      // its end: each an upsert, whose conflict clause the log's give way to.
       () => {
         const ids = nodes()
-        if (ids.length > 0) saveGraphPositions(ctx, [{ nodeId: pick(ids), x: at.n, y: -at.n }])
+        if (ids.length === 0) return
+        const id = pick(ids)
+        saveGraphPositions(ctx, [{ nodeId: id, x: at.n, y: -at.n }])
+        if (random() < 0.5) saveGraphPositions(ctx, [{ nodeId: id, x: at.n + 1, y: -at.n }])
       },
       () => {
         if (random() < 0.1) clearGraphPositions(ctx)
@@ -248,13 +253,29 @@ describe('the kept graph', () => {
       const op = Math.floor(random() * ops.length)
       try {
         ops[op]!()
-      } catch {
-        // A refused step writes nothing the graph keeps that it can't settle.
+      } catch (err) {
+        // A refused step writes nothing the graph keeps that it can't
+        // settle; the graph's log refusing a write is a bug.
+        if (String((err as { message?: unknown }).message ?? '').includes('graph_')) throw err
       }
       check(`step ${at.n} (op ${op})`)
     }
     expect(reopened.n).toBe(0)
     expect(reached.day).toBe(true)
+  })
+
+  // A drag's save and the layout's at its end, before any settle: each an
+  // upsert, whose conflict clause a trigger's own gives way to. A log row
+  // met twice aborted the second save (found 2026-11-09 by the drag's e2e).
+  it('takes a place saved twice before a settle, and a text and its tags written twice', () => {
+    const { ctx, check } = session()
+    const id = db.prepare('SELECT id FROM graph_nodes WHERE id NOT LIKE ? ORDER BY slot LIMIT 1').pluck().get('tag:%') as string
+    saveGraphPositions(ctx, [{ nodeId: id, x: 1, y: 2 }])
+    saveGraphPositions(ctx, [{ nodeId: id, x: 3, y: 4 }])
+    expect(db.prepare('SELECT x, y FROM graph_node_positions WHERE node_id = ?').get(id)).toEqual({ x: 3, y: 4 })
+    updateBlock(ctx, id, 'Once', null)
+    updateBlock(ctx, id, 'Twice', null)
+    check('after two saves and two texts')
   })
 
   it('builds the same graph again from the same index', () => {

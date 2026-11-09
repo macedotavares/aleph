@@ -24,7 +24,7 @@
 // write of a walk, and a window's copy, kept by the change sets, to it.
 
 import type { Database } from 'better-sqlite3'
-import type { GraphData, GraphDelta, GraphEdge, GraphMembership, GraphNames, GraphNode, GraphOpen } from '@aleph/shared'
+import type { GraphDelta, GraphMembership, GraphNames, GraphOpen } from '@aleph/shared'
 import {
   CODE_KIND,
   DAYS_BLOCK_ID,
@@ -711,39 +711,3 @@ export function getGraphMembership(ctx: Ctx, ids: readonly string[]): GraphMembe
   return { nodeOf }
 }
 
-/**
- * The kept graph as one list of nodes and edges, with every label and place.
- * Until the window keeps its own copy by the change sets.
- */
-export function getGraphData(ctx: Ctx): GraphData {
-  const db = ctx.db
-  settleGraph(db)
-  const rows = statement(
-    db,
-    `SELECT n.slot, n.id, n.kind, t.tag, b.content, b.kind, p.x, p.y FROM graph_nodes n
-       LEFT JOIN graph_tags t ON t.idx = n.tag LEFT JOIN blocks b ON b.id = n.id LEFT JOIN graph_node_positions p ON p.node_id = n.id`,
-    { raw: true },
-  ).all() as Array<[number, string, number, string | null, string | null, string | null, number | null, number | null]>
-  const idOf = new Map<number, string>()
-  for (const [slot, id] of rows) idOf.set(slot, id)
-  const degree = new Map<number, number>()
-  const edges: GraphEdge[] = []
-  for (const [source, target, kind] of statement(db, 'SELECT source, target, kind FROM graph_edges', { raw: true }).all() as Array<
-    [number, number, number]
-  >) {
-    degree.set(source, (degree.get(source) ?? 0) + 1)
-    degree.set(target, (degree.get(target) ?? 0) + 1)
-    edges.push({ source: idOf.get(source)!, target: idOf.get(target)!, kind: kind === GRAPH_EDGE_LINK ? 'link' : 'supertag' })
-  }
-  const nodes: GraphNode[] = rows.map(([slot, id, kind, tag, content, blockKind, x, y]) => ({
-    id,
-    kind: kind === GRAPH_NODE_TAG ? 'tag' : 'block',
-    label: kind === GRAPH_NODE_TAG ? tagNodeLabel(id.slice(TAG_PREFIX.length)) : blockNodeLabel(content ?? '', blockKind, kind === GRAPH_NODE_DAY),
-    tag,
-    ...(kind === GRAPH_NODE_DAY ? { day: true as const } : {}),
-    degree: degree.get(slot) ?? 0,
-    x,
-    y,
-  }))
-  return { nodes, edges }
-}

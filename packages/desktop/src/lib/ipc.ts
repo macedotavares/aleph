@@ -54,8 +54,9 @@ import type {
   BoundFieldRow,
   DeletedTag,
   TagUsage,
-  GraphData,
   GraphMembership,
+  GraphNames,
+  GraphOpen,
   GraphPosition,
   MissingRequiredProp,
   Placement,
@@ -1484,8 +1485,14 @@ export async function getBlockBreadcrumbs(blockId: string): Promise<BlockBreadcr
 }
 
 // Graph commands
-export async function getGraphData(): Promise<GraphData> {
-  return invoke<GraphData>('get_graph_data')
+/** The kept graph's chunks, as of the change set the answer names (EA14b). */
+export async function openGraph(): Promise<GraphOpen> {
+  return invoke<GraphOpen>('open_graph')
+}
+
+/** The ids and labels of the node slots asked. */
+export async function graphNames(slots: readonly number[]): Promise<GraphNames> {
+  return invoke<GraphNames>('graph_names', { slots })
 }
 
 export async function getGraphMembership(ids: readonly string[]): Promise<GraphMembership> {

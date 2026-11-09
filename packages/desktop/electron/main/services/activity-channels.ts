@@ -303,7 +303,8 @@ export const CHANNELS: Record<string, ChannelUse> = {
   is_block_trashed: READ,
 
   // --- graph: positions are the graph's layout, kept as collapse is ---------
-  get_graph_data: READ,
+  open_graph: READ,
+  graph_names: READ,
   get_graph_membership: READ,
   get_graph_positions: READ,
   save_graph_positions: UPKEEP,
