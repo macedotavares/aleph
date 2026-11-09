@@ -577,6 +577,24 @@ drawing (above). Claude's calls, for you to overturn: the far view's links
 across frames, labels chosen from the screen, the places files by groups of
 buckets, and the first layout in levels.
 
+For EA14c's part 6, asked 2026-11-09:
+
+### 0. The far view's links at a million
+
+A frame draws the whole graph's links in 9.5 ms at 100k and 212 ms at a
+million (EA14a); a frame is 16 ms. Something has to give at a million in
+the far view. Fading links by their length alone takes nearly every link
+away on showoff half way in (above). Two ways keep showoff as it is:
+
+- **Fade only past a budget**: links fade by length only while the screen
+  holds more links than a frame draws, the fade ramping in so nothing
+  pops; zoomed in, as fewer links are on screen, they come back. Past
+  400,000 nodes on screen the rest draw across frames.
+- **Never fade**: every link always drawn; past a frame's budget they draw
+  across frames into a kept layer, which catches up once the camera stops:
+  at a million, a fifth of a second in a laid-out graph, over a second in a
+  tangled one, while the nodes stay live.
+
 For EA14e, asked before it's built:
 
 ### 1. What the local graph shows
