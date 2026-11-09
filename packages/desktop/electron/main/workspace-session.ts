@@ -31,7 +31,7 @@ import { snapshotsHere, type SnapshotBuilds } from './org-sync/snapshot-builds.j
 import { FilesCarry, renderFiles } from './org-sync/file-scope.js'
 import type { Ctx } from './services/context.js'
 import type { SemanticIndex } from './services/semantic-search.js'
-import { takeGraphDelta } from './services/graph-kept.js'
+import { graphOwed, settleGraph, takeGraphDelta } from './services/graph-kept.js'
 import { asDevice, inWindow, notifyGraphChanged, sendEverything, sendMeaning, sendSearchResults, setChangeSource } from './ipc/graph-changed.js'
 import { ChangeSets } from './change-sets.js'
 import { WorkspaceDocument } from './document/document.js'
@@ -527,6 +527,10 @@ export function createWorkspaceSession(
     const changesLog = verifying ? join(dir, 'change-set-misses.log') : null
     let changes = new ChangeSets(db, changesLog)
     changes.install()
+    // The kept graph settled as the session opens (EA14b): an index made
+    // before it builds it here, where a keystroke would have.
+    settleGraph(db)
+    takeGraphDelta(db)
     // And for the document your devices keep in step (EA13a,
     // docs/plans/ea13-devices-in-sync.md): its own triggers, its buckets in
     // app data, and its log and base in the folder. It takes each write once
@@ -1528,6 +1532,9 @@ export function createWorkspaceSession(
             if (!stopped) document?.saved()
           }, ORG_FLUSH_DEBOUNCE_MS)
         }
+        // One the kept graph took alone, a node's place, reaches the
+        // windows' copies of it (EA14b).
+        if (current !== null && graphOwed(current.ctx.db)) notifyGraphChanged()
         return
       }
       markDirty()

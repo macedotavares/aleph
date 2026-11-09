@@ -3,7 +3,8 @@ import type { GraphData, GraphDelta } from '@aleph/shared'
 import { GRAPH_NODE_WORDS } from '@aleph/shared'
 import { GRAPH_SETTLED_MS, localDataService, onGraphDelta } from '../services/local-data-service.js'
 import { useTopicVersion } from '../contexts/DataVersion.js'
-import { HeldGraph, graphDataOf } from '../lib/held-graph.js'
+import { HeldGraph, graphDataOf, heldRecords } from '../lib/held-graph.js'
+import { useShownCheck } from '../lib/shown-check.js'
 
 /**
  * The graph's nodes and edges, from the window's copy of the kept graph
@@ -63,6 +64,14 @@ export function useGraphData(shown = true) {
     if (shown) copyRef.current?.show()
   }, [shown])
 
+  // The window's check (EA6): the copy, as the change sets kept it, against
+  // the kept graph opened fresh.
+  useShownCheck(
+    () => (copyRef.current?.opened() === true ? 'the kept graph' : null),
+    () => localDataService.openGraph().then(open => heldRecords(new HeldGraph(open))),
+    { toJSON: () => copyRef.current?.records() ?? null },
+  )
+
   return { data, loading, error }
 }
 
@@ -89,6 +98,16 @@ class GraphCopy {
     private readonly fail: (err: unknown) => void,
     private readonly shown: () => boolean,
   ) {}
+
+  /** Whether the copy is open, and no open is out. */
+  opened(): boolean {
+    return this.held !== null && this.waiting === null
+  }
+
+  /** The copy's records, for the window's check; null before it opens. */
+  records(): ReturnType<typeof heldRecords> | null {
+    return this.opened() ? heldRecords(this.held!) : null
+  }
 
   close(): void {
     this.closed = true

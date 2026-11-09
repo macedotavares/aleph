@@ -3449,6 +3449,14 @@ badge, the tooltip and the Alt preview stay HTML above it. The colours are
 the tag and ink tokens, resolved against the view and again at a theme
 change.
 
+Since EA14b (2026-11-09, `docs/plans/ea14-the-graph-at-a-million.md`) the
+graph is kept in the index as each write changes it: each node and each
+edge holds a slot, and the Graph opens by reading their records in chunks,
+1–2 ms at 100,000 blocks, where each read projected the whole workspace.
+Each write sends the windows what it changed of the graph, and a window
+showing it takes that without reading the graph again; the nodes' ids and
+labels are read by slot.
+
 ### 12.2 What It Shows
 
 One global graph.
@@ -3471,8 +3479,10 @@ node. A local graph with a chosen depth is not built.
 
 ### 12.3 Edges
 
-- **Links**: property values that point at a block, inline links, and
-  reference placements (clones), all drawn as plain lines, undirected.
+- **Links**: property values that point at a block, inline links,
+  reference placements (clones), and Date values to every day they fall in
+  (a range, each day of it the calendar has), all drawn as plain lines,
+  undirected.
 - **Tags**: a dashed line from a block to each of its tags.
 
 Nesting draws no edge, and neither do pins or Library filing. Counting a
@@ -3512,7 +3522,10 @@ away; back, the layout goes on from there (since 2026-10-22, EA3).
 
 Positions live in the index, keyed by block ID, with a copy in the
 workspace folder's `.aleph/` (V2), so they survive a reload, a rebuild, a
-workspace switch and a lost index. "Reset layout" clears them all.
+workspace switch and a lost index, and one in the kept graph's records
+for the open. A node's place goes when its block leaves the index for
+good, or its tag is neither carried nor named. "Reset layout" clears them
+all.
 
 ### 12.6 Interaction
 

@@ -91,6 +91,7 @@ pnpm efficiency:report --gesture "the Trash" # one gesture: calls, statements, f
 | E19 | A short search lists every match before keeping 40 (✅ fixed 2026-10-27) | a picker's "p" 6.9 ms; 3.4 ms since | 70 ms; 8.8 ms since | 90 ms; 9.2 ms since | 203 ms; 10.5 ms since | every keystroke in a picker or Cmd+F, a short query most |
 | E20 | History's copy in the folder is written whole, and grows with every version (✅ fixed 2026-11-04 ba42491a) | 5.5 MB, showoff's 1,354 versions; 45.3 MB in 0.75 s for its 1,569 on 2026-11-04, a month's 1.6 MB in 0.3 s since | not measured | not measured | not measured | each bundle write: every History timer with a new version, and every close |
 | E21 | Another device's large change is taken in one pass on the main process (found 2026-11-08, EA13d) | 0.46 s, a Reset layout of 2,503 nodes | 2.3 s, 10,032 nodes | 3.2 s, 17,575 nodes | 5.5 s, 34,543 nodes | every take of another device's Reset layout, and of any write that touches as many rows |
+| E22 | A rename of a node many values name rewrites each value's label, at every save of its text (found 2026-11-09, EA14b) | not measured | not measured | not measured | 1.4 s, a node 12,906 values name | every save of such a node's text: a word typed in it |
 
 Each finding below gives its numbers, its cause in the code, the
 direction of its fix and the test that will hold it. The fixes are planned
@@ -349,6 +350,12 @@ kept graph as blobs opens in 26 ms at a million nodes; cosmos.gl's layout
 on the GPU steps 40 to 80 times faster than today's; the far view of a
 million draws every node in 55 ms a frame on an M4, and needs a level of
 detail; the label pass grows with the square of the nodes (53 s at 100k).
+
+**EA14b, 2026-11-09**: the graph is kept in the index by its writes, and
+the Graph opens from it. At 100k its read takes 1–2 ms (was 1.0 s to sort,
+35 MB of JSON and 0.28 s of the window's comparison at every settle), and a
+write's settle 0.1–1 ms. The label pass, the drawing and the layout on the
+window's thread are EA14c's and EA14d's.
 
 ### E4 — The Trash reads every past version back from History *(critical)*
 
@@ -995,6 +1002,22 @@ window's lists landing at the end, and a gesture made meanwhile merged
 after it as any write. **Test**: a take of a write that touches 30,000
 settings rows spends no tick past a frame, and the index ends as a take in
 one pass ends.
+
+### E22 — A rename of a node many values name rewrites each value's label *(high at scale)*
+
+Found 2026-11-09 by EA14b's measure
+([`plans/ea14-the-graph-at-a-million.md`](./plans/ea14-the-graph-at-a-million.md),
+EA14b, as built). A value that names a node keeps the node's text as its
+label (`block_property_values.value`), and a save of the node's text
+rewrites every one of them. On showoff grown to 105,115 blocks, the node
+12,906 values name (an `#iniciativa`, Phase 1, shared by every copy) took
+1.4 s a save of a typed word, the window waiting meanwhile.
+
+**Fix**, to decide: a value naming a node reads its label from the node
+when it is read, as a mention's label is derived in the document
+(`db/relabel.ts`), so a rename writes one row; or the labels carried in
+ticks once the writes pause. **Test**: a word typed in a node 10,000
+values name answers within a frame at 100k.
 
 ## Measured and fine
 

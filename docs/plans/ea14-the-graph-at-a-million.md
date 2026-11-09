@@ -351,6 +351,101 @@ drawing, EA14d the layout, EA14e the local graph. Each ends with the probe
 at 100k, and the stage with a run at a million (a graph grown to a million
 nodes, as EA14a's).
 
+## EA14b, as built (2026-11-09)
+
+Built overnight at your word to work on your own (commits 4aaa73bd,
+fc7d9199, 6cc421a9 and the one after it). The graph is kept in the index and
+the Graph opens from it; the window keeps its copy by the change sets.
+
+- **The kept graph is its edges** (`services/graph-kept.ts`, migration
+  v24): a node is kept while an edge ends at it, which is the whole rule's
+  node set (a tagged block has an edge to its tag). Nodes and edges hold
+  slots in `graph_nodes` and `graph_edges`, a slot let go given to the next
+  one in, with chunks of 16,384 records in `graph_chunks` for the open.
+- **The open** reads the chunks (`open_graph`) as of a change set, and the
+  ids and labels by slot (`graph_names`). Each change set carries its
+  writes' part (`ChangeSet.graph`), each slot as it now stands, which
+  `src/lib/held-graph.ts` applies however many it missed of a slot.
+  `get_graph_data`, its sort and its JSON, and the window's comparison of
+  every node at each settle, are gone.
+- **Membership** ("Show in graph") is a lookup in the kept graph.
+- **Tests**: `graph-kept.test.ts` holds the kept graph to a whole
+  projection, its chunks to its rows, and a window's copy to both, after
+  each of the writer's cases and each step of a walk with Date values,
+  retyped fields, reference placements, pills, places and blocks deleted
+  for good (passed on 25 seeds of 500 to 800 steps); the kept-index
+  snapshot holds it across opens, reloads and devices; the window's check
+  (EA6) holds the copy to a fresh open in every e2e spec.
+
+**Measured** on showoff grown to 105,115 blocks (34,640 nodes, 86,493
+edges), in a script on the index:
+
+| | Before | Since |
+|---|---|---|
+| The Graph's read | 1.0 s to sort, 35 MB of JSON, 0.28 s for the window's comparison at every settle | 1–2 ms for the chunks |
+| A load's build of the graph | | 0.45 s, of a 15–32 s load |
+| A settle after a typed word, a link, a tag | | 0.1–1 ms |
+| A typed word in the node 12,906 values name | | 0.4 ms (932 ms in the first build, below) |
+| "Show in graph"'s membership, one block | 0.01–0.03 ms | 0.005–0.016 ms |
+
+Until EA14c the window reads every node's id and label at the open, which
+today's label pass needs: 288 ms and 3.3 MB at 100k, beside the chunks'
+1.3 ms and 2 MB. The canvas, its label pass and the layout are today's:
+the Graph at 100k still lays itself out on the window's thread. The
+probe's Graph gesture is dominated by those, so the probe at 100k runs
+with EA14c.
+
+**Claude's calls, for you to overturn:**
+
+- **A log the index's own triggers write, where the design said the
+  change sets.** A change set lives in memory: a write made at an open
+  (the settles, a reload by heading, a rebuild behind the window) or one a
+  crash cut off before its change set would leave the kept graph wrong in
+  an index that outlives the launch. Persistent triggers log into
+  `graph_pending` in the write's own transaction, as kept counts do (EA8),
+  and `settleGraph` applies the log before every read and every change set.
+- **Each part's work is what its write can change.** A block's links in
+  are read again only when whether it can end a link may have changed, or
+  its date as a day did; a value's text is logged only for a Date field;
+  a text whose links, lone mention and date read alike is logged for its
+  label (`db/graph-text.ts`). The first build took 932 ms to settle a
+  typed word in the busiest node, and 13 ms any typed word (the calendar
+  read whole); both are under a millisecond since.
+- **A Date value reaches every day of its date.** The whole read linked
+  it to one day of two that share a date (a copy an edit outside Aleph
+  made), whichever the read met last; a rule by block needs one answer.
+  Two tags made in the same millisecond colour a node by the first by
+  name, for the same reason.
+- **Find a node, and labels read for the nodes on screen, go with EA14c**:
+  while the window holds every label for today's label pass, its search
+  over them stands.
+- **The places' 64 files go with EA14d.** Splitting
+  `.aleph/graph-positions.json` by groups of the document's buckets needs
+  a group kept on `graph_node_positions` (a migration the document's
+  reader of that table meets), each group read, written and named as its
+  own copy, and showoff's file converted once. Today's whole file costs
+  44 ms of the main process at 100k, a second after places change; it
+  costs 600 ms at a million, which first happens when EA14d's layout
+  places a million nodes, so it is built there, measured with the
+  document's log.
+- **The load version stays 8**, its digest recorded again: v24 fills
+  what it adds at an index's first settle, so an index loaded by the last
+  build ends equal to one this build loads, and no workspace rebuilds.
+- **v24 changed in place** after its first commit (days kept by date, the
+  label-only log, the log's inserts): no index had run it.
+
+**Found on the way:**
+
+- A trigger's own conflict clause gives way to the outer statement's: a
+  node's place saved twice before a settle, a drag's save and the
+  layout's at its end, made the second upsert abort on the log's row, and
+  the drag's undo spec failed. The log's inserts meet no row they would
+  duplicate since, held by a test that failed before; the walk now fails
+  on an error from the log, which it took as a refused step.
+- A rename of a node many values name rewrites every value's label, 1.4 s
+  at 100k for the node 12,906 values name, at each save of its text: the
+  ledger's E22.
+
 ## Risks
 
 - **The first layout at a million.** Its time in levels is unknown until

@@ -389,8 +389,11 @@ export function saveGraphPositions(ctx: Ctx, positions: GraphPosition[]): void {
     }
   })
   write(positions)
+  // The windows' copies of the kept graph hear the places (EA14b).
+  ctx.requestOrgSync()
 }
 
 export function clearGraphPositions(ctx: Ctx): void {
   ctx.db.prepare('DELETE FROM graph_node_positions').run()
+  ctx.requestOrgSync()
 }

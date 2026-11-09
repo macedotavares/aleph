@@ -122,3 +122,20 @@ export function graphDataOf(held: HeldGraph, ids: ReadonlyMap<number, string>, l
   }
   return { nodes, edges }
 }
+
+/** A copy's records as plain values, its empty slots left out: what the window's check compares. */
+export function heldRecords(held: HeldGraph): { nodes: number[][]; edges: number[][]; tags: string[] } {
+  const nodes: number[][] = []
+  for (let slot = 0; slot < held.nodeSlots; slot++) {
+    const at = slot * GRAPH_NODE_WORDS
+    if (held.nodes[at] === 0) continue
+    nodes.push([slot, held.nodes[at]!, held.nodes[at + 1]!, held.places[at + 2]!, held.places[at + 3]!])
+  }
+  const edges: number[][] = []
+  for (let slot = 0; slot < held.edgeSlots; slot++) {
+    const at = slot * GRAPH_EDGE_WORDS
+    if (held.edges[at + 2] === 0) continue
+    edges.push([slot, held.edges[at]!, held.edges[at + 1]!, held.edges[at + 2]!])
+  }
+  return { nodes, edges, tags: [...held.tags] }
+}

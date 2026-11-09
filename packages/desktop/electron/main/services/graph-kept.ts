@@ -92,6 +92,11 @@ export function restGraphTriggers(db: Database): () => void {
   }
 }
 
+/** Whether writes are logged that the graph hasn't settled: a change set is owed to the windows. */
+export function graphOwed(db: Database): boolean {
+  return statement(db, 'SELECT EXISTS (SELECT 1 FROM graph_pending)', { pluck: true }).get() === 1
+}
+
 /**
  * The graph brought up to the writes logged since it was last settled. A
  * read-only connection reads it as the writing one last settled it, which it

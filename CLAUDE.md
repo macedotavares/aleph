@@ -258,6 +258,16 @@ The write path is (`docs/plans/org-sync-refactor.md`):
   the tables, which `statement-scans.test.ts` holds (P5,
   `docs/plans/p5-every-search-node-kept.md`); a count a query reads is kept in
   `services/kept-counts.ts`, held by `kept-counts.test.ts`.
+  The Graph is kept in the index (EA14b, `docs/plans/ea14-the-graph-at-a-million.md`):
+  persistent triggers (migration v24) log each block whose edges a write can
+  change into `graph_pending`, and `settleGraph` (`services/graph-kept.ts`)
+  reads those blocks' edges again, by the rule `projectGraph` applies whole,
+  before every read of the graph and every change set, which carries what it
+  changed by slot (`ChangeSet.graph`); a window's copy
+  (`src/lib/held-graph.ts`) opens from the kept chunks and takes them. A new
+  kind of edge, or a write that changes what one reads, joins both rules and
+  the triggers, and `graph-kept.test.ts`, which holds the kept graph to a
+  whole projection, and a window's copy to it, after each write of a walk.
   The semantic index takes what each change set names (EA9,
   `docs/plans/ea9-semantic-index-by-change.md`): the session gathers it,
   and once the saves settle the worker builds by id the documents it
