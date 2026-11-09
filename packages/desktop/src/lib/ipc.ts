@@ -55,6 +55,7 @@ import type {
   DeletedTag,
   TagUsage,
   GraphMembership,
+  GraphFound,
   GraphNames,
   GraphOpen,
   GraphPosition,
@@ -1493,6 +1494,11 @@ export async function openGraph(): Promise<GraphOpen> {
 /** The ids and labels of the node slots asked. */
 export async function graphNames(slots: readonly number[]): Promise<GraphNames> {
   return invoke<GraphNames>('graph_names', { slots })
+}
+
+/** The graph's nodes "Find a node" finds for `query` (EA14c). */
+export async function findGraphNodes(query: string): Promise<GraphFound> {
+  return invoke<GraphFound>('find_graph_nodes', { query })
 }
 
 export async function getGraphMembership(ids: readonly string[]): Promise<GraphMembership> {

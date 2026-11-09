@@ -531,6 +531,21 @@ nodes moved since the build, hidden and raised ones among them. The 40
 specs pass; a first run, with the Mac's load at 16, failed two of them
 (not kept), and two runs after it passed every one.
 
+**Part 4, built 2026-11-09** (`services/graph-find.ts`, `find_graph_nodes`).
+"Find a node" asks the main process, which finds a block node through the
+one index, by its text and its other names, and a node the Graph names
+otherwise by that name: a day ("Friday, 25 September"), a Date value as
+its cell shows it, an empty row ("(empty)"), a tag by its name; with
+nothing found, a typo's neighbours and a word held inside a longer one.
+The window lights the nodes the switches show, keeping the last answer's
+until the next lands. `graph-find.test.ts` holds each kind, and every node
+the window's rank over every label found.
+
+Claude's call, for you to overturn: the find reads what the pickers read,
+so it now also finds a row by its words past where its label is cut (80
+characters), by its other names, and a code block by any line of its code;
+the window's rank read the label alone.
+
 ## Risks
 
 - **The first layout at a million.** Its time in levels is unknown until

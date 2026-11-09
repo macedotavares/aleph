@@ -41,6 +41,7 @@ import type {
   CalendarPath,
   GraphDelta,
   GraphMembership,
+  GraphFound,
   GraphNames,
   GraphOpen,
   GraphPosition,
@@ -388,6 +389,7 @@ export interface LocalDataService {
   openGraph(): Promise<GraphOpen>
   /** The ids and labels of the node slots asked. */
   graphNames(slots: readonly number[]): Promise<GraphNames>
+  findGraphNodes(query: string): Promise<GraphFound>
   /** Which of `ids` the graph draws, as which node (a tag's block as its tag's). */
   getGraphMembership(ids: readonly string[]): Promise<GraphMembership>
   getGraphPositions(): Promise<GraphPosition[]>
@@ -665,6 +667,7 @@ class ElectronLocalDataService implements LocalDataService {
   getBlockBreadcrumbs(blockId: string) { return ipc.getBlockBreadcrumbs(blockId) }
   openGraph() { return ipc.openGraph() }
   graphNames(slots: readonly number[]) { return ipc.graphNames(slots) }
+  findGraphNodes(query: string) { return ipc.findGraphNodes(query) }
   getGraphMembership(ids: readonly string[]) { return ipc.getGraphMembership(ids) }
   getGraphPositions() { return ipc.getGraphPositions() }
   saveGraphPositions(positions: GraphPosition[]) { return ipc.saveGraphPositions(positions) }

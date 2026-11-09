@@ -3564,8 +3564,11 @@ all.
 ### 12.7 Controls and Filtering
 
 A frosted card at the top right, titled "Graph", folds away. It holds a
-"Search" field ("Find a node…") that highlights matching labels and tag
-names and frames them, the switches "Show tags" (off as the graph first
+"Search" field ("Find a node…") that highlights the nodes it finds and
+frames them: by the one search rule (§S5), a row by the words of its text
+and its other names, a day, a Date value, an empty row and a tag by the
+names the Graph gives them, found in the main process (EA14c); the
+switches "Show tags" (off as the graph first
 opens; a tagged block stays in view whatever it links to), "Show untagged",
 "Show days" (the calendar's days and their edges, since 2026-10-29) and
 "Always show labels", and the buttons "Zoom to fit" and "Reset layout".

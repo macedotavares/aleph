@@ -59,7 +59,7 @@ import {
 const NODES = 0
 const EDGES = 1
 
-const TAG_PREFIX = 'tag:'
+export const TAG_PREFIX = 'tag:'
 
 /** The slots each connection's settles changed, for its next change set. */
 interface Outgoing {

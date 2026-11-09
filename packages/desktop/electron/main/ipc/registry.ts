@@ -25,6 +25,7 @@ import * as trailCandidates from '../services/trail-candidates.js'
 import * as trailKeep from '../services/trail-keep.js'
 import * as searchResultSources from '../services/search-result-sources.js'
 import * as graph from '../services/graph.js'
+import * as graphFind from '../services/graph-find.js'
 import * as graphKept from '../services/graph-kept.js'
 import { changeSeq } from './graph-changed.js'
 import * as assetWidths from '../services/asset-widths.js'
@@ -278,6 +279,7 @@ export const HANDLERS: Record<string, Handler> = {
   // --- graph ----------------------------------------------------------------
   open_graph: c => graphKept.openGraph(c, changeSeq()),
   graph_names: (c, x) => graphKept.graphNames(c, a<number[]>(x, 'slots')),
+  find_graph_nodes: (c, x) => graphFind.findGraphNodes(c, a(x, 'query')),
   get_graph_membership: (c, x) => graphKept.getGraphMembership(c, a(x, 'ids')),
   get_graph_positions: c => graph.getGraphPositions(c),
   save_graph_positions: (c, x) =>

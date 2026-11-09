@@ -24,6 +24,7 @@ import type {
   BlockWithPlacement,
   CaptureDraft,
   CalendarPath,
+  GraphFound,
   GraphNames,
   GraphOpen,
   GraphMembership,
@@ -179,6 +180,7 @@ export class RecordedLocalDataService implements LocalDataService {
   }
   openGraph(): Promise<GraphOpen> { return this.raw.openGraph() }
   graphNames(slots: readonly number[]): Promise<GraphNames> { return this.raw.graphNames(slots) }
+  findGraphNodes(query: string): Promise<GraphFound> { return this.raw.findGraphNodes(query) }
   getGraphMembership(ids: readonly string[]): Promise<GraphMembership> { return this.raw.getGraphMembership(ids) }
   getGraphPositions(): Promise<GraphPosition[]> { return this.raw.getGraphPositions() }
   getSearchQuery(blockId: string): Promise<SearchQuery | null> { return this.raw.getSearchQuery(blockId) }

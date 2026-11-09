@@ -305,6 +305,7 @@ export const CHANNELS: Record<string, ChannelUse> = {
   // --- graph: positions are the graph's layout, kept as collapse is ---------
   open_graph: READ,
   graph_names: READ,
+  find_graph_nodes: READ,
   get_graph_membership: READ,
   get_graph_positions: READ,
   save_graph_positions: UPKEEP,

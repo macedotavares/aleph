@@ -97,6 +97,12 @@ export interface GraphDelta {
   whole?: true
 }
 
+/** The nodes "Find a node" found (EA14c): by slot, ascending, with their ids. */
+export interface GraphFound {
+  slots: number[]
+  ids: string[]
+}
+
 /** Node slots' ids and labels, as asked. */
 export interface GraphNames {
   slots: number[]

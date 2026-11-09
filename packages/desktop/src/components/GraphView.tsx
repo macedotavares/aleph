@@ -1,4 +1,4 @@
-import { displayTagName, rankByWords } from '@aleph/shared'
+import { displayTagName } from '@aleph/shared'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import {
   forceCollide,
@@ -495,12 +495,30 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
   // docs/plans/s5-one-search.md); with none, what a typo may have meant. It
   // skips what the switches hide: a hidden node would take the camera to
   // nothing.
+  // "Find a node" (EA14c): the main process finds the nodes by the one
+  // search rule (services/graph-find.ts), asked again as the graph changes;
+  // the window lights those the switches show, and keeps the last answer's
+  // until the next lands.
+  const [found, setFound] = useState<ReadonlySet<string>>(() => new Set())
+  useEffect(() => {
+    if (searchQuery.trim().length === 0) {
+      setFound(new Set())
+      return
+    }
+    let current = true
+    void localDataService.findGraphNodes(searchQuery).then((answer) => {
+      if (current) setFound(new Set(answer.ids))
+    })
+    return () => {
+      current = false
+    }
+  }, [searchQuery, simNodes])
+  const searching = searchQuery.trim().length > 0
   const searchMatches = useMemo<Set<string>>(() => {
-    if (searchQuery.trim().length === 0) return new Set()
-    const shown = simNodes.filter((n) => !((!showTags && n.kind === 'tag') || (!showUntagged && n.kind === 'block' && !n.tag) || (!showDays && n.day)))
-    const name = (n: SimNode) => (n.kind === 'tag' && n.tag ? `${n.label} ${n.tag.replace(/_/g, ' ')}` : n.label)
-    return new Set(rankByWords(shown, searchQuery, name, 1).filter((r) => r.match !== null).map((r) => r.item.id))
-  }, [searchQuery, simNodes, showTags, showUntagged, showDays])
+    if (!searching) return new Set()
+    const shown = (n: SimNode) => !((!showTags && n.kind === 'tag') || (!showUntagged && n.kind === 'block' && !n.tag) || (!showDays && n.day))
+    return new Set(simNodes.filter((n) => found.has(n.id) && shown(n)).map((n) => n.id))
+  }, [found, searching, simNodes, showTags, showUntagged, showDays])
 
   // Build / rebuild the simulation and the scene when data changes. The
   // canvas is painted imperatively, a frame at a time, so React never pays
