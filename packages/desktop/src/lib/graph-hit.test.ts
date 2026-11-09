@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { buildGrid } from './graph-grid.js'
 import { nodeAt } from './graph-hit.js'
 import { nodeScreenScale } from './graph-labels.js'
 import { createScene } from './graph-scene.js'
@@ -47,5 +48,48 @@ describe('nodeAt', () => {
     expect(nodeAt(s, camera, 10 + 6, 10)).toBe(-1)
     s.nodeSize = 2
     expect(nodeAt(s, camera, 10 + 6, 10)).toBe(0)
+  })
+
+  it('finds through a grid of the places what testing every node finds, the layout moved since', () => {
+    let seed = 9
+    const random = () => {
+      seed = (seed * 16807) % 2147483647
+      return seed / 2147483647
+    }
+    for (let run = 0; run < 40; run++) {
+      const n = 50 + Math.floor(random() * 400)
+      const spread = 50 + random() * 3000
+      const s = createScene(n, 0, 0.6)
+      let maxR = 0
+      for (let i = 0; i < n; i++) {
+        s.x[i] = random() * spread
+        s.y[i] = random() * spread
+        s.r[i] = 2 + random() * 14
+        maxR = Math.max(maxR, s.r[i]!)
+        if (random() < 0.1) s.hidden[i] = 1
+        if (random() < 0.05) s.raisedNodes.set(i, { lit: true, t: 1 })
+      }
+      s.nodeSize = [1, 0.5, 2][run % 3]!
+      const grid = buildGrid(s.x, s.y, n, 2 * maxR * s.nodeSize * (0.2 + random() * 2))
+      // The layout moves on: some nodes far, most a little.
+      let drift = 0
+      for (let i = 0; i < n; i++) {
+        const far = random() < 0.05 ? 200 : 3
+        const dx = (random() - 0.5) * far
+        const dy = (random() - 0.5) * far
+        s.x[i]! += dx
+        s.y[i]! += dy
+        drift = Math.max(drift, Math.abs(dx), Math.abs(dy))
+      }
+      const camera = { k: 0.2 + random() * 6, x: (random() - 0.5) * 400, y: (random() - 0.5) * 400 }
+      for (let q = 0; q < 300; q++) {
+        // Points at nodes and around them, and anywhere.
+        const i = Math.floor(random() * n)
+        const near = random() < 0.7
+        const px = near ? s.x[i]! * camera.k + camera.x + (random() - 0.5) * 30 : random() * 2000
+        const py = near ? s.y[i]! * camera.k + camera.y + (random() - 0.5) * 30 : random() * 2000
+        expect(nodeAt(s, camera, px, py, { grid, drift, maxR })).toBe(nodeAt(s, camera, px, py))
+      }
+    }
   })
 })

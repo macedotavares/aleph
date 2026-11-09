@@ -520,6 +520,17 @@ before and after alike: EA14d's.
 showoff's fitted view; whether it keeps doing so at a million is asked with
 part 6's numbers.
 
+**Part 3, built 2026-11-09** (`lib/graph-grid.ts`). Hover, a press and a
+drag's subject read a grid of the places, built on a thread of its own
+(`graph-grid-worker.ts`) in cells twice the largest radius. The layout
+moves on after a build: the copy of the places each tick makes also finds
+how far any node stands from where the grid filed it, a lookup widens by
+that, and past half a cell the grid is built again. `graph-hit.test.ts`
+holds the lookup to the test of every node over 40 random scenes with
+nodes moved since the build, hidden and raised ones among them. The 40
+specs pass; a first run, with the Mac's load at 16, failed two of them
+(not kept), and two runs after it passed every one.
+
 ## Risks
 
 - **The first layout at a million.** Its time in levels is unknown until

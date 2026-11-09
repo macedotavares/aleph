@@ -39,7 +39,8 @@ import {
 import { labelZoomsAway } from '../lib/graph-label-worker.js'
 import { paintOverlay } from '../lib/graph-canvas.js'
 import { GraphLayer } from '../lib/graph-gl.js'
-import { nodeAt } from '../lib/graph-hit.js'
+import { buildGridAway } from '../lib/graph-grid-worker.js'
+import { nodeAt, type NearPlaces } from '../lib/graph-hit.js'
 import { ColorChannels, cubicBezier, resolveGraphPaints, type GraphPaints } from '../lib/graph-paints.js'
 import {
   createScene,
@@ -584,14 +585,53 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       linkAdjacency(sourceId, targetId)
       linkAdjacency(targetId, sourceId)
     })
+    // Hover reads a grid of the places (lib/graph-grid.ts, EA14c), built on
+    // a thread of its own as the layout moves them. `drift` is how far any
+    // node stands, across or down, from where the grid filed it; a lookup
+    // widens by it, so it finds what testing every node finds, and past half
+    // a cell the grid is built again.
+    let near: NearPlaces | null = null
+    let gridX: Float64Array | null = null
+    let gridY: Float64Array | null = null
+    let gridAsked = false
+    function driftFrom(fromX: Float64Array, fromY: Float64Array): number {
+      let most = 0
+      for (let i = 0; i < simNodes.length; i++) {
+        most = Math.max(most, Math.abs(scene.x[i]! - fromX[i]!), Math.abs(scene.y[i]! - fromY[i]!))
+      }
+      return most
+    }
+    function askGrid() {
+      if (gridAsked) return
+      gridAsked = true
+      const atX = scene.x.slice()
+      const atY = scene.y.slice()
+      void buildGridAway(atX.slice(), atY.slice(), Math.max(1, 2 * maxR * tuningRef.current.nodeSize)).then(grid => {
+        gridAsked = false
+        if (!alive) return
+        gridX = atX
+        gridY = atY
+        near = { grid, drift: driftFrom(atX, atY), maxR }
+        if (near.drift > grid.cell / 2) askGrid()
+      })
+    }
     function syncPositions() {
+      let drift = 0
       for (let i = 0; i < simNodes.length; i++) {
         const n = simNodes[i]!
-        scene.x[i] = n.x ?? 0
-        scene.y[i] = n.y ?? 0
+        const x = n.x ?? 0
+        const y = n.y ?? 0
+        scene.x[i] = x
+        scene.y[i] = y
+        if (gridX !== null) drift = Math.max(drift, Math.abs(x - gridX[i]!), Math.abs(y - gridY![i]!))
+      }
+      if (near !== null) {
+        near.drift = drift
+        if (drift > near.grid.cell / 2) askGrid()
       }
     }
     syncPositions()
+    askGrid()
     function applyVisibility() {
       const { showTags, showUntagged, showDays, alwaysShowLabels } = visibilityRef.current
       for (let i = 0; i < simNodes.length; i++) scene.hidden[i] = isHidden(simNodes[i]!) ? 1 : 0
@@ -827,7 +867,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       const rect = canvas.getBoundingClientRect()
       return [e.clientX - rect.left, e.clientY - rect.top]
     }
-    const hitAt = (px: number, py: number): number => nodeAt(scene, camera, px, py)
+    const hitAt = (px: number, py: number): number => nodeAt(scene, camera, px, py, near)
 
     type DragEvent = D3DragEvent<HTMLCanvasElement, unknown, DragSubject>
     // Null for a press beside every node: d3-drag then starts nothing, and
