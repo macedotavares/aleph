@@ -451,33 +451,38 @@ with EA14c.
 
 ## EA14c, the build (2026-11-09)
 
-Begun at your "what's next?" of 2026-11-09. Five commits, in order, each
+Begun at your "what's next?" of 2026-11-09. Six commits, in order, each
 checked before the next starts. The layout stays d3-force's until EA14d.
+Reading labels by slot needs the Graph's search out of the window first,
+since it ranks every label there, so that part moved after it (Claude,
+2026-11-09).
 
 1. **The GPU draws the bulk** (`lib/graph-gl.ts`): the edges, the edge
    veil and the nodes, read from the scene. A canvas above it keeps
    today's 2D code for what is few: the labels, the node veil and what
    rose above it. Today's look exactly: a path stroked whole on the 2D
-   canvas never blends with itself, so edges and nodes that share a
-   paint and an alpha under 1 (a tag edge at 0.8, everything a search
-   fades) are drawn once a pixel, through the stencil. Discs, rings and
-   dashes are drawn by their distance in the shader, so their edges are
-   as smooth as the canvas's at every zoom. Checked by screenshots of
-   showoff before and after, side by side, in both themes, with you, and
-   the pixel check of the rings.
+   canvas never blends with itself, so solid edges that share a paint and
+   an alpha under 1 (a tag edge at 0.8, every edge a search fades) gather
+   their coverage at the most each pixel gets and are laid down once.
+   Discs, rings and dashes are drawn by their distance in the shader, so
+   their edges are as smooth as the canvas's at every zoom. Checked by
+   screenshots of showoff before and after, side by side, in both themes,
+   with you, and the pixel check of the rings.
 2. **Labels from the screen.** Today's rule is local: a label's zoom
    reads only the sites within its reach. So it is worked out for the
-   nodes on screen and a margin around it, through a grid, kept until the
-   layout moves them, and is the same as today's whole pass, which
-   `graph-labels.test.ts` holds over random layouts. The labels' text is
-   read by slot for the nodes on screen (`graph_names`), so the open no
-   longer reads every label. At most 400 labels draw at once, the best
-   connected first.
+   nodes on screen and half a screen around them, through a grid, kept
+   until the layout moves them or the camera leaves the region, and is the
+   same as today's whole pass, which `graph-labels.test.ts` holds over
+   random layouts. A label is measured when a placement first needs it.
+   At most 400 labels draw at once, the most connected first.
 3. **Hover by a grid** of the places, rebuilt in a worker as the layout
    moves them; `graph-hit.test.ts` holds it to the test of every node.
 4. **Find a node in the main process**, through S5's rule over the kept
    graph's nodes; the window lights the slots it returns.
-5. **The level of detail**: a node a few pixels across or less drawn as
+5. **The window keyed by slot**: the open reads the chunks alone, and the
+   ids and labels of the nodes on screen, around them and under the
+   pointer are read by slot (`graph_names`) as they're needed.
+6. **The level of detail**: a node a few pixels across or less drawn as
    one GPU point, a link long on screen faded, and past 400,000 nodes on
    screen the links drawn across frames into a kept layer. The long
    links' fade shows at your size, so it waits for your judgement on
@@ -495,6 +500,25 @@ the layout settled a node elsewhere between the two runs, which it does
 from one open to the next. `graph-ink.spec.ts` reads from the pixels that a
 tag's ring stands centred on its node and its label under it, within
 0.75px, in both themes, and the Graph's 40 specs pass.
+
+**Part 2, built 2026-11-09.** `labelZooms` takes the nodes it places
+(`targets`) and reads each one's neighbours from a grid of cells as wide as
+`labelReach`; the Graph places the screen and half a screen around it, and
+again when the camera leaves that, at once up to 4,000 sites and on the
+label thread past that, and from half the floor's zoom, so labels are ready
+as the zoom reaches them. `graph-labels.test.ts` holds each zoom to its
+most against every other site alone, a region's to the whole pass, and no
+site past the reach to clash at any zoom from the floor in. On showoff the
+same labels show along a walk of 56 zooms, within the run-to-run spread of
+the layout, at most 92 at once; panning at 1.2× the window paints for
+146 ms of CPU in 9 s where it painted for 741 ms before part 1, and the
+placements don't show in the profile. The frames it still drops while
+panning come from d3-force finishing its run on the window's thread,
+before and after alike: EA14d's.
+
+"Always show labels" writes every label on screen, about 2,500 in
+showoff's fitted view; whether it keeps doing so at a million is asked with
+part 6's numbers.
 
 ## Risks
 

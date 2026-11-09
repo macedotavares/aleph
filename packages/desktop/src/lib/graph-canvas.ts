@@ -32,6 +32,13 @@ export interface PaintTools {
 
 const TAU = Math.PI * 2
 const NO_DASH: number[] = []
+/**
+ * The most labels a frame writes, the most important first (EA14c): placed
+ * by room they come nowhere near it at showoff's size (89 at most on
+ * screen, 2026-11-09), and a million nodes on screen still write a few
+ * hundred. "Always show labels" writes every one.
+ */
+export const MOST_LABELS = 400
 
 export function paintOverlay(
   ctx: CanvasRenderingContext2D,
@@ -122,6 +129,7 @@ export function paintOverlay(
   }
   ctx.textAlign = 'center'
   ctx.textBaseline = 'alphabetic'
+  const shown: number[] = []
   for (let i = 0; i < scene.count; i++) {
     if (scene.hidden[i] !== 0 || scene.raisedNodes.has(i)) continue
     const labelAlpha = labelAlphaOf(i)
@@ -129,9 +137,13 @@ export function paintOverlay(
     const sx = scene.x[i]! * k + tx
     const sy = scene.y[i]! * k + ty
     const sr = scene.r[i]! * s
-    if (!onScreen(i, sx, sy, sr, labelAlpha)) continue
-    label(i, isMarked(i) ? paints.accent : paints.inkMuted, nodeAlpha(i) * labelAlpha)
+    if (onScreen(i, sx, sy, sr, labelAlpha)) shown.push(i)
   }
+  if (!scene.alwaysLabels && shown.length > MOST_LABELS) {
+    shown.sort((a, b) => scene.rank[a]! - scene.rank[b]!)
+    shown.length = MOST_LABELS
+  }
+  for (const i of shown) label(i, isMarked(i) ? paints.accent : paints.inkMuted, nodeAlpha(i) * labelAlphaOf(i))
 
   // 2. The node veil.
   if (scene.dim > 0) {

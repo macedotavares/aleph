@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { paintOverlay, type PaintTools } from './graph-canvas.js'
+import { MOST_LABELS, paintOverlay, type PaintTools } from './graph-canvas.js'
 import { NODE_VEIL } from './graph-gl.js'
 import { LABEL_ASCENT_EM, LABEL_GAP_EM, nodeScreenScale } from './graph-labels.js'
 import { ColorChannels, type GraphPaints } from './graph-paints.js'
@@ -207,5 +207,32 @@ describe('paintOverlay', () => {
     expect(ring).toBeDefined()
     expect(ring.args[1]).toBeCloseTo(3 * S)
     expect(ops(r, 'fill')).toHaveLength(0)
+  })
+
+  it('writes the most important labels alone past the most a frame writes, and every one when all show', () => {
+    const n = MOST_LABELS + 30
+    const s = createScene(n, 0, 0.6)
+    for (let i = 0; i < n; i++) {
+      s.x[i] = (i % 40) * 10
+      s.y[i] = Math.floor(i / 40) * 25
+      s.r[i] = 1
+      s.lines[i] = [`n${i}`]
+      s.width[i] = 10
+      s.labelZoom[i] = 0
+      s.fill[i] = 'rgb(1, 1, 1)'
+      s.fillHi[i] = 'rgb(9, 9, 9)'
+      // The last nodes are the most important.
+      s.rank[i] = n - 1 - i
+    }
+    const r = new Recorder()
+    paint(r, s)
+    const texts = ops(r, 'fillText').map(c => c.args[0])
+    expect(texts).toHaveLength(MOST_LABELS)
+    expect(texts).toContain(`n${n - 1}`)
+    expect(texts).not.toContain('n0')
+    s.alwaysLabels = true
+    const all = new Recorder()
+    paint(all, s)
+    expect(ops(all, 'fillText')).toHaveLength(n)
   })
 })

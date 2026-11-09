@@ -189,6 +189,36 @@ function firstClearStep(from: number, a: LabelSite, b: LabelSite, withLabel: boo
 }
 
 /**
+ * How far apart two sites can stand, in world units across and down, and
+ * still have one's label run into the other at some zoom from `floor` in:
+ * placed from the floor, room only grows further in, and a screen's measures
+ * grow slower than the camera, so the widest zoom read is the farthest
+ * reach. `maxR` is the largest site radius, `maxWidth` the widest label at
+ * LABEL_REF_PX, `maxLines` its most lines.
+ */
+export function labelReach(
+  floor: number,
+  maxR: number,
+  maxWidth = LABEL_MAX_WIDTH_PX,
+  maxLines = LABEL_MAX_LINES,
+): { x: number; y: number } {
+  const { k, s, px, scale } = LADDER[fromStep(floor)]!
+  const reach = Math.max((maxWidth * scale) / 2 + CLEAR_X_PX, maxR * s)
+  return {
+    x: (2 * reach) / k,
+    y: (2 * maxR * s + 2 * (LABEL_GAP_EM + maxLines * LABEL_LINE_EM) * px + 2 * CLEAR_Y_PX) / k,
+  }
+}
+
+// The last ladder step at or below the floor: room from there on reads as
+// it does from the ladder's start, once the floor applies.
+function fromStep(floor: number): number {
+  let from = 0
+  while (from < LADDER_STEPS && LADDER[from + 1]!.k <= floor) from++
+  return from
+}
+
+/**
  * For each site, the zoom from which its label has room: 0 when it has room
  * at every zoom, Infinity when it has none within GRAPH_ZOOM_MAX.
  *
@@ -203,43 +233,61 @@ function firstClearStep(from: number, a: LabelSite, b: LabelSite, withLabel: boo
  * sit three times closer than at the camera's widest zoom out, and right
  * after Reset layout, with every node close to every other, the pairs that
  * once took 2 seconds take a fraction of it (your report, 2026-11-09).
+ *
+ * A site's zoom reads only the sites within `labelReach` of it, so the
+ * Graph asks for the nodes on screen alone (`targets`, the others read
+ * Infinity), given the sites around them (EA14c,
+ * docs/plans/ea14-the-graph-at-a-million.md): each target reads its
+ * neighbours from a grid of cells that reach wide.
  */
-export function labelZooms(sites: readonly LabelSite[], floor = GRAPH_ZOOM_MIN): Float64Array {
+export function labelZooms(sites: readonly LabelSite[], floor = GRAPH_ZOOM_MIN, targets?: Uint8Array): Float64Array {
   const n = sites.length
-  // The last ladder step at or below the floor: room from there on reads as
-  // it does from the ladder's start, once the floor applies.
-  let from = 0
-  while (from < LADDER_STEPS && LADDER[from + 1]!.k <= floor) from++
-  const step = new Int32Array(n).fill(from)
-  // Sweep by x: past a certain horizontal distance no label reaches another
-  // site even at the widest zoom out read, and nothing after it in x can either.
-  const order = Array.from({ length: n }, (_, i) => i).sort((a, b) => sites[a]!.x - sites[b]!.x)
-  const { k: k0, s: s0, scale: scale0 } = LADDER[from]!
-  let reach = 0
+  const from = fromStep(floor)
+  const out = new Float64Array(n).fill(Infinity)
+  if (n === 0) return out
+  let maxR = 0
+  let maxWidth = 0
+  let maxLines = 1
   for (const site of sites) {
-    reach = Math.max(reach, (site.width * scale0) / 2 + CLEAR_X_PX, site.r * s0)
+    maxR = Math.max(maxR, site.r)
+    maxWidth = Math.max(maxWidth, site.width)
+    maxLines = Math.max(maxLines, site.lines)
   }
-  const reachWorld = (2 * reach) / k0
-  for (let oi = 0; oi < n; oi++) {
-    const i = order[oi]!
-    const a = sites[i]!
-    for (let oj = oi + 1; oj < n; oj++) {
-      const j = order[oj]!
-      const b = sites[j]!
-      if (b.x - a.x >= reachWorld) break
-      // `hi` is the more important of the two.
-      const hi = i < j ? i : j
-      const lo = i < j ? j : i
-      const sh = sites[hi]!
-      const sl = sites[lo]!
-      step[hi] = Math.max(step[hi]!, firstClearStep(from, sh, sl, false))
-      step[lo] = Math.max(step[lo]!, firstClearStep(from, sl, sh, true))
-    }
-  }
-  const out = new Float64Array(n)
+  const reach = labelReach(floor, maxR, maxWidth, maxLines)
+  // Cells as wide and as tall as the reach: a site's clashes all lie in the
+  // nine cells around its own.
+  const cellX = Math.max(reach.x, 1e-9)
+  const cellY = Math.max(reach.y, 1e-9)
+  const cellOf = (ix: number, iy: number) => (ix + 1_048_576) * 2_097_152 + (iy + 1_048_576)
+  const cells = new Map<number, number[]>()
+  const ix = new Int32Array(n)
+  const iy = new Int32Array(n)
   for (let i = 0; i < n; i++) {
-    const m = step[i]!
-    out[i] = m === from ? 0 : m > LADDER_STEPS ? Infinity : LADDER[m]!.k
+    ix[i] = Math.floor(sites[i]!.x / cellX)
+    iy[i] = Math.floor(sites[i]!.y / cellY)
+    const key = cellOf(ix[i]!, iy[i]!)
+    const cell = cells.get(key)
+    if (cell) cell.push(i)
+    else cells.set(key, [i])
+  }
+  for (let i = 0; i < n; i++) {
+    if (targets !== undefined && targets[i] === 0) continue
+    const a = sites[i]!
+    let step = from
+    for (let dx = -1; dx <= 1 && step <= LADDER_STEPS; dx++) {
+      for (let dy = -1; dy <= 1 && step <= LADDER_STEPS; dy++) {
+        const cell = cells.get(cellOf(ix[i]! + dx, iy[i]! + dy))
+        if (!cell) continue
+        for (const j of cell) {
+          if (j === i) continue
+          // A site before this one is more important: its label is kept
+          // clear of too. One after it is cleared by its node alone.
+          step = Math.max(step, firstClearStep(from, a, sites[j]!, j < i))
+          if (step > LADDER_STEPS) break
+        }
+      }
+    }
+    out[i] = step === from ? 0 : step > LADDER_STEPS ? Infinity : LADDER[step]!.k
   }
   return out
 }

@@ -42,8 +42,10 @@ export interface GraphScene {
   lines: string[][]
   /** The label's widest line at LABEL_REF_PX. */
   width: Float64Array
-  /** The zoom from which the label has room; Infinity when it never does. */
+  /** The zoom from which the label has room; Infinity when it never does, or isn't placed. */
   labelZoom: Float64Array
+  /** The label's place in the order of importance, 0 the most important. */
+  rank: Int32Array
   /** A disc's fill or a ring's stroke at rest, resolved. */
   fill: string[]
   /** The same, lit: the tint, or the accent. The label takes it too. */
@@ -96,6 +98,7 @@ export function createScene(count: number, edgeCount: number, fadeZoom: number):
     lines: Array.from({ length: count }, () => ['']),
     width: new Float64Array(count),
     labelZoom: new Float64Array(count).fill(Infinity),
+    rank: Int32Array.from({ length: count }, (_, i) => i),
     fill: new Array<string>(count).fill(''),
     fillHi: new Array<string>(count).fill(''),
     edgeCount,

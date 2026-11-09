@@ -3556,8 +3556,10 @@ all.
   so labels on screen never overlap, and of two that would, the more
   connected node's shows first. While the layout moves, the labels follow
   a few times a second, placed on a thread of their own, so the frames
-  between go on (since 2026-11-09). "Always show labels"
-  shows every label, room or not.
+  between go on (since 2026-11-09). Labels are placed for the nodes on
+  screen and around them, and placed again as the camera moves past them;
+  at most 400 show at once, the most connected first (EA14c). "Always
+  show labels" shows every label, room or not.
 
 ### 12.7 Controls and Filtering
 
