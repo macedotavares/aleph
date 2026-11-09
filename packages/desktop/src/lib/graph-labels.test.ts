@@ -155,4 +155,42 @@ describe('labelZooms', () => {
       }
     }
   })
+
+  it('placed from the floor, waits for a bigger node beside it that only reaches its label further in', () => {
+    // Room can come, go and come again: at 0.2 the label sits clear below
+    // the big node beside it, which grows faster than the label's gap and
+    // reaches it from about 0.43 to 0.72. Placed from 0.2 the label read 0
+    // and showed over that node from the floor on.
+    const label = site(0, 0, { r: 4.9, width: 47.4 })
+    const big = site(46.1, -1.8, { r: 10.9, width: 135 })
+    expect(labelZooms([label, big])[0]).toBe(0)
+    expect(labelZooms([label, big], LABEL_MIN_ZOOM)[0]).toBeGreaterThan(0.72)
+  })
+
+  it('placed from a floor, never shows a label sooner than placed from the widest zoom out', () => {
+    // Your report, 2026-11-09: right after Reset layout every node sits
+    // close to every other, and a placement that read the room down to 0.2
+    // held the window a third of a second. Below the floor no label shows,
+    // so the placement starts there: a label shows where it did, or later
+    // where a node reaches it only above the widest zoom out.
+    let seed = 7
+    const random = () => {
+      seed = (seed * 16807) % 2147483647
+      return seed / 2147483647
+    }
+    for (let run = 0; run < 20; run++) {
+      const spread = 50 + run * 40
+      const sites: LabelSite[] = []
+      for (let i = 0; i < 120; i++) {
+        sites.push(site(random() * spread, random() * spread, { r: 2 + random() * 10, width: 20 + random() * 130, lines: random() < 0.3 ? 2 : 1 }))
+      }
+      const whole = labelZooms(sites)
+      for (const floor of [0.2, 0.35, LABEL_MIN_ZOOM, 1, 2.5]) {
+        const fromFloor = labelZooms(sites, floor)
+        for (let i = 0; i < sites.length; i++) {
+          expect(Math.max(fromFloor[i]!, floor)).toBeGreaterThanOrEqual(Math.max(whole[i]!, floor))
+        }
+      }
+    }
+  })
 })

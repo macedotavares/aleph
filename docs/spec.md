@@ -3509,12 +3509,15 @@ apart, and labels make their own room by zoom (§12.6). On first open, nodes
 are placed from a hash of their ID, so the same workspace opens the same
 way. Positions are saved when the layout settles, and a saved node is pinned
 where it was; a new node starts at the centre of its placed neighbours.
-Dragging a node runs the simulation around it: its links tug the
-neighbours, a neighbour's neighbours follow more softly, and collision
-shoves whatever the drag passes over, so a node can never come to rest on
-another. The rest of the graph stays pinned, and a drag never drifts the
-layout. On release everything settles, re-pins and what moved is saved. A
-press that doesn't move moves nothing.
+Dragging a node moves it alone: the rest of the graph holds still under
+the pointer, a layout still settling too. On release the layout finds the
+node's new place: its links draw the neighbours after it, a neighbour's
+neighbours follow more softly, and collision pushes whatever lies under
+the drop out from under, so a node never comes to rest on another. The
+rest of the graph stays pinned, and a drag never drifts the layout. Then
+everything settles, re-pins and what moved is saved (since 2026-11-09; the
+neighbours followed the pointer during the drag before, and wobbled under
+it). A press that doesn't move moves nothing.
 
 Leaving the Graph keeps it as it was, the camera included. A layout still
 settling stops where it stands and nothing is painted while the view is
@@ -3549,7 +3552,9 @@ all.
   below 0.6×. From there each label fades in at the zoom from which it
   clears every node on screen and the label of every better-connected one,
   so labels on screen never overlap, and of two that would, the more
-  connected node's shows first. "Always show labels"
+  connected node's shows first. While the layout moves, the labels follow
+  a few times a second, placed on a thread of their own, so the frames
+  between go on (since 2026-11-09). "Always show labels"
   shows every label, room or not.
 
 ### 12.7 Controls and Filtering

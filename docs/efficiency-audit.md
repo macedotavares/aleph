@@ -357,6 +357,18 @@ the Graph opens from it. At 100k its read takes 1–2 ms (was 1.0 s to sort,
 write's settle 0.1–1 ms. The label pass, the drawing and the layout on the
 window's thread are EA14c's and EA14d's.
 
+**The label pass in motion, 2026-11-09** (your report: the dots moved in
+jumps after Reset layout and under a drag). At showoff's 2,494 nodes, in a
+window 1582 × 1035 at 2×, each pass held the window 150–550 ms, and while
+the layout moved it ran every 400 ms: the screen changed a few times a
+second. The pass now reads the room from the label floor up (0.6×, below
+which no label shows), which cuts the pairs it compares, and while the
+layout moves it runs on a thread of its own (`lib/graph-label-worker.ts`).
+Reset layout: 13 frames over 50 ms became 3, all at the click (the scene
+built again, 0.4 s); a drag and its settle: 16 became one, before the
+press, where the probe's profiler starts. What is left
+is the layout's own step, about 16 ms at that size, EA14d's.
+
 ### E4 — The Trash reads every past version back from History *(critical)*
 
 Opening the Trash at showoff's size: 100 calls, **1.9 million statements**,

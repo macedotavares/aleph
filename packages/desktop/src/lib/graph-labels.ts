@@ -171,13 +171,14 @@ function clashes(m: number, a: LabelSite, b: LabelSite, withLabel: boolean): boo
   return -half < X + halfB && X - halfB < half && top < bottomB && topB < bottom
 }
 
-// The first ladder step from which `a`'s label clears `b`: 0 when it always
-// does, past the ladder's end when it never does inside the camera's range.
-// Room only grows with zoom, so a binary search finds it.
-function firstClearStep(a: LabelSite, b: LabelSite, withLabel: boolean): number {
-  if (!clashes(0, a, b, withLabel)) return 0
+// The first ladder step from `from` on at which `a`'s label clears `b`:
+// `from` when it already does there, past the ladder's end when it never
+// does inside the camera's range. Room only grows with zoom, so a binary
+// search finds it.
+function firstClearStep(from: number, a: LabelSite, b: LabelSite, withLabel: boolean): number {
+  if (!clashes(from, a, b, withLabel)) return from
   if (clashes(LADDER_STEPS, a, b, withLabel)) return LADDER_STEPS + 1
-  let lo = 0
+  let lo = from
   let hi = LADDER_STEPS
   while (hi - lo > 1) {
     const mid = (lo + hi) >> 1
@@ -195,14 +196,25 @@ function firstClearStep(a: LabelSite, b: LabelSite, withLabel: boolean): number 
  * of the label of every site before it; a site after it waits for its own
  * room. So of two labels that would collide, the more important one shows
  * first, and the other only once the two have separated.
+ *
+ * Below `floor` no label shows (`labelOpacity`), so the room below it is
+ * never read: a label with room at the floor reads 0, as one with room at
+ * every zoom does. Placed from the floor, two nodes clash only when they
+ * sit three times closer than at the camera's widest zoom out, and right
+ * after Reset layout, with every node close to every other, the pairs that
+ * once took 2 seconds take a fraction of it (your report, 2026-11-09).
  */
-export function labelZooms(sites: readonly LabelSite[]): Float64Array {
+export function labelZooms(sites: readonly LabelSite[], floor = GRAPH_ZOOM_MIN): Float64Array {
   const n = sites.length
-  const step = new Int32Array(n)
+  // The last ladder step at or below the floor: room from there on reads as
+  // it does from the ladder's start, once the floor applies.
+  let from = 0
+  while (from < LADDER_STEPS && LADDER[from + 1]!.k <= floor) from++
+  const step = new Int32Array(n).fill(from)
   // Sweep by x: past a certain horizontal distance no label reaches another
-  // site even at the widest zoom out, and nothing after it in x can either.
+  // site even at the widest zoom out read, and nothing after it in x can either.
   const order = Array.from({ length: n }, (_, i) => i).sort((a, b) => sites[a]!.x - sites[b]!.x)
-  const { k: k0, s: s0, scale: scale0 } = LADDER[0]!
+  const { k: k0, s: s0, scale: scale0 } = LADDER[from]!
   let reach = 0
   for (const site of sites) {
     reach = Math.max(reach, (site.width * scale0) / 2 + CLEAR_X_PX, site.r * s0)
@@ -220,14 +232,14 @@ export function labelZooms(sites: readonly LabelSite[]): Float64Array {
       const lo = i < j ? j : i
       const sh = sites[hi]!
       const sl = sites[lo]!
-      step[hi] = Math.max(step[hi]!, firstClearStep(sh, sl, false))
-      step[lo] = Math.max(step[lo]!, firstClearStep(sl, sh, true))
+      step[hi] = Math.max(step[hi]!, firstClearStep(from, sh, sl, false))
+      step[lo] = Math.max(step[lo]!, firstClearStep(from, sl, sh, true))
     }
   }
   const out = new Float64Array(n)
   for (let i = 0; i < n; i++) {
     const m = step[i]!
-    out[i] = m === 0 ? 0 : m > LADDER_STEPS ? Infinity : LADDER[m]!.k
+    out[i] = m === from ? 0 : m > LADDER_STEPS ? Infinity : LADDER[m]!.k
   }
   return out
 }

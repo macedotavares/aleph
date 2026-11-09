@@ -67,10 +67,12 @@ test('a node dragged fast keeps its highlight, and its tooltip waits for the rel
 // Filed 2026-10-01, twice: holding a node still sent its neighbours flying
 // about; then, once the drag stopped touching the simulation, it stopped
 // reaching anything else, and a node could be dropped on top of another.
-// Now the simulation runs during a drag, anchored: a press still moves
-// nothing, the drag tugs past the node itself, collision keeps nodes off
-// each other, and everything is at rest soon after the release.
-test('a press moves nothing, a drag reaches past the node, and a drop on another node overlaps nothing', async () => {
+// The simulation then ran during a drag, and its neighbours wobbled under
+// the pointer the whole time (your report, 2026-11-09). Now a press moves
+// nothing, a drag moves its node alone, and the release reaches past it:
+// the neighbourhood settles around the drop, collision keeps nodes off each
+// other, and everything is at rest soon after.
+test('a press moves nothing, a drag moves its node alone, and the release settles the rest with no node on another', async () => {
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
@@ -99,13 +101,21 @@ test('a press moves nothing, a drag reaches past the node, and a drop on another
     const ty = n2.sy
     await page.mouse.down()
     for (let i = 1; i <= 12; i++) await page.mouse.move(x + ((tx - x) * i) / 12, y + ((ty - y) * i) / 12)
+    await page.waitForTimeout(400)
+    // Under the drag the rest of the graph holds still.
+    const dragging = await worldPositions(page)
+    expect(Math.hypot(dragging[id(1)]![0] - before[id(1)]![0], dragging[id(1)]![1] - before[id(1)]![1])).toBeGreaterThan(10)
+    for (const n of [2, 3, 4, 5, 6]) {
+      const k = id(n)
+      expect(Math.hypot(dragging[k]![0] - before[k]![0], dragging[k]![1] - before[k]![1]), `${k} moved under the drag`).toBeLessThan(0.01)
+    }
     await page.mouse.up()
     await page.waitForTimeout(2000) // the simulation cools and re-pins
 
     const after = await worldPositions(page)
     const moved = (k: string) => Math.hypot(after[k]![0] - before[k]![0], after[k]![1] - before[k]![1])
     expect(moved(id(1))).toBeGreaterThan(10)
-    // The drag reached past the dragged node itself.
+    // The release reached past the dragged node itself.
     const others = [2, 3, 4, 5, 6].filter(n => moved(id(n)) > 1)
     expect(others.length).toBeGreaterThan(0)
     // Nothing rests on another node: the drop landed on N2, and collision

@@ -296,7 +296,10 @@ already reads one block's edges by id.
 - **Labels** are chosen each frame among the nodes on screen, the best
   connected first, none overlapping, a few hundred at most, on a canvas
   above. Today's rule, applied to what the screen holds; the pass over
-  every pair goes (Claude's call).
+  every pair goes (Claude's call). Since 2026-11-09 that pass reads the
+  room from the label floor up, and runs on a thread of its own while the
+  layout moves (your report: the dots moved in jumps; the ledger's E3):
+  EA14c starts from there.
 - **Hover** reads a grid of the places, rebuilt in a worker as the layout
   moves them: 4 µs a lookup at a million.
 - **Test**: `graph-frames.spec.ts` against the scene, the pixel check of

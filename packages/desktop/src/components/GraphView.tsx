@@ -35,6 +35,7 @@ import {
   wrapLabel,
   type LabelSite,
 } from '../lib/graph-labels.js'
+import { labelZoomsAway } from '../lib/graph-label-worker.js'
 import { GradientCache, paintGraph } from '../lib/graph-canvas.js'
 import { nodeAt } from '../lib/graph-hit.js'
 import { ColorChannels, cubicBezier, resolveGraphPaints, type GraphPaints } from '../lib/graph-paints.js'
@@ -701,70 +702,73 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     /** The layout before the drag under way, read for its undo step. */
     let layoutBefore: Promise<GraphPosition[]> | null = null
 
-    // The simulation runs during a drag, so the drag reaches past the node
-    // itself: its links tug the neighbours, collision shoves whatever it
-    // passes over — a node can never come to rest on top of another — and
-    // they pass it on through their own links. What keeps it calm, where a
-    // drag once sent nodes flying without the pointer even moving: nothing
-    // happens until the press moves, the collision radius is the disc plus
-    // a hair (labels make their own room by zoom now, so the layout no
-    // longer reserves it), no velocity is injected, and the drag loosens
-    // only its own neighbourhood: a neighbour is nearly free, a neighbour's
-    // neighbour anchored softly to where it stood, and the rest of the
-    // graph stays pinned — anchoring it instead let one drag slide the
-    // whole cloud ~14 units on showoff.org, and the layout is the user's to
-    // keep. A pinned node the drag comes near unpins on proximity, so
-    // collision can push it out from under. On release the simulation
-    // cools, everything re-pins where it settled, and what moved is saved.
+    // A drag moves its node alone: the rest of the graph holds still under
+    // it, a layout still settling too, and nothing happens until the press
+    // moves. On release the layout finds the node's new place: its
+    // neighbourhood loosens, a neighbour nearly free and a neighbour's
+    // neighbour anchored softly to where it stood, and whatever lies under
+    // the drop unpins too, so collision pushes it out from under — a node
+    // never comes to rest on top of another. The rest of the graph stays
+    // pinned (anchoring it instead let one drag slide the whole cloud ~14
+    // units on showoff.org, and the layout is the user's to keep). The
+    // simulation settles, everything re-pins where it came to rest, and
+    // what moved is saved. Your report, 2026-11-09: neighbours that
+    // followed the pointer wobbled under it for the whole drag; the
+    // simulation ran under the drag since 2026-10-01, when a drag that left
+    // the layout alone could drop a node on top of another.
     const ANCHOR_BY_HOP = [0, 0.1, 0.8] as const
-    const ANCHOR_FAR = 2.2
     const ANCHOR_LOOSENED = 0.8
     const anchorX = new Float64Array(simNodes.length)
     const anchorY = new Float64Array(simNodes.length)
     const anchorK = new Float64Array(simNodes.length)
     let anchorsOn = false
+    // Where each node stood when the run that unpinned it began: the
+    // simulation's end saves what moved off it.
+    const restX = new Float64Array(simNodes.length)
+    const restY = new Float64Array(simNodes.length)
     function snapshotPositions() {
       for (let i = 0; i < simNodes.length; i++) {
-        anchorX[i] = simNodes[i]!.x ?? 0
-        anchorY[i] = simNodes[i]!.y ?? 0
+        restX[i] = simNodes[i]!.x ?? 0
+        restY[i] = simNodes[i]!.y ?? 0
       }
     }
-    // Marks the drag's neighbourhood in `anchorK` and unpins it; the rest
-    // keeps ANCHOR_FAR, which here means "left pinned".
+    // A pinned node let go, anchored where it stands. One already free
+    // keeps its anchor, and a hidden one stays pinned.
+    function loosen(i: number, k: number) {
+      const n = simNodes[i]!
+      if (n.fx == null || isHidden(n)) return
+      anchorX[i] = n.x ?? 0
+      anchorY[i] = n.y ?? 0
+      anchorK[i] = k
+      n.fx = null
+      n.fy = null
+    }
     function loosenNeighbourhood(from: SimNode) {
-      anchorK.fill(ANCHOR_FAR)
+      const seen = new Set([from.id])
       let ring = [from.id]
-      anchorK[indexOf.get(from.id)!] = ANCHOR_BY_HOP[0]
       for (let hop = 1; hop < ANCHOR_BY_HOP.length; hop++) {
         const next: string[] = []
         for (const id of ring) {
           for (const nid of adjacency.get(id) ?? []) {
-            const i = indexOf.get(nid)
-            if (i === undefined || anchorK[i] !== ANCHOR_FAR) continue
-            anchorK[i] = ANCHOR_BY_HOP[hop]!
+            if (seen.has(nid)) continue
+            seen.add(nid)
             next.push(nid)
-            const n = simNodes[i]!
-            if (isHidden(n)) continue
-            n.fx = null
-            n.fy = null
+            const i = indexOf.get(nid)
+            if (i !== undefined) loosen(i, ANCHOR_BY_HOP[hop]!)
           }
         }
         ring = next
       }
     }
-    // Unpins what the drag comes near, anchored where it stood, so the
-    // dragged node ploughs through instead of sliding under.
+    // Unpins what lies under the drop, so collision can push it out.
     function loosenNear(d: SimNode, x: number, y: number) {
       const reach = (nodeRadius(d) + 34) * tuningRef.current.nodeSize
       for (let i = 0; i < simNodes.length; i++) {
         const n = simNodes[i]!
-        if (n === d || n.fx == null || isHidden(n)) continue
+        if (n === d) continue
         const dx = (n.x ?? 0) - x
         const dy = (n.y ?? 0) - y
-        if (dx * dx + dy * dy > reach * reach) continue
-        anchorK[i] = ANCHOR_LOOSENED
-        n.fx = null
-        n.fy = null
+        if (dx * dx + dy * dy <= reach * reach) loosen(i, ANCHOR_LOOSENED)
       }
     }
     function anchorForce(alpha: number) {
@@ -818,25 +822,19 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
           didMove = true
           setTooltip(null)
           applyHover(d.id)
-          // Mid-reflow (a switch or slider still settling) the visible
-          // nodes are already unpinned and free; from rest, only the
-          // neighbourhood loosens, anchored.
           // The layout as it stood, for the drag's undo step: asked before
           // the drag's own save, so it answers first.
           layoutBefore = localDataService.getGraphPositions()
-          if (!repinOnEnd) {
-            snapshotPositions()
-            loosenNeighbourhood(d)
-            anchorsOn = true
-          }
-          d.fx = d.x ?? wx
-          d.fy = d.y ?? wy
-          simRef.current?.alphaTarget(0.3).restart()
+          simRef.current?.stop()
+          if (!repinOnEnd) snapshotPositions()
         }
         if (!didMove) return
-        d.fx = wx
-        d.fy = wy
-        if (anchorsOn) loosenNear(d, wx, wy)
+        d.x = d.fx = wx
+        d.y = d.fy = wy
+        d.vx = 0
+        d.vy = 0
+        ticked = true
+        requestFrame()
       })
       .on('end', (event: DragEvent) => {
         const d = event.subject.node
@@ -861,8 +859,17 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
           if (asked !== null) {
             void asked.then((before) => historyStore.run({ kind: 'graphPositions', before, after: null }))
           }
+          // The layout finds the node's new place. Mid-reflow (a switch or
+          // a slider still settling) the visible nodes are free already,
+          // and the reflow goes on.
+          if (!repinOnEnd || anchorsOn) {
+            loosenNeighbourhood(d)
+            loosenNear(d, wx, wy)
+            anchorsOn = true
+          }
           repinOnEnd = true
-          simRef.current?.alphaTarget(0)
+          const layout = simRef.current
+          layout?.alpha(Math.max(layout.alpha(), 0.3)).alphaTarget(0).restart()
         } else {
           handleNodeClick(d)
         }
@@ -1109,8 +1116,12 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     // Placed against the nodes' current positions and what the switches
     // show; the most connected node's label comes first.
     let lastPlaced = 0
-    function placeLabels() {
-      lastPlaced = performance.now()
+    // Each placement's number: one placed off the window's thread lands
+    // only when no placement began after it asked.
+    let placement = 0
+    // Placements asked of the thread and not yet answered.
+    let away = 0
+    function labelSites(): { visible: number[]; sites: LabelSite[] } {
       const visible: number[] = []
       for (let i = 0; i < simNodes.length; i++) {
         if (scene.hidden[i] === 0) visible.push(i)
@@ -1123,10 +1134,33 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
         width: scene.width[i]!,
         lines: scene.lines[i]!.length,
       }))
-      const zooms = labelZooms(sites)
+      return { visible, sites }
+    }
+    function landZooms(visible: readonly number[], zooms: Float64Array) {
       scene.labelZoom.fill(Infinity)
       visible.forEach((i, vi) => { scene.labelZoom[i] = zooms[vi]! })
       requestFrame()
+    }
+    // At once, where a gesture asks for labels in its first frame: the
+    // graph's open, a switch, a slider.
+    function placeLabels() {
+      lastPlaced = performance.now()
+      placement++
+      const { visible, sites } = labelSites()
+      landZooms(visible, labelZooms(sites, tuningRef.current.fadeZoom))
+    }
+    // While the layout moves and at its end, off the window's thread: the
+    // frames go on meanwhile (lib/graph-label-worker.ts).
+    function placeLabelsAway() {
+      lastPlaced = performance.now()
+      const asked = ++placement
+      const { visible, sites } = labelSites()
+      away++
+      void labelZoomsAway(sites, tuningRef.current.fadeZoom).then(zooms => {
+        away--
+        if (!alive || asked !== placement) return
+        landZooms(visible, zooms)
+      })
     }
     applySwitchesRef.current = () => {
       applyVisibility()
@@ -1160,8 +1194,16 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
         gradients.invalidate()
         // The first paint places the labels. While the layout runs they
         // follow a few times a second, and the simulation's end places them
-        // for good.
-        if (now - lastPlaced > 400) placeLabels()
+        // for good, off the window's thread: right after Reset layout, at
+        // 2,500 nodes, each placement held the window a third of a second
+        // and the dots moved in jumps (your report, 2026-11-09). With the
+        // camera at or below the floor no label shows (`labelOpacity`), nor
+        // with every label shown, so a run there places none until its end.
+        // A drag moves one node, and its release places them again.
+        if (lastPlaced === 0) placeLabels()
+        else if (draggingId === null && camera.k > scene.fadeZoom && !scene.alwaysLabels && away === 0 && now - lastPlaced > 400) {
+          placeLabelsAway()
+        }
         if (followId !== null) centerOn(followId)
       }
       const fading = advanceFades(now)
@@ -1514,18 +1556,20 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
           if (n.x == null || n.y == null) continue
           n.fx = n.x
           n.fy = n.y
-          if (Math.hypot(n.x - anchorX[i]!, n.y - anchorY[i]!) > 0.5) {
+          if (Math.hypot(n.x - restX[i]!, n.y - restY[i]!) > 0.5) {
             positions.set(n.id, { x: n.x, y: n.y })
           }
         }
       }
       ticked = true
-      placeLabels()
       // The labels have their places: the followed node gets its last
-      // centring at the zoom its label needs.
+      // centring at the zoom its label needs, so it waits for them.
       if (followId !== null) {
+        placeLabels()
         centerOn(followId)
         followId = null
+      } else {
+        placeLabelsAway()
       }
       if (positions.size > 0) {
         void localDataService.saveGraphPositions(
