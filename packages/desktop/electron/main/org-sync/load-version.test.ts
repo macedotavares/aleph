@@ -24,7 +24,7 @@ import { listOrgFiles, readOrgTexts } from '../workspace-folder.js'
 // Version 8's digest moved with migration v24 (EA14b): a load builds the kept
 // graph, and an index version 8 loaded before builds the same at its first
 // settle, so it stands.
-const RECORDED = { version: 8, digest: '3e47cbb5062bed61' }
+const RECORDED = { version: 8, digest: 'c1a5eb0372a3a0de' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 

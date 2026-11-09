@@ -9,12 +9,14 @@
 // the rows, which a window opens in a few milliseconds at a million nodes.
 //
 // Migration v24's triggers log every block whose edges a write can change
-// into `graph_pending`, on every connection that writes, and every node whose
-// place was saved, so the log outlives a close and holds what an open's own
+// into `graph_pending`, on every connection that writes, every block whose
+// text changed in its words alone (its label), and every node whose place
+// was saved, so the log outlives a close and holds what an open's own
 // passes wrote. `settleGraph` applies it: whatever reads the graph settles
 // first, and so does each change set before it goes out (`../change-sets.ts`).
-// A logged block's edges are read again both ways (`edgesAt`), by the rule
-// `projectGraph` applies to every block at once, each by a lookup. A load
+// A logged block's edges are read again (`edgesFrom`, and `linksTo` when its
+// links in can have changed), by the rule `projectGraph` applies to every
+// block at once, each by a lookup. A load
 // rests the triggers and builds the graph after its rows (`buildGraph`), and
 // so does the first settle of an index made before v24. What each settle
 // changed waits, per connection, for the next change set (`takeGraphDelta`).
@@ -43,10 +45,8 @@ import type { Ctx } from './context.js'
 import { DATE_FIELD_SQL } from './date-values.js'
 import {
   blockNodeLabel,
-  calendarDayHeadings,
   dateValueDays,
   dayLabel,
-  daysByDate,
   extractInlineLinkTargets,
   isAnchor,
   isPureMentionBlock,
@@ -109,10 +109,14 @@ export function settleGraph(db: Database): void {
     }
     const keep = new Keep(db, outgoingOf(db))
     const blocks = logged.filter(([kind]) => kind === 'b').map(([, id]) => id)
+    // Whether each ended a link is read before any is read again: one
+    // settled first can link to another.
+    const ended = new Set(blocks.filter(id => keep.endedOne(id)))
     for (const id of blocks) keep.dates(id)
-    for (const id of blocks) keep.block(id)
+    const redated = new Set(blocks.filter(id => keep.day(id)))
+    for (const id of blocks) keep.block(id, ended.has(id), redated.has(id))
     for (const [kind, id] of logged) if (kind === 'p') keep.placed(id)
-    keep.finish(blocks)
+    keep.finish(blocks, logged.filter(([kind]) => kind === 'l').map(([, id]) => id))
   })()
 }
 
@@ -121,7 +125,7 @@ export function settleGraph(db: Database): void {
  * the first settle of an index made before the graph was kept.
  */
 export function buildGraph(db: Database): void {
-  for (const table of ['graph_nodes', 'graph_edges', 'graph_free', 'graph_chunks', 'graph_tags', 'graph_dates', 'graph_pending']) {
+  for (const table of ['graph_nodes', 'graph_edges', 'graph_free', 'graph_chunks', 'graph_tags', 'graph_dates', 'graph_days', 'graph_pending']) {
     db.prepare(`DELETE FROM ${table}`).run()
   }
   const graph = projectGraph(db)
@@ -146,6 +150,12 @@ export function buildGraph(db: Database): void {
     .raw()
     .all() as Array<[string, string]>) {
     for (const iso of dateValueDays(value)) addDate.run(iso, owner)
+  }
+
+  const addDay = db.prepare('INSERT OR IGNORE INTO graph_days (day, id) VALUES (?, ?)')
+  for (const [id, heading] of graph.days) {
+    const iso = dayIso(heading)
+    if (iso !== null) addDay.run(iso, id)
   }
 
   const tags = new Map<string, number>()
@@ -234,7 +244,6 @@ interface Facts {
 /** One settle's work: the blocks logged read again, the slots changed written to their chunks. */
 class Keep {
   private readonly facts = new Map<string, Facts | null>()
-  private calendar: { byDate: Map<string, string[]>; dateOf: Map<string, string> } | null = null
   /** Node slots whose edges changed, or that were made: kept or let go at the end. */
   private readonly touched = new Set<number>()
   /** Edge slots written. */
@@ -274,19 +283,6 @@ class Keep {
     return f.kind === CODE_KIND || f.tags.length > 0 || !isPureMentionBlock(f.content)
   }
 
-  private days(): { byDate: Map<string, string[]>; dateOf: Map<string, string> } {
-    if (this.calendar === null) {
-      const headings = calendarDayHeadings(this.db)
-      const dateOf = new Map<string, string>()
-      for (const [id, heading] of headings) {
-        const iso = dayIso(heading)
-        if (iso !== null) dateOf.set(id, iso)
-      }
-      this.calendar = { byDate: daysByDate(headings), dateOf }
-    }
-    return this.calendar
-  }
-
   /** Whether `id` sits where a calendar day does: under a month, under a year, under the Calendar. */
   private placedAsDay(id: string): boolean {
     return (
@@ -312,56 +308,80 @@ class Keep {
     for (const value of values) for (const iso of dateValueDays(value)) add.run(iso, owner)
   }
 
+  /** The date a block names as a calendar day, read again: whether it changed. */
+  day(id: string): boolean {
+    const was = statement(this.db, 'SELECT day FROM graph_days WHERE id = ?', { pluck: true }).get(id) as string | undefined
+    const f = this.factsOf(id)
+    const iso = f === null ? null : dayIso(f.content)
+    const now = iso !== null && this.placedAsDay(id) ? iso : undefined
+    if (was === now) return false
+    statement(this.db, 'DELETE FROM graph_days WHERE id = ?').run(id)
+    if (now !== undefined) statement(this.db, 'INSERT INTO graph_days (day, id) VALUES (?, ?)').run(now, id)
+    return true
+  }
+
+  private ids(sql: string, ...params: unknown[]): string[] {
+    return statement(this.db, sql, { pluck: true }).all(...params) as string[]
+  }
+
   /**
-   * The edges at a block, both ways, by the graph's rule: its tags, then
-   * each link it ends whose other end can end one too, from its fields'
-   * nodes and Date values, its text's links and its reference placements,
-   * and theirs that reach it.
+   * The edges from a block, by the graph's rule: its tags, then each link
+   * from its fields' nodes, its Date values' days, its text's links and its
+   * reference placements to a block that can end one too.
    */
-  private edgesAt(x: string): Array<[source: string, target: string, kind: number]> {
+  private edgesFrom(x: string): Array<[source: string, target: string, kind: number]> {
     const fx = this.factsOf(x)
     if (fx === null || fx.trashed || isAnchor(x)) return []
     const out: Array<[string, string, number]> = fx.tags.map(tag => [x, tagNodeId(tag), GRAPH_EDGE_SUPERTAG])
     if (!this.ends(x)) return out
     const seen = new Set<string>()
-    const link = (source: string, target: string) => {
-      const other = source === x ? target : source
-      if (other === x || seen.has(`${source}\u0000${target}`) || !this.ends(other)) return
-      seen.add(`${source}\u0000${target}`)
-      out.push([source, target, GRAPH_EDGE_LINK])
+    const link = (target: string) => {
+      if (target === x || seen.has(target) || !this.ends(target)) return
+      seen.add(target)
+      out.push([x, target, GRAPH_EDGE_LINK])
     }
-    const ids = (sql: string, ...params: unknown[]): string[] => statement(this.db, sql, { pluck: true }).all(...params) as string[]
-
-    // From it: its fields' nodes, its Date values' days, its text's links, its reference placements.
-    for (const t of ids(
+    for (const t of this.ids(
       `SELECT bpv.ref_block_id FROM block_properties bp JOIN block_property_values bpv ON bpv.property_id = bp.id
         WHERE bp.block_id = ? AND bpv.ref_block_id IS NOT NULL`,
       x,
     )) {
-      link(x, t)
+      link(t)
     }
-    const dates = ids('SELECT day FROM graph_dates WHERE owner = ?', x)
-    for (const iso of dates) for (const day of this.days().byDate.get(iso) ?? []) link(x, day)
-    if (fx.kind !== CODE_KIND) for (const t of extractInlineLinkTargets(fx.content)) link(x, t)
-    for (const t of ids('SELECT block_id FROM placements WHERE parent_id = ? AND is_reference = 1', x)) link(x, t)
+    for (const t of this.ids('SELECT y.id FROM graph_dates o JOIN graph_days y ON y.day = o.day WHERE o.owner = ?', x)) link(t)
+    if (fx.kind !== CODE_KIND) for (const t of extractInlineLinkTargets(fx.content)) link(t)
+    for (const t of this.ids('SELECT block_id FROM placements WHERE parent_id = ? AND is_reference = 1', x)) link(t)
+    return out
+  }
 
-    // To it: the fields naming it, the Date values falling on it, the texts linking to it, its reference placements.
-    for (const s of ids(
+  /**
+   * The links to a block that can end one, by the graph's rule: from the
+   * fields naming it, the Date values falling on it, the texts linking to it
+   * and its reference placements, each from a block that can end one too.
+   */
+  private linksTo(x: string): Array<[source: string, target: string, kind: number]> {
+    if (!this.ends(x)) return []
+    const out: Array<[string, string, number]> = []
+    const seen = new Set<string>()
+    const link = (source: string) => {
+      if (source === x || seen.has(source) || !this.ends(source)) return
+      seen.add(source)
+      out.push([source, x, GRAPH_EDGE_LINK])
+    }
+    for (const s of this.ids(
       'SELECT bp.block_id FROM block_property_values bpv JOIN block_properties bp ON bp.id = bpv.property_id WHERE bpv.ref_block_id = ?',
       x,
     )) {
-      link(s, x)
+      link(s)
     }
-    const iso = this.days().dateOf.get(x)
-    if (iso !== undefined) for (const s of ids('SELECT owner FROM graph_dates WHERE day = ?', iso)) link(s, x)
+    for (const s of this.ids('SELECT o.owner FROM graph_days y JOIN graph_dates o ON o.day = y.day WHERE y.id = ?', x)) link(s)
     const linking = statement(
       this.db,
       `SELECT b.id, b.content FROM block_links l JOIN blocks b ON b.id = l.source_id
         WHERE l.target = ? AND l.kind = 'id' AND l.source_kind = 'block' AND IFNULL(b.kind, '') != ?`,
       { raw: true },
     ).all(x, CODE_KIND) as Array<[string, string]>
-    for (const [s, content] of linking) if (extractInlineLinkTargets(content).includes(x)) link(s, x)
-    for (const s of ids('SELECT parent_id FROM placements WHERE block_id = ? AND is_reference = 1 AND parent_id IS NOT NULL', x)) link(s, x)
+    for (const [s, content] of linking) if (extractInlineLinkTargets(content).includes(x)) link(s)
+    for (const s of this.ids('SELECT parent_id FROM placements WHERE block_id = ? AND is_reference = 1 AND parent_id IS NOT NULL', x)) link(s)
     return out
   }
 
@@ -411,27 +431,55 @@ class Keep {
     return slot
   }
 
-  /** A logged block's edges read again, both ways, and the kept ones changed to match. */
-  block(x: string): void {
-    const want = new Map<string, [string, string, number]>()
-    for (const edge of this.edgesAt(x)) want.set(`${edge[0]}\u0000${edge[1]}\u0000${edge[2]}`, edge)
+  /** Whether a block ends a link the graph keeps, either way. */
+  endedOne(x: string): boolean {
     const slot = this.slotOf(x)
+    return (
+      slot !== undefined &&
+      statement(
+        this.db,
+        `SELECT EXISTS (SELECT 1 FROM graph_edges WHERE source = @slot AND kind = ${GRAPH_EDGE_LINK})
+             OR EXISTS (SELECT 1 FROM graph_edges WHERE target = @slot AND kind = ${GRAPH_EDGE_LINK})`,
+        { pluck: true },
+      ).get({ slot }) === 1
+    )
+  }
+
+  /**
+   * A logged block's edges read again, and the kept ones changed to match.
+   * Its edges out are its own rows' and are read every time. Its links in
+   * are other blocks' rows, each logged when it changes, so they are read
+   * only when whether this one can end a link may have changed (it ended
+   * none before the settle, or can't now) or its date as a calendar day did:
+   * a word typed in a node thousands link to reads its own rows alone.
+   */
+  block(x: string, endedOne: boolean, redated: boolean): void {
+    const slot = this.slotOf(x)
+    const linksIn = !this.ends(x) || !endedOne || redated
+    const want = new Map<string, [string, string, number]>()
+    for (const edge of [...this.edgesFrom(x), ...(linksIn ? this.linksTo(x) : [])]) want.set(`${edge[0]}\u0000${edge[1]}\u0000${edge[2]}`, edge)
     if (slot !== undefined) {
       this.touched.add(slot)
       const held = statement(
         this.db,
         `SELECT e.slot, s.id, t.id, e.kind, e.source, e.target FROM graph_edges e
            JOIN graph_nodes s ON s.slot = e.source JOIN graph_nodes t ON t.slot = e.target
-          WHERE e.source = @slot
-         UNION ALL
-         SELECT e.slot, s.id, t.id, e.kind, e.source, e.target FROM graph_edges e
-           JOIN graph_nodes s ON s.slot = e.source JOIN graph_nodes t ON t.slot = e.target
-          WHERE e.target = @slot AND e.source != @slot`,
+          WHERE e.source = @slot`,
         { raw: true },
       ).all({ slot }) as Array<[number, string, string, number, number, number]>
+      if (linksIn) {
+        held.push(
+          ...(statement(
+            this.db,
+            `SELECT e.slot, s.id, t.id, e.kind, e.source, e.target FROM graph_edges e
+               JOIN graph_nodes s ON s.slot = e.source JOIN graph_nodes t ON t.slot = e.target
+              WHERE e.target = @slot AND e.kind = ${GRAPH_EDGE_LINK}`,
+            { raw: true },
+          ).all({ slot }) as Array<[number, string, string, number, number, number]>),
+        )
+      }
       for (const [edge, source, target, kind, s, t] of held) {
-        const key = `${source}\u0000${target}\u0000${kind}`
-        if (want.delete(key)) continue
+        if (want.delete(`${source}\u0000${target}\u0000${kind}`)) continue
         statement(this.db, 'DELETE FROM graph_edges WHERE slot = ?').run(edge)
         statement(this.db, 'INSERT INTO graph_free (part, slot) VALUES (?, ?)').run(EDGES, edge)
         this.edgesWritten.add(edge)
@@ -478,7 +526,11 @@ class Keep {
    * The nodes no edge ends at let go, the logged blocks' records read
    * again, and every slot written into its chunk.
    */
-  finish(logged: readonly string[]): void {
+  finish(logged: readonly string[], relabelled: readonly string[]): void {
+    for (const id of relabelled) {
+      const slot = this.slotOf(id)
+      if (slot !== undefined) this.out.labels.add(slot)
+    }
     for (const slot of this.touched) {
       const ended = statement(
         this.db,

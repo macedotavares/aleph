@@ -10,6 +10,7 @@
 import type { Database } from 'better-sqlite3'
 import { parseSolePlacementHeading } from '@aleph/org'
 import { registerSearchFunctions } from './search-words.js'
+import { registerGraphFunctions } from './graph-text.js'
 
 /** A link in a text: its kind, what it names, and whether the text is it, whole. */
 export type TextLink = [kind: 'id' | 'ref' | 'file', target: string, sole: 0 | 1]
@@ -123,6 +124,7 @@ export function fillLinks(db: Database): void {
 /** The functions the index's triggers call: on every connection that writes it. */
 export function registerIndexFunctions(db: Database): void {
   registerSearchFunctions(db)
+  registerGraphFunctions(db)
   db.function('aleph_links', { deterministic: true }, (text: unknown) =>
     JSON.stringify(textLinks(typeof text === 'string' ? text : null)),
   )

@@ -12,13 +12,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { GRAPH_EDGE_LINK, GRAPH_EDGE_SUPERTAG, GRAPH_EDGE_WORDS, GRAPH_NODE_BLOCK, GRAPH_NODE_DAY, GRAPH_NODE_TAG, GRAPH_NODE_WORDS } from '@aleph/shared'
-import { HOME, SCENARIOS, SOURCE, seeded, walkOps } from '../../../test-support/writer-workspace.js'
+import { HOME, SCENARIOS, SOURCE, WRITE, seeded, walkOps } from '../../../test-support/writer-workspace.js'
 import { ChangeSets } from '../change-sets.js'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { OrgWriter } from '../org-sync/org-writer.js'
 import { HeldGraph } from '../../../src/lib/held-graph.js'
-import { addPropertyValue, addTagProperty, createPropertyDefinition, getBlockProperties, removePropertyValue, updateBlock, updatePropertyDefinition } from './blocks.js'
+import { addPropertyValue, addTagProperty, createPropertyDefinition, getBlockProperties, getOrCreateDate, removePropertyValue, updateBlock, updatePropertyDefinition } from './blocks.js'
 import type { Ctx } from './context.js'
 import { clearGraphPositions, dayLabel, projectGraph, saveGraphPositions, tagNodeId } from './graph.js'
 import { buildGraph, getGraphMembership, graphNames, openGraph, settleGraph, takeGraphDelta } from './graph-kept.js'
@@ -203,6 +203,9 @@ describe('the kept graph', () => {
     // A Date field on every task, its values on days the walk makes.
     const WHEN = createPropertyDefinition(ctx, 'when', 'date', false).id
     addTagProperty(ctx, 'task', WHEN)
+    // The days the walk's values fall on, and one value on them from the start.
+    for (let day = 1; day <= 5; day++) getOrCreateDate(ctx, 2026, 10, day)
+    addPropertyValue(ctx, getBlockProperties(ctx, WRITE).find(p => p.propertyId === WHEN)!, '2026-10-02', null)
     const nodes = () => db.prepare('SELECT id FROM graph_nodes ORDER BY slot').pluck().all() as string[]
     const trashed = () => db.prepare('SELECT block_id FROM trash WHERE root_id IS NULL ORDER BY rowid').pluck().all() as string[]
     ops.push(

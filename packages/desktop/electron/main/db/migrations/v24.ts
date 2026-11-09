@@ -1,8 +1,10 @@
 // The Graph kept in the index (EA14b, docs/plans/ea14-the-graph-at-a-million.md,
 // §1): its nodes and edges by slot, with chunks of their records for the open,
-// and the date values by day that a day's edges are read from. Triggers log
+// and, for the edges a Date value makes, the values and the calendar's days by
+// date. Triggers log
 // each block whose edges a write can change into `graph_pending`, and each
-// node whose saved place changed, and `settleGraph`
+// node whose saved place changed, and each block whose text changed in its
+// words alone, for its label (`../graph-text.ts`), and `settleGraph`
 // (`../../services/graph-kept.ts`) brings the graph up to the log before
 // anything reads it. An index made before this one is built whole at its
 // first settle.
@@ -12,7 +14,10 @@ import type { Database } from 'better-sqlite3'
 /** A block for the graph's rule to read again. */
 const block = (id: string) => `INSERT OR IGNORE INTO graph_pending (kind, id) VALUES ('b', ${id});`
 
-/** The holder of a field's row, for a value's write. */
+/**
+ * The holder of a field's row, for a value's write: the node it names, or
+ * its text where the field is a Date, which a rename's labels leave alone.
+ */
 const holder = (row: string) => `INSERT OR IGNORE INTO graph_pending (kind, id) SELECT 'b', block_id FROM block_properties WHERE id = ${row}.property_id;`
 
 /** The parent of a reference placement: the edge from it is its own. */
@@ -58,12 +63,18 @@ export function v24(db: Database): void {
     CREATE TABLE graph_chunks (part INTEGER NOT NULL, chunk INTEGER NOT NULL, data BLOB NOT NULL, PRIMARY KEY (part, chunk)) WITHOUT ROWID;
     CREATE TABLE graph_dates (day TEXT NOT NULL, owner TEXT NOT NULL, PRIMARY KEY (day, owner)) WITHOUT ROWID;
     CREATE INDEX idx_graph_dates_owner ON graph_dates(owner);
+    CREATE TABLE graph_days (day TEXT NOT NULL, id TEXT NOT NULL, PRIMARY KEY (day, id)) WITHOUT ROWID;
+    CREATE INDEX idx_graph_days_id ON graph_days(id);
     CREATE TABLE graph_pending (kind TEXT NOT NULL, id TEXT NOT NULL, PRIMARY KEY (kind, id)) WITHOUT ROWID;
     INSERT INTO graph_pending (kind, id) VALUES ('all', '');
 
     CREATE TRIGGER graph_pending_block_insert AFTER INSERT ON blocks BEGIN ${block('NEW.id')} END;
     CREATE TRIGGER graph_pending_block_update AFTER UPDATE OF content, kind ON blocks
-      WHEN OLD.content IS NOT NEW.content OR OLD.kind IS NOT NEW.kind BEGIN ${block('NEW.id')} END;
+      WHEN OLD.content IS NOT NEW.content OR OLD.kind IS NOT NEW.kind BEGIN
+      INSERT OR IGNORE INTO graph_pending (kind, id) VALUES (
+        CASE WHEN OLD.kind IS NOT NEW.kind OR aleph_graph_text(OLD.content) IS NOT aleph_graph_text(NEW.content) THEN 'b' ELSE 'l' END,
+        NEW.id);
+    END;
     CREATE TRIGGER graph_pending_block_delete AFTER DELETE ON blocks BEGIN ${block('OLD.id')} END;
 
     CREATE TRIGGER graph_pending_tag_insert AFTER INSERT ON block_tags BEGIN ${block('NEW.block_id')} END;
@@ -90,7 +101,10 @@ export function v24(db: Database): void {
     CREATE TRIGGER graph_pending_value_insert AFTER INSERT ON block_property_values BEGIN ${holder('NEW')} END;
     CREATE TRIGGER graph_pending_value_delete AFTER DELETE ON block_property_values BEGIN ${holder('OLD')} END;
     CREATE TRIGGER graph_pending_value_update AFTER UPDATE OF property_id, value, ref_block_id ON block_property_values
-      WHEN OLD.property_id IS NOT NEW.property_id OR OLD.value IS NOT NEW.value OR OLD.ref_block_id IS NOT NEW.ref_block_id BEGIN
+      WHEN OLD.property_id IS NOT NEW.property_id OR OLD.ref_block_id IS NOT NEW.ref_block_id
+        OR (OLD.value IS NOT NEW.value AND EXISTS (
+          SELECT 1 FROM block_properties bp JOIN property_definitions d ON d.id = bp.property_id
+           WHERE bp.id = NEW.property_id AND d.type = 'date')) BEGIN
       ${holder('OLD')} ${holder('NEW')}
     END;
 
