@@ -8,6 +8,8 @@
 // trashed block's parents and the blocks it links to, a stand-in's target, a
 // tag's carriers when its fields change.
 
+import type { GraphDelta } from './graph.js'
+
 /**
  * What is read whole when it changes: the trash's list, the definitions, the
  * tags' settings, the clippings (a quote made, trashed, restored or turned
@@ -55,6 +57,11 @@ export interface ChangeSet {
    * rows' (EA9, docs/plans/ea9-semantic-index-by-change.md, §4).
    */
   related: string[]
+  /**
+   * What the writes changed of the kept graph (EA14b,
+   * docs/plans/ea14-the-graph-at-a-million.md, §1), when they changed it.
+   */
+  graph?: GraphDelta
   globals: ChangeSetGlobal[]
   /** The index was built again (a reload from the file): read everything. */
   all?: true

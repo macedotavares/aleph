@@ -545,12 +545,9 @@ describe('the folder’s copies at an open (V2), and the trash file (EA4)', () =
       // The org file holds the note: its entry goes, and the note stays.
       expect(trashOf(db)).toEqual([{ block_id: OTHER, trashed_at: MINUTE * 7 }])
       expect(contentOf(db, NOTE)).toBe('A note worth keeping')
-      // Positions wait for the graph's own prune.
-      expect(positionsOf(db)).toEqual([
-        { node_id: NOTE, x: 1, y: 2 },
-        { node_id: GONE, x: 3, y: 4 },
-        { node_id: 'tag:x', x: 5, y: 6 },
-      ])
+      // A place goes with its node when the index doesn't hold it: the
+      // load's graph trims them (EA14b).
+      expect(positionsOf(db)).toEqual([{ node_id: NOTE, x: 1, y: 2 }])
       // A width goes with its block when the index doesn't hold it.
       expect(widthsOf(db)).toEqual([
         { block_id: NOTE, path: 'assets/a.png', width: 300 },

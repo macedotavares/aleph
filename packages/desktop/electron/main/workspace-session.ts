@@ -31,6 +31,7 @@ import { snapshotsHere, type SnapshotBuilds } from './org-sync/snapshot-builds.j
 import { FilesCarry, renderFiles } from './org-sync/file-scope.js'
 import type { Ctx } from './services/context.js'
 import type { SemanticIndex } from './services/semantic-search.js'
+import { takeGraphDelta } from './services/graph-kept.js'
 import { asDevice, inWindow, notifyGraphChanged, sendEverything, sendMeaning, sendSearchResults, setChangeSource } from './ipc/graph-changed.js'
 import { ChangeSets } from './change-sets.js'
 import { WorkspaceDocument } from './document/document.js'
@@ -573,8 +574,15 @@ export function createWorkspaceSession(
     const keeping = (from: ChangeSets) => ({
       drain: () => {
         document?.changed()
-        const body = from.drain()
-        if (body === null) return body
+        let body = from.drain()
+        // What they changed of the kept graph goes with them, and alone
+        // when they changed nothing else: a node's place (EA14b).
+        const graph = current === null ? null : takeGraphDelta(current.ctx.db)
+        if (body === null) {
+          if (graph === null) return body
+          body = { blocks: [], lists: [], places: [], tags: [], tagNames: [], fields: [], refs: [], queries: [], results: [], related: [], globals: [] }
+        }
+        if (graph !== null) body.graph = graph
         // What a document reads goes to the semantic index, `renamed` with
         // it, which no window hears (EA9).
         semantic?.changed(body)

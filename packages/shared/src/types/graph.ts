@@ -40,3 +40,66 @@ export interface GraphPosition {
   x: number
   y: number
 }
+
+// The Graph kept in the index (EA14b, docs/plans/ea14-the-graph-at-a-million.md,
+// §1): each node a slot, each edge a slot, read in chunks of numbers.
+
+/** Slots a chunk holds, of nodes or of edges. */
+export const GRAPH_CHUNK = 16_384
+
+/**
+ * A node slot's record, four 32-bit words: its kind (`GRAPH_NODE_*`), the
+ * index of its tag in the graph's tags (a block's first tag, a tag node's
+ * own; -1 for none), and its saved place as two floats, NaN when it has none.
+ */
+export const GRAPH_NODE_WORDS = 4
+export const GRAPH_NODE_EMPTY = 0
+export const GRAPH_NODE_BLOCK = 1
+export const GRAPH_NODE_TAG = 2
+/** A calendar day: the card's Show days hides it with its edges. */
+export const GRAPH_NODE_DAY = 3
+
+/** An edge slot's record, three 32-bit words: its source's slot, its target's, and its kind (`GRAPH_EDGE_*`). */
+export const GRAPH_EDGE_WORDS = 3
+export const GRAPH_EDGE_EMPTY = 0
+export const GRAPH_EDGE_LINK = 1
+export const GRAPH_EDGE_SUPERTAG = 2
+
+/** The kept graph as a window opens it. */
+export interface GraphOpen {
+  /** The last change set the read holds: the window takes those after it. */
+  seq: number
+  /** One past the highest node slot, and edge slot, in use. */
+  nodeSlots: number
+  edgeSlots: number
+  /** The tags by index. */
+  tags: string[]
+  /** Chunks of `GRAPH_CHUNK` node records, in order, as `Int32Array` words (places as `Float32Array` on the same bytes). */
+  nodes: Uint8Array[]
+  /** Chunks of `GRAPH_CHUNK` edge records, in order, as `Int32Array` words. */
+  edges: Uint8Array[]
+}
+
+/**
+ * What a change set changed of the kept graph: each slot as it is now, so a
+ * window applies it however many it missed of the same slot.
+ */
+export interface GraphDelta {
+  /** Node slots, five numbers each: slot, kind, tag, x, y (NaN for no place). */
+  nodes: number[]
+  /** Edge slots, four numbers each: slot, source, target, kind. */
+  edges: number[]
+  /** Node slots whose label may read otherwise. */
+  labels: number[]
+  /** Tags new to the graph's tags, by index. */
+  tags: Array<[index: number, tag: string]>
+  /** The graph was built again: the window opens it whole. */
+  whole?: true
+}
+
+/** Node slots' ids and labels, as asked. */
+export interface GraphNames {
+  slots: number[]
+  ids: (string | null)[]
+  labels: (string | null)[]
+}

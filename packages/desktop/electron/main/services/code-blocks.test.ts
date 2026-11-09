@@ -14,7 +14,7 @@ import type { Ctx } from './context.js'
 import { addTag, createBlock, getBlock, updateBlock } from './blocks.js'
 import { resolveCanonicalTarget } from './canonical.js'
 import { setCodeHeader } from './code-blocks.js'
-import { getGraphData } from './graph.js'
+import { getGraphData } from './graph-kept.js'
 import { countBlockMentions, getBlockReferences, getChildren, getUnlinkedMentions } from './placements.js'
 import { setBlockKind } from './search.js'
 

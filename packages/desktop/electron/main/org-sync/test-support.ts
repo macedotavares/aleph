@@ -14,6 +14,7 @@ import { searchBlocks } from '../services/blocks.js'
 import { readCalendarBlocks } from '../services/calendar-blocks.js'
 import type { Ctx } from '../services/context.js'
 import { settleCounts } from '../services/kept-counts.js'
+import { settleGraph } from '../services/graph-kept.js'
 import { readTrashWindows } from '../services/trash-view.js'
 import { loadWorkspace } from './load.js'
 import { renderWorkspace, serializeWorkspace, type RenderedFolder } from './sync.js'
@@ -187,11 +188,29 @@ export function graphOf(db: Database) {
   const places = all<{ block_id: string; places: number; filed: number }>('SELECT block_id, places, filed FROM block_places ORDER BY 1')
     .filter(r => !ownDays.has(r.block_id))
     .map(r => `${r.block_id} ${r.places}${r.filed === 1 ? ' filed' : ''}`)
+  // The kept graph (EA14b), settled as a read settles it: its nodes and
+  // edges by id, whatever slots they hold, a Date value's block by its
+  // stamp, and the index's own days and their edges left out.
+  settleGraph(db)
+  const node = (id: string) => (stamps.has(id) ? 'a stamp' : id)
+  const graph = [
+    ...all<{ id: string; kind: number; tag: string | null }>(
+      'SELECT n.id, n.kind, t.tag FROM graph_nodes n LEFT JOIN graph_tags t ON t.idx = n.tag',
+    )
+      .filter(r => !ownDays.has(r.id))
+      .map(r => `node ${node(r.id)} ${r.kind} ${r.tag ?? ''}`),
+    ...all<{ s: string; t: string; kind: number }>(
+      'SELECT s.id AS s, t.id AS t, e.kind FROM graph_edges e JOIN graph_nodes s ON s.slot = e.source JOIN graph_nodes t ON t.slot = e.target',
+    )
+      .filter(r => !ownDays.has(r.s) && !ownDays.has(r.t))
+      .map(r => `edge ${node(r.s)} ${node(r.t)} ${r.kind}`),
+  ].sort()
   const ctx: Ctx = { db, requestOrgSync: () => {} }
   const found = (q: string) => searchBlocks(ctx, q).map(b => b.block.id).sort()
   return {
     carriers,
     places,
+    graph,
     file: files.text,
     trashFile: renderTrash(db, files.written).text,
     listed: readTrashWindows(ctx, [[0, Number.MAX_SAFE_INTEGER]])[0]!.rows.map(e => e.ids.join(' ')),

@@ -325,7 +325,7 @@ export function keepCalendarBlocks(db: Database, kept: readonly KeptCalendarBloc
 // --- days by date (docs/plans/datetime.md, DT1) -------------------------------
 
 /** The date a calendar day's heading names, `2026-10-08`, or null when it names none. */
-function dayIso(content: string): string | null {
+export function dayIso(content: string): string | null {
   const day = readDayHeading(content)
   return day === null ? null : calendarIso(day)
 }

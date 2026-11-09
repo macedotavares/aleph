@@ -25,6 +25,7 @@ import * as trailCandidates from '../services/trail-candidates.js'
 import * as trailKeep from '../services/trail-keep.js'
 import * as searchResultSources from '../services/search-result-sources.js'
 import * as graph from '../services/graph.js'
+import * as graphKept from '../services/graph-kept.js'
 import * as assetWidths from '../services/asset-widths.js'
 import * as trash from '../services/trash.js'
 import * as trashView from '../services/trash-view.js'
@@ -274,8 +275,8 @@ export const HANDLERS: Record<string, Handler> = {
   is_block_trashed: (c, x) => trash.isBlockTrashed(c, a(x, 'blockId')),
 
   // --- graph ----------------------------------------------------------------
-  get_graph_data: c => graph.getGraphData(c),
-  get_graph_membership: (c, x) => graph.getGraphMembership(c, a(x, 'ids')),
+  get_graph_data: c => graphKept.getGraphData(c),
+  get_graph_membership: (c, x) => graphKept.getGraphMembership(c, a(x, 'ids')),
   get_graph_positions: c => graph.getGraphPositions(c),
   save_graph_positions: (c, x) =>
     graph.saveGraphPositions(c, a<GraphPosition[]>(x, 'positions')),

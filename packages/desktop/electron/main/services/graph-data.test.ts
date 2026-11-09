@@ -13,7 +13,8 @@ import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { WorkspaceCopies } from '../workspace-files.js'
 import type { Ctx } from './context.js'
-import { getGraphData, getGraphMembership, saveGraphPositions } from './graph.js'
+import { saveGraphPositions } from './graph.js'
+import { getGraphData, getGraphMembership, settleGraph } from './graph-kept.js'
 import { trashBlock } from './trash.js'
 
 const STAMP = '[2026-09-28 Mon 09:00]'
@@ -93,7 +94,7 @@ describe('the graph', () => {
       save.run(ANA)
       save.run('tag:person')
       save.run(ROLE)
-      getGraphData(ctx)
+      settleGraph(ctx.db)
       const kept = ctx.db.prepare('SELECT node_id FROM graph_node_positions ORDER BY node_id').pluck().all()
       expect(kept).toEqual([ANA, ROLE, 'tag:person'].sort())
     })
@@ -113,7 +114,7 @@ describe('the graph', () => {
       copies.flushLayout()
       const copy = () => JSON.parse(readFileSync(join(dir, '.aleph', 'graph-positions.json'), 'utf8')) as unknown
       expect(copy()).toEqual({ [ANA]: [3, 5], [GONE]: [1, 2] })
-      getGraphData(ctx)
+      settleGraph(ctx.db)
       copies.flushLayout()
       expect(copy()).toEqual({ [ANA]: [3, 5] })
       copies.close()

@@ -47,6 +47,7 @@ import { settleTrashHeld } from '../services/trash-held.js'
 import { fillLinks, restLinkTriggers } from '../db/links.js'
 import { fillSearchWords } from '../db/search-words.js'
 import { fillCounts, restCountTriggers } from '../services/kept-counts.js'
+import { buildGraph, restGraphTriggers } from '../services/graph-kept.js'
 import { stripOrgLinks } from '../services/placements.js'
 import { applyLibraryView, readDrawerView, writeViewRow } from '../services/views.js'
 import { blockLabel } from '../services/code-blocks.js'
@@ -124,6 +125,7 @@ export function loadIntoSqlite(db: Database, content: string, opts: LoadOptions 
   const searchIndex = tableExists(db, 'search_fts_paused')
   const linksTable = tableExists(db, 'block_links')
   const countsTable = tableExists(db, 'count_changes')
+  const graphTable = tableExists(db, 'graph_pending')
   const run = db.transaction(() => {
     // The full-text indexes are filled once, after the load (V31, S5): their
     // triggers rest until then. Inside the transaction, so a failed load
@@ -136,6 +138,9 @@ export function loadIntoSqlite(db: Database, content: string, opts: LoadOptions 
     // The kept counts are made once the passes are done, their log's
     // triggers gone till then (EA8).
     const countTriggersBack = countsTable ? restCountTriggers(db) : null
+    // The kept graph is built once the passes are done, its log's triggers
+    // gone till then (EA14b).
+    const graphTriggersBack = graphTable ? restGraphTriggers(db) : null
 
     // The trash is the trash file's, seeded first, so every pass below sees
     // its blocks trashed. Oldest first: two that went in the same minute,
@@ -248,6 +253,10 @@ export function loadIntoSqlite(db: Database, content: string, opts: LoadOptions 
     if (countTriggersBack !== null) {
       fillCounts(db)
       countTriggersBack()
+    }
+    if (graphTriggersBack !== null) {
+      buildGraph(db)
+      graphTriggersBack()
     }
     if (searchIndex) db.prepare('DELETE FROM search_fts_paused').run()
   })

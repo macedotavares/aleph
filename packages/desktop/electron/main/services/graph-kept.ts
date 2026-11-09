@@ -1,0 +1,697 @@
+// The Graph kept in the index (EA14b, docs/plans/ea14-the-graph-at-a-million.md,
+// §1).
+//
+// The graph is its edges: a block is a node while it carries a tag (an edge
+// to its tag's node) or ends a link the graph keeps, and a tag is a node
+// while a block carries it, so a node is kept while an edge ends at it. Each
+// node and each edge holds a slot, a slot left given to the next one in, and
+// chunks of their records (`GRAPH_CHUNK`, `@aleph/shared`) are kept beside
+// the rows, which a window opens in a few milliseconds at a million nodes.
+//
+// Migration v24's triggers log every block whose edges a write can change
+// into `graph_pending`, on every connection that writes, and every node whose
+// place was saved, so the log outlives a close and holds what an open's own
+// passes wrote. `settleGraph` applies it: whatever reads the graph settles
+// first, and so does each change set before it goes out (`../change-sets.ts`).
+// A logged block's edges are read again both ways (`edgesAt`), by the rule
+// `projectGraph` applies to every block at once, each by a lookup. A load
+// rests the triggers and builds the graph after its rows (`buildGraph`), and
+// so does the first settle of an index made before v24. What each settle
+// changed waits, per connection, for the next change set (`takeGraphDelta`).
+// `graph-kept.test.ts` holds the kept graph to a whole projection after each
+// write of a walk, and a window's copy, kept by the change sets, to it.
+
+import type { Database } from 'better-sqlite3'
+import type { GraphData, GraphDelta, GraphEdge, GraphMembership, GraphNames, GraphNode, GraphOpen } from '@aleph/shared'
+import {
+  CODE_KIND,
+  DAYS_BLOCK_ID,
+  FIELDS_KIND,
+  GRAPH_CHUNK,
+  GRAPH_EDGE_LINK,
+  GRAPH_EDGE_SUPERTAG,
+  GRAPH_EDGE_WORDS,
+  GRAPH_NODE_BLOCK,
+  GRAPH_NODE_DAY,
+  GRAPH_NODE_TAG,
+  GRAPH_NODE_WORDS,
+  TAGS_BLOCK_ID,
+} from '@aleph/shared'
+import { statement } from '../db/statements.js'
+import { dayIso } from './calendar-blocks.js'
+import type { Ctx } from './context.js'
+import { DATE_FIELD_SQL } from './date-values.js'
+import {
+  blockNodeLabel,
+  calendarDayHeadings,
+  dateValueDays,
+  dayLabel,
+  daysByDate,
+  extractInlineLinkTargets,
+  isAnchor,
+  isPureMentionBlock,
+  projectGraph,
+  tagNodeId,
+  tagNodeLabel,
+} from './graph.js'
+
+/** The two kinds of slot, as `graph_free` and `graph_chunks` name them. */
+const NODES = 0
+const EDGES = 1
+
+const TAG_PREFIX = 'tag:'
+
+/** The slots each connection's settles changed, for its next change set. */
+interface Outgoing {
+  nodes: Set<number>
+  edges: Set<number>
+  labels: Set<number>
+  tags: Map<number, string>
+  whole: boolean
+}
+
+const outgoing = new WeakMap<Database, Outgoing>()
+
+function outgoingOf(db: Database): Outgoing {
+  let out = outgoing.get(db)
+  if (out === undefined) {
+    out = { nodes: new Set(), edges: new Set(), labels: new Set(), tags: new Map(), whole: false }
+    outgoing.set(db, out)
+  }
+  return out
+}
+
+/** The log's triggers taken off for a load; the function puts them back. */
+export function restGraphTriggers(db: Database): () => void {
+  const triggers = db
+    .prepare("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND name GLOB 'graph_pending_*'")
+    .all() as Array<{ name: string; sql: string }>
+  for (const t of triggers) db.exec(`DROP TRIGGER ${t.name}`)
+  return () => {
+    for (const t of triggers) db.exec(t.sql)
+  }
+}
+
+/**
+ * The graph brought up to the writes logged since it was last settled. A
+ * read-only connection reads it as the writing one last settled it, which it
+ * does before each change set goes out.
+ */
+export function settleGraph(db: Database): void {
+  if (db.readonly) return
+  if (statement(db, 'SELECT EXISTS (SELECT 1 FROM graph_pending)', { pluck: true }).get() !== 1) return
+  db.transaction(() => {
+    const logged = statement(db, 'SELECT kind, id FROM graph_pending', { raw: true }).all() as Array<[string, string]>
+    statement(db, 'DELETE FROM graph_pending').run()
+    if (logged.some(([kind]) => kind === 'all')) {
+      buildGraph(db)
+      return
+    }
+    const keep = new Keep(db, outgoingOf(db))
+    const blocks = logged.filter(([kind]) => kind === 'b').map(([, id]) => id)
+    for (const id of blocks) keep.dates(id)
+    for (const id of blocks) keep.block(id)
+    for (const [kind, id] of logged) if (kind === 'p') keep.placed(id)
+    keep.finish(blocks)
+  })()
+}
+
+/**
+ * The graph made again from the index, the log emptied: after a load, and at
+ * the first settle of an index made before the graph was kept.
+ */
+export function buildGraph(db: Database): void {
+  for (const table of ['graph_nodes', 'graph_edges', 'graph_free', 'graph_chunks', 'graph_tags', 'graph_dates', 'graph_pending']) {
+    db.prepare(`DELETE FROM ${table}`).run()
+  }
+  const graph = projectGraph(db)
+  // The saved places of nodes that are gone: a block no longer in the
+  // index, or a tag that no block carries and no tag block names. A live
+  // block merely off the graph keeps its place for when it comes back; a
+  // trashed one is still in the index, so an undo finds it where it was.
+  db.prepare(
+    `DELETE FROM graph_node_positions
+       WHERE node_id NOT IN (SELECT id FROM blocks)
+         AND node_id NOT IN (SELECT 'tag:' || tag FROM block_tags)
+         AND node_id NOT IN (SELECT 'tag:' || b.content FROM placements p JOIN blocks b ON b.id = p.block_id WHERE p.parent_id = ?)`,
+  ).run(TAGS_BLOCK_ID)
+  db.prepare("DELETE FROM graph_pending WHERE kind = 'p'").run()
+
+  const addDate = db.prepare('INSERT OR IGNORE INTO graph_dates (day, owner) VALUES (?, ?)')
+  for (const [owner, value] of db
+    .prepare(
+      `SELECT bp.block_id, bpv.value FROM block_property_values bpv JOIN block_properties bp ON bp.id = bpv.property_id
+        WHERE ${DATE_FIELD_SQL} AND bpv.value != ''`,
+    )
+    .raw()
+    .all() as Array<[string, string]>) {
+    for (const iso of dateValueDays(value)) addDate.run(iso, owner)
+  }
+
+  const tags = new Map<string, number>()
+  const tagIndex = (tag: string): number => {
+    let index = tags.get(tag)
+    if (index === undefined) {
+      index = tags.size
+      tags.set(tag, index)
+    }
+    return index
+  }
+  const dayNodes = new Set<string>()
+  for (const [id, heading] of graph.days) if (dayLabel(heading) !== null) dayNodes.add(id)
+
+  const slots = new Map<string, number>()
+  const nodes: Array<[id: string, kind: number, tag: number]> = []
+  for (const id of graph.blockNodeIds) {
+    const first = graph.blockFirstTag.get(id)
+    slots.set(id, nodes.length)
+    nodes.push([id, dayNodes.has(id) ? GRAPH_NODE_DAY : GRAPH_NODE_BLOCK, first === undefined ? -1 : tagIndex(first)])
+  }
+  for (const tag of graph.tagSet) {
+    const id = tagNodeId(tag)
+    slots.set(id, nodes.length)
+    nodes.push([id, GRAPH_NODE_TAG, tagIndex(tag)])
+  }
+  const edges: Array<[source: number, target: number, kind: number]> = []
+  for (const [a, b] of graph.linkEdges) edges.push([slots.get(a)!, slots.get(b)!, GRAPH_EDGE_LINK])
+  for (const [a, t] of graph.supertagEdges) edges.push([slots.get(a)!, slots.get(t)!, GRAPH_EDGE_SUPERTAG])
+
+  const addTag = db.prepare('INSERT INTO graph_tags (idx, tag) VALUES (?, ?)')
+  for (const [tag, index] of tags) addTag.run(index, tag)
+  const addNode = db.prepare('INSERT INTO graph_nodes (slot, id, kind, tag) VALUES (?, ?, ?, ?)')
+  nodes.forEach(([id, kind, tag], slot) => addNode.run(slot, id, kind, tag))
+  const addEdge = db.prepare('INSERT INTO graph_edges (slot, source, target, kind) VALUES (?, ?, ?, ?)')
+  edges.forEach(([source, target, kind], slot) => addEdge.run(slot, source, target, kind))
+
+  const places = new Map<string, [number, number]>()
+  for (const [id, x, y] of db.prepare('SELECT node_id, x, y FROM graph_node_positions').raw().all() as Array<[string, number, number]>) {
+    places.set(id, [x, y])
+  }
+  const writeChunk = db.prepare('INSERT OR REPLACE INTO graph_chunks (part, chunk, data) VALUES (?, ?, ?)')
+  for (let chunk = 0; chunk * GRAPH_CHUNK < nodes.length; chunk++) {
+    const bytes = new Uint8Array(GRAPH_CHUNK * GRAPH_NODE_WORDS * 4)
+    const words = new Int32Array(bytes.buffer)
+    const floats = new Float32Array(bytes.buffer)
+    const end = Math.min(nodes.length, (chunk + 1) * GRAPH_CHUNK)
+    for (let slot = chunk * GRAPH_CHUNK; slot < end; slot++) {
+      const [id, kind, tag] = nodes[slot]!
+      const at = (slot - chunk * GRAPH_CHUNK) * GRAPH_NODE_WORDS
+      const place = places.get(id)
+      words[at] = kind
+      words[at + 1] = tag
+      floats[at + 2] = place === undefined ? NaN : place[0]
+      floats[at + 3] = place === undefined ? NaN : place[1]
+    }
+    writeChunk.run(NODES, chunk, bytes)
+  }
+  for (let chunk = 0; chunk * GRAPH_CHUNK < edges.length; chunk++) {
+    const words = new Int32Array(GRAPH_CHUNK * GRAPH_EDGE_WORDS)
+    const end = Math.min(edges.length, (chunk + 1) * GRAPH_CHUNK)
+    for (let slot = chunk * GRAPH_CHUNK; slot < end; slot++) {
+      const at = (slot - chunk * GRAPH_CHUNK) * GRAPH_EDGE_WORDS
+      words.set(edges[slot]!, at)
+    }
+    writeChunk.run(EDGES, chunk, new Uint8Array(words.buffer))
+  }
+
+  const out = outgoingOf(db)
+  out.nodes.clear()
+  out.edges.clear()
+  out.labels.clear()
+  out.tags.clear()
+  out.whole = true
+}
+
+/** A block's own rows, as the graph's rule reads them; null for no block. */
+interface Facts {
+  content: string
+  kind: string | null
+  trashed: boolean
+  /** Its tags, the first-made first: the first decides its node's colour. */
+  tags: string[]
+}
+
+/** One settle's work: the blocks logged read again, the slots changed written to their chunks. */
+class Keep {
+  private readonly facts = new Map<string, Facts | null>()
+  private calendar: { byDate: Map<string, string[]>; dateOf: Map<string, string> } | null = null
+  /** Node slots whose edges changed, or that were made: kept or let go at the end. */
+  private readonly touched = new Set<number>()
+  /** Edge slots written. */
+  private readonly edgesWritten = new Set<number>()
+  /** Node slots whose record or place changed. */
+  private readonly nodesWritten = new Set<number>()
+
+  constructor(
+    private readonly db: Database,
+    private readonly out: Outgoing,
+  ) {}
+
+  private factsOf(id: string): Facts | null {
+    let f = this.facts.get(id)
+    if (f !== undefined) return f
+    const row = statement(
+      this.db,
+      'SELECT content, kind, EXISTS (SELECT 1 FROM trash WHERE block_id = b.id) AS trashed FROM blocks b WHERE id = ?',
+    ).get(id) as { content: string; kind: string | null; trashed: number } | undefined
+    f =
+      row === undefined
+        ? null
+        : {
+            content: row.content,
+            kind: row.kind,
+            trashed: row.trashed === 1,
+            tags: statement(this.db, 'SELECT tag FROM block_tags WHERE block_id = ? ORDER BY created_at, tag', { pluck: true }).all(id) as string[],
+          }
+    this.facts.set(id, f)
+    return f
+  }
+
+  /** Whether a block can end a link the graph keeps: no anchor, in no trash, no fields container, no mention pill of no tag. */
+  private ends(id: string): boolean {
+    const f = this.factsOf(id)
+    if (f === null || f.trashed || isAnchor(id) || f.kind === FIELDS_KIND) return false
+    return f.kind === CODE_KIND || f.tags.length > 0 || !isPureMentionBlock(f.content)
+  }
+
+  private days(): { byDate: Map<string, string[]>; dateOf: Map<string, string> } {
+    if (this.calendar === null) {
+      const headings = calendarDayHeadings(this.db)
+      const dateOf = new Map<string, string>()
+      for (const [id, heading] of headings) {
+        const iso = dayIso(heading)
+        if (iso !== null) dateOf.set(id, iso)
+      }
+      this.calendar = { byDate: daysByDate(headings), dateOf }
+    }
+    return this.calendar
+  }
+
+  /** Whether `id` sits where a calendar day does: under a month, under a year, under the Calendar. */
+  private placedAsDay(id: string): boolean {
+    return (
+      statement(
+        this.db,
+        `SELECT 1 FROM placements d JOIN placements m ON m.block_id = d.parent_id JOIN placements y ON y.block_id = m.parent_id
+          WHERE d.block_id = ? AND y.parent_id = ? LIMIT 1`,
+        { pluck: true },
+      ).get(id, DAYS_BLOCK_ID) !== undefined
+    )
+  }
+
+  /** A block's Date values, by the days they fall in, read again. */
+  dates(owner: string): void {
+    statement(this.db, 'DELETE FROM graph_dates WHERE owner = ?').run(owner)
+    const values = statement(
+      this.db,
+      `SELECT bpv.value FROM block_property_values bpv JOIN block_properties bp ON bp.id = bpv.property_id
+        WHERE ${DATE_FIELD_SQL} AND bpv.value != '' AND bp.block_id = ?`,
+      { pluck: true },
+    ).all(owner) as string[]
+    const add = statement(this.db, 'INSERT OR IGNORE INTO graph_dates (day, owner) VALUES (?, ?)')
+    for (const value of values) for (const iso of dateValueDays(value)) add.run(iso, owner)
+  }
+
+  /**
+   * The edges at a block, both ways, by the graph's rule: its tags, then
+   * each link it ends whose other end can end one too, from its fields'
+   * nodes and Date values, its text's links and its reference placements,
+   * and theirs that reach it.
+   */
+  private edgesAt(x: string): Array<[source: string, target: string, kind: number]> {
+    const fx = this.factsOf(x)
+    if (fx === null || fx.trashed || isAnchor(x)) return []
+    const out: Array<[string, string, number]> = fx.tags.map(tag => [x, tagNodeId(tag), GRAPH_EDGE_SUPERTAG])
+    if (!this.ends(x)) return out
+    const seen = new Set<string>()
+    const link = (source: string, target: string) => {
+      const other = source === x ? target : source
+      if (other === x || seen.has(`${source}\u0000${target}`) || !this.ends(other)) return
+      seen.add(`${source}\u0000${target}`)
+      out.push([source, target, GRAPH_EDGE_LINK])
+    }
+    const ids = (sql: string, ...params: unknown[]): string[] => statement(this.db, sql, { pluck: true }).all(...params) as string[]
+
+    // From it: its fields' nodes, its Date values' days, its text's links, its reference placements.
+    for (const t of ids(
+      `SELECT bpv.ref_block_id FROM block_properties bp JOIN block_property_values bpv ON bpv.property_id = bp.id
+        WHERE bp.block_id = ? AND bpv.ref_block_id IS NOT NULL`,
+      x,
+    )) {
+      link(x, t)
+    }
+    const dates = ids('SELECT day FROM graph_dates WHERE owner = ?', x)
+    for (const iso of dates) for (const day of this.days().byDate.get(iso) ?? []) link(x, day)
+    if (fx.kind !== CODE_KIND) for (const t of extractInlineLinkTargets(fx.content)) link(x, t)
+    for (const t of ids('SELECT block_id FROM placements WHERE parent_id = ? AND is_reference = 1', x)) link(x, t)
+
+    // To it: the fields naming it, the Date values falling on it, the texts linking to it, its reference placements.
+    for (const s of ids(
+      'SELECT bp.block_id FROM block_property_values bpv JOIN block_properties bp ON bp.id = bpv.property_id WHERE bpv.ref_block_id = ?',
+      x,
+    )) {
+      link(s, x)
+    }
+    const iso = this.days().dateOf.get(x)
+    if (iso !== undefined) for (const s of ids('SELECT owner FROM graph_dates WHERE day = ?', iso)) link(s, x)
+    const linking = statement(
+      this.db,
+      `SELECT b.id, b.content FROM block_links l JOIN blocks b ON b.id = l.source_id
+        WHERE l.target = ? AND l.kind = 'id' AND l.source_kind = 'block' AND IFNULL(b.kind, '') != ?`,
+      { raw: true },
+    ).all(x, CODE_KIND) as Array<[string, string]>
+    for (const [s, content] of linking) if (extractInlineLinkTargets(content).includes(x)) link(s, x)
+    for (const s of ids('SELECT parent_id FROM placements WHERE block_id = ? AND is_reference = 1 AND parent_id IS NOT NULL', x)) link(s, x)
+    return out
+  }
+
+  private slotOf(id: string): number | undefined {
+    return statement(this.db, 'SELECT slot FROM graph_nodes WHERE id = ?', { pluck: true }).get(id) as number | undefined
+  }
+
+  private freeSlot(part: number, table: 'graph_nodes' | 'graph_edges'): number {
+    const free = statement(this.db, 'SELECT slot FROM graph_free WHERE part = ? ORDER BY slot LIMIT 1', { pluck: true }).get(part) as
+      | number
+      | undefined
+    if (free !== undefined) {
+      statement(this.db, 'DELETE FROM graph_free WHERE part = ? AND slot = ?').run(part, free)
+      return free
+    }
+    return statement(this.db, `SELECT COALESCE(MAX(slot), -1) + 1 FROM ${table}`, { pluck: true }).get() as number
+  }
+
+  private tagIndex(tag: string): number {
+    const index = statement(this.db, 'SELECT idx FROM graph_tags WHERE tag = ?', { pluck: true }).get(tag) as number | undefined
+    if (index !== undefined) return index
+    const next = statement(this.db, 'SELECT COALESCE(MAX(idx), -1) + 1 FROM graph_tags', { pluck: true }).get() as number
+    statement(this.db, 'INSERT INTO graph_tags (idx, tag) VALUES (?, ?)').run(next, tag)
+    this.out.tags.set(next, tag)
+    return next
+  }
+
+  /** A node's kind and tag, as its block or its tag reads now. */
+  private recordOf(id: string): [kind: number, tag: number] {
+    if (id.startsWith(TAG_PREFIX)) return [GRAPH_NODE_TAG, this.tagIndex(id.slice(TAG_PREFIX.length))]
+    const f = this.factsOf(id)
+    const first = f?.tags[0]
+    const day = f !== null && dayLabel(f.content) !== null && this.placedAsDay(id)
+    return [day ? GRAPH_NODE_DAY : GRAPH_NODE_BLOCK, first === undefined ? -1 : this.tagIndex(first)]
+  }
+
+  /** The node's slot, made when it has none. */
+  private nodeSlot(id: string): number {
+    const held = this.slotOf(id)
+    if (held !== undefined) return held
+    const slot = this.freeSlot(NODES, 'graph_nodes')
+    const [kind, tag] = this.recordOf(id)
+    statement(this.db, 'INSERT INTO graph_nodes (slot, id, kind, tag) VALUES (?, ?, ?, ?)').run(slot, id, kind, tag)
+    this.touched.add(slot)
+    this.nodesWritten.add(slot)
+    this.out.labels.add(slot)
+    return slot
+  }
+
+  /** A logged block's edges read again, both ways, and the kept ones changed to match. */
+  block(x: string): void {
+    const want = new Map<string, [string, string, number]>()
+    for (const edge of this.edgesAt(x)) want.set(`${edge[0]}\u0000${edge[1]}\u0000${edge[2]}`, edge)
+    const slot = this.slotOf(x)
+    if (slot !== undefined) {
+      this.touched.add(slot)
+      const held = statement(
+        this.db,
+        `SELECT e.slot, s.id, t.id, e.kind, e.source, e.target FROM graph_edges e
+           JOIN graph_nodes s ON s.slot = e.source JOIN graph_nodes t ON t.slot = e.target
+          WHERE e.source = @slot
+         UNION ALL
+         SELECT e.slot, s.id, t.id, e.kind, e.source, e.target FROM graph_edges e
+           JOIN graph_nodes s ON s.slot = e.source JOIN graph_nodes t ON t.slot = e.target
+          WHERE e.target = @slot AND e.source != @slot`,
+        { raw: true },
+      ).all({ slot }) as Array<[number, string, string, number, number, number]>
+      for (const [edge, source, target, kind, s, t] of held) {
+        const key = `${source}\u0000${target}\u0000${kind}`
+        if (want.delete(key)) continue
+        statement(this.db, 'DELETE FROM graph_edges WHERE slot = ?').run(edge)
+        statement(this.db, 'INSERT INTO graph_free (part, slot) VALUES (?, ?)').run(EDGES, edge)
+        this.edgesWritten.add(edge)
+        this.touched.add(s)
+        this.touched.add(t)
+      }
+    }
+    for (const [source, target, kind] of want.values()) {
+      const s = this.nodeSlot(source)
+      const t = this.nodeSlot(target)
+      const edge = this.freeSlot(EDGES, 'graph_edges')
+      statement(this.db, 'INSERT INTO graph_edges (slot, source, target, kind) VALUES (?, ?, ?, ?)').run(edge, s, t, kind)
+      this.edgesWritten.add(edge)
+    }
+    // A block gone from the index takes its place with it; one in the
+    // trash keeps it, so an undo finds it where it was.
+    if (this.factsOf(x) === null) statement(this.db, 'DELETE FROM graph_node_positions WHERE node_id = ?').run(x)
+  }
+
+  /**
+   * A node's place saved, moved or cleared: its record says so. A place
+   * saved for a block no longer in the index, or a tag no block carries and
+   * no tag block names, goes.
+   */
+  placed(id: string): void {
+    const slot = this.slotOf(id)
+    if (slot !== undefined) this.nodesWritten.add(slot)
+    else if (!this.named(id)) statement(this.db, 'DELETE FROM graph_node_positions WHERE node_id = ?').run(id)
+  }
+
+  /** Whether the index still holds what a node id names: a block, or a tag carried or named. */
+  private named(id: string): boolean {
+    if (!id.startsWith(TAG_PREFIX)) return this.factsOf(id) !== null
+    const tag = id.slice(TAG_PREFIX.length)
+    return (
+      statement(this.db, 'SELECT 1 FROM block_tags WHERE tag = ? LIMIT 1', { pluck: true }).get(tag) !== undefined ||
+      statement(this.db, 'SELECT 1 FROM placements p JOIN blocks b ON b.id = p.block_id WHERE p.parent_id = ? AND b.content = ? LIMIT 1', {
+        pluck: true,
+      }).get(TAGS_BLOCK_ID, tag) !== undefined
+    )
+  }
+
+  /**
+   * The nodes no edge ends at let go, the logged blocks' records read
+   * again, and every slot written into its chunk.
+   */
+  finish(logged: readonly string[]): void {
+    for (const slot of this.touched) {
+      const ended = statement(
+        this.db,
+        'SELECT EXISTS (SELECT 1 FROM graph_edges WHERE source = @slot) OR EXISTS (SELECT 1 FROM graph_edges WHERE target = @slot)',
+        { pluck: true },
+      ).get({ slot })
+      if (ended === 1) continue
+      const id = statement(this.db, 'SELECT id FROM graph_nodes WHERE slot = ?', { pluck: true }).get(slot) as string | undefined
+      if (id === undefined) continue
+      statement(this.db, 'DELETE FROM graph_nodes WHERE slot = ?').run(slot)
+      statement(this.db, 'INSERT INTO graph_free (part, slot) VALUES (?, ?)').run(NODES, slot)
+      this.nodesWritten.add(slot)
+      // A tag no block carries and no tag block names takes its place with it.
+      if (id.startsWith(TAG_PREFIX) && !this.named(id)) statement(this.db, 'DELETE FROM graph_node_positions WHERE node_id = ?').run(id)
+    }
+    for (const id of logged) {
+      const slot = this.slotOf(id)
+      if (slot === undefined) continue
+      this.out.labels.add(slot)
+      const [kind, tag] = this.recordOf(id)
+      const changed = statement(this.db, 'UPDATE graph_nodes SET kind = ?, tag = ? WHERE slot = ? AND (kind != ? OR tag != ?)').run(
+        kind,
+        tag,
+        slot,
+        kind,
+        tag,
+      ).changes
+      if (changed > 0) this.nodesWritten.add(slot)
+    }
+    writeChunks(this.db, NODES, this.nodesWritten)
+    writeChunks(this.db, EDGES, this.edgesWritten)
+    for (const slot of this.nodesWritten) this.out.nodes.add(slot)
+    for (const slot of this.edgesWritten) this.out.edges.add(slot)
+  }
+}
+
+/** A node slot's record as it stands: kind, tag, x, y; an empty slot's kind is 0. */
+function nodeRecord(db: Database, slot: number): [number, number, number, number] {
+  const row = statement(
+    db,
+    'SELECT n.kind, n.tag, p.x, p.y FROM graph_nodes n LEFT JOIN graph_node_positions p ON p.node_id = n.id WHERE n.slot = ?',
+    { raw: true },
+  ).get(slot) as [number, number, number | null, number | null] | undefined
+  if (row === undefined) return [0, -1, NaN, NaN]
+  return [row[0], row[1], row[2] ?? NaN, row[3] ?? NaN]
+}
+
+/** An edge slot's record as it stands: source, target, kind; an empty slot's kind is 0. */
+function edgeRecord(db: Database, slot: number): [number, number, number] {
+  const row = statement(db, 'SELECT source, target, kind FROM graph_edges WHERE slot = ?', { raw: true }).get(slot) as
+    | [number, number, number]
+    | undefined
+  return row ?? [0, 0, 0]
+}
+
+/** The slots written into their chunks, each chunk read, patched and written once. */
+function writeChunks(db: Database, part: number, slots: ReadonlySet<number>): void {
+  if (slots.size === 0) return
+  const words = part === NODES ? GRAPH_NODE_WORDS : GRAPH_EDGE_WORDS
+  const byChunk = new Map<number, number[]>()
+  for (const slot of slots) {
+    const chunk = Math.floor(slot / GRAPH_CHUNK)
+    const held = byChunk.get(chunk)
+    if (held === undefined) byChunk.set(chunk, [slot])
+    else held.push(slot)
+  }
+  for (const [chunk, inChunk] of byChunk) {
+    const bytes = new Uint8Array(GRAPH_CHUNK * words * 4)
+    const stored = statement(db, 'SELECT data FROM graph_chunks WHERE part = ? AND chunk = ?', { pluck: true }).get(part, chunk) as
+      | Buffer
+      | undefined
+    if (stored !== undefined) bytes.set(stored)
+    const ints = new Int32Array(bytes.buffer)
+    const floats = new Float32Array(bytes.buffer)
+    for (const slot of inChunk) {
+      const at = (slot - chunk * GRAPH_CHUNK) * words
+      if (part === NODES) {
+        const [kind, tag, x, y] = nodeRecord(db, slot)
+        ints[at] = kind
+        ints[at + 1] = tag
+        floats[at + 2] = x
+        floats[at + 3] = y
+      } else {
+        ints.set(edgeRecord(db, slot), at)
+      }
+    }
+    statement(db, 'INSERT OR REPLACE INTO graph_chunks (part, chunk, data) VALUES (?, ?, ?)').run(part, chunk, bytes)
+  }
+}
+
+/**
+ * What the settles since the last change set changed of the graph, each
+ * slot as it stands now; null when they changed nothing.
+ */
+export function takeGraphDelta(db: Database): GraphDelta | null {
+  const out = outgoing.get(db)
+  if (out === undefined) return null
+  outgoing.delete(db)
+  if (out.whole) return { nodes: [], edges: [], labels: [], tags: [], whole: true }
+  if (out.nodes.size === 0 && out.edges.size === 0 && out.labels.size === 0 && out.tags.size === 0) return null
+  const nodes: number[] = []
+  for (const slot of out.nodes) nodes.push(slot, ...nodeRecord(db, slot))
+  const edges: number[] = []
+  for (const slot of out.edges) edges.push(slot, ...edgeRecord(db, slot))
+  return { nodes, edges, labels: [...out.labels], tags: [...out.tags] }
+}
+
+/** The kept graph whole, as a window opens it: its chunks, read as they are stored. */
+export function openGraph(ctx: Ctx, seq: number): GraphOpen {
+  const db = ctx.db
+  settleGraph(db)
+  const chunks = (part: number): Uint8Array[] => {
+    const rows = statement(db, 'SELECT chunk, data FROM graph_chunks WHERE part = ? ORDER BY chunk', { raw: true }).all(part) as Array<
+      [number, Buffer]
+    >
+    // A copy of each, so a window is sent its bytes alone, never the buffer they sit in.
+    return rows.map(([, data]) => new Uint8Array(data))
+  }
+  return {
+    seq,
+    nodeSlots: statement(db, 'SELECT COALESCE(MAX(slot), -1) + 1 FROM graph_nodes', { pluck: true }).get() as number,
+    edgeSlots: statement(db, 'SELECT COALESCE(MAX(slot), -1) + 1 FROM graph_edges', { pluck: true }).get() as number,
+    tags: statement(db, 'SELECT tag FROM graph_tags ORDER BY idx', { pluck: true }).all() as string[],
+    nodes: chunks(NODES),
+    edges: chunks(EDGES),
+  }
+}
+
+/** The ids and labels of the node slots asked: null for a slot no node holds. */
+export function graphNames(ctx: Ctx, slots: readonly number[]): GraphNames {
+  const db = ctx.db
+  settleGraph(db)
+  const ids: (string | null)[] = []
+  const labels: (string | null)[] = []
+  const read = statement(
+    db,
+    'SELECT n.id, n.kind, b.content, b.kind FROM graph_nodes n LEFT JOIN blocks b ON b.id = n.id WHERE n.slot = ?',
+    { raw: true },
+  )
+  for (const slot of slots) {
+    const row = read.get(slot) as [string, number, string | null, string | null] | undefined
+    if (row === undefined) {
+      ids.push(null)
+      labels.push(null)
+      continue
+    }
+    const [id, kind, content, blockKind] = row
+    ids.push(id)
+    labels.push(kind === GRAPH_NODE_TAG ? tagNodeLabel(id.slice(TAG_PREFIX.length)) : blockNodeLabel(content ?? '', blockKind, kind === GRAPH_NODE_DAY))
+  }
+  return { slots: [...slots], ids, labels }
+}
+
+/**
+ * Which of `ids` the graph draws, and as which node: a block by its own
+ * node, a tag's block by its tag's node while some block carries the tag.
+ * Each is one lookup in the kept graph, so the row the caret settles in
+ * costs what it asks (the efficiency ledger's E16).
+ */
+export function getGraphMembership(ctx: Ctx, ids: readonly string[]): GraphMembership {
+  const db = ctx.db
+  settleGraph(db)
+  const nodeOf: Record<string, string | null> = {}
+  const drawn = statement(db, 'SELECT 1 FROM graph_nodes WHERE id = ?', { pluck: true })
+  for (const id of new Set(ids)) {
+    if (drawn.get(id) !== undefined) {
+      nodeOf[id] = id
+      continue
+    }
+    const tag = statement(
+      db,
+      `SELECT b.content FROM placements p JOIN blocks b ON b.id = p.block_id
+        WHERE p.parent_id = ? AND p.block_id = ? AND NOT EXISTS (SELECT 1 FROM trash WHERE block_id = b.id)`,
+      { pluck: true },
+    ).get(TAGS_BLOCK_ID, id) as string | undefined
+    nodeOf[id] = tag !== undefined && drawn.get(tagNodeId(tag)) !== undefined ? tagNodeId(tag) : null
+  }
+  return { nodeOf }
+}
+
+/**
+ * The kept graph as one list of nodes and edges, with every label and place.
+ * Until the window keeps its own copy by the change sets.
+ */
+export function getGraphData(ctx: Ctx): GraphData {
+  const db = ctx.db
+  settleGraph(db)
+  const rows = statement(
+    db,
+    `SELECT n.slot, n.id, n.kind, t.tag, b.content, b.kind, p.x, p.y FROM graph_nodes n
+       LEFT JOIN graph_tags t ON t.idx = n.tag LEFT JOIN blocks b ON b.id = n.id LEFT JOIN graph_node_positions p ON p.node_id = n.id`,
+    { raw: true },
+  ).all() as Array<[number, string, number, string | null, string | null, string | null, number | null, number | null]>
+  const idOf = new Map<number, string>()
+  for (const [slot, id] of rows) idOf.set(slot, id)
+  const degree = new Map<number, number>()
+  const edges: GraphEdge[] = []
+  for (const [source, target, kind] of statement(db, 'SELECT source, target, kind FROM graph_edges', { raw: true }).all() as Array<
+    [number, number, number]
+  >) {
+    degree.set(source, (degree.get(source) ?? 0) + 1)
+    degree.set(target, (degree.get(target) ?? 0) + 1)
+    edges.push({ source: idOf.get(source)!, target: idOf.get(target)!, kind: kind === GRAPH_EDGE_LINK ? 'link' : 'supertag' })
+  }
+  const nodes: GraphNode[] = rows.map(([slot, id, kind, tag, content, blockKind, x, y]) => ({
+    id,
+    kind: kind === GRAPH_NODE_TAG ? 'tag' : 'block',
+    label: kind === GRAPH_NODE_TAG ? tagNodeLabel(id.slice(TAG_PREFIX.length)) : blockNodeLabel(content ?? '', blockKind, kind === GRAPH_NODE_DAY),
+    tag,
+    ...(kind === GRAPH_NODE_DAY ? { day: true as const } : {}),
+    degree: degree.get(slot) ?? 0,
+    x,
+    y,
+  }))
+  return { nodes, edges }
+}
