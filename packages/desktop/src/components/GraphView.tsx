@@ -31,6 +31,7 @@ import {
   LABEL_REF_PX,
   labelFullZoom,
   labelOpacity,
+  labelReach,
   labelZooms,
   wrapLabel,
   type LabelSite,
@@ -564,6 +565,13 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       scene.r[i] = nodeRadius(n)
       scene.tag[i] = n.kind === 'tag' ? 1 : 0
     })
+    // The labels' order of importance: the most connected node first, as
+    // its radius says, then by index.
+    Array.from(simNodes.keys())
+      .sort((a, b) => scene.r[b]! - scene.r[a]! || a - b)
+      .forEach((i, at) => { scene.rank[i] = at })
+    let maxR = 0
+    for (let i = 0; i < simNodes.length; i++) maxR = Math.max(maxR, scene.r[i]!)
     simEdges.forEach((e, i) => {
       const sourceId = typeof e.source === 'string' ? e.source : (e.source as SimNode).id
       const targetId = typeof e.target === 'string' ? e.target : (e.target as SimNode).id
@@ -677,8 +685,13 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     }
 
     // Each label wraps onto at most two lines, and the placement below
-    // needs its widest line. Measured once, at LABEL_REF_PX: a label's width
-    // scales with its font size, and the font size is all the zoom changes.
+    // needs its widest line. Measured at LABEL_REF_PX, once a placement
+    // first needs it (EA14c: labels are placed for the nodes on screen): a
+    // label's width scales with its font size, and the font size is all the
+    // zoom changes.
+    const measured = new Uint8Array(simNodes.length)
+    let measureLabel: ((s: string) => number) | null = null
+    let measureTagLabel: ((s: string) => number) | null = null
     function measurer(bold: boolean): (s: string) => number {
       const font = `${bold ? paints.semibold : 'normal'} ${LABEL_REF_PX}px ${paints.family}`
       return s => {
@@ -686,18 +699,22 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
         return ctx.measureText(s).width
       }
     }
-    function measureLabels() {
-      const measureLabel = measurer(false)
-      const measureTagLabel = measurer(true)
-      for (let i = 0; i < simNodes.length; i++) {
-        const n = simNodes[i]!
-        const measure = n.kind === 'tag' ? measureTagLabel : measureLabel
-        const lines = wrapLabel(n.label, measure)
-        scene.lines[i] = lines
-        scene.width[i] = Math.max(...lines.map(measure))
-      }
+    function measureNode(i: number) {
+      if (measured[i] !== 0) return
+      measured[i] = 1
+      measureLabel ??= measurer(false)
+      measureTagLabel ??= measurer(true)
+      const measure = simNodes[i]!.kind === 'tag' ? measureTagLabel : measureLabel
+      const lines = wrapLabel(simNodes[i]!.label, measure)
+      scene.lines[i] = lines
+      scene.width[i] = Math.max(...lines.map(measure))
     }
-    measureLabels()
+    // Every label measured again as it is next needed: a face that loaded.
+    function forgetMeasures() {
+      measured.fill(0)
+      measureLabel = null
+      measureTagLabel = null
+    }
 
     // Drag wiring (TASKS.md, 2026-10-01). d3-drag runs on the canvas, and
     // takes hold of the node under the press (`subject`), carried at its
@@ -1126,56 +1143,131 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     canvas.addEventListener('pointerleave', onPointerLeave)
 
     // Where each label shows (lib/graph-labels.ts): the zoom from which it
-    // has room, per node in simNodes order, Infinity for a hidden node. The
-    // painter reads each label's opacity from it at the frame's zoom.
-    // Placed against the nodes' current positions and what the switches
-    // show; the most connected node's label comes first.
+    // has room, per node in simNodes order, Infinity for a hidden node and
+    // one outside the placed region. The painter reads each label's opacity
+    // from it at the frame's zoom. Placed for the nodes on screen and half a
+    // screen around them (EA14c, docs/plans/ea14-the-graph-at-a-million.md),
+    // each read against the sites within its reach, so a region's zooms are
+    // the ones a placement of every node finds; against the nodes' current
+    // positions and what the switches show, the most connected node's label
+    // first. A pan or a zoom out past the region places it again.
     let lastPlaced = 0
     // Each placement's number: one placed off the window's thread lands
     // only when no placement began after it asked.
     let placement = 0
     // Placements asked of the thread and not yet answered.
     let away = 0
-    function labelSites(): { visible: number[]; sites: LabelSite[] } {
-      const visible: number[] = []
-      for (let i = 0; i < simNodes.length; i++) {
-        if (scene.hidden[i] === 0) visible.push(i)
-      }
-      visible.sort((a, b) => scene.r[b]! - scene.r[a]! || a - b)
-      const sites: LabelSite[] = visible.map(i => ({
-        x: simNodes[i]!.x ?? 0,
-        y: simNodes[i]!.y ?? 0,
-        r: scene.r[i]! * tuningRef.current.nodeSize,
-        width: scene.width[i]!,
-        lines: scene.lines[i]!.length,
-      }))
-      return { visible, sites }
+    interface WorldBox {
+      x0: number
+      y0: number
+      x1: number
+      y1: number
     }
-    function landZooms(visible: readonly number[], zooms: Float64Array) {
+    interface Region {
+      /** Nodes by index, most important first, and their sites. */
+      nodes: number[]
+      sites: LabelSite[]
+      /** 1 for a node whose zoom is placed. */
+      targets: Uint8Array
+      box: WorldBox
+    }
+    // The world box whose nodes' zooms are placed; null when none are.
+    let placedBox: WorldBox | null = null
+    // A region of up to this many sites is placed at once as the camera
+    // reaches past the last; a larger one on the thread.
+    const SITES_AT_ONCE = 4_000
+    // Below the floor no label shows: from this factor short of it, the
+    // labels are placed ahead of the zoom that shows them.
+    const LABEL_LOOKAHEAD = 2
+    const reachNow = () => labelReach(tuningRef.current.fadeZoom, maxR * tuningRef.current.nodeSize)
+    function screenBox(): WorldBox {
+      const { w, h } = viewSize()
+      const { k, x, y } = camera
+      return { x0: -x / k, y0: -y / k, x1: (w - x) / k, y1: (h - y) / k }
+    }
+    const inBox = (b: WorldBox, x: number, y: number, mx = 0, my = 0) =>
+      x >= b.x0 - mx && x <= b.x1 + mx && y >= b.y0 - my && y <= b.y1 + my
+    // The nodes in `box`, placed against the sites within reach of it.
+    function labelRegion(box: WorldBox): Region {
+      const reach = reachNow()
+      const nodes: number[] = []
+      for (let i = 0; i < simNodes.length; i++) {
+        if (scene.hidden[i] !== 0) continue
+        if (inBox(box, simNodes[i]!.x ?? 0, simNodes[i]!.y ?? 0, reach.x, reach.y)) nodes.push(i)
+      }
+      nodes.sort((a, b) => scene.rank[a]! - scene.rank[b]!)
+      const targets = new Uint8Array(nodes.length)
+      const nodeSize = tuningRef.current.nodeSize
+      const sites = nodes.map((i, at): LabelSite => {
+        measureNode(i)
+        const x = simNodes[i]!.x ?? 0
+        const y = simNodes[i]!.y ?? 0
+        targets[at] = inBox(box, x, y) ? 1 : 0
+        return { x, y, r: scene.r[i]! * nodeSize, width: scene.width[i]!, lines: scene.lines[i]!.length }
+      })
+      return { nodes, sites, targets, box }
+    }
+    // The screen and half a screen around it.
+    function cameraRegion(): Region {
+      const s = screenBox()
+      const mx = (s.x1 - s.x0) / 2
+      const my = (s.y1 - s.y0) / 2
+      return labelRegion({ x0: s.x0 - mx, y0: s.y0 - my, x1: s.x1 + mx, y1: s.y1 + my })
+    }
+    const wantsPlacing = () => !scene.alwaysLabels && camera.k * LABEL_LOOKAHEAD >= scene.fadeZoom
+    // Whether every label that can reach the screen has its zoom placed.
+    function covered(): boolean {
+      if (placedBox === null) return false
+      const s = screenBox()
+      const reach = reachNow()
+      return inBox(placedBox, s.x0 - reach.x, s.y0 - reach.y) && inBox(placedBox, s.x1 + reach.x, s.y1 + reach.y)
+    }
+    function landZooms(region: Region, zooms: Float64Array) {
       scene.labelZoom.fill(Infinity)
-      visible.forEach((i, vi) => { scene.labelZoom[i] = zooms[vi]! })
+      region.nodes.forEach((i, at) => {
+        if (region.targets[at] !== 0) scene.labelZoom[i] = zooms[at]!
+      })
+      placedBox = region.box
       requestFrame()
     }
-    // At once, where a gesture asks for labels in its first frame: the
-    // graph's open, a switch, a slider.
-    function placeLabels() {
-      lastPlaced = performance.now()
-      placement++
-      const { visible, sites } = labelSites()
-      landZooms(visible, labelZooms(sites, tuningRef.current.fadeZoom))
-    }
-    // While the layout moves and at its end, off the window's thread: the
-    // frames go on meanwhile (lib/graph-label-worker.ts).
-    function placeLabelsAway() {
+    // A placement for the camera where it is: at once (`now`, where a
+    // gesture asks for labels in its first frame: the graph's open, a
+    // switch, a slider), off the window's thread (`away`, while the layout
+    // moves and at its end, so the frames go on meanwhile,
+    // lib/graph-label-worker.ts), or at once while the region is small
+    // (`camera`, a pan or a zoom out past the last region).
+    function place(how: 'now' | 'away' | 'camera') {
       lastPlaced = performance.now()
       const asked = ++placement
-      const { visible, sites } = labelSites()
+      if (!wantsPlacing()) {
+        scene.labelZoom.fill(Infinity)
+        placedBox = null
+        return
+      }
+      const region = cameraRegion()
+      const floor = tuningRef.current.fadeZoom
+      if (how === 'now' || (how === 'camera' && region.sites.length <= SITES_AT_ONCE)) {
+        landZooms(region, labelZooms(region.sites, floor, region.targets))
+        return
+      }
       away++
-      void labelZoomsAway(sites, tuningRef.current.fadeZoom).then(zooms => {
+      void labelZoomsAway(region.sites, floor, region.targets.slice()).then(zooms => {
         away--
         if (!alive || asked !== placement) return
-        landZooms(visible, zooms)
+        landZooms(region, zooms)
       })
+    }
+    const placeLabels = () => place('now')
+    const placeLabelsAway = () => place('away')
+    // One node's zoom, from the sites around it, wherever it stands: "Show
+    // in graph" zooms in until its label is in.
+    function zoomOfNode(i: number): number {
+      const x = simNodes[i]!.x ?? 0
+      const y = simNodes[i]!.y ?? 0
+      const region = labelRegion({ x0: x, y0: y, x1: x, y1: y })
+      const at = region.nodes.indexOf(i)
+      if (at === -1) return Infinity
+      return labelZooms(region.sites, tuningRef.current.fadeZoom, region.targets)[at]!
     }
     applySwitchesRef.current = () => {
       applyVisibility()
@@ -1221,6 +1313,15 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
         }
         if (followId !== null) centerOn(followId)
       }
+      if (lastPlaced !== 0 && away === 0 && wantsPlacing() && !covered()) place('camera')
+      // Every label shows: those that can reach the screen are measured.
+      if (scene.alwaysLabels) {
+        const s = screenBox()
+        const reach = reachNow()
+        for (let i = 0; i < simNodes.length; i++) {
+          if (scene.hidden[i] === 0 && inBox(s, scene.x[i]!, scene.y[i]!, reach.x, reach.y)) measureNode(i)
+        }
+      }
       const fading = advanceFades(now)
       const view = fitCanvas()
       layer.draw(camera, view, paints)
@@ -1242,7 +1343,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     if (document.fonts.status !== 'loaded') {
       void document.fonts.ready.then(() => {
         if (!alive) return
-        measureLabels()
+        forgetMeasures()
         placeLabels()
       })
     }
@@ -1451,9 +1552,9 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     function centerOn(id: string) {
       const target = simNodesById.get(id)
       if (!target) return
-      // Where the label is fully in: its own room, or the floor while the
-      // labels are still being placed.
-      const own = scene.labelZoom[indexOf.get(id)!] ?? Infinity
+      // Where the label is fully in: its own room, or the floor where it
+      // has none.
+      const own = zoomOfNode(indexOf.get(id)!)
       const floor = tuningRef.current.fadeZoom
       const kLabel = labelFullZoom(Number.isFinite(own) ? own : floor, floor)
       const k = Math.min(GRAPH_ZOOM_MAX, Math.max(GRAPH_ZOOM_MIN, zoomScale, kLabel))
@@ -1706,6 +1807,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     // The scene as drawn, for probes and specs.
     function snapshot(): GraphSnapshot {
       syncPositions()
+      for (let i = 0; i < simNodes.length; i++) measureNode(i)
       const { k, x: tx, y: ty } = camera
       const m = screenMeasures(k, scene.nodeSize)
       return {

@@ -23,15 +23,15 @@ function started(): Worker | null {
   return worker
 }
 
-/** `labelZooms(sites, floor)`, worked out off the window's thread where it can be. */
-export function labelZoomsAway(sites: readonly LabelSite[], floor: number): Promise<Float64Array> {
+/** `labelZooms(sites, floor, targets)`, worked out off the window's thread where it can be. */
+export function labelZoomsAway(sites: readonly LabelSite[], floor: number, targets: Uint8Array): Promise<Float64Array> {
   const thread = started()
-  if (thread === null) return Promise.resolve(labelZooms(sites, floor))
+  if (thread === null) return Promise.resolve(labelZooms(sites, floor, targets))
   const packed = new Float64Array(sites.length * 5)
   sites.forEach((s, i) => packed.set([s.x, s.y, s.r, s.width, s.lines], i * 5))
   const ask = ++seq
   return new Promise(resolve => {
     waiting.set(ask, resolve)
-    thread.postMessage({ seq: ask, sites: packed, floor }, [packed.buffer])
+    thread.postMessage({ seq: ask, sites: packed, floor, targets }, [packed.buffer, targets.buffer])
   })
 }

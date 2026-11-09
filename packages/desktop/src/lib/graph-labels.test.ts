@@ -5,6 +5,9 @@ import {
   LABEL_MIN_ZOOM,
   LABEL_MIN_PX,
   labelOpacity,
+  LABEL_MAX_LINES,
+  LABEL_MAX_WIDTH_PX,
+  labelReach,
   labelScreenPx,
   labelZooms,
   nodeScreenScale,
@@ -190,6 +193,109 @@ describe('labelZooms', () => {
         for (let i = 0; i < sites.length; i++) {
           expect(Math.max(fromFloor[i]!, floor)).toBeGreaterThanOrEqual(Math.max(whole[i]!, floor))
         }
+      }
+    }
+  })
+
+  // Random layouts, from every node close to every other to far apart.
+  function layouts(runs: number, count: number): LabelSite[][] {
+    let seed = 11
+    const random = () => {
+      seed = (seed * 16807) % 2147483647
+      return seed / 2147483647
+    }
+    const out: LabelSite[][] = []
+    for (let run = 0; run < runs; run++) {
+      const spread = 30 * Math.pow(1.5, run)
+      const sites: LabelSite[] = []
+      for (let i = 0; i < count; i++) {
+        sites.push(site(random() * spread, random() * spread, { r: 2 + random() * 10, width: 10 + random() * 140, lines: random() < 0.3 ? 2 : 1 }))
+      }
+      out.push(sites)
+    }
+    return out
+  }
+
+  it("reads each site's zoom as its most against each other site alone", () => {
+    for (const sites of layouts(12, 90)) {
+      for (const floor of [0.2, LABEL_MIN_ZOOM, 1.5]) {
+        const zooms = labelZooms(sites, floor)
+        for (let i = 0; i < sites.length; i++) {
+          let most = 0
+          for (let j = 0; j < sites.length; j++) {
+            if (j === i) continue
+            const pair = j < i ? [sites[j]!, sites[i]!] : [sites[i]!, sites[j]!]
+            most = Math.max(most, labelZooms(pair, floor)[j < i ? 1 : 0]!)
+          }
+          expect(zooms[i]).toBe(most)
+        }
+      }
+    }
+  })
+
+  it('never has a label clash with a site past the reach', () => {
+    // Read on screen, at zooms from the floor to the widest in: past the
+    // reach across or down, a's label meets neither b's node nor its label.
+    let seed = 5
+    const random = () => {
+      seed = (seed * 16807) % 2147483647
+      return seed / 2147483647
+    }
+    for (let run = 0; run < 400; run++) {
+      const floor = [0.2, LABEL_MIN_ZOOM, 1.5][run % 3]!
+      const a = site(0, 0, { r: 2 + random() * 10, width: 10 + random() * (LABEL_MAX_WIDTH_PX - 10), lines: random() < 0.5 ? 2 : 1 })
+      const rb = 2 + random() * 10
+      const reach = labelReach(floor, Math.max(a.r, rb))
+      const across = random() < 0.5
+      const b = site(
+        across ? (random() < 0.5 ? -1 : 1) * reach.x * (1.0001 + random()) : (random() - 0.5) * 4 * reach.x,
+        across ? (random() - 0.5) * 4 * reach.y : (random() < 0.5 ? -1 : 1) * reach.y * (1.0001 + random()),
+        { r: rb, width: 10 + random() * (LABEL_MAX_WIDTH_PX - 10), lines: random() < 0.5 ? 2 : 1 },
+      )
+      for (let k = floor; k <= GRAPH_ZOOM_MAX; k *= 1.02) {
+        const s = nodeScreenScale(k)
+        const px = labelScreenPx(k)
+        const box = (p: LabelSite) => {
+          const w = (p.width * px) / 12
+          const top = p.y * k + p.r * s + 0.25 * px
+          return { x0: p.x * k - w / 2 - 4, x1: p.x * k + w / 2 + 4, y0: top - 1, y1: top + p.lines * 1.2 * px + 1 }
+        }
+        const A = box(a)
+        const B = box(b)
+        const R = b.r * s
+        const node = { x0: b.x * k - R, x1: b.x * k + R, y0: b.y * k - R, y1: b.y * k + R }
+        for (const C of [B, node]) expect(A.x0 < C.x1 && C.x0 < A.x1 && A.y0 < C.y1 && C.y0 < A.y1).toBe(false)
+      }
+    }
+  })
+
+  it("reads a target's zoom from the sites within its reach, as from every site", () => {
+    // The Graph's region: the nodes on screen, and the sites around them.
+    let seed = 3
+    const random = () => {
+      seed = (seed * 16807) % 2147483647
+      return seed / 2147483647
+    }
+    for (const sites of layouts(14, 160)) {
+      const floor = LABEL_MIN_ZOOM
+      const whole = labelZooms(sites, floor)
+      const xs = sites.map(p => p.x)
+      const spread = Math.max(...xs) - Math.min(...xs)
+      const maxR = Math.max(...sites.map(p => p.r))
+      const reach = labelReach(floor, maxR, LABEL_MAX_WIDTH_PX, LABEL_MAX_LINES)
+      for (let trial = 0; trial < 5; trial++) {
+        const x0 = random() * spread
+        const y0 = random() * spread
+        const x1 = x0 + random() * spread * 0.5
+        const y1 = y0 + random() * spread * 0.5
+        const inBox = (p: LabelSite, mx: number, my: number) => p.x >= x0 - mx && p.x <= x1 + mx && p.y >= y0 - my && p.y <= y1 + my
+        const region = sites.map((p, i) => i).filter(i => inBox(sites[i]!, reach.x, reach.y))
+        const targets = new Uint8Array(region.length)
+        region.forEach((i, ri) => { targets[ri] = inBox(sites[i]!, 0, 0) ? 1 : 0 })
+        const zooms = labelZooms(region.map(i => sites[i]!), floor, targets)
+        region.forEach((i, ri) => {
+          expect(zooms[ri]).toBe(targets[ri] ? whole[i] : Infinity)
+        })
       }
     }
   })
