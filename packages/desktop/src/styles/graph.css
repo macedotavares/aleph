@@ -58,8 +58,11 @@
   opacity: 1;
 }
 
-/* The canvas (docs/plans/graph-canvas.md): the graph is drawn on it, a
-   frame at a time, by lib/graph-canvas.ts. Its colours are the tokens,
+/* The canvases (docs/plans/graph-canvas.md; EA14c in
+   docs/plans/ea14-the-graph-at-a-million.md): the GPU draws the edges and
+   the nodes on the lower one (lib/graph-gl.ts), and the labels and what a
+   hover raises go on the one above (lib/graph-canvas.ts), which takes the
+   pointer, a frame at a time. Their colours are the tokens,
    resolved (lib/graph-paints.ts): a tinted block's disc is the tint mixed
    into the surface at `--graph-disc-mix` above, an edge stop the tint at
    26%, a tag's ring the full tint, and the rest the ink steps, so the
@@ -69,7 +72,16 @@
    element's letter-spacing into its text, and Chromium applied the body's
    twice, so labels measured 2% narrower than the detached canvas that
    measured them before, and wrapped elsewhere. */
+.graph-gl {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
 .graph-canvas {
+  position: relative;
   display: block;
   width: 100%;
   height: 100%;

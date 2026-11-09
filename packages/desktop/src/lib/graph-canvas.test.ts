@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { GradientCache, paintGraph, EDGE_VEIL, NODE_VEIL, type PaintTools } from './graph-canvas.js'
+import { paintOverlay, type PaintTools } from './graph-canvas.js'
+import { NODE_VEIL } from './graph-gl.js'
 import { LABEL_ASCENT_EM, LABEL_GAP_EM, nodeScreenScale } from './graph-labels.js'
 import { ColorChannels, type GraphPaints } from './graph-paints.js'
 import { createScene, type GraphScene } from './graph-scene.js'
@@ -59,7 +60,7 @@ const PAINTS: GraphPaints = {
 }
 
 function tools(): PaintTools {
-  return { paints: PAINTS, channels: new ColorChannels(), gradients: new GradientCache() }
+  return { paints: PAINTS, channels: new ColorChannels() }
 }
 
 const GREY = 'rgb(100, 100, 100)'
@@ -94,81 +95,35 @@ function scene(): GraphScene {
 }
 
 const ops = (r: Recorder, op: string) => r.calls.filter(c => c.op === op)
+const paint = (r: Recorder, s: GraphScene, camera = CAMERA) =>
+  paintOverlay(r as unknown as CanvasRenderingContext2D, s, camera, VIEW, tools())
 
-describe('paintGraph', () => {
-  it('batches solid edges of one paint into one path and draws a gradient edge alone', () => {
+describe('paintOverlay', () => {
+  it('leaves the edges and the nodes at rest to the GPU', () => {
     const r = new Recorder()
-    paintGraph(r as unknown as CanvasRenderingContext2D, scene(), CAMERA, VIEW, tools())
-    const strokes = ops(r, 'stroke')
-    // One path for the two grey edges, one for the dashed one (its own
-    // alpha), one for the gradient edge; no rings.
-    expect(strokes).toHaveLength(3)
-    expect(ops(r, 'createLinearGradient')).toHaveLength(1)
-    const grey = strokes.find(c => c.args[0] === GREY && c.args[2] === 1)!
-    expect(grey).toBeDefined()
-    // The grey path holds two segments.
-    const i = r.calls.indexOf(grey)
-    const path = r.calls.slice(r.calls.slice(0, i).map(c => c.op).lastIndexOf('beginPath'), i)
-    expect(path.filter(c => c.op === 'moveTo')).toHaveLength(2)
-    // The dashed edge is at its own opacity.
-    expect(strokes.some(c => c.args[0] === GREY && c.args[2] === 0.8)).toBe(true)
+    paint(r, scene())
+    expect(ops(r, 'stroke')).toHaveLength(0)
+    expect(ops(r, 'fill')).toHaveLength(0)
+    expect(ops(r, 'arc')).toHaveLength(0)
   })
 
-  it('leaves an edge off screen out of the paths', () => {
-    // The camera on node 3: edges 0-1, 1-2 and the gradient 0-2 are wholly
-    // off screen; 2-3 reaches in from off screen and draws.
+  it('draws no veil at rest, and the node veil at its weight under a dim, over the labels', () => {
     const r = new Recorder()
-    paintGraph(r as unknown as CanvasRenderingContext2D, scene(), { k: 1, x: -4800, y: -4800 }, VIEW, tools())
-    expect(ops(r, 'lineTo')).toHaveLength(1)
-    expect(ops(r, 'createLinearGradient')).toHaveLength(0)
-  })
-
-  it('keeps a gradient between frames and remakes it when told', () => {
-    const t = tools()
-    const r = new Recorder()
-    paintGraph(r as unknown as CanvasRenderingContext2D, scene(), CAMERA, VIEW, t)
-    paintGraph(r as unknown as CanvasRenderingContext2D, scene(), CAMERA, VIEW, t)
-    expect(ops(r, 'createLinearGradient')).toHaveLength(1)
-    t.gradients.invalidate()
-    paintGraph(r as unknown as CanvasRenderingContext2D, scene(), CAMERA, VIEW, t)
-    expect(ops(r, 'createLinearGradient')).toHaveLength(2)
-  })
-
-  it('draws no veil at rest, and both at their weights under a dim', () => {
-    const r = new Recorder()
-    paintGraph(r as unknown as CanvasRenderingContext2D, scene(), CAMERA, VIEW, tools())
+    paint(r, scene())
     expect(ops(r, 'fillRect')).toHaveLength(0)
     const s = scene()
     s.dim = 0.5
     const r2 = new Recorder()
-    paintGraph(r2 as unknown as CanvasRenderingContext2D, s, CAMERA, VIEW, tools())
+    paint(r2, s)
     const veils = ops(r2, 'fillRect')
-    expect(veils).toHaveLength(2)
-    expect(veils[0]!.args[1]).toBeCloseTo(EDGE_VEIL * 0.5)
-    expect(veils[1]!.args[1]).toBeCloseTo(NODE_VEIL * 0.5)
-    // The edges go under the first veil, the nodes under the second.
-    const firstVeil = r2.calls.indexOf(veils[0]!)
-    const secondVeil = r2.calls.indexOf(veils[1]!)
-    expect(r2.calls.findIndex(c => c.op === 'stroke')).toBeLessThan(firstVeil)
-    expect(r2.calls.findIndex(c => c.op === 'fill')).toBeGreaterThan(firstVeil)
-    expect(r2.calls.findIndex(c => c.op === 'fill')).toBeLessThan(secondVeil)
-  })
-
-  it('batches discs by fill, and leaves a hidden node and one off screen out', () => {
-    const s = scene()
-    s.hidden[1] = 1
-    const r = new Recorder()
-    paintGraph(r as unknown as CanvasRenderingContext2D, s, CAMERA, VIEW, tools())
-    const fills = ops(r, 'fill')
-    // Nodes 0 and 2 differ in fill; node 1 is hidden and node 3 off screen.
-    expect(fills).toHaveLength(2)
-    expect(ops(r, 'arc')).toHaveLength(2)
-    expect(fills.map(c => c.args[0]).sort()).toEqual(['rgb(1, 1, 1)', 'rgb(2, 2, 2)'])
+    expect(veils).toHaveLength(1)
+    expect(veils[0]!.args[1]).toBeCloseTo(NODE_VEIL * 0.5)
+    expect(r2.calls.findIndex(c => c.op === 'fillText')).toBeLessThan(r2.calls.indexOf(veils[0]!))
   })
 
   it('writes a label with room, line by line, and none without', () => {
     const r = new Recorder()
-    paintGraph(r as unknown as CanvasRenderingContext2D, scene(), CAMERA, VIEW, tools())
+    paint(r, scene())
     const texts = ops(r, 'fillText')
     expect(texts.map(c => c.args[0])).toEqual(['Zero', 'One', 'more'])
     // Under the disc: the gap and the ascent, then a line apart.
@@ -182,43 +137,47 @@ describe('paintGraph', () => {
     expect(one.args[5]).toBe(`normal ${px}px sans-serif`)
   })
 
+  it('leaves the label of a hidden node and of one off screen out', () => {
+    const s = scene()
+    s.hidden[1] = 1
+    s.labelZoom[2] = 0
+    const r = new Recorder()
+    paint(r, s)
+    // Node 3 has room too, but stands far off screen.
+    expect(ops(r, 'fillText').map(c => c.args[0])).toEqual(['Zero', 'Two'])
+  })
+
   it('shows every label under "Always show labels"', () => {
     const s = scene()
     s.alwaysLabels = true
     const r = new Recorder()
-    paintGraph(r as unknown as CanvasRenderingContext2D, s, CAMERA, VIEW, tools())
+    paint(r, s)
     expect(ops(r, 'fillText').map(c => c.args[0])).toEqual(['Zero', 'One', 'more', 'Two'])
   })
 
-  it('dims what a search does not match, and marks a match with the accent', () => {
+  it("dims the labels a search does not match, and writes a match's in the accent, bold", () => {
     const s = scene()
     s.matches = new Set([1])
     const r = new Recorder()
-    paintGraph(r as unknown as CanvasRenderingContext2D, s, CAMERA, VIEW, tools())
-    for (const c of ops(r, 'stroke').slice(0, 3)) expect(c.args[2]).toBe(0.08)
-    const fills = ops(r, 'fill')
-    expect(fills.find(c => c.args[1] === 0.18)).toBeDefined()
-    expect(fills.find(c => c.args[1] === 1)).toBeDefined()
-    // The match's ring, in the accent, 3 body units wide.
-    const mark = ops(r, 'stroke').at(-1)!
-    expect(mark.args[0]).toBe(PAINTS.accent)
-    expect(mark.args[1]).toBeCloseTo(3 * S)
-    // Its label in the accent and bold.
-    const one = ops(r, 'fillText').find(c => c.args[0] === 'One')!
+    paint(r, s)
+    const texts = ops(r, 'fillText')
+    const zero = texts.find(c => c.args[0] === 'Zero')!
+    expect(zero.args[4]).toBeCloseTo(0.18)
+    const one = texts.find(c => c.args[0] === 'One')!
     expect(one.args[3]).toBe(PAINTS.accent)
+    expect(one.args[4]).toBe(1)
     expect(one.args[5]).toBe('600 11px sans-serif')
   })
 
-  it('draws what rose above the veils, in its fading colour', () => {
+  it('draws what rose above the veil, in its fading colour', () => {
     const s = scene()
     s.dim = 1
     s.raisedNodes.set(0, { lit: true, t: 0.5 })
     s.raisedEdges.set(0, { lit: true, t: 0.5 })
     const r = new Recorder()
-    paintGraph(r as unknown as CanvasRenderingContext2D, s, CAMERA, VIEW, tools())
-    const veils = ops(r, 'fillRect')
-    const lastVeil = r.calls.indexOf(veils[1]!)
-    const after = r.calls.slice(lastVeil)
+    paint(r, s)
+    const veil = ops(r, 'fillRect')[0]!
+    const after = r.calls.slice(r.calls.indexOf(veil))
     // The raised edge: halfway from grey to blue, and halfway to twice the
     // width (the edge width at zoom 1 is the body scale).
     const edge = after.find(c => c.op === 'stroke')!
@@ -231,19 +190,22 @@ describe('paintGraph', () => {
     const text = after.find(c => c.op === 'fillText')!
     expect(text.args[0]).toBe('Zero')
     expect(text.args[3]).toBe('rgba(55, 55, 55, 1)')
-    // And it was not drawn under the veil as well.
+    // And it was not written under the veil as well.
     expect(ops(r, 'fillText').filter(c => c.args[0] === 'Zero')).toHaveLength(1)
   })
 
-  it('thickens a hovered tag ring, and draws a tag as a ring', () => {
+  it('draws a raised tag as a ring, thicker under the pointer', () => {
     const s = scene()
     s.tag[2] = 1
     s.hoveredNode = 2
+    s.dim = 1
+    s.raisedNodes.set(2, { lit: true, t: 0 })
     const r = new Recorder()
-    paintGraph(r as unknown as CanvasRenderingContext2D, s, CAMERA, VIEW, tools())
-    const ring = ops(r, 'stroke').find(c => c.args[0] === 'rgb(2, 2, 2)')!
+    paint(r, s)
+    // At rest in the fade: its own colour, as the fade writes it.
+    const ring = ops(r, 'stroke').find(c => c.args[0] === 'rgba(2, 2, 2, 1)')!
     expect(ring).toBeDefined()
     expect(ring.args[1]).toBeCloseTo(3 * S)
-    expect(ops(r, 'fill').find(c => c.args[0] === 'rgb(2, 2, 2)')).toBeUndefined()
+    expect(ops(r, 'fill')).toHaveLength(0)
   })
 })

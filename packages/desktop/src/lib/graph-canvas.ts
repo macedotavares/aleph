@@ -1,14 +1,11 @@
-// Drawing the graph's scene on a canvas (docs/plans/graph-canvas.md).
-//
-// A frame paints in the order the SVG stacked its groups, so the picture is
-// the one the stylesheet drew: the edges, then the edge veil; the nodes and
-// their labels, then the node veil; then what the highlight raised, above
-// both veils, in its fading colours. Edges draw in world space, with the
-// camera as the context's transform and their widths in world units, as the
-// zoom stylesheet set them; nodes and labels draw in screen space, where a
-// label is set at its screen size. Discs of one fill, rings of one stroke
-// and solid edges of one paint each go down as one path, and what is off
-// screen is not drawn at all.
+// Drawing what is few above the GPU's layer (docs/plans/graph-canvas.md;
+// docs/plans/ea14-the-graph-at-a-million.md, EA14c): the labels of the nodes
+// the GPU drew, then the node veil, then what the highlight raised, above
+// both veils, in its fading colours. The edges, the edge veil and the nodes
+// below are graph-gl.ts's. Raised edges draw in world space, with the camera
+// as the context's transform and their widths in world units; nodes and
+// labels draw in screen space, where a label is set at its screen size. What
+// is off screen is not drawn at all.
 
 import {
   LABEL_ASCENT_EM,
@@ -16,82 +13,27 @@ import {
   LABEL_LINE_EM,
   labelOpacity,
 } from './graph-labels.js'
+import {
+  edgeAlpha,
+  FOCUS_WIDTH,
+  MATCH_WIDTH,
+  NODE_VEIL,
+  RING_HOVER_WIDTH,
+  RING_WIDTH,
+  SEARCH_NODE_ALPHA,
+} from './graph-gl.js'
 import { mixRgba, type ColorChannels, type GraphPaints } from './graph-paints.js'
 import { screenMeasures, type GraphCamera, type GraphScene, type GraphViewport } from './graph-scene.js'
-
-/**
- * A gradient edge's canvas gradient, kept between frames: made in world
- * space, it follows the camera for free, and only a tick or a colour
- * change (`invalidate`) remakes it.
- */
-export class GradientCache {
-  private grads: (CanvasGradient | null)[] = []
-  private dirty = true
-
-  invalidate(): void {
-    this.dirty = true
-  }
-
-  /** The gradient of edge `e`, made by `make` when none is kept. */
-  get(e: number, make: () => CanvasGradient): CanvasGradient {
-    if (this.dirty) {
-      this.grads = []
-      this.dirty = false
-    }
-    let g = this.grads[e]
-    if (!g) {
-      g = make()
-      this.grads[e] = g
-    }
-    return g
-  }
-}
 
 export interface PaintTools {
   paints: GraphPaints
   channels: ColorChannels
-  gradients: GradientCache
 }
 
 const TAU = Math.PI * 2
 const NO_DASH: number[] = []
 
-/** The dim a veil gives what is under it: the edge veil's and the node veil's. */
-export const EDGE_VEIL = 0.7
-export const NODE_VEIL = 0.5
-/** Under a search, what isn't a match. */
-const SEARCH_NODE_ALPHA = 0.18
-const SEARCH_EDGE_ALPHA = 0.08
-/** A tag edge's rest opacity. */
-const DASHED_ALPHA = 0.8
-/** A tag ring's width in body units, and under the pointer. */
-const RING_WIDTH = 2.5
-const RING_HOVER_WIDTH = 3
-/** The focus ring's and a match's, in body units. */
-const FOCUS_WIDTH = 4
-const MATCH_WIDTH = 3
-
-interface SolidBucket {
-  stroke: string
-  alpha: number
-  dashed: boolean
-  edges: number[]
-}
-
-interface DiscBucket {
-  fill: string
-  alpha: number
-  nodes: number[]
-}
-
-interface RingBucket {
-  stroke: string
-  width: number
-  alpha: number
-  nodes: number[]
-}
-
-export function paintGraph(
+export function paintOverlay(
   ctx: CanvasRenderingContext2D,
   scene: GraphScene,
   camera: GraphCamera,
@@ -100,7 +42,7 @@ export function paintGraph(
 ): void {
   const { k, x: tx, y: ty } = camera
   const { width: W, height: H, dpr } = view
-  const { paints, channels, gradients } = tools
+  const { paints, channels } = tools
   const m = screenMeasures(k, scene.nodeSize)
   const { s, px, labelScale } = m
   const unit = s / k
@@ -120,8 +62,6 @@ export function paintGraph(
   const wx1 = (W - tx) / k
   const wy1 = (H - ty) / k
 
-  const edgeAlpha = (e: number, lit: boolean): number =>
-    searching ? SEARCH_EDGE_ALPHA : !lit && scene.dashed[e] !== 0 ? DASHED_ALPHA : 1
   const edgeOnScreen = (e: number): boolean => {
     const a = scene.source[e]!
     const b = scene.target[e]!
@@ -149,68 +89,8 @@ export function paintGraph(
   const screenSpace = (): void => {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
   }
-  const veil = (alpha: number): void => {
-    ctx.fillStyle = paints.surface
-    ctx.globalAlpha = alpha
-    ctx.fillRect(0, 0, W, H)
-  }
 
-  // 1. The edges, batched by paint; a gradient edge on its own.
-  worldSpace()
-  ctx.lineWidth = lineWidth
-  const solid = new Map<string, SolidBucket>()
-  const gradient: number[] = []
-  for (let e = 0; e < scene.edgeCount; e++) {
-    if (scene.edgeHidden[e] !== 0 || scene.raisedEdges.has(e) || !edgeOnScreen(e)) continue
-    const stroke = scene.stroke[e]!
-    if (stroke === null) {
-      gradient.push(e)
-      continue
-    }
-    const alpha = edgeAlpha(e, false)
-    const dashed = scene.dashed[e] !== 0
-    const key = `${stroke}|${alpha}|${dashed ? 1 : 0}`
-    let bucket = solid.get(key)
-    if (!bucket) {
-      bucket = { stroke, alpha, dashed, edges: [] }
-      solid.set(key, bucket)
-    }
-    bucket.edges.push(e)
-  }
-  for (const bucket of solid.values()) {
-    ctx.strokeStyle = bucket.stroke
-    ctx.globalAlpha = bucket.alpha
-    ctx.setLineDash(bucket.dashed ? [dash, dash] : NO_DASH)
-    ctx.beginPath()
-    for (const e of bucket.edges) strokeEdge(e)
-    ctx.stroke()
-  }
-  for (const e of gradient) {
-    ctx.strokeStyle = gradients.get(e, () => {
-      const a = scene.source[e]!
-      const b = scene.target[e]!
-      const g = ctx.createLinearGradient(scene.x[a]!, scene.y[a]!, scene.x[b]!, scene.y[b]!)
-      g.addColorStop(0, scene.stopA[e]!)
-      g.addColorStop(1, scene.stopB[e]!)
-      return g
-    })
-    ctx.globalAlpha = edgeAlpha(e, false)
-    ctx.setLineDash(scene.dashed[e] !== 0 ? [dash, dash] : NO_DASH)
-    ctx.beginPath()
-    strokeEdge(e)
-    ctx.stroke()
-  }
-  ctx.setLineDash(NO_DASH)
-
-  // 2. The edge veil.
-  screenSpace()
-  if (scene.dim > 0) veil(EDGE_VEIL * scene.dim)
-
-  // 3. The nodes, discs by fill and rings by stroke, then the labels.
-  const discs = new Map<string, DiscBucket>()
-  const rings = new Map<string, RingBucket>()
-  const marks: number[] = []
-  const labels: number[] = []
+  // 1. The labels of the nodes below.
   const nodeAlpha = (i: number): number => (searching && !matches!.has(i) ? SEARCH_NODE_ALPHA : 1)
   const isMarked = (i: number): boolean => (searching && matches!.has(i)) || scene.focusedNode === i
   const markWidth = (i: number): number => (searching && matches!.has(i) ? MATCH_WIDTH : FOCUS_WIDTH) * s
@@ -221,67 +101,12 @@ export function paintGraph(
     const bottom = sy + sr + (labelAlpha > 0 ? (LABEL_GAP_EM + scene.lines[i]!.length * LABEL_LINE_EM) * px : 0)
     return !(sx + halfW < 0 || sx - halfW > W || sy - sr > H || bottom < 0)
   }
-  for (let i = 0; i < scene.count; i++) {
-    if (scene.hidden[i] !== 0 || scene.raisedNodes.has(i)) continue
-    const sx = scene.x[i]! * k + tx
-    const sy = scene.y[i]! * k + ty
-    const sr = scene.r[i]! * s
-    const labelAlpha = labelAlphaOf(i)
-    if (!onScreen(i, sx, sy, sr, labelAlpha)) continue
-    const alpha = nodeAlpha(i)
-    if (scene.tag[i] !== 0) {
-      const marked = isMarked(i)
-      const stroke = marked ? paints.accent : scene.fill[i]!
-      const width = marked ? markWidth(i) : (scene.hoveredNode === i ? RING_HOVER_WIDTH : RING_WIDTH) * s
-      const key = `${stroke}|${width}|${alpha}`
-      let bucket = rings.get(key)
-      if (!bucket) {
-        bucket = { stroke, width, alpha, nodes: [] }
-        rings.set(key, bucket)
-      }
-      bucket.nodes.push(i)
-    } else {
-      const fill = scene.fill[i]!
-      const key = `${fill}|${alpha}`
-      let bucket = discs.get(key)
-      if (!bucket) {
-        bucket = { fill, alpha, nodes: [] }
-        discs.set(key, bucket)
-      }
-      bucket.nodes.push(i)
-      if (isMarked(i)) marks.push(i)
-    }
-    if (labelAlpha > 0) labels.push(i)
-  }
   const circle = (i: number): void => {
     const sx = scene.x[i]! * k + tx
     const sy = scene.y[i]! * k + ty
     const sr = scene.r[i]! * s
     ctx.moveTo(sx + sr, sy)
     ctx.arc(sx, sy, sr, 0, TAU)
-  }
-  for (const bucket of discs.values()) {
-    ctx.fillStyle = bucket.fill
-    ctx.globalAlpha = bucket.alpha
-    ctx.beginPath()
-    for (const i of bucket.nodes) circle(i)
-    ctx.fill()
-  }
-  for (const bucket of rings.values()) {
-    ctx.strokeStyle = bucket.stroke
-    ctx.lineWidth = bucket.width
-    ctx.globalAlpha = bucket.alpha
-    ctx.beginPath()
-    for (const i of bucket.nodes) circle(i)
-    ctx.stroke()
-  }
-  for (const i of marks) {
-    ctx.strokeStyle = paints.accent
-    ctx.lineWidth = markWidth(i)
-    ctx.globalAlpha = nodeAlpha(i)
-    ctx.beginPath()
-    circle(i)
-    ctx.stroke()
   }
   const label = (i: number, color: string, alpha: number): void => {
     const bold = scene.tag[i] !== 0 || isMarked(i)
@@ -295,18 +120,27 @@ export function paintGraph(
       ctx.fillText(lines[li]!, sx, top + li * LABEL_LINE_EM * px)
     }
   }
-  if (labels.length > 0) {
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'alphabetic'
-    for (const i of labels) {
-      label(i, isMarked(i) ? paints.accent : paints.inkMuted, nodeAlpha(i) * labelAlphaOf(i))
-    }
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'alphabetic'
+  for (let i = 0; i < scene.count; i++) {
+    if (scene.hidden[i] !== 0 || scene.raisedNodes.has(i)) continue
+    const labelAlpha = labelAlphaOf(i)
+    if (labelAlpha <= 0) continue
+    const sx = scene.x[i]! * k + tx
+    const sy = scene.y[i]! * k + ty
+    const sr = scene.r[i]! * s
+    if (!onScreen(i, sx, sy, sr, labelAlpha)) continue
+    label(i, isMarked(i) ? paints.accent : paints.inkMuted, nodeAlpha(i) * labelAlpha)
   }
 
-  // 4. The node veil.
-  if (scene.dim > 0) veil(NODE_VEIL * scene.dim)
+  // 2. The node veil.
+  if (scene.dim > 0) {
+    ctx.fillStyle = paints.surface
+    ctx.globalAlpha = NODE_VEIL * scene.dim
+    ctx.fillRect(0, 0, W, H)
+  }
 
-  // 5. What rose: its edges, then its nodes and their labels, each in the
+  // 3. What rose: its edges, then its nodes and their labels, each in the
   // colour its fade has reached.
   if (scene.raisedEdges.size > 0) {
     worldSpace()
@@ -325,7 +159,7 @@ export function paintGraph(
         ctx.strokeStyle = g
       }
       ctx.lineWidth = lineWidth * (1 + t)
-      ctx.globalAlpha = edgeAlpha(e, state.lit)
+      ctx.globalAlpha = edgeAlpha(scene, e, state.lit)
       ctx.setLineDash(scene.dashed[e] !== 0 ? [dash, dash] : NO_DASH)
       ctx.beginPath()
       strokeEdge(e)

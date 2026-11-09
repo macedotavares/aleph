@@ -36,7 +36,8 @@ import {
   type LabelSite,
 } from '../lib/graph-labels.js'
 import { labelZoomsAway } from '../lib/graph-label-worker.js'
-import { GradientCache, paintGraph } from '../lib/graph-canvas.js'
+import { paintOverlay } from '../lib/graph-canvas.js'
+import { GraphLayer } from '../lib/graph-gl.js'
 import { nodeAt } from '../lib/graph-hit.js'
 import { ColorChannels, cubicBezier, resolveGraphPaints, type GraphPaints } from '../lib/graph-paints.js'
 import {
@@ -61,10 +62,12 @@ type SimNode = SimulationNodeDatum & GraphNode & {
 
 type SimEdge = SimulationLinkDatum<SimNode> & { kind: GraphEdge['kind'] }
 
-// The graph is drawn on one canvas (docs/plans/graph-canvas.md). The build
-// effect keeps the simulation, the drag, the zoom, the hover timing and the
-// click rules, and fills a scene (lib/graph-scene.ts) that `paintGraph`
-// (lib/graph-canvas.ts) draws through the camera, a frame at a time, only
+// The graph is drawn on two canvases (docs/plans/graph-canvas.md;
+// docs/plans/ea14-the-graph-at-a-million.md, EA14c). The build effect keeps
+// the simulation, the drag, the zoom, the hover timing and the click rules,
+// and fills a scene (lib/graph-scene.ts) that the GPU's layer
+// (lib/graph-gl.ts) and the canvas above it (`paintOverlay`,
+// lib/graph-canvas.ts) draw through the camera, a frame at a time, only
 // when something changed: a tick, a camera move, a hover, a fade, a switch.
 // The semantic zoom (lib/graph-labels.ts) stretches the space between nodes
 // while a node's size and its label's follow their own, slower curves, and
@@ -289,6 +292,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
   const { bump } = useDataVersion()
   const containerRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const glCanvasRef = useRef<HTMLCanvasElement>(null)
   const simRef = useRef<Simulation<SimNode, SimEdge> | null>(null)
   // Imperative hook the build effect populates so the panel can call
   // "Zoom to fit" without forcing the whole effect to re-run.
@@ -508,7 +512,8 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     }
     const host = containerRef.current
     const canvasEl = canvasRef.current
-    if (!host || !canvasEl) return
+    const glCanvas = glCanvasRef.current
+    if (!host || !canvasEl || !glCanvas) return
     const container: HTMLDivElement = host
     const canvas: HTMLCanvasElement = canvasEl
     const context = canvas.getContext('2d')
@@ -607,7 +612,17 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     let paints: GraphPaints = resolveGraphPaints(container, tagColorsRef.current.values())
     let ease = cubicBezier(paints.ease)
     const channels = new ColorChannels()
-    const gradients = new GradientCache()
+    const layer = new GraphLayer(glCanvas, scene, channels)
+    function onContextLost(e: Event) {
+      e.preventDefault()
+      layer.loseContext()
+    }
+    function onContextRestored() {
+      layer.restore()
+      requestFrame()
+    }
+    glCanvas.addEventListener('webglcontextlost', onContextLost)
+    glCanvas.addEventListener('webglcontextrestored', onContextRestored)
     function applyTints() {
       const tagColors = tagColorsRef.current
       const tintOf = new Array<string | null>(simNodes.length).fill(null)
@@ -646,7 +661,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
         scene.stopAHi[e] = ta ? ta.tint : paints.accent
         scene.stopBHi[e] = tb ? tb.tint : paints.accent
       }
-      gradients.invalidate()
+      layer.paintsChanged()
       requestFrame()
     }
     function repaint() {
@@ -1164,6 +1179,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     }
     applySwitchesRef.current = () => {
       applyVisibility()
+      layer.visibilityChanged()
       placeLabels()
     }
 
@@ -1180,7 +1196,6 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
         storeH = sh
         canvas.width = sw
         canvas.height = sh
-        gradients.invalidate()
       }
       return { width: w, height: h, dpr }
     }
@@ -1191,7 +1206,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       if (ticked) {
         ticked = false
         syncPositions()
-        gradients.invalidate()
+        layer.placesChanged()
         // The first paint places the labels. While the layout runs they
         // follow a few times a second, and the simulation's end places them
         // for good, off the window's thread: right after Reset layout, at
@@ -1208,7 +1223,8 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       }
       const fading = advanceFades(now)
       const view = fitCanvas()
-      paintGraph(ctx, scene, camera, view, { paints, channels, gradients })
+      layer.draw(camera, view, paints)
+      paintOverlay(ctx, scene, camera, view, { paints, channels })
       auditFrame()
       if (fading) requestFrame()
     }
@@ -1774,6 +1790,9 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       canvas.removeEventListener('pointerup', onBgPointerUp)
       canvas.removeEventListener('mousedown', onMiddleDown)
       canvas.classList.remove('is-over-node')
+      glCanvas.removeEventListener('webglcontextlost', onContextLost)
+      glCanvas.removeEventListener('webglcontextrestored', onContextRestored)
+      layer.dispose()
     }
   }, [data, simNodes, simEdges, openBlock, navigateToTag, showPreview, schedulePreviewHide, moveTooltip, buildTick])
 
@@ -1946,6 +1965,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
           </div>
         )}
       </div>
+      <canvas ref={glCanvasRef} className="graph-gl" aria-hidden="true" />
       <canvas
         ref={canvasRef}
         className="graph-canvas"

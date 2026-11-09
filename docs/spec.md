@@ -3441,13 +3441,15 @@ titlebar stays frosted over it. While loading it reads "Loading graph…"; with
 nothing to show, "No connections yet — tag or link some blocks to see them
 here."
 
-Since 2026-10-15 (`docs/plans/graph-canvas.md`) the nodes, edges and labels
-are drawn on one 2D canvas, a frame at a time and only when something
-changed, so zoom and pan hold 60 fps on a workspace of a thousand nodes;
-hover and click find the node by hit-testing. The controls card, the stats
-badge, the tooltip and the Alt preview stay HTML above it. The colours are
-the tag and ink tokens, resolved against the view and again at a theme
-change.
+Since 2026-10-15 (`docs/plans/graph-canvas.md`) the graph is drawn on
+canvases, a frame at a time and only when something changed; hover and
+click find the node by hit-testing. Since EA14c (2026-11-09,
+`docs/plans/ea14-the-graph-at-a-million.md`) the GPU draws the edges and
+the nodes, with WebGL2, on the lower canvas, and the canvas above it keeps
+the labels and what a hover raises, with the look the 2D canvas had. The
+controls card, the stats badge, the tooltip and the Alt
+preview stay HTML above both. The colours are the tag and ink tokens,
+resolved against the view and again at a theme change.
 
 Since EA14b (2026-11-09, `docs/plans/ea14-the-graph-at-a-million.md`) the
 graph is kept in the index as each write changes it: each node and each
