@@ -12,9 +12,12 @@ const ITEM = '[role="menuitem"]'
  * The sidebar's workspace trigger and its switcher menu: recent workspaces,
  * then New and Open.
  *
- * Built like `ProfileMenu` — `ContextMenu` for the portal, clamping and
- * dismissal, and the menu semantics, focus hand-off and roving arrow keys
- * here. See that file for why each of those is needed.
+ * Reuses `ContextMenu` for the portal, clamping and dismissal: a parallel
+ * popup would drift from those behaviours. `ContextMenu` owns no semantics,
+ * so the menu role, focus hand-off and roving arrow keys live here. Each is
+ * needed: the popup portals to the end of <body>, far from the
+ * button in tab order, and without moving focus a keyboard user would tab
+ * through the whole document to reach what they just opened.
  */
 export function WorkspaceMenu({ path }: { path: string | null }) {
   const [isOpen, setOpen] = useState(false)

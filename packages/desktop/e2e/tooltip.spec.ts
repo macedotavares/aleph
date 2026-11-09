@@ -17,7 +17,7 @@ test('a title shows in the app tooltip, and the native one stays off', async () 
   const ws = await launchWith(LIST)
   try {
     const { page } = ws
-    const button = page.locator('.titlebar-profile')
+    const button = page.getByRole('button', { name: 'Hide sidebar' })
     const text = await button.getAttribute('title')
     expect(text).toBeTruthy()
 

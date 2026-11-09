@@ -170,8 +170,7 @@ test.describe('settings appearance', () => {
     const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
     const { page } = ws
     try {
-      await page.getByRole('button', { name: 'Profile and settings' }).click()
-      await page.getByRole('menuitem', { name: 'Settings…' }).click()
+      await page.getByRole('button', { name: 'Settings', exact: true }).click()
       const pane = page.locator('.settings-pane')
       await expect(pane).toBeVisible()
 

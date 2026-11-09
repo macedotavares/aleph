@@ -2966,7 +2966,7 @@ span.file-chip-thumb {
   color: var(--ink);
 }
 
-/* While its menu is open, as the profile button does. */
+/* While its menu is open. */
 .sidebar-workspace-trigger.is-open {
   background: var(--surface-active);
   color: var(--ink);
@@ -3858,12 +3858,6 @@ span.file-chip-thumb {
   cursor: default;
 }
 
-/* Pulls the account glyph back toward the window's edge, past the bar's own
-   right padding, so it sits where a macOS toolbar's trailing control does. */
-.titlebar-profile {
-  margin-right: -16px;
-}
-
 /* The workspace and the sections stay put at the sidebar's top; the lists
    under them, Pinned and Recent, scroll (D110). */
 .sidebar-sections {
@@ -3971,10 +3965,24 @@ span.file-chip-thumb {
   border-top: 1px solid var(--rule-glass);
 }
 
-.sidebar-folded .sidebar-fold-toggle {
-  align-self: flex-start;
+/* The disclosure at the left and Settings at the right, on one line (your
+   word, 2026-11-09), both at the chrome's quiet ink until the pointer
+   comes. */
+.sidebar-folded-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   margin-top: var(--space-2);
+}
+
+.sidebar-folded-bar .titlebar-btn {
   color: var(--ink-faint);
+}
+
+/* While the pane is open, as the workspace trigger is while its menu is. */
+.sidebar-folded-bar .sidebar-settings.is-open {
+  background: var(--surface-active);
+  color: var(--ink);
 }
 
 .sidebar-item-label {
@@ -4242,7 +4250,7 @@ span.file-chip-thumb {
 
 /* Keep the scrollbar out of the chrome. The scroll box now runs to the top of
    the window, so its track would too — putting the thumb behind the glass,
-   beside the profile button, and against bare background in the unscrolled
+   and against bare background in the unscrolled
    state where the band is invisible. Margin on the track shortens the track
    without clipping any content. */
 .app-main::-webkit-scrollbar-track {

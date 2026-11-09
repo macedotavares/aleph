@@ -126,7 +126,7 @@ function sectionForRoot(rootId: string): Section {
 /**
  * The section a view is in. A page you didn't walk to through the Library
  * (or Pinned) is in no section: a tagged node a link opened marks nothing,
- * and the profile menu's Library isn't lit for it
+ * and the sidebar's Library isn't lit for it
  * (docs/plans/library-out-of-paths.md, §1).
  */
 function sectionOf(view: AppView): Section | null {
@@ -375,8 +375,8 @@ export function NavigationProvider({
   //
   // Only a view walked to from the section's root counts: a section
   // remembers where you went in it. A page a link or a search opened, and
-  // anything walked to from there, is no place in the section, so the profile
-  // menu's Library still opens the Library (docs/plans/library-out-of-paths.md).
+  // anything walked to from there, is no place in the section, so the
+  // sidebar's Library still opens the Library (docs/plans/library-out-of-paths.md).
   const sectionViewsRef = useRef<Partial<Record<Section, AppView>>>({})
   useEffect(() => {
     if (activeSection === null) return

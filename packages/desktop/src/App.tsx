@@ -11,7 +11,6 @@ import { selectedText } from './lib/editor-dom.js'
 import { SidebarPinnedSection, SidebarRecentSection } from './components/SidebarPinnedTree.js'
 import { useSidebarSettings } from './hooks/useSidebarSettings.js'
 import { WorkspaceSetup } from './components/WorkspaceSetup.js'
-import { ProfileMenu } from './components/ProfileMenu.js'
 import { SettingsPane } from './components/settings/SettingsPane.js'
 import { newWindow, onCloseTab, onNewTab, onOpenBlock, openCapture, onOpenSettings as onOpenSettingsFromMenu, onPasteAsClones, onSelectAll, takeOpenUrl, triggerPaste } from './lib/ipc.js'
 import { TabBar } from './components/TabBar.js'
@@ -83,12 +82,10 @@ function MainTitlebar({
   sidebarOpen,
   onToggleSidebar,
   scrolled,
-  onOpenSettings,
 }: {
   sidebarOpen: boolean
   onToggleSidebar: () => void
   scrolled: boolean
-  onOpenSettings: () => void
 }) {
   const { canGoBack, canGoForward, navigateBack, navigateForward, activeSection, closeTab, cycleTab } =
     useNavigationContext()
@@ -174,9 +171,6 @@ function MainTitlebar({
       </div>
       <TabBar />
       <div className="main-titlebar-drag" />
-      <div className="main-titlebar-right">
-        <ProfileMenu onOpenSettings={onOpenSettings} />
-      </div>
     </div>
   )
 }
@@ -241,10 +235,14 @@ function Sidebar({
   open,
   onResizeStart,
   workspacePath,
+  settingsOpen,
+  onToggleSettings,
 }: {
   open: boolean
   onResizeStart: (e: React.MouseEvent) => void
   workspacePath: string | null
+  settingsOpen: boolean
+  onToggleSettings: () => void
 }) {
   const { activeSection, navigateToSection } = useNavigationContext()
 
@@ -316,7 +314,7 @@ function Sidebar({
       <div className="sidebar-lists overlay-scroll">
         <SidebarLists />
       </div>
-      <SidebarFolded />
+      <SidebarFolded settingsOpen={settingsOpen} onToggleSettings={onToggleSettings} />
       {open && (
         <div
           className="sidebar-resize-handle"
@@ -336,9 +334,16 @@ const FOLDED_KEY = 'aleph.sidebarFoldedOpen'
  * Properties and the Trash, folded behind a disclosure button, apart from
  * the three a day is spent in. Open or shut is remembered on this machine.
  * Cmd+4, Cmd+5 and Cmd+6 open the Library, Tags and Properties, folded or
- * not.
+ * not. Settings sits across from the disclosure, on its line (your word,
+ * 2026-11-09), and opens and shuts the pane as Cmd+, does.
  */
-function SidebarFolded() {
+function SidebarFolded({
+  settingsOpen,
+  onToggleSettings,
+}: {
+  settingsOpen: boolean
+  onToggleSettings: () => void
+}) {
   const { activeSection, navigateToSection } = useNavigationContext()
   const [open, setOpen] = useState<boolean>(() => {
     try {
@@ -378,17 +383,30 @@ function SidebarFolded() {
           ))}
         </div>
       </CollapsibleBody>
-      <button
-        type="button"
-        className="titlebar-btn sidebar-fold-toggle"
-        aria-expanded={shown}
-        aria-label={shown ? 'Fold Library, Tags, Properties and Trash' : 'Library, Tags, Properties and Trash'}
-        title={shown ? 'Fold Library, Tags, Properties and Trash' : 'Library, Tags, Properties and Trash'}
-        onClick={toggle}
-        onMouseDown={(e) => e.preventDefault()}
-      >
-        <Icon name={shown ? 'chevron_down' : 'chevron_up'} size={16} />
-      </button>
+      <div className="sidebar-folded-bar">
+        <button
+          type="button"
+          className="titlebar-btn sidebar-fold-toggle"
+          aria-expanded={shown}
+          aria-label={shown ? 'Fold Library, Tags, Properties and Trash' : 'Library, Tags, Properties and Trash'}
+          title={shown ? 'Fold Library, Tags, Properties and Trash' : 'Library, Tags, Properties and Trash'}
+          onClick={toggle}
+          onMouseDown={(e) => e.preventDefault()}
+        >
+          <Icon name={shown ? 'chevron_down' : 'chevron_up'} size={16} />
+        </button>
+        <button
+          type="button"
+          className={settingsOpen ? 'titlebar-btn sidebar-settings is-open' : 'titlebar-btn sidebar-settings'}
+          aria-label="Settings"
+          aria-pressed={settingsOpen}
+          title="Settings (⌘,)"
+          onClick={onToggleSettings}
+          onMouseDown={(e) => e.preventDefault()}
+        >
+          <Icon name="settings" size={20} />
+        </button>
+      </div>
     </div>
   )
 }
@@ -924,7 +942,7 @@ export default function App() {
 function AppShell({ workspacePath }: { workspacePath: string | null }) {
   const [sidebarOpen, setSidebarOpen] = useState(true)
   // The Settings pane, opened by Cmd+, (the platform's own shortcut) and
-  // from the profile menu. It floats over the live app with no scrim: what
+  // from the gear at the sidebar's foot. It floats over the live app with no scrim: what
   // it changes — the chrome tint, the accent — previews on the real window.
   const [settingsOpen, setSettingsOpen] = useState(false)
 
@@ -1096,12 +1114,13 @@ function AppShell({ workspacePath }: { workspacePath: string | null }) {
           open={sidebarOpen}
           onResizeStart={handleResizeStart}
           workspacePath={workspacePath}
+          settingsOpen={settingsOpen}
+          onToggleSettings={() => setSettingsOpen(o => !o)}
         />
         <MainTitlebar
           sidebarOpen={sidebarOpen}
           onToggleSidebar={() => setSidebarOpen(o => !o)}
           scrolled={scrolled}
-          onOpenSettings={() => setSettingsOpen(true)}
         />
         {settingsOpen && <SettingsPane onClose={() => setSettingsOpen(false)} />}
         {palette !== null && <CommandPalette actions={palette.actions} onClose={closePalette} />}

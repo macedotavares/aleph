@@ -32,7 +32,7 @@ export type ActivityVia =
   | 'up'
   | 'back'
   | 'forward'
-  /** The sidebar, Cmd+1–9, the profile menu, Schema's segments. */
+  /** The sidebar, Cmd+1–9, Schema's segments. */
   | 'section'
   /** A day to the next, Today, the date picker. */
   | 'day'

@@ -21,8 +21,8 @@ export const SIDEBAR_SECTIONS: Section[] = ['home', 'calendar', 'graph']
 /**
  * Folded at the sidebar's bottom, behind its disclosure button (TV1,
  * docs/plans/trash-view.md): the Library, Tags, Properties and the Trash
- * (Tags and Properties each a section of its own since 2026-10-14). The
- * profile menu holds Settings alone.
+ * (Tags and Properties each a section of its own since 2026-10-14).
+ * Settings sits across from their disclosure (2026-11-09).
  */
 export const FOLDED_SECTIONS: Section[] = ['library', 'tags', 'properties', 'trash']
 

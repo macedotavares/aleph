@@ -59,7 +59,7 @@ export function ContextMenu({ x, y, onClose, children, className, anchorRef, pla
     const g = gap ?? (atPoint ? 0 : POPUP_GAP)
     // Where it opens before `float` has placed it: at the point, or under
     // the anchor. It never starts hidden: a menu that takes the focus as it
-    // opens (the profile and workspace menus) couldn't, while hidden.
+    // opens (the workspace menu) couldn't, while hidden.
     const at = reference.getBoundingClientRect()
     el.style.left = `${at.left}px`
     el.style.top = `${at.bottom + g}px`

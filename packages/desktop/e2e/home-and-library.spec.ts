@@ -88,10 +88,14 @@ test('the sidebar keeps Home, Calendar and Graph; the Library, Tags, Properties 
     await expect(page.locator('.sidebar-folded .sidebar-item-label')).toHaveText(['Library', 'Tags', 'Properties', 'Trash'])
     // Open, a rule above the group sets it apart, the group's own (it folds with it).
     await expect(page.locator('.sidebar-folded-items')).toHaveCSS('border-top-width', '1px')
-    // The profile menu holds Settings alone.
-    await page.locator('.titlebar-profile').click()
-    await expect(page.locator('.app-menu-item[role="menuitem"]')).toHaveText(['Settings…'])
-    await page.keyboard.press('Escape')
+    // Settings sits across from the disclosure, and opens and shuts the pane.
+    const settings = page.getByRole('button', { name: 'Settings', exact: true })
+    await settings.click()
+    await expect(page.locator('.settings-pane')).toBeVisible()
+    await expect(settings).toHaveAttribute('aria-pressed', 'true')
+    await settings.click()
+    await expect(page.locator('.settings-pane')).toHaveCount(0)
+    await expect(settings).toHaveAttribute('aria-pressed', 'false')
     // Cmd+4, Cmd+5 and Cmd+6, folded or not.
     await gotoSection(page, 'Home')
     await page.locator('.sidebar-fold-toggle').click()

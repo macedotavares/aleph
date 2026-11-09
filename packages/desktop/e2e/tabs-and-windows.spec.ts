@@ -178,13 +178,11 @@ test('a second window sees what the first writes', async () => {
     // window, the first takes it at once, page and sidebar, and its own
     // Settings say so; set back in the first, the second follows.
     const theme = (p: Page) => p.evaluate(() => document.documentElement.getAttribute('data-theme'))
-    await second.getByRole('button', { name: 'Profile and settings' }).click()
-    await second.getByRole('menuitem', { name: 'Settings…' }).click()
+    await second.getByRole('button', { name: 'Settings', exact: true }).click()
     await second.getByRole('radio', { name: 'Dark' }).click()
     await expect.poll(() => theme(second)).toBe('dark')
     await expect.poll(() => theme(page)).toBe('dark')
-    await page.getByRole('button', { name: 'Profile and settings' }).click()
-    await page.getByRole('menuitem', { name: 'Settings…' }).click()
+    await page.getByRole('button', { name: 'Settings', exact: true }).click()
     await expect(page.getByRole('radio', { name: 'Dark' })).toBeChecked()
     await page.getByRole('radio', { name: 'Light' }).click()
     await expect.poll(() => theme(page)).toBe('light')

@@ -3696,22 +3696,24 @@ view is not built.
   2026-10-14). Open or shut is remembered on this machine, and the group
   shows while one of the four is in view. Cmd+4, Cmd+5 and Cmd+6 open the
   Library, Tags and Properties, folded or not; the palette offers all four
-  under Go to.
+  under Go to. Settings, a gear, sits across from the chevron on its line
+  (2026-11-09), and opens and shuts the Settings pane.
 
 It resizes from 180 to 420 px (default 220), and hides and shows from the
 titlebar. Its icons take the accent; the selected row gets a fill and a
 semibold label.
 
 **The titlebar** is one frosted band across the window, shown once content
-scrolls under it: the sidebar toggle, Back (⌘[) and Forward (⌘]) on the left;
-"Profile and settings" on the right. It grows by a line to hold the sticky
+scrolls under it: the sidebar toggle, Back (⌘[) and Forward (⌘]) on the left,
+then the tabs. It grows by a line to hold the sticky
 trail (§11.12). The traffic lights sit in the sidebar's
 top strip, and the gap they need opens and closes with the sidebar.
 
-**The profile menu** holds "Settings…" (a gear), and later the account.
-The Library and the configuration were here from 2026-09-26 until TV1
-folded them at the sidebar's bottom (2026-10-09). Settings (also Cmd+,)
-opens the Settings pane: a floating window with a section rail, Appearance
+**Settings** is the gear at the sidebar's foot (2026-11-09), and Cmd+,.
+A profile menu at the titlebar's right held it until then, and the Library
+and the configuration from 2026-09-26 until TV1 folded them at the
+sidebar's bottom (2026-10-09); the account will get a place of its own
+when it comes. Either way in, it opens the Settings pane: a floating window with a section rail, Appearance
 (2026-10-01, `docs/plans/appearance-settings.md`), Storage, Shortcuts
 (§11.4) and Previews (§4.2a). It casts no scrim, since the app behind it shows what it
 changes, and it behaves as a window: a click outside does nothing, its

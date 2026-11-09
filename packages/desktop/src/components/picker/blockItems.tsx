@@ -12,7 +12,7 @@ import type { PickerItem } from './PickerPopover.js'
  * typed, trimmed: with nothing typed, the blocks edited most recently, so
  * the list opens with somewhere to go. Connect…'s keeps to the blocks its
  * question reaches. Anchors other than Home are never offered: the Library
- * is opened from the profile menu alone (docs/plans/library-out-of-paths.md);
+ * is opened from the sidebar alone (docs/plans/library-out-of-paths.md);
  * `keep` narrows further.
  */
 export async function searchBlockItems(

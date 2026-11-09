@@ -4,11 +4,12 @@
 // sidebar's; folded stays folded across a reload, a view state of this Mac;
 // folding keeps the rows, so their halos aren't drawn anew (2026-10-16).
 // The workspace and the sections stay put while the lists under them scroll
-// (your Inbox, 2026-10-28).
+// (your Inbox, 2026-10-28). Settings sits across from the bottom group's
+// disclosure, on its line (your word, 2026-11-09).
 
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith } from './workspace.js'
-import { inkIn, pixelsDiffer } from './ink.js'
+import { centreBelow, elementInk, inkIn, pixelsDiffer } from './ink.js'
 
 const STAMP = '[2026-10-16 Fri 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -109,6 +110,36 @@ test('Pinned and the bottom group fold on a tween, through heights between', asy
     await fold.click()
     expect(between(await sampled)).toBeGreaterThan(2)
     await expect(page.locator('.sidebar-folded .sidebar-item-label', { hasText: 'Library' })).toHaveCount(0)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('Settings stands across from the disclosure, the two glyphs on one line', async () => {
+  const ws = await launchWith(SOURCE)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    const fold = page.locator('.sidebar-fold-toggle')
+    const settings = page.getByRole('button', { name: 'Settings', exact: true })
+    // Each as far in from its edge of the sidebar, inside its divider.
+    const side = await page.locator('.sidebar').evaluate((el) => {
+      const r = el.getBoundingClientRect()
+      return { x: r.left + el.clientLeft, width: el.clientWidth }
+    })
+    const [f, s] = [(await fold.boundingBox())!, (await settings.boundingBox())!]
+    expect(Math.abs((f.x - side.x) - (side.x + side.width - (s.x + s.width)))).toBeLessThanOrEqual(0.5)
+    await page.mouse.move(600, 300)
+    for (const scheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme: scheme })
+      for (const state of ['folded', 'open']) {
+        await page.waitForTimeout(400)
+        const off = centreBelow(await elementInk(page, settings), await elementInk(page, fold))
+        expect(Math.abs(off), `the gear ${off.toFixed(2)}px below the chevron (${scheme}, ${state})`).toBeLessThanOrEqual(0.75)
+        await fold.click()
+        await page.mouse.move(600, 300)
+      }
+    }
   } finally {
     await ws.close()
   }

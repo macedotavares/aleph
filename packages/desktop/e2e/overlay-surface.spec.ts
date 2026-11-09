@@ -112,19 +112,13 @@ test.describe('overlays are painted', () => {
     }
   })
 
-  test('the profile menu sits at the standard overlay level', async () => {
-    // It declared `z-index: 60` at class specificity, which beat the floor
-    // and left a MENU below every panel in the app.
+  test('a menu sits at the standard overlay level', async () => {
+    // `.app-menu` declared `z-index: 60` at class specificity, which beat the
+    // floor and left a MENU below every panel in the app.
     const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
     const { page } = ws
     try {
-      await page.locator('.profile-menu-trigger, [aria-label*="rofile"], .sidebar-profile').first()
-        .click({ timeout: 5000 })
-        .catch(async () => {
-          // Fall back to whatever opens the app menu in this build.
-          await page.locator('.app-menu-trigger').first().click()
-        })
-      await page.waitForTimeout(400)
+      await page.locator('.sidebar-workspace-trigger').click()
       const menu = page.locator('.app-menu')
       await expect(menu).toBeVisible()
       const z = await menu.evaluate(el => getComputedStyle(el).zIndex)

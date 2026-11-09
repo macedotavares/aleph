@@ -55,6 +55,29 @@ describe('WorkspaceMenu', () => {
     expect(service.pickExisting).not.toHaveBeenCalled()
   })
 
+  it('closes again when its button is pressed a second time', async () => {
+    // `ContextMenu` dismisses on any outside mousedown, and the button that
+    // opened it is outside it, so a second press can land as
+    // close-then-reopen and the menu appears stuck. It only shows when the
+    // two are driven together.
+    render(<WorkspaceMenu path="/u/a/ACME/ACME.org" />)
+    const trigger = screen.getByRole('button', { name: /ACME/ })
+    await act(async () => press(trigger))
+    expect(menu()).not.toBeNull()
+    await act(async () => press(trigger))
+    expect(menu()).toBeNull()
+    expect(trigger).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('returns focus to its button when dismissed', async () => {
+    render(<WorkspaceMenu path="/u/a/ACME/ACME.org" />)
+    const trigger = screen.getByRole('button', { name: /ACME/ })
+    await act(async () => press(trigger))
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(menu()).toBeNull()
+    expect(document.activeElement).toBe(trigger)
+  })
+
   it('lists the recents, then New and Open', async () => {
     await openMenu()
     const labels = screen.getAllByRole('menuitem').map(i => i.textContent ?? '')

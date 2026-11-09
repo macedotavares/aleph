@@ -895,7 +895,7 @@
 }
 
 /* ──────────────────────────────────────────────────────────────────────────
-   Application menu  (the profile button's popup)
+   Application menu  (the surface every popup menu builds on)
    ────────────────────────────────────────────────────────────────────────── */
 
 /* Border, background, shadow and the pop are inherited from the shared
@@ -904,12 +904,13 @@
 .app-menu {
   min-width: 188px;
   padding: var(--space-2);
-  /* Anchored under the profile button at the right edge, so it grows from
-     that corner rather than the shared top-left. */
+  /* It grows from its top-right corner, a mark of the profile menu it was
+     made for (gone 2026-11-09); a menu under a left-hand trigger sets top
+     left (`.workspace-menu`). */
   transform-origin: top right;
   /* No z-index of its own: it takes 1100 from `.overlay-surface` like every
      other portalled overlay. It used to declare 60, which beat the floor at
-     class specificity and left the profile menu below every panel in the
+     class specificity and left the menu below every panel in the
      app — a menu that can be covered is a menu with a bug waiting. */
 }
 
@@ -988,7 +989,7 @@
 /* ──────────────────────────────────────────────────────────────────────────
    Workspace switcher  (design-system D16)
 
-   The sidebar trigger's menu. Wider than the profile menu because each row
+   The sidebar trigger's menu. Wider than the other menus because each row
    carries a folder path, and it opens under a left-hand trigger, so it grows
    from the top-left. Rows are `.app-menu-item`s with a second line; the
    buttons at the row's end, remove and show in Finder, are the pieces the
@@ -1108,11 +1109,6 @@
   padding: var(--space-2) var(--space-4);
   color: var(--danger);
   font-size: var(--type-caption-size);
-}
-
-.titlebar-profile.is-open {
-  background: var(--surface-active);
-  color: var(--ink);
 }
 
 /* ──────────────────────────────────────────────────────────────────────────
