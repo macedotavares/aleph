@@ -228,6 +228,12 @@ blended over each other in the dense middle.
   local graph is an option you pick to focus on a node.
 - **2026-11-08, cosmos.gl runs the layout** on the GPU, and the drawing
   stays ours (asked after EA14a, with its numbers).
+- **2026-11-10, the far view's links fade past a limit** (Decide first,
+  0, as recommended): links fade by length only while the screen holds
+  more links than a frame draws, ramping in so nothing pops, and come back
+  as fewer are on screen; showoff, below the limit, draws every link as
+  today. Past 400,000 nodes on screen the rest draw across frames into a
+  kept picture.
 
 ## What EA14 starts from
 
@@ -577,7 +583,7 @@ drawing (above). Claude's calls, for you to overturn: the far view's links
 across frames, labels chosen from the screen, the places files by groups of
 buckets, and the first layout in levels.
 
-For EA14c's part 6, asked 2026-11-09:
+For EA14c's part 6, asked 2026-11-09, answered 2026-11-10 (Your answers):
 
 ### 0. The far view's links at a million
 
