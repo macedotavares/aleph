@@ -14,5 +14,15 @@ own Electron runs one test at a time.
 
 Tests: `draw-webgl`, `draw-lod`, `draw-canvas`, `draw-cosmos`,
 `layout-cosmos`, `layout-d3`, `layout-fa2`, `open`, `places`, `picture`.
+
+`app-draw` (EA14c, part 6) draws with the app's own `GraphLayer` and
+overlay: `./run.sh app-draw 1000000 --layout=cosmos-1000000.bin`. It reports
+each view's frame gaps as the app draws (`gaps`, the measure that counts),
+its frames timed to the GPU's finish (`gl`, which the wait itself lengthens
+by several ms), the frames until a kept picture is whole, and the level of
+detail; and saves each view's picture as PNG and raw RGBA, for a diff.
+`--views=all:1,in:8` picks the zooms, `--noFade=1` turns the fade off,
+`--without=links,nodes,cover` leaves parts out, and `--page=<html>` loads
+another build's page.
 `summary.py results.jsonl` prints them. Electron's GPU status reads
 "disabled" until its GPU process is up; `gpuinfo2.cjs` asks a page.

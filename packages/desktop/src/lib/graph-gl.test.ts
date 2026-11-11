@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DASHED_ALPHA, edgeAlpha, edgeOrder, SEARCH_EDGE_ALPHA } from './graph-gl.js'
+import { DASHED_ALPHA, edgeAlpha, edgeOrder, edgeSteps, nodeLists, SEARCH_EDGE_ALPHA } from './graph-gl.js'
 import { createScene } from './graph-scene.js'
 
 const GREY = 'rgb(100, 100, 100)'
@@ -14,14 +14,14 @@ function scene() {
 }
 
 describe('edgeOrder', () => {
-  it('groups solid edges by paint and dash in the order each first appears, then the gradient ones', () => {
+  it('groups solid edges by paint and dash, the dashed first, each in the order its paint first appears, then the gradient ones', () => {
     const { order, groups } = edgeOrder(scene())
-    expect([...order]).toEqual([0, 4, 2, 3, 5, 1])
+    expect([...order]).toEqual([3, 5, 0, 4, 2, 1])
     expect(groups.map(g => [g.stroke, g.dashed, g.start, g.count])).toEqual([
-      [GREY, false, 0, 2],
-      [RED, false, 2, 1],
-      [GREY, true, 3, 1],
-      [RED, true, 4, 1],
+      [GREY, true, 0, 1],
+      [RED, true, 1, 1],
+      [GREY, false, 2, 2],
+      [RED, false, 4, 1],
       [null, false, 5, 1],
     ])
   })
@@ -42,5 +42,50 @@ describe('edgeAlpha', () => {
     s.matches = new Set([0])
     expect(edgeAlpha(s, 0, false)).toBe(SEARCH_EDGE_ALPHA)
     expect(edgeAlpha(s, 3, true)).toBe(SEARCH_EDGE_ALPHA)
+  })
+})
+
+describe('edgeSteps', () => {
+  it('gathers the groups under full opacity a channel each, laid down together, and draws the rest straight', () => {
+    const { groups } = edgeOrder(scene())
+    expect(edgeSteps(groups, false)).toEqual([
+      { kind: 'clear' },
+      { kind: 'cover', start: 0, count: 1, channel: 0 },
+      { kind: 'cover', start: 1, count: 1, channel: 1 },
+      { kind: 'lay', layers: [{ stroke: GREY, alpha: DASHED_ALPHA }, { stroke: RED, alpha: DASHED_ALPHA }] },
+      { kind: 'draw', start: 2, count: 4 },
+    ])
+  })
+
+  it('under a search, gathers every solid group, four to a pass', () => {
+    const s = createScene(6, 6, 0.6)
+    s.stroke = ['a', 'b', 'c', 'd', 'e', null]
+    const steps = edgeSteps(edgeOrder(s).groups, true)
+    expect(steps.map(st => st.kind)).toEqual(['clear', 'cover', 'cover', 'cover', 'cover', 'lay', 'clear', 'cover', 'lay', 'draw'])
+    const lays = steps.filter(st => st.kind === 'lay')
+    expect(lays.map(l => l.layers.map(x => x.stroke))).toEqual([['a', 'b', 'c', 'd'], ['e']])
+    expect(lays.every(l => l.layers.every(x => x.alpha === SEARCH_EDGE_ALPHA))).toBe(true)
+  })
+})
+
+describe('nodeLists', () => {
+  it('lists the tags, and the blocks past each radius in index order, the largest radius first, up to half the nodes', () => {
+    const s = createScene(10, 0, 0.6)
+    s.r.set([3, 28, 6, 3, 20, 10, 3, 3, 6, 28])
+    s.tag[9] = 1
+    const lists = nodeLists(s)
+    const of = (l: { offset: number; count: number }) => [...lists.nodes.subarray(l.offset, l.offset + l.count)]
+    expect(of(lists.tags)).toEqual([9])
+    expect(lists.from.length).toBeGreaterThan(1)
+    let last = Infinity
+    for (const l of lists.from) {
+      expect(l.radius).toBeLessThan(last)
+      last = l.radius
+      const nodes = of(l)
+      expect(nodes).toEqual([...nodes].sort((a, b) => a - b))
+      expect(nodes).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8].filter(i => s.r[i]! >= l.radius))
+      expect(nodes.length).toBeLessThanOrEqual(5)
+    }
+    expect(of(lists.from[0]!)).toEqual([1])
   })
 })

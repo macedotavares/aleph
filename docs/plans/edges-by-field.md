@@ -46,8 +46,8 @@ day). The edges stay one per pair, so the layout's forces don't change.
   "Ana → Lardo".
 - **Its name, zoomed in**: from the zoom at which node labels show (the
   `fadeZoom` tuning), every field edge on screen shows its name at its
-  midpoint, as hovered; "Always show labels" shows them at every zoom, with
-  the nodes'.
+  midpoint, as hovered. ("Always show labels", which showed them at every
+  zoom with the nodes', went on 2026-11-11.)
 - Two fields on one pair read "company, client".
 
 **The filter.** The controls card, where Show tags and Show untagged live,

@@ -79,8 +79,6 @@ export interface GraphScene {
   focusedNode: number
   /** The search's matches, or null while not searching. */
   matches: Set<number> | null
-  /** "Always show labels". */
-  alwaysLabels: boolean
   /** The tuning panel's values. */
   fadeZoom: number
   nodeSize: number
@@ -118,7 +116,6 @@ export function createScene(count: number, edgeCount: number, fadeZoom: number):
     hoveredNode: -1,
     focusedNode: -1,
     matches: null,
-    alwaysLabels: false,
     fadeZoom,
     nodeSize: 1,
     linkWidth: 1,

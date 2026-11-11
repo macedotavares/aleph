@@ -36,7 +36,7 @@ const NO_DASH: number[] = []
  * The most labels a frame writes, the most important first (EA14c): placed
  * by room they come nowhere near it at showoff's size (89 at most on
  * screen, 2026-11-09), and a million nodes on screen still write a few
- * hundred. "Always show labels" writes every one.
+ * hundred.
  */
 export const MOST_LABELS = 400
 
@@ -101,8 +101,7 @@ export function paintOverlay(
   const nodeAlpha = (i: number): number => (searching && !matches!.has(i) ? SEARCH_NODE_ALPHA : 1)
   const isMarked = (i: number): boolean => (searching && matches!.has(i)) || scene.focusedNode === i
   const markWidth = (i: number): number => (searching && matches!.has(i) ? MATCH_WIDTH : FOCUS_WIDTH) * s
-  const labelAlphaOf = (i: number): number =>
-    scene.alwaysLabels ? 1 : labelOpacity(k, scene.labelZoom[i]!, scene.fadeZoom)
+  const labelAlphaOf = (i: number): number => labelOpacity(k, scene.labelZoom[i]!, scene.fadeZoom)
   const onScreen = (i: number, sx: number, sy: number, sr: number, labelAlpha: number): boolean => {
     const halfW = Math.max(sr, (scene.width[i]! * labelScale) / 2)
     const bottom = sy + sr + (labelAlpha > 0 ? (LABEL_GAP_EM + scene.lines[i]!.length * LABEL_LINE_EM) * px : 0)
@@ -139,7 +138,7 @@ export function paintOverlay(
     const sr = scene.r[i]! * s
     if (onScreen(i, sx, sy, sr, labelAlpha)) shown.push(i)
   }
-  if (!scene.alwaysLabels && shown.length > MOST_LABELS) {
+  if (shown.length > MOST_LABELS) {
     shown.sort((a, b) => scene.rank[a]! - scene.rank[b]!)
     shown.length = MOST_LABELS
   }

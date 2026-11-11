@@ -3504,6 +3504,17 @@ the canvas reads as a calm topology with colour in it. Hover lifts the
 hovered node, its neighbours and their edges into their full colour, the
 accent where there is none, and the rest fades dim.
 
+The far view keeps its frames (EA14c's part 6, 2026-11-11,
+`docs/plans/ea14-the-graph-at-a-million.md`). A node a few pixels across is
+drawn as one GPU point, the same disc. Links fade by their length on screen
+only while the screen holds more of them than a frame draws: the longest
+fade first, ramping in, and come back as the camera moves in and fewer are
+on screen. The budget fits the machine, from the GPU's own timer; showoff's
+graph sits far below it and draws every link. With more than 400,000 nodes
+on screen the links draw across a few frames into a picture kept between
+them, which follows the camera as an image while it moves and cross-fades
+to the new one over `quick` once the camera stops; the nodes stay live.
+
 ### 12.5 Layout
 
 d3-force, with link, charge and collision forces; collision keeps the discs
@@ -3548,7 +3559,8 @@ all.
   or Cmd+scroll. A mostly-horizontal scroll pans sideways (the wheel tilt,
   Shift+scroll). Panning is dragging: the canvas, or the middle button from
   anywhere, a node included. The range is 0.2×
-  to 16×. Zooming in stretches the space between nodes far faster than the
+  to 16×; a graph that doesn't fit at 0.2× lowers the floor until it does
+  (EA14c). Zooming in stretches the space between nodes far faster than the
   nodes: a node grows with the camera up to 1×, then as about the fifth root
   of the zoom, and a label is 11px, growing to 14px by 3×. No label shows
   below 0.6×. From there each label fades in at the zoom from which it
@@ -3559,7 +3571,8 @@ all.
   between go on (since 2026-11-09). Labels are placed for the nodes on
   screen and around them, and placed again as the camera moves past them;
   at most 400 show at once, the most connected first (EA14c). "Always
-  show labels" shows every label, room or not.
+  show labels" went on 2026-11-11 at your word: at 100,000 nodes it wrote
+  every label on screen in 420 ms a frame.
 
 ### 12.7 Controls and Filtering
 
@@ -3569,9 +3582,9 @@ frames them: by the one search rule (§S5), a row by the words of its text
 and its other names, a day, a Date value, an empty row and a tag by the
 names the Graph gives them, found in the main process (EA14c); the
 switches "Show tags" (off as the graph first
-opens; a tagged block stays in view whatever it links to), "Show untagged",
-"Show days" (the calendar's days and their edges, since 2026-10-29) and
-"Always show labels", and the buttons "Zoom to fit" and "Reset layout".
+opens; a tagged block stays in view whatever it links to), "Show untagged"
+and "Show days" (the calendar's days and their edges, since 2026-10-29),
+and the buttons "Zoom to fit" and "Reset layout".
 Flipping a switch re-arranges the graph, not just what is drawn: a hidden
 node leaves the forces and holds its spot, pinned, and the visible layout
 re-settles — tags cluster their blocks, so the layout without them is a

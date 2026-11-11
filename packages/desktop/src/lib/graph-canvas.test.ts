@@ -54,6 +54,7 @@ const PAINTS: GraphPaints = {
   tints: new Map(),
   family: 'sans-serif',
   semibold: '600',
+  motionQuick: 120,
   motionBase: 180,
   motionSlow: 280,
   ease: [0.16, 0.84, 0.28, 1],
@@ -147,14 +148,6 @@ describe('paintOverlay', () => {
     expect(ops(r, 'fillText').map(c => c.args[0])).toEqual(['Zero', 'Two'])
   })
 
-  it('shows every label under "Always show labels"', () => {
-    const s = scene()
-    s.alwaysLabels = true
-    const r = new Recorder()
-    paint(r, s)
-    expect(ops(r, 'fillText').map(c => c.args[0])).toEqual(['Zero', 'One', 'more', 'Two'])
-  })
-
   it("dims the labels a search does not match, and writes a match's in the accent, bold", () => {
     const s = scene()
     s.matches = new Set([1])
@@ -209,7 +202,7 @@ describe('paintOverlay', () => {
     expect(ops(r, 'fill')).toHaveLength(0)
   })
 
-  it('writes the most important labels alone past the most a frame writes, and every one when all show', () => {
+  it('writes the most important labels alone past the most a frame writes', () => {
     const n = MOST_LABELS + 30
     const s = createScene(n, 0, 0.6)
     for (let i = 0; i < n; i++) {
@@ -230,9 +223,5 @@ describe('paintOverlay', () => {
     expect(texts).toHaveLength(MOST_LABELS)
     expect(texts).toContain(`n${n - 1}`)
     expect(texts).not.toContain('n0')
-    s.alwaysLabels = true
-    const all = new Recorder()
-    paint(all, s)
-    expect(ops(all, 'fillText')).toHaveLength(n)
   })
 })

@@ -90,7 +90,6 @@ test("a tag's ring stands on its node and its label under it, across the two can
     await gotoSection(page, 'Graph')
     await waitForSettled(page)
     await page.locator('.graph-control-row', { hasText: 'Show tags' }).click()
-    await page.locator('.graph-control-row', { hasText: 'Always show labels' }).click()
     await waitForSettled(page)
     const at = await graphNode(page, TAG)
     await page.mouse.move(at.sx, at.sy)

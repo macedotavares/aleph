@@ -34,7 +34,8 @@ export interface GraphPaints {
   family: string
   /** The bold weight, as `--weight-semibold` computes. */
   semibold: string
-  /** The fades' durations in ms: in over base, out over slow. */
+  /** The fades' durations in ms: in over base, out over slow; the far view's links cross-fade over quick. */
+  motionQuick: number
   motionBase: number
   motionSlow: number
   /** The fades' curve, `--ease-out`'s four numbers. */
@@ -93,6 +94,7 @@ export function resolveGraphPaints(host: HTMLElement, names: Iterable<TagColorNa
       tints,
       family: hostStyle.fontFamily,
       semibold: rootStyle.getPropertyValue('--weight-semibold').trim() || '600',
+      motionQuick: durationMs(rootStyle.getPropertyValue('--motion-quick'), 120),
       motionBase: durationMs(rootStyle.getPropertyValue('--motion-base'), 180),
       motionSlow: durationMs(rootStyle.getPropertyValue('--motion-slow'), 280),
       ease: easeOf(rootStyle.getPropertyValue('--ease-out')),

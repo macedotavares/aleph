@@ -234,6 +234,9 @@ blended over each other in the dense middle.
   as fewer are on screen; showoff, below the limit, draws every link as
   today. Past 400,000 nodes on screen the rest draw across frames into a
   kept picture.
+- **2026-11-11, "Always show labels" goes**, after part 6's numbers: at
+  100,000 nodes it wrote every label on screen, 420 ms a frame in the
+  fitted view and 85 ms eight times in, where showoff's 2,500 take 10 ms.
 
 ## What EA14 starts from
 
@@ -526,9 +529,9 @@ placements don't show in the profile. The frames it still drops while
 panning come from d3-force finishing its run on the window's thread,
 before and after alike: EA14d's.
 
-"Always show labels" writes every label on screen, about 2,500 in
-showoff's fitted view; whether it keeps doing so at a million is asked with
-part 6's numbers.
+"Always show labels" wrote every label on screen, about 2,500 in
+showoff's fitted view. Part 6 measured it at 100,000 nodes, and it went at
+your word (Your answers).
 
 **Part 3, built 2026-11-09** (`lib/graph-grid.ts`). Hover, a press and a
 drag's subject read a grid of the places, built on a thread of its own
@@ -562,6 +565,81 @@ in showoff's fitted view the faint web of long links thins; half way in
 (1.7×) nearly every link is gone, since most run past 150 px there. A fade
 by length alone takes the Graph's connections away whenever it's zoomed
 in. Asked of you before part 6 (Decide first, below).
+
+**Part 6, built 2026-11-11** (`lib/graph-lod.ts`, `lib/graph-gl.ts`). The
+far view keeps its frames at every size.
+
+- **Links fade past a budget.** Each frame reads a fixed sample of 16,384
+  edges and nodes: what the links on screen would cover, by their length
+  on screen, and how many nodes are on screen. Past the budget the longest
+  fade first (`linkFade`): the length the budget reaches is read inside a
+  histogram bucket, so it moves smoothly with the camera, and the fade
+  ramps in from that length, by a hair at first. Showoff sits far under
+  the budget and draws every link.
+- **The budget fits the machine.** At a window's first frames the GPU
+  draws a picture of known size off screen, five times, timed by its own
+  timer; the cheapest stands, and the budget is what 6 ms of it covers,
+  about 35 million pixels on this Mac. A GPU with no timer takes 24
+  million.
+- **Past 400,000 nodes on screen** (back under 360,000) the links draw into
+  a kept picture, a slice a frame, with four frames' budget. While the
+  camera moves the picture follows it as an image; a frame after it stops
+  the next is drawn and cross-fades in over `quick`. The nodes stay live.
+- **Small nodes are points.** A disc 6 px across or less is one GPU point,
+  the same disc; the larger ones are squares, drawn from the shortest of a
+  few lists by radius, each in index order, and the rings from a list of
+  the tags. A node's radius, fill, tag and flags moved into textures read
+  by its index, so a pass draws only the nodes a list names.
+- **The zoom's floor follows the graph**: 0.2×, or lower while the whole
+  graph needs it to fit.
+- **"Always show labels" is gone**, at your word.
+
+**Measured** in `audit/graph` (`app-draw`): the app's own `GraphLayer` and
+overlay, on showoff's graph tiled and laid out by cosmos.gl, the camera
+moving for 120 frames, the gaps between the window's frames as the app
+draws them (16.7 ms is 60 a second). Median, and the slowest 5% after it:
+
+| | Before | Part 6 |
+|---|---|---|
+| Showoff, 2,388 nodes, fitted | 16.7, 17.5 ms | 16.7, 18.3 ms |
+| 100,000 nodes, fitted | 16.7, 33.4 ms | 16.7, 18.5 ms |
+| 100,000, eight times in | 33.3, 34.3 ms | 16.7, 18.4 ms |
+| A million, fitted | 266, 283 ms | 16.7, 18.5 ms |
+| A million, eight times in | 298, 319 ms | 16.7, 18.5 ms |
+
+Where links start to fade, on screen, fitted, twice in and eight times in:
+about 520, 360 and 1,070 px at 100,000 (the measured budget moves these a
+little from one launch to the next); 120, 96 and 325 px at 340,000; 180,
+204 and 331 px at a million, kept. At a million the kept picture is whole
+within four frames of the camera stopping, then cross-fades in.
+
+Pictures: showoff with part 6 differs from the code before it in 39 to 414
+pixels of 5.2 million by more than 4 levels of 255, at most 99, in four
+views: where a tag edge crosses a link, and where a small node overlaps a
+larger one (both calls below). With the fade off, the first build's
+pictures at 100,000, 340,000 and a million matched the code before it
+pixel for pixel, the kept picture included. The Graph's 17 specs pass.
+
+**Claude's calls, for you to overturn:**
+
+- **The budget from a measured drawing.** The first build timed each
+  frame's links and moved the budget toward 6 ms. Most of that time is the
+  edges' corners and the dashed groups' passes, which fading doesn't
+  shrink, so it faded nearly every link at 100,000 and saved little.
+- **The dashed tag edges draw first, under the links**, so their coverage
+  gathers four groups to a pass. They took the order they first appeared
+  in, among the links. At a million, eight times in, the slowest 5% of
+  frames went from 31 to 18 ms. It shows only with "Show tags" on, where a
+  tag edge crosses a link.
+- **Points first, then squares**: a small node that overlaps a larger one
+  draws under it. Points save 4 to 6 ms a frame at a million.
+- **A raised edge stays in the kept picture**, and the canvas above draws
+  it again over the veil, so a hover doesn't draw the picture again.
+
+With part 6, EA14c is built: parts 1 to 4 and 6, part 5 having moved into
+EA14d. The probe at 100,000 in the app waits for EA14d too, since the
+layout on the window's thread is d3-force's until then; the drawing's own
+run at a million is the one above. EA14d next: the layout on the GPU.
 
 ## Risks
 

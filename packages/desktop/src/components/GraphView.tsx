@@ -38,7 +38,7 @@ import {
 } from '../lib/graph-labels.js'
 import { labelZoomsAway } from '../lib/graph-label-worker.js'
 import { paintOverlay } from '../lib/graph-canvas.js'
-import { GraphLayer } from '../lib/graph-gl.js'
+import { GraphLayer, type GraphLod } from '../lib/graph-gl.js'
 import { buildGridAway } from '../lib/graph-grid-worker.js'
 import { nodeAt, type NearPlaces } from '../lib/graph-hit.js'
 import { ColorChannels, cubicBezier, resolveGraphPaints, type GraphPaints } from '../lib/graph-paints.js'
@@ -87,6 +87,8 @@ export interface GraphSnapshot {
   dim: number
   hovered: string | null
   searching: boolean
+  /** The level of detail the last frame took (EA14c, part 6). */
+  lod: GraphLod
   nodes: Array<{
     id: string
     kind: GraphNode['kind']
@@ -244,7 +246,6 @@ const persistedGraphState = {
   showUntagged: true,
   // The calendar's days, on until you leave them out (your Inbox, 2026-10-28).
   showDays: true,
-  alwaysShowLabels: false,
   searchQuery: '',
   camera: null as { k: number; x: number; y: number } | null,
   tuning: loadTuning(),
@@ -372,7 +373,6 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
   const [showTags, setShowTags] = useState(() => persistedGraphState.showTags)
   const [showUntagged, setShowUntagged] = useState(() => persistedGraphState.showUntagged)
   const [showDays, setShowDays] = useState(() => persistedGraphState.showDays)
-  const [alwaysShowLabels, setAlwaysShowLabels] = useState(() => persistedGraphState.alwaysShowLabels)
   const [searchQuery, setSearchQuery] = useState(() => persistedGraphState.searchQuery)
   // The tuning sliders and the Animate toggle (module comment above). The
   // build effect reads the values through the ref and exposes the two
@@ -387,7 +387,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
   const reflowRef = useRef<(() => void) | null>(null)
   const reflowOnToggle = useRef(false)
   // The switches, for the build effect, which runs outside React.
-  const visibilityRef = useRef({ showTags, showUntagged, showDays, alwaysShowLabels })
+  const visibilityRef = useRef({ showTags, showUntagged, showDays })
 
   // Mirror panel state into the module-level cache so the next mount of
   // this component restores what the user left behind. Camera transform
@@ -396,13 +396,12 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
   useEffect(() => { persistedGraphState.showTags = showTags }, [showTags])
   useEffect(() => { persistedGraphState.showUntagged = showUntagged }, [showUntagged])
   useEffect(() => { persistedGraphState.showDays = showDays }, [showDays])
-  useEffect(() => { persistedGraphState.alwaysShowLabels = alwaysShowLabels }, [alwaysShowLabels])
   useEffect(() => { persistedGraphState.searchQuery = searchQuery }, [searchQuery])
 
   // A switch applies to the scene without re-running the build effect: the
   // simulation is expensive to rebuild.
   useEffect(() => {
-    visibilityRef.current = { showTags, showUntagged, showDays, alwaysShowLabels }
+    visibilityRef.current = { showTags, showUntagged, showDays }
     applySwitchesRef.current?.()
     // Only a switch the user flipped re-arranges; "Show in graph" turning
     // one on quietly must not re-lay the graph out under them.
@@ -410,7 +409,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       reflowOnToggle.current = false
       reflowRef.current?.()
     }
-  }, [showTags, showUntagged, showDays, alwaysShowLabels])
+  }, [showTags, showUntagged, showDays])
   useEffect(() => {
     tuningRef.current = tuning
     persistedGraphState.tuning = tuning
@@ -651,13 +650,12 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     syncPositions()
     askGrid()
     function applyVisibility() {
-      const { showTags, showUntagged, showDays, alwaysShowLabels } = visibilityRef.current
+      const { showTags, showUntagged, showDays } = visibilityRef.current
       for (let i = 0; i < simNodes.length; i++) scene.hidden[i] = isHidden(simNodes[i]!) ? 1 : 0
       for (let e = 0; e < simEdges.length; e++) {
         scene.edgeHidden[e] =
           (scene.dashed[e] !== 0 && !showTags) || (mutedEdge[e] !== 0 && !showUntagged) || (dayEdge[e] !== 0 && !showDays) ? 1 : 0
       }
-      scene.alwaysLabels = alwaysShowLabels
     }
     applyVisibility()
 
@@ -1272,7 +1270,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       const my = (s.y1 - s.y0) / 2
       return labelRegion({ x0: s.x0 - mx, y0: s.y0 - my, x1: s.x1 + mx, y1: s.y1 + my })
     }
-    const wantsPlacing = () => !scene.alwaysLabels && camera.k * LABEL_LOOKAHEAD >= scene.fadeZoom
+    const wantsPlacing = () => camera.k * LABEL_LOOKAHEAD >= scene.fadeZoom
     // Whether every label that can reach the screen has its zoom placed.
     function covered(): boolean {
       if (placedBox === null) return false
@@ -1366,26 +1364,19 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
         // with every label shown, so a run there places none until its end.
         // A drag moves one node, and its release places them again.
         if (lastPlaced === 0) placeLabels()
-        else if (draggingId === null && camera.k > scene.fadeZoom && !scene.alwaysLabels && away === 0 && now - lastPlaced > 400) {
+        else if (draggingId === null && camera.k > scene.fadeZoom && away === 0 && now - lastPlaced > 400) {
           placeLabelsAway()
         }
         if (followId !== null) centerOn(followId)
       }
       if (lastPlaced !== 0 && away === 0 && wantsPlacing() && !covered()) place('camera')
-      // Every label shows: those that can reach the screen are measured.
-      if (scene.alwaysLabels) {
-        const s = screenBox()
-        const reach = reachNow()
-        for (let i = 0; i < simNodes.length; i++) {
-          if (scene.hidden[i] === 0 && inBox(s, scene.x[i]!, scene.y[i]!, reach.x, reach.y)) measureNode(i)
-        }
-      }
       const fading = advanceFades(now)
       const view = fitCanvas()
-      layer.draw(camera, view, paints)
+      // The far view's links catching up ask for the next frame too.
+      const catchingUp = layer.draw(camera, view, paints, now)
       paintOverlay(ctx, scene, camera, view, { paints, channels })
       auditFrame()
-      if (fading) requestFrame()
+      if (fading || catchingUp) requestFrame()
     }
     const resizeObserver = new ResizeObserver(() => requestFrame())
     resizeObserver.observe(container)
@@ -1408,8 +1399,34 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
 
     const canvasSel = select<HTMLCanvasElement, unknown>(canvas)
 
+    // The zoom's floor: GRAPH_ZOOM_MIN, or below it while the whole graph
+    // needs more room to fit (EA14c, part 6: the far view at every size).
+    // Set from the places at the open and each time the layout settles.
+    let zoomFloor = GRAPH_ZOOM_MIN
+    function fitScale(subset: SimNode[]): number {
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity
+      for (const n of subset) {
+        const x = n.x ?? 0, y = n.y ?? 0
+        if (x < minX) minX = x
+        if (y < minY) minY = y
+        if (x > maxX) maxX = x
+        if (y > maxY) maxY = y
+      }
+      if (!isFinite(minX)) return Infinity
+      const { w, h } = viewSize()
+      const insets = getViewportInsets()
+      const padding = 80
+      const availW = Math.max(1, w - insets.left - insets.right)
+      const availH = Math.max(1, h - insets.top - insets.bottom)
+      return Math.min((availW - padding * 2) / Math.max(1, maxX - minX), (availH - padding * 2) / Math.max(1, maxY - minY))
+    }
+    function settleZoomFloor() {
+      zoomFloor = Math.min(GRAPH_ZOOM_MIN, fitScale(simNodes) * 0.8)
+      zoomBehavior.scaleExtent([zoomFloor, GRAPH_ZOOM_MAX])
+    }
+
     const zoomBehavior: ZoomBehavior<HTMLCanvasElement, unknown> = d3Zoom<HTMLCanvasElement, unknown>()
-      .scaleExtent([GRAPH_ZOOM_MIN, GRAPH_ZOOM_MAX])
+      .scaleExtent([zoomFloor, GRAPH_ZOOM_MAX])
       .filter(event => {
         // Wheel input is ours (see `onWheel` below): d3's wheel handler zooms
         // on every scroll, which turns a two-finger swipe into a zoom.
@@ -1560,23 +1577,12 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       if (!isFinite(minX)) return zoomIdentity
       const { w, h } = viewSize()
       const insets = getViewportInsets()
-      const availLeft = insets.left
-      const availRight = w - insets.right
-      const availTop = insets.top
-      const availBottom = h - insets.bottom
-      const availW = Math.max(1, availRight - availLeft)
-      const availH = Math.max(1, availBottom - availTop)
-      const padding = 80
-      const bboxW = Math.max(1, maxX - minX)
-      const bboxH = Math.max(1, maxY - minY)
-      const scaleX = (availW - padding * 2) / bboxW
-      const scaleY = (availH - padding * 2) / bboxH
-      const k = Math.min(kMax, Math.max(GRAPH_ZOOM_MIN, Math.min(scaleX, scaleY)))
+      const k = Math.min(kMax, Math.max(zoomFloor, fitScale(subset)))
       const cx = (minX + maxX) / 2
       const cy = (minY + maxY) / 2
       // Centre on the available rect's midpoint, not the canvas's midpoint.
-      const availCx = (availLeft + availRight) / 2
-      const availCy = (availTop + availBottom) / 2
+      const availCx = (insets.left + w - insets.right) / 2
+      const availCy = (insets.top + h - insets.bottom) / 2
       const tx = availCx - k * cx
       const ty = availCy - k * cy
       return zoomIdentity.translate(tx, ty).scale(k)
@@ -1585,6 +1591,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     // pan/zoom persistence across visits. Otherwise fall back to fitting
     // all nodes to the viewport. The persisted transform was captured
     // under whatever sidebar state the user left, so we apply it as-is.
+    settleZoomFloor()
     const initialTransform = persistedGraphState.camera
       ? zoomIdentity
           .translate(persistedGraphState.camera.x, persistedGraphState.camera.y)
@@ -1615,7 +1622,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       const own = zoomOfNode(indexOf.get(id)!)
       const floor = tuningRef.current.fadeZoom
       const kLabel = labelFullZoom(Number.isFinite(own) ? own : floor, floor)
-      const k = Math.min(GRAPH_ZOOM_MAX, Math.max(GRAPH_ZOOM_MIN, zoomScale, kLabel))
+      const k = Math.min(GRAPH_ZOOM_MAX, Math.max(zoomFloor, zoomScale, kLabel))
       const { w, h } = viewSize()
       const insets = getViewportInsets()
       const cx = (insets.left + w - insets.right) / 2
@@ -1737,6 +1744,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
         }
       }
       ticked = true
+      settleZoomFloor()
       // The labels have their places: the followed node gets its last
       // centring at the zoom its label needs, so it waits for them.
       if (followId !== null) {
@@ -1874,6 +1882,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
         dim: scene.dim,
         hovered: hoveredIndex === -1 ? null : simNodes[hoveredIndex]!.id,
         searching: scene.matches !== null,
+        lod: layer.levelOfDetail(),
         nodes: simNodes.map((n, i) => {
           const sx = scene.x[i]! * k + tx
           const sy = scene.y[i]! * k + ty
@@ -1898,7 +1907,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
             fillHi: scene.fillHi[i]!,
             label: {
               lines: scene.lines[i]!,
-              opacity: scene.alwaysLabels ? 1 : labelOpacity(k, scene.labelZoom[i]!, scene.fadeZoom),
+              opacity: labelOpacity(k, scene.labelZoom[i]!, scene.fadeZoom),
               px: m.px,
               ...box,
             },
@@ -2068,10 +2077,6 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
                 reflowOnToggle.current = true
                 setShowDays(on)
               }} />
-            </label>
-            <label className="graph-control-row">
-              <span className="graph-control-label">Always show labels</span>
-              <Switch checked={alwaysShowLabels} onChange={setAlwaysShowLabels} />
             </label>
             <details className="graph-tuning">
               <summary className="graph-tuning-summary">

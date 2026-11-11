@@ -11,15 +11,35 @@
 // the canvas stroked whole never blended with itself: solid edges of one
 // paint under an alpha below 1 (a tag edge at rest, every edge a search
 // fades) are drawn as their coverage into a texture that keeps the most of
-// each pixel, then laid down once in their colour. Edges draw in the canvas's
-// bucket order: the solid ones by paint, in the order a paint first appears,
-// then the gradient ones by index.
+// each pixel, then laid down once in their colour: four groups at a time,
+// one to a channel, laid down in one pass. Edges draw by paint: the dashed
+// tag edges first, under the links, then the solid links, each in the order
+// its paint first appears, then the gradient ones by index.
 //
 // The places live in a texture the shaders read by node index, written again
 // at each tick; the colours, radii and edges at a build or a change of
 // colours; what a switch hides, a search matches or the highlight raised in
 // one flag per node and edge, written when it changes.
+//
+// The level of detail (part 6, graph-lod.ts): a node a few pixels across is
+// one GPU point, the same disc; links fade by their length on screen while
+// the screen holds more of them than a frame draws; and past LIVE_NODES_MOST
+// nodes on screen the links draw across frames into a kept picture, which
+// follows the camera as an image while it moves and cross-fades to the next
+// once it is whole.
 
+import {
+  KEPT_FRAMES,
+  linkBudget,
+  linkFade,
+  LIVE_NODES_BACK,
+  LIVE_NODES_MOST,
+  lodSample,
+  NO_FADE,
+  screenLoad,
+  type LinkFade,
+  type LodSample,
+} from './graph-lod.js'
 import type { ColorChannels, GraphPaints, Rgba } from './graph-paints.js'
 import { screenMeasures, type GraphCamera, type GraphScene, type GraphViewport } from './graph-scene.js'
 
@@ -37,6 +57,14 @@ export const RING_HOVER_WIDTH = 3
 /** The focus ring's and a match's, in body units. */
 export const FOCUS_WIDTH = 4
 export const MATCH_WIDTH = 3
+/**
+ * The widest node drawn as one GPU point, in CSS pixels. A point leaves the
+ * picture whole once its centre leaves the window, which a node this small
+ * does unseen; a larger one is a square of two triangles, cut at the edge.
+ * Each frame draws the nodes this small as points, then the rest as
+ * squares: at a million nodes, points save 4 to 6 ms a frame on this Mac.
+ */
+export const POINT_MOST_PX = 6
 
 /** An edge at rest: its opacity, whatever its paint. */
 export function edgeAlpha(scene: GraphScene, e: number, lit: boolean): number {
@@ -54,9 +82,11 @@ export interface EdgeGroup {
 }
 
 /**
- * The edges in the canvas's bucket order: solid edges grouped by paint and
- * dash, the groups in the order each first appears by index, then every
- * gradient edge by index.
+ * The edges by paint: solid edges grouped by paint and dash, the dashed
+ * groups first and then the rest, each in the order its paint first appears
+ * by index, then every gradient edge by index. The dashed groups sit
+ * together so their coverage gathers four to a pass (part 6, 2026-11-11);
+ * the canvas took them in the order they first appeared, among the links.
  */
 export function edgeOrder(scene: GraphScene): { order: Int32Array; groups: EdgeGroup[] } {
   const buckets = new Map<string, number[]>()
@@ -81,7 +111,8 @@ export function edgeOrder(scene: GraphScene): { order: Int32Array; groups: EdgeG
   const order = new Int32Array(scene.edgeCount)
   const groups: EdgeGroup[] = []
   let at = 0
-  for (const { key, stroke, dashed } of keys) {
+  const ordered = [...keys.filter(k => k.dashed), ...keys.filter(k => !k.dashed)]
+  for (const { key, stroke, dashed } of ordered) {
     const bucket = buckets.get(key)!
     groups.push({ stroke, dashed, start: at, count: bucket.length })
     for (const e of bucket) order[at++] = e
@@ -93,6 +124,97 @@ export function edgeOrder(scene: GraphScene): { order: Int32Array; groups: EdgeG
   return { order, groups }
 }
 
+/**
+ * The edges' drawing as steps: runs drawn straight, and the solid groups
+ * under an alpha below 1 four at a time, each one's coverage gathered into a
+ * channel of a cleared texture, then the four laid down in one pass, in
+ * order. Live, a frame runs them all; for the kept picture, a frame runs as
+ * many edges as its budget holds.
+ */
+export type EdgeStep =
+  | { kind: 'draw'; start: number; count: number }
+  | { kind: 'clear' }
+  | { kind: 'cover'; start: number; count: number; channel: number }
+  | { kind: 'lay'; layers: { stroke: string; alpha: number }[] }
+
+/** The groups a coverage pass gathers: a texture's four channels. */
+const CHANNELS = 4
+
+export function edgeSteps(groups: readonly EdgeGroup[], searching: boolean): EdgeStep[] {
+  const steps: EdgeStep[] = []
+  let run: { kind: 'draw'; start: number; count: number } | null = null
+  let lay: { kind: 'lay'; layers: { stroke: string; alpha: number }[] } | null = null
+  const closeLay = () => {
+    if (lay) steps.push(lay)
+    lay = null
+  }
+  for (const group of groups) {
+    const alpha = group.stroke === null ? 1 : searching ? SEARCH_EDGE_ALPHA : group.dashed ? DASHED_ALPHA : 1
+    if (group.stroke === null || alpha >= 1) {
+      closeLay()
+      if (run === null) {
+        run = { kind: 'draw', start: group.start, count: 0 }
+        steps.push(run)
+      }
+      run.count += group.count
+      continue
+    }
+    run = null
+    if (lay === null) {
+      steps.push({ kind: 'clear' })
+      lay = { kind: 'lay', layers: [] }
+    }
+    const current: { kind: 'lay'; layers: { stroke: string; alpha: number }[] } = lay
+    steps.push({ kind: 'cover', start: group.start, count: group.count, channel: current.layers.length })
+    current.layers.push({ stroke: group.stroke, alpha })
+    if (current.layers.length === CHANNELS) closeLay()
+  }
+  closeLay()
+  return steps
+}
+
+/**
+ * The lists the nodes' squares pass draws from, each in index order, so
+ * squares overlap as they did: the tags, for their rings; and the blocks at
+ * or past each of a few radii, the largest first. A frame draws the discs
+ * small enough as points and the rest from the shortest list that holds
+ * them; with none, every node an instance. A list longer than half the
+ * nodes saves little over that, so the lists stop there.
+ */
+export interface NodeLists {
+  /** Every list, one after another. */
+  nodes: Uint32Array
+  tags: { offset: number; count: number }
+  /** The blocks of `radius` or more, the largest `radius` first. */
+  from: { radius: number; offset: number; count: number }[]
+}
+
+export function nodeLists(scene: GraphScene): NodeLists {
+  const tags: number[] = []
+  let most = 0
+  let least = Infinity
+  for (let i = 0; i < scene.count; i++) {
+    if (scene.tag[i] !== 0) {
+      tags.push(i)
+      continue
+    }
+    most = Math.max(most, scene.r[i]!)
+    least = Math.min(least, scene.r[i]!)
+  }
+  const lists: number[][] = [tags]
+  const from: { radius: number; offset: number; count: number }[] = []
+  let offset = tags.length
+  for (let radius = most / 1.25; radius > least; radius /= 1.25) {
+    const list: number[] = []
+    for (let i = 0; i < scene.count; i++) if (scene.tag[i] === 0 && scene.r[i]! >= radius) list.push(i)
+    if (list.length > scene.count / 2) break
+    lists.push(list)
+    from.push({ radius, offset, count: list.length })
+    offset += list.length
+  }
+  return { nodes: Uint32Array.from(lists.flat()), tags: { offset: 0, count: tags.length }, from }
+}
+
 // A number as GLSL writes a float.
 const f = (n: number): string => (Number.isInteger(n) ? n.toFixed(1) : String(n))
 
@@ -100,6 +222,10 @@ const f = (n: number): string => (Number.isInteger(n) ? n.toFixed(1) : String(n)
 const HIDDEN = 1
 const RAISED = 2
 const MATCH = 4
+// An edge's: the kept picture keeps a raised edge, which the canvas above
+// draws again over the veil, so a hover doesn't draw the picture again.
+const EDGE_HIDDEN = 1
+const EDGE_RAISED = 2
 
 const COMMON = `#version 300 es
 precision highp float;
@@ -126,19 +252,29 @@ layout(location = 4) in uint aDashed;
 layout(location = 5) in uint aSkip;
 uniform float uWidth;
 uniform float uSearching;
+uniform uint uSkipMask;
+uniform vec2 uFade;
 out vec4 vColA;
 out vec4 vColB;
 out float vAlong;
 out float vAcross;
 out float vLen;
 out float vAlpha;
+out float vFade;
 flat out uint vDashed;
 void main() {
-  if (aSkip != 0u) { gl_Position = AWAY; return; }
+  if ((aSkip & uSkipMask) != 0u) { gl_Position = AWAY; return; }
   vec2 a = deviceOf(placeOf(aEnds.x));
   vec2 b = deviceOf(placeOf(aEnds.y));
   vec2 d = b - a;
   float len = length(d);
+  // Long on screen past the budget: fading from uFade.x, gone at uFade.y.
+  float fade = 1.0;
+  if (uFade.y > 0.0) {
+    if (len >= uFade.y) { gl_Position = AWAY; return; }
+    float t = clamp((len - uFade.x) / max(uFade.y - uFade.x, 1e-3), 0.0, 1.0);
+    fade = 1.0 - t * t * (3.0 - 2.0 * t);
+  }
   vec2 dir = len > 1e-4 ? d / len : vec2(1.0, 0.0);
   vec2 nrm = vec2(-dir.y, dir.x);
   float reach = max(uWidth * uDpr, 1.0) * 0.5 + 1.0;
@@ -151,7 +287,8 @@ void main() {
   vAcross = across;
   vLen = len;
   vDashed = aDashed;
-  vAlpha = uSearching > 0.5 ? ${f(SEARCH_EDGE_ALPHA)} : aDashed != 0u ? ${f(DASHED_ALPHA)} : 1.0;
+  vFade = fade;
+  vAlpha = (uSearching > 0.5 ? ${f(SEARCH_EDGE_ALPHA)} : aDashed != 0u ? ${f(DASHED_ALPHA)} : 1.0) * fade;
 }`
 
 const EDGE_FS = `#version 300 es
@@ -163,6 +300,7 @@ in float vAlong;
 in float vAcross;
 in float vLen;
 in float vAlpha;
+in float vFade;
 flat in uint vDashed;
 uniform float uWidth;
 uniform float uDash;
@@ -183,7 +321,7 @@ void main() {
     cover *= clamp(mid + 0.5 - d, 0.0, 1.0);
   }
   if (cover <= 0.0) discard;
-  if (uCoverOnly > 0.5) { o = vec4(cover); return; }
+  if (uCoverOnly > 0.5) { o = vec4(cover * vFade); return; }
   vec4 c = mix(vColA, vColB, clamp(vAlong / max(vLen, 1e-4), 0.0, 1.0));
   float a = c.a * vAlpha * cover;
   o = vec4(c.rgb * a, a);
@@ -191,11 +329,16 @@ void main() {
 
 const NODE_VS = `${COMMON}
 layout(location = 0) in vec2 aCorner;
-layout(location = 1) in float aRadius;
-layout(location = 2) in vec4 aCol;
-layout(location = 3) in uint aTag;
-layout(location = 4) in uint aFlags;
+layout(location = 1) in uint aNode;
+uniform highp sampler2D uRadius;
+uniform highp sampler2D uFill;
+uniform highp usampler2D uTag;
+uniform highp usampler2D uFlags;
 uniform int uMode;
+uniform int uPoints;
+uniform int uIndirect;
+uniform int uSplit;
+uniform float uPointMost;
 uniform int uHovered;
 uniform int uFocused;
 uniform float uSearching;
@@ -204,42 +347,62 @@ uniform vec4 uAccent;
 out vec2 vOff;
 out float vR;
 out float vW;
+out float vReach;
 out vec4 vCol;
 out float vAlpha;
 flat out int vRing;
+flat out int vPoint;
 void main() {
-  int i = gl_InstanceID;
-  bool tag = aTag != 0u;
+  // The node: a vertex's, an instance's, or one a list names.
+  uint n = uIndirect == 1 ? aNode : uint(uPoints == 1 ? gl_VertexID : gl_InstanceID);
+  int i = int(n);
+  ivec2 cell = ivec2(int(n & 2047u), int(n >> 11u));
+  bool tag = texelFetch(uTag, cell, 0).r != 0u;
+  uint flags = texelFetch(uFlags, cell, 0).r;
   bool searching = uSearching > 0.5;
-  bool match = (aFlags & ${MATCH}u) != 0u;
+  bool match = (flags & ${MATCH}u) != 0u;
   bool marked = (searching && match) || i == uFocused;
   float markWidth = (searching && match ? ${f(MATCH_WIDTH)} : ${f(FOCUS_WIDTH)}) * uS;
   bool draws;
   float width = 0.0;
-  vec4 col = aCol;
+  vec4 fill = texelFetch(uFill, cell, 0);
+  vec4 col = fill;
   if (uMode == 0) {
     draws = !tag;
   } else if (uMode == 1) {
     draws = tag;
-    col = marked ? uAccent : aCol;
+    col = marked ? uAccent : fill;
     width = marked ? markWidth : (i == uHovered ? ${f(RING_HOVER_WIDTH)} : ${f(RING_WIDTH)}) * uS;
   } else {
     draws = !tag && marked;
     col = uAccent;
     width = markWidth;
   }
-  if (!draws || (aFlags & ${HIDDEN | RAISED}u) != 0u) { gl_Position = AWAY; return; }
-  float r = aRadius * uS * uDpr;
+  if (!draws || (flags & ${HIDDEN | RAISED}u) != 0u) { gl_Position = AWAY; gl_PointSize = 0.0; return; }
+  float r = texelFetch(uRadius, cell, 0).r * uS * uDpr;
   float w = width * uDpr;
   float reach = r + (uMode == 0 ? 0.0 : max(w, 1.0) * 0.5) + 1.0;
-  vec2 off = aCorner * reach;
-  gl_Position = clipOf(deviceOf(placeOf(uint(i))) + off);
-  vOff = off;
+  // Split, the points pass draws the nodes small enough, the squares pass the rest.
+  if (uSplit == 1 && (uPoints == 1) != (reach <= uPointMost)) { gl_Position = AWAY; gl_PointSize = 0.0; return; }
+  vec2 centre = deviceOf(placeOf(n));
+  if (uPoints == 1) {
+    // One point, a square 2 * reach across: gl_PointCoord gives the
+    // fragment shader the offset the quad's corners would.
+    gl_Position = clipOf(centre);
+    gl_PointSize = 2.0 * reach;
+    vOff = vec2(0.0);
+  } else {
+    vec2 off = aCorner * reach;
+    gl_Position = clipOf(centre + off);
+    vOff = off;
+  }
   vR = r;
   vW = w;
+  vReach = reach;
   vCol = col;
   vAlpha = searching && !match ? ${f(SEARCH_NODE_ALPHA)} : 1.0;
   vRing = uMode == 0 ? 0 : 1;
+  vPoint = uPoints;
 }`
 
 const NODE_FS = `#version 300 es
@@ -247,12 +410,15 @@ precision highp float;
 in vec2 vOff;
 in float vR;
 in float vW;
+in float vReach;
 in vec4 vCol;
 in float vAlpha;
 flat in int vRing;
+flat in int vPoint;
 out vec4 o;
 void main() {
-  float d = length(vOff);
+  vec2 off = vPoint == 1 ? (gl_PointCoord * 2.0 - 1.0) * vReach : vOff;
+  float d = length(off);
   float cover = vRing == 1
     ? clamp(max(vW, 1.0) * 0.5 + 0.5 - abs(d - vR), 0.0, 1.0) * min(vW, 1.0)
     : clamp(vR + 0.5 - d, 0.0, 1.0);
@@ -270,14 +436,46 @@ void main() {
 
 const SCREEN_FS = `#version 300 es
 precision highp float;
+precision highp int;
 uniform vec4 uColor;
-uniform float uFromCover;
+uniform int uLayers;
+uniform vec4 uLayerColor[4];
 uniform highp sampler2D uCover;
 out vec4 o;
 void main() {
-  float cover = uFromCover > 0.5 ? texelFetch(uCover, ivec2(gl_FragCoord.xy), 0).r : 1.0;
-  float a = uColor.a * cover;
-  o = vec4(uColor.rgb * a, a);
+  if (uLayers == 0) {
+    o = vec4(uColor.rgb * uColor.a, uColor.a);
+    return;
+  }
+  // Each group in its colour over the ones before it, as laying them down
+  // one after another would.
+  vec4 cover = texelFetch(uCover, ivec2(gl_FragCoord.xy), 0);
+  vec4 s = vec4(0.0);
+  for (int i = 0; i < 4; i++) {
+    if (i >= uLayers) break;
+    float a = uLayerColor[i].a * cover[i];
+    s = vec4(uLayerColor[i].rgb * a, a) + s * (1.0 - a);
+  }
+  o = s;
+}`
+
+// The kept picture laid on the screen: drawn at camera uFrom, shown at uTo,
+// so while the camera moves it follows as an image.
+const PICTURE_FS = `#version 300 es
+precision highp float;
+uniform highp sampler2D uPicture;
+uniform vec3 uFrom;
+uniform vec3 uTo;
+uniform vec2 uSize;
+uniform float uDpr;
+uniform float uAlpha;
+out vec4 o;
+void main() {
+  vec2 css = vec2(gl_FragCoord.x, uSize.y - gl_FragCoord.y) / uDpr;
+  vec2 then = ((css - uTo.yz) / uTo.x * uFrom.x + uFrom.yz) * uDpr;
+  vec2 uv = vec2(then.x, uSize.y - then.y) / uSize;
+  if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) discard;
+  o = texture(uPicture, uv) * uAlpha;
 }`
 
 type Program = { program: WebGLProgram; uniforms: Map<string, WebGLUniformLocation | null> }
@@ -310,10 +508,56 @@ function uniform(gl: WebGL2RenderingContext, p: Program, name: string): WebGLUni
   return at
 }
 
+const sameCamera = (a: GraphCamera, b: GraphCamera): boolean => a.k === b.k && a.x === b.x && a.y === b.y
+
 const TEX_WIDTH = 2048
 // Per edge in the instance buffer: its ends (2 × u32), its two colours
 // (2 × 4 × u8) and its dash (u32).
 const EDGE_STRIDE = 20
+
+/** A picture of the links, kept between frames. */
+interface Picture {
+  texture: WebGLTexture
+  frame: WebGLFramebuffer
+  camera: GraphCamera
+  /** What it was drawn from: all but the places, and the places. */
+  key: string
+  places: number
+  fade: LinkFade
+}
+
+/** A kept picture being drawn, a budget of edges a frame. */
+interface Drawing {
+  picture: Picture
+  steps: EdgeStep[]
+  step: number
+  /** Into the step's edges. */
+  done: number
+  perFrame: number
+  fade: LinkFade
+}
+
+/** The level of detail a frame took, for probes and specs. */
+export interface GraphLod {
+  /** Links fading from `fadeStart` to `fadeEnd` pixels on screen; 0 when none fade. */
+  fadeStart: number
+  fadeEnd: number
+  /** Links drawn across frames into a kept picture. */
+  kept: boolean
+  /** The kept picture still being drawn, or cross-fading in. */
+  catchingUp: boolean
+  /** Some nodes drawn as GPU points: those POINT_MOST_PX across or less. */
+  points: boolean
+  /** Nodes on screen, estimated. */
+  nodesOnScreen: number
+  /** The links' budget, in pixels. */
+  budget: number
+  /** The GPU's time for the links and for the nodes, in ms, as last timed; 0 where it has no timer. */
+  linkMs: number
+  nodeMs: number
+}
+
+type TimerExt = { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number }
 
 /** The scene's bulk, drawn on a WebGL2 canvas. One per build of the scene. */
 export class GraphLayer {
@@ -324,24 +568,49 @@ export class GraphLayer {
   private edgeProgram!: Program
   private nodeProgram!: Program
   private screenProgram!: Program
+  private pictureProgram!: Program
   private corners!: WebGLBuffer
   private edgeData!: WebGLBuffer
   private edgeSkipBuffer!: WebGLBuffer
   private edgeVao!: WebGLVertexArrayObject
-  private nodeRadius!: WebGLBuffer
-  private nodeColor!: WebGLBuffer
-  private nodeTag!: WebGLBuffer
-  private nodeFlagBuffer!: WebGLBuffer
-  private nodeVao!: WebGLVertexArrayObject
+  // A node's radius, fill, tag and flags, in textures read by its index.
+  private nodeRadius!: WebGLTexture
+  private nodeFill!: WebGLTexture
+  private nodeTag!: WebGLTexture
+  private nodeFlagTexture!: WebGLTexture
+  // The squares: every node an instance, or a list's nodes.
+  private squareVao!: WebGLVertexArrayObject
+  private listVao!: WebGLVertexArrayObject
+  private listBuffer!: WebGLBuffer
+  private pointVao!: WebGLVertexArrayObject
   private emptyVao!: WebGLVertexArrayObject
   private places!: WebGLTexture
   private cover!: WebGLTexture
   private coverFrame!: WebGLFramebuffer
   private coverW = 0
   private coverH = 0
+  private timer: TimerExt | null = null
+  private timings: { query: WebGLQuery; kind: 'measure' | 'links' | 'nodes'; fill: number }[] = []
+  private linkMs = 0
+  private nodeMs = 0
+  // The drawing the link budget is measured on, made at the first measure.
+  private measure: { places: WebGLTexture; edges: WebGLBuffer; skip: WebGLBuffer; vao: WebGLVertexArrayObject; texture: WebGLTexture; frame: WebGLFramebuffer; count: number; fill: number } | null = null
+  private pointMost = 1
+  // The kept pictures: the one shown, the one being drawn, the one fading out.
+  private pictures: Picture[] = []
+  private shown: Picture | null = null
+  private drawing: Drawing | null = null
+  private crossFade: { from: Picture; start: number } | null = null
+  private lastCamera: GraphCamera | null = null
+  private kept = false
   // CPU copies.
   private readonly rows: number
   private readonly placeData: Float32Array
+  // The blocks' radii, and the lists the squares pass draws from (`nodeLists`).
+  private readonly maxRadius: number
+  private readonly minRadius: number
+  private readonly lists: NodeLists
+  private readonly sample: LodSample
   private order: Int32Array = new Int32Array(0)
   private slotOfEdge: Int32Array
   private groups: EdgeGroup[] = []
@@ -355,6 +624,10 @@ export class GraphLayer {
   private paintsDue = true
   private flagsDue = true
   private lost = false
+  // What the links were drawn from: the places, and everything else.
+  private placesVersion = 0
+  private version = 0
+  private lod: GraphLod = { fadeStart: 0, fadeEnd: 0, kept: false, catchingUp: false, points: false, nodesOnScreen: 0, budget: 0, linkMs: 0, nodeMs: 0 }
 
   constructor(canvas: HTMLCanvasElement, scene: GraphScene, channels: ColorChannels) {
     const gl = canvas.getContext('webgl2', {
@@ -372,7 +645,18 @@ export class GraphLayer {
     this.placeData = new Float32Array(TEX_WIDTH * this.rows * 2)
     this.slotOfEdge = new Int32Array(scene.edgeCount)
     this.edgeSkip = new Uint8Array(scene.edgeCount)
-    this.nodeFlags = new Uint8Array(scene.count)
+    this.nodeFlags = new Uint8Array(TEX_WIDTH * this.rows)
+    this.lists = nodeLists(scene)
+    let maxRadius = 0
+    let minRadius = Infinity
+    for (let i = 0; i < scene.count; i++) {
+      if (scene.tag[i] !== 0) continue
+      maxRadius = Math.max(maxRadius, scene.r[i]!)
+      minRadius = Math.min(minRadius, scene.r[i]!)
+    }
+    this.maxRadius = maxRadius
+    this.minRadius = minRadius
+    this.sample = lodSample(scene.edgeCount, scene.count)
     this.makeResources()
   }
 
@@ -392,6 +676,7 @@ export class GraphLayer {
     this.edgeProgram = compile(gl, EDGE_VS, EDGE_FS)
     this.nodeProgram = compile(gl, NODE_VS, NODE_FS)
     this.screenProgram = compile(gl, SCREEN_VS, SCREEN_FS)
+    this.pictureProgram = compile(gl, SCREEN_VS, PICTURE_FS)
     this.corners = gl.createBuffer()!
     gl.bindBuffer(gl.ARRAY_BUFFER, this.corners)
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW)
@@ -408,51 +693,71 @@ export class GraphLayer {
       gl.vertexAttribDivisor(at, 1)
     }
 
-    this.nodeRadius = gl.createBuffer()!
-    this.nodeColor = gl.createBuffer()!
-    this.nodeTag = gl.createBuffer()!
-    this.nodeFlagBuffer = gl.createBuffer()!
-    this.nodeVao = gl.createVertexArray()!
-    gl.bindVertexArray(this.nodeVao)
+    this.listBuffer = gl.createBuffer()!
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.listBuffer)
+    gl.bufferData(gl.ARRAY_BUFFER, this.lists.nodes, gl.STATIC_DRAW)
+    this.squareVao = gl.createVertexArray()!
+    gl.bindVertexArray(this.squareVao)
     gl.bindBuffer(gl.ARRAY_BUFFER, this.corners)
     gl.enableVertexAttribArray(0)
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0)
-    const perNode = (at: number, buffer: WebGLBuffer, size: number, type: number, normalized: boolean, integer: boolean) => {
-      gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
-      gl.enableVertexAttribArray(at)
-      if (integer) gl.vertexAttribIPointer(at, size, type, 0, 0)
-      else gl.vertexAttribPointer(at, size, type, normalized, 0, 0)
-      gl.vertexAttribDivisor(at, 1)
-    }
-    perNode(1, this.nodeRadius, 1, gl.FLOAT, false, false)
-    perNode(2, this.nodeColor, 4, gl.UNSIGNED_BYTE, true, false)
-    perNode(3, this.nodeTag, 1, gl.UNSIGNED_BYTE, false, true)
-    perNode(4, this.nodeFlagBuffer, 1, gl.UNSIGNED_BYTE, false, true)
+    this.listVao = gl.createVertexArray()!
+    gl.bindVertexArray(this.listVao)
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.corners)
+    gl.enableVertexAttribArray(0)
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0)
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.listBuffer)
+    gl.enableVertexAttribArray(1)
+    gl.vertexAttribIPointer(1, 1, gl.UNSIGNED_INT, 0, 0)
+    gl.vertexAttribDivisor(1, 1)
+    this.pointVao = gl.createVertexArray()!
+    // The node's list entry, read only from a list: elsewhere WebGL2 still
+    // wants its default value an integer, as the shader declares it.
+    gl.vertexAttribI4ui(1, 0, 0, 0, 0)
     this.emptyVao = gl.createVertexArray()!
     gl.bindVertexArray(null)
 
     this.places = gl.createTexture()!
     gl.bindTexture(gl.TEXTURE_2D, this.places)
     gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RG32F, TEX_WIDTH, this.rows)
-    this.nearest()
+    this.filter(gl.NEAREST)
 
     this.cover = gl.createTexture()!
     this.coverFrame = gl.createFramebuffer()!
     this.coverW = 0
     this.coverH = 0
+    this.pictures = []
+    this.shown = null
+    this.drawing = null
+    this.crossFade = null
+    this.timings = []
+    this.measure = null
+    this.timer = gl.getExtension('EXT_disjoint_timer_query_webgl2') as TimerExt | null
+    this.pointMost = (gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE) as Float32Array)[1] ?? 1
 
-    // The node buffers' sizes, and the radii and tags, which a build fixes.
+    // The nodes' textures, and the radii and tags, which a build fixes.
     const scene = this.scene
-    const radii = new Float32Array(scene.count)
-    for (let i = 0; i < scene.count; i++) radii[i] = scene.r[i]!
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.nodeRadius)
-    gl.bufferData(gl.ARRAY_BUFFER, radii, gl.STATIC_DRAW)
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.nodeTag)
-    gl.bufferData(gl.ARRAY_BUFFER, scene.tag, gl.STATIC_DRAW)
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.nodeColor)
-    gl.bufferData(gl.ARRAY_BUFFER, scene.count * 4, gl.DYNAMIC_DRAW)
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.nodeFlagBuffer)
-    gl.bufferData(gl.ARRAY_BUFFER, scene.count, gl.DYNAMIC_DRAW)
+    const texture = (format: number) => {
+      const t = gl.createTexture()!
+      gl.bindTexture(gl.TEXTURE_2D, t)
+      gl.texStorage2D(gl.TEXTURE_2D, 1, format, TEX_WIDTH, this.rows)
+      this.filter(gl.NEAREST)
+      return t
+    }
+    this.nodeRadius = texture(gl.R32F)
+    this.nodeFill = texture(gl.RGBA8)
+    this.nodeTag = texture(gl.R8UI)
+    this.nodeFlagTexture = texture(gl.R8UI)
+    const radii = new Float32Array(TEX_WIDTH * this.rows)
+    const tags = new Uint8Array(TEX_WIDTH * this.rows)
+    for (let i = 0; i < scene.count; i++) {
+      radii[i] = scene.r[i]!
+      tags[i] = scene.tag[i]!
+    }
+    gl.bindTexture(gl.TEXTURE_2D, this.nodeRadius)
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, TEX_WIDTH, this.rows, gl.RED, gl.FLOAT, radii)
+    gl.bindTexture(gl.TEXTURE_2D, this.nodeTag)
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, TEX_WIDTH, this.rows, gl.RED_INTEGER, gl.UNSIGNED_BYTE, tags)
     gl.bindBuffer(gl.ARRAY_BUFFER, this.edgeData)
     gl.bufferData(gl.ARRAY_BUFFER, Math.max(1, scene.edgeCount) * EDGE_STRIDE, gl.DYNAMIC_DRAW)
     gl.bindBuffer(gl.ARRAY_BUFFER, this.edgeSkipBuffer)
@@ -463,10 +768,10 @@ export class GraphLayer {
     this.flagsDue = true
   }
 
-  private nearest(): void {
+  private filter(mode: number): void {
     const gl = this.gl
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mode)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, mode)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
   }
@@ -486,6 +791,11 @@ export class GraphLayer {
     this.flagsDue = true
   }
 
+  /** The level of detail the last frame took. */
+  levelOfDetail(): GraphLod {
+    return { ...this.lod }
+  }
+
   private rgba(css: string): Rgba {
     return this.channels.of(css)
   }
@@ -498,11 +808,12 @@ export class GraphLayer {
     }
     gl.bindTexture(gl.TEXTURE_2D, this.places)
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, TEX_WIDTH, this.rows, gl.RG, gl.FLOAT, placeData)
+    this.placesVersion++
   }
 
   private writePaints(): void {
     const { scene, gl } = this
-    const colors = new Uint8Array(scene.count * 4)
+    const colors = new Uint8Array(TEX_WIDTH * this.rows * 4)
     const put = (out: Uint8Array, at: number, c: Rgba) => {
       out[at] = c[0]
       out[at + 1] = c[1]
@@ -510,8 +821,8 @@ export class GraphLayer {
       out[at + 3] = Math.round(c[3] * 255)
     }
     for (let i = 0; i < scene.count; i++) put(colors, 4 * i, this.rgba(scene.fill[i]!))
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.nodeColor)
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, colors)
+    gl.bindTexture(gl.TEXTURE_2D, this.nodeFill)
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, TEX_WIDTH, this.rows, gl.RGBA, gl.UNSIGNED_BYTE, colors)
 
     const { order, groups } = edgeOrder(scene)
     this.order = order
@@ -534,6 +845,7 @@ export class GraphLayer {
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, bytes)
     // The order moved every edge's slot.
     this.flagsDue = true
+    this.version++
   }
 
   /** Every flag from the scene: at a build, a switch, a new order. */
@@ -544,18 +856,19 @@ export class GraphLayer {
     const matches = scene.matches
     if (matches) for (const i of matches) nodeFlags[i]! |= MATCH
     for (const i of scene.raisedNodes.keys()) nodeFlags[i]! |= RAISED
-    for (let e = 0; e < scene.edgeCount; e++) this.edgeSkip[this.slotOfEdge[e]!] = scene.edgeHidden[e]!
-    for (const e of scene.raisedEdges.keys()) this.edgeSkip[this.slotOfEdge[e]!] = 1
+    for (let e = 0; e < scene.edgeCount; e++) this.edgeSkip[this.slotOfEdge[e]!] = scene.edgeHidden[e] !== 0 ? EDGE_HIDDEN : 0
+    for (const e of scene.raisedEdges.keys()) this.edgeSkip[this.slotOfEdge[e]!]! |= EDGE_RAISED
     this.flaggedNodes = new Set(scene.raisedNodes.keys())
     this.flaggedEdges = new Set(scene.raisedEdges.keys())
     this.matches = matches
     this.uploadFlags()
+    this.version++
   }
 
   private uploadFlags(): void {
     const gl = this.gl
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.nodeFlagBuffer)
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.nodeFlags)
+    gl.bindTexture(gl.TEXTURE_2D, this.nodeFlagTexture)
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, TEX_WIDTH, this.rows, gl.RED_INTEGER, gl.UNSIGNED_BYTE, this.nodeFlags)
     gl.bindBuffer(gl.ARRAY_BUFFER, this.edgeSkipBuffer)
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.edgeSkip)
   }
@@ -572,6 +885,8 @@ export class GraphLayer {
       if (scene.matches) for (const i of scene.matches) this.nodeFlags[i]! |= MATCH
       this.matches = scene.matches
       changed = true
+      // A search fades every edge: a kept picture draws again.
+      this.version++
     }
     for (const i of this.flaggedNodes) {
       if (scene.raisedNodes.has(i)) continue
@@ -587,13 +902,13 @@ export class GraphLayer {
     }
     for (const e of this.flaggedEdges) {
       if (scene.raisedEdges.has(e)) continue
-      this.edgeSkip[this.slotOfEdge[e]!] = scene.edgeHidden[e]!
+      this.edgeSkip[this.slotOfEdge[e]!]! &= ~EDGE_RAISED
       this.flaggedEdges.delete(e)
       changed = true
     }
     for (const e of scene.raisedEdges.keys()) {
       if (this.flaggedEdges.has(e)) continue
-      this.edgeSkip[this.slotOfEdge[e]!] = 1
+      this.edgeSkip[this.slotOfEdge[e]!]! |= EDGE_RAISED
       this.flaggedEdges.add(e)
       changed = true
     }
@@ -607,18 +922,24 @@ export class GraphLayer {
     gl.deleteTexture(this.cover)
     this.cover = gl.createTexture()!
     gl.bindTexture(gl.TEXTURE_2D, this.cover)
-    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.R8, width, height)
-    this.nearest()
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, width, height)
+    this.filter(gl.NEAREST)
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.coverFrame)
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.cover, 0)
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
     this.coverW = width
     this.coverH = height
+    // The kept pictures are the canvas's size too.
+    this.dropPictures()
   }
 
-  draw(camera: GraphCamera, view: GraphViewport, paints: GraphPaints): void {
+  /**
+   * Draws a frame, and answers whether it wants another: the kept picture
+   * still being drawn or cross-fading in, or waiting for the camera to stop.
+   */
+  draw(camera: GraphCamera, view: GraphViewport, paints: GraphPaints, now = performance.now()): boolean {
     const { gl, scene } = this
-    if (this.lost || gl.isContextLost()) return
+    if (this.lost || gl.isContextLost()) return false
     const canvas = gl.canvas as HTMLCanvasElement
     const width = Math.round(view.width * view.dpr)
     const height = Math.round(view.height * view.dpr)
@@ -642,9 +963,15 @@ export class GraphLayer {
     } else {
       this.followRaised()
     }
+    this.readTimings()
+    if (this.timer && linkBudget.measuring) this.measureBudget()
 
     const m = screenMeasures(camera.k, scene.nodeSize)
     const searching = scene.matches !== null
+    const linkPx = Math.max(m.s * scene.linkWidth * view.dpr, 1)
+    const load = screenLoad(scene, this.sample, camera, view, linkPx)
+    if (this.kept ? load.nodes < LIVE_NODES_BACK : load.nodes > LIVE_NODES_MOST) this.kept = !this.kept
+
     gl.viewport(0, 0, width, height)
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
     gl.clearColor(0, 0, 0, 0)
@@ -655,41 +982,36 @@ export class GraphLayer {
     gl.activeTexture(gl.TEXTURE0)
     gl.bindTexture(gl.TEXTURE_2D, this.places)
 
-    // 1. The edges, run by run: solid groups at full opacity together, a
-    // group under it through its coverage, the gradient ones as they come.
-    const ep = this.edgeProgram
-    gl.useProgram(ep.program)
-    this.cameraUniforms(ep, camera, view)
-    gl.uniform1f(uniform(gl, ep, 'uWidth'), m.s * scene.linkWidth)
-    gl.uniform1f(uniform(gl, ep, 'uDash'), 3 * m.s)
-    gl.uniform1f(uniform(gl, ep, 'uSearching'), searching ? 1 : 0)
-    gl.uniform1f(uniform(gl, ep, 'uCoverOnly'), 0)
-    gl.bindVertexArray(this.edgeVao)
-    let runStart = -1
-    let runCount = 0
-    const flush = () => {
-      if (runCount > 0) this.drawEdges(runStart, runCount)
-      runStart = -1
-      runCount = 0
+    // 1. The edges: live, within a frame's budget; or the kept picture.
+    let more = false
+    let fade: LinkFade
+    if (!this.kept) {
+      this.dropPictures()
+      fade = linkFade(load, linkBudget.px)
+      const steps = edgeSteps(this.groups, searching)
+      this.timed('links', fade.fill, () => {
+        this.edgeUniforms(camera, view, m.s, searching, fade, EDGE_HIDDEN | EDGE_RAISED)
+        this.runSteps(steps, { step: 0, done: 0 }, Infinity, null)
+      })
+    } else {
+      const out = this.keptLinks(camera, view, m.s, searching, load, paints, now)
+      more = out.more
+      fade = out.fade
     }
-    for (const group of this.groups) {
-      const alpha = group.stroke === null ? 1 : searching ? SEARCH_EDGE_ALPHA : group.dashed ? DASHED_ALPHA : 1
-      if (group.stroke === null || alpha >= 1) {
-        if (runStart === -1) runStart = group.start
-        runCount += group.count
-        continue
-      }
-      flush()
-      this.drawEdgeGroupOnce(group, alpha, width, height)
-      gl.useProgram(ep.program)
-      gl.bindVertexArray(this.edgeVao)
-    }
-    flush()
+    this.lastCamera = { ...camera }
 
     // 2. The edge veil.
     if (scene.dim > 0) this.veil(this.rgba(paints.surface), EDGE_VEIL * scene.dim)
 
-    // 3. The nodes: discs, then rings, then the marks on discs.
+    // 3. The nodes: discs, then rings, then the marks on discs. The discs
+    // small enough are points, then the larger ones squares, from the
+    // shortest list that holds them all; the rings squares, from the tags'
+    // list; the marks only while something is marked.
+    const pointMost = Math.min(this.pointMost, POINT_MOST_PX * view.dpr) / 2
+    // A disc past this radius is a square (`reach` in NODE_VS).
+    const squareFrom = (pointMost - 1) / (m.s * view.dpr)
+    const points = this.minRadius <= squareFrom
+    const squares = this.maxRadius > squareFrom
     const np = this.nodeProgram
     gl.useProgram(np.program)
     this.cameraUniforms(np, camera, view)
@@ -697,14 +1019,61 @@ export class GraphLayer {
     gl.uniform1f(uniform(gl, np, 'uSearching'), searching ? 1 : 0)
     gl.uniform1i(uniform(gl, np, 'uHovered'), scene.hoveredNode)
     gl.uniform1i(uniform(gl, np, 'uFocused'), scene.focusedNode)
+    gl.uniform1f(uniform(gl, np, 'uPointMost'), pointMost)
     const accent = this.rgba(paints.accent)
     gl.uniform4f(uniform(gl, np, 'uAccent'), accent[0] / 255, accent[1] / 255, accent[2] / 255, accent[3])
-    gl.bindVertexArray(this.nodeVao)
-    for (const mode of [0, 1, 2]) {
+    const units: [string, WebGLTexture][] = [['uRadius', this.nodeRadius], ['uFill', this.nodeFill], ['uTag', this.nodeTag], ['uFlags', this.nodeFlagTexture]]
+    units.forEach(([name, t], k) => {
+      gl.activeTexture(gl.TEXTURE2 + k)
+      gl.bindTexture(gl.TEXTURE_2D, t)
+      gl.uniform1i(uniform(gl, np, name), 2 + k)
+    })
+    gl.activeTexture(gl.TEXTURE0)
+    const pass = (mode: number, kind: 'points' | 'all' | 'list', split: boolean, list?: { offset: number; count: number }) => {
       gl.uniform1i(uniform(gl, np, 'uMode'), mode)
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, scene.count)
+      gl.uniform1i(uniform(gl, np, 'uSplit'), split ? 1 : 0)
+      gl.uniform1i(uniform(gl, np, 'uPoints'), kind === 'points' ? 1 : 0)
+      gl.uniform1i(uniform(gl, np, 'uIndirect'), kind === 'list' ? 1 : 0)
+      if (kind === 'points') {
+        gl.bindVertexArray(this.pointVao)
+        gl.drawArrays(gl.POINTS, 0, scene.count)
+      } else if (kind === 'all') {
+        gl.bindVertexArray(this.squareVao)
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, scene.count)
+      } else if (list && list.count > 0) {
+        gl.bindVertexArray(this.listVao)
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.listBuffer)
+        gl.vertexAttribIPointer(1, 1, gl.UNSIGNED_INT, 0, list.offset * 4)
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, list.count)
+      }
     }
+    this.timed('nodes', 0, () => {
+      if (!points) pass(0, 'all', false)
+      else {
+        pass(0, 'points', true)
+        if (squares) {
+          const list = this.lists.from.find(l => l.radius <= squareFrom)
+          if (list) pass(0, 'list', true, list)
+          else pass(0, 'all', true)
+        }
+      }
+      pass(1, 'list', false, this.lists.tags)
+      if (searching || scene.focusedNode >= 0) pass(2, 'all', false)
+    })
     gl.bindVertexArray(null)
+
+    this.lod = {
+      fadeStart: fade.start,
+      fadeEnd: fade.end,
+      kept: this.kept,
+      catchingUp: more,
+      points,
+      nodesOnScreen: Math.round(load.nodes),
+      budget: linkBudget.px,
+      linkMs: this.linkMs,
+      nodeMs: this.nodeMs,
+    }
+    return more
   }
 
   private cameraUniforms(p: Program, camera: GraphCamera, view: GraphViewport): void {
@@ -713,6 +1082,366 @@ export class GraphLayer {
     gl.uniform2f(uniform(gl, p, 'uView'), view.width, view.height)
     gl.uniform3f(uniform(gl, p, 'uCam'), camera.k, camera.x, camera.y)
     gl.uniform1f(uniform(gl, p, 'uDpr'), view.dpr)
+  }
+
+  private edgeUniforms(camera: GraphCamera, view: GraphViewport, s: number, searching: boolean, fade: LinkFade, skip: number): void {
+    const gl = this.gl
+    const ep = this.edgeProgram
+    gl.useProgram(ep.program)
+    this.cameraUniforms(ep, camera, view)
+    gl.uniform1f(uniform(gl, ep, 'uWidth'), s * this.scene.linkWidth)
+    gl.uniform1f(uniform(gl, ep, 'uDash'), 3 * s)
+    gl.uniform1f(uniform(gl, ep, 'uSearching'), searching ? 1 : 0)
+    gl.uniform1f(uniform(gl, ep, 'uCoverOnly'), 0)
+    gl.uniform1ui(uniform(gl, ep, 'uSkipMask'), skip)
+    gl.uniform2f(uniform(gl, ep, 'uFade'), fade.start, fade.end)
+  }
+
+  /**
+   * Runs the edge steps from `at`, up to `budget` edges, onto `target` (null
+   * for the screen). Answers the edges drawn; `at` moves past them.
+   */
+  private runSteps(steps: readonly EdgeStep[], at: { step: number; done: number }, budget: number, target: WebGLFramebuffer | null): number {
+    const gl = this.gl
+    const ep = this.edgeProgram
+    let drawn = 0
+    let left = budget
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target)
+    gl.bindVertexArray(this.edgeVao)
+    while (at.step < steps.length && left > 0) {
+      const step = steps[at.step]!
+      if (step.kind === 'clear') {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, this.coverFrame)
+        gl.clearColor(0, 0, 0, 0)
+        gl.clear(gl.COLOR_BUFFER_BIT)
+        gl.bindFramebuffer(gl.FRAMEBUFFER, target)
+        at.step++
+        continue
+      }
+      if (step.kind === 'lay') {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, target)
+        this.lay(step.layers.map(l => {
+          const c = this.rgba(l.stroke)
+          return [c[0], c[1], c[2], c[3] * l.alpha] as Rgba
+        }))
+        gl.useProgram(ep.program)
+        gl.bindVertexArray(this.edgeVao)
+        at.step++
+        continue
+      }
+      const n = Math.min(step.count - at.done, left)
+      if (step.kind === 'cover') {
+        // Its coverage, at the most each pixel gets, in its channel.
+        gl.bindFramebuffer(gl.FRAMEBUFFER, this.coverFrame)
+        gl.blendEquation(gl.MAX)
+        gl.colorMask(step.channel === 0, step.channel === 1, step.channel === 2, step.channel === 3)
+        gl.uniform1f(uniform(gl, ep, 'uCoverOnly'), 1)
+        this.drawEdges(step.start + at.done, n)
+        gl.uniform1f(uniform(gl, ep, 'uCoverOnly'), 0)
+        gl.colorMask(true, true, true, true)
+        gl.blendEquation(gl.FUNC_ADD)
+        gl.bindFramebuffer(gl.FRAMEBUFFER, target)
+      } else {
+        this.drawEdges(step.start + at.done, n)
+      }
+      at.done += n
+      left -= n
+      drawn += n
+      if (at.done >= step.count) {
+        at.step++
+        at.done = 0
+      }
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+    return drawn
+  }
+
+  /**
+   * The links past LIVE_NODES_MOST nodes on screen. The picture shown is laid
+   * down at the camera it was drawn at, moved to this one. Once the camera
+   * has stopped for a frame, a new picture is drawn, a frame's budget of
+   * edges at a time, and cross-fades in when whole. A tick of the layout
+   * doesn't stop one being drawn: the next takes the places it missed.
+   */
+  private keptLinks(
+    camera: GraphCamera,
+    view: GraphViewport,
+    s: number,
+    searching: boolean,
+    load: ReturnType<typeof screenLoad>,
+    paints: GraphPaints,
+    now: number,
+  ): { more: boolean; fade: LinkFade } {
+    const gl = this.gl
+    const key = `${this.version}|${this.coverW}x${this.coverH}|${searching ? 1 : 0}|${this.scene.linkWidth}|${this.scene.nodeSize}`
+    const still = this.lastCamera !== null && sameCamera(this.lastCamera, camera)
+    const shown = this.shown
+    const current = shown !== null && shown.key === key && shown.places === this.placesVersion && sameCamera(shown.camera, camera)
+    if (this.drawing && (this.drawing.picture.key !== key || !sameCamera(this.drawing.picture.camera, camera))) this.drawing = null
+    if (!current && this.drawing === null && still) {
+      const fade = linkFade(load, linkBudget.px * KEPT_FRAMES)
+      const picture = this.freePicture(camera, key, fade)
+      const total = this.order.length
+      const frames = Math.min(KEPT_FRAMES * 2, Math.max(1, Math.ceil(fade.fill / linkBudget.px)))
+      // Its own picture, cleared.
+      gl.bindFramebuffer(gl.FRAMEBUFFER, picture.frame)
+      gl.clearColor(0, 0, 0, 0)
+      gl.clear(gl.COLOR_BUFFER_BIT)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+      this.crossFade = null
+      this.drawing = { picture, steps: edgeSteps(this.groups, searching), step: 0, done: 0, perFrame: Math.ceil(total / frames), fade }
+    }
+    const drawing = this.drawing
+    if (drawing) {
+      const at = { step: drawing.step, done: drawing.done }
+      const share = drawing.fade.fill * (drawing.perFrame / Math.max(1, this.order.length))
+      this.timed('links', share, () => {
+        this.edgeUniforms(drawing.picture.camera, view, s, searching, drawing.fade, EDGE_HIDDEN)
+        this.runSteps(drawing.steps, at, drawing.perFrame, drawing.picture.frame)
+      })
+      drawing.step = at.step
+      drawing.done = at.done
+      if (at.step >= drawing.steps.length) {
+        this.crossFade = this.shown ? { from: this.shown, start: now } : { from: drawing.picture, start: now }
+        this.shown = drawing.picture
+        this.drawing = null
+      }
+    }
+
+    // The picture on the screen, cross-fading from the last.
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+    let more = this.drawing !== null
+    if (this.shown) {
+      let t = 1
+      if (this.crossFade) {
+        t = Math.min(1, (now - this.crossFade.start) / Math.max(1, paints.motionQuick))
+        if (t >= 1) this.crossFade = null
+        else more = true
+      }
+      gl.blendFunc(gl.ONE, gl.ONE)
+      if (this.crossFade && this.crossFade.from !== this.shown) this.layPicture(this.crossFade.from, camera, view, 1 - t)
+      this.layPicture(this.shown, camera, view, t)
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+    }
+    const whole = this.shown !== null && this.shown.key === key && this.shown.places === this.placesVersion && sameCamera(this.shown.camera, camera)
+    if (!whole) more = true
+    return { more, fade: this.drawing?.fade ?? this.shown?.fade ?? NO_FADE }
+  }
+
+  /** A picture to draw into, at the places as they are now: any but the one shown. */
+  private freePicture(camera: GraphCamera, key: string, fade: LinkFade): Picture {
+    const gl = this.gl
+    let picture = this.pictures.find(p => p !== this.shown)
+    if (!picture) {
+      const texture = gl.createTexture()!
+      gl.bindTexture(gl.TEXTURE_2D, texture)
+      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, this.coverW, this.coverH)
+      this.filter(gl.LINEAR)
+      const frame = gl.createFramebuffer()!
+      gl.bindFramebuffer(gl.FRAMEBUFFER, frame)
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+      gl.activeTexture(gl.TEXTURE0)
+      gl.bindTexture(gl.TEXTURE_2D, this.places)
+      picture = { texture, frame, camera, key, places: this.placesVersion, fade }
+      this.pictures.push(picture)
+    }
+    picture.camera = { ...camera }
+    picture.key = key
+    picture.places = this.placesVersion
+    picture.fade = fade
+    return picture
+  }
+
+  private layPicture(picture: Picture, camera: GraphCamera, view: GraphViewport, alpha: number): void {
+    const gl = this.gl
+    const pp = this.pictureProgram
+    gl.useProgram(pp.program)
+    gl.activeTexture(gl.TEXTURE1)
+    gl.bindTexture(gl.TEXTURE_2D, picture.texture)
+    gl.uniform1i(uniform(gl, pp, 'uPicture'), 1)
+    gl.uniform3f(uniform(gl, pp, 'uFrom'), picture.camera.k, picture.camera.x, picture.camera.y)
+    gl.uniform3f(uniform(gl, pp, 'uTo'), camera.k, camera.x, camera.y)
+    gl.uniform2f(uniform(gl, pp, 'uSize'), this.coverW, this.coverH)
+    gl.uniform1f(uniform(gl, pp, 'uDpr'), view.dpr)
+    gl.uniform1f(uniform(gl, pp, 'uAlpha'), alpha)
+    gl.activeTexture(gl.TEXTURE0)
+    gl.bindVertexArray(this.emptyVao)
+    gl.drawArrays(gl.TRIANGLES, 0, 3)
+  }
+
+  private dropPictures(): void {
+    if (this.pictures.length === 0) return
+    const gl = this.gl
+    for (const p of this.pictures) {
+      gl.deleteTexture(p.texture)
+      gl.deleteFramebuffer(p.frame)
+    }
+    this.pictures = []
+    this.shown = null
+    this.drawing = null
+    this.crossFade = null
+  }
+
+  /** Times what `draw` sends the GPU, where it has a timer. */
+  private timed(kind: 'measure' | 'links' | 'nodes', fill: number, draw: () => void): void {
+    const gl = this.gl
+    const timer = this.timer
+    if (!timer || this.timings.length >= 12) {
+      draw()
+      return
+    }
+    const query = gl.createQuery()!
+    gl.beginQuery(timer.TIME_ELAPSED_EXT, query)
+    draw()
+    gl.endQuery(timer.TIME_ELAPSED_EXT)
+    this.timings.push({ query, kind, fill })
+  }
+
+  private readTimings(): void {
+    const gl = this.gl
+    const timer = this.timer
+    if (!timer) return
+    while (this.timings.length > 0) {
+      const { query, kind, fill } = this.timings[0]!
+      if (!gl.getQueryParameter(query, gl.QUERY_RESULT_AVAILABLE)) break
+      const disjoint = gl.getParameter(timer.GPU_DISJOINT_EXT) as boolean
+      const ms = (gl.getQueryParameter(query, gl.QUERY_RESULT) as number) / 1e6
+      gl.deleteQuery(query)
+      this.timings.shift()
+      if (disjoint) continue
+      if (kind === 'measure') linkBudget.measured(ms, fill)
+      else if (kind === 'links') this.linkMs = ms
+      else this.nodeMs = ms
+    }
+    if (!linkBudget.measuring && this.measure) this.dropMeasure()
+  }
+
+  /**
+   * What a pixel of link costs this GPU: a drawing of known size, timed, off
+   * screen. Links of 22 to 64 pixels, the far view's, across a 512-pixel
+   * square, laid over each other 24 times as a dense middle lays them, in
+   * gradients, the dearest paint. A few milliseconds of the GPU's, at the
+   * first frames of a window.
+   */
+  private measureBudget(): void {
+    const gl = this.gl
+    if (this.timings.some(t => t.kind === 'measure')) return
+    if (!this.measure) {
+      const SIDE = 512
+      const GRID = 32
+      const SPACING = SIDE / GRID
+      let seed = 7
+      const rand = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296)
+      const placeData = new Float32Array(TEX_WIDTH * 2)
+      for (let i = 0; i < GRID * GRID; i++) {
+        placeData[2 * i] = (i % GRID) * SPACING + rand() * 6
+        placeData[2 * i + 1] = Math.floor(i / GRID) * SPACING + rand() * 6
+      }
+      const pairs: number[] = []
+      for (let r = 0; r < GRID; r++) {
+        for (let c = 0; c < GRID; c++) {
+          const i = r * GRID + c
+          if (c + 4 < GRID) pairs.push(i, i + 4)
+          if (r + 1 < GRID && c + 1 < GRID) pairs.push(i, i + GRID + 1)
+          if (r + 3 < GRID) pairs.push(i, i + 3 * GRID)
+        }
+      }
+      const LAYERS = 24
+      const count = (pairs.length / 2) * LAYERS
+      const data = new ArrayBuffer(count * EDGE_STRIDE)
+      const words = new Uint32Array(data)
+      const bytes = new Uint8Array(data)
+      let fill = 0
+      for (let n = 0; n < count; n++) {
+        const p = n % (pairs.length / 2)
+        const a = pairs[2 * p]!
+        const b = pairs[2 * p + 1]!
+        const at = n * EDGE_STRIDE
+        words[at / 4] = a
+        words[at / 4 + 1] = b
+        bytes.set([200, 80, 60, 255], at + 8)
+        bytes.set([60, 120, 200, 255], at + 12)
+        words[at / 4 + 4] = 0
+        const len = Math.hypot(placeData[2 * b]! - placeData[2 * a]!, placeData[2 * b + 1]! - placeData[2 * a + 1]!)
+        fill += (len + 2) * 3
+      }
+      const places = gl.createTexture()!
+      gl.bindTexture(gl.TEXTURE_2D, places)
+      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RG32F, TEX_WIDTH, 1)
+      this.filter(gl.NEAREST)
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, TEX_WIDTH, 1, gl.RG, gl.FLOAT, placeData)
+      const edges = gl.createBuffer()!
+      gl.bindBuffer(gl.ARRAY_BUFFER, edges)
+      gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW)
+      const skip = gl.createBuffer()!
+      gl.bindBuffer(gl.ARRAY_BUFFER, skip)
+      gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(count), gl.STATIC_DRAW)
+      const vao = gl.createVertexArray()!
+      gl.bindVertexArray(vao)
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.corners)
+      gl.enableVertexAttribArray(0)
+      gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0)
+      gl.bindBuffer(gl.ARRAY_BUFFER, edges)
+      gl.enableVertexAttribArray(1)
+      gl.vertexAttribIPointer(1, 2, gl.UNSIGNED_INT, EDGE_STRIDE, 0)
+      gl.enableVertexAttribArray(2)
+      gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, true, EDGE_STRIDE, 8)
+      gl.enableVertexAttribArray(3)
+      gl.vertexAttribPointer(3, 4, gl.UNSIGNED_BYTE, true, EDGE_STRIDE, 12)
+      gl.enableVertexAttribArray(4)
+      gl.vertexAttribIPointer(4, 1, gl.UNSIGNED_INT, EDGE_STRIDE, 16)
+      gl.bindBuffer(gl.ARRAY_BUFFER, skip)
+      gl.enableVertexAttribArray(5)
+      gl.vertexAttribIPointer(5, 1, gl.UNSIGNED_BYTE, 1, 0)
+      for (const at of [1, 2, 3, 4, 5]) gl.vertexAttribDivisor(at, 1)
+      gl.bindVertexArray(null)
+      const texture = gl.createTexture()!
+      gl.bindTexture(gl.TEXTURE_2D, texture)
+      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, SIDE, SIDE)
+      this.filter(gl.NEAREST)
+      const frame = gl.createFramebuffer()!
+      gl.bindFramebuffer(gl.FRAMEBUFFER, frame)
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+      this.measure = { places, edges, skip, vao, texture, frame, count, fill }
+    }
+    const me = this.measure
+    const ep = this.edgeProgram
+    gl.bindFramebuffer(gl.FRAMEBUFFER, me.frame)
+    gl.viewport(0, 0, 512, 512)
+    gl.clearColor(0, 0, 0, 0)
+    gl.clear(gl.COLOR_BUFFER_BIT)
+    gl.enable(gl.BLEND)
+    gl.blendEquation(gl.FUNC_ADD)
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+    gl.activeTexture(gl.TEXTURE0)
+    gl.bindTexture(gl.TEXTURE_2D, me.places)
+    gl.useProgram(ep.program)
+    this.cameraUniforms(ep, { k: 1, x: 0, y: 0 }, { width: 512, height: 512, dpr: 1 })
+    gl.uniform1f(uniform(gl, ep, 'uWidth'), 1)
+    gl.uniform1f(uniform(gl, ep, 'uDash'), 3)
+    gl.uniform1f(uniform(gl, ep, 'uSearching'), 0)
+    gl.uniform1f(uniform(gl, ep, 'uCoverOnly'), 0)
+    gl.uniform1ui(uniform(gl, ep, 'uSkipMask'), EDGE_HIDDEN | EDGE_RAISED)
+    gl.uniform2f(uniform(gl, ep, 'uFade'), 0, 0)
+    gl.bindVertexArray(me.vao)
+    this.timed('measure', me.fill, () => gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, me.count))
+    gl.bindVertexArray(null)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+  }
+
+  private dropMeasure(): void {
+    const me = this.measure
+    if (!me) return
+    const gl = this.gl
+    gl.deleteTexture(me.places)
+    gl.deleteTexture(me.texture)
+    gl.deleteFramebuffer(me.frame)
+    gl.deleteBuffer(me.edges)
+    gl.deleteBuffer(me.skip)
+    gl.deleteVertexArray(me.vao)
+    this.measure = null
   }
 
   /** Edges in `order` from `start`: their instance attributes pointed at that slot. */
@@ -729,36 +1458,30 @@ export class GraphLayer {
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count)
   }
 
-  /**
-   * A solid group under an alpha below 1, as the canvas stroked it, one path:
-   * its coverage gathered at the most each pixel gets, then laid down once.
-   */
-  private drawEdgeGroupOnce(group: EdgeGroup, alpha: number, width: number, height: number): void {
-    const gl = this.gl
-    this.coverTarget(width, height)
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.coverFrame)
-    gl.clearColor(0, 0, 0, 0)
-    gl.clear(gl.COLOR_BUFFER_BIT)
-    gl.blendEquation(gl.MAX)
-    gl.uniform1f(uniform(gl, this.edgeProgram, 'uCoverOnly'), 1)
-    this.drawEdges(group.start, group.count)
-    gl.uniform1f(uniform(gl, this.edgeProgram, 'uCoverOnly'), 0)
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
-    gl.blendEquation(gl.FUNC_ADD)
-    const c = this.rgba(group.stroke!)
-    this.screen(c, c[3] * alpha, true)
-  }
-
   private veil(color: Rgba, alpha: number): void {
-    this.screen(color, alpha, false)
-  }
-
-  private screen(color: Rgba, alpha: number, fromCover: boolean): void {
     const gl = this.gl
     const sp = this.screenProgram
     gl.useProgram(sp.program)
     gl.uniform4f(uniform(gl, sp, 'uColor'), color[0] / 255, color[1] / 255, color[2] / 255, alpha)
-    gl.uniform1f(uniform(gl, sp, 'uFromCover'), fromCover ? 1 : 0)
+    gl.uniform1i(uniform(gl, sp, 'uLayers'), 0)
+    this.screen()
+  }
+
+  /** Up to four gathered groups laid down, each in its colour, the first lowest. */
+  private lay(layers: Rgba[]): void {
+    const gl = this.gl
+    const sp = this.screenProgram
+    gl.useProgram(sp.program)
+    const colors = new Float32Array(16)
+    layers.forEach((c, i) => colors.set([c[0] / 255, c[1] / 255, c[2] / 255, c[3]], 4 * i))
+    gl.uniform4fv(uniform(gl, sp, 'uLayerColor'), colors)
+    gl.uniform1i(uniform(gl, sp, 'uLayers'), layers.length)
+    this.screen()
+  }
+
+  private screen(): void {
+    const gl = this.gl
+    const sp = this.screenProgram
     gl.activeTexture(gl.TEXTURE1)
     gl.bindTexture(gl.TEXTURE_2D, this.cover)
     gl.uniform1i(uniform(gl, sp, 'uCover'), 1)
@@ -771,13 +1494,16 @@ export class GraphLayer {
   dispose(): void {
     const gl = this.gl
     if (gl.isContextLost()) return
-    for (const b of [this.corners, this.edgeData, this.edgeSkipBuffer, this.nodeRadius, this.nodeColor, this.nodeTag, this.nodeFlagBuffer]) {
-      gl.deleteBuffer(b)
-    }
-    for (const v of [this.edgeVao, this.nodeVao, this.emptyVao]) gl.deleteVertexArray(v)
+    this.dropPictures()
+    this.dropMeasure()
+    for (const { query } of this.timings) gl.deleteQuery(query)
+    this.timings = []
+    for (const b of [this.corners, this.edgeData, this.edgeSkipBuffer, this.listBuffer]) gl.deleteBuffer(b)
+    for (const t of [this.nodeRadius, this.nodeFill, this.nodeTag, this.nodeFlagTexture]) gl.deleteTexture(t)
+    for (const v of [this.edgeVao, this.squareVao, this.listVao, this.pointVao, this.emptyVao]) gl.deleteVertexArray(v)
     gl.deleteTexture(this.places)
     gl.deleteTexture(this.cover)
     gl.deleteFramebuffer(this.coverFrame)
-    for (const p of [this.edgeProgram, this.nodeProgram, this.screenProgram]) gl.deleteProgram(p.program)
+    for (const p of [this.edgeProgram, this.nodeProgram, this.screenProgram, this.pictureProgram]) gl.deleteProgram(p.program)
   }
 }
