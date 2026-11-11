@@ -69,6 +69,8 @@ export interface LayoutForces {
   collision: number
   /** Added to each node's radius for the collision, world units. */
   padding: number
+  /** Each link's rest length varies at random within this range of `linkDistance` (cosmos.gl's default, [1, 1.2]). */
+  linkVariation?: [number, number]
 }
 
 /** A run: the nodes it moves and holds, their links and sizes, and how warm it starts. */
@@ -360,6 +362,8 @@ export class GpuLayout {
   private reading = false
   private readOut: Float32Array | null = null
   private holding = false
+  // The run's data is in the simulation.
+  private loaded = false
   // A pass swapped the places without moving them yet (the repulsion's
   // first job): a hold that drops the rest swaps them back.
   private swapped = false
@@ -410,6 +414,9 @@ export class GpuLayout {
     this.ending = false
     this.holding = false
     this.swapped = false
+    // Until the run's data loads, the simulation is the last run's, ended.
+    this.loaded = false
+    this.passes = null
     this.map = layoutMap(this.scene.x, this.scene.y, run.nodes, this.maxSide())
     const index = new Int32Array(this.scene.count).fill(-1)
     for (let k = 0; k < run.nodes.length; k++) index[run.nodes[k]!] = k
@@ -498,7 +505,7 @@ export class GpuLayout {
     if (!run) return false
     this.paced(now)
     const sim = this.sim
-    if (sim === null || this.ending) return true
+    if (sim === null || !this.loaded || this.ending) return true
     if (this.holding) return false
     const gl = this.gl
     if (this.fences.length >= FRAMES_QUEUED) {
@@ -645,6 +652,7 @@ export class GpuLayout {
       simulationDecay: f.decay,
       simulationCollision: f.collision,
       simulationCollisionPadding: f.padding * s,
+      ...(f.linkVariation ? { simulationLinkDistRandomVariationRange: f.linkVariation } : {}),
     }
   }
 
@@ -671,6 +679,7 @@ export class GpuLayout {
     sim.start(run.alpha)
     this.passes = passesOf(sim)
     if (this.passes === null) console.error('graph layout: cosmos.gl moved its passes; whole steps run')
+    this.loaded = true
     this.readOut = new Float32Array(2 * n)
     this.lastRead = 0
   }
