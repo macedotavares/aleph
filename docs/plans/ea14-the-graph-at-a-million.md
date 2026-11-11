@@ -237,6 +237,11 @@ blended over each other in the dense middle.
 - **2026-11-11, "Always show labels" goes**, after part 6's numbers: at
   100,000 nodes it wrote every label on screen, 420 ms a frame in the
   fitted view and 85 ms eight times in, where showoff's 2,500 take 10 ms.
+- **2026-11-11, the layout cut into jobs, by a patch of cosmos.gl**
+  (Decide first, 3, as recommended), after EA14d's measure: 60 frames a
+  second at every size while the layout runs, cosmos.gl pinned and its
+  inner passes called in our order, a frames test failing on an update
+  that moves them.
 
 ## What EA14 starts from
 
@@ -698,7 +703,46 @@ the colours as strings per node), so the app's own is measured in the
 build.
 
 The step's cost is cosmos.gl's, and the measure leaves a choice of how
-the layout shares the GPU with the drawing (Decide first, 3).
+the layout shares the GPU with the drawing (Decide first, 3). Answered the
+same day: cut into jobs, by a patch of cosmos.gl (Your answers).
+
+## EA14d, the build (2026-11-11)
+
+Parts in order, each its own commits, each checked before the next.
+
+1. **The layout on cosmos.gl, in jobs** (`lib/graph-layout.ts`). Its
+   simulation on the drawing's own context; a step a queue of its passes,
+   the repulsion's last drawn in bands, run each frame within a GPU budget
+   the frames leave, measured as the links' budget is (part 6 of EA14c),
+   with a fence so the GPU's queue never holds more than a frame of them.
+   Its places reach the drawing by a GPU pass; the window's copy, which
+   labels, hover and the level of detail read, by a read-back a few times
+   a second and at a run's end. It runs what moves the whole graph: a
+   workspace's first layout and Reset layout, a flipped switch, a force
+   slider, many new nodes at once. Saved places pinned, a hidden node out
+   of the simulation, what moved saved at the end; the Graph rests while
+   hidden. The forces and the Tuning sliders set to today's feel at
+   showoff's size, judged with you on screenshots and a recording.
+2. **A busy node's links in ranges**: the link pass walks a node's links a
+   range at a time, across passes, so Show tags at a million keeps the
+   frames (a tag's 112,728 links, 1.1 s in one pass).
+3. **The window keyed by slot** (EA14c's part 5): the open reads the
+   chunks alone; ids and labels read by slot as they're needed.
+4. **The first layout in levels**, with the badge's progress.
+5. **The places in 64 files**, written where they changed, measured with
+   the document's log at a million.
+6. **The probe at 100,000, the run at a million**, the layout's shape test,
+   the slow frame at a million and the measure's memory found; E3 closed in
+   the ledger, the spec's §12.5.
+
+**Claude's calls, for you to overturn:**
+
+- **A drag's release and a few new nodes settle their neighbourhood with
+  today's d3-force**, on a thread of its own: the nodes around it, the rest
+  fixed. A drag at every size feels as it does today, and moves nothing
+  the drag didn't loosen. cosmos.gl runs only what moves the whole graph.
+- **cosmos.gl on the drawing's context**: its places never leave the GPU
+  for the drawing.
 
 ## Risks
 
