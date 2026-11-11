@@ -1,16 +1,6 @@
 import { displayTagName } from '@aleph/shared'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import {
-  forceCollide,
-  forceLink,
-  forceManyBody,
-  forceSimulation,
-  forceX,
-  forceY,
-  type Simulation,
-  type SimulationNodeDatum,
-  type SimulationLinkDatum,
-} from 'd3-force'
+import type { SimulationNodeDatum, SimulationLinkDatum } from 'd3-force'
 import { drag as d3Drag, type D3DragEvent } from 'd3-drag'
 import { select } from 'd3-selection'
 import { zoom as d3Zoom, zoomIdentity, zoomTransform, type ZoomBehavior } from 'd3-zoom'
@@ -40,6 +30,9 @@ import { labelZoomsAway } from '../lib/graph-label-worker.js'
 import { paintOverlay } from '../lib/graph-canvas.js'
 import { GraphLayer, type GraphLod } from '../lib/graph-gl.js'
 import { buildGridAway } from '../lib/graph-grid-worker.js'
+import { GpuLayout, type LayoutForces } from '../lib/graph-layout.js'
+import { settleNodes, type SettleForces } from '../lib/graph-settle.js'
+import { settleAway, type SettleTick } from '../lib/graph-settle-worker.js'
 import { nodeAt, type NearPlaces } from '../lib/graph-hit.js'
 import { ColorChannels, cubicBezier, resolveGraphPaints, type GraphPaints } from '../lib/graph-paints.js'
 import {
@@ -57,16 +50,13 @@ import { Icon } from './Icon.js'
 import { Switch } from './buttons/Switch.js'
 import { TagIcon } from './BulletShape.js'
 
-type SimNode = SimulationNodeDatum & GraphNode & {
-  fx?: number | null
-  fy?: number | null
-}
+type SimNode = SimulationNodeDatum & GraphNode
 
 type SimEdge = SimulationLinkDatum<SimNode> & { kind: GraphEdge['kind'] }
 
 // The graph is drawn on two canvases (docs/plans/graph-canvas.md;
 // docs/plans/ea14-the-graph-at-a-million.md, EA14c). The build effect keeps
-// the simulation, the drag, the zoom, the hover timing and the click rules,
+// the layout, the drag, the zoom, the hover timing and the click rules,
 // and fills a scene (lib/graph-scene.ts) that the GPU's layer
 // (lib/graph-gl.ts) and the canvas above it (`paintOverlay`,
 // lib/graph-canvas.ts) draw through the camera, a frame at a time, only
@@ -155,13 +145,53 @@ function nodeRadius(node: GraphNode): number {
   return Math.min(cap, Math.max(base, r))
 }
 
-function seedPosition(id: string, w: number, h: number): { x: number; y: number } {
+// A node with no place and no placed neighbour starts on a disc sized to the
+// graph, by its id: the first layout spreads it from there (EA14d). The disc
+// a window's size gave a million nodes no room.
+function seedPosition(id: string, count: number): { x: number; y: number } {
   const hash = hashString(id)
-  const fx = ((hash & 0xffff) / 0xffff) - 0.5
-  const fy = (((hash >>> 16) & 0xffff) / 0xffff) - 0.5
+  const angle = ((hash & 0xffff) / 0xffff) * Math.PI * 2
+  const radius = Math.sqrt(((hash >>> 16) & 0xffff) / 0xffff) * Math.max(200, Math.sqrt(count) * 18)
+  return { x: Math.cos(angle) * radius, y: Math.sin(angle) * radius }
+}
+
+// The layout (EA14d, docs/plans/ea14-the-graph-at-a-million.md). cosmos.gl
+// on the GPU moves the whole graph (lib/graph-layout.ts): a first layout, a
+// flipped switch, a force slider. Today's d3-force settles a neighbourhood
+// on a thread of its own (lib/graph-settle.ts): a drag's release, and an
+// open that finds a few nodes new beside placed ones.
+/** New nodes a neighbourhood's settle places at an open; past it, the whole graph's layout. */
+const LOCAL_MOST = 2_000
+/** How warm each run starts, and its steps from an alpha of 1 to cosmos.gl's floor. */
+const FIRST_RUN = { alpha: 1, decay: 300 }
+const REFLOW_RUN = { alpha: 0.6, decay: 200 }
+const TUNE_RUN = { alpha: 0.3, decay: 150 }
+/** Places saved a call at a time, so a first layout's million don't go as one message. */
+const SAVE_BATCH = 20_000
+
+/** The tuning's forces in cosmos.gl's terms: today's defaults are its own. */
+function cosmosForces(t: GraphTuning, decay: number): LayoutForces {
   return {
-    x: w / 2 + fx * w * 0.6,
-    y: h / 2 + fy * h * 0.6,
+    linkDistance: t.linkDistance,
+    linkSpring: t.linkForce / 0.4,
+    repulsion: t.repelForce / 7.3,
+    gravity: 0.1 + t.centreForce,
+    centre: 0,
+    friction: 0.85,
+    decay,
+    collision: 1,
+    padding: 3,
+  }
+}
+
+/** The tuning's forces for a neighbourhood's settle: today's d3-force. */
+function settleForces(t: GraphTuning): SettleForces {
+  return {
+    linkDistance: t.linkDistance,
+    linkStrength: t.linkForce,
+    charge: -30 * t.repelForce,
+    distanceMax: Math.max(400, t.linkDistance * 2),
+    collidePad: 3,
   }
 }
 
@@ -195,7 +225,7 @@ interface DragSubject {
 // The tuning sliders (TASKS.md, 2026-10-01): the graph's constants, exposed
 // Obsidian-style while their values are being chosen, and probably removed
 // once they settle. `fadeZoom` is the zoom below which no label shows; the
-// rest are the simulation's forces and the drawing's sizes. The defaults are
+// rest are the layout's forces and the drawing's sizes. The defaults are
 // today's behaviour, and the values persist locally so a tuning session
 // survives a relaunch.
 interface GraphTuning {
@@ -226,7 +256,7 @@ function loadTuning(): GraphTuning {
   }
   return { ...DEFAULT_TUNING }
 }
-// `force`: the slider changes the simulation, so moving it re-settles the
+// `force`: the slider changes the layout, so moving it re-settles the
 // layout live; the others change only the drawing and apply on the spot.
 const TUNING_SLIDERS: Array<{ key: keyof GraphTuning; label: string; min: number; max: number; step: number; force: boolean }> = [
   { key: 'fadeZoom', label: 'Text fade threshold', min: 0.2, max: 3, step: 0.05, force: false },
@@ -296,7 +326,6 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
   const containerRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const glCanvasRef = useRef<HTMLCanvasElement>(null)
-  const simRef = useRef<Simulation<SimNode, SimEdge> | null>(null)
   // Imperative hook the build effect populates so the panel can call
   // "Zoom to fit" without forcing the whole effect to re-run.
   const fitToViewportRef = useRef<(() => void) | null>(null)
@@ -313,7 +342,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
   const applyTintsRef = useRef<(() => void) | null>(null)
   const { byName: tagColors } = useTagColors()
   // The latest map, for the build effect: it tints what it makes without
-  // depending on the map, which would rebuild the simulation on a colour
+  // depending on the map, which would rebuild the scene on a colour
   // change.
   const tagColorsRef = useRef(tagColors)
   useEffect(() => {
@@ -325,7 +354,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
   // one is what made hover glitch and flicker (TASKS.md, 2026-09-30).
   // `tooltip` state only carries *content* and the position it mounted at;
   // every move after that writes straight to this ref's element, the same
-  // "imperative tick" the simulation already uses below.
+  // "imperative tick" the layout already uses below.
   const tooltipElRef = useRef<HTMLDivElement>(null)
   const moveTooltip = useCallback((x: number, y: number) => {
     const el = tooltipElRef.current
@@ -374,7 +403,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
   const [showUntagged, setShowUntagged] = useState(() => persistedGraphState.showUntagged)
   const [showDays, setShowDays] = useState(() => persistedGraphState.showDays)
   const [searchQuery, setSearchQuery] = useState(() => persistedGraphState.searchQuery)
-  // The tuning sliders and the Animate toggle (module comment above). The
+  // The tuning sliders (module comment above). The
   // build effect reads the values through the ref and exposes the two
   // imperative appliers.
   const [tuning, setTuning] = useState<GraphTuning>(() => persistedGraphState.tuning)
@@ -399,7 +428,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
   useEffect(() => { persistedGraphState.searchQuery = searchQuery }, [searchQuery])
 
   // A switch applies to the scene without re-running the build effect: the
-  // simulation is expensive to rebuild.
+  // scene is expensive to rebuild.
   useEffect(() => {
     visibilityRef.current = { showTags, showUntagged, showDays }
     applySwitchesRef.current?.()
@@ -435,14 +464,12 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
 
   const { simNodes, simEdges } = useMemo(() => {
     if (!data) return { simNodes: [] as SimNode[], simEdges: [] as SimEdge[] }
-    const w = containerRef.current?.clientWidth ?? 800
-    const h = containerRef.current?.clientHeight ?? 600
 
     // Build adjacency so we can seed new nodes near their neighbors instead of
     // at hash-randomized positions far from where they belong. Without this,
     // a freshly-introduced node lands somewhere across the canvas and the
-    // simulation — with all existing nodes pinned by their saved positions —
-    // doesn't have enough alpha left to migrate it back to its cluster.
+    // neighbourhood's settle — with all existing nodes held at their saved
+    // positions — doesn't have enough warmth to migrate it back to its cluster.
     const savedPositions = new Map<string, [number, number]>()
     for (const n of data.nodes) {
       if (n.x != null && n.y != null) savedPositions.set(n.id, [n.x, n.y])
@@ -460,7 +487,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     const nodes: SimNode[] = data.nodes.map(n => {
       const hasSaved = n.x != null && n.y != null
       if (hasSaved) {
-        return { ...n, x: n.x!, y: n.y!, fx: n.x, fy: n.y }
+        return { ...n, x: n.x!, y: n.y! }
       }
       // No saved position — seed at the centroid of any positioned neighbors,
       // with a tiny hash-based jitter so multiple new nodes connecting to the
@@ -477,11 +504,11 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
         const h32 = hashString(n.id)
         const jx = ((h32 & 0xff) / 0xff - 0.5) * 40
         const jy = (((h32 >>> 8) & 0xff) / 0xff - 0.5) * 40
-        return { ...n, x: sx / count + jx, y: sy / count + jy, fx: null, fy: null }
+        return { ...n, x: sx / count + jx, y: sy / count + jy }
       }
       // No positioned neighbors at all — fall back to hash-based seed.
-      const seed = seedPosition(n.id, w, h)
-      return { ...n, x: seed.x, y: seed.y, fx: null, fy: null }
+      const seed = seedPosition(n.id, data.nodes.length)
+      return { ...n, x: seed.x, y: seed.y }
     })
     const edges: SimEdge[] = data.edges.map(e => ({ source: e.source, target: e.target, kind: e.kind }))
     return { simNodes: nodes, simEdges: edges }
@@ -519,7 +546,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     return new Set(simNodes.filter((n) => found.has(n.id) && shown(n)).map((n) => n.id))
   }, [found, searching, simNodes, showTags, showUntagged, showDays])
 
-  // Build / rebuild the simulation and the scene when data changes. The
+  // Build / rebuild the scene and its layout when data changes. The
   // canvas is painted imperatively, a frame at a time, so React never pays
   // for a tick, a zoom frame or a hover.
   useEffect(() => {
@@ -571,10 +598,8 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       return (!showTags && n.kind === 'tag') || (!showUntagged && n.kind === 'block' && !n.tag) || (!showDays && n.day === true)
     }
 
-    // The scene: the nodes and edges as the painter reads them. We capture
-    // each edge's endpoint IDs now, while simEdges still hold string IDs —
-    // d3-force replaces them with SimNode objects once the simulation
-    // starts.
+    // The scene: the nodes and edges as the painter reads them, each
+    // edge's endpoint IDs captured with it.
     const scene: GraphScene = createScene(simNodes.length, simEdges.length, tuningRef.current.fadeZoom)
     const edgeEndpoints: Array<{ sourceId: string; targetId: string }> = []
     const mutedEdge = new Uint8Array(simEdges.length)
@@ -632,14 +657,16 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
         if (near.drift > grid.cell / 2) askGrid()
       })
     }
-    function syncPositions() {
+    // The scene holds the places (EA14d): the layout writes them there, and
+    // the nodes' own x and y, which the camera and the labels read, follow.
+    function placesMoved() {
       let drift = 0
       for (let i = 0; i < simNodes.length; i++) {
         const n = simNodes[i]!
-        const x = n.x ?? 0
-        const y = n.y ?? 0
-        scene.x[i] = x
-        scene.y[i] = y
+        const x = scene.x[i]!
+        const y = scene.y[i]!
+        n.x = x
+        n.y = y
         if (gridX !== null) drift = Math.max(drift, Math.abs(x - gridX[i]!), Math.abs(y - gridY![i]!))
       }
       if (near !== null) {
@@ -647,7 +674,10 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
         if (drift > near.grid.cell / 2) askGrid()
       }
     }
-    syncPositions()
+    for (let i = 0; i < simNodes.length; i++) {
+      scene.x[i] = simNodes[i]!.x ?? 0
+      scene.y[i] = simNodes[i]!.y ?? 0
+    }
     askGrid()
     function applyVisibility() {
       const { showTags, showUntagged, showDays } = visibilityRef.current
@@ -683,6 +713,10 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     }
     function onContextRestored() {
       layer.restore()
+      // A run of the whole graph's went with the context: it ends where the
+      // window's copy last read it.
+      layout.restored()
+      if (moving === 'whole') endMoving()
       requestFrame()
     }
     glCanvas.addEventListener('webglcontextlost', onContextLost)
@@ -795,43 +829,27 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     // moves. On release the layout finds the node's new place: its
     // neighbourhood loosens, a neighbour nearly free and a neighbour's
     // neighbour anchored softly to where it stood, and whatever lies under
-    // the drop unpins too, so collision pushes it out from under — a node
-    // never comes to rest on top of another. The rest of the graph stays
-    // pinned (anchoring it instead let one drag slide the whole cloud ~14
-    // units on showoff.org, and the layout is the user's to keep). The
-    // simulation settles, everything re-pins where it came to rest, and
-    // what moved is saved. Your report, 2026-11-09: neighbours that
-    // followed the pointer wobbled under it for the whole drag; the
-    // simulation ran under the drag since 2026-10-01, when a drag that left
-    // the layout alone could drop a node on top of another.
+    // the drop loosens too, so collision pushes it out from under — a node
+    // never comes to rest on top of another. The rest of the graph holds
+    // (anchoring it instead let one drag slide the whole cloud ~14 units on
+    // showoff.org, and the layout is the user's to keep). The neighbourhood
+    // settles (`localRun`), and what moved is saved. Your report,
+    // 2026-11-09: neighbours that followed the pointer wobbled under it for
+    // the whole drag; the simulation ran under the drag since 2026-10-01,
+    // when a drag that left the layout alone could drop a node on top of
+    // another. Mid-reflow, the reflow goes on with the node set down where
+    // it was dropped.
     const ANCHOR_BY_HOP = [0, 0.1, 0.8] as const
     const ANCHOR_LOOSENED = 0.8
-    const anchorX = new Float64Array(simNodes.length)
-    const anchorY = new Float64Array(simNodes.length)
-    const anchorK = new Float64Array(simNodes.length)
-    let anchorsOn = false
-    // Where each node stood when the run that unpinned it began: the
-    // simulation's end saves what moved off it.
-    const restX = new Float64Array(simNodes.length)
-    const restY = new Float64Array(simNodes.length)
-    function snapshotPositions() {
-      for (let i = 0; i < simNodes.length; i++) {
-        restX[i] = simNodes[i]!.x ?? 0
-        restY[i] = simNodes[i]!.y ?? 0
+    /** The nodes a drop at (x, y) frees, each with how hard it's drawn back to where it stood. */
+    function loosenedBy(from: SimNode, x: number, y: number): Map<number, number> {
+      const freed = new Map<number, number>()
+      const at = indexOf.get(from.id)
+      // One already freed keeps its anchor, and a hidden one holds.
+      const free = (i: number, k: number) => {
+        if (i === at || freed.has(i) || freed.size >= LOCAL_MOST || isHidden(simNodes[i]!)) return
+        freed.set(i, k)
       }
-    }
-    // A pinned node let go, anchored where it stands. One already free
-    // keeps its anchor, and a hidden one stays pinned.
-    function loosen(i: number, k: number) {
-      const n = simNodes[i]!
-      if (n.fx == null || isHidden(n)) return
-      anchorX[i] = n.x ?? 0
-      anchorY[i] = n.y ?? 0
-      anchorK[i] = k
-      n.fx = null
-      n.fy = null
-    }
-    function loosenNeighbourhood(from: SimNode) {
       const seen = new Set([from.id])
       let ring = [from.id]
       for (let hop = 1; hop < ANCHOR_BY_HOP.length; hop++) {
@@ -842,36 +860,20 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
             seen.add(nid)
             next.push(nid)
             const i = indexOf.get(nid)
-            if (i !== undefined) loosen(i, ANCHOR_BY_HOP[hop]!)
+            if (i !== undefined) free(i, ANCHOR_BY_HOP[hop]!)
           }
         }
         ring = next
       }
-    }
-    // Unpins what lies under the drop, so collision can push it out.
-    function loosenNear(d: SimNode, x: number, y: number) {
-      const reach = (nodeRadius(d) + 34) * tuningRef.current.nodeSize
+      // What lies under the drop, so collision can push it out.
+      const reach = (nodeRadius(from) + 34) * tuningRef.current.nodeSize
       for (let i = 0; i < simNodes.length; i++) {
-        const n = simNodes[i]!
-        if (n === d) continue
-        const dx = (n.x ?? 0) - x
-        const dy = (n.y ?? 0) - y
-        if (dx * dx + dy * dy <= reach * reach) loosen(i, ANCHOR_LOOSENED)
+        const dx = scene.x[i]! - x
+        const dy = scene.y[i]! - y
+        if (dx * dx + dy * dy <= reach * reach) free(i, ANCHOR_LOOSENED)
       }
+      return freed
     }
-    function anchorForce(alpha: number) {
-      if (!anchorsOn) return
-      for (let i = 0; i < simNodes.length; i++) {
-        const n = simNodes[i]!
-        if (n.fx != null) continue
-        n.vx = (n.vx ?? 0) + (anchorX[i]! - (n.x ?? 0)) * anchorK[i]! * alpha
-        n.vy = (n.vy ?? 0) + (anchorY[i]! - (n.y ?? 0)) * anchorK[i]! * alpha
-      }
-    }
-    // Set while anything has the nodes unpinned — a drag, a flipped switch,
-    // a force slider: the simulation's 'end' then re-pins everything and
-    // saves what moved off its snapshot.
-    let repinOnEnd = false
 
     // The camera: d3-zoom's transform on the canvas, mirrored here for the
     // painter and the hit-test.
@@ -913,14 +915,13 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
           // The layout as it stood, for the drag's undo step: asked before
           // the drag's own save, so it answers first.
           layoutBefore = localDataService.getGraphPositions()
-          simRef.current?.stop()
-          if (!repinOnEnd) snapshotPositions()
+          holdLayout()
         }
         if (!didMove) return
-        d.x = d.fx = wx
-        d.y = d.fy = wy
-        d.vx = 0
-        d.vy = 0
+        const i = indexOf.get(d.id)!
+        scene.x[i] = d.x = wx
+        scene.y[i] = d.y = wy
+        layer.placesChanged()
         ticked = true
         requestFrame()
       })
@@ -937,8 +938,10 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
           }
           setHovered(indexOf.get(d.id) ?? -1)
           applyHover(d.id)
-          d.fx = wx
-          d.fy = wy
+          const i = indexOf.get(d.id)!
+          scene.x[i] = d.x = wx
+          scene.y[i] = d.y = wy
+          layer.placesChanged()
           // The dragged node is saved now; the rest save where they settle.
           void localDataService.saveGraphPositions([{ nodeId: d.id, x: wx, y: wy }])
           // One undo step puts the layout back as it was before the drag.
@@ -948,16 +951,15 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
             void asked.then((before) => historyStore.run({ kind: 'graphPositions', before, after: null }))
           }
           // The layout finds the node's new place. Mid-reflow (a switch or
-          // a slider still settling) the visible nodes are free already,
-          // and the reflow goes on.
-          if (!repinOnEnd || anchorsOn) {
-            loosenNeighbourhood(d)
-            loosenNear(d, wx, wy)
-            anchorsOn = true
+          // a slider still settling) the visible nodes are free already: the
+          // node is set down in it, and the reflow goes on.
+          if (moving === 'whole') {
+            layout.place(i, wx, wy)
+            layout.release()
+            requestFrame()
+          } else {
+            localRun(loosenedBy(d, wx, wy), 0.3)
           }
-          repinOnEnd = true
-          const layout = simRef.current
-          layout?.alpha(Math.max(layout.alpha(), 0.3)).alphaTarget(0).restart()
         } else {
           handleNodeClick(d)
         }
@@ -1351,12 +1353,18 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       frame = 0
       // Hidden, nothing is painted; the show paints what changed meanwhile.
       if (!alive || !shownRef.current) return
+      // The layout's jobs this frame (lib/graph-layout.ts), and the last
+      // tick of a neighbourhood's settle.
+      let laying = false
+      if (moving === 'whole' && !layout.held) laying = layout.frame(now)
+      if (settleTick !== null) applySettleTick()
       if (ticked) {
         ticked = false
-        syncPositions()
-        layer.placesChanged()
+        // A run on the GPU draws its places itself; else the drawing takes
+        // the scene's.
+        if (!layout.drawsPlaces) layer.placesChanged()
         // The first paint places the labels. While the layout runs they
-        // follow a few times a second, and the simulation's end places them
+        // follow a few times a second, and the layout's end places them
         // for good, off the window's thread: right after Reset layout, at
         // 2,500 nodes, each placement held the window a third of a second
         // and the dots moved in jumps (your report, 2026-11-09). With the
@@ -1376,7 +1384,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       const catchingUp = layer.draw(camera, view, paints, now)
       paintOverlay(ctx, scene, camera, view, { paints, channels })
       auditFrame()
-      if (fading || catchingUp) requestFrame()
+      if (fading || catchingUp || laying) requestFrame()
     }
     const resizeObserver = new ResizeObserver(() => requestFrame())
     resizeObserver.observe(container)
@@ -1645,8 +1653,8 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       if (i === undefined) return
       centerOn(id)
       // The layout may still be moving the node: the camera follows it until
-      // the simulation ends, or until a pan or a zoom of the user's.
-      followId = sim.alpha() >= sim.alphaMin() ? id : null
+      // the layout ends, or until a pan or a zoom of the user's.
+      followId = moving !== null ? id : null
       clearPendingClick()
       selectedId = id
       applyHover(id)
@@ -1681,68 +1689,51 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       requestFrame()
     }
 
-    // The force handles are named so the tuning sliders can retune them
-    // live (applyTuning below). No centring by default: it pulls every
-    // unpinned node toward the centroid each tick, which feels like an
-    // invisible spring back when you drag a hub; the Centre force slider
-    // adds it by choice. Collision keeps the discs apart and nothing more:
-    // labels make their own room by zoom (lib/graph-labels.ts), and when
-    // the layout reserved it instead, every node sat a label's width from
-    // every other and the clusters died into a uniform cloud (TASKS.md,
-    // 2026-10-01).
-    const t0 = tuningRef.current
-    const linkF = forceLink<SimNode, SimEdge>(simEdges)
-      .id((d: SimNode) => d.id)
-      .distance(t0.linkDistance)
-      .strength(t0.linkForce)
-    const chargeF = forceManyBody<SimNode>()
-      .strength(-30 * t0.repelForce)
-      .distanceMax(Math.max(400, t0.linkDistance * 2))
-    const collideF = forceCollide<SimNode>().radius(d => nodeRadius(d) * t0.nodeSize + 3)
-    const centreXF = forceX<SimNode>(0).strength(0)
-    const centreYF = forceY<SimNode>(0).strength(0)
-    const sim = forceSimulation<SimNode, SimEdge>(simNodes)
-      .force('link', linkF)
-      .force('charge', chargeF)
-      .force('collide', collideF)
-      .force('centre-x', centreXF)
-      .force('centre-y', centreYF)
-      .force('anchor', anchorForce)
-      .alphaDecay(0.06)
-      .alphaMin(0.01)
+    // The layout (EA14d): cosmos.gl on the GPU for what moves the whole
+    // graph, today's d3-force on a thread of its own for a neighbourhood
+    // (module comment at LOCAL_MOST). No centring by default: it pulls every
+    // free node toward the centroid, which feels like an invisible spring
+    // back when you drag a hub; the Centre force slider adds it by choice.
+    // Collision keeps the discs apart and nothing more: labels make their own
+    // room by zoom (lib/graph-labels.ts), and when the layout reserved it
+    // instead, every node sat a label's width from every other and the
+    // clusters died into a uniform cloud (TASKS.md, 2026-10-01). A hidden
+    // node is out of the layout: it holds its spot and pushes nothing. Tags
+    // are a clustering agent, so the layout with them is a different layout
+    // from the one without (TASKS.md, 2026-10-01).
+    const layout = new GpuLayout(glCanvas.getContext('webgl2')!, layer, scene)
+    // What moves the places: a run of the whole graph's, a neighbourhood's
+    // settle, or nothing.
+    let moving: 'whole' | 'local' | null = null
+    // The places when the movement began: its end saves what moved off them.
+    let restAt: { x: Float64Array; y: Float64Array } | null = null
+    // A neighbourhood's settle: what ends it, the nodes it holds by scene
+    // index, which of them it moves, and its last tick still to land.
+    let stopSettle: (() => void) | null = null
+    let settleHeld: Int32Array | null = null
+    let settleFree: Uint8Array | null = null
+    let settleTick: SettleTick | null = null
+    const initiallySaved = new Set(data.nodes.filter(n => n.x != null && n.y != null).map(n => n.id))
 
-    // A tick marks the positions as moved; the next frame copies them in.
-    sim.on('tick', () => {
-      ticked = true
-      requestFrame()
-    })
-
-    const initiallySaved = new Set(
-      data.nodes.filter(n => n.x != null && n.y != null).map(n => n.id),
-    )
-    sim.on('end', () => {
-      // Nodes that had no saved position on load are saved where they
-      // settled; after a drag or an Animate run, everything re-pins where
-      // it stands and what moved is saved.
-      const positions = new Map<string, { x: number; y: number }>()
-      for (const n of simNodes) {
-        if (!initiallySaved.has(n.id) && n.x != null && n.y != null) {
-          positions.set(n.id, { x: n.x, y: n.y })
+    function beginMoving() {
+      if (restAt === null) restAt = { x: scene.x.slice(), y: scene.y.slice() }
+    }
+    // The movement ended: what moved off its start is saved, and a node
+    // placed for the first time; the labels and the zoom's floor follow.
+    function endMoving() {
+      moving = null
+      const positions: GraphPosition[] = []
+      for (let i = 0; i < simNodes.length; i++) {
+        const id = simNodes[i]!.id
+        const x = scene.x[i]!
+        const y = scene.y[i]!
+        const moved = restAt !== null && Math.hypot(x - restAt.x[i]!, y - restAt.y[i]!) > 0.5
+        if (moved || !initiallySaved.has(id)) {
+          positions.push({ nodeId: id, x, y })
+          initiallySaved.add(id)
         }
       }
-      if (repinOnEnd) {
-        repinOnEnd = false
-        anchorsOn = false
-        for (let i = 0; i < simNodes.length; i++) {
-          const n = simNodes[i]!
-          if (n.x == null || n.y == null) continue
-          n.fx = n.x
-          n.fy = n.y
-          if (Math.hypot(n.x - restX[i]!, n.y - restY[i]!) > 0.5) {
-            positions.set(n.id, { x: n.x, y: n.y })
-          }
-        }
-      }
+      restAt = null
       ticked = true
       settleZoomFloor()
       // The labels have their places: the followed node gets its last
@@ -1754,76 +1745,194 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       } else {
         placeLabelsAway()
       }
-      if (positions.size > 0) {
-        void localDataService.saveGraphPositions(
-          Array.from(positions, ([nodeId, pos]) => ({ nodeId, x: pos.x, y: pos.y })),
-        )
+      for (let at = 0; at < positions.length; at += SAVE_BATCH) {
+        void localDataService.saveGraphPositions(positions.slice(at, at + SAVE_BATCH))
       }
-    })
-
-    simRef.current = sim
-
-    // A hidden node leaves the forces: its links go, it repels nothing,
-    // collides with nothing and feels no centring, and it stays pinned
-    // where it stood. Tags are a clustering agent, so the layout with them
-    // is a different layout from the one without (TASKS.md, 2026-10-01).
-    function applyVisibilityToForces() {
-      const t = tuningRef.current
-      linkF.links(simEdges.filter(e => !isHidden(e.source as SimNode) && !isHidden(e.target as SimNode)))
-      chargeF.strength(d => (isHidden(d) ? 0 : -30 * t.repelForce))
-      collideF.radius(d => (isHidden(d) ? 0 : nodeRadius(d) * t.nodeSize + 3))
+      requestFrame()
     }
 
-    // The tuning sliders, applied to the live simulation and the drawing.
+    // The whole graph's layout, on the GPU: every shown node, those `keep`
+    // names held where they stand.
+    function wholeRun(run: { alpha: number; decay: number }, keep: (i: number) => boolean) {
+      stopLocal()
+      beginMoving()
+      const nodes: number[] = []
+      for (let i = 0; i < simNodes.length; i++) if (scene.hidden[i] === 0) nodes.push(i)
+      const at = new Int32Array(simNodes.length).fill(-1)
+      nodes.forEach((i, k) => {
+        at[i] = k
+      })
+      const links: number[] = []
+      for (let e = 0; e < simEdges.length; e++) {
+        const a = at[scene.source[e]!]!
+        const b = at[scene.target[e]!]!
+        if (a >= 0 && b >= 0 && a !== b) links.push(a, b)
+      }
+      const nodeSize = tuningRef.current.nodeSize
+      layout.start({
+        nodes: Int32Array.from(nodes),
+        links: Float32Array.from(links),
+        pinned: Uint8Array.from(nodes, i => (keep(i) ? 1 : 0)),
+        radii: Float32Array.from(nodes, i => scene.r[i]! * nodeSize),
+        alpha: run.alpha,
+        forces: cosmosForces(tuningRef.current, run.decay),
+      })
+      moving = 'whole'
+      requestFrame()
+    }
+    layout.onPlaces = () => {
+      placesMoved()
+      ticked = true
+      // Held for a drag: the drawing takes the scene's places from here.
+      if (layout.held) layer.placesChanged()
+      requestFrame()
+    }
+    layout.onEnd = () => {
+      if (moving === 'whole') endMoving()
+    }
+    // A drag takes hold: a run of the whole graph's stops where it stands,
+    // its places read back; a neighbourhood's settle stops where its last
+    // tick put the nodes.
+    function holdLayout() {
+      if (moving === 'whole') layout.hold()
+      else if (moving === 'local') stopLocal()
+    }
+
+    function stopLocal() {
+      stopSettle?.()
+      stopSettle = null
+      settleHeld = null
+      settleFree = null
+      settleTick = null
+      if (moving === 'local') moving = null
+    }
+    // A neighbourhood's settle (lib/graph-settle.ts): the `freed` nodes,
+    // each drawn back to where it stands by its weight, among the shown
+    // nodes within the repulsion's reach and their neighbours, held.
+    function localRun(freed: Map<number, number>, alpha: number) {
+      if (moving === 'whole') return
+      stopLocal()
+      if (freed.size === 0) {
+        if (restAt !== null) endMoving()
+        return
+      }
+      beginMoving()
+      const t = tuningRef.current
+      const forces = settleForces(t)
+      const free = [...freed.keys()]
+      const linked = new Set<number>()
+      for (const i of free) {
+        for (const nid of adjacency.get(simNodes[i]!.id) ?? []) {
+          const j = indexOf.get(nid)
+          if (j !== undefined) linked.add(j)
+        }
+      }
+      const nodes = settleNodes(scene.x, scene.y, scene.hidden, free, forces.distanceMax, linked)
+      const at = new Map<number, number>()
+      nodes.forEach((i, k) => at.set(i, k))
+      // The shown links among them, and each node's shown links in the
+      // whole graph, by which d3's link force shares a pull.
+      const links: number[] = []
+      const degree = new Int32Array(nodes.length)
+      for (let e = 0; e < simEdges.length; e++) {
+        const a = scene.source[e]!
+        const b = scene.target[e]!
+        if (scene.hidden[a] !== 0 || scene.hidden[b] !== 0) continue
+        const ka = at.get(a)
+        const kb = at.get(b)
+        if (ka !== undefined) degree[ka]!++
+        if (kb !== undefined) degree[kb]!++
+        if (ka !== undefined && kb !== undefined) links.push(ka, kb)
+      }
+      const isFree = new Uint8Array(nodes.length)
+      for (const i of free) isFree[at.get(i)!] = 1
+      const x = Float64Array.from(nodes, i => scene.x[i]!)
+      const y = Float64Array.from(nodes, i => scene.y[i]!)
+      settleHeld = nodes
+      settleFree = isFree
+      moving = 'local'
+      stopSettle = settleAway(
+        {
+          x,
+          y,
+          r: Float64Array.from(nodes, i => scene.r[i]! * t.nodeSize),
+          free: isFree,
+          anchorX: x.slice(),
+          anchorY: y.slice(),
+          anchorK: Float64Array.from(nodes, i => freed.get(i) ?? 0),
+          links: Int32Array.from(links),
+          degree,
+          forces,
+          alpha,
+        },
+        tick => {
+          settleTick = tick
+          requestFrame()
+        },
+      )
+    }
+    function applySettleTick() {
+      const tick = settleTick!
+      settleTick = null
+      const nodes = settleHeld
+      const free = settleFree
+      if (nodes === null || free === null) return
+      for (let k = 0; k < nodes.length; k++) {
+        if (free[k] === 0) continue
+        scene.x[nodes[k]!] = tick.x[k]!
+        scene.y[nodes[k]!] = tick.y[k]!
+      }
+      placesMoved()
+      layer.placesChanged()
+      ticked = true
+      if (tick.done) {
+        stopSettle = null
+        settleHeld = null
+        settleFree = null
+        endMoving()
+      }
+    }
+
+    // An open that finds nodes with no place: a few beside placed ones
+    // settle there; many, or a graph with none placed, lay out whole.
+    {
+      const unplaced: number[] = []
+      for (let i = 0; i < simNodes.length; i++) {
+        if (!initiallySaved.has(simNodes[i]!.id) && scene.hidden[i] === 0) unplaced.push(i)
+      }
+      if (unplaced.length > 0 && initiallySaved.size > 0 && unplaced.length <= LOCAL_MOST) {
+        localRun(new Map(unplaced.map(i => [i, 0])), FIRST_RUN.alpha)
+      } else if (unplaced.length > 0) {
+        wholeRun(FIRST_RUN, i => initiallySaved.has(simNodes[i]!.id))
+      } else if (initiallySaved.size < simNodes.length) {
+        // Only hidden nodes are new: they're saved where they were seeded.
+        beginMoving()
+        endMoving()
+      }
+    }
+
+    // The tuning sliders, applied to the drawing and the labels.
     function applyTuning() {
       const t = tuningRef.current
-      linkF.distance(t.linkDistance).strength(t.linkForce)
-      chargeF.distanceMax(Math.max(400, t.linkDistance * 2))
-      applyVisibilityToForces()
-      let cx = 0
-      let cy = 0
-      for (const n of simNodes) {
-        cx += n.x ?? 0
-        cy += n.y ?? 0
-      }
-      centreXF.x(cx / simNodes.length).strength(d => (isHidden(d) ? 0 : t.centreForce * 0.1))
-      centreYF.y(cy / simNodes.length).strength(d => (isHidden(d) ? 0 : t.centreForce * 0.1))
       scene.fadeZoom = t.fadeZoom
       scene.nodeSize = t.nodeSize
       scene.linkWidth = t.linkWidth
       placeLabels()
     }
 
-    // The visible layout, unpinned so it can re-settle; a hidden node holds
-    // its spot. Saved positions pin every node, so a force that changed has
-    // nothing to show until something lets the layout move again.
-    function unpinVisible() {
-      for (const n of simNodes) {
-        if (n.id === draggingId) continue
-        if (isHidden(n)) {
-          n.fx = n.x
-          n.fy = n.y
-          continue
-        }
-        n.fx = null
-        n.fy = null
-      }
-    }
-
     // A force slider moves: the layout re-settles under it in real time,
     // staying warm while the slider keeps moving, and cooling shortly after
-    // the last change — the end re-pins and saves what it found.
+    // the last change; its end saves what it found. A run under way takes
+    // the new forces.
     let tuneTimer = 0
     function tuneLive() {
-      if (!repinOnEnd) snapshotPositions()
-      anchorsOn = false
-      unpinVisible()
-      repinOnEnd = true
-      sim.alphaTarget(0.3).restart()
+      if (moving === 'whole' && !layout.held) layout.setForces(cosmosForces(tuningRef.current, TUNE_RUN.decay))
+      else wholeRun(TUNE_RUN, i => simNodes[i]!.id === draggingId)
+      layout.warm(0.3)
       if (tuneTimer !== 0) window.clearTimeout(tuneTimer)
       tuneTimer = window.setTimeout(() => {
         tuneTimer = 0
-        sim.alphaTarget(0)
+        layout.warm(0)
       }, 600)
     }
     applyTuningRef.current = (live?: boolean) => {
@@ -1836,49 +1945,40 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     // shown or hidden changes the forces, so the shape that fits them is a
     // different shape.
     function reflow() {
-      applyVisibilityToForces()
-      if (!repinOnEnd) snapshotPositions()
-      anchorsOn = false
-      unpinVisible()
-      repinOnEnd = true
-      sim.alpha(0.6).alphaTarget(0).restart()
+      wholeRun(REFLOW_RUN, i => simNodes[i]!.id === draggingId)
     }
     reflowRef.current = reflow
 
-    // Hidden, the Graph rests (E3, docs/efficiency-audit.md): a layout still
-    // settling stops where it stands, and no frame is painted. It ran on
-    // after the view hid, at 100,000 blocks for minutes. Shown again, the
-    // layout goes on from there, and a frame paints what changed meanwhile.
+    // Hidden, the Graph rests (E3, docs/efficiency-audit.md): no frame is
+    // painted, so a run of the whole graph's takes no steps, and a
+    // neighbourhood's last tick waits. It ran on after the view hid, at
+    // 100,000 blocks for minutes. Shown again, the layout goes on from
+    // there, and a frame paints what changed meanwhile.
     let resting = false
     function rest(hidden: boolean) {
+      resting = hidden
       if (hidden) {
-        if (!resting && sim.alpha() >= sim.alphaMin()) {
-          sim.stop()
-          resting = true
-        }
+        // A run of the whole graph's holds, its places read into the scene.
+        if (moving === 'whole') layout.hold()
         if (frame !== 0) {
           cancelAnimationFrame(frame)
           frame = 0
         }
         return
       }
-      if (resting) {
-        resting = false
-        sim.restart()
-      }
+      if (moving === 'whole' && draggingId === null) layout.release()
       requestFrame()
     }
     restRef.current = rest
 
     // The scene as drawn, for probes and specs.
     function snapshot(): GraphSnapshot {
-      syncPositions()
       for (let i = 0; i < simNodes.length; i++) measureNode(i)
       const { k, x: tx, y: ty } = camera
       const m = screenMeasures(k, scene.nodeSize)
       return {
         camera: { ...camera },
-        settling: !resting && sim.alpha() >= sim.alphaMin(),
+        settling: !resting && moving !== null,
         dim: scene.dim,
         hovered: hoveredIndex === -1 ? null : simNodes[hoveredIndex]!.id,
         searching: scene.matches !== null,
@@ -1930,8 +2030,8 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
 
     return () => {
       alive = false
-      sim.stop()
-      simRef.current = null
+      stopLocal()
+      layout.dispose()
       fitToViewportRef.current = null
       applyFocusRef.current = null
       applySearchRef.current = null
@@ -1966,14 +2066,14 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
   }, [data, simNodes, simEdges, openBlock, navigateToTag, showPreview, schedulePreviewHide, moveTooltip, buildTick])
 
   // A colour picked while the graph is open tints the scene again, the
-  // simulation untouched. The build effect tints what it makes itself, so a
+  // layout untouched. The build effect tints what it makes itself, so a
   // rebuild for any reason paints coloured from its first frame.
   useEffect(() => {
     applyTintsRef.current?.()
   }, [tagColors, simNodes, simEdges])
 
   // Apply / clear the focus highlight whenever the prop or the underlying
-  // simulation changes. Depends on simNodes so a graph rebuild re-applies
+  // graph changes. Depends on simNodes so a graph rebuild re-applies
   // the focus to the freshly-built scene.
   useEffect(() => {
     applyFocusRef.current?.(focusBlockId ?? null)
@@ -1992,7 +2092,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     if (node.day) setShowDays(true)
   }, [focusBlockId, data])
 
-  // Apply / clear search highlight when matches or the simulation change.
+  // Apply / clear search highlight when matches or the graph change.
   useEffect(() => {
     applySearchRef.current?.(searchMatches)
   }, [searchMatches])

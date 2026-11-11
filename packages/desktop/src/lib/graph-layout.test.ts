@@ -76,6 +76,11 @@ describe('takeJobs', () => {
   it('takes nothing from an empty queue', () => {
     expect(takeJobs([], estimate, 6)).toBe(0)
   })
+
+  it('takes none past the budget when a frame has taken some', () => {
+    expect(takeJobs(jobs(['level']), estimate, 1, false)).toBe(0)
+    expect(takeJobs(jobs(['update', 'alpha']), estimate, 1, false)).toBe(2)
+  })
 })
 
 describe('stepJobs', () => {
@@ -156,6 +161,7 @@ describe('stepJobs', () => {
 describe('guessMs', () => {
   it('reads EA14d\'s measure at a million', () => {
     expect(guessMs('band', 1e6)).toBe(115)
+    expect(guessMs('slot', 1e6)).toBeCloseTo(5.1)
     expect(guessMs('alpha', 1e6)).toBe(0)
   })
 })

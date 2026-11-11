@@ -505,7 +505,7 @@ The private graph runs on the user's machine alone. The published graph
 | Positions | TEXT keys from `fractional-indexing` | built |
 | Motion | `motion` 12, CSS transitions on shared tokens | built |
 | Floating UI | `@floating-ui/dom` | built |
-| Graph | d3-force, d3-zoom, d3-drag, d3-selection | built |
+| Graph | cosmos.gl 3.5.1 (patched) on luma.gl 9.3 for the whole graph's layout, d3-force for a neighbourhood's, d3-zoom, d3-drag, d3-selection; its own WebGL2 drawing | built |
 | Icons | Fluent UI System Icons, a committed set of path data (about 12 KB) | built |
 | Monorepo | pnpm workspaces, Turborepo, strict `tsconfig.base.json` | built |
 | Embeddings | `onnxruntime-node` and granite-embedding-97m-multilingual-r2 (int8 ONNX), in a utility process | built (S2, S3); search nodes S4 |
@@ -3517,11 +3517,18 @@ to the new one over `quick` once the camera stops; the nodes stay live.
 
 ### 12.5 Layout
 
-d3-force, with link, charge and collision forces; collision keeps the discs
-apart, and labels make their own room by zoom (§12.6). On first open, nodes
-are placed from a hash of their ID, so the same workspace opens the same
-way. Positions are saved when the layout settles, and a saved node is pinned
-where it was; a new node starts at the centre of its placed neighbours.
+Link, charge and collision forces; collision keeps the discs apart, and
+labels make their own room by zoom (§12.6). Two engines run them (since
+2026-11-11, EA14d, `docs/plans/ea14-the-graph-at-a-million.md`): what moves
+the whole graph (a first layout, a flipped switch, a force slider) runs on
+the GPU with cosmos.gl (pinned at 3.5.1 and patched), each step cut into
+jobs a frame's budget holds, so the Graph keeps 60 frames a second at every
+size while it lays out; a neighbourhood's settle (a drag's release, a few
+new nodes beside placed ones) runs d3-force on a thread of its own, the
+nodes around it held. On first open, nodes are placed from a hash of their
+ID on a disc sized to the graph, so the same workspace opens the same way.
+Positions are saved when the layout settles, and a saved node holds where it
+was; a new node starts at the centre of its placed neighbours.
 Dragging a node moves it alone: the rest of the graph holds still under
 the pointer, a layout still settling too. On release the layout finds the
 node's new place: its links draw the neighbours after it, a neighbour's
@@ -4390,7 +4397,7 @@ FTS5 table with its three triggers.
 | Block editor | A plain contenteditable per row |
 | Location model | Blocks and placements, with reference placements |
 | Undo | A command log over the data service, per session |
-| Graph library | d3-force |
+| Graph library | cosmos.gl's layout on the GPU and d3-force's for a neighbourhood (EA14d), drawn by Aleph's own WebGL2 |
 | Multi-workspace | Several workspaces, one open at a time |
 | Identity model, handle resolution, address forms, signing | Decided in Draft 17; built in phase 3 |
 | Author in private blocks | None |

@@ -36,6 +36,14 @@ export const LAYOUT_MS = 6
 const BUDGET_LEAST = 1
 /** Frames of jobs the GPU's queue holds at most. */
 const FRAMES_QUEUED = 2
+/**
+ * Steps a frame takes at most, however cheap: a run of a few hundred steps
+ * glides over about a second at showoff's size, as d3-force's 70 or so
+ * ticks, one a frame, did.
+ */
+const STEPS_A_FRAME_MOST = 4
+/** What a pass costs whatever its size, in ms: its draw call and luma.gl's work around it. */
+const JOB_OVERHEAD_MS = 0.1
 const BUDGET_MOST = 14
 /** How often the window's copy is read back while a run moves it. */
 const READ_EVERY_MS = 250
@@ -135,15 +143,15 @@ export function nextBudget(budget: number, gap: number, interval: number): numbe
 
 /**
  * The jobs a frame takes: from the queue's head, while the budget holds
- * their estimates. At least one when it may run any (the queue never
- * stalls), and none of the next step: a frame ends a step at most.
+ * their estimates. At least one when `atLeastOne` (a frame's first take:
+ * the queue never stalls).
  */
-export function takeJobs(queue: readonly Job[], estimate: (kind: JobKind) => number, budgetMs: number): number {
+export function takeJobs(queue: readonly Job[], estimate: (kind: JobKind) => number, budgetMs: number, atLeastOne = true): number {
   let spent = 0
   let n = 0
   for (const job of queue) {
     const ms = estimate(job.kind)
-    if (n > 0 && spent + ms > budgetMs) break
+    if ((n > 0 || !atLeastOne) && spent + ms > budgetMs) break
     spent += ms
     n++
   }
@@ -318,12 +326,13 @@ export function guessMs(kind: JobKind, n: number): number {
   switch (kind) {
     case 'band': return 115 * m
     case 'level':
-    case 'slot': return 5 * m
+    case 'slot': return JOB_OVERHEAD_MS + 5 * m
     case 'linkIn':
-    case 'linkOut': return 9 * m
-    case 'pairs': return 0.5
+    case 'linkOut': return JOB_OVERHEAD_MS + 9 * m
+    // cosmos.gl reads every pair up to 4,096 nodes (its ALL_PAIRS_MAX_POINTS).
+    case 'pairs': return JOB_OVERHEAD_MS + 3 * (n / 4096) ** 2
     case 'alpha': return 0
-    default: return 1.5 * m
+    default: return JOB_OVERHEAD_MS + 1.5 * m
   }
 }
 
@@ -426,9 +435,11 @@ export class GpuLayout {
   }
 
   /**
-   * Stops the run where it stands, its places read back: a drag. The step
-   * under way is dropped, its alpha kept; the places are those of its last
-   * pass that moved them.
+   * Stops the run where it stands, its places read into the scene before it
+   * returns: a drag takes hold, the Graph hides. The step under way is
+   * dropped, its alpha kept; the places are those of its last pass that
+   * moved them. The read waits for the GPU's queue, two frames of jobs at
+   * most, and a read still under way is dropped, being older.
    */
   hold(): void {
     if (this.holding) return
@@ -439,8 +450,18 @@ export class GpuLayout {
     }
     this.swapped = false
     this.queue = []
-    if (this.run) this.read(performance.now())
+    this.readGen++
+    const sim = this.sim
+    const run = this.run
+    if (!sim || !run || !this.passes) return
+    const out = sim.getPointPositionsArray(this.holdOut ?? undefined)
+    this.holdOut = out
+    this.land(out, run)
   }
+  // The buffer a hold reads into, apart from the reads under way.
+  private holdOut: Float32Array | null = null
+  // Each read's number: a read that lands after a newer one began is dropped.
+  private readGen = 0
 
   release(): void {
     this.holding = false
@@ -497,20 +518,28 @@ export class GpuLayout {
       this.toDrawing()
       if (!sim.isSimulationRunning) this.finish()
     } else {
-      if (this.queue.length === 0) {
-        this.bands = bandsFor(guessMs('band', run.nodes.length), this.budgetMs, p.store.pointsTextureSize)
-        this.queue = stepJobs(p, gl, this.bands, () => this.afterStep())
-      }
-      const n = takeJobs(this.queue, kind => this.estimate(kind), this.budgetMs)
+      // As many jobs as the budget holds, steps after steps where they're
+      // cheap: a small graph takes several steps a frame.
       this.ran++
+      let spent = 0
       let moved = false
-      for (const job of this.queue.splice(0, n)) {
-        job.run()
-        if (job.swaps) this.swapped = true
-        if (job.moves) {
-          this.swapped = false
-          moved = true
+      for (let steps = 0; steps < STEPS_A_FRAME_MOST; steps++) {
+        if (this.queue.length === 0) {
+          if (this.run === null || this.ending || this.holding) break
+          this.bands = bandsFor(guessMs('band', run.nodes.length), this.budgetMs, p.store.pointsTextureSize)
+          this.queue = stepJobs(p, gl, this.bands, () => this.afterStep())
         }
+        const n = takeJobs(this.queue, kind => this.estimate(kind), this.budgetMs - spent, spent === 0)
+        for (const job of this.queue.splice(0, n)) {
+          spent += this.estimate(job.kind)
+          job.run()
+          if (job.swaps) this.swapped = true
+          if (job.moves) {
+            this.swapped = false
+            moved = true
+          }
+        }
+        if (this.queue.length > 0 || spent >= this.budgetMs) break
       }
       if (moved) this.toDrawing()
     }
@@ -690,25 +719,31 @@ export class GpuLayout {
     if (!sim || !run || !this.readOut) return
     this.reading = true
     const version = this.version
-    const { scale, side, cx, cy } = this.map
+    const gen = this.readGen
     try {
       const out = await sim.getPointPositionsAsync(this.readOut)
-      if (version !== this.version || this.disposed || out.length < 2 * run.nodes.length) return
-      const inv = 1 / scale
-      for (let k = 0; k < run.nodes.length; k++) {
-        const i = run.nodes[k]!
-        this.scene.x[i] = (out[2 * k]! - side / 2) * inv + cx
-        this.scene.y[i] = (out[2 * k + 1]! - side / 2) * inv + cy
-      }
-      this.onPlaces?.()
+      if (version !== this.version || gen !== this.readGen || this.disposed || out.length < 2 * run.nodes.length) return
+      this.land(out, run)
     } finally {
       this.reading = false
     }
   }
 
+  /** Places read from the GPU into the scene, for the run's nodes. */
+  private land(out: Float32Array, run: LayoutRun): void {
+    const { scale, side, cx, cy } = this.map
+    const inv = 1 / scale
+    for (let k = 0; k < run.nodes.length; k++) {
+      const i = run.nodes[k]!
+      this.scene.x[i] = (out[2 * k]! - side / 2) * inv + cx
+      this.scene.y[i] = (out[2 * k + 1]! - side / 2) * inv + cy
+    }
+    this.onPlaces?.()
+  }
+
   private estimate(kind: JobKind): number {
     const ms = guessMs(kind, this.run?.nodes.length ?? 0)
-    return kind === 'band' ? ms / this.bands : ms
+    return kind === 'band' ? JOB_OVERHEAD_MS + ms / this.bands : ms
   }
 
   /**

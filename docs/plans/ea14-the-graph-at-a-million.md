@@ -792,6 +792,27 @@ approximation (a far group pushes as one, `theta` 0.9) the two land up to
 about 30 units apart at 600 nodes, a link being 70: today's own settle
 lands 16 to 17 units from the exact one.
 
+**Part 1c, built 2026-11-11** (`GraphView.tsx`). The Graph's layout is the
+two engines: cosmos.gl's runs (`wholeRun`) for a first layout, many new
+nodes at an open, a flipped switch and a force slider; a neighbourhood's
+settle (`localRun`) for a drag's release and up to 2,000 new nodes beside
+placed ones (`LOCAL_MOST`). The scene holds the places; the nodes' own x
+and y follow it. A run of the whole graph's holds for a drag and while the
+Graph hides, its places read into the scene at once, and goes on after;
+a drop mid-run is set down in it. The first open seeds a node with no
+placed neighbour on a disc sized to the graph (a window's size gave a
+million nodes no room). The Graph's 17 specs pass.
+
+- **A frame takes several steps where they're cheap, four at most**, so a
+  run at showoff's size glides over about a second, as d3-force's 70 or so
+  ticks did: a first layout 300 steps, a reflow 200, a slider 150 (part 1d
+  sets them with you). With one step a frame the first layout took 17 s
+  at the specs' size.
+- **A hold reads the places at once**, waiting for the GPU's queue (two
+  frames of jobs at most): the window's copy trails a run by up to a
+  quarter of a second, and leaving the Graph or taking hold of a node
+  needs it current.
+
 **Left for later parts:** at a million, the start holds the window's thread
 for 2.3 s, cosmos.gl sorting a million nodes' links as the run's data
 loads (part 4, the first layout); and 4 frames in about 450 still take 50
