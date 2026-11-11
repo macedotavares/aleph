@@ -271,7 +271,10 @@ rule N".
    (`useRowTravel` in `DataVersion.tsx`, the row's `layoutDependency`), and
    so does the References section, as one piece; a view loading, a list
    arriving after its rows, a filter or a navigation puts rows in place
-   without travel. A collapse moves no row either: what collapses (a row's
+   without travel, and the rows it takes away go unmeasured
+   (`lib/row-layout-group.ts`, 2026-11-11: measured one by one, they froze
+   a page's change for up to a third of a second). A collapse moves no row
+   either: what collapses (a row's
    children, a disclosure's panel) shrinks and grows on a tween and pushes
    what is below (`CollapsibleBody`, 2026-09-29); opening, it grows once
    what it reveals has loaded (`RevealGate`, 2026-10-05). A switch of view

@@ -92,6 +92,7 @@ pnpm efficiency:report --gesture "the Trash" # one gesture: calls, statements, f
 | E20 | History's copy in the folder is written whole, and grows with every version (✅ fixed 2026-11-04 ba42491a) | 5.5 MB, showoff's 1,354 versions; 45.3 MB in 0.75 s for its 1,569 on 2026-11-04, a month's 1.6 MB in 0.3 s since | not measured | not measured | not measured | each bundle write: every History timer with a new version, and every close |
 | E21 | Another device's large change is taken in one pass on the main process (found 2026-11-08, EA13d) | 0.46 s, a Reset layout of 2,503 nodes | 2.3 s, 10,032 nodes | 3.2 s, 17,575 nodes | 5.5 s, 34,543 nodes | every take of another device's Reset layout, and of any write that touches as many rows |
 | E22 | A rename of a node many values name rewrites each value's label, at every save of its text (found 2026-11-09, EA14b) | not measured | not measured | not measured | 1.4 s, a node 12,906 values name | every save of such a node's text: a word typed in it |
+| E23 | A page that gives way to another lays the page out once for each row that leaves, and once for each note that comes; a search node's page reads its rows after it opens (✅ fixed 2026-11-11) | a pinned page of 30–50 rows whole 75–500 ms after the click, the window frozen 0.13–0.35 s; whole in 18–92 ms since, its longest frame 20–81 ms | the same: it grows with the page's rows alone | the same | the same | every page change, a list arriving, a long list's window scrolled |
 
 Each finding below gives its numbers, its cause in the code, the
 direction of its fix and the test that will hold it. The fixes are planned
@@ -1030,6 +1031,44 @@ when it is read, as a mention's label is derived in the document
 (`db/relabel.ts`), so a rename writes one row; or the labels carried in
 ticks once the writes pause. **Test**: a word typed in a node 10,000
 values name answers within a frame at 100k.
+
+### E23 — A page that gives way to another lays the page out once a row *(high, every page change)*
+
+Found 2026-11-11 from your Inbox: on four of your pinned pages the title
+came 0.35 to 0.88 s before the page's rows, over the rows of the page
+before. A probe of the packaged app on a copy of showoff, clicking the pins
+in turn, found the main process answering every read in 0 to 6 ms and the
+window frozen for one long frame after the title showed: Pessoas 160 ms,
+Projectos 186 ms, Diário 132 ms, Rascunho 323 ms. The build of 2026-11-08,
+before EA14, froze as long. Two causes forced a layout once a row, and a
+third left the title waiting on its rows:
+
+- Every row carries a `layoutId`, and motion measures a row with one as it
+  unmounts. React removes a page's rows one at a time, so each measure came
+  after a removal and laid the page out again: 215 of Rascunho's 301 ms.
+  A row that leaves in a commit that took no snapshot (a navigation, a list
+  arriving, a filter, a window's scroll) is now measured not at all
+  (`lib/row-layout-group.ts`): nothing travels from it, by the rule that rows
+  travel only in an edit's commits (`useRowTravel`). An edit's commit
+  measures every row before it changes the DOM, as before.
+- Each note set its height from script as it mounted (`BlockNote`'s
+  `fit`): 34 ms on Diário's ten notes. Its height now follows its lines by
+  CSS (`field-sizing: content`), the same box to a hundredth of a pixel on
+  each of them.
+- A search node's page read its node, its query and then its results after
+  it opened, three answers in turn, and the window kept the page before's
+  rows until the last came. The read ahead every jump and hoist makes
+  (`usePrefetchPage`) reads them too, waiting up to 100 ms for the results,
+  and the page's hooks take them in the render that opens it
+  (`primeBlock`, `primeSearchQuery`, `readSearchAhead`).
+
+Since, on the same probe, each pinned page shows its title and its rows in
+one frame, 18 to 92 ms after the click (75 to 500 ms before, the rows
+landing apart), and the longest frame is 20 to 81 ms. **Test**:
+`e2e/page-change.spec.ts`, which fails on the build before: a pinned page
+giving way to another measures none of its rows; a pinned search node
+opens with its results under its title, never the page before's; and a
+note is as tall as its lines with no height set on it.
 
 ## Measured and fine
 

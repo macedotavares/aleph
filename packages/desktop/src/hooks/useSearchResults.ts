@@ -15,17 +15,44 @@ import { useShownCheck } from '../lib/shown-check.js'
  * never answers from long ago.
  */
 const SHARE_MS = 2000
-const runs = new Map<string, { at: string; started: number; run: Promise<BlockWithPlacement[]> }>()
+const runs = new Map<string, { at: string; started: number; run: Promise<BlockWithPlacement[]>; rows?: BlockWithPlacement[] }>()
+
+/** A list's key: the node and its query. */
+function listKeyOf(blockId: string, query: SearchQuery): string {
+  return `${blockId}\n${JSON.stringify(query)}`
+}
+
+/** The naming of a node a run answers for: its search topic's version and the version of its history in view. */
+export function searchRunAt(searchVersion: number, scope: string | null): string {
+  return `${searchVersion}:${scope ?? ''}`
+}
 
 function sharedRun(blockId: string, query: SearchQuery, listKey: string, at: string): Promise<BlockWithPlacement[]> {
   const now = Date.now()
   const last = runs.get(listKey)
   if (last !== undefined && last.at === at && now - last.started < SHARE_MS) return last.run
   const run = localDataService.executeSearchQuery(blockId, query)
-  runs.set(listKey, { at, started: now, run })
-  // A failed run isn't handed to the next caller.
-  run.catch(() => { if (runs.get(listKey)?.run === run) runs.delete(listKey) })
+  const entry: { at: string; started: number; run: Promise<BlockWithPlacement[]>; rows?: BlockWithPlacement[] } = { at, started: now, run }
+  runs.set(listKey, entry)
+  run.then((rows) => { entry.rows = rows }, () => { if (runs.get(listKey)?.run === run) runs.delete(listKey) })
   return run
+}
+
+/**
+ * A node's results read ahead of its page (`usePrefetchPage`), as a shared
+ * run: answered by the time the page opens, it shows them in the render that
+ * shows its title, with no frame of the rows it had before; answered later,
+ * the page's own run takes this one.
+ */
+export function readSearchAhead(blockId: string, query: SearchQuery, at: string): Promise<BlockWithPlacement[]> {
+  return sharedRun(blockId, query, listKeyOf(blockId, query), at)
+}
+
+/** The rows a run already answered for this list at this naming, while it is shared. */
+function answeredRun(listKey: string, at: string): BlockWithPlacement[] | undefined {
+  const last = runs.get(listKey)
+  if (last === undefined || last.at !== at || Date.now() - last.started >= SHARE_MS) return undefined
+  return last.rows
 }
 
 interface SearchResultsOptions {
@@ -56,7 +83,8 @@ export function useSearchResults(
   { holdWithin }: SearchResultsOptions = {},
 ) {
   const searchVersion = useTopicVersion(`search:${blockId}`)
-  const [items, setItems] = useState<BlockWithPlacement[]>([])
+  // The rows shown, and the list they are for.
+  const [list, setList] = useState<{ key: string; items: BlockWithPlacement[] }>({ key: '', items: [] })
   const [loading, setLoading] = useState(query !== null)
   const [releases, setReleases] = useState(0)
   // A refresh that moves rows lands with their travel topic, so they slide.
@@ -70,7 +98,7 @@ export function useSearchResults(
   // Stable cache key so the effect doesn't fire when an equal query is
   // re-built each render.
   const queryKey = query ? JSON.stringify(query) : '__empty__'
-  const listKey = `${blockId}\n${queryKey}`
+  const listKey = query ? listKeyOf(blockId, query) : `${blockId}\n${queryKey}`
   const holds = holdWithin !== undefined && query !== null
 
   // Where the user works: inside the search node or elsewhere. A menu, a
@@ -102,9 +130,9 @@ export function useSearchResults(
       // A refresh that finds the same rows leaves the list as it is; one
       // that moves them, on the list already shown, lets them travel.
       const json = JSON.stringify(next)
-      if (shown.current.json !== json) {
-        if (refreshed && shown.current.key === listKey) land(() => setItems(next))
-        else setItems(next)
+      if (shown.current.json !== json || shown.current.key !== listKey) {
+        if (refreshed && shown.current.key === listKey) land(() => setList({ key: listKey, items: next }))
+        else setList({ key: listKey, items: next })
       }
       shown.current = { key: listKey, items: next, json }
       setLoading(false)
@@ -117,7 +145,7 @@ export function useSearchResults(
     const previous = shown.current.key === listKey ? shown.current.items : []
     const holding = holds && inside.current
     // Every naming of the node moves this.
-    const at = `${searchVersion}:${historyScope() ?? ''}`
+    const at = searchRunAt(searchVersion, historyScope())
     void (async () => {
       try {
         const fresh = await sharedRun(blockId, query, listKey, at)
@@ -139,6 +167,14 @@ export function useSearchResults(
     }
   }, [blockId, queryKey, searchVersion, releases, land])
 
+  // Asked for another list (a page that opened another node), the rows a
+  // read ahead or a shared run already has, in this render; without them the
+  // last list stays until the run answers.
+  const answered = list.key !== listKey && query !== null && blockId !== ''
+    ? answeredRun(listKey, searchRunAt(searchVersion, historyScope()))
+    : undefined
+  const items = answered ?? list.items
+
   // Its rows carry what they draw (EA6's facts), the tags of the nodes they
   // link to among them: a change set naming one of their blocks, or retagging
   // a node one links to, reads the list again, as it does References.
@@ -156,7 +192,7 @@ export function useSearchResults(
     items,
   )
 
-  return { items, loading }
+  return { items, loading: answered !== undefined ? false : loading }
 }
 
 /**

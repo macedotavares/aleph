@@ -3,29 +3,55 @@ import type { SearchQuery } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 import { useTopicVersion } from '../contexts/DataVersion.js'
 
+// A node's query read ahead of its page (`usePrefetchPage`), so the page
+// opens with its results in the render that shows its title. Read while the
+// node's search topic hasn't moved, and briefly.
+const PRIME_TTL_MS = 2000
+const primed = new Map<string, { query: SearchQuery; version: number; at: number }>()
+
+/** `query`, read for `blockId` at its search topic's `version`, for the next render that asks. */
+export function primeSearchQuery(blockId: string, query: SearchQuery, version: number): void {
+  primed.set(blockId, { query, version, at: performance.now() })
+}
+
+function primedQuery(blockId: string, version: number): SearchQuery | null {
+  const p = primed.get(blockId)
+  if (p === undefined) return null
+  if (p.version !== version || performance.now() - p.at > PRIME_TTL_MS) {
+    primed.delete(blockId)
+    return null
+  }
+  return p.query
+}
+
 export function useSearchQuery(blockId: string) {
   const topic = `search:${blockId}`
   const version = useTopicVersion(topic)
-  const [query, setQuery] = useState<SearchQuery | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [state, setState] = useState<{ id: string; query: SearchQuery | null; loading: boolean }>(() => {
+    const query = blockId ? primedQuery(blockId, version) : null
+    return { id: blockId, query, loading: query === null }
+  })
 
   useEffect(() => {
     if (!blockId) {
-      setQuery(null)
-      setLoading(false)
+      setState({ id: blockId, query: null, loading: false })
       return
     }
     let cancelled = false
-    setLoading(true)
+    setState((s) => ({ ...s, loading: true }))
     localDataService.getSearchQuery(blockId).then((q) => {
       if (cancelled) return
-      setQuery(q ?? { filter: null })
-      setLoading(false)
+      setState({ id: blockId, query: q ?? { filter: null }, loading: false })
     })
     return () => {
       cancelled = true
     }
   }, [blockId, version])
 
-  return { query, loading }
+  // Asked for another node, the query a read ahead primed, in this render.
+  if (state.id !== blockId && blockId) {
+    const query = primedQuery(blockId, version)
+    if (query !== null) return { query, loading: false }
+  }
+  return { query: state.query, loading: state.loading }
 }

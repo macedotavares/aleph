@@ -15,6 +15,13 @@ import type { LayoutGroupContext } from 'motion/react'
 // member's unmount, a scroll of a windowed page included, and re-renders
 // every member when a collapse ends (`forceRender`); this group does
 // neither. It only keeps the rows, and measures them when asked.
+//
+// A row that leaves in a commit that took no snapshot is measured not at
+// all (`remove`). That commit moved nothing (a navigation, a list arriving,
+// a filter, a window's scroll), so nothing travels from the row, and its
+// own measure came between React's removals, each laying the page out
+// again: a pinned page of 30 to 50 rows froze the window 130 to 350 ms
+// after its title showed, the old rows on screen under it (2026-11-11).
 
 type Group = NonNullable<ContextType<typeof LayoutGroupContext>['group']>
 type ProjectionNode = Parameters<Group['add']>[0]
@@ -30,7 +37,13 @@ export function snapshotRowLayouts(): void {
 
 const rowLayoutGroup: Group = {
   add: (node) => { nodes.add(node) },
-  remove: (node) => { nodes.delete(node) },
+  // motion calls this as the row unmounts, before the row's own unmount,
+  // which measures a row with a `layoutId` unless it holds a snapshot: a
+  // row with none takes it as measured, so it measures nothing.
+  remove: (node) => {
+    nodes.delete(node)
+    if (!node.isLayoutDirty) node.isLayoutDirty = true
+  },
   dirty: snapshotRowLayouts,
 }
 

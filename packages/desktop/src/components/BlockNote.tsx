@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import { useBlockNote } from '../hooks/useBlockNote.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { setCursorAtEnd } from '../lib/editor-dom.js'
@@ -39,24 +39,16 @@ export function BlockNote({ blockId, note, focusRequest, onEmptied, onEnter, onF
   const edit = useBlockNote(blockId)
   const ctx = useOutlinerContext()
 
-  const fit = useCallback(() => {
-    const el = ref.current
-    if (!el) return
-    el.style.height = 'auto'
-    el.style.height = `${el.scrollHeight}px`
-  }, [])
-
-  useLayoutEffect(fit, [fit])
+  // Its height follows its lines by CSS (`field-sizing: content`). Set from
+  // here, each note laid the page out again as it mounted, once a note: a
+  // day of ten notes took 34 ms more to show (2026-11-11).
 
   // A change made elsewhere (undo, the same block rendered twice) reaches an
   // editor that isn't being typed into.
   useEffect(() => {
     const el = ref.current
-    if (el && document.activeElement !== el && el.value !== note) {
-      el.value = note
-      fit()
-    }
-  }, [note, fit])
+    if (el && document.activeElement !== el && el.value !== note) el.value = note
+  }, [note])
 
   useEffect(() => {
     if (focusRequest === 0) return
@@ -127,17 +119,13 @@ export function BlockNote({ blockId, note, focusRequest, onEmptied, onEnter, onF
       className={`block-note block-note--${variant}`}
       data-note-for={blockId}
       defaultValue={note}
-      rows={1}
       placeholder="Add a note…"
       aria-label="Note"
       onFocus={() => {
         onFocusChange?.(true)
         edit.begin(note)
       }}
-      onInput={(e) => {
-        edit.change(e.currentTarget.value)
-        fit()
-      }}
+      onInput={(e) => edit.change(e.currentTarget.value)}
       onBlur={(e) => {
         const empty = e.currentTarget.value.trim() === ''
         onFocusChange?.(false)

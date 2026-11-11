@@ -429,8 +429,10 @@ body.outliner-dnd-active * {
 
 /* A block's note (O6): its own line under the row's text, in the text column,
    smaller and subdued. A textarea dressed as text; its height follows its
-   lines (BlockNote). docs/design-system.md, "Note text". */
+   lines by `field-sizing`, so a page of notes is laid out once (E23).
+   docs/design-system.md, "Note text". */
 .block-note {
+  field-sizing: content;
   --note-inset: var(--text-inset, 24px);
   flex: 0 0 calc(100% - var(--note-inset));
   margin: 0 0 var(--space-1) var(--note-inset);
@@ -456,9 +458,8 @@ body.outliner-dnd-active * {
 
 /* Under a row, its space below is padding, and its box reaches 1px into the
    row's bottom margin: the same layout, and room for the guide line below to
-   run through to the children's (the next rule). Always, since the note sets
-   its own height when it mounts, and a padding that changed with the
-   children open would leave that height a pixel off. */
+   run through to the children's (the next rule), with the children open or
+   shut alike. */
 .block-note--row {
   margin-bottom: -1px;
   padding-bottom: calc(var(--space-1) + 1px);

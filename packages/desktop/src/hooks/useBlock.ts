@@ -25,12 +25,17 @@ function primedBlock(id: string, version: number): Block | null {
   return p.block
 }
 
+/** A block read ahead at its topic's `version`, for the next `useBlock` of it. */
+export function primeBlock(block: Block, version: number): void {
+  primed.set(block.id, { block, at: performance.now(), version })
+}
+
 /** A block, read ahead and primed if nothing moved it meanwhile. */
 export async function preloadBlock(id: string, versionOf: (topic: string) => number): Promise<void> {
   const topic = `block:${id}`
   const at = versionOf(topic)
   const block = await localDataService.getBlock(id)
-  if (versionOf(topic) === at) primed.set(id, { block, at: performance.now(), version: at })
+  if (versionOf(topic) === at) primeBlock(block, at)
 }
 
 /**
@@ -64,6 +69,10 @@ export function useBlock(id: string, enabled = true) {
     load()
   }, [load])
 
-  useShownCheck(enabled && block !== null && block.id === id ? `the block ${id}` : null, () => localDataService.getBlock(id), block)
-  return { block, reload: load, missing }
+  // Asked for another block (a page that opened another node), it shows the
+  // one a read ahead primed, in the render that asks: the page lands with it
+  // (`usePrefetchPage`). Without one, the last block stays until the read.
+  const shown = enabled && block?.id !== id ? (primedBlock(id, version) ?? block) : block
+  useShownCheck(enabled && shown !== null && shown.id === id ? `the block ${id}` : null, () => localDataService.getBlock(id), shown)
+  return { block: shown, reload: load, missing }
 }
