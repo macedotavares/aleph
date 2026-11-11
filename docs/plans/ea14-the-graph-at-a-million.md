@@ -863,6 +863,14 @@ measured in the world with the nodes' own radii.
 - **Found on the way:** a run started right after another reused the
   ended simulation for a frame before its data loaded, and ended after one
   step (fixed, f6575735).
+- **The layout's test** (`e2e/graph-layout-shape.spec.ts`, its measures in
+  `e2e/layout-measures.ts`): 480 blocks in 8 tags whose links stay mostly
+  within their tag, and 60 untagged ones, laid out from nothing and with the
+  tags shown, held to the layout before EA14d on the same workspace
+  (covered at most 1%, neighbours near and groups apart at least its
+  numbers) and link lengths' spread at 0.60 at most. Before: neighbours
+  0.033 and 0.062, groups −0.06 and 0.162, links 0.414 and 0.532; tuned:
+  0.047 and 0.075, −0.011 and 0.409, 0.432 and 0.56.
 
 **Left for later parts:** at a million, the start holds the window's thread
 for 2.3 s, cosmos.gl sorting a million nodes' links as the run's data
