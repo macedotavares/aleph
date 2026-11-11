@@ -6,6 +6,7 @@ import { open, places } from './open.js'
 import { appDraw } from './app-draw.js'
 import { appLayout } from './app-layout.js'
 import { appGpuLayout } from './app-gpu-layout.js'
+import { appTune } from './app-tune.js'
 
 type Test = (g: ReturnType<typeof loadGraph>, size: string, layout?: string) => Promise<void>
 const tests: Record<string, Test> = {
@@ -15,6 +16,7 @@ const tests: Record<string, Test> = {
   'app-draw': appDraw,
   'app-layout': appLayout,
   'app-gpu-layout': appGpuLayout,
+  'app-tune': appTune,
   'draw-cosmos': drawCosmos,
   'layout-cosmos': (g, s) => layoutCosmos(g, s),
   'layout-d3': (g, s) => layoutWorker('d3', g, s),

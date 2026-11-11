@@ -50,6 +50,15 @@ export interface SettleInput {
   forces: SettleForces
   /** The warmth it starts at: today's drag restarts at 0.3. */
   alpha: number
+  /**
+   * A finish of the whole graph's layout past the size today's forces run
+   * at (EA14d, part 1d): the collision alone, at full warmth, for this many
+   * ticks. cosmos.gl's repulsion and collision leave discs piled up where
+   * nodes are dense; this parts them.
+   */
+  collideOnly?: number
+  /** Ticks as fast as they run, the places posted a frame's time apart: a finish. */
+  fast?: boolean
 }
 
 /** Today's cooling: d3's alpha decays by 0.06 a tick and stops below 0.01. */
@@ -114,28 +123,36 @@ export function settle(input: SettleInput): Settle {
       node.vy = (node.vy ?? 0) + (anchorY[node.i]! - (node.y ?? 0)) * k * alpha
     }
   }
-  const sim = forceSimulation<Node>(nodes)
-    .stop()
-    .force('link', linkForce)
-    .force('charge', forceManyBody<Node>().strength(forces.charge).distanceMax(forces.distanceMax).theta(forces.theta ?? 0.9))
-    .force('collide', forceCollide<Node>().radius(d => r[d.i]! + forces.collidePad))
-    .force('anchor', anchor)
-    .alpha(input.alpha)
-    .alphaDecay(SETTLE_DECAY)
-    .alphaMin(SETTLE_ALPHA_MIN)
+  const finish = input.collideOnly ?? 0
+  // Today's forces, in today's order: d3's link force reads the velocities
+  // the forces before it gave.
+  const sim =
+    finish > 0
+      ? forceSimulation<Node>(nodes).stop().force('collide', forceCollide<Node>().radius(d => r[d.i]! + forces.collidePad).iterations(2)).alpha(1).alphaDecay(0)
+      : forceSimulation<Node>(nodes)
+          .stop()
+          .force('link', linkForce)
+          .force('charge', forceManyBody<Node>().strength(forces.charge).distanceMax(forces.distanceMax).theta(forces.theta ?? 0.9))
+          .force('collide', forceCollide<Node>().radius(d => r[d.i]! + forces.collidePad))
+          .force('anchor', anchor)
+          .alpha(input.alpha)
+          .alphaDecay(SETTLE_DECAY)
+          .alphaMin(SETTLE_ALPHA_MIN)
+  let ticks = 0
   const outX = new Float64Array(x)
   const outY = new Float64Array(y)
   return {
     x: outX,
     y: outY,
     tick() {
-      if (sim.alpha() < sim.alphaMin()) return false
+      if (finish > 0 ? ticks >= finish : sim.alpha() < sim.alphaMin()) return false
       sim.tick()
+      ticks++
       for (const node of nodes) {
         outX[node.i] = node.x ?? 0
         outY[node.i] = node.y ?? 0
       }
-      return sim.alpha() >= sim.alphaMin()
+      return finish > 0 ? ticks < finish : sim.alpha() >= sim.alphaMin()
     },
   }
 }

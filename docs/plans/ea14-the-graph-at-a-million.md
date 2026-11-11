@@ -251,6 +251,11 @@ blended over each other in the dense middle.
   covered 2% of its nodes and cosmos.gl's untuned one 78%, about four times
   smaller across; today's far-out nodes are those with about one link, as
   cosmos.gl's are.
+- **2026-11-11, link lengths a little less even, accepted** (asked after
+  part 1d's tuning, as recommended): in a first layout with the tags hidden
+  the tuned layout's link lengths spread 0.55 (0.49, 0.58 and 0.58 over
+  three seeds) against today's 0.51, every other measure better; the
+  layout's test holds that spread at 0.60 at most.
 
 ## What EA14 starts from
 
@@ -821,6 +826,43 @@ million nodes no room). The Graph's 17 specs pass.
   frames of jobs at most): the window's copy trails a run by up to a
   quarter of a second, and leaving the Graph or taking hold of a node
   needs it current.
+
+**Part 1d, tuned 2026-11-11** (`GraphView.tsx`, `cosmosForces` and
+`FINISH`; `audit/graph`, `app-tune`, its measures in `layout-measures.ts`).
+Today's d3-force and cosmos.gl each lay showoff's graph out as the app does
+(a first layout with the tags hidden, then a reflow with them shown),
+measured in the world with the nodes' own radii.
+
+- **cosmos.gl's repulsion at 32 times today's slider over 7.3**, so
+  showoff spreads as wide as today's layout, and each link's rest length
+  the same (cosmos.gl varies it by up to a fifth).
+- **Then a finish: today's forces from full warmth, on a thread of its
+  own** (`localRun` over every shown node, ticks as fast as they run). Its
+  repulsion is approximate at close range and its collision sees a few
+  nodes a cell, so cosmos.gl alone left 42% of showoff's nodes covered by
+  another. Past 50,000 nodes the finish is the collision alone, a hundred
+  ticks (today's forces cost about a second a tick at 100,000): part 6
+  measures it.
+- **Measured over three seeds**, means, today's against the tuned:
+
+| | Today | Tuned |
+|---|---|---|
+| Nodes covered by another, first layout / tags on | 1.9% / 8.9% | 1.5% / 6.5% |
+| Linked neighbours among the nearest nodes, first / tags on | 8.6% / 2.1% | 19.2% / 3.0% |
+| Tag groups apart, tags on (−1 mixed, 1 apart) | −0.04 | 0.16 |
+| Link lengths' spread, first / tags on | 0.51 / 0.44 | 0.55 / 0.44 |
+
+- **Tried and left:** a stronger link spring and gravity (lengths less
+  even, neighbours farther), a longer run, a space with more room (the
+  ring of unlinked nodes is the forces' balance, not its edge), the
+  collision alone or with today's links as the finish (lengths less even,
+  or discs covered), and the repulsion's reach bounded through its grid
+  (the patch can start the force pass at a finer level; at showoff's size
+  that means leaving cosmos.gl's exact repulsion, and neighbours near fell
+  from 20% to 3%).
+- **Found on the way:** a run started right after another reused the
+  ended simulation for a frame before its data loaded, and ended after one
+  step (fixed, f6575735).
 
 **Left for later parts:** at a million, the start holds the window's thread
 for 2.3 s, cosmos.gl sorting a million nodes' links as the run's data

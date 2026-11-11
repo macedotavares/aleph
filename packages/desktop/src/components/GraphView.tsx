@@ -169,20 +169,41 @@ const TUNE_RUN = { alpha: 0.3, decay: 150 }
 /** Places saved a call at a time, so a first layout's million don't go as one message. */
 const SAVE_BATCH = 20_000
 
-/** The tuning's forces in cosmos.gl's terms: today's defaults are its own. */
+/**
+ * The tuning's forces in cosmos.gl's terms, tuned to measures (part 1d, your
+ * answer of 2026-11-11; docs/plans/ea14-the-graph-at-a-million.md): at
+ * today's sliders, cosmos.gl's repulsion 32 spreads showoff's graph as wide
+ * as today's layout, its linked neighbours nearer than today's; each link's
+ * rest length is the same, where cosmos.gl's default varies it by up to a
+ * fifth. Then a finish parts the discs it leaves piled up (`FINISH`).
+ */
 function cosmosForces(t: GraphTuning, decay: number): LayoutForces {
   return {
     linkDistance: t.linkDistance,
     linkSpring: t.linkForce / 0.4,
-    repulsion: t.repelForce / 7.3,
+    repulsion: (t.repelForce / 7.3) * 32,
     gravity: 0.1 + t.centreForce,
     centre: 0,
     friction: 0.85,
     decay,
     collision: 1,
     padding: 3,
+    linkVariation: [1, 1],
   }
 }
+
+/**
+ * The whole graph's run ends with a finish on a thread of its own: cosmos.gl
+ * gives the arrangement, and today's d3-force settles it, a run from full
+ * warmth. cosmos.gl's repulsion is approximate at close range and its
+ * collision sees a few nodes a cell, so discs pile up where nodes are dense
+ * (42% of showoff's covered by another, where today's layout covers 1.5%);
+ * finished, the layout beats today's on every measure (docs/plans/
+ * ea14-the-graph-at-a-million.md, part 1d), in 0.6 s at showoff's size.
+ * Today's forces cost about a second a tick at 100,000 nodes: past
+ * `fullMost` the finish is the collision alone, a hundred ticks.
+ */
+const FINISH = { alpha: 1, fullMost: 50_000, ticks: 100, pad: 1 }
 
 /** The tuning's forces for a neighbourhood's settle: today's d3-force. */
 function settleForces(t: GraphTuning): SettleForces {
@@ -1788,7 +1809,45 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       requestFrame()
     }
     layout.onEnd = () => {
-      if (moving === 'whole') endMoving()
+      if (moving === 'whole') finishWhole()
+    }
+    // The finish (`FINISH`): every shown node, today's forces, or past
+    // `fullMost` the collision alone.
+    function finishWhole() {
+      const nodes: number[] = []
+      for (let i = 0; i < simNodes.length; i++) if (scene.hidden[i] === 0) nodes.push(i)
+      const n = nodes.length
+      if (n <= FINISH.fullMost) {
+        moving = null
+        localRun(new Map(nodes.map(i => [i, 0])), FINISH.alpha, true)
+        return
+      }
+      const t = tuningRef.current
+      const x = Float64Array.from(nodes, i => scene.x[i]!)
+      const y = Float64Array.from(nodes, i => scene.y[i]!)
+      settleHeld = Int32Array.from(nodes)
+      settleFree = new Uint8Array(n).fill(1)
+      moving = 'local'
+      stopSettle = settleAway(
+        {
+          x,
+          y,
+          r: Float64Array.from(nodes, i => scene.r[i]! * t.nodeSize),
+          free: settleFree,
+          anchorX: x,
+          anchorY: y,
+          anchorK: new Float64Array(n),
+          links: new Int32Array(0),
+          degree: new Int32Array(n),
+          forces: { ...settleForces(t), collidePad: FINISH.pad },
+          alpha: 1,
+          collideOnly: FINISH.ticks,
+        },
+        tick => {
+          settleTick = tick
+          requestFrame()
+        },
+      )
     }
     // A drag takes hold: a run of the whole graph's stops where it stands,
     // its places read back; a neighbourhood's settle stops where its last
@@ -1809,7 +1868,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     // A neighbourhood's settle (lib/graph-settle.ts): the `freed` nodes,
     // each drawn back to where it stands by its weight, among the shown
     // nodes within the repulsion's reach and their neighbours, held.
-    function localRun(freed: Map<number, number>, alpha: number) {
+    function localRun(freed: Map<number, number>, alpha: number, fast = false) {
       if (moving === 'whole') return
       stopLocal()
       if (freed.size === 0) {
@@ -1864,6 +1923,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
           degree,
           forces,
           alpha,
+          fast,
         },
         tick => {
           settleTick = tick
