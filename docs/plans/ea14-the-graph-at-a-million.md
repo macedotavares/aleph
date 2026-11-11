@@ -242,6 +242,15 @@ blended over each other in the dense middle.
   second at every size while the layout runs, cosmos.gl pinned and its
   inner passes called in our order, a frames test failing on an update
   that moves them.
+- **2026-11-11, the layout tuned to measures**, after part 1c's pictures
+  (you asked which look is clearer and more correct for whoever uses the
+  Graph): cosmos.gl's forces tuned until its layout matches or beats
+  today's on each measure (discs not covered, linked neighbours near on
+  screen, tag groups apart, link lengths even), and the measures kept as
+  the layout's test. On showoff, at Zoom to fit, today's first layout
+  covered 2% of its nodes and cosmos.gl's untuned one 78%, about four times
+  smaller across; today's far-out nodes are those with about one link, as
+  cosmos.gl's are.
 
 ## What EA14 starts from
 
