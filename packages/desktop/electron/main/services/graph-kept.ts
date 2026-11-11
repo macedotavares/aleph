@@ -24,7 +24,7 @@
 // write of a walk, and a window's copy, kept by the change sets, to it.
 
 import type { Database } from 'better-sqlite3'
-import type { GraphDelta, GraphMembership, GraphNames, GraphOpen } from '@aleph/shared'
+import type { GraphDelta, GraphMembership, GraphNames, GraphOpen, GraphPlaces, GraphSlots } from '@aleph/shared'
 import {
   CODE_KIND,
   DAYS_BLOCK_ID,
@@ -53,6 +53,7 @@ import {
   projectGraph,
   tagNodeId,
   tagNodeLabel,
+  writeGraphPositions,
 } from './graph.js'
 
 /** The two kinds of slot, as `graph_free` and `graph_chunks` name them. */
@@ -68,6 +69,8 @@ interface Outgoing {
   labels: Set<number>
   tags: Map<number, string>
   whole: boolean
+  /** Node slots given to a node, or let go: another node's, for a window that hasn't heard. */
+  born: Set<number>
 }
 
 const outgoing = new WeakMap<Database, Outgoing>()
@@ -75,10 +78,35 @@ const outgoing = new WeakMap<Database, Outgoing>()
 function outgoingOf(db: Database): Outgoing {
   let out = outgoing.get(db)
   if (out === undefined) {
-    out = { nodes: new Set(), edges: new Set(), labels: new Set(), tags: new Map(), whole: false }
+    out = { nodes: new Set(), edges: new Set(), labels: new Set(), tags: new Map(), whole: false, born: new Set() }
     outgoing.set(db, out)
   }
   return out
+}
+
+/**
+ * Which change set carried each node slot's last change of node, per
+ * connection, so places a window found by slot are saved only where its
+ * copy held the node the slot holds now (EA14d, part 3; `saveGraphPlaces`).
+ * In memory: a new connection opens with every window told to read
+ * everything, and the sender's floor (`everythingSeq`) covers it.
+ */
+interface Carried {
+  /** Slot → the change set that carried its last change of node. */
+  at: Map<number, number>
+  /** The change set that carried the graph built again: an older copy holds no slot. */
+  whole: number
+}
+
+const carried = new WeakMap<Database, Carried>()
+
+function carriedOf(db: Database): Carried {
+  let c = carried.get(db)
+  if (c === undefined) {
+    c = { at: new Map(), whole: 0 }
+    carried.set(db, c)
+  }
+  return c
 }
 
 /** The log's triggers taken off for a load; the function puts them back. */
@@ -234,6 +262,7 @@ export function buildGraph(db: Database): void {
   out.edges.clear()
   out.labels.clear()
   out.tags.clear()
+  out.born.clear()
   out.whole = true
 }
 
@@ -433,6 +462,7 @@ class Keep {
     this.touched.add(slot)
     this.nodesWritten.add(slot)
     this.out.labels.add(slot)
+    this.out.born.add(slot)
     return slot
   }
 
@@ -548,6 +578,7 @@ class Keep {
       statement(this.db, 'DELETE FROM graph_nodes WHERE slot = ?').run(slot)
       statement(this.db, 'INSERT INTO graph_free (part, slot) VALUES (?, ?)').run(NODES, slot)
       this.nodesWritten.add(slot)
+      this.out.born.add(slot)
       // A tag no block carries and no tag block names takes its place with it.
       if (id.startsWith(TAG_PREFIX) && !this.named(id)) statement(this.db, 'DELETE FROM graph_node_positions WHERE node_id = ?').run(id)
     }
@@ -628,12 +659,22 @@ function writeChunks(db: Database, part: number, slots: ReadonlySet<number>): vo
 
 /**
  * What the settles since the last change set changed of the graph, each
- * slot as it stands now; null when they changed nothing.
+ * slot as it stands now; null when they changed nothing. `carriedBy` is the
+ * number of the change set it goes out in, which a slot given to another
+ * node remembers (`saveGraphPlaces`); a delta no window hears names none.
  */
-export function takeGraphDelta(db: Database): GraphDelta | null {
+export function takeGraphDelta(db: Database, carriedBy?: number): GraphDelta | null {
   const out = outgoing.get(db)
   if (out === undefined) return null
   outgoing.delete(db)
+  if (carriedBy !== undefined) {
+    const c = carriedOf(db)
+    if (out.whole) {
+      c.at.clear()
+      c.whole = carriedBy
+    }
+    for (const slot of out.born) c.at.set(slot, carriedBy)
+  }
   if (out.whole) return { nodes: [], edges: [], labels: [], tags: [], whole: true }
   if (out.nodes.size === 0 && out.edges.size === 0 && out.labels.size === 0 && out.tags.size === 0) return null
   const nodes: number[] = []
@@ -687,6 +728,40 @@ export function graphNames(ctx: Ctx, slots: readonly number[]): GraphNames {
     labels.push(kind === GRAPH_NODE_TAG ? tagNodeLabel(id.slice(TAG_PREFIX.length)) : blockNodeLabel(content ?? '', blockKind, kind === GRAPH_NODE_DAY))
   }
   return { slots: [...slots], ids, labels }
+}
+
+/** The slots of the nodes `ids` name: "Show in graph" finds its node in a window's copy by slot. */
+export function graphSlots(ctx: Ctx, ids: readonly string[]): GraphSlots {
+  const db = ctx.db
+  settleGraph(db)
+  const read = statement(db, 'SELECT slot FROM graph_nodes WHERE id = ?', { pluck: true })
+  return { slots: ids.map(id => (read.get(id) as number | undefined) ?? null) }
+}
+
+/**
+ * Places a window found by slot, each saved under the id its slot holds
+ * (EA14d, part 3). A slot whose node the window's copy hadn't heard of
+ * keeps none: one another node took or let go after the change set it
+ * names (`places.seq`), or not yet sent, or a copy older than the graph
+ * built again or than the windows' last read of everything (`floor`).
+ * Returns how many were saved.
+ */
+export function saveGraphPlaces(ctx: Ctx, places: GraphPlaces, floor: number): number {
+  const db = ctx.db
+  settleGraph(db)
+  const c = carriedOf(db)
+  if (places.seq < floor || places.seq < c.whole) return 0
+  const pending = outgoing.get(db)
+  const idOf = statement(db, 'SELECT id FROM graph_nodes WHERE slot = ?', { pluck: true })
+  const rows: Array<[id: string, x: number, y: number]> = []
+  places.slots.forEach((slot, i) => {
+    if (pending?.whole === true || pending?.born.has(slot) === true) return
+    if ((c.at.get(slot) ?? 0) > places.seq) return
+    const id = idOf.get(slot) as string | undefined
+    if (id !== undefined) rows.push([id, places.x[i]!, places.y[i]!])
+  })
+  writeGraphPositions(ctx, rows)
+  return rows.length
 }
 
 /**

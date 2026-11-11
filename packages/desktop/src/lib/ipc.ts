@@ -58,7 +58,9 @@ import type {
   GraphFound,
   GraphNames,
   GraphOpen,
+  GraphPlaces,
   GraphPosition,
+  GraphSlots,
   MissingRequiredProp,
   Placement,
   PropertyDefinition,
@@ -1497,6 +1499,11 @@ export async function graphNames(slots: readonly number[]): Promise<GraphNames> 
 }
 
 /** The graph's nodes "Find a node" finds for `query` (EA14c). */
+/** The slots of the nodes `ids` name (EA14d, part 3): "Show in graph" finds its node by slot. */
+export async function graphSlots(ids: readonly string[]): Promise<GraphSlots> {
+  return invoke<GraphSlots>('graph_slots', { ids })
+}
+
 export async function findGraphNodes(query: string): Promise<GraphFound> {
   return invoke<GraphFound>('find_graph_nodes', { query })
 }
@@ -1511,6 +1518,11 @@ export async function getGraphPositions(): Promise<GraphPosition[]> {
 
 export async function saveGraphPositions(positions: GraphPosition[]): Promise<void> {
   return invoke<void>('save_graph_positions', { positions })
+}
+
+/** Places the Graph found by slot (EA14d, part 3); answers how many were saved. */
+export async function saveGraphPlaces(places: GraphPlaces): Promise<number> {
+  return invoke<number>('save_graph_places', { places })
 }
 
 export async function clearGraphPositions(): Promise<void> {

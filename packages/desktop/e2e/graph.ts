@@ -2,7 +2,9 @@
 // exposes its scene on `.graph-view` as `__graph()`, the way the outliner
 // exposes `__rows`: the camera, each node's world and screen position and
 // state, each edge's. The graph specs read it in place of the SVG they
-// used to query.
+// used to query. It answers a promise: the view holds the graph by slot and
+// reads each node's id and label for it (EA14d, part 3); `__graphNow()`
+// answers at once with the ids the last read found.
 
 import { expect, type Page } from '@playwright/test'
 import type { GraphSnapshot } from '../src/components/GraphView.js'
@@ -13,10 +15,10 @@ export type GraphEdgeSnapshot = GraphSnapshot['edges'][number]
 
 /** The scene now. Throws before the graph is built: wait with `waitForGraph`. */
 export function graphScene(page: Page): Promise<GraphSnapshot> {
-  return page.evaluate(() => {
-    const view = document.querySelector('.graph-view') as (HTMLElement & { __graph?: () => unknown }) | null
+  return page.evaluate(async () => {
+    const view = document.querySelector('.graph-view') as (HTMLElement & { __graph?: () => Promise<unknown> }) | null
     if (!view?.__graph) throw new Error('the graph is not built')
-    return view.__graph()
+    return await view.__graph()
   }) as Promise<GraphSnapshot>
 }
 
@@ -26,8 +28,8 @@ export async function waitForGraph(page: Page): Promise<GraphSnapshot> {
     .poll(
       () =>
         page.evaluate(() => {
-          const view = document.querySelector('.graph-view') as (HTMLElement & { __graph?: () => { nodes: unknown[] } }) | null
-          return view?.__graph ? view.__graph().nodes.length : 0
+          const view = document.querySelector('.graph-view') as (HTMLElement & { __graphNow?: () => { nodes: unknown[] } }) | null
+          return view?.__graphNow ? view.__graphNow().nodes.length : 0
         }),
       { timeout: 15_000 },
     )

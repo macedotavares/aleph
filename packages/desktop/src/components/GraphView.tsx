@@ -1,11 +1,11 @@
-import { displayTagName } from '@aleph/shared'
+import { displayTagName, GRAPH_EDGE_SUPERTAG, GRAPH_NODE_DAY, GRAPH_NODE_TAG } from '@aleph/shared'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import type { SimulationNodeDatum, SimulationLinkDatum } from 'd3-force'
 import { drag as d3Drag, type D3DragEvent } from 'd3-drag'
 import { select } from 'd3-selection'
 import { zoom as d3Zoom, zoomIdentity, zoomTransform, type ZoomBehavior } from 'd3-zoom'
-import type { GraphData, GraphEdge, GraphNode, GraphPosition } from '@aleph/shared'
+import type { GraphEdgeKind, GraphNodeKind, GraphPosition } from '@aleph/shared'
 import { useGraphData } from '../hooks/useGraphData.js'
+import type { GraphShape } from '../lib/held-graph.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
@@ -17,16 +17,21 @@ import { tagTintVar } from '../lib/tag-tint.js'
 import {
   GRAPH_ZOOM_MAX,
   GRAPH_ZOOM_MIN,
+  LABEL_GAP_EM,
+  LABEL_LINE_EM,
+  LABEL_MAX_LINES,
+  LABEL_MAX_WIDTH_PX,
   LABEL_MIN_ZOOM,
   LABEL_REF_PX,
   labelFullZoom,
+  labelNeeds,
   labelOpacity,
   labelReach,
   labelZooms,
   wrapLabel,
   type LabelSite,
 } from '../lib/graph-labels.js'
-import { labelZoomsAway } from '../lib/graph-label-worker.js'
+import { labelPlacementAway } from '../lib/graph-label-worker.js'
 import { paintOverlay } from '../lib/graph-canvas.js'
 import { GraphLayer, type GraphLod } from '../lib/graph-gl.js'
 import { buildGridAway } from '../lib/graph-grid-worker.js'
@@ -37,7 +42,6 @@ import { nodeAt, type NearPlaces } from '../lib/graph-hit.js'
 import { ColorChannels, cubicBezier, resolveGraphPaints, type GraphPaints } from '../lib/graph-paints.js'
 import {
   createScene,
-  labelBox,
   screenMeasures,
   type GraphCamera,
   type GraphScene,
@@ -49,10 +53,6 @@ import '../styles/graph.css'
 import { Icon } from './Icon.js'
 import { Switch } from './buttons/Switch.js'
 import { TagIcon } from './BulletShape.js'
-
-type SimNode = SimulationNodeDatum & GraphNode
-
-type SimEdge = SimulationLinkDatum<SimNode> & { kind: GraphEdge['kind'] }
 
 // The graph is drawn on two canvases (docs/plans/graph-canvas.md;
 // docs/plans/ea14-the-graph-at-a-million.md, EA14c). The build effect keeps
@@ -81,7 +81,7 @@ export interface GraphSnapshot {
   lod: GraphLod
   nodes: Array<{
     id: string
-    kind: GraphNode['kind']
+    kind: GraphNodeKind
     tag: string | null
     /** World position. */
     x: number
@@ -114,7 +114,7 @@ export interface GraphSnapshot {
   edges: Array<{
     source: string
     target: string
-    kind: GraphEdge['kind']
+    kind: GraphEdgeKind
     hidden: boolean
     lit: boolean
     /** A solid edge's stroke at rest, or null for a gradient edge. */
@@ -124,32 +124,44 @@ export interface GraphSnapshot {
   }>
 }
 
-function hashString(s: string): number {
-  let h = 2166136261 >>> 0
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i)
-    h = Math.imul(h, 16777619)
-  }
+/** A node's seed (EA14d, part 3: by its slot, the window holding no id): murmur3's finaliser. */
+function slotHash(slot: number): number {
+  let h = (slot ^ 0x9e3779b9) >>> 0
+  h ^= h >>> 16
+  h = Math.imul(h, 0x85ebca6b)
+  h ^= h >>> 13
+  h = Math.imul(h, 0xc2b2ae35)
+  h ^= h >>> 16
   return h >>> 0
 }
 
-function nodeRadius(node: GraphNode): number {
+/** A block with no tag: a calendar day too. */
+const isMuted = (shape: GraphShape, i: number): boolean => shape.kind[i] !== GRAPH_NODE_TAG && shape.tag[i]! < 0
+
+/** The node's tag's name: a block's first tag, a tag node's own; null for none. */
+const tagName = (shape: GraphShape, i: number): string | null => (shape.tag[i]! < 0 ? null : (shape.tags[shape.tag[i]!] ?? null))
+
+/** What the switches hide. */
+function hiddenBy(shape: GraphShape, i: number, v: { showTags: boolean; showUntagged: boolean; showDays: boolean }): boolean {
+  return (!v.showTags && shape.kind[i] === GRAPH_NODE_TAG) || (!v.showUntagged && isMuted(shape, i)) || (!v.showDays && shape.kind[i] === GRAPH_NODE_DAY)
+}
+
+function nodeRadius(shape: GraphShape, i: number): number {
   // Untagged blocks are visually subordinate — they're referenced atoms like
   // "Berlin" rather than first-class library hubs, so we shrink them so the
   // tagged hubs read as primary.
-  const isMuted = node.kind === 'block' && !node.tag
-  const base = isMuted ? 3 : 6
-  const factor = isMuted ? 1.5 : 3
-  const cap = isMuted ? 10 : 28
-  const r = base + Math.sqrt(Math.max(0, node.degree)) * factor
+  const muted = isMuted(shape, i)
+  const base = muted ? 3 : 6
+  const factor = muted ? 1.5 : 3
+  const cap = muted ? 10 : 28
+  const r = base + Math.sqrt(Math.max(0, shape.degree[i]!)) * factor
   return Math.min(cap, Math.max(base, r))
 }
 
 // A node with no place and no placed neighbour starts on a disc sized to the
-// graph, by its id: the first layout spreads it from there (EA14d). The disc
-// a window's size gave a million nodes no room.
-function seedPosition(id: string, count: number): { x: number; y: number } {
-  const hash = hashString(id)
+// graph, by its slot's hash: the first layout spreads it from there (EA14d).
+// The disc a window's size gave a million nodes no room.
+function seedPosition(hash: number, count: number): { x: number; y: number } {
   const angle = ((hash & 0xffff) / 0xffff) * Math.PI * 2
   const radius = Math.sqrt(((hash >>> 16) & 0xffff) / 0xffff) * Math.max(200, Math.sqrt(count) * 18)
   return { x: Math.cos(angle) * radius, y: Math.sin(angle) * radius }
@@ -217,7 +229,9 @@ function settleForces(t: GraphTuning): SettleForces {
 }
 
 interface TooltipState {
-  node: GraphNode
+  kind: GraphNodeKind
+  tag: string | null
+  label: string
   pageX: number
   pageY: number
 }
@@ -234,7 +248,7 @@ interface Tween {
 interface DragSubject {
   x: number
   y: number
-  node: SimNode
+  i: number
 }
 
 // In-session persistence: GraphView is unmounted when the user navigates
@@ -320,7 +334,7 @@ interface GraphViewProps {
 }
 
 export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps = {}) {
-  const { data, loading, error } = useGraphData(shown)
+  const { data, names, loading, error } = useGraphData(shown)
   const shownRef = useRef(shown)
   shownRef.current = shown
   // Bumped when a deferred rebuild is due; the build effect depends on it.
@@ -353,8 +367,9 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
   // Imperative APIs exported by the build effect: apply focus highlight +
   // neighborhood zoom; apply search highlight + fit-to-matches. Set inside
   // the build effect, called from outer effects keyed on the relevant state.
-  const applyFocusRef = useRef<((id: string | null) => void) | null>(null)
-  const applySearchRef = useRef<((ids: Set<string>) => void) | null>(null)
+  // A node is its index in the shape (EA14d, part 3), -1 for none.
+  const applyFocusRef = useRef<((i: number) => void) | null>(null)
+  const applySearchRef = useRef<((matches: Set<number>) => void) | null>(null)
   // Applies the switches to the scene and places the labels again: a
   // hidden node makes no room and takes none.
   const applySwitchesRef = useRef<(() => void) | null>(null)
@@ -483,70 +498,54 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     fitToViewportRef.current?.()
   }
 
-  const { simNodes, simEdges } = useMemo(() => {
-    if (!data) return { simNodes: [] as SimNode[], simEdges: [] as SimEdge[] }
-
-    // Build adjacency so we can seed new nodes near their neighbors instead of
-    // at hash-randomized positions far from where they belong. Without this,
-    // a freshly-introduced node lands somewhere across the canvas and the
-    // neighbourhood's settle — with all existing nodes held at their saved
-    // positions — doesn't have enough warmth to migrate it back to its cluster.
-    const savedPositions = new Map<string, [number, number]>()
-    for (const n of data.nodes) {
-      if (n.x != null && n.y != null) savedPositions.set(n.id, [n.x, n.y])
-    }
-    const adjacency = new Map<string, Set<string>>()
-    function link(a: string, b: string) {
-      if (!adjacency.has(a)) adjacency.set(a, new Set())
-      adjacency.get(a)!.add(b)
-    }
-    for (const e of data.edges) {
-      link(e.source, e.target)
-      link(e.target, e.source)
-    }
-
-    const nodes: SimNode[] = data.nodes.map(n => {
-      const hasSaved = n.x != null && n.y != null
-      if (hasSaved) {
-        return { ...n, x: n.x!, y: n.y! }
+  // Where each node starts: its saved place; else beside its placed
+  // neighbours, so a node new to the graph lands by its cluster, where the
+  // neighbourhood's settle (every placed node held) has the warmth to
+  // finish it; else on the seed's disc.
+  const seeded = useMemo(() => {
+    if (!data) return null
+    const n = data.slots.length
+    const x = new Float64Array(n)
+    const y = new Float64Array(n)
+    const placed = new Uint8Array(n)
+    for (let i = 0; i < n; i++) if (!Number.isNaN(data.x[i]!) && !Number.isNaN(data.y[i]!)) placed[i] = 1
+    for (let i = 0; i < n; i++) {
+      if (placed[i] !== 0) {
+        x[i] = data.x[i]!
+        y[i] = data.y[i]!
+        continue
       }
-      // No saved position — seed at the centroid of any positioned neighbors,
-      // with a tiny hash-based jitter so multiple new nodes connecting to the
-      // same neighbor don't stack on top of each other.
-      let sx = 0, sy = 0, count = 0
-      for (const nid of adjacency.get(n.id) ?? []) {
-        const pos = savedPositions.get(nid)
-        if (!pos) continue
-        sx += pos[0]
-        sy += pos[1]
+      // At the centroid of its placed neighbours, with a little jitter so
+      // several new nodes linked to one neighbour don't stack.
+      let sx = 0
+      let sy = 0
+      let count = 0
+      for (let k = data.firstNeighbour[i]!; k < data.firstNeighbour[i + 1]!; k++) {
+        const j = data.neighbours[k]!
+        if (placed[j] === 0) continue
+        sx += data.x[j]!
+        sy += data.y[j]!
         count++
       }
+      const hash = slotHash(data.slots[i]!)
       if (count > 0) {
-        const h32 = hashString(n.id)
-        const jx = ((h32 & 0xff) / 0xff - 0.5) * 40
-        const jy = (((h32 >>> 8) & 0xff) / 0xff - 0.5) * 40
-        return { ...n, x: sx / count + jx, y: sy / count + jy }
+        x[i] = sx / count + ((hash & 0xff) / 0xff - 0.5) * 40
+        y[i] = sy / count + (((hash >>> 8) & 0xff) / 0xff - 0.5) * 40
+        continue
       }
-      // No positioned neighbors at all — fall back to hash-based seed.
-      const seed = seedPosition(n.id, data.nodes.length)
-      return { ...n, x: seed.x, y: seed.y }
-    })
-    const edges: SimEdge[] = data.edges.map(e => ({ source: e.source, target: e.target, kind: e.kind }))
-    return { simNodes: nodes, simEdges: edges }
+      const seed = seedPosition(hash, n)
+      x[i] = seed.x
+      y[i] = seed.y
+    }
+    return { x, y, placed }
   }, [data])
 
-  // In-graph search runs locally over the already-loaded sim nodes. Doing
-  // it client-side avoids the global FTS endpoint's LIMIT 20 cap (which
-  // intentionally exists for the Cmd+F palette) and matches every node the
-  // search rule finds by its label, a tag node by its tag's name too (S5,
-  // docs/plans/s5-one-search.md); with none, what a typo may have meant. It
-  // skips what the switches hide: a hidden node would take the camera to
-  // nothing.
   // "Find a node" (EA14c): the main process finds the nodes by the one
   // search rule (services/graph-find.ts), asked again as the graph changes;
-  // the window lights those the switches show, and keeps the last answer's
-  // until the next lands.
-  const [found, setFound] = useState<ReadonlySet<string>>(() => new Set())
+  // the window lights those the switches show, by slot, and keeps the last
+  // answer's until the next lands. A hidden node would take the camera to
+  // nothing.
+  const [found, setFound] = useState<ReadonlySet<number>>(() => new Set())
   useEffect(() => {
     if (searchQuery.trim().length === 0) {
       setFound(new Set())
@@ -554,24 +553,31 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     }
     let current = true
     void localDataService.findGraphNodes(searchQuery).then((answer) => {
-      if (current) setFound(new Set(answer.ids))
+      if (current) setFound(new Set(answer.slots))
     })
     return () => {
       current = false
     }
-  }, [searchQuery, simNodes])
+  }, [searchQuery, data])
   const searching = searchQuery.trim().length > 0
-  const searchMatches = useMemo<Set<string>>(() => {
-    if (!searching) return new Set()
-    const shown = (n: SimNode) => !((!showTags && n.kind === 'tag') || (!showUntagged && n.kind === 'block' && !n.tag) || (!showDays && n.day))
-    return new Set(simNodes.filter((n) => found.has(n.id) && shown(n)).map((n) => n.id))
-  }, [found, searching, simNodes, showTags, showUntagged, showDays])
+  const searchMatches = useMemo<Set<number>>(() => {
+    const out = new Set<number>()
+    if (!searching || !data) return out
+    const v = { showTags, showUntagged, showDays }
+    for (const slot of found) {
+      const i = slot < data.indexOf.length ? data.indexOf[slot]! : -1
+      if (i >= 0 && !hiddenBy(data, i, v)) out.add(i)
+    }
+    return out
+  }, [found, searching, data, showTags, showUntagged, showDays])
 
   // Build / rebuild the scene and its layout when data changes. The
   // canvas is painted imperatively, a frame at a time, so React never pays
-  // for a tick, a zoom frame or a hover.
+  // for a tick, a zoom frame or a hover. A node is its index in the shape,
+  // in slot order; its id and label are read by slot as they're needed
+  // (EA14d, part 3, lib/graph-names.ts).
   useEffect(() => {
-    if (!data || simNodes.length === 0) return
+    if (!data || !seeded || data.slots.length === 0) return
     // Hidden, the scene stands as it is; the rebuild runs at the next show.
     if (!shownRef.current) {
       needsBuildRef.current = true
@@ -586,6 +592,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     const context = canvas.getContext('2d')
     if (!context) return
     const ctx: CanvasRenderingContext2D = context
+    const shape: GraphShape = data
     let alive = true
 
     // The view's size, read live: the window may have been resized since
@@ -595,59 +602,43 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       h: container.clientHeight || 600,
     })
 
-    const indexOf = new Map<string, number>()
-    simNodes.forEach((n, i) => indexOf.set(n.id, i))
-    const simNodesById = new Map<string, SimNode>()
-    for (const n of simNodes) simNodesById.set(n.id, n)
-    const adjacency = new Map<string, Set<string>>()
-    function linkAdjacency(a: string, b: string) {
-      if (!adjacency.has(a)) adjacency.set(a, new Set())
-      adjacency.get(a)!.add(b)
-    }
-    // Edges that touch an untagged block go with the "Show untagged"
-    // switch, tag edges with "Show tags", and a day's with "Show days".
-    const mutedIds = new Set<string>()
-    const dayIds = new Set<string>()
-    for (const n of simNodes) {
-      if (n.kind === 'block' && !n.tag) mutedIds.add(n.id)
-      if (n.day) dayIds.add(n.id)
-    }
+    const n = shape.slots.length
+    const m = shape.source.length
+    const isTag = (i: number) => shape.kind[i] === GRAPH_NODE_TAG
     // What the switches hide, for the forces and the drag: a hidden node
     // holds its spot, pinned, and exerts nothing (applyVisibilityToForces).
-    function isHidden(n: SimNode): boolean {
-      const { showTags, showUntagged, showDays } = visibilityRef.current
-      return (!showTags && n.kind === 'tag') || (!showUntagged && n.kind === 'block' && !n.tag) || (!showDays && n.day === true)
-    }
+    const isHidden = (i: number) => hiddenBy(shape, i, visibilityRef.current)
 
-    // The scene: the nodes and edges as the painter reads them, each
-    // edge's endpoint IDs captured with it.
-    const scene: GraphScene = createScene(simNodes.length, simEdges.length, tuningRef.current.fadeZoom)
-    const edgeEndpoints: Array<{ sourceId: string; targetId: string }> = []
-    const mutedEdge = new Uint8Array(simEdges.length)
-    const dayEdge = new Uint8Array(simEdges.length)
-    simNodes.forEach((n, i) => {
-      scene.r[i] = nodeRadius(n)
-      scene.tag[i] = n.kind === 'tag' ? 1 : 0
-    })
+    // The scene: the nodes and edges as the painter reads them, by index.
+    const scene: GraphScene = createScene(n, m, tuningRef.current.fadeZoom)
+    // Edges that touch an untagged block go with the "Show untagged"
+    // switch, tag edges with "Show tags", and a day's with "Show days".
+    const mutedEdge = new Uint8Array(m)
+    const dayEdge = new Uint8Array(m)
+    for (let i = 0; i < n; i++) {
+      scene.r[i] = nodeRadius(shape, i)
+      scene.tag[i] = isTag(i) ? 1 : 0
+    }
     // The labels' order of importance: the most connected node first, as
     // its radius says, then by index.
-    Array.from(simNodes.keys())
+    Int32Array.from({ length: n }, (_, i) => i)
       .sort((a, b) => scene.r[b]! - scene.r[a]! || a - b)
       .forEach((i, at) => { scene.rank[i] = at })
     let maxR = 0
-    for (let i = 0; i < simNodes.length; i++) maxR = Math.max(maxR, scene.r[i]!)
-    simEdges.forEach((e, i) => {
-      const sourceId = typeof e.source === 'string' ? e.source : (e.source as SimNode).id
-      const targetId = typeof e.target === 'string' ? e.target : (e.target as SimNode).id
-      edgeEndpoints.push({ sourceId, targetId })
-      scene.source[i] = indexOf.get(sourceId) ?? 0
-      scene.target[i] = indexOf.get(targetId) ?? 0
-      scene.dashed[i] = e.kind === 'supertag' ? 1 : 0
-      if (mutedIds.has(sourceId) || mutedIds.has(targetId)) mutedEdge[i] = 1
-      if (dayIds.has(sourceId) || dayIds.has(targetId)) dayEdge[i] = 1
-      linkAdjacency(sourceId, targetId)
-      linkAdjacency(targetId, sourceId)
-    })
+    for (let i = 0; i < n; i++) maxR = Math.max(maxR, scene.r[i]!)
+    scene.source.set(shape.source)
+    scene.target.set(shape.target)
+    for (let e = 0; e < m; e++) {
+      const a = shape.source[e]!
+      const b = shape.target[e]!
+      scene.dashed[e] = shape.edgeKind[e] === GRAPH_EDGE_SUPERTAG ? 1 : 0
+      if (isMuted(shape, a) || isMuted(shape, b)) mutedEdge[e] = 1
+      if (shape.kind[a] === GRAPH_NODE_DAY || shape.kind[b] === GRAPH_NODE_DAY) dayEdge[e] = 1
+    }
+    /** Each neighbour of node `i`, once. */
+    function eachNeighbour(i: number, visit: (j: number) => void) {
+      for (let k = shape.firstNeighbour[i]!; k < shape.firstNeighbour[i + 1]!; k++) visit(shape.neighbours[k]!)
+    }
     // Hover reads a grid of the places (lib/graph-grid.ts, EA14c), built on
     // a thread of its own as the layout moves them. `drift` is how far any
     // node stands, across or down, from where the grid filed it; a lookup
@@ -659,7 +650,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     let gridAsked = false
     function driftFrom(fromX: Float64Array, fromY: Float64Array): number {
       let most = 0
-      for (let i = 0; i < simNodes.length; i++) {
+      for (let i = 0; i < n; i++) {
         most = Math.max(most, Math.abs(scene.x[i]! - fromX[i]!), Math.abs(scene.y[i]! - fromY[i]!))
       }
       return most
@@ -679,31 +670,23 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       })
     }
     // The scene holds the places (EA14d): the layout writes them there, and
-    // the nodes' own x and y, which the camera and the labels read, follow.
+    // the grid's drift follows.
     function placesMoved() {
+      if (gridX === null || near === null) return
       let drift = 0
-      for (let i = 0; i < simNodes.length; i++) {
-        const n = simNodes[i]!
-        const x = scene.x[i]!
-        const y = scene.y[i]!
-        n.x = x
-        n.y = y
-        if (gridX !== null) drift = Math.max(drift, Math.abs(x - gridX[i]!), Math.abs(y - gridY![i]!))
+      for (let i = 0; i < n; i++) {
+        drift = Math.max(drift, Math.abs(scene.x[i]! - gridX[i]!), Math.abs(scene.y[i]! - gridY![i]!))
       }
-      if (near !== null) {
-        near.drift = drift
-        if (drift > near.grid.cell / 2) askGrid()
-      }
+      near.drift = drift
+      if (drift > near.grid.cell / 2) askGrid()
     }
-    for (let i = 0; i < simNodes.length; i++) {
-      scene.x[i] = simNodes[i]!.x ?? 0
-      scene.y[i] = simNodes[i]!.y ?? 0
-    }
+    scene.x.set(seeded.x)
+    scene.y.set(seeded.y)
     askGrid()
     function applyVisibility() {
       const { showTags, showUntagged, showDays } = visibilityRef.current
-      for (let i = 0; i < simNodes.length; i++) scene.hidden[i] = isHidden(simNodes[i]!) ? 1 : 0
-      for (let e = 0; e < simEdges.length; e++) {
+      for (let i = 0; i < n; i++) scene.hidden[i] = isHidden(i) ? 1 : 0
+      for (let e = 0; e < m; e++) {
         scene.edgeHidden[e] =
           (scene.dashed[e] !== 0 && !showTags) || (mutedEdge[e] !== 0 && !showUntagged) || (dayEdge[e] !== 0 && !showDays) ? 1 : 0
       }
@@ -744,21 +727,21 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     glCanvas.addEventListener('webglcontextrestored', onContextRestored)
     function applyTints() {
       const tagColors = tagColorsRef.current
-      const tintOf = new Array<string | null>(simNodes.length).fill(null)
-      for (let i = 0; i < simNodes.length; i++) {
-        const n = simNodes[i]!
-        const name = n.tag ? tagColors.get(n.tag) : undefined
+      const tintOf = new Array<string | null>(n).fill(null)
+      for (let i = 0; i < n; i++) {
+        const tag = tagName(shape, i)
+        const name = tag ? tagColors.get(tag) : undefined
         const tint = name ? paints.tints.get(name) : undefined
         if (tint) {
           tintOf[i] = name!
-          scene.fill[i] = n.kind === 'tag' ? tint.tint : tint.disc
+          scene.fill[i] = isTag(i) ? tint.tint : tint.disc
           scene.fillHi[i] = tint.tint
         } else {
-          scene.fill[i] = n.kind === 'tag' ? paints.inkMuted : n.tag ? paints.inkFaint : paints.inkGhost
+          scene.fill[i] = isTag(i) ? paints.inkMuted : tag ? paints.inkFaint : paints.inkGhost
           scene.fillHi[i] = paints.accent
         }
       }
-      for (let e = 0; e < simEdges.length; e++) {
+      for (let e = 0; e < m; e++) {
         const a = tintOf[scene.source[e]!]
         const b = tintOf[scene.target[e]!]
         if (a === b) {
@@ -796,11 +779,11 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     }
 
     // Each label wraps onto at most two lines, and the placement below
-    // needs its widest line. Measured at LABEL_REF_PX, once a placement
-    // first needs it (EA14c: labels are placed for the nodes on screen): a
-    // label's width scales with its font size, and the font size is all the
-    // zoom changes.
-    const measured = new Uint8Array(simNodes.length)
+    // needs its widest line. Measured at LABEL_REF_PX once a placement
+    // first needs it and its name is read (EA14d, part 3): a label's width
+    // scales with its font size, and the font size is all the zoom changes.
+    // `known` is 1 for a node whose lines and width are its own label's.
+    const known = new Uint8Array(n)
     let measureLabel: ((s: string) => number) | null = null
     let measureTagLabel: ((s: string) => number) | null = null
     function measurer(bold: boolean): (s: string) => number {
@@ -810,22 +793,54 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
         return ctx.measureText(s).width
       }
     }
-    function measureNode(i: number) {
-      if (measured[i] !== 0) return
-      measured[i] = 1
+    function measureOf(i: number): (s: string) => number {
       measureLabel ??= measurer(false)
       measureTagLabel ??= measurer(true)
-      const measure = simNodes[i]!.kind === 'tag' ? measureTagLabel : measureLabel
-      const lines = wrapLabel(simNodes[i]!.label, measure)
+      return isTag(i) ? measureTagLabel : measureLabel
+    }
+    /** Whether node `i`'s label is read and measured; measured now if it's read. */
+    function measureNode(i: number): boolean {
+      if (known[i] !== 0) return true
+      const label = names.label(shape.slots[i]!)
+      if (label === undefined) return false
+      const measure = measureOf(i)
+      const lines = wrapLabel(label, measure)
       scene.lines[i] = lines
       scene.width[i] = Math.max(...lines.map(measure))
+      known[i] = 1
+      return true
     }
     // Every label measured again as it is next needed: a face that loaded.
     function forgetMeasures() {
-      measured.fill(0)
+      known.fill(0)
       measureLabel = null
       measureTagLabel = null
     }
+    // Every node's id and label, as a probe's snapshot reads them (`snapshot`,
+    // below): kept apart, so the placement reads only what it needs. A slot's
+    // node is the scene's for its life, so a forget leaves its id, and its
+    // label is read again at the next snapshot.
+    const probeNames = new Map<number, { id: string; label: string }>()
+    const probeStale = new Set<number>()
+    // A change set renamed a node, or gave its slot to another: its label is
+    // read again, and the labels are placed again.
+    const offForget = names.onForget(slots => {
+      if (!alive) return
+      let any = false
+      for (const slot of slots) {
+        const i = slot < shape.indexOf.length ? shape.indexOf[slot]! : -1
+        if (i < 0) continue
+        known[i] = 0
+        scene.lines[i] = ['']
+        scene.labelZoom[i] = Infinity
+        probeStale.add(slot)
+        any = true
+      }
+      if (any && lastPlaced !== 0) {
+        placedBox = null
+        requestFrame()
+      }
+    })
 
     // Drag wiring (TASKS.md, 2026-10-01). d3-drag runs on the canvas, and
     // takes hold of the node under the press (`subject`), carried at its
@@ -841,7 +856,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     // its inactive colour and back. While this is set the hover handlers
     // stand down; once the press moves, the node keeps its highlight and the
     // tooltip stays away.
-    let draggingId: string | null = null
+    let dragging = -1
     /** The layout before the drag under way, read for its undo step. */
     let layoutBefore: Promise<GraphPosition[]> | null = null
 
@@ -862,38 +877,50 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     // it was dropped.
     const ANCHOR_BY_HOP = [0, 0.1, 0.8] as const
     const ANCHOR_LOOSENED = 0.8
-    /** The nodes a drop at (x, y) frees, each with how hard it's drawn back to where it stood. */
-    function loosenedBy(from: SimNode, x: number, y: number): Map<number, number> {
+    /** The nodes a drop of `from` at (x, y) frees, each with how hard it's drawn back to where it stood. */
+    function loosenedBy(from: number, x: number, y: number): Map<number, number> {
       const freed = new Map<number, number>()
-      const at = indexOf.get(from.id)
       // One already freed keeps its anchor, and a hidden one holds.
       const free = (i: number, k: number) => {
-        if (i === at || freed.has(i) || freed.size >= LOCAL_MOST || isHidden(simNodes[i]!)) return
+        if (i === from || freed.has(i) || freed.size >= LOCAL_MOST || isHidden(i)) return
         freed.set(i, k)
       }
-      const seen = new Set([from.id])
-      let ring = [from.id]
+      const seen = new Set([from])
+      let ring = [from]
       for (let hop = 1; hop < ANCHOR_BY_HOP.length; hop++) {
-        const next: string[] = []
-        for (const id of ring) {
-          for (const nid of adjacency.get(id) ?? []) {
-            if (seen.has(nid)) continue
-            seen.add(nid)
-            next.push(nid)
-            const i = indexOf.get(nid)
-            if (i !== undefined) free(i, ANCHOR_BY_HOP[hop]!)
-          }
+        const next: number[] = []
+        for (const i of ring) {
+          eachNeighbour(i, j => {
+            if (seen.has(j)) return
+            seen.add(j)
+            next.push(j)
+            free(j, ANCHOR_BY_HOP[hop]!)
+          })
         }
         ring = next
       }
       // What lies under the drop, so collision can push it out.
-      const reach = (nodeRadius(from) + 34) * tuningRef.current.nodeSize
-      for (let i = 0; i < simNodes.length; i++) {
+      const reach = (nodeRadius(shape, from) + 34) * tuningRef.current.nodeSize
+      for (let i = 0; i < n; i++) {
         const dx = scene.x[i]! - x
         const dy = scene.y[i]! - y
         if (dx * dx + dy * dy <= reach * reach) free(i, ANCHOR_LOOSENED)
       }
       return freed
+    }
+
+    // Places saved by slot (EA14d, part 3), as of the change set the shape
+    // holds: the main process keeps none for a slot another node took since.
+    function savePlaces(nodes: readonly number[]) {
+      for (let at = 0; at < nodes.length; at += SAVE_BATCH) {
+        const batch = nodes.slice(at, at + SAVE_BATCH)
+        void localDataService.saveGraphPlaces({
+          seq: shape.seq,
+          slots: batch.map(i => shape.slots[i]!),
+          x: batch.map(i => scene.x[i]!),
+          y: batch.map(i => scene.y[i]!),
+        })
+      }
     }
 
     // The camera: d3-zoom's transform on the canvas, mirrored here for the
@@ -914,8 +941,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     const subjectAt = (event: DragEvent): DragSubject | null => {
       const i = hitAt(event.x, event.y)
       if (i === -1) return null
-      const node = simNodes[i]!
-      return { x: (node.x ?? 0) * camera.k + camera.x, y: (node.y ?? 0) * camera.k + camera.y, node }
+      return { x: scene.x[i]! * camera.k + camera.x, y: scene.y[i]! * camera.k + camera.y, i }
     }
     const dragBehavior = d3Drag<HTMLCanvasElement, unknown, DragSubject>()
       .container(canvas)
@@ -924,47 +950,45 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
         dragStartX = event.x
         dragStartY = event.y
         didMove = false
-        draggingId = event.subject.node.id
+        dragging = event.subject.i
       })
       .on('drag', (event: DragEvent) => {
-        const d = event.subject.node
+        const i = event.subject.i
         const [wx, wy] = toWorld(event.x, event.y)
         if (!didMove && (Math.abs(event.x - dragStartX) > 3 || Math.abs(event.y - dragStartY) > 3)) {
           didMove = true
           setTooltip(null)
-          applyHover(d.id)
+          applyHover(i)
           // The layout as it stood, for the drag's undo step: asked before
           // the drag's own save, so it answers first.
           layoutBefore = localDataService.getGraphPositions()
           holdLayout()
         }
         if (!didMove) return
-        const i = indexOf.get(d.id)!
-        scene.x[i] = d.x = wx
-        scene.y[i] = d.y = wy
+        scene.x[i] = wx
+        scene.y[i] = wy
         layer.placesChanged()
         ticked = true
         requestFrame()
       })
       .on('end', (event: DragEvent) => {
-        const d = event.subject.node
-        draggingId = null
+        const i = event.subject.i
+        dragging = -1
         if (didMove) {
           const [wx, wy] = toWorld(event.x, event.y)
           // The pointer is on the node it let go of.
           const src = event.sourceEvent as MouseEvent | undefined
           if (src) {
-            hovered = { node: d, x: src.clientX, y: src.clientY, previewing: false }
-            setTooltip({ node: d, pageX: src.clientX, pageY: src.clientY })
+            hovered = { i, x: src.clientX, y: src.clientY, previewing: false }
+            showTooltip(i)
           }
-          setHovered(indexOf.get(d.id) ?? -1)
-          applyHover(d.id)
-          const i = indexOf.get(d.id)!
-          scene.x[i] = d.x = wx
-          scene.y[i] = d.y = wy
+          setHovered(i)
+          applyHover(i)
+          scene.x[i] = wx
+          scene.y[i] = wy
           layer.placesChanged()
           // The dragged node is saved now; the rest save where they settle.
-          void localDataService.saveGraphPositions([{ nodeId: d.id, x: wx, y: wy }])
+          savePlaces([i])
           // One undo step puts the layout back as it was before the drag.
           const asked = layoutBefore
           layoutBefore = null
@@ -979,10 +1003,10 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
             layout.release()
             requestFrame()
           } else {
-            localRun(loosenedBy(d, wx, wy), 0.3)
+            localRun(loosenedBy(i, wx, wy), 0.3)
           }
         } else {
-          handleNodeClick(d)
+          handleNodeClick(i)
         }
       })
 
@@ -991,8 +1015,8 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     // click event, so we can't rely on the browser's native dblclick — we
     // disambiguate by deferring the single-click action ~220ms and
     // cancelling it if a second click on the same node lands first.
-    let selectedId: string | null = null
-    let pendingClick: { id: string; timer: number } | null = null
+    let selected = -1
+    let pendingClick: { i: number; timer: number } | null = null
     const DOUBLE_CLICK_MS = 220
 
     function clearPendingClick() {
@@ -1002,28 +1026,37 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       }
     }
 
-    async function navigateNode(d: SimNode) {
-      if (d.kind === 'block') {
-        await openBlock(d.id)
-      } else if (d.kind === 'tag' && d.tag) {
-        navigateToTag(d.tag)
-      }
+    /** Node `i`'s id, read by its slot. */
+    async function idOf(i: number): Promise<string | undefined> {
+      const slot = shape.slots[i]!
+      await names.want([slot])
+      return names.id(slot)
     }
 
-    function handleNodeClick(d: SimNode) {
-      if (pendingClick && pendingClick.id === d.id) {
+    function navigateNode(i: number) {
+      if (isTag(i)) {
+        const tag = tagName(shape, i)
+        if (tag) navigateToTag(tag)
+        return
+      }
+      void idOf(i).then(id => {
+        if (alive && id !== undefined) openBlock(id)
+      })
+    }
+
+    function handleNodeClick(i: number) {
+      if (pendingClick && pendingClick.i === i) {
         clearPendingClick()
-        void navigateNode(d)
+        navigateNode(i)
         return
       }
       clearPendingClick()
-      const id = d.id
       const timer = window.setTimeout(() => {
         pendingClick = null
-        selectedId = id
-        applyHover(id)
+        selected = i
+        applyHover(i)
       }, DOUBLE_CLICK_MS)
-      pendingClick = { id, timer }
+      pendingClick = { i, timer }
     }
 
     // The hover highlight (lib/graph-canvas.ts): the hovered node, its
@@ -1073,25 +1106,21 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
         }
       }
     }
-    function applyHover(hoveredId: string | null) {
+    function applyHover(h: number) {
       cancelHover()
       const now = performance.now()
       const nodes = new Set<number>()
       const edges = new Set<number>()
-      const h = hoveredId === null ? undefined : indexOf.get(hoveredId)
-      if (h !== undefined) {
+      if (h !== -1) {
         nodes.add(h)
-        for (const nid of adjacency.get(hoveredId!) ?? []) {
-          const i = indexOf.get(nid)
-          if (i !== undefined) nodes.add(i)
-        }
-        for (let e = 0; e < simEdges.length; e++) {
+        eachNeighbour(h, j => nodes.add(j))
+        for (let e = 0; e < m; e++) {
           if (scene.source[e] === h || scene.target[e] === h) edges.add(e)
         }
       }
-      retarget(scene.raisedNodes, nodeTweens, nodes, h !== undefined, now)
-      retarget(scene.raisedEdges, edgeTweens, edges, h !== undefined, now)
-      const target = h !== undefined ? 1 : 0
+      retarget(scene.raisedNodes, nodeTweens, nodes, h !== -1, now)
+      retarget(scene.raisedEdges, edgeTweens, edges, h !== -1, now)
+      const target = h !== -1 ? 1 : 0
       if (target !== dimTarget || (dimTween === null && scene.dim !== target)) {
         dimTarget = target
         dimTween = { from: scene.dim, to: target, start: now, duration: target === 1 ? paints.motionBase : paints.motionSlow }
@@ -1147,25 +1176,46 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       if (hoverTimer !== 0) window.clearTimeout(hoverTimer)
       hoverTimer = 0
     }
-    function hoverSoon(id: string | null, delay: number) {
+    function hoverSoon(i: number, delay: number) {
       cancelHover()
       hoverTimer = window.setTimeout(() => {
         hoverTimer = 0
-        applyHover(id)
-        if (id === null || hovered?.node.id !== id || hovered.previewing || draggingId !== null) return
-        setTooltip({ node: hovered.node, pageX: hovered.x, pageY: hovered.y })
+        applyHover(i)
+        if (i === -1 || hovered?.i !== i || hovered.previewing || dragging !== -1) return
+        showTooltip(i)
       }, delay)
+    }
+    // The tooltip of the node under the pointer, once its label is read: the
+    // hover's delay covers the read, which entering the node starts.
+    function showTooltip(i: number) {
+      const slot = shape.slots[i]!
+      void names.want([slot]).then(() => {
+        if (!alive || hovered?.i !== i || hovered.previewing || dragging !== -1) return
+        setTooltip({
+          kind: isTag(i) ? 'tag' : 'block',
+          tag: tagName(shape, i),
+          label: names.label(slot) ?? '',
+          pageX: hovered.x,
+          pageY: hovered.y,
+        })
+      })
+    }
+    // The Alt preview of the node under the pointer, once its id is read.
+    function previewNode(i: number) {
+      void idOf(i).then(id => {
+        if (alive && id !== undefined && hovered?.i === i && hovered.previewing) showPreview(id, hovered.x, hovered.y)
+      })
     }
     // The node under the pointer, so pressing Alt while already hovering
     // opens the preview without having to move, and whether it has.
-    let hovered: { node: SimNode; x: number; y: number; previewing: boolean } | null = null
+    let hovered: { i: number; x: number; y: number; previewing: boolean } | null = null
     function onAltDown(e: KeyboardEvent) {
       // A hover can go stale when the view hides under the pointer: no
       // pointerleave fires, and Alt elsewhere must not open a preview here.
       if (!shownRef.current) return
-      if (e.key !== 'Alt' || hovered === null || hovered.node.kind !== 'block') return
+      if (e.key !== 'Alt' || hovered === null || isTag(hovered.i)) return
       hovered.previewing = true
-      showPreview(hovered.node.id, hovered.x, hovered.y)
+      previewNode(hovered.i)
     }
     window.addEventListener('keydown', onAltDown)
 
@@ -1179,17 +1229,22 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       canvas.classList.toggle('is-over-node', i !== -1)
       requestFrame()
     }
-    function enterNode(n: SimNode, ev: PointerEvent) {
-      const previewing = ev.altKey && n.kind === 'block'
-      hovered = { node: n, x: ev.clientX, y: ev.clientY, previewing }
-      hoverSoon(n.id, HOVER_DELAY_MS)
-      if (previewing) showPreview(n.id, ev.clientX, ev.clientY)
+    function enterNode(i: number, ev: PointerEvent) {
+      const previewing = ev.altKey && !isTag(i)
+      hovered = { i, x: ev.clientX, y: ev.clientY, previewing }
+      // Its name, read while the hover waits.
+      void names.want([shape.slots[i]!])
+      hoverSoon(i, HOVER_DELAY_MS)
+      if (previewing) previewNode(i)
     }
-    function moveOnNode(n: SimNode, ev: PointerEvent) {
-      if (hovered) hovered = { ...hovered, x: ev.clientX, y: ev.clientY }
-      if (ev.altKey && n.kind === 'block') {
+    function moveOnNode(i: number, ev: PointerEvent) {
+      if (hovered) {
+        hovered.x = ev.clientX
+        hovered.y = ev.clientY
+      }
+      if (ev.altKey && !isTag(i)) {
         if (hovered) hovered.previewing = true
-        showPreview(n.id, ev.clientX, ev.clientY)
+        previewNode(i)
         return
       }
       moveTooltip(ev.clientX, ev.clientY)
@@ -1198,22 +1253,22 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       hovered = null
       setTooltip(null)
       schedulePreviewHide()
-      hoverSoon(selectedId, LEAVE_DELAY_MS)
+      hoverSoon(selected, LEAVE_DELAY_MS)
     }
     function onPointerMove(e: PointerEvent) {
-      if (draggingId !== null) return
+      if (dragging !== -1) return
       const [px, py] = pointOf(e)
       const i = hitAt(px, py)
       if (i !== hoveredIndex) {
         if (hoveredIndex !== -1) leaveNode()
         setHovered(i)
-        if (i !== -1) enterNode(simNodes[i]!, e)
+        if (i !== -1) enterNode(i, e)
       } else if (i !== -1) {
-        moveOnNode(simNodes[i]!, e)
+        moveOnNode(i, e)
       }
     }
     function onPointerLeave() {
-      if (draggingId !== null) return
+      if (dragging !== -1) return
       if (hoveredIndex === -1) return
       leaveNode()
       setHovered(-1)
@@ -1222,20 +1277,33 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     canvas.addEventListener('pointerleave', onPointerLeave)
 
     // Where each label shows (lib/graph-labels.ts): the zoom from which it
-    // has room, per node in simNodes order, Infinity for a hidden node and
-    // one outside the placed region. The painter reads each label's opacity
-    // from it at the frame's zoom. Placed for the nodes on screen and half a
-    // screen around them (EA14c, docs/plans/ea14-the-graph-at-a-million.md),
-    // each read against the sites within its reach, so a region's zooms are
-    // the ones a placement of every node finds; against the nodes' current
-    // positions and what the switches show, the most connected node's label
-    // first. A pan or a zoom out past the region places it again.
+    // has room, per node by index, Infinity for a hidden node, one outside
+    // the placed region, and one whose label isn't read yet. The painter
+    // reads each label's opacity from it at the frame's zoom. Placed for
+    // the nodes on screen and half a screen around them (EA14c,
+    // docs/plans/ea14-the-graph-at-a-million.md), each read against the
+    // sites within its reach, so a region's zooms are the ones a placement
+    // of every node finds; against the nodes' current positions and what
+    // the switches show, the most connected node's label first. A pan or a
+    // zoom out past the region places it again.
+    //
+    // Labels are read by slot as a placement needs them (EA14d, part 3):
+    // an unread one stands at its widest meanwhile, so no label shows where
+    // it could stand, and the placement names the labels to read for every
+    // label that can show by `NAMES_AHEAD` times the camera's zoom
+    // (`labelNeeds`); a small region reads all of its own. Once they're in
+    // it places again, and a zoom in past `NAMES_AGAIN` of that asks again.
     let lastPlaced = 0
     // Each placement's number: one placed off the window's thread lands
     // only when no placement began after it asked.
     let placement = 0
-    // Placements asked of the thread and not yet answered.
+    // Placements asked of the thread and not yet answered, and names reads.
     let away = 0
+    let reading = 0
+    // The zoom the last placement's reads cover.
+    let namesZoom = Infinity
+    const NAMES_AHEAD = 2
+    const NAMES_AGAIN = 1.5
     interface WorldBox {
       x0: number
       y0: number
@@ -1248,12 +1316,15 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       sites: LabelSite[]
       /** 1 for a node whose zoom is placed. */
       targets: Uint8Array
+      /** 1 for a node whose label is read. */
+      read: Uint8Array
       box: WorldBox
     }
     // The world box whose nodes' zooms are placed; null when none are.
     let placedBox: WorldBox | null = null
     // A region of up to this many sites is placed at once as the camera
-    // reaches past the last; a larger one on the thread.
+    // reaches past the last, and reads every label it holds; a larger one
+    // is placed on the thread.
     const SITES_AT_ONCE = 4_000
     // Below the floor no label shows: from this factor short of it, the
     // labels are placed ahead of the zoom that shows them.
@@ -1270,21 +1341,25 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     function labelRegion(box: WorldBox): Region {
       const reach = reachNow()
       const nodes: number[] = []
-      for (let i = 0; i < simNodes.length; i++) {
+      for (let i = 0; i < n; i++) {
         if (scene.hidden[i] !== 0) continue
-        if (inBox(box, simNodes[i]!.x ?? 0, simNodes[i]!.y ?? 0, reach.x, reach.y)) nodes.push(i)
+        if (inBox(box, scene.x[i]!, scene.y[i]!, reach.x, reach.y)) nodes.push(i)
       }
       nodes.sort((a, b) => scene.rank[a]! - scene.rank[b]!)
       const targets = new Uint8Array(nodes.length)
+      const read = new Uint8Array(nodes.length)
       const nodeSize = tuningRef.current.nodeSize
       const sites = nodes.map((i, at): LabelSite => {
-        measureNode(i)
-        const x = simNodes[i]!.x ?? 0
-        const y = simNodes[i]!.y ?? 0
+        const x = scene.x[i]!
+        const y = scene.y[i]!
         targets[at] = inBox(box, x, y) ? 1 : 0
-        return { x, y, r: scene.r[i]! * nodeSize, width: scene.width[i]!, lines: scene.lines[i]!.length }
+        const r = scene.r[i]! * nodeSize
+        if (!measureNode(i)) return { x, y, r, width: LABEL_MAX_WIDTH_PX, lines: LABEL_MAX_LINES }
+        read[at] = 1
+        return { x, y, r, width: scene.width[i]!, lines: scene.lines[i]!.length }
       })
-      return { nodes, sites, targets, box }
+      names.touch(nodes.map(i => shape.slots[i]!))
+      return { nodes, sites, targets, read, box }
     }
     // The screen and half a screen around it.
     function cameraRegion(): Region {
@@ -1304,46 +1379,95 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     function landZooms(region: Region, zooms: Float64Array) {
       scene.labelZoom.fill(Infinity)
       region.nodes.forEach((i, at) => {
-        if (region.targets[at] !== 0) scene.labelZoom[i] = zooms[at]!
+        if (region.targets[at] !== 0 && known[i] !== 0) scene.labelZoom[i] = zooms[at]!
       })
       placedBox = region.box
       requestFrame()
+    }
+    // The labels a placement needs read, and the placement again once
+    // they're in. A slot the main process holds no node at is the copy
+    // behind; its next part forgets it.
+    function readNeeds(region: Region, needs: ArrayLike<number>, asked: number) {
+      const slots: number[] = []
+      for (let k = 0; k < needs.length; k++) {
+        const slot = shape.slots[region.nodes[needs[k]!]!]!
+        if (!names.isMissing(slot)) slots.push(slot)
+      }
+      if (slots.length === 0) return
+      reading++
+      names
+        .want(slots)
+        .then(
+          () => {
+            reading--
+            if (!alive) return
+            // Measured as they land, so a label the store lets go later stays placed.
+            let any = false
+            for (const slot of slots) {
+              const i = shape.indexOf[slot]!
+              if (known[i] === 0 && measureNode(i)) any = true
+            }
+            if (any && asked === placement) place('camera')
+          },
+          () => {
+            reading--
+          },
+        )
+    }
+    /** A small region's labels to read: every one it holds. */
+    function unread(region: Region): number[] {
+      const out: number[] = []
+      region.read.forEach((r, at) => {
+        if (r === 0) out.push(at)
+      })
+      return out
     }
     // A placement for the camera where it is: at once (`now`, where a
     // gesture asks for labels in its first frame: the graph's open, a
     // switch, a slider), off the window's thread (`away`, while the layout
     // moves and at its end, so the frames go on meanwhile,
     // lib/graph-label-worker.ts), or at once while the region is small
-    // (`camera`, a pan or a zoom out past the last region).
+    // (`camera`, a pan or a zoom out past the last region, labels read).
     function place(how: 'now' | 'away' | 'camera') {
       lastPlaced = performance.now()
       const asked = ++placement
       if (!wantsPlacing()) {
         scene.labelZoom.fill(Infinity)
         placedBox = null
+        namesZoom = Infinity
         return
       }
       const region = cameraRegion()
       const floor = tuningRef.current.fadeZoom
-      if (how === 'now' || (how === 'camera' && region.sites.length <= SITES_AT_ONCE)) {
+      const zoom = camera.k * NAMES_AHEAD
+      const small = region.sites.length <= SITES_AT_ONCE
+      if (how === 'now' || (how === 'camera' && small)) {
         landZooms(region, labelZooms(region.sites, floor, region.targets))
+        namesZoom = small ? Infinity : zoom
+        readNeeds(region, small ? unread(region) : labelNeeds(region.sites, region.read, floor, region.targets, zoom), asked)
         return
       }
       away++
-      void labelZoomsAway(region.sites, floor, region.targets.slice()).then(zooms => {
+      void labelPlacementAway(region.sites, floor, region.targets.slice(), region.read.slice(), zoom).then(placed => {
         away--
         if (!alive || asked !== placement) return
-        landZooms(region, zooms)
+        landZooms(region, placed.zooms)
+        namesZoom = small ? Infinity : zoom
+        readNeeds(region, small ? unread(region) : placed.needs, asked)
       })
     }
     const placeLabels = () => place('now')
     const placeLabelsAway = () => place('away')
     // One node's zoom, from the sites around it, wherever it stands: "Show
-    // in graph" zooms in until its label is in.
+    // in graph" zooms in until its label is in, once their labels are read
+    // (`applyFocusRef`); an unread one leaves it further in.
+    function aroundNode(i: number): Region {
+      const x = scene.x[i]!
+      const y = scene.y[i]!
+      return labelRegion({ x0: x, y0: y, x1: x, y1: y })
+    }
     function zoomOfNode(i: number): number {
-      const x = simNodes[i]!.x ?? 0
-      const y = simNodes[i]!.y ?? 0
-      const region = labelRegion({ x0: x, y0: y, x1: x, y1: y })
+      const region = aroundNode(i)
       const at = region.nodes.indexOf(i)
       if (at === -1) return Infinity
       return labelZooms(region.sites, tuningRef.current.fadeZoom, region.targets)[at]!
@@ -1393,12 +1517,16 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
         // with every label shown, so a run there places none until its end.
         // A drag moves one node, and its release places them again.
         if (lastPlaced === 0) placeLabels()
-        else if (draggingId === null && camera.k > scene.fadeZoom && away === 0 && now - lastPlaced > 400) {
+        else if (dragging === -1 && camera.k > scene.fadeZoom && away === 0 && now - lastPlaced > 400) {
           placeLabelsAway()
         }
-        if (followId !== null) centerOn(followId)
+        if (follow !== -1) centerOn(follow)
       }
-      if (lastPlaced !== 0 && away === 0 && wantsPlacing() && !covered()) place('camera')
+      if (lastPlaced !== 0 && away === 0 && wantsPlacing()) {
+        if (!covered()) place('camera')
+        // Zoomed in past what the last reads cover: more labels can show.
+        else if (reading === 0 && camera.k * NAMES_AGAIN > namesZoom) place('camera')
+      }
       const fading = advanceFades(now)
       const view = fitCanvas()
       // The far view's links catching up ask for the next frame too.
@@ -1428,19 +1556,27 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
 
     const canvasSel = select<HTMLCanvasElement, unknown>(canvas)
 
-    // The zoom's floor: GRAPH_ZOOM_MIN, or below it while the whole graph
-    // needs more room to fit (EA14c, part 6: the far view at every size).
-    // Set from the places at the open and each time the layout settles.
-    let zoomFloor = GRAPH_ZOOM_MIN
-    function fitScale(subset: SimNode[]): number {
+    // The bounding box of the nodes `of` names, every node's by default.
+    function boundsOf(of?: Iterable<number>) {
       let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity
-      for (const n of subset) {
-        const x = n.x ?? 0, y = n.y ?? 0
+      const take = (i: number) => {
+        const x = scene.x[i]!, y = scene.y[i]!
         if (x < minX) minX = x
         if (y < minY) minY = y
         if (x > maxX) maxX = x
         if (y > maxY) maxY = y
       }
+      if (of === undefined) for (let i = 0; i < n; i++) take(i)
+      else for (const i of of) take(i)
+      return { minX, minY, maxX, maxY }
+    }
+
+    // The zoom's floor: GRAPH_ZOOM_MIN, or below it while the whole graph
+    // needs more room to fit (EA14c, part 6: the far view at every size).
+    // Set from the places at the open and each time the layout settles.
+    let zoomFloor = GRAPH_ZOOM_MIN
+    function fitScale(of?: Iterable<number>): number {
+      const { minX, minY, maxX, maxY } = boundsOf(of)
       if (!isFinite(minX)) return Infinity
       const { w, h } = viewSize()
       const insets = getViewportInsets()
@@ -1450,7 +1586,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       return Math.min((availW - padding * 2) / Math.max(1, maxX - minX), (availH - padding * 2) / Math.max(1, maxY - minY))
     }
     function settleZoomFloor() {
-      zoomFloor = Math.min(GRAPH_ZOOM_MIN, fitScale(simNodes) * 0.8)
+      zoomFloor = Math.min(GRAPH_ZOOM_MIN, fitScale() * 0.8)
       zoomBehavior.scaleExtent([zoomFloor, GRAPH_ZOOM_MAX])
     }
 
@@ -1472,7 +1608,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       })
       .on('zoom', event => {
         // A pan or a zoom of the user's ends a "Show in graph" follow.
-        if (event.sourceEvent) followId = null
+        if (event.sourceEvent) follow = -1
         const t = event.transform
         camera = { k: t.k, x: t.x, y: t.y }
         zoomScale = t.k
@@ -1552,9 +1688,9 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       if (!start || start.onNode) return
       if (Math.abs(e.clientX - start.x) > 3 || Math.abs(e.clientY - start.y) > 3) return
       clearPendingClick()
-      if (selectedId !== null) {
-        selectedId = null
-        applyHover(null)
+      if (selected !== -1) {
+        selected = -1
+        applyHover(-1)
       }
     }
     canvas.addEventListener('pointerdown', onBgPointerDown)
@@ -1594,19 +1730,12 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       // stats badge. Read from the CSS so it follows the bar's height.
       return { left, top: chromeInset(), right: 0, bottom: 24 }
     }
-    function computeFitTransformFor(subset: SimNode[], kMax = 2) {
-      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity
-      for (const n of subset) {
-        const x = n.x ?? 0, y = n.y ?? 0
-        if (x < minX) minX = x
-        if (y < minY) minY = y
-        if (x > maxX) maxX = x
-        if (y > maxY) maxY = y
-      }
+    function computeFitTransformFor(of?: Iterable<number>, kMax = 2) {
+      const { minX, minY, maxX, maxY } = boundsOf(of)
       if (!isFinite(minX)) return zoomIdentity
       const { w, h } = viewSize()
       const insets = getViewportInsets()
-      const k = Math.min(kMax, Math.max(zoomFloor, fitScale(subset)))
+      const k = Math.min(kMax, Math.max(zoomFloor, fitScale(of)))
       const cx = (minX + maxX) / 2
       const cy = (minY + maxY) / 2
       // Centre on the available rect's midpoint, not the canvas's midpoint.
@@ -1625,13 +1754,13 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       ? zoomIdentity
           .translate(persistedGraphState.camera.x, persistedGraphState.camera.y)
           .scale(persistedGraphState.camera.k)
-      : computeFitTransformFor(simNodes)
+      : computeFitTransformFor()
     canvasSel.call(zoomBehavior.transform, initialTransform)
 
     // Expose an imperative refit so the panel's "Zoom to fit" can re-run the
     // bbox computation against current node positions.
     fitToViewportRef.current = () => {
-      canvasSel.call(zoomBehavior.transform, computeFitTransformFor(simNodes))
+      canvasSel.call(zoomBehavior.transform, computeFitTransformFor())
     }
 
     // "Show in graph": the node in the middle of the view, zoomed in until
@@ -1642,13 +1771,11 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     let focusClearTimer: number | null = null
     // The node "Show in graph" keeps in the middle while the layout settles
     // (`centerOn`); a pan or a zoom of the user's lets go of it.
-    let followId: string | null = null
-    function centerOn(id: string) {
-      const target = simNodesById.get(id)
-      if (!target) return
+    let follow = -1
+    function centerOn(i: number) {
       // Where the label is fully in: its own room, or the floor where it
       // has none.
-      const own = zoomOfNode(indexOf.get(id)!)
+      const own = zoomOfNode(i)
       const floor = tuningRef.current.fadeZoom
       const kLabel = labelFullZoom(Number.isFinite(own) ? own : floor, floor)
       const k = Math.min(GRAPH_ZOOM_MAX, Math.max(zoomFloor, zoomScale, kLabel))
@@ -1656,7 +1783,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       const insets = getViewportInsets()
       const cx = (insets.left + w - insets.right) / 2
       const cy = (insets.top + h - insets.bottom) / 2
-      const t = zoomIdentity.translate(cx - k * (target.x ?? 0), cy - k * (target.y ?? 0)).scale(k)
+      const t = zoomIdentity.translate(cx - k * scene.x[i]!, cy - k * scene.y[i]!).scale(k)
       canvasSel.call(zoomBehavior.transform, t)
     }
     function clearFocusHighlight() {
@@ -1667,18 +1794,22 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       scene.focusedNode = -1
       requestFrame()
     }
-    applyFocusRef.current = (id) => {
+    applyFocusRef.current = (i) => {
       clearFocusHighlight()
-      if (!id) return
-      const i = indexOf.get(id)
-      if (i === undefined) return
-      centerOn(id)
-      // The layout may still be moving the node: the camera follows it until
-      // the layout ends, or until a pan or a zoom of the user's.
-      followId = moving !== null ? id : null
+      if (i < 0 || i >= n) return
+      // The node's label and those around it read first, so the zoom its
+      // label needs is its own.
+      const around = aroundNode(i).nodes.map(j => shape.slots[j]!)
+      void names.want(around).then(() => {
+        if (!alive) return
+        centerOn(i)
+        // The layout may still be moving the node: the camera follows it
+        // until the layout ends, or until a pan or a zoom of the user's.
+        follow = moving !== null ? i : -1
+      })
       clearPendingClick()
-      selectedId = id
-      applyHover(id)
+      selected = i
+      applyHover(i)
       scene.focusedNode = i
       focusClearTimer = window.setTimeout(clearFocusHighlight, 4000)
       requestFrame()
@@ -1687,25 +1818,18 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     // In-graph search: highlight matches, dim everything else, frame the
     // viewport around the match bbox. Empty match set clears the highlight
     // and leaves the camera where it is.
-    applySearchRef.current = (ids) => {
-      if (ids.size === 0) {
+    applySearchRef.current = (matches) => {
+      if (matches.size === 0) {
         scene.matches = null
         requestFrame()
         return
       }
       // Clear the focus highlight if both are active — search wins.
       clearFocusHighlight()
-      const matched = new Set<number>()
-      const matchedNodes: SimNode[] = []
-      for (const id of ids) {
-        const i = indexOf.get(id)
-        if (i === undefined) continue
-        matched.add(i)
-        matchedNodes.push(simNodes[i]!)
-      }
+      const matched = new Set([...matches].filter(i => i < n))
       scene.matches = matched
-      if (matchedNodes.length > 0) {
-        canvasSel.call(zoomBehavior.transform, computeFitTransformFor(matchedNodes, 2.5))
+      if (matched.size > 0) {
+        canvasSel.call(zoomBehavior.transform, computeFitTransformFor(matched, 2.5))
       }
       requestFrame()
     }
@@ -1734,7 +1858,10 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     let settleHeld: Int32Array | null = null
     let settleFree: Uint8Array | null = null
     let settleTick: SettleTick | null = null
-    const initiallySaved = new Set(data.nodes.filter(n => n.x != null && n.y != null).map(n => n.id))
+    // Which nodes have a saved place.
+    const saved = seeded.placed.slice()
+    let savedCount = 0
+    for (let i = 0; i < n; i++) savedCount += saved[i]!
 
     function beginMoving() {
       if (restAt === null) restAt = { x: scene.x.slice(), y: scene.y.slice() }
@@ -1743,15 +1870,14 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     // placed for the first time; the labels and the zoom's floor follow.
     function endMoving() {
       moving = null
-      const positions: GraphPosition[] = []
-      for (let i = 0; i < simNodes.length; i++) {
-        const id = simNodes[i]!.id
+      const moved: number[] = []
+      for (let i = 0; i < n; i++) {
         const x = scene.x[i]!
         const y = scene.y[i]!
-        const moved = restAt !== null && Math.hypot(x - restAt.x[i]!, y - restAt.y[i]!) > 0.5
-        if (moved || !initiallySaved.has(id)) {
-          positions.push({ nodeId: id, x, y })
-          initiallySaved.add(id)
+        if ((restAt !== null && Math.hypot(x - restAt.x[i]!, y - restAt.y[i]!) > 0.5) || saved[i] === 0) {
+          moved.push(i)
+          if (saved[i] === 0) savedCount++
+          saved[i] = 1
         }
       }
       restAt = null
@@ -1759,16 +1885,14 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       settleZoomFloor()
       // The labels have their places: the followed node gets its last
       // centring at the zoom its label needs, so it waits for them.
-      if (followId !== null) {
+      if (follow !== -1) {
         placeLabels()
-        centerOn(followId)
-        followId = null
+        centerOn(follow)
+        follow = -1
       } else {
         placeLabelsAway()
       }
-      for (let at = 0; at < positions.length; at += SAVE_BATCH) {
-        void localDataService.saveGraphPositions(positions.slice(at, at + SAVE_BATCH))
-      }
+      savePlaces(moved)
       requestFrame()
     }
 
@@ -1778,13 +1902,13 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       stopLocal()
       beginMoving()
       const nodes: number[] = []
-      for (let i = 0; i < simNodes.length; i++) if (scene.hidden[i] === 0) nodes.push(i)
-      const at = new Int32Array(simNodes.length).fill(-1)
+      for (let i = 0; i < n; i++) if (scene.hidden[i] === 0) nodes.push(i)
+      const at = new Int32Array(n).fill(-1)
       nodes.forEach((i, k) => {
         at[i] = k
       })
       const links: number[] = []
-      for (let e = 0; e < simEdges.length; e++) {
+      for (let e = 0; e < m; e++) {
         const a = at[scene.source[e]!]!
         const b = at[scene.target[e]!]!
         if (a >= 0 && b >= 0 && a !== b) links.push(a, b)
@@ -1815,9 +1939,9 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     // `fullMost` the collision alone.
     function finishWhole() {
       const nodes: number[] = []
-      for (let i = 0; i < simNodes.length; i++) if (scene.hidden[i] === 0) nodes.push(i)
-      const n = nodes.length
-      if (n <= FINISH.fullMost) {
+      for (let i = 0; i < n; i++) if (scene.hidden[i] === 0) nodes.push(i)
+      const count = nodes.length
+      if (count <= FINISH.fullMost) {
         moving = null
         localRun(new Map(nodes.map(i => [i, 0])), FINISH.alpha, true)
         return
@@ -1826,7 +1950,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       const x = Float64Array.from(nodes, i => scene.x[i]!)
       const y = Float64Array.from(nodes, i => scene.y[i]!)
       settleHeld = Int32Array.from(nodes)
-      settleFree = new Uint8Array(n).fill(1)
+      settleFree = new Uint8Array(count).fill(1)
       moving = 'local'
       stopSettle = settleAway(
         {
@@ -1836,9 +1960,9 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
           free: settleFree,
           anchorX: x,
           anchorY: y,
-          anchorK: new Float64Array(n),
+          anchorK: new Float64Array(count),
           links: new Int32Array(0),
-          degree: new Int32Array(n),
+          degree: new Int32Array(count),
           forces: { ...settleForces(t), collidePad: FINISH.pad },
           alpha: 1,
           collideOnly: FINISH.ticks,
@@ -1880,12 +2004,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       const forces = settleForces(t)
       const free = [...freed.keys()]
       const linked = new Set<number>()
-      for (const i of free) {
-        for (const nid of adjacency.get(simNodes[i]!.id) ?? []) {
-          const j = indexOf.get(nid)
-          if (j !== undefined) linked.add(j)
-        }
-      }
+      for (const i of free) eachNeighbour(i, j => linked.add(j))
       const nodes = settleNodes(scene.x, scene.y, scene.hidden, free, forces.distanceMax, linked)
       const at = new Map<number, number>()
       nodes.forEach((i, k) => at.set(i, k))
@@ -1893,7 +2012,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       // whole graph, by which d3's link force shares a pull.
       const links: number[] = []
       const degree = new Int32Array(nodes.length)
-      for (let e = 0; e < simEdges.length; e++) {
+      for (let e = 0; e < m; e++) {
         const a = scene.source[e]!
         const b = scene.target[e]!
         if (scene.hidden[a] !== 0 || scene.hidden[b] !== 0) continue
@@ -1957,14 +2076,14 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     // settle there; many, or a graph with none placed, lay out whole.
     {
       const unplaced: number[] = []
-      for (let i = 0; i < simNodes.length; i++) {
-        if (!initiallySaved.has(simNodes[i]!.id) && scene.hidden[i] === 0) unplaced.push(i)
+      for (let i = 0; i < n; i++) {
+        if (saved[i] === 0 && scene.hidden[i] === 0) unplaced.push(i)
       }
-      if (unplaced.length > 0 && initiallySaved.size > 0 && unplaced.length <= LOCAL_MOST) {
+      if (unplaced.length > 0 && savedCount > 0 && unplaced.length <= LOCAL_MOST) {
         localRun(new Map(unplaced.map(i => [i, 0])), FIRST_RUN.alpha)
       } else if (unplaced.length > 0) {
-        wholeRun(FIRST_RUN, i => initiallySaved.has(simNodes[i]!.id))
-      } else if (initiallySaved.size < simNodes.length) {
+        wholeRun(FIRST_RUN, i => saved[i] !== 0)
+      } else if (savedCount < n) {
         // Only hidden nodes are new: they're saved where they were seeded.
         beginMoving()
         endMoving()
@@ -1987,7 +2106,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     let tuneTimer = 0
     function tuneLive() {
       if (moving === 'whole' && !layout.held) layout.setForces(cosmosForces(tuningRef.current, TUNE_RUN.decay))
-      else wholeRun(TUNE_RUN, i => simNodes[i]!.id === draggingId)
+      else wholeRun(TUNE_RUN, i => i === dragging)
       layout.warm(0.3)
       if (tuneTimer !== 0) window.clearTimeout(tuneTimer)
       tuneTimer = window.setTimeout(() => {
@@ -2005,7 +2124,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     // shown or hidden changes the forces, so the shape that fits them is a
     // different shape.
     function reflow() {
-      wholeRun(REFLOW_RUN, i => simNodes[i]!.id === draggingId)
+      wholeRun(REFLOW_RUN, i => i === dragging)
     }
     reflowRef.current = reflow
 
@@ -2026,33 +2145,52 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
         }
         return
       }
-      if (moving === 'whole' && draggingId === null) layout.release()
+      if (moving === 'whole' && dragging === -1) layout.release()
       requestFrame()
     }
     restRef.current = rest
 
-    // The scene as drawn, for probes and specs.
-    function snapshot(): GraphSnapshot {
-      for (let i = 0; i < simNodes.length; i++) measureNode(i)
+    // The scene as drawn, for probes and specs. Its ids and labels are every
+    // node's, read for it apart from the placement's (`probeNames`):
+    // `__graph()` reads them first and answers a promise; `__graphNow()`
+    // answers at once with what the last read found, for a probe sampling
+    // every frame.
+    function nameOf(i: number): { id: string; label: string } | null {
+      const slot = shape.slots[i]!
+      const probed = probeNames.get(slot)
+      if (probed !== undefined) return probed
+      const id = names.id(slot)
+      return id === undefined ? null : { id, label: names.label(slot) ?? '' }
+    }
+    function snapshotNow(): GraphSnapshot {
       const { k, x: tx, y: ty } = camera
-      const m = screenMeasures(k, scene.nodeSize)
+      const ms = screenMeasures(k, scene.nodeSize)
       return {
         camera: { ...camera },
         settling: !resting && moving !== null,
         dim: scene.dim,
-        hovered: hoveredIndex === -1 ? null : simNodes[hoveredIndex]!.id,
+        hovered: hoveredIndex === -1 ? null : (nameOf(hoveredIndex)?.id ?? null),
         searching: scene.matches !== null,
         lod: layer.levelOfDetail(),
-        nodes: simNodes.map((n, i) => {
+        nodes: Array.from({ length: n }, (_, i) => {
           const sx = scene.x[i]! * k + tx
           const sy = scene.y[i]! * k + ty
-          const sr = scene.r[i]! * m.s
+          const sr = scene.r[i]! * ms.s
           const raised = scene.raisedNodes.get(i)
-          const box = labelBox(scene, i, sx, sy, sr, m)
+          const name = nameOf(i)
+          // A label the placement hasn't read, wrapped for the probe alone.
+          let lines = scene.lines[i]!
+          let width = scene.width[i]!
+          if (known[i] === 0) {
+            const measure = measureOf(i)
+            lines = wrapLabel(name?.label ?? '', measure)
+            width = Math.max(...lines.map(measure))
+          }
+          const w = width * ms.labelScale
           return {
-            id: n.id,
-            kind: n.kind,
-            tag: n.tag ?? null,
+            id: name?.id ?? '',
+            kind: isTag(i) ? ('tag' as const) : ('block' as const),
+            tag: tagName(shape, i),
             x: scene.x[i]!,
             y: scene.y[i]!,
             sx,
@@ -2066,30 +2204,51 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
             fill: scene.fill[i]!,
             fillHi: scene.fillHi[i]!,
             label: {
-              lines: scene.lines[i]!,
+              lines,
               opacity: labelOpacity(k, scene.labelZoom[i]!, scene.fadeZoom),
-              px: m.px,
-              ...box,
+              px: ms.px,
+              left: sx - w / 2,
+              top: sy + sr + LABEL_GAP_EM * ms.px,
+              width: w,
+              height: lines.length * LABEL_LINE_EM * ms.px,
             },
           }
         }),
-        edges: simEdges.map((e, i) => ({
-          source: edgeEndpoints[i]!.sourceId,
-          target: edgeEndpoints[i]!.targetId,
-          kind: e.kind,
-          hidden: scene.edgeHidden[i] !== 0,
-          lit: scene.raisedEdges.get(i)?.lit ?? false,
-          stroke: scene.stroke[i]!,
-          stops: scene.stroke[i] === null ? [scene.stopA[i]!, scene.stopB[i]!] : null,
+        edges: Array.from({ length: m }, (_, e) => ({
+          source: nameOf(scene.source[e]!)?.id ?? '',
+          target: nameOf(scene.target[e]!)?.id ?? '',
+          kind: scene.dashed[e] !== 0 ? ('supertag' as const) : ('link' as const),
+          hidden: scene.edgeHidden[e] !== 0,
+          lit: scene.raisedEdges.get(e)?.lit ?? false,
+          stroke: scene.stroke[e]!,
+          stops: scene.stroke[e] === null ? [scene.stopA[e]!, scene.stopB[e]!] as [string, string] : null,
         })),
       }
     }
-    const probeHost = container as HTMLDivElement & { __graph?: () => GraphSnapshot }
+    async function snapshot(): Promise<GraphSnapshot> {
+      const wanted: number[] = []
+      for (let i = 0; i < n; i++) {
+        const slot = shape.slots[i]!
+        if (!probeNames.has(slot) || probeStale.has(slot)) wanted.push(slot)
+      }
+      for (const slot of wanted) probeStale.delete(slot)
+      for (let at = 0; at < wanted.length; at += 5_000) {
+        const answer = await localDataService.graphNames(wanted.slice(at, at + 5_000))
+        answer.slots.forEach((slot, j) => {
+          const id = answer.ids[j] ?? null
+          if (id !== null) probeNames.set(slot, { id, label: answer.labels[j] ?? '' })
+        })
+      }
+      return snapshotNow()
+    }
+    const probeHost = container as HTMLDivElement & { __graph?: () => Promise<GraphSnapshot>; __graphNow?: () => GraphSnapshot }
     probeHost.__graph = snapshot
+    probeHost.__graphNow = snapshotNow
     requestFrame()
 
     return () => {
       alive = false
+      offForget()
       stopLocal()
       layout.dispose()
       fitToViewportRef.current = null
@@ -2101,6 +2260,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       reflowRef.current = null
       restRef.current = null
       delete probeHost.__graph
+      delete probeHost.__graphNow
       if (tuneTimer !== 0) window.clearTimeout(tuneTimer)
       if (focusClearTimer != null) clearTimeout(focusClearTimer)
       if (frame) cancelAnimationFrame(frame)
@@ -2123,34 +2283,47 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       glCanvas.removeEventListener('webglcontextrestored', onContextRestored)
       layer.dispose()
     }
-  }, [data, simNodes, simEdges, openBlock, navigateToTag, showPreview, schedulePreviewHide, moveTooltip, buildTick])
+  }, [data, seeded, names, openBlock, navigateToTag, showPreview, schedulePreviewHide, moveTooltip, buildTick])
 
   // A colour picked while the graph is open tints the scene again, the
   // layout untouched. The build effect tints what it makes itself, so a
   // rebuild for any reason paints coloured from its first frame.
   useEffect(() => {
     applyTintsRef.current?.()
-  }, [tagColors, simNodes, simEdges])
+  }, [tagColors, data])
 
-  // Apply / clear the focus highlight whenever the prop or the underlying
-  // graph changes. Depends on simNodes so a graph rebuild re-applies
-  // the focus to the freshly-built scene.
-  useEffect(() => {
-    applyFocusRef.current?.(focusBlockId ?? null)
-  }, [focusBlockId, simNodes])
-
+  // "Show in graph" names its node by id, and the window holds the graph by
+  // slot (EA14d, part 3): the main process says the node's slot, then the
+  // focus applies to the scene the shape built. Applied again whenever the
+  // graph changes, to the freshly built scene.
+  const [focus, setFocus] = useState<{ shape: GraphShape; i: number } | null>(null)
   // "Show in graph" asks to see one block, so the switch hiding it turns on.
   // Once per focus while mounted: a rebuild re-applies the focus, and a
   // switch turned back off after that stays off.
   const revealedFocusRef = useRef<string | null>(null)
   useEffect(() => {
-    if (!focusBlockId || !data || revealedFocusRef.current === focusBlockId) return
-    const node = data.nodes.find(n => n.id === focusBlockId)
-    if (!node) return
-    revealedFocusRef.current = focusBlockId
-    if (node.kind === 'block' && !node.tag) setShowUntagged(true)
-    if (node.day) setShowDays(true)
+    if (!focusBlockId || !data) {
+      setFocus(null)
+      return
+    }
+    let current = true
+    void localDataService.graphSlots([focusBlockId]).then(answer => {
+      if (!current) return
+      const slot = answer.slots[0] ?? null
+      const i = slot === null || slot >= data.indexOf.length ? -1 : data.indexOf[slot]!
+      setFocus({ shape: data, i })
+      if (i < 0 || revealedFocusRef.current === focusBlockId) return
+      revealedFocusRef.current = focusBlockId
+      if (isMuted(data, i)) setShowUntagged(true)
+      if (data.kind[i] === GRAPH_NODE_DAY) setShowDays(true)
+    })
+    return () => {
+      current = false
+    }
   }, [focusBlockId, data])
+  useEffect(() => {
+    applyFocusRef.current?.(focus !== null && focus.shape === data ? focus.i : -1)
+  }, [focus, data])
 
   // Apply / clear search highlight when matches or the graph change.
   useEffect(() => {
@@ -2173,12 +2346,12 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
   // seam as the chip: `--tag-tint` on the element, today's ink as the
   // fallback. On the tooltip's inverted surface the var resolves to the
   // other theme's palette (primitives.css flips its colour scheme).
-  const tooltipTagName = tooltip?.node.tag ? tagColors.get(tooltip.node.tag) : undefined
+  const tooltipTagName = tooltip?.tag ? tagColors.get(tooltip.tag) : undefined
   const tooltipTint = tooltipTagName
     ? ({ '--tag-tint': tagTintVar(tooltipTagName) } as CSSProperties)
     : undefined
 
-  if (data && data.nodes.length === 0) {
+  if (data && data.slots.length === 0) {
     return (
       <div className="graph-view graph-view--empty">
         <div className="graph-empty-message">
@@ -2192,7 +2365,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     <div ref={containerRef} className="graph-view">
       {data && (
         <div className="graph-stats">
-          {data.nodes.length} nodes · {data.edges.length} edges
+          {data.slots.length} nodes · {data.source.length} edges
         </div>
       )}
       <div className={`graph-controls ${panelOpen ? 'graph-controls--open' : 'graph-controls--collapsed'}`}>
@@ -2295,7 +2468,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
         ref={canvasRef}
         className="graph-canvas"
         role="img"
-        aria-label={data ? `Graph of ${data.nodes.length} nodes and ${data.edges.length} edges` : 'Graph'}
+        aria-label={data ? `Graph of ${data.slots.length} nodes and ${data.source.length} edges` : 'Graph'}
       />
       {preview && (
         <GraphNodePreview
@@ -2317,23 +2490,23 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
           className="graph-tooltip"
           style={{ left: tooltip.pageX + 14, top: tooltip.pageY + 14 }}
         >
-          <div className="graph-tooltip-label" style={tooltip.node.kind === 'tag' ? tooltipTint : undefined}>
-            {tooltip.node.kind === 'tag' && tooltip.node.tag ? (
+          <div className="graph-tooltip-label" style={tooltip.kind === 'tag' ? tooltipTint : undefined}>
+            {tooltip.kind === 'tag' && tooltip.tag ? (
               <>
                 <TagIcon className="graph-tooltip-tag-icon" />
-                {displayTagName(tooltip.node.tag)}
+                {displayTagName(tooltip.tag)}
               </>
             ) : (
-              tooltip.node.label
+              tooltip.label
             )}
           </div>
-          {tooltip.node.kind === 'block' && tooltip.node.tag && (
+          {tooltip.kind === 'block' && tooltip.tag && (
             <div className="graph-tooltip-tag" style={tooltipTint}>
               <TagIcon className="graph-tooltip-tag-icon" />
-              {displayTagName(tooltip.node.tag)}
+              {displayTagName(tooltip.tag)}
             </div>
           )}
-          {tooltip.node.kind === 'tag' && (
+          {tooltip.kind === 'tag' && (
             <div className="graph-tooltip-tag">Tag</div>
           )}
         </div>

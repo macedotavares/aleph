@@ -28,7 +28,9 @@ import type {
   GraphNames,
   GraphOpen,
   GraphMembership,
+  GraphPlaces,
   GraphPosition,
+  GraphSlots,
   Placement,
   PropertyDefinition,
   PropertyDefinitionPatch,
@@ -180,6 +182,7 @@ export class RecordedLocalDataService implements LocalDataService {
   }
   openGraph(): Promise<GraphOpen> { return this.raw.openGraph() }
   graphNames(slots: readonly number[]): Promise<GraphNames> { return this.raw.graphNames(slots) }
+  graphSlots(ids: readonly string[]): Promise<GraphSlots> { return this.raw.graphSlots(ids) }
   findGraphNodes(query: string): Promise<GraphFound> { return this.raw.findGraphNodes(query) }
   getGraphMembership(ids: readonly string[]): Promise<GraphMembership> { return this.raw.getGraphMembership(ids) }
   getGraphPositions(): Promise<GraphPosition[]> { return this.raw.getGraphPositions() }
@@ -190,6 +193,7 @@ export class RecordedLocalDataService implements LocalDataService {
 
   // ---- non-undoable mutations (no inverse needed) ----
   saveGraphPositions(positions: GraphPosition[]) { return this.raw.saveGraphPositions(positions) }
+  saveGraphPlaces(places: GraphPlaces) { return this.raw.saveGraphPlaces(places) }
   clearGraphPositions() { return this.raw.clearGraphPositions() }
   // Schema/definition mutations: not user-recoverable today; left as raw passes.
   removeSchemaProperty(tag: string, key: string) { return this.raw.removeSchemaProperty(tag, key) }

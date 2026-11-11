@@ -32,7 +32,7 @@ import { FilesCarry, renderFiles } from './org-sync/file-scope.js'
 import type { Ctx } from './services/context.js'
 import type { SemanticIndex } from './services/semantic-search.js'
 import { graphOwed, settleGraph, takeGraphDelta } from './services/graph-kept.js'
-import { asDevice, inWindow, notifyGraphChanged, sendEverything, sendMeaning, sendSearchResults, setChangeSource } from './ipc/graph-changed.js'
+import { asDevice, changeSeq, inWindow, notifyGraphChanged, sendEverything, sendMeaning, sendSearchResults, setChangeSource } from './ipc/graph-changed.js'
 import { ChangeSets } from './change-sets.js'
 import { WorkspaceDocument } from './document/document.js'
 import { deviceIdentity, thisComputerWord } from './document/device.js'
@@ -581,7 +581,9 @@ export function createWorkspaceSession(
         let body = from.drain()
         // What they changed of the kept graph goes with them, and alone
         // when they changed nothing else: a node's place (EA14b).
-        const graph = current === null ? null : takeGraphDelta(current.ctx.db)
+        // It goes out in the next change set, whose number it keeps for
+        // the slots it gave to another node (EA14d, part 3).
+        const graph = current === null ? null : takeGraphDelta(current.ctx.db, changeSeq() + 1)
         if (body === null) {
           if (graph === null) return body
           body = { blocks: [], lists: [], places: [], tags: [], tagNames: [], fields: [], refs: [], queries: [], results: [], related: [], globals: [] }

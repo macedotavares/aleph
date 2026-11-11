@@ -12,16 +12,16 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { GRAPH_EDGE_LINK, GRAPH_EDGE_SUPERTAG, GRAPH_EDGE_WORDS, GRAPH_NODE_BLOCK, GRAPH_NODE_DAY, GRAPH_NODE_TAG, GRAPH_NODE_WORDS } from '@aleph/shared'
-import { HOME, SCENARIOS, SOURCE, WRITE, seeded, walkOps } from '../../../test-support/writer-workspace.js'
+import { DAY_ROW, HOME, SCENARIOS, SOURCE, STEP, WRITE, seeded, walkOps } from '../../../test-support/writer-workspace.js'
 import { ChangeSets } from '../change-sets.js'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { OrgWriter } from '../org-sync/org-writer.js'
 import { HeldGraph } from '../../../src/lib/held-graph.js'
-import { addPropertyValue, addTagProperty, createPropertyDefinition, getBlockProperties, getOrCreateDate, removePropertyValue, updateBlock, updatePropertyDefinition } from './blocks.js'
+import { addPropertyValue, addTag, addTagProperty, createPropertyDefinition, getBlockProperties, getOrCreateDate, removePropertyValue, removeTag, updateBlock, updatePropertyDefinition } from './blocks.js'
 import type { Ctx } from './context.js'
 import { clearGraphPositions, dayLabel, projectGraph, saveGraphPositions, tagNodeId } from './graph.js'
-import { buildGraph, getGraphMembership, graphNames, openGraph, settleGraph, takeGraphDelta } from './graph-kept.js'
+import { buildGraph, getGraphMembership, graphNames, graphSlots, openGraph, saveGraphPlaces, settleGraph, takeGraphDelta } from './graph-kept.js'
 import { createPlacement } from './placements.js'
 import { deleteForGood } from './trash-view.js'
 import { TrashHeldWatch } from './trash-held.js'
@@ -276,6 +276,60 @@ describe('the kept graph', () => {
     updateBlock(ctx, id, 'Once', null)
     updateBlock(ctx, id, 'Twice', null)
     check('after two saves and two texts')
+  })
+
+  // EA14d, part 3: a window holds the graph by slot, and finds places for
+  // slots. A slot let go and given to another node keeps none from a copy
+  // that hadn't heard: the place it found was the node before's.
+  it('saves a place by slot only where the copy held the node the slot holds now', () => {
+    const { ctx } = session()
+    const slotOf = (id: string) => db.prepare('SELECT slot FROM graph_nodes WHERE id = ?').pluck().get(id) as number
+    const placeOf = (id: string) => db.prepare('SELECT x, y FROM graph_node_positions WHERE node_id = ?').get(id)
+    // Each change set the windows hear: what the settles changed, numbered.
+    let seq = 0
+    const send = () => {
+      settleGraph(db)
+      takeGraphDelta(db, ++seq)
+    }
+    addTag(ctx, STEP, 'film')
+    send()
+    const s = slotOf(STEP)
+    expect(graphSlots(ctx, [STEP, 'nothing']).slots).toEqual([s, null])
+    expect(saveGraphPlaces(ctx, { seq: 1, slots: [s], x: [10], y: [20] }, 0)).toBe(1)
+    expect(placeOf(STEP)).toEqual({ x: 10, y: 20 })
+    // A copy older than the change set that gave the slot its node.
+    expect(saveGraphPlaces(ctx, { seq: 0, slots: [s], x: [11], y: [21] }, 0)).toBe(0)
+    expect(placeOf(STEP)).toEqual({ x: 10, y: 20 })
+    // The step leaves the graph, and another node takes its slot.
+    removeTag(ctx, STEP, 'film')
+    settleGraph(db)
+    addTag(ctx, DAY_ROW, 'film')
+    settleGraph(db)
+    const other = db.prepare('SELECT id FROM graph_nodes WHERE slot = ?').pluck().get(s) as string
+    expect(other).toBeDefined()
+    expect(other).not.toBe(STEP)
+    // Not sent yet, and then sent: a copy that hasn't heard keeps none.
+    expect(saveGraphPlaces(ctx, { seq: 1, slots: [s], x: [30], y: [40] }, 0)).toBe(0)
+    send()
+    expect(saveGraphPlaces(ctx, { seq: 1, slots: [s], x: [30], y: [40] }, 0)).toBe(0)
+    expect(placeOf(other)).toBeUndefined()
+    expect(saveGraphPlaces(ctx, { seq: 2, slots: [s], x: [30], y: [40] }, 0)).toBe(1)
+    expect(placeOf(other)).toEqual({ x: 30, y: 40 })
+    // A slot whose node stayed takes a place from any copy that held it,
+    // a place saved since included.
+    const write = slotOf(WRITE)
+    expect(saveGraphPlaces(ctx, { seq: 0, slots: [write], x: [1], y: [2] }, 0)).toBe(1)
+    expect(saveGraphPlaces(ctx, { seq: 0, slots: [write], x: [3], y: [4] }, 0)).toBe(1)
+    expect(placeOf(WRITE)).toEqual({ x: 3, y: 4 })
+    // A copy older than the windows' last read of everything holds none,
+    // nor one older than the graph built again.
+    expect(saveGraphPlaces(ctx, { seq: 2, slots: [write], x: [5], y: [6] }, 3)).toBe(0)
+    buildGraph(db)
+    expect(saveGraphPlaces(ctx, { seq: 2, slots: [slotOf(WRITE)], x: [5], y: [6] }, 0)).toBe(0)
+    takeGraphDelta(db, ++seq)
+    expect(saveGraphPlaces(ctx, { seq: 2, slots: [slotOf(WRITE)], x: [5], y: [6] }, 0)).toBe(0)
+    expect(saveGraphPlaces(ctx, { seq: 3, slots: [slotOf(WRITE)], x: [7], y: [8] }, 0)).toBe(1)
+    expect(placeOf(WRITE)).toEqual({ x: 7, y: 8 })
   })
 
   it('builds the same graph again from the same index', () => {

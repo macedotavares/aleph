@@ -15,6 +15,7 @@ import {
 import type { GraphPosition } from '@aleph/shared'
 import { CODE_KIND, FIELDS_KIND, UNTITLED_SEARCH_LABEL, calendarLabel, codeTitle, dateBlockLabel, dateValueDayList, displayTagName, parseDateValue, plainInline } from '@aleph/shared'
 import type { Database } from 'better-sqlite3'
+import { statement } from '../db/statements.js'
 import { nowMs, type Ctx } from './context.js'
 import { dayIso } from './calendar-blocks.js'
 import { DATE_FIELD_SQL } from './date-values.js'
@@ -365,12 +366,22 @@ export function getGraphPositions(ctx: Ctx): GraphPosition[] {
   return rows.map((row) => ({ nodeId: row.node_id, x: row.x, y: row.y }))
 }
 
+/** Places by node id: an undo step's, and a test's. The Graph saves by slot (`saveGraphPlaces`, graph-kept.ts). */
 export function saveGraphPositions(ctx: Ctx, positions: GraphPosition[]): void {
-  if (positions.length === 0) {
+  writeGraphPositions(
+    ctx,
+    positions.map(p => [p.nodeId, p.x, p.y]),
+  )
+}
+
+/** Each node's place saved, by its id. */
+export function writeGraphPositions(ctx: Ctx, rows: ReadonlyArray<readonly [id: string, x: number, y: number]>): void {
+  if (rows.length === 0) {
     return
   }
   const now = nowMs()
-  const stmt = ctx.db.prepare(
+  const stmt = statement(
+    ctx.db,
     `INSERT INTO graph_node_positions (node_id, x, y, updated_at)
              VALUES (?, ?, ?, ?)
              ON CONFLICT(node_id) DO UPDATE SET
@@ -383,12 +394,9 @@ export function saveGraphPositions(ctx: Ctx, positions: GraphPosition[]): void {
   // INSERT cost off the fsync path. In whole pixels, as the folder's copy
   // keeps them (V2, `../workspace-files.ts`), so the index holds what a
   // rebuild from that copy holds.
-  const write = ctx.db.transaction((items: GraphPosition[]) => {
-    for (const p of items) {
-      stmt.run(p.nodeId, Math.round(p.x), Math.round(p.y), now)
-    }
-  })
-  write(positions)
+  ctx.db.transaction(() => {
+    for (const [id, x, y] of rows) stmt.run(id, Math.round(x), Math.round(y), now)
+  })()
   // The windows' copies of the kept graph hear the places (EA14b).
   ctx.requestOrgSync()
 }

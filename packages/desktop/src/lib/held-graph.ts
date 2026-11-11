@@ -4,8 +4,8 @@
 // whole (`open_graph`) and kept by each change set's `graph` part, which says
 // how each slot it changed stands now. Labels and ids are asked by slot.
 
-import type { GraphData, GraphDelta, GraphEdge, GraphNode, GraphOpen } from '@aleph/shared'
-import { GRAPH_CHUNK, GRAPH_EDGE_LINK, GRAPH_EDGE_WORDS, GRAPH_NODE_DAY, GRAPH_NODE_TAG, GRAPH_NODE_WORDS } from '@aleph/shared'
+import type { GraphDelta, GraphOpen } from '@aleph/shared'
+import { GRAPH_CHUNK, GRAPH_EDGE_WORDS, GRAPH_NODE_WORDS } from '@aleph/shared'
 
 export class HeldGraph {
   /** Node records, `GRAPH_NODE_WORDS` words a slot: kind and tag as integers. */
@@ -81,46 +81,117 @@ export class HeldGraph {
 }
 
 /**
- * A copy as nodes and edges by id, each node with its degree, for the
- * canvas that draws them today: the slots whose ids are known.
+ * What the Graph's scene is built from (EA14d, part 3): the copy's nodes and
+ * edges in slot order, each node by its index, with no id or label, which
+ * the Graph reads by slot as it needs them (`graph-names.ts`).
  */
-export function graphDataOf(held: HeldGraph, ids: ReadonlyMap<number, string>, labels: ReadonlyMap<number, string>): GraphData {
-  const degree = new Map<number, number>()
-  const edges: GraphEdge[] = []
+export interface GraphShape {
+  /** The last change set the copy held: places found on the shape name it (`GraphPlaces`). */
+  seq: number
+  /** Each node's slot, by index; each slot's index, -1 for none. */
+  slots: Int32Array
+  indexOf: Int32Array
+  /** Each node's kind (`GRAPH_NODE_BLOCK`, `_TAG`, `_DAY`), its tag's index in `tags` or -1, and its edges' count. */
+  kind: Uint8Array
+  tag: Int32Array
+  degree: Int32Array
+  /** Its saved place, NaN for none. */
+  x: Float64Array
+  y: Float64Array
+  /** Each edge's ends, by node index, and kind (`GRAPH_EDGE_LINK`, `_SUPERTAG`). */
+  source: Int32Array
+  target: Int32Array
+  edgeKind: Uint8Array
+  /** Each node's neighbours, once each: `neighbours` from `firstNeighbour[i]` up to `firstNeighbour[i + 1]`. */
+  firstNeighbour: Int32Array
+  neighbours: Int32Array
+  readonly tags: readonly string[]
+}
+
+/** A copy's shape, its empty slots left out. */
+export function shapeOf(held: HeldGraph): GraphShape {
+  const indexOf = new Int32Array(held.nodeSlots).fill(-1)
+  let n = 0
+  for (let slot = 0; slot < held.nodeSlots; slot++) {
+    if (held.nodes[slot * GRAPH_NODE_WORDS] !== 0) indexOf[slot] = n++
+  }
+  const slots = new Int32Array(n)
+  const kind = new Uint8Array(n)
+  const tag = new Int32Array(n)
+  const x = new Float64Array(n)
+  const y = new Float64Array(n)
+  for (let slot = 0; slot < held.nodeSlots; slot++) {
+    const i = indexOf[slot]!
+    if (i < 0) continue
+    const at = slot * GRAPH_NODE_WORDS
+    slots[i] = slot
+    kind[i] = held.nodes[at]!
+    tag[i] = held.nodes[at + 1]!
+    x[i] = held.places[at + 2]!
+    y[i] = held.places[at + 3]!
+  }
+  const ends: number[] = []
+  const kinds: number[] = []
   for (let slot = 0; slot < held.edgeSlots; slot++) {
     const at = slot * GRAPH_EDGE_WORDS
-    const kind = held.edges[at + 2]!
-    if (kind === 0) continue
-    const s = held.edges[at]!
-    const t = held.edges[at + 1]!
-    const source = ids.get(s)
-    const target = ids.get(t)
-    if (source === undefined || target === undefined) continue
-    degree.set(s, (degree.get(s) ?? 0) + 1)
-    degree.set(t, (degree.get(t) ?? 0) + 1)
-    edges.push({ source, target, kind: kind === GRAPH_EDGE_LINK ? 'link' : 'supertag' })
+    const k = held.edges[at + 2]!
+    if (k === 0) continue
+    const s = indexOf[held.edges[at]!] ?? -1
+    const t = indexOf[held.edges[at + 1]!] ?? -1
+    if (s < 0 || t < 0) continue
+    ends.push(s, t)
+    kinds.push(k)
   }
-  const nodes: GraphNode[] = []
-  for (let slot = 0; slot < held.nodeSlots; slot++) {
-    const at = slot * GRAPH_NODE_WORDS
-    const kind = held.nodes[at]!
-    const id = ids.get(slot)
-    if (kind === 0 || id === undefined) continue
-    const tag = held.nodes[at + 1]!
-    const x = held.places[at + 2]!
-    const y = held.places[at + 3]!
-    nodes.push({
-      id,
-      kind: kind === GRAPH_NODE_TAG ? 'tag' : 'block',
-      label: labels.get(slot) ?? '',
-      tag: tag < 0 ? null : (held.tags[tag] ?? null),
-      ...(kind === GRAPH_NODE_DAY ? { day: true as const } : {}),
-      degree: degree.get(slot) ?? 0,
-      x: Number.isNaN(x) ? null : x,
-      y: Number.isNaN(y) ? null : y,
-    })
+  const m = kinds.length
+  const source = new Int32Array(m)
+  const target = new Int32Array(m)
+  const degree = new Int32Array(n)
+  for (let e = 0; e < m; e++) {
+    source[e] = ends[2 * e]!
+    target[e] = ends[2 * e + 1]!
+    degree[source[e]!]!++
+    degree[target[e]!]!++
   }
-  return { nodes, edges }
+  // Each node's neighbours, both ways, a node linked twice named once.
+  const firstNeighbour = new Int32Array(n + 1)
+  for (let i = 0; i < n; i++) firstNeighbour[i + 1] = firstNeighbour[i]! + degree[i]!
+  const raw = new Int32Array(firstNeighbour[n]!)
+  const fill = firstNeighbour.slice(0, n)
+  for (let e = 0; e < m; e++) {
+    raw[fill[source[e]!]!++] = target[e]!
+    raw[fill[target[e]!]!++] = source[e]!
+  }
+  const seen = new Int32Array(n).fill(-1)
+  const neighbours = new Int32Array(raw.length)
+  let at = 0
+  for (let i = 0; i < n; i++) {
+    const from = firstNeighbour[i]!
+    const to = firstNeighbour[i + 1]!
+    firstNeighbour[i] = at
+    for (let k = from; k < to; k++) {
+      const j = raw[k]!
+      if (seen[j] === i) continue
+      seen[j] = i
+      neighbours[at++] = j
+    }
+  }
+  firstNeighbour[n] = at
+  return {
+    seq: held.seq,
+    slots,
+    indexOf,
+    kind,
+    tag,
+    degree,
+    x,
+    y,
+    source,
+    target,
+    edgeKind: Uint8Array.from(kinds),
+    firstNeighbour,
+    neighbours: neighbours.slice(0, at),
+    tags: [...held.tags],
+  }
 }
 
 /** A copy's records as plain values, its empty slots left out: what the window's check compares. */

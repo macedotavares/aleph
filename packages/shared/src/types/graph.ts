@@ -1,29 +1,6 @@
 export type GraphNodeKind = 'block' | 'tag'
 
-export interface GraphNode {
-  id: string
-  kind: GraphNodeKind
-  label: string
-  tag: string | null
-  /** A calendar day: the card's Show days hides it with its edges. */
-  day?: true
-  degree: number
-  x: number | null
-  y: number | null
-}
-
 export type GraphEdgeKind = 'link' | 'supertag'
-
-export interface GraphEdge {
-  source: string
-  target: string
-  kind: GraphEdgeKind
-}
-
-export interface GraphData {
-  nodes: GraphNode[]
-  edges: GraphEdge[]
-}
 
 /**
  * Which of the blocks asked about the graph draws, and as which node: a
@@ -108,4 +85,23 @@ export interface GraphNames {
   slots: number[]
   ids: (string | null)[]
   labels: (string | null)[]
+}
+
+/**
+ * Places a window found for node slots (EA14d, part 3): the window holds
+ * the graph by slot, and the main process saves each place under the id
+ * its slot holds. `seq` is the last change set the window's copy held when
+ * it found them: a slot whose node another took since then keeps no place
+ * from it.
+ */
+export interface GraphPlaces {
+  seq: number
+  slots: number[]
+  x: number[]
+  y: number[]
+}
+
+/** The slots of the nodes asked by id: null for an id the graph draws no node for. */
+export interface GraphSlots {
+  slots: (number | null)[]
 }

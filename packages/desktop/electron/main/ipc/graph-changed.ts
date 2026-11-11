@@ -39,6 +39,8 @@ export interface ChangeSource {
 let source: ChangeSource | null = null
 /** The last change set's number. */
 let seq = 0
+/** The number of the last change set that told every window to read everything. */
+let everything = 0
 /** A write was made since the last drain. */
 let pending = false
 /** A microtask will drain. */
@@ -108,6 +110,15 @@ export function changeSeq(): number {
   return seq
 }
 
+/**
+ * The last change set that told every window to read everything (an open,
+ * a reload, a swap): what a window found before it, by slot, names
+ * another index's slots (EA14d, part 3).
+ */
+export function everythingSeq(): number {
+  return everything
+}
+
 /** Send what the writes since the last drain changed to every window, if they changed anything. */
 export function sendChangeSet(): void {
   if (!pending) return
@@ -128,7 +139,8 @@ export function sendEverything(): void {
   pending = false
   fromDevice = false
   writers.clear()
-  send({ seq: ++seq, from: [], blocks: [], lists: [], places: [], tags: [], tagNames: [], fields: [], refs: [], queries: [], results: [], related: [], globals: [], all: true })
+  everything = ++seq
+  send({ seq, from: [], blocks: [], lists: [], places: [], tags: [], tagNames: [], fields: [], refs: [], queries: [], results: [], related: [], globals: [], all: true })
 }
 
 /**

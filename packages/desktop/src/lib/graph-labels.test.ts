@@ -9,6 +9,7 @@ import {
   LABEL_MAX_WIDTH_PX,
   labelReach,
   labelScreenPx,
+  labelNeeds,
   labelZooms,
   nodeScreenScale,
   wrapLabel,
@@ -298,5 +299,53 @@ describe('labelZooms', () => {
         })
       }
     }
+  })
+
+  it('places every label that can show by a zoom where every label read places it, reading only what it needs', () => {
+    // EA14d, part 3: the Graph reads labels by slot as a placement needs
+    // them, each unread one placed at its widest meanwhile.
+    let seed = 17
+    const random = () => {
+      seed = (seed * 16807) % 2147483647
+      return seed / 2147483647
+    }
+    const widest = (p: LabelSite): LabelSite => ({ ...p, width: LABEL_MAX_WIDTH_PX, lines: LABEL_MAX_LINES })
+    let asked = 0
+    let total = 0
+    for (const sites of layouts(14, 160)) {
+      for (const floor of [0.2, LABEL_MIN_ZOOM, 1.5]) {
+        const whole = labelZooms(sites, floor)
+        for (const zoom of [floor, 1, 2.5, 6, GRAPH_ZOOM_MAX]) {
+          // Some labels read already, the rest not.
+          const share = random()
+          const known = Uint8Array.from(sites, () => (random() < share ? 1 : 0))
+          const before = sites.map((p, i) => (known[i] ? p : widest(p)))
+          // Unread labels never let one show sooner than it would.
+          const unread = labelZooms(before, floor)
+          sites.forEach((_, i) => expect(unread[i]).toBeGreaterThanOrEqual(whole[i]!))
+          const needs = labelNeeds(before, known, floor, undefined, zoom)
+          for (const i of needs) expect(known[i]).toBe(0)
+          asked += needs.length
+          total += sites.length
+          for (const i of needs) known[i] = 1
+          const after = sites.map((p, i) => (known[i] ? p : widest(p)))
+          const placed = labelZooms(after, floor)
+          sites.forEach((_, i) => {
+            expect(placed[i]).toBeGreaterThanOrEqual(whole[i]!)
+            if (Math.max(whole[i]!, floor) <= zoom) {
+              expect(known[i], `site ${i} can show by ${zoom}`).toBe(1)
+              expect(placed[i]).toBe(whole[i])
+            }
+          })
+        }
+      }
+    }
+    // Zoomed out on a crowded layout few labels can show, and few are read.
+    expect(asked).toBeLessThan(total)
+  })
+
+  it('reads none for targets whose labels are all read', () => {
+    const sites = layouts(1, 50)[0]!
+    expect(labelNeeds(sites, new Uint8Array(sites.length).fill(1), LABEL_MIN_ZOOM, undefined, GRAPH_ZOOM_MAX)).toEqual([])
   })
 })

@@ -242,52 +242,139 @@ function fromStep(floor: number): number {
  */
 export function labelZooms(sites: readonly LabelSite[], floor = GRAPH_ZOOM_MIN, targets?: Uint8Array): Float64Array {
   const n = sites.length
-  const from = fromStep(floor)
   const out = new Float64Array(n).fill(Infinity)
   if (n === 0) return out
-  let maxR = 0
-  let maxWidth = 0
-  let maxLines = 1
-  for (const site of sites) {
-    maxR = Math.max(maxR, site.r)
-    maxWidth = Math.max(maxWidth, site.width)
-    maxLines = Math.max(maxLines, site.lines)
-  }
-  const reach = labelReach(floor, maxR, maxWidth, maxLines)
-  // Cells as wide and as tall as the reach: a site's clashes all lie in the
-  // nine cells around its own.
-  const cellX = Math.max(reach.x, 1e-9)
-  const cellY = Math.max(reach.y, 1e-9)
-  const cellOf = (ix: number, iy: number) => (ix + 1_048_576) * 2_097_152 + (iy + 1_048_576)
-  const cells = new Map<number, number[]>()
-  const ix = new Int32Array(n)
-  const iy = new Int32Array(n)
-  for (let i = 0; i < n; i++) {
-    ix[i] = Math.floor(sites[i]!.x / cellX)
-    iy[i] = Math.floor(sites[i]!.y / cellY)
-    const key = cellOf(ix[i]!, iy[i]!)
-    const cell = cells.get(key)
-    if (cell) cell.push(i)
-    else cells.set(key, [i])
-  }
+  const grid = new SiteGrid(sites, floor)
   for (let i = 0; i < n; i++) {
     if (targets !== undefined && targets[i] === 0) continue
-    const a = sites[i]!
-    let step = from
-    for (let dx = -1; dx <= 1 && step <= LADDER_STEPS; dx++) {
-      for (let dy = -1; dy <= 1 && step <= LADDER_STEPS; dy++) {
-        const cell = cells.get(cellOf(ix[i]! + dx, iy[i]! + dy))
+    out[i] = zoomAt(grid.stepOf(sites, i), grid.from)
+  }
+  return out
+}
+
+/** A ladder step as `labelZooms` answers it: 0 for room from the floor, Infinity for none. */
+function zoomAt(step: number, from: number): number {
+  return step === from ? 0 : step > LADDER_STEPS ? Infinity : LADDER[step]!.k
+}
+
+/**
+ * The sites in cells as wide and as tall as their reach: a site's clashes
+ * all lie in the nine cells around its own.
+ */
+class SiteGrid {
+  readonly from: number
+  private readonly cells = new Map<number, number[]>()
+  private readonly ix: Int32Array
+  private readonly iy: Int32Array
+
+  constructor(sites: readonly LabelSite[], floor: number) {
+    const n = sites.length
+    this.from = fromStep(floor)
+    let maxR = 0
+    let maxWidth = 0
+    let maxLines = 1
+    for (const site of sites) {
+      maxR = Math.max(maxR, site.r)
+      maxWidth = Math.max(maxWidth, site.width)
+      maxLines = Math.max(maxLines, site.lines)
+    }
+    const reach = labelReach(floor, maxR, maxWidth, maxLines)
+    const cellX = Math.max(reach.x, 1e-9)
+    const cellY = Math.max(reach.y, 1e-9)
+    this.ix = new Int32Array(n)
+    this.iy = new Int32Array(n)
+    for (let i = 0; i < n; i++) {
+      this.ix[i] = Math.floor(sites[i]!.x / cellX)
+      this.iy[i] = Math.floor(sites[i]!.y / cellY)
+      const key = cellKey(this.ix[i]!, this.iy[i]!)
+      const cell = this.cells.get(key)
+      if (cell) cell.push(i)
+      else this.cells.set(key, [i])
+    }
+  }
+
+  /** Each site in the nine cells around site `i`, `i` left out, until `visit` answers false. */
+  around(i: number, visit: (j: number) => boolean): void {
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dy = -1; dy <= 1; dy++) {
+        const cell = this.cells.get(cellKey(this.ix[i]! + dx, this.iy[i]! + dy))
         if (!cell) continue
-        for (const j of cell) {
-          if (j === i) continue
-          // A site before this one is more important: its label is kept
-          // clear of too. One after it is cleared by its node alone.
-          step = Math.max(step, firstClearStep(from, a, sites[j]!, j < i))
-          if (step > LADDER_STEPS) break
-        }
+        for (const j of cell) if (j !== i && !visit(j)) return
       }
     }
-    out[i] = step === from ? 0 : step > LADDER_STEPS ? Infinity : LADDER[step]!.k
   }
+
+  /** The first ladder step from which site `i`'s label has room, past the ladder's end for none. */
+  stepOf(sites: readonly LabelSite[], i: number): number {
+    const a = sites[i]!
+    let step = this.from
+    // A site before this one is more important: its label is kept clear of
+    // too. One after it is cleared by its node alone.
+    this.around(i, j => {
+      step = Math.max(step, firstClearStep(this.from, a, sites[j]!, j < i))
+      return step <= LADDER_STEPS
+    })
+    return step
+  }
+}
+
+function cellKey(ix: number, iy: number): number {
+  return (ix + 1_048_576) * 2_097_152 + (iy + 1_048_576)
+}
+
+/**
+ * The sites whose labels a placement has yet to read (EA14d, part 3,
+ * docs/plans/ea14-the-graph-at-a-million.md): the Graph reads labels by
+ * slot as it needs them, and places a site whose label it hasn't read
+ * (`known` 0) at its widest, `LABEL_MAX_WIDTH_PX` on `LABEL_MAX_LINES`
+ * lines, which `sites` gives it. A wider label keeps more room, so no
+ * label shows where an unread one could stand.
+ *
+ * Answers, among the sites, what makes every target that can have room
+ * by `zoom` land where it would with every label read: each such target
+ * whose label is unread, and each unread site before it whose label, at
+ * its widest, could run into the target's where the target has room at
+ * its narrowest. A target's zoom at the narrowest (every unread label
+ * read as nothing, one line) is the earliest it can have room, and room
+ * only grows with zoom and shrinks with a label's size: an unread label
+ * that clears it there clears it at every zoom it can show from, read or
+ * not. So the answer is bounded by what the screen can show, whatever
+ * the graph's size. `graph-labels.test.ts` holds it to placements with
+ * every label read.
+ */
+export function labelNeeds(
+  sites: readonly LabelSite[],
+  known: Uint8Array,
+  floor: number,
+  targets: Uint8Array | undefined,
+  zoom: number,
+): number[] {
+  const n = sites.length
+  if (n === 0) return []
+  const grid = new SiteGrid(sites, floor)
+  const narrow = sites.map((s, i) => (known[i] !== 0 ? s : { ...s, width: 0, lines: 1 }))
+  const need = new Uint8Array(n)
+  for (let i = 0; i < n; i++) {
+    if (targets !== undefined && targets[i] === 0) continue
+    // Placed exactly already: its own label read, and every one before it near enough.
+    let unread = known[i] === 0
+    if (!unread) {
+      grid.around(i, j => {
+        if (j < i && known[j] === 0) unread = true
+        return !unread
+      })
+    }
+    if (!unread) continue
+    const step = grid.stepOf(narrow, i)
+    if (step > LADDER_STEPS || Math.max(zoomAt(step, grid.from), floor) > zoom) continue
+    if (known[i] === 0) need[i] = 1
+    const a = sites[i]!
+    grid.around(i, j => {
+      if (j < i && known[j] === 0 && need[j] === 0 && clashes(step, a, sites[j]!, true)) need[j] = 1
+      return true
+    })
+  }
+  const out: number[] = []
+  for (let i = 0; i < n; i++) if (need[i] !== 0) out.push(i)
   return out
 }

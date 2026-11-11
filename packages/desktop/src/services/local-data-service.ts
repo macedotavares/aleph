@@ -44,7 +44,9 @@ import type {
   GraphFound,
   GraphNames,
   GraphOpen,
+  GraphPlaces,
   GraphPosition,
+  GraphSlots,
   Placement,
   PropertyDefinition,
   PropertyDefinitionPatch,
@@ -389,11 +391,15 @@ export interface LocalDataService {
   openGraph(): Promise<GraphOpen>
   /** The ids and labels of the node slots asked. */
   graphNames(slots: readonly number[]): Promise<GraphNames>
+  /** The slots of the nodes `ids` name: null for one the graph draws no node for. */
+  graphSlots(ids: readonly string[]): Promise<GraphSlots>
   findGraphNodes(query: string): Promise<GraphFound>
   /** Which of `ids` the graph draws, as which node (a tag's block as its tag's). */
   getGraphMembership(ids: readonly string[]): Promise<GraphMembership>
   getGraphPositions(): Promise<GraphPosition[]>
   saveGraphPositions(positions: GraphPosition[]): Promise<void>
+  /** Places the Graph found by slot, as of the change set its copy held: how many were saved. */
+  saveGraphPlaces(places: GraphPlaces): Promise<number>
   clearGraphPositions(): Promise<void>
   setBlockKind(blockId: string, kind: BlockKind | null): Promise<void>
   /** A code block's header (C3): its language first; null names none. */
@@ -667,10 +673,12 @@ class ElectronLocalDataService implements LocalDataService {
   getBlockBreadcrumbs(blockId: string) { return ipc.getBlockBreadcrumbs(blockId) }
   openGraph() { return ipc.openGraph() }
   graphNames(slots: readonly number[]) { return ipc.graphNames(slots) }
+  graphSlots(ids: readonly string[]) { return ipc.graphSlots(ids) }
   findGraphNodes(query: string) { return ipc.findGraphNodes(query) }
   getGraphMembership(ids: readonly string[]) { return ipc.getGraphMembership(ids) }
   getGraphPositions() { return ipc.getGraphPositions() }
   saveGraphPositions(positions: GraphPosition[]) { return ipc.saveGraphPositions(positions) }
+  saveGraphPlaces(places: GraphPlaces) { return ipc.saveGraphPlaces(places) }
   clearGraphPositions() { return ipc.clearGraphPositions() }
   setBlockKind(blockId: string, kind: BlockKind | null) { return ipc.setBlockKind(blockId, kind) }
   setCodeHeader(blockId: string, header: string | null) { return ipc.setCodeHeader(blockId, header) }
