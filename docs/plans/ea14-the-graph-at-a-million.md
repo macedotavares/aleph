@@ -641,12 +641,73 @@ EA14d. The probe at 100,000 in the app waits for EA14d too, since the
 layout on the window's thread is d3-force's until then; the drawing's own
 run at a million is the one above. EA14d next: the layout on the GPU.
 
+## EA14d, the measure (2026-11-11)
+
+Begun at your "next" of 2026-11-11. The design's first risk, measured
+before any code: how cosmos.gl's places reach our drawing. The test is
+`app-layout` in `audit/graph`: cosmos.gl's simulation alone
+(`GraphSimulation`, its forces with no drawing of its own) runs a first
+layout from the seed, while the app's own drawing paints every frame with
+the camera moving. Each step's places go to the drawing one of two ways:
+read back to the window (`getPointPositionsAsync`), or with cosmos.gl on
+the drawing's own WebGL context, a GPU pass copying its places into the
+drawing's texture, the window's copy read back four times a second for
+labels and hover.
+
+**The hand-off costs nothing.** Either way, the places land in the window
+in 0.3 ms at 100,000 and 1.5 to 2.5 ms at a million. On the shared context
+the drawing paints the same picture: luma.gl, which cosmos.gl draws
+through, puts back what its passes change.
+
+**A step is longer than a frame**, from 100,000 nodes up. By the clock, 20
+steps and a read that waits for them (a frame is 16.7 ms):
+
+| | 100k | 340k | 1M |
+|---|---|---|---|
+| A step, the links alone | 23 ms | 71 ms | 201 ms |
+| A step with the tag edges too | 35 ms | 200 ms | 1,300 ms |
+| No links at all | 12 ms | | 107 ms |
+| Frames while a step runs each frame, median and slowest 5% | 17, 100 ms | 66, 268 ms | 166, 666 ms |
+
+A step every third frame keeps the frames between at 16.7 ms, and each
+frame that carries a step takes 50 ms at 100,000: the GPU runs one queue,
+so a frame waits behind the step ahead of it. Where a step's time goes, at
+a million: the repulsion's last pass, one pass over every node, 115 ms;
+with the tag edges, the link pass, where one GPU thread walks a tag's
+112,728 links, 1,100 ms. Every other pass takes under 10 ms. EA14a timed
+cosmos.gl's ticks with its own drawing and the links alone (29, 106 and
+320 ms), and gave it no tag edges.
+
+**Cut into jobs, the frames hold.** A prototype in the measure runs a
+step as a queue of jobs, cosmos.gl's passes called in its own order, the
+repulsion's last pass drawn in bands of the nodes (a scissor), one job a
+frame:
+
+| | 100k | 340k | 1M |
+|---|---|---|---|
+| Frames, median and slowest 5% | 16.7, 17.4 ms | 16.7, 17.4 ms | 16.7, 17.7 ms |
+| Steps a second | 7.4; 22 at three jobs a frame | 4.2 | 1.9 |
+
+**Not found yet:** at a million one frame in about 26 still takes 50 to
+100 ms, links or none (suspects: the places' read-back, 8 MB four times a
+second, and the far view's kept picture drawn again each time the places
+move), and the window's thread has a long task of 4 s at the start. The
+measure's window peaks at 1.9 to 2.1 GB at a million, past the 1.5 GB
+budget; it holds the graph several times over (the links as a JS array,
+the colours as strings per node), so the app's own is measured in the
+build.
+
+The step's cost is cosmos.gl's, and the measure leaves a choice of how
+the layout shares the GPU with the drawing (Decide first, 3).
+
 ## Risks
 
 - **The first layout at a million.** Its time in levels is unknown until
   built; the progress state holds whatever it is.
 - **Places from cosmos.gl to our drawing**: 8 MB a step at a million.
-  Measured first; the shared context is the way round.
+  Measured first; the shared context is the way round. Measured
+  2026-11-11: the hand-off costs nothing, and the step is what costs (EA14d,
+  the measure).
 - **A million places in the shared document**: the first layout writes
   each node's place once. Measured in EA14b; written in batches.
 - **Today's look in WebGL**: gradients, rings, veils. Checked by
@@ -678,6 +739,30 @@ away on showoff half way in (above). Two ways keep showoff as it is:
   across frames into a kept layer, which catches up once the camera stops:
   at a million, a fifth of a second in a laid-out graph, over a second in a
   tangled one, while the nodes stay live.
+
+For EA14d, asked 2026-11-11, after its measure (above):
+
+### 3. The layout and the drawing on one GPU
+
+From 100,000 nodes up, one layout step takes longer than a frame, and a
+frame waits behind it. At showoff's size a step takes about a
+millisecond, and the three ways look alike.
+
+- **Cut the step into jobs, by a patch of cosmos.gl**: its passes called
+  in our order, its longest drawn in bands, a busy node's links walked in
+  ranges. 60 frames a second at every size while the layout runs; the
+  layout goes at the speed the frames leave room for, about 2 steps a
+  second at a million. The patch reaches cosmos.gl's inner parts, pinned
+  at 3.5.1; an update that renames them fails the frames test.
+- **Cut it into jobs, in our own code**: cosmos.gl's force passes (MIT)
+  copied into ours, beside the drawing, on its WebGL2 with no luma.gl.
+  The same for you; a day or two more work, and cosmos.gl's later fixes
+  reach us only by hand.
+- **Pause the layout while you act**: cosmos.gl as shipped, whole steps
+  while you're still, none while you pan, zoom, hover or drag. The nodes
+  move in jumps, one a step (5 a second at a million), and a gesture's
+  first frame waits for the step under way: 23 ms at 100,000, 200 ms at a
+  million, 1.3 s with Show tags on.
 
 For EA14e, asked before it's built:
 

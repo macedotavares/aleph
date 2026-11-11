@@ -19,7 +19,7 @@ const TINTS = [
 ]
 const css = (c: number[], a = 1) => `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${a})`
 
-const PAINTS: GraphPaints = {
+export const PAINTS: GraphPaints = {
   surface: 'rgb(250, 250, 248)',
   inkMuted: 'rgba(40, 40, 40, 0.7)',
   inkFaint: 'rgba(40, 40, 40, 0.45)',

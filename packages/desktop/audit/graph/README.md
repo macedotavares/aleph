@@ -26,3 +26,14 @@ detail; and saves each view's picture as PNG and raw RGBA, for a diff.
 another build's page.
 `summary.py results.jsonl` prints them. Electron's GPU status reads
 "disabled" until its GPU process is up; `gpuinfo2.cjs` asks a page.
+
+`app-layout` (EA14d) runs cosmos.gl's simulation (`GraphSimulation`) from the
+seed while the app's own drawing paints each frame with the camera moving:
+`./run.sh app-layout 1000000 --handoff=shared --links=plain --slice=20`.
+`--handoff=async|shared` reads the places back or shares the drawing's
+context, `--links=all|plain|none` gives it the tag edges or not,
+`--slice=<bands>` cuts each step into jobs, `--jobs` a frame (0: whole
+steps, `--every` frames), `--seconds=0` times a step alone, `--passes=1` and
+`--jobtimes=1` each pass and each job (shared only; ANGLE defers some work
+to the pass that reads it, so these two are rough), `--space` cosmos.gl's
+space and `--cfg=key:value,…` its settings.
