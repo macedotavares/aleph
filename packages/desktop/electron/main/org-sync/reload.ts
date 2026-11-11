@@ -483,10 +483,14 @@ function compareAndWrite(
         while (start < was.length && start < is.length && was[start]!.key === is[start]!.key) start++
         while (end < was.length - start && end < is.length - start && was[was.length - 1 - end]!.key === is[is.length - 1 - end]!.key) end++
         // The rows the index holds for the text's neighbours and middle, each
-        // found by its block: a block is under a parent once.
+        // found by its block: a block is under a parent once. A text that
+        // names a block twice in the list is written whole too: a load keeps
+        // the block's last place there, each place written over the one
+        // before (`uq_placements_block_parent`), and a middle written alone
+        // kept the place it wrote (a8355de3, a trail's row placed again).
         let between: string[] | null = null
         let middle: Array<{ id: string; block: string }> = []
-        if (new Set(was.map(e => e.block)).size === was.length) {
+        if (new Set(was.map(e => e.block)).size === was.length && new Set(is.map(e => e.block)).size === is.length) {
           const row = (block: string) => placeOf.get(parent, block) as { id: string; position: string } | undefined
           const lo = start > 0 ? row(was[start - 1]!.block) : null
           const hi = end > 0 ? row(was[was.length - end]!.block) : null

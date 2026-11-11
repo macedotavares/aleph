@@ -100,6 +100,9 @@ const TAGS = '00000000-0000-0000-0000-000000000004'
 const PROPERTIES = '00000000-0000-0000-0000-000000000005'
 const LIBRARY = '00000000-0000-0000-0000-000000000002'
 const CALENDAR = '00000000-0000-0000-0000-000000000003'
+// The corpus's trail, Lunch with Ana → Ana, and its "mentions" row.
+const TRAIL = 'd641b38f-5e2f-47dc-aafc-32c2c6a12c2f'
+const TRAIL_MENTIONS = '30322c70-0bdf-4027-b182-3a8aac6b63f2'
 
 const headingLine = (h: Heading, title: string, tags: string[]) =>
   `${'*'.repeat(h.level)} ${title}${tags.length > 0 ? `  :${tags.join(':')}:` : ''}`
@@ -471,6 +474,13 @@ describe('a reload by heading builds what a full load of the new text builds', (
 
   // `RELOAD_SEEDS=400 RELOAD_EDITS=6` runs a longer walk by hand, and
   // `RELOAD_FROM=62 RELOAD_SEEDS=62` one seed of it.
+  // Seed 267 of 2026-10-29 (a8355de3): a trail's row placed again, a bare
+  // link line, first under its own trail; its other row and the trail's
+  // order came out otherwise after the reload than after a load.
+  it('a trail’s row placed again under its own trail, first', () => {
+    expect(compare(placeTrailRowFirst)).toBe('')
+  })
+
   it('after random edits, a few at a time', () => {
     const seeds = Number(process.env['RELOAD_SEEDS'] ?? 60)
     const most = Number(process.env['RELOAD_EDITS'] ?? 4)
@@ -557,7 +567,23 @@ function compareByFiles(change: (before: WorkspaceTexts) => WorkspaceTexts, from
   }
 }
 
+/** The edit of seed 267: the trail's "mentions" row placed again, as a link line, first under the trail. */
+function placeTrailRowFirst(before: WorkspaceTexts): WorkspaceTexts {
+  const lines = before.text.split('\n')
+  const trail = headings(lines).find(h => h.id === TRAIL)
+  const row = headings(lines).find(h => h.id === TRAIL_MENTIONS)
+  if (trail === undefined || row === undefined) throw new Error('the corpus holds no trail')
+  let at = trail.at + 1
+  while (at < lines.length && !/^\*+ /u.test(lines[at]!)) at++
+  lines.splice(at, 0, `${'*'.repeat(trail.level + 1)} [[id:${TRAIL_MENTIONS}][${row.title.replace(/[[\]]/gu, '')}]]`)
+  return { text: lines.join('\n'), trash: before.trash }
+}
+
 describe('a reload by file builds what a full load of the folder builds (EA12a)', () => {
+  it('a trail’s row placed again under its own trail, first', () => {
+    expect(compareByFiles(placeTrailRowFirst)).toBe('')
+  })
+
   it('from the files Aleph wrote, unchanged', () => {
     expect(compareByFiles(texts => texts)).toBe('')
   })
