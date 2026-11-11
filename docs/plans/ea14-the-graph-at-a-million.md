@@ -744,6 +744,46 @@ Parts in order, each its own commits, each checked before the next.
 - **cosmos.gl on the drawing's context**: its places never leave the GPU
   for the drawing.
 
+Part 1 goes in four commits: 1a the layout module, 1b the neighbourhood's
+settle, 1c the Graph on both, 1d today's feel.
+
+**Part 1a, built 2026-11-11** (`lib/graph-layout.ts`, `GpuLayout`; the
+patch `patches/@cosmos.gl__graph@3.5.1.patch`). cosmos.gl is loaded the
+first time a layout runs. A step's jobs: gravity, each level of the
+repulsion's grid, each pass of its near field (the patch gives both a
+range, and the near field the step's seed, drawn once as cosmos.gl draws
+it), the repulsion's last pass in bands, each link pass, the collision, the
+alpha. The drawing takes the places after each job that moves them, by a
+GPU pass into its own texture (`GraphLayer.placesFromLayout`).
+`graph-layout.test.ts` holds the jobs' order to cosmos.gl's step, and fails
+on an update of it or an install without the patch.
+
+- **The jobs compute what cosmos.gl's whole steps compute**: from the same
+  start, 30 steps at 100,000 and 6 at 340,000 and a million, every node
+  stands where cosmos.gl's own steps put it, to the bit
+  (`audit/graph`, `app-gpu-layout --check`).
+- **The frames**, a first layout from the seed with the camera moving:
+
+| | 100k | 340k | 1M |
+|---|---|---|---|
+| Frames, median and slowest 5% | 16.7, 17.4 ms | 16.7, 17.5 ms | 16.7, 17.6 ms |
+| Steps a second | 21.7 | 4.6 | 1.1 |
+
+- **The frames set the pace.** The GPU's timer reads several ms for a pass
+  that costs next to nothing (ANGLE over Metal), so it set too many bands
+  and the layout crawled. The jobs' costs against each other come from the
+  measure, and the frame's budget grows while frames come on time and
+  shrinks when one is late (`nextBudget`). The frames' interval is the gap
+  a quarter of the recent frames come within: their shortest is a frame
+  catching up after a late one.
+- **Two frames of jobs queued.** With one, at a million every other frame
+  waited for the last one's jobs, which the GPU ends during the next frame.
+
+**Left for later parts:** at a million, the start holds the window's thread
+for 2.3 s, cosmos.gl sorting a million nodes' links as the run's data
+loads (part 4, the first layout); and 4 frames in about 450 still take 50
+to 67 ms (part 6).
+
 ## Risks
 
 - **The first layout at a million.** Its time in levels is unknown until

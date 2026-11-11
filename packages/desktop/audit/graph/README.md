@@ -37,3 +37,11 @@ steps, `--every` frames), `--seconds=0` times a step alone, `--passes=1` and
 `--jobtimes=1` each pass and each job (shared only; ANGLE defers some work
 to the pass that reads it, so these two are rough), `--space` cosmos.gl's
 space and `--cfg=key:value,…` its settings.
+
+`app-gpu-layout` (EA14d, part 1a) runs the app's own layout on the GPU
+(`src/lib/graph-layout.ts`) with the app's drawing: `--check=<steps>`
+compares its jobs with cosmos.gl's whole steps from the same start, and
+`--seconds` times the frames of a first layout with the camera moving.
+`--noread=1` leaves out the read-backs. It imports cosmos.gl and luma.gl
+through `../desktop-cosmos.ts`, the desktop's copy, which the app's modules
+import: audit/graph's own copy would be a second luma.gl on one context.

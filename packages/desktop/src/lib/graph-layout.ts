@@ -1,0 +1,735 @@
+// The Graph's layout on the GPU (EA14d, docs/plans/ea14-the-graph-at-a-million.md).
+//
+// cosmos.gl's simulation (`GraphSimulation`: its forces, with no drawing of
+// its own) runs on the drawing's own WebGL2 context, so its places reach the
+// drawing by a GPU pass and never leave the GPU for it (`GraphLayer.
+// placesFromLayout`). From 100,000 nodes up a step takes longer than a frame
+// (23 ms at 100,000, 201 ms at a million), and the GPU runs one queue, so a
+// frame waits behind a step: each step runs as a queue of jobs, cosmos.gl's
+// passes called in its own order, the repulsion's last pass (115 ms at a
+// million) drawn in bands of the nodes, and each frame takes the jobs its
+// budget holds. Fences keep the GPU's queue to two frames of them: a frame
+// whose jobs of two frames back the GPU hasn't finished runs none. (With one
+// frame, at a million every other frame waited: a frame's jobs and drawing
+// end on the GPU during the next.)
+//
+// The jobs reach into cosmos.gl's inner parts (`passesOf`), pinned at 3.5.1
+// at your word (2026-11-11). An update that moves them is caught here, and
+// the layout then runs cosmos.gl's whole steps; `graph-layout.test.ts` fails
+// on such an update.
+//
+// The window's own copy of the places (labels, hover, the level of detail's
+// sample, saving) comes by a read-back a few times a second, at a hold and at
+// the run's end, into the scene.
+
+import type { GraphSimulation } from '@cosmos.gl/graph'
+import type { GraphLayer } from './graph-gl'
+import type { GraphScene } from './graph-scene'
+
+/** cosmos.gl's alpha floor: a run ends below it (its `j`). */
+const ALPHA_MIN = 1e-3
+/**
+ * The GPU's time a frame gives the layout at first, in the jobs' estimated
+ * ms (`guessMs`); the frames move it (`nextBudget`), between these.
+ */
+export const LAYOUT_MS = 6
+const BUDGET_LEAST = 1
+/** Frames of jobs the GPU's queue holds at most. */
+const FRAMES_QUEUED = 2
+const BUDGET_MOST = 14
+/** How often the window's copy is read back while a run moves it. */
+const READ_EVERY_MS = 250
+
+/** Where the run's space sits in the world: space = (world − c) × scale + side / 2. */
+export interface LayoutMap {
+  side: number
+  scale: number
+  cx: number
+  cy: number
+}
+
+/** cosmos.gl's forces, in its own terms and the run's space units. */
+export interface LayoutForces {
+  linkDistance: number
+  linkSpring: number
+  repulsion: number
+  gravity: number
+  centre: number
+  friction: number
+  /** Steps from an alpha of 1 to the floor. */
+  decay: number
+  collision: number
+  /** Added to each node's radius for the collision, world units. */
+  padding: number
+}
+
+/** A run: the nodes it moves and holds, their links and sizes, and how warm it starts. */
+export interface LayoutRun {
+  /** Each node's index in the scene, in the run's order. */
+  nodes: Int32Array
+  /** Pairs of indices in the run. */
+  links: Float32Array
+  /** Per node in the run: 1 holds its place. */
+  pinned: Uint8Array
+  /** Per node in the run: its radius, in world units. */
+  radii: Float32Array
+  alpha: number
+  forces: LayoutForces
+}
+
+/** A job's kind, timed as one: its cost a frame's budget counts. */
+export type JobKind = 'gravity' | 'centre' | 'pairs' | 'level' | 'slot' | 'band' | 'update' | 'linkIn' | 'linkOut' | 'collision' | 'alpha'
+
+export interface Job {
+  kind: JobKind
+  run(): void
+  /** The places moved when it ends: the drawing takes them. */
+  moves: boolean
+  /** It swaps the places' two textures and leaves them unmoved: a pass that moves them follows. */
+  swaps?: boolean
+}
+
+/** The power of two the run's space takes: room for the graph to spread twice its size, and the scale that fits it. */
+export function layoutMap(xs: ArrayLike<number>, ys: ArrayLike<number>, nodes: ArrayLike<number>, maxSide: number): LayoutMap {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
+  for (let k = 0; k < nodes.length; k++) {
+    const i = nodes[k]!
+    const x = xs[i]!, y = ys[i]!
+    if (x < x0) x0 = x
+    if (x > x1) x1 = x
+    if (y < y0) y0 = y
+    if (y > y1) y1 = y
+  }
+  if (!isFinite(x0)) return { side: 1024, scale: 1, cx: 0, cy: 0 }
+  const room = 2 * Math.max(x1 - x0, y1 - y0, 256)
+  let side = 1024
+  while (side < room && side < maxSide) side *= 2
+  side = Math.min(side, maxSide)
+  return { side, scale: Math.min(1, side / room), cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 }
+}
+
+/** The widest space cosmos.gl takes: under the GPU's largest texture, a power of two (its `adjustSpaceSize`). */
+export function layoutSideMost(gl: WebGL2RenderingContext): number {
+  const most = (gl.getParameter(gl.MAX_TEXTURE_SIZE) as number) || 4096
+  return Math.max(1024, most / 2)
+}
+
+/** The repulsion's last pass, cut into bands of the nodes that each fit `bandMs`. */
+export function bandsFor(forcesMs: number, bandMs: number, side: number): number {
+  if (!(forcesMs > 0)) return 1
+  return Math.max(1, Math.min(side, Math.ceil(forcesMs / bandMs)))
+}
+
+/**
+ * The frame's budget after a frame `gap` ms from the last, where frames come
+ * every `interval` ms: it grows while frames come on time, and shrinks when
+ * one is late. The GPU's own timer can't set it: on ANGLE over Metal a query
+ * reads several ms for a pass that costs next to nothing (EA14d, the build).
+ * A gap past 100 ms is a pause between frames, not a late one.
+ */
+export function nextBudget(budget: number, gap: number, interval: number): number {
+  if (!(gap > 0) || gap > 100) return budget
+  if (gap > interval * 1.5) return Math.max(BUDGET_LEAST, budget * 0.6)
+  return Math.min(BUDGET_MOST, budget + 0.25)
+}
+
+/**
+ * The jobs a frame takes: from the queue's head, while the budget holds
+ * their estimates. At least one when it may run any (the queue never
+ * stalls), and none of the next step: a frame ends a step at most.
+ */
+export function takeJobs(queue: readonly Job[], estimate: (kind: JobKind) => number, budgetMs: number): number {
+  let spent = 0
+  let n = 0
+  for (const job of queue) {
+    const ms = estimate(job.kind)
+    if (n > 0 && spent + ms > budgetMs) break
+    spent += ms
+    n++
+  }
+  return n
+}
+
+// cosmos.gl's inner parts the jobs call (3.5.1). Everything here is
+// private to it: `passesOf` checks each is there.
+interface Store {
+  alpha: number
+  alphaTarget: number
+  simulationProgress: number
+  isSimulationRunning: boolean
+  pointsTextureSize: number
+  linksTextureSize: number
+  addAlpha(decay: number): number
+  getRandomFloat(from: number, to: number): number
+}
+interface Force {
+  run(): void
+}
+interface ManyBody {
+  usesAllPairs: boolean
+  levels: number
+  nearFieldSlots: number
+  drawAllPairsForce(): void
+  /** Patched (patches/@cosmos.gl__graph@3.5.1.patch): a range of the grid's levels. */
+  drawLevels(from?: number, to?: number): void
+  /** Patched: a range of the near field's passes, with the tick's seed. */
+  drawNearFieldSlots(from?: number, to?: number, seed?: number): void
+  drawForces(): void
+}
+interface Collision extends Force {
+  create(): void
+  initPrograms(): void
+}
+export interface Passes {
+  store: Store
+  config: { simulationGravity: number; simulationCenter: number; simulationCollision: number; simulationDecay: number }
+  points: { swapFbo(): void; updatePosition(): void }
+  manyBody: ManyBody
+  gravity: Force | undefined
+  centre: Force | undefined
+  linkIn: Force | undefined
+  linkOut: Force | undefined
+  collision: Collision | undefined
+  /** Runs `work` under the GL state cosmos.gl's passes assume, the drawing's put back after. */
+  guard(work: () => void): void
+  /** The collision force made, as cosmos.gl makes it at its first step that needs it. */
+  ensureCollision(): void
+}
+
+/** cosmos.gl's inner parts, or null where an update moved one. */
+export function passesOf(sim: GraphSimulation): Passes | null {
+  const s = sim as unknown as Record<string, unknown>
+  const fn = (o: unknown, name: string) => typeof (o as Record<string, unknown> | undefined)?.[name] === 'function'
+  const store = s['store'] as Store | undefined
+  const points = s['points'] as Passes['points'] | undefined
+  const manyBody = s['forceManyBody'] as ManyBody | undefined
+  if (
+    !store || typeof store.alpha !== 'number' || !fn(store, 'addAlpha') ||
+    !points || !fn(points, 'swapFbo') || !fn(points, 'updatePosition') ||
+    !manyBody || !fn(manyBody, 'drawLevels') || !fn(manyBody, 'drawNearFieldSlots') || !fn(manyBody, 'drawForces') ||
+    !fn(manyBody, 'drawAllPairsForce') || typeof manyBody.usesAllPairs !== 'boolean' ||
+    typeof manyBody.levels !== 'number' || typeof manyBody.nearFieldSlots !== 'number' || !fn(store, 'getRandomFloat') ||
+    // The patch's ranges, which an install without it leaves out.
+    !/^drawLevels\(from = 0/.test(String(manyBody.drawLevels)) || !/^drawNearFieldSlots\(from = 0/.test(String(manyBody.drawNearFieldSlots)) ||
+    !fn(s, 'withExternalDeviceState') || typeof s['config'] !== 'object'
+  ) {
+    return null
+  }
+  const force = (name: string): Force | undefined => (fn(s[name], 'run') ? (s[name] as Force) : undefined)
+  const guard = (s['withExternalDeviceState'] as (work: () => void) => void).bind(sim)
+  return {
+    store,
+    config: s['config'] as Passes['config'],
+    points,
+    manyBody,
+    gravity: force('forceGravity'),
+    centre: force('forceCenter'),
+    linkIn: force('forceLinkIncoming'),
+    linkOut: force('forceLinkOutgoing'),
+    get collision() {
+      return force('forceCollision') as Collision | undefined
+    },
+    guard,
+    ensureCollision() {
+      if (s['isForceCollisionReady'] === true) return
+      const c = force('forceCollision') as Collision | undefined
+      if (!c || !fn(c, 'create') || !fn(c, 'initPrograms')) return
+      c.create()
+      c.initPrograms()
+      s['isForceCollisionReady'] = true
+    },
+  }
+}
+
+/**
+ * One step's jobs, in the order cosmos.gl's step runs its passes
+ * (`runStepPasses`): each force moves the places before the next reads
+ * them. The repulsion runs a job per level of its grid and per pass of its
+ * near field (the patch's ranges), the near field's seed drawn once a step
+ * as cosmos.gl draws it; its last pass is drawn a band of rows of the places
+ * at a time, through a scissor: its target, the velocities, is cleared
+ * within it.
+ */
+export function stepJobs(p: Passes, gl: WebGL2RenderingContext, bands: number, onAlpha: () => void): Job[] {
+  const jobs: Job[] = []
+  const { points, manyBody, config } = p
+  const pass = (kind: JobKind, work: () => void, moves = true, swaps = false): Job => ({ kind, run: () => p.guard(work), moves, swaps })
+  if (config.simulationGravity && p.gravity) {
+    const f = p.gravity
+    jobs.push(pass('gravity', () => { points.swapFbo(); f.run(); points.updatePosition() }))
+  }
+  if (config.simulationCenter && p.centre) {
+    const f = p.centre
+    jobs.push(pass('centre', () => { points.swapFbo(); f.run(); points.updatePosition() }))
+  }
+  if (manyBody.usesAllPairs) {
+    jobs.push(pass('pairs', () => { points.swapFbo(); manyBody.drawAllPairsForce(); points.updatePosition() }))
+  } else {
+    const levels = Math.max(1, manyBody.levels)
+    for (let l = 0; l < levels; l++) {
+      jobs.push(pass('level', () => {
+        if (l === 0) points.swapFbo()
+        manyBody.drawLevels(l, l + 1)
+      }, false, l === 0))
+    }
+    let seed = 0
+    for (let r = 0; r < manyBody.nearFieldSlots; r++) {
+      jobs.push(pass('slot', () => {
+        if (r === 0) seed = p.store.getRandomFloat(0, 1)
+        manyBody.drawNearFieldSlots(r, r + 1, seed)
+      }, false))
+    }
+    const side = p.store.pointsTextureSize
+    const rows = Math.ceil(side / Math.max(1, bands))
+    for (let r = 0; r < side; r += rows) {
+      const h = Math.min(rows, side - r)
+      jobs.push(pass('band', () => {
+        gl.enable(gl.SCISSOR_TEST)
+        gl.scissor(0, r, side, h)
+        manyBody.drawForces()
+        gl.disable(gl.SCISSOR_TEST)
+      }, false))
+    }
+    jobs.push(pass('update', () => points.updatePosition()))
+  }
+  if (p.store.linksTextureSize && p.linkIn && p.linkOut) {
+    const a = p.linkIn
+    const b = p.linkOut
+    jobs.push(pass('linkIn', () => { points.swapFbo(); a.run(); points.updatePosition() }))
+    jobs.push(pass('linkOut', () => { points.swapFbo(); b.run(); points.updatePosition() }))
+  }
+  if (config.simulationCollision) {
+    p.ensureCollision()
+    const c = p.collision
+    if (c) jobs.push(pass('collision', () => { points.swapFbo(); c.run(); points.updatePosition() }))
+  }
+  jobs.push({ kind: 'alpha', run: onAlpha, moves: false })
+  return jobs
+}
+
+/**
+ * A job's GPU time at `n` nodes, in ms, from EA14d's measure at a million
+ * (by the clock, a read waiting for each pass): what the jobs cost against
+ * each other, which the frame's budget scales. A band's is the whole pass's,
+ * which the bands share.
+ */
+export function guessMs(kind: JobKind, n: number): number {
+  const m = n / 1e6
+  switch (kind) {
+    case 'band': return 115 * m
+    case 'level':
+    case 'slot': return 5 * m
+    case 'linkIn':
+    case 'linkOut': return 9 * m
+    case 'pairs': return 0.5
+    case 'alpha': return 0
+    default: return 1.5 * m
+  }
+}
+
+/** The layout on the GPU, for one build of the scene. */
+export class GpuLayout {
+  private sim: GraphSimulation | null = null
+  private making: Promise<GraphSimulation | null> | null = null
+  private side = 0
+  private passes: Passes | null = null
+  private run: LayoutRun | null = null
+  private map: LayoutMap = { side: 1024, scale: 1, cx: 0, cy: 0 }
+  private queue: Job[] = []
+  private bands = 1
+  // The fences after the last two frames' jobs, oldest first.
+  private fences: WebGLSync[] = []
+  // The frame's budget, and the gaps between frames it reads.
+  private budgetMs = LAYOUT_MS
+  private lastFrame = 0
+  private gaps: number[] = []
+  // Frames that ran jobs, and frames whose last jobs the GPU hadn't finished.
+  private ran = 0
+  private waited = 0
+  private version = 0
+  private lastRead = 0
+  private reading = false
+  private readOut: Float32Array | null = null
+  private holding = false
+  // A pass swapped the places without moving them yet (the repulsion's
+  // first job): a hold that drops the rest swaps them back.
+  private swapped = false
+  private ending = false
+  private disposed = false
+  /** Steps the runs have taken, for probes. */
+  steps = 0
+
+  /** The frame's budget, the bands and the frames' interval, for probes. */
+  budget(): { ms: number; bands: number; interval: number; ran: number; waited: number } {
+    return { ms: Math.round(this.budgetMs * 100) / 100, bands: this.bands, interval: Math.round(this.interval() * 10) / 10, ran: this.ran, waited: this.waited }
+  }
+  /** The window's copy moved: a read-back landed in the scene. */
+  onPlaces: (() => void) | null = null
+  /** The run ended, its last places in the scene. */
+  onEnd: (() => void) | null = null
+
+  constructor(
+    private readonly gl: WebGL2RenderingContext,
+    private readonly layer: GraphLayer,
+    private readonly scene: GraphScene,
+  ) {
+  }
+
+  /** A run under way: steps left, or its last read still to land. */
+  get running(): boolean {
+    return this.run !== null
+  }
+
+  /** How far the run has come, 0 to 1. */
+  get progress(): number {
+    const store = this.passes?.store
+    if (!store || !this.run) return this.run ? 0 : 1
+    return Math.sqrt(Math.min(1, ALPHA_MIN / Math.max(store.alpha, ALPHA_MIN)))
+  }
+
+  /** Whether the drawing's places come from the GPU while a run moves them (else from the window's copy). */
+  get drawsPlaces(): boolean {
+    return this.run !== null && this.copies
+  }
+  private copies = false
+
+  /** Starts a run from the scene's places; one under way gives way to it. */
+  start(run: LayoutRun): void {
+    this.version++
+    this.run = run
+    this.queue = []
+    this.ending = false
+    this.holding = false
+    this.swapped = false
+    this.map = layoutMap(this.scene.x, this.scene.y, run.nodes, this.maxSide())
+    const index = new Int32Array(this.scene.count).fill(-1)
+    for (let k = 0; k < run.nodes.length; k++) index[run.nodes[k]!] = k
+    this.copies = this.layer.layoutNodes(index)
+    const version = this.version
+    void this.simulation(this.map.side).then(sim => {
+      if (sim === null || this.disposed || version !== this.version) return
+      this.load(sim, run)
+    })
+  }
+
+  /** The run's forces changed under it: a slider. */
+  setForces(forces: LayoutForces): void {
+    if (!this.run) return
+    this.run.forces = forces
+    this.sim?.setConfig(this.config(forces))
+  }
+
+  /** How warm the run stays: above the floor while a slider moves, 0 to cool. */
+  warm(target: number): void {
+    const store = this.passes?.store
+    if (store) store.alphaTarget = target
+  }
+
+  /**
+   * Stops the run where it stands, its places read back: a drag. The step
+   * under way is dropped, its alpha kept; the places are those of its last
+   * pass that moved them.
+   */
+  hold(): void {
+    if (this.holding) return
+    this.holding = true
+    if (this.swapped && this.passes) {
+      const points = this.passes.points
+      this.passes.guard(() => points.swapFbo())
+    }
+    this.swapped = false
+    this.queue = []
+    if (this.run) this.read(performance.now())
+  }
+
+  release(): void {
+    this.holding = false
+  }
+
+  /** Held by `hold`: no steps run until `release`. */
+  get held(): boolean {
+    return this.holding
+  }
+
+  /** A node set down by hand during a run: its place in the run, held there. */
+  place(sceneIndex: number, x: number, y: number): void {
+    const run = this.run
+    const sim = this.sim
+    if (!run || !sim || !this.passes) return
+    const k = run.nodes.indexOf(sceneIndex)
+    if (k === -1) return
+    const { scale, side, cx, cy } = this.map
+    sim.setPointPosition(k, (x - cx) * scale + side / 2, (y - cy) * scale + side / 2)
+    sim.setPinnedPoint(k, true)
+    run.pinned[k] = 1
+  }
+
+  /** Ends the run where it stands, its places read back first. */
+  stop(): void {
+    if (!this.run) return
+    this.holding = true
+    this.finish()
+  }
+
+  /** This frame's jobs. True while the run wants frames. */
+  frame(now: number): boolean {
+    const run = this.run
+    if (!run) return false
+    this.paced(now)
+    const sim = this.sim
+    if (sim === null || this.ending) return true
+    if (this.holding) return false
+    const gl = this.gl
+    if (this.fences.length >= FRAMES_QUEUED) {
+      const oldest = this.fences[0]!
+      if (gl.getSyncParameter(oldest, gl.SYNC_STATUS) !== gl.SIGNALED) {
+        this.waited++
+        return true
+      }
+      gl.deleteSync(oldest)
+      this.fences.shift()
+    }
+    const p = this.passes
+    if (p === null) {
+      // cosmos.gl's own step, whole, where its passes moved.
+      sim.step()
+      this.steps++
+      this.toDrawing()
+      if (!sim.isSimulationRunning) this.finish()
+    } else {
+      if (this.queue.length === 0) {
+        this.bands = bandsFor(guessMs('band', run.nodes.length), this.budgetMs, p.store.pointsTextureSize)
+        this.queue = stepJobs(p, gl, this.bands, () => this.afterStep())
+      }
+      const n = takeJobs(this.queue, kind => this.estimate(kind), this.budgetMs)
+      this.ran++
+      let moved = false
+      for (const job of this.queue.splice(0, n)) {
+        job.run()
+        if (job.swaps) this.swapped = true
+        if (job.moves) {
+          this.swapped = false
+          moved = true
+        }
+      }
+      if (moved) this.toDrawing()
+    }
+    const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+    if (fence !== null) this.fences.push(fence)
+    if (this.run !== null && !this.ending && now - this.lastRead >= READ_EVERY_MS) this.read(now)
+    return true
+  }
+
+  /** The places as they stand on the GPU, to the drawing. */
+  private toDrawing(): void {
+    if (!this.copies || !this.sim) return
+    const texture = this.sim.getPointPositionTexture()
+    const handle = (texture?.texture as unknown as { handle?: WebGLTexture } | undefined)?.handle
+    if (texture && handle && this.layer.placesFromLayout(handle, texture.textureSize, this.map)) return
+    this.copies = false
+  }
+
+  /** The GPU's places as the drawing reads them, made again: a lost context came back. */
+  restored(): void {
+    this.sim = null
+    this.passes = null
+    this.making = null
+    this.side = 0
+    this.fences = []
+    this.run = null
+    this.queue = []
+  }
+
+  dispose(): void {
+    this.disposed = true
+    this.run = null
+    this.queue = []
+    const gl = this.gl
+    if (!gl.isContextLost()) {
+      for (const fence of this.fences) gl.deleteSync(fence)
+      try {
+        this.sim?.destroy()
+      } catch {
+        // The context went with it.
+      }
+    }
+    this.fences = []
+    this.sim = null
+  }
+
+  private maxSide(): number {
+    return layoutSideMost(this.gl)
+  }
+
+  /** The simulation for a space of `side`, made once and again when the side changes. */
+  private simulation(side: number): Promise<GraphSimulation | null> {
+    if (this.sim !== null && this.side === side) return Promise.resolve(this.sim)
+    if (this.making !== null && this.side === side) return this.making
+    this.side = side
+    const old = this.sim
+    this.sim = null
+    this.passes = null
+    try {
+      old?.destroy()
+    } catch {
+      // Gone with a lost context.
+    }
+    const making = (async () => {
+      const [{ GraphSimulation }, { webgl2Adapter }] = await Promise.all([import('@cosmos.gl/graph'), import('@luma.gl/webgl')])
+      const device = webgl2Adapter.attach(this.gl)
+      const sim = new GraphSimulation({ spaceSize: side, enableSimulation: true, rescalePositions: false, randomSeed: 1 }, device)
+      await sim.ready
+      return sim
+    })().then(
+      sim => {
+        if (this.disposed || this.making !== making) {
+          try {
+            sim.destroy()
+          } catch {
+            // Nothing to let go.
+          }
+          return null
+        }
+        this.sim = sim
+        this.making = null
+        return sim
+      },
+      (error: unknown) => {
+        console.error('graph layout: cosmos.gl did not start', error)
+        if (this.making === making) this.making = null
+        return null
+      },
+    )
+    this.making = making
+    return making
+  }
+
+  private config(f: LayoutForces) {
+    const s = this.map.scale
+    return {
+      simulationLinkDistance: f.linkDistance * s,
+      simulationLinkSpring: f.linkSpring,
+      simulationRepulsion: f.repulsion,
+      simulationGravity: f.gravity,
+      simulationCenter: f.centre,
+      simulationFriction: f.friction,
+      simulationDecay: f.decay,
+      simulationCollision: f.collision,
+      simulationCollisionPadding: f.padding * s,
+    }
+  }
+
+  /** The run's data into the simulation, warmed to the run's alpha. */
+  private load(sim: GraphSimulation, run: LayoutRun): void {
+    const { scale, side, cx, cy } = this.map
+    const n = run.nodes.length
+    const positions = new Float32Array(2 * n)
+    const sizes = new Float32Array(n)
+    for (let k = 0; k < n; k++) {
+      const i = run.nodes[k]!
+      positions[2 * k] = (this.scene.x[i]! - cx) * scale + side / 2
+      positions[2 * k + 1] = (this.scene.y[i]! - cy) * scale + side / 2
+      sizes[k] = 2 * run.radii[k]! * scale
+    }
+    const pinned: number[] = []
+    for (let k = 0; k < n; k++) if (run.pinned[k] !== 0) pinned.push(k)
+    sim.setConfig(this.config(run.forces))
+    sim.setPointPositions(positions, true)
+    sim.setPointSizes(sizes)
+    sim.setLinks(run.links)
+    sim.setPinnedPoints(pinned)
+    sim.applyData(run.alpha)
+    sim.start(run.alpha)
+    this.passes = passesOf(sim)
+    if (this.passes === null) console.error('graph layout: cosmos.gl moved its passes; whole steps run')
+    this.readOut = new Float32Array(2 * n)
+    this.lastRead = 0
+  }
+
+  /** A step's last job: the alpha decayed, and the end below its floor. */
+  private afterStep(): void {
+    const p = this.passes
+    const run = this.run
+    if (!p || !run) return
+    const store = p.store
+    store.alpha += store.addAlpha(run.forces.decay)
+    store.simulationProgress = this.progress
+    this.steps++
+    if (store.alpha < ALPHA_MIN && store.alphaTarget < ALPHA_MIN) this.finish()
+  }
+
+  /** The run's last places read back into the scene, then its end. */
+  private finish(): void {
+    this.ending = true
+    const version = this.version
+    const land = () => {
+      if (version !== this.version || this.disposed) return
+      this.run = null
+      this.queue = []
+      this.ending = false
+      this.onEnd?.()
+    }
+    if (this.reading) {
+      const wait = () => (this.reading ? setTimeout(wait, 4) : void this.readNow().then(land))
+      wait()
+    } else {
+      void this.readNow().then(land)
+    }
+  }
+
+  private read(now: number): void {
+    if (this.reading) return
+    this.lastRead = now
+    void this.readNow()
+  }
+
+  /** The GPU's places into the scene, for the run's nodes. */
+  private async readNow(): Promise<void> {
+    const sim = this.sim
+    const run = this.run
+    if (!sim || !run || !this.readOut) return
+    this.reading = true
+    const version = this.version
+    const { scale, side, cx, cy } = this.map
+    try {
+      const out = await sim.getPointPositionsAsync(this.readOut)
+      if (version !== this.version || this.disposed || out.length < 2 * run.nodes.length) return
+      const inv = 1 / scale
+      for (let k = 0; k < run.nodes.length; k++) {
+        const i = run.nodes[k]!
+        this.scene.x[i] = (out[2 * k]! - side / 2) * inv + cx
+        this.scene.y[i] = (out[2 * k + 1]! - side / 2) * inv + cy
+      }
+      this.onPlaces?.()
+    } finally {
+      this.reading = false
+    }
+  }
+
+  private estimate(kind: JobKind): number {
+    const ms = guessMs(kind, this.run?.nodes.length ?? 0)
+    return kind === 'band' ? ms / this.bands : ms
+  }
+
+  /**
+   * The frames' interval: the gap a quarter of the last few seconds' frames
+   * come within. Their shortest is a frame that caught up after a late one,
+   * a few ms after it.
+   */
+  private interval(): number {
+    if (this.gaps.length < 8) return 1000 / 60
+    const sorted = [...this.gaps].sort((a, b) => a - b)
+    return Math.max(4, sorted[Math.floor(sorted.length / 4)]!)
+  }
+
+  /** The budget moved by the gap since the last frame. */
+  private paced(now: number): void {
+    const gap = now - this.lastFrame
+    this.lastFrame = now
+    if (!(gap > 0) || gap > 100) return
+    this.budgetMs = nextBudget(this.budgetMs, gap, this.interval())
+    this.gaps.push(gap)
+    if (this.gaps.length > 180) this.gaps.shift()
+  }
+
+}

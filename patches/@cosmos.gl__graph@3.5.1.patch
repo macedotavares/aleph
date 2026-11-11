@@ -1,0 +1,37 @@
+diff --git a/dist/index.js b/dist/index.js
+index b749ea2bda480ff21d1d0ac91995ecf6f416dcbd..2412cec04f9677ccb0179e45c40200f3e4190541 100644
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -4544,10 +4544,11 @@ class vi extends W {
+     this.forceAllPairsCommand.draw(s), s.end();
+   }
+   /** Aggregates points into every grid level texture. */
+-  drawLevels() {
++  // Aleph (EA14d): a range of the levels, so a step can run across frames.
++  drawLevels(from = 0, to = this.levels) {
+     const { device: e, store: t, data: i, points: n } = this;
+     if (n && !(!this.calculateLevelsCommand || !this.calculateLevelsUniformStore) && !(!n.previousPositionTexture || n.previousPositionTexture.destroyed) && !(!n.exitTexture || n.exitTexture.destroyed) && i.pointsNumber && this.pointIndices)
+-      for (let s = 0; s < this.levels; s += 1) {
++      for (let s = from; s < Math.min(to, this.levels); s += 1) {
+         const o = this.levelTargets.get(s);
+         if (!o || o.fbo.destroyed || o.texture.destroyed) continue;
+         this.calculateLevelsUniformStore.setUniforms({
+@@ -4577,13 +4578,15 @@ class vi extends W {
+    * the two peel targets (reading the previous pass's output), then its result
+    * is copied into its layer of the slot array texture.
+    */
+-  drawNearFieldSlots() {
++  // Aleph (EA14d): a range of the passes and the tick's seed, so a step can
++  // run across frames; the seed is drawn here only when none is given.
++  drawNearFieldSlots(from = 0, to = this.nearFieldSlots, seed) {
+     const { device: e, store: t, data: i, points: n } = this;
+     if (!n || !this.buildNearFieldSlotsCommand || !this.buildNearFieldSlotsUniformStore || !n.previousPositionTexture || n.previousPositionTexture.destroyed || !n.exitTexture || n.exitTexture.destroyed || !i.pointsNumber || !this.pointIndices || !this.slotsArrayTexture || this.slotsArrayTexture.destroyed) return;
+     const s = this.levelTargets.get(this.levels - 1);
+     if (!s || s.texture.destroyed) return;
+-    const o = t.getRandomFloat(0, 1);
+-    for (let r = 0; r < this.nearFieldSlots; r += 1) {
++    const o = seed ?? t.getRandomFloat(0, 1);
++    for (let r = from; r < Math.min(to, this.nearFieldSlots); r += 1) {
+       const l = this.peelTargets[r % q], d = this.peelTargets[(r + 1) % q];
+       if (!l || l.fbo.destroyed || !d || d.texture.destroyed) continue;
+       this.buildNearFieldSlotsUniformStore.setUniforms({

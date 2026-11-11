@@ -478,6 +478,29 @@ void main() {
   o = texture(uPicture, uv) * uAlpha;
 }`
 
+// The places from the layout on the GPU (EA14d, lib/graph-layout.ts): each
+// texel of the places, a node by its index, read from cosmos.gl's square
+// texture at the node's index in the run, mapped from the run's space to the
+// world. A node outside the run keeps its place.
+const LAYOUT_COPY_FS = `#version 300 es
+precision highp float;
+precision highp int;
+uniform highp sampler2D uFrom;
+uniform highp isampler2D uRunIndex;
+uniform int uSide;
+uniform int uCount;
+uniform vec3 uMap;
+out vec4 o;
+void main() {
+  ivec2 at = ivec2(gl_FragCoord.xy);
+  // 2048: TEX_WIDTH, the places' width.
+  if (at.y * 2048 + at.x >= uCount) discard;
+  int j = texelFetch(uRunIndex, at, 0).r;
+  if (j < 0) discard;
+  vec4 p = texelFetch(uFrom, ivec2(j % uSide, j / uSide), 0);
+  o = vec4(p.x * uMap.x + uMap.y, p.y * uMap.x + uMap.z, 0.0, 1.0);
+}`
+
 type Program = { program: WebGLProgram; uniforms: Map<string, WebGLUniformLocation | null> }
 
 function compile(gl: WebGL2RenderingContext, vs: string, fs: string): Program {
@@ -585,6 +608,11 @@ export class GraphLayer {
   private pointVao!: WebGLVertexArrayObject
   private emptyVao!: WebGLVertexArrayObject
   private places!: WebGLTexture
+  // The layout's copy into the places (EA14d): its program, the places as a
+  // target, and each node's index in the run. Null where the places can't
+  // be drawn into (no float targets): the layout's places come by the CPU.
+  private layoutCopy: { program: Program; frame: WebGLFramebuffer; runIndex: WebGLTexture } | null = null
+  private runIndexData: Int32Array | null = null
   private cover!: WebGLTexture
   private coverFrame!: WebGLFramebuffer
   private coverW = 0
@@ -721,6 +749,12 @@ export class GraphLayer {
     gl.bindTexture(gl.TEXTURE_2D, this.places)
     gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RG32F, TEX_WIDTH, this.rows)
     this.filter(gl.NEAREST)
+    // Made again for a layout under way: the context was lost.
+    this.layoutCopy = null
+    if (this.runIndexData !== null) {
+      this.makeLayoutCopy()
+      this.writeRunIndex()
+    }
 
     this.cover = gl.createTexture()!
     this.coverFrame = gl.createFramebuffer()!
@@ -779,6 +813,92 @@ export class GraphLayer {
   /** The places moved: a tick. */
   placesChanged(): void {
     this.placesDue = true
+  }
+
+  /**
+   * The nodes a layout on the GPU moves (EA14d, lib/graph-layout.ts): each
+   * node's index in the run, -1 for one it holds out. False where the places
+   * can't be drawn into, and the layout's places come by the CPU.
+   */
+  layoutNodes(runIndex: Int32Array): boolean {
+    this.runIndexData = runIndex
+    if (this.lost || this.gl.isContextLost()) return false
+    if (this.layoutCopy === null) this.makeLayoutCopy()
+    if (this.layoutCopy === null) return false
+    this.writeRunIndex()
+    return true
+  }
+
+  private writeRunIndex(): void {
+    const { gl, layoutCopy, runIndexData } = this
+    if (layoutCopy === null || runIndexData === null) return
+    const data = new Int32Array(TEX_WIDTH * this.rows).fill(-1)
+    data.set(runIndexData.subarray(0, Math.min(runIndexData.length, this.scene.count)))
+    gl.bindTexture(gl.TEXTURE_2D, layoutCopy.runIndex)
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, TEX_WIDTH, this.rows, gl.RED_INTEGER, gl.INT, data)
+  }
+
+  /**
+   * The places as the layout left them on the GPU: cosmos.gl's texture of
+   * `side` texels square, its space mapped to the world by `map`.
+   */
+  placesFromLayout(from: WebGLTexture, side: number, map: { scale: number; cx: number; cy: number; side: number }): boolean {
+    const copy = this.layoutCopy
+    const gl = this.gl
+    if (copy === null || this.lost || gl.isContextLost()) return false
+    const p = copy.program
+    gl.bindFramebuffer(gl.FRAMEBUFFER, copy.frame)
+    gl.viewport(0, 0, TEX_WIDTH, this.rows)
+    gl.disable(gl.BLEND)
+    gl.disable(gl.SCISSOR_TEST)
+    gl.useProgram(p.program)
+    gl.activeTexture(gl.TEXTURE0)
+    gl.bindTexture(gl.TEXTURE_2D, from)
+    gl.uniform1i(uniform(gl, p, 'uFrom'), 0)
+    gl.activeTexture(gl.TEXTURE1)
+    gl.bindTexture(gl.TEXTURE_2D, copy.runIndex)
+    gl.uniform1i(uniform(gl, p, 'uRunIndex'), 1)
+    gl.activeTexture(gl.TEXTURE0)
+    gl.uniform1i(uniform(gl, p, 'uSide'), side)
+    gl.uniform1i(uniform(gl, p, 'uCount'), this.scene.count)
+    // world = (space - side / 2) / scale + c
+    const inv = 1 / map.scale
+    gl.uniform3f(uniform(gl, p, 'uMap'), inv, map.cx - (map.side / 2) * inv, map.cy - (map.side / 2) * inv)
+    gl.bindVertexArray(this.emptyVao)
+    gl.drawArrays(gl.TRIANGLES, 0, 3)
+    gl.bindVertexArray(null)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+    this.placesVersion++
+    return true
+  }
+
+  private makeLayoutCopy(): void {
+    const gl = this.gl
+    if (!gl.getExtension('EXT_color_buffer_float')) return
+    const frame = gl.createFramebuffer()!
+    gl.bindFramebuffer(gl.FRAMEBUFFER, frame)
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.places, 0)
+    const complete = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+    if (!complete) {
+      gl.deleteFramebuffer(frame)
+      return
+    }
+    const runIndex = gl.createTexture()!
+    gl.bindTexture(gl.TEXTURE_2D, runIndex)
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.R32I, TEX_WIDTH, this.rows)
+    this.filter(gl.NEAREST)
+    this.layoutCopy = { program: compile(gl, SCREEN_VS, LAYOUT_COPY_FS), frame, runIndex }
+  }
+
+  private dropLayoutCopy(): void {
+    const copy = this.layoutCopy
+    if (copy === null) return
+    this.layoutCopy = null
+    const gl = this.gl
+    gl.deleteFramebuffer(copy.frame)
+    gl.deleteTexture(copy.runIndex)
+    gl.deleteProgram(copy.program.program)
   }
 
   /** The colours changed: a build, a theme, a tag's colour. */
@@ -1496,6 +1616,7 @@ export class GraphLayer {
     if (gl.isContextLost()) return
     this.dropPictures()
     this.dropMeasure()
+    this.dropLayoutCopy()
     for (const { query } of this.timings) gl.deleteQuery(query)
     this.timings = []
     for (const b of [this.corners, this.edgeData, this.edgeSkipBuffer, this.listBuffer]) gl.deleteBuffer(b)
