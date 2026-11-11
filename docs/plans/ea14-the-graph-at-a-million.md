@@ -779,6 +779,19 @@ on an update of it or an install without the patch.
 - **Two frames of jobs queued.** With one, at a million every other frame
   waited for the last one's jobs, which the GPU ends during the next frame.
 
+**Part 1b, built 2026-11-11** (`lib/graph-settle.ts`, on a thread of its
+own by `graph-settle.worker.ts`). A neighbourhood's settle: today's
+d3-force, a tick a frame, on the nodes a gesture frees, with the nodes
+within the repulsion's reach of them and their neighbours held where they
+stand. d3's link force shares a link's pull between its ends by their
+links; a held node at the edge has links the settle leaves out, so the
+settle's link force reads the whole graph's. `graph-settle.test.ts`: with
+the repulsion read exactly, it lands where today's settle of the whole
+graph lands, 0.000 apart, holding 315 and 354 of 400 nodes. With d3's
+approximation (a far group pushes as one, `theta` 0.9) the two land up to
+about 30 units apart at 600 nodes, a link being 70: today's own settle
+lands 16 to 17 units from the exact one.
+
 **Left for later parts:** at a million, the start holds the window's thread
 for 2.3 s, cosmos.gl sorting a million nodes' links as the run's data
 loads (part 4, the first layout); and 4 frames in about 450 still take 50
