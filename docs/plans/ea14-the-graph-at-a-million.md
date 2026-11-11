@@ -741,7 +741,8 @@ Parts in order, each its own commits, each checked before the next.
    range at a time, across passes, so Show tags at a million keeps the
    frames (a tag's 112,728 links, 1.1 s in one pass).
 3. **The window keyed by slot** (EA14c's part 5): the open reads the
-   chunks alone; ids and labels read by slot as they're needed.
+   chunks alone; ids and labels read by slot as they're needed. Built
+   2026-11-11 (below).
 4. **The first layout in levels**, with the badge's progress.
 5. **The places in 64 files**, written where they changed, measured with
    the document's log at a million.
@@ -944,6 +945,83 @@ measured in the world with the nodes' own radii.
 for 2.3 s, cosmos.gl sorting a million nodes' links as the run's data
 loads (part 4, the first layout); 4 frames in about 450 still take 50 to 67
 ms at a million, and one in twenty at 340,000 with the tag edges (part 6).
+
+**Part 3, built 2026-11-11** (`lib/held-graph.ts`'s `GraphShape`,
+`lib/graph-names.ts`, `labelNeeds` in `lib/graph-labels.ts`,
+`saveGraphPlaces` and `graphSlots` in `services/graph-kept.ts`). Begun at
+your "next" of the same day.
+
+- **The open reads the chunks alone.** The window's copy makes a shape by
+  slot: each node's kind, tag, degree and saved place, each edge's ends, each
+  node's neighbours, in typed arrays. The view builds its scene from it, a
+  node its index; no node object, id or label is made at the open. A label
+  changed by a write no longer builds the scene again: its name is read
+  again, and the labels are placed again.
+- **Ids and labels by slot, as they're needed** (`GraphNames`): the node
+  under the pointer (its tooltip, while the hover waits), the one clicked or
+  previewed with Alt, "Show in graph"'s node and the labels around it, and
+  the labels a placement can show. What a tick asks goes as one read, in
+  calls of 5,000; a change set that names a label, or gives a slot to
+  another node, forgets it, and a read already out for it reads again. The
+  store keeps the last 50,000 read or used, and never lets go of a read it
+  just made.
+- **Labels read for what can show** (`labelNeeds`). A label not read yet
+  stands at its widest, 150 px on two lines, so no label shows where an
+  unread one could stand. A placement names the labels to read: every label
+  that can have room by twice the camera's zoom, judged at its narrowest,
+  and every unread label before it whose widest could reach it there. Read,
+  every label that can show lands where a placement with every label read
+  puts it (`graph-labels.test.ts`, over random layouts; the test fails with
+  the neighbours left out). A region of 4,000 sites or fewer reads all of
+  its own. A zoom in past three quarters of what the reads covered asks
+  again.
+- **Places saved by slot** (`save_graph_places`). The window names the
+  change set its copy held; the main process saves each place under the id
+  its slot holds now, and refuses a slot whose node changed after that
+  change set, or not yet sent, or a copy older than the graph built again or
+  than the windows' last read of everything (each change set's drain
+  records the slots it carried, in memory; `everythingSeq`). By id, a stale
+  place went to a node no longer drawn; by slot, it would have gone to the
+  node that took the slot. `graph-kept.test.ts` holds it.
+- **"Show in graph" by slot** (`graph_slots`), and "Find a node"'s answer
+  read by its slots. A node with no place starts by its slot's hash: a first
+  layout from nothing lands otherwise than it did, as random as before.
+- **The probe's snapshot** reads every node's id and label for itself:
+  `__graph()` answers a promise, and `__graphNow()` answers at once with
+  what the last read found. The placement never sees those reads.
+
+**Measured** on showoff grown to 100,335 blocks (33,043 nodes, 82,623
+edges), opened on its kept index, from the click on the Graph to its first
+frame with nodes, two launches each, against a build of the commit before
+(`p3probe` in the session's scratchpad):
+
+| | Before | Part 3 |
+|---|---|---|
+| The first frame with nodes | 954, 375 ms | 169, 139, 125 ms |
+| Names read at the open | 33,043, 197 to 208 ms of the main process | none |
+| The window's heap after the open | 45 MB | 21 MB |
+
+The long tasks over the open swing between launches in both builds, since
+the first layout starts inside them (its seeds are the copies' new nodes).
+
+- **Zoomed in at the middle** the labels read as they're needed: none below
+  the floor; 34 labels at 1×, 150 at 2.4× and 152 at 4×, with 14,961 names
+  read in all, 45% of the nodes. **Found, for you to weigh:** at this
+  density nearly every node near the screen has room for a label of no
+  width, so the rule asks for nearly every one, and a placement reads about
+  a hundred names a label it shows. It stays bounded by what fits on
+  screen: a graph denser on screen leaves the narrowest label no room. A
+  rule in rounds would read far fewer: the most important labels first, then
+  only those that still have room beside them, each round a round trip
+  (two to five frames more before the last labels land).
+- **Found on the way:** a drag's undo step reads every saved place
+  (`get_graph_positions`), 33,043 at 100,000 blocks and a million at a
+  million, at each drag and each Reset layout. Filed in the backlog
+  (Performance).
+- The Graph's specs pass, 34 with the tag colours' and the Date values',
+  which read the scene; under two workers the frames spec once missed its
+  hover budget by 0.1 ms (18.5 against 18.4, at rest 17.4), and passes three
+  of three alone.
 
 ## Risks
 

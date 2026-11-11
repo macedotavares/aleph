@@ -264,7 +264,12 @@ The write path is (`docs/plans/org-sync-refactor.md`):
   reads those blocks' edges again, by the rule `projectGraph` applies whole,
   before every read of the graph and every change set, which carries what it
   changed by slot (`ChangeSet.graph`); a window's copy
-  (`src/lib/held-graph.ts`) opens from the kept chunks and takes them. A new
+  (`src/lib/held-graph.ts`) opens from the kept chunks and takes them. The
+  window holds the graph by slot, reading ids and labels by slot as it needs
+  them (`src/lib/graph-names.ts`, EA14d part 3), and saves the places it
+  finds by slot (`saveGraphPlaces`), naming the change set its copy held,
+  so a slot another node took since keeps none: a new write by slot names
+  it too. A new
   kind of edge, or a write that changes what one reads, joins both rules and
   the triggers, and `graph-kept.test.ts`, which holds the kept graph to a
   whole projection, and a window's copy to it, after each write of a walk.
