@@ -3522,7 +3522,8 @@ labels make their own room by zoom (§12.6). Two engines run them (since
 2026-11-11, EA14d, `docs/plans/ea14-the-graph-at-a-million.md`): what moves
 the whole graph (a first layout, a flipped switch, a force slider) runs on
 the GPU with cosmos.gl (pinned at 3.5.1 and patched), each step cut into
-jobs a frame's budget holds, so the Graph keeps 60 frames a second at every
+jobs a frame's budget holds, a busy node's links (a tag's, with "Show tags"
+on) walked a range a job, so the Graph keeps 60 frames a second at every
 size while it lays out; a neighbourhood's settle (a drag's release, a few
 new nodes beside placed ones) runs d3-force on a thread of its own, the
 nodes around it held. On first open, nodes are placed from a hash of their

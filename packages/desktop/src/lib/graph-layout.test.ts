@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { bandsFor, guessMs, layoutMap, nextBudget, stepJobs, takeJobs, type Job, type JobKind, type Passes } from './graph-layout'
+import { bandsFor, guessMs, layoutMap, linksPerPassFor, LINK_MS, nextBudget, stepJobs, takeJobs, type Job, type JobKind, type Passes } from './graph-layout'
 
 describe('layoutMap', () => {
   it('gives a small graph room at a scale of 1', () => {
@@ -40,6 +40,16 @@ describe('bandsFor', () => {
   })
 })
 
+describe('linksPerPassFor', () => {
+  it('walks as many links a pass as the budget holds after the pass itself', () => {
+    expect(linksPerPassFor(6, 2)).toBe(Math.floor(4 / LINK_MS))
+  })
+
+  it('walks a thousand at least, however tight the budget', () => {
+    expect(linksPerPassFor(1, 2)).toBe(1024)
+  })
+})
+
 describe('nextBudget', () => {
   it('grows while frames come on time', () => {
     expect(nextBudget(6, 16.7, 16.7)).toBe(6.25)
@@ -62,7 +72,7 @@ describe('nextBudget', () => {
 describe('takeJobs', () => {
   const jobs = (kinds: JobKind[]): Job[] => kinds.map(kind => ({ kind, run: () => {}, moves: true }))
   const ms: Partial<Record<JobKind, number>> = { level: 4, band: 3, update: 0.5, linkIn: 2, linkOut: 2, alpha: 0 }
-  const estimate = (k: JobKind) => ms[k] ?? 1
+  const estimate = (j: Job) => ms[j.kind] ?? 1
 
   it('takes jobs while the budget holds them', () => {
     expect(takeJobs(jobs(['level', 'band', 'band', 'update']), estimate, 6)).toBe(1)
@@ -84,9 +94,20 @@ describe('takeJobs', () => {
 })
 
 describe('stepJobs', () => {
-  function fakePasses(over: Partial<Passes['config']> = {}, allPairs = false, side = 10): { passes: Passes; calls: string[] } {
+  function fakePasses(over: Partial<Passes['config']> = {}, allPairs = false, side = 10, degrees = { linkIn: 3, linkOut: 3 }): { passes: Passes; calls: string[] } {
     const calls: string[] = []
     const force = (name: string) => ({ run: () => calls.push(name) })
+    const links = (name: 'linkIn' | 'linkOut') => ({
+      linksPerPass: Infinity,
+      maxPointDegree: degrees[name],
+      get passes() {
+        return Math.max(1, Math.ceil(this.maxPointDegree / this.linksPerPass))
+      },
+      run: () => calls.push(name),
+      runPass(r: number) {
+        calls.push(this.passes === 1 ? name : `${name} ${r}`)
+      },
+    })
     const passes: Passes = {
       store: { alpha: 1, alphaTarget: 0, simulationProgress: 0, isSimulationRunning: true, pointsTextureSize: side, linksTextureSize: 4, addAlpha: () => -0.1, getRandomFloat: () => { calls.push('seed'); return 0.5 } },
       config: { simulationGravity: 0.25, simulationCenter: 0, simulationCollision: 0, simulationDecay: 300, ...over },
@@ -102,8 +123,8 @@ describe('stepJobs', () => {
       },
       gravity: force('gravity'),
       centre: force('centre'),
-      linkIn: force('linkIn'),
-      linkOut: force('linkOut'),
+      linkIn: links('linkIn'),
+      linkOut: links('linkOut'),
       collision: { ...force('collision'), create: () => calls.push('create'), initPrograms: () => {} },
       guard: work => work(),
       ensureCollision: () => {},
@@ -121,7 +142,7 @@ describe('stepJobs', () => {
   it('runs the passes in cosmos.gl\'s order, each force moving the places', () => {
     const { passes, calls } = fakePasses()
     let ended = false
-    const list = stepJobs(passes, gl, 1, () => { ended = true })
+    const list = stepJobs(passes, gl, 1, 4096, () => { ended = true })
     expect(list.map(j => j.kind)).toEqual(['gravity', 'level', 'level', 'slot', 'slot', 'band', 'update', 'linkIn', 'linkOut', 'alpha'])
     for (const job of list) job.run()
     expect(calls).toEqual([
@@ -135,7 +156,7 @@ describe('stepJobs', () => {
   it('draws the repulsion\'s last pass in bands that cover every row once', () => {
     scissors.length = 0
     const { passes } = fakePasses({}, false, 10)
-    const list = stepJobs(passes, gl, 3, () => {})
+    const list = stepJobs(passes, gl, 3, 4096, () => {})
     for (const job of list) job.run()
     expect(list.filter(j => j.kind === 'band')).toHaveLength(3)
     expect(scissors).toEqual([[0, 4], [4, 4], [8, 2]])
@@ -143,15 +164,32 @@ describe('stepJobs', () => {
 
   it('marks the jobs that leave the places moved', () => {
     const { passes } = fakePasses({ simulationCollision: 1 })
-    const list = stepJobs(passes, gl, 2, () => {})
+    const list = stepJobs(passes, gl, 2, 4096, () => {})
     expect(list.filter(j => !j.moves).map(j => j.kind)).toEqual(['level', 'level', 'slot', 'slot', 'band', 'band', 'alpha'])
     expect(list.filter(j => j.swaps).map(j => j.kind)).toEqual(['level'])
     expect(list.map(j => j.kind)).toContain('collision')
   })
 
+  it('walks a busy node\'s links a range a job, the places moved once at the end', () => {
+    const { passes, calls } = fakePasses({ simulationGravity: 0 }, true, 10, { linkIn: 3, linkOut: 2500 })
+    const list = stepJobs(passes, gl, 1, 1000, () => {})
+    for (const job of list) job.run()
+    expect(calls).toEqual([
+      'swap', 'pairs', 'update',
+      'swap', 'linkIn', 'update',
+      'swap', 'linkOut 0', 'linkOut 1', 'linkOut 2', 'update',
+    ])
+    const ranges = list.filter(j => j.kind === 'linkOut' || j.kind === 'linkRange')
+    expect(ranges.map(j => j.kind)).toEqual(['linkOut', 'linkRange', 'linkRange'])
+    expect(ranges.map(j => j.links)).toEqual([1000, 1000, 500])
+    // The first swaps the places, the last moves them: a hold between swaps them back.
+    expect(ranges.map(j => [j.swaps, j.moves])).toEqual([[true, false], [false, false], [false, true]])
+    expect(list.find(j => j.kind === 'linkIn')?.links).toBe(3)
+  })
+
   it('runs a small graph\'s repulsion whole', () => {
     const { passes, calls } = fakePasses({ simulationGravity: 0 }, true)
-    const list = stepJobs(passes, gl, 4, () => {})
+    const list = stepJobs(passes, gl, 4, 4096, () => {})
     for (const job of list) job.run()
     expect(list.map(j => j.kind)).toEqual(['pairs', 'linkIn', 'linkOut', 'alpha'])
     expect(calls.slice(0, 3)).toEqual(['swap', 'pairs', 'update'])
@@ -182,6 +220,7 @@ describe('cosmos.gl\'s inner parts', () => {
 
   it.each([
     'drawLevels(from = 0, to = this.levels)', 'drawNearFieldSlots(from = 0, to = this.nearFieldSlots, seed)',
+    'runPass(r)', 'get passes()', 'rangeTarget()',
     'drawForces()', 'drawAllPairsForce()', 'get usesAllPairs()',
     'swapFbo()', 'updatePosition()', 'withExternalDeviceState(e)', 'addAlpha(e)', 'getPointPositionTexture()',
   ])('has %s', name => {
@@ -204,5 +243,11 @@ describe('cosmos.gl\'s inner parts', () => {
 
   it('draws the near field\'s seed only when none is given', () => {
     expect(source).toContain('const o = seed ?? t.getRandomFloat(0, 1);')
+  })
+
+  it('ends each node\'s walk of its links at its own, from the range\'s start', () => {
+    expect(source).toContain('for (float i = rangeFrom; i < rangeTo; i += 1.0) {\n      if (i >= linkAmount) break;')
+    expect(source).toContain('d = r === 0 ? 0 : r * this.linksPerPass')
+    expect(source).toContain('vec4 velocity = rangeFrom > 0.0 ? texelFetch(velocityFromTexture, pointTexel, 0) : vec4(0.0);')
   })
 })

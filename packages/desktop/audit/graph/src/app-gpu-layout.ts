@@ -6,6 +6,7 @@
 // 2. The frames while it runs from the seed with the camera moving, 16.7 ms
 //    at 60 a second, and the steps it takes.
 import { GraphSimulation, webgl2Adapter } from '../../desktop-cosmos.js'
+import { GraphSimulation as OwnSimulation } from '@cosmos.gl/graph'
 import { GraphLayer } from '../../../src/lib/graph-gl.js'
 import { GpuLayout, layoutMap, layoutSideMost, type LayoutForces, type LayoutRun } from '../../../src/lib/graph-layout.js'
 import { paintOverlay } from '../../../src/lib/graph-canvas.js'
@@ -88,18 +89,55 @@ export async function appGpuLayout(g: Graph, size: string): Promise<void> {
     reference.start(1)
     for (let k = 0; k < check; k++) reference.step()
     const want = reference.getPointPositionsArray()
+    // `--against=cosmos`: cosmos.gl as published (audit/graph's own copy, no
+    // patch) from the same start, on a context of its own: the patch's link
+    // pass against cosmos.gl's.
+    if (q.get('against') === 'cosmos') {
+      const original = new OwnSimulation({
+        spaceSize: map.side, enableSimulation: true, rescalePositions: false, randomSeed: 1,
+        simulationLinkDistance: forces.linkDistance * map.scale, simulationLinkSpring: forces.linkSpring,
+        simulationRepulsion: forces.repulsion, simulationGravity: forces.gravity, simulationCenter: forces.centre,
+        simulationFriction: forces.friction, simulationDecay: forces.decay, simulationCollision: forces.collision,
+        simulationCollisionPadding: forces.padding * map.scale,
+      })
+      original.setPointPositions(positions, true)
+      original.setPointSizes(sizes)
+      original.setLinks(links)
+      await original.ready
+      original.applyData(1)
+      original.start(1)
+      for (let k = 0; k < check; k++) original.step()
+      const was = original.getPointPositionsArray()
+      let most = 0, sum = 0, same = 0, moved = 0
+      for (let i = 0; i < 2 * g.n; i++) {
+        const d = Math.abs(was[i]! - want[i]!)
+        most = Math.max(most, d)
+        sum += d
+        if (was[i] === want[i]) same++
+        moved = Math.max(moved, Math.abs(was[i]! - positions[i]!))
+      }
+      out['against'] = { steps: check, mostApart: most, meanApart: sum / (2 * g.n), sameBits: same / (2 * g.n), mostMoved: moved }
+      log(`gpu-layout ${size} against cosmos.gl as published ${JSON.stringify(out['against'])}`)
+      original.destroy()
+    }
 
     layout.start(run)
     let landed = false
     layout.onPlaces = () => { if (layout.held) landed = true }
+    // A frame takes up to four steps (part 1c): the run is held at the end
+    // of its last, before a frame starts the next.
+    const inner = layout as unknown as { afterStep(): void }
+    const afterStep = inner.afterStep.bind(layout)
+    inner.afterStep = () => {
+      afterStep()
+      if (layout.steps >= check) layout.hold()
+    }
     let frames = 0
-    while (layout.steps < check && frames < 20_000) {
+    while (!landed && frames < 20_000) {
       layout.frame(performance.now())
       await frame()
       frames++
     }
-    layout.hold()
-    while (!landed) await frame()
     let most = 0
     let sum = 0
     for (let i = 0; i < g.n; i++) {
@@ -130,6 +168,11 @@ export async function appGpuLayout(g: Graph, size: string): Promise<void> {
     if (q.get('noread')) (layout as unknown as { lastRead: number }).lastRead = Infinity
     let reads = 0
     layout.onPlaces = () => { reads++ }
+    // The jobs each frame ran: a slow frame is named with the six frames of
+    // jobs before it, the GPU's queue holding two.
+    let ran: string[] = []
+    const ranByFrame: string[][] = []
+    layout.onJob = (job, ms) => { ran.push(`${job.kind}${job.links ? ` ${job.links}` : ''} ~${ms.toFixed(1)}`) }
     layout.start(runOf(g, links, forces))
     const base: GraphCamera = fit(seed)
     const path = cameraPath(base, 120, 1)
@@ -143,7 +186,9 @@ export async function appGpuLayout(g: Graph, size: string): Promise<void> {
     const end = last + seconds * 1000
     while (last < end) {
       const s = performance.now()
+      ran = []
       layout.frame(s)
+      ranByFrame.push(ran)
       const cam = path[f % path.length]!
       layer.draw(cam, view, PAINTS)
       paintOverlay(ctx, scene, cam, view, { paints: PAINTS, channels })
@@ -158,6 +203,11 @@ export async function appGpuLayout(g: Graph, size: string): Promise<void> {
       seconds, steps: layout.steps, stepsPerSecond: Math.round((10 * layout.steps) / seconds) / 10, reads,
       gaps: stats(gaps), slowFrames: gaps.map((g_, i) => [i, Math.round(g_)]).filter(([, g_]) => g_! > 34).slice(0, 12),
       cpu: stats(cpu), long: long.length, longMost: Math.max(0, ...long), progress: layout.progress, budget: layout.budget(),
+    }
+    if (q.get('jobs')) {
+      for (const [i, gap] of gaps.map((g_, i) => [i, g_] as const).filter(([i, g_]) => g_ > 34 && i > 0).slice(0, 8)) {
+        log(`jobs ${size} slow frame ${i} ${Math.round(gap)} ms after: ${JSON.stringify(ranByFrame.slice(Math.max(0, i - 6), i + 1).map((r, k) => `${Math.round(gaps[Math.max(0, i - 6) + k]!)}ms ${r.join(", ")}`))}`)
+      }
     }
     log(`gpu-layout ${size} frames ${JSON.stringify(out['frames'])}`)
     layer.draw(base, view, PAINTS)

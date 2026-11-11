@@ -7,9 +7,11 @@
 // (23 ms at 100,000, 201 ms at a million), and the GPU runs one queue, so a
 // frame waits behind a step: each step runs as a queue of jobs, cosmos.gl's
 // passes called in its own order, the repulsion's last pass (115 ms at a
-// million) drawn in bands of the nodes, and each frame takes the jobs its
-// budget holds. Fences keep the GPU's queue to two frames of them: a frame
-// whose jobs of two frames back the GPU hasn't finished runs none. (With one
+// million) drawn in bands of the nodes, a busy node's links walked a range
+// at a time (a tag's 112,728 at a million, 75 ms in one pass), and each
+// frame takes the jobs its budget holds. Fences keep the GPU's queue to two
+// frames of them: a frame whose jobs of two frames back the GPU hasn't
+// finished runs none. (With one
 // frame, at a million every other frame waited: a frame's jobs and drawing
 // end on the GPU during the next.)
 //
@@ -44,6 +46,14 @@ const FRAMES_QUEUED = 2
 const STEPS_A_FRAME_MOST = 4
 /** What a pass costs whatever its size, in ms: its draw call and luma.gl's work around it. */
 const JOB_OVERHEAD_MS = 0.1
+/**
+ * A link a node walks, in ms: one GPU thread reads them in turn, so a pass
+ * lasts as long as its busiest node's walk (a tag's 112,728 links at a
+ * million nodes, 75 ms in one pass; EA14d, part 2).
+ */
+export const LINK_MS = 0.00065
+/** The fewest links a pass walks of a node's, however tight the budget. */
+const LINKS_LEAST = 1024
 const BUDGET_MOST = 14
 /** How often the window's copy is read back while a run moves it. */
 const READ_EVERY_MS = 250
@@ -88,7 +98,7 @@ export interface LayoutRun {
 }
 
 /** A job's kind, timed as one: its cost a frame's budget counts. */
-export type JobKind = 'gravity' | 'centre' | 'pairs' | 'level' | 'slot' | 'band' | 'update' | 'linkIn' | 'linkOut' | 'collision' | 'alpha'
+export type JobKind = 'gravity' | 'centre' | 'pairs' | 'level' | 'slot' | 'band' | 'update' | 'linkIn' | 'linkOut' | 'linkRange' | 'collision' | 'alpha'
 
 export interface Job {
   kind: JobKind
@@ -97,6 +107,8 @@ export interface Job {
   moves: boolean
   /** It swaps the places' two textures and leaves them unmoved: a pass that moves them follows. */
   swaps?: boolean
+  /** The most links one node walks in it: a link pass lasts as long as that walk. */
+  links?: number
 }
 
 /** The power of two the run's space takes: room for the graph to spread twice its size, and the scale that fits it. */
@@ -130,6 +142,11 @@ export function bandsFor(forcesMs: number, bandMs: number, side: number): number
   return Math.max(1, Math.min(side, Math.ceil(forcesMs / bandMs)))
 }
 
+/** The links a link pass walks of each node's, so a pass of `passMs` and its walk fit `budgetMs`. */
+export function linksPerPassFor(budgetMs: number, passMs: number): number {
+  return Math.max(LINKS_LEAST, Math.floor((budgetMs - passMs) / LINK_MS))
+}
+
 /**
  * The frame's budget after a frame `gap` ms from the last, where frames come
  * every `interval` ms: it grows while frames come on time, and shrinks when
@@ -148,11 +165,11 @@ export function nextBudget(budget: number, gap: number, interval: number): numbe
  * their estimates. At least one when `atLeastOne` (a frame's first take:
  * the queue never stalls).
  */
-export function takeJobs(queue: readonly Job[], estimate: (kind: JobKind) => number, budgetMs: number, atLeastOne = true): number {
+export function takeJobs(queue: readonly Job[], estimate: (job: Job) => number, budgetMs: number, atLeastOne = true): number {
   let spent = 0
   let n = 0
   for (const job of queue) {
-    const ms = estimate(job.kind)
+    const ms = estimate(job)
     if ((n > 0 || !atLeastOne) && spent + ms > budgetMs) break
     spent += ms
     n++
@@ -174,6 +191,16 @@ interface Store {
 }
 interface Force {
   run(): void
+}
+/** Patched (patches/@cosmos.gl__graph@3.5.1.patch): a node's links walked a range at a time. */
+interface LinkForce extends Force {
+  /** The links a pass walks of each node's. */
+  linksPerPass: number
+  /** The most links a node has. */
+  readonly maxPointDegree: number
+  /** The passes a run takes, `linksPerPass` of each node's links a pass. */
+  readonly passes: number
+  runPass(r: number): void
 }
 interface ManyBody {
   usesAllPairs: boolean
@@ -197,8 +224,8 @@ export interface Passes {
   manyBody: ManyBody
   gravity: Force | undefined
   centre: Force | undefined
-  linkIn: Force | undefined
-  linkOut: Force | undefined
+  linkIn: LinkForce | undefined
+  linkOut: LinkForce | undefined
   collision: Collision | undefined
   /** Runs `work` under the GL state cosmos.gl's passes assume, the drawing's put back after. */
   guard(work: () => void): void
@@ -213,6 +240,8 @@ export function passesOf(sim: GraphSimulation): Passes | null {
   const store = s['store'] as Store | undefined
   const points = s['points'] as Passes['points'] | undefined
   const manyBody = s['forceManyBody'] as ManyBody | undefined
+  const linked = (o: unknown) => fn(o, 'runPass') && /^runPass\(r\)/.test(String((o as LinkForce).runPass)) &&
+    typeof (o as LinkForce).linksPerPass === 'number' && typeof (o as LinkForce).maxPointDegree === 'number'
   if (
     !store || typeof store.alpha !== 'number' || !fn(store, 'addAlpha') ||
     !points || !fn(points, 'swapFbo') || !fn(points, 'updatePosition') ||
@@ -221,6 +250,7 @@ export function passesOf(sim: GraphSimulation): Passes | null {
     typeof manyBody.levels !== 'number' || typeof manyBody.nearFieldSlots !== 'number' || !fn(store, 'getRandomFloat') ||
     // The patch's ranges, which an install without it leaves out.
     !/^drawLevels\(from = 0/.test(String(manyBody.drawLevels)) || !/^drawNearFieldSlots\(from = 0/.test(String(manyBody.drawNearFieldSlots)) ||
+    !linked(s['forceLinkIncoming']) || !linked(s['forceLinkOutgoing']) ||
     !fn(s, 'withExternalDeviceState') || typeof s['config'] !== 'object'
   ) {
     return null
@@ -234,8 +264,8 @@ export function passesOf(sim: GraphSimulation): Passes | null {
     manyBody,
     gravity: force('forceGravity'),
     centre: force('forceCenter'),
-    linkIn: force('forceLinkIncoming'),
-    linkOut: force('forceLinkOutgoing'),
+    linkIn: s['forceLinkIncoming'] as LinkForce,
+    linkOut: s['forceLinkOutgoing'] as LinkForce,
     get collision() {
       return force('forceCollision') as Collision | undefined
     },
@@ -258,9 +288,11 @@ export function passesOf(sim: GraphSimulation): Passes | null {
  * near field (the patch's ranges), the near field's seed drawn once a step
  * as cosmos.gl draws it; its last pass is drawn a band of rows of the places
  * at a time, through a scissor: its target, the velocities, is cleared
- * within it.
+ * within it. Each link force walks `linksPerPass` of a node's links a job
+ * (the patch's `runPass`), each job from the velocities the one before it
+ * left, so a node's sum keeps cosmos.gl's order.
  */
-export function stepJobs(p: Passes, gl: WebGL2RenderingContext, bands: number, onAlpha: () => void): Job[] {
+export function stepJobs(p: Passes, gl: WebGL2RenderingContext, bands: number, linksPerPass: number, onAlpha: () => void): Job[] {
   const jobs: Job[] = []
   const { points, manyBody, config } = p
   const pass = (kind: JobKind, work: () => void, moves = true, swaps = false): Job => ({ kind, run: () => p.guard(work), moves, swaps })
@@ -303,10 +335,21 @@ export function stepJobs(p: Passes, gl: WebGL2RenderingContext, bands: number, o
     jobs.push(pass('update', () => points.updatePosition()))
   }
   if (p.store.linksTextureSize && p.linkIn && p.linkOut) {
-    const a = p.linkIn
-    const b = p.linkOut
-    jobs.push(pass('linkIn', () => { points.swapFbo(); a.run(); points.updatePosition() }))
-    jobs.push(pass('linkOut', () => { points.swapFbo(); b.run(); points.updatePosition() }))
+    for (const [kind, f] of [['linkIn', p.linkIn], ['linkOut', p.linkOut]] as const) {
+      f.linksPerPass = linksPerPass
+      const n = f.passes
+      for (let r = 0; r < n; r++) {
+        const first = r === 0
+        const last = r === n - 1
+        const job = pass(first ? kind : 'linkRange', () => {
+          if (first) points.swapFbo()
+          f.runPass(r)
+          if (last) points.updatePosition()
+        }, last, first && !last)
+        job.links = Math.max(0, Math.min(linksPerPass, f.maxPointDegree - (first ? 0 : r * linksPerPass)))
+        jobs.push(job)
+      }
+    }
   }
   if (config.simulationCollision) {
     p.ensureCollision()
@@ -321,7 +364,10 @@ export function stepJobs(p: Passes, gl: WebGL2RenderingContext, bands: number, o
  * A job's GPU time at `n` nodes, in ms, from EA14d's measure at a million
  * (by the clock, a read waiting for each pass): what the jobs cost against
  * each other, which the frame's budget scales. A band's is the whole pass's,
- * which the bands share.
+ * which the bands share. A link pass's is before its walk (`Job.links`): a
+ * first range, where every node walks its own links, and a range after it,
+ * where the busy nodes alone walk and the rest copy their velocities across
+ * (EA14d, part 2, timed by a fence ten passes at a time).
  */
 export function guessMs(kind: JobKind, n: number): number {
   const m = n / 1e6
@@ -330,7 +376,8 @@ export function guessMs(kind: JobKind, n: number): number {
     case 'level':
     case 'slot': return JOB_OVERHEAD_MS + 5 * m
     case 'linkIn':
-    case 'linkOut': return JOB_OVERHEAD_MS + 9 * m
+    case 'linkOut': return JOB_OVERHEAD_MS + 6 * m
+    case 'linkRange': return JOB_OVERHEAD_MS + 2 * m
     // cosmos.gl reads every pair up to 4,096 nodes (its ALL_PAIRS_MAX_POINTS).
     case 'pairs': return JOB_OVERHEAD_MS + 3 * (n / 4096) ** 2
     case 'alpha': return 0
@@ -376,6 +423,8 @@ export class GpuLayout {
   budget(): { ms: number; bands: number; interval: number; ran: number; waited: number } {
     return { ms: Math.round(this.budgetMs * 100) / 100, bands: this.bands, interval: Math.round(this.interval() * 10) / 10, ran: this.ran, waited: this.waited }
   }
+  /** Each job as a frame runs it, with its estimate, for probes. */
+  onJob: ((job: Job, ms: number) => void) | null = null
   /** The window's copy moved: a read-back landed in the scene. */
   onPlaces: (() => void) | null = null
   /** The run ended, its last places in the scene. */
@@ -533,12 +582,15 @@ export class GpuLayout {
       for (let steps = 0; steps < STEPS_A_FRAME_MOST; steps++) {
         if (this.queue.length === 0) {
           if (this.run === null || this.ending || this.holding) break
-          this.bands = bandsFor(guessMs('band', run.nodes.length), this.budgetMs, p.store.pointsTextureSize)
-          this.queue = stepJobs(p, gl, this.bands, () => this.afterStep())
+          const n = run.nodes.length
+          this.bands = bandsFor(guessMs('band', n), this.budgetMs, p.store.pointsTextureSize)
+          this.queue = stepJobs(p, gl, this.bands, linksPerPassFor(this.budgetMs, guessMs('linkRange', n)), () => this.afterStep())
         }
-        const n = takeJobs(this.queue, kind => this.estimate(kind), this.budgetMs - spent, spent === 0)
+        const n = takeJobs(this.queue, job => this.estimate(job), this.budgetMs - spent, spent === 0)
         for (const job of this.queue.splice(0, n)) {
-          spent += this.estimate(job.kind)
+          const ms = this.estimate(job)
+          spent += ms
+          this.onJob?.(job, ms)
           job.run()
           if (job.swaps) this.swapped = true
           if (job.moves) {
@@ -750,9 +802,10 @@ export class GpuLayout {
     this.onPlaces?.()
   }
 
-  private estimate(kind: JobKind): number {
-    const ms = guessMs(kind, this.run?.nodes.length ?? 0)
-    return kind === 'band' ? JOB_OVERHEAD_MS + ms / this.bands : ms
+  private estimate(job: Job): number {
+    const ms = guessMs(job.kind, this.run?.nodes.length ?? 0)
+    if (job.kind === 'band') return JOB_OVERHEAD_MS + ms / this.bands
+    return ms + (job.links ?? 0) * LINK_MS
   }
 
   /**

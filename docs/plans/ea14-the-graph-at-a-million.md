@@ -872,10 +872,78 @@ measured in the world with the nodes' own radii.
   0.033 and 0.062, groups −0.06 and 0.162, links 0.414 and 0.532; tuned:
   0.047 and 0.075, −0.011 and 0.409, 0.432 and 0.56.
 
+**Part 2, built 2026-11-11** (the patch's link pass, `runPass`;
+`stepJobs` and `linksPerPassFor` in `lib/graph-layout.ts`). Begun at your
+"next" of the same day.
+
+- **The cause: every node turned.** cosmos.gl's link pass loops to the
+  busiest node's count of links on every node, a node's own links read
+  within that loop: with "Show tags" on at a million, each of the million
+  nodes turned 112,728 times, a tag's links, for a pass of 1,140 ms. (The
+  measure read it as one GPU thread walking the tag's links.) The patch
+  ends each node's loop at its own links: the pass takes 75 ms, the tag's
+  own walk, about 0.65 µs a link.
+- **A busy node's links in ranges.** A pass walks a range of each node's
+  links, as many as the frame's budget holds after the pass itself: about
+  6,000 at the budget's start, 18,000 at its most, 1,024 at least. A range
+  after the first starts from the velocities the one before it left, read
+  from a second texture, so each node's sum runs in cosmos.gl's order. At a
+  million the tag's links take 7 to 19 ranges, each its own job.
+- **Exact.** From the same start, the patched whole steps land every node
+  where cosmos.gl as published does, to the bit, at 100,000, 340,000 and a
+  million with the tag edges (10, 8 and 6 steps); and the jobs, ranges and
+  all, where the whole steps do (`audit/graph`, `app-gpu-layout --check
+  --against=cosmos`).
+- **Found on the way:** the check of the jobs against whole steps had read
+  them 43 units apart since part 1c, at HEAD's code too: a frame takes up to
+  four steps since then, and the check stopped a frame late, partway into
+  the next step. It now holds the run at its last step's end, and reads 0.
+- **What a pass costs**, at a million with the tag edges, timed by a fence
+  ten passes at a time (each with the 1 ms that moves the places):
+
+| The outgoing link pass | Its first range | A range after it |
+|---|---|---|
+| Whole, as one pass | 75.6 ms | |
+| 16,384 links a range | 17.7 ms | 12.9 ms |
+| 4,096 | 8.6 ms | 5.1 ms |
+| 1,024 | 7.1 ms | 2.6 ms |
+
+  A first range costs about 5.5 ms before its walk, every node walking its
+  own first links; a range after it about 1.5 ms, the rest copying their
+  velocities across. The jobs' estimates read these (`guessMs`, `linkIn`,
+  `linkOut` and `linkRange`; `LINK_MS`).
+- **The frames**, a first layout from the seed with the camera moving for
+  20 s, median and slowest 5%, and steps a second (before: HEAD's code with
+  the tag edges, part 1a's measure without):
+
+| | Before | Part 2 |
+|---|---|---|
+| A million, the tag edges | 16.7, 51 ms, a frame of about 1 s each step; 0.6 | 16.7, 18.4 ms; 1.4 |
+| A million, the links alone | 16.7, 17.6 ms; 1.1 | 16.7, 18.5 ms; 1.7 |
+| 340,000, the tag edges | | 16.7, 33.6 ms; 1.7 |
+| 340,000, the links alone | 16.7, 17.5 ms; 4.6 | 16.7, 18.2 ms; 6.3 |
+| 100,000, the tag edges | | 16.7, 18.3 ms; 13.1 |
+| 100,000, the links alone | 16.7, 17.4 ms; 21.7 | 16.7, 18.4 ms; 29.2 |
+
+  The links alone run faster too: their pass also turned to the busiest
+  node's count, a page's 755 links at a million.
+- **Found, for part 6:** at 340,000 with the tag edges, about one frame in
+  twenty takes 35 to 100 ms. Each follows the repulsion's jobs (its grid's
+  levels, the near field's passes, the bands). None follows a link range,
+  and without the tag edges the same jobs keep their frames. The suspect: the
+  tags draw their nodes into dense clusters early in a run, and those
+  passes add each node into its cell of the grid, which the GPU does one
+  after another where many share a cell, so the jobs outrun their
+  estimates. `app-gpu-layout --jobs=1` names the jobs before each slow
+  frame.
+- `graph-layout.test.ts` holds the ranges: their order, the first swapping
+  the places and the last moving them, each one's walk, and the patch's
+  loop. The Graph's 18 specs pass.
+
 **Left for later parts:** at a million, the start holds the window's thread
 for 2.3 s, cosmos.gl sorting a million nodes' links as the run's data
-loads (part 4, the first layout); and 4 frames in about 450 still take 50
-to 67 ms (part 6).
+loads (part 4, the first layout); 4 frames in about 450 still take 50 to 67
+ms at a million, and one in twenty at 340,000 with the tag edges (part 6).
 
 ## Risks
 

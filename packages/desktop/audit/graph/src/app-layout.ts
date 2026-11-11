@@ -14,8 +14,14 @@
 // Reported: a step's GPU time alone (timer queries), the gaps between the
 // window's frames while the layout runs (16.7 ms is 60 a second), long
 // tasks, and the hand-off's cost on the window's thread.
-import { GraphSimulation } from '@cosmos.gl/graph'
-import { webgl2Adapter } from '@luma.gl/webgl'
+//
+// `--cosmos=desktop` runs the desktop's patched copy (EA14d, part 2: a node's
+// links a range a pass), and `--passes=1` then times each link pass at a few
+// ranges: its first pass, which walks every node's first links, and its
+// second, which only the busy nodes reach.
+import { GraphSimulation as OwnSimulation } from '@cosmos.gl/graph'
+import { webgl2Adapter as ownAdapter } from '@luma.gl/webgl'
+import { GraphSimulation as DesktopSimulation, webgl2Adapter as desktopAdapter } from '../../desktop-cosmos.js'
 import { GraphLayer } from '../../../src/lib/graph-gl.js'
 import { paintOverlay } from '../../../src/lib/graph-canvas.js'
 import { ColorChannels } from '../../../src/lib/graph-paints.js'
@@ -178,6 +184,9 @@ export async function appLayout(g: Graph, size: string): Promise<void> {
     ...Object.fromEntries((q.get('cfg') ?? '').split(',').filter(Boolean).map(kv => { const [k, v] = kv.split(':'); return [k!, Number(v)] })),
   }
   const t0 = performance.now()
+  const desktop = q.get('cosmos') === 'desktop'
+  const GraphSimulation = desktop ? DesktopSimulation : OwnSimulation
+  const webgl2Adapter = desktop ? desktopAdapter : ownAdapter
   const device = handoff === 'shared' ? webgl2Adapter.attach(gl) : undefined
   const sim = new GraphSimulation(config, device)
   const sizes = new Float32Array(g.n)
@@ -212,7 +221,11 @@ export async function appLayout(g: Graph, size: string): Promise<void> {
   for (let i = 0; i < 20; i++) sim.step()
   sim.getPointPositionsArray()
   const stepWall = (performance.now() - w0) / 20
-  log(`layout ${size} ${handoff} space ${SPACE} step gpu ${JSON.stringify(stats(stepGpu))} wall ${stepWall.toFixed(1)}`)
+  const nans = (a: Float32Array) => { let k = 0; for (let i = 0; i < a.length; i++) if (!Number.isFinite(a[i]!)) k++; return k }
+  const after = sim.getPointPositionsArray()
+  let zeros = 0
+  for (let i = 0; i < after.length; i++) if (after[i] === 0) zeros++
+  log(`layout ${size} ${handoff} space ${SPACE} step gpu ${JSON.stringify(stats(stepGpu))} wall ${stepWall.toFixed(1)} nan ${nans(after)} zeros ${zeros} lost ${simGl.isContextLost()} sample ${Array.from(after.slice(0, 4)).map(v => v.toFixed(1))}`)
   // Each pass of a step alone, by the clock: a one-pixel read waits for it
   // (shared only: the read is on the drawing's context, which runs it).
   if (q.get('passes') && handoff === 'shared') {
@@ -237,6 +250,46 @@ export async function appLayout(g: Graph, size: string): Promise<void> {
       ['linkIn', () => { pts.swapFbo(); s['forceLinkIncoming'].run(); pts.updatePosition() }],
       ['linkOut', () => { pts.swapFbo(); s['forceLinkOutgoing'].run(); pts.updatePosition() }],
     ]
+    const li = s['forceLinkIncoming']
+    const lo = s['forceLinkOutgoing']
+    if (typeof lo.runPass === 'function') {
+      // Each link pass ten times between two reads: ANGLE defers work to the
+      // pass that reads it, so one pass alone reads roughly.
+      log(`layout ${size} the busiest node's links, in ${li.maxPointDegree}, out ${lo.maxPointDegree}`)
+      const tenTimes: Record<string, number> = {}
+      // Waits on a fence for the GPU's queue to empty: WebGL signals one only
+      // between tasks, so it's polled from a timer.
+      const drain = async () => {
+        const f = simGl.fenceSync(simGl.SYNC_GPU_COMMANDS_COMPLETE, 0)!
+        simGl.flush()
+        while (simGl.getSyncParameter(f, simGl.SYNC_STATUS) !== simGl.SIGNALED) await sleep(0)
+        simGl.deleteSync(f)
+      }
+      const timeTen = async (name: string, f: any, per: number, r: number) => {
+        const ms: number[] = []
+        for (let k = 0; k < 4; k++) {
+          sync()
+          await drain()
+          const a = performance.now()
+          s['withExternalDeviceState'](() => {
+            f.linksPerPass = per
+            for (let t = 0; t < 10; t++) { pts.swapFbo(); f.runPass(Math.min(r, f.passes - 1)); pts.updatePosition() }
+            f.linksPerPass = Infinity
+          })
+          await drain()
+          ms.push((performance.now() - a) / 10)
+        }
+        tenTimes[name] = Math.round(stats(ms.slice(1)).median * 100) / 100
+      }
+      for (const per of [Infinity, 16384, 4096, 1024]) {
+        for (const [name, f] of [['linkIn', li], ['linkOut', lo]] as const) {
+          await timeTen(`${name} ${per} first`, f, per, 0)
+          if (per !== Infinity) await timeTen(`${name} ${per} second`, f, per, 1)
+        }
+      }
+      await timeTen('update', { linksPerPass: 0, passes: 1, runPass: () => {} }, Infinity, 0)
+      log(`layout ${size} link passes, each the median of ten in a row ${JSON.stringify(tenTimes)}`)
+    }
     const times: Record<string, number[]> = {}
     for (let r = 0; r < 6; r++) {
       for (const [name, run] of passes) {
@@ -245,6 +298,7 @@ export async function appLayout(g: Graph, size: string): Promise<void> {
         s['withExternalDeviceState'](run)
         sync()
         ;(times[name] ??= []).push(performance.now() - a - read)
+        if (r === 0) { const k = nans(buf); if (k > 0) log(`layout ${size} nan after ${name}: ${k}`) }
       }
     }
     const medians = Object.fromEntries(Object.entries(times).map(([k, v]) => [k, stats(v.slice(1)).median]))

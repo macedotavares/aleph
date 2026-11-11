@@ -38,10 +38,19 @@ steps, `--every` frames), `--seconds=0` times a step alone, `--passes=1` and
 to the pass that reads it, so these two are rough), `--space` cosmos.gl's
 space and `--cfg=key:value,…` its settings.
 
+`--cosmos=desktop` runs the desktop's patched copy in place of this
+folder's own; with `--passes=1` it then times each link pass at a few
+ranges of links (EA14d, part 2), ten passes between two waits on a fence:
+a single pass timed by a read comes out wrong once ANGLE defers work, and
+WebGL signals a fence only between tasks, so it's polled from a timer.
+
 `app-gpu-layout` (EA14d, part 1a) runs the app's own layout on the GPU
 (`src/lib/graph-layout.ts`) with the app's drawing: `--check=<steps>`
-compares its jobs with cosmos.gl's whole steps from the same start, and
-`--seconds` times the frames of a first layout with the camera moving.
+compares its jobs with cosmos.gl's whole steps from the same start, the run
+held at its last step's end, and `--against=cosmos` compares the patched
+whole steps with this folder's cosmos.gl as published, on a context of its
+own. `--seconds` times the frames of a first layout with the camera moving,
+and `--jobs=1` names the jobs of the six frames before each slow one.
 `--noread=1` leaves out the read-backs. It imports cosmos.gl and luma.gl
 through `../desktop-cosmos.ts`, the desktop's copy, which the app's modules
 import: audit/graph's own copy would be a second luma.gl on one context.

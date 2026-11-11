@@ -1,8 +1,177 @@
 diff --git a/dist/index.js b/dist/index.js
-index b749ea2bda480ff21d1d0ac91995ecf6f416dcbd..2412cec04f9677ccb0179e45c40200f3e4190541 100644
+index b749ea2bda480ff21d1d0ac91995ecf6f416dcbd..e510b9d1ecdcfe5a92b21796c2b4475ffe107125 100644
 --- a/dist/index.js
 +++ b/dist/index.js
-@@ -4544,10 +4544,11 @@ class vi extends W {
+@@ -3444,6 +3444,8 @@ uniform sampler2D linkInfoTexture; // Texture storing first link indices and amo
+ uniform sampler2D linkIndicesTexture;
+ uniform sampler2D linkPropertiesTexture; // Texture storing link bias and strength
+ uniform sampler2D linkRandomDistanceTexture;
++// Aleph (EA14d): the velocities the range before this one left.
++uniform sampler2D velocityFromTexture;
+ 
+ #ifdef USE_UNIFORM_BUFFERS
+ layout(std140) uniform forceLinkUniforms {
+@@ -3452,6 +3454,8 @@ layout(std140) uniform forceLinkUniforms {
+   vec2 linkDistRandomVariationRange;
+   float linksTextureSize;
+   float alpha;
++  float rangeFrom;
++  float rangeTo;
+ } forceLink;
+ 
+ #define linkSpring forceLink.linkSpring
+@@ -3459,31 +3463,45 @@ layout(std140) uniform forceLinkUniforms {
+ #define linkDistRandomVariationRange forceLink.linkDistRandomVariationRange
+ #define linksTextureSize forceLink.linksTextureSize
+ #define alpha forceLink.alpha
++#define rangeFrom forceLink.rangeFrom
++#define rangeTo forceLink.rangeTo
+ #else
+ uniform float linkSpring;
+ uniform float linkDistance;
+ uniform vec2 linkDistRandomVariationRange;
+ uniform float linksTextureSize;
+ uniform float alpha;
++uniform float rangeFrom;
++uniform float rangeTo;
+ #endif
+ 
+ out vec4 fragColor;
+ 
+-const float MAX_LINKS = ${a}.0;
+-
++// Aleph (EA14d): a pass walks each point's links from rangeFrom to rangeTo,
++// and a point's loop ends at its own links: with a loop to the busiest
++// point's count, every point ran as many turns as it has links (a tag's
++// 112,728 at a million nodes, 1.1 s a pass). A range after the first starts
++// from the velocity the one before it left, so the sum keeps its order.
+ void main() {
+   ivec2 pointTexel = ivec2(gl_FragCoord.xy);
+ 
+   vec4 pointPosition = texelFetch(positionsTexture, pointTexel, 0);
+-  vec4 velocity = vec4(0.0);
++  vec4 velocity = rangeFrom > 0.0 ? texelFetch(velocityFromTexture, pointTexel, 0) : vec4(0.0);
+ 
+   vec4 linkInfo = texelFetch(linkInfoTexture, pointTexel, 0);
+   float iCount = linkInfo.r;
+   float jCount = linkInfo.g;
+   float linkAmount = linkInfo.b;
+-  if (linkAmount > 0.0) {
+-    for (float i = 0.0; i < MAX_LINKS; i += 1.0) {
+-      if (i < linkAmount) {
++  if (linkAmount > rangeFrom) {
++    if (rangeFrom > 0.0) {
++      int size = int(linksTextureSize);
++      int first = int(jCount) * size + int(iCount) + int(rangeFrom);
++      iCount = float(first % size);
++      jCount = float(first / size);
++    }
++    for (float i = rangeFrom; i < rangeTo; i += 1.0) {
++      if (i >= linkAmount) break;
++      {
+         if (iCount >= linksTextureSize) {
+           iCount = 0.0;
+           jCount += 1.0;
+@@ -3536,6 +3554,8 @@ var pe = /* @__PURE__ */ ((a) => (a.OUTGOING = "outgoing", a.INCOMING = "incomin
+ class Re extends W {
+   constructor() {
+     super(...arguments), this.linkFirstIndicesAndAmount = new Float32Array(), this.indices = new Float32Array(), this.maxPointDegree = 0;
++    // Aleph (EA14d): the links a pass walks of each point's.
++    this.linksPerPass = 1 / 0;
+   }
+   create(e) {
+     var h, c, p, f;
+@@ -3618,7 +3638,9 @@ class Re extends W {
+           linkDistance: "f32",
+           linkDistRandomVariationRange: "vec2<f32>",
+           linksTextureSize: "f32",
+-          alpha: "f32"
++          alpha: "f32",
++          rangeFrom: "f32",
++          rangeTo: "f32"
+         }
+       }
+     })), this.runCommand || (this.runCommand = new C(e, {
+@@ -3644,17 +3666,35 @@ class Re extends W {
+       parameters: k
+     })));
+   }
++  // Aleph (EA14d): the passes a run takes, `linksPerPass` of each point's
++  // links a pass, so a busy point's links can run across frames.
++  get passes() {
++    return Math.max(1, Math.ceil(this.maxPointDegree / this.linksPerPass));
++  }
+   run() {
++    for (let r = 0; r < this.passes; r += 1) this.runPass(r);
++  }
++  /**
++   * Aleph (EA14d): one pass of a run. The last writes the velocities; the
++   * ones before it write them and a second target in turn, each reading the
++   * one before it.
++   */
++  runPass(r) {
+     const { device: e, store: t, points: i } = this;
+-    if (!i || !this.runCommand || !this.uniformStore || !i.previousPositionTexture || i.previousPositionTexture.destroyed || !i.exitTexture || i.exitTexture.destroyed || !this.linkFirstIndicesAndAmountTexture || !this.indicesTexture || !this.biasAndStrengthTexture || !this.randomDistanceTexture || !i.velocityFbo || i.velocityFbo.destroyed || t.pointsTextureSize !== this.previousPointsTextureSize || t.linksTextureSize !== this.previousLinksTextureSize)
++    if (!i || !this.runCommand || !this.uniformStore || !i.previousPositionTexture || i.previousPositionTexture.destroyed || !i.exitTexture || i.exitTexture.destroyed || !this.linkFirstIndicesAndAmountTexture || !this.indicesTexture || !this.biasAndStrengthTexture || !this.randomDistanceTexture || !i.velocityFbo || i.velocityFbo.destroyed || !i.velocityTexture || i.velocityTexture.destroyed || t.pointsTextureSize !== this.previousPointsTextureSize || t.linksTextureSize !== this.previousLinksTextureSize)
+       return;
++    const s = this.passes, o = s > 1 ? this.rangeTarget() : void 0;
++    if (s > 1 && !o) return;
++    const l = (s - 1 - r) % 2 === 0, d = r === 0 ? 0 : r * this.linksPerPass, u = r === s - 1 ? this.maxPointDegree : d + this.linksPerPass;
+     this.uniformStore.setUniforms({
+       forceLinkUniforms: {
+         linkSpring: this.config.simulationLinkSpring,
+         linkDistance: this.config.simulationLinkDistance,
+         linkDistRandomVariationRange: y(this.config.simulationLinkDistRandomVariationRange, [0, 0]),
+         linksTextureSize: t.linksTextureSize,
+-        alpha: t.alpha
++        alpha: t.alpha,
++        rangeFrom: d,
++        rangeTo: u
+       }
+     }), this.runCommand.setBindings({
+       positionsTexture: i.previousPositionTexture,
+@@ -3662,21 +3702,37 @@ class Re extends W {
+       linkInfoTexture: this.linkFirstIndicesAndAmountTexture,
+       linkIndicesTexture: this.indicesTexture,
+       linkPropertiesTexture: this.biasAndStrengthTexture,
+-      linkRandomDistanceTexture: this.randomDistanceTexture
++      linkRandomDistanceTexture: this.randomDistanceTexture,
++      // A single pass reads none: any texture its target isn't.
++      velocityFromTexture: o ? l ? o.texture : i.velocityTexture : this.linkFirstIndicesAndAmountTexture
+     });
+     const n = e.beginRenderPass({
+-      framebuffer: i.velocityFbo,
++      framebuffer: !o || l ? i.velocityFbo : o.fbo,
+       clearColor: [0, 0, 0, 0]
+     });
+     this.runCommand.draw(n), n.end();
+   }
++  /** Aleph (EA14d): the second target a run of several passes writes in turn. */
++  rangeTarget() {
++    const { device: e, store: { pointsTextureSize: t } } = this;
++    if (!t) return;
++    return (!this.rangeTexture || this.rangeTexture.destroyed || this.rangeTexture.width !== t) && (this.rangeFbo && !this.rangeFbo.destroyed && this.rangeFbo.destroy(), this.rangeTexture && !this.rangeTexture.destroyed && this.rangeTexture.destroy(), this.rangeTexture = e.createTexture({
++      width: t,
++      height: t,
++      format: "rgba32float"
++    }), this.rangeFbo = e.createFramebuffer({
++      width: t,
++      height: t,
++      colorAttachments: [this.rangeTexture]
++    })), { fbo: this.rangeFbo, texture: this.rangeTexture };
++  }
+   /**
+    * Destruction order matters
+    * Models -> Framebuffers -> Textures -> UniformStores -> Buffers
+    */
+   destroy() {
+     var e, t;
+-    (e = this.runCommand) == null || e.destroy(), this.runCommand = void 0, this.linkFirstIndicesAndAmountTexture && !this.linkFirstIndicesAndAmountTexture.destroyed && this.linkFirstIndicesAndAmountTexture.destroy(), this.linkFirstIndicesAndAmountTexture = void 0, this.indicesTexture && !this.indicesTexture.destroyed && this.indicesTexture.destroy(), this.indicesTexture = void 0, this.biasAndStrengthTexture && !this.biasAndStrengthTexture.destroyed && this.biasAndStrengthTexture.destroy(), this.biasAndStrengthTexture = void 0, this.randomDistanceTexture && !this.randomDistanceTexture.destroyed && this.randomDistanceTexture.destroy(), this.randomDistanceTexture = void 0, (t = this.uniformStore) == null || t.destroy(), this.uniformStore = void 0, this.vertexCoordBuffer && !this.vertexCoordBuffer.destroyed && this.vertexCoordBuffer.destroy(), this.vertexCoordBuffer = void 0;
++    (e = this.runCommand) == null || e.destroy(), this.runCommand = void 0, this.rangeFbo && !this.rangeFbo.destroyed && this.rangeFbo.destroy(), this.rangeFbo = void 0, this.rangeTexture && !this.rangeTexture.destroyed && this.rangeTexture.destroy(), this.rangeTexture = void 0, this.linkFirstIndicesAndAmountTexture && !this.linkFirstIndicesAndAmountTexture.destroyed && this.linkFirstIndicesAndAmountTexture.destroy(), this.linkFirstIndicesAndAmountTexture = void 0, this.indicesTexture && !this.indicesTexture.destroyed && this.indicesTexture.destroy(), this.indicesTexture = void 0, this.biasAndStrengthTexture && !this.biasAndStrengthTexture.destroyed && this.biasAndStrengthTexture.destroy(), this.biasAndStrengthTexture = void 0, this.randomDistanceTexture && !this.randomDistanceTexture.destroyed && this.randomDistanceTexture.destroy(), this.randomDistanceTexture = void 0, (t = this.uniformStore) == null || t.destroy(), this.uniformStore = void 0, this.vertexCoordBuffer && !this.vertexCoordBuffer.destroyed && this.vertexCoordBuffer.destroy(), this.vertexCoordBuffer = void 0;
+   }
+ }
+ const li = `#version 300 es
+@@ -4544,10 +4600,11 @@ class vi extends W {
      this.forceAllPairsCommand.draw(s), s.end();
    }
    /** Aggregates points into every grid level texture. */
@@ -16,7 +185,7 @@ index b749ea2bda480ff21d1d0ac91995ecf6f416dcbd..2412cec04f9677ccb0179e45c40200f3
          const o = this.levelTargets.get(s);
          if (!o || o.fbo.destroyed || o.texture.destroyed) continue;
          this.calculateLevelsUniformStore.setUniforms({
-@@ -4577,13 +4578,15 @@ class vi extends W {
+@@ -4577,13 +4634,15 @@ class vi extends W {
     * the two peel targets (reading the previous pass's output), then its result
     * is copied into its layer of the slot array texture.
     */
