@@ -54,3 +54,14 @@ and `--jobs=1` names the jobs of the six frames before each slow one.
 `--noread=1` leaves out the read-backs. It imports cosmos.gl and luma.gl
 through `../desktop-cosmos.ts`, the desktop's copy, which the app's modules
 import: audit/graph's own copy would be a second luma.gl on one context.
+
+`app-levels` (EA14d, part 4) lays a graph out from the seed as the app's
+first layout does, the tags hidden: `--mode=whole` as one run of every
+shown node, `--mode=levels` in levels (`src/lib/graph-levels.ts`), then the
+app's finish (`--finish=<ticks>`, 0 for none), timed on the page's thread.
+It reports when the shape shows (the first level's end), when the runs end,
+each run's load and cosmos.gl's steps inside it (`loadParts`), the long
+tasks and slow frames, and the layout's measures before and after the
+finish (`layout-measures.ts`, sampled past `--sample` nodes). `--where=1`
+says where the nodes outside the first component stand, `--first`,
+`--ratio`, `--levelAlpha` and `--levelDecay` set the levels.

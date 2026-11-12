@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { bandsFor, guessMs, layoutMap, linksPerPassFor, LINK_MS, nextBudget, stepJobs, takeJobs, type Job, type JobKind, type Passes } from './graph-layout'
+import { bandsFor, guessMs, layoutConfig, layoutMap, linksPerPassFor, LINK_MS, nextBudget, stepJobs, takeJobs, type Job, type JobKind, type Passes } from './graph-layout'
 
 describe('layoutMap', () => {
   it('gives a small graph room at a scale of 1', () => {
@@ -25,6 +25,29 @@ describe('layoutMap', () => {
     const map = layoutMap([0, 10, 1e9], [0, 10, 1e9], [0, 1], 16_384)
     expect(map.cx).toBe(5)
     expect(map.scale).toBe(1)
+  })
+})
+
+// The run's space holds the world at `scale` of a unit to a world unit:
+// every force must move a node the same share of the world at any scale,
+// or a graph too wide for the GPU's space lays out otherwise than one that
+// fits (EA14d, part 4: unscaled, the repulsion swelled 100,000 nodes to the
+// space's walls, linked neighbours apart).
+describe('layoutConfig', () => {
+  const forces = {
+    linkDistance: 70, linkSpring: 1, repulsion: 32, gravity: 0.1, centre: 0,
+    friction: 0.85, decay: 300, collision: 1, padding: 3,
+  }
+  it.each([1, 0.36, 0.06])('moves a node the same share of the world at a scale of %s', s => {
+    const c = layoutConfig(forces, s)
+    // cosmos.gl's repulsion moves a node alpha × repulsion × count / distance
+    // in its space (below): two nodes 140 world units apart.
+    const d = 140
+    expect(c.simulationRepulsion / (d * s) / s).toBeCloseTo(forces.repulsion / d, 12)
+    // The springs pull by a share of the stretch past the rest length.
+    expect(c.simulationLinkDistance / s).toBeCloseTo(forces.linkDistance, 12)
+    expect(c.simulationCollisionPadding / s).toBeCloseTo(forces.padding, 12)
+    expect([c.simulationGravity, c.simulationLinkSpring, c.simulationFriction]).toEqual([forces.gravity, forces.linkSpring, forces.friction])
   })
 })
 
@@ -225,6 +248,11 @@ describe('cosmos.gl\'s inner parts', () => {
     'swapFbo()', 'updatePosition()', 'withExternalDeviceState(e)', 'addAlpha(e)', 'getPointPositionTexture()',
   ])('has %s', name => {
     expect(source).toContain(`  ${name} {`)
+  })
+
+  it('repels by one over the distance, which `layoutConfig` scales by the square', () => {
+    expect(source).toContain('float addV = alpha * repulsion * centermass.b / sqrt(l);')
+    expect(source.split('float addV = alpha * repulsion / sqrt(l);').length - 1).toBe(2)
   })
 
   it('runs a step\'s passes in the order the jobs do', () => {

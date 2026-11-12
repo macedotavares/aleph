@@ -8,6 +8,8 @@ export interface SettleTick {
   x: Float64Array
   y: Float64Array
   done: boolean
+  /** How far the settle has come, 0 to 1. */
+  progress: number
 }
 
 let worker: Worker | null = null
@@ -45,7 +47,7 @@ export function settleAway(input: SettleInput, onTick: (tick: SettleTick) => voi
   const next = () => {
     if (seq !== ask) return
     const more = run.tick()
-    onTick({ x: run.x.slice(), y: run.y.slice(), done: !more })
+    onTick({ x: run.x.slice(), y: run.y.slice(), done: !more, progress: run.progress() })
     if (more) setTimeout(next, 1000 / 60)
   }
   setTimeout(next, 0)

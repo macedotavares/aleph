@@ -73,6 +73,8 @@ interface Node extends SimulationNodeDatum {
 export interface Settle {
   /** One tick; false once it has cooled. */
   tick(): boolean
+  /** How far it has come, 0 to 1: its ticks, or its cooling. */
+  progress(): number
   x: Float64Array
   y: Float64Array
 }
@@ -153,6 +155,11 @@ export function settle(input: SettleInput): Settle {
         outY[node.i] = node.y ?? 0
       }
       return finish > 0 ? ticks < finish : sim.alpha() >= sim.alphaMin()
+    },
+    progress() {
+      if (finish > 0) return Math.min(1, ticks / finish)
+      const from = Math.max(input.alpha, SETTLE_ALPHA_MIN)
+      return Math.min(1, Math.max(0, Math.log(from / Math.max(sim.alpha(), SETTLE_ALPHA_MIN)) / Math.log(from / SETTLE_ALPHA_MIN || 1)))
     },
   }
 }

@@ -28,7 +28,12 @@ export interface Measures {
   width: number
 }
 
-export function measure(g: Graph, x: ArrayLike<number>, y: ArrayLike<number>, shown: Shown): Measures {
+/**
+ * `sample`: past this many nodes, neighbours near reads that many nodes'
+ * nearest at random, and groups apart a sample of each group's (EA14d,
+ * part 4: the whole of either is a pass over every pair).
+ */
+export function measure(g: Graph, x: ArrayLike<number>, y: ArrayLike<number>, shown: Shown, sample = Infinity): Measures {
   const ids: number[] = []
   for (let i = 0; i < g.n; i++) if (shown.node[i]) ids.push(i)
   const n = ids.length
@@ -70,7 +75,46 @@ export function measure(g: Graph, x: ArrayLike<number>, y: ArrayLike<number>, sh
   let npSum = 0, npCount = 0
   const dist = new Float64Array(n)
   const order = new Int32Array(n)
-  for (let a = 0; a < n; a++) {
+  let rs = 12345
+  const rand = () => ((rs = (rs * 1664525 + 1013904223) >>> 0) / 4294967296)
+  if (n > sample) {
+    // A node's d nearest by a max-heap of d: one pass over every node.
+    const heapD = new Float64Array(201)
+    const heapI = new Int32Array(201)
+    for (let s = 0; s < sample; s++) {
+      const i = ids[Math.floor(rand() * n)]!
+      const links = nb.get(i)!
+      const d = links.size
+      if (d === 0 || d > 200) continue
+      let size = 0
+      for (let b = 0; b < n; b++) {
+        const j = ids[b]!
+        if (j === i) continue
+        const dd = (x[i]! - x[j]!) ** 2 + (y[i]! - y[j]!) ** 2
+        if (size < d) {
+          let at = size++
+          while (at > 0) { const up = (at - 1) >> 1; if (heapD[up]! >= dd) break; heapD[at] = heapD[up]!; heapI[at] = heapI[up]!; at = up }
+          heapD[at] = dd; heapI[at] = j
+        } else if (dd < heapD[0]!) {
+          let at = 0
+          for (;;) {
+            const l = 2 * at + 1
+            if (l >= size) break
+            const r = l + 1
+            const c = r < size && heapD[r]! > heapD[l]! ? r : l
+            if (heapD[c]! <= dd) break
+            heapD[at] = heapD[c]!; heapI[at] = heapI[c]!; at = c
+          }
+          heapD[at] = dd; heapI[at] = j
+        }
+      }
+      let hit = 0
+      for (let k = 0; k < size; k++) if (links.has(heapI[k]!)) hit++
+      npSum += hit / d
+      npCount++
+    }
+  }
+  for (let a = 0; a < (n > sample ? 0 : n); a++) {
     const i = ids[a]!
     const links = nb.get(i)!
     const d = links.size
@@ -95,6 +139,14 @@ export function measure(g: Graph, x: ArrayLike<number>, y: ArrayLike<number>, sh
     else groups.set(g.tag[i]!, [i])
   }
   for (const [t, list] of groups) if (list.length < 5) groups.delete(t)
+  if (n > sample) {
+    for (const [t, list] of groups) {
+      if (list.length <= 1000) continue
+      const kept: number[] = []
+      for (let k = 0; k < 1000; k++) kept.push(list[Math.floor(rand() * list.length)]!)
+      groups.set(t, kept)
+    }
+  }
   const meanDist = (i: number, list: number[]) => {
     let s = 0, c = 0
     for (const j of list) if (j !== i) { s += Math.hypot(x[i]! - x[j]!, y[i]! - y[j]!); c++ }

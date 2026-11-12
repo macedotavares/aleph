@@ -152,6 +152,19 @@
   user-select: none;
 }
 
+/* A whole layout under way (EA14d, part 4): its progress, named once it has
+   run 300 ms, so a quick one shows nothing. It arrives over `base` and
+   leaves over `quick` once the layout ends (motion rule 4). */
+.graph-stats-laying-out {
+  animation: aleph-fade-in var(--motion-base) var(--ease-out) backwards;
+  font-variant-numeric: tabular-nums;
+}
+
+.graph-stats-laying-out.is-leaving {
+  opacity: 0;
+  transition: opacity var(--motion-quick) var(--ease-out);
+}
+
 .graph-view--loading,
 .graph-view--empty {
   display: flex;

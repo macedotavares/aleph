@@ -28,7 +28,7 @@ self.onmessage = (event: MessageEvent<Ask>) => {
     }
     const x = run.x.slice()
     const y = run.y.slice()
-    ;(self as unknown as Worker).postMessage({ seq, x, y, done: !more }, [x.buffer, y.buffer])
+    ;(self as unknown as Worker).postMessage({ seq, x, y, done: !more, progress: run.progress() }, [x.buffer, y.buffer])
     if (more) setTimeout(next, paced ? FRAME_MS : 0)
   }
   next()

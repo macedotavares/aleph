@@ -385,6 +385,32 @@ export function guessMs(kind: JobKind, n: number): number {
   }
 }
 
+/**
+ * The forces in the run's space, `scale` of its units to a world unit, as
+ * cosmos.gl's settings. The links' rest length, the sizes and the padding
+ * scale with it, and gravity, the springs and the collision move a node by a
+ * share of a distance. The repulsion falls off as one over the distance, so
+ * it takes the scale's square: unscaled, a graph that needs a space wider
+ * than the GPU's (past about 13,000 nodes) was pushed 1/scale² too hard, 7.7
+ * times at 100,000, swelled to the space's walls, and linked nodes stood
+ * apart (EA14d, part 4). Showoff's runs fit at scale 1.
+ */
+export function layoutConfig(f: LayoutForces, scale: number) {
+  const s = scale
+  return {
+    simulationLinkDistance: f.linkDistance * s,
+    simulationLinkSpring: f.linkSpring,
+    simulationRepulsion: f.repulsion * s * s,
+    simulationGravity: f.gravity,
+    simulationCenter: f.centre,
+    simulationFriction: f.friction,
+    simulationDecay: f.decay,
+    simulationCollision: f.collision,
+    simulationCollisionPadding: f.padding * s,
+    ...(f.linkVariation ? { simulationLinkDistRandomVariationRange: f.linkVariation } : {}),
+  }
+}
+
 /** The layout on the GPU, for one build of the scene. */
 export class GpuLayout {
   private sim: GraphSimulation | null = null
@@ -442,11 +468,12 @@ export class GpuLayout {
     return this.run !== null
   }
 
-  /** How far the run has come, 0 to 1. */
+  /** How far the run has come, 0 to 1: its steps, the alpha falling by a share a step from the run's own to the floor. */
   get progress(): number {
     const store = this.passes?.store
     if (!store || !this.run) return this.run ? 0 : 1
-    return Math.sqrt(Math.min(1, ALPHA_MIN / Math.max(store.alpha, ALPHA_MIN)))
+    const from = Math.max(this.run.alpha, ALPHA_MIN * 1.0001)
+    return Math.min(1, Math.max(0, Math.log(from / Math.max(store.alpha, ALPHA_MIN)) / Math.log(from / ALPHA_MIN)))
   }
 
   /** Whether the drawing's places come from the GPU while a run moves them (else from the window's copy). */
@@ -693,19 +720,7 @@ export class GpuLayout {
   }
 
   private config(f: LayoutForces) {
-    const s = this.map.scale
-    return {
-      simulationLinkDistance: f.linkDistance * s,
-      simulationLinkSpring: f.linkSpring,
-      simulationRepulsion: f.repulsion,
-      simulationGravity: f.gravity,
-      simulationCenter: f.centre,
-      simulationFriction: f.friction,
-      simulationDecay: f.decay,
-      simulationCollision: f.collision,
-      simulationCollisionPadding: f.padding * s,
-      ...(f.linkVariation ? { simulationLinkDistRandomVariationRange: f.linkVariation } : {}),
-    }
+    return layoutConfig(f, this.map.scale)
   }
 
   /** The run's data into the simulation, warmed to the run's alpha. */

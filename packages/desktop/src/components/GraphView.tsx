@@ -37,6 +37,9 @@ import { buildGridAway } from '../lib/graph-grid-worker.js'
 import { GpuLayout, type LayoutForces } from '../lib/graph-layout.js'
 import { settleNodes, type SettleForces } from '../lib/graph-settle.js'
 import { settleAway, type SettleTick } from '../lib/graph-settle-worker.js'
+import { placeLevel, type LayoutLevels } from '../lib/graph-levels.js'
+import { levelsAway } from '../lib/graph-levels-worker.js'
+import { tokenMs } from '../lib/css-tokens.js'
 import { nodeAt, type NearPlaces } from '../lib/graph-hit.js'
 import { ColorChannels, cubicBezier, resolveGraphPaints, type GraphPaints } from '../lib/graph-paints.js'
 import {
@@ -230,6 +233,41 @@ function cosmosForces(t: GraphTuning, decay: number): LayoutForces {
  * `fullMost` the finish is the collision alone, a hundred ticks.
  */
 const FINISH = { alpha: 1, fullMost: 50_000, ticks: 100, pad: 1 }
+
+/**
+ * The first layout in levels (EA14d, part 4; lib/graph-levels.ts), past this
+ * many shown nodes and none placed: a summary of a few thousand first, each
+ * level after about eight times as many. Below it a first layout is one run,
+ * as showoff's is, where the forces were tuned (part 1d). At 100,000 nodes
+ * the shape shows at 1.5 s where one run took 10.4 s, and the runs end at
+ * 7.0 s, its linked neighbours nearer and its tag groups further apart.
+ */
+const LEVELS_FROM = 20_000
+/** A level after the first: warm enough to spread its new nodes, its 90 steps a third of a first layout's. */
+const LEVEL_RUN = { alpha: 0.5, decay: 100 }
+
+/**
+ * A whole layout's phases timed in advance, for the badge's progress: a run
+ * of cosmos.gl's, four steps a frame where they're cheap, 0.65 µs a node a
+ * step where they aren't (EA14d, part 4, at 100,000 and a million); the
+ * finish, 3 µs a node a tick (the collision alone at 100,000), 3.4 today's
+ * forces (showoff's, 74 ticks from full warmth).
+ */
+function runMs(count: number, run: { alpha: number; decay: number }): number {
+  const steps = (run.decay * Math.log(Math.max(run.alpha, 0.0011) / 1e-3)) / Math.log(1e3)
+  return steps * Math.max(1000 / 60 / 4, count * 0.00065)
+}
+function finishMs(count: number): number {
+  return count <= FINISH.fullMost ? 74 * count * 0.0034 : FINISH.ticks * count * 0.003
+}
+/** The badge names the whole layout once it has run this long. */
+const LAYING_OUT_AFTER_MS = 300
+/**
+ * A first layout is named; another whole layout only when it's expected to
+ * take this long: a reflow at showoff's size moves for about 1.4 s, its
+ * nodes travelling, and a badge flashing at each switch would be noise.
+ */
+const NAMED_FROM_MS = 3_000
 
 /** The tuning's forces for a neighbourhood's settle: today's d3-force. */
 function settleForces(t: GraphTuning): SettleForces {
@@ -509,6 +547,21 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
   // Node places are no undo step (2026-11-12, at your word): Reset layout
   // asks first, since nothing brings the places back.
   const [askingReset, setAskingReset] = useState(false)
+  // A whole layout under way, for the badge: how far it has come in percent,
+  // once it has run `LAYING_OUT_AFTER_MS`; null otherwise (EA14d, part 4).
+  const [layingOut, setLayingOut] = useState<number | null>(null)
+  // What the badge shows of it: the last percent, fading out over `quick`
+  // once the layout ends (motion rule 4).
+  const [layingOutShown, setLayingOutShown] = useState<{ percent: number; leaving: boolean } | null>(null)
+  useEffect(() => {
+    if (layingOut !== null) {
+      setLayingOutShown({ percent: layingOut, leaving: false })
+      return
+    }
+    setLayingOutShown(shown => (shown === null ? null : { ...shown, leaving: true }))
+    const timer = window.setTimeout(() => setLayingOutShown(null), tokenMs('--motion-quick'))
+    return () => window.clearTimeout(timer)
+  }, [layingOut])
   const handleResetLayout = async () => {
     setAskingReset(false)
     await localDataService.clearGraphPositions()
@@ -706,15 +759,21 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     scene.x.set(seeded.x)
     scene.y.set(seeded.y)
     askGrid()
+    // A first layout in levels (EA14d, part 4): a node whose level hasn't
+    // come is out of the drawing, the hover, the labels and the runs, and so
+    // are its edges.
+    let waitingFor: Uint8Array | null = null
     function applyVisibility() {
       const { showTags, showOptions, showUntagged, showDays } = visibilityRef.current
-      for (let i = 0; i < n; i++) scene.hidden[i] = isHidden(i) ? 1 : 0
+      const waits = waitingFor
+      for (let i = 0; i < n; i++) scene.hidden[i] = isHidden(i) || (waits !== null && waits[i] !== 0) ? 1 : 0
       for (let e = 0; e < m; e++) {
         scene.edgeHidden[e] =
           (scene.dashed[e] !== 0 && !showTags) ||
           (optionEdge[e] !== 0 && !showOptions) ||
           (mutedEdge[e] !== 0 && !showUntagged) ||
-          (dayEdge[e] !== 0 && !showDays)
+          (dayEdge[e] !== 0 && !showDays) ||
+          (waits !== null && (waits[scene.source[e]!] !== 0 || waits[scene.target[e]!] !== 0))
             ? 1
             : 0
       }
@@ -1018,6 +1077,11 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
           if (moving === 'whole') {
             layout.place(i, wx, wy)
             layout.release()
+            // Saved where it was set down: a first layout's later levels hold it there.
+            if (saved[i] === 0) {
+              saved[i] = 1
+              savedCount++
+            }
             requestFrame()
           } else {
             localRun(loosenedBy(i, wx, wy), 0.3)
@@ -1490,9 +1554,23 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       return labelZooms(region.sites, tuningRef.current.fadeZoom, region.targets)[at]!
     }
     applySwitchesRef.current = () => {
+      const abandoned = abandonLevels()
       applyVisibility()
       layer.visibilityChanged()
       placeLabels()
+      // The rest of a first layout in levels, run whole under the new
+      // switches: from the seed, a first layout's run, if the order hadn't
+      // landed. A flipped switch's reflow, right after, leaves it running;
+      // "Show in graph" turning a switch on quietly asks none.
+      if (abandoned !== null) {
+        const run = abandoned === 'ordering' ? FIRST_RUN : LEVEL_RUN
+        planPhases([runMs(shownCount(), run), finishMs(shownCount())], true)
+        wholeRun(run, i => saved[i] !== 0)
+        rerun = true
+        queueMicrotask(() => {
+          rerun = false
+        })
+      }
     }
 
     // The canvas's backing store follows the container and the display.
@@ -1550,6 +1628,8 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       const catchingUp = layer.draw(camera, view, paints, now)
       paintOverlay(ctx, scene, camera, view, { paints, channels })
       auditFrame()
+      // A frame the layout painted moves the badge: none is asked for it alone.
+      if (layoutBegan !== 0 || shownPercent !== null) showProgress(now)
       if (fading || catchingUp || laying) requestFrame()
     }
     const resizeObserver = new ResizeObserver(() => requestFrame())
@@ -1845,8 +1925,10 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       clearFocusHighlight()
       const matched = new Set([...matches].filter(i => i < n))
       scene.matches = matched
-      if (matched.size > 0) {
-        canvasSel.call(zoomBehavior.transform, computeFitTransformFor(matched, 2.5))
+      // A match whose level hasn't come stands nowhere yet.
+      const framed = new Set([...matched].filter(i => scene.hidden[i] === 0))
+      if (framed.size > 0) {
+        canvasSel.call(zoomBehavior.transform, computeFitTransformFor(framed, 2.5))
       }
       requestFrame()
     }
@@ -1883,10 +1965,52 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     function beginMoving() {
       if (restAt === null) restAt = { x: scene.x.slice(), y: scene.y.slice() }
     }
+
+    // The badge's progress: a whole layout's phases, each its time expected
+    // (`runMs`, `finishMs`), the one under way, and when the layout began.
+    // A drag's settle is no whole layout, and names none.
+    let phases: number[] = []
+    let phase = 0
+    let layoutBegan = 0
+    let named = false
+    let finishProgress = 0
+    let shownPercent: number | null = null
+    /** A whole layout's phases; `first` for a first layout, which the badge names whatever its length. */
+    function planPhases(next: number[], first = false) {
+      phases = next
+      phase = 0
+      finishProgress = 0
+      named = first || next.reduce((a, b) => a + b, 0) >= NAMED_FROM_MS
+      if (layoutBegan === 0) layoutBegan = performance.now()
+    }
+    function wholeProgress(): number {
+      let total = 0
+      for (const ms of phases) total += ms
+      if (total <= 0) return 0
+      let done = 0
+      for (let k = 0; k < phase && k < phases.length; k++) done += phases[k]!
+      const under = phase < phases.length ? phases[phase]! : 0
+      const share = moving === 'whole' ? layout.progress : moving === 'local' ? finishProgress : 0
+      return Math.min(1, (done + under * share) / total)
+    }
+    /** The badge's percent, past `LAYING_OUT_AFTER_MS`; React hears a change of a whole percent at most. */
+    function showProgress(now: number) {
+      const percent = named && layoutBegan !== 0 && now - layoutBegan >= LAYING_OUT_AFTER_MS ? Math.floor(wholeProgress() * 100) : null
+      if (percent === shownPercent) return
+      shownPercent = percent
+      setLayingOut(percent)
+    }
+    function layoutEnded() {
+      phases = []
+      layoutBegan = 0
+      named = false
+      showProgress(0)
+    }
     // The movement ended: what moved off its start is saved, and a node
     // placed for the first time; the labels and the zoom's floor follow.
     function endMoving() {
       moving = null
+      layoutEnded()
       const moved: number[] = []
       for (let i = 0; i < n; i++) {
         const x = scene.x[i]!
@@ -1950,7 +2074,86 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       requestFrame()
     }
     layout.onEnd = () => {
-      if (moving === 'whole') finishWhole()
+      if (moving !== 'whole') return
+      if (levels !== null && level < levels.ends.length - 1) nextLevel()
+      else {
+        levels = null
+        waitingFor = null
+        phase = Math.max(0, phases.length - 1)
+        finishWhole()
+      }
+    }
+
+    // The first layout in levels (EA14d, part 4; lib/graph-levels.ts): the
+    // order worked out on a thread of its own, every node waiting meanwhile;
+    // then each level's new nodes placed beside what's placed, and a run of
+    // every node shown so far. The last level's end takes the finish.
+    let levels: LayoutLevels | null = null
+    let level = -1
+    let dropOrder: (() => void) | null = null
+    // The rest of a first layout in levels began this task: the switch's reflow leaves it.
+    let rerun = false
+    function firstInLevels() {
+      beginMoving()
+      moving = 'whole'
+      const shown = new Uint8Array(n)
+      const waits = new Uint8Array(n)
+      for (let i = 0; i < n; i++) {
+        if (scene.hidden[i] !== 0) continue
+        shown[i] = 1
+        waits[i] = 1
+      }
+      waitingFor = waits
+      applyVisibility()
+      layer.visibilityChanged()
+      planPhases([], true)
+      dropOrder = levelsAway(shown, shape.firstNeighbour, shape.neighbours, plan => {
+        dropOrder = null
+        if (!alive) return
+        levels = plan
+        level = -1
+        const plans: number[] = []
+        plan.ends.forEach((end, k) => plans.push(runMs(end, k === 0 ? FIRST_RUN : LEVEL_RUN)))
+        plans.push(finishMs(plan.order.length))
+        planPhases(plans, true)
+        nextLevel()
+      })
+      requestFrame()
+    }
+    function nextLevel() {
+      const plan = levels!
+      level++
+      phase = level
+      const from = level === 0 ? 0 : plan.ends[level - 1]!
+      const to = plan.ends[level]!
+      placeLevel(plan, from, to, shape.firstNeighbour, shape.neighbours, scene.x, scene.y, tuningRef.current.linkDistance / 2, i => slotHash(shape.slots[i]!))
+      const waits = waitingFor!
+      for (let k = from; k < to; k++) waits[plan.order[k]!] = 0
+      applyVisibility()
+      layer.visibilityChanged()
+      layer.placesChanged()
+      placesMoved()
+      wholeRun(level === 0 ? FIRST_RUN : LEVEL_RUN, i => saved[i] !== 0)
+    }
+    /**
+     * A switch changed under a first layout in levels: what the levels hadn't
+     * reached starts beside what's placed, for every shown node to run
+     * (`applySwitchesRef`). Says what it ended: the order still being worked
+     * out, or the levels; null for neither.
+     */
+    function abandonLevels(): 'ordering' | 'levels' | null {
+      if (dropOrder === null && levels === null) return null
+      const was = levels === null ? 'ordering' : 'levels'
+      dropOrder?.()
+      dropOrder = null
+      if (levels !== null) {
+        const from = levels.ends[Math.max(0, level)]!
+        placeLevel(levels, from, levels.order.length, shape.firstNeighbour, shape.neighbours, scene.x, scene.y, tuningRef.current.linkDistance / 2, i => slotHash(shape.slots[i]!))
+        layer.placesChanged()
+      }
+      levels = null
+      waitingFor = null
+      return was
     }
     // The finish (`FINISH`): every shown node, today's forces, or past
     // `fullMost` the collision alone.
@@ -2070,6 +2273,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     function applySettleTick() {
       const tick = settleTick!
       settleTick = null
+      finishProgress = tick.progress
       const nodes = settleHeld
       const free = settleFree
       if (nodes === null || free === null) return
@@ -2098,7 +2302,10 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       }
       if (unplaced.length > 0 && savedCount > 0 && unplaced.length <= LOCAL_MOST) {
         localRun(new Map(unplaced.map(i => [i, 0])), FIRST_RUN.alpha)
+      } else if (unplaced.length > LEVELS_FROM && savedCount === 0) {
+        firstInLevels()
       } else if (unplaced.length > 0) {
+        planPhases([runMs(unplaced.length, FIRST_RUN), finishMs(unplaced.length)], true)
         wholeRun(FIRST_RUN, i => saved[i] !== 0)
       } else if (savedCount < n) {
         // Only hidden nodes are new: they're saved where they were seeded.
@@ -2123,7 +2330,10 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     let tuneTimer = 0
     function tuneLive() {
       if (moving === 'whole' && !layout.held) layout.setForces(cosmosForces(tuningRef.current, TUNE_RUN.decay))
-      else wholeRun(TUNE_RUN, i => i === dragging)
+      else {
+        planPhases([runMs(shownCount(), TUNE_RUN), finishMs(shownCount())])
+        wholeRun(TUNE_RUN, i => i === dragging)
+      }
       layout.warm(0.3)
       if (tuneTimer !== 0) window.clearTimeout(tuneTimer)
       tuneTimer = window.setTimeout(() => {
@@ -2141,7 +2351,14 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     // shown or hidden changes the forces, so the shape that fits them is a
     // different shape.
     function reflow() {
+      if (rerun) return
+      planPhases([runMs(shownCount(), REFLOW_RUN), finishMs(shownCount())])
       wholeRun(REFLOW_RUN, i => i === dragging)
+    }
+    function shownCount(): number {
+      let count = 0
+      for (let i = 0; i < n; i++) if (scene.hidden[i] === 0) count++
+      return count
     }
     reflowRef.current = reflow
 
@@ -2266,7 +2483,9 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     return () => {
       alive = false
       offForget()
+      dropOrder?.()
       stopLocal()
+      setLayingOut(null)
       layout.dispose()
       fitToViewportRef.current = null
       applyFocusRef.current = null
@@ -2384,6 +2603,9 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       {data && (
         <div className="graph-stats">
           {data.slots.length} nodes · {data.source.length} edges
+          {layingOutShown !== null && (
+            <span className={`graph-stats-laying-out${layingOutShown.leaving ? ' is-leaving' : ''}`}> · Laying out {layingOutShown.percent}%</span>
+          )}
         </div>
       )}
       <div className={`graph-controls ${panelOpen ? 'graph-controls--open' : 'graph-controls--collapsed'}`}>

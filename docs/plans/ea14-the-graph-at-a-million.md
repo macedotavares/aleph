@@ -743,7 +743,10 @@ Parts in order, each its own commits, each checked before the next.
 3. **The window keyed by slot** (EA14c's part 5): the open reads the
    chunks alone; ids and labels read by slot as they're needed. Built
    2026-11-11 (below).
-4. **The first layout in levels**, with the badge's progress.
+4. **The first layout in levels**, with the badge's progress (4a, built
+   2026-11-12, below); and a run's load off the window's thread (4b), the
+   864 ms cosmos.gl's data takes at a million, which every run of the
+   whole graph pays.
 5. **The places in 64 files**, written where they changed, measured with
    the document's log at a million.
 6. **The probe at 100,000, the run at a million**, the layout's shape test,
@@ -1023,6 +1026,106 @@ the first layout starts inside them (its seeds are the copies' new nodes).
   which read the scene; under two workers the frames spec once missed its
   hover budget by 0.1 ms (18.5 against 18.4, at rest 17.4), and passes three
   of three alone.
+
+**Part 4a, built 2026-11-12** (`lib/graph-levels.ts`, its order on a thread
+of its own by `graph-levels.worker.ts`; `GraphView.tsx`'s `firstInLevels`).
+Begun at your "next" of the same day.
+
+- **The order: best-connected first, each node found from one taken.** A
+  walk takes, among the nodes next to those taken, the one with the most
+  links, so the first level is the best-connected nodes and the nodes that
+  join them, joined as the graph is; a component the walk can't reach
+  starts from its own best-connected node once the walk runs dry, the
+  largest first. 12 ms at 100,000 nodes, 120 to 400 ms at a million, on a
+  thread of its own.
+- **Levels of 2,000, then about eight times as many each**: 2,000, 16,000
+  and every node at 100,000; 2,000, 16,000, 128,000 and every node at a
+  million. A last level less than twice the one before it folds into it.
+- **Where a level's nodes start**: each at the middle of its neighbours
+  already placed, within half a link's length by its slot's hash, in the
+  order's turn, so a node found from one placed this level starts beside
+  it. A component of its own starts on a ring just outside where the shape
+  will reach once the level spreads (its reach before, by the square root
+  of its growth). A node whose level hasn't come isn't drawn, hovered,
+  labelled or laid out, nor are its edges.
+- **Each level a run of every node so far**: the first a first layout's
+  300 steps from full warmth, each after it 90 steps from half warmth, then
+  the finish. Past 20,000 shown nodes with none placed (`LEVELS_FROM`);
+  below it a first layout is one run, as showoff's is, where part 1d tuned
+  the forces.
+- **A switch during the levels** places what they hadn't reached and runs
+  the whole graph; a flipped switch's reflow takes over from it. A node set
+  down by hand during a level is held there by the levels after.
+- **The badge**: " · Laying out 42%" beside the count while a first layout
+  goes on past 300 ms, and a reflow or a slider's run expected to take 3 s
+  or more; the percent is the layout's phases timed in advance (`runMs`,
+  `finishMs`). Its states and motion are D114 in the design system.
+
+**Found on the way: the repulsion wasn't scaled.** A graph too wide for
+cosmos.gl's space (past about 13,000 nodes, 8,192 units across on this
+Mac) is shrunk into it, and the links' rest length, the sizes and the
+padding shrink with it; the repulsion, which falls off as one over the
+distance, needs the scale's square, and had none. At 100,000 nodes it
+pushed 7.7 times too hard: the graph swelled to the space's walls, which
+the pictures showed as a square rim of piled nodes, and linked nodes stood
+apart (neighbours near 0.003). Scaled (`layoutConfig`), the whole run's
+neighbours near is 0.074. Showoff's runs fit at scale 1 (2,000 to 3,600
+units wide), so part 1d's tuning stands. `graph-layout.test.ts` holds each
+force to the same share of the world at every scale, and cosmos.gl's
+repulsion to one over the distance.
+
+**Measured** with the app's forces, the tags hidden, the seed on the disc,
+against one run of every node (`audit/graph`, `app-levels`; measures over a
+sample of 400 nodes past 20,000):
+
+| | 100,000, one run | 100,000, levels | A million, one run | A million, levels |
+|---|---|---|---|---|
+| The shape shows | 10.4 s | 1.45 s | 264 s | 3.0 s |
+| The runs end | 10.4 s | 7.0 s | 264 s | 80 to 97 s |
+| Then the finish, on its thread | 29.6 s | 27.9 s | about 5 min, estimated | about 5 min, estimated |
+| Linked neighbours among the nearest | 0.074 | 0.100 | 0.041 | 0.090 to 0.112 |
+| Tag groups apart (−1 mixed, 1 apart) | −0.262 | −0.205 | −0.225 | −0.221 |
+| Link lengths' spread, before the finish | 1.189 | 1.229 | 1.341 | 1.409 |
+| Discs covered, after the finish | 0.015% | 0.117% | | |
+
+The one run at a million shared the GPU with the e2e specs for part of its
+264 s (its 300 steps at 1.3 to 1.7 a second alone, about 200 s); a run of
+the levels beside them took 5.0 s to the shape and 105 s to the runs' end,
+its layout the same. A million's measures read 200 to 400 nodes' nearest.
+
+**Found, for 4b and part 6:**
+
+- **A run's load holds the window's thread**: cosmos.gl's `applyData`, 74
+  ms at 100,000 nodes, 131 at 128,000 and 864 at a million: grouping the
+  links 111 ms, the places' upload 91, the repulsion's `create` 210 (two of
+  its seeded random numbers for each node's slot), each link direction's
+  `create` about 195 (one a link, and the textures). Every run of the whole
+  graph pays it, a flipped switch's too: 2.3 s at a million with the tag
+  edges. Its random numbers come from cosmos.gl's own seeded generator, so
+  a thread of our own can't build the same data without its state: 4b
+  patches the data path, measured first.
+- **The finish takes 28 to 30 s at 100,000 nodes**, the collision alone,
+  100 ticks at 3 µs a node each, on its thread: the Graph stays usable, its
+  discs parting. At a million, about five minutes. Part 6.
+- **At a million the frames slow behind the repulsion's grid passes** with
+  the collision on, as part 2 found with the tag edges (median 16.7 ms,
+  slowest 5% 31.5 ms): part 6.
+- **Places are saved to the unit**: a relaunch puts a node up to 0.71
+  units from where it stood (half a unit each way), as before.
+
+`graph-levels.test.ts` holds the order (every shown node once, the
+best-connected first, each node's parent a neighbour taken before it, each
+level joined) and the placement. `e2e/graph-levels.spec.ts`: 21,000 blocks
+first draw exactly the 2,000 of the first level, the badge names the
+progress, the layout ends with every block drawn, a link far shorter than
+two nodes at random, and a relaunch draws every node where it stood. The
+Graph's 19 specs pass.
+
+**Claude's calls, for you to overturn:** the threshold, 20,000 nodes; a
+node not drawn until its level comes (the other way drew every node from
+the start, stacked under its parent until its level spread it, its colour
+over its parent's); the levels' sizes and runs; and the badge's naming of
+a first layout alone, and of another layout only past 3 s.
 
 ## Risks
 

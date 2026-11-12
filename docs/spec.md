@@ -3538,6 +3538,17 @@ size while it lays out; a neighbourhood's settle (a drag's release, a few
 new nodes beside placed ones) runs d3-force on a thread of its own, the
 nodes around it held. On first open, nodes are placed from a hash of their
 ID on a disc sized to the graph, so the same workspace opens the same way.
+Past 20,000 nodes with none placed, the first layout runs in levels (since
+2026-11-12, EA14d part 4): a summary of 2,000 nodes, the best-connected and
+the nodes that join them, lays out first, in about a second and a half;
+each level after takes about eight times as many, each new node starting
+beside its placed neighbours, and a short run settles the whole level. A
+node whose level hasn't come isn't drawn yet. At 100,000 nodes the shape
+shows at 1.5 s and the runs end at 7 s, where one run took 10.4 s, its
+linked neighbours nearer. While a first layout goes on past 300 ms, the
+badge at the bottom right names it, "Laying out" and how far it has come,
+in percent; a reflow or a slider's run too, when it's expected to take 3 s
+or more.
 Positions are saved when the layout settles, and a saved node holds where it
 was; a new node starts at the centre of its placed neighbours.
 Dragging a node moves it alone: the rest of the graph holds still under
