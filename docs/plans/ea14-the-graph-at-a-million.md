@@ -1017,7 +1017,8 @@ the first layout starts inside them (its seeds are the copies' new nodes).
 - **Found on the way:** a drag's undo step reads every saved place
   (`get_graph_positions`), 33,043 at 100,000 blocks and a million at a
   million, at each drag and each Reset layout. Filed in the backlog
-  (Performance).
+  (Performance). Settled 2026-11-12 at Miguel's word: node places are no
+  undo step, and Reset layout asks first, so neither reads them.
 - The Graph's specs pass, 34 with the tag colours' and the Date values',
   which read the scene; under two workers the frames spec once missed its
   hover budget by 0.1 ms (18.5 against 18.4, at rest 17.4), and passes three

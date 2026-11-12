@@ -9,7 +9,7 @@ import { hostTimeZone } from '@aleph/shared'
 import { loadWorkspace } from './org-sync/load.js'
 import { openWorkspaceIndex, writeWorkspaceFiles } from './open-workspace.js'
 import { setAssetWidth } from './services/asset-widths.js'
-import { saveGraphPositions } from './services/graph.js'
+import { writeGraphPositions } from './services/graph.js'
 import { trashBlock } from './services/trash.js'
 import { writeFolderText } from './org-sync/test-support.js'
 import { WorkspaceCopies } from './workspace-files.js'
@@ -87,7 +87,7 @@ describe('a workspace’s index folder', () => {
       copies.install()
       const ctx = { db: first, requestOrgSync: () => {} }
       setAssetWidth(ctx, NOTE, 'assets/a.png', 300)
-      saveGraphPositions(ctx, [{ nodeId: KEPT, x: 1, y: 2 }])
+      writeGraphPositions(ctx, [[KEPT, 1, 2]])
       trashBlock(ctx, NOTE)
       writeWorkspaceFiles(first, ws, workspaceIndexDir(data, ws), 'b', Date.now(), new Map(), true)
       copies.close()

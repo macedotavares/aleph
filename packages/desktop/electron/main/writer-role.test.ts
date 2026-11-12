@@ -19,7 +19,7 @@ import { ROLE_STALE_MS } from './document/role.js'
 import { asWindow } from './ipc/graph-changed.js'
 import { writeFolderText } from './org-sync/test-support.js'
 import { updateBlock } from './services/blocks.js'
-import { saveGraphPositions } from './services/graph.js'
+import { writeGraphPositions } from './services/graph.js'
 import { hashText } from './org-file-state.js'
 import { getBlockView } from './services/views.js'
 import { settingsFromIndex, writeSettingsToIndex } from './workspace-settings.js'
@@ -324,7 +324,7 @@ describe("the folder's copies (EA13c)", () => {
     ctxOf(s).db.prepare('SELECT x, y FROM graph_node_positions WHERE node_id = ?').get(id) as { x: number; y: number } | undefined
   /** A node placed on `s` with no gesture, as the window's call would ask for its save. */
   const place = (s: WorkspaceSession, id: string, x: number, y: number) => {
-    saveGraphPositions(ctxOf(s), [{ nodeId: id, x, y }])
+    writeGraphPositions(ctxOf(s), [[id, x, y]])
     ctxOf(s).requestOrgSync()
   }
   /** What the computer that writes the files named of the copy. */

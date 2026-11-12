@@ -12,12 +12,6 @@ export interface GraphMembership {
   nodeOf: Record<string, string | null>
 }
 
-export interface GraphPosition {
-  nodeId: string
-  x: number
-  y: number
-}
-
 // The Graph kept in the index (EA14b, docs/plans/ea14-the-graph-at-a-million.md,
 // §1): each node a slot, each edge a slot, read in chunks of numbers.
 

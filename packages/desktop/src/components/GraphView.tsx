@@ -3,13 +3,12 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { drag as d3Drag, type D3DragEvent } from 'd3-drag'
 import { select } from 'd3-selection'
 import { zoom as d3Zoom, zoomIdentity, zoomTransform, type ZoomBehavior } from 'd3-zoom'
-import type { GraphEdgeKind, GraphNodeKind, GraphPosition } from '@aleph/shared'
+import type { GraphEdgeKind, GraphNodeKind } from '@aleph/shared'
 import { useGraphData } from '../hooks/useGraphData.js'
 import type { GraphShape } from '../lib/held-graph.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
-import { historyStore } from '../services/history/index.js'
 import { useTagColors } from '../hooks/useTagColors.js'
 import { auditFrame } from '../lib/audit.js'
 import { chromeInset } from '../lib/chrome.js'
@@ -49,6 +48,7 @@ import {
   type RaisedState,
 } from '../lib/graph-scene.js'
 import { GraphNodePreview } from './GraphNodePreview.js'
+import { ConfirmDialog } from './ConfirmDialog.js'
 import '../styles/graph.css'
 import { Icon } from './Icon.js'
 import { Switch } from './buttons/Switch.js'
@@ -487,11 +487,12 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     forceTuneRef.current = false
   }, [tuning])
 
+  // Node places are no undo step (2026-11-12, at your word): Reset layout
+  // asks first, since nothing brings the places back.
+  const [askingReset, setAskingReset] = useState(false)
   const handleResetLayout = async () => {
-    // One undo step: the layout it clears comes back.
-    const before = await localDataService.getGraphPositions()
+    setAskingReset(false)
     await localDataService.clearGraphPositions()
-    historyStore.run({ kind: 'graphPositions', before, after: null })
     bump(['graph'])
   }
   const handleZoomToFit = () => {
@@ -857,8 +858,6 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     // stand down; once the press moves, the node keeps its highlight and the
     // tooltip stays away.
     let dragging = -1
-    /** The layout before the drag under way, read for its undo step. */
-    let layoutBefore: Promise<GraphPosition[]> | null = null
 
     // A drag moves its node alone: the rest of the graph holds still under
     // it, a layout still settling too, and nothing happens until the press
@@ -959,9 +958,6 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
           didMove = true
           setTooltip(null)
           applyHover(i)
-          // The layout as it stood, for the drag's undo step: asked before
-          // the drag's own save, so it answers first.
-          layoutBefore = localDataService.getGraphPositions()
           holdLayout()
         }
         if (!didMove) return
@@ -989,12 +985,6 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
           layer.placesChanged()
           // The dragged node is saved now; the rest save where they settle.
           savePlaces([i])
-          // One undo step puts the layout back as it was before the drag.
-          const asked = layoutBefore
-          layoutBefore = null
-          if (asked !== null) {
-            void asked.then((before) => historyStore.run({ kind: 'graphPositions', before, after: null }))
-          }
           // The layout finds the node's new place. Mid-reflow (a switch or
           // a slider still settling) the visible nodes are free already: the
           // node is set down in it, and the reflow goes on.
@@ -2454,7 +2444,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
               <button
                 type="button"
                 className="graph-controls-action graph-controls-action--danger"
-                onClick={handleResetLayout}
+                onClick={() => setAskingReset(true)}
               >
                 <Icon name="arrow_counterclockwise" size={16} />
                 Reset layout
@@ -2470,6 +2460,16 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
         role="img"
         aria-label={data ? `Graph of ${data.slots.length} nodes and ${data.source.length} edges` : 'Graph'}
       />
+      {askingReset && (
+        <ConfirmDialog
+          title="Reset the layout?"
+          body={<p>Every node’s place goes, and the graph lays itself out again. Undo can’t bring the places back.</p>}
+          confirmLabel="Reset layout"
+          destructive
+          onConfirm={() => void handleResetLayout()}
+          onCancel={() => setAskingReset(false)}
+        />
+      )}
       {preview && (
         <GraphNodePreview
           key={preview.blockId}

@@ -59,7 +59,6 @@ import type {
   GraphNames,
   GraphOpen,
   GraphPlaces,
-  GraphPosition,
   GraphSlots,
   MissingRequiredProp,
   Placement,
@@ -1510,14 +1509,6 @@ export async function findGraphNodes(query: string): Promise<GraphFound> {
 
 export async function getGraphMembership(ids: readonly string[]): Promise<GraphMembership> {
   return invoke<GraphMembership>('get_graph_membership', { ids })
-}
-
-export async function getGraphPositions(): Promise<GraphPosition[]> {
-  return invoke<GraphPosition[]>('get_graph_positions')
-}
-
-export async function saveGraphPositions(positions: GraphPosition[]): Promise<void> {
-  return invoke<void>('save_graph_positions', { positions })
 }
 
 /** Places the Graph found by slot (EA14d, part 3); answers how many were saved. */

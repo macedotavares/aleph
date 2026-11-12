@@ -11,7 +11,7 @@ import type { Database } from 'better-sqlite3'
 import { openDatabase } from './db/index.js'
 import { loadWorkspace } from './org-sync/load.js'
 import { setAssetWidth } from './services/asset-widths.js'
-import { saveGraphPositions } from './services/graph.js'
+import { writeGraphPositions } from './services/graph.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
 import { POSITIONS, readCopy, WIDTHS, WorkspaceCopies, writeCopyText, type Copy } from './workspace-files.js'
 
@@ -249,7 +249,7 @@ describe('in a session', () => {
   it('writes positions and widths a second after their change', async () => {
     const s = start()
     const ctx = s.getCtx()!
-    saveGraphPositions(ctx, [{ nodeId: A, x: 1, y: 2 }])
+    writeGraphPositions(ctx, [[A, 1, 2]])
     setAssetWidth(ctx, B, 'assets/b.png', 120)
     await until(() => existsSync(join(ws(), '.aleph', POSITIONS.name)) && existsSync(join(ws(), '.aleph', WIDTHS.name)))
     expect(copyIn(POSITIONS.name)).toEqual({ [A]: [1, 2] })
@@ -258,7 +258,7 @@ describe('in a session', () => {
 
   it('writes positions and widths still waiting at quit', () => {
     const s = start()
-    saveGraphPositions(s.getCtx()!, [{ nodeId: A, x: 3, y: 4 }])
+    writeGraphPositions(s.getCtx()!, [[A, 3, 4]])
     s.close()
     session = null
     expect(copyIn(POSITIONS.name)).toEqual({ [A]: [3, 4] })

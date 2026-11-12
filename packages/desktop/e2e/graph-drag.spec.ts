@@ -5,6 +5,8 @@
 // accent. The node follows the pointer a tick behind, so a fast drag slipped
 // off it and the hover handlers fired over and over.
 
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { graphCamera, graphNode, waitForGraph, worldPositions } from './graph.js'
 import { gotoSection, launchWith } from './workspace.js'
@@ -205,42 +207,74 @@ test('any vertical scroll zooms; a horizontal-dominant one pans sideways', async
   }
 })
 
-// A node's drag is one undo step: the layout before it comes back, and redo
-// puts the drag back (TASKS.md, Outliner, "Undo doesn't cover…").
-test('undo puts the graph back as it was before a drag, and redo puts the drag back', async () => {
+/** The places the folder carries, by node id (V2): written a second after the last save. */
+function savedPlaces(dir: string): Map<string, [number, number]> {
+  try {
+    const text = readFileSync(join(dir, '.aleph', 'graph-positions.json'), 'utf8')
+    return new Map(Object.entries(JSON.parse(text) as Record<string, [number, number]>))
+  } catch {
+    return new Map()
+  }
+}
+
+/** Drags a node some 160 px right, by the pointer. */
+async function dragNode(page: Page, nodeId: string): Promise<void> {
+  const { sx: x, sy: y } = await graphNode(page, nodeId)
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  for (let i = 1; i <= 8; i++) await page.mouse.move(x + i * 20, y + i * 6)
+  await page.mouse.up()
+}
+
+/** Drags a node, and answers the place the folder carries for it once the drop has settled. */
+async function dragAndSave(page: Page, dir: string, nodeId: string): Promise<[number, number]> {
+  await page.waitForTimeout(2500) // the layout settles, and saves
+  const was = savedPlaces(dir).get(nodeId)
+  await dragNode(page, nodeId)
+  await expect.poll(() => {
+    const now = savedPlaces(dir).get(nodeId)
+    return now !== undefined && (was === undefined || Math.abs(now[0] - was[0]) > 60)
+  }, { timeout: 10_000 }).toBe(true)
+  await page.waitForTimeout(2500) // the drop's neighbourhood settles, and saves
+  return savedPlaces(dir).get(nodeId)!
+}
+
+// Node places are no undo step (2026-11-12, at your word): Cmd+Z after a
+// drag leaves the node where it was let go, and Reset layout asks first,
+// since nothing brings the places back.
+test('a drag is no undo step, and Reset layout asks before it clears the places', async () => {
   const ws = await launchWith(ORG)
   const { page } = ws
-  type Pos = { nodeId: string; x: number; y: number }
-  const positions = async () =>
-    new Map(
-      (await page.evaluate(() =>
-        (window as unknown as { aleph: { invoke: (c: string, a: unknown) => Promise<Pos[]> } }).aleph.invoke('get_graph_positions', {}),
-      )).map((p) => [p.nodeId, p] as const),
-    )
   try {
     await gotoSection(page, 'Graph')
     const nodeId = (await waitForGraph(page)).nodes[0]!.id
-    await page.waitForTimeout(2500) // the layout settles, and saves
-    const before = await positions()
-
-    const { sx: x, sy: y } = await graphNode(page, nodeId)
-    await page.mouse.move(x, y)
-    await page.mouse.down()
-    for (let i = 1; i <= 8; i++) await page.mouse.move(x + i * 20, y + i * 6)
-    await page.mouse.up()
-    await page.waitForTimeout(2500)
-    const dragged = (await positions()).get(nodeId)!
-    const was = before.get(nodeId)
-    expect(was === undefined || Math.abs(dragged.x - was.x) > 60).toBe(true)
+    const dropped = await dragAndSave(page, ws.dir, nodeId)
 
     await page.keyboard.press('Meta+z')
-    await expect.poll(async () => {
-      const now = await positions()
-      return [...before].every(([id, p]) => Math.abs((now.get(id)?.x ?? NaN) - p.x) < 1) && now.size === before.size
-    }, { timeout: 10_000 }).toBe(true)
+    await page.waitForTimeout(2500)
+    expect(savedPlaces(ws.dir).get(nodeId)).toEqual(dropped)
 
-    await page.keyboard.press('Meta+Shift+z')
-    await expect.poll(async () => Math.abs(((await positions()).get(nodeId)?.x ?? NaN) - dragged.x) < 1, { timeout: 10_000 }).toBe(true)
+    const reset = page.locator('.graph-controls-action', { hasText: 'Reset layout' })
+    const dialog = page.locator('.confirm-dialog')
+    await reset.click()
+    await expect(dialog).toContainText('Reset the layout?')
+    await dialog.getByRole('button', { name: 'Cancel' }).click()
+    await expect(dialog).toHaveCount(0)
+    await page.waitForTimeout(2500)
+    expect(savedPlaces(ws.dir).get(nodeId)).toEqual(dropped)
+
+    await reset.click()
+    await dialog.getByRole('button', { name: 'Reset layout' }).click()
+    await expect(dialog).toHaveCount(0)
+    const elsewhere = () => {
+      const now = savedPlaces(ws.dir).get(nodeId)
+      return now === undefined || now[0] !== dropped[0] || now[1] !== dropped[1]
+    }
+    await expect.poll(elsewhere, { timeout: 15_000 }).toBe(true)
+    await page.waitForTimeout(2500) // the new layout settles, and saves
+    await page.keyboard.press('Meta+z')
+    await page.waitForTimeout(2500)
+    expect(elsewhere()).toBe(true)
   } finally {
     await ws.close()
   }
@@ -251,30 +285,18 @@ test('undo puts the graph back as it was before a drag, and redo puts the drag b
 // on a new Mac or after a move, a dragged node is where it was left.
 test('a dragged node keeps its place with the app’s data gone, the folder carrying the layout', async () => {
   const ws = await launchWith(ORG)
-  type Pos = { nodeId: string; x: number; y: number }
-  const positions = async (page: Page) =>
-    new Map(
-      (await page.evaluate(() =>
-        (window as unknown as { aleph: { invoke: (c: string, a: unknown) => Promise<Pos[]> } }).aleph.invoke('get_graph_positions', {}),
-      )).map((p) => [p.nodeId, p] as const),
-    )
   try {
     const { page } = ws
     await gotoSection(page, 'Graph')
     const nodeId = (await waitForGraph(page)).nodes[0]!.id
-    await page.waitForTimeout(2500) // the layout settles, and saves
-    const { sx: x, sy: y } = await graphNode(page, nodeId)
-    await page.mouse.move(x, y)
-    await page.mouse.down()
-    for (let i = 1; i <= 8; i++) await page.mouse.move(x + i * 20, y + i * 6)
-    await page.mouse.up()
-    await page.waitForTimeout(2500)
-    const dragged = (await positions(page)).get(nodeId)!
+    const dragged = await dragAndSave(page, ws.dir, nodeId)
 
     const reopened = await ws.reopen()
+    await gotoSection(reopened, 'Graph')
+    await waitForGraph(reopened)
     await expect.poll(async () => {
-      const now = (await positions(reopened)).get(nodeId)
-      return now !== undefined && Math.abs(now.x - dragged.x) < 1 && Math.abs(now.y - dragged.y) < 1
+      const now = await graphNode(reopened, nodeId)
+      return Math.abs(now.x - dragged[0]) < 1 && Math.abs(now.y - dragged[1]) < 1
     }, { timeout: 10_000 }).toBe(true)
   } finally {
     await ws.close()

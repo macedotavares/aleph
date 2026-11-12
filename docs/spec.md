@@ -2892,8 +2892,10 @@ been fetched again.
 Covered by `e2e/undo-gestures.spec.ts` (49 gestures, each undone, redone and
 undone again, then read back from the file after a reload) and
 `e2e/undo-coverage.spec.ts`. Pinning, unpinning and a tag's colour are steps
-since 2026-10-05, and a rename's labels since 2026-10-06. Not recorded yet:
-graph positions, and removing a key from a block's Properties.
+since 2026-10-05, a rename's labels since 2026-10-06, and taking a field off a
+block since 2026-10-08. The Graph's node places are no undo step (since
+2026-11-12, at the author's word): Cmd+Z after a drag leaves the node where it
+was let go, and Reset layout asks first (§12.5).
 
 ### 11.7 Clipboard and Paste
 
@@ -3549,7 +3551,8 @@ workspace folder's `.aleph/` (V2), so they survive a reload, a rebuild, a
 workspace switch and a lost index, and one in the kept graph's records
 for the open. A node's place goes when its block leaves the index for
 good, or its tag is neither carried nor named. "Reset layout" clears them
-all.
+all, once you confirm it: places are no undo step (since 2026-11-12), so
+nothing brings them back.
 
 ### 12.6 Interaction
 

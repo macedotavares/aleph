@@ -477,7 +477,9 @@ grow into a modal system. **Revised 2026-10-14**: a default set on a field
 in use asks "Fill 2 empty idade fields with 13?" (TASKS.md, Properties &
 tags), the first caller that writes rather than deletes, so its button is
 `.btn--primary` (`destructive` off); still a title, counts in a sentence
-and one button.
+and one button. **Revised 2026-11-12**: the Graph's Reset layout asks "Reset
+the layout?" before it clears every node's place, destructive, since node
+places are no undo step; no count, the whole layout goes.
 
 Paints through `.overlay-surface`, so it is not an eleventh hand-painted
 panel; its own CSS says only what makes it a dialog rather than a popover —

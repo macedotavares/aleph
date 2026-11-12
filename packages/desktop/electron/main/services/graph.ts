@@ -12,7 +12,6 @@ import {
   ROOT_BLOCK_ID,
   TAGS_BLOCK_ID,
 } from '@aleph/org'
-import type { GraphPosition } from '@aleph/shared'
 import { CODE_KIND, FIELDS_KIND, UNTITLED_SEARCH_LABEL, calendarLabel, codeTitle, dateBlockLabel, dateValueDayList, displayTagName, parseDateValue, plainInline } from '@aleph/shared'
 import type { Database } from 'better-sqlite3'
 import { statement } from '../db/statements.js'
@@ -103,11 +102,6 @@ interface RefEdgeRow {
 interface PlacementEdgeRow {
   parent_id: string
   block_id: string
-}
-interface PositionRow {
-  node_id: string
-  x: number
-  y: number
 }
 
 /**
@@ -359,22 +353,7 @@ export function tagNodeLabel(tag: string): string {
   return `#${displayTagName(tag)}`
 }
 
-export function getGraphPositions(ctx: Ctx): GraphPosition[] {
-  const rows = ctx.db
-    .prepare('SELECT node_id, x, y FROM graph_node_positions')
-    .all() as PositionRow[]
-  return rows.map((row) => ({ nodeId: row.node_id, x: row.x, y: row.y }))
-}
-
-/** Places by node id: an undo step's, and a test's. The Graph saves by slot (`saveGraphPlaces`, graph-kept.ts). */
-export function saveGraphPositions(ctx: Ctx, positions: GraphPosition[]): void {
-  writeGraphPositions(
-    ctx,
-    positions.map(p => [p.nodeId, p.x, p.y]),
-  )
-}
-
-/** Each node's place saved, by its id. */
+/** Each node's place saved, by its id: the Graph's saves by slot (`saveGraphPlaces`, graph-kept.ts), and a test's. */
 export function writeGraphPositions(ctx: Ctx, rows: ReadonlyArray<readonly [id: string, x: number, y: number]>): void {
   if (rows.length === 0) {
     return

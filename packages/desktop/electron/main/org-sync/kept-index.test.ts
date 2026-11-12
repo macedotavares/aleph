@@ -43,7 +43,7 @@ import { setBlockKind, setSearchQuery } from '../services/search.js'
 import { setBlockView } from '../services/views.js'
 import { keepTrail, replaceTrailPath } from '../services/trail-keep.js'
 import { setDatePropertyValue } from '../services/date-values.js'
-import { saveGraphPositions } from '../services/graph.js'
+import { writeGraphPositions } from '../services/graph.js'
 import { setAssetWidth } from '../services/asset-widths.js'
 import { deleteForGood } from '../services/trash-view.js'
 import { restoreBlock } from '../services/trash.js'
@@ -311,9 +311,9 @@ describe('an index opened without a load is the one a rebuild makes', () => {
   it('after positions saved, images resized, and rows with widths trashed, one deleted for good (V2)', () => {
     const { path, kept, rebuilt } = session(
       ctx => {
-        saveGraphPositions(ctx, [
-          { nodeId: PERSON, x: 10.4, y: -3.6 },
-          { nodeId: 'tag:task', x: 1, y: 2 },
+        writeGraphPositions(ctx, [
+          [PERSON, 10.4, -3.6],
+          ['tag:task', 1, 2],
         ])
         setAssetWidth(ctx, PROJECT, 'assets/a.png', 320)
         setAssetWidth(ctx, STEP, 'assets/b.png', 200)

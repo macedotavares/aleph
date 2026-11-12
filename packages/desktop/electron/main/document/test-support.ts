@@ -5,7 +5,7 @@ import type { Database } from 'better-sqlite3'
 import { DOCUMENT_ROOTS, LIBRARY_BLOCK_ID, type WorkspaceSettings } from '@aleph/shared'
 import { setAssetWidth } from '../services/asset-widths.js'
 import type { Ctx } from '../services/context.js'
-import { saveGraphPositions } from '../services/graph.js'
+import { writeGraphPositions } from '../services/graph.js'
 import { settingsFromIndex, writeSettingsToIndex } from '../workspace-settings.js'
 import { DocumentReader, SETTINGS } from './reader.js'
 import type { BucketStore } from './store.js'
@@ -19,7 +19,7 @@ import type { BucketStore } from './store.js'
 export function layoutOps(ctx: Ctx, walk: { at: { n: number }; pick: <T>(xs: readonly T[]) => T; live: () => string[] }): Array<() => void> {
   const { at, pick, live } = walk
   return [
-    () => saveGraphPositions(ctx, [{ nodeId: pick([...live(), 'tag:task', 'tag:area/sub']), x: at.n, y: -at.n }]),
+    () => writeGraphPositions(ctx, [[pick([...live(), 'tag:task', 'tag:area/sub']), at.n, -at.n]]),
     () => setAssetWidth(ctx, pick(live()), pick(['assets/a.png', 'assets/sub/b.png']), at.n % 3 === 0 ? null : 100 + at.n),
     // A setting changed, as a window's Settings writes it (EA13c).
     () => {

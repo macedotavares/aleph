@@ -80,9 +80,6 @@ export function touchedBy(commands: readonly Command[]): Touched {
       case 'hideBlockField':
         blocks.add(c.receipt.blockId)
         break
-      case 'graphPositions':
-        // The graph has no rows to mark.
-        break
       case 'dissolveLibraryNode':
         blocks.add(c.receipt.blockId)
         for (const copy of c.receipt.copies) placements.add(copy.placementId)

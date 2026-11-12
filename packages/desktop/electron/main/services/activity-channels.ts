@@ -308,8 +308,6 @@ export const CHANNELS: Record<string, ChannelUse> = {
   graph_slots: READ,
   find_graph_nodes: READ,
   get_graph_membership: READ,
-  get_graph_positions: READ,
-  save_graph_positions: UPKEEP,
   save_graph_places: UPKEEP,
   clear_graph_positions: UPKEEP,
 

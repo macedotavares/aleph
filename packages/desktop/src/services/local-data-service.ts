@@ -45,7 +45,6 @@ import type {
   GraphNames,
   GraphOpen,
   GraphPlaces,
-  GraphPosition,
   GraphSlots,
   Placement,
   PropertyDefinition,
@@ -396,8 +395,6 @@ export interface LocalDataService {
   findGraphNodes(query: string): Promise<GraphFound>
   /** Which of `ids` the graph draws, as which node (a tag's block as its tag's). */
   getGraphMembership(ids: readonly string[]): Promise<GraphMembership>
-  getGraphPositions(): Promise<GraphPosition[]>
-  saveGraphPositions(positions: GraphPosition[]): Promise<void>
   /** Places the Graph found by slot, as of the change set its copy held: how many were saved. */
   saveGraphPlaces(places: GraphPlaces): Promise<number>
   clearGraphPositions(): Promise<void>
@@ -676,8 +673,6 @@ class ElectronLocalDataService implements LocalDataService {
   graphSlots(ids: readonly string[]) { return ipc.graphSlots(ids) }
   findGraphNodes(query: string) { return ipc.findGraphNodes(query) }
   getGraphMembership(ids: readonly string[]) { return ipc.getGraphMembership(ids) }
-  getGraphPositions() { return ipc.getGraphPositions() }
-  saveGraphPositions(positions: GraphPosition[]) { return ipc.saveGraphPositions(positions) }
   saveGraphPlaces(places: GraphPlaces) { return ipc.saveGraphPlaces(places) }
   clearGraphPositions() { return ipc.clearGraphPositions() }
   setBlockKind(blockId: string, kind: BlockKind | null) { return ipc.setBlockKind(blockId, kind) }

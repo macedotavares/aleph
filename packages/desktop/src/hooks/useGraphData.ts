@@ -54,7 +54,7 @@ export function useGraphData(shown = true) {
     }
   }, [names])
 
-  // Opened at mount and again at each `graph` bump: a Reset layout, its undo.
+  // Opened at mount and again at each `graph` bump: a Reset layout.
   useEffect(() => {
     setError(null)
     copyRef.current?.open()

@@ -13,7 +13,7 @@ import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { WorkspaceCopies } from '../workspace-files.js'
 import type { Ctx } from './context.js'
-import { saveGraphPositions } from './graph.js'
+import { writeGraphPositions } from './graph.js'
 import { getGraphMembership, settleGraph } from './graph-kept.js'
 import { readGraph } from '../../../test-support/graph-read.js'
 import { trashBlock } from './trash.js'
@@ -108,9 +108,9 @@ describe('the graph', () => {
       const copies = new WorkspaceCopies(ctx.db, dir)
       copies.install()
       const GONE = 'fa000000-0000-4000-a000-0000000000ff'
-      saveGraphPositions(ctx, [
-        { nodeId: GONE, x: 1.2, y: 2 },
-        { nodeId: ANA, x: 3, y: 4.6 },
+      writeGraphPositions(ctx, [
+        [GONE, 1.2, 2],
+        [ANA, 3, 4.6],
       ])
       copies.flushLayout()
       const copy = () => JSON.parse(readFileSync(join(dir, '.aleph', 'graph-positions.json'), 'utf8')) as unknown

@@ -782,8 +782,6 @@ function primaryBlockIdForCommand(cmd: Command): string | null {
       return cmd.pageId
     case 'hideBlockField':
       return cmd.receipt.blockId
-    case 'graphPositions':
-      return null
     case 'pasteRows':
       return cmd.receipt.created[0]?.blockId ?? cmd.receipt.placed[0]?.blockId ?? cmd.receipt.restored[0]?.blockId ?? null
     case 'convertToClone':
@@ -1013,13 +1011,6 @@ async function applyCommand(
         // is actually on disk so the next undo reverses the right rows.
         if (again !== null) cmd.bound = again
       }
-      return
-    }
-    case 'graphPositions': {
-      if (dir === 'undo') cmd.after = await svc.getGraphPositions()
-      const positions = dir === 'undo' ? cmd.before : (cmd.after ?? [])
-      await svc.clearGraphPositions()
-      if (positions.length > 0) await svc.saveGraphPositions(positions)
       return
     }
     case 'hideBlockField': {

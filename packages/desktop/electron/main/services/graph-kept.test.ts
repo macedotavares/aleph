@@ -20,7 +20,7 @@ import { OrgWriter } from '../org-sync/org-writer.js'
 import { HeldGraph } from '../../../src/lib/held-graph.js'
 import { addPropertyValue, addTag, addTagProperty, createPropertyDefinition, getBlockProperties, getOrCreateDate, removePropertyValue, removeTag, updateBlock, updatePropertyDefinition } from './blocks.js'
 import type { Ctx } from './context.js'
-import { clearGraphPositions, dayLabel, projectGraph, saveGraphPositions, tagNodeId } from './graph.js'
+import { clearGraphPositions, dayLabel, projectGraph, writeGraphPositions, tagNodeId } from './graph.js'
 import { buildGraph, getGraphMembership, graphNames, graphSlots, openGraph, saveGraphPlaces, settleGraph, takeGraphDelta } from './graph-kept.js'
 import { createPlacement } from './placements.js'
 import { deleteForGood } from './trash-view.js'
@@ -235,8 +235,8 @@ describe('the kept graph', () => {
         const ids = nodes()
         if (ids.length === 0) return
         const id = pick(ids)
-        saveGraphPositions(ctx, [{ nodeId: id, x: at.n, y: -at.n }])
-        if (random() < 0.5) saveGraphPositions(ctx, [{ nodeId: id, x: at.n + 1, y: -at.n }])
+        writeGraphPositions(ctx, [[id, at.n, -at.n]])
+        if (random() < 0.5) writeGraphPositions(ctx, [[id, at.n + 1, -at.n]])
       },
       () => {
         if (random() < 0.1) clearGraphPositions(ctx)
@@ -270,8 +270,8 @@ describe('the kept graph', () => {
   it('takes a place saved twice before a settle, and a text and its tags written twice', () => {
     const { ctx, check } = session()
     const id = db.prepare('SELECT id FROM graph_nodes WHERE id NOT LIKE ? ORDER BY slot LIMIT 1').pluck().get('tag:%') as string
-    saveGraphPositions(ctx, [{ nodeId: id, x: 1, y: 2 }])
-    saveGraphPositions(ctx, [{ nodeId: id, x: 3, y: 4 }])
+    writeGraphPositions(ctx, [[id, 1, 2]])
+    writeGraphPositions(ctx, [[id, 3, 4]])
     expect(db.prepare('SELECT x, y FROM graph_node_positions WHERE node_id = ?').get(id)).toEqual({ x: 3, y: 4 })
     updateBlock(ctx, id, 'Once', null)
     updateBlock(ctx, id, 'Twice', null)

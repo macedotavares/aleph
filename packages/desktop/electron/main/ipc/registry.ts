@@ -9,7 +9,7 @@
 // Tauri's `invoke(name, { ... })` convention, which is why the wrappers in
 // `src/lib/ipc.ts` kept their signatures byte for byte.
 
-import { TRAIL_CONFIG, type ActivityReport, type BlockKind, type BlockView, type CaptureDraft, type ClearedTemplateMark, type GraphPlaces, type GraphPosition, type HiddenBlockField, type KeepTrailRequest, type RelabelReceipt, type ReplaceTrailPathRequest, type RestoreReceipt, type SearchQuery } from '@aleph/shared'
+import { TRAIL_CONFIG, type ActivityReport, type BlockKind, type BlockView, type CaptureDraft, type ClearedTemplateMark, type GraphPlaces, type HiddenBlockField, type KeepTrailRequest, type RelabelReceipt, type ReplaceTrailPathRequest, type RestoreReceipt, type SearchQuery } from '@aleph/shared'
 import type { Ctx } from '../services/context.js'
 import * as blocks from '../services/blocks.js'
 import * as devices from '../services/devices.js'
@@ -282,9 +282,6 @@ export const HANDLERS: Record<string, Handler> = {
   graph_slots: (c, x) => graphKept.graphSlots(c, a<string[]>(x, 'ids')),
   find_graph_nodes: (c, x) => graphFind.findGraphNodes(c, a(x, 'query')),
   get_graph_membership: (c, x) => graphKept.getGraphMembership(c, a(x, 'ids')),
-  get_graph_positions: c => graph.getGraphPositions(c),
-  save_graph_positions: (c, x) =>
-    graph.saveGraphPositions(c, a<GraphPosition[]>(x, 'positions')),
   save_graph_places: (c, x) => graphKept.saveGraphPlaces(c, a<GraphPlaces>(x, 'places'), everythingSeq()),
   clear_graph_positions: c => graph.clearGraphPositions(c),
 
