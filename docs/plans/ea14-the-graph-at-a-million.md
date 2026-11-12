@@ -744,9 +744,9 @@ Parts in order, each its own commits, each checked before the next.
    chunks alone; ids and labels read by slot as they're needed. Built
    2026-11-11 (below).
 4. **The first layout in levels**, with the badge's progress (4a, built
-   2026-11-12, below); and a run's load off the window's thread (4b), the
-   864 ms cosmos.gl's data takes at a million, which every run of the
-   whole graph pays.
+   2026-11-12, below); and a run's load off the window's thread (4b, built
+   2026-11-12, below), the 864 ms cosmos.gl's data takes at a million,
+   which every run of the whole graph pays.
 5. **The places in 64 files**, written where they changed, measured with
    the document's log at a million.
 6. **The probe at 100,000, the run at a million**, the layout's shape test,
@@ -1126,6 +1126,67 @@ node not drawn until its level comes (the other way drew every node from
 the start, stacked under its parent until its level spread it, its colour
 over its parent's); the levels' sizes and runs; and the badge's naming of
 a first layout alone, and of another layout only past 3 s.
+
+**Part 4b, built 2026-11-12** (`lib/graph-load.ts`, on a thread of its own
+by `graph-load.worker.ts`; the patch's `GraphSimulation.loadPrepared`).
+Begun at your "do it" of the same day.
+
+- **Measured first** (`audit/graph`, `app-load`). At a million nodes
+  cosmos.gl's `applyData` held the window's thread 710 to 760 ms with the
+  links alone, 840 to 860 ms with the tag edges. Its uploads to the GPU
+  took 82 to 133 ms of it. The rest was the CPU's: two random numbers for
+  each of the repulsion's million texels (140 to 200 ms: its generator
+  memoizes a distribution by a string at each draw), each link
+  direction's four textures one link at a time (160 to 230 ms each), the
+  links grouped by each end (105 to 141 ms), and arrays only cosmos.gl's
+  drawing reads (colours, shapes, image sizes, about 50 ms), which the
+  layout never draws.
+- **The data built on a thread of its own** (`buildLoad`): the places'
+  texels, the pinned, the repulsion's random values, the links grouped and
+  counted, each direction's textures, the collision's sizes. The
+  simulation's store draws its random numbers from a generator of ours
+  (`LayoutRandom`, sfc32), whose state is four integers: the thread draws
+  from where the window's stands, in cosmos.gl's order, and hands the state
+  back. 87 to 108 ms at a million.
+- **The patch loads it with no loop** (`loadPrepared`). The forces take
+  their textures built; a simulation loaded so makes none of the drawing's
+  buffers or programs, and its velocities are cleared on the GPU. The work
+  comes back in pieces, each upload a band of a texture's rows, 4 MB at
+  most, and the layout runs them as jobs within the frame's budget (0.2 ms
+  a MB), then the run's steps.
+- **A run waits for its data**, the drawing going on. A node set down by
+  hand meanwhile, and a slider's warmth, reach the run as it starts. The
+  Graph builds the run in typed arrays (`wholeRun`): 20 to 33 ms at a
+  million nodes. Arrays of numbers took 96 to 139 ms (timed apart, in
+  Node).
+- **Exact.** `graph-load.test.ts` runs cosmos.gl's own forces on a
+  stand-in device and holds each array `buildLoad` makes to the one
+  cosmos.gl builds from the same random numbers, and the state after
+  (and fails with a link's bias reversed). `app-load --check` loads a
+  simulation each way on one context, from the same places and numbers,
+  the links' rest lengths varied and some nodes pinned: after 20 steps at
+  100,000 nodes and 4 at a million with the tag edges, every node stands
+  where the other's does, to the bit. One texture left wrong on purpose
+  (`--spoil`) puts 185,000 coordinates apart at 100,000.
+
+**Measured** at a million (`app-load --prepared=1`), the window's thread:
+
+| | cosmos.gl's load | Part 4b |
+|---|---|---|
+| The links alone | 710 to 760 ms, one task | 77 to 135 ms, 103 jobs, 5.7 ms at most |
+| With the tag edges | 840 to 860 ms, one task | 94 to 109 ms, 133 jobs, 7.4 ms at most |
+| On the thread | | 87 to 108 ms |
+
+A simulation's first load also compiles its programs, a job of 15 to 16
+ms. The first layout in levels at a million (`app-levels`) lays out as
+part 4a's did: the shape at 3.1 s, the runs' end at 98 to 102 s,
+neighbours near 0.088. The loads' time on the window's thread, a level
+each, went from 42, 34, 137 and 631 ms to 1, 1, 2 and 12.
+
+**Found, for part 6:** past the load, at a million the window's thread
+still has long tasks: the first frame with the million drawn (370 ms in
+the harness), the last level's start (130 ms), and seven of 100 to 170 ms
+over the 90 s of the last level's run.
 
 ## Risks
 

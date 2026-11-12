@@ -8,6 +8,17 @@ import { appLayout } from './app-layout.js'
 import { appGpuLayout } from './app-gpu-layout.js'
 import { appTune } from './app-tune.js'
 import { appLevels } from './app-levels.js'
+import { appLoad } from './app-load.js'
+
+// The app's load thread (src/lib/graph-load-worker.ts), from build.sh's
+// bundle of it: the app's module worker has no file of its own here.
+const NativeWorker = Worker
+globalThis.Worker = class extends NativeWorker {
+  constructor(url: string | URL, options?: WorkerOptions) {
+    const load = String(url).endsWith('graph-load.worker.ts')
+    super(load ? 'out/graph-load-worker.js' : url, load ? {} : options)
+  }
+} as typeof Worker
 
 type Test = (g: ReturnType<typeof loadGraph>, size: string, layout?: string) => Promise<void>
 const tests: Record<string, Test> = {
@@ -19,6 +30,7 @@ const tests: Record<string, Test> = {
   'app-gpu-layout': appGpuLayout,
   'app-tune': appTune,
   'app-levels': appLevels,
+  'app-load': appLoad,
   'draw-cosmos': drawCosmos,
   'layout-cosmos': (g, s) => layoutCosmos(g, s),
   'layout-d3': (g, s) => layoutWorker('d3', g, s),

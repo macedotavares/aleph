@@ -273,6 +273,16 @@ describe('cosmos.gl\'s inner parts', () => {
     expect(source).toContain('const o = seed ?? t.getRandomFloat(0, 1);')
   })
 
+  it('loads a run\'s data built on another thread, in pieces (EA14d, part 4b)', () => {
+    for (const name of ['loadPrepared(p, alpha, bandBytes)', 'clearSimulationResources()', 'exitNone(e)', 'create(prepared)', 'create(e, q)', 'create(q)']) {
+      expect(source).toContain(`  ${name} {`)
+    }
+    // A simulation loaded so builds no drawing.
+    expect(source).toContain('if (this.simulationOnly) {')
+    // Its random numbers come from the store's `random`, which the layout makes its own (lib/graph-load.ts).
+    expect(source).toContain('getRandomFloat(e, t) {\n    return this.random.float(e, t);')
+  })
+
   it('ends each node\'s walk of its links at its own, from the range\'s start', () => {
     expect(source).toContain('for (float i = rangeFrom; i < rangeTo; i += 1.0) {\n      if (i >= linkAmount) break;')
     expect(source).toContain('d = r === 0 ? 0 : r * this.linksPerPass')

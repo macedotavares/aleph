@@ -158,7 +158,9 @@ export async function appLevels(g: Graph, size: string): Promise<void> {
   }
 
   const long: number[] = []
-  const obs = new PerformanceObserver(list => { for (const e of list.getEntries()) long.push(Math.round(e.duration)) })
+  // Each long task's start, from the first frame, and its length.
+  const longAt: [number, number][] = []
+  const obs = new PerformanceObserver(list => { for (const e of list.getEntries()) { long.push(Math.round(e.duration)); longAt.push([Math.round(e.startTime), Math.round(e.duration)]) } })
   obs.observe({ type: 'longtask', buffered: false })
   const gaps: number[] = []
   let last = await frame()
@@ -268,6 +270,7 @@ export async function appLevels(g: Graph, size: string): Promise<void> {
   out['slow'] = gaps.filter(x => x > 34).length
   out['long'] = long.length
   out['longMost'] = Math.max(0, ...long)
+  out['longAt'] = longAt.filter(([, d]) => d >= 100).map(([at, d]) => [at - Math.round(t0), d])
   out['beforeFinish'] = measure(g, scene.x, scene.y, shown, sample)
 
   // The app's finish (GraphView's `finishWhole`): past 50,000 nodes the

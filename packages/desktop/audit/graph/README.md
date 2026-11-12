@@ -64,4 +64,17 @@ each run's load and cosmos.gl's steps inside it (`loadParts`), the long
 tasks and slow frames, and the layout's measures before and after the
 finish (`layout-measures.ts`, sampled past `--sample` nodes). `--where=1`
 says where the nodes outside the first component stand, `--first`,
-`--ratio`, `--levelAlpha` and `--levelDecay` set the levels.
+`--ratio`, `--levelAlpha` and `--levelDecay` set the levels. `longAt` lists
+each long task of 100 ms or more, from the first frame, and its length.
+
+`app-load` (EA14d, part 4b) times a run's load on the page's thread at a
+size: cosmos.gl's own `applyData`, each of its parts and the GL calls inside
+them (`--tags=1` with the tag edges, `--repeat` loads on one simulation), or
+with `--prepared=1` the patch's `loadPrepared`, its data built here by the
+app's `buildLoad` (timed apart: the app builds it on a thread), each piece
+timed. `--check=<steps>` loads a simulation each way on one context from the
+same places and random numbers, then runs that many whole steps of each, and
+counts the coordinates apart; `--spoil=random|repulsion|pinned|sizes` leaves
+one prepared texture wrong, to see the check catch it. build.sh bundles the
+app's load thread as `out/graph-load-worker.js`, and the page starts that
+file when the app's code asks for its module worker.

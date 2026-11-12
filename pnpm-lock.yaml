@@ -6,7 +6,7 @@ settings:
 
 patchedDependencies:
   '@cosmos.gl/graph@3.5.1':
-    hash: z52aziyramniilze5xteaewvxa
+    hash: p2gqtdomnqpzhmy4zqhyphztcm
     path: patches/@cosmos.gl__graph@3.5.1.patch
 
 importers:
@@ -79,7 +79,7 @@ importers:
         version: link:../shared
       '@cosmos.gl/graph':
         specifier: 3.5.1
-        version: 3.5.1(patch_hash=z52aziyramniilze5xteaewvxa)(@luma.gl/core@9.3.6)(@luma.gl/engine@9.3.6(@luma.gl/core@9.3.6)(@luma.gl/shadertools@9.3.6(@luma.gl/core@9.3.6)))(@luma.gl/shadertools@9.3.6(@luma.gl/core@9.3.6))(@luma.gl/webgl@9.3.6(@luma.gl/core@9.3.6))
+        version: 3.5.1(patch_hash=p2gqtdomnqpzhmy4zqhyphztcm)(@luma.gl/core@9.3.6)(@luma.gl/engine@9.3.6(@luma.gl/core@9.3.6)(@luma.gl/shadertools@9.3.6(@luma.gl/core@9.3.6)))(@luma.gl/shadertools@9.3.6(@luma.gl/core@9.3.6))(@luma.gl/webgl@9.3.6(@luma.gl/core@9.3.6))
       '@floating-ui/dom':
         specifier: ^1.8.0
         version: 1.8.0
@@ -3578,7 +3578,7 @@ snapshots:
       '@babel/helper-string-parser': 7.27.1
       '@babel/helper-validator-identifier': 7.28.5
 
-  '@cosmos.gl/graph@3.5.1(patch_hash=z52aziyramniilze5xteaewvxa)(@luma.gl/core@9.3.6)(@luma.gl/engine@9.3.6(@luma.gl/core@9.3.6)(@luma.gl/shadertools@9.3.6(@luma.gl/core@9.3.6)))(@luma.gl/shadertools@9.3.6(@luma.gl/core@9.3.6))(@luma.gl/webgl@9.3.6(@luma.gl/core@9.3.6))':
+  '@cosmos.gl/graph@3.5.1(patch_hash=p2gqtdomnqpzhmy4zqhyphztcm)(@luma.gl/core@9.3.6)(@luma.gl/engine@9.3.6(@luma.gl/core@9.3.6)(@luma.gl/shadertools@9.3.6(@luma.gl/core@9.3.6)))(@luma.gl/shadertools@9.3.6(@luma.gl/core@9.3.6))(@luma.gl/webgl@9.3.6(@luma.gl/core@9.3.6))':
     dependencies:
       '@luma.gl/core': 9.3.6
       '@luma.gl/engine': 9.3.6(@luma.gl/core@9.3.6)(@luma.gl/shadertools@9.3.6(@luma.gl/core@9.3.6))

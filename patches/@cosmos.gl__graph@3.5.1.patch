@@ -1,8 +1,45 @@
 diff --git a/dist/index.js b/dist/index.js
-index b749ea2bda480ff21d1d0ac91995ecf6f416dcbd..e510b9d1ecdcfe5a92b21796c2b4475ffe107125 100644
+index b749ea2bda480ff21d1d0ac91995ecf6f416dcbd..9ade373dda52a1be6486520a5da22e59a23fda78 100644
 --- a/dist/index.js
 +++ b/dist/index.js
-@@ -3444,6 +3444,8 @@ uniform sampler2D linkInfoTexture; // Texture storing first link indices and amo
+@@ -3130,12 +3130,15 @@ class si extends W {
+   constructor() {
+     super(...arguments), this.gridTargets = [], this.gridTextureSize = 0, this.cellSize = 0;
+   }
+-  create() {
++  create(q) {
+     var p;
+     const { device: e, store: t, data: i, config: n } = this;
+     if (!t.pointsTextureSize || i.pointsNumber === void 0) return;
+     let o = n.pointDefaultSize ?? O.pointDefaultSize;
+-    if (i.pointSizes && i.pointsNumber !== void 0)
++    // Aleph (EA14d, part 4b): `q`, the sizes built elsewhere
++    // (`GraphSimulation.loadPrepared`), which the caller uploads.
++    if (q) o = Math.max(o, q.most);
++    else if (i.pointSizes && i.pointsNumber !== void 0)
+       for (let f = 0; f < i.pointsNumber; f++) o = Math.max(o, i.getResolvedPointSize(f));
+     const r = n.simulationCollisionRadius ?? 0, l = n.simulationCollisionPadding ?? 0, d = (r > 0 ? r : o * 0.5) + l;
+     this.cellSize = Math.max(d * 2, 8), this.gridTextureSize = Math.min(
+@@ -3154,15 +3157,15 @@ class si extends W {
+       });
+       return { texture: f, fbo: g };
+     }));
+-    const h = new Float32Array(t.pointsTextureSize * t.pointsTextureSize * 4);
+-    for (let f = 0; f < i.pointsNumber; f++)
++    const h = q ? q.sizes : new Float32Array(t.pointsTextureSize * t.pointsTextureSize * 4);
++    if (!q) for (let f = 0; f < i.pointsNumber; f++)
+       h[f * 4] = i.getResolvedPointSize(f);
+     (!this.sizeTexture || this.sizeTexture.destroyed || this.sizeTexture.width !== t.pointsTextureSize || this.sizeTexture.height !== t.pointsTextureSize) && (this.sizeTexture && !this.sizeTexture.destroyed && this.sizeTexture.destroy(), this.sizeTexture = e.createTexture({
+       width: t.pointsTextureSize,
+       height: t.pointsTextureSize,
+       format: "rgba32float",
+       usage: m.SAMPLE | m.COPY_DST
+-    })), this.sizeTexture.copyImageData({
++    })), q || this.sizeTexture.copyImageData({
+       data: h,
+       bytesPerRow: P("rgba32float", t.pointsTextureSize),
+       mipLevel: 0,
+@@ -3444,6 +3447,8 @@ uniform sampler2D linkInfoTexture; // Texture storing first link indices and amo
  uniform sampler2D linkIndicesTexture;
  uniform sampler2D linkPropertiesTexture; // Texture storing link bias and strength
  uniform sampler2D linkRandomDistanceTexture;
@@ -11,7 +48,7 @@ index b749ea2bda480ff21d1d0ac91995ecf6f416dcbd..e510b9d1ecdcfe5a92b21796c2b4475f
  
  #ifdef USE_UNIFORM_BUFFERS
  layout(std140) uniform forceLinkUniforms {
-@@ -3452,6 +3454,8 @@ layout(std140) uniform forceLinkUniforms {
+@@ -3452,6 +3457,8 @@ layout(std140) uniform forceLinkUniforms {
    vec2 linkDistRandomVariationRange;
    float linksTextureSize;
    float alpha;
@@ -20,7 +57,7 @@ index b749ea2bda480ff21d1d0ac91995ecf6f416dcbd..e510b9d1ecdcfe5a92b21796c2b4475f
  } forceLink;
  
  #define linkSpring forceLink.linkSpring
-@@ -3459,31 +3463,45 @@ layout(std140) uniform forceLinkUniforms {
+@@ -3459,31 +3466,45 @@ layout(std140) uniform forceLinkUniforms {
  #define linkDistRandomVariationRange forceLink.linkDistRandomVariationRange
  #define linksTextureSize forceLink.linksTextureSize
  #define alpha forceLink.alpha
@@ -72,16 +109,57 @@ index b749ea2bda480ff21d1d0ac91995ecf6f416dcbd..e510b9d1ecdcfe5a92b21796c2b4475f
          if (iCount >= linksTextureSize) {
            iCount = 0.0;
            jCount += 1.0;
-@@ -3536,6 +3554,8 @@ var pe = /* @__PURE__ */ ((a) => (a.OUTGOING = "outgoing", a.INCOMING = "incomin
+@@ -3536,14 +3557,18 @@ var pe = /* @__PURE__ */ ((a) => (a.OUTGOING = "outgoing", a.INCOMING = "incomin
  class Re extends W {
    constructor() {
      super(...arguments), this.linkFirstIndicesAndAmount = new Float32Array(), this.indices = new Float32Array(), this.maxPointDegree = 0;
 +    // Aleph (EA14d): the links a pass walks of each point's.
 +    this.linksPerPass = 1 / 0;
    }
-   create(e) {
+-  create(e) {
++  // Aleph (EA14d, part 4b): `q`, this direction's textures built elsewhere
++  // (`GraphSimulation.loadPrepared`), which the caller uploads.
++  create(e, q) {
      var h, c, p, f;
-@@ -3618,7 +3638,9 @@ class Re extends W {
+     const { device: t, store: { pointsTextureSize: i, linksTextureSize: n }, data: s } = this;
+     if (!i || !n) return;
+-    this.linkFirstIndicesAndAmount = new Float32Array(i * i * 4), this.indices = new Float32Array(n * n * 4);
+-    const o = new Float32Array(n * n * 4), r = new Float32Array(n * n * 4), l = e === "incoming" ? s.linksBySource : s.linksByTarget;
+-    if (this.maxPointDegree = 0, l) {
++    this.linkFirstIndicesAndAmount = q ? q.first : new Float32Array(i * i * 4), this.indices = q ? q.indices : new Float32Array(n * n * 4);
++    const o = q ? q.bias : new Float32Array(n * n * 4), r = q ? q.random : new Float32Array(n * n * 4), l = q ? void 0 : e === "incoming" ? s.linksBySource : s.linksByTarget;
++    if (this.maxPointDegree = q ? q.most : 0, l) {
+       const { offsets: g, neighbors: b, linkIndices: S } = l;
+       for (let x = 0; x < g.length - 1; x++) {
+         const T = g[x], R = g[x + 1], D = R - T;
+@@ -3566,7 +3591,7 @@ class Re extends W {
+       height: i,
+       format: "rgba32float",
+       usage: m.SAMPLE | m.COPY_DST
+-    })), this.linkFirstIndicesAndAmountTexture.copyImageData({
++    })), q || this.linkFirstIndicesAndAmountTexture.copyImageData({
+       data: this.linkFirstIndicesAndAmount,
+       bytesPerRow: P("rgba32float", i),
+       mipLevel: 0,
+@@ -3587,7 +3612,7 @@ class Re extends W {
+       height: n,
+       format: "rgba32float",
+       usage: m.SAMPLE | m.COPY_DST
+-    })), this.indicesTexture.copyImageData({
++    })), q || (this.indicesTexture.copyImageData({
+       data: this.indices,
+       bytesPerRow: P("rgba32float", n),
+       mipLevel: 0,
+@@ -3605,7 +3630,7 @@ class Re extends W {
+       mipLevel: 0,
+       x: 0,
+       y: 0
+-    }), this.previousMaxPointDegree !== void 0 && this.previousMaxPointDegree !== this.maxPointDegree && ((f = this.runCommand) == null || f.destroy(), this.runCommand = void 0), this.previousMaxPointDegree = this.maxPointDegree, this.previousPointsTextureSize = i, this.previousLinksTextureSize = n;
++    })), this.previousMaxPointDegree !== void 0 && this.previousMaxPointDegree !== this.maxPointDegree && ((f = this.runCommand) == null || f.destroy(), this.runCommand = void 0), this.previousMaxPointDegree = this.maxPointDegree, this.previousPointsTextureSize = i, this.previousLinksTextureSize = n;
+   }
+   initPrograms() {
+     const { device: e, store: t, points: i } = this;
+@@ -3618,7 +3643,9 @@ class Re extends W {
            linkDistance: "f32",
            linkDistRandomVariationRange: "vec2<f32>",
            linksTextureSize: "f32",
@@ -92,7 +170,7 @@ index b749ea2bda480ff21d1d0ac91995ecf6f416dcbd..e510b9d1ecdcfe5a92b21796c2b4475f
          }
        }
      })), this.runCommand || (this.runCommand = new C(e, {
-@@ -3644,17 +3666,35 @@ class Re extends W {
+@@ -3644,17 +3671,35 @@ class Re extends W {
        parameters: k
      })));
    }
@@ -130,7 +208,7 @@ index b749ea2bda480ff21d1d0ac91995ecf6f416dcbd..e510b9d1ecdcfe5a92b21796c2b4475f
        }
      }), this.runCommand.setBindings({
        positionsTexture: i.previousPositionTexture,
-@@ -3662,21 +3702,37 @@ class Re extends W {
+@@ -3662,21 +3707,37 @@ class Re extends W {
        linkInfoTexture: this.linkFirstIndicesAndAmountTexture,
        linkIndicesTexture: this.indicesTexture,
        linkPropertiesTexture: this.biasAndStrengthTexture,
@@ -171,7 +249,34 @@ index b749ea2bda480ff21d1d0ac91995ecf6f416dcbd..e510b9d1ecdcfe5a92b21796c2b4475f
    }
  }
  const li = `#version 300 es
-@@ -4544,10 +4600,11 @@ class vi extends W {
+@@ -4233,20 +4294,22 @@ class vi extends W {
+   get usesAllPairs() {
+     return (this.data.pointsNumber ?? 0) <= xi;
+   }
+-  create() {
++  // Aleph (EA14d, part 4b): `prepared`, the random values built elsewhere
++  // (`GraphSimulation.loadPrepared`), which the caller uploads.
++  create(prepared) {
+     var o, r;
+     const { device: e, store: t } = this;
+     if (!t.pointsTextureSize) return;
+     this.usesAllPairs ? (this.destroyLevelTargets(), this.levels = 0) : this.createLevels();
+-    const i = t.pointsTextureSize * t.pointsTextureSize, n = new Float32Array(i * 4);
+-    for (let l = 0; l < i; ++l)
++    const i = t.pointsTextureSize * t.pointsTextureSize, n = prepared ?? new Float32Array(i * 4);
++    if (!prepared) for (let l = 0; l < i; ++l)
+       n[l * 4] = t.getRandomFloat(-1, 1) * 1e-5, n[l * 4 + 1] = t.getRandomFloat(-1, 1) * 1e-5;
+     if ((!this.randomValuesTexture || this.randomValuesTexture.destroyed || this.randomValuesTexture.width !== t.pointsTextureSize || this.randomValuesTexture.height !== t.pointsTextureSize) && (this.randomValuesTexture && !this.randomValuesTexture.destroyed && this.randomValuesTexture.destroy(), this.randomValuesTexture = e.createTexture({
+       width: t.pointsTextureSize,
+       height: t.pointsTextureSize,
+       format: "rgba32float",
+       usage: m.SAMPLE | m.COPY_DST
+-    })), this.randomValuesTexture.copyImageData({
++    })), prepared || this.randomValuesTexture.copyImageData({
+       data: n,
+       bytesPerRow: P("rgba32float", t.pointsTextureSize),
+       mipLevel: 0,
+@@ -4544,10 +4607,11 @@ class vi extends W {
      this.forceAllPairsCommand.draw(s), s.end();
    }
    /** Aggregates points into every grid level texture. */
@@ -185,7 +290,7 @@ index b749ea2bda480ff21d1d0ac91995ecf6f416dcbd..e510b9d1ecdcfe5a92b21796c2b4475f
          const o = this.levelTargets.get(s);
          if (!o || o.fbo.destroyed || o.texture.destroyed) continue;
          this.calculateLevelsUniformStore.setUniforms({
-@@ -4577,13 +4634,15 @@ class vi extends W {
+@@ -4577,13 +4641,15 @@ class vi extends W {
     * the two peel targets (reading the previous pass's output), then its result
     * is copied into its layer of the slot array texture.
     */
@@ -204,3 +309,135 @@ index b749ea2bda480ff21d1d0ac91995ecf6f416dcbd..e510b9d1ecdcfe5a92b21796c2b4475f
        const l = this.peelTargets[r % q], d = this.peelTargets[(r + 1) % q];
        if (!l || l.fbo.destroyed || !d || d.texture.destroyed) continue;
        this.buildNearFieldSlotsUniformStore.setUniforms({
+@@ -6887,6 +6953,12 @@ class Wi extends W {
+   initPrograms() {
+     var s, o, r;
+     const { device: e, config: t, store: i, data: n } = this;
++    // Aleph (EA14d, part 4b): a simulation loaded by `loadPrepared` draws
++    // nothing, and has none of the drawing's data: its update pass alone.
++    if (this.simulationOnly) {
++      t.enableSimulation && this.ensureUpdatePositionProgram();
++      return;
++    }
+     (!this.imageAtlasCoordsTexture || !this.imageAtlasTexture) && this.createAtlas(), this.targetColorBuffer || this.updateColor(), this.targetSizeBuffer || this.updateSize(), this.shapeBuffer || this.updateShape(), this.imageIndicesBuffer || this.updateImageIndices(), this.imageSizesBuffer || this.updateImageSizes(), this.pointStatusTexture || this.updatePointStatus(), t.enableSimulation && this.ensureUpdatePositionProgram(), this.dragPointVertexCoordBuffer || (this.dragPointVertexCoordBuffer = e.createBuffer({
+       data: new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1])
+     })), this.dragPointUniformStore || (this.dragPointUniformStore = new w(e, {
+@@ -8191,6 +8263,36 @@ class Wi extends W {
+     for (const L of this.trackers) L.release();
+     this.trackers.clear(), this.issuedPickingWindow = void 0, this.currentPositionFbo && !this.currentPositionFbo.destroyed && this.currentPositionFbo.destroy(), this.currentPositionFbo = void 0, this.previousPositionFbo && !this.previousPositionFbo.destroyed && this.previousPositionFbo.destroy(), this.previousPositionFbo = void 0, this.sourcePositionFbo && !this.sourcePositionFbo.destroyed && this.sourcePositionFbo.destroy(), this.sourcePositionFbo = void 0, this.targetPositionFbo && !this.targetPositionFbo.destroyed && this.targetPositionFbo.destroy(), this.targetPositionFbo = void 0, this.velocityFbo && !this.velocityFbo.destroyed && this.velocityFbo.destroy(), this.velocityFbo = void 0, this.searchFbo && !this.searchFbo.destroyed && this.searchFbo.destroy(), this.searchFbo = void 0, this.pickingFbo && !this.pickingFbo.destroyed && this.pickingFbo.destroy(), this.pickingFbo = void 0, this.sampledPointsFbo && !this.sampledPointsFbo.destroyed && this.sampledPointsFbo.destroy(), this.sampledPointsFbo = void 0, this.currentPositionTexture && !this.currentPositionTexture.destroyed && this.currentPositionTexture.destroy(), this.currentPositionTexture = void 0, this.previousPositionTexture && !this.previousPositionTexture.destroyed && this.previousPositionTexture.destroy(), this.previousPositionTexture = void 0, this.sourcePositionTexture && !this.sourcePositionTexture.destroyed && this.sourcePositionTexture.destroy(), this.sourcePositionTexture = void 0, this.targetPositionTexture && !this.targetPositionTexture.destroyed && this.targetPositionTexture.destroy(), this.targetPositionTexture = void 0, this.velocityTexture && !this.velocityTexture.destroyed && this.velocityTexture.destroy(), this.velocityTexture = void 0, this.searchTexture && !this.searchTexture.destroyed && this.searchTexture.destroy(), this.searchTexture = void 0, this.pickingTexture && !this.pickingTexture.destroyed && this.pickingTexture.destroy(), this.pickingTexture = void 0, this.pointStatusTexture && !this.pointStatusTexture.destroyed && this.pointStatusTexture.destroy(), this.pointStatusTexture = void 0, this.pointColorsTexture && !this.pointColorsTexture.destroyed && this.pointColorsTexture.destroy(), this.pointColorsTexture = void 0, this.sizeTexture && !this.sizeTexture.destroyed && this.sizeTexture.destroy(), this.sizeTexture = void 0, this.isSizeTextureStale = !0, this.polygonPathTexture && !this.polygonPathTexture.destroyed && this.polygonPathTexture.destroy(), this.polygonPathTexture = void 0, this.imageAtlasTexture && !this.imageAtlasTexture.destroyed && this.imageAtlasTexture.destroy(), this.imageAtlasTexture = void 0, this.imageAtlasCoordsTexture && !this.imageAtlasCoordsTexture.destroyed && this.imageAtlasCoordsTexture.destroy(), this.imageAtlasCoordsTexture = void 0, this.pinnedStatusTexture && !this.pinnedStatusTexture.destroyed && this.pinnedStatusTexture.destroy(), this.pinnedStatusTexture = void 0, this.exitTexture && !this.exitTexture.destroyed && this.exitTexture.destroy(), this.exitTexture = void 0, this.hasAnyAbsentPoint = !1, (f = this.interpolatePositionUniformStore) == null || f.destroy(), this.interpolatePositionUniformStore = void 0, (g = this.updatePositionUniformStore) == null || g.destroy(), this.updatePositionUniformStore = void 0, (b = this.dragPointUniformStore) == null || b.destroy(), this.dragPointUniformStore = void 0, (S = this.drawUniformStore) == null || S.destroy(), this.drawUniformStore = void 0, (x = this.findPointsInRectUniformStore) == null || x.destroy(), this.findPointsInRectUniformStore = void 0, (T = this.findPointsInPolygonUniformStore) == null || T.destroy(), this.findPointsInPolygonUniformStore = void 0, (R = this.fillPickingBufferUniformStore) == null || R.destroy(), this.fillPickingBufferUniformStore = void 0, (D = this.fillSampledPointsUniformStore) == null || D.destroy(), this.fillSampledPointsUniformStore = void 0, (F = this.drawHighlightedUniformStore) == null || F.destroy(), this.drawHighlightedUniformStore = void 0, this.sourceColorBuffer && !this.sourceColorBuffer.destroyed && this.sourceColorBuffer.destroy(), this.sourceColorBuffer = void 0, this.targetColorBuffer && !this.targetColorBuffer.destroyed && this.targetColorBuffer.destroy(), this.targetColorBuffer = void 0, this.previousColorData = void 0, this.sourceSizeBuffer && !this.sourceSizeBuffer.destroyed && this.sourceSizeBuffer.destroy(), this.sourceSizeBuffer = void 0, this.targetSizeBuffer && !this.targetSizeBuffer.destroyed && this.targetSizeBuffer.destroy(), this.targetSizeBuffer = void 0, this.previousSizeData = void 0, this.sourceSizeData = void 0, this.previousExitData = void 0, this.shapeBuffer && !this.shapeBuffer.destroyed && this.shapeBuffer.destroy(), this.shapeBuffer = void 0, this.imageIndicesBuffer && !this.imageIndicesBuffer.destroyed && this.imageIndicesBuffer.destroy(), this.imageIndicesBuffer = void 0, this.imageSizesBuffer && !this.imageSizesBuffer.destroyed && this.imageSizesBuffer.destroy(), this.imageSizesBuffer = void 0, this.drawPointIndices && !this.drawPointIndices.destroyed && this.drawPointIndices.destroy(), this.drawPointIndices = void 0, this.reversedPointIndexBuffer && !this.reversedPointIndexBuffer.destroyed && this.reversedPointIndexBuffer.destroy(), this.reversedPointIndexBuffer = void 0, this.hoveredPointIndices && !this.hoveredPointIndices.destroyed && this.hoveredPointIndices.destroy(), this.hoveredPointIndices = void 0, this.sampledPointIndices && !this.sampledPointIndices.destroyed && this.sampledPointIndices.destroy(), this.sampledPointIndices = void 0, this.updatePositionVertexCoordBuffer && !this.updatePositionVertexCoordBuffer.destroyed && this.updatePositionVertexCoordBuffer.destroy(), this.updatePositionVertexCoordBuffer = void 0, this.interpolatePositionVertexCoordBuffer && !this.interpolatePositionVertexCoordBuffer.destroyed && this.interpolatePositionVertexCoordBuffer.destroy(), this.interpolatePositionVertexCoordBuffer = void 0, this.dragPointVertexCoordBuffer && !this.dragPointVertexCoordBuffer.destroyed && this.dragPointVertexCoordBuffer.destroy(), this.dragPointVertexCoordBuffer = void 0, this.findPointsInRectVertexCoordBuffer && !this.findPointsInRectVertexCoordBuffer.destroyed && this.findPointsInRectVertexCoordBuffer.destroy(), this.findPointsInRectVertexCoordBuffer = void 0, this.findPointsInPolygonVertexCoordBuffer && !this.findPointsInPolygonVertexCoordBuffer.destroyed && this.findPointsInPolygonVertexCoordBuffer.destroy(), this.findPointsInPolygonVertexCoordBuffer = void 0, this.drawHighlightedVertexCoordBuffer && !this.drawHighlightedVertexCoordBuffer.destroyed && this.drawHighlightedVertexCoordBuffer.destroy(), this.drawHighlightedVertexCoordBuffer = void 0, this.trackPointsVertexCoordBuffer && !this.trackPointsVertexCoordBuffer.destroyed && this.trackPointsVertexCoordBuffer.destroy(), this.trackPointsVertexCoordBuffer = void 0;
+   }
++  /**
++   * Aleph (EA14d, part 4b): `ensureSimulationResources` with the velocities
++   * cleared on the GPU, where it uploads a texture of zeros.
++   */
++  clearSimulationResources() {
++    const { store: { pointsTextureSize: e }, device: t } = this;
++    if (!e) return;
++    this.ensureUpdatePositionProgram(), (!this.velocityTexture || this.velocityTexture.width !== e || this.velocityTexture.height !== e) && (this.velocityFbo && !this.velocityFbo.destroyed && this.velocityFbo.destroy(), this.velocityTexture && !this.velocityTexture.destroyed && this.velocityTexture.destroy(), this.velocityTexture = t.createTexture({
++      width: e,
++      height: e,
++      format: "rgba32float"
++    }), this.velocityFbo = t.createFramebuffer({
++      width: e,
++      height: e,
++      colorAttachments: [this.velocityTexture]
++    })), t.beginRenderPass({ framebuffer: this.velocityFbo, clearColor: [0, 0, 0, 0] }).end();
++  }
++  /**
++   * Aleph (EA14d, part 4b): `updateExit` for `n` points none of which is
++   * absent, now or before, with no loop over them.
++   */
++  exitNone(e) {
++    this.previousExitData = new Float32Array(e), this.hasAnyAbsentPoint = !1, e !== this.pointListCount && (this.pointListCount = e, this.pointListVersion++), this.exitTexture && !this.exitTexture.destroyed && this.exitTexture.width === 1 || (this.exitTexture && !this.exitTexture.destroyed && this.exitTexture.destroy(), this.exitTexture = this.device.createTexture({ width: 1, height: 1, format: "rg32float" }), this.exitTexture.copyImageData({
++      data: new Float32Array(2),
++      bytesPerRow: P("rg32float", 1),
++      mipLevel: 0,
++      x: 0,
++      y: 0
++    }));
++  }
+   ensureSimulationResources() {
+     const { store: { pointsTextureSize: e }, device: t } = this;
+     if (!e) return;
+@@ -8932,6 +9034,81 @@ class Xi {
+   applyData(e) {
+     this._isDestroyed || this.ensureDevice(() => this.applyData(e)) || (this.data.update(), this.update(e));
+   }
++  /**
++   * Aleph (EA14d, part 4b; src/lib/graph-load.ts): a run's data built on
++   * another thread, as `applyData` builds it from the same random numbers,
++   * loaded with no loop over the points or the links: at a million points
++   * `applyData` held its thread 710 to 860 ms. A simulation draws nothing,
++   * so what only drawing reads is left out (colours, shapes, the search
++   * texture, the draw and picking buffers: `points.simulationOnly`).
++   * Returns the work in pieces, in order, each uploading `bandBytes` at
++   * most, `{ bytes, run }`, for the caller to spread over frames; the last
++   * sets the alpha, and `start(alpha)` follows it.
++   */
++  loadPrepared(p, alpha, bandBytes) {
++    const out = [], data = this.data, store = this.store, points = this.points, n = p.positions.length / 2;
++    if (this._isDestroyed || !this.isReady || !points) return out;
++    const piece = (bytes, work) => out.push({ bytes, run: () => this.withExternalDeviceState(work) });
++    const upload = (texture, values, side) => {
++      const row = P("rgba32float", side), rows = Math.max(1, Math.floor(bandBytes / row));
++      for (let y = 0; y < side; y += rows) {
++        const h = Math.min(rows, side - y);
++        piece(h * row, () => texture().copyImageData({ data: values, bytesPerRow: row, mipLevel: 0, x: 0, y, width: side, height: h, byteOffset: y * row }));
++      }
++    };
++    // The data the forces and the read-back read (`data.update`), with no loop.
++    data.inputPointPositions = p.positions, data.sourcePointsNumber = data.pointPositions ? data.pointPositions.length / 2 : 0, data.pointPositions = p.positions, data.targetPointsNumber = n;
++    data.inputPointSizes = p.sizes, data.pointSizes = p.sizes;
++    data._inputLinks = p.links, data.links = p.links, data._isLinkGroupingStale = !1, data._linkGroupingPointsNumber = n;
++    data.linksBySource = void 0, data.linksByTarget = void 0, data._sourceIndexToTargetIndices = void 0, data._targetIndexToSourceIndices = void 0, data.degree = void 0, data.inDegree = void 0, data.outDegree = void 0;
++    data.inputPinnedPoints = p.pinned.length > 0 ? p.pinned : void 0;
++    store.pointsTextureSize = p.pointsTextureSize, store.linksTextureSize = p.linksTextureSize, points.simulationOnly = !0;
++    this.isForceCollisionReady = !1;
++    const side = store.pointsTextureSize, lts = store.linksTextureSize;
++    if (!side) return out;
++    // The places, and the velocities cleared (`updatePositions`).
++    piece(0, () => {
++      points.ensurePositionTextures(side), points.shouldSkipRescale = void 0, points.areClusterCentroidsUpToDate = !1, points.clearSimulationResources();
++    });
++    upload(() => points.currentPositionTexture, p.places, side);
++    upload(() => points.previousPositionTexture, p.places, side);
++    // The pinned (`updatePinnedStatus`) and the absent (`updateExit`).
++    piece(0, () => {
++      points.markPositionsChanged(), (!points.pinnedStatusTexture || points.pinnedStatusTexture.destroyed || points.pinnedStatusTexture.width !== side || points.pinnedStatusTexture.height !== side) && (points.pinnedStatusTexture && !points.pinnedStatusTexture.destroyed && points.pinnedStatusTexture.destroy(), points.pinnedStatusTexture = this.device.createTexture({
++        width: side,
++        height: side,
++        format: "rgba32float"
++      })), p.absent || points.hasAnyAbsentPoint ? points.updateExit() : points.exitNone(n);
++    });
++    upload(() => points.pinnedStatusTexture, p.pinnedTexels, side);
++    // The repulsion (`ForceManyBody.create`), its random values built.
++    const many = this.forceManyBody;
++    many && (piece(0, () => many.create(p.repulsion)), upload(() => many.randomValuesTexture, p.repulsion, side));
++    // The links (`ForceLink.create`), each direction's textures built.
++    for (const [f, q, e] of [[this.forceLinkIncoming, p.linkIn, pe.INCOMING], [this.forceLinkOutgoing, p.linkOut, pe.OUTGOING]]) {
++      if (!f || !q || !lts) continue;
++      piece(0, () => f.create(e, q));
++      upload(() => f.linkFirstIndicesAndAmountTexture, q.first, side);
++      upload(() => f.indicesTexture, q.indices, lts);
++      upload(() => f.biasAndStrengthTexture, q.bias, lts);
++      upload(() => f.randomDistanceTexture, q.random, lts);
++    }
++    // The centre and the clusters (no loop over the points); the collision,
++    // its sizes built, made now where cosmos.gl makes it at its first step.
++    piece(0, () => {
++      var f, g;
++      (f = this.forceCenter) == null || f.create(), (g = this.clusters) == null || g.create();
++    });
++    const c = this.forceCollision;
++    c && this.config.simulationCollision && (piece(0, () => c.create({ sizes: p.collisionSizes, most: p.mostSize })), upload(() => c.sizeTexture, p.collisionSizes, side), piece(0, () => {
++      c.initPrograms(), this.isForceCollisionReady = !0;
++    }));
++    // The programs, and the run's alpha (`update`).
++    piece(0, () => {
++      this.initPrograms(), this.isPointPositionsUpdateNeeded = !1, this.isPointSizeUpdateNeeded = !1, this.isForceManyBodyUpdateNeeded = !1, this.isForceLinkUpdateNeeded = !1, this.isForceCenterUpdateNeeded = !1, this.isPointClusterUpdateNeeded = !1, store.alpha = alpha;
++    });
++    return out;
++  }
+   /**
+    * Start or reheat the simulation with the given alpha. Fires
+    * `onSimulationStart` when the simulation was not already running.

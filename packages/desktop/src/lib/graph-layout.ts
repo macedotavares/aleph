@@ -23,10 +23,18 @@
 // The window's own copy of the places (labels, hover, the level of detail's
 // sample, saving) comes by a read-back a few times a second, at a hold and at
 // the run's end, into the scene.
+//
+// A run's data is built on a thread of its own (lib/graph-load.ts, EA14d part
+// 4b): cosmos.gl built it on the window's, 710 to 860 ms at a million nodes
+// each time a run of the whole graph started. The run waits for it, the
+// drawing going on, and its uploads go as jobs of their own, a band of rows
+// at a time, before its steps.
 
 import type { GraphSimulation } from '@cosmos.gl/graph'
 import type { GraphLayer } from './graph-gl'
 import type { GraphScene } from './graph-scene'
+import { LayoutRandom, type LoadData } from './graph-load'
+import { loadAway } from './graph-load-worker'
 
 /** cosmos.gl's alpha floor: a run ends below it (its `j`). */
 const ALPHA_MIN = 1e-3
@@ -57,6 +65,12 @@ const LINKS_LEAST = 1024
 const BUDGET_MOST = 14
 /** How often the window's copy is read back while a run moves it. */
 const READ_EVERY_MS = 250
+/** The most a load's upload job sends to the GPU: a band of a texture's rows. */
+const UPLOAD_BAND_BYTES = 4 << 20
+/** An upload's time on the window's thread, in ms a MB: 75 to 102 ms for 372 to 497 MB at a million (EA14d, part 4b). */
+const UPLOAD_MS_PER_MB = 0.2
+/** A load's job that sends nothing: a force's own setup, its buffers of indices made where the size changed. */
+const LOAD_SETUP_MS = 2
 
 /** Where the run's space sits in the world: space = (world − c) × scale + side / 2. */
 export interface LayoutMap {
@@ -98,7 +112,7 @@ export interface LayoutRun {
 }
 
 /** A job's kind, timed as one: its cost a frame's budget counts. */
-export type JobKind = 'gravity' | 'centre' | 'pairs' | 'level' | 'slot' | 'band' | 'update' | 'linkIn' | 'linkOut' | 'linkRange' | 'collision' | 'alpha'
+export type JobKind = 'gravity' | 'centre' | 'pairs' | 'level' | 'slot' | 'band' | 'update' | 'linkIn' | 'linkOut' | 'linkRange' | 'collision' | 'alpha' | 'load'
 
 export interface Job {
   kind: JobKind
@@ -109,6 +123,8 @@ export interface Job {
   swaps?: boolean
   /** The most links one node walks in it: a link pass lasts as long as that walk. */
   links?: number
+  /** A load's job: what it sends to the GPU. */
+  bytes?: number
 }
 
 /** The power of two the run's space takes: room for the graph to spread twice its size, and the scale that fits it. */
@@ -281,6 +297,19 @@ export function passesOf(sim: GraphSimulation): Passes | null {
   }
 }
 
+/** Patched (patches/@cosmos.gl__graph@3.5.1.patch, EA14d part 4b): a run's data built elsewhere, loaded in pieces. */
+interface Prepared {
+  loadPrepared(data: LoadData, alpha: number, bandBytes: number): { bytes: number; run(): void }[]
+}
+
+/** The simulation's prepared load and its random numbers, or null without the patch. */
+export function preparedOf(sim: GraphSimulation): { load: Prepared; random: LayoutRandom } | null {
+  const s = sim as unknown as { loadPrepared?: unknown; store?: { random?: unknown } }
+  const random = s.store?.random
+  if (typeof s.loadPrepared !== 'function' || !(random instanceof LayoutRandom)) return null
+  return { load: sim as unknown as Prepared, random }
+}
+
 /**
  * One step's jobs, in the order cosmos.gl's step runs its passes
  * (`runStepPasses`): each force moves the places before the next reads
@@ -381,6 +410,7 @@ export function guessMs(kind: JobKind, n: number): number {
     // cosmos.gl reads every pair up to 4,096 nodes (its ALL_PAIRS_MAX_POINTS).
     case 'pairs': return JOB_OVERHEAD_MS + 3 * (n / 4096) ** 2
     case 'alpha': return 0
+    case 'load': return JOB_OVERHEAD_MS
     default: return JOB_OVERHEAD_MS + 1.5 * m
   }
 }
@@ -437,6 +467,15 @@ export class GpuLayout {
   private holding = false
   // The run's data is in the simulation.
   private loaded = false
+  // The run's data on its way: what drops it while the thread builds it,
+  // then its uploads, each a job, and the run's start after the last.
+  private dropLoad: (() => void) | null = null
+  private loading: Job[] = []
+  private onLoaded: (() => void) | null = null
+  // What came for the run while its data loaded: nodes set down by hand
+  // (index in the run, x, y in its space), and the warmth a slider asked.
+  private pendingPlaces: number[] = []
+  private pendingWarm: number | null = null
   // A pass swapped the places without moving them yet (the repulsion's
   // first job): a hold that drops the rest swaps them back.
   private swapped = false
@@ -493,6 +532,12 @@ export class GpuLayout {
     // Until the run's data loads, the simulation is the last run's, ended.
     this.loaded = false
     this.passes = null
+    this.dropLoad?.()
+    this.dropLoad = null
+    this.loading = []
+    this.onLoaded = null
+    this.pendingPlaces = []
+    this.pendingWarm = null
     this.map = layoutMap(this.scene.x, this.scene.y, run.nodes, this.maxSide())
     const index = new Int32Array(this.scene.count).fill(-1)
     for (let k = 0; k < run.nodes.length; k++) index[run.nodes[k]!] = k
@@ -515,6 +560,7 @@ export class GpuLayout {
   warm(target: number): void {
     const store = this.passes?.store
     if (store) store.alphaTarget = target
+    else if (this.run) this.pendingWarm = target
   }
 
   /**
@@ -558,14 +604,21 @@ export class GpuLayout {
   /** A node set down by hand during a run: its place in the run, held there. */
   place(sceneIndex: number, x: number, y: number): void {
     const run = this.run
-    const sim = this.sim
-    if (!run || !sim || !this.passes) return
+    if (!run) return
     const k = run.nodes.indexOf(sceneIndex)
     if (k === -1) return
     const { scale, side, cx, cy } = this.map
-    sim.setPointPosition(k, (x - cx) * scale + side / 2, (y - cy) * scale + side / 2)
-    sim.setPinnedPoint(k, true)
+    const sx = (x - cx) * scale + side / 2
+    const sy = (y - cy) * scale + side / 2
     run.pinned[k] = 1
+    const sim = this.sim
+    // Its data still loading: set down once it has.
+    if (!sim || !this.loaded) {
+      this.pendingPlaces.push(k, sx, sy)
+      return
+    }
+    sim.setPointPosition(k, sx, sy)
+    sim.setPinnedPoint(k, true)
   }
 
   /** Ends the run where it stands, its places read back first. */
@@ -581,7 +634,8 @@ export class GpuLayout {
     if (!run) return false
     this.paced(now)
     const sim = this.sim
-    if (sim === null || !this.loaded || this.ending) return true
+    // The run's data on its thread, or the run ending.
+    if (sim === null || this.ending || (!this.loaded && this.loading.length === 0)) return true
     if (this.holding) return false
     const gl = this.gl
     if (this.fences.length >= FRAMES_QUEUED) {
@@ -594,7 +648,16 @@ export class GpuLayout {
       this.fences.shift()
     }
     const p = this.passes
-    if (p === null) {
+    if (!this.loaded) {
+      // The run's uploads, as many as the budget holds.
+      this.ran++
+      const n = takeJobs(this.loading, job => this.estimate(job), this.budgetMs)
+      for (const job of this.loading.splice(0, n)) {
+        this.onJob?.(job, this.estimate(job))
+        job.run()
+      }
+      if (this.loading.length === 0) this.onLoaded?.()
+    } else if (p === null) {
       // cosmos.gl's own step, whole, where its passes moved.
       sim.step()
       this.steps++
@@ -631,7 +694,7 @@ export class GpuLayout {
     }
     const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
     if (fence !== null) this.fences.push(fence)
-    if (this.run !== null && !this.ending && now - this.lastRead >= READ_EVERY_MS) this.read(now)
+    if (this.run !== null && this.loaded && !this.ending && now - this.lastRead >= READ_EVERY_MS) this.read(now)
     return true
   }
 
@@ -646,6 +709,10 @@ export class GpuLayout {
 
   /** The GPU's places as the drawing reads them, made again: a lost context came back. */
   restored(): void {
+    this.dropLoad?.()
+    this.dropLoad = null
+    this.loading = []
+    this.onLoaded = null
     this.sim = null
     this.passes = null
     this.making = null
@@ -659,6 +726,10 @@ export class GpuLayout {
     this.disposed = true
     this.run = null
     this.queue = []
+    this.dropLoad?.()
+    this.dropLoad = null
+    this.loading = []
+    this.onLoaded = null
     const gl = this.gl
     if (!gl.isContextLost()) {
       for (const fence of this.fences) gl.deleteSync(fence)
@@ -694,6 +765,9 @@ export class GpuLayout {
       const device = webgl2Adapter.attach(this.gl)
       const sim = new GraphSimulation({ spaceSize: side, enableSimulation: true, rescalePositions: false, randomSeed: 1 }, device)
       await sim.ready
+      // Its random numbers ours, so a thread can draw them in its place (lib/graph-load.ts).
+      const store = (sim as unknown as { store?: { random?: unknown } }).store
+      if (store) store.random = new LayoutRandom(1)
       return sim
     })().then(
       sim => {
@@ -723,7 +797,11 @@ export class GpuLayout {
     return layoutConfig(f, this.map.scale)
   }
 
-  /** The run's data into the simulation, warmed to the run's alpha. */
+  /**
+   * The run's data into the simulation, warmed to the run's alpha: built on
+   * a thread of its own, then uploaded a job at a time (`frame`). Without
+   * the patch, cosmos.gl's own load, whole, on this thread.
+   */
   private load(sim: GraphSimulation, run: LayoutRun): void {
     const { scale, side, cx, cy } = this.map
     const n = run.nodes.length
@@ -735,20 +813,51 @@ export class GpuLayout {
       positions[2 * k + 1] = (this.scene.y[i]! - cy) * scale + side / 2
       sizes[k] = 2 * run.radii[k]! * scale
     }
-    const pinned: number[] = []
-    for (let k = 0; k < n; k++) if (run.pinned[k] !== 0) pinned.push(k)
     sim.setConfig(this.config(run.forces))
-    sim.setPointPositions(positions, true)
-    sim.setPointSizes(sizes)
-    sim.setLinks(run.links)
-    sim.setPinnedPoints(pinned)
-    sim.applyData(run.alpha)
+    const prepared = preparedOf(sim)
+    if (prepared === null) {
+      console.error('graph layout: cosmos.gl has no prepared load; its own runs on this thread')
+      const pinned: number[] = []
+      for (let k = 0; k < n; k++) if (run.pinned[k] !== 0) pinned.push(k)
+      sim.setPointPositions(positions, true)
+      sim.setPointSizes(sizes)
+      sim.setLinks(run.links)
+      sim.setPinnedPoints(pinned)
+      sim.applyData(run.alpha)
+      this.loadEnded(sim, run)
+      return
+    }
+    const version = this.version
+    this.dropLoad = loadAway({ positions, sizes, pinned: run.pinned.slice(), links: run.links, random: prepared.random.state }, data => {
+      this.dropLoad = null
+      if (version !== this.version || this.disposed || this.sim !== sim) return
+      run.links = data.links
+      prepared.random.state = data.random
+      this.loading = prepared.load.loadPrepared(data, run.alpha, UPLOAD_BAND_BYTES).map(piece => ({ kind: 'load', run: piece.run, moves: false, bytes: piece.bytes }))
+      this.onLoaded = () => {
+        this.onLoaded = null
+        if (version === this.version && !this.disposed && this.sim === sim) this.loadEnded(sim, run)
+      }
+      if (this.loading.length === 0) this.onLoaded()
+    })
+  }
+
+  /** The run's data loaded: its start, and what came for it meanwhile. */
+  private loadEnded(sim: GraphSimulation, run: LayoutRun): void {
     sim.start(run.alpha)
     this.passes = passesOf(sim)
     if (this.passes === null) console.error('graph layout: cosmos.gl moved its passes; whole steps run')
     this.loaded = true
-    this.readOut = new Float32Array(2 * n)
+    this.readOut = new Float32Array(2 * run.nodes.length)
     this.lastRead = 0
+    const places = this.pendingPlaces
+    this.pendingPlaces = []
+    for (let j = 0; j < places.length; j += 3) {
+      sim.setPointPosition(places[j]!, places[j + 1]!, places[j + 2]!)
+      sim.setPinnedPoint(places[j]!, true)
+    }
+    if (this.pendingWarm !== null && this.passes) this.passes.store.alphaTarget = this.pendingWarm
+    this.pendingWarm = null
   }
 
   /** A step's last job: the alpha decayed, and the end below its floor. */
@@ -773,6 +882,15 @@ export class GpuLayout {
       this.queue = []
       this.ending = false
       this.onEnd?.()
+    }
+    if (!this.loaded) {
+      // Nothing moved yet: the scene holds the places.
+      this.dropLoad?.()
+      this.dropLoad = null
+      this.loading = []
+      this.onLoaded = null
+      void Promise.resolve().then(land)
+      return
     }
     if (this.reading) {
       const wait = () => (this.reading ? setTimeout(wait, 4) : void this.readNow().then(land))
@@ -818,6 +936,7 @@ export class GpuLayout {
   }
 
   private estimate(job: Job): number {
+    if (job.kind === 'load') return JOB_OVERHEAD_MS + (job.bytes ? (job.bytes / 1e6) * UPLOAD_MS_PER_MB : LOAD_SETUP_MS)
     const ms = guessMs(job.kind, this.run?.nodes.length ?? 0)
     if (job.kind === 'band') return JOB_OVERHEAD_MS + ms / this.bands
     return ms + (job.links ?? 0) * LINK_MS

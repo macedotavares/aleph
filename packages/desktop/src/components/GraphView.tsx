@@ -2042,24 +2042,40 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     function wholeRun(run: { alpha: number; decay: number }, keep: (i: number) => boolean) {
       stopLocal()
       beginMoving()
-      const nodes: number[] = []
-      for (let i = 0; i < n; i++) if (scene.hidden[i] === 0) nodes.push(i)
+      // In typed arrays: 20 to 33 ms at a million nodes. Arrays of numbers
+      // took 96 to 139 ms (EA14d, part 4b).
+      let count = 0
+      for (let i = 0; i < n; i++) if (scene.hidden[i] === 0) count++
+      const nodes = new Int32Array(count)
       const at = new Int32Array(n).fill(-1)
-      nodes.forEach((i, k) => {
-        at[i] = k
-      })
-      const links: number[] = []
+      for (let i = 0, k = 0; i < n; i++) {
+        if (scene.hidden[i] !== 0) continue
+        nodes[k] = i
+        at[i] = k++
+      }
+      const links = new Float32Array(2 * m)
+      let linked = 0
       for (let e = 0; e < m; e++) {
         const a = at[scene.source[e]!]!
         const b = at[scene.target[e]!]!
-        if (a >= 0 && b >= 0 && a !== b) links.push(a, b)
+        if (a < 0 || b < 0 || a === b) continue
+        links[2 * linked] = a
+        links[2 * linked + 1] = b
+        linked++
       }
       const nodeSize = tuningRef.current.nodeSize
+      const pinned = new Uint8Array(count)
+      const radii = new Float32Array(count)
+      for (let k = 0; k < count; k++) {
+        const i = nodes[k]!
+        pinned[k] = keep(i) ? 1 : 0
+        radii[k] = scene.r[i]! * nodeSize
+      }
       layout.start({
-        nodes: Int32Array.from(nodes),
-        links: Float32Array.from(links),
-        pinned: Uint8Array.from(nodes, i => (keep(i) ? 1 : 0)),
-        radii: Float32Array.from(nodes, i => scene.r[i]! * nodeSize),
+        nodes,
+        links: links.subarray(0, 2 * linked),
+        pinned,
+        radii,
         alpha: run.alpha,
         forces: cosmosForces(tuningRef.current, run.decay),
       })
