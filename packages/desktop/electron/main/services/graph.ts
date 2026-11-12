@@ -12,7 +12,7 @@ import {
   ROOT_BLOCK_ID,
   TAGS_BLOCK_ID,
 } from '@aleph/org'
-import { CODE_KIND, FIELDS_KIND, UNTITLED_SEARCH_LABEL, calendarLabel, codeTitle, dateBlockLabel, dateValueDayList, displayTagName, parseDateValue, plainInline } from '@aleph/shared'
+import { CODE_KIND, FIELDS_KIND, OPTIONS_KIND, UNTITLED_SEARCH_LABEL, calendarLabel, codeTitle, dateBlockLabel, dateValueDayList, displayTagName, parseDateValue, plainInline } from '@aleph/shared'
 import type { Database } from 'better-sqlite3'
 import { statement } from '../db/statements.js'
 import { nowMs, type Ctx } from './context.js'
@@ -118,7 +118,65 @@ export interface GraphProjection {
   blockNodeIds: Set<string>
   /** The calendar's days, each with its heading. */
   days: Map<string, string>
+  /** The fixed fields' options: untagged rows a definition's `Options` holds, to two levels. */
+  options: Set<string>
+  /** Each value that lives only in its field, with the rows holding it (`drawnAs`). */
+  folded: Map<string, string[]>
 }
+
+/**
+ * The rows a block's links are drawn from and land on (docs/plans/graph-values.md):
+ * the block itself, or, for a value that lives only in its field (`folded`:
+ * no place in the outline and no tag), the rows holding it, through any such
+ * value holding it in turn. One holding none, or only itself, draws nothing.
+ */
+export function drawnAs(id: string, folded: (id: string) => boolean, holdersOf: (id: string) => readonly string[]): string[] {
+  if (!folded(id)) return [id]
+  const out = new Set<string>()
+  const seen = new Set<string>([id])
+  const stack = [id]
+  while (stack.length > 0) {
+    for (const holder of holdersOf(stack.pop()!)) {
+      if (seen.has(holder)) continue
+      seen.add(holder)
+      if (folded(holder)) stack.push(holder)
+      else out.add(holder)
+    }
+  }
+  return [...out]
+}
+
+/**
+ * The values drawn as a row (`drawnAs`): those it holds that live only in
+ * their field, and theirs, to every depth.
+ */
+export function foldedInto(id: string, folded: (id: string) => boolean, valuesOf: (id: string) => readonly string[]): string[] {
+  const out: string[] = []
+  const seen = new Set<string>([id])
+  const stack = [id]
+  while (stack.length > 0) {
+    for (const value of valuesOf(stack.pop()!)) {
+      if (seen.has(value) || !folded(value)) continue
+      seen.add(value)
+      out.push(value)
+      stack.push(value)
+    }
+  }
+  return out
+}
+
+/**
+ * The fixed fields' options among some rows: each untagged one placed (not
+ * by reference) under an `Options` container, or under a row placed so.
+ */
+export const OPTION_SQL = `
+  SELECT p.block_id AS id FROM placements p JOIN blocks c ON c.id = p.parent_id
+   WHERE p.is_reference = 0 AND c.kind = '${OPTIONS_KIND}'
+  UNION
+  SELECT p.block_id AS id FROM placements p
+    JOIN placements g ON g.block_id = p.parent_id AND g.is_reference = 0
+    JOIN blocks c ON c.id = g.parent_id
+   WHERE p.is_reference = 0 AND c.kind = '${OPTIONS_KIND}'`
 
 /**
  * The calendar's days by id, each with its heading: the rows three levels
@@ -286,8 +344,35 @@ export function projectGraph(conn: Database): GraphProjection {
       rawEdgeSet.add(pairKey(parent, child))
     }
   }
-  const linkEdges: Array<[string, string]> = []
+  // Values that live only in their field draw no node: a link from one is
+  // drawn from the rows holding it, and a link to one lands on them, so a
+  // row's own value draws nothing (docs/plans/graph-values.md).
+  const valueHolders = new Map<string, string[]>()
+  for (const [value, holder] of conn
+    .prepare(
+      `SELECT DISTINCT bpv.ref_block_id, bp.block_id FROM block_property_values bpv
+         JOIN block_properties bp ON bp.id = bpv.property_id WHERE bpv.ref_block_id IS NOT NULL`,
+    )
+    .raw()
+    .all() as Array<[string, string]>) {
+    const held = valueHolders.get(value)
+    if (held === undefined) valueHolders.set(value, [holder])
+    else held.push(holder)
+  }
+  const placed = new Set(conn.prepare('SELECT DISTINCT block_id FROM placements').pluck().all() as string[])
+  const isFolded = (id: string): boolean =>
+    valueHolders.has(id) && blockContent.has(id) && !placed.has(id) && !blockFirstTag.has(id) && !trashed.has(id)
+  const folded = new Map<string, string[]>()
+  for (const [value, holders] of valueHolders) if (isFolded(value)) folded.set(value, holders)
+  const drawn = (id: string) => drawnAs(id, isFolded, value => valueHolders.get(value) ?? [])
+  const drawnEdgeSet = new Set<string>()
   for (const key of rawEdgeSet) {
+    const [owner, target] = splitPair(key)
+    for (const s of drawn(owner)) for (const t of drawn(target)) drawnEdgeSet.add(pairKey(s, t))
+  }
+
+  const linkEdges: Array<[string, string]> = []
+  for (const key of drawnEdgeSet) {
     const [owner, target] = splitPair(key)
     if (
       !isAnchor(owner) &&
@@ -320,7 +405,9 @@ export function projectGraph(conn: Database): GraphProjection {
     blockNodeIds.add(a)
     blockNodeIds.add(b)
   }
-  return { blockFirstTag, tagSet, supertagEdges, linkEdges, blockNodeIds, days }
+  const options = new Set<string>()
+  for (const id of conn.prepare(OPTION_SQL).pluck().all() as string[]) if (!blockFirstTag.has(id)) options.add(id)
+  return { blockFirstTag, tagSet, supertagEdges, linkEdges, blockNodeIds, days, options, folded }
 }
 
 /** Whether a day's heading names it as every other surface does ("Friday, 25 September"). */

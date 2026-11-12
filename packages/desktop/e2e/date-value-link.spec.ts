@@ -282,34 +282,23 @@ test('a key typed on an empty Date field goes to the picker, which opens with th
   }
 })
 
-// A Date value's own block, the one holding the stamp, is named as the cell
-// shows it wherever a block is named (filed 2026-10-15, in chat, with
-// screenshots: the graph's node and tooltip read `<2026-06-22 Mon>`, and
-// so did its page's title).
-test("a Date value's block reads as its day: in the graph, and as a page", async () => {
+// A Date value's own block, the one holding the stamp, draws no node (your
+// answer, 2026-11-12, docs/plans/graph-values.md): its row's line reaches
+// the day, and no node reads `<2026-06-22 Mon>` (filed 2026-10-15, in chat,
+// with screenshots: the graph's node and tooltip read the stamp).
+test("a Date value's block draws no node: its row's line reaches the day", async () => {
   const ws = await launchWith(source(':TYPE: date\n:MULTI: false\n'))
   try {
     const { page } = ws
     await gotoSection(page, 'Graph')
     const scene = await waitForSettled(page)
-    // The Calendar's own day goes by the same name, in the scene's order:
-    // found by name alone, the day opened its page half the time.
-    const value = scene.nodes.find(n => n.id !== DAY && n.label.lines.join(' ') === 'Thursday, 24 September')
-    expect(value, 'the value block, named by its day').toBeDefined()
+    expect(scene.nodes.map(n => n.id).sort()).toEqual([DAY, MEETING].sort())
+    expect(scene.edges.some(e => e.source === MEETING && e.target === DAY)).toBe(true)
     expect(scene.nodes.some(n => n.label.lines.join(' ').includes('<2026'))).toBe(false)
-
-    // Its tooltip; the Alt preview, where it is a row; and a double-click
-    // opens its page under the same name, read-only.
-    await page.mouse.move(value!.sx, value!.sy, { steps: 3 })
+    // The day's tooltip names it as the cell does.
+    const day = await graphNode(page, DAY)
+    await page.mouse.move(day.sx, day.sy, { steps: 3 })
     await expect(page.locator('.graph-tooltip-label')).toHaveText('Thursday, 24 September')
-    await page.keyboard.down('Alt')
-    await expect(page.locator('.graph-preview')).toContainText('Thursday, 24 September')
-    await page.keyboard.up('Alt')
-    await page.keyboard.press('Escape')
-    const again = await graphNode(page, value!.id)
-    await page.mouse.dblclick(again.sx, again.sy)
-    await expect(page.locator('.hoist-title')).toHaveText('Thursday, 24 September')
-    await expect(page.locator('.hoist-title')).not.toHaveAttribute('contenteditable', 'true')
   } finally {
     await ws.close()
   }

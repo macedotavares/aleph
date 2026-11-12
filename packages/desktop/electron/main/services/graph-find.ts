@@ -13,6 +13,7 @@ import type { Database } from 'better-sqlite3'
 import {
   GRAPH_NODE_BLOCK,
   GRAPH_NODE_DAY,
+  GRAPH_NODE_OPTION,
   GRAPH_NODE_TAG,
   dateBlockLabel,
   rankByWords,
@@ -40,7 +41,7 @@ function namedOtherwise(db: Database): Array<{ slot: number; id: string; name: s
   const others = statement(
     db,
     `SELECT n.slot, n.id, b.content, b.kind FROM graph_nodes n JOIN blocks b ON b.id = n.id
-      WHERE n.kind = ${GRAPH_NODE_BLOCK} AND (b.content GLOB '[<[][0-9]*' OR trim(b.content) = '')`,
+      WHERE n.kind IN (${GRAPH_NODE_BLOCK}, ${GRAPH_NODE_OPTION}) AND (b.content GLOB '[<[][0-9]*' OR trim(b.content) = '')`,
     { raw: true },
   ).all() as Array<[number, string, string, string | null]>
   for (const [slot, id, content, kind] of others) {
@@ -70,7 +71,7 @@ export function findGraphNodes(ctx: Ctx, query: string): GraphFound {
     const rows = statement(
       db,
       `SELECT n.slot, n.id FROM search_words f JOIN blocks b ON b.rowid = f.rowid JOIN graph_nodes n ON n.id = b.id
-        WHERE search_words MATCH ? AND n.kind = ${GRAPH_NODE_BLOCK}`,
+        WHERE search_words MATCH ? AND n.kind IN (${GRAPH_NODE_BLOCK}, ${GRAPH_NODE_OPTION})`,
       { raw: true },
     ).all(match) as Array<[number, string]>
     for (const [slot, id] of rows) if (!otherwise.has(slot)) found.set(slot, id)

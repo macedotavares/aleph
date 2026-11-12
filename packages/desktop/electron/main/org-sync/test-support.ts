@@ -190,20 +190,22 @@ export function graphOf(db: Database) {
     .map(r => `${r.block_id} ${r.places}${r.filed === 1 ? ' filed' : ''}`)
   // The kept graph (EA14b), settled as a read settles it: its nodes and
   // edges by id, whatever slots they hold, a Date value's block by its
-  // stamp, and the index's own days and their edges left out.
+  // stamp, and the index's own days and their edges left out, with an
+  // untagged node whose every edge reaches one (docs/plans/graph-values.md:
+  // its values draw no node of their own to hold it in the graph).
   settleGraph(db)
   const node = (id: string) => (stamps.has(id) ? 'a stamp' : id)
+  const edges = all<{ s: string; t: string; kind: number }>(
+    'SELECT s.id AS s, t.id AS t, e.kind FROM graph_edges e JOIN graph_nodes s ON s.slot = e.source JOIN graph_nodes t ON t.slot = e.target',
+  ).filter(r => !ownDays.has(r.s) && !ownDays.has(r.t))
+  const ending = new Set(edges.flatMap(r => [r.s, r.t]))
   const graph = [
     ...all<{ id: string; kind: number; tag: string | null }>(
       'SELECT n.id, n.kind, t.tag FROM graph_nodes n LEFT JOIN graph_tags t ON t.idx = n.tag',
     )
-      .filter(r => !ownDays.has(r.id))
+      .filter(r => !ownDays.has(r.id) && (r.tag !== null || ending.has(r.id)))
       .map(r => `node ${node(r.id)} ${r.kind} ${r.tag ?? ''}`),
-    ...all<{ s: string; t: string; kind: number }>(
-      'SELECT s.id AS s, t.id AS t, e.kind FROM graph_edges e JOIN graph_nodes s ON s.slot = e.source JOIN graph_nodes t ON t.slot = e.target',
-    )
-      .filter(r => !ownDays.has(r.s) && !ownDays.has(r.t))
-      .map(r => `edge ${node(r.s)} ${node(r.t)} ${r.kind}`),
+    ...edges.map(r => `edge ${node(r.s)} ${node(r.t)} ${r.kind}`),
   ].sort()
   const ctx: Ctx = { db, requestOrgSync: () => {} }
   const found = (q: string) => searchBlocks(ctx, q).map(b => b.block.id).sort()

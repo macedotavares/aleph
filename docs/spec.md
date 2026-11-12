@@ -3466,9 +3466,15 @@ labels are read by slot.
 One global graph.
 
 - **Nodes**: every tagged block, every block at either end of a link, and one
-  node per tag in use, labelled `#name`.
+  node per tag in use, labelled `#name`. A fixed field's option (an untagged
+  row under a definition's `Options`, to two levels) is a node of its own
+  kind, which Show options hides (since 2026-11-12,
+  `docs/plans/graph-values.md`).
 - **Left out**: anchors, trashed blocks, rows whose only content is one link,
-  and anything touching a tag's `Fields` container.
+  anything touching a tag's `Fields` container, and a value that lives only
+  in its field (no place in the outline and no tag: a Commit hash, a Plan
+  path, a Date value's stamp), which is drawn as its row (since 2026-11-12,
+  your answer: always, with no switch).
 - **Labels**: the block's text, links read as their labels, cut at 80
   characters; days read "Friday, 25 September", and a Date value's own
   block (§7, DT1) reads as its cell does, "Thursday, 8 October, 14:00"; an
@@ -3486,7 +3492,9 @@ node. A local graph with a chosen depth is not built.
 - **Links**: property values that point at a block, inline links,
   reference placements (clones), and Date values to every day they fall in
   (a range, each day of it the calendar has), all drawn as plain lines,
-  undirected.
+  undirected. A value drawn as its row lends it its links: "Directed by
+  [[Chen Ka-wing]]" draws the film's line to Chen Ka-wing, and a link to
+  the value lands on the film.
 - **Tags**: a dashed line from a block to each of its tags.
 
 Nesting draws no edge, and neither do pins or Library filing. Counting a
@@ -3593,7 +3601,9 @@ frames them: by the one search rule (§S5), a row by the words of its text
 and its other names, a day, a Date value, an empty row and a tag by the
 names the Graph gives them, found in the main process (EA14c); the
 switches "Show tags" (off as the graph first
-opens; a tagged block stays in view whatever it links to), "Show untagged"
+opens; a tagged block stays in view whatever it links to), "Show options"
+(a fixed field's options and their edges, off as the graph first opens,
+since 2026-11-12), "Show untagged"
 and "Show days" (the calendar's days and their edges, since 2026-10-29),
 and the buttons "Zoom to fit" and "Reset layout".
 Flipping a switch re-arranges the graph, not just what is drawn: a hidden
@@ -3604,7 +3614,7 @@ are chosen) folds open to sliders — text fade threshold, node size, link
 thickness, centre, repel and link force, link distance. They act in real
 time: a force slider re-settles the layout as it moves, which then re-pins
 and saves, and the values persist locally. Search skips what the switches hide, and "Show in graph"
-on an untagged block turns "Show untagged" on, and on a day "Show days". A badge at the bottom right
+on an untagged block turns "Show untagged" on, on a day "Show days", and on an option "Show options". A badge at the bottom right
 reads "N nodes · M edges". The card's state and the camera last for the
 session.
 

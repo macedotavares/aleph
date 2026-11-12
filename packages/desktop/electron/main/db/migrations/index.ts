@@ -30,9 +30,10 @@ import { v21 } from './v21.js'
 import { v22 } from './v22.js'
 import { v23 } from './v23.js'
 import { v24 } from './v24.js'
+import { v25 } from './v25.js'
 import { registerIndexFunctions } from '../links.js'
 
-const MIGRATIONS: ReadonlyArray<(db: Database) => void> = [v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22, v23, v24]
+const MIGRATIONS: ReadonlyArray<(db: Database) => void> = [v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22, v23, v24, v25]
 
 /** The version this build's index has once every migration has run. */
 export const INDEX_VERSION = BASELINE_VERSION + MIGRATIONS.length

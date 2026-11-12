@@ -2,7 +2,8 @@
 // a load, after each of the writer's cases, and after each step of a random
 // walk over its operations and the graph's own (Date values on days, a field
 // retyped, reference placements, mention pills, places saved and cleared, the
-// trash emptied), the graph its log keeps equals a projection of the whole
+// trash emptied, values that live only in their field and what links to them,
+// a fixed field's options), the graph its log keeps equals a projection of the whole
 // index, node for node and edge for edge, its chunks equal its rows, and a
 // window's copy, opened once and kept by the change sets, equals them.
 
@@ -11,14 +12,14 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import { GRAPH_EDGE_LINK, GRAPH_EDGE_SUPERTAG, GRAPH_EDGE_WORDS, GRAPH_NODE_BLOCK, GRAPH_NODE_DAY, GRAPH_NODE_TAG, GRAPH_NODE_WORDS } from '@aleph/shared'
-import { DAY_ROW, HOME, SCENARIOS, SOURCE, STEP, WRITE, seeded, walkOps } from '../../../test-support/writer-workspace.js'
+import { GRAPH_EDGE_LINK, GRAPH_EDGE_SUPERTAG, GRAPH_EDGE_WORDS, GRAPH_NODE_BLOCK, GRAPH_NODE_DAY, GRAPH_NODE_OPTION, GRAPH_NODE_TAG, GRAPH_NODE_WORDS, newBlockId } from '@aleph/shared'
+import { DAY_ROW, DONE, HOME, OPTIONS, SCENARIOS, SOURCE, STEP, TODO, WRITE, seeded, walkOps } from '../../../test-support/writer-workspace.js'
 import { ChangeSets } from '../change-sets.js'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { OrgWriter } from '../org-sync/org-writer.js'
 import { HeldGraph } from '../../../src/lib/held-graph.js'
-import { addPropertyValue, addTag, addTagProperty, createPropertyDefinition, getBlockProperties, getOrCreateDate, removePropertyValue, removeTag, updateBlock, updatePropertyDefinition } from './blocks.js'
+import { addPropertyValue, addTag, addTagProperty, createBlock, createPropertyDefinition, getBlockProperties, getOrCreateDate, removePropertyValue, removeTag, updateBlock, updatePropertyDefinition } from './blocks.js'
 import type { Ctx } from './context.js'
 import { clearGraphPositions, dayLabel, projectGraph, writeGraphPositions, tagNodeId } from './graph.js'
 import { buildGraph, getGraphMembership, graphNames, graphSlots, openGraph, saveGraphPlaces, settleGraph, takeGraphDelta } from './graph-kept.js'
@@ -46,14 +47,14 @@ interface Shape {
   edges: Set<string>
 }
 
-const KIND = { [GRAPH_NODE_BLOCK]: 'block', [GRAPH_NODE_DAY]: 'day', [GRAPH_NODE_TAG]: 'tag' } as Record<number, string>
+const KIND = { [GRAPH_NODE_BLOCK]: 'block', [GRAPH_NODE_DAY]: 'day', [GRAPH_NODE_TAG]: 'tag', [GRAPH_NODE_OPTION]: 'option' } as Record<number, string>
 
 /** The graph a projection of the whole index draws. */
 function whole(db: Database): Shape {
   const g = projectGraph(db)
   const days = new Set([...g.days].filter(([, heading]) => dayLabel(heading) !== null).map(([id]) => id))
   const nodes = new Map<string, string>()
-  for (const id of g.blockNodeIds) nodes.set(id, `${days.has(id) ? 'day' : 'block'} ${g.blockFirstTag.get(id) ?? ''}`)
+  for (const id of g.blockNodeIds) nodes.set(id, `${days.has(id) ? 'day' : g.options.has(id) ? 'option' : 'block'} ${g.blockFirstTag.get(id) ?? ''}`)
   for (const tag of g.tagSet) nodes.set(tagNodeId(tag), `tag ${tag}`)
   const edges = new Set([...g.linkEdges.map(([a, b]) => `link ${a} ${b}`), ...g.supertagEdges.map(([a, t]) => `supertag ${a} ${t}`)])
   return { nodes, edges }
@@ -131,8 +132,8 @@ function session() {
   takeGraphDelta(db)
   const window = new HeldGraph(openGraph(ctx, seq))
   const reopened = { n: 0 }
-  /** Whether an edge reached a day: a link, a Date value. */
-  const reached = { day: false }
+  /** Whether an edge reached a day (a link, a Date value), a value lived only in its field, an option drew, and a value's link drew from its row. */
+  const reached = { day: false, folded: false, option: false, drawnAsRow: false }
   // What a session does after a call: its change set drained, the graph's
   // part taken with it, the window applying it.
   const check = (label: string) => {
@@ -148,6 +149,21 @@ function session() {
     expect(sorted(held(new HeldGraph(openGraph(ctx, seq))).nodes), `${label}: the chunks`).toEqual(sorted(stored.nodes))
     if (db.prepare(`SELECT EXISTS (SELECT 1 FROM graph_edges e JOIN graph_nodes t ON t.slot = e.target WHERE t.kind = ${GRAPH_NODE_DAY})`).pluck().get() === 1) {
       reached.day = true
+    }
+    if (db.prepare('SELECT EXISTS (SELECT 1 FROM graph_folded)').pluck().get() === 1) reached.folded = true
+    if (db.prepare(`SELECT EXISTS (SELECT 1 FROM graph_nodes WHERE kind = ${GRAPH_NODE_OPTION})`).pluck().get() === 1) reached.option = true
+    // A link from a value's own text, drawn from the row holding it.
+    if (
+      db
+        .prepare(
+          `SELECT EXISTS (SELECT 1 FROM graph_folded f JOIN block_links l ON l.source_id = f.id AND l.source_kind = 'block' AND l.kind = 'id'
+             JOIN graph_nodes s ON s.id = f.holder JOIN graph_nodes t ON t.id = l.target
+             JOIN graph_edges e ON e.source = s.slot AND e.target = t.slot)`,
+        )
+        .pluck()
+        .get() === 1
+    ) {
+      reached.drawnAsRow = true
     }
     const copy = held(window)
     expect(sorted(copy.nodes), `${label}: the window's nodes`).toEqual(sorted(stored.nodes))
@@ -206,6 +222,16 @@ describe('the kept graph', () => {
     // The days the walk's values fall on, and one value on them from the start.
     for (let day = 1; day <= 5; day++) getOrCreateDate(ctx, 2026, 10, day)
     addPropertyValue(ctx, getBlockProperties(ctx, WRITE).find(p => p.propertyId === WHEN)!, '2026-10-02', null)
+    // A text field, any block's, its values blocks of their own.
+    const AKA = createPropertyDefinition(ctx, 'aka', 'text', true).id
+    const values = () =>
+      db
+        .prepare(
+          `SELECT DISTINCT v.ref_block_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id
+            WHERE bp.property_id = ? AND v.ref_block_id NOT IN (SELECT block_id FROM trash) ORDER BY v.ref_block_id`,
+        )
+        .pluck()
+        .all(AKA) as string[]
     const nodes = () => db.prepare('SELECT id FROM graph_nodes ORDER BY slot').pluck().all() as string[]
     const trashed = () => db.prepare('SELECT block_id FROM trash WHERE root_id IS NULL ORDER BY rowid').pluck().all() as string[]
     ops.push(
@@ -246,6 +272,47 @@ describe('the kept graph', () => {
         const ids = trashed()
         if (ids.length > 0) deleteForGood(ctx, [pick(ids)])
       },
+      // Values that live only in their field (docs/plans/graph-values.md):
+      // made, their text a word or a link, and given values of their own.
+      () => {
+        const holder = random() < 0.8 ? pick(live()) : pick([...values(), ...live()])
+        const id = newBlockId()
+        const text = random() < 0.5 ? `aka ${at.n}` : `Directed by [[id:${pick(live())}][x]]`
+        db.prepare('INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)').run(id, text, Date.now(), Date.now())
+        addPropertyValue(ctx, { id: newBlockId(), blockId: holder, propertyId: AKA }, text, id)
+      },
+      () => {
+        const v = values()
+        if (v.length > 0) updateBlock(ctx, pick(v), random() < 0.5 ? `word ${at.n}` : `See [[id:${pick(live())}][x]]`, null)
+      },
+      // A row linking to a value, and a value a second row names.
+      () => {
+        const v = values()
+        if (v.length > 0) updateBlock(ctx, pick(live()), `Of [[id:${pick(v)}][v]] ${at.n}`, null)
+      },
+      () => {
+        const v = values()
+        if (v.length > 0) addPropertyValue(ctx, { id: newBlockId(), blockId: pick(live()), propertyId: AKA }, 'shared', pick(v))
+      },
+      // A value given a place, or a tag, and either taken off again.
+      () => {
+        const v = values()
+        if (v.length > 0) createPlacement(ctx, pick(v), pick([HOME, ...live()]), `v${String(at.n).padStart(5, '0')}`)
+      },
+      () => {
+        const v = values()
+        if (v.length > 0) (random() < 0.5 ? addTag : removeTag)(ctx, pick(v), 'idea')
+      },
+      () => {
+        const named = db
+          .prepare('SELECT v.id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE bp.property_id = ? ORDER BY v.rowid')
+          .pluck()
+          .all(AKA) as string[]
+        if (named.length > 0) removePropertyValue(ctx, pick(named))
+      },
+      // A fixed field's options: a row made under the options, or under an
+      // option, which turns it into a group of them.
+      () => createBlock(ctx, `Option ${at.n}`, null, pick([OPTIONS, TODO, DONE]), `o${String(at.n).padStart(5, '0')}`),
     )
     check('before the walk')
     for (at.n = 0; at.n < STEPS; at.n++) {
@@ -261,7 +328,7 @@ describe('the kept graph', () => {
       check(`step ${at.n} (op ${op})`)
     }
     expect(reopened.n).toBe(0)
-    expect(reached.day).toBe(true)
+    expect(reached).toEqual({ day: true, folded: true, option: true, drawnAsRow: true })
   })
 
   // A drag's save and the layout's at its end, before any settle: each an

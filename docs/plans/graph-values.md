@@ -107,6 +107,42 @@ layout's settle, as after a write today. An option hub behind a switch
 leaves and comes back as a tag does under Show tags: it fades, holds its
 place pinned, and the visible layout settles again.
 
+## Built, 2026-11-12
+
+- **The rule**: `drawnAs` and `foldedInto` in `services/graph.ts`, which
+  `projectGraph` applies to every edge at once and the kept graph's `Keep`
+  to each block it reads again (`edgesFrom`, `linksTo`). A value is folded
+  while a field names it, it has no placement, no tag, and is in no trash.
+  An option is an untagged row under an `Options` container, or under a row
+  placed there, never by reference (`OPTION_SQL`, `Keep.isOption`).
+- **The settle**: migration v25 adds `graph_folded` (each folded value with
+  its holders, as the last settle read them) and triggers that log the
+  block a value names as its field gains or loses it, and the rows that move
+  between an option's two levels. A logged block folded now or before has
+  every row it was drawn as, before and now, read again with its links in.
+  The migration logs `all`, so each kept graph is built again at its first
+  settle; `LOAD_VERSION` stays 8, its recorded digest moved, as with v24.
+- **The window**: `GRAPH_NODE_OPTION`, the card's Show options under Show
+  tags, off by default, hiding the options and their lines as Show days
+  does its days; "Show in graph" on an option turns it on, and the Graph's
+  search finds options.
+- **Measured** on a copy of showoff's index: 2,518 nodes and 4,872 lines
+  before, 1,920 and 4,274 after; 598 values folded; 18 options with 1,109
+  lines, hidden until Show options. The first settle's build took 68 ms.
+- **Checked by** `graph-data.test.ts` (a value's links from its row, a
+  link to a value landing on its row, a value with a place drawing again,
+  options to two levels, a tagged option a row), `graph-kept.test.ts`'s
+  walk, which makes values with links, links to values, values held by
+  values, values placed and tagged, and options and their groups, and holds
+  the kept graph to the whole rule after each step (four seeds at 1,500
+  steps), and `e2e/graph-values.spec.ts`. `kept-index.test.ts`'s snapshot
+  leaves out an untagged node whose only lines reach a day the index keeps
+  and the files leave out, as it leaves out the day: once its values drew
+  no node, the meeting in its Date case was held in the graph by that day
+  alone. `e2e/date-value-link.spec.ts`'s graph case now holds the value's
+  absence and the row's line to its day; the value block's page, which the
+  graph's double-click opened, has no route from the Graph now.
+
 ## Questions before code
 
 1. **A switch, or Aleph's behaviour.** Values that live only in their

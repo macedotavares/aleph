@@ -1,4 +1,4 @@
-import { displayTagName, GRAPH_EDGE_SUPERTAG, GRAPH_NODE_DAY, GRAPH_NODE_TAG } from '@aleph/shared'
+import { displayTagName, GRAPH_EDGE_SUPERTAG, GRAPH_NODE_DAY, GRAPH_NODE_OPTION, GRAPH_NODE_TAG } from '@aleph/shared'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { drag as d3Drag, type D3DragEvent } from 'd3-drag'
 import { select } from 'd3-selection'
@@ -142,8 +142,22 @@ const isMuted = (shape: GraphShape, i: number): boolean => shape.kind[i] !== GRA
 const tagName = (shape: GraphShape, i: number): string | null => (shape.tag[i]! < 0 ? null : (shape.tags[shape.tag[i]!] ?? null))
 
 /** What the switches hide. */
-function hiddenBy(shape: GraphShape, i: number, v: { showTags: boolean; showUntagged: boolean; showDays: boolean }): boolean {
-  return (!v.showTags && shape.kind[i] === GRAPH_NODE_TAG) || (!v.showUntagged && isMuted(shape, i)) || (!v.showDays && shape.kind[i] === GRAPH_NODE_DAY)
+/** The card's switches. */
+interface Visibility {
+  showTags: boolean
+  showOptions: boolean
+  showUntagged: boolean
+  showDays: boolean
+}
+
+function hiddenBy(shape: GraphShape, i: number, v: Visibility): boolean {
+  const kind = shape.kind[i]
+  return (
+    (!v.showTags && kind === GRAPH_NODE_TAG) ||
+    (!v.showOptions && kind === GRAPH_NODE_OPTION) ||
+    (!v.showUntagged && isMuted(shape, i)) ||
+    (!v.showDays && kind === GRAPH_NODE_DAY)
+  )
 }
 
 function nodeRadius(shape: GraphShape, i: number): number {
@@ -308,6 +322,9 @@ const persistedGraphState = {
   // Off on first load (TASKS.md, 2026-09-30): the graph opens on the nodes
   // and their links, and the tag rings come in when asked for.
   showTags: false,
+  // A fixed field's options, off as the tags are (your answer, 2026-11-12,
+  // docs/plans/graph-values.md): terminado joins every done row.
+  showOptions: false,
   showUntagged: true,
   // The calendar's days, on until you leave them out (your Inbox, 2026-10-28).
   showDays: true,
@@ -436,6 +453,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
   useEffect(() => cancelPreviewHide, [cancelPreviewHide])
   const [panelOpen, setPanelOpen] = useState(() => persistedGraphState.panelOpen)
   const [showTags, setShowTags] = useState(() => persistedGraphState.showTags)
+  const [showOptions, setShowOptions] = useState(() => persistedGraphState.showOptions)
   const [showUntagged, setShowUntagged] = useState(() => persistedGraphState.showUntagged)
   const [showDays, setShowDays] = useState(() => persistedGraphState.showDays)
   const [searchQuery, setSearchQuery] = useState(() => persistedGraphState.searchQuery)
@@ -452,13 +470,14 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
   const reflowRef = useRef<(() => void) | null>(null)
   const reflowOnToggle = useRef(false)
   // The switches, for the build effect, which runs outside React.
-  const visibilityRef = useRef({ showTags, showUntagged, showDays })
+  const visibilityRef = useRef<Visibility>({ showTags, showOptions, showUntagged, showDays })
 
   // Mirror panel state into the module-level cache so the next mount of
   // this component restores what the user left behind. Camera transform
   // is mirrored from inside the d3-zoom handler in the build effect.
   useEffect(() => { persistedGraphState.panelOpen = panelOpen }, [panelOpen])
   useEffect(() => { persistedGraphState.showTags = showTags }, [showTags])
+  useEffect(() => { persistedGraphState.showOptions = showOptions }, [showOptions])
   useEffect(() => { persistedGraphState.showUntagged = showUntagged }, [showUntagged])
   useEffect(() => { persistedGraphState.showDays = showDays }, [showDays])
   useEffect(() => { persistedGraphState.searchQuery = searchQuery }, [searchQuery])
@@ -466,7 +485,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
   // A switch applies to the scene without re-running the build effect: the
   // scene is expensive to rebuild.
   useEffect(() => {
-    visibilityRef.current = { showTags, showUntagged, showDays }
+    visibilityRef.current = { showTags, showOptions, showUntagged, showDays }
     applySwitchesRef.current?.()
     // Only a switch the user flipped re-arranges; "Show in graph" turning
     // one on quietly must not re-lay the graph out under them.
@@ -474,7 +493,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       reflowOnToggle.current = false
       reflowRef.current?.()
     }
-  }, [showTags, showUntagged, showDays])
+  }, [showTags, showOptions, showUntagged, showDays])
   useEffect(() => {
     tuningRef.current = tuning
     persistedGraphState.tuning = tuning
@@ -564,13 +583,13 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
   const searchMatches = useMemo<Set<number>>(() => {
     const out = new Set<number>()
     if (!searching || !data) return out
-    const v = { showTags, showUntagged, showDays }
+    const v = { showTags, showOptions, showUntagged, showDays }
     for (const slot of found) {
       const i = slot < data.indexOf.length ? data.indexOf[slot]! : -1
       if (i >= 0 && !hiddenBy(data, i, v)) out.add(i)
     }
     return out
-  }, [found, searching, data, showTags, showUntagged, showDays])
+  }, [found, searching, data, showTags, showOptions, showUntagged, showDays])
 
   // Build / rebuild the scene and its layout when data changes. The
   // canvas is painted imperatively, a frame at a time, so React never pays
@@ -613,8 +632,10 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     // The scene: the nodes and edges as the painter reads them, by index.
     const scene: GraphScene = createScene(n, m, tuningRef.current.fadeZoom)
     // Edges that touch an untagged block go with the "Show untagged"
-    // switch, tag edges with "Show tags", and a day's with "Show days".
+    // switch, tag edges with "Show tags", an option's with "Show options",
+    // and a day's with "Show days".
     const mutedEdge = new Uint8Array(m)
+    const optionEdge = new Uint8Array(m)
     const dayEdge = new Uint8Array(m)
     for (let i = 0; i < n; i++) {
       scene.r[i] = nodeRadius(shape, i)
@@ -634,6 +655,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       const b = shape.target[e]!
       scene.dashed[e] = shape.edgeKind[e] === GRAPH_EDGE_SUPERTAG ? 1 : 0
       if (isMuted(shape, a) || isMuted(shape, b)) mutedEdge[e] = 1
+      if (shape.kind[a] === GRAPH_NODE_OPTION || shape.kind[b] === GRAPH_NODE_OPTION) optionEdge[e] = 1
       if (shape.kind[a] === GRAPH_NODE_DAY || shape.kind[b] === GRAPH_NODE_DAY) dayEdge[e] = 1
     }
     /** Each neighbour of node `i`, once. */
@@ -685,11 +707,16 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     scene.y.set(seeded.y)
     askGrid()
     function applyVisibility() {
-      const { showTags, showUntagged, showDays } = visibilityRef.current
+      const { showTags, showOptions, showUntagged, showDays } = visibilityRef.current
       for (let i = 0; i < n; i++) scene.hidden[i] = isHidden(i) ? 1 : 0
       for (let e = 0; e < m; e++) {
         scene.edgeHidden[e] =
-          (scene.dashed[e] !== 0 && !showTags) || (mutedEdge[e] !== 0 && !showUntagged) || (dayEdge[e] !== 0 && !showDays) ? 1 : 0
+          (scene.dashed[e] !== 0 && !showTags) ||
+          (optionEdge[e] !== 0 && !showOptions) ||
+          (mutedEdge[e] !== 0 && !showUntagged) ||
+          (dayEdge[e] !== 0 && !showDays)
+            ? 1
+            : 0
       }
     }
     applyVisibility()
@@ -2306,6 +2333,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       revealedFocusRef.current = focusBlockId
       if (isMuted(data, i)) setShowUntagged(true)
       if (data.kind[i] === GRAPH_NODE_DAY) setShowDays(true)
+      if (data.kind[i] === GRAPH_NODE_OPTION) setShowOptions(true)
     })
     return () => {
       current = false
@@ -2385,6 +2413,13 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
               <Switch checked={showTags} onChange={(on) => {
                 reflowOnToggle.current = true
                 setShowTags(on)
+              }} />
+            </label>
+            <label className="graph-control-row">
+              <span className="graph-control-label">Show options</span>
+              <Switch checked={showOptions} onChange={(on) => {
+                reflowOnToggle.current = true
+                setShowOptions(on)
               }} />
             </label>
             <label className="graph-control-row">

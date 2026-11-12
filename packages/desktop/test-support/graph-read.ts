@@ -2,7 +2,7 @@
 // opened from its chunks as a shape by slot, every node's id and label read
 // by slot, as nodes and edges by id for a test to compare.
 
-import { GRAPH_EDGE_LINK, GRAPH_NODE_DAY, GRAPH_NODE_TAG } from '@aleph/shared'
+import { GRAPH_EDGE_LINK, GRAPH_NODE_DAY, GRAPH_NODE_OPTION, GRAPH_NODE_TAG } from '@aleph/shared'
 import type { Ctx } from '../electron/main/services/context.js'
 import { graphNames, openGraph } from '../electron/main/services/graph-kept.js'
 import { HeldGraph, shapeOf } from '../src/lib/held-graph.js'
@@ -14,6 +14,8 @@ export interface ReadNode {
   tag: string | null
   /** A calendar day. */
   day?: true
+  /** A fixed field's option. */
+  option?: true
   degree: number
   x: number | null
   y: number | null
@@ -37,6 +39,7 @@ export function readGraph(ctx: Ctx): { nodes: ReadNode[]; edges: ReadEdge[] } {
       label: names.labels[i] ?? '',
       tag: tag < 0 ? null : (shape.tags[tag] ?? null),
       ...(shape.kind[i] === GRAPH_NODE_DAY ? { day: true as const } : {}),
+      ...(shape.kind[i] === GRAPH_NODE_OPTION ? { option: true as const } : {}),
       degree: shape.degree[i]!,
       x: Number.isNaN(shape.x[i]!) ? null : shape.x[i]!,
       y: Number.isNaN(shape.y[i]!) ? null : shape.y[i]!,

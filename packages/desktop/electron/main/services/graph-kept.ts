@@ -22,6 +22,12 @@
 // changed waits, per connection, for the next change set (`takeGraphDelta`).
 // `graph-kept.test.ts` holds the kept graph to a whole projection after each
 // write of a walk, and a window's copy, kept by the change sets, to it.
+//
+// A value that lives only in its field draws no node: its links are its
+// holders' (`drawnAs`, docs/plans/graph-values.md). `graph_folded` keeps
+// each such value with its holders, as the last settle read them, so a
+// settle that finds one changed reads again the rows it was drawn as and
+// the rows it is drawn as now.
 
 import type { Database } from 'better-sqlite3'
 import type { GraphDelta, GraphMembership, GraphNames, GraphOpen, GraphPlaces, GraphSlots } from '@aleph/shared'
@@ -35,8 +41,10 @@ import {
   GRAPH_EDGE_WORDS,
   GRAPH_NODE_BLOCK,
   GRAPH_NODE_DAY,
+  GRAPH_NODE_OPTION,
   GRAPH_NODE_TAG,
   GRAPH_NODE_WORDS,
+  OPTIONS_KIND,
   TAGS_BLOCK_ID,
 } from '@aleph/shared'
 import { statement } from '../db/statements.js'
@@ -47,7 +55,9 @@ import {
   blockNodeLabel,
   dateValueDays,
   dayLabel,
+  drawnAs,
   extractInlineLinkTargets,
+  foldedInto,
   isAnchor,
   isPureMentionBlock,
   projectGraph,
@@ -141,15 +151,23 @@ export function settleGraph(db: Database): void {
       return
     }
     const keep = new Keep(db, outgoingOf(db))
-    const blocks = logged.filter(([kind]) => kind === 'b').map(([, id]) => id)
+    const blocks = new Set(logged.filter(([kind]) => kind === 'b').map(([, id]) => id))
+    // A value that lives only in its field, now or at the last settle, is
+    // drawn as the rows holding it: each is read again, its links in too.
+    // Every row it was drawn as is read before the record changes.
+    const forced = new Set<string>()
+    const values = [...blocks].filter(id => keep.folded(id) || keep.wasFolded(id))
+    for (const id of values) for (const row of [...keep.drawnBefore(id), ...keep.drawn(id)]) forced.add(row)
+    for (const id of values) keep.recordFolded(id)
+    for (const id of forced) blocks.add(id)
     // Whether each ended a link is read before any is read again: one
     // settled first can link to another.
-    const ended = new Set(blocks.filter(id => keep.endedOne(id)))
+    const ended = new Set([...blocks].filter(id => keep.endedOne(id)))
     for (const id of blocks) keep.dates(id)
-    const redated = new Set(blocks.filter(id => keep.day(id)))
-    for (const id of blocks) keep.block(id, ended.has(id), redated.has(id))
+    const redated = new Set([...blocks].filter(id => keep.day(id)))
+    for (const id of blocks) keep.block(id, ended.has(id), redated.has(id) || forced.has(id))
     for (const [kind, id] of logged) if (kind === 'p') keep.placed(id)
-    keep.finish(blocks, logged.filter(([kind]) => kind === 'l').map(([, id]) => id))
+    keep.finish([...blocks], logged.filter(([kind]) => kind === 'l').map(([, id]) => id))
   })()
 }
 
@@ -158,7 +176,7 @@ export function settleGraph(db: Database): void {
  * the first settle of an index made before the graph was kept.
  */
 export function buildGraph(db: Database): void {
-  for (const table of ['graph_nodes', 'graph_edges', 'graph_free', 'graph_chunks', 'graph_tags', 'graph_dates', 'graph_days', 'graph_pending']) {
+  for (const table of ['graph_nodes', 'graph_edges', 'graph_free', 'graph_chunks', 'graph_tags', 'graph_dates', 'graph_days', 'graph_folded', 'graph_pending']) {
     db.prepare(`DELETE FROM ${table}`).run()
   }
   const graph = projectGraph(db)
@@ -172,6 +190,13 @@ export function buildGraph(db: Database): void {
          AND node_id NOT IN (SELECT 'tag:' || tag FROM block_tags)
          AND node_id NOT IN (SELECT 'tag:' || b.content FROM placements p JOIN blocks b ON b.id = p.block_id WHERE p.parent_id = ?)`,
   ).run(TAGS_BLOCK_ID)
+  // A value that lives only in its field draws no node, and keeps no place.
+  const addFolded = db.prepare('INSERT INTO graph_folded (id, holder) VALUES (?, ?)')
+  const unplace = db.prepare('DELETE FROM graph_node_positions WHERE node_id = ?')
+  for (const [value, holders] of graph.folded) {
+    for (const holder of new Set(holders)) addFolded.run(value, holder)
+    unplace.run(value)
+  }
   db.prepare("DELETE FROM graph_pending WHERE kind = 'p'").run()
 
   const addDate = db.prepare('INSERT OR IGNORE INTO graph_dates (day, owner) VALUES (?, ?)')
@@ -208,7 +233,8 @@ export function buildGraph(db: Database): void {
   for (const id of graph.blockNodeIds) {
     const first = graph.blockFirstTag.get(id)
     slots.set(id, nodes.length)
-    nodes.push([id, dayNodes.has(id) ? GRAPH_NODE_DAY : GRAPH_NODE_BLOCK, first === undefined ? -1 : tagIndex(first)])
+    const kind = dayNodes.has(id) ? GRAPH_NODE_DAY : graph.options.has(id) ? GRAPH_NODE_OPTION : GRAPH_NODE_BLOCK
+    nodes.push([id, kind, first === undefined ? -1 : tagIndex(first)])
   }
   for (const tag of graph.tagSet) {
     const id = tagNodeId(tag)
@@ -273,6 +299,10 @@ interface Facts {
   trashed: boolean
   /** Its tags, the first-made first: the first decides its node's colour. */
   tags: string[]
+  /** It has a place in the outline. */
+  placed: boolean
+  /** A field's value names it. */
+  value: boolean
 }
 
 /** One settle's work: the blocks logged read again, the slots changed written to their chunks. */
@@ -295,8 +325,11 @@ class Keep {
     if (f !== undefined) return f
     const row = statement(
       this.db,
-      'SELECT content, kind, EXISTS (SELECT 1 FROM trash WHERE block_id = b.id) AS trashed FROM blocks b WHERE id = ?',
-    ).get(id) as { content: string; kind: string | null; trashed: number } | undefined
+      `SELECT content, kind, EXISTS (SELECT 1 FROM trash WHERE block_id = b.id) AS trashed,
+              EXISTS (SELECT 1 FROM placements WHERE block_id = b.id) AS placed,
+              EXISTS (SELECT 1 FROM block_property_values WHERE ref_block_id = b.id) AS value
+         FROM blocks b WHERE id = ?`,
+    ).get(id) as { content: string; kind: string | null; trashed: number; placed: number; value: number } | undefined
     f =
       row === undefined
         ? null
@@ -304,17 +337,94 @@ class Keep {
             content: row.content,
             kind: row.kind,
             trashed: row.trashed === 1,
+            placed: row.placed === 1,
+            value: row.value === 1,
             tags: statement(this.db, 'SELECT tag FROM block_tags WHERE block_id = ? ORDER BY created_at, tag', { pluck: true }).all(id) as string[],
           }
     this.facts.set(id, f)
     return f
   }
 
-  /** Whether a block can end a link the graph keeps: no anchor, in no trash, no fields container, no mention pill of no tag. */
+  /** Whether a block can end a link the graph keeps: no anchor, in no trash, no fields container, no value drawn as its rows, no mention pill of no tag. */
   private ends(id: string): boolean {
     const f = this.factsOf(id)
-    if (f === null || f.trashed || isAnchor(id) || f.kind === FIELDS_KIND) return false
+    if (f === null || f.trashed || isAnchor(id) || f.kind === FIELDS_KIND || this.folded(id)) return false
     return f.kind === CODE_KIND || f.tags.length > 0 || !isPureMentionBlock(f.content)
+  }
+
+  /** Whether a block is a value that lives only in its field: no place in the outline, no tag, in no trash. */
+  folded(id: string): boolean {
+    const f = this.factsOf(id)
+    return f !== null && f.value && !f.placed && !f.trashed && f.tags.length === 0
+  }
+
+  /** Whether the last settle found the block a value that lives only in its field. */
+  wasFolded(id: string): boolean {
+    return statement(this.db, 'SELECT 1 FROM graph_folded WHERE id = ? LIMIT 1', { pluck: true }).get(id) !== undefined
+  }
+
+  private readonly holders = new Map<string, string[]>()
+  /** The rows whose fields name a block. */
+  private holdersOf(id: string): string[] {
+    let held = this.holders.get(id)
+    if (held === undefined) {
+      held = this.ids(
+        'SELECT DISTINCT bp.block_id FROM block_property_values bpv JOIN block_properties bp ON bp.id = bpv.property_id WHERE bpv.ref_block_id = ?',
+        id,
+      )
+      this.holders.set(id, held)
+    }
+    return held
+  }
+
+  private readonly values = new Map<string, string[]>()
+  /** The blocks a row's fields name. */
+  private valuesOf(id: string): string[] {
+    let named = this.values.get(id)
+    if (named === undefined) {
+      named = this.ids(
+        `SELECT DISTINCT bpv.ref_block_id FROM block_properties bp JOIN block_property_values bpv ON bpv.property_id = bp.id
+          WHERE bp.block_id = ? AND bpv.ref_block_id IS NOT NULL`,
+        id,
+      )
+      this.values.set(id, named)
+    }
+    return named
+  }
+
+  /** The rows a block's links are drawn from and land on, as the index reads now. */
+  drawn(id: string): string[] {
+    return drawnAs(id, v => this.folded(v), v => this.holdersOf(v))
+  }
+
+  /** The rows a block's links were drawn as at the last settle, by its record. */
+  drawnBefore(id: string): string[] {
+    const held = (v: string) => this.ids('SELECT holder FROM graph_folded WHERE id = ?', v)
+    return drawnAs(id, v => this.wasFolded(v), held)
+  }
+
+  /** A block's record as a value that lives only in its field, written again; such a value keeps no place. */
+  recordFolded(id: string): void {
+    statement(this.db, 'DELETE FROM graph_folded WHERE id = ?').run(id)
+    if (!this.folded(id)) return
+    for (const holder of this.holdersOf(id)) statement(this.db, 'INSERT INTO graph_folded (id, holder) VALUES (?, ?)').run(id, holder)
+    statement(this.db, 'DELETE FROM graph_node_positions WHERE node_id = ?').run(id)
+  }
+
+  /** Whether an untagged row is a fixed field's option: under an `Options` container, to two levels, not by reference. */
+  private isOption(id: string): boolean {
+    return (
+      statement(
+        this.db,
+        `SELECT 1 FROM placements p JOIN blocks c ON c.id = p.parent_id
+          WHERE p.block_id = @id AND p.is_reference = 0 AND c.kind = '${OPTIONS_KIND}'
+         UNION ALL
+         SELECT 1 FROM placements p JOIN placements g ON g.block_id = p.parent_id AND g.is_reference = 0 JOIN blocks c ON c.id = g.parent_id
+          WHERE p.block_id = @id AND p.is_reference = 0 AND c.kind = '${OPTIONS_KIND}'
+         LIMIT 1`,
+        { pluck: true },
+      ).get({ id }) !== undefined
+    )
   }
 
   /** Whether `id` sits where a calendar day does: under a month, under a year, under the Calendar. */
@@ -361,29 +471,29 @@ class Keep {
   /**
    * The edges from a block, by the graph's rule: its tags, then each link
    * from its fields' nodes, its Date values' days, its text's links and its
-   * reference placements to a block that can end one too.
+   * reference placements to a block that can end one too, its own and those
+   * of the values drawn as it, each to the rows its target is drawn as.
    */
   private edgesFrom(x: string): Array<[source: string, target: string, kind: number]> {
     const fx = this.factsOf(x)
-    if (fx === null || fx.trashed || isAnchor(x)) return []
+    if (fx === null || fx.trashed || isAnchor(x) || this.folded(x)) return []
     const out: Array<[string, string, number]> = fx.tags.map(tag => [x, tagNodeId(tag), GRAPH_EDGE_SUPERTAG])
     if (!this.ends(x)) return out
     const seen = new Set<string>()
     const link = (target: string) => {
-      if (target === x || seen.has(target) || !this.ends(target)) return
-      seen.add(target)
-      out.push([x, target, GRAPH_EDGE_LINK])
+      for (const t of this.drawn(target)) {
+        if (t === x || seen.has(t) || !this.ends(t)) continue
+        seen.add(t)
+        out.push([x, t, GRAPH_EDGE_LINK])
+      }
     }
-    for (const t of this.ids(
-      `SELECT bpv.ref_block_id FROM block_properties bp JOIN block_property_values bpv ON bpv.property_id = bp.id
-        WHERE bp.block_id = ? AND bpv.ref_block_id IS NOT NULL`,
-      x,
-    )) {
-      link(t)
+    for (const a of [x, ...foldedInto(x, v => this.folded(v), v => this.valuesOf(v))]) {
+      const fa = this.factsOf(a)!
+      for (const t of this.valuesOf(a)) link(t)
+      for (const t of this.ids('SELECT y.id FROM graph_dates o JOIN graph_days y ON y.day = o.day WHERE o.owner = ?', a)) link(t)
+      if (fa.kind !== CODE_KIND) for (const t of extractInlineLinkTargets(fa.content)) link(t)
+      for (const t of this.ids('SELECT block_id FROM placements WHERE parent_id = ? AND is_reference = 1', a)) link(t)
     }
-    for (const t of this.ids('SELECT y.id FROM graph_dates o JOIN graph_days y ON y.day = o.day WHERE o.owner = ?', x)) link(t)
-    if (fx.kind !== CODE_KIND) for (const t of extractInlineLinkTargets(fx.content)) link(t)
-    for (const t of this.ids('SELECT block_id FROM placements WHERE parent_id = ? AND is_reference = 1', x)) link(t)
     return out
   }
 
@@ -397,25 +507,24 @@ class Keep {
     const out: Array<[string, string, number]> = []
     const seen = new Set<string>()
     const link = (source: string) => {
-      if (source === x || seen.has(source) || !this.ends(source)) return
-      seen.add(source)
-      out.push([source, x, GRAPH_EDGE_LINK])
+      for (const s of this.drawn(source)) {
+        if (s === x || seen.has(s) || !this.ends(s)) continue
+        seen.add(s)
+        out.push([s, x, GRAPH_EDGE_LINK])
+      }
     }
-    for (const s of this.ids(
-      'SELECT bp.block_id FROM block_property_values bpv JOIN block_properties bp ON bp.id = bpv.property_id WHERE bpv.ref_block_id = ?',
-      x,
-    )) {
-      link(s)
+    for (const b of [x, ...foldedInto(x, v => this.folded(v), v => this.valuesOf(v))]) {
+      for (const s of this.holdersOf(b)) link(s)
+      for (const s of this.ids('SELECT o.owner FROM graph_days y JOIN graph_dates o ON o.day = y.day WHERE y.id = ?', b)) link(s)
+      const linking = statement(
+        this.db,
+        `SELECT b.id, b.content FROM block_links l JOIN blocks b ON b.id = l.source_id
+          WHERE l.target = ? AND l.kind = 'id' AND l.source_kind = 'block' AND IFNULL(b.kind, '') != ?`,
+        { raw: true },
+      ).all(b, CODE_KIND) as Array<[string, string]>
+      for (const [s, content] of linking) if (extractInlineLinkTargets(content).includes(b)) link(s)
+      for (const s of this.ids('SELECT parent_id FROM placements WHERE block_id = ? AND is_reference = 1 AND parent_id IS NOT NULL', b)) link(s)
     }
-    for (const s of this.ids('SELECT o.owner FROM graph_days y JOIN graph_dates o ON o.day = y.day WHERE y.id = ?', x)) link(s)
-    const linking = statement(
-      this.db,
-      `SELECT b.id, b.content FROM block_links l JOIN blocks b ON b.id = l.source_id
-        WHERE l.target = ? AND l.kind = 'id' AND l.source_kind = 'block' AND IFNULL(b.kind, '') != ?`,
-      { raw: true },
-    ).all(x, CODE_KIND) as Array<[string, string]>
-    for (const [s, content] of linking) if (extractInlineLinkTargets(content).includes(x)) link(s)
-    for (const s of this.ids('SELECT parent_id FROM placements WHERE block_id = ? AND is_reference = 1 AND parent_id IS NOT NULL', x)) link(s)
     return out
   }
 
@@ -449,7 +558,8 @@ class Keep {
     const f = this.factsOf(id)
     const first = f?.tags[0]
     const day = f !== null && dayLabel(f.content) !== null && this.placedAsDay(id)
-    return [day ? GRAPH_NODE_DAY : GRAPH_NODE_BLOCK, first === undefined ? -1 : this.tagIndex(first)]
+    const option = !day && f !== null && first === undefined && this.isOption(id)
+    return [day ? GRAPH_NODE_DAY : option ? GRAPH_NODE_OPTION : GRAPH_NODE_BLOCK, first === undefined ? -1 : this.tagIndex(first)]
   }
 
   /** The node's slot, made when it has none. */
@@ -485,8 +595,9 @@ class Keep {
    * Its edges out are its own rows' and are read every time. Its links in
    * are other blocks' rows, each logged when it changes, so they are read
    * only when whether this one can end a link may have changed (it ended
-   * none before the settle, or can't now) or its date as a calendar day did:
-   * a word typed in a node thousands link to reads its own rows alone.
+   * none before the settle, or can't now), its date as a calendar day did,
+   * or a value drawn as it changed (`redated` then): a word typed in a node
+   * thousands link to reads its own rows alone.
    */
   block(x: string, endedOne: boolean, redated: boolean): void {
     const slot = this.slotOf(x)

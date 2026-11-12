@@ -17,6 +17,9 @@ import { writeGraphPositions } from './graph.js'
 import { getGraphMembership, settleGraph } from './graph-kept.js'
 import { readGraph } from '../../../test-support/graph-read.js'
 import { trashBlock } from './trash.js'
+import { addTag, createBlock } from './blocks.js'
+import { createPlacement } from './placements.js'
+import { HOME_BLOCK_ID as HOME_ID } from '@aleph/shared'
 
 const STAMP = '[2026-09-28 Mon 09:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -224,6 +227,113 @@ ${drawer('00000000-0000-0000-0000-000000000006')}`
       // the trashed, a day nothing falls on, a tag carried only from the trash.
       for (const id of [n(5), n(6), n(7), n(10), n(11), n(14), n(15), n(16), n(17), SATURDAY, OLD]) expect(together[id]).toBeNull()
       expect(together[PERSON]).toBe('tag:person')
+    })
+  })
+})
+
+// docs/plans/graph-values.md: a value that lives only in its field draws no
+// node, and its links are drawn from its row; a fixed field's option is a
+// node of its own kind, which the card's Show options hides.
+describe("the graph's field values", () => {
+  const PERSON = 'fd000000-0000-4000-a000-000000000001'
+  const FILM = 'fd000000-0000-4000-a000-000000000002'
+  const ITEM = 'fd000000-0000-4000-a000-000000000003'
+  const MEETING = 'fd000000-0000-4000-a000-000000000004'
+  const FRIDAY = 'fd000000-0000-4000-a000-000000000005'
+  const OPTIONS = 'fd000000-0000-4000-a000-000000000006'
+  const TODO = 'fd000000-0000-4000-a000-000000000007'
+  const GROUP = 'fd000000-0000-4000-a000-000000000008'
+  const LATER = 'fd000000-0000-4000-a000-000000000009'
+  const def = (id: number) => `fd000000-0000-4000-a000-0000000001${String(id).padStart(2, '0')}`
+  const VALUES = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Ana  :person:
+${drawer(PERSON)}*** In the Mood for Love  :film:
+${drawer(FILM, `:director: Directed by [[id:${PERSON}][Ana]]\n`)}*** Fix the thing  :task:
+${drawer(ITEM, `:commit: 5ae0c18f\n:status: [[id:${TODO}][Todo]]\n`)}*** Lunch  :meeting:
+${drawer(MEETING, ':hora: <2026-09-25 Fri 13:00>\n')}** Library
+${drawer('00000000-0000-0000-0000-000000000002')}** Calendar
+${drawer('00000000-0000-0000-0000-000000000003')}*** 2026
+**** 2026-09 September
+***** 2026-09-25 Friday
+${drawer(FRIDAY)}** Tags
+${drawer('00000000-0000-0000-0000-000000000004')}*** meeting
+**** Fields
+${drawer(def(5), ':KIND: fields\n')}***** [[ref:${def(3)}][hora]]
+** Properties
+${drawer('00000000-0000-0000-0000-000000000005')}*** director
+${drawer(def(1), ':TYPE: text\n')}*** commit
+${drawer(def(2), ':TYPE: text\n')}*** hora
+${drawer(def(3), ':TYPE: date\n')}*** status
+${drawer(def(4), ':TYPE: text\n:VALUES: fixed\n')}**** Options
+${drawer(OPTIONS, ':KIND: options\n')}***** Todo
+${drawer(TODO)}***** Grouped
+${drawer(GROUP)}****** Later
+${drawer(LATER)}** Favorites
+${drawer('00000000-0000-0000-0000-000000000006')}`
+
+  /** The value block a row's field names. */
+  const valueOf = (ctx: Ctx, holder: string, key: string) =>
+    ctx.db
+      .prepare('SELECT bpv.ref_block_id FROM block_property_values bpv JOIN block_properties bp ON bp.id = bpv.property_id WHERE bp.block_id = ? AND bp.key = ?')
+      .pluck()
+      .get(holder, key) as string
+
+  it("draws a value's links from its row, and no node for the value", () => {
+    withCtx(VALUES, ctx => {
+      const { nodes, edges } = readGraph(ctx)
+      const ids = nodes.map(n => n.id)
+      const commit = valueOf(ctx, ITEM, 'commit')
+      const director = valueOf(ctx, FILM, 'director')
+      const hora = valueOf(ctx, MEETING, 'hora')
+      expect(commit).toBeTruthy()
+      expect(director).toBeTruthy()
+      expect(hora).toBeTruthy()
+      expect(ids).not.toContain(commit)
+      expect(ids).not.toContain(director)
+      expect(ids).not.toContain(hora)
+      // "Directed by Ana" draws the film's line to Ana; the meeting keeps its day.
+      expect(edges).toContainEqual({ source: FILM, target: PERSON, kind: 'link' })
+      expect(edges).toContainEqual({ source: MEETING, target: FRIDAY, kind: 'link' })
+      expect(edges.some(e => [commit, director, hora].includes(e.source) || [commit, director, hora].includes(e.target))).toBe(false)
+      expect(getGraphMembership(ctx, [commit, director]).nodeOf).toEqual({ [commit]: null, [director]: null })
+    })
+  })
+
+  it("lands a link to a value on its row, and draws the value once it has a place", () => {
+    withCtx(VALUES, ctx => {
+      const commit = valueOf(ctx, ITEM, 'commit')
+      createBlock(ctx, `See [[id:${commit}][5ae0c18f]]`, null, HOME_ID, 'z0')
+      const linker = ctx.db.prepare('SELECT id FROM blocks WHERE content LIKE ?').pluck().get('See %') as string
+      settleGraph(ctx.db)
+      expect(readGraph(ctx).edges).toContainEqual({ source: linker, target: ITEM, kind: 'link' })
+      // Given a place, the value is a node of its own: the row's line,
+      // and the link's, reach it.
+      createPlacement(ctx, commit, HOME_ID, 'z1')
+      settleGraph(ctx.db)
+      const { nodes, edges } = readGraph(ctx)
+      expect(nodes.map(n => n.id)).toContain(commit)
+      expect(edges).toContainEqual({ source: ITEM, target: commit, kind: 'link' })
+      expect(edges).toContainEqual({ source: linker, target: commit, kind: 'link' })
+      expect(edges).not.toContainEqual({ source: linker, target: ITEM, kind: 'link' })
+    })
+  })
+
+  it("draws a fixed field's options, to two levels, as nodes of their own kind", () => {
+    withCtx(VALUES, ctx => {
+      const { nodes, edges } = readGraph(ctx)
+      expect(nodes.find(n => n.id === TODO)?.option).toBe(true)
+      expect(edges).toContainEqual({ source: ITEM, target: TODO, kind: 'link' })
+      // A row naming the group's option, and the group itself as a link's end.
+      createBlock(ctx, `Soon: [[id:${LATER}][Later]] in [[id:${GROUP}][Grouped]]`, null, HOME_ID, 'z0')
+      settleGraph(ctx.db)
+      const after = readGraph(ctx).nodes
+      expect(after.find(n => n.id === LATER)?.option).toBe(true)
+      expect(after.find(n => n.id === GROUP)?.option).toBe(true)
+      // Tagged, an option is a row in its own right.
+      addTag(ctx, TODO, 'person')
+      settleGraph(ctx.db)
+      expect(readGraph(ctx).nodes.find(n => n.id === TODO)?.option).toBeUndefined()
     })
   })
 })

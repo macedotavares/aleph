@@ -29,6 +29,12 @@ export const GRAPH_NODE_BLOCK = 1
 export const GRAPH_NODE_TAG = 2
 /** A calendar day: the card's Show days hides it with its edges. */
 export const GRAPH_NODE_DAY = 3
+/**
+ * A fixed field's option: an untagged row a definition's `Options` holds,
+ * to two levels (docs/plans/graph-values.md). The card's Show options hides
+ * it with its edges.
+ */
+export const GRAPH_NODE_OPTION = 4
 
 /** An edge slot's record, three 32-bit words: its source's slot, its target's, and its kind (`GRAPH_EDGE_*`). */
 export const GRAPH_EDGE_WORDS = 3
