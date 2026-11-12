@@ -256,6 +256,12 @@ blended over each other in the dense middle.
   the tuned layout's link lengths spread 0.55 (0.49, 0.58 and 0.58 over
   three seeds) against today's 0.51, every other measure better; the
   layout's test holds that spread at 0.60 at most.
+- **2026-11-12, a whole layout kept as a whole** (asked after part 5's
+  measure, as recommended): a run of the whole graph's places are kept by
+  slot in the index and by group in the 64 files, each replaced, and never
+  reach the shared document; a drag and the neighbours its settle moves
+  stay per node, through the document, as today. Two computers in use at
+  the same moment, both laying out: the later layout wins whole.
 
 ## What EA14 starts from
 
@@ -1187,6 +1193,117 @@ each, went from 42, 34, 137 and 631 ms to 1, 1, 2 and 12.
 still has long tasks: the first frame with the million drawn (370 ms in
 the harness), the last level's start (130 ms), and seven of 100 to 170 ms
 over the 90 s of the last level's run.
+
+## Part 5, the measure (2026-11-12)
+
+A script on a throwaway index (the load corpus) with what a session puts
+on a saved place: the graph's log, the shared document and its triggers,
+and the copies' writer with its file. It saves N places as one whole
+layout, then moves one node as a drag does, then saves all N again as a
+second layout. The graph's settle is left out: it drops the places of ids
+no node holds, which the script's are.
+
+| | 100,000 | 200,000 | 1,000,000 |
+|---|---|---|---|
+| The save into the index, first layout | 0.7 s | 4.9 s | 41 s |
+| The same, the next layout | 0.7 s | 1.6 s | 13 s |
+| The document reading the places in, first and next | 3.4 s, 6.9 s | | 883 s, 687 s |
+| The same, with `writeSettings` reading its own key | 1.7 s, 4.2 s | 7.6 s, 14.4 s | 358 s, 330 s |
+| Added to the document's log, each layout | 5.3 MB | 10.1 MB | 48.7 MB |
+| `graph-positions.json`, written whole | 0.11 s | 0.24 s | 2.1 s |
+| The same after a drag of one node | 0.12 s | 0.26 s | 1.7 s |
+
+- **The file is the least of it.** The save and the document cost tens of
+  times more, and both grow faster than the places: at a million the
+  document's step alone took 6 to 15 minutes of the main process.
+- **A freeze already shipped.** A second after the writes pause the session
+  writes the document's log (`saved()`), and that step reads in every place
+  still waiting in one task: at 100,000 nodes, seconds after each whole
+  layout, every window's call waiting behind it.
+- **The document walked a bucket per place.** `writeSettings` read every
+  key of the table's map in the owner's bucket to find the owner's rows:
+  some 240 a bucket at a million, for each place. A table keyed by its
+  owner alone now reads that key (fixed in 5a; tag colours and the settings
+  gain too). The rest is the reader's per-row work and the collector, half
+  the time at 200,000.
+- **Loro itself** takes 3.4 µs and 51 bytes a place, and a packed group 24
+  bytes a place: a layout of a million in the document is 24 to 49 MB at
+  best, kept in its history until a trimmed base exists (EA13's Risks), and
+  read by every other device, the phone too once M6 holds the document.
+- **SQLite's page cache** is its default, 2 MB, on every connection: the
+  first layout's save at 500,000 took 15.4 s, 8.2 s with 64 MB. Each place
+  written by its id costs 7 to 16 µs with the triggers, 1.5 to 18 s a million
+  without them; written by slot, 0.5 to 0.8 s a million, in pieces of 16 to
+  21 ms.
+
+Asked with these numbers; your answer (above): a whole layout kept as a
+whole.
+
+## Part 5, the build
+
+**A layout's places by slot.** A run of the whole graph's places are kept
+in `graph_layout` (migration v25): a node slot's place, in whole units.
+A node's place is its own, `graph_node_positions`, where it has one (a
+drag, a neighbourhood's settle: what the document keeps, as today), else
+its layout's. `graph_nodes` gains each node's group, its document bucket's
+group of 64 (`grp`, indexed), set where the kept graph gives a node a slot.
+
+- **The save** (`saveGraphPlaces`, the window marking a run's places
+  `whole`): each slot's place written by slot; the node chunks patched from
+  the places sent, no node read; the own places of the nodes it placed
+  dropped, since the run placed them after. The change set carries those
+  chunks as they're stored (`GraphDelta.chunks`), as an open sends them,
+  and a window copies them in.
+- **A layout place lasts** through the graph built again (`buildGraph`
+  carries them by id), a rebuild of the index (by id, as the own places
+  are), and a node leaving the graph: its layout place becomes its own,
+  kept for when it comes back, as every place is today. Reset layout clears
+  both.
+- **The 64 files**, `.aleph/graph-places/00.json` to `63.json`, a group
+  each: `{ "<node id>": [x, y] }`, sorted, a node's own place over its
+  layout's. A group's file is written only when its text changed, a second
+  after the change; the text is made on a thread with a read of the index of
+  its own, as the snapshot's is, and the main process checks each against
+  its file and writes it, recorded by name as today's copies are, and named
+  by the computer that writes the files (EA13c).
+- **A group's file read**: at an open, and during a session at the
+  document's poll (64 file stats), a group file that changed since it was
+  recorded, named by the computer that writes the files or edited by hand
+  on it, becomes the group's layout: each id's place on its slot, an id
+  with no slot here left out; own places stand over it.
+- **`graph-positions.json` goes**: nothing reads it. Showoff's is removed
+  once, by hand, at your word.
+
+**Claude's calls, for you to overturn:**
+
+- **A node's own place wins until a whole run places it again.** With two
+  computers, a drag the other hadn't heard of when it laid out stands over
+  its layout, on both.
+- **The index keeps a layout by slot**, where the brief said 64 packed
+  rows: a node's place is read whenever its record is written (a tag
+  added, a node in), a lookup by slot, where a packed group is decoded
+  first. Written by slot, a million places take 0.5 to 0.8 s in pieces of
+  16 to 21 ms; by id, 1.5 to 18 s.
+- **The files stay text**, today's form cut in 64: 58 MB at a million, 0.9
+  MB a group. Binary would be 24 MB.
+- **A node in a group file with no slot here**, its block not yet arrived
+  by the log, takes no place from it: the drawing places it beside its
+  neighbours.
+
+**Steps**, each its own commits: 5a, this measure and plan, and
+`writeSettings` reading its owner's key; 5b, the layout by slot (v25, the
+kept graph's rule, the save, the change set's chunks, the window); 5c, the
+64 files (on a thread, the open, the session's checks; the old file
+retired); 5d, the measure again at 100,000 and a million, the spec and the
+ledger.
+
+**Tests**: `graph-kept.test.ts`'s walk gains whole layouts, Reset layout
+and nodes leaving with a layout place, its projection reading a node's own
+place over its layout's; `kept-index.test.ts` holds a layout through an
+open, a rebuild and the graph built again; `workspace-files.test.ts`,
+`open-workspace.test.ts` and `writer-role.test.ts` hold the groups
+written where they changed and read as a layout; `graph-drag.spec.ts`
+reads the group files.
 
 ## Risks
 

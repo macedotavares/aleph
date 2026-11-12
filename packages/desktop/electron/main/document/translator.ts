@@ -200,8 +200,13 @@ export function writeSettings(doc: Loro.LoroDoc, table: SettingsTable, owner: st
   const map = doc.getMap(table.table)
   try {
     const want = new Map(rows.map(r => [r.key, r.value]))
-    const mine = (k: string) => (table.key.length === 1 || table.owner === null ? k === owner : k.startsWith(`${owner}/`))
-    for (const k of map.keys()) if (mine(k) && !want.has(k)) map.delete(k)
+    if (table.key.length === 1 || table.owner === null) {
+      // The owner's row is its one key: the bucket's other keys aren't read,
+      // which at a million graph nodes are some 240 a bucket (EA14d, part 5).
+      if (!want.has(owner) && map.get(owner) !== undefined) map.delete(owner)
+    } else {
+      for (const k of map.keys()) if (k.startsWith(`${owner}/`) && !want.has(k)) map.delete(k)
+    }
     for (const [k, v] of want) if (!same(map.get(k), v)) map.set(k, v as Loro.Value)
   } finally {
     map.free()
