@@ -47,6 +47,7 @@ import { renderTrash, trashShown } from './org-sync/trash-render.js'
 import { settleTrashHeld } from './services/trash-held.js'
 import { isCalendarBlock, keepCalendarBlocks, readCalendarBlocks, type KeptCalendarBlock } from './services/calendar-blocks.js'
 import { keepLayout, layoutById } from './services/graph-kept.js'
+import { readPlaceFiles, takePlaces } from './graph-places.js'
 import {
   blobId,
   leftOut,
@@ -223,8 +224,10 @@ export function openWorkspaceIndex(dir: string, folder: string, opts: OpenOption
   // A workspace folder holds its home.org: without it nothing is loaded, or written.
   if (!listing.has(HOME_FILE)) return { ok: false, error: new Error(`${folder} holds no ${HOME_FILE}`) }
   left = [...listing.keys()].filter(p => !namedByLayout(p)).sort()
-  // The folder's copies, read once for the open's rules (V2), and its trash (EA4).
+  // The folder's copies, read once for the open's rules (V2), the Graph's
+  // places by group (EA14d, part 5), and its trash (EA4).
   const settled = readCopies(folder, now())
+  const placeFiles = readPlaceFiles(folder)
   let trashFile = readTrashFile(folder)
 
   /** The files as found went into the history once, before anything writes them. */
@@ -354,9 +357,11 @@ export function openWorkspaceIndex(dir: string, folder: string, opts: OpenOption
               forgetFile(kept, TRASH_FILE)
               if (trashShown(kept).length > 0) writeTrashFile(kept, folder, renderTrash(kept, renderFolder(kept).written), now())
             }
-            // The folder's copies, reconciled in place.
+            // The folder's copies, reconciled in place, and the places' groups
+            // that changed taken as their layout; the session writes them.
             reconcileKept(kept, settled, copyRules)
             settleCopies(kept, folder, settled, now(), copyRules)
+            takePlaces(kept, placeFiles, copyRules, readRecords(kept), now())
             return done(kept, path, version === opts.loadVersion ? undefined : version)
           }
         }
@@ -404,6 +409,9 @@ export function openWorkspaceIndex(dir: string, folder: string, opts: OpenOption
     console.error('[org] the write after the load failed:', err)
   }
   settleCopies(db, folder, settled, now(), copyRules)
+  // The places' groups that changed since the old index knew them, taken over
+  // the layout it carried (EA14d, part 5).
+  takePlaces(db, placeFiles, copyRules, local.records, now())
   return done(db, 'rebuilt', undefined, heldBack)
 }
 

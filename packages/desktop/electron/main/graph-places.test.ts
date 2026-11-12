@@ -1,0 +1,364 @@
+// The Graph's places in 64 files (EA14d, part 5, docs/plans/ea14-the-graph-at-a-million.md):
+// a group's text and what a read leaves out, each group as the index holds
+// it (a node's own place over its layout's), a changed file taken as its
+// group's layout, and the session's writes.
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { Database } from 'better-sqlite3'
+import { PLACE_GROUPS, placeGroup } from '@aleph/shared'
+import { openDatabase } from './db/index.js'
+import { loadWorkspace } from './org-sync/load.js'
+import { writeFolderText } from './org-sync/test-support.js'
+import { hashText } from './org-file-state.js'
+import { writeGraphPositions } from './services/graph.js'
+import { saveGraphPlaces, settleGraph, takeGraphDelta } from './services/graph-kept.js'
+import type { Ctx } from './services/context.js'
+import { PlacesCopy, parsePlaces, placesFile, placesHere, placesText, readPlaceFiles, renderPlaceGroups, takePlaces } from './graph-places.js'
+import { readRecords, recordFile, WorkspaceCopies } from './workspace-files.js'
+import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
+
+vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
+
+const ROOT = '00000000-0000-0000-0000-000000000001'
+const HOME = '00000000-0000-0000-0000-000000000008'
+const id = (n: number) => `aa000000-0000-4000-a000-${String(n).padStart(12, '0')}`
+const h = (lvl: number, title: string, i: string) => `${'*'.repeat(lvl)} ${title}\n:PROPERTIES:\n:ID: ${i}\n:CREATED: [2026-10-20 Tue 09:00]\n:END:\n`
+/** Rows 1 to 40, each a node: tagged, and linked to the next. */
+const N = 40
+let rows = ''
+for (let i = 1; i <= N; i++) rows += h(3, `Row ${i} [[id:${id((i % N) + 1)}][next]] :t:`, id(i))
+const ORG = h(1, 'Root', ROOT) + h(2, 'Home', HOME) + rows
+/** A block the graph draws no node for. */
+const PLAIN = 'bb000000-0000-4000-a000-000000000001'
+const ORG_WITH_PLAIN = ORG + h(3, 'Plain', PLAIN)
+
+let root: string
+const dbs: Database[] = []
+let session: WorkspaceSession | null = null
+
+beforeEach(() => {
+  root = mkdtempSync(join(tmpdir(), 'aleph-graph-places-'))
+})
+
+afterEach(() => {
+  session?.close()
+  session = null
+  for (const db of dbs.splice(0)) if (db.open) db.close()
+  rmSync(root, { recursive: true, force: true })
+  vi.restoreAllMocks()
+  vi.useRealTimers()
+})
+
+const fileOf = (g: number) => join(root, '.aleph', placesFile(g))
+const put = (g: number, text: string) => {
+  mkdirSync(join(root, '.aleph', 'graph-places'), { recursive: true })
+  writeFileSync(fileOf(g), text)
+}
+const json = (g: number) => JSON.parse(readFileSync(fileOf(g), 'utf8')) as Record<string, [number, number]>
+
+function index(org = ORG_WITH_PLAIN): { db: Database; ctx: Ctx } {
+  const db = openDatabase(join(root, 'index'))
+  loadWorkspace(db, org)
+  settleGraph(db)
+  // The graph built by the load goes out, as a session's first change set takes it: a window's places are saved after.
+  takeGraphDelta(db)
+  dbs.push(db)
+  return { db, ctx: { db, requestOrgSync: () => {} } }
+}
+
+/** Every node slot and its id. */
+const nodes = (db: Database) => db.prepare('SELECT slot, id FROM graph_nodes ORDER BY slot').raw().all() as Array<[number, string]>
+
+/** A run of the whole graph's places, as a window saves them: each node at `at(id)`; `seq`, the change set its copy holds. */
+function saveLayout(ctx: Ctx, at: (i: string) => [number, number], seq = 0): void {
+  const all = nodes(ctx.db)
+  saveGraphPlaces(ctx, { seq, slots: all.map(([s]) => s), x: all.map(([, i]) => at(i)[0]), y: all.map(([, i]) => at(i)[1]), whole: true }, 0)
+}
+
+/** Every group's places from the files in `root`, by id. */
+function filed(): Record<string, [number, number]> {
+  const out: Record<string, [number, number]> = {}
+  for (let g = 0; g < PLACE_GROUPS; g++) if (existsSync(fileOf(g))) Object.assign(out, json(g))
+  return out
+}
+
+describe('a group’s text', () => {
+  it('is sorted by id, one a line, in whole units, and reads back', () => {
+    const text = placesText([
+      ['tag:zeta', 1.4, -2.6],
+      [id(1), -0.2, 3],
+    ])
+    expect(text).toBe(`{\n  "${id(1)}": [0, 3],\n  "tag:zeta": [1, -3]\n}\n`)
+    expect(parsePlaces(text)).toEqual([
+      [id(1), 0, 3],
+      ['tag:zeta', 1, -3],
+    ])
+    expect(placesText([])).toBe('{}\n')
+  })
+
+  it('leaves out what it can’t hold, and reads another file’s shape as none of its own', () => {
+    expect(parsePlaces(`{"${id(1)}": [1, 2], "tag:": [1, 2], "x": [1, 2], "${id(2)}": [1], "${id(3)}": [1, 1e999], "tag:t": [3, 4]}`)).toEqual([
+      [id(1), 1, 2],
+      ['tag:t', 3, 4],
+    ])
+    expect(placesText([['not-a-uuid', 1, 2]])).toBe('{}\n')
+    expect(parsePlaces(`{"${id(1)}": [1,`)).toBeNull()
+    expect(parsePlaces('[1, 2]')).toBeNull()
+    expect(parsePlaces('{"name": "Notes", "emoji": "📓"}')).toBeNull()
+    expect(parsePlaces('{}\n')).toEqual([])
+  })
+})
+
+describe('each group as the index holds it', () => {
+  it('holds a node’s own place over its layout’s, and the own places of nodes not drawn, each in its group', () => {
+    const { db, ctx } = index()
+    saveLayout(ctx, i => [i.length, 1])
+    // A drag after the run: its own place.
+    writeGraphPositions(ctx, [
+      [id(1), 100, 200],
+      [PLAIN, 7, 8],
+    ])
+    settleGraph(db)
+    const all = Object.fromEntries(renderPlaceGroups(db, [...Array(PLACE_GROUPS).keys()]).flatMap(([, text]) => parsePlaces(text)!.map(([i, x, y]) => [i, [x, y]])))
+    expect(all[id(1)]).toEqual([100, 200])
+    expect(all[id(2)]).toEqual([id(2).length, 1])
+    expect(all[PLAIN]).toEqual([7, 8])
+    for (const [g, text] of renderPlaceGroups(db, [placeGroup(id(1)), placeGroup(PLAIN)])) {
+      for (const [i] of parsePlaces(text)!) expect(placeGroup(i)).toBe(g)
+    }
+    expect(Object.keys(all).length).toBe(nodes(db).length + 1)
+  })
+
+  it('drops the own places of the nodes a run places, and keeps the rest', () => {
+    const { db, ctx } = index()
+    writeGraphPositions(ctx, [
+      [id(1), 100, 200],
+      [id(2), 300, 400],
+    ])
+    settleGraph(db)
+    const all = nodes(db).filter(([, i]) => i !== id(2))
+    saveGraphPlaces(ctx, { seq: 0, slots: all.map(([s]) => s), x: all.map(() => 5), y: all.map(() => 6), whole: true }, 0)
+    expect(db.prepare('SELECT node_id FROM graph_node_positions ORDER BY node_id').pluck().all()).toEqual([id(2)])
+    expect(db.prepare('SELECT COUNT(*) FROM graph_layout').pluck().get()).toBe(all.length)
+  })
+})
+
+describe('a group’s file taken', () => {
+  it('becomes its group’s layout where it changed since recorded; own places stand over it', () => {
+    const { db, ctx } = index()
+    saveLayout(ctx, () => [1, 1])
+    writeGraphPositions(ctx, [[id(1), 100, 200]])
+    settleGraph(db)
+    const g1 = placeGroup(id(1))
+    const g2 = placeGroup(id(2))
+    // Another computer's layout: every node of both groups at 9, 9, row 2's group without row 2.
+    const groupIds = (g: number) => nodes(db).map(([, i]) => i).filter(i => placeGroup(i) === g)
+    put(g1, placesText(groupIds(g1).map(i => [i, 9, 9])))
+    if (g2 !== g1) put(g2, placesText(groupIds(g2).filter(i => i !== id(2)).map(i => [i, 9, 9])))
+    const taken = takePlaces(db, readPlaceFiles(root), undefined, readRecords(db), 10)
+    expect(taken.sort()).toEqual([...new Set([g1, g2])].sort())
+    const place = (i: string) =>
+      db
+        .prepare('SELECT COALESCE(p.x, l.x), COALESCE(p.y, l.y) FROM graph_nodes n LEFT JOIN graph_node_positions p ON p.node_id = n.id LEFT JOIN graph_layout l ON l.slot = n.slot WHERE n.id = ?')
+        .raw()
+        .get(i) as [number | null, number | null]
+    expect(place(id(1))).toEqual([100, 200])
+    if (g2 !== g1) expect(place(id(2))).toEqual([null, null])
+    for (const i of groupIds(g1)) if (i !== id(1)) expect(place(i)).toEqual([9, 9])
+    // Each recorded: taken again, nothing changes.
+    expect(readRecords(db).get(placesFile(g1))?.sha256).toBe(hashText(readFileSync(fileOf(g1), 'utf8')))
+    expect(takePlaces(db, readPlaceFiles(root), undefined, readRecords(db), 11)).toEqual([])
+  })
+
+  it('takes a file another computer named, and leaves one nobody named to the computer that writes', () => {
+    const { db, ctx } = index()
+    saveLayout(ctx, () => [1, 1])
+    const g = placeGroup(id(3))
+    const text = placesText(nodes(db).map(([, i]) => i).filter(i => placeGroup(i) === g).map(i => [i, 4, 4]))
+    put(g, text)
+    const found = new Map([[g, readPlaceFiles(root).get(g)!]])
+    expect(takePlaces(db, found, { named: () => false, leave: true }, readRecords(db), 1)).toEqual([])
+    expect(readRecords(db).has(placesFile(g))).toBe(false)
+    expect(takePlaces(db, found, { named: (name, sha) => name === placesFile(g) && sha === hashText(text), leave: true }, readRecords(db), 2)).toEqual([g])
+  })
+
+  it('forgets the record of a file gone or unreadable, so the next write puts it back', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { db } = index()
+    recordFile(db, placesFile(0), 'gone', 1)
+    recordFile(db, placesFile(1), 'bad', 1)
+    put(1, '{"x":')
+    takePlaces(db, readPlaceFiles(root), undefined, readRecords(db), 2)
+    expect(readRecords(db).has(placesFile(0))).toBe(false)
+    expect(readRecords(db).has(placesFile(1))).toBe(false)
+  })
+})
+
+describe('the session’s places', () => {
+  function copies(db: Database, role?: ConstructorParameters<typeof PlacesCopy>[4]): WorkspaceCopies {
+    const c = new WorkspaceCopies(db, root, undefined, heard => new PlacesCopy(db, root, placesHere(() => db), heard, role))
+    c.install()
+    return c
+  }
+  /** The places' writes run to their end: they yield a task between groups. */
+  const settle = async () => {
+    for (let i = 0; i < PLACE_GROUPS + 8; i++) await new Promise(resolve => setImmediate(resolve))
+  }
+
+  it('writes the groups a second after their change, only where their text changed, and at the close', async () => {
+    // The wait faked; the writes' yields between groups real.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const { db, ctx } = index()
+    const c = copies(db)
+    // The open's settle: groups with places get a file; none here yet.
+    vi.advanceTimersByTime(1000)
+    await settle()
+    expect(existsSync(join(root, '.aleph', 'graph-places'))).toBe(false)
+    saveLayout(ctx, i => [i.charCodeAt(30), 2])
+    await settle()
+    vi.advanceTimersByTime(999)
+    await settle()
+    expect(existsSync(join(root, '.aleph', 'graph-places'))).toBe(false)
+    vi.advanceTimersByTime(1)
+    await settle()
+    const groups = new Set(nodes(db).map(([, i]) => placeGroup(i)))
+    expect(readdirSync(join(root, '.aleph', 'graph-places')).length).toBe(groups.size)
+    expect(filed()[id(5)]).toEqual([id(5).charCodeAt(30), 2])
+    // A drag writes its node's group alone.
+    const before = new Map([...groups].map(g => [g, readFileSync(fileOf(g), 'utf8')]))
+    writeGraphPositions(ctx, [[id(5), 50, 60]])
+    settleGraph(db)
+    c.flushLayout()
+    await settle()
+    for (const g of groups) {
+      const now = readFileSync(fileOf(g), 'utf8')
+      expect(now !== before.get(g), `group ${g}`).toBe(g === placeGroup(id(5)))
+    }
+    // The close writes what waits.
+    writeGraphPositions(ctx, [[id(6), 70, 80]])
+    c.close()
+    expect(filed()[id(6)]).toEqual([70, 80])
+  })
+
+  it('takes a group’s file changed outside before writing it: the file wins, the index’s own places over it', async () => {
+    const { db, ctx } = index()
+    const c = copies(db)
+    saveLayout(ctx, () => [1, 1])
+    c.flushLayout()
+    await settle()
+    const g = placeGroup(id(7))
+    const group = Object.keys(json(g))
+    put(g, placesText(group.map(i => [i, 3, 3])))
+    writeGraphPositions(ctx, [[id(7), 70, 70]])
+    settleGraph(db)
+    c.flushLayout()
+    await settle()
+    const now = json(g)
+    for (const i of group) expect(now[i]).toEqual(i === id(7) ? [70, 70] : [3, 3])
+    c.close()
+  })
+
+  it('writes nothing while another computer writes the files, and writes what it changed once it takes the role', async () => {
+    const { db, ctx } = index()
+    let writes = false
+    const wrote: string[] = []
+    const c = copies(db, { writes: () => writes, named: () => false, wroteAll: all => wrote.push(...all.map(([n]) => n)) })
+    saveLayout(ctx, () => [2, 2])
+    c.flushLayout()
+    await settle()
+    expect(existsSync(join(root, '.aleph', 'graph-places'))).toBe(false)
+    writes = true
+    c.taken()
+    await settle()
+    expect(filed()[id(1)]).toEqual([2, 2])
+    expect(wrote.length).toBe(new Set(nodes(db).map(([, i]) => placeGroup(i))).size)
+    c.close()
+  })
+
+  it('takes a group another computer wrote at a check, and leaves one changed here first', async () => {
+    const { db, ctx } = index()
+    let writes = false
+    const c = copies(db, { writes: () => writes, named: () => true, wroteAll: () => {} })
+    const g = placeGroup(id(8))
+    const group = nodes(db).map(([, i]) => i).filter(i => placeGroup(i) === g)
+    put(g, placesText(group.map(i => [i, 6, 6])))
+    expect(c.checkPlaces()).toEqual([g])
+    expect(renderPlaceGroups(db, [g])[0]![1]).toBe(placesText(group.map(i => [i, 6, 6])))
+    // A run here while another computer writes: its groups are ahead, and a file the writer names leaves them.
+    saveLayout(ctx, () => [1, 1])
+    c.flushLayout()
+    await settle()
+    put(g, placesText(group.map(i => [i, 8, 8])))
+    expect(c.checkPlaces()).toEqual([])
+    expect(JSON.parse(renderPlaceGroups(db, [g])[0]![1])[id(8)]).toEqual([1, 1])
+    c.close()
+  })
+
+  it('stops hearing once closed', async () => {
+    const { db, ctx } = index()
+    const c = copies(db)
+    c.close()
+    writeGraphPositions(ctx, [[id(1), 1, 2]])
+    await settle()
+    c.flushLayout()
+    expect(existsSync(join(root, '.aleph', 'graph-places'))).toBe(false)
+    expect(db.prepare("SELECT COUNT(*) FROM sqlite_temp_master WHERE type = 'trigger'").pluck().get()).toBe(0)
+  })
+})
+
+describe('in a session', () => {
+  const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
+  async function until(check: () => boolean, ms = 4000): Promise<void> {
+    const end = Date.now() + ms
+    while (!check()) {
+      if (Date.now() > end) throw new Error('timed out')
+      await sleep(25)
+    }
+  }
+  const ws = () => join(root, 'workspace')
+  const groupFile = (i: string) => join(ws(), '.aleph', placesFile(placeGroup(i)))
+  function start(): WorkspaceSession {
+    mkdirSync(ws(), { recursive: true })
+    if (!existsSync(join(ws(), 'home.org'))) writeFolderText(ws(), ORG)
+    const s = createWorkspaceSession(join(root, 'app'), 'build-1')
+    s.open({ path: join(ws(), 'home.org'), dir: ws(), status: 'ready' })
+    session = s
+    return s
+  }
+
+  it('writes a drag’s place into its group a second after, and a run’s still waiting at quit', async () => {
+    const s = start()
+    const ctx = s.getCtx()!
+    writeGraphPositions(ctx, [[id(1), 1, 2]])
+    await until(() => existsSync(groupFile(id(1))))
+    expect(JSON.parse(readFileSync(groupFile(id(1)), 'utf8'))[id(1)]).toEqual([1, 2])
+    // A window whose copy holds every change set so far.
+    saveLayout(ctx, () => [3, 4], Number.MAX_SAFE_INTEGER)
+    s.close()
+    session = null
+    expect(JSON.parse(readFileSync(groupFile(id(2)), 'utf8'))[id(2)]).toEqual([3, 4])
+  })
+
+  it('opens with a layout another computer wrote, and keeps it through a relaunch', () => {
+    mkdirSync(ws(), { recursive: true })
+    writeFolderText(ws(), ORG)
+    // The folder's files from another computer, before this one ever opened it.
+    const byGroup = new Map<number, Array<[string, number, number]>>()
+    for (let i = 1; i <= N; i++) {
+      const g = placeGroup(id(i))
+      byGroup.set(g, [...(byGroup.get(g) ?? []), [id(i), i, -i]])
+    }
+    mkdirSync(join(ws(), '.aleph', 'graph-places'), { recursive: true })
+    for (const [g, places] of byGroup) writeFileSync(join(ws(), '.aleph', placesFile(g)), placesText(places))
+    const placeOf = (db: Database, i: string) =>
+      db.prepare('SELECT l.x, l.y FROM graph_nodes n JOIN graph_layout l ON l.slot = n.slot WHERE n.id = ?').raw().get(i)
+    let s = start()
+    expect(placeOf(s.getCtx()!.db, id(5))).toEqual([5, -5])
+    s.close()
+    s = start()
+    expect(placeOf(s.getCtx()!.db, id(5))).toEqual([5, -5])
+  })
+})

@@ -19,6 +19,8 @@ import type { Ctx } from './services/context.js'
 import { createBlock, getOrCreateDate, updateBlock } from './services/blocks.js'
 import { trashBlock } from './services/trash.js'
 import { WorkspaceCopies } from './workspace-files.js'
+import { PlacesCopy, placesFile, placesHere } from './graph-places.js'
+import { placeGroup } from '@aleph/shared'
 import { readFolderText, writeFolderText } from './org-sync/test-support.js'
 import type { FolderChanges, FolderTexts } from './workspace-folder.js'
 
@@ -30,6 +32,8 @@ const ROW_B = 'b2000000-0000-4000-a000-000000000002'
 const OTHER = 'b3000000-0000-4000-a000-000000000003'
 // A block nothing holds.
 const GONE = 'b4000000-0000-4000-a000-000000000004'
+// A row the Graph draws: tagged (EA14d, part 5).
+const DRAWN = 'b5000000-0000-4000-a000-000000000005'
 // Whole minutes: the trash file keeps when each went to the minute (EA4).
 const MINUTE = 60_000
 const ORG = `* Root
@@ -55,6 +59,11 @@ const ORG = `* Root
 *** Row B
 :PROPERTIES:
 :ID: ${ROW_B}
+:CREATED: [2026-09-29 Tue 09:00]
+:END:
+*** A row the Graph draws :t:
+:PROPERTIES:
+:ID: ${DRAWN}
 :CREATED: [2026-09-29 Tue 09:00]
 :END:
 `
@@ -108,10 +117,24 @@ const putCopy = (org: string, name: string, value: unknown) => {
   mkdirSync(join(dirname(org), '.aleph'), { recursive: true })
   writeFileSync(join(dirname(org), '.aleph', name), `${JSON.stringify(value)}\n`)
 }
-/** The files a session's save and quit write: the org files, the trash file first, and the copies. */
+/** The files a session's save and quit write: the org files, the trash file first, and the copies, the Graph's places' groups with them. */
 const save = (db: Database, org: string, now?: number) => {
   writeWorkspaceFiles(db, dirname(org), indexOf(org), 'load:1', now ?? Date.now(), readOrgFileRecords(db), false)
-  new WorkspaceCopies(db, dirname(org)).flushLayout(now)
+  const copies = new WorkspaceCopies(db, dirname(org), undefined, heard => new PlacesCopy(db, dirname(org), placesHere(() => db), heard))
+  copies.install()
+  copies.flushLayout(now)
+  copies.close()
+}
+/** The Graph's places' group file `id` is written in (EA14d, part 5). */
+const placesOf = (id: string) => placesFile(placeGroup(id))
+/** `places` as the groups' files, written by another Mac: each id in its group's file. */
+const putPlaces = (org: string, places: Record<string, [number, number]>) => {
+  const byGroup = new Map<string, Record<string, [number, number]>>()
+  for (const [id, xy] of Object.entries(places)) byGroup.set(placesOf(id), { ...byGroup.get(placesOf(id)), [id]: xy })
+  for (const [name, value] of byGroup) {
+    mkdirSync(join(dirname(org), '.aleph', 'graph-places'), { recursive: true })
+    writeFileSync(join(dirname(org), '.aleph', name), `${JSON.stringify(value)}\n`)
+  }
 }
 /** The index folder beside the workspace `org` lives in. */
 const indexOf = (org: string) => join(dirname(dirname(org)), 'index')
@@ -142,6 +165,12 @@ const entry = (id: string, at: number, title: string) =>
   `* ${title}\n:PROPERTIES:\n:ID: ${id}\n:CREATED: [2026-09-29 Tue 09:00]\n:UPDATED: [2026-09-29 Tue 09:00]\n` +
   `:TRASHED: ${formatOrgTimestamp(at, hostTimeZone())}\n:TRASHED_FROM: [[id:${HOME}][Home]]\n:END:\n`
 const positionsOf = (db: Database) => db.prepare('SELECT node_id, x, y FROM graph_node_positions ORDER BY node_id').all()
+/** A drawn node's place: its own over its layout's. */
+const drawnAt = (db: Database, id: string) =>
+  db
+    .prepare('SELECT COALESCE(p.x, l.x), COALESCE(p.y, l.y) FROM graph_nodes n LEFT JOIN graph_node_positions p ON p.node_id = n.id LEFT JOIN graph_layout l ON l.slot = n.slot WHERE n.id = ?')
+    .raw()
+    .get(id)
 const widthsOf = (db: Database) => db.prepare('SELECT block_id, path, width FROM asset_widths ORDER BY block_id, path').all()
 
 describe('opening a workspace', () => {
@@ -372,9 +401,9 @@ describe('opening a workspace', () => {
       expect(contentOf(db, NOTE)).toBe('A note worth keeping')
       expect(positionsOf(db)).toEqual([{ node_id: NOTE, x: 10, y: 20 }])
       expect(widthsOf(db)).toEqual([{ block_id: NOTE, path: 'assets/a.png', width: 300 }])
-      // The trash file stays; the other two had no file yet: the open wrote each.
+      // The trash file stays; the widths had no file yet: the open wrote it.
+      // The places' groups are the session's to write (graph-places.test.ts).
       expect(trashText(org)).toContain(`:ID: ${NOTE}`)
-      expect(copyOf(org, 'graph-positions.json')).toEqual({ [NOTE]: [10, 20] })
       expect(copyOf(org, 'image-widths.json')).toEqual({ [NOTE]: { 'assets/a.png': 300 } })
       db.close()
     })
@@ -412,7 +441,7 @@ describe('opening a workspace', () => {
       expect(contentOf(db, ROW_A)).toBe('Row A')
       // And the folder has them, for an open with no index at all.
       expect(trashText(org)).toContain(`:ID: ${ROW_A}`)
-      expect(copyOf(org, 'graph-positions.json')).toEqual({ [NOTE]: [10, 20] })
+      expect(copyOf(org, placesOf(NOTE))).toEqual({ [NOTE]: [10, 20] })
       db.close()
     })
   })
@@ -510,9 +539,10 @@ describe('the folder’s copies at an open (V2), and the trash file (EA4)', () =
       // Trashed after that write, and never written.
       trashIt(first, ROW_B, MINUTE * 200)
       first.close()
-      // Another Mac emptied Row A, trashed a row of its own, and moved the node.
+      // Another Mac emptied Row A, trashed a row of its own, and laid the
+      // Graph out again, the note being no node of it.
       putTrash(org, entry(OTHER, MINUTE * 50, 'Another Mac’s row'))
-      putCopy(org, 'graph-positions.json', { [NOTE]: [30, 40] })
+      putPlaces(org, { [NOTE]: [30, 40], [DRAWN]: [70, 80] })
       const { db, path } = open(dir, org, options())
       expect(path).toBe('rebuilt')
       expect(trashOf(db)).toEqual([
@@ -522,7 +552,10 @@ describe('the folder’s copies at an open (V2), and the trash file (EA4)', () =
       expect(contentOf(db, OTHER)).toBe('Another Mac’s row')
       expect(contentOf(db, ROW_B)).toBe('Row B')
       expect(contentOf(db, ROW_A)).toBeUndefined()
-      expect(positionsOf(db)).toEqual([{ node_id: NOTE, x: 30, y: 40 }])
+      // A drawn node takes the file's layout; the note's own place stands,
+      // which the shared document carries between computers (EA14d, part 5).
+      expect(drawnAt(db, DRAWN)).toEqual([70, 80])
+      expect(positionsOf(db)).toEqual([{ node_id: NOTE, x: 10, y: 20 }])
       // The join is the file now, newest first.
       const text = trashText(org)!
       expect(text.indexOf(ROW_B)).toBeLessThan(text.indexOf(OTHER))
@@ -534,7 +567,7 @@ describe('the folder’s copies at an open (V2), and the trash file (EA4)', () =
   it('never recorded, as on a new Mac or in a moved folder: a fresh index takes the folder’s, less what nothing holds', () => {
     withDirs((dir, org) => {
       putTrash(org, entry(OTHER, MINUTE * 7, 'Trashed elsewhere') + entry(NOTE, MINUTE * 9, 'A note worth keeping'))
-      putCopy(org, 'graph-positions.json', { [NOTE]: [1, 2], [GONE]: [3, 4], 'tag:x': [5, 6] })
+      putPlaces(org, { [NOTE]: [1, 2], [GONE]: [3, 4], 'tag:x': [5, 6], [DRAWN]: [7, 8] })
       putCopy(org, 'image-widths.json', {
         [NOTE]: { 'assets/a.png': 300 },
         [OTHER]: { 'assets/b.png': 200 },
@@ -545,8 +578,10 @@ describe('the folder’s copies at an open (V2), and the trash file (EA4)', () =
       // The org file holds the note: its entry goes, and the note stays.
       expect(trashOf(db)).toEqual([{ block_id: OTHER, trashed_at: MINUTE * 7 }])
       expect(contentOf(db, NOTE)).toBe('A note worth keeping')
-      // A place goes with its node when the index doesn't hold it: the
-      // load's graph trims them (EA14b).
+      // A node the Graph draws takes its place as its layout, one it doesn't
+      // draw as its own, and an id the index doesn't hold takes none
+      // (EA14d, part 5).
+      expect(drawnAt(db, DRAWN)).toEqual([7, 8])
       expect(positionsOf(db)).toEqual([{ node_id: NOTE, x: 1, y: 2 }])
       // A width goes with its block when the index doesn't hold it.
       expect(widthsOf(db)).toEqual([
@@ -624,17 +659,17 @@ describe('the folder’s copies at an open (V2), and the trash file (EA4)', () =
   it('reconciles at Rebuild Index and at a reload, as at a launch', () => {
     withDirs((dir, org) => {
       const first = open(dir, org, options()).db
-      first.prepare('INSERT INTO graph_node_positions (node_id, x, y, updated_at) VALUES (?, 10, 20, 0)').run(NOTE)
       save(first, org)
       first.close()
-      putCopy(org, 'graph-positions.json', { [NOTE]: [30, 40] })
+      // Another Mac's layout, each time, of the node the Graph draws.
+      putPlaces(org, { [DRAWN]: [30, 40] })
       const rebuilt = open(dir, org, options({ rebuild: true })).db
-      expect(positionsOf(rebuilt)).toEqual([{ node_id: NOTE, x: 30, y: 40 }])
+      expect(drawnAt(rebuilt, DRAWN)).toEqual([30, 40])
       rebuilt.close()
-      putCopy(org, 'graph-positions.json', { [NOTE]: [50, 60] })
+      putPlaces(org, { [DRAWN]: [50, 60] })
       const merged = text(org).replace('A note worth keeping', 'Merged in Aleph')
       const reloaded = open(dir, org, options({ rebuild: true, content: merged })).db
-      expect(positionsOf(reloaded)).toEqual([{ node_id: NOTE, x: 50, y: 60 }])
+      expect(drawnAt(reloaded, DRAWN)).toEqual([50, 60])
       reloaded.close()
     })
   })

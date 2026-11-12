@@ -138,13 +138,20 @@ export function graphOf(db: Database) {
     'SELECT block_id, property_id FROM block_hidden_fields ORDER BY 1, 2',
   ).map(r => `${r.block_id} hides ${r.property_id}`)
   // The trash whole, to the minute the trash file keeps when each went
-  // (EA4), and positions and widths: a fresh index reads them from the
-  // folder (V2).
+  // (EA4), and the Graph's places and widths: a fresh index reads them from
+  // the folder (V2). A place by its node, a drawn node's own over its
+  // layout's, and the own places of nodes not drawn: a fresh index takes a
+  // drawn node's as its layout (EA14d, part 5).
   const trash = all<{ block_id: string; trashed_at: number; root_id: string | null }>(
     'SELECT block_id, trashed_at, root_id FROM trash ORDER BY 1',
   ).map(r => `${r.block_id} at ${Math.floor(r.trashed_at / 60_000)}${r.root_id === null ? '' : ` with ${r.root_id}`}`)
   const positions = all<{ node_id: string; x: number; y: number }>(
-    'SELECT node_id, x, y FROM graph_node_positions ORDER BY 1',
+    `SELECT n.id AS node_id, COALESCE(p.x, l.x) AS x, COALESCE(p.y, l.y) AS y FROM graph_nodes n
+       LEFT JOIN graph_node_positions p ON p.node_id = n.id LEFT JOIN graph_layout l ON l.slot = n.slot
+      WHERE p.node_id IS NOT NULL OR l.slot IS NOT NULL
+     UNION ALL
+     SELECT node_id, x, y FROM graph_node_positions WHERE node_id NOT IN (SELECT id FROM graph_nodes)
+     ORDER BY 1`,
   ).map(r => `${r.node_id} [${r.x}, ${r.y}]`)
   const widths = all<{ block_id: string; path: string; width: number }>(
     'SELECT block_id, path, width FROM asset_widths ORDER BY 1, 2',

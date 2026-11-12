@@ -209,7 +209,7 @@ export class WriterRole {
     return false
   }
 
-  /** Whether a writer named the copy `name` (`graph-positions.json`, …) with `hash`. */
+  /** Whether a writer named the copy `name` (`settings.json`, a group of `graph-places/`, …) with `hash`. */
   namedCopy(name: string, hash: string): boolean {
     for (const s of [this.mine, ...this.others.values()]) if (s.writes?.copies?.[name] === hash) return true
     return false
@@ -282,8 +282,15 @@ export class WriterRole {
 
   /** A copy in `.aleph/` this computer's tenure wrote or took in: named in its file. */
   wroteCopy(name: string, hash: string): void {
-    if (!holds(this.mine) || this.mine.writes.copies?.[name] === hash) return
-    this.mine.writes.copies = { ...this.mine.writes.copies, [name]: hash }
+    this.wroteCopies([[name, hash]])
+  }
+
+  /** Copies this computer's tenure wrote or took in, named in its file in one write: the Graph's places' groups (EA14d, part 5). */
+  wroteCopies(copies: ReadonlyArray<readonly [name: string, hash: string]>): void {
+    if (!holds(this.mine)) return
+    const now = copies.filter(([name, hash]) => this.mine.writes!.copies?.[name] !== hash)
+    if (now.length === 0) return
+    this.mine.writes.copies = { ...this.mine.writes.copies, ...Object.fromEntries(now) }
     this.write()
   }
 

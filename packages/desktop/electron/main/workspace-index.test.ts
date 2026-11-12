@@ -13,6 +13,7 @@ import { writeGraphPositions } from './services/graph.js'
 import { trashBlock } from './services/trash.js'
 import { writeFolderText } from './org-sync/test-support.js'
 import { WorkspaceCopies } from './workspace-files.js'
+import { PlacesCopy, placesHere } from './graph-places.js'
 import { pruneWorkspaceIndexes, workspaceIndexDir, workspaceKey } from './workspace-index.js'
 
 function withRoot<T>(fn: (root: string) => T): T {
@@ -83,7 +84,7 @@ describe('a workspace’s index folder', () => {
         return opened
       }
       const first = open().db
-      const copies = new WorkspaceCopies(first, ws)
+      const copies = new WorkspaceCopies(first, ws, undefined, heard => new PlacesCopy(first, ws, placesHere(() => first), heard))
       copies.install()
       const ctx = { db: first, requestOrgSync: () => {} }
       setAssetWidth(ctx, NOTE, 'assets/a.png', 300)

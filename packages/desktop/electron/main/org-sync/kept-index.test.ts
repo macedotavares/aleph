@@ -48,6 +48,8 @@ import { setAssetWidth } from '../services/asset-widths.js'
 import { deleteForGood } from '../services/trash-view.js'
 import { restoreBlock } from '../services/trash.js'
 import { WorkspaceCopies } from '../workspace-files.js'
+import { PlacesCopy, placesHere } from '../graph-places.js'
+import { saveGraphPlaces, settleGraph, takeGraphDelta } from '../services/graph-kept.js'
 import { loadWorkspace } from './load.js'
 import { corpusText, writeFolderText } from './test-support.js'
 import { renderWorkspace, serializeWorkspace } from './sync.js'
@@ -129,7 +131,8 @@ function sessionOf(source: string, ...acts: Array<(ctx: Ctx) => void>): {
     writeFolderText(folder, source)
     for (const act of acts) {
       const db = open(join(root, 'kept')).db
-      const copies = new WorkspaceCopies(db, folder)
+      // The copies as a session writes them, the Graph's places' groups with them (EA14d, part 5).
+      const copies = new WorkspaceCopies(db, folder, undefined, heard => new PlacesCopy(db, folder, placesHere(() => db), heard))
       copies.install()
       act({ db, requestOrgSync: () => markIndexDirty(db) })
       writeWorkspaceFiles(db, folder, join(root, 'kept'), 'b', Date.now(), readOrgFileRecords(db), false)
@@ -335,6 +338,25 @@ describe('an index opened without a load is the one a rebuild makes', () => {
     expect(kept.widths).toEqual([`${PROJECT} assets/a.png 320`, `${STEP} assets/b.png 200`, `${DETAIL} assets/c.png 100`])
     expect(kept.trash.map(t => t.split(' ')[0]).sort()).toEqual([STEP, DETAIL].sort())
     expect(kept.trash.find(t => t.startsWith(DETAIL))).toContain(`with ${STEP}`)
+  })
+
+  it('after a run of the whole graph’s places, a drag, and a node let go with its layout place (EA14d, part 5)', () => {
+    const { path, kept, rebuilt } = session(
+      ctx => {
+        // A window whose copy holds the graph as the open built it.
+        settleGraph(ctx.db)
+        takeGraphDelta(ctx.db)
+        const nodes = ctx.db.prepare('SELECT slot FROM graph_nodes ORDER BY slot').pluck().all() as number[]
+        saveGraphPlaces(ctx, { seq: 0, slots: nodes, x: nodes.map(s => s * 10), y: nodes.map(s => -s), whole: true }, 0)
+        writeGraphPositions(ctx, [[PERSON, 5, 6]])
+      },
+      // The task leaves the graph with its tag: it keeps its layout place as its own.
+      ctx => removeTag(ctx, STEP, 'task'),
+    )
+    expect(path).toBe('kept')
+    expectSame(kept, rebuilt)
+    expect(kept.positions.length).toBeGreaterThan(3)
+    expect(kept.positions).toContain(`${PERSON} [5, 6]`)
   })
 
   it('after a field emptied, and a tag field hidden on one block (P3)', () => {

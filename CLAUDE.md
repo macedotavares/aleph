@@ -164,10 +164,12 @@ they read one file; the writer cuts the same walk into the files (`serializeFold
 SQLite is a derived index, one per workspace, kept between launches: it must always be
 what a load of the org files would build. Anything the user makes must reach the files.
 Graph positions and image widths, which a load can't rebuild, live in the index with a
-copy of each in the folder's hidden `.aleph/`, reconciled at every open, beside the
+copy of each in the folder's hidden `.aleph/` (positions in 64 files by group,
+`graph-places.ts`, EA14d part 5), reconciled at every open, beside the
 workspace's settings (V2, `docs/plans/v2-self-contained-workspace.md`), which a session
 keeps in its index too, a row a setting (`workspace_settings`, `keepSettingsIn`, EA13c).
-The document between your devices keeps all three, and the computer that writes the
+The document between your devices keeps all three, but a run of the whole graph's
+layout, which only its files carry (`graph_layout`, by slot), and the computer that writes the
 files writes their copies, naming each version in its `device.json`: an open or a write
 takes a named version as read, and a change nobody named as an edit by hand
 (`workspace-files.ts`, `CopyRules`). The trash keeps

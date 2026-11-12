@@ -1288,7 +1288,8 @@ group of 64 (`grp`, indexed), set where the kept graph gives a node a slot.
   MB a group. Binary would be 24 MB.
 - **A node in a group file with no slot here**, its block not yet arrived
   by the log, takes no place from it: the drawing places it beside its
-  neighbours.
+  neighbours. (Revised in the build, below: a block or tag the index holds
+  that the graph doesn't draw takes it as its own.)
 
 **Steps**, each its own commits: 5a, this measure and plan, and
 `writeSettings` reading its owner's key; 5b, the layout by slot (v25, the
@@ -1304,6 +1305,67 @@ open, a rebuild and the graph built again; `workspace-files.test.ts`,
 `open-workspace.test.ts` and `writer-role.test.ts` hold the groups
 written where they changed and read as a layout; `graph-drag.spec.ts`
 reads the group files.
+
+**5a, 5b and 5c built 2026-11-12** (9faaa54f, e546fa2a and the commit after
+it).
+
+- **5b, the layout by slot** (`graph_layout`, migration v26; the load
+  version stays 8, its digest recorded again, v26 building every kept graph
+  again at its first settle). The window marks a run's save `whole`
+  (`GraphView`'s `wholeMovement`: a run of the whole graph, its finish, and a
+  drag made during it); the main process writes each place by slot and
+  patches the node chunks from the places sent (`saveLayout`), and the
+  change set carries those chunks whole (`GraphDelta.chunks`), which the
+  window copies in. The graph built again, the open's rebuild and the
+  rebuild behind the window carry the layout by id (`keepLayout`).
+- **Found by the Graph's e2e specs**: the session sent a change set for
+  places only while the graph's log held entries, which a run's places don't
+  write, so a window kept none of them; `graphOwed` counts what waits to go
+  out (`graph-kept.test.ts`, which failed before). The window's check now
+  reports where its two reads first differ: it showed the first 1,500
+  characters, which this difference lay past.
+- **5c, the 64 files** (`graph-places.ts`, the thread `places-worker.ts`).
+  The copies' writer drives them; the open takes the groups that changed
+  (`takePlaces`) and the session writes every group its index holds once it
+  starts, the texts made on the thread and each file checked and written a
+  task apiece (a group about 3 ms at a million: 200 ms for all 64 in one
+  task). At the close and a switch they're written at once, while this
+  computer still writes the files. Each group's file is named in
+  `device.json` in one write for all of them (`wroteCopies`).
+  `graph-positions.json` is read and written no more.
+
+**Calls that changed on the way, for you to overturn:**
+
+- **A file's place for a node the graph doesn't draw is its own place**, where
+  it has none, for a block or tag the index holds: a fresh index on a new
+  computer, or with the index lost, found none of them otherwise. An id the
+  index doesn't hold takes none.
+- **The open writes no group**: the session does, at its first flush.
+- **A group changed here while another computer writes the files is ahead**
+  for the session: a file the writer names leaves it until this computer
+  writes. Not kept across a launch: a computer that quits before it writes
+  its layout takes the writer's files at its next open.
+
+## Part 5, measured again (2026-11-12)
+
+The script of the measure above, the places saved as the window saves them
+(20,000 a call, marked whole), on nodes by slot (`measure-after.mts` in the
+session's scratchpad):
+
+| | 100,000 | 1,000,000 |
+|---|---|---|
+| The save, on the main process | 0.09 to 0.10 s, pieces of 19 to 25 ms | 1.0 to 1.1 s, pieces of 30 ms |
+| The change set's chunks | 0.5 ms, 1.8 MB | 15 to 24 ms, 16 MB |
+| The 64 files' text, on the thread | 0.09 to 0.10 s, 1.5 ms a group | 1.7 s, 26 to 29 ms a group |
+| The files checked and written, main process | | 0.2 s, a group a task |
+| The document | 0.1 ms, nothing in the log | 0.2 to 1.1 ms, nothing in the log |
+| A drag: save, document, its group's file | 0.6, 2.4, 2.4 ms | 3, 8, 30 ms |
+| The files in all | 5.7 MB | 57 MB |
+
+Before, at 100,000: 0.7 s in one task, 1.7 to 6.9 s for the document, 5.3
+MB of log, 0.12 s of file for any change; at a million, 13 to 41 s, 6 to 15
+minutes and 49 MB, and 2 s of file for a drag. The ledger's E24, closed;
+E25 and E26 found.
 
 ## Risks
 

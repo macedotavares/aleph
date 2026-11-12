@@ -28,6 +28,7 @@ import { OrgWriter, type RenderedOrg } from './org-sync/org-writer.js'
 import { SnapshotWriter } from './org-sync/snapshot.js'
 import { renderFolder, renderWorkspace } from './org-sync/sync.js'
 import { snapshotsHere, type SnapshotBuilds } from './org-sync/snapshot-builds.js'
+import { PlacesCopy, placesHere, type PlacesTexts } from './graph-places.js'
 import { FilesCarry, renderFiles } from './org-sync/file-scope.js'
 import type { Ctx } from './services/context.js'
 import type { SemanticIndex } from './services/semantic-search.js'
@@ -137,6 +138,9 @@ export type StartSearchRuns = (indexPath: string) => SearchRuns | null
 /** The snapshot's thread (EA12b), for the index at `indexPath` and the workspace at `folder`. */
 export type StartSnapshots = (indexPath: string, folder: string, db: () => Database | null) => SnapshotBuilds
 
+/** Starts the thread the Graph's places' texts are made on (EA14d, part 5), for the index at `indexPath`. */
+export type StartPlaces = (indexPath: string, db: () => Database | null) => PlacesTexts
+
 /** After the last event for the file, how long the watcher waits for quiet (LR1). */
 const WATCH_SETTLE_MS = 300
 
@@ -234,6 +238,8 @@ interface OpenWorkspace {
   searchRuns: SearchRuns | null
   /** The thread the phone's snapshot is built on (EA12b). */
   snapshotBuilds: SnapshotBuilds
+  /** The thread the Graph's places' texts are made on (EA14d, part 5). */
+  placesTexts: PlacesTexts
   history: WorkspaceHistory | null
   /** Where the windows' check writes what they showed wrongly; null with no check. */
   windowMisses: string | null
@@ -268,6 +274,8 @@ export function createWorkspaceSession(
   startSnapshots?: StartSnapshots,
   /** Takes away a sync service's copy of a version the logs hold (EA13b): the app puts it in the system's Trash. */
   removeCopy: (file: string) => void = file => rmSync(file, { force: true }),
+  /** The Graph's places' thread; without it the main process makes their texts (tests). */
+  startPlaces?: StartPlaces,
 ): WorkspaceSession {
   let status: WorkspaceStatus = { path: null, dir: null, status: 'not_configured' }
   let current: OpenWorkspace | null = null
@@ -507,6 +515,7 @@ export function createWorkspaceSession(
     // And the thread the phone's snapshot is built on (EA12b).
     const liveDb = () => (stopped || !db.open ? null : db)
     const snapshotBuilds = startSnapshots?.(join(dir, DB_FILENAME), folder, liveDb) ?? snapshotsHere(folder, liveDb)
+    const placesTexts = startPlaces?.(join(dir, DB_FILENAME), liveDb) ?? placesHere(liveDb)
     // The activity log, in a file of its own beside them.
     let activity: ActivityLog | null = null
     if (preferences !== undefined) {
@@ -619,8 +628,11 @@ export function createWorkspaceSession(
       writes: () => role.writing,
       named: (name: string, hash: string) => role.namedCopy(name, hash),
       wrote: (name: string, hash: string) => role.wroteCopy(name, hash),
+      wroteAll: (copies: ReadonlyArray<readonly [string, string]>) => role.wroteCopies(copies),
     }
-    let copies = new WorkspaceCopies(db, folder, copiesRole)
+    // And the Graph's places, in 64 files, their texts made on a thread (EA14d, part 5).
+    const placesOf = (on: Database) => (heard: () => void) => new PlacesCopy(on, folder, placesTexts, heard, copiesRole)
+    let copies = new WorkspaceCopies(db, folder, copiesRole, placesOf(db))
     copies.install()
     let trashFile = new TrashFile(db, folder)
     // And the rows the trash holds follow its entries (EA4).
@@ -1116,6 +1128,7 @@ export function createWorkspaceSession(
       semantic?.reopened()
       searchRuns?.reopened()
       snapshotBuilds.reopened()
+      placesTexts.reopened()
       startWatching()
       armMidnight()
       scheduleIdleCheck()
@@ -1173,7 +1186,7 @@ export function createWorkspaceSession(
       searches.clear()
       lists.clear()
       snapshots.searchesChanged('all')
-      copies = new WorkspaceCopies(db, folder, copiesRole)
+      copies = new WorkspaceCopies(db, folder, copiesRole, placesOf(db))
       copies.install()
       trashFile = new TrashFile(db, folder)
       trashHeld = new TrashHeldWatch(db)
@@ -1271,6 +1284,7 @@ export function createWorkspaceSession(
       semantic?.reopened()
       searchRuns?.reopened()
       snapshotBuilds.reopened()
+      placesTexts.reopened()
       startWatching()
       armMidnight()
       scheduleIdleCheck()
@@ -1385,6 +1399,12 @@ export function createWorkspaceSession(
       } catch (err) {
         console.error("[document] another device's writes could not be taken:", err)
         return
+      }
+      // A run of the whole graph's places reach this computer by the files alone (EA14d, part 5).
+      const placed = copies.checkPlaces()
+      if (placed.length > 0) {
+        console.log(`[places] took ${placed.length} ${placed.length === 1 ? 'group' : 'groups'} of the Graph's places from the folder`)
+        asDevice(requestOrgSync)
       }
       if (applied === null || (applied.blocks.length === 0 && applied.lists === 0 && applied.settings === 0)) return
       console.log(
@@ -1563,8 +1583,11 @@ export function createWorkspaceSession(
     const flush = () => {
       cancel()
       if (stopped) return
-      // Positions and widths still waiting on their second (V2).
+      // Widths and settings still waiting on their second (V2), and the
+      // Graph's places, their texts made here while this computer still
+      // writes the files (EA14d, part 5).
       copies.flushLayout()
+      copies.flushPlacesNow()
       // Another computer writes the files (EA13b): this one's log takes what it holds.
       if (!role.writing) {
         if (dirty || writer.changed()) save()
@@ -1664,6 +1687,7 @@ export function createWorkspaceSession(
       semantic,
       searchRuns,
       snapshotBuilds,
+      placesTexts,
       history,
       windowMisses: verifying ? join(dir, 'window-change-misses.log') : null,
     }
@@ -1714,7 +1738,7 @@ export function createWorkspaceSession(
   function close(): void {
     if (current === null) return
     flush()
-    const { ctx, release, semantic, searchRuns, snapshotBuilds, history } = current
+    const { ctx, release, semantic, searchRuns, snapshotBuilds, placesTexts, history } = current
     const writer = current.writer()
     const changes = current.changes()
     const copies = current.copies()
@@ -1739,6 +1763,8 @@ export function createWorkspaceSession(
     semantic?.stop()
     searchRuns?.stop()
     snapshotBuilds.stop()
+    // The places' last texts are made here, at the copies' close below.
+    placesTexts.stop()
     ctx.activity?.close()
     try {
       // The folder's copies, last, while the index is still open, and the

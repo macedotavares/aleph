@@ -1,16 +1,16 @@
 // The workspace's own copies of what the index keeps beside the org file
-// (V2, docs/plans/v2-self-contained-workspace.md): the graph's node
-// positions and image rows' widths, each a file in the folder's `.aleph/`,
-// so a new Mac or a moved folder finds them. The trash has a file of its
-// own since EA4, `.aleph/trash.org` (`workspace-trash.ts`).
+// (V2, docs/plans/v2-self-contained-workspace.md): image rows' widths and the
+// workspace's settings, each a file in the folder's `.aleph/`, so a new Mac or
+// a moved folder finds them. The trash has a file of its own since EA4,
+// `.aleph/trash.org` (`workspace-trash.ts`), and the Graph's places 64 since
+// EA14d's part 5, `.aleph/graph-places/` (`graph-places.ts`), which the
+// session's writer here drives.
 //
-//   .aleph/graph-positions.json  { "<node id>": [x, y] }, in whole pixels
 //   .aleph/image-widths.json     { "<block id>": { "assets/<file>": px } }
 //   .aleph/settings.json         the workspace's settings, once a session
 //                                keeps them in its index (EA13c)
 //
-// A node is a block or `tag:<name>`. The index keeps each as its working
-// copy: the graph and the figures read them. A file is written whole, as
+// The index keeps each as its working copy: the figures read them. A file is written whole, as
 // text sorted by key, one key a line, through a temporary file renamed over
 // it, so a sync never reads half of one and the rename leaves nothing else
 // behind.
@@ -44,7 +44,7 @@
 import type { Database } from 'better-sqlite3'
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { auditScope } from './audit.js'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { hashText } from './org-file-state.js'
 import {
   SETTINGS_DIR,
@@ -58,7 +58,7 @@ import {
 /** How long after the last change to positions or widths their files wait. */
 const LAYOUT_DEBOUNCE_MS = 1000
 
-/** A graph node's saved place. */
+/** A graph node's own place, which a rebuild of the index carries. */
 export interface PositionRow {
   node_id: string
   x: number
@@ -121,12 +121,12 @@ export interface Copy<R> {
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const EMPTY = '{}\n'
+export const EMPTY = '{}\n'
 const EMPTY_HASH = hashText(EMPTY)
 
 const isUuid = (id: string): boolean => UUID.test(id)
-const isNodeId = (id: string): boolean => isUuid(id) || (id.startsWith('tag:') && id.length > 'tag:'.length)
-const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
+export const isNodeId = (id: string): boolean => isUuid(id) || (id.startsWith('tag:') && id.length > 'tag:'.length)
+export const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
 const isObject = (raw: unknown): raw is Record<string, unknown> =>
   raw !== null && typeof raw === 'object' && !Array.isArray(raw)
 const byKey = (a: readonly [string, string], b: readonly [string, string]): number =>
@@ -137,44 +137,10 @@ const unlessForeign = <R>(raw: Record<string, unknown>, rows: R[]): R[] | null =
   rows.length === 0 && Object.keys(raw).length > 0 ? null : rows
 
 /** `entries` as a file's text: an object, one key a line, sorted. */
-function objectText(entries: Array<[string, string]>): string {
+export function objectText(entries: Array<[string, string]>): string {
   if (entries.length === 0) return EMPTY
   entries.sort(byKey)
   return `{\n${entries.map(([k, v]) => `  ${JSON.stringify(k)}: ${v}`).join(',\n')}\n}\n`
-}
-
-export const POSITIONS: Copy<PositionRow> = {
-  name: 'graph-positions.json',
-  parse(raw, now) {
-    if (!isObject(raw)) return null
-    const rows: PositionRow[] = []
-    for (const [id, xy] of Object.entries(raw)) {
-      if (!isNodeId(id) || !Array.isArray(xy) || xy.length !== 2) continue
-      const [x, y] = xy as unknown[]
-      if (finite(x) && finite(y)) rows.push({ node_id: id, x: Math.round(x), y: Math.round(y), updated_at: now })
-    }
-    return unlessForeign(raw, rows)
-  },
-  render: rows =>
-    objectText(
-      rows
-        .filter(r => isNodeId(r.node_id) && finite(r.x) && finite(r.y))
-        .map(r => [r.node_id, `[${Math.round(r.x)}, ${Math.round(r.y)}]`]),
-    ),
-  rows: db => db.prepare('SELECT node_id, x, y, updated_at FROM graph_node_positions').all() as PositionRow[],
-  key: r => r.node_id,
-  same: (a, b) => a.x === b.x && a.y === b.y,
-  put: db => {
-    const put = db.prepare(
-      'INSERT INTO graph_node_positions (node_id, x, y, updated_at) VALUES (?, ?, ?, ?) ' +
-        'ON CONFLICT(node_id) DO UPDATE SET x = excluded.x, y = excluded.y, updated_at = excluded.updated_at',
-    )
-    return r => put.run(r.node_id, r.x, r.y, r.updated_at)
-  },
-  remove: db => {
-    const remove = db.prepare('DELETE FROM graph_node_positions WHERE node_id = ?')
-    return r => remove.run(r.node_id)
-  },
 }
 
 export const WIDTHS: Copy<WidthRow> = {
@@ -275,9 +241,8 @@ export function readCopy<R>(folder: string, copy: Copy<R>, now: number): Found<R
 
 /** `text` as the file `name` in `.aleph/`, through a temporary file renamed over it. */
 export function writeCopyText(folder: string, name: string, text: string): void {
-  const dir = join(folder, SETTINGS_DIR)
-  mkdirSync(dir, { recursive: true })
-  const path = join(dir, name)
+  const path = join(folder, SETTINGS_DIR, name)
+  mkdirSync(dirname(path), { recursive: true })
   const tmp = `${path}.${process.pid}.tmp`
   try {
     writeFileSync(tmp, text, 'utf8')
@@ -345,23 +310,20 @@ function replaceRows<R>(db: Database, copy: Copy<R>, rows: readonly R[]): void {
   })()
 }
 
-/** The three files as an open found them. */
+/** The two files as an open found them. */
 export interface FoundCopies {
-  positions: Found<PositionRow>
   widths: Found<WidthRow>
   settings: Found<SettingRow>
 }
 
 function eachCopy(found: FoundCopies, fn: <R>(copy: Copy<R>, found: Found<R>) => void): void {
-  fn(POSITIONS, found.positions)
   fn(WIDTHS, found.widths)
   fn(SETTINGS_COPY, found.settings)
 }
 
-/** The three files in `folder`, read for an open; an unreadable one is logged. */
+/** The two files in `folder`, read for an open; an unreadable one is logged. */
 export function readCopies(folder: string, now: number): FoundCopies {
   const found: FoundCopies = {
-    positions: readCopy(folder, POSITIONS, now),
     widths: readCopy(folder, WIDTHS, now),
     settings: readCopy(folder, SETTINGS_COPY, now),
   }
@@ -372,8 +334,9 @@ export function readCopies(folder: string, now: number): FoundCopies {
   return found
 }
 
-/** What a rebuild carries of the three, and the record of the folder's files. */
+/** What a rebuild carries of the copies, the graph's own places, and the record of the folder's files. */
 export interface LocalCopies {
+  /** A node's own place, a drag's, which the shared document keeps: the old index's (EA14d, part 5). */
   positions: PositionRow[]
   assetWidths: WidthRow[]
   /** None from an index made before the settings were kept in it. */
@@ -386,7 +349,7 @@ export function seedCopies(local: LocalCopies, found: FoundCopies, rules?: CopyR
   const last = (name: string) => local.records.get(name) ?? null
   const held = <R>(copy: Copy<R>, f: Found<R>) => heldBy(copy.name, f, last(copy.name), rules)
   return {
-    positions: reconciled(local.positions, last(POSITIONS.name), held(POSITIONS, found.positions)),
+    positions: [...local.positions],
     assetWidths: reconciled(local.assetWidths, last(WIDTHS.name), held(WIDTHS, found.widths)),
     settings: reconciled(local.settings, last(SETTINGS_COPY.name), held(SETTINGS_COPY, found.settings)),
   }
@@ -396,7 +359,6 @@ export function seedCopies(local: LocalCopies, found: FoundCopies, rules?: CopyR
 export function reconcileKept(db: Database, found: FoundCopies, rules?: CopyRules): void {
   const records = readRecords(db)
   const last = (name: string) => records.get(name) ?? null
-  replaceRows(db, POSITIONS, reconciled(POSITIONS.rows(db), last(POSITIONS.name), heldBy(POSITIONS.name, found.positions, last(POSITIONS.name), rules)))
   replaceRows(db, WIDTHS, reconciled(WIDTHS.rows(db), last(WIDTHS.name), heldBy(WIDTHS.name, found.widths, last(WIDTHS.name), rules)))
   replaceRows(db, SETTINGS_COPY, reconciled(SETTINGS_COPY.rows(db), last(SETTINGS_COPY.name), heldBy(SETTINGS_COPY.name, found.settings, last(SETTINGS_COPY.name), rules)))
 }
@@ -404,8 +366,7 @@ export function reconcileKept(db: Database, found: FoundCopies, rules?: CopyRule
 /**
  * The open's last step: a width whose block the index no longer holds goes
  * (a trashed block keeps its rows since EA4); then each file is written
- * where the index's copy differs from it, and recorded. Positions stay for
- * the graph's own prune (`services/graph.ts`). An unreadable file loses its
+ * where the index's copy differs from it, and recorded. An unreadable file loses its
  * record and waits: the session's first write replaces it. A file a
  * computer named is recorded as read; with another computer writing the
  * files, none is written (EA13c).
@@ -497,15 +458,30 @@ function writeCopy<R>(
 
 /** The function the triggers call, and what each table's change marks. */
 const CHANGED = 'aleph_copy_changed'
-const HEARD: readonly string[] = ['graph_node_positions', 'asset_widths', 'workspace_settings']
+const HEARD: readonly string[] = ['asset_widths', 'workspace_settings']
 const EVENTS = ['insert', 'update', 'delete'] as const
 
+/** The Graph's places' 64 files (`graph-places.ts`), as the copies' writer drives them. */
+export interface PlacesFiles {
+  install(): void
+  /** Whether a group waits for its file. */
+  changed(): boolean
+  flush(): void
+  /** What waits, written at once: the close. */
+  flushNow(): void
+  /** The role taken: every group checked against its file. */
+  taken(): void
+  /** The files another computer or a hand changed, taken: the groups taken. */
+  check(): number[]
+  close(): void
+}
+
 /**
- * The files beside a session's index: graph positions and image widths, a
- * second after their last change. Temporary triggers hear each change, as
- * the org writer's do (`org-sync/org-writer.ts`), and go with the
- * connection. Nothing here throws: a file that can't be written is logged,
- * and tried again at the next write.
+ * The files beside a session's index: image widths, the settings and the
+ * Graph's places, a second after their last change. Temporary triggers hear
+ * each change, as the org writer's do (`org-sync/org-writer.ts`), and go
+ * with the connection. Nothing here throws: a file that can't be written is
+ * logged, and tried again at the next write.
  */
 export class WorkspaceCopies {
   // They may differ from their files until first checked: the open's own
@@ -514,16 +490,23 @@ export class WorkspaceCopies {
   private timer: NodeJS.Timeout | null = null
   private queued = false
   private closed = false
+  private readonly places: PlacesFiles | null
 
   constructor(
     private readonly db: Database,
     private readonly folder: string,
     /** With other computers in the folder (EA13c): whether this one writes the files, what the writers named, and each write named. */
     private readonly role?: { writes(): boolean; named(name: string, sha256: string): boolean; wrote(name: string, sha256: string): void },
-  ) {}
+    /** The Graph's places' files, told when a change is heard; none in tests that write no places. */
+    places?: (heard: () => void) => PlacesFiles,
+  ) {
+    this.places = places?.(() => this.heardLayout()) ?? null
+  }
 
   /** Start hearing changes. Call once the open is done. */
   install(): void {
+    this.places?.install()
+    if (this.places?.changed() === true) this.heardLayout()
     this.db.function(CHANGED, () => this.heardLayout())
     for (const table of HEARD) {
       for (const event of EVENTS) {
@@ -538,6 +521,7 @@ export class WorkspaceCopies {
   /** Write the layout still waiting, and stop hearing; the connection may close after. */
   close(): void {
     this.flushLayout()
+    this.places?.close()
     this.closed = true
     if (!this.db.open) return
     for (const table of HEARD) {
@@ -545,16 +529,28 @@ export class WorkspaceCopies {
     }
   }
 
-  /** Graph positions' and image widths' files, when they changed; the wait ends. Another computer writing the files, they wait for this one to take the role. */
+  /** Image widths', the settings' and the places' files, when they changed; the wait ends. Another computer writing the files, they wait for this one to take the role. */
   flushLayout(now: number = Date.now()): void {
     if (this.timer !== null) clearTimeout(this.timer)
     this.timer = null
     if (!this.layoutChanged || this.closed || !this.db.open) return
+    // The places' texts are made off the main process; they mark the groups ahead while another computer writes.
+    this.places?.flush()
     if (this.role !== undefined && !this.role.writes()) return
-    const positions = writeCopy(this.db, this.folder, POSITIONS, now, this.role)
     const widths = writeCopy(this.db, this.folder, WIDTHS, now, this.role)
     const settings = writeCopy(this.db, this.folder, SETTINGS_COPY, now, this.role)
-    if (positions && widths && settings) this.layoutChanged = false
+    if (widths && settings && this.places?.changed() !== true) this.layoutChanged = false
+  }
+
+  /** The places' files, at the close or a switch: written now. */
+  flushPlacesNow(): void {
+    if (!this.closed && this.db.open) this.places?.flushNow()
+  }
+
+  /** The places' files another computer or a hand changed, taken (EA14d, part 5): the groups taken. */
+  checkPlaces(): number[] {
+    if (this.closed || !this.db.open) return []
+    return this.places?.check() ?? []
   }
 
   /**
@@ -571,6 +567,7 @@ export class WorkspaceCopies {
 
   /** The role taken (EA13c): the files are checked against the index at once. */
   taken(): void {
+    this.places?.taken()
     this.layoutChanged = true
     this.flushLayout()
   }

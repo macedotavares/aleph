@@ -695,14 +695,7 @@ class Keep {
 
   /** Whether the index still holds what a node id names: a block, or a tag carried or named. */
   private named(id: string): boolean {
-    if (!id.startsWith(TAG_PREFIX)) return this.factsOf(id) !== null
-    const tag = id.slice(TAG_PREFIX.length)
-    return (
-      statement(this.db, 'SELECT 1 FROM block_tags WHERE tag = ? LIMIT 1', { pluck: true }).get(tag) !== undefined ||
-      statement(this.db, 'SELECT 1 FROM placements p JOIN blocks b ON b.id = p.block_id WHERE p.parent_id = ? AND b.content = ? LIMIT 1', {
-        pluck: true,
-      }).get(TAGS_BLOCK_ID, tag) !== undefined
-    )
+    return id.startsWith(TAG_PREFIX) ? nodeNamed(this.db, id) : this.factsOf(id) !== null
   }
 
   /**
@@ -759,6 +752,18 @@ class Keep {
     for (const slot of this.nodesWritten) this.out.nodes.add(slot)
     for (const slot of this.edgesWritten) this.out.edges.add(slot)
   }
+}
+
+/** Whether the index holds what a node id names: a block, or a tag a block carries or a tag block names. */
+function nodeNamed(db: Database, id: string): boolean {
+  if (!id.startsWith(TAG_PREFIX)) return statement(db, 'SELECT 1 FROM blocks WHERE id = ?', { pluck: true }).get(id) !== undefined
+  const tag = id.slice(TAG_PREFIX.length)
+  return (
+    statement(db, 'SELECT 1 FROM block_tags WHERE tag = ? LIMIT 1', { pluck: true }).get(tag) !== undefined ||
+    statement(db, 'SELECT 1 FROM placements p JOIN blocks b ON b.id = p.block_id WHERE p.parent_id = ? AND b.content = ? LIMIT 1', {
+      pluck: true,
+    }).get(TAGS_BLOCK_ID, tag) !== undefined
+  )
 }
 
 /** A node slot's record as it stands: kind, tag, x, y (its own place over its layout's); an empty slot's kind is 0. */
@@ -1035,6 +1040,52 @@ export function keepLayout(db: Database, places: ReadonlyArray<readonly [id: str
   })()
   const out = outgoingOf(db)
   for (const slot of slots) out.nodes.add(slot)
+}
+
+/**
+ * A group's places, read from its file in the folder (`../graph-places.ts`),
+ * as the layout of its nodes here: each node of the group the file names
+ * takes its place by slot, and one it doesn't name has none; own places
+ * stand over it. A block or tag the index holds that the graph draws no node
+ * for takes its place as its own, kept for when it comes back, unless it has
+ * one: a fresh index on a new computer finds them so. An id the index
+ * doesn't hold takes none. Returns the slots whose layout changed, their
+ * chunks written and the windows told.
+ */
+export function takeLayoutGroup(db: Database, group: number, places: ReadonlyArray<readonly [id: string, x: number, y: number]>): number {
+  settleGraph(db)
+  const want = new Map(places.map(([id, x, y]) => [id, [Math.round(x), Math.round(y)] as const]))
+  const drawn = statement(db, 'SELECT 1 FROM graph_nodes WHERE id = ?', { pluck: true })
+  const keepOwn = statement(db, 'INSERT OR IGNORE INTO graph_node_positions (node_id, x, y, updated_at) VALUES (?, ?, ?, ?)')
+  const now = Date.now()
+  db.transaction(() => {
+    for (const [id, [x, y]] of want) if (drawn.get(id) === undefined && nodeNamed(db, id)) keepOwn.run(id, x, y, now)
+  })()
+  const put = statement(db, 'INSERT INTO graph_layout (slot, x, y) VALUES (?, ?, ?) ON CONFLICT(slot) DO UPDATE SET x = excluded.x, y = excluded.y')
+  const drop = statement(db, 'DELETE FROM graph_layout WHERE slot = ?')
+  const slots = new Set<number>()
+  db.transaction(() => {
+    for (const [slot, id, x, y] of statement(
+      db,
+      'SELECT n.slot, n.id, l.x, l.y FROM graph_nodes n LEFT JOIN graph_layout l ON l.slot = n.slot WHERE n.grp = ?',
+      { raw: true },
+    ).all(group) as Array<[number, string, number | null, number | null]>) {
+      const place = want.get(id)
+      if (place === undefined) {
+        if (x === null) continue
+        drop.run(slot)
+      } else if (place[0] !== x || place[1] !== y) {
+        put.run(slot, place[0], place[1])
+      } else {
+        continue
+      }
+      slots.add(slot)
+    }
+    writeChunks(db, NODES, slots)
+  })()
+  const out = outgoingOf(db)
+  for (const slot of slots) out.nodes.add(slot)
+  return slots.size
 }
 
 /** Reset layout: every place goes, the nodes' own and the layout's, and every node chunk is sent whole. */

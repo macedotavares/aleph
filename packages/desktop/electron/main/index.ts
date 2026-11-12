@@ -21,6 +21,7 @@ import {
   type LeftOutListener,
   type ReloadListener,
   type StartSearchRuns,
+  type StartPlaces,
   type StartSnapshots,
   type StartSemanticIndex,
   type WorkspaceSession,
@@ -29,6 +30,7 @@ import { APP_MODEL } from '@aleph/embeddings'
 import { startSemanticIndex } from './services/semantic-search.js'
 import { startSearchRuns } from './services/search-runs.js'
 import { startSnapshotThread } from './org-sync/snapshot-builds.js'
+import { placesThread } from './graph-places.js'
 import { startRebuildWorker } from './rebuild-behind.js'
 import { DEFAULT_WINDOW_SIZE, placeOnDisplays, readWindowState, writeWindowState } from './window-state.js'
 import { preferenceStore, type PreferenceStore } from './preferences.js'
@@ -316,6 +318,8 @@ function bootstrap(): void {
   // And the phone's snapshot (EA12b).
   const startSnapshots: StartSnapshots = (indexPath, folder, db) =>
     startSnapshotThread({ workerPath: path.join(__dirname, 'snapshot-worker.js'), indexPath, folder, db })
+  // And the Graph's places' texts (EA14d, part 5).
+  const startPlaces: StartPlaces = (indexPath, db) => placesThread({ workerPath: path.join(__dirname, 'places-worker.js'), indexPath, db })
   const current = createWorkspaceSession(
     appDataDir,
     buildStamp(),
@@ -328,6 +332,7 @@ function bootstrap(): void {
     tellWindowsLeftOut,
     startSnapshots,
     file => void shell.trashItem(file).catch(err => console.error('[org] a sync copy could not go to the Trash:', err)),
+    startPlaces,
   )
   session = current
 

@@ -30,6 +30,7 @@ export default defineConfig({
           'semantic-worker': 'electron/main/semantic/worker.ts',
           'search-worker': 'electron/main/search-worker.ts',
           'snapshot-worker': 'electron/main/snapshot-worker.ts',
+          'places-worker': 'electron/main/places-worker.ts',
           'rebuild-worker': 'electron/main/rebuild-worker.ts',
         },
       },

@@ -93,6 +93,9 @@ pnpm efficiency:report --gesture "the Trash" # one gesture: calls, statements, f
 | E21 | Another device's large change is taken in one pass on the main process (found 2026-11-08, EA13d) | 0.46 s, a Reset layout of 2,503 nodes | 2.3 s, 10,032 nodes | 3.2 s, 17,575 nodes | 5.5 s, 34,543 nodes | every take of another device's Reset layout, and of any write that touches as many rows |
 | E22 | A rename of a node many values name rewrites each value's label, at every save of its text (found 2026-11-09, EA14b) | not measured | not measured | not measured | 1.4 s, a node 12,906 values name | every save of such a node's text: a word typed in it |
 | E23 | A page that gives way to another lays the page out once for each row that leaves, and once for each note that comes; a search node's page reads its rows after it opens (✅ fixed 2026-11-11) | a pinned page of 30–50 rows whole 75–500 ms after the click, the window frozen 0.13–0.35 s; whole in 18–92 ms since, its longest frame 20–81 ms | the same: it grows with the page's rows alone | the same | the same | every page change, a list arriving, a long list's window scrolled |
+| E24 | A run of the whole graph's places saved one row at a time, into the shared document and its log (✅ fixed 2026-11-12, EA14d part 5) | not measured | not measured | not measured | 0.7 s in one task, then 1.7–6.9 s for the document and 5.3 MB of log; 0.09–0.10 s since, in pieces of 25 ms at most, nothing in the document | every whole layout: a first layout, Reset layout, a flipped switch, a force slider |
+| E25 | The document's log step reads in everything still waiting, in one task (found 2026-11-12, EA14d part 5's measure) | not measured | not measured | not measured | seconds, a second after any write of 100,000 rows | a second after every write of many rows: a large paste, a delete of a tag many rows carry |
+| E26 | Every connection keeps SQLite's default page cache, 2 MB (found 2026-11-12, EA14d part 5's measure) | not measured | not measured | not measured | 15.4 s for 500,000 rows written by id, 8.2 s with 64 MB | every write of many rows by a key in no order |
 
 Each finding below gives its numbers, its cause in the code, the
 direction of its fix and the test that will hold it. The fixes are planned
@@ -1069,6 +1072,44 @@ landing apart), and the longest frame is 20 to 81 ms. **Test**:
 giving way to another measures none of its rows; a pinned search node
 opens with its results under its title, never the page before's; and a
 note is as tall as its lines with no height set on it.
+
+### E24 — A run of the whole graph's places saved one row at a time *(critical at scale; ✅ fixed 2026-11-12)*
+
+Found by EA14d part 5's measure (`docs/plans/ea14-the-graph-at-a-million.md`,
+Part 5, the measure): every whole layout saved each node's place as a row of
+`graph_node_positions`, through three triggers, and the shared document read
+each in as a record of its own, into its log and its history. At 100,000
+nodes the save held the main process 0.7 s and the document 1.7 to 6.9 s,
+adding 5.3 MB to the log; at a million, 13 to 41 s and 6 to 15 minutes, 49
+MB a layout. Your answer of 2026-11-12: a whole layout kept as a whole. A
+run's places are kept by slot (`graph_layout`), patched into the graph's
+chunks from the places the window sends, and written to the folder in 64
+files by group, their text made on a thread; the document keeps a drag's
+alone. Since, at 100,000 nodes: the save 0.09 to 0.10 s in pieces of 25 ms
+at most, the files' text 0.1 s on the thread, nothing in the document; at a
+million: 1.0 to 1.1 s in pieces of 30 ms, 1.7 s on the thread, the files
+checked and written a group a task (about 3 ms each), nothing in the
+document. A drag at a million rewrites its group's file, 0.9 MB, where the
+whole file was 2 s. **Tests**: `graph-kept.test.ts` (the walk with whole
+layouts, a run's change set owed), `graph-places.test.ts`,
+`kept-index.test.ts`.
+
+### E25 — The document's log step reads in everything waiting, in one task *(high at scale)*
+
+Found by the same measure. A second after the writes pause, the session
+writes the document's log (`WorkspaceDocument.saved`), whose `flush` reads
+every record still queued in one task; the translator's ticks of 200 have
+had about a second. At 100,000 places that froze the main process for
+seconds. Whole layouts no longer reach the document (E24), but any write of
+that many rows still does. Direction: the log takes what the ticks have
+read, and the rest waits for the next pause; the close alone reads all.
+
+### E26 — Every connection keeps SQLite's default page cache *(to check)*
+
+Found by the same measure: no connection sets `cache_size`, so each keeps
+2 MB of pages. 500,000 rows written by a key in no order took 15.4 s, 8.2 s
+with 64 MB. Direction: measure a larger cache on the gestures the probe
+times, and its memory at a million blocks.
 
 ## Measured and fine
 

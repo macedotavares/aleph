@@ -20,10 +20,11 @@ import { asWindow } from './ipc/graph-changed.js'
 import { writeFolderText } from './org-sync/test-support.js'
 import { updateBlock } from './services/blocks.js'
 import { writeGraphPositions } from './services/graph.js'
+import { placesFile } from './graph-places.js'
 import { hashText } from './org-file-state.js'
 import { getBlockView } from './services/views.js'
 import { settingsFromIndex, writeSettingsToIndex } from './workspace-settings.js'
-import { LIBRARY_BLOCK_ID, type WorkspaceSettings } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, placeGroup, type WorkspaceSettings } from '@aleph/shared'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
@@ -318,7 +319,8 @@ describe('two computers cut off from each other', () => {
 })
 
 describe("the folder's copies (EA13c)", () => {
-  const positions = () => join(folder, '.aleph', 'graph-positions.json')
+  /** The Graph's places' group file the note is written in (EA14d, part 5). */
+  const positions = () => join(folder, '.aleph', placesFile(placeGroup(NOTE)))
   const copyText = () => (existsSync(positions()) ? readFileSync(positions(), 'utf8') : '')
   const placeOf = (s: WorkspaceSession, id: string) =>
     ctxOf(s).db.prepare('SELECT x, y FROM graph_node_positions WHERE node_id = ?').get(id) as { x: number; y: number } | undefined
@@ -331,7 +333,7 @@ describe("the folder's copies (EA13c)", () => {
   const namedCopies = () =>
     readdirSync(join(folder, '.aleph', 'devices')).map(d => {
       try {
-        return (JSON.parse(readFileSync(join(folder, '.aleph', 'devices', d, 'device.json'), 'utf8')) as { writes?: { copies?: Record<string, string> } }).writes?.copies?.['graph-positions.json']
+        return (JSON.parse(readFileSync(join(folder, '.aleph', 'devices', d, 'device.json'), 'utf8')) as { writes?: { copies?: Record<string, string> } }).writes?.copies?.[placesFile(placeGroup(NOTE))]
       } catch {
         return undefined
       }

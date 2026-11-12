@@ -6,12 +6,13 @@
 // labelled with its number alone.
 
 import { describe, expect, it } from 'vitest'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { WorkspaceCopies } from '../workspace-files.js'
+import { PlacesCopy, placesHere } from '../graph-places.js'
 import type { Ctx } from './context.js'
 import { writeGraphPositions } from './graph.js'
 import { getGraphMembership, settleGraph } from './graph-kept.js'
@@ -104,22 +105,25 @@ describe('the graph', () => {
     })
   })
 
-  // V2: the folder keeps a copy of the layout, in whole pixels; the prune's
-  // trim reaches it with the next write.
+  // V2: the folder keeps a copy of the layout, in whole pixels, by group
+  // since EA14d's part 5; the prune's trim reaches it with the next write.
   it('trims the folder’s copy of the layout too', () => {
     withCtx(SOURCE, (ctx, dir) => {
-      const copies = new WorkspaceCopies(ctx.db, dir)
+      // The places' groups, their texts made here (EA14d, part 5).
+      const copies = new WorkspaceCopies(ctx.db, dir, undefined, heard => new PlacesCopy(ctx.db, dir, placesHere(() => ctx.db), heard))
       copies.install()
       const GONE = 'fa000000-0000-4000-a000-0000000000ff'
       writeGraphPositions(ctx, [
         [GONE, 1.2, 2],
         [ANA, 3, 4.6],
       ])
-      copies.flushLayout()
-      const copy = () => JSON.parse(readFileSync(join(dir, '.aleph', 'graph-positions.json'), 'utf8')) as unknown
+      copies.flushPlacesNow()
+      const groups = join(dir, '.aleph', 'graph-places')
+      const copy = () =>
+        Object.assign({}, ...readdirSync(groups).map(name => JSON.parse(readFileSync(join(groups, name), 'utf8')) as Record<string, unknown>)) as unknown
       expect(copy()).toEqual({ [ANA]: [3, 5], [GONE]: [1, 2] })
       settleGraph(ctx.db)
-      copies.flushLayout()
+      copies.flushPlacesNow()
       expect(copy()).toEqual({ [ANA]: [3, 5] })
       copies.close()
     })

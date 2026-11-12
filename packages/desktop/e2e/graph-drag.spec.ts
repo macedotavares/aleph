@@ -5,7 +5,7 @@
 // accent. The node follows the pointer a tick behind, so a fast drag slipped
 // off it and the hover handlers fired over and over.
 
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { graphCamera, graphNode, waitForGraph, worldPositions } from './graph.js'
@@ -207,14 +207,19 @@ test('any vertical scroll zooms; a horizontal-dominant one pans sideways', async
   }
 })
 
-/** The places the folder carries, by node id (V2): written a second after the last save. */
+/** The places the folder carries, by node id (V2): written a second after the last save, a group a file (EA14d, part 5). */
 function savedPlaces(dir: string): Map<string, [number, number]> {
-  try {
-    const text = readFileSync(join(dir, '.aleph', 'graph-positions.json'), 'utf8')
-    return new Map(Object.entries(JSON.parse(text) as Record<string, [number, number]>))
-  } catch {
-    return new Map()
+  const out = new Map<string, [number, number]>()
+  const groups = join(dir, '.aleph', 'graph-places')
+  if (!existsSync(groups)) return out
+  for (const name of readdirSync(groups)) {
+    try {
+      for (const [id, xy] of Object.entries(JSON.parse(readFileSync(join(groups, name), 'utf8')) as Record<string, [number, number]>)) out.set(id, xy)
+    } catch {
+      // A group being written: the next poll reads it.
+    }
   }
+  return out
 }
 
 /** Drags a node some 160 px right, by the pointer. */
@@ -281,7 +286,7 @@ test('a drag is no undo step, and Reset layout asks before it clears the places'
 })
 
 // V2 (docs/plans/v2-self-contained-workspace.md): the layout has a copy in
-// the folder's `.aleph/graph-positions.json`, so with the app's data gone, as
+// the folder's `.aleph/graph-places/`, so with the app's data gone, as
 // on a new Mac or after a move, a dragged node is where it was left.
 test('a dragged node keeps its place with the app’s data gone, the folder carrying the layout', async () => {
   const ws = await launchWith(ORG)

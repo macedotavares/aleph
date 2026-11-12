@@ -175,10 +175,10 @@ for (const [path, text] of grownFiles) {
 if (existsSync(join(from, 'assets'))) {
   cpSync(join(from, 'assets'), join(outDir, 'assets'), { recursive: true, mode: constants.COPYFILE_FICLONE })
 }
-const kept = ['settings.json', 'trash.org', 'graph-positions.json', 'image-widths.json']
+const kept = ['settings.json', 'trash.org', 'graph-places', 'image-widths.json']
 mkdirSync(join(outDir, '.aleph'), { recursive: true })
 for (const f of kept) {
-  if (existsSync(join(from, '.aleph', f))) cpSync(join(from, '.aleph', f), join(outDir, '.aleph', f))
+  if (existsSync(join(from, '.aleph', f))) cpSync(join(from, '.aleph', f), join(outDir, '.aleph', f), { recursive: true })
 }
 
 console.log(

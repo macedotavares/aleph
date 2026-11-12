@@ -1,6 +1,7 @@
 // The workspace's copies in `.aleph/` (V2, docs/plans/v2-self-contained-workspace.md):
 // each file's shape read back, what a read leaves out, the text, the write;
-// and the session's writes. The trash file's are in `workspace-trash.test.ts`.
+// and the session's writes. The trash file's are in `workspace-trash.test.ts`,
+// the Graph's places' in `graph-places.test.ts`.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
@@ -11,9 +12,8 @@ import type { Database } from 'better-sqlite3'
 import { openDatabase } from './db/index.js'
 import { loadWorkspace } from './org-sync/load.js'
 import { setAssetWidth } from './services/asset-widths.js'
-import { writeGraphPositions } from './services/graph.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
-import { POSITIONS, readCopy, WIDTHS, WorkspaceCopies, writeCopyText, type Copy } from './workspace-files.js'
+import { readCopy, WIDTHS, WorkspaceCopies, writeCopyText, type Copy } from './workspace-files.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
 
@@ -60,22 +60,7 @@ function index(): Database {
 
 describe('the copies’ files', () => {
   it('reads each shape back from the text it writes', () => {
-    writeCopyText(
-      root,
-      POSITIONS.name,
-      POSITIONS.render([
-        { node_id: A, x: 10, y: -20, updated_at: 1 },
-        { node_id: 'tag:person', x: 3, y: 4, updated_at: 1 },
-      ]),
-    )
     // A read's rows take the time of the read.
-    expect(read(POSITIONS)).toMatchObject({
-      kind: 'read',
-      rows: [
-        { node_id: A, x: 10, y: -20, updated_at: 5 },
-        { node_id: 'tag:person', x: 3, y: 4, updated_at: 5 },
-      ],
-    })
     writeCopyText(
       root,
       WIDTHS.name,
@@ -95,92 +80,79 @@ describe('the copies’ files', () => {
     })
   })
 
-  it('writes stable text: sorted by key, one key a line, positions in whole pixels', () => {
-    expect(
-      POSITIONS.render([
-        { node_id: 'tag:zeta', x: 1.4, y: -2.6, updated_at: 0 },
-        { node_id: A, x: -0.2, y: 3, updated_at: 0 },
-      ]),
-    ).toBe(`{\n  "${A}": [0, 3],\n  "tag:zeta": [1, -3]\n}\n`)
+  it('writes stable text: sorted by key, one key a line, widths in whole pixels', () => {
     expect(
       WIDTHS.render([
         { block_id: A, path: 'assets/b.png', width: 200, updated_at: 0 },
         { block_id: A, path: 'assets/a.png', width: 320.4, updated_at: 0 },
       ]),
     ).toBe(`{\n  "${A}": {"assets/a.png": 320, "assets/b.png": 200}\n}\n`)
-    expect(POSITIONS.render([])).toBe('{}\n')
+    expect(WIDTHS.render([])).toBe('{}\n')
   })
 
   it('leaves out what a file can’t hold: ids that aren’t UUIDs, numbers that aren’t finite', () => {
-    put(POSITIONS.name, `{"${A}": [1, 2], "tag:": [1, 2], "x": [1, 2], "${B}": [1], "${C}": [1, 1e999], "tag:t": [3, 4]}`)
-    expect(read(POSITIONS)).toMatchObject({
-      kind: 'read',
-      rows: [
-        { node_id: A, x: 1, y: 2 },
-        { node_id: 'tag:t', x: 3, y: 4 },
-      ],
-    })
     put(WIDTHS.name, `{"${A}": {"assets/a.png": 300, "": 1, "assets/b.png": null}, "nope": {"assets/c.png": 3}, "${B}": 5}`)
     expect(read(WIDTHS)).toMatchObject({ kind: 'read', rows: [{ block_id: A, path: 'assets/a.png', width: 300 }] })
     // What a file can't hold is never written either.
-    expect(POSITIONS.render([{ node_id: 'not-a-uuid', x: 1, y: 2, updated_at: 0 }])).toBe('{}\n')
+    expect(WIDTHS.render([{ block_id: 'not-a-uuid', path: 'assets/a.png', width: 1, updated_at: 0 }])).toBe('{}\n')
   })
 
   it('reads a missing file as missing, and a half-written or foreign one as unreadable', () => {
-    expect(read(POSITIONS)).toEqual({ kind: 'missing' })
-    put(POSITIONS.name, `{"${A}": [1,`)
-    expect(read(POSITIONS).kind).toBe('unreadable')
-    put(POSITIONS.name, '[1, 2]')
-    expect(read(POSITIONS).kind).toBe('unreadable')
-    // The settings' keys, none of which reads as a position: another file's.
-    put(POSITIONS.name, '{"name": "Notes", "emoji": "📓"}')
-    expect(read(POSITIONS).kind).toBe('unreadable')
-    put(POSITIONS.name, '{}\n')
-    expect(read(POSITIONS)).toMatchObject({ kind: 'read', rows: [] })
+    expect(read(WIDTHS)).toEqual({ kind: 'missing' })
+    put(WIDTHS.name, `{"${A}": {"assets/a.png":`)
+    expect(read(WIDTHS).kind).toBe('unreadable')
+    put(WIDTHS.name, '[1, 2]')
+    expect(read(WIDTHS).kind).toBe('unreadable')
+    // The settings' keys, none of which reads as a width: another file's.
+    put(WIDTHS.name, '{"name": "Notes", "emoji": "📓"}')
+    expect(read(WIDTHS).kind).toBe('unreadable')
+    put(WIDTHS.name, '{}\n')
+    expect(read(WIDTHS)).toMatchObject({ kind: 'read', rows: [] })
   })
 
   it('writes through a temporary file renamed over the old one, and leaves nothing beside it', () => {
-    writeCopyText(root, POSITIONS.name, '{}\n')
-    writeCopyText(root, POSITIONS.name, POSITIONS.render([{ node_id: A, x: 1, y: 2, updated_at: 0 }]))
-    expect(readdirSync(join(root, '.aleph'))).toEqual([POSITIONS.name])
-    expect(json(POSITIONS.name)).toEqual({ [A]: [1, 2] })
+    writeCopyText(root, WIDTHS.name, '{}\n')
+    writeCopyText(root, WIDTHS.name, WIDTHS.render([{ block_id: A, path: 'assets/a.png', width: 2, updated_at: 0 }]))
+    expect(readdirSync(join(root, '.aleph'))).toEqual([WIDTHS.name])
+    expect(json(WIDTHS.name)).toEqual({ [A]: { 'assets/a.png': 2 } })
     // A rename that fails takes its temporary file with it.
-    mkdirSync(fileOf(WIDTHS.name))
-    writeFileSync(join(fileOf(WIDTHS.name), 'in the way'), '')
-    expect(() => writeCopyText(root, WIDTHS.name, '{}\n')).toThrow()
-    expect(readdirSync(join(root, '.aleph')).sort()).toEqual([WIDTHS.name, POSITIONS.name].sort())
+    mkdirSync(fileOf('settings.json'))
+    writeFileSync(join(fileOf('settings.json'), 'in the way'), '')
+    expect(() => writeCopyText(root, 'settings.json', '{}\n')).toThrow()
+    expect(readdirSync(join(root, '.aleph')).sort()).toEqual(['settings.json', WIDTHS.name].sort())
+    // A copy in a folder of `.aleph/` has its folder made (EA14d, part 5).
+    writeCopyText(root, 'graph-places/00.json', '{}\n')
+    expect(readdirSync(join(root, '.aleph', 'graph-places'))).toEqual(['00.json'])
   })
 })
 
 describe('the session’s copies', () => {
-  it('writes positions and widths a second after their last change, and at a flush', async () => {
+  it('writes widths a second after their last change, and at a flush', async () => {
     vi.useFakeTimers()
     try {
       const db = index()
       const copies = new WorkspaceCopies(db, root)
       copies.install()
-      const position = db.prepare(
-        'INSERT OR REPLACE INTO graph_node_positions (node_id, x, y, updated_at) VALUES (?, ?, ?, 0)',
-      )
-      position.run(A, 1, 2)
+      const width = db.prepare("INSERT OR REPLACE INTO asset_widths (block_id, path, width, updated_at) VALUES (?, 'assets/a.png', ?, 0)")
+      width.run(A, 100)
       await Promise.resolve()
       vi.advanceTimersByTime(600)
       // A second change restarts the wait.
       db.transaction(() => {
-        position.run(A, 5, 6)
-        position.run('tag:person', 7, 8)
+        width.run(A, 120)
+        width.run(E, 90)
       })()
       await Promise.resolve()
       vi.advanceTimersByTime(999)
-      expect(existsSync(fileOf(POSITIONS.name))).toBe(false)
+      expect(existsSync(fileOf(WIDTHS.name))).toBe(false)
       vi.advanceTimersByTime(1)
-      expect(json(POSITIONS.name)).toEqual({ [A]: [5, 6], 'tag:person': [7, 8] })
+      expect(json(WIDTHS.name)).toEqual({ [A]: { 'assets/a.png': 120 }, [E]: { 'assets/a.png': 90 } })
 
       db.prepare("INSERT INTO asset_widths (block_id, path, width, updated_at) VALUES (?, 'assets/a.png', 300, 0)").run(B)
       await Promise.resolve()
       // A flush writes it now, and the wait ends.
       copies.flushLayout()
-      expect(json(WIDTHS.name)).toEqual({ [B]: { 'assets/a.png': 300 } })
+      expect(json(WIDTHS.name)).toEqual({ [A]: { 'assets/a.png': 120 }, [B]: { 'assets/a.png': 300 }, [E]: { 'assets/a.png': 90 } })
       expect(vi.getTimerCount()).toBe(0)
       copies.close()
     } finally {
@@ -192,13 +164,13 @@ describe('the session’s copies', () => {
     const db = index()
     const copies = new WorkspaceCopies(db, root)
     copies.install()
-    db.prepare('INSERT INTO graph_node_positions (node_id, x, y, updated_at) VALUES (?, 1, 2, 0)').run(A)
+    db.prepare("INSERT INTO asset_widths (block_id, path, width, updated_at) VALUES (?, 'assets/a.png', 1, 0)").run(A)
     copies.flushLayout(100)
-    // Another writer moves A and places C.
-    put(POSITIONS.name, POSITIONS.render([{ node_id: A, x: 5, y: 6, updated_at: 0 }, { node_id: C, x: 7, y: 8, updated_at: 0 }]))
-    db.prepare('INSERT INTO graph_node_positions (node_id, x, y, updated_at) VALUES (?, 3, 4, 0)').run(B)
+    // Another writer resizes A's and sizes C's.
+    put(WIDTHS.name, WIDTHS.render([{ block_id: A, path: 'assets/a.png', width: 5, updated_at: 0 }, { block_id: C, path: 'assets/c.png', width: 7, updated_at: 0 }]))
+    db.prepare("INSERT INTO asset_widths (block_id, path, width, updated_at) VALUES (?, 'assets/b.png', 3, 0)").run(B)
     copies.flushLayout(300)
-    expect(json(POSITIONS.name)).toEqual({ [A]: [5, 6], [C]: [7, 8] })
+    expect(json(WIDTHS.name)).toEqual({ [A]: { 'assets/a.png': 5 }, [C]: { 'assets/c.png': 7 } })
   })
 
   it('replaces an unreadable file at its next write', () => {
@@ -206,10 +178,10 @@ describe('the session’s copies', () => {
     const db = index()
     const copies = new WorkspaceCopies(db, root)
     copies.install()
-    put(POSITIONS.name, `{"${A}": [1,`)
-    db.prepare('INSERT INTO graph_node_positions (node_id, x, y, updated_at) VALUES (?, 1, 2, 0)').run(A)
+    put(WIDTHS.name, `{"${A}": {`)
+    db.prepare("INSERT INTO asset_widths (block_id, path, width, updated_at) VALUES (?, 'assets/a.png', 2, 0)").run(A)
     copies.flushLayout()
-    expect(json(POSITIONS.name)).toEqual({ [A]: [1, 2] })
+    expect(json(WIDTHS.name)).toEqual({ [A]: { 'assets/a.png': 2 } })
   })
 
   it('stops hearing once closed', async () => {
@@ -217,10 +189,10 @@ describe('the session’s copies', () => {
     const copies = new WorkspaceCopies(db, root)
     copies.install()
     copies.close()
-    db.prepare('INSERT INTO graph_node_positions (node_id, x, y, updated_at) VALUES (?, 1, 2, 0)').run(A)
+    db.prepare("INSERT INTO asset_widths (block_id, path, width, updated_at) VALUES (?, 'assets/a.png', 2, 0)").run(A)
     await Promise.resolve()
     copies.flushLayout()
-    expect(existsSync(fileOf(POSITIONS.name))).toBe(false)
+    expect(existsSync(fileOf(WIDTHS.name))).toBe(false)
     expect(db.prepare("SELECT COUNT(*) FROM sqlite_temp_master WHERE type = 'trigger'").pluck().get()).toBe(0)
   })
 })
@@ -246,21 +218,18 @@ describe('in a session', () => {
     return s
   }
 
-  it('writes positions and widths a second after their change', async () => {
+  it('writes widths a second after their change', async () => {
     const s = start()
-    const ctx = s.getCtx()!
-    writeGraphPositions(ctx, [[A, 1, 2]])
-    setAssetWidth(ctx, B, 'assets/b.png', 120)
-    await until(() => existsSync(join(ws(), '.aleph', POSITIONS.name)) && existsSync(join(ws(), '.aleph', WIDTHS.name)))
-    expect(copyIn(POSITIONS.name)).toEqual({ [A]: [1, 2] })
+    setAssetWidth(s.getCtx()!, B, 'assets/b.png', 120)
+    await until(() => existsSync(join(ws(), '.aleph', WIDTHS.name)))
     expect(copyIn(WIDTHS.name)).toEqual({ [B]: { 'assets/b.png': 120 } })
   })
 
-  it('writes positions and widths still waiting at quit', () => {
+  it('writes widths still waiting at quit', () => {
     const s = start()
-    writeGraphPositions(s.getCtx()!, [[A, 3, 4]])
+    setAssetWidth(s.getCtx()!, A, 'assets/a.png', 140)
     s.close()
     session = null
-    expect(copyIn(POSITIONS.name)).toEqual({ [A]: [3, 4] })
+    expect(copyIn(WIDTHS.name)).toEqual({ [A]: { 'assets/a.png': 140 } })
   })
 })

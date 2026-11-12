@@ -552,7 +552,7 @@ app data. Since V2 (phase 2's first stage,
 `docs/plans/v2-self-contained-workspace.md`) the folder carries everything
 the user made or chose, in a hidden `.aleph/`: the workspace's settings,
 History as one bundle file, the trash as Org (`trash.org`, since EA4), and
-copies of graph positions and image widths; since M2, the phone's snapshot of
+copies of graph positions (in 64 files since EA14d) and image widths; since M2, the phone's snapshot of
 the graph beside them,
 and the phone's captures in `captures/` until the desktop files them. The
 index, the vectors and the activity log stay in app data.
@@ -756,9 +756,10 @@ the workspace, which joins from it and the logs. The org files are the
 document's projection, written by one computer, the one in use: the others
 write their edits into their logs alone, and the role follows your hands.
 Settings › Workspace lists the computers, with the one that writes the
-files (the Devices group). Graph positions, image widths and the
-workspace's settings travel in the document too; their files in `.aleph/`
-are its copies.
+files (the Devices group). A node's own graph position, image widths and
+the workspace's settings travel in the document too; their files in
+`.aleph/` are its copies. A run of the whole graph's layout travels in its
+64 files alone (EA14d part 5, §12.5).
 
 A row's text edited on two computers apart keeps the later edit, the other
 beside it as a copy; a row moved two ways keeps the later move, and a move
@@ -3565,13 +3566,24 @@ Leaving the Graph keeps it as it was, the camera included. A layout still
 settling stops where it stands and nothing is painted while the view is
 away; back, the layout goes on from there (since 2026-10-22, EA3).
 
-Positions live in the index, keyed by block ID, with a copy in the
-workspace folder's `.aleph/` (V2), so they survive a reload, a rebuild, a
-workspace switch and a lost index, and one in the kept graph's records
-for the open. A node's place goes when its block leaves the index for
-good, or its tag is neither carried nor named. "Reset layout" clears them
-all, once you confirm it: places are no undo step (since 2026-11-12), so
-nothing brings them back.
+Positions live in the index, and in the kept graph's records for the open.
+A run of the whole graph's places are its layout, kept by node slot; a
+drag's, and the nodes its settle moved, are each node's own, keyed by its
+ID, and stand over the layout until a run places the node again (since
+2026-11-12, EA14d part 5). A copy of each lives in the workspace folder's
+`.aleph/graph-places/`, 64 files, `00.json` to `63.json`, a group of the
+shared document's buckets each, a node's own place over its layout's: a
+change rewrites only its group's file, its text made off the main process,
+a second after. So they survive a reload, a rebuild, a workspace switch
+and a lost index. Own places travel between computers in the shared
+document; a layout only in the files, which never reach the document's
+history: a group's file another computer wrote is taken as that group's
+layout, and of two computers laying out at the same moment the later
+layout wins. A node the graph stops drawing keeps its place as its own,
+for when it comes back. A node's place goes when its block leaves the
+index for good, or its tag is neither carried nor named. "Reset layout"
+clears them all, once you confirm it: places are no undo step (since
+2026-11-12), so nothing brings them back.
 
 ### 12.6 Interaction
 
