@@ -46,6 +46,7 @@ import { renderFolder } from './org-sync/sync.js'
 import { renderTrash, trashShown } from './org-sync/trash-render.js'
 import { settleTrashHeld } from './services/trash-held.js'
 import { isCalendarBlock, keepCalendarBlocks, readCalendarBlocks, type KeptCalendarBlock } from './services/calendar-blocks.js'
+import { keepLayout, layoutById } from './services/graph-kept.js'
 import {
   blobId,
   leftOut,
@@ -514,6 +515,12 @@ export interface LocalState extends LocalCopies {
    */
   placements: Array<{ id: string; block_id: string; parent_id: string | null }>
   /**
+   * A run of the whole graph's places, by node id (EA14d, part 5): the index
+   * keeps them by slot, which a rebuild gives out afresh. None from an index
+   * made before them.
+   */
+  layout?: Array<[id: string, x: number, y: number]>
+  /**
    * The years, months and days, with their ids: the file leaves out a day
    * holding no rows, and a load would make it again with another id, leaving
    * a page on it empty (`keepCalendarBlocks`).
@@ -538,6 +545,7 @@ export function readLocalState(db: Database): LocalState | null {
       settings: readSettingsIfAny(db),
       records: readRecords(db),
       placements: db.prepare('SELECT id, block_id, parent_id FROM placements').all() as LocalState['placements'],
+      layout: readLayoutIfAny(db),
       calendar: readCalendarBlocks(db),
       ahead: readAheadIfAny(db),
     }
@@ -545,6 +553,12 @@ export function readLocalState(db: Database): LocalState | null {
     console.error('[startup] the old index could not be read; its graph positions and widths come from the folder alone:', err)
     return null
   }
+}
+
+/** The layout's places an index keeps, when it is one that keeps them (EA14d, part 5). */
+function readLayoutIfAny(db: Database): Array<[id: string, x: number, y: number]> {
+  const has = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'graph_layout'").pluck().get() !== undefined
+  return has ? layoutById(db) : []
 }
 
 /** The settings an index keeps, when it is one that keeps them (EA13c). */
@@ -618,6 +632,7 @@ export function buildIndex(
     db.pragma('foreign_keys = ON')
     load(db, content)
     keepCalendarBlocks(db, local.calendar)
+    keepLayout(db, local.layout ?? [])
     keepPlacementIds(db, local.placements)
     db.close()
   } catch (err) {
@@ -633,7 +648,7 @@ export function buildIndex(
 
 /**
  * What a load can't rebuild, carried from the index `from` into `db`, one
- * built from the files: graph positions, image widths, the record of the
+ * built from the files: graph positions and the layout's, image widths, the record of the
  * folder's files and the calendar's own days, as `from` holds them now. The
  * rebuild behind the window's swap (EA11, §2); the places' ids came with the
  * build, and its catch-up took the rest.
@@ -669,6 +684,7 @@ export function carryLocalState(db: Database, from: Database): void {
     db.pragma('foreign_keys = ON')
   }
   keepCalendarBlocks(db, calendar)
+  keepLayout(db, readLayoutIfAny(from), true)
 }
 
 /** Give the index `name` in `dir` the index's own name, the old one gone; it must be closed. */

@@ -21,8 +21,8 @@ import { OrgWriter } from '../org-sync/org-writer.js'
 import { HeldGraph } from '../../../src/lib/held-graph.js'
 import { addPropertyValue, addTag, addTagProperty, createBlock, createPropertyDefinition, getBlockProperties, getOrCreateDate, removePropertyValue, removeTag, updateBlock, updatePropertyDefinition } from './blocks.js'
 import type { Ctx } from './context.js'
-import { clearGraphPositions, dayLabel, projectGraph, writeGraphPositions, tagNodeId } from './graph.js'
-import { buildGraph, getGraphMembership, graphNames, graphSlots, openGraph, saveGraphPlaces, settleGraph, takeGraphDelta } from './graph-kept.js'
+import { dayLabel, projectGraph, writeGraphPositions, tagNodeId } from './graph.js'
+import { buildGraph, clearGraphPositions, getGraphMembership, graphNames, graphOwed, graphSlots, openGraph, saveGraphPlaces, settleGraph, takeGraphDelta } from './graph-kept.js'
 import { createPlacement } from './placements.js'
 import { deleteForGood } from './trash-view.js'
 import { TrashHeldWatch } from './trash-held.js'
@@ -80,11 +80,14 @@ function kept(db: Database): Shape {
   return { nodes, edges }
 }
 
-/** The rows by slot: each node's record (kind, tag, place) and each edge's. */
+/** The rows by slot: each node's record (kind, tag, its own place over its layout's) and each edge's. */
 function rows(db: Database): { nodes: Map<number, string>; edges: Map<number, string> } {
   const nodes = new Map<number, string>()
   for (const [slot, kind, tag, x, y] of db
-    .prepare('SELECT n.slot, n.kind, n.tag, p.x, p.y FROM graph_nodes n LEFT JOIN graph_node_positions p ON p.node_id = n.id')
+    .prepare(
+      `SELECT n.slot, n.kind, n.tag, COALESCE(p.x, l.x), COALESCE(p.y, l.y) FROM graph_nodes n
+         LEFT JOIN graph_node_positions p ON p.node_id = n.id LEFT JOIN graph_layout l ON l.slot = n.slot`,
+    )
     .raw()
     .all() as Array<[number, number, number, number | null, number | null]>) {
     nodes.set(slot, `${kind} ${tag} ${x ?? 'NaN'} ${y ?? 'NaN'}`)
@@ -115,6 +118,29 @@ function held(graph: HeldGraph): { nodes: Map<number, string>; edges: Map<number
 }
 
 const sorted = <T>(m: Map<T, string>) => [...m].map(([k, v]) => `${String(k)}: ${v}`).sort()
+
+/** Every place the index keeps, by node id: a drawn node's own over its layout's, and the own places of nodes not drawn. */
+function placesById(db: Database): string[] {
+  return (
+    db
+      .prepare(
+        `SELECT n.id, COALESCE(p.x, l.x), COALESCE(p.y, l.y) FROM graph_nodes n
+           LEFT JOIN graph_node_positions p ON p.node_id = n.id LEFT JOIN graph_layout l ON l.slot = n.slot
+          WHERE p.node_id IS NOT NULL OR l.slot IS NOT NULL
+         UNION ALL
+         SELECT p.node_id, p.x, p.y FROM graph_node_positions p WHERE p.node_id NOT IN (SELECT id FROM graph_nodes)`,
+      )
+      .raw()
+      .all() as Array<[string, number, number]>
+  )
+    .map(([id, x, y]) => `${id} ${x} ${y}`)
+    .sort()
+}
+
+/** A run of the whole graph's places, as a window saves them (EA14d, part 5): each node slot listed, at `x`, `y`. */
+function saveLayout(ctx: Ctx, slots: readonly number[], at: (slot: number) => [number, number]) {
+  return saveGraphPlaces(ctx, { seq: 0, slots: [...slots], x: slots.map(s => at(s)[0]), y: slots.map(s => at(s)[1]), whole: true }, 0)
+}
 const shapeOf = (s: Shape) => ({ nodes: sorted(s.nodes), edges: [...s.edges].sort() })
 
 function session() {
@@ -133,7 +159,9 @@ function session() {
   const window = new HeldGraph(openGraph(ctx, seq))
   const reopened = { n: 0 }
   /** Whether an edge reached a day (a link, a Date value), a value lived only in its field, an option drew, and a value's link drew from its row. */
-  const reached = { day: false, folded: false, option: false, drawnAsRow: false }
+  const reached = { day: false, folded: false, option: false, drawnAsRow: false, laidOut: false, leftLaidOut: false }
+  // The nodes with a layout place at the last check: one let go keeps it as its own.
+  let laid = new Map<string, string>()
   // What a session does after a call: its change set drained, the graph's
   // part taken with it, the window applying it.
   const check = (label: string) => {
@@ -151,6 +179,24 @@ function session() {
       reached.day = true
     }
     if (db.prepare('SELECT EXISTS (SELECT 1 FROM graph_folded)').pluck().get() === 1) reached.folded = true
+    // A node let go with a layout place keeps it as its own, unless its block went for good or it folded.
+    const now = new Map(
+      (
+        db
+          .prepare('SELECT n.id, l.x, l.y FROM graph_layout l JOIN graph_nodes n ON n.slot = l.slot WHERE n.id NOT IN (SELECT node_id FROM graph_node_positions)')
+          .raw()
+          .all() as Array<[string, number, number]>
+      ).map(([id, x, y]) => [id, `${x} ${y}`]),
+    )
+    if (db.prepare('SELECT EXISTS (SELECT 1 FROM graph_layout)').pluck().get() === 1) reached.laidOut = true
+    for (const [id, place] of laid) {
+      if (now.has(id) || db.prepare('SELECT 1 FROM graph_nodes WHERE id = ?').pluck().get(id) !== undefined) continue
+      const own = db.prepare('SELECT x, y FROM graph_node_positions WHERE node_id = ?').raw().get(id) as [number, number] | undefined
+      if (own === undefined) continue
+      reached.leftLaidOut = true
+      expect(`${own[0]} ${own[1]}`, `${label}: ${id} let go keeps its layout place`).toBe(place)
+    }
+    laid = now
     if (db.prepare(`SELECT EXISTS (SELECT 1 FROM graph_nodes WHERE kind = ${GRAPH_NODE_OPTION})`).pluck().get() === 1) reached.option = true
     // A link from a value's own text, drawn from the row holding it.
     if (
@@ -267,6 +313,13 @@ describe('the kept graph', () => {
       () => {
         if (random() < 0.1) clearGraphPositions(ctx)
       },
+      // A run of the whole graph's places (EA14d, part 5): every node, or
+      // some, as a run that held the rest; a drag's own places dropped.
+      () => {
+        const slots = db.prepare('SELECT slot FROM graph_nodes ORDER BY slot').pluck().all() as number[]
+        const some = random() < 0.5 ? slots : slots.filter(() => random() < 0.5)
+        saveLayout(ctx, some, s => [at.n * 3 + s, s - at.n])
+      },
       // A block gone for good.
       () => {
         const ids = trashed()
@@ -328,7 +381,11 @@ describe('the kept graph', () => {
       check(`step ${at.n} (op ${op})`)
     }
     expect(reopened.n).toBe(0)
-    expect(reached).toEqual({ day: true, folded: true, option: true, drawnAsRow: true })
+    expect(reached).toEqual({ day: true, folded: true, option: true, drawnAsRow: true, laidOut: true, leftLaidOut: true })
+    // The graph built again, as a load builds it, keeps every place by id.
+    const places = placesById(db)
+    buildGraph(db)
+    expect(placesById(db)).toEqual(places)
   })
 
   // A drag's save and the layout's at its end, before any settle: each an
@@ -397,6 +454,23 @@ describe('the kept graph', () => {
     expect(saveGraphPlaces(ctx, { seq: 2, slots: [slotOf(WRITE)], x: [5], y: [6] }, 0)).toBe(0)
     expect(saveGraphPlaces(ctx, { seq: 3, slots: [slotOf(WRITE)], x: [7], y: [8] }, 0)).toBe(1)
     expect(placeOf(WRITE)).toEqual({ x: 7, y: 8 })
+  })
+
+  // Found by the Graph's e2e specs: a run's places log nothing, and the
+  // session sent no change set for them, so a window kept none.
+  it('owes the windows a change set after a run’s places, which log nothing (EA14d, part 5)', () => {
+    const ctx: Ctx = { db, requestOrgSync: () => {} }
+    settleGraph(db)
+    takeGraphDelta(db)
+    expect(graphOwed(db)).toBe(false)
+    const slots = db.prepare('SELECT slot FROM graph_nodes ORDER BY slot').pluck().all() as number[]
+    expect(saveLayout(ctx, slots, s => [s, -s])).toBe(slots.length)
+    expect(graphOwed(db)).toBe(true)
+    const delta = takeGraphDelta(db)!
+    expect(delta.chunks?.length).toBeGreaterThan(0)
+    expect(graphOwed(db)).toBe(false)
+    const window = held(new HeldGraph(openGraph(ctx, 0)))
+    for (const slot of slots) expect(window.nodes.get(slot)).toMatch(new RegExp(` ${slot} ${-slot}$`))
   })
 
   it('builds the same graph again from the same index', () => {

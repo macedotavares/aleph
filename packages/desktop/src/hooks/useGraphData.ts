@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { GraphDelta } from '@aleph/shared'
-import { GRAPH_NODE_WORDS } from '@aleph/shared'
+import { GRAPH_CHUNK, GRAPH_NODE_WORDS } from '@aleph/shared'
 import { GRAPH_SETTLED_MS, localDataService, onGraphDelta } from '../services/local-data-service.js'
 import { useTopicVersion } from '../contexts/DataVersion.js'
 import { GraphNames } from '../lib/graph-names.js'
@@ -157,6 +157,18 @@ class GraphCopy {
       const was = slot < held.nodeSlots ? held.nodes[at]! : 0
       if (was !== delta.nodes[i + 1] || (slot < held.nodeSlots ? held.nodes[at + 1] : -1) !== delta.nodes[i + 2]) shape = true
       if (was !== delta.nodes[i + 1]) renamed.push(slot)
+    }
+    // A chunk sent whole, for a run's places, holds its slots' records too.
+    for (const [chunk, data] of delta.chunks ?? []) {
+      const words = new Int32Array(data.slice().buffer)
+      for (let k = 0; k < words.length / GRAPH_NODE_WORDS; k++) {
+        const slot = chunk * GRAPH_CHUNK + k
+        const at = slot * GRAPH_NODE_WORDS
+        const was = slot < held.nodeSlots ? held.nodes[at]! : 0
+        const kind = words[k * GRAPH_NODE_WORDS]!
+        if (was !== kind || (kind !== 0 && held.nodes[at + 1] !== words[k * GRAPH_NODE_WORDS + 1])) shape = true
+        if (was !== kind) renamed.push(slot)
+      }
     }
     if (!held.apply(seq, delta)) {
       this.open()

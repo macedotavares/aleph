@@ -28,6 +28,15 @@
 // each such value with its holders, as the last settle read them, so a
 // settle that finds one changed reads again the rows it was drawn as and
 // the rows it is drawn as now.
+//
+// A node's place (EA14d, part 5) is its own, `graph_node_positions`, where it
+// has one: a drag's, and the nodes a drag's settle moved, which the shared
+// document keeps. Else it is its layout's, `graph_layout`, by slot: a run of
+// the whole graph's places, which the document never holds. A run's save
+// patches the node chunks from the places it sends and drops the own places
+// of the nodes it placed; a change set carries those chunks whole. A node let
+// go keeps its layout place as its own, for when it comes back, as a node's
+// own place always is kept; the graph built again carries the layout by id.
 
 import type { Database } from 'better-sqlite3'
 import type { GraphDelta, GraphMembership, GraphNames, GraphOpen, GraphPlaces, GraphSlots } from '@aleph/shared'
@@ -46,6 +55,7 @@ import {
   GRAPH_NODE_WORDS,
   OPTIONS_KIND,
   TAGS_BLOCK_ID,
+  placeGroup,
 } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import { dayIso } from './calendar-blocks.js'
@@ -81,6 +91,8 @@ interface Outgoing {
   whole: boolean
   /** Node slots given to a node, or let go: another node's, for a window that hasn't heard. */
   born: Set<number>
+  /** Node chunks a run's places were written into, sent whole. */
+  chunks: Set<number>
 }
 
 const outgoing = new WeakMap<Database, Outgoing>()
@@ -88,7 +100,7 @@ const outgoing = new WeakMap<Database, Outgoing>()
 function outgoingOf(db: Database): Outgoing {
   let out = outgoing.get(db)
   if (out === undefined) {
-    out = { nodes: new Set(), edges: new Set(), labels: new Set(), tags: new Map(), whole: false, born: new Set() }
+    out = { nodes: new Set(), edges: new Set(), labels: new Set(), tags: new Map(), whole: false, born: new Set(), chunks: new Set() }
     outgoing.set(db, out)
   }
   return out
@@ -132,6 +144,9 @@ export function restGraphTriggers(db: Database): () => void {
 
 /** Whether writes are logged that the graph hasn't settled: a change set is owed to the windows. */
 export function graphOwed(db: Database): boolean {
+  // A run's places go out without the log: written by slot (EA14d, part 5).
+  const out = outgoing.get(db)
+  if (out !== undefined && (out.chunks.size > 0 || out.nodes.size > 0 || out.edges.size > 0)) return true
   return statement(db, 'SELECT EXISTS (SELECT 1 FROM graph_pending)', { pluck: true }).get() === 1
 }
 
@@ -176,10 +191,25 @@ export function settleGraph(db: Database): void {
  * the first settle of an index made before the graph was kept.
  */
 export function buildGraph(db: Database): void {
-  for (const table of ['graph_nodes', 'graph_edges', 'graph_free', 'graph_chunks', 'graph_tags', 'graph_dates', 'graph_days', 'graph_folded', 'graph_pending']) {
+  // The layout's places by id, for the slots the graph is made with.
+  const layout = new Map<string, [number, number]>()
+  for (const [id, x, y] of db.prepare('SELECT n.id, l.x, l.y FROM graph_layout l JOIN graph_nodes n ON n.slot = l.slot').raw().all() as Array<
+    [string, number, number]
+  >) {
+    layout.set(id, [x, y])
+  }
+  for (const table of ['graph_nodes', 'graph_edges', 'graph_free', 'graph_chunks', 'graph_layout', 'graph_tags', 'graph_dates', 'graph_days', 'graph_folded', 'graph_pending']) {
     db.prepare(`DELETE FROM ${table}`).run()
   }
   const graph = projectGraph(db)
+  // A node the graph draws no more keeps its layout place as its own, for
+  // when it comes back, as a node let go does (`Keep.finish`); the prune
+  // below takes those whose block or tag is gone.
+  const drawn = new Set<string>(graph.blockNodeIds)
+  for (const tag of graph.tagSet) drawn.add(tagNodeId(tag))
+  const keepOwn = db.prepare('INSERT OR IGNORE INTO graph_node_positions (node_id, x, y, updated_at) VALUES (?, ?, ?, ?)')
+  const now = Date.now()
+  for (const [id, [x, y]] of layout) if (!drawn.has(id)) keepOwn.run(id, x, y, now)
   // The saved places of nodes that are gone: a block no longer in the
   // index, or a tag that no block carries and no tag block names. A live
   // block merely off the graph keeps its place for when it comes back; a
@@ -247,12 +277,18 @@ export function buildGraph(db: Database): void {
 
   const addTag = db.prepare('INSERT INTO graph_tags (idx, tag) VALUES (?, ?)')
   for (const [tag, index] of tags) addTag.run(index, tag)
-  const addNode = db.prepare('INSERT INTO graph_nodes (slot, id, kind, tag) VALUES (?, ?, ?, ?)')
-  nodes.forEach(([id, kind, tag], slot) => addNode.run(slot, id, kind, tag))
+  const addNode = db.prepare('INSERT INTO graph_nodes (slot, id, kind, tag, grp) VALUES (?, ?, ?, ?, ?)')
+  nodes.forEach(([id, kind, tag], slot) => addNode.run(slot, id, kind, tag, placeGroup(id)))
   const addEdge = db.prepare('INSERT INTO graph_edges (slot, source, target, kind) VALUES (?, ?, ?, ?)')
   edges.forEach(([source, target, kind], slot) => addEdge.run(slot, source, target, kind))
+  const addLayout = db.prepare('INSERT INTO graph_layout (slot, x, y) VALUES (?, ?, ?)')
+  nodes.forEach(([id], slot) => {
+    const place = layout.get(id)
+    if (place !== undefined) addLayout.run(slot, place[0], place[1])
+  })
 
-  const places = new Map<string, [number, number]>()
+  // A node's own place over its layout's.
+  const places = new Map(layout)
   for (const [id, x, y] of db.prepare('SELECT node_id, x, y FROM graph_node_positions').raw().all() as Array<[string, number, number]>) {
     places.set(id, [x, y])
   }
@@ -289,6 +325,7 @@ export function buildGraph(db: Database): void {
   out.labels.clear()
   out.tags.clear()
   out.born.clear()
+  out.chunks.clear()
   out.whole = true
 }
 
@@ -568,7 +605,7 @@ class Keep {
     if (held !== undefined) return held
     const slot = this.freeSlot(NODES, 'graph_nodes')
     const [kind, tag] = this.recordOf(id)
-    statement(this.db, 'INSERT INTO graph_nodes (slot, id, kind, tag) VALUES (?, ?, ?, ?)').run(slot, id, kind, tag)
+    statement(this.db, 'INSERT INTO graph_nodes (slot, id, kind, tag, grp) VALUES (?, ?, ?, ?, ?)').run(slot, id, kind, tag, placeGroup(id))
     this.touched.add(slot)
     this.nodesWritten.add(slot)
     this.out.labels.add(slot)
@@ -686,6 +723,16 @@ class Keep {
       if (ended === 1) continue
       const id = statement(this.db, 'SELECT id FROM graph_nodes WHERE slot = ?', { pluck: true }).get(slot) as string | undefined
       if (id === undefined) continue
+      // Its layout place becomes its own, kept for when it comes back, as
+      // the graph built again keeps it; a block gone, a tag no more, or a
+      // value that lives only in its field keeps none.
+      const laid = statement(this.db, 'SELECT x, y FROM graph_layout WHERE slot = ?', { raw: true }).get(slot) as [number, number] | undefined
+      if (laid !== undefined) {
+        statement(this.db, 'DELETE FROM graph_layout WHERE slot = ?').run(slot)
+        if (this.named(id) && !this.folded(id)) {
+          statement(this.db, 'INSERT OR IGNORE INTO graph_node_positions (node_id, x, y, updated_at) VALUES (?, ?, ?, ?)').run(id, laid[0], laid[1], Date.now())
+        }
+      }
       statement(this.db, 'DELETE FROM graph_nodes WHERE slot = ?').run(slot)
       statement(this.db, 'INSERT INTO graph_free (part, slot) VALUES (?, ?)').run(NODES, slot)
       this.nodesWritten.add(slot)
@@ -714,11 +761,13 @@ class Keep {
   }
 }
 
-/** A node slot's record as it stands: kind, tag, x, y; an empty slot's kind is 0. */
+/** A node slot's record as it stands: kind, tag, x, y (its own place over its layout's); an empty slot's kind is 0. */
 function nodeRecord(db: Database, slot: number): [number, number, number, number] {
   const row = statement(
     db,
-    'SELECT n.kind, n.tag, p.x, p.y FROM graph_nodes n LEFT JOIN graph_node_positions p ON p.node_id = n.id WHERE n.slot = ?',
+    `SELECT n.kind, n.tag, COALESCE(p.x, l.x), COALESCE(p.y, l.y) FROM graph_nodes n
+       LEFT JOIN graph_node_positions p ON p.node_id = n.id LEFT JOIN graph_layout l ON l.slot = n.slot
+      WHERE n.slot = ?`,
     { raw: true },
   ).get(slot) as [number, number, number | null, number | null] | undefined
   if (row === undefined) return [0, -1, NaN, NaN]
@@ -787,12 +836,23 @@ export function takeGraphDelta(db: Database, carriedBy?: number): GraphDelta | n
     for (const slot of out.born) c.at.set(slot, carriedBy)
   }
   if (out.whole) return { nodes: [], edges: [], labels: [], tags: [], whole: true }
-  if (out.nodes.size === 0 && out.edges.size === 0 && out.labels.size === 0 && out.tags.size === 0) return null
+  if (out.nodes.size === 0 && out.edges.size === 0 && out.labels.size === 0 && out.tags.size === 0 && out.chunks.size === 0) return null
   const nodes: number[] = []
-  for (const slot of out.nodes) nodes.push(slot, ...nodeRecord(db, slot))
+  for (const slot of out.nodes) {
+    // A slot in a chunk sent whole goes with it.
+    if (!out.chunks.has(Math.floor(slot / GRAPH_CHUNK))) nodes.push(slot, ...nodeRecord(db, slot))
+  }
   const edges: number[] = []
   for (const slot of out.edges) edges.push(slot, ...edgeRecord(db, slot))
-  return { nodes, edges, labels: [...out.labels], tags: [...out.tags] }
+  const delta: GraphDelta = { nodes, edges, labels: [...out.labels], tags: [...out.tags] }
+  if (out.chunks.size > 0) {
+    const read = statement(db, 'SELECT data FROM graph_chunks WHERE part = ? AND chunk = ?', { pluck: true })
+    delta.chunks = [...out.chunks].sort((a, b) => a - b).flatMap(chunk => {
+      const data = read.get(NODES, chunk) as Buffer | undefined
+      return data === undefined ? [] : [[chunk, new Uint8Array(data)] as [number, Uint8Array]]
+    })
+  }
+  return delta
 }
 
 /** The kept graph whole, as a window opens it: its chunks, read as they are stored. */
@@ -855,7 +915,8 @@ export function graphSlots(ctx: Ctx, ids: readonly string[]): GraphSlots {
  * keeps none: one another node took or let go after the change set it
  * names (`places.seq`), or not yet sent, or a copy older than the graph
  * built again or than the windows' last read of everything (`floor`).
- * Returns how many were saved.
+ * A run of the whole graph's places are its layout (`saveLayout`); a drag's
+ * are each node's own. Returns how many were saved.
  */
 export function saveGraphPlaces(ctx: Ctx, places: GraphPlaces, floor: number): number {
   const db = ctx.db
@@ -863,16 +924,142 @@ export function saveGraphPlaces(ctx: Ctx, places: GraphPlaces, floor: number): n
   const c = carriedOf(db)
   if (places.seq < floor || places.seq < c.whole) return 0
   const pending = outgoing.get(db)
+  const heard = (slot: number) => pending?.whole !== true && pending?.born.has(slot) !== true && (c.at.get(slot) ?? 0) <= places.seq
+  if (places.whole === true) return saveLayout(ctx, places, heard)
   const idOf = statement(db, 'SELECT id FROM graph_nodes WHERE slot = ?', { pluck: true })
   const rows: Array<[id: string, x: number, y: number]> = []
   places.slots.forEach((slot, i) => {
-    if (pending?.whole === true || pending?.born.has(slot) === true) return
-    if ((c.at.get(slot) ?? 0) > places.seq) return
+    if (!heard(slot)) return
     const id = idOf.get(slot) as string | undefined
     if (id !== undefined) rows.push([id, places.x[i]!, places.y[i]!])
   })
   writeGraphPositions(ctx, rows)
   return rows.length
+}
+
+/**
+ * A run of the whole graph's places (EA14d, part 5): each its node's layout
+ * place, by slot, written into its chunk from the places sent, no node
+ * read, and the chunks sent whole with the change set. The own places of the
+ * nodes it placed go: the run placed them since. In whole units, as own
+ * places are. At a million nodes, a run's places in pieces of 20,000 take a
+ * few ms each, where a node at a time took 41 s (the plan's part 5 measure).
+ */
+function saveLayout(ctx: Ctx, places: GraphPlaces, heard: (slot: number) => boolean): number {
+  const db = ctx.db
+  const out = outgoingOf(db)
+  const byChunk = new Map<number, number[]>()
+  places.slots.forEach((slot, i) => {
+    if (!heard(slot)) return
+    const chunk = Math.floor(slot / GRAPH_CHUNK)
+    const held = byChunk.get(chunk)
+    if (held === undefined) byChunk.set(chunk, [i])
+    else held.push(i)
+  })
+  if (byChunk.size === 0) return 0
+  // The nodes with an own place, by slot: few, a drag's.
+  const own = new Map<number, string>()
+  for (const [slot, id] of statement(db, 'SELECT n.slot, p.node_id FROM graph_node_positions p JOIN graph_nodes n ON n.id = p.node_id', {
+    raw: true,
+  }).all() as Array<[number, string]>) {
+    own.set(slot, id)
+  }
+  const put = statement(db, 'INSERT INTO graph_layout (slot, x, y) VALUES (?, ?, ?) ON CONFLICT(slot) DO UPDATE SET x = excluded.x, y = excluded.y')
+  const unplace = statement(db, 'DELETE FROM graph_node_positions WHERE node_id = ?')
+  const read = statement(db, 'SELECT data FROM graph_chunks WHERE part = ? AND chunk = ?', { pluck: true })
+  const write = statement(db, 'INSERT OR REPLACE INTO graph_chunks (part, chunk, data) VALUES (?, ?, ?)')
+  let saved = 0
+  db.transaction(() => {
+    for (const [chunk, at] of byChunk) {
+      const stored = read.get(NODES, chunk) as Buffer | undefined
+      if (stored === undefined) continue
+      const bytes = new Uint8Array(stored)
+      const ints = new Int32Array(bytes.buffer)
+      const floats = new Float32Array(bytes.buffer)
+      for (const i of at) {
+        const slot = places.slots[i]!
+        const w = (slot - chunk * GRAPH_CHUNK) * GRAPH_NODE_WORDS
+        // No node holds it.
+        if (ints[w] === 0) continue
+        const x = Math.round(places.x[i]!)
+        const y = Math.round(places.y[i]!)
+        if (!Number.isFinite(x) || !Number.isFinite(y)) continue
+        put.run(slot, x, y)
+        floats[w + 2] = x
+        floats[w + 3] = y
+        const id = own.get(slot)
+        if (id !== undefined) unplace.run(id)
+        saved++
+      }
+      write.run(NODES, chunk, bytes)
+      out.chunks.add(chunk)
+    }
+  })()
+  // The windows' copies hear the places (EA14b).
+  ctx.requestOrgSync()
+  return saved
+}
+
+/** The layout's places by node id: what a rebuild of the index carries (`keepLayout`). */
+export function layoutById(db: Database): Array<[id: string, x: number, y: number]> {
+  return statement(db, 'SELECT n.id, l.x, l.y FROM graph_layout l JOIN graph_nodes n ON n.slot = l.slot', { raw: true }).all() as Array<
+    [string, number, number]
+  >
+}
+
+/**
+ * Layout places by node id, each on the slot its node holds here, and its
+ * chunk written: a rebuild of the index carries the old one's (EA14d, part
+ * 5), as it carries own places. A node with no slot here takes none.
+ * `replace`: the layout held before goes.
+ */
+export function keepLayout(db: Database, places: ReadonlyArray<readonly [id: string, x: number, y: number]>, replace = false): void {
+  if (places.length === 0 && !replace) return
+  settleGraph(db)
+  const slotOf = statement(db, 'SELECT slot FROM graph_nodes WHERE id = ?', { pluck: true })
+  const put = statement(db, 'INSERT INTO graph_layout (slot, x, y) VALUES (?, ?, ?) ON CONFLICT(slot) DO UPDATE SET x = excluded.x, y = excluded.y')
+  const slots = new Set<number>()
+  db.transaction(() => {
+    // Replacing: the layout held before goes first.
+    if (replace) {
+      for (const slot of statement(db, 'SELECT slot FROM graph_layout', { pluck: true }).all() as number[]) slots.add(slot)
+      statement(db, 'DELETE FROM graph_layout').run()
+    }
+    for (const [id, x, y] of places) {
+      const slot = slotOf.get(id) as number | undefined
+      if (slot === undefined) continue
+      put.run(slot, x, y)
+      slots.add(slot)
+    }
+    writeChunks(db, NODES, slots)
+  })()
+  const out = outgoingOf(db)
+  for (const slot of slots) out.nodes.add(slot)
+}
+
+/** Reset layout: every place goes, the nodes' own and the layout's, and every node chunk is sent whole. */
+export function clearGraphPositions(ctx: Ctx): void {
+  const db = ctx.db
+  settleGraph(db)
+  const out = outgoingOf(db)
+  db.transaction(() => {
+    db.prepare('DELETE FROM graph_node_positions').run()
+    db.prepare('DELETE FROM graph_layout').run()
+    const write = db.prepare('INSERT OR REPLACE INTO graph_chunks (part, chunk, data) VALUES (?, ?, ?)')
+    for (const [chunk, stored] of db.prepare('SELECT chunk, data FROM graph_chunks WHERE part = ?').raw().all(NODES) as Array<[number, Buffer]>) {
+      const bytes = new Uint8Array(stored)
+      const ints = new Int32Array(bytes.buffer)
+      const floats = new Float32Array(bytes.buffer)
+      for (let w = 0; w < floats.length; w += GRAPH_NODE_WORDS) {
+        if (ints[w] === 0) continue
+        floats[w + 2] = NaN
+        floats[w + 3] = NaN
+      }
+      write.run(NODES, chunk, bytes)
+      out.chunks.add(chunk)
+    }
+  })()
+  ctx.requestOrgSync()
 }
 
 /**

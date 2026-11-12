@@ -24,8 +24,9 @@ import { listOrgFiles, readOrgTexts } from '../workspace-folder.js'
 // Version 8's digest moved with migration v24 (EA14b): a load builds the kept
 // graph, and an index version 8 loaded before builds the same at its first
 // settle, so it stands. It moved again with v25 (docs/plans/graph-values.md),
-// which builds every kept graph again at its first settle, for the same reason.
-const RECORDED = { version: 8, digest: '30d12bc4e3f6313a' }
+// which builds every kept graph again at its first settle, for the same reason,
+// and with v26 (EA14d, part 5: each node's group of places), which does too.
+const RECORDED = { version: 8, digest: 'd321de007fb88d3f' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 
@@ -43,7 +44,8 @@ function wallClock(ms: number): string {
  * Every table's rows, each as JSON: the ids a load mints (a placement's, a
  * value's, a block's for a heading with none) as one word, the load's clock
  * as another, a time the row's id holds as a third (EA12c), and every other
- * time as the wall clock the file wrote.
+ * time as the wall clock the file wrote; a graph node's group, which its id
+ * decides, with a minted id.
  */
 function tables(db: Database, known: ReadonlySet<string>, from: number, to: number): Record<string, string[]> {
   const virtual = new Set(
@@ -58,9 +60,13 @@ function tables(db: Database, known: ReadonlySet<string>, from: number, to: numb
     out[name] = rows
       .map(row => {
         const idTime = typeof row['id'] === 'string' ? createdOfId(row['id']) : null
+        const minted = typeof row['id'] === 'string' && UUID.test(row['id']) && !known.has(row['id'].match(UUID)![0])
+        UUID.lastIndex = 0
         return JSON.stringify(
           Object.fromEntries(
             Object.entries(row).map(([k, v]) => {
+              // A graph node's group of places is its id's (EA14d, part 5).
+              if (k === 'grp' && minted) return [k, '<its id>']
               if (typeof v === 'string') return [k, v.replace(UUID, id => (known.has(id) ? id : '<minted>'))]
               if (typeof v === 'number' && v === idTime) return [k, '<its id>']
               if (typeof v === 'number' && v >= 1e12) return [k, v >= from && v <= to ? '<now>' : wallClock(v)]

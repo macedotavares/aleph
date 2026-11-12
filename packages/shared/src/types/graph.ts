@@ -72,6 +72,12 @@ export interface GraphDelta {
   tags: Array<[index: number, tag: string]>
   /** The graph was built again: the window opens it whole. */
   whole?: true
+  /**
+   * Node chunks as they're stored, each whole, as an open reads them: a run
+   * of the whole graph's places saved (EA14d, part 5). A window copies each
+   * in after `nodes`.
+   */
+  chunks?: Array<[chunk: number, data: Uint8Array]>
 }
 
 /** The nodes "Find a node" found (EA14c): by slot, ascending, with their ids. */
@@ -99,6 +105,12 @@ export interface GraphPlaces {
   slots: number[]
   x: number[]
   y: number[]
+  /**
+   * A run of the whole graph's places (EA14d, part 5): kept as its layout,
+   * by slot, and never in the shared document. Absent, a drag's: each a
+   * node's own place, which the document keeps.
+   */
+  whole?: true
 }
 
 /** The slots of the nodes asked by id: null for an id the graph draws no node for. */

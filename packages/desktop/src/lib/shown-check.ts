@@ -74,7 +74,14 @@ async function differences(only?: ReadonlySet<string>): Promise<Array<{ label: s
   return out
 }
 
-const clip = (text: string) => (text.length > 1500 ? `${text.slice(0, 1500)}…` : text)
+/** The two texts around where they first differ, each cut to a readable length. */
+function apart(shown: string, fresh: string): [string, string] {
+  let at = 0
+  while (at < shown.length && at < fresh.length && shown[at] === fresh[at]) at++
+  const from = Math.max(0, at - 300)
+  const cut = (text: string) => `${from > 0 ? '…' : ''}${text.slice(from, at + 900)}${text.length > at + 900 ? '…' : ''}`
+  return [cut(shown), cut(fresh)]
+}
 
 async function check(): Promise<void> {
   // A version in History reads from the version; a call still out may be a
@@ -105,7 +112,8 @@ async function check(): Promise<void> {
   }
   seqs = seqs.filter((s) => !landed.includes(s))
   for (const d of held) {
-    const text = `${d.label}, after change sets ${landed.join(', ') || '(none)'}:\n  shown ${clip(d.shown)}\n  fresh ${clip(d.fresh)}`
+    const [shown, fresh] = apart(d.shown, d.fresh)
+    const text = `${d.label}, after change sets ${landed.join(', ') || '(none)'}:\n  shown ${shown}\n  fresh ${fresh}`
     console.warn(`[changes] the window shows what a fresh read does not: ${text}`)
     reportChangeMiss(text)
   }

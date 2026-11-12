@@ -283,7 +283,7 @@ export const HANDLERS: Record<string, Handler> = {
   find_graph_nodes: (c, x) => graphFind.findGraphNodes(c, a(x, 'query')),
   get_graph_membership: (c, x) => graphKept.getGraphMembership(c, a(x, 'ids')),
   save_graph_places: (c, x) => graphKept.saveGraphPlaces(c, a<GraphPlaces>(x, 'places'), everythingSeq()),
-  clear_graph_positions: c => graph.clearGraphPositions(c),
+  clear_graph_positions: c => graphKept.clearGraphPositions(c),
 
   // --- attachments (A2, docs/plans/attachments.md) ---------------------------
   get_asset_width: (c, x) => assetWidths.getAssetWidth(c, a(x, 'blockId'), a(x, 'path')),

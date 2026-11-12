@@ -467,7 +467,3 @@ export function writeGraphPositions(ctx: Ctx, rows: ReadonlyArray<readonly [id: 
   ctx.requestOrgSync()
 }
 
-export function clearGraphPositions(ctx: Ctx): void {
-  ctx.db.prepare('DELETE FROM graph_node_positions').run()
-  ctx.requestOrgSync()
-}

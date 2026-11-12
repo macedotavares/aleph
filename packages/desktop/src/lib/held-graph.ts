@@ -53,6 +53,19 @@ export class HeldGraph {
       this.places[at + 2] = delta.nodes[i + 3]!
       this.places[at + 3] = delta.nodes[i + 4]!
     }
+    // A run of the whole graph's places: node chunks as stored (EA14d, part 5).
+    for (const [chunk, data] of delta.chunks ?? []) {
+      const first = chunk * GRAPH_CHUNK
+      const count = data.byteLength / 4 / GRAPH_NODE_WORDS
+      this.roomFor(first + count - 1)
+      new Uint8Array(this.nodes.buffer).set(data, first * GRAPH_NODE_WORDS * 4)
+      for (let slot = first + count - 1; slot >= first && slot >= this.nodeSlots; slot--) {
+        if (this.nodes[slot * GRAPH_NODE_WORDS] !== 0) {
+          this.nodeSlots = slot + 1
+          break
+        }
+      }
+    }
     for (let i = 0; i < delta.edges.length; i += 4) {
       const slot = delta.edges[i]!
       this.holdEdge(slot)
@@ -64,6 +77,10 @@ export class HeldGraph {
   /** Room for a node slot, the arrays doubled when it lies past them. */
   private holdNode(slot: number): void {
     if (slot >= this.nodeSlots) this.nodeSlots = slot + 1
+    this.roomFor(slot)
+  }
+
+  private roomFor(slot: number): void {
     if ((slot + 1) * GRAPH_NODE_WORDS <= this.nodes.length) return
     const bytes = new Uint8Array(Math.max(this.nodes.length * 2, (slot + 1) * GRAPH_NODE_WORDS, GRAPH_CHUNK * GRAPH_NODE_WORDS) * 4)
     bytes.set(new Uint8Array(this.nodes.buffer))

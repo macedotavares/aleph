@@ -44,6 +44,14 @@ export function bucketOf(id: string, n: number = DOCUMENT_BUCKETS): number {
   return (h >>> 0) % n
 }
 
+/** The groups of buckets the Graph's places are written in, a file each (EA14d, part 5). */
+export const PLACE_GROUPS = 64
+
+/** A graph node's group of places: the group of `PLACE_GROUPS` its bucket falls in. */
+export function placeGroup(id: string): number {
+  return Math.floor((bucketOf(id) * PLACE_GROUPS) / DOCUMENT_BUCKETS)
+}
+
 /**
  * An entry of a child list: the block placed, a mark for a reference, and
  * for an entry a move made, the parent it came from, with when (epoch ms)

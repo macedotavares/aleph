@@ -996,7 +996,9 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
 
     // Places saved by slot (EA14d, part 3), as of the change set the shape
     // holds: the main process keeps none for a slot another node took since.
-    function savePlaces(nodes: readonly number[]) {
+    // A run of the whole graph's are its layout, which the shared document
+    // never holds; a drag's are each node's own (part 5).
+    function savePlaces(nodes: readonly number[], whole = false) {
       for (let at = 0; at < nodes.length; at += SAVE_BATCH) {
         const batch = nodes.slice(at, at + SAVE_BATCH)
         void localDataService.saveGraphPlaces({
@@ -1004,6 +1006,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
           slots: batch.map(i => shape.slots[i]!),
           x: batch.map(i => scene.x[i]!),
           y: batch.map(i => scene.y[i]!),
+          ...(whole ? { whole: true as const } : {}),
         })
       }
     }
@@ -1949,6 +1952,9 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     // What moves the places: a run of the whole graph's, a neighbourhood's
     // settle, or nothing.
     let moving: 'whole' | 'local' | null = null
+    // The movement under way began with a run of the whole graph's: its end
+    // saves what moved as the layout (part 5), its finish and a drag in it too.
+    let wholeMovement = false
     // The places when the movement began: its end saves what moved off them.
     let restAt: { x: Float64Array; y: Float64Array } | null = null
     // A neighbourhood's settle: what ends it, the nodes it holds by scene
@@ -2033,7 +2039,8 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       } else {
         placeLabelsAway()
       }
-      savePlaces(moved)
+      savePlaces(moved, wholeMovement)
+      wholeMovement = false
       requestFrame()
     }
 
@@ -2042,6 +2049,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     function wholeRun(run: { alpha: number; decay: number }, keep: (i: number) => boolean) {
       stopLocal()
       beginMoving()
+      wholeMovement = true
       // In typed arrays: 20 to 33 ms at a million nodes. Arrays of numbers
       // took 96 to 139 ms (EA14d, part 4b).
       let count = 0
@@ -2111,6 +2119,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     let rerun = false
     function firstInLevels() {
       beginMoving()
+      wholeMovement = true
       moving = 'whole'
       const shown = new Uint8Array(n)
       const waits = new Uint8Array(n)
@@ -2324,8 +2333,10 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
         planPhases([runMs(unplaced.length, FIRST_RUN), finishMs(unplaced.length)], true)
         wholeRun(FIRST_RUN, i => saved[i] !== 0)
       } else if (savedCount < n) {
-        // Only hidden nodes are new: they're saved where they were seeded.
+        // Only hidden nodes are new: they're saved where they were seeded,
+        // as a layout's places, which a whole layout's hidden nodes can be.
         beginMoving()
+        wholeMovement = true
         endMoving()
       }
     }
