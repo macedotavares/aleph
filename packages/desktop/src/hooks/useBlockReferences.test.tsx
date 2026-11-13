@@ -40,6 +40,9 @@ function refs(mentionedInTotal: number): BlockReferences {
     usedByTags: [],
     extendedBy: [],
     clippings: [],
+    clipDocument: null,
+    clippedFrom: [],
+    otherClippings: [],
   } as unknown as BlockReferences
 }
 const NO_UNLINKED: UnlinkedMentions = { entries: [], total: 0 }

@@ -57,6 +57,9 @@ function refs(mentionedIn: ReferenceEntry[], tagged: ReferenceEntry[] = []): Blo
     usedByTags: [],
     extendedBy: [],
     clippings: [],
+    clipDocument: null,
+    clippedFrom: [],
+    otherClippings: [],
   }
 }
 

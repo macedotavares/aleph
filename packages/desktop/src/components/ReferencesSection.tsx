@@ -104,13 +104,17 @@ export function ReferencesSection({ blockId, currentParentId, onHoist, onNavigat
   const hasExtendedBy = references.extendedBy.length > 0
   // The clippings of the PDF this block holds (MD2b), wherever they are.
   const hasClippings = references.clippings.length > 0
+  // A clipping's own page (your answer of 2026-11-13): the rows holding its
+  // PDF, then the other clippings of the PDF.
+  const hasClippedFrom = references.clippedFrom.length > 0
+  const hasOtherClippings = references.otherClippings.length > 0
   // Drive visibility off the loaded entries — see useBlockReferences for
   // why we no longer trust `total` in isolation.
   const showUnlinked = (unlinkedMentions?.entries.length ?? 0) > 0
 
   if (
     !hasMentions && !hasClones && !hasProperties && !hasUsedByTags && !hasExtendedBy &&
-    !hasClippings && !showUnlinked && !hasTagged
+    !hasClippings && !hasClippedFrom && !hasOtherClippings && !showUnlinked && !hasTagged
   ) {
     return null
   }
@@ -190,6 +194,32 @@ export function ReferencesSection({ blockId, currentParentId, onHoist, onNavigat
             />
           )
         })}
+
+        {hasClippedFrom && (
+          <ReferenceSubsection
+            rank={rank}
+            index={997}
+            title="Clipped from"
+            entries={references.clippedFrom}
+            total={references.clippedFrom.length}
+            defaultExpanded
+            onHoist={onHoist}
+            onNavigateAbsolute={onNavigateAbsolute}
+          />
+        )}
+
+        {hasOtherClippings && (
+          <ReferenceSubsection
+            rank={rank}
+            index={998}
+            title="Other clippings"
+            entries={references.otherClippings}
+            total={references.otherClippings.length}
+            defaultExpanded
+            onHoist={onHoist}
+            onNavigateAbsolute={onNavigateAbsolute}
+          />
+        )}
 
         {hasClippings && (
           // Every clipping of the PDF this block holds (MD2b), wherever it

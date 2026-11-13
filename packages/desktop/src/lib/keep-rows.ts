@@ -66,7 +66,9 @@ export function keepUnchangedReferences(prev: BlockReferences, next: BlockRefere
   const usedByTags = keepUnchangedRows(prev.usedByTags, next.usedByTags)
   const extendedBy = keepUnchangedRows(prev.extendedBy, next.extendedBy)
   const clippings = keepUnchangedRows(prev.clippings, next.clippings)
-  const kept: BlockReferences = { ...next, mentionedIn, clonedIn, appearsAsProperty, usedByTags, extendedBy, clippings }
+  const clippedFrom = keepUnchangedRows(prev.clippedFrom, next.clippedFrom)
+  const otherClippings = keepUnchangedRows(prev.otherClippings, next.otherClippings)
+  const kept: BlockReferences = { ...next, mentionedIn, clonedIn, appearsAsProperty, usedByTags, extendedBy, clippings, clippedFrom, otherClippings }
   return textOf(kept) === textOf(prev) ? prev : kept
 }
 

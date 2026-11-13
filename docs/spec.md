@@ -700,8 +700,11 @@ that holds pills or chips puts their canonical syntax on the clipboard
   line of a wrapped passage puts the caret beside it. Every clipping of a PDF is marked on its page whenever the viewer
   opens it, its passage found in the text layer; the clipping opened on
   pulses. A hoisted PDF lists its clippings under References, wherever they
-  are. A link to a clipping ends in a quote mark, and a clipping's own page
-  holds the arrow after the passage in its title (2026-10-18). Settings ›
+  are. A clipping's own page lists under References the rows holding its
+  PDF, as Clipped from, then the other clippings of the same PDF in page
+  order, read by its `:NOTER_DOCUMENT:` (since 2026-11-13). A link to a
+  clipping ends in a quote mark, and a clipping's own page holds the arrow
+  after the passage in its title (2026-10-18). Settings ›
   PDFs › Clippings picks a default tag, or none, which every clipping made
   after the choice takes as it is made; the clippings already made keep
   their tags. It applies at once and is one undo step in the outline. The

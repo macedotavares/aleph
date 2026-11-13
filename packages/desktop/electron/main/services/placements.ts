@@ -2313,58 +2313,97 @@ export function getBlockReferences(
   // quote blocks with a place under this block that name none, from before
   // a clipping carried its PDF. Each as its row at its first place, in page
   // order. ---
-  const ownContent = (ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(blockId) as string | undefined) ?? ''
-  const pdfPaths = [...ownContent.matchAll(/\[\[file:([^\]\n]+?\.pdf)\]/giu)].map((m) => m[1]!)
-  const clipRows =
+  const CLIP_COLUMNS =
+    'SELECT DISTINCT q.id, q.content, q.type, q.kind, q.created_at, q.updated_at, ' +
+    '       pl.id, pl.block_id, pl.parent_id, pl.position, pl.created_at, pl.is_reference, ' +
+    '       q.clip_place, q.clip_document, (SELECT COUNT(*) FROM placements WHERE block_id = q.id) ' +
+    'FROM blocks q ' +
+    'JOIN placements pl ON pl.id = (SELECT id FROM placements WHERE block_id = q.id ORDER BY created_at ASC, rowid ASC LIMIT 1) '
+  const placeOf = (r: unknown[]) => noterPage(r[12] as string | null) ?? { page: Number.MAX_SAFE_INTEGER, top: null, left: null }
+  const inPageOrder = (rows: unknown[][]) => rows.sort((a, b) => {
+    const pa = placeOf(a)
+    const pb = placeOf(b)
+    return pa.page - pb.page || (pa.top ?? 0) - (pb.top ?? 0)
+  })
+  const entriesOf = (rows: unknown[][]): ReferenceEntry[] => {
+    const ancestorsOf = buildAncestorPaths(ctx, rows.map((r) => r[8] as string | null))
+    return rows.map((r) => {
+      const pid = pathParentId(ctx, r[0] as string, r[8] as string | null)
+      return {
+        block: toBlock({
+          id: r[0] as string,
+          content: r[1] as string,
+          type: r[2] as string | null,
+          kind: r[3] as string | null,
+          created_at: r[4] as number,
+          updated_at: r[5] as number,
+          clip_place: r[12] as string | null,
+          clip_document: r[13] as string | null,
+        }),
+        placement: toPlacement({
+          id: r[6] as string,
+          block_id: r[7] as string,
+          parent_id: r[8] as string | null,
+          position: r[9] as string,
+          created_at: r[10] as number,
+          is_reference: r[11] as number,
+        }),
+        placementCount: r[14] as number,
+        referenceCount: 0,
+        ancestors: (pid !== null ? ancestorsOf.get(pid) : undefined) ?? [],
+      }
+    })
+  }
+  const own = ctx.db.prepare('SELECT content, kind, clip_document FROM blocks WHERE id = ?').get(blockId) as
+    { content: string; kind: string | null; clip_document: string | null } | undefined
+  const pdfPaths = [...(own?.content ?? '').matchAll(/\[\[file:([^\]\n]+?\.pdf)\]/giu)].map((m) => m[1]!)
+  const clippings = entriesOf(
     pdfPaths.length === 0
       ? []
-      : rawAll(
+      : inPageOrder(rawAll(
           ctx,
-          'SELECT DISTINCT q.id, q.content, q.type, q.kind, q.created_at, q.updated_at, ' +
-            '       pl.id, pl.block_id, pl.parent_id, pl.position, pl.created_at, pl.is_reference, ' +
-            '       q.clip_place, q.clip_document, (SELECT COUNT(*) FROM placements WHERE block_id = q.id) ' +
-            'FROM blocks q ' +
-            'JOIN placements pl ON pl.id = (SELECT id FROM placements WHERE block_id = q.id ORDER BY created_at ASC, rowid ASC LIMIT 1) ' +
+          CLIP_COLUMNS +
             `WHERE q.kind = '${QUOTE_KIND}' AND q.clip_place IS NOT NULL AND q.id NOT IN (SELECT block_id FROM trash) ` +
             `AND (q.clip_document IN (${pdfPaths.map(() => '?').join(', ')}) ` +
             '     OR (q.clip_document IS NULL AND EXISTS (SELECT 1 FROM placements WHERE block_id = q.id AND parent_id = ?))) ' +
             'ORDER BY q.created_at ASC',
           ...pdfPaths,
           blockId,
-        )
-  const placeOf = (r: unknown[]) => noterPage(r[12] as string | null) ?? { page: Number.MAX_SAFE_INTEGER, top: null, left: null }
-  clipRows.sort((a, b) => {
-    const pa = placeOf(a)
-    const pb = placeOf(b)
-    return pa.page - pb.page || (pa.top ?? 0) - (pb.top ?? 0)
-  })
-  const clipAncestors = buildAncestorPaths(ctx, clipRows.map((r) => r[8] as string | null))
-  const clippings: ReferenceEntry[] = clipRows.map((r) => {
-    const pid = pathParentId(ctx, r[0] as string, r[8] as string | null)
-    return {
-      block: toBlock({
-        id: r[0] as string,
-        content: r[1] as string,
-        type: r[2] as string | null,
-        kind: r[3] as string | null,
-        created_at: r[4] as number,
-        updated_at: r[5] as number,
-        clip_place: r[12] as string | null,
-        clip_document: r[13] as string | null,
-      }),
-      placement: toPlacement({
-        id: r[6] as string,
-        block_id: r[7] as string,
-        parent_id: r[8] as string | null,
-        position: r[9] as string,
-        created_at: r[10] as number,
-        is_reference: r[11] as number,
-      }),
-      placementCount: r[14] as number,
-      referenceCount: 0,
-      ancestors: (pid !== null ? clipAncestors.get(pid) : undefined) ?? [],
-    }
-  })
+        )),
+  )
+
+  // --- 9b. A clipping's own page (your answer of 2026-11-13): the rows
+  // holding the PDF it was clipped from, as Clipped from, each at its first
+  // place, by when it was made; then the other clippings of the same PDF in
+  // page order, as the PDF's page lists them. Read by its
+  // `:NOTER_DOCUMENT:`, so a copy of a clipping lists the same; the rows by
+  // the links index, a lookup. ---
+  const clipDocument = own?.kind === QUOTE_KIND ? own.clip_document : null
+  const clippedFrom = entriesOf(
+    clipDocument === null
+      ? []
+      : rawAll(
+          ctx,
+          CLIP_COLUMNS +
+            "WHERE q.id IN (SELECT source_id FROM block_links WHERE target = ? AND kind = 'file' AND source_kind = 'block') " +
+            `AND q.id NOT IN (SELECT block_id FROM trash) AND q.kind IS NOT '${QUOTE_KIND}' ` +
+            'ORDER BY q.created_at ASC, q.id ASC',
+          clipDocument,
+        ),
+  )
+  const otherClippings = entriesOf(
+    clipDocument === null
+      ? []
+      : inPageOrder(rawAll(
+          ctx,
+          CLIP_COLUMNS +
+            `WHERE q.clip_document = ? AND q.kind = '${QUOTE_KIND}' AND q.clip_place IS NOT NULL AND q.id <> ? ` +
+            'AND q.id NOT IN (SELECT block_id FROM trash) ' +
+            'ORDER BY q.created_at ASC',
+          clipDocument,
+          blockId,
+        )),
+  )
 
   // --- 10. Every entry as a row its list brought (EA6), in one read: an
   // entry reads nothing for itself as it mounts. ---
@@ -2375,6 +2414,8 @@ export function getBlockReferences(
     ...usedByTags,
     ...extendedBy,
     ...clippings,
+    ...clippedFrom,
+    ...otherClippings,
   ])
 
   return {
@@ -2386,6 +2427,9 @@ export function getBlockReferences(
     usedByTags,
     extendedBy,
     clippings,
+    clipDocument,
+    clippedFrom,
+    otherClippings,
   }
 }
 

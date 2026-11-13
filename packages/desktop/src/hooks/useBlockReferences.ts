@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { BlockReferences, BlockWithPlacement, ReferenceEntry, UnlinkedMentions } from '@aleph/shared'
 import { localDataService, trackNamed } from '../services/local-data-service.js'
-import { linkTargetsOf, useShowBlocks, useTopicVersion, useTravelLanding } from '../contexts/DataVersion.js'
-import { GRAPH_SETTLED_TOPIC } from '../services/data-version-bridge.js'
+import { linkTargetsOf, useShowBlocks, useTopicVersion, useTopicVersions, useTravelLanding } from '../contexts/DataVersion.js'
+import { FILE_LINKS_TOPIC, GRAPH_SETTLED_TOPIC } from '../services/data-version-bridge.js'
+import { CLIPPINGS_TOPIC } from '../lib/land-changes.js'
 import { useShownCheck } from '../lib/shown-check.js'
 import { keepUnchangedReferences, keepUnchangedRows, samePlaces } from '../lib/keep-rows.js'
 
@@ -92,6 +93,10 @@ export async function preloadBlockReferences(
   if (versionOf(topic) === at) primed.set(targetOf(blockId, currentParentId), { references, unlinked, at: performance.now(), version: at })
 }
 
+/** What a clipping's page watches besides its own topic: the clippings, file links, and the trash. */
+const CLIPPING_TOPICS = [CLIPPINGS_TOPIC, FILE_LINKS_TOPIC, 'trash'] as const
+const NO_TOPICS: readonly string[] = []
+
 export function useBlockReferences(blockId: string, currentParentId: string | null) {
   // "references:<blockId>": what a change set names lands it (a link to the
   // block, a place of it, an entry's block changed; `lib/land-changes.ts`),
@@ -108,6 +113,11 @@ export function useBlockReferences(blockId: string, currentParentId: string | nu
   const [references, setReferences] = useState<BlockReferences | null>(start?.references ?? null)
   const [unlinkedMentions, setUnlinkedMentions] = useState<UnlinkedMentions | null>(start?.unlinked ?? null)
   const [loading, setLoading] = useState(start === null)
+  // A clipping's lists, its PDF's rows and the other clippings of the PDF,
+  // change with a clipping made or trashed, a link to a file written, or a
+  // row trashed or restored: watched on a clipping's page alone.
+  const clipping = (references?.clipDocument ?? null) !== null
+  const clipsVersion = useTopicVersions(clipping ? CLIPPING_TOPICS : NO_TOPICS)
 
   // Pagination offsets for mentions and clones
   const [mentionsOffset, setMentionsOffset] = useState(PAGE_SIZE)
@@ -202,7 +212,7 @@ export function useBlockReferences(blockId: string, currentParentId: string | nu
         if (!stale) setLoading(false)
       })
     return () => { stale = true }
-  }, [blockId, currentParentId, refsVersion, land])
+  }, [blockId, currentParentId, refsVersion, clipsVersion, land])
 
   // What the change sets named since unlinked mentions were last read (EA9).
   const named = useRef<ReturnType<typeof trackNamed> | null>(null)

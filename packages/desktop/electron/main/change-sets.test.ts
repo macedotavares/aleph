@@ -113,7 +113,7 @@ interface Shown {
   fields: Map<string, string>
   ticks: Map<string, boolean>
   /** Lists of entries, each a block shown by one of its places: References, inverse relations, a tag's page. */
-  references: Map<string, Entries>
+  references: Map<string, Entries & { clips: string }>
   inverse: Map<string, Entries>
   /** Each tag's page, by name. */
   tagged: Map<string, Entries>
@@ -174,7 +174,7 @@ function shown(ctx: Ctx): Shown {
   })
   const fields = new Map<string, string>()
   const ticks = new Map<string, boolean>()
-  const references = new Map<string, Entries>()
+  const references = new Map<string, Entries & { clips: string }>()
   const inverse = new Map<string, Entries>()
   for (const id of live) {
     fields.set(id, JSON.stringify(getBlockProperties(ctx, id)))
@@ -191,6 +191,7 @@ function shown(ctx: Ctx): Shown {
         ids(r.extendedBy),
         ids(r.clippings),
       ]),
+      clips: JSON.stringify([r.clipDocument, ids(r.clippedFrom), ids(r.otherClippings)]),
       blocks: [
         ...blocksOf(r.mentionedIn),
         ...r.clonedIn.map(c => c.parent.block.id),
@@ -198,6 +199,8 @@ function shown(ctx: Ctx): Shown {
         ...blocksOf(r.usedByTags),
         ...blocksOf(r.extendedBy),
         ...blocksOf(r.clippings),
+        ...blocksOf(r.clippedFrom),
+        ...blocksOf(r.otherClippings),
       ],
       rows: entryRows([
         ...r.mentionedIn,
@@ -206,6 +209,8 @@ function shown(ctx: Ctx): Shown {
         ...r.usedByTags,
         ...r.extendedBy,
         ...r.clippings,
+        ...r.clippedFrom,
+        ...r.otherClippings,
       ]),
     })
     const relations = getInverseRelations(ctx, id)
@@ -355,6 +360,14 @@ function unnamed(before: Shown, after: Shown, changes: ChangeSetBody | null): st
     if (references[0].shown !== references[1].shown) {
       const named = has(c.refs, id) || has(c.places, id) || has(c.lists, id) || entryMoved(...references)
       if (!named) out.push(`the References of ${id}: ${references[0].shown} → ${references[1].shown}`)
+    }
+    // A clipping's lists (its PDF's rows, the other clippings; 2026-11-13):
+    // its page reads them again on the clippings, a file link and the trash
+    // besides its own topic (useBlockReferences).
+    if (references[0].clips !== references[1].clips) {
+      const named = has(c.refs, id) || has(c.places, id) || has(c.lists, id) || global('clippings') || global('trash') ||
+        c.refs.some(r => r !== null && !/^[0-9a-z]{8}-[0-9a-z]{4}-[0-9a-z]{4}-[0-9a-z]{4}-[0-9a-z]{12}$/.test(r)) || entryMoved(...references)
+      if (!named) out.push(`the clippings on the page of ${id}: ${references[0].clips} → ${references[1].clips}`)
     }
     const inverse = [before.inverse.get(id)!, after.inverse.get(id)!] as const
     entryRowsNamed(`the inverse relations of ${id}`, ...inverse)

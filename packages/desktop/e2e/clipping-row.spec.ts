@@ -377,3 +377,34 @@ ${drawer('cr000000-0000-4000-a000-000000000013')}`)
     await ws.close()
   }
 })
+
+// Your answer, 2026-11-13: a clipping's own page lists under References the
+// row holding its PDF, as Clipped from, then the other clippings of the same
+// PDF, in page order.
+test('a clipping’s page lists the row holding its PDF, then the other clippings in page order', async () => {
+  const quote = (id: string, page: string) => drawer(id, `:KIND: quote\n:NOTER_PAGE: ${page}\n:NOTER_DOCUMENT: assets/paper.pdf\n`)
+  const ws = await launchWith(`* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** [[file:assets/paper.pdf][paper.pdf]]
+${drawer('cr000000-0000-4000-a000-000000000011', ':NOTER_DOCUMENT: assets/paper.pdf\n')}**** A passage from page three
+${quote('cr000000-0000-4000-a000-000000000012', '(3 . 0.4)')}**** A passage from page one
+${quote('cr000000-0000-4000-a000-000000000013', '(1 . 0.1)')}**** A passage from page two
+${quote('cr000000-0000-4000-a000-000000000014', '(2 . 0.5)')}`)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    await page.locator('.outline-item-row', { hasText: 'paper.pdf' }).first().locator('.outline-item-bullet').first().click()
+    const two = page.locator('.outline-item-row', { hasText: 'A passage from page two' }).first()
+    await expect(two).toBeVisible()
+    await two.locator('.outline-item-bullet').first().dblclick()
+    const group = (title: string) => page.locator('.references-subsection', { has: page.locator('.references-subsection-header, .disclosure-toggle', { hasText: title }) })
+    await expect(group('Clipped from')).toBeVisible()
+    await expect(group('Clipped from').locator('.outline-item-row')).toHaveCount(1)
+    await expect(group('Clipped from').locator('.outline-item-row').first()).toContainText('paper.pdf')
+    const others = group('Other clippings').locator('.outline-item-row')
+    await expect(others).toHaveCount(2)
+    expect(await others.allInnerTexts()).toEqual([expect.stringContaining('page one'), expect.stringContaining('page three')])
+  } finally {
+    await ws.close()
+  }
+})

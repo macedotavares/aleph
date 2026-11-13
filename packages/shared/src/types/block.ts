@@ -1020,6 +1020,16 @@ export interface BlockReferences {
    * clipping carried its PDF. Empty for a block holding no PDF.
    */
   clippings: ReferenceEntry[]
+  /** The PDF a clipping was clipped from (its `:NOTER_DOCUMENT:`); null for any other block. */
+  clipDocument: string | null
+  /**
+   * A clipping's rows holding its PDF, each at its first place: "Clipped
+   * from" (your answer of 2026-11-13). Empty for any other block, or when
+   * the PDF's row is gone.
+   */
+  clippedFrom: ReferenceEntry[]
+  /** A clipping's siblings: the other clippings of the same PDF, in page order. */
+  otherClippings: ReferenceEntry[]
 }
 
 export interface UnlinkedMentions {

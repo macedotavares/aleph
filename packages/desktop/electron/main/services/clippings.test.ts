@@ -11,7 +11,8 @@ import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { serializeWorkspace } from '../org-sync/sync.js'
 import type { Ctx } from './context.js'
-import { createBlock, getBlock, getBlockTags, getOrCreateTagBlock } from './blocks.js'
+import { createBlock, getBlock, getBlockTags, getOrCreateTagBlock, updateBlock } from './blocks.js'
+import { trashBlock } from './trash.js'
 import { getClippingsTag, setClippingsTag } from './tag-clippings.js'
 import { clipPassage, clipPosition, listClippings } from './clippings.js'
 import { getBlockReferences, getChildren } from './placements.js'
@@ -122,6 +123,36 @@ describe('a clipping in the index', () => {
       expect(refs.clippings.map(e => e.block.content)).toEqual(['Clipped from the row amid text.', 'Under the PDF.', 'An older clipping.'])
       expect(refs.clippings[0]!.block.clipDocument).toBe('assets/paper.pdf')
       expect(getBlockReferences(ctx, NOTE, 50, 0, 50, 0, 50, 0, null).clippings).toEqual([])
+    })
+  })
+
+  // Your answer, 2026-11-13: a clipping's own page lists under References
+  // the row holding its PDF, as Clipped from, then the other clippings of
+  // the same PDF; with the PDF's row gone, the other clippings alone.
+  it('lists on its own page the rows holding its PDF, then the other clippings of the PDF in page order', () => {
+    withCtx(ctx => {
+      const three = clipPassage(ctx, PAPER, 'From page three.', '(3 . 0.4)', 'assets/paper.pdf')
+      const one = clipPassage(ctx, AMID, 'From page one.', '(1 . 0.1)', 'assets/paper.pdf')
+      const two = clipPassage(ctx, PAPER, 'From page two.', '(2 . 0.5)', 'assets/paper.pdf')
+      const other = clipPassage(ctx, NOTE, 'From another paper.', '(1 . 0.1)', 'assets/other.pdf')
+      const refs = getBlockReferences(ctx, two.block.id, 50, 0, 50, 0, 50, 0, null)
+      expect(refs.clipDocument).toBe('assets/paper.pdf')
+      // Both rows linking the PDF, by when they were made; no clipping among them.
+      expect(refs.clippedFrom.map(e => e.block.id)).toEqual([PAPER, AMID])
+      expect(refs.otherClippings.map(e => e.block.content)).toEqual(['From page one.', 'From page three.'])
+      expect(refs.otherClippings.map(e => e.block.id)).not.toContain(two.block.id)
+      expect(refs.otherClippings.map(e => e.block.id)).not.toContain(other.block.id)
+      expect(refs.otherClippings[0]!.placement.parentId).toBe(AMID)
+      // Any other block lists neither; the PDF's row keeps its Clippings.
+      const note = getBlockReferences(ctx, NOTE, 50, 0, 50, 0, 50, 0, null)
+      expect([note.clipDocument, note.clippedFrom, note.otherClippings]).toEqual([null, [], []])
+      expect(getBlockReferences(ctx, PAPER, 50, 0, 50, 0, 50, 0, null).clippings.map(e => e.block.id)).toEqual([one.block.id, two.block.id, three.block.id])
+      // The PDF's rows gone: the other clippings alone.
+      trashBlock(ctx, AMID)
+      updateBlock(ctx, PAPER, 'a note', null)
+      const gone = getBlockReferences(ctx, three.block.id, 50, 0, 50, 0, 50, 0, null)
+      expect(gone.clippedFrom).toEqual([])
+      expect(gone.otherClippings.map(e => e.block.content)).toEqual(['From page two.'])
     })
   })
 
