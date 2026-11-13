@@ -587,18 +587,21 @@ function PropertyValueRow({
   const startIndex = suggestResults.length > 0 || newOptionName === null ? 0 : -1
   const suggestRowCount = outsideStart + outsideResults.length + (newOptionName !== null ? 1 : 0)
 
-  const [selectedSuggestIndex, setSelectedSuggestIndex] = useState(startIndex)
-  // The popup captures Enter only once the user has moved into the list with
+  // The highlight an arrow key moved, held with the lists it moved in. The
+  // popup captures Enter only once the user has moved into the list with
   // an arrow key. Without the gate, focusing an already-bound value — where
   // the popup shows the value's own block as a match, the resting state for
   // anything filled in — would let Enter rebind instead of falling through to
   // `handleEnter`, which on a multi-value property is the only way to grow a
-  // sibling. Resets with each fresh result set.
-  const [suggestNavigated, setSuggestNavigated] = useState(false)
-  useEffect(() => {
-    setSelectedSuggestIndex(startIndex)
-    setSuggestNavigated(false)
-  }, [suggestResults, outsideResults, startIndex])
+  // sibling. A fresh result set starts over, read in the render itself: reset
+  // by an effect, which runs after the frame is painted, an Enter between the
+  // two took the last list's highlight, a row the new list doesn't have, and
+  // did nothing (fixed-options-picker.spec.ts, about one run in three).
+  const [moved, setMoved] = useState<{ index: number; results: Block[]; outside: Block[]; start: number } | null>(null)
+  const suggestNavigated =
+    moved !== null && moved.results === suggestResults && moved.outside === outsideResults && moved.start === startIndex
+  const selectedSuggestIndex = suggestNavigated ? moved.index : startIndex
+  const moveTo = (index: number) => setMoved({ index, results: suggestResults, outside: outsideResults, start: startIndex })
 
   // A pick ends the edit, and closes the list at once: while the pick saved,
   // it offered the typed name as a new node.
@@ -687,14 +690,12 @@ function PropertyValueRow({
       if (!suggestOpen(row)) return false
       if (e.key === 'ArrowDown') {
         e.preventDefault()
-        setSuggestNavigated(true)
-        setSelectedSuggestIndex(i => Math.max(firstIndex, Math.min(i + 1, lastIndex)))
+        moveTo(Math.max(firstIndex, Math.min(selectedSuggestIndex + 1, lastIndex)))
         return true
       }
       if (e.key === 'ArrowUp') {
         e.preventDefault()
-        setSuggestNavigated(true)
-        setSelectedSuggestIndex(i => Math.max(i - 1, firstIndex))
+        moveTo(Math.max(selectedSuggestIndex - 1, firstIndex))
         return true
       }
       if (e.key === 'Enter' && (suggestNavigated || enterPicks)) {
@@ -726,7 +727,7 @@ function PropertyValueRow({
     [
       suggestOpen, suggestResults, selectedSuggestIndex, suggestNavigated, firstIndex, lastIndex,
       enterPicks, newOptionName, applySuggestion, addOption, outsideResults, outsideStart,
-      pickOutside,
+      pickOutside, startIndex,
     ],
   )
 
