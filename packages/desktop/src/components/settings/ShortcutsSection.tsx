@@ -29,6 +29,8 @@ import { SettingsGroup, SettingsPage, SettingsRow } from './SettingsLayout.js'
 // leaves quick capture's alone. An action whose keys it holds, set on
 // another Mac, says so on its row.
 
+/** The groups with actions keys can be given to: Settings' (`lib/settings-catalog.ts`) take none. */
+const GROUPS = ACTION_GROUPS.filter((g) => ACTION_CATALOG.some((a) => a.group === g))
 const nameOf = (id: string) => catalogAction(id)?.name ?? id
 
 export function ShortcutsSection() {
@@ -99,12 +101,12 @@ export function ShortcutsSection() {
         )
       }
     >
-      {ACTION_GROUPS.map((group, i) => (
+      {GROUPS.map((group, i) => (
         <SettingsGroup
           key={group}
           title={group}
           actions={
-            changed && i === ACTION_GROUPS.length - 1 ? (
+            changed && i === GROUPS.length - 1 ? (
               <button type="button" className="btn" onClick={() => { resetKeymap(); setNotice(null) }}>
                 Reset all
               </button>

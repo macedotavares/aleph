@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react'
+import type { SettingsSectionId } from '../../lib/settings-catalog.js'
 import { createPortal } from 'react-dom'
 import { useAppearance } from '../../hooks/useAppearance.js'
 import { useOverlayLeave } from '../../hooks/useOverlayLeave.js'
@@ -32,7 +33,7 @@ import { WorkspaceSettingsSection } from './WorkspaceSettingsSection.js'
  * setting, applied and kept the moment it is chosen, as it was in the menu.
  */
 
-type SectionId = 'workspace' | 'appearance' | 'sidebar' | 'storage' | 'calendar' | 'pdfs' | 'shortcuts' | 'previews'
+type SectionId = SettingsSectionId
 
 /* The rail, in order. A new section is an entry here and a component built
    from SettingsLayout's primitives (design-system D92); its icon is Fluent's,
@@ -52,10 +53,58 @@ const SECTIONS: ReadonlyArray<{ id: SectionId; label: string; icon: (active: boo
   { id: 'previews', label: 'Previews', icon: (on) => <Icon name="globe" size={16} filled={on} /> },
 ]
 
-export function SettingsPane({ onClose }: { onClose: () => void }) {
-  const [section, setSection] = useState<SectionId>('appearance')
+/** Where Cmd+K opens Settings: a row of `lib/settings-catalog.ts`, again each time it asks. */
+export interface SettingsAt {
+  section: SettingsSectionId
+  row: string
+  /** A new ask, even for the row already in view. */
+  seq: number
+}
+
+/** The control of a row it opens at: what is typed into, a slider, the step it holds, or its button. */
+const CONTROLS = [
+  'input:not([tabindex="-1"]):not([type="hidden"])',
+  '[role="slider"]',
+  '[aria-checked="true"], [aria-pressed="true"]',
+  'button:not([tabindex="-1"])',
+]
+
+export function SettingsPane({ onClose, at = null }: { onClose: () => void; at?: SettingsAt | null }) {
+  const [section, setSection] = useState<SectionId>(at?.section ?? 'appearance')
   const paneRef = useRef<HTMLDivElement>(null)
   useOverlayLeave(paneRef)
+
+  // Opened at a row, by Cmd+K's action for a value typed or slid (your
+  // answer of 2026-11-13): its section, the row scrolled into view and its
+  // control given focus, at once; the pane's own entrance is the motion, or
+  // a section's switch is, as a press on the rail switches it. A section
+  // that reads its rows (Storage's activity) shows the row a frame or two on.
+  useEffect(() => {
+    if (at !== null) setSection(at.section)
+  }, [at])
+  useEffect(() => {
+    if (at === null || section !== at.section) return
+    let frame = 0
+    let tries = 0
+    const reach = () => {
+      const row = paneRef.current?.querySelector<HTMLElement>(`[data-setting="${CSS.escape(at.row)}"]`)
+      if (row === null || row === undefined) {
+        if (++tries < 30) frame = requestAnimationFrame(reach)
+        return
+      }
+      row.scrollIntoView({ block: 'nearest' })
+      const control = row.querySelector('.settings-item-control') ?? row
+      for (const selector of CONTROLS) {
+        const el = control.querySelector<HTMLElement>(selector)
+        if (el !== null) {
+          el.focus({ preventScroll: true })
+          return
+        }
+      }
+    }
+    reach()
+    return () => cancelAnimationFrame(frame)
+  }, [at, section])
   // Appearance's colours live here, what they were when the pane opened
   // with them, so Revert outlasts a visit to another section.
   const draft = useAppearance()

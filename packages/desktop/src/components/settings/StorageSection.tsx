@@ -6,6 +6,8 @@ import { FILE_LINKS_TOPIC } from '../../services/data-version-bridge.js'
 import { ConfirmDialog } from '../ConfirmDialog.js'
 import { Switch } from '../buttons/Switch.js'
 import { SettingsGroup, SettingsPage, SettingsRow } from './SettingsLayout.js'
+import { SETTINGS } from '../../lib/settings-catalog.js'
+import { setRecordActivity, useRecordActivity } from '../../lib/record-activity.js'
 
 // Settings › Storage (A3, docs/plans/attachments.md): what the workspace
 // folder's assets/ holds, and the one deleter — "Clean up unused
@@ -28,21 +30,9 @@ export function StorageSection() {
   const [stats, setStats] = useState<AssetStorageStats | null>(null)
   const [confirming, setConfirming] = useState(false)
   const [cleaned, setCleaned] = useState<number | null>(null)
-  const [recording, setRecording] = useState<boolean | null>(null)
-
-  useEffect(() => {
-    let cancelled = false
-    localDataService
-      .getRecordActivity()
-      .then((on) => { if (!cancelled) setRecording(on) })
-      .catch(() => {})
-    return () => { cancelled = true }
-  }, [])
-
-  const record = (on: boolean) => {
-    setRecording(on)
-    void localDataService.setRecordActivity(on).catch(() => {})
-  }
+  // Held once for the window, which Cmd+K's action sets too.
+  const recording = useRecordActivity()
+  const record = setRecordActivity
 
   const refresh = useCallback(() => {
     localDataService
@@ -100,10 +90,11 @@ export function StorageSection() {
       {recording !== null && (
         <SettingsGroup title="Activity">
           <SettingsRow
-            label="Record activity"
+            label={SETTINGS.recordActivity.label}
+            setting={SETTINGS.recordActivity.id}
             description="Aleph keeps where you go and what you do there for 14 days, on this computer only, and Recent reads it. Nothing reaches the workspace file."
           >
-            <Switch checked={recording} onChange={record} label="Record activity" />
+            <Switch checked={recording} onChange={record} label={SETTINGS.recordActivity.label} />
           </SettingsRow>
         </SettingsGroup>
       )}

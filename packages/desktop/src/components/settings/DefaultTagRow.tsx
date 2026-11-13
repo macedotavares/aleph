@@ -19,7 +19,10 @@ export function DefaultTagRow({
   description,
   read,
   choose,
+  setting,
 }: {
+  /** Its id in `lib/settings-catalog.ts`. */
+  setting?: string | undefined
   label: string
   description: string
   /** The tag chosen now, or null. */
@@ -68,7 +71,7 @@ export function DefaultTagRow({
 
   return (
     <>
-      <SettingsRow label={label} description={description}>
+      <SettingsRow label={label} description={description} setting={setting}>
         <button
           ref={buttonRef}
           type="button"

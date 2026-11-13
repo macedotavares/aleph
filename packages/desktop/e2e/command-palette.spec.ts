@@ -159,3 +159,54 @@ test('/ where a word starts offers the row’s actions; inside a word it is text
     await ws.close()
   }
 })
+
+// Your answer, 2026-11-13: Cmd+K offers every setting. A switch or a choice
+// sets its value at once, one action per state it can take, its current one
+// left out; a value typed or slid opens Settings at its row, its control
+// focused.
+test('Cmd+K sets a switch or a choice at once, and opens Settings at a value’s row', async () => {
+  const ws = await launchWith(SOURCE)
+  const { page } = ws
+  const names = () => palette(ws).locator('.palette-item-name').allInnerTexts()
+  const run = async (typed: string, name: string) => {
+    await page.keyboard.press('Meta+k')
+    await page.keyboard.type(typed)
+    await expect(palette(ws).locator('.global-search-item--selected')).toHaveText(name)
+    await page.keyboard.press('Enter')
+    await expect(palette(ws)).toHaveCount(0)
+  }
+  try {
+    await gotoSection(page, 'Home')
+    await page.keyboard.press('Meta+k')
+    await expect(palette(ws).locator('.global-search-group-label', { hasText: /^Settings$/ })).toBeVisible()
+    const offered = await names()
+    expect(offered).toContain('Theme: Dark')
+    expect(offered).toContain('Font: Serif')
+    expect(offered).toContain('Chrome hue…')
+    // The state it holds is left out.
+    expect(offered).not.toContain('Font: Default')
+    expect(offered.filter((n) => n.startsWith('Turn spellcheck'))).toHaveLength(1)
+    await page.keyboard.press('Escape')
+
+    await run('theme: dark', 'Theme: Dark')
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+    await run('font: serif', 'Font: Serif')
+    await expect(page.locator('html')).toHaveAttribute('data-text-face', 'serif')
+    await page.keyboard.press('Meta+k')
+    expect(await names()).not.toContain('Font: Serif')
+    expect(await names()).toContain('Font: Default')
+    await page.keyboard.press('Escape')
+    await run('font: default', 'Font: Default')
+
+    // A value: Settings at its row, its control focused.
+    await run('chrome hue', 'Chrome hue…')
+    await expect(page.locator('.settings-pane')).toBeVisible()
+    await expect.poll(() => page.evaluate(() => document.activeElement?.closest('[data-setting]')?.getAttribute('data-setting') ?? null)).toBe('chrome-hue')
+    // Asked again for another, from Settings open: its section and row.
+    await run('nodes in recent', 'Nodes in Recent…')
+    await expect(page.locator('.settings-pane-title')).toHaveText('Sidebar')
+    await expect.poll(() => page.evaluate(() => document.activeElement?.closest('[data-setting]')?.getAttribute('data-setting') ?? null)).toBe('recent-count')
+  } finally {
+    await ws.close()
+  }
+})

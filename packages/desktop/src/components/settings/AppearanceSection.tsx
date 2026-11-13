@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactElement } from 'react'
 import { DEFAULT_APPEARANCE, type AppearanceSettings } from '@aleph/shared'
-import { THEME_LABELS, useTheme, type ThemePreference } from '../../hooks/useTheme.js'
+import { useTheme, type ThemePreference } from '../../hooks/useTheme.js'
 import { sameAppearance, type useAppearance } from '../../hooks/useAppearance.js'
 import { accentColour, chromeSurface, oklchToRgb, type Oklch } from '../../lib/appearance-color.js'
 import { useTextSettings } from '../../hooks/useTextSettings.js'
@@ -10,6 +10,7 @@ import { Switch } from '../buttons/Switch.js'
 import { Icon } from '../Icon.js'
 import { ColorStrip } from './ColorStrip.js'
 import { SettingsGroup, SettingsPage, SettingsRow } from './SettingsLayout.js'
+import { SETTINGS } from '../../lib/settings-catalog.js'
 
 // Settings › Appearance (docs/plans/appearance-settings.md, text-settings.md).
 // The theme, the text settings, spellcheck and the colours apply at once and
@@ -19,25 +20,8 @@ import { SettingsGroup, SettingsPage, SettingsRow } from './SettingsLayout.js'
 // which the pane keeps, so it outlasts a visit to another section. The
 // colours are five strips (docs/plans/appearance-settings.md, Five strips).
 
-// The text settings' steps (E2): the faces by name, as the user named them.
-const FACES = [
-  { id: 'default', label: 'Default' },
-  { id: 'serif', label: 'Serif' },
-  { id: 'mono', label: 'Mono' },
-] as const
-const SIZES = [
-  { id: 'small', label: 'Small' },
-  { id: 'default', label: 'Default' },
-  { id: 'large', label: 'Large' },
-] as const
-const WIDTHS = [
-  { id: 'standard', label: 'Standard' },
-  { id: 'wide', label: 'Wide' },
-  { id: 'full', label: 'Full' },
-] as const
-
-const THEME_ORDER: ThemePreference[] = ['system', 'light', 'dark']
-
+// The text settings' steps (E2), named in `lib/settings-catalog.ts`, which
+// Cmd+K's actions read too.
 // Fluent has no 16px drawing of the half-filled circle, so System takes the
 // 20px one; Icon draws at 1em either way.
 const THEME_ICONS: Record<ThemePreference, ReactElement> = {
@@ -103,48 +87,49 @@ export function AppearanceSection({ draft }: { draft: ReturnType<typeof useAppea
   return (
     <SettingsPage>
       <SettingsGroup>
-        <SettingsRow label="Theme">
+        <SettingsRow label={SETTINGS.theme.label} setting={SETTINGS.theme.id}>
           <SegmentedControl
-            segments={THEME_ORDER.map(id => ({ id, label: THEME_LABELS[id], icon: THEME_ICONS[id] }))}
+            segments={SETTINGS.theme.steps.map(({ id, label }) => ({ id, label, icon: THEME_ICONS[id] }))}
             value={preference}
             onChange={setPreference}
-            label="Theme"
+            label={SETTINGS.theme.label}
           />
         </SettingsRow>
       </SettingsGroup>
 
       {/* Text settings (E2, docs/plans/text-settings.md): each applies at once. */}
       <SettingsGroup title="Text">
-        <SettingsRow label="Font" description="The face of what you write: rows, titles and notes.">
+        <SettingsRow label={SETTINGS.face.label} setting={SETTINGS.face.id} description="The face of what you write: rows, titles and notes.">
           <SegmentedControl
-            segments={FACES}
+            segments={SETTINGS.face.steps}
             value={text.settings.face}
             onChange={(face) => text.change({ face })}
-            label="Font"
+            label={SETTINGS.face.label}
           />
         </SettingsRow>
-        <SettingsRow label="Text size">
+        <SettingsRow label={SETTINGS.size.label} setting={SETTINGS.size.id}>
           <SegmentedControl
-            segments={SIZES}
+            segments={SETTINGS.size.steps}
             value={text.settings.size}
             onChange={(size) => text.change({ size })}
-            label="Text size"
+            label={SETTINGS.size.label}
           />
         </SettingsRow>
-        <SettingsRow label="Page width">
+        <SettingsRow label={SETTINGS.width.label} setting={SETTINGS.width.id}>
           <SegmentedControl
-            segments={WIDTHS}
+            segments={SETTINGS.width.steps}
             value={text.settings.width}
             onChange={(width) => text.change({ width })}
-            label="Page width"
+            label={SETTINGS.width.label}
           />
         </SettingsRow>
         {/* Spellcheck (lib/spellcheck.ts): off by default. */}
         <SettingsRow
-          label="Spellcheck"
+          label={SETTINGS.spellcheck.label}
+          setting={SETTINGS.spellcheck.id}
           description="Marks misspelled words in what you write. The system's text replacements apply either way."
         >
-          <Switch checked={spellcheck} onChange={setSpellcheck} label="Spellcheck" />
+          <Switch checked={spellcheck} onChange={setSpellcheck} label={SETTINGS.spellcheck.label} />
         </SettingsRow>
       </SettingsGroup>
 
@@ -168,7 +153,7 @@ export function AppearanceSection({ draft }: { draft: ReturnType<typeof useAppea
           </>
         }
       >
-        <SettingsRow label="Chrome hue">
+        <SettingsRow label={SETTINGS.chromeHue.label} setting={SETTINGS.chromeHue.id}>
           <ColorStrip
             value={chromeHue / 360}
             onChange={(t) => set({ chromeHue: toHue(t) })}
@@ -178,7 +163,7 @@ export function AppearanceSection({ draft }: { draft: ReturnType<typeof useAppea
             valueText={degrees(chromeHue)}
           />
         </SettingsRow>
-        <SettingsRow label="Chrome vividness">
+        <SettingsRow label={SETTINGS.chromeVividness.label} setting={SETTINGS.chromeVividness.id}>
           <ColorStrip
             value={chromeSat}
             onChange={(t) => set({ chromeSat: t })}
@@ -188,7 +173,7 @@ export function AppearanceSection({ draft }: { draft: ReturnType<typeof useAppea
             valueText={percent(chromeSat)}
           />
         </SettingsRow>
-        <SettingsRow label="Chrome depth" description="How far the chrome steps from white, or how deep its greys go in the dark.">
+        <SettingsRow label={SETTINGS.chromeDepth.label} setting={SETTINGS.chromeDepth.id} description="How far the chrome steps from white, or how deep its greys go in the dark.">
           <ColorStrip
             value={appearance.chromeDepth}
             onChange={(t) => set({ chromeDepth: t })}
@@ -198,7 +183,7 @@ export function AppearanceSection({ draft }: { draft: ReturnType<typeof useAppea
             valueText={percent(appearance.chromeDepth)}
           />
         </SettingsRow>
-        <SettingsRow label="Accent hue">
+        <SettingsRow label={SETTINGS.accentHue.label} setting={SETTINGS.accentHue.id}>
           <ColorStrip
             value={accentHue / 360}
             onChange={(t) => set({ accentHue: toHue(t) })}
@@ -208,7 +193,7 @@ export function AppearanceSection({ draft }: { draft: ReturnType<typeof useAppea
             valueText={degrees(accentHue)}
           />
         </SettingsRow>
-        <SettingsRow label="Accent vividness">
+        <SettingsRow label={SETTINGS.accentVividness.label} setting={SETTINGS.accentVividness.id}>
           <ColorStrip
             value={accentSat}
             onChange={(t) => set({ accentSat: t })}

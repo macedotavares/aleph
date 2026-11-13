@@ -2,6 +2,7 @@ import { localDataService } from '../../services/local-data-service.js'
 import { chooseClippingsTag } from '../../services/clippings-tag.js'
 import { DefaultTagRow } from './DefaultTagRow.js'
 import { SettingsGroup, SettingsPage } from './SettingsLayout.js'
+import { SETTINGS } from '../../lib/settings-catalog.js'
 
 // Settings › PDFs (TASKS.md, App & settings, your answers of 2026-10-16 and
 // 18): the PDF viewer's settings, its Clippings group first. The default
@@ -15,7 +16,8 @@ export function PdfsSection() {
     <SettingsPage>
       <SettingsGroup title="Clippings">
         <DefaultTagRow
-          label="Default tag"
+          label={SETTINGS.clippingsTag.label}
+          setting={SETTINGS.clippingsTag.id}
           description="Every clipping you make from a PDF takes this tag. The clippings you have keep their tags."
           read={readClippingsTag}
           choose={chooseClippingsTag}

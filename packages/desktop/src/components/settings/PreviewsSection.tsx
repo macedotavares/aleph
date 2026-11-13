@@ -2,6 +2,7 @@ import { answerPreviewSite, readPagesFirst, usePreviewReadAhead, usePreviewSites
 import { Switch } from '../buttons/Switch.js'
 import { Icon } from '../Icon.js'
 import { SettingsEmpty, SettingsGroup, SettingsPage, SettingsRow } from './SettingsLayout.js'
+import { SETTINGS, previewSiteSetting } from '../../lib/settings-catalog.js'
 
 // Settings › Previews (MD3, docs/plans/media-figures.md): whether a link's
 // page is read before its site is asked (your answer, 2026-10-16), and each
@@ -19,10 +20,11 @@ export function PreviewsSection() {
     >
       <SettingsGroup>
         <SettingsRow
-          label="Read pages before asking"
+          label={SETTINGS.readAhead.label}
+          setting={SETTINGS.readAhead.id}
           description="Aleph reads the link’s page first and asks only when there is something to show, so the site learns of the link before your answer. Off, Aleph asks first and fetches nothing from a site before a yes."
         >
-          <Switch checked={readAhead} onChange={(on) => void readPagesFirst(on)} label="Read pages before asking" />
+          <Switch checked={readAhead} onChange={(on) => void readPagesFirst(on)} label={SETTINGS.readAhead.label} />
         </SettingsRow>
       </SettingsGroup>
       <SettingsGroup title="Sites">
@@ -30,11 +32,11 @@ export function PreviewsSection() {
           <SettingsEmpty>No sites yet.</SettingsEmpty>
         ) : (
           names.map((site) => (
-            <SettingsRow key={site} label={site}>
+            <SettingsRow key={site} label={site} setting={previewSiteSetting(site).id}>
               <Switch
                 checked={sites[site] === true}
                 onChange={(show) => void answerPreviewSite(site, show)}
-                label={`Show previews from ${site}`}
+                label={previewSiteSetting(site).on}
               />
               <button
                 type="button"

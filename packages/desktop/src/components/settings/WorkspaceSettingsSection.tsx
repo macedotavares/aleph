@@ -7,6 +7,7 @@ import { useWorkspaceSettings } from '../../hooks/useWorkspaceSettings.js'
 import { getWorkspaceStatus, showEmojiPanel } from '../../lib/ipc.js'
 import { RemoveButton } from '../buttons/RemoveButton.js'
 import { SettingsGroup, SettingsPage, SettingsRow } from './SettingsLayout.js'
+import { SETTINGS } from '../../lib/settings-catalog.js'
 
 // Settings › Workspace (docs/plans/workspace-settings.md): the workspace's
 // own name and emoji, kept in `.aleph/settings.json` in its folder and
@@ -97,7 +98,8 @@ export function WorkspaceSettingsSection() {
             2026-10-20); its remove button inside its box, as a search
             field holds its clear button (your Inbox, 2026-10-28). */}
         <SettingsRow
-          label="Name"
+          label={SETTINGS.workspaceName.label}
+          setting={SETTINGS.workspaceName.id}
           description="The emoji and the name show in the switcher and the recent workspaces, the name in the window's title. Its folder keeps its own."
         >
           <span className="settings-workspace-emoji-box">

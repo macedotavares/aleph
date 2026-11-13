@@ -5,10 +5,13 @@
 import { isNearMatch, rankByWords } from '@aleph/shared'
 import { IS_MAC } from './keys.js'
 
-export type ActionGroup = 'Row' | 'Text' | 'Go to' | 'App'
+export type ActionGroup = 'Row' | 'Text' | 'Go to' | 'App' | 'Settings'
 
-/** The groups, in the order the palette lists them. */
-export const ACTION_GROUPS: readonly ActionGroup[] = ['Row', 'Text', 'Go to', 'App']
+/**
+ * The groups, in the order the palette lists them; Settings' switches,
+ * choices and values last (`lib/settings-catalog.ts`).
+ */
+export const ACTION_GROUPS: readonly ActionGroup[] = ['Row', 'Text', 'Go to', 'App', 'Settings']
 
 export interface PaletteAction {
   /** Stable: custom shortcuts (K2) rebind by it. */

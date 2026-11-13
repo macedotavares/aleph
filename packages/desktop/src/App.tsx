@@ -11,7 +11,9 @@ import { selectedText } from './lib/editor-dom.js'
 import { SidebarPinnedSection, SidebarRecentSection } from './components/SidebarPinnedTree.js'
 import { useSidebarSettings } from './hooks/useSidebarSettings.js'
 import { WorkspaceSetup } from './components/WorkspaceSetup.js'
-import { SettingsPane } from './components/settings/SettingsPane.js'
+import { SettingsPane, type SettingsAt } from './components/settings/SettingsPane.js'
+import type { SettingsSectionId } from './lib/settings-catalog.js'
+import { useSettingsActions } from './hooks/useSettingsActions.js'
 import { newWindow, onCloseTab, onNewTab, onOpenBlock, openCapture, onOpenSettings as onOpenSettingsFromMenu, onPasteAsClones, onSelectAll, takeOpenUrl, triggerPaste } from './lib/ipc.js'
 import { TabBar } from './components/TabBar.js'
 import { useViewTitle } from './hooks/useViewTitle.js'
@@ -442,6 +444,12 @@ function SidebarLists() {
  * directions. A component that unmounts with the view cannot fade out: React
  * has already taken it out of the tree.
  */
+/** Cmd+K's Settings group, read from the same hooks Settings' rows read: within the providers they need. */
+function SettingsActions({ openAt }: { openAt: (section: SettingsSectionId, row: string) => void }) {
+  useSettingsActions(openAt)
+  return null
+}
+
 function GraphBackdrop() {
   const { view } = useNavigationContext()
   // The same condition AppContent renders <GraphView> on, deliberately — not
@@ -947,6 +955,12 @@ function AppShell({ workspacePath }: { workspacePath: string | null }) {
   // from the gear at the sidebar's foot. It floats over the live app with no scrim: what
   // it changes — the chrome tint, the accent — previews on the real window.
   const [settingsOpen, setSettingsOpen] = useState(false)
+  // Where Cmd+K opened Settings: a row it puts focus on (lib/settings-catalog.ts).
+  const [settingsAt, setSettingsAt] = useState<SettingsAt | null>(null)
+  const openSettingsAt = useCallback((section: SettingsSectionId, row: string) => {
+    setSettingsAt((was) => ({ section, row, seq: (was?.seq ?? 0) + 1 }))
+    setSettingsOpen(true)
+  }, [])
 
   // Cmd+K, the command palette (K1, docs/plans/command-palette.md): the
   // actions on offer when it opens, and what had the focus, to give back.
@@ -1099,6 +1113,7 @@ function AppShell({ workspacePath }: { workspacePath: string | null }) {
       <TagColorsProvider>
       <FileNodesProvider>
       <LinkTints />
+      <SettingsActions openAt={openSettingsAt} />
       <DayYears />
       <div
         ref={layoutRef}
@@ -1124,7 +1139,15 @@ function AppShell({ workspacePath }: { workspacePath: string | null }) {
           onToggleSidebar={() => setSidebarOpen(o => !o)}
           scrolled={scrolled}
         />
-        {settingsOpen && <SettingsPane onClose={() => setSettingsOpen(false)} />}
+        {settingsOpen && (
+          <SettingsPane
+            at={settingsAt}
+            onClose={() => {
+              setSettingsOpen(false)
+              setSettingsAt(null)
+            }}
+          />
+        )}
         {palette !== null && <CommandPalette actions={palette.actions} onClose={closePalette} />}
         <SortOffDialog />
         <main className="app-main" ref={mainRefs} onScroll={onMainScroll}>

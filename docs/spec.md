@@ -2785,14 +2785,20 @@ stood (§11.7).
 
 Cmd+K opens the palette (K1, `docs/plans/command-palette.md`): the box
 Cmd+F opens, listing actions by name, each with its key. Grouped while
-nothing is typed (Row and Text for the row being edited, Go to, App), best
-matches first once something is. The Row actions are the row's own menu and
+nothing is typed (Row and Text for the row being edited, Go to, App,
+Settings), best matches first once something is. The Row actions are the row's own menu and
 its keys (Indent, Move up, New child row, Open the row, Expand…); Text is
 the emphasis and code; Go to the sections, Today, Random node (a node of
 the Library by chance, Cmd+Shift+L), Back, Forward and Search; App Settings,
-the sidebar, Undo and Redo. An action with a key runs as the
-key does, on the row the palette opened over, its caret and selection given
-back. Cmd+F stays the box for nodes.
+the sidebar, Undo and Redo. Settings is every setting (since 2026-11-13,
+`lib/settings-catalog.ts`, whose words Settings' rows read too): a switch or
+a choice sets its value at once, one action per state it can take, its
+current one left out ("Theme: Dark", "Turn spellcheck off", "Hide Recent
+from the sidebar"); a value typed or slid opens Settings at its row, its
+control focused ("Chrome hue…", "Nodes in Recent…", "Default tag for
+clippings…", "Workspace name and emoji…"). They take no keys of their own.
+An action with a key runs as the key does, on the row the palette opened
+over, its caret and selection given back. Cmd+F stays the box for nodes.
 
 #### Custom shortcuts
 

@@ -6,12 +6,6 @@ export { type ThemePreference } from '@aleph/shared'
 
 const STORAGE_KEY = 'aleph.theme'
 
-export const THEME_LABELS: Record<ThemePreference, string> = {
-  system: 'Auto',
-  light: 'Light',
-  dark: 'Dark',
-}
-
 function readStored(): ThemePreference {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
