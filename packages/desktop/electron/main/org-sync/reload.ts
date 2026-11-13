@@ -107,6 +107,8 @@ export type Reloaded =
       changed: string[]
       /** The headings that read differently in the text: what the toast counts. */
       outside: number
+      /** The rows that hold what changed, by id, with how many of their rows did (the toast's places). */
+      places: Array<{ id: string; rows: number }>
     }
   | {
       ok: false
@@ -321,7 +323,7 @@ function compareAndWrite(
   const reads = opts.scope
   // The same texts: nothing to read. A rebuild behind the window whose
   // files nothing wrote while it built catches up so (§2).
-  if (before.text === after.text && before.trash === after.trash) return { ok: true, headings: 0, lists: 0, changed: [], outside: 0 }
+  if (before.text === after.text && before.trash === after.trash) return { ok: true, headings: 0, lists: 0, changed: [], outside: 0, places: [] }
   // Both read in the zone the index read the files in, which the save
   // after writes them in (docs/plans/home-time-zone.md).
   const zone = readIndexZone(db)
@@ -402,7 +404,7 @@ function compareAndWrite(
   const preamble = parsePreamble(after.text)
 
   if (own.size === 0 && went.size === 0 && lists.size === 0 && tags.size === 0 && !trashChanged && preamble === parsePreamble(before.text)) {
-    return { ok: true, headings: 0, lists: 0, changed: [], outside: 0 }
+    return { ok: true, headings: 0, lists: 0, changed: [], outside: 0, places: [] }
   }
 
   db.pragma('foreign_keys = OFF')
@@ -615,7 +617,33 @@ function compareAndWrite(
   } finally {
     db.pragma('foreign_keys = ON')
   }
-  return { ok: true, headings: own.size + went.size, lists: lists.size, changed: [...own, ...went], outside: outside.size }
+  return { ok: true, headings: own.size + went.size, lists: lists.size, changed: [...own, ...went], outside: outside.size, places: placesOf(a, b, own, went, lists) }
+}
+
+/**
+ * The rows that hold what a reload changed (the toast's "Show what
+ * changed", your answer of 2026-11-13): for each row that came, changed or
+ * went, the nearest row above it that was there before, with how many it
+ * holds; a list only reordered, one.
+ */
+function placesOf(a: Read, b: Read, own: ReadonlySet<string>, went: ReadonlySet<string>, lists: ReadonlySet<string>): Array<{ id: string; rows: number }> {
+  const places = new Map<string, number>()
+  const there = (id: string) => b.byId.has(id)
+  const holder = (id: string, scan: Read): string | null => {
+    let parent = scan.byId.get(id)?.parentId ?? null
+    while (parent !== null && !there(parent)) parent = a.byId.get(parent)?.parentId ?? null
+    return parent
+  }
+  for (const id of own) {
+    const at = holder(id, a)
+    if (at !== null) places.set(at, (places.get(at) ?? 0) + 1)
+  }
+  for (const id of went) {
+    const at = holder(id, b)
+    if (at !== null) places.set(at, (places.get(at) ?? 0) + 1)
+  }
+  for (const parent of lists) if (there(parent) && a.byId.has(parent) && !places.has(parent)) places.set(parent, 1)
+  return [...places].map(([id, rows]) => ({ id, rows }))
 }
 
 /** What a reload wrote, for the passes after it. */

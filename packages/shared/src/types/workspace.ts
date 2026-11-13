@@ -1,3 +1,4 @@
+import type { AncestorEntry } from './block.js'
 import { DEFAULT_APPEARANCE, DEFAULT_TEXT_SETTINGS, type AppearanceSettings, type TextSettings } from './appearance.js'
 import type { Keymap } from './keymap.js'
 import { DEFAULT_PREVIEW_SETTINGS, type PreviewSettings } from './link-preview.js'
@@ -68,6 +69,27 @@ export interface WorkspaceReload {
   headings: number
   /** Blocks changed on both sides: Aleph's text kept, the file's beside it as a copy. */
   conflicts: number
+  /**
+   * The rows that hold what changed, each with how many of its rows did: the
+   * toast's "Show what changed" (your answer of 2026-11-13). Empty for a
+   * reload of the whole folder, which can't name them.
+   */
+  places: ReloadPlace[]
+  /** When it was reloaded, in ms: its History version is the one written outside Aleph then. */
+  at: number
+  /** The reload is a version of History's: this computer writes the files (EA13c). */
+  versioned: boolean
+}
+
+/** A row a reload changed rows under, or whose text it changed: an item for a new Status line, a day for a new row in it. */
+export interface ReloadPlace {
+  blockId: string
+  /** Its text, as a label. */
+  label: string
+  /** Its path, as a search result shows it. */
+  ancestors: AncestorEntry[]
+  /** How many of its rows came, changed or went (1 for a list only reordered). */
+  rows: number
 }
 
 /** Settings › Calendar (VZ2, docs/plans/virtualization.md). */

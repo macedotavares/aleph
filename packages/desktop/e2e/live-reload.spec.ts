@@ -46,13 +46,63 @@ test('a heading written into the file shows in the open window, with no reload, 
     // Claude writes a heading under Home.
     writeFileSync(org, readFileSync(org, 'utf8').replace('* Second row\n', '* Written by Claude\n* Second row\n'))
     await expect(page.locator('.block-editor-input', { hasText: /^Written by Claude$/ })).toBeVisible()
-    await expect(page.locator('.toast')).toHaveText('Updated from the file: 1 heading')
+    await expect(page.locator('.toast .toast-text')).toHaveText('Updated from the file: 1 heading')
     // The same page: no window reload.
     expect(await page.evaluate(() => (window as unknown as { beforeReload?: boolean }).beforeReload)).toBe(true)
     // The heading has its id in the file, written back by the load.
     await expect.poll(() => readFileSync(org, 'utf8')).toMatch(/^\* Written by Claude\n:PROPERTIES:\n:ID: /m)
-    // It holds 3 s and leaves.
+    // It holds, with what changed a click away, till a key or a press elsewhere.
+    await expect(page.locator('.toast-action', { hasText: 'Show what changed' })).toBeVisible()
+    await page.waitForTimeout(3500)
+    await expect(page.locator('.toast')).toHaveCount(1)
+    await page.keyboard.press('Shift')
+    await expect(page.locator('.toast')).toHaveCount(1)
+    await page.mouse.click(600, 300)
     await expect(page.locator('.toast')).toHaveCount(0, { timeout: 6000 })
+  } finally {
+    await ws.close()
+  }
+})
+
+// Your answer, 2026-11-13: the toast carries one action, "Show what
+// changed". One place changed: it opens that place in History at the
+// reload's version, its rows marked. Several: a list of them, each with how
+// many of its rows changed, each opening the same way.
+test('Show what changed opens the place in History at the reload’s version, or a list of the places', async () => {
+  const ws = await launchWith(ORG)
+  const { page } = ws
+  const org = join(ws.dir, 'home.org')
+  try {
+    await gotoSection(page, 'Home')
+    await expect(editorOf(page, SECOND)).toHaveText('Second row')
+    writeFileSync(org, readFileSync(org, 'utf8').replace('* Second row\n', '* Written by Claude\n* Second row\n'))
+    await expect(page.locator('.toast .toast-text')).toHaveText('Updated from the file: 1 heading')
+    await page.locator('.toast-action', { hasText: 'Show what changed' }).click()
+    await expect(page.locator('.history-bar')).toBeVisible()
+    await expect(page.locator('.outline-item-row.is-history-added', { hasText: 'Written by Claude' })).toBeVisible()
+    await page.locator('.history-bar button', { hasText: 'Close' }).click()
+    await expect(page.locator('.history-bar')).toHaveCount(0)
+
+    // Two places: a row under Home, and one under First row.
+    await expect.poll(() => readFileSync(org, 'utf8')).toMatch(/^\* Written by Claude\n:PROPERTIES:\n:ID: /m)
+    await page.waitForTimeout(1500)
+    const text = readFileSync(org, 'utf8')
+      .replace('* Second row\n', '* Also by Claude\n* Second row\n')
+      .replace(/(\* First row\n(?::[^\n]*\n)*?:END:\n)/m, '$1** Under the first\n** And another under it\n')
+    writeFileSync(org, text)
+    await expect(page.locator('.toast .toast-text')).toHaveText('Updated from the file: 2 headings')
+    await page.locator('.toast-action', { hasText: 'Show what changed' }).click()
+    const entries = page.locator('.toast-menu .toast-menu-item')
+    await expect(entries).toHaveCount(2)
+    await expect(entries.nth(0)).toContainText('First row')
+    await expect(entries.nth(0)).toContainText('2 rows')
+    await expect(entries.nth(1)).toContainText('Home')
+    await expect(entries.nth(1)).toContainText('1 row')
+    // The toast stays while the list is open; a pick opens that place.
+    await expect(page.locator('.toast')).toHaveCount(1)
+    await entries.nth(0).click()
+    await expect(page.locator('.history-bar')).toBeVisible()
+    await expect(page.locator('.outline-item-row.is-history-added', { hasText: 'Under the first' })).toBeVisible()
   } finally {
     await ws.close()
   }
@@ -95,7 +145,7 @@ test('an undo never reverts an edit made outside: the step is dropped, with the 
     await expect.poll(() => readFileSync(org, 'utf8')).toContain('* Second row typed\n')
     // Claude rewrites the row the step typed into.
     writeFileSync(org, readFileSync(org, 'utf8').replace('* Second row typed\n', '* Rewritten by Claude\n'))
-    await expect(page.locator('.toast')).toHaveText('Updated from the file: 1 heading')
+    await expect(page.locator('.toast .toast-text')).toHaveText('Updated from the file: 1 heading')
     await expect(editorOf(page, SECOND)).toHaveText('Rewritten by Claude')
     await editorOf(page, FIRST).click()
     await page.keyboard.press('Meta+z')
@@ -120,7 +170,7 @@ test("today's page, a day with no rows, keeps its day through a reload", async (
     await expect(page.locator('.section-title-wrapper .today-marker')).toBeVisible()
     const today = await title.textContent()
     writeFileSync(org, readFileSync(org, 'utf8').replace('* Second row\n', '* Written by Claude\n* Second row\n'))
-    await expect(page.locator('.toast')).toHaveText('Updated from the file: 1 heading')
+    await expect(page.locator('.toast .toast-text')).toHaveText('Updated from the file: 1 heading')
     await expect(title).toHaveText(today!)
     // A row made there lands in the day, and the file then holds it.
     await page.locator('.outline-item-add-row').last().click()
@@ -145,7 +195,7 @@ test('a page whose node an edit outside deleted moves up its path', async () => 
     await expect(page.locator('.hoist-title')).toContainText('Second row')
     // Claude deletes the row's heading, its drawer with it.
     writeFileSync(org, readFileSync(org, 'utf8').replace(/^\* Second row\n(?::[^\n]*\n)*?:END:\n/m, ''))
-    await expect(page.locator('.toast')).toHaveText(/^Updated from the file/)
+    await expect(page.locator('.toast .toast-text')).toHaveText(/^Updated from the file/)
     await expect(page.locator('.hoist-title')).toHaveCount(0)
     await expect(editorOf(page, FIRST)).toHaveText('First row')
   } finally {

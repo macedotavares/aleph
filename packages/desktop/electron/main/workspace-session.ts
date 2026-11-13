@@ -19,8 +19,9 @@ import { newBlockId } from '@aleph/shared'
 import { appendFileSync, mkdirSync, readFileSync, rmSync, watch, writeFileSync, type FSWatcher } from 'node:fs'
 import { auditScope } from './audit.js'
 import { dirname, join } from 'node:path'
-import { changedSections, joinFolder, mergeOrg, namedByLayout, scanSections, splitText } from '@aleph/org'
-import type { WorkspaceReload, WorkspaceStatus } from '@aleph/shared'
+import { changedSections, flattenOrgLabel, joinFolder, mergeOrg, namedByLayout, scanSections, splitText } from '@aleph/org'
+import type { ReloadPlace, WorkspaceReload, WorkspaceStatus } from '@aleph/shared'
+import { buildAncestorPaths } from './services/placements.js'
 import { DB_FILENAME, openDatabase, removeIndex } from './db/index.js'
 import { loadBroadcast, loadFiles } from './org-sync/load-files.js'
 import { reloadByFiles, reloadByHeading, type Reloaded, type WorkspaceTexts } from './org-sync/reload.js'
@@ -162,6 +163,28 @@ const WATCH_WAITS = 3
  * late. A stat costs nothing.
  */
 const WATCH_POLL_MS = 5000
+
+/**
+ * A reload's places for the toast (your answer of 2026-11-13): each the row
+ * that holds what changed, its label and its path, as a search result shows
+ * them, most rows first.
+ */
+function reloadPlaces(db: Database, found: ReadonlyArray<{ id: string; rows: number }>): ReloadPlace[] {
+  const ctx: Ctx = { db, requestOrgSync: () => {} }
+  const live = found.filter(p => db.prepare('SELECT 1 FROM blocks WHERE id = ? AND id NOT IN (SELECT block_id FROM trash)').get(p.id) !== undefined)
+  const parentOf = db.prepare('SELECT parent_id FROM placements WHERE block_id = ? ORDER BY created_at ASC, rowid ASC LIMIT 1').pluck()
+  const contentOf = db.prepare('SELECT content FROM blocks WHERE id = ?').pluck()
+  const parents = live.map(p => (parentOf.get(p.id) as string | null | undefined) ?? null)
+  const paths = buildAncestorPaths(ctx, parents)
+  return live
+    .map((p, i) => ({
+      blockId: p.id,
+      label: flattenOrgLabel((contentOf.get(p.id) as string | undefined) ?? ''),
+      ancestors: (parents[i] !== null ? paths.get(parents[i]!) : undefined) ?? [],
+      rows: p.rows,
+    }))
+    .sort((x, y) => y.rows - x.rows)
+}
 
 /** Hears the index reloaded from the file. Given by the app, which tells the windows. */
 export type ReloadListener = (reload: WorkspaceReload) => void
@@ -1076,7 +1099,14 @@ export function createWorkspaceSession(
             ` (${byHeading.read} of ${records.size} files read, ${byHeading.headings} headings and ${byHeading.lists} lists written, ${byHeading.outside} headings changed outside` +
             `${pending ? `, merged with an unsaved edit, ${conflicts} conflicts` : ''})`,
         )
-        onReload({ changed: byHeading.changed, headings: byHeading.outside, conflicts })
+        onReload({
+          changed: byHeading.changed,
+          headings: byHeading.outside,
+          conflicts,
+          places: reloadPlaces(db, byHeading.places),
+          at: Date.now(),
+          versioned: history !== null,
+        })
         // The windows hear what the writes changed, as for any write.
         notifyGraphChanged()
         return 'reloaded'
@@ -1136,7 +1166,7 @@ export function createWorkspaceSession(
         `[org] reloaded from the files in ${Math.round(performance.now() - start)} ms` +
           ` (${sections.blocks.size} headings changed outside${pending ? `, merged with an unsaved edit, ${conflicts} conflicts` : ''})`,
       )
-      onReload({ changed: [...sections.blocks], headings: sections.blocks.size, conflicts })
+      onReload({ changed: [...sections.blocks], headings: sections.blocks.size, conflicts, places: [], at: Date.now(), versioned: history !== null })
       // The index was built whole: its change set names everything.
       sendEverything()
       // The phone's snapshot follows the files, as it follows a save (M2).

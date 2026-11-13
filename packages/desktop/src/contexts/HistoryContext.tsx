@@ -40,7 +40,8 @@ export interface HistoryState {
 
 interface HistoryContextValue {
   state: HistoryState | null
-  openHistory: (blockId: string) => Promise<void>
+  /** The node's history, at the version `choose` names in its list (newest first), or the newest. */
+  openHistory: (blockId: string, choose?: (versions: readonly NodeVersion[]) => number) => Promise<void>
   show: (index: number) => Promise<void>
   restore: () => Promise<void>
   close: () => Promise<void>
@@ -133,12 +134,14 @@ export function HistoryProvider({ children }: { children: ReactNode }) {
   )
 
   const openHistory = useCallback(
-    async (blockId: string) => {
+    async (blockId: string, choose?: (versions: readonly NodeVersion[]) => number) => {
       const versions = await localDataService.historyVersions(blockId)
-      const next: HistoryState = { node: blockId, versions, index: 0, opened: null, shown: null }
+      const chosen = choose === undefined ? 0 : choose(versions)
+      const index = chosen >= 0 && chosen < versions.length ? chosen : 0
+      const next: HistoryState = { node: blockId, versions, index, opened: null, shown: null }
       stateRef.current = next
       setState(next)
-      if (versions.length > 0) await show(0)
+      if (versions.length > 0) await show(index)
     },
     [show],
   )

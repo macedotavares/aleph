@@ -366,7 +366,14 @@ first row says "Changed outside Aleph at 14:03; Aleph's edit kept above". A
 save and quit that find a file changed take the same merge. History keeps
 the files' version and the one Aleph writes back. A toast at the bottom of
 the window says "Updated from the file: 3 headings", with "1 kept beside
-yours" after a conflict, and an undo step that names a heading changed
+yours" after a conflict, and carries "Show what changed" (since
+2026-11-13): when the reload changed one place, the row that holds what
+changed (an item for a new Status line, a day for a new row in it), it
+opens that place in History at the reload's version, its rows marked; when
+it changed several, a list of them above the toast, each with how many of
+its rows changed and its path, each opening the same way. The toast holds
+until a key or a press elsewhere; a reload History has no version of
+(another computer writes the files) carries no action. An undo step that names a heading changed
 outside is dropped when reached, with the bell. Aleph never writes over an
 edit made outside. The phone never writes the files (phase 2), and
 multiplayer has to settle what the files mean for shared blocks (phase 4).

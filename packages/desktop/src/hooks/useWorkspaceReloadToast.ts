@@ -1,7 +1,8 @@
 import { useEffect } from 'react'
-import type { WorkspaceReload } from '@aleph/shared'
+import type { NodeVersion, ReloadPlace, WorkspaceReload } from '@aleph/shared'
+import { useHistory } from '../contexts/HistoryContext.js'
 import { localDataService } from '../services/local-data-service.js'
-import { showToast } from '../lib/toast.js'
+import { showToast, type ToastAction } from '../lib/toast.js'
 
 /** The toast's words for a reload from the file (LR1, docs/plans/live-reload.md). */
 export function reloadToastText(reload: WorkspaceReload): string {
@@ -16,11 +17,62 @@ export function leftOutToastText(files: readonly string[]): string {
   return `Left out of the workspace: ${named}`
 }
 
+/** How far before the reload its History version may be dated: it is committed as the reload starts. */
+const VERSION_SLACK_MS = 60_000
+
+/**
+ * The version that shows what a reload changed under a place: the oldest
+ * since the reload that changed its rows. The reload's own, when the rows
+ * it brought carry ids (the backlog's script writes them); Aleph's save
+ * right after it otherwise, which gives a heading typed in Emacs its id,
+ * since History tells rows apart by id. The reload's own version when
+ * neither marks a row; the newest when none is found.
+ */
+export function reloadVersion(versions: readonly NodeVersion[], at: number): number {
+  let reload = -1
+  for (let i = versions.length - 1; i >= 0; i--) {
+    const v = versions[i]!
+    if (v.at < at - VERSION_SLACK_MS) continue
+    if (v.writer === 'outside' && reload === -1) reload = i
+    if (reload !== -1 && v.changed > 0) return i
+  }
+  return reload === -1 ? 0 : reload
+}
+
+/**
+ * The toast's "Show what changed" (your answer of 2026-11-13): one place
+ * opens in History at the reload's version, its rows marked; several open a
+ * list of them, each with how many of its rows changed, each opening the
+ * same way. None for a reload History has no version of (another computer
+ * writes the files), or that names no place.
+ */
+export function reloadToastActions(reload: WorkspaceReload, open: (place: ReloadPlace) => void): ToastAction[] {
+  if (!reload.versioned || reload.places.length === 0) return []
+  const label = 'Show what changed'
+  if (reload.places.length === 1) return [{ label, run: () => open(reload.places[0]!) }]
+  return [{
+    label,
+    run: () => {},
+    menu: reload.places.map(place => ({
+      key: place.blockId,
+      title: place.label,
+      ancestors: place.ancestors,
+      aside: `${place.rows} ${place.rows === 1 ? 'row' : 'rows'}`,
+      run: () => open(place),
+    })),
+  }]
+}
+
 /**
  * Says each reload from the file in the window's toast, once the window has
- * read again; and each file the load leaves out, once a session.
+ * read again, with what it changed a click away; and each file the load
+ * leaves out, once a session.
  */
 export function useWorkspaceReloadToast(): void {
-  useEffect(() => localDataService.onWorkspaceReloaded(reload => showToast(reloadToastText(reload))), [])
+  const { openHistory } = useHistory()
+  useEffect(() => localDataService.onWorkspaceReloaded(reload => {
+    const open = (place: ReloadPlace) => void openHistory(place.blockId, versions => reloadVersion(versions, reload.at))
+    showToast(reloadToastText(reload), reloadToastActions(reload, open))
+  }), [openHistory])
   useEffect(() => localDataService.onWorkspaceLeftOut(files => showToast(leftOutToastText(files))), [])
 }

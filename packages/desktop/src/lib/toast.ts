@@ -8,10 +8,32 @@
 // button or of its keys; any other key or a press elsewhere dismisses it,
 // and that key or press then does what it always does.
 
+import type { AncestorEntry } from '@aleph/shared'
+
 export interface ToastAction {
   label: string
-  /** The keys that run it while the toast shows, as the keymap writes them ('Mod+Alt+ArrowRight'). */
-  keys: string
+  /**
+   * The keys that run it while the toast shows, as the keymap writes them
+   * ('Mod+Alt+ArrowRight'). None: a button alone, where any key a row takes
+   * would be the toast's (a reload's "Show what changed").
+   */
+  keys?: string
+  run: () => void
+  /**
+   * A list the action opens in place of running (design-system D87's
+   * overlay menu, from the action), which keeps the toast while it is open;
+   * a pick runs its entry.
+   */
+  menu?: readonly ToastMenuEntry[]
+}
+
+/** One entry of an action's list: a place, as a search result shows it. */
+export interface ToastMenuEntry {
+  key: string
+  title: string
+  ancestors: AncestorEntry[]
+  /** Beside the title, in the faint ink. */
+  aside?: string
   run: () => void
 }
 

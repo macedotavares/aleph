@@ -472,6 +472,40 @@ describe('a reload by heading builds what a full load of the new text builds', (
     }
   })
 
+  // Your answer, 2026-11-13: the toast's "Show what changed" opens the row
+  // that holds what changed, an item for a new Status line, a day for a new
+  // row in it, with how many of its rows changed.
+  it('names the rows that hold what the text changed, with how many of their rows did', () => {
+    const root = mkdtempSync(join(tmpdir(), 'aleph-reload-'))
+    try {
+      const first = load(corpus, join(root, 'first'))
+      const before = saved(first)
+      first.close()
+      const placesOf = (change: (text: string) => string, dir: string) => {
+        const db = load(before, join(root, dir))
+        try {
+          const r = reloadByHeading(db, before, { text: change(before.text), trash: before.trash }, { now: NOW })
+          return r.ok ? r.places.map(p => `${p.id === HOME ? 'Home' : p.id} ${p.rows}`).sort() : ['refused']
+        } finally {
+          db.close()
+        }
+      }
+      const home = before.text.indexOf(`:ID: ${HOME}\n`)
+      const after = before.text.indexOf(':END:\n', home) + ':END:\n'.length
+      const insert = (lines: string) => (t: string) => `${t.slice(0, after)}${lines}${t.slice(after)}`
+      // Two rows typed under Home: Home holds them.
+      expect(placesOf(insert('*** Typed in Emacs\n*** And another\n'), 'two')).toEqual(['Home 2'])
+      // A row and a row under it, both new: the one that was there before holds both.
+      expect(placesOf(insert('*** A new item\n**** Status: done\n'), 'nested')).toEqual(['Home 2'])
+      // A row's text changed: the row above it holds the change.
+      const retitled = placesOf(t => t.replace('*** A new row\n', '*** A new row, edited\n'), 'retitle')
+      expect(retitled).toHaveLength(1)
+      expect(retitled[0]!.endsWith(' 1')).toBe(true)
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
   // `RELOAD_SEEDS=400 RELOAD_EDITS=6` runs a longer walk by hand, and
   // `RELOAD_FROM=62 RELOAD_SEEDS=62` one seed of it.
   // Seed 267 of 2026-10-29 (a8355de3): a trail's row placed again, a bare
