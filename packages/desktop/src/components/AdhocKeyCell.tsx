@@ -1,4 +1,5 @@
 import { displayTagName } from '@aleph/shared'
+import { TagName } from './TagName.js'
 import { useCallback, useState } from 'react'
 import { useCollapseContext } from '../contexts/CollapseContext.js'
 import { formatPropertyName } from '../lib/property-display.js'
@@ -61,7 +62,7 @@ export function AdhocKeyCell({ keyName, tags }: { keyName: string; tags: string[
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => { setMenu(null); void recordAddToTagFields(tag, { adhocKey: keyName }) }}
             >
-              <span className="block-context-menu-label">Add to #{displayTagName(tag)} fields</span>
+              <span className="block-context-menu-label">Add to <TagName tag={tag} /> fields</span>
             </button>
           ))}
         </ContextMenu>

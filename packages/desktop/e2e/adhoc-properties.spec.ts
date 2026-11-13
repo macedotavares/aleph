@@ -79,7 +79,7 @@ test.describe('an ad-hoc key in a block’s properties', () => {
     try {
       await openProperties(page)
       await page.locator('.property-table-key-adhoc', { hasText: 'Mood' }).click({ button: 'right' })
-      await menuItem(page, 'Add to #task fields').click()
+      await menuItem(page, 'Add to task fields').click()
       await page.waitForTimeout(1500)
       expect(bindingNames(ws)).toEqual(['status', 'Mood'])
     } finally {
@@ -100,15 +100,15 @@ test.describe('a property on a tagged block', () => {
       await openProperties(page)
       const key = page.locator('.property-table-key').filter({ hasText: 'notes' }).first()
       await key.locator('.outline-item-row').first().click({ button: 'right' })
-      await expect(menuItem(page, 'Add to #task fields')).toBeVisible()
-      await menuItem(page, 'Add to #task fields').click()
+      await expect(menuItem(page, 'Add to task fields')).toBeVisible()
+      await menuItem(page, 'Add to task fields').click()
       await page.waitForTimeout(1500)
       expect(bindingNames(ws)).toEqual(['status', 'notes'])
 
       // Bound now, so the entry is gone.
       await key.locator('.outline-item-row').first().click({ button: 'right' })
       await expect(page.locator('.block-context-menu')).toBeVisible()
-      await expect(menuItem(page, 'Add to #task fields')).toHaveCount(0)
+      await expect(menuItem(page, 'Add to task fields')).toHaveCount(0)
     } finally {
       await ws.close()
     }
@@ -152,7 +152,7 @@ test.describe('an ad-hoc key in the Fields picker', () => {
       await page.locator('.outline-item-add-row', { hasText: 'Add field' }).click()
       await page.waitForTimeout(700)
       const entry = page.locator('.field-candidate', { hasText: 'Create property from “Mood”' })
-      await expect(entry).toContainText('on 1 #task block')
+      await expect(entry).toContainText('on 1 task block')
       await entry.dispatchEvent('mousedown')
       await page.waitForTimeout(1500)
       expect(bindingNames(ws)).toEqual(['status', 'Mood'])

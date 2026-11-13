@@ -85,7 +85,7 @@ test('extending #task gives a child tag\'s blocks its fields, in the file, after
     await expect(extendsRow(page).locator('.settings-row-value')).toHaveText('None')
 
     await extendsRow(page).locator('.settings-row-value').click()
-    await page.locator('.picker-popover .picker-item', { hasText: /^#task$/ }).click()
+    await page.locator('.picker-popover .picker-item', { hasText: /^task$/ }).click()
     await page.keyboard.press('Escape')
     await expect(extendsRow(page).locator('.settings-row-value .block-tag-name')).toHaveText(['task'])
 
