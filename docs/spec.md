@@ -1205,6 +1205,17 @@ list their holders under "Parts" until the field is given a name; each part
 opens to its own fields and Parts, so the chain reads as an outline. The
 search's Part of clause follows the chain (§6.7).
 
+**Per tag** (since 2026-11-13, `docs/plans/inverse-by-tag.md`): a field on
+two tags or more sets each one's name and switch apart, a row per tag under
+its own, the tag's chip, its name typed in place (the field's own its
+placeholder) and its switch (On, Off, or as the field). They are kept on the
+definition as `:INVERSE_FOR: #reunião "Reuniões"` and `:PART_OF_FOR:
+#reunião nil`, each written only while a tag differs from the field. A holder
+answers to the first of its tags that carries the field, in the order it got
+them: on a project, its initiatives list under Iniciativas and are its
+parts, its meetings under Reuniões and are none, and a tag with no name
+leaves its holders in References.
+
 ### 5.5 Properties
 
 **Definitions are workspace-global, matched by name.** A definition is a row

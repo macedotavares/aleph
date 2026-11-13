@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { BlockWithPlacement, PrimitiveType, PropertyDefinition, PropertyDefinitionPatch } from '@aleph/shared'
+import type { BlockWithPlacement, PrimitiveType, PropertyDefinition, PropertyDefinitionPatch, TagFieldSettingPatch } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 import { historyStore } from '../services/history/index.js'
 import { useDataVersion, useTopicVersion } from '../contexts/DataVersion.js'
@@ -83,7 +83,16 @@ export function usePropertyDefinitions() {
     bump()
   }, [bump])
 
-  return { definitions: definitions ?? NONE, create, update, setType, remove, refresh }
+  // A field's heading and part-of switch for one tag (docs/plans/inverse-by-tag.md),
+  // one undo step, as the field's own are.
+  const setTagSetting = useCallback(async (propertyId: string, tag: string, patch: TagFieldSettingPatch) => {
+    const before = await localDataService.setTagFieldSetting(propertyId, tag, patch)
+    historyStore.run({ kind: 'setTagFieldSetting', propertyId, tag, before, after: patch }, propertyId)
+    refresh()
+    bump()
+  }, [refresh, bump])
+
+  return { definitions: definitions ?? NONE, create, update, setType, remove, refresh, setTagSetting }
 }
 
 const NONE: PropertyDefinition[] = []

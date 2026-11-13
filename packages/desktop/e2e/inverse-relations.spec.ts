@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
+import { elementInk } from './ink.js'
 
 const STAMP = '[2026-10-19 Mon 09:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -159,6 +160,79 @@ test('a part-of field lists its holders as Parts, each opening to its own, and t
     await levels.fill('')
     await expect.poll(results).toEqual(['Alfama', 'Lisbon', 'Rua dos Remédios'])
     await expect.poll(queryOf).toContain('"relation":"part-of","target":"' + PT + '"}')
+  } finally {
+    await ws.close()
+  }
+})
+
+// A field's heading and part-of switch per tag (docs/plans/inverse-by-tag.md).
+const CC = 'ie000000-0000-4000-a000-000000000101'
+const PROJECTO = 'ie000000-0000-4000-a000-000000000111'
+const BY_TAG = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Command Center
+${drawer(CC)}*** Plan the launch  :iniciativa:
+${drawer('ie000000-0000-4000-a000-000000000102', `:projecto: [[id:${CC}][Command Center]]\n`)}*** Weekly  :reunião:
+${drawer('ie000000-0000-4000-a000-000000000103', `:projecto: [[id:${CC}][Command Center]]\n`)}** Tags
+${drawer('00000000-0000-0000-0000-000000000004')}*** iniciativa
+${drawer('ie000000-0000-4000-a000-000000000121')}**** Fields
+${drawer('ie000000-0000-4000-a000-000000000131', ':KIND: fields\n')}***** [[ref:${PROJECTO}][projecto]]
+*** reunião
+${drawer('ie000000-0000-4000-a000-000000000122')}**** Fields
+${drawer('ie000000-0000-4000-a000-000000000132', ':KIND: fields\n')}***** [[ref:${PROJECTO}][projecto]]
+** Properties
+${drawer('00000000-0000-0000-0000-000000000005')}*** projecto
+${drawer(PROJECTO, ':TYPE: search-result\n:MULTI: false\n:INVERSE: Iniciativas\n:PART_OF: t\n')}`
+
+test('a field on two tags sets each one’s heading and switch apart, and the value lists them apart', async () => {
+  const ws = await launchWith(BY_TAG)
+  const { page } = ws
+  const org = () => workspaceText(ws.dir)
+  const projecto = () => org().split('*** projecto')[1]?.split(':END:')[0] ?? ''
+  try {
+    await gotoSection(page, 'Properties')
+    const field = page.locator('.outline-item-row').filter({ has: page.locator('.block-editor-input', { hasText: /^projecto$/ }) }).first()
+    await field.locator('.outline-item-bullet').first().click()
+    const tagRow = (tag: string) => page.locator('.settings-row--tag').filter({ has: page.locator('.block-tag-name', { hasText: new RegExp(`^${tag}$`) }) })
+    await expect(tagRow('iniciativa')).toBeVisible()
+    await expect(tagRow('reunião')).toBeVisible()
+    // Each heading's placeholder is the field's own.
+    await expect(tagRow('reunião').locator('.settings-row-input')).toHaveAttribute('placeholder', 'Iniciativas')
+
+    // The chip sits on its row's line: its centre on the bullet's, from the pixels, in both themes.
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme)
+      await page.waitForTimeout(150)
+      const chip = await elementInk(page, tagRow('reunião').locator('.block-tag'))
+      const bullet = await elementInk(page, tagRow('reunião').locator('.settings-row-bullet'))
+      expect(Math.abs((chip.top + chip.bottom) / 2 - (bullet.top + bullet.bottom) / 2), theme).toBeLessThanOrEqual(0.75)
+    }
+    await page.evaluate(() => document.documentElement.removeAttribute('data-theme'))
+
+    // #reunião's heading, then its switch off: the drawer writes both, by the tag.
+    await tagRow('reunião').locator('.settings-row-input').fill('Reuniões')
+    await page.keyboard.press('Enter')
+    await expect.poll(projecto).toContain(':INVERSE_FOR: #reunião "Reuniões"\n')
+    await tagRow('reunião').locator('.settings-row-value').click()
+    await page.locator('.settings-popover-item', { hasText: /^Off$/ }).click()
+    await expect.poll(projecto).toContain(':PART_OF_FOR: #reunião nil\n')
+    // The field's own switch names the tags it holds for.
+    await expect(page.locator('.settings-row', { hasText: 'A #iniciativa is part of its projecto' })).toBeVisible()
+
+    // Command Center lists its initiatives and its meetings apart.
+    await gotoSection(page, 'Home')
+    await page.locator(`.outline-item-row[data-row-block-id="${CC}"] .outline-item-bullet`).first().dblclick()
+    await expect(page.locator('.hoist-title')).toHaveText(['Command Center'])
+    const section = (name: string) => page.locator('.inverse-relations-section .references-subsection', { hasText: name })
+    await expect(section('Iniciativas').locator('.block-editor-input', { hasText: /^Plan the launch$/ })).toBeVisible()
+    await expect(section('Reuniões').locator('.block-editor-input', { hasText: /^Weekly$/ })).toBeVisible()
+    await expect(section('Iniciativas').locator('.block-editor-input', { hasText: /^Weekly$/ })).toHaveCount(0)
+
+    // Each was one step: two undos take both back.
+    await page.keyboard.press('Meta+z')
+    await expect.poll(projecto).not.toContain(':PART_OF_FOR:')
+    await page.keyboard.press('Meta+z')
+    await expect.poll(projecto).not.toContain(':INVERSE_FOR:')
   } finally {
     await ws.close()
   }

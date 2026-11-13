@@ -33,6 +33,7 @@ import type {
   Placement,
   PropertyDefinition,
   PropertyDefinitionPatch,
+  TagFieldSettingPatch,
   PropertyValue,
   ReferenceEntry,
   SearchQuery,
@@ -221,6 +222,10 @@ export class RecordedLocalDataService implements LocalDataService {
   }
   updatePropertyDefinition(id: string, patch: PropertyDefinitionPatch) {
     return this.raw.updatePropertyDefinition(id, patch)
+  }
+  // Recorded by `usePropertyDefinitions`, as a definition's update is.
+  setTagFieldSetting(propertyId: string, tag: string, patch: TagFieldSettingPatch) {
+    return this.raw.setTagFieldSetting(propertyId, tag, patch)
   }
   countFieldDefaultFill(propertyId: string) { return this.raw.countFieldDefaultFill(propertyId) }
   // Recorded by `recordFillFieldDefault`, which keeps the values written.

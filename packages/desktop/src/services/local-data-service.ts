@@ -49,6 +49,7 @@ import type {
   Placement,
   PropertyDefinition,
   PropertyDefinitionPatch,
+  TagFieldSettingPatch,
   PropertyValue,
   ReferenceEntry,
   SearchQuery,
@@ -368,6 +369,8 @@ export interface LocalDataService {
   ): Promise<Block[]>
   createPropertyDefinition(name: string, propType: string, multi: boolean): Promise<PropertyDefinition>
   updatePropertyDefinition(id: string, patch: PropertyDefinitionPatch): Promise<PropertyDefinition>
+  /** A field's heading and part-of switch for one tag; answers what it set before. */
+  setTagFieldSetting(propertyId: string, tag: string, patch: TagFieldSettingPatch): Promise<TagFieldSettingPatch>
   countFieldDefaultFill(propertyId: string): Promise<number>
   fillFieldDefault(propertyId: string): Promise<string[]>
   deletePropertyDefinition(id: string): Promise<void>
@@ -646,6 +649,9 @@ class ElectronLocalDataService implements LocalDataService {
   }
   createPropertyDefinition(name: string, propType: string, multi: boolean) {
     return ipc.createPropertyDefinition(name, propType, multi)
+  }
+  setTagFieldSetting(propertyId: string, tag: string, patch: TagFieldSettingPatch) {
+    return ipc.setTagFieldSetting(propertyId, tag, patch)
   }
   updatePropertyDefinition(id: string, patch: PropertyDefinitionPatch) {
     return ipc.updatePropertyDefinition(id, patch)

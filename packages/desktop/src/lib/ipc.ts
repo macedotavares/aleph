@@ -71,6 +71,7 @@ import type {
   NamedTag,
   ClippingsTag,
   TagSchemaProperty,
+  TagFieldSettingPatch,
   ThemePreference,
   UnlinkedMentions,
   RecentWorkspace,
@@ -1397,6 +1398,11 @@ export async function updatePropertyDefinition(
   patch: PropertyDefinitionPatch,
 ): Promise<PropertyDefinition> {
   return invoke<PropertyDefinition>('update_property_definition', { id, patch })
+}
+
+/** A field's heading and part-of switch for one tag; answers what it set before (docs/plans/inverse-by-tag.md). */
+export async function setTagFieldSetting(propertyId: string, tag: string, patch: TagFieldSettingPatch): Promise<TagFieldSettingPatch> {
+  return invoke<TagFieldSettingPatch>('set_tag_field_setting', { propertyId, tag, patch })
 }
 
 /** How many empty fields of the blocks already tagged the field's default would fill. */

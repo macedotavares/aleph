@@ -758,6 +758,8 @@ function primaryBlockIdForCommand(cmd: Command): string | null {
     case 'updatePropertyDefinition':
       // The definition IS a block, so focus can land on it.
       return cmd.id
+    case 'setTagFieldSetting':
+      return cmd.propertyId
     case 'setTagColor':
     case 'setDateValue':
     case 'setClippingsTag':
@@ -929,6 +931,10 @@ async function applyCommand(
     }
     case 'updatePropertyDefinition': {
       await svc.updatePropertyDefinition(cmd.id, dir === 'undo' ? cmd.before : cmd.after)
+      return
+    }
+    case 'setTagFieldSetting': {
+      await svc.setTagFieldSetting(cmd.propertyId, cmd.tag, dir === 'undo' ? cmd.before : cmd.after)
       return
     }
     case 'setTagPropertyRequired': {

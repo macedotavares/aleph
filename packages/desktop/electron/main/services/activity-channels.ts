@@ -227,6 +227,7 @@ export const CHANNELS: Record<string, ChannelUse> = {
     },
   },
   update_property_definition: on('id'),
+  set_tag_field_setting: on('propertyId', x => ({ tag: x['tag'] })),
   count_field_default_fill: READ,
   fill_field_default: on('propertyId'),
   delete_property_definition: on('id'),

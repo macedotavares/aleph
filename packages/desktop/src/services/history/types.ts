@@ -1,4 +1,4 @@
-import type { BlockWithPlacement, PasteReceipt, RelabelReceipt, AddedTag, ClearedTemplateMark, FieldAddress, SetTagTaskResult, TaskBoxChange, TaskFieldSnapshot, RepeatReceipt, BlockKind, BoundFieldRow, DissolvedLibraryNode, TaskState, PromotedAdhocKey, NodeNames, PropertyDefinitionPatch, SearchQuery, BlockView, RestoreReceipt, HiddenBlockField, DateRepeatChange, RemovedRow } from '@aleph/shared'
+import type { BlockWithPlacement, PasteReceipt, RelabelReceipt, AddedTag, ClearedTemplateMark, FieldAddress, SetTagTaskResult, TaskBoxChange, TaskFieldSnapshot, RepeatReceipt, BlockKind, BoundFieldRow, DissolvedLibraryNode, TaskState, PromotedAdhocKey, NodeNames, PropertyDefinitionPatch, TagFieldSettingPatch, SearchQuery, BlockView, RestoreReceipt, HiddenBlockField, DateRepeatChange, RemovedRow } from '@aleph/shared'
 
 // One user-facing mutation, with enough state to forward-apply and inverse-apply
 // without further reads. Replay uses the raw (non-recording) data service.
@@ -101,6 +101,14 @@ export type Command =
       id: string
       before: PropertyDefinitionPatch
       after: PropertyDefinitionPatch
+    }
+  // A field's heading and part-of switch for one tag (docs/plans/inverse-by-tag.md).
+  | {
+      kind: 'setTagFieldSetting'
+      propertyId: string
+      tag: string
+      before: TagFieldSettingPatch
+      after: TagFieldSettingPatch
     }
   // `required` is per-(tag, property), so both name the binding.
   | {

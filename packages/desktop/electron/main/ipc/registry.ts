@@ -34,6 +34,7 @@ import * as trash from '../services/trash.js'
 import * as trashView from '../services/trash-view.js'
 import * as tagContainers from '../services/tag-containers.js'
 import * as tagColors from '../services/tag-colors.js'
+import * as tagFieldSettings from '../services/tag-field-settings.js'
 import * as rowFacts from '../services/row-facts.js'
 import * as tagClippings from '../services/tag-clippings.js'
 import * as tagChildren from '../services/tag-children.js'
@@ -185,6 +186,9 @@ export const HANDLERS: Record<string, Handler> = {
     blocks.createPropertyDefinition(c, a(x, 'name'), a(x, 'propType'), a(x, 'multi')),
   update_property_definition: (c, x) =>
     blocks.updatePropertyDefinition(c, a(x, 'id'), a(x, 'patch')),
+  // A field's heading and part-of switch for one tag (docs/plans/inverse-by-tag.md).
+  set_tag_field_setting: (c, x) =>
+    tagFieldSettings.setTagFieldSetting(c, a(x, 'propertyId'), a(x, 'tag'), a(x, 'patch')),
   // A default set on a field in use offers to fill the empty fields of the
   // blocks already tagged (TASKS.md, your answer of 2026-10-13).
   count_field_default_fill: (c, x) => fieldDefaults.countFieldDefaultFill(c, a(x, 'propertyId')),

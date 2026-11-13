@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { PROPERTY_TYPE_LABELS } from '../lib/property-type-labels.js'
-import type { PrimitiveType, PropertyDefinition, PropertyDefinitionPatch, ValuesMode } from '@aleph/shared'
-import { PART_OF_SECTION_NAME, capabilitiesFor, defaultVariablesFor, isNearMatch, liveVariablesFor, rankByWords, type SystemVariableId } from '@aleph/shared'
+import type { PrimitiveType, PropertyDefinition, PropertyDefinitionPatch, TagFieldSetting, TagFieldSettingPatch, ValuesMode } from '@aleph/shared'
+import { PART_OF_SECTION_NAME, capabilitiesFor, inverseSectionName, defaultVariablesFor, isNearMatch, liveVariablesFor, rankByWords, type SystemVariableId } from '@aleph/shared'
 import { useResolvedOptions } from '../hooks/useResolvedOptions.js'
 import { contentToPlainText } from '../lib/render-links.js'
 import { usePropertyDefinitions } from '../hooks/usePropertyDefinitions.js'
@@ -10,6 +10,7 @@ import { useCollapseContext } from '../contexts/CollapseContext.js'
 import { rowKeyFor } from '../lib/row-key.js'
 import { PickerPopover, type PickerItem } from './picker/PickerPopover.js'
 import { ConfirmDialog } from './ConfirmDialog.js'
+import { TagChip } from './TagChip.js'
 import { localDataService } from '../services/local-data-service.js'
 import { recordFillFieldDefault } from '../services/history/index.js'
 
@@ -304,8 +305,11 @@ function DefaultRow({
  * #region is part of its Country", every tag the field is on named, and "A
  * block" when it is on none (Miguel's answers of 2026-10-18).
  */
-export function partOfLine(def: Pick<PropertyDefinition, 'name' | 'onTags'>): string {
-  const tags = def.onTags.map((t) => `#${t}`)
+export function partOfLine(def: Pick<PropertyDefinition, 'name' | 'onTags' | 'tagSettings'>): string {
+  // The tags that set their own switch say it on their own rows
+  // (docs/plans/inverse-by-tag.md): the line names the ones it holds for.
+  const own = new Set(def.tagSettings.filter((s) => s.partOf !== null).map((s) => s.tag))
+  const tags = def.onTags.filter((t) => !own.has(t)).map((t) => `#${t}`)
   const holder =
     tags.length === 0 ? 'block' : tags.length === 1 ? tags[0]! : `${tags.slice(0, -1).join(', ')} or ${tags[tags.length - 1]!}`
   return `A ${holder} is part of its ${contentToPlainText(def.name)}`
@@ -352,8 +356,72 @@ function InverseNameRow({
   )
 }
 
+/**
+ * One tag's heading and part-of switch on a field it carries, beside the
+ * field's own (docs/plans/inverse-by-tag.md): the tag's chip, its heading
+ * typed in place, the field's own its placeholder, and its switch, On, Off
+ * or as the field's. A setting equal to the field's goes back to "as the
+ * field", which the file doesn't write.
+ */
+function TagSettingRow({
+  def,
+  setting,
+  onSet,
+}: {
+  def: PropertyDefinition
+  setting: TagFieldSetting
+  onSet: (patch: TagFieldSettingPatch) => Promise<void>
+}) {
+  const [draft, setDraft] = useState(setting.inverseName ?? '')
+  // What was last sent: Enter commits and the blur that follows would send
+  // it again before the definition comes back, a second undo step.
+  const sent = useRef(setting.inverseName)
+  useEffect(() => {
+    setDraft(setting.inverseName ?? '')
+    sent.current = setting.inverseName
+  }, [setting.inverseName])
+  const commit = () => {
+    const next = draft.trim() === '' ? null : draft.trim()
+    if (next === sent.current) return
+    sent.current = next
+    void onSet({ inverseName: next })
+  }
+  const label = `Listed on the value as, for #${setting.tag}`
+  const switchLabel = `A #${setting.tag} is part of its ${contentToPlainText(def.name)}`
+  const choices: Choice<boolean | null>[] = [
+    { value: null, label: `As the field (${def.partOf ? 'On' : 'Off'})` },
+    { value: true, label: 'On' },
+    { value: false, label: 'Off' },
+  ]
+  return (
+    <div className="settings-row settings-row--tag">
+      <SettingsBullet />
+      <TagChip tag={setting.tag} readOnly />
+      <span className="settings-row-separator" aria-hidden="true">·</span>
+      <input
+        className="settings-row-input"
+        aria-label={label}
+        placeholder={inverseSectionName(def) ?? 'None'}
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault()
+            commit()
+            e.currentTarget.blur()
+          }
+          e.stopPropagation()
+        }}
+      />
+      <span className="settings-row-separator" aria-hidden="true">·</span>
+      <ChoiceButton label={switchLabel} value={setting.partOf} choices={choices} onPick={(partOf) => onSet({ partOf })} />
+    </div>
+  )
+}
+
 export function PropertySettingsRows({ propertyId }: { propertyId: string }) {
-  const { definitions, update, setType } = usePropertyDefinitions()
+  const { definitions, update, setType, setTagSetting } = usePropertyDefinitions()
   const { ensureExpanded } = useCollapseContext()
   const def = definitions.find(d => d.id === propertyId)
 
@@ -426,6 +494,11 @@ export function PropertySettingsRows({ propertyId }: { propertyId: string }) {
             choices={ON_OFF_CHOICES}
             onPick={(partOf) => patch({ partOf })}
           />
+          {/* A field on two tags or more sets them apart, a row a tag. */}
+          {def.tagSettings.length > 1 &&
+            def.tagSettings.map((setting) => (
+              <TagSettingRow key={setting.tag} def={def} setting={setting} onSet={(p) => setTagSetting(propertyId, setting.tag, p)} />
+            ))}
         </>
       )}
       {caps.options && (
