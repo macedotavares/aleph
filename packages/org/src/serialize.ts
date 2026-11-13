@@ -18,6 +18,7 @@
 // keeps an `OwnLinesCache` across saves runs the same walk and renders only
 // the placements it dropped, so the two can't disagree on a byte.
 
+import { formatInverseFor, formatPartOfFor } from './tag-field-settings.js'
 import { CODE_KIND, QUOTE_KIND, codeTitle, dateOfId, formatOrgLink, readMonthHeading, readYearHeading, timeOfId, zonedInstant } from '@aleph/shared'
 import { formatAliases } from './aliases.js'
 import { ANCHOR_FILE, HOME_FILE, isQuietNode, libraryFile, monthFile, ownLinesAsTop, quietTop, yearFile } from './folder.js'
@@ -290,6 +291,9 @@ function renderDefinition(def: PropertyDef, data: SerializeData, marks: readonly
   // Inverse relations (docs/plans/part-of-and-inverse.md): last in the drawer.
   if (def.inverseName != null && def.inverseName !== '') out.push(`:INVERSE: ${def.inverseName}\n`)
   if (def.partOf === true) out.push(':PART_OF: t\n')
+  // Per tag where it differs (docs/plans/inverse-by-tag.md).
+  if (def.inverseFor !== undefined && def.inverseFor.length > 0) out.push(`:INVERSE_FOR: ${formatInverseFor(def.inverseFor)}\n`)
+  if (def.partOfFor !== undefined && def.partOfFor.length > 0) out.push(`:PART_OF_FOR: ${formatPartOfFor(def.partOfFor)}\n`)
   for (const line of marks) out.push(`${line}\n`)
   out.push(':END:\n')
   for (const line of noteBodyLines(data.notes.get(def.id) ?? '')) out.push(`${line}\n`)

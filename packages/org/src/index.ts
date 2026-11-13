@@ -1,5 +1,6 @@
 export { parse, parsePreamble } from './parse.js'
 export { formatAliases, parseAliases } from './aliases.js'
+export { formatInverseFor, formatPartOfFor, parseInverseFor, parsePartOfFor, type TagInverse, type TagPartOf } from './tag-field-settings.js'
 export { serialize, serializeFiles, serializeFolder, serializeSubtree, serializeTrash, type FileRequest, type SubtreeOptions, type SubtreeRoot } from './serialize.js'
 export {
   ANCHOR_FILE,

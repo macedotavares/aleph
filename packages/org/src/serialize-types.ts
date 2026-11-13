@@ -1,3 +1,4 @@
+import type { TagInverse, TagPartOf } from './tag-field-settings.js'
 import type { TaskState } from '@aleph/shared'
 
 /**
@@ -33,6 +34,10 @@ export interface PropertyDef {
   inverseName?: string | null
   /** A holder is part of its value. Written only when on, last. */
   partOf?: boolean
+  /** A heading per tag that differs from the field's (docs/plans/inverse-by-tag.md). Written only when any, after. */
+  inverseFor?: readonly TagInverse[]
+  /** A part-of switch per tag that differs from the field's. Written only when any, last. */
+  partOfFor?: readonly TagPartOf[]
   createdAt: number
   /** The last edit; the created time when absent. */
   updatedAt?: number

@@ -34,6 +34,7 @@
 // `DEADLINE:` on the planning line are kept; and the lines before the first
 // heading are the file's preamble (`parsePreamble`).
 
+import { parseInverseFor, parsePartOfFor, type TagInverse, type TagPartOf } from './tag-field-settings.js'
 import { parseAliases } from './aliases.js'
 import { parseHeadingTags } from './heading-tags.js'
 import { parseTaskKeyword } from './task-keyword.js'
@@ -131,6 +132,8 @@ interface Accum {
   propSetBy: string | null
   propInverse: string | null
   propPartOf: boolean
+  propInverseFor: TagInverse[]
+  propPartOfFor: TagPartOf[]
   requiredIds: string[]
   hiddenKeys: string[]
   kind: string | null
@@ -200,6 +203,8 @@ function emptyAccum(): Accum {
     propSetBy: null,
     propInverse: null,
     propPartOf: false,
+    propInverseFor: [],
+    propPartOfFor: [],
     requiredIds: [],
     hiddenKeys: [],
     kind: null,
@@ -279,6 +284,8 @@ export function parse(content: string, zone: string): OrgBlock[] {
       propSetBy: cur.propSetBy,
       propInverse: cur.propInverse,
       propPartOf: cur.propPartOf,
+      propInverseFor: cur.propInverseFor,
+      propPartOfFor: cur.propPartOfFor,
       requiredIds: cur.requiredIds,
       hiddenKeys: cur.hiddenKeys,
       kind: cur.kind,
@@ -430,6 +437,11 @@ export function parse(content: string, zone: string): OrgBlock[] {
       } else if (t.startsWith(':PART_OF:')) {
         // A holder is part of its value (docs/plans/part-of-and-inverse.md).
         cur.propPartOf = t.slice(':PART_OF:'.length).trim() === 't'
+      } else if (t.startsWith(':INVERSE_FOR:')) {
+        // A heading per tag that differs from the field's (docs/plans/inverse-by-tag.md).
+        cur.propInverseFor = parseInverseFor(t.slice(':INVERSE_FOR:'.length))
+      } else if (t.startsWith(':PART_OF_FOR:')) {
+        cur.propPartOfFor = parsePartOfFor(t.slice(':PART_OF_FOR:'.length))
       } else if (t.startsWith(':REQUIRED:')) {
         // Whitespace-separated drawer keys, on the Fields container. `required` is per-TAG, so the
         // container is its natural scope.

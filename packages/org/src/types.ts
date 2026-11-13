@@ -82,6 +82,10 @@ export interface OrgBlock {
   propInverse: string | null
   /** `:PART_OF: t`: a holder of the definition's field is part of its value. */
   propPartOf: boolean
+  /** `:INVERSE_FOR:`: a heading per tag that differs from `:INVERSE:` (docs/plans/inverse-by-tag.md). */
+  propInverseFor: TagInverse[]
+  /** `:PART_OF_FOR:`: a part-of switch per tag that differs from `:PART_OF:`. */
+  propPartOfFor: TagPartOf[]
   /**
    * `:REQUIRED:` on a Fields container, whitespace-separated: the drawer keys
    * of the required fields (`rating`).
@@ -218,6 +222,8 @@ export const RESERVED_KEYS: readonly string[] = [
   'SET_BY',
   'INVERSE',
   'PART_OF',
+  'INVERSE_FOR',
+  'PART_OF_FOR',
   'KIND',
   'QUERY',
   'FROM',
@@ -302,6 +308,7 @@ export {
 
 import { ANCHOR_BLOCK_IDS } from '@aleph/shared'
 import type { TaskState } from '@aleph/shared'
+import type { TagInverse, TagPartOf } from './tag-field-settings.js'
 
 /** Blocks that always get an `:ID:` drawer regardless of link status. */
 export const ANCHOR_IDS: readonly string[] = [...ANCHOR_BLOCK_IDS]
