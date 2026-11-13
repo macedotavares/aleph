@@ -33,6 +33,12 @@ export interface AuditSql extends AuditTally {
   scopes: Record<AuditScope, number>
   /** The tables its plan reads whole (`SCAN t`), if any. */
   scans?: string[]
+  /**
+   * Of those, the large tables no gesture may read whole, each as
+   * `<table>: <the plan's line>` (`db/whole-scans.ts`, EA15). Runs from
+   * before EA15 lack it.
+   */
+  whole?: string[]
 }
 
 export interface AuditFile {
@@ -60,6 +66,12 @@ export interface AuditMain {
   scopes: Record<AuditScope, AuditTally>
   /** The span the take covers, in ms. */
   span: number
+  /**
+   * The longest the main process's event loop was held at once over the
+   * span, ms (EA15): how long a key or a click waited for it at worst. Runs
+   * from before EA15 lack it.
+   */
+  held?: number
 }
 
 export interface AuditCommits {

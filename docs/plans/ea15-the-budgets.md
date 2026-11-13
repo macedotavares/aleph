@@ -66,8 +66,17 @@ The catalogue (`audit/gestures.spec.ts`) gains what was built since
 grown. Then a million, by hand, once: grown with the last 100 versions of
 History; opened with no index; relaunched on the kept index; the catalogue; a
 second session joining and taking; memory per process at every gesture's end.
-The semantic index's first build is measured last, alone, so it shares the CPU
-with nothing the probe times.
+The semantic index's first build is measured right after the first open, as
+the probe measures it at every size (`open, index built, after`), so it shares
+the CPU with nothing the gestures time; the second session builds its own as
+it joins.
+
+**The probe's additions** (built 2026-11-13): the main process's longest hold
+over each gesture (`held`, an event-loop delay monitor), so a take or a log
+step that holds Aleph shows whatever ran it; each statement's reads of the
+large tables whole by the rule `statement-scans.test.ts` holds, moved to
+`db/whole-scans.ts` and shared; a second session on the folder (`joinPeer`),
+counted from before the first session's gesture to its own quiet.
 
 **Where it runs.** A packaged build kept apart from your Aleph, hidden
 (`ALEPH_BACKGROUND=1`), from this session in the background (a launchd job

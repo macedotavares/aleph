@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database, Statement } from 'better-sqlite3'
 import { openDatabase } from './db/index.js'
+import { partialIndexes, planOf, wholeScans as wholeOf } from './db/whole-scans.js'
 import { loadWorkspace } from './org-sync/load.js'
 import { loadBroadcast } from './org-sync/load-files.js'
 import { reloadByHeading } from './org-sync/reload.js'
@@ -40,7 +41,6 @@ import { readTrashWindows } from './services/trash-view.js'
 import { setBlockView } from './services/views.js'
 import type { BlockView, FilterNode } from '@aleph/shared'
 
-const TABLES = new Set(['blocks', 'placements', 'block_properties', 'block_property_values'])
 const STAMP = '[2026-10-23 Fri 09:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
 const id = (n: number) => `e5000000-0000-4000-a000-${String(n).padStart(12, '0')}`
@@ -104,35 +104,9 @@ function record(): void {
   }
 }
 
-/** The tables a statement's plan reads whole: by name, its aliases resolved. */
+/** The tables a statement's plan reads whole: by name, its aliases resolved (`db/whole-scans.ts`). */
 function wholeScans(sql: string, db: Database, args: unknown[], partial: Set<string>): string[] {
-  let plan: Array<{ detail: string }>
-  try {
-    plan = db.prepare(`EXPLAIN QUERY PLAN ${sql}`).all(...args) as Array<{ detail: string }>
-  } catch {
-    // A temporary table a statement made and dropped since: no plan.
-    return []
-  }
-  const aliases = new Map<string, string>()
-  for (const m of sql.matchAll(/\b(?:FROM|JOIN)\s+(?:main\.)?(\w+)(?:\s+(?:AS\s+)?(\w+))?/gi)) {
-    const table = m[1]!
-    if (!TABLES.has(table)) continue
-    aliases.set(table, table)
-    const alias = m[2]
-    if (alias !== undefined && !/^(WHERE|JOIN|ON|LEFT|INNER|CROSS|GROUP|ORDER|LIMIT|USING|WITH|SELECT|UNION|AND|OR|NOT|SET|VALUES)$/i.test(alias)) {
-      aliases.set(alias, table)
-    }
-  }
-  const out: string[] = []
-  for (const { detail } of plan) {
-    const m = /^SCAN (\w+)(?: USING (?:COVERING )?INDEX (\w+))?/.exec(detail)
-    if (m === null) continue
-    const table = aliases.get(m[1]!)
-    if (table === undefined) continue
-    if (m[2] !== undefined && partial.has(m[2])) continue
-    out.push(`${table}: ${detail}`)
-  }
-  return out
+  return wholeOf(sql, planOf(db, sql, args), partial)
 }
 
 /**
@@ -198,9 +172,7 @@ describe("the statements a gesture's services run", () => {
     const db = openDatabase(dir)
     loadWorkspace(db, source())
     ctx = { db, requestOrgSync: () => {} }
-    partial = new Set(
-      db.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND sql LIKE '%WHERE%'").pluck().all() as string[],
-    )
+    partial = partialIndexes(db)
   })
   afterAll(() => {
     ctx.db.close()

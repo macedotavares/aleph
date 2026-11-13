@@ -8,11 +8,14 @@ import { defineConfig } from '@playwright/test'
 //
 //   pnpm package && AUDIT_LABEL=6k pnpm efficiency
 //   AUDIT_WORKSPACE=<folder> AUDIT_LABEL=25k pnpm efficiency
+//
+// A run's limit is `AUDIT_HOURS`, 4 by default: a million blocks, with the
+// semantic index's first build, takes longer (EA15).
 export default defineConfig({
   testDir: '.',
   workers: 1,
   fullyParallel: false,
-  timeout: 4 * 60 * 60_000,
+  timeout: Number(process.env['AUDIT_HOURS'] ?? 4) * 60 * 60_000,
   reporter: [['list']],
   outputDir: join(tmpdir(), 'aleph-audit-output'),
 })

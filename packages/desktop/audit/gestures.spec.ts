@@ -71,7 +71,7 @@ const pause = (page: Page, ms: number) => page.waitForTimeout(ms)
 test('the gestures', async () => {
   const s = await openSession(label)
   const t = findTargets(s.text())
-  console.log(`${s.run.blocks} blocks; page "${t.page.title}" (${t.page.rows} rows), day ${t.day.title} (${t.day.rows}), tag #${t.tag.name} (${t.tag.rows}), word "${t.word}"`)
+  console.log(`${s.run.blocks} blocks; page "${t.page.title}" (${t.page.rows} rows), day ${t.day.title} (${t.day.rows}), tag #${t.tag.name} (${t.tag.rows}), word "${t.word}", "${t.named.title}" named by ${t.named.values} values`)
   const failed: string[] = []
 
   /** A gesture measured; set-up before it, `prepare`, is not. */
@@ -100,6 +100,19 @@ test('the gestures', async () => {
     await step('Properties', () => gotoSection(s.page, 'Properties'))
     await step('the Library', () => gotoSection(s.page, 'Library'))
     await step('the Trash', () => gotoSection(s.page, 'Trash'))
+    // EA15: the views built since the probe last ran whole (2026-10-29).
+    await step('Settings', async () => {
+      await s.page.keyboard.press('Meta+,')
+      await s.page.locator('.settings-pane').waitFor({ timeout: 60_000 })
+    })
+    await s.page.keyboard.press('Escape')
+    await step('the calendar picker', async () => {
+      const box = await s.page.locator('.calendar-nav-pick').first().boundingBox()
+      if (box === null) throw new Error('no calendar picker on screen')
+      await s.page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+      await s.page.locator('.calendar-date-picker').waitFor({ timeout: 60_000 })
+    }, { prepare: () => gotoSection(s.page, 'Calendar') })
+    await s.page.keyboard.press('Escape')
 
     // Moving through a page.
     const onPage = async () => {
@@ -183,6 +196,24 @@ test('the gestures', async () => {
     await step('restore it', async () => {
       await s.page.locator('.trash-entry').first().getByRole('button', { name: 'Restore' }).click()
     }, { prepare: () => gotoSection(s.page, 'Trash') })
+    // A word typed in the node the most values name: each value's label is
+    // its title, in the index and in the files (E22, EA15).
+    await step('type a word in a node many values name', () => s.page.keyboard.type(' audit', { delay: 60 }), {
+      prepare: async () => {
+        if (t.named.values === 0) throw new Error('no node is named by a field value')
+        await openUrl(s, `aleph://id/${t.named.id}`)
+        await pause(s.page, 1500)
+        await s.page.locator('.hoist-title').first().click()
+        await s.page.keyboard.press('End')
+      },
+    })
+    // A large write of your own: its saves and the document's log after it (E25).
+    await step('paste a thousand rows', async () => {
+      const rows = Array.from({ length: 1000 }, (_, i) => `pasted row ${i + 1}`).join('\n')
+      await s.app.evaluate(({ clipboard }, text) => clipboard.writeText(text), rows)
+      await s.page.keyboard.press('Enter')
+      await s.page.keyboard.press('Meta+v')
+    }, { prepare: onDay, max: 300_000 })
 
     // Finding.
     // From the page: the Trash, left on screen, lists again at every refresh of everything.
@@ -190,6 +221,19 @@ test('the gestures', async () => {
       await s.page.keyboard.press('Meta+f')
       await s.page.locator('.global-search-input').pressSequentially(t.word, { delay: 80 })
     }, { prepare: onPage })
+    await s.page.keyboard.press('Escape')
+    await step('Move to…, typing', async () => {
+      await s.page.locator('.block-context-menu-item', { hasText: 'Move to…' }).click()
+      await s.page.locator('.picker-search').waitFor({ timeout: 60_000 })
+      await s.page.keyboard.type(t.word, { delay: 80 })
+    }, {
+      prepare: async () => {
+        await onPage()
+        const row = s.page.locator('.outline-item-row[data-placement-id]', { has: s.page.locator(':focus') }).first()
+        await row.click({ button: 'right' })
+      },
+    })
+    await s.page.keyboard.press('Escape')
     await s.page.keyboard.press('Escape')
 
     // A gesture that saved is followed by its save's later work, `<gesture>, after` (harness.ts).
@@ -217,6 +261,45 @@ test('the gestures', async () => {
     // animations that keep the GPU drawing. Apart from the minute: the
     // profiler's own sampling costs the window CPU.
     await step('ten seconds idle, profiled', () => pause(s.page, 10_000), { quiet: 500, profile: true })
+
+    // A second computer on the same folder (EA13; EA15): its first open joins
+    // the document, then it takes what this one writes, a large change among
+    // them (E21), whose log step here is E25's.
+    try {
+      const peer = await s.joinPeer()
+      await step('type a word, a second computer open', () => s.page.keyboard.type(' shared', { delay: 60 }), {
+        prepare: async () => {
+          await onDay()
+          await peer.watch()
+        },
+      })
+      await peer.took('taken: a word')
+      const tagRow = s.page
+        .locator('.outline-item-row', { has: s.page.locator('.block-editor-input', { hasText: new RegExp(`^${t.tag.name}$`) }) })
+        .first()
+      await step(`delete #${t.tag.name}, on ${t.tag.rows} rows`, async () => {
+        await s.page.locator('.confirm-dialog').getByRole('button', { name: 'Delete tag' }).click()
+      }, {
+        prepare: async () => {
+          await gotoSection(s.page, 'Tags')
+          await pause(s.page, 1000)
+          await tagRow.click({ button: 'right' })
+          await pause(s.page, 400)
+          await s.page.locator('.block-context-menu').getByText('Delete', { exact: false }).first().click()
+          await s.page.locator('.confirm-dialog').waitFor({ timeout: 60_000 })
+          await peer.watch()
+        },
+        max: 600_000,
+      })
+      await peer.took('taken: a tag deleted')
+      await peer.watch()
+      await step('undo the tag deleted', () => s.page.keyboard.press('Meta+z'), { max: 600_000 })
+      await peer.took('taken: its undo')
+      await peer.close()
+    } catch (err) {
+      failed.push('a second computer')
+      console.log(`a second computer: FAILED ${err instanceof Error ? err.message.split('\n')[0] : String(err)}`)
+    }
     // The Graph last: its layout held the window for minutes after it at the
     // larger sizes, inside the gestures that followed (E3). Leaving it is a
     // gesture of its own, the ten seconds after it included. Home is pressed
@@ -224,7 +307,48 @@ test('the gestures', async () => {
     // waits for frames, and a tick of the layout holds one a second and a
     // half at 25,000 blocks.
     const home = await s.page.locator('.sidebar-item-label', { hasText: 'Home' }).first().boundingBox()
-    await step('the Graph', () => gotoSection(s.page, 'Graph'))
+    await step('the Graph', () => gotoSection(s.page, 'Graph'), { max: 600_000 })
+    // A node near the middle of the screen, read from the scene as drawn (`__graphNow`).
+    const nodeOnScreen = () =>
+      s.page.evaluate(() => {
+        const view = document.querySelector('.graph-view') as (HTMLElement & { __graphNow?: () => { nodes: Array<{ sx: number; sy: number; sr: number; hidden: boolean }> } }) | null
+        const r = view?.getBoundingClientRect()
+        if (view?.__graphNow === undefined || r === undefined) return null
+        const cx = r.left + r.width / 2
+        const cy = r.top + r.height / 2
+        let best: { x: number; y: number } | null = null
+        let bestD = Infinity
+        for (const n of view.__graphNow().nodes) {
+          if (n.hidden || n.sr < 2 || n.sx < r.left + 40 || n.sx > r.right - 40 || n.sy < r.top + 40 || n.sy > r.bottom - 40) continue
+          const d = Math.hypot(n.sx - cx, n.sy - cy)
+          if (d < bestD) {
+            bestD = d
+            best = { x: n.sx, y: n.sy }
+          }
+        }
+        return best
+      })
+    let node: { x: number; y: number } | null = null
+    await step('drag a node in the Graph', async () => {
+      if (node === null) throw new Error('no node on screen')
+      await s.page.mouse.move(node.x, node.y)
+      await s.page.mouse.down()
+      for (let i = 1; i <= 12; i++) await s.page.mouse.move(node.x + i * 15, node.y + i * 6)
+      await s.page.mouse.up()
+    }, { prepare: async () => { node = await nodeOnScreen() } })
+    await step('the local graph, depth 2', async () => {
+      if (node === null) throw new Error('no node on screen')
+      await s.page.mouse.click(node.x, node.y)
+    }, {
+      prepare: async () => {
+        await s.page.locator('.graph-control-row', { hasText: 'Local graph' }).click()
+        await pause(s.page, 1000)
+        node = await nodeOnScreen()
+      },
+      max: 300_000,
+    })
+    await s.page.locator('.graph-control-row', { hasText: 'Local graph' }).click().catch(() => {})
+    await pause(s.page, 2000)
     await step('leaving the Graph', async () => {
       if (home === null) throw new Error('no Home in the sidebar')
       await s.page.mouse.click(home.x + home.width / 2, home.y + home.height / 2)

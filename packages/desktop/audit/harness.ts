@@ -106,6 +106,23 @@ export interface Session {
   measure(gesture: string, act: () => Promise<void>, opts?: { quiet?: number; max?: number; settle?: boolean; profile?: boolean }): Promise<Measured>
   /** Quit and launch again, the index kept, as a user's relaunch does. */
   relaunch(): Promise<void>
+  /**
+   * A second computer opening the same folder for the first time, with its
+   * own app data: its open, the join of the document included, measured as
+   * `a second computer joins` (EA15).
+   */
+  joinPeer(): Promise<Peer>
+  close(): Promise<void>
+}
+
+/** A second session on the session's folder, standing for another computer (EA15). */
+export interface Peer {
+  readonly app: ElectronApplication
+  readonly page: Page
+  /** Its counters from now on: what it takes of the first session's writes. */
+  watch(): Promise<void>
+  /** Waits until it has been quiet, and records what it did since `watch` as `gesture`. */
+  took(gesture: string): Promise<Measured>
   close(): Promise<void>
 }
 
@@ -119,16 +136,25 @@ export function sourceFolder(): string {
 }
 
 /** The main process's lines a run keeps. */
-const LOGGED = /^\[(startup|org|history|snapshot|captures|audit)\]/
+const LOGGED = /^\[(startup|org|history|snapshot|captures|audit|document|devices|role)\]/
 
-async function launch(userData: string, log: string[]): Promise<{ app: ElectronApplication; page: Page }> {
+/**
+ * The longest an open may take before the probe gives up, and the longest it
+ * waits for the semantic index's first build: `AUDIT_OPEN_MINUTES` and
+ * `AUDIT_INDEX_MINUTES`, longer for a million blocks (EA15).
+ */
+const OPEN_MS = Number(process.env['AUDIT_OPEN_MINUTES'] ?? 10) * 60_000
+const INDEX_MS = Number(process.env['AUDIT_INDEX_MINUTES'] ?? 30) * 60_000
+
+/** `tag` names a second session's lines, and `env` adds to its environment (EA15). */
+async function launch(userData: string, log: string[], tag = '', env: Record<string, string> = {}): Promise<{ app: ElectronApplication; page: Page }> {
   const app = await electron.launch({
     executablePath: APP,
     args: [`--user-data-dir=${userData}`],
-    env: { ...process.env, ALEPH_BACKGROUND: '1', ALEPH_AUDIT: '1' } as Record<string, string>,
-    timeout: 600_000,
+    env: { ...process.env, ALEPH_BACKGROUND: '1', ALEPH_AUDIT: '1', ...env } as Record<string, string>,
+    timeout: OPEN_MS,
   })
-  const now = () => new Date().toISOString().slice(11, 23)
+  const now = () => `${new Date().toISOString().slice(11, 23)}${tag === '' ? '' : ` ${tag}`}`
   // The app's own lines are kept with the run, and printed as they come, so
   // a run that dies says where.
   const keep = (chunk: Buffer) => {
@@ -141,10 +167,10 @@ async function launch(userData: string, log: string[]): Promise<{ app: ElectronA
   app.process().stdout?.on('data', keep)
   app.process().stderr?.on('data', keep)
   app.process().on('exit', (code, signal) => console.log(`${now()} [probe] the app exited (${code ?? signal})`))
-  const page = await app.firstWindow()
+  const page = await app.firstWindow({ timeout: OPEN_MS })
   page.on('crash', () => console.log(`${now()} [probe] the window crashed`))
   page.on('close', () => console.log(`${now()} [probe] the window closed`))
-  await page.waitForSelector('.sidebar-item-label', { timeout: 600_000 })
+  await page.waitForSelector('.sidebar-item-label', { timeout: OPEN_MS })
   return { app, page }
 }
 
@@ -254,6 +280,7 @@ export function summary(m: Measured): string {
   const trips = Object.values(m.main.trips).reduce((n, c) => n + c.count, 0)
   const sql = m.main.sql.reduce((n, s) => n + s.count, 0)
   const sqlMs = m.main.sql.reduce((n, s) => n + s.ms, 0)
+  const whole = m.main.sql.filter(s => (s.whole?.length ?? 0) > 0).reduce((n, s) => n + s.count, 0)
   const written = m.main.files.filter(f => f.op === 'write' || f.op === 'append')
   const bytes = written.reduce((n, f) => n + f.bytes, 0)
   const cpu = Object.entries(m.cpu)
@@ -263,17 +290,116 @@ export function summary(m: Measured): string {
   const resident = Object.values(m.memory?.resident ?? {}).reduce((n, v) => n + v, 0)
   return (
     `${m.gesture}${m.path === undefined ? '' : ` (${m.path})`}: ${Math.round(m.window.felt)} ms felt, ${Math.round(m.busy)} ms busy` +
+    (m.main.held === undefined ? '' : `, main held ${m.main.held} ms`) +
     (m.window.firstCommit === null || m.window.firstCommit === undefined
       ? '; '
       : ` (commits ${Math.round(m.window.firstCommit)} to ${Math.round(m.window.lastCommit ?? m.window.firstCommit)} ms` +
         (m.window.input === null || m.window.input === undefined ? '' : `, the first ${Math.round(m.window.firstCommit - m.window.input)} ms after its key`) +
         '); ') +
-    `${calls} calls in ${trips} trips; ${sql} statements (${Math.round(sqlMs)} ms); ` +
+    `${calls} calls in ${trips} trips; ${sql} statements (${Math.round(sqlMs)} ms${whole > 0 ? `, ${whole} reading a large table whole` : ''}); ` +
     `${written.length} writes (${Math.round(bytes / 1024)} KB); ${m.window.commits.count} commits, ${m.window.commits.rendered} renders; ` +
     `${m.window.bumps['*'] ?? 0} global bumps; long tasks ${Math.round(m.window.longTasks.ms)} ms; cpu ms: ${cpu}; ` +
     `${Math.round(resident)} MB resident, heaps ${m.memory?.heap.main ?? '?'} and ${m.memory?.heap.window ?? '?'} MB` +
     (m.timedOut === true ? ' (gave up waiting for quiet)' : '')
   )
+}
+
+/** One running app, as the probe meters it: the first session's, or a second's on the same folder. */
+interface Running {
+  app: ElectronApplication
+  page: Page
+  cdp: CDPSession
+  userData: string
+}
+
+/** The waits and measures of one running app, which a relaunch replaces (`now`). */
+function meters(now: () => Running, run: Run) {
+  /**
+   * Wait until neither process has worked for `quiet` ms, counted from the
+   * gesture's end at the earliest: work it sets off a moment later (a folder
+   * watch firing) is still its own. `busy` runs from `since` to its last work.
+   */
+  const waitQuiet = async (quiet: number, max: number, since: number): Promise<{ busy: number; timedOut: boolean }> => {
+    const acted = Date.now()
+    const deadline = acted + max
+    for (;;) {
+      const { app, page } = now()
+      const [m, w] = await Promise.all([mainAudit(app).quietFor(), windowAudit(page).quietFor()])
+      const at = Date.now()
+      const last = at - Math.min(m, w)
+      if (at - Math.max(last, acted) >= quiet) return { busy: Math.max(0, last - since), timedOut: false }
+      if (at > deadline) return { busy: at - since, timedOut: true }
+      await new Promise(r => setTimeout(r, 100))
+    }
+  }
+
+  /** Both processes' counters, CPU and memory now, recorded as `gesture`. */
+  const record = async (gesture: string, extra: { acted: number; busy: number; timedOut: boolean; cpuBefore: Cpu; path?: string | undefined }): Promise<Measured> => {
+    const { app, page, cdp } = now()
+    const [main, win, cpu, memory] = await Promise.all([mainAudit(app).take(), windowAudit(page).take(), cpuNow(app), memoryNow(app, cdp)])
+    const m: Measured = {
+      gesture,
+      acted: extra.acted,
+      busy: extra.busy,
+      main,
+      window: win,
+      cpu: cpuSpent(extra.cpuBefore, cpu),
+      memory,
+      ...(extra.path === undefined ? {} : { path: extra.path }),
+      ...(extra.timedOut ? { timedOut: true } : {}),
+    }
+    run.results.push(m)
+    console.log(summary(m))
+    return m
+  }
+
+  /** The work a gesture set off for later, until it has been quiet for `SETTLE_MS`. */
+  const settle = async (gesture: string, cpuBefore: Cpu): Promise<void> => {
+    const start = Date.now()
+    const { busy, timedOut } = await waitQuiet(SETTLE_MS, 300_000, start)
+    await record(gesture, { acted: 0, busy, timedOut, cpuBefore })
+  }
+
+  /** The semantic index's first build, which a workspace in use has behind it. */
+  const indexed = async (): Promise<void> => {
+    const deadline = Date.now() + INDEX_MS
+    while (Date.now() < deadline) {
+      const status = await now().page.evaluate(() =>
+        (window as unknown as { aleph: { invoke<T>(channel: string): Promise<T> } }).aleph.invoke<{ indexed: number; total: number; indexing: boolean; error: string | null }>('semantic_status'),
+      )
+      if (status.error !== null || (status.total > 0 && status.indexed >= status.total && !status.indexing)) return
+      await new Promise(r => setTimeout(r, 2000))
+    }
+    console.log(`[probe] gave up waiting for the semantic index after ${INDEX_MS / 60_000} minutes`)
+  }
+
+  /** How the last open went, as the app wrote it down. */
+  const lastOpen = (): string | undefined => {
+    const root = join(now().userData, 'workspaces')
+    for (const key of readdirSync(root)) {
+      try {
+        return (JSON.parse(readFileSync(join(root, key, 'last-open.json'), 'utf8')) as { path: string }).path
+      } catch {
+        // Another folder.
+      }
+    }
+    return undefined
+  }
+
+  /**
+   * An open: everything since the process started, until quiet, its CPU
+   * since the start too. Then what it set off, the semantic index's build
+   * included, as `<gesture>, after`.
+   */
+  const measureOpen = async (gesture: string, since: number): Promise<void> => {
+    const { busy, timedOut } = await waitQuiet(QUIET_MS * 2, OPEN_MS, since)
+    await record(gesture, { acted: 0, busy, timedOut, cpuBefore: {}, path: lastOpen() })
+    const cpu = await cpuNow(now().app)
+    await indexed()
+    await settle(`${gesture}, after`, cpu)
+  }
+
+  return { waitQuiet, record, settle, measureOpen }
 }
 
 /**
@@ -294,33 +420,17 @@ export async function openSession(label: string, source = sourceFolder()): Promi
   const blocks = [...files().values()].reduce((n, text) => n + text.split('\n:ID: ').length - 1, 0)
   const run: Run = { label, source, blocks, started: new Date().toISOString(), results: [], log: [] }
   const started = Date.now()
-  let { app, page } = await launch(userData, run.log)
-  let cdp = await page.context().newCDPSession(page)
-
-  /**
-   * Wait until neither process has worked for `quiet` ms, counted from the
-   * gesture's end at the earliest: work it sets off a moment later (a folder
-   * watch firing) is still its own. `busy` runs from `since` to its last work.
-   */
-  const waitQuiet = async (quiet: number, max: number, since: number): Promise<{ busy: number; timedOut: boolean }> => {
-    const acted = Date.now()
-    const deadline = acted + max
-    for (;;) {
-      const [m, w] = await Promise.all([mainAudit(app).quietFor(), windowAudit(page).quietFor()])
-      const now = Date.now()
-      const last = now - Math.min(m, w)
-      if (now - Math.max(last, acted) >= quiet) return { busy: Math.max(0, last - since), timedOut: false }
-      if (now > deadline) return { busy: now - since, timedOut: true }
-      await new Promise(r => setTimeout(r, 100))
-    }
-  }
+  const first = await launch(userData, run.log)
+  const running: Running = { ...first, cdp: await first.page.context().newCDPSession(first.page), userData }
+  const meter = meters(() => running, run)
+  const peers: Peer[] = []
 
   const session: Session = {
     get app() {
-      return app
+      return running.app
     },
     get page() {
-      return page
+      return running.page
     },
     dir,
     text: () => joinFolder(files()).text,
@@ -331,6 +441,7 @@ export async function openSession(label: string, source = sourceFolder()): Promi
     },
     run,
     async measure(gesture, act, opts = {}) {
+      const { app, page, cdp } = running
       if (opts.profile === true) {
         await cdp.send('Profiler.enable')
         await cdp.send('Profiler.setSamplingInterval', { interval: 1000 })
@@ -341,86 +452,75 @@ export async function openSession(label: string, source = sourceFolder()): Promi
       const start = Date.now()
       await act()
       const acted = Date.now() - start
-      const { busy, timedOut } = await waitQuiet(opts.quiet ?? QUIET_MS, opts.max ?? 60_000, start)
-      const [main, win, after, memory] = await Promise.all([mainAudit(app).take(), windowAudit(page).take(), cpuNow(app), memoryNow(app, cdp)])
-      const m: Measured = { gesture, acted, busy, main, window: win, cpu: cpuSpent(before, after), memory, ...(timedOut ? { timedOut } : {}) }
+      const { busy, timedOut } = await meter.waitQuiet(opts.quiet ?? QUIET_MS, opts.max ?? 60_000, start)
+      const m = await meter.record(gesture, { acted, busy, timedOut, cpuBefore: before })
       if (opts.profile === true) {
         const { profile } = (await cdp.send('Profiler.stop')) as unknown as { profile: CpuProfile }
         await cdp.send('Profiler.disable')
         m.profile = topSelf(profile, 15)
         m.animations = await runningAnimations(page)
       }
-      run.results.push(m)
-      console.log(summary(m))
-      if (opts.settle === true || SAVES.some(scope => scope in main.scopes)) await settle(`${gesture}, after`, after)
+      if (opts.settle === true || SAVES.some(scope => scope in m.main.scopes)) await meter.settle(`${gesture}, after`, await cpuNow(app))
       return m
     },
     async relaunch() {
-      await app.close()
+      await running.app.close()
       const relaunched = Date.now()
       const next = await launch(userData, run.log)
-      app = next.app
-      page = next.page
-      cdp = await page.context().newCDPSession(page)
-      await measureOpen('open, index kept', relaunched)
+      running.app = next.app
+      running.page = next.page
+      running.cdp = await next.page.context().newCDPSession(next.page)
+      await meter.measureOpen('open, index kept', relaunched)
+    },
+    async joinPeer() {
+      // Another computer: its own app data, the same folder (EA13; two
+      // sessions on this Mac stand for two Macs, your answer of 2026-11-04).
+      const peerData = join(root, `userdata-peer-${peers.length + 1}`)
+      mkdirSync(peerData, { recursive: true })
+      writeFileSync(join(peerData, 'config.json'), JSON.stringify({ workspaceDir: dir }))
+      // One copy of Aleph a workspace holds its lock in the system's temp
+      // folder (`workspace-lock.ts`); a temp folder of its own lifts it for
+      // this session alone, as EA13d's live check did.
+      const peerTmp = join(root, `tmp-peer-${peers.length + 1}`)
+      mkdirSync(peerTmp, { recursive: true })
+      const joined = Date.now()
+      const opened = await launch(peerData, run.log, '[peer]', { TMPDIR: peerTmp })
+      const peer: Running = { ...opened, cdp: await opened.page.context().newCDPSession(opened.page), userData: peerData }
+      const peerMeter = meters(() => peer, run)
+      await peerMeter.measureOpen('a second computer joins', joined)
+      let watched = 0
+      let cpuBefore: Cpu = {}
+      const handle: Peer = {
+        get app() {
+          return peer.app
+        },
+        get page() {
+          return peer.page
+        },
+        async watch() {
+          await Promise.all([mainAudit(peer.app).reset(), windowAudit(peer.page).reset()])
+          cpuBefore = await cpuNow(peer.app)
+          watched = Date.now()
+        },
+        async took(gesture) {
+          const { busy, timedOut } = await peerMeter.waitQuiet(QUIET_MS * 2, OPEN_MS, watched)
+          return peerMeter.record(gesture, { acted: 0, busy, timedOut, cpuBefore })
+        },
+        async close() {
+          await peer.app.close().catch(() => {})
+        },
+      }
+      peers.push(handle)
+      return handle
     },
     async close() {
-      await app.close().catch(() => {})
+      for (const peer of peers) await peer.close()
+      await running.app.close().catch(() => {})
       rmSync(root, { recursive: true, force: true })
     },
   }
 
-  /** How the last open went, as the app wrote it down. */
-  function lastOpen(): string | undefined {
-    const root = join(userData, 'workspaces')
-    for (const key of readdirSync(root)) {
-      try {
-        return (JSON.parse(readFileSync(join(root, key, 'last-open.json'), 'utf8')) as { path: string }).path
-      } catch {
-        // Another folder.
-      }
-    }
-    return undefined
-  }
-
-  /** The work a gesture set off for later, until it has been quiet for `SETTLE_MS`. */
-  async function settle(gesture: string, cpuBefore: Cpu): Promise<void> {
-    const start = Date.now()
-    const { busy, timedOut } = await waitQuiet(SETTLE_MS, 300_000, start)
-    const [main, win, cpu, memory] = await Promise.all([mainAudit(app).take(), windowAudit(page).take(), cpuNow(app), memoryNow(app, cdp)])
-    const m: Measured = { gesture, acted: 0, busy, main, window: win, cpu: cpuSpent(cpuBefore, cpu), memory, ...(timedOut ? { timedOut } : {}) }
-    run.results.push(m)
-    console.log(summary(m))
-  }
-
-  /** The semantic index's first build, which a workspace in use has behind it. */
-  async function indexed(): Promise<void> {
-    const deadline = Date.now() + 30 * 60_000
-    while (Date.now() < deadline) {
-      const status = await page.evaluate(() =>
-        (window as unknown as { aleph: { invoke<T>(channel: string): Promise<T> } }).aleph.invoke<{ indexed: number; total: number; indexing: boolean; error: string | null }>('semantic_status'),
-      )
-      if (status.error !== null || (status.total > 0 && status.indexed >= status.total && !status.indexing)) return
-      await new Promise(r => setTimeout(r, 2000))
-    }
-  }
-
-  /**
-   * An open: everything since the process started, until quiet, its CPU
-   * since the start too. Then what it set off, the semantic index's build
-   * included, as `<gesture>, after`.
-   */
-  async function measureOpen(gesture: string, since: number): Promise<void> {
-    const { busy, timedOut } = await waitQuiet(QUIET_MS * 2, 600_000, since)
-    const [main, win, cpu, memory] = await Promise.all([mainAudit(app).take(), windowAudit(page).take(), cpuNow(app), memoryNow(app, cdp)])
-    const open: Measured = { gesture, acted: 0, busy, main, window: win, cpu: cpuSpent({}, cpu), memory, path: lastOpen(), ...(timedOut ? { timedOut } : {}) }
-    run.results.push(open)
-    console.log(summary(open))
-    await indexed()
-    await settle(`${gesture}, after`, cpu)
-  }
-
-  await measureOpen('open, index built', started)
+  await meter.measureOpen('open, index built', started)
   return session
 }
 

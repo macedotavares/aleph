@@ -10,6 +10,8 @@ export interface Targets {
   tag: { id: string; name: string; rows: number }
   /** A word in the page's title, for Cmd+F and the pickers. */
   word: string
+  /** The node the most field values name, and how many name it (E22, EA15). */
+  named: { id: string; title: string; values: number }
 }
 
 interface Heading {
@@ -65,6 +67,14 @@ export function findTargets(org: string): Targets {
   const counted = tags.map(t => ({ t, rows: headingLines.filter(l => l.includes(`:${t.text}:`)).length }))
   const tag = counted.reduce((a, b) => (b.rows > a.rows ? b : a))
 
+  // Each field value that names a node is a link on its drawer line: `:iniciativa: [[id:…][Phase 1]]`.
+  const valuesOf = new Map<string, number>()
+  for (const m of org.matchAll(/^:[^:\s]+: (.*\[\[id:.*)$/gm)) {
+    for (const link of m[1]!.matchAll(/\[\[id:([^\]]+)\]/g)) valuesOf.set(link[1]!, (valuesOf.get(link[1]!) ?? 0) + 1)
+  }
+  const [namedId, values] = [...valuesOf].reduce((a, b) => (b[1] > a[1] ? b : a), ['', 0])
+  const namedHeading = all.find(h => h.id === namedId)
+
   const title = page.text.replace(/\[\[[^\]]*\]\[([^\]]*)\]\]/g, '$1')
   const word = title.split(/\s+/).find(w => /^\p{L}{4,}$/u.test(w)) ?? 'reun'
   return {
@@ -72,5 +82,6 @@ export function findTargets(org: string): Targets {
     day: { id: day.id!, title: day.text, rows: day.children },
     tag: { id: tag.t.id!, name: tag.t.text, rows: tag.rows },
     word: word.slice(0, 4).toLowerCase(),
+    named: { id: namedId, title: namedHeading?.text ?? '', values },
   }
 }

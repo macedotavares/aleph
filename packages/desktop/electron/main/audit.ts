@@ -16,12 +16,14 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import fs from 'node:fs'
 import { syncBuiltinESMExports } from 'node:module'
 import { basename } from 'node:path'
+import { monitorEventLoopDelay, type IntervalHistogram } from 'node:perf_hooks'
 import Database from 'better-sqlite3'
 import type { Statement } from 'better-sqlite3'
 // Types alone: the services that import this module also run outside
 // Electron (`pnpm backlog`), where 'electron' has no `app` to import.
 import type { App, IpcMain } from 'electron'
 import type { AuditFile, AuditIpcCall, AuditMain, AuditSql, AuditTally } from '@aleph/shared'
+import { partialIndexes, planOf, wholeScans } from './db/whole-scans.js'
 
 export const AUDIT = process.env['ALEPH_AUDIT'] === '1'
 
@@ -32,6 +34,13 @@ export const AUDIT = process.env['ALEPH_AUDIT'] === '1'
 const TICKS = new Set(['watch-poll', 'captures-poll', 'activity-sample'])
 
 const scopes = AUDIT ? new AsyncLocalStorage<string>() : null
+
+/**
+ * How late the event loop ran a 10 ms timer, at worst (EA15): the longest
+ * the main process was held at once, whatever held it. Reset with the
+ * counters.
+ */
+const held: IntervalHistogram | null = AUDIT ? monitorEventLoopDelay({ resolution: 10 }) : null
 
 const OUTSIDE = '(none)'
 
@@ -76,7 +85,7 @@ let lastBusy = performance.now()
 /** Counting stops while the audit asks SQLite for its plans. */
 let paused = false
 /** Plans already asked, by statement. */
-const plans = new Map<string, string[]>()
+const plans = new Map<string, { scans: string[]; whole: string[] }>()
 
 function busy(scope: string): void {
   if (!TICKS.has(scope)) lastBusy = performance.now()
@@ -249,23 +258,33 @@ function patchSql(): void {
   }
 }
 
-/** The tables a statement's plan reads whole. */
-function scansOf(t: SqlCount): string[] {
+/** Each database's partial indexes, asked once. */
+const partials = new WeakMap<Database.Database, Set<string>>()
+
+/**
+ * A statement's scans: every table its plan reads whole (`SCAN t`), and of
+ * those the large tables no gesture may read whole, by the rule
+ * `statement-scans.test.ts` holds (`db/whole-scans.ts`).
+ */
+function scansOf(t: SqlCount): { scans: string[]; whole: string[] } {
   const key = `${t.db}\u0000${t.sql}`
   const known = plans.get(key)
   if (known !== undefined) return known
-  let found: string[] = []
+  let found = { scans: [] as string[], whole: [] as string[] }
   if (/^\s*(SELECT|WITH|UPDATE|DELETE|INSERT)/i.test(t.sql) && t.database.open) {
     paused = true
     try {
-      const rows = t.database.prepare(`EXPLAIN QUERY PLAN ${t.source}`).all(...t.args) as Array<{ detail: string }>
-      found = rows
-        .map(r => r.detail)
-        .filter(d => d.startsWith('SCAN ') && !d.startsWith('SCAN CONSTANT ROW'))
-        .map(d => d.slice('SCAN '.length))
-    } catch {
-      // A table its run made and dropped since (the writer's temporary
-      // triggers' tables): no plan.
+      // A table its run made and dropped since (the writer's temporary triggers' tables) has no plan.
+      const plan = planOf(t.database, t.source, t.args)
+      let partial = partials.get(t.database)
+      if (partial === undefined) {
+        partial = partialIndexes(t.database)
+        partials.set(t.database, partial)
+      }
+      found = {
+        scans: plan.filter(d => d.startsWith('SCAN ') && !d.startsWith('SCAN CONSTANT ROW')).map(d => d.slice('SCAN '.length)),
+        whole: wholeScans(t.source, plan, partial),
+      }
     } finally {
       paused = false
     }
@@ -388,17 +407,19 @@ function take(): AuditMain {
     calls: Object.fromEntries(state.calls),
     trips: Object.fromEntries(state.trips),
     sql: [...state.sql.values()].map(t => {
-      const scans = scansOf(t)
+      const { scans, whole } = scansOf(t)
       const { source: _source, args: _args, database: _database, ...counted } = t
-      return scans.length > 0 ? { ...counted, scans } : counted
+      return { ...counted, ...(scans.length > 0 ? { scans } : {}), ...(whole.length > 0 ? { whole } : {}) }
     }),
     files: [...state.files.values()],
     git: Object.fromEntries(state.git),
     sends: Object.fromEntries(state.sends),
     scopes: Object.fromEntries(state.scopes),
     span: performance.now() - state.since,
+    ...(held === null ? {} : { held: Math.round(held.max / 1e6) }),
   }
   state = fresh()
+  held?.reset()
   return out
 }
 
@@ -411,10 +432,12 @@ export function installAudit(electron: { app: App; ipcMain: IpcMain }): void {
   patchSql()
   patchFiles()
   patchIpc(electron.app, electron.ipcMain)
+  held?.enable()
   ;(globalThis as unknown as { __alephAudit: unknown }).__alephAudit = {
     take,
     reset: () => {
       state = fresh()
+      held?.reset()
     },
     /** How long nothing but the ticks has run, in ms. */
     quietFor: () => performance.now() - lastBusy,

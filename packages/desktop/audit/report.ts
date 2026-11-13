@@ -41,9 +41,13 @@ interface Row {
   /** Null in a run from before the probe measured it (EA3). */
   felt: number | null
   busy: number
+  /** The longest the main process was held at once (EA15); null in a run from before. */
+  held: number | null
   calls: number
   trips: number
   statements: number
+  /** Runs of statements that read one of the large tables whole (`db/whole-scans.ts`; EA15's budgets allow none). */
+  wholeScans: number
   sqlMs: number
   rowsRead: number
   changed: number
@@ -64,9 +68,11 @@ function row(m: Measured): Row {
   return {
     felt: m.window.felt === undefined ? null : Math.round(m.window.felt),
     busy: Math.round(m.busy),
+    held: m.main.held ?? null,
     calls: Object.values(m.main.calls).reduce((n, c) => n + c.count, 0),
     trips: Object.values(m.main.trips).reduce((n, c) => n + c.count, 0),
     statements: m.main.sql.reduce((n, s) => n + s.count, 0),
+    wholeScans: m.main.sql.filter(s => (s.whole?.length ?? 0) > 0).reduce((n, s) => n + s.count, 0),
     sqlMs: Math.round(m.main.sql.reduce((n, s) => n + s.ms, 0)),
     rowsRead: m.main.sql.reduce((n, s) => n + s.rows, 0),
     changed: m.main.sql.reduce((n, s) => n + s.changes, 0),
@@ -85,9 +91,11 @@ function row(m: Measured): Row {
 const COLUMNS: Array<[keyof Row, string]> = [
   ['felt', 'felt ms'],
   ['busy', 'busy ms'],
+  ['held', 'main held ms'],
   ['calls', 'calls'],
   ['trips', 'trips'],
   ['statements', 'SQL'],
+  ['wholeScans', 'whole scans'],
   ['sqlMs', 'SQL ms'],
   ['rowsRead', 'rows read'],
   ['changed', 'rows changed'],
