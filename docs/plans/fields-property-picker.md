@@ -182,6 +182,7 @@ gains a handful of lines to call it.
 | P2 | Where the caret goes after a pick | **A new empty row below** |
 | P3 | Whether the list shows on an empty row | **Yes**, ranked by use on this tag's blocks |
 | P3, revised 2026-10-20 | The row a pick opens below | **No list until a key is typed in it**, at your word ("when the user adds a field, don't open another picker for the row below."); the row `+ Add field` makes still opens with it |
+| P2, revised 2026-11-13 | Where the caret goes after a pick | **On the list's + Add field**, at your word: it takes typing (a letter starts the next field with it, Enter adds an empty one, ↑/↓ and Escape leave), and no empty row is left behind. P3's revision went with the row it was about. |
 | P4 | Already-bound definitions | **Shown greyed**, "already a field" |
 
 ## Written first: characterisation
@@ -214,7 +215,7 @@ value-cell fold did (nine cases, green before and after). These go in
   opens the new property's settings.
 - An open `@` or `#` popup hides the list, and the arrows go to it.
 - Escape closes the list and keeps the text.
-- After a pick, the caret is on a new empty row below.
+- After a pick, the caret is on a new empty row below. (Revised 2026-11-13: on + Add field, which takes typing.)
 - Undo after a pick unbinds it.
 - Unit: `searchFieldCandidates` ranking, trash exclusion, the bound flag,
   and `bindTypedFieldRow` with `defId` (receipt, undo, redo).

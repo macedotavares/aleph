@@ -11,9 +11,11 @@
 //   P1  Enter claims nothing until the user has moved into the list with an
 //       arrow key. Before that it commits the typed name, as it always has.
 //   P2  A pick opens a new empty row below — the caller's `onPick` does it.
+//       Revised 2026-11-13, at Miguel's word: a pick opens no row, and the
+//       caret rests on the list's + Add field, which takes typing.
 //   P3  The list shows on an empty row, ranked by use on the tag's blocks.
-//       Revised 2026-10-20, at Miguel's word: the row a pick opens shows
-//       no list until a key is typed in it (`quietUntilTyped`).
+//       (2026-10-20: the row a pick opened showed none until typed in; with
+//       no such row since 2026-11-13, that went too.)
 //   P4  Definitions the tag already binds are shown greyed and skipped.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -72,25 +74,13 @@ export interface FieldNamePicker {
 
 const EMPTY: FieldCandidates = { candidates: [], adhocKeys: [], exactMatch: false }
 
-// Rows a pick opened, whose list waits for their first keystroke: one more
-// list straight after a pick read as a second picker for the row below.
-const quiet = new Set<string>()
-
-/** The row `blockId` opens with its list closed, until a key is typed in it. */
-export function quietUntilTyped(blockId: string): void {
-  quiet.add(blockId)
-}
-
 export function useFieldNamePicker({
-  blockId,
   enabled,
   tag,
   initialText,
   onPick,
   rowEl,
 }: {
-  /** The row's block, for `quietUntilTyped`. */
-  blockId: string
   enabled: boolean
   tag: string | null
   initialText: string
@@ -211,7 +201,7 @@ export function useFieldNamePicker({
   )
 
   return {
-    onFocus: useCallback(() => { setFocused(true); setDismissed(quiet.delete(blockId)) }, [blockId]),
+    onFocus: useCallback(() => { setFocused(true); setDismissed(false) }, []),
     onBlur: useCallback(() => { setFocused(false) }, []),
     onInput: useCallback((text: string) => {
       setQuery(text)

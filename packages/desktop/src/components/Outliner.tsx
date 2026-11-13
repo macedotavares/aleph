@@ -1122,7 +1122,10 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, listsCalendar 
   )
   useRowList([RANK.children], entryRowKeys(entries, hoistedBlockId), entryFacts, fillAll)
   const addStopKey = `stop:add:${hoistedBlockId}`
-  useRowList([RANK.add], showAddRow && !isTagPage && items.length === 0 ? [addStopKey] : [])
+  // Hoisted into a tag's Fields, the + takes typing whatever the list holds:
+  // a field's pick sends the caret there (2026-11-13).
+  const fieldsPage = hoistedBlock?.kind === FIELDS_KIND
+  useRowList([RANK.add], showAddRow && !isTagPage && (items.length === 0 || fieldsPage) ? [addStopKey] : [])
   const windowKeys = useMemo(
     () => entries.map((e) => (e.kind === 'row' ? e.item.placement.id : `group:${e.group.key}`)),
     [entries],
@@ -1254,8 +1257,8 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, listsCalendar 
       {showAddRow && !isTagPage && (
         // With no rows, the + is where the caret goes from the title: an
         // arrow stop that takes the first keystroke.
-        items.length === 0
-          ? <AddBlockRow onAdd={handleAppendChild} onType={typeFirstChild} arrowStop stopKey={addStopKey} onAttachFiles={handleAttachFiles} makesRow />
+        items.length === 0 || fieldsPage
+          ? <AddBlockRow onAdd={handleAppendChild} onType={typeFirstChild} arrowStop stopKey={addStopKey} {...(fieldsPage ? { focusKey: addStopKey } : {})} onAttachFiles={handleAttachFiles} makesRow />
           : <AddBlockRow onAdd={handleAppendChild} onAttachFiles={handleAttachFiles} makesRow />
       )}
     </>

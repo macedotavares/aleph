@@ -69,7 +69,7 @@ test.describe('the Fields picker', () => {
     }
   })
 
-  test('↓ Enter binds the highlighted property by id, then opens a new row', async () => {
+  test('↓ Enter binds the highlighted property by id, and the caret rests on + Add field', async () => {
     const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
     const { page } = ws
     try {
@@ -81,31 +81,68 @@ test.describe('the Fields picker', () => {
       await page.waitForTimeout(1500)
       expect(bindingNames(ws)).toEqual(['status', 'notes'])
       expect(definitionCount(ws)).toBe(before)
-      // P2: the caret is on a new, empty row below.
-      const focused = page.locator('.outline-item-row:has(.block-editor-input:focus) .block-editor-input')
-      await expect(focused).toHaveText('')
+      // P2, revised 2026-11-13: no row opens; the caret is on + Add field.
+      await expect.poll(() => page.evaluate(() => document.activeElement?.classList.contains('outline-item-add-row') ?? false)).toBe(true)
+      expect(await page.locator('.block-editor-input:text-is("")').count()).toBe(0)
     } finally {
       await ws.close()
     }
   })
 
-  test('the row a pick opens shows no list until a key is typed', async () => {
+  // Your answer of 2026-11-13: after a pick the caret rests on + Add field,
+  // which takes typing, so four fields still go type, pick, type, pick, and
+  // no empty row is left behind.
+  test('two fields go in by the keys alone, type, pick, type, pick, with no empty row left', async () => {
     const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
     const { page } = ws
     try {
       await openFields(page)
       await newRow(page)
+      await page.keyboard.type('no')
+      await expect(entries(page).first()).toContainText('notes')
+      await page.keyboard.press('ArrowDown')
+      await page.keyboard.press('Enter')
+      await expect.poll(() => page.evaluate(() => document.activeElement?.classList.contains('outline-item-add-row') ?? false)).toBe(true)
+      // No list on the + row; a letter starts the next field with it.
+      await expect(entries(page)).toHaveCount(0)
+      await page.keyboard.type('priority')
+      await expect(page.locator('.block-editor-input:focus')).toHaveText('priority')
+      // A pick of Create: a new property by the typed name.
+      await expect(create(page)).toHaveCount(1)
+      await page.keyboard.press('ArrowDown')
+      await page.keyboard.press('Enter')
+      await page.waitForTimeout(1500)
+      await expect.poll(() => page.evaluate(() => document.activeElement?.classList.contains('outline-item-add-row') ?? false)).toBe(true)
+      expect(bindingNames(ws)).toEqual(['status', 'notes', 'priority'])
+      expect(await page.locator('.block-editor-input:text-is("")').count()).toBe(0)
+      // Escape leaves the + row; Enter on it adds an empty field row.
+      await page.keyboard.press('Escape')
+      await expect.poll(() => page.evaluate(() => document.activeElement?.classList.contains('outline-item-add-row') ?? false)).toBe(false)
+    } finally {
+      await ws.close()
+    }
+  })
+
+  test('on the Tags page too, a pick rests the caret on its Fields\' + Add field', async () => {
+    const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
+    const { page } = ws
+    try {
+      await gotoSection(page, 'Tags')
+      await row(page, 'task').locator('.outline-item-bullet').first().click()
+      await page.waitForTimeout(400)
+      const add = page.locator('.outline-item-add-row', { hasText: 'Add field' }).first()
+      if (!(await add.isVisible())) {
+        await row(page, 'Fields').locator('.outline-item-bullet').first().click()
+        await page.waitForTimeout(400)
+      }
+      await add.click()
+      await page.waitForTimeout(600)
       await expect(entries(page)).toHaveCount(2)
       await page.keyboard.press('ArrowDown')
       await page.keyboard.press('Enter')
-      const focused = page.locator('.outline-item-row:has(.block-editor-input:focus) .block-editor-input')
-      await expect(focused).toHaveText('')
-      await page.waitForTimeout(800)
-      // Asked for 2026-10-19: no second picker on the row below.
-      await expect(entries(page)).toHaveCount(0)
-      // Typing brings it back, filtered.
-      await page.keyboard.type('n')
-      await expect(entries(page).first()).toContainText('notes')
+      await expect.poll(() => page.evaluate(() => (document.activeElement?.classList.contains('outline-item-add-row') ?? false) && (document.activeElement?.textContent ?? '').includes('Add field'))).toBe(true)
+      await page.waitForTimeout(1200)
+      expect(bindingNames(ws)).toEqual(['status', 'notes'])
     } finally {
       await ws.close()
     }
@@ -231,12 +268,7 @@ test.describe('the Fields picker', () => {
       await page.keyboard.press('Enter')
       await page.waitForTimeout(1500)
       await expect(row(page, 'notes')).toBeVisible()
-      // Clicking away trashes the empty row the pick opened, which is its own
-      // step, as it is for any empty row: the first undo brings that row
-      // back, the second undoes the pick.
-      await page.mouse.click(1200, 900)
-      await page.keyboard.press('Meta+z')
-      await page.waitForTimeout(900)
+      // The pick opens no row (2026-11-13): one undo takes the pick back.
       await page.keyboard.press('Meta+z')
       await page.waitForTimeout(3000)
       await expect(row(page, 'notes')).toHaveCount(0)

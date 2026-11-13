@@ -161,6 +161,10 @@ export function AddBlockRow({ onAdd, label, onType, focusOnMount, arrowStop, foc
       if (sentRef.current && escapeTo !== undefined && rowRef.current) {
         e.preventDefault()
         ctx.focusRowBefore(escapeTo, rowRef.current)
+      } else if (sentRef.current && rowRef.current) {
+        // Sent here with no row to return to (a field's pick): Escape leaves.
+        e.preventDefault()
+        rowRef.current.blur()
       }
     } else if (typesCharacter(e)) {
       e.preventDefault()

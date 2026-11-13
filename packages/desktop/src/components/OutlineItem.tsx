@@ -83,7 +83,7 @@ import { typeHeldKeysInto } from '../lib/held-keys.js'
 import { useAutoRenamePills } from '../hooks/useAutoRenamePills.js'
 import { usePillModeEditor } from '../hooks/usePillModeEditor.js'
 import { ActionAutocomplete, FieldCandidateAutocomplete, MentionAutocomplete, SelectionMentionAutocomplete, TagAutocomplete } from './AutocompletePopups.js'
-import { entryKey, quietUntilTyped, useFieldNamePicker, type FieldChoice } from '../hooks/useFieldNamePicker.js'
+import { entryKey, useFieldNamePicker, type FieldChoice } from '../hooks/useFieldNamePicker.js'
 import { BlockBulletSmart } from './BlockBulletSmart.js'
 import { blockTimesTitle } from '../lib/block-times.js'
 import { useSpellcheck } from '../lib/spellcheck.js'
@@ -120,6 +120,9 @@ import { codeFromPrefix, unmakeEmptyCode } from '../services/code-block.js'
 import { catalogAction } from '../lib/action-catalog.js'
 import { readActions } from '../lib/action-registry.js'
 import { eventMatches } from '../lib/keymap.js'
+
+/** The key a tag's Fields list's + row stops and takes the caret under: a field's pick sends it there. */
+const addFieldKey = (fieldsBlockId: string): string => `stop:add:${fieldsBlockId}`
 
 /** No panels shown: one array, so the row's facts stay the same object. */
 const NO_KEYS: readonly string[] = []
@@ -577,8 +580,6 @@ function OutlineItemRow({
       // the typing run is committed now so it undoes before the pick does.
       if (choice === null) await rawLocalDataService.updateBlock(item.block.id, text, null)
       flushTextEdit()
-      const next = siblings[selfIndex + 1]?.placement.position ?? null
-      let newRowId: string | null = null
       let bound: BoundFieldRow | null = null
       await historyStore.batch('pick-field', async () => {
         // An ad-hoc key becomes a property first, in the same undo step.
@@ -591,14 +592,6 @@ function OutlineItemRow({
         bound = await localDataService.bindTypedFieldRow(item.block.id, defId)
         if (bound === null) return
         historyStore.run({ kind: 'bindTypedFieldRow', bound }, bound.placeholderId)
-        const replaced = bound.replacements[0]
-        const created = await localDataService.createBlock(
-          '',
-          null,
-          parentBlockId,
-          generateKeyBetween(replaced?.position ?? placement.position, next),
-        )
-        newRowId = created.block.id
       }, item.block.id)
       // What is undone is adding a field: the row, its name and the pick go
       // in one press (the user's answer, 2026-10-05).
@@ -608,18 +601,17 @@ function OutlineItemRow({
       // A new property's first question is its type: open its settings once.
       if (done?.defWasCreated && replaced) ensureExpanded(`propdef:${replaced.createdPlacementId}`)
       bump()
-      if (newRowId !== null) {
-        quietUntilTyped(newRowId)
-        ctx.requestFocus(newRowId)
-      }
+      // The caret rests on + Add field, which takes typing: a letter starts
+      // the next field, Enter an empty one; no empty row is left behind
+      // (your answer of 2026-11-13; a pick opened an empty row below).
+      if (done !== null) ctx.requestFocus(addFieldKey(parentBlockId))
     } finally {
       // Held through the focus move, so the typed row's blur — which fires
       // as focus leaves it — does not bind it a second time by name.
       requestAnimationFrame(() => { isProcessing.current = false })
     }
-  }, [item.placement, item.block.id, siblings, selfIndex, parentBlockId, ensureExpanded, bump, ctx])
+  }, [item.placement, item.block.id, parentBlockId, ensureExpanded, bump, ctx])
   const fieldPicker = useFieldNamePicker({
-    blockId: item.block.id,
     enabled: fieldPickerEnabled,
     tag: tagContext ?? null,
     initialText: item.block.content,
@@ -3318,10 +3310,32 @@ function OutlineItemRow({
   // drawn Template's reads read-only and keeps it; a read-only outline's
   // written lists take none.
   const tagSlotAddRow = slotKind !== null && !collapsed && (!readOnly || isDrawnTemplate(item.block.id)) ? (
-    <AddBlockRow
-      label={slotKind === FIELDS_KIND ? 'Add field' : 'Add template content'}
-      onAdd={() => addTagSlotRow(parentBlockId, slotKind, effectiveCollapseKey)}
-    />
+    slotKind === FIELDS_KIND ? (
+      // Fields' + takes typing, the caret sent here after a field's pick: a
+      // letter starts the next field with it, Enter adds an empty one, ↑/↓
+      // and Escape leave (your answer of 2026-11-13).
+      <>
+        <RowList rank={[RANK.add]} keys={[addFieldKey(item.block.id)]} />
+        <AddBlockRow
+          label="Add field"
+          onAdd={() => addTagSlotRow(parentBlockId, slotKind, effectiveCollapseKey)}
+          onType={(char) => {
+            void typeHeldKeysInto(
+              (editor) => editor.dataset.blockId !== undefined && editor.dataset.titleRow === undefined,
+              () => addTagSlotRow(parentBlockId, slotKind, effectiveCollapseKey),
+              char,
+            )
+          }}
+          stopKey={addFieldKey(item.block.id)}
+          focusKey={addFieldKey(item.block.id)}
+        />
+      </>
+    ) : (
+      <AddBlockRow
+        label="Add template content"
+        onAdd={() => addTagSlotRow(parentBlockId, slotKind, effectiveCollapseKey)}
+      />
+    )
   ) : null
 
   // Calendar blocks get a simplified, non-editable render. The display

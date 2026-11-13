@@ -1063,8 +1063,10 @@ identified by `:KIND:`:
   definition. Rows typed here bind as fields. The picker lists matching
   definitions with their type and "on N #tag blocks", greys out those already
   bound, offers a drawer key some blocks already use as "Create property from
-  "key"", and ends with "+ Create property "…"". A pick opens an empty row
-  below it, whose list waits for a key typed in it (2026-10-20). An
+  "key"", and ends with "+ Create property "…"". After a pick the caret
+  rests on the list's + Add field, which takes typing: a letter starts the
+  next field with it, Enter adds an empty one, ↑/↓ and Escape leave; no
+  empty row is left behind (since 2026-11-13). An
   @-mention of a definition,
   or a definition pasted as a reference, binds too. A block's fields are read
   from its tags (since 2026-10-05, `docs/plans/p3-tag-changes-without-a-row-per-block.md`):
