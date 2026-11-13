@@ -1,6 +1,6 @@
 import { forceCollide, forceLink, forceManyBody, forceSimulation, type SimulationLinkDatum, type SimulationNodeDatum } from 'd3-force'
 import { describe, expect, it } from 'vitest'
-import { SETTLE_ALPHA_MIN, SETTLE_DECAY, settle, settleNodes, type SettleForces } from './graph-settle'
+import { BOX_EPSILON, LABEL_PASSES, SETTLE_ALPHA_MIN, SETTLE_DECAY, settle, settleNodes, type LabelBoxes, type SettleForces } from './graph-settle'
 
 const FORCES: SettleForces = { linkDistance: 70, linkStrength: 0.4, charge: -30 * 7.3, distanceMax: 400, collidePad: 3 }
 
@@ -206,6 +206,81 @@ describe('settle', () => {
 
 // The finish past 50,000 nodes (`collideOnly`): d3's collision, its
 // candidates found by a grid where d3 builds a quadtree (EA14d, part 6).
+describe('the label boxes (EA14e, the local graph)', () => {
+  /** A star: a held hub, `leaves` around it a step away, each with a label as wide as a book's title. */
+  function star(leaves: number, seed: number) {
+    const rand = rng(seed)
+    const n = leaves + 1
+    const x = new Float64Array(n)
+    const y = new Float64Array(n)
+    for (let i = 1; i < n; i++) {
+      const a = rand() * Math.PI * 2
+      x[i] = Math.cos(a) * 40
+      y[i] = Math.sin(a) * 40
+    }
+    const links: number[] = []
+    for (let i = 1; i < n; i++) links.push(0, i)
+    const boxes: LabelBoxes = {
+      half: Float64Array.from({ length: n }, () => 30 + rand() * 50),
+      above: new Float64Array(n).fill(6),
+      below: Float64Array.from({ length: n }, () => 6 + 3 + (rand() < 0.5 ? 13 : 26)),
+    }
+    const free = new Uint8Array(n).fill(1)
+    free[0] = 0
+    return { x, y, links: Int32Array.from(links), boxes, free }
+  }
+  const overlaps = (x: Float64Array, y: Float64Array, b: LabelBoxes) => {
+    let count = 0
+    for (let i = 0; i < x.length; i++) {
+      for (let j = i + 1; j < x.length; j++) {
+        const ox = b.half[i]! + b.half[j]! - Math.abs(x[i]! - x[j]!)
+        const oy = Math.min(y[i]! + b.below[i]!, y[j]! + b.below[j]!) - Math.max(y[i]! - b.above[i]!, y[j]! - b.above[j]!)
+        if (ox > BOX_EPSILON && oy > BOX_EPSILON) count++
+      }
+    }
+    return count
+  }
+
+  for (const seed of [1, 2, 3]) {
+    it(`leaves no two boxes overlapping once it has cooled, the held hub where it stood (seed ${seed})`, () => {
+      const { x, y, links, boxes, free } = star(30, seed)
+      const n = x.length
+      const run = settle({
+        x,
+        y,
+        r: new Float64Array(n).fill(6),
+        free,
+        anchorX: x,
+        anchorY: y,
+        anchorK: new Float64Array(n),
+        links,
+        degree: Int32Array.from({ length: n }, (_, i) => (i === 0 ? n - 1 : 1)),
+        forces: { ...FORCES, charge: FORCES.charge * 0.3 },
+        alpha: 1,
+        boxes,
+      })
+      let ticks = 0
+      while (run.tick()) ticks++
+      expect(ticks).toBeLessThan(80 + LABEL_PASSES / 8)
+      expect(overlaps(run.x, run.y, boxes)).toBe(0)
+      expect([run.x[0], run.y[0]]).toEqual([0, 0])
+      // Spread every way, as wide as the labels are: the screen is wider than tall.
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity
+      for (let i = 0; i < n; i++) {
+        x0 = Math.min(x0, run.x[i]! - boxes.half[i]!)
+        x1 = Math.max(x1, run.x[i]! + boxes.half[i]!)
+        y0 = Math.min(y0, run.y[i]! - boxes.above[i]!)
+        y1 = Math.max(y1, run.y[i]! + boxes.below[i]!)
+      }
+      expect(x1 - x0).toBeGreaterThan(y1 - y0)
+      // Without the boxes the same star leaves labels on one another.
+      const plain = settle({ x, y, r: new Float64Array(n).fill(6), free, anchorX: x, anchorY: y, anchorK: new Float64Array(n), links, degree: Int32Array.from({ length: n }, (_, i) => (i === 0 ? n - 1 : 1)), forces: { ...FORCES, charge: FORCES.charge * 0.3 }, alpha: 1 })
+      while (plain.tick());
+      expect(overlaps(plain.x, plain.y, boxes)).toBeGreaterThan(0)
+    })
+  }
+})
+
 describe('the finish', () => {
   type N = SimulationNodeDatum & { i: number }
   /** d3's own: forceCollide, two iterations a tick, at full warmth. */

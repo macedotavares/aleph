@@ -59,7 +59,36 @@ export interface SettleInput {
   collideOnly?: number
   /** Ticks as fast as they run, the places posted a frame's time apart: a finish. */
   fast?: boolean
+  /**
+   * Each node with its label as one box (EA14e, the local graph): its half
+   * width, how far it reaches above the node's middle (the disc) and below
+   * it (the disc, the gap, the label's lines). The settle keeps the boxes
+   * apart as it runs, and once it has cooled parts what still overlaps, up
+   * to `LABEL_PASSES` passes, so every label has its room.
+   */
+  boxes?: LabelBoxes
 }
+
+/** Nodes as boxes with their labels, in world units: see `SettleInput.boxes`. */
+export interface LabelBoxes {
+  half: Float64Array
+  above: Float64Array
+  below: Float64Array
+}
+
+/** The boxes' push, a share of their overlap, twice a tick, as d3's collision pushes. */
+const BOX_STRENGTH = 0.7
+const BOX_ITERATIONS = 2
+/**
+ * The most passes that part what overlaps once the settle has cooled, and
+ * how many a tick, so they take a few frames: a star of 30 books packed
+ * around their day takes about 250.
+ */
+export const LABEL_PASSES = 400
+const PASSES_A_TICK = 8
+/** Boxes this close count as apart, and a pass leaves this much between two it parts. */
+export const BOX_EPSILON = 0.05
+const BOX_CLEAR = 0.2
 
 /** Today's cooling: d3's alpha decays by 0.06 a tick and stops below 0.01. */
 export const SETTLE_DECAY = 0.06
@@ -137,25 +166,117 @@ export function settle(input: SettleInput): Settle {
     .alpha(input.alpha)
     .alphaDecay(SETTLE_DECAY)
     .alphaMin(SETTLE_ALPHA_MIN)
+  const boxes = input.boxes
+  if (boxes !== undefined) {
+    sim.force('labels', () => {
+      for (let k = 0; k < BOX_ITERATIONS; k++) partBoxes(nodes, boxes, BOX_STRENGTH, true, jiggle)
+    })
+  }
   const outX = new Float64Array(x)
   const outY = new Float64Array(y)
+  // Once cooled, the passes that part what still overlaps (`boxes`).
+  let passes = 0
+  let parted = boxes === undefined
+  const copyOut = () => {
+    for (const node of nodes) {
+      outX[node.i] = node.x ?? 0
+      outY[node.i] = node.y ?? 0
+    }
+  }
   return {
     x: outX,
     y: outY,
     tick() {
-      if (sim.alpha() < sim.alphaMin()) return false
-      sim.tick()
-      for (const node of nodes) {
-        outX[node.i] = node.x ?? 0
-        outY[node.i] = node.y ?? 0
+      if (sim.alpha() >= sim.alphaMin()) {
+        sim.tick()
+        copyOut()
+        return sim.alpha() >= sim.alphaMin() || !parted
       }
-      return sim.alpha() >= sim.alphaMin()
+      if (parted) return false
+      for (let k = 0; k < PASSES_A_TICK && !parted; k++) {
+        passes++
+        parted = !partBoxes(nodes, boxes!, 1, false, jiggle) || passes >= LABEL_PASSES
+      }
+      copyOut()
+      return !parted
     },
     progress() {
       const from = Math.max(input.alpha, SETTLE_ALPHA_MIN)
       return Math.min(1, Math.max(0, Math.log(from / Math.max(sim.alpha(), SETTLE_ALPHA_MIN)) / Math.log(from / SETTLE_ALPHA_MIN || 1)))
     },
   }
+}
+
+/**
+ * Each pair of boxes that overlap pushed apart along the line between their
+ * middles, by `share` of the move that parts them: through the velocities as the
+ * settle runs (`moving`), d3's collision's way, or the places themselves once
+ * it has cooled. A held node stays, and the other takes the whole push.
+ * Says whether any pair overlapped. Every pair is read: a local graph's few
+ * hundred nodes at most.
+ */
+function partBoxes(nodes: Node[], boxes: LabelBoxes, share: number, moving: boolean, jiggle: () => number): boolean {
+  const { half, above, below } = boxes
+  let any = false
+  const n = nodes.length
+  for (let a = 0; a < n; a++) {
+    const p = nodes[a]!
+    const i = p.i
+    for (let b = a + 1; b < n; b++) {
+      // Read at each pair: an earlier pair may have pushed either.
+      const xi = p.x! + (moving ? p.vx! : 0)
+      const yi = p.y! + (moving ? p.vy! : 0)
+      const q = nodes[b]!
+      const j = q.i
+      const xj = q.x! + (moving ? q.vx! : 0)
+      const yj = q.y! + (moving ? q.vy! : 0)
+      const ox = half[i]! + half[j]! - Math.abs(xi - xj)
+      if (ox <= BOX_EPSILON) continue
+      const oy = Math.min(yi + below[i]!, yj + below[j]!) - Math.max(yi - above[i]!, yj - above[j]!)
+      if (oy <= BOX_EPSILON) continue
+      any = true
+      const pFixed = p.fx != null
+      const qFixed = q.fx != null
+      if (pFixed && qFixed) continue
+      // The share each takes: half each, the whole for a free one beside a held one.
+      const toP = pFixed ? 0 : qFixed ? 1 : 0.5
+      const toQ = 1 - toP
+      // Along the line between the boxes' middles, read in box sizes, the
+      // shortest move along it that parts them: neighbours spread every way.
+      // Pushed along the axis that parts them soonest, a wide label's box
+      // went up or down nearly always, and a star of books stood as a column
+      // twice as tall as wide (2026-11-13).
+      const mi = yi + (below[i]! - above[i]!) / 2
+      const mj = yj + (below[j]! - above[j]!) / 2
+      const W = half[i]! + half[j]!
+      const H = (above[i]! + below[i]! + above[j]! + below[j]!) / 2
+      let cx = (xi - xj) / W
+      const cy = (mi - mj) / H
+      if (cx === 0 && cy === 0) cx = jiggle() || 1e-6
+      const len = Math.hypot(cx, cy)
+      const ux = (cx / len) * W
+      const uy = (cy / len) * H
+      const t = Math.min(
+        ux === 0 ? Infinity : (W - Math.abs(xi - xj)) / Math.abs(ux),
+        uy === 0 ? Infinity : (H - Math.abs(mi - mj)) / Math.abs(uy),
+      )
+      const clear = moving ? 0 : BOX_CLEAR
+      const dx = ux * t * share + Math.sign(ux) * clear
+      const dy = uy * t * share + Math.sign(uy) * clear
+      if (moving) {
+        p.vx! += dx * toP
+        p.vy! += dy * toP
+        q.vx! -= dx * toQ
+        q.vy! -= dy * toQ
+      } else {
+        p.x! += dx * toP
+        p.y! += dy * toP
+        q.x! -= dx * toQ
+        q.y! -= dy * toQ
+      }
+    }
+  }
+  return any
 }
 
 /** A node that touched none last tick and moves less than this a tick is asleep: only an awake node near it tests it. */

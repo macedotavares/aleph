@@ -3560,7 +3560,23 @@ One global graph.
 zoomed in until its label shows, and selects it, so its connections light
 up. It is offered only for a block the graph draws (2026-10-16): a plain row
 with no tag and no link has no node, and a tag's own row shows its tag's
-node. A local graph with a chosen depth is not built.
+node. With the local graph on (§12.7) it moves the local graph's focus to
+that node instead.
+
+**The local graph** (EA14e, 2026-11-13,
+`docs/plans/ea14-the-graph-at-a-million.md`): the nodes within 1, 2 or 3
+steps of a focus, drawn alone and laid out around it. The walk goes through
+what the switches show; a node with more than 50 such links stops it, drawn
+with the count of the links it leaves out as a line under its label in the
+faint ink ("+709" for Phase 1 seen from a backlog item), the focus apart.
+The focus holds still where it stood, ringed with its label in the accent;
+the rest start where they stood and settle around it, each node with its
+label kept apart from the others as one box, so every label is in once the
+layout rests and the neighbourhood fits the screen at zoom 1. Past 400
+nodes labels come in by zoom, as on the map, and past 2,000 the
+neighbourhood takes the map's layout. Its places are its own, kept for the
+session: a drag in it moves the node there alone, and the map's places, the
+files and the other devices never see them.
 
 ### 12.3 Edges
 
@@ -3719,7 +3735,19 @@ on an untagged block turns "Show untagged" on, on a day "Show days", and on an o
 reads "N nodes · M edges". The card's state and the camera last for the
 session.
 
-Not built: filtering by tag, depth or date.
+Under Search, the switch "Local graph" (EA14e, §12.2) focuses on the
+selected node; with none selected a line reads "Click a node to focus on
+it". On, the line names the focus ("Around Command Center") and a row
+"Depth" offers 1, 2 and 3 (2 to start); a click on a node moves the focus
+there, and a double click opens it, as on the map. The badge counts the
+local graph, Reset layout hides, the camera frames the neighbourhood clear
+of the card as it settles, and the local graph keeps a camera of its own.
+Off, the map comes back as it was left, the last focus selected with its
+links lit, centred if the camera doesn't show it. What leaves the picture
+fades over `quick` (the frame before, laid over the next and faded), then
+the neighbourhood travels; leaving fades into the map over `slow`.
+
+Not built: filtering by tag or date.
 
 ---
 

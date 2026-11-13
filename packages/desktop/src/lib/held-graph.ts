@@ -162,14 +162,45 @@ export function shapeOf(held: HeldGraph): GraphShape {
   const m = kinds.length
   const source = new Int32Array(m)
   const target = new Int32Array(m)
-  const degree = new Int32Array(n)
   for (let e = 0; e < m; e++) {
     source[e] = ends[2 * e]!
     target[e] = ends[2 * e + 1]!
+  }
+  const { degree, firstNeighbour, neighbours } = adjacency(n, source, target)
+  return {
+    seq: held.seq,
+    slots,
+    indexOf,
+    kind,
+    tag,
+    degree,
+    x,
+    y,
+    source,
+    target,
+    edgeKind: Uint8Array.from(kinds),
+    firstNeighbour,
+    neighbours,
+    tags: [...held.tags],
+  }
+}
+
+/**
+ * Each of `n` nodes' edges counted, and its neighbours both ways, a node
+ * linked twice named once: `neighbours` from `firstNeighbour[i]` up to
+ * `firstNeighbour[i + 1]`.
+ */
+export function adjacency(
+  n: number,
+  source: Int32Array,
+  target: Int32Array,
+): { degree: Int32Array; firstNeighbour: Int32Array; neighbours: Int32Array } {
+  const m = source.length
+  const degree = new Int32Array(n)
+  for (let e = 0; e < m; e++) {
     degree[source[e]!]!++
     degree[target[e]!]!++
   }
-  // Each node's neighbours, both ways, a node linked twice named once.
   const firstNeighbour = new Int32Array(n + 1)
   for (let i = 0; i < n; i++) firstNeighbour[i + 1] = firstNeighbour[i]! + degree[i]!
   const raw = new Int32Array(firstNeighbour[n]!)
@@ -193,22 +224,7 @@ export function shapeOf(held: HeldGraph): GraphShape {
     }
   }
   firstNeighbour[n] = at
-  return {
-    seq: held.seq,
-    slots,
-    indexOf,
-    kind,
-    tag,
-    degree,
-    x,
-    y,
-    source,
-    target,
-    edgeKind: Uint8Array.from(kinds),
-    firstNeighbour,
-    neighbours: neighbours.slice(0, at),
-    tags: [...held.tags],
-  }
+  return { degree, firstNeighbour, neighbours: neighbours.slice(0, at) }
 }
 
 /** A copy's records as plain values, its empty slots left out: what the window's check compares. */

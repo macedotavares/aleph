@@ -27,7 +27,9 @@ import {
   labelNeeds,
   labelOpacity,
   labelReach,
+  labelScreenPx,
   labelZooms,
+  nodeScreenScale,
   wrapLabel,
   type LabelSite,
 } from '../lib/graph-labels.js'
@@ -36,10 +38,11 @@ import { paintOverlay } from '../lib/graph-canvas.js'
 import { GraphLayer, type GraphLod } from '../lib/graph-gl.js'
 import { buildGridAway } from '../lib/graph-grid-worker.js'
 import { GpuLayout, type LayoutForces } from '../lib/graph-layout.js'
-import { settleNodes, type SettleForces } from '../lib/graph-settle.js'
+import { settleNodes, type LabelBoxes, type SettleForces } from '../lib/graph-settle.js'
 import { settleAway, type SettleTick } from '../lib/graph-settle-worker.js'
 import { placeLevel, type LayoutLevels } from '../lib/graph-levels.js'
 import { levelsAway } from '../lib/graph-levels-worker.js'
+import { LOCAL_DEPTH, LOCAL_DEPTHS, localShape, seedLocal, type LocalDepth, type LocalShape } from '../lib/graph-local.js'
 import { tokenMs } from '../lib/css-tokens.js'
 import { nodeAt, type NearPlaces } from '../lib/graph-hit.js'
 import { ColorChannels, cubicBezier, resolveGraphPaints, type GraphPaints } from '../lib/graph-paints.js'
@@ -60,6 +63,7 @@ import { ConfirmDialog } from './ConfirmDialog.js'
 import '../styles/graph.css'
 import { Icon } from './Icon.js'
 import { Switch } from './buttons/Switch.js'
+import { SegmentedControl } from './buttons/SegmentedControl.js'
 import { TagIcon } from './BulletShape.js'
 
 // The graph is drawn on two canvases (docs/plans/graph-canvas.md;
@@ -167,6 +171,29 @@ function hiddenBy(shape: GraphShape, i: number, v: Visibility): boolean {
     (!v.showDays && kind === GRAPH_NODE_DAY)
   )
 }
+
+const reducedMotion = (): boolean =>
+  typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+
+/** A local graph's shape (EA14e), where the map's is the whole graph's. */
+const isLocal = (shape: GraphShape): shape is LocalShape => 'focus' in shape
+
+/**
+ * The local graph's room for labels (EA14e, your answer of 2026-11-13: every
+ * label readable at any depth): its settle keeps each node apart from the
+ * others with its label as one box (`LabelBoxes`), as the label stands on
+ * screen at zoom 1, this many times over: a label fades in from where it
+ * has room to a fifth further in (`labelOpacity`), so each is fully in from
+ * zoom 1.
+ */
+const LABEL_ROOM = 1.2
+/** Past this many nodes a local graph's labels come in by zoom, as the map's do: a screen holds no more. */
+const ROOM_MOST = 400
+/** The repulsion in a local graph with room for its labels, of the map's: the boxes keep the nodes apart, and the neighbourhood packs. */
+const LOCAL_CHARGE = 0.3
+
+/** Why a local graph is built: a new focus, a new depth or switch, or a write. */
+type LocalWhy = 'fresh' | 'reflow' | 'keep'
 
 function nodeRadius(shape: GraphShape, i: number): number {
   // Untagged blocks are visually subordinate — they're referenced atoms like
@@ -379,6 +406,16 @@ const persistedGraphState = {
   searchQuery: '',
   camera: null as { k: number; x: number; y: number } | null,
   tuning: loadTuning(),
+  // The local graph (EA14e): on or off, its focus by id and slot, its depth,
+  // and its own camera; `camera` stays the map's.
+  local: { on: false, focus: null as LocalFocus | null, depth: LOCAL_DEPTH as LocalDepth },
+  localCamera: null as { k: number; x: number; y: number } | null,
+}
+
+/** The local graph's focus: its node's id, and the slot the window holds it by. */
+interface LocalFocus {
+  id: string
+  slot: number
 }
 
 interface GraphViewProps {
@@ -530,6 +567,107 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
   useEffect(() => { persistedGraphState.showDays = showDays }, [showDays])
   useEffect(() => { persistedGraphState.searchQuery = searchQuery }, [searchQuery])
 
+  // The local graph (EA14e, docs/plans/ea14-the-graph-at-a-million.md): the
+  // switch, its focus and its depth. The build effect reads what it needs
+  // through refs, and says through them what it shows.
+  const [localOn, setLocalOn] = useState(() => persistedGraphState.local.on)
+  const [localFocus, setLocalFocus] = useState<LocalFocus | null>(() => persistedGraphState.local.focus)
+  const [localDepth, setLocalDepth] = useState<LocalDepth>(() => persistedGraphState.local.depth)
+  useEffect(() => {
+    persistedGraphState.local = { on: localOn, focus: localFocus, depth: localDepth }
+  }, [localOn, localFocus, localDepth])
+  const localOnRef = useRef(localOn)
+  localOnRef.current = localOn
+  const localFocusRef = useRef(localFocus)
+  localFocusRef.current = localFocus
+  // Why the next local graph is built (`LocalWhy`): a write's, unless a gesture says otherwise.
+  const localWhyRef = useRef<LocalWhy>('keep')
+  // The picture a scene leaves as the next is built, faded out over `quick`
+  // or `slow`: what leaves the picture fades rather than vanishing. A local
+  // graph always leaves one, at `quick` unless a gesture asks otherwise.
+  const pictureRef = useRef<'quick' | 'slow' | null>(null)
+  // When the last picture has faded: a local graph's travel starts then.
+  const pictureEndsRef = useRef(0)
+  const pictureCanvasRef = useRef<HTMLCanvasElement>(null)
+  // The places of the scene built last, by slot, as they stand: where a
+  // local graph's nodes start.
+  const lastSceneRef = useRef<{ indexOf: Int32Array; x: Float64Array; y: Float64Array } | null>(null)
+  // Whether the scene showing is a local graph's.
+  const sceneLocalRef = useRef(false)
+  // The map's last scene: its shape, its places as they stand, and which of
+  // them are saved, for the map's return on the same shape.
+  const mapSceneRef = useRef<{ shape: GraphShape; x: Float64Array; y: Float64Array; saved: Uint8Array } | null>(null)
+  // The selected node's slot in the scene showing, null for none (the build effect's).
+  const selectionRef = useRef<(() => number | null) | null>(null)
+  // The last focus: selected on the map as the local graph leaves, and centred if off screen.
+  const returnToRef = useRef<number | null>(null)
+  /** The local graph around `next`: from the map, or from another focus. */
+  const focusOn = useCallback((next: LocalFocus) => {
+    const now = localFocusRef.current
+    if (sceneLocalRef.current && now?.slot === next.slot && now.id === next.id) return
+    // Entering, the local graph starts where the map's camera stands.
+    if (!sceneLocalRef.current) persistedGraphState.localCamera = persistedGraphState.camera
+    localWhyRef.current = 'fresh'
+    pictureRef.current = 'quick'
+    setLocalOn(true)
+    setLocalFocus(next)
+  }, [])
+  const focusOnSlot = useCallback((slot: number) => {
+    void names.want([slot]).then(() => {
+      const id = names.id(slot)
+      if (id !== undefined) focusOn({ id, slot })
+    })
+  }, [names, focusOn])
+  // A click on a node with the switch on (the build effect's).
+  const focusOnSlotRef = useRef(focusOnSlot)
+  focusOnSlotRef.current = focusOnSlot
+  const turnLocal = (on: boolean) => {
+    if (on) {
+      const slot = selectionRef.current?.() ?? null
+      if (slot !== null) focusOnSlot(slot)
+      else setLocalOn(true)
+      return
+    }
+    if (sceneLocalRef.current) {
+      pictureRef.current = 'slow'
+      returnToRef.current = localFocus?.slot ?? null
+    }
+    setLocalOn(false)
+    setLocalFocus(null)
+  }
+  const pickDepth = (depth: LocalDepth) => {
+    if (depth === localDepth) return
+    if (sceneLocalRef.current) {
+      localWhyRef.current = 'reflow'
+      pictureRef.current = 'quick'
+    }
+    setLocalDepth(depth)
+  }
+  // The focus's name, for the card's line.
+  const [focusLabel, setFocusLabel] = useState<string | null>(null)
+  useEffect(() => {
+    if (localFocus === null) {
+      setFocusLabel(null)
+      return
+    }
+    let current = true
+    const { slot } = localFocus
+    void names.want([slot]).then(() => {
+      if (current) setFocusLabel(names.label(slot) ?? null)
+    })
+    return () => {
+      current = false
+    }
+  }, [localFocus, names, data])
+  // A switch flipped: the map reflows in place; a local graph walks again and re-settles.
+  const switchFlipped = () => {
+    reflowOnToggle.current = true
+    if (sceneLocalRef.current) {
+      localWhyRef.current = 'reflow'
+      pictureRef.current = 'quick'
+    }
+  }
+
   // A switch applies to the scene without re-running the build effect: the
   // scene is expensive to rebuild.
   useEffect(() => {
@@ -581,23 +719,81 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     fitToViewportRef.current?.()
   }
 
+  // The local graph's shape (lib/graph-local.ts): walked again as the graph,
+  // the focus, the depth or a switch changes. Null while the map shows: the
+  // switch off, no focus picked, or the focus's node gone.
+  const local = useMemo<LocalShape | null>(() => {
+    if (!localOn || localFocus === null || !data) return null
+    const i = localFocus.slot < data.indexOf.length ? data.indexOf[localFocus.slot]! : -1
+    if (i < 0) return null
+    const v = { showTags, showOptions, showUntagged, showDays }
+    return localShape(data, i, localDepth, j => !hiddenBy(data, j, v))
+  }, [localOn, localFocus, localDepth, data, showTags, showOptions, showUntagged, showDays])
+  // What the scene is built from: the local graph's shape, or the whole graph's.
+  const graph: GraphShape | null = local ?? data
+  // A focus whose node went, or whose slot another node took, leaves the
+  // local graph for the map, the switch still on.
+  useEffect(() => {
+    if (!localOn || localFocus === null || !data) return
+    const { slot, id } = localFocus
+    if (slot >= data.indexOf.length || data.indexOf[slot]! < 0) {
+      setLocalFocus(null)
+      return
+    }
+    let current = true
+    void names.want([slot]).then(() => {
+      const now = names.id(slot)
+      if (current && now !== undefined && now !== id) setLocalFocus(null)
+    })
+    return () => {
+      current = false
+    }
+  }, [data, localOn, localFocus, names])
+
   // Where each node starts: its saved place; else beside its placed
   // neighbours, so a node new to the graph lands by its cluster, where the
   // neighbourhood's settle (every placed node held) has the warmth to
-  // finish it; else on the seed's disc.
+  // finish it; else on the seed's disc. A local graph's nodes start where
+  // the scene showing has them (`seedLocal`): on the map as it opens, in
+  // the last local graph after.
   const seeded = useMemo(() => {
-    if (!data) return null
+    if (!graph) return null
+    if (isLocal(graph)) {
+      const last = lastSceneRef.current
+      const seeds = seedLocal(
+        graph,
+        slot => {
+          const i = last !== null && slot < last.indexOf.length ? last.indexOf[slot]! : -1
+          return i < 0 ? null : [last!.x[i]!, last!.y[i]!]
+        },
+        slotHash,
+        tuningRef.current.linkDistance,
+      )
+      return { x: seeds.x, y: seeds.y, placed: seeds.known }
+    }
+    const data = graph
     const n = data.slots.length
     const x = new Float64Array(n)
     const y = new Float64Array(n)
     const placed = new Uint8Array(n)
-    for (let i = 0; i < n; i++) if (!Number.isNaN(data.x[i]!) && !Number.isNaN(data.y[i]!)) placed[i] = 1
+    // The map back from a local graph, on the shape it left (EA14e): its
+    // scene's places, which its layout saved since the shape was made. A
+    // shape keeps the places it was made with, and a part that moves only
+    // places makes none.
+    const left = mapSceneRef.current?.shape === data ? mapSceneRef.current : null
     for (let i = 0; i < n; i++) {
-      if (placed[i] !== 0) {
+      if (left !== null && left.saved[i] !== 0) {
+        placed[i] = 1
+        x[i] = left.x[i]!
+        y[i] = left.y[i]!
+      } else if (!Number.isNaN(data.x[i]!) && !Number.isNaN(data.y[i]!)) {
+        placed[i] = 1
         x[i] = data.x[i]!
         y[i] = data.y[i]!
-        continue
       }
+    }
+    for (let i = 0; i < n; i++) {
+      if (placed[i] !== 0) continue
       // At the centroid of its placed neighbours, with a little jitter so
       // several new nodes linked to one neighbour don't stack.
       let sx = 0
@@ -621,7 +817,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       y[i] = seed.y
     }
     return { x, y, placed }
-  }, [data])
+  }, [graph])
 
   // "Find a node" (EA14c): the main process finds the nodes by the one
   // search rule (services/graph-find.ts), asked again as the graph changes;
@@ -643,16 +839,17 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     }
   }, [searchQuery, data])
   const searching = searchQuery.trim().length > 0
+  // In a local graph, of its nodes: the walk took only what the switches show, and the focus.
   const searchMatches = useMemo<Set<number>>(() => {
     const out = new Set<number>()
-    if (!searching || !data) return out
+    if (!searching || !graph) return out
     const v = { showTags, showOptions, showUntagged, showDays }
     for (const slot of found) {
-      const i = slot < data.indexOf.length ? data.indexOf[slot]! : -1
-      if (i >= 0 && !hiddenBy(data, i, v)) out.add(i)
+      const i = slot < graph.indexOf.length ? graph.indexOf[slot]! : -1
+      if (i >= 0 && (isLocal(graph) || !hiddenBy(graph, i, v))) out.add(i)
     }
     return out
-  }, [found, searching, data, showTags, showOptions, showUntagged, showDays])
+  }, [found, searching, graph, showTags, showOptions, showUntagged, showDays])
 
   // Build / rebuild the scene and its layout when data changes. The
   // canvas is painted imperatively, a frame at a time, so React never pays
@@ -660,7 +857,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
   // in slot order; its id and label are read by slot as they're needed
   // (EA14d, part 3, lib/graph-names.ts).
   useEffect(() => {
-    if (!data || !seeded || data.slots.length === 0) return
+    if (!graph || !seeded || graph.slots.length === 0) return
     // Hidden, the scene stands as it is; the rebuild runs at the next show.
     if (!shownRef.current) {
       needsBuildRef.current = true
@@ -672,11 +869,19 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     if (!host || !canvasEl || !glCanvas) return
     const container: HTMLDivElement = host
     const canvas: HTMLCanvasElement = canvasEl
+    const gpuCanvas: HTMLCanvasElement = glCanvas
     const context = canvas.getContext('2d')
     if (!context) return
     const ctx: CanvasRenderingContext2D = context
-    const shape: GraphShape = data
+    const shape: GraphShape = graph
+    // A local graph (EA14e): its focus, and why it's built, which says what moves.
+    const localView = isLocal(shape) ? shape : null
+    const why = localWhyRef.current
+    localWhyRef.current = 'keep'
+    sceneLocalRef.current = localView !== null
     let alive = true
+    // The camera framing a local graph as it settles (`frameStep`).
+    let framing = false
 
     // The view's size, read live: the window may have been resized since
     // the build, and the fit and the centring have to use what is there.
@@ -690,10 +895,18 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     const isTag = (i: number) => shape.kind[i] === GRAPH_NODE_TAG
     // What the switches hide, for the forces and the drag: a hidden node
     // holds its spot, pinned, and exerts nothing (applyVisibilityToForces).
-    const isHidden = (i: number) => hiddenBy(shape, i, visibilityRef.current)
+    // A local graph's walk took only what they show, and its focus whatever
+    // they say, with every edge between them.
+    const isHidden = (i: number) => localView === null && hiddenBy(shape, i, visibilityRef.current)
 
     // The scene: the nodes and edges as the painter reads them, by index.
     const scene: GraphScene = createScene(n, m, tuningRef.current.fadeZoom)
+    if (localView !== null) {
+      scene.more.set(localView.more)
+      scene.focusedNode = localView.focus
+    }
+    // Where the next local graph's nodes start: these places, as they move.
+    lastSceneRef.current = { indexOf: shape.indexOf, x: scene.x, y: scene.y }
     // Edges that touch an untagged block go with the "Show untagged"
     // switch, tag edges with "Show tags", an option's with "Show options",
     // and a day's with "Show days".
@@ -777,12 +990,13 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       const { showTags, showOptions, showUntagged, showDays } = visibilityRef.current
       const waits = waitingFor
       for (let i = 0; i < n; i++) scene.hidden[i] = isHidden(i) || (waits !== null && waits[i] !== 0) ? 1 : 0
+      const switched = localView === null
       for (let e = 0; e < m; e++) {
         scene.edgeHidden[e] =
-          (scene.dashed[e] !== 0 && !showTags) ||
-          (optionEdge[e] !== 0 && !showOptions) ||
-          (mutedEdge[e] !== 0 && !showUntagged) ||
-          (dayEdge[e] !== 0 && !showDays) ||
+          (switched && scene.dashed[e] !== 0 && !showTags) ||
+          (switched && optionEdge[e] !== 0 && !showOptions) ||
+          (switched && mutedEdge[e] !== 0 && !showUntagged) ||
+          (switched && dayEdge[e] !== 0 && !showDays) ||
           (waits !== null && (waits[scene.source[e]!] !== 0 || waits[scene.target[e]!] !== 0))
             ? 1
             : 0
@@ -923,6 +1137,8 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       if (label === undefined) return false
       const measure = measureOf(i)
       const lines = wrapLabel(label, measure)
+      // A busy node's count, a line of its own under its label (EA14e).
+      if (scene.more[i]! > 0) lines.push(`+${scene.more[i]}`)
       scene.lines[i] = lines
       scene.width[i] = Math.max(...lines.map(measure))
       known[i] = 1
@@ -1030,6 +1246,9 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     // A run of the whole graph's are its layout, which the shared document
     // never holds; a drag's are each node's own (part 5).
     function savePlaces(nodes: readonly number[], whole = false) {
+      // A local graph's places are its own (EA14e): kept in the scene for
+      // the next local graph to start from, and never saved.
+      if (localView !== null) return
       for (let at = 0; at < nodes.length; at += SAVE_BATCH) {
         const batch = nodes.slice(at, at + SAVE_BATCH)
         void localDataService.saveGraphPlaces({
@@ -1131,6 +1350,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     // disambiguate by deferring the single-click action ~220ms and
     // cancelling it if a second click on the same node lands first.
     let selected = -1
+    selectionRef.current = () => (selected >= 0 && selected < n ? shape.slots[selected]! : null)
     let pendingClick: { i: number; timer: number } | null = null
     const DOUBLE_CLICK_MS = 220
 
@@ -1168,6 +1388,12 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       clearPendingClick()
       const timer = window.setTimeout(() => {
         pendingClick = null
+        // With the local graph's switch on, a click moves the focus to the
+        // node (EA14e): a busy node's links are one click away.
+        if (localOnRef.current) {
+          if (localView === null || i !== localView.focus) focusOnSlotRef.current(shape.slots[i]!)
+          return
+        }
         selected = i
         applyHover(i)
       }, DOUBLE_CLICK_MS)
@@ -1663,6 +1889,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
         // Zoomed in past what the last reads cover: more labels can show.
         else if (reading === 0 && camera.k * NAMES_AGAIN > namesZoom) place('camera')
       }
+      if (framing) frameStep()
       const fading = advanceFades(now)
       const view = fitCanvas()
       // The far view's links catching up ask for the next frame too.
@@ -1671,7 +1898,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       auditFrame()
       // A frame the layout painted moves the badge: none is asked for it alone.
       if (layoutBegan !== 0 || shownPercent !== null) showProgress(now)
-      if (fading || catchingUp || laying) requestFrame()
+      if (fading || catchingUp || laying || framing) requestFrame()
     }
     const resizeObserver = new ResizeObserver(() => requestFrame())
     resizeObserver.observe(container)
@@ -1746,14 +1973,19 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       })
       .on('zoom', event => {
         // A pan or a zoom of the user's ends a "Show in graph" follow.
-        if (event.sourceEvent) follow = -1
+        if (event.sourceEvent) {
+          follow = -1
+          framing = false
+        }
         const t = event.transform
         camera = { k: t.k, x: t.x, y: t.y }
         zoomScale = t.k
         // Persist the camera so re-mounting the section restores pan/zoom.
         // Captures programmatic transforms too (fit-to-viewport, focus,
         // search) — they all flow through this handler via zoom.transform.
-        persistedGraphState.camera = { k: t.k, x: t.x, y: t.y }
+        // A local graph keeps a camera of its own: the map's waits for its return.
+        if (localView !== null) persistedGraphState.localCamera = { k: t.k, x: t.x, y: t.y }
+        else persistedGraphState.camera = { k: t.k, x: t.x, y: t.y }
         requestFrame()
       })
     canvasSel.call(zoomBehavior)
@@ -1866,7 +2098,12 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       // Top inset clears the frosted titlebar, which is opaque over the graph
       // and sealed above this view's stacking context; bottom clears the
       // stats badge. Read from the CSS so it follows the bar's height.
-      return { left, top: chromeInset(), right: 0, bottom: 24 }
+      // A local graph frames itself, its card open to set the depth: its
+      // fits clear the card too (EA14e).
+      let right = 0
+      const card = localView !== null ? container.querySelector<HTMLElement>('.graph-controls--open') : null
+      if (card) right = Math.max(0, container.getBoundingClientRect().right - card.getBoundingClientRect().left + 12)
+      return { left, top: chromeInset(), right, bottom: 24 }
     }
     function computeFitTransformFor(of?: Iterable<number>, kMax = 2) {
       const { minX, minY, maxX, maxY } = boundsOf(of)
@@ -1888,16 +2125,18 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     // all nodes to the viewport. The persisted transform was captured
     // under whatever sidebar state the user left, so we apply it as-is.
     settleZoomFloor()
-    const initialTransform = persistedGraphState.camera
-      ? zoomIdentity
-          .translate(persistedGraphState.camera.x, persistedGraphState.camera.y)
-          .scale(persistedGraphState.camera.k)
+    const keptCamera = localView !== null
+      ? (persistedGraphState.localCamera ?? persistedGraphState.camera)
+      : persistedGraphState.camera
+    const initialTransform = keptCamera
+      ? zoomIdentity.translate(keptCamera.x, keptCamera.y).scale(keptCamera.k)
       : computeFitTransformFor()
     canvasSel.call(zoomBehavior.transform, initialTransform)
 
     // Expose an imperative refit so the panel's "Zoom to fit" can re-run the
     // bbox computation against current node positions.
     fitToViewportRef.current = () => {
+      framing = false
       canvasSel.call(zoomBehavior.transform, computeFitTransformFor())
     }
 
@@ -1929,7 +2168,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
         clearTimeout(focusClearTimer)
         focusClearTimer = null
       }
-      scene.focusedNode = -1
+      scene.focusedNode = localView?.focus ?? -1
       requestFrame()
     }
     applyFocusRef.current = (i) => {
@@ -1953,6 +2192,52 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       requestFrame()
     }
 
+    // The local graph left (EA14e): the map as you left it, its last focus
+    // selected with its links lit, and centred where the camera doesn't show it.
+    const returnSlot = localView === null ? returnToRef.current : null
+    returnToRef.current = null
+    if (returnSlot !== null) {
+      const i = returnSlot < shape.indexOf.length ? shape.indexOf[returnSlot]! : -1
+      if (i >= 0 && scene.hidden[i] === 0) {
+        selected = i
+        applyHover(i)
+        const { w, h } = viewSize()
+        const insets = getViewportInsets()
+        const sx = scene.x[i]! * camera.k + camera.x
+        const sy = scene.y[i]! * camera.k + camera.y
+        if (sx < insets.left || sx > w - insets.right || sy < insets.top || sy > h - insets.bottom) {
+          void names.want(aroundNode(i).nodes.map(j => shape.slots[j]!)).then(() => {
+            if (alive) centerOn(i)
+          })
+        }
+      }
+    }
+
+    // The camera frames a local graph as it settles (EA14e): a step a frame
+    // toward the fit of its nodes, eased, until the layout rests and the
+    // camera with it. A pan or a zoom of yours lets go; under reduced motion
+    // it jumps.
+    function frameStep() {
+      const target = computeFitTransformFor(undefined, 2)
+      const ease = reducedMotion() ? 1 : 0.16
+      const { w, h } = viewSize()
+      const insets = getViewportInsets()
+      const cx = (insets.left + w - insets.right) / 2
+      const cy = (insets.top + h - insets.bottom) / 2
+      const from = camera
+      const k = Math.exp(Math.log(from.k) + (Math.log(target.k) - Math.log(from.k)) * ease)
+      // The world point in the middle of the view, eased toward the target's.
+      const wx = (cx - from.x) / from.k
+      const wy = (cy - from.y) / from.k
+      const tx = (cx - target.x) / target.k
+      const ty = (cy - target.y) / target.k
+      const x = wx + (tx - wx) * ease
+      const y = wy + (ty - wy) * ease
+      canvasSel.call(zoomBehavior.transform, zoomIdentity.translate(cx - k * x, cy - k * y).scale(k))
+      const there = Math.abs(Math.log(target.k / from.k)) < 0.002 && Math.hypot(tx - wx, ty - wy) * from.k < 0.5
+      if (there && moving === null) framing = false
+    }
+
     // In-graph search: highlight matches, dim everything else, frame the
     // viewport around the match bbox. Empty match set clears the highlight
     // and leaves the camera where it is.
@@ -1969,6 +2254,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       // A match whose level hasn't come stands nowhere yet.
       const framed = new Set([...matched].filter(i => scene.hidden[i] === 0))
       if (framed.size > 0) {
+        framing = false
         canvasSel.call(zoomBehavior.transform, computeFitTransformFor(framed, 2.5))
       }
       requestFrame()
@@ -2001,10 +2287,33 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     let settleHeld: Int32Array | null = null
     let settleFree: Uint8Array | null = null
     let settleTick: SettleTick | null = null
+    // A local graph keeps its labels' room as it settles (`LABEL_ROOM`), up
+    // to `ROOM_MOST` nodes: each node with its label as one box, as it
+    // stands on screen at zoom 1. Past that, labels by zoom, as on the map.
+    const roomy = localView !== null && n <= ROOM_MOST
+    function boxesOf(nodes: ArrayLike<number>): LabelBoxes {
+      const px = labelScreenPx(1)
+      const disc = nodeScreenScale(1) * tuningRef.current.nodeSize
+      const count = nodes.length
+      const boxes: LabelBoxes = { half: new Float64Array(count), above: new Float64Array(count), below: new Float64Array(count) }
+      for (let k = 0; k < count; k++) {
+        const i = nodes[k]!
+        const r = scene.r[i]! * disc
+        const label = known[i] !== 0
+        const width = label ? (scene.width[i]! * px) / LABEL_REF_PX : 0
+        const lines = label ? scene.lines[i]!.length : 0
+        boxes.half[k] = LABEL_ROOM * (Math.max(r, width / 2) + 2)
+        boxes.above[k] = LABEL_ROOM * (r + 1)
+        boxes.below[k] = LABEL_ROOM * (r + (lines > 0 ? (LABEL_GAP_EM + lines * LABEL_LINE_EM) * px : 0) + 1)
+      }
+      return boxes
+    }
+
     // Which nodes have a saved place.
     const saved = seeded.placed.slice()
     let savedCount = 0
     for (let i = 0; i < n; i++) savedCount += saved[i]!
+    if (localView === null) mapSceneRef.current = { shape, x: scene.x, y: scene.y, saved }
 
     function beginMoving() {
       if (restAt === null) restAt = { x: scene.x.slice(), y: scene.y.slice() }
@@ -2323,9 +2632,10 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
           anchorK: Float64Array.from(nodes, i => freed.get(i) ?? 0),
           links: Int32Array.from(links),
           degree,
-          forces,
+          forces: roomy ? { ...forces, charge: forces.charge * LOCAL_CHARGE } : forces,
           alpha,
           fast,
+          ...(roomy ? { boxes: boxesOf(nodes) } : {}),
         },
         tick => {
           settleTick = tick
@@ -2356,9 +2666,42 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       }
     }
 
+    // A local graph opens (EA14e): a new focus lays its neighbourhood out
+    // fresh around it, and a depth or a switch re-settles it gently, from
+    // where its nodes stand; a write settles only what's new, beside the
+    // rest. The focus holds still. Its labels are read first, for the room
+    // they take, and the travel starts once the last picture has faded.
+    function openLocal(focus: number) {
+      const free: number[] = []
+      for (let i = 0; i < n; i++) {
+        if (i !== focus && (why !== 'keep' || seeded!.placed[i] === 0)) free.push(i)
+      }
+      if (free.length === 0) return
+      const frames = why !== 'keep' || free.length === n - 1
+      const reads = roomy ? names.want(shape.slots) : Promise.resolve()
+      const wait = Math.max(0, pictureEndsRef.current - performance.now())
+      void Promise.all([reads, new Promise(done => window.setTimeout(done, wait))]).then(() => {
+        if (!alive) return
+        if (roomy) for (let i = 0; i < n; i++) measureNode(i)
+        // The camera moves with the travel, once the picture has gone.
+        framing = frames
+        const run = why === 'reflow' ? REFLOW_RUN : FIRST_RUN
+        if (n <= LOCAL_MOST) {
+          localRun(new Map(free.map(i => [i, 0])), run.alpha, reducedMotion())
+          return
+        }
+        const freed = new Uint8Array(n)
+        for (const i of free) freed[i] = 1
+        planPhases([runMs(n, run), finishMs(n)], why === 'fresh')
+        wholeRun(run, i => freed[i] === 0)
+      })
+      requestFrame()
+    }
+
     // An open that finds nodes with no place: a few beside placed ones
     // settle there; many, or a graph with none placed, lay out whole.
-    {
+    if (localView !== null) openLocal(localView.focus)
+    else {
       const unplaced: number[] = []
       for (let i = 0; i < n; i++) {
         if (saved[i] === 0 && scene.hidden[i] === 0) unplaced.push(i)
@@ -2394,6 +2737,13 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     // the new forces.
     let tuneTimer = 0
     function tuneLive() {
+      // A local graph re-settles under the slider on its own thread, the focus held.
+      if (roomy) {
+        const free: number[] = []
+        for (let i = 0; i < n; i++) if (i !== localView!.focus) free.push(i)
+        localRun(new Map(free.map(i => [i, 0])), TUNE_RUN.alpha)
+        return
+      }
       if (moving === 'whole' && !layout.held) layout.setForces(cosmosForces(tuningRef.current, TUNE_RUN.decay))
       else {
         planPhases([runMs(shownCount(), TUNE_RUN), finishMs(shownCount())])
@@ -2483,6 +2833,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
           if (known[i] === 0) {
             const measure = measureOf(i)
             lines = wrapLabel(name?.label ?? '', measure)
+            if (scene.more[i]! > 0) lines.push(`+${scene.more[i]}`)
             width = Math.max(...lines.map(measure))
           }
           const w = width * ms.labelScale
@@ -2540,12 +2891,46 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       }
       return snapshotNow()
     }
+    // The picture this scene leaves as the next is built (EA14e): drawn now,
+    // laid over the next scene and faded out, so what leaves fades rather
+    // than vanishing, the nodes that stay drawn in both places at once until
+    // the next scene's travel starts. A local graph leaves one at `quick`
+    // unless a gesture asked for another; the map, only when one asked.
+    function leavePicture() {
+      const fade = pictureRef.current ?? (localView !== null ? 'quick' : null)
+      pictureRef.current = null
+      const picture = pictureCanvasRef.current
+      if (fade === null || picture === null || !shownRef.current) return
+      const view = fitCanvas()
+      // Drawn and copied in one task: the GPU's canvas keeps its picture until the frame is shown.
+      layer.draw(camera, view, paints, performance.now())
+      paintOverlay(ctx, scene, camera, view, { paints, channels })
+      picture.width = canvas.width
+      picture.height = canvas.height
+      const drawn = picture.getContext('2d')
+      if (drawn === null) return
+      drawn.clearRect(0, 0, picture.width, picture.height)
+      drawn.drawImage(gpuCanvas, 0, 0, picture.width, picture.height)
+      drawn.drawImage(canvas, 0, 0)
+      const duration = tokenMs(fade === 'quick' ? '--motion-quick' : '--motion-slow')
+      pictureEndsRef.current = performance.now() + duration
+      for (const running of picture.getAnimations()) running.cancel()
+      picture.animate([{ opacity: 1 }, { opacity: 0 }], {
+        duration,
+        easing: `cubic-bezier(${paints.ease.join(', ')})`,
+        fill: 'forwards',
+      })
+    }
+
     const probeHost = container as HTMLDivElement & { __graph?: () => Promise<GraphSnapshot>; __graphNow?: () => GraphSnapshot }
     probeHost.__graph = snapshot
     probeHost.__graphNow = snapshotNow
     requestFrame()
 
     return () => {
+      leavePicture()
+      // The tooltip described this scene's node.
+      setTooltip(null)
       alive = false
       offForget()
       dropOrder?.()
@@ -2554,6 +2939,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       layout.dispose()
       fitToViewportRef.current = null
       applyFocusRef.current = null
+      selectionRef.current = null
       applySearchRef.current = null
       applySwitchesRef.current = null
       applyTintsRef.current = null
@@ -2584,14 +2970,14 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       glCanvas.removeEventListener('webglcontextrestored', onContextRestored)
       layer.dispose()
     }
-  }, [data, seeded, names, openBlock, navigateToTag, showPreview, schedulePreviewHide, moveTooltip, buildTick])
+  }, [graph, seeded, names, openBlock, navigateToTag, showPreview, schedulePreviewHide, moveTooltip, buildTick])
 
   // A colour picked while the graph is open tints the scene again, the
   // layout untouched. The build effect tints what it makes itself, so a
   // rebuild for any reason paints coloured from its first frame.
   useEffect(() => {
     applyTintsRef.current?.()
-  }, [tagColors, data])
+  }, [tagColors, graph])
 
   // "Show in graph" names its node by id, and the window holds the graph by
   // slot (EA14d, part 3): the main process says the node's slot, then the
@@ -2612,6 +2998,16 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       if (!current) return
       const slot = answer.slots[0] ?? null
       const i = slot === null || slot >= data.indexOf.length ? -1 : data.indexOf[slot]!
+      // With the local graph's switch on, "Show in graph" moves its focus
+      // to the row's node, once (EA14e); the focus shows whatever the
+      // switches say.
+      if (localOnRef.current) {
+        setFocus(null)
+        if (i < 0 || revealedFocusRef.current === focusBlockId) return
+        revealedFocusRef.current = focusBlockId
+        focusOn({ id: focusBlockId, slot: slot! })
+        return
+      }
       setFocus({ shape: data, i })
       if (i < 0 || revealedFocusRef.current === focusBlockId) return
       revealedFocusRef.current = focusBlockId
@@ -2622,10 +3018,10 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     return () => {
       current = false
     }
-  }, [focusBlockId, data])
+  }, [focusBlockId, data, focusOn])
   useEffect(() => {
-    applyFocusRef.current?.(focus !== null && focus.shape === data ? focus.i : -1)
-  }, [focus, data])
+    applyFocusRef.current?.(focus !== null && focus.shape === graph ? focus.i : -1)
+  }, [focus, graph])
 
   // Apply / clear search highlight when matches or the graph change.
   useEffect(() => {
@@ -2666,9 +3062,9 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
 
   return (
     <div ref={containerRef} className="graph-view">
-      {data && (
+      {graph && (
         <div className="graph-stats">
-          {data.slots.length} nodes · {data.source.length} edges
+          {graph.slots.length} nodes · {graph.source.length} edges
           {layingOutShown !== null && (
             <span className={`graph-stats-laying-out${layingOutShown.leaving ? ' is-leaving' : ''}`}> · Laying out {layingOutShown.percent}%</span>
           )}
@@ -2697,30 +3093,56 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
               />
             </div>
             <label className="graph-control-row">
+              <span className="graph-control-label">Local graph</span>
+              <Switch checked={localOn} onChange={turnLocal} />
+            </label>
+            {localOn && (
+              <>
+                <div className="graph-local-focus">
+                  {local !== null && focusLabel !== null ? (
+                    <>
+                      Around <span className="graph-local-focus-name">{focusLabel}</span>
+                    </>
+                  ) : (
+                    'Click a node to focus on it'
+                  )}
+                </div>
+                <div className="graph-control-row graph-control-row--still">
+                  <span className="graph-control-label">Depth</span>
+                  <SegmentedControl
+                    label="Depth"
+                    segments={LOCAL_DEPTHS.map(d => ({ id: String(d), label: String(d) }))}
+                    value={String(localDepth)}
+                    onChange={id => pickDepth(Number(id) as LocalDepth)}
+                  />
+                </div>
+              </>
+            )}
+            <label className="graph-control-row">
               <span className="graph-control-label">Show tags</span>
               <Switch checked={showTags} onChange={(on) => {
-                reflowOnToggle.current = true
+                switchFlipped()
                 setShowTags(on)
               }} />
             </label>
             <label className="graph-control-row">
               <span className="graph-control-label">Show options</span>
               <Switch checked={showOptions} onChange={(on) => {
-                reflowOnToggle.current = true
+                switchFlipped()
                 setShowOptions(on)
               }} />
             </label>
             <label className="graph-control-row">
               <span className="graph-control-label">Show untagged</span>
               <Switch checked={showUntagged} onChange={(on) => {
-                reflowOnToggle.current = true
+                switchFlipped()
                 setShowUntagged(on)
               }} />
             </label>
             <label className="graph-control-row">
               <span className="graph-control-label">Show days</span>
               <Switch checked={showDays} onChange={(on) => {
-                reflowOnToggle.current = true
+                switchFlipped()
                 setShowDays(on)
               }} />
             </label>
@@ -2764,14 +3186,17 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
                 <Icon name="zoom_fit" size={16} />
                 Zoom to fit
               </button>
-              <button
-                type="button"
-                className="graph-controls-action graph-controls-action--danger"
-                onClick={() => setAskingReset(true)}
-              >
-                <Icon name="arrow_counterclockwise" size={16} />
-                Reset layout
-              </button>
+              {/* A local graph's places are kept for the session alone: nothing to reset. */}
+              {local === null && (
+                <button
+                  type="button"
+                  className="graph-controls-action graph-controls-action--danger"
+                  onClick={() => setAskingReset(true)}
+                >
+                  <Icon name="arrow_counterclockwise" size={16} />
+                  Reset layout
+                </button>
+              )}
             </div>
           </div>
         )}
@@ -2781,8 +3206,9 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
         ref={canvasRef}
         className="graph-canvas"
         role="img"
-        aria-label={data ? `Graph of ${data.slots.length} nodes and ${data.source.length} edges` : 'Graph'}
+        aria-label={graph ? `Graph of ${graph.slots.length} nodes and ${graph.source.length} edges` : 'Graph'}
       />
+      <canvas ref={pictureCanvasRef} className="graph-picture" aria-hidden="true" />
       {askingReset && (
         <ConfirmDialog
           title="Reset the layout?"

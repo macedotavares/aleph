@@ -122,7 +122,13 @@ export function paintOverlay(
     const sx = scene.x[i]! * k + tx
     const top = scene.y[i]! * k + ty + scene.r[i]! * s + (LABEL_GAP_EM + LABEL_ASCENT_EM) * px
     const lines = scene.lines[i]!
+    // A busy node's count, its last line, in the faint ink and the regular weight.
+    const counted = scene.more[i]! > 0 ? lines.length - 1 : lines.length
     for (let li = 0; li < lines.length; li++) {
+      if (li === counted) {
+        ctx.font = `normal ${px}px ${paints.family}`
+        ctx.fillStyle = paints.inkFaint
+      }
       ctx.fillText(lines[li]!, sx, top + li * LABEL_LINE_EM * px)
     }
   }

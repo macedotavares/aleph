@@ -1481,6 +1481,149 @@ the efficiency target's million blocks, no read waits.
   `--trace` (a CPU profile and a trace of the GPU's process between the
   page's `profile-start` and `profile-stop`).
 
+## EA14e, the build (planned and built 2026-11-13)
+
+The local graph, from your two answers of 2026-11-13: the neighbourhood
+alone, laid out fresh around the focused node, and a node with more than 50
+links stopping the walk. Claude's calls below, for you to overturn, are
+marked as such.
+
+### What you see in it
+
+- **The card** gains a row under Search: "Local graph", a switch. On, a
+  line under it names the focus ("Around Command Center"), and a row
+  "Depth" offers 1, 2 and 3 as a segmented control, 2 to start (Claude's
+  call: depth 1 is what hovering a node already lights; the plan's two
+  cases were measured at 2). Reset layout hides while the local graph
+  shows: its places are the focus's own and kept for the session alone, so
+  there is nothing on disk to reset.
+- **Turning it on** focuses on the selected node: the one you clicked, or
+  the one "Show in graph" brought you to. With none selected, the line
+  reads "Click a node to focus on it", and the map stays until you do.
+- **Inside the local graph a click on a node moves the focus there**, and
+  a double click opens it, as on the map (Claude's call: that is what makes
+  a busy node's neighbours "one click away"; hovering still lights a
+  node's links). "Show in graph" from a row moves the focus to that row.
+- **A busy node** (more than 50 links the switches show, the focus apart)
+  is drawn with the count of its links the local graph leaves out, as a
+  line under its label in the faint ink: "+707" for Phase 1 seen from a
+  backlog item that holds it (Claude's call: the count of what lies behind
+  it, which is its links less the one you came by).
+- **Leaving** (the switch off) brings the map back as you left it, with the
+  last focus selected, its links lit. A focus off the map's screen is
+  centred, as "Show in graph" centres a node.
+- **The badge** counts the local graph's nodes and edges; the switches,
+  Search, hover, the Alt preview, a drag and Zoom to fit work in it as on
+  the map. A drag moves the node in the local graph alone.
+- **The card's state lasts the session**, the local graph's focus and depth
+  with it, as the switches and the camera do.
+
+### The walk
+
+`lib/graph-local.ts`, `localShape`: from the window's shape, outward from
+the focus one step at a time up to the depth. A step goes through the
+neighbours the switches show; a node with more than 50 of them is drawn and
+the walk goes no further through it, the focus apart. The local shape holds
+those nodes, every edge between them, each node's slot (so its label and id
+are read by slot as on the map), and its size from the map (its links in the
+whole graph), so a hub stays a hub. Its cost is the links it walks: a busy
+node's are counted, never followed.
+
+A write reaches it as it reaches the map: the shape changes once the writes
+pause, and the walk runs again. A focus whose node goes leaves the local
+graph for the map.
+
+### The layout
+
+- **Fresh around the focus**: the focus holds still where it stood, and
+  every other node starts where it stands now (on the map at the switch, in
+  the local graph at a new focus) and settles: today's d3-force on its own
+  thread, a tick a frame, about a second of travel. A node new to the
+  picture starts beside its placed links.
+- **Room for every label** (your answer: every label readable at any depth):
+  as built, the settle keeps each node with its label apart from the others
+  as one box, the label as it stands on screen at zoom 1, a fifth larger
+  (`LabelBoxes`, `lib/graph-settle.ts`), and once it has cooled parts what
+  still overlaps, eight passes a tick; the repulsion is 0.3 of the map's, so
+  the neighbourhood packs. Every label then has room from zoom 0.83 and is
+  fully in from zoom 1. The camera frames the neighbourhood as it settles,
+  clear of the card. A neighbourhood past 400 nodes (a focus on Phase 1
+  shows its 709) keeps the map's rule: its labels come in as you zoom.
+  Planned as a circle a label wide around each node, which left labels
+  under one another: a label hangs below its node (the measure, below).
+- **What stays put**: a change of depth, a flipped switch, or a write keeps
+  each node that stays where it is, and settles what's new beside it; a
+  depth or a switch re-settles the whole neighbourhood gently, as a switch
+  reflows the map.
+- **Past 2,000 nodes** (a focus on a node with thousands of links, at a
+  million) the local graph takes the map's layout, cosmos.gl's, with the
+  map's label rule: every view at every size.
+- **The map back**: it returns on the places its scene held, which its
+  layout saved since its shape was made (a shape keeps the places it was
+  made with, and a part that moves only places makes none). Built from the
+  shape alone, a map whose first layout had run laid itself out again;
+  `e2e/graph-local.spec.ts` found it.
+- **Places**: kept in the window for the focus, by slot, never saved. The
+  map's places, the files and the shared document never see them.
+
+### States and motion
+
+| State | What moves | Rule, token |
+|---|---|---|
+| Entering, or a new focus | what leaves the picture fades out; then the neighbourhood travels to its layout around the focus, the camera framing it as it goes | 4 `quick`; 2 (an arriving result) |
+| A depth, a switch, a write | what leaves fades out, what comes travels in beside its links | 4 `quick`; 2 |
+| The focus | its ring and its label in the accent, as "Show in graph" marks a node, for as long as it's the focus | none |
+| Leaving | the local graph's picture fades into the map | D45's cross-fade, `slow` |
+| The card's rows | the depth row and the focus line come and go with the switch, at once | 6 |
+| Reduced motion | no travel: the nodes land in place, the camera jumps; the fades stay, at `quick` | 7 |
+
+What leaves fades as a picture: the frame before the change, laid over the
+new scene and faded out, the nodes that stay drawn in both places at once
+until the travel starts.
+
+### Tests
+
+- `graph-local.test.ts` holds `localShape` to a walk written plainly over
+  the edge list, on random graphs with random switches, depths and busy
+  nodes, and each count to the links left out.
+- `e2e/graph-local.spec.ts`: on, the neighbourhood alone at depth 1, 2 and
+  3; a busy node's count, and a click on it moving the focus; every label
+  in once the layout rests; the map's places untouched by a drag in it; off,
+  the map as it was.
+- **The measure**: Command Center, the backlog item "Edges named by their
+  field" and Sapiens on showoff (nodes, the frames while it settles, every
+  label's opacity), and the walk's time at a million from the busiest node.
+- `graph-settle.test.ts` holds a star of 30 books around their held day to
+  no two boxes overlapping once it rests, laid out wider than tall, where
+  the same settle without the boxes leaves labels on one another.
+
+### The measure (2026-11-13)
+
+A copy of showoff in the packaged app, hidden, at 1440 by 900 (the scratch
+probe `localprobe/` in the session's scratchpad), depth 2, a click on each
+node from the map:
+
+| Focus | The Graph's switches as it opens | Tags and options shown |
+|---|---|---|
+| Command Center | 2 nodes, its weekly sync | 28: #projecto and its projects, #reunião +101 |
+| "Edges named by their field" | 2: Phase 1 +707 | 5: Phase 1 +709, activo +79, Desktop +181, #feature +117 |
+| Sapiens | 2: Yuval Noah Harari | 38: #livro and the books, the day they share, #pessoa +80 |
+
+- **Every label fully in** once each rests, the camera at zoom 1.17 to 2.
+  Before the boxes, with a circle a label wide: 8 of Command Center's 28 and
+  14 of Sapiens' 38 not fully in, at zoom 0.97 and 0.91. With axis pushes,
+  the boxes stood as a column (Sapiens at zoom 0.82, 32 not in); pushed
+  along the line between their middles, as wide as the screen allows.
+- **Frames**: none past 18.7 ms from the click to rest, every case.
+- **The walk at a million** (a graph of a million nodes and 1.5 million
+  edges, its busiest node with 29,071 links): 2.2 ms around an ordinary
+  node at any depth, most of it one pass over the edges; around the busiest,
+  6 ms at depth 1 (29,071 nodes), 15 ms at depth 2 (99,299) and 31 ms at
+  depth 3 (256,476).
+- **The plan's counts** (6 nodes and 31) were with the tags shown. The
+  Graph opens with Show tags and Show options off, and the walk takes only
+  what they show, so a focus there is smaller.
+
 ## Risks
 
 - **The first layout at a million.** Its time in levels is unknown until

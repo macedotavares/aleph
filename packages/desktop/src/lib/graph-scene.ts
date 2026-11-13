@@ -47,6 +47,11 @@ export interface GraphScene {
   /** The label's place in the order of importance, 0 the most important. */
   rank: Int32Array
   /**
+   * A busy node's links the local graph leaves out (EA14e), written as its
+   * label's last line ("+707") in the faint ink; 0 for every other node.
+   */
+  more: Int32Array
+  /**
    * The paints the colours below name, resolved, each once (`paintId`): a
    * node's and an edge's colours are indices into it. Strings a node, the
    * drawing's first frame looked each up by its text, 5 million lookups and
@@ -83,7 +88,7 @@ export interface GraphScene {
   raisedEdges: Map<number, RaisedState>
   /** The node under the pointer, or -1: a hovered tag ring thickens. */
   hoveredNode: number
-  /** "Show in graph"'s node, or -1: a ring in the accent for a few seconds. */
+  /** "Show in graph"'s node for a few seconds, the local graph's focus while it shows; -1 for none. Its ring and label in the accent. */
   focusedNode: number
   /** The search's matches, or null while not searching. */
   matches: Set<number> | null
@@ -105,6 +110,7 @@ export function createScene(count: number, edgeCount: number, fadeZoom: number):
     width: new Float64Array(count),
     labelZoom: new Float64Array(count).fill(Infinity),
     rank: Int32Array.from({ length: count }, (_, i) => i),
+    more: new Int32Array(count),
     palette: [],
     paletteIds: new Map(),
     fill: new Uint16Array(count),

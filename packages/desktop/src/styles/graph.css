@@ -94,6 +94,17 @@
   cursor: grabbing;
 }
 
+/* The picture a scene leaves as the next is built (EA14e, the local graph):
+   laid over the canvases and faded out, taking no pointer. */
+.graph-picture {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0;
+}
+
 .graph-canvas.is-over-node {
   cursor: pointer;
 }
@@ -310,6 +321,26 @@
 .graph-control-label {
   font-size: var(--type-caption-size);
   color: var(--ink-muted);
+}
+
+/* A row whose control is not its label's: the depth's segmented control. */
+.graph-control-row--still {
+  cursor: default;
+}
+
+/* The local graph's focus, named under its switch (EA14e), or the hint
+   while none is picked. One line, cut with an ellipsis. */
+.graph-local-focus {
+  margin-top: -4px;
+  font-size: var(--type-caption-size);
+  color: var(--ink-faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.graph-local-focus-name {
+  color: var(--ink);
 }
 
 /* The switches are the shared `.switch` (primitives.css, D92). */
