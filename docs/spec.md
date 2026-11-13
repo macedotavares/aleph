@@ -1053,7 +1053,8 @@ tag block:
 
 **Renaming** a tag's row, or its page title, renames it on every block,
 template copy, binding and saved search that uses it. A name already in use
-is refused, and the row says "name taken".
+is refused, and the row says "name taken" while you type; left on it, the
+row goes back to the name it had (since 2026-11-13).
 
 **A tag's page** is its block, hoisted. It holds up to two containers,
 identified by `:KIND:`:
@@ -1222,7 +1223,8 @@ Values and Suggest saved show for Text and Number only; Set by for a Date;
 Multi and Default not for a field set by a variable, and Default not for a
 Search result. A row
 under Properties is always a definition and can't be moved out; a duplicate
-name says "name taken", and a definition left empty is trashed. Its
+name says "name taken", and the row left on it goes back to the name it
+had (since 2026-11-13); a definition left empty is trashed. Its
 References show "Used by tags" and "Appears as <name>".
 
 **Values are nodes.** Every value is a block with no placement of its own,

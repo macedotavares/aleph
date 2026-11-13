@@ -196,6 +196,9 @@ export function useBlockEditor({
   // the editor so the user can change it. Any other failure propagates as
   // before.
   const [nameTaken, setNameTaken] = useState(false)
+  // The same, for the edit's end, and the text the main process refused.
+  const nameTakenRef = useRef(false)
+  const refusedContent = useRef<string | null>(null)
   // A typing save deferred a rename's labels, and the edit hasn't ended.
   const labelsDeferred = useRef(false)
   // The edit ended: the labels the typing deferred follow, once. Sent after
@@ -221,14 +224,19 @@ export function useBlockEditor({
         await rawLocalDataService.updateBlock(blockId, content, null, { labelsLater: true })
       } catch (err) {
         if (NAME_TAKEN.test(String(err))) {
+          nameTakenRef.current = true
+          refusedContent.current = content
           setNameTaken(true)
-          return
+          return false
         }
         throw err
       }
+      nameTakenRef.current = false
+      refusedContent.current = null
       setNameTaken(false)
       // Typing is still (motion rule 1): the list refresh moves no rows.
       bump(undefined, undefined, { travel: false })
+      return true
     },
     [blockId, bump],
   )
@@ -827,18 +835,38 @@ export function useBlockEditor({
     // link or the file to land after it, and goes when the row is let go
     // with the caret elsewhere (`lib/row-hold.ts`, its settling blur).
     const trimmed = codeRef.current || isRowHeld(el) ? content : content.replace(/\s+$/u, '')
-    if (trimmed !== content) {
+    // A field's or a tag's row left on a name another one has goes back to
+    // the name it had when the edit began, and its "name taken" goes with it
+    // (your answer of 2026-11-13). Known already, it goes back before the
+    // typing's step closes, so the edit leaves no step; a refusal of the
+    // save this blur sends puts the name back when it comes.
+    const goBack = (inStep: boolean) => {
+      const was = focusSnapshot.current
+      setEditorContent(el, was)
+      if (inStep) updateTextEdit(blockId, was, null)
+      nameTakenRef.current = false
+      refusedContent.current = null
+      setNameTaken(false)
+      void saveContent(was)
+    }
+    const backAfter = (ok: boolean | undefined) => {
+      if (ok === false && document.activeElement !== el) goBack(false)
+    }
+    if (nameTakenRef.current && !isRowHeld(el) && saveTimer.current === null && refusedContent.current === trimmed) {
+      pendingSave.current = null
+      goBack(true)
+    } else if (trimmed !== content) {
       content = trimmed
       setEditorContent(el, content)
       updateTextEdit(blockId, content, null)
       if (saveTimer.current) clearTimeout(saveTimer.current)
       saveTimer.current = null
       pendingSave.current = null
-      void saveContent(content)
+      void saveContent(content).then(backAfter)
     } else if (saveTimer.current) {
       clearTimeout(saveTimer.current)
       saveTimer.current = null
-      void saveContent(content)
+      void saveContent(content).then(backAfter)
     }
     settleLabels()
     flushTextEdit()

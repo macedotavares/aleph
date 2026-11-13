@@ -89,6 +89,43 @@ test.describe('a row added under Properties', () => {
       await ws.close()
     }
   })
+
+  // Your answer of 2026-11-13: a row left on a name another one has goes
+  // back to the name it had, and its chip goes with it; a tag's row alike.
+  for (const { section, made, taken } of [
+    { section: 'Properties', made: 'stage', taken: 'status' },
+    { section: 'Tags', made: 'label', taken: 'task' },
+  ] as const) {
+    test(`a ${section === 'Tags' ? "tag's" : "field's"} row left on a taken name goes back to its own`, async () => {
+      const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
+      const { page } = ws
+      try {
+        await gotoSection(page, section)
+        await page.locator('.outline-item-add-row').first().click()
+        await page.waitForTimeout(500)
+        await page.keyboard.type(made)
+        await page.waitForTimeout(800)
+        await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+        await page.waitForTimeout(800)
+        // Renamed, by the keys, onto a name another one has.
+        await row(page, made).locator('.block-editor-input').click()
+        await page.keyboard.press('Meta+a')
+        await page.keyboard.type(taken)
+        await page.waitForTimeout(800)
+        await expect(focusedRow(page).locator('.chip--warning')).toHaveText('name taken')
+        await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+        await page.waitForTimeout(800)
+        await expect(row(page, made)).toBeVisible()
+        await expect(page.locator('.chip--warning')).toHaveCount(0)
+        await page.waitForTimeout(1500)
+        const org = workspaceText(ws.dir)
+        expect(org).toMatch(new RegExp(`\\* ${made}\n`))
+        expect(org.match(new RegExp(`\\* ${taken}\n`, 'g')) ?? []).toHaveLength(1)
+      } finally {
+        await ws.close()
+      }
+    })
+  }
 })
 
 test.describe('a row typed in Fields', () => {
