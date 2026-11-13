@@ -2156,11 +2156,15 @@ ink and goes nowhere.
 
 **The Trash** (TV1, 2026-10-09, `docs/plans/trash-view.md`) is a section
 folded at the sidebar's bottom. It lists every trashed block, newest first,
-read by window as the view scrolls (EA10),
+under a heading for the day it went ("Today", "Yesterday", "Tuesday, 10
+November"), read by window as the view scrolls (EA10),
 each a read-only row as wide as an outline row, with its children folded
-under it, and a line above it with where it was, folded to fit, and at its
-right when it went, then Restore and Delete for good as two icons shown
-while the entry is pointed at; its rows open under it, read-only, to see
+under it, and a line above it with where it was, folded to fit, its first
+crumb over the row's first letter and no chevron after its last (a path
+that is a section alone names it, "Home"), then, at its right, how many
+copies when there are several, Restore and Delete for good as two icons
+shown while the entry is pointed at (since 2026-11-13; a References entry's
+path sits so too); its rows open under it, read-only, to see
 what you are deleting. Since EA4 (2026-10-22,
 `docs/plans/ea4-trash-from-the-index.md`) a trashed block keeps its rows in
 the index across opens, and the view lists from the index, with no read of

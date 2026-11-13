@@ -5,9 +5,10 @@
 // good, and the trash emptied; with the app's data gone, listed from the
 // folder's trash file.
 
-import { readFileSync } from 'node:fs'
+import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
+import { textInk, elementInk } from './ink.js'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
 
 const STAMP = '[2026-10-06 Tue 09:00]'
@@ -124,11 +125,11 @@ test('with the app’s data gone, the folder’s trash file lists the row, and R
   }
 })
 
-test('a trashed row is as wide as in the outline, with when it went and its actions on its path’s line', async () => {
+test('a trashed row is as wide as in the outline, with its actions on its path’s line', async () => {
   // Your look, 2026-10-21: beside its time and two text buttons, a long
   // row wrapped in half the column. Now the row keeps an outline row's
-  // width, the time sits at the right of the path's line, the path folds
-  // before it, and Restore and Delete for good are icons shown on hover.
+  // width, the actions sit at the right of the path's line, the path folds
+  // before them, and Restore and Delete for good are icons shown on hover.
   // The same text sits twice in the file: at the top of Home, measured in
   // the outline, and under a deep path, trashed.
   const LONG = 'af000000-0000-4000-a000-000000000010'
@@ -169,14 +170,14 @@ ${drawer(LONG)}`
         text: box('.block-editor-input').width,
         line: box('.trash-entry-line'),
         row: box('.references-entry-row'),
-        when: box('.trash-entry-when'),
+        actions: box('.trash-entry-action'),
         crumbsRight: Math.max(...crumbs),
       }
     })
     expect(Math.abs(boxes.text - outlineWidth)).toBeLessThan(2)
-    expect(boxes.when.top).toBeGreaterThanOrEqual(boxes.line.top)
-    expect(boxes.when.bottom).toBeLessThanOrEqual(boxes.row.top + 8)
-    expect(boxes.crumbsRight).toBeLessThanOrEqual(boxes.when.left)
+    expect(boxes.actions.top).toBeGreaterThanOrEqual(boxes.line.top - 1)
+    expect(boxes.actions.bottom).toBeLessThanOrEqual(boxes.row.top + 8)
+    expect(boxes.crumbsRight).toBeLessThanOrEqual(boxes.actions.left)
     // Icons alone, at rest out of sight, shown while the entry is pointed at.
     const restore = entry.getByRole('button', { name: 'Restore' })
     await expect(restore).toHaveText('')
@@ -184,6 +185,71 @@ ${drawer(LONG)}`
     await expect(restore).toHaveCSS('opacity', '0')
     await entry.hover()
     await expect(restore).toHaveCSS('opacity', '1')
+  } finally {
+    await ws.close()
+  }
+})
+
+// Your answers, 2026-11-13, with the Trash open: entries sit under a heading
+// for the day they went, newest first, and keep no time of their own; a path
+// that is a section alone names it beside its icon; no path ends in a
+// chevron; a path's first word sits on its row's text edge, over its first
+// letter, in the Trash as in References.
+test('entries sit under the day they went, each path on its row’s text edge, ending at its last crumb, a section alone named', async () => {
+  const DEEP = 'af000000-0000-4000-a000-000000000031'
+  const source = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Bring the umbrella
+${drawer(NOTE)}*** Projects
+${drawer('af000000-0000-4000-a000-000000000030')}**** Write the plan
+${drawer(DEEP)}`
+  const ws = await launchWith(source)
+  try {
+    let page = ws.page
+    const trash = (blockId: string) => page.evaluate(
+      (id) => (window as unknown as { aleph: { invoke: (c: string, a: unknown) => Promise<void> } }).aleph.invoke('trash_block', { blockId: id }),
+      blockId,
+    )
+    await gotoSection(page, 'Home')
+    await trash(NOTE)
+    await expect.poll(() => readTrash(ws) ?? '').toContain(NOTE)
+    // Two days back, in the folder's trash file, which a fresh index reads;
+    // written with the app shut, which writes the file as it quits.
+    await ws.app.close()
+    const before = new Date(Date.now() - 2 * 86_400_000)
+    const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+    const pad = (n: number) => String(n).padStart(2, '0')
+    const stamp = `[${before.getFullYear()}-${pad(before.getMonth() + 1)}-${pad(before.getDate())} ${days[before.getDay()]} 10:00]`
+    writeFileSync(join(ws.dir, '.aleph', 'trash.org'), readTrash(ws)!.replace(/:TRASHED: \[[^\]]+\]/u, `:TRASHED: ${stamp}`))
+    // The files alone: the document between devices, which keeps the trash
+    // too, would bring back the time it went.
+    rmSync(join(ws.dir, '.aleph', 'document'), { recursive: true, force: true })
+    rmSync(join(ws.dir, '.aleph', 'devices'), { recursive: true, force: true })
+    page = await ws.reopen()
+    await gotoSection(page, 'Home')
+    await trash(DEEP)
+    await gotoSection(page, 'Trash')
+    const heads = page.locator('.trash-day')
+    const month = before.toLocaleDateString('en-GB', { month: 'long' })
+    const weekday = before.toLocaleDateString('en-GB', { weekday: 'long' })
+    await expect(heads).toHaveText(['Today', `${weekday}, ${before.getDate()} ${month}`])
+    const entries = page.locator('.trash-entry')
+    await expect(entries.locator(':scope > .references-entry-row .block-editor-input')).toHaveText(['Write the plan', 'Bring the umbrella'])
+    await expect(page.locator('.trash-entry-when')).toHaveCount(0)
+    // Home > Projects, no chevron after Projects; Home alone, named.
+    const deep = entries.nth(0)
+    await expect(deep.locator('.crumbs--compact .crumb-sep:visible')).toHaveCount(1)
+    const lone = entries.nth(1)
+    await expect(lone.locator('.crumb--named')).toHaveText('Home')
+    await expect(lone.locator('.crumbs--compact .crumb-sep:visible')).toHaveCount(0)
+    // Each path's icon over its row's first letter, to the pixel's three quarters.
+    for (const entry of [deep, lone]) {
+      const editor = entry.locator(':scope > .references-entry-row .block-editor-input').first()
+      const first = ((await editor.textContent()) ?? '').trim()[0]!
+      const letter = await textInk(page, editor, first)
+      const icon = await elementInk(page, entry.locator('.crumbs--compact .crumb-slot').first().locator('.icon').first(), 0)
+      expect(Math.abs(icon.left - letter.left), `${first}: ${icon.left} ${letter.left}`).toBeLessThanOrEqual(0.75)
+    }
   } finally {
     await ws.close()
   }

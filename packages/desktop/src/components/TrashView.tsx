@@ -31,18 +31,25 @@ import { ExpansionDepthBoundary } from "../contexts/ExpansionDepthContext.js";
 // every entry by window (EA10, docs/plans/ea10-long-lists-by-window.md, §5):
 // the entries around the view are read as it reaches them.
 
-/** "today at 14:32", "yesterday at 9:05", "Friday, 2 October". */
-function whenTrashed(at: number): string {
+/** The day a time falls on, as its midnight. */
+const dayOf = (at: number): number => {
   const d = new Date(at);
-  const now = new Date();
-  const day = (x: Date) =>
-    new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
-  const time = `${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`;
-  const days = Math.round((day(now) - day(d)) / 86_400_000);
-  if (days === 0) return `today at ${time}`;
-  if (days === 1) return `yesterday at ${time}`;
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+};
+
+/**
+ * A day's heading in the Trash: "Today", "Yesterday", "Monday, 10
+ * November", with its year when it isn't this one (your answer of
+ * 2026-11-13: entries under the day they went, newest first, and no time
+ * of their own).
+ */
+export function trashDay(at: number, now = Date.now()): string {
+  const d = new Date(at);
+  const days = Math.round((dayOf(now) - dayOf(at)) / 86_400_000);
+  if (days === 0) return "Today";
+  if (days === 1) return "Yesterday";
   const year =
-    d.getFullYear() === now.getFullYear() ? "" : ` ${d.getFullYear()}`;
+    d.getFullYear() === new Date(now).getFullYear() ? "" : ` ${d.getFullYear()}`;
   return `${DAY_NAMES[d.getDay()]}, ${d.getDate()} ${MONTH_NAMES[d.getMonth()]}${year}`;
 }
 
@@ -79,10 +86,17 @@ export function TrashView() {
     bump();
   }, [asking, bump]);
 
-  /** An entry: where it was and when it went, its actions, and its row. */
-  const renderEntry = (t: TrashEntry) => (
+  /**
+   * An entry: its day's heading when it is the day's first, where it was,
+   * its actions, and its row. The entry before it decides the heading; the
+   * window reads past the view, so it is held when its successor shows.
+   */
+  const renderEntry = (t: TrashEntry, before: TrashEntry | undefined) => (
   <div key={t.ids[0]} className="references-entry trash-entry">
-    {/* Where it was, folding before it reaches when it went; the
+    {(before === undefined || dayOf(before.trashedAt) !== dayOf(t.trashedAt)) && (
+      <div className="view-group-label trash-day">{trashDay(t.trashedAt)}</div>
+    )}
+    {/* Where it was, folding before it reaches the copies' count; the
         two actions after, shown while the entry is pointed at or
         holds focus. The row below keeps an outline row's width. */}
     <div className="trash-entry-line">
@@ -102,10 +116,9 @@ export function TrashView() {
           );
         }}
       />
-      <span className="trash-entry-when">
-        {t.ids.length > 1 ? `${t.ids.length} copies, ` : ""}
-        {whenTrashed(t.trashedAt)}
-      </span>
+      {t.ids.length > 1 && (
+        <span className="trash-entry-when">{`${t.ids.length} copies`}</span>
+      )}
       <button
         type="button"
         className="btn btn--ghost btn--icon trash-entry-action"
@@ -192,7 +205,7 @@ export function TrashView() {
             onShown={(lo, hi) => held.want(lo - READ_PAST_VIEW, hi + READ_PAST_VIEW)}
             render={(i) => {
               const t = held.at(i);
-              return t === undefined ? <div className="outline-window-gap" /> : renderEntry(t);
+              return t === undefined ? <div className="outline-window-gap" /> : renderEntry(t, i === 0 ? undefined : held.at(i - 1));
             }}
           />
         </ExpansionDepthBoundary>

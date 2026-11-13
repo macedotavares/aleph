@@ -804,6 +804,27 @@ body.outliner-dnd-active * {
   font-size: var(--icon-xs);
 }
 
+/* A path that is a section alone names it beside its icon ("Home"), and a
+   listed entry's path ends at its last crumb, no chevron after it, in
+   References, the Trash and a search result's path alike (your answers of
+   2026-11-13). */
+.crumb--named {
+  gap: var(--space-2);
+}
+.crumbs--compact > .crumb-slot:nth-last-child(1 of .crumb-slot) .crumb-sep {
+  display: none;
+}
+
+/* A listed entry's path starts on its row's text edge, over the text's
+   first letter (your answer of 2026-11-13): the path's frame starts there
+   (each entry's rule), and its first crumb, a section's icon, gives back
+   the difference between its icon's side bearing (0.125 of its size) and
+   a letter's (about 0.05 em of the text), so the two inks line up within
+   a quarter pixel (measured: B and W, Home's icon). */
+.crumbs--compact > .crumb-slot:first-child .crumb--icon > .icon:first-child {
+  margin-left: calc(0.05 * var(--type-body-size) - 0.125 * var(--icon-xs));
+}
+
 .crumb-label-hidden {
   position: absolute;
   width: 1px;
@@ -1780,20 +1801,21 @@ code.inline-code {
 .trash-entry-line {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: var(--space-3);
   padding-top: 2px;
   margin-bottom: calc(-1 * var(--space-2));
 }
 
 /* The path takes the line's room and no more, so it folds (CrumbPath's
-   `…`) before it reaches the time. It starts near the bullet column's
-   edge, not at the text's: the crumb's own 3px hover padding is pulled
-   back, and the first label begins 4px in from where the outline does
-   (your second look, 2026-10-09; flush with the edge read too far left). */
+   `…`) before it reaches the copies' count. It starts on the row's text
+   edge, as a References entry's does (your answer of 2026-11-13; near the
+   bullet column's edge since 2026-10-09): the row's text begins 24px in,
+   and the crumb's own 3px hover padding sits before it. */
 .trash-entry .trash-entry-line > .crumbs--compact {
   flex: 1 1 0;
-  padding: 0 0 0 4px;
-  margin: 0 0 0 -3px;
+  padding: 0 0 0 21px;
+  margin: 0;
 }
 
 /* With no path, the time keeps to the right. */

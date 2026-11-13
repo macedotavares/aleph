@@ -122,13 +122,17 @@ export function CrumbPath({ compact = false, children }: { compact?: boolean; ch
 /**
  * One crumb and the chevron after it. With no `onClick` it names a place it
  * can't open. A section's crumb shows the section's icon in place of its
- * name (ST1), the name kept for the tooltip and screen readers.
+ * name (ST1), the name kept for the tooltip and screen readers; `named`
+ * shows the name beside the icon, for a path that is the section alone.
+ * A listed entry's path draws no chevron after its last crumb (CSS).
  */
-export function CrumbItem({ label, onClick, section, absent = false }: { label: string; onClick?: () => void; section?: Section | null; absent?: boolean }) {
+export function CrumbItem({ label, onClick, section, absent = false, named = false }: { label: string; onClick?: () => void; section?: Section | null; absent?: boolean; named?: boolean }) {
   const shown = section
-    ? <><SectionIcon section={section} /><span className="crumb-label-hidden">{label}</span></>
+    ? named
+      ? <><SectionIcon section={section} /><span className="crumb-name">{label}</span></>
+      : <><SectionIcon section={section} /><span className="crumb-label-hidden">{label}</span></>
     : label.length > 30 ? label.slice(0, 30) + '…' : label
-  const className = section ? 'crumb crumb--icon' : 'crumb'
+  const className = section ? (named ? 'crumb crumb--icon crumb--named' : 'crumb crumb--icon') : 'crumb'
   return (
     <span className="crumb-segment">
       {onClick ? (
@@ -149,7 +153,8 @@ export function CrumbItem({ label, onClick, section, absent = false }: { label: 
 /**
  * The path above a listed entry, from the index's ancestors. `onNavigate`
  * gets the crumb's index in the full path. Draws nothing when the path names
- * no place (a node in the Library alone).
+ * no place (a node in the Library alone). A path that is a section alone
+ * names it beside its icon ("Home"; your answer of 2026-11-13).
  */
 export function EntryPath({ ancestors, onNavigate }: { ancestors: AncestorEntry[]; onNavigate: (index: number) => void }) {
   const crumbs = pathCrumbs(ancestors)
@@ -157,7 +162,7 @@ export function EntryPath({ ancestors, onNavigate }: { ancestors: AncestorEntry[
   return (
     <CrumbPath compact>
       {crumbs.map((c) => (
-        <CrumbItem key={c.blockId} label={c.label} section={anchorSection(c.blockId)} onClick={() => onNavigate(c.index)} />
+        <CrumbItem key={c.blockId} label={c.label} section={anchorSection(c.blockId)} named={crumbs.length === 1} onClick={() => onNavigate(c.index)} />
       ))}
     </CrumbPath>
   )
