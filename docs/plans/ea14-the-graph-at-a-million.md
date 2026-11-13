@@ -262,6 +262,15 @@ blended over each other in the dense middle.
   reach the shared document; a drag and the neighbours its settle moves
   stay per node, through the document, as today. Two computers in use at
   the same moment, both laying out: the later layout wins whole.
+- **2026-11-13, the local graph is the neighbourhood alone** (Decide first,
+  1, as recommended): only the nodes within the depth you pick, laid out
+  fresh around the focused node, every label readable at any depth; their
+  places are the focus's own, apart from the map's.
+- **2026-11-13, a busy node stops the walk** (Decide first, 2, as
+  recommended): a node with more than 50 links is drawn with its count
+  ("+708" for Phase 1) and the walk goes no further through it; what lies
+  behind it is a focus on it, one click away. A backlog item's focus at
+  depth 2 shows 6 nodes, Sapiens' 31.
 
 ## What EA14 starts from
 
