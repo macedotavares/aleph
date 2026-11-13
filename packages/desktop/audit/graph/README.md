@@ -78,3 +78,14 @@ counts the coordinates apart; `--spoil=random|repulsion|pinned|sizes` leaves
 one prepared texture wrong, to see the check catch it. build.sh bundles the
 app's load thread as `out/graph-load-worker.js`, and the page starts that
 file when the app's code asks for its module worker.
+
+`app-levels` gained, for EA14d part 6: `--save=<name>` writes the places
+before the finish to `layouts/`, which the finish's bench reads;
+`--why=1` times each method of the drawing and the layout and lists the
+calls of 20 ms or more; `--measures=0` leaves out the layout's measures,
+whose maps would hold the memory's peak; `--readcheck=1` compares the
+scene's places after each run with cosmos.gl's own read. `main.cjs` takes
+`--profile=<file>` (a CPU profile between the page's `profile-start` and
+`profile-stop`: the last level's run, `--profileMs` long, or the drawing's
+making with `--profileAt=start`; `--interval` in µs) and `--trace=<file>`
+(a trace of the page and the GPU's process over the same window).

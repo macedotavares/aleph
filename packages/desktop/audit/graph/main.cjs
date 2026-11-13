@@ -1,7 +1,7 @@
 // EA14a's measure: a hidden window that runs one test and appends its
 // numbers to results.jsonl. Usage:
 //   electron main.cjs --test=<name> --size=<nodes> [--key=value ...]
-const { app, BrowserWindow, ipcMain } = require('electron')
+const { app, BrowserWindow, ipcMain, contentTracing } = require('electron')
 const { appendFileSync, writeFileSync } = require('node:fs')
 const { join } = require('node:path')
 
@@ -51,5 +51,24 @@ app.whenReady().then(async () => {
   win.webContents.on('console-message', (_e, level, message) => { if (level >= 2) console.log('[page]', message) })
   win.webContents.on('render-process-gone', (_e, d) => { console.log('[gm] renderer gone', JSON.stringify(d)); app.exit(2) })
   setTimeout(() => { console.log('[gm] time limit'); app.exit(3) }, LIMIT_MIN * 60_000)
+  // `--profile=<file>`: the page's CPU profile between its 'profile-start'
+  // and 'profile-stop'.
+  if (args.profile) {
+    ipcMain.on('profile-start', async () => {
+      // `--trace=<file>`: the GPU process's and the page's trace over the same window.
+      if (args.trace) await contentTracing.startRecording({ included_categories: ['gpu', 'gpu.service', 'disabled-by-default-gpu.service', 'gpu.angle', 'viz', 'blink.webgl', 'toplevel', 'mojom', 'ipc', 'cc'] })
+      if (!win.webContents.debugger.isAttached()) win.webContents.debugger.attach('1.3')
+      await win.webContents.debugger.sendCommand('Profiler.enable')
+      await win.webContents.debugger.sendCommand('Profiler.setSamplingInterval', { interval: Number(args.interval ?? 1000) })
+      await win.webContents.debugger.sendCommand('Profiler.start')
+      console.log('[gm] profile started')
+    })
+    ipcMain.on('profile-stop', async () => {
+      if (args.trace) console.log('[gm] trace', await contentTracing.stopRecording(args.trace))
+      const { profile } = await win.webContents.debugger.sendCommand('Profiler.stop')
+      writeFileSync(args.profile, JSON.stringify(profile))
+      console.log('[gm] profile', args.profile)
+    })
+  }
   await win.loadFile(join(DIR, args.page ?? 'page.html'), { query: args })
 })

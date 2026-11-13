@@ -757,7 +757,7 @@ Parts in order, each its own commits, each checked before the next.
    the document's log at a million.
 6. **The probe at 100,000, the run at a million**, the layout's shape test,
    the slow frame at a million and the measure's memory found; E3 closed in
-   the ledger, the spec's §12.5.
+   the ledger, the spec's §12.5. Built 2026-11-13 (Part 6, below).
 
 **Claude's calls, for you to overturn:**
 
@@ -1366,6 +1366,111 @@ Before, at 100,000: 0.7 s in one task, 1.7 to 6.9 s for the document, 5.3
 MB of log, 0.12 s of file for any change; at a million, 13 to 41 s, 6 to 15
 minutes and 49 MB, and 2 s of file for a drag. The ledger's E24, closed;
 E25 and E26 found.
+
+## Part 6, the probe and the run (2026-11-13)
+
+Begun at your "next" of 2026-11-12. Measured first, then fixed what the
+numbers named, then measured again.
+
+**The probe at 100,000** (the packaged app, showoff grown to 100,998 blocks:
+29,787 nodes and 173,556 edges; the scratch probe `p6probe/` in the
+session's scratchpad, from the click on the Graph): a first layout from
+nothing, in levels.
+
+| | A new build's first open | Opened again, warm |
+|---|---|---|
+| The Graph's scene ready | 64 ms | 58 to 63 ms |
+| The window held as it opens | 542, 95, 60, 108, 540 ms | 111 and 78 ms; 141 and 51 |
+| While it lays out | none | none: no frame past 18 ms |
+| The layout's end, the finish in it | 17.7 s | 15.1 to 15.6 s |
+| Leaving it | none | none |
+| Opened again on its places | | no layout; 81 to 129 ms |
+| The window, its GPU | 309 MB, 85 MB | |
+
+After the fixes below, the same probe on their build: the scene ready in
+33 to 37 ms, the window held once as it opens (86 ms; 76 ms opened again
+on its places), none while it lays out (no frame past 19 ms), the layout's
+end at 17.1 s, leaving it nothing; the window 362 MB, its GPU 113 MB.
+
+- **A new build's first open compiles its shaders cold**: two tasks of
+  about half a second, once, the same at every size (the warm runs, a
+  minute later, had none).
+- **The two tasks as it opens, warm**, are the drawing made (the WebGL
+  context, its programs, the first draw's colours and edge order: 141 ms
+  in a profile) and the layout's start (cosmos.gl's programs). Both are the
+  same few dozen ms at every size but the colours, below.
+
+**The run at a million**, the measure's harness (`audit/graph`,
+`app-levels`) with the app's drawing, layout, levels and finish, before
+the fixes:
+
+| | 340,000 nodes | A million |
+|---|---|---|
+| The window held at the first draw | 437 ms | 370 to 570 ms |
+| Frames, slowest 5% | 17.7 ms | 33 ms, one in twenty a double frame |
+| Long tasks while the runs go | none | 6 to 15, of 100 to 245 ms |
+| The finish, 100 ticks | about 2 minutes, estimated | about 5 minutes, estimated |
+| Memory peak, the window and the GPU | 1.0 GB | 1.6 to 1.8 GB, past the budget of 1.5 |
+
+**Found, and fixed:**
+
+- **The finish's collision found its pairs by a quadtree made again at each
+  of 200 passes** (d3's `forceCollide`, two iterations a tick): 3.9 µs a
+  node a tick, 39 s at 100,000 nodes in a bench. It now files the places in
+  a grid of cells twice the largest radius (`collideFinish` in
+  `lib/graph-settle.ts`), d3's force and order otherwise, and lets a node
+  that touched none and barely moves sleep, tested only by an awake node
+  near it: 2.1 s at 100,000 nodes, 7.4 s at 340,000, 28 s at a million,
+  the discs covered after it 0.18 to 0.55% (from 46 to 49%), as d3's.
+  `graph-settle.test.ts` holds it to d3 exactly where no push has another
+  before or after it (1e-9, and fails with a push broken), and to d3's
+  parting of a dense pile.
+- **The colours were strings on every node and edge**, each turned into
+  numbers by a lookup by its text at the first draw: 5 million lookups at a
+  million nodes, 230 ms of the first draw's 370, and the edges grouped by a
+  string key, 56 ms more. The scene now holds a palette of its paints and
+  each node's and edge's as an index into it (`GraphScene.palette`,
+  `paintId`); `applyTints` resolves each tag's tint once. The first draw at
+  a million takes 43 to 55 ms, and the window's memory peak fell from 1.4
+  to 1.6 GB to 0.8 to 0.9 GB: eight arrays of a million and two million
+  strings became 16-bit numbers. The frames at a million came with it, the
+  slowest 5% at 17.6 to 18.6 ms where they were 33: fewer collections of a
+  heap that size.
+
+**After the fixes**, the harness:
+
+| | 340,000 nodes | A million |
+|---|---|---|
+| The shape shows | 1.5 s | 2.5 s |
+| The runs end | 29.6 s | 85.7 s |
+| The finish | 7.3 s | 27.9 s |
+| Frames, median and slowest 5% | 16.7, 18.3 ms | 16.7, 18.6 ms |
+| Long tasks while the runs go | none | 4, of 112 to 161 ms |
+| Memory peak, the window and the GPU | 0.58 GB | 1.13 GB |
+
+**Found, and left open (the ledger's E27):** at a million nodes, the run's
+read-back of its places (four times a second, for labels, hover and the
+level of detail) holds the window 100 to 160 ms a few times a run. A trace
+shows the copy waiting for the GPU's process to work through everything
+sent before it (`CommandBufferHelper::Finish`), while that process waits in
+the compositor's backpressure for the GPU, which the layout and the far
+view's links keep full. Read in 2 MB bands of the drawing's own copy of the
+places, each behind its own fence, by three of the ways Chrome's
+non-blocking readback asks, each band waited as long, and Chrome reported
+the shadow copy that would have spared it discarded with nothing written
+between. Three attempts, then left, the code as it was: at 340,000 nodes,
+the efficiency target's million blocks, no read waits.
+
+**Also measured:**
+
+- **The layout's shape test** (`e2e/graph-layout-shape.spec.ts`, part 1d)
+  passes on the new build, with the Graph's other specs.
+- **The harness** gained `--save` (a layout before the finish, for the
+  finish's bench), `--why` (each method of the drawing and the layout
+  timed), `--measures=0`, `--readcheck` (the scene's places against
+  cosmos.gl's own read after each run), and in `main.cjs` `--profile` and
+  `--trace` (a CPU profile and a trace of the GPU's process between the
+  page's `profile-start` and `profile-stop`).
 
 ## Risks
 

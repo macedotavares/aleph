@@ -72,7 +72,7 @@ pnpm efficiency:report --gesture "the Trash" # one gesture: calls, statements, f
 |---|---|---|---|---|---|---|
 | E1 | A save's later work: the phone's snapshot runs every search node, on the main process, and History waits behind it (History's wait ✅ fixed 2026-10-22; the searches ✅ fixed 2026-10-26) | 0.6 s; 0.06 s since | 8.9 s; 0.4 s since | 38 s; 1.0 s since | 198 s; 2.5 s since | every pause in writing, every open, reload and capture |
 | E2 | Statements that read a whole table, per row or per write (✅ fixed 2026-10-23; the whole lists read by change since 2026-10-24) | 0.6 ms a reference count; 0.02 ms since | 3.1 ms; 0.02 ms since | 6.3 ms; 0.02 ms since | 17.7 ms; 0.02 ms since | every row on screen, every write |
-| E3 | The Graph lays itself out on the window's main thread, and goes on after you leave it (the plain half ✅ fixed 2026-10-22) | 0.4 s | 6 s + a 45 s tail | 11 s + 140 s | 23 s + ~7 min | every visit to the Graph |
+| E3 | The Graph lays itself out on the window's main thread, and goes on after you leave it (the plain half ✅ fixed 2026-10-22; ✅ fixed 2026-11-13, EA14) | 0.4 s | 6 s + a 45 s tail | 11 s + 140 s | 23 s + ~7 min; since, a first layout of its 29,787 nodes from nothing in 15 to 17 s, the window held once as the Graph opens (76 to 86 ms) and never while it lays out, leaving it nothing | every visit to the Graph |
 | E4 | The Trash reads every past version back from History (✅ fixed 2026-10-23) | 14.6 s, 1.9M statements; 6.9 s on 2026-10-22; 0.35 s since | 23 s with a grown History; 0.34 s since | 32 s, a 1.2 GB heap; 0.34 s since | 69 s, a 1.6 GB heap; 0.50 s since | every visit, and every refresh while it shows |
 | E5 | Writes that change nothing, and saves that write the whole file anyway (✅ fixed 2026-10-22) | 2 MB | 9.5 MB | 19 MB | 38 MB | every open and every visit to the Calendar |
 | E6 | Live search reruns every search node on screen at every write (✅ fixed 2026-10-26) | 8 ms a query; no query since | 27 ms; none since | 47 ms; none since | 79 ms; none since | every write, per search node in view |
@@ -96,6 +96,7 @@ pnpm efficiency:report --gesture "the Trash" # one gesture: calls, statements, f
 | E24 | A run of the whole graph's places saved one row at a time, into the shared document and its log (✅ fixed 2026-11-12, EA14d part 5) | not measured | not measured | not measured | 0.7 s in one task, then 1.7–6.9 s for the document and 5.3 MB of log; 0.09–0.10 s since, in pieces of 25 ms at most, nothing in the document | every whole layout: a first layout, Reset layout, a flipped switch, a force slider |
 | E25 | The document's log step reads in everything still waiting, in one task (found 2026-11-12, EA14d part 5's measure) | not measured | not measured | not measured | seconds, a second after any write of 100,000 rows | a second after every write of many rows: a large paste, a delete of a tag many rows carry |
 | E26 | Every connection keeps SQLite's default page cache, 2 MB (found 2026-11-12, EA14d part 5's measure) | not measured | not measured | not measured | 15.4 s for 500,000 rows written by id, 8.2 s with 64 MB | every write of many rows by a key in no order |
+| E27 | At a million nodes, each read-back of a run's places waits for the GPU's process, behind the frames the GPU hasn't drawn (found 2026-11-13, EA14d part 6) | none | none | none | none; at 340,000 nodes none, at a million 4 to 8 waits of 100 to 160 ms in a minute and a half's run | four times a second while a run of the whole graph moves past about 500,000 nodes |
 
 Each finding below gives its numbers, its cause in the code, the
 direction of its fix and the test that will hold it. The fixes are planned
@@ -372,6 +373,21 @@ Reset layout: 13 frames over 50 ms became 3, all at the click (the scene
 built again, 0.4 s); a drag and its settle: 16 became one, before the
 press, where the probe's profiler starts. What is left
 is the layout's own step, about 16 ms at that size, EA14d's.
+
+**✅ Closed 2026-11-13, EA14** (`plans/ea14-the-graph-at-a-million.md`,
+Part 6). The Graph opens from the kept graph by slot, draws on the GPU, and
+lays out on the GPU in jobs a frame's budget holds, a first layout past
+20,000 nodes in levels, its finish on a thread of its own. Probed at 100k
+(showoff grown to 100,998 blocks, 29,787 nodes) in the packaged app, a
+first layout from nothing: the Graph's scene ready 33 ms after the click,
+the window held once as it opens (86 ms: the drawing made and the layout's
+start; 111 and 78 ms before part 6's palette), then not once in the 17 s
+the layout takes, no frame past 19 ms; leaving it, no long task. Opened
+again on its kept places: no layout, one long task of 76 ms. The window
+362 MB, its GPU 113 MB. A new build's first open can compile its shaders
+cold, two tasks of about 0.5 s, once. At a million nodes, in
+the measure's harness, the frames hold (slowest 5% 18.6 ms) and the memory
+too (1.13 GB, the window and the GPU, against 1.5); what waits is E27.
 
 ### E4 — The Trash reads every past version back from History *(critical)*
 
@@ -1103,6 +1119,32 @@ had about a second. At 100,000 places that froze the main process for
 seconds. Whole layouts no longer reach the document (E24), but any write of
 that many rows still does. Direction: the log takes what the ticks have
 read, and the rest waits for the next pause; the close alone reads all.
+
+### E27 — At a million nodes, a run's read-back waits behind the GPU *(to check, at the bound)*
+
+Found by EA14d part 6's run at a million nodes (`docs/plans/ea14-the-graph-at-a-million.md`,
+Part 6). A run of the whole graph reads its places back into the window's
+copy four times a second (`GpuLayout.read`, cosmos.gl's
+`getPointPositionsAsync`), for the labels, hover and the level of detail.
+The read waits for a fence and then copies; Chrome makes the copy a
+synchronous call that waits for the GPU's process to work through
+everything sent before it (`CommandBufferHelper::Finish`, 61 to 64 ms in a
+trace), and at a million nodes that process sits in the compositor's
+backpressure (`CALayerTreeCoordinator::ApplyBackpressure`, 34 to 54 ms),
+waiting on a GPU the layout and the far view's links keep full. So 4 to 8
+reads in the last level's 60 to 85 s hold the window 100 to 160 ms. At
+340,000 nodes, a million blocks if a third are in the graph, none do.
+Tried and left: reading 2 MB bands of the drawing's own copy of the places,
+each behind its own fence, polled by `getSyncParameter` and by
+`clientWaitSync(fence, 0, 0)`, written by `readPixels` and through a
+`copyBufferSubData`, as Chrome's non-blocking readback asks
+(`CHROMIUM_nonblocking_readback`): each read still waited as long, and
+Chrome reported the shadow copy that would have spared the wait discarded
+("written, then fenced, but written again before being read back") with
+nothing written between. Direction: find what discards the shadow copy
+(a trace of the client's readback serials), or read places back only for
+what the window needs mid-run (the nodes on screen), or not at all past a
+size until the run ends.
 
 ### E26 — Every connection keeps SQLite's default page cache *(to check)*
 

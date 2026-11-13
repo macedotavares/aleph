@@ -12,7 +12,9 @@ import { layoutLevels, placeLevel } from '../../../src/lib/graph-levels.js'
 import { settle } from '../../../src/lib/graph-settle.js'
 import { paintOverlay } from '../../../src/lib/graph-canvas.js'
 import { ColorChannels } from '../../../src/lib/graph-paints.js'
-import { DPR, H, W, fit, frame, log, png, radius, result, seedPositions, stats, type Graph } from './common.js'
+declare const require: (m: string) => any
+const { ipcRenderer } = require('electron')
+import { DPR, H, W, fit, frame, log, png, radius, result, saveLayout, seedPositions, stats, type Graph } from './common.js'
 import { PAINTS, sceneOf } from './app-draw.js'
 import { measure, type Shown } from './layout-measures.js'
 
@@ -87,6 +89,12 @@ export async function appLevels(g: Graph, size: string): Promise<void> {
     document.body.appendChild(c)
     return c
   }
+  // `--profile=<file> --profileAt=start`: the drawing's making and first frames profiled.
+  if (q.get('profile') !== null && q.get('profileAt') === 'start') {
+    ipcRenderer.send('profile-start')
+    await new Promise(r => setTimeout(r, 300))
+    setTimeout(() => ipcRenderer.send('profile-stop'), Number(q.get('profileMs') ?? 3000))
+  }
   const glc = make()
   const over = make()
   const channels = new ColorChannels()
@@ -157,6 +165,27 @@ export async function appLevels(g: Graph, size: string): Promise<void> {
     loadParts.push(parts)
   }
 
+  // `--why=1`: each method of the drawing and the layout timed, the calls of
+  // 20 ms or more kept with when they began (from the first frame).
+  const why: [number, string, number][] = []
+  let whyT0 = 0
+  if (q.get('why')) {
+    for (const [obj, label] of [[layer, 'layer'], [layout, 'layout']] as [object, string][]) {
+      const proto = Object.getPrototypeOf(obj) as Record<string, unknown>
+      for (const name of Object.getOwnPropertyNames(proto)) {
+        const desc = Object.getOwnPropertyDescriptor(proto, name)
+        if (!desc || typeof desc.value !== 'function' || name === 'constructor') continue
+        const f = desc.value as (...a: unknown[]) => unknown
+        ;(obj as Record<string, unknown>)[name] = function (this: unknown, ...a: unknown[]) {
+          const t = performance.now()
+          const r = f.apply(this, a)
+          const ms = performance.now() - t
+          if (ms >= 20) why.push([Math.round(t - whyT0), `${label}.${name}`, Math.round(ms)])
+          return r
+        }
+      }
+    }
+  }
   const long: number[] = []
   // Each long task's start, from the first frame, and its length.
   const longAt: [number, number][] = []
@@ -165,6 +194,7 @@ export async function appLevels(g: Graph, size: string): Promise<void> {
   const gaps: number[] = []
   let last = await frame()
   const t0 = last
+  whyT0 = t0
   let cam = fit(posNow())
 
   /** A run to its end over `nodes` (scene indices), the frames drawn. */
@@ -204,8 +234,21 @@ export async function appLevels(g: Graph, size: string): Promise<void> {
       gaps.push(t - last)
       last = t
     }
+    // `--readcheck=1`: the scene's places, as the run's last read left them,
+    // against cosmos.gl's own read of its places, mapped to the world.
+    if (q.get('readcheck')) {
+      const inner = layout as unknown as { sim: { getPointPositionsArray(): Float32Array }; map: { scale: number; side: number; cx: number; cy: number } }
+      const out = inner.sim.getPointPositionsArray()
+      const { scale, side, cx, cy } = inner.map
+      let most = 0
+      nodes.forEach((i, k) => {
+        most = Math.max(most, Math.abs((out[2 * k]! - side / 2) / scale + cx - scene.x[i]!), Math.abs((out[2 * k + 1]! - side / 2) / scale + cy - scene.y[i]!))
+      })
+      readApart.push(Math.round(most * 1e4) / 1e4)
+    }
     return { ms: Math.round(performance.now() - start), steps: layout.steps - steps0 }
   }
+  const readApart: number[] = []
 
   const out: Record<string, unknown> = { mode, tags, n: shown.links.length / 2 }
   const runs: Record<string, unknown>[] = []
@@ -231,6 +274,12 @@ export async function appLevels(g: Graph, size: string): Promise<void> {
       for (let i = 0; i < g.n; i++) scene.hidden[i] = shown.node[i] && levels.rank[i]! < to ? 0 : 1
       layer.placesChanged()
       cam = fit(posNow())
+      // `--profile=<file>`: the last level's run, its first `--profileMs`, profiled.
+      const profiling = q.get('profile') !== null && q.get('profileAt') !== 'start' && k === levels.ends.length - 1
+      if (profiling) {
+        ipcRenderer.send('profile-start')
+        setTimeout(() => ipcRenderer.send('profile-stop'), Number(q.get('profileMs') ?? 20_000))
+      }
       const r = await run(levels.order.slice(0, to), k === 0 ? 1 : levelAlpha, k === 0 ? 300 : levelDecay)
       runs.push({ nodes: to, placeMs, ...r, at: Math.round(performance.now() - t0) })
       if (k === 0) shapeAt = Math.round(performance.now() - t0)
@@ -260,6 +309,7 @@ export async function appLevels(g: Graph, size: string): Promise<void> {
   }
   obs.disconnect()
   out['runs'] = runs
+  if (readApart.length > 0) out['readApart'] = readApart
   out['loads'] = loads
   out['loadParts'] = loadParts
   out['linkMs'] = linkMs
@@ -271,7 +321,17 @@ export async function appLevels(g: Graph, size: string): Promise<void> {
   out['long'] = long.length
   out['longMost'] = Math.max(0, ...long)
   out['longAt'] = longAt.filter(([, d]) => d >= 100).map(([at, d]) => [at - Math.round(t0), d])
-  out['beforeFinish'] = measure(g, scene.x, scene.y, shown, sample)
+  if (why.length > 0) out['why'] = why.slice(0, 120)
+  // `--measures=0` leaves them out: their maps would hold the memory's peak.
+  const measures = q.get('measures') !== '0'
+  if (measures) out['beforeFinish'] = measure(g, scene.x, scene.y, shown, sample)
+  // `--save=<name>`: the places before the finish, for layouts/ (the finish's bench).
+  const save = q.get('save')
+  if (save) {
+    const pos = new Float32Array(2 * g.n)
+    for (let i = 0; i < g.n; i++) { pos[2 * i] = scene.x[i]!; pos[2 * i + 1] = scene.y[i]! }
+    saveLayout(save, pos)
+  }
 
   // The app's finish (GraphView's `finishWhole`): past 50,000 nodes the
   // collision alone, `finish` ticks.
@@ -292,7 +352,7 @@ export async function appLevels(g: Graph, size: string): Promise<void> {
     while (s.tick()) ticks++
     out['finish'] = { ticks, ms: Math.round(performance.now() - tf) }
     nodes.forEach((i, k) => { scene.x[i] = s.x[k]!; scene.y[i] = s.y[k]! })
-    out['afterFinish'] = measure(g, scene.x, scene.y, shown, sample)
+    if (measures) out['afterFinish'] = measure(g, scene.x, scene.y, shown, sample)
   }
   for (const [k, v] of Object.entries(out)) log(`levels ${size} ${k} ${JSON.stringify(v)}`)
 

@@ -3546,7 +3546,11 @@ each level after takes about eight times as many, each new node starting
 beside its placed neighbours, and a short run settles the whole level. A
 node whose level hasn't come isn't drawn yet. At 100,000 nodes the shape
 shows at 1.5 s and the runs end at 7 s, where one run took 10.4 s, its
-linked neighbours nearer. While a first layout goes on past 300 ms, the
+linked neighbours nearer. Each run of the whole graph ends with a finish on
+a thread of its own that parts the discs it left piled: today's forces up
+to 50,000 nodes, the collision alone past them, about 2 s at 100,000 nodes
+and half a minute at a million (since 2026-11-13, EA14d part 6), the Graph
+in use throughout. While a first layout goes on past 300 ms, the
 badge at the bottom right names it, "Laying out" and how far it has come,
 in percent; a reflow or a slider's run too, when it's expected to take 3 s
 or more.
