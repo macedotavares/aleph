@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { isNoView, type BlockView } from '@aleph/shared'
+import { isRestingView, type BlockView } from '@aleph/shared'
 import { Icon } from './Icon.js'
 import { ViewPanel } from './ViewPanel.js'
 import { useOrphansOnly } from './LibraryFilter.js'
@@ -8,7 +8,8 @@ import { useOrphansOnly } from './LibraryFilter.js'
 // one click away, at the title's top right, shown while the pointer is over
 // the title, and all the time while the list has a view (review,
 // 2026-10-09). A dot on it says so: a sort, a group, done tasks hidden, or
-// the Library's orphans alone.
+// the Library's orphans alone. The Library's own view, Created, newest
+// first, shows none (2026-11-13).
 
 export function PageViewButton({
   blockId,
@@ -20,7 +21,7 @@ export function PageViewButton({
   const ref = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
   const orphansOnly = useOrphansOnly(blockId)
-  const on = !isNoView(view) || orphansOnly
+  const on = !isRestingView(blockId, view) || orphansOnly
   return (
     <>
       <button

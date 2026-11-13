@@ -188,8 +188,9 @@ test('an orphan shows its chip, and the filter lists only orphans', async () => 
     await expect(page.locator('.hoist-title-view .view-chip')).toHaveText('Orphans')
     await panel.locator('.segmented-option', { hasText: 'All' }).click()
     await page.waitForTimeout(400)
-    // In the order they were made (EA12a): Lonely has no :CREATED:, so the load dates it now.
-    expect(await libraryRows(page)).toEqual(['Ada', 'Dune', 'Lonely'])
+    // Created, newest first, the Library's own view (EA12c): Lonely has no
+    // :CREATED:, so the load dates it now, and it comes first.
+    expect(await libraryRows(page)).toEqual(['Lonely', 'Ada', 'Dune'])
     await expect(page.locator('.hoist-title-view .view-chip')).toHaveCount(0)
 
     // Clear, on the panel or beside the chip, lists all of it again.
@@ -197,7 +198,7 @@ test('an orphan shows its chip, and the filter lists only orphans', async () => 
     await page.keyboard.press('Escape')
     await page.locator('.hoist-title-view .view-chip-clear').click()
     await page.waitForTimeout(400)
-    expect(await libraryRows(page)).toEqual(['Ada', 'Dune', 'Lonely'])
+    expect(await libraryRows(page)).toEqual(['Lonely', 'Ada', 'Dune'])
     await expect(button.locator('.page-view-button-dot')).toHaveCount(0)
   } finally {
     await ws.close()

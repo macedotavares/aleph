@@ -5,7 +5,7 @@ import React, { Fragment, memo, useCallback, useEffect, useMemo, useRef, useStat
 import { useHistory, useHistoryInView } from '../contexts/HistoryContext.js'
 import { HistoryBar } from './HistoryBar.js'
 import { AnimatePresence, motion } from 'motion/react'
-import { formatOrgFileLink, generateKeyBetween, isSchemaContainerKind, noterPage, QUOTE_KIND, calendarLabel, dateBlockLabel, readMonthHeading, ANCHOR_BLOCK_IDS, DAYS_BLOCK_ID, FIELDS_KIND, LIBRARY_BLOCK_ID, MONTH_NAMES, NO_VIEW, TAGS_BLOCK_ID, TRAIL_KIND, canonicalTagName, displayTagName, type BlockWithPlacement } from '@aleph/shared'
+import { formatOrgFileLink, generateKeyBetween, isSchemaContainerKind, noterPage, QUOTE_KIND, calendarLabel, dateBlockLabel, readMonthHeading, ANCHOR_BLOCK_IDS, DAYS_BLOCK_ID, FIELDS_KIND, LIBRARY_BLOCK_ID, MONTH_NAMES, NO_VIEW, TAGS_BLOCK_ID, isRestingView, TRAIL_KIND, canonicalTagName, displayTagName, type BlockWithPlacement } from '@aleph/shared'
 import { tween } from '../lib/motion.js'
 import { morphOrigin, recordMorphOrigin, rekeyMorphOrigin } from '../lib/hoist-morph.js'
 import { listEnd, useChildren } from '../hooks/useChildren.js'
@@ -1311,7 +1311,7 @@ function SectionTitle({ title, blockId }: { title: string; blockId: string }) {
 function PageViewLine({ blockId }: { blockId: string }) {
   const { block } = useBlock(blockId)
   const orphansOnly = useOrphansOnly(blockId)
-  if (block?.view === undefined && !orphansOnly) return null
+  if ((block?.view === undefined || isRestingView(blockId, block.view)) && !orphansOnly) return null
   return (
     <div className="hoist-title-view">
       <ViewChip blockId={blockId} view={block?.view ?? NO_VIEW} />

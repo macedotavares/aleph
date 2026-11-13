@@ -1469,6 +1469,9 @@ with a Show row, "All · Orphans (N)" (since 2026-10-14); while Orphans is on
 the View button carries its dot, the chip under the title reads "Orphans",
 and Clear lists all of it again. The choice lasts while you stay in the
 Library and is not written to the file. An empty list says "No orphans.".
+The Library rests on its own view, Created, newest first: there its View
+button shows no dot and no chip names it, and Clear brings it back from any
+other (since 2026-11-13).
 
 Never filed: anchors, calendar years, months and days, tag blocks,
 property definitions, and `Fields` and `Template` containers. An `Options`

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { NO_VIEW, PROPERTIES_BLOCK_ID, isNoView, shownFieldIds, type BlockView, type ViewSortKey } from '@aleph/shared'
+import { NO_VIEW, PROPERTIES_BLOCK_ID, isRestingView, restingView, shownFieldIds, type BlockView, type ViewSortKey } from '@aleph/shared'
 import { PortaledAutocomplete } from './AutocompletePopups.js'
 import { Icon } from './Icon.js'
 import { Select } from './buttons/Select.js'
@@ -20,7 +20,8 @@ import { LibraryFilterRow, useLibraryFilter } from './LibraryFilter.js'
 // kept in the file on the block; the file keeps your order. The fields
 // offered are those that apply to the list's rows, and the one set, by its
 // name even once it has left the Properties anchor (a field in the trash,
-// until the next open settles it). Clear takes the whole view off at once,
+// until the next open settles it). Clear takes the whole view off at once
+// (the Library back to its own, Created, newest first, 2026-11-13),
 // one undo step. The panel reads the view again on each change to the block
 // or its list, so an undo while it is open shows here (2026-10-11). The
 // Library's panel starts with its filter, All or Orphans (2026-10-14), which
@@ -200,7 +201,7 @@ export function ViewPanel({
             <Switch checked={view.showPath} onChange={(on) => void save({ ...view, showPath: on })} label="Show each result's path" />
           </label>
         )}
-        {(!isNoView(view) || libraryFilter?.value === 'orphans') && (
+        {(!isRestingView(blockId, view) || libraryFilter?.value === 'orphans') && (
           <div className="view-panel-footer">
             <button
               type="button"
@@ -208,7 +209,7 @@ export function ViewPanel({
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => {
                 libraryFilter?.set('all')
-                if (!isNoView(view)) void save(NO_VIEW)
+                if (!isRestingView(blockId, view)) void save(restingView(blockId))
               }}
             >
               Clear

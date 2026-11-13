@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { NO_VIEW, PROPERTIES_BLOCK_ID, isNoView, type BlockView } from '@aleph/shared'
+import { NO_VIEW, PROPERTIES_BLOCK_ID, isRestingView, restingView, type BlockView } from '@aleph/shared'
 import { useChildren, WHOLE_LIST } from '../hooks/useChildren.js'
 import { useFieldName } from '../hooks/useFieldName.js'
 import { contentToPlainText } from '../lib/render-links.js'
@@ -13,13 +13,17 @@ import { useLibraryFilter } from './LibraryFilter.js'
 // why, in few words ("Created ↓ · By status · Done hidden"), the sentence in
 // its tooltip. A click opens View…; "Clear" beside it takes the view off at
 // once, one undo step (review, 2026-10-09). The Library's says "Orphans"
-// while it lists them alone, and its Clear lists all of it again. Fields the
+// while it lists them alone, and its Clear lists all of it again; its own
+// view, Created, newest first, it doesn't name, and Clear brings it back
+// (2026-11-13). Fields the
 // rows show besides the sort's, and a search node's paths, are named too
 // (`:SHOW:`, 2026-10-14).
 
 const SORT_WORDS = { text: 'Text', created: 'Created', edited: 'Edited' } as const
 
-export function ViewChip({ blockId, view }: { blockId: string; view: BlockView }) {
+export function ViewChip({ blockId, view: own }: { blockId: string; view: BlockView }) {
+  // The list's resting view names nothing.
+  const view = isRestingView(blockId, own) ? NO_VIEW : own
   const ref = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
   const { bump } = useDataVersion()
@@ -27,8 +31,8 @@ export function ViewChip({ blockId, view }: { blockId: string; view: BlockView }
   const orphansOnly = libraryFilter?.value === 'orphans'
   const clear = async () => {
     libraryFilter?.set('all')
-    if (isNoView(view)) return
-    await localDataService.setBlockView(blockId, NO_VIEW)
+    if (isRestingView(blockId, own)) return
+    await localDataService.setBlockView(blockId, restingView(blockId))
     bump()
   }
   const sortField = useFieldName(view.sort?.by === 'field' ? view.sort.propertyId : null)

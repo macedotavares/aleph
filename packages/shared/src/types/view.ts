@@ -5,6 +5,7 @@
 // the file keeps the rows in your order.
 
 import type { AncestorEntry } from './block.js'
+import { LIBRARY_BLOCK_ID } from '../constants/index.js'
 
 /** What a list sorts by: the row's text, its times, or a field's value. */
 export type ViewSortKey = 'text' | 'created' | 'edited' | 'field'
@@ -60,6 +61,31 @@ export function isNoView(view: BlockView | null | undefined): boolean {
       !view.hideDone &&
       !view.showPath &&
       (view.showFields === null || view.showFields.length === 0))
+  )
+}
+
+/**
+ * The Library's view at rest: Created, newest first, which a load gives it
+ * (EA12c). Its View button shows no dot on it, and Clear brings it back
+ * (your answer of 2026-11-13).
+ */
+export const LIBRARY_RESTING_VIEW: BlockView = { ...NO_VIEW, sort: { by: 'created', propertyId: null, desc: true } }
+
+/** The view a list rests on: the Library's own, no view anywhere else. */
+export function restingView(blockId: string): BlockView {
+  return blockId === LIBRARY_BLOCK_ID ? LIBRARY_RESTING_VIEW : NO_VIEW
+}
+
+/** Whether a list's view is the one it rests on: its View button shows no dot, and Clear has nothing to clear. */
+export function isRestingView(blockId: string, view: BlockView | null | undefined): boolean {
+  if (blockId !== LIBRARY_BLOCK_ID) return isNoView(view)
+  if (view == null) return false
+  const rest = LIBRARY_RESTING_VIEW
+  return (
+    view.sort !== null &&
+    view.sort.by === rest.sort!.by &&
+    view.sort.desc === rest.sort!.desc &&
+    isNoView({ ...view, sort: null })
   )
 }
 
