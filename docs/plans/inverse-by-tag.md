@@ -59,9 +59,12 @@ the field:
 - `:PART_OF_FOR:` pairs a tag with `t` or `nil`.
 - A tag that sets neither takes the field's own `:INVERSE:` and
   `:PART_OF:`. A tag's line goes when it matches them again.
-- Emacs reads both as plain properties (`org-entry-get`), to check in
-  batch Emacs before code, with a tag holding a space-free accented name
-  (`#reunião`) and a heading holding a space.
+- Emacs reads both as plain properties. Checked in batch Emacs on
+  2026-11-13 (`emacs -Q`, Org as bundled): `org-entry-get` gives
+  `#reunião "Reuniões de equipa" #ideia ""` and `#reunião nil`, and
+  `split-string-and-unquote` splits the first into `("#reunião" "Reuniões
+  de equipa" "#ideia" "")`, the accented tag, the space and the empty
+  heading kept.
 
 ## In the index
 
