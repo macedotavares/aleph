@@ -143,8 +143,15 @@ each wait is. Nothing is built before.
 1. **What EA15 does with a gesture that misses at a million.** Fixed in
    EA15b before the budgets (EA15 grows from M to L or XL, M6 and M7 start
    after it), or the budgets set now with each miss filed for later.
+   **Your answer, 2026-11-13: fixed in EA15**, before the budgets. EA15
+   grows, and M6 and M7 start after it. This narrows your answer of
+   2026-10-24: a loading state is for a wait no fix can cut (EA15d), and a
+   typing or row gesture that misses is fixed.
 2. **When the million run uses the Mac.** It needs about 5 to 7 hours of a
-   Mac left alone, with this session open.
+   Mac left alone, with this session open. **Your answer, 2026-11-13: when
+   you leave the Mac.** You say when you're leaving for an evening or a
+   night, and the session starts the run in the background, the Mac kept
+   awake. The probe's new gestures are written first.
 
 Claude's calls, written here for you to overturn:
 
