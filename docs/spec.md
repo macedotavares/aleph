@@ -1687,7 +1687,9 @@ reorder), "No filters yet. Add one below." when empty, and "+ Tag",
   offered as `Use "42"`. Under "Match all" with a tag clause, the property
   list narrows to the fields the tags bind.
 - **Node**: child of, parent of, descendant of, ancestor of, links to,
-  linked from, references, part of, against a picked node. Clones count; pins don't.
+  linked from, references, part of, against a picked node, and each negated
+  after them (not child of, doesn't link to, not part of, …; 2026-11-13), a
+  Not around the clause in the `:QUERY:` JSON. Clones count; pins don't.
   Part of follows the part-of fields' values to the node "within N levels",
   3 for a new clause, 1 for the direct parts, the field left empty for the
   whole chain (`"depth"` in the `:QUERY:` JSON, absent for the whole
@@ -1701,7 +1703,9 @@ reorder), "No filters yet. Add one below." when empty, and "+ Tag",
   matches nothing.
 - **Text**: "contains" matches every word typed as the start of a word, or
   one of its forms (a plural, a singular, a 1990 respelling), in any order;
-  "contains exactly" the words in that order, each whole. Both read the
+  "contains exactly" the words in that order, each whole; "does not
+  contain" and "does not contain exactly" take the rows each leaves out
+  (2026-11-13). They read the
   block's text as it shows, its other names and the note under it
   (2026-10-10; notes were left out before, while Cmd+F's Matches read them),
   accents and case aside, by the search rule (§13.5, S5), and neither takes

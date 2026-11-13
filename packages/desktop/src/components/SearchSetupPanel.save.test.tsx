@@ -16,7 +16,7 @@
 // read the same map.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import type { PropertyDefinition, SearchQuery } from '@aleph/shared'
 import { CollapseProvider } from '../contexts/CollapseContext.js'
@@ -93,6 +93,17 @@ vi.mock('../services/local-data-service.js', () => ({
     getOptionsContainer: vi.fn(async () => null),
     getPropertyValueCounts: vi.fn(async () => []),
   },
+}))
+
+// A Node clause's row reads where to jump and joins the window's rows; the
+// panel alone has neither, and a clause naming "this node" draws no row.
+vi.mock('../contexts/NavigationContext.js', async (original) => ({
+  ...(await original<typeof import('../contexts/NavigationContext.js')>()),
+  useNavigationContext: () => ({ jumpToBlock: vi.fn() }),
+}))
+vi.mock('../contexts/RowsModelContext.js', async (original) => ({
+  ...(await original<typeof import('../contexts/RowsModelContext.js')>()),
+  useRowList: () => {},
 }))
 
 function wrapper({ children }: { children: ReactNode }) {
@@ -200,5 +211,44 @@ describe('SearchSetupPanel — the save path', () => {
     const children = (saved[0]!.filter as { children: Array<Record<string, unknown>> }).children
     expect(children).toHaveLength(2)
     expect(children[1]!.key).toBe('Score')
+  })
+})
+
+describe('SearchSetupPanel — a negated node or text clause', () => {
+  // Every relation and the text clause offer their negation (2026-11-13):
+  // a stored Not reads as one of the row's choices, and picking a choice
+  // sets or clears it.
+  it('reads a stored Not as "not part of" and "does not contain", and clears it when picked', async () => {
+    query = {
+      filter: {
+        kind: 'all',
+        children: [
+          { kind: 'tag', op: 'has-any', tags: ['album'] },
+          { kind: 'not', child: { kind: 'relation', relation: 'part-of', target: 'this' } },
+          { kind: 'not', child: { kind: 'text', text: 'dune' } },
+        ],
+      },
+    }
+    await openPanel()
+    const relation = screen.getByDisplayValue('not part of')
+    expect(screen.getByDisplayValue('does not contain')).toBeTruthy()
+    await act(async () => {
+      fireEvent.change(relation, { target: { value: 'part-of' } })
+    })
+    await flushSave()
+    const children = (saved[0]!.filter as { children: unknown[] }).children
+    expect(children[1]).toEqual({ kind: 'relation', relation: 'part-of', target: 'this' })
+    expect(children[2]).toEqual({ kind: 'not', child: { kind: 'text', text: 'dune' } })
+  })
+
+  it('negates a text clause from its menu', async () => {
+    query = { filter: { kind: 'all', children: [{ kind: 'tag', op: 'has-any', tags: ['album'] }, { kind: 'text', text: 'dune', exact: true }] } }
+    await openPanel()
+    await act(async () => {
+      fireEvent.change(screen.getByDisplayValue('contains exactly'), { target: { value: 'not-exact' } })
+    })
+    await flushSave()
+    const children = (saved[0]!.filter as { children: unknown[] }).children
+    expect(children[1]).toEqual({ kind: 'not', child: { kind: 'text', text: 'dune', exact: true } })
   })
 })

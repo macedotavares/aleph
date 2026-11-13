@@ -398,15 +398,24 @@ function thisNodeItems(query: string): PickerItem[] {
   }))
 }
 
-const RELATIONS: Array<{ value: SearchRelation; label: string }> = [
-  { value: 'child-of', label: 'child of' },
-  { value: 'parent-of', label: 'parent of' },
-  { value: 'descendant-of', label: 'descendant of' },
-  { value: 'ancestor-of', label: 'ancestor of' },
-  { value: 'links-to', label: 'links to' },
-  { value: 'linked-from', label: 'linked from' },
-  { value: 'references', label: 'references' },
-  { value: 'part-of', label: 'part of' },
+const RELATIONS: Array<{ value: SearchRelation; label: string; notLabel: string }> = [
+  { value: 'child-of', label: 'child of', notLabel: 'not child of' },
+  { value: 'parent-of', label: 'parent of', notLabel: 'not parent of' },
+  { value: 'descendant-of', label: 'descendant of', notLabel: 'not descendant of' },
+  { value: 'ancestor-of', label: 'ancestor of', notLabel: 'not ancestor of' },
+  { value: 'links-to', label: 'links to', notLabel: "doesn't link to" },
+  { value: 'linked-from', label: 'linked from', notLabel: 'not linked from' },
+  { value: 'references', label: 'references', notLabel: "doesn't reference" },
+  { value: 'part-of', label: 'part of', notLabel: 'not part of' },
+]
+
+// Each relation, then each negated, as the task row lists its choices: Not
+// is one of the choices, so the row reads as a sentence (2026-11-13).
+type RelationChoice = { key: string; label: string; relation: SearchRelation; not: boolean }
+
+const RELATION_CHOICES: RelationChoice[] = [
+  ...RELATIONS.map((r) => ({ key: r.value, label: r.label, relation: r.value, not: false })),
+  ...RELATIONS.map((r) => ({ key: `not-${r.value}`, label: r.notLabel, relation: r.value, not: true })),
 ]
 
 function RelationClauseEditor({
@@ -456,12 +465,15 @@ function RelationClauseEditor({
       <span className="search-clause-subject">Node</span>
       <Select
         className="search-clause-op-select"
-        value={clause.relation}
-        onChange={(e) => onChange({ relation: e.target.value as SearchRelation })}
+        value={`${clause.not ? 'not-' : ''}${clause.relation}`}
+        onChange={(e) => {
+          const pick = RELATION_CHOICES.find((c) => c.key === e.target.value)
+          if (pick) onChange({ relation: pick.relation, not: pick.not })
+        }}
       >
-        {RELATIONS.map((r) => (
-          <option key={r.value} value={r.value}>
-            {r.label}
+        {RELATION_CHOICES.map((c) => (
+          <option key={c.key} value={c.key}>
+            {c.label}
           </option>
         ))}
       </Select>
@@ -541,7 +553,8 @@ function RelationClauseEditor({
 }
 
 // ---------------------------------------------------------------------------
-// Text clause (O2b): every word as a prefix, or the exact phrase.
+// Text clause (O2b): every word as a prefix, or the exact phrase; either
+// negated (2026-11-13), as Notion and Airtable offer "does not contain".
 // ---------------------------------------------------------------------------
 
 function TextClauseEditor({
@@ -556,11 +569,13 @@ function TextClauseEditor({
       <span className="search-clause-subject">Text</span>
       <Select
         className="search-clause-op-select"
-        value={clause.exact ? 'exact' : 'words'}
-        onChange={(e) => onChange({ exact: e.target.value === 'exact' })}
+        value={`${clause.not ? 'not-' : ''}${clause.exact ? 'exact' : 'words'}`}
+        onChange={(e) => onChange({ exact: e.target.value.endsWith('exact'), not: e.target.value.startsWith('not-') })}
       >
         <option value="words">contains</option>
         <option value="exact">contains exactly</option>
+        <option value="not-words">does not contain</option>
+        <option value="not-exact">does not contain exactly</option>
       </Select>
       <input
         type="text"

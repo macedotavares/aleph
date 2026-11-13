@@ -86,6 +86,15 @@ const QUERIES: Array<[name: string, filter: FilterNode, limit?: number | undefin
   ['linked from the lunch', { kind: 'relation', relation: 'linked-from', target: MENTION }],
   ['done under the project', { kind: 'all', children: [{ kind: 'relation', relation: 'descendant-of', target: PROJECT }, { kind: 'task', state: 'done' }] }],
   ['under the project', { kind: 'relation', relation: 'descendant-of', target: PROJECT }],
+  // Each relation negated (2026-11-13): a row leaves when it takes the
+  // relation, and enters when it drops it.
+  ['not part of the project, three at most', { kind: 'not', child: { kind: 'relation', relation: 'part-of', target: PROJECT } }, 3],
+  ['tasks not under the project', { kind: 'all', children: [{ kind: 'tag', op: 'has-any', tags: ['task'] }, { kind: 'not', child: { kind: 'relation', relation: 'descendant-of', target: PROJECT } }] }],
+  ['not a child of Home, three at most', { kind: 'not', child: { kind: 'relation', relation: 'child-of', target: HOME } }, 3],
+  ['tasks that do not link to Ana', { kind: 'all', children: [{ kind: 'tag', op: 'has-any', tags: ['task'] }, { kind: 'not', child: { kind: 'relation', relation: 'links-to', target: PERSON } }] }],
+  ['not above the detail, three at most', { kind: 'not', child: { kind: 'relation', relation: 'ancestor-of', target: DETAIL } }, 3],
+  ['not linked from the lunch, three at most', { kind: 'not', child: { kind: 'relation', relation: 'linked-from', target: MENTION } }, 3],
+  ['tasks without the words', { kind: 'all', children: [{ kind: 'tag', op: 'has-any', tags: ['task'] }, { kind: 'not', child: { kind: 'text', text: 'Text' } }] }],
   // By meaning (P5): kept with the pool it ran with, run whole when a pass
   // names its text.
   ['by meaning, three', { kind: 'meaning', text: 'rows', count: 3 }],

@@ -164,6 +164,10 @@ describe('node, text and date clauses', () => {
         { kind: 'relation', relation: 'part-of', target: 'aa000000-0000-4000-a000-000000000003', depth: 1 },
         // No depth: the whole chain.
         { kind: 'relation', relation: 'part-of', target: 'aa000000-0000-4000-a000-000000000004' },
+        // Each relation and the text clause negated (2026-11-13).
+        { kind: 'not', child: { kind: 'relation', relation: 'part-of', target: 'aa000000-0000-4000-a000-000000000005' } },
+        { kind: 'not', child: { kind: 'text', text: 'dune' } },
+        { kind: 'not', child: { kind: 'text', text: 'the dune', exact: true } },
       ],
     },
   }
