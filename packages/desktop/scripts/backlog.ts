@@ -32,6 +32,7 @@
 //   { "op": "move", "id": ref, "from"?: ref, "to": ref, "at"?: at }
 //   { "op": "text", "id": ref, "text": "…" }
 //   { "op": "note", "id": ref, "note": "…" }                 ("" clears it)
+//   { "op": "query", "id": ref, "query": { "filter": … } }    a search node's query, replaced whole
 //   { "op": "tag" | "untag", "id": ref, "tag": "…" }
 //   { "op": "field", "id": ref, "field": "Commit", "value": "…" }   adds a value; a single field's replaces it
 //   { "op": "field", "id": ref, "field": "iniciativa", "ref": ref }  a value that is a node, by its ref
@@ -107,6 +108,7 @@ type Op =
   | { op: 'move'; id: string; from?: string; to: string; at?: At }
   | { op: 'text'; id: string; text: string }
   | { op: 'note'; id: string; note: string }
+  | { op: 'query'; id: string; query: SearchQuery }
   | { op: 'tag' | 'untag'; id: string; tag: string }
   | { op: 'field'; id: string; field: string; value?: string; ref?: string }
   | { op: 'unfield'; id: string; field: string }
@@ -323,6 +325,13 @@ function applyOp(ctx: Ctx, op: Op, named: Map<string, string>): string {
       const type = db.prepare('SELECT type FROM blocks WHERE id = ?').pluck().get(id) as string | null
       updateBlock(ctx, id, op.text, type)
       return `text of ${id}: ${op.text.slice(0, 60)}`
+    }
+    case 'query': {
+      const id = ref(op.id)
+      const kind = db.prepare('SELECT kind FROM blocks WHERE id = ?').pluck().get(id) as string | null
+      if (kind !== 'search') throw new Error(`${id} is no search node`)
+      setSearchQuery(ctx, id, op.query)
+      return `query of ${id}`
     }
     case 'note': {
       const id = ref(op.id)
