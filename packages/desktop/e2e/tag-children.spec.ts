@@ -33,7 +33,7 @@ test('Children on a tag’s page: a row made under its block takes the tag, and 
     await childrenRow(page).locator('.settings-row-value').click()
     await expect(page.locator('.picker-search')).toBeFocused()
     await page.keyboard.type('task')
-    await page.locator('.picker-popover .picker-item', { hasText: 'Create #task' }).click()
+    await page.locator('.picker-popover .picker-item', { hasText: 'Create task' }).click()
     await expect(childrenRow(page).locator('.settings-row-value .block-tag-name')).toHaveText(['task'])
     await expect.poll(() => fileText(ws.dir)).toMatch(/\*\*\* project\n:PROPERTIES:\n(?::[A-Z_]+: [^\n]+\n)*:CHILDREN: task\n:END:\n/u)
 

@@ -31,7 +31,7 @@ test('a pasted URL with a fragment opens no menu, a typed # at a word start does
     await page.waitForTimeout(200)
     await expect(page.locator('.mention-autocomplete-item')).toHaveCount(0)
     await page.keyboard.type(' #ta')
-    await expect(page.locator('.mention-autocomplete-item', { hasText: '#task' })).toHaveCount(1)
+    await expect(page.locator('.mention-autocomplete-item', { hasText: /^task$/ })).toHaveCount(1)
 
     // A space ends the name, and the menu.
     await page.keyboard.type(' ')
@@ -40,7 +40,7 @@ test('a pasted URL with a fragment opens no menu, a typed # at a word start does
 
     // Open it again, then leave the row by clicking the page title.
     await page.keyboard.type('#ta')
-    await expect(page.locator('.mention-autocomplete-item', { hasText: '#task' })).toHaveCount(1)
+    await expect(page.locator('.mention-autocomplete-item', { hasText: /^task$/ })).toHaveCount(1)
     await page.locator('.hoist-title, .section-title').first().click()
     await page.waitForTimeout(200)
     await expect(page.locator('.mention-autocomplete-item')).toHaveCount(0)

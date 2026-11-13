@@ -151,7 +151,7 @@ test.describe('the apply-tag prompt', () => {
       await menuItem(page, 'Add tag').click()
       await page.keyboard.type('tas')
       await page.waitForTimeout(600)
-      await page.locator('.mention-autocomplete-item', { hasText: '#task' }).click()
+      await page.locator('.mention-autocomplete-item', { hasText: /^task$/ }).click()
       await page.waitForTimeout(1200)
 
       expect(org(ws)).toMatch(/Buy milk\s+:task:/)

@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { LIBRARY_BLOCK_ID, TAGS_BLOCK_ID, type Placement, type TagUsage, canonicalTagName, displayTagName } from '@aleph/shared'
+import { TagName } from '../components/TagName.js'
 import { ConfirmDialog } from '../components/ConfirmDialog.js'
 import { PickerPopover, type PickerItem } from '../components/picker/PickerPopover.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
@@ -97,10 +98,10 @@ export function useDeleteRendering(onDeleted?: () => void): {
     if (pendingTagDelete === null) return []
     const old = pendingTagDelete.tag
     const names = (await localDataService.searchTags(query.trim())).filter((t) => t !== old)
-    const items: PickerItem[] = names.map((t) => ({ id: `tag:${t}`, label: `#${displayTagName(t)}` }))
+    const items: PickerItem[] = names.map((t) => ({ id: `tag:${t}`, label: displayTagName(t), content: <TagName tag={t} /> }))
     const typed = canonicalTagName(query)
     if (typed !== '' && typed !== old && !names.includes(typed)) {
-      items.push({ id: `create:${typed}`, label: `Create #${displayTagName(typed)}` })
+      items.push({ id: `create:${typed}`, label: `Create ${displayTagName(typed)}`, content: <>Create <TagName tag={typed} /></> })
     }
     return items
   }
@@ -109,15 +110,15 @@ export function useDeleteRendering(onDeleted?: () => void): {
     <ConfirmDialog
       title={
         replaceWith === null
-          ? `Delete #${displayTagName(pendingTagDelete.tag)}?`
-          : `Replace #${displayTagName(pendingTagDelete.tag)} with #${displayTagName(replaceWith)}?`
+          ? <>Delete <TagName tag={pendingTagDelete.tag} />?</>
+          : <>Replace <TagName tag={pendingTagDelete.tag} /> with <TagName tag={replaceWith} />?</>
       }
       body={
         replaceWith === null
           ? <TagDeleteWarning tag={pendingTagDelete.tag} usage={pendingTagDelete.usage} />
           : <TagReplaceWarning tag={pendingTagDelete.tag} next={replaceWith} usage={pendingTagDelete.usage} />
       }
-      confirmLabel={replaceWith === null ? 'Delete tag' : `Replace with #${displayTagName(replaceWith)}`}
+      confirmLabel={replaceWith === null ? 'Delete tag' : <>Replace with <TagName tag={replaceWith} /></>}
       destructive={replaceWith === null}
       other={
         pendingTagDelete.usage.blockCount + pendingTagDelete.usage.searchNodeCount + pendingTagDelete.usage.extendedByCount > 0 ? (
@@ -172,7 +173,7 @@ export function useDeleteRendering(onDeleted?: () => void): {
  */
 function TagReplaceWarning({ tag, next, usage }: { tag: string; next: string; usage: TagUsage }) {
   const { blockCount, searchNodeCount, extendedByCount } = usage
-  const name = `#${displayTagName(next)}`
+  const name = <TagName tag={next} />
   const clauses: ReactNode[] = []
   if (blockCount > 0) {
     clauses.push(
@@ -209,7 +210,7 @@ function TagReplaceWarning({ tag, next, usage }: { tag: string; next: string; us
         </p>
       )}
       <p>
-        #{displayTagName(tag)} is deleted. Its fields that {name} binds keep their values; the others stay as plain
+        <TagName tag={tag} /> is deleted. Its fields that {name} binds keep their values; the others stay as plain
         fields. Its template rows go where nobody edited them.
       </p>
     </>
@@ -264,7 +265,7 @@ function TagDeleteWarning({ tag, usage }: { tag: string; usage: TagUsage }) {
       )}
       <p>
         {clauses.length === 0
-          ? `Nothing carries #${tag}.`
+          ? <>Nothing carries <TagName tag={tag} />.</>
           : 'The tag is removed everywhere. Property values are kept.'}
       </p>
       {searchNodeCount > 0 && (

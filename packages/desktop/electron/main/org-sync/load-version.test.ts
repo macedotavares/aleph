@@ -28,7 +28,9 @@ import { listOrgFiles, readOrgTexts } from '../workspace-folder.js'
 // and with v26 (EA14d, part 5: each node's group of places), which does too.
 // Version 10 reads a field's heading and switch per tag (docs/plans/inverse-by-tag.md);
 // 9 was a working build's, keyed by the tag's block, whose indexes rebuild.
-const RECORDED = { version: 10, digest: 'e5b27583392d061e' }
+// Version 11 keeps a tag's colour of its own, `:COLOR: #3a7bd5`, which a
+// load before it took for no colour and gave one of the twelve.
+const RECORDED = { version: 11, digest: '440932057de17992' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 

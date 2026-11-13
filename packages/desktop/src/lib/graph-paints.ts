@@ -10,7 +10,7 @@
 // tint mixed into the surface at `--graph-disc-mix`, an edge stop the tint
 // at 26%, a tag's ring the full tint.
 
-import type { TagColorName } from '@aleph/shared'
+import type { TagColorValue } from '@aleph/shared'
 import { tagTintVar } from './tag-tint.js'
 
 export interface TintPaints {
@@ -29,7 +29,7 @@ export interface GraphPaints {
   inkGhost: string
   ruleStrong: string
   accent: string
-  tints: ReadonlyMap<TagColorName, TintPaints>
+  tints: ReadonlyMap<TagColorValue, TintPaints>
   /** The label face, as the container computes it. */
   family: string
   /** The bold weight, as `--weight-semibold` computes. */
@@ -62,7 +62,7 @@ function easeOf(raw: string): [number, number, number, number] {
  * `.graph-view` container, whose `--graph-disc-mix` the disc mix reads).
  * `names` are the tag colours in use.
  */
-export function resolveGraphPaints(host: HTMLElement, names: Iterable<TagColorName>): GraphPaints {
+export function resolveGraphPaints(host: HTMLElement, names: Iterable<TagColorValue>): GraphPaints {
   const probe = document.createElement('span')
   probe.style.position = 'absolute'
   probe.style.visibility = 'hidden'
@@ -73,7 +73,7 @@ export function resolveGraphPaints(host: HTMLElement, names: Iterable<TagColorNa
     return getComputedStyle(probe).color
   }
   try {
-    const tints = new Map<TagColorName, TintPaints>()
+    const tints = new Map<TagColorValue, TintPaints>()
     for (const name of names) {
       const tint = tagTintVar(name)
       tints.set(name, {

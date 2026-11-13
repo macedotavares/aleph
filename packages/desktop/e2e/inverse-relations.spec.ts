@@ -133,7 +133,7 @@ test('a part-of field lists its holders as Parts, each opening to its own, and t
     await gotoSection(page, 'Properties')
     const country = page.locator('.outline-item-row').filter({ has: page.locator('.block-editor-input', { hasText: /^country$/ }) }).first()
     await country.locator('.outline-item-bullet').first().click()
-    const line = page.locator('.settings-row', { hasText: 'A #city is part of its country' })
+    const line = page.locator('.settings-row', { hasText: 'A city is part of its country' })
     await expect(line.locator('.settings-row-value')).toHaveText('Off')
     // With it off, the name's placeholder is None.
     await expect(page.locator('.settings-row-input[aria-label="Listed on the value as"]')).toHaveAttribute('placeholder', 'None')
@@ -227,7 +227,7 @@ test('a field on two tags sets each one’s heading and switch apart, and the va
     await page.locator('.settings-popover-item', { hasText: /^Off$/ }).click()
     await expect.poll(projecto).toContain(':PART_OF_FOR: #reunião nil\n')
     // The field's own switch names the tags it holds for.
-    await expect(page.locator('.settings-row', { hasText: 'A #iniciativa is part of its projecto' })).toBeVisible()
+    await expect(page.locator('.settings-row', { hasText: 'A iniciativa is part of its projecto' })).toBeVisible()
 
     // Command Center lists its initiatives and its meetings apart.
     await gotoSection(page, 'Home')

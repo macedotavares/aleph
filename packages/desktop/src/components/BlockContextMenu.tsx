@@ -1,8 +1,11 @@
+import type { ReactNode } from 'react'
 import { ContextMenu } from './ContextMenu.js'
 
 /** An entry a surface adds to a row's menu (`OutlineItem`'s `menuExtras`). */
 export interface MenuExtra {
   label: string
+  /** What the menu draws in place of the label: a tag's name as `TagName` draws it. */
+  content?: ReactNode
   onSelect: () => void
 }
 
@@ -90,6 +93,8 @@ export interface BlockMenuEntry {
   /** Stable: the palette's action id, `row.` and this. */
   id: string
   label: string
+  /** What the menu draws in place of the label; the palette keeps the label. */
+  content?: ReactNode
   run: () => void
   destructive?: boolean
   disabled?: boolean
@@ -171,7 +176,7 @@ export function blockMenuEntries(p: EntryProps): Array<BlockMenuEntry | 'divider
   })
   // The surface's own.
   group(() => {
-    for (const extra of p.extraItems ?? []) add(`extra-${extra.label}`, extra.label, extra.onSelect)
+    for (const extra of p.extraItems ?? []) add(`extra-${extra.label}`, extra.label, extra.onSelect, extra.content === undefined ? {} : { content: extra.content })
   })
   add('delete', p.deleteLabel ?? 'Delete block', p.onDelete, { destructive: true, disabled: !p.canDelete })
   if (out.at(-1) === 'divider') out.pop()
@@ -199,7 +204,7 @@ export function BlockContextMenu({ x, y, onClose, ...entryProps }: BlockContextM
               onClose()
             }}
           >
-            <span className="block-context-menu-label">{entry.label}</span>
+            <span className="block-context-menu-label">{entry.content ?? entry.label}</span>
           </button>
         ),
       )}

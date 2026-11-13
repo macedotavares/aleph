@@ -346,7 +346,7 @@ test("a tag's title asks before deleting the tag", async () => {
     await title(page).click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'Delete block' }).click()
     const dialog = page.locator('.confirm-dialog')
-    await expect(dialog).toContainText('Delete #task?')
+    await expect(dialog).toContainText('Delete task?')
     await dialog.getByRole('button', { name: 'Delete tag' }).click()
 
     // Back on the Tags page, with the tag gone.

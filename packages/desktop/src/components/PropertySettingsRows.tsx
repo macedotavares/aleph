@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { PROPERTY_TYPE_LABELS } from '../lib/property-type-labels.js'
 import type { PrimitiveType, PropertyDefinition, PropertyDefinitionPatch, TagFieldSetting, TagFieldSettingPatch, ValuesMode } from '@aleph/shared'
 import { PART_OF_SECTION_NAME, capabilitiesFor, inverseSectionName, defaultVariablesFor, isNearMatch, liveVariablesFor, rankByWords, type SystemVariableId } from '@aleph/shared'
@@ -11,6 +11,7 @@ import { rowKeyFor } from '../lib/row-key.js'
 import { PickerPopover, type PickerItem } from './picker/PickerPopover.js'
 import { ConfirmDialog } from './ConfirmDialog.js'
 import { TagChip } from './TagChip.js'
+import { TagName } from './TagName.js'
 import { localDataService } from '../services/local-data-service.js'
 import { recordFillFieldDefault } from '../services/history/index.js'
 
@@ -175,12 +176,15 @@ export function ChoiceButton<T>({
  */
 export function SettingRow<T>({
   label,
+  labelContent,
   value,
   choices,
   onPick,
   searchable = false,
 }: {
   label: string
+  /** What the row draws for its label, when a tag's name is in it (`TagName`); `label` stays its text. */
+  labelContent?: ReactNode
   value: T
   choices: Choice<T>[]
   onPick: (next: T) => void | Promise<void>
@@ -190,7 +194,7 @@ export function SettingRow<T>({
   return (
     <div className="settings-row">
       <SettingsBullet />
-      <span className="settings-row-label">{label}</span>
+      <span className="settings-row-label">{labelContent ?? label}</span>
       <span className="settings-row-separator" aria-hidden="true">·</span>
       <ChoiceButton label={label} value={value} choices={choices} onPick={onPick} searchable={searchable} />
     </div>
@@ -306,13 +310,38 @@ function DefaultRow({
  * block" when it is on none (Miguel's answers of 2026-10-18).
  */
 export function partOfLine(def: Pick<PropertyDefinition, 'name' | 'onTags' | 'tagSettings'>): string {
-  // The tags that set their own switch say it on their own rows
-  // (docs/plans/inverse-by-tag.md): the line names the ones it holds for.
-  const own = new Set(def.tagSettings.filter((s) => s.partOf !== null).map((s) => s.tag))
-  const tags = def.onTags.filter((t) => !own.has(t)).map((t) => `#${t}`)
+  const tags = partOfTags(def)
   const holder =
     tags.length === 0 ? 'block' : tags.length === 1 ? tags[0]! : `${tags.slice(0, -1).join(', ')} or ${tags[tags.length - 1]!}`
   return `A ${holder} is part of its ${contentToPlainText(def.name)}`
+}
+
+/** `partOfLine` as the row draws it, each tag's name as `TagName` draws it. */
+function partOfLineContent(def: Pick<PropertyDefinition, 'name' | 'onTags' | 'tagSettings'>): ReactNode {
+  const tags = partOfTags(def)
+  if (tags.length === 0) return partOfLine(def)
+  return (
+    <>
+      A{' '}
+      {tags.map((t, i) => (
+        <Fragment key={t}>
+          {i > 0 && (i === tags.length - 1 ? ' or ' : ', ')}
+          <TagName tag={t} />
+        </Fragment>
+      ))}{' '}
+      is part of its {contentToPlainText(def.name)}
+    </>
+  )
+}
+
+/**
+ * The tags the field's own switch holds for: those whose Fields hold it,
+ * less the ones that set their own (docs/plans/inverse-by-tag.md), which
+ * say it on their own rows.
+ */
+function partOfTags(def: Pick<PropertyDefinition, 'onTags' | 'tagSettings'>): string[] {
+  const own = new Set(def.tagSettings.filter((s) => s.partOf !== null).map((s) => s.tag))
+  return def.onTags.filter((t) => !own.has(t))
 }
 
 function InverseNameRow({
@@ -394,8 +423,8 @@ function TagSettingRow({
     sent.current = next
     void onSet({ inverseName: next })
   }
-  const label = `Listed on the value as, for #${setting.tag}`
-  const switchLabel = `A #${setting.tag} is part of its ${contentToPlainText(def.name)}`
+  const label = `Listed on the value as, for ${setting.tag}`
+  const switchLabel = `A ${setting.tag} is part of its ${contentToPlainText(def.name)}`
   const choices: Choice<boolean | null>[] = [
     { value: null, label: `As the field (${def.partOf ? 'On' : 'Off'})` },
     { value: true, label: 'On' },
@@ -498,6 +527,7 @@ export function PropertySettingsRows({ propertyId }: { propertyId: string }) {
           <InverseNameRow value={def.inverseName} partOf={def.partOf} onSet={(inverseName) => patch({ inverseName })} />
           <SettingRow
             label={partOfLine(def)}
+            labelContent={partOfLineContent(def)}
             value={def.partOf}
             choices={ON_OFF_CHOICES}
             onPick={(partOf) => patch({ partOf })}

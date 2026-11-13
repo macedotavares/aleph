@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { canonicalTagName, displayTagName, type NamedTag } from '@aleph/shared'
+import { TagName } from '../TagName.js'
 import { localDataService } from '../../services/local-data-service.js'
 import { useTopicVersion } from '../../contexts/DataVersion.js'
 import { TAG_SETTINGS_TOPIC } from '../../services/data-version-bridge.js'
@@ -47,10 +48,10 @@ export function DefaultTagRow({
 
   const load = async (query: string): Promise<PickerItem[]> => {
     const names = await localDataService.searchTags(query.trim())
-    const items: PickerItem[] = names.map(n => ({ id: `tag:${n}`, label: `#${displayTagName(n)}` }))
+    const items: PickerItem[] = names.map(n => ({ id: `tag:${n}`, label: displayTagName(n), content: <TagName tag={n} /> }))
     const typed = canonicalTagName(query)
     if (typed !== '' && !names.includes(typed)) {
-      items.push({ id: `create:${typed}`, label: `Create #${displayTagName(typed)}` })
+      items.push({ id: `create:${typed}`, label: `Create ${displayTagName(typed)}`, content: <>Create <TagName tag={typed} /></> })
     }
     // None only while nothing is typed, so Enter after a name never clears.
     if (tag && query.trim() === '') items.unshift({ id: NONE, label: 'None' })

@@ -1,4 +1,5 @@
 import { canonicalTagName, displayTagName } from '@aleph/shared'
+import { TagName } from './TagName.js'
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode, RefObject } from 'react'
 import { createPortal } from 'react-dom'
@@ -507,7 +508,7 @@ export function TagAutocomplete({
   }, [selectedIndex])
 
   const sanitized = canonicalTagName(query)
-  const createLabel = sanitized ? `Create #${displayTagName(sanitized)}` : 'Create new tag'
+  const createLabel = sanitized ? <>Create <TagName tag={sanitized} /></> : 'Create new tag'
   const showCreate = sanitized.length > 0 && !results.includes(sanitized)
 
   return (
@@ -531,7 +532,7 @@ export function TagAutocomplete({
           className={`mention-autocomplete-item${i === selectedIndex ? ' mention-autocomplete-item--selected' : ''}`}
           onMouseDown={(e) => { e.preventDefault(); onSelect(tag) }}
         >
-          #{displayTagName(tag)}
+          <TagName tag={tag} />
         </button>
       ))}
     </PortaledAutocomplete>
@@ -689,7 +690,7 @@ export function FieldCandidateAutocomplete({
   useEffect(() => {
     if (selected !== null) itemRefs.current.get(selected)?.scrollIntoView({ block: 'nearest' })
   }, [selected])
-  const usedOn = (n: number) => (n > 0 ? `on ${n} #${displayTagName(tag)} block${n === 1 ? '' : 's'}` : null)
+  const usedOn = (n: number): ReactNode => (n > 0 ? <>on {n} <TagName tag={tag} /> block{n === 1 ? '' : 's'}</> : null)
 
   return (
     <PortaledAutocomplete>
@@ -720,9 +721,11 @@ export function FieldCandidateAutocomplete({
                 entry.candidate.definition.name,
                 bound
                   ? 'already a field'
-                  : [PROPERTY_TYPE_LABELS[entry.candidate.definition.type], usedOn(entry.candidate.usageCount)]
-                      .filter(Boolean)
-                      .join(' · '),
+                  : (() => {
+                      const used = usedOn(entry.candidate.usageCount)
+                      const type = PROPERTY_TYPE_LABELS[entry.candidate.definition.type]
+                      return used === null ? type : <>{type} · {used}</>
+                    })(),
               ]
         return (
           <button

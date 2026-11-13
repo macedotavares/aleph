@@ -16,7 +16,7 @@
 // See docs/plans/a1-org-spec/write-path.md.
 
 import type { Database } from 'better-sqlite3'
-import { CODE_KIND, FAVORITES_BLOCK_ID, QUOTE_KIND, formatOrgLink, hostTimeZone, isTagColorName, parseOrgDate, type TaskState } from '@aleph/shared'
+import { CODE_KIND, FAVORITES_BLOCK_ID, QUOTE_KIND, formatOrgLink, hostTimeZone, isTagColorValue, parseOrgDate, type TaskState } from '@aleph/shared'
 import {
   FIELDS_KIND,
   LIBRARY_BLOCK_ID,
@@ -1403,7 +1403,7 @@ function readTagSettings(
         `AND ${among('b.id', which)}`,
     )
     .all(TAGS_BLOCK_ID) as Array<{ tag_id: string; color: string }>) {
-    if (isTagColorName(r.color)) tagColors.set(r.tag_id, r.color)
+    if (isTagColorValue(r.color)) tagColors.set(r.tag_id, r.color)
   }
 
   // Each tag's task setting (docs/plans/t9-tag-driven-tasks.md), its field

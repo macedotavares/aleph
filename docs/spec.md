@@ -1177,13 +1177,20 @@ OKLCH wheel's six since 2026-10-01, and navy, with indigo, as the neutral.
 A link takes its target's tag colour, except the neutral, which lends a
 link none, so a link to a node tagged only with it keeps the accent. It is kept on the
 tag block as `:COLOR: teal` and chosen on a `◦ Colour` settings row on the
-tag's page or under its row, from a popover of twelve swatches. A tag with
+tag's page or under its row, from a popover of swatches, each an A in the
+colour over its wash, with no names (since 2026-11-13). After the twelve,
+a colour of your own, picked in the system's colour panel, and Random, a
+hue of its own; either is kept as the colour picked, `:COLOR: #3a7bd5`, and
+drawn in each theme at a lightness that reads, its hue and strength kept.
+The phone shows such a tag in the accent for now. A tag with
 no colour gets one when it is first seen: the least-used colour, tags in
 file order, so the first twelve tags all differ, and the choice is written
 to the file so it never shifts. The colour shows on the tag's chip
 (the name and glyph in it, a wash behind), on a tagged row's bullet at the
-bullet's usual weight (a row with several tags blends them, the lightness
-held, opposed hues fading toward the ink), on a template-seeded row's bullet
+bullet's usual weight (a row with several tags mixes them in oklch, their
+lightness and strength held and the hue between theirs, so yellow and blue
+make a green; since 2026-11-13, when the mix in oklab faded opposed hues to
+grey), on a template-seeded row's bullet
 (its source tag's colour, unless the row has tags of its own) and in the
 graph (§12.4). The twelve share one lightness and chroma per theme, quieter
 than the accent, so a page of tagged rows stays readable

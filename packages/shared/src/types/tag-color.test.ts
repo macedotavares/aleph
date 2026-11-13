@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { TAG_COLOR_NAMES, isTagColorName } from './tag-color.js'
+import { TAG_COLOR_NAMES, isTagColorName, isTagColorValue, normalTagColor } from './tag-color.js'
 
 describe('tag colours', () => {
   it('is the neutral, then Carbon 01–11, in palette order', () => {
@@ -24,5 +24,14 @@ describe('tag colours', () => {
     expect(isTagColorName('Teal')).toBe(false)
     expect(isTagColorName('')).toBe(false)
     expect(isTagColorName(null)).toBe(false)
+  })
+
+  it('takes a colour of your own as # and six hex digits, kept lowercase', () => {
+    expect(isTagColorValue('#3a7bd5')).toBe(true)
+    expect(isTagColorValue('#3A7BD5')).toBe(false)
+    expect(isTagColorValue('#3a7bd')).toBe(false)
+    expect(normalTagColor(' #3A7BD5 ')).toBe('#3a7bd5')
+    expect(normalTagColor('teal')).toBe('teal')
+    expect(normalTagColor('salmon')).toBeNull()
   })
 })

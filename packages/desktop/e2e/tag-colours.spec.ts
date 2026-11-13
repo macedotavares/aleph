@@ -14,6 +14,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
+import { elementInk } from './ink.js'
 import { graphNode, graphScene, waitForGraph } from './graph.js'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
 import type { Page } from 'playwright'
@@ -105,10 +106,27 @@ test('the first two tags take neutral and purple, on the chip, the bullet and in
     expect(await bullet.evaluate(el => getComputedStyle(el).color)).toBe(await resolve(page, active('var(--tag-neutral)')))
     await page.mouse.move(0, 0)
 
-    // Two tags blend into a colour that is neither.
+    // Two tags mix into a colour that is neither, in oklch (your answer of
+    // 2026-11-13: a mix of all of them that reads as a colour).
     const both = await colorOf(page, BOTH_ROW)
     expect(both.bullet).not.toBe(alpha.bullet)
     expect(both.bullet).not.toBe(beta.bullet)
+    expect(both.bullet).toBe(await resolve(page, rest('color-mix(in oklch, var(--tag-neutral), var(--tag-purple))')))
+
+    // Yellow and blue make a green, at the strength they have: in oklab
+    // they cancelled to a dim grey-blue (XPTO's, #iniciativa and #reunião).
+    const mix = await page.evaluate(() => {
+      const probe = document.createElement('span')
+      probe.style.color = 'oklch(from color-mix(in oklch, var(--tag-yellow), var(--tag-blue)) l c h)'
+      document.body.appendChild(probe)
+      const out = getComputedStyle(probe).color
+      probe.remove()
+      return out
+    })
+    const [, , chroma, hue] = /oklch\(([\d.]+) ([\d.]+) ([\d.]+)/.exec(mix) ?? []
+    expect(Number(chroma), mix).toBeGreaterThan(0.08)
+    expect(Number(hue), mix).toBeGreaterThan(120)
+    expect(Number(hue), mix).toBeLessThan(200)
 
     // The initial sync wrote the assignment to the file.
     await expect.poll(() => org(ws)).toMatch(/\*\*\* alpha\n:PROPERTIES:\n:ID: [^\n]+\n(?::CREATED: [^\n]+\n)?(?::UPDATED: [^\n]+\n)?:COLOR: neutral\n/)
@@ -129,16 +147,36 @@ test('the Colour row changes the tag, and a reopen keeps it', async () => {
     await row(page, ALPHA_ROW).locator('.block-tag', { hasText: 'alpha' }).click()
     await expect(page.locator('.hoist-title')).toHaveText(['alpha'])
     const colourRow = page.locator('.settings-row').filter({ hasText: 'Colour' }).first()
-    await expect(colourRow.locator('.settings-row-value')).toHaveText(/neutral/i)
+    const value = colourRow.locator('.settings-row-value')
+    await expect(value).toHaveAttribute('aria-label', 'Colour: Neutral')
 
-    await colourRow.locator('.settings-row-value').click()
-    await page.locator('.settings-popover').getByText('Teal', { exact: true }).click()
-    await expect(colourRow.locator('.settings-row-value')).toHaveText(/teal/i)
-    // The swatch before the word is the tint itself.
-    expect(await colourRow.locator('.settings-swatch').evaluate(el => getComputedStyle(el).backgroundColor)).toBe(teal)
+    // The twelve are swatches with no names (your Inbox, 2026-11-13): each
+    // an A in the chip's text colour over the chip's wash.
+    await value.click()
+    // The twelve, then your own colour and Random.
+    const swatches = page.locator('.tag-swatches .tag-swatches-item')
+    await expect(swatches).toHaveCount(14)
+    await expect(page.locator('.tag-swatches')).not.toContainText('Teal')
+    await expect(swatches.first()).toHaveText('A')
+    await page.locator('.tag-swatches-item[aria-label="Teal"]').click()
+    await expect(value).toHaveAttribute('aria-label', 'Colour: Teal')
+    // The value's swatch previews the chip: its text colour, and its wash.
+    const swatch = value.locator('.tag-swatch')
+    expect(await swatch.evaluate(el => getComputedStyle(el).color)).toBe(teal)
+    const wash = await swatch.evaluate(el => getComputedStyle(el).backgroundColor)
+    // It sits on its row's line: its centre on the bullet's, from the pixels, in both themes.
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme)
+      await page.waitForTimeout(150)
+      const a = await elementInk(page, swatch, 0)
+      const b = await elementInk(page, colourRow.locator('.settings-row-bullet'))
+      expect(Math.abs((a.top + a.bottom) / 2 - (b.top + b.bottom) / 2), theme).toBeLessThanOrEqual(0.75)
+    }
+    await page.evaluate(() => document.documentElement.removeAttribute('data-theme'))
 
     await gotoSection(page, 'Home')
     expect((await colorOf(page, ALPHA_ROW)).chip).toBe(teal)
+    expect(await row(page, ALPHA_ROW).locator('.block-tag').first().evaluate(el => getComputedStyle(el).backgroundColor)).toBe(wash)
     await expect.poll(() => org(ws)).toContain(':COLOR: teal\n')
     expect(org(ws)).not.toContain(':COLOR: neutral\n')
 
@@ -146,6 +184,45 @@ test('the Colour row changes the tag, and a reopen keeps it', async () => {
     await gotoSection(page, 'Home')
     expect((await colorOf(page, ALPHA_ROW)).chip).toBe(teal)
     expect(org(ws)).toContain(':COLOR: teal\n')
+  } finally {
+    await ws.close()
+  }
+})
+
+test('a colour of your own and a random one, each kept as the drawer keeps it, drawn readable in both themes', async () => {
+  const ws = await launchWith(ORG)
+  try {
+    const page = ws.page
+    await gotoSection(page, 'Home')
+    await row(page, ALPHA_ROW).locator('.block-tag', { hasText: 'alpha' }).click()
+    await expect(page.locator('.hoist-title')).toHaveText(['alpha'])
+    const colourRow = page.locator('.settings-row').filter({ hasText: 'Colour' }).first()
+    const value = colourRow.locator('.settings-row-value')
+
+    // Your own colour: the system's panel, through its input (your answers
+    // of 2026-11-13: one colour picker, and Random).
+    await value.click()
+    await expect(page.locator('.tag-swatches-item[aria-label="Your own colour"]')).toBeVisible()
+    await page.locator('.tag-swatches-input').fill('#2E8B57', { force: true })
+    await expect(value).toHaveAttribute('aria-label', 'Colour: #2e8b57')
+    await expect.poll(() => org(ws)).toContain(':COLOR: #2e8b57\n')
+    // Each theme takes its hue at a lightness that reads: 0.5 light, 0.74 dark.
+    const swatch = value.locator('.tag-swatch')
+    for (const [theme, lightness] of [['light', 0.5], ['dark', 0.74]] as const) {
+      await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme)
+      const ink = await swatch.evaluate(el => getComputedStyle(el).color)
+      const l = Number(/oklch\(([\d.]+)/.exec(ink)?.[1])
+      expect(Math.abs(l - lightness), `${theme}: ${ink}`).toBeLessThan(0.01)
+    }
+    await page.evaluate(() => document.documentElement.removeAttribute('data-theme'))
+
+    // Random: a hue of its own, kept the same way.
+    await value.click()
+    await page.locator('.tag-swatches-item[aria-label="Random colour"]').click()
+    await expect(value).not.toHaveAttribute('aria-label', 'Colour: #2e8b57')
+    await expect(value).toHaveAttribute('aria-label', /^Colour: #[0-9a-f]{6}$/)
+    await expect.poll(() => org(ws)).toMatch(/:COLOR: #[0-9a-f]{6}\n/)
+    await expect.poll(() => org(ws)).not.toContain(':COLOR: #2e8b57\n')
   } finally {
     await ws.close()
   }
@@ -159,16 +236,17 @@ test('a colour chosen is one undo step, and redo chooses it again', async () => 
     await row(page, ALPHA_ROW).locator('.block-tag', { hasText: 'alpha' }).click()
     await expect(page.locator('.hoist-title')).toHaveText(['alpha'])
     const colourRow = page.locator('.settings-row').filter({ hasText: 'Colour' }).first()
-    await expect(colourRow.locator('.settings-row-value')).toHaveText(/neutral/i)
-    await colourRow.locator('.settings-row-value').click()
-    await page.locator('.settings-popover').getByText('Teal', { exact: true }).click()
-    await expect(colourRow.locator('.settings-row-value')).toHaveText(/teal/i)
+    const value = colourRow.locator('.settings-row-value')
+    await expect(value).toHaveAttribute('aria-label', 'Colour: Neutral')
+    await value.click()
+    await page.locator('.tag-swatches-item[aria-label="Teal"]').click()
+    await expect(value).toHaveAttribute('aria-label', 'Colour: Teal')
 
     await page.keyboard.press('Meta+z')
-    await expect(colourRow.locator('.settings-row-value')).toHaveText(/neutral/i)
+    await expect(value).toHaveAttribute('aria-label', 'Colour: Neutral')
     await expect.poll(() => org(ws)).toContain(':COLOR: neutral\n')
     await page.keyboard.press('Meta+Shift+z')
-    await expect(colourRow.locator('.settings-row-value')).toHaveText(/teal/i)
+    await expect(value).toHaveAttribute('aria-label', 'Colour: Teal')
     await expect.poll(() => org(ws)).toContain(':COLOR: teal\n')
   } finally {
     await ws.close()

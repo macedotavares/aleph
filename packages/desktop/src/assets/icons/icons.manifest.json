@@ -36,6 +36,11 @@
         "regular"
       ]
     },
+    "arrow_shuffle": {
+      "16": [
+        "regular"
+      ]
+    },
     "arrow_undo": {
       "16": [
         "regular"
@@ -103,6 +108,11 @@
       ]
     },
     "code": {
+      "16": [
+        "regular"
+      ]
+    },
+    "color": {
       "16": [
         "regular"
       ]

@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
-import type { TagColorName } from '@aleph/shared'
+import type { TagColorValue } from '@aleph/shared'
 import { useTopicVersion } from './DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
 import { TAG_SETTINGS_TOPIC } from '../services/data-version-bridge.js'
@@ -21,7 +21,7 @@ import { useShownCheck } from '../lib/shown-check.js'
 
 export interface TagColors {
   /** Tag name (Org form) -> colour, what a chip and a tagged bullet read. */
-  byName: ReadonlyMap<string, TagColorName>
+  byName: ReadonlyMap<string, TagColorValue>
   /** Tag block id -> tag name, which is also the set of tag blocks. */
   byId: ReadonlyMap<string, string>
 }

@@ -1,5 +1,5 @@
 import { useCallback } from 'react'
-import type { TagColorName } from '@aleph/shared'
+import type { TagColorValue } from '@aleph/shared'
 import { useTagColorsContext } from '../contexts/TagColorsContext.js'
 import { localDataService } from '../services/local-data-service.js'
 import { bridgeBump } from '../services/data-version-bridge.js'
@@ -12,12 +12,12 @@ import { bridgeBump } from '../services/data-version-bridge.js'
  * Choosing a colour is one undo step (since 2026-10-05).
  */
 export function useTagColors(): {
-  byName: ReadonlyMap<string, TagColorName>
+  byName: ReadonlyMap<string, TagColorValue>
   byId: ReadonlyMap<string, string>
-  setColor: (tagId: string, name: TagColorName) => Promise<void>
+  setColor: (tagId: string, name: TagColorValue) => Promise<void>
 } {
   const { byName, byId } = useTagColorsContext()
-  const setColor = useCallback(async (tagId: string, name: TagColorName) => {
+  const setColor = useCallback(async (tagId: string, name: TagColorValue) => {
     await localDataService.setTagColor(tagId, name)
     bridgeBump()
   }, [])

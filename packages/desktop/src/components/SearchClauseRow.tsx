@@ -1,6 +1,7 @@
 import { HiddenRows, useRowList } from '../contexts/RowsModelContext.js'
 import { RANK } from '../lib/visible-rows.js'
 import { KIND_FILTERS, THIS_NODE, THIS_NODE_LABELS, THIS_PARENT, dateValueLabel, canonicalTagName, displayTagName, formatDateValue, isNearMatch, isThisNode, parseDateValue, rankByWords } from '@aleph/shared'
+import { TagName } from './TagName.js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { BlockWithPlacement, PrimitiveType, PropertyDefinition, PropertyOp, SearchRelation, TagOp, ShapeFilter, KindFilter, TaskFilterState, TimeField, TypedValue } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
@@ -325,7 +326,7 @@ function TagClauseEditor({
     // which a new tag binds none of.
     const typed = canonicalTagName(query)
     if (typed !== '' && allowedTags === null && !tags.includes(typed)) {
-      items.push({ id: `${CREATE_TAG}${typed}`, label: `Create #${displayTagName(typed)}` })
+      items.push({ id: `${CREATE_TAG}${typed}`, label: `Create ${displayTagName(typed)}`, content: <>Create <TagName tag={typed} /></> })
     }
     return items
   }

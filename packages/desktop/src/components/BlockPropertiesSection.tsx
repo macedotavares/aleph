@@ -1,3 +1,4 @@
+import { TagName } from './TagName.js'
 import { HiddenRows, useRowList } from '../contexts/RowsModelContext.js'
 import { RANK } from '../lib/visible-rows.js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -236,7 +237,8 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
                           onNextCell: () => toValue(p),
                         }}
                         menuExtras={unbindingTags.map(tag => ({
-                          label: `Add to #${displayTagName(tag)} fields`,
+                          label: `Add to ${displayTagName(tag)} fields`,
+                          content: <>Add to <TagName tag={tag} /> fields</>,
                           onSelect: () => { void recordAddToTagFields(tag, { propertyId: defBlock.block.id }) },
                         }))}
                         // After the name, so the bullets and names keep their

@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useOverlayLeave } from '../hooks/useOverlayLeave.js'
 
@@ -31,10 +31,11 @@ export function ConfirmDialog({
   destructive = false,
   other,
 }: {
-  title: string
+  /** A sentence, a tag's name in it drawn as `TagName` draws it. */
+  title: ReactNode
   /** Sentences, not a string, so a caller can emphasise the counts. */
   body: ReactNode
-  confirmLabel: string
+  confirmLabel: ReactNode
   onConfirm: () => void
   onCancel: () => void
   destructive?: boolean
@@ -45,6 +46,7 @@ export function ConfirmDialog({
   other?: ReactNode
 }) {
   const confirmRef = useRef<HTMLButtonElement>(null)
+  const titleId = useId()
   // The backdrop, and the dialog on it, fade out together.
   const backdropRef = useRef<HTMLDivElement>(null)
   useOverlayLeave(backdropRef)
@@ -74,10 +76,10 @@ export function ConfirmDialog({
         className="overlay-surface confirm-dialog"
         role="alertdialog"
         aria-modal="true"
-        aria-label={title}
+        aria-labelledby={titleId}
         onMouseDown={(e) => e.stopPropagation()}
       >
-        <div className="confirm-title">{title}</div>
+        <div id={titleId} className="confirm-title">{title}</div>
         <div className="confirm-body">{body}</div>
         <div className="confirm-actions">
           {/* The existing button primitive, both of them — this dialog has no

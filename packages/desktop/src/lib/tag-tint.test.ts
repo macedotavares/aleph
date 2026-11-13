@@ -2,8 +2,14 @@ import { describe, expect, it } from 'vitest'
 import { blendTagTints, tagTintVar } from './tag-tint.js'
 
 describe('tagTintVar', () => {
-  it('names the token', () => {
+  it('names one of the twelve by its token', () => {
     expect(tagTintVar('teal')).toBe('var(--tag-teal)')
+  })
+
+  it('draws a colour of your own at each theme’s lightness, its strength held', () => {
+    expect(tagTintVar('#3a7bd5')).toBe(
+      'light-dark(oklch(from #3a7bd5 0.5 min(c, 0.2) h), oklch(from #3a7bd5 0.74 min(c, 0.2) h))',
+    )
   })
 })
 
@@ -16,21 +22,21 @@ describe('blendTagTints', () => {
     expect(blendTagTints(['var(--tag-red)'])).toBe('var(--tag-red)')
   })
 
-  it('mixes two equally, in oklab', () => {
+  it('mixes two equally, in oklch', () => {
     expect(blendTagTints(['var(--tag-red)', 'var(--tag-cyan)'])).toBe(
-      'color-mix(in oklab, var(--tag-red), var(--tag-cyan))',
+      'color-mix(in oklch, var(--tag-red), var(--tag-cyan))',
     )
   })
 
   it('gives three an equal share', () => {
     expect(blendTagTints(['a', 'b', 'c'])).toBe(
-      'color-mix(in oklab, color-mix(in oklab, a, b) 66.67%, c)',
+      'color-mix(in oklch, color-mix(in oklch, a, b) 66.67%, c)',
     )
   })
 
   it('gives four an equal share', () => {
     expect(blendTagTints(['a', 'b', 'c', 'd'])).toBe(
-      'color-mix(in oklab, color-mix(in oklab, color-mix(in oklab, a, b) 66.67%, c) 75%, d)',
+      'color-mix(in oklch, color-mix(in oklch, color-mix(in oklch, a, b) 66.67%, c) 75%, d)',
     )
   })
 })

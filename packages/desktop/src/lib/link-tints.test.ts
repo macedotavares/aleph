@@ -12,7 +12,7 @@ describe('linkTintCss', () => {
 
   it('blends several tags, as the bullet does, and leaves out a tag with no colour', () => {
     const css = linkTintCss(new Map([['x', ['pessoa', 'nada', 'livro']]]), colors, new Map())
-    expect(css).toContain('--link-tint: color-mix(in oklab, var(--tag-red), var(--tag-teal));')
+    expect(css).toContain('--link-tint: color-mix(in oklch, var(--tag-red), var(--tag-teal));')
   })
 
   it('writes nothing for a node whose tags have no colour, none, or that is in the trash', () => {

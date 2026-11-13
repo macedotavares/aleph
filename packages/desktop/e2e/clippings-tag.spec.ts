@@ -48,7 +48,7 @@ test('a clipping made after the default tag is chosen takes it; one made before 
     await button.click()
     await expect(page.locator('.picker-search')).toBeFocused()
     await page.keyboard.type('quote')
-    await page.locator('.picker-item', { hasText: 'Create #quote' }).click()
+    await page.locator('.picker-item', { hasText: 'Create quote' }).click()
     await expect(button.locator('.block-tag')).toHaveText(/quote/)
     await expect.poll(() => fileText(ws.dir)).toContain(':CLIPPINGS: on\n')
     await page.keyboard.press('Escape')

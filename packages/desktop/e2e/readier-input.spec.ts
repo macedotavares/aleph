@@ -47,7 +47,7 @@ test('a key with nothing focused starts a row at the end, with the wash; a # ope
     // A # starts a row and opens the tag menu in it.
     await page.keyboard.type('#ta', { delay: 30 })
     await expect(focused(page)).toHaveText('#ta')
-    await expect(page.locator('.mention-autocomplete-item', { hasText: '#task' })).toHaveCount(1)
+    await expect(page.locator('.mention-autocomplete-item', { hasText: /^task$/ })).toHaveCount(1)
     await page.keyboard.press('Escape')
   } finally {
     await ws.close()

@@ -10,7 +10,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
-import { DEFAULT_LIBRARY_SETTINGS, TRAIL_KIND, generateKeyBetween, hostTimeZone, newBlockId, yearBlockId, monthBlockId, dayBlockId, dateOfId, isTagColorName, readDayHeading, readMonthHeading, readYearHeading, zonedInstant } from '@aleph/shared'
+import { DEFAULT_LIBRARY_SETTINGS, TRAIL_KIND, generateKeyBetween, hostTimeZone, newBlockId, yearBlockId, monthBlockId, dayBlockId, dateOfId, normalTagColor, readDayHeading, readMonthHeading, readYearHeading, zonedInstant } from '@aleph/shared'
 import { ANCHOR_LABELS, seedIfNeeded } from '../db/seed.js'
 import { statement } from '../db/statements.js'
 import { recordIndexZone } from '../org-file-state.js'
@@ -920,7 +920,7 @@ export function writeTree(db: Database, steps: readonly TreeStep[], now: number,
       // A tag's colour (docs/plans/tag-colours.md): kept on a block directly
       // under Tags when it is one of the twelve names. Anything else reads as
       // unset, and the repair pass assigns one the next save writes.
-      if (isTagColorName(block.color)) insertTagColor.run(blockId, block.color)
+      if (block.color != null && normalTagColor(block.color) !== null) insertTagColor.run(blockId, normalTagColor(block.color))
       // The tags it extends (docs/plans/t7-tag-inheritance.md), kept on a
       // block directly under Tags and resolved once every tag is read.
       if (block.extends.length > 0) lookups.pendingExtends.push({ tagId: blockId, names: block.extends })

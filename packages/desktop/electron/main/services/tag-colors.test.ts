@@ -12,7 +12,7 @@ import { loadWorkspace } from '../org-sync/load.js'
 import { serializeWorkspace } from '../org-sync/sync.js'
 import { addTag, createBlock, deleteTag, renameTag, updateBlock } from './blocks.js'
 import type { Ctx } from './context.js'
-import { listTagColors, setTagColor } from './tag-colors.js'
+import { ensureTagColors, listTagColors, setTagColor } from './tag-colors.js'
 import { restoreBlock } from './trash.js'
 
 const LIBRARY = '00000000-0000-0000-0000-000000000002'
@@ -121,6 +121,16 @@ describe('setTagColor', () => {
       expect(serializeWorkspace(c.db)).toContain(`:ID: ${BOOK}\n:CREATED: ${STAMP}\n:COLOR: pink\n`)
     })
     expect(synced).toBe(1)
+  })
+
+  it('takes a colour of your own, as the drawer keeps it, and the next tag still walks the twelve', () => {
+    withCtx((ctx) => {
+      setTagColor(ctx, BOOK, '#3A7BD5')
+      expect(colourOf(ctx, 'book')).toBe('#3a7bd5')
+      expect(serializeWorkspace(ctx.db)).toContain(':COLOR: #3a7bd5\n')
+      // A colour of your own counts against none of the twelve.
+      expect(() => ensureTagColors(ctx.db)).not.toThrow()
+    })
   })
 
   it('refuses a name outside the twelve, and a block that is not a tag', () => {

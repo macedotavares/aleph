@@ -39,9 +39,38 @@ export const TAG_COLOR_NAMES = [
 
 export type TagColorName = (typeof TAG_COLOR_NAMES)[number]
 
-/** A drawer value that is one of the twelve. Anything else reads as unset. */
+/** A drawer value that is one of the twelve. */
 export function isTagColorName(value: unknown): value is TagColorName {
   return typeof value === 'string' && (TAG_COLOR_NAMES as readonly string[]).includes(value)
+}
+
+/**
+ * A colour of your own (your answers of 2026-11-13: one colour picker, and a
+ * Random option), kept as the colour picked, `:COLOR: #3a7bd5`, lowercase.
+ * Each theme takes its hue and strength at a lightness that reads on its
+ * ground (`tagTintVar`); the picked colour itself is shown in neither.
+ */
+export type CustomTagColor = `#${string}`
+
+/** A drawer value that is a colour of your own, `#` and six hex digits. */
+export function isCustomTagColor(value: unknown): value is CustomTagColor {
+  return typeof value === 'string' && /^#[0-9a-f]{6}$/.test(value)
+}
+
+/** A tag's colour: one of the twelve, or one of your own. */
+export type TagColorValue = TagColorName | CustomTagColor
+
+/** A drawer value that is a tag's colour, one of the twelve or one of your own. Anything else reads as unset. */
+export function isTagColorValue(value: unknown): value is TagColorValue {
+  return isTagColorName(value) || isCustomTagColor(value)
+}
+
+/** A colour typed or picked, as the drawer keeps it: a name as it is, a hex in lowercase; null for anything else. */
+export function normalTagColor(value: string): TagColorValue | null {
+  const v = value.trim()
+  if (isTagColorName(v)) return v
+  const hex = v.toLowerCase()
+  return isCustomTagColor(hex) ? hex : null
 }
 
 /** One live tag's colour, as `list_tag_colors` returns it. */
@@ -50,5 +79,5 @@ export interface TagColor {
   tagId: string
   /** The tag's name in Org form, what a tagged row's chip is looked up by. */
   tag: string
-  color: TagColorName
+  color: TagColorValue
 }

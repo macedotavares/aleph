@@ -39,14 +39,14 @@ test('a # inside a word opens the tag menu, and Enter on an empty query is the r
 
     // "C#ta": the menu opens inside the word; the space closes it.
     await page.keyboard.type(' C#ta')
-    await expect(items(page).filter({ hasText: '#task' })).toHaveCount(1)
+    await expect(items(page).filter({ hasText: /^task$/ })).toHaveCount(1)
     await page.keyboard.type(' ')
     await page.waitForTimeout(200)
     await expect(items(page)).toHaveCount(0)
 
     // Opened again inside a word, Enter on a match tags the row.
     await page.keyboard.type('C#ta')
-    await expect(items(page).filter({ hasText: '#task' })).toHaveCount(1)
+    await expect(items(page).filter({ hasText: /^task$/ })).toHaveCount(1)
     await page.keyboard.press('Enter')
     const row = page.locator('.outline-item-row', { hasText: 'issue#4' }).first()
     await expect(row.locator('.block-tag', { hasText: 'task' })).toHaveCount(1)

@@ -239,8 +239,9 @@ test.describe('a value cell is a row', () => {
       await expect(row).toContainText('stage')
       await row.locator('.outline-item-bullet').first().click()
       await page.waitForTimeout(600)
-      expect(await page.locator('.settings-row-label').allInnerTexts())
-        .toEqual(['Type', 'Multi', 'Listed on the value as', 'A #task is part of its stage', 'Values', 'Suggest saved', 'Default'])
+      // Their words: in a value's narrow cell the part-of line wraps.
+      expect((await page.locator('.settings-row-label').allTextContents()).map((t) => t.replace(/\s+/g, ' ').trim()))
+        .toEqual(['Type', 'Multi', 'Listed on the value as', 'A task is part of its stage', 'Values', 'Suggest saved', 'Default'])
     })
   })
 })

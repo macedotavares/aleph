@@ -10,12 +10,12 @@
 // the nodes the window's links point at (`lib/link-tags.ts`, EA6), and every
 // tag block, whose own colour its links take.
 
-import type { TagColorName } from '@aleph/shared'
+import type { TagColorValue } from '@aleph/shared'
 import type { LinkTags } from './link-tags.js'
 import { blendTagTints, tagTintVar } from './tag-tint.js'
 
 /** The tag colour that lends a link none: the neutral (design-system D52, revised 2026-10-11). */
-const LINK_UNTINTED: TagColorName = 'neutral'
+const LINK_UNTINTED: TagColorValue = 'neutral'
 
 /**
  * The stylesheet that tints each link to a tagged node: a tag block's links
@@ -29,7 +29,7 @@ const LINK_UNTINTED: TagColorName = 'neutral'
  */
 export function linkTintCss(
   tagged: ReadonlyMap<string, LinkTags>,
-  colorByTag: ReadonlyMap<string, TagColorName>,
+  colorByTag: ReadonlyMap<string, TagColorValue>,
   tagNameById: ReadonlyMap<string, string>,
 ): string {
   const idsByTint = new Map<string, string[]>()

@@ -9,7 +9,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { TAGS_BLOCK_ID } from '@aleph/org'
-import { TAG_COLOR_NAMES, isTagColorName, type TagColor, type TagColorName } from '@aleph/shared'
+import { TAG_COLOR_NAMES, isTagColorName, isTagColorValue, normalTagColor, type TagColor, type TagColorName, type TagColorValue } from '@aleph/shared'
 import { AppError, type Ctx } from './context.js'
 
 /**
@@ -28,13 +28,13 @@ const LIVE_TAGS_SQL =
 interface LiveTag {
   id: string
   name: string
-  color: TagColorName | null
+  color: TagColorValue | null
 }
 
 function liveTags(db: Database): LiveTag[] {
   return (
     db.prepare(LIVE_TAGS_SQL).all(TAGS_BLOCK_ID) as Array<{ id: string; name: string; color: string | null }>
-  ).map(r => ({ id: r.id, name: r.name, color: isTagColorName(r.color) ? r.color : null }))
+  ).map(r => ({ id: r.id, name: r.name, color: isTagColorValue(r.color) ? r.color : null }))
 }
 
 /**
@@ -54,8 +54,9 @@ function liveTags(db: Database): LiveTag[] {
 export function ensureTagColors(db: Database): number {
   const tags = liveTags(db)
   const counts = new Map<TagColorName, number>(TAG_COLOR_NAMES.map(n => [n, 0]))
+  // A colour of your own counts against none of the twelve.
   for (const t of tags) {
-    if (t.color !== null) counts.set(t.color, counts.get(t.color)! + 1)
+    if (t.color !== null && isTagColorName(t.color)) counts.set(t.color, counts.get(t.color)! + 1)
   }
   const insert = db.prepare('INSERT OR REPLACE INTO tag_colors (tag_id, color) VALUES (?, ?)')
   // Before the first tag the cursor sits before the palette, so the first
@@ -79,7 +80,7 @@ export function ensureTagColors(db: Database): number {
       t.color = pick
       assigned += 1
     }
-    cursor = TAG_COLOR_NAMES.indexOf(t.color)
+    if (isTagColorName(t.color)) cursor = TAG_COLOR_NAMES.indexOf(t.color)
   }
   return assigned
 }
@@ -93,9 +94,10 @@ export function listTagColors(ctx: Ctx): TagColor[] {
   return out
 }
 
-/** The picker's write: one of the twelve names onto a tag block. */
-export function setTagColor(ctx: Ctx, tagId: string, color: string): void {
-  if (!isTagColorName(color)) throw AppError.invalidInput(`not a tag colour: ${color}`)
+/** The picker's write: one of the twelve names, or a colour of your own, onto a tag block. */
+export function setTagColor(ctx: Ctx, tagId: string, value: string): void {
+  const color = normalTagColor(value)
+  if (color === null) throw AppError.invalidInput(`not a tag colour: ${value}`)
   const isTag =
     (ctx.db
       .prepare('SELECT EXISTS(SELECT 1 FROM placements WHERE block_id = ? AND parent_id = ?)')

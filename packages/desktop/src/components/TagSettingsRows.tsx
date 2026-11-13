@@ -1,5 +1,6 @@
-import { useRef, useState } from 'react'
-import { TAG_COLOR_NAMES, canonicalTagName, displayTagName, type TagColorName, type TagTaskInfo, type TagTaskSetting, type NamedTag } from '@aleph/shared'
+import { useRef, useState, type CSSProperties } from 'react'
+import { TAG_COLOR_NAMES, canonicalTagName, displayTagName, isCustomTagColor, normalTagColor, type TagColorValue, type TagTaskInfo, type TagTaskSetting, type NamedTag } from '@aleph/shared'
+import { TagName } from './TagName.js'
 import { useTagColors } from '../hooks/useTagColors.js'
 import { useTagExtends, useWriteFresh } from '../hooks/useTagExtends.js'
 import { useTagTask } from '../hooks/useTagTask.js'
@@ -8,31 +9,133 @@ import { tagTintVar } from '../lib/tag-tint.js'
 import { SettingRow, SettingsBullet, type Choice } from './PropertySettingsRows.js'
 import { PickerPopover, type PickerItem } from './picker/PickerPopover.js'
 import { TagChip } from './TagChip.js'
+import { ContextMenu } from './ContextMenu.js'
+import { Icon } from './Icon.js'
 
 // A tag's settings, as rows inside the outline: Colour
 // (docs/plans/tag-colours.md), Extends (T7,
 // docs/plans/t7-tag-inheritance.md), and the task rows (T9,
 // docs/plans/t9-tag-driven-tasks.md). Synthesised like a definition's rows
 // (`PropertySettingsRows`, D13), drawn wherever the tag's row is expanded
-// and under its hoisted title. Colour's value is `● teal`, the dot in the
-// tint before the word; the popover offers the twelve, each with its dot.
+// and under its hoisted title. Colour's value is a swatch, and it opens the
+// twelve as swatches (your Inbox of 2026-11-13: a colour's name doesn't
+// carry across themes): each an A in the colour a chip's text takes, over
+// the wash its chip takes, so it previews the chip in the theme you see.
 // Twelve is the point, so there is no picker beyond that.
 
-/** The dot in a colour's tint, before its name. */
-function Swatch({ color }: { color: TagColorName }) {
-  return <span className="settings-swatch" style={{ background: tagTintVar(color) }} aria-hidden="true" />
-}
-
-/** The name as shown: the token's word, capitalised like the sibling rows' choices. */
-function colorLabel(color: TagColorName): string {
+/** The colour's word, for a screen reader alone: the swatch shows the colour. */
+function colorLabel(color: TagColorValue): string {
   return color.charAt(0).toUpperCase() + color.slice(1)
 }
 
-const COLOR_CHOICES: Choice<TagColorName | null>[] = TAG_COLOR_NAMES.map(color => ({
-  value: color,
-  label: <><Swatch color={color} />{colorLabel(color)}</>,
-  text: colorLabel(color),
-}))
+/** A colour as a tag's chip draws it: an A in its text colour over its wash (D118). */
+function Swatch({ color }: { color: TagColorValue }) {
+  return (
+    <span className="tag-swatch" style={{ '--tag-tint': tagTintVar(color) } as CSSProperties} aria-hidden="true">
+      A
+    </span>
+  )
+}
+
+/** The Colour row: its swatch, opening the twelve. */
+function ColourRow({ color, onPick }: { color: TagColorValue | null; onPick: (next: TagColorValue) => void }) {
+  const [open, setOpen] = useState(false)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const pickerRef = useRef<HTMLInputElement>(null)
+  const own = color !== null && isCustomTagColor(color) ? color : null
+  const pick = (next: TagColorValue) => {
+    setOpen(false)
+    if (next !== color) onPick(next)
+  }
+  return (
+    <div className="settings-row">
+      <SettingsBullet />
+      <span className="settings-row-label">Colour</span>
+      <span className="settings-row-separator" aria-hidden="true">·</span>
+      <button
+        type="button"
+        ref={triggerRef}
+        className="settings-row-value settings-row-value--swatch"
+        onClick={(e) => { e.stopPropagation(); setOpen(o => !o) }}
+        onMouseDown={(e) => e.stopPropagation()}
+        aria-haspopup="listbox"
+        aria-label={`Colour: ${color === null ? 'none' : colorLabel(color)}`}
+      >
+        {color !== null && <Swatch color={color} />}
+      </button>
+      {/* The system's colour panel, for a colour of your own (your answers of
+          2026-11-13: one picker); its change writes once, as the panel closes. */}
+      <input
+        ref={pickerRef}
+        type="color"
+        className="tag-swatches-input"
+        tabIndex={-1}
+        aria-hidden="true"
+        value={own ?? '#3a7bd5'}
+        onChange={(e) => {
+          const next = normalTagColor(e.target.value)
+          if (next !== null) pick(next)
+        }}
+      />
+      {open && (
+        <ContextMenu onClose={() => setOpen(false)} anchorRef={triggerRef} className="settings-popover tag-swatches">
+          {TAG_COLOR_NAMES.map(c => (
+            <button
+              key={c}
+              type="button"
+              className={`tag-swatches-item${c === color ? ' is-current' : ''}`}
+              aria-label={colorLabel(c)}
+              aria-pressed={c === color}
+              onClick={() => pick(c)}
+            >
+              <Swatch color={c} />
+            </button>
+          ))}
+          {/* A colour of your own: the system's panel; then Random, a hue of its own. */}
+          <button
+            type="button"
+            className={`tag-swatches-item tag-swatches-item--own${own !== null ? ' is-current' : ''}`}
+            aria-label="Your own colour"
+            aria-pressed={own !== null}
+            onClick={() => pickerRef.current?.click()}
+          >
+            {own !== null ? <Swatch color={own} /> : <span className="tag-swatch tag-swatch--tool" aria-hidden="true"><Icon name="color" size={16} /></span>}
+          </button>
+          <button
+            type="button"
+            className="tag-swatches-item"
+            aria-label="Random colour"
+            onClick={() => pick(randomTagColor())}
+          >
+            <span className="tag-swatch tag-swatch--tool" aria-hidden="true"><Icon name="arrow_shuffle" size={16} /></span>
+          </button>
+        </ContextMenu>
+      )}
+    </div>
+  )
+}
+
+/**
+ * A colour of its own for Random: a hue anywhere on the wheel, at a
+ * saturation and lightness every theme's tint is drawn from (`tagTintVar`
+ * keeps the hue and sets the rest), written as the drawer keeps it.
+ */
+function randomTagColor(): TagColorValue {
+  const hue = Math.floor(Math.random() * 360)
+  const hex = hslHex(hue, 0.65, 0.5)
+  return normalTagColor(hex) ?? 'neutral'
+}
+
+/** `hsl(h, s, l)` as `#rrggbb`. */
+function hslHex(h: number, s: number, l: number): string {
+  const a = s * Math.min(l, 1 - l)
+  const channel = (n: number) => {
+    const k = (n + h / 30) % 12
+    const v = l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))
+    return Math.round(v * 255).toString(16).padStart(2, '0')
+  }
+  return `#${channel(0)}${channel(8)}${channel(4)}`
+}
 
 /**
  * The tags this one extends. The value is their chips, or "None", and it
@@ -53,14 +156,15 @@ function ExtendsRow({ tagId, tag }: { tagId: string; tag: string }) {
       .filter(t => t !== tag)
       .map(t => ({
         id: t,
-        label: `#${displayTagName(t)}`,
+        label: displayTagName(t),
+        content: <TagName tag={t} />,
         ...(blocked.has(t)
           ? {
               muted: true,
-              title: `#${displayTagName(t)} extends #${displayTagName(tag)}`,
+              title: `${displayTagName(t)} extends ${displayTagName(tag)}`,
               content: (
                 <span className="picker-item-row">
-                  <span className="picker-item-label">#{displayTagName(t)}</span>
+                  <span className="picker-item-label"><TagName tag={t} /></span>
                   <span className="picker-item-meta">extends this</span>
                 </span>
               ),
@@ -122,9 +226,9 @@ function ChildrenRow({ tagId }: { tagId: string }) {
 
   const load = async (query: string): Promise<PickerItem[]> => {
     const names = await localDataService.searchTags(query.trim())
-    const items: PickerItem[] = names.map(t => ({ id: `tag:${t}`, label: `#${displayTagName(t)}` }))
+    const items: PickerItem[] = names.map(t => ({ id: `tag:${t}`, label: displayTagName(t), content: <TagName tag={t} /> }))
     const typed = canonicalTagName(query)
-    if (typed !== '' && !names.includes(typed)) items.push({ id: `create:${typed}`, label: `Create #${displayTagName(typed)}` })
+    if (typed !== '' && !names.includes(typed)) items.push({ id: `create:${typed}`, label: `Create ${displayTagName(typed)}`, content: <>Create <TagName tag={typed} /></> })
     if (child !== null && query.trim() === '') items.unshift({ id: 'none', label: 'None' })
     return items
   }
@@ -193,7 +297,11 @@ function TaskRows({ tagId }: { tagId: string }) {
   type Mode = 'follow' | 'on' | 'off'
   const modeChoices: Choice<Mode>[] = parent !== null
     ? [
-        { value: 'follow', label: `From #${displayTagName(parent.fromTag)} · ${parent.setting.mode === 'on' ? 'On' : 'Off'}` },
+        {
+          value: 'follow',
+          label: <>From <TagName tag={parent.fromTag} /> · {parent.setting.mode === 'on' ? 'On' : 'Off'}</>,
+          text: `From ${displayTagName(parent.fromTag)} · ${parent.setting.mode === 'on' ? 'On' : 'Off'}`,
+        },
         { value: 'on', label: 'On' },
         { value: 'off', label: 'Off' },
       ]
@@ -268,12 +376,7 @@ export function TagSettingsRows({ tagId }: { tagId: string }) {
 
   return (
     <div className="settings-rows settings-rows--tag">
-      <SettingRow
-        label="Colour"
-        value={color ?? null}
-        choices={COLOR_CHOICES}
-        onPick={(next) => (next === null ? undefined : setColor(tagId, next))}
-      />
+      <ColourRow color={color ?? null} onPick={(next) => { void setColor(tagId, next) }} />
       {tag !== undefined && <ExtendsRow tagId={tagId} tag={tag} />}
       {tag !== undefined && <ChildrenRow tagId={tagId} />}
       {tag !== undefined && <TaskRows tagId={tagId} />}

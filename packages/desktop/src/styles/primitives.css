@@ -1271,16 +1271,93 @@
   font-weight: var(--weight-medium);
 }
 
-/* The dot before a colour's name, in a tag's Colour row and its popover:
-   the tint itself, small enough to read as a mark beside the word. */
-.settings-swatch {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  flex: none;
-  border-radius: 50%;
-  margin-right: var(--space-2);
+/* A tag's name for reading (D119, `TagName`): the tag icon, then the name,
+   one unit that doesn't break. The icon at the chips' size, its middle on
+   the middle of the name's lowercase letters at any type size:
+   `vertical-align: middle` sets it at the baseline plus half the x-height
+   of the text it sits in (centred on the line box, it stood 1.25 px high
+   in the # menu; held by tag-name.spec.ts within 0.75 px). */
+.tag-name {
+  white-space: nowrap;
+}
+.tag-name-icon {
+  font-size: var(--icon-xs);
   vertical-align: middle;
+  margin-right: 3px;
+}
+
+/* A tag colour as its chip draws it (D118): an A in the chip's text colour
+   over the chip's wash, the chip's own two tokens, so it previews the chip
+   in the theme you see. The Colour row's value and the twelve in its
+   popover; a colour's name reaches a screen reader alone. */
+.tag-swatch {
+  --tag-wash: color-mix(in oklab, var(--tag-tint, var(--accent)) var(--tag-wash-mix), var(--surface));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  border-radius: var(--radius-sm);
+  background: var(--tag-wash);
+  color: var(--tag-tint, var(--accent));
+  font-size: var(--type-body-size);
+  font-weight: var(--weight-medium);
+}
+/* In the row, the swatch sits on the line as a word would. */
+.settings-row-value--swatch {
+  display: inline-flex;
+  padding: 0;
+  margin: 0;
+}
+.settings-row-value--swatch .tag-swatch {
+  width: 20px;
+  height: 20px;
+}
+.settings-row-value--swatch:hover {
+  background: transparent;
+}
+.tag-swatches {
+  display: grid;
+  grid-template-columns: repeat(6, auto);
+  gap: var(--space-2);
+  padding: var(--space-3);
+  min-width: 0;
+}
+.tag-swatches-item {
+  appearance: none;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  /* A ring marks the current one in the accent, and the one under the
+     pointer in a hairline's ink. */
+  outline: 2px solid transparent;
+  outline-offset: 1px;
+  transition: outline-color var(--motion-quick) var(--ease-out);
+}
+.tag-swatches-item:hover,
+.tag-swatches-item:focus-visible {
+  outline-color: var(--rule);
+}
+.tag-swatches-item.is-current {
+  outline-color: var(--accent);
+}
+/* Your own colour and Random, after the twelve: a square of the page's
+   rule, its glyph in the muted ink, until your colour fills the first. */
+.tag-swatch--tool {
+  background: var(--surface-sunken);
+  color: var(--ink-muted);
+}
+/* The system's colour panel opens from your own colour's square; its
+   input draws nothing. */
+.tag-swatches-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
 }
 
 /* The `required` / `optional` word on a binding row inside a tag's Fields
