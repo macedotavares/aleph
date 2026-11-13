@@ -1148,8 +1148,15 @@ clippings and children marks move, its Template copies nobody
 edited go and edited ones stay as their rows' own, and then it is deleted.
 One undo puts it all back.
 
-**Tag chips** follow a row's text and a title's. The whole chip opens the
-tag's page; on hover a cross to remove it sits outside the chip's fill.
+**Tag chips** follow a row's text and a title's. In a row they follow its
+last word, inline, and wrap with it, each on its own, a wrapped one starting
+at the text's edge; while you type they follow at every key, and a click
+into or out of the row moves nothing. A click on the blank after them puts
+the caret at the text's end, which it never passes; ↓ from the text's last
+line leaves the row. A pill row's follow its pill; a code block's and a
+typed value's keep the row's right edge. A page's title keeps its tags on
+their line under it (since 2026-11-13). The whole chip opens the tag's
+page; on hover a cross to remove it sits outside the chip's fill.
 
 **Every tag has a colour**, one of twelve named colours: a neutral of
 Aleph's own (a slate at the chrome's hue, first, so a file's first tag
@@ -2550,9 +2557,10 @@ One row, in order:
   row, and a second tint on a row copied from a template.
 - **Checkbox**, on a task.
 - **Text**: the editor, with pills inline.
-- **After the text**: the task count ("2/5"), tag chips, trailing chips (a
-  definition's type and multi flag, "Orphan", "name taken"), and the
-  reference count.
+- **After the text**: the task count ("2/5") and the tag chips, inline after
+  its last word; then, at the row's right edge, trailing chips (a
+  definition's type and multi flag, "Orphan", "name taken"), a sorted list's
+  values and the reference count.
 - **The note**, on its own line under the text.
 - **Below the row**: a definition's settings rows, a search node's setup
   panel, a peek into a linked node, the block's Properties, the References
@@ -3393,12 +3401,11 @@ a view, set on a parent or a search node and kept in the file on it
   included, heads it as a plain label, and equal values share one group.
 - **Hide completed** leaves done tasks out of the list.
 - **Show.** The field the list sorts by shows on each row by itself, muted
-  at the row's end after its tags, so a sorted list's values end on one
-  edge; Show adds other fields or takes that one off. Values read as their
+  at the row's right edge, its tags following its text, so a sorted list's
+  values end on one edge; Show adds other fields or takes that one off. Values read as their
   cells show them (a date "Friday, 16 October", an option by its text), a
   field's joined by commas and fields by " · ", each field's name in the
-  tooltip; a row with no value in a field shows nothing for it. With the
-  details, the tags wrap onto a second line as one group, pushed right.
+  tooltip; a row with no value in a field shows nothing for it.
   `:SHOW:` holds the whole list once it differs from that default
   (`:SHOW: field tempo, field pessoas`; `:SHOW: none` to hide the sort's
   field), and nothing otherwise.

@@ -227,7 +227,11 @@ export function useMarqueeSelection(containerRef: React.RefObject<HTMLDivElement
       additiveBase = null
       pendingToggle = null
       inMarqueeMode = false
-      originEditor = e.target.closest('[contenteditable="true"]') as HTMLElement | null
+      // A press on a text cell's blank, beside its inline tags, is a press
+      // on its text, or its pill: the row puts the caret there (OutlineItem).
+      originEditor = (e.target.closest('[contenteditable="true"]')
+        ?? e.target.closest('.block-title-cell.has-inline-tags')?.querySelector('.block-editor-input[contenteditable="true"], [data-pill-widget]')
+        ?? null) as HTMLElement | null
 
       if (originEditor) {
         // Started on text. Let the browser run text selection inside this

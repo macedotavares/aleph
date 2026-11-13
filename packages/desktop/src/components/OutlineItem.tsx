@@ -2786,6 +2786,61 @@ function OutlineItemRow({
     delegateKeyDown: handleKeyDownWithMention,
   })
 
+  // The tags follow the text's last word and wrap with it, each on its own
+  // (your answers of 2026-10-29 and 2026-11-13): the text cell lays out its
+  // text and the chips in one run of lines, so the browser places them, at
+  // every key, in the frame the text changes. A typed cell and a code block
+  // keep theirs at the row's right edge, as a code block's text isn't a
+  // line of words.
+  const inlineTags = shownTags.length > 0 && decoration.contentCell === null && !isCodeKind
+  // A pill row's widget stands in the text cell where the editor would, its
+  // tags after it.
+  const pillInCell = isPill && !isEditingPill
+  // A space before each chip: where a line may break, and gone at a line's
+  // start, so a tag that wraps starts at the text's edge.
+  const inlineTagChips = inlineTags ? (
+    <span className="block-tags-inline">
+      {shownTags.map((tag) => (
+        <Fragment key={tag}>
+          {' '}
+          <TagChip tag={tag} onOpen={() => navigateToTag(tag)} onRemove={() => { void removeShownTag(tag) }} />
+        </Fragment>
+      ))}
+    </span>
+  ) : null
+  // A press on the cell outside the text and its chips (the blank after the
+  // tags, or beside a line the tags pushed down) puts the caret in the text,
+  // at the nearest place on that line, else at its end, or a pill row's
+  // right of its pill; the caret never stands after a tag. The marquee takes
+  // a press there as one on the text (`canvasHooks.ts`).
+  const onTextCellMouseDown = useCallback((e: ReactMouseEvent<HTMLDivElement>) => {
+    if (!inlineTags || readOnly || e.button !== 0 || !(e.target instanceof Element)) return
+    if (e.target.closest('.block-tag') !== null) return
+    if (pillInCell) {
+      const widget = e.currentTarget.querySelector<HTMLElement>('[data-pill-widget]')
+      if (widget === null || widget.contains(e.target)) return
+      e.preventDefault()
+      widget.dataset['enterSlot'] = 'right'
+      widget.focus({ preventScroll: true })
+      return
+    }
+    const editor = divRef.current
+    if (editor === null || !editor.isContentEditable || editor.contains(e.target)) return
+    e.preventDefault()
+    const at = document.caretRangeFromPoint(e.clientX, e.clientY)
+    editor.focus({ preventScroll: true })
+    const sel = window.getSelection()
+    if (sel === null) return
+    if (at !== null && editor.contains(at.startContainer)) sel.collapse(at.startContainer, at.startOffset)
+    else {
+      const end = document.createRange()
+      end.selectNodeContents(editor)
+      end.collapse(false)
+      sel.removeAllRanges()
+      sel.addRange(end)
+    }
+  }, [inlineTags, pillInCell, readOnly, divRef])
+
   // A tag row's name when the user started editing it. On blur, a change is
   // a rename of the tag everywhere it is used, not just of this row.
   const nameAtFocusRef = useRef('')
@@ -3484,7 +3539,12 @@ function OutlineItemRow({
       content={
         <>
         {taskState !== null && <TaskCheckbox state={taskState} onToggle={taskActions.click} />}
-        <BlockTitleText morphKey={decoration.motion ? `row:${rowKey}` : null} className="block-title-cell" taskCount={taskCountLabel}>
+        <BlockTitleText
+          morphKey={decoration.motion ? `row:${rowKey}` : null}
+          className={inlineTags ? 'block-title-cell has-inline-tags' : 'block-title-cell'}
+          taskCount={taskCountLabel}
+          onMouseDown={inlineTags ? onTextCellMouseDown : undefined}
+        >
           {decoration.contentCell !== null ? (
             // A typed cell — a date picker, a number field. The hidden
             // editable beside it is load-bearing, not vestigial:
@@ -3600,6 +3660,7 @@ function OutlineItemRow({
               dangerouslySetInnerHTML={initialEditorHtml}
             />
           )}
+          {inlineTags && inlineTagChips}
           {isCodeKind && decoration.contentCell === null && (
             <CodeBlockTools
               blockId={item.block.id}
@@ -3631,7 +3692,7 @@ function OutlineItemRow({
               editing in {livePlaceCount} places
             </div>
           )}
-          {shownTags.length > 0 && (
+          {shownTags.length > 0 && !inlineTags && (
             <div className="block-tags">
               {shownTags.map((tag) => (
                 <TagChip
@@ -3697,7 +3758,7 @@ function OutlineItemRow({
               referenceCount={badgeCount}
             />
           )}
-          {shownTags.length === 0 && detailsSlot}
+          {(shownTags.length === 0 || inlineTags) && detailsSlot}
           {nameTaken && (
             // The name is kept in the editor, unsaved, so the user can
             // change it; this says why it did not stick.

@@ -1,5 +1,5 @@
 import { animate, motion, useMotionValue, type MotionStyle } from 'motion/react'
-import { useCallback, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react'
+import { useCallback, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode, type Ref } from 'react'
 import { SPRING } from '../lib/motion.js'
 import { morphOrigin, morphText } from '../lib/hoist-morph.js'
 
@@ -21,6 +21,8 @@ interface BlockTitleTextProps {
   // right after the text, so it wraps with the words and is never part of
   // what the editor holds.
   taskCount?: string | undefined
+  /** A press on the cell outside its text: a row with its tags inline puts the caret in its text. */
+  onMouseDown?: ((e: ReactMouseEvent<HTMLDivElement>) => void) | undefined
 }
 
 /**
@@ -47,6 +49,7 @@ export function BlockTitleText({
   innerRef,
   className,
   taskCount,
+  onMouseDown,
 }: BlockTitleTextProps) {
   const own = useRef<HTMLDivElement | null>(null)
   const setRef = useCallback((el: HTMLDivElement | null) => {
@@ -98,6 +101,7 @@ export function BlockTitleText({
       ref={setRef}
       className={className}
       data-task-count={taskCount}
+      onMouseDown={onMouseDown}
       style={{
         x,
         y,

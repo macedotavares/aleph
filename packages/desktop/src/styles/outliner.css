@@ -382,7 +382,9 @@ body.outliner-dnd-active * {
    single child (the contentEditable) fills it. */
 .block-title-cell {
   flex: 1;
-  /* The text keeps at least two thirds of the row (capped, for wide
+  /* Where the tags keep the row's right edge (a code block, a typed value;
+     every other row's follow its text, `.has-inline-tags` below): the text
+     keeps at least two thirds of the row (capped, for wide
      windows): a long link pill beside several tags used to squeeze it to a
      word or two per line, since the tags keep their one-line width. With
      this floor the tags wrap onto a second line first. Half the row
@@ -397,6 +399,49 @@ body.outliner-dnd-active * {
 }
 .block-title-cell > .block-editor-input {
   flex: 1;
+}
+
+/* A row's tags follow its text's last word and wrap with it, each on its
+   own (your answers of 2026-10-29 and 2026-11-13; the phone draws them so,
+   `RowText.tagChips`). The cell is one run of lines: the text an inline run
+   in it, its chips after it, so the browser places them in the frame the
+   text changes, and a click into or out of the row moves nothing. The cell
+   carries the editor's vertical metrics, so its lines stand where a row's
+   lines stand, and the text's floor of two thirds of the row goes. A pill
+   row's widget stands inline where the editor would, its chips after it. */
+.block-title-cell.has-inline-tags {
+  display: block;
+  min-width: 0;
+  padding: var(--row-text-pad) 0;
+  line-height: var(--type-body-leading);
+  white-space: normal;
+}
+.block-title-cell.has-inline-tags > .block-editor-input,
+.block-title-cell.has-inline-tags > .pill-row-slot,
+.block-title-cell.has-inline-tags > .pill-row-slot > .pill-widget,
+.block-title-cell.has-inline-tags > .pill-widget {
+  display: inline;
+  padding: 0;
+  min-height: 0;
+}
+
+/* The chips' run. The spaces between them are where a line may break, each
+   4px wide and gone at a line's edge, so a tag that wraps starts at the
+   text's edge. */
+.block-tags-inline {
+  font-size: 0;
+  word-spacing: var(--space-2);
+}
+
+/* Each chip centred on its line: its margin box as tall as the line, from
+   the line's top, so a chip never makes a line taller. 19px is the chip's
+   height (D1, primitives.css). The line's centre stands within half a pixel
+   of a run of digits' in each face and size (SF, New York, Plex Mono; 15
+   and 17px), measured in the packaged app (e2e/row-layout.spec.ts). */
+.block-tags-inline > .block-tag {
+  vertical-align: top;
+  margin-block: calc((var(--type-body-size) * var(--type-body-leading) - 19px) / 2);
+  word-spacing: normal;
 }
 
 /* An untitled search node's name, drawn where its title would be. The
@@ -1159,10 +1204,10 @@ body.outliner-dnd-active * {
   /* Top padding lines each 20px pill's centre up with the first text line,
      from the same derived value the reference badge uses. */
   padding: calc(var(--row-first-line-center) - 10px) 0 0 4px;
-  /* Takes up space in the flex row after the editor, and wraps below it when
-     the text needs the room (see `.block-title-cell`'s floor). Pushed right
-     either way, so wrapped tags stay in the column tags sit in on every
-     other row, and never start under the bullet. */
+  /* A code block's and a typed value's tags (every other row's follow its
+     text, D115). Takes up space in the flex row after the editor, and wraps
+     below it when the text needs the room (see `.block-title-cell`'s
+     floor). Pushed right either way, and never under the bullet. */
   margin-left: auto;
 }
 

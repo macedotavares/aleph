@@ -506,13 +506,20 @@ test("a sorted list shows its field on each row; Show adds one and takes the sor
     await expect(detailsOf(page, 'Sopa')).toHaveText('30')
     await expect(detailsOf(page, 'Bolo')).toHaveText('45')
     await expect(detailsOf(page, 'Arroz')).toHaveText('90')
-    // A tagged row's sit after its tags, on their line.
+    // A tagged row's keep the row's right edge, on its first line, its tags
+    // following its text (your answer of 2026-10-29).
     const arroz = await page.evaluate(() => {
       const d = [...document.querySelectorAll('.row-details')].find((e) => e.textContent === '90')!
-      const tag = d.closest('.block-tags')?.querySelector('.block-tag')?.getBoundingClientRect()
-      return tag === undefined ? null : Math.abs(d.getBoundingClientRect().top + 10 - (tag.top + tag.height / 2)) < 2
+      const row = d.closest('.outline-item-row')!
+      const tag = row.querySelector('.block-tags-inline > .block-tag')?.getBoundingClientRect()
+      const box = d.getBoundingClientRect()
+      return tag === undefined ? null : {
+        line: Math.abs(box.top + 10 - (tag.top + tag.height / 2)) < 2,
+        edge: Math.abs(row.getBoundingClientRect().right - parseFloat(getComputedStyle(row).paddingRight) - box.right) < 1,
+        after: box.left > tag.right,
+      }
     })
-    expect(arroz).toBe(true)
+    expect(arroz).toEqual({ line: true, edge: true, after: true })
     expect(drawerOf(ws, RECIPES)).not.toContain(':SHOW:')
 
     await text(page, 'Recipes').click({ button: 'right' })

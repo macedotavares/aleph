@@ -1,61 +1,238 @@
-// A row's text keeps room beside its tags.
+// A row's tags follow its text's last word, inline, and wrap with it, each on
+// its own (TASKS.md, Outliner: your Inbox of 2026-10-29, "Number of tags and
+// their widths make the row layout unpredictable and the outlines
+// unbalanced. move the tags to the end of the row text, inline", and your
+// answers of 2026-10-29 and 2026-11-13). While you type they follow the last
+// word at every key, in the frame the text changes, and a click into or out
+// of a row moves nothing. A click on the blank after them puts the caret at
+// the text's end; the caret never stands after a tag; ↓ from the text's last
+// line goes to the next row though tags wrapped below it; a drag across the
+// text selects no tag. The task count, the reference count and a sorted
+// list's values keep the row's right edge.
 //
-// Filed 2026-09-26: a row holding a long link pill and several tags squeezed
-// its text into a narrow column, a word or two per line, since the tags keep
-// their one-line width. The text now keeps at least half the row, and tags
-// that don't fit beside it wrap below, still right-aligned.
+// It replaces the layout of 2026-09-26 to 2026-10-24: the tags pushed right
+// in a column of their own, the text keeping two thirds of the row.
 
 import { expect, test } from '@playwright/test'
+import type { Locator, Page } from 'playwright'
+import { textInk } from './ink.js'
 import { gotoSection, launchWith } from './workspace.js'
 
 const STAMP = '[2026-09-25 Thu 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
-const TARGET = 'aa000000-0000-4000-a000-0000000000f1'
 const ORG = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
-${drawer('00000000-0000-0000-0000-000000000008')}*** Meeting with [[id:${TARGET}][The Very Long Name Of A Project That Goes On And On]] about the plan  :meeting:project:important:review:
-${drawer('aa000000-0000-4000-a000-0000000000f2')}*** A plain row  :meeting:
-${drawer('aa000000-0000-4000-a000-0000000000f3')}*** TODO A short task  :meeting:project:important:review:discussion:
-${drawer('aa000000-0000-4000-a000-0000000000f4')}*** The Very Long Name Of A Project That Goes On And On
-${drawer(TARGET)}`
+${drawer('00000000-0000-0000-0000-000000000008')}*** Weekly leads 2026  :meeting:
+${drawer('aa000000-0000-4000-a000-0000000000f1')}*** A much longer row whose words run past the end of the first line and onto a second one, as notes often do  :meeting:project:
+${drawer('aa000000-0000-4000-a000-0000000000f2')}*** Many tags  :meeting:project:important:review:discussion:planning:research:writing:travel:reading:
+${drawer('aa000000-0000-4000-a000-0000000000f3')}***   :idea:
+${drawer('aa000000-0000-4000-a000-0000000000f4')}*** TODO A short task  :meeting:project:
+${drawer('aa000000-0000-4000-a000-0000000000f5')}*** A plain row
+${drawer('aa000000-0000-4000-a000-0000000000f6')}`
 
-test('a long pill beside several tags keeps half the row, and the tags wrap right-aligned', async () => {
-  const ws = await launchWith(ORG)
-  const { page } = ws
-  try {
-    await gotoSection(page, 'Home')
-    // Tagged rows are filed in the Library too, so here they rest as pills.
-    const rowOf = (text: string) => page.locator('.outline-item-row', { hasText: text }).first()
-    const long = rowOf('Meeting with')
-    await expect(long).toBeVisible()
-    const rowBox = (await long.boundingBox())!
-    const cellBox = (await long.locator('.block-title-cell').boundingBox())!
-    expect(cellBox.width).toBeGreaterThanOrEqual(rowBox.width / 2 - 1)
-    // Wrapped tags end where a one-line row's tags end.
-    const wrapped = (await long.locator('.block-tags').boundingBox())!
-    const plain = (await rowOf('A plain row').locator('.block-tags').boundingBox())!
-    expect(Math.abs(wrapped.x + wrapped.width - (plain.x + plain.width))).toBeLessThanOrEqual(1)
-  } finally {
-    await ws.close()
+const rowOf = (page: Page, text: string) => page.locator('.outline-item-row', { hasText: text }).first()
+const editorOf = (row: Locator) => row.locator('.block-editor-input')
+const chips = (row: Locator) => row.locator('.block-title-cell .block-tags-inline > .block-tag')
+
+/** The text's lines, as the range over its characters draws them: each line's left, right, top and bottom. */
+const textLines = (row: Locator) => editorOf(row).evaluate((el) => {
+  const r = document.createRange()
+  r.selectNodeContents(el)
+  const lines: Array<{ left: number; right: number; top: number; bottom: number }> = []
+  for (const b of r.getClientRects()) {
+    if (b.width === 0) continue
+    const line = lines.find((l) => Math.abs(l.top - b.top) < 4)
+    if (line) { line.left = Math.min(line.left, b.left); line.right = Math.max(line.right, b.right) }
+    else lines.push({ left: b.left, right: b.right, top: b.top, bottom: b.bottom })
   }
+  return lines.sort((a, b) => a.top - b.top)
 })
 
-// Filed 2026-10-24: a short task row put its tags on an empty line of their
-// own, where a long row kept them beside its text. The floor that keeps a
-// long text two thirds of the row reserved that much for any text.
-test("a short row's tags sit beside its text when they fit, a task's too", async () => {
-  const ws = await launchWith(ORG)
-  const { page } = ws
-  try {
-    await gotoSection(page, 'Home')
-    const row = page.locator('.outline-item-row', { hasText: 'A short task' }).first()
-    await expect(row.locator('.block-tags .block-tag')).toHaveCount(5)
-    const text = (await row.locator('.block-editor-input').boundingBox())!
-    const tags = (await row.locator('.block-tags').boundingBox())!
-    // On the text's line, to its right.
-    expect(tags.y).toBeLessThan(text.y + text.height)
-    expect(tags.x).toBeGreaterThanOrEqual(text.x)
-  } finally {
-    await ws.close()
-  }
+const caretAtEnd = (page: Page) => page.evaluate(() => {
+  const el = document.activeElement as HTMLElement | null
+  const sel = getSelection()
+  if (el === null || !el.classList.contains('block-editor-input') || sel === null || sel.focusNode === null) return null
+  const r = document.createRange()
+  r.selectNodeContents(el)
+  r.setStart(sel.focusNode, sel.focusOffset)
+  return { text: el.textContent, atEnd: r.toString() === '' }
+})
+
+test.describe('a row’s tags follow its text', () => {
+  test('after the last word, wrapping with it, each on its own, a wrapped tag at the text’s edge, and no line taller', async () => {
+    const ws = await launchWith(ORG)
+    const { page } = ws
+    try {
+      await gotoSection(page, 'Home')
+      // The long row: its tags on its text's last line, right after the last word.
+      const long = rowOf(page, 'A much longer row')
+      await expect(chips(long)).toHaveCount(2)
+      const lines = await textLines(long)
+      expect(lines.length).toBe(2)
+      const last = lines[1]!
+      const first = (await chips(long).first().boundingBox())!
+      const mid = first.y + first.height / 2
+      expect(mid).toBeGreaterThan(last.top)
+      expect(mid).toBeLessThan(last.bottom)
+      expect(first.x - last.right).toBeGreaterThan(2)
+      expect(first.x - last.right).toBeLessThan(7)
+
+      // Many tags: they wrap one by one, a wrapped one starting at the text's left edge.
+      const many = rowOf(page, 'Many tags')
+      const text = (await textLines(many))[0]!
+      const boxes = await chips(many).evaluateAll((els) => els.map((e) => { const b = e.getBoundingClientRect(); return { x: b.x, y: b.y } }))
+      const rows = [...new Set(boxes.map((b) => Math.round(b.y)))]
+      expect(rows.length).toBeGreaterThan(1)
+      const wrapped = boxes.find((b) => Math.round(b.y) === rows[1])!
+      expect(Math.abs(wrapped.x - text.left)).toBeLessThanOrEqual(1)
+
+      // A row with its tags on one line stands as tall as a plain row.
+      const plain = (await rowOf(page, 'A plain row').boundingBox())!.height
+      expect(Math.abs((await rowOf(page, 'Weekly leads').boundingBox())!.height - plain)).toBeLessThanOrEqual(0.5)
+      // A task's tags beside its text.
+      const task = rowOf(page, 'A short task')
+      const taskText = (await textLines(task))[0]!
+      const taskChip = (await chips(task).first().boundingBox())!
+      expect(taskChip.y + taskChip.height / 2).toBeLessThan(taskText.bottom)
+      expect(taskChip.x).toBeGreaterThan(taskText.right)
+    } finally {
+      await ws.close()
+    }
+  })
+
+  // The alignment rule (your note of 2026-10-28): a mark beside text is
+  // measured by its ink against a run with no ascender or descender. The
+  // chip's wash fills its box.
+  test('a chip stands centred on its text’s line, in both themes', async () => {
+    const ws = await launchWith(ORG)
+    const { page } = ws
+    const before = await page.evaluate(() => document.documentElement.getAttribute('data-theme'))
+    try {
+      await gotoSection(page, 'Home')
+      const row = rowOf(page, 'Weekly leads')
+      for (const theme of ['light', 'dark']) {
+        await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme)
+        const digits = await textInk(page, editorOf(row), '2026')
+        const chip = (await chips(row).first().boundingBox())!
+        const off = chip.y + chip.height / 2 - (digits.top + digits.bottom) / 2
+        expect(Math.abs(off), `${theme}: ${off}`).toBeLessThanOrEqual(0.75)
+      }
+    } finally {
+      await page.evaluate((t) => {
+        if (t === null) document.documentElement.removeAttribute('data-theme')
+        else document.documentElement.setAttribute('data-theme', t)
+      }, before)
+      await ws.close()
+    }
+  })
+
+  test('typing moves them with the last word in the frame it lands, and a click into the row and out moves nothing', async () => {
+    const ws = await launchWith(ORG)
+    const { page } = ws
+    try {
+      await gotoSection(page, 'Home')
+      const row = rowOf(page, 'Weekly leads')
+      const chip = chips(row).first()
+      const resting = (await chip.boundingBox())!
+      // Into the row, at its end.
+      const lines = await textLines(row)
+      await page.mouse.click(lines[0]!.right - 2, lines[0]!.top + 8)
+      await expect.poll(async () => (await caretAtEnd(page))?.text).toBe('Weekly leads 2026')
+      await page.keyboard.press('End')
+      expect(await chip.boundingBox()).toEqual(resting)
+
+      // Each frame while typing: the chip just after the last word, on its line.
+      const frames = page.evaluate(() => new Promise<Array<{ gap: number; text: string }>>((resolve) => {
+        const out: Array<{ gap: number; text: string }> = []
+        const el = document.activeElement as HTMLElement
+        const tag = el.closest('.block-title-cell')!.querySelector('.block-tag')!
+        const start = performance.now()
+        const tick = () => {
+          const r = document.createRange()
+          r.selectNodeContents(el)
+          const rects = [...r.getClientRects()].filter((b) => b.width > 0)
+          const end = rects[rects.length - 1]!
+          const t = tag.getBoundingClientRect()
+          const sameLine = t.top + t.height / 2 > end.top && t.top + t.height / 2 < end.bottom
+          out.push({ gap: sameLine ? t.left - end.right : t.left - rects[0]!.left, text: el.textContent ?? '' })
+          if (performance.now() - start < 1500) requestAnimationFrame(tick)
+          else resolve(out)
+        }
+        requestAnimationFrame(tick)
+      }))
+      await page.keyboard.type(' and the long agenda that runs on past the edge', { delay: 20 })
+      const seen = await frames
+      expect(seen.length).toBeGreaterThan(10)
+      // On the last word's line, 4px after it; or wrapped, at the text's edge.
+      for (const f of seen) expect(f.gap === 0 || (f.gap > 2 && f.gap < 7) || Math.abs(f.gap) <= 1, JSON.stringify(f)).toBe(true)
+      expect(seen[seen.length - 1]!.text).toContain('past the edge')
+
+      // Out of the row: nothing moves.
+      const typed = (await chip.boundingBox())!
+      await page.keyboard.press('Escape')
+      await expect(editorOf(row)).not.toBeFocused()
+      expect(await chip.boundingBox()).toEqual(typed)
+    } finally {
+      await ws.close()
+    }
+  })
+
+  test('a click on the blank after the tags puts the caret at the text’s end, and ↓ from the last line goes to the next row', async () => {
+    const ws = await launchWith(ORG)
+    const { page } = ws
+    try {
+      await gotoSection(page, 'Home')
+      const row = rowOf(page, 'Weekly leads')
+      const chip = (await chips(row).first().boundingBox())!
+      const cell = (await row.locator('.block-title-cell').boundingBox())!
+      await page.mouse.click(cell.x + cell.width - 6, chip.y + chip.height / 2)
+      await expect.poll(() => caretAtEnd(page)).toEqual({ text: 'Weekly leads 2026', atEnd: true })
+
+      // Many tags: its tags wrapped below its text; ↓ from the text leaves the row.
+      const many = rowOf(page, 'Many tags')
+      await editorOf(many).click()
+      await page.keyboard.press('ArrowDown')
+      await expect(page.locator('.block-editor-input:focus')).toHaveText('')
+      // The empty row: typed into, its text before its tag.
+      await page.keyboard.type('Novo')
+      const empty = page.locator('.outline-item-row', { has: page.locator('.block-editor-input:focus') })
+      const words = (await textLines(empty))[0]!
+      const tag = (await chips(empty).first().boundingBox())!
+      expect(tag.x).toBeGreaterThan(words.right)
+    } finally {
+      await ws.close()
+    }
+  })
+
+  test('an empty tagged row takes the caret on a click beside its tag, and a drag across a row’s text selects no tag', async () => {
+    const ws = await launchWith(ORG)
+    const { page } = ws
+    try {
+      await gotoSection(page, 'Home')
+      const empty = page.locator('.outline-item-row', { has: page.locator('.block-tag', { hasText: 'idea' }) }).first()
+      const cell = (await empty.locator('.block-title-cell').boundingBox())!
+      await page.mouse.click(cell.x + cell.width - 6, cell.y + cell.height / 2)
+      await expect(editorOf(empty)).toBeFocused()
+      await page.keyboard.type('Ola')
+      await expect(editorOf(empty)).toHaveText('Ola')
+      await page.keyboard.press('Escape')
+
+      const row = rowOf(page, 'Weekly leads')
+      const lines = await textLines(row)
+      const chip = (await chips(row).first().boundingBox())!
+      await page.mouse.move(lines[0]!.left + 2, lines[0]!.top + 8)
+      await page.mouse.down()
+      await page.mouse.move(chip.x + chip.width + 20, chip.y + chip.height / 2, { steps: 8 })
+      await page.mouse.up()
+      const sel = await page.evaluate(() => {
+        const s = getSelection()!
+        const tags = [...document.querySelectorAll('.block-tag')]
+        return { text: s.toString(), tagged: tags.some((t) => s.containsNode(t, true)) }
+      })
+      expect(sel.tagged).toBe(false)
+      expect(sel.text).not.toContain('meeting')
+    } finally {
+      await ws.close()
+    }
+  })
 })

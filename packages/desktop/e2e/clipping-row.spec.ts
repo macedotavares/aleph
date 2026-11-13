@@ -49,11 +49,13 @@ test('a clipping’s arrow follows its passage’s last word, and its guide star
     await gotoSection(page, 'Home')
     const clip = page.locator('.outline-item', { has: page.locator(':scope > .outline-item-row.is-quote-block') }).first()
     const row = clip.locator(':scope > .outline-item-row')
-    // The arrow is the pill's, after its last line; the tags stand alone at the right.
+    // The arrow is the pill's, after its last line; the tag follows it on
+    // that line (TASKS.md, Outliner: tags inline, your answers of 2026-10-29
+    // and 2026-11-13).
     const arrow = row.locator('.pill-widget .pill-widget-after > .quote-page-mark')
     await expect(arrow).toHaveCount(1)
-    await expect(row.locator('.block-tags > .quote-page-mark')).toHaveCount(0)
-    await expect(row.locator('.block-tags .block-tag')).toHaveCount(1)
+    const tag = row.locator('.block-tags-inline > .block-tag')
+    await expect(tag).toHaveCount(1)
     const end = await pillEnd(row.locator('.clone-pill'))
     expect(end.lines).toBe(2)
     const a = (await arrow.boundingBox())!
@@ -61,6 +63,10 @@ test('a clipping’s arrow follows its passage’s last word, and its guide star
     expect(a.x).toBeLessThan(end.right + 12)
     expect(a.y + a.height / 2).toBeGreaterThan(end.top)
     expect(a.y + a.height / 2).toBeLessThan(end.bottom)
+    const t = (await tag.boundingBox())!
+    expect(t.x).toBeGreaterThan(a.x + a.width)
+    expect(t.y + t.height / 2).toBeGreaterThan(end.top)
+    expect(t.y + t.height / 2).toBeLessThan(end.bottom)
     // Opened, the guide runs from under the bullet, beside the passage.
     await clip.locator('.outline-item-bullet').first().click()
     await expect(page.locator('.block-editor-input', { hasText: /^under the clip$/ })).toBeVisible()
@@ -88,9 +94,11 @@ test('a press beside a wrapped clipping’s last line puts the caret after it; a
     const widget = row.locator('.pill-widget')
     const end = await pillEnd(row.locator('.clone-pill'))
     expect(end.lines).toBe(2)
-    // Right of the last line, past the arrow: the caret after the pill.
-    // The pill's box is as wide as its first line, so this press selected it.
-    await page.mouse.click(end.right + 60, (end.top + end.bottom) / 2)
+    // Right of the last line, past the arrow and the tag: the caret after
+    // the pill. The pill's box is as wide as its first line, so this press
+    // selected it.
+    const tag = (await row.locator('.block-tags-inline > .block-tag').boundingBox())!
+    await page.mouse.click(tag.x + tag.width + 30, (end.top + end.bottom) / 2)
     await expect(widget).toBeFocused()
     await expect(widget).toHaveAttribute('data-slot', 'caretRight')
     // On the text of its first line: the pill.
