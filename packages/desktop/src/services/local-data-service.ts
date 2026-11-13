@@ -1,4 +1,4 @@
-import type { ChildPlace, ChildrenWindowRead, ClearedTemplateMark, ConvertedToClone, EntriesWindowRead, RemovedEmptyRow, RemovedRow, ListWindow, Clipping, OutlineEdit, OutlineEditAnswer, InverseRelation, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, RestoredBlock, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload } from '@aleph/shared'
+import type { ChildPlace, ChildrenWindowRead, ClearedTemplateMark, ConvertedToClone, EntriesWindowRead, RemovedEmptyRow, RemovedRow, ListWindow, Clipping, OutlineEdit, OutlineEditAnswer, InverseRelation, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, RestoredBlock, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload, DayRows } from '@aleph/shared'
 import type {
   CaptureDraft,
   HiddenBlockField,
@@ -382,7 +382,8 @@ export interface LocalDataService {
   getOrCreateToday(): Promise<CalendarPath>
   peekToday(): Promise<CalendarPath | null>
   getOrCreateDate(year: number, month: number, day: number): Promise<CalendarPath>
-  getDayChildCounts(year: number, month: number): Promise<Array<[number, number]>>
+  /** How full a month's days are, and the calendar's busiest day (v27). */
+  getDayRows(year: number, month: number): Promise<DayRows>
   isCalendarBlock(blockId: string): Promise<boolean>
   getBlockAncestors(blockId: string): Promise<string[]>
   getBlockBreadcrumbs(blockId: string): Promise<ipc.BlockBreadcrumbs>
@@ -664,7 +665,7 @@ class ElectronLocalDataService implements LocalDataService {
   getOrCreateToday() { return ipc.getOrCreateToday() }
   peekToday() { return ipc.peekToday() }
   getOrCreateDate(year: number, month: number, day: number) { return ipc.getOrCreateDate(year, month, day) }
-  getDayChildCounts(year: number, month: number) { return ipc.getDayChildCounts(year, month) }
+  getDayRows(year: number, month: number) { return ipc.getDayRows(year, month) }
   isCalendarBlock(blockId: string) { return ipc.isCalendarBlock(blockId) }
   getBlockAncestors(blockId: string) { return ipc.getBlockAncestors(blockId) }
   getBlockBreadcrumbs(blockId: string) { return ipc.getBlockBreadcrumbs(blockId) }

@@ -53,6 +53,23 @@ function isSameDay(a: Date, b: Date): boolean {
   )
 }
 
+/** The widest a day's bar draws, under a 28px cell. */
+const BAR_MAX = 20
+/** The least a day with a row draws, so one row still shows. */
+const BAR_MIN = 2
+
+/**
+ * How wide a day's bar is (your answers of 2026-11-13): on a log curve to
+ * the calendar's busiest day, so a day of two rows keeps a visible bar
+ * (about 7px of 20 against a busiest day of 35) and the busiest days still
+ * differ; none for a day with no rows.
+ */
+export function dayBarWidth(rows: number, busiest: number): number {
+  if (rows <= 0) return 0
+  const top = Math.max(busiest, rows)
+  return BAR_MIN + (BAR_MAX - BAR_MIN) * (Math.log1p(rows) / Math.log1p(top))
+}
+
 export function CalendarDatePicker({
   anchorRect,
   selected,
@@ -111,45 +128,25 @@ export function CalendarDatePicker({
     setViewMonth(next.getMonth())
   }
 
-  // Direct-child counts per day, fetched lazily for whichever month is on
-  // screen. The map is keyed by day-of-month (1..31). Re-runs when the
-  // user steps months. Days that don't yet exist as blocks (lazy creation)
-  // simply don't appear in the map → no dot rendered.
-  const [dayCounts, setDayCounts] = useState<Map<number, number>>(new Map())
+  // How full each day of the month on screen is: the rows under it, every
+  // level down, and the busiest day of the whole calendar, read for the
+  // month in view (the index keeps them, v27). A day with no rows, or none
+  // made yet, draws no bar.
+  const [dayRows, setDayRows] = useState<{ days: Map<number, number>; busiest: number }>({ days: new Map(), busiest: 0 })
   useEffect(() => {
     let cancelled = false
     localDataService
-      .getDayChildCounts(viewYear, viewMonth + 1)
-      .then((rows) => {
-        if (cancelled) return
-        const m = new Map<number, number>()
-        for (const [day, count] of rows) m.set(day, count)
-        setDayCounts(m)
+      .getDayRows(viewYear, viewMonth + 1)
+      .then(({ days, busiest }) => {
+        if (!cancelled) setDayRows({ days: new Map(days), busiest })
       })
       .catch(() => {
-        if (!cancelled) setDayCounts(new Map())
+        if (!cancelled) setDayRows({ days: new Map(), busiest: 0 })
       })
     return () => {
       cancelled = true
     }
   }, [viewYear, viewMonth])
-
-  // Map a child-count to a 0..1 dot opacity. We use a fixed reference
-  // ceiling rather than the visible month's max — otherwise a sparse
-  // month where the busiest day only has 2 children would render that
-  // 2-child day at full saturation. A log curve over a 30-child cap
-  // gives a smooth ramp where typical "a few children" days read as a
-  // gentle grey, and very busy days approach (but don't quite reach)
-  // black, leaving headroom for visual contrast against the highlighted
-  // "today" / "selected" cells.
-  const DENSITY_FLOOR = 0.18
-  const DENSITY_CEILING = 0.85
-  const DENSITY_CAP = 30
-  const densityFor = (count: number) => {
-    if (count <= 0) return 0
-    const t = Math.min(1, Math.log1p(count) / Math.log1p(DENSITY_CAP))
-    return DENSITY_FLOOR + (DENSITY_CEILING - DENSITY_FLOOR) * t
-  }
 
   // Build a 6×7 grid: leading blanks + days of month + trailing blanks.
   const firstWeekday = startOfMonth(viewYear, viewMonth).getDay()
@@ -211,8 +208,8 @@ export function CalendarDatePicker({
             inRange ? 'is-in-range' : '',
             open ? '' : 'is-absent',
           ].filter(Boolean).join(' ')
-          const count = dayCounts.get(cell.day) ?? 0
-          const density = densityFor(count)
+          const count = dayRows.days.get(cell.day) ?? 0
+          const bar = dayBarWidth(count, dayRows.busiest)
           return (
             <button
               key={i}
@@ -222,13 +219,12 @@ export function CalendarDatePicker({
               onClick={() => onPick(viewYear, viewMonth + 1, cell.day)}
             >
               <span className="calendar-date-picker-cell-num">{cell.day}</span>
-              {density > 0 && (
-                <span
-                  className="calendar-date-picker-cell-dot"
-                  style={{ opacity: density }}
-                  aria-label={`${count} ${count === 1 ? 'item' : 'items'}`}
-                />
-              )}
+              {/* Every day holds the bar's room, so the numbers line up. */}
+              <span
+                className="calendar-date-picker-cell-bar"
+                style={{ width: `${bar}px` }}
+                aria-label={count > 0 ? `${count} ${count === 1 ? 'row' : 'rows'}` : undefined}
+              />
             </button>
           )
         })}

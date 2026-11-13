@@ -12,6 +12,7 @@
 import { TRAIL_CONFIG, type ActivityReport, type BlockKind, type BlockView, type CaptureDraft, type ClearedTemplateMark, type GraphPlaces, type HiddenBlockField, type KeepTrailRequest, type RelabelReceipt, type ReplaceTrailPathRequest, type RestoreReceipt, type SearchQuery } from '@aleph/shared'
 import type { Ctx } from '../services/context.js'
 import * as blocks from '../services/blocks.js'
+import * as dayRows from '../services/day-rows.js'
 import * as devices from '../services/devices.js'
 import * as placements from '../services/placements.js'
 import * as listWindow from '../services/list-window.js'
@@ -201,7 +202,7 @@ export const HANDLERS: Record<string, Handler> = {
   peek_today: c => blocks.peekToday(c),
   get_or_create_date: (c, x) =>
     blocks.getOrCreateDate(c, a(x, 'year'), a(x, 'month'), a(x, 'day')),
-  get_day_child_counts: (c, x) => blocks.getDayChildCounts(c, a(x, 'year'), a(x, 'month')),
+  get_day_rows: (c, x) => dayRows.getDayRows(c, a(x, 'year'), a(x, 'month')),
   is_calendar_block: (c, x) => calendarBlocks.isCalendarBlock(c.db, a(x, 'blockId')),
 
   // --- placements -----------------------------------------------------------

@@ -1166,6 +1166,15 @@ times, and its memory at a million blocks.
   row, its breath (E15). On a folder (EA12a) each poll lists the folder's
   three places and reads the index's record of each file: 124 rows every
   5 s at 50k, 3 ms a minute.
+- **How full each day is** (the calendar picker's bars, v27, 2026-11-13):
+  each day's rows, every level down, kept in `day_rows`. A write's
+  placements and trash entries log their parents by trigger (an indexed
+  insert each); the first read after them walks up from each to its days
+  and counts those again: 0.12 ms after a row made, 0.04 ms to read a
+  month and the busiest day, at 100,000 rows in 1,000 days. A load leaves
+  every day to count at the first read, 72 ms there (about 0.7 s at a
+  million rows, once, the first picker opened after a load or the
+  migration); past 400 logged parents a read counts the calendar whole.
 
 ## To check
 

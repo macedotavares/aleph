@@ -1,6 +1,6 @@
 import { historyScope } from './history-scope.js'
 import { DEFAULT_WORKSPACE_SETTINGS, type WorkspaceSettings } from '@aleph/shared'
-import type { ChangeSet, ChildPlace, ChildrenWindowRead, ConvertedToClone, EntriesWindowRead, ListWindow, ClearedTemplateMark, RemovedEmptyRow, RemovedRow, OutlineEdit, OutlineEditAnswer, Clipping, InverseRelation, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, RestoredBlock, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload } from '@aleph/shared'
+import type { ChangeSet, ChildPlace, ChildrenWindowRead, ConvertedToClone, EntriesWindowRead, ListWindow, ClearedTemplateMark, RemovedEmptyRow, RemovedRow, OutlineEdit, OutlineEditAnswer, Clipping, InverseRelation, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, RestoredBlock, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload, DayRows } from '@aleph/shared'
 import type {
   BlockView,
   CaptureKeyStatus,
@@ -1461,8 +1461,8 @@ export async function isCalendarBlock(blockId: string): Promise<boolean> {
 // Returned as `[day, count]` pairs; days without children (or that don't
 // yet exist) are absent. Used by the date picker to render a content-
 // density dot under each day.
-export async function getDayChildCounts(year: number, month: number): Promise<Array<[number, number]>> {
-  return invoke<Array<[number, number]>>('get_day_child_counts', { year, month })
+export async function getDayRows(year: number, month: number): Promise<DayRows> {
+  return invoke<DayRows>('get_day_rows', { year, month })
 }
 
 export async function getBlockAncestors(blockId: string): Promise<string[]> {

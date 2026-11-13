@@ -240,3 +240,13 @@ export interface WorkspaceDevices {
   thisComputer: string
   devices: WorkspaceDevice[]
 }
+
+/**
+ * How full a month's days are, for the calendar picker (TASKS.md, Calendar
+ * & dates, 2026-11-13): the rows under each day that has any, every level
+ * down, by its day of the month, and the busiest day of the whole calendar.
+ */
+export interface DayRows {
+  days: Array<[day: number, rows: number]>
+  busiest: number
+}

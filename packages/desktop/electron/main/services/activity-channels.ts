@@ -243,7 +243,7 @@ export const CHANNELS: Record<string, ChannelUse> = {
   get_or_create_today: UPKEEP,
   peek_today: READ,
   get_or_create_date: UPKEEP,
-  get_day_child_counts: READ,
+  get_day_rows: READ,
   is_calendar_block: READ,
 
   // --- placements -----------------------------------------------------------

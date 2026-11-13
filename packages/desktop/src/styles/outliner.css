@@ -4516,16 +4516,21 @@ span.file-chip-thumb {
   line-height: var(--leading-none);
 }
 
-.calendar-date-picker-cell-dot {
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
+/* How full the day is (your answers of 2026-11-13): a bar under its number,
+   2px tall with round ends, as wide as the day's rows on a curve to the
+   calendar's busiest day (`dayBarWidth`), in the number's ink half seen; on
+   the selected day, the page's ground. Every day holds its room, so the
+   numbers line up whatever the bars. */
+.calendar-date-picker-cell-bar {
+  height: 2px;
+  border-radius: 1px;
   background: currentColor;
-  /* opacity is set inline based on child-count density */
+  opacity: 0.5;
 }
 
-.calendar-date-picker-cell.is-selected .calendar-date-picker-cell-dot {
+.calendar-date-picker-cell.is-selected .calendar-date-picker-cell-bar {
   background: var(--color-bg);
+  opacity: 0.85;
 }
 
 .calendar-date-picker-cell:hover {

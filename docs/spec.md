@@ -1568,8 +1568,11 @@ tags, values, or a link to it.
   crumb or a tab reads "2026", "September", "Friday, 25 September": Aleph's
   labels, from the heading's date.
 - **Moving about**: "Previous day", "Today" and "Next day" on a day, and a
-  month picker ("Pick a date") with each day's count of items. The sidebar's
-  "Go to Today" shows when you are elsewhere.
+  month picker ("Pick a date") with a bar under each day's number, as wide
+  as the rows under the day, every level down, on a log curve to the
+  calendar's busiest day, 2px tall, none for a day with no rows (since
+  2026-11-13; the index keeps each day's count, migration v27). The
+  sidebar's "Go to Today" shows when you are elsewhere.
 - **Only days hold rows.** Typing under the Calendar, a year or a month is
   refused ("Cannot create blocks directly under Calendar. Use the calendar
   to navigate to a day.").

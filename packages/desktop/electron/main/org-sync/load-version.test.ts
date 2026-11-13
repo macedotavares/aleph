@@ -41,6 +41,13 @@ function wallClock(ms: number): string {
 }
 
 /**
+ * Tables no load builds: the calendar days' counts (v27), which the first
+ * read after a load counts whole, as it does after the migration in an
+ * index kept from before, so a load that leaves them asks no rebuild.
+ */
+const COUNTED_AT_READ = new Set(['day_rows', 'day_rows_pending'])
+
+/**
  * Every table's rows, each as JSON: the ids a load mints (a placement's, a
  * value's, a block's for a heading with none) as one word, the load's clock
  * as another, a time the row's id holds as a third (EA12c), and every other
@@ -53,7 +60,7 @@ function tables(db: Database, known: ReadonlySet<string>, from: number, to: numb
   )
   const shadow = (name: string) => [...virtual].some(v => name.startsWith(`${v}_`))
   const names = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").pluck().all() as string[])
-    .filter(n => !virtual.has(n) && !shadow(n))
+    .filter(n => !virtual.has(n) && !shadow(n) && !COUNTED_AT_READ.has(n))
   const out: Record<string, string[]> = {}
   for (const name of names) {
     const rows = db.prepare(`SELECT * FROM "${name}"`).all() as Array<Record<string, unknown>>
