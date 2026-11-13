@@ -4248,9 +4248,13 @@ span.file-chip-thumb {
      maps it to `quick` (tokens.css). */
   animation-duration: var(--motion-slow);
   animation-timing-function: var(--ease-out);
-  /* The pictures draw above the whole window, the frosted band included:
-     cut at the band, so a scrolled view's rows don't show over it, crisp. */
-  clip-path: inset(var(--chrome-band) 0 0 0);
+  /* The pictures draw above the whole window, the frosted band and the
+     sidebar included: cut at the band, so a scrolled view's rows don't show
+     over it, crisp, and at the sidebar's edge (`--fade-left`, set by
+     `crossFade` as the fade starts), so the graph, a full-window layer of
+     the main column, doesn't flash over the sidebar on its way in or out
+     (your Inbox, 2026-11-13). */
+  clip-path: inset(var(--chrome-band) 0 0 var(--fade-left, 0px));
 }
 
 /* Keep the scrollbar out of the chrome. The scroll box now runs to the top of

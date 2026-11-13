@@ -9,6 +9,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { dayHeading, monthHeading } from '@aleph/shared'
+import { pixelsDiffer } from './ink.js'
 import { gotoSection, launchWith } from './workspace.js'
 
 const STAMP = '[2026-10-05 Mon 09:00]'
@@ -165,6 +166,64 @@ test.describe('views cross-fade', () => {
         expect(into[into.length - 1]!.fading).toBe(false)
         await page.waitForTimeout(200)
       }
+    } finally {
+      await ws.close()
+    }
+  })
+
+  // Your Inbox, 2026-11-13, with a recording: the graph flashed over the
+  // sidebar on its way in and on its way out. The fade's pictures draw above
+  // the whole window, and the graph is a full-window layer of the main
+  // column; they are cut at the sidebar's edge. Read mid-fade, the sidebar's
+  // strip is the same with the pictures as without them; uncut, the graph's
+  // nodes show there, which proves the graph reaches under the sidebar.
+  test('the graph never shows over the sidebar while a fade runs', async () => {
+    const many = Array.from({ length: 120 }, (_, i) => `**** Row ${i} [[id:${BRAVO}][Bravo one]]\n`).join('')
+    const ws = await launchWith(SOURCE.replace('*** Charlie\n', `*** Charlie\n${many}`))
+    try {
+      const { page } = ws
+      await gotoSection(page, 'Home')
+      await sidebar(page, 'Graph').click()
+      await expect(page.locator('.graph-view:not(.graph-view--loading)')).toBeVisible()
+      await page.waitForTimeout(1500)
+      // Panned left, so the graph runs under the sidebar, as a big one does.
+      await page.mouse.move(700, 600)
+      await page.mouse.down()
+      await page.mouse.move(250, 600, { steps: 10 })
+      await page.mouse.up()
+      await page.waitForTimeout(500)
+      const look = async (gesture: () => Promise<void>) => {
+        await gesture()
+        await page.waitForFunction(() => document.getAnimations().some((a) => (a.effect as KeyframeEffect | null)?.pseudoElement === '::view-transition-group(main-view)'), null, { polling: 'raf', timeout: 5_000 })
+        await page.evaluate(() => {
+          // Every animation, the sidebar item's hover and active fades
+          // with the fade's, so nothing moves between the three pictures.
+          for (const a of document.getAnimations()) {
+            a.pause()
+            if ((a.effect as KeyframeEffect | null)?.pseudoElement?.includes('view-transition') === true) a.currentTime = 100
+          }
+        })
+        const [edge, height] = await page.evaluate(() => [document.querySelector('aside.sidebar')!.getBoundingClientRect().right, innerHeight])
+        const clip = { x: 0, y: 60, width: Math.floor(edge) - 2, height: height - 60 }
+        const strip = (css: string) => page.evaluate((css) => {
+          let el = document.getElementById('fade-probe')
+          if (el === null) { el = document.createElement('style'); el.id = 'fade-probe'; document.head.appendChild(el) }
+          el.textContent = css
+        }, css).then(() => page.screenshot({ clip }))
+        const cut = await strip('')
+        const none = await strip('::view-transition-group(main-view) { visibility: hidden !important; }')
+        const whole = await strip('::view-transition-group(main-view) { clip-path: none !important; }')
+        await strip('')
+        await page.evaluate(() => { for (const a of document.getAnimations()) a.play() })
+        await page.waitForFunction(() => !document.documentElement.classList.contains('view-fading'), null, { timeout: 5_000 })
+        expect(await pixelsDiffer(page, cut, none)).toBeLessThanOrEqual(4)
+        expect(await pixelsDiffer(page, whole, none)).toBeGreaterThan(20)
+      }
+      // Out of the graph: the old view's picture holds it.
+      await look(() => sidebar(page, 'Home').click())
+      await page.waitForTimeout(300)
+      // Into it: the new view's.
+      await look(() => sidebar(page, 'Graph').click())
     } finally {
       await ws.close()
     }

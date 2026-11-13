@@ -348,6 +348,13 @@ export function NavigationProvider({
     }
     fading.current?.skipTransition()
     const root = document.documentElement
+    // The pictures draw above the whole window: cut at the sidebar's edge,
+    // so the graph, a full-window layer of the main column, never shows over
+    // the sidebar while a fade runs (your Inbox, 2026-11-13). Read here, as
+    // the sidebar stands: its width is set on the layout, and a drag writes
+    // it straight to the DOM.
+    const sidebar = document.querySelector('aside.sidebar')?.getBoundingClientRect()
+    root.style.setProperty('--fade-left', `${Math.max(0, sidebar?.right ?? 0)}px`)
     root.classList.add('view-fading')
     const transition = start.call(document, async () => {
       const ready = viewGate.arm()
