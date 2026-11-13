@@ -43,7 +43,11 @@ import { tokenMs } from '../lib/css-tokens.js'
 import { nodeAt, type NearPlaces } from '../lib/graph-hit.js'
 import { ColorChannels, cubicBezier, resolveGraphPaints, type GraphPaints } from '../lib/graph-paints.js'
 import {
+  NO_PAINT,
+  clearPalette,
   createScene,
+  paintId,
+  paintOf,
   screenMeasures,
   type GraphCamera,
   type GraphScene,
@@ -815,43 +819,64 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     }
     glCanvas.addEventListener('webglcontextlost', onContextLost)
     glCanvas.addEventListener('webglcontextrestored', onContextRestored)
+    // Each colour by its index in the scene's palette (`paintId`), each tag's
+    // tint resolved once: a node's and an edge's are indices, read by index.
     function applyTints() {
       const tagColors = tagColorsRef.current
-      const tintOf = new Array<string | null>(n).fill(null)
-      for (let i = 0; i < n; i++) {
-        const tag = tagName(shape, i)
-        const name = tag ? tagColors.get(tag) : undefined
+      clearPalette(scene)
+      const inkMuted = paintId(scene, paints.inkMuted)
+      const inkFaint = paintId(scene, paints.inkFaint)
+      const inkGhost = paintId(scene, paints.inkGhost)
+      const accent = paintId(scene, paints.accent)
+      const rule = paintId(scene, paints.ruleStrong)
+      // Each tint in use, once; each tag's, by the tag's index: two tags of
+      // one colour share it.
+      const tints: { tint: number; disc: number; stop: number }[] = []
+      const tintByName = new Map<string, number>()
+      const tintOfTag = shape.tags.map(tag => {
+        const name = tagColors.get(tag)
         const tint = name ? paints.tints.get(name) : undefined
-        if (tint) {
-          tintOf[i] = name!
-          scene.fill[i] = isTag(i) ? tint.tint : tint.disc
-          scene.fillHi[i] = tint.tint
+        if (!name || !tint) return -1
+        let k = tintByName.get(name)
+        if (k === undefined) {
+          k = tints.length
+          tints.push({ tint: paintId(scene, tint.tint), disc: paintId(scene, tint.disc), stop: paintId(scene, tint.stop) })
+          tintByName.set(name, k)
+        }
+        return k
+      })
+      const tintOf = new Int32Array(n)
+      for (let i = 0; i < n; i++) {
+        const t = shape.tag[i]!
+        const tagged = t >= 0 && t < shape.tags.length
+        const k = tagged ? tintOfTag[t]! : -1
+        tintOf[i] = k
+        if (k >= 0) {
+          scene.fill[i] = isTag(i) ? tints[k]!.tint : tints[k]!.disc
+          scene.fillHi[i] = tints[k]!.tint
         } else {
-          scene.fill[i] = isTag(i) ? paints.inkMuted : tag ? paints.inkFaint : paints.inkGhost
-          scene.fillHi[i] = paints.accent
+          scene.fill[i] = isTag(i) ? inkMuted : tagged ? inkFaint : inkGhost
+          scene.fillHi[i] = accent
         }
       }
       for (let e = 0; e < m; e++) {
-        const a = tintOf[scene.source[e]!]
-        const b = tintOf[scene.target[e]!]
+        const a = tintOf[scene.source[e]!]!
+        const b = tintOf[scene.target[e]!]!
         if (a === b) {
           // Both untinted: the edge's grey, lifting to the accent. Both one
           // tint: that tint's stop.
-          const t = a === null ? null : paints.tints.get(a as never)!
-          scene.stroke[e] = t ? t.stop : paints.ruleStrong
-          scene.strokeHi[e] = t ? t.tint : paints.accent
+          scene.stroke[e] = a < 0 ? rule : tints[a]!.stop
+          scene.strokeHi[e] = a < 0 ? accent : tints[a]!.tint
           continue
         }
         // The ends differ. An untagged end runs from the edge's own grey and
         // lifts to the accent, as an untinted edge does.
-        const ta = a === null ? null : paints.tints.get(a as never)!
-        const tb = b === null ? null : paints.tints.get(b as never)!
-        scene.stroke[e] = null
-        scene.strokeHi[e] = null
-        scene.stopA[e] = ta ? ta.stop : paints.ruleStrong
-        scene.stopB[e] = tb ? tb.stop : paints.ruleStrong
-        scene.stopAHi[e] = ta ? ta.tint : paints.accent
-        scene.stopBHi[e] = tb ? tb.tint : paints.accent
+        scene.stroke[e] = NO_PAINT
+        scene.strokeHi[e] = NO_PAINT
+        scene.stopA[e] = a < 0 ? rule : tints[a]!.stop
+        scene.stopB[e] = b < 0 ? rule : tints[b]!.stop
+        scene.stopAHi[e] = a < 0 ? accent : tints[a]!.tint
+        scene.stopBHi[e] = b < 0 ? accent : tints[b]!.tint
       }
       layer.paintsChanged()
       requestFrame()
@@ -2465,8 +2490,8 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
             raised: raised !== undefined,
             match: scene.matches?.has(i) ?? false,
             focused: scene.focusedNode === i,
-            fill: scene.fill[i]!,
-            fillHi: scene.fillHi[i]!,
+            fill: scene.palette[scene.fill[i]!]!,
+            fillHi: scene.palette[scene.fillHi[i]!]!,
             label: {
               lines,
               opacity: labelOpacity(k, scene.labelZoom[i]!, scene.fadeZoom),
@@ -2484,8 +2509,8 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
           kind: scene.dashed[e] !== 0 ? ('supertag' as const) : ('link' as const),
           hidden: scene.edgeHidden[e] !== 0,
           lit: scene.raisedEdges.get(e)?.lit ?? false,
-          stroke: scene.stroke[e]!,
-          stops: scene.stroke[e] === null ? [scene.stopA[e]!, scene.stopB[e]!] as [string, string] : null,
+          stroke: paintOf(scene, scene.stroke[e]!),
+          stops: scene.stroke[e] === NO_PAINT ? [scene.palette[scene.stopA[e]!]!, scene.palette[scene.stopB[e]!]!] as [string, string] : null,
         })),
       }
     }

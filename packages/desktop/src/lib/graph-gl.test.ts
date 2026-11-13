@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DASHED_ALPHA, edgeAlpha, edgeOrder, edgeSteps, nodeLists, SEARCH_EDGE_ALPHA } from './graph-gl.js'
-import { createScene } from './graph-scene.js'
+import { createScene, paintIds } from './graph-scene.js'
 
 const GREY = 'rgb(100, 100, 100)'
 const RED = 'rgb(200, 0, 0)'
@@ -8,7 +8,7 @@ const RED = 'rgb(200, 0, 0)'
 // Six edges: grey, a gradient, red, grey dashed, grey, red dashed.
 function scene() {
   const s = createScene(4, 6, 0.6)
-  s.stroke = [GREY, null, RED, GREY, GREY, RED]
+  s.stroke = paintIds(s, [GREY, null, RED, GREY, GREY, RED])
   s.dashed.set([0, 0, 0, 1, 0, 1])
   return s
 }
@@ -28,7 +28,7 @@ describe('edgeOrder', () => {
 
   it('makes no group for a kind of edge the scene lacks', () => {
     const s = createScene(2, 2, 0.6)
-    s.stroke = [GREY, GREY]
+    s.stroke = paintIds(s, [GREY, GREY])
     expect(edgeOrder(s).groups).toHaveLength(1)
   })
 })
@@ -59,7 +59,7 @@ describe('edgeSteps', () => {
 
   it('under a search, gathers every solid group, four to a pass', () => {
     const s = createScene(6, 6, 0.6)
-    s.stroke = ['a', 'b', 'c', 'd', 'e', null]
+    s.stroke = paintIds(s, ['a', 'b', 'c', 'd', 'e', null])
     const steps = edgeSteps(edgeOrder(s).groups, true)
     expect(steps.map(st => st.kind)).toEqual(['clear', 'cover', 'cover', 'cover', 'cover', 'lay', 'clear', 'cover', 'lay', 'draw'])
     const lays = steps.filter(st => st.kind === 'lay')

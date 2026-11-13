@@ -7,7 +7,7 @@
 import { GraphLayer } from '../../../src/lib/graph-gl.js'
 import { paintOverlay } from '../../../src/lib/graph-canvas.js'
 import { ColorChannels, type GraphPaints } from '../../../src/lib/graph-paints.js'
-import { createScene, type GraphCamera } from '../../../src/lib/graph-scene.js'
+import { NO_PAINT, createScene, paintId, type GraphCamera } from '../../../src/lib/graph-scene.js'
 import { linkBudget } from '../../../src/lib/graph-lod.js'
 import { DPR, H, W, cameraPath, fit, frame, log, png, positionsFor, radius, result, stats, type Graph } from './common.js'
 
@@ -37,6 +37,7 @@ export const PAINTS: GraphPaints = {
 
 export function sceneOf(g: Graph, pos: Float32Array) {
   const scene = createScene(g.n, g.m, 0.6)
+  const id = (c: string) => paintId(scene, c)
   for (let i = 0; i < g.n; i++) {
     scene.x[i] = pos[2 * i]!
     scene.y[i] = pos[2 * i + 1]!
@@ -44,8 +45,8 @@ export function sceneOf(g: Graph, pos: Float32Array) {
     scene.tag[i] = g.kind[i] === 1 ? 1 : 0
     const t = g.tag[i]!
     const tint = t < 0 ? null : TINTS[t % TINTS.length]!
-    scene.fill[i] = tint === null ? PAINTS.inkGhost : g.kind[i] === 1 ? css(tint) : css(tint, 0.55)
-    scene.fillHi[i] = tint === null ? PAINTS.accent : css(tint)
+    scene.fill[i] = id(tint === null ? PAINTS.inkGhost : g.kind[i] === 1 ? css(tint) : css(tint, 0.55))
+    scene.fillHi[i] = id(tint === null ? PAINTS.accent : css(tint))
   }
   const tintOf = (i: number) => (g.tag[i]! < 0 ? -1 : g.tag[i]! % TINTS.length)
   for (let e = 0; e < g.m; e++) {
@@ -57,15 +58,15 @@ export function sceneOf(g: Graph, pos: Float32Array) {
     const ta = tintOf(a)
     const tb = tintOf(b)
     if (ta === tb) {
-      scene.stroke[e] = ta < 0 ? PAINTS.ruleStrong : css(TINTS[ta]!, 0.4)
-      scene.strokeHi[e] = ta < 0 ? PAINTS.accent : css(TINTS[ta]!)
+      scene.stroke[e] = id(ta < 0 ? PAINTS.ruleStrong : css(TINTS[ta]!, 0.4))
+      scene.strokeHi[e] = id(ta < 0 ? PAINTS.accent : css(TINTS[ta]!))
     } else {
-      scene.stroke[e] = null
-      scene.strokeHi[e] = null
-      scene.stopA[e] = ta < 0 ? PAINTS.ruleStrong : css(TINTS[ta]!, 0.4)
-      scene.stopB[e] = tb < 0 ? PAINTS.ruleStrong : css(TINTS[tb]!, 0.4)
-      scene.stopAHi[e] = ta < 0 ? PAINTS.accent : css(TINTS[ta]!)
-      scene.stopBHi[e] = tb < 0 ? PAINTS.accent : css(TINTS[tb]!)
+      scene.stroke[e] = NO_PAINT
+      scene.strokeHi[e] = NO_PAINT
+      scene.stopA[e] = id(ta < 0 ? PAINTS.ruleStrong : css(TINTS[ta]!, 0.4))
+      scene.stopB[e] = id(tb < 0 ? PAINTS.ruleStrong : css(TINTS[tb]!, 0.4))
+      scene.stopAHi[e] = id(ta < 0 ? PAINTS.accent : css(TINTS[ta]!))
+      scene.stopBHi[e] = id(tb < 0 ? PAINTS.accent : css(TINTS[tb]!))
     }
   }
   return scene

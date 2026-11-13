@@ -23,7 +23,7 @@ import {
   SEARCH_NODE_ALPHA,
 } from './graph-gl.js'
 import { mixRgba, type ColorChannels, type GraphPaints } from './graph-paints.js'
-import { screenMeasures, type GraphCamera, type GraphScene, type GraphViewport } from './graph-scene.js'
+import { NO_PAINT, screenMeasures, type GraphCamera, type GraphScene, type GraphViewport } from './graph-scene.js'
 
 export interface PaintTools {
   paints: GraphPaints
@@ -158,15 +158,16 @@ export function paintOverlay(
     for (const [e, state] of scene.raisedEdges) {
       if (scene.edgeHidden[e] !== 0 || !edgeOnScreen(e)) continue
       const t = state.t
+      const { palette } = scene
       const rest = scene.stroke[e]!
-      if (rest !== null) {
-        ctx.strokeStyle = mixRgba(channels.of(rest), channels.of(scene.strokeHi[e]!), t)
+      if (rest !== NO_PAINT) {
+        ctx.strokeStyle = mixRgba(channels.of(palette[rest]!), channels.of(palette[scene.strokeHi[e]!]!), t)
       } else {
         const a = scene.source[e]!
         const b = scene.target[e]!
         const g = ctx.createLinearGradient(scene.x[a]!, scene.y[a]!, scene.x[b]!, scene.y[b]!)
-        g.addColorStop(0, mixRgba(channels.of(scene.stopA[e]!), channels.of(scene.stopAHi[e]!), t))
-        g.addColorStop(1, mixRgba(channels.of(scene.stopB[e]!), channels.of(scene.stopBHi[e]!), t))
+        g.addColorStop(0, mixRgba(channels.of(palette[scene.stopA[e]!]!), channels.of(palette[scene.stopAHi[e]!]!), t))
+        g.addColorStop(1, mixRgba(channels.of(palette[scene.stopB[e]!]!), channels.of(palette[scene.stopBHi[e]!]!), t))
         ctx.strokeStyle = g
       }
       ctx.lineWidth = lineWidth * (1 + t)
@@ -192,17 +193,19 @@ export function paintOverlay(
       const t = state.t
       const alpha = nodeAlpha(i)
       const marked = isMarked(i)
+      const fill = scene.palette[scene.fill[i]!]!
+      const fillHi = scene.palette[scene.fillHi[i]!]!
       ctx.globalAlpha = alpha
       ctx.beginPath()
       circle(i)
       if (scene.tag[i] !== 0) {
         // A marked ring rests in the accent, and lights in the tint.
-        const rest = marked ? paints.accent : scene.fill[i]!
-        ctx.strokeStyle = mixRgba(channels.of(rest), channels.of(scene.fillHi[i]!), t)
+        const rest = marked ? paints.accent : fill
+        ctx.strokeStyle = mixRgba(channels.of(rest), channels.of(fillHi), t)
         ctx.lineWidth = marked ? markWidth(i) : (scene.hoveredNode === i ? RING_HOVER_WIDTH : RING_WIDTH) * s
         ctx.stroke()
       } else {
-        ctx.fillStyle = mixRgba(channels.of(scene.fill[i]!), channels.of(scene.fillHi[i]!), t)
+        ctx.fillStyle = mixRgba(channels.of(fill), channels.of(fillHi), t)
         ctx.fill()
         if (marked) {
           ctx.strokeStyle = paints.accent
@@ -213,7 +216,7 @@ export function paintOverlay(
       if (labelAlpha > 0) {
         label(
           i,
-          marked ? paints.accent : mixRgba(channels.of(paints.inkMuted), channels.of(scene.fillHi[i]!), t),
+          marked ? paints.accent : mixRgba(channels.of(paints.inkMuted), channels.of(fillHi), t),
           alpha * labelAlpha,
         )
       }

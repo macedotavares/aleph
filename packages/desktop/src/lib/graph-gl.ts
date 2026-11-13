@@ -41,7 +41,7 @@ import {
   type LodSample,
 } from './graph-lod.js'
 import type { ColorChannels, GraphPaints, Rgba } from './graph-paints.js'
-import { screenMeasures, type GraphCamera, type GraphScene, type GraphViewport } from './graph-scene.js'
+import { NO_PAINT, screenMeasures, type GraphCamera, type GraphScene, type GraphViewport } from './graph-scene.js'
 
 /** The dim a veil gives what is under it: the edge veil's and the node veil's. */
 export const EDGE_VEIL = 0.7
@@ -89,38 +89,32 @@ export interface EdgeGroup {
  * the canvas took them in the order they first appeared, among the links.
  */
 export function edgeOrder(scene: GraphScene): { order: Int32Array; groups: EdgeGroup[] } {
-  const buckets = new Map<string, number[]>()
-  const keys: { key: string; stroke: string; dashed: boolean }[] = []
-  const gradient: number[] = []
-  for (let e = 0; e < scene.edgeCount; e++) {
-    const stroke = scene.stroke[e]!
-    if (stroke === null) {
-      gradient.push(e)
-      continue
-    }
-    const dashed = scene.dashed[e] !== 0
-    const key = `${stroke}|${dashed ? 1 : 0}`
-    let bucket = buckets.get(key)
-    if (!bucket) {
-      bucket = []
-      buckets.set(key, bucket)
-      keys.push({ key, stroke, dashed })
-    }
-    bucket.push(e)
+  // A group's key: its paint's index and its dash, the gradient edges last.
+  // Counted, then each edge placed by its key, in index order.
+  const { stroke, dashed, edgeCount } = scene
+  const keys = 2 * scene.palette.length + 1
+  const gradientKey = keys - 1
+  const keyOf = (e: number) => (stroke[e] === NO_PAINT ? gradientKey : 2 * stroke[e]! + (dashed[e] !== 0 ? 1 : 0))
+  const count = new Int32Array(keys)
+  const firstSeen: number[] = []
+  for (let e = 0; e < edgeCount; e++) {
+    const key = keyOf(e)
+    if (count[key]!++ === 0 && key !== gradientKey) firstSeen.push(key)
   }
-  const order = new Int32Array(scene.edgeCount)
+  const ordered = [...firstSeen.filter(k => k % 2 === 1), ...firstSeen.filter(k => k % 2 === 0)]
+  if (count[gradientKey]! > 0) ordered.push(gradientKey)
+  const at = new Int32Array(keys)
   const groups: EdgeGroup[] = []
-  let at = 0
-  const ordered = [...keys.filter(k => k.dashed), ...keys.filter(k => !k.dashed)]
-  for (const { key, stroke, dashed } of ordered) {
-    const bucket = buckets.get(key)!
-    groups.push({ stroke, dashed, start: at, count: bucket.length })
-    for (const e of bucket) order[at++] = e
+  let start = 0
+  for (const key of ordered) {
+    at[key] = start
+    groups.push(key === gradientKey
+      ? { stroke: null, dashed: false, start, count: count[key]! }
+      : { stroke: scene.palette[key >> 1]!, dashed: key % 2 === 1, start, count: count[key]! })
+    start += count[key]!
   }
-  if (gradient.length > 0) {
-    groups.push({ stroke: null, dashed: false, start: at, count: gradient.length })
-    for (const e of gradient) order[at++] = e
-  }
+  const order = new Int32Array(edgeCount)
+  for (let e = 0; e < edgeCount; e++) order[at[keyOf(e)]!++] = e
   return { order, groups }
 }
 
@@ -933,36 +927,42 @@ export class GraphLayer {
 
   private writePaints(): void {
     const { scene, gl } = this
-    const colors = new Uint8Array(TEX_WIDTH * this.rows * 4)
-    const put = (out: Uint8Array, at: number, c: Rgba) => {
-      out[at] = c[0]
-      out[at + 1] = c[1]
-      out[at + 2] = c[2]
-      out[at + 3] = Math.round(c[3] * 255)
-    }
-    for (let i = 0; i < scene.count; i++) put(colors, 4 * i, this.rgba(scene.fill[i]!))
+    // Each paint resolved once, as the four bytes the GPU reads, in a word.
+    const bytesOf = new Uint8Array(4)
+    const wordOf = new Uint32Array(bytesOf.buffer)
+    const paints = new Uint32Array(scene.palette.length)
+    scene.palette.forEach((css, id) => {
+      const c = this.rgba(css)
+      bytesOf[0] = c[0]
+      bytesOf[1] = c[1]
+      bytesOf[2] = c[2]
+      bytesOf[3] = Math.round(c[3] * 255)
+      paints[id] = wordOf[0]!
+    })
+    const colors = new Uint32Array(TEX_WIDTH * this.rows)
+    for (let i = 0; i < scene.count; i++) colors[i] = paints[scene.fill[i]!]!
     gl.bindTexture(gl.TEXTURE_2D, this.nodeFill)
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, TEX_WIDTH, this.rows, gl.RGBA, gl.UNSIGNED_BYTE, colors)
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, TEX_WIDTH, this.rows, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(colors.buffer))
 
     const { order, groups } = edgeOrder(scene)
     this.order = order
     this.groups = groups
     const data = new ArrayBuffer(Math.max(1, scene.edgeCount) * EDGE_STRIDE)
     const words = new Uint32Array(data)
-    const bytes = new Uint8Array(data)
+    const STRIDE = EDGE_STRIDE / 4
     for (let slot = 0; slot < order.length; slot++) {
       const e = order[slot]!
       this.slotOfEdge[e] = slot
-      const at = slot * EDGE_STRIDE
-      words[at / 4] = scene.source[e]!
-      words[at / 4 + 1] = scene.target[e]!
+      const at = slot * STRIDE
+      words[at] = scene.source[e]!
+      words[at + 1] = scene.target[e]!
       const solid = scene.stroke[e]!
-      put(bytes, at + 8, this.rgba(solid ?? scene.stopA[e]!))
-      put(bytes, at + 12, this.rgba(solid ?? scene.stopB[e]!))
-      words[at / 4 + 4] = scene.dashed[e]!
+      words[at + 2] = paints[solid === NO_PAINT ? scene.stopA[e]! : solid]!
+      words[at + 3] = paints[solid === NO_PAINT ? scene.stopB[e]! : solid]!
+      words[at + 4] = scene.dashed[e]!
     }
     gl.bindBuffer(gl.ARRAY_BUFFER, this.edgeData)
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, bytes)
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, new Uint8Array(data))
     // The order moved every edge's slot.
     this.flagsDue = true
     this.version++

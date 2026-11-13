@@ -46,10 +46,18 @@ export interface GraphScene {
   labelZoom: Float64Array
   /** The label's place in the order of importance, 0 the most important. */
   rank: Int32Array
-  /** A disc's fill or a ring's stroke at rest, resolved. */
-  fill: string[]
+  /**
+   * The paints the colours below name, resolved, each once (`paintId`): a
+   * node's and an edge's colours are indices into it. Strings a node, the
+   * drawing's first frame looked each up by its text, 5 million lookups and
+   * 230 ms at a million nodes (EA14d, part 6).
+   */
+  palette: string[]
+  paletteIds: Map<string, number>
+  /** A disc's fill or a ring's stroke at rest, into `palette`. */
+  fill: Uint16Array
   /** The same, lit: the tint, or the accent. The label takes it too. */
-  fillHi: string[]
+  fillHi: Uint16Array
 
   // Edges.
   edgeCount: number
@@ -59,13 +67,13 @@ export interface GraphScene {
   dashed: Uint8Array
   /** Hidden by a switch. */
   edgeHidden: Uint8Array
-  /** A solid edge's stroke at rest and lit; null for a gradient edge, whose stops follow. */
-  stroke: (string | null)[]
-  strokeHi: (string | null)[]
-  stopA: string[]
-  stopB: string[]
-  stopAHi: string[]
-  stopBHi: string[]
+  /** A solid edge's stroke at rest and lit, into `palette`; `NO_PAINT` for a gradient edge, whose stops follow. */
+  stroke: Uint16Array
+  strokeHi: Uint16Array
+  stopA: Uint16Array
+  stopB: Uint16Array
+  stopAHi: Uint16Array
+  stopBHi: Uint16Array
 
   // State.
   /** The veils' progress, 0 to 1. */
@@ -97,19 +105,21 @@ export function createScene(count: number, edgeCount: number, fadeZoom: number):
     width: new Float64Array(count),
     labelZoom: new Float64Array(count).fill(Infinity),
     rank: Int32Array.from({ length: count }, (_, i) => i),
-    fill: new Array<string>(count).fill(''),
-    fillHi: new Array<string>(count).fill(''),
+    palette: [],
+    paletteIds: new Map(),
+    fill: new Uint16Array(count),
+    fillHi: new Uint16Array(count),
     edgeCount,
     source: new Int32Array(edgeCount),
     target: new Int32Array(edgeCount),
     dashed: new Uint8Array(edgeCount),
     edgeHidden: new Uint8Array(edgeCount),
-    stroke: new Array<string | null>(edgeCount).fill(null),
-    strokeHi: new Array<string | null>(edgeCount).fill(null),
-    stopA: new Array<string>(edgeCount).fill(''),
-    stopB: new Array<string>(edgeCount).fill(''),
-    stopAHi: new Array<string>(edgeCount).fill(''),
-    stopBHi: new Array<string>(edgeCount).fill(''),
+    stroke: new Uint16Array(edgeCount).fill(NO_PAINT),
+    strokeHi: new Uint16Array(edgeCount).fill(NO_PAINT),
+    stopA: new Uint16Array(edgeCount),
+    stopB: new Uint16Array(edgeCount),
+    stopAHi: new Uint16Array(edgeCount),
+    stopBHi: new Uint16Array(edgeCount),
     dim: 0,
     raisedNodes: new Map(),
     raisedEdges: new Map(),
@@ -120,6 +130,36 @@ export function createScene(count: number, edgeCount: number, fadeZoom: number):
     nodeSize: 1,
     linkWidth: 1,
   }
+}
+
+/** No paint: a gradient edge's stroke. */
+export const NO_PAINT = 0xffff
+
+/** A paint's index in the scene's palette, added the first time it's named. */
+export function paintId(scene: GraphScene, css: string): number {
+  const known = scene.paletteIds.get(css)
+  if (known !== undefined) return known
+  const id = scene.palette.length
+  if (id >= NO_PAINT) throw new Error('the graph names more paints than its palette holds')
+  scene.palette.push(css)
+  scene.paletteIds.set(css, id)
+  return id
+}
+
+/** The palette emptied, for a repaint to name its paints again. */
+export function clearPalette(scene: GraphScene): void {
+  scene.palette = []
+  scene.paletteIds = new Map()
+}
+
+/** Colours as the scene holds them: each named in its palette, null as `NO_PAINT`. */
+export function paintIds(scene: GraphScene, css: readonly (string | null)[]): Uint16Array {
+  return Uint16Array.from(css, c => (c === null ? NO_PAINT : paintId(scene, c)))
+}
+
+/** A paint by its index; null for `NO_PAINT`. */
+export function paintOf(scene: GraphScene, id: number): string | null {
+  return id === NO_PAINT ? null : scene.palette[id]!
 }
 
 /** The screen measures at a zoom: a node body's scale and a label's font size. */

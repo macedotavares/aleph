@@ -3,7 +3,7 @@ import { MOST_LABELS, paintOverlay, type PaintTools } from './graph-canvas.js'
 import { NODE_VEIL } from './graph-gl.js'
 import { LABEL_ASCENT_EM, LABEL_GAP_EM, nodeScreenScale } from './graph-labels.js'
 import { ColorChannels, type GraphPaints } from './graph-paints.js'
-import { createScene, type GraphScene } from './graph-scene.js'
+import { createScene, paintId, paintIds, type GraphScene } from './graph-scene.js'
 
 // A context that records what is drawn: each path as the paint it goes
 // down with and the calls that shape it.
@@ -81,17 +81,17 @@ function scene(): GraphScene {
   s.lines = [['Zero'], ['One', 'more'], ['Two'], ['Three']]
   s.width.set([30, 40, 30, 36])
   s.labelZoom.set([0, 0, Infinity, 0])
-  s.fill = ['rgb(1, 1, 1)', 'rgb(1, 1, 1)', 'rgb(2, 2, 2)', 'rgb(1, 1, 1)']
-  s.fillHi = ['rgb(9, 9, 9)', 'rgb(9, 9, 9)', 'rgb(9, 9, 9)', 'rgb(9, 9, 9)']
+  s.fill = paintIds(s, ['rgb(1, 1, 1)', 'rgb(1, 1, 1)', 'rgb(2, 2, 2)', 'rgb(1, 1, 1)'])
+  s.fillHi = paintIds(s, ['rgb(9, 9, 9)', 'rgb(9, 9, 9)', 'rgb(9, 9, 9)', 'rgb(9, 9, 9)'])
   s.source.set([0, 1, 0, 2])
   s.target.set([1, 2, 2, 3])
   s.dashed.set([0, 0, 0, 1])
-  s.stroke = [GREY, GREY, null, GREY]
-  s.strokeHi = [BLUE, BLUE, null, BLUE]
-  s.stopA[2] = 'rgb(255, 0, 0)'
-  s.stopB[2] = 'rgb(0, 128, 0)'
-  s.stopAHi[2] = 'rgb(255, 0, 0)'
-  s.stopBHi[2] = 'rgb(0, 255, 0)'
+  s.stroke = paintIds(s, [GREY, GREY, null, GREY])
+  s.strokeHi = paintIds(s, [BLUE, BLUE, null, BLUE])
+  s.stopA[2] = paintId(s, 'rgb(255, 0, 0)')
+  s.stopB[2] = paintId(s, 'rgb(0, 128, 0)')
+  s.stopAHi[2] = paintId(s, 'rgb(255, 0, 0)')
+  s.stopBHi[2] = paintId(s, 'rgb(0, 255, 0)')
   return s
 }
 
@@ -212,8 +212,8 @@ describe('paintOverlay', () => {
       s.lines[i] = [`n${i}`]
       s.width[i] = 10
       s.labelZoom[i] = 0
-      s.fill[i] = 'rgb(1, 1, 1)'
-      s.fillHi[i] = 'rgb(9, 9, 9)'
+      s.fill[i] = paintId(s, 'rgb(1, 1, 1)')
+      s.fillHi[i] = paintId(s, 'rgb(9, 9, 9)')
       // The last nodes are the most important.
       s.rank[i] = n - 1 - i
     }
