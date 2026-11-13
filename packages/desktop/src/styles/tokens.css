@@ -190,6 +190,14 @@
      Yellow, so it is never taken for a selection or the undo mark, which
      are the accent's. */
   --highlight: light-dark(oklch(0.92 0.15 100 / 0.8), oklch(0.8 0.15 95 / 0.32));
+  /* A search's mark (design-system D88): the words a result shares with what
+     was typed, on a band of the accent, translucent so it stands out as much
+     on the selected row as on the list. The open chip's wash it replaces
+     measured 0.02 to 0.04 from its ground in OKLab, on the selected row
+     least; this band measures 0.10 in light and 0.12 to 0.14 in dark, a
+     little short of the selection's (D39). The text keeps its ink, 11:1 and
+     up in light, 6.6:1 and up in dark. */
+  --mark: light-dark(color-mix(in oklab, var(--accent) 20%, transparent), color-mix(in oklab, var(--accent) 28%, transparent));
 
   /* ── Status ────────────────────────────────────────────────────────────
      Muted enough to sit in a dense list without shouting. */

@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Page } from 'playwright'
 import type { SemanticStatus } from '@aleph/shared'
+import { colourDistance, mainColour } from './ink.js'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
 
 const STAMP = '[2026-09-30 Wed 10:00]'
@@ -153,6 +154,36 @@ test('a name the query starts is marked as far as it was typed', async () => {
   await ws.page.locator('.global-search-input').fill('receita de b')
   await expect.poll(async () => (await titles(ws.page))[0]).toBe('Receita de bacalhau com natas')
   expect(await ws.page.locator('.global-search-item').first().locator('.suggestion-row-hit').allInnerTexts()).toEqual(['Receita de b'])
+})
+
+// Your look, 2026-11-13: the open chip's wash all but vanished behind the
+// marked words in dark, 0.02 to 0.04 from its ground, on the selected row
+// least. A mark stands out from its row in both themes, the selected row and
+// the next alike.
+test('a mark stands out from its row in both themes, the selected row too', async () => {
+  const page = ws.page
+  const before = await page.evaluate(() => document.documentElement.getAttribute('data-theme'))
+  try {
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme)
+      await openSearch(page, 'de')
+      const marked = page.locator('.global-search-item:has(.suggestion-row-hit)')
+      await expect.poll(() => marked.count()).toBeGreaterThanOrEqual(2)
+      await expect(marked.first()).toHaveClass(/global-search-item--selected/)
+      for (const item of [marked.nth(0), marked.nth(1)]) {
+        const band = await mainColour(page, (await item.locator('.suggestion-row-hit').first().boundingBox())!)
+        const ground = await mainColour(page, (await item.boundingBox())!)
+        expect(colourDistance(band, ground), `${theme}: ${band} on ${ground}`).toBeGreaterThan(0.07)
+      }
+      await page.keyboard.press('Escape')
+      await expect(page.locator('.global-search-modal')).toHaveCount(0)
+    }
+  } finally {
+    await page.evaluate((t) => {
+      if (t === null) document.documentElement.removeAttribute('data-theme')
+      else document.documentElement.setAttribute('data-theme', t)
+    }, before)
+  }
 })
 
 test('the arrow keys run down the list, and Enter opens the result', async () => {

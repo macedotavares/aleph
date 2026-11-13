@@ -3218,11 +3218,12 @@ span.file-chip-thumb {
 }
 
 /* A word the title shares with what Cmd+F searched for (design-system
-   D88): the open chip's tint behind it, the title's own ink, square and as
-   tall as the line, as the selection band and the highlight are (your
-   answer of 2026-11-13; the accent's ink before). */
+   D88): a band of the accent behind it (`--mark`), the title's own ink,
+   square and as tall as the line, as the selection band and the highlight
+   are (your answer of 2026-11-13; the accent's ink before, then the open
+   chip's wash, which all but vanished on the selected row). */
 .suggestion-row-hit {
-  background-color: var(--accent-wash);
+  background-color: var(--mark);
   color: inherit;
   padding-block: max(0px, calc((1lh - 1em * var(--font-text-box)) / 2));
 }
