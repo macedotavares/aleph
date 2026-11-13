@@ -166,6 +166,28 @@ test.describe('settings appearance', () => {
     }
   })
 
+  test('the first opening after launch paints at once: the accent strip is warmed in idle time', async () => {
+    const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
+    const { page } = ws
+    try {
+      // A moment after launch, as someone reaches for the cog.
+      await page.waitForTimeout(1500)
+      await page.evaluate(() => {
+        const w = window as unknown as { __long: number[] }
+        w.__long = []
+        new PerformanceObserver((l) => { for (const e of l.getEntries()) w.__long.push(Math.round(e.duration)) }).observe({ type: 'longtask' })
+      })
+      await page.getByRole('button', { name: 'Settings', exact: true }).click()
+      await expect(page.locator('.settings-pane')).toBeVisible()
+      await page.waitForTimeout(300)
+      // It froze 236 to 258 ms computing the strip (your word of 2026-11-13).
+      const long = await page.evaluate(() => (window as unknown as { __long: number[] }).__long)
+      expect(long.filter((d) => d >= 100)).toEqual([])
+    } finally {
+      await ws.close()
+    }
+  })
+
   test('the pane is a window: outside clicks do nothing, the header drags it', async () => {
     const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
     const { page } = ws

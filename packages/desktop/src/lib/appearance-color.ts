@@ -223,6 +223,36 @@ function themeCeiling(theme: Theme, h: number): number {
   return best
 }
 
+/**
+ * Fill the ceiling cache for `hues` in idle time, a slice of a few
+ * milliseconds at a time: Settings' accent strip asks for 180 hues in both
+ * themes as it first paints, about 360 searches, and with the cache empty
+ * the window froze a quarter second on the first opening after each launch
+ * (measured 2026-11-13: 236 to 258 ms; 14 ms once warm). The values are the
+ * ones the strip would compute. Returns a stop.
+ */
+export function warmAccentCeilings(hues: readonly number[], sliceMs = 6): () => void {
+  let i = 0
+  let handle = 0
+  let stopped = false
+  const idle = typeof requestIdleCallback === 'function'
+  const step = () => {
+    const until = performance.now() + sliceMs
+    while (i < hues.length && performance.now() < until) {
+      const h = hues[i++]!
+      themeCeiling('light', h)
+      themeCeiling('dark', h + ACCENT.dark.rotate)
+    }
+    if (i < hues.length && !stopped) handle = idle ? requestIdleCallback(step) : window.setTimeout(step, 16)
+  }
+  handle = idle ? requestIdleCallback(step) : window.setTimeout(step, 16)
+  return () => {
+    stopped = true
+    if (idle) cancelIdleCallback(handle)
+    else window.clearTimeout(handle)
+  }
+}
+
 /** The lightness nearest the designed one at which this chroma meets every floor. */
 function accentLightness(theme: Theme, h: number, c: number): number {
   const home = ACCENT[theme].l

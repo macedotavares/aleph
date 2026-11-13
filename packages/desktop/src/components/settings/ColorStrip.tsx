@@ -26,6 +26,9 @@ const INSET = 8 / 240
 
 const valueAt = (fraction: number) => Math.min(1, Math.max(0, (fraction - INSET) / (1 - 2 * INSET)))
 
+/** The value each column of a strip paints, left to right. */
+export const STRIP_VALUES: readonly number[] = Array.from({ length: COLS }, (_, x) => valueAt(x / (COLS - 1)))
+
 export function ColorStrip({
   value,
   onChange,

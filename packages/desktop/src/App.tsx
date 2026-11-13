@@ -12,6 +12,7 @@ import { SidebarPinnedSection, SidebarRecentSection } from './components/Sidebar
 import { useSidebarSettings } from './hooks/useSidebarSettings.js'
 import { WorkspaceSetup } from './components/WorkspaceSetup.js'
 import { SettingsPane, type SettingsAt } from './components/settings/SettingsPane.js'
+import { warmAccentStrip } from './components/settings/AppearanceSection.js'
 import type { SettingsSectionId } from './lib/settings-catalog.js'
 import { useSettingsActions } from './hooks/useSettingsActions.js'
 import { newWindow, onCloseTab, onNewTab, onOpenBlock, openCapture, onOpenSettings as onOpenSettingsFromMenu, onPasteAsClones, onSelectAll, takeOpenUrl, triggerPaste } from './lib/ipc.js'
@@ -970,6 +971,9 @@ function AppShell({ workspacePath }: { workspacePath: string | null }) {
   // from the gear at the sidebar's foot. It floats over the live app with no scrim: what
   // it changes — the chrome tint, the accent — previews on the real window.
   const [settingsOpen, setSettingsOpen] = useState(false)
+  // Settings' accent strip, warmed in idle time after launch: its first
+  // opening froze a quarter second computing it.
+  useEffect(() => warmAccentStrip(), [])
   // Where Cmd+K opened Settings: a row it puts focus on (lib/settings-catalog.ts).
   const [settingsAt, setSettingsAt] = useState<SettingsAt | null>(null)
   const openSettingsAt = useCallback((section: SettingsSectionId, row: string) => {

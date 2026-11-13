@@ -2,13 +2,13 @@ import { useCallback, useEffect, useMemo, useState, type ReactElement } from 're
 import { DEFAULT_APPEARANCE, type AppearanceSettings } from '@aleph/shared'
 import { useTheme, type ThemePreference } from '../../hooks/useTheme.js'
 import { sameAppearance, type useAppearance } from '../../hooks/useAppearance.js'
-import { accentColour, chromeSurface, oklchToRgb, type Oklch } from '../../lib/appearance-color.js'
+import { accentColour, chromeSurface, oklchToRgb, warmAccentCeilings, type Oklch } from '../../lib/appearance-color.js'
 import { useTextSettings } from '../../hooks/useTextSettings.js'
 import { setSpellcheck, useSpellcheck } from '../../lib/spellcheck.js'
 import { SegmentedControl } from '../buttons/SegmentedControl.js'
 import { Switch } from '../buttons/Switch.js'
 import { Icon } from '../Icon.js'
-import { ColorStrip } from './ColorStrip.js'
+import { ColorStrip, STRIP_VALUES } from './ColorStrip.js'
 import { SettingsGroup, SettingsPage, SettingsRow } from './SettingsLayout.js'
 import { SETTINGS } from '../../lib/settings-catalog.js'
 
@@ -34,6 +34,11 @@ const rgb = (o: Oklch): [number, number, number] => oklchToRgb(o.l, o.c, o.h)
 const degrees = (hue: number) => `${Math.round(hue)}°`
 const percent = (t: number) => `${Math.round(t * 100)}%`
 const toHue = (t: number) => Math.min(359.99, t * 360)
+
+/** Warm the accent strip's colours after launch, so Settings' first opening paints at once (`warmAccentCeilings`). */
+export function warmAccentStrip(): () => void {
+  return warmAccentCeilings(STRIP_VALUES.map(toHue))
+}
 
 /** Which palette the window is drawing right now, following the OS when asked to. */
 function useEffectiveTheme(preference: ThemePreference): 'light' | 'dark' {
