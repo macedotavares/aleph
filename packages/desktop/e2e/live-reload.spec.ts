@@ -98,6 +98,23 @@ test('Show what changed opens the place in History at the reload’s version, or
     await expect(entries.nth(0)).toContainText('2 rows')
     await expect(entries.nth(1)).toContainText('Home')
     await expect(entries.nth(1)).toContainText('1 row')
+    // Each entry holds its name, count and path, its highlight around them
+    // all; the entries don't overlap, and the list doesn't scroll (your Inbox,
+    // 2026-11-13: paths drawn under the next name, a band across two).
+    const layout = await page.locator('.toast-menu').evaluate((menu) => {
+      const items = [...menu.querySelectorAll('.toast-menu-item')].map((el) => {
+        const box = el.getBoundingClientRect()
+        const row = el.querySelector('.suggestion-row')!.getBoundingClientRect()
+        return { top: box.top, bottom: box.bottom, rowTop: row.top, rowBottom: row.bottom }
+      })
+      return { items, scrolls: menu.scrollHeight > menu.clientHeight + 1 }
+    })
+    for (const it of layout.items) {
+      expect(it.rowTop).toBeGreaterThanOrEqual(it.top)
+      expect(it.rowBottom).toBeLessThanOrEqual(it.bottom)
+    }
+    expect(layout.items[1]!.top).toBeGreaterThanOrEqual(layout.items[0]!.bottom - 0.5)
+    expect(layout.scrolls).toBe(false)
     // The toast stays while the list is open; a pick opens that place.
     await expect(page.locator('.toast')).toHaveCount(1)
     await entries.nth(0).click()

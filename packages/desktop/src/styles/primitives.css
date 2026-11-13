@@ -506,6 +506,23 @@
   color: var(--ink-faint);
 }
 
+/* A reload's places, under "Show what changed" (D103): each a name, its
+   count and its path, two lines, so a row takes their height and not the
+   menu item's one line: held to 30px, each path ran under the next name,
+   the highlight covered a band across two, and the list stood four short
+   rows tall (your Inbox of 2026-11-13). */
+.toast-menu {
+  width: min(520px, calc(100vw - 2 * var(--space-6)));
+}
+/* As specific as the menu item's 30px, which comes later in the sheet. */
+.app-menu-item.toast-menu-item {
+  height: auto;
+  padding-block: var(--space-3);
+}
+.toast-menu-item .suggestion-row {
+  flex: 1;
+}
+
 @keyframes toast-in {
   from {
     opacity: 0;
