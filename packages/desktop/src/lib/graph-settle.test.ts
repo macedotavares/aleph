@@ -204,6 +204,104 @@ describe('settle', () => {
   })
 })
 
+// The finish past 50,000 nodes (`collideOnly`): d3's collision, its
+// candidates found by a grid where d3 builds a quadtree (EA14d, part 6).
+describe('the finish', () => {
+  type N = SimulationNodeDatum & { i: number }
+  /** d3's own: forceCollide, two iterations a tick, at full warmth. */
+  function d3Finish(x: Float64Array, y: Float64Array, r: Float64Array, pad: number, ticks: number, fixed = new Set<number>()) {
+    const nodes: N[] = Array.from(x, (px, i) => (fixed.has(i) ? { i, x: px, y: y[i]!, fx: px, fy: y[i]! } : { i, x: px, y: y[i]! }))
+    const sim = forceSimulation(nodes).stop().force('collide', forceCollide<N>().radius(d => r[d.i]! + pad).iterations(2)).alpha(1).alphaDecay(0)
+    for (let t = 0; t < ticks; t++) sim.tick()
+    return { x: Float64Array.from(nodes, d => d.x!), y: Float64Array.from(nodes, d => d.y!) }
+  }
+  function finish(x: Float64Array, y: Float64Array, r: Float64Array, pad: number, ticks: number, free = new Uint8Array(x.length).fill(1)) {
+    const n = x.length
+    const run = settle({
+      x, y, r, free, anchorX: x, anchorY: y, anchorK: new Float64Array(n), links: new Int32Array(0), degree: new Int32Array(n),
+      forces: { ...FORCES, collidePad: pad }, alpha: 1, collideOnly: ticks,
+    })
+    let t = 0
+    while (run.tick()) t++
+    return { x: run.x, y: run.y, ticks: t + 1 }
+  }
+  /** Nodes another disc covers by more than a tenth of the smaller's radius, as `layout-measures.ts` counts them. */
+  function covered(x: Float64Array, y: Float64Array, r: Float64Array): number {
+    const hit = new Set<number>()
+    for (let i = 0; i < x.length; i++) {
+      for (let j = i + 1; j < x.length; j++) {
+        if (Math.hypot(x[i]! - x[j]!, y[i]! - y[j]!) < r[i]! + r[j]! - 0.1 * Math.min(r[i]!, r[j]!)) {
+          hit.add(i)
+          hit.add(j)
+        }
+      }
+    }
+    return hit.size / x.length
+  }
+
+  it('lands where d3 lands wherever a node touches one other at most', () => {
+    // 300 pairs, each two discs overlapping, the pairs far apart: no push
+    // has another to come before or after it, so the order can't matter.
+    const rand = rng(11)
+    const n = 600
+    const x = new Float64Array(n)
+    const y = new Float64Array(n)
+    const r = new Float64Array(n)
+    for (let p = 0; p < n / 2; p++) {
+      const cx = (p % 20) * 200
+      const cy = Math.floor(p / 20) * 200
+      r[2 * p] = 3 + rand() * 20
+      r[2 * p + 1] = 3 + rand() * 20
+      x[2 * p] = cx
+      y[2 * p] = cy
+      x[2 * p + 1] = cx + (rand() - 0.5) * 10
+      y[2 * p + 1] = cy + (rand() - 0.5) * 10
+    }
+    const ours = finish(x, y, r, 1, 100)
+    const theirs = d3Finish(x, y, r, 1, 100)
+    let most = 0
+    for (let i = 0; i < n; i++) most = Math.max(most, Math.abs(ours.x[i]! - theirs.x[i]!), Math.abs(ours.y[i]! - theirs.y[i]!))
+    expect(ours.ticks).toBe(100)
+    expect(most).toBeLessThan(1e-9)
+    expect(covered(ours.x, ours.y, r)).toBe(0)
+  })
+
+  it('parts a dense pile as d3 does', () => {
+    // 2,000 discs piled in clusters, as cosmos.gl leaves dense regions.
+    const rand = rng(12)
+    const n = 2000
+    const x = new Float64Array(n)
+    const y = new Float64Array(n)
+    const r = new Float64Array(n)
+    for (let i = 0; i < n; i++) {
+      const c = Math.floor(rand() * 12)
+      const a = rand() * Math.PI * 2
+      const d = Math.sqrt(rand()) * 160
+      x[i] = (c % 4) * 400 + Math.cos(a) * d
+      y[i] = Math.floor(c / 4) * 400 + Math.sin(a) * d
+      r[i] = rand() < 0.1 ? 6 + rand() * 22 : 3 + rand() * 4
+    }
+    const before = covered(x, y, r)
+    const ours = covered(...(Object.values(finish(x, y, r, 1, 100)).slice(0, 2) as [Float64Array, Float64Array]), r)
+    const theirs = covered(...(Object.values(d3Finish(x, y, r, 1, 100)) as [Float64Array, Float64Array]), r)
+    expect(before).toBeGreaterThan(0.3)
+    expect(theirs).toBeLessThan(0.02)
+    expect(ours).toBeLessThanOrEqual(theirs + 0.005)
+  })
+
+  it('holds a node it doesn\'t free where it stands', () => {
+    const x = Float64Array.from([0, 2, 4, 300])
+    const y = Float64Array.from([0, 1, 0, 0])
+    const r = Float64Array.from([10, 10, 10, 10])
+    const free = Uint8Array.from([0, 1, 1, 1])
+    const out = finish(x, y, r, 1, 100, free)
+    expect([out.x[0], out.y[0]]).toEqual([0, 0])
+    expect(Math.hypot(out.x[1]! - out.x[0]!, out.y[1]! - out.y[0]!)).toBeGreaterThan(20)
+    const theirs = d3Finish(x, y, r, 1, 100, new Set([0]))
+    expect(covered(out.x, out.y, r)).toBe(covered(theirs.x, theirs.y, r))
+  })
+})
+
 describe('settleNodes', () => {
   it('takes the free nodes first, then the shown ones within reach of them', () => {
     const x = [0, 10, 500, 30, 2000]

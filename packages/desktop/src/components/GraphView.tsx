@@ -230,7 +230,9 @@ function cosmosForces(t: GraphTuning, decay: number): LayoutForces {
  * finished, the layout beats today's on every measure (docs/plans/
  * ea14-the-graph-at-a-million.md, part 1d), in 0.6 s at showoff's size.
  * Today's forces cost about a second a tick at 100,000 nodes: past
- * `fullMost` the finish is the collision alone, a hundred ticks.
+ * `fullMost` the finish is the collision alone, a hundred ticks, its pairs
+ * found by a grid (lib/graph-settle.ts): 2.1 s at 100,000 nodes, 28 s at a
+ * million (EA14d, part 6), where d3's quadtree took 30 s and five minutes.
  */
 const FINISH = { alpha: 1, fullMost: 50_000, ticks: 100, pad: 1 }
 
@@ -250,15 +252,16 @@ const LEVEL_RUN = { alpha: 0.5, decay: 100 }
  * A whole layout's phases timed in advance, for the badge's progress: a run
  * of cosmos.gl's, four steps a frame where they're cheap, 0.65 µs a node a
  * step where they aren't (EA14d, part 4, at 100,000 and a million); the
- * finish, 3 µs a node a tick (the collision alone at 100,000), 3.4 today's
- * forces (showoff's, 74 ticks from full warmth).
+ * finish, 0.28 µs a node a tick (the collision alone, 0.21 at 100,000 and
+ * 0.28 at a million, part 6), 3.4 today's forces (showoff's, 74 ticks from
+ * full warmth).
  */
 function runMs(count: number, run: { alpha: number; decay: number }): number {
   const steps = (run.decay * Math.log(Math.max(run.alpha, 0.0011) / 1e-3)) / Math.log(1e3)
   return steps * Math.max(1000 / 60 / 4, count * 0.00065)
 }
 function finishMs(count: number): number {
-  return count <= FINISH.fullMost ? 74 * count * 0.0034 : FINISH.ticks * count * 0.003
+  return count <= FINISH.fullMost ? 74 * count * 0.0034 : FINISH.ticks * count * 0.00028
 }
 /** The badge names the whole layout once it has run this long. */
 const LAYING_OUT_AFTER_MS = 300

@@ -80,6 +80,7 @@ export interface Settle {
 }
 
 export function settle(input: SettleInput): Settle {
+  if ((input.collideOnly ?? 0) > 0) return collideFinish(input, input.collideOnly!)
   const { x, y, r, free, anchorX, anchorY, anchorK, links, forces } = input
   const n = x.length
   const nodes: Node[] = []
@@ -125,41 +126,186 @@ export function settle(input: SettleInput): Settle {
       node.vy = (node.vy ?? 0) + (anchorY[node.i]! - (node.y ?? 0)) * k * alpha
     }
   }
-  const finish = input.collideOnly ?? 0
   // Today's forces, in today's order: d3's link force reads the velocities
   // the forces before it gave.
-  const sim =
-    finish > 0
-      ? forceSimulation<Node>(nodes).stop().force('collide', forceCollide<Node>().radius(d => r[d.i]! + forces.collidePad).iterations(2)).alpha(1).alphaDecay(0)
-      : forceSimulation<Node>(nodes)
-          .stop()
-          .force('link', linkForce)
-          .force('charge', forceManyBody<Node>().strength(forces.charge).distanceMax(forces.distanceMax).theta(forces.theta ?? 0.9))
-          .force('collide', forceCollide<Node>().radius(d => r[d.i]! + forces.collidePad))
-          .force('anchor', anchor)
-          .alpha(input.alpha)
-          .alphaDecay(SETTLE_DECAY)
-          .alphaMin(SETTLE_ALPHA_MIN)
-  let ticks = 0
+  const sim = forceSimulation<Node>(nodes)
+    .stop()
+    .force('link', linkForce)
+    .force('charge', forceManyBody<Node>().strength(forces.charge).distanceMax(forces.distanceMax).theta(forces.theta ?? 0.9))
+    .force('collide', forceCollide<Node>().radius(d => r[d.i]! + forces.collidePad))
+    .force('anchor', anchor)
+    .alpha(input.alpha)
+    .alphaDecay(SETTLE_DECAY)
+    .alphaMin(SETTLE_ALPHA_MIN)
   const outX = new Float64Array(x)
   const outY = new Float64Array(y)
   return {
     x: outX,
     y: outY,
     tick() {
-      if (finish > 0 ? ticks >= finish : sim.alpha() < sim.alphaMin()) return false
+      if (sim.alpha() < sim.alphaMin()) return false
       sim.tick()
-      ticks++
       for (const node of nodes) {
         outX[node.i] = node.x ?? 0
         outY[node.i] = node.y ?? 0
       }
-      return finish > 0 ? ticks < finish : sim.alpha() >= sim.alphaMin()
+      return sim.alpha() >= sim.alphaMin()
     },
     progress() {
-      if (finish > 0) return Math.min(1, ticks / finish)
       const from = Math.max(input.alpha, SETTLE_ALPHA_MIN)
       return Math.min(1, Math.max(0, Math.log(from / Math.max(sim.alpha(), SETTLE_ALPHA_MIN)) / Math.log(from / SETTLE_ALPHA_MIN || 1)))
+    },
+  }
+}
+
+/** A node that touched none last tick and moves less than this a tick is asleep: only an awake node near it tests it. */
+export const SLEEP_EPS = 0.01
+
+/**
+ * The finish past the size today's forces run at (`collideOnly`): d3's
+ * collision at strength 1, two iterations a tick, and d3's tick after it
+ * (each velocity × 0.6, then added). Where d3 builds a quadtree of the
+ * places at each iteration's start, this files them in a grid of cells
+ * twice the largest radius: 0.35 µs a node a tick at 100,000 nodes, where
+ * d3's quadtree took 3.9 (EA14d, part 6). The nodes take their turns in
+ * d3's order, each pair once, the velocities read as they change; a pair's
+ * push lands in the order its cells come, where d3's lands in the tree's,
+ * so the places differ from d3's in the last digits, the collision the
+ * same. A node asleep (`SLEEP_EPS`) takes no turn of its own; an awake node
+ * near it tests it, so a pair is tested while either of its nodes moves.
+ */
+function collideFinish(input: SettleInput, ticks: number): Settle {
+  const { free } = input
+  const n = input.x.length
+  const x = new Float64Array(input.x)
+  const y = new Float64Array(input.y)
+  const vx = new Float64Array(n)
+  const vy = new Float64Array(n)
+  const r = new Float64Array(n)
+  let most = 0
+  for (let i = 0; i < n; i++) {
+    r[i] = input.r[i]! + input.forces.collidePad
+    if (r[i]! > most) most = r[i]!
+  }
+  const cellOf = new Int32Array(n)
+  const items = new Int32Array(n)
+  let start = new Int32Array(1)
+  let fill = new Int32Array(1)
+  const awake = new Uint8Array(n).fill(1)
+  const touched = new Uint8Array(n)
+  // d3's jiggle, from its own source of randomness.
+  let seed = 1
+  const jiggle = () => ((seed = (1664525 * seed + 1013904223) % 4294967296) / 4294967296 - 0.5) * 1e-6
+
+  /** One of d3's iterations: the grid of the places now, then each awake node's turn. */
+  function iteration() {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
+    for (let i = 0; i < n; i++) {
+      const px = x[i]! + vx[i]!
+      const py = y[i]! + vy[i]!
+      if (px < x0) x0 = px
+      if (px > x1) x1 = px
+      if (py < y0) y0 = py
+      if (py > y1) y1 = py
+    }
+    // Cells twice the largest radius; a spread too wide for its nodes takes
+    // larger cells, four a node at most.
+    let side = 2 * most
+    let cols = Math.floor((x1 - x0) / side) + 1
+    let rows = Math.floor((y1 - y0) / side) + 1
+    while (cols * rows > 4 * n + 64) {
+      side *= 2
+      cols = Math.floor((x1 - x0) / side) + 1
+      rows = Math.floor((y1 - y0) / side) + 1
+    }
+    const cells = cols * rows
+    if (start.length < cells + 1) {
+      start = new Int32Array(cells + 1)
+      fill = new Int32Array(cells)
+    } else start.fill(0, 0, cells + 1)
+    for (let i = 0; i < n; i++) {
+      const cell = Math.floor((y[i]! + vy[i]! - y0) / side) * cols + Math.floor((x[i]! + vx[i]! - x0) / side)
+      cellOf[i] = cell
+      start[cell + 1]!++
+    }
+    for (let c = 0; c < cells; c++) start[c + 1]! += start[c]!
+    fill.set(start.subarray(0, cells))
+    for (let i = 0; i < n; i++) items[fill[cellOf[i]!]!++] = i
+    for (let i = 0; i < n; i++) {
+      if (awake[i] === 0) continue
+      const ri = r[i]!
+      const ri2 = ri * ri
+      const xi = x[i]! + vx[i]!
+      const yi = y[i]! + vy[i]!
+      const reach = ri + most
+      const c0 = Math.max(0, Math.floor((xi - reach - x0) / side))
+      const c1 = Math.min(cols - 1, Math.floor((xi + reach - x0) / side))
+      const r0 = Math.max(0, Math.floor((yi - reach - y0) / side))
+      const r1 = Math.min(rows - 1, Math.floor((yi + reach - y0) / side))
+      for (let row = r0; row <= r1; row++) {
+        for (let col = c0; col <= c1; col++) {
+          const cell = row * cols + col
+          for (let s = start[cell]!, e = start[cell + 1]!; s < e; s++) {
+            const j = items[s]!
+            // Each pair once: from the lower of two awake nodes, from the
+            // awake one of an awake and an asleep.
+            if (j === i || (j < i && awake[j] !== 0)) continue
+            let dx = xi - x[j]! - vx[j]!
+            let dy = yi - y[j]! - vy[j]!
+            let l = dx * dx + dy * dy
+            const rj = r[j]!
+            let rr = ri + rj
+            if (l >= rr * rr) continue
+            if (dx === 0) (dx = jiggle()), (l += dx * dx)
+            if (dy === 0) (dy = jiggle()), (l += dy * dy)
+            l = Math.sqrt(l)
+            l = (rr - l) / l
+            dx *= l
+            dy *= l
+            const rj2 = rj * rj
+            rr = rj2 / (ri2 + rj2)
+            vx[i]! += dx * rr
+            vy[i]! += dy * rr
+            rr = 1 - rr
+            vx[j]! -= dx * rr
+            vy[j]! -= dy * rr
+            touched[i] = 1
+            touched[j] = 1
+          }
+        }
+      }
+    }
+  }
+
+  let done = 0
+  return {
+    x,
+    y,
+    tick() {
+      if (done >= ticks) return false
+      touched.fill(0)
+      iteration()
+      iteration()
+      for (let i = 0; i < n; i++) {
+        if (free[i] === 0) {
+          x[i] = input.x[i]!
+          y[i] = input.y[i]!
+          vx[i] = 0
+          vy[i] = 0
+          awake[i] = touched[i]!
+          continue
+        }
+        vx[i]! *= 0.6
+        vy[i]! *= 0.6
+        x[i]! += vx[i]!
+        y[i]! += vy[i]!
+        awake[i] = touched[i] !== 0 || Math.abs(vx[i]!) + Math.abs(vy[i]!) > SLEEP_EPS ? 1 : 0
+      }
+      done++
+      return done < ticks
+    },
+    progress() {
+      return Math.min(1, done / ticks)
     },
   }
 }
