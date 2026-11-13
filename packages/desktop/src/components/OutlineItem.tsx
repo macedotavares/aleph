@@ -121,7 +121,7 @@ import { catalogAction } from '../lib/action-catalog.js'
 import { readActions } from '../lib/action-registry.js'
 import { eventMatches } from '../lib/keymap.js'
 
-/** The key a tag's Fields list's + row stops and takes the caret under: a field's pick sends it there. */
+/** The key a tag's Fields list's + row takes the caret under: a field's pick sends it there. */
 const addFieldKey = (fieldsBlockId: string): string => `stop:add:${fieldsBlockId}`
 
 /** No panels shown: one array, so the row's facts stay the same object. */
@@ -3313,9 +3313,9 @@ function OutlineItemRow({
     slotKind === FIELDS_KIND ? (
       // Fields' + takes typing, the caret sent here after a field's pick: a
       // letter starts the next field with it, Enter adds an empty one, ↑/↓
-      // and Escape leave (your answer of 2026-11-13).
+      // and Escape leave (your answer of 2026-11-13). No stop for the
+      // arrows passing by: a tag keeps its two, its row and its Fields.
       <>
-        <RowList rank={[RANK.add]} keys={[addFieldKey(item.block.id)]} />
         <AddBlockRow
           label="Add field"
           onAdd={() => addTagSlotRow(parentBlockId, slotKind, effectiveCollapseKey)}
@@ -3326,7 +3326,6 @@ function OutlineItemRow({
               char,
             )
           }}
-          stopKey={addFieldKey(item.block.id)}
           focusKey={addFieldKey(item.block.id)}
         />
       </>
