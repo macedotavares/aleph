@@ -326,10 +326,18 @@ function InverseNameRow({
   onSet: (next: string | null) => Promise<void>
 }) {
   const [draft, setDraft] = useState(value ?? '')
-  useEffect(() => setDraft(value ?? ''), [value])
+  // What was last sent: Enter commits and the blur that follows would send
+  // it again before the definition comes back, a second undo step.
+  const sent = useRef(value)
+  useEffect(() => {
+    setDraft(value ?? '')
+    sent.current = value
+  }, [value])
   const commit = () => {
     const next = draft.trim() === '' ? null : draft.trim()
-    if (next !== value) void onSet(next)
+    if (next === sent.current) return
+    sent.current = next
+    void onSet(next)
   }
   return (
     <div className="settings-row">
