@@ -120,18 +120,31 @@
    the page's own polarity; read in the flipped scheme, the tag took the
    other theme's palette, the light theme's deep blue on a dark card. */
 .graph-tooltip-tag,
+.graph-tooltip-tags,
 .graph-tooltip-label .graph-tooltip-tag-icon {
   color-scheme: light;
 }
 [data-theme='dark'] .graph-tooltip-tag,
+[data-theme='dark'] .graph-tooltip-tags,
 [data-theme='dark'] .graph-tooltip-label .graph-tooltip-tag-icon {
   color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) .graph-tooltip-tag,
+  :root:not([data-theme='light']) .graph-tooltip-tags,
   :root:not([data-theme='light']) .graph-tooltip-label .graph-tooltip-tag-icon {
     color-scheme: dark;
   }
+}
+
+/* A block's tags, each the outline's chip (`TagChip`), its wash and its
+   colour read in the page's own scheme as above, 4px apart as a row's
+   chips are in the outline, wrapping on a narrow card. */
+.graph-tooltip-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: 6px;
 }
 
 .graph-tooltip-tag {

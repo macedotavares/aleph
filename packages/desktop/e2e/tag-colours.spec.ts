@@ -303,24 +303,27 @@ test('the graph fills a tagged disc with the tint, and a mixed edge runs a gradi
     expect(edge!.stops).toHaveLength(2)
     expect(edge!.stops![0]).not.toBe(edge!.stops![1])
 
-    // The tooltip's tag line draws the colour the tag's chip draws in the
-    // outline, the page's own theme's, in both themes (your Inbox,
-    // 2026-11-13: the light theme's deep blue on a dark card). The tooltip
-    // flips its scheme, so the other theme's differs: the tint resolved
-    // inside the card.
+    // The tooltip draws each tag as its chip draws in the outline, its
+    // colour and its wash, the page's own theme's, in both themes (your
+    // Inbox, 2026-11-13: the light theme's deep blue on a dark card; then
+    // the names ran together, with no container). The tooltip flips its
+    // scheme, so the other theme's differs: the tint resolved inside the card.
     const alpha = await graphNode(page, ALPHA_ROW)
-    const tagLine = page.locator('.graph-tooltip-tag')
+    const chips = page.locator('.graph-tooltip-tags .block-tag')
     const before = await page.evaluate(() => document.documentElement.getAttribute('data-theme'))
     try {
       for (const theme of ['light', 'dark']) {
         await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme)
         await page.mouse.move(alpha.sx, alpha.sy)
-        await expect(tagLine).toBeVisible()
+        await expect(chips).toHaveCount(1)
         const chip = await resolve(page, 'var(--tag-neutral)', '.app-main')
         expect(await resolve(page, 'var(--tag-neutral)', '.graph-tooltip')).not.toBe(chip)
-        expect(await tagLine.evaluate(el => getComputedStyle(el).color), theme).toBe(chip)
+        expect(await chips.first().evaluate(el => getComputedStyle(el).color), theme).toBe(chip)
+        // The outline chip's wash (primitives.css, `.block-tag`), in the page's scheme.
+        const wash = await resolve(page, 'color-mix(in oklab, var(--tag-neutral) var(--tag-wash-mix), var(--surface))', '.app-main')
+        expect(await chips.first().evaluate(el => getComputedStyle(el).backgroundColor), theme).toBe(wash)
         await page.mouse.move(5, 300)
-        await expect(tagLine).toHaveCount(0)
+        await expect(chips).toHaveCount(0)
       }
     } finally {
       await page.evaluate((t) => {
@@ -329,14 +332,19 @@ test('the graph fills a tagged disc with the tint, and a mixed edge runs a gradi
       }, before)
     }
 
-    // A row with two tags lists both, each in its own line (your Inbox,
-    // 2026-11-13: XPTO showed #reunião alone of its two). The node keeps
-    // its first tag alone, for its colour; the tooltip reads them all.
+    // A row with two tags lists both, each its chip, 4px apart as a row's
+    // chips are in the outline (your Inbox, 2026-11-13: XPTO showed
+    // #reunião alone of its two). The node keeps its first tag alone, for
+    // its colour; the tooltip reads them all.
     const both = await graphNode(page, BOTH_ROW)
     await page.mouse.move(both.sx, both.sy)
-    await expect(tagLine).toHaveText(['alpha', 'beta'])
+    await expect(chips).toHaveText(['alpha', 'beta'])
+    const [a, b] = [(await chips.nth(0).boundingBox())!, (await chips.nth(1).boundingBox())!]
+    const sameLine = Math.abs(a.y - b.y) < 1
+    if (sameLine) expect(b.x - (a.x + a.width)).toBeCloseTo(4, 0)
+    else expect(b.y - (a.y + a.height)).toBeCloseTo(4, 0)
     await page.mouse.move(5, 300)
-    await expect(tagLine).toHaveCount(0)
+    await expect(chips).toHaveCount(0)
   } finally {
     await ws.close()
   }

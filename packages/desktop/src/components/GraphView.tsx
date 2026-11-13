@@ -9,6 +9,7 @@ import type { GraphShape } from '../lib/held-graph.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
+import { TagChip } from './TagChip.js'
 import { useTagColors } from '../hooks/useTagColors.js'
 import { auditFrame } from '../lib/audit.js'
 import { chromeInset } from '../lib/chrome.js'
@@ -2822,13 +2823,13 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
               tooltip.label
             )}
           </div>
-          {tooltip.kind === 'block' &&
-            tooltip.tags.map((tag) => (
-              <div key={tag} className="graph-tooltip-tag" style={tintOf(tag)}>
-                <TagIcon className="graph-tooltip-tag-icon" />
-                {displayTagName(tag)}
-              </div>
-            ))}
+          {/* Each tag as its chip draws it in the outline, the outline's gap
+              between them (your word of 2026-11-13: the names ran together). */}
+          {tooltip.kind === 'block' && tooltip.tags.length > 0 && (
+            <div className="graph-tooltip-tags">
+              {tooltip.tags.map((tag) => <TagChip key={tag} tag={tag} readOnly />)}
+            </div>
+          )}
           {tooltip.kind === 'tag' && (
             <div className="graph-tooltip-tag">Tag</div>
           )}
