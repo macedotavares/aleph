@@ -19,7 +19,7 @@
 // the placements it dropped, so the two can't disagree on a byte.
 
 import { formatInverseFor, formatPartOfFor } from './tag-field-settings.js'
-import { CODE_KIND, QUOTE_KIND, codeTitle, dateOfId, formatOrgLink, readMonthHeading, readYearHeading, timeOfId, zonedInstant } from '@aleph/shared'
+import { CODE_KIND, QUOTE_KIND, codeTitle, dateOfId, formatOrgLink, readMonthHeading, readYearHeading, timeOfId, yearOfId, zonedInstant } from '@aleph/shared'
 import { formatAliases } from './aliases.js'
 import { ANCHOR_FILE, HOME_FILE, isQuietNode, libraryFile, monthFile, ownLinesAsTop, quietTop, yearFile } from './folder.js'
 import { flattenOrgLabel } from './links.js'
@@ -69,6 +69,13 @@ function isEmptyCalendarSubtree(
   if (kids === undefined) return true
   if (depth >= 3) return kids.length === 0
   return kids.every(c => isEmptyCalendarSubtree(c, depth + 1, data))
+}
+
+/** A year named elsewhere (a link, a placement) with no month that writes a file. */
+function keepsQuietFile(nodeId: string, data: SerializeData): boolean {
+  if (yearOfId(nodeId) === null) return false
+  if (!data.linkedIds.has(nodeId) && !data.clonedCanonical.has(nodeId)) return false
+  return (data.children.get(nodeId) ?? []).every(c => isEmptyCalendarSubtree(c, 2, data))
 }
 
 /** Keep a placement's freshly rendered own lines in the cache. */
@@ -530,8 +537,11 @@ function writeNodeFile(
   parts.push(ownLinesAsTop(own))
   written.add(nodeId)
   writeChildren(nodeId, 0, parts, data, calendarDepth, written, cache, folder)
-  // A quiet node's file that says nothing isn't written (EA12c).
-  if (parts.length === 1 && parts[0] === quietTop(nodeId)) folder.files.delete(path)
+  // A quiet node's file that says nothing isn't written (EA12c), and the
+  // join makes the node. A year with no month's file under it the join
+  // can't make: one a link or a placement elsewhere names keeps its file,
+  // so a load finds it where the link points, as the text whole has it.
+  if (parts.length === 1 && parts[0] === quietTop(nodeId) && !keepsQuietFile(nodeId, data)) folder.files.delete(path)
 }
 
 /**

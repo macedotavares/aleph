@@ -188,6 +188,30 @@ describe('the folder', () => {
     expect(joinFolder(files).text).toBe(serialize(data))
   })
 
+  it('keeps a year’s file, saying nothing, while a link or a pin names it and no month’s file is under it', () => {
+    // No month under it writes a file, so the join can't make it: a pin in
+    // Favorites, or a link, would point at a year no file holds.
+    const pinned = workspace()
+    pinned.children.set(Y2026, ['m9'])
+    pinned.children.set(FAVORITES_BLOCK_ID, ['p1', Y2026])
+    pinned.clonedCanonical.set(Y2026, DAYS_BLOCK_ID)
+    const files = serializeFolder(pinned)
+    expect(files.get('calendar/2026.org')).toBe(`:PROPERTIES:\n:ID: ${Y2026}\n:END:\n#+title: 2026\n`)
+    expect(joinFolder(files).text).toBe(serialize(pinned))
+
+    const linked = workspace()
+    linked.children.set(Y2026, ['m9'])
+    linked.linkedIds.add(Y2026)
+    expect(serializeFolder(linked).has('calendar/2026.org')).toBe(true)
+    expect(joinFolder(serializeFolder(linked)).text).toBe(serialize(linked))
+
+    // With a month's file under it, the join makes it, and its file goes.
+    const withMonth = workspace()
+    withMonth.linkedIds.add(Y2026)
+    expect(serializeFolder(withMonth).has('calendar/2026.org')).toBe(false)
+    expect(joinFolder(serializeFolder(withMonth)).text).toBe(serialize(withMonth))
+  })
+
   it('cuts the one text into the files the writer writes', () => {
     const data = workspace()
     data.preamble = '# -*- mode: org -*-\n'
