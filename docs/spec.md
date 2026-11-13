@@ -2513,10 +2513,11 @@ Cmd+Opt+← expand or collapse one level at a time across the view; a level
 that would show more than 1,000 rows (children and field values) asks
 first, in a toast, with Proceed (the same keys again) and Hoist into this
 row (Cmd+.), any other key or press sending it away (2026-10-20,
-`docs/plans/expansion-guard.md`). Cmd+Opt+← closes a search node's query
-panel and a row's Properties section with their row's level, rows under it
-or none, so a page closes in as many presses as its levels; Cmd+Opt+→
-opens rows alone, a panel opening on its own click (since 2026-11-13). Cmd+.
+`docs/plans/expansion-guard.md`). A search node, whose open fold shows its
+query, and a row showing its Properties section are each a level to
+Cmd+Opt+←, rows under them or none, so a page closes in as many presses as
+its levels; a search node closes whole, its query panel keeping its own
+state, and Cmd+Opt+→ opens rows alone (since 2026-11-13). Cmd+.
 hoists and Cmd+Shift+. goes up a level. Collapse all, on the palette with
 no keys of its own (Settings › Shortcuts can give it some), folds every row
 of the page in front, a hoisted row's, a day's or the continuous

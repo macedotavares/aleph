@@ -311,18 +311,15 @@ export interface SearchSetupPanelProps {
 
 const SAVE_DEBOUNCE_MS = 250
 
-/**
- * The key a search node's query panel folds under. The `searchpanel:`
- * prefix opts it into CollapseContext's "default expanded": a new search
- * node lands with its query open, no click needed. Its row reports it open
- * to the level keys, which close it with the row's level (2026-11-13).
- */
-export function searchPanelKey(blockId: string, placementId: string | undefined): string {
-  return placementId ? `searchpanel:${blockId}:${placementId}` : `searchpanel:${blockId}`
-}
-
 export function SearchSetupPanel({ blockId, placementId }: SearchSetupPanelProps) {
-  const collapseKey = searchPanelKey(blockId, placementId)
+  // `searchpanel:` prefix opts the key into the "default expanded" semantics
+  // in CollapseContext — a freshly-created search node lands with its filter
+  // UI open without requiring the user to click to reveal it. The level keys
+  // never touch it: Cmd+Opt+← closes the search node, and the panel opens
+  // as it was when the node opens again (your look of 2026-11-13).
+  const collapseKey = placementId
+    ? `searchpanel:${blockId}:${placementId}`
+    : `searchpanel:${blockId}`
   const { collapsed, toggle } = useBlockCollapse(collapseKey)
   const { definitions } = usePropertyDefinitions()
   const { bump } = useDataVersion()

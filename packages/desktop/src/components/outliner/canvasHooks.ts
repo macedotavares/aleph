@@ -1382,23 +1382,20 @@ export function useOutlinerShortcuts(
       } else {
         // Close every row whose children are on screen at the deepest such
         // depth: the horizon moves up one level. A row a fold can't reach
-        // (`foldable`) is no level to close. A search node's query panel
-        // and a row's Properties section close with their row's level, rows
-        // under it or none, so a page closes in as many presses as its
-        // levels (your answer of 2026-11-13; the panels had stood open
-        // after every row closed, and the press rang). Once the fold lands,
-        // a key it folded that is still open is logged and counts as closed
-        // for this press, which closes the level above: a press never
-        // stalls at a level it couldn't close
-        // (docs/plans/levels-never-stall.md).
+        // (`foldable`) is no level to close. A row whose open fold shows
+        // something besides rows, a search node's query or a Properties
+        // section, is a level too, rows under it or none, so a page closes
+        // in as many presses as its levels; the search node closes whole,
+        // its query panel keeping its own state (your answers of
+        // 2026-11-13). Once the fold lands, a row it folded that is still
+        // open is logged and counts as closed for this press, which closes
+        // the level above: a press never stalls at a level it couldn't
+        // close (docs/plans/levels-never-stall.md).
         const stuck = new Set<string>()
-        /** What the row shows open that a fold closes: its rows' or its fields' key, and its panels'. */
+        /** The key a fold of the row closes, while it shows anything open. */
         const openKeys = (row: VisibleRow): string[] => {
-          const out: string[] = []
           const key = collapseKeyOf(row)
-          if ((row.open || row.fieldsOpen) && row.foldable && key !== undefined) out.push(key)
-          for (const panel of row.panels) out.push(panel)
-          return out
+          return (row.open || row.foldShows) && row.foldable && key !== undefined ? [key] : []
         }
         const closes = (row: VisibleRow): string[] => openKeys(row).filter((key) => !stuck.has(key))
         for (;;) {

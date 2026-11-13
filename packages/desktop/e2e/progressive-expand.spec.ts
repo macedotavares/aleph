@@ -260,18 +260,20 @@ test('on the Tags page Cmd+Opt+← closes one level a press, back to the tags, w
   }
 })
 
-// Your answer of 2026-11-13, with your Home's screenshot: every top-level row
-// closed, Tarefas' query panel still open, and Bruno's Properties (a #pessoa
-// row with nothing under it, its empty field's chip) too. Cmd+Opt+← closes a
-// query panel and a Properties section with their row's level; Cmd+Opt+→
-// opens rows alone.
+// Your answers of 2026-11-13, with your Home's screenshots: every top-level
+// row closed, Tarefas' query panel still open, and Bruno's Properties (a
+// #pessoa row with nothing under it, its empty field's chip) too. Then, after
+// the first fix: Tarefas stayed open, its panel folded to "› Search". Cmd+Opt+←
+// closes a search node whole and a row's Properties with their row's level,
+// each panel keeping its own state; Cmd+Opt+→ opens rows alone.
 const PANELS_EMAIL = 'cd000000-0000-4000-a000-0000000000e1'
 const PANELS = `* Root
 ${D('00000000-0000-0000-0000-000000000001')}** Home
 ${D('00000000-0000-0000-0000-000000000008')}*** Equipa
 ${D('cd000000-0000-4000-a000-000000000001')}**** Bruno  :pessoa:
 ${D('cd000000-0000-4000-a000-000000000002')}*** Tarefas
-${D('cd000000-0000-4000-a000-000000000003', ':KIND: search\n:QUERY: {"filter":{"kind":"all","children":[]}}\n')}** Library
+${D('cd000000-0000-4000-a000-000000000003', ':KIND: search\n:QUERY: {"filter":{"kind":"all","children":[]}}\n')}*** Reuniões
+${D('cd000000-0000-4000-a000-000000000004', ':KIND: search\n:QUERY: {"filter":{"kind":"tag","op":"has-any","tags":["pessoa"]}}\n')}** Library
 ${D('00000000-0000-0000-0000-000000000002')}** Tags
 ${D('00000000-0000-0000-0000-000000000004')}*** pessoa
 ${D('cd000000-0000-4000-a000-000000000010')}**** Fields
@@ -280,40 +282,44 @@ ${D('cd000000-0000-4000-a000-000000000011', ':KIND: fields\n')}***** [[ref:${PAN
 ${D('00000000-0000-0000-0000-000000000005')}*** email
 ${D(PANELS_EMAIL, ':TYPE: text\n:MULTI: false\n')}`
 
-test('Cmd+Opt+← closes a search node\'s query panel and a row\'s Properties with their row\'s level, and Cmd+Opt+→ opens rows alone', async () => {
+test('Cmd+Opt+← closes a search node whole and a row\'s Properties with their row\'s level, each panel keeping its state', async () => {
   const ws = await launchWith(PANELS)
   const { page } = ws
   try {
     await page.locator('.sidebar-item-label', { hasText: 'Home' }).first().click()
     await expect(page.locator('.block-editor-input', { hasText: /^Equipa$/ })).toBeVisible()
-    const shown = (selector: string) => page.evaluate((s) => [...document.querySelectorAll(s)].filter((e) => (e as HTMLElement).offsetParent !== null && (e as HTMLElement).getBoundingClientRect().height > 0).length, selector)
-    const query = () => shown('.search-setup-panel')
-    const fields = () => shown('.block-properties-item .property-table-row, .block-properties-item .property-tray')
-    const bruno = () => shown('.outline-item-row:has(.block-editor-input) .block-editor-input:is(:not(:empty))')
-    // Everything open: Equipa, then Bruno's Properties; Tarefas with its query.
+    /** Each search node's "Search" toggle on screen, in order: open or folded. */
+    const queries = () => page.evaluate(() => [...document.querySelectorAll('.disclosure-toggle')]
+      .filter((e) => e.querySelector('.disclosure-toggle-label')?.textContent === 'Search')
+      .map((e) => (e.classList.contains('is-expanded') ? 'open' : 'folded')))
+    const fields = () => page.locator('.block-properties-item .property-table-row, .block-properties-item .property-tray').count()
+    // Everything open: Equipa, then Bruno's Properties; both search nodes with their queries.
     for (let i = 0; i < 4; i++) {
       await page.keyboard.press('Meta+Alt+ArrowRight')
       await page.waitForTimeout(600)
     }
-    await expect.poll(query).toBe(1)
+    await expect.poll(queries).toEqual(['open', 'open'])
     await expect.poll(fields).toBeGreaterThan(0)
-    await expect(page.locator('.block-editor-input', { hasText: /^Bruno$/ })).toBeVisible()
-    // Closed a level a press, the panels with their rows, then the bell.
+    await expect(page.locator('.block-editor-input', { hasText: /^Bruno$/ }).first()).toBeVisible()
+    // Reuniões' query folded by its own click: it stays so.
+    await page.locator('.disclosure-toggle', { hasText: 'Search' }).nth(1).click()
+    await expect.poll(queries).toEqual(['open', 'folded'])
+    // Closed a level a press: the search nodes whole, toggles and all, and
+    // Bruno's Properties with Equipa's level.
     for (let i = 0; i < 4; i++) {
       await page.keyboard.press('Meta+Alt+ArrowLeft')
       await page.waitForTimeout(600)
     }
-    expect(await query()).toBe(0)
+    await expect.poll(queries).toEqual([])
     expect(await fields()).toBe(0)
     await expect(page.locator('.block-editor-input', { hasText: /^Bruno$/ })).toHaveCount(0)
-    expect(await bruno()).toBeGreaterThan(0)
-    // Cmd+Opt+→ opens the rows, and Tarefas' query stays closed.
+    // Cmd+Opt+→ opens the rows, each query as it was.
     for (let i = 0; i < 3; i++) {
       await page.keyboard.press('Meta+Alt+ArrowRight')
       await page.waitForTimeout(600)
     }
-    await expect(page.locator('.block-editor-input', { hasText: /^Bruno$/ })).toBeVisible()
-    expect(await query()).toBe(0)
+    await expect(page.locator('.block-editor-input', { hasText: /^Bruno$/ }).first()).toBeVisible()
+    await expect.poll(queries).toEqual(['open', 'folded'])
   } finally {
     await ws.close()
   }

@@ -14,7 +14,7 @@ import { useRowsClipboard } from '../hooks/useRowsClipboard.js'
 import { CLONE_WARNING_HOLD_MS } from '../lib/motion.js'
 import { listingRow } from '../lib/decoration.js'
 import { BlockPropertiesSection } from './BlockPropertiesSection.js'
-import { SearchSetupPanel, searchPanelKey } from './SearchSetupPanel.js'
+import { SearchSetupPanel } from './SearchSetupPanel.js'
 import type { BlockWithPlacement, SearchQuery } from '@aleph/shared'
 import { useBlockEditor } from '../hooks/useBlockEditor.js'
 import { useChildren } from '../hooks/useChildren.js'
@@ -39,7 +39,7 @@ import { useAddTagSlotRow } from '../hooks/useAddTagSlotRow.js'
 import { AddBlockRow } from './AddBlockRow.js'
 import { ShowMoreRows } from './ShowMoreRows.js'
 import { useBlockCollapse } from '../hooks/useBlockCollapse.js'
-import { useCollapseContext, useCollapsed, useCollapsedKeys } from '../contexts/CollapseContext.js'
+import { useCollapseContext, useCollapsedKeys } from '../contexts/CollapseContext.js'
 import { useLinkClickHoist } from '../hooks/useLinkClickHoist.js'
 import { useOpenElsewhere } from '../hooks/useOpenElsewhere.js'
 import { useAutoLinkClick } from '../hooks/useAutoLinkClick.js'
@@ -123,9 +123,6 @@ import { eventMatches } from '../lib/keymap.js'
 
 /** The key a tag's Fields list's + row takes the caret under: a field's pick sends it there. */
 const addFieldKey = (fieldsBlockId: string): string => `stop:add:${fieldsBlockId}`
-
-/** No panels shown: one array, so the row's facts stay the same object. */
-const NO_KEYS: readonly string[] = []
 
 // Every anchor: none is ever merged away, deleted or turned into something else.
 const PROTECTED_IDS = ANCHOR_BLOCK_IDS
@@ -751,14 +748,11 @@ function OutlineItemRow({
   // collapse affordance from the bullet in that case.
   const isInNonCollapsibleHost = belowSlotAppend != null
   const bulletHasHiddenContent = isInNonCollapsibleHost ? false : hasHiddenContent
-  // What Cmd+Opt+← closes with the row's level besides its rows (your
-  // answer of 2026-11-13): its query panel, open by a toggle of its own,
-  // and its Properties section, which its own fold shows. Both count as a
-  // level, rows under the row or none.
-  const queryKey = isSearchKind ? searchPanelKey(item.block.id, item.placement?.id) : ''
-  const queryFolded = useCollapsed(queryKey)
-  const shownPanels = useMemo(() => (isSearchKind && !collapsed && !queryFolded ? [queryKey] : NO_KEYS), [isSearchKind, collapsed, queryFolded, queryKey])
-  const fieldsOpen = !collapsed && (hasProperties || hasInheritedFields || hasSettingsRows)
+  // The row's open fold shows something besides rows: a search node's
+  // query, or its Properties section. Cmd+Opt+← closes the row with its
+  // level, rows under it or none; the query panel keeps its own state (your
+  // answers of 2026-11-13).
+  const foldShows = !collapsed && (isSearchKind || hasProperties || hasInheritedFields || hasSettingsRows)
 
   // Reactive wrapper-collapse: when this row's local children transition from
   // some-to-zero AND its content is a sole-link to a different block (i.e.
@@ -3350,8 +3344,7 @@ function OutlineItemRow({
           placementId={item.placement?.id}
           collapseKey={effectiveCollapseKey}
           foldable={!openWhatever}
-          panels={shownPanels}
-          fieldsOpen={fieldsOpen}
+          foldShows={foldShows}
           propertyValueId={propertyValueId}
           propertyId={propertyId}
           libraryEntry={isLibraryEntry}
@@ -3451,8 +3444,7 @@ function OutlineItemRow({
       calendar={isCalendarBlock || decoration.dayHeading === true}
       stayOpen={decoration.dayHeading === true}
       foldable={!openWhatever}
-      panels={shownPanels}
-      fieldsOpen={fieldsOpen}
+      foldShows={foldShows}
       pillMode={isPill || isVirtualPill}
       {...(decoration.dayHeading === true ? { itemClassName: 'is-day-heading' } : {})}
       {...((isPill && isEditingPill) || isVirtualPill || taskState !== null || isCodeKind || isQuoteKind || decoration.header === true || decoration.dayHeading === true
