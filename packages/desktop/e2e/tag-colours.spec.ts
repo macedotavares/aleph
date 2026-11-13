@@ -352,10 +352,14 @@ ${drawer('00000000-0000-0000-0000-000000000004')}*** pessoa
     await gotoSection(page, 'Home')
     const widgets = page.locator('.pill-widget')
     await expect(widgets).toHaveCount(2)
-    // A press past the pill's end puts the caret after it, the pill not selected.
+    // A press past the pill's end, in its row, puts the caret after it, the
+    // pill not selected. Since a row's tags follow its text (D115) the widget
+    // is as wide as its pill and the row's tag chip comes after it, so the
+    // press lands at the text cell's empty end.
     const ring = async (i: number) => {
       const box = (await widgets.nth(i).boundingBox())!
-      await page.mouse.click(box.x + box.width - 10, box.y + box.height / 2)
+      const cell = (await widgets.nth(i).locator('xpath=ancestor::*[contains(@class, "block-title-cell")][1]').boundingBox())!
+      await page.mouse.click(cell.x + cell.width - 8, box.y + box.height / 2)
       await expect(widgets.nth(i)).toHaveAttribute('data-slot', 'caretRight')
       return widgets.nth(i).locator('.clone-pill').evaluate((el) => getComputedStyle(el).borderTopColor)
     }
