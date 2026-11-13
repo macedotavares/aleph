@@ -626,6 +626,44 @@ test('copying a chip keeps the link, and pasting it lands live', async () => {
   }
 })
 
+test('a selected chip copies its link, cuts out of the row, and pastes back live', async () => {
+  const ws = await launchWith(ORG)
+  try {
+    const { page } = ws
+    await focusNewHomeRow(page)
+    await page.keyboard.type('mock ', { delay: 20 })
+    await pasteFile(page, 'shot.png')
+    const chip = page.locator('.file-chip')
+    await chip.waitFor()
+
+    // The caret sits after the chip: ArrowLeft selects it whole. Copy takes
+    // its link as Org writes it (your Inbox, 2026-11-13: nothing was copied).
+    await page.keyboard.press('ArrowLeft')
+    await expect(chip).toHaveAttribute('data-selected', 'true')
+    await page.evaluate(() => navigator.clipboard.writeText(''))
+    await page.keyboard.press('Meta+c')
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('[[file:assets/shot.png][shot.png]]')
+    await expect(chip).toHaveCount(1)
+
+    // Cut takes it out of the row, as Backspace on it does, and keeps the link.
+    await page.evaluate(() => navigator.clipboard.writeText(''))
+    await page.keyboard.press('Meta+x')
+    await expect(chip).toHaveCount(0)
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('[[file:assets/shot.png][shot.png]]')
+    await expect.poll(() => orgText(ws.dir)).not.toContain('[[file:assets/shot.png]')
+
+    // Pasted into a fresh row, it comes back live.
+    await page.keyboard.press('Escape')
+    await focusNewHomeRow(page)
+    await page.keyboard.press('Meta+v')
+    await expect(chip).toHaveCount(1)
+    await page.keyboard.press('Escape')
+    await expect.poll(() => orgText(ws.dir)).toContain('[[file:assets/shot.png][shot.png]]')
+  } finally {
+    await ws.close()
+  }
+})
+
 test('a chip selects like a pill: arrows, two-step delete, and the expanding click', async () => {
   const ws = await launchWith(ORG)
   try {

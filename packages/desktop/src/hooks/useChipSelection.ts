@@ -1,6 +1,6 @@
 import { useCallback, useRef } from 'react'
-import type { KeyboardEvent as ReactKeyboardEvent, RefObject } from 'react'
-import { chipBesideCursor, setCursorBesideChip } from '../lib/editor-dom.js'
+import type { ClipboardEvent as ReactClipboardEvent, KeyboardEvent as ReactKeyboardEvent, RefObject } from 'react'
+import { chipBesideCursor, serializeSelection, setCursorBesideChip } from '../lib/editor-dom.js'
 import { isModKey } from '../lib/keys.js'
 
 // An attachment chip selects the way a pill does (the user's notes,
@@ -104,5 +104,40 @@ export function useChipSelection({
     [divRef, current, clearChipSelection, selectChip, onRemove, onActivate],
   )
 
-  return { handleChipKeyDown, selectChip, clearChipSelection }
+  /**
+   * Copy and cut of a selected chip (your Inbox of 2026-11-13): the text
+   * selection is collapsed while a chip is the selection, so the row's own
+   * copy found nothing. The clipboard gets the chip's link as Org writes it,
+   * which a paste brings back live (A3); a cut then takes the chip out, as
+   * Backspace on it does. True when the chip took the event.
+   */
+  const handleChipClipboard = useCallback(
+    (e: ReactClipboardEvent<HTMLDivElement>): boolean => {
+      const el = divRef.current
+      const chip = current()
+      if (!el || !chip) return false
+      const sel = window.getSelection()
+      if (!sel) return false
+      const kept = sel.rangeCount > 0 ? sel.getRangeAt(0).cloneRange() : null
+      const whole = document.createRange()
+      whole.selectNode(chip)
+      sel.removeAllRanges()
+      sel.addRange(whole)
+      const text = serializeSelection(el)
+      sel.removeAllRanges()
+      if (kept) sel.addRange(kept)
+      if (text === null) return false
+      e.preventDefault()
+      e.clipboardData.setData('text/plain', text)
+      if (e.type === 'cut') {
+        const path = chip.dataset['filePath']
+        clearChipSelection()
+        if (path) onRemove(path)
+      }
+      return true
+    },
+    [divRef, current, clearChipSelection, onRemove],
+  )
+
+  return { handleChipKeyDown, handleChipClipboard, selectChip, clearChipSelection }
 }

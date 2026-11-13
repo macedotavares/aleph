@@ -2501,7 +2501,7 @@ function OutlineItemRow({
   // bridges the declaration order.
   const removeLinkRef = useRef<(path: string) => void>(() => {})
   const activateChipRef = useRef<(chip: HTMLElement) => void>(() => {})
-  const { handleChipKeyDown, selectChip, clearChipSelection } = useChipSelection({
+  const { handleChipKeyDown, handleChipClipboard, selectChip, clearChipSelection } = useChipSelection({
     divRef,
     onRemove: path => removeLinkRef.current(path),
     onActivate: chip => activateChipRef.current(chip),
@@ -3646,8 +3646,8 @@ function OutlineItemRow({
                 }
                 handlePillDoubleClick()
               }}
-              onCopy={handleCopy}
-              onCut={handleCut}
+              onCopy={(e) => { if (!handleChipClipboard(e)) handleCopy(e) }}
+              onCut={(e) => { if (!handleChipClipboard(e)) handleCut(e) }}
               onPaste={e => {
                 // Files land as attachments on every surface; a gesture's
                 // own paste (a value cell's single line) takes the rest.
