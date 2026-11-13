@@ -188,7 +188,10 @@ test.describe('mentions and pills', () => {
       await expect(menu).toBeVisible()
       // §10a case B, closed 2026-09-23 — the menu comes from the block.
       await expect(menu).toContainText('Turn into search node')
-      await expect(menu).toContainText('Show in graph')
+      // Offered only for a block the graph draws (your word, 2026-10-16),
+      // and a value that lives only in its field draws none: its links are
+      // drawn from the rows holding it (docs/plans/graph-values.md).
+      await expect(menu).not.toContainText('Show in graph')
     })
   })
 })
