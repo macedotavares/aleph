@@ -250,6 +250,15 @@ test('the graph fills a tagged disc with the tint, and a mixed edge runs a gradi
         else document.documentElement.setAttribute('data-theme', t)
       }, before)
     }
+
+    // A row with two tags lists both, each in its own line (your Inbox,
+    // 2026-11-13: XPTO showed #reunião alone of its two). The node keeps
+    // its first tag alone, for its colour; the tooltip reads them all.
+    const both = await graphNode(page, BOTH_ROW)
+    await page.mouse.move(both.sx, both.sy)
+    await expect(tagLine).toHaveText(['alpha', 'beta'])
+    await page.mouse.move(5, 300)
+    await expect(tagLine).toHaveCount(0)
   } finally {
     await ws.close()
   }

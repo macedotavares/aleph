@@ -290,6 +290,8 @@ function settleForces(t: GraphTuning): SettleForces {
 interface TooltipState {
   kind: GraphNodeKind
   tag: string | null
+  /** A block's every tag, in its row's order; the node keeps its first alone, for its colour. */
+  tags: string[]
   label: string
   pageX: number
   pageY: number
@@ -1299,13 +1301,20 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     }
     // The tooltip of the node under the pointer, once its label is read: the
     // hover's delay covers the read, which entering the node starts.
+    // A block's tags are read with its label (your Inbox of 2026-11-13: XPTO
+    // showed #reunião alone of its two).
     function showTooltip(i: number) {
       const slot = shape.slots[i]!
-      void names.want([slot]).then(() => {
+      const tag = tagName(shape, i)
+      const tags = isTag(i) || tag === null
+        ? Promise.resolve(tag === null ? [] : [tag])
+        : idOf(i).then(id => (id === undefined ? [tag] : localDataService.getBlockTags(id).then(ts => ts.map(t => t.tag), () => [tag])))
+      void Promise.all([names.want([slot]), tags]).then(([, all]) => {
         if (!alive || hovered?.i !== i || hovered.previewing || dragging !== -1) return
         setTooltip({
           kind: isTag(i) ? 'tag' : 'block',
-          tag: tagName(shape, i),
+          tag,
+          tags: all,
           label: names.label(slot) ?? '',
           pageX: hovered.x,
           pageY: hovered.y,
@@ -2638,10 +2647,11 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
   // seam as the chip: `--tag-tint` on the element, today's ink as the
   // fallback. On the tooltip's inverted surface the var resolves to the
   // other theme's palette (primitives.css flips its colour scheme).
-  const tooltipTagName = tooltip?.tag ? tagColors.get(tooltip.tag) : undefined
-  const tooltipTint = tooltipTagName
-    ? ({ '--tag-tint': tagTintVar(tooltipTagName) } as CSSProperties)
-    : undefined
+  const tintOf = (tag: string | null): CSSProperties | undefined => {
+    const colour = tag === null ? undefined : tagColors.get(tag)
+    return colour ? ({ '--tag-tint': tagTintVar(colour) } as CSSProperties) : undefined
+  }
+  const tooltipTint = tintOf(tooltip?.tag ?? null)
 
   if (data && data.slots.length === 0) {
     return (
@@ -2812,12 +2822,13 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
               tooltip.label
             )}
           </div>
-          {tooltip.kind === 'block' && tooltip.tag && (
-            <div className="graph-tooltip-tag" style={tooltipTint}>
-              <TagIcon className="graph-tooltip-tag-icon" />
-              {displayTagName(tooltip.tag)}
-            </div>
-          )}
+          {tooltip.kind === 'block' &&
+            tooltip.tags.map((tag) => (
+              <div key={tag} className="graph-tooltip-tag" style={tintOf(tag)}>
+                <TagIcon className="graph-tooltip-tag-icon" />
+                {displayTagName(tag)}
+              </div>
+            ))}
           {tooltip.kind === 'tag' && (
             <div className="graph-tooltip-tag">Tag</div>
           )}
