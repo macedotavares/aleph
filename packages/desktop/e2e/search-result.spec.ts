@@ -38,7 +38,8 @@ ${d('tv000000-0000-4000-a000-000000000010')}** Library
 ${d('00000000-0000-0000-0000-000000000002')}*** Apollo  :project:
 ${d('tv000000-0000-4000-a000-000000000020')}*** Gemini  :project:
 ${d('tv000000-0000-4000-a000-000000000021')}*** Rex  :client:
-${d('tv000000-0000-4000-a000-000000000022')}** Tags
+${d('tv000000-0000-4000-a000-000000000022')}*** Car Rental  :client:
+${d('tv000000-0000-4000-a000-000000000023')}** Tags
 ${d('00000000-0000-0000-0000-000000000004')}*** task
 **** Fields
 ${d('tv000000-0000-4000-a000-000000000030', ':KIND: fields\n')}***** [[ref:${PROJECT}][project]]
@@ -204,14 +205,21 @@ test('a node outside the search is listed with the tag a pick gives it, and @ op
     // Rex is a #client, outside the search. `@` is typed out of habit: the
     // field's list is the picker here, and the name is what follows it.
     await page.keyboard.type('@Re')
+    // Only a node whose text starts with what was typed: Car Rental holds
+    // "Re" in its second word, and isn't offered (your answer of 2026-11-13).
     const outside = popup(page).locator('.mention-autocomplete-item')
     await expect(outside.locator('.property-name-suggestion-label')).toHaveText(['Rex'])
     await expect(outside.locator('.property-name-suggestion-type')).toHaveText(['+ #project'])
-    // New says the tag too, as the outside node does, in the same place.
+    // New says the tag too, as the outside node does; it comes first, and
+    // the highlight starts on it, the field having no match of its own.
     await expect(popup(page).locator('.mention-autocomplete-create .property-name-suggestion-label')).toHaveText('+ New "Re"')
     await expect(popup(page).locator('.mention-autocomplete-create .property-name-suggestion-type')).toHaveText('+ #project')
     await expect(page.locator('.mention-autocomplete-create', { hasText: '+ Create' })).toHaveCount(0)
+    await expect(popup(page).locator('button').first()).toHaveClass(/mention-autocomplete-create/)
+    await expect(popup(page).locator('.mention-autocomplete-create.mention-autocomplete-item--selected')).toHaveCount(1)
 
+    // A node outside is reached by the arrows alone: Enter never tags one unasked.
+    await page.keyboard.press('ArrowDown')
     await page.keyboard.press('Enter')
     await expect(projectCell(page).locator('.property-field-values .clone-pill')).toHaveText('Rex')
     await expect.poll(() => launchDrawer(ws)).toMatch(/:project: \[\[id:tv000000-0000-4000-a000-000000000022\]\[Rex\]\]/)

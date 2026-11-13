@@ -1268,10 +1268,15 @@ its panel open, where any search is built, about tags or anything else
 (2026-10-13; it used to ask for a tag and write "Nodes tagged <tag>"). A
 search with no clause, like no search at all, narrows nothing: any node is
 a value, found as you type. The cell keeps only a pick. When the search
-asks for a tag, the other nodes the typed name finds follow its own, each
-marked `+ #project`: a pick gives the node the tag and picks it, as one undo
-step (a node made inline and never tagged). The block that holds the field
-is not offered. A name that matches no node is offered last:
+asks for a tag, the other nodes whose text starts with the typed name
+follow its own ("Porto" offers Porto or Porto Alegre, never Piloto no
+Porto), each marked `+ #project`, reached by the arrows alone, so Enter
+never tags one unasked: a pick gives the node the tag and picks it, as one
+undo step (a node made inline and never tagged). The block that holds the
+field is not offered. A name that matches no node is offered first, as the
+@ menu's Create row is, ↑ from the first row reaching it; the highlight
+starts on the field's own first match, or on it when there is none
+(since 2026-11-13; it came last):
 `New #project "Mercury"` when the search asks for a tag, which creates the
 node with it; `New "Mercury"` with no search, a plain node filed in the
 Library as a link target; nothing when the search asks for no tag.

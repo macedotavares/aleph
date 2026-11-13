@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { parseDateValue, rankByWords, type Block, type PrimitiveType, type PropertyValue, type ValuesMode } from '@aleph/shared'
+import { parseDateValue, rankByWords, searchWords, startsWithWords, type Block, type PrimitiveType, type PropertyValue, type ValuesMode } from '@aleph/shared'
 import {
   ANCHOR_BLOCK_IDS,
   PROPERTIES_BLOCK_ID,
@@ -498,6 +498,7 @@ function PropertyValueRow({
   // A cell that keeps only a pick opens no mention list, so an `@` typed
   // there out of habit is no part of the name.
   const typedName = contentToPlainText(currentText).trim().replace(/^@+\s*/, '')
+  const typedWords = useMemo(() => searchWords(typedName), [typedName])
   // Any node: the search an @-mention runs, on what has been typed.
   // A field's suggestions take what the words find alone: Enter can pick the
   // first one unasked, so no row a typo found comes in (S5).
@@ -529,7 +530,9 @@ function PropertyValueRow({
   }, [optionsConstrained, suggestSaved, ambientSuggestResults, choices, anyNode, typedName, blockId])
 
   // A search result whose source asks for a tag also lists the other nodes
-  // the typed name finds, after its own: a pick gives one the tag, which
+  // whose text starts with the typed name, after its own: "Porto" offers
+  // Porto or Porto Alegre, never Piloto no Porto (your answer of
+  // 2026-11-13; any row holding the word came before). A pick gives one the tag, which
   // puts it among the source's results. Without them a node made inline and
   // never tagged was offered only as a new node of the same name, and the
   // @-mention that found it was dropped when the cell was left.
@@ -540,8 +543,10 @@ function PropertyValueRow({
     const listed = new Set([...choices, ...suggestResults].map(b => b.id))
     return outsideFound
       .filter(r =>
-        // What the words find alone, as the field's own suggestions (S5).
+        // What the words find alone, as the field's own suggestions (S5),
+        // its text starting with them, by the search rule's own test.
         r.near === undefined &&
+        startsWithWords(searchWords(contentToPlainText(r.block.content)), typedWords) &&
         r.block.id !== blockId &&
         // The block whose field this is: "1:1 Joana" finds itself by name,
         // and is updated last, so it came first, where Enter picks.
@@ -554,7 +559,7 @@ function PropertyValueRow({
         // takes no tag.
         !(r.ancestors ?? []).some(a => a.blockId === TAGS_BLOCK_ID || a.blockId === PROPERTIES_BLOCK_ID))
       .map(r => r.block)
-  }, [offersOutside, outsideFound, choices, suggestResults, blockId, holderId])
+  }, [offersOutside, outsideFound, choices, suggestResults, blockId, holderId, typedWords])
 
   // A name that is none of the choices is offered as a new one, last in the
   // list. A fixed property adds it to Options. A search result makes a node:
@@ -571,13 +576,18 @@ function PropertyValueRow({
     !isOptionName(choices, typedName)
       ? typedName
       : null
-  // The rows the arrows walk: the matches, the nodes outside, then the new
-  // option.
+  // The rows the arrows walk: the new option first (-1), as the @ menu's
+  // Create row, then the field's own matches, then the nodes outside, which
+  // the arrows alone reach, so Enter never tags one unasked (your answer of
+  // 2026-11-13). The highlight starts on the first own match, or on the
+  // new option when there is none.
   const outsideStart = suggestResults.length
-  const createIndex = outsideStart + outsideResults.length
-  const suggestRowCount = createIndex + (newOptionName !== null ? 1 : 0)
+  const lastIndex = outsideStart + outsideResults.length - 1
+  const firstIndex = newOptionName !== null ? -1 : 0
+  const startIndex = suggestResults.length > 0 || newOptionName === null ? 0 : -1
+  const suggestRowCount = outsideStart + outsideResults.length + (newOptionName !== null ? 1 : 0)
 
-  const [selectedSuggestIndex, setSelectedSuggestIndex] = useState(0)
+  const [selectedSuggestIndex, setSelectedSuggestIndex] = useState(startIndex)
   // The popup captures Enter only once the user has moved into the list with
   // an arrow key. Without the gate, focusing an already-bound value — where
   // the popup shows the value's own block as a match, the resting state for
@@ -586,9 +596,9 @@ function PropertyValueRow({
   // sibling. Resets with each fresh result set.
   const [suggestNavigated, setSuggestNavigated] = useState(false)
   useEffect(() => {
-    setSelectedSuggestIndex(0)
+    setSelectedSuggestIndex(startIndex)
     setSuggestNavigated(false)
-  }, [suggestResults, outsideResults])
+  }, [suggestResults, outsideResults, startIndex])
 
   // A pick ends the edit, and closes the list at once: while the pick saved,
   // it offered the typed name as a new node.
@@ -678,13 +688,13 @@ function PropertyValueRow({
       if (e.key === 'ArrowDown') {
         e.preventDefault()
         setSuggestNavigated(true)
-        setSelectedSuggestIndex(i => Math.min(i + 1, suggestRowCount - 1))
+        setSelectedSuggestIndex(i => Math.max(firstIndex, Math.min(i + 1, lastIndex)))
         return true
       }
       if (e.key === 'ArrowUp') {
         e.preventDefault()
         setSuggestNavigated(true)
-        setSelectedSuggestIndex(i => Math.max(i - 1, 0))
+        setSelectedSuggestIndex(i => Math.max(i - 1, firstIndex))
         return true
       }
       if (e.key === 'Enter' && (suggestNavigated || enterPicks)) {
@@ -700,7 +710,7 @@ function PropertyValueRow({
           void pickOutside(outside)
           return true
         }
-        if (newOptionName !== null && selectedSuggestIndex === createIndex) {
+        if (newOptionName !== null && selectedSuggestIndex === -1) {
           e.preventDefault()
           void addOption(newOptionName)
           return true
@@ -714,9 +724,9 @@ function PropertyValueRow({
       return false
     },
     [
-      suggestOpen, suggestResults, suggestRowCount, selectedSuggestIndex, suggestNavigated,
+      suggestOpen, suggestResults, selectedSuggestIndex, suggestNavigated, firstIndex, lastIndex,
       enterPicks, newOptionName, applySuggestion, addOption, outsideResults, outsideStart,
-      createIndex, pickOutside,
+      pickOutside,
     ],
   )
 

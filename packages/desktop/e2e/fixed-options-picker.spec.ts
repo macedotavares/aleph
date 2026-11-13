@@ -92,7 +92,7 @@ test('typing filters the options, and Enter picks the first match', async () => 
   })
 })
 
-test('a new name is offered last; choosing it adds the option and picks it, and undo takes both back', async () => {
+test('a new name is offered first; choosing it adds the option and picks it, and undo takes both back', async () => {
   await withDraft(async (ws) => {
     const { page } = ws
     await startValue(page)

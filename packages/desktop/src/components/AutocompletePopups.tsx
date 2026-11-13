@@ -583,33 +583,51 @@ export function PropertyValueSuggestAutocomplete({
   create = null,
 }: {
   results: Block[]
+  /** -1 for the new name's row, then the results, then the outside nodes. */
   selectedIndex: number
   onSelect: (block: Block) => void
   /**
-   * Nodes outside a search result's source with the typed name, after the
-   * results: each says the tag a pick gives it.
+   * Nodes outside a search result's source whose text starts with the typed
+   * name, after the results: each says the tag a pick gives it.
    */
   outside?: { blocks: Block[]; tag: string; onPick: (block: Block) => void } | null
   /**
-   * A typed name the property does not have yet, offered last, after the
-   * results and the outside nodes: added to its options, or made a node
-   * with its tag, which the row says as an outside node's does (Miguel's
-   * answer of 2026-10-08: no value is tagged unseen).
+   * A typed name the property does not have yet, offered first, as the @
+   * menu's Create row is, in view from the start and ↑ from the first row
+   * (your answer of 2026-11-13; it came last, below the scroll): added to
+   * its options, or made a node with its tag, which the row says as an
+   * outside node's does (Miguel's answer of 2026-10-08: no value is tagged
+   * unseen).
    */
   create?: { label: string; tag?: string; onCreate: () => void } | null
 }) {
   const outsideBlocks = outside?.blocks ?? []
-  const createIndex = results.length + outsideBlocks.length
+  const createRef = useRef<HTMLButtonElement | null>(null)
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([])
 
   useEffect(() => {
-    if (selectedIndex >= 0) {
-      itemRefs.current[selectedIndex]?.scrollIntoView({ block: 'nearest' })
-    }
+    if (selectedIndex === -1) createRef.current?.scrollIntoView({ block: 'nearest' })
+    else if (selectedIndex >= 0) itemRefs.current[selectedIndex]?.scrollIntoView({ block: 'nearest' })
   }, [selectedIndex])
 
   return (
     <PortaledAutocomplete>
+      {create !== null && (
+        <button
+          ref={createRef}
+          className={`mention-autocomplete-create${selectedIndex === -1 ? ' mention-autocomplete-item--selected' : ''}`}
+          onMouseDown={(e) => { e.preventDefault(); create.onCreate() }}
+        >
+          {create.tag === undefined ? (
+            <>+ {create.label}</>
+          ) : (
+            <span className="property-name-suggestion">
+              <span className="property-name-suggestion-label">+ {create.label}</span>
+              <span className="property-name-suggestion-type">+ #{create.tag}</span>
+            </span>
+          )}
+        </button>
+      )}
       {results.map((b, i) => {
         const text = contentToPlainText(b.content)
         return (
@@ -639,22 +657,6 @@ export function PropertyValueSuggestAutocomplete({
           </button>
         )
       })}
-      {create !== null && (
-        <button
-          ref={el => { itemRefs.current[createIndex] = el }}
-          className={`mention-autocomplete-create${selectedIndex === createIndex ? ' mention-autocomplete-item--selected' : ''}`}
-          onMouseDown={(e) => { e.preventDefault(); create.onCreate() }}
-        >
-          {create.tag === undefined ? (
-            <>+ {create.label}</>
-          ) : (
-            <span className="property-name-suggestion">
-              <span className="property-name-suggestion-label">+ {create.label}</span>
-              <span className="property-name-suggestion-type">+ #{create.tag}</span>
-            </span>
-          )}
-        </button>
-      )}
     </PortaledAutocomplete>
   )
 }
