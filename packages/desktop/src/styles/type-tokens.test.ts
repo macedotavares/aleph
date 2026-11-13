@@ -29,7 +29,9 @@ describe('type tokens', () => {
         const m = /^\s*(font-size|font-weight|line-height|letter-spacing)\s*:\s*([^;]+);/.exec(line)
         if (m === null) return
         const value = m[2]!.trim()
-        if (value.includes('var(') || KEYWORDS.has(value)) return
+        // A size of 0 draws no text: a run whose spaces only part what it
+        // holds, as wide as its `word-spacing` (a row's inline tags, D115).
+        if (value.includes('var(') || KEYWORDS.has(value) || (m[1] === 'font-size' && value === '0')) return
         literals.push(`${name}:${i + 1} ${m[1]}: ${value}`)
       })
     }
