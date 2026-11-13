@@ -225,17 +225,31 @@ test('the graph fills a tagged disc with the tint, and a mixed edge runs a gradi
     expect(edge!.stops).toHaveLength(2)
     expect(edge!.stops![0]).not.toBe(edge!.stops![1])
 
-    // The tooltip is the inverted surface, so the tag line inside it takes
-    // the OTHER theme's tint: the token resolved inside the tooltip, which
-    // differs from its resolution outside (Carbon's purples differ by
-    // theme).
+    // The tooltip's tag line draws the colour the tag's chip draws in the
+    // outline, the page's own theme's, in both themes (your Inbox,
+    // 2026-11-13: the light theme's deep blue on a dark card). The tooltip
+    // flips its scheme, so the other theme's differs: the tint resolved
+    // inside the card.
     const alpha = await graphNode(page, ALPHA_ROW)
-    await page.mouse.move(alpha.sx, alpha.sy)
     const tagLine = page.locator('.graph-tooltip-tag')
-    await expect(tagLine).toBeVisible()
-    const inverted = await resolve(page, 'var(--tag-neutral)', '.graph-tooltip')
-    expect(inverted).not.toBe(await resolve(page, 'var(--tag-neutral)'))
-    expect(await tagLine.evaluate(el => getComputedStyle(el).color)).toBe(inverted)
+    const before = await page.evaluate(() => document.documentElement.getAttribute('data-theme'))
+    try {
+      for (const theme of ['light', 'dark']) {
+        await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme)
+        await page.mouse.move(alpha.sx, alpha.sy)
+        await expect(tagLine).toBeVisible()
+        const chip = await resolve(page, 'var(--tag-neutral)', '.app-main')
+        expect(await resolve(page, 'var(--tag-neutral)', '.graph-tooltip')).not.toBe(chip)
+        expect(await tagLine.evaluate(el => getComputedStyle(el).color), theme).toBe(chip)
+        await page.mouse.move(5, 300)
+        await expect(tagLine).toHaveCount(0)
+      }
+    } finally {
+      await page.evaluate((t) => {
+        if (t === null) document.documentElement.removeAttribute('data-theme')
+        else document.documentElement.setAttribute('data-theme', t)
+      }, before)
+    }
   } finally {
     await ws.close()
   }

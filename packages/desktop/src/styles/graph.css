@@ -112,9 +112,28 @@
 }
 
 /* The tag glyph and name take the tag's colour through `--tag-tint`, set on
-   the element by GraphView, with today's ink as the fallback. The tooltip
-   is the inverted surface, so its flipped colour scheme (primitives.css)
-   resolves the tint to the other theme's palette. */
+   the element by GraphView, with today's ink as the fallback, resolved in
+   the page's own colour scheme: the colour the tag's chip draws in the
+   outline (your Inbox, 2026-11-13). The tooltip flips its scheme
+   (primitives.css), and since the colour tokens became `light-dark()` pairs
+   (D10) the flip turns its fill and ink back as well, so the card stands in
+   the page's own polarity; read in the flipped scheme, the tag took the
+   other theme's palette, the light theme's deep blue on a dark card. */
+.graph-tooltip-tag,
+.graph-tooltip-label .graph-tooltip-tag-icon {
+  color-scheme: light;
+}
+[data-theme='dark'] .graph-tooltip-tag,
+[data-theme='dark'] .graph-tooltip-label .graph-tooltip-tag-icon {
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .graph-tooltip-tag,
+  :root:not([data-theme='light']) .graph-tooltip-label .graph-tooltip-tag-icon {
+    color-scheme: dark;
+  }
+}
+
 .graph-tooltip-tag {
   margin-top: 4px;
   font-size: var(--type-caption-size);

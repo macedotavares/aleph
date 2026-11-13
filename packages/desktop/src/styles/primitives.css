@@ -678,11 +678,12 @@
   max-width: 280px;
   pointer-events: none;
   box-shadow: var(--shadow-md);
-  /* The tooltip is the inverted surface, so its colour scheme is the other
-     theme's: every `light-dark()` token read inside it — the tag palette —
-     flips with it, and a tag's tint stays legible on the near-ink fill
-     (tokens.css, "Tag colours"). The three blocks mirror tokens.css's
-     theme switch. */
+  /* Its colour scheme is the other theme's, which, since the colour tokens
+     became `light-dark()` pairs (D10), turns `--ink` and the surface back:
+     the card stands in the page's own polarity, a near-black card in dark
+     and a pale one in light. A tag's tint inside it is read in the page's
+     scheme (graph.css), the colour its chip draws in the outline. The three
+     blocks mirror tokens.css's theme switch. */
   color-scheme: dark;
 }
 [data-theme='dark'] .app-tooltip,
