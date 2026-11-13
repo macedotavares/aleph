@@ -72,6 +72,10 @@ interface BlockRowShellProps {
   stayOpen?: boolean | undefined
   /** False for a row open whatever its state: a fold doesn't reach it (`RowFacts.foldable`). */
   foldable?: boolean | undefined
+  /** What it shows by a toggle of its own, open now (`RowFacts.panels`). */
+  panels?: readonly string[] | undefined
+  /** Its open fold shows its Properties section (`RowFacts.fieldsOpen`). */
+  fieldsOpen?: boolean | undefined
   /** The row is a listing of its block (a search result, a References
    *  entry, a value), not a position in the tree: a neighbour's merge
    *  must not join it. */
@@ -146,9 +150,13 @@ interface BlockRowShellProps {
   pillMode?: boolean | undefined
 }
 
+/** No panels: one array, so a row without any registers the same facts. */
+const NO_PANELS: readonly string[] = []
+
 // Canonical layout primitive for any "block row" in the UI.
 // Owns the `.outline-item` / `.outline-item-row` / `.outline-item-children`
 // structure so callers don't re-implement it (or drift from it).
+
 export function BlockRowShell({
   actions,
   bullet,
@@ -168,6 +176,8 @@ export function BlockRowShell({
   calendar = false,
   stayOpen = false,
   foldable = true,
+  panels = NO_PANELS,
+  fieldsOpen = false,
   notTreePosition = false,
   libraryEntry = false,
   atKey = false,
@@ -244,6 +254,8 @@ export function BlockRowShell({
   const { hidden } = useContext(RowScopeContext)
   const rowId = useRowInstance()
   const rowEl = useRef<HTMLDivElement>(null)
+  // By value: a new array each render must not register the row again.
+  const panelKeys = panels.join('\n')
   useLayoutEffect(() => {
     if (rowKey === undefined) return
     rows.setEntry(rowId, parentRow, rowKey, rowEl.current, {
@@ -260,10 +272,12 @@ export function BlockRowShell({
       calendar,
       stayOpen,
       foldable,
+      panels: panelKeys === '' ? NO_PANELS : panelKeys.split('\n'),
+      fieldsOpen,
       task,
       content: text,
     })
-  }, [rows, rowId, parentRow, rowKey, blockId, placementId, collapseKey, parentBlockId, propertyValueId, propertyId, libraryEntry, notTreePosition, hidden, calendar, stayOpen, foldable, task, text])
+  }, [rows, rowId, parentRow, rowKey, blockId, placementId, collapseKey, parentBlockId, propertyValueId, propertyId, libraryEntry, notTreePosition, hidden, calendar, stayOpen, foldable, panelKeys, fieldsOpen, task, text])
   useLayoutEffect(() => () => rows.removeEntry(rowId), [rows, rowId])
 
   // A node's history in view (H2): what the version added, changed or

@@ -1382,20 +1382,30 @@ export function useOutlinerShortcuts(
       } else {
         // Close every row whose children are on screen at the deepest such
         // depth: the horizon moves up one level. A row a fold can't reach
-        // (`foldable`) is no level to close. Once the fold lands, a row it
-        // folded that is still open is logged and counts as closed for this
-        // press, which closes the level above: a press never stalls at a
-        // level it couldn't close (docs/plans/levels-never-stall.md).
+        // (`foldable`) is no level to close. A search node's query panel
+        // and a row's Properties section close with their row's level, rows
+        // under it or none, so a page closes in as many presses as its
+        // levels (your answer of 2026-11-13; the panels had stood open
+        // after every row closed, and the press rang). Once the fold lands,
+        // a key it folded that is still open is logged and counts as closed
+        // for this press, which closes the level above: a press never
+        // stalls at a level it couldn't close
+        // (docs/plans/levels-never-stall.md).
         const stuck = new Set<string>()
-        const closes = (row: VisibleRow): string | undefined => {
+        /** What the row shows open that a fold closes: its rows' or its fields' key, and its panels'. */
+        const openKeys = (row: VisibleRow): string[] => {
+          const out: string[] = []
           const key = collapseKeyOf(row)
-          return row.open && row.foldable && key !== undefined && !stuck.has(key) ? key : undefined
+          if ((row.open || row.fieldsOpen) && row.foldable && key !== undefined) out.push(key)
+          for (const panel of row.panels) out.push(panel)
+          return out
         }
+        const closes = (row: VisibleRow): string[] => openKeys(row).filter((key) => !stuck.has(key))
         for (;;) {
           const now = rowsInContainer()
           let targetDepth = -1
           for (let d = maxDepth; d >= 0 && targetDepth < 0; d--) {
-            if (now.some((row) => row.depth === d && closes(row) !== undefined)) targetDepth = d
+            if (now.some((row) => row.depth === d && closes(row).length > 0)) targetDepth = d
           }
           if (targetDepth < 0) {
             // Every level closed already: the press is heard and refused,
@@ -1403,19 +1413,16 @@ export function useOutlinerShortcuts(
             if (stuck.size === 0) ringRowBell(focusedRow()?.el ?? now[0]?.el)
             return
           }
-          const keys = now.filter((row) => row.depth === targetDepth).map(closes).filter((k): k is string => k !== undefined)
+          const keys = now.filter((row) => row.depth === targetDepth).flatMap(closes)
           collapseKeepingFocus(keys.map((key) => ({ key, collapsed: true })))
           const folded = new Set(keys)
-          const stillOpen = () => rowsInContainer().filter((row) => row.open && folded.has(collapseKeyOf(row) ?? ''))
+          const stillOpen = () => rowsInContainer().flatMap(openKeys).filter((key) => folded.has(key))
           const until = performance.now() + 300
           while (stillOpen().length > 0 && performance.now() < until) await rendered()
-          const left = stillOpen()
+          const left = [...new Set(stillOpen())]
           if (left.length === 0) return
-          console.warn(
-            '[levels] a fold left these rows open; the press closes the level above:',
-            left.map((row) => `${collapseKeyOf(row)} ${row.content.slice(0, 40)}`),
-          )
-          for (const row of left) stuck.add(collapseKeyOf(row)!)
+          console.warn('[levels] a fold left these open; the press closes the level above:', left)
+          for (const key of left) stuck.add(key)
         }
       }
     }

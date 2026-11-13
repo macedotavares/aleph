@@ -76,6 +76,14 @@ export interface RowFacts {
    * leave such a row be.
    */
   foldable: boolean
+  /**
+   * The keys of what the row shows under it by a toggle of its own, open
+   * now: a search node's query panel. Cmd+Opt+← closes them with the row's
+   * level (your answer of 2026-11-13); Cmd+Opt+→ opens rows alone.
+   */
+  panels: readonly string[]
+  /** Its open fold shows its Properties section (its fields, a tag's or a field's settings): a level to Cmd+Opt+←, rows under it or none. */
+  fieldsOpen: boolean
   task: TaskState | null
   /** The block's content, as stored. */
   content: string

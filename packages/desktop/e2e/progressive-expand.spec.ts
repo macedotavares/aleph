@@ -259,3 +259,62 @@ test('on the Tags page Cmd+Opt+← closes one level a press, back to the tags, w
     await ws.close()
   }
 })
+
+// Your answer of 2026-11-13, with your Home's screenshot: every top-level row
+// closed, Tarefas' query panel still open, and Bruno's Properties (a #pessoa
+// row with nothing under it, its empty field's chip) too. Cmd+Opt+← closes a
+// query panel and a Properties section with their row's level; Cmd+Opt+→
+// opens rows alone.
+const PANELS_EMAIL = 'cd000000-0000-4000-a000-0000000000e1'
+const PANELS = `* Root
+${D('00000000-0000-0000-0000-000000000001')}** Home
+${D('00000000-0000-0000-0000-000000000008')}*** Equipa
+${D('cd000000-0000-4000-a000-000000000001')}**** Bruno  :pessoa:
+${D('cd000000-0000-4000-a000-000000000002')}*** Tarefas
+${D('cd000000-0000-4000-a000-000000000003', ':KIND: search\n:QUERY: {"filter":{"kind":"all","children":[]}}\n')}** Library
+${D('00000000-0000-0000-0000-000000000002')}** Tags
+${D('00000000-0000-0000-0000-000000000004')}*** pessoa
+${D('cd000000-0000-4000-a000-000000000010')}**** Fields
+${D('cd000000-0000-4000-a000-000000000011', ':KIND: fields\n')}***** [[ref:${PANELS_EMAIL}][email]]
+** Properties
+${D('00000000-0000-0000-0000-000000000005')}*** email
+${D(PANELS_EMAIL, ':TYPE: text\n:MULTI: false\n')}`
+
+test('Cmd+Opt+← closes a search node\'s query panel and a row\'s Properties with their row\'s level, and Cmd+Opt+→ opens rows alone', async () => {
+  const ws = await launchWith(PANELS)
+  const { page } = ws
+  try {
+    await page.locator('.sidebar-item-label', { hasText: 'Home' }).first().click()
+    await expect(page.locator('.block-editor-input', { hasText: /^Equipa$/ })).toBeVisible()
+    const shown = (selector: string) => page.evaluate((s) => [...document.querySelectorAll(s)].filter((e) => (e as HTMLElement).offsetParent !== null && (e as HTMLElement).getBoundingClientRect().height > 0).length, selector)
+    const query = () => shown('.search-setup-panel')
+    const fields = () => shown('.block-properties-item .property-table-row, .block-properties-item .property-tray')
+    const bruno = () => shown('.outline-item-row:has(.block-editor-input) .block-editor-input:is(:not(:empty))')
+    // Everything open: Equipa, then Bruno's Properties; Tarefas with its query.
+    for (let i = 0; i < 4; i++) {
+      await page.keyboard.press('Meta+Alt+ArrowRight')
+      await page.waitForTimeout(600)
+    }
+    await expect.poll(query).toBe(1)
+    await expect.poll(fields).toBeGreaterThan(0)
+    await expect(page.locator('.block-editor-input', { hasText: /^Bruno$/ })).toBeVisible()
+    // Closed a level a press, the panels with their rows, then the bell.
+    for (let i = 0; i < 4; i++) {
+      await page.keyboard.press('Meta+Alt+ArrowLeft')
+      await page.waitForTimeout(600)
+    }
+    expect(await query()).toBe(0)
+    expect(await fields()).toBe(0)
+    await expect(page.locator('.block-editor-input', { hasText: /^Bruno$/ })).toHaveCount(0)
+    expect(await bruno()).toBeGreaterThan(0)
+    // Cmd+Opt+→ opens the rows, and Tarefas' query stays closed.
+    for (let i = 0; i < 3; i++) {
+      await page.keyboard.press('Meta+Alt+ArrowRight')
+      await page.waitForTimeout(600)
+    }
+    await expect(page.locator('.block-editor-input', { hasText: /^Bruno$/ })).toBeVisible()
+    expect(await query()).toBe(0)
+  } finally {
+    await ws.close()
+  }
+})

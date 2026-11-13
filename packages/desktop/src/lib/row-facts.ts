@@ -34,6 +34,8 @@ export function entryRowFacts(
     calendar: decoration.bullet === 'calendar-readonly' && decoration.contentCell === null,
     stayOpen: false,
     foldable: true,
+    panels: [],
+    fieldsOpen: false,
     task: taskable ? (item.block.task ?? null) : null,
     content: item.block.content,
   }
