@@ -245,6 +245,7 @@ export function loadIntoSqlite(db: Database, content: string, opts: LoadOptions 
       pendingTagTasks,
       pendingChildren,
     })
+    writeTagFieldSettings(db, definitions)
     // The links, in one statement each, before the passes that read them
     // (the clone repairs, the Library's filing); their writes keep the table
     // through the triggers, back from here.
@@ -788,6 +789,30 @@ export interface TreeScope {
 const EVERYTHING: TreeScope = { own: () => true, place: (_parent, slot) => indexToKey(slot), placementId: () => randomUUID() }
 
 const ANCHOR_SET: ReadonlySet<string> = new Set(ANCHOR_IDS)
+
+/**
+ * Each definition's heading and part-of switch per tag (`:INVERSE_FOR:`,
+ * `:PART_OF_FOR:`, docs/plans/inverse-by-tag.md), a row per tag that differs
+ * from the field's own, the tag by its name, as the drawer and `tag_properties`
+ * name it: a name no tag holds is kept, as the file keeps it. Rewrites the
+ * rows of the definitions the pass owns.
+ */
+export function writeTagFieldSettings(db: Database, definitions: readonly DefinitionHeading[], scope: TreeScope = EVERYTHING): void {
+  const drop = db.prepare('DELETE FROM tag_field_settings WHERE property_id = ?')
+  const put = db.prepare(
+    'INSERT INTO tag_field_settings (property_id, tag, inverse_name, part_of, position) VALUES (?, ?, ?, ?, ?) ' +
+      'ON CONFLICT (property_id, tag) DO UPDATE SET inverse_name = coalesce(excluded.inverse_name, inverse_name), part_of = coalesce(excluded.part_of, part_of)',
+  )
+  for (const { heading, id } of definitions) {
+    if (!scope.own(id)) continue
+    drop.run(id)
+    let position = 0
+    for (const { tag, name } of heading.propInverseFor) put.run(id, tag, name, null, position++)
+    for (const { tag, partOf } of heading.propPartOfFor) put.run(id, tag, null, partOf ? 1 : 0, position++)
+  }
+  // A field gone: a reload runs with the foreign keys off, which cascade nothing.
+  db.prepare('DELETE FROM tag_field_settings WHERE property_id NOT IN (SELECT id FROM property_definitions)').run()
+}
 
 export function writeTree(db: Database, steps: readonly TreeStep[], now: number, lookups: TreeLookups, scope: TreeScope = EVERYTHING): void {
   const insertBlock = db.prepare(

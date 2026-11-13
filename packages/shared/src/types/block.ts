@@ -409,6 +409,25 @@ export interface PropertyDefinition {
 }
 
 /** The fields of a definition a caller may change. Absent means "leave as is". */
+/**
+ * A field's heading and part-of switch for one tag that carries it
+ * (docs/plans/inverse-by-tag.md): each null where the tag goes as the
+ * field's own; a heading of '' for none, its holders left in References.
+ */
+export interface TagFieldSetting {
+  tagId: string
+  /** The tag's name, as its chip shows it. */
+  tag: string
+  inverseName: string | null
+  partOf: boolean | null
+}
+
+/** A change to a tag's settings on a field: a key left out keeps what it has. */
+export interface TagFieldSettingPatch {
+  inverseName?: string | null
+  partOf?: boolean | null
+}
+
 export interface PropertyDefinitionPatch {
   name?: string
   type?: PrimitiveType

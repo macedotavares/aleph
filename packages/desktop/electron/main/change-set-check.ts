@@ -35,6 +35,7 @@ const TABLES: Record<string, readonly string[]> = {
   tag_colors: ['tag_id'],
   tag_clippings: ['tag_id'],
   tag_children: ['tag_id'],
+  tag_field_settings: ['property_id', 'tag'],
 }
 
 type Row = Record<string, unknown>
@@ -119,6 +120,8 @@ function namesOf(table: string, r: Row): Array<[RawKind, string]> {
     case 'tag_clippings':
     case 'tag_children':
       return [['global', 'tag-settings']]
+    case 'tag_field_settings':
+      return [['definition', str(r['property_id'])]]
     default:
       throw new Error(`No names for ${table}`)
   }

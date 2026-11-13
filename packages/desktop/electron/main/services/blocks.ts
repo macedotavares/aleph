@@ -507,6 +507,10 @@ export function renameTag(ctx: Ctx, oldName: string, newName: string): void {
     db.prepare('UPDATE blocks SET template_tag = ? WHERE template_tag = ?').run(newName, oldName)
     db.prepare('UPDATE tag_properties SET tag = ? WHERE tag = ?').run(newName, oldName)
   })
+  // A field's settings for the tag (docs/plans/inverse-by-tag.md) follow
+  // it: the document keeps them by name, as the field's drawer writes them,
+  // so this is a change of the field's between devices.
+  db.prepare('UPDATE OR REPLACE tag_field_settings SET tag = ? WHERE tag = ?').run(newName, oldName)
 
   // Search-node queries: rewrite tag-kind filter nodes naming the old tag.
   rewriteSavedQueries(db, 'tag', 'tags', oldName, newName, now)

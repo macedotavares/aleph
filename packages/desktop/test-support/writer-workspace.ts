@@ -43,6 +43,7 @@ import { replaceTag } from '../electron/main/services/tag-replace.js'
 import { restoreLabels, settleLabels } from '../electron/main/services/labels.js'
 import { makeMainName, setOtherNames } from '../electron/main/services/other-names.js'
 import { setTagExtends } from '../electron/main/services/tag-extends.js'
+import { setTagFieldSetting } from '../electron/main/services/tag-field-settings.js'
 import { restoreBlock, trashBlock } from '../electron/main/services/trash.js'
 import { setBlockView } from '../electron/main/services/views.js'
 import { keepTrail, replaceTrailPath } from '../electron/main/services/trail-keep.js'
@@ -270,6 +271,10 @@ export const SCENARIOS: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, ch
       check('extends cleared')
       setTagExtends(ctx, NOTE_TAG, ['task'])
       check('extends again')
+      setTagFieldSetting(ctx, STATUS, 'task', { inverseName: 'Tarefas de equipa', partOf: true })
+      check('a field set apart on a tag')
+      setTagFieldSetting(ctx, STATUS, 'note', { inverseName: '' })
+      check('a field listed under no heading on a tag')
       renameTag(ctx, 'task', 'todo')
       check('rename')
       replaceTag(ctx, 'todo', 'note')
@@ -573,6 +578,15 @@ export function walkOps(
     () => hideBlockField(ctx, pick(live()), STATUS),
     () => showBlockField(ctx, pick(live()), STATUS),
     () => (random() < 0.5 ? addTagProperty : removeTagProperty)(ctx, 'note', DIRECTOR),
+    // A field's heading and part-of switch per tag (docs/plans/inverse-by-tag.md).
+    () => {
+      const inverseName = pick([undefined, null, '', 'Reuniões de equipa', 'Parts'])
+      const partOf = pick([undefined, null, true, false])
+      setTagFieldSetting(ctx, pick([STATUS, DIRECTOR]), pick(['task', 'note', 'idea']), {
+        ...(inverseName === undefined ? {} : { inverseName }),
+        ...(partOf === undefined ? {} : { partOf }),
+      })
+    },
     // Code blocks (C3): made, written, named a language, and turned back.
     () => {
       const id = pick(live())

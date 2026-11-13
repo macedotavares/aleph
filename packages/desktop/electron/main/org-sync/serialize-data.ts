@@ -1301,6 +1301,36 @@ function among(col: string, which: Which): string {
 
 /** The property definitions `which` takes, as the writer declares them. */
 function readPropertyDefs(db: Database, which: Which): PropertyDef[] {
+  const defs = readPropertyDefRows(db, which)
+  if (defs.length === 0) return defs
+  // Each one's heading and switch per tag (docs/plans/inverse-by-tag.md),
+  // by the tag's name.
+  const rows = db
+    .prepare(
+      'SELECT s.property_id AS property_id, s.tag AS tag, s.inverse_name AS inverse_name, s.part_of AS part_of ' +
+        'FROM tag_field_settings s WHERE s.property_id IN (SELECT value FROM json_each(?)) ' +
+        'ORDER BY s.property_id, s.position',
+    )
+    .all(JSON.stringify(defs.map(d => d.id))) as Array<{ property_id: string; tag: string; inverse_name: string | null; part_of: number | null }>
+  if (rows.length === 0) return defs
+  const byDef = new Map<string, typeof rows>()
+  for (const r of rows) {
+    const list = byDef.get(r.property_id)
+    if (list === undefined) byDef.set(r.property_id, [r])
+    else list.push(r)
+  }
+  return defs.map(d => {
+    const own = byDef.get(d.id)
+    if (own === undefined) return d
+    return {
+      ...d,
+      inverseFor: own.filter(r => r.inverse_name !== null).map(r => ({ tag: r.tag, name: r.inverse_name! })),
+      partOfFor: own.filter(r => r.part_of !== null).map(r => ({ tag: r.tag, partOf: r.part_of !== 0 })),
+    }
+  })
+}
+
+function readPropertyDefRows(db: Database, which: Which): PropertyDef[] {
   // Property definitions, trashed ones excluded: the loader un-trashes any
   // block present in the file, so writing one resurrects it. The order here
   // is only the fallback for a definition with no Properties placement; the

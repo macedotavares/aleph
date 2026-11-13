@@ -12,6 +12,8 @@
 :TYPE: text
 :MULTI: false
 :VALUES: fixed
+:INVERSE_FOR: #task "Tarefas de equipa" #fresh_tag ""
+:PART_OF_FOR: #task t
 :END:
 ** Options
 :PROPERTIES:

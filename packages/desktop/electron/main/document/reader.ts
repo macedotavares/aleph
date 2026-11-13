@@ -74,6 +74,9 @@ export const SETTINGS: readonly SettingsTable[] = [
   { table: 'tag_tasks', key: ['tag_id'], owner: 'tag_id' },
   { table: 'tag_clippings', key: ['tag_id'], owner: 'tag_id' },
   { table: 'tag_children', key: ['tag_id'], owner: 'tag_id', where: 'child_id NOT IN (SELECT block_id FROM trash)' },
+  // A field's heading and switch per tag, by the field, the tag by its name
+  // as the drawer names it (docs/plans/inverse-by-tag.md).
+  { table: 'tag_field_settings', key: ['property_id', 'tag'], owner: 'property_id', rank: 'position' },
   { table: 'block_search_queries', key: ['block_id'], owner: 'block_id' },
   { table: 'block_trails', key: ['block_id'], owner: 'block_id' },
   { table: 'block_views', key: ['block_id'], owner: 'block_id' },

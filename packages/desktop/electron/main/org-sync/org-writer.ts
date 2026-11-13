@@ -75,6 +75,8 @@ const WATCHED: ReadonlyArray<readonly [table: string, ids: (row: 'new' | 'old') 
   ['tag_tasks', r => [[`${r}.tag_id`, CHANGES]]],
   ['tag_clippings', r => [[`${r}.tag_id`, CHANGES]]],
   ['tag_children', r => [[`${r}.tag_id`, CHANGES], [`${r}.child_id`, CHANGES]]],
+  // A field's heading and switch per tag, on the definition's drawer (docs/plans/inverse-by-tag.md).
+  ['tag_field_settings', r => [[`${r}.property_id`, CHANGES]]],
 ]
 /** The tables read whole at every save that name no block: the tags' bindings and the preamble. */
 const READ_WHOLE = ['tag_properties', 'org_preamble'] as const

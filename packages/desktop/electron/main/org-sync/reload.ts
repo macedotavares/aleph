@@ -79,7 +79,7 @@ import {
   writeBindings,
   writeDefinitions,
   writeTagTasks,
-  writeTree,
+  writeTagFieldSettings, writeTree,
   type DefinitionHeading,
   type FieldLookups,
   type LoadOptions,
@@ -577,6 +577,7 @@ function compareAndWrite(
 
       const lookups: TreeLookups = { ...fields, pendingExtends: [] as PendingExtends[], pendingTagTasks: [], pendingChildren: [] as PendingChildren[] }
       writeTree(db, a.tree, now, lookups, scope)
+      writeTagFieldSettings(db, a.definitions, scope)
 
       // The places of a block in several, in the file's order.
       if (reorder.size > 0) {

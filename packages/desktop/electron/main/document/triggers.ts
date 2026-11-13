@@ -110,6 +110,7 @@ const WATCHED: readonly Watch[] = [
   { table: 'tag_tasks', names: r => [{ kind: 's:tag_tasks', id: `${r}.tag_id` }] },
   { table: 'tag_clippings', names: r => [{ kind: 's:tag_clippings', id: `${r}.tag_id` }] },
   { table: 'tag_children', names: r => [{ kind: 's:tag_children', id: `${r}.tag_id` }] },
+  { table: 'tag_field_settings', names: r => [{ kind: 's:tag_field_settings', id: `${r}.property_id` }] },
   { table: 'block_search_queries', names: r => [{ kind: 's:block_search_queries', id: `${r}.block_id` }] },
   {
     table: 'block_trails',

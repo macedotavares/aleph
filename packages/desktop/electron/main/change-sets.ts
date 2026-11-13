@@ -182,6 +182,8 @@ const WATCHED: readonly Watch[] = [
   { table: 'tag_colors', names: () => [{ kind: 'global', id: "'tag-settings'" }] },
   { table: 'tag_clippings', names: () => [{ kind: 'global', id: "'tag-settings'" }] },
   { table: 'tag_children', names: () => [{ kind: 'global', id: "'tag-settings'" }] },
+  // A field's heading and switch per tag (docs/plans/inverse-by-tag.md): the definition, read again.
+  { table: 'tag_field_settings', names: r => [{ kind: 'definition', id: `${r}.property_id` }] },
 ]
 
 /** An update's condition: a column changed. One that writes what was there records nothing. */

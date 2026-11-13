@@ -26,7 +26,9 @@ import { listOrgFiles, readOrgTexts } from '../workspace-folder.js'
 // settle, so it stands. It moved again with v25 (docs/plans/graph-values.md),
 // which builds every kept graph again at its first settle, for the same reason,
 // and with v26 (EA14d, part 5: each node's group of places), which does too.
-const RECORDED = { version: 8, digest: 'd321de007fb88d3f' }
+// Version 10 reads a field's heading and switch per tag (docs/plans/inverse-by-tag.md);
+// 9 was a working build's, keyed by the tag's block, whose indexes rebuild.
+const RECORDED = { version: 10, digest: 'e5b27583392d061e' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 

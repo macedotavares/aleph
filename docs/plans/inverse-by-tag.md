@@ -78,6 +78,17 @@ devices keeps it (`document/reader.ts`, `document/triggers.ts`, held by
 `document.test.ts`); `change-sets.ts` names its writes (the definitions'
 global). `LOAD_VERSION` rises, a load reading keys it didn't.
 
+Built 2026-11-13 (step 2): the tag by its name, as `tag_properties` and the
+drawer name it (migration v29, after a v28 keyed by the tag's block that a
+working build applied: a tag renamed in its file outside Aleph unlinked the
+row on a reload, while a load of the same files kept the line by its name).
+A rename in Aleph carries the rows to the new name, outside the relabel, so
+the document records it as the field's change. A tag deleted or replaced
+leaves its lines in the field's drawer, by its name, as the file keeps them:
+the undo needs nothing, and a tag made again with that name takes them. The
+rows keep the drawer's order, the tags with a heading first, then those with
+a switch alone, which a load numbers them by.
+
 ## Which tag a holder answers to
 
 A holder's setting comes from the first of its tags, in the order the
