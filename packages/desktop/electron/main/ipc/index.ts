@@ -400,6 +400,22 @@ export function registerIpc(deps: IpcDeps): void {
     announced = preference
     if (nativeTheme.themeSource === preference) return
     nativeTheme.themeSource = preference
+    // macOS lays the title bar out again for the new appearance, which puts
+    // the traffic lights at its default place, the window's top, until
+    // Electron puts them back at `trafficLightPosition` on a later task: a
+    // frame between showed them there about one switch in four (your
+    // recordings of 2026-11-13). Put back at once, and over the next frames.
+    const placeLights = () => {
+      for (const win of BrowserWindow.getAllWindows()) {
+        const at = win.isDestroyed() ? null : win.getWindowButtonPosition()
+        if (at !== null) win.setWindowButtonPosition(at)
+      }
+    }
+    if (process.platform === 'darwin') {
+      placeLights()
+      setImmediate(placeLights)
+      for (const ms of [8, 16, 33]) setTimeout(placeLights, ms)
+    }
   })
 
   // Custom shortcuts (K2, docs/plans/custom-shortcuts.md): here, the global
