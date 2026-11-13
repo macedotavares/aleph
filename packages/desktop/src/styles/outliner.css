@@ -3780,6 +3780,19 @@ span.file-chip-thumb {
   transition: transform var(--motion-travel) var(--ease-spring);
 }
 
+/* A theme switch covers the native material with its own colour under the
+   veil, opaque, while the window fades (useTheme, D116): the system changes
+   the material once told, which no picture can fade. The glass comes back
+   over `quick` once it has. */
+:root.theme-cover .sidebar {
+  background: color-mix(in srgb, var(--surface) 50%, var(--sidebar-material));
+}
+:root.theme-settling .sidebar {
+  transition:
+    transform var(--motion-travel) var(--ease-spring),
+    background-color var(--motion-quick) var(--ease-out);
+}
+
 .sidebar--hidden {
   pointer-events: none;
   /* Slide fully off the left edge so the apparent motion is "sidebar

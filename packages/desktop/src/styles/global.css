@@ -242,9 +242,21 @@ input[type='number'],
   background-clip: content-box;
 }
 
-/* The theme switch cross-fades (useTheme): the window's old and new
-   snapshots dissolve over `slow`, one compositor animation for the whole
-   page. Under reduced motion the switch never starts a view transition. */
+/* The theme switch cross-fades (useTheme, design-system D116): the
+   window's old and new pictures dissolve over `slow`, one compositor
+   animation for the whole page. The root is named for it alone, as the
+   views' fade names only the main column (D45), and while it runs nothing
+   runs a transition of its own: the new picture is live, and a chip or a
+   button easing to its new colour would lag behind the rest. Under reduced
+   motion the switch never starts a view transition. */
+:root.theme-switching {
+  view-transition-name: root;
+}
+:root.theme-switching *,
+:root.theme-switching *::before,
+:root.theme-switching *::after {
+  transition: none !important;
+}
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation-duration: var(--motion-slow);

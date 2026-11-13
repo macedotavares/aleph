@@ -3879,7 +3879,9 @@ live and stays (since 2026-10-24; Save is gone): a strip keeps it as its
 press or drag lets go and at each key step, and closing the pane keeps
 what it shows. "Use defaults" puts back the designed palette; "Revert"
 returns to the colours the pane opened with, enabled once they differ.
-The theme applies at once, as a discrete setting. The colours are the workspace's, kept in its
+The theme applies at once, as a discrete setting: the whole window fades
+into it over 280 ms, every part together, the sidebar's native material
+included (design-system D116, 2026-11-13). The colours are the workspace's, kept in its
 settings (V2), the theme this Mac's; neither enters the org files
 (`docs/plans/appearance-settings.md`).
 

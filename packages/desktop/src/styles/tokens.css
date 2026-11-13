@@ -289,6 +289,14 @@
      the window behind was still readable through the panel; at 50% it is a
      blush of its colour and nothing more. Raise it and the glass goes. */
   --glass-thin: color-mix(in srgb, var(--surface) 50%, transparent);
+  /* That material's own colour, for the one moment the sidebar covers it:
+     a theme switch (design-system D116), whose fade can picture what the
+     page paints and nothing the system draws. Measured on 2026-11-13 from
+     your recording of a focused window, the sidebar's colour in each theme
+     less this veil's half. The cover is the veil over this, opaque, and
+     gives way to the real thing over `quick` once the system has changed
+     it. */
+  --sidebar-material: light-dark(rgb(219 223 223), rgb(61 60 57));
 
   /* The overlay material (design-system D38): every popup, popover and
      picker — the D15 floor and the handful of surfaces that paint

@@ -9,7 +9,7 @@
 // unchanged.
 
 import { overCapture, refreshCaptureKey } from '../capture-window.js'
-import { app, BrowserWindow, dialog, ipcMain, nativeTheme, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, nativeTheme, shell, systemPreferences } from 'electron'
 import { takeOpenUrl } from '../url-scheme.js'
 import {
   DEFAULT_WORKSPACE_SETTINGS,
@@ -357,20 +357,48 @@ export function registerIpc(deps: IpcDeps): void {
   ipcMain.handle('aleph:pick_new_workspace_folder', () => pickNewWorkspaceFolder())
 
   // Appearance. The renderer paints itself from a `data-theme` attribute, but
-  // the surfaces Chromium draws natively — scrollbars, and the popup a native
-  // <select> opens — follow `nativeTheme` alone. Without this, choosing Dark
-  // on a light desktop leaves a white scrollbar down the side of a dark app.
-  // The theme is one setting for the app (W1, your answer of 2026-10-09:
-  // every window takes the new theme at once, sidebar and page): a change
-  // goes to every window, which applies it as its own switch would. The
-  // same value again, which each window sends back as it applies, goes
-  // nowhere, so the round ends there.
+  // the surfaces Chromium and the system draw natively (the sidebar's
+  // material, scrollbars, the popup a native <select> opens) follow
+  // `nativeTheme` alone. Without it, choosing Dark on a light desktop leaves
+  // a white material down the side of a dark app.
+  //
+  // A switch is two calls (your Inbox of 2026-11-13: the whole window in
+  // one fade, every part at once). `begin_theme` as a window's fade starts:
+  // every other window takes the theme as its own switch would (W1, your
+  // answer of 2026-10-09), and the window learns which scheme to paint,
+  // Auto's included, and whether a native material sits behind it. Then
+  // `set_theme` once its fade is over: the material changes there, beneath
+  // the cover the window holds over it (useTheme), since nothing can fade
+  // what the system draws.
+  // The OS's own scheme, kept while the app follows it: once a theme is
+  // chosen, `shouldUseDarkColors` reads the choice.
+  let systemDark = nativeTheme.shouldUseDarkColors
+  nativeTheme.on('updated', () => {
+    if (nativeTheme.themeSource === 'system') systemDark = nativeTheme.shouldUseDarkColors
+  })
+  const systemScheme = (): 'light' | 'dark' => {
+    if (nativeTheme.themeSource === 'system') return nativeTheme.shouldUseDarkColors ? 'dark' : 'light'
+    // macOS says it live, whatever the app chose.
+    if (process.platform === 'darwin') return systemPreferences.getUserDefault('AppleInterfaceStyle', 'string') === 'Dark' ? 'dark' : 'light'
+    return systemDark ? 'dark' : 'light'
+  }
+  let announced: string = nativeTheme.themeSource
+  ipcMain.handle('aleph:begin_theme', (event, preference: string) => {
+    if (!isThemePreference(preference)) throw new Error(`Unknown theme: ${preference}`)
+    if (announced !== preference) {
+      announced = preference
+      // The preload listens on the same name.
+      for (const win of BrowserWindow.getAllWindows()) {
+        if (win.webContents !== event.sender) win.webContents.send('aleph:theme-changed', preference)
+      }
+    }
+    return { scheme: preference === 'system' ? systemScheme() : preference, material: process.platform === 'darwin' }
+  })
   ipcMain.handle('aleph:set_theme', (_e, preference: string) => {
     if (!isThemePreference(preference)) throw new Error(`Unknown theme: ${preference}`)
+    announced = preference
     if (nativeTheme.themeSource === preference) return
     nativeTheme.themeSource = preference
-    // The preload listens on the same name.
-    for (const win of BrowserWindow.getAllWindows()) win.webContents.send('aleph:theme-changed', preference)
   })
 
   // Custom shortcuts (K2, docs/plans/custom-shortcuts.md): here, the global

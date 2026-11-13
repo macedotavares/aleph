@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { isThemePreference, type ThemePreference } from '@aleph/shared'
-import { onThemeChanged, setNativeTheme } from '../lib/ipc.js'
+import { beginTheme, onThemeChanged, setNativeTheme } from '../lib/ipc.js'
 
 export { type ThemePreference } from '@aleph/shared'
 
@@ -17,6 +17,9 @@ function readStored(): ThemePreference {
   return 'system'
 }
 
+/** The switch on its way, if one is: a second ask for its theme is the same switch. */
+let switching: { pref: ThemePreference } | null = null
+
 /**
  * Write the preference to the document root, and hand it to the main process.
  *
@@ -26,31 +29,60 @@ function readStored(): ThemePreference {
  * changed underneath a running window.
  *
  * The same value goes to `nativeTheme`, because CSS reaches only what the
- * renderer paints: scrollbars and the popup of a native `<select>` are drawn
- * by the platform and would otherwise stay on the desktop's own setting.
+ * renderer paints: the sidebar's material, scrollbars and the popup of a
+ * native `<select>` are drawn by the platform and would otherwise stay on
+ * the desktop's own setting.
  */
 function apply(pref: ThemePreference, animate = false): void {
   const root = document.documentElement
   const next = pref === 'system' ? null : pref
-  const flip = () => {
+  if (switching?.pref === pref) return
+  const startViewTransition = (
+    document as Document & { startViewTransition?: (cb: () => Promise<void> | void) => { finished: Promise<void> } }
+  ).startViewTransition
+  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+  // Launch, and a window following the theme with nothing to change, set it
+  // at once; so does reduced motion, telling the other windows first.
+  if (!animate || (switching === null && next === root.getAttribute('data-theme')) || reduced || !startViewTransition) {
+    if (animate) void beginTheme(pref)
     if (next === null) root.removeAttribute('data-theme')
     else root.setAttribute('data-theme', next)
     void setNativeTheme(pref)
-  }
-  // A chosen switch cross-fades: the whole window at once, as one
-  // compositor cross-fade of two snapshots (the View Transitions API), so
-  // no element carries a transition of its own — a `transition` on every
-  // row is the per-element fade the graph's hover already paid for.
-  // Launch, a no-op change and reduced motion all skip it.
-  const startViewTransition = (
-    document as Document & { startViewTransition?: (cb: () => void) => void }
-  ).startViewTransition
-  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
-  if (!animate || next === root.getAttribute('data-theme') || reduced || !startViewTransition) {
-    flip()
     return
   }
-  startViewTransition.call(document, flip)
+  // A chosen switch is one cross-fade of the whole window (your Inbox of
+  // 2026-11-13: at once, over at least 200 ms, every part together): the
+  // root pictured before and after, the pictures dissolving over `slow`
+  // (the View Transitions API). Nothing runs a transition of its own
+  // meanwhile (`.theme-switching`), so a chip or a button can't lag behind
+  // the picture. The sidebar's native material can't be pictured, and
+  // changes when the system is told: under the new picture it is covered
+  // by its own colour (`.theme-cover`, `--sidebar-material`), the system is
+  // told once the fade is over, and the cover then gives way to the glass.
+  // Auto paints the system's scheme by name until then, since the page's
+  // media query follows the native theme.
+  const run = { pref }
+  switching = run
+  root.classList.add('theme-switching')
+  const transition = startViewTransition.call(document, async () => {
+    const { scheme, material } = await beginTheme(pref)
+    root.setAttribute('data-theme', scheme)
+    if (material) root.classList.add('theme-cover')
+  })
+  void transition.finished
+    .catch(() => {})
+    .then(() => setNativeTheme(pref))
+    .then(() => {
+      if (switching !== run) return
+      switching = null
+      if (next === null) root.removeAttribute('data-theme')
+      // The cover eases back to the glass over `quick` (`.theme-settling`).
+      root.classList.add('theme-settling')
+      root.classList.remove('theme-switching', 'theme-cover')
+      window.setTimeout(() => {
+        if (switching === null) root.classList.remove('theme-settling')
+      }, 400)
+    })
 }
 
 function store(pref: ThemePreference): void {

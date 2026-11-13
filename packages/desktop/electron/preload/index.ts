@@ -201,6 +201,14 @@ const api = {
    */
   setTheme: (preference: string): Promise<void> =>
     ipcRenderer.invoke('aleph:set_theme', preference),
+  /**
+   * A switch begins (your Inbox of 2026-11-13): every other window takes the
+   * theme, and this one learns the scheme to paint, Auto's resolved, and
+   * whether a native material sits behind it; the native theme waits for
+   * `setTheme`, once the fade is over.
+   */
+  beginTheme: (preference: string): Promise<{ scheme: 'light' | 'dark'; material: boolean }> =>
+    ipcRenderer.invoke('aleph:begin_theme', preference),
   /** The theme set in any window (W1): every window takes it at once. Returns the unsubscribe. */
   onThemeChanged(callback: (preference: string) => void): () => void {
     const listener = (_e: unknown, preference: string) => callback(preference)

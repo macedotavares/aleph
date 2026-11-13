@@ -144,6 +144,7 @@ declare global {
       pickNewWorkspaceFolder(): Promise<string | null>
       setTheme(preference: ThemePreference): Promise<void>
       onThemeChanged(callback: (preference: string) => void): () => void
+      beginTheme?(preference: string): Promise<{ scheme: 'light' | 'dark'; material: boolean }>
       workspaceSettingsSync?(): WorkspaceSettings
       getWorkspaceSettings(): Promise<WorkspaceSettings>
       setWorkspaceSettings(patch: Partial<WorkspaceSettings>): Promise<WorkspaceSettings>
@@ -646,6 +647,21 @@ export function onThemeChanged(callback: (preference: string) => void): () => vo
   return typeof window.aleph === 'undefined' || typeof window.aleph.onThemeChanged !== 'function'
     ? () => {}
     : window.aleph.onThemeChanged(callback)
+}
+
+/**
+ * A theme switch begins: the other windows take it, and this one gets the
+ * scheme to paint (Auto's resolved) and whether a native material sits
+ * behind it. With no bridge, the page's own media query answers.
+ */
+export async function beginTheme(preference: ThemePreference): Promise<{ scheme: 'light' | 'dark'; material: boolean }> {
+  try {
+    if (typeof window.aleph?.beginTheme === 'function') return await window.aleph.beginTheme(preference)
+  } catch {
+    // Fall through to the page's own answer.
+  }
+  const dark = preference === 'dark' || (preference === 'system' && (window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false))
+  return { scheme: dark ? 'dark' : 'light', material: false }
 }
 
 export async function setNativeTheme(preference: ThemePreference): Promise<void> {
