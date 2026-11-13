@@ -3750,8 +3750,9 @@ span.file-chip-thumb {
    The material is the platform's own. The window is created with
    `vibrancy: 'sidebar'` and a transparent background colour (see
    electron/main/index.ts), so what shows through here is the desktop behind
-   the window, blurred by macOS. All this rule adds is `--glass-thin`, a veil
-   for the text to sit on. Everything to the right of this strip is painted
+   the window, blurred by macOS. All the sidebar adds is `--glass-thin`, a
+   veil for the text to sit on, painted by `.sidebar-backdrop` beneath its
+   content. Everything to the right of this strip is painted
    opaque by `.app-layout::before`, which is what keeps the translucency to
    the sidebar alone.
 
@@ -3763,7 +3764,6 @@ span.file-chip-thumb {
   left: 0;
   bottom: 0;
   width: var(--sidebar-width, 220px);
-  background: var(--glass-thin);
   /* Still earning its keep with a native material behind it: the graph view
      is an opaque fixed canvas spanning the window, so over that section this
      is the only thing frosting what passes beneath the sidebar. */
@@ -3780,17 +3780,53 @@ span.file-chip-thumb {
   transition: transform var(--motion-travel) var(--ease-spring);
 }
 
-/* A theme switch covers the native material with its own colour under the
-   veil, opaque, while the window fades (useTheme, D116): the system changes
-   the material once told, which no picture can fade. The glass comes back
-   over `quick` once it has. */
-:root.theme-cover .sidebar {
-  background: color-mix(in srgb, var(--surface) 50%, var(--sidebar-material));
+/* The veil, on a layer of its own beneath the sidebar's content (D116). A
+   theme switch names it, and draws it live beneath the window's pictures
+   rather than in them: a picture is taken once, and this layer has to ease
+   while the window fades. Its colour eases over the fade, and so does a
+   cover over the native material, its own colour under the veil (`::after`,
+   `--sidebar-material`), which rises to full by a third of the fade and
+   falls from two thirds: the system changes the material at the midpoint,
+   the moment it is told, and nothing can fade it, so the see-through dims
+   and comes back around that moment. */
+.sidebar-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--glass-thin);
+  pointer-events: none;
 }
-:root.theme-settling .sidebar {
-  transition:
-    transform var(--motion-travel) var(--ease-spring),
-    background-color var(--motion-quick) var(--ease-out);
+.sidebar-backdrop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--surface) 50%, var(--sidebar-material));
+  opacity: 0;
+}
+:root.theme-switching .sidebar-backdrop {
+  view-transition-name: theme-backdrop;
+}
+:root.theme-switching .sidebar-backdrop,
+:root.theme-switching .sidebar-backdrop::after {
+  transition: background-color var(--motion-theme) var(--ease-in-out) !important;
+}
+:root.theme-cover .sidebar-backdrop::after {
+  animation: theme-cover var(--motion-theme) var(--ease-in-out) both;
+}
+@keyframes theme-cover {
+  0% { opacity: 0; }
+  35%, 65% { opacity: 1; }
+  100% { opacity: 0; }
+}
+::view-transition-group(theme-backdrop) {
+  z-index: -1;
+  animation: none;
+}
+::view-transition-old(theme-backdrop) {
+  display: none;
+}
+::view-transition-new(theme-backdrop) {
+  animation: none;
 }
 
 .sidebar--hidden {

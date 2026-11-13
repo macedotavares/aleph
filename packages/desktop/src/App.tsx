@@ -251,6 +251,9 @@ function Sidebar({
 
   return (
     <aside className={`sidebar${open ? '' : ' sidebar--hidden'}`}>
+      {/* The veil over the native material, a layer of its own so a theme
+          switch can ease it live under the window's pictures (D116). */}
+      <div className="sidebar-backdrop" aria-hidden="true" />
       {/* Top strip — clears the macOS traffic-lights and provides a drag
           region. Buttons live in the main titlebar, not here. */}
       <div className="sidebar-titlebar" />

@@ -468,6 +468,10 @@
   --motion-quick: 120ms;
   --motion-base: 180ms;
   --motion-slow: 280ms;
+  /* The theme switch's fade, the whole window at once, on `ease-in-out`
+     (your word of 2026-11-13: "300 ms or more"): on `ease-out` most of the
+     change landed in its first frame, which read as a snap. */
+  --motion-theme: 400ms;
   --ease-out: cubic-bezier(0.16, 0.84, 0.28, 1);
   --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
 

@@ -363,13 +363,14 @@ export function registerIpc(deps: IpcDeps): void {
   // a white material down the side of a dark app.
   //
   // A switch is two calls (your Inbox of 2026-11-13: the whole window in
-  // one fade, every part at once). `begin_theme` as a window's fade starts:
+  // one fade, every part at once). `begin_theme` before a window's fade:
   // every other window takes the theme as its own switch would (W1, your
   // answer of 2026-10-09), and the window learns which scheme to paint,
-  // Auto's included, and whether a native material sits behind it. Then
-  // `set_theme` once its fade is over: the material changes there, beneath
-  // the cover the window holds over it (useTheme), since nothing can fade
-  // what the system draws.
+  // Auto's included, and whether a native material sits behind it, to cover
+  // it. Then `set_theme` as the fade starts: the traffic lights and the
+  // material change there, the lights with the rest of the window and the
+  // material beneath its cover (useTheme), since nothing can fade what the
+  // system draws.
   // The OS's own scheme, kept while the app follows it: once a theme is
   // chosen, `shouldUseDarkColors` reads the choice.
   let systemDark = nativeTheme.shouldUseDarkColors

@@ -205,7 +205,7 @@ const api = {
    * A switch begins (your Inbox of 2026-11-13): every other window takes the
    * theme, and this one learns the scheme to paint, Auto's resolved, and
    * whether a native material sits behind it; the native theme waits for
-   * `setTheme`, once the fade is over.
+   * `setTheme`, as the fade starts.
    */
   beginTheme: (preference: string): Promise<{ scheme: 'light' | 'dark'; material: boolean }> =>
     ipcRenderer.invoke('aleph:begin_theme', preference),

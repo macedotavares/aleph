@@ -243,7 +243,8 @@ input[type='number'],
 }
 
 /* The theme switch cross-fades (useTheme, design-system D116): the
-   window's old and new pictures dissolve over `slow`, one compositor
+   window's old and new pictures dissolve over `--motion-theme` on an even
+   curve, one compositor
    animation for the whole page. The root is named for it alone, as the
    views' fade names only the main column (D45), and while it runs nothing
    runs a transition of its own: the new picture is live, and a chip or a
@@ -259,6 +260,6 @@ input[type='number'],
 }
 ::view-transition-old(root),
 ::view-transition-new(root) {
-  animation-duration: var(--motion-slow);
-  animation-timing-function: var(--ease-out);
+  animation-duration: var(--motion-theme);
+  animation-timing-function: var(--ease-in-out);
 }

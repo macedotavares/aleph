@@ -38,7 +38,7 @@ function apply(pref: ThemePreference, animate = false): void {
   const next = pref === 'system' ? null : pref
   if (switching?.pref === pref) return
   const startViewTransition = (
-    document as Document & { startViewTransition?: (cb: () => Promise<void> | void) => { finished: Promise<void> } }
+    document as Document & { startViewTransition?: (cb: () => Promise<void> | void) => { ready: Promise<void>; finished: Promise<void> } }
   ).startViewTransition
   const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
   // Launch, and a window following the theme with nothing to change, set it
@@ -51,38 +51,40 @@ function apply(pref: ThemePreference, animate = false): void {
     return
   }
   // A chosen switch is one cross-fade of the whole window (your Inbox of
-  // 2026-11-13: at once, over at least 200 ms, every part together): the
-  // root pictured before and after, the pictures dissolving over `slow`
-  // (the View Transitions API). Nothing runs a transition of its own
-  // meanwhile (`.theme-switching`), so a chip or a button can't lag behind
-  // the picture. The sidebar's native material can't be pictured, and
-  // changes when the system is told: under the new picture it is covered
-  // by its own colour (`.theme-cover`, `--sidebar-material`), the system is
-  // told once the fade is over, and the cover then gives way to the glass.
-  // Auto paints the system's scheme by name until then, since the page's
-  // media query follows the native theme.
+  // 2026-11-13: at once, over 300 ms and more, every part together): the
+  // root pictured before and after, the pictures dissolving over 400 ms on
+  // an even curve (the View Transitions API). Nothing runs a transition of
+  // its own meanwhile (`.theme-switching`), so a chip or a button can't lag
+  // behind the picture. What the system draws, the sidebar's material and
+  // the traffic lights, changes the moment the native theme does, and no
+  // picture can fade it: the sidebar's veil is drawn live beneath the
+  // pictures, easing to its new colour, and a cover over the material rises
+  // to full and falls again (`.theme-cover`); the native theme changes at
+  // the fade's midpoint, under the cover, the lights with it, while every
+  // part of the window is changing. Auto paints the system's scheme by name
+  // until the end, since the page's media query follows the native theme.
   const run = { pref }
   switching = run
-  root.classList.add('theme-switching')
-  const transition = startViewTransition.call(document, async () => {
+  void (async () => {
     const { scheme, material } = await beginTheme(pref)
-    root.setAttribute('data-theme', scheme)
-    if (material) root.classList.add('theme-cover')
-  })
-  void transition.finished
-    .catch(() => {})
-    .then(() => setNativeTheme(pref))
-    .then(() => {
-      if (switching !== run) return
-      switching = null
-      if (next === null) root.removeAttribute('data-theme')
-      // The cover eases back to the glass over `quick` (`.theme-settling`).
-      root.classList.add('theme-settling')
-      root.classList.remove('theme-switching', 'theme-cover')
-      window.setTimeout(() => {
-        if (switching === null) root.classList.remove('theme-settling')
-      }, 400)
+    if (switching !== run) return
+    root.classList.add('theme-switching')
+    const transition = startViewTransition.call(document, () => {
+      root.setAttribute('data-theme', scheme)
     })
+    await transition.ready.catch(() => {})
+    if (material && switching === run) {
+      root.classList.add('theme-cover')
+      const fade = parseFloat(getComputedStyle(root).getPropertyValue('--motion-theme')) || 400
+      await new Promise((resolve) => window.setTimeout(resolve, fade / 2))
+    }
+    if (switching === run) await setNativeTheme(pref)
+    await transition.finished.catch(() => {})
+    if (switching !== run) return
+    switching = null
+    if (next === null) root.removeAttribute('data-theme')
+    root.classList.remove('theme-switching', 'theme-cover')
+  })()
 }
 
 function store(pref: ThemePreference): void {
