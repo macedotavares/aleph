@@ -45,6 +45,7 @@ import type {
   TaskBoxChange,
   TaskStateChange,
 } from '@aleph/shared'
+import { tagSettingsByField } from './tag-field-settings.js'
 import {
   DAYS_BLOCK_ID,
   FAVORITES_BLOCK_ID,
@@ -3130,6 +3131,7 @@ export function createPropertyDefinition(
     inverseName: null,
     partOf: false,
     onTags: [],
+    tagSettings: [],
     sourceTag: null,
     hasSource: false,
     createdAt: now,
@@ -3222,6 +3224,7 @@ export function updatePropertyDefinition(
     inverseName,
     partOf,
     onTags: before.onTags,
+    tagSettings: before.tagSettings,
     ...sourceOf(ctx, id, propType as PrimitiveType),
     createdAt: before.createdAt,
     updatedAt: now,
@@ -3612,6 +3615,7 @@ export function deletePropertyDefinition(ctx: Ctx, id: string): void {
 }
 
 export function getPropertyDefinitions(ctx: Ctx): PropertyDefinition[] {
+  const byField = tagSettingsByField(ctx.db)
   const rows = rawRows(
     ctx.db,
     'SELECT pd.id, b.content, pd.type, pd.multi, pd.values_mode, pd.suggest_saved, ' +
@@ -3637,6 +3641,7 @@ export function getPropertyDefinitions(ctx: Ctx): PropertyDefinition[] {
       inverseName: (row[10] as string | null) ?? null,
       partOf: (row[11] as number) !== 0,
       onTags: JSON.parse(row[12] as string) as string[],
+      tagSettings: byField.get(row[0] as string) ?? [],
       createdAt: row[6] as number,
       updatedAt: row[7] as number,
     }
@@ -3670,6 +3675,7 @@ export function getPropertyDefinition(ctx: Ctx, id: string): PropertyDefinition 
     inverseName: (row[10] as string | null) ?? null,
     partOf: (row[11] as number) !== 0,
     onTags: JSON.parse(row[12] as string) as string[],
+    tagSettings: tagSettingsByField(ctx.db, id).get(id) ?? [],
     createdAt: row[6] as number,
     updatedAt: row[7] as number,
   }

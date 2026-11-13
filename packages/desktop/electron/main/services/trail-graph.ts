@@ -23,6 +23,7 @@ import {
   type BlockKind,
   type TrailHopKind,
 } from '@aleph/shared'
+import { holderSettingSql } from './tag-field-settings.js'
 import { statement } from '../db/statements.js'
 import type { Ctx } from './context.js'
 import { extractInlineLinkTargets, isPureMentionBlock } from './graph.js'
@@ -139,12 +140,13 @@ export function readTrailGraph(ctx: Ctx): TrailGraph {
     for (const id of level) closed.add(id)
   }
 
-  // Fields: the holder's field names the value; back, the field's inverse.
+  // Fields: the holder's field names the value; back, the field's inverse,
+  // the one the holder's tag gives it or the field's own (docs/plans/inverse-by-tag.md).
   // A field with fixed values classifies its holders, as a tag does.
   const values = statement(
     db,
     `SELECT bp.block_id AS holder, bpv.ref_block_id AS value, bp.key AS key, d.content AS name,
-            pd.inverse_name AS inverseName, pd.part_of AS partOf
+            ${holderSettingSql('bp.block_id', 'pd', 'inverse_name')} AS inverseName, ${holderSettingSql('bp.block_id', 'pd', 'part_of')} AS partOf
        FROM block_property_values bpv
        JOIN block_properties bp ON bp.id = bpv.property_id
        LEFT JOIN property_definitions pd ON pd.id = bp.property_id

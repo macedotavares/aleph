@@ -7,24 +7,42 @@
 // otherwise.
 
 import type { Database } from 'better-sqlite3'
-import { TAGS_BLOCK_ID, type TagFieldSetting, type TagFieldSettingPatch } from '@aleph/shared'
+import { TAGS_BLOCK_ID, inverseSectionName, type TagFieldSetting, type TagFieldSettingPatch } from '@aleph/shared'
 import { AppError, type Ctx } from './context.js'
 
 /** Each tag whose Fields hold the field, in their order, with what it sets on it. */
 export function getTagFieldSettings(ctx: Ctx, propertyId: string): TagFieldSetting[] {
-  const rows = ctx.db
+  return tagSettingsByField(ctx.db, propertyId).get(propertyId) ?? []
+}
+
+/** Each field's tags, as `getTagFieldSettings` reads them, by the field's id: one field's, or every field's. */
+export function tagSettingsByField(db: Database, propertyId?: string): Map<string, TagFieldSetting[]> {
+  const rows = db
     .prepare(
-      `SELECT t.id AS tag_id, tp.tag AS tag, s.inverse_name AS inverse_name, s.part_of AS part_of
+      `SELECT tp.property_id AS property_id, min(t.id) AS tag_id, tp.tag AS tag, s.inverse_name AS inverse_name, s.part_of AS part_of
          FROM tag_properties tp
          JOIN blocks t ON t.content = tp.tag
          JOIN placements p ON p.block_id = t.id AND p.parent_id = '${TAGS_BLOCK_ID}'
          LEFT JOIN tag_field_settings s ON s.property_id = tp.property_id AND s.tag = tp.tag
-        WHERE tp.property_id = ? AND t.id NOT IN (SELECT block_id FROM trash)
-        GROUP BY t.id
-        ORDER BY min(tp.rowid)`,
+        WHERE ${propertyId === undefined ? '1' : 'tp.property_id = ?'} AND t.id NOT IN (SELECT block_id FROM trash)
+        GROUP BY tp.property_id, tp.tag
+        ORDER BY tp.property_id, min(tp.rowid)`,
     )
-    .all(propertyId) as Array<{ tag_id: string; tag: string; inverse_name: string | null; part_of: number | null }>
-  return rows.map((r) => ({ tagId: r.tag_id, tag: r.tag, inverseName: r.inverse_name, partOf: r.part_of === null ? null : r.part_of !== 0 }))
+    .all(...(propertyId === undefined ? [] : [propertyId])) as Array<{
+    property_id: string
+    tag_id: string
+    tag: string
+    inverse_name: string | null
+    part_of: number | null
+  }>
+  const out = new Map<string, TagFieldSetting[]>()
+  for (const r of rows) {
+    const setting = { tagId: r.tag_id, tag: r.tag, inverseName: r.inverse_name, partOf: r.part_of === null ? null : r.part_of !== 0 }
+    const list = out.get(r.property_id)
+    if (list === undefined) out.set(r.property_id, [setting])
+    else list.push(setting)
+  }
+  return out
 }
 
 function own(db: Database, propertyId: string): { inverseName: string | null; partOf: boolean } {
@@ -75,4 +93,51 @@ export function setTagFieldSetting(ctx: Ctx, propertyId: string, tag: string, pa
   order.forEach((t, i) => number.run(i, propertyId, t, i))
   ctx.requestOrgSync()
   return before
+}
+
+/**
+ * SQL: the tag a holder's field answers to, the first of the holder's tags,
+ * in the order it got them (as the Graph lists them), whose `Fields` carry
+ * the field, its own or by what it extends. `holder` and `propertyId` are
+ * SQL expressions.
+ */
+function answeringTagSql(holder: string, propertyId: string): string {
+  return (
+    `(SELECT bt.tag FROM block_tags bt WHERE bt.block_id = ${holder} AND bt.tag IN ` +
+    `(SELECT tag FROM effective_tag_properties WHERE property_id = ${propertyId} UNION SELECT tag FROM tag_properties WHERE property_id = ${propertyId}) ` +
+    'ORDER BY bt.created_at, bt.tag LIMIT 1)'
+  )
+}
+
+/** SQL: `column` of the setting the holder's tag gives the field `def` (a `property_definitions` alias), or the field's own. */
+export function holderSettingSql(holder: string, def: string, column: 'inverse_name' | 'part_of'): string {
+  // Most fields set nothing per tag: their own setting, at one probe.
+  return (
+    `(CASE WHEN EXISTS (SELECT 1 FROM tag_field_settings sx WHERE sx.property_id = ${def}.id) ` +
+    `THEN coalesce((SELECT s.${column} FROM tag_field_settings s WHERE s.property_id = ${def}.id AND s.tag = ${answeringTagSql(holder, `${def}.id`)}), ${def}.${column}) ` +
+    `ELSE ${def}.${column} END)`
+  )
+}
+
+/** SQL, true where the holder's field `def` makes it part of what it names: by its tag's switch, or the field's own. */
+export function holderPartOfSql(holder: string, def: string): string {
+  return `${holderSettingSql(holder, def, 'part_of')} = 1`
+}
+
+/**
+ * The section each holder's field lists it under on the value's page: the
+ * heading its tag gives the field, or the field's own; "Parts" for a
+ * part-of field with none; null where it stays in References.
+ */
+export function holderSections(db: Database, refs: ReadonlyArray<{ blockId: string; propertyId: string }>): Array<string | null> {
+  if (refs.length === 0) return []
+  const rows = db
+    .prepare(
+      `SELECT j.key AS i, ${holderSettingSql("(j.value ->> '$[0]')", 'pd', 'inverse_name')} AS name, ${holderSettingSql("(j.value ->> '$[0]')", 'pd', 'part_of')} AS part ` +
+        "FROM json_each(?) j JOIN property_definitions pd ON pd.id = (j.value ->> '$[1]')",
+    )
+    .all(JSON.stringify(refs.map((r) => [r.blockId, r.propertyId]))) as Array<{ i: number; name: string | null; part: number | null }>
+  const out: Array<string | null> = refs.map(() => null)
+  for (const r of rows) out[r.i] = inverseSectionName({ inverseName: r.name || null, partOf: r.part === 1 })
+  return out
 }

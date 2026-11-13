@@ -6,16 +6,20 @@ import { localDataService } from '../services/local-data-service.js'
 import { useShownCheck } from '../lib/shown-check.js'
 import { keepUnchanged, keepUnchangedRows } from '../lib/keep-rows.js'
 
-// Whether any field has an inverse name, or is a part-of field, read once
-// per change to the definitions and shared by every row: with none, which is
-// every workspace until one is named, no row asks for its sections.
+// Whether any field has an inverse name, or is a part-of field, its own or
+// a tag's (docs/plans/inverse-by-tag.md), read once per change to the
+// definitions and shared by every row: with none, which is every workspace
+// until one is named, no row asks for its sections.
 let named: { version: number; any: Promise<boolean> } | null = null
 function anyNamed(version: number): Promise<boolean> {
   if (named === null || named.version !== version) {
     named = {
       version,
       any: localDataService.getPropertyDefinitions().then(
-        (defs) => defs.some((d) => inverseSectionName(d) !== null),
+        (defs) =>
+          defs.some(
+            (d) => inverseSectionName(d) !== null || d.tagSettings.some((s) => (s.inverseName ?? '') !== '' || s.partOf === true),
+          ),
         () => false,
       ),
     }

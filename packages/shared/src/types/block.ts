@@ -397,6 +397,12 @@ export interface PropertyDefinition {
   /** The tags whose Fields hold it, by name: what the part-of switch's line names. */
   onTags: string[]
   /**
+   * Each tag whose Fields hold it, with the heading and switch it sets on
+   * the field, null where it takes the field's own (`:INVERSE_FOR:`,
+   * `:PART_OF_FOR:`, docs/plans/inverse-by-tag.md).
+   */
+  tagSettings: TagFieldSetting[]
+  /**
    * For `search-result`: the tag its first source search asks for, read
    * from that search's first tag clause, and the tag a new value is given.
    * Null when no search asks for one, and for the other types.

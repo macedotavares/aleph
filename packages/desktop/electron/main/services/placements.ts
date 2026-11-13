@@ -7,6 +7,7 @@
 
 import { randomUUID } from 'node:crypto'
 import { newBlockId } from '@aleph/shared'
+import { holderSections } from './tag-field-settings.js'
 import { Buffer } from 'node:buffer'
 import {
   ANCHOR_BLOCK_IDS,
@@ -19,7 +20,6 @@ import {
   formatOrgLink,
   QUOTE_KIND,
   noterPage,
-  inverseSectionName,
   holdsInOrder,
   searchWords,
 } from '@aleph/shared'
@@ -1968,39 +1968,36 @@ function placesWindows(ctx: Ctx, places: readonly string[], windows: readonly Wi
   })
 }
 
-/** "Appears as" a field named `name`: its holders' places, one per holder and value. */
+/** "Appears as" a field named `name`: its holders' places, one per holder and value, those its setting lists in no section. */
 function fieldPlaces(ctx: Ctx, blockId: string, name: string): string[] {
-  const named = inverseNamesOf(ctx)
-  return holderRefs(ctx, blockId)
-    .filter((r) => r.key === name && !named.has(r.propertyId))
-    .map((r) => r.placementId)
+  const refs = holderRefs(ctx, blockId)
+  const sections = holderSections(ctx.db, refs)
+  return refs.filter((r, i) => r.key === name && sections[i] === null).map((r) => r.placementId)
 }
 
-/** The named sections of `blockId`, each with its fields and its holders' places, one per holder, in References' order. */
+/**
+ * The named sections of `blockId`, each with its fields and its holders'
+ * places, one per holder, in References' order. A holder's section is the
+ * one its field's setting names, its tag's or the field's own
+ * (docs/plans/inverse-by-tag.md): one field's holders can split across
+ * sections, and two fields or tags with one name share one.
+ */
 function namedSections(ctx: Ctx, blockId: string): Array<{ name: string; propertyIds: string[]; places: string[] }> {
-  const named = inverseNamesOf(ctx)
-  if (named.size === 0) return []
+  const refs = holderRefs(ctx, blockId)
+  const names = holderSections(ctx.db, refs)
   const sections: Array<{ name: string; propertyIds: string[]; places: string[]; holders: Set<string> }> = []
-  for (const r of holderRefs(ctx, blockId)) {
-    const name = named.get(r.propertyId)
-    if (name === undefined) continue
+  refs.forEach((r, i) => {
+    const name = names[i]
+    if (name === null || name === undefined) return
     let section = sections.find((x) => x.name === name)
     if (section === undefined) sections.push((section = { name, propertyIds: [], places: [], holders: new Set() }))
     if (!section.propertyIds.includes(r.propertyId)) section.propertyIds.push(r.propertyId)
     // One row per holder: a block holding two fields of one name is listed once.
-    if (section.holders.has(r.blockId)) continue
+    if (section.holders.has(r.blockId)) return
     section.holders.add(r.blockId)
     section.places.push(r.placementId)
-  }
+  })
   return sections.map(({ name, propertyIds, places }) => ({ name, propertyIds, places }))
-}
-
-/** Each definition with an inverse name, by its id: its own, or "Parts" for a part-of field. */
-function inverseNamesOf(ctx: Ctx): Map<string, string> {
-  const rows = ctx.db
-    .prepare("SELECT id, inverse_name, part_of FROM property_definitions WHERE (inverse_name IS NOT NULL AND inverse_name != '') OR part_of = 1")
-    .all() as Array<{ id: string; inverse_name: string | null; part_of: number }>
-  return new Map(rows.map((r) => [r.id, inverseSectionName({ inverseName: r.inverse_name || null, partOf: r.part_of !== 0 })!]))
 }
 
 /**
@@ -2167,8 +2164,9 @@ export function getBlockReferences(
   // (docs/plans/datetime.md, DT1).
   // The holders of a field with an inverse name are listed in its section
   // under the block's Properties (`getInverseRelations`), not here.
-  const named = inverseNamesOf(ctx)
-  const allProps = holderRefs(ctx, blockId).filter((r) => !named.has(r.propertyId))
+  const refs = holderRefs(ctx, blockId)
+  const sections = holderSections(ctx.db, refs)
+  const allProps = refs.filter((_, i) => sections[i] === null)
 
   // Group by property name, each group's page built for it alone.
   const propGroups: Array<[name: string, propertyId: string, places: string[]]> = []

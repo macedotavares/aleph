@@ -114,6 +114,18 @@ field's own setting.
 - **The rows' check** (`useInverseRelations`'s one check per pause): any
   field or tag setting naming a section.
 
+Built 2026-11-13 (step 3): one rule in SQL, `holderSettingSql`
+(`services/tag-field-settings.ts`), read only for a field some tag sets, so
+every other field costs one probe. "The order the block got them" is
+`block_tags.created_at`, then the tag's name, as the Graph lists a row's
+tags; a load gives a block's tags one time, so a holder with two such tags
+answers to the first by name after a rebuild. The trail graph names a
+field's way back by the same rule. A definition carries its tags' settings
+(`PropertyDefinition.tagSettings`), which the rows' check and the settings
+table read. The kept search runs a Part of clause whole when a holder's
+tags change while any field sets one per tag. Held by
+`inverse-by-tag.test.ts`.
+
 ## On the definition
 
 In the field's settings, under "Listed on the value as" and the switch, a

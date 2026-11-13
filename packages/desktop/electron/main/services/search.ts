@@ -4,6 +4,7 @@
 // outliner to render as children of the search node.
 
 import type { BlockWithPlacement, FilterNode, PropertyOp, PropertyValueCount, SearchQuery, SearchRelation, SemanticHit, ShapeFilter, TaskFilterState, ThisNode, TypedValue } from '@aleph/shared'
+import { holderPartOfSql } from './tag-field-settings.js'
 import { ANCHOR_BLOCK_IDS, CODE_KIND, QUOTE_KIND, CONTAINER_KINDS, CONTENT_KIND_FILTERS, DEFAULT_SEARCH_LIMIT, KIND_FILTERS, MEANING_DEFAULT_COUNT, TAGS_BLOCK_ID, THIS_NODE, holdsMeaningClause, meaningUnderNot, resolveThisNodes, tagFilterParts, typedWords } from '@aleph/shared'
 import type { Database } from 'better-sqlite3'
 import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID } from '@aleph/org'
@@ -567,10 +568,12 @@ function relationSql(relation: SearchRelation, target: string, params: string[],
  * ends; with one, the depth does. Binds one `?`.
  */
 function partOfSql(target: string, params: string[], depth?: number): string {
+  // A holder's link counts where its field makes it a part: by the switch
+  // its tag gives the field, or the field's own (docs/plans/inverse-by-tag.md).
   const holders =
     'JOIN block_properties bp ON bp.id = bpv.property_id ' +
-    'JOIN property_definitions pd ON pd.id = bp.property_id AND pd.part_of = 1 ' +
-    'WHERE bp.block_id NOT IN (SELECT block_id FROM trash)'
+    'JOIN property_definitions pd ON pd.id = bp.property_id ' +
+    `WHERE ${holderPartOfSql('bp.block_id', 'pd')} AND bp.block_id NOT IN (SELECT block_id FROM trash)`
   params.push(target)
   // A number, so it can sit in the text; anything else is the whole chain.
   const levels = typeof depth === 'number' && depth >= 1 ? Math.floor(depth) : null
@@ -595,7 +598,7 @@ function partOfSql(target: string, params: string[], depth?: number): string {
  */
 function partOfRowSql(target: string, params: string[], depth?: number): string {
   const values =
-    'JOIN property_definitions pd ON pd.id = bp.property_id AND pd.part_of = 1 ' +
+    `JOIN property_definitions pd ON pd.id = bp.property_id AND ${holderPartOfSql('bp.block_id', 'pd')} ` +
     'JOIN block_property_values bpv ON bpv.property_id = bp.id'
   const levels = typeof depth === 'number' && depth >= 1 ? Math.floor(depth) : null
   const whole = levels === null

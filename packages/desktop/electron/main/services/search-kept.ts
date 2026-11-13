@@ -263,7 +263,12 @@ export class SearchKeeper {
     // A relation past its block (P5, §2): a write that changes what it reads
     // of that block runs it whole; the rows under a move enter or leave a
     // Descendant of, re-tested with the write's own rows.
-    const fieldsChanged = changes.fields.length > 0 || definitions
+    // A holder's tags pick the part-of switch its field answers to, where a
+    // field sets one per tag (docs/plans/inverse-by-tag.md).
+    const fieldsChanged =
+      changes.fields.length > 0 ||
+      definitions ||
+      (changes.tags.length > 0 && statement(ctx.db, 'SELECT EXISTS (SELECT 1 FROM tag_field_settings)', { pluck: true }).get() === 1)
     let movedBelow: string[] = []
     let movedTooMany = false
     if (changes.places.length > 0 && [...this.kept.values()].some((k) => !k.stale && (k.past?.below.length ?? 0) > 0)) {
