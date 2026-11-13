@@ -3218,10 +3218,13 @@ span.file-chip-thumb {
 }
 
 /* A word the title shares with what Cmd+F searched for (design-system
-   D88): the accent, at the title's weight (your look, 2026-10-14). */
+   D88): the open chip's tint behind it, the title's own ink, square and as
+   tall as the line, as the selection band and the highlight are (your
+   answer of 2026-11-13; the accent's ink before). */
 .suggestion-row-hit {
-  background: none;
-  color: var(--color-accent);
+  background-color: var(--accent-wash);
+  color: inherit;
+  padding-block: max(0px, calc((1lh - 1em * var(--font-text-box)) / 2));
 }
 
 /* An other name's row (docs/plans/other-names.md): the node's main name
