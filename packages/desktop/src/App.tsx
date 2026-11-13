@@ -45,6 +45,7 @@ import { useHistoryScroll } from './hooks/useHistoryScroll.js'
 import { HistoryProvider, historyInView, useHistory } from './contexts/HistoryContext.js'
 import { useDrawnCaret } from './hooks/useDrawnCaret.js'
 import { useSelectionAtoms } from './hooks/useSelectionAtoms.js'
+import { useActivePath } from './hooks/useActivePath.js'
 import { useRowFocusLog } from './hooks/useRowFocusLog.js'
 import { TooltipLayer } from './components/TooltipLayer.js'
 import { ToastLayer } from './components/ToastLayer.js'
@@ -913,6 +914,7 @@ export default function App() {
   const [workspaceStatus, setWorkspaceStatus] = useState<WorkspaceStatus | null>(null)
   useDrawnCaret()
   useSelectionAtoms()
+  useActivePath()
   useRowFocusLog()
   // A row's "Show in graph" for the palette, shortcuts and the toolbar.
   useGraphMembershipUpkeep()

@@ -143,3 +143,63 @@ for (const keys of [['Tab'], ['Tab', 'Tab']]) {
     }
   })
 }
+
+// Your answer, 2026-11-13: the thread fades in over `quick` whenever it
+// lands under another parent, by a click or by the arrows alike (↓ past a
+// list's last row into the next list included); within one list it stays
+// put, ↑ and ↓ and a click on a sibling. Focus passes through no row between
+// two editors, so a thread drawn from focus alone was made again at every
+// step: under a held ↓ a fade would flicker (useActivePath).
+test('the thread fades in under a new parent, and stays put within a list', async () => {
+  const ws = await launchWith(ORG)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Home')
+    for (const t of ['Projects', 'Beta']) {
+      await item(page, t).locator('.outline-item-bullet').first().click()
+      await expect(item(page, t).locator('.outline-item-children').first()).toBeVisible()
+    }
+    await editor(page, 'Alpha').click()
+    await page.waitForTimeout(400)
+    // Each frame: the opacity of Projects' list's thread and of Beta's.
+    const sampling = page.evaluate(() => new Promise<Array<{ projects: number | null; beta: number | null; at: string }>>((resolve) => {
+      const listOf = (text: string) => [...document.querySelectorAll('.outline-item')].find((el) =>
+        el.querySelector(':scope > .outline-item-row .block-editor-input')?.textContent === text)?.querySelector(':scope > .outline-item-children') ?? null
+      const opacity = (el: Element | null) => {
+        if (el === null) return null
+        const s = getComputedStyle(el, '::after')
+        return s.content === 'none' ? null : parseFloat(s.opacity)
+      }
+      const out: Array<{ projects: number | null; beta: number | null; at: string }> = []
+      const start = performance.now()
+      const step = () => {
+        out.push({ projects: opacity(listOf('Projects')), beta: opacity(listOf('Beta')), at: (document.activeElement?.textContent ?? '').slice(0, 10) })
+        if (performance.now() - start < 1600) requestAnimationFrame(step)
+        else resolve(out)
+      }
+      requestAnimationFrame(step)
+    }))
+    await page.keyboard.press('ArrowDown') // Alpha → Beta, within Projects' list
+    await page.waitForTimeout(250)
+    await page.keyboard.press('ArrowDown') // Beta → One, into Beta's list
+    await page.waitForTimeout(500)
+    await page.keyboard.press('ArrowDown') // One → Two, within Beta's list
+    await page.waitForTimeout(250)
+    await page.keyboard.press('ArrowUp') // Two → One
+    const frames = await sampling
+    // Projects' list held the path all along: drawn whole in every frame.
+    expect(frames.filter((f) => f.projects !== 1), JSON.stringify(frames)).toEqual([])
+    // Beta's: none until the path arrived, then a fade, then whole to the end.
+    const first = frames.findIndex((f) => f.beta !== null)
+    expect(first).toBeGreaterThan(0)
+    expect(frames.slice(0, first).every((f) => f.at !== 'One' && f.at !== 'Two')).toBe(true)
+    const drawn = frames.slice(first).map((f) => f.beta)
+    expect(drawn.every((o) => o !== null)).toBe(true)
+    expect(drawn[0]!).toBeLessThan(0.9)
+    const whole = drawn.findIndex((o) => o === 1)
+    expect(whole).toBeGreaterThan(0)
+    expect(drawn.slice(whole).every((o) => o === 1), JSON.stringify(drawn)).toBe(true)
+  } finally {
+    await ws.close()
+  }
+})

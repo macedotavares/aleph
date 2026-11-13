@@ -594,7 +594,12 @@ body.outliner-dnd-active * {
    its guide to the child on the path, curving into that child's bullet, in
    the accent, as Logseq's bullet-threading plugin draws it. The path is the
    rows holding focus (`:focus-within`), so it follows the caret, a pill,
-   a note or a field being edited, and goes when focus leaves the outline. A
+   a note or a field being edited, and goes when focus leaves the outline.
+   `useActivePath` keeps the same path as `data-on-path`, which holds
+   through the moment between two editors (↑, ↓), so within a list the
+   thread stays put; a part of it that starts drawing, in a list the path
+   arrived in or from a parent new to it, fades in over `quick` (your answer
+   of 2026-11-13: under another parent, by a click or the arrows alike). A
    page's top-level rows have no bullet above them, and the Properties
    table no guide, so neither draws one.
 
@@ -606,11 +611,11 @@ body.outliner-dnd-active * {
   anchor-scope: --thread;
 }
 
-.outline-item-children > .outline-item:not(.block-properties-item):focus-within > .outline-item-row > .outline-item-toggle {
+.outline-item-children > .outline-item:not(.block-properties-item):is(:focus-within, [data-on-path]) > .outline-item-row > .outline-item-toggle {
   anchor-name: --thread;
 }
 
-.outline-item-children:has(> .outline-item:not(.block-properties-item):focus-within)::after {
+.outline-item-children:has(> .outline-item:not(.block-properties-item):is(:focus-within, [data-on-path]))::after {
   content: '';
   position: absolute;
   /* On the guide (9px), to the bullet's edge, under a folded row's disc. */
@@ -627,7 +632,7 @@ body.outliner-dnd-active * {
 
 /* From the ancestor's own bullet down to its children, past its text and
    anything under it (a note, images), where the guide starts. */
-.outline-item:not(.block-properties-item):has(> .outline-item-children > .outline-item:not(.block-properties-item):focus-within) > .outline-item-row::after {
+.outline-item:not(.block-properties-item):has(> .outline-item-children > .outline-item:not(.block-properties-item):is(:focus-within, [data-on-path])) > .outline-item-row::after {
   content: '';
   position: absolute;
   left: 9px;
@@ -640,14 +645,21 @@ body.outliner-dnd-active * {
   transition: opacity var(--motion-quick) var(--ease-out);
 }
 
+@starting-style {
+  .outline-item-children:has(> .outline-item:not(.block-properties-item):is(:focus-within, [data-on-path]))::after,
+  .outline-item:not(.block-properties-item):has(> .outline-item-children > .outline-item:not(.block-properties-item):is(:focus-within, [data-on-path])) > .outline-item-row::after {
+    opacity: 0;
+  }
+}
+
 /* While the row on the path travels (a Tab, a move, a row above it come or
    gone), motion moves it by a transform the anchor doesn't follow, so the
    thread would end where the row lands, through its bullet still on its way
    (your Inbox, 2026-10-28). Its last part, from its parent's bullet, goes
    from the travel's first frame, and fades back in over `quick` once the
    row has landed (`BlockRowShell`'s `data-landed`). */
-.outline-item-children:has(> .outline-item:not(.block-properties-item):focus-within[style*='translate']:not([data-landed]))::after,
-.outline-item:has(> .outline-item-children > .outline-item:not(.block-properties-item):focus-within[style*='translate']:not([data-landed])) > .outline-item-row::after {
+.outline-item-children:has(> .outline-item:not(.block-properties-item):is(:focus-within, [data-on-path])[style*='translate']:not([data-landed]))::after,
+.outline-item:has(> .outline-item-children > .outline-item:not(.block-properties-item):is(:focus-within, [data-on-path])[style*='translate']:not([data-landed])) > .outline-item-row::after {
   opacity: 0;
   transition: none;
 }
