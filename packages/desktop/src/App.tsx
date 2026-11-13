@@ -358,18 +358,30 @@ function SidebarFolded({
       return false
     }
   })
+  const keep = (next: boolean) => {
+    try {
+      localStorage.setItem(FOLDED_KEY, next ? 'open' : 'shut')
+    } catch {
+      // A view state only.
+    }
+  }
   const toggle = () => {
     setOpen((o) => {
-      try {
-        localStorage.setItem(FOLDED_KEY, o ? 'shut' : 'open')
-      } catch {
-        // A view state only.
-      }
+      keep(!o)
       return !o
     })
   }
-  // The section in view opens the group: its row shows where you are.
-  const shown = open || (activeSection !== null && FOLDED_SECTIONS.includes(activeSection))
+  // Arriving at one of its sections opens the group, so its row shows where
+  // you are; the chevron folds it after that, as anywhere (your Inbox of
+  // 2026-11-13: held open while its section was in view since 2026-10-09,
+  // the chevron did nothing there).
+  const inGroup = activeSection !== null && FOLDED_SECTIONS.includes(activeSection)
+  useEffect(() => {
+    if (!inGroup) return
+    setOpen(true)
+    keep(true)
+  }, [inGroup, activeSection])
+  const shown = open
   return (
     <div className="sidebar-folded">
       {/* It opens and folds on the disclosure's tween (motion rule 2), its

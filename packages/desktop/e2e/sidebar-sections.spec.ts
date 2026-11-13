@@ -8,7 +8,7 @@
 // disclosure, on its line (your word, 2026-11-09).
 
 import { expect, test } from '@playwright/test'
-import { gotoSection, launchWith } from './workspace.js'
+import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG } from './workspace.js'
 import { centreBelow, elementInk, inkIn, pixelsDiffer } from './ink.js'
 
 const STAMP = '[2026-10-16 Fri 09:00]'
@@ -110,6 +110,34 @@ test('Pinned and the bottom group fold on a tween, through heights between', asy
     await fold.click()
     expect(between(await sampled)).toBeGreaterThan(2)
     await expect(page.locator('.sidebar-folded .sidebar-item-label', { hasText: 'Library' })).toHaveCount(0)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('the chevron folds the bottom group with one of its sections in view, which opened it', async () => {
+  const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
+  const { page } = ws
+  try {
+    // Arriving at Properties opens the group, its row showing where you are.
+    await gotoSection(page, 'Properties')
+    const library = page.locator('.sidebar-folded .sidebar-item-label', { hasText: 'Library' })
+    await expect(library).toBeVisible()
+    // The chevron folds it there too (your Inbox, 2026-11-13: it did nothing).
+    const fold = page.locator('.sidebar-fold-toggle')
+    await fold.click()
+    await expect(library).toHaveCount(0)
+    await expect(fold).toHaveAttribute('aria-expanded', 'false')
+    await fold.click()
+    await expect(library).toBeVisible()
+    await fold.click()
+    await expect(library).toHaveCount(0)
+    // Arriving at one of its sections opens it again: Home, then Back.
+    await gotoSection(page, 'Home')
+    await expect(library).toHaveCount(0)
+    const back = (await page.getByRole('button', { name: 'Back', exact: true }).boundingBox())!
+    await page.mouse.click(back.x + back.width / 2, back.y + back.height / 2)
+    await expect(library).toBeVisible()
   } finally {
     await ws.close()
   }
