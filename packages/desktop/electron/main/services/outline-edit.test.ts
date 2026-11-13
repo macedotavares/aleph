@@ -415,7 +415,8 @@ describe('a gesture made at the key', () => {
   it('lands in the window as the main process holds it, over the random walk', () => {
     const ctx = ctxOf()
     const random = seeded(0x9a8a)
-    const { ops, at, pick } = walkOps(ctx, random)
+    // The per-tag field settings change nothing a gesture reads.
+    const { ops, at, pick } = walkOps(ctx, random, { tagSettings: false })
     let made = 0
     let reified = 0
     let created = 0

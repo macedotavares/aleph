@@ -494,7 +494,7 @@ export function seeded(start = 0x5eed): () => number {
 export function walkOps(
   ctx: Ctx,
   random: () => number,
-  opts: { calendar?: boolean } = {},
+  opts: { calendar?: boolean; tagSettings?: boolean } = {},
 ): { ops: Array<() => void>; at: { n: number }; pick: <T>(xs: readonly T[]) => T; live: () => string[]; clipboardSteps: () => number } {
   const calendar =
     opts.calendar === false
@@ -578,15 +578,20 @@ export function walkOps(
     () => hideBlockField(ctx, pick(live()), STATUS),
     () => showBlockField(ctx, pick(live()), STATUS),
     () => (random() < 0.5 ? addTagProperty : removeTagProperty)(ctx, 'note', DIRECTOR),
-    // A field's heading and part-of switch per tag (docs/plans/inverse-by-tag.md).
-    () => {
-      const inverseName = pick([undefined, null, '', 'Reuniões de equipa', 'Parts'])
-      const partOf = pick([undefined, null, true, false])
-      setTagFieldSetting(ctx, pick([STATUS, DIRECTOR]), pick(['task', 'note', 'idea']), {
-        ...(inverseName === undefined ? {} : { inverseName }),
-        ...(partOf === undefined ? {} : { partOf }),
-      })
-    },
+    // A field's heading and part-of switch per tag (docs/plans/inverse-by-tag.md);
+    // a walk that reads none of it leaves it out, its path as it was.
+    ...(opts.tagSettings === false
+      ? []
+      : [
+          () => {
+            const inverseName = pick([undefined, null, '', 'Reuniões de equipa', 'Parts'])
+            const partOf = pick([undefined, null, true, false])
+            setTagFieldSetting(ctx, pick([STATUS, DIRECTOR]), pick(['task', 'note', 'idea']), {
+              ...(inverseName === undefined ? {} : { inverseName }),
+              ...(partOf === undefined ? {} : { partOf }),
+            })
+          },
+        ]),
     // Code blocks (C3): made, written, named a language, and turned back.
     () => {
       const id = pick(live())
