@@ -36,6 +36,7 @@ import { v27 } from './v27.js'
 import { v28 } from './v28.js'
 import { v29 } from './v29.js'
 import { registerIndexFunctions } from '../links.js'
+import { registerQueryFunctions } from '../query-functions.js'
 
 const MIGRATIONS: ReadonlyArray<(db: Database) => void> = [v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22, v23, v24, v25, v26, v27, v28, v29]
 
@@ -56,10 +57,12 @@ export class IndexVersionMismatch extends Error {
 /**
  * Create the baseline in an empty index, then run what comes after it. Every
  * connection that writes the index comes through here, so here it registers
- * the functions the index's triggers call (`../links.ts`).
+ * the functions the index's triggers call (`../links.ts`), and those a
+ * search's statements call (`../query-functions.ts`).
  */
 export function runMigrations(db: Database): void {
   registerIndexFunctions(db)
+  registerQueryFunctions(db)
   let version = db.pragma('user_version', { simple: true }) as number
   if (version === 0) {
     const tables = db.prepare("SELECT COUNT(*) FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'").pluck().get() as number

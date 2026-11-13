@@ -1,6 +1,6 @@
 import { HiddenRows, useRowList } from '../contexts/RowsModelContext.js'
 import { RANK } from '../lib/visible-rows.js'
-import { KIND_FILTERS, THIS_NODE, THIS_NODE_LABELS, THIS_PARENT, dateValueLabel, canonicalTagName, displayTagName, formatDateValue, isNearMatch, isThisNode, parseDateValue, rankByWords } from '@aleph/shared'
+import { KIND_FILTERS, THIS_NODE, THIS_NODE_LABELS, THIS_PARENT, dateValueLabel, canonicalTagName, foldValueText, displayTagName, formatDateValue, isNearMatch, isThisNode, parseDateValue, rankByWords } from '@aleph/shared'
 import { TagName } from './TagName.js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { BlockWithPlacement, PrimitiveType, PropertyDefinition, PropertyOp, SearchRelation, TagOp, ShapeFilter, KindFilter, TaskFilterState, TimeField, TypedValue } from '@aleph/shared'
@@ -968,7 +968,7 @@ function ValuePicker({
     if (!propertyId) return
     let cancelled = false
     void loadPropertyValueEntries(propertyId, propType).then((entries) => {
-      if (!cancelled) setKnown(new Set(entries.filter((e) => e.count > 0 || e.isOption).map((e) => e.text)))
+      if (!cancelled) setKnown(new Set(entries.filter((e) => e.count > 0 || e.isOption).map((e) => foldValueText(e.text))))
     })
     return () => {
       cancelled = true
@@ -997,7 +997,7 @@ function ValuePicker({
           ...(match !== null && isNearMatch(match) ? { near: true } : {}),
         }
       })
-    if (mode === 'free' && q !== '' && !items.some((i) => i.label === q)) {
+    if (mode === 'free' && q !== '' && !items.some((i) => foldValueText(i.label) === foldValueText(q))) {
       items.unshift({ id: valueId(q), label: q, content: `Use “${q}”` })
     }
     // A field whose values are nodes can be "this node" (FD2).
@@ -1007,7 +1007,7 @@ function ValuePicker({
   // A value naming a block ("this node") is keyed by it; the rest by text.
   const chipId = (v: TypedValue) => (v.refBlockId ? v.refBlockId : valueId(v.raw))
   const selected: PickerItem[] = values.map((v) => {
-    const stale = known !== null && !v.refBlockId && !known.has(v.raw)
+    const stale = known !== null && !v.refBlockId && !known.has(foldValueText(v.raw))
     return {
       id: chipId(v),
       label: contentToPlainText(v.raw),

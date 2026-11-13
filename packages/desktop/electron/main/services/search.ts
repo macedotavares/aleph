@@ -5,7 +5,7 @@
 
 import type { BlockWithPlacement, FilterNode, PropertyOp, PropertyValueCount, SearchQuery, SearchRelation, SemanticHit, ShapeFilter, TaskFilterState, ThisNode, TypedValue } from '@aleph/shared'
 import { holderPartOfSql } from './tag-field-settings.js'
-import { ANCHOR_BLOCK_IDS, CODE_KIND, QUOTE_KIND, CONTAINER_KINDS, CONTENT_KIND_FILTERS, DEFAULT_SEARCH_LIMIT, KIND_FILTERS, MEANING_DEFAULT_COUNT, TAGS_BLOCK_ID, THIS_NODE, holdsMeaningClause, meaningUnderNot, resolveThisNodes, tagFilterParts, typedWords } from '@aleph/shared'
+import { ANCHOR_BLOCK_IDS, CODE_KIND, QUOTE_KIND, CONTAINER_KINDS, CONTENT_KIND_FILTERS, DEFAULT_SEARCH_LIMIT, KIND_FILTERS, MEANING_DEFAULT_COUNT, TAGS_BLOCK_ID, THIS_NODE, holdsMeaningClause, meaningUnderNot, resolveThisNodes, foldValueText, tagFilterParts, typedWords } from '@aleph/shared'
 import type { Database } from 'better-sqlite3'
 import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID } from '@aleph/org'
 import { AppError, nowMs, toBlock, toPlacement, type Ctx } from './context.js'
@@ -662,8 +662,9 @@ function candidateSource(node: FilterNode, lineage: TagLineage, meaning?: Meanin
       return { sql: `SELECT block_id AS id FROM block_tags WHERE tag IN (${marks(carriers)})`, params: carriers, tags: named }
     }
     case 'property': {
-      // Every op but "is not set" needs the field filled.
-      if (node.propertyId === undefined || node.propertyId === null || node.op === 'not-exists') return null
+      // A clause a row with no value passes looks nothing up; every other
+      // op needs the field filled.
+      if (node.propertyId === undefined || node.propertyId === null || passesEmpty(node)) return null
       const nodes = namedNodes(node)
       if (nodes !== null) return nodeValueCandidates(node.propertyId, nodes)
       return { sql: 'SELECT block_id AS id FROM block_properties WHERE property_id = ?', params: [node.propertyId] }
@@ -878,7 +879,8 @@ function timeComparisonSql(column: string, node: Extract<FilterNode, { kind: 'ti
  * given property contains at least one (`requireAll = false`) or every
  * (`requireAll = true`) of `values`. Each TypedValue with a non-null
  * `refBlockId` matches against `bpv.ref_block_id`; otherwise against the
- * value's text (`VALUE_TEXT_SQL`). An empty value list collapses to `1=0`
+ * value's text (`VALUE_TEXT_SQL`), letter case left out (`textComparisonSql`).
+ * An empty value list collapses to `1=0`
  * (has-any) / `1=1` (has-all) — consistent with set semantics.
  */
 export function hasValuesSql(
@@ -913,8 +915,7 @@ function valueMatchSql(v: TypedValue, params: string[]): string {
     return `(bpv.ref_block_id = ? OR ${VALUE_MENTIONS_SQL})`
   }
   if (v.type === 'date') return dateComparisonSql(v, '=', params)
-  params.push(resolvedValue(v))
-  return `${VALUE_TEXT_SQL} = ?`
+  return textComparisonSql(v, '=', params)
 }
 
 /**
@@ -962,8 +963,10 @@ function dateComparisonSql(v: TypedValue, sqlOp: string, params: string[]): stri
  * Build `EXISTS (...)` for binary comparison ops (`eq`, `neq`, `lt`,
  * `lte`, `gt`, `gte`). Multi-value semantics: ANY value satisfies — the
  * inner clauses are OR-joined — except `neq`, which needs NONE of the
- * block's values to equal any of `values`. Only filled values take part
- * (`FILLED_VALUES_SQL`); per-value coercion is in `comparisonSql`.
+ * block's values to equal any of `values`, and so takes a row with no
+ * value, as Notion and Airtable read "is not". So does "is false" on a
+ * checkbox, which draws an empty value unticked. Only filled values take
+ * part (`FILLED_VALUES_SQL`); per-value coercion is in `comparisonSql`.
  * An empty values list collapses to `1=0` — no value to compare against
  * means the predicate cannot be satisfied.
  */
@@ -1000,13 +1003,17 @@ export function compareValuesSql(
     return '1=0'
   }
   if (op === 'neq') {
-    // "Is not X": set, and none of its values is X. A multi-valued block
-    // holding X and Y is not "not X" because Y differs from X.
-    params.push(propertyId)
-    const set = `EXISTS (SELECT 1 ${FILLED_VALUES_SQL})`
+    // "Is not X": none of its values is X, a row with none included. A
+    // multi-valued block holding X and Y is not "not X" because Y differs
+    // from X.
     params.push(propertyId)
     const conds = values.map((v) => comparisonSql(v, '=', params))
-    return `(${set} AND NOT EXISTS (SELECT 1 ${FILLED_VALUES_SQL} AND (${conds.join(' OR ')})))`
+    return `NOT EXISTS (SELECT 1 ${FILLED_VALUES_SQL} AND (${conds.join(' OR ')}))`
+  }
+  if (op === 'eq' && isUnticked(values)) {
+    // "Is false": the box isn't ticked, a row with no value included.
+    params.push(propertyId)
+    return `NOT EXISTS (SELECT 1 ${FILLED_VALUES_SQL} AND ${VALUE_TEXT_SQL} = 'true')`
   }
   params.push(propertyId)
   const conds = values.map((v) => comparisonSql(v, sqlOp, params))
@@ -1016,8 +1023,9 @@ export function compareValuesSql(
 /**
  * One value compared with `sqlOp`. A reference compares ids; a number
  * compares numerically, and only against values that read as numbers (SQLite
- * casts "abc" to 0); a date compares its days (`dateComparisonSql`); anything
- * else compares text.
+ * casts "abc" to 0); a date compares its days (`dateComparisonSql`); a
+ * checkbox ticks on "true" alone, as its cell does; anything else compares
+ * text, letter case and the space around it left out (`foldValueText`).
  */
 function comparisonSql(v: TypedValue, sqlOp: string, params: string[]): string {
   if (v.refBlockId !== undefined && v.refBlockId !== null) {
@@ -1027,12 +1035,35 @@ function comparisonSql(v: TypedValue, sqlOp: string, params: string[]): string {
     return `bpv.ref_block_id ${sqlOp} ?`
   }
   if (v.type === 'date') return dateComparisonSql(v, sqlOp, params)
-  params.push(resolvedValue(v))
   if (v.type === 'number') {
+    params.push(resolvedValue(v))
     const text = `TRIM(${VALUE_TEXT_SQL})`
     return `(${text} GLOB '*[0-9]*' AND ${text} NOT GLOB '*[^0-9.eE+-]*' AND CAST(${text} AS REAL) ${sqlOp} CAST(? AS REAL))`
   }
-  return `${VALUE_TEXT_SQL} ${sqlOp} ?`
+  return textComparisonSql(v, sqlOp, params)
+}
+
+/** A value's text against `v`'s (`comparisonSql`'s last case). */
+function textComparisonSql(v: TypedValue, sqlOp: string, params: string[]): string {
+  if (v.type === 'boolean') {
+    params.push(v.raw)
+    return `${VALUE_TEXT_SQL} ${sqlOp} ?`
+  }
+  params.push(foldValueText(resolvedValue(v)))
+  return `aleph_fold(${VALUE_TEXT_SQL}) ${sqlOp} ?`
+}
+
+/** A clause's values say "is false" on a checkbox: an unticked box, which an empty value draws too. */
+function isUnticked(values: readonly TypedValue[]): boolean {
+  return values.length > 0 && values.every((v) => v.type === 'boolean' && v.raw === 'false')
+}
+
+/**
+ * A property clause a row with no value passes: "is empty", "is not", and
+ * "is false" on a checkbox. It looks no rows up (`candidateSource`).
+ */
+function passesEmpty(node: Extract<FilterNode, { kind: 'property' }>): boolean {
+  return node.op === 'not-exists' || node.op === 'neq' || (node.op === 'eq' && isUnticked(node.values ?? []))
 }
 
 // ---------------------------------------------------------------------------
@@ -1041,21 +1072,32 @@ function comparisonSql(v: TypedValue, sqlOp: string, params: string[]): string {
 
 /**
  * Every filled value of a property, as its cell shows it, with the number of
- * live blocks carrying it (O2b's value picker). Grouped by text, the way a
- * clause picked from this list matches, so each count is exactly what that
- * clause returns: two cells each holding their own "Portuguesa" block are
- * one entry of two.
+ * live blocks carrying it (O2b's value picker). Grouped by text as a clause
+ * compares it (`foldValueText`), so each count is exactly what a clause
+ * picked from this list returns: two cells each holding their own
+ * "Portuguesa" block are one entry of two, and so are "Portuguesa" and
+ * "portuguesa", under the spelling more blocks hold.
  */
 export function getPropertyValueCounts(ctx: Ctx, propertyId: string): PropertyValueCount[] {
   const rows = ctx.db
     .prepare(
-      `SELECT ${VALUE_TEXT_SQL} AS text, COUNT(DISTINCT bp.block_id) AS count
-         FROM block_properties bp
-         JOIN block_property_values bpv ON bpv.property_id = bp.id
-         LEFT JOIN blocks vb ON vb.id = bpv.ref_block_id
-        WHERE bp.property_id = ? AND ${VALUE_IS_FILLED_SQL}
-          AND bp.block_id NOT IN (SELECT block_id FROM trash)
-        GROUP BY text
+      `WITH held AS (
+         SELECT DISTINCT bp.block_id AS block, ${VALUE_TEXT_SQL} AS text
+           FROM block_properties bp
+           JOIN block_property_values bpv ON bpv.property_id = bp.id
+           LEFT JOIN blocks vb ON vb.id = bpv.ref_block_id
+          WHERE bp.property_id = ? AND ${VALUE_IS_FILLED_SQL}
+            AND bp.block_id NOT IN (SELECT block_id FROM trash)
+       ),
+       folded AS (SELECT block, text, aleph_fold(text) AS key FROM held),
+       spelled AS (
+         SELECT key, text, ROW_NUMBER() OVER (PARTITION BY key ORDER BY COUNT(*) DESC, text) AS rank
+           FROM folded GROUP BY key, text
+       ),
+       counted AS (SELECT key, COUNT(DISTINCT block) AS count FROM folded GROUP BY key)
+       SELECT spelled.text AS text, counted.count AS count
+         FROM spelled JOIN counted ON counted.key = spelled.key
+        WHERE spelled.rank = 1
         ORDER BY count DESC, text`,
     )
     .all(propertyId) as PropertyValueCount[]

@@ -9,12 +9,17 @@
 import { parentPort, workerData } from 'node:worker_threads'
 import Database from 'better-sqlite3'
 import type { BlockView, FilterNode } from '@aleph/shared'
+import { registerQueryFunctions } from './db/query-functions.js'
 import { sortWhole } from './services/list-kept.js'
 import { compileQuery, matchBlocks, type MeaningResolution } from './services/search.js'
 import type { SearchRunReply, SearchRunsRequest } from './services/search-runs.js'
 
 const { indexPath } = workerData as { indexPath: string }
-const open = () => new Database(indexPath, { readonly: true, fileMustExist: true })
+const open = () => {
+  const db = new Database(indexPath, { readonly: true, fileMustExist: true })
+  registerQueryFunctions(db)
+  return db
+}
 let db = open()
 const port = parentPort!
 

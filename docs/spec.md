@@ -1675,8 +1675,14 @@ reorder), "No filters yet. Add one below." when empty, and "+ Tag",
   The date comes from the Date value's picker (§5.5), one point: a day and
   a time, "Type a date", and Today and Now buttons, which the bare words
   ("today", "hoje", "now", "agora") also give; a day picked on the grid
-  stays put (2026-10-12). Boolean takes is, is set, is empty. The value picker lists the
-  options, then the values in use with a count; an unused option is dimmed,
+  stays put (2026-10-12). Boolean takes is, is set, is empty. A field
+  matches as Notion and Airtable match a filter (2026-11-13): "is not"
+  takes a row whose field is empty, and so does a Boolean's "is false",
+  which its cell draws as an unticked box; every other comparison needs a
+  value. Text compares with letter case and the space around it left out,
+  accents counting. The value picker lists the
+  options, then the values in use with a count, spellings that differ only
+  in letter case as one entry; an unused option is dimmed,
   and a value nothing holds any more is muted. A range takes free entry,
   offered as `Use "42"`. Under "Match all" with a tag clause, the property
   list narrows to the fields the tags bind.

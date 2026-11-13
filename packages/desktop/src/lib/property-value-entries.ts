@@ -1,4 +1,4 @@
-import type { PrimitiveType } from '@aleph/shared'
+import { foldValueText, type PrimitiveType } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 import { resolveOptions } from './property-options.js'
 
@@ -16,8 +16,9 @@ export interface PropertyValueEntry {
  * The property's Options, in their order, then every other value in use,
  * most used first. Each carries its count; an option nobody uses has 0.
  *
- * Both halves are keyed by text, the way a picked value matches, so a
- * value in use that equals an option is folded into it.
+ * Both halves are keyed by text as a picked value matches it
+ * (`foldValueText`: letter case and the space around it left out), so a
+ * value in use that matches an option is folded into it.
  */
 export async function loadPropertyValueEntries(
   propertyId: string,
@@ -27,18 +28,20 @@ export async function loadPropertyValueEntries(
     resolveOptions(propertyId, type),
     localDataService.getPropertyValueCounts(propertyId),
   ])
-  const countByText = new Map(counts.map((c) => [c.text, c.count]))
+  const countByText = new Map(counts.map((c) => [foldValueText(c.text), c.count]))
   const out: PropertyValueEntry[] = []
   const seen = new Set<string>()
   for (const o of options) {
     const text = o.block.block.content
-    if (text.trim() === '' || seen.has(text)) continue
-    seen.add(text)
-    out.push({ text, count: countByText.get(text) ?? 0, isOption: true })
+    const key = foldValueText(text)
+    if (key === '' || seen.has(key)) continue
+    seen.add(key)
+    out.push({ text, count: countByText.get(key) ?? 0, isOption: true })
   }
   for (const c of counts) {
-    if (seen.has(c.text)) continue
-    seen.add(c.text)
+    const key = foldValueText(c.text)
+    if (seen.has(key)) continue
+    seen.add(key)
     out.push({ text: c.text, count: c.count, isOption: false })
   }
   return out

@@ -230,7 +230,8 @@ describe('the Date criterion', () => {
     expect(await dated('lt', '2026-10-01')).toEqual(['Meeting'])
     expect(await dated('gt', '2026-10-02')).toEqual(['Trip'])
     expect(await dated('gte', '2026-10-02')).toEqual(['Call', 'Trip'])
-    expect(await dated('neq', '2026-10-02')).toEqual(['Meeting'])
+    // Is not: none of its values on the day, a row with no value included.
+    expect(await dated('neq', '2026-10-02')).toEqual(['Later', 'Meeting', 'Something on the second'])
   })
 
   // A moment (a time picked in the clause, 2026-10-12): a value's start and
