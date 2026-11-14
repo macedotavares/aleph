@@ -31,6 +31,7 @@ class Recorder {
   beginPath() { this.record('beginPath') }
   moveTo(x: number, y: number) { this.record('moveTo', x, y) }
   lineTo(x: number, y: number) { this.record('lineTo', x, y) }
+  quadraticCurveTo(cx: number, cy: number, x: number, y: number) { this.record('quadraticCurveTo', cx, cy, x, y) }
   arc(...a: unknown[]) { this.record('arc', ...a) }
   stroke() { this.record('stroke', this.strokeStyle, this.lineWidth, this.globalAlpha) }
   fill() { this.record('fill', this.fillStyle, this.globalAlpha) }

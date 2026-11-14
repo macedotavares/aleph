@@ -89,3 +89,18 @@ describe('nodeLists', () => {
     expect(of(lists.from[0]!)).toEqual([1])
   })
 })
+
+describe('a bent line (2026-11-14)', () => {
+  it('passes a tenth of its length off its chord at its middle, to one side going from its source to its target', async () => {
+    const { bentControl, GRAPH_BEND } = await import('./graph-gl.js')
+    const mid = (xa: number, ya: number, xb: number, yb: number) => {
+      const [cx, cy] = bentControl(xa, ya, xb, yb)
+      // A quadratic curve's middle: a quarter of each end, half its control.
+      return [(xa + xb) / 4 + cx / 2, (ya + yb) / 4 + cy / 2]
+    }
+    expect(GRAPH_BEND).toBe(0.1)
+    expect(mid(0, 0, 100, 0)).toEqual([50, 10])
+    // The other way round, it turns to the other side of the chord: the same way for its direction.
+    expect(mid(100, 0, 0, 0)).toEqual([50, -10])
+  })
+})

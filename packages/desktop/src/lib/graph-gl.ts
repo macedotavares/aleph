@@ -212,6 +212,40 @@ export function nodeLists(scene: GraphScene): NodeLists {
 // A number as GLSL writes a float.
 const f = (n: number): string => (Number.isInteger(n) ? n.toFixed(1) : String(n))
 
+/**
+ * How far a line bends off the straight, at its middle, as a share of its
+ * length (your answer of 2026-11-14): a slight arc, all one way, turning to
+ * the same side going from the holder to the value. The shader draws the
+ * parabola through both ends in `EDGE_PIECES` pieces; the canvas strokes a
+ * raised line as the quadratic curve it is (`bentControl`).
+ */
+export const GRAPH_BEND = 0.1
+/** The pieces a bent line is drawn in, each a quad of the strip. */
+export const EDGE_PIECES = 8
+/** A bent line's length over its chord's, near enough for its dashes and its gradient. */
+const BENT_LENGTH = 1 + (8 / 3) * GRAPH_BEND * GRAPH_BEND
+/** The strip's vertices: each piece's two ends, one either side of the line. */
+export const EDGE_VERTICES = 2 * (EDGE_PIECES + 1)
+
+/**
+ * The control point of the quadratic curve a line from (xa, ya) to (xb, yb)
+ * is drawn as: the chord's middle, twice the bend off it to the line's left
+ * (y down), so the curve passes `GRAPH_BEND` of the length off the chord.
+ */
+export function bentControl(xa: number, ya: number, xb: number, yb: number): [number, number] {
+  const off = 2 * GRAPH_BEND
+  return [(xa + xb) / 2 - (yb - ya) * off, (ya + yb) / 2 + (xb - xa) * off]
+}
+
+/** The strip's corners: for each piece's end, its share along the line and its side. */
+function edgeStrip(): Float32Array {
+  const out = new Float32Array(EDGE_VERTICES * 2)
+  for (let i = 0; i <= EDGE_PIECES; i++) {
+    out.set([i / EDGE_PIECES, -1, i / EDGE_PIECES, 1], i * 4)
+  }
+  return out
+}
+
 // A node's flags.
 const HIDDEN = 1
 const RAISED = 2
@@ -272,14 +306,26 @@ void main() {
   vec2 dir = len > 1e-4 ? d / len : vec2(1.0, 0.0);
   vec2 nrm = vec2(-dir.y, dir.x);
   float reach = max(uWidth * uDpr, 1.0) * 0.5 + 1.0;
-  float along = aCorner.x < 0.0 ? -1.0 : len + 1.0;
+  // The parabola through both ends, the bend off the chord at its middle
+  // (GRAPH_BEND), sampled at this corner's share t; each end reaches a pixel
+  // past along the curve, for its soft cap.
+  float t = aCorner.x;
+  float sag = ${f(GRAPH_BEND)} * len;
+  vec2 at = a + d * t + nrm * (4.0 * sag * t * (1.0 - t));
+  vec2 tan = d + nrm * (4.0 * sag * (1.0 - 2.0 * t));
+  float tl = length(tan);
+  vec2 tdir = tl > 1e-4 ? tan / tl : dir;
+  vec2 tnrm = vec2(-tdir.y, tdir.x);
+  float curve = len * ${f(BENT_LENGTH)};
+  float ext = t <= 0.0 ? -1.0 : t >= 1.0 ? 1.0 : 0.0;
+  float along = t * curve + ext;
   float across = aCorner.y * reach;
-  gl_Position = clipOf(a + dir * along + nrm * across);
+  gl_Position = clipOf(at + tdir * ext + tnrm * across);
   vColA = aColA;
   vColB = aColB;
   vAlong = along;
   vAcross = across;
-  vLen = len;
+  vLen = curve;
   vDashed = aDashed;
   vFade = fade;
   vAlpha = (uSearching > 0.5 ? ${f(SEARCH_EDGE_ALPHA)} : aDashed != 0u ? ${f(DASHED_ALPHA)} : 1.0) * fade;
@@ -587,6 +633,8 @@ export class GraphLayer {
   private screenProgram!: Program
   private pictureProgram!: Program
   private corners!: WebGLBuffer
+  /** The bent line's strip (`edgeStrip`), every edge drawn as an instance of it. */
+  private edgeCorners!: WebGLBuffer
   private edgeData!: WebGLBuffer
   private edgeSkipBuffer!: WebGLBuffer
   private edgeVao!: WebGLVertexArrayObject
@@ -703,11 +751,15 @@ export class GraphLayer {
     gl.bindBuffer(gl.ARRAY_BUFFER, this.corners)
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW)
 
+    this.edgeCorners = gl.createBuffer()!
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.edgeCorners)
+    gl.bufferData(gl.ARRAY_BUFFER, edgeStrip(), gl.STATIC_DRAW)
+
     this.edgeData = gl.createBuffer()!
     this.edgeSkipBuffer = gl.createBuffer()!
     this.edgeVao = gl.createVertexArray()!
     gl.bindVertexArray(this.edgeVao)
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.corners)
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.edgeCorners)
     gl.enableVertexAttribArray(0)
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0)
     for (const at of [1, 2, 3, 4, 5]) {
@@ -1499,7 +1551,7 @@ export class GraphLayer {
       gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(count), gl.STATIC_DRAW)
       const vao = gl.createVertexArray()!
       gl.bindVertexArray(vao)
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.corners)
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.edgeCorners)
       gl.enableVertexAttribArray(0)
       gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0)
       gl.bindBuffer(gl.ARRAY_BUFFER, edges)
@@ -1546,7 +1598,7 @@ export class GraphLayer {
     gl.uniform1ui(uniform(gl, ep, 'uSkipMask'), EDGE_HIDDEN | EDGE_RAISED)
     gl.uniform2f(uniform(gl, ep, 'uFade'), 0, 0)
     gl.bindVertexArray(me.vao)
-    this.timed('measure', me.fill, () => gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, me.count))
+    this.timed('measure', me.fill, () => gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, EDGE_VERTICES, me.count))
     gl.bindVertexArray(null)
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
   }
@@ -1575,7 +1627,7 @@ export class GraphLayer {
     gl.vertexAttribIPointer(4, 1, gl.UNSIGNED_INT, EDGE_STRIDE, base + 16)
     gl.bindBuffer(gl.ARRAY_BUFFER, this.edgeSkipBuffer)
     gl.vertexAttribIPointer(5, 1, gl.UNSIGNED_BYTE, 1, start)
-    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count)
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, EDGE_VERTICES, count)
   }
 
   private veil(color: Rgba, alpha: number): void {
@@ -1619,7 +1671,7 @@ export class GraphLayer {
     this.dropLayoutCopy()
     for (const { query } of this.timings) gl.deleteQuery(query)
     this.timings = []
-    for (const b of [this.corners, this.edgeData, this.edgeSkipBuffer, this.listBuffer]) gl.deleteBuffer(b)
+    for (const b of [this.corners, this.edgeCorners, this.edgeData, this.edgeSkipBuffer, this.listBuffer]) gl.deleteBuffer(b)
     for (const t of [this.nodeRadius, this.nodeFill, this.nodeTag, this.nodeFlagTexture]) gl.deleteTexture(t)
     for (const v of [this.edgeVao, this.squareVao, this.listVao, this.pointVao, this.emptyVao]) gl.deleteVertexArray(v)
     gl.deleteTexture(this.places)

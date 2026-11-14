@@ -14,7 +14,9 @@ import {
   labelOpacity,
 } from './graph-labels.js'
 import {
+  bentControl,
   edgeAlpha,
+  GRAPH_BEND,
   FOCUS_WIDTH,
   MATCH_WIDTH,
   NODE_VEIL,
@@ -76,7 +78,8 @@ export function paintOverlay(
     const ya = scene.y[a]!
     const xb = scene.x[b]!
     const yb = scene.y[b]!
-    const pad = lineWidth
+    // A bent line passes a share of its length off its chord.
+    const pad = lineWidth + GRAPH_BEND * Math.hypot(xb - xa, yb - ya)
     return !(
       Math.max(xa, xb) < wx0 - pad ||
       Math.min(xa, xb) > wx1 + pad ||
@@ -87,8 +90,15 @@ export function paintOverlay(
   const strokeEdge = (e: number): void => {
     const a = scene.source[e]!
     const b = scene.target[e]!
-    ctx.moveTo(scene.x[a]!, scene.y[a]!)
-    ctx.lineTo(scene.x[b]!, scene.y[b]!)
+    // Bent as the GPU draws it below (`GRAPH_BEND`): the quadratic curve
+    // its parabola is.
+    const xa = scene.x[a]!
+    const ya = scene.y[a]!
+    const xb = scene.x[b]!
+    const yb = scene.y[b]!
+    const [cx, cy] = bentControl(xa, ya, xb, yb)
+    ctx.moveTo(xa, ya)
+    ctx.quadraticCurveTo(cx, cy, xb, yb)
   }
   const worldSpace = (): void => {
     ctx.setTransform(dpr * k, 0, 0, dpr * k, dpr * tx, dpr * ty)

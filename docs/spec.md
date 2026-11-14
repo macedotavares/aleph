@@ -3617,6 +3617,11 @@ files and the other devices never see them.
   the value lands on the film.
 - **Tags**: a dashed line from a block to each of its tags.
 
+Every line bends slightly, all one way (2026-11-14): it arcs a tenth of its
+length off the straight at its middle, turning to the same side going from
+the block that holds it to the one it names. The GPU draws it in eight
+pieces, and a raised line (a hover's) is the same curve on the canvas above.
+
 Nesting draws no edge, and neither do pins or Library filing. Counting a
 child's links as its parent's was assessed and waits on a decision.
 Edges across workspaces come with phase 5.
