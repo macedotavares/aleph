@@ -1,7 +1,7 @@
 import { useRowStop } from '../contexts/RowsModelContext.js'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import type { KeyboardEvent } from 'react'
+import type { ClipboardEvent, KeyboardEvent } from 'react'
 import { motion } from 'motion/react'
 import type { SavedAsset } from '@aleph/shared'
 import { SPRING } from '../lib/motion.js'
@@ -10,6 +10,7 @@ import { typeHeldKeysInto } from '../lib/held-keys.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { useRowTravel } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
+import { saveFilesAsAssets } from '../lib/attachments.js'
 import { ContextMenu } from './ContextMenu.js'
 
 interface AddBlockRowProps {
@@ -172,6 +173,25 @@ export function AddBlockRow({ onAdd, label, onType, focusOnMount, arrowStop, foc
     }
   }
 
+  // A paste where the caret blinks after the + (your Inbox, 2026-10-27, and
+  // answer, 2026-11-14): files with no text land as a drop's do, one entry
+  // holding them (an image pasted into an empty field becomes its value);
+  // a line of text starts the entry, as typing it would. Cmd+V reaches the
+  // row as a paste event, the app menu's Paste the same.
+  const handlePaste = (e: ClipboardEvent<HTMLDivElement>) => {
+    const text = e.clipboardData.getData('text/plain')
+    const files = Array.from(e.clipboardData.files)
+    if (files.length > 0 && text === '' && onAttachFiles !== undefined) {
+      e.preventDefault()
+      void saveFilesAsAssets(files).then((saved) => (saved.length > 0 ? attachRef.current?.(saved) : undefined))
+      return
+    }
+    if (onType !== undefined && text !== '' && !/[\r\n]/u.test(text.trimEnd())) {
+      e.preventDefault()
+      onType(text.trimEnd())
+    }
+  }
+
   return (
     <motion.div
       className="outline-item"
@@ -206,6 +226,7 @@ export function AddBlockRow({ onAdd, label, onType, focusOnMount, arrowStop, foc
               }
         }
         onKeyDown={typable ? handleKeyDown : undefined}
+        onPaste={typable || onAttachFiles !== undefined ? handlePaste : undefined}
         onBlur={() => { sentRef.current = false }}
       >
         <span className="outline-item-toggle outline-item-add-toggle">

@@ -749,7 +749,10 @@ that holds pills or chips puts their canonical syntax on the clipboard
   the target), chips, figures, rename, delete — since a value is a block
   row (§10). An empty field's + row, and the outline's own, offer "Attach
   file…" on right-click and take file drops themselves: one value holding
-  the chips there, one row per file at the outline's end. A value whose links are file-only stays a literal: its
+  the chips there, one row per file at the outline's end. A paste there
+  is taken the same way, where the caret blinks after the + (a field just
+  opened from its chip included): files as a drop's, a line of text as
+  the start of the entry, as typing it would (2026-11-14). A value whose links are file-only stays a literal: its
   drawer line carries the content verbatim
   (`:captura: [[file:assets/x.png][x.png]]`), legible in Emacs and
   rebuilt whole at the next load. Deleting a sole-image value's figure

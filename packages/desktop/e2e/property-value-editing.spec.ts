@@ -149,6 +149,60 @@ test('a value deleted from its field goes to the Trash, and undo brings it back'
   }
 })
 
+// A field added from its chip mounts with the caret after its + (your
+// Inbox, 2026-10-27, and answer, 2026-11-14): a paste there is taken at
+// once, an image as the field's value, a line of text as its start.
+const PNG_BASE64 =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
+
+async function openDraftRow(page: Page) {
+  await gotoSection(page, 'Library')
+  await page.waitForTimeout(500)
+  await page
+    .locator('.outline-item-row')
+    .filter({ has: page.locator('.block-editor-input', { hasText: /^Draft$/ }) })
+    .first()
+    .locator('.outline-item-bullet')
+    .first()
+    .click()
+  await page.waitForTimeout(600)
+}
+
+test('a field opened from its chip takes an image pasted at once, as its value', async () => {
+  const ws = await launchWith(VALUE_EDITING)
+  const { page } = ws
+  try {
+    await openDraftRow(page)
+    await openFieldFromTray(page, 'Status')
+    // The caret blinks on the field's + row: that row holds the focus.
+    await expect.poll(() => page.evaluate(() => document.activeElement?.classList.contains('outline-item-add-row'))).toBe(true)
+    await page.evaluate(async (b64) => {
+      const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
+      const dt = new DataTransfer()
+      dt.items.add(new File([bytes], 'face.png', { type: 'image/png' }))
+      document.activeElement!.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }))
+    }, PNG_BASE64)
+    await expect.poll(() => workspaceText(ws.dir)).toMatch(/:status: \[\[file:assets\/[^\]]*face[^\]]*\.png\]/)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('a field opened from its chip takes Cmd+V of a line of text at once, as its start', async () => {
+  const ws = await launchWith(VALUE_EDITING)
+  const { page, app } = ws
+  try {
+    await openDraftRow(page)
+    await openFieldFromTray(page, 'Status')
+    await expect.poll(() => page.evaluate(() => document.activeElement?.classList.contains('outline-item-add-row'))).toBe(true)
+    await app.evaluate(({ clipboard }) => clipboard.writeText('shipped'))
+    await page.keyboard.press('Meta+v')
+    await expect(valuesOf(page, 'status').first().locator('.block-editor-input')).toHaveText('shipped')
+  } finally {
+    await ws.close()
+  }
+})
+
 test.describe('the candidate list', () => {
   test('a fixed property offers its Options', async () => {
     await withDraft(async (page) => {
