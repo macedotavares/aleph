@@ -302,6 +302,43 @@ function hiddenUnder(blockId: string): boolean {
   return false
 }
 
+/**
+ * The positions a list's view hides, as its read brings them to the window
+ * (`ListWindow.hidden`): its done tasks, when its view hides them.
+ */
+function hiddenOf(key: string): readonly string[] | undefined {
+  if (key === 'null' || getBlockView(db, key)?.hideDone !== true) return undefined
+  return db
+    .prepare(
+      `SELECT p.position FROM placements p JOIN blocks b ON b.id = p.block_id
+        WHERE p.parent_id = ? AND b.task_state = 'done' AND p.block_id NOT IN (SELECT block_id FROM trash) ORDER BY p.position`,
+    )
+    .pluck()
+    .all(key) as string[]
+}
+
+/**
+ * The rows `edit` placed that share their position with another live row
+ * under the same parent: a done task a view hides, which the window doesn't
+ * hold, the one it could tie with.
+ */
+function tiesMadeBy(edit: OutlineEdit): string[] {
+  const out: string[] = []
+  for (const op of edit.ops) {
+    if (op.kind !== 'create' && op.kind !== 'move') continue
+    const parentId = op.kind === 'create' ? op.parentId : op.to.parentId
+    const position = op.kind === 'create' ? op.position : op.to.position
+    const tied = db
+      .prepare(
+        'SELECT p.block_id FROM placements p WHERE p.parent_id = ? AND p.position = ? AND p.id != ? AND p.block_id NOT IN (SELECT block_id FROM trash)',
+      )
+      .pluck()
+      .all(parentId, position, op.placementId) as string[]
+    for (const id of tied) out.push(`${op.placementId} ties with ${id} at ${position}`)
+  }
+  return out
+}
+
 /** Rows a paste brings: plain ones, a box, a note or a web link on some, rows under some. */
 function pastedNodes(random: () => number, step: number): PastedNode[] {
   const one = (i: string, depth: number): PastedNode => {
@@ -531,13 +568,14 @@ describe('a gesture made at the key', () => {
             where,
             made: { blockId: randomUUID(), placementId: randomUUID(), at: 1_800_000_000_000 + step },
             task: row.block.task !== undefined ? 'todo' : null,
+            hidden: hiddenOf,
           })
         } else if (gesture < 0.45) {
           // Shift+Enter: an empty first row under it, under a clone's wrapper.
           const wrapper = row.isClone === true ? wrapperFor(row) : undefined
           if (!(wrapper !== undefined && wrapper !== 'as-is') && childTagsUnder(ctx, row.block.id).length > 0) continue
           const own = random() < 0.5 ? (before.get(listKey(row.block.id)) ?? []) : null
-          made_ = childEdit(row, own, { blockId: randomUUID(), placementId: randomUUID(), at: 1_800_000_000_000 + step }, wrapper)
+          made_ = childEdit(row, own, { blockId: randomUUID(), placementId: randomUUID(), at: 1_800_000_000_000 + step }, wrapper, hiddenOf)
         } else if (gesture < 0.52) {
           // A paste of lines, a swap up or down, or Backspace on a row with
           // nothing under it (the editor takes it only when it is empty).
@@ -557,10 +595,11 @@ describe('a gesture made at the key', () => {
               (row.facts?.children ?? 0) === 0 &&
               row.placementCount === 1 &&
               (row.tags?.length ?? 0) === 0
+            const hidden = hiddenOf(listKey(parentId))
             const slot: PasteSlot =
               where === 'before'
-                ? { parentId, lower: list[at - 1]?.placement.position ?? null, upper: row.placement.position, replace: null }
-                : { parentId, lower: row.placement.position, upper: next, replace: where === 'replace' && empty ? row : null }
+                ? { parentId, lower: list[at - 1]?.placement.position ?? null, upper: row.placement.position, replace: null, ...(hidden !== undefined ? { hidden } : {}) }
+                : { parentId, lower: row.placement.position, upper: next, replace: where === 'replace' && empty ? row : null, ...(hidden !== undefined ? { hidden } : {}) }
             const nodes = kind === 'duplicate' ? copied(row, before) : pastedNodes(random, step)
             if (nodes === null) continue
             made_ = rowsEdit(slot, kind === 'duplicate' ? [nodes as PastedNode] : (nodes as PastedNode[]), () => ({ blockId: randomUUID(), placementId: randomUUID() }), 1_800_000_000_000 + step)
@@ -589,6 +628,7 @@ describe('a gesture made at the key', () => {
               awayRows: before.get(listKey(away.block.id)) ?? [],
               intoRows: before.get(listKey(into.block.id)) ?? [],
               at: 1_800_000_000_000 + step,
+              hidden: hiddenOf,
             })
             // Refused, the merge rings and writes nothing.
             made_ = merge === 'refused' ? null : merge
@@ -608,6 +648,7 @@ describe('a gesture made at the key', () => {
               contents: Array.from({ length: n }, (_, i) => `line ${step}.${i}`),
               made: Array.from({ length: n }, () => ({ blockId: randomUUID(), placementId: randomUUID() })),
               at: 1_800_000_000_000 + step,
+              hidden: hiddenOf,
             })
           } else if (kind === 'remove') {
             const parentRow = [...before.values()].flat().find((r) => r.block.id === row.placement.parentId)
@@ -616,7 +657,7 @@ describe('a gesture made at the key', () => {
             if (row.block.content !== '' || (before.get(listKey(row.block.id))?.length ?? 0) > 0 || wrapperLeftEmpty) continue
             made_ = removeEdit(row)
           } else {
-            made_ = swapEdit(row, list, kind)
+            made_ = swapEdit(row, list, kind, hiddenOf)
           }
         } else if (gesture < 0.6) {
           // A selection of a row and its next siblings: Tab or Shift+Tab; or
@@ -626,13 +667,13 @@ describe('a gesture made at the key', () => {
           const held = (key: string) => before.get(key)
           const kind = pick(['indent', 'outdent', 'drop'] as const)
           if (kind === 'indent') {
-            made_ = indentRunsEdit(run, new Set(run.map((r) => r.placement.id)), held)
+            made_ = indentRunsEdit(run, new Set(run.map((r) => r.placement.id)), held, hiddenOf)
           } else if (kind === 'outdent') {
             const parentOf = (r: BlockWithPlacement) => [...before.values()].flat().find((p) => p.block.id === r.placement.parentId && outlineRow(p))
             const wrappers = new Set(
               run.map(parentOf).filter((p): p is BlockWithPlacement => p !== undefined && /^\[\[id:[^\]]+\](\[[^\]]*\])?\]$/.test(p.block.content.trim()) && p.placementCount <= 1).map((p) => p.block.id),
             )
-            made_ = outdentRunsEdit(run, parentOf, held, wrappers)
+            made_ = outdentRunsEdit(run, parentOf, held, wrappers, hiddenOf)
           } else {
             const parents = [...before.values()].flat().filter((r) => outlineRow(r) && !run.some((x) => x.block.id === r.block.id))
             const parentRow = pick(parents)
@@ -640,7 +681,7 @@ describe('a gesture made at the key', () => {
             if (run.some((r) => childTagsUnder(ctx, parentRow.block.id).length < 0 || r.block.id === parentRow.block.id)) continue
             const targetRows = before.get(listKey(parentRow.block.id)) ?? []
             const insertBefore = targetRows.length > 0 && random() < 0.5 ? pick(targetRows).placement.id : null
-            made_ = dropEdit(run, parentRow.block.id, parentRow, targetRows, insertBefore, parentRow.isClone === true ? wrapperFor(parentRow) : undefined)
+            made_ = dropEdit(run, parentRow.block.id, parentRow, targetRows, insertBefore, parentRow.isClone === true ? wrapperFor(parentRow) : undefined, hiddenOf)
           }
           if (made_ !== null && movesInsideItself(before, made_.edit.ops)) made_ = null
         } else if (gesture < 0.7) {
@@ -648,7 +689,7 @@ describe('a gesture made at the key', () => {
           if (target === undefined) continue
           // Half the time the target is closed: the window holds no list of it.
           const targetRows = random() < 0.5 ? (before.get(listKey(target.block.id)) ?? []) : null
-          made_ = indentEdit(row, target, targetRows, target.isClone === true ? wrapperFor(target) : undefined)
+          made_ = indentEdit(row, target, targetRows, target.isClone === true ? wrapperFor(target) : undefined, hiddenOf)
           // Into a list a view orders, last in your order, as read ahead.
           if (made_ === null && !isNoView(target.block.view) && (target.block.kind ?? null) === null && target.isClone !== true) {
             const own = before.get(listKey(target.block.id)) ?? []
@@ -680,7 +721,7 @@ describe('a gesture made at the key', () => {
             expect(differences(before, everyList(ctx))).toEqual([])
           }
           const grandparentRows = before.get(listKey(parentRow.placement.parentId))!
-          made_ = outdentEdit(row, parentRow, grandparentRows, emptiesWrapper, unwrap)
+          made_ = outdentEdit(row, parentRow, grandparentRows, emptiesWrapper, unwrap, hiddenOf)
           // Out into a list a view orders, as read ahead.
           if (made_ === null && parentRow.view !== undefined && !emptiesWrapper && !grandparentRows.some((r) => r.block.id === row.block.id)) {
             made_ = viewMove(outdentOp(row, parentRow, grandparentRows))
@@ -723,6 +764,9 @@ describe('a gesture made at the key', () => {
       const leave = elsewhere(edit, before, repointed)
       const diff = differences(window, everyList(ctx), leave, touchedBy(edit), readLater(edit, before, leave))
       expect(diff, `step ${step}: ${JSON.stringify(edit)}`).toEqual([])
+      // A row the edit placed takes a position no other row under its
+      // parent holds, a done task its view hides among them.
+      expect(tiesMadeBy(edit), `step ${step}: ${JSON.stringify(edit)}`).toEqual([])
     }
     // The walk made gestures enough to hold the rule, and the window
     // foresaw every refusal.
@@ -741,6 +785,40 @@ describe('a gesture made at the key', () => {
     expect(duplicated).toBeGreaterThan(10)
   // About 40 s alone; beside the writer's walk in the full suite, three times that.
   }, 300_000)
+
+  // A row made between two rows of a list hiding its done tasks took the
+  // very key a hidden task took, made between the same two before it was
+  // ticked (2026-11-14): the window's read brings the hidden positions, and
+  // the key keeps clear of them.
+  it('makes a row clear of the positions of the done tasks a view hides', () => {
+    const ctx = ctxOf()
+    setBlockView(ctx, PROJECT, { sort: null, groupPropertyId: null, hideDone: true, showFields: null, showPath: false })
+    const a = createBlock(ctx, 'first', null, PROJECT, 'a0')
+    createBlock(ctx, 'second', null, PROJECT, 'a1')
+    const enterAfterFirst = (hidden?: (key: string) => readonly string[] | undefined) => {
+      const list = getChildren(ctx, PROJECT)
+      const row = list.find((r) => r.block.id === a.block.id)!
+      const made = splitEdit({
+        row, list, children: null, head: 'first', tail: '', before: 'first', where: 'after',
+        made: { blockId: randomUUID(), placementId: randomUUID(), at: 1_800_000_000_000 }, task: null,
+        ...(hidden !== undefined ? { hidden } : {}),
+      })!
+      applyOutlineEdit(ctx, made.edit)
+      return made.edit.ops.find((op) => op.kind === 'create')!
+    }
+    // A row made between the two, then ticked: the view hides it.
+    const ticked = enterAfterFirst()
+    if (ticked.kind !== 'create') throw new Error('no row made')
+    const tick = tickEdit(getChildren(ctx, PROJECT).find((r) => r.block.id === ticked.blockId)!, 'done', 1_800_000_000_001)!
+    applyOutlineEdit(ctx, tick.edit)
+    expect(getChildren(ctx, PROJECT).some((r) => r.block.id === ticked.blockId)).toBe(false)
+    // Enter after the first again: clear of it.
+    const again = enterAfterFirst(hiddenOf)
+    if (again.kind !== 'create') throw new Error('no row made')
+    expect(hiddenOf(listKey(PROJECT))).toEqual([ticked.position])
+    expect(again.position).not.toBe(ticked.position)
+    expect(tiesMadeBy({ ops: [again] })).toEqual([])
+  })
 
   it('refuses an edit whose row moved since it was made, writing nothing', () => {
     const ctx = ctxOf()

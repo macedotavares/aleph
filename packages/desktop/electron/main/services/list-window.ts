@@ -131,7 +131,29 @@ function inYourOrder(ctx: Ctx, parentId: string | null, view: BlockView | null, 
     rows = count === 0 ? [] : childRowsIn(ctx, parentId, { ...base, limit: count, offset: start }).rows
   }
   placeWindowInView(ctx.db, view, rows, start)
-  return { length, start, rows }
+  if (view?.hideDone !== true) return { length, start, rows }
+  return { length, start, rows, ...hiddenIn(ctx, parentId, rows, start, length) }
+}
+
+/**
+ * The positions of the done tasks a list's view hides, within the window's
+ * span: from the list's start when the window starts it, else its first
+ * row; to the list's end when the window ends it, else its last row. None
+ * for an empty window of a list with rows (a read of its length alone).
+ */
+function hiddenIn(ctx: Ctx, parentId: string | null, rows: BlockWithPlacement[], start: number, length: number): { hidden?: string[] } {
+  if (rows.length === 0 && length > 0) return {}
+  const lo = start === 0 ? null : rows[0]!.placement.position
+  const hi = start + rows.length >= length ? null : rows[rows.length - 1]!.placement.position
+  const hidden = statement(
+    ctx.db,
+    `SELECT p.position FROM placements p JOIN blocks b ON b.id = p.block_id
+      WHERE p.parent_id IS ? AND b.task_state = 'done' AND p.block_id NOT IN (SELECT block_id FROM trash)
+        AND (? IS NULL OR p.position >= ?) AND (? IS NULL OR p.position <= ?)
+      ORDER BY p.position`,
+    { pluck: true },
+  ).all(parentId, lo, lo, hi, hi) as string[]
+  return { hidden }
 }
 
 /**

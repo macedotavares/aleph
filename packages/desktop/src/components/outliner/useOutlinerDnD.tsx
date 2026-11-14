@@ -122,7 +122,7 @@ export function useOutlinerDnD({
   hoistedBlockId: string
 }): DnDOverlayState {
   const outlinerCtx = useOutlinerContext()
-  const { bump, heldList } = useDataVersion()
+  const { bump, heldList, hiddenIn } = useDataVersion()
   const heldListRef = useRef(heldList)
   heldListRef.current = heldList
   const { selectedIds, clear: clearSelection } = useSelectionContext()
@@ -769,7 +769,7 @@ export function useOutlinerDnD({
         if (parentRow === undefined) return false
       }
       const wrapper = parentRow?.isClone === true ? wrapperFor(parentRow) : undefined
-      const made = dropEdit(rows as NonNullable<(typeof rows)[number]>[], target.newParentId, parentRow, held(target.newParentId) ?? null, target.insertBeforePlacementId, wrapper)
+      const made = dropEdit(rows as NonNullable<(typeof rows)[number]>[], target.newParentId, parentRow, held(target.newParentId) ?? null, target.insertBeforePlacementId, wrapper, hiddenIn)
       if (made === null) return false
       // The typing before the drag is its own step, undone after the drop's.
       flushTextEdit()

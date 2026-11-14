@@ -634,3 +634,53 @@ test('Backspace on an empty row whose view hides its done tasks keeps the row, w
     await ws.close()
   }
 })
+
+// A row made between two rows of a list hiding its done tasks keeps clear of
+// a hidden task's position (2026-11-14): Enter after Post office, the row
+// ticked done (hidden), then Enter after Post office again took the hidden
+// row's very key, and the next gesture between them rang.
+const TIE = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Errands
+${drawer(id(30), ':FILTER: hide-done\n')}**** Post office
+${drawer(id(31))}**** Pharmacy
+${drawer(id(32))}`
+
+test('a row made where a done task hides takes a position of its own', async () => {
+  const ws = await launchWith(TIE)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Home')
+    await row(page, id(30)).locator('.outline-item-toggle').first().click()
+    await expect(text(page, 'Post office')).toBeVisible()
+    const enterAfterPostOffice = async (typed: string) => {
+      await text(page, 'Post office').click()
+      await page.keyboard.press('End')
+      await page.keyboard.press('Enter')
+      await page.waitForTimeout(400)
+      await page.keyboard.type(typed)
+      await page.waitForTimeout(400)
+    }
+    await enterAfterPostOffice('Stamps')
+    // Ticked done: the view hides it.
+    await page.keyboard.press('Meta+Enter')
+    await page.keyboard.press('Meta+Enter')
+    await expect(text(page, 'Stamps')).toHaveCount(0)
+    await page.waitForTimeout(800)
+    await enterAfterPostOffice('Envelopes')
+    await page.waitForTimeout(800)
+    const read = await page.evaluate(async (parentId) => {
+      const [w] = await (window as unknown as { aleph: { invoke: <T>(c: string, a: unknown) => Promise<T> } }).aleph.invoke<Array<{ rows: Array<{ block: { content: string }; placement: { position: string } }>; hidden?: string[] }>>(
+        'read_children_windows',
+        { reads: [{ parentId, at: { index: 0 }, count: 50 }] },
+      )
+      return { rows: w!.rows.map((r) => [r.block.content, r.placement.position]), hidden: w!.hidden ?? [] }
+    }, id(30))
+    expect(read.rows.map(([content]) => content)).toEqual(['Post office', 'Envelopes', 'Pharmacy'])
+    expect(read.hidden).toHaveLength(1)
+    const envelopes = read.rows.find(([content]) => content === 'Envelopes')![1]
+    expect(read.hidden).not.toContain(envelopes)
+  } finally {
+    await ws.close()
+  }
+})

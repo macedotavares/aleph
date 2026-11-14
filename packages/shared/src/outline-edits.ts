@@ -115,6 +115,8 @@ export interface Split {
   made: { blockId: string; placementId: string; at: number }
   /** A task's Enter makes a task (O8). */
   task: TaskState | null
+  /** The positions the lists' views hide (`HiddenOf`). */
+  hidden?: HiddenOf
 }
 
 /**
@@ -130,12 +132,13 @@ export function splitEdit(s: Split): KeyEdit | null {
   if (where === 'first' && (s.children === null || !editableList(row))) return null
   const at = list.findIndex((r) => r.placement.id === row.placement.id)
   if (at === -1) return null
+  const own = s.hidden?.(listKey(row.placement.parentId))
   const position =
     where === 'above'
-      ? keyBetween(list[at - 1]?.placement.position ?? null, row.placement.position)
+      ? keyBetween(list[at - 1]?.placement.position ?? null, row.placement.position, own)
       : where === 'after'
-        ? keyBetween(row.placement.position, list[at + 1]?.placement.position ?? null)
-        : keyBetween(null, s.children![0]?.placement.position ?? null)
+        ? keyBetween(row.placement.position, list[at + 1]?.placement.position ?? null, own)
+        : keyBetween(null, s.children![0]?.placement.position ?? null, s.hidden?.(listKey(row.block.id)))
   if (position === null) return null
   const content = where === 'above' ? '' : s.tail
   const links: Record<string, string[] | null> = {}
@@ -185,6 +188,7 @@ export function indentEdit(
   target: BlockWithPlacement,
   targetRows: readonly BlockWithPlacement[] | null,
   wrapper?: WrapperMade | 'as-is',
+  hidden?: HiddenOf,
 ): KeyEdit | null {
   if (!editableList(target)) return null
   if (target.isClone === true && wrapper !== 'as-is') {
@@ -207,7 +211,7 @@ export function indentEdit(
   // A node holds one place under each parent: the main process refuses a
   // second, and rings.
   if (rows === null || rows.some((r) => r.block.id === row.block.id)) return null
-  const op = indentOp(row, target, rows)
+  const op = indentOp(row, target, rows, hidden)
   return op === null ? null : { edit: { ops: [op] }, lists: new Map([[listKey(target.block.id), rows]]) }
 }
 
@@ -222,10 +226,11 @@ export function childEdit(
   rows: readonly BlockWithPlacement[] | null,
   made: { blockId: string; placementId: string; at: number },
   wrapper?: WrapperMade | 'as-is',
+  hidden?: HiddenOf,
 ): KeyEdit | null {
   if (!editableList(row)) return null
   const create = (parentId: string, next: BlockWithPlacement | undefined): CreateOp | null => {
-    const position = keyBetween(null, next?.placement.position ?? null)
+    const position = keyBetween(null, next?.placement.position ?? null, hidden?.(listKey(parentId)))
     return position === null
       ? null
       : { kind: 'create', blockId: made.blockId, placementId: made.placementId, parentId, position, content: '', at: made.at, task: null }
@@ -267,6 +272,8 @@ export interface PastedLines {
   /** Their ids, made by the caller, and the paste's time. */
   made: ReadonlyArray<{ blockId: string; placementId: string }>
   at: number
+  /** The positions the lists' views hide (`HiddenOf`). */
+  hidden?: HiddenOf
 }
 
 /**
@@ -289,8 +296,9 @@ export function linesEdit(p: PastedLines): KeyEdit | null {
   if (idLinks(p.content).some((id) => !had.has(id) && row.facts?.links[id] === undefined)) return null
   if (p.content !== p.before) ops.push({ kind: 'text', blockId: row.block.id, content: p.content, before: p.before, at: p.at })
   const rows = new Map<string, BlockWithPlacement>()
+  const hidden = p.hidden?.(listKey(row.placement.parentId))
   for (let i = 0; i < p.contents.length; i++) {
-    const position = keyBetween(lower, upper)
+    const position = keyBetween(lower, upper, hidden)
     if (position === null) return null
     lower = position
     const content = p.contents[i]!
@@ -332,6 +340,8 @@ export interface PasteSlot {
   upper: string | null
   /** The empty row a paste onto it replaces, to the trash. */
   replace: BlockWithPlacement | null
+  /** The positions the parent's view hides (`HiddenOf`), which the rows' keys keep clear of. */
+  hidden?: readonly string[]
 }
 
 /**
@@ -355,7 +365,7 @@ export function rowsEdit(
     const r = slot.replace
     ops.push({ kind: 'trash', blockId: r.block.id, placementId: r.placement.id, parentId: r.placement.parentId })
   }
-  const keys = keysBetween(slot.lower, slot.upper, nodes.length)
+  const keys = keysBetween(slot.lower, slot.upper, nodes.length, slot.hidden)
   if (keys === null) return null
   const make = (node: PastedNode, parentId: string, position: string): { blockId: string; placementId: string } | null => {
     const made = ids()
@@ -390,11 +400,12 @@ export function rowsEdit(
   return { edit: { ops }, lists, rows, top }
 }
 
-/** `n` positions between two, in order, or null when none fall between them. */
-function keysBetween(a: string | null, b: string | null, n: number): string[] | null {
-  if (a !== null && b !== null && b <= a) return null
+/** `n` positions between two, in order, or null when none fall between them; clear of `hidden` as `keyBetween`. */
+function keysBetween(a: string | null, b: string | null, n: number, hidden?: readonly string[]): string[] | null {
+  const upper = clearOf(a, b, hidden)
+  if (a !== null && upper !== null && upper <= a) return null
   try {
-    return generateNKeysBetween(a, b, n)
+    return generateNKeysBetween(a, upper, n)
   } catch {
     return null
   }
@@ -406,13 +417,13 @@ function keysBetween(a: string | null, b: string | null, n: number): string[] | 
  * orders, in the Library, which keeps its pages in the order they were made
  * (EA12), or with no key between its new neighbours.
  */
-export function swapEdit(row: BlockWithPlacement, list: readonly BlockWithPlacement[], dir: 'up' | 'down'): KeyEdit | null {
+export function swapEdit(row: BlockWithPlacement, list: readonly BlockWithPlacement[], dir: 'up' | 'down', hidden?: HiddenOf): KeyEdit | null {
   if (row.view !== undefined || row.placement.parentId === LIBRARY_BLOCK_ID) return null
   const at = list.findIndex((r) => r.placement.id === row.placement.id)
   if (at === -1) return null
   const [low, high] = dir === 'up' ? [list[at - 2], list[at - 1]] : [list[at + 1], list[at + 2]]
   if ((dir === 'up' ? high : low) === undefined) return null
-  const position = keyBetween(low?.placement.position ?? null, high?.placement.position ?? null)
+  const position = keyBetween(low?.placement.position ?? null, high?.placement.position ?? null, hidden?.(listKey(row.placement.parentId)))
   return position === null ? null : { edit: { ops: [moveOp(row, { parentId: row.placement.parentId, position })] }, lists: new Map() }
 }
 
@@ -452,6 +463,8 @@ export interface Merge {
   at: number
   /** A wrapper the leaving row leaves empty, back to a clone of its node, read ahead. */
   unwrap?: UnwrapAhead
+  /** The positions the lists' views hide (`HiddenOf`). */
+  hidden?: HiddenOf
 }
 
 /**
@@ -497,8 +510,9 @@ export function mergeEdit(m: Merge): KeyEdit | 'refused' | null {
     const staying = m.intoRows.filter((r) => r.placement.id !== away.placement.id)
     if (m.awayRows.some((r) => staying.some((s) => s.block.id === r.block.id))) return 'refused'
     let last = staying[staying.length - 1]?.placement.position ?? null
+    const hidden = m.hidden?.(listKey(into.block.id))
     for (const row of m.awayRows) {
-      const position = keyBetween(last, null)
+      const position = keyBetween(last, null, hidden)
       if (position === null) return null
       ops.push(moveOp(row, { parentId: into.block.id, position }))
       last = position
@@ -537,6 +551,7 @@ export function indentRunsEdit(
   rows: readonly BlockWithPlacement[],
   selected: ReadonlySet<string>,
   held: (key: string) => readonly BlockWithPlacement[] | undefined,
+  hidden?: HiddenOf,
 ): (KeyEdit & { open: string[] }) | null {
   const work = new Map<string, readonly BlockWithPlacement[]>()
   const read = (key: string) => work.get(key) ?? held(key)
@@ -564,7 +579,7 @@ export function indentRunsEdit(
       lists.set(targetKey, kids)
     }
     if (kids.some((r) => r.block.id === current.block.id)) return null
-    const op = indentOp(current, target, kids)
+    const op = indentOp(current, target, kids, hidden)
     if (op === null) return null
     ops.push(op)
     open.push(target.placement.id)
@@ -586,6 +601,7 @@ export function outdentRunsEdit(
   parentOf: (row: BlockWithPlacement) => BlockWithPlacement | undefined,
   held: (key: string) => readonly BlockWithPlacement[] | undefined,
   wrappers: ReadonlySet<string>,
+  hidden?: HiddenOf,
 ): KeyEdit | null {
   const work = new Map<string, readonly BlockWithPlacement[]>()
   const read = (key: string) => work.get(key) ?? held(key)
@@ -603,7 +619,7 @@ export function outdentRunsEdit(
     const after = landed.get(parentKey) ?? outer.find((r) => r.placement.id === parent.placement.id)?.placement.position
     if (after === undefined) return null
     const next = outer.find((r) => r.placement.position > after)
-    const position = keyBetween(after, next?.placement.position ?? null)
+    const position = keyBetween(after, next?.placement.position ?? null, hidden?.(outerKey))
     if (position === null) return null
     const op = moveOp(own, { parentId: parent.placement.parentId, position })
     ops.push(op)
@@ -631,6 +647,7 @@ export function dropEdit(
   targetRows: readonly BlockWithPlacement[] | null,
   insertBefore: string | null,
   wrapper?: WrapperMade | 'as-is',
+  hidden?: HiddenOf,
 ): KeyEdit | null {
   if (parentId === LIBRARY_BLOCK_ID) return null
   if (rows.some((r) => r.view !== undefined) || (parentRow !== null && !editableList(parentRow))) return null
@@ -661,8 +678,9 @@ export function dropEdit(
   const at = before === null ? staying.length : staying.findIndex((r) => r.placement.id === before)
   const next = staying[at === -1 ? staying.length : at]?.placement.position ?? null
   let low = staying[(at === -1 ? staying.length : at) - 1]?.placement.position ?? null
+  const clear = hidden?.(listKey(into))
   for (const row of rows) {
-    const position = keyBetween(low, next)
+    const position = keyBetween(low, next, clear)
     if (position === null) return null
     ops.push(moveOp(row, { parentId: into, position }))
     low = position
@@ -704,10 +722,11 @@ export function outdentEdit(
   grandparentRows: readonly BlockWithPlacement[],
   emptiesWrapper: boolean,
   unwrap?: UnwrapAhead,
+  hidden?: HiddenOf,
 ): KeyEdit | null {
   if ((emptiesWrapper && unwrap === undefined) || parentRow.view !== undefined) return null
   if (grandparentRows.some((r) => r.block.id === row.block.id)) return null
-  const op = outdentOp(row, parentRow, grandparentRows)
+  const op = outdentOp(row, parentRow, grandparentRows, hidden)
   if (op === null) return null
   const made: KeyEdit = { edit: { ops: [op] }, lists: new Map([[listKey(parentRow.placement.parentId), grandparentRows]]) }
   return emptiesWrapper ? withUnwrap(made, unwrap!) : made
@@ -721,25 +740,46 @@ export function indentOp(
   row: BlockWithPlacement,
   target: BlockWithPlacement,
   targetRows: readonly BlockWithPlacement[],
+  hidden?: HiddenOf,
 ): MoveOp | null {
   const last = targetRows[targetRows.length - 1]
-  const position = keyBetween(last?.placement.position ?? null, null)
+  const position = keyBetween(last?.placement.position ?? null, null, hidden?.(listKey(target.block.id)))
   return position === null ? null : moveOp(row, { parentId: target.block.id, position })
 }
 
 /**
  * A position between two, or null when none falls between them: two rows at
  * one position, or a position no key follows (an edit outside Aleph). The
- * main process's way then, which rings.
+ * main process's way then, which rings. With `hidden`, the positions of the
+ * rows the list's view hides (done tasks), the key falls below the first of
+ * them past `a`, so the row made or moved there ties with none
+ * (2026-11-14): a key between two rows shown could be the very one a hidden
+ * task took, made between the same two before it was ticked.
  */
-function keyBetween(a: string | null, b: string | null): string | null {
-  if (a !== null && b !== null && b <= a) return null
+function keyBetween(a: string | null, b: string | null, hidden?: readonly string[]): string | null {
+  const upper = clearOf(a, b, hidden)
+  if (a !== null && upper !== null && upper <= a) return null
   try {
-    return generateKeyBetween(a, b)
+    return generateKeyBetween(a, upper)
   } catch {
     return null
   }
 }
+
+/** `b`, or the first hidden position between `a` and it. */
+function clearOf(a: string | null, b: string | null, hidden: readonly string[] | undefined): string | null {
+  let upper = b
+  for (const h of hidden ?? []) if ((a === null || h > a) && (upper === null || h < upper)) upper = h
+  return upper
+}
+
+/**
+ * The positions each list's view hides, by the list's key (`listKey`): its
+ * done tasks, when its view hides them, which the window holds beside its
+ * rows (DataVersion's `hiddenIn`). A row made or moved into a list keeps its
+ * key clear of them.
+ */
+export type HiddenOf = (key: string) => readonly string[] | undefined
 
 /**
  * Shift+Tab: the row goes right after its parent's row, `parentRow`, in the
@@ -750,11 +790,12 @@ export function outdentOp(
   row: BlockWithPlacement,
   parentRow: BlockWithPlacement,
   grandparentRows: readonly BlockWithPlacement[],
+  hidden?: HiddenOf,
 ): MoveOp | null {
   const at = grandparentRows.findIndex((r) => r.placement.id === parentRow.placement.id)
   if (at === -1) return null
   const next = grandparentRows[at + 1]
-  const position = keyBetween(parentRow.placement.position, next?.placement.position ?? null)
+  const position = keyBetween(parentRow.placement.position, next?.placement.position ?? null, hidden?.(listKey(parentRow.placement.parentId)))
   return position === null ? null : moveOp(row, { parentId: parentRow.placement.parentId, position })
 }
 

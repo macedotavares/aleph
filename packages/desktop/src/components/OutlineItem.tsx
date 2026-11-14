@@ -544,7 +544,7 @@ function OutlineItemRow({
   // `rereadRow`; set once it exists.
   const rereadRowRef = useRef<() => void>(() => {})
   const ctx = useOutlinerContext()
-  const { bump, shownList, heldList, unwrapAhead, viewAhead } = useDataVersion()
+  const { bump, shownList, heldList, hiddenIn, unwrapAhead, viewAhead } = useDataVersion()
   // Whether this row's parent is a wrapper, one link with rows of its own: a
   // gesture that leaves it empty collapses it to a clone of its node. One
   // that stands elsewhere too stays as it is (`convertToClone`).
@@ -974,6 +974,7 @@ function OutlineItemRow({
             where,
             made: { blockId: madeId, placementId: crypto.randomUUID(), at },
             task: taskState !== null ? 'todo' : null,
+            hidden: hiddenIn,
           })
           // A tail was on screen a moment ago, in this row: its new row shows
           // it at once, with no fade (lib/row-presence.ts).
@@ -1147,6 +1148,7 @@ function OutlineItemRow({
           contents,
           made: contents.map(() => ({ blockId: newBlockId(at), placementId: crypto.randomUUID() })),
           at,
+          hidden: hiddenIn,
         })
         const last = made?.edit.ops.at(-1)
         // The editor rewrote the row before the key's step: the step is told
@@ -1245,7 +1247,7 @@ function OutlineItemRow({
       if ((wrapper !== undefined && wrapper !== 'as-is') || childTagsKnown(item.block.id)?.length === 0) {
         const at = Date.now()
         const madeId = newBlockId(at)
-        const made = childEdit(row, heldList(item.block.id) ?? null, { blockId: madeId, placementId: crypto.randomUUID(), at }, wrapper)
+        const made = childEdit(row, heldList(item.block.id) ?? null, { blockId: madeId, placementId: crypto.randomUUID(), at }, wrapper, hiddenIn)
         if (made !== null && editAtKey({ label: 'shift-enter-create-child', ...made, primaryBlockId: item.block.id })) {
           // Forced open so the new row shows, under the row or its wrapper,
           // which keeps the placement.
@@ -1425,6 +1427,7 @@ function OutlineItemRow({
             intoRows: heldList(prevRow.block.id) ?? (prevRow.facts?.children === 0 ? [] : null),
             at: Date.now(),
             ...(unwrap !== undefined ? { unwrap } : {}),
+            hidden: hiddenIn,
           })
           // A row it holds is placed under the row above already: the merge
           // rings, and nothing changes.
@@ -1556,6 +1559,7 @@ function OutlineItemRow({
           awayRows: nextRows,
           intoRows: heldList(item.block.id) ?? (item.facts?.children === 0 ? [] : null),
           at: Date.now(),
+          hidden: hiddenIn,
         })
         if (made === 'refused') { ringRowBell(divRef.current); return }
         // The next row closes as its line's space alone, as above.
@@ -1663,7 +1667,7 @@ function OutlineItemRow({
     // with the row in it (`viewAhead`).
     const made = !atKeyRow
       ? null
-      : (indentEdit({ ...item, placement }, prevSibling, heldList(prevSibling.block.id, item.block.id) ?? null, wrapper) ?? viewMove(viewAhead(placement.id, prevSibling.block.id), placement))
+      : (indentEdit({ ...item, placement }, prevSibling, heldList(prevSibling.block.id, item.block.id) ?? null, wrapper, hiddenIn) ?? viewMove(viewAhead(placement.id, prevSibling.block.id), placement))
     if (made !== null && editAtKey({ label: 'tab-indent', ...made, primaryBlockId: item.block.id, ...(live ? { live } : {}) })) {
       ensureExpanded(prevSibling.placement.id)
       // forcePendingFocus, not requestFocus: the block unmounts from this
@@ -1759,7 +1763,7 @@ function OutlineItemRow({
         // A wrapper that stands elsewhere too stays as it is when emptied.
         const emptiesWrapper = siblings.length === 1 && parseSoleLink(parentRow.block.content) !== null && parentRow.placementCount <= 1
         const made =
-          outdentEdit({ ...item, placement }, parentRow, grandparentRows, emptiesWrapper, emptiesWrapper ? unwrapAhead(parentRow.placement.id) : undefined) ??
+          outdentEdit({ ...item, placement }, parentRow, grandparentRows, emptiesWrapper, emptiesWrapper ? unwrapAhead(parentRow.placement.id) : undefined, hiddenIn) ??
           (emptiesWrapper ? null : viewMove(viewAhead(placement.id, parentRow.placement.parentId), placement))
         const live = divRef.current ? { blockId: item.block.id, content: serializeEditorDOM(divRef.current) } : undefined
         if (made !== null && editAtKey({ label: 'shift-tab', ...made, primaryBlockId: item.block.id, ...(live ? { live } : {}) })) {
@@ -1821,7 +1825,7 @@ function OutlineItemRow({
     // The Library keeps its pages in the order they were made (EA12).
     if (parentBlockId === LIBRARY_BLOCK_ID) { ringRowBell(divRef.current); return }
     // At the key, from what the window shows (P4): above the row above.
-    const up = atKeyRow ? swapEdit({ ...item, placement }, siblings, 'up') : null
+    const up = atKeyRow ? swapEdit({ ...item, placement }, siblings, 'up', hiddenIn) : null
     if (up !== null && editAtKey({ label: 'move-up', ...up, primaryBlockId: item.block.id })) {
       ctx.forcePendingFocus(item.block.id)
       return
@@ -1864,7 +1868,7 @@ function OutlineItemRow({
     if (selfIndex >= siblings.length - 1) { ringRowBell(divRef.current); return } // last sibling — nowhere to move at this level
     if (parentBlockId === LIBRARY_BLOCK_ID) { ringRowBell(divRef.current); return } // see handleMoveUp
     // At the key, from what the window shows (P4): below the row below.
-    const down = atKeyRow ? swapEdit({ ...item, placement }, siblings, 'down') : null
+    const down = atKeyRow ? swapEdit({ ...item, placement }, siblings, 'down', hiddenIn) : null
     if (down !== null && editAtKey({ label: 'move-down', ...down, primaryBlockId: item.block.id })) {
       ctx.forcePendingFocus(item.block.id)
       return

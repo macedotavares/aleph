@@ -446,9 +446,11 @@ export function useSelectionActions(
   const { ensureExpanded } = useCollapseContext()
   const ensureExpandedRef = useRef(ensureExpanded)
   ensureExpandedRef.current = ensureExpanded
-  const { bump, heldList } = useDataVersion()
+  const { bump, heldList, hiddenIn } = useDataVersion()
   const heldListRef = useRef(heldList)
   heldListRef.current = heldList
+  const hiddenInRef = useRef(hiddenIn)
+  hiddenInRef.current = hiddenIn
   const outlinerCtx = useOutlinerContext()
   // The rows on screen, in order, with their facts (`lib/visible-rows.ts`).
   const model = outlinerCtx.rows
@@ -689,7 +691,7 @@ export function useSelectionActions(
       // At the key, from what the window shows (P4): the moves as one edit,
       // the rows they go under opened in its commit.
       const shown = rowsAtKey(rows)
-      const made = shown === null ? null : indentRunsEdit(shown, selectedIdsRef.current, (key) => heldListRef.current(key))
+      const made = shown === null ? null : indentRunsEdit(shown, selectedIdsRef.current, (key) => heldListRef.current(key), (key) => hiddenInRef.current(key))
       if (made !== null && editAtKey({ label: 'selection-indent', ...made, primaryBlockId: null, bellBlockId: shown![0]!.block.id })) {
         for (const id of made.open) ensureExpandedRef.current(id)
         return
@@ -761,7 +763,7 @@ export function useSelectionActions(
         const parents = new Map(rows.map((r, i) => [shown[i]!.placement.id, parentRow(r)]))
         // A wrapper that stands elsewhere too stays as it is when emptied.
         const wrappers = new Set([...parents.values()].filter((p) => p !== undefined && parseSoleLink(p.block.content) !== null && p.placementCount <= 1).map((p) => p!.block.id))
-        const made = outdentRunsEdit(shown, (row) => parents.get(row.placement.id), (key) => heldListRef.current(key), wrappers)
+        const made = outdentRunsEdit(shown, (row) => parents.get(row.placement.id), (key) => heldListRef.current(key), wrappers, (key) => hiddenInRef.current(key))
         if (made !== null && editAtKey({ label: 'selection-outdent', ...made, primaryBlockId: null, bellBlockId: shown[0]!.block.id })) return
       }
       const touched = new Set<string>()

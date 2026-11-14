@@ -228,6 +228,13 @@ interface DataVersionContextValue {
    */
   heldList: (parentKey: string, moving?: string) => readonly BlockWithPlacement[] | undefined
   /**
+   * The positions a list's view hides (its done tasks), by the list's key,
+   * as its reads brought them and the ticks at the key added: what a row
+   * made or moved there at the key keeps its position clear of (`HiddenOf`,
+   * 2026-11-14). Undefined for a list that hides none, or none read.
+   */
+  hiddenIn: (parentKey: string) => readonly string[] | undefined
+  /**
    * The caret settled in a row (P4, docs/plans/p4-instant-row-move.md, §7):
    * read the rows of the row above it and of its own, where either is
    * closed and has rows, for the Tab, Shift+Enter or Enter then Tab it may
@@ -412,6 +419,7 @@ export const DataVersionContext = createContext<DataVersionContextValue>({
   readList: (parentId) => localDataService.getChildren(parentId).then(heldWhole),
   shownList: () => undefined,
   heldList: () => undefined,
+  hiddenIn: () => undefined,
   readAheadAround: () => {},
   unwrapAhead: () => undefined,
   viewAhead: () => undefined,
@@ -517,12 +525,39 @@ export function DataVersionProvider({
     return { ...(whole ? { whole } : {}), ...(orphansOnly ? { orphansOnly } : {}) }
   }, [])
   const regCount = useRef(0)
-  const fetchRef = useRef<FetchWindows>(fetchLists !== undefined ? windowsOfWhole(fetchLists) : fetchWindows)
-  fetchRef.current = fetchLists !== undefined ? windowsOfWhole(fetchLists) : fetchWindows
+  // The positions each list's view hides, by the list's key, as its reads
+  // bring them (`ListWindow.hidden`): a read that reaches the whole list
+  // replaces what was held, one of part of it adds to it. More than the list
+  // hides only narrows where a row made at the key goes.
+  const hiddenRows = useRef(new Map<string, Set<string>>())
+  const noteHidden = useCallback((fetch: FetchWindows): FetchWindows => async (reads) => {
+    const windows = await fetch(reads)
+    reads.forEach((read, i) => {
+      const w = windows[i]
+      if (w === undefined) return
+      const key = listKey(read.parentId)
+      const whole = w.start === 0 && w.rows.length === w.length
+      if (w.hidden === undefined) {
+        if (whole) hiddenRows.current.delete(key)
+        return
+      }
+      const held = whole ? new Set<string>() : (hiddenRows.current.get(key) ?? new Set<string>())
+      for (const position of w.hidden) held.add(position)
+      if (held.size === 0) hiddenRows.current.delete(key)
+      else hiddenRows.current.set(key, held)
+    })
+    return windows
+  }, [])
+  const hiddenIn = useCallback((parentKey: string) => {
+    const held = hiddenRows.current.get(parentKey)
+    return held === undefined ? undefined : [...held].sort()
+  }, [])
+  const fetchRef = useRef<FetchWindows>(noteHidden(fetchLists !== undefined ? windowsOfWhole(fetchLists) : fetchWindows))
+  fetchRef.current = noteHidden(fetchLists !== undefined ? windowsOfWhole(fetchLists) : fetchWindows)
   // A hook's own read of a list it mounts with none stashed; with a test's
   // fetcher, a list read alone, as the hooks read it before windows.
-  const ownRef = useRef<FetchWindows>(fetchWindows)
-  ownRef.current = fetchLists !== undefined ? windowsOfWhole((ids) => Promise.all(ids.map((id) => localDataService.getChildren(id)))) : fetchWindows
+  const ownRef = useRef<FetchWindows>(noteHidden(fetchWindows))
+  ownRef.current = noteHidden(fetchLists !== undefined ? windowsOfWhole((ids) => Promise.all(ids.map((id) => localDataService.getChildren(id)))) : fetchWindows)
   const fetchRowsRef = useRef(fetchRows)
   fetchRowsRef.current = fetchRows
   const answeredRef = useRef(answered)
@@ -1370,6 +1405,18 @@ export function DataVersionProvider({
     const changed = applyOutlineOps(held, ops, rows)
     for (const [key, list] of options.overrides ?? []) changed.set(key, [...list])
     if (changed.size === 0) return null
+    // A task ticked done leaves a list whose view hides it: its position is
+    // one the list hides now.
+    for (const op of ops) {
+      if (op.kind !== 'task' || op.after !== 'done') continue
+      for (const [key, list] of changed) {
+        const gone = held.get(key)?.find((r) => r.block.id === op.blockId)
+        if (gone === undefined || list.some((r) => r.placement.id === gone.placement.id)) continue
+        const now = hiddenRows.current.get(key) ?? new Set<string>()
+        now.add(gone.placement.position)
+        hiddenRows.current.set(key, now)
+      }
+    }
     const live = options.live
     if (live !== undefined) {
       for (const [key, rows] of changed) {
@@ -1569,6 +1616,7 @@ export function DataVersionProvider({
       readList,
       shownList,
       heldList,
+      hiddenIn,
       readAheadAround,
       unwrapAhead,
       viewAhead,
@@ -1672,6 +1720,7 @@ export function useDataVersion() {
     primeChildren: ctx.primeChildren,
     shownList: ctx.shownList,
     heldList: ctx.heldList,
+    hiddenIn: ctx.hiddenIn,
     unwrapAhead: ctx.unwrapAhead,
     viewAhead: ctx.viewAhead,
     rowWhere: ctx.rowWhere,

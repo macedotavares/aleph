@@ -18,6 +18,7 @@ import {
   ROOT_BLOCK_ID,
   TAGS_BLOCK_ID,
   rowsEdit,
+  listKey,
   type BlockWithPlacement,
   newBlockId,
   type ClipboardSourceRow,
@@ -68,7 +69,7 @@ function isEmptyRow(row: BlockWithPlacement): boolean {
 const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
 
 export function useRowsClipboard() {
-  const { bump, shownList, heldList, rowWhere } = useDataVersion()
+  const { bump, shownList, heldList, hiddenIn, rowWhere } = useDataVersion()
   const outlinerCtx = useOutlinerContext()
   const collapse = useCollapseContext()
   const collapseRef = useRef(collapse)
@@ -158,7 +159,8 @@ export function useRowsClipboard() {
   const makeAtKey = useCallback(
     async (label: string, slot: PasteSlot, nodes: PastedNode[], closed: (i: number) => boolean, primaryBlockId: string): Promise<PastedRows | null> => {
       const at = Date.now()
-      const made = rowsEdit(slot, nodes, () => ({ blockId: newBlockId(at), placementId: crypto.randomUUID() }), at)
+      const hidden = hiddenIn(listKey(slot.parentId))
+      const made = rowsEdit(hidden === undefined ? slot : { ...slot, hidden }, nodes, () => ({ blockId: newBlockId(at), placementId: crypto.randomUUID() }), at)
       if (made === null) return null
       const created = made.edit.ops.filter((op): op is CreateOp => op.kind === 'create')
       const last = made.top[made.top.length - 1]!
@@ -182,7 +184,7 @@ export function useRowsClipboard() {
         receipt: { created: made.top, placed: [], restored: [], replaced: slot.replace?.block.id ?? null, tagBlocks: [] },
       }
     },
-    [],
+    [hiddenIn],
   )
 
   const paste = useCallback(

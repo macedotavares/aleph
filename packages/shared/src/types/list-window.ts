@@ -40,6 +40,14 @@ export interface ListWindow<T = BlockWithPlacement> {
   length: number
   start: number
   rows: T[]
+  /**
+   * In a list whose view hides done tasks, in your order: the positions of
+   * those it hides within the window's span (from the list's start when the
+   * window starts it, to its end when the window ends it), so a row the
+   * window makes or moves there takes a position none of them holds
+   * (2026-11-14). Absent elsewhere.
+   */
+  hidden?: string[]
 }
 
 /** A node's rows, read by window: the roots for `parentId` null; the Library's orphans alone with `orphansOnly`. */
