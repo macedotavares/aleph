@@ -408,10 +408,21 @@ function meters(now: () => Running, run: Run) {
  */
 export async function openSession(label: string, source = sourceFolder()): Promise<Session> {
   const root = mkdtempSync(join(tmpdir(), 'aleph-audit-'))
+  // A session that never opens has no close to remove its copy (the
+  // million's, 8.5 GB, stayed behind in EA15a): a failure before then
+  // removes it here.
+  const removeCopy = (error: unknown): never => {
+    rmSync(root, { recursive: true, force: true })
+    throw error
+  }
   const dir = join(root, 'workspace')
   // Every link inside followed too: the copy holds files, never a way back to the workspace.
-  cpSync(realpathSync(source), dir, { recursive: true, dereference: true, mode: constants.COPYFILE_FICLONE })
-  if (!existsSync(join(dir, HOME_FILE))) throw new Error(`no ${HOME_FILE} in ${source}: not a workspace folder`)
+  try {
+    cpSync(realpathSync(source), dir, { recursive: true, dereference: true, mode: constants.COPYFILE_FICLONE })
+  } catch (error) {
+    removeCopy(error)
+  }
+  if (!existsSync(join(dir, HOME_FILE))) removeCopy(new Error(`no ${HOME_FILE} in ${source}: not a workspace folder`))
   const files = () => readOrgTexts(dir, [...listOrgFiles(dir).keys()].filter(namedByLayout))
   const userData = join(root, 'userdata')
   mkdirSync(userData, { recursive: true })
@@ -420,7 +431,7 @@ export async function openSession(label: string, source = sourceFolder()): Promi
   const blocks = [...files().values()].reduce((n, text) => n + text.split('\n:ID: ').length - 1, 0)
   const run: Run = { label, source, blocks, started: new Date().toISOString(), results: [], log: [] }
   const started = Date.now()
-  const first = await launch(userData, run.log)
+  const first = await launch(userData, run.log).catch(removeCopy)
   const running: Running = { ...first, cdp: await first.page.context().newCDPSession(first.page), userData }
   const meter = meters(() => running, run)
   const peers: Peer[] = []
@@ -520,7 +531,12 @@ export async function openSession(label: string, source = sourceFolder()): Promi
     },
   }
 
-  await meter.measureOpen('open, index built', started)
+  try {
+    await meter.measureOpen('open, index built', started)
+  } catch (error) {
+    await session.close()
+    throw error
+  }
   return session
 }
 
