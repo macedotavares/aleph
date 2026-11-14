@@ -4,7 +4,7 @@
 
 import { CODE_KIND, hostTimeZone, yearBlockId } from '@aleph/shared'
 import { describe, expect, it } from 'vitest'
-import { HeadingCut, restar } from './cut.js'
+import { CutTrace, HeadingCut, restar } from './cut.js'
 import { serializeFiles, serializeFolder, type FileRequest } from './serialize.js'
 import { emptySerializeData, type SerializeData } from './serialize-types.js'
 import {
@@ -123,14 +123,33 @@ function only(data: SerializeData, ids: readonly string[], lists: readonly strin
   return out
 }
 
+/** A cut's headings, each where it starts, its end, level, parent, block and whether it writes it in full. */
+function shape(cut: HeadingCut): unknown {
+  const c = cut as unknown as Record<'starts' | 'ends' | 'levels' | 'ups' | 'ids' | 'full', unknown[]>
+  return { starts: c.starts, ends: c.ends, levels: c.levels, ups: c.ups, ids: c.ids, full: c.full }
+}
+
+/**
+ * `request`'s file rendered from `data`, taking `cut`'s subtrees; and the
+ * cut of its text made from what the render wrote, held to a scan of it.
+ */
 function render(data: SerializeData, request: FileRequest, cut?: HeadingCut): string | null {
-  return serializeFiles(data, [request], undefined, cut === undefined ? undefined : new Map([[request.path, cut]])).get(request.path) ?? null
+  const trace = new CutTrace()
+  const text = serializeFiles(data, [request], cut === undefined ? undefined : new Map([[request.path, cut]]), new Map([[request.path, trace]])).get(request.path) ?? null
+  if (text !== null) {
+    const node = request.kind === 'library' ? LIBRARY_BLOCK_ID : null
+    expect(trace.headings(text, cut ?? null), `${request.path}: the trace adds up to the text`).not.toBeNull()
+    expect(shape(HeadingCut.after(text, node, cut ?? null, trace)), `${request.path}: cut from the trace`).toEqual(shape(new HeadingCut(text, node)))
+  }
+  return text
 }
 
 describe('a file cut by heading', () => {
   it('renders back to its text from the node it is named for alone', () => {
     const data = workspace()
     const files = serializeFolder(data)
+    // Rendered whole, with no text to take from: every heading the trace's.
+    for (const { request } of FILES) expect(render(data, request)).toBe(files.get(request.path))
     for (const { request, node } of FILES) {
       const text = files.get(request.path)!
       const cut = new HeadingCut(text, node)
@@ -201,6 +220,9 @@ describe('a file cut by heading', () => {
     expect(home.holds('vc', 'val')).toBe(true)
     const favorites = new HeadingCut(files.get('favorites.org')!, FAVORITES_BLOCK_ID)
     expect(favorites.holds('p1', FAVORITES_BLOCK_ID)).toBe(true)
+    // The node whose drawer the top holds is carried too, as its `:ID:` line says.
+    expect(home.carries(HOME_BLOCK_ID)).toBe(true)
+    expect(favorites.carries('p1')).toBe(false)
   })
 
   it('takes neither of two headings with one key', () => {

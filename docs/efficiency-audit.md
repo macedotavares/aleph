@@ -1263,6 +1263,14 @@ its own, which changes the folder's layout as Emacs reads it. **Test**: a
 row typed in a page of a 20 MB file saves within a frame's time, the file
 equal to a full render (`org-writer.test.ts`).
 
+**Decided 2026-11-14: by heading.** Parts 1a and 1b built the same day
+(`docs/plans/ea15-the-budgets.md`, part 1): a save renders the headings its
+writes reached and takes every other subtree from the text the last save
+wrote. A Tab at 100k beside the 21.6 MB file: 21 ms held, 77 ms from its
+copy, 18 rows read (`org-writer.test.ts`, a Tab in a page of 50,000 rows
+reads 9). Open until parts 1c and 1d: the git blob id and the writes still
+run on the main process, and the idle check renders the file whole there.
+
 ### E31 — A live reload reads its whole file, twice *(high at scale)*
 
 Found 2026-11-14 by EA15a's measure. A reload (`org-sync/reload.ts`, EA11)

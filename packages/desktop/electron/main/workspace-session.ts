@@ -549,8 +549,10 @@ export function createWorkspaceSession(
       }
     }
     // From here every write the session makes is recorded for the writer:
-    // the open's own writes are in the file already.
-    let writer = new OrgWriter(db)
+    // the open's own writes are in the file already. A file it doesn't hold
+    // starts from the text its last save wrote (EA15b).
+    const renderedBase = (path: string) => last.rendered(path)
+    let writer = new OrgWriter(db, null, renderedBase)
     writer.install()
     // And for the windows, which hear what each write changed (EA6). Every
     // change set is held against a diff of the tables with the e2e
@@ -716,11 +718,14 @@ export function createWorkspaceSession(
     // both (EA4). Only the files whose text changed are written (EA12a).
     const commit = (changes: FolderChanges, trash: RenderedTrash, unwritten: Unwritten, by: HistoryWriter = 'aleph') => {
       trashFile.write(trash)
+      // The copies of the files written are no render of what the folder
+      // holds until they follow it: a stop between leaves them unmarked (EA15b).
+      last.unmark(changes.keys())
       const { wrote, gone } = writeOrgFiles(folder, staging, changes)
       recordOrgFiles(db, wrote, gone, unwritten, indexLoad, Date.now())
       // Written from the index, which holds the document's base (EA13d).
       document?.rendered()
-      last.write(changes)
+      last.writeRendered(changes)
       for (const path of changes.keys()) savedSince.add(path)
       // The phone's captures the files now hold leave their files, and not before (M2).
       captures.written()
@@ -826,13 +831,15 @@ export function createWorkspaceSession(
       lastTrash = trash
       const how =
         out.full === null
-          ? `${out.read} blocks and ${out.lists} child lists named, ${out.rendered} ${out.rendered === 1 ? 'file' : 'files'} rendered`
+          ? `${out.read} blocks and ${out.lists} child lists named, ${out.rendered} ${out.rendered === 1 ? 'file' : 'files'} rendered, ${out.rows} rows read`
           : `everything rendered: ${out.full}`
       if (!role.writing) {
         // Another computer writes the files (EA13b): those this one's render
         // reads otherwise are held back for when it takes the role, and its
         // log takes the edit, which the writer writes into them.
         recordAhead(db, changes.keys(), unwritten)
+        // Their copies are what the folder holds, and no render of the index (EA15b).
+        last.unmark(changes.keys())
         dirty = false
         cutAtSave = false
         semantic?.saved()
@@ -1208,7 +1215,7 @@ export function createWorkspaceSession(
     const takeIndex = (next: Database, intoIndex = false) => {
       db = next
       // Built again: the first save renders the folder whole.
-      writer = new OrgWriter(db, 'the index was built again')
+      writer = new OrgWriter(db, 'the index was built again', renderedBase)
       writer.install()
       changes = new ChangeSets(db, changesLog)
       changes.install()
@@ -1644,6 +1651,7 @@ export function createWorkspaceSession(
         }
         // The trash file follows the merge, for that rebuild to load.
         trashFile.write(trashFile.render(full.written, { blocks: [], parents: [], globals: true }))
+        last.unmark(changes.keys())
         writeOrgFiles(folder, staging, changes)
         history?.recordSync(changes, 'aleph')
         // The record goes, so the next open rebuilds from the files.

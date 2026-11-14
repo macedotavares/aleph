@@ -4,9 +4,11 @@
 //
 // Temporary triggers record the ids each write touches. A save reads those
 // records, finds the files they reach (`touchedFiles`), and renders each
-// alone from the index (`renderFiles`, `./file-scope.ts`). It keeps no
-// model of the workspace between saves: at 100,000 blocks the model and
-// every placement's lines held 338 MB, and a save walked every heading.
+// alone (`HeldFile`, `./file-scope.ts`): by heading since EA15b
+// (docs/plans/ea15-the-budgets.md, part 1), the headings the writes reached
+// from the index and every other one from the text the last save wrote. It
+// keeps no model of the workspace between saves: at 100,000 blocks the model
+// and every placement's lines held 338 MB, and a save walked every heading.
 //
 // The triggers and their tables are temporary: they live in the connection
 // that writes the index, need no migration, and go when it closes. A
@@ -18,7 +20,7 @@
 // save and tells no window (E5, docs/efficiency-audit.md).
 
 import type { Database, Statement } from 'better-sqlite3'
-import { HOME_FILE, LIBRARY_BLOCK_ID, ROOT_BLOCK_ID, libraryFile, monthFile, yearFile } from '@aleph/org'
+import { HOME_FILE, LIBRARY_BLOCK_ID, ROOT_BLOCK_ID, libraryFile, monthFile, yearFile, type HeadingCut } from '@aleph/org'
 import { readMonthHeading, readYearHeading } from '@aleph/shared'
 import { FilesCarry, HeldFile, IndexFiles, renderHeld, type WalkChanges } from './file-scope.js'
 import { readIndexZone, readOrgFileRecords } from '../org-file-state.js'
@@ -91,11 +93,9 @@ function whenChanged(db: Database, table: string): string {
   return `WHEN ${columns.map(c => `old."${c}" IS NOT new."${c}"`).join(' OR ')}`
 }
 
-/** The files the writer keeps between saves, at most: the last ones written (EA12b). */
+/** The files the writer keeps between saves, at most: the last ones written (EA12b), whatever their length. */
 const HELD_FILES = 4
-/** And their texts' length, past which the oldest go; the last file written stays, whatever its length. */
-const HELD_TEXT = 16 * 1024 * 1024
-/** The ids a kept file's unrendered writes may name before a fresh read costs less. */
+/** The ids a kept file's unrendered writes may name before a fresh start costs less. */
 const HELD_OWED = 50_000
 
 /** Above this share of the index changed, a full render costs less than reading what each block reaches. */
@@ -154,6 +154,11 @@ export interface RenderedOrg {
   lists: number
   /** Files rendered. */
   rendered: number
+  /**
+   * The rows the renders read from the index: the headings they opened, and
+   * the values those write (EA15b). Null after a full render, which reads every row.
+   */
+  rows: number | null
   /** What the writes since the last render touched. */
   touched: Touched
 }
@@ -171,11 +176,16 @@ export class OrgWriter {
 
   /**
    * `whole` renders the folder whole at the first save: after a rebuild,
-   * whose load may have written what the files lack.
+   * whose load may have written what the files lack. `base` gives the text
+   * the last save wrote to a file the writer doesn't hold, when the caller
+   * has it (`LastWritten.rendered`): its render takes every heading the
+   * writes since didn't reach from there (EA15b). `held` caps the files kept.
    */
   constructor(
     private readonly db: Database,
     whole: string | null = null,
+    private readonly base: (path: string) => string | null = () => null,
+    private readonly heldFiles = HELD_FILES,
   ) {
     this.coldReason = whole
   }
@@ -286,7 +296,7 @@ export class OrgWriter {
       // it read from the index may have changed all the same.
       for (const file of this.held.values()) file.heard(reached.changes)
       const paths = forced === null ? reached.paths : new Set([...reached.paths, ...forced.paths])
-      const rendering = [...paths].map(path => this.held.get(path) ?? new HeldFile(db, path))
+      const rendering = [...paths].map(path => this.held.get(path) ?? this.start(path, reached.changes))
       let files = renderHeld(rendering)
       // A month's file that went or came may take its year's with it.
       if (files !== null) {
@@ -296,7 +306,7 @@ export class OrgWriter {
           const month = MONTH_FILE.exec(path)
           if (month !== null && (text === null) === records.has(path)) years.add(yearFile(Number(month[1])))
         }
-        const more = [...years].filter(path => !files!.has(path)).map(path => this.held.get(path) ?? new HeldFile(db, path))
+        const more = [...years].filter(path => !files!.has(path)).map(path => this.held.get(path) ?? this.start(path, reached.changes))
         const yearsRendered = more.length === 0 ? new Map() : renderHeld(more)
         if (yearsRendered === null) files = null
         else {
@@ -306,15 +316,18 @@ export class OrgWriter {
       }
       if (files !== null) {
         this.keep(rendering)
+        const cuts = new Map<string, HeadingCut>()
+        for (const file of rendering) if (file.headings !== null) cuts.set(file.path, file.headings)
         return {
           files,
           whole: false,
-          carries: new FilesCarry(db, files),
+          carries: new FilesCarry(db, files, cuts),
           asked: reached.asked,
           moved: reached.moved,
           full: null,
           ...counts,
           rendered: files.size,
+          rows: rendering.reduce((n, file) => n + file.read.rows, 0),
           touched,
         }
       }
@@ -334,25 +347,36 @@ export class OrgWriter {
       full,
       ...counts,
       rendered: rendered.files.size,
+      rows: null,
       // Whatever reads this writer's renders reads everything again too.
       touched: { ...touched, globals: true },
     }
   }
 
-  /** Keep the files just rendered, the last written last, within the bounds. */
+  /**
+   * A file the writer doesn't hold, from the text its last save wrote when
+   * there is one, hearing what this save's writes named: that text is from
+   * before them.
+   */
+  private start(path: string, changes: WalkChanges): HeldFile {
+    const file = new HeldFile(this.db, path, this.base(path))
+    file.heard(changes)
+    return file
+  }
+
+  /**
+   * Keep the files just rendered, the last written last, within the bounds.
+   * A file let go starts again from the text its save wrote: what the writes
+   * since named, which it hadn't rendered, its text didn't need.
+   */
   private keep(rendered: readonly HeldFile[]): void {
     for (const file of rendered) {
       this.held.delete(file.path)
       this.held.set(file.path, file)
     }
-    let text = 0
-    for (const file of this.held.values()) text += file.text?.length ?? 0
     for (const [path, file] of this.held) {
       const last = this.held.size === 1
-      if (!last && (this.held.size > HELD_FILES || text > HELD_TEXT || file.owed > HELD_OWED || file.text === null)) {
-        this.held.delete(path)
-        text -= file.text?.length ?? 0
-      }
+      if (!last && (this.held.size > this.heldFiles || file.owed > HELD_OWED || file.text === null)) this.held.delete(path)
     }
   }
 

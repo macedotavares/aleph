@@ -212,6 +212,55 @@ since the idle check moves too.
 - The 16 MB cap goes: the file written last stays, whatever its size. A
   kept file costs its text and its cut.
 
+**Parts 1a and 1b, built 2026-11-14.** `HeadingCut` (`@aleph/org`'s
+`cut.ts`) keys each subtree by its block and its parent, as the walk keys
+a placement, and `serializeFiles` writes a subtree it holds whole before
+reading any fact of its block. `HeldFile` keeps its file's text, cut, and
+no model: a save drops what the writes named and the headings above each
+(a block the text doesn't hold opens its parents' headings), walks only
+the headings that stand open, and reads their rows. The model's own-lines
+cache, `refreshFiles` and `patch` went with it.
+
+| At 100k, beside the 21.6 MB file | Before | After |
+|---|---|---|
+| A Tab, the file not held (cut from its copy) | 1,464 ms | 77 ms |
+| A Tab, the file held | 62 to 77 ms | 21 ms |
+| Rows read | the file's 55,131 | 18 |
+
+At 500k, by its parts (a 106 MB file): a cold save about 200 ms, a held one
+60 to 80 ms, before the git blob id of the whole text, about 200 ms there,
+which part 1c moves off the main process. The probe at 500k confirms these
+when it next runs.
+
+Calls made while building, for you to overturn:
+
+- **A copy is a base only when the save wrote it.** `written/` also holds
+  a file as found outside Aleph (a live reload), a file another computer
+  wrote, and copies restored from the folder; none of those is a render of
+  this index. `LastWritten` marks the copies a save writes
+  (`.rendered.json` beside them), and every other write of a copy unmarks
+  it first; a save unmarks its files before it writes them, so a stop
+  between the two leaves no mark. A file without a marked copy renders
+  whole, once, as today: after a reload of it, on a computer that doesn't
+  write the files, and after an open that wrote the folder (a rebuild).
+- **tags.org and properties.org never start from a copy.** A tag's
+  `:EXTENDS:`, a Fields container's Required line and a definition's
+  drawer read other blocks' names through the small tables, which the
+  writes since that copy may have changed under no trigger of theirs.
+  They render whole the first time in a session; then their globals are
+  compared at each save, as `refreshFiles` compared them.
+- **A Library month's pages come from its copy**, its level-1 headings,
+  until a save changes the Library's list: the index's query read 55,000
+  rows at 100k.
+- **Each new text is cut from what its render wrote** (`CutTrace`) and the
+  cut before it, with no scan: 5 ms at 106 MB, where a scan takes 90. A
+  scan cuts only a copy the writer starts from.
+
+Found on the way, fixed apart (2ab344c9): the file walk took a pinned
+row's heading where its first place was, while the files have it where
+another place is reached since EA13d. The walk that keeps one file found
+it.
+
 ## EA15c, the budgets
 
 `pnpm test:budgets` runs the catalogue on the 25k workspace and on the 6k one,

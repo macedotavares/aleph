@@ -218,12 +218,23 @@ export function finishOrgWrite(dir: string, staging: string): boolean {
  * What Aleph last wrote to each of the folder's files, kept in app data
  * beside the index, by the file's path: written with every write, and read
  * when a file changed outside Aleph.
+ *
+ * A copy a save wrote is marked as the writer's render (EA15b,
+ * docs/plans/ea15-the-budgets.md, part 1): the text a save by heading starts
+ * from when the writer doesn't hold the file (`rendered`). Every other copy
+ * (a file as found outside Aleph, one another computer wrote, one copied in
+ * from the folder) is unmarked before it is written, and a save unmarks its
+ * files before it writes them, so a stop between the two leaves no mark on a
+ * copy the folder has moved past. The marks are a list beside the copies.
  */
 export class LastWritten {
+  private marks: Set<string> | null = null
+
   constructor(private readonly root: string) {}
 
-  /** Keep what a write put in the folder: a text for each file written, null for each removed. */
+  /** Keep what a write put in the folder: a text for each file written, null for each removed. Unmarked. */
   write(changes: FolderChanges): void {
+    this.unmark(changes.keys())
     for (const [path, text] of changes) {
       const at = join(this.root, path)
       if (text === null) {
@@ -233,6 +244,32 @@ export class LastWritten {
       mkdirSync(dirname(at), { recursive: true })
       writeFileSync(at, text, 'utf8')
     }
+  }
+
+  /** Keep what a save wrote, each text marked as the writer's render, after the folder holds it. */
+  writeRendered(changes: FolderChanges): void {
+    this.write(changes)
+    const marks = this.readMarks()
+    let changed = false
+    for (const [path, text] of changes) {
+      if (text === null || marks.has(path)) continue
+      marks.add(path)
+      changed = true
+    }
+    if (changed) this.saveMarks(marks)
+  }
+
+  /** The copies of `paths` are no render: before a write moves the folder past them. */
+  unmark(paths: Iterable<string>): void {
+    const marks = this.readMarks()
+    let changed = false
+    for (const path of paths) changed = marks.delete(path) || changed
+    if (changed) this.saveMarks(marks)
+  }
+
+  /** What the writer last rendered and wrote to `path`, when its copy is that; null otherwise. */
+  rendered(path: string): string | null {
+    return this.readMarks().has(path) ? this.read(path) : null
   }
 
   /** What Aleph last wrote to `path`; null when it holds none. */
@@ -259,19 +296,43 @@ export class LastWritten {
     return existsSync(join(this.root, path))
   }
 
-  /** A copy of the folder's file at `path`, as it stands: one Aleph wrote, unchanged since. */
+  /** A copy of the folder's file at `path`, as it stands: one Aleph wrote, unchanged since. Unmarked. */
   copyFrom(dir: string, path: string): void {
+    this.unmark([path])
     const at = join(this.root, path)
     mkdirSync(dirname(at), { recursive: true })
     copyFileSync(join(dir, path), at)
   }
 
-  /** Keep `files` alone: every other copy goes. */
+  /** Keep `files` alone: every other copy goes, and every mark. */
   replaceAll(files: FolderTexts): void {
     rmSync(this.root, { recursive: true, force: true })
+    this.marks = new Set()
     this.write(files)
   }
+
+  private readMarks(): Set<string> {
+    if (this.marks !== null) return this.marks
+    try {
+      const list = JSON.parse(readFileSync(join(this.root, MARKS), 'utf8')) as unknown
+      this.marks = new Set(Array.isArray(list) ? list.filter((p): p is string => typeof p === 'string') : [])
+    } catch {
+      this.marks = new Set()
+    }
+    return this.marks
+  }
+
+  /** The list written whole through a rename: a stop leaves the old one or the new. */
+  private saveMarks(marks: Set<string>): void {
+    mkdirSync(this.root, { recursive: true })
+    const at = join(this.root, MARKS)
+    writeFileSync(`${at}.tmp`, JSON.stringify([...marks].sort()), 'utf8')
+    renameSync(`${at}.tmp`, at)
+  }
 }
+
+/** The list of copies marked as the writer's render, beside them: no path the layout names starts with a dot. */
+const MARKS = '.rendered.json'
 
 /** Where the index keeps what Aleph last wrote to each file (`LastWritten`). */
 export function lastWrittenDir(indexDir: string): string {

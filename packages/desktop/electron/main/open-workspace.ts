@@ -507,7 +507,10 @@ export function holdWorkspaceFiles(
   const unwritten = { all: unwrittenBeside(db, leftOut(db, written), trash) }
   recordOrgFiles(db, records, [], unwritten, loadVersion, now)
   recordAhead(db, ahead, unwritten)
-  if (texts.size > 0) new LastWritten(lastWrittenDir(indexDir)).replaceAll(texts)
+  const copies = new LastWritten(lastWrittenDir(indexDir))
+  if (texts.size > 0) copies.replaceAll(texts)
+  // What the index renders otherwise, held back, starts from no copy (EA15b).
+  else copies.unmark(ahead)
 }
 
 /** What a load can't rebuild: the graph's node positions and image rows'

@@ -13,20 +13,34 @@
 // comma escape. A heading the cut can't key (no `:ID:`, no link) keys nothing,
 // and neither do the headings under it; two headings with one key are
 // neither taken.
+//
+// A text is cut by a scan once, when the writer starts a file from the copy
+// its last save wrote. Each save's text after that is cut from what its
+// render wrote (`CutTrace`) and the cut before it: the headings it rendered,
+// and the subtrees it took whole, their headings moved. No line of the text
+// is read again, and the map from blocks to headings keeps its ids, whose
+// hashes V8 keeps: at 106 MB, 5 ms where a scan takes 90.
 
-import type { SubtreeCache } from './serialize-types.js'
+import type { SubtreeCache, WriteTrace } from './serialize-types.js'
 
 const STAR = 42
 const SPACE = 32
 const NEWLINE = 10
 const WHITE = /\s/u
 
-const PLANNING = /^(?:CLOSED|SCHEDULED|DEADLINE): /u
-/**
- * A placement line's link, its id: the writer gives a heading with no
- * drawer nothing but the link (`renderLinkLine`), whose label may hold a `]`.
- */
-const LINK_LINE = /^ \[\[(?:id|ref):([^\]]+)\]/u
+const C = 67
+const S = 83
+const D = 68
+const COLON = 58
+const SPACE_BRACKET = ' [['
+
+/** A text's headings, in its order: where each starts, its level, its block, and whether it writes the block in full. */
+interface Headings {
+  starts: number[]
+  levels: number[]
+  ids: Array<string | null>
+  full: boolean[]
+}
 
 /** The stars of every heading moved down `delta` levels, made once per depth. */
 const DEEPER = /^(?=\*+(?: |[^\S\n]*$))/gmu
@@ -57,61 +71,198 @@ function starsAt(text: string, at: number): number {
   return n
 }
 
-/** The line starting at `at`, without its newline. */
-function lineAt(text: string, at: number): { line: string; next: number } {
+/** Where the line holding `at` ends: its newline, or the text's end. */
+function endOfLine(text: string, at: number): number {
   const end = text.indexOf('\n', at)
-  return end === -1 ? { line: text.slice(at), next: text.length } : { line: text.slice(at, end), next: end + 1 }
+  return end === -1 ? text.length : end
+}
+
+/**
+ * Every heading of `text`, read in place, character by character: a scan
+ * makes no string but the ids. A heading's block is its drawer's `:ID:`
+ * (after a planning line, when it has one), or a placement line's link,
+ * whose label may hold a `]`.
+ */
+function scan(text: string): Headings {
+  const out: Headings = { starts: [], levels: [], ids: [], full: [] }
+  let at = starsAt(text, 0) > 0 ? 0 : nextHeading(text, 0)
+  while (at !== -1) {
+    const n = starsAt(text, at)
+    const eol = endOfLine(text, at)
+    let line = Math.min(eol + 1, text.length)
+    const c = text.charCodeAt(line)
+    if (
+      (c === C && text.startsWith('CLOSED: ', line)) ||
+      (c === S && text.startsWith('SCHEDULED: ', line)) ||
+      (c === D && text.startsWith('DEADLINE: ', line))
+    ) {
+      line = Math.min(endOfLine(text, line) + 1, text.length)
+    }
+    let id: string | null = null
+    let full = false
+    if (text.charCodeAt(line) === COLON && text.startsWith(':PROPERTIES:\n', line)) {
+      full = true
+      const drawer = line + 13
+      if (text.startsWith(':ID: ', drawer)) id = text.slice(drawer + 5, endOfLine(text, drawer))
+    } else if (text.startsWith(SPACE_BRACKET, at + n)) {
+      // A placement line: the heading's text is its link, ` [[id:` or ` [[ref:`.
+      const scheme = at + n + 3
+      const from = text.startsWith('id:', scheme) ? scheme + 3 : text.startsWith('ref:', scheme) ? scheme + 4 : -1
+      const close = from === -1 ? -1 : text.indexOf(']', from)
+      if (close !== -1 && close < eol) id = text.slice(from, close)
+    }
+    out.starts.push(at)
+    out.levels.push(n)
+    out.ids.push(id)
+    out.full.push(full)
+    at = nextHeading(text, Math.min(eol + 1, text.length))
+  }
+  return out
+}
+
+/** The next line from `from` on that is a heading; -1 with none. */
+function nextHeading(text: string, from: number): number {
+  let at = from === 0 ? -1 : from - 1
+  for (;;) {
+    at = text.indexOf('\n*', at)
+    if (at === -1) return -1
+    at++
+    if (starsAt(text, at) > 0) return at
+  }
+}
+
+/**
+ * What a render wrote into one file, heading by heading (`WriteTrace`): the
+ * next cut is made from it and the cut the render took subtrees from.
+ */
+export class CutTrace implements WriteTrace {
+  /** Each heading rendered or subtree taken, by the part it starts: -1 - index for a subtree taken. */
+  private readonly at: number[] = []
+  private readonly ids: string[] = []
+  /** A subtree's parent, or a heading's: '' marks a heading rendered in full, null a placement line. */
+  private readonly under: Array<string | null> = []
+  private readonly levels: number[] = []
+  private written: readonly string[] | null = null
+
+  heading(index: number, blockId: string, level: number, full: boolean): void {
+    this.at.push(index)
+    this.ids.push(blockId)
+    this.under.push(full ? '' : null)
+    this.levels.push(level)
+  }
+
+  held(index: number, blockId: string, parentId: string, level: number): void {
+    this.at.push(-1 - index)
+    this.ids.push(blockId)
+    this.under.push(parentId)
+    this.levels.push(level)
+  }
+
+  parts(parts: readonly string[]): void {
+    this.written = parts
+  }
+
+  /**
+   * The headings of `text`, the file the render wrote, from what it wrote
+   * and `last`, the cut it took subtrees from; null when they don't add up
+   * to it, for a scan to cut it.
+   */
+  headings(text: string, last: HeadingCut | null): Headings | null {
+    const parts = this.written
+    if (parts === null) return null
+    const offsets = new Array<number>(parts.length)
+    let length = 0
+    for (let i = 0; i < parts.length; i++) {
+      offsets[i] = length
+      length += parts[i]!.length
+    }
+    if (length !== text.length) return null
+    const out: Headings = { starts: [], levels: [], ids: [], full: [] }
+    for (let e = 0; e < this.at.length; e++) {
+      const index = this.at[e]!
+      if (index >= 0) {
+        out.starts.push(offsets[index]!)
+        out.levels.push(this.levels[e]!)
+        out.ids.push(this.ids[e]!)
+        out.full.push(this.under[e] === '')
+      } else if (last === null || !last.copyInto(out, this.ids[e]!, this.under[e]!, offsets[-1 - index]!, this.levels[e]!)) {
+        return null
+      }
+    }
+    // Each heading where it says: its stars, and a space after them.
+    for (let i = 0; i < out.starts.length; i++) {
+      const at = out.starts[i]!
+      if (text.charCodeAt(at + out.levels[i]! - 1) !== STAR || text.charCodeAt(at + out.levels[i]!) !== SPACE || (at > 0 && text.charCodeAt(at - 1) !== NEWLINE)) return null
+    }
+    return out
+  }
 }
 
 export class HeadingCut implements SubtreeCache {
   /** Each heading's first character, in the text's order. */
-  private readonly starts: number[] = []
+  private readonly starts: number[]
   /** Where each heading's subtree ends: the next heading at its level or above, or the text's end. */
-  private readonly ends: number[] = []
-  private readonly levels: number[] = []
+  private readonly ends: number[]
+  private readonly levels: number[]
   /** The heading each sits under, by its place in these lists; -1 at the file's top. */
-  private readonly ups: number[] = []
+  private readonly ups: number[]
   /** Each heading's block; null for one the cut can't key. */
-  private readonly ids: Array<string | null> = []
+  private readonly ids: Array<string | null>
   /** Whether each heading writes its block in full: a drawer, where a placement line has none. */
-  private readonly full: boolean[] = []
+  private readonly full: boolean[]
   /** The headings of each block. */
   private readonly byBlock = new Map<string, number | number[]>()
   /** The headings whose subtrees a write changed. */
   private readonly dropped: Uint8Array
+  /** The id in the drawer at the file's top, before its first heading: the node's; null with none. */
+  private readonly top: string | null
+  /** The block the file's level-1 headings sit under. */
+  private readonly node: string | null
+
+  /**
+   * The text a render wrote, cut from what it wrote (`trace`) and `last`,
+   * the cut it took subtrees from; scanned when they don't add up to it.
+   */
+  static after(text: string, node: string | null, last: HeadingCut | null, trace: CutTrace): HeadingCut {
+    return new HeadingCut(text, node, trace.headings(text, last) ?? undefined)
+  }
 
   /**
    * `text` as the writer wrote it, its level-1 headings under `node`: the
-   * file's node, or the Library for a Library month.
+   * Library for a Library month, which has no top; for any other file, the
+   * node whose drawer its top holds, unless named. `headings`, when given,
+   * are the text's, and it isn't scanned.
    */
   constructor(
     readonly text: string,
-    private readonly node: string,
+    node: string | null = null,
+    headings: Headings = scan(text),
   ) {
+    const { starts, levels, ids, full } = headings
+    this.starts = starts
+    this.levels = levels
+    this.ids = ids
+    this.full = full
+    const count = starts.length
+    this.ends = new Array<number>(count)
+    this.ups = new Array<number>(count)
     const open: number[] = []
-    let at = starsAt(text, 0) > 0 ? 0 : this.nextHeading(0)
-    while (at !== -1) {
-      const n = starsAt(text, at)
-      while (open.length > 0 && this.levels[open[open.length - 1]!]! >= n) this.ends[open.pop()!] = at
-      const index = this.starts.length
-      const { line, next } = lineAt(text, at)
-      const { id, full } = this.keyOf(line.slice(n), next)
-      this.starts.push(at)
-      this.ends.push(text.length)
-      this.levels.push(n)
-      this.ups.push(open.length === 0 ? -1 : open[open.length - 1]!)
-      this.ids.push(id)
-      this.full.push(full)
-      if (id !== null) {
-        const known = this.byBlock.get(id)
-        if (known === undefined) this.byBlock.set(id, index)
-        else if (typeof known === 'number') this.byBlock.set(id, [known, index])
-        else known.push(index)
-      }
-      open.push(index)
-      at = this.nextHeading(next)
+    for (let i = 0; i < count; i++) {
+      while (open.length > 0 && levels[open[open.length - 1]!]! >= levels[i]!) this.ends[open.pop()!] = starts[i]!
+      this.ups[i] = open.length === 0 ? -1 : open[open.length - 1]!
+      open.push(i)
+      const id = ids[i]
+      if (id === null || id === undefined) continue
+      const known = this.byBlock.get(id)
+      if (known === undefined) this.byBlock.set(id, i)
+      else if (typeof known === 'number') this.byBlock.set(id, [known, i])
+      else known.push(i)
     }
-    this.dropped = new Uint8Array(this.starts.length)
+    for (const i of open) this.ends[i] = text.length
+    const top = /^:ID: (\S+)$/mu.exec(text.slice(0, count === 0 ? text.length : starts[0]))
+    this.top = top === null ? null : top[1]!
+    this.node = node ?? this.top
+    this.dropped = new Uint8Array(count)
   }
 
   /** How many headings the text holds. */
@@ -119,8 +270,29 @@ export class HeadingCut implements SubtreeCache {
     return this.starts.length
   }
 
-  /** Whether the text writes `id` in full: a heading with its drawer, where a placement line writes its link. */
+  /** The blocks of its level-1 headings, in order; null when one has none. */
+  topLevel(): string[] | null {
+    const out: string[] = []
+    for (let i = 0; i < this.ids.length; i++) {
+      if (this.ups[i] !== -1) continue
+      const id = this.ids[i]
+      if (id === null || id === undefined) return null
+      out.push(id)
+    }
+    return out
+  }
+
+  /** Whether a heading of the text is `id`'s, in full or as a placement line. */
+  has(id: string): boolean {
+    return this.byBlock.has(id)
+  }
+
+  /**
+   * Whether the text writes `id` in full: a heading with its drawer, where a
+   * placement line writes its link, or the node whose drawer the file's top holds.
+   */
   carries(id: string): boolean {
+    if (id === this.top) return true
     const at = this.byBlock.get(id)
     if (at === undefined) return false
     return typeof at === 'number' ? this.full[at]! : at.some(i => this.full[i])
@@ -155,6 +327,26 @@ export class HeadingCut implements SubtreeCache {
     return restar(this.text.slice(this.starts[i], this.ends[i]), level - this.levels[i]!)
   }
 
+  /**
+   * The headings of the subtree of `blockId` under `parentId` added to
+   * `into`, as a render wrote it whole at `start` with its first heading at
+   * `level`: each moved as `restar` moves it. False when it doesn't stand.
+   */
+  copyInto(into: Headings, blockId: string, parentId: string, start: number, level: number): boolean {
+    const i = this.find(blockId, parentId)
+    if (i === -1) return false
+    const delta = level - this.levels[i]!
+    const first = this.starts[i]!
+    const end = this.ends[i]!
+    for (let k = i; k < this.starts.length && (k === i || this.starts[k]! < end); k++) {
+      into.starts.push(start + (this.starts[k]! - first) + delta * (k - i))
+      into.levels.push(this.levels[k]! + delta)
+      into.ids.push(this.ids[k]!)
+      into.full.push(this.full[k]!)
+    }
+    return true
+  }
+
   /** The one standing heading of `blockId` under `parentId`; -1 with none, or with two. */
   private find(blockId: string, parentId: string): number {
     const at = this.byBlock.get(blockId)
@@ -172,32 +364,5 @@ export class HeadingCut implements SubtreeCache {
   private parentOf(i: number): string | null {
     const up = this.ups[i]!
     return up === -1 ? this.node : this.ids[up]!
-  }
-
-  /**
-   * A heading's block, from its drawer's `:ID:` (after a planning line, when
-   * it has one), or a placement line's link; null for neither. `text` is the
-   * heading line after its stars, `next` where the line after it starts.
-   */
-  private keyOf(text: string, next: number): { id: string | null; full: boolean } {
-    let { line, next: after } = lineAt(this.text, next)
-    if (PLANNING.test(line)) ({ line, next: after } = lineAt(this.text, after))
-    if (line === ':PROPERTIES:') {
-      const id = lineAt(this.text, after).line
-      return id.startsWith(':ID: ') ? { id: id.slice(5), full: true } : { id: null, full: true }
-    }
-    const link = LINK_LINE.exec(text)
-    return { id: link === null ? null : link[1]!, full: false }
-  }
-
-  /** The next line from `from` on that is a heading; -1 with none. */
-  private nextHeading(from: number): number {
-    let at = from === 0 ? -1 : from - 1
-    for (;;) {
-      at = this.text.indexOf('\n*', at)
-      if (at === -1) return -1
-      at++
-      if (starsAt(this.text, at) > 0) return at
-    }
   }
 }

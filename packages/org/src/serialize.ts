@@ -14,9 +14,10 @@
 //
 // Two jobs, kept apart (P2, docs/plans/p2-saves-write-what-changed.md): the
 // renderers below write one placement's own lines, everything after its
-// stars, and `writeBlock` walks the tree, prefixing the stars. A writer that
-// keeps an `OwnLinesCache` across saves runs the same walk and renders only
-// the placements it dropped, so the two can't disagree on a byte.
+// stars, and `writeBlock` walks the tree, prefixing the stars. A save by
+// heading (EA15b) runs the same walk and takes every subtree its writes
+// didn't reach from the text the last save wrote (`SubtreeCache`), so the
+// two can't disagree on a byte.
 
 import { formatInverseFor, formatPartOfFor } from './tag-field-settings.js'
 import { CODE_KIND, QUOTE_KIND, codeTitle, dateOfId, formatOrgLink, readMonthHeading, readYearHeading, timeOfId, yearOfId, zonedInstant } from '@aleph/shared'
@@ -38,7 +39,7 @@ import {
   TAGS_BLOCK_ID,
   VALUE_HEADING_KIND,
 } from './types.js'
-import { placementKey, type OwnLinesCache, type PropertyDef, type SerializeData, type SubtreeCache, type TrashNode } from './serialize-types.js'
+import { placementKey, type PropertyDef, type SerializeData, type SubtreeCache, type TrashNode, type WriteTrace } from './serialize-types.js'
 
 const ANCHORS = new Set(ANCHOR_IDS)
 
@@ -78,12 +79,6 @@ function keepsQuietFile(nodeId: string, data: SerializeData, subtrees: SubtreeCa
   if (yearOfId(nodeId) === null) return false
   if (!data.linkedIds.has(nodeId) && !data.clonedCanonical.has(nodeId)) return false
   return (data.children.get(nodeId) ?? []).every(c => subtrees?.holds(c, nodeId) !== true && isEmptyCalendarSubtree(c, 2, data, subtrees))
-}
-
-/** Keep a placement's freshly rendered own lines in the cache. */
-function remember(cache: OwnLinesCache | undefined, blockId: string, parentId: string, text: string): string {
-  cache?.set(blockId, parentId, text)
-  return text
 }
 
 /** Stars by depth, made once: the walk asks for them at every heading. */
@@ -362,16 +357,31 @@ interface FolderSink {
 }
 
 /**
- * What a walk reads and fills: its input, the blocks it writes, the own
- * lines a writer keeps (`OwnLinesCache`), the subtrees a save by heading
- * takes whole (`SubtreeCache`), and the files it cuts the tree into.
+ * What a walk reads and fills: its input, the blocks it writes, the
+ * subtrees a save by heading takes whole (`SubtreeCache`), the files it
+ * cuts the tree into, and the trace of what it writes into one of them.
  */
 interface Walk {
   data: SerializeData
   written: Set<string>
-  cache: OwnLinesCache | undefined
   subtrees: SubtreeCache | undefined
   folder: FolderSink | null
+  trace: WriteTrace | undefined
+  /** The parts of the file the trace follows. */
+  traced: string[] | null
+}
+
+/** A heading's stars and own lines into `out`, told to the trace when it follows `out`. */
+function pushHeading(out: string[], w: Walk, blockId: string, level: number, full: boolean, own: string): void {
+  if (out === w.traced) w.trace!.heading(out.length, blockId, level, full)
+  out.push(starsFor(level))
+  out.push(own)
+}
+
+/** A subtree taken whole into `out`, told to the trace when it follows `out`. */
+function pushHeld(out: string[], w: Walk, blockId: string, parentId: string, level: number, text: string): void {
+  if (out === w.traced) w.trace!.held(out.length, blockId, parentId, level)
+  out.push(text)
 }
 
 function writeBlock(blockId: string, level: number, out: string[], parentId: string, calendarDepth: number | null, w: Walk): void {
@@ -380,36 +390,33 @@ function writeBlock(blockId: string, level: number, out: string[], parentId: str
   // line, so nothing of its blocks is read.
   const held = w.subtrees?.get(blockId, parentId, level)
   if (held !== undefined) {
-    out.push(held)
+    pushHeld(out, w, blockId, parentId, level, held)
     return
   }
-  const { data, cache } = w
+  const data = w.data
   if (calendarDepth !== null && calendarDepth >= 1 && calendarDepth <= 3) {
     if (isEmptyCalendarSubtree(blockId, calendarDepth, data, w.subtrees)) return
   }
 
   const isAnchor = ANCHORS.has(blockId)
-  const stars = starsFor(level)
 
   // A non-canonical placement of a multi-placed block emits ONE link line and
   // stops.
   const canonical = data.clonedCanonical.get(blockId)
   if (canonical !== undefined && canonical !== parentId && !isAnchor) {
-    out.push(stars)
-    out.push(cache?.get(blockId, parentId) ?? remember(cache, blockId, parentId, renderLinkLine(blockId, parentId, data)))
+    pushHeading(out, w, blockId, level, false, renderLinkLine(blockId, parentId, data))
     w.written.add(blockId)
     return
   }
 
-  out.push(stars)
-  out.push(cache?.get(blockId, parentId) ?? remember(cache, blockId, parentId, renderBlock(blockId, data)))
+  pushHeading(out, w, blockId, level, true, renderBlock(blockId, data))
   w.written.add(blockId)
   writeChildren(blockId, level, out, calendarDepth, w)
 }
 
 /** What goes under a block's heading: its values' headings, then its children, a level down. */
 function writeChildren(blockId: string, level: number, out: string[], calendarDepth: number | null, w: Walk): void {
-  const { data, cache, written, subtrees } = w
+  const { data, written, subtrees } = w
   const kids = data.children.get(blockId)
 
   // The values it holds that keep children (FD5): each a heading of its
@@ -417,14 +424,10 @@ function writeChildren(blockId: string, level: number, out: string[], calendarDe
   for (const valueId of data.valueHeadings.get(blockId) ?? []) {
     const held = subtrees?.get(valueId, blockId, level + 1)
     if (held !== undefined) {
-      out.push(held)
+      pushHeld(out, w, valueId, blockId, level + 1, held)
       continue
     }
-    out.push(starsFor(level + 1))
-    out.push(
-      cache?.get(valueId, blockId) ??
-        remember(cache, valueId, blockId, renderBlock(valueId, data, true, VALUE_HEADING_KIND)),
-    )
+    pushHeading(out, w, valueId, level + 1, true, renderBlock(valueId, data, true, VALUE_HEADING_KIND))
     written.add(valueId)
     for (const child of data.children.get(valueId) ?? []) {
       writeBlock(child, level + 2, out, valueId, null, w)
@@ -438,7 +441,6 @@ function writeChildren(blockId: string, level: number, out: string[], calendarDe
     // placements. Synthesising from the table alone dropped every row that
     // had no definition yet, which is how a property added with + vanished
     // on the next save.
-    const childStars = starsFor(level + 1)
     const defsById = new Map(data.propDefs.map(d => [d.id, d]))
     const defsWritten = new Set<string>()
     const writeDef = (def: PropertyDef): void => {
@@ -446,14 +448,10 @@ function writeChildren(blockId: string, level: number, out: string[], calendarDe
       written.add(def.id)
       const held = subtrees?.get(def.id, PROPERTIES_BLOCK_ID, level + 1)
       if (held !== undefined) {
-        out.push(held)
+        pushHeld(out, w, def.id, PROPERTIES_BLOCK_ID, level + 1, held)
         return
       }
-      out.push(childStars)
-      out.push(
-        cache?.get(def.id, PROPERTIES_BLOCK_ID) ??
-          remember(cache, def.id, PROPERTIES_BLOCK_ID, renderDefinition(def, data)),
-      )
+      pushHeading(out, w, def.id, level + 1, true, renderDefinition(def, data))
       // The subtree below a definition is ordinary user content — its
       // `Options` container, and anything else the user nested there. Only
       // the heading and the drawer are synthesised.
@@ -471,7 +469,7 @@ function writeChildren(blockId: string, level: number, out: string[], calendarDe
       // row's isn't read.
       const held = subtrees?.get(childId, PROPERTIES_BLOCK_ID, level + 1)
       if (held !== undefined) {
-        out.push(held)
+        pushHeld(out, w, childId, PROPERTIES_BLOCK_ID, level + 1, held)
         continue
       }
       // A row with no definition behind it is written as an ordinary
@@ -494,18 +492,16 @@ function writeChildren(blockId: string, level: number, out: string[], calendarDe
   }
 
   if (blockId === TAGS_BLOCK_ID) {
-    const childStars = starsFor(level + 1)
     for (const tagBlockId of data.children.get(TAGS_BLOCK_ID) ?? []) {
       const held = subtrees?.get(tagBlockId, TAGS_BLOCK_ID, level + 1)
       if (held !== undefined) {
-        out.push(held)
+        pushHeld(out, w, tagBlockId, TAGS_BLOCK_ID, level + 1, held)
         continue
       }
       // An unnamed tag block drops itself AND its entire subtree.
       if ((data.blocks.get(tagBlockId)?.[0] ?? '') === '') continue
       written.add(tagBlockId)
-      out.push(childStars)
-      out.push(cache?.get(tagBlockId, TAGS_BLOCK_ID) ?? remember(cache, tagBlockId, TAGS_BLOCK_ID, renderTag(tagBlockId, data)))
+      pushHeading(out, w, tagBlockId, level + 1, true, renderTag(tagBlockId, data))
       // A tag's children are its `Fields` and `Template` containers, which
       // are ordinary blocks and recurse like any other. The `:SCHEMA:` drawer
       // this replaced held a bare uuid list: invisible to a human reading the
@@ -551,10 +547,9 @@ function folderFile(folder: FolderSink, path: string): string[] {
  * A node that starts a file of its own: its own lines at the file's top
  * (`ownLinesAsTop`), its children at level 1. `folder` is the walk's.
  */
-function writeNodeFile(nodeId: string, parentId: string, path: string, calendarDepth: number | null, w: Walk, folder: FolderSink): void {
+function writeNodeFile(nodeId: string, path: string, calendarDepth: number | null, w: Walk, folder: FolderSink): void {
   const parts = folderFile(folder, path)
-  const own = w.cache?.get(nodeId, parentId) ?? remember(w.cache, nodeId, parentId, renderBlock(nodeId, w.data))
-  parts.push(ownLinesAsTop(own))
+  parts.push(ownLinesAsTop(renderBlock(nodeId, w.data)))
   w.written.add(nodeId)
   writeChildren(nodeId, 0, parts, calendarDepth, w)
   // A quiet node's file that says nothing isn't written (EA12c), and the
@@ -588,7 +583,7 @@ function writeCalendarFile(blockId: string, parentId: string, depth: 1 | 2, w: W
   if (path === null || folder.files.has(path)) return false
   if (isEmptyCalendarSubtree(blockId, depth, data, w.subtrees)) return true
   if (year !== null) folder.years.set(blockId, year)
-  writeNodeFile(blockId, parentId, path, depth, w, folder)
+  writeNodeFile(blockId, path, depth, w, folder)
   return true
 }
 
@@ -602,17 +597,11 @@ function writeCalendarFile(blockId: string, parentId: string, depth: 1 | 2, w: W
  * what the next load of this text will not have, which is how an index kept
  * across launches knows what to drop (docs/plans/p1-index-outlives-launch.md).
  *
- * `cache`, when given, supplies the own lines of every placement it holds
- * and keeps the ones rendered now (`OwnLinesCache`).
  */
-export function serialize(
-  data: SerializeData,
-  written: Set<string> = new Set(),
-  cache?: OwnLinesCache,
-): string {
+export function serialize(data: SerializeData, written: Set<string> = new Set()): string {
   const out: string[] = []
   if (data.preamble !== '') out.push(data.preamble)
-  writeBlock(ROOT_BLOCK_ID, 1, out, '', null, { data, written, cache, subtrees: undefined, folder: null })
+  writeBlock(ROOT_BLOCK_ID, 1, out, '', null, { data, written, subtrees: undefined, folder: null, trace: undefined, traced: null })
   return out.join('')
 }
 
@@ -626,19 +615,15 @@ export function serialize(
  * A child of Root that is no anchor, which no file names, is written at the
  * end of Home's file: a load reads it under Home, where it can be seen.
  */
-export function serializeFolder(
-  data: SerializeData,
-  written: Set<string> = new Set(),
-  cache?: OwnLinesCache,
-): Map<string, string> {
+export function serializeFolder(data: SerializeData, written: Set<string> = new Set()): Map<string, string> {
   const folder: FolderSink = { files: new Map(), years: new Map() }
-  const w: Walk = { data, written, cache, subtrees: undefined, folder }
+  const w: Walk = { data, written, subtrees: undefined, folder, trace: undefined, traced: null }
   written.add(ROOT_BLOCK_ID)
   const strays: string[] = []
   for (const child of data.children.get(ROOT_BLOCK_ID) ?? []) {
     const path = ANCHOR_FILE.get(child)
     if (path === undefined || folder.files.has(path)) strays.push(child)
-    else writeNodeFile(child, ROOT_BLOCK_ID, path, null, w, folder)
+    else writeNodeFile(child, path, null, w, folder)
   }
   const home = folderFile(folder, HOME_FILE)
   if (data.preamble !== '') home.unshift(data.preamble)
@@ -662,44 +647,44 @@ export type FileRequest =
  * or null when it writes none: the idle check's (EA12a), from a model that
  * holds the files' blocks and little else. The walk is `serializeFolder`'s;
  * a node that starts another file is left to that file, and what lands in
- * files not asked for is dropped. `cache`, when given, supplies the own
- * lines of every placement it holds and keeps the ones rendered now: the
- * writer's kept files' (EA12b).
+ * files not asked for is dropped.
  *
  * `subtrees`, by path, holds a file's text as its last save wrote it, cut
  * by heading (EA15b): each subtree it holds goes in whole, and the model
  * holds only the blocks of the headings the writes since reached, with the
  * lists they write. The node a file is named for is always rendered.
+ * `traces`, by path, hear what each file's render writes (`WriteTrace`).
  */
 export function serializeFiles(
   data: SerializeData,
   requests: readonly FileRequest[],
-  cache?: OwnLinesCache,
   subtrees?: ReadonlyMap<string, SubtreeCache>,
+  traces?: ReadonlyMap<string, WriteTrace>,
 ): Map<string, string | null> {
   const out = new Map<string, string | null>()
   const written = new Set<string>()
   for (const request of requests) {
     const folder: FolderSink = { files: new Map(), years: new Map() }
-    const w: Walk = { data, written, cache, subtrees: subtrees?.get(request.path), folder }
+    const parts = folderFile(folder, request.path)
+    const trace = traces?.get(request.path)
+    const w: Walk = { data, written, subtrees: subtrees?.get(request.path), folder, trace, traced: trace === undefined ? null : parts }
     if (request.kind === 'library') {
       if (request.pages.length === 0) {
         out.set(request.path, null)
         continue
       }
-      const parts = folderFile(folder, request.path)
       for (const page of request.pages) writeBlock(page, 1, parts, LIBRARY_BLOCK_ID, null, w)
     } else if (request.kind === 'anchor') {
-      writeNodeFile(request.nodeId, ROOT_BLOCK_ID, request.path, null, w, folder)
+      // The preamble first, as `serializeFolder` places it: before Home's own lines.
+      if (request.nodeId === HOME_BLOCK_ID && data.preamble !== '') parts.push(data.preamble)
+      writeNodeFile(request.nodeId, request.path, null, w, folder)
       if (request.nodeId === HOME_BLOCK_ID) {
-        // What Root holds beside its anchors, and the preamble, as `serializeFolder` places them.
-        const home = folderFile(folder, request.path)
-        if (data.preamble !== '') home.unshift(data.preamble)
+        // What Root holds beside its anchors, as `serializeFolder` places them.
         const anchors = new Set<string>()
         for (const child of data.children.get(ROOT_BLOCK_ID) ?? []) {
           const path = ANCHOR_FILE.get(child)
           if (path !== undefined && !anchors.has(path)) anchors.add(path)
-          else writeBlock(child, 1, home, ROOT_BLOCK_ID, null, w)
+          else writeBlock(child, 1, parts, ROOT_BLOCK_ID, null, w)
         }
       }
     } else if (request.kind === 'year') {
@@ -708,15 +693,17 @@ export function serializeFiles(
         continue
       }
       folder.years.set(request.nodeId, request.year)
-      writeNodeFile(request.nodeId, DAYS_BLOCK_ID, request.path, 1, w, folder)
+      writeNodeFile(request.nodeId, request.path, 1, w, folder)
     } else {
       if (isEmptyCalendarSubtree(request.nodeId, 2, data, w.subtrees)) {
         out.set(request.path, null)
         continue
       }
-      writeNodeFile(request.nodeId, request.yearId, request.path, 2, w, folder)
+      writeNodeFile(request.nodeId, request.path, 2, w, folder)
     }
-    out.set(request.path, folder.files.get(request.path)?.join('') ?? null)
+    const file = folder.files.get(request.path)
+    out.set(request.path, file?.join('') ?? null)
+    if (file !== undefined) trace?.parts(file)
   }
   return out
 }

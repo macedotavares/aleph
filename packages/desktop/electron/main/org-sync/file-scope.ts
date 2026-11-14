@@ -30,12 +30,13 @@ import {
   monthFile,
   serializeFiles,
   yearFile,
+  CutTrace,
+  HeadingCut,
   type FileRequest,
-  type OwnLinesCache,
 } from '@aleph/org'
 import { readMonthHeading, readYearHeading, yearOfId, zonedInstant } from '@aleph/shared'
 import { statement } from '../db/statements.js'
-import { SerializeModel, liveDefinitionIds, type FileScope } from './serialize-data.js'
+import { SerializeModel, globalsChanged, liveDefinitionIds, readGlobals, type FileScope, type Globals } from './serialize-data.js'
 import { readIndexZone } from '../org-file-state.js'
 
 const ANCHORS = new Set<string>(ANCHOR_IDS)
@@ -62,6 +63,9 @@ type Visit =
 
 /** No exact scope: the caller renders whole. */
 class Unscoped extends Error {}
+
+/** A walk with no text to take subtrees from. */
+const HOLDS_NONE = (): boolean => false
 
 /**
  * The files at `paths` as a full render writes them, each read and rendered
@@ -311,49 +315,52 @@ export class IndexFiles extends IndexWalk {
   private readonly createdOf = this.db.prepare('SELECT created_at FROM blocks WHERE id = ?').pluck()
 }
 
-/** Own lines by placement, dropped block by block (P2's cache, kept per file since EA12b). */
-class OwnLines implements OwnLinesCache {
-  private readonly byBlock = new Map<string, Map<string, string>>()
-
-  get(blockId: string, parentId: string): string | undefined {
-    return this.byBlock.get(blockId)?.get(parentId)
-  }
-
-  set(blockId: string, parentId: string, text: string): void {
-    let lines = this.byBlock.get(blockId)
-    if (lines === undefined) {
-      lines = new Map()
-      this.byBlock.set(blockId, lines)
-    }
-    lines.set(parentId, text)
-  }
-
-  drop(blockId: string): void {
-    this.byBlock.delete(blockId)
-  }
-}
-
 /**
- * A file the writer keeps between saves (EA12b, the last files kept, your
- * answer of 2026-10-29): its walk with what the walk read from the index,
- * its model, and every placement's own lines. Each save hands it what the
- * writes named, whether or not they reached it; its next render reads again
- * those blocks alone, walks the file again from what it holds, and renders
- * again the lines of the blocks whose text changed.
+ * A file the writer keeps between saves (EA12b; by heading since EA15b,
+ * docs/plans/ea15-the-budgets.md, part 1): its text as its last render left
+ * it, cut by heading, and its walk with what the walk read from the index.
+ * Each save hands it what the writes named, whether or not they reached it.
+ * Its next render drops the subtrees those writes reached and the headings
+ * above them, reads from the index those headings' rows and the lists they
+ * write, and takes every other subtree from its text: a row moved in a page
+ * of 50,000 reads the rows it changed and the lists above them.
+ *
+ * A file the writer doesn't hold starts from `base`, the text its last save
+ * wrote (`LastWritten.rendered`), cut with no row read; one with none
+ * renders whole, as the idle check renders it.
  */
 export class HeldFile {
   private readonly walker: FileScopeWalk
-  private model: SerializeModel | null = null
-  private readonly lines = new OwnLines()
   private pending = noChanges()
-  /** The file's text at its last render, or null for a file the folder doesn't hold. */
-  text: string | null = null
+  /** The file's text at its last render, cut by heading; null for a file the folder doesn't hold, or one never rendered. */
+  private cut: HeadingCut | null
+  /** The small tables as its last render read them: a tag's or a definition's heading names other blocks by their text. */
+  private globals: Globals | null = null
+  /** The rows and lists the last render read from the index. */
+  read = { rows: 0, lists: 0 }
 
   constructor(
     private readonly db: Database,
     readonly path: string,
+    base: string | null = null,
   ) {
     this.walker = new FileScopeWalk(db)
+    this.cut = base === null ? null : new HeadingCut(base, LIBRARY_FILE.test(path) ? LIBRARY_BLOCK_ID : null)
+    // A Library month's pages are its level-1 headings: a change to them
+    // reaches the file, and a save that changes the Library's list reads
+    // them again (`forget`).
+    const pages = this.cut !== null && LIBRARY_FILE.test(path) ? this.cut.topLevel() : null
+    if (pages !== null) this.walker.seedPages(path, pages)
+  }
+
+  /** The file's text at its last render, or null for a file the folder doesn't hold. */
+  get text(): string | null {
+    return this.cut?.text ?? null
+  }
+
+  /** The last render's text, cut by heading; null with none. */
+  get headings(): HeadingCut | null {
+    return this.cut
   }
 
   /** What a save's writes named, for the next render to read again. */
@@ -361,7 +368,7 @@ export class HeldFile {
     joinChanges(this.pending, changes)
   }
 
-  /** How much the writes it hasn't rendered named: past a point, a fresh read costs less. */
+  /** How much the writes it hasn't rendered named: past a point, a fresh start costs less. */
   get owed(): number {
     return this.pending.blocks.size + this.pending.unreached.size
   }
@@ -374,19 +381,57 @@ export class HeldFile {
     const changes = this.pending
     this.pending = noChanges()
     this.walker.forget(changes)
-    const { requests, scope } = this.walker.walk([this.path])
+    const globals = readGlobals(this.db)
+    const cut = this.cut
+    if (cut !== null) {
+      // What the writes named, and the headings above each: their text
+      // holds it. A block the text doesn't hold (an empty date, an unnamed
+      // tag, a row new to the file) has its parents' headings opened, where
+      // it may be written now.
+      const absent: string[] = []
+      for (const id of changes.blocks) {
+        if (cut.has(id)) cut.drop(id)
+        else absent.push(id)
+      }
+      if (absent.length > 0) {
+        for (const parent of statement(
+          this.db,
+          'SELECT DISTINCT parent_id FROM placements WHERE block_id IN (SELECT value FROM json_each(?)) AND parent_id IS NOT NULL',
+          { pluck: true },
+        ).all(JSON.stringify(absent)) as string[]) {
+          cut.drop(parent)
+        }
+      }
+      // A tag's or a definition's heading reads other blocks' text through
+      // the small tables: those that changed since its last render.
+      if (this.globals !== null) for (const id of globalsChanged(this.globals, globals)) cut.drop(id)
+      else if (READS_GLOBALS.has(this.path)) cut.dropAll()
+    }
+    const { requests, scope } = this.walker.walk([this.path], cut === null ? undefined : (id, parent) => cut.holds(id, parent))
+    this.globals = globals
+    this.read = { rows: scope.blocks.size, lists: scope.parents.size }
     if (requests.length === 0) {
-      this.model = null
-      return (this.text = null)
+      this.cut = null
+      return null
     }
-    if (this.model === null) {
-      this.model = SerializeModel.loadFiles(this.db, scope)
-    } else {
-      for (const id of this.model.refreshFiles(this.db, scope, changes.blocks)) this.lines.drop(id)
-    }
-    return (this.text = serializeFiles(this.model.data, requests, this.lines).get(this.path) ?? null)
+    const model = SerializeModel.loadFiles(this.db, scope, globals)
+    const trace = new CutTrace()
+    const text =
+      serializeFiles(model.data, requests, cut === null ? undefined : new Map([[this.path, cut]]), new Map([[this.path, trace]])).get(this.path) ?? null
+    const request = requests[0]!
+    // The new text cut from what the render wrote and the cut it took from.
+    this.cut = text === null ? null : HeadingCut.after(text, request.kind === 'library' ? LIBRARY_BLOCK_ID : request.nodeId, cut, trace)
+    return text
   }
 }
+
+/**
+ * The files whose headings read the small tables by name (a tag's
+ * `:EXTENDS:`, a Fields container's Required line, a definition's drawer):
+ * a text of theirs the writer didn't render this session holds them as they
+ * were then, so it renders whole from it.
+ */
+const READS_GLOBALS = new Set(['tags.org', 'properties.org'])
 
 /**
  * Each of `files` as the index holds it now, or null when a file holds a
@@ -414,9 +459,11 @@ export class FilesCarry {
   private readonly ids = new Map<string, Set<string>>()
   private left: Set<string> | null = null
 
+  /** `cuts`, by path, answer for the files a save rendered by heading, with no scan of their text. */
   constructor(
     private readonly db: Database,
     private readonly rendered: ReadonlyMap<string, string | null>,
+    private readonly cuts: ReadonlyMap<string, HeadingCut> = new Map(),
   ) {
     this.where = new IndexFiles(db)
   }
@@ -440,6 +487,8 @@ export class FilesCarry {
       this.left ??= new Set(this.db.prepare('SELECT block_id FROM org_unwritten').pluck().all() as string[])
       return !this.left.has(id)
     }
+    const cut = this.cuts.get(path)
+    if (cut !== undefined) return cut.carries(id)
     let ids = this.ids.get(path)
     if (ids === undefined) {
       ids = new Set()
@@ -505,6 +554,12 @@ class FileScopeWalk extends IndexWalk {
   private readonly listsOf: Statement
   private readonly valuesOf: Statement
   private readonly rowsOf: Statement
+  /**
+   * Whether the text the last save wrote holds the subtree of a block under
+   * a parent (EA15b): the walk stops there, reading nothing of it. None
+   * outside a walk by heading.
+   */
+  private held: (id: string, parent: string) => boolean = HOLDS_NONE
 
   constructor(db: Database) {
     super(db)
@@ -546,9 +601,11 @@ class FileScopeWalk extends IndexWalk {
     // reaches it, as `list` says.
     for (const b of deep) if (this.reachable.has(b)) for (const kid of this.lists.get(b)!) this.reachable.add(kid)
     const values = batch.slice(deep.length)
-    this.readPlaces([...deep.flatMap(b => this.lists.get(b)!), ...values])
+    this.readPlaces([...deep.flatMap(b => this.lists.get(b)!.filter(kid => !this.held(kid, b))), ...values])
     for (const b of deep) {
-      if (!this.filesUnder.has(b)) for (const kid of this.lists.get(b)!) if (fresh(kid) && !this.elsewhere(kid, b)) this.ahead.add(kid)
+      if (!this.filesUnder.has(b)) {
+        for (const kid of this.lists.get(b)!) if (fresh(kid) && !this.held(kid, b) && !this.elsewhere(kid, b)) this.ahead.add(kid)
+      }
       for (const ref of this.valuesHeld.get(b)!) if (fresh(ref)) this.aheadValues.add(ref)
     }
   }
@@ -581,17 +638,23 @@ class FileScopeWalk extends IndexWalk {
   /**
    * Walk the files at `paths` from their nodes: each one's request (`empty`
    * names those no node takes), and the scope a model of them reads. A walk
-   * kept between saves reads again only what `forget` dropped.
+   * kept between saves reads again only what `forget` dropped. `held` names
+   * the subtrees the files' texts hold (EA15b): the walk reads none of them.
    */
-  walk(paths: readonly string[]): { requests: FileRequest[]; empty: string[]; scope: FileScope } {
+  walk(paths: readonly string[], held: (id: string, parent: string) => boolean = HOLDS_NONE): { requests: FileRequest[]; empty: string[]; scope: FileScope } {
     for (const set of [this.blocks, this.parents, this.visited, this.ahead, this.aheadValues]) set.clear()
     this.valueHeadings.clear()
     const requests: FileRequest[] = []
     const empty: string[] = []
-    for (const path of paths) {
-      const request = this.request(path)
-      if (request === null) empty.push(path)
-      else requests.push(request)
+    this.held = held
+    try {
+      for (const path of paths) {
+        const request = this.request(path)
+        if (request === null) empty.push(path)
+        else requests.push(request)
+      }
+    } finally {
+      this.held = HOLDS_NONE
     }
     // The values the files' drawers write: `ownLine` reads their rows.
     for (const holder of [...this.parents]) {
@@ -608,6 +671,11 @@ class FileScopeWalk extends IndexWalk {
       empty,
       scope: { blocks: this.blocks, parents: this.parents, reachable: this.reachable, valueHeadings: this.valueHeadings },
     }
+  }
+
+  /** A Library month's pages, as a text the writer wrote holds them, for its first walk. */
+  seedPages(path: string, pages: string[]): void {
+    this.pages.set(path, pages)
   }
 
   /** Drop what the writes changed from what the walk read, for its next walk to read again. */
@@ -683,8 +751,9 @@ class FileScopeWalk extends IndexWalk {
       this.root()
       let pages = this.pages.get(path)
       if (pages === undefined) this.pages.set(path, (pages = this.libraryMonth(Number(page[1]), Number(page[2]))))
-      this.readPlaces(pages)
-      for (const id of pages) if (!this.elsewhere(id, LIBRARY_BLOCK_ID)) this.ahead.add(id)
+      const open = pages.filter(id => !this.held(id, LIBRARY_BLOCK_ID))
+      this.readPlaces(open)
+      for (const id of open) if (!this.elsewhere(id, LIBRARY_BLOCK_ID)) this.ahead.add(id)
       for (const id of pages) this.child(id, LIBRARY_BLOCK_ID)
       return { path, kind: 'library', pages }
     }
@@ -747,15 +816,18 @@ class FileScopeWalk extends IndexWalk {
       .all(LIBRARY_BLOCK_ID, start, end) as string[]
   }
 
-  /** `parent`'s live list, its blocks in the scope with their places read; each reached when `parent` is. */
+  /**
+   * `parent`'s live list, its blocks in the scope with their places read;
+   * each reached when `parent` is. A block whose subtree the text holds is
+   * left out of the scope.
+   */
   private list(parent: string): string[] {
     const kids = this.children(parent)
     this.parents.add(parent)
-    this.readPlaces(kids)
-    for (const kid of kids) {
-      this.blocks.add(kid)
-      if (this.reachable.has(parent)) this.reachable.add(kid)
-    }
+    const open = kids.filter(kid => !this.held(kid, parent))
+    this.readPlaces(open)
+    for (const kid of kids) if (this.reachable.has(parent)) this.reachable.add(kid)
+    for (const kid of open) this.blocks.add(kid)
     return kids
   }
 
@@ -770,17 +842,17 @@ class FileScopeWalk extends IndexWalk {
     if (visit === 'library') return
     const kids = this.list(id)
     if (visit === 'tags') {
-      for (const tag of kids) if (this.content(tag) !== '') this.visit(tag, 'children')
+      for (const tag of kids) if (!this.held(tag, id) && this.content(tag) !== '') this.visit(tag, 'children')
       return
     }
     if (visit === 'properties') {
       const defs = this.definitions()
       for (const child of kids) {
-        if (defs.has(child)) continue
+        if (defs.has(child) || this.held(child, id)) continue
         if (this.content(child).trim() === '' && this.children(child).length === 0) continue
         this.child(child, id)
       }
-      for (const def of defs) this.visit(def, 'children')
+      for (const def of defs) if (!this.held(def, PROPERTIES_BLOCK_ID)) this.visit(def, 'children')
       return
     }
     // A date that starts a file of its own is that file's; two under one
@@ -806,12 +878,13 @@ class FileScopeWalk extends IndexWalk {
     if (new Set(dated).size !== dated.length) throw new Unscoped()
   }
 
-  /** A child the walk writes under `parent`: in full, or as a placement line. */
+  /** A child the walk writes under `parent`: in full, or as a placement line, or whole from the text that holds it. */
   private child(id: string, parent: string): void {
-    this.blocks.add(id)
     if (ANCHORS.has(id)) throw new Unscoped()
     // A live block under a block the walk reaches is reached.
     if (this.reachable.has(parent)) this.reachable.add(id)
+    if (this.held(id, parent)) return
+    this.blocks.add(id)
     if (this.elsewhere(id, parent)) return
     this.visit(id, 'row')
   }
@@ -824,7 +897,7 @@ class FileScopeWalk extends IndexWalk {
     const list = this.valueHeadings.get(holder)
     if (list === undefined) this.valueHeadings.set(holder, [ref])
     else if (!list.includes(ref)) list.push(ref)
-    this.visit(ref, 'children')
+    if (!this.held(ref, holder)) this.visit(ref, 'children')
   }
 
   /** The values `holder`'s fields hold, as blocks. */

@@ -208,22 +208,6 @@ export function emptySerializeData(zone: string): SerializeData {
 }
 
 /**
- * Own lines by placement (P2, docs/plans/p2-saves-write-what-changed.md):
- * the text the writer rendered for a placement, everything after its stars.
- * The heading with its drawer and note, or the one link line of a placement
- * that isn't the block's home. Keyed by the block and the parent it sits
- * under, so the cache can drop every placement of a block that changed.
- *
- * A writer that keeps one across saves renders again only the placements it
- * dropped, the ones whose blocks changed. Own lines carry no stars and no
- * children, so a subtree that moves takes its new depth at the walk.
- */
-export interface OwnLinesCache {
-  get(blockId: string, parentId: string): string | undefined
-  set(blockId: string, parentId: string, text: string): void
-}
-
-/**
  * Subtrees by placement (EA15b, docs/plans/ea15-the-budgets.md, part 1): a
  * placement's whole text, its own lines and every heading under it, stars
  * included, as the last save wrote it (`HeadingCut`, ./cut.ts). A save by
@@ -236,6 +220,21 @@ export interface SubtreeCache {
   get(blockId: string, parentId: string, level: number): string | undefined
   /** Whether it holds the subtree of `blockId` under `parentId`: text the last save wrote, so not an empty date. */
   holds(blockId: string, parentId: string): boolean
+}
+
+/**
+ * What a render of one file wrote, heading by heading, in order (EA15b): the
+ * cut of its text is made from it and the last cut (`HeadingCut.after`),
+ * with no scan of the text. An index is into the file's parts, which join
+ * into its text.
+ */
+export interface WriteTrace {
+  /** A heading rendered, its stars the part at `index`; a placement line isn't `full`. */
+  heading(index: number, blockId: string, level: number, full: boolean): void
+  /** The subtree of `blockId` under `parentId`, taken whole from the `SubtreeCache` as the part at `index`. */
+  held(index: number, blockId: string, parentId: string, level: number): void
+  /** The file's parts, as they join into its text. */
+  parts(parts: readonly string[]): void
 }
 
 /**

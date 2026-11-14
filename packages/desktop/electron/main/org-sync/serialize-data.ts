@@ -30,7 +30,6 @@ import {
   parsePropertyValues,
   placementKey,
   propertyDrawerKey,
-  slugifyPropertyName,
   type PropertyDef,
   type SerializeData,
 } from '@aleph/org'
@@ -149,7 +148,7 @@ interface PropRowFact {
 }
 
 /** The parts read in full every save: small tables, compared each time. */
-interface Globals {
+export interface Globals {
   propDefs: PropertyDef[]
   propDefNames: Map<string, string>
   slugIndex: Map<string, string[]>
@@ -194,13 +193,6 @@ export function definitionKeys(db: Database): Map<string, string> {
   const defs = readPropertyDefs(db, 'live')
   const slugIndex = buildPropertySlugIndex(defs.map(d => ({ id: d.id, name: d.name })))
   return new Map(defs.map(d => [d.id, propertyDrawerKey(d.id, d.name, slugIndex)]))
-}
-
-/** What a patch changed: the blocks whose placements render again. */
-export interface PatchResult {
-  dirty: Set<string>
-  /** Blocks read again. */
-  read: number
 }
 
 // The temporary tables a limited read joins on. Temporary, so they live in
@@ -280,8 +272,6 @@ export class SerializeModel {
   private readonly sourceCount = new Map<string, number>()
   /** target -> holder -> values: whose drawer lines read the target. */
   private readonly refHolders = new Map<string, Map<string, number>>()
-  /** property id -> holder -> rows and hidden marks: whose drawer keys read the definition. */
-  private readonly defHolders = new Map<string, Map<string, number>>()
 
   private globals: Globals | null = null
   private defIds = new Set<string>()
@@ -320,7 +310,7 @@ export class SerializeModel {
     for (const id of db.prepare(`SELECT id FROM blocks WHERE id IN (SELECT id FROM ${SCOPE})`).pluck().all() as string[]) {
       model.ids.add(id)
     }
-    model.readBlocks(db, true, new Set())
+    model.readBlocks(db, true)
     model.readChildren(db, scope)
     // A trashed tag is written as a tag, a trashed definition as one.
     const tags = readTagSettings(db, 'trashed in scope')
@@ -347,11 +337,12 @@ export class SerializeModel {
    * idle check, EA12a), with what their text reads from elsewhere taken
    * from the index exactly: the parents their places reach Root through, a
    * value's links and holders, a day's links. What a full read derives
-   * from every block, it reads for these.
+   * from every block, it reads for these. `globals`, when given, are the
+   * small tables as the caller read them just now.
    */
-  static loadFiles(db: Database, scope: FileScope): SerializeModel {
+  static loadFiles(db: Database, scope: FileScope, globals: Globals = readGlobals(db)): SerializeModel {
     const model = new SerializeModel()
-    model.setGlobals(readGlobals(db))
+    model.setGlobals(globals)
     fillScope(db, SCOPE, scope.blocks)
     fillScope(db, SCOPE_PARENTS, scope.parents)
     for (const id of statement(db, `SELECT id FROM blocks WHERE id IN (SELECT id FROM ${SCOPE})`, { pluck: true }).all() as string[]) {
@@ -360,7 +351,7 @@ export class SerializeModel {
     for (const id of statement(db, `SELECT block_id FROM trash WHERE block_id IN (SELECT id FROM ${SCOPE})`, { pluck: true }).all() as string[]) {
       model.trashed.add(id)
     }
-    model.readBlocks(db, true, new Set())
+    model.readBlocks(db, true)
     model.readChildren(db, new Set(scope.parents))
     for (const id of model.placementsOf.keys()) model.setCanonical(id, scope.reachable)
     for (const id of model.defIds) model.setCanonical(id, scope.reachable)
@@ -373,98 +364,7 @@ export class SerializeModel {
       model.setDrawer(holder)
     }
     model.data.valueHeadings = new Map([...scope.valueHeadings].map(([holder, refs]) => [holder, [...refs].sort()]))
-    model.scoped = { blocks: new Set(scope.blocks), parents: new Set(scope.parents) }
     return model
-  }
-
-  /** The scope `loadFiles`, or the last `refreshFiles`, read: what a refresh compares with. */
-  private scoped: { blocks: Set<string>; parents: Set<string> } | null = null
-
-  /**
-   * Bring a model `loadFiles` read up to the index (EA12b, the writer's kept
-   * files). `scope` is a walk of the files made again, `named` the blocks
-   * the writes since the last read named: their rows, places, values or
-   * lists. Blocks that left the scope go, blocks that joined it are read,
-   * the named ones are read again, and what their text reads from elsewhere
-   * is read again exactly. Returns the blocks whose own lines render again.
-   */
-  refreshFiles(db: Database, scope: FileScope, named: ReadonlySet<string>): Set<string> {
-    const before = this.scoped!
-    const countsBefore = new Map(this.valueCount)
-    const dirty = new Set<string>()
-    /** Blocks whose `ownLine` facts may have changed: their holders render again. */
-    const touched = new Set<string>()
-    const leaving = [...before.blocks].filter(id => !scope.blocks.has(id))
-    const reread = new Set([...scope.blocks].filter(id => named.has(id) || !before.blocks.has(id)))
-    // The blocks each count is read again for: those whose links in the
-    // dropped and the read rows add or take away.
-    const exact = new Set<string>()
-    const linksOf = (id: string) => {
-      for (const t of this.outContent.get(id) ?? []) exact.add(t)
-      for (const t of this.outQuery.get(id) ?? []) exact.add(t)
-      for (const t of this.outTrail.get(id) ?? []) exact.add(t)
-      for (const r of this.propRowsOf.get(id) ?? []) for (const [, ref] of r.values) if (ref !== null) exact.add(ref)
-      const source = this.rows.get(id)?.templateSource
-      if (source !== null && source !== undefined && source !== '') exact.add(source)
-    }
-    for (const id of [...leaving, ...reread]) {
-      linksOf(id)
-      this.dropBlock(id, touched)
-      dirty.add(id)
-    }
-    if (reread.size > 0) {
-      fillScope(db, SCOPE, reread)
-      for (const id of statement(db, `SELECT id FROM blocks WHERE id IN (SELECT id FROM ${SCOPE})`, { pluck: true }).all() as string[]) {
-        this.ids.add(id)
-      }
-      for (const id of statement(db, `SELECT block_id FROM trash WHERE block_id IN (SELECT id FROM ${SCOPE})`, { pluck: true }).all() as string[]) {
-        this.trashed.add(id)
-      }
-      this.readBlocks(db, true, touched)
-      for (const id of reread) linksOf(id)
-    }
-    // The lists the writes named and those the scope gained; those it lost go.
-    for (const id of before.parents) if (!scope.parents.has(id)) this.data.children.delete(id)
-    const lists = new Set([...scope.parents].filter(id => named.has(id) || !before.parents.has(id)))
-    if (lists.size > 0) {
-      fillScope(db, SCOPE_PARENTS, lists)
-      this.readChildren(db, lists, touched)
-    }
-
-    // The globals, and the holders a definition's new key moves.
-    this.patchGlobals(db, dirty, new Set())
-    // Each block's canonical place, from the walk's reach.
-    for (const id of new Set([...this.placementsOf.keys(), ...this.defIds])) {
-      const was = this.data.clonedCanonical.get(id)
-      this.setCanonical(id, scope.reachable)
-      if (this.data.clonedCanonical.get(id) !== was) {
-        dirty.add(id)
-        touched.add(id)
-      }
-    }
-    // Who links to each block named, read again exactly.
-    for (const id of [...named, ...reread, ...touched]) exact.add(id)
-    this.readLinksIn(db, [...exact].filter(id => scope.blocks.has(id)))
-
-    // The drawers that read them: a value written as its target's text
-    // (`ownLine`) changes with the target. One two holders or more hold is
-    // never written so, before or after, and its holders keep their lines.
-    const drawers = new Set<string>([...reread, ...leaving])
-    const once = (id: string) => (countsBefore.get(id) ?? 0) <= 1 || (this.valueCount.get(id) ?? 0) <= 1
-    for (const target of new Set([...exact, ...touched])) {
-      if (once(target)) for (const holder of this.refHolders.get(target)?.keys() ?? []) drawers.add(holder)
-    }
-    for (const holder of this.keyHolders) drawers.add(holder)
-    this.keyHolders.clear()
-    for (const holder of drawers) {
-      const d = this.data
-      const was = [d.blockProps.get(holder), d.hiddenFields.get(holder), d.views.get(holder)]
-      this.setDrawer(holder)
-      if (!sameJson(was, [d.blockProps.get(holder), d.hiddenFields.get(holder), d.views.get(holder)])) dirty.add(holder)
-    }
-    this.data.valueHeadings = new Map([...scope.valueHeadings].map(([holder, refs]) => [holder, [...refs].sort()]))
-    this.scoped = { blocks: new Set(scope.blocks), parents: new Set(scope.parents) }
-    return dirty
   }
 
   /**
@@ -589,8 +489,7 @@ export class SerializeModel {
   private readAll(db: Database): void {
     for (const id of db.prepare('SELECT id FROM blocks').pluck().all() as string[]) this.ids.add(id)
     for (const id of db.prepare('SELECT block_id FROM trash').pluck().all() as string[]) this.trashed.add(id)
-    const touched = new Set<string>()
-    this.readBlocks(db, false, touched)
+    this.readBlocks(db, false)
     this.readChildren(db, null)
 
     this.setGlobals(readGlobals(db))
@@ -613,110 +512,10 @@ export class SerializeModel {
     this.setValueHeadings()
   }
 
-  /**
-   * Bring the model up to the index for the blocks in `changed`: their rows,
-   * placements, tags, queries and values; the child lists of the parents in
-   * `changedParents` and of every parent a block left or entered the trash
-   * under; the homes that moves change; and the global parts.
-   */
-  patch(db: Database, changed: Iterable<string>, changedParents: Iterable<string> = []): PatchResult {
-    const scope = new Set(changed)
-    const dirty = new Set<string>(scope)
-    /** Blocks whose `ownLine` facts may have changed: their holders render again. */
-    const touched = new Set<string>(scope)
-
-    const reachBefore = new Map<string, boolean>()
-    const trashedBefore = new Set<string>()
-    const parents = new Set<string>(changedParents)
-    for (const id of scope) {
-      reachBefore.set(id, this.reachable(id))
-      if (this.trashed.has(id)) trashedBefore.add(id)
-    }
-
-    for (const id of scope) this.dropBlock(id, touched)
-
-    if (scope.size > 0) {
-      fillScope(db, SCOPE, scope)
-      for (const id of db.prepare(`SELECT id FROM blocks WHERE id IN (SELECT id FROM ${SCOPE})`).pluck().all() as string[]) {
-        this.ids.add(id)
-      }
-      for (const id of db
-        .prepare(`SELECT block_id FROM trash WHERE block_id IN (SELECT id FROM ${SCOPE})`)
-        .pluck()
-        .all() as string[]) {
-        this.trashed.add(id)
-      }
-      this.readBlocks(db, true, touched)
-      // A block that left the trash or entered it leaves or joins the child
-      // list of every parent it sits under.
-      for (const id of scope) {
-        if (trashedBefore.has(id) === this.trashed.has(id)) continue
-        for (const p of this.placementsOf.get(id) ?? []) parents.add(p.parent)
-      }
-    }
-    if (parents.size > 0) {
-      fillScope(db, SCOPE_PARENTS, parents)
-      this.readChildren(db, parents, touched)
-    }
-
-    // The globals before the homes: a definition is always written under
-    // Properties, whatever its placements say.
-    const homes = new Set<string>(scope)
-    this.patchGlobals(db, dirty, homes)
-
-    for (const id of scope) {
-      if (reachBefore.get(id) === this.reachable(id)) continue
-      // Everything under a block that came into reach or left it may have a
-      // different home now.
-      const stack = [id]
-      while (stack.length > 0) {
-        const x = stack.pop()!
-        for (const child of this.data.children.get(x) ?? []) {
-          if (homes.has(child)) continue
-          homes.add(child)
-          stack.push(child)
-        }
-      }
-    }
-    for (const id of homes) {
-      const before = this.data.clonedCanonical.get(id)
-      this.setCanonical(id, null)
-      if (this.data.clonedCanonical.get(id) !== before) {
-        dirty.add(id)
-        touched.add(id)
-      }
-    }
-
-    // Drawer lines read other blocks: a value written as its target's text
-    // (`ownLine`) changes with the target.
-    const drawers = new Set<string>()
-    for (const id of scope) {
-      const d = this.data
-      if (
-        this.propRowsOf.has(id) || d.blockProps.has(id) || this.hiddenOf.has(id) || d.hiddenFields.has(id) ||
-        this.viewOf.has(id) || d.views.has(id)
-      ) {
-        drawers.add(id)
-      }
-    }
-    for (const target of touched) for (const holder of this.refHolders.get(target)?.keys() ?? []) drawers.add(holder)
-    for (const holder of this.keyHolders) drawers.add(holder)
-    this.keyHolders.clear()
-    for (const holder of drawers) {
-      const before = [this.data.blockProps.get(holder), this.data.hiddenFields.get(holder), this.data.views.get(holder)]
-      this.setDrawer(holder)
-      const after = [this.data.blockProps.get(holder), this.data.hiddenFields.get(holder), this.data.views.get(holder)]
-      if (!sameJson(before, after)) dirty.add(holder)
-    }
-    this.setValueHeadings()
-
-    return { dirty, read: scope.size }
-  }
-
   // --- reads ----------------------------------------------------------------
 
   /** Rows, queries, tags, placements and field rows: all, or the scope's. */
-  private readBlocks(db: Database, scoped: boolean, touched: Set<string>): void {
+  private readBlocks(db: Database, scoped: boolean): void {
     const where = (col: string) => (scoped ? ` AND ${col} IN (SELECT id FROM ${SCOPE})` : '')
 
     for (const r of statement(
@@ -724,15 +523,15 @@ export class SerializeModel {
       'SELECT id, content, created_at, updated_at, kind, template_tag, template_source_id, note, task_state, closed_at, planning, last_repeat, code_header, clip_place, clip_document, aliases FROM blocks ' +
         `WHERE ${this.withTrashed ? '1' : 'id NOT IN (SELECT block_id FROM trash)'}${where('id')}`,
     ).all() as RowRecord[]) {
-      this.addRow(r, touched)
+      this.addRow(r)
     }
 
     for (const r of statement(db, `SELECT block_id, query_json FROM block_search_queries WHERE 1${where('block_id')}`).all() as Array<{ block_id: string; query_json: string }>) {
-      this.addQuery(r.block_id, r.query_json, touched)
+      this.addQuery(r.block_id, r.query_json)
     }
 
     for (const r of statement(db, `SELECT block_id, from_id, from_label, to_id, to_label FROM block_trails WHERE 1${where('block_id')}`).all() as TrailRecordRow[]) {
-      this.addTrail(r, touched)
+      this.addTrail(r)
     }
 
     // Tags, already ascending so the writer's suffix order is fixed.
@@ -781,7 +580,7 @@ export class SerializeModel {
         'ORDER BY v.property_id, v.position ASC, v.rowid ASC',
     ).all() as Array<{ property_id: string; value: string; ref_block_id: string | null }>
     for (const v of values) byRow.get(v.property_id)?.values.push([v.value, v.ref_block_id])
-    for (const r of rows) this.addPropRow(r.block_id, byRow.get(r.id)!, touched)
+    for (const r of rows) this.addPropRow(r.block_id, byRow.get(r.id)!)
 
     // The tag fields hidden on each block (P3). Their keys are the
     // definitions' drawer keys, so a rename moves them as it moves a value's.
@@ -793,7 +592,6 @@ export class SerializeModel {
       const list = this.hiddenOf.get(r.block_id)
       if (list) list.push(r.property_id)
       else this.hiddenOf.set(r.block_id, [r.property_id])
-      bumpPair(this.defHolders, r.property_id, r.block_id, 1)
     }
 
     // Each list's view (V1). Its fields are named by their drawer keys, so
@@ -822,7 +620,6 @@ export class SerializeModel {
         showPath: r.show_path === 1,
       }
       this.viewOf.set(r.block_id, fact)
-      for (const p of viewFields(fact)) bumpPair(this.defHolders, p, r.block_id, 1)
     }
   }
 
@@ -831,7 +628,7 @@ export class SerializeModel {
    * a fractional-index TEXT key compared BYTE-wise by SQLite, which is what
    * makes a9 sort before b00.
    */
-  private readChildren(db: Database, parents: Set<string> | null, touched?: Set<string>): void {
+  private readChildren(db: Database, parents: Set<string> | null): void {
     const lists = new Map<string, string[]>()
     for (const r of statement(
       db,
@@ -850,9 +647,6 @@ export class SerializeModel {
     }
     for (const parent of parents) {
       const list = lists.get(parent)
-      // A block that gains its first child or loses its last one changes
-      // what `ownLine` says about it.
-      if ((list !== undefined) !== this.data.children.has(parent)) touched?.add(parent)
       if (list === undefined) this.data.children.delete(parent)
       else this.data.children.set(parent, list)
     }
@@ -860,7 +654,7 @@ export class SerializeModel {
 
   // --- contributions --------------------------------------------------------
 
-  private addRow(r: RowRecord, touched: Set<string>): void {
+  private addRow(r: RowRecord): void {
     const d = this.data
     this.rows.set(r.id, {
       content: r.content,
@@ -898,7 +692,7 @@ export class SerializeModel {
     if (r.template_source_id !== null && r.template_source_id !== '') {
       d.templateSources.set(r.id, r.template_source_id)
       // A source is a heading of its own, never a value's line (`ownLine`).
-      if (bump(this.sourceCount, r.template_source_id, 1)) touched.add(r.template_source_id)
+      bump(this.sourceCount, r.template_source_id, 1)
     }
     // Linked ids, scanned from content in memory, no extra query. A code
     // block's code holds no links (C3).
@@ -907,7 +701,7 @@ export class SerializeModel {
     if (targets.size > 0) {
       this.outContent.set(r.id, [...targets])
       for (const t of targets) {
-        if (bump(this.contentCount, t, 1)) touched.add(t)
+        bump(this.contentCount, t, 1)
         this.syncLinked(t)
       }
     }
@@ -916,114 +710,40 @@ export class SerializeModel {
   // A saved search's targets are links too: a relation's target and a clause
   // value that names a block. Without a drawer such a block came back under
   // a fresh id and the clause found nothing.
-  private addQuery(blockId: string, json: string, touched: Set<string>): void {
+  private addQuery(blockId: string, json: string): void {
     this.data.blockSearchQueries.set(blockId, json)
     const targets = new Set<string>()
     collectQueryTargets(json, targets)
     if (targets.size === 0) return
     this.outQuery.set(blockId, [...targets])
     for (const t of targets) {
-      if (bump(this.queryCount, t, 1)) touched.add(t)
+      bump(this.queryCount, t, 1)
       this.syncLinked(t)
     }
   }
 
   // A trail's question (TQ3): its ends are links, so their blocks count as
   // linked, as a query's targets do.
-  private addTrail(r: TrailRecordRow, touched: Set<string>): void {
+  private addTrail(r: TrailRecordRow): void {
     this.data.trails.set(r.block_id, { from: formatTrailEnd(r.from_id, r.from_label), to: formatTrailEnd(r.to_id, r.to_label) })
     const targets = [...new Set([r.from_id, r.to_id].filter((id): id is string => id !== null))]
     if (targets.length === 0) return
     this.outTrail.set(r.block_id, targets)
     for (const t of targets) {
-      if (bump(this.trailCount, t, 1)) touched.add(t)
+      bump(this.trailCount, t, 1)
       this.syncLinked(t)
     }
   }
 
   // Every ref target also counts as linked, with no trash filter: a value on
   // a trashed block still keeps its target alive.
-  private addPropRow(holder: string, row: PropRowFact, touched: Set<string>): void {
-    if (row.propertyId !== null) bumpPair(this.defHolders, row.propertyId, holder, 1)
+  private addPropRow(holder: string, row: PropRowFact): void {
     for (const [, ref] of row.values) {
       if (ref === null) continue
       bump(this.valueCount, ref, 1)
-      touched.add(ref)
       bumpPair(this.refHolders, ref, holder, 1)
       this.syncLinked(ref)
     }
-  }
-
-  /** Take back everything `id` gave the model. */
-  private dropBlock(id: string, touched: Set<string>): void {
-    const d = this.data
-    const row = this.rows.get(id)
-    if (row !== undefined) {
-      this.rows.delete(id)
-      d.blocks.delete(id)
-      d.blockKinds.delete(id)
-      d.codeHeaders.delete(id)
-      d.clipPlaces.delete(id)
-      d.clipDocuments.delete(id)
-      d.aliases.delete(id)
-      d.notes.delete(id)
-      d.taskStates.delete(id)
-      d.closedAt.delete(id)
-      d.planning.delete(id)
-      d.lastRepeat.delete(id)
-      d.templateTags.delete(id)
-      d.templateSources.delete(id)
-      if (row.templateSource !== null && row.templateSource !== '') {
-        if (bump(this.sourceCount, row.templateSource, -1)) touched.add(row.templateSource)
-      }
-    }
-    for (const t of this.outContent.get(id) ?? []) {
-      if (bump(this.contentCount, t, -1)) touched.add(t)
-      this.syncLinked(t)
-    }
-    this.outContent.delete(id)
-
-    if (d.blockSearchQueries.delete(id)) {
-      for (const t of this.outQuery.get(id) ?? []) {
-        if (bump(this.queryCount, t, -1)) touched.add(t)
-        this.syncLinked(t)
-      }
-      this.outQuery.delete(id)
-    }
-    if (d.trails.delete(id)) {
-      for (const t of this.outTrail.get(id) ?? []) {
-        if (bump(this.trailCount, t, -1)) touched.add(t)
-        this.syncLinked(t)
-      }
-      this.outTrail.delete(id)
-    }
-
-    d.tags.delete(id)
-
-    for (const p of this.placementsOf.get(id) ?? []) d.referencePlacements.delete(placementKey(id, p.parent))
-    this.placementsOf.delete(id)
-
-    for (const row of this.propRowsOf.get(id) ?? []) {
-      if (row.propertyId !== null) bumpPair(this.defHolders, row.propertyId, id, -1)
-      for (const [, ref] of row.values) {
-        if (ref === null) continue
-        bump(this.valueCount, ref, -1)
-        touched.add(ref)
-        bumpPair(this.refHolders, ref, id, -1)
-        this.syncLinked(ref)
-      }
-    }
-    this.propRowsOf.delete(id)
-
-    for (const propertyId of this.hiddenOf.get(id) ?? []) bumpPair(this.defHolders, propertyId, id, -1)
-    this.hiddenOf.delete(id)
-
-    const view = this.viewOf.get(id)
-    if (view !== undefined) for (const p of viewFields(view)) bumpPair(this.defHolders, p, id, -1)
-    this.viewOf.delete(id)
-
-    this.trashed.delete(id)
-    this.ids.delete(id)
   }
 
   /** Every id reachable from an inline `[[id:` link, a query or a ref value. */
@@ -1033,23 +753,6 @@ export class SerializeModel {
   }
 
   // --- derived --------------------------------------------------------------
-
-  /**
-   * Whether the writer's walk reaches `id`: it is Root, or a live block
-   * placed under a block the walk reaches.
-   */
-  private reachable(id: string): boolean {
-    const seen = new Set<string>()
-    const stack = [id]
-    while (stack.length > 0) {
-      const x = stack.pop()!
-      if (x === ROOT_BLOCK_ID) return true
-      if (seen.has(x) || this.trashed.has(x)) continue
-      seen.add(x)
-      for (const p of this.placementsOf.get(x) ?? []) stack.push(p.parent)
-    }
-    return false
-  }
 
   /**
    * Canonical placement: for a block with more than one placement, one
@@ -1078,7 +781,7 @@ export class SerializeModel {
    * the earliest-rowid rule, a definition whose Properties row was removed
    * would be written in full twice, with the same :ID:.
    */
-  private setCanonical(id: string, reachable: ReadonlySet<string> | null): void {
+  private setCanonical(id: string, reachable: ReadonlySet<string>): void {
     const map = this.data.clonedCanonical
     if (this.defIds.has(id)) {
       map.set(id, PROPERTIES_BLOCK_ID)
@@ -1087,7 +790,7 @@ export class SerializeModel {
     const parents: string[] = []
     if (!this.trashed.has(id)) {
       for (const p of this.placementsOf.get(id) ?? []) {
-        if (reachable !== null ? reachable.has(p.parent) : this.reachable(p.parent)) parents.push(p.parent)
+        if (reachable.has(p.parent)) parents.push(p.parent)
       }
     }
     // Only multi-placed blocks are clones; a single-placement block renders
@@ -1204,9 +907,6 @@ export class SerializeModel {
 
   // --- globals --------------------------------------------------------------
 
-  /** Holders whose drawer keys a definition change moved, for the patch. */
-  private readonly keyHolders = new Set<string>()
-
   private setGlobals(g: Globals): void {
     this.globals = g
     this.defIds = new Set(g.propDefs.map(d => d.id))
@@ -1222,65 +922,31 @@ export class SerializeModel {
     d.preamble = g.preamble
     d.zone = g.zone
   }
+}
 
-  /**
-   * Read the global parts again and mark what moved: a definition's heading,
-   * a Fields container's Required line, a tag's heading, and the holders
-   * whose drawer keys a rename or a slug collision changed.
-   */
-  private patchGlobals(db: Database, dirty: Set<string>, homes: Set<string>): void {
-    const before = this.globals!
-    const after = readGlobals(db)
-
-    const defsBefore = new Map(before.propDefs.map(d => [d.id, d]))
-    const defsAfter = new Map(after.propDefs.map(d => [d.id, d]))
-    const renamed = new Set<string>()
-    for (const id of new Set([...defsBefore.keys(), ...defsAfter.keys()])) {
-      const a = defsBefore.get(id)
-      const b = defsAfter.get(id)
-      if (sameJson(a, b)) continue
-      dirty.add(id)
-      if (a?.name !== b?.name) renamed.add(id)
-      // In or out of the definitions: its home is Properties, or its own.
-      if ((a === undefined) !== (b === undefined)) homes.add(id)
-    }
-
-    // A drawer key is the definition's slug, or `slug@id` when two names
-    // share it, as much of the id as tells it from the others'. A
-    // collision that starts, ends or takes another id moves the keys of
-    // that slug.
-    const collided = new Set<string>()
-    for (const slug of new Set([...before.slugIndex.keys(), ...after.slugIndex.keys()])) {
-      const was = before.slugIndex.get(slug) ?? []
-      const is = after.slugIndex.get(slug) ?? []
-      if ((was.length > 1 || is.length > 1) && (was.length !== is.length || was.some(id => !is.includes(id)))) collided.add(slug)
-    }
-    if (renamed.size > 0 || collided.size > 0) {
-      for (const [propertyId, holders] of this.defHolders) {
-        const name = after.propDefNames.get(propertyId)
-        // A row whose definition isn't written keys itself by its own name.
-        const moved =
-          renamed.has(propertyId) ||
-          name === undefined ||
-          collided.has(slugifyPropertyName(name) ?? '')
-        if (moved) for (const holder of holders.keys()) this.keyHolders.add(holder)
-      }
-    }
-
-    const diff = <V>(a: Map<string, V>, b: Map<string, V>) => {
-      for (const id of new Set([...a.keys(), ...b.keys()])) if (!sameJson(a.get(id), b.get(id))) dirty.add(id)
-    }
-    diff(before.requiredByContainer, after.requiredByContainer)
-    diff(before.tagColors, after.tagColors)
-    diff(before.tagExtends, after.tagExtends)
-    diff(before.tagChildren, after.tagChildren)
-    diff(before.tagTasks, after.tagTasks)
-    for (const id of new Set([...before.tagClippings, ...after.tagClippings])) {
-      if (before.tagClippings.has(id) !== after.tagClippings.has(id)) dirty.add(id)
-    }
-
-    this.setGlobals(after)
+/**
+ * The blocks whose own lines read a global part that changed between two
+ * reads of them (EA15b, a save by heading): a definition's heading, a
+ * Fields container's Required line, and a tag's heading, whose `:EXTENDS:`,
+ * `:CHILDREN:` and task lines name other blocks by their text. The holders
+ * a definition's new drawer key moves are the writer's to find
+ * (`touchedFiles`).
+ */
+export function globalsChanged(before: Globals, after: Globals): Set<string> {
+  const dirty = new Set<string>()
+  const diff = <V>(a: ReadonlyMap<string, V>, b: ReadonlyMap<string, V>) => {
+    for (const id of new Set([...a.keys(), ...b.keys()])) if (!sameJson(a.get(id), b.get(id))) dirty.add(id)
   }
+  diff(new Map(before.propDefs.map(d => [d.id, d])), new Map(after.propDefs.map(d => [d.id, d])))
+  diff(before.requiredByContainer, after.requiredByContainer)
+  diff(before.tagColors, after.tagColors)
+  diff(before.tagExtends, after.tagExtends)
+  diff(before.tagChildren, after.tagChildren)
+  diff(before.tagTasks, after.tagTasks)
+  for (const id of new Set([...before.tagClippings, ...after.tagClippings])) {
+    if (before.tagClippings.has(id) !== after.tagClippings.has(id)) dirty.add(id)
+  }
+  return dirty
 }
 
 function fillScope(db: Database, table: string, ids: Iterable<string>): void {
@@ -1465,7 +1131,7 @@ function readTagSettings(
 }
 
 /** Definitions, tag bindings and settings, Required marks and the preamble. */
-function readGlobals(db: Database): Globals {
+export function readGlobals(db: Database): Globals {
   const propDefs = readPropertyDefs(db, 'live')
 
   const propDefNames = new Map(propDefs.map(d => [d.id, d.name]))

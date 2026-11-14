@@ -1,7 +1,9 @@
 // P2's guarantee (docs/plans/p2-saves-write-what-changed.md): a save that
 // reads only what changed writes the files a full render writes (by file
 // since EA12a, and rendering only the files its writes reach since EA12b,
-// docs/plans/ea12-the-folder-of-org-files.md), and the files join into the
+// docs/plans/ea12-the-folder-of-org-files.md; by heading since EA15b, the
+// headings the writes reached from the index and every other one from the
+// text the last save wrote, docs/plans/ea15-the-budgets.md), and the files join into the
 // one text the index renders whole: a load of them builds what the index
 // holds, the order of every list included. Each case drives the services,
 // then saves through the writer into a copy of the folder that only the
@@ -32,6 +34,7 @@ import type { Database } from 'better-sqlite3'
 import { openDatabase } from '../db/index.js'
 import { blobId, leftOut, readIndexZone, recordUnwritten, unwrittenBlocks } from '../org-file-state.js'
 import { addTag, addTagProperty, getOrCreateDate, removeTagProperty, updateBlock } from '../services/blocks.js'
+import { movePlacement } from '../services/placements.js'
 import type { Ctx } from '../services/context.js'
 import { FAVORITES_BLOCK_ID, HOME_BLOCK_ID, ROOT_BLOCK_ID, joinFolder, serialize, serializeSubtree } from '@aleph/org'
 import { hostTimeZone } from '@aleph/shared'
@@ -85,18 +88,24 @@ function copyAsLink(db: Database): (blockId: string, parentId: string) => boolea
   return (blockId, parentId) => Number(others.get(blockId, parentId, FAVORITES_BLOCK_ID) ?? 0) > 0
 }
 
-/** `fn` on SOURCE's workspace, its times read and written in `zone`, the Mac's unless named. */
-async function withWorkspace(fn: (ctx: Ctx, check: Check) => void | Promise<void>, zone = hostTimeZone()): Promise<void> {
+/**
+ * `fn` on SOURCE's workspace, its times read and written in `zone`, the
+ * Mac's unless named. The writer keeps `held` files at most: each file it
+ * lets go starts again from its text as the saves left it.
+ */
+async function withWorkspace(fn: (ctx: Ctx, check: Check) => void | Promise<void>, zone = hostTimeZone(), held?: number): Promise<void> {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-org-writer-'))
   const db = openDatabase(dir)
   try {
     loadWorkspace(db, throughFolder(SOURCE, zone), { zone })
-    const writer = new OrgWriter(db)
-    writer.install()
     // The folder as the saves leave it, and what it leaves out, as the
     // session records them: from the load, then only what each save changes.
     const start = renderFolder(db)
     const folder = new Map<string, string>(start.files)
+    // A file the writer doesn't hold starts from its text there, as the
+    // session's starts from the copy its last save wrote (EA15b).
+    const writer = new OrgWriter(db, null, path => folder.get(path) ?? null, held)
+    writer.install()
     // And each file recorded, as a save records it: what a month's file was
     // before a save is read from there.
     const record = (path: string, text: string | null) => {
@@ -327,6 +336,64 @@ describe('away from home (docs/plans/home-time-zone.md)', () => {
 // More walks, each from a seed of its own: `WRITER_SEEDS=20` runs twenty.
 const SEEDS = Number(process.env['WRITER_SEEDS'] ?? 1)
 const FIRST_SEED = Number(process.env['WRITER_SEED_FROM'] ?? 0)
+
+describe('a save by heading (EA15b, docs/plans/ea15-the-budgets.md, part 1)', () => {
+  it.each(Array.from({ length: SEEDS }, (_, i) => FIRST_SEED + i))('1,000 steps keeping one file, each other file started again from its text, each save equal to a full render (seed %i)', async seed => {
+    await withWorkspace(
+      async (ctx, check) => {
+        const { ops, at, pick } = walkOps(ctx, seeded(0x15b + seed))
+        for (at.n = 0; at.n < 1000; at.n++) {
+          if (at.n % 100 === 0) await new Promise(resolve => setImmediate(resolve))
+          try {
+            pick(ops)()
+          } catch {
+            // A refused operation changes nothing.
+          }
+          check(`step ${at.n}`)
+        }
+      },
+      hostTimeZone(),
+      1,
+    )
+  }, 300_000)
+
+  it('a Tab in a page of 50,000 rows reads the rows it moved and the lists above them', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'aleph-org-writer-'))
+    const db = openDatabase(dir)
+    try {
+      const PAGE = 'bb000000-0000-4000-a000-000000000000'
+      const row = (n: number) => `bb000000-0000-4000-a000-${(n + 1).toString(16).padStart(12, '0')}`
+      const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: [2026-09-27 Sun 09:00]\n:END:\n`
+      let text = `* Root\n${drawer(ROOT_BLOCK_ID)}** Home\n${drawer(HOME_BLOCK_ID)}*** A page\n${drawer(PAGE)}`
+      for (let i = 0; i < 50_000; i++) text += `**** Row ${i}\n${drawer(row(i))}`
+      loadWorkspace(db, text)
+      const ctx: Ctx = { db, requestOrgSync: () => {} }
+      const folder = new Map<string, string>(renderFolder(db).files)
+      const writer = new OrgWriter(db, null, path => folder.get(path) ?? null)
+      writer.install()
+      const placement = db.prepare('SELECT id FROM placements WHERE block_id = ? AND parent_id = ?').pluck()
+      // Row n under row n - 1, its first child: the page's list and row n - 1's change.
+      const tab = (n: number): RenderedOrg => {
+        movePlacement(ctx, placement.get(row(n), PAGE) as string, row(n - 1), 'a0')
+        const saved = writer.render()
+        for (const [path, text] of saved.files) if (text !== null) folder.set(path, text)
+        sameAsFull(db, saved)
+        return saved
+      }
+      // Home's file, started from its text, then held. The rows read: Root's
+      // six anchors, which the walk reads to find Home's file (Home among
+      // them), the page and the two rows; none of the page's other rows.
+      for (const saved of [tab(25_000), tab(30_000)]) {
+        expect([...saved.files.keys()]).toEqual(['home.org'])
+        expect(saved.rows).toBe(9)
+      }
+      writer.uninstall()
+    } finally {
+      db.close()
+      rmSync(dir, { recursive: true, force: true })
+    }
+  }, 120_000)
+})
 
 describe('a random walk over the same operations', () => {
   it.each(Array.from({ length: SEEDS }, (_, i) => FIRST_SEED + i))('2,000 steps, each save equal to a full render (seed %i)', async seed => {
