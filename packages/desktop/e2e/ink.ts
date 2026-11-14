@@ -25,8 +25,10 @@ export interface Clip {
  * The pixels inside `clip` that differ from its top-left corner, the
  * background, as a box in the page's CSS pixels; null when nothing draws
  * there. Read at the device's scale, so to a fraction of a CSS pixel.
+ * `threshold`: how far a pixel's channels, summed, differ before it counts
+ * as ink; a faint mark (a guide line) wants less than text does.
  */
-export async function inkIn(page: Page, area: Clip): Promise<Ink | null> {
+export async function inkIn(page: Page, area: Clip, threshold = 60): Promise<Ink | null> {
   // Whole pixels: a clip with a fraction draws shifted by it, so one edge
   // read a pixel apart from one clip to the next, and a 1 and a 2 on one
   // line came out 1.5px apart (2026-11-07).
@@ -34,7 +36,7 @@ export async function inkIn(page: Page, area: Clip): Promise<Ink | null> {
   const y = Math.floor(area.y)
   const clip = { x, y, width: Math.ceil(area.x + area.width) - x, height: Math.ceil(area.y + area.height) - y }
   const png = await page.screenshot({ clip, scale: 'device', caret: 'initial', animations: 'disabled' })
-  return page.evaluate(async ({ b64, clip }) => {
+  return page.evaluate(async ({ b64, clip, threshold }) => {
     // The page's content policy refuses a data: fetch; the bytes decode here.
     const bytes = Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0))
     const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
@@ -51,7 +53,7 @@ export async function inkIn(page: Page, area: Clip): Promise<Ink | null> {
     for (let y = 0; y < bitmap.height; y++) {
       for (let x = 0; x < bitmap.width; x++) {
         const i = (y * bitmap.width + x) * 4
-        if (Math.abs(d[i]! - r0) + Math.abs(d[i + 1]! - g0) + Math.abs(d[i + 2]! - b0) <= 60) continue
+        if (Math.abs(d[i]! - r0) + Math.abs(d[i + 1]! - g0) + Math.abs(d[i + 2]! - b0) <= threshold) continue
         top = Math.min(top, y)
         bottom = Math.max(bottom, y + 1)
         left = Math.min(left, x)
@@ -60,7 +62,7 @@ export async function inkIn(page: Page, area: Clip): Promise<Ink | null> {
     }
     if (top === Infinity) return null
     return { top: clip.y + top / scale, bottom: clip.y + bottom / scale, left: clip.x + left / scale, right: clip.x + right / scale }
-  }, { b64: png.toString('base64'), clip })
+  }, { b64: png.toString('base64'), clip, threshold })
 }
 
 /** The ink of `text`, the first run of it inside `within`. */

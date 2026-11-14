@@ -645,6 +645,18 @@ body.outliner-dnd-active * {
   transition: opacity var(--motion-quick) var(--ease-out);
 }
 
+/* The guide ends where the thread turns into the list's last row (your
+   Inbox and answer, 2026-11-14): with the path in the last row, the thread
+   covers the guide down to its curve, and the guide below it would run on
+   as a grey stub. The guide fades out over `quick` as the thread fades in,
+   and comes back at once when the thread goes, as the thread does; while
+   the row travels, the thread waits and the guide stays. Anything after the
+   last row in the list (a "show more", an add row) keeps the guide. */
+.outline-item-children:has(> .outline-item:last-child:not(.block-properties-item):is(:focus-within, [data-on-path]):not([style*='translate']:not([data-landed])))::before {
+  opacity: 0;
+  transition: opacity var(--motion-quick) var(--ease-out);
+}
+
 @starting-style {
   .outline-item-children:has(> .outline-item:not(.block-properties-item):is(:focus-within, [data-on-path]))::after,
   .outline-item:not(.block-properties-item):has(> .outline-item-children > .outline-item:not(.block-properties-item):is(:focus-within, [data-on-path])) > .outline-item-row::after {

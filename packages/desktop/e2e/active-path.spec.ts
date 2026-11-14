@@ -5,6 +5,7 @@
 
 import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith } from './workspace.js'
+import { inkIn } from './ink.js'
 
 const STAMP = '[2026-10-14 Tue 09:00]'
 const d = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -86,6 +87,56 @@ test('the thread runs from each ancestor down to the active row, and goes with f
     await ws.close()
   }
 })
+
+/**
+ * The ink of a list's guide below `text`'s bullet, at the guide's column:
+ * null when nothing draws there.
+ */
+async function guideBelow(page: Page, list: string, text: string) {
+  const box = (await item(page, list).locator(':scope > .outline-item-children').boundingBox())!
+  const bullet = (await item(page, text).locator('.outline-item-bullet').first().boundingBox())!
+  const from = bullet.y + bullet.height / 2 + 2
+  // The guide is faint: a few levels from the ground in either theme.
+  return inkIn(page, { x: box.x + 7, y: from, width: 5, height: box.y + box.height - from }, 12)
+}
+
+// With the caret in a list's last row, the guide ends at the thread's curve:
+// no grey stub below it (your Inbox, 2026-11-14), in either theme. Off the
+// last row, the guide runs on to the list's bottom.
+for (const theme of ['light', 'dark'] as const) {
+  test(`the guide ends at the thread's curve into a list's last row, ${theme}`, async () => {
+    const ws = await launchWith(ORG)
+    try {
+      const { page } = ws
+      await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme)
+      await gotoSection(page, 'Home')
+      for (const t of ['Projects', 'Beta']) {
+        await item(page, t).locator('.outline-item-bullet').first().click()
+        await expect(item(page, t).locator('.outline-item-children').first()).toBeVisible()
+      }
+      await editor(page, 'Two').click()
+      await page.waitForTimeout(400)
+      expect(await guideBelow(page, 'Beta', 'Two')).toBeNull()
+      // One, above the last row: the guide runs on past One's bullet, beside Two.
+      await editor(page, 'One').click()
+      await page.waitForTimeout(400)
+      const below = await guideBelow(page, 'Beta', 'One')
+      expect(below).not.toBeNull()
+      const list = (await item(page, 'Beta').locator(':scope > .outline-item-children').boundingBox())!
+      expect(below!.bottom).toBeGreaterThan(list.y + list.height - 2)
+      // Gamma, last under Projects, a level up: Projects' guide ends at its curve.
+      await editor(page, 'Gamma').click()
+      await page.waitForTimeout(400)
+      expect(await guideBelow(page, 'Projects', 'Gamma')).toBeNull()
+      // Focus gone: the guide is back whole, at once.
+      await editor(page, 'Elsewhere').click()
+      await page.waitForTimeout(50)
+      expect(await guideBelow(page, 'Projects', 'Gamma')).not.toBeNull()
+    } finally {
+      await ws.close()
+    }
+  })
+}
 
 // A row's travel (a Tab, a move) is a transform the thread's anchor doesn't
 // follow: the thread to it ended where the row would land, through its
