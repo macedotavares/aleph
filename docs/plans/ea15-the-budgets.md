@@ -210,6 +210,9 @@ each wait is. Nothing is built before.
    Recommended: **by heading**. It ends the wait with no change to what you
    read in Emacs, and E31 reuses it. Files of their own can follow if
    iCloud's upload of large files shows up as a cost.
+   **Your answer, 2026-11-14: by heading.** A save writes the headings
+   that changed into the text Aleph last wrote; the folder stays as you
+   read it. The whole file still goes to disk and to iCloud at each save.
 4. **Where the first open, a join and a large take run** (E28, E29, E21).
    Today the first open of a workspace with no index freezes Aleph for 21 s
    at 100k and 2 minutes at 500k, and at a million it runs out of memory
@@ -230,6 +233,12 @@ each wait is. Nothing is built before.
    Recommended: **a process of their own**. Only a separate process gets
    past the shared 4 GB, and the progress EA15d shows needs the main
    process free.
+   **Your answer, 2026-11-14: a process of their own.** The first open, a
+   join and a large take run in a utility process that hands the index
+   over, the job `rebuild-behind.ts` runs on a thread today moved there.
+   Whether a million then runs once open (the session, the search thread
+   and the snapshot's thread share the 4 GB) is the probe's to say after
+   the fix, and a miss comes back to you.
 5. **What a rename does to the fields that name the node** (E22). Today a
    word typed in a node that many rows name in a field rewrites the name
    in every one of them, in the index and in the files: 0.2 s in showoff
@@ -248,6 +257,11 @@ each wait is. Nothing is built before.
    Recommended: **the name kept by the node, files caught up after**. The
    wait ends in Aleph, Emacs keeps the names, and no saved search re-tests
    a row whose only change is a name.
+   **Your answer, 2026-11-14: the name kept by the node, files caught up
+   after.** A rename writes one row; Aleph shows the new name everywhere
+   at once, and the files holding a value that names the node catch up
+   once the writes pause. A load takes a node's name from its own
+   heading, whatever label a value carries.
 
 Claude's calls, written here for you to overturn:
 
