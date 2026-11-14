@@ -1,6 +1,6 @@
 import { historyScope } from './history-scope.js'
 import { DEFAULT_WORKSPACE_SETTINGS, type WorkspaceSettings } from '@aleph/shared'
-import type { ChangeSet, ChildPlace, ChildrenWindowRead, ConvertedToClone, EntriesWindowRead, ListWindow, ClearedTemplateMark, RemovedEmptyRow, RemovedRow, OutlineEdit, OutlineEditAnswer, Clipping, InverseRelation, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, RestoredBlock, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload, DayRows } from '@aleph/shared'
+import type { ChangeSet, ChildPlace, ChildrenWindowRead, ConvertedToClone, EntriesWindowRead, ListWindow, ClearedTemplateMark, RemovedEmptyRow, RemovedValue, RemovedRow, OutlineEdit, OutlineEditAnswer, Clipping, InverseRelation, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, RestoredBlock, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload, DayRows } from '@aleph/shared'
 import type {
   BlockView,
   CaptureKeyStatus,
@@ -1344,8 +1344,18 @@ export async function rebindPropertyValueRef(
   return invoke<void>('rebind_property_value_ref', { valueId, newRefBlockId, label })
 }
 
-export async function removePropertyValue(valueId: string): Promise<void> {
-  return invoke<void>('remove_property_value', { valueId })
+/**
+ * Remove a value. With `trashNode` (the user's removal), the node it named
+ * goes to the Trash with it when it lived only in the field and held
+ * something; the answer names it.
+ */
+export async function removePropertyValue(valueId: string, trashNode = false): Promise<RemovedValue> {
+  return invoke<RemovedValue>('remove_property_value', { valueId, trashNode })
+}
+
+/** The undo of a removal that put the value's node in the Trash: the node back, then the value. */
+export async function restoreRemovedValue(field: FieldAddress, value: string, refBlockId: string | null, trashed: string): Promise<PropertyValue> {
+  return invoke<PropertyValue>('restore_removed_value', { field, value, refBlockId, trashed })
 }
 
 export async function hideBlockField(blockId: string, propertyId: string): Promise<HiddenBlockField> {

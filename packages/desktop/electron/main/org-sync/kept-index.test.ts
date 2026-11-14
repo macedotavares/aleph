@@ -30,6 +30,7 @@ import {
   setTaskState,
   updateBlock,
 } from '../services/blocks.js'
+import { removeValue, restoreRemovedValue } from '../services/value-removal.js'
 import type { Ctx } from '../services/context.js'
 import { setCodeHeader } from '../services/code-blocks.js'
 import { clipPassage } from '../services/clippings.js'
@@ -254,6 +255,40 @@ describe('an index opened without a load is the one a rebuild makes', () => {
     expectSame(kept, rebuilt)
     expect(kept.file).toContain('as you can imagine. \n')
     expect(kept.file).toContain('a row typed  \n')
+  })
+
+  it('after a field value that held text, made in its field, removed to the Trash, and another one undone (2026-11-14)', () => {
+    const WHO = 'fd000000-0000-4000-a000-000000000098'
+    const withField =
+      SOURCE.replace(h(3, 'Project', PROJECT), h(3, 'Project', PROJECT, `:participantes: [[id:${PERSON}][Ana]]\n`)) +
+      h(3, 'participantes', WHO, ':TYPE: text\n:MULTI: true\n')
+    const source = withField.replace(h(3, 'participantes', WHO, ':TYPE: text\n:MULTI: true\n'), '').replace(
+      h(2, 'Properties', '00000000-0000-0000-0000-000000000005'),
+      h(2, 'Properties', '00000000-0000-0000-0000-000000000005') + h(3, 'participantes', WHO, ':TYPE: text\n:MULTI: true\n'),
+    )
+    const address = (ctx: Ctx) => {
+      const f = getBlockProperties(ctx, PROJECT).find(p => p.propertyId === WHO)!
+      return { id: f.id, blockId: PROJECT, propertyId: WHO }
+    }
+    const made = (ctx: Ctx, name: string) => {
+      const node = createBlock(ctx, name, null, null, '').block.id
+      return { node, value: addPropertyValue(ctx, address(ctx), name, node).id }
+    }
+    const { path, kept, rebuilt } = sessionOf(
+      source,
+      ctx => {
+        const { value } = made(ctx, 'Joaquim')
+        removeValue(ctx, value, true)
+      },
+      ctx => {
+        const { node, value } = made(ctx, 'Joana')
+        removeValue(ctx, value, true)
+        restoreRemovedValue(ctx, address(ctx), 'Joana', node, node)
+      },
+    )
+    expect(path).toBe('kept')
+    expectSame(kept, rebuilt)
+    expect(kept.file).toContain('[Joana]]')
   })
 
   it('after a block with rows under it goes to the trash', () => {

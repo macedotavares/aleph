@@ -914,6 +914,15 @@ export interface FieldAddress {
   propertyId: string | null
 }
 
+/**
+ * What removing a field's value did besides (2026-11-14): the node it named,
+ * gone to the Trash with it, when that node lived only in the field and held
+ * something (text, a note, rows, an image); null otherwise.
+ */
+export interface RemovedValue {
+  trashed: string | null
+}
+
 export interface PropertyValue {
   id: string
   propertyId: string

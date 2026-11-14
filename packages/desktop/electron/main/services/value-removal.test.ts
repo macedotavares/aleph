@@ -1,0 +1,115 @@
+// A field's value removed by the user (2026-11-14): the node it named goes to
+// the Trash with it when it lived only in the field and held something, the
+// Trash lists it, and the undo brings both back as they were.
+
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { Database } from 'better-sqlite3'
+import { LIBRARY_BLOCK_ID, type FieldAddress } from '@aleph/shared'
+import { openDatabase } from '../db/index.js'
+import { loadWorkspace } from '../org-sync/load.js'
+import { trashShown } from '../org-sync/trash-render.js'
+import type { Ctx } from './context.js'
+import { addPropertyValue, createBlock, getBlockProperties } from './blocks.js'
+import { removeValue, restoreRemovedValue } from './value-removal.js'
+
+const STAMP = '[2026-11-14 Fri 09:00]'
+const h = (lvl: number, title: string, id: string, extra = '') =>
+  `${'*'.repeat(lvl)} ${title}\n:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
+const id = (n: number) => `vr000000-0000-4000-a000-0000000000${String(n).padStart(2, '0')}`
+const MEETING = id(1)
+const ANA = id(2)
+const WHO = id(3)
+
+// A meeting whose participants field names Ana, who has a place on Home.
+const SOURCE =
+  h(1, 'Root', '00000000-0000-0000-0000-000000000001') +
+  h(2, 'Home', '00000000-0000-0000-0000-000000000008') +
+  h(3, 'Christmas campaign', MEETING, `:participantes: [[id:${ANA}][Ana]]\n`) +
+  h(3, 'Ana', ANA) +
+  h(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
+  h(3, 'participantes', WHO, ':TYPE: text\n:MULTI: true\n')
+
+let dir: string
+let db: Database
+const ctx = (): Ctx => ({ db, requestOrgSync: () => {} })
+
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'aleph-value-removal-'))
+  db = openDatabase(dir)
+  loadWorkspace(db, SOURCE)
+})
+
+afterEach(() => {
+  db.close()
+  rmSync(dir, { recursive: true, force: true })
+})
+
+const field = (): FieldAddress => {
+  const f = getBlockProperties(ctx(), MEETING).find((p) => p.propertyId === WHO)!
+  return { id: f.id, blockId: MEETING, propertyId: WHO }
+}
+
+/** A node made in the field, as the value cell makes one: no place, then the value. */
+function madeInField(content: string): { node: string; value: string } {
+  const node = createBlock(ctx(), content, null, null, '').block.id
+  const value = addPropertyValue(ctx(), field(), content, node)
+  return { node, value: value.id }
+}
+
+const inTrash = (blockId: string) => db.prepare('SELECT 1 FROM trash WHERE block_id = ?').get(blockId) !== undefined
+const places = (blockId: string) => db.prepare('SELECT parent_id FROM placements WHERE block_id = ?').pluck().all(blockId) as string[]
+const values = () => getBlockProperties(ctx(), MEETING).find((p) => p.propertyId === WHO)!.values.map((v) => v.refBlockId)
+
+describe('a value removed from its field', () => {
+  it('takes a node that lived only there and held text to the Trash, which lists it', () => {
+    const { node, value } = madeInField('Joaquim')
+    expect(removeValue(ctx(), value, true)).toEqual({ trashed: node })
+    expect(inTrash(node)).toBe(true)
+    expect(values()).toEqual([ANA])
+    expect(trashShown(db).map((t) => t.id)).toContain(node)
+  })
+
+  it('and the undo brings both back as they were: the value in its field, the node in no place', () => {
+    const { node, value } = madeInField('Joaquim')
+    removeValue(ctx(), value, true)
+    const back = restoreRemovedValue(ctx(), field(), 'Joaquim', node, node)
+    expect(back.refBlockId).toBe(node)
+    expect(inTrash(node)).toBe(false)
+    expect(places(node)).toEqual([])
+    expect(values()).toEqual([ANA, node])
+  })
+
+  it('and the undo after a Restore from the Trash keeps the node where the Restore put it', () => {
+    const { node, value } = madeInField('Joaquim')
+    removeValue(ctx(), value, true)
+    db.prepare('DELETE FROM trash WHERE block_id = ?').run(node)
+    restoreRemovedValue(ctx(), field(), 'Joaquim', node, node)
+    expect(places(node)).toEqual([LIBRARY_BLOCK_ID])
+    expect(values()).toEqual([ANA, node])
+  })
+
+  it('leaves an empty node as it did: nothing to keep', () => {
+    const { node, value } = madeInField('')
+    expect(removeValue(ctx(), value, true)).toEqual({ trashed: null })
+    expect(inTrash(node)).toBe(false)
+  })
+
+  it('leaves a node that stands somewhere, or that another value names', () => {
+    const ana = getBlockProperties(ctx(), MEETING).find((p) => p.propertyId === WHO)!.values.find((v) => v.refBlockId === ANA)!
+    expect(removeValue(ctx(), ana.id, true)).toEqual({ trashed: null })
+    expect(inTrash(ANA)).toBe(false)
+    const { node, value } = madeInField('Joaquim')
+    addPropertyValue(ctx(), field(), 'Joaquim', node)
+    expect(removeValue(ctx(), value, true)).toEqual({ trashed: null })
+    expect(inTrash(node)).toBe(false)
+  })
+
+  it('leaves the node alone when the removal is not the user\'s', () => {
+    const { node, value } = madeInField('Joaquim')
+    expect(removeValue(ctx(), value, false)).toEqual({ trashed: null })
+    expect(inTrash(node)).toBe(false)
+  })
+})

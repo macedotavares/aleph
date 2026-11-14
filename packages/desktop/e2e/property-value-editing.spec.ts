@@ -12,7 +12,7 @@
 // price of having one renderer, and the reason to keep the receipts.
 
 import { expect, test } from '@playwright/test'
-import { gotoSection, launchWith, openFieldFromTray, VALUE_EDITING } from './workspace.js'
+import { gotoSection, launchWith, openFieldFromTray, VALUE_EDITING, workspaceText } from './workspace.js'
 import type { Page, ElectronApplication } from 'playwright'
 
 /**
@@ -122,6 +122,31 @@ test.describe('Enter and Backspace', () => {
       await expect(page.locator('.hoist-title, .block-editor-input').first()).toBeVisible()
     })
   })
+})
+
+// A value typed in its field is a node that lives there alone: deleted, it
+// goes to the Trash with its text, and Cmd+Z brings both back (2026-11-14).
+test('a value deleted from its field goes to the Trash, and undo brings it back', async () => {
+  const ws = await launchWith(VALUE_EDITING)
+  const { page } = ws
+  try {
+    await openDraft(page)
+    await addValueTo(page, 'status')
+    await page.keyboard.type('Joaquim')
+    await page.locator('.hoist-title, .section-title').first().click()
+    await page.waitForTimeout(700)
+    await valuesOf(page, 'status').first().locator('.block-editor-input').click()
+    await page.keyboard.press('Meta+Shift+Backspace')
+    await expect(valuesOf(page, 'status').filter({ hasText: 'Joaquim' })).toHaveCount(0)
+    await gotoSection(page, 'Trash')
+    await expect(page.locator('.trash-entry .block-editor-input', { hasText: /^Joaquim$/ })).toHaveCount(1)
+    await page.keyboard.press('Meta+z')
+    await expect(page.locator('.trash-entry .block-editor-input', { hasText: /^Joaquim$/ })).toHaveCount(0)
+    // The value is back in Draft's field, in the file.
+    await expect.poll(() => workspaceText(ws.dir)).toMatch(/:status: \[\[id:[^\]]+\]\[Joaquim\]\]/)
+  } finally {
+    await ws.close()
+  }
 })
 
 test.describe('the candidate list', () => {

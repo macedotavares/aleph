@@ -1,0 +1,78 @@
+// A field's value removed by the user (2026-11-14, the backlog's item on
+// removed values). A node made in a field lives there alone: it has no place,
+// no tag and nothing else naming it. Taken out of its field it was a stub the
+// files leave out, so the next load dropped it, with its text or its image,
+// and only Undo or History could bring it back. Now such a node goes to the
+// Trash with the value when it holds anything, in the same call, so one undo
+// step brings both back; an empty one goes as before.
+//
+// The Trash lists a block by a place it held, and its file writes it there
+// (`trashShown`, `trash-render.ts`), so the node is filed in the Library as
+// it goes: the Trash shows it, and Restore brings it back to the Library,
+// where nothing naming it marks it an orphan. The undo takes that entry away
+// again, so the node is the value's alone, as it was.
+
+import { LIBRARY_BLOCK_ID, type FieldAddress, type PropertyValue, type RemovedValue } from '@aleph/shared'
+import type { Ctx } from './context.js'
+import { statement } from '../db/statements.js'
+import { addPropertyValue, removePropertyValue } from './blocks.js'
+import { fileInLibrary } from './library-filing.js'
+import { restoreBlock, trashBlock } from './trash.js'
+
+const PLUCK = { pluck: true }
+
+/**
+ * Remove a value; with `trashNode`, the node it named goes to the Trash when
+ * nothing else holds it (`livesNowhere`) and it holds something (`holdsAnything`).
+ */
+export function removeValue(ctx: Ctx, valueId: string, trashNode: boolean): RemovedValue {
+  const node = statement(ctx.db, 'SELECT ref_block_id FROM block_property_values WHERE id = ?', PLUCK).get(valueId) as string | null | undefined
+  removePropertyValue(ctx, valueId)
+  if (!trashNode || node === null || node === undefined) return { trashed: null }
+  if (!livesNowhere(ctx, node) || !holdsAnything(ctx, node)) return { trashed: null }
+  fileInLibrary(ctx.db, node)
+  trashBlock(ctx, node)
+  return { trashed: node }
+}
+
+/**
+ * The undo of `removeValue`: the node it put in the Trash back, its Library
+ * entry gone again (unless something else placed it there since), and the
+ * value back in its field.
+ */
+export function restoreRemovedValue(ctx: Ctx, field: FieldAddress, value: string, refBlockId: string | null, trashed: string): PropertyValue {
+  const { db } = ctx
+  // A Restore from the Trash since brought it back already.
+  const inTrash = statement(db, 'SELECT 1 FROM trash WHERE block_id = ? AND root_id IS NULL', PLUCK).get(trashed) !== undefined
+  if (inTrash) {
+    restoreBlock(ctx, trashed)
+    const elsewhere = statement(db, 'SELECT EXISTS (SELECT 1 FROM placements WHERE block_id = ? AND parent_id IS NOT ?)', PLUCK).get(trashed, LIBRARY_BLOCK_ID) === 1
+    if (!elsewhere) statement(db, 'DELETE FROM placements WHERE block_id = ? AND parent_id = ?').run(trashed, LIBRARY_BLOCK_ID)
+  }
+  return addPropertyValue(ctx, field, value, refBlockId)
+}
+
+/** No place (the Library's included), no other value naming it, no live text linking to it, and not in the trash. */
+function livesNowhere(ctx: Ctx, id: string): boolean {
+  const { db } = ctx
+  const held = statement(
+    db,
+    `SELECT EXISTS (SELECT 1 FROM placements WHERE block_id = @id)
+         OR EXISTS (SELECT 1 FROM trash WHERE block_id = @id)
+         OR EXISTS (SELECT 1 FROM block_property_values WHERE ref_block_id = @id)
+         OR EXISTS (SELECT 1 FROM block_links l WHERE l.target = @id AND l.kind = 'id'
+                      AND l.source_id NOT IN (SELECT block_id FROM trash))
+         OR NOT EXISTS (SELECT 1 FROM blocks WHERE id = @id)`,
+    PLUCK,
+  ).get({ id }) as number
+  return held === 0
+}
+
+/** Text, a note, or rows of its own: an image's value is its file's link, text too. */
+function holdsAnything(ctx: Ctx, id: string): boolean {
+  const { db } = ctx
+  const row = statement(db, 'SELECT content, note FROM blocks WHERE id = ?').get(id) as { content: string; note: string | null } | undefined
+  if (row === undefined) return false
+  if (row.content.replace(/[​﻿]/gu, '').trim() !== '' || (row.note ?? '') !== '') return true
+  return statement(db, 'SELECT EXISTS (SELECT 1 FROM placements WHERE parent_id = ?)', PLUCK).get(id) === 1
+}

@@ -1136,10 +1136,12 @@ async function applyCommand(
     }
     case 'removePropertyValue': {
       if (dir === 'undo') {
-        const created = await svc.addPropertyValue(cmd.field, cmd.value, cmd.refBlockId)
+        const created = cmd.trashed !== null
+          ? await svc.restoreRemovedValue(cmd.field, cmd.value, cmd.refBlockId, cmd.trashed)
+          : await svc.addPropertyValue(cmd.field, cmd.value, cmd.refBlockId)
         cmd.valueId = created.id
       } else {
-        await svc.removePropertyValue(cmd.valueId)
+        cmd.trashed = (await svc.removePropertyValue(cmd.valueId, true)).trashed
       }
       return
     }

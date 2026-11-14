@@ -31,6 +31,7 @@ import * as graphKept from '../services/graph-kept.js'
 import { changeSeq, everythingSeq } from './graph-changed.js'
 import * as assetWidths from '../services/asset-widths.js'
 import * as trash from '../services/trash.js'
+import * as valueRemoval from '../services/value-removal.js'
 import * as trashView from '../services/trash-view.js'
 import * as tagContainers from '../services/tag-containers.js'
 import * as tagColors from '../services/tag-colors.js'
@@ -172,7 +173,9 @@ export const HANDLERS: Record<string, Handler> = {
   can_tick: (c, x) => tagTasks.canTick(c.db, a(x, 'blockId')),
   rebind_property_value_ref: (c, x) =>
     blocks.rebindPropertyValueRef(c, a(x, 'valueId'), a(x, 'newRefBlockId'), a(x, 'label')),
-  remove_property_value: (c, x) => blocks.removePropertyValue(c, a(x, 'valueId')),
+  remove_property_value: (c, x) => valueRemoval.removeValue(c, a(x, 'valueId'), a<boolean | undefined>(x, 'trashNode') === true),
+  restore_removed_value: (c, x) =>
+    valueRemoval.restoreRemovedValue(c, a(x, 'field'), a(x, 'value'), a(x, 'refBlockId'), a(x, 'trashed')),
   hide_block_field: (c, x) => blocks.hideBlockField(c, a(x, 'blockId'), a(x, 'propertyId')),
   show_block_field: (c, x) => blocks.showBlockField(c, a(x, 'blockId'), a(x, 'propertyId')),
   unhide_block_field: (c, x) => blocks.unhideBlockField(c, a<HiddenBlockField>(x, 'receipt')),

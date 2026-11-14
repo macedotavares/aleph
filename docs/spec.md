@@ -2282,7 +2282,11 @@ when it is an orphan. An empty row that holds nothing else and has one place
 goes for good, and leaves nothing in the Trash; an undo makes it again
 (2026-10-28). Backspace on an empty row removes it as a delete does, to the
 trash, and puts the caret at the end of the row above. A property value left empty
-removes the value.
+removes the value. A value you delete whose node lived only in its field (a
+name typed there, an image pasted there) takes the node to the Trash with it
+when it holds anything, filed in the Library, so the Trash lists it and
+Restore brings it back to the Library; one undo puts the value back in its
+field, the node with it, and an empty one goes as before (2026-11-14).
 
 A blank row a step created and nobody used goes with that step's undo, so
 undo never brings back empty rows.

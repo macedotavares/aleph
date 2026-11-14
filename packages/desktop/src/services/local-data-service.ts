@@ -1,4 +1,4 @@
-import type { ChildPlace, ChildrenWindowRead, ClearedTemplateMark, ConvertedToClone, EntriesWindowRead, RemovedEmptyRow, RemovedRow, ListWindow, Clipping, OutlineEdit, OutlineEditAnswer, InverseRelation, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, RestoredBlock, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload, DayRows } from '@aleph/shared'
+import type { ChildPlace, ChildrenWindowRead, ClearedTemplateMark, ConvertedToClone, EntriesWindowRead, RemovedEmptyRow, RemovedValue, RemovedRow, ListWindow, Clipping, OutlineEdit, OutlineEditAnswer, InverseRelation, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, RestoredBlock, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload, DayRows } from '@aleph/shared'
 import type {
   CaptureDraft,
   HiddenBlockField,
@@ -351,7 +351,10 @@ export interface LocalDataService {
    */
   setDatePropertyValue(valueId: string, value: string, before: string, repeat?: DateRepeatChange): Promise<void>
   canTick(blockId: string): Promise<boolean>
-  removePropertyValue(valueId: string): Promise<void>
+  /** With `trashNode`, the user's removal: the node it named to the Trash when it lived only there and held something. */
+  removePropertyValue(valueId: string, trashNode?: boolean): Promise<RemovedValue>
+  /** The undo of a removal that put the value's node in the Trash. */
+  restoreRemovedValue(field: FieldAddress, value: string, refBlockId: string | null, trashed: string): Promise<PropertyValue>
   /** × on a field: its values go, and a tag field is hidden on this block. */
   hideBlockField(blockId: string, propertyId: string): Promise<HiddenBlockField>
   /** Undo of a hide: the field's rows back, shown again. */
@@ -635,7 +638,8 @@ class ElectronLocalDataService implements LocalDataService {
   canTick(blockId: string) {
     return ipc.canTick(blockId)
   }
-  removePropertyValue(valueId: string) { return ipc.removePropertyValue(valueId) }
+  removePropertyValue(valueId: string, trashNode?: boolean) { return ipc.removePropertyValue(valueId, trashNode) }
+  restoreRemovedValue(field: FieldAddress, value: string, refBlockId: string | null, trashed: string) { return ipc.restoreRemovedValue(field, value, refBlockId, trashed) }
   hideBlockField(blockId: string, propertyId: string) { return ipc.hideBlockField(blockId, propertyId) }
   unhideBlockField(receipt: HiddenBlockField) { return ipc.unhideBlockField(receipt) }
   showBlockField(blockId: string, propertyId: string) { return ipc.showBlockField(blockId, propertyId) }

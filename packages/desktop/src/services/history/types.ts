@@ -241,6 +241,8 @@ export type Command =
       field: FieldAddress
       value: string
       refBlockId: string | null
+      /** The node the removal put in the Trash with it, which the undo restores first. */
+      trashed: string | null
     }
   | {
       kind: 'reorderPropertyValues'

@@ -269,13 +269,16 @@ export async function recordRemovePropertyValue(
   value: string,
   refBlockId: string | null,
 ): Promise<void> {
-  await svc().removePropertyValue(valueId)
+  // The node it named goes to the Trash with it when it lived only in the
+  // field and held something (2026-11-14); the undo brings both back.
+  const { trashed } = await svc().removePropertyValue(valueId, true)
   historyStore.run({
     kind: 'removePropertyValue',
     valueId,
     field,
     value,
     refBlockId,
+    trashed,
   })
 }
 

@@ -311,8 +311,11 @@ export class RecordedLocalDataService implements LocalDataService {
     }
   }
   getPinnedBlocks() { return this.raw.getPinnedBlocks() }
-  removePropertyValue(valueId: string) {
-    return this.raw.removePropertyValue(valueId)
+  removePropertyValue(valueId: string, trashNode?: boolean) {
+    return this.raw.removePropertyValue(valueId, trashNode)
+  }
+  restoreRemovedValue(field: FieldAddress, value: string, refBlockId: string | null, trashed: string) {
+    return this.raw.restoreRemovedValue(field, value, refBlockId, trashed)
   }
   // Not undo steps yet: the field's values need a snapshot to come back
   // (TASKS.md, undo coverage). A hidden tag field comes back, empty, from
