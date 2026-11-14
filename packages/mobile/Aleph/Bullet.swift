@@ -47,8 +47,8 @@ struct Bullet: View {
                 line("clock")
             case .field(let type):
                 switch type {
-                case "text": Text("T").font(.system(size: mark + 1, weight: .medium)).foregroundStyle(Ink.faint)
-                case "number": Text("#").font(.system(size: mark + 1, weight: .medium)).foregroundStyle(Ink.faint)
+                case "text": Text("T").font(Face.text(size: mark + 1, weight: .medium)).foregroundStyle(Ink.faint)
+                case "number": Text("#").font(Face.text(size: mark + 1, weight: .medium)).foregroundStyle(Ink.faint)
                 case "date": line("calendar")
                 case "boolean": line("checkmark.circle")
                 default: line("line.3.horizontal.decrease")

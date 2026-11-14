@@ -46,7 +46,7 @@ nonisolated enum RowText {
             var chip = AttributedString("\u{2009}#\(shown)\u{2009}")
             chip.foregroundColor = paint.text
             chip.backgroundColor = paint.ground
-            chip.font = .footnote.weight(.medium)
+            chip.font = Face.text(.footnote, weight: .medium)
             out += chip
         }
         return out
@@ -60,7 +60,7 @@ nonisolated enum RowText {
         case .code:
             a = AttributedString(run.s)
             // The desktop's 0.92 em.
-            a.font = .system(.callout, design: .monospaced)
+            a.font = Face.code(.callout)
             a.backgroundColor = Ink.codeGround
         case .link(let id):
             a = AttributedString(run.s)

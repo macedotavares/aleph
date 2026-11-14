@@ -38,7 +38,7 @@ struct NodePage: View {
                 }
                 if !backlinks.isEmpty {
                     Text("Linked from")
-                        .font(.footnote.weight(.semibold))
+                        .font(Face.text(.footnote, weight: .semibold))
                         .foregroundStyle(Ink.faint)
                         .padding(.top, 24)
                         .padding(.bottom, 4)
@@ -61,12 +61,12 @@ struct NodePage: View {
     private func header(_ node: SnapshotNode, in s: GraphSnapshot) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             if let title {
-                Text(title).font(.title2.weight(.semibold)).foregroundStyle(Ink.ink)
+                Text(title).font(Face.text(.title2, weight: .semibold)).foregroundStyle(Ink.ink)
             } else {
-                RowContent(id: id, node: node, font: .title2.weight(.semibold))
+                RowContent(id: id, node: node, font: Face.text(.title2, weight: .semibold))
             }
             if let note = node.note, !note.isEmpty {
-                Text(note).font(.subheadline).foregroundStyle(Ink.muted)
+                Text(note).font(Face.text(.subheadline)).foregroundStyle(Ink.muted)
             }
             if let fields = node.fields, !fields.isEmpty {
                 FieldsView(fields: fields).padding(.top, 4)
@@ -102,7 +102,7 @@ struct TodayPage: View {
         } else {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(title).font(.title2.weight(.semibold)).foregroundStyle(Ink.ink)
+                    Text(title).font(Face.text(.title2, weight: .semibold)).foregroundStyle(Ink.ink)
                         .padding(.bottom, 16)
                     if graph.pending(on: today).isEmpty {
                         Text("Nothing yet today.").foregroundStyle(Ink.faint)

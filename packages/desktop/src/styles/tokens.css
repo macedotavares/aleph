@@ -34,10 +34,12 @@
    preference both switch the semantic layer only; nothing below it changes. */
 
 /* The Mac's modifier keys in code (TASKS.md, Styling, your answer of
-   2026-10-13). IBM Plex Mono has no ⌃ ⌘ ⌥ ⇧, so they fell back to Menlo,
+   2026-10-13). The code face had no ⌃ ⌘ ⌥ ⇧ (IBM Plex Mono then, Geist
+   Mono since 2026-11-14), so they fell back to Menlo,
    which draws them at about half a letter's height. These four come from
    JetBrains Mono (OFL 1.1, `fonts/JetBrainsMono-OFL.txt`), whose drawings
-   stand near a capital's height and whose advance is Plex's column, 0.6em,
+   stand near a capital's height and whose advance is the code face's
+   column, 0.6em,
    so a code block's columns hold; DejaVu Sans Mono's, the other face
    measured, are Menlo's small ones. A 3 KB subset, bundled, no network. */
 @font-face {
@@ -351,32 +353,36 @@
      setting later. Nothing in the CSS writes a size, weight, line height or
      tracking of its own (`type-tokens.test.ts`).
 
-     Two faces: the platform's own UI font (SF on macOS) for everything, and
-     IBM Plex Mono for code, bundled with the app (`@fontsource`, loaded in
-     main.tsx; no network), with the Mac's four modifier keys from JetBrains
-     Mono ('Aleph Keys', the @font-face at the top of this file). They are the only places a face is named;
-     everything else inherits, portaled popovers included, since they hang
-     off <body>. */
-  --font-ui: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-code: 'IBM Plex Mono', 'Aleph Keys', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace;
+     Two faces, bundled with the app (`@fontsource-variable`, loaded in
+     main.tsx before the first render; no network), since 2026-11-14: Geist
+     for everything in the window (the outline, the sidebar, Settings;
+     macOS's own menus stay the system's), and Geist Mono for code, with the
+     Mac's four modifier keys from JetBrains Mono ('Aleph Keys', the
+     @font-face at the top of this file). They are the only places a face
+     is named; everything else inherits, portaled popovers included, since
+     they hang off <body>. A glyph Geist lacks falls to the system's face. */
+  --font-ui: 'Geist Variable', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-code: 'Geist Mono Variable', 'Aleph Keys', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace;
   /* The face of what you write (E2, docs/plans/text-settings.md): the UI's,
-     or Serif (New York) or Mono (IBM Plex Mono), from Settings ›
-     Appearance. Rows, titles and notes; the chrome keeps the UI's. */
+     or Serif (New York) or Mono (Geist Mono), from Settings › Appearance.
+     Rows, titles and notes; the chrome keeps the UI's. */
   --font-serif: ui-serif, 'New York', 'Iowan Old Style', Georgia, serif;
   --font-text: var(--font-ui);
   /* The face's glyph box, in ems: the height the browser gives a run of its
-     text, measured in the packaged app (SF 1.178, New York 1.358, Plex Mono
-     1.17). A highlight grows from it to its line, as the selection band and
-     the caret do (D47, D86). */
-  --font-text-box: 1.178;
+     text, measured in the packaged app (Geist 1.3 and Geist Mono 1.3 on
+     2026-11-14; New York 1.358; SF was 1.178, IBM Plex Mono 1.17). A
+     highlight grows from it to its line, as the selection band and the
+     caret do (D47, D86). */
+  --font-text-box: 1.3;
   /* How far a face's glyph box reaches below its baseline, in ems, measured
-     in the packaged app at 14, 15 and 17px (SF 0.2, New York 0.33, Plex Mono
-     0.27): the text face's, and the face an element shows (`--font-descent`),
-     the UI's until what you write takes the text face (outliner.css). What
-     sits on the baseline, drawn from the box's bottom, reads it: a web
-     link's mark (D100). */
-  --font-text-descent: 0.2;
-  --font-descent: 0.2;
+     in the packaged app at 14, 15, 17 and 100px (Geist 0.295 and Geist Mono
+     0.295 on 2026-11-14; New York 0.33; SF was 0.2, Plex Mono 0.27): the
+     text face's, and the face an element shows (`--font-descent`), the UI's
+     until what you write takes the text face (outliner.css). What sits on
+     the baseline, drawn from the box's bottom, reads it: a web link's mark
+     (D100). */
+  --font-text-descent: 0.295;
+  --font-descent: 0.295;
   /* The page's width (E2): Standard, Wide or Full. */
   --page-width: 720px;
 
@@ -674,8 +680,8 @@
 }
 :root[data-text-face='mono'] {
   --font-text: var(--font-code);
-  --font-text-box: 1.17;
-  --font-text-descent: 0.27;
+  --font-text-box: 1.3;
+  --font-text-descent: 0.295;
 }
 :root[data-text-size='small'] {
   --type-scale: calc(14 / 15);

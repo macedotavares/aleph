@@ -15,10 +15,13 @@ import { listenForGraphChanges } from './services/local-data-service.js'
 import { IN_CAPTURE_WINDOW, installCaptureDraft } from './services/capture-draft.js'
 import { holdWebLinkClicks } from './lib/web-link-clicks.js'
 import { installCssGlyphs } from './lib/css-glyphs.js'
-// The code face, bundled (design-system D46): regular and medium, each in
+// The faces, bundled (design-system D46; Geist since 2026-11-14): Geist for
+// the window, Geist Mono for code, each variable and with its italic, in
 // subsets the browser loads only for the characters a page uses.
-import '@fontsource/ibm-plex-mono/400.css'
-import '@fontsource/ibm-plex-mono/500.css'
+import '@fontsource-variable/geist'
+import '@fontsource-variable/geist/wght-italic.css'
+import '@fontsource-variable/geist-mono'
+import '@fontsource-variable/geist-mono/wght-italic.css'
 import './styles/tokens.css'
 import './styles/global.css'
 
@@ -58,12 +61,23 @@ if (capture) {
   installCaptureDraft()
 }
 
-ReactDOM.createRoot(document.getElementById('root')!).render(
-  <React.StrictMode>
-    <MotionConfig reducedMotion="user" transition={tween()}>
-      <DataVersionProvider>
-        {capture ? <CaptureApp /> : <App />}
-      </DataVersionProvider>
-    </MotionConfig>
-  </React.StrictMode>,
-)
+// The faces load before the first render: their @font-face swaps, so a row
+// drawn before them would draw in the system's face and move a frame later
+// (rows feel instant). Local files, a few milliseconds; never held past a
+// frame or two if one fails.
+const facesLoaded = Promise.race([
+  Promise.all(['400 15px "Geist Variable"', '600 15px "Geist Variable"', '400 15px "Geist Mono Variable"'].map((face) => document.fonts.load(face))),
+  new Promise((resolve) => setTimeout(resolve, 200)),
+]).catch(() => {})
+
+void facesLoaded.then(() => {
+  ReactDOM.createRoot(document.getElementById('root')!).render(
+    <React.StrictMode>
+      <MotionConfig reducedMotion="user" transition={tween()}>
+        <DataVersionProvider>
+          {capture ? <CaptureApp /> : <App />}
+        </DataVersionProvider>
+      </MotionConfig>
+    </React.StrictMode>,
+  )
+})

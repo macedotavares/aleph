@@ -109,7 +109,21 @@ In use today: `paddingLeft: 'var(--space-gutter)'` for the
 
 One set of tokens by role, in `tokens.css`, and nothing in the CSS writes a
 size, weight, line height, tracking or face of its own
-(`type-tokens.test.ts` fails when one comes back). Rebuilt in C1
+(`type-tokens.test.ts` fails when one comes back).
+
+**The faces, since 2026-11-14** (your answer, from the type contact sheet):
+Geist for the whole window (the outline, the sidebar and Settings; macOS's
+own menus stay the system's) as `--font-ui`, and Geist Mono for code as
+`--font-code`, each variable with its italic, bundled from
+`@fontsource-variable` (OFL, `licenses/geist-OFL-1.1.txt`) and loaded before
+the first render, so no row draws in the system face first. Their glyph
+box and descent, measured in the packaged app at 14, 15, 17 and 100px, are
+1.3 and 0.295em each (`--font-text-box`, `--font-text-descent`,
+`--font-descent`); Geist Mono's column is 0.6em, the modifier keys' subset
+holds it. Serif stays the system's New York. The phone takes both faces
+(`Face` in `Theme.swift`, the TTFs in `Fonts/`), its SF Symbols the
+system's. Every chip and icon beside text held within 0.75px by the ink
+specs, both themes. Rebuilt in C1
 (`docs/plans/code-and-type.md`): before it, every size had two names, 47
 values bypassed the tokens, and one weight in use was never defined.
 

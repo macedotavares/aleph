@@ -34,7 +34,7 @@ struct RowView: View {
                 RowContent(id: row.node, node: node)
                 if let note = node.note, !note.isEmpty {
                     Text(note)
-                        .font(.footnote)
+                        .font(Face.text(.footnote))
                         .foregroundStyle(Ink.muted)
                         .lineSpacing(2)
                 }
@@ -130,7 +130,7 @@ struct PendingRows: View {
 struct RowContent: View {
     let id: String
     let node: SnapshotNode
-    var font: Font = .body
+    var font: Font = Face.text(.body)
 
     @Environment(Graph.self) private var graph
     /// Leading near the desktop's line 1.5.
@@ -140,7 +140,7 @@ struct RowContent: View {
         switch node.kind {
         case "code":
             Text(node.runs?.first?.s ?? node.title)
-                .font(.system(.callout, design: .monospaced))
+                .font(Face.code(.callout))
                 .padding(.vertical, 6)
                 .padding(.horizontal, 8)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -186,7 +186,7 @@ struct FieldsView: View {
                         .tint(Ink.accentHover)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                .font(.subheadline)
+                .font(Face.text(.subheadline))
             }
         }
     }

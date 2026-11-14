@@ -84,7 +84,7 @@ struct CaptureSheet: View {
                     }
                     TextField("Note", text: $note)
                         .focused($focus, equals: .note)
-                        .font(.subheadline)
+                        .font(Face.text(.subheadline))
                         .foregroundStyle(Ink.muted)
                         .onSubmit(add)
                 } footer: {

@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import CoreText
 
 // The desktop's colours, light and dark, in its default theme
 // (`packages/desktop/src/styles/tokens.css`), as hex from its oklch tokens.
@@ -72,5 +73,65 @@ nonisolated enum TagColors {
 
     static func paint(_ name: String?) -> TagPaint {
         name.flatMap { paints[$0] } ?? accent
+    }
+}
+
+/// The desktop's faces (2026-11-14): Geist for the text, Geist Mono for code,
+/// bundled with the app (`Fonts/`, OFL 1.1, `Geist-OFL.txt`) and registered at
+/// launch. Each takes a text style, so Dynamic Type sizes them as the
+/// system's faces were; a weight picks Geist's named instance.
+nonisolated enum Face {
+    /// Every font file bundled with the app, registered for this process.
+    static func register() {
+        let urls = (Bundle.main.urls(forResourcesWithExtension: "ttf", subdirectory: nil) ?? [])
+            + (Bundle.main.urls(forResourcesWithExtension: "ttf", subdirectory: "Fonts") ?? [])
+        for url in urls {
+            CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+        }
+    }
+
+    static func text(_ style: Font.TextStyle, weight: Font.Weight = .regular) -> Font {
+        .custom(name("Geist", weight), size: size(of: style), relativeTo: style)
+    }
+
+    static func text(size: CGFloat, weight: Font.Weight = .regular) -> Font {
+        .custom(name("Geist", weight), fixedSize: size)
+    }
+
+    static func code(_ style: Font.TextStyle, weight: Font.Weight = .regular) -> Font {
+        .custom(name("GeistMono", weight), size: size(of: style), relativeTo: style)
+    }
+
+    /// The UIKit font for a navigation bar's titles.
+    static func uiText(_ style: UIFont.TextStyle, weight: Font.Weight) -> UIFont {
+        UIFont(name: name("Geist", weight), size: UIFont.preferredFont(forTextStyle: style).pointSize)
+            ?? .preferredFont(forTextStyle: style)
+    }
+
+    private static func name(_ family: String, _ weight: Font.Weight) -> String {
+        switch weight {
+        case .medium: "\(family)-Medium"
+        case .semibold: "\(family)-SemiBold"
+        case .bold: "\(family)-Bold"
+        default: "\(family)-Regular"
+        }
+    }
+
+    private static func size(of style: Font.TextStyle) -> CGFloat {
+        let ui: UIFont.TextStyle = switch style {
+        case .largeTitle: .largeTitle
+        case .title: .title1
+        case .title2: .title2
+        case .title3: .title3
+        case .headline: .headline
+        case .subheadline: .subheadline
+        case .callout: .callout
+        case .footnote: .footnote
+        case .caption: .caption1
+        case .caption2: .caption2
+        default: .body
+        }
+        // The size at the default Dynamic Type, which `relativeTo` scales.
+        return UIFont.preferredFont(forTextStyle: ui, compatibleWith: UITraitCollection(preferredContentSizeCategory: .large)).pointSize
     }
 }

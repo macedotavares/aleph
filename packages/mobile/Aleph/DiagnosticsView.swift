@@ -35,7 +35,7 @@ struct DiagnosticsView: View {
                     VStack(alignment: .leading) {
                         Text(c.content)
                         Text(String(format: "Filed, round trip %.1f s", c.roundTrip))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(Face.text(.caption)).foregroundStyle(.secondary)
                     }
                 }
             }
@@ -45,7 +45,7 @@ struct DiagnosticsView: View {
                         Text(n.mechanism.rawValue)
                         Text([n.at.formatted(date: .omitted, time: .standard), n.lagMs.map { "\(ms($0)) behind the Mac" }, n.detail.isEmpty ? nil : n.detail]
                             .compactMap { $0 }.joined(separator: " · "))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(Face.text(.caption)).foregroundStyle(.secondary)
                     }
                 }
             }
