@@ -7,6 +7,47 @@ user writes in its Inbox). This file
 holds no item lists. Shipped write-ups are archived verbatim in
 [`archive/roadmap-shipped.md`](./archive/roadmap-shipped.md).
 
+## Aims
+
+In the author's words, 2026-10-25:
+
+> I wanted Aleph to be closer to what Vannevar Bush and Ted Nelson
+> envisioned than any other tool-for-thought (namely Notion, Obsidian,
+> Logseq, Tana… or the www for that matter). And i want it open, federated
+> and free. Ward Cunningham and Dave Winer are also big influences as you
+> can imagine.
+
+## Dependable ideas
+
+The author's brief of 2026-10-19, "Feature Brief: Dependable Ideas", kept
+in the workspace beside its backlog item (`assets/dependency-brief.md`).
+Its idea: a block you can depend on. Aleph knows what a block rests on, where
+it came from, and whether anything it rests on has changed since you last
+looked, as code knows its dependencies. Its rules: a dependency is derived
+from the links and clones already there, and nobody declares one; the payoff shows
+without being asked for; and it earns its place on material from outside
+your own head (clippings, imports, other people's blocks, text an AI app
+wrote). Its test: if its first three steps don't help one person on their
+own graph, the network steps wait.
+
+Each of its steps, mapped onto the phases (2026-11-14):
+
+| Brief | What it asks | Phase | State |
+|---|---|---|---|
+| 1. Derived dependencies | What a block rests on and what rests on it, with no setup | 1 | Built in part. Links, clones and field values are edges in the index; References lists what names a node; the search criteria Links to and Linked from list either way; TQ's edge reader (`services/trail-graph.ts`) walks link, clone, field and parent edges. New: a "rests on" list beside References, and the transitive query (everything X rests on). |
+| 2. Where a block came from | An origin on every block that wasn't typed in Aleph, kept in its drawer, and a search over it | 1 | Planned: F6, `:ORIGIN:`, with the MCP and the API (the author's answers of 2026-11-14). An MCP app's writes carry the app's name; AI inside Aleph stays out, so no provider stamps one. A PDF clipping names its source already (`:NOTER_DOCUMENT:`); Keep page (planned) names its page's address. |
+| 3. Passive staleness | A quiet mark on a block when something it rests on changed since you looked, a "reviewed" mark that clears it, a search node listing them | 1 | New. Its history is there: H1 and H2 keep every version of a node. Where "reviewed" lives in the file, and what change counts, are the brief's open questions 2 and 3. |
+| 4. Pinned and watched embeds | An embed frozen at a version, or live with a mark when its source changes | 3 | Planned: F1. Locally, a copy that remembers its source (Outliner, with F1 and F3). Its prerequisite, versioning, is built (H1, H2). |
+| 5. The network | Who builds on a published block; forks that track their source; pinned and watched embeds of other people's blocks | 3 and 5 | Planned: F2 (phase 5, Decide first), F3 and F1 (phase 3, Open decisions); remote addresses with N5. |
+
+What it leaves as it is: Related blocks stays a signal of its own
+(similarity, RB); typed relations are fields (decided 2026-10-05), so a
+field value naming a node is an edge of its own kind, which the Graph's
+field lines draw (planned); trails read the same edges (TQ). Its principles
+are Aleph's already: the files are the source of truth, and nothing outside
+the user's hand changes a block unasked (rule §11). The new rows join no
+queue; each becomes a backlog item when the author takes it.
+
 ## The plan
 
 Set 2026-09-29. Five phases, in this order:
@@ -949,7 +990,9 @@ each with its answers in `TASKS.md`):
 - **Live reload** moved to phase 1 as LR1 on 2026-10-19; M2 files
   captures through its watcher.
 - **Where a block came from** (`:ORIGIN:`, F6), with the phone's captures,
-  the first origin worth marking.
+  the first origin worth marking. Moved to phase 1 on 2026-11-14, with the
+  MCP, whose direct writes rest on it; the phone's captures take their
+  origin from the same stage.
 
 ### V2 — The self-contained workspace (✅ shipped 2026-10-20)
 
@@ -1387,7 +1430,7 @@ takes when the author picks them. Where each one went:
 | F3 | Forks that follow their source | Phase 3, Open decisions |
 | F4 | Typed links | Relations are fields: `TASKS.md`, Properties & tags (a mention into a value) and Graph (edges by field). Ad-hoc keys and T5 were already filed. |
 | F5 | Trails | Phase 1, TQ ([`plans/trail-queries.md`](./plans/trail-queries.md)), after TR1–TR3 ([`archive/trails.md`](./archive/trails.md)), removed in TQ0; published trails in phase 3's Open decisions, trails between workspaces in phase 5's Decide first |
-| F6 | Where a block came from | `TASKS.md`, Org file & data integrity; on the wire, phase 3 |
+| F6 | Where a block came from | Phase 1, with the MCP and the API (the author's answers of 2026-11-14); on the wire, phase 3 |
 | F7 | Time travel and a block's history | Phase 1, H2; time travel (H3) parked ([`plans/history.md`](./plans/history.md)) |
 
 Its three principles, narrowed, went into spec §2 and `CLAUDE.md` the same
