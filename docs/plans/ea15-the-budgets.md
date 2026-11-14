@@ -97,6 +97,17 @@ was in use.
 million, each miss a finding with its cause, and the roadmap's EA paragraph
 the million's numbers.
 
+**Measured, 2026-11-14.** The run went overnight from the session, on a
+quiet Mac. 6k, 25k and 100k ran whole. A million grew (3.3 GB) and didn't
+open: the main process ran out of memory 5¾ minutes into the first open
+(E28). 500k ran in its place until a tag deleted from 22,825 rows: a minute
+after it, a worker thread ran out of the same memory and Aleph quit, before
+the Graph and the relaunch. The ledger has every gesture at the four sizes
+([EA15a, measured](../efficiency-audit.md#ea15a-measured-2026-11-14)), the
+new findings E28 to E35, and E21 and E22 measured again. Every row gesture
+still answers in its first commit, within 52 ms at 500k. What misses is the
+main process's hold after the answer, which the next key waits for.
+
 ## EA15b, fix
 
 Each gesture past a quarter second at a million, in the order you'd meet it:
@@ -107,6 +118,24 @@ E22's has one already: a value's label is written in the file
 (`:iniciativa: [[id:…][Phase 1 — Local single player]]`), which is how Emacs
 shows the name, so a rename rewrites every file holding such a value. Whether
 the files keep the label, and when they catch up after a rename, is yours.
+
+**The misses EA15a found, in the order you'd meet them** (the ledger's
+findings; each a part of EA15b with its own commit and counting test, as
+EA12 to EA14 went in parts):
+
+1. E30, a save renders its whole file: any row gesture in a large file.
+2. E22, a word typed in a node many values name.
+3. E33, a large write of your own (a paste of 1,000 rows, a tag deleted
+   from many rows), and E25 after it.
+4. E31, a live reload of a large file.
+5. E34, a long list's length counted at every open; E35, the first
+   calendar picker after a load.
+6. E32, a relaunch's settle passes, its 12,614 rewritten rows checked
+   first.
+7. E21, another computer's large change taken in one pass.
+8. E28 and E29, the first open and a join: out of the main process.
+
+Three of them hold a design choice, Decide first's questions 3 to 5.
 
 ## EA15c, the budgets
 
@@ -161,6 +190,64 @@ each wait is. Nothing is built before.
    you leave the Mac.** You say when you're leaving for an evening or a
    night, and the session starts the run in the background, the Mac kept
    awake. The probe's new gestures are written first.
+3. **How a save writes a large file** (E30, first in the order you'd meet
+   it). Today a row you move answers at once, and then Aleph writes the
+   whole file the row lives in. A key pressed meanwhile waits: about 0.15 s
+   for a 1.3 MB file (estimated), 0.4 s for 4.9 MB, 2 s for 24 MB (a frame is 16 ms; a
+   wait feels slow from about 100 ms). Both options look the same inside
+   Aleph. They differ in the folder you read in Emacs. Your case: ✅ Tasks
+   and Done live in `library/2026-10.org`, 1.3 MB today, and Done grows
+   with every item finished.
+
+   | | By heading | Large pages in files of their own |
+   |---|---|---|
+   | What changes | A save writes only the headings that changed into the text Aleph last wrote | A page past a size moves out of its month's file into one of its own |
+   | The folder | as today | more files; a page that grows past the size moves file |
+   | Work | M | L, with a new load version |
+   | What can break, and what catches it | a written file differing from a full render: `org-writer.test.ts` holds every file to one after each save | the folder's layout rules: the folder tests, and a load of every old folder |
+   | Later | the live reload's fix (E31) cuts files by heading the same way | every per-file cost stays bounded: save, idle check, reload, History, iCloud's upload of the whole file (unmeasured) |
+
+   Recommended: **by heading**. It ends the wait with no change to what you
+   read in Emacs, and E31 reuses it. Files of their own can follow if
+   iCloud's upload of large files shows up as a cost.
+4. **Where the first open, a join and a large take run** (E28, E29, E21).
+   Today the first open of a workspace with no index freezes Aleph for 21 s
+   at 100k and 2 minutes at 500k, and at a million it runs out of memory
+   and quits. A second computer's first join freezes it for 36 s at 100k
+   and 4 minutes at 500k. Your case: a second Mac opening showoff for the
+   first time, or a rebuild after an update. Aleph's main process and its
+   threads share one ceiling of about 4 GB; a separate process has its own.
+
+   | | A process of their own | Slimmed, in the main process |
+   |---|---|---|
+   | What changes | The load, a join and a large take run in a utility process, as the semantic index does, and hand the index over when done | They read the folder file by file and write the index in slices, with pauses between |
+   | What you see | Aleph answers throughout, and the window can show how far it got (EA15d) | Aleph answers between slices; the wait is as long |
+   | Memory | a ceiling of its own | the shared 4 GB, which a larger workspace meets again |
+   | Work | L | L |
+   | What can break, and what catches it | the handover of the index between processes: `kept-index.test.ts`, the probe at a million | slices that leave the index half-built at a quit: the load tests |
+   | Later | EA15d's progress, and M6's document work on the phone's side | each new large job needs slicing too |
+
+   Recommended: **a process of their own**. Only a separate process gets
+   past the shared 4 GB, and the progress EA15d shows needs the main
+   process free.
+5. **What a rename does to the fields that name the node** (E22). Today a
+   word typed in a node that many rows name in a field rewrites the name
+   in every one of them, in the index and in the files: 0.2 s in showoff
+   for `terminado` (762 values), 18.5 s at 100k for Phase 1 (12,906
+   values), and 9 minutes at 500k. Your case: renaming
+   "Phase 1 — Local single player", which every backlog item's
+   `iniciativa` shows.
+
+   | | The name kept by the node, files caught up after | The name kept by the node, files with no label | Every value's label rewritten in pieces |
+   |---|---|---|---|
+   | In Aleph | the new name everywhere at once; a rename writes one row | the same | the new name reaches the rows in pieces |
+   | In Emacs | the old name for a few seconds after you stop typing | `id:0193…` where the name was | the old name for a while |
+   | Work | M to L | M | M |
+   | What can break, and what catches it | a file holding an old name read back as a rename: a load takes the node's name, held by the load tests | rule 4 (the file outlives the app) | the saved searches still re-test every holder: E22 shrinks and stays |
+
+   Recommended: **the name kept by the node, files caught up after**. The
+   wait ends in Aleph, Emacs keeps the names, and no saved search re-tests
+   a row whose only change is a name.
 
 Claude's calls, written here for you to overturn:
 

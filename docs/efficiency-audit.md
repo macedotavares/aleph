@@ -27,6 +27,13 @@ History or trash: E9, E18 and To check give the long lists' numbers then.
 Measured again 2026-10-29 (EA12a, on its branch) at every gesture, on the
 same workspaces as folders of org files (28, 76 and 124 files at 6k, 25k
 and 50k): E1's idle check, E7 and E8 give its numbers then.
+Measured again 2026-11-14 (EA15a,
+[`plans/ea15-the-budgets.md`](./plans/ea15-the-budgets.md)) at every
+gesture, at 6,474, 30,674, 103,274 and 502,574 blocks, each grown with its
+last 100 versions of History, and a second session on the folder standing
+for a second computer: [EA15a, measured](#ea15a-measured-2026-11-14) gives
+every gesture, E21 and E22 their numbers then, and E28 to E35 are its
+findings. A million blocks didn't open (E28).
 
 Last full measure: 2026-10-21 (EA2), on the packaged app with
 `ALEPH_AUDIT=1`, at 5,478 blocks (a copy of showoff), 25,772, 51,157 and
@@ -90,13 +97,21 @@ pnpm efficiency:report --gesture "the Trash" # one gesture: calls, statements, f
 | E18 | A list past 32,764 rows can't be read (✅ fixed 2026-10-27) | the Library's 1,447 rows | | | the Library's 27,423 rows; about 125,000 blocks reach the limit; read 500 rows at a time since | every open of such a list, every delete of a tag on that many rows |
 | E19 | A short search lists every match before keeping 40 (✅ fixed 2026-10-27) | a picker's "p" 6.9 ms; 3.4 ms since | 70 ms; 8.8 ms since | 90 ms; 9.2 ms since | 203 ms; 10.5 ms since | every keystroke in a picker or Cmd+F, a short query most |
 | E20 | History's copy in the folder is written whole, and grows with every version (✅ fixed 2026-11-04 ba42491a) | 5.5 MB, showoff's 1,354 versions; 45.3 MB in 0.75 s for its 1,569 on 2026-11-04, a month's 1.6 MB in 0.3 s since | not measured | not measured | not measured | each bundle write: every History timer with a new version, and every close |
-| E21 | Another device's large change is taken in one pass on the main process (found 2026-11-08, EA13d) | 0.46 s, a Reset layout of 2,503 nodes | 2.3 s, 10,032 nodes | 3.2 s, 17,575 nodes | 5.5 s, 34,543 nodes | every take of another device's Reset layout, and of any write that touches as many rows |
-| E22 | A rename of a node many values name rewrites each value's label, at every save of its text (found 2026-11-09, EA14b) | not measured | not measured | not measured | 1.4 s, a node 12,906 values name | every save of such a node's text: a word typed in it |
+| E21 | Another device's large change is taken in one pass on the main process (found 2026-11-08, EA13d) | 0.46 s, a Reset layout of 2,503 nodes; a tag deleted from 275 rows taken in 0.42 s (EA15a) | 2.3 s, 10,032 nodes; 1,375 rows 1.7 s | 3.2 s, 17,575 nodes | 5.5 s, 34,543 nodes; 4,675 rows 9.0 s; at 500k, 22,825 rows 139 s | every take of another device's Reset layout, and of any write that touches as many rows |
+| E22 | A rename of a node many values name rewrites each value's label, at every save of its text (found 2026-11-09, EA14b) | 0.21 s, a node 762 values name (EA15a) | 1.8 s | not measured | 1.4 s, a node 12,906 values name; 18.5 s with the kept searches' re-tests counted (EA15a); at 500k 529 s, the gesture 17.5 minutes whole | every save of such a node's text: a word typed in it |
 | E23 | A page that gives way to another lays the page out once for each row that leaves, and once for each note that comes; a search node's page reads its rows after it opens (✅ fixed 2026-11-11) | a pinned page of 30–50 rows whole 75–500 ms after the click, the window frozen 0.13–0.35 s; whole in 18–92 ms since, its longest frame 20–81 ms | the same: it grows with the page's rows alone | the same | the same | every page change, a list arriving, a long list's window scrolled |
 | E24 | A run of the whole graph's places saved one row at a time, into the shared document and its log (✅ fixed 2026-11-12, EA14d part 5) | not measured | not measured | not measured | 0.7 s in one task, then 1.7–6.9 s for the document and 5.3 MB of log; 0.09–0.10 s since, in pieces of 25 ms at most, nothing in the document | every whole layout: a first layout, Reset layout, a flipped switch, a force slider |
 | E25 | The document's log step reads in everything still waiting, in one task (found 2026-11-12, EA14d part 5's measure) | not measured | not measured | not measured | seconds, a second after any write of 100,000 rows | a second after every write of many rows: a large paste, a delete of a tag many rows carry |
 | E26 | Every connection keeps SQLite's default page cache, 2 MB (found 2026-11-12, EA14d part 5's measure) | not measured | not measured | not measured | 15.4 s for 500,000 rows written by id, 8.2 s with 64 MB | every write of many rows by a key in no order |
 | E27 | At a million nodes, each read-back of a run's places waits for the GPU's process, behind the frames the GPU hasn't drawn (found 2026-11-13, EA14d part 6) | none | none | none | none; at 340,000 nodes none, at a million 4 to 8 waits of 100 to 160 ms in a minute and a half's run | four times a second while a run of the whole graph moves past about 500,000 nodes |
+| E28 | A million blocks can't be opened: the main process and its worker threads share one heap of about 4 GB (found 2026-11-14, EA15a) | opens | opens | not measured | opens; at 500k a worker thread ran out a minute after a tag deleted from 22,825 rows, and Aleph quit; at a million the first open ran out after 5¾ minutes | the first open of a large workspace, and any large write after it |
+| E29 | The first open and a second computer's join hold the main process from start to end (found 2026-11-14, EA15a) | the open 4.8 s, the join 4.4 s | 5.7 s, 9.6 s | not measured | 21 s, 36 s; at 500k 133 s and 257 s | every first open, every rebuild, every computer's first join |
+| E30 | A save renders its whole file (found 2026-11-14, EA15a) | a Tab 63 ms | 157 ms | not measured | 397 ms, its file 4.9 MB; at 500k 2.0 s, and 1.8 s again at the idle check, its file 24 MB | every save of a row in a large file: a pause in typing, Tab, a tick, a tag, an undo |
+| E31 | A live reload reads its whole file, twice (found 2026-11-14, EA15a) | 0.12 s | 0.27 s | not measured | 0.71 s; at 500k 3.1 s and a 742 MB heap | every edit of a large file outside Aleph |
+| E32 | A relaunch on the kept index settles whole tables (found 2026-11-14, EA15a) | 0.22 s, 5 whole reads | 0.23 s, 3 | not measured | 0.55 s, 3, and 12,614 rows rewritten at a quiet launch | every launch |
+| E33 | A large write of your own holds the main process for its whole length (found 2026-11-14, EA15a) | a paste of 1,000 rows 0.72 s; a tag deleted from 275 rows 0.28 s | 0.83 s; 1,375 rows 1.0 s | not measured | 1.2 s, then 2.4 s for its later work; 4,675 rows 5.0 s; at 500k the paste 2.6 s then 16.8 s, and 22,825 rows past the probe's 30 s | every large paste, a tag deleted from many rows, an undo of either |
+| E34 | A long list counts its whole length at every open (found 2026-11-14, EA15a) | the Library 22 ms | 17 ms | not measured | 25 ms; at 500k 276 ms, its count 273 ms | every open of a list past 500 rows |
+| E35 | The first calendar picker after a load counts every day (found 2026-11-13 with v27, measured 2026-11-14, EA15a) | 15 ms | 46 ms | not measured | 110 ms; at 500k 541 ms, 60,518 statements | once after each load or rebuild |
 
 Each finding below gives its numbers, its cause in the code, the
 direction of its fix and the test that will hold it. The fixes are planned
@@ -1035,6 +1050,13 @@ after it as any write. **Test**: a take of a write that touches 30,000
 settings rows spends no tick past a frame, and the index ends as a take in
 one pass ends.
 
+**Measured again 2026-11-14** (EA15a, a second session on the folder): a
+tag deleted from the rows that carry it, taken by the second session, held
+its main process 0.42 / 1.7 / 9.0 / 139 s at 6k / 25k / 100k / 500k (275 /
+1,375 / 4,675 / 22,825 rows). At 500k the document's take alone took 83 s
+for 22,826 blocks, and the files held back for the computer that writes them
+17 s more. The window showed the change 249 s after the delete.
+
 ### E22 — A rename of a node many values name rewrites each value's label *(high at scale)*
 
 Found 2026-11-09 by EA14b's measure
@@ -1050,6 +1072,19 @@ when it is read, as a mention's label is derived in the document
 (`db/relabel.ts`), so a rename writes one row; or the labels carried in
 ticks once the writes pause. **Test**: a word typed in a node 10,000
 values name answers within a frame at 100k.
+
+**Measured again 2026-11-14** (EA15a, the probe's word typed in the node
+the most values name, its work counted to the end): the main process held
+0.21 / 1.8 / 18.5 / 529 s at 6k / 25k / 100k / 500k, 24,620 statements at
+6k and 4.0 million at 500k, where the gesture took 17.5 minutes whole. The
+row answers in its first commit at every size. Of the 18.5 s at 100k,
+14.2 s are the kept searches' re-tests (`services/search-kept.ts`, EA8):
+the rename changes the 12,906 holders whose label it rewrites, and each of
+170 kept queries re-tests every one (one statement a query, 84 ms each).
+The labels' own reads and writes (12,903 each) and the document's records
+of the holders (12,922 reads of `projected`) are most of the rest. A
+label kept by the node (the fix's first direction) ends the re-tests too,
+since no holder changes.
 
 ### E23 — A page that gives way to another lays the page out once a row *(high, every page change)*
 
@@ -1153,6 +1188,147 @@ Found by the same measure: no connection sets `cache_size`, so each keeps
 with 64 MB. Direction: measure a larger cache on the gestures the probe
 times, and its memory at a million blocks.
 
+### E28 — A million blocks can't be opened: the main process and its worker threads share one heap of about 4 GB *(critical at scale)*
+
+Found 2026-11-14 by EA15a's measure
+([`plans/ea15-the-budgets.md`](./plans/ea15-the-budgets.md), EA15a,
+measured). Electron 44's V8 keeps every heap of a process in one cage of
+compressed pointers: the main thread's and each worker thread's
+(`services/search-runs.ts`, `org-sync/snapshot-builds.ts`,
+`graph-places.ts`, `rebuild-behind.ts`) share about 4 GB. The limit reads
+4,192 MB, and no flag raises it. On the packaged app's own Node, with the
+main thread holding 2.3 GB, a worker ran out at 0.9 GB; with the main
+thread holding less, the same worker ran.
+
+- **A million blocks** (showoff grown, 3.3 GB with its last 100 versions of
+  History): the first open with no index ran out after 5¾ minutes, 2.67 GB
+  in use and an allocation larger than the 1.2 GB left refused. Aleph quit.
+  The last line it logged was History's versions coming in from the folder.
+- **502,574 blocks** opened. A tag deleted from 22,825 rows saved its 7
+  files in 33 s, and a minute later a worker thread ran out and Aleph quit
+  (the crash report: `node::OOMErrorHandler` on a worker thread). The
+  phone's snapshot builds on its thread once the saves settle, and at that
+  size each build ran 3,506 searches in about 2 minutes; it is the likely
+  one, to confirm.
+
+The probe reads memory at each gesture's end, after the work: the main
+process's heap read 109 MB after the first open at 100k and 428 MB at 500k,
+and its peak in between went unseen.
+
+**Fix** direction: work that holds a large part of the workspace in memory
+at once moves into a process with a heap of its own (a utility process, as
+the semantic index already is), or reads by part. The load first (E29),
+then the join, a take (E21), and the snapshot's build until M6 retires it.
+**Test**: the probe opens and joins a million blocks with each process's
+peak under a ceiling the run sets; a unit test holds a load's peak heap to
+a bound at 100k.
+
+### E29 — The first open and a second computer's join hold the main process from start to end *(critical at scale)*
+
+Found 2026-11-14 by EA15a's measure. The load into a fresh index and a
+computer's join of the document (`WorkspaceDocument.join`) run on the main
+process in one stretch. The open held it 4.8 / 5.7 / 21 / 133 s at 6k /
+25k / 100k / 500k, and the join 4.4 / 9.6 / 36 / 257 s, with 15.4 and 20.8
+million statements at 500k. Nothing else is answered meanwhile, so a
+window can't be told how far the work has got, and EA15d's state at launch
+would have nothing to show. A rebuild behind the window (EA11) runs on a
+worker thread, which E28 rules out at a million.
+
+**Fix** direction: the load and the join in a process of their own (E28),
+reporting how far they've got, the index taken over when done as a rebuild
+behind the window is. **Test**: the probe's longest hold of the main
+process stays under a frame through a first open and a join at 100k.
+
+### E30 — A save renders its whole file *(high, every save at scale)*
+
+Found 2026-11-14 by EA15a's measure. A save renders each file it touched
+alone from the index (EA12b), so its cost is the file's size. The grown
+workspaces file most of their pages under one month (`library/2026-09.org`,
+4.9 MB at 100k and 24 MB at 500k). A Tab in a page there held the main
+process 63 / 157 / 397 / 2,045 ms at 6k / 25k / 100k / 500k. The idle check
+renders the file again 30 s later (1.8 s at 500k), and History's commit
+writes it whole into its scratch folder (21 MB in one commit after a paste
+at 100k). A tick, a tag, an undo or a pause in typing in that file holds
+alike. The row answers in its first commit at every size (5 ms for a Tab at
+500k), and the next key waits for the main process.
+
+The bound is set by the model: a month's file holds every page made that
+month, and a page holds any number of rows, so one page of 100,000 rows is
+a 5 MB file in a workspace of any size.
+
+**Fix**, to decide: write a file by heading, the changed headings' text
+spliced into what Aleph last wrote to it (`LastWritten`), the idle check
+reading the spliced headings; or files cut finer, a large page in a file of
+its own, which changes the folder's layout as Emacs reads it. **Test**: a
+row typed in a page of a 20 MB file saves within a frame's time, the file
+equal to a full render (`org-writer.test.ts`).
+
+### E31 — A live reload reads its whole file, twice *(high at scale)*
+
+Found 2026-11-14 by EA15a's measure. A reload (`org-sync/reload.ts`, EA11)
+reads the changed file and what Aleph last wrote to it whole, then writes
+only the headings that read differently. Its statements took 5 ms at 100k
+and 83 ms at 500k; the main process was held 0.12 / 0.27 / 0.71 / 3.1 s at
+6k / 25k / 100k / 500k, and its heap reached 742 MB at 500k. **Fix**
+direction: cut both texts at their headings first, by their `:ID:` lines,
+and read only the headings whose text differs. **Test**: `reload.test.ts`'s
+walk at a 20 MB file, one heading edited, reads one heading.
+
+### E32 — A relaunch on the kept index settles whole tables *(high, every launch)*
+
+Found 2026-11-14 by EA15a's measure. A folder whose files are as recorded
+opens the kept index with no load (P1), then runs the settle passes over
+whole tables: `UPDATE block_properties SET source = 'adhoc' WHERE source !=
+'adhoc' AND id NOT IN (…)` (120 ms at 100k), its twin setting `'tag'`, and
+the delete of fields left with no value. The open held the main process
+0.22 / 0.23 / 0.55 s at 6k / 25k / 100k, with 5, 3 and 3 whole reads; 500k
+wasn't reached (E28). At a quiet launch the first pass rewrote 12,614 rows
+at 100k, which says a load and the settle disagree about those rows' source:
+to check first, since `kept-index.test.ts` holds the kept index equal to a
+rebuild. **Fix** direction: settle what the last session logged as it
+wrote, by trigger, as `graph_pending` does. **Test**: a relaunch on a
+kept index writes no row and reads no table whole (`statement-scans.test.ts`
+extended to the open's path).
+
+### E33 — A large write of your own holds the main process for its whole length *(high at scale)*
+
+Found 2026-11-14 by EA15a's measure. A paste of 1,000 rows held the main
+process 0.72 / 0.83 / 1.2 / 2.6 s at 6k / 25k / 100k / 500k. Its 65,000
+statements are the same at every size, and each takes longer as the tables
+grow (an insert into `placements` 0.38 ms at 100k, through the triggers
+every write feeds). Its later work held 0.17 / 0.62 / 2.4 / 16.8 s: the idle
+check rendering the files it touched (E30), 456,056 blocks in their scope at
+500k. A tag deleted from the rows that carry it held 0.28 s for 275 rows,
+1.0 s for 1,375 and 5.0 s for 4,675. At 500k, for 22,825 rows, the main
+process was still held when the probe's 30 s wait for its next click ran
+out, and the save took 33 s. The rows answer in the window's first commit at
+every size. E25 follows each of these. **Fix** direction: a large write in
+ticks, as E21's take: the window's rows first, then the writes a few hundred
+rows a tick, a gesture made meanwhile merged after it. **Test**: a paste of
+1,000 rows at 100k spends no tick past a frame.
+
+### E34 — A long list counts its whole length at every open *(medium at scale)*
+
+Found 2026-11-14 by EA15a's measure. A list past 500 rows is read by window
+(EA10), and its length is a count of the whole list at each open: the
+Library's, `SELECT COUNT(*) FROM placements p WHERE p.parent_id IS ? AND
+(p.block_id NOT IN (SELECT block_id FROM trash) …)`, took 273 ms at 500k,
+the main process held 276 ms (25 ms at 100k). **Fix** direction: keep each
+long list's length, changed by the change sets, as `list-kept.ts` keeps a
+sorted list's order. **Test**: `list-window.test.ts` holds the kept length
+to a count after each write of its walk.
+
+### E35 — The first calendar picker after a load counts every day *(medium, once a load)*
+
+Measured and fine on 2026-11-13 (v27, below: about 0.7 s at a million rows,
+once). EA15a measured it at 0.015 / 0.046 / 0.11 / 0.54 s at 6k / 25k / 100k
+/ 500k, one statement for each day (60,518 at 500k, about 20,000 days in
+the grown copy). Days grow with the years a workspace covers (365 a year),
+and the grown copies repeat showoff's days across years, so a real
+workspace reaches 20,000 days after 55 years. It passes a quarter second
+once, the first picker after each load. **Fix** direction: count the days
+as the load writes them. **Test**: a load leaves no day to count.
+
 ## Measured and fine
 
 - **Typing**: a word is 22 calls and one save at every size; the save's
@@ -1175,6 +1351,12 @@ times, and its memory at a million blocks.
   every day to count at the first read, 72 ms there (about 0.7 s at a
   million rows, once, the first picker opened after a load or the
   migration); past 400 logged parents a read counts the calendar whole.
+  EA15a measured it at 500k: E35.
+- **The window's first answer** (EA15a, 2026-11-14): at 502,574 blocks
+  every row gesture answers in its first commit within 52 ms of its key
+  (Tab, Shift+Tab, the tick and a tag within 6 ms), and every view within
+  77 ms. P4 and EA6 hold at 500k. What grows is the main process's hold
+  after the answer (E30, E33), which the next key waits for.
 
 ## To check
 
@@ -1222,6 +1404,15 @@ times, and its memory at a million blocks.
 - **iCloud and dotted paths**: outl keeps its files undotted because iCloud
   "drops dotted paths during cross-device sync"; the phone reads
   `.aleph/snapshot.json`. To confirm on the phone.
+- **A tag's list sorted by its rows' last change walks the blocks' index
+  whole** (EA15a): `read_entries_windows` walks `idx_blocks_updated_at` and
+  keeps the tag's rows, 3 whole reads at 100k and 4 at 500k, 41 ms held. A
+  tag few rows carry, at a million, walks every block.
+- **Home held the main process 213 ms at 500k** (EA15a; 33 ms at 6k): ten
+  search nodes run whole as it opens, 108 ms of statements.
+- **The phone's snapshot at 500k** (EA15a): 3,506 searches in about 2
+  minutes a build, on its thread, after every pause in writing; the likely
+  worker in E28's abort. M6 retires it.
 
 ## The probe's own gaps (EA1 follow-ups)
 
@@ -1255,6 +1446,17 @@ times, and its memory at a million blocks.
   runs is to find. (✅ found 2026-10-22, EA3: the caret's breath, E15,
   accepted. Ten seconds idle take a profile of the window and list the
   animations running.)
+- Memory is read at a gesture's end, after its work, so a peak in between
+  goes unseen: E28's open ran out with no reading near it. A sampler of each
+  process's heap through a gesture, its peak recorded (found 2026-11-14,
+  EA15a).
+- The felt time runs to the last change the window showed, a view's motion
+  included (300 to 600 ms), so it can't hold a quarter-second budget alone.
+  EA15c's budget of time reads the first commit after the input and the
+  main process's longest hold (`held`, EA15a).
+- At 500k the catalogue stopped at E28's abort: the undo of the tag
+  deleted, the Graph, its drag, the local graph and the relaunch on the
+  kept index have no 500k numbers.
 
 ## The CRDT, measured (EA7, 2026-10-25)
 
@@ -1331,6 +1533,104 @@ join, once a computer, which the open's loading state covers (the
 backlog's "The window shows at launch"); another device's day taken, 287
 ms; and E21.
 
+## EA15a, measured (2026-11-14)
+
+The probe's whole catalogue on the packaged build of ec88c58a, hidden, on a
+quiet Mac overnight: showoff (6,474 blocks), and showoff grown to 30,674,
+103,274 and 502,574 blocks, each with its last 100 versions of History
+grown, in a local folder outside iCloud. A second session on the same
+folder, with its own app data, stands for a second computer. A million
+blocks (3.3 GB with History) was grown and didn't open (E28); 500k was
+measured in its place, as the largest size between that opens.
+
+Two numbers decide a gesture against the quarter second. The first answer
+is the window's first commit after the gesture's input, or after the
+probe's step where the window stamped no input. The main process's longest
+hold (`held`) is the longest any key or click waited for it over the
+gesture. Its later work is the `, after` step: a save's idle check and
+History's commit, 30 s on. The felt time runs to the last frame a view's
+motion draws, so it is left out here; `pnpm efficiency:report` prints it.
+Times in ms.
+
+| Gesture | First answer at 500k, ms | Held at 6k | 25k | 100k | 500k | Its later work held, 500k | Statements, 6k → 500k |
+|---|---|---|---|---|---|---|---|
+| open, index built | 341 | 4,752 | 5,696 | 21,089 | 133,480 | 64 | 314,459 → 15,363,025 |
+| Home | 77 | 33 | 67 | 73 | 213 | – | 371 → 369 |
+| the continuous calendar | 21 | 17 | 15 | 17 | 89 | – | 89 → 69 |
+| a page | 67 | 15 | 18 | 16 | 75 | – | 558 → 589 |
+| a day | 19 | 13 | 14 | 21 | 85 | – | 174 → 1,700 |
+| Tags | 4 | 16 | 13 | 14 | 21 | – | 792 → 788 |
+| a tag | 8 | 24 | 25 | 40 | 41 | – | 1,609 → 2,264 |
+| Properties | 21 | 12 | 12 | 13 | 13 | – | 62 → 57 |
+| the Library | 20 | 22 | 17 | 25 | 276 | – | 185 → 74 |
+| the Trash | 20 | 18 | 19 | 17 | 16 | – | 1,810 → 1,810 |
+| Settings | 18 | 13 | 13 | 13 | 18 | – | 5 → 1 |
+| the calendar picker | 10 | 15 | 46 | 110 | 541 | – | 737 → 60,518 |
+| arrows down, 20 fast | 8 | 15 | 13 | 12 | 13 | – | 1,252 → 36 |
+| arrows up, 20 fast | 9 | 13 | 12 | 13 | 27 | – | 40 → 36 |
+| open a row | 1 | 13 | 13 | 15 | 20 | – | 4 → 4 |
+| close a row | 2 | 12 | 24 | 13 | 13 | – | 0 → 0 |
+| Cmd+Opt+→ | 21 | 48 | 41 | 55 | 110 | – | 4,041 → 4,029 |
+| Cmd+Opt+← | 0 | 13 | 13 | 13 | 13 | – | 0 → 0 |
+| Collapse all | 11 | 16 | 13 | 13 | 20 | – | 32 → 28 |
+| Enter, a new row | 14 | 145 | 38 | 45 | 188 | 66 | 4,795 → 3,041 |
+| type a word | 608 | 27 | 32 | 33 | 51 | 53 | 484 → 1,215 |
+| Tab | 5 | 63 | 157 | 397 | 2,045 | 1,841 | 1,204 → 3,182 |
+| Shift+Tab | 6 | 32 | 51 | 111 | 2,109 | 1,924 | 1,065 → 3,134 |
+| three Tabs, fast | 5 | 32 | 65 | 107 | 396 | 1,840 | 1,068 → 3,235 |
+| three Shift+Tabs, fast | 6 | 39 | 71 | 113 | 1,990 | 1,840 | 1,054 → 3,128 |
+| the tick | 3 | 16 | 29 | 218 | 95 | 67 | 705 → 2,409 |
+| a picker, typing | 70 | 30 | 28 | 40 | 53 | 48 | 628 → 1,390 |
+| tag a row | 2 | 62 | 110 | 275 | 1,426 | 728 | 1,958 → 2,756 |
+| undo | 28 | 52 | 74 | 179 | 821 | 718 | 1,847 → 3,312 |
+| redo | 26 | 52 | 71 | 190 | 825 | 717 | 1,884 → 3,349 |
+| paste three rows | 10 | 31 | 35 | 42 | 144 | 60 | 1,279 → 5,012 |
+| a merge | 19 | 31 | 51 | 50 | 155 | 63 | 2,041 → 4,161 |
+| drag a row | 52 | 40 | 47 | 46 | 146 | 72 | 1,792 → 3,828 |
+| delete a row | 51 | 34 | 42 | 36 | 148 | 45 | 1,819 → 3,862 |
+| restore it | 35 | 41 | 40 | 54 | 143 | 69 | 1,732 → 2,928 |
+| type a word in a node many values name | 6 | 208 | 1,842 | 18,472 | 528,818 | 59 | 24,620 → 4,030,691 |
+| paste a thousand rows | 11 | 716 | 827 | 1,171 | 2,640 | 16,836 | 66,238 → 65,488 |
+| Cmd+F, typing | 3 | 12 | 23 | 37 | 94 | – | 126 → 81 |
+| Move to…, typing | 5 | 12 | 20 | 82 | 39 | 65 | 398 → 1,178 |
+| a live reload | 56 | 119 | 271 | 708 | 3,146 | 223 | 949 → 1,255 |
+| a phone capture filed | 589 | 48 | 44 | 57 | 313 | 63 | 1,482 → 1,782 |
+| a minute idle | – | 16 | 16 | 19 | 30 | – | 68 → 12 |
+| ten seconds idle, profiled | – | 18 | 16 | 13 | 26 | – | 14 → 2 |
+| a second computer joins | 74 | 4,387 | 9,563 | 35,937 | 257,027 | 183 | 342,369 → 20,762,487 |
+| type a word, a second computer open | 9 | 47 | 46 | 64 | 172 | 133 | 1,256 → 1,849 |
+| taken: a word | 3,767 | 55 | 57 | 53 | 211 | – | 2,578 → 2,124 |
+| delete #bug from the rows that carry it: 275, 1,375, 4,675 and 22,825 rows | – | 280 | 1,000 | 5,037 | past 30,000; Aleph quit after (E28) | – | 28,546 → 431,160 at 100k |
+| taken: a tag deleted | 248,873 | 419 | 1,663 | 9,043 | 138,647 | – | 42,050 → 3,067,253 |
+| undo the tag deleted | – | 56 | 58 | 245 | – | – | 1,313 → – |
+| taken: its undo | – | 48 | 44 | 248 | – | – | 1,811 → – |
+| the Graph | – | 227 | 51 | 239 | – | – | 4,028 → – |
+| drag a node in the Graph | – | 79 | 31 | 86 | – | – | 9,477 → – |
+| the local graph, depth 2 | – | 12 | 13 | 13 | – | – | 3 → – |
+| leaving the Graph | – | 24 | 18 | 18 | – | – | 449 → – |
+| open, index kept | – | 215 | 231 | 546 | – | – | 3,801 → – |
+
+What passes a quarter second at 500k, in the order you'd meet it:
+
+- **Rows**: a Tab or Shift+Tab in a large file held 2.0 to 2.1 s, a tag
+  1.4 s, undo and redo 0.8 s, and the idle check 1.8 s more 30 s on
+  (E30). A word typed in the node the most values name held 529 s (E22).
+- **Large writes**: a paste of 1,000 rows 2.6 s, then 16.8 s; a tag
+  deleted from 22,825 rows past 30 s, and Aleph quit a minute after
+  (E33, E28).
+- **Views**: the calendar picker 541 ms, once a load (E35); the Library
+  276 ms (E34).
+- **From outside**: a live reload of the large file 3.1 s (E31); another
+  computer's tag delete taken in 139 s (E21).
+- **Launch and join**: a first open 133 s, a second computer's join 257 s
+  (E29); a relaunch on the kept index 0.55 s at 100k (E32).
+- **A million**: no open (E28).
+
+Projected to a million, each grows with what it reads. From 100k to 500k,
+E30 grew 5 times and E31 4 times with the largest file; E29 6 to 7 times
+with the rows it reads; E21 15 times for 5 times the rows; and E22 29
+times, with the holders times the kept queries.
+
 ## How this ledger plugs into the plans
 
 The refactor plan, [`plans/efficiency-refactor.md`](./plans/efficiency-refactor.md)
@@ -1351,6 +1651,6 @@ with a counting test:
 | EA12 — The folder of org files | E7, the idle check |
 | EA13 — Devices in sync | the CRDT between your devices, a second Mac included |
 | EA14 — The Graph at a million | E3's other half |
-| EA15 — The budgets | `pnpm test:budgets`, and a run at 1,000,000 blocks |
+| EA15 — The budgets | `pnpm test:budgets`, and a run at 1,000,000 blocks; EA15b the misses it found, E21, E22, E25 and E28 to E35 |
 
 The decisions it raises go to the user before code, in its Decide first.
