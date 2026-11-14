@@ -2068,11 +2068,12 @@ its own. The next write moves the full heading to that place. A mention's
 clone as the last place keeps the entry, and so does a stand-in's place.
 
 A node with no place stays filed while something references it: a link in
-content, a property value, or a saved search's target. With nothing
-referencing it either, it is an **orphan**. Orphans are computed, never
-stored: the row carries an "Orphan" chip ("Nothing links here, and it has no
-place outside the Library."), and the Library's View… panel offers
-"All · Orphans (N)".
+content, a property value, or a saved search's target. A Library node with
+no place outside the Library and nothing naming it is an **orphan**, tagged
+or not (2026-11-14): a field value or a mention is a place a node stands.
+Orphans are computed, never stored: the row carries an "Orphan" chip
+("Nothing names this, and it has no place outside the Library."), and the
+Library's View… panel offers "All · Orphans (N)".
 
 Nothing moves into or out of the Library by hand, except "Move to…" Home,
 which is the way out, and the undo of that move.

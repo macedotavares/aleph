@@ -18,7 +18,8 @@ const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:E
 
 // Dune is in Home and under Reading list: two places, so the Library files
 // it on load. Lonely is an old untagged note written straight into the
-// Library, which nothing links to: an orphan. Ada is tagged.
+// Library, which nothing links to: an orphan. Ada is tagged, and nothing
+// names her: an orphan too (2026-11-14).
 const SHELF = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** Reading list
@@ -173,7 +174,8 @@ test('an orphan shows its chip, and the filter lists only orphans', async () => 
   try {
     await gotoSection(page, 'Library')
     await expect(rowOf(page, 'Lonely').locator('.library-orphan-chip')).toHaveText('Orphan')
-    await expect(rowOf(page, 'Ada').locator('.library-orphan-chip')).toHaveCount(0)
+    await expect(rowOf(page, 'Ada').locator('.library-orphan-chip')).toHaveText('Orphan')
+    await expect(rowOf(page, 'Ada').locator('.library-orphan-chip')).toHaveAttribute('title', 'Nothing names this, and it has no place outside the Library.')
     await expect(rowOf(page, 'Dune').locator('.library-orphan-chip')).toHaveCount(0)
 
     // The filter is a row of the Library's View… panel (2026-10-14).
@@ -181,9 +183,9 @@ test('an orphan shows its chip, and the filter lists only orphans', async () => 
     await expect(button.locator('.page-view-button-dot')).toHaveCount(0)
     await button.click()
     const panel = page.locator('.view-panel')
-    await panel.locator('.segmented-option', { hasText: 'Orphans (1)' }).click()
+    await panel.locator('.segmented-option', { hasText: 'Orphans (2)' }).click()
     await page.waitForTimeout(400)
-    expect(await libraryRows(page)).toEqual(['Lonely'])
+    expect(await libraryRows(page)).toEqual(['Lonely', 'Ada'])
     await expect(button.locator('.page-view-button-dot')).toHaveCount(1)
     await expect(page.locator('.hoist-title-view .view-chip')).toHaveText('Orphans')
     await panel.locator('.segmented-option', { hasText: 'All' }).click()
@@ -194,7 +196,7 @@ test('an orphan shows its chip, and the filter lists only orphans', async () => 
     await expect(page.locator('.hoist-title-view .view-chip')).toHaveCount(0)
 
     // Clear, on the panel or beside the chip, lists all of it again.
-    await panel.locator('.segmented-option', { hasText: 'Orphans (1)' }).click()
+    await panel.locator('.segmented-option', { hasText: 'Orphans (2)' }).click()
     await page.keyboard.press('Escape')
     await page.locator('.hoist-title-view .view-chip-clear').click()
     await page.waitForTimeout(400)

@@ -16,7 +16,7 @@ import { addTag, createBlock, createLinkTarget, getBlock, removeTag, updateBlock
 import type { Ctx } from './context.js'
 import { deleteRendering } from './delete-rendering.js'
 import { dissolveLibraryNode, libraryNodeUsage, undissolveLibraryNode } from './library-dissolve.js'
-import { libraryOrphans, sortLibrary } from './library-filing.js'
+import { libraryOrphans, libraryOrphansAmong, sortLibrary } from './library-filing.js'
 import { createPlacement, getChildren, movePlacement, pinBlock, removePlacement } from './placements.js'
 import { restoreBlock, trashBlock } from './trash.js'
 import { withoutPropertyDrawers } from '../org-sync/test-support.js'
@@ -112,12 +112,12 @@ describe('the load pass on a file written before O7', () => {
 })
 
 describe('orphans', () => {
-  it('are the untagged Library nodes with no place outside and nothing referencing them', () => {
+  it('are the Library nodes, tagged or not, with no place outside and nothing naming them', () => {
     withCtx(ctx => {
-      expect([...libraryOrphans(ctx.db)]).toEqual([LONELY])
+      expect([...libraryOrphans(ctx.db)].sort()).toEqual([PERSON, LONELY].sort())
       const flags = getChildren(ctx, LIBRARY).map(c => [c.block.content, c.orphan === true])
       expect(flags).toEqual([
-        ['Person', false],
+        ['Person', true],
         ['Lonely', true],
         ['Linked', false],
         ['Value', false],
@@ -135,12 +135,24 @@ describe('orphans', () => {
     })
   })
 
-  it('a tag and a property value each keep a node from being one', () => {
+  it('a property value keeps a node from being one, and a tag does not', () => {
     withCtx(ctx => {
+      expect(libraryOrphans(ctx.db).has(PERSON)).toBe(true)
       removeTag(ctx, PERSON, 'person')
       expect(inLibrary(ctx, PERSON)).toBe(true)
       expect(libraryOrphans(ctx.db).has(PERSON)).toBe(true)
       expect(libraryOrphans(ctx.db).has(VALUE)).toBe(false)
+    })
+  })
+
+  it('a tagged node a mention names is no orphan, and becomes one when the mention goes', () => {
+    withCtx(ctx => {
+      const mention = idOf(ctx, `Mentions [[id:${LINKED}][Linked]]`)
+      updateBlock(ctx, mention, `Mentions [[id:${PERSON}][Person]]`, null)
+      expect(libraryOrphans(ctx.db).has(PERSON)).toBe(false)
+      expect(libraryOrphansAmong(ctx.db, [PERSON, LINKED])).toEqual(new Set([LINKED]))
+      updateBlock(ctx, mention, 'Mentions nothing', null)
+      expect(libraryOrphans(ctx.db).has(PERSON)).toBe(true)
     })
   })
 })

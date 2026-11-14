@@ -17,7 +17,7 @@ the app keeps. It holds four kinds of node:
 | Tagged | it carries a user tag | the tag goes (then the rules below apply) |
 | Clone | untagged, in 2+ live places outside the Library | down to 1 outside place: the Library placement goes |
 | Link target with no place | untagged, no place outside, something references it | (becomes an orphan when the last reference goes) |
-| Orphan | untagged, no place outside, nothing references it | the user deletes it or moves it to Home |
+| Orphan | untagged, no place outside, nothing references it (tagged or not since 2026-11-14) | the user deletes it or moves it to Home |
 
 Deleting a node's last place outside the Library sends it to the trash, as
 any delete does. Nothing moves to Home by itself. No manual writes to the
@@ -87,6 +87,11 @@ A main-process module, `services/library-filing.ts`, modelled on
   the whole workspace and replaces step 9's tag backfill.
 - **Orphan is computed, never stored**: untagged, in the Library, no place
   outside, no reference. No column, no org encoding; it cannot drift.
+  Revised 2026-11-14 (the user's answer): tagged or not, in the Library, no
+  place outside, nothing naming it. A field value or a mention is a place a
+  node stands, so a named entry is no orphan; a tag no longer keeps one
+  unmarked. The chip's tooltip reads "Nothing names this, and it has no
+  place outside the Library."
 
 ### No manual writes to the Library
 

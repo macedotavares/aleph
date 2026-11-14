@@ -203,7 +203,7 @@ export class ListKeeper {
         touched.add(holder)
       }
     }
-    // An orphan is untagged, placed in the Library alone, and referenced by nothing.
+    // An orphan is placed in the Library alone, and named by nothing.
     if (this.orphanSet !== null) {
       const tested = [...new Set([...touched, ...changes.refs])]
       for (const id of tested) {

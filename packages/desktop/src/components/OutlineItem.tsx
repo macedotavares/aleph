@@ -340,9 +340,9 @@ function OutlineItemRow({
     // A read-only outline (the Trash): every row as a listing's, with no
     // editors, no hoist, no drag.
     if (readOnly) d = { ...d, ...listingRow({ editors: false }), hoistable: false }
-    // A Library node nothing uses (O7): no place outside the Library, no
-    // link to it. The text stays at full strength; the chip says why it is
-    // worth a decision.
+    // A Library node nothing uses (O7): no place outside the Library,
+    // nothing naming it, tagged or not (2026-11-14). The text stays at full
+    // strength; the chip says why it is worth a decision.
     if (item.orphan === true) {
       d = {
         ...d,
@@ -351,7 +351,7 @@ function OutlineItemRow({
           <span
             key="orphan"
             className="library-orphan-chip chip chip--muted row-inline-chip"
-            title="Nothing links here, and it has no place outside the Library."
+            title="Nothing names this, and it has no place outside the Library."
           >
             Orphan
           </span>,

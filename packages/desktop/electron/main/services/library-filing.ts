@@ -600,15 +600,15 @@ export function reconcileFilingInOrder(db: Database, blockIds: readonly string[]
 }
 
 /**
- * The Library's own rows that are orphans: untagged, no place outside the
- * Library, nothing referencing them.
+ * The Library's own rows that are orphans: tagged or not, no place outside
+ * the Library, nothing naming them (a field value and a mention are places
+ * a node stands; the user's answer of 2026-11-14).
  */
 export function libraryOrphans(db: Database): Set<string> {
   const filed = db
     .prepare(
       'SELECT block_id FROM placements WHERE parent_id = ? ' +
-        'AND block_id NOT IN (SELECT block_id FROM trash) ' +
-        'AND block_id NOT IN (SELECT block_id FROM block_tags)',
+        'AND block_id NOT IN (SELECT block_id FROM trash)',
     )
     .pluck()
     .all(LIBRARY_BLOCK_ID) as string[]
@@ -625,8 +625,7 @@ export function libraryOrphansAmong(db: Database, ids: readonly string[]): Set<s
   const filed = db
     .prepare(
       'SELECT block_id FROM placements WHERE parent_id = ? AND block_id IN (SELECT value FROM json_each(?)) ' +
-        'AND block_id NOT IN (SELECT block_id FROM trash) ' +
-        'AND block_id NOT IN (SELECT block_id FROM block_tags)',
+        'AND block_id NOT IN (SELECT block_id FROM trash)',
     )
     .pluck()
     .all(LIBRARY_BLOCK_ID, JSON.stringify(ids)) as string[]
