@@ -50,6 +50,7 @@ import { carryLocalState, openWorkspaceIndex, replaceIndex } from './open-worksp
 import type { RebuildBehind, StartRebuild } from './rebuild-behind.js'
 import { LOAD_STAMP } from './org-sync/load-version.js'
 import {
+  EncodedText,
   blobId,
   forgetOrgFiles,
   holdsBack,
@@ -68,18 +69,22 @@ import {
 import {
   LastWritten,
   changedFiles,
+  landOrgFiles,
   lastWrittenDir,
   listOrgFiles,
   listedByFolder,
   orgWriteStaging,
   readOrgTexts,
   recordOf,
+  stageTextsSync,
   withChanges,
   writeOrgFiles,
   type FolderChanges,
   type FolderTexts,
   type OrgFileStamp,
+  type StagedTexts,
 } from './workspace-folder.js'
+import { SaveFlight, type Landing } from './save-flight.js'
 import { workspaceIndexDir, workspaceKey } from './workspace-index.js'
 import { WorkspaceCopies, recordFile } from './workspace-files.js'
 import { TRASH_FILE, TrashFile, readTrashFile, trashFileStands, trashRecord, trashToLoad, unwrittenAfter, unwrittenBeside } from './workspace-trash.js'
@@ -94,6 +99,14 @@ import { PhoneCaptures } from './phone-captures.js'
 
 /** How long the flusher waits for quiet before writing the org file. */
 const ORG_FLUSH_DEBOUNCE_MS = 1000
+
+/**
+ * From how many bytes of rendered text a save's ids and writes go through
+ * the thread pool (EA15b, part 1c, docs/plans/ea15-the-budgets.md). Below
+ * it they cost a millisecond or two, and the save lands at once.
+ * `ALEPH_SAVE_POOL_BYTES` sets another: 0 sends every save through the pool.
+ */
+const SAVE_POOL_BYTES = 1 << 20
 
 /** How long after a save, with no write since, the idle check renders the files it wrote (EA12a). */
 const IDLE_CHECK_MS = 30_000
@@ -358,6 +371,7 @@ export function createWorkspaceSession(
       flush: () => {
         // After the session's own last save (a close) there is nothing more to write.
         if (stopped || !db.open || current?.ctx.db !== db) return
+        settle()
         if (timer !== null) clearTimeout(timer)
         timer = null
         if (dirty || writer.changed()) save()
@@ -671,10 +685,11 @@ export function createWorkspaceSession(
       // The computer that writes the files writes it (EA13b).
       ctx: () => (stopped || !db.open || !role.writing ? null : (current?.ctx ?? null)),
       builds: () => snapshotBuilds,
-      pending: () => dirty || timer !== null,
+      pending: () => dirty || timer !== null || flight !== null || saveOwed,
     })
     // Every save checks every one; the e2e harness sets it.
     const verifyEverySave = process.env['ALEPH_VERIFY_ORG_WRITES'] === '1'
+    const poolBytes = Number(process.env['ALEPH_SAVE_POOL_BYTES'] ?? SAVE_POOL_BYTES)
     // And every reload by heading against a fresh load (EA11).
     const verifyingReloads = process.env['ALEPH_VERIFY_RELOAD'] === '1'
     let dirty = false
@@ -686,6 +701,17 @@ export function createWorkspaceSession(
     let stopped = false
     /** A row was left with its edit still to be saved: that save cuts a version. */
     let cutAtSave = false
+    /**
+     * A save whose ids and writes are in the thread pool (EA15b, part 1c,
+     * `SaveFlight`): until it lands, its render's edits are in neither the
+     * folder nor `dirty`. Whatever reads the folder, its record, Aleph's
+     * copies or History's pending versions lands it first (`settle`).
+     */
+    let flight: SaveFlight | null = null
+    /** The debounced save came due while one flew: it follows the landing. */
+    let saveOwed = false
+    /** Names each save's staged files apart. */
+    let flights = 0
     let watcher: FSWatcher | null = null
     let watchTimer: NodeJS.Timeout | null = null
     let devicesTimer: NodeJS.Timeout | null = null
@@ -713,42 +739,67 @@ export function createWorkspaceSession(
     }
 
     // Every write records what it put in the files, in the same tick as the
-    // render, so no write from the window lands between the two. The trash
-    // file goes first: a crash between the two leaves no trashed row out of
-    // both (EA4). Only the files whose text changed are written (EA12a).
-    const commit = (changes: FolderChanges, trash: RenderedTrash, unwritten: Unwritten, by: HistoryWriter = 'aleph') => {
+    // renames that put them there, so nothing that reads the folder finds the
+    // one without the other. The trash file goes first: a crash between the
+    // two leaves no trashed row out of both (EA4). Only the files whose text
+    // changed are written (EA12a), from the texts staged in app data (EA15b,
+    // part 1c). `clean`: no write from the window landed since the render.
+    const commit = (
+      changes: ReadonlyMap<string, EncodedText | null>,
+      blobs: ReadonlyMap<string, string>,
+      staged: StagedTexts,
+      trash: RenderedTrash,
+      unwritten: Unwritten,
+      by: HistoryWriter,
+      clean: boolean,
+    ) => {
       trashFile.write(trash)
       // The copies of the files written are no render of what the folder
       // holds until they follow it: a stop between leaves them unmarked (EA15b).
       last.unmark(changes.keys())
-      const { wrote, gone } = writeOrgFiles(folder, staging, changes)
-      recordOrgFiles(db, wrote, gone, unwritten, indexLoad, Date.now())
+      const placed = (of: Map<string, string>) => new Map([...changes].map(([path, text]) => [path, text === null ? null : of.get(path)!]))
+      const { wrote, gone } = landOrgFiles(folder, staging, placed(staged.files), blobs)
+      recordOrgFiles(db, wrote, gone, unwritten, indexLoad, Date.now(), clean)
       // Written from the index, which holds the document's base (EA13d).
       document?.rendered()
-      last.writeRendered(changes)
+      last.placeRendered(placed(staged.copies))
       for (const path of changes.keys()) savedSince.add(path)
       // The phone's captures the files now hold leave their files, and not before (M2).
       captures.written()
-      dirty = false
       // A save is the semantic index's cue: it embeds what changed once the saves settle.
       semantic?.saved()
       // And the phone's snapshot's, which follows once the saves settle (M2).
       snapshots.saved()
       // And the document's log takes what the document took since (EA13a).
       document?.saved()
+      const texts = new Map([...changes].map(([path, text]) => [path, text?.text ?? null]))
       if (history !== null) {
         // A filing of the phone's captures is a version of its own (M2).
         if (by === 'phone') {
-          history.record(changes, 'phone')
+          history.record(texts, 'phone', blobs)
         } else {
-          history.saved(changes)
-          if (cutAtSave || history.pendingFor() >= HISTORY_MAX_WAIT_MS) history.commitPending()
+          history.saved(texts, blobs)
+          if ((cutAtSave && clean) || history.pendingFor() >= HISTORY_MAX_WAIT_MS) history.commitPending()
         }
       }
-      cutAtSave = false
+      // A row left after the render: its edit is the next save's, and so is the cut.
+      if (clean) cutAtSave = false
       // Named in this computer's file, after its log took the save: a computer taking the role checks both (EA13b).
-      role.wrote(new Map([...changes].map(([path, text]) => [path, text === null ? null : blobId(text)])), trashRecord(db)?.sha256 ?? null)
+      role.wrote(new Map([...changes].map(([path, text]) => [path, text === null ? null : blobs.get(path)!])), trashRecord(db)?.sha256 ?? null)
       scheduleIdleCheck()
+    }
+
+    /** `commit` from texts in hand, holding the process: the idle check's full render. */
+    const commitNow = (changes: FolderChanges, trash: RenderedTrash, unwritten: Unwritten) => {
+      const texts = new Map([...changes].map(([path, text]) => [path, text === null ? null : new EncodedText(text)]))
+      const blobs = new Map<string, string>()
+      const bytes = new Map<string, Uint8Array>()
+      for (const [path, text] of texts) {
+        if (text === null) continue
+        blobs.set(path, text.blobNow())
+        bytes.set(path, text.bytes)
+      }
+      commit(texts, blobs, stageTextsSync(staging, `c${++flights}`, bytes), trash, unwritten, 'aleph', !dirty)
     }
 
     /**
@@ -756,17 +807,16 @@ export function createWorkspaceSession(
      * the blob the index recorded, and each file it no longer writes; after
      * a render of the whole folder, each recorded file it left out too.
      */
-    const changesFrom = (files: ReadonlyMap<string, string | null>, whole: boolean): Map<string, string | null> => {
-      const changes = new Map<string, string | null>()
+    const changesFrom = <T,>(files: ReadonlyMap<string, T | null>, whole: boolean, blobOf: (path: string, text: T) => string): Map<string, T | null> => {
+      const changes = new Map<string, T | null>()
       const records = readOrgFileRecords(db)
       for (const [path, text] of files) {
         const record = records.get(path)
-        if (text === null ? record !== undefined : record?.blob !== blobId(text)) changes.set(path, text)
+        if (text === null ? record !== undefined : record?.blob !== blobOf(path, text)) changes.set(path, text)
       }
       if (whole) for (const path of records.keys()) if (!files.has(path)) changes.set(path, null)
       return changes
     }
-
 
     // Leaving a row cuts a version (your answer, 2026-10-18): its edit is in
     // the index already, the window sends its last save first. A save still
@@ -774,7 +824,7 @@ export function createWorkspaceSession(
     // A text the last version holds commits nothing.
     const cutVersion = () => {
       if (history === null || stopped) return
-      if (dirty || timer !== null) {
+      if (dirty || timer !== null || flight !== null || saveOwed) {
         cutAtSave = true
         return
       }
@@ -786,6 +836,7 @@ export function createWorkspaceSession(
     // version is committed before the list is read.
     const settleVersion = async () => {
       if (history === null || stopped) return
+      settle()
       if (timer !== null) {
         clearTimeout(timer)
         timer = null
@@ -795,8 +846,15 @@ export function createWorkspaceSession(
       await history.settled()
     }
 
-    /** Render what changed and write it; `by` names its version's writer. */
-    const save = (by: HistoryWriter = 'aleph') => {
+    /**
+     * Render what changed and write it; `by` names its version's writer.
+     * The render is made here; its texts' ids and writes go through the
+     * thread pool when they pass `poolBytes` and `wait` doesn't ask for the
+     * save landed on return (EA15b, part 1c), and the save lands once they're
+     * done (`landSave`). A save still landing lands first.
+     */
+    const save = (by: HistoryWriter = 'aleph', wait = true) => {
+      settle()
       const start = performance.now()
       let out: RenderedOrg
       try {
@@ -805,9 +863,9 @@ export function createWorkspaceSession(
         writer.reset('a render failed')
         throw err
       }
-      let changes = changesFrom(out.files, out.whole)
       if (verifyEverySave) {
         // Every file as the save leaves the folder, against a full render.
+        const changes = changesFrom(out.files, out.whole, (_, text) => blobId(text))
         const full = renderFolder(db)
         const records = readOrgFileRecords(db)
         const blob = (path: string) => {
@@ -822,54 +880,116 @@ export function createWorkspaceSession(
         if (apart.length > 0) {
           for (const path of apart) divergence(path, (changes.has(path) ? changes.get(path) : last.read(path)) ?? '', full.files.get(path) ?? '')
           out = { ...out, files: full.files, whole: true, carries: full.written, asked: null, touched: { ...out.touched, globals: true } }
-          changes = changesFrom(out.files, true)
         }
       }
       // The trash file beside them, and what neither holds (EA4).
       const trash = trashFile.render(out.carries, out.touched)
       const unwritten = unwrittenAfter(db, out, trash, lastTrash)
       lastTrash = trash
+      // The render took every write so far: one after it marks the index
+      // again, and is the next save's.
+      dirty = false
       const how =
         out.full === null
           ? `${out.read} blocks and ${out.lists} child lists named, ${out.rendered} ${out.rendered === 1 ? 'file' : 'files'} rendered, ${out.rows} rows read`
           : `everything rendered: ${out.full}`
-      if (!role.writing) {
-        // Another computer writes the files (EA13b): those this one's render
-        // reads otherwise are held back for when it takes the role, and its
-        // log takes the edit, which the writer writes into them.
-        recordAhead(db, changes.keys(), unwritten)
-        // Their copies are what the folder holds, and no render of the index (EA15b).
-        last.unmark(changes.keys())
-        dirty = false
-        cutAtSave = false
-        semantic?.saved()
-        document?.saved()
-        console.log(`[org] ${changes.size} ${changes.size === 1 ? 'file' : 'files'} held back for the computer that writes them, in ${Math.round(performance.now() - start)} ms (${how})`)
+      const texts = new Map<string, EncodedText | null>()
+      let bytes = 0
+      for (const [path, text] of out.files) {
+        const encoded = text === null ? null : new EncodedText(text)
+        texts.set(path, encoded)
+        bytes += encoded?.bytes.length ?? 0
+      }
+      const whole = out.whole
+      // How long the main process held for it before the pool took it; null while it lands at once.
+      const timing = { start, held: null as number | null }
+      const next = new SaveFlight(texts, staging, `s${++flights}`, {
+        changes: blobs => changesFrom(texts, whole, path => blobs.get(path)!),
+        writes: () => role.writing,
+        land: landing => landSave(landing, { trash, unwritten, by, how, timing }),
+        failed: () => {
+          if (flight === next) flight = null
+          // Its edits are the next save's, which a write or a quit asks for.
+          dirty = true
+          writer.reset('a write failed')
+          afterFlight()
+        },
+      })
+      flight = next
+      if (wait || bytes < poolBytes) {
+        next.finish()
         return
       }
-      if (changes.size === 0) {
-        // The texts the files hold already: nothing is written, and no
-        // version, snapshot or semantic pass follows (E5,
-        // docs/efficiency-audit.md). The index is recorded as matching the
-        // files, and the trash file follows the index.
-        trashFile.write(trash)
-        recordOrgFiles(db, new Map(), [], unwritten, indexLoad, Date.now())
-        document?.rendered()
-        role.wrote(new Map(), trashRecord(db)?.sha256 ?? null)
-        captures.written()
-        dirty = false
-        if (history !== null && by !== 'phone' && (cutAtSave || history.pendingFor() >= HISTORY_MAX_WAIT_MS)) history.commitPending()
-        cutAtSave = false
-        console.log(`[org] nothing to write in ${Math.round(performance.now() - start)} ms (${how})`)
-        return
+      next.fly()
+      timing.held = performance.now() - start
+    }
+
+    /**
+     * A save's landing, in one tick (`SaveFlight`): the files written and
+     * recorded, held back for the computer that writes them, or found as
+     * they are.
+     */
+    const landSave = (
+      { changes, blobs, staged }: Landing,
+      at: { trash: RenderedTrash; unwritten: Unwritten; by: HistoryWriter; how: string; timing: { start: number; held: number | null } },
+    ) => {
+      flight = null
+      const landing = performance.now()
+      // A write from the window since the render: the index keeps its mark,
+      // and a version cut waits for that write's save.
+      const clean = !dirty
+      const { trash, unwritten, by, how, timing } = at
+      const took = () => {
+        const now = performance.now()
+        const main = timing.held === null ? now - timing.start : timing.held + now - landing
+        return `in ${Math.round(now - timing.start)} ms, ${Math.round(main)} ms of it on the main process`
       }
       try {
-        commit(changes, trash, unwritten, by)
-      } catch (err) {
-        writer.reset('a write failed')
-        throw err
+        if (!role.writing) {
+          // Another computer writes the files (EA13b): those this one's render
+          // reads otherwise are held back for when it takes the role, and its
+          // log takes the edit, which the writer writes into them.
+          recordAhead(db, changes.keys(), unwritten, clean)
+          // Their copies are what the folder holds, and no render of the index (EA15b).
+          last.unmark(changes.keys())
+          if (clean) cutAtSave = false
+          semantic?.saved()
+          document?.saved()
+          console.log(`[org] ${changes.size} ${changes.size === 1 ? 'file' : 'files'} held back for the computer that writes them ${took()} (${how})`)
+          return
+        }
+        if (changes.size === 0) {
+          // The texts the files hold already: nothing is written, and no
+          // version, snapshot or semantic pass follows (E5,
+          // docs/efficiency-audit.md). The index is recorded as matching the
+          // files, and the trash file follows the index.
+          trashFile.write(trash)
+          recordOrgFiles(db, new Map(), [], unwritten, indexLoad, Date.now(), clean)
+          document?.rendered()
+          role.wrote(new Map(), trashRecord(db)?.sha256 ?? null)
+          captures.written()
+          if (history !== null && by !== 'phone' && ((cutAtSave && clean) || history.pendingFor() >= HISTORY_MAX_WAIT_MS)) history.commitPending()
+          if (clean) cutAtSave = false
+          console.log(`[org] nothing to write ${took()} (${how})`)
+          return
+        }
+        commit(changes, blobs, staged!, trash, unwritten, by, clean)
+        console.log(`[org] saved ${changes.size} ${changes.size === 1 ? 'file' : 'files'} ${took()} (${how})`)
+      } finally {
+        afterFlight()
       }
-      console.log(`[org] saved ${changes.size} ${changes.size === 1 ? 'file' : 'files'} in ${Math.round(performance.now() - start)} ms (${how})`)
+    }
+
+    /** A save on its way lands now, holding the process (`flight`). */
+    const settle = () => {
+      flight?.finish()
+    }
+
+    /** The debounced save that came due while one flew follows it now. */
+    const afterFlight = () => {
+      if (!saveOwed || stopped) return
+      saveOwed = false
+      if (timer === null) armSave(0)
     }
 
     /**
@@ -906,7 +1026,7 @@ export function createWorkspaceSession(
       for (const path of records.keys()) if (!full.files.has(path)) changes.set(path, null)
       if (changes.size === 0) return
       for (const [path, text] of changes) divergence(path, last.read(path) ?? '', text ?? '')
-      commit(changes, trash, { all: unwrittenBeside(db, leftOut(db, full.written), trash) })
+      commitNow(changes, trash, { all: unwrittenBeside(db, leftOut(db, full.written), trash) })
       // Written whole just now: nothing is left to check.
       savedSince = new Set()
     }
@@ -968,7 +1088,7 @@ export function createWorkspaceSession(
         // A save on its way, or an outside edit the watcher will reload:
         // the check waits for the next quiet stretch. Another computer
         // writing the files checks them (EA13b).
-        if (dirty || stopped || timer !== null || !role.writing) return
+        if (dirty || stopped || timer !== null || flight !== null || saveOwed || !role.writing) return
         if (outside().size > 0) return
         try {
           checkSaved()
@@ -1002,6 +1122,8 @@ export function createWorkspaceSession(
      */
     const reloadFromFile = (final: boolean, listing?: ReturnType<typeof listOrgFiles>): 'unchanged' | 'reloaded' | 'wait' | 'missing' | 'failed' => {
       if (stopped || !db.open) return 'unchanged'
+      // A save still landing lands first: the files and their record hold it.
+      settle()
       const changed = outside(listing)
       if (changed.size === 0) return 'unchanged'
       // The devices' files first: a writer that another computer's file
@@ -1196,6 +1318,11 @@ export function createWorkspaceSession(
 
     /** Let go of the index: its timers, triggers, copies' writes and connection. */
     const releaseIndex = () => {
+      try {
+        settle()
+      } catch (err) {
+        console.error('[org] a save could not land before the index was let go:', err)
+      }
       cancel()
       // The document takes what the old index's writes left it.
       document?.flush()
@@ -1267,6 +1394,7 @@ export function createWorkspaceSession(
     const swapBehind = (files: WorkspaceTexts, started: number) => {
       const name = `${DB_FILENAME}.behind`
       // What the session holds reaches the files first.
+      settle()
       if (timer !== null) {
         clearTimeout(timer)
         timer = null
@@ -1384,12 +1512,16 @@ export function createWorkspaceSession(
       }
     }
 
-    /** A save, or the reload that takes its edit when the file changed outside Aleph. */
-    const saveOrMerge = () => {
+    /**
+     * A save, or the reload that takes its edit when the file changed
+     * outside Aleph; landed on return unless `wait` is false, the debounced
+     * save's, whose bytes may go through the thread pool.
+     */
+    const saveOrMerge = (wait = true) => {
       const result = reloadFromFile(false)
       if (result === 'unchanged' || result === 'missing') {
         // A file that is gone gets Aleph's version: nothing outside to keep.
-        if (dirty && !stopped) save()
+        if (dirty && !stopped) save('aleph', wait)
         return
       }
       // A write still in progress: the save tries again after it.
@@ -1407,6 +1539,7 @@ export function createWorkspaceSession(
       if (stopped || ctx === undefined || ctx.db !== db || !db.open) return false
       // The computer that writes the files files them (EA13b).
       if (!role.writing) return false
+      settle()
       if (outside().size > 0) return false
       if (timer !== null) clearTimeout(timer)
       timer = null
@@ -1510,10 +1643,11 @@ export function createWorkspaceSession(
         // and files, which may pass the role (EA13b).
         captures.poll()
         takeFromDevices()
-        role.tick()
+        // The role waits for a save in flight to land: the next poll steps.
+        if (flight === null) role.tick()
         // The writer's versions, as its bundles land (EA13c).
         if (!role.writing) history?.takeBundles()
-        if (watchTimer !== null || stopped || !db.open) return
+        if (watchTimer !== null || stopped || !db.open || flight !== null) return
         const records = readOrgFileRecords(db)
         const found = listOrgFiles(folder)
         noticeLeftOut(leftOutBut(found))
@@ -1529,7 +1663,7 @@ export function createWorkspaceSession(
         devicesTimer = null
         if (stopped || current?.ctx.db !== db) return
         takeFromDevices()
-        role.tick()
+        if (flight === null) role.tick()
       }), DEVICES_SETTLE_MS)
     }
     const watchSoon = (waited: number) => {
@@ -1537,6 +1671,8 @@ export function createWorkspaceSession(
       watchTimer = setTimeout(() => auditScope('watch-reload', () => {
         watchTimer = null
         if (current?.ctx.db !== db || stopped) return
+        // A save still landing: its files' record follows; the reload waits for it.
+        if (flight !== null) return watchSoon(waited)
         try {
           const listing = listOrgFiles(folder)
           noticeLeftOut(leftOutBut(listing))
@@ -1597,19 +1733,28 @@ export function createWorkspaceSession(
         return
       }
       markDirty()
+      armSave(ORG_FLUSH_DEBOUNCE_MS)
+      // A write that stales the org file changed the graph: the window hears
+      // it too, so a search node on screen runs again.
+      notifyGraphChanged()
+    }
+
+    /** The debounced save, `ms` from now; one that comes due while a save flies follows its landing. */
+    function armSave(ms: number): void {
       if (timer !== null) clearTimeout(timer)
       timer = setTimeout(() => auditScope('org-save', () => {
         timer = null
         if (stopped) return
+        if (flight !== null) {
+          saveOwed = true
+          return
+        }
         try {
-          saveOrMerge()
+          saveOrMerge(false)
         } catch (err) {
           console.error('[org] background sync failed:', err)
         }
-      }), ORG_FLUSH_DEBOUNCE_MS)
-      // A write that stales the org file changed the graph: the window hears
-      // it too, so a search node on screen runs again.
-      notifyGraphChanged()
+      }), ms)
     }
 
     /**
@@ -1618,6 +1763,12 @@ export function createWorkspaceSession(
      * the next open loads the result, which the index lacks.
      */
     const flush = () => {
+      try {
+        settle()
+      } catch (err) {
+        // Its edits are the save's below.
+        console.error('[org] a save could not land:', err)
+      }
       cancel()
       if (stopped) return
       // Widths and settings still waiting on their second (V2), and the

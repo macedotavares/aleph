@@ -6,7 +6,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { LastWritten } from './workspace-folder.js'
+import { LastWritten, stageTextsSync } from './workspace-folder.js'
 
 let dir: string
 
@@ -18,10 +18,17 @@ afterEach(() => {
   rmSync(dir, { recursive: true, force: true })
 })
 
+/** What a save does with its copies (EA15b, part 1c): each staged beside the index, then placed. */
+function placeRendered(copies: LastWritten, changes: Map<string, string | null>): void {
+  const texts = new Map([...changes].flatMap(([path, text]) => (text === null ? [] : [[path, Buffer.from(text)] as const])))
+  const staged = stageTextsSync(join(dir, 'org-write'), 'save', texts)
+  copies.placeRendered(new Map([...changes].map(([path, text]) => [path, text === null ? null : staged.copies.get(path)!])))
+}
+
 describe("a copy marked as the writer's render", () => {
   it('is one a save wrote, until any other write of it', () => {
     const copies = new LastWritten(join(dir, 'written'))
-    copies.writeRendered(new Map([['home.org', 'A'], ['library/2026-10.org', 'B']]))
+    placeRendered(copies, new Map([['home.org', 'A'], ['library/2026-10.org', 'B']]))
     expect(copies.rendered('home.org')).toBe('A')
     expect(copies.rendered('library/2026-10.org')).toBe('B')
 
@@ -34,18 +41,18 @@ describe("a copy marked as the writer's render", () => {
     // Unmarked before a save writes the folder, marked again after.
     copies.unmark(['library/2026-10.org'])
     expect(copies.rendered('library/2026-10.org')).toBeNull()
-    copies.writeRendered(new Map([['library/2026-10.org', 'C']]))
+    placeRendered(copies, new Map([['library/2026-10.org', 'C']]))
     expect(copies.rendered('library/2026-10.org')).toBe('C')
 
     // A file removed leaves no copy and no mark.
-    copies.writeRendered(new Map([['library/2026-10.org', null]]))
+    placeRendered(copies, new Map([['library/2026-10.org', null]]))
     expect(copies.rendered('library/2026-10.org')).toBeNull()
     expect(copies.has('library/2026-10.org')).toBe(false)
   })
 
   it('stays marked for the next session, and no copy taken from the folder is', () => {
     const root = join(dir, 'written')
-    new LastWritten(root).writeRendered(new Map([['home.org', 'A'], ['tags.org', 'T']]))
+    placeRendered(new LastWritten(root), new Map([['home.org', 'A'], ['tags.org', 'T']]))
     const next = new LastWritten(root)
     expect(next.rendered('home.org')).toBe('A')
 

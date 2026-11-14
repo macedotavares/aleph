@@ -151,6 +151,12 @@ History's commit reads its text without waiting on the snapshot.
 **Test**: a one-word edit's later work runs only the search queries its
 write could change and writes only what changed, counted.
 
+Found again 2026-11-14 (EA15b, part 1c): the promises' `writeFile` writes
+512 KiB a request and waits a turn of the event loop for each, so a text
+written through it waits as the pipe did, 2.1 s for 10 MB with the loop
+held. `writeWhole` (`workspace-folder.ts`) writes a file in one request;
+the saves and History's commits use it.
+
 **History's wait ✅ fixed 2026-10-22** (EA3, 2f6abb07, 617f482d): git
 reads the commit's text from a file in app data, one for each of its
 drivers, and a text HEAD holds is checked by its blob id, worked out in the
@@ -1268,8 +1274,12 @@ equal to a full render (`org-writer.test.ts`).
 writes reached and takes every other subtree from the text the last save
 wrote. A Tab at 100k beside the 21.6 MB file: 21 ms held, 77 ms from its
 copy, 18 rows read (`org-writer.test.ts`, a Tab in a page of 50,000 rows
-reads 9). Open until parts 1c and 1d: the git blob id and the writes still
-run on the main process, and the idle check renders the file whole there.
+reads 9). Part 1c built the same day: a save's blob ids are hashed and its
+files staged through the thread pool, and the save lands in one tick with
+its record. At 500k a save's bytes held the main process 222 to 254 ms and
+hold it 44 to 60, History's commit of the file 78 to 83 and now 25 to 29
+(`save-pool.test.ts`). Open until part 1d: the idle check renders the file
+whole on the main process.
 
 ### E31 — A live reload reads its whole file, twice *(high at scale)*
 

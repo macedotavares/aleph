@@ -293,6 +293,9 @@ whose text is one link marks a placement of another block (§7.1, §18.1).
 
 The index is written first, and the files follow within about a second.
 That keeps file I/O off the keystroke path (`docs/plans/org-sync-refactor.md`).
+A save renders on the main process; a large file's blob id and its writes
+run in the thread pool, and the save lands with its record in one tick
+(EA15b, `docs/plans/ea15-the-budgets.md`, part 1c).
 A crash inside that second no longer loses those edits: the index marks
 itself changed, and the next launch writes them to the files (P1).
 

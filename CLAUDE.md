@@ -215,7 +215,11 @@ The write path is (`docs/plans/org-sync-refactor.md`):
   kept with what they read (`HeldFile`, `org-sync/file-scope.ts`), so a save reads again
   only the blocks it named; it writes only the files whose text changed, each through
   app data and a rename, several behind a list an open finishes (`workspace-folder.ts`,
-  EA12a). `org-sync/org-writer.test.ts` holds every file of the folder, after each save,
+  EA12a). Its texts' blob ids are hashed and their files staged through the thread pool,
+  and the save lands in one tick, the renames with their record (`save-flight.ts`,
+  EA15b): anything that reads the folder, its record, Aleph's copies or History's
+  pending versions lands a save in flight first (`settle` in `workspace-session.ts`),
+  and a large file is written in one request (`writeWhole`). `org-sync/org-writer.test.ts` holds every file of the folder, after each save,
   equal to a full render, and joined into the text the index renders whole: extend it,
   and the triggers and `touchedFiles` in `org-writer.ts`, when a heading's text reads a
   new table or another block's fact. Each write records each file it wrote in the index

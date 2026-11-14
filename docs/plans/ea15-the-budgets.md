@@ -261,6 +261,55 @@ row's heading where its first place was, while the files have it where
 another place is reached since EA13d. The walk that keeps one file found
 it.
 
+**Part 1c, built 2026-11-14.** The render stays on the main process, and
+the bytes leave it (`save-flight.ts`). Each text is encoded once
+(`EncodedText`, `org-file-state.ts`). Its blob id is hashed in the thread
+pool, and the file and Aleph's copy of it are staged in app data through
+the pool (`stageTexts`). The save then lands in one tick: the renames into
+the folder, their record, the copy and its mark, History and the devices'
+file, each given the ids the pool hashed. History's commit takes those ids
+too, and writes its texts for git through the pool.
+
+| At 500k, beside the 106 MB file | Before | After |
+|---|---|---|
+| A save's bytes, on the main process | 222 to 254 ms | 44 to 60 ms, and 3 to 4 to land |
+| History's commit of that file, on the main process | 78 to 83 ms | 25 to 29 ms |
+| The event loop's longest wait while the bytes are written | the whole save | 4 to 9 ms |
+
+At 100k (21.6 MB) a save's bytes took 43 ms on the main process. They take
+7 to 9 now. A Tab at 500k holds it about 110 to 140 ms: the render's 60 to
+80, then the bytes. The numbers come from a script that times both paths on
+the file (`bytes-save.mts` in the session's scratchpad); the probe at 500k
+confirms them when it next runs.
+
+Calls made while building, for you to overturn:
+
+- **A small save lands at once.** Below 1 MiB of rendered text a save's
+  ids and writes cost a millisecond or two, and it lands before the call
+  returns, through the same landing. The unit tests' workspaces stay below
+  it. `save-pool.test.ts` and the e2e harness send every save through the
+  pool (`ALEPH_SAVE_POOL_BYTES=0`).
+- **Whatever reads the folder lands a save in flight first** (`settle`): a
+  reload, a quit or a switch, filing the phone's captures, opening History,
+  the role's handover and the rebuild's swap. `settle` does what the pool
+  hasn't yet, on the main process. The watch's reload and the role's step
+  wait for the landing, and the debounced save that comes due meanwhile
+  follows it.
+- **A write that lands during the flight keeps the index marked.** The
+  record clears the mark only when no write came since the render, so an
+  open after a crash still knows the index holds an edit the files lack. A
+  row left meanwhile cuts its version at the save that holds the row's
+  edit.
+- **A failed flight leaves its edit to the next save**, which a write or a
+  quit asks for, as a failed save did.
+- **The hash's start copies the bytes**, 15 to 21 ms of the 44 to 60 at
+  106 MB. A thread of its own, taking the bytes by transfer, would save
+  that. It waits for the budgets to ask.
+
+Found on the way: the promises' `writeFile` writes 512 KiB a request and
+waits a turn of the event loop for each, E1's pipe again. History's E1 test
+took 2.1 s with the loop held. `writeWhole` writes a file in one request.
+
 ## EA15c, the budgets
 
 `pnpm test:budgets` runs the catalogue on the 25k workspace and on the 6k one,

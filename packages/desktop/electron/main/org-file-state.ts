@@ -20,7 +20,7 @@
 // (`org-sync/compact.ts`).
 
 import type { Database } from 'better-sqlite3'
-import { createHash } from 'node:crypto'
+import { createHash, webcrypto } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { ANCHOR_IDS } from '@aleph/org'
@@ -53,6 +53,42 @@ export function hashText(text: string): string {
 /** A text's blob id, as `git hash-object` names it in the repo's SHA-1: History's trees name a file by it. */
 export function blobId(text: string): string {
   return createHash('sha1').update(`blob ${Buffer.byteLength(text, 'utf8')}\0`).update(text, 'utf8').digest('hex')
+}
+
+/**
+ * A text a save writes, encoded once (EA15b, part 1c,
+ * docs/plans/ea15-the-budgets.md): its bytes, which both its writes take,
+ * and its blob id, hashed in the thread pool (`blob`) or here (`blobNow`).
+ * At 106 MB the encoding holds the main process 18 ms, the hash's start 15
+ * to 21 (it copies the bytes), where `blobId` took 50 a call.
+ */
+export class EncodedText {
+  /** What git hashes: the header, then the file's bytes. */
+  private readonly framed: Buffer
+  /** The file's bytes. */
+  readonly bytes: Buffer
+  private id: string | null = null
+
+  constructor(readonly text: string) {
+    const size = Buffer.byteLength(text, 'utf8')
+    const header = `blob ${size}\0`
+    this.framed = Buffer.allocUnsafe(header.length + size)
+    this.framed.write(header, 0, 'latin1')
+    this.framed.write(text, header.length, 'utf8')
+    this.bytes = this.framed.subarray(header.length)
+  }
+
+  /** Its blob id, hashed in the thread pool. */
+  async blob(): Promise<string> {
+    if (this.id === null) this.id = Buffer.from(await webcrypto.subtle.digest('SHA-1', this.framed)).toString('hex')
+    return this.id
+  }
+
+  /** Its blob id, hashed now when the pool hasn't. */
+  blobNow(): string {
+    this.id ??= createHash('sha1').update(this.framed).digest('hex')
+    return this.id
+  }
 }
 
 /** The folder's hash: each file's path and blob, in the paths' order. */
@@ -100,8 +136,11 @@ export function readOrgFileRecords(db: Database): Map<string, OrgFileRecord> {
  * `wrote`, the files a write put there, `gone`, those it removed; the others
  * keep their records.
  *
- * Call it in the same synchronous tick as the serialize that produced the
- * texts and what they leave out, so no write from the window lands between the two.
+ * Call it in the same synchronous tick as the renames that put the texts
+ * in the folder. A write from the window that landed after the render the
+ * texts came from (a save whose bytes went through the thread pool, EA15b,
+ * part 1c) makes it not `clean`: the index keeps its mark, since it holds
+ * an edit the files lack.
  */
 export function recordOrgFiles(
   db: Database,
@@ -110,6 +149,7 @@ export function recordOrgFiles(
   unwritten: Unwritten,
   loadVersion: string,
   now: number = Date.now(),
+  clean = true,
 ): void {
   db.transaction(() => {
     const record = db.prepare(
@@ -122,10 +162,10 @@ export function recordOrgFiles(
     const all = readOrgFileRecords(db)
     const size = [...all.values()].reduce((sum, r) => sum + r.size, 0)
     db.prepare(
-      'INSERT INTO org_file_state (id, sha256, size, written_at, dirty, build) VALUES (1, ?, ?, ?, 0, ?) ' +
+      'INSERT INTO org_file_state (id, sha256, size, written_at, dirty, build) VALUES (1, ?, ?, ?, ?, ?) ' +
         'ON CONFLICT(id) DO UPDATE SET sha256 = excluded.sha256, size = excluded.size, ' +
-        'written_at = excluded.written_at, dirty = 0, build = excluded.build',
-    ).run(folderHash(all), size, now, loadVersion)
+        'written_at = excluded.written_at, dirty = excluded.dirty, build = excluded.build',
+    ).run(folderHash(all), size, now, clean ? 0 : 1, loadVersion)
     recordUnwritten(db, unwritten)
   })()
 }
@@ -171,13 +211,14 @@ export function recordFound(db: Database, found: ReadonlyMap<string, OrgFileReco
  * docs/plans/ea13-devices-in-sync.md, §6): the files its render reads
  * otherwise than their records kept to write once it holds the role, what
  * they leave out recorded, and the index as saved, since its log holds the
- * edit.
+ * edit; still marked when a write landed after the render (`clean`, as
+ * `recordOrgFiles` takes it).
  */
-export function recordAhead(db: Database, paths: Iterable<string>, unwritten: Unwritten): void {
+export function recordAhead(db: Database, paths: Iterable<string>, unwritten: Unwritten, clean = true): void {
   db.transaction(() => {
     const insert = db.prepare('INSERT OR IGNORE INTO org_files_ahead (path) VALUES (?)')
     for (const path of paths) insert.run(path)
-    db.prepare('UPDATE org_file_state SET dirty = 0 WHERE id = 1').run()
+    if (clean) db.prepare('UPDATE org_file_state SET dirty = 0 WHERE id = 1').run()
     recordUnwritten(db, unwritten)
   })()
 }

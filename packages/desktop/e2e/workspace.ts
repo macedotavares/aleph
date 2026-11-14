@@ -36,13 +36,17 @@ export const APP = process.env['E2E_APP'] ?? resolve(
 // `ALEPH_VERIFY_RELOAD` loads the files afresh after every reload by heading
 // (EA11, docs/plans/ea11-a-reload-that-takes-what-changed.md); a difference
 // goes in `reload-divergence.log`. Any of them fails the spec when the
-// workspace closes.
+// workspace closes. `ALEPH_SAVE_POOL_BYTES` at 0 sends every save's ids and
+// writes through the thread pool, as a large file's go (EA15b, part 1c,
+// docs/plans/ea15-the-budgets.md), where the suite's small files would land
+// at once.
 const BACKGROUND_ENV = {
   ...process.env,
   ALEPH_BACKGROUND: '1',
   ALEPH_VERIFY_ORG_WRITES: '1',
   ALEPH_VERIFY_CHANGES: '1',
   ALEPH_VERIFY_RELOAD: '1',
+  ALEPH_SAVE_POOL_BYTES: '0',
 } as Record<string, string>
 
 /** What the checks found, read before the index folder goes. */

@@ -20,6 +20,7 @@
 // index held of that file, so no open reads the folder to have it.
 
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { mkdir, open } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { CALENDAR_DIR, LIBRARY_DIR } from '@aleph/org'
 import { blobId, type OrgFileRecord } from './org-file-state.js'
@@ -132,41 +133,130 @@ type Step = { from: string; to: string } | { remove: string }
  * the file. Returns what each written file holds, as the index records it.
  */
 export function writeOrgFiles(dir: string, staging: string, changes: FolderChanges): { wrote: Map<string, OrgFileRecord>; gone: string[] } {
-  const wrote = new Map<string, OrgFileRecord>()
-  const gone: string[] = []
-  if (changes.size === 0) return { wrote, gone }
+  if (changes.size === 0) return { wrote: new Map(), gone: [] }
   if (!existsSync(dir)) throw new Error(`The workspace folder is gone: ${dir}`)
   mkdirSync(staging, { recursive: true })
-  const steps: Step[] = []
+  const steps = new Map<string, string | null>()
+  const blobs = new Map<string, string>()
   let n = 0
   for (const [path, text] of changes) {
     if (text === null) {
-      steps.push({ remove: path })
+      steps.set(path, null)
       continue
     }
     const from = join(staging, `${n++}.org`)
     writeFileSync(from, text, 'utf8')
-    steps.push({ from, to: path })
+    steps.set(path, from)
+    blobs.set(path, blobId(text))
   }
+  return landOrgFiles(dir, staging, steps, blobs)
+}
+
+/**
+ * A save's new texts staged in app data (EA15b, part 1c), each ready to land
+ * by a rename: the folder's file, and Aleph's copy of it (`LastWritten`).
+ */
+export interface StagedTexts {
+  /** The staged file of each text, by its path in the folder. */
+  files: Map<string, string>
+  /** The staged copy of each, by the same path. */
+  copies: Map<string, string>
+}
+
+/** Where each of `paths` is staged, named after `label`, which no other write staging now takes. */
+function stagedNames(staging: string, label: string, paths: Iterable<string>): StagedTexts {
+  const staged: StagedTexts = { files: new Map(), copies: new Map() }
+  let n = 0
+  for (const path of paths) {
+    staged.files.set(path, join(staging, `${label}-${n}.org`))
+    staged.copies.set(path, join(staging, `${label}-${n++}.copy.org`))
+  }
+  return staged
+}
+
+/**
+ * Stage `texts` in `staging` through the thread pool: the half of a write
+ * that costs its size, off the main process (EA15b, part 1c).
+ */
+export async function stageTexts(staging: string, label: string, texts: ReadonlyMap<string, Uint8Array>): Promise<StagedTexts> {
+  await mkdir(staging, { recursive: true })
+  const staged = stagedNames(staging, label, texts.keys())
+  await Promise.all(
+    [...texts].flatMap(([path, bytes]) => [writeWhole(staged.files.get(path)!, bytes), writeWhole(staged.copies.get(path)!, bytes)]),
+  )
+  return staged
+}
+
+/**
+ * `bytes` written to `file` through the thread pool, in one request. The
+ * promises' `writeFile` writes 512 KiB a request and waits a turn of the
+ * event loop for each: 207 turns for a 106 MB file, each behind whatever
+ * holds the loop (E1, docs/efficiency-audit.md). This takes three.
+ */
+export async function writeWhole(file: string, bytes: Uint8Array): Promise<void> {
+  const handle = await open(file, 'w')
+  try {
+    let at = 0
+    while (at < bytes.length) at += (await handle.write(bytes, at, bytes.length - at, at)).bytesWritten
+  } finally {
+    await handle.close()
+  }
+}
+
+/** The same, holding the process: a small save, and one that has to land now. */
+export function stageTextsSync(staging: string, label: string, texts: ReadonlyMap<string, Uint8Array>): StagedTexts {
+  mkdirSync(staging, { recursive: true })
+  const staged = stagedNames(staging, label, texts.keys())
+  for (const [path, bytes] of texts) {
+    writeFileSync(staged.files.get(path)!, bytes)
+    writeFileSync(staged.copies.get(path)!, bytes)
+  }
+  return staged
+}
+
+/** What a write staged and never landed, removed. */
+export function unstage(staged: StagedTexts): void {
+  for (const file of [...staged.files.values(), ...staged.copies.values()]) rmSync(file, { force: true })
+}
+
+/**
+ * Land a staged write in the folder `dir`: for each path, its staged file
+ * renamed over it, or for a null the file removed; several behind the list
+ * an open finishes. Returns what each written file holds, as the index
+ * records it, named by `blobs`.
+ */
+export function landOrgFiles(
+  dir: string,
+  staging: string,
+  changes: ReadonlyMap<string, string | null>,
+  blobs: ReadonlyMap<string, string>,
+): { wrote: Map<string, OrgFileRecord>; gone: string[] } {
+  const wrote = new Map<string, OrgFileRecord>()
+  const gone: string[] = []
+  if (changes.size === 0) return { wrote, gone }
+  if (!existsSync(dir)) throw new Error(`The workspace folder is gone: ${dir}`)
+  const steps: Step[] = [...changes].map(([path, from]) => (from === null ? { remove: path } : { from, to: path }))
   // Several land as one: the list first, which an open finishes.
   const several = steps.length > 1
   if (several) writeFileSync(join(staging, LIST), JSON.stringify({ dir, steps }))
   runSteps(dir, steps)
   if (several) rmSync(join(staging, LIST), { force: true })
-  for (const [path, text] of changes) {
-    if (text === null) {
-      gone.push(path)
-      continue
-    }
-    wrote.set(path, recordOf(dir, path, text))
+  for (const [path, from] of changes) {
+    if (from === null) gone.push(path)
+    else wrote.set(path, stamped(dir, path, blobs.get(path)!))
   }
   return { wrote, gone }
 }
 
 /** What the file at `path` holds once `text` is written there, as the index records it. */
 export function recordOf(dir: string, path: string, text: string): OrgFileRecord {
+  return stamped(dir, path, blobId(text))
+}
+
+/** The file at `path` as the index records it, its text's blob id `blob`. */
+function stamped(dir: string, path: string, blob: string): OrgFileRecord {
   const stat = statSync(join(dir, path))
-  return { blob: blobId(text), size: stat.size, mtimeMs: stat.mtimeMs }
+  return { blob, size: stat.size, mtimeMs: stat.mtimeMs }
 }
 
 /** Each step of a write, in order; one done already (its text gone from app data) is passed. */
@@ -199,11 +289,15 @@ function runSteps(dir: string, steps: readonly Step[]): void {
 
 /**
  * Finish a write of several files that stopped between its renames, when
- * one did: at an open, before the folder is read. True when one did.
+ * one did: at an open, before the folder is read. True when one did. What a
+ * save staged and never landed goes either way.
  */
 export function finishOrgWrite(dir: string, staging: string): boolean {
   const list = join(staging, LIST)
-  if (!existsSync(list)) return false
+  if (!existsSync(list)) {
+    rmSync(staging, { recursive: true, force: true })
+    return false
+  }
   try {
     const { dir: was, steps } = JSON.parse(readFileSync(list, 'utf8')) as { dir: string; steps: Step[] }
     // A list another folder left lands nowhere.
@@ -246,13 +340,24 @@ export class LastWritten {
     }
   }
 
-  /** Keep what a save wrote, each text marked as the writer's render, after the folder holds it. */
-  writeRendered(changes: FolderChanges): void {
-    this.write(changes)
+  /**
+   * Keep what a save wrote, from the copies it staged (`stageTexts`, EA15b,
+   * part 1c): each renamed into place, or for a null removed, and marked as
+   * the writer's render, after the folder holds it.
+   */
+  placeRendered(staged: ReadonlyMap<string, string | null>): void {
+    this.unmark(staged.keys())
     const marks = this.readMarks()
     let changed = false
-    for (const [path, text] of changes) {
-      if (text === null || marks.has(path)) continue
+    for (const [path, from] of staged) {
+      const at = join(this.root, path)
+      if (from === null) {
+        rmSync(at, { force: true })
+        continue
+      }
+      mkdirSync(dirname(at), { recursive: true })
+      renameSync(from, at)
+      if (marks.has(path)) continue
       marks.add(path)
       changed = true
     }

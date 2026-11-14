@@ -61,7 +61,7 @@ import {
 } from '@aleph/org'
 import { blobId } from '../org-file-state.js'
 import { SETTINGS_DIR } from '../workspace-settings.js'
-import type { FolderChanges, FolderTexts } from '../workspace-folder.js'
+import { writeWhole, type FolderChanges, type FolderTexts } from '../workspace-folder.js'
 import { createGit, type Git } from './git.js'
 
 export const HISTORY_REPO = 'history.git'
@@ -158,6 +158,16 @@ interface GitCall {
   date?: number
 }
 
+/**
+ * Or texts written for git to read: through the thread pool in the
+ * background (EA15b, part 1c), holding the process otherwise.
+ */
+interface TextsCall {
+  texts: ReadonlyArray<readonly [file: string, text: string]>
+}
+
+type PlanStep = GitCall | TextsCall
+
 /** A version's files: each one's blob, by its path in the folder. */
 type Tree = Map<string, string>
 
@@ -168,9 +178,10 @@ interface Committed {
 
 /**
  * What a commit takes: the files that changed since HEAD (a text, or null
- * for one gone), or the whole folder (`all`), whatever HEAD holds.
+ * for one gone), with the blob ids a save hashed already (EA15b, part 1c),
+ * or the whole folder (`all`), whatever HEAD holds.
  */
-type Asked = { changes: FolderChanges } | { all: FolderTexts }
+type Asked = { changes: FolderChanges; blobs?: ReadonlyMap<string, string> } | { all: FolderTexts }
 
 /** A commit asked for and not done yet. */
 interface Waiting {
@@ -238,6 +249,8 @@ export class WorkspaceHistory {
   private waiting: Waiting[] = []
   /** What the saves wrote since the last commit, file by file. */
   private pending: Map<string, string | null> | null = null
+  /** The blob id of each pending text, as its save hashed it. */
+  private pendingBlobs = new Map<string, string>()
   private pendingSince: number | null = null
   private closed = false
   /** The folder's bundles as last read in or written, by name; null until they are read in. */
@@ -281,11 +294,16 @@ export class WorkspaceHistory {
     return history
   }
 
-  /** What a save wrote, file by file. It is committed at the next commit point. */
-  saved(changes: FolderChanges): void {
+  /** What a save wrote, file by file, with the blob ids it hashed. It is committed at the next commit point. */
+  saved(changes: FolderChanges, blobs?: ReadonlyMap<string, string>): void {
     if (changes.size === 0) return
     this.pending ??= new Map()
-    for (const [path, text] of changes) this.pending.set(path, text)
+    for (const [path, text] of changes) {
+      this.pending.set(path, text)
+      const blob = blobs?.get(path)
+      if (blob === undefined) this.pendingBlobs.delete(path)
+      else this.pendingBlobs.set(path, blob)
+    }
     this.pendingSince ??= this.now()
   }
 
@@ -296,13 +314,13 @@ export class WorkspaceHistory {
 
   /** Commit what the saves wrote, in the background. */
   commitPending(): void {
-    const changes = this.takePending()
-    if (changes !== null) this.record(changes, 'aleph')
+    const taken = this.takePending()
+    if (taken !== null) this.ask(taken, 'aleph')
   }
 
-  /** Commit the files that changed, as `writer`, in the background, after what was asked before. */
-  record(changes: FolderChanges, writer: HistoryWriter): void {
-    this.ask({ changes }, writer)
+  /** Commit the files that changed, as `writer`, in the background, after what was asked before; `blobs`, the ids a save hashed. */
+  record(changes: FolderChanges, writer: HistoryWriter, blobs?: ReadonlyMap<string, string>): void {
+    this.ask(blobs === undefined ? { changes } : { changes, blobs }, writer)
   }
 
   /** Commit the whole folder as `writer`, whatever HEAD holds: an open's, which read every file. */
@@ -393,8 +411,8 @@ export class WorkspaceHistory {
   flushSync(): void {
     if (this.closed) return
     this.drainSync()
-    const changes = this.takePending()
-    if (changes !== null) this.commitSync({ changes }, 'aleph', this.now())
+    const taken = this.takePending()
+    if (taken !== null) this.commitSync(taken, 'aleph', this.now())
   }
 
   /** Write the month's bundle in the background, after the commits asked for so far. */
@@ -585,11 +603,13 @@ export class WorkspaceHistory {
     return this.chain
   }
 
-  private takePending(): Map<string, string | null> | null {
+  private takePending(): { changes: FolderChanges; blobs: ReadonlyMap<string, string> } | null {
     const changes = this.pending
+    const blobs = this.pendingBlobs
     this.pending = null
+    this.pendingBlobs = new Map()
     this.pendingSince = null
-    return changes
+    return changes === null ? null : { changes, blobs }
   }
 
   /**
@@ -602,7 +622,7 @@ export class WorkspaceHistory {
    * queries: 147 s at 100,000 blocks for git's 0.4 s (E1,
    * docs/efficiency-audit.md).
    */
-  private *plan(asked: Asked, writer: HistoryWriter, at: number, textDir: string): Generator<GitCall, Committed | null, string> {
+  private *plan(asked: Asked, writer: HistoryWriter, at: number, textDir: string): Generator<PlanStep, Committed | null, string> {
     const head = (yield { args: ['for-each-ref', '--format=%(objectname)', BRANCH] }).trim()
     let before: Tree = new Map()
     if (head !== '') before = this.head?.commit === head ? this.head.tree : parseTree(yield { args: ['ls-tree', '-r', '-z', head] })
@@ -614,7 +634,7 @@ export class WorkspaceHistory {
         after.delete(path)
         continue
       }
-      const blob = blobId(text)
+      const blob = ('blobs' in asked ? asked.blobs?.get(path) : undefined) ?? blobId(text)
       after.set(path, blob)
       if (before.get(path) !== blob) texts.set(path, text)
     }
@@ -627,7 +647,7 @@ export class WorkspaceHistory {
       mkdirSync(textDir, { recursive: true })
       const files = [...texts.keys()].map((_, i) => join(textDir, `${i}.org`))
       try {
-        ;[...texts.values()].forEach((text, i) => writeFileSync(files[i]!, text))
+        yield { texts: [...texts.values()].map((text, i) => [files[i]!, text] as const) }
         yield { args: ['hash-object', '-w', '--no-filters', '--', ...files] }
       } finally {
         rmSync(textDir, { recursive: true, force: true })
@@ -840,10 +860,15 @@ export class WorkspaceHistory {
    * Run `plan`'s git calls in the background. A failed call is thrown into
    * the plan, which may expect it; after close, the plan stops.
    */
-  private async drive<T>(plan: Generator<GitCall, T, string>, git: Git = this.git): Promise<T> {
+  private async drive<T>(plan: Generator<PlanStep, T, string>, git: Git = this.git): Promise<T> {
     let step = plan.next()
     while (!step.done) {
       if (this.closed) throw new Error('the history was closed')
+      if ('texts' in step.value) {
+        await Promise.all(step.value.texts.map(([file, text]) => writeWhole(file, Buffer.from(text, 'utf8'))))
+        step = plan.next('')
+        continue
+      }
       const { args, input, date } = step.value
       let out: string
       try {
@@ -858,9 +883,14 @@ export class WorkspaceHistory {
   }
 
   /** The same, holding the process: at open, at a switch and at quit. */
-  private driveSync<T>(plan: Generator<GitCall, T, string>): T {
+  private driveSync<T>(plan: Generator<PlanStep, T, string>): T {
     let step = plan.next()
     while (!step.done) {
+      if ('texts' in step.value) {
+        for (const [file, text] of step.value.texts) writeFileSync(file, text)
+        step = plan.next('')
+        continue
+      }
       const { args, input, date } = step.value
       let out: string
       try {
