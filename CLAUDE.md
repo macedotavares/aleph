@@ -70,7 +70,12 @@ archive: it holds every finished item, the ones from that file included
 (moved in on 2026-10-19), newest first. Aleph's own part: Next Up's queue
 is the current phase's stages from `docs/roadmap.md`, each naming the
 items it takes, and "what's next?" checks the two ledgers below alongside
-it. Each queue row is a checkbox, ticked when its stage ships, its text
+it. A decision round (the `backlog-decisions` skill) asks
+about every item waiting on the user, starting from the Waiting on you
+search (`#question`, or Ask first) and reading wider, and closes with a
+checkbox row of its own at the queue's top naming the items its answers
+unblocked: they go before the current stage, and the row is ticked once
+they ship. Each queue row is a checkbox, ticked when its stage ships, its text
 keeping the date ("25. Cmd+F names first, shipped 2026-10-20."): the
 workspace's checkboxes and fields carry a state, and no emoji checkmark
 stands in for one (the user's word, 2026-10-20). `TASKS.md` at the root
