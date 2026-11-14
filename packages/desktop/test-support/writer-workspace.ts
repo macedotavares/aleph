@@ -203,6 +203,23 @@ export const SCENARIOS: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, ch
     },
   ],
   [
+    "after a pinned row's first place goes to the trash, its heading where another place is",
+    (ctx, check) => {
+      // Its places in the order made: under a parent, the pin, under Project.
+      const parent = createBlock(ctx, 'A parent', null, HOME, 'zz')
+      const row = createBlock(ctx, 'Pinned, and placed twice', null, parent.block.id, 'a0')
+      pinBlock(ctx, row.block.id)
+      createPlacement(ctx, row.block.id, PROJECT, 'zz')
+      check('pinned and placed twice')
+      // The parent in the trash: the pin and Project's place are reached,
+      // and the heading is Project's, a pin being a link while another is (EA13d).
+      deleteRendering(ctx, parent.placement.id)
+      check("the first place's parent trashed")
+      restoreBlock(ctx, parent.block.id)
+      check('restored')
+    },
+  ],
+  [
     'after a subtree holding a clone goes to the trash and comes back',
     (ctx, check) => {
       deleteRendering(ctx, placementOf(ctx.db, STEP, PROJECT))

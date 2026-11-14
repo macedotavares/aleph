@@ -19,6 +19,7 @@ import {
   ANCHOR_FILE,
   ANCHOR_IDS,
   DAYS_BLOCK_ID,
+  FAVORITES_BLOCK_ID,
   HOME_BLOCK_ID,
   LIBRARY_BLOCK_ID,
   PROPERTIES_BLOCK_ID,
@@ -119,13 +120,17 @@ class IndexWalk {
     return canonical !== undefined && canonical !== parent && !ANCHORS.has(id)
   }
 
-  /** `setCanonical`'s answer: a definition's is Properties; a block in several reached places, the Library's or its first. */
+  /**
+   * `setCanonical`'s answer: a definition's is Properties; a block in
+   * several reached places, the Library's, or else its first that isn't a
+   * pin, a pin only when nothing else is reached (EA13d).
+   */
   protected canonical(id: string): string | undefined {
     if (this.definitions().has(id)) return PROPERTIES_BLOCK_ID
     if (this.isTrashed(id)) return undefined
     const parents = this.reachedParents(id)
     if (parents.length <= 1) return undefined
-    return parents.includes(LIBRARY_BLOCK_ID) ? LIBRARY_BLOCK_ID : parents[0]
+    return parents.includes(LIBRARY_BLOCK_ID) ? LIBRARY_BLOCK_ID : (parents.find(p => p !== FAVORITES_BLOCK_ID) ?? parents[0])
   }
 
   /** The parents of `id`'s places that the walk reaches, in the order the places were made. */
@@ -299,7 +304,7 @@ export class IndexFiles extends IndexWalk {
       const holder = this.firstHolder.get(id, id) as string | null | undefined
       return holder === null || holder === undefined ? null : this.headingFile(holder, depth + 1)
     }
-    const parent = parents.length === 1 ? parents[0]! : parents.includes(LIBRARY_BLOCK_ID) ? LIBRARY_BLOCK_ID : parents[0]!
+    const parent = this.canonical(id) ?? parents[0]!
     return this.fileStartedUnder(id, parent) ?? (parent === ROOT_BLOCK_ID ? HOME_FILE : this.headingFile(parent, depth + 1))
   }
 
