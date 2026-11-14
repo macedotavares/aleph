@@ -42,6 +42,7 @@
 //   { "op": "trash", "id": ref }                             the row to the trash, every place of it with it
 //   { "op": "define", "tag": "backlog", "field": "App", "type"?: "text", "multi"?: true,
 //     "options"?: ["Desktop", "Phone"] }                     a new field on the tag; options make its values fixed
+//   { "op": "definition", "field": "criada", "multi": false }  a field's settings changed, as its settings rows change them
 // where `at` is "first", "last" (the default) or { "after": ref }. `from`
 // names which place a row placed twice (a tagged row's home is the Library)
 // moves or leaves; a row with one place outside the Library needs none.
@@ -117,6 +118,7 @@ type Op =
   | { op: 'remove'; id: string; from?: string }
   | { op: 'trash'; id: string }
   | { op: 'define'; tag: string; field: string; type?: string; multi?: boolean; options?: string[] }
+  | { op: 'definition'; field: string; multi?: boolean }
 
 // --- the files --------------------------------------------------------------------
 
@@ -391,6 +393,13 @@ function applyOp(ctx: Ctx, op: Op, named: Map<string, string>): string {
       }
       addTagProperty(ctx, op.tag, def)
       return `defined ${op.field} on #${op.tag}: ${def}`
+    }
+    case 'definition': {
+      // A field's settings, through the service its settings rows call: a
+      // field a variable sets stays single whatever the patch says.
+      const def = definitionNamed(ctx, op.field)
+      const after = updatePropertyDefinition(ctx, def.id, op.multi === undefined ? {} : { multi: op.multi })
+      return `${op.field}: multi ${after.multi}`
     }
     default:
       throw new Error(`unknown op: ${JSON.stringify(op)}`)

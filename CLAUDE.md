@@ -391,7 +391,8 @@ files and the trash file into a throwaway index, makes its ops with the main-pro
 services (`createBlock`, `movePlacement`, `updateBlock`, `setBlockNote`, `addTag`,
 `removeTag`, `addPropertyValue`, `setTaskState`, `deleteRendering`, and for a
 new field or search node `createPropertyDefinition`, `addTagProperty`,
-`setSearchQuery`, `setBlockView`), renders
+`setSearchQuery`, `setBlockView`, and a field's settings
+`updatePropertyDefinition`), renders
 them with the serializer, checks that a save of the result writes them back
 unchanged, and writes the trash file, then each org file it changed, by a rename,
 several behind a list. It refuses files
