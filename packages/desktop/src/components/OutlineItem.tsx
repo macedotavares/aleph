@@ -446,6 +446,7 @@ function OutlineItemRow({
     return made !== null && editAtKey({ label: 'setTaskState', ...made, primaryBlockId: item.block.id })
   }, [item, atKeyRow, liveLoaded, isLiveTag])
   const taskActions = useTaskActions(item.block.id, taskState, taskable, tickAtKey)
+  const unboxTask = taskActions.unbox
 
   // A property definition opens into its settings rows, which are drawn from
   // the block itself — so the role has to be known before the collapse key
@@ -1218,17 +1219,13 @@ function OutlineItemRow({
   const shiftTabRef = useRef<() => void>(() => {})
 
   // A2: Enter on empty block → outdent; at a page's top level, with no
-  // level to leave, the bell (filed 2026-11-04).
-  // An empty task loses its box first, and stays where it is; the next
-  // Enter outdents it (O8, user 2026-09-26), the way a checklist ends.
+  // level to leave, the bell (filed 2026-11-04). An empty task does the
+  // same, its box going with it (user 2026-11-14, revising O8's rule of
+  // 2026-09-26); Backspace takes its box off.
   const handleEnterEmpty = useCallback(() => {
-    if (taskState !== null) {
-      taskActions.endList()
-      return
-    }
     if (grandparentBlockId !== null) shiftTabRef.current()
     else ringRowBell(divRef.current)
-  }, [grandparentBlockId, taskState, taskActions])
+  }, [grandparentBlockId])
 
   // A3: Shift+Enter → create first child.
   const handleShiftEnter = useCallback(async () => {
@@ -1337,6 +1334,9 @@ function OutlineItemRow({
     if (placement === null) return
     if (PROTECTED_IDS.has(item.block.id)) return
     if (isProcessing.current) return
+    // An empty task loses its box first and stays where it is; the next
+    // Backspace removes the row (user 2026-11-14).
+    if (unboxTask()) return
     // Search nodes: backspace on an empty title reverts to a plain block
     // and snapshots the current search results as reference children, so the
     // user doesn't lose what they had built.
@@ -1384,7 +1384,7 @@ function OutlineItemRow({
     } finally {
       isProcessing.current = false
     }
-  }, [item, liveRenderingCount, ctx, isSearchKind, hasChildren, turnSearchPlain, deleteEmptyRow, siblings, atKeyRow, isLibraryEntry, parentRowIsWrapper, parentPlacementId, unwrapAhead])
+  }, [item, liveRenderingCount, ctx, isSearchKind, hasChildren, turnSearchPlain, deleteEmptyRow, siblings, atKeyRow, isLibraryEntry, parentRowIsWrapper, parentPlacementId, unwrapAhead, unboxTask])
 
   // Phase B: merge transfers children to the surviving block.
   const handleMergeWithPrev = useCallback(

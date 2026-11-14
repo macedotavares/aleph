@@ -56,10 +56,16 @@ export function useTaskActions(
     if (enabled && state === null) set('todo')
   }, [enabled, state, set])
 
-  /** Enter on an empty task: the box goes, and the row stays where it is. */
-  const endList = useCallback(() => {
-    if (enabled && state !== null) set(null)
+  /**
+   * Backspace on an empty task: the box goes, and the row stays where it is;
+   * the next Backspace removes the row (user 2026-11-14). False when there
+   * was no box to take off, so the key goes on to the row.
+   */
+  const unbox = useCallback((): boolean => {
+    if (!enabled || state === null) return false
+    set(null)
+    return true
   }, [enabled, state, set])
 
-  return { cmdEnter, click, toggleCheckbox, typedPrefix, endList }
+  return { cmdEnter, click, toggleCheckbox, typedPrefix, unbox }
 }

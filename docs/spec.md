@@ -1385,9 +1385,10 @@ first on a row, or in a hoisted title, makes one.
   adds or removes it. On a selection, Cmd+Enter gives every plain row a box
   when all are plain, otherwise ticks every box, or removes them all when all
   are ticked.
-- **Enter on a task makes another task.** Enter on an empty task takes its
-  box off and leaves the row where it is; the next Enter outdents it, the way
-  a checklist ends.
+- **Enter on a task makes another task.** Enter on an empty task does what
+  it does on any empty row: the row outdents with its box, and at a page's
+  top level the bell rings. Backspace on an empty task takes its box off and
+  leaves the row; the next Backspace removes it (2026-11-14).
 - **A finished task** is struck through and muted. When it was ticked is
   kept on Org's planning line, `CLOSED: [2026-09-26 Sat 14:05]`, in local
   time as Emacs writes it, beside any `SCHEDULED:` or `DEADLINE:`. Unticking
@@ -2710,11 +2711,12 @@ Ctrl+click is a right-click.
 | Enter | end of text | A new empty row: first child if the row shows children, else next sibling. |
 | Enter | start of a non-empty row | A new empty sibling above. |
 | Enter | empty row | Outdent; each further Enter outdents again. At the view's top level, nothing. |
-| Enter | task | The new row is a task; on an empty task, the box comes off. |
+| Enter | task | The new row is a task; on an empty task, as on an empty row, with its box. |
 | Shift+Enter | any row | A new first child; the row opens. Under a clone, the row becomes a local wrapper first. |
 | Alt+Enter | row, pill, title | Open the note, caret at its end. |
 | Backspace | start of a row with text | Merge into the text row above, in visible order. Refused, with a shake, when the row above is a pill or the title, or when this block has tags, properties, other renderings or references. |
 | Backspace | empty row | Remove it (§8.2). With children, a note or other renderings, the row stays and the caret moves up. |
+| Backspace | empty task | Take its box off; the row stays, and the next Backspace removes it. |
 | Backspace | empty search node title | Back to a plain row; the results stay as its children. |
 | Delete | end of text | Merge the next visible row into this one: its children follow, notes join. Same guards as Backspace. |
 | Cmd+Backspace / Cmd+Delete | in text | Delete to the start / end of the line; at the row's edge, merge. |

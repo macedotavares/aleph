@@ -163,3 +163,11 @@ need no change, since a task earns no drawer.
   in the same undo step as the new row.
 - **Enter on an empty task takes its box off** and leaves the row where it
   is; the next Enter outdents it, as Enter on any empty row does.
+
+### Changed again (user, 2026-11-14)
+
+- **Enter on an empty task does what Enter on an empty row does**: the row
+  outdents with its box, and at a page's top level the bell rings and
+  nothing changes. **Backspace on an empty task takes its box off** and
+  leaves the row; the next Backspace removes it. Ending a checklist stays
+  one key, and deleting an empty task takes two.

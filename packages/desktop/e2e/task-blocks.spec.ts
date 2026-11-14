@@ -174,7 +174,7 @@ test('"[] " or "TODO " typed first on a row makes it a task', async () => {
   }
 })
 
-test('Enter on a task makes another task, and Enter on an empty one ends the list', async () => {
+test('Enter on a task makes another task, and Enter on an empty one does what it does on an empty row', async () => {
   const ws = await launchWith(TRIP)
   const { page } = ws
   try {
@@ -186,16 +186,57 @@ test('Enter on a task makes another task, and Enter on an empty one ends the lis
     await page.keyboard.type('Read Hyperion')
     await expect(box(page, 'Read Hyperion')).toHaveAttribute('aria-checked', 'false')
 
-    // An empty task loses its box and stays put; the next Enter outdents.
+    // At the page's top level an empty task rings, and keeps its box
+    // (user 2026-11-14, revising O8's rule of 2026-09-26).
     await page.keyboard.press('Enter')
     await page.waitForTimeout(500)
     const fresh = page.locator('.outline-item-row[data-row-key]', { has: page.locator('.block-editor-input:focus') })
     await expect(fresh.locator(':scope > .task-checkbox')).toHaveCount(1)
     await page.keyboard.press('Enter')
-    await expect(fresh.locator(':scope > .task-checkbox')).toHaveCount(0)
-    await page.keyboard.type('plain again')
+    await expect(fresh).toHaveAttribute('data-bell', '')
+    await page.waitForTimeout(300)
+    await expect(fresh.locator(':scope > .task-checkbox')).toHaveCount(1)
+    await page.keyboard.type('Read Ilium')
     await page.locator('.section-title').click()
-    await expect.poll(() => org(ws.dir)).toContain('*** TODO Read Hyperion\n*** plain again\n*** Ideas\n')
+    await expect.poll(() => org(ws.dir)).toContain('*** TODO Read Hyperion\n*** TODO Read Ilium\n*** Ideas\n')
+  } finally {
+    await ws.close()
+  }
+})
+
+test('Enter on an empty task outdents it with its box, and Backspace takes the box off before the row', async () => {
+  const ws = await launchWith(TRIP)
+  const { page } = ws
+  try {
+    await openTrip(page)
+    await text(page, 'Book hotel').click()
+    await page.keyboard.press('Meta+Enter')
+    await expect(box(page, 'Book hotel')).toHaveAttribute('aria-checked', 'false')
+    await page.keyboard.press('End')
+    await page.keyboard.press('Enter')
+    await page.waitForTimeout(500)
+    const fresh = page.locator('.outline-item-row[data-row-key]', { has: page.locator('.block-editor-input:focus') })
+    await expect(fresh.locator(':scope > .task-checkbox')).toHaveCount(1)
+
+    // Enter outdents the empty task out of Plan the trip, its box with it.
+    await page.keyboard.press('Enter')
+    await page.waitForTimeout(500)
+    await page.keyboard.type('Pack')
+    await page.locator('.section-title').click()
+    await expect.poll(() => org(ws.dir)).toContain('**** TODO Book hotel\n*** TODO Pack\n*** Dune\n')
+
+    // Backspace on an empty task: the box first, then the row.
+    await text(page, 'Pack').click()
+    for (let i = 0; i < 4; i++) await page.keyboard.press('Backspace')
+    await page.waitForTimeout(300)
+    const empty = page.locator('.outline-item-row[data-row-key]', { has: page.locator('.block-editor-input:focus') })
+    await expect(empty.locator(':scope > .task-checkbox')).toHaveCount(1)
+    await page.keyboard.press('Backspace')
+    await expect(empty.locator(':scope > .task-checkbox')).toHaveCount(0)
+    await page.waitForTimeout(300)
+    await expect(page.locator('.block-editor-input:focus')).toHaveCount(1)
+    await page.keyboard.press('Backspace')
+    await expect.poll(() => org(ws.dir)).toContain('**** TODO Book hotel\n*** Dune\n')
   } finally {
     await ws.close()
   }
