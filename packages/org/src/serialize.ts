@@ -38,7 +38,7 @@ import {
   TAGS_BLOCK_ID,
   VALUE_HEADING_KIND,
 } from './types.js'
-import { placementKey, type OwnLinesCache, type PropertyDef, type SerializeData, type TrashNode } from './serialize-types.js'
+import { placementKey, type OwnLinesCache, type PropertyDef, type SerializeData, type SubtreeCache, type TrashNode } from './serialize-types.js'
 
 const ANCHORS = new Set(ANCHOR_IDS)
 
@@ -56,6 +56,7 @@ function isEmptyCalendarSubtree(
   blockId: string,
   depth: number,
   data: SerializeData,
+  subtrees: SubtreeCache | undefined,
 ): boolean {
   if (data.linkedIds.has(blockId)) return false
   if (data.notes.has(blockId)) return false
@@ -68,14 +69,15 @@ function isEmptyCalendarSubtree(
   const kids = data.children.get(blockId)
   if (kids === undefined) return true
   if (depth >= 3) return kids.length === 0
-  return kids.every(c => isEmptyCalendarSubtree(c, depth + 1, data))
+  // A subtree the last save wrote is no empty date, and its facts aren't read.
+  return kids.every(c => subtrees?.holds(c, blockId) !== true && isEmptyCalendarSubtree(c, depth + 1, data, subtrees))
 }
 
 /** A year named elsewhere (a link, a placement) with no month that writes a file. */
-function keepsQuietFile(nodeId: string, data: SerializeData): boolean {
+function keepsQuietFile(nodeId: string, data: SerializeData, subtrees: SubtreeCache | undefined): boolean {
   if (yearOfId(nodeId) === null) return false
   if (!data.linkedIds.has(nodeId) && !data.clonedCanonical.has(nodeId)) return false
-  return (data.children.get(nodeId) ?? []).every(c => isEmptyCalendarSubtree(c, 2, data))
+  return (data.children.get(nodeId) ?? []).every(c => subtrees?.holds(c, nodeId) !== true && isEmptyCalendarSubtree(c, 2, data, subtrees))
 }
 
 /** Keep a placement's freshly rendered own lines in the cache. */
@@ -359,19 +361,31 @@ interface FolderSink {
   years: Map<string, number>
 }
 
-function writeBlock(
-  blockId: string,
-  level: number,
-  out: string[],
-  data: SerializeData,
-  parentId: string,
-  calendarDepth: number | null,
-  written: Set<string>,
-  cache: OwnLinesCache | undefined,
-  folder: FolderSink | null = null,
-): void {
+/**
+ * What a walk reads and fills: its input, the blocks it writes, the own
+ * lines a writer keeps (`OwnLinesCache`), the subtrees a save by heading
+ * takes whole (`SubtreeCache`), and the files it cuts the tree into.
+ */
+interface Walk {
+  data: SerializeData
+  written: Set<string>
+  cache: OwnLinesCache | undefined
+  subtrees: SubtreeCache | undefined
+  folder: FolderSink | null
+}
+
+function writeBlock(blockId: string, level: number, out: string[], parentId: string, calendarDepth: number | null, w: Walk): void {
+  // A subtree the last save wrote, which no write since reached, goes in
+  // whole: what it holds says whether it is an empty date, or a placement
+  // line, so nothing of its blocks is read.
+  const held = w.subtrees?.get(blockId, parentId, level)
+  if (held !== undefined) {
+    out.push(held)
+    return
+  }
+  const { data, cache } = w
   if (calendarDepth !== null && calendarDepth >= 1 && calendarDepth <= 3) {
-    if (isEmptyCalendarSubtree(blockId, calendarDepth, data)) return
+    if (isEmptyCalendarSubtree(blockId, calendarDepth, data, w.subtrees)) return
   }
 
   const isAnchor = ANCHORS.has(blockId)
@@ -383,32 +397,29 @@ function writeBlock(
   if (canonical !== undefined && canonical !== parentId && !isAnchor) {
     out.push(stars)
     out.push(cache?.get(blockId, parentId) ?? remember(cache, blockId, parentId, renderLinkLine(blockId, parentId, data)))
-    written.add(blockId)
+    w.written.add(blockId)
     return
   }
 
   out.push(stars)
   out.push(cache?.get(blockId, parentId) ?? remember(cache, blockId, parentId, renderBlock(blockId, data)))
-  written.add(blockId)
-  writeChildren(blockId, level, out, data, calendarDepth, written, cache, folder)
+  w.written.add(blockId)
+  writeChildren(blockId, level, out, calendarDepth, w)
 }
 
 /** What goes under a block's heading: its values' headings, then its children, a level down. */
-function writeChildren(
-  blockId: string,
-  level: number,
-  out: string[],
-  data: SerializeData,
-  calendarDepth: number | null,
-  written: Set<string>,
-  cache: OwnLinesCache | undefined,
-  folder: FolderSink | null,
-): void {
+function writeChildren(blockId: string, level: number, out: string[], calendarDepth: number | null, w: Walk): void {
+  const { data, cache, written, subtrees } = w
   const kids = data.children.get(blockId)
 
   // The values it holds that keep children (FD5): each a heading of its
   // own before the block's children, the value's children under it.
   for (const valueId of data.valueHeadings.get(blockId) ?? []) {
+    const held = subtrees?.get(valueId, blockId, level + 1)
+    if (held !== undefined) {
+      out.push(held)
+      continue
+    }
     out.push(starsFor(level + 1))
     out.push(
       cache?.get(valueId, blockId) ??
@@ -416,7 +427,7 @@ function writeChildren(
     )
     written.add(valueId)
     for (const child of data.children.get(valueId) ?? []) {
-      writeBlock(child, level + 2, out, data, valueId, null, written, cache, folder)
+      writeBlock(child, level + 2, out, valueId, null, w)
     }
   }
 
@@ -433,6 +444,11 @@ function writeChildren(
     const writeDef = (def: PropertyDef): void => {
       defsWritten.add(def.id)
       written.add(def.id)
+      const held = subtrees?.get(def.id, PROPERTIES_BLOCK_ID, level + 1)
+      if (held !== undefined) {
+        out.push(held)
+        return
+      }
       out.push(childStars)
       out.push(
         cache?.get(def.id, PROPERTIES_BLOCK_ID) ??
@@ -442,13 +458,20 @@ function writeChildren(
       // `Options` container, and anything else the user nested there. Only
       // the heading and the drawer are synthesised.
       for (const child of data.children.get(def.id) ?? []) {
-        writeBlock(child, level + 2, out, data, def.id, null, written, cache, folder)
+        writeBlock(child, level + 2, out, def.id, null, w)
       }
     }
     for (const childId of data.children.get(PROPERTIES_BLOCK_ID) ?? []) {
       const def = defsById.get(childId)
       if (def !== undefined) {
         if (!defsWritten.has(def.id)) writeDef(def)
+        continue
+      }
+      // Held whole, before its row is asked whether it is blank: a held
+      // row's isn't read.
+      const held = subtrees?.get(childId, PROPERTIES_BLOCK_ID, level + 1)
+      if (held !== undefined) {
+        out.push(held)
         continue
       }
       // A row with no definition behind it is written as an ordinary
@@ -459,7 +482,7 @@ function writeChildren(
       // data layer leaves those out of `propDefs` for the same reason.
       const blank = (data.blocks.get(childId)?.[0] ?? '').trim() === ''
       if (blank && (data.children.get(childId)?.length ?? 0) === 0) continue
-      writeBlock(childId, level + 1, out, data, PROPERTIES_BLOCK_ID, null, written, cache, folder)
+      writeBlock(childId, level + 1, out, PROPERTIES_BLOCK_ID, null, w)
     }
     // A definition whose Properties placement is gone (its row was removed
     // while a tag still bound it) is still a definition, and this is the
@@ -473,6 +496,11 @@ function writeChildren(
   if (blockId === TAGS_BLOCK_ID) {
     const childStars = starsFor(level + 1)
     for (const tagBlockId of data.children.get(TAGS_BLOCK_ID) ?? []) {
+      const held = subtrees?.get(tagBlockId, TAGS_BLOCK_ID, level + 1)
+      if (held !== undefined) {
+        out.push(held)
+        continue
+      }
       // An unnamed tag block drops itself AND its entire subtree.
       if ((data.blocks.get(tagBlockId)?.[0] ?? '') === '') continue
       written.add(tagBlockId)
@@ -484,7 +512,7 @@ function writeChildren(
       // file, unverifiable by the parser, and silent when it lost entries —
       // which is how every tag lost its bindings, twice.
       for (const child of data.children.get(tagBlockId) ?? []) {
-        writeBlock(child, level + 2, out, data, tagBlockId, null, written, cache, folder)
+        writeBlock(child, level + 2, out, tagBlockId, null, w)
       }
     }
     return
@@ -499,15 +527,16 @@ function writeChildren(
 
   // Cut into files (EA12): the Library's pages each into its month's file,
   // and the Calendar's years and months each into a file of its own.
+  const folder = w.folder
   if (folder !== null && blockId === LIBRARY_BLOCK_ID) {
     for (const child of kids ?? []) {
-      writeBlock(child, 1, folderFile(folder, libraryFile(data.blocks.get(child)?.[1] ?? 0, data.zone)), data, blockId, null, written, cache, folder)
+      writeBlock(child, 1, folderFile(folder, libraryFile(data.blocks.get(child)?.[1] ?? 0, data.zone)), blockId, null, w)
     }
     return
   }
   for (const child of kids ?? []) {
-    if (folder !== null && (childDepth === 1 || childDepth === 2) && writeCalendarFile(child, blockId, childDepth, data, written, cache, folder)) continue
-    writeBlock(child, level + 1, out, data, blockId, childDepth, written, cache, folder)
+    if (folder !== null && (childDepth === 1 || childDepth === 2) && writeCalendarFile(child, blockId, childDepth, w, folder)) continue
+    writeBlock(child, level + 1, out, blockId, childDepth, w)
   }
 }
 
@@ -520,44 +549,29 @@ function folderFile(folder: FolderSink, path: string): string[] {
 
 /**
  * A node that starts a file of its own: its own lines at the file's top
- * (`ownLinesAsTop`), its children at level 1.
+ * (`ownLinesAsTop`), its children at level 1. `folder` is the walk's.
  */
-function writeNodeFile(
-  nodeId: string,
-  parentId: string,
-  path: string,
-  calendarDepth: number | null,
-  data: SerializeData,
-  written: Set<string>,
-  cache: OwnLinesCache | undefined,
-  folder: FolderSink,
-): void {
+function writeNodeFile(nodeId: string, parentId: string, path: string, calendarDepth: number | null, w: Walk, folder: FolderSink): void {
   const parts = folderFile(folder, path)
-  const own = cache?.get(nodeId, parentId) ?? remember(cache, nodeId, parentId, renderBlock(nodeId, data))
+  const own = w.cache?.get(nodeId, parentId) ?? remember(w.cache, nodeId, parentId, renderBlock(nodeId, w.data))
   parts.push(ownLinesAsTop(own))
-  written.add(nodeId)
-  writeChildren(nodeId, 0, parts, data, calendarDepth, written, cache, folder)
+  w.written.add(nodeId)
+  writeChildren(nodeId, 0, parts, calendarDepth, w)
   // A quiet node's file that says nothing isn't written (EA12c), and the
   // join makes the node. A year with no month's file under it the join
   // can't make: one a link or a placement elsewhere names keeps its file,
   // so a load finds it where the link points, as the text whole has it.
-  if (parts.length === 1 && parts[0] === quietTop(nodeId) && !keepsQuietFile(nodeId, data)) folder.files.delete(path)
+  if (parts.length === 1 && parts[0] === quietTop(nodeId) && !keepsQuietFile(nodeId, w.data, w.subtrees)) folder.files.delete(path)
 }
 
 /**
  * A year or a month written in its file, when it is one: its heading reads
  * as its date (a month's in its year's), it lives here, and no node took
- * the file first. True when it was written, or left out as empty.
+ * the file first. True when it was written, or left out as empty. `folder`
+ * is the walk's.
  */
-function writeCalendarFile(
-  blockId: string,
-  parentId: string,
-  depth: 1 | 2,
-  data: SerializeData,
-  written: Set<string>,
-  cache: OwnLinesCache | undefined,
-  folder: FolderSink,
-): boolean {
+function writeCalendarFile(blockId: string, parentId: string, depth: 1 | 2, w: Walk, folder: FolderSink): boolean {
+  const data = w.data
   const canonical = data.clonedCanonical.get(blockId)
   if (canonical !== undefined && canonical !== parentId) return false
   const content = data.blocks.get(blockId)?.[0] ?? ''
@@ -572,9 +586,9 @@ function writeCalendarFile(
     if (month !== null && month.y === y) path = monthFile(month.y, month.m)
   }
   if (path === null || folder.files.has(path)) return false
-  if (isEmptyCalendarSubtree(blockId, depth, data)) return true
+  if (isEmptyCalendarSubtree(blockId, depth, data, w.subtrees)) return true
   if (year !== null) folder.years.set(blockId, year)
-  writeNodeFile(blockId, parentId, path, depth, data, written, cache, folder)
+  writeNodeFile(blockId, parentId, path, depth, w, folder)
   return true
 }
 
@@ -598,7 +612,7 @@ export function serialize(
 ): string {
   const out: string[] = []
   if (data.preamble !== '') out.push(data.preamble)
-  writeBlock(ROOT_BLOCK_ID, 1, out, data, '', null, written, cache)
+  writeBlock(ROOT_BLOCK_ID, 1, out, '', null, { data, written, cache, subtrees: undefined, folder: null })
   return out.join('')
 }
 
@@ -618,16 +632,17 @@ export function serializeFolder(
   cache?: OwnLinesCache,
 ): Map<string, string> {
   const folder: FolderSink = { files: new Map(), years: new Map() }
+  const w: Walk = { data, written, cache, subtrees: undefined, folder }
   written.add(ROOT_BLOCK_ID)
   const strays: string[] = []
   for (const child of data.children.get(ROOT_BLOCK_ID) ?? []) {
     const path = ANCHOR_FILE.get(child)
     if (path === undefined || folder.files.has(path)) strays.push(child)
-    else writeNodeFile(child, ROOT_BLOCK_ID, path, null, data, written, cache, folder)
+    else writeNodeFile(child, ROOT_BLOCK_ID, path, null, w, folder)
   }
   const home = folderFile(folder, HOME_FILE)
   if (data.preamble !== '') home.unshift(data.preamble)
-  for (const child of strays) writeBlock(child, 1, home, data, ROOT_BLOCK_ID, null, written, cache, folder)
+  for (const child of strays) writeBlock(child, 1, home, ROOT_BLOCK_ID, null, w)
   return new Map([...folder.files].map(([path, parts]) => [path, parts.join('')]))
 }
 
@@ -650,21 +665,32 @@ export type FileRequest =
  * files not asked for is dropped. `cache`, when given, supplies the own
  * lines of every placement it holds and keeps the ones rendered now: the
  * writer's kept files' (EA12b).
+ *
+ * `subtrees`, by path, holds a file's text as its last save wrote it, cut
+ * by heading (EA15b): each subtree it holds goes in whole, and the model
+ * holds only the blocks of the headings the writes since reached, with the
+ * lists they write. The node a file is named for is always rendered.
  */
-export function serializeFiles(data: SerializeData, requests: readonly FileRequest[], cache?: OwnLinesCache): Map<string, string | null> {
+export function serializeFiles(
+  data: SerializeData,
+  requests: readonly FileRequest[],
+  cache?: OwnLinesCache,
+  subtrees?: ReadonlyMap<string, SubtreeCache>,
+): Map<string, string | null> {
   const out = new Map<string, string | null>()
   const written = new Set<string>()
   for (const request of requests) {
     const folder: FolderSink = { files: new Map(), years: new Map() }
+    const w: Walk = { data, written, cache, subtrees: subtrees?.get(request.path), folder }
     if (request.kind === 'library') {
       if (request.pages.length === 0) {
         out.set(request.path, null)
         continue
       }
       const parts = folderFile(folder, request.path)
-      for (const page of request.pages) writeBlock(page, 1, parts, data, LIBRARY_BLOCK_ID, null, written, cache, folder)
+      for (const page of request.pages) writeBlock(page, 1, parts, LIBRARY_BLOCK_ID, null, w)
     } else if (request.kind === 'anchor') {
-      writeNodeFile(request.nodeId, ROOT_BLOCK_ID, request.path, null, data, written, cache, folder)
+      writeNodeFile(request.nodeId, ROOT_BLOCK_ID, request.path, null, w, folder)
       if (request.nodeId === HOME_BLOCK_ID) {
         // What Root holds beside its anchors, and the preamble, as `serializeFolder` places them.
         const home = folderFile(folder, request.path)
@@ -673,22 +699,22 @@ export function serializeFiles(data: SerializeData, requests: readonly FileReque
         for (const child of data.children.get(ROOT_BLOCK_ID) ?? []) {
           const path = ANCHOR_FILE.get(child)
           if (path !== undefined && !anchors.has(path)) anchors.add(path)
-          else writeBlock(child, 1, home, data, ROOT_BLOCK_ID, null, written, cache, folder)
+          else writeBlock(child, 1, home, ROOT_BLOCK_ID, null, w)
         }
       }
     } else if (request.kind === 'year') {
-      if (isEmptyCalendarSubtree(request.nodeId, 1, data)) {
+      if (isEmptyCalendarSubtree(request.nodeId, 1, data, w.subtrees)) {
         out.set(request.path, null)
         continue
       }
       folder.years.set(request.nodeId, request.year)
-      writeNodeFile(request.nodeId, DAYS_BLOCK_ID, request.path, 1, data, written, cache, folder)
+      writeNodeFile(request.nodeId, DAYS_BLOCK_ID, request.path, 1, w, folder)
     } else {
-      if (isEmptyCalendarSubtree(request.nodeId, 2, data)) {
+      if (isEmptyCalendarSubtree(request.nodeId, 2, data, w.subtrees)) {
         out.set(request.path, null)
         continue
       }
-      writeNodeFile(request.nodeId, request.yearId, request.path, 2, data, written, cache, folder)
+      writeNodeFile(request.nodeId, request.yearId, request.path, 2, w, folder)
     }
     out.set(request.path, folder.files.get(request.path)?.join('') ?? null)
   }

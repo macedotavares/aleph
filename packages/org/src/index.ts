@@ -17,6 +17,7 @@ export {
   yearFile,
   type JoinedFolder,
 } from './folder.js'
+export { HeadingCut, restar } from './cut.js'
 export { formatTrashPlace, graftTrash, parseTrashPlace, type GraftedTrash, type TrashPlace } from './trash.js'
 export { parseFragment, plainOrgBlock, type Fragment, type FragmentNode } from './fragment.js'
 export {
@@ -25,6 +26,7 @@ export {
   type OwnLinesCache,
   type PropertyDef,
   type SerializeData,
+  type SubtreeCache,
   type TrashNode,
 } from './serialize-types.js'
 export {

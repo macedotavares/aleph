@@ -224,6 +224,21 @@ export interface OwnLinesCache {
 }
 
 /**
+ * Subtrees by placement (EA15b, docs/plans/ea15-the-budgets.md, part 1): a
+ * placement's whole text, its own lines and every heading under it, stars
+ * included, as the last save wrote it (`HeadingCut`, ./cut.ts). A save by
+ * heading renders the placements its writes reached and takes every other
+ * one from here, moved to the level it sits at now: a subtree it holds is
+ * written with no fact of its blocks read.
+ */
+export interface SubtreeCache {
+  /** The subtree of `blockId` under `parentId`, its first heading at `level`; undefined when it isn't held. */
+  get(blockId: string, parentId: string, level: number): string | undefined
+  /** Whether it holds the subtree of `blockId` under `parentId`: text the last save wrote, so not an empty date. */
+  holds(blockId: string, parentId: string): boolean
+}
+
+/**
  * Key for `referencePlacements`. The Rust uses a `HashSet<(String, String)>`;
  * a JS `Set` of objects would compare by identity, so the pair is flattened
  * with a separator that cannot occur inside a UUID.
