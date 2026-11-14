@@ -22,7 +22,11 @@ import { OutlinerShell } from './outliner/OutlinerShell.js'
 // nothing on screen but its button. A result's buttons sit at the right of
 // its line, Keep and Dismiss, or Kept alone (TQ3). After a dismissal the
 // result leaves and the next way arrives (motion rule 4); the first answer
-// arrives with no entrance.
+// arrives with no entrance. Paths the same way as a result (your answer of
+// 2026-11-14: its new stops stand where the result's do, with the same
+// tags, neighbours and kinds of link) fold under its rows: "and 3 more like
+// it", closed at first, opening them as results of their own, with their
+// buttons, as any disclosure opens (`CollapsibleBody`).
 
 /** A path's stops, as one key: a result's, and what a kept trail's path is compared by. */
 export function stopsKey(path: TrailPath): string {
@@ -83,8 +87,8 @@ export function TrailAnswerView({
               <TrailResult
                 key={stopsKey(path)}
                 path={path}
-                labelSuffix={labelSuffix?.(path) ?? ''}
-                actions={actionsFor(path)}
+                labelSuffixFor={labelSuffix}
+                actionsFor={actionsFor}
                 onOpenLink={openLink}
               />
             ))}
@@ -117,8 +121,8 @@ function unwrittenItems(path: TrailPath): BlockWithPlacement[] {
 
 interface TrailResultProps {
   path: TrailPath
-  labelSuffix: string
-  actions: ResultAction[]
+  labelSuffixFor: ((path: TrailPath) => string) | undefined
+  actionsFor: (path: TrailPath) => ResultAction[]
   onOpenLink: (blockId: string) => void
 }
 
@@ -127,10 +131,14 @@ interface TrailResultProps {
  * ref is `popLayout`'s, which measures a result that leaves.
  */
 const TrailResult = forwardRef<HTMLDivElement, TrailResultProps>(function TrailResult(
-  { path, labelSuffix, actions, onOpenLink },
+  { path, labelSuffixFor, actionsFor, onOpenLink },
   ref,
 ) {
   const [open, setOpen] = useState(true)
+  const [alikeOpen, setAlikeOpen] = useState(false)
+  const actions = actionsFor(path)
+  const labelSuffix = labelSuffixFor?.(path) ?? ''
+  const alike = path.alike ?? []
   const items = useMemo(() => unwrittenItems(path), [path])
   const byMeaning = path.hops.filter((h) => h.kind === 'meaning').length
   // The label marks the exception (your answer, 2026-10-20).
@@ -178,6 +186,26 @@ const TrailResult = forwardRef<HTMLDivElement, TrailResultProps>(function TrailR
             decorationOverrides={ROW_DECORATION}
           />
         ))}
+        {alike.length > 0 && (
+          <div className="connect-alike">
+            <DisclosureToggle
+              expanded={alikeOpen}
+              onToggle={() => setAlikeOpen((o) => !o)}
+              label={`and ${alike.length} more like it`}
+            />
+            <CollapsibleBody open={alikeOpen} className="references-subsection-body">
+              {alike.map((other) => (
+                <TrailResult
+                  key={stopsKey(other)}
+                  path={other}
+                  labelSuffixFor={labelSuffixFor}
+                  actionsFor={actionsFor}
+                  onOpenLink={onOpenLink}
+                />
+              ))}
+            </CollapsibleBody>
+          </div>
+        )}
       </CollapsibleBody>
     </motion.div>
   )

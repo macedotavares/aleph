@@ -3421,6 +3421,10 @@ values from the other side. Under References sits Related (§11.17).
   near-copies, for as long as the page is open: the other results stay as
   they were, and the next way takes its place; with every way dismissed,
   the page says no other path joins them. A kept path offers Kept alone.
+  Paths the same way as a result (2026-11-14), their new stops standing
+  where its stops stand with the same tags and the same kinds of link to
+  the same neighbours, fold under its rows: "and 3 more like it", closed
+  at first, opens them, each a result of its own, in by an outline level.
   A trail's page is a row's
   page, and under its rows **Answer again**, folded until opened, asks the
   question live, its paths drawn as the pane draws them: the kept path's line reads "· kept", and another's Keep

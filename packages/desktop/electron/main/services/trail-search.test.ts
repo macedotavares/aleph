@@ -83,6 +83,9 @@ const NEAR_MID = id(45)
 const NEAR_A = id(46)
 const NEAR_B = id(47)
 const NEAR_TO = id(48)
+const DASH = id(98)
+const RUI = id(99)
+const WEEKLY = [id(25), id(26), id(27), id(28)]
 const STAFF = Array.from({ length: 21 }, (_, i) => `tq000000-0000-4000-a000-0000000001${String(i).padStart(2, '0')}`)
 
 // Kickoff Aurora's participantes are Carolina and Duarte, both #colega with
@@ -136,7 +139,9 @@ ${drawer(NEAR_FROM)}*** near to
 ${drawer(NEAR_TO)}*** the middle: ${ln(NEAR_FROM)} ${ln(NEAR_A)} ${ln(NEAR_B)}
 ${drawer(NEAR_MID)}*** way a: ${ln(NEAR_TO)}
 ${drawer(NEAR_A)}*** way b: ${ln(NEAR_TO)}
-${drawer(NEAR_B)}${STAFF.map((p, i) => `*** someone at Acme ${i}\n${drawer(p, `:empresa: ${ln(ACME, 'Acme')}\n`)}`).join('')}** Library
+${drawer(NEAR_B)}${STAFF.map((p, i) => `*** someone at Acme ${i}\n${drawer(p, `:empresa: ${ln(ACME, 'Acme')}\n`)}`).join('')}*** Dashboard de frota Norteline
+${drawer(DASH)}*** Rui Vaz
+${drawer(RUI)}${WEEKLY.map((w, i) => `*** Weekly Norteline (${i + 1} Feb) on ${ln(DASH, 'Dashboard de frota Norteline')}  :reunião:\n${drawer(w, `:participantes: ${ln(RUI, 'Rui Vaz')}\n`)}`).join('')}** Library
 ${drawer('00000000-0000-0000-0000-000000000002')}** Calendar
 ${drawer('00000000-0000-0000-0000-000000000003')}*** 2026
 **** 2026-10 October
@@ -280,6 +285,25 @@ describe('connect X to Y', () => {
             expect(fresh).toBeGreaterThanOrEqual(Math.min(2, mine.length))
           }
         }
+      }
+    }))
+
+  // Your answer of 2026-11-14: the four paths from Duarte Vaz to the
+  // dashboard differ only by which weekly meeting they pass, each a
+  // #reunião with him among its participantes and a link to the dashboard
+  // (Rui here, apart from the rest of the fixture): one way, the cheapest
+  // shown, the others listed under it.
+  it('folds paths whose new stops stand in the same place: the same tags, neighbours and kinds of link', () =>
+    withCtx(async (ctx) => {
+      const answer = await getTrailAnswer(ctx, RUI, DASH)
+      const weekly = answer.paths.filter((p) => WEEKLY.includes(p.stops[1]!))
+      expect(weekly).toHaveLength(1)
+      const [head] = weekly
+      expect(head!.alike?.map((a) => a.stops[1]).sort()).toEqual(WEEKLY.filter((w) => w !== head!.stops[1]).sort())
+      for (const a of head!.alike ?? []) {
+        expect(a.stops).toEqual([RUI, a.stops[1], DASH])
+        expect(a.cost).toBeGreaterThanOrEqual(head!.cost)
+        expect(a.rows.length).toBe(head!.rows.length)
       }
     }))
 

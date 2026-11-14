@@ -19,7 +19,12 @@ export interface FoundPath {
   stops: string[]
   hops: TrailHop[]
   cost: number
+  /** The paths the same way as it, folded under it (`foldsInto`). */
+  alike?: FoundPath[]
 }
+
+/** A block's tags as one key, '' for none: what two stops in the same place share. */
+export type TagsOf = (id: string) => string
 
 export interface SearchOptions {
   /** Each hop's cost multiplier, by `pairKey`: the paths found before. */
@@ -195,7 +200,9 @@ function pathTo(came: Map<string, Step>, from: string, to: string, end: Label): 
  * (`tooClose`). A dismissed path (`dismissed`, by its stops joined with a
  * space, TQ3) is found as before and left out of the list, so the ways found
  * before it stay as they were, a near-copy of it stays out as a listed one's
- * would, and the next way takes its place.
+ * would, and the next way takes its place. A path the same way as one found
+ * before, its new stops standing where that one's stand (`foldsInto`), is
+ * folded under it, cheapest first, and takes no place in the list.
  */
 export function findPaths(
   graph: TrailGraph,
@@ -203,6 +210,7 @@ export function findPaths(
   to: string,
   walked: ReadonlySet<string> = new Set(),
   dismissed: ReadonlySet<string> = new Set(),
+  tagsOf: TagsOf = () => '',
 ): FoundPath[] {
   const found: FoundPath[] = []
   const listed: FoundPath[] = []
@@ -212,15 +220,23 @@ export function findPaths(
   for (let i = 0; i < searches && listed.length < TRAIL_CONFIG.results; i++) {
     const path = cheapestPath(graph, from, to, { penalty, walked })
     if (path === null) break
-    if (found.every((f) => !tooClose(f, path))) {
-      found.push(path)
-      if (!dismissed.has(path.stops.join(' '))) listed.push(path)
+    // A near-copy of a path folded under another is one too.
+    if (found.every((f) => !tooClose(f, path) && (f.alike ?? []).every((a) => !tooClose(a, path)))) {
+      const into = found.find((f) => foldsInto(f, path, tagsOf))
+      if (into !== undefined) {
+        if (!dismissed.has(path.stops.join(' '))) (into.alike ??= []).push(path)
+      }
+      else {
+        found.push(path)
+        if (!dismissed.has(path.stops.join(' '))) listed.push(path)
+      }
     }
     for (let h = 0; h < path.stops.length - 1; h++) {
       const pair = pairKey(path.stops[h]!, path.stops[h + 1]!)
       penalty.set(pair, (penalty.get(pair) ?? 1) * TRAIL_CONFIG.diversityPenalty)
     }
   }
+  for (const path of listed) path.alike?.sort((a, b) => a.cost - b.cost)
   return listed.sort((a, b) => a.cost - b.cost)
 }
 
@@ -230,6 +246,35 @@ function tooClose(listed: FoundPath, path: FoundPath): boolean {
   const mine = path.stops.slice(1, -1)
   if (mine.length === 0) return theirs.size === 0
   const fresh = mine.filter((id) => !theirs.has(id)).length
+  return fresh < Math.min(TRAIL_CONFIG.newStops, mine.length)
+}
+
+/**
+ * The same way as `listed`, though its own stops are new (your answer of
+ * 2026-11-14): too few stops of its own once a stop counts as new only when
+ * none of `listed`'s stands in its place, with the same tags (one at least),
+ * joined to the same neighbours by the same kinds of link (each hop's kind
+ * and the field it reads). Four weekly meetings of one project between a
+ * person and a dashboard are one way; so are four tasks of one project, or
+ * two books by one author.
+ */
+function foldsInto(listed: FoundPath, path: FoundPath, tagsOf: TagsOf): boolean {
+  const theirs = new Set(listed.stops.slice(1, -1))
+  const mine = path.stops.slice(1, -1)
+  if (mine.length === 0) return false
+  const hop = (h: TrailHop | undefined) => (h === undefined ? '' : `${h.kind} ${h.reason}`)
+  const inPlace = (i: number): boolean => {
+    const other = listed.stops[i]
+    if (other === undefined || i >= listed.stops.length - 1) return false
+    if (listed.stops[i - 1] !== path.stops[i - 1] || listed.stops[i + 1] !== path.stops[i + 1]) return false
+    const tags = tagsOf(path.stops[i]!)
+    if (tags === '' || tags !== tagsOf(other)) return false
+    return hop(listed.hops[i - 1]) === hop(path.hops[i - 1]) && hop(listed.hops[i]) === hop(path.hops[i])
+  }
+  let fresh = 0
+  mine.forEach((id, k) => {
+    if (!theirs.has(id) && !inPlace(k + 1)) fresh++
+  })
   return fresh < Math.min(TRAIL_CONFIG.newStops, mine.length)
 }
 

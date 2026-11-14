@@ -60,7 +60,7 @@ export function TrailAgainSection({ trailId }: { trailId: string }) {
   const labelSuffix = useCallback((path: TrailPath) => (stopsKey(path) === keptKey ? ' · kept' : ''), [keptKey])
 
   if (!asks) return null
-  const keptListed = answer?.paths.some((p) => stopsKey(p) === keptKey) ?? true
+  const keptListed = answer?.paths.some((p) => stopsKey(p) === keptKey || (p.alike ?? []).some((a) => stopsKey(a) === keptKey)) ?? true
   return (
     <div className="references-section trail-again-section">
       <div className="references-subsection">

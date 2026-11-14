@@ -155,6 +155,17 @@ differ, by penalising each found path's edges before the next search (the k
 shortest paths are near-copies of each other); ties broken by block id, so
 a question answers the same each time. A hop you walked recently (the
 activity log) costs a little less: the log ranks and proposes nothing.
+
+**Same way, folded (2026-11-14, your answer).** A path whose new stops each
+stand where a listed path's stop stands (the same tags, one at least;
+joined to the same neighbours by the same kinds of link, each hop's kind
+and the field it reads) is that path's way: four weekly meetings of one
+project between a person and a dashboard, four tasks of one project, two
+books by one author. The answer shows the cheapest, and "and 3 more like
+it" under its rows opens the others, each a result with its buttons; the
+folded paths take no place among the five (`foldsInto`, `trail-search.ts`).
+Untagged stops keep their own ways (taken as: two notes that each mention
+both ends say two things).
 Where it runs, the main process or the semantic worker that holds the
 vectors, is decided by measuring TQ1 on your workspace.
 

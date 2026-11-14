@@ -5,12 +5,13 @@
 // meaning hops says whether what you wrote joins X and Y at all; when
 // nothing does, the one path shown is the best by meaning, marked.
 
-import { TRAIL_CONFIG, type TrailAnswer, type TrailMeaningTunables } from '@aleph/shared'
+import { TRAIL_CONFIG, type TrailAnswer, type TrailMeaningTunables, type TrailPath } from '@aleph/shared'
 import type { Ctx } from './context.js'
 import { readTrailGraph } from './trail-graph.js'
 import { addMeaningHops } from './trail-meaning.js'
 import { pathRows, stopLabels } from './trail-rows.js'
-import { cheapestPath, findPaths, pairKey } from './trail-search.js'
+import { cheapestPath, findPaths, pairKey, type FoundPath, type TagsOf } from './trail-search.js'
+import { statement } from '../db/statements.js'
 
 /** The hops walked lately: one page after another in the activity log. */
 export function walkedHops(ctx: Ctx): Set<string> {
@@ -43,7 +44,7 @@ export async function getTrailAnswer(
   const walked = walkedHops(ctx)
   const { indexing } = meaning === null ? { indexing: false } : await addMeaningHops(ctx, graph, from, to, meaning)
   const marks: Pick<TrailAnswer, 'noExplicit' | 'indexing'> = indexing ? { indexing: true } : {}
-  let found = findPaths(graph, from, to, walked, new Set(dismissed.map((stops) => stops.join(' '))))
+  let found = findPaths(graph, from, to, walked, new Set(dismissed.map((stops) => stops.join(' '))), tagsReader(ctx))
   if (found.length === 0) {
     // Something joins them still, when every way it found was dismissed.
     const other = dismissed.length > 0 && cheapestPath(graph, from, to, { walked }) !== null
@@ -54,11 +55,28 @@ export async function getTrailAnswer(
     marks.noExplicit = true
   }
 
-  // Each path's rows as Keep writes them (TQ5): the answer shows the trail.
-  const labels = stopLabels(ctx.db, found.flatMap((p) => p.stops))
-  const paths = found.flatMap((p) => {
+  // Each path's rows as Keep writes them (TQ5): the answer shows the trail,
+  // and the paths folded under it, the same way.
+  const labels = stopLabels(ctx.db, found.flatMap((p) => [...p.stops, ...(p.alike ?? []).flatMap((a) => a.stops)]))
+  const shown = (p: FoundPath): TrailPath | null => {
     const rows = pathRows(p, labels)
-    return rows === null ? [] : [{ stops: p.stops, hops: p.hops, rows, cost: p.cost }]
-  })
+    if (rows === null) return null
+    const alike = (p.alike ?? []).flatMap((a) => shown(a) ?? [])
+    return { stops: p.stops, hops: p.hops, rows, cost: p.cost, ...(alike.length > 0 ? { alike } : {}) }
+  }
+  const paths = found.flatMap((p) => shown(p) ?? [])
   return paths.length === 0 ? { from, to, paths, none: 'no-path', ...marks } : { from, to, paths, ...marks }
+}
+
+/** A block's tags as one key, sorted, '' for none: what folds two stops in one place (`findPaths`). */
+function tagsReader(ctx: Ctx): TagsOf {
+  const seen = new Map<string, string>()
+  return (id) => {
+    let tags = seen.get(id)
+    if (tags === undefined) {
+      tags = (statement(ctx.db, 'SELECT tag FROM block_tags WHERE block_id = ? ORDER BY tag', { pluck: true }).all(id) as string[]).join(' ')
+      seen.set(id, tags)
+    }
+    return tags
+  }
 }

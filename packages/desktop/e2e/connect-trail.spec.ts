@@ -240,3 +240,38 @@ test('Connect…’s picker finds Y by meaning, as Cmd+F does', async () => {
     await ws.close()
   }
 })
+
+// Four weekly meetings of one project between a person and a dashboard are
+// one way (your answer of 2026-11-14): the answer shows the cheapest, and
+// "and 3 more like it" opens the others under its rows.
+const RUI = id(20)
+const DASH = id(21)
+const WEEKLY = [id(22), id(23), id(24), id(25)]
+const MEETINGS = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Rui Vaz
+${drawer(RUI)}*** Dashboard de frota
+${drawer(DASH)}${WEEKLY.map((w, i) => `*** Weekly Norteline (${i + 1} Feb) on [[id:${DASH}][Dashboard de frota]]  :reunião:\n${drawer(w, `:participantes: [[id:${RUI}][Rui Vaz]]\n`)}`).join('')}** Tags
+${drawer('00000000-0000-0000-0000-000000000004')}*** reunião
+** Properties
+${drawer('00000000-0000-0000-0000-000000000005')}*** participantes
+${drawer(id(10), ':TYPE: search-result\n:INVERSE: Reuniões\n')}`
+
+test('paths the same way fold under the cheapest, and "and 3 more like it" opens them', async () => {
+  const ws = await launchWith(MEETINGS)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    await connect(page, 'Rui Vaz', 'Dashboard de frota')
+    // One route: the four meetings are one way.
+    const top = pane(page).locator('.connect-result').first()
+    const fold = top.locator('.connect-alike > .disclosure-toggle')
+    await expect(fold).toHaveText('and 3 more like it')
+    await expect(top.locator('.connect-alike .connect-result').first()).toBeHidden()
+    await fold.click()
+    await expect(top.locator('.connect-alike .connect-result')).toHaveCount(3)
+    await expect(top.locator('.connect-alike .connect-result').first()).toBeVisible()
+  } finally {
+    await ws.close()
+  }
+})

@@ -1922,6 +1922,18 @@ code.inline-code {
   margin-left: 0;
 }
 
+/* The paths the same way as a result (2026-11-14), under its rows: their
+   disclosure, "and 3 more like it", then each a result of its own, in by
+   an outline level (`.outline-item-children`'s 24px) so they read as the
+   fold's. */
+.connect-alike {
+  margin-top: var(--space-2);
+}
+
+.connect-alike > .references-subsection-body {
+  padding-left: 24px;
+}
+
 /* The command palette (K1, docs/plans/command-palette.md): Cmd+F's box,
    an action per row, its key on the right in the faint ink. */
 .global-search-item.palette-item {

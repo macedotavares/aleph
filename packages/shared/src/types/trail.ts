@@ -101,6 +101,14 @@ export interface TrailPath {
   rows: string[]
   /** What the search paid for it, the stops' own costs included. */
   cost: number
+  /**
+   * The paths the same way as this one (2026-11-14): each stop of theirs
+   * this one lacks stands where one of its stands, with the same tags (one at
+   * least) and the same kinds of link to the same neighbours, as four weekly
+   * meetings of one project do. This one is the cheapest; the answer lists
+   * them under it, "and 3 more like it", cheapest first.
+   */
+  alike?: TrailPath[]
 }
 
 /** The answer to "connect X to Y". */
