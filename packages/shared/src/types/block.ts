@@ -752,7 +752,17 @@ export interface SetTagExtendsResult {
  * the undo to put back).
  */
 export type DeletedRendering =
-  | { kind: 'detached'; isReference: boolean; unpinned: { placementId: string; position: string } | null }
+  | {
+      kind: 'detached'
+      isReference: boolean
+      unpinned: { placementId: string; position: string } | null
+      /**
+       * The node stands nowhere but the Library now, kept there because
+       * something names it (2026-11-14): how many field values and mentions,
+       * for the toast that says so.
+       */
+      staysNamed?: { values: number; mentions: number }
+    }
   | { kind: 'trashed' }
 
 /**

@@ -2298,7 +2298,12 @@ undo never brings back empty rows.
 
 Deleting at one place removes that placement only. Deleting the last place
 trashes the node, with no warning, unless something still uses it (§8.1);
-undo brings it back.
+undo brings it back. A tag alone keeps nothing (2026-11-14): a tagged row
+deleted from the only page it stands on goes to the Trash when nothing names
+it. When a field value or a mention names it, it stays in the Library, and
+a toast says so, counting what names it by kind: "Irene Duarte stays in the
+Library, named by 10 field values and 2 mentions", with Show (its page, whose
+References list them) and Delete everywhere (§8.3's wipe, one undo step).
 
 **Deleting a Library row** deletes the node itself, one of two ways
 (2026-11-14). When something uses it, a dialog comes first: "Delete

@@ -1,10 +1,12 @@
 // "Delete" on one rendering of a block (O7, docs/plans/o7-home-and-library.md).
 //
 // Decided here, once, by the Library filing rule (./library-filing.ts):
-// another place remains, or the node is tagged, a property value uses it, or
-// text elsewhere mentions it → only this placement goes, and a node left with
-// no placement at all is filed in the Library; otherwise it was the node's
-// last place outside the Library and the node goes to the trash. A top-level
+// another place remains, a property value uses it, or text elsewhere
+// mentions it → only this placement goes, and a node left with no placement
+// at all is filed in the Library; otherwise it was the node's last place
+// outside the Library and the node goes to the trash, tagged or not
+// (2026-11-14). A node kept in the Library alone because something names it
+// says so: the answer counts what names it, for the toast. A top-level
 // Library row is not deleted here: see ./library-dissolve.ts.
 //
 // A pin goes with the node's last place (docs/plans/library-out-of-paths.md,
@@ -17,6 +19,7 @@ import type { Ctx } from './context.js'
 import { deleteDecision, fileIfUnplaced, placesOutsideLibrary } from './library-filing.js'
 import { bareRow, removeForGood, removePlacement } from './placements.js'
 import { trashBlock } from './trash.js'
+import { libraryNodeUsage } from './library-dissolve.js'
 
 /**
  * An empty row the caret left, taken away: for good when its text is empty
@@ -42,10 +45,18 @@ export function deleteRendering(ctx: Ctx, placementId: string): DeletedRendering
     removePlacement(ctx, placementId)
     const unpinned = decision.parentId === FAVORITES_BLOCK_ID ? null : unpinIfPlaceless(ctx, decision.blockId)
     fileIfUnplaced(ctx.db, decision.blockId)
-    return { kind: 'detached', isReference, unpinned }
+    const staysNamed = decision.parentId === FAVORITES_BLOCK_ID ? null : namedInLibraryAlone(ctx, decision.blockId)
+    return { kind: 'detached', isReference, unpinned, ...(staysNamed !== null ? { staysNamed } : {}) }
   }
   trashBlock(ctx, decision.blockId)
   return { kind: 'trashed' }
+}
+
+/** What names a node kept in the Library alone, when anything does: field values and mentions. */
+function namedInLibraryAlone(ctx: Ctx, blockId: string): { values: number; mentions: number } | null {
+  if (placesOutsideLibrary(ctx.db, blockId) > 0) return null
+  const usage = libraryNodeUsage(ctx, blockId)
+  return usage.values + usage.mentions > 0 ? { values: usage.values, mentions: usage.mentions } : null
 }
 
 /** Takes the node's pin off when it has no place outside the Library left. */

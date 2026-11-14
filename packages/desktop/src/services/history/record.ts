@@ -4,6 +4,7 @@ import type { LocalDataService } from '../local-data-service.js'
 import { historyStore } from './history-store.js'
 import { bridgeBump } from '../data-version-bridge.js'
 import { markTouched } from '../../lib/undo-mark.js'
+import { announceStaysInLibrary } from '../../lib/stays-in-library.js'
 
 /**
  * Helpers for mutations whose inverse needs pre-state that the data-service
@@ -102,6 +103,8 @@ async function pushDeletedRendering(
   position: string,
   done: DeletedRendering,
 ): Promise<void> {
+  // Kept in the Library alone by what names it: the toast says so.
+  if (done.kind === 'detached' && done.staysNamed !== undefined) announceStaysInLibrary({ blockId, ...done.staysNamed })
   if (done.kind === 'detached' && done.unpinned !== null) {
     // The node's last place went, and its pin with it
     // (docs/plans/library-out-of-paths.md, §5): one step, so Undo puts both

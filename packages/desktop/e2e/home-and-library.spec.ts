@@ -280,3 +280,54 @@ test('Delete everywhere takes a used Library node out of every place, and undo p
     await ws.close()
   }
 })
+
+// A tagged row deleted from the only page it stands on goes to the Trash
+// when nothing names it, and stays in the Library with a toast when
+// something does (your answer, 2026-11-14).
+const JOAQUIM = 'ab000000-0000-4000-a000-000000000011'
+const JOANA = 'ab000000-0000-4000-a000-000000000012'
+const PEOPLE = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** [[id:${JOAQUIM}][Joaquim]]
+*** [[id:${JOANA}][Joana]]
+*** Lunch with [[id:${JOANA}][Joana]]
+${drawer('ab000000-0000-4000-a000-000000000013')}** Library
+${drawer('00000000-0000-0000-0000-000000000002')}*** Joaquim  :pessoa:
+${drawer(JOAQUIM)}*** Joana  :pessoa:
+${drawer(JOANA)}** Tags
+${drawer('00000000-0000-0000-0000-000000000004')}*** pessoa
+`
+
+test('a tagged row nothing names goes to the Trash from its only page', async () => {
+  const ws = await launchWith(PEOPLE)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    await rowOf(page, 'Joaquim').click({ button: 'right' })
+    await menuItem(page, 'Delete block').click()
+    await expect.poll(() => org(ws.dir)).not.toContain(JOAQUIM)
+    await gotoSection(page, 'Trash')
+    await expect(page.locator('.trash-entry .block-editor-input, .trash-entry .pill-widget', { hasText: /^Joaquim/ })).toHaveCount(1)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('a tagged row a mention names stays in the Library, and the toast says why and offers Delete everywhere', async () => {
+  const ws = await launchWith(PEOPLE)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    await rowOf(page, 'Joana').click({ button: 'right' })
+    await menuItem(page, 'Delete block').click()
+    const toast = page.locator('.toast')
+    await expect(toast).toContainText('Joana stays in the Library, named by 1 mention')
+    await expect(toast.locator('.toast-action', { hasText: 'Show' })).toBeVisible()
+    await toast.locator('.toast-action', { hasText: 'Delete everywhere' }).click()
+    // Gone from the Library, the mention left as plain text.
+    await expect.poll(() => org(ws.dir)).not.toContain(JOANA)
+    expect(org(ws.dir)).toContain('*** Lunch with Joana\n')
+  } finally {
+    await ws.close()
+  }
+})

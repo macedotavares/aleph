@@ -683,12 +683,13 @@ export function fileIfUnplaced(db: Database, blockId: string): void {
 
 /**
  * What deleting one rendering does, decided here once: another place
- * remains, or the node is tagged, or a property value uses it, or text
- * elsewhere mentions it, or it is a PDF's row a clipping elsewhere names →
- * only this placement goes, and the filing rule keeps the node in the
- * Library; otherwise this was its last place and the node is trashed. A node
- * left without text goes whatever mentions it: an empty link target would
- * only be clutter.
+ * remains, or a property value uses it, or text elsewhere mentions it, or it
+ * is a PDF's row a clipping elsewhere names → only this placement goes, and
+ * the filing rule keeps the node in the Library; otherwise this was its last
+ * place and the node is trashed, tagged or not (the user's answer of
+ * 2026-11-14: a tag alone no longer keeps it, as a name does). A node left
+ * without text goes whatever mentions it: an empty link target would only
+ * be clutter.
  */
 export function deleteDecision(
   db: Database,
@@ -710,7 +711,6 @@ export function deleteDecision(
     .get(p.block_id) as number
   const content = db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(p.block_id) as string
   const mentioned = content.trim() !== '' && mentionedFromOutside(db, p.block_id, live)
-  const keep = remaining > 0 || isTagged(db, p.block_id) || values > 0 || mentioned ||
-    clippedFromOutside(db, p.block_id, live)
+  const keep = remaining > 0 || values > 0 || mentioned || clippedFromOutside(db, p.block_id, live)
   return { blockId: p.block_id, parentId: p.parent_id, outcome: keep ? 'detach' : 'trash' }
 }

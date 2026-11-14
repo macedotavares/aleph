@@ -292,9 +292,13 @@ describe('a pin goes with the node\'s last place', () => {
 
   it('takes the pin off a tagged node left in the Library alone, and says so for the undo', () => {
     withCtx(ctx => {
+      // A mention keeps Carol, tagged, from the Trash (2026-11-14).
+      createBlock(ctx, `ask [[id:${CAROL}][Carol]]`, null, HOME, 'zz')
       const pin = pinBlock(ctx, CAROL)
       const done = deleteRendering(ctx, placementUnder(ctx, CAROL, HOME))
-      expect(done).toEqual({ kind: 'detached', isReference: false, unpinned: { placementId: pin.id, position: pin.position } })
+      expect(done).toEqual({
+        kind: 'detached', isReference: false, unpinned: { placementId: pin.id, position: pin.position }, staysNamed: { values: 0, mentions: 1 },
+      })
       expect(pinned(ctx, CAROL)).toBe(false)
       expect(placementUnder(ctx, CAROL, LIBRARY)).toBeDefined()
     })

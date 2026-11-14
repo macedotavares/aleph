@@ -20,7 +20,11 @@ the app keeps. It holds four kinds of node:
 | Orphan | untagged, no place outside, nothing references it (tagged or not since 2026-11-14) | the user deletes it or moves it to Home |
 
 Deleting a node's last place outside the Library sends it to the trash, as
-any delete does. Nothing moves to Home by itself. No manual writes to the
+any delete does. Nothing moves to Home by itself. Revised 2026-11-14 (the
+user's answer): a tag alone no longer keeps a node out of the Trash; only a
+name does (a field value, a mention, a clipping), and then a toast says the
+node stays in the Library, counting what names it, with Show and Delete
+everywhere (`deleteDecision`, `useStaysInLibraryToast`). No manual writes to the
 Library. **Home** is a new main section, first in the sidebar; the app still
 opens on Today.
 

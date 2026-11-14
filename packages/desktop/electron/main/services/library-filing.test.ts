@@ -285,11 +285,23 @@ describe('deleteRendering', () => {
     })
   })
 
-  it('keeps a tagged node, in the Library', () => {
+  it('trashes a tagged node at its last place when nothing names it (2026-11-14)', () => {
     withCtx(ctx => {
       const alpha = idOf(ctx, 'Alpha')
       addTag(ctx, alpha, 'person')
-      expect(deleteRendering(ctx, placementUnder(ctx, alpha, HOME))).toEqual({ kind: 'detached', isReference: false, unpinned: null })
+      expect(deleteRendering(ctx, placementUnder(ctx, alpha, HOME))).toEqual({ kind: 'trashed' })
+      expect(isTrashed(ctx, alpha)).toBe(true)
+    })
+  })
+
+  it('keeps a tagged node something names, in the Library, and says what names it', () => {
+    withCtx(ctx => {
+      const alpha = idOf(ctx, 'Alpha')
+      addTag(ctx, alpha, 'person')
+      updateBlock(ctx, idOf(ctx, 'Beta'), `Beta, see [[id:${alpha}][Alpha]]`, null)
+      expect(deleteRendering(ctx, placementUnder(ctx, alpha, HOME))).toEqual({
+        kind: 'detached', isReference: false, unpinned: null, staysNamed: { values: 0, mentions: 1 },
+      })
       expect(isTrashed(ctx, alpha)).toBe(false)
       expect(inLibrary(ctx, alpha)).toBe(true)
     })
@@ -299,7 +311,9 @@ describe('deleteRendering', () => {
     withCtx(ctx => {
       const alpha = idOf(ctx, 'Alpha')
       updateBlock(ctx, idOf(ctx, 'Beta'), `Beta, see [[id:${alpha}][Alpha]]`, null)
-      expect(deleteRendering(ctx, placementUnder(ctx, alpha, HOME))).toEqual({ kind: 'detached', isReference: false, unpinned: null })
+      expect(deleteRendering(ctx, placementUnder(ctx, alpha, HOME))).toEqual({
+        kind: 'detached', isReference: false, unpinned: null, staysNamed: { values: 0, mentions: 1 },
+      })
       expect(isTrashed(ctx, alpha)).toBe(false)
       expect(inLibrary(ctx, alpha)).toBe(true)
       expect(libraryOrphans(ctx.db)).not.toContain(alpha)
@@ -322,7 +336,9 @@ describe('deleteRendering', () => {
       `*** Gamma\n${drawer(GAMMA)}Gamma's note\n**** gamma child\n*** Task\n`,
     ).replace(`:status: [[id:${VALUE}][Value]]`, `:status: [[id:${GAMMA}][Gamma]]`)
     const text = withCtx(ctx => {
-      expect(deleteRendering(ctx, placementUnder(ctx, GAMMA, HOME))).toEqual({ kind: 'detached', isReference: false, unpinned: null })
+      expect(deleteRendering(ctx, placementUnder(ctx, GAMMA, HOME))).toEqual({
+        kind: 'detached', isReference: false, unpinned: null, staysNamed: { values: 1, mentions: 0 },
+      })
       expect(inLibrary(ctx, GAMMA)).toBe(true)
       return serializeWorkspace(ctx.db)
     }, source)
