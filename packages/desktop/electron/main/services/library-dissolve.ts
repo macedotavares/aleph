@@ -1,15 +1,22 @@
 // Deleting a Library row (O7, docs/plans/o7-home-and-library.md, Q1).
 //
 // A Library entry can't be removed on its own: the filing rule would put it
-// back. So deleting a top-level Library row deletes the node, and what it
-// leaves behind is plain text:
+// back. So deleting a top-level Library row deletes the node, one of two
+// ways (the user's answer of 2026-11-14, revising O7's Q1):
 //
+// Delete everywhere, the dialog's main button: the node goes to the Trash
+// with its rows (a row of it that lives elsewhere too stays there), every
+// other place of it is taken out, and each row that stood for it goes to the
+// Trash with its rows.
+//
+// Keep plain copies, beside it, the way O7 had it:
 // - each place it held outside the Library gets an ordinary row with its
 //   text, note and its own copy of the node's children (a child that lives
 //   elsewhere too stays shared, placed under the copy);
-// - each row that stood for it keeps its own children and takes its text;
-// - each mention keeps its label as plain text;
-// - each property value that named it gets a plain block of its own.
+// - each row that stood for it keeps its own children and takes its text.
+//
+// Both ways, each mention keeps its label as plain text, and each property
+// value that named it gets a plain block of its own, holding its name.
 //
 // Everything done is written into a receipt, so undo puts it all back.
 
@@ -118,8 +125,8 @@ function copyChildren(db: Database, sourceId: string, targetId: string, now: num
   }
 }
 
-/** Delete a top-level Library row, leaving plain text behind. */
-export function dissolveLibraryNode(ctx: Ctx, blockId: string): DissolvedLibraryNode {
+/** Delete a top-level Library row: everywhere, or leaving plain copies behind. */
+export function dissolveLibraryNode(ctx: Ctx, blockId: string, everywhere = false): DissolvedLibraryNode {
   const { db } = ctx
   const filed = db
     .prepare('SELECT COUNT(*) FROM placements WHERE block_id = ? AND parent_id = ?')
@@ -135,9 +142,17 @@ export function dissolveLibraryNode(ctx: Ctx, blockId: string): DissolvedLibrary
   const live = livenessOf(db)
   const text = stripOrgLinks(node.content)
   const receipt: DissolvedLibraryNode = { blockId, copies: [], standIns: [], mentions: [], values: [] }
+  const stand = standIns(db, blockId)
+  if (everywhere) receipt.everywhere = { removed: [], standIns: stand }
 
   db.transaction(() => {
     for (const place of outsidePlaces(db, blockId, live)) {
+      if (receipt.everywhere !== undefined) {
+        const createdAt = statement(db, 'SELECT created_at FROM placements WHERE id = ?', { pluck: true }).get(place.id) as number
+        db.prepare('DELETE FROM placements WHERE id = ?').run(place.id)
+        receipt.everywhere.removed.push({ placementId: place.id, parentId: place.parent_id, position: place.position, isReference: place.is_reference !== 0, createdAt })
+        continue
+      }
       const copyId = newBlockId(now)
       db.prepare('INSERT INTO blocks (id, content, type, note, created_at, updated_at) VALUES (?, ?, NULL, ?, ?, ?)').run(
         copyId,
@@ -152,8 +167,7 @@ export function dissolveLibraryNode(ctx: Ctx, blockId: string): DissolvedLibrary
       receipt.copies.push({ copyId, placementId: place.id, isReference: place.is_reference !== 0 })
     }
 
-    const stand = standIns(db, blockId)
-    for (const id of stand) {
+    for (const id of everywhere ? [] : stand) {
       const before = statement(db, 'SELECT content FROM blocks WHERE id = ?', { pluck: true }).get(id) as string
       db.prepare('UPDATE blocks SET content = ?, updated_at = ? WHERE id = ?').run(text, now, id)
       receipt.standIns.push({ blockId: id, before })
@@ -187,6 +201,8 @@ export function dissolveLibraryNode(ctx: Ctx, blockId: string): DissolvedLibrary
   })()
 
   trashBlock(ctx, blockId)
+  // The rows that stood for it go too, with what they held.
+  for (const id of receipt.everywhere?.standIns ?? []) trashBlock(ctx, id)
   ctx.requestOrgSync()
   return receipt
 }
@@ -197,7 +213,18 @@ export function undissolveLibraryNode(ctx: Ctx, receipt: DissolvedLibraryNode): 
   const now = nowMs()
   const shared: string[] = []
   restoreBlock(ctx, receipt.blockId)
+  for (const id of receipt.everywhere?.standIns ?? []) restoreBlock(ctx, id)
   db.transaction(() => {
+    for (const place of receipt.everywhere?.removed ?? []) {
+      db.prepare('INSERT OR IGNORE INTO placements (id, block_id, parent_id, position, created_at, is_reference) VALUES (?, ?, ?, ?, ?, ?)').run(
+        place.placementId,
+        receipt.blockId,
+        place.parentId,
+        place.position,
+        place.createdAt,
+        place.isReference ? 1 : 0,
+      )
+    }
     for (const copy of receipt.copies) {
       db.prepare('INSERT OR REPLACE INTO trash (block_id, trashed_at) VALUES (?, ?)').run(copy.copyId, now)
       db.prepare('UPDATE placements SET block_id = ?, is_reference = ? WHERE id = ?').run(

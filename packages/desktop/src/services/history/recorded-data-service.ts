@@ -272,7 +272,7 @@ export class RecordedLocalDataService implements LocalDataService {
   deleteRendering(placementId: string) { return this.raw.deleteRendering(placementId) }
   removeEmptyRow(placementId: string) { return this.raw.removeEmptyRow(placementId) }
   restoreRemovedRow(row: RemovedRow) { return this.raw.restoreRemovedRow(row) }
-  dissolveLibraryNode(blockId: string) { return this.raw.dissolveLibraryNode(blockId) }
+  dissolveLibraryNode(blockId: string, everywhere?: boolean) { return this.raw.dissolveLibraryNode(blockId, everywhere) }
   undissolveLibraryNode(receipt: DissolvedLibraryNode) { return this.raw.undissolveLibraryNode(receipt) }
   // Rows on the clipboard (docs/plans/rows-on-the-clipboard.md). A paste
   // or a Duplicate is one command, its receipt what undo hands back.

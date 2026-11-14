@@ -8,35 +8,38 @@ import { localDataService } from '../services/local-data-service.js'
 interface Pending {
   labels: string[]
   usage: LibraryNodeUsage
-  run: () => Promise<void>
+  run: (everywhere: boolean) => Promise<void>
 }
 
 /**
- * Deleting a top-level Library row deletes the node (O7, Q1). What used it
- * keeps plain text: each place gets an ordinary row with the node's text and
- * a copy of its children, each mention keeps its label. That reaches places
- * the user is not looking at, so it asks first, with the counts. A row
- * nothing uses (an orphan, a node only the Library holds) goes without
- * asking, as any row does.
+ * Deleting a top-level Library row deletes the node (O7, Q1), one of two
+ * ways (the user's answer of 2026-11-14): Delete everywhere, the dialog's
+ * main button, takes it out of every place, its rows to the Trash with it;
+ * Keep plain copies, beside it, leaves each place an ordinary row with its
+ * text and a copy of its rows. Both ways each mention keeps its label and
+ * each property value its name, as plain text. That reaches places the user
+ * is not looking at, so it asks first, with the counts. A row nothing uses
+ * (an orphan, a node only the Library holds) goes without asking, as any
+ * row does.
  *
  * `requestDissolve(blockIds, labels, run)` looks up the usage and calls
- * `run` straight away, or once the user confirms.
+ * `run` straight away, or once the user picks a way.
  */
 export function useLibraryDissolve(): {
-  requestDissolve: (blockIds: string[], labels: string[], run: () => Promise<void>) => Promise<'done' | 'confirming'>
+  requestDissolve: (blockIds: string[], labels: string[], run: (everywhere: boolean) => Promise<void>) => Promise<'done' | 'confirming'>
   confirmDialog: ReactNode
 } {
   const [pending, setPending] = useState<Pending | null>(null)
 
   const requestDissolve = useCallback(
-    async (blockIds: string[], labels: string[], run: () => Promise<void>): Promise<'done' | 'confirming'> => {
+    async (blockIds: string[], labels: string[], run: (everywhere: boolean) => Promise<void>): Promise<'done' | 'confirming'> => {
       const usages = await Promise.all(blockIds.map((id) => localDataService.libraryNodeUsage(id)))
       const usage = usages.reduce(
         (sum, u) => ({ places: sum.places + u.places, mentions: sum.mentions + u.mentions, values: sum.values + u.values }),
         { places: 0, mentions: 0, values: 0 },
       )
       if (usage.places + usage.mentions + usage.values === 0) {
-        await run()
+        await run(true)
         return 'done'
       }
       setPending({ labels, usage, run })
@@ -44,6 +47,13 @@ export function useLibraryDissolve(): {
     },
     [],
   )
+
+  const go = (everywhere: boolean) => {
+    if (pending === null) return
+    const { run } = pending
+    setPending(null)
+    void run(everywhere)
+  }
 
   const confirmDialog = pending && (
     <ConfirmDialog
@@ -53,14 +63,15 @@ export function useLibraryDissolve(): {
           : `Delete ${pending.labels.length} nodes?`
       }
       body={<LibraryDeleteWarning count={pending.labels.length} usage={pending.usage} />}
-      confirmLabel="Delete"
+      confirmLabel="Delete everywhere"
       destructive
+      other={
+        pending.usage.places > 0 ? (
+          <button type="button" className="btn" onClick={() => go(false)}>Keep plain copies</button>
+        ) : undefined
+      }
       onCancel={() => setPending(null)}
-      onConfirm={() => {
-        const { run } = pending
-        setPending(null)
-        void run()
-      }}
+      onConfirm={() => go(true)}
     />
   )
 
@@ -69,10 +80,11 @@ export function useLibraryDissolve(): {
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
-/** The counts, in sentences; a zero drops its clause. */
+/** The counts, in sentences; a zero drops its clause. Then what each button leaves. */
 function LibraryDeleteWarning({ count, usage }: { count: number; usage: LibraryNodeUsage }) {
   const one = count === 1
   const it = one ? 'It' : 'They'
+  const its = one ? 'its' : 'their'
   const clauses: ReactNode[] = []
   if (usage.places > 0) {
     clauses.push(
@@ -104,9 +116,9 @@ function LibraryDeleteWarning({ count, usage }: { count: number; usage: LibraryN
         .
       </p>
       <p>
-        {usage.places > 0 && 'Each place keeps a plain copy of the text and its children. '}
+        {usage.places > 0 && `Delete everywhere takes ${one ? 'it' : 'them'} out of every place, ${its} rows with ${one ? 'it' : 'them'}. Keep plain copies leaves each place a plain copy of ${its} text and rows. `}
         {usage.mentions > 0 && 'Mentions keep their label as plain text. '}
-        {usage.values > 0 && 'Property values keep their text. '}
+        {usage.values > 0 && `Property values keep ${its} name as plain text. `}
         {it} can be brought back with Undo.
       </p>
     </>

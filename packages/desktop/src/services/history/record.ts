@@ -149,8 +149,8 @@ export async function recordReplaceTrailPath(request: ReplaceTrailPathRequest): 
  * Delete a top-level Library row (O7): what used it keeps plain text. The
  * receipt makes the undo; redo dissolves again.
  */
-export async function recordDissolveLibraryNode(blockId: string): Promise<void> {
-  const receipt = await svc().dissolveLibraryNode(blockId)
+export async function recordDissolveLibraryNode(blockId: string, everywhere: boolean): Promise<void> {
+  const receipt = await svc().dissolveLibraryNode(blockId, everywhere)
   historyStore.run({ kind: 'dissolveLibraryNode', receipt }, blockId)
   // Copies, mentions and values anywhere in the workspace changed.
   bridgeBump()

@@ -244,7 +244,10 @@ test('deleting a Library node that is used warns with the count, and leaves plai
     const dialog = page.locator('.confirm-dialog')
     await expect(dialog.locator('.confirm-title')).toHaveText('Delete “Dune”?')
     await expect(dialog.locator('.confirm-body')).toContainText('appears in 2 places')
-    await dialog.getByRole('button', { name: 'Delete' }).click()
+    // Delete everywhere is the main button, the one Enter presses; Keep
+    // plain copies sits beside it (your answer, 2026-11-14).
+    await expect(dialog.getByRole('button', { name: 'Delete everywhere' })).toBeFocused()
+    await dialog.getByRole('button', { name: 'Keep plain copies' }).click()
     await page.waitForTimeout(1500)
     await expect(page.locator('.block-editor-input', { hasText: /^Dune$/ })).toHaveCount(0)
 
@@ -252,6 +255,27 @@ test('deleting a Library node that is used warns with the count, and leaves plai
     const text = org(ws.dir)
     expect(text).not.toContain(DUNE)
     expect(text).toMatch(/\*\*\* Reading list\n\*\*\*\* Dune\n\*\*\* Dune\n\*\*\* Ideas/)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('Delete everywhere takes a used Library node out of every place, and undo puts it back', async () => {
+  const ws = await launchWith(SHELF)
+  const { page } = ws
+  try {
+    const before = org(ws.dir)
+    await gotoSection(page, 'Library')
+    await rowOf(page, 'Dune').click({ button: 'right' })
+    await menuItem(page, 'Delete block').click()
+    const dialog = page.locator('.confirm-dialog')
+    await expect(dialog.getByRole('button', { name: 'Delete everywhere' })).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect.poll(() => org(ws.dir)).not.toContain(DUNE)
+    // No place keeps a row of it: Reading list holds nothing, Ideas follows it.
+    expect(org(ws.dir)).toMatch(/\*\*\* Reading list\n\*\*\* Ideas/)
+    await page.keyboard.press('Meta+z')
+    await expect.poll(() => org(ws.dir)).toBe(before)
   } finally {
     await ws.close()
   }

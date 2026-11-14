@@ -1037,7 +1037,7 @@ async function applyCommand(
     }
     case 'dissolveLibraryNode': {
       if (dir === 'undo') await svc.undissolveLibraryNode(cmd.receipt)
-      else cmd.receipt = await svc.dissolveLibraryNode(cmd.receipt.blockId)
+      else cmd.receipt = await svc.dissolveLibraryNode(cmd.receipt.blockId, cmd.receipt.everywhere !== undefined)
       return
     }
     case 'pasteRows': {

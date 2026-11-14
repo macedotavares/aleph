@@ -1317,7 +1317,7 @@ function OutlineItemRow({
   // yours, and goes as one.
   const deleteEmptyRow = useCallback(async (position: string, left = false) => {
     if (isLibraryEntry) {
-      if (item.orphan === true) await recordDissolveLibraryNode(item.block.id)
+      if (item.orphan === true) await recordDissolveLibraryNode(item.block.id, true)
       return
     }
     if (left) await recordRemoveEmptyRow(rowKey, item.block.id, parentBlockId, position)

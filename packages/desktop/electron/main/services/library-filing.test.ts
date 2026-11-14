@@ -480,6 +480,42 @@ describe('deleting a Library row', () => {
     })
   })
 
+  it('Delete everywhere: the node to the Trash with its own rows, its places out, a shared row left, mentions and values as text', () => {
+    withCtx(ctx => {
+      const { alpha, holder, own, shared, mention } = setUp(ctx)
+      // A row that stands for Alpha, with a row of its own under it.
+      const stand = createBlock(ctx, `[[id:${alpha}][Alpha]]`, null, idOf(ctx, 'Beta'), 'z0')
+      const local = createBlock(ctx, 'typed under the stand-in', null, stand.block.id, 'a0')
+      const receipt = dissolveLibraryNode(ctx, alpha, true)
+      expect(isTrashed(ctx, alpha)).toBe(true)
+      expect(receipt.copies).toEqual([])
+      expect(receipt.everywhere!.removed.map(r => r.parentId).sort()).toEqual([HOME, holder].sort())
+      for (const parent of [HOME, holder]) expect(getChildren(ctx, parent).some(c => c.block.content === 'Alpha')).toBe(false)
+      // Its own row goes with it; the shared one stays where else it stands.
+      expect(getChildren(ctx, idOf(ctx, 'Beta')).map(c => c.block.id)).toContain(shared)
+      expect(ctx.db.prepare('SELECT 1 FROM trash WHERE block_id = ?').get(own)).toBeDefined()
+      // The stand-in goes to the Trash, its row with it.
+      expect(receipt.everywhere!.standIns).toEqual([stand.block.id])
+      expect(isTrashed(ctx, stand.block.id)).toBe(true)
+      expect(getChildren(ctx, idOf(ctx, 'Beta')).some(c => c.block.id === local.block.id)).toBe(false)
+      expect(getBlock(ctx, mention).content).toBe('see Alpha here')
+      const valueRef = ctx.db.prepare('SELECT ref_block_id FROM block_property_values WHERE id = ?').pluck().get(receipt.values[0]!.valueId) as string
+      expect(getBlock(ctx, valueRef).content).toBe('Alpha')
+    })
+  })
+
+  it('undo of Delete everywhere puts the node, its places, its stand-in, its mentions and its value back', () => {
+    withCtx(ctx => {
+      const { alpha } = setUp(ctx)
+      createBlock(ctx, `[[id:${alpha}][Alpha]]`, null, idOf(ctx, 'Beta'), 'z0')
+      const before = serializeWorkspace(ctx.db)
+      const receipt = dissolveLibraryNode(ctx, alpha, true)
+      undissolveLibraryNode(ctx, receipt)
+      expect(isTrashed(ctx, alpha)).toBe(false)
+      expect(serializeWorkspace(ctx.db)).toBe(before)
+    })
+  })
+
   it('an orphan goes without leaving anything', () => {
     withCtx(ctx => {
       expect(libraryNodeUsage(ctx, LONELY)).toEqual({ places: 0, mentions: 0, values: 0 })

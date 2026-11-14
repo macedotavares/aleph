@@ -873,8 +873,8 @@ export async function restoreRemovedRow(row: RemovedRow): Promise<void> {
 }
 
 /** Delete a Library row, leaving plain text where it was used. */
-export async function dissolveLibraryNode(blockId: string): Promise<DissolvedLibraryNode> {
-  return invoke<DissolvedLibraryNode>('dissolve_library_node', { blockId })
+export async function dissolveLibraryNode(blockId: string, everywhere = false): Promise<DissolvedLibraryNode> {
+  return invoke<DissolvedLibraryNode>('dissolve_library_node', { blockId, everywhere })
 }
 
 export async function undissolveLibraryNode(receipt: DissolvedLibraryNode): Promise<void> {

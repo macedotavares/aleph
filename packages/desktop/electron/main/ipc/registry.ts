@@ -238,7 +238,7 @@ export const HANDLERS: Record<string, Handler> = {
   // The Library files itself (O7): deletes and link targets go through it.
   delete_rendering: (c, x) => deleteRendering(c, a(x, 'placementId')),
   remove_empty_row: (c, x) => removeEmptyRow(c, a(x, 'placementId')),
-  dissolve_library_node: (c, x) => libraryDissolve.dissolveLibraryNode(c, a(x, 'blockId')),
+  dissolve_library_node: (c, x) => libraryDissolve.dissolveLibraryNode(c, a(x, 'blockId'), a<boolean | undefined>(x, 'everywhere') === true),
   undissolve_library_node: (c, x) => libraryDissolve.undissolveLibraryNode(c, a(x, 'receipt')),
   // Rows on the clipboard (docs/plans/rows-on-the-clipboard.md). The copy is
   // the synchronous 'aleph:copy-rows-sync' in ./index.ts.

@@ -140,6 +140,12 @@ Q1.
   mention keeps its label as plain text. No link, no pill. Each of those
   rows gets its own copy of the node's children, the whole subtree,
   independent from then on (user, 2026-09-26).
+  **Revised 2026-11-14 (user):** two ways, the wipe first. Delete
+  everywhere, the dialog's main button (Enter): the node goes to the Trash
+  with its rows, every other place of it is taken out, and each row that
+  stood for it goes to the Trash with its rows. Keep plain copies, beside
+  it, is the way above. Both ways a mention and a field value keep its name
+  as plain text (`library-dissolve.ts`, `useLibraryDissolve.tsx`).
 - **Q2. Enter at the end of a top-level Library row. Decided (user,
   2026-09-26): nothing happens.** To add under a Library node, hoist it. A
   multi-line paste there joins its lines into the row's text, and Enter in

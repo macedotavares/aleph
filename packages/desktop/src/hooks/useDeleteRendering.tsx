@@ -70,8 +70,8 @@ export function useDeleteRendering(onDeleted?: () => void): {
       onDeleted?.()
     }
     if (r.placement.parentId === LIBRARY_BLOCK_ID) {
-      const outcome = await requestDissolve([r.blockId], [contentToPlainText(r.content)], async () => {
-        await historyStore.batch('delete-block', () => recordDissolveLibraryNode(r.blockId), r.blockId)
+      const outcome = await requestDissolve([r.blockId], [contentToPlainText(r.content)], async (everywhere) => {
+        await historyStore.batch('delete-block', () => recordDissolveLibraryNode(r.blockId, everywhere), r.blockId)
         refresh()
       })
       return outcome === 'done' ? 'deleted' : 'confirming'

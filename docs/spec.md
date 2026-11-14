@@ -2300,15 +2300,22 @@ Deleting at one place removes that placement only. Deleting the last place
 trashes the node, with no warning, unless something still uses it (§8.1);
 undo brings it back.
 
-**Dissolving a Library row** deletes the node itself. When something uses it,
-a dialog comes first: "Delete "<text>"?" (or "Delete N Library nodes?"),
-"It appears in N places, is mentioned in N blocks, and is used by N
-property values. Each place keeps a plain copy of the text and its
-children. Mentions keep their label as plain text. Property values keep
-their text. It can be brought back with Undo." An orphan goes without a
-dialog. Each place gets a plain copy of the node's text, note and children,
-each mention's link becomes its label, each value points at a plain copy,
-and the node is trashed. Undo restores the file byte for byte.
+**Deleting a Library row** deletes the node itself, one of two ways
+(2026-11-14). When something uses it, a dialog comes first: "Delete
+"<text>"?" (or "Delete N nodes?"), "It appears in N places, is mentioned in
+N blocks, and is used by N property values. Delete everywhere takes it out
+of every place, its rows with it. Keep plain copies leaves each place a
+plain copy of its text and rows. Mentions keep their label as plain text.
+Property values keep its name as plain text. It can be brought back with
+Undo." **Delete everywhere** is its main button, the one Enter presses: the
+node goes to the Trash with its rows (a row of it that lives elsewhere too
+stays there), every other place of it is taken out, and each row that stood
+for it goes to the Trash with its rows. **Keep plain copies**, beside it
+when the node has places, is O7's way: each place gets a plain copy of the
+node's text, note and children, and a row that stood for it takes its text.
+Both ways, each mention's link becomes its label, each value points at a
+plain block holding its name, and the node is trashed. An orphan goes
+without a dialog. Undo restores the file byte for byte.
 
 The Library's top level takes no structure: Enter, Backspace at a row's
 start, Delete at the end of the row above, and Enter in a note all ring the

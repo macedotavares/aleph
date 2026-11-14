@@ -269,7 +269,8 @@ export interface LocalDataService {
   /** A row taken away for good, made again as it was: an undo's. */
   restoreRemovedRow(row: RemovedRow): Promise<void>
   /** Delete a top-level Library row, leaving plain text where it was used. */
-  dissolveLibraryNode(blockId: string): Promise<DissolvedLibraryNode>
+  /** With `everywhere`, Delete everywhere; otherwise Keep plain copies (2026-11-14). */
+  dissolveLibraryNode(blockId: string, everywhere?: boolean): Promise<DissolvedLibraryNode>
   undissolveLibraryNode(receipt: DissolvedLibraryNode): Promise<void>
   libraryNodeUsage(blockId: string): Promise<LibraryNodeUsage>
   /**
@@ -574,7 +575,7 @@ class ElectronLocalDataService implements LocalDataService {
   deleteRendering(placementId: string) { return ipc.deleteRendering(placementId) }
   removeEmptyRow(placementId: string) { return ipc.removeEmptyRow(placementId) }
   restoreRemovedRow(row: RemovedRow) { return ipc.restoreRemovedRow(row) }
-  dissolveLibraryNode(blockId: string) { return ipc.dissolveLibraryNode(blockId) }
+  dissolveLibraryNode(blockId: string, everywhere?: boolean) { return ipc.dissolveLibraryNode(blockId, everywhere) }
   undissolveLibraryNode(receipt: DissolvedLibraryNode) { return ipc.undissolveLibraryNode(receipt) }
   copyRows(request: CopyRowsRequest) { return ipc.copyRowsSync(request) }
   pasteRows(request: PasteRowsRequest) { return ipc.pasteRows(request) }
