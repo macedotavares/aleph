@@ -137,6 +137,81 @@ EA12 to EA14 went in parts):
 
 Three of them hold a design choice, Decide first's questions 3 to 5.
 
+### Part 1, E30: a save by heading (planned 2026-11-14)
+
+**What a save costs today**, timed on the grown 100k workspace by a script
+that drives the writer alone (`library/2026-10.org`, 21.6 MB, 55,131
+headings):
+
+| | ms |
+|---|---|
+| The first save to a file the writer doesn't hold | 1,464: its rows read (0.7 s), its walk (0.6 s), its render (0.3 s) |
+| A save to a file it holds | 62 to 77 |
+| The file and its copy in `written/` written, 24 MB (the 500k probe) | 2 × 45 |
+| The idle check, 500k | 1,800 |
+
+The probe met the first line at every Tab. The writer keeps at most 16 MB
+of its files' text, and a file past that, saved with another (a row's page
+and its day), goes after each save: every Tab at 500k read 60,735 blocks
+again. The probe also moves between pages, which fills the four files
+kept, and a launch starts with none. A file's size has no bound: the grown
+500k workspace holds a 106 MB `library/2026-10.org`, and a page like Done
+grows with every item finished.
+
+**The design.** A save takes the text Aleph last wrote for every heading
+the writes didn't reach, and renders only the headings they did.
+
+1. **A kept file is its text, cut by heading.** Each heading's subtree
+   (its own lines and every heading under it) is a range of the text,
+   keyed by its block and its parent, as the serializer's own lines are.
+   A file the writer doesn't hold is cut from its copy in `written/`, with
+   no row read: 9 ms at 21.6 MB. Code and note lines take Org's comma
+   escape, so every line that starts with stars and a space is a heading.
+2. **The serializer takes a subtree cache** beside its own lines
+   (`OwnLinesCache`, `@aleph/org`): `writeBlock` writes a subtree it holds
+   whole, its stars moved when it sits at another depth now, and walks only
+   what it doesn't hold. One walk keeps one set of rules (Properties, Tags,
+   the calendar, the Library's months).
+3. **A save opens only what the writes reached.** Each block the writes
+   name (`touchedFiles`) drops its subtree and those of the headings above
+   it in the file; a list that changed drops its parent's. The walk reads
+   from the index those headings' lists and the named blocks' rows, as
+   `loadFiles` reads a few files alone, what their text reads from
+   elsewhere read exactly. Every other heading is the text's.
+4. **The bytes leave the main process.** The text is joined (5 ms at
+   21.6 MB) and encoded there. Its two writes and its git blob id run off
+   it: the writes through `fs.promises`, the hash in the thread pool.
+5. **The idle check runs on a thread of its own.** It reads the index
+   through its own connection, renders whole and fresh the files the saves
+   wrote since it last ran, as today, and compares them with the files. A
+   write that lands while it reads makes it start again. It stays whole,
+   since it is what finds a save that missed a heading.
+
+**What holds it.**
+
+- `org-writer.test.ts`'s walk: every save by heading equal to a full
+  render, with kept files dropped at random and cut again from their texts.
+- A counting test: a save in a page of 50,000 rows reads the rows of the
+  headings it changed and of the lists above them, and renders as many.
+- The script at 100k and the probe at 500k: a Tab holds the main process
+  under 250 ms beside a 106 MB file.
+
+**Parts**, each a commit: 1a the subtree cache in the serializer and the
+cut of a text; 1b the writer by heading; 1c the bytes off the main process;
+1d the idle check on its thread. Work: L, more than the M question 3 gave,
+since the idle check moves too.
+
+**Claude's calls, written here for you to overturn:**
+
+- The idle check's thread shares the 4 GB ceiling (E28) until part 8 moves
+  the large jobs to their process; it renders one file at a time.
+- A file cut from its text is taken as the last save left it. The files
+  are what a render of the index writes, and a load of them builds the
+  index (the round trip the load tests hold); a change no trigger recorded
+  is the idle check's to find, as today.
+- The 16 MB cap goes: the file written last stays, whatever its size. A
+  kept file costs its text and its cut.
+
 ## EA15c, the budgets
 
 `pnpm test:budgets` runs the catalogue on the 25k workspace and on the 6k one,
