@@ -245,6 +245,17 @@ describe('an index opened without a load is the one a rebuild makes', () => {
     expectSame(kept, rebuilt)
   })
 
+  it('after a row saved with its text ending in a space, the caret still in it (2026-11-14)', () => {
+    const { path, kept, rebuilt } = session(ctx => {
+      updateBlock(ctx, STEP, 'as you can imagine. ', null)
+      createBlock(ctx, 'a row typed  ', null, HOME, 'zz')
+    })
+    expect(path).toBe('kept')
+    expectSame(kept, rebuilt)
+    expect(kept.file).toContain('as you can imagine. \n')
+    expect(kept.file).toContain('a row typed  \n')
+  })
+
   it('after a block with rows under it goes to the trash', () => {
     const { path, kept, rebuilt } = session(ctx => {
       deleteRendering(ctx, placementOf(ctx, STEP, PROJECT))

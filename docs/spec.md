@@ -4300,7 +4300,10 @@ doesn't name are left out, and named (§3.2).
 the stars (an empty row is `*** ` with its trailing space), an optional task
 keyword, the text, then tags after exactly two spaces, sorted. Tag names
 allow letters, digits, `_`, `@`, `#` and `%`. The reader takes tags after one
-space too, as Org does, when every name in the run is a tag name.
+space too, as Org does, when every name in the run is a tag name. Spaces the
+text ends in are its own: a row saved with the caret after a space keeps it,
+and a load reads it back (2026-11-14). A heading that is one link and spaces
+loads as the link alone, as a save stores it.
 
 **The planning line** sits directly under the heading: `CLOSED: [YYYY-MM-DD
 Dow HH:MM]` in the home zone on a done task, then any `SCHEDULED: <…>` and

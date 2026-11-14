@@ -23,6 +23,11 @@
 :CREATED: [2026-10-28 Wed 09:52]
 :UPDATED: [2026-10-28 Wed 09:52]
 :END:
+* A row whose text ends in a space 
+:PROPERTIES:
+:ID: fd000000-0000-4000-a000-000000000099
+:CREATED: [2026-10-28 Wed 09:52]
+:END:
 * [[id:fd000000-0000-4000-a000-000000000003][A detail]]
 * [[id:a117222f-87b5-41f6-8daa-9a2adccfee0d][Meeting]]
 * [[id:0959b861-36ed-4b1a-98e8-d20b13e76a51][def f():]]

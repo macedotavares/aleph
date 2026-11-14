@@ -180,7 +180,8 @@ describe('scanner details', () => {
 
 // Xavier's trailing space (TASKS.md, 2026-10-02): a drawer-carrying heading
 // whose text is a sole link plus whitespace loads trimmed, so no layer can
-// disagree about whether it is one link. Other content keeps its spaces.
+// disagree about whether it is one link. Other content keeps its spaces, its
+// last ones too since 2026-11-14, as the writer wrote them.
 it('trims whitespace around a sole-link heading, and only there', () => {
   const content =
     '* Root\n:PROPERTIES:\n:ID: 00000000-0000-0000-0000-000000000001\n:CREATED: [2026-10-02 Fri 09:00]\n:END:\n' +
@@ -192,7 +193,15 @@ it('trims whitespace around a sole-link heading, and only there', () => {
   const sole = blocks.find(b => b.id === 'bb000000-0000-4000-a000-000000000001')
   const mixed = blocks.find(b => b.id === 'bb000000-0000-4000-a000-000000000002')
   expect(sole!.content).toBe('[[id:aa000000-0000-4000-a000-000000000001][Alpha]]')
-  expect(mixed!.content).toBe('mentions [[id:aa000000-0000-4000-a000-000000000001][Alpha]]')
+  expect(mixed!.content).toBe('mentions [[id:aa000000-0000-4000-a000-000000000001][Alpha]] ')
+})
+
+// A row whose text ends in a space, saved while the caret was in it, loads as
+// it was saved (2026-11-14): the kept index stays what a rebuild makes.
+it('keeps the spaces a heading ends in, and drops the ones after its tags', () => {
+  const blocks = parse('* as you can imagine. \n* two  \n* TODO task \n* tagged   :a:  \n* \n* TODO \n')
+  expect(blocks.map(b => b.content)).toEqual(['as you can imagine. ', 'two  ', 'task ', 'tagged ', '', ''])
+  expect(blocks.map(b => b.task)).toEqual([null, null, 'todo', null, null, 'todo'])
 })
 
 // Inline code (C2, docs/plans/code-and-type.md) is heading text: the markers

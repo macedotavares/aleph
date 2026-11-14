@@ -20,6 +20,8 @@
 const TAG_CHAR = /^[\p{Alphabetic}\p{Nd}\p{Nl}\p{No}_@#%-]+$/u
 
 export function parseHeadingTags(text: string): { content: string; tags: string[] } {
+  // Spaces after the tags go with them; with no tags, the heading's last
+  // spaces are its text's, kept as the writer wrote them (2026-11-14).
   const trimmed = text.replace(/\s+$/u, '')
   const run = /[ \t](:[^\s]+:)$/u.exec(trimmed)
   if (run !== null) {
@@ -45,5 +47,5 @@ export function parseHeadingTags(text: string): { content: string; tags: string[
       return { content: trimmed.slice(0, at), tags: tokens }
     }
   }
-  return { content: trimmed, tags: [] }
+  return { content: text, tags: [] }
 }

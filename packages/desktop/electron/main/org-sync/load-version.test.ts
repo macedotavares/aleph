@@ -30,7 +30,9 @@ import { listOrgFiles, readOrgTexts } from '../workspace-folder.js'
 // 9 was a working build's, keyed by the tag's block, whose indexes rebuild.
 // Version 11 keeps a tag's colour of its own, `:COLOR: #3a7bd5`, which a
 // load before it took for no colour and gave one of the twelve.
-const RECORDED = { version: 11, digest: '440932057de17992' }
+// Version 12 keeps the spaces a heading's text ends in, as a save wrote them
+// (2026-11-14): a load before it dropped them.
+const RECORDED = { version: 12, digest: 'cb33cd0b1ed98bce' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 
