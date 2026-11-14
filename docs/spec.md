@@ -3917,7 +3917,11 @@ and the configuration from 2026-09-26 until TV1 folded them at the
 sidebar's bottom (2026-10-09); the account will get a place of its own
 when it comes. Either way in, it opens the Settings pane: a floating window with a section rail, Appearance
 (2026-10-01, `docs/plans/appearance-settings.md`), Storage, Shortcuts
-(§11.4) and Previews (§4.2a). It casts no scrim, since the app behind it shows what it
+(§11.4), Previews (§4.2a) and About, last (2026-11-14): Aleph's version,
+"0.1.65 (1720 · 1b7aac98)", 0.phase.stage until the first public release
+(1.0), then the build's count of commits and its commit, with where it
+stands ("Phase 1 of 5, stage 65"); macOS's About panel and the phone's root
+list show the same. It casts no scrim, since the app behind it shows what it
 changes, and it behaves as a window: a click outside does nothing, its
 title bar drags it, its corner resizes it, and only Esc or its close button
 dismiss it. It is laid out as macOS's System Settings (2026-10-16,

@@ -1,5 +1,12 @@
 import { defineConfig, externalizeDepsPlugin } from 'electron-vite'
 import react from '@vitejs/plugin-react'
+// @ts-expect-error: a plain script, with no types of its own.
+import { alephVersion } from './scripts/aleph-version.mjs'
+
+// Aleph's version, read once a build (the repo's root package.json, git's
+// count of commits and the commit): the main process's About panel and
+// Settings › About show it.
+const VERSION = { __ALEPH_VERSION__: JSON.stringify(alephVersion()) }
 
 // electron-vite drives three independent builds: main, preload, renderer.
 // Output paths are electron-vite's defaults: out/main, out/preload, out/renderer.
@@ -18,6 +25,7 @@ export default defineConfig({
     // makes Electron try to import `packages/org/src/parse.js` at runtime and
     // fail to load the app entirely.
     plugins: [externalizeDepsPlugin({ exclude: ['@aleph/org', '@aleph/shared', '@aleph/embeddings'] })],
+    define: VERSION,
     build: {
       // The semantic index's worker is a second entry: a utility process
       // runs it (docs/plans/s2-semantic-index.md). The search thread is a
@@ -58,6 +66,7 @@ export default defineConfig({
     // frozen-UI rule.
     root: '.',
     plugins: [react()],
+    define: VERSION,
     build: {
       rollupOptions: { input: 'index.html' },
       // Chromium 152 ships with Electron 44, so the old `chrome105` target

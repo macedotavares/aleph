@@ -101,7 +101,10 @@ stages**, and plan the stage in `docs/plans/<stage-name>.md` before
 coding. Mark stages `(✅ shipped <date>)` in `docs/roadmap.md` as they
 land, and move the stage's write-up to `docs/archive/roadmap-shipped.md`,
 in the same commit as the implementation; its items are ticked in the
-backlog right after it. `docs/archive/` is frozen history; nothing there is
+backlog right after it. That commit also raises Aleph's version, the
+root `package.json`'s `0.phase.stage` (the stage, or the phase at its
+first stage), and gets a local tag `v0.phase.stage` (since 2026-11-14,
+`docs/roadmap.md`, Cross-roadmap conventions). `docs/archive/` is frozen history; nothing there is
 current guidance.
 
 The structural-debt ledger for the view layer lives at

@@ -9,7 +9,7 @@
 import type { PaletteAction } from './actions.js'
 
 /** Settings' sections, as its rail lists them. */
-export type SettingsSectionId = 'appearance' | 'calendar' | 'pdfs' | 'previews' | 'shortcuts' | 'sidebar' | 'storage' | 'workspace'
+export type SettingsSectionId = 'about' | 'appearance' | 'calendar' | 'pdfs' | 'previews' | 'shortcuts' | 'sidebar' | 'storage' | 'workspace'
 
 export interface SettingStep<T extends string = string> {
   id: T

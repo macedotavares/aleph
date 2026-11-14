@@ -50,6 +50,15 @@ installAudit({ app, ipcMain })
 // bundle; in development Electron falls back to its own, which is why the menu
 // bar and the About box would otherwise say "Electron".
 app.setName('Aleph')
+// Its version in macOS's About panel (2026-11-14): "Version 0.1.65 (1720 ·
+// 1b7aac98)", read at build (scripts/aleph-version.mjs).
+if (typeof __ALEPH_VERSION__ !== 'undefined') {
+  app.setAboutPanelOptions({
+    applicationName: 'Aleph',
+    applicationVersion: __ALEPH_VERSION__.version,
+    version: `${__ALEPH_VERSION__.build} · ${__ALEPH_VERSION__.commit}`,
+  })
+}
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const RENDERER_DEV_URL = process.env['ELECTRON_RENDERER_URL']

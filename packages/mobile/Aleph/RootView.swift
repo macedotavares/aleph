@@ -19,7 +19,8 @@ final class Navigator {
         #if DEBUG
         // `-AlephRoute <id>` opens on a node's page, and `-AlephChooseFolder YES`
         // with the folder's picker up, to check them by screenshot.
-        if let id = UserDefaults.standard.string(forKey: "AlephRoute") { path = [.node(id)] }
+        // `-AlephRoute root` opens on the list itself, its footer in view.
+        if let id = UserDefaults.standard.string(forKey: "AlephRoute") { path = id == "root" ? [] : [.node(id)] }
         if UserDefaults.standard.bool(forKey: "AlephChooseFolder") { path = []; choosingFolder = true }
         #endif
     }
@@ -159,7 +160,21 @@ struct SidebarView: View {
         let written = Date(timeIntervalSince1970: s.writtenAt / 1000)
         var line = "As of \(written.formatted(date: .abbreviated, time: .shortened))"
         if case .failed(let why) = graph.state { line += ". The last read failed: \(why)" }
-        return Text(line)
+        return VStack(alignment: .leading, spacing: 4) {
+            Text(line)
+            Text(Self.versionLine).textSelection(.enabled)
+        }
+    }
+
+    /// Aleph's version, as the desktop shows it (2026-11-14): 0.phase.stage,
+    /// then this build's count of commits and its commit, which the build's
+    /// Version phase writes into the bundle from the repo's root package.json.
+    static var versionLine: String {
+        let info = Bundle.main.infoDictionary ?? [:]
+        let version = info["CFBundleShortVersionString"] as? String ?? "?"
+        let build = info["CFBundleVersion"] as? String ?? "?"
+        guard let commit = info["AlephCommit"] as? String else { return "Aleph \(version) (\(build))" }
+        return "Aleph \(version) (\(build) · \(commit))"
     }
 }
 

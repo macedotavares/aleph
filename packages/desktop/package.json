@@ -14,7 +14,7 @@
     "electron:dev": "electron-vite dev",
     "electron:preview": "electron-vite preview",
     "icons": "node scripts/build-icons.mjs",
-    "package": "node scripts/fetch-model.mjs && electron-vite build && electron-builder --mac --dir",
+    "package": "node scripts/fetch-model.mjs && electron-vite build && electron-builder --mac --dir $(node scripts/aleph-version.mjs --builder)",
     "postinstall": "install-electron",
     "test": "vitest run",
     "test:watch": "vitest",

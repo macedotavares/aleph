@@ -86,6 +86,7 @@
 				A1E000000000000000000050 /* Sources */,
 				A1E000000000000000000040 /* Frameworks */,
 				A1E000000000000000000052 /* Resources */,
+				A1E000000000000000000054 /* Version */,
 			);
 			buildRules = (
 			);
@@ -181,6 +182,29 @@
 		};
 /* End PBXResourcesBuildPhase section */
 
+/* Begin PBXShellScriptBuildPhase section */
+		A1E000000000000000000054 /* Version */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)",
+			);
+			name = Version;
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# Aleph's version (2026-11-14): the repo's root package.json holds it, as the desktop's build reads it (packages/desktop/scripts/aleph-version.mjs), with this build's count of commits and its commit beside it.\nROOT=\"$SRCROOT/../..\"\nVERSION=$(sed -n 's/^  \"version\": \"\\(.*\\)\",$/\\1/p' \"$ROOT/package.json\" | head -n 1)\nBUILD=$(git -C \"$ROOT\" rev-list --count HEAD 2>/dev/null || echo 0)\nCOMMIT=$(git -C \"$ROOT\" rev-parse --short=8 HEAD 2>/dev/null || echo unknown)\nPLIST=\"$TARGET_BUILD_DIR/$INFOPLIST_PATH\"\n/usr/libexec/PlistBuddy -c \"Set :CFBundleShortVersionString $VERSION\" \"$PLIST\"\n/usr/libexec/PlistBuddy -c \"Set :CFBundleVersion $BUILD\" \"$PLIST\"\n/usr/libexec/PlistBuddy -c \"Delete :AlephCommit\" \"$PLIST\" 2>/dev/null || true\n/usr/libexec/PlistBuddy -c \"Add :AlephCommit string $COMMIT\" \"$PLIST\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
 /* Begin PBXSourcesBuildPhase section */
 		A1E000000000000000000050 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
@@ -263,6 +287,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = icon;
 				CODE_SIGN_STYLE = Automatic;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 4TF2JKYGG9;
 				ENABLE_PREVIEWS = YES;
@@ -292,6 +317,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = icon;
 				CODE_SIGN_STYLE = Automatic;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 4TF2JKYGG9;
 				ENABLE_PREVIEWS = YES;

@@ -110,6 +110,22 @@ test.describe('settings appearance', () => {
     }
   })
 
+  test('About shows Aleph’s version, the one the bundle carries, its build count and commit', async () => {
+    // Your answers of 2026-11-14: 0.phase.stage, then the build count and commit.
+    const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
+    const { page, app } = ws
+    try {
+      const version = await app.evaluate(({ app }) => app.getVersion())
+      expect(version).toMatch(/^0\.\d+\.\d+$/)
+      await openSettings(page)
+      await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'About' }).click()
+      await expect(page.locator('.settings-about-version')).toHaveText(new RegExp(`^${version.replaceAll('.', '\\.')} \\(\\d+ · [0-9a-f]{8}\\)$`))
+      await expect(page.locator('.settings-item-description')).toContainText(`stage ${version.split('.')[2]}`)
+    } finally {
+      await ws.close()
+    }
+  })
+
   test('the rail’s rows are the app sidebar’s: its icons, its selected row', async () => {
     // Your Inbox, 2026-10-17: Settings' rail follows the app's sidebar.
     const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
@@ -117,7 +133,7 @@ test.describe('settings appearance', () => {
     try {
       await openSettings(page)
       const rows = page.locator('.settings-pane-nav .sidebar-item')
-      await expect(rows).toHaveText(['Workspace', 'Appearance', 'Sidebar', 'Storage', 'Calendar', 'PDFs', 'Shortcuts', 'Previews'])
+      await expect(rows).toHaveText(['Workspace', 'Appearance', 'Sidebar', 'Storage', 'Calendar', 'PDFs', 'Shortcuts', 'Previews', 'About'])
       await expect(page.locator('.settings-pane-nav .sidebar-item--active')).toHaveText('Appearance')
       await expect(page.locator('.settings-pane-nav .app-menu-item')).toHaveCount(0)
       // The sidebar's icon size and colour, and the selected fill.

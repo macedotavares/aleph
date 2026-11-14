@@ -1627,6 +1627,18 @@ The roadmap was organised in Parts until 2026-09-29. Plans, commits and
 - Mark stages here `(✅ shipped <date>)` as they land, in the same commit
   as the implementation. Move a shipped stage's write-up to
   `archive/roadmap-shipped.md` and leave its one-line row here.
+- **Aleph's version moves with the stages** (the user's answers of
+  2026-11-14): `0.phase.stage` until the first public release, which is
+  `1.0`, held in the repo's root `package.json` alone, which the desktop
+  build (`packages/desktop/scripts/aleph-version.mjs`) and the phone's
+  (its Version build phase) read, each adding the build's count of commits
+  and its commit: "0.1.65 (1720 · 1b7aac98)", shown in Settings › About,
+  macOS's About panel and the phone's root list. The commit that ships a
+  stage raises the stage; a phase's first stage raises the phase and sets
+  the stage to 1. That commit gets a local tag, `v0.phase.stage`, pushed
+  with the rest when the author says. The stage is the count of stages the
+  roadmap and its archive mark shipped under the phase, each ID once: 65
+  for phase 1 on 2026-11-14.
 - Items (bugs, ideas, small fixes) live in `TASKS.md`. A stage
   names the items it takes; `TASKS.md` lists them under Next up.
 - When picking up a stage, plan it in `docs/plans/<stage-name>.md` before

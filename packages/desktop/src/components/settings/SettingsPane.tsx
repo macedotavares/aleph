@@ -7,6 +7,7 @@ import { Icon } from '../Icon.js'
 import { WindowLights } from '../WindowLights.js'
 import { AppearanceSection } from './AppearanceSection.js'
 import { StorageSection } from './StorageSection.js'
+import { AboutSection } from './AboutSection.js'
 import { CalendarSettingsSection } from './CalendarSettingsSection.js'
 import { ShortcutsSection } from './ShortcutsSection.js'
 import { PreviewsSection } from './PreviewsSection.js'
@@ -51,6 +52,7 @@ const SECTIONS: ReadonlyArray<{ id: SectionId; label: string; icon: (active: boo
   { id: 'pdfs', label: 'PDFs', icon: (on) => <Icon name="document_pdf" size={16} filled={on} /> },
   { id: 'shortcuts', label: 'Shortcuts', icon: (on) => <Icon name="keyboard" size={16} filled={on} /> },
   { id: 'previews', label: 'Previews', icon: (on) => <Icon name="globe" size={16} filled={on} /> },
+  { id: 'about', label: 'About', icon: (on) => <Icon name="info" size={16} filled={on} /> },
 ]
 
 /** Where Cmd+K opens Settings: a row of `lib/settings-catalog.ts`, again each time it asks. */
@@ -203,6 +205,8 @@ export function SettingsPane({ onClose, at = null }: { onClose: () => void; at?:
             <PdfsSection />
           ) : section === 'shortcuts' ? (
             <ShortcutsSection />
+          ) : section === 'about' ? (
+            <AboutSection />
           ) : (
             <PreviewsSection />
           )}

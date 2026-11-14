@@ -1749,6 +1749,14 @@
   color: var(--ink-muted);
 }
 
+/* Settings › About's version (2026-11-14): text to select and paste into a
+   report, its digits even. */
+.settings-about-version {
+  user-select: text;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text);
+}
+
 .settings-item-control {
   flex: none;
   margin-left: auto;
