@@ -11,6 +11,7 @@ import { selectedText } from './lib/editor-dom.js'
 import { SidebarPinnedSection, SidebarRecentSection } from './components/SidebarPinnedTree.js'
 import { useSidebarSettings } from './hooks/useSidebarSettings.js'
 import { WorkspaceSetup } from './components/WorkspaceSetup.js'
+import { WorkspaceOpening } from './components/WorkspaceOpening.js'
 import { SettingsPane, type SettingsAt } from './components/settings/SettingsPane.js'
 import { warmAccentStrip } from './components/settings/AppearanceSection.js'
 import type { SettingsSectionId } from './lib/settings-catalog.js'
@@ -948,16 +949,31 @@ export default function App() {
   useReadAhead()
 
   useEffect(() => {
-    workspaceService.getStatus().then(setWorkspaceStatus).catch(err => {
-      console.error('Failed to load workspace status:', err)
-      setWorkspaceStatus({ path: null, dir: null, status: 'not_configured' })
+    // The push first: a workspace opening in the jobs process flips to ready
+    // or moves its progress at any moment (EA15b part 8a), and a push that
+    // lands while the first ask is in flight must not be written over by it.
+    let pushed = false
+    const off = workspaceService.onStatusChanged(status => {
+      pushed = true
+      setWorkspaceStatus(status)
     })
+    workspaceService.getStatus().then(status => {
+      if (!pushed) setWorkspaceStatus(status)
+    }).catch(err => {
+      console.error('Failed to load workspace status:', err)
+      if (!pushed) setWorkspaceStatus({ path: null, dir: null, status: 'not_configured' })
+    })
+    return off
   }, [])
 
   if (!workspaceStatus) {
     return (
       <div className="workspace-setup" />
     )
+  }
+
+  if (workspaceStatus.status === 'opening') {
+    return <WorkspaceOpening status={workspaceStatus} />
   }
 
   if (workspaceStatus.status !== 'ready') {

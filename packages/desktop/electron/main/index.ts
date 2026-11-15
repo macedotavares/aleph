@@ -346,6 +346,11 @@ function bootstrap(): void {
     startSnapshots,
     file => void shell.trashItem(file).catch(err => console.error('[org] a sync copy could not go to the Trash:', err)),
     startPlaces,
+    jobs,
+    // The opening state's progress and its landing reach every window (part 8a).
+    status => {
+      for (const win of BrowserWindow.getAllWindows()) win.webContents.send('aleph:workspace-status-changed', status)
+    },
   )
   session = current
 

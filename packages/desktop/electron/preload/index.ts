@@ -57,6 +57,17 @@ const api = {
   },
 
   /**
+   * Hear the workspace's status change: an opening workspace's progress, and
+   * its landing (EA15b part 8a, `main/workspace-session.ts`). Returns the
+   * unsubscribe.
+   */
+  onWorkspaceStatusChanged(callback: (status: unknown) => void): () => void {
+    const listener = (_e: unknown, status: unknown) => callback(status)
+    ipcRenderer.on('aleph:workspace-status-changed', listener)
+    return () => ipcRenderer.removeListener('aleph:workspace-status-changed', listener)
+  },
+
+  /**
    * Hear the files in the folder the load leaves out (EA12a,
    * `main/workspace-session.ts`). Returns the unsubscribe.
    */

@@ -103,6 +103,7 @@ declare global {
       reportChangeMiss?(text: string): Promise<void>
       onGraphChanged(callback: (change: ChangeSet) => void): () => void
       onWorkspaceReloaded?(callback: (reload: WorkspaceReload) => void): () => void
+      onWorkspaceStatusChanged?(callback: (status: WorkspaceStatus) => void): () => void
       onWorkspaceLeftOut?(callback: (files: string[]) => void): () => void
       takeLeftOutFiles?(): Promise<string[]>
       onNewTab(callback: () => void): () => void
@@ -327,6 +328,14 @@ export function onGraphChanged(callback: (change: ChangeSet) => void): () => voi
  */
 export function onWorkspaceReloaded(callback: (reload: WorkspaceReload) => void): () => void {
   return window.aleph?.onWorkspaceReloaded?.(callback) ?? (() => {})
+}
+
+/**
+ * The workspace's status changed: an opening workspace's progress, and its
+ * landing (EA15b part 8a). Returns the unsubscribe; a no-op with no bridge.
+ */
+export function onWorkspaceStatusChanged(callback: (status: WorkspaceStatus) => void): () => void {
+  return window.aleph?.onWorkspaceStatusChanged?.(callback) ?? (() => {})
 }
 
 /**

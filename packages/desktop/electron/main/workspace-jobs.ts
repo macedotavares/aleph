@@ -18,19 +18,17 @@
 // session's process (`rebuildHere`).
 
 import { utilityProcess } from 'electron'
-import type { RebuildJob, Rebuilt } from './rebuild-behind.js'
+import type { OpeningProgress } from '@aleph/shared'
+import type { OpenJob, OpenedByJob } from './open-job.js'
+import type { RebuildJob } from './rebuild-behind.js'
 
-/** A job, named by its kind. Part 8a carries one; 8b to 8d add theirs. */
-export type WorkspaceJob = { kind: 'rebuild' } & RebuildJob
+/** A job, named by its kind. Parts 8b to 8d add theirs. */
+export type WorkspaceJob = ({ kind: 'rebuild' } & RebuildJob) | OpenJob
 
 /** How far a job has got, for the window's opening state (EA15d's plumbing). */
-export interface JobProgress {
-  phase: string
-  done?: number
-  total?: number
-}
+export type JobProgress = OpeningProgress
 
-export type JobResult = Rebuilt
+export type JobResult = { ok: true; opened?: OpenedByJob } | { ok: false; error: string }
 
 /** What the host sends the process: the one job it runs. */
 export interface JobRequest {

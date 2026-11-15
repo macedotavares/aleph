@@ -33,7 +33,8 @@ import type { Database } from 'better-sqlite3'
 import { existsSync, renameSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { HOME_FILE, LIBRARY_BLOCK_ID, joinFolder, namedByLayout } from '@aleph/org'
-import { DB_FILENAME, IndexVersionMismatch, indexFiles, openDatabase, removeIndex } from './db/index.js'
+import { DB_FILENAME, INDEX_VERSION, IndexVersionMismatch, indexFiles, openDatabase, removeIndex } from './db/index.js'
+import { BASELINE_VERSION } from './db/schema.js'
 import {
   compactUnwritten,
   namesTrashedSchema,
@@ -190,6 +191,51 @@ export interface OpenOptions {
     leave: boolean
   }
   now?: () => number
+}
+
+/**
+ * Whether opening the index in `dir` can only rebuild it, read without
+ * writing a thing: no index, one made by another era or a newer build, one
+ * that won't open, one that read the files' times in another zone, or a
+ * rebuild asked for. The session hands those to the jobs process (EA15b,
+ * part 8) and answers the window meanwhile; everything else opens in place.
+ * An index a migration brings up to date is not a rebuild, and the rare
+ * deeper checks (`needsRebuild`, a dirty index whose reload fails) stay
+ * inline: this probe reads cheaply and errs toward opening in place.
+ */
+export function rebuildNeeded(dir: string, zone: string, rebuild: boolean): boolean {
+  if (rebuild) return true
+  const file = join(dir, DB_FILENAME)
+  if (statSync(file, { throwIfNoEntry: false }) === undefined) return true
+  let db: Database
+  try {
+    db = new Sqlite(file, { readonly: true, fileMustExist: true })
+  } catch {
+    return true
+  }
+  try {
+    const version = db.pragma('user_version', { simple: true }) as number
+    if (version > INDEX_VERSION) return true
+    if (version < BASELINE_VERSION) {
+      // 0 with tables is another era's index; an empty file seeds in place.
+      if (version !== 0) return true
+      return (db.prepare("SELECT count(*) FROM sqlite_master WHERE type = 'table'").pluck().get() as number) > 0
+    }
+    try {
+      return readIndexZone(db) !== zone
+    } catch {
+      // An index from before the zone was recorded: a migration's to settle.
+      return false
+    }
+  } catch {
+    return true
+  } finally {
+    try {
+      db.close()
+    } catch {
+      // Read-only, and about to be opened again either way.
+    }
+  }
 }
 
 /** Open the index in `dir` for the workspace folder `folder`. */

@@ -20,7 +20,7 @@ import { appendFileSync, mkdirSync, readFileSync, rmSync, watch, writeFileSync, 
 import { auditScope } from './audit.js'
 import { dirname, join } from 'node:path'
 import { changedSections, flattenOrgLabel, joinFolder, mergeOrg, namedByLayout, scanSections, splitText } from '@aleph/org'
-import type { ReloadPlace, WorkspaceReload, WorkspaceStatus } from '@aleph/shared'
+import type { OpeningProgress, ReloadPlace, WorkspaceReload, WorkspaceStatus } from '@aleph/shared'
 import { buildAncestorPaths } from './services/placements.js'
 import { DB_FILENAME, openDatabase, removeIndex } from './db/index.js'
 import { loadBroadcast, loadFiles } from './org-sync/load-files.js'
@@ -46,8 +46,10 @@ import { homeTimeZone, keepSettingsIn, settingsFromIndex, settingsTaken, writeSe
 import { ListKeeper } from './services/list-kept.js'
 import type { SearchRuns } from './services/search-runs.js'
 import { acquireWorkspaceLock } from './workspace-lock.js'
-import { carryLocalState, openWorkspaceIndex, replaceIndex } from './open-workspace.js'
+import { carryLocalState, openWorkspaceIndex, rebuildNeeded, replaceIndex } from './open-workspace.js'
+import type { OpenedByJob } from './open-job.js'
 import type { RebuildBehind, StartRebuild } from './rebuild-behind.js'
+import type { RunningJob, WorkspaceJobs } from './workspace-jobs.js'
 import { LOAD_STAMP } from './org-sync/load-version.js'
 import {
   EncodedText,
@@ -312,9 +314,27 @@ export function createWorkspaceSession(
   removeCopy: (file: string) => void = file => rmSync(file, { force: true }),
   /** The Graph's places' thread; without it the main process makes their texts (tests). */
   startPlaces?: StartPlaces,
+  /**
+   * The workspace's large jobs' host (EA15b part 8,
+   * docs/plans/ea15-the-budgets.md): an open that can only rebuild the index
+   * runs there while this process answers. Without it, as in tests, every
+   * open runs here.
+   */
+  jobs?: WorkspaceJobs,
+  /** Hears the status change: an opening workspace's progress, and its landing. The app tells the windows. */
+  onStatus: (status: WorkspaceStatus) => void = () => {},
 ): WorkspaceSession {
   let status: WorkspaceStatus = { path: null, dir: null, status: 'not_configured' }
   let current: OpenWorkspace | null = null
+  /** An open building its index in the jobs process (EA15b part 8a), with the workspace's lock held for it. */
+  let opening: { token: object; run: RunningJob; lock: { release: () => void }; folder: string; progress?: OpeningProgress } | null = null
+  /** The lock a finished job hands its continuation, which re-enters `open` with it. */
+  let heldLock: { folder: string; release: () => void } | null = null
+  /** What the job's open found, consumed by the continuation's `open`. */
+  let jobOpened: OpenedByJob | null = null
+  /** The status as the window reads it, the opening's progress carried with it. */
+  const statusNow = (): WorkspaceStatus =>
+    opening === null || opening.progress === undefined ? status : { ...status, progress: opening.progress }
   /** The files left out that a window has heard of, or will: each is told once a session. */
   let toldLeftOut = new Set<string>()
   /** The ones no window has heard of yet, for the next to ask (`takeLeftOut`). */
@@ -341,7 +361,12 @@ export function createWorkspaceSession(
 
     // One writer per workspace: another copy of Aleph with its own data
     // directory may have this workspace open already (./workspace-lock.ts).
-    const lock = acquireWorkspaceLock(folder)
+    // A continuation after the jobs process built the index re-enters here
+    // with the lock in hand (EA15b part 8a).
+    const handed = heldLock !== null && heldLock.folder === folder ? heldLock : null
+    if (heldLock !== null && handed === null) heldLock.release()
+    heldLock = null
+    const lock = handed !== null ? ({ held: true, release: handed.release } as const) : acquireWorkspaceLock(folder)
     if (!lock.held) {
       status = { path: homePath, dir: next.dir, status: 'in_use' }
       return
@@ -352,6 +377,64 @@ export function createWorkspaceSession(
     // The zone the files write every time in, wherever the Mac is
     // (docs/plans/home-time-zone.md). An index read in another is read again.
     const zone = homeTimeZone(folder)
+
+    // What the jobs process's open found, when this is its continuation.
+    const builtByJob = jobOpened
+    jobOpened = null
+    // A workspace whose index can only be rebuilt is built in the jobs
+    // process (EA15b part 8a): the open returns at once, the window shows
+    // the opening state with how far the job has got, and the continuation
+    // re-enters here once it lands, where it finds a kept index.
+    if (jobs !== undefined && handed === null && rebuildNeeded(dir, zone, request.rebuild === true)) {
+      console.log(`[startup] ${folder}: the index can only be rebuilt; the jobs process builds it`)
+      const token = {}
+      const run = jobs.run(
+        { kind: 'open', dir, folder, zone, build, gitPath, rebuild: request.rebuild === true },
+        progress => {
+          if (opening === null || opening.token !== token) return
+          opening.progress = progress
+          onStatus(statusNow())
+        },
+      )
+      opening = { token, run, lock, folder }
+      status = { path: homePath, dir: next.dir, status: 'opening' }
+      onStatus(statusNow())
+      void run.done.then(result => {
+        if (opening === null || opening.token !== token) return
+        const o = opening
+        opening = null
+        if (!result.ok) {
+          o.lock.release()
+          if (result.error === 'stopped') return
+          console.error('[startup] the jobs process could not build the index:', result.error)
+          try {
+            writeFileSync(join(appDataDir, 'startup-error.log'), `${result.error}\n`)
+          } catch {
+            // Nothing further to try.
+          }
+          status = { path: homePath, dir: next.dir, status: 'unreadable' }
+          onStatus(statusNow())
+          return
+        }
+        const opened = result.opened ?? null
+        if (opened !== null) console.log(`[startup] the jobs process built the index in ${opened.ms} ms (${opened.path})`)
+        heldLock = { folder, release: o.lock.release }
+        jobOpened = opened
+        try {
+          open(next, {})
+        } catch (err) {
+          console.error('[startup] the workspace failed to open on the index the jobs process built:', err)
+        }
+        // Not consumed (a throw before the lock step): let them go.
+        if (heldLock !== null) {
+          heldLock.release()
+          heldLock = null
+        }
+        jobOpened = null
+        onStatus(statusNow())
+      })
+      return
+    }
     // The trash file's text rides along (EA4); a past version, read for
     // History, has none.
     const load = (db: Database, content: string, trash?: string) =>
@@ -503,7 +586,16 @@ export function createWorkspaceSession(
     try {
       writeFileSync(
         join(dir, 'last-open.json'),
-        `${JSON.stringify({ path: opened.path, ms: opened.ms, at: new Date().toISOString() }, null, 2)}\n`,
+        `${JSON.stringify(
+          {
+            path: opened.path,
+            ms: opened.ms,
+            at: new Date().toISOString(),
+            ...(builtByJob === null ? {} : { job: { path: builtByJob.path, ms: builtByJob.ms } }),
+          },
+          null,
+          2,
+        )}\n`,
       )
     } catch {
       // A diagnostic only.
@@ -535,7 +627,8 @@ export function createWorkspaceSession(
         indexPath: join(dir, DB_FILENAME),
         vectorsPath: join(dir, 'vectors.db'),
         // A reload by heading at the open told it nothing: each is checked.
-        rebuilt: opened.path === 'rebuilt' || opened.path === 'reloaded',
+        // The jobs process building the index counts as a rebuild (part 8a).
+        rebuilt: opened.path === 'rebuilt' || opened.path === 'reloaded' || builtByJob !== null,
         // A pass's end names the Related lists and the search nodes by
         // meaning it could have changed, with the index's status (EA9).
         onPassed: (related, queries) => {
@@ -588,8 +681,14 @@ export function createWorkspaceSession(
       document = new WorkspaceDocument(db, { dir, folder, zone, writes: () => role.writing })
       // An index built again from files that may lack this computer's edits
       // takes them from the document (EA13b); one that held an edit the
-      // files lacked at a crash is read whole into it.
-      document.open({ intoIndex: opened.path === 'rebuilt' && (anotherWrites || opened.heldBack === true), whole: opened.path === 'recovered' })
+      // files lacked at a crash is read whole into it. One the jobs process
+      // built is a rebuild too (part 8a), whatever path this open took.
+      document.open({
+        intoIndex:
+          (opened.path === 'rebuilt' || builtByJob !== null) &&
+          (anotherWrites || opened.heldBack === true || builtByJob?.heldBack === true),
+        whole: opened.path === 'recovered',
+      })
     } catch (err) {
       console.error('[document] the document could not open; the session goes on without it:', err)
       document = null
@@ -1925,6 +2024,14 @@ export function createWorkspaceSession(
   }
 
   function close(): void {
+    // An open still building in the jobs process: the job goes, and the next
+    // open starts over (`index.db.new` left behind is removed then).
+    if (opening !== null) {
+      const o = opening
+      opening = null
+      o.run.stop()
+      o.lock.release()
+    }
     if (current === null) return
     flush()
     const { ctx, release, semantic, searchRuns, snapshotBuilds, placesTexts, history } = current
@@ -1973,7 +2080,7 @@ export function createWorkspaceSession(
 
   return {
     getCtx: () => current?.ctx ?? null,
-    getStatus: () => status,
+    getStatus: statusNow,
     getOrgPath: () => current?.homePath ?? '',
     open,
     flush,

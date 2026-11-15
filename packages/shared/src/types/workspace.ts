@@ -6,6 +6,11 @@ import { DEFAULT_SIDEBAR_SETTINGS, type SidebarSettings } from './sidebar.js'
 import { DEFAULT_LIBRARY_SETTINGS, type LibrarySettings } from './library-settings.js'
 
 /**
+ * `opening`: the workspace's index is being built in the jobs process
+ * (EA15b part 8, `docs/plans/ea15-the-budgets.md`): a first open with no
+ * index, a rebuild. The window shows how far it has got (`progress`) and
+ * the status flips to `ready` when it lands.
+ *
  * `in_use`: the configured file is open in another copy of Aleph on this
  * machine (a dev build and the packaged app, say). Two writers on one org file
  * would each overwrite the other's edits, so the second one stops at setup.
@@ -16,10 +21,18 @@ import { DEFAULT_LIBRARY_SETTINGS, type LibrarySettings } from './library-settin
  */
 export type WorkspaceStatusKind =
   | 'ready'
+  | 'opening'
   | 'missing'
   | 'not_configured'
   | 'in_use'
   | 'unreadable'
+
+/** How far an `opening` workspace's job has got; EA15d designs how it reads. */
+export interface OpeningProgress {
+  phase: string
+  done?: number
+  total?: number
+}
 
 export interface WorkspaceStatus {
   /** The workspace's `home.org`, when its folder holds one (EA12a). */
@@ -27,6 +40,8 @@ export interface WorkspaceStatus {
   /** The workspace folder (null before adoption and on first run). */
   dir: string | null
   status: WorkspaceStatusKind
+  /** With `opening`: how far the job has got. */
+  progress?: OpeningProgress
 }
 
 /** One entry in the workspace switcher's recent list. `path` is the

@@ -3,24 +3,27 @@
 // own, forked for one job, which it runs, answers, and exits. The job reads
 // what it needs from the disk itself.
 
+import { runOpenJob } from './open-job.js'
 import { buildBehind } from './rebuild-behind.js'
-import type { JobReply, JobRequest, WorkspaceJob } from './workspace-jobs.js'
+import type { JobReply, JobRequest, JobResult, WorkspaceJob } from './workspace-jobs.js'
 
 const port = process.parentPort
 const reply = (message: JobReply) => port.postMessage(message)
 
-function run(job: WorkspaceJob): void {
+function run(job: WorkspaceJob): JobResult {
   switch (job.kind) {
     case 'rebuild':
       buildBehind(job)
+      return { ok: true }
+    case 'open':
+      return { ok: true, opened: runOpenJob(job, progress => reply({ type: 'progress', progress })) }
   }
 }
 
 port.once('message', (event) => {
   const { job } = event.data as JobRequest
   try {
-    run(job)
-    reply({ type: 'done', result: { ok: true } })
+    reply({ type: 'done', result: run(job) })
   } catch (err) {
     reply({ type: 'done', result: { ok: false, error: err instanceof Error ? (err.stack ?? err.message) : String(err) } })
   }

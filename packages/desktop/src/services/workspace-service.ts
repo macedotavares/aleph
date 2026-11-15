@@ -3,6 +3,11 @@ import * as tauri from '../lib/ipc.js'
 
 export interface WorkspaceService {
   getStatus(): Promise<WorkspaceStatus>
+  /**
+   * Hear the status change: an opening workspace's progress, and its landing
+   * (EA15b part 8a). Returns the unsubscribe.
+   */
+  onStatusChanged(callback: (status: WorkspaceStatus) => void): () => void
   /** Switch to an existing workspace folder. Reloads the window on success. */
   open(dir: string): Promise<void>
   /** Create an empty workspace: the folder at `dir`, its `.org` inside. Reloads the window on success. */
@@ -18,6 +23,9 @@ export interface WorkspaceService {
 class ElectronWorkspaceService implements WorkspaceService {
   getStatus() {
     return tauri.getWorkspaceStatus()
+  }
+  onStatusChanged(callback: (status: WorkspaceStatus) => void) {
+    return tauri.onWorkspaceStatusChanged(callback)
   }
   open(dir: string) {
     return tauri.openWorkspaceDir(dir)
