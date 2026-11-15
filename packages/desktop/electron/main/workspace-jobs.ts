@@ -19,16 +19,17 @@
 
 import { utilityProcess } from 'electron'
 import type { OpeningProgress } from '@aleph/shared'
+import type { TakeImportJob, TakeImported } from './document/take-import.js'
 import type { OpenJob, OpenedByJob } from './open-job.js'
 import type { RebuildJob } from './rebuild-behind.js'
 
-/** A job, named by its kind. Parts 8b to 8d add theirs. */
-export type WorkspaceJob = ({ kind: 'rebuild' } & RebuildJob) | OpenJob
+/** A job, named by its kind. Part 8d adds the idle check's. */
+export type WorkspaceJob = ({ kind: 'rebuild' } & RebuildJob) | OpenJob | TakeImportJob
 
 /** How far a job has got, for the window's opening state (EA15d's plumbing). */
 export type JobProgress = OpeningProgress
 
-export type JobResult = { ok: true; opened?: OpenedByJob } | { ok: false; error: string }
+export type JobResult = { ok: true; opened?: OpenedByJob; take?: TakeImported } | { ok: false; error: string }
 
 /** What the host sends the process: the one job it runs. */
 export interface JobRequest {

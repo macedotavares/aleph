@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { WorkspaceStatus } from '@aleph/shared'
 import { DocumentFolder } from './document/folder.js'
+import { runTakeImport } from './document/take-import.js'
 import { runOpenJob } from './open-job.js'
 import { workspaceIndexDir } from './workspace-index.js'
 import { writeFolderText } from './org-sync/test-support.js'
@@ -66,8 +67,9 @@ function hostHere(runs: Array<(job: WorkspaceJob) => JobResult> = []) {
           const planted = runs.shift()
           if (planted !== undefined) return settle(planted(job))
           try {
-            if (job.kind !== 'open') throw new Error(`no ${job.kind} jobs in this test`)
-            settle({ ok: true, opened: runOpenJob(job, p => onProgress?.(p)) })
+            if (job.kind === 'open') settle({ ok: true, opened: runOpenJob(job, p => onProgress?.(p)) })
+            else if (job.kind === 'take') settle({ ok: true, take: runTakeImport(job, p => onProgress?.(p)) })
+            else throw new Error(`no ${job.kind} jobs in this test`)
           } catch (err) {
             settle({ ok: false, error: err instanceof Error ? err.message : String(err) })
           }
@@ -238,6 +240,52 @@ describe('the first open through the jobs process', () => {
     }, { timeout: 10_000 })
     expect(db.prepare('SELECT count(*) FROM placements WHERE block_id = ?').pluck().get(made)).toBe(1)
     expect(db.prepare('SELECT count(*) FROM blocks WHERE content = ?').pluck().get('A note worth keeping')).toBe(1)
+  })
+
+  it("another device's change past the threshold is imported in the job and applied in ticks", async () => {
+    process.env['ALEPH_TAKE_JOB_BYTES'] = '1'
+    try {
+      // Computer A opens, writes, and leaves a base; computer C joins and edits.
+      const a = sessionOn(hostHere().host, [])
+      session = a
+      a.open(status())
+      await ready(a)
+      const aCtx = a.getCtx()!
+      const made = createBlock(aCtx, 'Written on the first computer', null, HOME, positionAfterLast(aCtx.db, HOME)).block.id
+      a.flush()
+      const docFolder = new DocumentFolder(folder, 'probe')
+      await vi.waitFor(() => expect(docFolder.latestBase()).not.toBeNull(), { timeout: 10_000 })
+      a.close()
+      session = null
+      const c = hostHere()
+      const sC = sessionOn(c.host, [], [], join(root, 'app-c'))
+      session = sC
+      sC.open(status())
+      await ready(sC)
+      const cCtx = sC.getCtx()!
+      createBlock(cCtx, 'Written on the second computer', null, HOME, positionAfterLast(cCtx.db, HOME))
+      sC.flush()
+      sC.close()
+      session = null
+      // A reopens: C's change crosses the threshold, so the job imports it
+      // and the session applies it in ticks.
+      const back = hostHere()
+      const again = sessionOn(back.host, [])
+      session = again
+      again.open(status())
+      await ready(again)
+      const db = again.getCtx()!.db
+      await vi.waitFor(() => {
+        expect(db.prepare('SELECT count(*) FROM blocks WHERE content = ?').pluck().get('Written on the second computer')).toBe(1)
+      }, { timeout: 10_000 })
+      expect(back.ran.some(j => j.kind === 'take')).toBe(true)
+      expect(db.prepare('SELECT count(*) FROM placements WHERE block_id = ?').pluck().get(made)).toBe(1)
+      // The landing asked for a save: the files hold the change once it lands.
+      again.flush()
+      expect(readFileSync(join(folder, 'home.org'), 'utf8')).toContain('Written on the second computer')
+    } finally {
+      delete process.env['ALEPH_TAKE_JOB_BYTES']
+    }
   })
 
   it('an index landed whose document never joined is joined at the next open: the crash seam repaired', async () => {

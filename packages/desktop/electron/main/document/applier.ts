@@ -44,7 +44,7 @@ import { settleTrashHeld } from '../services/trash-held.js'
 import { applyLibraryView } from '../services/views.js'
 import { settingsFromIndex } from '../workspace-settings.js'
 import type { Loro } from './loro.js'
-import { NOT_KEPT, OWN, SETTINGS, type BlockRecord, type DocumentReader, type OwnValue, type SettingsRow, type SettingsTable } from './reader.js'
+import { NOT_KEPT, OWN, SETTINGS, SETTINGS_BY_TABLE, ownerOf, type BlockRecord, type DocumentReader, type OwnValue, type SettingsRow, type SettingsTable } from './reader.js'
 import type { BucketStore, Projection } from './store.js'
 import { recordHash, same } from './translator.js'
 
@@ -60,6 +60,33 @@ export interface DocumentNames {
 
 export function noNames(): DocumentNames {
   return { records: new Set(), lists: new Set(), settings: new Map(), inserted: new Set() }
+}
+
+/**
+ * What an import changed in a bucket, from Loro's diff: a record, its tags
+ * or fields; a child list, and the blocks put in it; a settings row, by its
+ * owner, a row's key's first part.
+ */
+export function nameChanges(doc: Loro.LoroDoc, before: Loro.OpId[], after: Loro.OpId[], into: DocumentNames): void {
+  for (const [cid, diff] of doc.diff(before, after, false)) {
+    const path = doc.getPathToContainer(cid)
+    if (path === undefined || path.length === 0) continue
+    const root = String(path[0])
+    if (root === 'lists' && path.length === 2 && diff.type === 'list') {
+      for (const d of diff.diff) if (d.insert !== undefined) for (const e of d.insert as unknown as DocumentEntry[]) into.inserted.add(e.b)
+    }
+    // A root map's own keys: records, lists or settings rows that came or went.
+    const keys = path.length === 1 && diff.type === 'map' ? Object.keys(diff.updated) : path.length > 1 ? [String(path[1])] : []
+    for (const key of keys) {
+      if (root === 'blocks') into.records.add(key)
+      else if (root === 'lists') into.lists.add(key)
+      else if (SETTINGS_BY_TABLE.has(root)) {
+        let owners = into.settings.get(root)
+        if (owners === undefined) into.settings.set(root, (owners = new Set()))
+        owners.add(ownerOf(SETTINGS_BY_TABLE.get(root)!, key))
+      }
+    }
+  }
 }
 
 /** What the index took. */

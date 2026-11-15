@@ -33,7 +33,7 @@ import { namesTrashedSchema } from '../org-sync/compact.js'
 import { updateBlock } from '../services/blocks.js'
 import { copyNote, keepTextCopy } from '../services/text-copy.js'
 import { SETTINGS, SETTINGS_BY_TABLE, ownerOf } from './reader.js'
-import { Applier, DocumentSide, noNames, type Applied, type DocumentNames } from './applier.js'
+import { Applier, DocumentSide, nameChanges, noNames, type Applied, type DocumentNames } from './applier.js'
 import { deviceIdentity, newPeer, type DeviceIdentity } from './device.js'
 import { DocumentFolder, PACK_BUCKETS, type BaseManifest, type DocumentRecord, type LogFile } from './folder.js'
 import { loro, type Loro } from './loro.js'
@@ -41,6 +41,7 @@ import { settleMerge, type MergeTouched } from './merge-upkeep.js'
 import { DocumentReader } from './reader.js'
 import { Repairs } from './repairs.js'
 import { BucketStore, DOCUMENT_DB, type Heard } from './store.js'
+import { TAKING_META, importedSpans, type TakingRecord } from './take-import.js'
 import { seedBuckets, seedPlan, Translator, type SeedPlan } from './translator.js'
 import { DocumentTriggers, type DocumentChanges } from './triggers.js'
 import type { Held } from './role.js'
@@ -166,6 +167,18 @@ export class WorkspaceDocument {
   private readonly textsTaken = new Map<string, { peer: Loro.PeerID; at: number }>()
   /** How this session's join read the index, for the tests and the measure: what the logs changed past the base, or every block. */
   joined: 'past the base' | 'whole' | null = null
+  /** A large take's import runs in the jobs process (EA15b part 8c): nothing here writes the store until it lands. */
+  private parked = false
+  /** A take the jobs process imported, being applied into the index in ticks. */
+  private takeApply: {
+    record: TakingRecord
+    imported: Map<number, Map<Loro.PeerID, Loro.CounterSpan>>
+    records: string[]
+    lists: string[]
+    settings: Array<[table: string, owner: string]>
+    agg: Applied
+    lost: LostText[]
+  } | null = null
 
   constructor(
     private db: Database,
@@ -340,6 +353,10 @@ export class WorkspaceDocument {
   reopened(db: Database, intoIndex = false): void {
     this.triggers.uninstall()
     this.db = db
+    // A park or a take mid-apply ends with the old index; a pending take's
+    // record stays for the next open (part 8c).
+    this.parked = false
+    this.takeApply = null
     this.reader = new DocumentReader(db)
     this.translator = new Translator(db, this.store, this.reader, this.identity.id, this.now)
     this.applier = new Applier(db, this.reader, new DocumentSide(this.store))
@@ -502,9 +519,23 @@ export class WorkspaceDocument {
     })
   }
 
+  /**
+   * The jobs process is about to write the store (a large take's import,
+   * part 8c): nothing here writes it until `unpark`, so one process writes
+   * `document.db` at a time. The triggers keep naming; the queue waits.
+   */
+  park(): void {
+    this.parked = true
+  }
+
+  unpark(): void {
+    this.parked = false
+    if (this.seeding !== null || this.queue.size > 0 || this.triggers.pending() || this.basing !== null) this.schedule()
+  }
+
   /** One tick of the document's work: the seed's next buckets, else the translator's next ids, else the base's next packs. */
   private tick(): void {
-    if (this.closed || !this.db.open) return
+    if (this.closed || this.parked || !this.db.open) return
     try {
       if (this.seeding !== null) {
         this.seedStep()
@@ -682,6 +713,130 @@ export class WorkspaceDocument {
     for (const [device, log, h] of heard) this.store.setHeard(device, log.day, h)
     this.store.trim()
     return applied
+  }
+
+  // --- a large take, imported in the jobs process (EA15b part 8c) -------------------
+
+  /** Bytes of the others' logs this device hasn't taken: the gate on a take's size. */
+  takeBytesWaiting(): number {
+    if (this.closed || this.seeding !== null || !this.db.open) return 0
+    let bytes = 0
+    for (const device of this.folder.others()) {
+      for (const log of this.folder.logs(device)) {
+        const was = this.store.heard(device, log.day)
+        if (was !== undefined && was.size === log.size && was.mtime === log.mtime) continue
+        bytes += Math.max(0, log.size - (was?.offset ?? 0))
+      }
+    }
+    return bytes
+  }
+
+  /** What the import job takes beside the paths: whose log to leave alone, and the lists still waiting. */
+  takeImportAsk(): { deviceId: string; waiting: string[] } {
+    return { deviceId: this.identity.id, waiting: [...this.waiting] }
+  }
+
+  /** Whether a take the jobs process imported waits to be applied (a crash leaves one too). */
+  pendingTake(): boolean {
+    return !this.closed && this.db.open && this.store.meta(TAKING_META) !== null
+  }
+
+  /**
+   * Begin applying the take the jobs process imported: the bucket cache
+   * goes (the job changed them under this process), what this device holds
+   * goes in first, and the record is cut into slices for `takeStep`. False
+   * with nothing to apply.
+   */
+  beginTakeApply(): boolean {
+    if (this.closed || !this.db.open || this.seeding !== null || this.takeApply !== null) return false
+    const raw = this.store.meta(TAKING_META)
+    if (raw === null) return false
+    this.store.drop()
+    const record = JSON.parse(raw) as TakingRecord
+    for (const [peer, device] of record.peers) this.peers.set(peer as Loro.PeerID, device)
+    // What this device holds goes in first: the index takes the merge.
+    this.flush()
+    this.takeApply = {
+      record,
+      imported: importedSpans(record),
+      records: [...record.records],
+      lists: [...record.lists],
+      settings: record.settings.flatMap(([table, owners]) => owners.map(owner => [table, owner] as [string, string])),
+      agg: { blocks: [], lists: 0, settings: 0, waiting: [], made: [], tagged: [], filled: [], placed: [], tables: [], unheld: [] },
+      lost: [],
+    }
+    return true
+  }
+
+  /**
+   * One slice of the pending take, applied into the index: the records
+   * first, then the lists (whose blocks have all landed by then), then the
+   * settings rows, about `limit` of them a tick, each slice's lost texts
+   * read before it as the one-pass take reads them. The last slice runs the
+   * tail a one-pass take ends with — the repairs, the texts kept beside
+   * their rows, the merge's upkeep, the waiting lists — and takes the
+   * record away; a stop before that leaves it for the next open.
+   */
+  takeStep(limit = TICK_IDS): { done: boolean; applied: Applied | null } {
+    const t = this.takeApply
+    if (t === null || this.closed || !this.db.open) return { done: true, applied: null }
+    const names = noNames()
+    let n = 0
+    while (n < limit && t.records.length > 0) {
+      names.records.add(t.records.pop()!)
+      n++
+    }
+    while (n < limit && t.records.length === 0 && t.lists.length > 0) {
+      names.lists.add(t.lists.pop()!)
+      n++
+    }
+    while (n < limit && t.records.length === 0 && t.lists.length === 0 && t.settings.length > 0) {
+      const [table, owner] = t.settings.pop()!
+      let owners = names.settings.get(table)
+      if (owners === undefined) names.settings.set(table, (owners = new Set()))
+      owners.add(owner)
+      n++
+    }
+    if (n > 0) {
+      // The rows another device's edit wrote over unseen, read before the
+      // index takes this slice of the merge.
+      t.lost.push(...this.lostTexts(names, t.imported))
+      const applied = this.applier.apply(names, this.now())
+      this.unheld(applied.unheld)
+      t.agg.blocks.push(...applied.blocks)
+      t.agg.lists += applied.lists
+      t.agg.settings += applied.settings
+      t.agg.waiting.push(...applied.waiting)
+      t.agg.made.push(...applied.made)
+      t.agg.tagged.push(...applied.tagged)
+      t.agg.filled.push(...applied.filled)
+      t.agg.placed.push(...applied.placed)
+      for (const table of applied.tables) if (!t.agg.tables.includes(table)) t.agg.tables.push(table)
+      this.store.trim()
+    }
+    if (t.records.length > 0 || t.lists.length > 0 || t.settings.length > 0) return { done: false, applied: null }
+    // The tail, as a one-pass take ends.
+    const whole = noNames()
+    for (const id of t.record.records) whole.records.add(id)
+    for (const id of t.record.lists) whole.lists.add(id)
+    for (const [table, owners] of t.record.settings) whole.settings.set(table, new Set(owners))
+    for (const id of t.record.inserted) whole.inserted.add(id)
+    this.repair(whole, t.agg)
+    this.keepLost(t.lost, t.agg)
+    this.upkeep({
+      blocks: t.agg.blocks,
+      made: t.agg.made,
+      tagged: t.agg.tagged,
+      filled: t.agg.filled,
+      placed: t.agg.placed,
+      extended: [...(whole.settings.get('tag_extends') ?? [])],
+      trashed: [...(whole.settings.get('trash') ?? [])],
+    })
+    this.waiting = new Set(t.agg.waiting)
+    this.store.setMeta(TAKING_META, null)
+    this.store.trim()
+    this.takeApply = null
+    return { done: true, applied: t.agg }
   }
 
   /** Records the index reads otherwise than the document once it took it (`Applied.unheld`): the translator writes them. */
@@ -1082,33 +1237,6 @@ interface LostText {
 
 /** The tables whose rows the document keeps by their owner. */
 const SETTINGS_TABLES = new Set(SETTINGS.map(t => t.table))
-
-/**
- * What an import changed in a bucket, from Loro's diff: a record, its tags
- * or fields; a child list, and the blocks put in it; a settings row, by its
- * owner, a row's key's first part.
- */
-function nameChanges(doc: Loro.LoroDoc, before: Loro.OpId[], after: Loro.OpId[], into: DocumentNames): void {
-  for (const [cid, diff] of doc.diff(before, after, false)) {
-    const path = doc.getPathToContainer(cid)
-    if (path === undefined || path.length === 0) continue
-    const root = String(path[0])
-    if (root === 'lists' && path.length === 2 && diff.type === 'list') {
-      for (const d of diff.diff) if (d.insert !== undefined) for (const e of d.insert as unknown as DocumentEntry[]) into.inserted.add(e.b)
-    }
-    // A root map's own keys: records, lists or settings rows that came or went.
-    const keys = path.length === 1 && diff.type === 'map' ? Object.keys(diff.updated) : path.length > 1 ? [String(path[1])] : []
-    for (const key of keys) {
-      if (root === 'blocks') into.records.add(key)
-      else if (root === 'lists') into.lists.add(key)
-      else if (SETTINGS_TABLES.has(root)) {
-        let owners = into.settings.get(root)
-        if (owners === undefined) into.settings.set(root, (owners = new Set()))
-        owners.add(ownerOf(SETTINGS_BY_TABLE.get(root)!, key))
-      }
-    }
-  }
-}
 
 /**
  * Whether a row of the index names a field or a tag in the trash: a field

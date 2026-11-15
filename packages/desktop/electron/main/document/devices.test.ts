@@ -47,6 +47,7 @@ import {
   walkOps,
 } from '../../../test-support/writer-workspace.js'
 import { WorkspaceDocument } from './document.js'
+import { runTakeImport } from './take-import.js'
 import { differences, documentState, indexState, layoutOps } from './test-support.js'
 
 interface Device {
@@ -55,6 +56,8 @@ interface Device {
   clock: { now: number }
   /** Whether it writes the files, which settles what a merge leaves (§6). */
   role: { writes: boolean }
+  /** Its index folder in app data, where its `document.db` lives (part 8c's import job opens it). */
+  dir?: string
 }
 
 /**
@@ -84,7 +87,7 @@ async function withDevices(fn: (a: Device, b: Device) => void | Promise<void>, w
       doc.open()
       doc.settle()
       doc.store.takeOutbox()
-      made.push({ ctx: { db, requestOrgSync: () => {} }, doc, clock, role })
+      made.push({ ctx: { db, requestOrgSync: () => {} }, doc, clock, role, dir })
     }
     await fn(made[0]!, made[1]!)
   } finally {
@@ -845,5 +848,99 @@ describe('a computer new to the workspace (EA13c, §8)', () => {
         db.close()
       }
     }, [true, false])
+  }, 300_000)
+})
+
+describe('a large take, imported in the jobs process and applied in ticks (EA15b part 8c)', () => {
+  /** b takes what waits through the record path: the import apart, the apply in slices of `limit`. */
+  function takeThroughRecord(b: Device, limit = 7): { steps: number } {
+    const ask = b.doc.takeImportAsk()
+    const imported = runTakeImport({ kind: 'take', dir: b.dir!, folder: b.doc.folder.folder, deviceId: ask.deviceId, waiting: ask.waiting }, () => {})
+    expect(imported.imported).toBe(true)
+    expect(b.doc.pendingTake()).toBe(true)
+    expect(b.doc.beginTakeApply()).toBe(true)
+    let steps = 1
+    while (!b.doc.takeStep(limit).done) steps++
+    expect(b.doc.pendingTake()).toBe(false)
+    settled(b)
+    return { steps }
+  }
+
+  const cases = Array.from({ length: SEEDS }, (_, seed) => seed)
+  it.each(cases)('lands a walk of writes as a one-pass take lands them (seed %i)', async seed => {
+    await withDevices(async (a, b) => {
+      const walk = walkOps(a.ctx, seeded(0x8c1 + seed), { calendar: false })
+      for (let k = 0; k < 60; k++, walk.at.n++) {
+        try {
+          walk.pick(walk.ops)()
+        } catch {
+          // Refused.
+        }
+        a.doc.changed()
+        a.doc.settle()
+      }
+      a.doc.saved()
+      const { steps } = takeThroughRecord(b)
+      // It ran in slices, and the import never runs again: the logs were heard.
+      expect(steps).toBeGreaterThan(1)
+      expect(b.doc.take()).toBeNull()
+      // What the apply's upkeep wrote back reaches a, and both read alike.
+      exchange([a, b])
+      same(a, b, 'after the take through the record')
+    })
+  }, 300_000)
+
+  it('a text edited on both keeps the later edit and the copy, through the record path', async () => {
+    await withDevices(async (a, b) => {
+      const edit = (d: Device, text: string, minute: number) => {
+        d.clock.now = Date.UTC(2026, 10, 5, 12, minute)
+        vi.useFakeTimers({ toFake: ['Date'] })
+        vi.setSystemTime(d.clock.now)
+        updateBlock(d.ctx, PERSON, text, null)
+        settled(d)
+        vi.useRealTimers()
+      }
+      edit(b, 'Ana, edited on b', 5)
+      edit(a, 'Ana, edited on a', 9)
+      takeThroughRecord(b, 3)
+      // The later edit stands, and b's own goes beside the row as a copy.
+      expect(b.ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(PERSON)).toBe('Ana, edited on a')
+      const copies = b.ctx.db.prepare('SELECT count(*) FROM blocks WHERE content = ?').pluck().get('Ana, edited on b')
+      expect(copies).toBe(1)
+      exchange([a, b])
+      same(a, b, 'after the crossed texts')
+    })
+  }, 300_000)
+
+  it('a stop between the import and the apply is taken up at the next open, with nothing lost', async () => {
+    await withDevices(async (a, b) => {
+      updateBlock(a.ctx, PROJECT, 'Written before the stop', null)
+      settled(a)
+      const ask = b.doc.takeImportAsk()
+      const imported = runTakeImport({ kind: 'take', dir: b.dir!, folder: b.doc.folder.folder, deviceId: ask.deviceId, waiting: ask.waiting }, () => {})
+      expect(imported.imported).toBe(true)
+      // b stops before applying. The next open finds the record and applies
+      // it; the import finds the logs heard and never doubles them.
+      b.doc.close()
+      const zone = hostTimeZone()
+      const doc = new WorkspaceDocument(b.ctx.db, { dir: b.dir!, folder: b.doc.folder.folder, zone, later: () => {}, now: () => b.clock.now, writes: () => b.role.writes })
+      doc.open()
+      expect(doc.pendingTake()).toBe(true)
+      expect(doc.take()).toBeNull()
+      expect(doc.beginTakeApply()).toBe(true)
+      while (!doc.takeStep(5).done) {
+        // In slices, as the session ticks them.
+      }
+      const c: Device = { ctx: b.ctx, doc, clock: b.clock, role: b.role, dir: b.dir! }
+      settled(c)
+      expect(c.ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(PROJECT)).toBe('Written before the stop')
+      try {
+        exchange([a, c])
+        same(a, c, 'after the repaired take')
+      } finally {
+        doc.close()
+        // withDevices closes b.doc again, which bears it.
+      }
+    })
   }, 300_000)
 })

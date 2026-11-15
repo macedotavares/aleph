@@ -36,6 +36,7 @@ import type { SemanticIndex } from './services/semantic-search.js'
 import { graphOwed, settleGraph, takeGraphDelta } from './services/graph-kept.js'
 import { asDevice, changeSeq, inWindow, notifyGraphChanged, sendEverything, sendMeaning, sendSearchResults, setChangeSource } from './ipc/graph-changed.js'
 import { ChangeSets } from './change-sets.js'
+import type { Applied } from './document/applier.js'
 import { WorkspaceDocument, joinWaiting } from './document/document.js'
 import { deviceIdentity, thisComputerWord } from './document/device.js'
 import { DocumentFolder } from './document/folder.js'
@@ -109,6 +110,15 @@ const ORG_FLUSH_DEBOUNCE_MS = 1000
  * `ALEPH_SAVE_POOL_BYTES` sets another: 0 sends every save through the pool.
  */
 const SAVE_POOL_BYTES = 1 << 20
+
+/**
+ * From how many bytes of unheard log another device's change is imported in
+ * the jobs process and applied in ticks (EA15b part 8c,
+ * docs/plans/ea15-the-budgets.md; your answer of 2026-11-15: in place, in
+ * small steps). Below it a take runs in one pass, as it always has.
+ * `ALEPH_TAKE_JOB_BYTES` sets another: 0 sends every take through the job.
+ */
+const TAKE_JOB_BYTES = 512 * 1024
 
 /** How long after a save, with no write since, the idle check renders the files it wrote (EA12a). */
 const IDLE_CHECK_MS = 30_000
@@ -745,6 +755,13 @@ export function createWorkspaceSession(
         semantic?.changed(body)
         delete body.renamed
         if (current === null) return body
+        if (taking) {
+          // A large take lands in ticks (part 8c): the kept searches and
+          // lists are cleared whole at its end, and no slice is re-tested
+          // meanwhile. The windows still hear what changed.
+          body.results = []
+          return body
+        }
         lists.take(current.ctx, body)
         const named = searches.take(current.ctx, body)
         body.results = named.now
@@ -788,11 +805,12 @@ export function createWorkspaceSession(
       // The computer that writes the files writes it (EA13b).
       ctx: () => (stopped || !db.open || !role.writing ? null : (current?.ctx ?? null)),
       builds: () => snapshotBuilds,
-      pending: () => dirty || timer !== null || flight !== null || saveOwed,
+      pending: () => dirty || timer !== null || flight !== null || saveOwed || taking,
     })
     // Every save checks every one; the e2e harness sets it.
     const verifyEverySave = process.env['ALEPH_VERIFY_ORG_WRITES'] === '1'
     const poolBytes = Number(process.env['ALEPH_SAVE_POOL_BYTES'] ?? SAVE_POOL_BYTES)
+    const takeJobBytes = Number(process.env['ALEPH_TAKE_JOB_BYTES'] ?? TAKE_JOB_BYTES)
     // And every reload by heading against a fresh load (EA11).
     const verifyingReloads = process.env['ALEPH_VERIFY_RELOAD'] === '1'
     let dirty = false
@@ -813,6 +831,15 @@ export function createWorkspaceSession(
     let flight: SaveFlight | null = null
     /** The debounced save came due while one flew: it follows the landing. */
     let saveOwed = false
+    /**
+     * Another device's large change is on its way in (EA15b part 8c): the
+     * import in the jobs process, then the apply in ticks here. Saves, the
+     * document's own work, the role's steps and the watcher's reloads wait
+     * for the landing; the index keeps every edit meanwhile.
+     */
+    let taking = false
+    /** The import running in the jobs process, stopped at a switch or quit. */
+    let takeRun: RunningJob | null = null
     /** Names each save's staged files apart. */
     let flights = 0
     let watcher: FSWatcher | null = null
@@ -1191,7 +1218,7 @@ export function createWorkspaceSession(
         // A save on its way, or an outside edit the watcher will reload:
         // the check waits for the next quiet stretch. Another computer
         // writing the files checks them (EA13b).
-        if (dirty || stopped || timer !== null || flight !== null || saveOwed || !role.writing) return
+        if (dirty || stopped || timer !== null || flight !== null || saveOwed || taking || !role.writing) return
         if (outside().size > 0) return
         try {
           checkSaved()
@@ -1444,6 +1471,9 @@ export function createWorkspaceSession(
      */
     const takeIndex = (next: Database, intoIndex = false) => {
       db = next
+      // A take mid-apply when the index was rebuilt: its record stays for
+      // the next open; nothing of it reaches this fresh index (part 8c).
+      taking = false
       // Built again: the first save renders the folder whole.
       writer = new OrgWriter(db, 'the index was built again', renderedBase)
       writer.install()
@@ -1496,6 +1526,12 @@ export function createWorkspaceSession(
      */
     const swapBehind = (files: WorkspaceTexts, started: number) => {
       const name = `${DB_FILENAME}.behind`
+      // A take landing in ticks (part 8c): the built index would miss it.
+      // It goes, and the next open rebuilds behind again.
+      if (taking) {
+        console.log('[org] the index built behind the window met a take landing; it goes, and the next open tries again')
+        return removeIndex(dir, name)
+      }
       // What the session holds reaches the files first.
       settle()
       if (timer !== null) {
@@ -1640,8 +1676,9 @@ export function createWorkspaceSession(
     const fileFromPhone = (file: (ctx: Ctx) => number): boolean => {
       const ctx = current?.ctx
       if (stopped || ctx === undefined || ctx.db !== db || !db.open) return false
-      // The computer that writes the files files them (EA13b).
-      if (!role.writing) return false
+      // The computer that writes the files files them (EA13b); a take's
+      // landing goes first (part 8c).
+      if (!role.writing || taking) return false
       settle()
       if (outside().size > 0) return false
       if (timer !== null) clearTimeout(timer)
@@ -1660,11 +1697,17 @@ export function createWorkspaceSession(
      * Another device's writes, from its log in the folder (EA13b,
      * docs/plans/ea13-devices-in-sync.md, §5): the document takes them and
      * writes into the index what they changed, which the save and the
-     * windows then hear as any write's.
+     * windows then hear as any write's. A large change goes through the
+     * jobs process and lands in ticks (EA15b part 8c).
      */
     const takeFromDevices = (): void => {
       const ctx = current?.ctx
       if (stopped || document === null || ctx === undefined || ctx.db !== db || !db.open) return
+      if (taking) return
+      // A take the jobs process imported that nobody applied (a crash, a
+      // quit mid-landing): applied now, in ticks.
+      if (document.pendingTake()) return applyTake()
+      if (jobs !== undefined && document.takeBytesWaiting() >= takeJobBytes) return startTakeJob()
       const start = performance.now()
       let applied: ReturnType<WorkspaceDocument['take']>
       try {
@@ -1690,7 +1733,111 @@ export function createWorkspaceSession(
       if (applied.tables.includes('workspace_settings')) settingsTaken(folder)
     }
 
+    /**
+     * A large change's import, handed to the jobs process (part 8c): the
+     * session parks its document work — one process writes `document.db` at
+     * a time — and the saves wait, the index keeping every edit meanwhile.
+     */
+    const startTakeJob = (): void => {
+      if (jobs === undefined || document === null) return
+      taking = true
+      document.park()
+      const ask = document.takeImportAsk()
+      console.log("[document] another device's large change is imported in the jobs process")
+      const run = jobs.run({ kind: 'take', dir, folder, deviceId: ask.deviceId, waiting: ask.waiting })
+      takeRun = run
+      void run.done.then(result => {
+        if (takeRun !== run) return
+        takeRun = null
+        if (stopped || current?.ctx.db !== db || !db.open) return
+        if (!result.ok || result.take?.imported !== true) {
+          if (result.ok === false && result.error !== 'stopped') {
+            console.error("[document] another device's large change could not be imported:", result.error)
+          }
+          taking = false
+          document?.unpark()
+          afterTaking()
+          return
+        }
+        console.log(`[document] the jobs process imported another device's change (${result.take.records} records, ${result.take.bytes} bytes); the index takes it in ticks`)
+        applyTake()
+      })
+    }
+
+    /** The imported take applied into the index, a slice a tick, the window answering between them. */
+    const applyTake = (): void => {
+      if (document === null) return
+      taking = true
+      document.park()
+      const started = performance.now()
+      if (!document.beginTakeApply()) {
+        taking = false
+        document.unpark()
+        afterTaking()
+        return
+      }
+      const tick = (): void => {
+        // A switch or a quit mid-apply: the record stays, and the next open
+        // applies the rest.
+        if (stopped || current?.ctx.db !== db || !db.open) return
+        auditScope('take-apply', () => {
+          let step: ReturnType<WorkspaceDocument['takeStep']>
+          try {
+            step = document!.takeStep()
+          } catch (err) {
+            console.error("[document] another device's large change could not be applied; the next open takes it up:", err)
+            taking = false
+            document!.unpark()
+            afterTaking()
+            return
+          }
+          if (!step.done) return void setImmediate(tick)
+          landTake(step.applied, started)
+        })
+      }
+      setImmediate(tick)
+    }
+
+    /**
+     * The take's landing: the kept views read everything again, as after a
+     * swap, and the windows hear one whole change (your answer of
+     * 2026-11-15: the end lands everything).
+     */
+    const landTake = (applied: Applied | null, started: number): void => {
+      const body = changes.drain()
+      if (body !== null) semantic?.changed(body)
+      searches.clear()
+      lists.clear()
+      snapshots.searchesChanged('all')
+      taking = false
+      document?.unpark()
+      copies.checkPlaces()
+      if (applied !== null) {
+        console.log(
+          `[document] took another device's large change in ticks in ${Math.round(performance.now() - started)} ms` +
+            ` (${applied.blocks.length} blocks, ${applied.lists} lists and ${applied.settings} settings written${applied.waiting.length > 0 ? `, ${applied.waiting.length} lists waiting` : ''})`,
+        )
+        if (applied.tables.includes('workspace_settings')) settingsTaken(folder)
+      }
+      asDevice(requestOrgSync)
+      sendEverything()
+      afterTaking()
+    }
+
+    /** The saves held back for the take follow its end. */
+    const afterTaking = (): void => {
+      if (stopped || taking) return
+      if (saveOwed && flight === null && timer === null) {
+        saveOwed = false
+        armSave(0)
+      }
+    }
+
     const cancel = () => {
+      // A take's import in the jobs process goes with the session's timers;
+      // one transaction means it leaves nothing half-written (part 8c).
+      takeRun?.stop()
+      takeRun = null
       if (timer !== null) clearTimeout(timer)
       timer = null
       if (logTimer !== null) clearTimeout(logTimer)
@@ -1746,8 +1893,8 @@ export function createWorkspaceSession(
         // and files, which may pass the role (EA13b).
         captures.poll()
         takeFromDevices()
-        // The role waits for a save in flight to land: the next poll steps.
-        if (flight === null) role.tick()
+        // The role waits for a save in flight, or a take, to land: the next poll steps.
+        if (flight === null && !taking) role.tick()
         // The writer's versions, as its bundles land (EA13c).
         if (!role.writing) history?.takeBundles()
         if (watchTimer !== null || stopped || !db.open || flight !== null) return
@@ -1766,7 +1913,7 @@ export function createWorkspaceSession(
         devicesTimer = null
         if (stopped || current?.ctx.db !== db) return
         takeFromDevices()
-        if (flight === null) role.tick()
+        if (flight === null && !taking) role.tick()
       }), DEVICES_SETTLE_MS)
     }
     const watchSoon = (waited: number) => {
@@ -1774,8 +1921,8 @@ export function createWorkspaceSession(
       watchTimer = setTimeout(() => auditScope('watch-reload', () => {
         watchTimer = null
         if (current?.ctx.db !== db || stopped) return
-        // A save still landing: its files' record follows; the reload waits for it.
-        if (flight !== null) return watchSoon(waited)
+        // A save still landing, or a take (part 8c): the reload waits for it.
+        if (flight !== null || taking) return watchSoon(waited)
         try {
           const listing = listOrgFiles(folder)
           noticeLeftOut(leftOutBut(listing))
@@ -1823,11 +1970,11 @@ export function createWorkspaceSession(
       // beside the files (a graph node placed, an image resized: EA13c)
       // reaches its log once the writes pause.
       if (!dirty && !writer.changed()) {
-        if (document?.pending() === true) {
+        if (document?.pending() === true && !taking) {
           if (logTimer !== null) clearTimeout(logTimer)
           logTimer = setTimeout(() => {
             logTimer = null
-            if (!stopped) document?.saved()
+            if (!stopped && !taking) document?.saved()
           }, ORG_FLUSH_DEBOUNCE_MS)
         }
         // One the kept graph took alone, a node's place, reaches the
@@ -1848,7 +1995,7 @@ export function createWorkspaceSession(
       timer = setTimeout(() => auditScope('org-save', () => {
         timer = null
         if (stopped) return
-        if (flight !== null) {
+        if (flight !== null || taking) {
           saveOwed = true
           return
         }
