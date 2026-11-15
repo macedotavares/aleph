@@ -52,8 +52,13 @@ import type { Held } from './role.js'
  */
 const TICK_IDS = 200
 
-/** Buckets a tick of the seed takes: about 1.5 ms each in showoff (2026-11-05), a frame or so a tick. */
-const TICK_BUCKETS = 8
+/**
+ * How long a tick of the seed works before it yields: half a frame. A bucket
+ * costs about 1.5 ms in showoff and grows with the workspace (8 of them held
+ * 28 ms a tick at 100k, EA15b part 8), so the tick is boxed by time, a
+ * bucket at least.
+ */
+const SEED_TICK_MS = 8
 
 /** A base older than this is written again. */
 const BASE_EVERY_MS = 30 * 24 * 3600 * 1000
@@ -100,6 +105,26 @@ export interface DocumentOptions {
 }
 
 /**
+ * Whether this computer's document is seeded, read without opening the
+ * session's stores (EA15b part 8); false too for one unreadable, which the
+ * open settles in place.
+ */
+export function documentSeeded(dir: string): boolean {
+  try {
+    const path = join(dir, DOCUMENT_DB)
+    if (statSync(path, { throwIfNoEntry: false }) === undefined) return false
+    const db = new Sqlite(path, { readonly: true, fileMustExist: true })
+    try {
+      return db.prepare("SELECT value FROM meta WHERE key = 'seeded'").pluck().get() === '1'
+    } finally {
+      db.close()
+    }
+  } catch {
+    return false
+  }
+}
+
+/**
  * Whether the workspace's document waits for a join (§8): this computer's
  * isn't seeded while the folder holds a base another wrote. The session
  * hands such an open to the jobs process (EA15b part 8b), read here without
@@ -108,15 +133,7 @@ export interface DocumentOptions {
  */
 export function joinWaiting(dir: string, folder: string): boolean {
   try {
-    const path = join(dir, DOCUMENT_DB)
-    if (statSync(path, { throwIfNoEntry: false }) !== undefined) {
-      const db = new Sqlite(path, { readonly: true, fileMustExist: true })
-      try {
-        if (db.prepare("SELECT value FROM meta WHERE key = 'seeded'").pluck().get() === '1') return false
-      } finally {
-        db.close()
-      }
-    }
+    if (documentSeeded(dir)) return false
     return new DocumentFolder(folder, 'probe').latestBase() !== null
   } catch {
     return false
@@ -554,10 +571,15 @@ export class WorkspaceDocument {
 
   private seedStep(): void {
     const s = this.seeding!
-    const to = Math.min(s.next + TICK_BUCKETS, s.plan.buckets.length)
-    this.store.transaction(() => seedBuckets(this.db, this.reader, this.store, s.peer, s.plan.buckets.slice(s.next, to), s.plan))
-    s.next = to
-    if (to < s.plan.buckets.length) return
+    const start = performance.now()
+    this.store.transaction(() => {
+      do {
+        const to = Math.min(s.next + 1, s.plan.buckets.length)
+        seedBuckets(this.db, this.reader, this.store, s.peer, s.plan.buckets.slice(s.next, to), s.plan)
+        s.next = to
+      } while (s.next < s.plan.buckets.length && performance.now() - start < SEED_TICK_MS)
+    })
+    if (s.next < s.plan.buckets.length) return
     this.seeding = null
     this.store.setMeta('seeded', '1')
     this.store.setMeta('seed', s.peer.toString())

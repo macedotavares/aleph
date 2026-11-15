@@ -903,12 +903,14 @@ describe('a large take, imported in the jobs process and applied in ticks (EA15b
       edit(b, 'Ana, edited on b', 5)
       edit(a, 'Ana, edited on a', 9)
       takeThroughRecord(b, 3)
-      // The later edit stands, and b's own goes beside the row as a copy.
-      expect(b.ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(PERSON)).toBe('Ana, edited on a')
-      const copies = b.ctx.db.prepare('SELECT count(*) FROM blocks WHERE content = ?').pluck().get('Ana, edited on b')
-      expect(copies).toBe(1)
+      // Once both have taken both edits, the later stands on each, and the
+      // earlier goes beside the row as a copy, as a one-pass take leaves them.
       exchange([a, b])
       same(a, b, 'after the crossed texts')
+      for (const d of [a, b]) {
+        expect(d.ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(PERSON)).toBe('Ana, edited on a')
+        expect(d.ctx.db.prepare('SELECT count(*) FROM blocks WHERE content = ?').pluck().get('Ana, edited on b')).toBe(1)
+      }
     })
   }, 300_000)
 

@@ -156,6 +156,14 @@ export interface OpenOptions {
    */
   behind?: boolean
   /**
+   * The jobs process built or joined this index within this open (EA15b
+   * part 8), with the workspace's lock held throughout: the load's repair
+   * passes, the reconcile of the folder's copies and the write-back ran
+   * there moments ago, and nothing has written since, so they are skipped
+   * here and this process holds no longer than its reads.
+   */
+  fresh?: boolean
+  /**
    * The text to load in place of the files' joined: a reload's merge of the
    * files with what Aleph held unsaved (LR1, docs/plans/live-reload.md). The
    * files are written only once it has loaded.
@@ -271,9 +279,12 @@ export function openWorkspaceIndex(dir: string, folder: string, opts: OpenOption
   if (!listing.has(HOME_FILE)) return { ok: false, error: new Error(`${folder} holds no ${HOME_FILE}`) }
   left = [...listing.keys()].filter(p => !namedByLayout(p)).sort()
   // The folder's copies, read once for the open's rules (V2), the Graph's
-  // places by group (EA14d, part 5), and its trash (EA4).
-  const settled = readCopies(folder, now())
-  const placeFiles = readPlaceFiles(folder)
+  // places by group (EA14d, part 5), and its trash (EA4). A fresh open
+  // (part 8) skips the passes that read them, so they are read on need.
+  let settledMemo: ReturnType<typeof readCopies> | null = null
+  const settled = () => (settledMemo ??= readCopies(folder, now()))
+  let placeFilesMemo: ReturnType<typeof readPlaceFiles> | null = null
+  const placeFiles = () => (placeFilesMemo ??= readPlaceFiles(folder))
   let trashFile = readTrashFile(folder)
 
   /** The files as found went into the history once, before anything writes them. */
@@ -367,6 +378,13 @@ export function openWorkspaceIndex(dir: string, folder: string, opts: OpenOption
         }
       }
       if (state !== null && matches) {
+        // The jobs process built or joined this index within this open
+        // (part 8): every pass below ran there moments ago, with the lock
+        // held and nothing written since, so the continuation returns on
+        // its reads alone.
+        if (opts.fresh === true && serves && !state.dirty) {
+          return done(kept, path, version === opts.loadVersion ? undefined : version)
+        }
         // The index holds an edit the files lack, and nothing else has
         // written them since Aleph did: writing the index loses nothing.
         if (state.dirty) {
@@ -405,9 +423,9 @@ export function openWorkspaceIndex(dir: string, folder: string, opts: OpenOption
             }
             // The folder's copies, reconciled in place, and the places' groups
             // that changed taken as their layout; the session writes them.
-            reconcileKept(kept, settled, copyRules)
-            settleCopies(kept, folder, settled, now(), copyRules)
-            takePlaces(kept, placeFiles, copyRules, readRecords(kept), now())
+            reconcileKept(kept, settled(), copyRules)
+            settleCopies(kept, folder, settled(), now(), copyRules)
+            takePlaces(kept, placeFiles(), copyRules, readRecords(kept), now())
             return done(kept, path, version === opts.loadVersion ? undefined : version)
           }
         }
@@ -441,7 +459,7 @@ export function openWorkspaceIndex(dir: string, folder: string, opts: OpenOption
 
   let db: Database
   try {
-    db = rebuildInto(dir, opts.content ?? joinFolder(found).text, (d, c) => opts.load(d, c, trash), { ...local, ...seedCopies(local, settled, copyRules) })
+    db = rebuildInto(dir, opts.content ?? joinFolder(found).text, (d, c) => opts.load(d, c, trash), { ...local, ...seedCopies(local, settled(), copyRules) })
   } catch (error) {
     return { ok: false, error }
   }
@@ -454,10 +472,10 @@ export function openWorkspaceIndex(dir: string, folder: string, opts: OpenOption
   } catch (err) {
     console.error('[org] the write after the load failed:', err)
   }
-  settleCopies(db, folder, settled, now(), copyRules)
+  settleCopies(db, folder, settled(), now(), copyRules)
   // The places' groups that changed since the old index knew them, taken over
   // the layout it carried (EA14d, part 5).
-  takePlaces(db, placeFiles, copyRules, local.records, now())
+  takePlaces(db, placeFiles(), copyRules, local.records, now())
   return done(db, 'rebuilt', undefined, heldBack)
 }
 

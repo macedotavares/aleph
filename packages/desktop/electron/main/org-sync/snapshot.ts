@@ -26,6 +26,7 @@
 // quit. A quit can't wait for a search: it writes the outline with the last
 // run's results and says so (`resultsSha256`), and the next open runs them.
 
+import { readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { auditScope } from '../audit.js'
 import { join } from 'node:path'
@@ -421,16 +422,6 @@ function isGraphSnapshot(raw: unknown): raw is GraphSnapshot {
   )
 }
 
-/** The snapshot in the workspace folder `folder`, read without blocking; null for none, or one it can't read. */
-export async function readSnapshot(folder: string): Promise<GraphSnapshot | null> {
-  try {
-    const raw: unknown = JSON.parse(await readFile(join(folder, SETTINGS_DIR, SNAPSHOT_FILE), 'utf8'))
-    return isGraphSnapshot(raw) ? raw : null
-  } catch {
-    return null
-  }
-}
-
 /** The search results a snapshot holds, by node. */
 function resultsOf(snapshot: GraphSnapshot): Map<string, string[]> {
   const out = new Map<string, string[]>()
@@ -439,6 +430,28 @@ function resultsOf(snapshot: GraphSnapshot): Map<string, string[]> {
     if (Array.isArray(results)) out.set(id, results.filter((r): r is string => typeof r === 'string'))
   }
   return out
+}
+
+/**
+ * The snapshot's two hashes alone, scanned from the raw text: the open asks
+ * whether the file is the index's, and parsing the whole snapshot held the
+ * main process 195 ms at 100,000 blocks (EA15b part 8). The fields sit at
+ * the top level, written by `writeSnapshot`; a file that holds neither
+ * reads as none.
+ */
+export async function readSnapshotShas(folder: string): Promise<{ orgSha256: string; resultsSha256: string } | null> {
+  try {
+    const raw = await readFile(join(folder, SETTINGS_DIR, SNAPSHOT_FILE), 'utf8')
+    const field = (name: string): string | null => {
+      const m = new RegExp(`"${name}"\\s*:\\s*"([0-9a-f]{64})"`, 'u').exec(raw.slice(0, 4096)) ?? new RegExp(`"${name}"\\s*:\\s*"([0-9a-f]{64})"`, 'u').exec(raw)
+      return m?.[1] ?? null
+    }
+    const orgSha256 = field('orgSha256')
+    const resultsSha256 = field('resultsSha256')
+    return orgSha256 === null || resultsSha256 === null ? null : { orgSha256, resultsSha256 }
+  } catch {
+    return null
+  }
 }
 
 /** `snapshot` as the file `.aleph/snapshot.json`, through a temporary file renamed over it. */
@@ -478,10 +491,32 @@ export class SnapshotWriter {
   /** The last run's results, and the file they were run on. */
   private results: Map<string, string[]> | null = null
   private resultsSha = ''
+  /**
+   * The snapshot the open found current, by its hashes alone: its results
+   * stand for a quit's until a run, parsed only when something needs them
+   * (`keptResults`), since parsing the whole file held the open 195 ms at
+   * 100,000 blocks (EA15b part 8).
+   */
+  private openedSha: { orgSha256: string; resultsSha256: string } | null = null
   /** The search nodes the change sets named since the last run, or all of them (EA8). */
   private changed: Set<string> | 'all' = 'all'
 
   constructor(private readonly session: SnapshotSession) {}
+
+  /** The opened snapshot's results, parsed on first need: a flush with no run yet, a run reusing the last one's. */
+  private keptResults(): void {
+    if (this.results !== null || this.openedSha === null) return
+    const sha = this.openedSha
+    this.openedSha = null
+    try {
+      const raw: unknown = JSON.parse(readFileSync(join(this.session.folder, SETTINGS_DIR, SNAPSHOT_FILE), 'utf8'))
+      if (!isGraphSnapshot(raw) || raw.resultsSha256 !== sha.resultsSha256) return
+      this.results = resultsOf(raw)
+      this.resultsSha = raw.resultsSha256
+    } catch {
+      // The next run rebuilds the results.
+    }
+  }
 
   /** Search nodes whose results the writes changed, or every node's (a reload): the next run asks them again. */
   searchesChanged(nodes: Iterable<string> | 'all'): void {
@@ -492,6 +527,7 @@ export class SnapshotWriter {
 
   /** What the next run asks again, taken; `put back` if the run doesn't land. */
   private takeChanged(): { kept: { last: ReadonlyMap<string, string[]>; changed: ReadonlySet<string> } | null; putBack: () => void } {
+    this.keptResults()
     const changed = this.changed
     this.changed = new Set()
     return {
@@ -514,15 +550,16 @@ export class SnapshotWriter {
    * follows as a save's does. Its results stand for a quit's until a run.
    */
   async opened(): Promise<void> {
-    const found = await readSnapshot(this.session.folder)
+    // The hashes alone: parsing the whole snapshot held the main process
+    // 195 ms at 100,000 blocks (EA15b part 8). The last run's results are
+    // left in the file, so the session's first build runs its searches
+    // again, on its thread; every build after it reuses that build's.
+    const found = await readSnapshotShas(this.session.folder)
     if (this.closed) return
     try {
       const ctx = this.session.ctx()
       if (ctx === null) return
-      if (found !== null && this.results === null) {
-        this.results = resultsOf(found)
-        this.resultsSha = found.resultsSha256
-      }
+      if (found !== null && this.results === null) this.openedSha = found
       const record = readOrgFileState(ctx.db)?.sha256
       if (found === null || found.orgSha256 !== record || found.resultsSha256 !== record) this.saved()
     } catch (err) {
@@ -546,6 +583,7 @@ export class SnapshotWriter {
       this.first = null
       const snapshot = buildSnapshot(ctx, loadSerializeData(ctx.db))
       if (snapshot === null) return
+      this.keptResults()
       writeSnapshot(this.session.folder, withResults(snapshot, this.results ?? new Map(), this.resultsSha))
     } catch (err) {
       console.error('[snapshot] the last snapshot could not be written:', err)
@@ -588,6 +626,7 @@ export class SnapshotWriter {
         this.results = results
         this.resultsSha = snapshot.orgSha256
       }
+      this.keptResults()
       await builds.write(this.results ?? new Map(), this.resultsSha)
     } catch (err) {
       console.error('[snapshot] the last snapshot could not be written:', err)

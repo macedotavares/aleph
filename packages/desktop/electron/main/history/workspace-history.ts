@@ -120,6 +120,13 @@ export interface HistoryOptions {
    * at open, written at close and by `bundle()`. None is kept without it.
    */
   bundles?: string
+  /**
+   * The folder's bundles were read into the repo moments ago — the jobs
+   * process's open did it (EA15b part 8) — so the open skips its own
+   * synchronous read-in, a stretch of git spawns that held the process. The
+   * next background write or take reads them again.
+   */
+  bundlesRead?: boolean
   /** The workspace's home zone, which names a write's month; the Mac's without it. */
   zone?: string
   /**
@@ -191,6 +198,11 @@ interface Waiting {
   done: boolean
   /** Committed by a commit that held the process (a handover, a close) while it ran in the background. */
   taken: boolean
+  /**
+   * The commit as its own plan (an open's catch-up, EA15b part 8), computed
+   * from HEAD when it runs; `asked` is unused beside it.
+   */
+  plan?: (textDir: string) => Generator<PlanStep, Committed | null, string>
 }
 
 /** A month's bundle as this session last read it in or wrote it. */
@@ -290,7 +302,7 @@ export class WorkspaceHistory {
       return null
     }
     const history = new WorkspaceHistory(git, opts)
-    if (opts.bundles !== undefined) history.fromBundle = history.driveSync(history.readBundles(opts.bundles))
+    if (opts.bundles !== undefined && opts.bundlesRead !== true) history.fromBundle = history.driveSync(history.readBundles(opts.bundles))
     return history
   }
 
@@ -368,29 +380,63 @@ export class WorkspaceHistory {
 
   /**
    * At an open: what Aleph last wrote, when HEAD lacks it (a crash before
-   * its commit), committed now, holding the process. `blobs` names each
-   * file the index recorded; `read` gives the texts of the files HEAD holds
-   * otherwise.
+   * its commit), committed behind the chain, as the background commits are
+   * (EA15b part 8): a git spawn holds the process longer than a frame, and
+   * the open's path stays clear. A close before it ran commits it while the
+   * process waits (`drainSync`). `blobs` names each file the index
+   * recorded; `read` gives the texts of the files HEAD holds otherwise,
+   * read when the commit runs.
    */
   catchUp(blobs: ReadonlyMap<string, string>, read: (paths: readonly string[]) => FolderTexts): void {
     if (this.closed || blobs.size === 0 || !this.commits()) return
-    // What was asked before goes first: the files as an open found them.
-    this.drainSync()
+    const at = this.now()
+    const item: Waiting = {
+      asked: { changes: new Map() },
+      writer: 'aleph',
+      at,
+      done: false,
+      taken: false,
+      plan: textDir => this.catchUpPlan(blobs, read, at, textDir),
+    }
+    this.waiting.push(item)
+    this.chain = this.chain
+      .then(() => auditScope('history-commit', async () => {
+        if (this.closed || item.done) return
+        try {
+          const made = await this.drive(item.plan!(join(this.opts.dir, TEXT.background)))
+          if (made !== null) await this.upkeep()
+        } finally {
+          item.done = true
+          this.waiting = this.waiting.filter(w => w !== item)
+        }
+      }))
+      .catch(err => {
+        if (!this.closed && !item.taken) console.error('[history] a version was not kept:', err)
+      })
+  }
+
+  /** The catch-up's commit, from HEAD as it stands when it runs; nothing when HEAD holds every blob. */
+  private *catchUpPlan(
+    blobs: ReadonlyMap<string, string>,
+    read: (paths: readonly string[]) => FolderTexts,
+    at: number,
+    textDir: string,
+  ): Generator<PlanStep, Committed | null, string> {
     let tree: Tree
+    let head: string
     try {
-      const head = this.git.runSync(['for-each-ref', '--format=%(objectname)', BRANCH]).trim()
-      tree = head === '' ? new Map() : parseTree(this.git.runSync(['ls-tree', '-r', '-z', head]))
+      head = (yield { args: ['for-each-ref', '--format=%(objectname)', BRANCH] }).trim()
+      tree = head === '' ? new Map() : this.head?.commit === head ? this.head.tree : parseTree(yield { args: ['ls-tree', '-r', '-z', head] })
     } catch (err) {
       console.error('[history] HEAD could not be read; the files are not checked against it:', err)
-      return
+      return null
     }
     const differ = [...blobs].filter(([path, blob]) => tree.get(path) !== blob).map(([path]) => path)
     const gone = [...tree.keys()].filter(path => !blobs.has(path))
-    if (differ.length === 0 && gone.length === 0) return
+    if (differ.length === 0 && gone.length === 0) return null
     const texts = read(differ)
     const changes = new Map<string, string | null>([...texts, ...gone.map(path => [path, null] as const)])
-    if (tree.size === 0) this.commitSync({ all: texts }, 'aleph', this.now())
-    else this.commitSync({ changes }, 'aleph', this.now())
+    return yield* this.plan(tree.size === 0 ? { all: texts } : { changes }, 'aleph', at, textDir)
   }
 
   private commitSync(asked: Asked, writer: HistoryWriter, at: number): void {
@@ -533,6 +579,14 @@ export class WorkspaceHistory {
       if (item.done) continue
       item.done = true
       item.taken = true
+      if (item.plan !== undefined) {
+        try {
+          this.driveSync(item.plan(join(this.opts.dir, TEXT.close)))
+        } catch (err) {
+          console.error('[history] a version was not kept:', err)
+        }
+        continue
+      }
       this.commitSync(item.asked, item.writer, item.at)
     }
   }

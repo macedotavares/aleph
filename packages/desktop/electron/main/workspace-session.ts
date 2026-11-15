@@ -557,6 +557,8 @@ export function createWorkspaceSession(
         dir,
         build,
         bundles: historyBundleDir(folder),
+        // The jobs process's open read them in moments ago (part 8).
+        bundlesRead: builtByJob !== null,
         zone,
         // The computer that writes the files commits the versions and writes
         // the bundles (EA13c, §10); until the role's first step, one that
@@ -572,6 +574,8 @@ export function createWorkspaceSession(
       loadVersion: LOAD_STAMP,
       zone,
       behind: startRebuild !== undefined,
+      // The jobs process built or joined the index moments ago (part 8).
+      fresh: builtByJob !== null,
       rebuild: request.rebuild === true,
       ...(history === null ? {} : { history }),
       named: { file: (path, blob) => role.named(path, blob), trash: hash => role.namedTrash(hash), copy: (name, hash) => role.namedCopy(name, hash), leave: anotherWrites },

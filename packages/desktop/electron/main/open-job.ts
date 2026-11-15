@@ -11,7 +11,7 @@
 import { mkdirSync } from 'node:fs'
 import type { OpeningProgress } from '@aleph/shared'
 import { deviceIdentity } from './document/device.js'
-import { WorkspaceDocument } from './document/document.js'
+import { WorkspaceDocument, documentSeeded } from './document/document.js'
 import { DocumentFolder } from './document/folder.js'
 import { WriterRole, type RoleHooks } from './document/role.js'
 import { WorkspaceHistory, historyBundleDir } from './history/workspace-history.js'
@@ -115,31 +115,35 @@ export function runOpenJob(job: OpenJob, progress: (p: OpeningProgress) => void)
     // the computer that writes them, and the document's log and record
     // follow, so the session's own document open finds nothing left.
     let documentDone = false
-    const document = new WorkspaceDocument(opened.db, {
-      dir: job.dir,
-      folder: job.folder,
-      zone: job.zone,
-      later: fn => fn(),
-      writes: () => !anotherWrites,
-    })
-    try {
-      const seeded = document.store.meta('seeded') === '1'
-      const base = document.folder.latestBase()
-      const intoIndex = opened.path === 'rebuilt' && (anotherWrites || opened.heldBack === true)
+    const intoIndex = opened.path === 'rebuilt' && (anotherWrites || opened.heldBack === true)
+    {
+      const seeded = documentSeeded(job.dir)
+      const base = new DocumentFolder(job.folder, identity.id).latestBase()
       if ((!seeded && base !== null) || (seeded && intoIndex)) {
-        progress({ phase: 'join' })
-        document.open({ intoIndex })
-        progress({ phase: 'write' })
-        const onDisk = new Map([...readOrgFileRecords(opened.db)].map(([path, r]) => [path, { blob: r.blob }]))
-        if (anotherWrites) holdWorkspaceFiles(opened.db, job.folder, job.dir, LOAD_STAMP, Date.now(), onDisk)
-        else writeWorkspaceFiles(opened.db, job.folder, job.dir, LOAD_STAMP, Date.now(), onDisk, false)
-        // The log takes what the join left it, and the document has seen the
-        // files the index now projects.
-        document.saved()
-        documentDone = true
+        // Constructed only when it will open: a close without an open would
+        // flush triggers that were never installed.
+        const document = new WorkspaceDocument(opened.db, {
+          dir: job.dir,
+          folder: job.folder,
+          zone: job.zone,
+          later: fn => fn(),
+          writes: () => !anotherWrites,
+        })
+        try {
+          progress({ phase: 'join' })
+          document.open({ intoIndex })
+          progress({ phase: 'write' })
+          const onDisk = new Map([...readOrgFileRecords(opened.db)].map(([path, r]) => [path, { blob: r.blob }]))
+          if (anotherWrites) holdWorkspaceFiles(opened.db, job.folder, job.dir, LOAD_STAMP, Date.now(), onDisk)
+          else writeWorkspaceFiles(opened.db, job.folder, job.dir, LOAD_STAMP, Date.now(), onDisk, false)
+          // The log takes what the join left it, and the document has seen
+          // the files the index now projects.
+          document.saved()
+          documentDone = true
+        } finally {
+          document.close()
+        }
       }
-    } finally {
-      document.close()
     }
     // What the open and the join wrote is a version of its own, after the
     // files as found.
