@@ -98,15 +98,32 @@ describe('the trash file', () => {
       expect(trash).toMatch(new RegExp(`^\\* Second  :book:\\n:PROPERTIES:\\n:ID: ${SECOND}\\n`))
       expect(trash).toContain(':rating: 4\n')
       expect(trash).toMatch(/:TRASHED: \[\d{4}-\d{2}-\d{2} \w{3} \d{2}:\d{2}\]\n/)
-      expect(trash).toContain(`:TRASHED_FROM: [[id:${HOME}][Home]] after [[id:${FIRST}][First]]\n`)
-      // Its Library entry, a tagged row's, by its place line.
-      expect(trash).toContain(`:TRASHED_FROM+: [[id:${LIBRARY}][Library]]`)
+      // Its Library entry first, a tagged row's home, then where it stood.
+      expect(trash).toContain(`:TRASHED_FROM: [[id:${LIBRARY}][Library]]`)
+      expect(trash).toContain(`:TRASHED_FROM+: [[id:${HOME}][Home]] after [[id:${FIRST}][First]]\n`)
       expect(trash).toContain(`** Under the second\n:PROPERTIES:\n:ID: ${UNDER}\n`)
       // A load of the two gives them back, the value a node of its own.
       expect(back).toBe(main)
       expect(trashBack).toContain(':rating: [[id:')
       expect(stable(again, back, trashBack)).toBe(true)
       expect(loaded.prepare('SELECT 1 FROM trash WHERE block_id = ?').get(SECOND)).toBeDefined()
+    })
+  })
+
+  // A row typed on a page and tagged there was placed on the page first and
+  // in the Library after, and a load makes the Library's place first: in
+  // the order they were made, the file's two lines swapped at its first load
+  // (your test row, 2026-11-15), and `pnpm backlog` refused the workspace.
+  it("keeps a tagged row's places through a load: the Library first, where the org file writes it", () => {
+    withIndex((ctx, again) => {
+      const typed = createBlock(ctx, 'Typed here', null, HOME, 'zz').block.id
+      addTag(ctx, typed, 'book')
+      trashBlock(ctx, typed)
+      const { trash, back, main, trashBack } = roundTrip(ctx, again)
+      expect(trash).toContain(`:TRASHED_FROM: [[id:${LIBRARY}][Library]]`)
+      expect(trash).toContain(`:TRASHED_FROM+: [[id:${HOME}][Home]] after [[id:${THIRD}][Third]]\n`)
+      expect(back).toBe(main)
+      expect(trashBack).toBe(trash)
     })
   })
 

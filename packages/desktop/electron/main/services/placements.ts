@@ -1643,14 +1643,15 @@ export function stripOrgLinks(content: string): string {
 /**
  * The order that makes a placement canonical: the Library first, then the
  * oldest, then the first inserted. One fragment, so `canonicalParents`
- * can't drift from `pickCanonicalPlacement`.
+ * can't drift from `pickCanonicalPlacement`, nor the trash file's places
+ * from either (`trash-render.ts`).
  */
 // A pin is a bookmark, never a home (as for Library filing): a node shown in
 // Favorites takes its path from where it lives. A loaded workspace stamps
 // every placement with one time, so without this the file's order decided,
 // and a pinned day read "25" in the sidebar, its path running through
 // Favorites in place of its month.
-const CANONICAL_ORDER = `(parent_id = '${LIBRARY_BLOCK_ID}') DESC, (parent_id = '${FAVORITES_BLOCK_ID}') ASC, created_at ASC, rowid ASC`
+export const CANONICAL_ORDER = `(parent_id = '${LIBRARY_BLOCK_ID}') DESC, (parent_id = '${FAVORITES_BLOCK_ID}') ASC, created_at ASC, rowid ASC`
 
 /**
  * The order a path shown beside a node walks (docs/plans/library-out-of-paths.md,

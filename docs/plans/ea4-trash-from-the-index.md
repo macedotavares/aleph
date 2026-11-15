@@ -53,7 +53,12 @@ options). Two keys of the trash's own close its drawer:
 - `:TRASHED_FROM:` is each place it held, its home first: the parent, and
   the row before it there, or none when it was first. A place held by
   reference ends with `reference`. The labels are the blocks' text, kept
-  current as the org file's links are.
+  current as the org file's links are. Since 2026-11-15 the places follow
+  the canonical order (`CANONICAL_ORDER` in `services/placements.ts`), so a
+  tagged row's Library place comes first, where the org file writes its
+  heading, and the example above would list the Library first. In the order
+  they were made, a row typed on a page and tagged there listed the page
+  first, and a load, which makes the Library's place first, swapped the two.
 - Inside an entry, a row that lives elsewhere too (a clone, a tagged row the
   Library files) is a placement line, as in the org file; a block trashed on
   its own inside an entry keeps its own `:TRASHED:`.

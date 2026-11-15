@@ -26,6 +26,7 @@ import {
   type TrashPlace,
 } from '@aleph/org'
 import { SerializeModel } from './serialize-data.js'
+import { CANONICAL_ORDER } from '../services/placements.js'
 import { readIndexZone } from '../org-file-state.js'
 
 /** A trashed block the Trash shows, and when it went. */
@@ -186,7 +187,14 @@ export function renderTrash(db: Database, mainWritten: Carried): RenderedTrash {
     return node
   }
 
-  const placesOf = db.prepare('SELECT parent_id, is_reference FROM placements WHERE block_id = ? AND parent_id IS NOT NULL ORDER BY rowid ASC')
+  // An entry's places in the canonical order, its home first: the Library
+  // for a tagged row, where the org file writes its heading. In the order
+  // they were made, a row typed on a day and tagged there wrote the day
+  // first, and a load, which makes the Library's place first, wrote the
+  // Library first: the file changed at its first load (2026-11-15).
+  const placesOf = db.prepare(
+    `SELECT parent_id, is_reference FROM placements WHERE block_id = ? AND parent_id IS NOT NULL ORDER BY ${CANONICAL_ORDER}`,
+  )
   const roots: Array<{ node: TrashNode; at: number }> = []
   const asRoot = (s: ShownTrash) => {
     const home =
