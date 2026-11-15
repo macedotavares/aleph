@@ -212,6 +212,7 @@ export const CHANNELS: Record<string, ChannelUse> = {
   set_date_property_value: about(x => ({ value: x['valueId'] })),
   can_tick: READ,
   remove_property_value: about(x => ({ value: x['valueId'] })),
+  restore_removed_value: RECEIPT,
   hide_block_field: on('blockId', x => ({ property: x['propertyId'] })),
   show_block_field: on('blockId', x => ({ property: x['propertyId'] })),
   unhide_block_field: RECEIPT,

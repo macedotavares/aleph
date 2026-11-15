@@ -279,7 +279,7 @@ describe('historyStore', () => {
       await historyStore.undo()
       expect(recorder.calls.at(-1)).toEqual({ method: 'undissolveLibraryNode', args: [EMPTY_RECEIPT] })
       await historyStore.redo()
-      expect(recorder.calls.at(-1)).toEqual({ method: 'dissolveLibraryNode', args: ['n1'] })
+      expect(recorder.calls.at(-1)).toEqual({ method: 'dissolveLibraryNode', args: ['n1', false] })
       await historyStore.undo()
       expect(recorder.calls.at(-1)).toEqual({
         method: 'undissolveLibraryNode',
