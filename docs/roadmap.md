@@ -1627,6 +1627,12 @@ The roadmap was organised in Parts until 2026-09-29. Plans, commits and
 - Mark stages here `(✅ shipped <date>)` as they land, in the same commit
   as the implementation. Move a shipped stage's write-up to
   `archive/roadmap-shipped.md` and leave its one-line row here.
+- **Before a phase ships, the Windows and Linux builds run** (the Ports
+  workflow, `.github/workflows/ports.yml`, by hand, never on push; your
+  answers of 2026-11-14), so a Mac-only call fails there first. What is the
+  Mac's alone lives in `electron/main/platform.ts` and `src/lib/platform.ts`,
+  keys are read by role (`isModKey`: Cmd on the Mac, Ctrl elsewhere), and
+  what a phone reads and writes is `docs/formats/snapshot-and-captures.md`.
 - **Aleph's version moves with the stages** (the user's answers of
   2026-11-14): `0.phase.stage` until the first public release, which is
   `1.0`, held in the repo's root `package.json` alone, which the desktop

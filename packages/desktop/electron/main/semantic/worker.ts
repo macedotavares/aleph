@@ -5,7 +5,7 @@
 // docs/plans/ea9-semantic-index-by-change.md), a whole pass only when it
 // has nothing to go on, and answers searches over what it holds.
 
-import { execFile } from 'node:child_process'
+import { backgroundBand, IS_MAC } from '../platform.js'
 import Database from 'better-sqlite3'
 import { APP_MODEL, createOnnxEmbedder, type Embedder } from '@aleph/embeddings'
 import { RELATED_CONFIG, type SemanticHit, type SemanticStatus } from '@aleph/shared'
@@ -82,13 +82,13 @@ const band = (() => {
   let queue = Promise.resolve()
   const apply = () => {
     const inside = !lifted && searches === 0
-    if (inside === applied || process.platform !== 'darwin') return
+    if (inside === applied || !IS_MAC) return
     applied = inside
     queue = queue.then(
       () =>
         new Promise<void>((resolve) => {
-          execFile('/usr/sbin/taskpolicy', [inside ? '-b' : '-B', '-p', String(process.pid)], (err) => {
-            if (err !== null) console.error('[semantic] the background band could not be set:', err.message)
+          backgroundBand(process.pid, inside, (error) => {
+            if (error !== null) console.error('[semantic] the background band could not be set:', error)
             resolve()
           })
         }),

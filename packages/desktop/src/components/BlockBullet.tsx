@@ -1,3 +1,4 @@
+import { isModKey } from '../lib/keys.js'
 import { useCallback, useRef } from 'react'
 import type { CSSProperties } from 'react'
 import { isLineGlyph, type BulletGlyph } from '../lib/bullet-glyph.js'
@@ -130,7 +131,7 @@ export function BlockBullet({
         // click that opens the row elsewhere, where this view stays: the
         // toggle waits out the whole window, so the row never folds and
         // opens again under the new tab or pane.
-        const wait = onOpenElsewhere && (e.metaKey || e.shiftKey) && !e.altKey ? DOUBLE_CLICK : CLICK_WAIT
+        const wait = onOpenElsewhere && (isModKey(e) || e.shiftKey) && !e.altKey ? DOUBLE_CLICK : CLICK_WAIT
         toggleTimerRef.current = setTimeout(() => {
           toggleTimerRef.current = null
           toggledRef.current = hasHiddenContent

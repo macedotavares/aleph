@@ -1,8 +1,6 @@
 import type { RecentWorkspace } from '@aleph/shared'
-import { IS_MAC } from '../lib/keys.js'
+import { REVEAL_IN_FILES as REVEAL } from '../lib/platform.js'
 import { Icon } from './Icon.js'
-
-const REVEAL = IS_MAC ? 'Show in Finder' : 'Show in folder'
 
 interface RecentWorkspaceRowProps {
   workspace: RecentWorkspace

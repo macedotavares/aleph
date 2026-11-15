@@ -17,9 +17,10 @@
 // capture-phase keydown handler owns Cmd+Z, Cmd+Shift+Z and Cmd+Y, and it can
 // only do that if nothing above it claims them.
 
+import { IS_MAC } from './platform.js'
 import { app, Menu, shell, type MenuItemConstructorOptions } from 'electron'
 
-const isMac = process.platform === 'darwin'
+const isMac = IS_MAC
 
 export interface MenuActions {
   /** Build the open workspace's index again from its org file. */

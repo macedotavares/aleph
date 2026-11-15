@@ -6,7 +6,9 @@ import type { Emphasis } from '@aleph/shared'
 // Ctrl+F moves the caret forward a character, Ctrl+Y pastes back what Ctrl+K
 // cut. On the Mac those now reach the text.
 
-export const IS_MAC = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform)
+import { IS_MAC } from './platform.js'
+
+export { IS_MAC }
 
 /**
  * The press types a character: one character, with no Cmd or Ctrl. Option

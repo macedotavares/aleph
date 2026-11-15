@@ -1,0 +1,54 @@
+# Windows and Linux builds (the groundwork for ports, your answers of
+# 2026-11-14): run by hand, before a phase ships and whenever you or Claude
+# ask, never on push. Each builds the desktop unpacked for its platform and
+# keeps it as an artifact, so a Mac-only call fails here first. Nothing here
+# signs or publishes. The Mac's own build stays `pnpm package` on the Mac.
+#
+# Run: Actions › Ports › Run workflow (or `gh workflow run ports.yml`).
+
+name: Ports
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: packages/desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile
+        working-directory: .
+      - name: Typecheck
+        run: pnpm typecheck
+      - name: The model semantic search ships with
+        run: node scripts/fetch-model.mjs
+      - name: Build
+        run: node_modules/.bin/electron-vite build
+      - name: Package, unpacked (Windows)
+        if: runner.os == 'Windows'
+        run: node_modules/.bin/electron-builder --win --dir
+      - name: Package, unpacked (Linux)
+        if: runner.os == 'Linux'
+        run: node_modules/.bin/electron-builder --linux --dir
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aleph-${{ runner.os }}
+          path: packages/desktop/release/*-unpacked
+          retention-days: 7

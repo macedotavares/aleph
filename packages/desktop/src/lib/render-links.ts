@@ -23,13 +23,13 @@ import {
   type OrgCodeMark,
 } from '@aleph/shared'
 import { isLinkifiableTld } from './tlds.js'
-import { IS_MAC } from './keys.js'
+import { AUTO_LINK_HINT } from './platform.js'
 import { fileNodeOf } from './file-nodes.js'
 import { isClipping } from './clipping-ids.js'
 import { pdfChipThumb } from './chip-thumbs.js'
 
-/** A URL link's tooltip: a plain click edits it, so say how it opens. */
-export const AUTO_LINK_HINT = IS_MAC ? '⌘-click to open' : 'Ctrl-click to open'
+/** A URL link's tooltip, which says how it opens (lib/platform.ts). */
+export { AUTO_LINK_HINT }
 
 // URL detection runs in three branches (tried in regex-alternative order
 // — leftmost wins, lastIndex advances past the consumed text):

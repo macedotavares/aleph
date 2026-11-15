@@ -1,0 +1,73 @@
+// What differs by platform in the main process, in one place (the
+// groundwork for ports, your answers of 2026-11-14): every check for the
+// Mac reads from here, so a port to Windows or Linux finds in this file
+// what it must supply, and what each platform does now. Electron builds
+// for all three; what is the Mac's alone is its window material, its app
+// that stays in the Dock, its computer name, its live appearance, its
+// traffic lights and its background band. Nothing here touches Electron's
+// window or app objects until called, so a worker can import it.
+
+import { execFile, execFileSync } from 'node:child_process'
+import { hostname } from 'node:os'
+
+export const IS_MAC = process.platform === 'darwin'
+export const IS_WINDOWS = process.platform === 'win32'
+
+/**
+ * The window's see-through material: the Mac's sidebar vibrancy behind a
+ * transparent page. None elsewhere, where a transparent background would
+ * make the window itself see-through.
+ */
+export const WINDOW_MATERIAL: { vibrancy?: 'sidebar'; backgroundColor?: string } = IS_MAC
+  ? { vibrancy: 'sidebar', backgroundColor: '#00000000' }
+  : {}
+
+/** Whether the window draws a native material behind the page, which the renderer paints around. */
+export const HAS_WINDOW_MATERIAL = IS_MAC
+
+/** Whether closing the last window quits: everywhere but the Mac, where the app stays in the Dock. */
+export const QUITS_WITH_LAST_WINDOW = !IS_MAC
+
+const hostName = () => hostname().replace(/\.local$/u, '')
+
+/** The computer's name: a Mac's as Sharing shows it, any other's its host's; null when a Mac's can't be read now. */
+export function computerName(): string | null {
+  if (!IS_MAC) return hostName()
+  try {
+    const name = execFileSync('/usr/sbin/scutil', ['--get', 'ComputerName'], { encoding: 'utf8', timeout: 2000 }).trim()
+    return name === '' ? hostName() : name
+  } catch {
+    // Not read now (a busy Mac's first open timed out on it, EA13d).
+    return null
+  }
+}
+
+/** The computer's host name, the fallback for its name. */
+export { hostName }
+
+/** The platform's own word for the computer you're on (EA13c, Platforms). */
+export function thisComputerWord(): string {
+  return IS_MAC ? 'This Mac' : IS_WINDOWS ? 'This PC' : 'This computer'
+}
+
+/**
+ * The system's appearance where the app chose its own: the Mac says it
+ * live, read through `read` (systemPreferences' AppleInterfaceStyle); null
+ * elsewhere, where the caller keeps what it last heard.
+ */
+export function liveSystemScheme(read: () => string | undefined): 'light' | 'dark' | null {
+  if (!IS_MAC) return null
+  return read() === 'Dark' ? 'dark' : 'light'
+}
+
+/**
+ * A worker's process put in, or out of, the Mac's background band
+ * (`taskpolicy`), so its work yields to the window's; nothing elsewhere.
+ */
+export function backgroundBand(pid: number, inside: boolean, done: (error: string | null) => void): void {
+  if (!IS_MAC) {
+    done(null)
+    return
+  }
+  execFile('/usr/sbin/taskpolicy', [inside ? '-b' : '-B', '-p', String(pid)], (err) => done(err === null ? null : err.message))
+}

@@ -4,6 +4,7 @@
 // open its index caught up with its org file, with the debounced writer
 // behind it (./workspace-session.ts), register IPC, and open the window.
 
+import { IS_MAC, QUITS_WITH_LAST_WINDOW, WINDOW_MATERIAL } from './platform.js'
 import { app, BrowserWindow, ipcMain, net, protocol, screen, session as electronSession, shell } from 'electron'
 import { WORKSPACE_LEFT_OUT_CHANNEL, WORKSPACE_RELOADED_CHANNEL } from './ipc/graph-changed.js'
 import { existsSync, writeFileSync } from 'node:fs'
@@ -112,10 +113,7 @@ function reopenWorkspace(open: (s: WorkspaceSession) => void): void {
 // Both are macOS-only. `vibrancy` is a no-op elsewhere, but the transparent
 // background is not: on a platform with no material behind it, it would make
 // the window itself see-through.
-const MATERIAL =
-  process.platform === 'darwin'
-    ? { vibrancy: 'sidebar' as const, backgroundColor: '#00000000' }
-    : {}
+const MATERIAL = WINDOW_MATERIAL
 
 // Development affordance: run without ever showing the window.
 //
@@ -515,7 +513,8 @@ app.on('before-quit', event => {
   event.preventDefault()
   if (quitHeld) return
   quitHeld = true
-  if (process.platform === 'darwin') app.hide()
+  // The Mac hides the app; elsewhere each window goes.
+  if (IS_MAC) app.hide()
   else for (const win of BrowserWindow.getAllWindows()) win.hide()
   void (session?.quit(SNAPSHOT_QUIT_WAIT_MS) ?? Promise.resolve())
     .catch(err => console.error('[org] the quit could not close the workspace:', err))
@@ -532,5 +531,5 @@ app.on('before-quit', event => {
 })
 
 app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') app.quit()
+  if (QUITS_WITH_LAST_WINDOW) app.quit()
 })

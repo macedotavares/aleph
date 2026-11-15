@@ -8,6 +8,7 @@
 // so the `NotFound:` / `Database error:` prefixes the Rust produced are
 // unchanged.
 
+import { HAS_WINDOW_MATERIAL, IS_MAC, liveSystemScheme } from '../platform.js'
 import { overCapture, refreshCaptureKey } from '../capture-window.js'
 import { app, BrowserWindow, dialog, ipcMain, nativeTheme, shell, systemPreferences } from 'electron'
 import { takeOpenUrl } from '../url-scheme.js'
@@ -380,8 +381,7 @@ export function registerIpc(deps: IpcDeps): void {
   const systemScheme = (): 'light' | 'dark' => {
     if (nativeTheme.themeSource === 'system') return nativeTheme.shouldUseDarkColors ? 'dark' : 'light'
     // macOS says it live, whatever the app chose.
-    if (process.platform === 'darwin') return systemPreferences.getUserDefault('AppleInterfaceStyle', 'string') === 'Dark' ? 'dark' : 'light'
-    return systemDark ? 'dark' : 'light'
+    return liveSystemScheme(() => systemPreferences.getUserDefault('AppleInterfaceStyle', 'string')) ?? (systemDark ? 'dark' : 'light')
   }
   let announced: string = nativeTheme.themeSource
   ipcMain.handle('aleph:begin_theme', (event, preference: string) => {
@@ -393,7 +393,7 @@ export function registerIpc(deps: IpcDeps): void {
         if (win.webContents !== event.sender) win.webContents.send('aleph:theme-changed', preference)
       }
     }
-    return { scheme: preference === 'system' ? systemScheme() : preference, material: process.platform === 'darwin' }
+    return { scheme: preference === 'system' ? systemScheme() : preference, material: HAS_WINDOW_MATERIAL }
   })
   ipcMain.handle('aleph:set_theme', (_e, preference: string) => {
     if (!isThemePreference(preference)) throw new Error(`Unknown theme: ${preference}`)
@@ -411,7 +411,7 @@ export function registerIpc(deps: IpcDeps): void {
         if (at !== null) win.setWindowButtonPosition(at)
       }
     }
-    if (process.platform === 'darwin') {
+    if (IS_MAC) {
       placeLights()
       setImmediate(placeLights)
       for (const ms of [8, 16, 33]) setTimeout(placeLights, ms)

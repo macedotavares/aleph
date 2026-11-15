@@ -6,32 +6,16 @@
 // document takes at each start: two writers with one peer corrupt a
 // document, and the backlog script runs beside a running Aleph.
 
-import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
-import { hostname } from 'node:os'
 import { join } from 'node:path'
+import { computerName, hostName } from '../platform.js'
 
 export interface DeviceIdentity {
   id: string
   name: string
 }
 
-/** The computer's name: a Mac's as Sharing shows it, any other's its host's; null when a Mac's can't be read now. */
-function computerName(): string | null {
-  if (process.platform === 'darwin') {
-    try {
-      const name = execFileSync('/usr/sbin/scutil', ['--get', 'ComputerName'], { encoding: 'utf8', timeout: 2000 }).trim()
-      return name === '' ? hostName() : name
-    } catch {
-      // Not read now (a busy Mac's first open timed out on it, EA13d).
-      return null
-    }
-  }
-  return hostName()
-}
-
-const hostName = () => hostname().replace(/\.local$/u, '')
 
 /**
  * This device for the workspace whose index lives in `dir`: read, or made
@@ -52,10 +36,8 @@ export function deviceIdentity(dir: string): DeviceIdentity {
   return { id, name }
 }
 
-/** The platform's own word for the computer you're on (EA13c, Platforms). */
-export function thisComputerWord(): string {
-  return process.platform === 'darwin' ? 'This Mac' : process.platform === 'win32' ? 'This PC' : 'This computer'
-}
+// The platform's own word for the computer you're on (EA13c, Platforms), from ../platform.ts.
+export { thisComputerWord } from '../platform.js'
 
 /** A peer of this process's own: 64 random bits, never 0. */
 export function newPeer(): bigint {
