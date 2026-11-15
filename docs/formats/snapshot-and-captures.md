@@ -1,0 +1,97 @@
+# The snapshot and captures
+
+What a phone app reads from a workspace folder and writes into it: the
+contract between the desktop and the phone (M2,
+`docs/plans/m2-snapshot-and-captures.md`), written down so a port to
+another phone can be built from it alone. The iPhone app is the first
+reader and writer; an Android app would be the second.
+
+The phone never reads or writes the org files. It reads one JSON file the
+desktop writes, and adds JSON files the desktop files and deletes.
+
+## Versions
+
+Each file carries `version`, an integer. A change a reader must know of
+(a field removed or renamed, a meaning changed) raises it; a field added
+that a reader may ignore doesn't. A reader refuses a version it doesn't
+know, and says so. Today both are **1**.
+
+The executable form of this document is `packages/shared/src/snapshot-format.ts`:
+`snapshotProblems(v)` and `captureProblems(v)` list what is wrong with a
+file, empty when it is right. The desktop's tests hold what it writes to
+them (`snapshot-format.test.ts`).
+
+## The snapshot: `.aleph/snapshot.json`
+
+Written whole by the desktop after its saves settle, by a rename, so a
+reader never sees half of one. The folder service brings it to the phone.
+
+| Key | Holds |
+|---|---|
+| `version` | `1` |
+| `writtenAt` | when it was written, in ms since the epoch |
+| `orgSha256` | the org files it was built from, as a hash a reader may compare to tell two snapshots apart |
+| `resultsSha256` | the files its search results were run on (`orgSha256`, unless a quit wrote the outline after the last run) |
+| `roots` | `{ home, library, calendar, tags, pinned[] }`: the outline's tops by node id, and the pins in the sidebar's order |
+| `days` | each calendar day's node id by its date, `"2026-10-20"` |
+| `tags` | each tag by its name as Org writes it: `{ id, color?, extends?[] }`; `color` one of the twelve tag colours' names |
+| `fields` | each field by its definition's id: `{ name, type, multi }`, `type` one of `text`, `number`, `date`, `boolean`, `search-result`; a key no definition names is `key:<the key>`, typed as text |
+| `nodes` | every live block the outline reaches, and every field value, by id |
+
+A node:
+
+| Key | Holds |
+|---|---|
+| `title` | its text as plain text, for search and for a row with no markup |
+| `runs?` | its text as runs, only when it holds markup (below) |
+| `kind?` | `search`, `code`, `quote`, `trail`, `options`, `fields`, `template` |
+| `note?` | its note, one line |
+| `task?` | `todo` or `done` |
+| `closedAt?` | when a done task was ticked, ms, to the minute |
+| `created`, `updated` | ms, to the minute |
+| `tags?` | by name |
+| `aliases?` | its other names |
+| `fields?` | `[{ field, values[] }]` in the drawer's order: `field` a key of `fields`; each value a node id, or its text when it has none |
+| `rows?` | `[{ id, ref?, clone? }]`, the rows under it as the desktop lists them: in its view's order, done tasks left out where it hides them; `ref` a reference placement, `clone` a clone |
+| `results?` | a search node's results, node ids in its order |
+| `orphan?` | `true` for a node in the Library alone that nothing names |
+
+A run: `{ s, em?, t }` where `s` is its text, `em` its emphasis
+(`bold`, `italic`, `underline`, `strike`, `highlight`), and `t` one of:
+`text`; `code`; `link` with `id`, a node; `web` with `href`; `file` with
+`path`, relative to the folder.
+
+Every id the snapshot names is a node it holds.
+
+## A capture: `captures/<id>.json`
+
+Written by the phone, one file a capture, named by its id, at the folder's
+top. The desktop files it at the end of its day's rows and deletes the file
+once the org file holds it. A file the desktop can't read is left where it
+is, and named in its toast.
+
+```json capture
+{
+  "version": 1,
+  "day": "2026-11-14",
+  "draft": {
+    "id": "0193a4f2-6b1c-7d3e-9f00-2a4b6c8d0e12",
+    "content": "Call Joana about the [[id:fd000000-0000-4000-a000-000000000004][fleet dashboard]]",
+    "note": "",
+    "tags": ["tarefa"],
+    "task": "todo",
+    "createdAt": 1794672000000
+  }
+}
+```
+
+| Key | Holds |
+|---|---|
+| `version` | `1` |
+| `day` | the day it lands under, `YYYY-MM-DD`, on the phone's clock |
+| `draft.id` | a UUID, which the row keeps |
+| `draft.content` | the row's text, in Org's inline syntax: a link to a node is `[[id:<id>][label]]` |
+| `draft.note` | its note, one line, or `""` |
+| `draft.tags` | tag names, without `#` |
+| `draft.task` | `null`, `todo` or `done` |
+| `draft.createdAt` | ms since the epoch |

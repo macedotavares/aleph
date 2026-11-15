@@ -61,7 +61,7 @@ export interface SnapshotNode {
   rows?: Array<{ id: string; ref?: true; clone?: true }>
   /** A search node's results, in its order. */
   results?: string[]
-  /** An orphan (O7): untagged, in the Library, with no place outside it and nothing referencing it. */
+  /** An orphan (O7): in the Library alone, tagged or not, with nothing naming it (since 2026-11-14). */
   orphan?: true
 }
 
