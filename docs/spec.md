@@ -2705,6 +2705,11 @@ Delete, Move to…, Copy and Cut, Duplicate and the task cycle act on every
 selected row, mounted or not, and a selected row shows selected as the
 view reaches it (2026-10-18, `docs/plans/select-all-windowed.md`). Rows
 under an unmounted top-level row join once VZ3 windows every depth.
+A selection's Delete goes as one call and one transaction
+(`delete_renderings`), and its undo and redo bring back or take again the
+rows it trashed in one call each (`restore_blocks`, `trash_blocks`): 1,200
+rows reach the file in about three seconds, the save's wait included
+(2026-11-15).
 Since EA10 (2026-10-27, `docs/plans/ea10-long-lists-by-window.md`) a list
 longer than 500 rows is read by window: the first 500, then the rows the
 scroll reaches, its scrollbar the whole list's from the first frame, a

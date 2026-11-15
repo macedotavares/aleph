@@ -263,12 +263,19 @@ for (const N of SIZES) {
       expect(copied).toContain(`Row ${N}`)
       expect(copied.match(/^\* Row \d+/gmu)?.length ?? 0).toBe(N - 1)
 
-      // Delete takes them all; one undo brings them all back.
+      // Delete takes them all, in one call, so the file has them gone
+      // within the save's second and a little (the item of 2026-11-06:
+      // 1,200 calls took ten seconds); one undo brings them all back, as
+      // soon.
+      const deleted = Date.now()
       await page.keyboard.press('Backspace')
-      await expect.poll(() => readOrg(ws).includes('*** Row 1\n')).toBe(false)
+      await expect.poll(() => readOrg(ws).includes('*** Row 1\n'), { timeout: 6000 }).toBe(false)
+      console.log(`[windowed] ${N} rows deleted to the file in ${Date.now() - deleted} ms`)
       expect(readOrg(ws)).not.toContain(`*** Row ${N}\n`)
+      const undone = Date.now()
       await page.keyboard.press('Meta+z')
-      await expect.poll(() => readOrg(ws).includes(`*** Row ${N}\n`)).toBe(true)
+      await expect.poll(() => readOrg(ws).includes(`*** Row ${N}\n`), { timeout: 6000 }).toBe(true)
+      console.log(`[windowed] ${N} rows back in the file in ${Date.now() - undone} ms`)
       expect(readOrg(ws)).toContain('*** Row 1\n')
     } finally {
       await ws.close()

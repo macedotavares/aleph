@@ -513,7 +513,24 @@ class HistoryStore {
     // each subsequent undo.
     this.coalescerSuspend?.()
     try {
-      for (const cmd of ordered) {
+      for (let i = 0; i < ordered.length; i++) {
+        const cmd = ordered[i]!
+        // A run of rows trashed together (a selection's Delete) goes back,
+        // or again, in one call: 1,200 calls took ten seconds.
+        if (cmd.kind === 'trashBlock' && ordered[i + 1]?.kind === 'trashBlock') {
+          let end = i
+          while (ordered[end + 1]?.kind === 'trashBlock') end++
+          const ids = ordered.slice(i, end + 1).map((c) => (c as Extract<Command, { kind: 'trashBlock' }>).blockId)
+          try {
+            if (dir === 'undo') await svc.restoreBlocks(ids)
+            else await svc.trashBlocks(ids)
+          } catch (err) {
+            // eslint-disable-next-line no-console
+            console.warn('[history] skipped a run of trashed rows on replay', ids.length, err)
+          }
+          i = end
+          continue
+        }
         try {
           await applyCommand(svc, cmd, dir)
           const text = replayedText(cmd, dir)

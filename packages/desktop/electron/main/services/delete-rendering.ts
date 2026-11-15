@@ -69,3 +69,19 @@ function unpinIfPlaceless(ctx: Ctx, blockId: string): { placementId: string; pos
   removePlacement(ctx, pin.id)
   return { placementId: pin.id, position: pin.position }
 }
+
+/**
+ * A selection's Delete (the item of 2026-11-06): each rendering as
+ * `deleteRendering` takes it, in one call and one transaction, so a page of
+ * 1,200 rows goes in one change set and one save where 1,200 calls took ten
+ * seconds. A rendering gone already (under a row trashed before it in the
+ * same selection) answers null.
+ */
+export function deleteRenderings(ctx: Ctx, placementIds: readonly string[]): Array<DeletedRendering | null> {
+  return ctx.db.transaction(() =>
+    placementIds.map((id) => {
+      if (ctx.db.prepare('SELECT 1 FROM placements WHERE id = ?').get(id) === undefined) return null
+      return ctx.db.transaction(() => deleteRendering(ctx, id))()
+    }),
+  )()
+}

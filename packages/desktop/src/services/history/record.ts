@@ -80,6 +80,23 @@ export async function recordDeleteRendering(
 }
 
 /**
+ * A selection's Delete (the item of 2026-11-06): every row in one call, each
+ * recorded as its own Delete would be, inside the caller's batch.
+ */
+export async function recordDeleteRenderings(
+  rows: ReadonlyArray<{ placementId: string; blockId: string; parentId: string | null; position: string }>,
+): Promise<void> {
+  if (rows.length === 0) return
+  const done = await svc().deleteRenderings(rows.map((r) => r.placementId))
+  for (let i = 0; i < rows.length; i++) {
+    const answer = done[i]
+    if (answer === null || answer === undefined) continue
+    const r = rows[i]!
+    await pushDeletedRendering(r.placementId, r.blockId, r.parentId, r.position, answer)
+  }
+}
+
+/**
  * An empty row the caret left, taken away, and its inverse recorded: gone
  * for good when it holds nothing, so the Trash keeps no blank row (your
  * answer of 2026-10-28); otherwise as a Delete takes it.

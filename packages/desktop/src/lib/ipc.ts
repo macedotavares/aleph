@@ -858,6 +858,20 @@ export async function applyOutlineEdit(edit: OutlineEdit): Promise<OutlineEditAn
 // The Library files itself (O7, docs/plans/o7-home-and-library.md).
 
 /** Delete one rendering: detach it, or trash the node when it was its last place. */
+/** A selection's Delete in one call: each rendering's answer, null for one gone already. */
+export async function deleteRenderings(placementIds: string[]): Promise<Array<DeletedRendering | null>> {
+  return invoke<Array<DeletedRendering | null>>('delete_renderings', { placementIds })
+}
+
+/** Several blocks to the trash, and back, in one call each: a selection's Delete redone and undone. */
+export async function trashBlocks(blockIds: string[]): Promise<void> {
+  return invoke<void>('trash_blocks', { blockIds })
+}
+
+export async function restoreBlocks(blockIds: string[]): Promise<void> {
+  return invoke<void>('restore_blocks', { blockIds })
+}
+
 export async function deleteRendering(placementId: string): Promise<DeletedRendering> {
   return invoke<DeletedRendering>('delete_rendering', { placementId })
 }

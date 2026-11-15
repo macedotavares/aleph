@@ -196,3 +196,30 @@ export function isBlockTrashed(ctx: Ctx, blockId: string): boolean {
       .get(blockId, blockId) as number | undefined) ?? 0
   return trashed !== 0
 }
+
+/**
+ * Several blocks to the trash in one call and one transaction: a selection's
+ * Delete redone. Each runs in a savepoint of its own, so one that can't go
+ * leaves the others to go, as the replay of one command at a time skipped it.
+ */
+export function trashBlocks(ctx: Ctx, blockIds: readonly string[]): void {
+  ctx.db.transaction(() => {
+    for (const id of blockIds) eachAlone(ctx, () => trashBlock(ctx, id))
+  })()
+}
+
+/** Several blocks back from the trash in one call and one transaction: a selection's Delete undone. */
+export function restoreBlocks(ctx: Ctx, blockIds: readonly string[]): void {
+  ctx.db.transaction(() => {
+    for (const id of blockIds) eachAlone(ctx, () => restoreBlock(ctx, id))
+  })()
+}
+
+/** One block's part of a batch, undone alone when it throws. */
+function eachAlone(ctx: Ctx, run: () => void): void {
+  try {
+    ctx.db.transaction(run)()
+  } catch {
+    // Gone for good, or held elsewhere since: the step skips it.
+  }
+}

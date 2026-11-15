@@ -14,11 +14,11 @@ import { loadWorkspace } from '../org-sync/load.js'
 import { serializeWorkspace } from '../org-sync/sync.js'
 import { addTag, createBlock, createLinkTarget, getBlock, removeTag, updateBlock } from './blocks.js'
 import type { Ctx } from './context.js'
-import { deleteRendering } from './delete-rendering.js'
+import { deleteRendering, deleteRenderings } from './delete-rendering.js'
 import { dissolveLibraryNode, libraryNodeUsage, undissolveLibraryNode } from './library-dissolve.js'
 import { libraryOrphans, libraryOrphansAmong, sortLibrary } from './library-filing.js'
 import { createPlacement, getChildren, movePlacement, pinBlock, removePlacement } from './placements.js'
-import { restoreBlock, trashBlock } from './trash.js'
+import { restoreBlock, restoreBlocks, trashBlock, trashBlocks } from './trash.js'
 import { withoutPropertyDrawers } from '../org-sync/test-support.js'
 
 const STAMP = '[2026-09-26 Sat 09:00]'
@@ -274,6 +274,28 @@ describe('deleteRendering', () => {
       expect(deleteRendering(ctx, second.id)).toEqual({ kind: 'detached', isReference: true, unpinned: null })
       expect(isTrashed(ctx, alpha)).toBe(false)
       expect(inLibrary(ctx, alpha)).toBe(false)
+    })
+  })
+
+  it('takes a selection in one call: each row as its own Delete would, one already gone answering null', () => {
+    withCtx(ctx => {
+      const [alpha, beta, holder] = ['Alpha', 'Beta', 'Holder'].map(n => idOf(ctx, n)) as [string, string, string]
+      const second = createPlacement(ctx, alpha, holder, 'z0', true)
+      // A placement gone since the window read it answers null.
+      const ids = [second.id, placementUnder(ctx, beta, HOME), placementUnder(ctx, holder, HOME), 'gone-since']
+      expect(deleteRenderings(ctx, ids)).toEqual([
+        { kind: 'detached', isReference: true, unpinned: null },
+        { kind: 'trashed' },
+        { kind: 'trashed' },
+        null,
+      ])
+      expect(isTrashed(ctx, alpha)).toBe(false)
+      expect([beta, holder].map(id => isTrashed(ctx, id))).toEqual([true, true])
+      // Undone and redone as one run each; a block not in the trash is skipped.
+      restoreBlocks(ctx, [holder, beta, alpha])
+      expect([beta, holder].map(id => isTrashed(ctx, id))).toEqual([false, false])
+      trashBlocks(ctx, [beta, holder])
+      expect([beta, holder].map(id => isTrashed(ctx, id))).toEqual([true, true])
     })
   })
 

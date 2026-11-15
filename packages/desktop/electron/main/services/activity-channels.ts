@@ -275,6 +275,8 @@ export const CHANNELS: Record<string, ChannelUse> = {
     },
   },
   delete_rendering: placed('placementId'),
+  // A selection's Delete, every row in one call: the rows go in the detail.
+  delete_renderings: about(x => ({ placements: x['placementIds'] })),
   remove_empty_row: placed('placementId'),
   dissolve_library_node: on('blockId'),
   undissolve_library_node: RECEIPT,
@@ -299,6 +301,8 @@ export const CHANNELS: Record<string, ChannelUse> = {
   // --- trash ----------------------------------------------------------------
   trash_block: on('blockId'),
   restore_block: on('blockId'),
+  trash_blocks: about(x => ({ blocks: x['blockIds'] })),
+  restore_blocks: about(x => ({ blocks: x['blockIds'] })),
   restore_removed_row: { target: x => ({ block: str(field(field(x['row'], 'block'), 'id')) }) },
   delete_for_good: about(x => ({ ids: x['ids'] })),
   empty_trash: about(() => ({})),

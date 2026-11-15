@@ -264,6 +264,10 @@ export interface LocalDataService {
   removePlacement(placementId: string): Promise<void>
   /** Delete one rendering: detach it, or trash the node when it was the last place. */
   deleteRendering(placementId: string): Promise<DeletedRendering>
+  /** A selection's Delete in one call. */
+  deleteRenderings(placementIds: string[]): Promise<Array<DeletedRendering | null>>
+  trashBlocks(blockIds: string[]): Promise<void>
+  restoreBlocks(blockIds: string[]): Promise<void>
   /** An empty row the caret left: gone for good when it holds nothing, otherwise as a Delete takes it. */
   removeEmptyRow(placementId: string): Promise<RemovedEmptyRow>
   /** A row taken away for good, made again as it was: an undo's. */
@@ -573,6 +577,9 @@ class ElectronLocalDataService implements LocalDataService {
   trashBlock(blockId: string) { return ipc.trashBlock(blockId) }
   removePlacement(placementId: string) { return ipc.removePlacement(placementId) }
   deleteRendering(placementId: string) { return ipc.deleteRendering(placementId) }
+  deleteRenderings(placementIds: string[]) { return ipc.deleteRenderings(placementIds) }
+  trashBlocks(blockIds: string[]) { return ipc.trashBlocks(blockIds) }
+  restoreBlocks(blockIds: string[]) { return ipc.restoreBlocks(blockIds) }
   removeEmptyRow(placementId: string) { return ipc.removeEmptyRow(placementId) }
   restoreRemovedRow(row: RemovedRow) { return ipc.restoreRemovedRow(row) }
   dissolveLibraryNode(blockId: string, everywhere?: boolean) { return ipc.dissolveLibraryNode(blockId, everywhere) }

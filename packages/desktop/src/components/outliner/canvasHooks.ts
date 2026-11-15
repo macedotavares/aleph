@@ -29,7 +29,7 @@ import { editAtKey } from '../../services/outline-edit.js'
 import {
   historyStore,
   recordRemovePropertyValue,
-  recordDeleteRendering,
+  recordDeleteRenderings,
   recordDissolveLibraryNode,
   recordSetTaskState,
   recordReorderPropertyValues,
@@ -507,6 +507,7 @@ export function useSelectionActions(
             // Each parent's rows read once: Select All on a long page makes
             // a selection of hundreds under one parent.
             const positions = new Map<string, Map<string, string>>()
+            const deleting: Array<{ placementId: string; blockId: string; parentId: string | null; position: string }> = []
             for (const row of renderings) {
               const placementId = row.placementId!
               const parentId = row.parentBlockId
@@ -519,8 +520,10 @@ export function useSelectionActions(
                 }
                 position = under.get(placementId) ?? ''
               }
-              await recordDeleteRendering(placementId, row.blockId!, parentId, position)
+              deleting.push({ placementId, blockId: row.blockId!, parentId, position })
             }
+            // Every row in one call, one transaction and one save.
+            await recordDeleteRenderings(deleting)
             for (const row of libraryRows) await recordDissolveLibraryNode(row.blockId!, everywhere)
           }, null)
           bump()
