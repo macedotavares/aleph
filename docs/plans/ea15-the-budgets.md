@@ -137,6 +137,12 @@ EA12 to EA14 went in parts):
 
 Three of them hold a design choice, Decide first's questions 3 to 5.
 
+**Part 8 moved ahead of parts 1d to 7 (2026-11-15, your word), for two
+reasons.** Every other fix is meant to be confirmed at a million blocks,
+and a million can't open until part 8 lands (E28). And the plan already
+expected part 8's process to take the idle check, so part 1d is built
+once, there. The order is now: part 8, then 1d inside it, then 2 to 7.
+
 ### Part 1, E30: a save by heading (planned 2026-11-14)
 
 **What a save costs today**, timed on the grown 100k workspace by a script
@@ -309,6 +315,180 @@ Calls made while building, for you to overturn:
 Found on the way: the promises' `writeFile` writes 512 KiB a request and
 waits a turn of the event loop for each, E1's pipe again. History's E1 test
 took 2.1 s with the loop held. `writeWhole` writes a file in one request.
+
+### Part 8, E28 and E29 with E21: the workspace's large jobs in a process of their own (planned 2026-11-15)
+
+**What stands in the way today.** Three jobs run on the main process from
+start to end, and two of them hold the whole workspace in memory at once:
+
+- The first open of a workspace with no index reads every file, joins them
+  into one text and loads it (21 s at 100k, 133 s at 500k; at a million the
+  main process ran out of memory 5¾ minutes in, and Aleph quit — E28, E29).
+- A second computer's join reads the document's base and every device's
+  logs, imports them, and writes into the index what they changed (36 s at
+  100k, 257 s at 500k — E29).
+- A take of another device's large change imports its logs and writes the
+  index in one pass (9.0 s at 100k for 4,675 rows, 139 s at 500k — E21).
+
+The main process and its worker threads share one V8 heap of about 4 GB
+(Electron keeps every thread's heap in one cage of compressed pointers; no
+flag raises it). A utility process gets a cage of its own, and the
+semantic index runs in one already (`services/semantic-search.ts`).
+
+**The design.** One utility process runs the workspace's large jobs, one
+at a time: the first open's build, a join, a large take, the rebuild
+behind the window (moved from its worker thread, `rebuild-worker.ts`,
+which goes), and the idle check's render (part 1d, built here). The main
+process hands each job a description — the folder, the index folder, the
+zone, the load version, what the role allows — and the job reads what it
+needs from the disk itself: the org files, `written/`'s copies, the old
+index (read-only, for what a load can't rebuild), the device files, the
+document's base and logs. Nothing large crosses the process boundary. The
+host (`workspace-jobs.ts`, entry `jobs-worker.ts`) is injected into the
+session as the rebuild's `startRebuild` is today; without it, as in the
+unit tests, every job runs in the session's process on today's path, so
+the existing suites hold. The process reports progress (`phase`, `done`,
+`total`) and its peak heap, stays alive for more jobs, and is let go after
+a big one and at close, so a load's memory never lingers.
+
+**The first open (8a).** `openWorkspaceIndex` keeps the kept, recovered
+and reloaded paths on the main process: they read stats and a few changed
+files, and they answer in under a second at 100k. When only a rebuild will
+do — no index, another load version with no serving copy, a zone change,
+`needsRebuild`, the Rebuild Index command — the open returns a new status,
+`opening`, and the job builds: local state off the old index, every file
+read and loaded into `index.db.new`, History's bundles read in and the
+files as found recorded (the job owns `history.git` until the handover),
+the write back to the folder or the hold (`org_files_ahead`), the copies
+and the places, then the rename to `index.db`. The session's continuation
+then runs what follows `openWorkspaceIndex` in `open()` today: open the
+connection, install the writer, the change sets and the document, start
+the threads and the watchers, flip the status to `ready` and tell every
+window. The window opens at once and shows the opening state with the
+job's progress; IPC answers throughout. A quit or a switch while it runs
+stops the job; `index.db.new` left behind is removed by the next open, as
+the rebuild behind the window leaves it today.
+
+**The join (8b).** On a computer whose document isn't seeded and whose
+folder holds a base, the join runs in the same job, after the build when
+both are due: the index lands first (`index.db.new` renamed in), then the
+join imports the base and every log into `document.db` and writes into the
+final index what they changed, `seeded` set last. Each stop leaves a state
+the next open repairs: a job stopped before the rename starts over; one
+stopped after it finds a kept index and an unseeded document, and joins
+alone; one stopped mid-join finds `seeded` unset, clears the store and
+joins again, as `document.open` does today. `intoIndex` after a rebuilt
+open takes the same route. The seed of a first computer stays on the main
+process: it already runs in ticks of 8 buckets.
+
+**The large take (8c).** A take whose new log bytes pass a threshold runs
+in the job; a small one runs on the main process in one pass, as today,
+with its precise change sets. The large job writes the live index and the
+live document over connections of its own (both are WAL), in small
+transactions with pauses, so the session's own writes interleave within a
+few milliseconds. While it runs, the session parks what would collide: the
+debounced save waits (the index keeps every edit and its dirty mark, so a
+crash loses nothing), the translator's ticks and the document's log wait
+(the triggers keep naming; the queue holds names, which read the index
+when they run), and the snapshot waits behind the save as it does today.
+The window stays fully usable; a page opened mid-take can show rows the
+take hasn't reached yet, and the end lands everything. At the end the job
+reports what it changed (the applier's names, the lost texts, the upkeep
+it owes), and the session, on its own connection: drops the bucket cache,
+drains the queue, touches the files the changed blocks live in
+(`writer.touch`), clears the kept searches, lists and counts, sends
+`sendEverything`, and saves. Before applying, the job records in
+`document.db` the frontiers each bucket had before the import (`based`, as
+the join keeps them) under a "take to finish" mark, and clears it after:
+a stop mid-take re-derives the names from those frontiers at the next
+open or take and applies again, which also closes the window today's
+one-pass take leaves between `keepTaken` and the apply. Heard offsets
+advance last, as today.
+
+**The idle check (8d, part 1d).** The check's render moves into the job:
+it reads the index over a read-only connection, renders alone the files
+the saves wrote since it last ran and the trash file, compares them with
+what each was given, and reports the paths that differ with their full
+renders. The main process commits what differs (`commitNow`), which stays
+rare: a difference is a writer bug being healed. A write that lands while
+the job reads makes it start again, as the thread design said.
+
+**What the window shows, by job.**
+
+| Job | While it runs | At the end |
+|---|---|---|
+| First open, Rebuild Index, a zone change | The opening state: the workspace's name, the job's phase and progress. A plain placeholder this part; EA15d designs it. | The windows load the workspace, as after a switch |
+| A rebuild behind the window (stale load version) | Nothing, as today: the kept index serves | The swap, as today (`swapBehind`), on the process now |
+| A join | The opening state, with the join as a second phase | The same |
+| A large take | Nothing new: the window works on, saves wait | The change lands whole, as another device's |
+| The idle check | Nothing, as today | Nothing, unless a divergence is healed |
+
+**What this part leaves for EA15d.** The opening state's design: its
+states (a first open building, a rebuild after an update, a join's two
+phases, a failure), their motion, and how progress reads. Part 8 ships
+the plumbing — the `opening` status, the job's `phase`/`done`/`total`
+flowing to the window — behind a plain screen. A designed state for a
+large take, if one is wanted, is named there too.
+
+**What holds it.**
+
+- `workspace-jobs.test.ts`: jobs run one at a time, a stop kills, a crash
+  reports and the host survives it.
+- The open: with a host, a first open answers IPC while the job runs
+  (status `opening`, then `ready`), and the main side of the open reads no
+  file text — held structurally, and by a peak-heap test at 100k on a
+  grown synthetic folder, under the perf gate (`pnpm test:perf`), the
+  main process's heap sampled through the open and held to a bound.
+- The join: `devices.test.ts` gains a join through the job, held equal to
+  a join in one pass, and a stop at each seam (before the rename, after
+  it, mid-join), each repaired at the next open.
+- The take: a walk where a large take runs through the job while the
+  session writes, both devices equal after; a stop mid-take repaired from
+  the recorded frontiers; and a counting test that the main process runs
+  no statement over the large tables while the job applies.
+- The idle check: the job's render held equal to `renderFiles` on the
+  main process, and a planted divergence healed through `commitNow`.
+- E29: the probe at 100k holds the main process's longest stretch under a
+  frame (16 ms) through a first open and a join. E28: the probe opens the
+  grown 500k and runs the whole catalogue; the million run follows when
+  the Mac is free.
+
+**Parts**, each a commit: 8a the host, the rebuild behind the window
+moved onto it, and the first open through it, with the `opening` status
+and the plain screen; 8b the join and `intoIndex`; 8c the large take;
+8d the idle check (part 1d). Work: L.
+
+**Your answers, 2026-11-15**, each as recommended: a large take lands in
+place, in small steps — one copy of the data, typing instant throughout, a
+page opened mid-landing can show a mix, and saves wait for the end. And
+Rebuild Index waits with progress: the window shows the opening state
+until the fresh index lands, since the command exists to replace an index
+just found wrong; serving the old one while a fresh builds behind stays an
+easy upgrade if the wait reads badly.
+
+**Claude's calls, written here for you to overturn:**
+
+- **Every rebuild-path open goes through the process** when the host is
+  there, whatever the size: one path, and a fork costs a few hundred
+  milliseconds against a build of seconds.
+- **Saves wait during a large take.** A save mid-take would render
+  half-taken files into the folder and History. The folder lags the index
+  by the take's length; the index keeps every edit, and a crash recovers
+  them at the next open, as any unsaved minute.
+- **The open's synchronous git calls move behind the chain** where
+  ordering allows (`catchUp` compares HEAD by one `ls-tree`): a child
+  spawn can cost more than a frame, and E29's bar is 16 ms.
+- **The threshold for a large take** starts at 512 KiB of new log bytes,
+  measured and adjusted when the probe runs: the 100k case (4,675 rows,
+  9 s) must cross it, and showoff's takes today (hundreds of rows, under
+  half a second) must stay under.
+- **The job process is recycled after a big job** (an open, a join, a
+  large take) and kept for small ones (the idle check), with an idle
+  stop: a heap that held a million blocks' load is given back at once.
+- If the 500k catalogue still runs out of memory on the snapshot's thread
+  after these land (E28 named it as the likely worker in the abort), the
+  snapshot's build joins the job process as one more kind, until M6
+  retires it.
 
 ## EA15c, the budgets
 
