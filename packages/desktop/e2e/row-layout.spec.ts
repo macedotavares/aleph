@@ -15,7 +15,7 @@
 
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from 'playwright'
-import { textInk } from './ink.js'
+import { inkIn, textInk } from './ink.js'
 import { gotoSection, launchWith } from './workspace.js'
 
 const STAMP = '[2026-09-25 Thu 09:00]'
@@ -272,6 +272,48 @@ test.describe('a row’s tags follow its text', () => {
       await page.keyboard.press('Backspace')
       await expect(editorOf(empty)).toHaveText('')
       expect(Math.abs((await gap(empty)) - afterText)).toBeLessThanOrEqual(0.75)
+    } finally {
+      await ws.close()
+    }
+  })
+
+  // The text runs inline with its chips, so its editor's box is only its
+  // glyphs: read as its line's top, it stood the caret half the leading low,
+  // 1.25px below the chip (your note of 2026-11-15, a screenshot of an
+  // empty task row).
+  test('the caret centres on its chip and its bullet in a tagged row, with text, empty, and a task', async () => {
+    const ws = await launchWith(ORG)
+    const { page } = ws
+    try {
+      await gotoSection(page, 'Home')
+      const centre = (i: { top: number; bottom: number }) => (i.top + i.bottom) / 2
+      const check = async (row: Locator, label: string) => {
+        await expect(page.locator('.drawn-caret:not([data-off])')).toBeVisible()
+        await page.waitForTimeout(100)
+        const c = (await page.locator('.drawn-caret').boundingBox())!
+        const caret = (await inkIn(page, { x: c.x - 2, y: c.y - 3, width: c.width + 4, height: c.height + 6 }))!
+        // The chip's fill differs from the page by little: a low threshold.
+        const b = (await chips(row).first().boundingBox())!
+        const chip = (await inkIn(page, { x: b.x - 2, y: b.y - 2, width: b.width + 4, height: b.height + 4 }, 12))!
+        const g = (await row.locator('.outline-item-bullet > *').first().boundingBox())!
+        const bullet = (await inkIn(page, { x: g.x - 1, y: g.y - 1, width: g.width + 2, height: g.height + 2 }, 30))!
+        expect(Math.abs(centre(caret) - centre(chip)), `${label}: caret ${centre(caret)}, chip ${centre(chip)}`).toBeLessThanOrEqual(0.75)
+        expect(Math.abs(centre(caret) - centre(bullet)), `${label}: caret ${centre(caret)}, bullet ${centre(bullet)}`).toBeLessThanOrEqual(0.75)
+      }
+      const typed = rowOf(page, 'Weekly leads')
+      await editorOf(typed).click()
+      await page.keyboard.press('Meta+ArrowRight')
+      await check(typed, 'with text')
+
+      const task = rowOf(page, 'A short task')
+      await editorOf(task).click()
+      await check(task, 'a task')
+
+      const empty = page.locator('.outline-item-row', { has: page.locator('.block-tag', { hasText: 'idea' }) }).first()
+      const cell = (await empty.locator('.block-title-cell').boundingBox())!
+      await page.mouse.click(cell.x + cell.width - 6, cell.y + cell.height / 2)
+      await expect(editorOf(empty)).toBeFocused()
+      await check(empty, 'empty')
     } finally {
       await ws.close()
     }

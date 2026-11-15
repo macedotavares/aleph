@@ -36,6 +36,7 @@ ${drawer('00000000-0000-0000-0000-0000000000c2', ':KIND: code\n')}#+begin_src py
 def greet(name):
     return name
 #+end_src
+*** Weekly leads 2026  :meeting:
 `
 
 async function paintNativeRed(page: Page) {
@@ -505,6 +506,14 @@ test.describe('the drawn caret', () => {
         getSelection()!.collapse(el, [...el.childNodes].indexOf(el.querySelector('.inline-link')!) + 1)
       })
       await expectBandTall(page, 'after an inline pill')
+
+      // A tagged row, whose text runs inline with its chips.
+      await editor(page, /^Weekly leads/).click()
+      await page.evaluate(() => {
+        const el = [...document.querySelectorAll<HTMLElement>('.block-editor-input')].find((e) => e.textContent!.startsWith('Weekly leads'))!
+        getSelection()!.collapse(el.firstChild!, 3)
+      })
+      await expectBandTall(page, 'a tagged row')
 
       // Inside inline code, set in another face on the row's lines.
       await editor(page, /^run /).click()

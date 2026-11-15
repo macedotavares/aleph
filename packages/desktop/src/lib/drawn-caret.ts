@@ -112,8 +112,28 @@ function linesAt(node: Node, root: HTMLElement): Lines {
   const block = el instanceof HTMLElement ? el : root
   const cs = getComputedStyle(block)
   const scale = scaleOf(root)
-  const top = block.getBoundingClientRect().top + (block.clientTop + parseFloat(cs.paddingTop) - block.scrollTop) * scale
-  return { top, height: parseFloat(cs.lineHeight) * scale }
+  return { top: firstLineTop(block, cs, scale), height: parseFloat(cs.lineHeight) * scale }
+}
+
+/**
+ * Where `el`'s first line starts, in client pixels. A block's lines stack
+ * from its content box. An inline element (a tagged row's editor or pill,
+ * which run inline with the row's chips) has a box only as tall as its
+ * glyphs, centred on its line, so the line starts half the leading above
+ * it. Read from the box's top, the caret in a tagged row stood half the
+ * leading low, 1.25px below its chip at the body's size (your note of
+ * 2026-11-15).
+ */
+function firstLineTop(el: HTMLElement, cs: CSSStyleDeclaration, scale: number): number {
+  if (cs.display !== 'inline') {
+    return el.getBoundingClientRect().top + (el.clientTop + parseFloat(cs.paddingTop) - el.scrollTop) * scale
+  }
+  const first = el.getClientRects()[0] ?? el.getBoundingClientRect()
+  const above = parseFloat(cs.borderTopWidth) + parseFloat(cs.paddingTop)
+  const below = parseFloat(cs.borderBottomWidth) + parseFloat(cs.paddingBottom)
+  const glyphs = first.height - (above + below) * scale
+  const line = parseFloat(cs.lineHeight) * scale
+  return first.top + above * scale - (line > glyphs ? (line - glyphs) / 2 : 0)
 }
 
 /**
@@ -203,7 +223,11 @@ interface ContentBox {
   scale: number
 }
 
-/** The element's content box in client coordinates, and its scale. */
+/**
+ * The element's content box in client coordinates, and its scale. An
+ * inline element's (an empty tagged row's editor) starts at its line's top,
+ * where the mirror's block starts its line.
+ */
 function contentBox(el: HTMLElement, cs: CSSStyleDeclaration): ContentBox {
   const r = el.getBoundingClientRect()
   const scale = scaleOf(el)
@@ -211,7 +235,7 @@ function contentBox(el: HTMLElement, cs: CSSStyleDeclaration): ContentBox {
   const padT = parseFloat(cs.paddingTop)
   return {
     left: r.left + (el.clientLeft + padL) * scale,
-    top: r.top + (el.clientTop + padT) * scale,
+    top: cs.display === 'inline' ? firstLineTop(el, cs, scale) : r.top + (el.clientTop + padT) * scale,
     width: el.clientWidth - padL - parseFloat(cs.paddingRight),
     height: el.clientHeight - padT - parseFloat(cs.paddingBottom),
     scale,
