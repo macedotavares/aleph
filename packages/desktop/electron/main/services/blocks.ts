@@ -66,6 +66,7 @@ import { copyTrailQuestion } from './trail-question.js'
 import { readNames } from './names.js'
 import { getBlockView } from './views.js'
 import { applyFieldDefaults } from './field-defaults.js'
+import { fillFromParent } from './field-from-parent.js'
 import { nodeNames } from './node-names.js'
 import { insideQuery, matchQuery, nearQuery, startsQuery } from './search-match.js'
 import { denser, walkNewest } from './newest-walk.js'
@@ -426,8 +427,10 @@ export function addTag(ctx: Ctx, blockId: string, tag: string): AddedTag {
   // The templates come along the tag's lineage (T7), farthest ancestor
   // first, each copy marked with the tag whose Template it came from.
   const seeded = seedLineageTemplates(ctx, blockId, tag, now)
-  // Its fields' defaults, where the block has no value (FD4).
-  const defaulted = applyFieldDefaults(ctx, blockId, tag)
+  // Its fields filled from the row it stands under, where switched on
+  // (docs/plans/field-from-parent.md), then the defaults where the block
+  // still has no value (FD4); undo takes both away.
+  const defaulted = [...fillFromParent(ctx, blockId, tag), ...applyFieldDefaults(ctx, blockId, tag)]
   // A tag files the block in the Library (./library-filing.ts).
   reconcileLibraryFiling(ctx, blockId)
   ctx.requestOrgSync()
@@ -3130,6 +3133,7 @@ export function createPropertyDefinition(
     setBy: null,
     inverseName: null,
     partOf: false,
+    fromParent: false,
     onTags: [],
     tagSettings: [],
     sourceTag: null,
@@ -3171,6 +3175,7 @@ export function updatePropertyDefinition(
   const defaultValue = patch.defaultValue !== undefined ? patch.defaultValue : before.defaultValue
   const inverseName = patch.inverseName !== undefined ? (patch.inverseName?.trim() || null) : before.inverseName
   const partOf = patch.partOf ?? before.partOf
+  const fromParent = patch.fromParent ?? before.fromParent
   // A variable that can't fill the type goes with the type: a Text field
   // isn't set by Block created.
   const setBy = liveVariable(patch.setBy !== undefined ? patch.setBy : before.setBy, propType as PrimitiveType)
@@ -3185,8 +3190,8 @@ export function updatePropertyDefinition(
   db.prepare('UPDATE blocks SET content = ?, updated_at = ? WHERE id = ?').run(name, now, id)
   db.prepare(
     'UPDATE property_definitions SET type = ?, multi = ?, values_mode = ?, suggest_saved = ?, ' +
-      'default_value = ?, set_by = ?, inverse_name = ?, part_of = ?, updated_at = ? WHERE id = ?',
-  ).run(propType, multi ? 1 : 0, valuesMode, suggestSaved ? 1 : 0, defaultValue === '' ? null : defaultValue, setBy, inverseName, partOf ? 1 : 0, now, id)
+      'default_value = ?, set_by = ?, inverse_name = ?, part_of = ?, from_parent = ?, updated_at = ? WHERE id = ?',
+  ).run(propType, multi ? 1 : 0, valuesMode, suggestSaved ? 1 : 0, defaultValue === '' ? null : defaultValue, setBy, inverseName, partOf ? 1 : 0, fromParent ? 1 : 0, now, id)
   // Declaring a property fixed is what brings its Options container into
   // being — but only on a type where a user-authored value list means
   // anything. `boolean` already defines its two values, a `date` is picked
@@ -3223,6 +3228,7 @@ export function updatePropertyDefinition(
     setBy,
     inverseName,
     partOf,
+    fromParent,
     onTags: before.onTags,
     tagSettings: before.tagSettings,
     ...sourceOf(ctx, id, propType as PrimitiveType),
@@ -3619,7 +3625,7 @@ export function getPropertyDefinitions(ctx: Ctx): PropertyDefinition[] {
   const rows = rawRows(
     ctx.db,
     'SELECT pd.id, b.content, pd.type, pd.multi, pd.values_mode, pd.suggest_saved, ' +
-      'pd.created_at, pd.updated_at, pd.default_value, pd.set_by, pd.inverse_name, pd.part_of, ' +
+      'pd.created_at, pd.updated_at, pd.default_value, pd.set_by, pd.inverse_name, pd.part_of, pd.from_parent, ' +
       `(SELECT json_group_array(tag) FROM (SELECT tag FROM tag_properties WHERE property_id = pd.id ORDER BY tag)) ` +
       'FROM property_definitions pd ' +
       'CROSS JOIN blocks b ON b.id = pd.id ' +
@@ -3640,7 +3646,8 @@ export function getPropertyDefinitions(ctx: Ctx): PropertyDefinition[] {
       setBy: liveVariable(row[9], row[2] as PrimitiveType),
       inverseName: (row[10] as string | null) ?? null,
       partOf: (row[11] as number) !== 0,
-      onTags: JSON.parse(row[12] as string) as string[],
+      fromParent: (row[12] as number) !== 0,
+      onTags: JSON.parse(row[13] as string) as string[],
       tagSettings: byField.get(row[0] as string) ?? [],
       createdAt: row[6] as number,
       updatedAt: row[7] as number,
@@ -3652,7 +3659,7 @@ export function getPropertyDefinition(ctx: Ctx, id: string): PropertyDefinition 
   const row = rawRows(
     ctx.db,
     'SELECT pd.id, b.content, pd.type, pd.multi, pd.values_mode, pd.suggest_saved, ' +
-      'pd.created_at, pd.updated_at, pd.default_value, pd.set_by, pd.inverse_name, pd.part_of, ' +
+      'pd.created_at, pd.updated_at, pd.default_value, pd.set_by, pd.inverse_name, pd.part_of, pd.from_parent, ' +
       `(SELECT json_group_array(tag) FROM (SELECT tag FROM tag_properties WHERE property_id = pd.id ORDER BY tag)) ` +
       'FROM property_definitions pd ' +
       'CROSS JOIN blocks b ON b.id = pd.id ' +
@@ -3674,7 +3681,8 @@ export function getPropertyDefinition(ctx: Ctx, id: string): PropertyDefinition 
     setBy: liveVariable(row[9], row[2] as PrimitiveType),
     inverseName: (row[10] as string | null) ?? null,
     partOf: (row[11] as number) !== 0,
-    onTags: JSON.parse(row[12] as string) as string[],
+    fromParent: (row[12] as number) !== 0,
+    onTags: JSON.parse(row[13] as string) as string[],
     tagSettings: tagSettingsByField(ctx.db, id).get(id) ?? [],
     createdAt: row[6] as number,
     updatedAt: row[7] as number,

@@ -1007,7 +1007,7 @@ function readPropertyDefRows(db: Database, which: Which): PropertyDef[] {
       .prepare(
         'SELECT pd.id AS id, b.content AS name, pd.type AS type, pd.multi AS multi, ' +
           'pd.values_mode AS values_mode, pd.suggest_saved AS suggest_saved, ' +
-          'pd.default_value AS default_value, pd.set_by AS set_by, pd.inverse_name AS inverse_name, pd.part_of AS part_of, ' +
+          'pd.default_value AS default_value, pd.set_by AS set_by, pd.inverse_name AS inverse_name, pd.part_of AS part_of, pd.from_parent AS from_parent, ' +
           'b.created_at AS created_at, MAX(b.updated_at, pd.updated_at) AS updated_at ' +
           'FROM property_definitions pd CROSS JOIN blocks b ON b.id = pd.id ' +
           `WHERE ${among('pd.id', which)} ` +
@@ -1032,6 +1032,7 @@ function readPropertyDefRows(db: Database, which: Which): PropertyDef[] {
       set_by: string | null
       inverse_name: string | null
       part_of: number
+      from_parent: number
       created_at: number
       updated_at: number
     }>
@@ -1046,6 +1047,7 @@ function readPropertyDefRows(db: Database, which: Which): PropertyDef[] {
     setBy: r.set_by,
     inverseName: r.inverse_name,
     partOf: r.part_of !== 0,
+    fromParent: r.from_parent !== 0,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
   }))

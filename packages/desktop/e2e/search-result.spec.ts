@@ -102,7 +102,7 @@ test('Type · Search result opens its search to build, lists what it finds, and 
     // for, and until it has a clause any node is a value.
     await expect(page.locator('.search-setup-actions')).toBeVisible()
     await expect(typeRow(page).locator('.settings-row-value')).toHaveText(['Search result'])
-    await expect(page.locator('.settings-row-label')).toHaveText(['Type', 'Multi', 'Listed on the value as', 'A task is part of its project'])
+    await expect(page.locator('.settings-row-label')).toHaveText(['Type', 'Multi', 'Listed on the value as', 'A task is part of its project', 'Fill from the row above'])
     await expect.poll(() => projectDef(ws)).toMatch(/:TYPE: search-result\n/)
     await expect.poll(() => projectDef(ws)).toMatch(/:KIND: search\n/)
 

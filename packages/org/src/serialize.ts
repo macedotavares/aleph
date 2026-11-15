@@ -295,6 +295,8 @@ function renderDefinition(def: PropertyDef, data: SerializeData, marks: readonly
   // Inverse relations (docs/plans/part-of-and-inverse.md): last in the drawer.
   if (def.inverseName != null && def.inverseName !== '') out.push(`:INVERSE: ${def.inverseName}\n`)
   if (def.partOf === true) out.push(':PART_OF: t\n')
+  // Filled from the row above (docs/plans/field-from-parent.md).
+  if (def.fromParent === true) out.push(':FROM_PARENT: t\n')
   // Per tag where it differs (docs/plans/inverse-by-tag.md).
   if (def.inverseFor !== undefined && def.inverseFor.length > 0) out.push(`:INVERSE_FOR: ${formatInverseFor(def.inverseFor)}\n`)
   if (def.partOfFor !== undefined && def.partOfFor.length > 0) out.push(`:PART_OF_FOR: ${formatPartOfFor(def.partOfFor)}\n`)

@@ -133,6 +133,7 @@ interface Accum {
   propSetBy: string | null
   propInverse: string | null
   propPartOf: boolean
+  propFromParent: boolean
   propInverseFor: TagInverse[]
   propPartOfFor: TagPartOf[]
   requiredIds: string[]
@@ -204,6 +205,7 @@ function emptyAccum(): Accum {
     propSetBy: null,
     propInverse: null,
     propPartOf: false,
+    propFromParent: false,
     propInverseFor: [],
     propPartOfFor: [],
     requiredIds: [],
@@ -285,6 +287,7 @@ export function parse(content: string, zone: string): OrgBlock[] {
       propSetBy: cur.propSetBy,
       propInverse: cur.propInverse,
       propPartOf: cur.propPartOf,
+      propFromParent: cur.propFromParent,
       propInverseFor: cur.propInverseFor,
       propPartOfFor: cur.propPartOfFor,
       requiredIds: cur.requiredIds,
@@ -448,6 +451,9 @@ export function parse(content: string, zone: string): OrgBlock[] {
       } else if (t.startsWith(':PART_OF:')) {
         // A holder is part of its value (docs/plans/part-of-and-inverse.md).
         cur.propPartOf = t.slice(':PART_OF:'.length).trim() === 't'
+      } else if (t.startsWith(':FROM_PARENT:')) {
+        // An empty value takes the row above's (docs/plans/field-from-parent.md).
+        cur.propFromParent = t.slice(':FROM_PARENT:'.length).trim() === 't'
       } else if (t.startsWith(':INVERSE_FOR:')) {
         // A heading per tag that differs from the field's (docs/plans/inverse-by-tag.md).
         cur.propInverseFor = parseInverseFor(t.slice(':INVERSE_FOR:'.length))

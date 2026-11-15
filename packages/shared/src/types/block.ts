@@ -394,6 +394,11 @@ export interface PropertyDefinition {
    * chain (docs/plans/part-of-and-inverse.md).
    */
   partOf: boolean
+  /**
+   * From `:FROM_PARENT:`: an empty value takes the row above's, once, when
+   * the two meet (docs/plans/field-from-parent.md).
+   */
+  fromParent: boolean
   /** The tags whose Fields hold it, by name: what the part-of switch's line names. */
   onTags: string[]
   /**
@@ -448,6 +453,8 @@ export interface PropertyDefinitionPatch {
   inverseName?: string | null
   /** A holder is part of its value. */
   partOf?: boolean
+  /** An empty value takes the row above's. */
+  fromParent?: boolean
 }
 
 export interface TagSchemaProperty {

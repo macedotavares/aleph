@@ -31,8 +31,9 @@ import { listOrgFiles, readOrgTexts } from '../workspace-folder.js'
 // Version 11 keeps a tag's colour of its own, `:COLOR: #3a7bd5`, which a
 // load before it took for no colour and gave one of the twelve.
 // Version 12 keeps the spaces a heading's text ends in, as a save wrote them
-// (2026-11-14): a load before it dropped them.
-const RECORDED = { version: 12, digest: 'cb33cd0b1ed98bce' }
+// (2026-11-14): a load before it dropped them. Version 13 reads a
+// definition's `:FROM_PARENT: t` (docs/plans/field-from-parent.md).
+const RECORDED = { version: 13, digest: 'ba77d3c7e032529a' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 

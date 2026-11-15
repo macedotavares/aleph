@@ -174,7 +174,7 @@ test('a Date set by a system variable shows it live and writes nothing; a Date d
     // copies a variable. The list opens rows in place: criado folds first.
     await open('criado')
     await open('quando')
-    await expect(page.locator('.settings-row-label')).toHaveText(['Type', 'Set by', 'Multi', 'Default'])
+    await expect(page.locator('.settings-row-label')).toHaveText(['Type', 'Set by', 'Multi', 'Fill from the row above', 'Default'])
     await settingRow(page, 'Default').locator('.settings-row-value').click()
     await expect(page.locator('.settings-popover .settings-popover-item')).toHaveText(['None', 'Block created', 'Today', 'Now'])
     await page.locator('.settings-popover .settings-popover-item', { hasText: /^Now$/ }).click()
@@ -295,6 +295,62 @@ test('a Date set by Task done shows the tick, and goes empty on an untick', asyn
     await expect.poll(() => drawerOf(ws, SHIP)).not.toContain(':feito:')
     await row.locator('.task-checkbox').first().click()
     await expect(cell).toHaveText('')
+  } finally {
+    await ws.close()
+  }
+})
+
+// A field filled from the row above (docs/plans/field-from-parent.md): a
+// #tarefa written under a meeting whose projecto is CardAvantaj starts with
+// projecto CardAvantaj, one undo step with the tag.
+const MEETING = id(30)
+const CARD = id(31)
+const PROJECTO = id(32)
+const FROM_PARENT =
+  h(1, 'Root', '00000000-0000-0000-0000-000000000001') +
+  h(2, 'Home', '00000000-0000-0000-0000-000000000008') +
+  h(3, 'Nexent weekly alignment  :reuniao:', MEETING, `:projecto: [[id:${CARD}][CardAvantaj]]\n`) +
+  h(4, 'Send the brief', id(33)) +
+  h(3, 'CardAvantaj', CARD) +
+  h(2, 'Tags', '00000000-0000-0000-0000-000000000004') +
+  h(3, 'tarefa', id(34)) +
+  h(4, 'Fields', id(35), ':KIND: fields\n') +
+  `***** [[ref:${PROJECTO}][projecto]]\n` +
+  h(3, 'reuniao', id(36)) +
+  h(4, 'Fields', id(37), ':KIND: fields\n') +
+  `***** [[ref:${PROJECTO}][projecto]]\n` +
+  h(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
+  h(3, 'projecto', PROJECTO, ':TYPE: text\n:MULTI: false\n:FROM_PARENT: t\n')
+
+test('a task tagged under a meeting takes its projecto, and undo takes it away with the tag', async () => {
+  const ws = await launchWith(FROM_PARENT)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    await page.locator(`.outline-item-row[data-row-block-id="${MEETING}"] .outline-item-toggle`).first().click()
+    await page.locator('.block-editor-input', { hasText: /^Send the brief$/ }).first().click()
+    await page.keyboard.press('End')
+    await page.keyboard.type(' #tare', { delay: 40 })
+    await expect(page.locator('.mention-autocomplete-item--selected')).toContainText('tarefa')
+    await page.keyboard.press('Enter')
+    await expect.poll(() => drawerOf(ws, id(33))).toContain(`:projecto: [[id:${CARD}][CardAvantaj]]`)
+    await page.keyboard.press('Meta+z')
+    await expect.poll(() => drawerOf(ws, id(33))).not.toContain(':projecto:')
+  } finally {
+    await ws.close()
+  }
+})
+
+test('a field’s settings offer Fill from the row above, written in its drawer only when on', async () => {
+  const ws = await launchWith(FROM_PARENT)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Properties')
+    const row = page.locator(`.outline-item-row[data-row-block-id="${PROJECTO}"]`).first()
+    await row.locator('.outline-item-toggle').first().click()
+    const setting = page.locator('.settings-row', { hasText: 'Fill from the row above' })
+    await expect(setting).toBeVisible()
+    await expect(setting).toContainText('On')
   } finally {
     await ws.close()
   }

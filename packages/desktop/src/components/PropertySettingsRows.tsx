@@ -555,6 +555,16 @@ export function PropertySettingsRows({ propertyId }: { propertyId: string }) {
           onPick={(suggestSaved) => patch({ suggestSaved })}
         />
       )}
+      {/* An empty value takes the row above's, before any default fills it
+          (docs/plans/field-from-parent.md). A field set by a variable holds none. */}
+      {def.setBy === null && (
+        <SettingRow
+          label="Fill from the row above"
+          value={def.fromParent}
+          choices={ON_OFF_CHOICES}
+          onPick={(fromParent) => patch({ fromParent })}
+        />
+      )}
       {def.type !== 'search-result' && def.setBy === null && (
         <DefaultRow
           propertyId={propertyId}

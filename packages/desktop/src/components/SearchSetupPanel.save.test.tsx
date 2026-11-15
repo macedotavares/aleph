@@ -37,6 +37,7 @@ const RATING: PropertyDefinition = {
       setBy: null,
       inverseName: null,
       partOf: false,
+      fromParent: false,
       onTags: [],
       tagSettings: [],
   sourceTag: null,

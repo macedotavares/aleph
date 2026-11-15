@@ -47,6 +47,7 @@
 :UPDATED: [2026-10-28 Wed 09:52]
 :TYPE: number
 :MULTI: false
+:FROM_PARENT: t
 :END:
 * hora
 :PROPERTIES:

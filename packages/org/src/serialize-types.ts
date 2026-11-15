@@ -34,6 +34,8 @@ export interface PropertyDef {
   inverseName?: string | null
   /** A holder is part of its value. Written only when on, last. */
   partOf?: boolean
+  /** An empty value takes the row above's. Written only when on, after `partOf`. */
+  fromParent?: boolean
   /** A heading per tag that differs from the field's (docs/plans/inverse-by-tag.md). Written only when any, after. */
   inverseFor?: readonly TagInverse[]
   /** A part-of switch per tag that differs from the field's. Written only when any, last. */
