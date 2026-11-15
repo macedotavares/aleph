@@ -31,6 +31,10 @@ function phaseCopy(phase: string | undefined): string {
       return 'Reading its history.'
     case 'load':
       return 'Reading your files and building the index.'
+    case 'join':
+      return 'Reading your other devices’ changes.'
+    case 'write':
+      return 'Writing the files.'
     default:
       return 'Building the index.'
   }

@@ -11,10 +11,11 @@
 import { mkdirSync } from 'node:fs'
 import type { OpeningProgress } from '@aleph/shared'
 import { deviceIdentity } from './document/device.js'
+import { WorkspaceDocument } from './document/document.js'
 import { DocumentFolder } from './document/folder.js'
 import { WriterRole, type RoleHooks } from './document/role.js'
 import { WorkspaceHistory, historyBundleDir } from './history/workspace-history.js'
-import { openWorkspaceIndex, type LaunchPath } from './open-workspace.js'
+import { holdWorkspaceFiles, openWorkspaceIndex, writeWorkspaceFiles, type LaunchPath } from './open-workspace.js'
 import { loadFiles } from './org-sync/load-files.js'
 import { LOAD_STAMP } from './org-sync/load-version.js'
 import { readOrgFileRecords } from './org-file-state.js'
@@ -45,6 +46,13 @@ export interface OpenedByJob {
   leftOut: string[]
   /** The rebuild replaced an index that held files back (EA13b). */
   heldBack: boolean
+  /**
+   * The job did the document's heavy work — a join of the base and the logs,
+   * or the whole document read into a rebuilt index (EA15b part 8b) — and
+   * wrote what it changed to the files, so the session's own document open
+   * finds nothing left.
+   */
+  documentDone: boolean
 }
 
 /** The role's hooks never run here: the job holds no tenure and never ticks. */
@@ -98,13 +106,48 @@ export function runOpenJob(job: OpenJob, progress: (p: OpeningProgress) => void)
     if (!opened.ok) {
       throw opened.error instanceof Error ? opened.error : new Error(String(opened.error))
     }
-    // What the open wrote (the rebuild's rewrite) is a version of its own,
-    // after the files as found.
+    // The document's heavy work, here too (part 8b): a computer whose
+    // document isn't seeded joins it from the base and the logs, and a
+    // rebuilt index that may lack this computer's edits takes them back
+    // (`intoIndex`). The seed of a first computer and a whole re-read stay
+    // with the session, which runs them in ticks. The join's writes reach
+    // the files as the session's save would take them, or are held back for
+    // the computer that writes them, and the document's log and record
+    // follow, so the session's own document open finds nothing left.
+    let documentDone = false
+    const document = new WorkspaceDocument(opened.db, {
+      dir: job.dir,
+      folder: job.folder,
+      zone: job.zone,
+      later: fn => fn(),
+      writes: () => !anotherWrites,
+    })
+    try {
+      const seeded = document.store.meta('seeded') === '1'
+      const base = document.folder.latestBase()
+      const intoIndex = opened.path === 'rebuilt' && (anotherWrites || opened.heldBack === true)
+      if ((!seeded && base !== null) || (seeded && intoIndex)) {
+        progress({ phase: 'join' })
+        document.open({ intoIndex })
+        progress({ phase: 'write' })
+        const onDisk = new Map([...readOrgFileRecords(opened.db)].map(([path, r]) => [path, { blob: r.blob }]))
+        if (anotherWrites) holdWorkspaceFiles(opened.db, job.folder, job.dir, LOAD_STAMP, Date.now(), onDisk)
+        else writeWorkspaceFiles(opened.db, job.folder, job.dir, LOAD_STAMP, Date.now(), onDisk, false)
+        // The log takes what the join left it, and the document has seen the
+        // files the index now projects.
+        document.saved()
+        documentDone = true
+      }
+    } finally {
+      document.close()
+    }
+    // What the open and the join wrote is a version of its own, after the
+    // files as found.
     const last = new LastWritten(lastWrittenDir(job.dir))
     history?.catchUp(new Map([...readOrgFileRecords(opened.db)].map(([path, r]) => [path, r.blob])), paths => last.readAll(paths))
     const { path, ms, leftOut, heldBack } = opened
     opened.db.close()
-    return { path, ms, leftOut, heldBack: heldBack === true }
+    return { path, ms, leftOut, heldBack: heldBack === true, documentDone }
   } finally {
     history?.close()
   }

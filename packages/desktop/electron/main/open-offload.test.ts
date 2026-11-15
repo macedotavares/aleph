@@ -5,13 +5,16 @@
 // file text: the job does, and the continuation finds a kept index.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { globSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { WorkspaceStatus } from '@aleph/shared'
+import { DocumentFolder } from './document/folder.js'
 import { runOpenJob } from './open-job.js'
 import { workspaceIndexDir } from './workspace-index.js'
 import { writeFolderText } from './org-sync/test-support.js'
+import { createBlock } from './services/blocks.js'
+import { positionAfterLast } from './services/positions.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
 import type { JobResult, WorkspaceJob, WorkspaceJobs } from './workspace-jobs.js'
 
@@ -47,6 +50,7 @@ const status = (dir = folder): WorkspaceStatus => ({ path: join(dir, 'home.org')
 /** A host that runs each job in this process, a turn of the event loop later, as the real one runs it apart. */
 function hostHere(runs: Array<(job: WorkspaceJob) => JobResult> = []) {
   const ran: WorkspaceJob[] = []
+  const results: JobResult[] = []
   let stops = 0
   const host: WorkspaceJobs = {
     run(job, onProgress) {
@@ -54,14 +58,18 @@ function hostHere(runs: Array<(job: WorkspaceJob) => JobResult> = []) {
       let stopped = false
       const done = new Promise<JobResult>(resolve => {
         setImmediate(() => {
-          if (stopped) return resolve({ ok: false, error: 'stopped' })
+          const settle = (result: JobResult) => {
+            results.push(result)
+            resolve(result)
+          }
+          if (stopped) return settle({ ok: false, error: 'stopped' })
           const planted = runs.shift()
-          if (planted !== undefined) return resolve(planted(job))
+          if (planted !== undefined) return settle(planted(job))
           try {
             if (job.kind !== 'open') throw new Error(`no ${job.kind} jobs in this test`)
-            resolve({ ok: true, opened: runOpenJob(job, p => onProgress?.(p)) })
+            settle({ ok: true, opened: runOpenJob(job, p => onProgress?.(p)) })
           } catch (err) {
-            resolve({ ok: false, error: err instanceof Error ? err.message : String(err) })
+            settle({ ok: false, error: err instanceof Error ? err.message : String(err) })
           }
         })
       })
@@ -75,13 +83,13 @@ function hostHere(runs: Array<(job: WorkspaceJob) => JobResult> = []) {
     },
     stop() {},
   }
-  return { host, ran, stops: () => stops }
+  return { host, ran, results, stops: () => stops }
 }
 
 /** A session on `host`, hearing each status; the other threads stay in-process as the tests run them. */
-function sessionOn(host: WorkspaceJobs, statuses: WorkspaceStatus[], rebuilt: boolean[] = []) {
+function sessionOn(host: WorkspaceJobs, statuses: WorkspaceStatus[], rebuilt: boolean[] = [], appDir = join(root, 'app')) {
   return createWorkspaceSession(
-    join(root, 'app'),
+    appDir,
     'build-1',
     files => {
       rebuilt.push(files.rebuilt)
@@ -186,6 +194,83 @@ describe('the first open through the jobs process', () => {
     second.open(status())
     await ready(second)
     second.close()
+  })
+
+  it('a second computer joins in the job, and its rows stay single', async () => {
+    // Computer A opens, writes, and leaves a base in the folder.
+    const a = sessionOn(hostHere().host, [])
+    session = a
+    a.open(status())
+    await ready(a)
+    const aCtx = a.getCtx()!
+    const made = createBlock(aCtx, 'Written on the first computer', null, HOME, positionAfterLast(aCtx.db, HOME)).block.id
+    a.flush()
+    const docFolder = new DocumentFolder(folder, 'probe')
+    await vi.waitFor(() => expect(docFolder.latestBase()).not.toBeNull(), { timeout: 10_000 })
+    a.close()
+    session = null
+    // Computer C: its own app data, no index and no document. The job builds
+    // the index, then joins the document from the base and the logs.
+    const c = hostHere()
+    const sC = sessionOn(c.host, [], [], join(root, 'app-c'))
+    session = sC
+    sC.open(status())
+    expect(sC.getStatus().status).toBe('opening')
+    await ready(sC)
+    const last = c.results.at(-1)!
+    expect(last).toMatchObject({ ok: true, opened: { path: 'rebuilt', documentDone: true } })
+    const cCtx = sC.getCtx()!
+    expect(cCtx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(made)).toBe('Written on the first computer')
+    // Its own edit reaches its log, for the first computer to take.
+    createBlock(cCtx, 'Written on the second computer', null, HOME, positionAfterLast(cCtx.db, HOME))
+    sC.flush()
+    sC.close()
+    session = null
+    // A takes C's writes at its next open. A join that had seeded its own
+    // document would land every row twice; each stands once.
+    const again = sessionOn(hostHere().host, [])
+    session = again
+    again.open(status())
+    await ready(again)
+    const db = again.getCtx()!.db
+    await vi.waitFor(() => {
+      expect(db.prepare('SELECT count(*) FROM blocks WHERE content = ?').pluck().get('Written on the second computer')).toBe(1)
+    }, { timeout: 10_000 })
+    expect(db.prepare('SELECT count(*) FROM placements WHERE block_id = ?').pluck().get(made)).toBe(1)
+    expect(db.prepare('SELECT count(*) FROM blocks WHERE content = ?').pluck().get('A note worth keeping')).toBe(1)
+  })
+
+  it('an index landed whose document never joined is joined at the next open: the crash seam repaired', async () => {
+    // Computer A leaves a base; computer C opens whole, then loses its
+    // document (a stop between the index landing and the join leaves this).
+    const a = sessionOn(hostHere().host, [])
+    session = a
+    a.open(status())
+    await ready(a)
+    a.flush()
+    const docFolder = new DocumentFolder(folder, 'probe')
+    await vi.waitFor(() => expect(docFolder.latestBase()).not.toBeNull(), { timeout: 10_000 })
+    a.close()
+    session = null
+    const cApp = join(root, 'app-c')
+    const first = hostHere()
+    const sC = sessionOn(first.host, [], [], cApp)
+    session = sC
+    sC.open(status())
+    await ready(sC)
+    sC.close()
+    session = null
+    for (const file of globSync(join(workspaceIndexDir(cApp, folder), 'document.db*'))) rmSync(file, { force: true })
+    // The next open finds the kept index and the unjoined document, and the
+    // job joins without a rebuild.
+    const second = hostHere()
+    const againC = sessionOn(second.host, [], [], cApp)
+    session = againC
+    againC.open(status())
+    expect(againC.getStatus().status).toBe('opening')
+    await ready(againC)
+    expect(second.results.at(-1)!).toMatchObject({ ok: true, opened: { path: 'kept', documentDone: true } })
+    expect(againC.getCtx()!.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(NOTE)).toBe('A note worth keeping')
   })
 
   it('a failed job leaves the workspace unreadable and the files as they were', async () => {

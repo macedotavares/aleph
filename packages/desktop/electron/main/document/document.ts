@@ -24,8 +24,9 @@
 // the base can: the rest of the index is read no further.
 
 import { createHash } from 'node:crypto'
+import { statSync } from 'node:fs'
 import { join } from 'node:path'
-import type { Database } from 'better-sqlite3'
+import Sqlite, { type Database } from 'better-sqlite3'
 import { bucketOf, type DocumentEntry } from '@aleph/shared'
 import { auditScope } from '../audit.js'
 import { namesTrashedSchema } from '../org-sync/compact.js'
@@ -95,6 +96,30 @@ export interface DocumentOptions {
   now?: () => number
   /** Whether this computer writes the folder's files now (§6), which settles what a merge leaves; absent, it does. */
   writes?: () => boolean
+}
+
+/**
+ * Whether the workspace's document waits for a join (§8): this computer's
+ * isn't seeded while the folder holds a base another wrote. The session
+ * hands such an open to the jobs process (EA15b part 8b), read here without
+ * opening the session's stores; anything unreadable answers false, and the
+ * open settles it in place.
+ */
+export function joinWaiting(dir: string, folder: string): boolean {
+  try {
+    const path = join(dir, DOCUMENT_DB)
+    if (statSync(path, { throwIfNoEntry: false }) !== undefined) {
+      const db = new Sqlite(path, { readonly: true, fileMustExist: true })
+      try {
+        if (db.prepare("SELECT value FROM meta WHERE key = 'seeded'").pluck().get() === '1') return false
+      } finally {
+        db.close()
+      }
+    }
+    return new DocumentFolder(folder, 'probe').latestBase() !== null
+  } catch {
+    return false
+  }
 }
 
 /** The files the index projects, as the document last saw them: a changed one has it read again. */

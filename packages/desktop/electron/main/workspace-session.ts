@@ -36,7 +36,7 @@ import type { SemanticIndex } from './services/semantic-search.js'
 import { graphOwed, settleGraph, takeGraphDelta } from './services/graph-kept.js'
 import { asDevice, changeSeq, inWindow, notifyGraphChanged, sendEverything, sendMeaning, sendSearchResults, setChangeSource } from './ipc/graph-changed.js'
 import { ChangeSets } from './change-sets.js'
-import { WorkspaceDocument } from './document/document.js'
+import { WorkspaceDocument, joinWaiting } from './document/document.js'
 import { deviceIdentity, thisComputerWord } from './document/device.js'
 import { DocumentFolder } from './document/folder.js'
 import { WriterRole, listDevices, namedIn, type RoleHooks, type Tenure } from './document/role.js'
@@ -382,10 +382,12 @@ export function createWorkspaceSession(
     const builtByJob = jobOpened
     jobOpened = null
     // A workspace whose index can only be rebuilt is built in the jobs
-    // process (EA15b part 8a): the open returns at once, the window shows
-    // the opening state with how far the job has got, and the continuation
-    // re-enters here once it lands, where it finds a kept index.
-    if (jobs !== undefined && handed === null && rebuildNeeded(dir, zone, request.rebuild === true)) {
+    // process (EA15b part 8a), and one whose document waits for a join of
+    // the base and the logs joins there too (8b): the open returns at once,
+    // the window shows the opening state with how far the job has got, and
+    // the continuation re-enters here once it lands, where it finds a kept
+    // index and a joined document.
+    if (jobs !== undefined && handed === null && (rebuildNeeded(dir, zone, request.rebuild === true) || joinWaiting(dir, folder))) {
       console.log(`[startup] ${folder}: the index can only be rebuilt; the jobs process builds it`)
       const token = {}
       const run = jobs.run(
@@ -682,9 +684,11 @@ export function createWorkspaceSession(
       // An index built again from files that may lack this computer's edits
       // takes them from the document (EA13b); one that held an edit the
       // files lacked at a crash is read whole into it. One the jobs process
-      // built is a rebuild too (part 8a), whatever path this open took.
+      // built is a rebuild too (part 8a), whatever path this open took; the
+      // document work the job already did (a join, `intoIndex`) is done (8b).
       document.open({
         intoIndex:
+          builtByJob?.documentDone !== true &&
           (opened.path === 'rebuilt' || builtByJob !== null) &&
           (anotherWrites || opened.heldBack === true || builtByJob?.heldBack === true),
         whole: opened.path === 'recovered',
