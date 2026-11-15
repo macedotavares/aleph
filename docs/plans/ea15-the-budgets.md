@@ -216,7 +216,12 @@ since the idle check moves too.
   index (the round trip the load tests hold); a change no trigger recorded
   is the idle check's to find, as today.
 - The 16 MB cap goes: the file written last stays, whatever its size. A
-  kept file costs its text and its cut.
+  kept file costs its text and its cut. **To revisit (2026-11-15, the
+  500k run):** E22's rename tail made one save touch 843 files, and the
+  writer then held roughly the folder's text twice, part of the main
+  heap's 1.9 GB when the run died at the paste. The held files take a
+  bound again — by count and bytes — with part 2 or 3, where the saves
+  that touch hundreds of files go away.
 
 **Parts 1a and 1b, built 2026-11-14.** `HeadingCut` (`@aleph/org`'s
 `cut.ts`) keys each subtree by its block and its parent, as the walk keys

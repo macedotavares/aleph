@@ -1250,6 +1250,22 @@ main-process heap growth under 128 MiB with the load in a real child
 about 45 MiB there), and the sampler saw no growth. The 500k catalogue
 and the million's open are the probe's to confirm.
 
+**The 500k catalogue, run again 2026-11-15** (`500k-part8.json`): the
+first open completed through the jobs process (147 s wall, the main
+process held 1.8 s across the whole launch where it was held throughout
+before), and the catalogue ran to the paste of a thousand rows, where the
+main process itself ran out and Aleph quit (SIGABRT,
+`node::OOMErrorHandler`, main heap 1.9 GB at the paste's row). The killer
+sits in the parts still ahead: E22's rename tail had just made a save of
+63,081 blocks across 843 files (43.8 s on the main process), and the
+writer since part 1b keeps every touched file's text and cut with no
+size bound, so that one save left roughly the folder's text held twice.
+EA15a's killer — the tag-delete take on a worker thread — was never
+reached; the take now imports in the jobs process. The catalogue
+completes when parts 2 and 3 land (the rename kept by the node, the
+large own write in ticks) and the writer's held files take a bound
+again.
+
 ### E29 — The first open and a second computer's join hold the main process from start to end *(critical at scale)*
 
 Found 2026-11-14 by EA15a's measure. The load into a fresh index and a
