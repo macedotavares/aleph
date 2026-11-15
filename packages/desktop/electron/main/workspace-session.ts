@@ -840,6 +840,10 @@ export function createWorkspaceSession(
     let taking = false
     /** The import running in the jobs process, stopped at a switch or quit. */
     let takeRun: RunningJob | null = null
+    /** The idle check's render running in the jobs process (part 8d). */
+    let checkRun: RunningJob | null = null
+    /** Saves landed since the session opened: a check whose count moved reads a changed index, and starts again. */
+    let saveGen = 0
     /** Names each save's staged files apart. */
     let flights = 0
     let watcher: FSWatcher | null = null
@@ -883,6 +887,7 @@ export function createWorkspaceSession(
       by: HistoryWriter,
       clean: boolean,
     ) => {
+      saveGen++
       trashFile.write(trash)
       // The copies of the files written are no render of what the folder
       // holds until they follow it: a stop between leaves them unmarked (EA15b).
@@ -1220,6 +1225,9 @@ export function createWorkspaceSession(
         // writing the files checks them (EA13b).
         if (dirty || stopped || timer !== null || flight !== null || saveOwed || taking || !role.writing) return
         if (outside().size > 0) return
+        // The render runs in the jobs process (part 8d): its cost is the
+        // files' size, and a clean check costs this process nothing.
+        if (jobs !== undefined) return startCheckJob()
         try {
           checkSaved()
         } catch (err) {
@@ -1228,6 +1236,39 @@ export function createWorkspaceSession(
         // A quiet stretch: what the saves wrote becomes a version.
         history?.commitPending()
       }), IDLE_CHECK_MS)
+    }
+
+    /** The idle check's render, in the jobs process; what differs is rendered whole and committed here, as ever. */
+    const startCheckJob = (): void => {
+      if (jobs === undefined || checkRun !== null) return
+      const gen = saveGen
+      const run = jobs.run({ kind: 'check', dir, paths: [...savedSince] })
+      checkRun = run
+      void run.done.then(result => {
+        if (checkRun !== run) return
+        checkRun = null
+        if (stopped || !db.open || current?.ctx.db !== db) return
+        auditScope('idle-check', () => {
+          // A write landed while the job read: the next quiet stretch checks again.
+          if (gen !== saveGen || dirty || timer !== null || flight !== null || saveOwed || taking || !role.writing) return scheduleIdleCheck()
+          if (!result.ok) {
+            if (result.error !== 'stopped') console.error('[org] the idle check failed in the jobs process:', result.error)
+            return
+          }
+          if (result.check?.clean === true) {
+            savedSince = new Set()
+          } else {
+            console.error(`[org] the idle check found the index and the files apart (${result.check?.reason ?? 'no reason given'}); everything is rendered`)
+            try {
+              checkFull()
+            } catch (err) {
+              console.error('[org] the idle check failed:', err)
+            }
+          }
+          // A quiet stretch: what the saves wrote becomes a version.
+          history?.commitPending()
+        })
+      })
     }
 
     /**
@@ -1835,9 +1876,12 @@ export function createWorkspaceSession(
 
     const cancel = () => {
       // A take's import in the jobs process goes with the session's timers;
-      // one transaction means it leaves nothing half-written (part 8c).
+      // one transaction means it leaves nothing half-written (part 8c). The
+      // idle check's job reads only (part 8d).
       takeRun?.stop()
       takeRun = null
+      checkRun?.stop()
+      checkRun = null
       if (timer !== null) clearTimeout(timer)
       timer = null
       if (logTimer !== null) clearTimeout(logTimer)

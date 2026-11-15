@@ -12,6 +12,9 @@ import { writeFolderText } from './org-sync/test-support.js'
 import { blobId, readOrgFileRecords } from './org-file-state.js'
 import { updateBlock } from './services/blocks.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
+import { runCheckJob } from './check-job.js'
+import { runOpenJob } from './open-job.js'
+import type { JobResult, WorkspaceJob, WorkspaceJobs } from './workspace-jobs.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
 
@@ -95,5 +98,91 @@ describe('the idle check by file', () => {
     s.close()
     session = null
     expect(readFileSync(join(folder(), 'calendar', '2026-10.org'), 'utf8')).toContain('Changed with no save asked')
+  })
+})
+
+describe('the idle check through the jobs process (EA15b part 8d)', () => {
+  /** A host that runs the check job in this process, a turn later, as the real one runs it apart. */
+  function hostHere() {
+    const ran: WorkspaceJob[] = []
+    const host: WorkspaceJobs = {
+      run(job) {
+        ran.push(job)
+        const done = new Promise<JobResult>(resolve => {
+          setImmediate(() => {
+            try {
+              if (job.kind === 'check') resolve({ ok: true, check: runCheckJob(job) })
+              else if (job.kind === 'open') resolve({ ok: true, opened: runOpenJob(job, () => {}) })
+              else throw new Error(`no ${job.kind} jobs in this test`)
+            } catch (err) {
+              resolve({ ok: false, error: err instanceof Error ? err.message : String(err) })
+            }
+          })
+        })
+        return { done, stop: () => {} }
+      },
+      stop() {},
+    }
+    return { host, ran }
+  }
+
+  /** The job's setImmediate (faked with the timers here), its answer's microtasks, and the continuation's, flushed. */
+  const landed = async () => {
+    for (let i = 0; i < 4; i++) await vi.advanceTimersByTimeAsync(1)
+  }
+
+  function startOn(host: WorkspaceJobs): WorkspaceSession {
+    const s = createWorkspaceSession(
+      join(root, 'app'),
+      'build-1',
+      undefined,
+      undefined,
+      undefined,
+      null,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      host,
+    )
+    s.open({ path: join(folder(), 'home.org'), dir: folder(), status: 'ready' })
+    session = s
+    return s
+  }
+
+  it('a clean check runs in the job and writes nothing', async () => {
+    const { host, ran } = hostHere()
+    const s = startOn(host)
+    await landed()
+    await vi.advanceTimersByTimeAsync(70_000)
+    const ctx = s.getCtx()!
+    updateBlock(ctx, NOTE, 'Typed in Aleph', null)
+    await vi.advanceTimersByTimeAsync(2_000)
+    const written = readFileSync(join(folder(), 'home.org'), 'utf8')
+    await vi.advanceTimersByTimeAsync(31_000)
+    await landed()
+    expect(ran.map(j => j.kind)).toEqual(['open', 'check'])
+    expect((ran[1] as { paths: string[] }).paths).toContain('home.org')
+    // Clean: the file stands as the save left it, and nothing was rendered here.
+    expect(readFileSync(join(folder(), 'home.org'), 'utf8')).toBe(written)
+    expect(written).toContain('Typed in Aleph')
+  })
+
+  it('a record astray is found by the job and healed by the full render here', async () => {
+    const { host, ran } = hostHere()
+    const s = startOn(host)
+    await landed()
+    await vi.advanceTimersByTimeAsync(70_000)
+    const ctx = s.getCtx()!
+    updateBlock(ctx, NOTE, 'Typed again', null)
+    await vi.advanceTimersByTimeAsync(2_000)
+    astray(s, 'home.org')
+    await vi.advanceTimersByTimeAsync(31_000)
+    await landed()
+    expect(ran.length).toBeGreaterThan(0)
+    expect(recorded(s, 'home.org')).toBe(onDisk('home.org'))
+    expect(readFileSync(join(folder(), 'home.org'), 'utf8')).toContain('Typed again')
   })
 })
