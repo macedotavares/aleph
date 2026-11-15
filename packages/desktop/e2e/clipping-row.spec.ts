@@ -265,9 +265,12 @@ ${drawer('cr000000-0000-4000-a000-000000000009', ':KIND: quote\n:NOTER_PAGE: 3\n
     expect(a.y + a.height / 2).toBeGreaterThan(end.top)
     expect(a.y + a.height / 2).toBeLessThan(end.bottom)
     // Past the arrow on the last line is the morph's: the caret goes to the end.
+    // The press lands halfway into the room past the arrow, however the face
+    // wraps the passage.
     const morph = (await page.locator('.hoist-title-morph').boundingBox())!
-    expect(morph.x + morph.width).toBeGreaterThan(a.x + a.width + 24)
-    await page.mouse.click(a.x + a.width + 16, a.y + a.height / 2)
+    const room = morph.x + morph.width - (a.x + a.width)
+    expect(room).toBeGreaterThan(6)
+    await page.mouse.click(a.x + a.width + Math.min(16, room / 2), a.y + a.height / 2)
     await expect(title).toBeFocused()
     expect(await title.evaluate((el) => {
       const sel = window.getSelection()!

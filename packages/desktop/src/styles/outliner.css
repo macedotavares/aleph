@@ -5561,8 +5561,10 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
 }
 
 /* The cross centres on the label's lowercase, the middle of its x-height,
-   which sits about a tenth of an em below the line's middle: an inline
-   icon rode the baseline, 2px above it (2026-10-11). */
+   which sits below the line's middle: an inline icon rode the baseline, 2px
+   above it (2026-10-11). Geist's lowercase sits a twentieth of the cross's
+   em below, 0.6px (measured 2026-11-15; SF's sat a tenth below).
+   e2e/search-clause-look.spec.ts holds it within 0.5px. */
 .search-clause-chip-remove {
   display: inline-flex;
   align-items: center;
@@ -5574,7 +5576,7 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   font-size: var(--icon-xs);
   line-height: var(--leading-none);
   padding: 0;
-  translate: 0 0.1em;
+  translate: 0 0.05em;
 }
 
 .search-clause-add-value {
