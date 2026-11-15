@@ -1,4 +1,5 @@
 import { displayTagName, GRAPH_EDGE_SUPERTAG, GRAPH_NODE_DAY, GRAPH_NODE_OPTION, GRAPH_NODE_TAG } from '@aleph/shared'
+import { pointerTooltipAt } from '../lib/pointer-tooltip.js'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { drag as d3Drag, type D3DragEvent } from 'd3-drag'
 import { select } from 'd3-selection'
@@ -497,9 +498,15 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
   const moveTooltip = useCallback((x: number, y: number) => {
     const el = tooltipElRef.current
     if (!el) return
-    el.style.left = `${x + 14}px`
-    el.style.top = `${y + 14}px`
+    // On the side with room near the window's edges (lib/pointer-tooltip.ts).
+    const at = pointerTooltipAt(x, y, { width: el.offsetWidth, height: el.offsetHeight }, { width: window.innerWidth, height: window.innerHeight })
+    el.style.left = `${at.left}px`
+    el.style.top = `${at.top}px`
   }, [])
+  // Placed once it holds its words and has its size, before the frame paints.
+  useLayoutEffect(() => {
+    if (tooltip !== null) moveTooltip(tooltip.pageX, tooltip.pageY)
+  }, [tooltip, moveTooltip])
   // Opening a node from the graph is a jump: the node where it lives, with
   // no path (docs/plans/library-out-of-paths.md, §1). A value with no place
   // of its own opens under the block that holds it.

@@ -307,3 +307,40 @@ test('a dragged node keeps its place with the app’s data gone, the folder carr
     await ws.close()
   }
 })
+
+// A tooltip over a node near the window's edge opens on the side with room
+// (your word of 2026-11-13): it ran 61px past the bottom before.
+test('a tooltip over a node at the bottom-right corner stays inside the window', async () => {
+  const ws = await launchWith(ORG)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Graph')
+    await waitForGraph(page)
+    await page.waitForTimeout(2500)
+    const view = page.viewportSize() ?? (await page.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight })))
+    const was = await graphNode(page, id(1))
+    // Pan N1 to 30px from the bottom-right corner.
+    const to = { x: view.width - 30, y: view.height - 30 }
+    await page.mouse.move(was.sx, was.sy)
+    await page.mouse.down({ button: 'middle' })
+    for (let i = 1; i <= 12; i++) await page.mouse.move(was.sx + ((to.x - was.sx) * i) / 12, was.sy + ((to.y - was.sy) * i) / 12)
+    await page.mouse.up({ button: 'middle' })
+    await page.waitForTimeout(400)
+    const at = await graphNode(page, id(1))
+    expect(Math.abs(at.sx - to.x)).toBeLessThan(6)
+    await page.mouse.move(at.sx - 2, at.sy - 2)
+    await page.mouse.move(at.sx, at.sy)
+    const tooltip = page.locator('.graph-tooltip')
+    await expect(tooltip).toBeVisible()
+    await page.waitForTimeout(200)
+    const box = (await tooltip.boundingBox())!
+    expect(box.x).toBeGreaterThanOrEqual(0)
+    expect(box.y).toBeGreaterThanOrEqual(0)
+    expect(box.x + box.width).toBeLessThanOrEqual(view.width)
+    expect(box.y + box.height).toBeLessThanOrEqual(view.height)
+    // It opened above and left of the pointer, the side with room.
+    expect(box.y + box.height).toBeLessThan(at.sy)
+  } finally {
+    await ws.close()
+  }
+})
