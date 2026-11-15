@@ -383,6 +383,13 @@
      (D100). */
   --font-text-descent: 0.295;
   --font-descent: 0.295;
+  /* How far below its digits' middle a line reads as centred, in ems: a
+     quarter of the face's cap height less its x-height, halfway from the
+     digits' middle to the lowercase's, which the eye reads a line by
+     (measured in the packaged app on 2026-11-14: Geist and Geist Mono
+     0.044, New York 0.054; SF 0.047). A mark centred on a title (today's
+     marker) sits that far lower (your Inbox, 2026-11-14: "1px down"). */
+  --font-text-optical-drop: 0.044;
   /* The page's width (E2): Standard, Wide or Full. */
   --page-width: 720px;
 
@@ -677,6 +684,7 @@
   --font-text: var(--font-serif);
   --font-text-box: 1.358;
   --font-text-descent: 0.33;
+  --font-text-optical-drop: 0.054;
 }
 :root[data-text-face='mono'] {
   --font-text: var(--font-code);

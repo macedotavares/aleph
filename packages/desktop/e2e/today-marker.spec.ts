@@ -2,11 +2,27 @@
 // on the Calendar's heading (design system D109), read from the pixels: its
 // ink's middle against the day's number, which has no ascender or descender.
 // The title's marker sat 3.65px low, centred on the title's box with the
-// margin under it (your note of 2026-10-28).
+// margin under it (your note of 2026-10-28). Since 2026-11-14 it sits a
+// quarter of the face's cap height less its x-height below the digits'
+// middle, where the line reads as centred (your Inbox: "1px down"); the
+// Calendar's heading keeps the digits' middle.
 
-import { expect, test } from '@playwright/test'
+
+import { expect, test, type Page } from '@playwright/test'
 import { launchWith } from './workspace.js'
 import { centreBelow, elementInk, textInk } from './ink.js'
+
+/** How far below its digits' middle `el`'s line reads as centred, from its face's heights. */
+function opticalDrop(page: Page, el: ReturnType<Page['locator']>): Promise<number> {
+  return el.evaluate((node) => {
+    const style = getComputedStyle(node)
+    const c = document.createElement('canvas').getContext('2d')!
+    c.font = `${style.fontWeight} 100px ${style.fontFamily}`
+    const cap = c.measureText('H').actualBoundingBoxAscent / 100
+    const x = c.measureText('x').actualBoundingBoxAscent / 100
+    return ((cap - x) / 4) * parseFloat(style.fontSize)
+  })
+}
 
 const STAMP = '[2026-10-28 Wed 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -25,8 +41,10 @@ test("today's marker stands centred on its date's line, on the page and on the C
       const marker = page.locator('.section-title-wrapper .today-marker')
       await expect(marker).toBeVisible()
       await page.waitForTimeout(300)
+      const drop = await opticalDrop(page, page.locator('.section-title'))
+      expect(drop).toBeGreaterThan(0.8)
       const off = centreBelow(await elementInk(page, marker), await textInk(page, page.locator('.section-title'), day))
-      expect(Math.abs(off), `the title's marker ${off.toFixed(2)}px below its date (${scheme})`).toBeLessThanOrEqual(0.75)
+      expect(Math.abs(off - drop), `the title's marker ${off.toFixed(2)}px below its date, ${drop.toFixed(2)} wanted (${scheme})`).toBeLessThanOrEqual(0.75)
     }
 
     // The continuous Calendar: today's heading, with a row so the day is made.

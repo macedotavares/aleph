@@ -4472,9 +4472,11 @@ span.file-chip-thumb {
   flex: none;
 }
 
-/* 19px: the chip's height (primitives.css). */
+/* 19px: the chip's height (primitives.css). Centred on the title's line,
+   then lowered to where the line reads as centred (`--font-text-optical-drop`,
+   about 1px at the title's size, your Inbox of 2026-11-14). */
 .section-title-wrapper.is-today > .today-marker {
-  margin-top: calc((var(--type-title-size) * var(--type-title-leading) - 19px) / 2);
+  margin-top: calc((var(--type-title-size) * var(--type-title-leading) - 19px) / 2 + var(--type-title-size) * var(--font-text-optical-drop));
 }
 
 /* The buttons are the shared button (`primitives.css`), its states with it. */
