@@ -343,6 +343,18 @@
   color: var(--ink);
 }
 
+/* A search whose matches the switches all hide says which switch, under
+   the field, in the focus line's dress; it wraps (your Inbox, 2026-11-15). */
+.graph-search-hidden {
+  margin-top: -4px;
+  font-size: var(--type-caption-size);
+  color: var(--ink-faint);
+}
+
+.graph-search-hidden-name {
+  color: var(--ink);
+}
+
 /* The switches are the shared `.switch` (primitives.css, D92). */
 
 .graph-controls-actions {

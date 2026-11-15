@@ -4,7 +4,7 @@
 // options brings it back with its lines (your answers of 2026-11-12).
 
 import { expect, test, type Page } from '@playwright/test'
-import { graphNode, graphScene, waitForGraph } from './graph.js'
+import { graphCamera, graphNode, graphScene, waitForGraph, waitForSettled } from './graph.js'
 import { gotoSection, launchWith } from './workspace.js'
 
 const STAMP = '[2026-11-12 Thu 09:00]'
@@ -55,6 +55,51 @@ test("a field's values draw no node, and an option waits for Show options", asyn
     await toggle.click()
     await shown(page, TODO).toBe(true)
     await expect.poll(optionLine).toBe(false)
+  } finally {
+    await ws.close()
+  }
+})
+
+// A search whose matches the switches all hide finds nothing on screen
+// (your Inbox, 2026-11-15: "terminado", an option, with Show options off,
+// left the view where the earlier letters had framed rows with nothing of
+// it): the view goes back to where it stood before the search moved it,
+// and a line under the field says which switch hides the match. With the
+// switch on, the search goes to it; cleared, the camera stays.
+test('a search whose match a switch hides goes back to where it began and says which switch', async () => {
+  const ws = await launchWith(ORG)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Graph')
+    await waitForGraph(page)
+    await waitForSettled(page)
+    const input = page.locator('.graph-search-input')
+    const hint = page.locator('.graph-search-hidden')
+    const before = await graphCamera(page)
+    const near = (a: { k: number; x: number; y: number }, b: { k: number; x: number; y: number }) =>
+      Math.abs(a.k - b.k) < 0.01 && Math.abs(a.x - b.x) < 1 && Math.abs(a.y - b.y) < 1
+
+    // "T" finds the task's row and tag, on screen, and the view frames them.
+    await input.click()
+    await input.pressSequentially('T')
+    await expect.poll(async () => near(await graphCamera(page), before)).toBe(false)
+    await expect(hint).toHaveCount(0)
+    // "Todo" finds the option alone, hidden: back where it began, and why.
+    await input.pressSequentially('odo')
+    await expect(hint).toHaveText('Todo is hidden: Show options is off')
+    await expect.poll(async () => near(await graphCamera(page), before)).toBe(true)
+    expect((await graphScene(page)).searching).toBe(false)
+
+    // The switch on, the search finds it on screen and goes to it.
+    await switchRow(page, 'Show options').click()
+    await expect(hint).toHaveCount(0)
+    await expect.poll(async () => (await graphScene(page)).searching).toBe(true)
+    await expect.poll(async () => near(await graphCamera(page), before)).toBe(false)
+    const found = await graphCamera(page)
+    // Cleared, the camera stays on what it found.
+    await input.fill('')
+    await expect.poll(async () => (await graphScene(page)).searching).toBe(false)
+    expect(near(await graphCamera(page), found)).toBe(true)
   } finally {
     await ws.close()
   }

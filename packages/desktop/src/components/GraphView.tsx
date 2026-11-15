@@ -173,6 +173,19 @@ function hiddenBy(shape: GraphShape, i: number, v: Visibility): boolean {
   )
 }
 
+/** The switches that hide node `i`, by their names on the card, in the card's order. */
+function hidingSwitches(shape: GraphShape, i: number, v: Visibility): string[] {
+  const kind = shape.kind[i]
+  const out: string[] = []
+  if (!v.showTags && kind === GRAPH_NODE_TAG) out.push('Show tags')
+  if (!v.showOptions && kind === GRAPH_NODE_OPTION) out.push('Show options')
+  if (!v.showUntagged && isMuted(shape, i)) out.push('Show untagged')
+  if (!v.showDays && kind === GRAPH_NODE_DAY) out.push('Show days')
+  return out
+}
+
+const SWITCH_ORDER = ['Show tags', 'Show options', 'Show untagged', 'Show days']
+
 const reducedMotion = (): boolean =>
   typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -472,7 +485,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
   // the build effect, called from outer effects keyed on the relevant state.
   // A node is its index in the shape (EA14d, part 3), -1 for none.
   const applyFocusRef = useRef<((i: number) => void) | null>(null)
-  const applySearchRef = useRef<((matches: Set<number>) => void) | null>(null)
+  const applySearchRef = useRef<((matches: Set<number>, searching: boolean) => void) | null>(null)
   // Applies the switches to the scene and places the labels again: a
   // hidden node makes no room and takes none.
   const applySwitchesRef = useRef<(() => void) | null>(null)
@@ -857,6 +870,36 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     }
     return out
   }, [found, searching, graph, showTags, showOptions, showUntagged, showDays])
+  // What a search finds that the switches all hide, and which switches: the
+  // card says so under the field, and the view stays off them (your Inbox,
+  // 2026-11-15). A local graph's walk took only what the switches show.
+  const searchHidden = useMemo<{ slots: number[]; switches: string[] } | null>(() => {
+    if (!searching || !graph || isLocal(graph) || searchMatches.size > 0) return null
+    const v = { showTags, showOptions, showUntagged, showDays }
+    const slots: number[] = []
+    const switches = new Set<string>()
+    for (const slot of found) {
+      const i = slot < graph.indexOf.length ? graph.indexOf[slot]! : -1
+      if (i < 0) continue
+      slots.push(slot)
+      for (const s of hidingSwitches(graph, i, v)) switches.add(s)
+    }
+    return slots.length === 0 ? null : { slots, switches: SWITCH_ORDER.filter((s) => switches.has(s)) }
+  }, [found, searching, graph, searchMatches, showTags, showOptions, showUntagged, showDays])
+  // The one hidden match's name, read by slot as the focus's is.
+  const [hiddenLabel, setHiddenLabel] = useState<string | null>(null)
+  const hiddenSlot = searchHidden !== null && searchHidden.slots.length === 1 ? searchHidden.slots[0]! : null
+  useEffect(() => {
+    setHiddenLabel(null)
+    if (hiddenSlot === null) return
+    let current = true
+    void names.want([hiddenSlot]).then(() => {
+      if (current) setHiddenLabel(names.label(hiddenSlot) ?? null)
+    })
+    return () => {
+      current = false
+    }
+  }, [hiddenSlot, names, data])
 
   // Build / rebuild the scene and its layout when data changes. The
   // canvas is painted imperatively, a frame at a time, so React never pays
@@ -2248,9 +2291,17 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     // In-graph search: highlight matches, dim everything else, frame the
     // viewport around the match bbox. Empty match set clears the highlight
     // and leaves the camera where it is.
-    applySearchRef.current = (matches) => {
+    // Where the camera stood before a search moved it: a search whose
+    // matches the switches all hide finds nothing on screen, and the view
+    // goes back there; the camera the earlier letters framed showed nodes
+    // with nothing of what was typed (your Inbox, 2026-11-15). A search
+    // cleared leaves the camera on what it found.
+    let searchFrom: ReturnType<typeof zoomTransform> | null = null
+    applySearchRef.current = (matches, searching) => {
       if (matches.size === 0) {
         scene.matches = null
+        if (searching && searchFrom !== null) canvasSel.call(zoomBehavior.transform, searchFrom)
+        searchFrom = null
         requestFrame()
         return
       }
@@ -2262,6 +2313,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       const framed = new Set([...matched].filter(i => scene.hidden[i] === 0))
       if (framed.size > 0) {
         framing = false
+        if (searchFrom === null) searchFrom = zoomTransform(canvas)
         canvasSel.call(zoomBehavior.transform, computeFitTransformFor(framed, 2.5))
       }
       requestFrame()
@@ -3032,8 +3084,8 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
 
   // Apply / clear search highlight when matches or the graph change.
   useEffect(() => {
-    applySearchRef.current?.(searchMatches)
-  }, [searchMatches])
+    applySearchRef.current?.(searchMatches, searching)
+  }, [searchMatches, searching])
 
   if (error) {
     return (
@@ -3099,6 +3151,16 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
             </div>
+            {searchHidden !== null && (
+              <div className="graph-search-hidden">
+                {searchHidden.slots.length === 1 ? (
+                  <><span className="graph-search-hidden-name">{hiddenLabel ?? 'The match'}</span> is hidden</>
+                ) : (
+                  `${searchHidden.slots.length} matches are hidden`
+                )}
+                {`: ${searchHidden.switches.join(' and ')} ${searchHidden.switches.length === 1 ? 'is' : 'are'} off`}
+              </div>
+            )}
             <label className="graph-control-row">
               <span className="graph-control-label">Local graph</span>
               <Switch checked={localOn} onChange={turnLocal} />
