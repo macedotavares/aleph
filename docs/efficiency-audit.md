@@ -1063,6 +1063,18 @@ its main process 0.42 / 1.7 / 9.0 / 139 s at 6k / 25k / 100k / 500k (275 /
 for 22,826 blocks, and the files held back for the computer that writes them
 17 s more. The window showed the change 249 s after the delete.
 
+**Built 2026-11-15** (EA15b part 8c, your answer: in place, in small
+steps): a take past 512 KiB of unheard log imports in the jobs process —
+one transaction with the heard offsets and a record of what to apply —
+and the session applies the record into the index in slices of 200 on its
+own connection, typing instant throughout, saves and the document's own
+work waiting for the landing, which clears the kept searches and lists
+and sends every window one whole change. A stop leaves nothing or the
+record, which the next open applies; this also closed the window a
+one-pass take had between keeping an update and applying it. A take under
+the threshold runs in one pass, as before. The 500k probe confirms the
+numbers.
+
 ### E22 — A rename of a node many values name rewrites each value's label *(high at scale)*
 
 Found 2026-11-09 by EA14b's measure
@@ -1229,6 +1241,15 @@ then the join, a take (E21), and the snapshot's build until M6 retires it.
 peak under a ceiling the run sets; a unit test holds a load's peak heap to
 a bound at 100k.
 
+**Built 2026-11-15** (EA15b part 8, `plans/ea15-the-budgets.md`, Part 8):
+the first open, a join, a large take and the idle check's render run in
+the jobs process, a utility process with a heap of its own, forked per
+job and killed once its answer lands. The unit test holds a 100k open's
+main-process heap growth under 128 MiB with the load in a real child
+(`open-heap.test.ts`, under `pnpm test:perf`; the folder's text alone is
+about 45 MiB there), and the sampler saw no growth. The 500k catalogue
+and the million's open are the probe's to confirm.
+
 ### E29 — The first open and a second computer's join hold the main process from start to end *(critical at scale)*
 
 Found 2026-11-14 by EA15a's measure. The load into a fresh index and a
@@ -1244,6 +1265,20 @@ worker thread, which E28 rules out at a million.
 reporting how far they've got, the index taken over when done as a rebuild
 behind the window is. **Test**: the probe's longest hold of the main
 process stays under a frame through a first open and a join at 100k.
+
+**Built and measured 2026-11-15** (EA15b part 8): the open and the join
+run in the jobs process, the session answers with a new `opening` status
+and the window shows how far the job has got, and the continuation opens
+the kept index the job left (8 ms at 100k). On the packaged build at
+100k, against a floor of 129 ms that the app's own start holds the main
+process on an empty workspace (its bundle's evaluation), a second
+computer's join held 152 ms to ready and 35 ms through the settle after,
+where EA15a measured 36 s; a first open that also seeds the document held
+412 ms, the seed's plan computed in one stretch at the open (about 280 ms
+of it, before part 8 too). The test's frame bar sits under the app's own
+floor at the probe's boundary, which spans the whole launch; the holds
+that remain are the floor, the seed's plan, and the kept open's settle
+passes (E32, part 6).
 
 ### E30 — A save renders its whole file *(high, every save at scale)*
 

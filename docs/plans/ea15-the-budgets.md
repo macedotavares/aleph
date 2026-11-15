@@ -458,6 +458,42 @@ moved onto it, and the first open through it, with the `opening` status
 and the plain screen; 8b the join and `intoIndex`; 8c the large take;
 8d the idle check (part 1d). Work: L.
 
+**Built 2026-11-15** (8a 3aa76915 and f9831da7, 8b 83c58688, 8c 333c0bc6,
+8d be34cb26, E28's heap test d1f16372), each as planned above, with these
+turns found while building:
+
+- The jobs process is forked per job and killed once its answer lands, in
+  place of the planned keep-alive with an idle stop: the fork costs a few
+  hundred milliseconds against jobs of seconds, and the heap goes back at
+  once, every time. The idle check pays the fork too, once per quiet
+  stretch after saves — measured small against its render.
+- The take's cut sharpened: the job writes `document.db` alone (the
+  import, the heavy half), in one transaction with the heard offsets and
+  an apply record, and the session applies the record into the index in
+  slices of 200 on its own connection. One process writes each database
+  at a time, every session trigger hears the writes, and the projections
+  keep the translator from echoing them. The one-transaction import also
+  closed a window the one-pass take had: a crash between keeping an
+  update and applying it lost the change; now a stop leaves nothing or
+  the record, and the next open applies it.
+- A session-level `ALEPH_TAKE_JOB_BYTES` joins `ALEPH_SAVE_POOL_BYTES`:
+  the tests send every take through the job with it.
+- The entry's answer is flushed by the host killing the child on receipt;
+  an exit from inside the process could drop the message first.
+- What the first probe at 100k named in the continuation was fixed after
+  (b295897f): the kept re-entry skips the passes the job just ran (216 →
+  8 ms), History's open-time catch-up and bundle read-in moved behind the
+  chain or into the job, the seed's tick is boxed by time, and the open
+  checks the phone's snapshot by two hashes scanned from the raw text
+  where parsing it held 195 ms. Against the 129 ms the app's own start
+  holds on an empty workspace, a join through the job then held 152 ms to
+  ready (36 s before part 8) and 35 ms through the settle; a first open
+  that also seeds held 412 ms, about 280 ms of it the seed's plan,
+  computed in one stretch before part 8 too. E29's frame bar sits under
+  that floor at the probe's boundary, which spans the whole launch: what
+  remains is the floor, the seed's plan, and the kept open's settle
+  passes, E32's (part 6).
+
 **Your answers, 2026-11-15**, each as recommended: a large take lands in
 place, in small steps — one copy of the data, typing instant throughout, a
 page opened mid-landing can show a mix, and saves wait for the end. And
