@@ -20,6 +20,9 @@
   "pnpm": {
     "patchedDependencies": {
       "@cosmos.gl/graph@3.5.1": "patches/@cosmos.gl__graph@3.5.1.patch"
-    }
+    },
+    "neverBuiltDependencies": [
+      "better-sqlite3"
+    ]
   }
 }
