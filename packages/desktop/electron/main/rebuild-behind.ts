@@ -1,11 +1,11 @@
 // The rebuild behind the window (EA11,
 // docs/plans/ea11-a-reload-that-takes-what-changed.md, §2; your answer of
 // 2026-10-28). An index another version of the load built serves as it is,
-// and a worker thread (`./rebuild-worker.ts`) builds a fresh one from the
-// files beside it. The session then brings the fresh one up to the files by
-// heading and swaps it in (`workspace-session.ts`).
+// and the workspace's jobs process (EA15b part 8, `./workspace-jobs.ts`,
+// a worker thread until then) builds a fresh one from the files beside it.
+// The session then brings the fresh one up to the files by heading and
+// swaps it in (`workspace-session.ts`).
 
-import { Worker } from 'node:worker_threads'
 import { join } from 'node:path'
 import Sqlite from 'better-sqlite3'
 import { DB_FILENAME } from './db/index.js'
@@ -48,25 +48,7 @@ export function buildBehind(job: RebuildJob): void {
   buildIndex(job.dir, job.name, job.text, (db, content) => loadFiles(db, content, { zone: job.zone, trash: job.trash }), local)
 }
 
-/** The worker thread that builds, at `workerPath` beside the main process's code. */
-export function startRebuildWorker(workerPath: string): StartRebuild {
-  return job => {
-    const worker = new Worker(workerPath, { workerData: job })
-    let settle: (result: Rebuilt) => void = () => {}
-    const done = new Promise<Rebuilt>(resolve => {
-      settle = result => {
-        settle = () => {}
-        resolve(result)
-      }
-    })
-    worker.once('message', (result: Rebuilt) => settle(result))
-    worker.once('error', err => settle({ ok: false, error: err.stack ?? err.message }))
-    worker.once('exit', code => settle({ ok: false, error: `the worker stopped (${code})` }))
-    return { done, stop: () => void worker.terminate() }
-  }
-}
-
-/** The same build in this thread, a turn of the event loop later: tests, which have no worker. */
+/** The same build in this thread, a turn of the event loop later: tests, which have no jobs process. */
 export const rebuildHere: StartRebuild = job => {
   let stopped = false
   const done = new Promise<Rebuilt>(resolve =>

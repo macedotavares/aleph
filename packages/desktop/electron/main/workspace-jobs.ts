@@ -1,0 +1,165 @@
+// The workspace's large jobs, in a process of their own (EA15b, part 8,
+// docs/plans/ea15-the-budgets.md): the rebuild behind the window first, and
+// the first open's build, a join, a large take and the idle check's render
+// as the parts after it land. The main process and its worker threads share
+// one V8 heap of about 4 GB (E28), and a utility process gets one of its
+// own, as the semantic index's already does (`services/semantic-search.ts`).
+//
+// One job at a time: the host queues what is asked while one runs. Each job
+// runs in a process forked for it and let go after it, so a job that held a
+// workspace's load gives its memory back at once. The job is described in
+// one message; it reads what it needs from the disk itself, and nothing
+// large crosses between the processes beyond what the job's description
+// carries today (the rebuild behind the window still carries its texts, a
+// call the plan names).
+//
+// The host is injected into the session, as the rebuild's worker thread was
+// (`StartRebuild`); without it, as in the unit tests, a job runs in the
+// session's process (`rebuildHere`).
+
+import { utilityProcess } from 'electron'
+import type { RebuildJob, Rebuilt } from './rebuild-behind.js'
+
+/** A job, named by its kind. Part 8a carries one; 8b to 8d add theirs. */
+export type WorkspaceJob = { kind: 'rebuild' } & RebuildJob
+
+/** How far a job has got, for the window's opening state (EA15d's plumbing). */
+export interface JobProgress {
+  phase: string
+  done?: number
+  total?: number
+}
+
+export type JobResult = Rebuilt
+
+/** What the host sends the process: the one job it runs. */
+export interface JobRequest {
+  job: WorkspaceJob
+}
+
+/** What the process sends back while it runs, and when it ends. */
+export type JobReply = { type: 'progress'; progress: JobProgress } | { type: 'done'; result: JobResult }
+
+export interface RunningJob {
+  done: Promise<JobResult>
+  /** At a quit or a switch: the process goes, and what it was building with it. */
+  stop(): void
+}
+
+export interface WorkspaceJobs {
+  run(job: WorkspaceJob, onProgress?: (p: JobProgress) => void): RunningJob
+  /** The app closes: whatever runs or waits is stopped. */
+  stop(): void
+}
+
+/** A forked process, as the host drives it: `utilityProcess`'s surface, fakeable in tests. */
+export interface JobChild {
+  postMessage(message: unknown): void
+  on(event: 'message', listener: (message: JobReply) => void): void
+  once(event: 'exit', listener: (code: number) => void): void
+  kill(): void
+}
+
+/** Forks the process a job runs in; the default is Electron's `utilityProcess`. */
+export type JobFork = () => JobChild
+
+function electronFork(workerPath: string): JobChild {
+  const child = utilityProcess.fork(workerPath, [], { serviceName: 'Aleph workspace jobs' })
+  return {
+    postMessage: message => child.postMessage(message),
+    on: (event, listener) => void child.on(event as 'message', listener),
+    once: (event, listener) => void child.once(event, listener),
+    kill: () => void child.kill(),
+  }
+}
+
+/** The host: one process per job, one job at a time, at `workerPath` beside the main process's code. */
+export function startWorkspaceJobs(workerPath: string, fork: JobFork = () => electronFork(workerPath)): WorkspaceJobs {
+  interface Waiting {
+    job: WorkspaceJob
+    onProgress?: (p: JobProgress) => void
+    settle: (result: JobResult) => void
+    stopped: boolean
+    child: JobChild | null
+  }
+  const queue: Waiting[] = []
+  let running: Waiting | null = null
+  let stopped = false
+
+  const next = (): void => {
+    if (running !== null || stopped) return
+    const item = queue.shift()
+    if (item === undefined) return
+    if (item.stopped) return next()
+    running = item
+    let child: JobChild
+    try {
+      child = fork()
+    } catch (err) {
+      running = null
+      item.settle({ ok: false, error: err instanceof Error ? (err.stack ?? err.message) : String(err) })
+      return next()
+    }
+    item.child = child
+    let done = false
+    const settle = (result: JobResult) => {
+      if (done) return
+      done = true
+      if (running === item) running = null
+      item.settle(result)
+      next()
+    }
+    child.on('message', (reply: JobReply) => {
+      if (reply.type === 'progress') {
+        item.onProgress?.(reply.progress)
+        return
+      }
+      settle(reply.result)
+      // The job's heap goes with its process.
+      child.kill()
+    })
+    // The process ends after it answers; one that ends first failed.
+    child.once('exit', code => settle({ ok: false, error: `the job's process stopped (${code})` }))
+    child.postMessage({ job: item.job } satisfies JobRequest)
+  }
+
+  return {
+    run(job, onProgress) {
+      let resolveDone: (result: JobResult) => void = () => {}
+      const done = new Promise<JobResult>(resolve => {
+        resolveDone = resolve
+      })
+      let settled = false
+      const settle = (result: JobResult) => {
+        if (settled) return
+        settled = true
+        resolveDone(result)
+      }
+      const item: Waiting = { job, ...(onProgress === undefined ? {} : { onProgress }), settle, stopped: false, child: null }
+      if (stopped) {
+        settle({ ok: false, error: 'stopped' })
+        return { done, stop: () => {} }
+      }
+      queue.push(item)
+      next()
+      return {
+        done,
+        stop: () => {
+          item.stopped = true
+          item.settle({ ok: false, error: 'stopped' })
+          item.child?.kill()
+        },
+      }
+    },
+    stop() {
+      stopped = true
+      for (const item of [running, ...queue]) {
+        if (item === null) continue
+        item.stopped = true
+        item.settle({ ok: false, error: 'stopped' })
+        item.child?.kill()
+      }
+      queue.length = 0
+    },
+  }
+}

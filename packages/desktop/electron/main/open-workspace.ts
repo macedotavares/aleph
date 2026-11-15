@@ -614,7 +614,8 @@ function keepPlacementIds(db: Database, placements: LocalState['placements']): v
 /**
  * Load `content` into a fresh index named `name` in `dir`, carrying what a
  * load can't rebuild (`local`), and close it: a rebuild's first half, which
- * the background rebuild runs on a worker (EA11, `../rebuild-worker.ts`).
+ * the background rebuild runs in the jobs process (EA11; EA15b part 8,
+ * `./workspace-jobs.ts`).
  */
 export function buildIndex(
   dir: string,

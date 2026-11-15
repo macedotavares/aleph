@@ -32,7 +32,8 @@ import { startSemanticIndex } from './services/semantic-search.js'
 import { startSearchRuns } from './services/search-runs.js'
 import { startSnapshotThread } from './org-sync/snapshot-builds.js'
 import { placesThread } from './graph-places.js'
-import { startRebuildWorker } from './rebuild-behind.js'
+import type { StartRebuild } from './rebuild-behind.js'
+import { startWorkspaceJobs, type WorkspaceJobs } from './workspace-jobs.js'
 import { DEFAULT_WINDOW_SIZE, placeOnDisplays, readWindowState, writeWindowState } from './window-state.js'
 import { preferenceStore, type PreferenceStore } from './preferences.js'
 import { watchAttention } from './activity-attention.js'
@@ -78,6 +79,8 @@ protocol.registerSchemesAsPrivileged([
 let session: WorkspaceSession | null = null
 /** The app's preferences, read once at bootstrap. */
 let appPreferences: PreferenceStore | null = null
+/** The workspace's large jobs' host (EA15b, part 8), stopped at quit. */
+let workspaceJobs: WorkspaceJobs | null = null
 
 /**
  * Open a workspace in place of the current one, and start the window over on
@@ -320,8 +323,11 @@ function bootstrap(): void {
   // The search thread's code sits beside the main process's (EA8).
   const startSearch: StartSearchRuns = (indexPath) =>
     startSearchRuns({ workerPath: path.join(__dirname, 'search-worker.js'), indexPath })
-  // And the rebuild behind the window (EA11).
-  const startRebuild = startRebuildWorker(path.join(__dirname, 'rebuild-worker.js'))
+  // And the workspace's large jobs, each in a process of its own (EA15b,
+  // part 8), the rebuild behind the window (EA11) among them.
+  const jobs = startWorkspaceJobs(path.join(__dirname, 'jobs-worker.js'))
+  workspaceJobs = jobs
+  const startRebuild: StartRebuild = job => jobs.run({ kind: 'rebuild', ...job })
   // And the phone's snapshot (EA12b).
   const startSnapshots: StartSnapshots = (indexPath, folder, db) =>
     startSnapshotThread({ workerPath: path.join(__dirname, 'snapshot-worker.js'), indexPath, folder, db })
@@ -508,6 +514,7 @@ let quitReady = false
 app.on('before-quit', event => {
   if (quitReady) {
     session?.close()
+    workspaceJobs?.stop()
     return
   }
   event.preventDefault()
