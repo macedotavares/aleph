@@ -262,7 +262,12 @@ export function renderTrash(db: Database, mainWritten: Carried): RenderedTrash {
     if (home > 0) places.unshift(...places.splice(home, 1))
     node.marks.push(`:TRASHED: ${formatOrgTimestamp(at, zone)}`)
     places.forEach((p, i) => {
-      node.marks.push(`:TRASHED_FROM${i === 0 ? '' : '+'}: ${formatTrashPlace(p, labelOf)}`)
+      // The first place is where a load puts the heading, the block's own
+      // place, as the org file writes a block whose only place is a
+      // reference (a pill row that held rows): no mark, so a load writes
+      // the line back as it reads it.
+      const place = i === 0 && p.reference ? { ...p, reference: false } : p
+      node.marks.push(`:TRASHED_FROM${i === 0 ? '' : '+'}: ${formatTrashPlace(place, labelOf)}`)
       reads.add(p.parentId)
       if (p.afterId !== null) reads.add(p.afterId)
     })

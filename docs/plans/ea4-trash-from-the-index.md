@@ -59,6 +59,9 @@ options). Two keys of the trash's own close its drawer:
   heading, and the example above would list the Library first. In the order
   they were made, a row typed on a page and tagged there listed the page
   first, and a load, which makes the Library's place first, swapped the two.
+  The first place carries no `reference`: a load puts the heading there as
+  the block's own place, as the org file writes a block whose only place is
+  a reference (a wrapper under a clone), so the mark came back without it.
 - Inside an entry, a row that lives elsewhere too (a clone, a tagged row the
   Library files) is a placement line, as in the org file; a block trashed on
   its own inside an entry keeps its own `:TRASHED:`.

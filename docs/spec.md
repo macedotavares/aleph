@@ -2197,7 +2197,10 @@ undo, and the Trash. The Trash holds what you deleted: a row Aleph takes
 away by itself as it tidies the outline (a lone mention swapped for its
 clone, an empty row the caret leaves, an emptied wrapper folded back) goes
 for good when it holds nothing more, and its undo makes it again (§7.2,
-§8.2; your answer of 2026-10-28). A link to a trashed node is struck through in subdued
+§8.2; your answer of 2026-10-28). Rows you deleted under an emptied
+wrapper don't hold it: they move out to where it stood, still in the
+trash, so the Trash lists them and never the wrapper, and Restore puts them
+beside the clone (your Inbox, 2026-11-15). A link to a trashed node is struck through in subdued
 ink and goes nowhere.
 
 **The Trash** (TV1, 2026-10-09, `docs/plans/trash-view.md`) is a section

@@ -783,6 +783,14 @@ export type DeletedRendering =
 export interface RemovedRow {
   block: { id: string; content: string; type: ContentKind | null; createdAt: number; updatedAt: number }
   placement: { id: string; parentId: string | null; position: string; createdAt: number; isReference: boolean }
+  /**
+   * The rows that sat under it in the trash, each its place's id and its
+   * position there, moved out to where it stood as it went: a pill row
+   * whose last row you deleted turns back into its node, and only that row
+   * stays in the Trash (your Inbox, 2026-11-15). Its undo puts them back
+   * under it.
+   */
+  held?: Array<{ placementId: string; position: string }>
 }
 
 /** A row swapped for its node: the node's new placement, and the row when it went for good (null: it went to the trash). */

@@ -11,8 +11,9 @@ import type { Database } from 'better-sqlite3'
 import { openDatabase } from '../db/index.js'
 import { addPropertyValue, addTag, createBlock, deleteTag, getBlockProperties } from '../services/blocks.js'
 import type { Ctx } from '../services/context.js'
-import { createPlacement } from '../services/placements.js'
-import { trashBlock } from '../services/trash.js'
+import { deleteRendering } from '../services/delete-rendering.js'
+import { convertToClone, createPlacement, reifyPlacementToWrapper, removePlacement, restoreRemovedRow } from '../services/placements.js'
+import { restoreBlock, trashBlock } from '../services/trash.js'
 import { loadWorkspace } from './load.js'
 import { renderWorkspace } from './sync.js'
 import { renderTrash } from './trash-render.js'
@@ -122,6 +123,57 @@ describe('the trash file', () => {
       const { trash, back, main, trashBack } = roundTrip(ctx, again)
       expect(trash).toContain(`:TRASHED_FROM: [[id:${LIBRARY}][Library]]`)
       expect(trash).toContain(`:TRASHED_FROM+: [[id:${HOME}][Home]] after [[id:${THIRD}][Third]]\n`)
+      expect(back).toBe(main)
+      expect(trashBack).toBe(trash)
+    })
+  })
+
+  // A pill row (First, held by reference under Lunch) that a row was nested
+  // under became a row of its own; deleting that row turned it back into
+  // the pill, and the row it had become went to the trash with the deleted
+  // row inside it, so the Trash listed "Marcos Alves", which you never
+  // deleted (your Inbox, 2026-11-15).
+  it('keeps only the row you deleted under a pill, which turns back leaving nothing of its own', () => {
+    withIndex((ctx, again) => {
+      const lunch = createBlock(ctx, 'Lunch', null, HOME, 'zz').block.id
+      const pill = createPlacement(ctx, FIRST, lunch, 'a0', true)
+      const wrapper = reifyPlacementToWrapper(ctx, pill.id).block.id
+      const nested = createBlock(ctx, 'Said at lunch', null, wrapper, 'a0')
+      deleteRendering(ctx, nested.placement.id)
+      const turned = convertToClone(ctx, pill.id, FIRST)
+      // The row it became is gone for good; the deleted row, still in the
+      // trash, stands where it stood.
+      expect(turned.removed?.held).toEqual([{ placementId: nested.placement.id, position: 'a0' }])
+      expect(ctx.db.prepare('SELECT 1 FROM blocks WHERE id = ?').get(wrapper)).toBeUndefined()
+      const { trash, back, main, trashBack } = roundTrip(ctx, again)
+      expect(trash).not.toContain(wrapper)
+      expect(trash).toMatch(new RegExp(`^\\* Said at lunch\\n:PROPERTIES:\\n:ID: ${nested.block.id}\\n`))
+      expect(trash).toContain(`:TRASHED_FROM: [[id:${lunch}][Lunch]] after [[id:${FIRST}][First]]\n`)
+      expect(back).toBe(main)
+      expect(trashBack).toBe(trash)
+
+      // Its undo, as History runs it: the row it became, the deleted row
+      // back under it, the pill's place peeled off, then the delete undone.
+      restoreRemovedRow(ctx, turned.removed!)
+      removePlacement(ctx, turned.placement.id)
+      restoreBlock(ctx, nested.block.id)
+      const under = ctx.db.prepare('SELECT block_id FROM placements WHERE parent_id = ? ORDER BY position').pluck().all(wrapper)
+      expect(under).toEqual([nested.block.id])
+      expect(ctx.db.prepare('SELECT parent_id FROM placements WHERE id = ?').pluck().get(pill.id)).toBe(lunch)
+    })
+  })
+
+  // A row whose only place is a reference (a pill row that held rows) has
+  // its heading at that place, where a load gives it its own place.
+  it('writes the first place of a row held only by reference with no mark, so a load writes it back', () => {
+    withIndex((ctx, again) => {
+      const lunch = createBlock(ctx, 'Lunch', null, HOME, 'zz').block.id
+      const pill = createPlacement(ctx, FIRST, lunch, 'a0', true)
+      const wrapper = reifyPlacementToWrapper(ctx, pill.id).block.id
+      createBlock(ctx, 'Said at lunch', null, wrapper, 'a0')
+      trashBlock(ctx, wrapper)
+      const { trash, back, main, trashBack } = roundTrip(ctx, again)
+      expect(trash).toContain(`:TRASHED_FROM: [[id:${lunch}][Lunch]]\n`)
       expect(back).toBe(main)
       expect(trashBack).toBe(trash)
     })

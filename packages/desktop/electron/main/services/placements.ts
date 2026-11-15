@@ -18,6 +18,7 @@ import {
   TAGS_BLOCK_ID,
   codeTitle,
   formatOrgLink,
+  generateNKeysBetween,
   QUOTE_KIND,
   noterPage,
   holdsInOrder,
@@ -1259,7 +1260,7 @@ export function keepingOwnWrappers<T>(ctx: Ctx, fn: () => T): T {
  * in a field. Such a row leaves nothing for the Trash to keep when Aleph
  * takes it away as it tidies the outline; anything more goes to the trash.
  */
-const BARE_ROW_SQL = `
+const bareRowSql = (children: string) => `
   SELECT b.id, b.content, b.type, b.created_at, b.updated_at, p.parent_id, p.position, p.created_at, p.is_reference
     FROM placements p JOIN blocks b ON b.id = p.block_id
    WHERE p.id = ?
@@ -1269,7 +1270,7 @@ const BARE_ROW_SQL = `
      AND b.clip_place IS NULL AND b.clip_document IS NULL
      AND b.id NOT IN (SELECT block_id FROM trash)
      AND NOT EXISTS (SELECT 1 FROM placements o WHERE o.block_id = b.id AND o.id != p.id)
-     AND NOT EXISTS (SELECT 1 FROM placements c WHERE c.parent_id = b.id)
+     AND NOT EXISTS (SELECT 1 FROM placements c WHERE c.parent_id = b.id${children})
      AND NOT EXISTS (SELECT 1 FROM block_tags WHERE block_id = b.id)
      AND NOT EXISTS (SELECT 1 FROM block_properties WHERE block_id = b.id)
      AND NOT EXISTS (SELECT 1 FROM block_hidden_fields WHERE block_id = b.id)
@@ -1280,9 +1281,12 @@ const BARE_ROW_SQL = `
      AND NOT EXISTS (SELECT 1 FROM property_definitions WHERE id = b.id)
      AND NOT EXISTS (SELECT 1 FROM block_property_values WHERE ref_block_id = b.id)
      AND NOT EXISTS (SELECT 1 FROM block_links WHERE target = b.id)`
+const BARE_ROW_SQL = bareRowSql('')
+// Bare but for rows under it that are in the trash: bare once they move out.
+const BARE_BUT_TRASHED_SQL = bareRowSql(' AND c.block_id NOT IN (SELECT block_id FROM trash)')
 
-export function bareRow(ctx: Ctx, placementId: string): RemovedRow | null {
-  const row = statement(ctx.db, BARE_ROW_SQL, { raw: true }).get(placementId) as
+export function bareRow(ctx: Ctx, placementId: string, sql = BARE_ROW_SQL): RemovedRow | null {
+  const row = statement(ctx.db, sql, { raw: true }).get(placementId) as
     | [string, string, ContentKind | null, number, number, string | null, string, number, number]
     | undefined
   if (row === undefined) return null
@@ -1309,7 +1313,38 @@ export function restoreRemovedRow(ctx: Ctx, row: RemovedRow): void {
     .run(block.id, block.content, block.type, block.createdAt, block.updatedAt)
   statement(ctx.db, 'INSERT INTO placements (id, block_id, parent_id, position, created_at, is_reference) VALUES (?, ?, ?, ?, ?, ?)')
     .run(placement.id, block.id, placement.parentId, placement.position, placement.createdAt, placement.isReference ? 1 : 0)
+  // The rows it held in the trash, back under it.
+  for (const h of row.held ?? []) {
+    statement(ctx.db, 'UPDATE placements SET parent_id = ?, position = ? WHERE id = ?').run(block.id, h.position, h.placementId)
+  }
   ctx.requestOrgSync()
+}
+
+/**
+ * The rows under a row that are in the trash, moved out to where it stands:
+ * after it under its parent, in their order, each keeping its trash. A pill
+ * row whose last row you deleted (a wrapper, `reifyPlacementToWrapper`)
+ * then goes for good as it turns back, and the Trash lists the row you
+ * deleted alone, where it was "Marcos Alves" with the row inside it, two
+ * entries for a node you never deleted (your Inbox, 2026-11-15). Restored,
+ * a row comes back beside the pill. Returns what its undo puts back.
+ */
+function moveTrashedRowsOut(ctx: Ctx, blockId: string, parentId: string, position: string): Array<{ placementId: string; position: string }> {
+  const rows = statement(
+    ctx.db,
+    'SELECT id, position FROM placements WHERE parent_id = ? AND block_id IN (SELECT block_id FROM trash) ORDER BY position, rowid',
+  ).all(blockId) as Array<{ id: string; position: string }>
+  if (rows.length === 0) return []
+  const next = pluckGet<string>(
+    ctx,
+    'SELECT position FROM placements WHERE parent_id = ? AND position > ? ORDER BY position LIMIT 1',
+    parentId,
+    position,
+  )
+  const keys = generateNKeysBetween(position, next ?? null, rows.length)
+  const move = statement(ctx.db, 'UPDATE placements SET parent_id = ?, position = ? WHERE id = ?')
+  rows.forEach((r, i) => move.run(parentId, keys[i]!, r.id))
+  return rows.map((r) => ({ placementId: r.id, position: r.position }))
 }
 
 export function convertToClone(
@@ -1369,7 +1404,12 @@ export function convertToClone(
   // 3. The container goes: for good when it holds nothing but its link and
   // this place, so the Trash lists only what you deleted (your answer of
   // 2026-10-28); to the trash otherwise, where an undo finds it.
-  const removed = bareRow(ctx, containerPlacementId)
+  let removed = bareRow(ctx, containerPlacementId)
+  if (removed === null && parentId !== null && bareRow(ctx, containerPlacementId, BARE_BUT_TRASHED_SQL) !== null) {
+    const held = moveTrashedRowsOut(ctx, containerBlockId, parentId, position)
+    removed = bareRow(ctx, containerPlacementId)
+    if (removed !== null) removed.held = held
+  }
   if (removed !== null) {
     removeForGood(ctx, removed)
   } else {

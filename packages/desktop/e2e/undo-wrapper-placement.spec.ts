@@ -94,3 +94,40 @@ test('a wrapper that stands elsewhere too stays there when its last row leaves i
     await ws.close()
   }
 })
+
+// A row nested under a clone made the clone's place a row of its own (a
+// wrapper); deleting that row turned it back into the clone and sent the
+// wrapper to the trash, the deleted row inside it, so the Trash listed
+// "Marcos Alves", which you never deleted (your Inbox, 2026-11-15).
+test('a row nested under a clone and deleted leaves the clone as it was, and that row alone in the Trash', async () => {
+  const ws = await launchWith(CLONE_ROW)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Home')
+    const coisas = editorOf(page, 'coisas')
+    if (!(await coisas.isVisible())) {
+      await page.locator('.outline-item-row').filter({ has: editorOf(page, 'mais coisas') }).first().locator('.outline-item-bullet').first().click()
+      await page.waitForTimeout(400)
+    }
+    await coisas.click()
+    await page.keyboard.press('Tab')
+    const wrapped = new RegExp(`\\*\\*\\*\\* \\[\\[id:${ANTONIO}\\]\\[António\\]\\]\\n:PROPERTIES:`)
+    await expect.poll(() => org(ws)).toMatch(wrapped)
+
+    await coisas.click({ button: 'right' })
+    await page.locator('.block-context-menu-item', { hasText: 'Delete block' }).click()
+    // The clone is a place of António again, and nothing else is left of the wrapper.
+    await expect.poll(() => org(ws)).not.toMatch(wrapped)
+    expect(org(ws)).toContain(`**** [[id:${ANTONIO}][António]]\n`)
+    await gotoSection(page, 'Trash')
+    await expect(page.locator('.trash-entry')).toHaveCount(1)
+    await expect(page.locator('.trash-entry .block-editor-input').first()).toHaveText('coisas')
+
+    // One undo puts the row back under the clone.
+    await gotoSection(page, 'Home')
+    await page.keyboard.press('Meta+z')
+    await expect.poll(() => org(ws)).toMatch(new RegExp(`${wrapped.source}[^*]*:END:\\n\\*\\*\\*\\*\\* coisas\\n`))
+  } finally {
+    await ws.close()
+  }
+})
