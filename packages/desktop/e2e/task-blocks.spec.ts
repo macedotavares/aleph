@@ -242,6 +242,70 @@ test('Enter on an empty task outdents it with its box, and Backspace takes the b
   }
 })
 
+/**
+ * Every frame painted over `ms`, from after the keys `press` sends: the
+ * caret's centre less the focused text's left edge, and that edge. Read
+ * after layout, as the frame paints (a 1px mark toggled each frame, its
+ * resize observed).
+ */
+async function caretFrames(page: Page, ms: number, press: () => Promise<void>) {
+  const frames = page.evaluate((ms) => new Promise<Array<{ off: number | null; left: number }>>((resolve) => {
+    const out: Array<{ off: number | null; left: number }> = []
+    const dot = document.createElement('div')
+    dot.style.cssText = 'position:fixed;left:0;top:0;height:1px;width:1px;pointer-events:none'
+    document.body.appendChild(dot)
+    const t0 = performance.now()
+    const ro = new ResizeObserver(() => {
+      const c = document.querySelector<HTMLElement>('.drawn-caret')
+      const cr = c && getComputedStyle(c).display !== 'none' ? c.getBoundingClientRect() : null
+      const left = (document.activeElement as HTMLElement).getBoundingClientRect().left
+      out.push({ off: cr ? cr.left + cr.width / 2 - left : null, left })
+    })
+    ro.observe(dot)
+    const tick = () => {
+      dot.style.width = dot.style.width === '2px' ? '1px' : '2px'
+      if (performance.now() - t0 < ms) requestAnimationFrame(tick)
+      else { ro.disconnect(); dot.remove(); resolve(out) }
+    }
+    requestAnimationFrame(tick)
+  }), ms)
+  await page.waitForTimeout(50)
+  await press()
+  return frames
+}
+
+// A tagged row's text runs inline with its chips, and an empty one keeps
+// its size as its box goes or comes: its caret stood where the text had
+// been, on the chip, until a key moved it (your recording, 2026-11-15).
+test('an empty tagged task’s caret moves with its text in the frame its box goes or comes', async () => {
+  const ws = await launchWith(`* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** A row above
+*** TODO   :bug:
+${drawer('tb000000-0000-4000-a000-0000000000b1')}`)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    const tagged = page.locator('.outline-item-row[data-row-key]', { has: page.locator('.block-tag', { hasText: 'bug' }) }).first()
+    const cell = (await tagged.locator('.block-title-cell').boundingBox())!
+    await page.mouse.click(cell.x + cell.width - 6, cell.y + cell.height / 2)
+    await expect(tagged.locator('.block-editor-input')).toBeFocused()
+    await expect(page.locator('.drawn-caret:not([data-off])')).toBeVisible()
+    await page.waitForTimeout(300)
+
+    for (const [label, key, boxes] of [['the box goes', 'Backspace', 0], ['the box comes', 'Meta+Enter', 1]] as const) {
+      const frames = await caretFrames(page, 300, () => page.keyboard.press(key))
+      await expect(tagged.locator(':scope > .task-checkbox')).toHaveCount(boxes)
+      // The text moved, and every frame drew the caret at its edge.
+      expect(new Set(frames.map((f) => Math.round(f.left))).size, `${label}: the text moved`).toBeGreaterThan(1)
+      const off = frames.filter((f) => f.off === null || Math.abs(f.off) > 1)
+      expect(off, `${label}: frames with the caret off the text's edge`).toEqual([])
+    }
+  } finally {
+    await ws.close()
+  }
+})
+
 test('Cmd+Enter on a selection ticks every box, then takes them off', async () => {
   const ws = await launchWith(TRIP)
   const { page } = ws

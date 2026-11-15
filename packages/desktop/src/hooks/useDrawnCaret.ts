@@ -89,7 +89,31 @@ export function useDrawnCaret(): void {
     let last: { position: Position; box: CaretBox; elTop: number } | null = null
     let translate = { x: 0, y: 0 }
 
-    const resizes = new ResizeObserver(() => schedule())
+    // The focused element's parent is watched too. Something beside it can
+    // move the text without changing its size: a task's box going from a
+    // tagged row whose text is empty moved its text 22px left, and the
+    // caret stood on the chip until a key moved it (your recording,
+    // 2026-11-15). The parent widens as the box goes, and the caret is
+    // placed in the frame it does: a resize is reported after layout and
+    // before paint. Its first report, as it's watched, waits for the frame
+    // the others wait for.
+    let watchedParent: HTMLElement | null = null
+    let parentSize: { width: number; height: number } | null = null
+    const resizes = new ResizeObserver((entries) => {
+      let moved = false
+      for (const e of entries) {
+        if (e.target !== watchedParent) continue
+        const { width, height } = e.contentRect
+        if (parentSize !== null && (parentSize.width !== width || parentSize.height !== height)) moved = true
+        parentSize = { width, height }
+      }
+      if (!moved || last === null) {
+        schedule()
+        return
+      }
+      if (frame !== 0) cancelAnimationFrame(frame)
+      update()
+    })
     const mutations = new MutationObserver(() => schedule())
 
     const off = () => {
@@ -99,6 +123,9 @@ export function useDrawnCaret(): void {
     const release = (el: HTMLElement) => {
       el.removeAttribute('data-caret-drawn')
       resizes.unobserve(el)
+      if (watchedParent) resizes.unobserve(watchedParent)
+      watchedParent = null
+      parentSize = null
     }
 
     const adopt = (el: HTMLElement) => {
@@ -108,6 +135,8 @@ export function useDrawnCaret(): void {
       drawnOn = el
       el.setAttribute('data-caret-drawn', '')
       resizes.observe(el)
+      watchedParent = el.parentElement
+      if (watchedParent) resizes.observe(watchedParent)
       mutations.observe(el, {
         childList: true,
         characterData: true,
