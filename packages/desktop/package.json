@@ -18,7 +18,7 @@
     "postinstall": "install-electron",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:perf": "ALEPH_PERF=1 vitest run pipeline-perf",
+    "test:perf": "ALEPH_PERF=1 vitest run pipeline-perf open-heap",
     "test:semantic": "ALEPH_EVAL=1 vitest run --project main semantic-eval",
     "test:cmdf": "vitest run --project main cmdf-graded",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
