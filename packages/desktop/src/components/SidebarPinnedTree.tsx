@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { MouseEvent as ReactMouseEvent } from 'react'
 import { TAGS_BLOCK_ID, type BlockWithPlacement } from '@aleph/shared'
 import { BlockBullet } from './BlockBullet.js'
+import { CollapsibleBody } from './CollapsibleBody.js'
 import { bulletGlyphFor } from '../lib/bullet-glyph.js'
 import { usePropertyDefinitionTypes } from '../contexts/PropertyDefinitionsContext.js'
 import { ContextMenu } from './ContextMenu.js'
@@ -160,15 +161,19 @@ function PinnedNode({ block, depth, isRoot, via = 'pin' }: { block: BlockWithPla
           {label || '(untitled)'}
         </button>
       </div>
-      {!collapsed && hasChildren && childItems.map((child) => (
-        <PinnedNode
-          key={child.placement.id}
-          block={child}
-          depth={depth + 1}
-          isRoot={false}
-          via={via}
-        />
-      ))}
+      {/* Its rows open and close on the disclosure's tween, as a row's
+          children do in the outline (motion rule 2; your Inbox, 2026-11-15). */}
+      <CollapsibleBody open={!collapsed && hasChildren} className="sidebar-pinned-children">
+        {childItems.map((child) => (
+          <PinnedNode
+            key={child.placement.id}
+            block={child}
+            depth={depth + 1}
+            isRoot={false}
+            via={via}
+          />
+        ))}
+      </CollapsibleBody>
       {menuPos && (
         <ContextMenu x={menuPos.x} y={menuPos.y} onClose={closeMenu} className="block-context-menu">
           <button

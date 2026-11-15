@@ -115,6 +115,46 @@ test('Pinned and the bottom group fold on a tween, through heights between', asy
   }
 })
 
+// A pinned row's own rows open and close as a row's children do in the
+// outline, on the disclosure's tween (your Inbox, 2026-11-15: they appeared
+// and went in one frame). Recent's rows are the same row.
+test('a pinned row opens and closes its rows on a tween, through heights between', async () => {
+  const ws = await launchWith(SOURCE)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    const heights = (ms: number) =>
+      page.evaluate((ms) => new Promise<number[]>((resolve) => {
+        const out: number[] = []
+        const end = performance.now() + ms
+        const tick = () => {
+          const el = document.querySelector('.sidebar-pinned-children')
+          out.push(el === null ? 0 : Math.round(el.getBoundingClientRect().height))
+          if (performance.now() < end) requestAnimationFrame(tick)
+          else resolve(out)
+        }
+        requestAnimationFrame(tick)
+      }), ms)
+    const between = (h: number[]) => {
+      const top = Math.max(...h)
+      return h.filter((x) => x > 2 && x < top - 2).length
+    }
+    const bullet = page.locator('.sidebar-pinned-node', { hasText: 'Project Alpha' }).locator('.outline-item-bullet')
+    const step = page.locator('.sidebar-pinned-title', { hasText: 'a step' })
+    await expect(step).toHaveCount(0)
+    let sampled = heights(900)
+    await bullet.click()
+    expect(between(await sampled)).toBeGreaterThan(2)
+    await expect(step).toBeVisible()
+    sampled = heights(900)
+    await bullet.click()
+    expect(between(await sampled)).toBeGreaterThan(2)
+    await expect(step).toHaveCount(0)
+  } finally {
+    await ws.close()
+  }
+})
+
 test('the chevron folds the bottom group with one of its sections in view, which opened it', async () => {
   const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
   const { page } = ws
