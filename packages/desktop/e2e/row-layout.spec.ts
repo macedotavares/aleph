@@ -235,4 +235,45 @@ test.describe('a row’s tags follow its text', () => {
       await ws.close()
     }
   })
+
+  // Your Inbox of 2026-11-15: in an empty tagged row the caret stood on the
+  // chip's left edge, the chip's space dropped at the line's start; after
+  // text it stands a space before it. The drawn caret and the chip's wash are
+  // solid, so their boxes are their ink across.
+  test('the caret stands as far from the first tag in an empty row as after text, emptied by typing too', async () => {
+    const ws = await launchWith(ORG)
+    const { page } = ws
+    try {
+      await gotoSection(page, 'Home')
+      // Read once the caret stands where the selection is: it's placed a frame after.
+      const gap = async (row: Locator) => {
+        await expect(page.locator('.drawn-caret:not([data-off])')).toBeVisible()
+        const textEnd = (await textLines(row)).at(-1)?.right ?? null
+        const caret = async () => (await page.locator('.drawn-caret').boundingBox())!
+        await expect.poll(async () => textEnd === null || Math.abs((await caret()).x + 1.25 - textEnd) < 2).toBe(true)
+        const chip = (await chips(row).first().boundingBox())!
+        const c = await caret()
+        return chip.x - (c.x + c.width)
+      }
+      const typed = rowOf(page, 'Weekly leads')
+      await editorOf(typed).click()
+      await page.keyboard.press('Meta+ArrowRight')
+      await expect.poll(() => caretAtEnd(page)).toMatchObject({ atEnd: true })
+      const afterText = await gap(typed)
+      expect(afterText).toBeGreaterThan(1)
+
+      const empty = page.locator('.outline-item-row', { has: page.locator('.block-tag', { hasText: 'idea' }) }).first()
+      const cell = (await empty.locator('.block-title-cell').boundingBox())!
+      await page.mouse.click(cell.x + cell.width - 6, cell.y + cell.height / 2)
+      await expect(editorOf(empty)).toBeFocused()
+      expect(Math.abs((await gap(empty)) - afterText)).toBeLessThanOrEqual(0.75)
+      // Emptied by typing: a letter typed and taken back.
+      await page.keyboard.type('a')
+      await page.keyboard.press('Backspace')
+      await expect(editorOf(empty)).toHaveText('')
+      expect(Math.abs((await gap(empty)) - afterText)).toBeLessThanOrEqual(0.75)
+    } finally {
+      await ws.close()
+    }
+  })
 })

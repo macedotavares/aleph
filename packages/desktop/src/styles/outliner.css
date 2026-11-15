@@ -433,6 +433,14 @@ body.outliner-dnd-active * {
   word-spacing: var(--space-2);
 }
 
+/* An empty row's chips keep the space they have after text: the first
+   chip's space falls at the line's start and is dropped, which stood the
+   chip where the caret stands (your Inbox, 2026-11-15). An editor emptied
+   by typing can hold a lone <br>. */
+.block-title-cell.has-inline-tags > .block-editor-input:is(:empty, :has(> br:only-child)) ~ .block-tags-inline {
+  margin-inline-start: var(--space-2);
+}
+
 /* Each chip centred on its line: its margin box as tall as the line, from
    the line's top, so a chip never makes a line taller. 19px is the chip's
    height (D1, primitives.css). The line's centre stands within half a pixel
