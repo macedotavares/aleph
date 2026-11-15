@@ -4160,6 +4160,12 @@ the org files. It fits the first release's onboarding (phase 3).
 
 ## 16. AI Features (undecided)
 
+Since 2026-11-14 (your answers, `docs/plans/mcp-and-api.md`): AI stays out
+of Aleph itself, and an AI app you turn on reaches the workspace through
+the Aleph MCP alone, reading and writing directly, each write an undo step
+named for the app and kept by History, each block it writes carrying its
+origin (`:ORIGIN:`). Planned in phase 1, not built.
+
 AI is parked, undecided, since 2026-09-29, and no phase plans a generative
 feature. Draft 18 planned four tiers over a provider-agnostic layer with
 user-supplied keys:

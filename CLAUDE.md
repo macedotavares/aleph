@@ -620,6 +620,10 @@ This extends the AI sandbox (spec §2, §16) to every outside source.
 A Claude Code session the user directs is the user's own hand, as a script
 they run is: its writes to the workspace (the backlog, through
 `pnpm backlog`) reach the file directly, and History keeps each version.
+So is a connection the user turns on (the MCP and the API, off until then,
+`docs/plans/mcp-and-api.md`, 2026-11-14): turning it on is the approval,
+its writes reach the graph directly, each an undo step named for the app
+that made it, recorded in the activity log and kept by History.
 
 ---
 
