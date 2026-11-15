@@ -9,6 +9,7 @@
 // Runs on a thread of its own (graph-settle.worker.ts); pure, for tests.
 
 import { forceCollide, forceManyBody, forceSimulation, type SimulationNodeDatum } from 'd3-force'
+import { NODE_R_ORDINARY } from './graph-node-size.js'
 
 /** Today's forces, as GraphView's tuning sets them. */
 export interface SettleForces {
@@ -294,6 +295,14 @@ export const SLEEP_EPS = 0.01
  * so the places differ from d3's in the last digits, the collision the
  * same. A node asleep (`SLEEP_EPS`) takes no turn of its own; an awake node
  * near it tests it, so a pair is tested while either of its nodes moves.
+ *
+ * The cells keep the size the largest node had before hubs grew
+ * (`NODE_R_ORDINARY`, 2026-11-15), and every node scans its radius and that
+ * size around it: cells sized by a hub of 96px had each node test about
+ * ten times the nodes. A node past that size is large, and is filed in
+ * every cell its disc reaches past the ordinary size, so a node scanning
+ * near it finds it there; a pair met in several of a scan's cells is
+ * tested in the first.
  */
 function collideFinish(input: SettleInput, ticks: number): Settle {
   const { free } = input
@@ -308,8 +317,16 @@ function collideFinish(input: SettleInput, ticks: number): Settle {
     r[i] = input.r[i]! + input.forces.collidePad
     if (r[i]! > most) most = r[i]!
   }
-  const cellOf = new Int32Array(n)
-  const items = new Int32Array(n)
+  // The ordinary size, and how far each node's disc reaches past it (above).
+  const ordinary = Math.min(most, NODE_R_ORDINARY + input.forces.collidePad)
+  const past = new Float64Array(n)
+  for (let i = 0; i < n; i++) past[i] = Math.max(0, r[i]! - ordinary)
+  // Each node's cells, columns and rows from and to.
+  const colLo = new Int32Array(n)
+  const colHi = new Int32Array(n)
+  const rowLo = new Int32Array(n)
+  const rowHi = new Int32Array(n)
+  let items = new Int32Array(n)
   let start = new Int32Array(1)
   let fill = new Int32Array(1)
   const awake = new Uint8Array(n).fill(1)
@@ -329,9 +346,9 @@ function collideFinish(input: SettleInput, ticks: number): Settle {
       if (py < y0) y0 = py
       if (py > y1) y1 = py
     }
-    // Cells twice the largest radius; a spread too wide for its nodes takes
+    // Cells twice the ordinary radius; a spread too wide for its nodes takes
     // larger cells, four a node at most.
-    let side = 2 * most
+    let side = 2 * ordinary
     let cols = Math.floor((x1 - x0) / side) + 1
     let rows = Math.floor((y1 - y0) / side) + 1
     while (cols * rows > 4 * n + 64) {
@@ -344,21 +361,37 @@ function collideFinish(input: SettleInput, ticks: number): Settle {
       start = new Int32Array(cells + 1)
       fill = new Int32Array(cells)
     } else start.fill(0, 0, cells + 1)
+    let filed = 0
     for (let i = 0; i < n; i++) {
-      const cell = Math.floor((y[i]! + vy[i]! - y0) / side) * cols + Math.floor((x[i]! + vx[i]! - x0) / side)
-      cellOf[i] = cell
-      start[cell + 1]!++
+      const px = x[i]! + vx[i]!
+      const py = y[i]! + vy[i]!
+      const e = past[i]!
+      const cl = Math.max(0, Math.floor((px - e - x0) / side))
+      const ch = Math.min(cols - 1, Math.floor((px + e - x0) / side))
+      const rl = Math.max(0, Math.floor((py - e - y0) / side))
+      const rh = Math.min(rows - 1, Math.floor((py + e - y0) / side))
+      colLo[i] = cl
+      colHi[i] = ch
+      rowLo[i] = rl
+      rowHi[i] = rh
+      for (let row = rl; row <= rh; row++) for (let col = cl; col <= ch; col++) start[row * cols + col + 1]!++
+      filed += (ch - cl + 1) * (rh - rl + 1)
     }
     for (let c = 0; c < cells; c++) start[c + 1]! += start[c]!
     fill.set(start.subarray(0, cells))
-    for (let i = 0; i < n; i++) items[fill[cellOf[i]!]!++] = i
+    if (items.length < filed) items = new Int32Array(filed)
+    for (let i = 0; i < n; i++) {
+      for (let row = rowLo[i]!; row <= rowHi[i]!; row++) {
+        for (let col = colLo[i]!; col <= colHi[i]!; col++) items[fill[row * cols + col]!++] = i
+      }
+    }
     for (let i = 0; i < n; i++) {
       if (awake[i] === 0) continue
       const ri = r[i]!
       const ri2 = ri * ri
       const xi = x[i]! + vx[i]!
       const yi = y[i]! + vy[i]!
-      const reach = ri + most
+      const reach = ri + ordinary
       const c0 = Math.max(0, Math.floor((xi - reach - x0) / side))
       const c1 = Math.min(cols - 1, Math.floor((xi + reach - x0) / side))
       const r0 = Math.max(0, Math.floor((yi - reach - y0) / side))
@@ -369,8 +402,10 @@ function collideFinish(input: SettleInput, ticks: number): Settle {
           for (let s = start[cell]!, e = start[cell + 1]!; s < e; s++) {
             const j = items[s]!
             // Each pair once: from the lower of two awake nodes, from the
-            // awake one of an awake and an asleep.
+            // awake one of an awake and an asleep; a large node met in
+            // several of the scan's cells, in the first.
             if (j === i || (j < i && awake[j] !== 0)) continue
+            if (past[j]! > 0 && (col !== Math.max(c0, colLo[j]!) || row !== Math.max(r0, rowLo[j]!))) continue
             let dx = xi - x[j]! - vx[j]!
             let dy = yi - y[j]! - vy[j]!
             let l = dx * dx + dy * dy

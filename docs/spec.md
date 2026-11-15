@@ -3633,10 +3633,12 @@ Edges across workspaces come with phase 5.
 
 ### 12.4 Node Visuals
 
-Size follows connections: a radius of base + √degree × factor, larger for
-tagged blocks and tags than for untagged ones. A tagged block is a disc in
-its first tag's colour, a tag a ring in its colour, an untagged block a
-smaller disc in faint ink (§5.4, tag colours). An edge between two coloured
+Size follows connections, by one curve for every node (2026-11-15,
+`lib/graph-node-size.ts`): each doubling of a node's links adds the same
+step, about 7px, from 4px to 96px, so a node with one link draws at 9px and
+a hub of 721 links at 68. A tagged block is a disc in its first tag's
+colour, a tag a ring in its colour, an untagged block a disc in faint ink
+(§5.4, tag colours). An edge between two coloured
 nodes runs a gradient from one colour to the other; with one untagged end
 it fades from the colour to the edge's grey; between untagged nodes it is
 grey. The resting weights sit on the ink steps the greyscale graph used, so

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { drag as d3Drag, type D3DragEvent } from 'd3-drag'
 import { select } from 'd3-selection'
 import { zoom as d3Zoom, zoomIdentity, zoomTransform, type ZoomBehavior } from 'd3-zoom'
+import { nodeRadiusFor } from '../lib/graph-node-size.js'
 import type { GraphEdgeKind, GraphNodeKind } from '@aleph/shared'
 import { useGraphData } from '../hooks/useGraphData.js'
 import type { GraphShape } from '../lib/held-graph.js'
@@ -209,16 +210,9 @@ const LOCAL_CHARGE = 0.3
 /** Why a local graph is built: a new focus, a new depth or switch, or a write. */
 type LocalWhy = 'fresh' | 'reflow' | 'keep'
 
+/** A node's radius, by its links alone, tagged or not (`lib/graph-node-size.ts`). */
 function nodeRadius(shape: GraphShape, i: number): number {
-  // Untagged blocks are visually subordinate — they're referenced atoms like
-  // "Berlin" rather than first-class library hubs, so we shrink them so the
-  // tagged hubs read as primary.
-  const muted = isMuted(shape, i)
-  const base = muted ? 3 : 6
-  const factor = muted ? 1.5 : 3
-  const cap = muted ? 10 : 28
-  const r = base + Math.sqrt(Math.max(0, shape.degree[i]!)) * factor
-  return Math.min(cap, Math.max(base, r))
+  return nodeRadiusFor(shape.degree[i]!)
 }
 
 // A node with no place and no placed neighbour starts on a disc sized to the

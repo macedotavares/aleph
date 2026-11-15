@@ -364,6 +364,34 @@ describe('the finish', () => {
     expect(ours).toBeLessThanOrEqual(theirs + 0.005)
   })
 
+  it('parts hubs past the ordinary size from the nodes around them as d3 does, asleep or not', () => {
+    // 1,500 small discs in clusters with 40 hubs of 40 to 96px among them
+    // (2026-11-15: hubs grow with their links): the cells keep the ordinary
+    // size, and a hub scans as far as it reaches.
+    const rand = rng(13)
+    const n = 1540
+    const x = new Float64Array(n)
+    const y = new Float64Array(n)
+    const r = new Float64Array(n)
+    for (let i = 0; i < n; i++) {
+      const c = Math.floor(rand() * 9)
+      const a = rand() * Math.PI * 2
+      const d = Math.sqrt(rand()) * 220
+      x[i] = (c % 3) * 600 + Math.cos(a) * d
+      y[i] = Math.floor(c / 3) * 600 + Math.sin(a) * d
+      // The hubs spread through the list, so they take their turns among the others.
+      r[i] = i % 38 === 0 ? 40 + rand() * 56 : 3 + rand() * 6
+    }
+    const before = covered(x, y, r)
+    const ours = covered(...(Object.values(finish(x, y, r, 1, 120)).slice(0, 2) as [Float64Array, Float64Array]), r)
+    const theirs = covered(...(Object.values(d3Finish(x, y, r, 1, 120)) as [Float64Array, Float64Array]), r)
+    expect(before).toBeGreaterThan(0.3)
+    expect(ours).toBeLessThanOrEqual(theirs + 0.005)
+    // A hub left asleep beside a small disc that moves still parts from it.
+    const hub = finish(Float64Array.from([0, 30]), Float64Array.from([0, 0]), Float64Array.from([90, 5]), 1, 60, Uint8Array.from([0, 1]))
+    expect(Math.hypot(hub.x[1]! - hub.x[0]!, hub.y[1]! - hub.y[0]!)).toBeGreaterThan(95)
+  })
+
   it('holds a node it doesn\'t free where it stands', () => {
     const x = Float64Array.from([0, 2, 4, 300])
     const y = Float64Array.from([0, 1, 0, 0])
