@@ -1,4 +1,5 @@
 import { useConnectionSteps } from './hooks/useConnectionSteps.js'
+import { usePlaceReadings } from './hooks/usePlaceReadings.js'
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { Outliner } from './components/Outliner.js'
 import { CollapsibleBody } from './components/CollapsibleBody.js'
@@ -950,6 +951,8 @@ export default function App() {
   useReadAhead()
   // A connection's writes, as steps of the undo (docs/plans/mcp-and-api.md).
   useConnectionSteps()
+  // Where the Mac is, while Settings › Places is on (docs/plans/where-made.md).
+  usePlaceReadings()
 
   useEffect(() => {
     // The push first: a workspace opening in the jobs process flips to ready

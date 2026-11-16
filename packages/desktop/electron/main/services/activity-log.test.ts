@@ -34,7 +34,7 @@ function setup(start = 1_000_000_000_000, recordActivity = true) {
   dirs.push(dir)
   const db = openActivityDb(dir)
   let t = start
-  let prefs: Preferences = { recordActivity, keymap: {}, connections: { mcp: false, api: false, token: null } }
+  let prefs: Preferences = { recordActivity, keymap: {}, connections: { mcp: false, api: false, token: null }, places: { on: false, precision: 'neighbourhood' } }
   const preferences: PreferenceStore = { get: () => prefs, set: p => { prefs = { ...prefs, ...p } } }
   const index = new Database(':memory:')
   index.exec('CREATE TABLE placements (id TEXT PRIMARY KEY, block_id TEXT NOT NULL, parent_id TEXT)')

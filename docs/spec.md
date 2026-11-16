@@ -887,6 +887,14 @@ The workspace is a tree, and a graph, of blocks. A block has:
 - **Template marks** on a row copied from a tag's Template.
 - **Other names**, which a mention can use and a search finds it by
   (§7.4), written as `:ALIASES:`. Not on a tag, a field or a day.
+- **Where it was made**, when Settings › Places is on (since 2026-11-16,
+  `docs/plans/where-made.md`; this Mac's, off until turned on): a row you
+  make links to the finest place it was made in, `:MADE_AT: [[id:…]]`, a
+  place node in the Library tagged #place with `:GEO:`, `:RADIUS:` and,
+  for a place of yours that records nothing, `:QUIET: t`, part of the place
+  above it (Alvalade, Lisboa, Portugal). Places are named by OpenStreetMap,
+  which turning it on agrees to; your own (Home) come first. Its page says
+  "Made in Alvalade, Lisboa, Portugal" under its title.
 - **Where it came from**, when it wasn't typed in Aleph (since 2026-11-16,
   `docs/plans/mcp-and-api.md`): `pasted` for text from outside Aleph, `phone`
   for a capture from the phone, `mcp <app>` for a row an app wrote through
@@ -4463,6 +4471,10 @@ Dow HH:MM]` in the home zone on a done task, then any `SCHEDULED: <…>` and
 :ALIASES: marta "Marta T."              its other names, org-roam's quoting
 :ORIGIN: mcp Claude, edited             where it came from, when not typed in Aleph
 :CHANGED_BY: Claude                     the app that changed it since your last edit
+:MADE_AT: [[id:<uuid>]]                 the place it was made in
+:GEO: 38.7486,-9.1452                   a place's coordinates
+:RADIUS: 1000                           a place's radius, in meters
+:QUIET: t                               a place of yours whose notes record nothing
 :KIND: search|code|quote|trail|fields|template|options|value
 :QUERY: <one-line JSON>                 search nodes
 :FROM: [[id:<uuid>][X]]                 a trail's question (§11.15)
@@ -4484,7 +4496,7 @@ Dow HH:MM]` in the home zone on a done task, then any `SCHEDULED: <…>` and
 A property definition's drawer holds `:ID:`, `:CREATED:`, `:UPDATED:`,
 `:TYPE:`, `:MULTI:`, and `:SET_BY:`, `:VALUES: fixed`, `:SUGGEST: false`
 and `:DEFAULT:` only when they differ from the defaults. The
-reserved keys are `ID CREATED UPDATED ALIASES ORIGIN CHANGED_BY TYPE MULTI
+reserved keys are `ID CREATED UPDATED ALIASES ORIGIN CHANGED_BY MADE_AT GEO RADIUS QUIET TYPE MULTI
 REQUIRED HIDDEN VALUES SUGGEST DEFAULT SET_BY LAST_REPEAT KIND
 QUERY FROM TO SORT GROUP FILTER WHERE TEMPLATE_TAG TEMPLATE_SOURCE`, and a tag's `COLOR EXTENDS CHILDREN TASK
 TASK_FIELD TASK_DONE TASK_TODO CLIPPINGS`, case-sensitive. `:ALIASES:` separates names

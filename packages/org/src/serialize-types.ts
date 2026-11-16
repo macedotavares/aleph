@@ -102,6 +102,8 @@ export interface SerializeData {
    */
   /** Where each block came from and who changed it last (`:ORIGIN:`, `:CHANGED_BY:`), when not typed by you. */
   origins: Map<string, { origin: string | null; changedBy: string | null }>
+  /** Where each block was made, and each place's coordinates, radius and quiet (docs/plans/where-made.md). */
+  places: Map<string, { madeAt: string | null; geo: string | null; radius: number | null; quiet: boolean }>
   views: Map<string, { sort: string | null; group: string | null; filter: string | null; where?: string | null; show: string | null }>
   /**
    * holderId -> the values whose headings it writes (FD5, docs/plans/fields.md):
@@ -191,6 +193,7 @@ export function emptySerializeData(zone: string): SerializeData {
     blockSearchQueries: new Map(),
     trails: new Map(),
     origins: new Map(),
+    places: new Map(),
     views: new Map(),
     valueHeadings: new Map(),
     codeHeaders: new Map(),

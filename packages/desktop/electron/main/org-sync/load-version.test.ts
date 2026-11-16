@@ -33,7 +33,7 @@ import { listOrgFiles, readOrgTexts } from '../workspace-folder.js'
 // Version 12 keeps the spaces a heading's text ends in, as a save wrote them
 // (2026-11-14): a load before it dropped them. Version 13 reads a
 // definition's `:FROM_PARENT: t` (docs/plans/field-from-parent.md).
-const RECORDED = { version: 15, digest: '407106524c998fa4' }
+const RECORDED = { version: 16, digest: '7aec7420c299bbf9' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 

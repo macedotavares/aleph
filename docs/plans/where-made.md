@@ -82,3 +82,41 @@ unless you publish them.
   round-tripped (LOAD_VERSION rises with the new keys).
 - The phone's captures carrying the reading (`captures/<id>.json`'s version
   rises, M2).
+
+## As built (2026-11-16, autopilot)
+
+- **The reading**: the window's own `navigator.geolocation` (Chromium's
+  location, Core Location on the Mac, which macOS asks about once in the
+  words of `NSLocationUsageDescription`), every five minutes and on focus
+  while Places is on (`usePlaceReadings`), handed to the main process
+  (`places.ts`); a reading over ten minutes old is none. Taken as: no
+  native helper, since Chromium already reads Core Location.
+- **The name**: OpenStreetMap's Nominatim on every system, asked with a
+  generic client name in the system's language (`lookupPlace`); turning
+  Places on is the yes the plan asked for, its words in the settings.
+  Taken as: Nominatim on the Mac too, where the plan named CLGeocoder.
+- **The places** (`services/places.ts`): a reading inside a place takes the
+  one with the smallest radius, so a named place comes before the
+  neighbourhood; a quiet one records nothing. Outside, the lookup's
+  country, city, neighbourhood and street are made once each, in the
+  Library tagged #place, each part of the one above by the part-of field
+  (made once as "part of" when no field is marked so). Radii: 50 m, 1 km,
+  10 km, 500 km.
+- **The stamp**: after a gesture that makes rows (`create_block`,
+  `apply_outline_edit`, `paste_rows`, `duplicate_rows`), its new rows (none
+  of the workspace's own structure, none a place) take the place,
+  `blocks.made_at`, once the place is named.
+- **In the file**: `:MADE_AT: [[id:…]]` (bare: a label would read another
+  block's text, which the writer would then have to follow), `:GEO:`,
+  `:RADIUS:`, `:QUIET: t` (migration v33, LOAD_VERSION 16, kept by the
+  devices' document).
+- **Settings › Places**: the switch, how finely (Address, Neighbourhood,
+  City), your places with a switch each (link notes made here, or record
+  nothing), and "Name where you are…", which makes one at 150 m, part of
+  the neighbourhood the lookup names there. Taken as: no map to confirm on.
+- **The page**: "Made in Alvalade, Lisboa, Portugal" under its title, each
+  place opening its page.
+- **Not built**: the phone half (its captures carrying their reading), and
+  a search by place; both filed.
+- Checks: `places.test.ts`, `load-version.test.ts`, `document.test.ts`,
+  `e2e/where-made.spec.ts` (emulated location, a stand-in lookup).

@@ -5,6 +5,7 @@
 // behind it (./workspace-session.ts), register IPC, and open the window.
 
 import { Connections } from './connections.js'
+import { Places } from './places.js'
 import { IS_MAC, QUITS_WITH_LAST_WINDOW, WINDOW_MATERIAL } from './platform.js'
 import { app, BrowserWindow, ipcMain, net, protocol, screen, session as electronSession, shell } from 'electron'
 import { WORKSPACE_LEFT_OUT_CHANNEL, WORKSPACE_RELOADED_CHANNEL } from './ipc/graph-changed.js'
@@ -82,6 +83,8 @@ let session: WorkspaceSession | null = null
 let appPreferences: PreferenceStore | null = null
 /** The connections you turn on (docs/plans/mcp-and-api.md). */
 let connections: Connections | null = null
+/** Where nodes are made, on this Mac (docs/plans/where-made.md). */
+let places: Places | null = null
 /** The workspace's large jobs' host (EA15b, part 8), stopped at quit. */
 let workspaceJobs: WorkspaceJobs | null = null
 
@@ -333,6 +336,8 @@ function bootstrap(): void {
     scriptPath: app.isPackaged ? path.join(process.resourcesPath, 'aleph-mcp.cjs') : path.join(app.getAppPath(), 'resources', 'aleph-mcp.cjs'),
   })
   connections.apply()
+  // Where nodes are made, on this Mac (docs/plans/where-made.md).
+  places = new Places(preferences)
   // The search thread's code sits beside the main process's (EA8).
   const startSearch: StartSearchRuns = (indexPath) =>
     startSearchRuns({ workerPath: path.join(__dirname, 'search-worker.js'), indexPath })
@@ -379,6 +384,7 @@ function bootstrap(): void {
     newWindow: () => { createWindow({ primary: false }) },
     reportWindowMiss: (text: string) => current.reportWindowMiss(text),
     connections,
+    places,
   })
 }
 

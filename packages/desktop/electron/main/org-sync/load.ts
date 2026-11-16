@@ -816,14 +816,15 @@ export function writeTagFieldSettings(db: Database, definitions: readonly Defini
 
 export function writeTree(db: Database, steps: readonly TreeStep[], now: number, lookups: TreeLookups, scope: TreeScope = EVERYTHING): void {
   const insertBlock = db.prepare(
-    'INSERT INTO blocks (id, content, type, kind, template_tag, template_source_id, note, task_state, closed_at, planning, last_repeat, code_header, clip_place, clip_document, aliases, origin, changed_by, created_at, updated_at) ' +
-      'VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ' +
+    'INSERT INTO blocks (id, content, type, kind, template_tag, template_source_id, note, task_state, closed_at, planning, last_repeat, code_header, clip_place, clip_document, aliases, origin, changed_by, made_at, geo, radius, place_quiet, created_at, updated_at) ' +
+      'VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ' +
       'ON CONFLICT(id) DO UPDATE SET ' +
       'content = excluded.content, type = excluded.type, kind = excluded.kind, ' +
       'template_tag = excluded.template_tag, template_source_id = excluded.template_source_id, ' +
       'note = excluded.note, task_state = excluded.task_state, closed_at = excluded.closed_at, ' +
       'planning = excluded.planning, last_repeat = excluded.last_repeat, code_header = excluded.code_header, clip_place = excluded.clip_place, clip_document = excluded.clip_document, aliases = excluded.aliases, ' +
-      'origin = excluded.origin, changed_by = excluded.changed_by, updated_at = excluded.updated_at',
+      'origin = excluded.origin, changed_by = excluded.changed_by, made_at = excluded.made_at, geo = excluded.geo, radius = excluded.radius, ' +
+      'place_quiet = excluded.place_quiet, updated_at = excluded.updated_at',
   )
   const anchorCreated = db.prepare('SELECT created_at FROM blocks WHERE id = ?').pluck()
   const insertSearchQuery = db.prepare(
@@ -902,6 +903,11 @@ export function writeTree(db: Database, steps: readonly TreeStep[], now: number,
         // Where it came from, and the app that changed it last (docs/plans/mcp-and-api.md).
         block.origin,
         block.changedBy,
+        // Where it was made, and a place's own lines (docs/plans/where-made.md).
+        madeAtId(block.madeAt),
+        block.geo,
+        block.radius === null || !Number.isFinite(Number(block.radius)) ? null : Math.round(Number(block.radius)),
+        block.quiet ? 1 : null,
         blockCreatedAt,
         blockUpdatedAt,
       )
@@ -1381,4 +1387,11 @@ export function runRepairPasses(
 
   // 16. What the trash holds, after the places the passes changed (EA4).
   settleTrashHeld(db)
+}
+
+/** `:MADE_AT:`'s place, from its link (`[[id:…]]`, labelled or not), or null. */
+function madeAtId(written: string | null): string | null {
+  if (written === null) return null
+  const m = /\[\[id:([^\]]+)\]/.exec(written)
+  return m === null ? null : m[1]!.trim()
 }

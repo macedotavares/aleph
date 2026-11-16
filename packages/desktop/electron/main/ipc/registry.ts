@@ -19,6 +19,7 @@ import * as placements from '../services/placements.js'
 import * as listWindow from '../services/list-window.js'
 import * as listFilter from '../services/list-filter.js'
 import * as connectionTools from '../services/connection-tools.js'
+import * as places from '../services/places.js'
 import * as entriesWindow from '../services/entries-window.js'
 import * as outlineEdit from '../services/outline-edit.js'
 import * as search from '../services/search.js'
@@ -226,6 +227,10 @@ export const HANDLERS: Record<string, Handler> = {
   // undo as you, a redo as its app.
   apply_connection_ops: (c, x) => connectionTools.applyStepOps(c, a(x, 'ops'), a<string | null>(x, 'app')),
   get_list_filter_counts: (c, x) => listFilter.listFilterCounts(c, a(x, 'list')),
+  // Where a node was made (docs/plans/where-made.md).
+  get_made_in: (c, x) => places.madeIn(c, a(x, 'id')),
+  get_named_places: (c) => places.namedPlaces(c),
+  set_place_quiet: (c, x) => places.setPlaceQuiet(c, a(x, 'id'), a(x, 'quiet')),
   placements_under: (c, x) => placements.placementsUnder(c, a(x, 'rootId'), a(x, 'placementIds')),
   count_rows_under: (c, x) => placements.countRowsUnder(c, a(x, 'blockIds')),
   create_placement: (c, x) =>

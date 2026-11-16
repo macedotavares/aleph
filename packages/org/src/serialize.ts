@@ -200,6 +200,13 @@ function renderBlock(
   const origin = data.origins?.get(blockId)
   if (origin?.origin != null) out.push(`:ORIGIN: ${origin.origin}\n`)
   if (origin?.changedBy != null) out.push(`:CHANGED_BY: ${origin.changedBy}\n`)
+  // Where it was made, as a link its place, and a place's own lines
+  // (docs/plans/where-made.md): written only when set.
+  const place = data.places?.get(blockId)
+  if (place?.madeAt != null) out.push(`:MADE_AT: [[id:${place.madeAt}]]\n`)
+  if (place?.geo != null) out.push(`:GEO: ${place.geo}\n`)
+  if (place?.radius != null) out.push(`:RADIUS: ${place.radius}\n`)
+  if (place?.quiet === true) out.push(':QUIET: t\n')
   if (kind !== undefined && kind !== '') {
     out.push(`:KIND: ${kind}\n`)
     if (kind === 'search') {

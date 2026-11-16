@@ -8,6 +8,8 @@
 // so the `NotFound:` / `Database error:` prefixes the Rust produced are
 // unchanged.
 
+import { MAKES_ROWS, lookupPlace, type Places, type PlacesSettings } from '../places.js'
+import { namePlaceHere, placeFor } from '../services/places.js'
 import type { ArticleBlock, KeepParts, KeepProgress, KeptPage } from '@aleph/shared'
 import { ARCHIVES, estimateKeep, foldCopy, readArticle } from '../keep-page.js'
 import { makeKeptPage } from '../services/keep-page.js'
@@ -72,6 +74,8 @@ export interface IpcDeps {
   reportWindowMiss?: (text: string) => void
   /** The connections you turn on: the MCP and the local API (docs/plans/mcp-and-api.md). */
   connections?: Connections | null
+  /** Where nodes are made, on this Mac (docs/plans/where-made.md). */
+  places?: Places | null
 }
 
 /** The absolute file a renderer-supplied relPath may touch: inside the
@@ -188,7 +192,11 @@ export function registerIpc(deps: IpcDeps): void {
       // A write is logged for the activity log once it returns; a read, or a
       // call that fails, is not.
       const logged = ctx.activity?.beforeCall(ctx.db, channel, args ?? {}) ?? null
-      const out = handler(ctx, args ?? {})
+      // Rows a gesture makes are stamped with where they were made (docs/plans/where-made.md).
+      const places = deps.places !== undefined && deps.places !== null && MAKES_ROWS.has(channel) ? deps.places : null
+      const since = places?.before(ctx) ?? 0
+      const raw = handler(ctx, args ?? {})
+      const out = places === null ? raw : raw instanceof Promise ? raw.then((v: unknown) => (void places.after(ctx, since), v)) : (void places.after(ctx, since), raw)
       // An async handler fails later, past this try: its failure gets the
       // same wrapping and logging.
       if (out instanceof Promise) {
@@ -485,6 +493,17 @@ export function registerIpc(deps: IpcDeps): void {
     if (blocks === null && copy === null && archived.length === 0) return { pageId: null, linkRowId: null, title, failed }
     const made = makeKeptPage(ctx, { rowId, url, title, blocks, copy, archived })
     return { ...made, title, failed }
+  })
+  // Settings › Places (docs/plans/where-made.md): this Mac's, and the window's reading.
+  ipcMain.handle('aleph:get_places', () => deps.places?.settings() ?? null)
+  ipcMain.handle('aleph:set_places', (_e, patch: Partial<PlacesSettings>) => deps.places?.set(patch) ?? null)
+  ipcMain.handle('aleph:place_reading', (_e, reading: { lat: number; lon: number; accuracy: number }) => deps.places?.setReading(reading))
+  ipcMain.handle('aleph:name_place_here', async (_e, name: string) => {
+    const ctx = deps.getCtx()
+    const reading = deps.places?.current() ?? null
+    if (ctx === null || reading === null) throw AppError.invalidInput('Aleph doesn’t know where this Mac is yet.')
+    const around = await placeFor(ctx, reading, 'neighbourhood', lookupPlace).catch(() => null)
+    return namePlaceHere(ctx, name, reading, 150, around)
   })
   // Settings › Connections (docs/plans/mcp-and-api.md).
   ipcMain.handle('aleph:get_connections', () => deps.connections?.state() ?? null)

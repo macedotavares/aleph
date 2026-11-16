@@ -1,0 +1,210 @@
+// Where a node was made (docs/plans/where-made.md): a reading taken to a
+// place node, the finest place it was made in, places chained by their
+// part-of field up to the country; and the rows you made stamped with it.
+//
+// A reading inside a place you have takes it, the place with the smallest
+// radius first, so a named place (Home, Work) comes before the
+// neighbourhood the lookup names, and a quiet one records nothing. Outside
+// every place, the lookup names it, and the places it names are made once:
+// a place the lookup names as one you have, under the same parent, is that
+// one. Nothing here reaches the web: `lookup` does, and asks first.
+
+import type { Ctx } from './context.js'
+import { addPropertyValue, addTag, createBlock, createPropertyDefinition, getPropertyDefinitions, updatePropertyDefinition } from './blocks.js'
+import { fieldRowId } from './tag-fields.js'
+import { FIELDS_KIND, OPTIONS_KIND, TAGS_BLOCK_ID, TEMPLATE_KIND } from '@aleph/shared'
+
+/** The tag every place takes, made once. */
+export const PLACE_TAG = 'place'
+
+/** How fine a place a note records: a street address, a neighbourhood, a city. */
+export type Precision = 'address' | 'neighbourhood' | 'city'
+
+/** A place's radius at its grain, in meters. */
+export const GRAIN_RADIUS: Record<Precision | 'country', number> = { address: 50, neighbourhood: 1000, city: 10_000, country: 500_000 }
+
+/** Where the device is: degrees, and how far off it may be, in meters. */
+export interface Reading {
+  lat: number
+  lon: number
+  accuracy: number
+}
+
+/** What the lookup names at a reading: the finest grain asked, and the places above it. */
+export interface LookedUp {
+  address?: string
+  neighbourhood?: string
+  city?: string
+  country?: string
+}
+
+export type Lookup = (reading: Reading, precision: Precision) => Promise<LookedUp>
+
+/** The distance between two readings, in meters (the haversine). */
+export function metersBetween(a: { lat: number; lon: number }, b: { lat: number; lon: number }): number {
+  const rad = Math.PI / 180
+  const dLat = (b.lat - a.lat) * rad
+  const dLon = (b.lon - a.lon) * rad
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLon / 2) ** 2
+  return 2 * 6_371_000 * Math.asin(Math.sqrt(h))
+}
+
+const parseGeo = (geo: string): { lat: number; lon: number } | null => {
+  const [lat, lon] = geo.split(',').map((n) => Number(n.trim()))
+  return Number.isFinite(lat) && Number.isFinite(lon) ? { lat: lat!, lon: lon! } : null
+}
+
+/** Every place with coordinates and a radius, out of the Trash. */
+function places(ctx: Ctx): Array<{ id: string; name: string; at: { lat: number; lon: number }; radius: number; quiet: boolean }> {
+  const rows = ctx.db
+    .prepare('SELECT id, content, geo, radius, place_quiet FROM blocks WHERE geo IS NOT NULL AND radius IS NOT NULL AND id NOT IN (SELECT block_id FROM trash)')
+    .all() as Array<{ id: string; content: string; geo: string; radius: number; place_quiet: number | null }>
+  return rows.flatMap((r) => {
+    const at = parseGeo(r.geo)
+    return at === null ? [] : [{ id: r.id, name: r.content, at, radius: r.radius, quiet: r.place_quiet === 1 }]
+  })
+}
+
+/** The place a reading falls inside, the smallest first: its id, or 'quiet' for one that records nothing; null outside every place. */
+export function placeAround(ctx: Ctx, reading: Reading): string | 'quiet' | null {
+  const inside = places(ctx)
+    .filter((p) => metersBetween(p.at, reading) <= p.radius)
+    .sort((a, b) => a.radius - b.radius)
+  const place = inside[0]
+  if (place === undefined) return null
+  return place.quiet ? 'quiet' : place.id
+}
+
+/** The part-of field: the one a field's settings mark so, else one made once. */
+function partOfField(ctx: Ctx): string {
+  const existing = getPropertyDefinitions(ctx).find((d) => d.partOf)
+  if (existing !== undefined) return existing.id
+  const made = createPropertyDefinition(ctx, 'part of', 'node', false).id
+  updatePropertyDefinition(ctx, made, { partOf: true })
+  return made
+}
+
+/** The place above `id`, by its part-of field, or null. */
+function parentOf(ctx: Ctx, id: string, field: string): string | null {
+  return (ctx.db
+    .prepare('SELECT v.ref_block_id FROM block_property_values v WHERE v.property_id = ? AND v.ref_block_id IS NOT NULL LIMIT 1')
+    .pluck()
+    .get(fieldRowId(id, field)) as string | undefined) ?? null
+}
+
+/** A place named `name` under `parent`, as you have it, or made: in the Library, tagged #place. */
+function placeNamed(ctx: Ctx, name: string, parent: string | null, reading: Reading, radius: number, field: string): string {
+  const same = ctx.db
+    .prepare(
+      `SELECT b.id FROM blocks b JOIN block_tags t ON t.block_id = b.id AND t.tag = ?
+        WHERE b.content = ? AND b.id NOT IN (SELECT block_id FROM trash)`,
+    )
+    .pluck()
+    .all(PLACE_TAG, name) as string[]
+  const found = same.find((id) => parentOf(ctx, id, field) === parent)
+  if (found !== undefined) return found
+  const id = createBlock(ctx, name, null, null, 'a0').block.id
+  addTag(ctx, id, PLACE_TAG)
+  ctx.db.prepare('UPDATE blocks SET geo = ?, radius = ? WHERE id = ?').run(`${reading.lat.toFixed(4)},${reading.lon.toFixed(4)}`, radius, id)
+  if (parent !== null) {
+    const parentName = (ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(parent) as string) ?? ''
+    addPropertyValue(ctx, { id: fieldRowId(id, field), blockId: id, propertyId: field }, parentName, parent)
+  }
+  return id
+}
+
+/**
+ * The place a reading names: one you have around it, else the lookup's,
+ * made where missing with the places above it. Null when it records
+ * nothing (a quiet place, a lookup that names nothing).
+ */
+export async function placeFor(ctx: Ctx, reading: Reading, precision: Precision, lookup: Lookup): Promise<string | null> {
+  const around = placeAround(ctx, reading)
+  if (around === 'quiet') return null
+  if (around !== null) return around
+  const named = await lookup(reading, precision)
+  return ctx.db.transaction(() => {
+    const field = partOfField(ctx)
+    let parent: string | null = null
+    let finest: string | null = null
+    const grains: Array<[Precision | 'country', string | undefined]> = [
+      ['country', named.country],
+      ['city', named.city],
+      ['neighbourhood', precision === 'city' ? undefined : named.neighbourhood],
+      ['address', precision === 'address' ? named.address : undefined],
+    ]
+    for (const [grain, name] of grains) {
+      if (name === undefined || name.trim() === '') continue
+      parent = placeNamed(ctx, name.trim(), parent, reading, GRAIN_RADIUS[grain], field)
+      finest = parent
+    }
+    return finest
+  })()
+}
+
+/** A place you name where you stand (Home, Work): part of what the lookup names there, the given radius. */
+export function namePlaceHere(ctx: Ctx, name: string, reading: Reading, radius: number, within: string | null): string {
+  return ctx.db.transaction(() => {
+    const id = createBlock(ctx, name, null, null, 'a0').block.id
+    addTag(ctx, id, PLACE_TAG)
+    ctx.db.prepare('UPDATE blocks SET geo = ?, radius = ? WHERE id = ?').run(`${reading.lat.toFixed(5)},${reading.lon.toFixed(5)}`, radius, id)
+    if (within !== null) {
+      const field = partOfField(ctx)
+      const parentName = (ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(within) as string) ?? ''
+      addPropertyValue(ctx, { id: fieldRowId(id, field), blockId: id, propertyId: field }, parentName, within)
+    }
+    ctx.requestOrgSync()
+    return id
+  })()
+}
+
+/** A named place keeps notes made inside it out (`quiet`), or links them. */
+export function setPlaceQuiet(ctx: Ctx, id: string, quiet: boolean): void {
+  ctx.db.prepare('UPDATE blocks SET place_quiet = ?, updated_at = ? WHERE id = ?').run(quiet ? 1 : null, Date.now(), id)
+  ctx.requestOrgSync()
+}
+
+/** The places you named: those with a radius under a neighbourhood's, with whether each is quiet. */
+export function namedPlaces(ctx: Ctx): Array<{ id: string; name: string; radius: number; quiet: boolean }> {
+  return places(ctx)
+    .filter((p) => p.radius < GRAIN_RADIUS.neighbourhood)
+    .map(({ id, name, radius, quiet }) => ({ id, name, radius, quiet }))
+}
+
+/** The rows a gesture made since `rowid`: yours, none of the workspace's own structure, none a place. */
+export function rowsMadeSince(ctx: Ctx, rowid: number): string[] {
+  return ctx.db
+    .prepare(
+      `SELECT b.id FROM blocks b
+        WHERE b.rowid > ? AND b.made_at IS NULL AND b.id NOT LIKE '00000000-%'
+          AND COALESCE(b.kind, '') NOT IN ('${FIELDS_KIND}', '${TEMPLATE_KIND}', '${OPTIONS_KIND}')
+          AND b.id NOT IN (SELECT id FROM property_definitions)
+          AND NOT EXISTS (SELECT 1 FROM placements p WHERE p.block_id = b.id AND p.parent_id = '${TAGS_BLOCK_ID}')
+          AND NOT EXISTS (SELECT 1 FROM block_tags t WHERE t.block_id = b.id AND t.tag = '${PLACE_TAG}')`,
+    )
+    .pluck()
+    .all(rowid) as string[]
+}
+
+/** Stamps rows with the place they were made in. */
+export function stampMadeAt(ctx: Ctx, ids: readonly string[], place: string): void {
+  if (ids.length === 0) return
+  ctx.db.prepare('UPDATE blocks SET made_at = ? WHERE id IN (SELECT value FROM json_each(?)) AND made_at IS NULL').run(place, JSON.stringify(ids))
+  ctx.requestOrgSync()
+}
+
+/** Where a node was made, as its page says it: its place and the places above, finest first. */
+export function madeIn(ctx: Ctx, id: string): Array<{ id: string; name: string }> {
+  const place = ctx.db.prepare('SELECT made_at FROM blocks WHERE id = ?').pluck().get(id) as string | null | undefined
+  if (place == null) return []
+  const field = getPropertyDefinitions(ctx).find((d) => d.partOf)?.id ?? null
+  const out: Array<{ id: string; name: string }> = []
+  const seen = new Set<string>()
+  for (let at: string | null = place; at !== null && !seen.has(at) && out.length < 6; at = field === null ? null : parentOf(ctx, at, field)) {
+    seen.add(at)
+    const name = ctx.db.prepare('SELECT content FROM blocks WHERE id = ? AND id NOT IN (SELECT block_id FROM trash)').pluck().get(at) as string | undefined
+    if (name === undefined) break
+    out.push({ id: at, name })
+  }
+  return out
+}

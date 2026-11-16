@@ -30,9 +30,14 @@ export interface Preferences {
    * API, each off until turned on, and the token every caller shows.
    */
   connections: { mcp: boolean; api: boolean; token: string | null }
+  /**
+   * Settings › Places (docs/plans/where-made.md): whether nodes record where
+   * they're made, off until turned on, and how finely.
+   */
+  places: { on: boolean; precision: 'address' | 'neighbourhood' | 'city' }
 }
 
-const DEFAULTS: Preferences = { recordActivity: true, keymap: {}, connections: { mcp: false, api: false, token: null } }
+const DEFAULTS: Preferences = { recordActivity: true, keymap: {}, connections: { mcp: false, api: false, token: null }, places: { on: false, precision: 'neighbourhood' } }
 
 function read(appDataDir: string): Preferences {
   const path = join(appDataDir, FILE_NAME)
@@ -43,6 +48,7 @@ function read(appDataDir: string): Preferences {
       recordActivity: typeof raw['recordActivity'] === 'boolean' ? raw['recordActivity'] : DEFAULTS.recordActivity,
       keymap: splitKeymap(readKeymap(raw['keymap'])).global,
       connections: readConnections(raw['connections']),
+      places: readPlaces(raw['places']),
     }
   } catch {
     // A corrupt file falls back to the defaults; the next change rewrites it.
@@ -53,6 +59,12 @@ function read(appDataDir: string): Preferences {
 function readConnections(raw: unknown): Preferences['connections'] {
   const c = raw !== null && typeof raw === 'object' ? (raw as Record<string, unknown>) : {}
   return { mcp: c['mcp'] === true, api: c['api'] === true, token: typeof c['token'] === 'string' && c['token'] !== '' ? c['token'] : null }
+}
+
+function readPlaces(raw: unknown): Preferences['places'] {
+  const p = raw !== null && typeof raw === 'object' ? (raw as Record<string, unknown>) : {}
+  const precision = p['precision'] === 'address' || p['precision'] === 'city' ? p['precision'] : 'neighbourhood'
+  return { on: p['on'] === true, precision }
 }
 
 /** The preferences, read once and kept; a change writes them through. */

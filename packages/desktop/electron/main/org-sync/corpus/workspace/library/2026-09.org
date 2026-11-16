@@ -41,6 +41,7 @@ Why this matters.
 :UPDATED: [2026-10-28 Wed 09:52]
 :ORIGIN: mcp Claude, edited
 :CHANGED_BY: Cursor
+:MADE_AT: [[id:fd000000-0000-4000-a000-000000000003]]
 :END:
 *** [[id:fd000000-0000-4000-a000-000000000003][A detail]]
 * A detail
@@ -48,4 +49,7 @@ Why this matters.
 :ID: fd000000-0000-4000-a000-000000000003
 :CREATED: [2026-09-30 Wed 12:00]
 :UPDATED: [2026-09-30 Wed 12:00]
+:GEO: 38.7369,-9.1427
+:RADIUS: 1000
+:QUIET: t
 :END:

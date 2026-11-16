@@ -188,6 +188,10 @@ interface Accum {
   clipDocument: string | null
   origin: string | null
   changedBy: string | null
+  madeAt: string | null
+  geo: string | null
+  radius: string | null
+  quiet: boolean
 }
 
 function emptyAccum(): Accum {
@@ -249,6 +253,10 @@ function emptyAccum(): Accum {
     clipDocument: null,
     origin: null,
     changedBy: null,
+    madeAt: null,
+    geo: null,
+    radius: null,
+    quiet: false,
   }
 }
 
@@ -280,6 +288,10 @@ export function parse(content: string, zone: string): OrgBlock[] {
       clipDocument: cur.clipDocument,
       origin: cur.origin,
       changedBy: cur.changedBy,
+      madeAt: cur.madeAt,
+      geo: cur.geo,
+      radius: cur.radius,
+      quiet: cur.quiet,
       id: cur.id,
       tags: cur.tags,
       // With no `:CREATED:`, the time its id holds (EA12c).
@@ -497,6 +509,15 @@ export function parse(content: string, zone: string): OrgBlock[] {
         cur.origin = emptyToNull(t.slice(':ORIGIN:'.length))
       } else if (t.startsWith(':CHANGED_BY:')) {
         cur.changedBy = emptyToNull(t.slice(':CHANGED_BY:'.length))
+      } else if (t.startsWith(':MADE_AT:')) {
+        // Where it was made (docs/plans/where-made.md): a link to its place.
+        cur.madeAt = emptyToNull(t.slice(':MADE_AT:'.length))
+      } else if (t.startsWith(':GEO:')) {
+        cur.geo = emptyToNull(t.slice(':GEO:'.length))
+      } else if (t.startsWith(':RADIUS:')) {
+        cur.radius = emptyToNull(t.slice(':RADIUS:'.length))
+      } else if (t.startsWith(':QUIET:')) {
+        cur.quiet = t.slice(':QUIET:'.length).trim() === 't'
       } else if (t.startsWith(':QUERY:')) {
         cur.queryJson = emptyToNull(t.slice(':QUERY:'.length))
       } else if (t.startsWith(':FROM:')) {

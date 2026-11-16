@@ -256,6 +256,11 @@ const api = {
     return () => ipcRenderer.removeListener('aleph:keymap-changed', listener)
   },
 
+  /** Settings › Places (docs/plans/where-made.md): this Mac's, the window's reading, a place named where you stand. */
+  getPlaces: (): Promise<unknown> => ipcRenderer.invoke('aleph:get_places'),
+  setPlaces: (patch: unknown): Promise<unknown> => ipcRenderer.invoke('aleph:set_places', patch),
+  placeReading: (reading: unknown): Promise<void> => ipcRenderer.invoke('aleph:place_reading', reading),
+  namePlaceHere: (name: string): Promise<string> => ipcRenderer.invoke('aleph:name_place_here', name),
   /** Keep page (docs/plans/keep-page.md): the size before you commit, the keep, and its progress. */
   keepPageEstimate: (url: string): Promise<unknown> => ipcRenderer.invoke('aleph:keep_page_estimate', url),
   keepPage: (request: unknown): Promise<unknown> => ipcRenderer.invoke('aleph:keep_page', request),

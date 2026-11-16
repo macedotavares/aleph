@@ -157,6 +157,10 @@ declare global {
       getKeymap(): Promise<Keymap>
       setKeymap(keymap: Keymap): Promise<void>
       onKeymapChanged(callback: (keymap: Keymap) => void): () => void
+      getPlaces(): Promise<PlacesSettings | null>
+      setPlaces(patch: Partial<PlacesSettings>): Promise<PlacesSettings | null>
+      placeReading(reading: { lat: number; lon: number; accuracy: number }): Promise<void>
+      namePlaceHere(name: string): Promise<string>
       keepPageEstimate(url: string): Promise<KeepEstimate>
       keepPage(request: { rowId: string; url: string; title: string; parts: KeepParts }): Promise<KeptPage>
       onKeepPageProgress(callback: (progress: KeepProgress) => void): () => void
@@ -604,6 +608,43 @@ export async function linkPreview(url: string): Promise<LinkPreview | null> {
 
 /** The keys the person changed (K2); none under test, with no bridge. */
 /** The keys, after a change made in another window (K2). Returns the unsubscribe; a no-op with no bridge. */
+/** Settings › Places, this Mac's (docs/plans/where-made.md). */
+export interface PlacesSettings {
+  on: boolean
+  precision: 'address' | 'neighbourhood' | 'city'
+}
+
+export async function getPlaces(): Promise<PlacesSettings | null> {
+  return typeof window.aleph?.getPlaces === 'function' ? window.aleph.getPlaces() : null
+}
+
+export async function setPlaces(patch: Partial<PlacesSettings>): Promise<PlacesSettings | null> {
+  return typeof window.aleph?.setPlaces === 'function' ? window.aleph.setPlaces(patch) : null
+}
+
+/** The window's reading of where the Mac is, for the rows it makes next. */
+export async function placeReading(reading: { lat: number; lon: number; accuracy: number }): Promise<void> {
+  if (typeof window.aleph?.placeReading === 'function') await window.aleph.placeReading(reading)
+}
+
+/** A place named where you stand (Home, Work). */
+export function namePlaceHere(name: string): Promise<string> {
+  return window.aleph.namePlaceHere(name)
+}
+
+/** Where a node was made: its place and the places above it, finest first. */
+export function getMadeIn(id: string): Promise<Array<{ id: string; name: string }>> {
+  return invoke<Array<{ id: string; name: string }>>('get_made_in', { id })
+}
+
+export function getNamedPlaces(): Promise<Array<{ id: string; name: string; radius: number; quiet: boolean }>> {
+  return invoke<Array<{ id: string; name: string; radius: number; quiet: boolean }>>('get_named_places', {})
+}
+
+export function setPlaceQuiet(id: string, quiet: boolean): Promise<void> {
+  return invoke<void>('set_place_quiet', { id, quiet })
+}
+
 /** Keep page's size before you commit (docs/plans/keep-page.md). */
 export function keepPageEstimate(url: string): Promise<KeepEstimate> {
   return window.aleph.keepPageEstimate(url)

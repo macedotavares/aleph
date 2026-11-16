@@ -100,7 +100,7 @@ export interface Workspace {
  * that counts what the app reads: the window's check reads every list on
  * screen again after each landing.
  */
-export async function launchWith(org: string, { checkChanges = true }: { checkChanges?: boolean } = {}): Promise<Workspace> {
+export async function launchWith(org: string, { checkChanges = true, env = {} }: { checkChanges?: boolean; env?: Record<string, string> } = {}): Promise<Workspace> {
   // `dir` is the workspace folder (docs/plans/workspace-vault.md): its org
   // files, with the test's own user-data directory tucked inside.
   const dir = mkdtempSync(join(tmpdir(), 'aleph-e2e-'))
@@ -117,7 +117,8 @@ export async function launchWith(org: string, { checkChanges = true }: { checkCh
     const next = await electron.launch({
       executablePath: APP,
       args: [`--user-data-dir=${userData}`],
-      env: checkChanges ? BACKGROUND_ENV : { ...BACKGROUND_ENV, ALEPH_VERIFY_CHANGES: '0' },
+      // A test's own variables after the harness's: a stand-in for a web service.
+      env: { ...(checkChanges ? BACKGROUND_ENV : { ...BACKGROUND_ENV, ALEPH_VERIFY_CHANGES: '0' }), ...env },
     })
     const page = await next.firstWindow()
     // The renderer boots, asks the main process for the workspace and paints.

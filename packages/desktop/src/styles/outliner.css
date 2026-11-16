@@ -7115,6 +7115,30 @@ button.day-heading-label:hover {
   right: var(--space-2);
 }
 
+/* Where the page's node was made (docs/plans/where-made.md): a caption
+   line under its title, each place a quiet link. */
+.page-made-in {
+  margin-top: var(--space-1);
+  color: var(--ink-muted);
+  font-size: var(--type-caption-size);
+}
+
+.page-made-in-place {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: var(--rule-strong);
+  text-underline-offset: 2px;
+}
+
+.page-made-in-place:hover {
+  color: var(--ink);
+}
+
 /* Keep page under a page's card (docs/plans/keep-page.md): a ghost button,
    then a panel of three choices, the size, Keep; a line a part. */
 .web-embed-keep {

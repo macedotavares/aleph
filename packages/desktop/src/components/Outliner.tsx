@@ -19,7 +19,8 @@ import { useSearchResults } from '../hooks/useSearchResults.js'
 import { BlockPropertiesSection } from './BlockPropertiesSection.js'
 import { SearchSetupPanel } from './SearchSetupPanel.js'
 import type { ActivityVia, CalendarDay, SearchQuery } from '@aleph/shared'
-import { useDataVersion } from '../contexts/DataVersion.js'
+import { useDataVersion, useTopicVersion } from '../contexts/DataVersion.js'
+import { getMadeIn } from '../lib/ipc.js'
 import { localDataService, rawLocalDataService } from '../services/local-data-service.js'
 import { useLinkClickHoist } from '../hooks/useLinkClickHoist.js'
 import { useAutoRenamePills } from '../hooks/useAutoRenamePills.js'
@@ -1321,6 +1322,38 @@ interface CalendarTitleProps {
  * Tags' and Properties' since 2026-10-20, where a tag's and a property's own
  * page still keep the schema's order.
  */
+/**
+ * Where the page's node was made (docs/plans/where-made.md), under its
+ * title: "Made in Alvalade, Lisboa, Portugal", each place opening its page.
+ * Nothing for a node that recorded none. Its words change in place.
+ */
+function MadeInLine({ blockId }: { blockId: string }) {
+  const version = useTopicVersion(`block:${blockId}`)
+  const [places, setPlaces] = useState<Array<{ id: string; name: string }>>([])
+  const { jumpToBlock } = useNavigationContext()
+  useEffect(() => {
+    let live = true
+    void getMadeIn(blockId).then((p) => live && setPlaces(p), () => live && setPlaces([]))
+    return () => {
+      live = false
+    }
+  }, [blockId, version])
+  if (places.length === 0) return null
+  return (
+    <div className="page-made-in">
+      Made in{' '}
+      {places.map((p, i) => (
+        <span key={p.id}>
+          {i > 0 && ', '}
+          <button type="button" className="page-made-in-place" onClick={() => void jumpToBlock(p.id, 'link')}>
+            {p.name}
+          </button>
+        </span>
+      ))}
+    </div>
+  )
+}
+
 function SectionTitle({ title, blockId }: { title: string; blockId: string }) {
   const { block } = useBlock(blockId)
   return (
@@ -1875,6 +1908,7 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
             <HoistTitle key={hoistedBlockId} blockId={hoistedBlockId} ancestorIds={hoistStack} onHoist={hoist} onDeleted={unhoistOneLevel} onRelocated={refreshHoistPath} />
           </AnimatePresence>
         ) : null}
+        {showHoistTitle && <MadeInLine blockId={hoistedBlockId} />}
         {hoistedBlockId !== rootId && (
           <BlockPropertiesSection
             blockId={hoistedBlockId}

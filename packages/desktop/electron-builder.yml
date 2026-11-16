@@ -76,6 +76,11 @@ mac:
   # runtime without library-validation entitlements, so it stays off until a
   # Developer ID (D6).
   identity: '-'
+  # Where a node was made (docs/plans/where-made.md): macOS asks before
+  # Aleph reads where the Mac is, in these words.
+  extendInfo:
+    NSLocationUsageDescription: Aleph records where each note was made, when you turn it on in Settings › Places.
+    NSLocationWhenInUseUsageDescription: Aleph records where each note was made, when you turn it on in Settings › Places.
   hardenedRuntime: false
 
 win:

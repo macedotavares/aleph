@@ -132,6 +132,10 @@ interface RowRecord {
   aliases: string | null
   origin: string | null
   changed_by: string | null
+  made_at: string | null
+  geo: string | null
+  radius: number | null
+  place_quiet: number | null
 }
 
 /** A placement under a parent, in insertion order (rowid). */
@@ -524,7 +528,7 @@ export class SerializeModel {
 
     for (const r of statement(
       db,
-      'SELECT id, content, created_at, updated_at, kind, template_tag, template_source_id, note, task_state, closed_at, planning, last_repeat, code_header, clip_place, clip_document, aliases, origin, changed_by FROM blocks ' +
+      'SELECT id, content, created_at, updated_at, kind, template_tag, template_source_id, note, task_state, closed_at, planning, last_repeat, code_header, clip_place, clip_document, aliases, origin, changed_by, made_at, geo, radius, place_quiet FROM blocks ' +
         `WHERE ${this.withTrashed ? '1' : 'id NOT IN (SELECT block_id FROM trash)'}${where('id')}`,
     ).all() as RowRecord[]) {
       this.addRow(r)
@@ -692,6 +696,10 @@ export class SerializeModel {
     // Where it came from (docs/plans/mcp-and-api.md).
     if ((r.origin !== null && r.origin !== '') || (r.changed_by !== null && r.changed_by !== '')) {
       d.origins.set(r.id, { origin: r.origin || null, changedBy: r.changed_by || null })
+    }
+    // Where it was made, and a place's own lines (docs/plans/where-made.md).
+    if ((r.made_at !== null && r.made_at !== '') || (r.geo !== null && r.geo !== '') || r.radius !== null || r.place_quiet === 1) {
+      d.places.set(r.id, { madeAt: r.made_at || null, geo: r.geo || null, radius: r.radius, quiet: r.place_quiet === 1 })
     }
     if (r.note !== '') d.notes.set(r.id, r.note)
     if (r.task_state === 'todo' || r.task_state === 'done') d.taskStates.set(r.id, r.task_state as TaskState)

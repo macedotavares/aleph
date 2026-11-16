@@ -47,6 +47,12 @@ export interface OrgBlock {
   origin: string | null
   /** `:CHANGED_BY:`, the app that last changed a block you wrote, until your next edit. */
   changedBy: string | null
+  /** `:MADE_AT:`, the place node it was made in, as written (docs/plans/where-made.md). */
+  madeAt: string | null
+  /** `:GEO:` (a place's `lat,lon`), `:RADIUS:` (meters), `:QUIET:` (notes made inside record nothing). */
+  geo: string | null
+  radius: string | null
+  quiet: boolean
   /** From `:ID:`. Null when the drawer omits it, or there is no drawer. */
   id: string | null
   /**
@@ -226,6 +232,10 @@ export const RESERVED_KEYS: readonly string[] = [
   'ALIASES',
   'ORIGIN',
   'CHANGED_BY',
+  'MADE_AT',
+  'GEO',
+  'RADIUS',
+  'QUIET',
   'TYPE',
   'MULTI',
   'REQUIRED',

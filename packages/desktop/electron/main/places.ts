@@ -1,0 +1,89 @@
+// Where nodes are made, on this Mac (docs/plans/where-made.md): its settings
+// (off until you turn it on, the precision), the window's latest reading of
+// where the Mac is (Chromium's own location, Core Location on the Mac), and
+// the lookup that names a place, OpenStreetMap's Nominatim, which turning
+// the setting on agrees to. After a gesture makes rows, they are stamped
+// with the place they were made in; a reading older than ten minutes is none.
+
+import { app, net } from 'electron'
+import type { Ctx } from './services/context.js'
+import type { PreferenceStore } from './preferences.js'
+import { placeFor, rowsMadeSince, stampMadeAt, type LookedUp, type Precision, type Reading } from './services/places.js'
+
+/** The gestures that make rows: after each, its new rows are stamped. */
+export const MAKES_ROWS = new Set(['create_block', 'apply_outline_edit', 'paste_rows', 'duplicate_rows'])
+
+/** A reading this old is none. */
+const STALE_MS = 10 * 60_000
+
+/** Nominatim's zoom for each grain. */
+const ZOOM: Record<Precision, number> = { address: 18, neighbourhood: 16, city: 10 }
+
+export interface PlacesSettings {
+  on: boolean
+  precision: Precision
+}
+
+export class Places {
+  private reading: (Reading & { at: number }) | null = null
+
+  constructor(private readonly preferences: PreferenceStore) {}
+
+  settings(): PlacesSettings {
+    return this.preferences.get().places
+  }
+
+  set(patch: Partial<PlacesSettings>): PlacesSettings {
+    this.preferences.set({ places: { ...this.settings(), ...patch } })
+    if (!this.settings().on) this.reading = null
+    return this.settings()
+  }
+
+  /** The window's reading of where the Mac is. */
+  setReading(reading: Reading): void {
+    if (!this.settings().on) return
+    this.reading = { ...reading, at: Date.now() }
+  }
+
+  /** The latest reading, while it is fresh. */
+  current(): Reading | null {
+    return this.reading !== null && Date.now() - this.reading.at <= STALE_MS ? this.reading : null
+  }
+
+  /** Before a gesture: where the rows it makes start. */
+  before(ctx: Ctx): number {
+    return (ctx.db.prepare('SELECT COALESCE(MAX(rowid), 0) FROM blocks').pluck().get() as number) ?? 0
+  }
+
+  /** After a gesture: its new rows stamped with the place they were made in. */
+  async after(ctx: Ctx, since: number): Promise<void> {
+    const settings = this.settings()
+    const reading = this.current()
+    if (!settings.on || reading === null) return
+    const rows = rowsMadeSince(ctx, since)
+    if (rows.length === 0) return
+    try {
+      const place = await placeFor(ctx, reading, settings.precision, lookupPlace)
+      if (place !== null) stampMadeAt(ctx, rows, place)
+    } catch (err) {
+      console.error('[places] the place could not be named:', err)
+    }
+  }
+}
+
+/** Nominatim's names at a reading, in the system's language; asks with a generic client name. */
+export async function lookupPlace(reading: Reading, precision: Precision): Promise<LookedUp> {
+  const base = process.env['ALEPH_PLACES_URL'] ?? 'https://nominatim.openstreetmap.org'
+  const url = `${base}/reverse?format=jsonv2&lat=${reading.lat}&lon=${reading.lon}&zoom=${ZOOM[precision]}&addressdetails=1`
+  const res = await net.fetch(url, { headers: { 'User-Agent': 'Aleph', 'Accept-Language': app.getLocale() } })
+  if (!res.ok) throw new Error(`the lookup answered ${res.status}`)
+  const body = (await res.json()) as { address?: Record<string, string> }
+  const a = body.address ?? {}
+  const street = [a['road'], a['house_number']].filter(Boolean).join(' ')
+  return {
+    ...(street !== '' ? { address: street } : {}),
+    ...((a['neighbourhood'] ?? a['suburb'] ?? a['quarter'] ?? a['city_district']) !== undefined ? { neighbourhood: a['neighbourhood'] ?? a['suburb'] ?? a['quarter'] ?? a['city_district'] } : {}),
+    ...((a['city'] ?? a['town'] ?? a['village'] ?? a['municipality']) !== undefined ? { city: a['city'] ?? a['town'] ?? a['village'] ?? a['municipality'] } : {}),
+    ...(a['country'] !== undefined ? { country: a['country'] } : {}),
+  }
+}
