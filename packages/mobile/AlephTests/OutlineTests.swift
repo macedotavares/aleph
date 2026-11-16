@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import CoreText
 import Testing
 @testable import Aleph
 
@@ -115,5 +116,42 @@ private func node(titled title: String) -> String {
     let write = fixture.nodes[node(titled: "Write the thing")]!
     let text = String(RowText.text(of: write, tags: fixture.tags).characters)
     #expect(text.hasPrefix("Write the thing"))
-    #expect(text.hasSuffix("\u{2009}#task\u{2009}"))
+    // The tag icon, a glyph of a font of its own, then the name: no #.
+    #expect(text.hasSuffix("\u{2009}\u{E000}task\u{2009}"))
+    #expect(!text.contains("#"))
+}
+
+// The tag icon's font (`Fonts/AlephTag.ttf`) is bundled and holds the glyph.
+@Test func theTagIconsFontHoldsItsGlyph() {
+    Face.register()
+    let font = CTFontCreateWithName("AlephTag-Regular" as CFString, 13, nil)
+    #expect(CTFontCopyPostScriptName(font) as String == "AlephTag-Regular")
+    var glyph: CGGlyph = 0
+    var char: UniChar = 0xE000
+    #expect(CTFontGetGlyphsForCharacters(font, &char, &glyph, 1))
+    #expect(glyph != 0)
+}
+
+// A colour of your own (the snapshot's `#3a7bd5`) takes its hue and strength
+// at the lightness the palette's names take: 0.5 light, 0.74 dark.
+@Test func aColourOfYourOwnTakesThePalettesLightness() {
+    #expect(fixture.tags["idea"]?.color == "#3a7bd5")
+    let own = TagColors.tint("#3a7bd5")!
+    let picked = OKLCH(hex: 0x3a7bd5)
+    #expect(abs(own.light.l - 0.5) < 1e-9 && abs(own.dark.l - 0.74) < 1e-9)
+    #expect(abs(own.light.h - picked.h) < 1e-9 && own.light.c <= 0.2)
+    #expect(TagColors.tint("#zzzzzz") == nil)
+    #expect(OKLCH(hex: 0x3c4ac4).hex == 0x3c4ac4)
+}
+
+// Several coloured tags mix in oklch, the hue the shorter way round: a
+// yellow and a blue make a green, strong enough to read as a colour (your
+// answer of 2026-11-13). Tags with no colour take no share.
+@Test func aRowsTagsMixTheirColoursIntoAGreen() {
+    let yellow = TagColors.tint("yellow")!.light
+    let blue = TagColors.tint("blue")!.light
+    let mixed = OKLCH.mix(yellow, 0.5, blue)
+    #expect(mixed.h > 120 && mixed.h < 200)
+    #expect(mixed.c > 0.08)
+    #expect(TagColors.tint("nonsense") == nil)
 }

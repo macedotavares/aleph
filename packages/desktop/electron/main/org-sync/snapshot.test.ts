@@ -66,6 +66,7 @@ const MENTION = 'fd000000-0000-4000-a000-000000000005'
 const WRITE = 'fd000000-0000-4000-a000-000000000006'
 const ORPHAN = 'fd000000-0000-4000-a000-000000000007'
 const TASK = 'fa000000-0000-4000-a000-000000000001'
+const IDEA = 'fa000000-0000-4000-a000-000000000009'
 const STATUS = 'fb000000-0000-4000-a000-000000000001'
 const TODO = 'fc000000-0000-4000-a000-000000000001'
 const DONE = 'fc000000-0000-4000-a000-000000000003'
@@ -92,6 +93,7 @@ const SOURCE =
   h(3, 'task', TASK, `:COLOR: teal\n:TASK: on\n:TASK_FIELD: [[id:${STATUS}][status]]\n:TASK_DONE: [[id:${DONE}][Done]]\n:TASK_TODO: [[id:${TODO}][Todo]]\n`) +
   h(4, 'Fields', 'fe000000-0000-4000-a000-000000000001', ':KIND: fields\n') +
   `***** [[ref:${STATUS}][status]]\n` +
+  h(3, 'idea', IDEA, ':COLOR: #3a7bd5\n') +
   h(2, 'Properties', PROPERTIES) +
   h(3, 'status', STATUS, ':TYPE: text\n:MULTI: false\n:VALUES: fixed\n') +
   h(4, 'Options', 'fe000000-0000-4000-a000-000000000002', ':KIND: options\n') +
@@ -307,6 +309,8 @@ describe('the snapshot is the one a fresh load of the file builds', () => {
         'key:nickname': { name: 'nickname', type: 'text', multi: true },
       })
       expect(live.tags['task']).toEqual({ id: TASK, color: 'teal' })
+      // A tag in a colour of your own, which the phone draws (2026-11-16).
+      expect(live.tags['idea']).toEqual({ id: IDEA, color: '#3a7bd5' })
       // The task, done, its note, the search node's results, newest edit first.
       expect(n[WRITE]).toMatchObject({ task: 'done', closedAt: new Date(2026, 9, 20, 9, 2).getTime(), tags: ['task'] })
       expect(n[PROJECT]!.note).toBe('Why this matters.')

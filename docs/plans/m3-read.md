@@ -64,14 +64,14 @@ checked by screenshot against the desktop.
 | Bullet, tag block | tag glyph | same |
 | Bullet, field definition | its type's glyph | same |
 | Bullet, closed with content | 16 px disc, 30 % | same |
-| Bullet, tagged row | tinted by its tags' colour | the first tag's colour, at the ghost's weight |
+| Bullet, tagged row | tinted by its tags' colour | its coloured tags mixed in oklch, at the ghost's weight, as the desktop's (since 2026-11-16; the first tag's colour before) |
 | Task box | 14 px, radius 4; done filled accent, text struck, ink-muted | same |
 | Link to a node | accent-hover, 1 px underline; a tagged target's colour | accent, underlined; tagged targets take the accent too (SwiftUI tints every link alike) |
 | Web link | accent, underline, open arrow | accent, underline, ↗ |
 | File link | chip with its name | its name, ink-muted |
 | Inline code | Plex Mono 0.92 em, ink 7 % ground | SF Mono 0.92 em, same ground |
 | Emphasis | bold, italic, underline, strike, highlight | same |
-| Tags | chips at the row's right edge, tag glyph, colour on a 10 % ground | after the text, `#name` in the colour on its ground |
+| Tags | chips at the row's right edge, tag glyph, colour on a 10 % ground | after the text, the tag icon and the name in the colour on its ground, a colour of your own too (since 2026-11-16: the icon a glyph of `Fonts/AlephTag.ttf`; `#name` before) |
 | Note | under the text, 12 px, ink-muted | same, footnote (15 pt) |
 | Fields | a Properties table under an open row | name and values, one line each, under an open row and at the top of a page |
 | Code block | mono, ink 7 % ground, radius 6 | same, no syntax colours |

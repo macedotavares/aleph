@@ -1,6 +1,6 @@
 import type { Emphasis } from '../org-code.js'
 import type { BlockKind, PrimitiveType, TaskState } from './block.js'
-import type { TagColorName } from './tag-color.js'
+import type { TagColorValue } from './tag-color.js'
 
 // The graph as the phone reads it (M2, docs/plans/m2-snapshot-and-captures.md):
 // a snapshot the desktop writes whole into the workspace folder's `.aleph/`
@@ -28,7 +28,7 @@ export interface GraphSnapshot {
   /** Each calendar day's id by its date, `2026-10-20`. */
   days: Record<string, string>
   /** Each tag by its name, in Org form (`displayTagName` shows it). */
-  tags: Record<string, { id: string; color?: TagColorName; extends?: string[] }>
+  tags: Record<string, { id: string; color?: TagColorValue; extends?: string[] }>
   /**
    * Each field by its definition's id. A key no definition names, kept as
    * Emacs wrote it, is `key:` and the key, typed as text.

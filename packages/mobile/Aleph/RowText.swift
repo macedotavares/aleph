@@ -36,17 +36,26 @@ nonisolated enum RowText {
         return out
     }
 
-    /// The tags as chips: the name in its colour on its ground, after the text.
+    /// The tags as chips after the text: the tag icon and the name in its
+    /// colour on its ground, as the desktop's chip draws them (# is only the
+    /// key that starts a tag; your Inbox of 2026-11-13). The icon is a glyph
+    /// of a font of its own, so a chip stays text and wraps with the row
+    /// (your answer of 2026-11-15).
     static func tagChips(_ names: [String], tags: [String: Tag]) -> AttributedString {
         var out = AttributedString()
         for name in names {
             out += AttributedString("  ")
             let paint = TagColors.paint(tags[name]?.color)
             let shown = name.replacingOccurrences(of: "_", with: "\u{00A0}").replacingOccurrences(of: " ", with: "\u{00A0}")
-            var chip = AttributedString("\u{2009}#\(shown)\u{2009}")
+            var lead = AttributedString("\u{2009}")
+            lead.font = Face.text(.footnote, weight: .medium)
+            var icon = AttributedString(Face.tagGlyph)
+            icon.font = Face.tagIcon(.footnote)
+            var label = AttributedString("\(shown)\u{2009}")
+            label.font = Face.text(.footnote, weight: .medium)
+            var chip = lead + icon + label
             chip.foregroundColor = paint.text
             chip.backgroundColor = paint.ground
-            chip.font = Face.text(.footnote, weight: .medium)
             out += chip
         }
         return out

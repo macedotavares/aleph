@@ -71,8 +71,153 @@ nonisolated enum TagColors {
         TagPaint(text: Color(light: t.0, dark: t.1), ground: Color(light: t.2, dark: t.3), bullet: Color(light: t.4, dark: t.5))
     }
 
-    static func paint(_ name: String?) -> TagPaint {
-        name.flatMap { paints[$0] } ?? accent
+    /// A tag's paint by its colour: one of the twelve, one of your own
+    /// (`#3a7bd5`), or none, the accent.
+    static func paint(_ value: String?) -> TagPaint {
+        guard let value else { return accent }
+        if let named = paints[value] { return named }
+        if let own = ownTint(value) { return paint(of: own) }
+        return accent
+    }
+
+    /// A tagged row's bullet, as the desktop's tinted bullet takes it
+    /// (`blendTagTints`, `outliner.css`): the tints of its tags that have a
+    /// colour, mixed in oklch an equal share each, the hue the shorter way
+    /// round, so a yellow and a blue make a green (your answer of
+    /// 2026-11-13), at the ghost ink's lightness. One tag keeps its own
+    /// bullet; none with a colour, the accent's.
+    static func bullet(_ values: [String?]) -> Color {
+        let tints = values.compactMap { $0.flatMap(tint) }
+        guard tints.count > 1 else { return paint(values.first { $0.flatMap(tint) != nil } ?? nil).bullet }
+        var light = tints[0].light
+        var dark = tints[0].dark
+        for k in 2...tints.count {
+            let share = Double(k - 1) / Double(k)
+            light = OKLCH.mix(light, share, tints[k - 1].light)
+            dark = OKLCH.mix(dark, share, tints[k - 1].dark)
+        }
+        return Color(light: bulletOf(light, ghost: ghostLight).hex, dark: bulletOf(dark, ghost: ghostDark).hex)
+    }
+
+    /// A tag's tint in each theme, the colour its chip's name takes: one of
+    /// the twelve's, or one of your own's. Nil for no colour.
+    static func tint(_ value: String) -> (light: OKLCH, dark: OKLCH)? {
+        if let t = table[value] { return (OKLCH(hex: t.0), OKLCH(hex: t.1)) }
+        return ownTint(value)
+    }
+
+    /// A colour of your own (`#` and six hex digits): its hue and strength
+    /// at the lightness the tint takes on each theme's ground, its strength
+    /// no more than the palette's top (the desktop's `tagTintVar`).
+    private static func ownTint(_ value: String) -> (light: OKLCH, dark: OKLCH)? {
+        guard value.count == 7, value.first == "#", let hex = UInt32(value.dropFirst(), radix: 16) else { return nil }
+        let picked = OKLCH(hex: hex)
+        let c = min(picked.c, 0.2)
+        return (OKLCH(l: 0.5, c: c, h: picked.h), OKLCH(l: 0.74, c: c, h: picked.h))
+    }
+
+    /// A tint's three uses: the name in it, the chip's ground its wash on
+    /// the surface (10 % light, 14 % dark, mixed in oklab), the bullet at the
+    /// ghost ink's lightness.
+    private static func paint(of tint: (light: OKLCH, dark: OKLCH)) -> TagPaint {
+        TagPaint(
+            text: Color(light: tint.light.hex, dark: tint.dark.hex),
+            ground: Color(light: OKLCH.washed(tint.light, 0.10, on: surfaceLight).hex, dark: OKLCH.washed(tint.dark, 0.14, on: surfaceDark).hex),
+            bullet: Color(light: bulletOf(tint.light, ghost: ghostLight).hex, dark: bulletOf(tint.dark, ghost: ghostDark).hex)
+        )
+    }
+
+    private static func bulletOf(_ tint: OKLCH, ghost: Double) -> OKLCH {
+        OKLCH(l: ghost, c: tint.c, h: tint.h)
+    }
+
+    // The desktop's default surface and ghost ink lightness (`tokens.css`).
+    private static let surfaceLight = OKLCH(l: 1, c: 0, h: 282)
+    private static let surfaceDark = OKLCH(l: 0.2285, c: 0.0136, h: 282)
+    private static let ghostLight = 0.7797
+    private static let ghostDark = 0.436
+}
+
+/// A colour in Oklab's polar form, as the desktop's tokens are written:
+/// lightness 0 to 1, chroma, hue in degrees.
+nonisolated struct OKLCH: Sendable, Equatable {
+    var l: Double
+    var c: Double
+    var h: Double
+
+    init(l: Double, c: Double, h: Double) {
+        self.l = l
+        self.c = c
+        self.h = h
+    }
+
+    /// From an sRGB colour, `0xrrggbb`.
+    init(hex: UInt32) {
+        func linear(_ v: UInt32) -> Double {
+            let c = Double(v) / 255
+            return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4)
+        }
+        let lab = OKLCH.lab(linear(hex >> 16 & 0xff), linear(hex >> 8 & 0xff), linear(hex & 0xff))
+        let c = (lab.a * lab.a + lab.b * lab.b).squareRoot()
+        let h = atan2(lab.b, lab.a) * 180 / .pi
+        self.init(l: lab.l, c: c, h: h < 0 ? h + 360 : h)
+    }
+
+    /// As sRGB, `0xrrggbb`, each channel held inside the gamut.
+    var hex: UInt32 {
+        let rad = h * .pi / 180
+        return OKLCH.hex(l: l, a: c * cos(rad), b: c * sin(rad))
+    }
+
+    /// CSS's `color-mix(in oklch, a share, b)`: lightness and chroma by
+    /// share, the hue the shorter way round.
+    static func mix(_ a: OKLCH, _ share: Double, _ b: OKLCH) -> OKLCH {
+        var d = b.h - a.h
+        if d > 180 { d -= 360 } else if d < -180 { d += 360 }
+        var h = a.h + d * (1 - share)
+        if h < 0 { h += 360 } else if h >= 360 { h -= 360 }
+        return OKLCH(l: a.l * share + b.l * (1 - share), c: a.c * share + b.c * (1 - share), h: h)
+    }
+
+    /// CSS's `color-mix(in oklab, tint share, ground)`: a wash of the tint on the ground.
+    static func washed(_ tint: OKLCH, _ share: Double, on ground: OKLCH) -> OKLCH {
+        let t = tint.rad
+        let g = ground.rad
+        let l = tint.l * share + ground.l * (1 - share)
+        let a = tint.c * cos(t) * share + ground.c * cos(g) * (1 - share)
+        let b = tint.c * sin(t) * share + ground.c * sin(g) * (1 - share)
+        let h = atan2(b, a) * 180 / .pi
+        return OKLCH(l: l, c: (a * a + b * b).squareRoot(), h: h < 0 ? h + 360 : h)
+    }
+
+    private var rad: Double { h * .pi / 180 }
+
+    /// Linear sRGB to Oklab (Björn Ottosson's matrices, as the desktop's `appearance-color.ts`).
+    private static func lab(_ r: Double, _ g: Double, _ b: Double) -> (l: Double, a: Double, b: Double) {
+        let l = cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b)
+        let m = cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b)
+        let s = cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
+        return (
+            0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s,
+            1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s,
+            0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s
+        )
+    }
+
+    private static func hex(l L: Double, a: Double, b: Double) -> UInt32 {
+        let l = pow(L + 0.3963377774 * a + 0.2158037573 * b, 3)
+        let m = pow(L - 0.1055613458 * a - 0.0638541728 * b, 3)
+        let s = pow(L - 0.0894841775 * a - 1.2914855480 * b, 3)
+        let rgb = [
+            4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+            -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+            -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s,
+        ]
+        return rgb.reduce(UInt32(0)) { out, v in
+            let c = min(1, max(0, v))
+            let e = c <= 0.0031308 ? 12.92 * c : 1.055 * pow(c, 1 / 2.4) - 0.055
+            return out << 8 | UInt32((e * 255).rounded())
+        }
     }
 }
 
@@ -100,6 +245,15 @@ nonisolated enum Face {
 
     static func code(_ style: Font.TextStyle, weight: Font.Weight = .regular) -> Font {
         .custom(name("GeistMono", weight), size: size(of: style), relativeTo: style)
+    }
+
+    /// The tag icon, the desktop's, as one glyph at U+E000 one em of the
+    /// text it stands in, its gap to the name inside its advance
+    /// (`Fonts/AlephTag.ttf`, made by `scripts/tag-glyph-font.py`).
+    static let tagGlyph = "\u{E000}"
+
+    static func tagIcon(_ style: Font.TextStyle) -> Font {
+        .custom("AlephTag-Regular", size: size(of: style), relativeTo: style)
     }
 
     /// The UIKit font for a navigation bar's titles.

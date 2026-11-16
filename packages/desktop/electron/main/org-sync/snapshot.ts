@@ -40,7 +40,7 @@ import {
   SNAPSHOT_FILE,
   TAGS_BLOCK_ID,
   blockTitleText,
-  isTagColorName,
+  isTagColorValue,
   linkPieces,
   type BlockKind,
   type BlockWithPlacement,
@@ -49,7 +49,7 @@ import {
   type PrimitiveType,
   type SnapshotNode,
   type SnapshotRun,
-  type TagColorName,
+  type TagColorValue,
 } from '@aleph/shared'
 import { placementKey, type SerializeData } from '@aleph/org'
 import { loadSerializeData } from './serialize-data.js'
@@ -311,7 +311,7 @@ export function buildSnapshot(ctx: Ctx, data: SerializeData): GraphSnapshot | nu
     if (reached.has(d.blockId) && !days.has(d.iso)) days.set(d.iso, d.blockId)
   }
 
-  const tags = new Map<string, { id: string; color?: TagColorName; extends?: string[] }>()
+  const tags = new Map<string, { id: string; color?: TagColorValue; extends?: string[] }>()
   for (const id of data.children.get(TAGS_BLOCK_ID) ?? []) {
     const name = data.blocks.get(id)?.[0] ?? ''
     if (!reached.has(id) || name === '' || tags.has(name)) continue
@@ -319,7 +319,8 @@ export function buildSnapshot(ctx: Ctx, data: SerializeData): GraphSnapshot | nu
     const parents = data.tagExtends.get(id) ?? []
     tags.set(name, {
       id,
-      ...(color !== undefined && isTagColorName(color) ? { color } : {}),
+      // One of the twelve, or a colour of your own, which the phone draws as the desktop does.
+      ...(color !== undefined && isTagColorValue(color) ? { color } : {}),
       ...(parents.length > 0 ? { extends: parents } : {}),
     })
   }

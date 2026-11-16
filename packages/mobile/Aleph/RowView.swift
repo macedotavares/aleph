@@ -90,10 +90,12 @@ struct RowView: View {
         return .dot
     }
 
-    /// A tagged row takes its first tag's colour, and a tag's own row its own.
+    /// A tag's own row takes its own colour; a tagged row the mix of its
+    /// tags' colours, as the desktop's bullet (`TagColors.bullet`).
     private var tint: Color? {
-        guard let tag = graph.derived.tagOf[row.node] ?? node.tags?.first else { return nil }
-        return TagColors.paint(graph.snapshot?.tags[tag]?.color).bullet
+        if let tag = graph.derived.tagOf[row.node] { return TagColors.paint(graph.snapshot?.tags[tag]?.color).bullet }
+        guard let names = node.tags, !names.isEmpty else { return nil }
+        return TagColors.bullet(names.map { graph.snapshot?.tags[$0]?.color })
     }
 }
 

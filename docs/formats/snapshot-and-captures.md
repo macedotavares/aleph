@@ -34,7 +34,7 @@ reader never sees half of one. The folder service brings it to the phone.
 | `resultsSha256` | the files its search results were run on (`orgSha256`, unless a quit wrote the outline after the last run) |
 | `roots` | `{ home, library, calendar, tags, pinned[] }`: the outline's tops by node id, and the pins in the sidebar's order |
 | `days` | each calendar day's node id by its date, `"2026-10-20"` |
-| `tags` | each tag by its name as Org writes it: `{ id, color?, extends?[] }`; `color` one of the twelve tag colours' names |
+| `tags` | each tag by its name as Org writes it: `{ id, color?, extends?[] }`; `color` one of the twelve tag colours' names, or a colour of your own, `#` and six lowercase hex digits (since 2026-11-16: a reader that knows the twelve alone draws such a tag as one with no colour, so the version stays 1) |
 | `fields` | each field by its definition's id: `{ name, type, multi }`, `type` one of `text`, `number`, `date`, `boolean`, `search-result`; a key no definition names is `key:<the key>`, typed as text |
 | `nodes` | every live block the outline reaches, and every field value, by id |
 
