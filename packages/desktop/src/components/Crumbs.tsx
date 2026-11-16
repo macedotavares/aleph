@@ -156,8 +156,17 @@ export function CrumbItem({ label, onClick, section, absent = false, named = fal
  * no place (a node in the Library alone). A path that is a section alone
  * names it beside its icon ("Home"; your answer of 2026-11-13).
  */
-export function EntryPath({ ancestors, onNavigate }: { ancestors: AncestorEntry[]; onNavigate: (index: number) => void }) {
-  const crumbs = pathCrumbs(ancestors)
+export function EntryPath({
+  ancestors,
+  onNavigate,
+  libraryAlone = false,
+}: {
+  ancestors: AncestorEntry[]
+  onNavigate: (index: number) => void
+  /** The Trash names the Library when it was the entry's only place. */
+  libraryAlone?: boolean
+}) {
+  const crumbs = pathCrumbs(ancestors, { libraryAlone })
   if (crumbs.length === 0) return null
   return (
     <CrumbPath compact>

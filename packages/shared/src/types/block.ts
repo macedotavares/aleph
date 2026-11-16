@@ -843,14 +843,13 @@ export interface DissolvedLibraryNode {
   /** Values that named it, and the plain block each now names. */
   values: Array<{ valueId: string; plainId: string }>
   /**
-   * Delete everywhere (2026-11-14): the places it held outside the Library,
-   * taken out, where Keep plain copies leaves a copy at each (`copies`
-   * empty then); and the rows that stood for it, gone to the Trash with
-   * their rows, where Keep plain copies gives them its text. Absent for
-   * Keep plain copies.
+   * Delete everywhere (2026-11-14): the node goes to the Trash keeping
+   * every place it held (2026-11-15), where Keep plain copies leaves a copy
+   * at each (`copies` empty then); and the rows that stood for it, gone to
+   * the Trash with their rows, where Keep plain copies gives them its text.
+   * Absent for Keep plain copies.
    */
   everywhere?: {
-    removed: Array<{ placementId: string; parentId: string; position: string; isReference: boolean; createdAt: number }>
     standIns: string[]
   }
 }

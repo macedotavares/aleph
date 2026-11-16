@@ -11,7 +11,7 @@
 // to decide.
 
 import type { Database } from 'better-sqlite3'
-import type { ListWindow, ReferenceEntry, TrashEntry } from '@aleph/shared'
+import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, type ListWindow, type ReferenceEntry, type TrashEntry } from '@aleph/shared'
 import { compactUnwritten } from '../org-sync/compact.js'
 import { trashEntries, trashShown } from '../org-sync/trash-render.js'
 import { BLOCK_COLUMNS, PLACEMENT_COLUMNS, toBlock, toPlacement, type BlockRow, type Ctx, type PlacementRow } from './context.js'
@@ -19,6 +19,15 @@ import { statement } from '../db/statements.js'
 import { liveAmong } from './library-filing.js'
 import { buildAncestorPaths } from './placements.js'
 import { settleTrashHeld } from './trash-held.js'
+
+/**
+ * An entry's path is the place it was deleted from: a page before the
+ * Library or Pinned, which hold a node without being where it stands, and
+ * the oldest of each. A node whose only place was the Library shows it (the
+ * Trash's own decoration, `EntryPath`'s `libraryAlone`).
+ */
+const ASIDE = [LIBRARY_BLOCK_ID, FAVORITES_BLOCK_ID] as const
+const PAGE_FIRST = 'ORDER BY parent_id IN (?, ?) ASC, created_at ASC'
 
 /** `rootId` and every block under it in `db`, through every placement. */
 function subtree(db: Database, rootId: string): string[] {
@@ -43,11 +52,11 @@ export function readTrashWindows(ctx: Ctx, windows: ReadonlyArray<readonly [star
   const { db } = ctx
   const groups = trashGroups(ctx)
   const blockOf = statement(db, `SELECT ${BLOCK_COLUMNS} FROM blocks WHERE id = ?`)
-  const placementOf = statement(db, `SELECT ${PLACEMENT_COLUMNS} FROM placements WHERE block_id = ? ORDER BY created_at ASC LIMIT 1`)
+  const placementOf = statement(db, `SELECT ${PLACEMENT_COLUMNS} FROM placements WHERE block_id = ? ${PAGE_FIRST} LIMIT 1`)
   return windows.map(([start, count]) => {
     const from = Math.max(0, Math.min(Math.floor(start), groups.length))
     const shown = groups.slice(from, from + Math.max(0, Math.floor(count)))
-    const heads = shown.map(g => ({ block: blockOf.get(g.ids[0]) as BlockRow, placement: placementOf.get(g.ids[0]) as PlacementRow }))
+    const heads = shown.map(g => ({ block: blockOf.get(g.ids[0]) as BlockRow, placement: placementOf.get(g.ids[0], ...ASIDE) as PlacementRow }))
     const paths = buildAncestorPaths(ctx, heads.map(h => h.placement.parent_id))
     const rows = shown.map((g, i): TrashEntry => {
       const { block, placement } = heads[i]!
@@ -78,12 +87,12 @@ function trashGroups(ctx: Ctx): Array<{ ids: string[]; at: number }> {
       statement(
         db,
         `SELECT j.value, b.content,
-                (SELECT parent_id FROM placements WHERE block_id = j.value ORDER BY created_at ASC LIMIT 1),
+                (SELECT parent_id FROM placements WHERE block_id = j.value ${PAGE_FIRST} LIMIT 1),
                 (SELECT COUNT(*) FROM placements WHERE parent_id = j.value)
            FROM json_each(?) j JOIN blocks b ON b.id = j.value
           WHERE EXISTS (SELECT 1 FROM placements WHERE block_id = j.value)`,
         { raw: true },
-      ).all(JSON.stringify(entries.map(t => t.id))) as Array<[string, string, string | null, number]>
+      ).all(...ASIDE, JSON.stringify(entries.map(t => t.id))) as Array<[string, string, string | null, number]>
     ).map(([id, content, parent, children]) => [id, { content, parent, children }]),
   )
   const groups = new Map<string, { ids: string[]; at: number }>()

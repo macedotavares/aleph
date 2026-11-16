@@ -518,7 +518,7 @@ describe('deleting a Library row', () => {
     })
   })
 
-  it('Delete everywhere: the node to the Trash with its own rows, its places out, a shared row left, mentions and values as text', () => {
+  it('Delete everywhere: the node to the Trash with its own rows and its places, a shared row left, mentions and values as text', () => {
     withCtx(ctx => {
       const { alpha, holder, own, shared, mention } = setUp(ctx)
       // A row that stands for Alpha, with a row of its own under it.
@@ -527,8 +527,11 @@ describe('deleting a Library row', () => {
       const receipt = dissolveLibraryNode(ctx, alpha, true)
       expect(isTrashed(ctx, alpha)).toBe(true)
       expect(receipt.copies).toEqual([])
-      expect(receipt.everywhere!.removed.map(r => r.parentId).sort()).toEqual([HOME, holder].sort())
+      // Gone from its pages, and every place it held kept with it in the
+      // Trash, so its entry can show where it stood (2026-11-15).
       for (const parent of [HOME, holder]) expect(getChildren(ctx, parent).some(c => c.block.content === 'Alpha')).toBe(false)
+      const places = ctx.db.prepare('SELECT parent_id FROM placements WHERE block_id = ?').pluck().all(alpha) as string[]
+      expect(places).toEqual(expect.arrayContaining([HOME, holder, LIBRARY]))
       // Its own row goes with it; the shared one stays where else it stands.
       expect(getChildren(ctx, idOf(ctx, 'Beta')).map(c => c.block.id)).toContain(shared)
       expect(ctx.db.prepare('SELECT 1 FROM trash WHERE block_id = ?').get(own)).toBeDefined()
@@ -551,6 +554,16 @@ describe('deleting a Library row', () => {
       undissolveLibraryNode(ctx, receipt)
       expect(isTrashed(ctx, alpha)).toBe(false)
       expect(serializeWorkspace(ctx.db)).toBe(before)
+    })
+  })
+
+  it('Restore from the Trash puts a node deleted everywhere back on every page it stood on', () => {
+    withCtx(ctx => {
+      const { alpha, holder } = setUp(ctx)
+      dissolveLibraryNode(ctx, alpha, true)
+      restoreBlock(ctx, alpha)
+      for (const parent of [HOME, holder]) expect(getChildren(ctx, parent).some(c => c.block.id === alpha)).toBe(true)
+      expect(inLibrary(ctx, alpha)).toBe(true)
     })
   })
 

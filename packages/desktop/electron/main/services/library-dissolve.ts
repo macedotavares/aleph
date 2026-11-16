@@ -5,8 +5,10 @@
 // ways (the user's answer of 2026-11-14, revising O7's Q1):
 //
 // Delete everywhere, the dialog's main button: the node goes to the Trash
-// with its rows (a row of it that lives elsewhere too stays there), every
-// other place of it is taken out, and each row that stood for it goes to the
+// with its rows (a row of it that lives elsewhere too stays there) and with
+// every place it held, as any trashed row keeps its places, so its Trash
+// entry shows the page it stood on and Restore puts it back on each (the
+// user's answer of 2026-11-15); each row that stood for it goes to the
 // Trash with its rows.
 //
 // Keep plain copies, beside it, the way O7 had it:
@@ -143,16 +145,12 @@ export function dissolveLibraryNode(ctx: Ctx, blockId: string, everywhere = fals
   const text = stripOrgLinks(node.content)
   const receipt: DissolvedLibraryNode = { blockId, copies: [], standIns: [], mentions: [], values: [] }
   const stand = standIns(db, blockId)
-  if (everywhere) receipt.everywhere = { removed: [], standIns: stand }
+  if (everywhere) receipt.everywhere = { standIns: stand }
 
   db.transaction(() => {
-    for (const place of outsidePlaces(db, blockId, live)) {
-      if (receipt.everywhere !== undefined) {
-        const createdAt = statement(db, 'SELECT created_at FROM placements WHERE id = ?', { pluck: true }).get(place.id) as number
-        db.prepare('DELETE FROM placements WHERE id = ?').run(place.id)
-        receipt.everywhere.removed.push({ placementId: place.id, parentId: place.parent_id, position: place.position, isReference: place.is_reference !== 0, createdAt })
-        continue
-      }
+    // Delete everywhere leaves the places where they are: the trash row
+    // hides the node at each, and Restore shows it there again.
+    for (const place of everywhere ? [] : outsidePlaces(db, blockId, live)) {
       const copyId = newBlockId(now)
       db.prepare('INSERT INTO blocks (id, content, type, note, created_at, updated_at) VALUES (?, ?, NULL, ?, ?, ?)').run(
         copyId,
@@ -215,16 +213,6 @@ export function undissolveLibraryNode(ctx: Ctx, receipt: DissolvedLibraryNode): 
   restoreBlock(ctx, receipt.blockId)
   for (const id of receipt.everywhere?.standIns ?? []) restoreBlock(ctx, id)
   db.transaction(() => {
-    for (const place of receipt.everywhere?.removed ?? []) {
-      db.prepare('INSERT OR IGNORE INTO placements (id, block_id, parent_id, position, created_at, is_reference) VALUES (?, ?, ?, ?, ?, ?)').run(
-        place.placementId,
-        receipt.blockId,
-        place.parentId,
-        place.position,
-        place.createdAt,
-        place.isReference ? 1 : 0,
-      )
-    }
     for (const copy of receipt.copies) {
       db.prepare('INSERT OR REPLACE INTO trash (block_id, trashed_at) VALUES (?, ?)').run(copy.copyId, now)
       db.prepare('UPDATE placements SET block_id = ?, is_reference = ? WHERE id = ?').run(

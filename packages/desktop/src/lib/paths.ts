@@ -39,9 +39,14 @@ export interface PathCrumb {
 /**
  * A path's crumbs as drawn: an anchor by its name, a day as "Friday, 1 May",
  * a tag by its name with spaces, anything else as its plain text.
+ *
+ * `libraryAlone`: a path that is the Library alone names it. The Trash's
+ * own rule (the user's answer of 2026-11-15): an entry says where it was
+ * deleted from, and where Restore puts it back. Every other path leaves the
+ * Library out.
  */
-export function pathCrumbs(ancestors: AncestorEntry[]): PathCrumb[] {
-  return ancestors.flatMap((a, index) =>
+export function pathCrumbs(ancestors: AncestorEntry[], { libraryAlone = false }: { libraryAlone?: boolean } = {}): PathCrumb[] {
+  const crumbs = ancestors.flatMap((a, index) =>
     isLeftOutOfPaths(a.blockId)
       ? []
       : [{
@@ -50,4 +55,7 @@ export function pathCrumbs(ancestors: AncestorEntry[]): PathCrumb[] {
           label: ANCHOR_LABELS[a.blockId] ?? (formatBlockLabel(a.content, ancestors.slice(0, index)).trim() || '…'),
         }],
   )
+  if (crumbs.length > 0 || !libraryAlone) return crumbs
+  const index = ancestors.findIndex((a) => a.blockId === LIBRARY_BLOCK_ID)
+  return index === -1 ? [] : [{ index, blockId: LIBRARY_BLOCK_ID, label: ANCHOR_LABELS[LIBRARY_BLOCK_ID] ?? 'Library' }]
 }

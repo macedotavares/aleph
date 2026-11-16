@@ -102,6 +102,7 @@ export function TrashView() {
     <div className="trash-entry-line">
       <EntryPath
         ancestors={t.entry.ancestors}
+        libraryAlone
         onNavigate={(index) => {
           const target = t.entry.ancestors[index];
           if (!target) return;

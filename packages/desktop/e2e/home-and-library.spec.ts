@@ -281,6 +281,46 @@ test('Delete everywhere takes a used Library node out of every place, and undo p
   }
 })
 
+// The Trash says where an entry was deleted from, which is where Restore
+// puts it back (your answer, 2026-11-15).
+test('Delete everywhere leaves the node in the Trash under the page it stood on, and Restore puts it back on each', async () => {
+  const ws = await launchWith(SHELF)
+  const { page } = ws
+  try {
+    const before = org(ws.dir)
+    await gotoSection(page, 'Library')
+    await rowOf(page, 'Dune').click({ button: 'right' })
+    await menuItem(page, 'Delete block').click()
+    await page.locator('.confirm-dialog').getByRole('button', { name: 'Delete everywhere' }).click()
+    await expect.poll(() => org(ws.dir)).not.toContain(DUNE)
+    await gotoSection(page, 'Trash')
+    const entry = page.locator('.trash-entry', { hasText: 'Dune' })
+    await expect(entry.locator('.trash-entry-line')).toContainText('Home')
+    await entry.locator('.trash-entry-line').hover()
+    await entry.getByRole('button', { name: 'Restore' }).click()
+    await expect.poll(() => org(ws.dir)).toBe(before)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('Keep plain copies leaves the node in the Trash under the Library, its only place', async () => {
+  const ws = await launchWith(SHELF)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Library')
+    await rowOf(page, 'Dune').click({ button: 'right' })
+    await menuItem(page, 'Delete block').click()
+    await page.locator('.confirm-dialog').getByRole('button', { name: 'Keep plain copies' }).click()
+    await expect.poll(() => org(ws.dir)).not.toContain(DUNE)
+    await gotoSection(page, 'Trash')
+    const entry = page.locator('.trash-entry', { hasText: 'Dune' })
+    await expect(entry.locator('.trash-entry-line')).toHaveText(/Library/)
+  } finally {
+    await ws.close()
+  }
+})
+
 // A tagged row deleted from the only page it stands on goes to the Trash
 // when nothing names it, and stays in the Library with a toast when
 // something does (your answer, 2026-11-14).

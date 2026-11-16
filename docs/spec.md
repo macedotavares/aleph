@@ -2210,7 +2210,9 @@ November"), read by window as the view scrolls (EA10),
 each a read-only row as wide as an outline row, with its children folded
 under it, and a line above it with where it was, folded to fit, its first
 crumb over the row's first letter and no chevron after its last (a path
-that is a section alone names it, "Home"), then, at its right, how many
+that is a section alone names it, "Home"; where it was is a page before the
+Library or Pinned, and an entry whose only place was the Library names it,
+"Library", the one path that does, since 2026-11-15), then, at its right, how many
 copies when there are several, Restore and Delete for good as two icons
 shown while the entry is pointed at (since 2026-11-13; a References entry's
 path sits so too); its rows open under it, read-only, to see
@@ -2317,8 +2319,9 @@ plain copy of its text and rows. Mentions keep their label as plain text.
 Property values keep its name as plain text. It can be brought back with
 Undo." **Delete everywhere** is its main button, the one Enter presses: the
 node goes to the Trash with its rows (a row of it that lives elsewhere too
-stays there), every other place of it is taken out, and each row that stood
-for it goes to the Trash with its rows. **Keep plain copies**, beside it
+stays there) and with every place it held, so its Trash entry shows the
+page it stood on and Restore puts it back on each (2026-11-15); each row
+that stood for it goes to the Trash with its rows. **Keep plain copies**, beside it
 when the node has places, is O7's way: each place gets a plain copy of the
 node's text, note and children, and a row that stood for it takes its text.
 Both ways, each mention's link becomes its label, each value points at a

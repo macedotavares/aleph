@@ -12,6 +12,8 @@ import { join } from 'node:path'
 import { readFolderText, writeFolderText } from '../org-sync/test-support.js'
 import { addPropertyValue, addTag, addTagProperty, createBlock, createPropertyDefinition, deleteTag, findOrCreateTagBlock, getBlockProperties } from './blocks.js'
 import { countBlockMentions, createPlacement, getBlockReferences, getChildren } from './placements.js'
+import { LIBRARY_BLOCK_ID } from '@aleph/shared'
+import { dissolveLibraryNode } from './library-dissolve.js'
 import { restoreBlock, trashBlock } from './trash.js'
 import { deleteForGood, emptyTrash, readTrashWindows } from './trash-view.js'
 import { setAssetWidth } from './asset-widths.js'
@@ -115,6 +117,31 @@ describe('the Trash view', () => {
     expect(readTrashWindows(ctx, [[0, Number.MAX_SAFE_INTEGER]])[0]!.rows).toEqual([])
     s.flush()
     expect(readFileSync(trashFile(), 'utf8')).toBe('')
+  })
+
+  it('shows a tagged row deleted everywhere under the page it stood on, and Restore puts it back there, after a relaunch too', () => {
+    let s = start()
+    addTag(s.getCtx()!, NOTE, 'tarefa')
+    dissolveLibraryNode(s.getCtx()!, NOTE, true)
+    s.flush()
+    s = relaunch()
+    const ctx = s.getCtx()!
+    const entry = readTrashWindows(ctx, [[0, Number.MAX_SAFE_INTEGER]])[0]!.rows.find(e => e.ids[0] === NOTE)!
+    // The page it was deleted from, ahead of the Library that also held it.
+    expect(entry.entry.ancestors.map(a => a.blockId)).toContain(HOME)
+    expect(entry.entry.ancestors.map(a => a.blockId)).not.toContain(LIBRARY_BLOCK_ID)
+    restoreBlock(ctx, NOTE)
+    expect(getChildren(ctx, HOME).map(c => c.block.id)).toContain(NOTE)
+  })
+
+  it('names the Library as the place of a node whose only place it was', () => {
+    const s = start()
+    const ctx = s.getCtx()!
+    addTag(ctx, NOTE, 'tarefa')
+    // Keep plain copies leaves a copy on Home: the node keeps the Library alone.
+    dissolveLibraryNode(ctx, NOTE)
+    const entry = readTrashWindows(ctx, [[0, Number.MAX_SAFE_INTEGER]])[0]!.rows.find(e => e.ids[0] === NOTE)!
+    expect(entry.entry.ancestors.map(a => a.blockId)).toContain(LIBRARY_BLOCK_ID)
   })
 
   it("lists a trashed block's rows under it, for the view to open", () => {
