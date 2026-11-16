@@ -5,6 +5,7 @@
 // the file keeps the rows in your order.
 
 import type { AncestorEntry } from './block.js'
+import type { SearchQuery } from './search.js'
 import { LIBRARY_BLOCK_ID } from '../constants/index.js'
 
 /** What a list sorts by: the row's text, its times, or a field's value. */
@@ -34,10 +35,17 @@ export interface BlockView {
   showFields: string[] | null
   /** Each of a search node's results shows its path above it. */
   showPath: boolean
+  /**
+   * The list's filter (docs/plans/view-filter.md): the rows under it a
+   * search node's criteria match, each under its parents up to the list.
+   * Null for none. Kept in the drawer as `:WHERE:`, the query's JSON as a
+   * search node's `:QUERY:` holds it.
+   */
+  where?: SearchQuery | null
 }
 
 /** The default: your order, every row, no groups, nothing shown. */
-export const NO_VIEW: BlockView = { sort: null, groupPropertyId: null, hideDone: false, showFields: null, showPath: false }
+export const NO_VIEW: BlockView = { sort: null, groupPropertyId: null, hideDone: false, showFields: null, showPath: false, where: null }
 
 /** The fields a list's rows show: the view's own, or the sort's field. */
 export function shownFieldIds(view: Pick<BlockView, 'sort' | 'showFields'>): string[] {
@@ -60,6 +68,7 @@ export function isNoView(view: BlockView | null | undefined): boolean {
       view.groupPropertyId === null &&
       !view.hideDone &&
       !view.showPath &&
+      view.where == null &&
       (view.showFields === null || view.showFields.length === 0))
   )
 }
@@ -172,6 +181,28 @@ export const FILTER_HIDE_DONE = 'hide-done'
 
 export function parseViewFilter(text: string): boolean {
   return text.trim().toLowerCase().split(/\s+/).includes(FILTER_HIDE_DONE)
+}
+
+/**
+ * `:WHERE:`'s value: the filter's query as JSON, or null for one that holds
+ * no criterion (an empty group filters nothing).
+ */
+export function formatViewWhere(query: SearchQuery | null | undefined): string | null {
+  if (query == null || query.filter === null) return null
+  const f = query.filter
+  if ((f.kind === 'all' || f.kind === 'any') && f.children.length === 0) return null
+  return JSON.stringify(query)
+}
+
+/** A `:WHERE:` value read back; null for none or for text that isn't a query. */
+export function parseViewWhere(text: string | null | undefined): SearchQuery | null {
+  if (text == null || text.trim() === '') return null
+  try {
+    const query = JSON.parse(text) as SearchQuery
+    return typeof query === 'object' && query !== null && 'filter' in query ? query : null
+  } catch {
+    return null
+  }
 }
 
 /** `:SHOW:`'s word for each row's path. */

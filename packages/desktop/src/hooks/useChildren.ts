@@ -22,6 +22,8 @@ interface CachedChildren {
 export interface ChildrenOptions {
   orphansOnly?: boolean
   whole?: boolean
+  /** The filtered list the rows show under: its filter's rows alone (docs/plans/view-filter.md). */
+  within?: string
 }
 
 /**
@@ -39,8 +41,15 @@ export function useChildren(parentId: string | null, enabled = true, options: Ch
   const key = parentId ?? 'null'
   const orphansOnly = options.orphansOnly === true
   const whole = options.whole === true
-  const how = `${orphansOnly ? 'orphans' : ''}${whole ? 'whole' : ''}`
-  const readOptions = useMemo(() => (orphansOnly || whole ? { ...(orphansOnly ? { orphansOnly } : {}), ...(whole ? { whole } : {}) } : undefined), [orphansOnly, whole])
+  const within = options.within
+  const how = `${orphansOnly ? 'orphans' : ''}${whole ? 'whole' : ''}${within !== undefined ? `within:${within}` : ''}`
+  const readOptions = useMemo(
+    () =>
+      orphansOnly || whole || within !== undefined
+        ? { ...(orphansOnly ? { orphansOnly } : {}), ...(whole ? { whole } : {}), ...(within !== undefined ? { within } : {}) }
+        : undefined,
+    [orphansOnly, whole, within],
+  )
   const version = useTopicVersion(enabled ? `children:${key}` : IDLE_TOPIC)
   const { readChildren, keptChildren, registerChildrenList, showChildren, isRefreshing, readList, extendList, readAround } = useContext(DataVersionContext)
   // Items are tagged with the parentId they belong to so a render where
@@ -103,7 +112,7 @@ export function useChildren(parentId: string | null, enabled = true, options: Ch
   useLayoutEffect(() => {
     if (isCurrent) showChildren(key, held)
   }, [key, held, isCurrent, showChildren])
-  useShownCheck(isCurrent ? `the rows under ${key}` : null, () => readAgain(parentId, held, orphansOnly, whole), items)
+  useShownCheck(isCurrent ? `the rows under ${key}` : null, () => readAgain(parentId, held, orphansOnly, whole, within), items)
   const want = useCallback(
     (lo: number, hi: number, keep: ReadonlyArray<readonly [number, number]>) => extendList(key, lo, hi, keep),
     [key, extendList],
@@ -125,10 +134,10 @@ export async function listEnd(parentId: string | null, held: HeldList): Promise<
 }
 
 /** The rows `held` shows, read fresh where its windows stand: what the window's check compares. */
-async function readAgain(parentId: string | null, held: HeldList, orphansOnly: boolean, whole: boolean): Promise<BlockWithPlacement[]> {
+async function readAgain(parentId: string | null, held: HeldList, orphansOnly: boolean, whole: boolean, within: string | undefined): Promise<BlockWithPlacement[]> {
   const reads = whole ? [{ at: { index: 0 }, count: Number.MAX_SAFE_INTEGER }] : readsOf(held, LIST_FIRST_WINDOW)
   const windows = await localDataService.readChildrenWindows(
-    reads.map((r) => ({ parentId, at: r.at, count: r.count, ...(orphansOnly ? { orphansOnly } : {}) })),
+    reads.map((r) => ({ parentId, at: r.at, count: r.count, ...(orphansOnly ? { orphansOnly } : {}), ...(within !== undefined ? { within } : {}) })),
   )
   return windows.flatMap((w) => w.rows)
 }

@@ -29,6 +29,10 @@ import { attachViews, getBlockView, placeInView, placeWindowInView, viewDetails 
  * a landing reads its lists as one state.
  */
 export async function readListWindows(ctx: Ctx, reads: readonly ChildrenWindowRead[]): Promise<ListWindow[]> {
+  // A filtered list's rows are worked out before its windows are cut
+  // (`list-filter.ts`): its query compiles off the reads' tick.
+  const filtered = [...new Set(reads.flatMap((read) => (read.within === undefined ? [] : [read.within])))]
+  if (ctx.filters !== undefined) await Promise.all(filtered.map((list) => ctx.filters!.ready(ctx, list)))
   const keeper = ctx.lists
   if (keeper !== undefined) {
     for (let tries = 0; tries < 3; tries++) {
@@ -57,7 +61,10 @@ export function readChildrenWindow(ctx: Ctx, read: ChildrenWindowRead): ListWind
   const count = Math.max(0, Math.floor(read.count))
   const view = parentId === null ? null : getBlockView(db, parentId)
   const ordered = view !== null && (view.sort !== null || view.groupPropertyId !== null)
-  const kept = ordered ? (ctx.lists?.kept(ctx, parentId!, view, orphansOnly(read)) ?? null) : null
+  // Under a filtered list, the rows it shows here alone; a sorted one's
+  // few rows are sorted at the read.
+  const filter = read.within === undefined ? null : (ctx.filters?.get(read.within) ?? null)
+  const kept = ordered && filter === null ? (ctx.lists?.kept(ctx, parentId!, view, orphansOnly(read)) ?? null) : null
   if (kept !== null) {
     const window = fromKept(ctx, parentId!, view!, kept, read.at, count)
     finishWindow(ctx, parentId, window.rows)
@@ -65,8 +72,11 @@ export function readChildrenWindow(ctx: Ctx, read: ChildrenWindowRead): ListWind
   }
   const base: ChildRowsWindow = {}
   if (orphansOnly(read)) base.only = [...(ctx.lists?.orphans(ctx) ?? libraryOrphans(db))]
+  if (filter !== null) base.shown = parentId === null ? [] : (filter.shownIn.get(parentId) ?? [])
   const window = ordered ? inViewOrder(ctx, parentId!, view, base, read.at, count) : inYourOrder(ctx, parentId, view, base, read.at, count)
   finishWindow(ctx, parentId, window.rows)
+  // A row's count is of its rows the filter shows: its bullet says what opening it shows.
+  if (filter !== null) for (const row of window.rows) if (row.facts !== undefined) row.facts = { ...row.facts, children: filter.shownIn.get(row.block.id)?.length ?? 0 }
   return window
 }
 
@@ -131,28 +141,38 @@ function inYourOrder(ctx: Ctx, parentId: string | null, view: BlockView | null, 
     rows = count === 0 ? [] : childRowsIn(ctx, parentId, { ...base, limit: count, offset: start }).rows
   }
   placeWindowInView(ctx.db, view, rows, start)
-  if (view?.hideDone !== true) return { length, start, rows }
-  return { length, start, rows, ...hiddenIn(ctx, parentId, rows, start, length) }
+  if (view?.hideDone !== true && w.shown === undefined) return { length, start, rows }
+  return { length, start, rows, ...hiddenIn(ctx, parentId, rows, start, length, { hideDone: view?.hideDone === true, shown: w.shown }) }
 }
 
 /**
- * The positions of the done tasks a list's view hides, within the window's
- * span: from the list's start when the window starts it, else its first
- * row; to the list's end when the window ends it, else its last row. None
- * for an empty window of a list with rows (a read of its length alone).
+ * The positions of the rows a list leaves out, within the window's span:
+ * the done tasks its view hides, and under a filtered list the rows its
+ * filter doesn't show (`shown`). From the list's start when the window
+ * starts it, else its first row; to the list's end when the window ends it,
+ * else its last row. None for an empty window of a list with rows (a read
+ * of its length alone).
  */
-function hiddenIn(ctx: Ctx, parentId: string | null, rows: BlockWithPlacement[], start: number, length: number): { hidden?: string[] } {
+function hiddenIn(
+  ctx: Ctx,
+  parentId: string | null,
+  rows: BlockWithPlacement[],
+  start: number,
+  length: number,
+  { hideDone, shown }: { hideDone: boolean; shown: readonly string[] | undefined },
+): { hidden?: string[] } {
   if (rows.length === 0 && length > 0) return {}
   const lo = start === 0 ? null : rows[0]!.placement.position
   const hi = start + rows.length >= length ? null : rows[rows.length - 1]!.placement.position
   const hidden = statement(
     ctx.db,
     `SELECT p.position FROM placements p JOIN blocks b ON b.id = p.block_id
-      WHERE p.parent_id IS ? AND b.task_state = 'done' AND p.block_id NOT IN (SELECT block_id FROM trash)
+      WHERE p.parent_id IS ? AND p.block_id NOT IN (SELECT block_id FROM trash)
+        AND ((? = 1 AND b.task_state = 'done') OR (? IS NOT NULL AND p.id NOT IN (SELECT value FROM json_each(?))))
         AND (? IS NULL OR p.position >= ?) AND (? IS NULL OR p.position <= ?)
       ORDER BY p.position`,
     { pluck: true },
-  ).all(parentId, lo, lo, hi, hi) as string[]
+  ).all(parentId, hideDone ? 1 : 0, shown === undefined ? null : 1, JSON.stringify(shown ?? []), lo, lo, hi, hi) as string[]
   return { hidden }
 }
 

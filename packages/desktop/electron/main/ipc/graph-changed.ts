@@ -162,6 +162,15 @@ export function sendMeaning(related: readonly string[]): void {
   send({ seq: ++seq, from: [], blocks: [], lists: [], places: [], tags: [], tagNames: [], fields: [], refs: [], queries: [], results: [], related: [...related], globals: ['meaning'] })
 }
 
+/**
+ * Lists whose rows changed with no write: a filtered list letting go of a
+ * row you stopped typing in (`list-filter.ts`). A window reads them again.
+ */
+export function sendLists(lists: ReadonlyArray<string | null>): void {
+  if (lists.length === 0) return
+  send({ seq: ++seq, from: [], blocks: [], lists: [...lists], places: [], tags: [], tagNames: [], fields: [], refs: [], queries: [], results: [], related: [], globals: [] })
+}
+
 function send(changes: ChangeSet): void {
   for (const win of BrowserWindow.getAllWindows()) win.webContents.send(GRAPH_CHANGED_CHANNEL, changes)
 }

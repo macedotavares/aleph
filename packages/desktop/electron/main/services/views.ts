@@ -16,11 +16,13 @@ import {
   formatViewGroup,
   formatViewShow,
   formatViewSort,
+  formatViewWhere,
   isNoView,
   parseViewFilter,
   parseViewGroup,
   parseViewShow,
   parseViewSort,
+  parseViewWhere,
   plainInline,
   shownFieldIds,
   withShowSettled,
@@ -48,6 +50,7 @@ interface ViewRow {
   hide_done: number
   show_fields: string | null
   show_path: number
+  where_query: string | null
 }
 
 /** `show_fields` read back: a list of ids, or null for the default. */
@@ -70,11 +73,12 @@ function toView(r: ViewRow): BlockView | null {
     hideDone: r.hide_done === 1,
     showFields: readShowFields(r.show_fields),
     showPath: r.show_path === 1,
+    ...(r.where_query === null ? {} : { where: parseViewWhere(r.where_query) }),
   }
   return isNoView(view) ? null : view
 }
 
-const VIEW_COLUMNS = 'block_id, sort_by, sort_property_id, sort_desc, group_property_id, hide_done, show_fields, show_path'
+const VIEW_COLUMNS = 'block_id, sort_by, sort_property_id, sort_desc, group_property_id, hide_done, show_fields, show_path, where_query'
 
 /** A view's row in `block_views`, its shown list settled; null when nothing is left. */
 export function viewRowValues(view: BlockView): {
@@ -85,6 +89,7 @@ export function viewRowValues(view: BlockView): {
   hideDone: number
   showFields: string | null
   showPath: number
+  where: string | null
 } | null {
   const settled = withShowSettled(view)
   if (isNoView(settled)) return null
@@ -96,12 +101,13 @@ export function viewRowValues(view: BlockView): {
     hideDone: settled.hideDone ? 1 : 0,
     showFields: settled.showFields === null ? null : JSON.stringify(settled.showFields),
     showPath: settled.showPath ? 1 : 0,
+    where: formatViewWhere(settled.where),
   }
 }
 
 const INSERT_VIEW =
-  'INSERT OR REPLACE INTO block_views (block_id, sort_by, sort_property_id, sort_desc, group_property_id, hide_done, show_fields, show_path, updated_at) ' +
-  'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+  'INSERT OR REPLACE INTO block_views (block_id, sort_by, sort_property_id, sort_desc, group_property_id, hide_done, show_fields, show_path, where_query, updated_at) ' +
+  'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
 
 /** Writes a block's view row, or takes it away when the view holds nothing. */
 export function writeViewRow(db: Database, blockId: string, view: BlockView | null, now: number): void {
@@ -111,7 +117,7 @@ export function writeViewRow(db: Database, blockId: string, view: BlockView | nu
     return
   }
   statement(db, INSERT_VIEW).run(
-    blockId, row.sortBy, row.sortPropertyId, row.sortDesc, row.groupPropertyId, row.hideDone, row.showFields, row.showPath, now,
+    blockId, row.sortBy, row.sortPropertyId, row.sortDesc, row.groupPropertyId, row.hideDone, row.showFields, row.showPath, row.where, now,
   )
 }
 
@@ -161,7 +167,10 @@ export function setBlockView(ctx: Ctx, blockId: string, view: BlockView | null):
   if (view?.sort?.by === 'field' && view.sort.propertyId === null) throw AppError.invalidInput('a field sort names a field')
   if (view?.showFields != null && !view.showFields.every(field)) throw AppError.invalidInput('no such field to show')
   const now = nowMs()
-  const shown = view?.showFields == null ? view : { ...view, showFields: [...new Set(view.showFields)] }
+  // The Library filters by its orphans alone (`LibraryFilter`): its view
+  // keeps no filter of its own.
+  const own = view !== null && blockId === LIBRARY_BLOCK_ID && view.where != null ? { ...view, where: null } : view
+  const shown = own?.showFields == null ? own : { ...own, showFields: [...new Set(own.showFields)] }
   writeViewRow(db, blockId, shown, now)
   // The Library's view is the folder's settings', and no file's (EA12c).
   if (blockId === LIBRARY_BLOCK_ID) {
@@ -217,7 +226,7 @@ export function applyLibraryView(db: Database, settings: LibrarySettings, now: n
 
 /** A block's view as the load reads it from the drawer; a field `resolve` can't name is dropped. */
 export function readDrawerView(
-  block: { viewSort: string | null; viewGroup: string | null; viewFilter: string | null; viewShow: string | null },
+  block: { viewSort: string | null; viewGroup: string | null; viewFilter: string | null; viewWhere?: string | null; viewShow: string | null },
   resolve: (key: string) => string | null,
 ): BlockView | null {
   const sort = block.viewSort === null ? null : parseViewSort(block.viewSort)
@@ -235,6 +244,7 @@ export function readDrawerView(
     showFields:
       show === null ? null : [...new Set(show.fieldKeys.map(resolve).filter((id): id is string => id !== null))],
     showPath: show?.path === true,
+    ...(block.viewWhere == null ? {} : { where: parseViewWhere(block.viewWhere) }),
   })
   return isNoView(view) ? null : view
 }
@@ -249,9 +259,10 @@ export function viewDrawerValues(
     hideDone: boolean
     showFields: string[] | null
     showPath: boolean
+    where?: string | null
   },
   key: (propertyId: string) => string | null,
-): { sort: string | null; group: string | null; filter: string | null; show: string | null } | null {
+): { sort: string | null; group: string | null; filter: string | null; where: string | null; show: string | null } | null {
   const by = view.sortBy as ViewSortKey | null
   const sortKey = by === 'field' && view.sortPropertyId !== null ? key(view.sortPropertyId) : null
   const sort = by === null ? null : formatViewSort({ by, propertyId: view.sortPropertyId, desc: view.sortDesc }, sortKey)
@@ -271,7 +282,8 @@ export function viewDrawerValues(
   })
   const isDefault = !view.showPath && fieldKeys.length === fallback.length && fieldKeys.every((k, i) => k === fallback[i])
   const show = isDefault ? null : formatViewShow(view.showPath, fieldKeys)
-  return sort === null && group === null && filter === null && show === null ? null : { sort, group, filter, show }
+  const where = view.where ?? null
+  return sort === null && group === null && filter === null && where === null && show === null ? null : { sort, group, filter, where, show }
 }
 
 // --- a list in its view --------------------------------------------------------

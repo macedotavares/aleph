@@ -10,6 +10,7 @@ import { tween } from '../lib/motion.js'
 import { resultLayoutScope } from '../lib/row-layout-group.js'
 import { morphOrigin, recordMorphOrigin, rekeyMorphOrigin } from '../lib/hoist-morph.js'
 import { listEnd, useChildren } from '../hooks/useChildren.js'
+import { ListFilterContext } from '../contexts/ListFilterContext.js'
 import { useBlock } from '../hooks/useBlock.js'
 import { useBlockDecoration } from '../hooks/useBlockDecoration.js'
 import { usePrefetchPage } from '../hooks/usePrefetchPage.js'
@@ -987,7 +988,14 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, listsCalendar 
   // rest out, as a long list reads by window (EA10).
   const isLibraryRoot = hoistedBlockId === LIBRARY_BLOCK_ID
   const orphansOnly = useOrphansOnly(hoistedBlockId)
-  const { items: storedItems, loading: storedLoading, held, want, readAround } = useChildren(hoistedBlockId, true, orphansOnly ? { orphansOnly } : undefined)
+  // A page whose view filters shows the rows its filter matches, each under
+  // its parents (docs/plans/view-filter.md); a search node lists by its query.
+  const filtered = !isSearchKind && hoistedBlock?.view?.where != null ? hoistedBlockId : null
+  const { items: storedItems, loading: storedLoading, held, want, readAround } = useChildren(
+    hoistedBlockId,
+    true,
+    orphansOnly ? { orphansOnly } : filtered !== null ? { within: filtered } : undefined,
+  )
   // For search-kind hoisted blocks, swap stored children for the dynamic
   // search results. The hooks always run (stable hook order); we just pick
   // which list to render. `useSearchQuery` is fed the empty string for
@@ -1252,9 +1260,12 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, listsCalendar 
   )
 
   return (
-    <>
+    <ListFilterContext.Provider value={filtered}>
       {orphansOnly && items.length === 0 && (
         <div className="outliner-empty">No orphans.</div>
+      )}
+      {filtered !== null && !storedLoading && items.length === 0 && (
+        <div className="outliner-empty">No rows match the filter.</div>
       )}
       {hoistedBlock?.kind === FIELDS_KIND && (
         // Hoisted into a tag's Fields: the fields it inherits come first
@@ -1277,7 +1288,7 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, listsCalendar 
             ? <AddBlockRow onAdd={handleAppendChild} onType={typeFirstChild} focusKey={addStopKey} onAttachFiles={handleAttachFiles} makesRow />
             : <AddBlockRow onAdd={handleAppendChild} onAttachFiles={handleAttachFiles} makesRow />
       )}
-    </>
+    </ListFilterContext.Provider>
   )
 }
 

@@ -803,6 +803,19 @@ export async function getListCounts(ids: string[]): Promise<Record<string, { chi
   return invoke<Record<string, { children: number; tasks: { done: number; total: number } }>>('get_list_counts', { ids })
 }
 
+/**
+ * Hold the row you're typing in shown under its filtered list, or let it go
+ * (`row` null): docs/plans/view-filter.md.
+ */
+export async function holdFilterRow(list: string, row: string | null): Promise<void> {
+  await invoke<void>('hold_filter_row', { list, row })
+}
+
+/** A filtered list's count of the rows its filter matches, of all its rows. */
+export async function getListFilterCounts(list: string): Promise<{ matched: number; total: number } | null> {
+  return invoke<{ matched: number; total: number } | null>('get_list_filter_counts', { list })
+}
+
 /** Windows of several nodes' rows, each with its list's length (EA10). */
 export async function readChildrenWindows(reads: ChildrenWindowRead[]): Promise<ListWindow[]> {
   return invoke<ListWindow[]>('read_children_windows', { reads })

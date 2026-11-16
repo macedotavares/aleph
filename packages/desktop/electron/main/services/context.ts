@@ -7,6 +7,7 @@
 import type { SemanticIndex } from './semantic-search.js'
 import type { SearchKeeper } from './search-kept.js'
 import type { ListKeeper } from './list-kept.js'
+import type { ListFilters } from './list-filter.js'
 import type { ActivityLog } from './activity-log.js'
 import type { WorkspaceHistory } from '../history/workspace-history.js'
 import type { VersionIndexes } from '../history/version-indexes.js'
@@ -40,6 +41,12 @@ export interface Ctx {
    * past version, where a read sorts its list whole.
    */
   lists?: ListKeeper
+  /**
+   * The open workspace's filtered lists, the rows each shows kept as the
+   * writes come (`list-filter.ts`, docs/plans/view-filter.md); absent in
+   * tests that read no filtered list.
+   */
+  filters?: ListFilters
   /** The open workspace's key, which a copy of rows stamps on its payload. */
   workspace?: string
   /** The open workspace's activity log; absent in tests. */

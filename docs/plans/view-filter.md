@@ -59,3 +59,36 @@ and Show paths, its criteria all in its query.
 - e2e: a page filtered by text and by a tag, the line and Clear, a relaunch
   keeping it, a row typed out of the filter staying until left; a search
   node's panel without Completed.
+
+## As built (2026-11-16, autopilot)
+
+- **The keeper** (`services/list-filter.ts`, `ListFilters`): for each
+  filtered list a window reads, every row under it (a walk of placements,
+  a row placed twice kept once with both parents), the blocks its query
+  matches (`retestBlocks` over those rows), and the rows shown. A change
+  set re-tests the rows it names under the list, or walks the list again
+  when a row moved in or out; the lists whose shown rows changed join its
+  `lists`, which every window reads again, so no new change-set field or
+  landing was needed. 32 lists kept at most.
+- **The reads**: `ChildrenWindowRead.within` names the filtered list; a
+  window under it reads its shown rows alone (`ChildRowsWindow.shown`), says
+  where the rest sit as `hidden`, the positions P4's rules already step
+  round for hidden done tasks, and counts a row's rows as the filter shows
+  them. `ListFilterContext` carries the list down the outline, a page's or
+  a row's own.
+- **The row typed in** is held shown (`hold_filter_row`, sent on the
+  editor's focus and blur); a row new to the list stays until the held row
+  changes, so Enter makes a row you can type in. Letting go sends the lists
+  it changes as a change set of their own (`sendLists`).
+- **The editor** is `SearchSetupPanel` with a `source` (load and save the
+  view's `where`) and `bare` (no disclosure), in the View panel's Filter
+  row, "None" until asked for. A search node's panel has no Filter, and
+  Completed only while its file holds one. The Library's view keeps no
+  filter.
+- **Not built**: the phone. The snapshot places each list by its view
+  without the filter, so the phone shows a filtered list whole; filed.
+- Checks: `list-filter.test.ts` (shown rows equal to a fresh build after
+  each step of the writer's walk, four filters, and every list whose rows
+  changed named), `views.test.ts` (`:WHERE:` round trip, an empty group
+  writes nothing), `load-version.test.ts` (the corpus gains a `:WHERE:`,
+  LOAD_VERSION 14), `e2e/view-filter.spec.ts`.

@@ -140,6 +140,10 @@ export interface LocalDataService {
   readChildrenWindows(reads: ChildrenWindowRead[]): Promise<ListWindow[]>
   /** Each list's count of its rows and its tasks, by its block (EA10). */
   getListCounts(ids: string[]): Promise<Record<string, { children: number; tasks: { done: number; total: number } }>>
+  /** Hold the row you're typing in shown under its filtered list, or let it go. */
+  holdFilterRow(list: string, row: string | null): Promise<void>
+  /** A filtered list's count of the rows its filter matches, of all its rows. */
+  getListFilterCounts(list: string): Promise<{ matched: number; total: number } | null>
   /** Which of `placementIds` sit in the page of `rootId`, rows on screen or not. */
   placementsUnder(rootId: string, placementIds: string[]): Promise<string[]>
   /** How many rows opening `blockIds` shows: their children and field values (the expansion guard). */
@@ -492,6 +496,8 @@ class ElectronLocalDataService implements LocalDataService {
   getChildrenOf(parentIds: (string | null)[]) { return ipc.getChildrenOf(parentIds) }
   readChildrenWindows(reads: ChildrenWindowRead[]) { return ipc.readChildrenWindows(reads) }
   getListCounts(ids: string[]) { return ipc.getListCounts(ids) }
+  holdFilterRow(list: string, row: string | null) { return ipc.holdFilterRow(list, row) }
+  getListFilterCounts(list: string) { return ipc.getListFilterCounts(list) }
   placementsUnder(rootId: string, placementIds: string[]) { return ipc.placementsUnder(rootId, placementIds) }
   countRowsUnder(blockIds: string[]) { return ipc.countRowsUnder(blockIds) }
   createPlacement(blockId: string, parentId: string | null, position: string, isReference?: boolean) {

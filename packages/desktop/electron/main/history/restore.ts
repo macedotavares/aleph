@@ -20,7 +20,7 @@
 // receipt: undo writes the one back, redo the other.
 
 import { randomUUID } from 'node:crypto'
-import { newBlockId } from '@aleph/shared'
+import { newBlockId, parseViewWhere } from '@aleph/shared'
 import type { Database } from 'better-sqlite3'
 import { indexToKey } from '@aleph/org'
 import {
@@ -155,7 +155,7 @@ function ownSignature(db: Database, id: string): string | null {
   const trail = db.prepare('SELECT from_id, from_label, to_id, to_label FROM block_trails WHERE block_id = ?').raw().get(id) ?? null
   const hidden = db.prepare('SELECT property_id FROM block_hidden_fields WHERE block_id = ? ORDER BY property_id').pluck().all(id)
   const view = db
-    .prepare('SELECT sort_by, sort_property_id, sort_desc, group_property_id, hide_done, show_fields, show_path FROM block_views WHERE block_id = ?')
+    .prepare('SELECT sort_by, sort_property_id, sort_desc, group_property_id, hide_done, show_fields, show_path, where_query FROM block_views WHERE block_id = ?')
     .get(id) ?? null
   return JSON.stringify([block, tags, props, query, hidden, view, trail])
 }
@@ -440,7 +440,7 @@ function copyOwnRows(version: Database, live: Database, from: string, to: string
 
   // The list's view (V1); a field gone since is left out of it.
   const view = version
-    .prepare('SELECT sort_by, sort_property_id, sort_desc, group_property_id, hide_done, show_fields, show_path FROM block_views WHERE block_id = ?')
+    .prepare('SELECT sort_by, sort_property_id, sort_desc, group_property_id, hide_done, show_fields, show_path, where_query FROM block_views WHERE block_id = ?')
     .get(from) as
     | {
         sort_by: string | null
@@ -450,6 +450,7 @@ function copyOwnRows(version: Database, live: Database, from: string, to: string
         hide_done: number
         show_fields: string | null
         show_path: number
+        where_query: string | null
       }
     | undefined
   let restored: BlockView | null = null
@@ -462,6 +463,7 @@ function copyOwnRows(version: Database, live: Database, from: string, to: string
       hideDone: view.hide_done === 1,
       showFields: readShowFields(view.show_fields)?.filter(definition) ?? null,
       showPath: view.show_path === 1,
+      where: parseViewWhere(view.where_query),
     }
   }
   writeViewRow(live, to, restored, now)

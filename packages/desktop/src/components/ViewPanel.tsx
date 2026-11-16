@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { NO_VIEW, PROPERTIES_BLOCK_ID, isRestingView, restingView, shownFieldIds, type BlockView, type ViewSortKey } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, NO_VIEW, PROPERTIES_BLOCK_ID, isRestingView, restingView, shownFieldIds, type BlockView, type ViewSortKey } from '@aleph/shared'
 import { PortaledAutocomplete } from './AutocompletePopups.js'
 import { Icon } from './Icon.js'
 import { Select } from './buttons/Select.js'
@@ -13,6 +13,7 @@ import { useDataVersion, useTopicVersion } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
 import { contentToPlainText } from '../lib/render-links.js'
 import { LibraryFilterRow, useLibraryFilter } from './LibraryFilter.js'
+import { SearchSetupPanel, type QuerySource } from './SearchSetupPanel.js'
 
 // "View…" (V1, docs/plans/views.md): how the list under a block shows.
 // Sort by its text, its times or a field, either way; group by a field;
@@ -28,7 +29,11 @@ import { LibraryFilterRow, useLibraryFilter } from './LibraryFilter.js'
 // Clear takes off too. Show lists the fields each row shows at its end, the
 // sort's own by default, each taken off by its ×, more added from the
 // fields that apply; a search node's adds Paths, each result's path above it
-// (`:SHOW:`, 2026-10-14).
+// (`:SHOW:`, 2026-10-14). Filter keeps the rows a search node's criteria
+// match, each under its parents, with the search node's own editor
+// (docs/plans/view-filter.md); a search node lists by its query and has no
+// filter, nor Completed but to turn off one its file holds (your answers
+// of 2026-11-14).
 
 const NONE = ''
 
@@ -76,6 +81,17 @@ export function ViewPanel({
   const libraryFilter = useLibraryFilter(blockId)
   const { block } = useBlock(blockId)
   const isSearch = block?.kind === 'search'
+  // The filter's editor shows once a filter is set, or asked for.
+  const [filtering, setFiltering] = useState(false)
+  // The filter is kept in the view, read fresh at each save: the panel's
+  // other rows may have changed the view since it opened.
+  const filterSource = useRef<QuerySource>({
+    load: async () => (await localDataService.getBlockView(blockId))?.where ?? null,
+    save: async (where) => {
+      const now = (await localDataService.getBlockView(blockId)) ?? NO_VIEW
+      await localDataService.setBlockView(blockId, { ...now, where })
+    },
+  })
 
   useEffect(() => {
     let cancelled = false
@@ -156,15 +172,31 @@ export function ViewPanel({
             ))}
           </Select>
         </label>
-        <div className="view-panel-row">
-          <span className="view-panel-label">Completed</span>
-          <SegmentedControl
-            segments={COMPLETED}
-            value={view.hideDone ? 'hide' : 'show'}
-            onChange={(c) => void save({ ...view, hideDone: c === 'hide' })}
-            label="Completed tasks"
-          />
-        </div>
+        {(!isSearch || view.hideDone) && (
+          <div className="view-panel-row">
+            <span className="view-panel-label">Completed</span>
+            <SegmentedControl
+              segments={COMPLETED}
+              value={view.hideDone ? 'hide' : 'show'}
+              onChange={(c) => void save({ ...view, hideDone: c === 'hide' })}
+              label="Completed tasks"
+            />
+          </div>
+        )}
+        {!isSearch && blockId !== LIBRARY_BLOCK_ID && (
+          <div className="view-panel-row view-panel-row--filter">
+            <span className="view-panel-label">Filter</span>
+            {view.where == null && !filtering ? (
+              <button type="button" className="btn btn--ghost view-panel-add" onMouseDown={(e) => e.preventDefault()} onClick={() => setFiltering(true)}>
+                None
+              </button>
+            ) : (
+              <div className="view-panel-filter">
+                <SearchSetupPanel blockId={blockId} source={filterSource.current} bare />
+              </div>
+            )}
+          </div>
+        )}
         {/* Nothing to show, and no field the rows have: no row. */}
         {(shown.length > 0 || fields.length > 0) && (
           <div className="view-panel-row">

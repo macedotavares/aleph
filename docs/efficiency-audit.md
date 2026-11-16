@@ -1212,6 +1212,19 @@ Found by the same measure: no connection sets `cache_size`, so each keeps
 with 64 MB. Direction: measure a larger cache on the gestures the probe
 times, and its memory at a million blocks.
 
+### E36 — A filtered list's upkeep at each write *(to check)*
+
+Added with the View panel's filter (2026-11-16, `docs/plans/view-filter.md`,
+`services/list-filter.ts`). Each change set re-tests, for every filtered
+list a window has read (32 kept at most), the rows it names under that
+list: one `retestBlocks` over those rows, as EA8's re-test. A row moved in
+or out of a filtered list, or the Trash changing, walks every row under the
+list again and re-tests them all: the cost grows with the rows under a
+filtered list, not with the workspace. A filtered Calendar or Library at a
+million blocks would walk and test a million rows at such a move. Not yet
+measured at the four sizes; `pnpm efficiency` gains a filtered list when
+this is measured.
+
 ### E28 — A million blocks can't be opened: the main process and its worker threads share one heap of about 4 GB *(critical at scale)*
 
 Found 2026-11-14 by EA15a's measure

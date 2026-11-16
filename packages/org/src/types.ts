@@ -118,6 +118,8 @@ export interface OrgBlock {
   viewSort: string | null
   viewGroup: string | null
   viewFilter: string | null
+  /** A list's filter, `:WHERE:`: its query's JSON (docs/plans/view-filter.md). */
+  viewWhere: string | null
   viewShow: string | null
   /** `:TEMPLATE_TAG:`. */
   templateTag: string | null
@@ -234,6 +236,7 @@ export const RESERVED_KEYS: readonly string[] = [
   'SORT',
   'GROUP',
   'FILTER',
+  'WHERE',
   'SHOW',
   'TEMPLATE_TAG',
   'TEMPLATE_SOURCE',

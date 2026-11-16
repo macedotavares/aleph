@@ -34,7 +34,7 @@ import { FilesCarry, renderFiles } from './org-sync/file-scope.js'
 import type { Ctx } from './services/context.js'
 import type { SemanticIndex } from './services/semantic-search.js'
 import { graphOwed, settleGraph, takeGraphDelta } from './services/graph-kept.js'
-import { asDevice, changeSeq, inWindow, notifyGraphChanged, sendEverything, sendMeaning, sendSearchResults, setChangeSource } from './ipc/graph-changed.js'
+import { asDevice, changeSeq, inWindow, notifyGraphChanged, sendEverything, sendLists, sendMeaning, sendSearchResults, setChangeSource } from './ipc/graph-changed.js'
 import { ChangeSets } from './change-sets.js'
 import type { Applied } from './document/applier.js'
 import { WorkspaceDocument, joinWaiting } from './document/document.js'
@@ -45,6 +45,7 @@ import { SearchKeeper } from './services/search-kept.js'
 import { applyLibraryView } from './services/views.js'
 import { homeTimeZone, keepSettingsIn, settingsFromIndex, settingsTaken, writeSettingsToIndex } from './workspace-settings.js'
 import { ListKeeper } from './services/list-kept.js'
+import { ListFilters } from './services/list-filter.js'
 import type { SearchRuns } from './services/search-runs.js'
 import { acquireWorkspaceLock } from './workspace-lock.js'
 import { carryLocalState, openWorkspaceIndex, rebuildNeeded, replaceIndex } from './open-workspace.js'
@@ -718,6 +719,9 @@ export function createWorkspaceSession(
     // the same thread, and in the Library's orphans (EA10,
     // docs/plans/ea10-long-lists-by-window.md, §2).
     const lists = new ListKeeper({ orders: searchRuns === null ? null : (parentId, view, only) => searchRuns.order(parentId, view, only) })
+    // And the rows each filtered list shows (docs/plans/view-filter.md):
+    // a change set names the lists whose shown rows it changed.
+    const filters = new ListFilters(sendLists)
     // Each change set names the search nodes whose results changed, and
     // the phone's snapshot hears them; a node whose query no re-test keeps
     // is named once writing pauses, in a change set of its own.
@@ -766,6 +770,7 @@ export function createWorkspaceSession(
           body.results = []
           return body
         }
+        filters.take(current.ctx, body)
         lists.take(current.ctx, body)
         const named = searches.take(current.ctx, body)
         body.results = named.now
@@ -1527,6 +1532,7 @@ export function createWorkspaceSession(
       setChangeSource(keeping(changes))
       searches.clear()
       lists.clear()
+      filters.clear()
       snapshots.searchesChanged('all')
       copies = new WorkspaceCopies(db, folder, copiesRole, placesOf(db))
       copies.install()
@@ -1853,6 +1859,7 @@ export function createWorkspaceSession(
       if (body !== null) semantic?.changed(body)
       searches.clear()
       lists.clear()
+      filters.clear()
       snapshots.searchesChanged('all')
       taking = false
       document?.unpark()
@@ -2139,6 +2146,7 @@ export function createWorkspaceSession(
         ...(semantic === null ? {} : { semantic }),
         searches,
         lists,
+        filters,
         workspace: workspaceKey(folder),
         indexDir: dir,
         folder,

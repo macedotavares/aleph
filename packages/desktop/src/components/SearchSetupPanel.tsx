@@ -304,14 +304,29 @@ export function allowedPropertiesFor(
 // Panel
 // ---------------------------------------------------------------------------
 
+/**
+ * Where the panel's query lives: a search node's own (the default), or a
+ * list's filter, which the View panel keeps in the list's view
+ * (docs/plans/view-filter.md). The same editor either way (rule §10).
+ */
+export interface QuerySource {
+  load: () => Promise<SearchQuery | null>
+  save: (query: SearchQuery) => Promise<void>
+}
+
 export interface SearchSetupPanelProps {
   blockId: string
   placementId?: string | undefined
+  source?: QuerySource
+  /** The criteria alone, with no disclosure: a panel of its own holds them. */
+  bare?: boolean
 }
 
 const SAVE_DEBOUNCE_MS = 250
 
-export function SearchSetupPanel({ blockId, placementId }: SearchSetupPanelProps) {
+export function SearchSetupPanel({ blockId, placementId, source, bare = false }: SearchSetupPanelProps) {
+  const sourceRef = useRef(source)
+  sourceRef.current = source
   // `searchpanel:` prefix opts the key into the "default expanded" semantics
   // in CollapseContext — a freshly-created search node lands with its filter
   // UI open without requiring the user to click to reveal it. The level keys
@@ -360,7 +375,7 @@ export function SearchSetupPanel({ blockId, placementId }: SearchSetupPanelProps
   useEffect(() => {
     let cancelled = false
     void Promise.all([
-      localDataService.getSearchQuery(blockId),
+      sourceRef.current?.load() ?? localDataService.getSearchQuery(blockId),
       localDataService.getPropertyDefinitions(),
     ]).then(([q, defs]) => {
       if (cancelled) return
@@ -405,7 +420,7 @@ export function SearchSetupPanel({ blockId, placementId }: SearchSetupPanelProps
     }
     const save = () => {
       const query = draftToQuery(draft, id => keyById.current.get(id))
-      localDataService.setSearchQuery(blockId, query).then(() => {
+      void (sourceRef.current?.save(query) ?? localDataService.setSearchQuery(blockId, query)).then(() => {
         bump()
       })
     }
@@ -697,10 +712,7 @@ export function SearchSetupPanel({ blockId, placementId }: SearchSetupPanelProps
     setDraft((prev) => ({ ...prev, combinator }))
   }
 
-  return (
-    <div className="outline-item block-properties-item">
-      <DisclosureToggle expanded={!collapsed} onToggle={toggle} label="Search" />
-      <CollapsibleBody open={!collapsed} className="outline-item-children outline-item-children--fade">
+  const body = (
           <div
             className="search-setup-panel"
             onDragOver={handlePanelDragOver}
@@ -832,6 +844,13 @@ export function SearchSetupPanel({ blockId, placementId }: SearchSetupPanelProps
             </div>
             {draft.clauses.some((c) => c.kind === 'meaning') && <SemanticIndexNote />}
           </div>
+  )
+  if (bare) return body
+  return (
+    <div className="outline-item block-properties-item">
+      <DisclosureToggle expanded={!collapsed} onToggle={toggle} label="Search" />
+      <CollapsibleBody open={!collapsed} className="outline-item-children outline-item-children--fade">
+        {body}
       </CollapsibleBody>
     </div>
   )

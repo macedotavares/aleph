@@ -1,9 +1,9 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { NO_VIEW, PROPERTIES_BLOCK_ID, isRestingView, restingView, type BlockView } from '@aleph/shared'
 import { useChildren, WHOLE_LIST } from '../hooks/useChildren.js'
 import { useFieldName } from '../hooks/useFieldName.js'
 import { contentToPlainText } from '../lib/render-links.js'
-import { useDataVersion } from '../contexts/DataVersion.js'
+import { useDataVersion, useTopicVersion } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
 import { ViewPanel } from './ViewPanel.js'
 import { useLibraryFilter } from './LibraryFilter.js'
@@ -17,7 +17,8 @@ import { useLibraryFilter } from './LibraryFilter.js'
 // view, Created, newest first, it doesn't name, and Clear brings it back
 // (2026-11-13). Fields the
 // rows show besides the sort's, and a search node's paths, are named too
-// (`:SHOW:`, 2026-10-14).
+// (`:SHOW:`, 2026-10-14). A filter says how many rows it matches of how
+// many the list holds, "Filtered: 3 of 12" (docs/plans/view-filter.md).
 
 const SORT_WORDS = { text: 'Text', created: 'Created', edited: 'Edited' } as const
 
@@ -37,6 +38,7 @@ export function ViewChip({ blockId, view: own }: { blockId: string; view: BlockV
   }
   const sortField = useFieldName(view.sort?.by === 'field' ? view.sort.propertyId : null)
   const groupField = useFieldName(view.groupPropertyId)
+  const counts = useFilterCounts(blockId, view.where != null)
   const parts: string[] = []
   const said: string[] = []
   if (orphansOnly) {
@@ -55,6 +57,10 @@ export function ViewChip({ blockId, view: own }: { blockId: string; view: BlockV
   if (view.hideDone) {
     parts.push('Done hidden')
     said.push('Completed tasks hidden.')
+  }
+  if (view.where != null) {
+    parts.push(counts === null ? 'Filtered' : `Filtered: ${counts.matched} of ${counts.total}`)
+    said.push(counts === null ? 'Only the rows the filter matches, under their parents.' : `${counts.matched} of the ${counts.total} rows under it match the filter, each shown under its parents.`)
   }
   if (view.showPath) {
     parts.push('Paths')
@@ -89,6 +95,21 @@ export function ViewChip({ blockId, view: own }: { blockId: string; view: BlockV
       )}
     </>
   )
+}
+
+/** A filtered list's count of the rows its filter matches, read again as its rows change. */
+function useFilterCounts(blockId: string, filtered: boolean): { matched: number; total: number } | null {
+  const [counts, setCounts] = useState<{ matched: number; total: number } | null>(null)
+  const version = useTopicVersion(`children:${blockId}`)
+  useEffect(() => {
+    if (!filtered) return setCounts(null)
+    let live = true
+    void localDataService.getListFilterCounts(blockId).then((c) => live && setCounts(c))
+    return () => {
+      live = false
+    }
+  }, [blockId, filtered, version])
+  return counts
 }
 
 /** The fields the view lists for its rows to show, by name, with their own tooltip. */

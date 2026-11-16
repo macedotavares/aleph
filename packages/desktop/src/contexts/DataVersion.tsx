@@ -66,6 +66,8 @@ type FetchRows = (pairs: Array<[parentId: string, blockId: string]>) => Promise<
 export interface ListOptions {
   orphansOnly?: boolean
   whole?: boolean
+  /** The filtered list the rows show under (docs/plans/view-filter.md). */
+  within?: string
 }
 
 /** Rows read around a row wanted on screen in a long list (`readAround`): a screen and margins. */
@@ -80,7 +82,7 @@ const WHOLE_LIST = Number.MAX_SAFE_INTEGER
 /** The reads that bring a list up to date, as its options read it. */
 function readsOfList(key: string, held: HeldList | undefined, opts: ListOptions): ChildrenWindowRead[] {
   const reads: WindowRead[] = opts.whole === true ? [{ at: { index: 0 }, count: WHOLE_LIST }] : readsOf(held ?? NO_HELD, LIST_FIRST_WINDOW)
-  return reads.map((r) => ({ parentId: parentOfKey(key), at: r.at, count: r.count, ...(opts.orphansOnly === true ? { orphansOnly: true } : {}) }))
+  return reads.map((r) => ({ parentId: parentOfKey(key), at: r.at, count: r.count, ...(opts.orphansOnly === true ? { orphansOnly: true } : {}), ...(opts.within !== undefined ? { within: opts.within } : {}) }))
 }
 
 /** A list read back as it is held: the same rows, as they were, in the same runs, at the same length. */
@@ -513,11 +515,13 @@ export function DataVersionProvider({
     if (regs === undefined) return {}
     let whole = false
     let orphansOnly = false
+    let within: string | undefined
     for (const o of regs.values()) {
       if (o.whole === true) whole = true
       if (o.orphansOnly === true) orphansOnly = true
+      if (o.within !== undefined) within = o.within
     }
-    return { ...(whole ? { whole } : {}), ...(orphansOnly ? { orphansOnly } : {}) }
+    return { ...(whole ? { whole } : {}), ...(orphansOnly ? { orphansOnly } : {}), ...(within !== undefined ? { within } : {}) }
   }, [])
   const regCount = useRef(0)
   // The positions each list's view hides, by the list's key, as its reads
@@ -1517,7 +1521,7 @@ export function DataVersionProvider({
     const version = getVersion(CHILDREN_PREFIX + parentKey)
     const opts = optsOf(parentKey)
     const [window] = await fetchRef.current([
-      { parentId: parentOfKey(parentKey), at: { around: blockId, index: 0, block: true }, count: READ_AROUND, ...(opts.orphansOnly === true ? { orphansOnly: true } : {}) },
+      { parentId: parentOfKey(parentKey), at: { around: blockId, index: 0, block: true }, count: READ_AROUND, ...(opts.orphansOnly === true ? { orphansOnly: true } : {}), ...(opts.within !== undefined ? { within: opts.within } : {}) },
     ])
     if (window === undefined || !window.rows.some((row) => row.block.id === blockId)) return 'absent'
     // The list changed meanwhile, or since the window read it (a row an
@@ -1551,7 +1555,7 @@ export function DataVersionProvider({
         if (reads.length > 0) {
           const opts = optsOf(parentKey)
           const windows = await fetchRef.current(
-            reads.map((r) => ({ parentId: parentOfKey(parentKey), at: r.at, count: r.count, ...(opts.orphansOnly === true ? { orphansOnly: true } : {}) })),
+            reads.map((r) => ({ parentId: parentOfKey(parentKey), at: r.at, count: r.count, ...(opts.orphansOnly === true ? { orphansOnly: true } : {}), ...(opts.within !== undefined ? { within: opts.within } : {}) })),
           )
           // The list moved while it read, or an edit made at the key
           // touched it: the landing that follows reads it where it stands.

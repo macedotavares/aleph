@@ -18,6 +18,7 @@ import { SearchSetupPanel } from './SearchSetupPanel.js'
 import type { BlockWithPlacement, SearchQuery } from '@aleph/shared'
 import { useBlockEditor } from '../hooks/useBlockEditor.js'
 import { useChildren } from '../hooks/useChildren.js'
+import { ListFilterContext, useListFilter } from '../contexts/ListFilterContext.js'
 import { useSearchResults } from '../hooks/useSearchResults.js'
 import { useInheritedTagFieldsLoaded } from '../hooks/useTagExtends.js'
 import { useSearchQuery } from '../hooks/useSearchQuery.js'
@@ -706,7 +707,15 @@ function OutlineItemRow({
     isSearchKind ||
     (tagContext != null && parentKind == null && tagSlotKind(item.block.kind) !== null) ||
     isDrawnTemplate(item.block.id)
-  const { items: storedChildren, loading: childrenLoading, held: childrenHeld, want: wantChildren } = useChildren(item.block.id, readsChildren)
+  // The filtered list this row stands under, and the one its own rows show
+  // under: its own when its view filters (docs/plans/view-filter.md).
+  const filterAbove = useListFilter()
+  const filterHere = item.block.view?.where != null && !isSearchKind ? item.block.id : filterAbove
+  const { items: storedChildren, loading: childrenLoading, held: childrenHeld, want: wantChildren } = useChildren(
+    item.block.id,
+    readsChildren,
+    filterHere !== null ? { within: filterHere } : undefined,
+  )
   // A long list open here shows its first rows, and a press for the next
   // (EA10, docs/plans/ea10-long-lists-by-window.md, §5): the rows it holds
   // are the list's first, and these many more follow.
@@ -2896,6 +2905,22 @@ function OutlineItemRow({
   // Typed into since it took focus. An empty row is trashed on blur only when
   // the user emptied it, or it had no text to begin with.
   const editedSinceFocusRef = useRef(false)
+  // A row typed in under a filtered list stays shown until it's left, though
+  // the filter stops matching it (docs/plans/view-filter.md).
+  const filterHoldRow = filterAbove !== null ? (item.placement?.id ?? null) : null
+  useEffect(() => {
+    if (filterAbove === null || filterHoldRow === null) return
+    const editor = divRef.current
+    if (editor === null) return
+    const hold = () => void localDataService.holdFilterRow(filterAbove, filterHoldRow)
+    const release = () => void localDataService.holdFilterRow(filterAbove, null)
+    editor.addEventListener('focus', hold)
+    editor.addEventListener('blur', release)
+    return () => {
+      editor.removeEventListener('focus', hold)
+      editor.removeEventListener('blur', release)
+    }
+  }, [filterAbove, filterHoldRow])
   const handleFocusWithCloneWarning = useCallback(() => {
     ctx.settleMove(item.block.id)
     editedSinceFocusRef.current = false
@@ -3534,7 +3559,7 @@ function OutlineItemRow({
   )
 
   return (
-    <>
+    <ListFilterContext.Provider value={filterHere}>
     <BlockRowShell
       {...(isSearchKind ? { itemRef: searchRegionRef } : {})}
       blockId={item.block.id}
@@ -4029,7 +4054,7 @@ function OutlineItemRow({
       }
       pill={menuPill}
     />
-    </>
+    </ListFilterContext.Provider>
   )
 }
 

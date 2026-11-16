@@ -229,6 +229,8 @@ interface ViewFact {
   hideDone: boolean
   showFields: string[] | null
   showPath: boolean
+  /** The filter's query, as `:WHERE:` writes it (docs/plans/view-filter.md). */
+  where: string | null
 }
 
 /** The definitions a view names. */
@@ -598,7 +600,7 @@ export class SerializeModel {
     // a rename moves them as it moves a value's.
     for (const r of statement(
       db,
-      'SELECT block_id, sort_by, sort_property_id, sort_desc, group_property_id, hide_done, show_fields, show_path FROM block_views ' +
+      'SELECT block_id, sort_by, sort_property_id, sort_desc, group_property_id, hide_done, show_fields, show_path, where_query FROM block_views ' +
         `WHERE 1${where('block_id')}`,
     ).all() as Array<{
       block_id: string
@@ -609,6 +611,7 @@ export class SerializeModel {
       hide_done: number
       show_fields: string | null
       show_path: number
+      where_query: string | null
     }>) {
       const fact: ViewFact = {
         sortBy: r.sort_by,
@@ -618,6 +621,7 @@ export class SerializeModel {
         hideDone: r.hide_done === 1,
         showFields: readShowFields(r.show_fields),
         showPath: r.show_path === 1,
+        where: r.where_query,
       }
       this.viewOf.set(r.block_id, fact)
     }

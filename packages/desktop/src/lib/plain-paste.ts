@@ -162,6 +162,7 @@ function plainBlock(b: OrgBlock): boolean {
     b.viewSort === null &&
     b.viewGroup === null &&
     b.viewFilter === null &&
+    b.viewWhere === null &&
     b.viewShow === null &&
     b.templateTag === null &&
     b.templateSourceId === null &&

@@ -101,6 +101,8 @@ export class RecordedLocalDataService implements LocalDataService {
   getChildrenOf(parentIds: (string | null)[]) { return this.raw.getChildrenOf(parentIds) }
   readChildrenWindows(reads: ChildrenWindowRead[]) { return this.raw.readChildrenWindows(reads) }
   getListCounts(ids: string[]) { return this.raw.getListCounts(ids) }
+  holdFilterRow(list: string, row: string | null) { return this.raw.holdFilterRow(list, row) }
+  getListFilterCounts(list: string) { return this.raw.getListFilterCounts(list) }
   placementsUnder(rootId: string, placementIds: string[]) { return this.raw.placementsUnder(rootId, placementIds) }
   countRowsUnder(blockIds: string[]) { return this.raw.countRowsUnder(blockIds) }
   getBlockReferences(

@@ -226,6 +226,9 @@ function renderBlock(
     if (view.sort !== null) out.push(`:SORT: ${view.sort}\n`)
     if (view.group !== null) out.push(`:GROUP: ${view.group}\n`)
     if (view.filter !== null) out.push(`:FILTER: ${view.filter}\n`)
+    // A list's filter (docs/plans/view-filter.md): its query's JSON, as a
+    // search node's `:QUERY:` holds one; Emacs keeps it as any key.
+    if (view.where != null) out.push(`:WHERE: ${view.where}\n`)
     if (view.show !== null) out.push(`:SHOW: ${view.show}\n`)
   }
   if (templateTag !== undefined && templateTag !== '') {

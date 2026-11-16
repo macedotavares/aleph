@@ -56,6 +56,12 @@ export interface ChildrenWindowRead {
   at: ListAt
   count: number
   orphansOnly?: boolean
+  /**
+   * The filtered list the rows show under (docs/plans/view-filter.md): only
+   * the rows its filter matches and their parents up to it, the rest left
+   * out as `hidden`.
+   */
+  within?: string
 }
 
 /**

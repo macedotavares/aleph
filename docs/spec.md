@@ -3532,6 +3532,14 @@ a view, set on a parent or a search node and kept in the file on it
   you came from. Any other value, a value block of the row's own
   included, heads it as a plain label, and equal values share one group.
 - **Hide completed** leaves done tasks out of the list.
+- **Filter** (since 2026-11-16, `docs/plans/view-filter.md`) keeps the rows
+  under the list that a search node's criteria match, each under its
+  parents up to the list, edited with the search node's own criteria
+  editor. The list's line says "Filtered: 3 of 12". A row you type in that
+  stops matching stays until you leave it, and so does a row new to the
+  list. Kept in the drawer as `:WHERE:`. A search node lists by its query
+  and has no filter; the Library filters by its orphans. The phone shows
+  the list unfiltered for now.
 - **Show.** The field the list sorts by shows on each row by itself, muted
   at the row's right edge, its tags following its text, so a sorted list's
   values end on one edge; Show adds other fields or takes that one off. Values read as their
@@ -4434,7 +4442,8 @@ Dow HH:MM]` in the home zone on a done task, then any `SCHEDULED: <…>` and
 :TO: [[id:<uuid>][Y]]
 :SORT: text|created|edited|field <key> [desc]   a list's sort (§11.16)
 :GROUP: field <key>                     a list's groups
-:FILTER: hide-done                      a list's filter
+:FILTER: hide-done                      done tasks hidden
+:WHERE: <one-line JSON>                 a list's filter, as :QUERY: holds one
 :SHOW: path, field <key>, …|none        what a list's rows show, when not the default
 :TEMPLATE_TAG: <tag>                    template copies
 :TEMPLATE_SOURCE: <uuid>                template copies

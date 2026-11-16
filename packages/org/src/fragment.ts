@@ -99,6 +99,7 @@ export function plainOrgBlock(content: string, level: number, task: OrgBlock['ta
     viewSort: null,
     viewGroup: null,
     viewFilter: null,
+    viewWhere: null,
     viewShow: null,
     templateTag: null,
     templateSourceId: null,

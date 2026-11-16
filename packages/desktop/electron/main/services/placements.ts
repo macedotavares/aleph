@@ -647,6 +647,8 @@ export interface ChildRowsWindow {
   only?: readonly string[]
   /** Done tasks left out, as a view hiding them leaves them. */
   hideDone?: boolean
+  /** These placements alone: the rows a filtered list shows under this parent (`list-filter.ts`). */
+  shown?: readonly string[]
   /** The rows after this place in your order, `[position, rowid]`. */
   after?: readonly [string, number]
   /** The rows before it, nearest last. */
@@ -673,6 +675,10 @@ function childRowsFilter(parentId: string | null, w: ChildRowsWindow): { sql: st
   parts.push('(p.block_id NOT IN (SELECT block_id FROM trash) OR ? IN (SELECT block_id FROM trash))')
   params.push(parentId)
   if (w.hideDone === true) parts.push("(b.task_state IS NULL OR b.task_state != 'done')")
+  if (w.shown !== undefined) {
+    parts.push('p.id IN (SELECT value FROM json_each(?))')
+    params.push(JSON.stringify(w.shown))
+  }
   // A range on the position the index seeks to, and the ties on it after
   // (or before) the row by rowid: as one OR, SQLite walked the index from
   // the list's start.

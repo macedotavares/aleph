@@ -253,6 +253,9 @@ export const CHANNELS: Record<string, ChannelUse> = {
   get_child_under: READ,
   get_children_of: READ,
   read_children_windows: READ,
+  // A row held shown while typed in, and a filtered list's counts: no write.
+  hold_filter_row: READ,
+  get_list_filter_counts: READ,
   get_list_counts: READ,
   placements_under: READ,
   count_rows_under: READ,

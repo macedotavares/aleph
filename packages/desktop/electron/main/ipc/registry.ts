@@ -17,6 +17,7 @@ import * as takeAway from '../services/take-away.js'
 import * as devices from '../services/devices.js'
 import * as placements from '../services/placements.js'
 import * as listWindow from '../services/list-window.js'
+import * as listFilter from '../services/list-filter.js'
 import * as entriesWindow from '../services/entries-window.js'
 import * as outlineEdit from '../services/outline-edit.js'
 import * as search from '../services/search.js'
@@ -219,6 +220,8 @@ export const HANDLERS: Record<string, Handler> = {
   get_child_under: (c, x) => placements.getChildUnder(c, a(x, 'parentId'), a(x, 'blockId')),
   get_children_of: (c, x) => placements.getChildrenOf(c, a(x, 'parentIds')),
   read_children_windows: (c, x) => listWindow.readListWindows(c, a(x, 'reads')),
+  hold_filter_row: (c, x) => listFilter.holdFilterRow(c, a(x, 'list'), a(x, 'row')),
+  get_list_filter_counts: (c, x) => listFilter.listFilterCounts(c, a(x, 'list')),
   placements_under: (c, x) => placements.placementsUnder(c, a(x, 'rootId'), a(x, 'placementIds')),
   count_rows_under: (c, x) => placements.countRowsUnder(c, a(x, 'blockIds')),
   create_placement: (c, x) =>
