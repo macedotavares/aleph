@@ -128,7 +128,7 @@ test('under a childless title, ArrowDown reaches the + and typing starts the fir
     await page.keyboard.press('ArrowDown')
     expect(await focused(page)).toBe('add-row')
     // Arriving writes nothing.
-    await expect(page.locator('.outline-item-row[data-row-key]')).toHaveCount(0)
+    await expect(page.locator('.app-main .outline-item-row[data-row-key]')).toHaveCount(0)
 
     await page.keyboard.press('ArrowUp')
     expect(await focused(page)).toBe('title:Ideas')
@@ -185,7 +185,7 @@ test('deleting the only row leaves the caret in the title', async () => {
     for (let i = 0; i < 'Only child'.length; i++) await page.keyboard.press('Backspace')
     // Backspace on the empty row deletes it.
     await page.keyboard.press('Backspace')
-    await expect(page.locator('.outline-item-row[data-row-key]')).toHaveCount(0)
+    await expect(page.locator('.app-main .outline-item-row[data-row-key]')).toHaveCount(0)
     await page.waitForTimeout(300)
     expect(await focused(page)).toBe('title:Lonely')
 

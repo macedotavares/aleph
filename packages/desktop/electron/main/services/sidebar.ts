@@ -13,6 +13,7 @@
 import { ANCHOR_BLOCK_IDS, type BlockWithPlacement } from '@aleph/shared'
 import { getBlockRows } from './blocks.js'
 import { isCalendarBlock } from './calendar-blocks.js'
+import { completeRows } from './placements.js'
 import type { Ctx } from './context.js'
 
 /** Views read at a time, newest first, while Recent fills. */
@@ -45,8 +46,9 @@ export function recentNodes(ctx: Ctx, limit: number): BlockWithPlacement[] {
     if (order.length === limit || views.length < PAGE) break
   }
   const rows = getBlockRows(ctx, order)
-  return order.flatMap((id) => {
+  // Each a row of the sidebar's outline (R4): what it draws comes with it.
+  return completeRows(ctx, order.flatMap((id) => {
     const row = rows.get(id)
     return row === undefined ? [] : [row]
-  })
+  }))
 }

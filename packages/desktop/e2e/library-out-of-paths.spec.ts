@@ -37,7 +37,7 @@ ${drawer('00000000-0000-0000-0000-000000000006')}*** [[id:${TAREFAS}][Tarefas]]
 ${drawer('00000000-0000-0000-0000-000000000004')}*** pessoa
 ${drawer('lp000000-0000-4000-a000-000000000005')}`
 
-const pin = (page: Page, name: string) => page.locator('.sidebar-pinned-title', { hasText: name }).first()
+const pin = (page: Page, name: string) => page.locator('.sidebar-row-name', { hasText: name }).first()
 
 test("a pin opens a node outside the Library with its one place as the path, and one the Library holds with none", async () => {
   const ws = await launchWith(ORG)
@@ -144,7 +144,8 @@ test("a pin goes with the node's last place, and undo brings both back", async (
     await page.locator(`.outline-item-row[data-row-block-id="${PEOPLE}"] .outline-item-bullet`).first().dblclick()
     await expect(page.locator('.hoist-title')).toHaveText('People')
 
-    const row = page.locator(`.outline-item-row[data-row-block-id="${JOSE}"]`).first()
+    // The page's row: the sidebar's pin is a row of the same node (R4).
+    const row = page.locator(`.app-main .outline-item-row[data-row-block-id="${JOSE}"]`).first()
     await row.locator('.block-editor-input').first().click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'Delete block' }).click()
     await expect(row).toHaveCount(0)
@@ -153,7 +154,7 @@ test("a pin goes with the node's last place, and undo brings both back", async (
 
     await page.mouse.click(1200, 900)
     await page.keyboard.press('Meta+z')
-    await expect(page.locator(`.outline-item-row[data-row-block-id="${JOSE}"]`).first()).toBeVisible()
+    await expect(page.locator(`.app-main .outline-item-row[data-row-block-id="${JOSE}"]`).first()).toBeVisible()
     await expect(pin(page, 'José Silva')).toBeVisible()
   } finally {
     await ws.close()
@@ -199,7 +200,7 @@ test("a row under a Library node opens under that node, from Recent and from a l
     await crumbs.first().click()
     await expect(page.locator('.hoist-title')).toHaveCount(0)
     const recent = page.locator('.sidebar-section', { has: page.locator('.sidebar-section-title', { hasText: 'Recent' }) })
-    await recent.locator('.sidebar-pinned-title', { hasText: 'Helena' }).click()
+    await recent.locator('.sidebar-row-name', { hasText: 'Helena' }).click()
     await expect(page.locator('.hoist-title')).toHaveText(['Helena'])
     await expect(crumbs).toHaveText(['Kickoff'])
 
@@ -214,7 +215,7 @@ test("a row under a Library node opens under that node, from Recent and from a l
     await expect(crumbs).toHaveText(['Kickoff'])
 
     // Kickoff itself, from Recent: no path.
-    await recent.locator('.sidebar-pinned-title', { hasText: 'Kickoff' }).click()
+    await recent.locator('.sidebar-row-name', { hasText: 'Kickoff' }).click()
     await expect(page.locator('.hoist-title').last()).toHaveText('Kickoff')
     await expect(crumbs).toHaveCount(0)
   } finally {

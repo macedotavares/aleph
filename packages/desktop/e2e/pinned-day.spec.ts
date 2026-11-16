@@ -26,7 +26,7 @@ test('a pinned day reads with its weekday and month in the sidebar', async () =>
   const ws = await launchWith(SOURCE)
   const { page } = ws
   try {
-    await expect(page.locator('.sidebar-pinned-title').first()).toHaveText('Friday, 25 September')
+    await expect(page.locator('.sidebar-row-name').first()).toHaveText('Friday, 25 September')
   } finally {
     await ws.close()
   }

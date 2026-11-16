@@ -3918,14 +3918,24 @@ view is not built.
   elsewhere), Graph. Each remembers the last view you walked to in it
   (§11.12).
 - **Pinned**, when anything is pinned: a tree of pinned blocks, collapsed by
-  default; a pinned search node lists its live results. "Pin to sidebar" in
-  the row menu adds one, and a right-click unpins it. A pin is a placement
-  under the Favorites anchor, and never counts as a place (§7.1). A pin
-  opens its node with no breadcrumbs (§11.12). Deleting a node's last place
-  outside the Library takes its pin too, in the same undo step (since
-  2026-10-06). Reordering pins by dragging waits on audit item R4.
+  default; a pinned search node lists its live results. Since R4
+  (2026-11-16, `docs/plans/r4-pinned-rows.md`) each row is the outline's
+  own row in the sidebar's dress: its kind's glyph and its tags' colour on
+  the bullet, its name alone on one line, a press on the name opening the
+  node (Cmd in a new tab, Shift in the side pane), and under an open one
+  its rows or a search's results alone, with no query panel, fields or
+  references. Its right-click menu is the node's own row menu, Unpin among
+  its entries; on a pin itself Delete is left out, since the pin is the
+  place it would remove. "Pin to sidebar" in the row menu adds one. A pin
+  drags to a new place along Pinned, from anywhere on its own row, the
+  others moving aside, as a tab does; the move is one undo step. A pin is
+  a placement under the Favorites anchor, and never counts as a place
+  (§7.1). A pin opens its node with no breadcrumbs (§11.12). Deleting a
+  node's last place outside the Library takes its pin too, in the same
+  undo step (since 2026-10-06).
 - **Recent** (2026-10-18): the last nodes opened, five by default, the
-  page in view included, the latest first, in Pinned's rows; the
+  page in view included, the latest first, in Pinned's rows (their menu
+  keeps Delete, as the outline's rows do); the
   sections' anchors and the calendar's years, months and days are left
   out, and so is a node in the Trash. It reads the activity log (§11.15),
   so with Record activity off it keeps what it had. It folds as Pinned

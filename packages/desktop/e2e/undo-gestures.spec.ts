@@ -50,7 +50,7 @@ function screen(page: Page): Promise<string[]> {
       return out.replace(/\u200B/g, '')
     }
     const lines: string[] = []
-    for (const row of document.querySelectorAll('.outline-item-row[data-placement-id]')) {
+    for (const row of document.querySelectorAll('.app-main .outline-item-row[data-placement-id]')) {
       if (row.closest('.property-table')) continue
       let depth = 0
       for (let el = row.parentElement; el; el = el.parentElement) {
@@ -1212,7 +1212,7 @@ async function openPessoaFields(page: Page) {
 }
 
 const fieldRows = (page: Page) =>
-  page.locator('.outline-item-row[data-placement-id]').evaluateAll((rows) =>
+  page.locator('.app-main .outline-item-row[data-placement-id]').evaluateAll((rows) =>
     rows.map((r) => (r.querySelector('.block-editor-input, .pill-widget, .clone-pill')?.textContent ?? '').replace(/\u200B/g, '').trim()),
   )
 
@@ -1281,7 +1281,7 @@ test.describe("a tag's fields", () => {
   test('a field removed from Fields comes back, and so do its values', async () => {
     await withHome(async (page, ws) => {
       await openPessoaFields(page)
-      const role = page.locator('.outline-item-row[data-placement-id]').first()
+      const role = page.locator('.app-main .outline-item-row[data-placement-id]').first()
       await role.locator('.block-editor-input, .pill-widget, .clone-pill').first().click()
       await page.keyboard.press('Meta+Shift+Backspace')
       await expect.poll(() => fieldRows(page)).toEqual([])

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { BlockWithPlacement } from '@aleph/shared'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
-import { useShowBlocks, useTopicVersion } from '../contexts/DataVersion.js'
+import { linkTargetsOf, useShowBlocks, useTopicVersion } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
 
 /** How long after a view or a write Recent reads again: the view's report lands first. */
@@ -34,7 +34,7 @@ export function useRecentNodes(limit: number): BlockWithPlacement[] {
     }
   }, [view, writes, limit])
   // Its order is the walk log's, which no change set names: the window's
-  // check leaves it out.
-  useShowBlocks(RECENT_TOPIC, items.map((row) => row.block.id))
+  // check leaves it out. Its rows draw their links' tags (R4), as a list's do.
+  useShowBlocks(RECENT_TOPIC, items.map((row) => row.block.id), [], linkTargetsOf(items))
   return items
 }

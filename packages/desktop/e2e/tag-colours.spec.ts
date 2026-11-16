@@ -258,7 +258,7 @@ test('pinning and unpinning are undo steps', async () => {
   try {
     const page = ws.page
     await gotoSection(page, 'Home')
-    const pinned = page.locator('.sidebar-pinned-title')
+    const pinned = page.locator('.sidebar-row-name')
     await expect(pinned).toHaveCount(0)
     await row(page, PLAIN_ROW).click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'Pin to sidebar' }).click()

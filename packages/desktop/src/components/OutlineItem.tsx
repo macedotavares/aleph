@@ -8,11 +8,11 @@ import { RANK } from '../lib/visible-rows.js'
 import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, MouseEvent as ReactMouseEvent, ReactNode } from 'react'
 import type { BlockKind, Placement , BoundFieldRow } from '@aleph/shared'
-import { hasFigure, isImageFileName, isRestingView, LIST_FIRST_WINDOW, isSchemaContainerKind, ANCHOR_BLOCK_IDS, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, ROOT_BLOCK_ID, TAGS_BLOCK_ID, PROPERTIES_BLOCK_ID, CODE_KIND, QUOTE_KIND, FIELDS_KIND, TEMPLATE_KIND, generateKeyBetween, newBlockId, canonicalTagName, displayTagName, noterPage, indentEdit, outdentEdit, splitEdit, childEdit, swapEdit, removeEdit, linesEdit, tickEdit, mergeEdit, listKey, type KeyEdit, type NoterPlace, type TaskState } from '@aleph/shared'
+import { hasFigure, isImageFileName, isRestingView, LIST_FIRST_WINDOW, isSchemaContainerKind, ANCHOR_BLOCK_IDS, LIBRARY_BLOCK_ID, FAVORITES_BLOCK_ID, DAYS_BLOCK_ID, ROOT_BLOCK_ID, TAGS_BLOCK_ID, PROPERTIES_BLOCK_ID, CODE_KIND, QUOTE_KIND, FIELDS_KIND, TEMPLATE_KIND, generateKeyBetween, newBlockId, canonicalTagName, displayTagName, noterPage, indentEdit, outdentEdit, splitEdit, childEdit, swapEdit, removeEdit, linesEdit, tickEdit, mergeEdit, listKey, type KeyEdit, type NoterPlace, type TaskState } from '@aleph/shared'
 import { QuoteBlockTools } from './QuoteBlockTools.js'
 import { useRowsClipboard } from '../hooks/useRowsClipboard.js'
 import { CLONE_WARNING_HOLD_MS } from '../lib/motion.js'
-import { listingRow } from '../lib/decoration.js'
+import { listingRow, sidebarRow } from '../lib/decoration.js'
 import { BlockPropertiesSection } from './BlockPropertiesSection.js'
 import { SearchSetupPanel } from './SearchSetupPanel.js'
 import type { BlockWithPlacement, SearchQuery } from '@aleph/shared'
@@ -76,7 +76,7 @@ import { isRowHeld, SETTLE_BLUR_EVENT } from '../lib/row-hold.js'
 import { historyInView } from '../contexts/HistoryContext.js'
 import { ringRowBell } from '../lib/row-bell.js'
 import { recordMorphOrigin } from '../lib/hoist-morph.js'
-import { asWebAddress, contentToVisibleText, hasLinks, joinContent, parseSoleFileLink, parseSoleLink, reifiedPillContent, removeAttachmentLink, textToContent, untitledLabel, withFileNodes, fileLinksIn } from '../lib/render-links.js'
+import { asWebAddress, blockTitleText, contentToVisibleText, hasLinks, joinContent, parseSoleFileLink, parseSoleLink, reifiedPillContent, removeAttachmentLink, textToContent, untitledLabel, withFileNodes, fileLinksIn } from '../lib/render-links.js'
 import { maybeCollapseWrapper } from '../lib/wrapper-collapse.js'
 import { chipPageId } from '../lib/file-nodes.js'
 import { typeHeldKeysInto } from '../lib/held-keys.js'
@@ -259,6 +259,23 @@ interface OutlineItemProps {
   menuExtras?: MenuExtra[] | undefined
 }
 
+/** The row menu's entries on a pin itself: all but Delete, which Unpin stands for. */
+const offersOnAPin = (id: string): boolean => id !== 'delete'
+
+/**
+ * A sidebar row's name (R4): one line, cut with an ellipsis, a press on it
+ * opening the node. It stands in the row's content cell, as a view's group
+ * head does, so the row keeps its bullet, its menu and its rows.
+ */
+function SidebarName({ label, onOpen }: { label: string; onOpen: (e: ReactMouseEvent) => void }) {
+  const shown = label.trim() || 'Untitled'
+  return (
+    <button type="button" className="sidebar-row-name" title={shown} onClick={onOpen}>
+      {shown}
+    </button>
+  )
+}
+
 /** What a search node's result row takes away: it is not a tree position. */
 const SEARCH_RESULT = { structural: false } as const
 
@@ -329,14 +346,17 @@ function OutlineItemRow({
     ancestorIds,
     parentKind,
   })
-  const { readOnly } = useOutlinerContext()
-  const decoration = (() => {
+  const { readOnly, sidebar } = useOutlinerContext()
+  const shapedDecoration = (() => {
     let d = roleDecoration
     if (disableMorph) d = { ...d, motion: false }
     // A field's name inside a tag's Fields is the tag's column heading: the
     // count beside it, the definition's own bindings, says nothing there.
     if (parentKind === FIELDS_KIND) d = { ...d, referenceCount: false }
     if (decorationOverrides) d = { ...d, ...decorationOverrides }
+    // The sidebar's lists (R4): every row in their dress, whatever its
+    // surface said; its name, a press that opens the node, comes below.
+    if (sidebar) d = { ...d, ...sidebarRow() }
     // A read-only outline (the Trash): every row as a listing's, with no
     // editors, no hoist, no drag.
     if (readOnly) d = { ...d, ...listingRow({ editors: false }), hoistable: false }
@@ -398,6 +418,28 @@ function OutlineItemRow({
   // A row its list brought reads nothing: the list's copy is current, as
   // the landing reads the list again when the block changes (EA6).
   const { block: liveBlock } = useBlock(item.block.id, item.facts === undefined)
+  // In the sidebar (R4) the row's name is a press that opens the node, as
+  // a bullet's does, with Cmd in a new tab and Shift in the side pane; the
+  // name reads as the node's title does: a day its date, a tag its name.
+  const openElsewhereFromName = useOpenElsewhere()
+  const openFromName = useCallback((e: ReactMouseEvent) => {
+    if (openElsewhereFromName(item.block.id, e, ancestorIds)) return
+    onHoist(item.block.id, ancestorIds)
+  }, [openElsewhereFromName, item.block.id, ancestorIds, onHoist])
+  const decoration = shapedDecoration.sidebar === true
+    ? {
+        ...shapedDecoration,
+        contentCell: (
+          <SidebarName
+            label={
+              shapedDecoration.contentLabel ??
+              (isLiveTag ? displayTagName(liveBlock?.content ?? item.block.content) : blockTitleText(liveBlock ?? item.block))
+            }
+            onOpen={openFromName}
+          />
+        ),
+      }
+    : shapedDecoration
   // The row's text when its editor took focus, held while it has it: a web
   // embed reads the text as of the row's last commit, so nothing shows or
   // is read while a link is typed (your answer, 2026-10-16).
@@ -649,6 +691,9 @@ function OutlineItemRow({
   const referencesOpen = expansionAllowed && references.isOpen(rowKey)
   const { navigateToBlock } = useNavigationContext()
   const isSearchKind = item.block.kind === 'search'
+  // A search node's query panel is its editor: off where the surface shows
+  // none (the sidebar lists its results alone, R4; the Trash).
+  const searchPanel = isSearchKind && decoration.editors
   // A closed row its list brought draws its bullet and its task count from
   // its facts (EA6), and reads its rows as it opens. A tag, its Fields and
   // Template and its drawn Template read theirs as before: they draw what
@@ -739,9 +784,9 @@ function OutlineItemRow({
   // expand/collapse glyph should appear even when the result list is empty.
   // A definition earns a disclosure triangle from its settings rows even
   // with no children of its own.
-  const hasHiddenContent = hasChildren || hasInheritedFields || hasProperties || isSearchKind || hasSettingsRows
+  const hasHiddenContent = hasChildren || hasInheritedFields || hasProperties || searchPanel || hasSettingsRows
   // What the folded bullet's disc says: the same, with only filled fields.
-  const hasContent = hasChildren || hasInheritedFields || hasFilledProperties || isSearchKind || hasSettingsRows
+  const hasContent = hasChildren || hasInheritedFields || hasFilledProperties || searchPanel || hasSettingsRows
   // When this row is the primary row of a non-collapsible host (an in-place
   // portal panel via Alt+Click), `BlockRowShell` forces the body open
   // regardless of the row's own collapse state — so a togglable bullet there
@@ -753,7 +798,7 @@ function OutlineItemRow({
   // query, or its Properties section. Cmd+Opt+← closes the row with its
   // level, rows under it or none; the query panel keeps its own state (your
   // answers of 2026-11-13).
-  const foldShows = !collapsed && (isSearchKind || hasProperties || hasInheritedFields || hasSettingsRows)
+  const foldShows = !collapsed && (searchPanel || hasProperties || hasInheritedFields || hasSettingsRows)
 
   // Reactive wrapper-collapse: when this row's local children transition from
   // some-to-zero AND its content is a sole-link to a different block (i.e.
@@ -2623,7 +2668,7 @@ function OutlineItemRow({
 
   // The figures draw under the text, above the note, live off the editor
   // so a pasted image shows on the same tick its chip lands.
-  const attachmentSlot = hasLinks(attachmentsContent) ? (
+  const attachmentSlot = decoration.contentCell === null && hasLinks(attachmentsContent) ? (
     <AttachmentPreviews
       blockId={item.block.id}
       content={attachmentsContent}
@@ -2642,7 +2687,7 @@ function OutlineItemRow({
   // right, it read as the page's and pushed the row's tags down; above the
   // Properties, it read as theirs (2026-10-11).
   const viewSlot =
-    item.block.view !== undefined && !isRestingView(item.block.id, item.block.view) && !collapsed && decoration.belowSlots.includes('children') && decoration.header !== true ? (
+    item.block.view !== undefined && !isRestingView(item.block.id, item.block.view) && !collapsed && decoration.editors && decoration.belowSlots.includes('children') && decoration.header !== true ? (
       <div className="row-view">
         <ViewChip blockId={item.block.id} view={item.block.view} />
       </div>
@@ -3232,9 +3277,10 @@ function OutlineItemRow({
   // A bullet hoist records where this row's text sits, so the title flies
   // in from this rendering and no other (`lib/hoist-morph.ts`).
   const hoistFromBullet = useCallback((id: string, ancestors: string[]) => {
-    recordMorphOrigin(`title:${id}`, divRef.current?.closest('.block-title-cell'))
+    // The sidebar's rows open their node as a jump, with no flight (R4).
+    if (decoration.sidebar !== true) recordMorphOrigin(`title:${id}`, divRef.current?.closest('.block-title-cell'))
     ;(rowGestures?.onBulletHoist ?? onHoist)(id, ancestors)
-  }, [rowGestures, onHoist])
+  }, [rowGestures, onHoist, decoration.sidebar])
 
   const menuChipRef = useRef<HTMLElement | null>(null)
   // The page the menu's chip opens, when a file node holds its file.
@@ -3264,6 +3310,10 @@ function OutlineItemRow({
   const movablePlacement =
     decoration.structural && item.placement && !PROTECTED_IDS.has(item.block.id) ? item.placement : null
   const canDelete = !PROTECTED_IDS.has(item.block.id) && rowGestures?.canDelete !== false
+  // A pin in the sidebar is the node's place under Pinned: Unpin takes it
+  // away, and Delete, which would remove that same place, is left out
+  // (your answer, 2026-11-16). Its rows and Recent's keep it.
+  const isPinRow = decoration.sidebar === true && item.placement?.parentId === FAVORITES_BLOCK_ID
   // What every menu this row opens shares, whichever branch renders it.
   const menuBase = {
     at: menuPos,
@@ -3290,7 +3340,7 @@ function OutlineItemRow({
     canDelete,
     onDelete: onDeleteRow,
     deleteLabel: rowGestures?.deleteLabel,
-    offers: rowGestures?.menuOffers,
+    offers: isPinRow ? offersOnAPin : rowGestures?.menuOffers,
     editorRef: divRef,
     extraItems: menuChipRef.current
       ? [
@@ -3558,7 +3608,10 @@ function OutlineItemRow({
             // get a second data path.
             <>
               {decoration.contentCell}
-              <div ref={divRef} data-block-id={item.block.id} style={{ display: 'none' }} />
+              {/* A sidebar row's carries no id: the window finds a block's
+                  editor by it (an undo's text and caret), and the sidebar,
+                  always on screen and first, would answer for the page. */}
+              <div ref={divRef} data-block-id={decoration.sidebar === true ? undefined : item.block.id} style={{ display: 'none' }} />
             </>
           ) : isPill && !isEditingPill ? (
             asClonePill ? (
@@ -3696,7 +3749,9 @@ function OutlineItemRow({
               editing in {livePlaceCount} places
             </div>
           )}
-          {shownTags.length > 0 && !inlineTags && (
+          {/* The sidebar shows a row's name alone, its bullet in its
+              tags' colour (your answer, 2026-11-16). */}
+          {shownTags.length > 0 && !inlineTags && decoration.sidebar !== true && (
             <div className="block-tags">
               {shownTags.map((tag) => (
                 <TagChip
@@ -3800,7 +3855,7 @@ function OutlineItemRow({
       // Skipping the height entrance animation prevents the
       // animation-locks-at-loading-height stagger we hit before.
       asyncBelow={portalLinkId !== null || referencesOpen}
-      below={(portalLinkId !== null || referencesOpen || hasProperties || hasChildren || hasInheritedFields || isSearchKind || hasSettingsRows || tagSlotAddRow !== null || belowSlotAppend != null) ? (
+      below={(portalLinkId !== null || referencesOpen || hasProperties || hasChildren || hasInheritedFields || searchPanel || hasSettingsRows || tagSlotAddRow !== null || belowSlotAppend != null) ? (
         <>
           {hasSettingsRows && !collapsed && (
             isPropertyDefinition
@@ -3824,7 +3879,7 @@ function OutlineItemRow({
               ancestorIds={[...ancestorIds, item.block.id]}
             />
           )}
-          {!collapsed && !isSearchKind && (
+          {!collapsed && !isSearchKind && decoration.belowSlots.includes('references') && (
             // What points at the row's node, by name, under its Properties.
             <InverseRelationsSection
               blockId={item.block.id}
@@ -3844,7 +3899,7 @@ function OutlineItemRow({
             // The fields the tag inherits (T7), before its own.
             <InheritedFieldRows fields={inheritedFields} ancestorIds={[...ancestorIds, item.block.id]} onHoist={onHoist} />
           )}
-          {isSearchKind && (
+          {searchPanel && (
             // What the results are, then how they show (the view's line),
             // then the results: under the node's own Properties.
             <SearchSetupPanel

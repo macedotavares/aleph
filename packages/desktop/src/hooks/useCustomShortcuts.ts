@@ -88,7 +88,8 @@ export function useCustomShortcuts(): void {
  */
 export function useOutlineActions(): void {
   useProvideActions('outline', () => {
-    if (document.querySelector('.outline-item-row') === null) return []
+    // A page's outline: the sidebar's rows (R4) are always there.
+    if (document.querySelector('.app-main .outline-item-row') === null) return []
     const press = (keys: string) => () => pressKeys(document.activeElement ?? document.body, keys)
     const key = (id: string, name: string, group: 'Row' | 'Go to', keys: string): PaletteAction => ({ id, name, group, keys, run: press(keys) })
     return [

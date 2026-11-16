@@ -24,7 +24,7 @@ const a = 1
 test('the editors check spelling only once the switch is on, and keep it across a relaunch', async () => {
   const ws = await launchWith(ORG)
   try {
-    const row = (page: typeof ws.page, id: string) => page.locator(`.outline-item-row[data-row-block-id="${id}"]`).first()
+    const row = (page: typeof ws.page, id: string) => page.locator(`.app-main .outline-item-row[data-row-block-id="${id}"]`).first()
     const editor = (page: typeof ws.page, id: string) => row(page, id).locator('.block-editor-input').first()
     let { page } = ws
     await gotoSection(page, 'Home')

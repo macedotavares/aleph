@@ -181,6 +181,13 @@ export interface Decoration {
    * Absent everywhere else.
    */
   dayHeading?: boolean
+  /**
+   * The row stands in the sidebar's lists, Pinned and Recent (R4,
+   * docs/plans/r4-pinned-rows.md): its name alone on one line, cut with an
+   * ellipsis, a press on it opening the node, and its bullet in its tags'
+   * colour, as in the outline. Absent everywhere else.
+   */
+  sidebar?: boolean
 }
 
 /**
@@ -210,6 +217,26 @@ export function listingRow(opts: { editors: boolean }): Partial<Decoration> {
     structural: false,
     pillable: false,
     draggable: false,
+  }
+}
+
+/**
+ * A row in the sidebar's lists, Pinned and Recent (R4,
+ * docs/plans/r4-pinned-rows.md; your answers of 2026-11-13 and 2026-11-16).
+ * The sidebar is for going places: the name opens the node, read-only, and
+ * an open row lists its rows, or a search's results, and nothing else. Its
+ * menu is the node's own; a pin's Delete is left to Unpin. Its rows take
+ * the same dress, as the shell gives every row under it.
+ */
+export function sidebarRow(): Partial<Decoration> {
+  return {
+    ...listingRow({ editors: false }),
+    belowSlots: ['children'],
+    notes: false,
+    task: false,
+    mentions: false,
+    referenceCount: false,
+    sidebar: true,
   }
 }
 

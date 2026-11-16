@@ -46,11 +46,11 @@ test('Pinned folds from its head, its title in place, and stays folded across a 
     await halo.evaluate((el) => el.setAttribute('data-probe', ''))
     await page.mouse.click(box.x + 30, box.y + box.height / 2)
     await expect(head).toHaveAttribute('aria-expanded', 'false')
-    await expect(page.locator('.sidebar-pinned-title')).toBeHidden()
+    await expect(page.locator('.sidebar-row-name')).toBeHidden()
     expect(await page.locator('.sidebar-section-title', { hasText: 'Pinned' }).boundingBox()).toEqual(title)
     // Opened again, the same rows: the halo was never drawn anew.
     await page.mouse.click(box.x + 30, box.y + box.height / 2)
-    await expect(page.locator('.sidebar-pinned-title')).toBeVisible()
+    await expect(page.locator('.sidebar-row-name')).toBeVisible()
     await expect(page.locator('.sidebar-section .outline-item-bullet-halo[data-probe]')).toHaveCount(1)
     await page.mouse.click(box.x + 30, box.y + box.height / 2)
     await expect(head).toHaveAttribute('aria-expanded', 'false')
@@ -58,9 +58,9 @@ test('Pinned folds from its head, its title in place, and stays folded across a 
     await page.reload()
     await page.waitForSelector('.sidebar-item-label', { timeout: 30_000 })
     await expect(head).toHaveAttribute('aria-expanded', 'false')
-    await expect(page.locator('.sidebar-pinned-title')).toBeHidden()
+    await expect(page.locator('.sidebar-row-name')).toBeHidden()
     await head.click()
-    await expect(page.locator('.sidebar-pinned-title')).toHaveText('Project Alpha')
+    await expect(page.locator('.sidebar-row-name')).toHaveText('Project Alpha')
   } finally {
     await ws.close()
   }
@@ -95,11 +95,11 @@ test('Pinned and the bottom group fold on a tween, through heights between', asy
     let sampled = heights('.sidebar-section-body', 600)
     await head.click()
     expect(between(await sampled)).toBeGreaterThan(2)
-    await expect(page.locator('.sidebar-pinned-title')).toBeHidden()
+    await expect(page.locator('.sidebar-row-name')).toBeHidden()
     sampled = heights('.sidebar-section-body', 600)
     await head.click()
     expect(between(await sampled)).toBeGreaterThan(2)
-    await expect(page.locator('.sidebar-pinned-title')).toBeVisible()
+    await expect(page.locator('.sidebar-row-name')).toBeVisible()
 
     const fold = page.locator('.sidebar-fold-toggle')
     sampled = heights('.sidebar-folded-body', 600)
@@ -128,7 +128,7 @@ test('a pinned row opens and closes its rows on a tween, through heights between
         const out: number[] = []
         const end = performance.now() + ms
         const tick = () => {
-          const el = document.querySelector('.sidebar-pinned-children')
+          const el = document.querySelector('.sidebar-outline .outline-item-children')
           out.push(el === null ? 0 : Math.round(el.getBoundingClientRect().height))
           if (performance.now() < end) requestAnimationFrame(tick)
           else resolve(out)
@@ -139,8 +139,8 @@ test('a pinned row opens and closes its rows on a tween, through heights between
       const top = Math.max(...h)
       return h.filter((x) => x > 2 && x < top - 2).length
     }
-    const bullet = page.locator('.sidebar-pinned-node', { hasText: 'Project Alpha' }).locator('.outline-item-bullet')
-    const step = page.locator('.sidebar-pinned-title', { hasText: 'a step' })
+    const bullet = page.locator('.sidebar-outline .outline-item-row', { hasText: 'Project Alpha' }).locator('.outline-item-bullet')
+    const step = page.locator('.sidebar-row-name', { hasText: 'a step' })
     await expect(step).toHaveCount(0)
     let sampled = heights(900)
     await bullet.click()
@@ -225,7 +225,7 @@ ${drawer('00000000-0000-0000-0000-000000000006')}${ids.map((id, i) => `*** [[id:
   try {
     await gotoSection(page, 'Home')
     const lists = page.locator('.sidebar-lists')
-    await expect(page.locator('.sidebar-pinned-node')).toHaveCount(60)
+    await expect(page.locator('.sidebar-outline .outline-item-row')).toHaveCount(60)
     const home = page.locator('.sidebar-sections .sidebar-item', { hasText: 'Home' })
     const before = (await home.boundingBox())!.y
     const scrolled = await lists.evaluate((el) => {
@@ -250,7 +250,7 @@ ${drawer('00000000-0000-0000-0000-000000000006')}${ids.map((id, i) => `*** [[id:
     // At rest the first row draws whole: its ink as with no mask at all.
     await lists.evaluate((el) => { el.scrollTop = 0 })
     await page.waitForTimeout(200)
-    const first = page.locator('.sidebar-pinned-node').first()
+    const first = page.locator('.sidebar-outline .outline-item-row').first()
     const masked = await first.evaluate((el) => el.closest('.sidebar-section-body')!.getAnimations().length)
     expect(masked).toBeGreaterThan(0)
     const clip = (await first.boundingBox())!

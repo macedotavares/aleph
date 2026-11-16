@@ -116,7 +116,7 @@ ${drawer('00000000-0000-0000-0000-000000000006')}*** [[id:${PROJECT}][Project]]
 const sidebarEntry = (page: Page, list: string, name: string) =>
   page
     .locator('.sidebar-section', { has: page.locator('.sidebar-section-title', { hasText: list }) })
-    .locator('.sidebar-pinned-title', { hasText: new RegExp(`^${name}$`) })
+    .locator('.sidebar-row-name', { hasText: new RegExp(`^${name}$`) })
 
 test('Pinned\'s and Recent\'s entries open in a new tab with Cmd, the side pane with Shift, and from their menu', async () => {
   const ws = await launchWith(PINNED)
@@ -144,13 +144,14 @@ test('Pinned\'s and Recent\'s entries open in a new tab with Cmd, the side pane 
 
     await sidebarEntry(page, 'Pinned', 'Project').click({ button: 'right' })
     const menu = page.locator('.block-context-menu')
-    await expect(menu.locator('.block-context-menu-label')).toHaveText(['Open in new tab', 'Open to the side', 'Unpin from sidebar'])
+    // The node's own menu (R4): these among its entries.
+    await expect(menu.locator('.block-context-menu-label')).toContainText(['Open in new tab', 'Open to the side', 'Unpin from sidebar'])
     await menu.getByText('Open to the side').click()
     await expect(sideTitle(page)).toHaveText('Project')
     await page.locator('.side-pane').getByLabel('Close the side pane').click()
 
     await sidebarEntry(page, 'Recent', 'Meeting').click({ button: 'right' })
-    await expect(menu.locator('.block-context-menu-label')).toHaveText(['Open in new tab', 'Open to the side'])
+    await expect(menu.locator('.block-context-menu-label')).toContainText(['Open in new tab', 'Open to the side', 'Pin to sidebar'])
     await menu.getByText('Open in new tab').click()
     // A new tab opens beside the one in view.
     await expect(tabs(page)).toHaveText(['Home', 'Meeting', 'Project'])

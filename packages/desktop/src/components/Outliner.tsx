@@ -1690,7 +1690,7 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
       if (sourcePlacement && morphOrigin(`title:${blockId}`) === null) {
         recordMorphOrigin(
           `title:${blockId}`,
-          document.querySelector(`.outline-item-row[data-placement-id="${CSS.escape(sourcePlacement)}"] .block-title-cell`),
+          document.querySelector(`.app-main .outline-item-row[data-placement-id="${CSS.escape(sourcePlacement)}"] .block-title-cell`),
         )
       }
       // A section anchor (a link to Home) opens the section.

@@ -35,7 +35,7 @@ ${drawer('00000000-0000-0000-0000-000000000008')}*** First page
 ${drawer(FIRST)}${rows(1, 'First')}*** Second page
 ${drawer(SECOND)}${rows(2, 'Second')}`
 
-const pin = (page: Page, name: string) => page.locator('.sidebar-pinned-title', { hasText: name }).first()
+const pin = (page: Page, name: string) => page.locator('.sidebar-row-name', { hasText: name }).first()
 const pageRow = (page: Page, text: string) =>
   page.locator('.app-main:not(.app-main--side) .block-editor-input', { hasText: new RegExp(`^${text}$`) }).first()
 

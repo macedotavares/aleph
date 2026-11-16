@@ -24,7 +24,7 @@ ${drawer('00000000-0000-0000-0000-000000000006')}*** [[id:sr000000-0000-4000-a00
 `
 
 const section = (page: Page, title: string) => page.locator('.sidebar-section', { has: page.locator('.sidebar-section-title', { hasText: title }) })
-const recent = (page: Page) => section(page, 'Recent').locator('.sidebar-pinned-title').allTextContents()
+const recent = (page: Page) => section(page, 'Recent').locator('.sidebar-row-name').allTextContents()
 const titles = (page: Page) => page.locator('.sidebar-section-title').allTextContents()
 
 async function open(page: Page, name: string): Promise<void> {
@@ -45,7 +45,7 @@ test('Recent lists the nodes opened last, the latest first, and its rows open th
     for (const name of ['Alpha', 'Bravo', 'Alpha', 'Charlie']) await open(page, name)
     // Charlie's page is in view; Home, an anchor, is left out.
     await expect.poll(() => recent(page)).toEqual(['Charlie', 'Alpha', 'Bravo'])
-    await section(page, 'Recent').locator('.sidebar-pinned-title', { hasText: 'Bravo' }).click()
+    await section(page, 'Recent').locator('.sidebar-row-name', { hasText: 'Bravo' }).click()
     // The page before leaves as the new one comes: one title once it has.
     await expect(page.locator('.hoist-title')).toHaveText(['Bravo'])
     await expect.poll(() => recent(page)).toEqual(['Bravo', 'Charlie', 'Alpha'])
@@ -67,10 +67,10 @@ test('Pinned\'s and Recent\'s rows stand as far apart as the outline\'s', async 
     }
     // The distance from one row's top to the next's, for two one-line rows.
     const pitch = (rows: ReturnType<Page['locator']>) => rows.evaluateAll((els) => els[1]!.getBoundingClientRect().top - els[0]!.getBoundingClientRect().top)
-    const outline = await pitch(page.locator('.outliner .outline-item-row'))
+    const outline = await pitch(page.locator('.app-main .outliner .outline-item-row'))
     expect(outline).toBeGreaterThan(24)
-    // Pinned's rows are the same row (`.sidebar-pinned-node`).
-    expect(await pitch(section(page, 'Recent').locator('.sidebar-pinned-node'))).toBeCloseTo(outline, 0)
+    // Pinned's rows are the same row (`.sidebar-outline .outline-item-row`).
+    expect(await pitch(section(page, 'Recent').locator('.sidebar-outline .outline-item-row'))).toBeCloseTo(outline, 0)
   } finally {
     await ws.close()
   }

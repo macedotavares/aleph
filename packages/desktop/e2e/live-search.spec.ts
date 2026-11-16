@@ -144,7 +144,7 @@ test('a collapsed search node catches up once typing stops, and is current when 
     // Pinned, it shows the halo of hidden content only once it finds something.
     await page.locator('.outline-item-row[data-row-key]', { has: page.locator('.block-editor-input', { hasText: /^Roofing$/ }) }).first().click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'Pin to sidebar' }).click()
-    const pinned = page.locator('.sidebar-pinned-node', { has: page.locator('.sidebar-pinned-title', { hasText: /^Roofing$/ }) })
+    const pinned = page.locator('.sidebar-outline .outline-item-row', { has: page.locator('.sidebar-row-name', { hasText: /^Roofing$/ }) })
     await expect(pinned).toBeVisible()
     const halo = pinned.locator('.outline-item-bullet[data-collapsed]')
     await expect(halo).toHaveCount(0)
@@ -182,7 +182,7 @@ test('a search node pinned and on Home reads its results once for each change se
   const { page, app } = ws
   try {
     await gotoSection(page, 'Home')
-    await expect(page.locator('.sidebar-pinned-title', { hasText: 'Plumbing' })).toBeVisible()
+    await expect(page.locator('.sidebar-row-name', { hasText: 'Plumbing' })).toBeVisible()
     await expect(searchItem(page, 'Plumbing')).toBeVisible()
     await app.evaluate(({ ipcMain }) => {
       const handlers = (ipcMain as unknown as { _invokeHandlers: Map<string, (...a: unknown[]) => unknown> })._invokeHandlers

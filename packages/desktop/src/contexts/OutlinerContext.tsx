@@ -87,6 +87,10 @@ interface OutlinerContextValue {
   // its editor not editable, no menu unless the surface gives it one
   // (`lib/freeze-outline.ts` stops what gets past the rows).
   readOnly: boolean
+  // The rows are the sidebar's, Pinned's and Recent's (R4,
+  // docs/plans/r4-pinned-rows.md): each in the sidebar's dress
+  // (`sidebarRow`), its name a press that opens the node.
+  sidebar: boolean
 }
 
 // Rows rendered under no shell (the capture window) register here, and
@@ -114,6 +118,7 @@ const OutlinerContext = createContext<OutlinerContextValue>({
   rows: NO_SHELL_ROWS,
   pins: NO_SHELL_PINS,
   readOnly: false,
+  sidebar: false,
 })
 
 export function useOutlinerContext() {
@@ -200,10 +205,12 @@ export function OutlinerProvider({
   children,
   containerRef,
   readOnly = false,
+  sidebar = false,
 }: {
   children: React.ReactNode
   containerRef: React.RefObject<HTMLDivElement | null>
   readOnly?: boolean | undefined
+  sidebar?: boolean | undefined
 }) {
   // One model for the shell's life; the rows and lists under it register
   // and leave as they mount and unmount.
@@ -442,6 +449,7 @@ export function OutlinerProvider({
       rows,
       pins,
       readOnly,
+      sidebar,
     }),
     [
       registerBlock,
@@ -463,6 +471,7 @@ export function OutlinerProvider({
       rows,
       pins,
       readOnly,
+      sidebar,
     ],
   )
   return (

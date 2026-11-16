@@ -187,7 +187,7 @@ test('a page’s title has the toolbar with no Link', async () => {
     const row = page.locator('.block-editor-input', { hasText: /^Notes/ }).first()
     await row.click()
     await page.keyboard.press('Meta+.')
-    const title = page.locator('[data-formats]', { hasText: /^Notes for the week$/ }).first()
+    const title = page.locator('.app-main [data-formats]', { hasText: /^Notes for the week$/ }).first()
     await expect(title).toBeVisible()
     await title.click()
     await doubleClick(page, title, 'week')

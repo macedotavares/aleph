@@ -3,7 +3,7 @@
 // every row each live parent lists carries the places `getPlaceCount` counts
 // and the fields its bullet reads from `getBlockProperties`. And every entry
 // a list of entries brings (References, inverse relations, unlinked
-// mentions, a tag's page) carries what its row would read for itself: its
+// mentions, a tag's page, the pinned rows) carries what its row would read for itself: its
 // block, its counts, its clone mark and its facts.
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -18,7 +18,7 @@ import { loadWorkspace } from '../org-sync/load.js'
 import type { BlockWithPlacement } from '@aleph/shared'
 import { createBlock, getBlock, getBlockProperties, getPlaceCount, getReferenceCount, getRenderingCount, readTaggedWindow } from './blocks.js'
 import type { Ctx } from './context.js'
-import { getBlockReferences, getChildren, getChildrenOf, getInverseRelations, getUnlinkedMentions, isClonePlacement } from './placements.js'
+import { getBlockReferences, getChildren, getChildrenOf, getInverseRelations, getPinnedBlocks, getUnlinkedMentions, isClonePlacement } from './placements.js'
 import { ROW_FACTS_CAP } from './row-facts.js'
 import { repeatTask } from './task-repeat.js'
 import { setBlockView } from './views.js'
@@ -121,6 +121,8 @@ function wrongEntries(ctx: Ctx): string[] {
   for (const tag of db.prepare('SELECT DISTINCT tag FROM block_tags').pluck().all() as string[]) {
     lists.push([`the page of #${tag}`, readTaggedWindow(ctx, tag, 0, 200).rows])
   }
+  // The sidebar's rows (R4); Recent's read the activity log, which a test has none of.
+  lists.push(['the pinned rows', getPinnedBlocks(ctx)])
   const out: string[] = []
   for (const [label, entries] of lists) {
     for (const e of entries) {

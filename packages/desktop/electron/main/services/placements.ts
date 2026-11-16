@@ -2918,7 +2918,15 @@ export function getPinnedBlocks(ctx: Ctx): BlockWithPlacement[] {
     }
   })
 
-  finishRows(ctx, items)
+  // Each pin is a row of the sidebar's outline (R4), its block whole and
+  // its view with it, as a list of entries brings them.
+  completeRows(ctx, items)
+  // A calendar year, month or day reads its date by where it sits
+  // (`getBlockRole`), so a pinned one carries its chain; the calendar's
+  // blocks never move, so no landing has to follow it.
+  for (const item of items) {
+    if (isCalendarBlock(ctx.db, item.block.id)) item.ancestors = fetchAncestorEntries(ctx, walkAncestors(ctx, item.block.id))
+  }
   return items
 }
 

@@ -53,6 +53,8 @@ interface OutlinerShellProps {
   // editors not editable, and what gets past them is stopped
   // (`lib/freeze-outline.ts`).
   readOnly?: boolean | undefined
+  // The sidebar's lists (R4): rows in the sidebar's dress (`sidebarRow`).
+  sidebar?: boolean | undefined
   children: React.ReactNode
 }
 
@@ -66,6 +68,7 @@ export function OutlinerShell({
   onUnhoist,
   className,
   readOnly,
+  sidebar,
   children,
 }: OutlinerShellProps) {
   return (
@@ -79,6 +82,7 @@ export function OutlinerShell({
               onUnhoist={onUnhoist}
               className={className ?? 'outliner'}
               readOnly={readOnly ?? false}
+              sidebar={sidebar ?? false}
             >
               {children}
             </ShellInner>
@@ -99,6 +103,7 @@ function ShellInner({
   onUnhoist,
   className,
   readOnly,
+  sidebar,
   children,
 }: {
   hoistedBlockId?: string | undefined
@@ -106,6 +111,7 @@ function ShellInner({
   onUnhoist?: (() => boolean) | undefined
   className: string
   readOnly: boolean
+  sidebar: boolean
   children: React.ReactNode
 }) {
   const containerRef = useRef<HTMLDivElement>(null)
@@ -118,7 +124,7 @@ function ShellInner({
     return freezeOutline((t) => t instanceof Node && containerRef.current?.contains(t) === true, { contextMenu: false })
   }, [readOnly])
   return (
-    <OutlinerProvider containerRef={containerRef} readOnly={readOnly}>
+    <OutlinerProvider containerRef={containerRef} readOnly={readOnly} sidebar={sidebar}>
       {/* One layout group for the rows, so an edit snapshots them all before
           its commit; the side pane's rows take ids of their own
           (lib/row-layout-group.ts). */}

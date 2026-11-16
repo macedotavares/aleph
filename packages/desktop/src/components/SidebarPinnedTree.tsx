@@ -1,214 +1,226 @@
-import { useCallback, useEffect, useState } from 'react'
-import type { MouseEvent as ReactMouseEvent } from 'react'
-import { TAGS_BLOCK_ID, type BlockWithPlacement } from '@aleph/shared'
-import { BlockBullet } from './BlockBullet.js'
-import { CollapsibleBody } from './CollapsibleBody.js'
-import { bulletGlyphFor } from '../lib/bullet-glyph.js'
-import { usePropertyDefinitionTypes } from '../contexts/PropertyDefinitionsContext.js'
-import { ContextMenu } from './ContextMenu.js'
-import { CollapseProvider, useCollapseContext, useCollapsed } from '../contexts/CollapseContext.js'
-import { useChildren } from '../hooks/useChildren.js'
-import { useSearchQuery } from '../hooks/useSearchQuery.js'
-import { useSearchResults } from '../hooks/useSearchResults.js'
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { LayoutGroup, LayoutGroupContext, Reorder, useDragControls } from 'motion/react'
+import { FAVORITES_BLOCK_ID, generateKeyBetween, type BlockWithPlacement } from '@aleph/shared'
+import { OutlineItem } from './OutlineItem.js'
+import { OutlinerShell } from './outliner/OutlinerShell.js'
+import { ExpansionDepthBoundary } from '../contexts/ExpansionDepthContext.js'
+import { RowList } from '../contexts/RowsModelContext.js'
+import { RANK } from '../lib/visible-rows.js'
+import { SPRING } from '../lib/motion.js'
 import { usePinnedBlocks, useShowPinned } from '../hooks/usePinnedBlocks.js'
 import { useRecentNodes } from '../hooks/useRecentNodes.js'
 import { SidebarSection } from './SidebarSection.js'
-import { useNavigationContext } from '../contexts/NavigationContext.js'
-import { useSidePane } from '../contexts/SidePaneContext.js'
-import { useOpenElsewhere, type OpenKeys } from '../hooks/useOpenElsewhere.js'
-import { useDataVersion, useTopicVersion } from '../contexts/DataVersion.js'
-import { localDataService } from '../services/local-data-service.js'
-import { formatBlockLabel } from '../lib/calendar.js'
-import { blockTimesTitle } from '../lib/block-times.js'
-import type { AncestorEntry } from '@aleph/shared'
+import { useNavigationContext, type JumpVia } from '../contexts/NavigationContext.js'
+import { recordMovePlacement } from '../services/history/index.js'
 
-const SIDEBAR_COLLAPSE_KEY = 'aleph:sidebar-pinned-expanded'
+// The sidebar's lists, Pinned and Recent (R4, docs/plans/r4-pinned-rows.md):
+// each node a row of the outline's one row primitive (rule §10), in the
+// sidebar's dress (`sidebarRow`, which the shell gives every row under it).
+// A press on a row's name opens the node as a jump, where it lives, with no
+// path (docs/plans/library-out-of-paths.md, §1), with Cmd in a new tab and
+// Shift in the side pane; its bullet folds and opens its rows; its menu is
+// the node's own. What is open stays open, kept on this Mac by section.
 
+const PINNED_COLLAPSE_KEY = 'aleph:sidebar-pinned-expanded'
+const RECENT_COLLAPSE_KEY = 'aleph:sidebar-recent-expanded'
+
+/** A top row's fold, kept as the sidebar kept it before R4. */
 function collapseKey(blockId: string) {
   return `sidebar-pinned:${blockId}`
 }
 
-// A node in the sidebar's lists: Pinned, and Recent (TASKS.md, Sidebar,
-// 2026-10-18), whose rows open their node by the way they were reached.
-function PinnedNode({ block, depth, isRoot, via = 'pin' }: { block: BlockWithPlacement; depth: number; isRoot: boolean; via?: 'pin' | 'recent' }) {
-  const { toggleCollapsed } = useCollapseContext()
-  const { jumpToBlock, openInNewTab } = useNavigationContext()
-  const openElsewhere = useOpenElsewhere()
-  const sidePane = useSidePane()
-  const { bump } = useDataVersion()
-  const key = collapseKey(block.block.id)
-  const collapsed = useCollapsed(key)
-  const [menuPos, setMenuPos] = useState<{ x: number; y: number } | null>(null)
+// A pin drags to a new place (your item, 2026-09-27, and answer, 2026-11-16):
+// pressed anywhere on its row, it follows the pointer along Pinned, held
+// inside it, above the others, which move aside on the row spring as it
+// passes their middles; let go, it settles into its place on the same
+// spring, as a tab does (D73). An open pin moves with its rows, and a press
+// on one of those rows drags nothing. The press that drags opens nothing.
+const MOVE = { layout: SPRING.row }
+const DRAGGING = { zIndex: 1 }
 
-  // Children resolution: regular blocks pull from useChildren; search
-  // nodes pull live results, a collapsed one too, so its chevron follows
-  // the write that gives it a first result. Both hooks are called
-  // unconditionally so hook order stays stable across re-renders (the
-  // irrelevant call returns []). The counted result drives `hasHiddenContent` on the
-  // bullet — without this the chevron appears for every pinned block,
-  // even childless ones, and clicking it cycles glyphs without
-  // revealing anything.
-  const isSearch = block.block.kind === 'search'
-  const { items: storedChildren } = useChildren(block.block.id)
-  const { query: searchQuery } = useSearchQuery(isSearch ? block.block.id : '')
-  const { items: searchChildren } = useSearchResults(block.block.id, isSearch ? searchQuery : null)
-  const childItems = isSearch ? searchChildren : storedChildren
-  const hasChildren = childItems.length > 0
+// The pins measure and move as a layout group of their own. Motion measures
+// every member of a group when one of them is measured, and an outline
+// shell puts its rows in the outline's group (`lib/row-layout-group.ts`), so
+// an edit on the page measured the pins too. The rows inside a pin join no
+// group; they never travel in the sidebar.
+const NO_GROUP = {}
 
-  // The same shape the block's outline row draws. A clone is a block with
-  // more than one rendering anywhere in the workspace (other placements OR
-  // property-value references). Pinned-tree rows are read-only, so we don't
-  // ship the full pill chrome here, but the user still needs to see at a
-  // glance that a pinned item is a clone.
-  const definitionTypes = usePropertyDefinitionTypes()
-  const glyph = bulletGlyphFor({
-    isSearch,
-    isTag: block.placement.parentId === TAGS_BLOCK_ID,
-    fieldType: definitionTypes?.get(block.block.id) ?? null,
-    isClone: block.placementCount + (block.propValueRefCount ?? 0) > 1,
-  })
+/** The chain a row's role reads (a pinned day's), as ids. */
+function ancestorIdsOf(item: BlockWithPlacement): string[] {
+  return item.ancestors?.map((a) => a.blockId) ?? []
+}
 
-  // Pinned-list rows render with a snapshot of the block's content from
-  // `usePinnedBlocks`, which only refetches when a block is pinned/unpinned —
-  // not when its content changes elsewhere. Subscribe to this block's content
-  // topic so an edit anywhere (outliner, hoist title) refreshes the label.
-  const blockVersion = useTopicVersion(`block:${block.block.id}`)
-  const [content, setContent] = useState(block.block.content)
-  useEffect(() => {
-    setContent(block.block.content)
-  }, [block.block.content])
-  useEffect(() => {
-    if (blockVersion === 0) return
-    let cancelled = false
-    localDataService.getBlock(block.block.id).then((b) => {
-      if (cancelled || !b) return
-      setContent(b.content)
-    }).catch(() => {})
-    return () => { cancelled = true }
-  }, [blockVersion, block.block.id])
-
-  // Fetch ancestor entries (id + content) so formatBlockLabel can detect
-  // calendar day blocks via their Calendar > year > month chain. The
-  // backend now returns content alongside IDs (`ancestorEntries` on
-  // BlockBreadcrumbs), so this is a single round-trip per pinned row.
-  const [ancestors, setAncestors] = useState<AncestorEntry[]>([])
-  useEffect(() => {
-    let cancelled = false
-    localDataService.getBlockBreadcrumbs(block.block.id).then((c) => {
-      if (cancelled) return
-      setAncestors(c.ancestorEntries)
-    }).catch(() => {})
-    return () => { cancelled = true }
-  }, [block.block.id, blockVersion])
-  const label = formatBlockLabel(content, ancestors)
-
-  // A pin opens its node as a jump: where it lives, with no path, so
-  // Pinned is never a breadcrumb (docs/plans/library-out-of-paths.md, §1).
-  const navigate = useCallback(() => {
-    void jumpToBlock(block.block.id, via)
-  }, [block.block.id, jumpToBlock, via])
-
-  // With Cmd in a new tab, with Shift in the side pane, as a bullet or a
-  // link opens (your Inbox, 2026-10-28): a click on the name, a double
-  // click on the bullet.
-  const openKeyed = useCallback(
-    (keys: OpenKeys) => openElsewhere(block.block.id, keys),
-    [openElsewhere, block.block.id],
+/** One top row of a sidebar list. */
+function SidebarRow({
+  item,
+  siblings,
+  index,
+  onHoist,
+}: {
+  item: BlockWithPlacement
+  siblings: BlockWithPlacement[]
+  index: number
+  onHoist: (blockId: string) => void
+}) {
+  const ancestorIds = useMemo(() => ancestorIdsOf(item), [item])
+  return (
+    <OutlineItem
+      item={item}
+      parentBlockId={item.placement.parentId ?? ''}
+      grandparentBlockId={null}
+      siblings={siblings}
+      selfIndex={index}
+      ancestorIds={ancestorIds}
+      onHoist={onHoist}
+      collapseKey={collapseKey(item.block.id)}
+    />
   )
+}
 
-  // Every entry opens elsewhere from its menu too. Unpin is only meaningful
-  // at the top level of Pinned: descendant rows are rendered through their
-  // parent's pin and don't have their own placement under Favorites to
-  // remove.
-  const canUnpin = isRoot && via === 'pin'
-  const handleContextMenu = useCallback((e: ReactMouseEvent<HTMLDivElement>) => {
-    e.preventDefault()
-    setMenuPos({ x: e.clientX, y: e.clientY })
-  }, [])
+/** Opens a node from a sidebar list, as that list reached it. */
+function useJump(via: JumpVia): (blockId: string) => void {
+  const { jumpToBlock } = useNavigationContext()
+  return useCallback((blockId: string) => { void jumpToBlock(blockId, via) }, [jumpToBlock, via])
+}
 
-  const closeMenu = useCallback(() => setMenuPos(null), [])
+/** A pin, which drags along Pinned from its own row. */
+function PinnedRow({
+  item,
+  siblings,
+  index,
+  list,
+  onHoist,
+  onDragStart,
+  onDrop,
+}: {
+  item: BlockWithPlacement
+  siblings: BlockWithPlacement[]
+  index: number
+  list: RefObject<HTMLDivElement>
+  onHoist: (blockId: string) => void
+  onDragStart: () => void
+  onDrop: (placementId: string) => void
+}) {
+  const controls = useDragControls()
+  // Set by a drag, read by the click its release sends.
+  const dragged = useRef(false)
+  // Pinned holds a pin only while a press is on it. Held at rest, motion
+  // watched Pinned's size and moved each pin to keep its place within it,
+  // so a pin opening left the ones below it stuck 18 to 37 px short.
+  const [pressed, setPressed] = useState(false)
+  return (
+    <Reorder.Item
+      as="div"
+      value={item.placement.id}
+      layout="position"
+      transition={MOVE}
+      dragListener={false}
+      dragControls={controls}
+      dragConstraints={pressed ? list : false}
+      dragElastic={0}
+      whileDrag={DRAGGING}
+      className="sidebar-pin"
+      onPointerDown={(e) => {
+        dragged.current = false
+        // Its own row drags it; a row under an open pin is that row's.
+        if (e.button !== 0 || (e.target instanceof Element && e.target.closest('.outline-item-children') !== null)) return
+        setPressed(true)
+        window.addEventListener('pointerup', () => setPressed(false), { once: true })
+        window.addEventListener('pointercancel', () => setPressed(false), { once: true })
+        controls.start(e)
+      }}
+      onDragStart={() => {
+        dragged.current = true
+        onDragStart()
+      }}
+      onDragEnd={() => onDrop(item.placement.id)}
+      onClickCapture={(e) => {
+        if (!dragged.current) return
+        dragged.current = false
+        e.preventDefault()
+        e.stopPropagation()
+      }}
+    >
+      <LayoutGroupContext.Provider value={NO_GROUP}>
+        <SidebarRow item={item} siblings={siblings} index={index} onHoist={onHoist} />
+      </LayoutGroupContext.Provider>
+    </Reorder.Item>
+  )
+}
 
-  const handleUnpin = useCallback(async () => {
-    await localDataService.unpinBlock(block.block.id)
-    bump()
-    closeMenu()
-  }, [block.block.id, bump, closeMenu])
+/** Pinned's rows, in the order a drag holds while it lands. */
+function PinnedRows({ items }: { items: BlockWithPlacement[] }) {
+  const onHoist = useJump('pin')
+  const list = useRef<HTMLDivElement>(null)
+  // The pins' order while a drag moves one, by placement, until the read
+  // after its move lands it.
+  const [held, setHeld] = useState<string[] | null>(null)
+  const heldRef = useRef<string[] | null>(null)
+  heldRef.current = held
+  const dragging = useRef(false)
+  useEffect(() => {
+    if (!dragging.current) setHeld(null)
+  }, [items])
+  const byPlacement = useMemo(() => new Map(items.map((i) => [i.placement.id, i])), [items])
+  const shown = useMemo(() => {
+    if (held === null) return items
+    const rows = held.flatMap((id) => {
+      const row = byPlacement.get(id)
+      return row === undefined ? [] : [row]
+    })
+    return rows.length === items.length ? rows : items
+  }, [held, items, byPlacement])
 
+  // Let go: the pin takes a place between its new neighbours, one undo step.
+  const drop = useCallback((placementId: string) => {
+    dragging.current = false
+    const order = heldRef.current
+    const row = byPlacement.get(placementId)
+    if (order === null || row === undefined) return
+    const at = order.indexOf(placementId)
+    const was = items.findIndex((i) => i.placement.id === placementId)
+    const before = order[at - 1]
+    const after = order[at + 1]
+    const stayed = (before === undefined ? was === 0 : items[was - 1]?.placement.id === before) &&
+      (after === undefined ? was === items.length - 1 : items[was + 1]?.placement.id === after)
+    if (at < 0 || stayed) {
+      setHeld(null)
+      return
+    }
+    let position: string
+    try {
+      position = generateKeyBetween(
+        before === undefined ? null : (byPlacement.get(before)?.placement.position ?? null),
+        after === undefined ? null : (byPlacement.get(after)?.placement.position ?? null),
+      )
+    } catch {
+      // Two pins sharing a key leave no place between them: it goes back.
+      setHeld(null)
+      return
+    }
+    void recordMovePlacement(placementId, FAVORITES_BLOCK_ID, row.placement.position, FAVORITES_BLOCK_ID, position).catch(() => setHeld(null))
+  }, [byPlacement, items])
+
+  const keys = useMemo(() => shown.map((i) => i.placement.id), [shown])
   return (
     <>
-      <div
-        className="sidebar-pinned-node"
-        style={{ paddingLeft: `${8 + depth * 14}px` }}
-        onContextMenu={handleContextMenu}
-      >
-        <BlockBullet
-          title={blockTimesTitle(block.block.createdAt, block.block.updatedAt)}
-          hasHiddenContent={hasChildren}
-          collapsed={collapsed}
-          glyph={glyph}
-          onToggleCollapse={() => toggleCollapsed(key)}
-          onHoist={() => { void navigate() }}
-          onOpenElsewhere={openKeyed}
-        />
-        <button
-          className="sidebar-pinned-title"
-          onClick={(e) => {
-            if (openKeyed(e)) return
-            void navigate()
-          }}
-          title={label}
-        >
-          {label || '(untitled)'}
-        </button>
-      </div>
-      {/* Its rows open and close on the disclosure's tween, as a row's
-          children do in the outline (motion rule 2; your Inbox, 2026-11-15). */}
-      <CollapsibleBody open={!collapsed && hasChildren} className="sidebar-pinned-children">
-        {childItems.map((child) => (
-          <PinnedNode
-            key={child.placement.id}
-            block={child}
-            depth={depth + 1}
-            isRoot={false}
-            via={via}
+      <RowList rank={[RANK.children]} keys={keys} />
+      <LayoutGroup id="sidebar-pins" inherit={false}>
+      <Reorder.Group as="div" axis="y" ref={list} values={keys} onReorder={setHeld} className="sidebar-pins">
+        {shown.map((item, index) => (
+          <PinnedRow
+            key={item.placement.id}
+            item={item}
+            siblings={shown}
+            index={index}
+            list={list}
+            onHoist={onHoist}
+            onDragStart={() => { dragging.current = true }}
+            onDrop={drop}
           />
         ))}
-      </CollapsibleBody>
-      {menuPos && (
-        <ContextMenu x={menuPos.x} y={menuPos.y} onClose={closeMenu} className="block-context-menu">
-          <button
-            className="block-context-menu-item"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => {
-              closeMenu()
-              void openInNewTab(block.block.id)
-            }}
-          >
-            <span className="block-context-menu-label">Open in new tab</span>
-          </button>
-          {sidePane.available && (
-            <button
-              className="block-context-menu-item"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => {
-                closeMenu()
-                void sidePane.openToSide(block.block.id)
-              }}
-            >
-              <span className="block-context-menu-label">Open to the side</span>
-            </button>
-          )}
-          {canUnpin && (
-            <button
-              className="block-context-menu-item"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => { void handleUnpin() }}
-            >
-              <span className="block-context-menu-label">Unpin from sidebar</span>
-            </button>
-          )}
-        </ContextMenu>
-      )}
+      </Reorder.Group>
+      </LayoutGroup>
     </>
   )
 }
@@ -220,17 +232,15 @@ export function SidebarPinnedSection() {
   if (loading || items.length === 0) return null
 
   return (
-    <CollapseProvider storageKey={SIDEBAR_COLLAPSE_KEY} defaultCollapsed>
-      <SidebarSection id="pinned" title="Pinned">
-        {items.map((item) => (
-          <PinnedNode key={item.placement.id} block={item} depth={0} isRoot />
-        ))}
-      </SidebarSection>
-    </CollapseProvider>
+    <SidebarSection id="pinned" title="Pinned">
+      <OutlinerShell collapseStorageKey={PINNED_COLLAPSE_KEY} defaultCollapsed sidebar className="outliner sidebar-outline">
+        <ExpansionDepthBoundary>
+          <PinnedRows items={items} />
+        </ExpansionDepthBoundary>
+      </OutlinerShell>
+    </SidebarSection>
   )
 }
-
-const RECENT_COLLAPSE_KEY = 'aleph:sidebar-recent-expanded'
 
 /**
  * The sidebar's Recent (TASKS.md, Sidebar, your answers of 2026-10-18): the
@@ -239,14 +249,19 @@ const RECENT_COLLAPSE_KEY = 'aleph:sidebar-recent-expanded'
  */
 export function SidebarRecentSection({ count }: { count: number }) {
   const items = useRecentNodes(count)
+  const onHoist = useJump('recent')
+  const keys = useMemo(() => items.map((i) => i.placement.id), [items])
   if (items.length === 0) return null
   return (
-    <CollapseProvider storageKey={RECENT_COLLAPSE_KEY} defaultCollapsed>
-      <SidebarSection id="recent" title="Recent">
-        {items.map((item) => (
-          <PinnedNode key={item.block.id} block={item} depth={0} isRoot via="recent" />
-        ))}
-      </SidebarSection>
-    </CollapseProvider>
+    <SidebarSection id="recent" title="Recent">
+      <OutlinerShell collapseStorageKey={RECENT_COLLAPSE_KEY} defaultCollapsed sidebar className="outliner sidebar-outline">
+        <ExpansionDepthBoundary>
+          <RowList rank={[RANK.children]} keys={keys} />
+          {items.map((item, index) => (
+            <SidebarRow key={item.block.id} item={item} siblings={items} index={index} onHoist={onHoist} />
+          ))}
+        </ExpansionDepthBoundary>
+      </OutlinerShell>
+    </SidebarSection>
   )
 }
