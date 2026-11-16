@@ -1067,7 +1067,12 @@ function applyText(
           const tags = id in tints ? tints[id] : op.links?.[id]
           if (tags !== undefined) links[id] = tags
         }
-        return { ...r, block, facts: { ...r.facts, links } }
+        // Your text edit says so where the row came from elsewhere, and takes
+        // an app's mark away (F6, `markTextEdit` in the main process).
+        if (op.content === op.before) return { ...r, block, facts: { ...r.facts, links } }
+        const { changedBy: _app, ...facts } = r.facts
+        const origin = facts.origin !== undefined && !facts.origin.endsWith(', edited') ? `${facts.origin}, edited` : facts.origin
+        return { ...r, block, facts: { ...facts, ...(origin !== undefined ? { origin } : {}), links } }
       }),
     )
   }
