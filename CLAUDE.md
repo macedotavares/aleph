@@ -43,9 +43,10 @@ each part of 🔘 Aleph by its `projecto`; `estado`, its state (`activo`
 open, `em curso` while it's built, `pausado` parked, `terminado` ticked);
 and `criada` and `concluída`, set by Block created and Task done. A new
 item takes Phase 1 and `activo` unless it waits for a later phase. Work
-starting on an item sets `em curso`. Parked is a search node (`#backlog`,
-`estado` `pausado`): parking an item sets `pausado`, gives it Unscheduled
-or its phase, and takes it out of its area; the item lives in the Library.
+starting on an item sets `em curso`. Parked is a row under ✅ Tasks
+holding the parked items (since 2026-11-16; a search node before): parking
+an item sets `pausado`, gives it Unscheduled or its phase, and moves it
+from its area into Parked; unparking moves it back.
 One backlog serves both apps (since 2026-10-22,
 `docs/plans/backlog-in-aleph.md`, The apps): `App` names the apps an
 item's work changes, Desktop, Phone or Server (`packages/api`), one or

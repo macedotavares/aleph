@@ -21,9 +21,10 @@
 // A ref is a block id or a unique start of one (8 characters or more), a
 // list (`tasks`, `inbox`, `next-up`, `open`, `parked`, `done`), an area
 // under Open by its name (`open/Outliner`), or `$name`, a row an earlier
-// `add` in the same batch named. Parked is a search node since 2026-10-19
-// (#backlog, estado pausado): an item is parked by its fields, `estado`
-// `pausado` and its `iniciativa`, and a `remove` from its area.
+// `add` in the same batch named. Parked is a row of its own since
+// 2026-11-16, the parked items under it (it was a search node from
+// 2026-10-19): an item is parked by its fields, `estado` `pausado` and its
+// `iniciativa`, and a `move` from its area to `parked`.
 //
 // The ops, as a JSON array:
 //   { "op": "add", "parent": ref, "text": "…", "note"?: "…", "tags"?: ["bug"],
@@ -90,13 +91,14 @@ import { TRASH_FILE } from '../electron/main/workspace-trash.js'
 import { homeTimeZone } from '../electron/main/workspace-settings.js'
 import { readIndexZone } from '../electron/main/org-file-state.js'
 
-// ✅ Tasks and its lists, as made in the workspace on 2026-10-19.
+// ✅ Tasks and its lists, as made in the workspace on 2026-10-19 (Parked
+// made again on 2026-11-16, a row holding its items).
 const LISTS: Record<string, string> = {
   tasks: '9a99e57e-be58-443d-833d-34a8e7797c65',
   inbox: 'a746a7ed-07b6-4df3-82f1-7330e0503689',
   'next-up': '7383dff7-27b6-416d-b6d2-a0b520145638',
   open: 'ce02497f-6d82-4483-ab15-6e1b57cae8c4',
-  parked: 'f4604e28-39ce-41b2-9426-eb8443443f26',
+  parked: '01a1e5c0-1ea2-70a7-9430-77ae27444af6',
   done: '5ac5c530-957b-4655-b05a-fae7f93f658f',
 }
 

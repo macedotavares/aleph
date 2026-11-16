@@ -298,7 +298,7 @@ the tool's.
 - **The states**: `estado` on every item: `activo` (29 open), `pausado`
   (23 parked), `terminado` (527 ticked); `em curso` while one is built.
   Parked is a search node (`#backlog`, `estado` `pausado`); its link lines
-  went, the parked items live in the Library.
+  went, the parked items live in the Library. Revised 2026-11-16 (below).
 - **Found on the way, fixed**: a search on `#backlog` offered none of the
   fields it has through `#tarefa` (`t7-tag-inheritance.md`, 2026-10-19).
 - **Checked**: on a copy, then the file: 579 items, each with its phase and
@@ -360,3 +360,17 @@ dragging, Settings, History and the Graph are Desktop; "phone", "iPhone",
 "mobile", or a screenshot with iOS's status bar is Phone; a change to what
 a row or a page shows is both. When your words fit both apps and nothing
 picks one, Claude asks, in one question, before filing or coding.
+
+## Revised 2026-11-16: Parked holds its items
+
+Your word of 2026-11-16, on two Trash entries whose path began at a parked
+item: "in this particular case, i'd rather have the parked items under a
+Parked section of the backlog, not loose in the Library." Parked is a row
+under ✅ Tasks again, between Open and Done, its 24 items under it in the
+order they were made; the search node went to the Trash. Each item keeps
+its heading in the Library's file for the month it was made, and Parked
+holds a link line for each, as an area does for its open items. Parking an
+item sets `estado` `pausado` and its `iniciativa`, and moves it from its
+area to Parked (`move … to parked`); unparking moves it back to its area.
+`estado` still says which items are parked, so a search for `pausado` and
+Parked's rows list the same items.
