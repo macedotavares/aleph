@@ -3,7 +3,7 @@ import { RANK } from "../lib/visible-rows.js";
 import { useCallback, useMemo, useState } from "react";
 import { DAY_NAMES, MONTH_NAMES, type TrashEntry } from "@aleph/shared";
 import { localDataService } from "../services/local-data-service.js";
-import { useDataVersion, useShowBlocks } from "../contexts/DataVersion.js";
+import { linkTargetsOf, useDataVersion, useShowBlocks } from "../contexts/DataVersion.js";
 import { TRASH_TOPIC } from "../services/data-version-bridge.js";
 import { useListWindow } from "../hooks/useListWindow.js";
 import { READ_PAST_VIEW } from "../lib/row-window.js";
@@ -64,11 +64,12 @@ export function TrashView() {
   );
   const { bump } = useDataVersion();
   // What goes in or out of the trash lands its list, and an entry's block
-  // changed or moved its row (EA6).
+  // changed or moved its row (EA6), or a node its text links to changed
+  // the tags its row draws (its facts' links).
   const held = useListWindow<TrashEntry>("trash", readTrash, TRASH_TOPICS, null, "the trash");
   const entries = useMemo(() => held.held.map(([, t]) => t), [held.held]);
   const { navigateToBlock } = useNavigationContext();
-  useShowBlocks(TRASH_TOPIC, entries.map((e) => e.entry.block.id));
+  useShowBlocks(TRASH_TOPIC, entries.map((e) => e.entry.block.id), [], linkTargetsOf(entries.map((e) => e.entry)));
 
   const restore = useCallback(
     async (id: string) => {

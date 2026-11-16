@@ -662,7 +662,13 @@ sizes, the calls:
   plan, As built §8). A row past its list's first 500 reads its own (✅
   2026-10-27, EA10: a window's rows bring theirs). The Trash's entries read
   for themselves, eight calls each (EA10's probe: 108 calls for showoff's
-  13 entries).
+  13 entries). ✅ 2026-11-16: the Trash's read brings its rows whole
+  (`completeRows`); opening it on a copy of showoff, 66 entries drawn 21 at
+  a time, makes 22 calls where it made 359. The 18 left are the links in
+  its rows, each reading its node's name and whether it is trashed
+  (`useAutoRenamePills`), as in every list. The late reads also made the
+  rows grow as they mounted, which stuck scrolling up (your recording of
+  2026-11-16).
 
 ### E10 — One row's change renders the whole page *(medium)*
 

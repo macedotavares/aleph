@@ -3,8 +3,8 @@
 // every row each live parent lists carries the places `getPlaceCount` counts
 // and the fields its bullet reads from `getBlockProperties`. And every entry
 // a list of entries brings (References, inverse relations, unlinked
-// mentions, a tag's page, the pinned rows) carries what its row would read for itself: its
-// block, its counts, its clone mark and its facts.
+// mentions, a tag's page, the pinned rows, the Trash) carries what its row would read for
+// itself: its block, its counts, its clone mark and its facts.
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -22,6 +22,7 @@ import { getBlockReferences, getChildren, getChildrenOf, getInverseRelations, ge
 import { ROW_FACTS_CAP } from './row-facts.js'
 import { repeatTask } from './task-repeat.js'
 import { setBlockView } from './views.js'
+import { readTrashWindows } from './trash-view.js'
 import { countTasks } from '../../../src/lib/task.js'
 
 let dir: string
@@ -123,6 +124,8 @@ function wrongEntries(ctx: Ctx): string[] {
   }
   // The sidebar's rows (R4); Recent's read the activity log, which a test has none of.
   lists.push(['the pinned rows', getPinnedBlocks(ctx)])
+  // The Trash's entries, each the row of a trashed block (TV1).
+  lists.push(['the Trash', readTrashWindows(ctx, [[0, 1000]])[0]!.rows.map(t => t.entry)])
   const out: string[] = []
   for (const [label, entries] of lists) {
     for (const e of entries) {

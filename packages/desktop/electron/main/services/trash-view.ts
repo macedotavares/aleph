@@ -17,7 +17,7 @@ import { trashEntries, trashShown } from '../org-sync/trash-render.js'
 import { BLOCK_COLUMNS, PLACEMENT_COLUMNS, toBlock, toPlacement, type BlockRow, type Ctx, type PlacementRow } from './context.js'
 import { statement } from '../db/statements.js'
 import { liveAmong } from './library-filing.js'
-import { buildAncestorPaths } from './placements.js'
+import { buildAncestorPaths, completeRows } from './placements.js'
 import { settleTrashHeld } from './trash-held.js'
 
 /**
@@ -46,7 +46,11 @@ function subtree(db: Database, rootId: string): string[] {
  * The Trash's windows, each its entries from its start, newest first, with
  * how many it lists (EA10, docs/plans/ea10-long-lists-by-window.md, §2).
  * Which trashed blocks are entries, and which go together, is read once of
- * every one, lightly; the windows' entries alone are built with their paths.
+ * every one, lightly; the windows' entries alone are built with their paths,
+ * and come whole (`completeRows`), so a row reads nothing as it mounts. A row
+ * that read its own drew its note and its task box a moment late, grew,
+ * and the scroll's correction carried it out of the window before it was
+ * measured: scrolling up stuck at it (your recording of 2026-11-16).
  */
 export function readTrashWindows(ctx: Ctx, windows: ReadonlyArray<readonly [start: number, count: number]>): Array<ListWindow<TrashEntry>> {
   const { db } = ctx
@@ -69,6 +73,7 @@ export function readTrashWindows(ctx: Ctx, windows: ReadonlyArray<readonly [star
       }
       return { ids: g.ids, trashedAt: g.at, entry }
     })
+    completeRows(ctx, rows.map(t => t.entry))
     return { length: groups.length, start: from, rows }
   })
 }
