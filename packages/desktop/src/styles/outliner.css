@@ -1849,10 +1849,12 @@ code.inline-code {
 
 /* Restore and Delete for good, icon only, at the line's height: a step
    under `.btn--icon`'s 28px, its outer size trimmed to the path's so the
-   line stays as tall as a path alone. They show, instantly as a row's
-   hover does (motion rule 2), while the entry is under the pointer or
-   holds focus, where a key would act; at rest they keep their place, so
-   the time never shifts. */
+   line stays as tall as a path alone. They show while the entry is under
+   the pointer or holds focus, where a key would act; at rest they keep
+   their place, so the time never shifts. Under the pointer they wait for
+   it to settle, then fade in over `quick`, and leave over `quick` (D123,
+   your word of 2026-11-16: a scroll under a still pointer flickered them
+   beside each entry it passed). Focus shows them at once. */
 .trash-entry-line .trash-entry-action {
   flex: none;
   width: 22px;
@@ -1860,11 +1862,17 @@ code.inline-code {
   margin-block: -1px;
   font-size: var(--icon-sm);
   opacity: 0;
+  transition: opacity var(--motion-quick) var(--ease-out);
 }
 
-.trash-entry:hover .trash-entry-action,
+.trash-entry:hover .trash-entry-action {
+  opacity: 1;
+  transition-delay: var(--motion-settle);
+}
+
 .trash-entry:focus-within .trash-entry-action {
   opacity: 1;
+  transition-delay: 0ms;
 }
 
 /* The answer to "connect X to Y" (TQ1, docs/plans/trail-queries.md), in

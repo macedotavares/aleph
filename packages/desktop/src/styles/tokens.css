@@ -502,6 +502,12 @@
      at `quick` it would be gone before the eye found it. */
   --motion-mark: 600ms;
 
+  /* How long the pointer rests on an entry before what its hover reveals
+     fades in (D123): a scroll carries entries under a still pointer, and
+     each one's buttons flickered on and off as it passed. A wait, so
+     reduced motion keeps it. */
+  --motion-settle: 200ms;
+
   /* ── Caret ─────────────────────────────────────────────────────────────
      Drawn, fully rounded and as tall as its line, in the accent (D47): 3px
      wide at the base text size, 2.5px on a 2× display (below), each a

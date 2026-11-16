@@ -6,8 +6,12 @@
 // carried the row out of the window before it was measured, and it mounted
 // small again at the next step up. The Trash's read brings its rows whole
 // now (`completeRows`, services/trash-view.ts), held by row-facts.test.ts.
+//
+// An entry's Restore and Delete for good wait for the pointer to settle on
+// it, then fade in, so a scroll under a still pointer shows none of them as
+// it passes (D123, your word of 2026-11-16); focus shows them at once.
 
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith } from './workspace.js'
 
 const STAMP = '[2026-11-16 Mon 09:00]'
@@ -32,19 +36,38 @@ ${Array.from({ length: ROWS }, (_, i) => `*** TODO Task ${i + 1}, a row long eno
 Filed with a note under it, which the row draws beneath its text, small, and which wraps onto a second line too.
 `).join('')}`
 
+/** The workspace's rows trashed, and the Trash open. */
+async function openFullTrash(page: Page): Promise<void> {
+  await gotoSection(page, 'Home')
+  for (let i = 1; i <= ROWS; i++) {
+    await page.evaluate(
+      (blockId) => (window as unknown as { aleph: { invoke: (c: string, a: unknown) => Promise<void> } }).aleph.invoke('trash_block', { blockId }),
+      id(i),
+    )
+  }
+  await gotoSection(page, 'Trash')
+  await expect(page.locator('.trash-entry').first()).toBeVisible()
+}
+
+/** Runs in the page: on every frame for `ms`, the most opaque of the entries' buttons. */
+const recordButtons = (page: Page, ms: number) => page.evaluate((ms) => new Promise<Array<{ t: number; opacity: number }>>((resolve) => {
+  const frames: Array<{ t: number; opacity: number }> = []
+  const begun = performance.now()
+  const tick = () => {
+    let opacity = 0
+    for (const b of document.querySelectorAll('.trash-entry-action')) opacity = Math.max(opacity, Number(getComputedStyle(b).opacity))
+    frames.push({ t: Math.round(performance.now() - begun), opacity: Math.round(opacity * 100) / 100 })
+    if (performance.now() - begun < ms) requestAnimationFrame(tick)
+    else resolve(frames)
+  }
+  requestAnimationFrame(tick)
+}), ms)
+
 test('scrolling up the Trash moves only up, and reaches its top', async () => {
   const ws = await launchWith(SOURCE)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
-    for (let i = 1; i <= ROWS; i++) {
-      await page.evaluate(
-        (blockId) => (window as unknown as { aleph: { invoke: (c: string, a: unknown) => Promise<void> } }).aleph.invoke('trash_block', { blockId }),
-        id(i),
-      )
-    }
-    await gotoSection(page, 'Trash')
-    await expect(page.locator('.trash-entry').first()).toBeVisible()
+    await openFullTrash(page)
 
     // To the end, and settled there.
     const scroller = () => page.evaluate(() => {
@@ -89,6 +112,57 @@ test('scrolling up the Trash moves only up, and reaches its top', async () => {
     const back = offsets.flatMap((at, i) => (i > 0 && at > offsets[i - 1]! + 1 ? [`${offsets[i - 1]} → ${at}`] : []))
     expect(back, JSON.stringify(offsets)).toEqual([])
     expect(offsets[offsets.length - 1], JSON.stringify(offsets)).toBe(0)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('an entry’s buttons wait for the pointer to settle, a scroll under it shows none, and focus shows them at once', async () => {
+  const ws = await launchWith(SOURCE)
+  const { page } = ws
+  try {
+    await openFullTrash(page)
+    const cdp = await page.context().newCDPSession(page)
+    const entry = page.locator('.trash-entry').nth(2)
+    const box = (await entry.boundingBox())!
+    const x = box.x + box.width / 2
+    const y = box.y + box.height - 10
+    await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: x, y: 20 })
+    await page.waitForTimeout(400)
+
+    // Settled on an entry: nothing for the wait, then a fade over `quick`.
+    let recording = recordButtons(page, 700)
+    await page.waitForTimeout(30)
+    await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y })
+    let frames = await recording
+    const first = frames.find((f) => f.opacity > 0.02)
+    expect(first, JSON.stringify(frames)).toBeDefined()
+    expect(first!.t, JSON.stringify(frames)).toBeGreaterThan(200)
+    expect(frames.some((f) => f.opacity > 0.1 && f.opacity < 0.9), JSON.stringify(frames)).toBe(true)
+    expect(frames[frames.length - 1]!.opacity).toBe(1)
+
+    // A scroll under the still pointer, a wheel's notches: once the
+    // settled entry's buttons have gone, none shows.
+    recording = recordButtons(page, 2200)
+    const begun = Date.now()
+    while (Date.now() - begun < 2000) {
+      await cdp.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x, y, deltaX: 0, deltaY: 100 })
+      await page.waitForTimeout(110)
+    }
+    frames = await recording
+    const scrolling = frames.filter((f) => f.t > 250 && f.t < 2000)
+    expect(scrolling.length).toBeGreaterThan(60)
+    expect(scrolling.filter((f) => f.opacity > 0.05), JSON.stringify(frames)).toEqual([])
+
+    // Focus, where a key acts: at once.
+    await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 5, y: 5 })
+    await page.waitForTimeout(400)
+    recording = recordButtons(page, 300)
+    await page.locator('.trash-entry').nth(1).locator('.trash-entry-action').first().focus()
+    frames = await recording
+    const shown = frames.find((f) => f.opacity > 0.5)
+    expect(shown, JSON.stringify(frames)).toBeDefined()
+    expect(shown!.t, JSON.stringify(frames)).toBeLessThan(150)
   } finally {
     await ws.close()
   }
