@@ -684,3 +684,40 @@ test('a row made where a done task hides takes a position of its own', async () 
     await ws.close()
   }
 })
+
+// A Tab into a closed row whose view hides its done tasks keeps clear of a
+// hidden task's position (2026-11-16): the row counts no rows, its done task
+// hidden, so the window took its list as empty and gave the row the first
+// key, the very one the done task holds.
+const TAB_TIE = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Errands
+${drawer(id(40), ':FILTER: hide-done\n')}**** DONE Stamps
+${drawer(id(41))}*** Buy bread
+${drawer(id(42))}`
+
+test('a row tabbed into a closed row whose view hides its done tasks takes a position of its own', async () => {
+  const ws = await launchWith(TAB_TIE)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Home')
+    await text(page, 'Buy bread').click()
+    await page.keyboard.press('End')
+    // The read ahead of the row above, which the caret's arrival starts.
+    await page.waitForTimeout(400)
+    await page.keyboard.press('Tab')
+    await expect.poll(() => org(ws)).toMatch(/\*\*\* Errands\n[^*]*:END:\n\*\*\*\* (DONE Stamps\n[^*]*:END:\n\*\*\*\* Buy bread|Buy bread\n[^*]*:END:\n\*\*\*\* DONE Stamps)\n/)
+    const read = await page.evaluate(async (parentId) => {
+      const [w] = await (window as unknown as { aleph: { invoke: <T>(c: string, a: unknown) => Promise<T> } }).aleph.invoke<Array<{ rows: Array<{ block: { content: string }; placement: { position: string } }>; hidden?: string[] }>>(
+        'read_children_windows',
+        { reads: [{ parentId, at: { index: 0 }, count: 50 }] },
+      )
+      return { rows: w!.rows.map((r) => [r.block.content, r.placement.position]), hidden: w!.hidden ?? [] }
+    }, id(40))
+    expect(read.rows.map(([content]) => content)).toEqual(['Buy bread'])
+    expect(read.hidden).toHaveLength(1)
+    expect(read.hidden).not.toContain(read.rows[0]![1])
+  } finally {
+    await ws.close()
+  }
+})

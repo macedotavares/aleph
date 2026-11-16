@@ -20,6 +20,7 @@ import {
   applyOutlineOps,
   generateKeyBetween,
   indentEdit,
+  indentOp,
   LIBRARY_BLOCK_ID,
   listKey,
   outdentEdit,
@@ -433,13 +434,9 @@ function copied(row: BlockWithPlacement, lists: Map<string, BlockWithPlacement[]
   return { content: b.content, note: b.note ?? '', task: b.task ?? null, closedAt: b.closedAt ?? null, links: row.facts!.links, children }
 }
 
-/** A position after `last`, or null where none follows it (a walk's key no key follows). */
-function keyAfterOrNull(last: string | null): string | null {
-  try {
-    return generateKeyBetween(last, null)
-  } catch {
-    return null
-  }
+/** A list's rows in the order of their positions, as the window reads ahead a list a view orders. */
+function byPosition(rows: readonly BlockWithPlacement[]): BlockWithPlacement[] {
+  return [...rows].sort((a, b) => (a.placement.position < b.placement.position ? -1 : 1))
 }
 
 /** Whether offset `i` of `text` falls inside a link's markup, where no caret stands. */
@@ -771,13 +768,9 @@ describe('a gesture made at the key', () => {
           made_ = indentEdit(row, target, targetRows, target.isClone === true ? wrapperFor(target) : undefined, hiddenOf)
           // Into a list a view orders, last in your order, as read ahead.
           if (made_ === null && !isNoView(target.block.view) && (target.block.kind ?? null) === null && target.isClone !== true) {
+            // Clear of the done tasks its view hides (`readViewAhead`).
             const own = before.get(listKey(target.block.id)) ?? []
-            const last = own.reduce<string | null>((max, r) => (max === null || r.placement.position > max ? r.placement.position : max), null)
-            const position = keyAfterOrNull(last)
-            const to = { parentId: target.block.id, position: position ?? '' }
-            if (position !== null && !own.some((r) => r.block.id === row.block.id)) {
-              made_ = viewMove({ kind: 'move', placementId: row.placement.id, blockId: row.block.id, from: { parentId: row.placement.parentId, position: row.placement.position }, to })
-            }
+            if (!own.some((r) => r.block.id === row.block.id)) made_ = viewMove(indentOp(row, target, byPosition(own), hiddenOf))
           }
         } else {
           const parentId = row.placement.parentId!
@@ -803,7 +796,7 @@ describe('a gesture made at the key', () => {
           made_ = outdentEdit(row, parentRow, grandparentRows, emptiesWrapper, unwrap, hiddenOf)
           // Out into a list a view orders, as read ahead.
           if (made_ === null && parentRow.view !== undefined && !emptiesWrapper && !grandparentRows.some((r) => r.block.id === row.block.id)) {
-            made_ = viewMove(outdentOp(row, parentRow, grandparentRows))
+            made_ = viewMove(outdentOp(row, parentRow, byPosition(grandparentRows), hiddenOf))
           }
         }
         // The window's own checks, on every list it holds (`landEdit`).

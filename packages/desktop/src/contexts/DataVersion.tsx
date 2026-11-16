@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useSyncExternalStore } from 'react'
-import { applyOutlineOps, generateKeyBetween, isNoView, LIBRARY_BLOCK_ID, LIST_FIRST_WINDOW, listKey, movesDoneOutOfSight, movesInsideItself, rowsMovedBy, type BlockWithPlacement, type ChangeSet, type ChildrenWindowRead, type ListWindow, type MoveOp, type OutlineOp, type UnwrapAhead, type UnwrapOp } from '@aleph/shared'
+import { applyOutlineOps, indentOp, isNoView, LIBRARY_BLOCK_ID, LIST_FIRST_WINDOW, listKey, movesDoneOutOfSight, movesInsideItself, outdentOp, rowsMovedBy, type BlockWithPlacement, type ChangeSet, type ChildrenWindowRead, type ListWindow, type MoveOp, type OutlineOp, type UnwrapAhead, type UnwrapOp } from '@aleph/shared'
 import { flushSync } from 'react-dom'
 import { heardSeq, setBumpBridge, whenHeard } from '../services/data-version-bridge.js'
 import { localDataService } from '../services/local-data-service.js'
@@ -426,19 +426,14 @@ export const DataVersionContext = createContext<DataVersionContextValue>({
   rowWhere: () => undefined,
 })
 
-/** A position after `last`, or none where no key follows it. */
-function keyAfter(last: string | null): string {
-  return keyBetweenOrNull(last, null) ?? 'zzzzzz'
+/** A list's rows in the order of their positions, whatever a view shows. */
+function byPosition(rows: readonly BlockWithPlacement[]): BlockWithPlacement[] {
+  return [...rows].sort((a, b) => (a.placement.position < b.placement.position ? -1 : 1))
 }
 
-/** A position between two, or null where none falls between them. */
-function keyBetweenOrNull(a: string | null, b: string | null): string | null {
-  if (a !== null && b !== null && b <= a) return null
-  try {
-    return generateKeyBetween(a, b)
-  } catch {
-    return null
-  }
+/** Whether a row's view hides its done tasks, which its count of rows leaves out. */
+function hidesDone(row: BlockWithPlacement): boolean {
+  return row.block.view?.hideDone === true
 }
 
 /**
@@ -1238,7 +1233,9 @@ export function DataVersionProvider({
     const keys = [list[at - 1], list[at]]
       .filter((row): row is BlockWithPlacement => {
         const n = row?.facts?.children ?? 0
-        return row !== undefined && n > 0 && n <= READ_AHEAD_CAP && heldList(row.block.id) === undefined
+        // A count leaves out the done tasks a view hides: such a row may
+        // hold rows at keys a Tab into it must keep clear of.
+        return row !== undefined && (n > 0 || hidesDone(row)) && n <= READ_AHEAD_CAP && heldList(row.block.id) === undefined
       })
       .map((row) => row.block.id)
     readUnwrapAhead(parentKey, list)
@@ -1315,11 +1312,14 @@ export function DataVersionProvider({
     // Tab: under the row shown above, in the list's view when it has one.
     const entry = viewEntries(list).find((e) => e.kind === 'row' && e.item.placement.id === row.placement.id)
     const above = entry?.kind === 'row' && entry.prev !== undefined ? (entry.prev ?? undefined) : list[at - 1]
-    const aboveRows = above === undefined ? undefined : heldList(above.block.id) ?? (above.facts?.children === 0 ? [] : undefined)
+    // None read, and none counted where a view hides done tasks, which the
+    // count leaves out: it holds none.
+    const aboveRows = above === undefined ? undefined : heldList(above.block.id) ?? (above.facts?.children === 0 && !hidesDone(above) ? [] : undefined)
     if (above !== undefined && aboveRows !== undefined && !isNoView(above.block.view) && (above.block.kind ?? null) === null && above.isClone !== true) {
-      // Last in your order: the list keeps it under its view.
-      const last = aboveRows.reduce<string | null>((max, r) => (max === null || r.placement.position > max ? r.placement.position : max), null)
-      moves.push({ op: { kind: 'move', placementId: row.placement.id, blockId: row.block.id, from: { parentId: row.placement.parentId, position: row.placement.position }, to: { parentId: above.block.id, position: keyAfter(last) } }, into: above.block.id })
+      // Last in your order: the list keeps it under its view. Its key keeps
+      // clear of the done tasks the view hides, as Tab's rule does.
+      const op = indentOp(row, above, byPosition(aboveRows), hiddenIn)
+      if (op !== null) moves.push({ op, into: above.block.id })
     }
     // Shift+Tab: the parent's row is in a list a view orders when it shows
     // with a place in that view, a list held whole (EA10).
@@ -1328,12 +1328,9 @@ export function DataVersionProvider({
       const rows = held.rows
       const parent = rows.find((r) => r.block.id === parentKey && r.view !== undefined)
       if (parent === undefined) continue
-      const by = [...rows].sort((a, b) => (a.placement.position < b.placement.position ? -1 : 1))
-      const next = by[by.findIndex((r) => r.placement.id === parent.placement.id) + 1]
-      const position = keyBetweenOrNull(parent.placement.position, next?.placement.position ?? null)
-      if (position !== null) {
-        moves.push({ op: { kind: 'move', placementId: row.placement.id, blockId: row.block.id, from: { parentId: row.placement.parentId, position: row.placement.position }, to: { parentId: parent.placement.parentId, position } }, into: parent.placement.parentId })
-      }
+      // Right after its parent, clear of the done tasks the view hides.
+      const op = outdentOp(row, parent, byPosition(rows), hiddenIn)
+      if (op !== null) moves.push({ op, into: parent.placement.parentId })
       break
     }
     const known = viewMoves.current.get(row.placement.id) ?? []
@@ -1348,7 +1345,7 @@ export function DataVersionProvider({
         () => {},
       )
     }
-  }, [heldList])
+  }, [heldList, hiddenIn])
 
   const viewAhead = useCallback(
     (placementId: string, toParentId: string | null) => viewMoves.current.get(placementId)?.find((m) => m.op.to.parentId === toParentId),
