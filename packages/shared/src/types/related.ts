@@ -19,8 +19,13 @@ export const RELATED_CONFIG = {
   subtreeDecay: 0.5,
   /** A block with less text of its own than this is no suggestion. */
   minCandidateChars: 12,
-  /** The lowest score listed; 0 lists the nearest whatever they score. */
-  minScore: 0,
+  /**
+   * The lowest score listed. On showoff the best unrelated block reaches
+   * 0.85 to 0.88 by chance, so at 0.88 about 3 pages in 10 list nothing,
+   * and a few true lists go with the junk: Miguel's choice of 2026-11-16
+   * (docs/plans/related-blocks.md, RB1b).
+   */
+  minScore: 0.88,
   /**
    * A page whose own text and rows hold fewer characters asks for nothing:
    * a few words' vector sits near anything holding them, so a short page's

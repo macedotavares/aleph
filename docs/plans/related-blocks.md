@@ -616,7 +616,39 @@ meaningful."
   RB2's lexical signal (`docs/roadmap.md`, RB2).
 - **The floor stays off** (`minScore` 0): the measurement below found no
   fixed value that keeps true matches and drops the junk. It waits for
-  your choice, under the item.
+  your choice, under the item. *Since set at 0.88, below.*
+
+### Your answers, later on 2026-11-16
+
+- **The floor at 0.88**, of three ways: 0.88, quieter and losing some true
+  lists (the D&D world ideas at 0.861, a 1:1's earlier 1:1s at 0.878);
+  0.88 with shared rare words as a second way in (RB2 now); or no floor.
+  About 3 pages in 10 now show no Related. RB2 stays the way to bring the
+  quieter true lists back if you miss them: on four pages, word overlap
+  confirmed the sidebar's true match (tf-idf 0.59) and not the D&D list's
+  (0.22, as low as the junk pages' best, 0.19 to 0.25).
+- **What Unlinked mentions lists stays out**, from your Inbox: "matches
+  that are only exact matches of the page's title make no sense, since
+  that is already covered by 'Unlinked mentions'". A block holding the
+  page's name scores near it for the name alone, and the page shows it.
+  The test is the list's own rule, asked of the rows Related would list
+  (`unlinkedAmong`, `services/placements.ts`, which `mentionsUnlinked`
+  asks too).
+- **An item whose row the page lists stays out**: a tagged item one of
+  whose own rows (no tagged block between) is under Mentioned in, Appears
+  as or Unlinked mentions. Related would list the item for its row, and
+  the page shows it through that row's path. What links to the page was
+  left out since RB1; the item around it now goes too.
+
+The check reads down from each item Related would list, its own rows,
+never the page's mentions (`listedThrough`, `services/related.ts`), so it
+costs what those items hold however often the page is named: on a
+made-up workspace whose page is named 10,000 and 40,000 times, a Related
+read takes 2 and 5 ms with the check, 2 and 4 ms without. Reading up
+from every mention instead cost 22 and 95 ms. The e2e's fixture changed
+with the floor: its page lists the fish dishes at 0.919, and leaves out
+the row naming it (0.928, the nearest of all) and the far three (0.69 to
+0.73).
 
 ### The measurement (showoff, 5,914 blocks with vectors)
 

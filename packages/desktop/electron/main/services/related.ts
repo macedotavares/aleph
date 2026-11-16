@@ -19,14 +19,20 @@
 // matched, so an item tied to the page stays out; and a page whose own
 // text and rows hold under `minQueryChars` characters asks for nothing,
 // since a few words' vector sits near everything. Nothing below `minScore`
-// is listed.
+// is listed (0.88, his answer of 2026-11-16). And what Unlinked mentions
+// lists stays out (his Inbox, 2026-11-16): a block that holds the page's
+// name scores near it for that name alone, and the page shows it already.
+// So does a tagged item whose row the page lists, under Mentioned in,
+// Appears as or Unlinked mentions (his answer of the same day): Related
+// would list that item for its row, and the page shows it through the row.
 
 import { ANCHOR_BLOCK_IDS, RELATED_CONFIG, plainInline, type ReferenceEntry, type RelatedBlocks, type RelatedTunables } from '@aleph/shared'
 import type { Ctx } from './context.js'
 import { getBlockRows } from './blocks.js'
 import { isCalendarBlock } from './calendar-blocks.js'
 import { extractInlineLinkTargets, renderInlineLinks } from './graph.js'
-import { buildAncestorPaths, completeRows, pathParentId } from './placements.js'
+import { buildAncestorPaths, completeRows, pathParentId, unlinkedAmong } from './placements.js'
+import { statement } from '../db/statements.js'
 
 const live = 'NOT IN (SELECT block_id FROM trash)'
 
@@ -133,6 +139,43 @@ export function tiedTo(ctx: Ctx, blockId: string): Set<string> {
 }
 
 /**
+ * Whether the page lists `target` already, so Related would list it twice:
+ * the block itself, or for a tagged item any row under it with no tagged
+ * block between (a row Related would list as the item), under Mentioned
+ * in, Appears as or Unlinked mentions. Read down from the item, so it
+ * costs the item's own rows, however often the page is named.
+ */
+function listedThrough(
+  ctx: Ctx,
+  blockId: string,
+  target: string,
+  unlinked: ((ids: readonly string[]) => Set<string>) | null,
+): boolean {
+  const tagged = statement(ctx.db, 'SELECT 1 FROM block_tags WHERE block_id = ? LIMIT 1', { pluck: true }).get(target) !== undefined
+  const rows = tagged
+    ? (statement(
+        ctx.db,
+        `WITH RECURSIVE down(id) AS (
+           SELECT ?
+           UNION
+           SELECT p.block_id FROM down JOIN placements p ON p.parent_id = down.id
+            WHERE p.block_id ${live} AND NOT EXISTS (SELECT 1 FROM block_tags t WHERE t.block_id = p.block_id)
+         ) SELECT id FROM down`,
+        { pluck: true },
+      ).all(target) as string[])
+    : [target]
+  const pointing = statement(
+    ctx.db,
+    `SELECT EXISTS (SELECT 1 FROM block_links WHERE source_id IN (SELECT value FROM json_each(@rows)) AND target = @page
+                      AND kind = 'id' AND source_kind = 'block')
+         OR EXISTS (SELECT 1 FROM block_property_values bpv JOIN block_properties bp ON bp.id = bpv.property_id
+                      WHERE bp.block_id IN (SELECT value FROM json_each(@rows)) AND bpv.ref_block_id = @page)`,
+    { pluck: true },
+  ).get({ rows: JSON.stringify(rows), page: blockId }) as number
+  return pointing === 1 || (unlinked !== null && unlinked(rows).size > 0)
+}
+
+/**
  * Whether the page's own text and its rows', the levels its vector takes,
  * reach `min` characters. Read in order and cut short at the first row that
  * takes the sum past it, so a page with substance reads a row or two.
@@ -156,8 +199,8 @@ export function enoughQueryText(ctx: Ctx, blockId: string, levels: string[][], m
  * listed as the item it belongs to.
  */
 export function nearestTagged(ctx: Ctx, blockId: string): string | null {
-  const tagged = ctx.db.prepare('SELECT 1 FROM block_tags WHERE block_id = ? LIMIT 1').pluck()
-  const parents = ctx.db.prepare('SELECT parent_id FROM placements WHERE block_id = ? AND parent_id IS NOT NULL').pluck()
+  const tagged = statement(ctx.db, 'SELECT 1 FROM block_tags WHERE block_id = ? LIMIT 1', { pluck: true })
+  const parents = statement(ctx.db, 'SELECT parent_id FROM placements WHERE block_id = ? AND parent_id IS NOT NULL', { pluck: true })
   const seen = new Set<string>([blockId])
   let frontier = [blockId]
   while (frontier.length > 0) {
@@ -196,6 +239,8 @@ export async function getRelated(ctx: Ctx, blockId: string, config: RelatedTunab
   if (!enoughQueryText(ctx, blockId, levels, config.minQueryChars)) return { entries: [], indexing }
 
   const tied = tiedTo(ctx, blockId)
+  const unlinked = unlinkedAmong(ctx, blockId)
+  const through = new Map<string, boolean>()
   // The nearest are often the page's own rows, so the read reaches past
   // them: the candidates are the nearest that aren't tied, up to candidateK.
   const reach = Math.min(config.candidateK + tied.size, 5000)
@@ -214,6 +259,12 @@ export async function getRelated(ctx: Ctx, blockId: string, config: RelatedTunab
       climbed.set(hit.blockId, target)
     }
     if (listed.has(target) || tied.has(target) || tied.has(hit.blockId)) continue
+    let shown = through.get(target)
+    if (shown === undefined) {
+      shown = listedThrough(ctx, blockId, target, unlinked)
+      through.set(target, shown)
+    }
+    if (shown) continue
     const content = contentOf.get(target) as string | undefined
     if (content === undefined || !suggestible(ctx, target, content, config)) continue
     listed.add(target)

@@ -7,7 +7,9 @@
 // With Miguel's answers of 2026-11-13 and 2026-11-15: a row inside a tagged
 // item is listed as the item, once; nothing below the floor is listed; and a
 // page of a few words asks for nothing. The cases above are held apart from
-// those three by `LOOSE`, which takes the floor and the gate off.
+// those three by `LOOSE`, which takes the floor and the gate off. His answer
+// of 2026-11-16 set the floor at 0.88, and his Inbox of the same day leaves
+// out what Unlinked mentions lists, a rule every case runs with.
 
 import { afterEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -18,6 +20,7 @@ import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { updateBlock } from './blocks.js'
 import type { Ctx } from './context.js'
+import { getUnlinkedMentions } from './placements.js'
 import { getRelated, nearestTagged, subtreeLevels } from './related.js'
 import type { SemanticIndex } from './semantic-search.js'
 import { trashBlock } from './trash.js'
@@ -46,12 +49,14 @@ const ITEM = id(17)
 const ITEM_STATUS = id(18)
 const ITEM_ANSWER = id(19)
 const TOPIC = id(20)
+const NAMING = id(21)
 
 // The page about tomato sauce holds a row and a grandchild, and an embed of
 // a block that lives elsewhere; beside it, a sibling, a far block, a block
 // linking to the page, one whose field names it, a row too short, Kitchen
-// notes with a tart under it, and a tagged item whose own rows (a Status
-// line, an answer) mean something only under it.
+// notes with a tart under it, a tagged item whose own rows (a Status
+// line, an answer) mean something only under it, and a jar that names the
+// page with no link to it.
 const ORG = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** Tomato sauce, slow and sweet
@@ -70,7 +75,8 @@ ${drawer(HOLDER, `:topic: [[id:${PAGE}][Tomato sauce]]\n`)}*** tomato
 ${drawer(SHORT)}*** Kitchen notes for the autumn
 ${drawer(KITCHEN)}**** a tomato tart with a thin crust
 ${drawer(TART)}*** gazpacho for the heatwave
-${drawer(SOUP)}*** Reduce the sauce by half before the basil  :tarefa:
+${drawer(SOUP)}*** a jar of tomato sauce, slow and sweet, for the freezer
+${drawer(NAMING)}*** Reduce the sauce by half before the basil  :tarefa:
 ${drawer(ITEM)}**** Status: done 2026-10-01: an hour on a low flame, lid off.
 ${drawer(ITEM_STATUS)}**** Your answer, 2026-10-02: the basil goes in whole at the end.
 ${drawer(ITEM_ANSWER)}*** [[file:assets/a-long-photo-name.jpeg][a-long-photo-name.jpeg]]
@@ -172,12 +178,35 @@ describe('related blocks, fewer and stronger', () => {
 
   it('lists nothing below the floor, so a page with nothing close shows nothing', () =>
     withCtx(ALL.map((blockId, i) => ({ blockId, score: 0.87 - i * 0.01 })), async (ctx) => {
-      expect(ids(await getRelated(ctx, PAGE, { ...LOOSE, minScore: 0.88 }))).toEqual([])
+      // His answer of 2026-11-16.
+      expect(RELATED_CONFIG.minScore).toBe(0.88)
+      const floored = { ...LOOSE, minScore: RELATED_CONFIG.minScore }
+      expect(ids(await getRelated(ctx, PAGE, floored))).toEqual([])
       // Above it, the same list as ever.
       const near = ALL.map((blockId, i) => ({ blockId, score: 0.95 - i * 0.001 }))
       await withCtx(near, async (c) => {
-        expect(ids(await getRelated(c, PAGE, { ...LOOSE, minScore: 0.88 }))).toEqual([TART, FAR, SOUP])
+        expect(ids(await getRelated(c, PAGE, floored))).toEqual([TART, FAR, SOUP])
       })
+    }))
+
+  it('leaves out what Unlinked mentions lists, and an item whose row the page lists', () =>
+    withCtx([NAMING, ITEM_STATUS, FAR].map((blockId, i) => ({ blockId, score: 0.95 - i * 0.01 })), async (ctx) => {
+      // The jar names the page, so the page lists it under Unlinked mentions.
+      expect(ids(getUnlinkedMentions(ctx, PAGE, 50, 0))).toEqual([NAMING])
+      expect(ids(await getRelated(ctx, PAGE, LOOSE))).toEqual([ITEM, FAR])
+      // The item's answer names the page: the page lists the answer, with
+      // the item in its path, so the item stays out, though the row that
+      // came near was its Status line.
+      updateBlock(ctx, ITEM_ANSWER, 'Your answer, 2026-10-02: as the tomato sauce, slow and sweet asks.', null)
+      expect(new Set(ids(getUnlinkedMentions(ctx, PAGE, 50, 0)))).toEqual(new Set([NAMING, ITEM_ANSWER]))
+      expect(ids(await getRelated(ctx, PAGE, LOOSE))).toEqual([FAR])
+      // The same with a link, under Mentioned in.
+      updateBlock(ctx, ITEM_ANSWER, `Your answer, 2026-10-02: as [[id:${PAGE}][the sauce]] asks.`, null)
+      expect(ids(await getRelated(ctx, PAGE, LOOSE))).toEqual([FAR])
+      // Neither: the item comes back, and the jar with its name gone.
+      updateBlock(ctx, ITEM_ANSWER, 'Your answer, 2026-10-02: the basil goes in whole at the end.', null)
+      updateBlock(ctx, NAMING, 'a jar of passata for the freezer', null)
+      expect(ids(await getRelated(ctx, PAGE, LOOSE))).toEqual([NAMING, ITEM, FAR])
     }))
 
   it('asks nothing for a page of a few words', () =>

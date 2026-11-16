@@ -2482,21 +2482,40 @@ export function getBlockReferences(
 export function mentionsUnlinked(ctx: Ctx, blockId: string, ids: readonly string[]): boolean {
   if (ids.length === 0) return false
   if (ids.includes(blockId)) return true
-  if (isTagBlock(ctx, blockId) || isPropertyDefinition(ctx.db, blockId)) return false
+  return (unlinkedAmong(ctx, blockId)?.(ids).size ?? 0) > 0
+}
+
+/**
+ * Unlinked mentions' rule for `blockId`'s page, to ask of rows: of `ids`,
+ * the ones the list holds, their text naming the page as the list's query
+ * asks of the index, with no link to it. Rows in the Trash are the
+ * caller's to leave out. Null when the page lists none: a tag's, a
+ * field's, or one with no name of 4 bytes. Related asks it of the rows it
+ * would list, since the page shows those already
+ * (`docs/plans/related-blocks.md`, RB1b).
+ */
+export function unlinkedAmong(ctx: Ctx, blockId: string): ((ids: readonly string[]) => Set<string>) | null {
+  if (isTagBlock(ctx, blockId) || isPropertyDefinition(ctx.db, blockId)) return null
   const match = mentionMatch(ctx, blockId)
-  if (match === null) return false
+  if (match === null) return null
   const linkedMarker = `[[id:${blockId}]`
-  const rows = statement(
-    ctx.db,
-    `SELECT b.content FROM blocks b WHERE b.id IN (SELECT value FROM json_each(?)) AND ${notCode('b')}`,
-    { pluck: true },
-  ).all(JSON.stringify(ids)) as string[]
-  // The rule the list's query asks of the index, asked of each row's text.
-  return rows.some((content) => {
-    if (content.includes(linkedMarker)) return false
-    const words = searchText(content, null).split(' ')
-    return match.names.some((name) => holdsInOrder(words, name))
-  })
+  return (ids) => {
+    const found = new Set<string>()
+    if (ids.length === 0) return found
+    const rows = statement(
+      ctx.db,
+      `SELECT b.id, b.content FROM blocks b WHERE b.id IN (SELECT value FROM json_each(?)) AND b.id != ? AND ${notCode('b')}
+         AND b.id NOT IN (SELECT id FROM property_definitions)`,
+      { raw: true },
+    ).all(JSON.stringify(ids), blockId) as Array<[string, string]>
+    // The rule the list's query asks of the index, asked of each row's text.
+    for (const [id, content] of rows) {
+      if (content.includes(linkedMarker)) continue
+      const words = searchText(content, null).split(' ')
+      if (match.names.some((name) => holdsInOrder(words, name))) found.add(id)
+    }
+    return found
+  }
 }
 
 export function getUnlinkedMentions(

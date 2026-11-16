@@ -3549,11 +3549,15 @@ the page, its ancestors and descendants, every sibling (so the Library's
 nodes don't suggest each other, nor a day's rows), what it or a row under
 it links to, what links to it, a field's value either way, the Trash, the
 anchors and the calendar's headings, a row that is only a file, and a row
-of fewer than 12 characters; an item is left out when it is tied to the
-page, whichever of its rows matched. A result inside another gives way to
-the nearer one. A day's heading shows none; its rows do. A page whose own
-text and rows hold fewer than 48 characters shows none: a few words sit
-near anything holding them.
+of fewer than 12 characters, and what Unlinked mentions lists; an item is
+left out when it is tied to the page, whichever of its rows matched, and
+when the page lists one of its rows already, under Mentioned in, Appears
+as or Unlinked mentions. A result inside another gives way to the nearer
+one. A day's heading shows none; its rows do. A page whose own text and
+rows hold fewer than 48 characters shows none: a few words sit near
+anything holding them. Nothing scoring under 0.88 is listed, so a page
+with nothing close shows no Related (2026-11-16): chance alone reaches
+0.85 to 0.88 in a workspace of a few thousand blocks.
 
 Each entry is a References entry: its path above, its row through the
 outline's row, and **Copy Link** after it, which copies the block's link
