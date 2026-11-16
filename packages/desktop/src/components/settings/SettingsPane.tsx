@@ -1,3 +1,4 @@
+import { ConnectionsSection } from './ConnectionsSection.js'
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react'
 import type { SettingsSectionId } from '../../lib/settings-catalog.js'
 import { createPortal } from 'react-dom'
@@ -52,6 +53,7 @@ const SECTIONS: ReadonlyArray<{ id: SectionId; label: string; icon: (active: boo
   { id: 'pdfs', label: 'PDFs', icon: (on) => <Icon name="document_pdf" size={16} filled={on} /> },
   { id: 'shortcuts', label: 'Shortcuts', icon: (on) => <Icon name="keyboard" size={16} filled={on} /> },
   { id: 'previews', label: 'Previews', icon: (on) => <Icon name="globe" size={16} filled={on} /> },
+  { id: 'connections', label: 'Connections', icon: (on) => <Icon name="link" size={16} filled={on} /> },
   { id: 'about', label: 'About', icon: (on) => <Icon name="info" size={16} filled={on} /> },
 ]
 
@@ -205,6 +207,8 @@ export function SettingsPane({ onClose, at = null }: { onClose: () => void; at?:
             <PdfsSection />
           ) : section === 'shortcuts' ? (
             <ShortcutsSection />
+          ) : section === 'connections' ? (
+            <ConnectionsSection />
           ) : section === 'about' ? (
             <AboutSection />
           ) : (

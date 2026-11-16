@@ -1,4 +1,4 @@
-import type { ChildrenWindowRead, ClearedTemplateMark, EntriesWindowRead, Clipping, KeepTrailRequest, MoveFill, OutlineEdit, RemovedRow, ReplaceTrailPathRequest, WorkspaceReload } from '@aleph/shared'
+import type { ChildrenWindowRead, ClearedTemplateMark, EntriesWindowRead, Clipping, KeepTrailRequest, MoveFill, OutlineEdit, RemovedRow, ReplaceTrailPathRequest, WorkspaceReload, WorkspaceOp } from '@aleph/shared'
 import type {
   HiddenBlockField,
   RestoreReceipt,
@@ -102,6 +102,7 @@ export class RecordedLocalDataService implements LocalDataService {
   readChildrenWindows(reads: ChildrenWindowRead[]) { return this.raw.readChildrenWindows(reads) }
   getListCounts(ids: string[]) { return this.raw.getListCounts(ids) }
   holdFilterRow(list: string, row: string | null) { return this.raw.holdFilterRow(list, row) }
+  applyConnectionOps(ops: WorkspaceOp[], app: string | null) { return this.raw.applyConnectionOps(ops, app) }
   getListFilterCounts(list: string) { return this.raw.getListFilterCounts(list) }
   placementsUnder(rootId: string, placementIds: string[]) { return this.raw.placementsUnder(rootId, placementIds) }
   countRowsUnder(blockIds: string[]) { return this.raw.countRowsUnder(blockIds) }

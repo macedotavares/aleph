@@ -1261,7 +1261,6 @@ body.outliner-dnd-active * {
   padding: calc(var(--row-first-line-center) - var(--icon-xs) / 2) 0 0 var(--space-2);
   color: var(--ink-ghost);
   font-size: var(--icon-xs);
-  line-height: 0;
 }
 
 .block-tags {
@@ -7116,6 +7115,33 @@ button.day-heading-label:hover {
   right: var(--space-2);
 }
 
+/* Settings › Connections (docs/plans/mcp-and-api.md): the lines an MCP
+   app takes, as code, its Copy under them. */
+.settings-connection-config {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  width: 100%;
+}
+
+.settings-code {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunken);
+  color: var(--ink);
+  font-family: var(--font-code);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-code-leading);
+  white-space: pre-wrap;
+  word-break: break-all;
+  user-select: text;
+}
+
 /* The workspace's emoji panel (design-system D124, docs/plans/emoji-panel.md):
    the floor's glass, its pop held at its first frame until Frimousse has
    drawn the grid, so the panel's first visible frame holds its emoji. */
@@ -7199,8 +7225,8 @@ button.day-heading-label:hover {
   background: transparent;
   /* The centred picture moves down by half its padding. */
   padding-top: calc(2 * var(--emoji-drop));
-  font-size: 22px;
-  line-height: 1;
+  font-size: var(--icon-xl);
+  line-height: var(--leading-none);
   cursor: default;
 }
 
@@ -7226,9 +7252,9 @@ button.day-heading-label:hover {
 }
 
 .emoji-panel-active {
-  font-family: var(--frimousse-emoji-font);
-  font-size: 20px;
-  line-height: 1;
+  font-family: var(--font-emoji);
+  font-size: var(--icon-lg);
+  line-height: var(--leading-none);
   translate: 0 var(--emoji-drop);
 }
 
@@ -7252,6 +7278,6 @@ button.day-heading-label:hover {
 
 .emoji-panel-tone {
   margin-left: auto;
-  font-size: 16px;
-  line-height: 1;
+  font-size: var(--icon-sm);
+  line-height: var(--leading-none);
 }

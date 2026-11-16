@@ -8,6 +8,7 @@
 // so the `NotFound:` / `Database error:` prefixes the Rust produced are
 // unchanged.
 
+import type { Connections } from '../connections.js'
 import { HAS_WINDOW_MATERIAL, IS_MAC, liveSystemScheme, revealFiles } from '../platform.js'
 import { overCapture, refreshCaptureKey } from '../capture-window.js'
 import { BrowserWindow, dialog, ipcMain, nativeTheme, shell, systemPreferences } from 'electron'
@@ -66,6 +67,8 @@ export interface IpcDeps {
   newWindow?: () => void
   /** What a window's check found it showed wrongly (EA6, ALEPH_VERIFY_CHANGES). */
   reportWindowMiss?: (text: string) => void
+  /** The connections you turn on: the MCP and the local API (docs/plans/mcp-and-api.md). */
+  connections?: Connections | null
 }
 
 /** The absolute file a renderer-supplied relPath may touch: inside the
@@ -424,6 +427,10 @@ export function registerIpc(deps: IpcDeps): void {
   // actions' keys, this Mac's, in app data; the rest of the keymap is the
   // workspace's, in its settings (V2).
   ipcMain.handle('aleph:get_keymap', () => deps.preferences?.get().keymap ?? {})
+  // Settings › Connections (docs/plans/mcp-and-api.md).
+  ipcMain.handle('aleph:get_connections', () => deps.connections?.state() ?? null)
+  ipcMain.handle('aleph:set_connections', (_e, patch: { mcp?: boolean; api?: boolean }) => deps.connections?.set(patch) ?? null)
+  ipcMain.handle('aleph:new_connection_token', () => deps.connections?.newToken() ?? null)
   ipcMain.handle('aleph:set_keymap', (event, keymap: unknown) => {
     const clean = splitKeymap(readKeymap(keymap)).global
     deps.preferences?.set({ keymap: clean })

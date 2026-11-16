@@ -10,7 +10,7 @@
 // `$name`, a row an earlier `add` in the same batch named.
 
 import { flattenOrgLabel } from '@aleph/org'
-import { generateKeyBetween, LIBRARY_BLOCK_ID, NO_VIEW, type BlockView, type SearchQuery } from '@aleph/shared'
+import { generateKeyBetween, LIBRARY_BLOCK_ID, NO_VIEW, type At, type FieldValue, type WorkspaceOp } from '@aleph/shared'
 import type { Ctx } from './context.js'
 import {
   addPropertyValue,
@@ -35,26 +35,9 @@ import { trashBlock } from './trash.js'
 import { refileByCreation } from './library-filing.js'
 import { positionAfterLast, positionBeforeFirst } from './positions.js'
 import { fieldRowId } from './tag-fields.js'
+import { bringBack, takeAwayMade } from './take-away.js'
 
 type Db = Ctx['db']
-/** A field's value: text (an option by its name), or a node by its ref. */
-export type FieldValue = string | { ref: string }
-export type At = 'first' | 'last' | { after: string }
-export type WorkspaceOp =
-  | { op: 'add'; parent: string; text: string; note?: string; tags?: string[]; fields?: Record<string, FieldValue | FieldValue[]>; at?: At; as?: string; created?: string; query?: SearchQuery; view?: Partial<BlockView> }
-  | { op: 'move'; id: string; from?: string; to: string; at?: At }
-  | { op: 'text'; id: string; text: string }
-  | { op: 'note'; id: string; note: string }
-  | { op: 'query'; id: string; query: SearchQuery }
-  | { op: 'tag' | 'untag'; id: string; tag: string }
-  | { op: 'field'; id: string; field: string; value?: string; ref?: string }
-  | { op: 'unfield'; id: string; field: string }
-  | { op: 'tick'; id: string; on?: string }
-  | { op: 'untick'; id: string }
-  | { op: 'remove'; id: string; from?: string }
-  | { op: 'trash'; id: string }
-  | { op: 'define'; tag: string; field: string; type?: string; multi?: boolean; options?: string[] }
-  | { op: 'definition'; field: string; multi?: boolean }
 
 export function resolveRef(db: Db, ref: string, named: Map<string, string>, aliases: Readonly<Record<string, string>> = {}): string {
   if (ref.startsWith('$')) {
@@ -171,7 +154,7 @@ export function applyOp(ctx: Ctx, op: WorkspaceOp, named: Map<string, string>, a
   switch (op.op) {
     case 'add': {
       const parent = ref(op.parent)
-      const id = createBlock(ctx, op.text, null, parent, at(parent, op.at)).block.id
+      const id = createBlock(ctx, op.text, null, parent, at(parent, op.at), op.id === undefined ? {} : { id: op.id }).block.id
       for (const tag of op.tags ?? []) addTag(ctx, id, tag)
       if (op.note !== undefined) setBlockNote(ctx, id, op.note)
       for (const [field, values] of Object.entries(op.fields ?? {})) {
@@ -242,6 +225,22 @@ export function applyOp(ctx: Ctx, op: WorkspaceOp, named: Map<string, string>, a
         db.prepare(`UPDATE blocks SET closed_at = ?, updated_at = ? WHERE id = ? AND task_state = 'done'`).run(t, t, id)
       }
       return `${op.op === 'tick' ? 'ticked' : 'unticked'} ${id}`
+    }
+    case 'task': {
+      const id = ref(op.id)
+      setTaskState(ctx, id, op.state)
+      return `task of ${id}: ${op.state ?? 'none'}`
+    }
+    case 'take-away': {
+      // What an undo of a row it made does: gone for good, held for a redo.
+      const id = ref(op.id)
+      return `${takeAwayMade(ctx, id)} ${id}`
+    }
+    case 'bring-back': {
+      // A row taken away for good is no row until it's back: its id as given.
+      const id = op.id
+      bringBack(ctx, id)
+      return `brought back ${id}`
     }
     case 'remove': {
       const id = ref(op.id)

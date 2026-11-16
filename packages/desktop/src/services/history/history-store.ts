@@ -798,6 +798,8 @@ function primaryBlockIdForCommand(cmd: Command): string | null {
       return null
     case 'clearTemplateMarks':
       return cmd.marks[0]?.blockId ?? null
+    case 'connectionStep':
+      return null
     case 'dissolveLibraryNode':
       return cmd.receipt.blockId
     case 'restoreVersion':
@@ -1119,6 +1121,11 @@ async function applyCommand(
       const target = dir === 'undo' ? cmd.before : cmd.after
       await svc.setBlockNote(cmd.blockId, target)
       setNoteDomContent(cmd.blockId, target)
+      return
+    }
+    case 'connectionStep': {
+      // An undo as you; a redo as the app that made it (docs/plans/mcp-and-api.md).
+      await svc.applyConnectionOps(dir === 'undo' ? cmd.step.undo : cmd.step.redo, dir === 'undo' ? null : cmd.step.app)
       return
     }
     case 'setTaskState': {

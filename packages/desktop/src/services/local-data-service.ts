@@ -1,4 +1,4 @@
-import type { ChildPlace, ChildrenWindowRead, ClearedTemplateMark, ConvertedToClone, EntriesWindowRead, RemovedEmptyRow, RemovedValue, RemovedRow, ListWindow, Clipping, MoveFill, OutlineEdit, OutlineEditAnswer, InverseRelation, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, RestoredBlock, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload, DayRows } from '@aleph/shared'
+import type { ChildPlace, ChildrenWindowRead, ClearedTemplateMark, ConvertedToClone, EntriesWindowRead, RemovedEmptyRow, RemovedValue, RemovedRow, ListWindow, Clipping, MoveFill, OutlineEdit, OutlineEditAnswer, InverseRelation, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, RestoredBlock, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload, DayRows, WorkspaceOp } from '@aleph/shared'
 import type {
   CaptureDraft,
   HiddenBlockField,
@@ -142,6 +142,8 @@ export interface LocalDataService {
   getListCounts(ids: string[]): Promise<Record<string, { children: number; tasks: { done: number; total: number } }>>
   /** Hold the row you're typing in shown under its filtered list, or let it go. */
   holdFilterRow(list: string, row: string | null): Promise<void>
+  /** A connection's step undone (as you, `app` null) or redone (as its app). */
+  applyConnectionOps(ops: WorkspaceOp[], app: string | null): Promise<string[]>
   /** A filtered list's count of the rows its filter matches, of all its rows. */
   getListFilterCounts(list: string): Promise<{ matched: number; total: number } | null>
   /** Which of `placementIds` sit in the page of `rootId`, rows on screen or not. */
@@ -497,6 +499,7 @@ class ElectronLocalDataService implements LocalDataService {
   readChildrenWindows(reads: ChildrenWindowRead[]) { return ipc.readChildrenWindows(reads) }
   getListCounts(ids: string[]) { return ipc.getListCounts(ids) }
   holdFilterRow(list: string, row: string | null) { return ipc.holdFilterRow(list, row) }
+  applyConnectionOps(ops: WorkspaceOp[], app: string | null) { return ipc.applyConnectionOps(ops, app) }
   getListFilterCounts(list: string) { return ipc.getListFilterCounts(list) }
   placementsUnder(rootId: string, placementIds: string[]) { return ipc.placementsUnder(rootId, placementIds) }
   countRowsUnder(blockIds: string[]) { return ipc.countRowsUnder(blockIds) }

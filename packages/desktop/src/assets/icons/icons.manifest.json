@@ -266,7 +266,8 @@
     },
     "link": {
       "16": [
-        "regular"
+        "regular",
+        "filled"
       ]
     },
     "molecule": {

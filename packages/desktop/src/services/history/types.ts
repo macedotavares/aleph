@@ -1,3 +1,4 @@
+import type { ConnectionStep } from '@aleph/shared'
 import type { BlockWithPlacement, PasteReceipt, RelabelReceipt, AddedTag, ClearedTemplateMark, FieldAddress, SetTagTaskResult, TaskBoxChange, TaskFieldSnapshot, RepeatReceipt, BlockKind, BoundFieldRow, DissolvedLibraryNode, TaskState, PromotedAdhocKey, NodeNames, PropertyDefinitionPatch, TagFieldSettingPatch, SearchQuery, BlockView, RestoreReceipt, HiddenBlockField, DateRepeatChange, RemovedRow } from '@aleph/shared'
 
 // One user-facing mutation, with enough state to forward-apply and inverse-apply
@@ -196,6 +197,11 @@ export type Command =
   | { kind: 'setCodeHeader'; blockId: string; before: string | null; after: string | null }
   // A block's note (O6), one step per editing run.
   | { kind: 'setBlockNote'; blockId: string; before: string; after: string }
+  /**
+   * A connection's write (docs/plans/mcp-and-api.md): the ops that undo it,
+   * run as you, and the ops that make it again, run as its app.
+   */
+  | { kind: 'connectionStep'; step: ConnectionStep }
   // A node's other names (docs/plans/other-names.md). `renamed` pairs a name
   // with what it became; undo pairs them the other way.
   | {

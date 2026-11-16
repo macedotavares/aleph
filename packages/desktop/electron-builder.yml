@@ -31,6 +31,10 @@ files:
 extraResources:
   - from: build/models
     to: models
+  # The command an MCP app runs to reach Aleph (docs/plans/mcp-and-api.md),
+  # by the app's own binary as Node.
+  - from: resources/aleph-mcp.cjs
+    to: aleph-mcp.cjs
   # The git each workspace's history runs on (docs/plans/history.md, "The
   # git"): the one executable from dugite's download, a dev dependency. The
   # rest of the download (Git LFS, the credential manager) Aleph never runs.

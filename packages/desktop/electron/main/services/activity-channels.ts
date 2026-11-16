@@ -256,6 +256,8 @@ export const CHANNELS: Record<string, ChannelUse> = {
   // A row held shown while typed in, and a filtered list's counts: no write.
   hold_filter_row: READ,
   get_list_filter_counts: READ,
+  // A connection's write, and its step undone or redone: what it did, and the app.
+  apply_connection_ops: { target: (x) => ({ block: str(x['id']), detail: { app: x['app'] ?? null, tool: x['tool'] ?? (x['app'] === null ? 'undo' : 'redo') } }) },
   get_list_counts: READ,
   placements_under: READ,
   count_rows_under: READ,

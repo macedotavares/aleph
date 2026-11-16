@@ -25,9 +25,14 @@ export interface Preferences {
   recordActivity: boolean
   /** Settings › Shortcuts: the keys the user gave the global actions, by action. */
   keymap: Keymap
+  /**
+   * Settings › Connections (docs/plans/mcp-and-api.md): the MCP and the local
+   * API, each off until turned on, and the token every caller shows.
+   */
+  connections: { mcp: boolean; api: boolean; token: string | null }
 }
 
-const DEFAULTS: Preferences = { recordActivity: true, keymap: {} }
+const DEFAULTS: Preferences = { recordActivity: true, keymap: {}, connections: { mcp: false, api: false, token: null } }
 
 function read(appDataDir: string): Preferences {
   const path = join(appDataDir, FILE_NAME)
@@ -37,11 +42,17 @@ function read(appDataDir: string): Preferences {
     return {
       recordActivity: typeof raw['recordActivity'] === 'boolean' ? raw['recordActivity'] : DEFAULTS.recordActivity,
       keymap: splitKeymap(readKeymap(raw['keymap'])).global,
+      connections: readConnections(raw['connections']),
     }
   } catch {
     // A corrupt file falls back to the defaults; the next change rewrites it.
     return { ...DEFAULTS }
   }
+}
+
+function readConnections(raw: unknown): Preferences['connections'] {
+  const c = raw !== null && typeof raw === 'object' ? (raw as Record<string, unknown>) : {}
+  return { mcp: c['mcp'] === true, api: c['api'] === true, token: typeof c['token'] === 'string' && c['token'] !== '' ? c['token'] : null }
 }
 
 /** The preferences, read once and kept; a change writes them through. */

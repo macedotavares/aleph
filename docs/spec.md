@@ -4253,7 +4253,15 @@ Since 2026-11-14 (your answers, `docs/plans/mcp-and-api.md`): AI stays out
 of Aleph itself, and an AI app you turn on reaches the workspace through
 the Aleph MCP alone, reading and writing directly, each write an undo step
 named for the app and kept by History, each block it writes carrying its
-origin (`:ORIGIN:`). Planned in phase 1, not built.
+origin (`:ORIGIN:`). Built 2026-11-16: Settings › Connections turns on the
+MCP (an app runs the bundled `aleph-mcp` command, which passes its calls to
+the running Aleph over a socket in app data, with a token) and the local
+API (the same tools over HTTP on localhost, the token as a bearer), each
+off until then. The tools read (search by words and by meaning, a node's
+page, its references, today, a field's values, a tag's nodes) and write
+(rows made, edited, moved, trashed; fields set and cleared; tags; ticks),
+each write a step of the window's undo named for the app ("Claude: 2 rows
+under Home"), recorded in the activity log.
 
 AI is parked, undecided, since 2026-09-29, and no phase plans a generative
 feature. Draft 18 planned four tiers over a provider-agnostic layer with

@@ -4,6 +4,7 @@
 // open its index caught up with its org file, with the debounced writer
 // behind it (./workspace-session.ts), register IPC, and open the window.
 
+import { Connections } from './connections.js'
 import { IS_MAC, QUITS_WITH_LAST_WINDOW, WINDOW_MATERIAL } from './platform.js'
 import { app, BrowserWindow, ipcMain, net, protocol, screen, session as electronSession, shell } from 'electron'
 import { WORKSPACE_LEFT_OUT_CHANNEL, WORKSPACE_RELOADED_CHANNEL } from './ipc/graph-changed.js'
@@ -79,6 +80,8 @@ protocol.registerSchemesAsPrivileged([
 let session: WorkspaceSession | null = null
 /** The app's preferences, read once at bootstrap. */
 let appPreferences: PreferenceStore | null = null
+/** The connections you turn on (docs/plans/mcp-and-api.md). */
+let connections: Connections | null = null
 /** The workspace's large jobs' host (EA15b, part 8), stopped at quit. */
 let workspaceJobs: WorkspaceJobs | null = null
 
@@ -320,6 +323,16 @@ function bootstrap(): void {
   // One store for the app's preferences, shared by the session and the IPC.
   const preferences = preferenceStore(appDataDir)
   appPreferences = preferences
+  // The connections you turn on: the MCP and the local API (docs/plans/mcp-and-api.md).
+  connections = new Connections({
+    appDataDir,
+    preferences,
+    getCtx: () => session?.getCtx() ?? null,
+    windows: () => BrowserWindow.getAllWindows(),
+    exePath: app.getPath('exe'),
+    scriptPath: app.isPackaged ? path.join(process.resourcesPath, 'aleph-mcp.cjs') : path.join(app.getAppPath(), 'resources', 'aleph-mcp.cjs'),
+  })
+  connections.apply()
   // The search thread's code sits beside the main process's (EA8).
   const startSearch: StartSearchRuns = (indexPath) =>
     startSearchRuns({ workerPath: path.join(__dirname, 'search-worker.js'), indexPath })
@@ -365,6 +378,7 @@ function bootstrap(): void {
     switchWorkspace: (dir: string) => reopenWorkspace(s => s.open(statusForDir(dir))),
     newWindow: () => { createWindow({ primary: false }) },
     reportWindowMiss: (text: string) => current.reportWindowMiss(text),
+    connections,
   })
 }
 
@@ -518,6 +532,7 @@ let quitHeld = false
 let quitReady = false
 app.on('before-quit', event => {
   if (quitReady) {
+    connections?.stop()
     session?.close()
     workspaceJobs?.stop()
     return

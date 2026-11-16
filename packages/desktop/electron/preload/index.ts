@@ -256,6 +256,17 @@ const api = {
     return () => ipcRenderer.removeListener('aleph:keymap-changed', listener)
   },
 
+  /** Settings › Connections (docs/plans/mcp-and-api.md): the MCP and the local API, this Mac's. */
+  getConnections: (): Promise<unknown> => ipcRenderer.invoke('aleph:get_connections'),
+  setConnections: (patch: { mcp?: boolean; api?: boolean }): Promise<unknown> => ipcRenderer.invoke('aleph:set_connections', patch),
+  newConnectionToken: (): Promise<unknown> => ipcRenderer.invoke('aleph:new_connection_token'),
+  /** A connection's write, as a step for the window's undo. */
+  onConnectionStep(callback: (step: unknown) => void): () => void {
+    const listener = (_e: unknown, step: unknown) => callback(step)
+    ipcRenderer.on('aleph:connection-step', listener)
+    return () => ipcRenderer.removeListener('aleph:connection-step', listener)
+  },
+
   /**
    * Web embeds (MD3): a site's answer and whether to ask about a link, kept
    * in the workspace's settings, each answering with them; a link's preview.

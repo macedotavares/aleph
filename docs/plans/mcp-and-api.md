@@ -108,3 +108,37 @@ rest on it.
   file says), and the phone drawing the mark (its rows are its own).
 - Checks: `origin.test.ts`, `row-facts.test.ts`, `load-version.test.ts`,
   `e2e/origin-mark.spec.ts`.
+
+## As built: the MCP and the API (2026-11-16, autopilot)
+
+- **Settings › Connections** (`ConnectionsSection.tsx`, this Mac's, in its
+  preferences): "Let AI apps connect" and "Let scripts connect", each off
+  until turned on; the lines to paste into an MCP app's settings, with Copy;
+  the API's address; one token for both, with Copy and New token.
+- **The MCP**: `resources/aleph-mcp.cjs`, bundled (extraResources) and run
+  by Aleph's own binary as Node, so nothing needs installing. It speaks MCP
+  on stdio (initialize, tools/list, tools/call, ping) and passes each call
+  to the running Aleph over `connections.sock` in app data, with the token;
+  with Aleph closed it lists the tools Aleph left beside the socket and
+  answers a call that Aleph must be open. The app's name comes from its
+  `clientInfo` ("claude-ai" is Claude). Taken as: no MCP library, since the
+  protocol's part used here is a few JSON-RPC methods.
+- **The API**: HTTP on 127.0.0.1:7316, `GET /tools`, `POST /tools/<name>`
+  with the token as a bearer, `X-Aleph-App` naming the caller. Taken as: the
+  `aleph://` URL scheme's actions stay out, since any web page could call
+  them and a link can't carry the token safely.
+- **The tools** (`services/connection-tools.ts`): search, search_by_meaning,
+  read_node, references, today, field_values, tagged; add_rows, edit_row,
+  move_row, trash_row, set_field, clear_field, tag, untag, tick, untick. A
+  write runs through the workspace's ops with the app as `ctx.actor`, so a
+  row it makes carries `:ORIGIN: mcp <app>` and its edit of yours
+  `:CHANGED_BY:`. Each answers with its step: the ops that undo it (a row
+  made is taken away for good, `take-away`; a trashed one brought back,
+  `bring-back`) and the ops that make it again.
+- **Undo**: the step reaches every window (`aleph:connection-step`), which
+  records it in its history (`connectionStep`); Cmd+Z runs its undo ops as
+  you, Cmd+Shift+Z its redo as the app (`apply_connection_ops`). The activity
+  log records each write and each undo or redo under that channel.
+- Checks: `connection-tools.test.ts`, `workspace-ops` through the backlog
+  script, `e2e/connections.spec.ts` (the real command against the app: a row
+  added, its mark, Cmd+Z; the API with and without the token).

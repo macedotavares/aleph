@@ -124,6 +124,10 @@ export function touchedBy(commands: readonly Command[]): Touched {
       case 'setDateValue':
       case 'restoreTaskBoxes':
         break
+      // A connection's step names its rows by its ops, which the main process
+      // runs; a change set lands what they changed.
+      case 'connectionStep':
+        break
       default: {
         // A new command kind says what it touches here.
         const unhandled: never = c

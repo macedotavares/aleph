@@ -1,3 +1,4 @@
+import { useConnectionSteps } from './hooks/useConnectionSteps.js'
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { Outliner } from './components/Outliner.js'
 import { CollapsibleBody } from './components/CollapsibleBody.js'
@@ -947,6 +948,8 @@ export default function App() {
   // A row's "Show in graph" for the palette, shortcuts and the toolbar.
   useGraphMembershipUpkeep()
   useReadAhead()
+  // A connection's writes, as steps of the undo (docs/plans/mcp-and-api.md).
+  useConnectionSteps()
 
   useEffect(() => {
     // The push first: a workspace opening in the jobs process flips to ready

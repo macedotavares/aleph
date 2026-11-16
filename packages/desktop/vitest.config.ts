@@ -1,5 +1,6 @@
 import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
+import { emojiDataPlugin } from './scripts/emoji-data.js'
 
 // Two environments live in this package: the React renderer (jsdom) and the
 // Electron main process (node). They need different globals and different
@@ -8,7 +9,8 @@ export default defineConfig({
   test: {
     projects: [
       {
-        plugins: [react()],
+        // `virtual:aleph-emoji`, as the build serves it (docs/plans/emoji-panel.md).
+        plugins: [react(), emojiDataPlugin()],
         test: {
           name: 'renderer',
           environment: 'jsdom',

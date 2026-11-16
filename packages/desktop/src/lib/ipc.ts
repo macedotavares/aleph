@@ -1,5 +1,6 @@
 import { historyScope } from './history-scope.js'
 import { DEFAULT_WORKSPACE_SETTINGS, type WorkspaceSettings } from '@aleph/shared'
+import type { ConnectionStep, ConnectionsState, WorkspaceOp } from '@aleph/shared'
 import type { ChangeSet, ChildPlace, ChildrenWindowRead, ConvertedToClone, EntriesWindowRead, ListWindow, ClearedTemplateMark, RemovedEmptyRow, RemovedValue, RemovedRow, MoveFill, OutlineEdit, OutlineEditAnswer, Clipping, InverseRelation, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, RestoredBlock, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload, DayRows } from '@aleph/shared'
 import type {
   BlockView,
@@ -156,6 +157,10 @@ declare global {
       getKeymap(): Promise<Keymap>
       setKeymap(keymap: Keymap): Promise<void>
       onKeymapChanged(callback: (keymap: Keymap) => void): () => void
+      getConnections(): Promise<ConnectionsState | null>
+      setConnections(patch: { mcp?: boolean; api?: boolean }): Promise<ConnectionsState | null>
+      newConnectionToken(): Promise<ConnectionsState | null>
+      onConnectionStep(callback: (step: ConnectionStep) => void): () => void
       setPreviewSite(site: string, answer: boolean | null): Promise<WorkspaceSettings | null>
       linkPreview(url: string): Promise<LinkPreview | null>
       linkOffer(url: string): Promise<boolean>
@@ -596,6 +601,29 @@ export async function linkPreview(url: string): Promise<LinkPreview | null> {
 
 /** The keys the person changed (K2); none under test, with no bridge. */
 /** The keys, after a change made in another window (K2). Returns the unsubscribe; a no-op with no bridge. */
+/** Settings › Connections, this Mac's (docs/plans/mcp-and-api.md); null outside the app. */
+export async function getConnections(): Promise<ConnectionsState | null> {
+  return typeof window.aleph?.getConnections === 'function' ? window.aleph.getConnections() : null
+}
+
+export async function setConnections(patch: { mcp?: boolean; api?: boolean }): Promise<ConnectionsState | null> {
+  return typeof window.aleph?.setConnections === 'function' ? window.aleph.setConnections(patch) : null
+}
+
+export async function newConnectionToken(): Promise<ConnectionsState | null> {
+  return typeof window.aleph?.newConnectionToken === 'function' ? window.aleph.newConnectionToken() : null
+}
+
+/** A connection's write, for the window's undo. */
+export function onConnectionStep(callback: (step: ConnectionStep) => void): () => void {
+  return typeof window.aleph?.onConnectionStep === 'function' ? window.aleph.onConnectionStep(callback) : () => {}
+}
+
+/** A connection's step undone (as you, `app` null) or redone (as its app). */
+export async function applyConnectionOps(ops: WorkspaceOp[], app: string | null): Promise<string[]> {
+  return invoke<string[]>('apply_connection_ops', { ops, app })
+}
+
 export function onKeymapChanged(callback: (keymap: Keymap) => void): () => void {
   return typeof window.aleph === 'undefined' || typeof window.aleph.onKeymapChanged !== 'function'
     ? () => {}
