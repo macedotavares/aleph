@@ -10,5 +10,11 @@ export const IS_MAC = typeof navigator !== 'undefined' && /Mac/.test(navigator.p
 /** The file manager's own words for showing a folder: Finder on the Mac. */
 export const REVEAL_IN_FILES = IS_MAC ? 'Show in Finder' : 'Show in folder'
 
+/** The system by its name, in a sentence about what it allowed: macOS on the Mac. */
+export const SYSTEM_NAME = IS_MAC ? 'macOS' : 'The system'
+
+/** The file manager by its name, inside a sentence: Finder on the Mac. */
+export const FILE_MANAGER = IS_MAC ? 'Finder' : 'your file manager'
+
 /** A URL link's tooltip: a plain click edits it, so it says how it opens. */
 export const AUTO_LINK_HINT = IS_MAC ? '⌘-click to open' : 'Ctrl-click to open'

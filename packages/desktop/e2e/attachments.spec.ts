@@ -600,9 +600,10 @@ test('Settings › Storage counts the attachments, and Clean up trashes the unus
 // it untried, and the row kept the number it showed, with no word of why
 // (your Inbox, 2026-11-16: 26 unused before and after Clean up; 18 had
 // gone). Every file is tried, the folder is counted again, and the row says
-// what went and the OS's reason for what stayed. A plain local folder: the
-// cleanup knows nothing of where the folder syncs.
-test('Clean up moves every file it can, counts again, and says why a file stayed', async () => {
+// what went, and in Aleph's words which the system kept it from moving, with
+// Show in Finder for those (your answer the same day). A plain local folder:
+// the cleanup knows nothing of where the folder syncs.
+test('Clean up moves every file it can, counts again, and offers Finder for a file the system kept', async () => {
   const ws = await launchWith(ORG)
   const assets = join(ws.dir, 'assets')
   try {
@@ -618,10 +619,13 @@ test('Clean up moves every file it can, counts again, and says why a file stayed
     await expect(unused).toContainText('4 files')
     await page.locator('.settings-item .btn', { hasText: 'Clean up…' }).click()
     await page.locator('.confirm-dialog .btn--danger, .confirm-dialog .btn--primary').first().click()
-    await expect(unused).toContainText('1 file (5 B) is named by no block.')
-    await expect(unused).toContainText('3 files moved to the Trash.')
-    await expect(unused).toContainText('c.txt')
+    await expect(unused).toHaveText('1 file (5 B) is named by no block. macOS kept Aleph from moving it; Finder can. 3 others moved to the Trash.')
     expect(readdirSync(assets)).toEqual(['c.txt'])
+    // The file manager can move it: Show in Finder, and no Clean up, which
+    // would be refused again.
+    const row = page.locator('.settings-item', { hasText: 'Unused' })
+    await expect(row.locator('.btn', { hasText: 'Show in Finder' })).toBeVisible()
+    await expect(row.locator('.btn', { hasText: 'Clean up…' })).toHaveCount(0)
   } finally {
     try { execFileSync('chflags', ['nouchg', join(assets, 'c.txt')]) } catch { /* moved after all */ }
     await ws.close()

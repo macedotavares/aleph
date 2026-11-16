@@ -1182,6 +1182,17 @@ author needs a build" (`plans/electron-port.md`, D6).
 - Auto-update, notify-only first. The zip target was kept for it.
 - Onboarding, and a first run that starts from an empty workspace.
 - Distribution: a direct download (2026-09-29).
+- **Then remove** Clean up's Show in Finder for the files macOS keeps Aleph
+  from moving (your word, 2026-11-16). macOS lists on each file in a folder
+  it guards (iCloud Drive, Desktop, Documents) the apps it lets change it,
+  and an ad-hoc signed build can come to be another app to it: today's
+  builds can't move the files the builds of 12 to 21 October brought in.
+  Signed, Aleph keeps one identity from build to build, but the switch from
+  ad-hoc signing is one more change of identity: remove the button after a
+  cleanup on the signed build has taken the files from before it. It is
+  `revealFiles` (`electron/main/platform.ts`), `reveal_assets`, and
+  `StorageSection`'s refused files; the cleanup that tries every file and
+  counts again stays.
 
 **Decide first**: whether the phone app reaches the App Store with this
 release, and whether import is part of onboarding. Which gaps a switcher

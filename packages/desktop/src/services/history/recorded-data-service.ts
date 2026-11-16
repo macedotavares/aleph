@@ -93,6 +93,7 @@ export class RecordedLocalDataService implements LocalDataService {
   }
   openAsset(relPath: string) { return this.raw.openAsset(relPath) }
   revealAsset(relPath: string) { return this.raw.revealAsset(relPath) }
+  revealAssets(relPaths: string[]) { return this.raw.revealAssets(relPaths) }
   getAssetWidth(blockId: string, path: string) { return this.raw.getAssetWidth(blockId, path) }
   setAssetWidth(blockId: string, path: string, width: number | null) { return this.raw.setAssetWidth(blockId, path, width) }
   getChildren(parentId: string | null) { return this.raw.getChildren(parentId) }

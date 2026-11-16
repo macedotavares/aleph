@@ -8,7 +8,7 @@
 // so the `NotFound:` / `Database error:` prefixes the Rust produced are
 // unchanged.
 
-import { HAS_WINDOW_MATERIAL, IS_MAC, liveSystemScheme } from '../platform.js'
+import { HAS_WINDOW_MATERIAL, IS_MAC, liveSystemScheme, revealFiles } from '../platform.js'
 import { overCapture, refreshCaptureKey } from '../capture-window.js'
 import { app, BrowserWindow, dialog, ipcMain, nativeTheme, shell, systemPreferences } from 'electron'
 import { takeOpenUrl } from '../url-scheme.js'
@@ -351,6 +351,11 @@ export function registerIpc(deps: IpcDeps): void {
   })
   ipcMain.handle('aleph:reveal_asset', (_e, relPath: string) => {
     shell.showItemInFolder(requireAsset(deps, relPath))
+  })
+  // Clean up's files the system kept Aleph from moving, selected together
+  // in the file manager, which can move them. Until R1 (docs/roadmap.md, R1).
+  ipcMain.handle('aleph:reveal_assets', (_e, relPaths: string[]) => {
+    revealFiles(relPaths.map((relPath) => requireAsset(deps, relPath)), (file) => shell.showItemInFolder(file))
   })
   ipcMain.handle('aleph:pick_existing_workspace', () => pickExistingWorkspace())
   ipcMain.handle('aleph:pick_new_workspace_folder', () => pickNewWorkspaceFolder())

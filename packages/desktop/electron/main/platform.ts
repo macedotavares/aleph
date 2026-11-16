@@ -71,3 +71,23 @@ export function backgroundBand(pid: number, inside: boolean, done: (error: strin
   }
   execFile('/usr/sbin/taskpolicy', [inside ? '-b' : '-B', '-p', String(pid)], (err) => done(err === null ? null : err.message))
 }
+
+/**
+ * Shows files in the system's file manager, selected: Finder selects every
+ * one (`open -R`), so one Cmd+Backspace moves them all; elsewhere the file
+ * manager opens on the first, selected (`showOne`, Electron's
+ * `shell.showItemInFolder`), or on the first wherever `open` fails. Clean
+ * up's way out for the files the system kept Aleph from moving (2026-11-16),
+ * to remove once R1 signs Aleph (docs/roadmap.md, R1).
+ */
+export function revealFiles(paths: readonly string[], showOne: (path: string) => void): void {
+  const first = paths[0]
+  if (first === undefined) return
+  if (!IS_MAC) {
+    showOne(first)
+    return
+  }
+  execFile('/usr/bin/open', ['-R', ...paths], (error) => {
+    if (error !== null) showOne(first)
+  })
+}

@@ -160,7 +160,7 @@ export async function trashUnusedAssets(
       await trash(join(workspaceDir, ASSETS_DIR, name))
       moved += 1
     } catch (err) {
-      failed.push({ name, reason: err instanceof Error ? err.message : String(err) })
+      failed.push({ name, relPath: `${ASSETS_DIR}/${name}`, reason: err instanceof Error ? err.message : String(err) })
     }
   }
   return { moved, failed }

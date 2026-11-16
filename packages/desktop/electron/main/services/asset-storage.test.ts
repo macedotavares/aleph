@@ -108,7 +108,7 @@ it('tries every unused file, reports each the OS refuses, and leaves named ones 
       expect(asked).toEqual(['a.png', 'b.png', 'c.png', 'd.png'].map((name) => join(assets, name)))
       expect(result).toEqual({
         moved: 3,
-        failed: [{ name: 'b.png', reason: '“b.png” couldn’t be moved to the Bin because you don’t have permission to access it.' }],
+        failed: [{ name: 'b.png', relPath: 'assets/b.png', reason: '“b.png” couldn’t be moved to the Bin because you don’t have permission to access it.' }],
       })
     } finally {
       db.close()

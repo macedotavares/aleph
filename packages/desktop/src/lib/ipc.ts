@@ -140,6 +140,7 @@ declare global {
       pickAttachments(): Promise<SavedAsset[]>
       assetStorageStats(): Promise<AssetStorageStats>
       trashUnusedAssets(): Promise<TrashedAssets>
+      revealAssets(relPaths: string[]): Promise<void>
       renameAsset(relPath: string, newName: string): Promise<RenamedAsset>
       openAsset(relPath: string): Promise<void>
       revealAsset(relPath: string): Promise<void>
@@ -492,6 +493,11 @@ export async function assetStorageStats(): Promise<AssetStorageStats> {
 /** Move every unused attachment to the OS trash; how many went, and each the OS refused (A3). */
 export async function trashUnusedAssets(): Promise<TrashedAssets> {
   return window.aleph.trashUnusedAssets()
+}
+
+/** Show attachments in the file manager, selected together (Clean up's refused files). */
+export async function revealAssets(relPaths: string[]): Promise<void> {
+  return window.aleph.revealAssets(relPaths)
 }
 
 /** Rename an attachment's file; every link to it follows (docs/plans/clones-pills-links.md). */
