@@ -256,6 +256,14 @@ const api = {
     return () => ipcRenderer.removeListener('aleph:keymap-changed', listener)
   },
 
+  /** Keep page (docs/plans/keep-page.md): the size before you commit, the keep, and its progress. */
+  keepPageEstimate: (url: string): Promise<unknown> => ipcRenderer.invoke('aleph:keep_page_estimate', url),
+  keepPage: (request: unknown): Promise<unknown> => ipcRenderer.invoke('aleph:keep_page', request),
+  onKeepPageProgress(callback: (progress: unknown) => void): () => void {
+    const listener = (_e: unknown, progress: unknown) => callback(progress)
+    ipcRenderer.on('aleph:keep-page-progress', listener)
+    return () => ipcRenderer.removeListener('aleph:keep-page-progress', listener)
+  },
   /** Settings › Connections (docs/plans/mcp-and-api.md): the MCP and the local API, this Mac's. */
   getConnections: (): Promise<unknown> => ipcRenderer.invoke('aleph:get_connections'),
   setConnections: (patch: { mcp?: boolean; api?: boolean }): Promise<unknown> => ipcRenderer.invoke('aleph:set_connections', patch),

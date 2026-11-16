@@ -104,6 +104,9 @@ importers:
       '@luma.gl/webgl':
         specifier: 9.3.6
         version: 9.3.6(@luma.gl/core@9.3.6)
+      '@mozilla/readability':
+        specifier: 0.6.0
+        version: 0.6.0
       '@tanstack/react-virtual':
         specifier: ^3.14.14
         version: 3.14.14(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
@@ -901,6 +904,10 @@ packages:
 
   '@math.gl/types@4.1.0':
     resolution: {integrity: sha512-clYZdHcmRvMzVK5fjeDkQlHUzXQSNdZ7s4xOqC3nJPgz4C/TZkUecTo9YS4PruZqtDda/ag4erndP0MIn40dGA==}
+
+  '@mozilla/readability@0.6.0':
+    resolution: {integrity: sha512-juG5VWh4qAivzTAeMzvY9xs9HY5rAcr2E4I7tiSSCokRFi7XIZCAu92ZkSTsIj1OPceCifL3cpfteP3pDT9/QQ==}
+    engines: {node: '>=14.0.0'}
 
   '@napi-rs/canvas-android-arm64@1.0.10':
     resolution: {integrity: sha512-0sDMvme+7fj6bHERUaBs5SvEyWaORc91VUkaB4RrtG7p6dBrBNGy1of8cyEKDxygd1FlHtW+Thunj8lSixzY7A==}
@@ -4041,6 +4048,8 @@ snapshots:
       '@math.gl/types': 4.1.0
 
   '@math.gl/types@4.1.0': {}
+
+  '@mozilla/readability@0.6.0': {}
 
   '@napi-rs/canvas-android-arm64@1.0.10':
     optional: true

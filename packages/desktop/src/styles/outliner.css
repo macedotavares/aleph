@@ -7115,6 +7115,47 @@ button.day-heading-label:hover {
   right: var(--space-2);
 }
 
+/* Keep page under a page's card (docs/plans/keep-page.md): a ghost button,
+   then a panel of three choices, the size, Keep; a line a part. */
+.web-embed-keep {
+  margin-top: var(--space-2);
+}
+
+.web-embed-keep-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-md);
+  font-size: var(--type-caption-size);
+}
+
+.web-embed-keep-part {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--ink);
+}
+
+.web-embed-keep-size,
+.web-embed-keep-line {
+  color: var(--ink-muted);
+}
+
+.web-embed-keep-line.is-failed {
+  color: var(--danger);
+}
+
+.web-embed-keep-actions,
+.web-embed-keep-ask {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+
 /* Settings › Connections (docs/plans/mcp-and-api.md): the lines an MCP
    app takes, as code, its Copy under them. */
 .settings-connection-config {

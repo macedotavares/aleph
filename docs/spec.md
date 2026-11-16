@@ -732,6 +732,15 @@ that holds pills or chips puts their canonical syntax on the clipboard
   their tags. It applies at once and is one undo step in the outline. The
   file keeps it as `:CLIPPINGS: on` on that tag's drawer, after the task
   keys (2026-10-18).
+- **Keep page** (since 2026-11-16, `docs/plans/keep-page.md`): under a
+  page's card, Keep page… offers the article as a page of its own (in the
+  Library, tagged #page, its fields Address, Kept and Archived at, its
+  paragraphs rows, a heading holding what follows it), a local copy (one
+  self-contained HTML file in `assets/`, its images and styles inside it,
+  its scripts left out, a file chip on the page), and the address sent to
+  the Wayback Machine (asking once first); the words and the size show
+  before Keep, each part's line ticks as it lands, and a row under yours
+  links to the kept page. One undo step takes it all back.
 - **A web embed** (MD3, 2026-10-09, `docs/plans/media-figures.md`): a row
   whose whole text is one web link, an address or a link in Org's form
   whatever its label, shows, under it, a YouTube or Vimeo

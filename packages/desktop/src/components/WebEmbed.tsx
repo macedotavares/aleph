@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react'
-import { playerUrlOf, previewSiteOf, readWebLinkAt, type LinkPreview } from '@aleph/shared'
-import { linkOffer, linkPreview, openUrl } from '../lib/ipc.js'
+import { playerUrlOf, previewSiteOf, readWebLinkAt, type KeepEstimate, type KeepParts, type KeepProgress, type KeptPage, type LinkPreview } from '@aleph/shared'
+import { keepPage, keepPageEstimate, linkOffer, linkPreview, onKeepPageProgress, openUrl } from '../lib/ipc.js'
+import { historyStore } from '../services/history/index.js'
+import { useNavigationContext } from '../contexts/NavigationContext.js'
+import { useDataVersion } from '../contexts/DataVersion.js'
 import { normalizeAutoLinkUrl, splitUrlSegments } from '../lib/render-links.js'
 import { answerPreviewSite, usePreviewSites } from '../lib/preview-sites.js'
 
@@ -37,7 +40,7 @@ function Card({ preview }: { preview: LinkPreview }) {
   )
 }
 
-function Preview({ url }: { url: string }) {
+function Preview({ url, blockId }: { url: string; blockId: string | null }) {
   const player = playerUrlOf(url)
   const [preview, setPreview] = useState<LinkPreview | null | undefined>(undefined)
   useEffect(() => {
@@ -62,7 +65,140 @@ function Preview({ url }: { url: string }) {
       />
     )
   }
-  return preview ? <Card preview={preview} /> : null
+  if (!preview) return null
+  return (
+    <>
+      <Card preview={preview} />
+      {blockId !== null && <KeepPage url={url} blockId={blockId} title={preview.title ?? url} />}
+    </>
+  )
+}
+
+// Keep page (docs/plans/keep-page.md): under a page's card, "Keep page…"
+// opens a small panel: the article as a page of its own, a local copy, the
+// address sent to the Wayback Machine, each as you left it last; the size
+// before you commit; Keep. Each part's line ticks as it lands, the work in
+// the main process while you go on; the kept page is one undo step.
+
+const PARTS_KEY = 'aleph:keep-parts'
+const ARCHIVE_YES = 'aleph:archive-yes:wayback'
+const PART_NAMES: Record<keyof KeepParts, string> = { article: 'Article', copy: 'Local copy', archive: 'Wayback Machine' }
+
+function readParts(): KeepParts {
+  try {
+    const raw = JSON.parse(localStorage.getItem(PARTS_KEY) ?? 'null') as Partial<KeepParts> | null
+    return { article: raw?.article ?? true, copy: raw?.copy ?? true, archive: raw?.archive ?? false }
+  } catch {
+    return { article: true, copy: true, archive: false }
+  }
+}
+
+const sizeOf = (bytes: number) => (bytes >= 1_000_000 ? `${(bytes / 1_000_000).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1000))} KB`)
+
+function KeepPage({ url, blockId, title }: { url: string; blockId: string; title: string }) {
+  const [stage, setStage] = useState<'offered' | 'choosing' | 'keeping' | 'kept'>('offered')
+  const [parts, setParts] = useState<KeepParts>(readParts)
+  const [estimate, setEstimate] = useState<KeepEstimate | null>(null)
+  const [lines, setLines] = useState<Partial<Record<keyof KeepParts, KeepProgress>>>({})
+  const [kept, setKept] = useState<KeptPage | null>(null)
+  const [askArchive, setAskArchive] = useState(false)
+  const { jumpToBlock } = useNavigationContext()
+  const { bump } = useDataVersion()
+
+  useEffect(() => {
+    if (stage !== 'choosing' || estimate !== null) return
+    let live = true
+    void keepPageEstimate(url).then((e) => live && setEstimate(e), () => undefined)
+    return () => {
+      live = false
+    }
+  }, [stage, url, estimate])
+  useEffect(() => onKeepPageProgress((p) => p.url === url && setLines((l) => ({ ...l, [p.part]: p }))), [url])
+
+  const toggle = (part: keyof KeepParts) => {
+    const next = { ...parts, [part]: !parts[part] }
+    setParts(next)
+    try {
+      localStorage.setItem(PARTS_KEY, JSON.stringify(next))
+    } catch {
+      // Out of reach: the choice holds while the panel is open.
+    }
+  }
+  const keep = async (sure = false) => {
+    // The first address sent to an archive asks a yes of its own.
+    let archiveYes = false
+    try {
+      archiveYes = localStorage.getItem(ARCHIVE_YES) === 'yes'
+    } catch {
+      archiveYes = false
+    }
+    if (parts.archive && !archiveYes && !sure) return setAskArchive(true)
+    setAskArchive(false)
+    setStage('keeping')
+    setLines({})
+    const made = await keepPage({ rowId: blockId, url, title: estimate?.title ?? title, parts })
+    setKept(made)
+    setStage(made.pageId === null ? 'choosing' : 'kept')
+    if (made.pageId !== null && made.linkRowId !== null) {
+      const label = `Keep page: ${made.title}`
+      historyStore.record(label, [{ kind: 'connectionStep', step: { app: null, label, undo: [{ op: 'take-away', id: made.linkRowId }, { op: 'take-away', id: made.pageId }], redo: [{ op: 'bring-back', id: made.pageId }, { op: 'bring-back', id: made.linkRowId }] } }], null)
+    }
+    bump()
+  }
+
+  if (stage === 'offered') {
+    return (
+      <button type="button" className="btn btn--ghost web-embed-keep" onMouseDown={(e) => e.preventDefault()} onClick={() => setStage('choosing')}>
+        Keep page…
+      </button>
+    )
+  }
+  return (
+    <div className="web-embed-keep-panel" role="group" aria-label="Keep page">
+      {stage === 'choosing' && (
+        <>
+          {(Object.keys(PART_NAMES) as Array<keyof KeepParts>).map((part) => (
+            <label key={part} className="web-embed-keep-part">
+              <input type="checkbox" checked={parts[part]} onChange={() => toggle(part)} />
+              {part === 'archive' ? 'Send to the Wayback Machine' : part === 'article' ? 'The article, as a page of its own' : 'A local copy of the page'}
+            </label>
+          ))}
+          <div className="web-embed-keep-size">
+            {estimate === null ? 'Reading the page…' : `${estimate.words.toLocaleString()} words · ≈ ${sizeOf(estimate.bytes)}`}
+          </div>
+          {askArchive ? (
+            <div className="web-embed-keep-ask">
+              <span>Send this address to the Wayback Machine?</span>
+              <button type="button" className="btn" onClick={() => { try { localStorage.setItem(ARCHIVE_YES, 'yes') } catch { /* asked again next time */ } void keep(true) }}>Send</button>
+              <button type="button" className="btn btn--ghost" onClick={() => setAskArchive(false)}>Don’t send</button>
+            </div>
+          ) : (
+            <div className="web-embed-keep-actions">
+              <button type="button" className="btn" disabled={!parts.article && !parts.copy && !parts.archive} onClick={() => void keep()}>Keep</button>
+              <button type="button" className="btn btn--ghost" onClick={() => setStage('offered')}>Cancel</button>
+            </div>
+          )}
+        </>
+      )}
+      {(stage === 'keeping' || stage === 'kept' || Object.keys(lines).length > 0) &&
+        (Object.keys(PART_NAMES) as Array<keyof KeepParts>)
+          .filter((part) => lines[part] !== undefined)
+          .map((part) => {
+            const line = lines[part]!
+            return (
+              <div key={part} className={line.state === 'failed' ? 'web-embed-keep-line is-failed' : 'web-embed-keep-line'}>
+                {PART_NAMES[part]} · {line.state === 'working' ? '…' : line.state === 'done' ? (line.detail ?? 'done') : `failed: ${line.detail ?? ''}`}
+              </div>
+            )
+          })}
+      {stage === 'kept' && kept?.pageId != null && (
+        <div className="web-embed-keep-actions">
+          <span>Kept</span>
+          <button type="button" className="btn btn--ghost" onClick={() => void jumpToBlock(kept.pageId!, 'link')}>Open page</button>
+        </div>
+      )}
+    </div>
+  )
 }
 
 /** The question about a link's site, once the main process says there is something to show. */
@@ -95,7 +231,7 @@ function Offer({ url, site }: { url: string; site: string }) {
 }
 
 /** `content` is the row's text as of when it was last left, so nothing shows or is read while a link is typed. */
-export function WebEmbed({ content }: { content: string }) {
+export function WebEmbed({ content, blockId = null }: { content: string; blockId?: string | null }) {
   const sites = usePreviewSites()
   const url = soleWebLink(content)
   const site = url === null ? null : previewSiteOf(url)
@@ -105,7 +241,7 @@ export function WebEmbed({ content }: { content: string }) {
   if (answer !== true) return <Offer url={url} site={site} />
   return (
     <div className="web-embed" contentEditable={false}>
-      <Preview url={url} />
+      <Preview url={url} blockId={blockId} />
     </div>
   )
 }

@@ -2692,7 +2692,7 @@ function OutlineItemRow({
   // when the row was last left.
   const committedContent = editingFrom ?? liveBlockContent
   const webEmbedSlot =
-    decoration.contentCell === null && soleWebLink(committedContent) !== null ? <WebEmbed content={committedContent} /> : undefined
+    decoration.contentCell === null && soleWebLink(committedContent) !== null ? <WebEmbed content={committedContent} blockId={item.block.id} /> : undefined
   // How its list shows (V1), on a line of its own right above the list, under
   // the row's Properties, while the list is open: on the row's line, at the
   // right, it read as the page's and pushed the row's tags down; above the

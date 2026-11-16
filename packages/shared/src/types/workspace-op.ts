@@ -55,7 +55,8 @@ export type WorkspaceOp =
  * ops that put the workspace back, its redo the ops that make it again.
  */
 export interface ConnectionStep {
-  app: string
+  /** The app that made it, its redo run as it; null for a step of yours (Keep page). */
+  app: string | null
   label: string
   undo: WorkspaceOp[]
   redo: WorkspaceOp[]

@@ -75,3 +75,35 @@ never holds Aleph up.
   archive, one undo taking it all.
 - e2e: a link to a local fixture site, its card's Keep page, the panel's
   size, the page in the Library, the file chip, undo.
+
+## As built (2026-11-16, autopilot)
+
+- **Reading the web** (`electron/main/keep-page.ts`): a hidden window in a
+  session of its own whose requests for scripts are refused and whose page
+  is told `script-src 'none'`; Readability (`@mozilla/readability`,
+  Apache-2.0, its license in `licenses/`) runs in the page's isolated world
+  and its article becomes blocks (headings by level, the rest paragraphs).
+  The copy is the same window's DOM with its stylesheets and images inlined
+  as data, its scripts, frames and `on…` attributes gone, a `<base>` kept.
+  The archives are one list (`ARCHIVES`), the Wayback Machine's Save Page
+  Now its one entry. The size is the article's words and the page's HTML
+  with its images' sizes asked by HEAD.
+- **The kept page** (`services/keep-page.ts`): in the Library, tagged
+  `#page`, the fields Address (text), Kept (date) and Archived at (text)
+  made and bound once, the local copy a file chip on its first row, then
+  the article's rows. Taken as: **a row under yours links to the page**,
+  since your row's text staying its address keeps its card (a row shows a
+  card only while its text is one link); article images are left to the
+  copy.
+- **The card** (`WebEmbed.tsx`): Keep page… opens a panel under it, the
+  three choices as you left them (this Mac's), the size, Keep; a line a
+  part, ticking with the main process's progress; Kept · Open page. The
+  first send to an archive asks "Send this address to the Wayback
+  Machine?". Taken as: that yes is this Mac's (localStorage), where the
+  plan put it in the workspace's settings.
+- **Undo**: one step, `Keep page: <title>`, its undo taking the link row
+  and the page away, its redo bringing them back (a connection step whose
+  app is none: yours).
+- Checks: `keep-page.test.ts`, `e2e/keep-page.spec.ts` (a local article: its
+  rows, its copy holding its image and no script, Open page, one undo),
+  `e2e/web-embeds.spec.ts` unchanged.

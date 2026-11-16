@@ -1,0 +1,85 @@
+// Keep page (docs/plans/keep-page.md): under a page's card, Keep page… offers
+// the article and a local copy (the archive left out: no web from a test);
+// the size shows before Keep; each part's line ticks as it lands; the kept
+// page is in the Library with its rows, its copy holds the page's image
+// inside it and none of its scripts; one undo takes it all back.
+
+import { createServer, type Server } from 'node:http'
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { expect, test } from '@playwright/test'
+import { gotoSection, launchWith } from './workspace.js'
+
+const STAMP = '[2026-11-16 Mon 09:00]'
+const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
+const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
+const ARTICLE = `<!doctype html><html><head><title>On keeping pages</title><meta property="og:title" content="On keeping pages">
+<script>document.title = 'scripted'</script></head><body><nav>Menu · Home · About</nav>
+<article><h1>On keeping pages</h1><p>Links rot: a page you read today may be gone next year, and the notes that point at it point at nothing.</p>
+<h2>Why keep them</h2><p>Because what you wrote about it needs it to make sense, and a copy of your own outlives the site.</p>
+<p>An article kept as rows can be searched, linked and quoted like anything else you wrote.</p>
+<img src="/pixel.png" alt="a pixel"><h2>How</h2><p>Keep the article, keep a copy, and send the address to an archive.</p></article>
+<footer>© a site</footer></body></html>`
+
+let server: Server
+let base = ''
+
+test.beforeAll(async () => {
+  server = createServer((req, res) => {
+    if (req.url === '/pixel.png') {
+      res.writeHead(200, { 'Content-Type': 'image/png', 'Content-Length': PIXEL.length })
+      return res.end(PIXEL)
+    }
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
+    res.end(ARTICLE)
+  })
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const address = server.address()
+  base = `http://127.0.0.1:${typeof address === 'object' && address !== null ? address.port : 0}`
+})
+
+test.afterAll(() => server.close())
+
+test('a page kept from its card: the article as rows in the Library, a copy with its image and no script, one undo', async () => {
+  const url = `${base}/article.html`
+  const ws = await launchWith(`* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** ${url}
+${drawer('kp000000-0000-4000-a000-000000000001')}`)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    // The site is said yes to, as any preview asks.
+    await page.getByRole('button', { name: 'Show', exact: true }).click()
+    await expect(page.locator('.web-embed-card')).toBeVisible()
+    await page.locator('.web-embed-keep').click()
+    const panel = page.locator('.web-embed-keep-panel')
+    const archive = panel.getByLabel('Send to the Wayback Machine')
+    if (await archive.isChecked()) await archive.uncheck()
+    await expect(panel.locator('.web-embed-keep-size')).toContainText(/\d+ words · ≈/)
+    await panel.getByRole('button', { name: 'Keep' }).click()
+    await expect(panel.locator('.web-embed-keep-line', { hasText: 'Article' })).toContainText(/\d+ rows/)
+    await expect(panel.locator('.web-embed-keep-line', { hasText: 'Local copy' })).toContainText('MB')
+    await expect(panel.getByRole('button', { name: 'Open page' })).toBeVisible()
+
+    // The copy: the image inside it, the page's script gone.
+    const files = readdirSync(join(ws.dir, 'assets')).filter((f) => f.endsWith('.html'))
+    expect(files).toHaveLength(1)
+    const copy = readFileSync(join(ws.dir, 'assets', files[0]!), 'utf8')
+    expect(copy).toContain('data:image/png;base64,')
+    expect(copy).not.toContain('<script')
+    expect(copy).toContain('Links rot')
+
+    // The page, with its rows, opened from the card.
+    await panel.getByRole('button', { name: 'Open page' }).click()
+    await expect(page.locator('.hoist-title')).toHaveText('On keeping pages')
+    await expect(page.locator('.block-editor-input', { hasText: 'Why keep them' })).toBeVisible()
+
+    // One undo takes the page and its link back.
+    await page.keyboard.press('Meta+[')
+    await page.keyboard.press('Meta+z')
+    await expect(page.locator('.block-editor-input', { hasText: /^On keeping pages$/ })).toHaveCount(0)
+  } finally {
+    await ws.close()
+  }
+})

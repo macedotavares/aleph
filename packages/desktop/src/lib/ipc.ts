@@ -1,6 +1,6 @@
 import { historyScope } from './history-scope.js'
 import { DEFAULT_WORKSPACE_SETTINGS, type WorkspaceSettings } from '@aleph/shared'
-import type { ConnectionStep, ConnectionsState, WorkspaceOp } from '@aleph/shared'
+import type { ConnectionStep, ConnectionsState, KeepEstimate, KeepParts, KeepProgress, KeptPage, WorkspaceOp } from '@aleph/shared'
 import type { ChangeSet, ChildPlace, ChildrenWindowRead, ConvertedToClone, EntriesWindowRead, ListWindow, ClearedTemplateMark, RemovedEmptyRow, RemovedValue, RemovedRow, MoveFill, OutlineEdit, OutlineEditAnswer, Clipping, InverseRelation, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, RestoredBlock, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload, DayRows } from '@aleph/shared'
 import type {
   BlockView,
@@ -157,6 +157,9 @@ declare global {
       getKeymap(): Promise<Keymap>
       setKeymap(keymap: Keymap): Promise<void>
       onKeymapChanged(callback: (keymap: Keymap) => void): () => void
+      keepPageEstimate(url: string): Promise<KeepEstimate>
+      keepPage(request: { rowId: string; url: string; title: string; parts: KeepParts }): Promise<KeptPage>
+      onKeepPageProgress(callback: (progress: KeepProgress) => void): () => void
       getConnections(): Promise<ConnectionsState | null>
       setConnections(patch: { mcp?: boolean; api?: boolean }): Promise<ConnectionsState | null>
       newConnectionToken(): Promise<ConnectionsState | null>
@@ -601,6 +604,20 @@ export async function linkPreview(url: string): Promise<LinkPreview | null> {
 
 /** The keys the person changed (K2); none under test, with no bridge. */
 /** The keys, after a change made in another window (K2). Returns the unsubscribe; a no-op with no bridge. */
+/** Keep page's size before you commit (docs/plans/keep-page.md). */
+export function keepPageEstimate(url: string): Promise<KeepEstimate> {
+  return window.aleph.keepPageEstimate(url)
+}
+
+/** Keeps a page: each part read from the web, the kept page made, your row linked to it. */
+export function keepPage(request: { rowId: string; url: string; title: string; parts: KeepParts }): Promise<KeptPage> {
+  return window.aleph.keepPage(request)
+}
+
+export function onKeepPageProgress(callback: (progress: KeepProgress) => void): () => void {
+  return typeof window.aleph?.onKeepPageProgress === 'function' ? window.aleph.onKeepPageProgress(callback) : () => {}
+}
+
 /** Settings › Connections, this Mac's (docs/plans/mcp-and-api.md); null outside the app. */
 export async function getConnections(): Promise<ConnectionsState | null> {
   return typeof window.aleph?.getConnections === 'function' ? window.aleph.getConnections() : null

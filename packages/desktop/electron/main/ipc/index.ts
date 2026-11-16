@@ -8,6 +8,9 @@
 // so the `NotFound:` / `Database error:` prefixes the Rust produced are
 // unchanged.
 
+import type { ArticleBlock, KeepParts, KeepProgress, KeptPage } from '@aleph/shared'
+import { ARCHIVES, estimateKeep, foldCopy, readArticle } from '../keep-page.js'
+import { makeKeptPage } from '../services/keep-page.js'
 import type { Connections } from '../connections.js'
 import { HAS_WINDOW_MATERIAL, IS_MAC, liveSystemScheme, revealFiles } from '../platform.js'
 import { overCapture, refreshCaptureKey } from '../capture-window.js'
@@ -427,6 +430,62 @@ export function registerIpc(deps: IpcDeps): void {
   // actions' keys, this Mac's, in app data; the rest of the keymap is the
   // workspace's, in its settings (V2).
   ipcMain.handle('aleph:get_keymap', () => deps.preferences?.get().keymap ?? {})
+  // Keep page (docs/plans/keep-page.md): the size before you commit, then
+  // each part read from the web, its progress told to the asking window,
+  // and the kept page made through the services in one transaction.
+  ipcMain.handle('aleph:keep_page_estimate', (_e, url: string) => estimateKeep(url))
+  ipcMain.handle('aleph:keep_page', async (event, request: { rowId: string; url: string; title: string; parts: KeepParts }): Promise<KeptPage> => {
+    const ctx = deps.getCtx()
+    const dir = deps.getWorkspaceDir()
+    if (ctx === null || dir === null) throw AppError.invalidInput('No workspace is open')
+    const { rowId, url, parts } = request
+    const tell = (p: Omit<KeepProgress, 'url'>) => event.sender.send('aleph:keep-page-progress', { url, ...p })
+    const failed: Array<keyof KeepParts> = []
+    const fail = (part: keyof KeepParts, err: unknown) => {
+      failed.push(part)
+      tell({ part, state: 'failed', detail: err instanceof Error ? err.message : String(err) })
+    }
+    let title = request.title
+    let blocks: ArticleBlock[] | null = null
+    let copy: string | null = null
+    const archived: string[] = []
+    if (parts.article) {
+      tell({ part: 'article', state: 'working' })
+      try {
+        const article = await readArticle(url)
+        title = article.title || title
+        blocks = article.blocks
+        tell({ part: 'article', state: 'done', detail: `${blocks.length} rows` })
+      } catch (err) {
+        fail('article', err)
+      }
+    }
+    if (parts.copy) {
+      tell({ part: 'copy', state: 'working' })
+      try {
+        const html = Buffer.from(await foldCopy(url), 'utf8')
+        copy = saveAsset(dir, `${title.replace(/[^\p{L}\p{N} -]+/gu, '').trim().slice(0, 60) || 'page'}.html`, html).relPath
+        tell({ part: 'copy', state: 'done', detail: `${(html.length / 1_000_000).toFixed(1)} MB` })
+      } catch (err) {
+        fail('copy', err)
+      }
+    }
+    if (parts.archive) {
+      tell({ part: 'archive', state: 'working' })
+      for (const archive of ARCHIVES) {
+        try {
+          const at = await archive.save(url)
+          archived.push(at)
+          tell({ part: 'archive', state: 'done', detail: at })
+        } catch (err) {
+          fail('archive', err)
+        }
+      }
+    }
+    if (blocks === null && copy === null && archived.length === 0) return { pageId: null, linkRowId: null, title, failed }
+    const made = makeKeptPage(ctx, { rowId, url, title, blocks, copy, archived })
+    return { ...made, title, failed }
+  })
   // Settings › Connections (docs/plans/mcp-and-api.md).
   ipcMain.handle('aleph:get_connections', () => deps.connections?.state() ?? null)
   ipcMain.handle('aleph:set_connections', (_e, patch: { mcp?: boolean; api?: boolean }) => deps.connections?.set(patch) ?? null)
