@@ -65,6 +65,7 @@ import { routeUnderTag } from './tag-containers.js'
 import { fieldRowId } from './tag-fields.js'
 import { restoreBlock, trashBlock } from './trash.js'
 import { applyChildTags } from './tag-children.js'
+import { fillOnMove, unfillOnMove } from './field-from-parent.js'
 import { setTrailQuestionFromOrg } from './trail-question.js'
 
 const ANCHORS = new Set<string>(ANCHOR_IDS)
@@ -175,6 +176,7 @@ export function undoPasteRows(ctx: Ctx, receipt: PasteReceipt): void {
   const { db } = ctx
   db.transaction(() => {
     for (const row of [...receipt.restored].reverse()) {
+      if (receipt.fill !== undefined) unfillOnMove(ctx, row.blockId, receipt.fill)
       if (placementExists(db, row.placementId)) {
         movePlacement(ctx, row.placementId, row.fromParentId, row.fromPosition)
       }
@@ -182,6 +184,7 @@ export function undoPasteRows(ctx: Ctx, receipt: PasteReceipt): void {
     }
     for (const row of receipt.placed) {
       if (!placementExists(db, row.placementId)) continue
+      if (receipt.fill !== undefined) unfillOnMove(ctx, row.blockId, receipt.fill)
       removePlacement(ctx, row.placementId)
       // A node a cut kept, placed by the paste alone: filed, as a delete files
       // one (EA13d; until then it stood nowhere, and a load dropped it).
@@ -212,6 +215,11 @@ export function redoPasteRows(ctx: Ctx, receipt: PasteReceipt): PasteReceipt {
     for (const row of receipt.restored) {
       if (isTrashed(db, row.blockId)) restoreBlock(ctx, row.blockId)
       if (placementExists(db, row.placementId)) movePlacement(ctx, row.placementId, row.toParentId, row.toPosition)
+    }
+    // The fill the paste made, written again with the same ids.
+    if (receipt.fill !== undefined) {
+      for (const row of receipt.restored) fillOnMove(ctx, row.blockId, row.toParentId, receipt.fill)
+      for (const row of placed) fillOnMove(ctx, row.blockId, row.parentId, receipt.fill)
     }
     return { ...receipt, placed }
   })()
@@ -305,6 +313,14 @@ function placeRoots(
   // A row made under a block takes that block's child tags (tag-children.ts):
   // the rows pasted at the top, not a clone placed, nor what came under them.
   for (const row of receipt.created) applyChildTags(ctx, slot.parentId, row.blockId)
+  // A cut's row moved back in, or a node placed, fills its empty fields from
+  // the row it went under, as a move does (./field-from-parent.ts); a copy's
+  // tags filled its own as they came. One token for the paste: its undo
+  // takes those values away, its redo writes them again.
+  const token = randomUUID()
+  for (const row of [...receipt.restored.map((r) => r.blockId), ...receipt.placed.map((r) => r.blockId)]) {
+    if (fillOnMove(ctx, row, slot.parentId, token).length > 0) receipt.fill = token
+  }
   if (run.touched.length > 0) reconcileLibraryFiling(ctx, ...run.touched)
   // Rows pasted into a tag's Template reach every block the tag is on.
   let tag: [string, string] | null = null
@@ -740,4 +756,7 @@ function mergeReceipt(into: PasteReceipt, from: PasteReceipt): void {
   into.restored.push(...from.restored)
   into.tagBlocks.push(...from.tagBlocks)
   into.replaced ??= from.replaced
+  // Only a Duplicate merges receipts, and it places no node under a new
+  // parent (one already under that parent is refused): nothing it makes fills.
+  if (into.fill === undefined && from.fill !== undefined) into.fill = from.fill
 }

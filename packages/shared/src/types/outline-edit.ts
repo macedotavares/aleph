@@ -21,6 +21,26 @@ export interface MoveOp {
   blockId: string
   from: OutlineSlot
   to: OutlineSlot
+  /**
+   * A gesture's move under a new parent (a Tab, a drop, a merge's rows, and
+   * a redo of one): the row's empty fields switched on to fill from the row
+   * above take the new parent's values (docs/plans/field-from-parent.md),
+   * the values' ids made from this token, the move's own, so a redo writes
+   * the same values again. The window makes it (`withFillTokens`).
+   */
+  fill?: string
+  /** An undo's move back: the values the move with this token filled taken away first. */
+  unfill?: string
+}
+
+/**
+ * A move made the main process's way (`move_placement`): with `fill`, a
+ * gesture's move, filling as `MoveOp.fill` does; with `unfill`, an undo's
+ * move back, taking that fill away.
+ */
+export interface MoveFill {
+  fill?: string
+  unfill?: string
 }
 
 /**

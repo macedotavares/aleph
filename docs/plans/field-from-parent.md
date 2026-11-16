@@ -6,23 +6,40 @@ projecto is CardAvantaj starts with projecto CardAvantaj), with your answers
 of 2026-11-14 written under it. A field switched on in its settings fills an
 empty value from the row above, once.
 
-## Built, and left (2026-11-14)
+## Built (2026-11-14 and 2026-11-16)
 
-Built: the switch (`:FROM_PARENT: t`, `property_definitions.from_parent`,
-migration v30, LOAD_VERSION 13, the field's settings row), and the fill
-whenever a tag brings the field to a row under a parent holding it or
-being one of its values: a tag typed, a child tag on a new row (T7), a
-paste of tagged rows. It rides in `addTag`'s receipt (`defaulted`), so one
-undo takes it away with the tag (`field-from-parent.ts`,
-`field-from-parent.test.ts`, `e2e/field-defaults.spec.ts`).
+The first part, 2026-11-14 (85d3c47c): the switch (`:FROM_PARENT: t`,
+`property_definitions.from_parent`, migration v30, LOAD_VERSION 13, the
+field's settings row), and the fill whenever a tag brings the field to a
+row under a parent holding it or being one of its values: a tag typed, a
+child tag on a new row (T7), a paste of tagged rows. It rides in
+`addTag`'s receipt (`defaulted`), so one undo takes it away with the tag.
 
-Left: a tagged row moved under a parent (Tab, a drag, Move to), with the
-window's prediction for the first frame below. Two things to settle there
-before code: which moves fill (a gesture's move does; an undo's move back
-must not, and a merge's rows moving under the row they join may or may
-not), and how a step replayed at the key carries its fill to its next undo
-(`replayAtKey` sends the ops again and drops the main process's receipts
-today).
+The second part, 2026-11-16: a row a gesture puts under a new parent.
+
+- **Which moves fill** (your answer of 2026-11-15): every forward gesture
+  that puts a row under a new parent: Tab, Shift+Tab, a drag, a merge's
+  rows joining the row above, Move to…, a selection's moves, a cut's rows
+  pasted back in, a node pasted as a clone. An undo's move back fills
+  nothing, since undo restores the exact state before. One undo takes the
+  move and its fill together.
+- **How an undo names the fill** (Claude's, 2026-11-16). A gesture's move
+  carries a token the window makes (`withFillTokens` in `@aleph/shared`,
+  `MoveOp.fill`; `recordMovePlacement` for the main process's way), and the
+  fill's values take ids made from it (`fillValueId`: a UUID of version 8
+  hashed from the token, the row, the field and the value's place), a
+  private value's copy too. The step keeps the token. Its undo's move back
+  carries it as `unfill`, and the main process takes away exactly the
+  values with those ids, whatever else the field holds. Its redo carries it
+  as `fill` again, so the values come back with the same ids. Nothing waits
+  on the main process's answer, so an undo pressed before the move's answer
+  arrives still takes the fill. A paste keeps one token in its receipt
+  (`PasteReceipt.fill`).
+- **The first frame** (your answer of 2026-11-16): below.
+
+In `field-from-parent.ts` (`fillOnMove`, `unfillOnMove`, `moveFilling`),
+`outline-edit.ts`'s `applyMove`, `paste-rows.ts`, the history's
+`movePlacement` command and `replayOps`.
 
 ## What it does
 
@@ -79,15 +96,21 @@ document carries with the table's other columns.
 
 Tab and a drag are answered at the key (P4). A filled value lands in the
 row's drawer, behind its folded Properties (O1), so the outline doesn't
-move; what the row shows at once is its bullet's field mark (`facts.fields`,
-from "shown" to "held"). The window predicts it: a row's facts say which of
-its empty fields fill from a parent (`facts.fills`), a parent's which of
-those fields it holds a value of (`facts.lends`), and a move at the key
-whose row fills a field its new parent lends draws the row "held" in the
-same commit (`applyOutlineOps`). `outline-edit.test.ts`'s walk gains a field
-filled from the parent, and holds the window's prediction to the main
-process's read; `row-facts.test.ts` holds the two facts to the reads they
-replace.
+move; what the row shows is its bullet's disc (`facts.fields`, from
+"shown" to "held").
+
+**Your answer, 2026-11-16: the disc a moment after.** The row moves in
+the first frame, and its disc follows when the main process's write
+answers, with the change set, as a tag typed onto a row fills its field.
+The prediction this section first planned stays out: two new facts on
+every row a list reads (`fills`, `lends`), the second changing when
+another row's value starts naming a node, and the page's own node held by
+the window, which nothing holds today. It can go on top later.
+
+A list a view sorts or groups by the filled field places the row by its
+value. The window reads such a list ahead from the main process
+(`previewOutlineEdit`), and the read-ahead makes the fill, so the row
+lands where it stays, its disc with it.
 
 ## States and motion
 
@@ -98,6 +121,19 @@ replace.
 | A row filled | Its bullet's field mark, its Properties holding the value when opened | none: the mark changes in the gesture's commit, as a tick's box does |
 
 ## Tests
+
+As built, 2026-11-16: `field-from-parent.test.ts` (a Tab, its undo and
+redo with the same ids; a page that is a value, the main process's way; a
+move within one parent and an undo's move back fill nothing; a later
+move's undo leaves an earlier move's fill; a field taken off; a cut's row
+pasted back and a clone pasted, with the paste's undo and redo);
+`outline-edit.test.ts` (the walk, status switched on, its gestures' moves
+carrying tokens, the disc landing with the change set; a Tab into a list
+sorted by status, read ahead with its fill); `history-store.test.ts` (a
+move's undo and redo, the main process's way and at the key);
+`outline-edits.test.ts` (the token rule); `e2e/field-defaults.spec.ts` (a
+task Tabbed under a meeting, its disc, undo and redo). The plan as written
+before them:
 
 - `field-from-parent.test.ts`: a tag added under a parent holding the
   field; a tagged row made, moved and pasted under it; a parent that is a

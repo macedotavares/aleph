@@ -60,6 +60,7 @@ import * as views from '../services/views.js'
 import * as viewFields from '../services/view-fields.js'
 import * as fieldMentions from '../services/field-mentions.js'
 import * as fieldDefaults from '../services/field-defaults.js'
+import * as fieldFromParent from '../services/field-from-parent.js'
 import * as quickCapture from '../services/quick-capture.js'
 import * as nodeHistory from '../history/restore.js'
 import * as textCopy from '../services/text-copy.js'
@@ -221,14 +222,20 @@ export const HANDLERS: Record<string, Handler> = {
   count_rows_under: (c, x) => placements.countRowsUnder(c, a(x, 'blockIds')),
   create_placement: (c, x) =>
     placements.createPlacement(c, a(x, 'blockId'), a(x, 'parentId'), a(x, 'position'), a(x, 'isReference')),
+  // A gesture's move fills a field from the row above, and its undo takes
+  // the fill away (docs/plans/field-from-parent.md).
   move_placement: (c, x) =>
-    placements.movePlacement(
+    fieldFromParent.moveFilling(
       c,
       a(x, 'placementId'),
       a(x, 'newParentId'),
       a(x, 'newPosition'),
       x['undoingPromotion'] === true,
       x['restoringLibrary'] === true,
+      {
+        ...(typeof x['fill'] === 'string' ? { fill: x['fill'] } : {}),
+        ...(typeof x['unfill'] === 'string' ? { unfill: x['unfill'] } : {}),
+      },
     ),
   remove_placement: (c, x) => placements.removePlacement(c, a(x, 'placementId')),
   // A row's gesture as the window made it at the key (P4): one transaction, refused whole.

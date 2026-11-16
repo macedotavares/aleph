@@ -53,8 +53,9 @@ import {
   type TaskState,
   isNoView,
   rowsEdit,
+  withFillTokens,
 } from '@aleph/shared'
-import { DIRECTOR, HOME, PROJECT, SOURCE, STATUS, STEP, TASK, seeded, walkOps } from '../../../test-support/writer-workspace.js'
+import { DIRECTOR, DONE, FILM, HOME, PERSON, PROJECT, SOURCE, STATUS, STEP, TASK, TODO, seeded, walkOps } from '../../../test-support/writer-workspace.js'
 import { normalizeNote } from '@aleph/org'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
@@ -63,7 +64,8 @@ import { applyOutlineEdit, previewOutlineEdit } from './outline-edit.js'
 import { childTagsUnder } from './tag-children.js'
 import { wrapperFor } from '../../../src/lib/clone-wrapper.js'
 import { createPlacement, getChildren } from './placements.js'
-import { createBlock } from './blocks.js'
+import { addPropertyValue, addTag, createBlock, getBlockProperties, removePropertyValue, updatePropertyDefinition } from './blocks.js'
+import { fillValueId } from './field-from-parent.js'
 import { reconcileAllLibraryFiling } from './library-filing.js'
 import { settleTrashHeld } from './trash-held.js'
 import { getBlockView, setBlockView } from './views.js'
@@ -222,6 +224,47 @@ function readLater(edit: OutlineEdit, before: Map<string, BlockWithPlacement[]>,
       for (const parent of parents) if (getBlockView(db, parent)?.hideDone === true) out.add(listKey(parent))
     }
   }
+  return out
+}
+
+/**
+ * What each move's fill from the row above wrote (./field-from-parent.ts):
+ * by block, the nodes its values name.
+ */
+function fillsOf(edit: OutlineEdit): Map<string, string[]> {
+  const out = new Map<string, string[]>()
+  for (const op of edit.ops) {
+    if (op.kind !== 'move' || op.fill === undefined) continue
+    const token = op.fill
+    const values = db
+      .prepare('SELECT v.id AS id, bp.property_id AS def, v.ref_block_id AS ref FROM block_properties bp JOIN block_property_values v ON v.property_id = bp.id WHERE bp.block_id = ?')
+      .all(op.blockId) as Array<{ id: string; def: string; ref: string | null }>
+    const made = values.filter((v) => values.some((_, i) => v.id === fillValueId(token, op.blockId, v.def, i, 'value')))
+    if (made.length > 0) out.set(op.blockId, made.flatMap((v) => (v.ref === null ? [] : [v.ref])))
+  }
+  return out
+}
+
+/** The window's lists with the filled blocks' rows as their change set lands them: a field holds a value. */
+function withFilled(window: Map<string, BlockWithPlacement[]>, fills: ReadonlyMap<string, string[]>): Map<string, BlockWithPlacement[]> {
+  if (fills.size === 0) return window
+  return new Map(
+    [...window].map(([key, rows]) => [key, rows.map((r) => (fills.has(r.block.id) && r.facts !== undefined ? { ...r, facts: { ...r.facts, fields: 'held' as const } } : r))]),
+  )
+}
+
+/**
+ * The lists a view orders that showed a filled block before the edit, where
+ * the fill may move its row, left to the read; the list a move went into,
+ * read ahead with the fill made, holds the row where it stays.
+ */
+function orderedByFill(
+  before: Map<string, BlockWithPlacement[]>,
+  fills: ReadonlyMap<string, string[]>,
+  overrides: ReadonlyMap<string, readonly BlockWithPlacement[]>,
+): Set<string> {
+  const out = new Set<string>()
+  for (const [key, rows] of before) if (!overrides.has(key) && rows.some((r) => fills.has(r.block.id) && r.view !== undefined)) out.add(key)
   return out
 }
 
@@ -448,12 +491,30 @@ function outlineRow(row: BlockWithPlacement): boolean {
   return db.prepare('SELECT 1 FROM trash WHERE block_id = ?').get(parent) === undefined
 }
 
+// The walk's gestures that fill a status from the row above, at the least
+// (three at its seed, 2026-11-16).
+const FILLED_AT_LEAST = 2
+
 describe('a gesture made at the key', () => {
   it('lands in the window as the main process holds it, over the random walk', () => {
     const ctx = ctxOf()
     const random = seeded(0x9a8a)
     // The per-tag field settings change nothing a gesture reads.
     const { ops, at, pick } = walkOps(ctx, random, { tagSettings: false })
+    // A row a gesture puts under a new parent fills its status from the row
+    // above (docs/plans/field-from-parent.md): the window sends the move with
+    // its token, and the row's disc lands with the change set.
+    updatePropertyDefinition(ctx, STATUS, { fromParent: true })
+    // Rows that rows go under, holding a status to lend: a step's fills
+    // the step from its project's.
+    for (const [row, option, name] of [[PROJECT, DONE, 'Done'], [STEP, TODO, 'Todo'], [PERSON, TODO, 'Todo'], [FILM, DONE, 'Done']] as const) {
+      addTag(ctx, row, 'task')
+      const field = getBlockProperties(ctx, row).find((p) => p.propertyId === STATUS)
+      if (field !== undefined && field.values.length === 0) addPropertyValue(ctx, field, name, option)
+    }
+    let filled = 0
+    // Its own picks, so the walk's others keep their path.
+    const tagging = seeded(0x7a6)
     let made = 0
     let reified = 0
     let created = 0
@@ -487,6 +548,18 @@ describe('a gesture made at the key', () => {
           }
         } catch {
           // Refused (a node inside itself): the walk goes on.
+        }
+      }
+      // Every tenth step, an outline row tagged #task, its status empty
+      // unless the row it stands under lends one: a row a gesture can put
+      // under a row holding a status, which fills it.
+      if (step % 10 === 3) {
+        const rows = [...everyList(ctx).values()].flat().filter((r) => outlineRow(r) && (r.block.kind ?? null) === null)
+        const row = rows[Math.floor(tagging() * rows.length)]
+        try {
+          if (row !== undefined) addTag(ctx, row.block.id, 'task')
+        } catch {
+          // A block that takes no tag: the walk goes on.
         }
       }
       // Every tenth step, a view on an outline row's own list, or none:
@@ -732,7 +805,8 @@ describe('a gesture made at the key', () => {
         if (made_ !== null && movesDoneOutOfSight(before, made_.edit.ops, new Map([...rowsMovedBy(before, made_.edit.ops), ...(made_.rows ?? [])]))) made_ = null
       }
       if (made_ === null) continue
-      const { edit } = made_
+      // Sent as the window sends it (`editAtKey`): a token on each move under a new parent.
+      const edit = withFillTokens(made_.edit, randomUUID)
       const window = landed(before, made_, overrides)
       // A text's write points a link at the node its target stands for (a
       // stand-in, one link alone), label kept (`canonicalizeContentLinks`):
@@ -761,8 +835,14 @@ describe('a gesture made at the key', () => {
       if (edit.ops.some((op) => op.kind === 'unwrap')) unwrapped++
       if (edit.ops.filter((op) => op.kind === 'move').length > 1) runs++
       if (overrides.size > 0) viewMoves++
-      const leave = elsewhere(edit, before, repointed)
-      const diff = differences(window, everyList(ctx), leave, touchedBy(edit), readLater(edit, before, leave))
+      // What the moves filled lands with the change set (your answer of
+      // 2026-11-16): each filled block's rows take their disc, and the nodes
+      // its values name count one value more.
+      const fills = fillsOf(edit)
+      if (fills.size > 0) filled++
+      const leave = new Set([...elsewhere(edit, before, repointed), ...[...fills.values()].flat()])
+      const later = new Set([...readLater(edit, before, leave), ...orderedByFill(before, fills, overrides)])
+      const diff = differences(withFilled(window, fills), everyList(ctx), leave, touchedBy(edit), later)
       expect(diff, `step ${step}: ${JSON.stringify(edit)}`).toEqual([])
       // A row the edit placed takes a position no other row under its
       // parent holds, a done task its view hides among them.
@@ -783,6 +863,7 @@ describe('a gesture made at the key', () => {
     expect(viewMoves).toBeGreaterThan(5)
     expect(pasted).toBeGreaterThan(20)
     expect(duplicated).toBeGreaterThan(10)
+    expect(filled).toBeGreaterThan(FILLED_AT_LEAST)
   // About 40 s alone; beside the writer's walk in the full suite, three times that.
   }, 300_000)
 
@@ -818,6 +899,40 @@ describe('a gesture made at the key', () => {
     expect(hiddenOf(listKey(PROJECT))).toEqual([ticked.position])
     expect(again.position).not.toBe(ticked.position)
     expect(tiesMadeBy({ ops: [again] })).toEqual([])
+  })
+
+  // A row a Tab puts into a list a view sorts by a field takes its place
+  // there by the value the move fills (docs/plans/field-from-parent.md): the
+  // window reads the list ahead with the fill made, so the row lands where
+  // it stays, its disc with it.
+  it('reads a move into a list a view sorts by a field ahead with its fill made', () => {
+    const ctx = ctxOf()
+    updatePropertyDefinition(ctx, STATUS, { fromParent: true })
+    const statusOf = (blockId: string) => getBlockProperties(ctx, blockId).find((p) => p.propertyId === STATUS)!
+    addTag(ctx, PROJECT, 'task')
+    addPropertyValue(ctx, statusOf(PROJECT), 'Done', DONE)
+    // The step under it holds Todo; a task on Home, after the project, holds none.
+    addTag(ctx, STEP, 'task')
+    for (const v of statusOf(STEP).values) removePropertyValue(ctx, v.id)
+    addPropertyValue(ctx, statusOf(STEP), 'Todo', TODO)
+    setBlockView(ctx, PROJECT, { sort: { by: 'field', propertyId: STATUS, desc: true }, groupPropertyId: null, hideDone: false, showFields: null, showPath: false })
+    const home = getChildren(ctx, HOME)
+    const after = home.findIndex((r) => r.block.id === PROJECT)
+    const task = createBlock(ctx, 'a loose task', null, HOME, generateKeyBetween(home[after]!.placement.position, home[after + 1]?.placement.position ?? null)).block.id
+    addTag(ctx, task, 'task')
+    expect(statusOf(task).values).toEqual([])
+    const at = getChildren(ctx, HOME).find((r) => r.block.id === task)!.placement
+    const kids = getChildren(ctx, PROJECT)
+    const tab: MoveOp = { kind: 'move', placementId: at.id, blockId: task, from: { parentId: HOME, position: at.position }, to: { parentId: PROJECT, position: generateKeyBetween(kids.at(-1)?.placement.position ?? null, null) } }
+    const order = (rows: readonly BlockWithPlacement[]) => rows.map((r) => [r.block.id, r.facts?.fields])
+    const ahead = previewOutlineEdit(ctx, { ops: [tab] }, [PROJECT])![0]!
+    // Read ahead with no fill, as an undo's move carries none: another order.
+    const unfilled = previewOutlineEdit(ctx, { ops: [{ ...tab, unfill: 'none' }] }, [PROJECT])![0]!
+    expect(order(unfilled)).not.toEqual(order(ahead))
+    applyOutlineEdit(ctx, withFillTokens({ ops: [tab] }, randomUUID))
+    expect(statusOf(task).values.map((v) => v.refBlockId)).toEqual([DONE])
+    expect(order(ahead)).toEqual(order(getChildren(ctx, PROJECT)))
+    expect(ahead.find((r) => r.block.id === task)?.facts?.fields).toBe('held')
   })
 
   it('refuses an edit whose row moved since it was made, writing nothing', () => {

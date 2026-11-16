@@ -617,7 +617,10 @@ function replayOps(batch: Batch, dir: 'undo' | 'redo', at: number): OutlineOp[] 
         const [from, to] = undo
           ? [{ parentId: c.newParentId, position: c.newPos }, { parentId: c.oldParentId, position: c.oldPos }]
           : [{ parentId: c.oldParentId, position: c.oldPos }, { parentId: c.newParentId, position: c.newPos }]
-        ops.push({ kind: 'move', placementId: c.placementId, blockId: c.blockId, from, to })
+        // Its fill from the row above: taken away by the undo, written again
+        // by the redo with the same ids (docs/plans/field-from-parent.md).
+        const fill = c.fill === undefined ? {} : undo ? { unfill: c.fill } : { fill: c.fill }
+        ops.push({ kind: 'move', placementId: c.placementId, blockId: c.blockId, from, to, ...fill })
         break
       }
       case 'createBlock': {
@@ -904,7 +907,9 @@ async function applyCommand(
       // one move into the Library the main process allows.
       const restoringLibrary =
         dir === 'undo' && cmd.oldParentId === LIBRARY_BLOCK_ID && cmd.newParentId !== LIBRARY_BLOCK_ID
-      await svc.movePlacement(cmd.placementId, parent, pos, undoingPromotion, restoringLibrary)
+      // Undo takes the move's fill away; redo fills again, the same ids.
+      if (cmd.fill === undefined) await svc.movePlacement(cmd.placementId, parent, pos, undoingPromotion, restoringLibrary)
+      else await svc.movePlacement(cmd.placementId, parent, pos, undoingPromotion, restoringLibrary, dir === 'undo' ? { unfill: cmd.fill } : { fill: cmd.fill })
       return
     }
     case 'addTag': {

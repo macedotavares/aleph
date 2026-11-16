@@ -134,6 +134,12 @@ export interface PasteReceipt {
   replaced: string | null
   /** Tag blocks the paste made for tag names the workspace didn't have: undo trashes them. */
   tagBlocks: string[]
+  /**
+   * The token of the fill a cut's row moved back in, or a node placed, took
+   * from the row it went under (docs/plans/field-from-parent.md): undo takes
+   * those values away, and redo writes them again with the same ids.
+   */
+  fill?: string
 }
 
 /** What a paste or a Duplicate made, for the renderer to land and to record. */

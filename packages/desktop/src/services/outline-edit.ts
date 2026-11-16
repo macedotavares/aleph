@@ -4,7 +4,7 @@
 // applies it in one transaction. A refusal reads the lists again, so the
 // rows go back where the main process keeps them, and the step goes.
 
-import { contentKind, type BlockWithPlacement, type OutlineEdit, type OutlineEditAnswer, type OutlineOp } from '@aleph/shared'
+import { contentKind, withFillTokens, type BlockWithPlacement, type OutlineEdit, type OutlineEditAnswer, type OutlineOp } from '@aleph/shared'
 import type { EditLanding } from '../contexts/DataVersion.js'
 import { bridgeEditRows, bridgeLandEdit, bridgeSettleEdit } from './data-version-bridge.js'
 import { historyStore } from './history/history-store.js'
@@ -46,7 +46,9 @@ export interface AtKey extends EditLanding {
  * changes: the caller goes the main process's way.
  */
 export function editAtKey(made: AtKey): boolean {
-  const { edit } = made
+  // A move under a new parent fills a field from the row above; its token
+  // names that fill for the undo (docs/plans/field-from-parent.md).
+  const edit = withFillTokens(made.edit, () => crypto.randomUUID())
   const seq = bridgeLandEdit(edit.ops, made.lists, { ...made, ...(made.rows !== undefined ? { made: made.rows } : {}) })
   if (seq === null) return false
   const step = historyStore.recordStep(made.label, edit.ops.map(commandOf), made.primaryBlockId, made.caretBefore)
@@ -128,6 +130,7 @@ function commandOf(op: OutlineOp): Command {
         newParentId: op.to.parentId,
         newPos: op.to.position,
         blockId: op.blockId,
+        ...(op.fill !== undefined ? { fill: op.fill } : {}),
       }
     case 'reify':
       return {

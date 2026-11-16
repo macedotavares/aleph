@@ -2710,6 +2710,8 @@ export function addPropertyValue(
   field: FieldAddress,
   value: string,
   refBlockId: string | null,
+  /** The value's id, where the caller makes it: a move's fill (./field-from-parent.ts). */
+  id?: string,
 ): PropertyValue {
   const { db } = ctx
   const now = nowMs()
@@ -2721,7 +2723,7 @@ export function addPropertyValue(
       [propertyId],
     ) ?? -1
   const position = maxPos + 1
-  const valId = randomUUID()
+  const valId = id ?? randomUUID()
   // Defensive: callers pass plain text in `value`, but if pill source
   // ever leaks in we'd round-trip into the same nested-link corruption
   // that updateBlock guards against. Strip pills here too.

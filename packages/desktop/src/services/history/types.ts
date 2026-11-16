@@ -80,6 +80,12 @@ export type Command =
       newPos: string
       /** The row's block, for a step made at the key, which undo replays at the key too (P4). */
       blockId?: string
+      /**
+       * A gesture's move under a new parent: the token its fill from the row
+       * above took (docs/plans/field-from-parent.md). Undo takes that fill
+       * away as it moves the row back; redo fills again with the same ids.
+       */
+      fill?: string
     }
   // `receipt` names the tag's block, when the tag was new, and the Template
   // rows the tag seeded: undo takes them away with the tag. Redo tags again

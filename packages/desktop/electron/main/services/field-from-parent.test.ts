@@ -1,18 +1,26 @@
 // A field filled from the row above (docs/plans/field-from-parent.md): a
 // tag's field switched on takes, empty, the value of the row it stands
 // under, or that row itself when it is a value the field takes; once,
-// before the defaults, never over a value or into a field taken off.
+// before the defaults, never over a value or into a field taken off. A row
+// a gesture puts under a new parent fills the same way, and the undo's move
+// back takes exactly that fill away (your answer of 2026-11-15).
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
+import type { MoveOp } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { serializeWorkspace } from '../org-sync/sync.js'
 import type { Ctx } from './context.js'
-import { addTag, createBlock, getBlockProperties, getPropertyDefinition, hideBlockField, updatePropertyDefinition } from './blocks.js'
+import { addTag, createBlock, getBlockProperties, getPropertyDefinition, hideBlockField, removePropertyValue, updatePropertyDefinition } from './blocks.js'
+import { applyOutlineEdit } from './outline-edit.js'
+import { fillValueId, moveFilling } from './field-from-parent.js'
+import { copyRows } from './rows-clipboard.js'
+import { pasteRows, redoPasteRows, undoPasteRows } from './paste-rows.js'
+import { deleteRendering } from './delete-rendering.js'
 
 const STAMP = '[2026-11-14 Sat 09:00]'
 const h = (lvl: number, title: string, id: string, extra = '') =>
@@ -69,6 +77,11 @@ afterEach(() => {
 
 const valuesOf = (blockId: string, propertyId: string) =>
   (getBlockProperties(ctx(), blockId).find((p) => p.propertyId === propertyId)?.values ?? []).map((v) => [v.value, v.refBlockId])
+const valueIds = (blockId: string, propertyId: string) =>
+  (getBlockProperties(ctx(), blockId).find((p) => p.propertyId === propertyId)?.values ?? []).map((v) => v.id)
+const placementOf = (blockId: string, parentId: string) =>
+  db.prepare('SELECT id, position FROM placements WHERE block_id = ? AND parent_id = ?').get(blockId, parentId) as { id: string; position: string }
+const HOME = '00000000-0000-0000-0000-000000000008'
 
 describe('a field filled from the row above', () => {
   it('reads its switch from the definition’s drawer, and writes it back', () => {
@@ -123,5 +136,110 @@ describe('a field filled from the row above', () => {
     addTag(ctx(), BRIEF, 'tarefa')
     expect(valuesOf(BRIEF, PROJECTO)).toEqual([])
     expect(serializeWorkspace(db)).not.toContain(':FROM_PARENT:')
+  })
+})
+
+describe('a row a gesture puts under a new parent', () => {
+  /** A #tarefa written on Home, its projecto empty: Home holds none, and no projecto names it. */
+  const task = (text = 'send the deck'): string => {
+    const row = createBlock(ctx(), text, null, HOME, 'z0')
+    addTag(ctx(), row.block.id, 'tarefa')
+    expect(valuesOf(row.block.id, PROJECTO)).toEqual([])
+    return row.block.id
+  }
+  /** A move at the key, as the window sends it, and the move back an undo sends. */
+  const move = (blockId: string, from: string, to: string, extra: Partial<Pick<MoveOp, 'fill' | 'unfill'>> = {}): MoveOp => {
+    const at = placementOf(blockId, from)
+    return { kind: 'move', placementId: at.id, blockId, from: { parentId: from, position: at.position }, to: { parentId: to, position: 'y0' }, ...extra }
+  }
+
+  it('takes the new parent’s value on a Tab; the undo’s move back takes it away, and the redo writes it again with the same id', () => {
+    const t = task()
+    applyOutlineEdit(ctx(), { ops: [move(t, HOME, MEETING, { fill: 'tab-1' })] })
+    expect(valuesOf(t, PROJECTO)).toEqual([['CardAvantaj', CARD]])
+    expect(valuesOf(t, WHO)).toEqual([])
+    const filled = valueIds(t, PROJECTO)
+    expect(filled).toEqual([fillValueId('tab-1', t, PROJECTO, 0, 'value')])
+    applyOutlineEdit(ctx(), { ops: [move(t, MEETING, HOME, { unfill: 'tab-1' })] })
+    expect(valuesOf(t, PROJECTO)).toEqual([])
+    applyOutlineEdit(ctx(), { ops: [move(t, HOME, MEETING, { fill: 'tab-1' })] })
+    expect(valueIds(t, PROJECTO)).toEqual(filled)
+  })
+
+  it('takes the page it goes onto when the page is a value the field takes, the main process’s way (Shift+Tab, Move to…)', () => {
+    const row = createBlock(ctx(), 'book the room', null, UNDER_CC, 'a0').block.id
+    addTag(ctx(), row, 'tarefa')
+    expect(valuesOf(row, PROJECTO)).toEqual([])
+    const at = placementOf(row, UNDER_CC)
+    moveFilling(ctx(), at.id, CC, 'y0', false, false, { fill: 'out-1' })
+    expect(valuesOf(row, PROJECTO)).toEqual([['Command Center', CC]])
+    moveFilling(ctx(), at.id, UNDER_CC, at.position, false, false, { unfill: 'out-1' })
+    expect(valuesOf(row, PROJECTO)).toEqual([])
+    expect(placementOf(row, UNDER_CC).position).toBe(at.position)
+  })
+
+  it('fills nothing on a move within one parent, nor on an undo’s move back', () => {
+    // Under the meeting, its value taken away by hand: empty where a fill could come from.
+    const row = createBlock(ctx(), 'call Ana', null, MEETING, 'b0').block.id
+    addTag(ctx(), row, 'tarefa')
+    for (const id of valueIds(row, PROJECTO)) removePropertyValue(ctx(), id)
+    applyOutlineEdit(ctx(), { ops: [move(row, MEETING, MEETING, { fill: 'reorder' })] })
+    expect(valuesOf(row, PROJECTO)).toEqual([])
+    // An undo's move back carries no fill: under the meeting again, it takes nothing.
+    const t = task()
+    applyOutlineEdit(ctx(), { ops: [move(t, HOME, MEETING, { unfill: 'never-filled' })] })
+    expect(valuesOf(t, PROJECTO)).toEqual([])
+  })
+
+  it('never writes over a value, and a later move’s undo leaves an earlier move’s fill', () => {
+    const t = task()
+    applyOutlineEdit(ctx(), { ops: [move(t, HOME, MEETING, { fill: 'first' })] })
+    applyOutlineEdit(ctx(), { ops: [move(t, MEETING, CC, { fill: 'second' })] })
+    expect(valuesOf(t, PROJECTO)).toEqual([['CardAvantaj', CARD]])
+    applyOutlineEdit(ctx(), { ops: [move(t, CC, MEETING, { unfill: 'second' })] })
+    expect(valuesOf(t, PROJECTO)).toEqual([['CardAvantaj', CARD]])
+    applyOutlineEdit(ctx(), { ops: [move(t, MEETING, HOME, { unfill: 'first' })] })
+    expect(valuesOf(t, PROJECTO)).toEqual([])
+  })
+
+  it('fills nothing into a field taken off the row', () => {
+    const t = task()
+    hideBlockField(ctx(), t, PROJECTO)
+    applyOutlineEdit(ctx(), { ops: [move(t, HOME, MEETING, { fill: 'tab-1' })] })
+    expect(valuesOf(t, PROJECTO)).toEqual([])
+  })
+
+  it('fills a cut’s row pasted under a new parent; the paste’s undo takes it away, and its redo writes it again', () => {
+    const t = task()
+    const placement = placementOf(t, HOME).id
+    const payload = JSON.stringify(copyRows(ctx(), { rows: [{ placementId: placement, blockId: t }], mode: 'cut' }).payload)
+    deleteRendering(ctx(), placement)
+    const pasted = pasteRows(ctx(), { target: { kind: 'end', parentId: MEETING }, payload, text: '', asClones: false })
+    expect(pasted.rows[0]!.blockId).toBe(t)
+    expect(valuesOf(t, PROJECTO)).toEqual([['CardAvantaj', CARD]])
+    const filled = valueIds(t, PROJECTO)
+    undoPasteRows(ctx(), pasted.receipt)
+    expect(valuesOf(t, PROJECTO)).toEqual([])
+    redoPasteRows(ctx(), pasted.receipt)
+    expect(valueIds(t, PROJECTO)).toEqual(filled)
+  })
+
+  it('fills a node pasted as a clone under a new parent, and the paste’s undo takes it away', () => {
+    const t = task()
+    const payload = JSON.stringify(copyRows(ctx(), { rows: [{ placementId: placementOf(t, HOME).id, blockId: t }], mode: 'copy' }).payload)
+    const pasted = pasteRows(ctx(), { target: { kind: 'end', parentId: MEETING }, payload, text: '', asClones: true })
+    expect(pasted.rows[0]!.blockId).toBe(t)
+    expect(valuesOf(t, PROJECTO)).toEqual([['CardAvantaj', CARD]])
+    undoPasteRows(ctx(), pasted.receipt)
+    expect(valuesOf(t, PROJECTO)).toEqual([])
+  })
+
+  it('names a fill’s values by ids its token makes: the same for the same move, a UUID of version 8', () => {
+    const one = fillValueId('tok', BRIEF, PROJECTO, 0, 'value')
+    expect(fillValueId('tok', BRIEF, PROJECTO, 0, 'value')).toBe(one)
+    expect(fillValueId('tok', BRIEF, PROJECTO, 1, 'value')).not.toBe(one)
+    expect(fillValueId('tok', BRIEF, PROJECTO, 0, 'node')).not.toBe(one)
+    expect(fillValueId('other', BRIEF, PROJECTO, 0, 'value')).not.toBe(one)
+    expect(one).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u)
   })
 })

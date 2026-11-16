@@ -1261,6 +1261,19 @@ its settings, rows with a hollow `◦` bullet:
   extending the field's tag included, a field × took off left alone), one
   undo step. Today and Now ask nothing; Block created fills each block's
   own date.
+- **Fill from the row above** (`docs/plans/field-from-parent.md`, built
+  2026-11-14 and 2026-11-16): On or Off (default Off), a Switch. On, an
+  empty field takes the value of the row it stands under, or that row
+  itself when it is a value the field takes (an option, or a node another
+  block's value of the field names: a task on Command Center's page takes
+  Command Center), once, before the Default: when a tag brings the field to
+  a row (typed, a child tag, a paste of tagged rows), and when a gesture
+  puts a row under a new parent (Tab, Shift+Tab, a drag, a merge's rows,
+  Move to…, a cut's rows pasted back, a node pasted as a clone). A value is
+  never written over, a field × took off takes nothing, and the gesture's
+  undo takes the fill with it. The row moves in the first frame and its
+  disc follows when the write answers. Kept as `:FROM_PARENT: t` on the
+  definition, written only when on.
 
 Values and Suggest saved show for Text and Number only; Set by for a Date;
 Multi and Default not for a field set by a variable, and Default not for a

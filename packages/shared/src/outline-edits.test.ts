@@ -14,6 +14,7 @@ import {
   rowsMovedBy,
   splitEdit,
   tickEdit,
+  withFillTokens,
   type Merge,
 } from './outline-edits.js'
 import type { BlockWithPlacement, RowFacts } from './types/block.js'
@@ -55,6 +56,27 @@ function outline() {
   ])
   return { a, b, c, a1, home, lists }
 }
+
+// A gesture's move under a new parent carries a token, which names the
+// fill from the row above it makes (docs/plans/field-from-parent.md).
+describe('a move’s fill token', () => {
+  const move = (from: string, to: string, extra: { fill?: string; unfill?: string } = {}) =>
+    ({ kind: 'move' as const, placementId: `p-${from}-${to}`, blockId: 'r', from: { parentId: from, position: 'a0' }, to: { parentId: to, position: 'b0' }, ...extra })
+  let n = 0
+  const token = () => `t${++n}`
+
+  it('goes on each move under a new parent, and on nothing else', () => {
+    n = 0
+    const edit = { ops: [move('a', 'b'), move('a', 'a'), { kind: 'text' as const, blockId: 'r', content: 'x', before: '', at: 1 }, move('b', 'c')] }
+    const out = withFillTokens(edit, token)
+    expect(out.ops.map((op) => (op.kind === 'move' ? op.fill ?? null : null))).toEqual(['t1', null, null, 't2'])
+  })
+
+  it('leaves a move that carries one, or an undo’s move back, as it is', () => {
+    const edit = { ops: [move('a', 'b', { fill: 'kept' }), move('b', 'a', { unfill: 'kept' })] }
+    expect(withFillTokens(edit, token)).toBe(edit)
+  })
+})
 
 describe('Tab at the key', () => {
   it('moves the row last under the row above, and counts it there', () => {

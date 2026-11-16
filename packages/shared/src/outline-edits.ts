@@ -1117,6 +1117,21 @@ function applyReify(
 }
 
 /**
+ * The edit with a token, from `token`, on each move that puts a row under a
+ * new parent and carries none: a gesture's move, whose row's fields
+ * switched on to fill from the row above take the new parent's values, the
+ * values' ids made from the token (docs/plans/field-from-parent.md). The
+ * step keeps it, so its undo names that fill before the main process
+ * answers, and a redo writes the same values again. An undo's move back
+ * carries its `unfill` and fills nothing.
+ */
+export function withFillTokens(edit: OutlineEdit, token: () => string): OutlineEdit {
+  const fills = (op: OutlineOp): op is MoveOp => op.kind === 'move' && op.to.parentId !== op.from.parentId && op.fill === undefined && op.unfill === undefined
+  if (!edit.ops.some(fills)) return edit
+  return { ...edit, ops: edit.ops.map((op) => (fills(op) ? { ...op, fill: token() } : op)) }
+}
+
+/**
  * Whether an op moves a row under a block inside its own subtree, as `lists`
  * show it, a wrapper the edit makes standing where its clone stood: cut off
  * from every root, which the main process refuses. A subtree the window

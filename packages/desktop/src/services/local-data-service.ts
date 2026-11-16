@@ -1,4 +1,4 @@
-import type { ChildPlace, ChildrenWindowRead, ClearedTemplateMark, ConvertedToClone, EntriesWindowRead, RemovedEmptyRow, RemovedValue, RemovedRow, ListWindow, Clipping, OutlineEdit, OutlineEditAnswer, InverseRelation, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, RestoredBlock, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload, DayRows } from '@aleph/shared'
+import type { ChildPlace, ChildrenWindowRead, ClearedTemplateMark, ConvertedToClone, EntriesWindowRead, RemovedEmptyRow, RemovedValue, RemovedRow, ListWindow, Clipping, MoveFill, OutlineEdit, OutlineEditAnswer, InverseRelation, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, RestoredBlock, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload, DayRows } from '@aleph/shared'
 import type {
   CaptureDraft,
   HiddenBlockField,
@@ -157,6 +157,8 @@ export interface LocalDataService {
     undoingPromotion?: boolean,
     /** Only history replay sets this: undo of a move out of the Library. */
     restoringLibrary?: boolean,
+    /** A gesture's move fills a field from the row above; an undo's takes the fill away. */
+    fill?: MoveFill,
   ): Promise<Placement>
   /** A row's gesture as the window made it at the key (P4): one transaction, refused whole. */
   applyOutlineEdit(edit: OutlineEdit): Promise<OutlineEditAnswer>
@@ -495,8 +497,9 @@ class ElectronLocalDataService implements LocalDataService {
     newPosition: string,
     undoingPromotion?: boolean,
     restoringLibrary?: boolean,
+    fill?: MoveFill,
   ) {
-    return ipc.movePlacement(placementId, newParentId, newPosition, undoingPromotion, restoringLibrary)
+    return ipc.movePlacement(placementId, newParentId, newPosition, undoingPromotion, restoringLibrary, fill)
   }
   applyOutlineEdit(edit: OutlineEdit) { return ipc.applyOutlineEdit(edit) }
   childTagsUnder(ids: string[]) { return ipc.childTagsUnder(ids) }

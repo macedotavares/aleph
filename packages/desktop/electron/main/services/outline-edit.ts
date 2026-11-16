@@ -8,7 +8,7 @@
 // row somewhere other than where the window put it: the window then reads
 // its lists again, and the row goes back.
 
-import type { BlockWithPlacement, CreateOp, MoveOp, NoteOp, OutlineEdit, OutlineEditAnswer, OutlineOp, ReifyOp, RemovedRow, RestoreOp, TaskOp, TaskStateChange, TextOp, TrashOp, UnwrapOp } from '@aleph/shared'
+import { withFillTokens, type BlockWithPlacement, type CreateOp, type MoveOp, type NoteOp, type OutlineEdit, type OutlineEditAnswer, type OutlineOp, type ReifyOp, type RemovedRow, type RestoreOp, type TaskOp, type TaskStateChange, type TextOp, type TrashOp, type UnwrapOp } from '@aleph/shared'
 import { createBlock, setBlockNote, setTaskState, updateBlock } from './blocks.js'
 import { AppError, type Ctx } from './context.js'
 import { deleteRendering } from './delete-rendering.js'
@@ -16,6 +16,7 @@ import { restoreTaskFields } from './tag-tasks.js'
 import { restoreBlock } from './trash.js'
 import { convertToClone, getChildrenOf, keepingOwnWrappers, movePlacement, reifyPlacementToWrapper } from './placements.js'
 import { applyChildTags } from './tag-children.js'
+import { fillOnMove, unfillOnMove } from './field-from-parent.js'
 
 export function applyOutlineEdit(ctx: Ctx, edit: OutlineEdit): OutlineEditAnswer {
   return ctx.db.transaction(() => ({ receipts: edit.ops.map((op) => applyOp(ctx, op)) }))()
@@ -29,10 +30,14 @@ export function applyOutlineEdit(ctx: Ctx, edit: OutlineEdit): OutlineEditAnswer
  */
 export function previewOutlineEdit(ctx: Ctx, edit: OutlineEdit, parentIds: Array<string | null>): BlockWithPlacement[][] | null {
   const quiet: Ctx = { ...ctx, requestOrgSync: () => {} }
+  // A gesture read ahead: its moves under a new parent fill as the edit
+  // will, so a list a view sorts or groups by the field places the row
+  // where it will stay (docs/plans/field-from-parent.md).
+  const ahead = withFillTokens(edit, () => 'read-ahead')
   return keepingOwnWrappers(ctx, () => {
     ctx.db.exec('SAVEPOINT outline_preview')
     try {
-      for (const op of edit.ops) applyOp(quiet, op)
+      for (const op of ahead.ops) applyOp(quiet, op)
       return getChildrenOf(quiet, parentIds)
     } catch {
       return null
@@ -172,8 +177,14 @@ function applyMove(ctx: Ctx, op: MoveOp): void {
   if (at === undefined || at.block_id !== op.blockId || at.parent_id !== op.from.parentId || at.position !== op.from.position) {
     throw AppError.invalidInput(`The row moved since the edit was made: ${op.placementId}`)
   }
+  // An undo's move back takes away what the move filled (./field-from-parent.ts).
+  if (op.unfill !== undefined) unfillOnMove(ctx, op.blockId, op.unfill)
   const placed = movePlacement(ctx, op.placementId, op.to.parentId, op.to.position)
   if (placed.parentId !== op.to.parentId || placed.position !== op.to.position) {
     throw AppError.invalidInput(`The row went somewhere else than the edit put it: ${op.placementId}`)
   }
+  // A gesture's move under a new parent fills the row's fields switched on
+  // to fill from the row above; the window's lists take them with the
+  // change set (your answer of 2026-11-16).
+  if (op.fill !== undefined && op.to.parentId !== op.from.parentId) fillOnMove(ctx, op.blockId, op.to.parentId, op.fill)
 }

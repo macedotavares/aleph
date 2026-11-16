@@ -1,4 +1,4 @@
-import type { ChildrenWindowRead, ClearedTemplateMark, EntriesWindowRead, Clipping, KeepTrailRequest, OutlineEdit, RemovedRow, ReplaceTrailPathRequest, WorkspaceReload } from '@aleph/shared'
+import type { ChildrenWindowRead, ClearedTemplateMark, EntriesWindowRead, Clipping, KeepTrailRequest, MoveFill, OutlineEdit, RemovedRow, ReplaceTrailPathRequest, WorkspaceReload } from '@aleph/shared'
 import type {
   HiddenBlockField,
   RestoreReceipt,
@@ -248,8 +248,9 @@ export class RecordedLocalDataService implements LocalDataService {
     newPosition: string,
     undoingPromotion?: boolean,
     restoringLibrary?: boolean,
+    fill?: MoveFill,
   ) {
-    return this.raw.movePlacement(placementId, newParentId, newPosition, undoingPromotion, restoringLibrary)
+    return this.raw.movePlacement(placementId, newParentId, newPosition, undoingPromotion, restoringLibrary, fill)
   }
   // Recorded at the key by `editAtKey` (../outline-edit.ts), which knows the step.
   applyOutlineEdit(edit: OutlineEdit) {

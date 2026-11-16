@@ -34,7 +34,11 @@ export async function recordMovePlacement(
   newParentId: string | null,
   newPos: string,
 ): Promise<void> {
-  await svc().movePlacement(placementId, newParentId, newPos)
+  // A gesture's move under a new parent fills the row's fields switched on
+  // to fill from the row above (docs/plans/field-from-parent.md); the token
+  // names that fill, which the undo takes away.
+  const fill = newParentId !== oldParentId ? crypto.randomUUID() : undefined
+  await svc().movePlacement(placementId, newParentId, newPos, false, false, fill === undefined ? {} : { fill })
   historyStore.run({
     kind: 'movePlacement',
     placementId,
@@ -42,6 +46,7 @@ export async function recordMovePlacement(
     oldPos,
     newParentId,
     newPos,
+    ...(fill !== undefined ? { fill } : {}),
   })
 }
 

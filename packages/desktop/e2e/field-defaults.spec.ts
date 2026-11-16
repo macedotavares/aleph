@@ -306,11 +306,14 @@ test('a Date set by Task done shows the tick, and goes empty on an untick', asyn
 const MEETING = id(30)
 const CARD = id(31)
 const PROJECTO = id(32)
+const BOOK = id(38)
+const HOME_ID = '00000000-0000-0000-0000-000000000008'
 const FROM_PARENT =
   h(1, 'Root', '00000000-0000-0000-0000-000000000001') +
   h(2, 'Home', '00000000-0000-0000-0000-000000000008') +
   h(3, 'Nexent weekly alignment  :reuniao:', MEETING, `:projecto: [[id:${CARD}][CardAvantaj]]\n`) +
   h(4, 'Send the brief', id(33)) +
+  h(3, 'Book the room  :tarefa:', BOOK) +
   h(3, 'CardAvantaj', CARD) +
   h(2, 'Tags', '00000000-0000-0000-0000-000000000004') +
   h(3, 'tarefa', id(34)) +
@@ -336,6 +339,39 @@ test('a task tagged under a meeting takes its projecto, and undo takes it away w
     await expect.poll(() => drawerOf(ws, id(33))).toContain(`:projecto: [[id:${CARD}][CardAvantaj]]`)
     await page.keyboard.press('Meta+z')
     await expect.poll(() => drawerOf(ws, id(33))).not.toContain(':projecto:')
+  } finally {
+    await ws.close()
+  }
+})
+
+// A task Tabbed under the meeting takes its projecto as it moves (your answer
+// of 2026-11-15), the disc landing a moment after (2026-11-16); undo moves it
+// back without it, and redo brings both again.
+test('a task Tabbed under a meeting takes its projecto; undo takes it away, redo brings it back', async () => {
+  const ws = await launchWith(FROM_PARENT)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    const book = page.locator('.block-editor-input', { hasText: /^Book the room/ }).first()
+    // Its bullet's disc, which says the row holds something: none while its field is empty.
+    const disc = page.locator(`.outline-item-row[data-row-block-id="${BOOK}"] .outline-item-bullet`).first()
+    await expect(disc).not.toHaveAttribute('data-collapsed', '')
+    await book.click()
+    await page.keyboard.press('End')
+    await page.keyboard.press('Tab')
+    // It stands under the meeting, its projecto CardAvantaj.
+    const parent = () => page.locator(`.outline-item-row[data-row-block-id="${BOOK}"]`).first().getAttribute('data-parent-block-id')
+    await expect.poll(parent).toBe(MEETING)
+    await expect.poll(() => drawerOf(ws, BOOK)).toContain(`:projecto: [[id:${CARD}][CardAvantaj]]`)
+    // The disc lands with the fill (your answer of 2026-11-16).
+    await expect(disc).toHaveAttribute('data-collapsed', '')
+    await page.keyboard.press('Meta+z')
+    await expect.poll(parent).toBe(HOME_ID)
+    await expect.poll(() => drawerOf(ws, BOOK)).not.toContain(':projecto:')
+    await expect(disc).not.toHaveAttribute('data-collapsed', '')
+    await page.keyboard.press('Meta+Shift+z')
+    await expect.poll(parent).toBe(MEETING)
+    await expect.poll(() => drawerOf(ws, BOOK)).toContain(`:projecto: [[id:${CARD}][CardAvantaj]]`)
   } finally {
     await ws.close()
   }

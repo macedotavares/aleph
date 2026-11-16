@@ -1,4 +1,4 @@
-import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, type DissolvedLibraryNode, type PasteReceipt } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, type DissolvedLibraryNode, type OutlineOp, type PasteReceipt } from '@aleph/shared'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { historyStore } from './history-store.js'
 import type { LocalDataService } from '../local-data-service.js'
@@ -219,6 +219,57 @@ describe('historyStore', () => {
         method: 'movePlacement',
         args: ['p1', 'parent-a', 'a0', false, false],
       })
+    })
+
+    // A gesture's move under a new parent filled a field from the row above
+    // (docs/plans/field-from-parent.md): undo takes that fill away as it
+    // moves the row back, and redo fills again with the same token.
+    it('takes a move’s fill away on undo, and fills again with the same token on redo', async () => {
+      historyStore.run({
+        kind: 'movePlacement',
+        placementId: 'p1',
+        oldParentId: 'parent-a',
+        oldPos: 'a0',
+        newParentId: 'parent-b',
+        newPos: 'b0',
+        fill: 'tok-1',
+      })
+      await historyStore.undo()
+      expect(recorder.calls.at(-1)).toEqual({
+        method: 'movePlacement',
+        args: ['p1', 'parent-a', 'a0', false, false, { unfill: 'tok-1' }],
+      })
+      await historyStore.redo()
+      expect(recorder.calls.at(-1)).toEqual({
+        method: 'movePlacement',
+        args: ['p1', 'parent-b', 'b0', false, false, { fill: 'tok-1' }],
+      })
+    })
+
+    it('replays a move made at the key with its fill: taken away on undo, made again with the same token on redo', async () => {
+      const sent: OutlineOp[][] = []
+      historyStore.setReplayAtKey((ops) => {
+        sent.push(ops)
+        return true
+      })
+      try {
+        const step = historyStore.recordStep(
+          'tab',
+          [{ kind: 'movePlacement', placementId: 'p1', oldParentId: 'parent-a', oldPos: 'a0', newParentId: 'parent-b', newPos: 'b0', blockId: 'r1', fill: 'tok-1' }],
+          null,
+        )!
+        step.rows = new Map()
+        await historyStore.undo()
+        expect(sent.at(-1)).toEqual([
+          { kind: 'move', placementId: 'p1', blockId: 'r1', from: { parentId: 'parent-b', position: 'b0' }, to: { parentId: 'parent-a', position: 'a0' }, unfill: 'tok-1' },
+        ])
+        await historyStore.redo()
+        expect(sent.at(-1)).toEqual([
+          { kind: 'move', placementId: 'p1', blockId: 'r1', from: { parentId: 'parent-a', position: 'a0' }, to: { parentId: 'parent-b', position: 'b0' }, fill: 'tok-1' },
+        ])
+      } finally {
+        historyStore.setReplayAtKey(() => false)
+      }
     })
 
     it('marks the undo of a move into Properties as undoing a promotion', async () => {
