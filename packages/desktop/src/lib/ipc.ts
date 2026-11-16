@@ -153,7 +153,6 @@ declare global {
       getWorkspaceSettings(): Promise<WorkspaceSettings>
       setWorkspaceSettings(patch: Partial<WorkspaceSettings>): Promise<WorkspaceSettings>
       onWorkspaceSettingsChanged(callback: (settings: WorkspaceSettings) => void): () => void
-      showEmojiPanel(): Promise<void>
       getKeymap(): Promise<Keymap>
       setKeymap(keymap: Keymap): Promise<void>
       onKeymapChanged(callback: (keymap: Keymap) => void): () => void
@@ -639,10 +638,6 @@ export async function setWorkspaceSettings(patch: Partial<WorkspaceSettings>): P
 /** A change to them in any window. Returns the unsubscribe; a no-op with no bridge. */
 export function onWorkspaceSettingsChanged(callback: (settings: WorkspaceSettings) => void): () => void {
   return typeof window.aleph?.onWorkspaceSettingsChanged !== 'function' ? () => {} : window.aleph.onWorkspaceSettingsChanged(callback)
-}
-
-export async function showEmojiPanel(): Promise<void> {
-  if (typeof window.aleph?.showEmojiPanel === 'function') await window.aleph.showEmojiPanel()
 }
 
 export async function getKeymap(): Promise<Keymap> {

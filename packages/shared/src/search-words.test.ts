@@ -6,6 +6,7 @@ import {
   holdsInOrder,
   matchRanges,
   matchesWords,
+  rankByNames,
   rankByWords,
   searchWords,
   typedWords,
@@ -81,6 +82,36 @@ describe('a list held in memory, ranked by the rule', () => {
 
   it('keeps every item, in its order, when nothing is typed', () => {
     expect(rankByWords(names, '  ', (n) => n).map((r) => r.item)).toEqual(names)
+  })
+})
+
+describe('items with several names, ranked by the best', () => {
+  // An emoji's names: its label in your language, in another, then its keywords.
+  const items = [
+    { e: '😉', names: ['piscar o olho', 'winking face', 'flirt heart wink'] },
+    { e: '❤️', names: ['coração vermelho', 'red heart', 'heart love'] },
+    { e: '♥️', names: ['naipe de copas', 'heart suit', 'card game'] },
+    { e: '🐈', names: ['gato', 'cat', 'pet'] },
+  ]
+  const cut = items.map((i) => ({ ...i, words: i.names.map(searchWords) }))
+  const ranked = (query: string, room?: number) => rankByNames(cut, query, (i) => i.words, room).map((r) => [r.item.e, r.match])
+
+  it('ranks by the first name that matches, then by how, then by the list', () => {
+    expect(ranked('heart')).toEqual([['♥️', WordMatch.NamedFrom], ['❤️', WordMatch.EveryWord], ['😉', WordMatch.EveryWord]])
+    expect(ranked('coracao')).toEqual([['❤️', WordMatch.NamedFrom]])
+    expect(ranked('gato')).toEqual([['🐈', WordMatch.Exactly]])
+  })
+
+  it('puts a typo after every match, asking all the names', () => {
+    expect(ranked('gaot')).toEqual([['🐈', WordMatch.Typo]])
+    expect(ranked('gaot', 0)).toEqual([])
+  })
+
+  it('with one name, is rankByWords', () => {
+    const names = ['Lusomar', 'Marta Miranda', 'Marina', 'Multibanco', 'Mariana Lopes']
+    for (const q of ['mari', 'miranda', 'lusomra', 'banco', '', 'zz']) {
+      expect(rankByNames(names, q, (n) => [searchWords(n)])).toEqual(rankByWords(names, q, (n) => n))
+    }
   })
 })
 

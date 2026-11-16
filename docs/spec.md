@@ -588,7 +588,11 @@ index, the vectors and the activity log stay in app data.
   folder, carried with it (since 2026-10-20,
   `docs/plans/workspace-settings.md`): its name, which stands apart from its
   folder's and shows in the switcher, the recent workspaces and the window's
-  title, and an emoji beside it, both set in Settings › Workspace; and since
+  title, and an emoji beside it, both set in Settings › Workspace, the emoji
+  from Aleph's own panel (since 2026-11-16, `docs/plans/emoji-panel.md`): a
+  search by name in English, Portuguese, French, Spanish, German and
+  Italian, the categories as tabs, Recent first, a skin tone kept for every
+  person emoji after; and since
   V2 the colours, the text settings, spellcheck, Calendar's continuous
   scrolling, the previews' answers, the shortcuts but the global keys, and
   the Sidebar page. The theme, the global keys and Record activity stay this

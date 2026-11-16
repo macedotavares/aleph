@@ -4,7 +4,10 @@ import { useSemanticStatus } from '../../hooks/useSemanticSearch.js'
 import { useWorkspaceDevices } from '../../hooks/useWorkspaceDevices.js'
 import { deviceLine } from '../../lib/device-line.js'
 import { useWorkspaceSettings } from '../../hooks/useWorkspaceSettings.js'
-import { getWorkspaceStatus, showEmojiPanel } from '../../lib/ipc.js'
+import { getWorkspaceStatus } from '../../lib/ipc.js'
+import { heldEmojiSet, loadEmojiSet } from '../../lib/emoji-source.js'
+import { rememberEmoji, untoned, type EmojiSet } from '../../lib/emoji-panel.js'
+import { EmojiPanel } from './EmojiPanel.js'
 import { RemoveButton } from '../buttons/RemoveButton.js'
 import { SettingsGroup, SettingsPage, SettingsRow } from './SettingsLayout.js'
 import { SETTINGS } from '../../lib/settings-catalog.js'
@@ -13,7 +16,7 @@ import { SETTINGS } from '../../lib/settings-catalog.js'
 // own name and emoji, kept in `.aleph/settings.json` in its folder and
 // carried with it. The name stands apart from the folder's, which stays as
 // it is, and shows in the switcher, the recent workspaces and the window's
-// title. The emoji comes from macOS's character picker.
+// title. The emoji comes from Aleph's own panel (docs/plans/emoji-panel.md).
 
 /** About how long, in words: a minute, minutes, hours. */
 function timeLeft(seconds: number): string {
@@ -66,17 +69,14 @@ function DevicesGroup() {
   )
 }
 
-/** The first character a person sees in `text`: an emoji, with its joiners and modifiers. */
-function firstGrapheme(text: string): string | null {
-  const segment = new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text)[Symbol.iterator]().next()
-  return segment.done ? null : segment.value.segment
-}
-
 export function WorkspaceSettingsSection() {
   const { settings, update } = useWorkspaceSettings()
   const [folder, setFolder] = useState('')
   const [draft, setDraft] = useState(settings.name ?? '')
-  const emojiInput = useRef<HTMLInputElement>(null)
+  const emojiButton = useRef<HTMLButtonElement>(null)
+  // The panel's emoji, read as the page opens so a click finds them.
+  const [emoji, setEmoji] = useState<EmojiSet | null>(heldEmojiSet)
+  const [picking, setPicking] = useState(false)
 
   useEffect(() => {
     void getWorkspaceStatus().then((s) => {
@@ -85,6 +85,13 @@ export function WorkspaceSettingsSection() {
     })
   }, [])
   useEffect(() => setDraft(settings.name ?? ''), [settings.name])
+  useEffect(() => {
+    let live = true
+    void loadEmojiSet().then((set) => live && setEmoji(set))
+    return () => {
+      live = false
+    }
+  }, [])
 
   const commitName = () => {
     const name = draft.trim()
@@ -104,14 +111,14 @@ export function WorkspaceSettingsSection() {
         >
           <span className="settings-workspace-emoji-box">
             <button
+              ref={emojiButton}
               type="button"
               className={settings.emoji === null ? 'btn settings-workspace-emoji' : 'btn settings-workspace-emoji has-emoji'}
               title="Choose the workspace's emoji"
-              onClick={() => {
-                // The picker types into whatever has focus: a field of our own.
-                emojiInput.current?.focus()
-                void showEmojiPanel()
-              }}
+              aria-expanded={picking}
+              // Opens once the panel's emoji are read: at once but for a
+              // click before the page's read has landed.
+              onClick={() => setPicking((p) => !p)}
             >
               {settings.emoji ?? 'Emoji…'}
             </button>
@@ -119,20 +126,19 @@ export function WorkspaceSettingsSection() {
               <RemoveButton className="settings-workspace-emoji-remove" onClick={() => void update({ emoji: null })} title="Remove the emoji" />
             )}
           </span>
-          <input
-            ref={emojiInput}
-            className="settings-workspace-emoji-input"
-            aria-label="Workspace emoji"
-            // The picker's popover is all that shows: no caret beside it.
-            data-drawn-caret="none"
-            tabIndex={-1}
-            value=""
-            onChange={(e) => {
-              const emoji = firstGrapheme(e.target.value.trim())
-              if (emoji !== null) void update({ emoji })
-              e.target.blur()
-            }}
-          />
+          {picking && emoji !== null && (
+            <EmojiPanel
+              set={emoji}
+              anchorEl={emojiButton.current}
+              trigger={emojiButton.current}
+              onClose={() => setPicking(false)}
+              onPick={(picked) => {
+                setPicking(false)
+                rememberEmoji(untoned(emoji, picked))
+                void update({ emoji: picked })
+              }}
+            />
+          )}
           <input
             className="input settings-workspace-name"
             aria-label="Workspace name"

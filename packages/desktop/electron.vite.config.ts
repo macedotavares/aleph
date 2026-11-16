@@ -2,6 +2,7 @@ import { defineConfig, externalizeDepsPlugin } from 'electron-vite'
 import react from '@vitejs/plugin-react'
 // @ts-expect-error: a plain script, with no types of its own.
 import { alephVersion } from './scripts/aleph-version.mjs'
+import { emojiDataPlugin } from './scripts/emoji-data.js'
 
 // Aleph's version, read once a build (the repo's root package.json, git's
 // count of commits and the commit): the main process's About panel and
@@ -65,7 +66,9 @@ export default defineConfig({
     // `lib/ipc.ts` and two service files — the whole point of the port's
     // frozen-UI rule.
     root: '.',
-    plugins: [react()],
+    // `virtual:aleph-emoji`, the emoji panel's data in six languages, joined
+    // once a build from emojibase's (docs/plans/emoji-panel.md).
+    plugins: [react(), emojiDataPlugin()],
     define: VERSION,
     build: {
       rollupOptions: { input: 'index.html' },

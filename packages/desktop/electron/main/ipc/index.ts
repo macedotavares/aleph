@@ -10,7 +10,7 @@
 
 import { HAS_WINDOW_MATERIAL, IS_MAC, liveSystemScheme, revealFiles } from '../platform.js'
 import { overCapture, refreshCaptureKey } from '../capture-window.js'
-import { app, BrowserWindow, dialog, ipcMain, nativeTheme, shell, systemPreferences } from 'electron'
+import { BrowserWindow, dialog, ipcMain, nativeTheme, shell, systemPreferences } from 'electron'
 import { takeOpenUrl } from '../url-scheme.js'
 import {
   DEFAULT_WORKSPACE_SETTINGS,
@@ -291,7 +291,6 @@ export function registerIpc(deps: IpcDeps): void {
     tellWindows(next)
     return next
   })
-  ipcMain.handle('aleph:show_emoji_panel', () => app.showEmojiPanel())
   ipcMain.handle('aleph:forget_recent_workspace', (_e, path: string) =>
     forgetRecentWorkspace(deps.appDataDir, path),
   )

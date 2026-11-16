@@ -8,6 +8,12 @@
         "regular"
       ]
     },
+    "animal_dog": {
+      "16": [
+        "regular",
+        "filled"
+      ]
+    },
     "arrow_counterclockwise": {
       "16": [
         "regular"
@@ -158,6 +164,18 @@
         "filled"
       ]
     },
+    "emoji": {
+      "16": [
+        "regular",
+        "filled"
+      ]
+    },
+    "flag": {
+      "16": [
+        "regular",
+        "filled"
+      ]
+    },
     "folder_add": {
       "24": [
         "regular"
@@ -177,6 +195,12 @@
         "regular"
       ]
     },
+    "food": {
+      "16": [
+        "regular",
+        "filled"
+      ]
+    },
     "globe": {
       "16": [
         "regular",
@@ -189,6 +213,12 @@
     "highlight": {
       "16": [
         "regular"
+      ]
+    },
+    "history": {
+      "16": [
+        "regular",
+        "filled"
       ]
     },
     "home": {
@@ -213,6 +243,12 @@
       ]
     },
     "library": {
+      "16": [
+        "regular",
+        "filled"
+      ]
+    },
+    "lightbulb": {
       "16": [
         "regular",
         "filled"
@@ -271,6 +307,12 @@
         "regular"
       ]
     },
+    "person": {
+      "16": [
+        "regular",
+        "filled"
+      ]
+    },
     "person_circle": {
       "20": [
         "regular"
@@ -297,6 +339,18 @@
     "settings": {
       "20": [
         "regular"
+      ]
+    },
+    "sport": {
+      "16": [
+        "regular",
+        "filled"
+      ]
+    },
+    "symbols": {
+      "16": [
+        "regular",
+        "filled"
       ]
     },
     "tag": {
@@ -339,6 +393,12 @@
     "text_underline": {
       "16": [
         "regular"
+      ]
+    },
+    "vehicle_car": {
+      "16": [
+        "regular",
+        "filled"
       ]
     },
     "weather_moon": {

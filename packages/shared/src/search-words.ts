@@ -265,32 +265,59 @@ export function wordMatchOf(words: readonly string[], typed: Typed): WordMatch |
  * come after. Nothing typed keeps every item, in its order.
  */
 export function rankByWords<T>(items: readonly T[], query: string, nameOf: (item: T) => string, room = Infinity): Array<{ item: T; match: WordMatch | null }> {
+  return rankByNames(items, query, (item) => [searchWords(nameOf(item))], room)
+}
+
+/**
+ * `rankByWords` for items with several names, each given as its words,
+ * cut as `searchWords` cuts them (an emoji's name in six languages, then
+ * its keywords): an item takes the first of its names that matches, and
+ * ranks by that name's place, then by how it matched, then by the list's
+ * order. One name is `rankByWords`. The words are given cut, so a list
+ * asked at every key cuts them once.
+ */
+export function rankByNames<T>(items: readonly T[], query: string, namesOf: (item: T) => ReadonlyArray<readonly string[]>, room = Infinity): Array<{ item: T; match: WordMatch | null }> {
   const typed = typedWords(query)
   if (typed.words.length === 0) return items.map((item) => ({ item, match: null }))
-  const named = items.map((item, i) => ({ item, i, words: searchWords(nameOf(item)) }))
-  const found: Array<{ item: T; i: number; match: WordMatch }> = []
-  const rest: typeof named = []
-  for (const n of named) {
-    const match = wordMatchOf(n.words, typed)
-    if (match === null) rest.push(n)
-    else found.push({ item: n.item, i: n.i, match })
-  }
+  const found: Array<{ item: T; i: number; name: number; match: WordMatch }> = []
+  const rest: Array<{ item: T; i: number; names: ReadonlyArray<readonly string[]> }> = []
+  items.forEach((item, i) => {
+    const names = namesOf(item)
+    for (let name = 0; name < names.length; name++) {
+      const match = wordMatchOf(names[name]!, typed)
+      if (match !== null) {
+        found.push({ item, i, name, match })
+        return
+      }
+    }
+    rest.push({ item, i, names })
+  })
   if (found.length < room && rest.length > 0) {
-    const dictionary = new Set(named.flatMap((n) => n.words))
+    const dictionary = new Set<string>()
+    items.forEach((item) => {
+      for (const words of namesOf(item)) for (const w of words) dictionary.add(w)
+    })
     const held = (t: string, k: number) => [...dictionary].some((w) => wordMatches(w, t, typed.variants[k]))
     // What each typed word may have meant: itself where some word holds it,
     // else, long enough, its neighbours among the list's words.
     const meant = typed.words.map((t, k) => (held(t, k) ? [t] : t.length >= TYPO_MIN_LETTERS ? editsOf(t).filter((e) => dictionary.has(e)) : []))
     const typo = meant.every((m) => m.length > 0) && meant.some((m, k) => m[0] !== typed.words[k])
     for (const n of rest) {
-      if (typo && meant.every((m) => m.some((t) => n.words.some((w) => w.startsWith(t))))) {
-        found.push({ item: n.item, i: n.i, match: WordMatch.Typo })
-      } else if (typed.words.every((t, k) => n.words.some((w) => wordMatches(w, t, typed.variants[k]) || (t.length >= 3 && w.includes(t))))) {
-        found.push({ item: n.item, i: n.i, match: WordMatch.Inside })
+      // The near kinds ask an item's words whole, as one name, ranked after
+      // every matched name.
+      const words = n.names.length === 1 ? n.names[0]! : n.names.flat()
+      const name = n.names.length
+      if (typo && meant.every((m) => m.some((t) => words.some((w) => w.startsWith(t))))) {
+        found.push({ item: n.item, i: n.i, name, match: WordMatch.Typo })
+      } else if (typed.words.every((t, k) => words.some((w) => wordMatches(w, t, typed.variants[k]) || (t.length >= 3 && w.includes(t))))) {
+        found.push({ item: n.item, i: n.i, name, match: WordMatch.Inside })
       }
     }
   }
-  return found.sort((a, b) => a.match - b.match || a.i - b.i).map(({ item, match }) => ({ item, match }))
+  const near = (m: WordMatch) => (isNearMatch(m) ? 1 : 0)
+  return found
+    .sort((a, b) => near(a.match) - near(b.match) || a.name - b.name || a.match - b.match || a.i - b.i)
+    .map(({ item, match }) => ({ item, match }))
 }
 
 /**

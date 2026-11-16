@@ -7103,10 +7103,142 @@ button.day-heading-label:hover {
   right: var(--space-2);
 }
 
-.settings-workspace-emoji-input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
+/* The workspace's emoji panel (design-system D124, docs/plans/emoji-panel.md):
+   the floor's glass, its pop held at its first frame until Frimousse has
+   drawn the grid, so the panel's first visible frame holds its emoji. */
+.emoji-panel {
+  /* Apple Color Emoji draws its picture above its line box's centre, by
+     0.055 of its size (1.1px at 20px, measured from the pixels): an emoji
+     drops by that to centre on its cell, or on a name's capitals, which
+     Geist centres on its line (e2e/workspace-settings.spec.ts). */
+  --emoji-drop: 0.055em;
+  /* Nine 32px squares, the grid's inset on the left, and the scrollbar's
+     11px on the right (global.css), which the grid keeps whether it shows
+     or not. */
+  width: calc(9 * 32px + var(--space-2) + 11px);
+  height: 388px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.emoji-panel:not(.is-drawn) {
+  animation-play-state: paused;
   pointer-events: none;
+}
+
+.emoji-panel-picker {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.emoji-panel-search {
+  flex: none;
+  margin: var(--space-4) var(--space-4) var(--space-2);
+}
+
+.emoji-panel-tabs {
+  flex: none;
+  display: flex;
+  justify-content: space-between;
+  padding: 0 var(--space-3) var(--space-2);
+  border-bottom: 1px solid var(--rule);
+}
+
+.emoji-panel-tab {
+  color: var(--ink-faint);
+}
+
+.emoji-panel-tab.is-current,
+.emoji-panel-tab:hover {
+  color: var(--ink);
+}
+
+.emoji-panel-viewport {
+  flex: 1;
+  min-height: 0;
+  padding: 0 0 var(--space-2) var(--space-2);
+}
+
+/* A category's head scrolls with its emoji; the grid's edges fade while
+   there's more past them, as every overlay list's do (D87, `.overlay-scroll`
+   on the viewport), and the tabs mark the category at the top. */
+.emoji-panel-head {
+  display: flex;
+  align-items: flex-end;
+  height: 28px;
+  padding: 0 var(--space-2) var(--space-2);
+}
+
+.emoji-panel-emoji {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  /* The centred picture moves down by half its padding. */
+  padding-top: calc(2 * var(--emoji-drop));
+  font-size: 22px;
+  line-height: 1;
+  cursor: default;
+}
+
+.emoji-panel-emoji[data-active] {
+  background: var(--surface-hover);
+}
+
+.emoji-panel-empty {
+  padding: var(--space-6) var(--space-2);
+  color: var(--ink-faint);
+  font-size: var(--type-caption-size);
+  text-align: center;
+}
+
+.emoji-panel-footer {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: 40px;
+  padding: 0 var(--space-3) 0 var(--space-5);
+  border-top: 1px solid var(--rule);
+}
+
+.emoji-panel-active {
+  font-family: var(--frimousse-emoji-font);
+  font-size: 20px;
+  line-height: 1;
+  translate: 0 var(--emoji-drop);
+}
+
+.emoji-panel-name,
+.emoji-panel-hint {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--type-caption-size);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.emoji-panel-name {
+  color: var(--ink);
+}
+
+.emoji-panel-hint {
+  color: var(--ink-faint);
+}
+
+.emoji-panel-tone {
+  margin-left: auto;
+  font-size: 16px;
+  line-height: 1;
 }

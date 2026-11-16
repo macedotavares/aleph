@@ -22,6 +22,16 @@ async function openWorkspacePage(page: Page): Promise<void> {
 
 const trigger = (page: Page) => page.locator('.sidebar-workspace-trigger')
 
+/** Opens the emoji panel, searches, and picks the first result, which must be `emoji`. */
+async function pickEmoji(page: Page, search: string, emoji: string): Promise<void> {
+  await page.locator('.settings-workspace-emoji').click()
+  await expect(page.locator('.emoji-panel.is-drawn')).toBeVisible()
+  await page.keyboard.type(search)
+  await expect(page.locator('.emoji-panel [role="row"] [frimousse-emoji]').first()).toHaveText(emoji)
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.emoji-panel')).toHaveCount(0)
+}
+
 test('a name and an emoji set in Settings show in the switcher and the title, and outlive a relaunch', async () => {
   const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
   let { page } = ws
@@ -42,9 +52,8 @@ test('a name and an emoji set in Settings show in the switcher and the title, an
     await expect(trigger(page).locator('.sidebar-workspace-trigger-name')).toHaveText('Notas de casa')
     await expect.poll(title).toContain('Notas de casa')
 
-    // The character picker types into the page's own field.
-    await page.getByLabel('Workspace emoji').focus()
-    await page.keyboard.insertText('🦊')
+    // Aleph's own panel, searched in Portuguese (docs/plans/emoji-panel.md).
+    await pickEmoji(page, 'raposa', '🦊')
     await expect(trigger(page).locator('.sidebar-workspace-trigger-emoji')).toHaveText('🦊')
     await expect(page.locator('.settings-workspace-emoji')).toHaveText('🦊')
     // Its remove button sits inside its box (your Inbox, 2026-10-28), on the
@@ -74,32 +83,6 @@ test('a name and an emoji set in Settings show in the switcher and the title, an
     await expect(trigger(page).locator('.sidebar-workspace-trigger-name')).toHaveText(folder)
     await expect(trigger(page).locator('.sidebar-workspace-trigger-emoji')).toHaveCount(0)
     await expect.poll(() => JSON.parse(readFileSync(file, 'utf8'))).toEqual({ timeZone: expect.any(String) })
-  } finally {
-    await ws.close()
-  }
-})
-
-test('the emoji button opens the picker with no caret beside it', async () => {
-  const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
-  const { page } = ws
-  try {
-    // The OS's picker is out of the test's reach: its call does nothing here.
-    await ws.app.evaluate(({ app }) => {
-      app.showEmojiPanel = () => {}
-    })
-    await openWorkspacePage(page)
-    await page.locator('.settings-workspace-emoji').click()
-    // The picker types into a field of the page's own, which has the focus
-    // and draws no caret: the picker's popover alone shows.
-    await expect(page.getByLabel('Workspace emoji')).toBeFocused()
-    await page.waitForTimeout(400)
-    const carets = await page.evaluate(() =>
-      [...document.querySelectorAll<HTMLElement>('.drawn-caret')].filter((c) => {
-        const cs = getComputedStyle(c)
-        return cs.display !== 'none' && cs.visibility !== 'hidden' && c.getBoundingClientRect().height > 0
-      }).length,
-    )
-    expect(carets).toBe(0)
   } finally {
     await ws.close()
   }
@@ -143,6 +126,100 @@ test('a folder opened with no settings starts from the open workspace’s, and e
     await expect.poll(hue).toBe('120')
     await switchTo('other')
     await expect.poll(hue).toBe('200')
+  } finally {
+    await ws.close()
+  }
+})
+
+test('the emoji panel opens whole at the first click, with Recent, its tabs and the tone you picked', async () => {
+  const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
+  let { page } = ws
+  try {
+    await openWorkspacePage(page)
+    const panel = page.locator('.emoji-panel')
+    const grid = panel.locator('[role="row"] [frimousse-emoji]')
+
+    // Every frame from the click: the panel shows nothing until its grid is
+    // drawn, and shows it within a fifth of a second.
+    await page.evaluate(() => {
+      const w = window as unknown as { __frames: Array<{ t: number; seen: boolean; emoji: number }>; __clickAt: number }
+      w.__frames = []
+      const start = performance.now()
+      const tick = () => {
+        const el = document.querySelector<HTMLElement>('.emoji-panel')
+        const seen = el !== null && Number(getComputedStyle(el).opacity) > 0.01 && getComputedStyle(el).visibility !== 'hidden'
+        w.__frames.push({ t: performance.now(), seen, emoji: el?.querySelectorAll('[frimousse-emoji]').length ?? 0 })
+        if (performance.now() - start < 1500) requestAnimationFrame(tick)
+      }
+      requestAnimationFrame(tick)
+      document.querySelector('.settings-workspace-emoji')!.addEventListener('click', () => (w.__clickAt = performance.now()), { once: true })
+    })
+    await page.locator('.settings-workspace-emoji').click()
+    await expect(panel).toHaveClass(/is-drawn/)
+    await page.waitForTimeout(1600)
+    const { frames, clickAt } = await page.evaluate(() => {
+      const w = window as unknown as { __frames: Array<{ t: number; seen: boolean; emoji: number }>; __clickAt: number }
+      return { frames: w.__frames, clickAt: w.__clickAt }
+    })
+    const seen = frames.filter((f) => f.seen)
+    expect(seen.length).toBeGreaterThan(0)
+    expect(seen.every((f) => f.emoji > 0), JSON.stringify(seen.slice(0, 3))).toBe(true)
+    expect(seen[0]!.t - clickAt).toBeLessThan(200)
+    // The caret is in the search; no Recent before a pick.
+    await expect(page.getByLabel('Search emoji')).toBeFocused()
+    await expect(panel.getByRole('tab', { name: 'Recent' })).toHaveCount(0)
+
+    // Each picture centred in its cell: a face, which fills its square.
+    const cell = grid.first()
+    await expect(cell).toHaveText('😀')
+    const cellBox = (await cell.boundingBox())!
+    const face = await elementInk(page, cell, 0)
+    expect(Math.abs((face.top + face.bottom) / 2 - (cellBox.y + cellBox.height / 2)), JSON.stringify({ face, cellBox })).toBeLessThanOrEqual(0.75)
+
+    // A tab jumps to its category, and is marked.
+    await panel.getByRole('tab', { name: 'Flags' }).click()
+    await expect(panel.getByRole('tab', { name: 'Flags' })).toHaveAttribute('aria-selected', 'true')
+    expect(await panel.locator('.emoji-panel-viewport').evaluate((v) => v.scrollTop)).toBeGreaterThan(1000)
+    await expect(grid.filter({ hasText: '🏁' })).toHaveCount(1)
+
+    // The footer names the emoji under the pointer, its picture centred on
+    // the name's capitals, in both themes.
+    await page.keyboard.type('fox')
+    await grid.first().hover()
+    await expect(panel.locator('.emoji-panel-name')).toHaveText('Fox')
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme)
+      const picture = await elementInk(page, panel.locator('.emoji-panel-active'), 0)
+      const capital = await textInk(page, panel.locator('.emoji-panel-name'), 'F')
+      expect(Math.abs(centreBelow(picture, capital)), `${theme}: ${JSON.stringify(picture)} ${JSON.stringify(capital)}`).toBeLessThanOrEqual(0.75)
+    }
+    await page.evaluate(() => document.documentElement.removeAttribute('data-theme'))
+
+    // The tone, cycled to medium, tones what's shown and what's picked.
+    const tone = panel.locator('.emoji-panel-tone')
+    for (let i = 0; i < 3; i++) await tone.click()
+    await expect(tone).toHaveAttribute('aria-label', 'Skin tone: Medium skin tone')
+    await page.getByLabel('Search emoji').fill('waving hand')
+    await expect(grid.first()).toHaveText('👋🏽')
+    await page.keyboard.press('Enter')
+    await expect(trigger(page).locator('.sidebar-workspace-trigger-emoji')).toHaveText('👋🏽')
+
+    // Recent holds the pick, untoned and drawn in the tone, first; the tone
+    // outlives a relaunch.
+    page = await ws.relaunch()
+    await openWorkspacePage(page)
+    await page.locator('.settings-workspace-emoji').click()
+    const again = page.locator('.emoji-panel')
+    await expect(again).toHaveClass(/is-drawn/)
+    await expect(again.getByRole('tab').first()).toHaveAttribute('aria-label', 'Recent')
+    await expect(again.locator('[frimousse-category]:not(:has([frimousse-category-header-sizer])) .emoji-panel-head').first()).toHaveText('Recent')
+    await expect(again.locator('[role="row"] [frimousse-emoji]').first()).toHaveText('👋🏽')
+    await expect(again.locator('.emoji-panel-tone')).toHaveAttribute('aria-label', 'Skin tone: Medium skin tone')
+
+    // Escape closes it; the emoji stays.
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.emoji-panel')).toHaveCount(0)
+    await expect(page.locator('.settings-workspace-emoji')).toHaveText('👋🏽')
   } finally {
     await ws.close()
   }

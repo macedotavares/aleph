@@ -247,9 +247,6 @@ const api = {
     ipcRenderer.on('aleph:workspace-settings-changed', listener)
     return () => ipcRenderer.removeListener('aleph:workspace-settings-changed', listener)
   },
-  /** macOS's character picker, for the workspace's emoji. */
-  showEmojiPanel: (): Promise<void> => ipcRenderer.invoke('aleph:show_emoji_panel'),
-
   /** Custom shortcuts (K2): the keys the person gave the global actions, this Mac's, by action. */
   getKeymap: (): Promise<Record<string, string | null>> => ipcRenderer.invoke('aleph:get_keymap'),
   setKeymap: (keymap: Record<string, string | null>): Promise<void> => ipcRenderer.invoke('aleph:set_keymap', keymap),
