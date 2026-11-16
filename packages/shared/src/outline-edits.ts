@@ -1253,9 +1253,10 @@ function without(rows: readonly BlockWithPlacement[], gone: BlockWithPlacement):
   const next = out[at]
   if (next?.view === undefined) return out
   const above = out.find((r) => r.view?.rank === rank - 1)
-  const { headed: _headed, ...view } = next.view
+  // Its keys in the read's order (`placeInView`): a row lands as it reads.
+  const { headed: _headed, details, ...view } = next.view
   const headed = view.group !== null && (above === undefined || above.view?.group?.key !== view.group.key)
-  out[at] = { ...next, view: headed ? { ...view, headed: true } : view }
+  out[at] = { ...next, view: { ...view, ...(headed ? { headed: true as const } : {}), ...(details !== undefined ? { details } : {}) } }
   return out
 }
 
