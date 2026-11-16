@@ -6,7 +6,7 @@
 // Everything typed lives in `src/lib/ipc.ts` on the renderer side.
 
 import { contextBridge, ipcRenderer } from 'electron'
-import type { ChangeSet } from '@aleph/shared'
+import type { ChangeSet, TrashedAssets } from '@aleph/shared'
 
 const api = {
   /** The efficiency audit's switch, `ALEPH_AUDIT=1`: the window counts its renders too (`src/lib/audit.ts`). */
@@ -191,7 +191,7 @@ const api = {
   pickAttachments: (): Promise<Array<{ relPath: string; fileName: string }>> =>
     ipcRenderer.invoke('aleph:pick_attachments'),
   assetStorageStats: (): Promise<unknown> => ipcRenderer.invoke('aleph:asset_storage_stats'),
-  trashUnusedAssets: (): Promise<number> => ipcRenderer.invoke('aleph:trash_unused_assets'),
+  trashUnusedAssets: (): Promise<TrashedAssets> => ipcRenderer.invoke('aleph:trash_unused_assets'),
   renameAsset: (
     relPath: string,
     newName: string,

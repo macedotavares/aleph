@@ -17,6 +17,7 @@ import type {
   RelabelReceipt,
   RenamedAsset,
   AssetStorageStats,
+  TrashedAssets,
   SavedAsset,
   AddedTag,
   SemanticStatus,
@@ -138,7 +139,7 @@ declare global {
       saveAsset(name: string, bytes: ArrayBuffer): Promise<SavedAsset>
       pickAttachments(): Promise<SavedAsset[]>
       assetStorageStats(): Promise<AssetStorageStats>
-      trashUnusedAssets(): Promise<number>
+      trashUnusedAssets(): Promise<TrashedAssets>
       renameAsset(relPath: string, newName: string): Promise<RenamedAsset>
       openAsset(relPath: string): Promise<void>
       revealAsset(relPath: string): Promise<void>
@@ -488,8 +489,8 @@ export async function assetStorageStats(): Promise<AssetStorageStats> {
   return window.aleph.assetStorageStats()
 }
 
-/** Move every unused attachment to the OS trash; how many went (A3). */
-export async function trashUnusedAssets(): Promise<number> {
+/** Move every unused attachment to the OS trash; how many went, and each the OS refused (A3). */
+export async function trashUnusedAssets(): Promise<TrashedAssets> {
   return window.aleph.trashUnusedAssets()
 }
 

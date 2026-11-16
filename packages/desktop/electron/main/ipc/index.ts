@@ -30,7 +30,7 @@ import { HANDLERS } from './registry.js'
 import { CHANNELS, READ, UPKEEP } from '../services/activity-channels.js'
 import { ipcFailure, summariseArgs } from './failure.js'
 import { auditCall } from '../audit.js'
-import { assetStorageStats, copyAssetIntoWorkspace, renameAsset, resolveAssetPath, saveAsset, unusedAssetFiles } from '../services/assets.js'
+import { assetStorageStats, copyAssetIntoWorkspace, renameAsset, resolveAssetPath, saveAsset, trashUnusedAssets } from '../services/assets.js'
 import { relinkAsset } from '../services/asset-links.js'
 import { copyRows } from '../services/rows-clipboard.js'
 import { AppError } from '../services/context.js'
@@ -334,9 +334,7 @@ export function registerIpc(deps: IpcDeps): void {
     const dir = deps.getWorkspaceDir()
     const ctx = deps.getCtx()
     if (dir === null || ctx === null) throw AppError.invalidInput('No workspace is open')
-    const files = unusedAssetFiles(dir, ctx.db)
-    for (const file of files) await shell.trashItem(file)
-    return files.length
+    return trashUnusedAssets(dir, ctx.db, (file) => shell.trashItem(file))
   })
   ipcMain.handle('aleph:rename_asset', (_e, relPath: string, newName: string): RenamedAsset => {
     const dir = deps.getWorkspaceDir()

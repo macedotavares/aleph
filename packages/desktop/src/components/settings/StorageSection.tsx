@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { AssetStorageStats } from '@aleph/shared'
+import type { AssetStorageStats, TrashedAssets } from '@aleph/shared'
 import { localDataService } from '../../services/local-data-service.js'
 import { useTopicVersion } from '../../contexts/DataVersion.js'
 import { FILE_LINKS_TOPIC } from '../../services/data-version-bridge.js'
@@ -13,7 +13,11 @@ import { setRecordActivity, useRecordActivity } from '../../lib/record-activity.
 // folder's assets/ holds, and the one deleter — "Clean up unused
 // attachments" lists the files no block names and moves them to the OS
 // trash, recomputed at action time in the main process so a stale list is
-// never acted on. Other storage matters join this section as they come.
+// never acted on. While it runs the row says so; after it, the folder is
+// counted again, whatever happened, and the row says how many went and why
+// any the OS refused stayed (your Inbox, 2026-11-16: a refused file stopped
+// the run, the error went nowhere, and the row kept its number). Other
+// storage matters join this section as they come.
 //
 // Below them, Record activity: the activity log's switch, on by default, an
 // app preference the main process keeps. Recent reads the log.
@@ -29,7 +33,9 @@ const files = (n: number) => (n === 1 ? '1 file' : `${n} files`)
 export function StorageSection() {
   const [stats, setStats] = useState<AssetStorageStats | null>(null)
   const [confirming, setConfirming] = useState(false)
-  const [cleaned, setCleaned] = useState<number | null>(null)
+  // The files being moved while a cleanup runs, then what it did.
+  const [moving, setMoving] = useState<number | null>(null)
+  const [cleaned, setCleaned] = useState<TrashedAssets | null>(null)
   // Held once for the window, which Cmd+K's action sets too.
   const recording = useRecordActivity()
   const record = setRecordActivity
@@ -48,25 +54,51 @@ export function StorageSection() {
 
   const cleanUp = useCallback(() => {
     setConfirming(false)
+    setCleaned(null)
+    setMoving(stats?.unused.length ?? 0)
     void (async () => {
-      const count = await localDataService.trashUnusedAssets()
-      setCleaned(count)
-      refresh()
+      try {
+        setCleaned(await localDataService.trashUnusedAssets())
+      } catch (err) {
+        setCleaned({ moved: 0, failed: [{ name: '', reason: err instanceof Error ? err.message : String(err) }] })
+      } finally {
+        setMoving(null)
+        refresh()
+      }
     })()
-  }, [refresh])
+  }, [refresh, stats])
 
   const unusedBytes = stats?.unused.reduce((sum, u) => sum + u.bytes, 0) ?? 0
 
+  // What the last cleanup did: how many went, and the OS's reason for the
+  // first it refused, which names the file.
+  const outcome =
+    cleaned === null
+      ? ''
+      : [
+          cleaned.moved > 0 ? `${files(cleaned.moved)} moved to the Trash.` : '',
+          cleaned.failed.length === 0
+            ? ''
+            : cleaned.failed.length === 1
+              ? cleaned.failed[0]!.reason
+              : `${cleaned.failed.length} files couldn’t be moved. ${cleaned.failed[0]!.reason}`,
+        ].filter((part) => part !== '').join(' ')
+
   const unused =
-    stats === null
-      ? 'Counting…'
-      : stats.unused.length === 0
-        ? cleaned !== null && cleaned > 0
-          ? `${files(cleaned)} moved to the Trash.`
-          : 'Every file is named by a block.'
-        : stats.unused.length === 1
-          ? `1 file (${formatBytes(unusedBytes)}) is named by no block.`
-          : `${stats.unused.length} files (${formatBytes(unusedBytes)}) are named by no block.`
+    moving !== null
+      ? `Moving ${files(moving)} to the Trash…`
+      : stats === null
+        ? 'Counting…'
+        : stats.unused.length === 0
+          ? outcome !== ''
+            ? outcome
+            : 'Every file is named by a block.'
+          : [
+              stats.unused.length === 1
+                ? `1 file (${formatBytes(unusedBytes)}) is named by no block.`
+                : `${stats.unused.length} files (${formatBytes(unusedBytes)}) are named by no block.`,
+              outcome,
+            ].filter((part) => part !== '').join(' ')
 
   return (
     <SettingsPage>
@@ -80,7 +112,7 @@ export function StorageSection() {
         </SettingsRow>
         <SettingsRow label="Unused" description={unused}>
           {stats !== null && stats.unused.length > 0 && (
-            <button type="button" className="btn" onClick={() => setConfirming(true)}>
+            <button type="button" className="btn" disabled={moving !== null} onClick={() => setConfirming(true)}>
               Clean up…
             </button>
           )}

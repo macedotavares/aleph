@@ -7,6 +7,7 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { basename, extname, join, normalize, sep } from 'node:path'
 import type { Database } from 'better-sqlite3'
+import type { TrashedAssets } from '@aleph/shared'
 
 export const ASSETS_DIR = 'assets'
 
@@ -138,8 +139,29 @@ export function assetStorageStats(workspaceDir: string, db: Database): AssetStor
   return { files, bytes, unused }
 }
 
-/** The absolute paths the cleanup may move to the OS trash, recomputed at
- *  action time — a stale list from the renderer is never trusted. */
-export function unusedAssetFiles(workspaceDir: string, db: Database): string[] {
-  return assetStorageStats(workspaceDir, db).unused.map(u => join(workspaceDir, ASSETS_DIR, u.name))
+/**
+ * Moves every unused attachment to the OS trash, recomputed at action time
+ * so a stale list from the renderer is never trusted, and says what went
+ * and what the OS refused, with its reason. Each file is tried: a refusal
+ * stopped the run at that file, the rest untried, and its error reached the
+ * window, which counted nothing again and kept the number it showed
+ * (your Inbox, 2026-11-16: 26 unused before and after; 18 had gone).
+ * `trash` is the OS's (Electron's `shell.trashItem`), a parameter for tests.
+ */
+export async function trashUnusedAssets(
+  workspaceDir: string,
+  db: Database,
+  trash: (path: string) => Promise<void>,
+): Promise<TrashedAssets> {
+  let moved = 0
+  const failed: TrashedAssets['failed'] = []
+  for (const { name } of assetStorageStats(workspaceDir, db).unused) {
+    try {
+      await trash(join(workspaceDir, ASSETS_DIR, name))
+      moved += 1
+    } catch (err) {
+      failed.push({ name, reason: err instanceof Error ? err.message : String(err) })
+    }
+  }
+  return { moved, failed }
 }

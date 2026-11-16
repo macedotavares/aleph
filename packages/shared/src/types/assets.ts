@@ -63,6 +63,14 @@ export interface AssetStorageStats {
   unused: Array<{ name: string; bytes: number }>
 }
 
+/** What a cleanup of the unused attachments did (A3): how many files went to
+ *  the OS trash, and each file the OS refused, with its reason in the OS's
+ *  words. A refusal moves on to the next file. */
+export interface TrashedAssets {
+  moved: number
+  failed: Array<{ name: string; reason: string }>
+}
+
 /** The extensions a row draws in place as an image; anything else is a chip. */
 const IMAGE_EXTENSIONS = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'heic', 'avif'])
 

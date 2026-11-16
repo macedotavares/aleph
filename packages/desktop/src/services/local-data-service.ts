@@ -11,6 +11,7 @@ import type {
   RelabelReceipt,
   RenamedAsset,
   AssetStorageStats,
+  TrashedAssets,
   SetTagTaskResult,
   TagTaskInfo,
   TagTaskSetting,
@@ -445,8 +446,8 @@ export interface LocalDataService {
   pickAttachments(): Promise<SavedAsset[]>
   /** The Storage section's numbers (A3). */
   assetStorageStats(): Promise<AssetStorageStats>
-  /** Move every unused attachment to the OS trash; how many went (A3). */
-  trashUnusedAssets(): Promise<number>
+  /** Move every unused attachment to the OS trash; how many went, and each the OS refused (A3). */
+  trashUnusedAssets(): Promise<TrashedAssets>
   /** Rename an attachment's file; every link to it follows, in any block. */
   renameAsset(relPath: string, newName: string): Promise<RenamedAsset>
   /** Open an attachment in its OS default app (A2). */

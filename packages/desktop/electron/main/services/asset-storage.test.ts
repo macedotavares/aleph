@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
-import { assetStorageStats } from './assets.js'
+import { assetStorageStats, trashUnusedAssets } from './assets.js'
 
 const STAMP = '[2026-10-02 Thu 09:00]'
 const SOURCE =
@@ -84,4 +84,36 @@ describe('without the folder', () => {
       rmSync(root, { recursive: true, force: true })
     }
   })
+})
+
+// A file the OS refuses to move stopped the cleanup there, the files after
+// it untried, and the window kept the count it showed (your Inbox,
+// 2026-11-16). Every unused file is tried, a refusal reported with the OS's
+// words, and a named file is never handed to the trash. Nothing here knows
+// where the folder lives: a local disk and a synced folder take one path.
+it('tries every unused file, reports each the OS refuses, and leaves named ones alone', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'aleph-asset-storage-'))
+  try {
+    const assets = join(root, 'assets')
+    mkdirSync(assets)
+    for (const name of ['used.png', 'valor.png', 'a.png', 'b.png', 'c.png', 'd.png']) writeFileSync(join(assets, name), Buffer.alloc(5))
+    const db = openDatabase(root)
+    try {
+      loadWorkspace(db, SOURCE)
+      const asked: string[] = []
+      const result = await trashUnusedAssets(root, db, async (path) => {
+        asked.push(path)
+        if (path.endsWith('b.png')) throw new Error('“b.png” couldn’t be moved to the Bin because you don’t have permission to access it.')
+      })
+      expect(asked).toEqual(['a.png', 'b.png', 'c.png', 'd.png'].map((name) => join(assets, name)))
+      expect(result).toEqual({
+        moved: 3,
+        failed: [{ name: 'b.png', reason: '“b.png” couldn’t be moved to the Bin because you don’t have permission to access it.' }],
+      })
+    } finally {
+      db.close()
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
 })

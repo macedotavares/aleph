@@ -6,6 +6,7 @@
 // between rows (accent rule, new row there), or onto empty space (new row
 // at the bottom).
 
+import { execFileSync } from 'node:child_process'
 import { expect, test } from '@playwright/test'
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -591,6 +592,38 @@ test('Settings › Storage counts the attachments, and Clean up trashes the unus
     await expect(unused).toContainText('moved to the Trash')
     await expect.poll(() => readdirSync(join(ws.dir, 'assets')).length).toBe(0)
   } finally {
+    await ws.close()
+  }
+})
+
+// A file the OS refuses to move stopped the cleanup there, the files after
+// it untried, and the row kept the number it showed, with no word of why
+// (your Inbox, 2026-11-16: 26 unused before and after Clean up; 18 had
+// gone). Every file is tried, the folder is counted again, and the row says
+// what went and the OS's reason for what stayed. A plain local folder: the
+// cleanup knows nothing of where the folder syncs.
+test('Clean up moves every file it can, counts again, and says why a file stayed', async () => {
+  const ws = await launchWith(ORG)
+  const assets = join(ws.dir, 'assets')
+  try {
+    const { page } = ws
+    mkdirSync(assets, { recursive: true })
+    for (const name of ['a.txt', 'b.txt', 'c.txt', 'd.txt']) writeFileSync(join(assets, name), name)
+    // Locked, so the OS refuses to move it.
+    execFileSync('chflags', ['uchg', join(assets, 'c.txt')])
+    await page.keyboard.press('Meta+,')
+    await page.locator('.settings-pane').waitFor()
+    await page.locator('.settings-pane-nav button', { hasText: 'Storage' }).click()
+    const unused = page.locator('.settings-item', { hasText: 'Unused' }).locator('.settings-item-description')
+    await expect(unused).toContainText('4 files')
+    await page.locator('.settings-item .btn', { hasText: 'Clean up…' }).click()
+    await page.locator('.confirm-dialog .btn--danger, .confirm-dialog .btn--primary').first().click()
+    await expect(unused).toContainText('1 file (5 B) is named by no block.')
+    await expect(unused).toContainText('3 files moved to the Trash.')
+    await expect(unused).toContainText('c.txt')
+    expect(readdirSync(assets)).toEqual(['c.txt'])
+  } finally {
+    try { execFileSync('chflags', ['nouchg', join(assets, 'c.txt')]) } catch { /* moved after all */ }
     await ws.close()
   }
 })

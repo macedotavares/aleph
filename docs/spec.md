@@ -633,7 +633,11 @@ stored, flushed, undone and indexed like any text. Undo removes the link
 and leaves the bytes; nothing deletes from `assets/` but Settings ›
 Storage's "Clean up…", which lists what no block names — a trashed
 block's files still count, since a restore must bring a working image
-back — and moves it to the OS trash after a confirm. Copying a selection
+back — and moves it to the OS trash after a confirm. Each file is tried
+on its own; the row says "Moving 26 files to the Trash…" while it runs,
+then counts the folder again and says how many went and, for a file the
+OS refused, its reason in the OS's words (since 2026-11-16: a refused file
+stopped the run, and the row kept its old number). Copying a selection
 that holds pills or chips puts their canonical syntax on the clipboard
 (real Org anywhere else), and pasting that syntax lands live.
 
