@@ -25,9 +25,10 @@ import { ExpansionDepthBoundary } from "../contexts/ExpansionDepthContext.js";
 // docs/plans/ea4-trash-from-the-index.md). Each is a row as any row is
 // (`OutlineItem`, rule §10), as wide as an outline's, with where it was and
 // when it went on the line above it; its rows open under it, read-only as
-// it is (the shell's `readOnly`), to see what you are deleting. Restore
-// puts it back where it was, one undo step; Delete for good, and Empty
-// trash, ask first. The empty words wait for the list. It scrolls through
+// it is (the shell's `readOnly`), to see what you are deleting; a link in
+// them opens its target. Restore puts it back where it was, one undo step;
+// Delete for good, and Empty trash, ask first. The empty words wait for the
+// list. It scrolls through
 // every entry by window (EA10, docs/plans/ea10-long-lists-by-window.md, §5):
 // the entries around the view are read as it reaches them.
 
@@ -68,7 +69,15 @@ export function TrashView() {
   // the tags its row draws (its facts' links).
   const held = useListWindow<TrashEntry>("trash", readTrash, TRASH_TOPICS, null, "the trash");
   const entries = useMemo(() => held.held.map(([, t]) => t), [held.held]);
-  const { navigateToBlock } = useNavigationContext();
+  const { navigateToBlock, jumpToBlock } = useNavigationContext();
+  // A link in a trashed row opens its target, as a link in any row does: a
+  // jump, which Back returns from to the Trash (your word of 2026-11-16).
+  // The rows' own hoists come here too, and go nowhere: a trashed block has
+  // no place to open (`jumpToBlock`), and a link to one is struck through.
+  const openLink = useCallback(
+    (blockId: string) => void jumpToBlock(blockId, "link"),
+    [jumpToBlock],
+  );
   useShowBlocks(TRASH_TOPIC, entries.map((e) => e.entry.block.id), [], linkTargetsOf(entries.map((e) => e.entry)));
 
   const restore = useCallback(
@@ -148,7 +157,7 @@ export function TrashView() {
         siblings={[]}
         selfIndex={0}
         ancestorIds={t.entry.ancestors.map((a) => a.blockId)}
-        onHoist={() => {}}
+        onHoist={openLink}
         disableMorph
         decorationOverrides={{
           ...listingRow({ editors: false }),

@@ -2,7 +2,10 @@
 // the Library's icon, as Home's and the Calendar's start theirs (your word of
 // 2026-11-16, two rows of a parked backlog item whose path began at the item:
 // "why do these two nodes' breadcrumbs begin at a regular node … and not
-// home, library or calendar?").
+// home, library or calendar?"). A link in a trashed row opens its target, a
+// jump Back returns from; a link to a trashed node goes nowhere and is
+// struck through (your question the same day: "is there a good reason to
+// disable links in trashed rows?").
 
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
@@ -65,6 +68,34 @@ test('an entry under a page the Library holds alone starts its path with the Lib
     }, before)
     await crumbs.first().click()
     await expect(page.locator('.section-title', { hasText: 'Library' })).toBeVisible()
+  } finally {
+    await ws.close()
+  }
+})
+
+test('a link in a trashed row opens its target, Back returns to the Trash, and a link to a trashed node is struck through', async () => {
+  const ws = await launchWith(SOURCE)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    await trash(page, GONE)
+    await trash(page, ROW)
+    await gotoSection(page, 'Trash')
+    const entry = page.locator('.trash-entry').filter({ hasText: 'a row linking' })
+    await expect(entry).toHaveCount(1)
+    const link = (name: string) => entry.locator('.references-entry-row .inline-link', { hasText: name }).first()
+    // A link to a live node, styled as one.
+    await expect(link('Target')).not.toHaveAttribute('data-trashed', 'true')
+    await link('Target').click()
+    await expect(page.locator('.hoist-title')).toHaveText('Target')
+    await page.keyboard.press('Meta+[')
+    await expect(page.locator('.trash-entry').filter({ hasText: 'a row linking' })).toBeVisible()
+    // A link to a node in the trash: nowhere to go, struck through.
+    await expect(link('Gone too')).toHaveAttribute('data-trashed', 'true')
+    await link('Gone too').click()
+    await page.waitForTimeout(300)
+    await expect(page.locator('.hoist-title')).toHaveCount(0)
+    await expect(page.locator('.trash-entry').filter({ hasText: 'a row linking' })).toBeVisible()
   } finally {
     await ws.close()
   }

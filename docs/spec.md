@@ -2238,7 +2238,9 @@ shown while the entry is pointed at (since 2026-11-13; a References entry's
 path sits so too), fading in once the pointer has rested on it for 200 ms,
 so a scroll under a still pointer shows none (D123, 2026-11-16), and at
 once while it holds focus; its rows open under it, read-only, to see
-what you are deleting. Since EA4 (2026-10-22,
+what you are deleting. A link in them opens its target, as a link in any
+row does, and Back returns to the Trash; a link to a trashed node is struck
+through and goes nowhere (since 2026-11-16). Since EA4 (2026-10-22,
 `docs/plans/ea4-trash-from-the-index.md`) a trashed block keeps its rows in
 the index across opens, and the view lists from the index, with no read of
 History. The trash file holds each entry as Org, written as the org files
