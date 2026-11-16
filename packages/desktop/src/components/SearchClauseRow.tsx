@@ -1,9 +1,9 @@
 import { HiddenRows, useRowList } from '../contexts/RowsModelContext.js'
 import { RANK } from '../lib/visible-rows.js'
-import { KIND_FILTERS, THIS_NODE, THIS_NODE_LABELS, THIS_PARENT, dateValueLabel, canonicalTagName, foldValueText, displayTagName, formatDateValue, isNearMatch, isThisNode, parseDateValue, rankByWords } from '@aleph/shared'
+import { KIND_FILTERS, ORIGIN_FILTERS, THIS_NODE, THIS_NODE_LABELS, THIS_PARENT, dateValueLabel, canonicalTagName, foldValueText, displayTagName, formatDateValue, isNearMatch, isThisNode, parseDateValue, rankByWords } from '@aleph/shared'
 import { TagName } from './TagName.js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { BlockWithPlacement, PrimitiveType, PropertyDefinition, PropertyOp, SearchRelation, TagOp, ShapeFilter, KindFilter, TaskFilterState, TimeField, TypedValue } from '@aleph/shared'
+import type { BlockWithPlacement, PrimitiveType, PropertyDefinition, PropertyOp, SearchRelation, TagOp, ShapeFilter, KindFilter, OriginFilter, TaskFilterState, TimeField, TypedValue } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 import { DateValuePicker, type LiveDate } from './DateValuePicker.js'
 import { DatePickerTrigger } from './buttons/DatePickerTrigger.js'
@@ -271,6 +271,8 @@ export function SearchClauseRow({
         <ShapeClauseEditor clause={clause} onChange={onChange} />
       ) : clause.kind === 'block-kind' ? (
         <KindClauseEditor clause={clause} onChange={onChange} />
+      ) : clause.kind === 'origin' ? (
+        <OriginClauseEditor clause={clause} onChange={onChange} />
       ) : (
         <TimeClauseEditor clause={clause} onChange={onChange} />
       )}
@@ -761,6 +763,58 @@ function KindClauseEditor({
         {KIND_FILTERS.map((is) => (
           <option key={is} value={is}>{KIND_LABELS[is]}</option>
         ))}
+      </Select>
+    </div>
+  )
+}
+
+// Origin (docs/plans/mcp-and-api.md, F6): where a block came from when it
+// wasn't typed in Aleph, and whether you edited it since.
+const ORIGIN_LABELS: Record<OriginFilter, string> = {
+  elsewhere: 'not typed here',
+  pasted: 'pasted',
+  phone: 'the phone',
+  app: 'an app',
+}
+
+function OriginClauseEditor({
+  clause,
+  onChange,
+}: {
+  clause: Extract<ClauseDraft, { kind: 'origin' }>
+  onChange: (patch: Partial<ClauseDraft>) => void
+}) {
+  return (
+    <div className="search-clause-body">
+      <span className="search-clause-subject">Origin</span>
+      <Select
+        className="search-clause-op-select"
+        aria-label="Origin is or is not"
+        value={clause.not ? 'is-not' : 'is'}
+        onChange={(e) => onChange({ not: e.target.value === 'is-not' })}
+      >
+        <option value="is">is</option>
+        <option value="is-not">is not</option>
+      </Select>
+      <Select
+        className="search-clause-op-select"
+        aria-label="Origin"
+        value={(ORIGIN_FILTERS as readonly string[]).includes(clause.from) ? clause.from : ORIGIN_FILTERS[0]}
+        onChange={(e) => onChange({ from: e.target.value as OriginFilter })}
+      >
+        {ORIGIN_FILTERS.map((from) => (
+          <option key={from} value={from}>{ORIGIN_LABELS[from]}</option>
+        ))}
+      </Select>
+      <Select
+        className="search-clause-op-select"
+        aria-label="Edited by you"
+        value={clause.edited}
+        onChange={(e) => onChange({ edited: e.target.value as 'any' | 'yes' | 'no' })}
+      >
+        <option value="any">edited or not</option>
+        <option value="yes">edited by you</option>
+        <option value="no">never edited by you</option>
       </Select>
     </div>
   )

@@ -186,6 +186,8 @@ interface Accum {
   clipPlace: string | null
   /** `:NOTER_DOCUMENT:`, as written (MD2b). */
   clipDocument: string | null
+  origin: string | null
+  changedBy: string | null
 }
 
 function emptyAccum(): Accum {
@@ -245,6 +247,8 @@ function emptyAccum(): Accum {
     quoteLines: [],
     clipPlace: null,
     clipDocument: null,
+    origin: null,
+    changedBy: null,
   }
 }
 
@@ -274,6 +278,8 @@ export function parse(content: string, zone: string): OrgBlock[] {
       codeHeader: isCode ? cur.codeHeader : null,
       clipPlace: cur.kind === QUOTE_KIND ? cur.clipPlace : null,
       clipDocument: cur.clipDocument,
+      origin: cur.origin,
+      changedBy: cur.changedBy,
       id: cur.id,
       tags: cur.tags,
       // With no `:CREATED:`, the time its id holds (EA12c).
@@ -486,6 +492,11 @@ export function parse(content: string, zone: string): OrgBlock[] {
       } else if (t.startsWith(':NOTER_DOCUMENT:')) {
         // The PDF a clipping came from, or an org-noter root's document (MD2b).
         cur.clipDocument = emptyToNull(t.slice(':NOTER_DOCUMENT:'.length))
+      } else if (t.startsWith(':ORIGIN:')) {
+        // Where it came from (docs/plans/mcp-and-api.md), as written.
+        cur.origin = emptyToNull(t.slice(':ORIGIN:'.length))
+      } else if (t.startsWith(':CHANGED_BY:')) {
+        cur.changedBy = emptyToNull(t.slice(':CHANGED_BY:'.length))
       } else if (t.startsWith(':QUERY:')) {
         cur.queryJson = emptyToNull(t.slice(':QUERY:'.length))
       } else if (t.startsWith(':FROM:')) {

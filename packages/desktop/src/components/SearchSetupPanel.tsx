@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion } from 'motion/react'
-import type { FilterNode, PropertyDefinition, PropertyOp, SearchQuery, SearchRelation, TagOp, ShapeFilter, KindFilter, TaskFilterState, TimeField, TypedValue } from '@aleph/shared'
+import type { FilterNode, PropertyDefinition, PropertyOp, SearchQuery, SearchRelation, TagOp, ShapeFilter, KindFilter, OriginFilter, TaskFilterState, TimeField, TypedValue } from '@aleph/shared'
 import { MEANING_DEFAULT_COUNT, PART_OF_DEFAULT_DEPTH, tagFilterParts } from '@aleph/shared'
 import { useBlockCollapse } from '../hooks/useBlockCollapse.js'
 import { usePropertyDefinitions } from '../hooks/usePropertyDefinitions.js'
@@ -55,6 +55,7 @@ export type ClauseDraft =
   | { id: string; kind: 'task'; state: TaskFilterState; not: boolean }
   | { id: string; kind: 'shape'; shape: ShapeFilter; not: boolean }
   | { id: string; kind: 'block-kind'; is: KindFilter; not: boolean }
+  | { id: string; kind: 'origin'; from: OriginFilter; edited: 'any' | 'yes' | 'no'; not: boolean }
   | {
       id: string
       kind: 'time'
@@ -113,6 +114,8 @@ function clauseToFilter(
     inner = { kind: 'shape', shape: c.shape }
   } else if (c.kind === 'block-kind') {
     inner = { kind: 'block-kind', is: c.is }
+  } else if (c.kind === 'origin') {
+    inner = { kind: 'origin', from: c.from, ...(c.edited === 'any' ? {} : { edited: c.edited }) }
   } else if (c.kind === 'time') {
     if (c.op === 'within') {
       if (!(c.days > 0)) return null
@@ -217,6 +220,9 @@ function filterToClause(
   }
   if (inner.kind === 'block-kind') {
     return { id: nextDraftId(), kind: 'block-kind', is: inner.is, not }
+  }
+  if (inner.kind === 'origin') {
+    return { id: nextDraftId(), kind: 'origin', from: inner.from, edited: inner.edited ?? 'any', not }
   }
   if (inner.kind === 'time') {
     return {
@@ -840,6 +846,9 @@ export function SearchSetupPanel({ blockId, placementId, source, bare = false }:
                 onClick={() => addClause({ id: nextDraftId(), kind: 'block-kind', is: 'search', not: false })}
               >
                 + Kind
+              </DashedAddButton>
+              <DashedAddButton onClick={() => addClause({ id: nextDraftId(), kind: 'origin', from: 'elsewhere', edited: 'any', not: false })}>
+                + Origin
               </DashedAddButton>
             </div>
             {draft.clauses.some((c) => c.kind === 'meaning') && <SemanticIndexNote />}

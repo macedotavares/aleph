@@ -85,3 +85,26 @@ rest on it.
 - `origin.test.ts`: `:ORIGIN:` written for a paste, a capture and an MCP
   write, not for a typed row; "edited" at the first edit; `:CHANGED_BY:`
   taken by the next; round trip (LOAD_VERSION rises).
+
+## As built: where a block came from (2026-11-16, autopilot)
+
+- `blocks.origin` and `blocks.changed_by` (migration v32), written as
+  `:ORIGIN:` and `:CHANGED_BY:` after `:ALIASES:`, read by the load and the
+  paste, kept by the devices' document (`OWN`), LOAD_VERSION 15 with a
+  corpus heading holding both.
+- **Set**: a paste of text from outside Aleph (`paste-rows.ts`, no rows
+  clipboard), a row keeping the origin its text holds; a capture from the
+  phone (`fileCapture` with a landing), the Mac's capture window none; a
+  row made with `ctx.actor` set, `mcp <app>`, which the connections set.
+  Taken as: a paste of Aleph's own rows keeps theirs, since they are yours.
+- **Edited**: your first text edit (`updateBlock`, `markTextEdit`) adds
+  `, edited` and takes `:CHANGED_BY:` away; an app's edit of a block it
+  didn't make sets `:CHANGED_BY:`; its edits of its own change nothing.
+- **Found** by the Origin clause (`origin`: not typed here, pasted, the
+  phone, an app; edited by you, never, either), `+ Origin` in the criteria.
+- **Shown**: the row's faint mark (D126), from the row's facts
+  (`RowFacts.origin`, `changedBy`).
+- Not built: an edit in Emacs adding `, edited` (a reload writes what the
+  file says), and the phone drawing the mark (its rows are its own).
+- Checks: `origin.test.ts`, `row-facts.test.ts`, `load-version.test.ts`,
+  `e2e/origin-mark.spec.ts`.

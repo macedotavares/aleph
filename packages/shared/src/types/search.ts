@@ -116,6 +116,15 @@ export type FilterNode =
       is: KindFilter
     }
   | {
+      // Origin (docs/plans/mcp-and-api.md, F6): where a block came from when
+      // it wasn't typed in Aleph, `:ORIGIN:`. `elsewhere` is any of them; Not
+      // + it finds the blocks you typed. `edited`, when set: edited by you
+      // since, or never ("written by Claude and never edited by me").
+      kind: 'origin'
+      from: OriginFilter
+      edited?: 'yes' | 'no'
+    }
+  | {
       kind: 'time'
       field: TimeField
       // `before` / `after` / `on` a local day (`date`, `YYYY-MM-DD` or
@@ -161,6 +170,10 @@ export type ShapeFilter = 'children' | 'multi-placed'
 export type KindFilter = 'search' | 'code' | 'quote' | 'trail' | 'link' | 'number' | 'date'
 
 export const KIND_FILTERS: readonly KindFilter[] = ['search', 'code', 'quote', 'trail', 'link', 'number', 'date']
+
+/** Where a block came from, as the Origin clause asks it: anywhere but Aleph's own typing, or one place. */
+export type OriginFilter = 'elsewhere' | 'pasted' | 'phone' | 'app'
+export const ORIGIN_FILTERS: readonly OriginFilter[] = ['elsewhere', 'pasted', 'phone', 'app']
 
 /** The kinds read from the text, in `blocks.type` (FD3). */
 export const CONTENT_KIND_FILTERS: readonly KindFilter[] = ['link', 'number', 'date']

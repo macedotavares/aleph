@@ -469,7 +469,9 @@ format contract.
    the home zone, as a UUIDv7 holds its time. The drawer then
    carries whatever else the block has, in a
    fixed key order: `:ALIASES:` (its other names, in org-roam's quoting,
-   `docs/plans/other-names.md`), `:KIND:`, `:QUERY:`, `:FROM:` and `:TO:`
+   `docs/plans/other-names.md`), `:ORIGIN:` and `:CHANGED_BY:` (where it
+   came from when it wasn't typed in Aleph, and the app that changed it
+   since your last edit, `docs/plans/mcp-and-api.md`), `:KIND:`, `:QUERY:`, `:FROM:` and `:TO:`
    (a trail's question, each a link, `docs/plans/trail-queries.md`),
    `:NOTER_PAGE:` (a
    clipping's place in its PDF, org-noter's location) and `:NOTER_DOCUMENT:`

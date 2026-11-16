@@ -39,6 +39,14 @@ export interface OrgBlock {
    * made under takes its PDF's path). Null when the drawer has none.
    */
   clipDocument: string | null
+  /**
+   * `:ORIGIN:`, where the block came from when it wasn't typed in Aleph
+   * (docs/plans/mcp-and-api.md): `pasted`, `phone`, `mcp <app>`, each
+   * followed by `, edited` once you edited it. Null for a block you typed.
+   */
+  origin: string | null
+  /** `:CHANGED_BY:`, the app that last changed a block you wrote, until your next edit. */
+  changedBy: string | null
   /** From `:ID:`. Null when the drawer omits it, or there is no drawer. */
   id: string | null
   /**
@@ -216,6 +224,8 @@ export const RESERVED_KEYS: readonly string[] = [
   'CREATED',
   'UPDATED',
   'ALIASES',
+  'ORIGIN',
+  'CHANGED_BY',
   'TYPE',
   'MULTI',
   'REQUIRED',

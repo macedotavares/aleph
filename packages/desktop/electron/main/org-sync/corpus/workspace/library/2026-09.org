@@ -39,6 +39,8 @@ Why this matters.
 :ID: fd000000-0000-4000-a000-000000000002
 :CREATED: [2026-09-30 Wed 12:00]
 :UPDATED: [2026-10-28 Wed 09:52]
+:ORIGIN: mcp Claude, edited
+:CHANGED_BY: Cursor
 :END:
 *** [[id:fd000000-0000-4000-a000-000000000003][A detail]]
 * A detail

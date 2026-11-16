@@ -878,6 +878,14 @@ The workspace is a tree, and a graph, of blocks. A block has:
 - **Template marks** on a row copied from a tag's Template.
 - **Other names**, which a mention can use and a search finds it by
   (§7.4), written as `:ALIASES:`. Not on a tag, a field or a day.
+- **Where it came from**, when it wasn't typed in Aleph (since 2026-11-16,
+  `docs/plans/mcp-and-api.md`): `pasted` for text from outside Aleph, `phone`
+  for a capture from the phone, `mcp <app>` for a row an app wrote through
+  a connection you turned on, then `, edited` once you edited its text;
+  written as `:ORIGIN:`. An app's edit of a block of yours writes
+  `:CHANGED_BY: <app>` until your next edit. A row from elsewhere carries a
+  faint mark at its end, its words in the tooltip; the Origin criterion
+  finds them ("written by an app, never edited by you").
 - **An ID**, written as `:ID:` in its drawer, stable across launches.
 - **Timestamps**: when it was made, `:CREATED:`, and last edited,
   `:UPDATED:`, both to the minute, written in the workspace's home zone
@@ -4436,6 +4444,8 @@ Dow HH:MM]` in the home zone on a done task, then any `SCHEDULED: <…>` and
 :CREATED: [YYYY-MM-DD Dow HH:MM]        the home zone
 :UPDATED: [YYYY-MM-DD Dow HH:MM]        the last edit, the home zone
 :ALIASES: marta "Marta T."              its other names, org-roam's quoting
+:ORIGIN: mcp Claude, edited             where it came from, when not typed in Aleph
+:CHANGED_BY: Claude                     the app that changed it since your last edit
 :KIND: search|code|quote|trail|fields|template|options|value
 :QUERY: <one-line JSON>                 search nodes
 :FROM: [[id:<uuid>][X]]                 a trail's question (§11.15)
@@ -4457,9 +4467,9 @@ Dow HH:MM]` in the home zone on a done task, then any `SCHEDULED: <…>` and
 A property definition's drawer holds `:ID:`, `:CREATED:`, `:UPDATED:`,
 `:TYPE:`, `:MULTI:`, and `:SET_BY:`, `:VALUES: fixed`, `:SUGGEST: false`
 and `:DEFAULT:` only when they differ from the defaults. The
-reserved keys are `ID CREATED UPDATED ALIASES TYPE MULTI
+reserved keys are `ID CREATED UPDATED ALIASES ORIGIN CHANGED_BY TYPE MULTI
 REQUIRED HIDDEN VALUES SUGGEST DEFAULT SET_BY LAST_REPEAT KIND
-QUERY FROM TO SORT GROUP FILTER TEMPLATE_TAG TEMPLATE_SOURCE`, and a tag's `COLOR EXTENDS CHILDREN TASK
+QUERY FROM TO SORT GROUP FILTER WHERE TEMPLATE_TAG TEMPLATE_SOURCE`, and a tag's `COLOR EXTENDS CHILDREN TASK
 TASK_FIELD TASK_DONE TASK_TODO CLIPPINGS`, case-sensitive. `:ALIASES:` separates names
 by spaces and quotes a name holding whitespace, `"` or `\`, escaping those
 two, as org-roam writes `:ROAM_ALIASES:`. The two times read in four

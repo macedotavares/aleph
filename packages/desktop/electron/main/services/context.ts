@@ -47,6 +47,12 @@ export interface Ctx {
    * tests that read no filtered list.
    */
   filters?: ListFilters
+  /**
+   * The app a connection you turned on writes for (the MCP, the API): a row
+   * it makes says so, and its edit of yours marks it until your next
+   * (docs/plans/mcp-and-api.md, F6). Absent for your own writes.
+   */
+  actor?: string
   /** The open workspace's key, which a copy of rows stamps on its payload. */
   workspace?: string
   /** The open workspace's activity log; absent in tests. */

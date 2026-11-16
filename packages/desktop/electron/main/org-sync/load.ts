@@ -816,14 +816,14 @@ export function writeTagFieldSettings(db: Database, definitions: readonly Defini
 
 export function writeTree(db: Database, steps: readonly TreeStep[], now: number, lookups: TreeLookups, scope: TreeScope = EVERYTHING): void {
   const insertBlock = db.prepare(
-    'INSERT INTO blocks (id, content, type, kind, template_tag, template_source_id, note, task_state, closed_at, planning, last_repeat, code_header, clip_place, clip_document, aliases, created_at, updated_at) ' +
-      'VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ' +
+    'INSERT INTO blocks (id, content, type, kind, template_tag, template_source_id, note, task_state, closed_at, planning, last_repeat, code_header, clip_place, clip_document, aliases, origin, changed_by, created_at, updated_at) ' +
+      'VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ' +
       'ON CONFLICT(id) DO UPDATE SET ' +
       'content = excluded.content, type = excluded.type, kind = excluded.kind, ' +
       'template_tag = excluded.template_tag, template_source_id = excluded.template_source_id, ' +
       'note = excluded.note, task_state = excluded.task_state, closed_at = excluded.closed_at, ' +
       'planning = excluded.planning, last_repeat = excluded.last_repeat, code_header = excluded.code_header, clip_place = excluded.clip_place, clip_document = excluded.clip_document, aliases = excluded.aliases, ' +
-      'updated_at = excluded.updated_at',
+      'origin = excluded.origin, changed_by = excluded.changed_by, updated_at = excluded.updated_at',
   )
   const anchorCreated = db.prepare('SELECT created_at FROM blocks WHERE id = ?').pluck()
   const insertSearchQuery = db.prepare(
@@ -899,6 +899,9 @@ export function writeTree(db: Database, steps: readonly TreeStep[], now: number,
         parentId === TAGS_BLOCK_ID || step.ownDate !== null
           ? null
           : namesColumn(normalizeNames(block.aliases, blockLabel(block.content, block.kind))),
+        // Where it came from, and the app that changed it last (docs/plans/mcp-and-api.md).
+        block.origin,
+        block.changedBy,
         blockCreatedAt,
         blockUpdatedAt,
       )

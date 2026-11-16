@@ -93,6 +93,7 @@ export function resolvePropertyKeys(db: Database, node: FilterNode): void {
     case 'task':
     case 'shape':
     case 'block-kind':
+    case 'origin':
       break
     case 'property': {
       delete node.propertyId
@@ -246,6 +247,8 @@ export function translate(node: FilterNode, params: string[], resolved: Resolved
       return taskSql(node.state)
     case 'shape':
       return shapeSql(node.shape)
+    case 'origin':
+      return originSql(node)
     case 'block-kind':
       // A value the type doesn't know (a query edited outside Aleph) matches nothing.
       if (!(KIND_FILTERS as readonly string[]).includes(node.is)) return '1=0'
@@ -682,6 +685,9 @@ function candidateSource(node: FilterNode, lineage: TagLineage, meaning?: Meanin
         params: node.state === 'any' ? [] : [node.state],
         unique: true,
       }
+    case 'origin':
+      // Every block from elsewhere: those you typed hold none.
+      return { sql: 'SELECT id FROM blocks WHERE origin IS NOT NULL', params: [], unique: true }
     case 'block-kind': {
       if (!(KIND_FILTERS as readonly string[]).includes(node.is)) return null
       const column = (CONTENT_KIND_FILTERS as readonly string[]).includes(node.is) ? 'type' : 'kind'
@@ -1629,4 +1635,19 @@ async function matchSearchQuery(
   const order = orderOf(meaning)
   const ranked = [...matches].sort((a, b) => (order(a, b) ? -1 : order(b, a) ? 1 : 0))
   return searchRows(ctx, ranked.slice(0, Math.min(limit, meaning.rootCount ?? limit)).map((m) => m.id))
+}
+
+/**
+ * The Origin clause (docs/plans/mcp-and-api.md, F6): `:ORIGIN:` as written,
+ * `pasted`, `phone` or `mcp <app>`, then `, edited` once you edited it. A
+ * block you typed holds none, and Not finds it. Fixed words, no input.
+ */
+function originSql(node: Extract<FilterNode, { kind: 'origin' }>): string {
+  const from = { elsewhere: '%', pasted: 'pasted%', phone: 'phone%', app: 'mcp %' }[node.from]
+  if (from === undefined) return '1=0'
+  const origin = "ifnull(b.origin, '')"
+  const parts = [node.from === 'elsewhere' ? 'b.origin IS NOT NULL' : `${origin} LIKE '${from}'`]
+  if (node.edited === 'yes') parts.push(`${origin} LIKE '%, edited'`)
+  if (node.edited === 'no') parts.push(`${origin} NOT LIKE '%, edited'`)
+  return `(${parts.join(' AND ')})`
 }

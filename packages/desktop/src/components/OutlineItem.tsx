@@ -19,6 +19,8 @@ import type { BlockWithPlacement, SearchQuery } from '@aleph/shared'
 import { useBlockEditor } from '../hooks/useBlockEditor.js'
 import { useChildren } from '../hooks/useChildren.js'
 import { ListFilterContext, useListFilter } from '../contexts/ListFilterContext.js'
+import { originWords, parseOrigin } from '@aleph/shared'
+import { Icon } from './Icon.js'
 import { useSearchResults } from '../hooks/useSearchResults.js'
 import { useInheritedTagFieldsLoaded } from '../hooks/useTagExtends.js'
 import { useSearchQuery } from '../hooks/useSearchQuery.js'
@@ -2811,6 +2813,10 @@ function OutlineItemRow({
   // the ones `#` puts there, and a chip's × takes one off the target.
   const linkTargetTags = useTags(isVirtualPill ? soleLinkTarget : null)
   const shownTags = isVirtualPill ? linkTargetTags.tags : tags
+  // A faint mark at the row's end for a block from elsewhere (F6).
+  const originSaid = originWords(item.facts?.origin, item.facts?.changedBy)
+  const originFrom = item.facts?.origin === undefined ? null : parseOrigin(item.facts.origin).from
+  const originIcon = originFrom === 'phone' ? 'phone' : originFrom === 'pasted' ? 'clipboard_paste' : 'bot'
   const removeShownTag = isVirtualPill ? linkTargetTags.removeTag : removeTag
 
   // The pill hook owns the editor's pill-mode state and all the keyboard
@@ -3788,6 +3794,13 @@ function OutlineItemRow({
               ))}
               {detailsSlot}
             </div>
+          )}
+          {/* Where it came from, when not typed here, or the app that
+              changed it since your last edit (docs/plans/mcp-and-api.md, F6). */}
+          {originSaid !== null && decoration.sidebar !== true && (
+            <span className="row-origin-mark" title={originSaid} aria-label={originSaid} role="img">
+              <Icon name={originIcon} size={16} />
+            </span>
           )}
           {tagInputOpen && !tagInputInline && tagInputField}
           {tagQuery !== null && (

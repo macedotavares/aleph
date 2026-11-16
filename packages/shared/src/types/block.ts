@@ -293,6 +293,14 @@ export interface RowFacts {
    * copy keeps them.
    */
   dated?: true
+  /**
+   * Where the block came from, when it wasn't typed in Aleph, as `:ORIGIN:`
+   * writes it (`pasted`, `phone`, `mcp Claude`, each with `, edited` once
+   * you edited it), and the app that changed it since your last edit
+   * (docs/plans/mcp-and-api.md, F6). Present only then: the row's faint mark.
+   */
+  origin?: string
+  changedBy?: string
 }
 
 /**

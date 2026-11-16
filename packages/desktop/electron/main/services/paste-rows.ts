@@ -109,6 +109,12 @@ interface Run {
   refused: number
   /** The placement each heading became, in pre-order; null where it made none. */
   headings: Array<string | null>
+  /**
+   * Where the rows came from, for a block whose text holds none
+   * (docs/plans/mcp-and-api.md): `pasted` for text from outside Aleph; none
+   * for Aleph's own rows, which keep theirs.
+   */
+  origin: string | null
 }
 
 // --- public ------------------------------------------------------------------
@@ -236,7 +242,7 @@ function pasteInTransaction(ctx: Ctx, request: PasteRowsRequest): PastedRows {
   const payload = readPayload(request.payload)
   // The clipboard's times are the Mac's (docs/plans/home-time-zone.md).
   const roots = payload !== null ? parseFragment(payload.org, hostTimeZone()).roots : textRoots(request.text)
-  return placeRoots(ctx, request.target, roots, payload, request.asClones === true)
+  return placeRoots(ctx, request.target, roots, payload, request.asClones === true, payload === null ? 'pasted' : null)
 }
 
 /**
@@ -256,10 +262,11 @@ function placeRoots(
   roots: FragmentNode[],
   payload: RowsClipboardPayload | null,
   asClones: boolean,
+  origin: string | null = null,
 ): PastedRows {
   const { db } = ctx
   const slot = resolveSlot(ctx, target)
-  const run: Run = { now: nowMs(), lookups: readLookups(db), tags: [], touched: [], refused: 0, headings: [] }
+  const run: Run = { now: nowMs(), lookups: readLookups(db), tags: [], touched: [], refused: 0, headings: [], origin }
   const receipt = emptyReceipt()
 
   // A cut moves rows within the workspace it was cut in; anywhere else it is a copy.
@@ -452,8 +459,8 @@ function insertNode(
   const aliases = kept ? namesColumn(normalizeNames(block.aliases, blockLabel(content, block.kind))) : null
 
   statement(db,
-    'INSERT INTO blocks (id, content, type, kind, template_tag, template_source_id, note, task_state, closed_at, planning, last_repeat, code_header, clip_place, clip_document, aliases, created_at, updated_at) ' +
-      'VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    'INSERT INTO blocks (id, content, type, kind, template_tag, template_source_id, note, task_state, closed_at, planning, last_repeat, code_header, clip_place, clip_document, aliases, origin, created_at, updated_at) ' +
+      'VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
   ).run(
     blockId,
     content,
@@ -469,6 +476,7 @@ function insertNode(
     block.clipPlace,
     block.clipDocument,
     aliases,
+    block.origin ?? run.origin,
     createdAt,
     updatedAt,
   )

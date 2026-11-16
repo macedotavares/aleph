@@ -90,7 +90,14 @@ function factsRead(ctx: Ctx, id: string) {
     links: linksRead(id),
     ...(repeatsRead(ctx, id) ? { repeats: true } : {}),
     ...(datedRead(id) ? { dated: true } : {}),
+    ...originRead(id),
   }
+}
+
+/** Where the block came from, and who changed it, by its own row (F6). */
+function originRead(id: string): { origin?: string; changedBy?: string } {
+  const row = db.prepare('SELECT origin, changed_by FROM blocks WHERE id = ?').get(id) as { origin: string | null; changed_by: string | null }
+  return { ...(row.origin ? { origin: row.origin } : {}), ...(row.changed_by ? { changedBy: row.changed_by } : {}) }
 }
 
 /** Whether the block has a planning line or a repeat done, by its own row. */

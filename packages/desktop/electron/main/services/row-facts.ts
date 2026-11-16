@@ -169,6 +169,20 @@ export function linkTags(ctx: Ctx, ids: readonly string[]): Record<string, strin
  * the blocks with dates a row's read doesn't bring (`dated`): a planning
  * line, or a repeat done.
  */
+/** Each block's origin and the app that changed it since your last edit, where it has either (F6). */
+export function batchOriginFacts(ctx: Ctx, blockIds: readonly string[]): Map<string, { origin?: string; changedBy?: string }> {
+  const out = new Map<string, { origin?: string; changedBy?: string }>()
+  if (blockIds.length === 0) return out
+  for (const [id, origin, changedBy] of statement(
+    ctx.db,
+    `SELECT id, origin, changed_by FROM blocks WHERE id ${IN} AND (origin IS NOT NULL OR changed_by IS NOT NULL)`,
+    { raw: true },
+  ).all(JSON.stringify([...new Set(blockIds)])) as Array<[string, string | null, string | null]>) {
+    out.set(id, { ...(origin !== null && origin !== '' ? { origin } : {}), ...(changedBy !== null && changedBy !== '' ? { changedBy } : {}) })
+  }
+  return out
+}
+
 export function batchDateFacts(ctx: Ctx, blockIds: readonly string[]): { repeats: Set<string>; dated: Set<string> } {
   const out = new Set<string>()
   const dated = new Set<string>()
@@ -218,6 +232,7 @@ export function attachRowFacts(
   const lists = batchChildFacts(ctx, ids)
   const links = batchLinkFacts(ctx, ids)
   const dates = batchDateFacts(ctx, ids)
+  const origins = batchOriginFacts(ctx, ids)
   const needValues = [...new Set(rows.filter(r => r.propValueRefCount === undefined).map(r => r.block.id))]
   const valueRefs = new Map<string, number>()
   if (needValues.length > 0) {
@@ -239,6 +254,7 @@ export function attachRowFacts(
       links: links.get(id) ?? {},
       ...(dates.repeats.has(id) ? { repeats: true as const } : {}),
       ...(dates.dated.has(id) ? { dated: true as const } : {}),
+      ...origins.get(id),
     }
   }
 }

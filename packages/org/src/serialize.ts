@@ -195,6 +195,11 @@ function renderBlock(
   // Its other names, after its times (docs/plans/other-names.md).
   const aliases = data.aliases.get(blockId)
   if (aliases !== undefined && aliases.length > 0) out.push(`:ALIASES: ${formatAliases(aliases)}\n`)
+  // Where it came from, when not typed in Aleph, and the app that changed it
+  // last (docs/plans/mcp-and-api.md): written only then.
+  const origin = data.origins?.get(blockId)
+  if (origin?.origin != null) out.push(`:ORIGIN: ${origin.origin}\n`)
+  if (origin?.changedBy != null) out.push(`:CHANGED_BY: ${origin.changedBy}\n`)
   if (kind !== undefined && kind !== '') {
     out.push(`:KIND: ${kind}\n`)
     if (kind === 'search') {

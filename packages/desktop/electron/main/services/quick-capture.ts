@@ -70,6 +70,9 @@ export function fileCapture(ctx: Ctx, draft: CaptureDraft, at?: CaptureLanding):
     applyChildTags(ctx, dayId, id)
     if (draft.note.trim() !== '') setBlockNote(ctx, id, draft.note)
     if (draft.task !== null) setTaskState(ctx, id, draft.task)
+    // A capture from the phone says so (docs/plans/mcp-and-api.md, F6);
+    // one from this Mac's capture window was typed here.
+    if (at !== undefined) ctx.db.prepare("UPDATE blocks SET origin = 'phone' WHERE id = ?").run(id)
     return getChildren(ctx, dayId).find((c) => c.block.id === id) ?? made
   })()
 }

@@ -60,6 +60,11 @@
         "regular"
       ]
     },
+    "bot": {
+      "16": [
+        "regular"
+      ]
+    },
     "calendar_ltr": {
       "16": [
         "regular",
@@ -109,6 +114,11 @@
       ]
     },
     "chevron_up_down": {
+      "16": [
+        "regular"
+      ]
+    },
+    "clipboard_paste": {
       "16": [
         "regular"
       ]
@@ -315,6 +325,11 @@
     },
     "person_circle": {
       "20": [
+        "regular"
+      ]
+    },
+    "phone": {
+      "16": [
         "regular"
       ]
     },

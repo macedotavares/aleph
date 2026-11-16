@@ -1611,6 +1611,9 @@ export function createBlock(
   db.prepare(
     'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
   ).run(blockId, content, blockType, createdAt, now)
+  // A row an app made through a connection you turned on says so
+  // (docs/plans/mcp-and-api.md, F6).
+  if (ctx.actor !== undefined) db.prepare('UPDATE blocks SET origin = ? WHERE id = ?').run(`mcp ${ctx.actor}`, blockId)
   if (underProperties) ensureDefinitionRow(db, blockId, now)
 
   // `parentId = null` means "orphan block, not placed in the tree" —
@@ -1785,6 +1788,7 @@ export function updateBlock(
   if (rows === 0) {
     throw AppError.notFound(id)
   }
+  if (priorContent !== content) markTextEdit(ctx, id)
 
   // A blank Tags row just named is a tag that came to exist, and takes its
   // colour here (docs/plans/tag-colours.md), and its Fields: a tag
@@ -3852,3 +3856,21 @@ function blockBackFromTrash(db: Database, id: string): boolean {
   return true
 }
 
+
+/**
+ * Where a block came from, after a text edit (docs/plans/mcp-and-api.md, F6):
+ * your first edit of a block from elsewhere adds `, edited` to its origin
+ * and takes away an app's mark; an app's edit of a block it didn't make
+ * marks it as changed by it, until your next edit.
+ */
+function markTextEdit(ctx: Ctx, id: string): void {
+  const row = ctx.db.prepare('SELECT origin, changed_by FROM blocks WHERE id = ?').get(id) as { origin: string | null; changed_by: string | null } | undefined
+  if (row === undefined) return
+  if (ctx.actor !== undefined) {
+    const own = row.origin !== null && row.origin.replace(/, edited$/, '') === `mcp ${ctx.actor}`
+    if (!own && row.changed_by !== ctx.actor) ctx.db.prepare('UPDATE blocks SET changed_by = ? WHERE id = ?').run(ctx.actor, id)
+    return
+  }
+  const origin = row.origin !== null && !row.origin.endsWith(', edited') ? `${row.origin}, edited` : row.origin
+  if (origin !== row.origin || row.changed_by !== null) ctx.db.prepare('UPDATE blocks SET origin = ?, changed_by = NULL WHERE id = ?').run(origin, id)
+}
