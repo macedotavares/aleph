@@ -9,8 +9,8 @@ import type { ReferenceEntry } from './block.js'
  * script (`scripts/related-eval.ts`), the brief's §12.
  */
 export const RELATED_CONFIG = {
-  /** The most rows the section lists. */
-  limit: 10,
+  /** The most rows the section lists (fewer, stronger entries: 2026-11-13). */
+  limit: 5,
   /** The nearest blocks read before what is tied to the page is left out. */
   candidateK: 50,
   /** A parent's vector takes its descendants this many levels down. */
@@ -21,6 +21,13 @@ export const RELATED_CONFIG = {
   minCandidateChars: 12,
   /** The lowest score listed; 0 lists the nearest whatever they score. */
   minScore: 0,
+  /**
+   * A page whose own text and rows hold fewer characters asks for nothing:
+   * a few words' vector sits near anything holding them, so a short page's
+   * list is noise however near it scores. Set on showoff with
+   * `related-eval --summary` (docs/plans/related-blocks.md, RB1b).
+   */
+  minQueryChars: 48,
 } as const
 
 /** The tunables as numbers, for the evaluation script to try others. */

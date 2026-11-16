@@ -12,6 +12,14 @@
 // own headings, a row that is only a file, and a block with too little text
 // of its own. A result inside another result gives way to the nearer of the
 // two. No Related on a day's heading.
+//
+// Miguel's answers of 2026-11-13 and 2026-11-15: a result inside a tagged
+// item (a Status line, an answer, a meeting's note) climbs to its nearest
+// tagged parent before those rules run, once however many of its rows
+// matched, so an item tied to the page stays out; and a page whose own
+// text and rows hold under `minQueryChars` characters asks for nothing,
+// since a few words' vector sits near everything. Nothing below `minScore`
+// is listed.
 
 import { ANCHOR_BLOCK_IDS, RELATED_CONFIG, plainInline, type ReferenceEntry, type RelatedBlocks, type RelatedTunables } from '@aleph/shared'
 import type { Ctx } from './context.js'
@@ -124,6 +132,49 @@ export function tiedTo(ctx: Ctx, blockId: string): Set<string> {
   return tied
 }
 
+/**
+ * Whether the page's own text and its rows', the levels its vector takes,
+ * reach `min` characters. Read in order and cut short at the first row that
+ * takes the sum past it, so a page with substance reads a row or two.
+ */
+export function enoughQueryText(ctx: Ctx, blockId: string, levels: string[][], min: number): boolean {
+  const contentOf = ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck()
+  let total = 0
+  for (const id of [blockId, ...levels.flat()]) {
+    const content = contentOf.get(id) as string | undefined
+    if (content === undefined || SOLE_FILE.test(content)) continue
+    total += plainInline(renderInlineLinks(content)).trim().length
+    if (total >= min) return true
+  }
+  return total >= min
+}
+
+/**
+ * The nearest tagged block at or above `blockId`, read up the levels of its
+ * places: the block itself when it carries a tag, else the first tagged
+ * ancestor met walking up, or null with none. A row inside a tagged item is
+ * listed as the item it belongs to.
+ */
+export function nearestTagged(ctx: Ctx, blockId: string): string | null {
+  const tagged = ctx.db.prepare('SELECT 1 FROM block_tags WHERE block_id = ? LIMIT 1').pluck()
+  const parents = ctx.db.prepare('SELECT parent_id FROM placements WHERE block_id = ? AND parent_id IS NOT NULL').pluck()
+  const seen = new Set<string>([blockId])
+  let frontier = [blockId]
+  while (frontier.length > 0) {
+    for (const id of frontier) if (tagged.get(id) !== undefined) return id
+    const up: string[] = []
+    for (const id of frontier) {
+      for (const parent of parents.all(id) as string[]) {
+        if (seen.has(parent)) continue
+        seen.add(parent)
+        up.push(parent)
+      }
+    }
+    frontier = up
+  }
+  return null
+}
+
 /** Whether a block may be suggested at all, whatever page asks. */
 export function suggestible(ctx: Ctx, blockId: string, content: string, config: RelatedTunables = RELATED_CONFIG): boolean {
   if (ANCHOR_BLOCK_IDS.has(blockId) || isCalendarBlock(ctx.db, blockId)) return false
@@ -140,20 +191,33 @@ export async function getRelated(ctx: Ctx, blockId: string, config: RelatedTunab
   const status = await semantic.status().catch(() => null)
   const indexing = status !== null && (status.indexing || status.indexed < status.total)
 
+  const levels = subtreeLevels(ctx, blockId, config.subtreeMaxDepth)
+  // A page of a few words asks for nothing: its vector sits near everything.
+  if (!enoughQueryText(ctx, blockId, levels, config.minQueryChars)) return { entries: [], indexing }
+
   const tied = tiedTo(ctx, blockId)
   // The nearest are often the page's own rows, so the read reaches past
   // them: the candidates are the nearest that aren't tied, up to candidateK.
   const reach = Math.min(config.candidateK + tied.size, 5000)
-  const hits = await semantic
-    .related(blockId, subtreeLevels(ctx, blockId, config.subtreeMaxDepth), config.subtreeDecay, reach)
-    .catch(() => [])
+  const hits = await semantic.related(blockId, levels, config.subtreeDecay, reach).catch(() => [])
   const contentOf = ctx.db.prepare(`SELECT content FROM blocks WHERE id = ? AND id ${live}`).pluck()
   const candidates: Array<{ id: string; score: number }> = []
+  const climbed = new Map<string, string>()
+  const listed = new Set<string>()
   for (const hit of hits) {
-    if (tied.has(hit.blockId) || hit.score < config.minScore) continue
-    const content = contentOf.get(hit.blockId) as string | undefined
-    if (content === undefined || !suggestible(ctx, hit.blockId, content, config)) continue
-    candidates.push({ id: hit.blockId, score: hit.score })
+    if (hit.score < config.minScore) continue
+    // A row inside a tagged item stands for the item it belongs to, once
+    // however many of its rows matched; the rules below run on the item.
+    let target = climbed.get(hit.blockId)
+    if (target === undefined) {
+      target = nearestTagged(ctx, hit.blockId) ?? hit.blockId
+      climbed.set(hit.blockId, target)
+    }
+    if (listed.has(target) || tied.has(target) || tied.has(hit.blockId)) continue
+    const content = contentOf.get(target) as string | undefined
+    if (content === undefined || !suggestible(ctx, target, content, config)) continue
+    listed.add(target)
+    candidates.push({ id: target, score: hit.score })
     if (candidates.length === config.candidateK) break
   }
 

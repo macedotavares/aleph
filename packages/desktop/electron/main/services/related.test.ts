@@ -3,18 +3,27 @@
 // the page, the Trash, the anchors, short rows, and a result inside a
 // nearer one. The ranking itself is the worker's (`rankVector`); a fake
 // index here answers with a fixed order.
+//
+// With Miguel's answers of 2026-11-13 and 2026-11-15: a row inside a tagged
+// item is listed as the item, once; nothing below the floor is listed; and a
+// page of a few words asks for nothing. The cases above are held apart from
+// those three by `LOOSE`, which takes the floor and the gate off.
 
 import { afterEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { SemanticHit } from '@aleph/shared'
+import { RELATED_CONFIG, type RelatedTunables, type SemanticHit } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
+import { updateBlock } from './blocks.js'
 import type { Ctx } from './context.js'
-import { getRelated, subtreeLevels } from './related.js'
+import { getRelated, nearestTagged, subtreeLevels } from './related.js'
 import type { SemanticIndex } from './semantic-search.js'
 import { trashBlock } from './trash.js'
+
+/** The rules under test here, with the floor and the query gate off. */
+const LOOSE: RelatedTunables = { ...RELATED_CONFIG, minScore: 0, minQueryChars: 0 }
 
 const STAMP = '[2026-10-19 Mon 09:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -33,12 +42,16 @@ const TART = id(11)
 const SOUP = id(12)
 const MENTIONED = id(13)
 const PHOTO = id(16)
+const ITEM = id(17)
+const ITEM_STATUS = id(18)
+const ITEM_ANSWER = id(19)
 const TOPIC = id(20)
 
 // The page about tomato sauce holds a row and a grandchild, and an embed of
 // a block that lives elsewhere; beside it, a sibling, a far block, a block
-// linking to the page, one whose field names it, a row too short, and
-// Kitchen notes with a tart under it.
+// linking to the page, one whose field names it, a row too short, Kitchen
+// notes with a tart under it, and a tagged item whose own rows (a Status
+// line, an answer) mean something only under it.
 const ORG = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** Tomato sauce, slow and sweet
@@ -57,7 +70,10 @@ ${drawer(HOLDER, `:topic: [[id:${PAGE}][Tomato sauce]]\n`)}*** tomato
 ${drawer(SHORT)}*** Kitchen notes for the autumn
 ${drawer(KITCHEN)}**** a tomato tart with a thin crust
 ${drawer(TART)}*** gazpacho for the heatwave
-${drawer(SOUP)}*** [[file:assets/a-long-photo-name.jpeg][a-long-photo-name.jpeg]]
+${drawer(SOUP)}*** Reduce the sauce by half before the basil  :tarefa:
+${drawer(ITEM)}**** Status: done 2026-10-01: an hour on a low flame, lid off.
+${drawer(ITEM_STATUS)}**** Your answer, 2026-10-02: the basil goes in whole at the end.
+${drawer(ITEM_ANSWER)}*** [[file:assets/a-long-photo-name.jpeg][a-long-photo-name.jpeg]]
 ${drawer(PHOTO)}** Properties
 ${drawer('00000000-0000-0000-0000-000000000005')}*** topic
 ${drawer(TOPIC, ':TYPE: search-result\n:MULTI: false\n')}`
@@ -107,7 +123,7 @@ describe('related blocks', () => {
   it('ranks a page by its rows, a level a list, an embed standing for its target', () =>
     withCtx(hits, async (ctx, asked) => {
       expect(subtreeLevels(ctx, PAGE)).toEqual([[CHILD, EMBEDDED, id(14)], [GRAND]])
-      await getRelated(ctx, PAGE)
+      await getRelated(ctx, PAGE, LOOSE)
       expect(asked[0]!.levels).toEqual([[CHILD, EMBEDDED, id(14)], [GRAND]])
     }))
 
@@ -116,21 +132,70 @@ describe('related blocks', () => {
       // Gone: its rows and their embed and link, its sibling, the block
       // linking to it, the one whose field names it, a row too short, a row
       // that is only a photo, and Kitchen notes under the nearer tart.
-      expect(ids(await getRelated(ctx, PAGE))).toEqual([TART, FAR, SOUP])
+      expect(ids(await getRelated(ctx, PAGE, LOOSE))).toEqual([TART, FAR, SOUP])
     }))
 
   it('leaves out the Trash', () =>
     withCtx(hits, async (ctx) => {
       trashBlock(ctx, TART)
-      expect(ids(await getRelated(ctx, PAGE))).toEqual([FAR, KITCHEN, SOUP])
+      expect(ids(await getRelated(ctx, PAGE, LOOSE))).toEqual([FAR, KITCHEN, SOUP])
     }))
 
   it('carries each entry’s path, and suggests nothing without an index', () =>
     withCtx(hits, async (ctx) => {
-      const r = await getRelated(ctx, PAGE)
+      const r = await getRelated(ctx, PAGE, LOOSE)
       expect(r.entries[0]!.ancestors.map((a) => a.content)).toEqual(['Elsewhere', 'Kitchen notes for the autumn'])
       expect(r.indexing).toBe(false)
       delete ctx.semantic
-      expect(await getRelated(ctx, PAGE)).toEqual({ entries: [], indexing: false })
+      expect(await getRelated(ctx, PAGE, LOOSE)).toEqual({ entries: [], indexing: false })
+    }))
+})
+
+// Miguel's answers of 2026-11-13 and 2026-11-15.
+describe('related blocks, fewer and stronger', () => {
+  it('lists a row inside a tagged item as the item, once however many matched', () =>
+    withCtx([ITEM_STATUS, ITEM_ANSWER, FAR].map((blockId, i) => ({ blockId, score: 0.95 - i * 0.01 })), async (ctx) => {
+      expect(nearestTagged(ctx, ITEM_STATUS)).toBe(ITEM)
+      expect(nearestTagged(ctx, FAR)).toBe(null)
+      // The item once, at its best row's place in the order, then the rest.
+      expect(ids(await getRelated(ctx, PAGE, LOOSE))).toEqual([ITEM, FAR])
+    }))
+
+  it('keeps an item tied to the page out, whichever of its rows matched', () =>
+    withCtx([ITEM_STATUS, FAR].map((blockId, i) => ({ blockId, score: 0.95 - i * 0.01 })), async (ctx) => {
+      // A row of the page now links to the item, so the item is a
+      // connection it has. The Status line links to nothing itself: the
+      // climb is what finds the tie.
+      updateBlock(ctx, id(14), `a row that links to [[id:${ITEM}][the reduction]]`, null)
+      expect(ids(await getRelated(ctx, PAGE, LOOSE))).toEqual([FAR])
+    }))
+
+  it('lists nothing below the floor, so a page with nothing close shows nothing', () =>
+    withCtx(ALL.map((blockId, i) => ({ blockId, score: 0.87 - i * 0.01 })), async (ctx) => {
+      expect(ids(await getRelated(ctx, PAGE, { ...LOOSE, minScore: 0.88 }))).toEqual([])
+      // Above it, the same list as ever.
+      const near = ALL.map((blockId, i) => ({ blockId, score: 0.95 - i * 0.001 }))
+      await withCtx(near, async (c) => {
+        expect(ids(await getRelated(c, PAGE, { ...LOOSE, minScore: 0.88 }))).toEqual([TART, FAR, SOUP])
+      })
+    }))
+
+  it('asks nothing for a page of a few words', () =>
+    withCtx(hits, async (ctx) => {
+      // "tomato", with no rows: 6 characters, under the gate.
+      expect(await getRelated(ctx, SHORT, { ...LOOSE, minQueryChars: 48 })).toEqual({ entries: [], indexing: false })
+      // The sauce page, its own text and one row past it.
+      expect(ids(await getRelated(ctx, PAGE, { ...LOOSE, minQueryChars: 48 }))).toEqual([TART, FAR, SOUP])
+    }))
+
+  it('lists at most five', () =>
+    withCtx(hits, async (ctx) => {
+      expect(RELATED_CONFIG.limit).toBe(5)
+      const many = [TART, FAR, SOUP, ITEM_STATUS, MENTIONED, SHORT].map((blockId, i) => ({ blockId, score: 0.95 - i * 0.001 }))
+      await withCtx(many, async (c) => {
+        // MENTIONED is tied (the page's row links to it) and SHORT is too
+        // short, so four stand; the fifth would be the next one listed.
+        expect(ids(await getRelated(c, PAGE, LOOSE)).length).toBeLessThanOrEqual(5)
+      })
     }))
 })

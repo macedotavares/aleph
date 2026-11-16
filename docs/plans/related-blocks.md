@@ -571,7 +571,10 @@ If any of these affects an architectural decision, stop and ask rather than choo
   Unlinked mentions' "Link this" became the same action.
 - **The evaluation**: `pnpm related-eval --workspace <app-data workspace>`
   (`scripts/related-eval.ts`), on copies of the index and the vectors;
-  `--sample`, `--decay`, `--depth`, `--min-score`, `--seed`.
+  `--sample`, `--decay`, `--depth`, `--min-score`, `--min-query-chars`,
+  `--seed`, `--summary` (a line a page: its query characters and its
+  scores) and `--only <words>` (the pages whose text holds them, in place
+  of the sample).
 - **First run** (the autopilot, a sample of 6 on your workspace's index, for
   the script's sake; the reading is yours): the dense scores sit between
   0.80 and 0.94, so a `minScore` of 0 lists ten whatever they are, and a
@@ -587,3 +590,101 @@ If any of these affects an architectural decision, stop and ask rather than choo
   `e2e/related-blocks.spec.ts` (the real model: a baked sea bream listed
   first on a page of fish recipes, its rows, sibling and backlink left out,
   Link copying the link and writing nothing); screenshots in both themes.
+
+## RB1b, fewer and stronger (2026-11-16)
+
+Your answers of 2026-11-13, and of 2026-11-15 from your Inbox: "the
+'Related' section keeps showing totally unrelated rows… we're force-showing
+the top 10 results even for very short rows… Aleph should be free to
+display no 'Related' section at all if no results are absolutely
+meaningful."
+
+### What changed
+
+- **A row inside a tagged item is listed as the item** (`nearestTagged`),
+  once however many of its rows matched, with its best row's score. The
+  climb happens before the exclusions, so an item the page is already tied
+  to stays out whichever of its rows matched, and a Status line or an
+  answer that matched reads as the item it belongs to. A row with no
+  tagged parent stays itself.
+- **At most five**: `limit` 10 → 5.
+- **A page of a few words asks for nothing**: `minQueryChars` 48, counted
+  over the page's own text and its rows' (`enoughQueryText`, the levels
+  the rank vector takes). Taken from your Inbox entry of 2026-11-15, the
+  second of its two ways ("we only consider the similarity of large enough
+  blocks"); the first, a short title rare enough to earn its match, is
+  RB2's lexical signal (`docs/roadmap.md`, RB2).
+- **The floor stays off** (`minScore` 0): the measurement below found no
+  fixed value that keeps true matches and drops the junk. It waits for
+  your choice, under the item.
+
+### The measurement (showoff, 5,914 blocks with vectors)
+
+`pnpm related-eval --summary --sample 150 --seed 11`, every score the
+dense ranking gives after the exclusions:
+
+| | |
+|---|---|
+| Top score a page | min 0.820, p25 0.872, median 0.895, p75 0.919, max 0.960 |
+| At a floor of 0.86 | 17% of pages show nothing |
+| At 0.88 | 31% show nothing; 3.6 of a page's top 8 survive |
+| At 0.90 | 55% show nothing |
+
+**The short pages scored highest.** "4. Acabar com leite de coco e sumo de
+lima" (42 characters) topped at 0.960, "3. Refrescar com o vinho" (24) at
+0.931, each matching the numbered steps of other recipes. Of 150 pages, 23
+held under 48 characters, and 11 of those would have cleared any floor up
+to 0.88. All eleven were of that kind, so a floor alone could never have
+silenced them. The gate does.
+
+**A fixed floor can't tell a true match from chance.** The e2e's page of
+fish recipes, ten blocks in all, lists a baked sea bream at 0.838, with the
+noise at 0.69–0.73. In showoff the best of 5,900 unrelated blocks reaches
+0.85–0.88 for most pages, by chance alone. A floor of 0.88 drops that sea
+bream, and drops showoff lists that read as true: the D&D world ideas
+(top 0.861), a 1:1's earlier 1:1s (0.878). A floor of 0.83 brings the junk
+back.
+
+**A floor relative to the page's background doesn't either.** Each page's
+margin, its top score less the median of everything it could list:
+
+| Page | Margin | Its list |
+|---|---|---|
+| "Comunicado aos condóminos" | 0.087 | junk |
+| "hj nao fiz nada de jeito" | 0.099 | junk |
+| The e2e's fish recipes | 0.113 | true |
+| "Clube de Filósofos do Porto" | 0.128 | junk |
+| "Por exemplo, ultrapassável…" (D&D) | 0.137 | true |
+| "She was equally independent…" | 0.151 | junk (people) |
+| "Pinned's and Recent's headings…" | 0.163 | true |
+| "Alertas de manutenção…" | 0.180 | true |
+| "Your answer, 2026-10-23: trim on leaving…" | 0.217 | true |
+
+Junk spans 0.087–0.151 and true lists 0.113–0.217: a margin of 0.16 keeps
+the clearly good and drops the junk, and drops the two quieter true lists
+with it, the same loss as the fixed floor.
+
+Three pages, before and after what shipped:
+
+| Page | Before | After |
+|---|---|---|
+| "Pinned's and Recent's headings stay at the top…" (your example of 2026-10-28) | 10 rows, Status lines and answers among them | 5: "Fixed sidebar top" and "Pinned and Recent spacing" (the design-system entries about the same thing), then "things about design", "Hot take on dashboards" and "Disabled controls", the junk the floor would take |
+| "4. Acabar com leite de coco e sumo de lima" (42 chars) | 10 rows, other recipes' steps | nothing |
+| "Base de dados de clientes cheia de duplicados" (45 chars) | 10 rows, among them two people | nothing |
+
+### Cost
+
+No new cadence and nothing that grows with the workspace: the climb runs
+over at most `candidateK` hits past what the page is tied to, each a walk
+up a block's places, and the query gate reads a row or two and stops. A
+page of a few words reads nothing at all.
+
+### Tests
+
+`related.test.ts` gains a tagged item with a Status line and an answer
+under it: the item listed once however many of its rows matched, an item
+tied to the page kept out through the climb, a page of a few words asking
+nothing, and the floor's rule at a given value, ready for the one you
+choose. The cases from RB1 run with the floor and the gate off (`LOOSE`),
+so each rule is held on its own. `e2e/related-blocks.spec.ts` passes as
+it stood: its page holds 72 characters.
