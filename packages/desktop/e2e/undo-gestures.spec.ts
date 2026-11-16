@@ -1023,6 +1023,16 @@ test.describe('tags', () => {
       await undo(page)
       await expectScreen(page, HOME)
       await expectScreen(await afterReload(ws), HOME)
+      // The rows the tag made went for good: nothing of them in the Trash
+      // (your answer of 2026-11-13, take-away.ts).
+      const trash = (() => {
+        try {
+          return readFileSync(join(ws.dir, '.aleph', 'trash.org'), 'utf8')
+        } catch {
+          return ''
+        }
+      })()
+      expect(trash).not.toMatch(/Goals|Risks/)
     }, withTemplate)
   })
 

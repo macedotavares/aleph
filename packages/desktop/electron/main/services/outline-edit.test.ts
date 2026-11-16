@@ -492,13 +492,16 @@ function outlineRow(row: BlockWithPlacement): boolean {
 }
 
 // The walk's gestures that fill a status from the row above, at the least
-// (three at its seed, 2026-11-16).
+// (four at its seed, 2026-11-16).
 const FILLED_AT_LEAST = 2
 
 describe('a gesture made at the key', () => {
-  it('lands in the window as the main process holds it, over the random walk', () => {
+  it('lands in the window as the main process holds it, over the random walk', async () => {
     const ctx = ctxOf()
-    const random = seeded(0x9a8a)
+    // 0x9a91 since 2026-11-16: an undo takes a paste's rows away for good,
+    // and the walk redoes it (take-away.ts), which moved 0x9a8a's path off
+    // its fills.
+    const random = seeded(0x9a91)
     // The per-tag field settings change nothing a gesture reads.
     const { ops, at, pick } = walkOps(ctx, random, { tagSettings: false })
     // A row a gesture puts under a new parent fills its status from the row
@@ -527,6 +530,9 @@ describe('a gesture made at the key', () => {
     let duplicated = 0
     const refusals: string[] = []
     for (let step = 0; step < 600; step++) {
+      // better-sqlite3 frees a statement's memory only once the process
+      // yields: without it the walk held 3 GB by its end.
+      if (step % 50 === 49) await new Promise((r) => setImmediate(r))
       at.n = step
       // The walk's own step moves the workspace on.
       try {

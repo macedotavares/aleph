@@ -625,7 +625,7 @@ function replayOps(batch: Batch, dir: 'undo' | 'redo', at: number): OutlineOp[] 
       }
       case 'createBlock': {
         if (c.placementId === undefined || c.parentId === undefined || c.position === undefined) return null
-        if (undo) ops.push({ kind: 'trash', blockId: c.blockId, placementId: c.placementId, parentId: c.parentId })
+        if (undo) ops.push({ kind: 'trash', blockId: c.blockId, placementId: c.placementId, parentId: c.parentId, made: true })
         else if (rows.has(c.placementId)) ops.push({ kind: 'restore', blockId: c.blockId, placementId: c.placementId, parentId: c.parentId, position: c.position })
         else return null
         break
@@ -852,8 +852,11 @@ async function applyCommand(
       return
     }
     case 'createBlock': {
+      // A row an undo takes away is gone for good, and Redo makes it again
+      // (your answer of 2026-11-13, take-away.ts): to the trash only when
+      // something else holds it by then.
       if (dir === 'undo') {
-        await svc.trashBlock(cmd.blockId)
+        await svc.takeAwayMade(cmd.blockId)
       } else {
         await svc.restoreBlock(cmd.blockId)
       }
@@ -917,12 +920,12 @@ async function applyCommand(
         // The values its fields' defaults wrote (FD4) go first.
         for (const id of cmd.receipt?.defaulted ?? []) await svc.removePropertyValue(id).catch(() => {})
         await svc.removeTag(cmd.blockId, cmd.tag)
-        // What the tag made goes with it: the Template's rows, then the
-        // tag's block if it was new. Each alone, so one gone already
-        // doesn't keep the rest.
-        for (const id of [...(cmd.receipt?.seeded ?? []), ...(cmd.receipt?.tagBlockCreated ? [cmd.receipt.tagBlockCreated] : [])]) {
-          await svc.trashBlock(id).catch(() => {})
-        }
+        // What the tag made goes with it: the Template's rows for good, as
+        // an undo takes a made row (take-away.ts), then the tag's block if
+        // it was new, to the trash. Each alone, so one gone already doesn't
+        // keep the rest.
+        for (const id of cmd.receipt?.seeded ?? []) await svc.takeAwayMade(id).catch(() => {})
+        if (cmd.receipt?.tagBlockCreated) await svc.trashBlock(cmd.receipt.tagBlockCreated).catch(() => {})
       } else {
         cmd.receipt = await svc.addTag(cmd.blockId, cmd.tag)
       }
@@ -933,7 +936,7 @@ async function applyCommand(
         // Only the tag comes back. Taking it off kept the Template's rows;
         // any the tag seeds again, because they were deleted before, go.
         const added = await svc.addTag(cmd.blockId, cmd.tag)
-        for (const id of added?.seeded ?? []) await svc.trashBlock(id).catch(() => {})
+        for (const id of added?.seeded ?? []) await svc.takeAwayMade(id).catch(() => {})
         // Nor any default: the fields kept their values when it came off.
         for (const id of added?.defaulted ?? []) await svc.removePropertyValue(id).catch(() => {})
         // The box the tag took, back as it was: re-tagging gives an
@@ -974,7 +977,7 @@ async function applyCommand(
     case 'setTagExtends': {
       if (dir === 'undo') {
         await svc.setTagExtends(cmd.tagId, cmd.before)
-        for (const id of cmd.seeded) await svc.trashBlock(id).catch(() => {})
+        for (const id of cmd.seeded) await svc.takeAwayMade(id).catch(() => {})
         // The boxes the change gave or took, as they were (T9).
         if (cmd.tasks) await svc.undoTagTask(null, cmd.tasks)
       } else {

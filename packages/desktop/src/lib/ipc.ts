@@ -1025,6 +1025,11 @@ export async function restoreBlock(blockId: string): Promise<RestoredBlock> {
   return invoke<RestoredBlock>('restore_block', { blockId })
 }
 
+/** A made row an undo takes away: for good, its rows held for a redo, or to the trash when something else holds it. */
+export async function takeAwayMade(blockId: string): Promise<'taken' | 'trashed'> {
+  return invoke<'taken' | 'trashed'>('take_away_made', { blockId })
+}
+
 /** The Trash's windows, each its entries from its start, newest first, with how many it lists (EA10). */
 export async function readTrashWindows(windows: ReadonlyArray<readonly [number, number]>): Promise<Array<ListWindow<TrashEntry>>> {
   return invoke<Array<ListWindow<TrashEntry>>>('read_trash_windows', { windows })

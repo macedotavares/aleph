@@ -107,6 +107,12 @@ export interface TrashOp {
   blockId: string
   placementId: string
   parentId: string | null
+  /**
+   * The undo of the row's making: gone for good, its rows held for a redo,
+   * where nothing else holds it (your answer of 2026-11-13; the main
+   * process's `takeAwayMade`). The window takes it away as any trash op.
+   */
+  made?: boolean
 }
 
 /** A row's box added, ticked, unticked or taken off (O8), at `at`. */

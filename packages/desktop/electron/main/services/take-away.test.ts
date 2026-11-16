@@ -1,0 +1,161 @@
+// A row an undo takes away is gone for good, and Redo makes it again (TASKS.md,
+// Outliner, your answer of 2026-11-13): taken away, its rows leave the index
+// with nothing in the trash; made again, the index reads as it did, its
+// derived tables with it; a row something else holds goes to the trash as
+// before; and every table of the index is one the take reads, one kept from
+// those, or one no made row owns a row of.
+
+import { describe, expect, it } from 'vitest'
+import { randomUUID } from 'node:crypto'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { Database } from 'better-sqlite3'
+import { openDatabase } from '../db/index.js'
+import { loadWorkspace } from '../org-sync/load.js'
+import type { Ctx } from './context.js'
+import { addPropertyValue, addTag, createBlock, setBlockNote, updateBlock } from './blocks.js'
+import { settleDayRows } from './day-rows.js'
+import { ELSEWHERE, KEPT_FROM, OWNED, bringBack, isHeld, takeAwayMade } from './take-away.js'
+import { undoPasteRows, redoPasteRows, duplicateRows } from './paste-rows.js'
+import { applyOutlineEdit } from './outline-edit.js'
+import { newBlockId } from '@aleph/shared'
+
+const STAMP = '[2026-11-01 Sun 09:00]'
+const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
+const HOME = '00000000-0000-0000-0000-000000000008'
+const STATUS = 'ta000000-0000-4000-a000-0000000000d1'
+const OTHER = 'ta000000-0000-4000-a000-0000000000f1'
+
+const SOURCE =
+  `* Root\n${drawer('00000000-0000-0000-0000-000000000001')}` +
+  `** Home\n${drawer(HOME)}*** Another row\n${drawer(OTHER)}` +
+  `** Tags\n${drawer('00000000-0000-0000-0000-000000000004')}*** ideia\n${drawer('ta000000-0000-4000-a000-0000000000e1')}` +
+  `** Properties\n${drawer('00000000-0000-0000-0000-000000000005')}*** status\n${drawer(STATUS, ':TYPE: text\n:MULTI: false\n')}`
+
+function withCtx<T>(fn: (ctx: Ctx) => T): T {
+  const dir = mkdtempSync(join(tmpdir(), 'aleph-take-away-'))
+  try {
+    const db = openDatabase(dir)
+    try {
+      loadWorkspace(db, SOURCE)
+      return fn({ db, requestOrgSync: () => {} })
+    } finally {
+      db.close()
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+/** The index's rows a take or a make can change: the owned tables and the ones kept from them, in a stable order. */
+function index(db: Database): Record<string, string[]> {
+  settleDayRows(db)
+  const out: Record<string, string[]> = {}
+  for (const table of [...OWNED.map(([t]) => t), 'block_links', 'block_places', 'tag_carriers', 'day_rows', 'trash']) {
+    out[table] = (db.prepare(`SELECT * FROM "${table}"`).all() as object[]).map((r) => JSON.stringify(r)).sort()
+  }
+  return out
+}
+
+/** A row made under Home with what a made row can carry: a tag, a note, a field's value, rows under it, a link among them. */
+function madeRow(ctx: Ctx): { id: string; child: string } {
+  const row = createBlock(ctx, 'A row made', null, HOME, 'a5')
+  const id = row.block.id
+  addTag(ctx, id, 'ideia')
+  setBlockNote(ctx, id, 'Its note')
+  addPropertyValue(ctx, { id: randomUUID(), blockId: id, propertyId: STATUS }, 'draft', null)
+  const child = createBlock(ctx, 'Under it', null, id, 'a0').block.id
+  createBlock(ctx, 'And under that', null, child, 'a0')
+  updateBlock(ctx, child, `Under it, see [[id:${id}][A row made]]`, null)
+  return { id, child }
+}
+
+describe('a made row an undo takes away', () => {
+  it('goes for good with its rows, leaving nothing in the trash, and comes back as it was', () => {
+    withCtx((ctx) => {
+      const before = index(ctx.db)
+      const { id } = madeRow(ctx)
+      const made = index(ctx.db)
+      expect(takeAwayMade(ctx, id)).toBe('taken')
+      expect(isHeld(ctx.db, id)).toBe(true)
+      expect(index(ctx.db)).toEqual(before)
+      bringBack(ctx, id)
+      expect(isHeld(ctx.db, id)).toBe(false)
+      expect(index(ctx.db)).toEqual(made)
+      // Taken again and back again: the same.
+      expect(takeAwayMade(ctx, id)).toBe('taken')
+      bringBack(ctx, id)
+      expect(index(ctx.db)).toEqual(made)
+    })
+  })
+
+  it('goes to the trash, as before, when something outside it holds it: a mention, a value, another place', () => {
+    withCtx((ctx) => {
+      const mentioned = createBlock(ctx, 'Mentioned', null, HOME, 'a6').block.id
+      updateBlock(ctx, OTHER, `Another row, see [[id:${mentioned}][Mentioned]]`, null)
+      expect(takeAwayMade(ctx, mentioned)).toBe('trashed')
+      expect(ctx.db.prepare('SELECT 1 FROM trash WHERE block_id = ?').get(mentioned)).toBeDefined()
+      bringBack(ctx, mentioned)
+      expect(ctx.db.prepare('SELECT 1 FROM trash WHERE block_id = ?').get(mentioned)).toBeUndefined()
+
+      const named = createBlock(ctx, 'Named by a value', null, HOME, 'a7').block.id
+      addPropertyValue(ctx, { id: randomUUID(), blockId: OTHER, propertyId: STATUS }, 'Named by a value', named)
+      expect(takeAwayMade(ctx, named)).toBe('trashed')
+
+      const placed = createBlock(ctx, 'Placed twice', null, HOME, 'a8').block.id
+      createBlock(ctx, 'x', null, OTHER, 'a0')
+      ctx.db.prepare('INSERT INTO placements (id, block_id, parent_id, position, created_at, is_reference) VALUES (?, ?, ?, ?, ?, 0)').run(randomUUID(), placed, OTHER, 'b0', 1)
+      expect(takeAwayMade(ctx, placed)).toBe('trashed')
+    })
+  })
+
+  it('a paste’s and a Duplicate’s rows: undone for good, redone as they were', () => {
+    withCtx((ctx) => {
+      const { id } = madeRow(ctx)
+      const placement = ctx.db.prepare('SELECT id FROM placements WHERE block_id = ? AND parent_id = ?').pluck().get(id, HOME) as string
+      const result = duplicateRows(ctx, { rows: [{ placementId: placement, blockId: id }] })
+      const after = index(ctx.db)
+      undoPasteRows(ctx, result.receipt)
+      expect(ctx.db.prepare('SELECT COUNT(*) FROM trash').pluck().get()).toBe(0)
+      redoPasteRows(ctx, result.receipt)
+      expect(index(ctx.db)).toEqual(after)
+    })
+  })
+
+  it('replayed at the key (P4): the undo of a making takes the row away for good, and its redo makes it again', () => {
+    withCtx((ctx) => {
+      const before = index(ctx.db)
+      const blockId = newBlockId()
+      const placementId = randomUUID()
+      applyOutlineEdit(ctx, { ops: [{ kind: 'create', blockId, placementId, parentId: HOME, position: 'a5', content: 'Made at the key', at: Date.now(), task: null }] })
+      const made = index(ctx.db)
+      applyOutlineEdit(ctx, { ops: [{ kind: 'trash', blockId, placementId, parentId: HOME, made: true }] })
+      expect(index(ctx.db)).toEqual(before)
+      expect(isHeld(ctx.db, blockId)).toBe(true)
+      applyOutlineEdit(ctx, { ops: [{ kind: 'restore', blockId, placementId, parentId: HOME, position: 'a5' }] })
+      expect(index(ctx.db)).toEqual(made)
+
+      // Named elsewhere by then: to the trash, as a Delete takes it, and back from it.
+      updateBlock(ctx, OTHER, `Another row, see [[id:${blockId}][Made at the key]]`, null)
+      applyOutlineEdit(ctx, { ops: [{ kind: 'trash', blockId, placementId, parentId: HOME, made: true }] })
+      expect(ctx.db.prepare('SELECT 1 FROM trash WHERE block_id = ?').get(blockId)).toBeDefined()
+      applyOutlineEdit(ctx, { ops: [{ kind: 'restore', blockId, placementId, parentId: HOME, position: 'a5' }] })
+      expect(ctx.db.prepare('SELECT 1 FROM trash WHERE block_id = ?').get(blockId)).toBeUndefined()
+      expect(ctx.db.prepare('SELECT parent_id FROM placements WHERE id = ?').pluck().get(placementId)).toBe(HOME)
+    })
+  })
+
+  it('reads every table of the index it must: each owned, kept from those, or none of a made row', () => {
+    withCtx((ctx) => {
+      const tables = ctx.db.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all() as Array<{ name: string; sql: string }>
+      const virtual = tables.filter((t) => t.sql.startsWith('CREATE VIRTUAL')).map((t) => t.name)
+      const owned = new Set(OWNED.map(([t]) => t))
+      const unseen = tables
+        .map((t) => t.name)
+        .filter((name) => !virtual.some((v) => name.startsWith(`${v}_`)))
+        .filter((name) => !owned.has(name) && !KEPT_FROM.has(name) && !ELSEWHERE.has(name))
+      expect(unseen).toEqual([])
+    })
+  })
+})

@@ -254,3 +254,52 @@ ${drawer(DEEP)}`
     await ws.close()
   }
 })
+
+// A row an undo takes away is gone for good (your answer of 2026-11-13,
+// take-away.ts): the row you made, and the row you made under it, leave
+// nothing in the Trash, and Redo makes them again as they were.
+test('a row you made, undone, leaves nothing in the Trash, and Redo makes it again', async () => {
+  const ws = await launchWith(SOURCE)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    const next = page.locator('.block-editor-input', { hasText: /^The next one$/ })
+    await next.click()
+    await page.keyboard.press('End')
+    // Each key once the row it makes holds the caret.
+    const focused = page.locator('.block-editor-input:focus')
+    await page.keyboard.press('Enter')
+    await expect(focused).toHaveText('')
+    await page.keyboard.type('A row I made')
+    await expect(focused).toHaveText('A row I made')
+    await page.keyboard.press('Enter')
+    await expect(focused).toHaveText('')
+    await page.keyboard.press('Tab')
+    await page.waitForTimeout(200)
+    await page.keyboard.type('and one under it')
+    await expect.poll(() => readOrg(ws)).toMatch(/\*\*\* A row I made\n:PROPERTIES:[^*]*\*\*\*\* and one under it\n/)
+
+    // Undo until the row is gone.
+    for (let i = 0; i < 12 && readOrg(ws).includes('A row I made'); i++) {
+      await page.keyboard.press('Meta+z')
+      await page.waitForTimeout(250)
+    }
+    await expect.poll(() => readOrg(ws)).not.toContain('A row I made')
+    await expect(page.locator('.block-editor-input', { hasText: /^A row I made$/ })).toHaveCount(0)
+    expect(readTrash(ws) ?? '').not.toContain('A row I made')
+    await gotoSection(page, 'Trash')
+    await expect(page.locator('.trash-empty')).toBeVisible()
+
+    // Redo makes them again, the row under it in its place.
+    await gotoSection(page, 'Home')
+    for (let i = 0; i < 12 && !readOrg(ws).includes('and one under it'); i++) {
+      await page.keyboard.press('Meta+Shift+z')
+      await page.waitForTimeout(250)
+    }
+    await expect.poll(() => readOrg(ws)).toMatch(/\*\*\* A row I made\n:PROPERTIES:[^*]*\*\*\*\* and one under it\n/)
+    await expect(page.locator('.block-editor-input', { hasText: /^A row I made$/ })).toHaveCount(1)
+    expect(readTrash(ws) ?? '').not.toContain('A row I made')
+  } finally {
+    await ws.close()
+  }
+})

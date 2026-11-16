@@ -538,7 +538,7 @@ describe('historyStore', () => {
       historyStore.absorbRow('row', 'pl-row')
 
       await historyStore.undo()
-      expect(methods(recorder)).toEqual(['trashBlock:blank', 'unbindTypedFieldRow:row', 'updateBlock:row', 'trashBlock:row'])
+      expect(methods(recorder)).toEqual(['takeAwayMade:blank', 'unbindTypedFieldRow:row', 'updateBlock:row', 'takeAwayMade:row'])
       recorder.calls.length = 0
       await historyStore.undo()
       expect(recorder.calls).toEqual([])
@@ -557,7 +557,7 @@ describe('historyStore', () => {
       historyStore.absorbRow('second', 'pl-second')
 
       await historyStore.undo()
-      expect(methods(recorder)).toEqual(['unbindTypedFieldRow:second', 'updateBlock:second', 'trashBlock:second'])
+      expect(methods(recorder)).toEqual(['unbindTypedFieldRow:second', 'updateBlock:second', 'takeAwayMade:second'])
       recorder.calls.length = 0
       await historyStore.undo()
       expect(methods(recorder)).toEqual(['unbindTypedFieldRow:first'])

@@ -2210,7 +2210,13 @@ undo, and the Trash. The Trash holds what you deleted: a row Aleph takes
 away by itself as it tidies the outline (a lone mention swapped for its
 clone, an empty row the caret leaves, an emptied wrapper folded back) goes
 for good when it holds nothing more, and its undo makes it again (§7.2,
-§8.2; your answer of 2026-10-28). Rows you deleted under an emptied
+§8.2; your answer of 2026-10-28). A row an undo takes away goes for good
+too: the undo of a row you made, or of the rows a paste or a Duplicate
+made, leaves nothing in the Trash, and Redo makes it again with its id, its
+place, its text, tags, fields and rows (`take-away.ts`; your answer of
+2026-11-13). One something else holds by then (a link, a value naming it,
+another place) goes to the trash as a delete takes it, and so does a tag or
+a field the step made. Rows you deleted under an emptied
 wrapper don't hold it: they move out to where it stood, still in the
 trash, so the Trash lists them and never the wrapper, and Restore puts them
 beside the clone (your Inbox, 2026-11-15). A link to a trashed node is struck through in subdued

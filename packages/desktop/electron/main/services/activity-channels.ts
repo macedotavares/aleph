@@ -303,6 +303,7 @@ export const CHANNELS: Record<string, ChannelUse> = {
   restore_block: on('blockId'),
   trash_blocks: about(x => ({ blocks: x['blockIds'] })),
   restore_blocks: about(x => ({ blocks: x['blockIds'] })),
+  take_away_made: on('blockId'),
   restore_removed_row: { target: x => ({ block: str(field(field(x['row'], 'block'), 'id')) }) },
   delete_for_good: about(x => ({ ids: x['ids'] })),
   empty_trash: about(() => ({})),

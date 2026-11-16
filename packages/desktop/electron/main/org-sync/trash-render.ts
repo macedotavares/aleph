@@ -243,7 +243,13 @@ export function renderTrash(db: Database, mainWritten: Carried): RenderedTrash {
         position: string
         rowid: number
       }>
-      for (const r of rows) if (mainWritten.has(r.id) || trashedAt.has(r.id)) return r.id
+      for (const r of rows) {
+        if (mainWritten.has(r.id) || trashedAt.has(r.id)) return r.id
+        // A row the files leave out, read past: an empty day written once
+        // a row lands in it names another row before, so a write under it
+        // renders the trash again.
+        reads.add(r.id)
+      }
       from = rows.length < BACK ? undefined : rows[rows.length - 1]
     }
     return null

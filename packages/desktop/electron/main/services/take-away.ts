@@ -1,0 +1,187 @@
+// A row an undo takes away is gone for good (TASKS.md, Outliner, your answer
+// of 2026-11-13): the undo of a row you made, or of the rows a paste or a
+// Duplicate made, leaves nothing in the Trash, and Redo makes it again with
+// its id, its place, its text, tags, fields and rows. History keeps any
+// version saved in between.
+//
+// The rows the made blocks own (`OWNED`: the blocks, their places, tags,
+// fields and their values, views, queries, trails, widths and graph
+// positions) are read, then deleted; the tables kept from them (links,
+// counts, the graph, search words, the days' counts) follow by their
+// triggers, as for any write. The main process holds what it took for the
+// session, by block id, and a redo's restore (`bringBack`) inserts it again.
+// A redo can't outlive the session, so nothing is left to clean up. A
+// subtree something else holds (a place, a value or a mention outside it, a
+// row in the trash, a tag's or a field's block) goes to the Trash as a
+// Delete takes it, as before.
+
+import type { Database } from 'better-sqlite3'
+import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, type RestoredBlock } from '@aleph/shared'
+import type { Ctx } from './context.js'
+import { restoreBlock, trashBlock } from './trash.js'
+
+type Value = string | number | bigint | null | Buffer
+type Row = Record<string, Value>
+
+/** What an undo took away for good: each table's rows, in the order they go back. */
+export interface TakenRows {
+  root: string
+  tables: Array<[table: string, rows: Row[]]>
+}
+
+/**
+ * The tables a block's own rows live in, in the order they go back, and how
+ * a subtree's rows are found in each (`@ids`: its blocks). Every table of
+ * the index is here, in `KEPT_FROM`, or in `ELSEWHERE`
+ * (`take-away.test.ts`), so a new one can't be left out unseen.
+ */
+export const OWNED: ReadonlyArray<readonly [table: string, where: string]> = [
+  ['blocks', 'id IN (SELECT value FROM json_each(@ids))'],
+  ['placements', 'block_id IN (SELECT value FROM json_each(@ids))'],
+  ['block_tags', 'block_id IN (SELECT value FROM json_each(@ids))'],
+  ['block_properties', 'block_id IN (SELECT value FROM json_each(@ids))'],
+  [
+    'block_property_values',
+    'property_id IN (SELECT id FROM block_properties WHERE block_id IN (SELECT value FROM json_each(@ids)))',
+  ],
+  ['block_hidden_fields', 'block_id IN (SELECT value FROM json_each(@ids))'],
+  ['block_views', 'block_id IN (SELECT value FROM json_each(@ids))'],
+  ['block_search_queries', 'block_id IN (SELECT value FROM json_each(@ids))'],
+  ['block_trails', 'block_id IN (SELECT value FROM json_each(@ids))'],
+  ['asset_widths', 'block_id IN (SELECT value FROM json_each(@ids))'],
+  ['graph_node_positions', 'node_id IN (SELECT value FROM json_each(@ids))'],
+]
+
+/** Tables their triggers or a settle keep from the owned ones: they follow the deletes and the inserts. */
+export const KEPT_FROM = new Set([
+  'block_links', 'block_places', 'count_changes', 'tag_carriers', 'day_rows', 'day_rows_pending',
+  'graph_chunks', 'graph_dates', 'graph_days', 'graph_edges', 'graph_folded', 'graph_free', 'graph_layout',
+  'graph_nodes', 'graph_pending', 'graph_tags', 'search_words', 'search_dictionary', 'notes_fts',
+  'org_unwritten',
+])
+
+/** Tables no made row owns a row of: a tag's or a field's own (refused), the trash (refused), the workspace's. */
+export const ELSEWHERE = new Set([
+  'property_definitions', 'tag_children', 'tag_clippings', 'tag_colors', 'tag_extends', 'tag_field_settings', 'tag_properties',
+  'tag_tasks', 'trash', 'aleph_file_state', 'index_zone', 'org_file_state', 'org_files', 'org_files_ahead',
+  'org_preamble', 'search_fts_paused', 'workspace_settings',
+])
+
+/** How many undos' rows the session holds: past it, the oldest go (their redo then finds nothing to bring back). */
+const HELD_MAX = 500
+
+const held = new WeakMap<Database, Map<string, TakenRows>>()
+
+function heldOf(db: Database): Map<string, TakenRows> {
+  let map = held.get(db)
+  if (map === undefined) held.set(db, (map = new Map()))
+  return map
+}
+
+/** Whether the session holds rows an undo took from `blockId`. */
+export function isHeld(db: Database, blockId: string): boolean {
+  return held.get(db)?.has(blockId) ?? false
+}
+
+/** `root` and every block placed under it, each once. */
+function subtree(db: Database, root: string): string[] {
+  return db
+    .prepare(
+      `WITH RECURSIVE sub(id) AS (
+         SELECT ? UNION SELECT p.block_id FROM placements p JOIN sub ON p.parent_id = sub.id
+       ) SELECT id FROM sub`,
+    )
+    .pluck()
+    .all(root) as string[]
+}
+
+/** Whether nothing outside the subtree holds a row of it: it can go for good. */
+function ownedWhole(db: Database, root: string, ids: readonly string[]): boolean {
+  const ids_ = JSON.stringify(ids)
+  const [rootPlace] = db
+    .prepare('SELECT parent_id FROM placements WHERE block_id = ? AND parent_id NOT IN (?, ?)')
+    .pluck()
+    .all(root, LIBRARY_BLOCK_ID, FAVORITES_BLOCK_ID) as Array<string | null>
+  const params = { ids: ids_, root: rootPlace ?? null }
+  const one = (sql: string) => {
+    const statement = db.prepare(sql)
+    const wants = statement.source.includes('@root')
+    return statement.get(wants ? params : { ids: ids_ }) !== undefined
+  }
+  const IN = 'IN (SELECT value FROM json_each(@ids))'
+  return (
+    db.prepare('SELECT 1 FROM blocks WHERE id = ?').get(root) !== undefined &&
+    // A row in the trash under it, a field's or a tag's block: as before.
+    !one(`SELECT 1 FROM trash WHERE block_id ${IN}`) &&
+    !one(`SELECT 1 FROM property_definitions WHERE id ${IN}`) &&
+    !one(`SELECT 1 FROM placements WHERE block_id ${IN} AND parent_id IN ('${TAGS_BLOCK_ID}', '${PROPERTIES_BLOCK_ID}')`) &&
+    // A place outside it, but the root's own, its Library filing and a pin.
+    !one(
+      `SELECT 1 FROM placements p WHERE p.block_id ${IN} AND p.parent_id NOT ${IN}
+         AND p.parent_id IS NOT @root AND p.parent_id NOT IN ('${LIBRARY_BLOCK_ID}', '${FAVORITES_BLOCK_ID}')`,
+    ) &&
+    // Another node placed under it, which would be left with one place fewer.
+    !one(`SELECT 1 FROM placements WHERE parent_id ${IN} AND block_id NOT ${IN}`) &&
+    // A value or a mention outside it pointing at it.
+    !one(
+      `SELECT 1 FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id
+        WHERE v.ref_block_id ${IN} AND bp.block_id NOT ${IN}`,
+    ) &&
+    !one(
+      `SELECT 1 FROM block_links l WHERE l.target ${IN}
+        AND NOT (l.source_kind = 'block' AND l.source_id ${IN})
+        AND NOT (l.source_kind = 'value' AND l.source_id IN (
+          SELECT v.id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE bp.block_id ${IN}))`,
+    )
+  )
+}
+
+/** The subtree's own rows, read. */
+function read(db: Database, root: string, ids: readonly string[]): TakenRows {
+  const json = JSON.stringify(ids)
+  return {
+    root,
+    tables: OWNED.map(([table, where]) => [table, db.prepare(`SELECT * FROM "${table}" WHERE ${where}`).all({ ids: json }) as Row[]]),
+  }
+}
+
+/**
+ * A row an undo takes away, with what it made under it: for good when
+ * nothing outside it holds a row of it, its rows held for a redo; to the
+ * trash otherwise, as before.
+ */
+export function takeAwayMade(ctx: Ctx, blockId: string): 'taken' | 'trashed' {
+  const { db } = ctx
+  const ids = subtree(db, blockId)
+  if (!ownedWhole(db, blockId, ids)) {
+    trashBlock(ctx, blockId)
+    return 'trashed'
+  }
+  const taken = read(db, blockId, ids)
+  db.transaction(() => {
+    for (const [table, where] of [...OWNED].reverse()) db.prepare(`DELETE FROM "${table}" WHERE ${where}`).run({ ids: JSON.stringify(ids) })
+  })()
+  const map = heldOf(db)
+  map.set(blockId, taken)
+  while (map.size > HELD_MAX) map.delete(map.keys().next().value!)
+  ctx.requestOrgSync()
+  return 'taken'
+}
+
+/** A row an undo took away, back: made again from what the session holds, or restored from the trash. */
+export function bringBack(ctx: Ctx, blockId: string): RestoredBlock {
+  const { db } = ctx
+  const taken = held.get(db)?.get(blockId)
+  if (taken === undefined) return restoreBlock(ctx, blockId)
+  db.transaction(() => {
+    for (const [table, rows] of taken.tables) {
+      for (const row of rows) {
+        const columns = Object.keys(row)
+        db.prepare(`INSERT INTO "${table}" (${columns.map((c) => `"${c}"`).join(', ')}) VALUES (${columns.map((c) => `@${c}`).join(', ')})`).run(row)
+      }
+    }
+  })()
+  held.get(db)!.delete(blockId)
+  ctx.requestOrgSync()
+  return { joinedInto: null }
+}

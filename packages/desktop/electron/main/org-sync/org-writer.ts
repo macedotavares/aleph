@@ -229,6 +229,15 @@ export class OrgWriter {
       `CREATE TEMP TRIGGER IF NOT EXISTS org_redated AFTER UPDATE OF created_at ON main.blocks WHEN old.created_at IS NOT new.created_at ` +
         `BEGIN INSERT INTO ${REDATED} (id, was) SELECT old.id, old.created_at WHERE NOT EXISTS (SELECT 1 FROM ${REDATED} WHERE id = old.id); END`,
     )
+    // A Library page whose entry goes leaves its month's file, as one whose
+    // time moved does: a row an undo takes away for good is gone from the
+    // index by the save, so its time is kept here as its entry goes, with
+    // the block still there (take-away.ts deletes the places first).
+    db.exec(
+      `CREATE TEMP TRIGGER IF NOT EXISTS org_unfiled AFTER DELETE ON main.placements WHEN old.parent_id = '${LIBRARY_BLOCK_ID}' ` +
+        `BEGIN INSERT INTO ${REDATED} (id, was) SELECT b.id, b.created_at FROM main.blocks b WHERE b.id = old.block_id ` +
+        `AND NOT EXISTS (SELECT 1 FROM ${REDATED} WHERE id = old.block_id); END`,
+    )
     this.anyChange = db.prepare(
       `SELECT EXISTS (SELECT 1 FROM ${CHANGES}) OR EXISTS (SELECT 1 FROM ${PARENTS}) OR EXISTS (SELECT 1 FROM ${GLOBALS})`,
     ).pluck()
@@ -243,6 +252,7 @@ export class OrgWriter {
       }
     }
     this.db.exec('DROP TRIGGER IF EXISTS temp.org_redated')
+    this.db.exec('DROP TRIGGER IF EXISTS temp.org_unfiled')
     this.anyChange = null
     for (const table of [CHANGES, PARENTS, GLOBALS, MOVED, TRASHED, LINKED, REDATED]) this.db.exec(`DROP TABLE IF EXISTS ${table}`)
     this.reset('the writer stopped')

@@ -13,7 +13,7 @@ import { createBlock, setBlockNote, setTaskState, updateBlock } from './blocks.j
 import { AppError, type Ctx } from './context.js'
 import { deleteRendering } from './delete-rendering.js'
 import { restoreTaskFields } from './tag-tasks.js'
-import { restoreBlock } from './trash.js'
+import { bringBack, takeAwayMade } from './take-away.js'
 import { convertToClone, getChildrenOf, keepingOwnWrappers, movePlacement, reifyPlacementToWrapper } from './placements.js'
 import { applyChildTags } from './tag-children.js'
 import { fillOnMove, unfillOnMove } from './field-from-parent.js'
@@ -99,7 +99,8 @@ function applyUnwrap(ctx: Ctx, op: UnwrapOp): RemovedRow | null {
 }
 
 function applyRestore(ctx: Ctx, op: RestoreOp): void {
-  restoreBlock(ctx, op.blockId)
+  // From the trash, or made again from what an undo took away for good.
+  bringBack(ctx, op.blockId)
   const at = ctx.db.prepare('SELECT block_id, parent_id, position FROM placements WHERE id = ?').get(op.placementId) as
     | { block_id: string; parent_id: string | null; position: string }
     | undefined
@@ -121,6 +122,12 @@ function applyTrash(ctx: Ctx, op: TrashOp): void {
     | undefined
   if (at === undefined || at.block_id !== op.blockId || at.parent_id !== op.parentId) {
     throw AppError.invalidInput(`The row moved since the edit was made: ${op.placementId}`)
+  }
+  // The undo of its making: gone for good, or to the trash when something
+  // else holds it; either way the row the window took away is gone.
+  if (op.made === true) {
+    takeAwayMade(ctx, op.blockId)
+    return
   }
   // The delete keeps a node something else holds, and files it: the window
   // took the row away as trashed, so the edit stands on nothing then.

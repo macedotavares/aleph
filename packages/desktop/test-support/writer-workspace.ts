@@ -33,7 +33,7 @@ import { setCodeHeader } from '../electron/main/services/code-blocks.js'
 import { clipPassage } from '../electron/main/services/clippings.js'
 import { deleteRendering, removeEmptyRow } from '../electron/main/services/delete-rendering.js'
 import { convertToClone, createPlacement, movePlacement, pinBlock, removePlacement, restoreRemovedRow, unpinBlock } from '../electron/main/services/placements.js'
-import { duplicateRows, pasteRows, undoPasteRows } from '../electron/main/services/paste-rows.js'
+import { duplicateRows, pasteRows, redoPasteRows, undoPasteRows } from '../electron/main/services/paste-rows.js'
 import { copyRows } from '../electron/main/services/rows-clipboard.js'
 import { setBlockKind, setSearchQuery } from '../electron/main/services/search.js'
 import { setTagColor } from '../electron/main/services/tag-colors.js'
@@ -547,6 +547,8 @@ export function walkOps(
       .all(TAGS) as string[]
   const trashed = () => ctx.db.prepare('SELECT block_id FROM trash ORDER BY rowid').pluck().all() as string[]
   const pastes: PasteReceipt[] = []
+  /** The paste the last undo took away, which the step redoes next. */
+  let undone: PasteReceipt | undefined
   // The clipboard steps that went through, so a walk that only ever refuses them fails.
   let clipboardSteps = 0
   const ops: Array<() => void> = [
@@ -656,10 +658,20 @@ export function walkOps(
       pastes.push(duplicateRows(ctx, { rows: [{ placementId: placement, blockId }] }).receipt)
       clipboardSteps++
     },
+    // Undone, and made again by a redo the next time this step comes up: an
+    // undo takes the rows a paste made away for good (take-away.ts), so a
+    // save writes them gone, and a later one writes them back.
     () => {
+      if (undone !== undefined) {
+        pastes.push(redoPasteRows(ctx, undone))
+        undone = undefined
+        clipboardSteps++
+        return
+      }
       const receipt = pastes.pop()
       if (receipt !== undefined) undoPasteRows(ctx, receipt)
       if (receipt !== undefined) clipboardSteps++
+      undone = receipt
     },
     () =>
       pastes.push(
