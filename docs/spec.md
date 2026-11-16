@@ -2231,7 +2231,8 @@ under it, and a line above it with where it was, folded to fit, its first
 crumb over the row's first letter and no chevron after its last (a path
 that is a section alone names it, "Home"; where it was is a page before the
 Library or Pinned, and an entry whose only place was the Library names it,
-"Library", the one path that does, since 2026-11-15), then, at its right, how many
+"Library", since 2026-11-15; a page the Library holds alone starts the path
+with the Library's icon, since 2026-11-16), then, at its right, how many
 copies when there are several, Restore and Delete for good as two icons
 shown while the entry is pointed at (since 2026-11-13; a References entry's
 path sits so too), fading in once the pointer has rested on it for 200 ms,
@@ -3286,8 +3287,10 @@ went.
 
 The path names the Library only for a page you walked to from the Library
 page, where "Library" is its first crumb and the way back to the list. No
-other path names it: a jump has none, and one you saw in References
-starts past it. Pinned and Root are never shown. The hoisted
+other path above a page names it: a jump has none, and one you saw in
+References starts past it. A path beside a node, in a list, names the
+Library before a page the Library holds alone, as its icon (since
+2026-11-16; below). Pinned and Root are never shown. The hoisted
 block is the title and has no crumb. Crumbs are cut at 30 characters, with
 the full label in a tooltip only when cut. A path stays on one line, above a
 page and in References alike: when it doesn't fit, the crumbs after the first
@@ -3383,8 +3386,11 @@ Groups, each a disclosure with a count, in order:
 
 Each entry is a clickable breadcrumb above the full row, editable. The
 breadcrumb says where the entry lives: a node filed in the Library reads its
-place outside it, and a path in a list never names the Library or Pinned
-(§11.12). Entries start collapsed, can't be dragged or indented, and don't show as pills. A
+place outside it, and a path in a list never names Pinned (§11.12). It names
+the Library only before a page the Library holds alone, as the Library's
+icon, so a row under a tagged page reads "Library › José" (your word of
+2026-11-16); a node the Library holds itself shows no path, but in the
+Trash. Entries start collapsed, can't be dragged or indented, and don't show as pills. A
 double-click on an entry's bullet hoists along its path. Under a row each
 group shows 20 entries at a time (Tagged with this 200, a named section
 500), with "Show more…". At a page's foot a longer group scrolls through

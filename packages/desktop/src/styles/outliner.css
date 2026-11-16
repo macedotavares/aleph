@@ -838,11 +838,13 @@ body.outliner-dnd-active * {
 /* A listed entry's path starts on its row's text edge, over the text's
    first letter (your answer of 2026-11-13): the path's frame starts there
    (each entry's rule), and its first crumb, a section's icon, gives back
-   the difference between its icon's side bearing (0.125 of its size) and
-   a letter's (about 0.05 em of the text), so the two inks line up within
-   a quarter pixel (measured: B and W, Home's icon). */
+   the difference between its icon's side bearing (`--icon-bearing`, a
+   share of its size the crumb sets from the icon's outline: 0.125 for
+   Home's, 0.0625 for the Library's) and a letter's (about 0.05 em of the
+   text), so the two inks line up within a quarter pixel (measured: B and
+   W, Home's icon; L, the Library's). */
 .crumbs--compact > .crumb-slot:first-child .crumb--icon > .icon:first-child {
-  margin-left: calc(0.05 * var(--type-body-size) - 0.125 * var(--icon-xs));
+  margin-left: calc(0.05 * var(--type-body-size) - var(--icon-bearing, 0.125) * var(--icon-xs));
 }
 
 .crumb-label-hidden {

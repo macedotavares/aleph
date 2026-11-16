@@ -1,6 +1,7 @@
 // The Library out of paths (docs/plans/library-out-of-paths.md): no path
-// names the Library or Pinned, a path under a search result names where the
-// node lives, and a pin goes with the node's last place. A jump (a pin, a
+// names Pinned, a path under a search result names where the node lives, the
+// Library starting it before a page the Library holds alone (your word of
+// 2026-11-16), and a pin goes with the node's last place. A jump (a pin, a
 // link, Cmd+F) to a node outside the Library with one place outside it shows
 // that place as the path (Miguel's answer of 2026-10-08); a node the Library
 // holds, or one with no such place or several, opens with no path, and a
@@ -58,7 +59,7 @@ test("a pin opens a node outside the Library with its one place as the path, and
   }
 })
 
-test("a search result's path names where the node lives, never the Library", async () => {
+test("a search result's path names where the node lives, the Library only before a page it holds alone", async () => {
   const ws = await launchWith(ORG)
   try {
     const { page } = ws
@@ -68,7 +69,12 @@ test("a search result's path names where the node lives, never the Library", asy
     await expect(jose.locator('.suggestion-row-crumbs')).toHaveText('Home › People')
     await page.locator('.global-search-input').fill('a note under')
     const note = page.locator('.global-search-item', { hasText: 'a note under Zeferino' }).first()
-    await expect(note.locator('.suggestion-row-crumbs')).toHaveText('Zeferino')
+    await expect(note.locator('.suggestion-row-crumbs')).toHaveText('Library › Zeferino')
+    // Zeferino himself, whom the Library holds: no path.
+    await page.locator('.global-search-input').fill('Zeferino')
+    const zeferino = page.locator('.global-search-item', { hasText: /^Zeferino/ }).first()
+    await expect(zeferino.locator('.suggestion-row-title')).toHaveText('Zeferino')
+    await expect(zeferino.locator('.suggestion-row-crumbs')).toHaveCount(0)
     await page.keyboard.press('Escape')
   } finally {
     await ws.close()

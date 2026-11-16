@@ -289,3 +289,29 @@ and Kickoff). `getBlockBreadcrumbs` leaves `solePlace` out for a node the
 Library holds, and gives `solePathFrom`, where the path starts in
 `solePlace`, when it stops at one; `jumpPlace` takes it. A walk keeps the
 way it came. `sole-place.test.ts`; `e2e/library-out-of-paths.spec.ts`.
+
+## Revised 2026-11-16: the Library before a page it holds alone
+
+Miguel's question of 2026-11-16, two Trash entries under a parked backlog
+item whose paths began at the item: "why do these two nodes' breadcrumbs
+begin at a regular node … and not home, library or calendar?". His answer,
+once the rule was named: "Let's change the rule, and show the library icon
+in front of those." Rule 2 changes for a path beside a node: a path whose
+first page lives in the Library alone starts with the Library, drawn as
+its icon as Home and the Calendar draw theirs. A list's path already walks
+through a node's places outside the Library first (`buildAncestorPaths`),
+so it reaches the Library only through such a page: a row under José, who
+also lives in Home › People, still reads "Home › People › José". A path
+that is the Library alone, a node the Library holds itself, still draws
+nothing, but in the Trash (the answer of 2026-11-15). In Cmd+F, the @
+picker and Move to…, whose paths are text, it reads "Library › Zeferino".
+
+The path above a page (rule 1) is unchanged: it stops at the nearest node
+the Library holds, which can be a tagged node with a place in Home too, so
+a Library crumb there would say the wrong place. `pathCrumbs`
+(`lib/paths.ts`); `isLeftOutOfPaths` went, and `isLeftOutOfPath` (Pinned
+and Root) is the one predicate. The Library's icon starts nearer its box's
+edge than Home's (x = 1 on Fluent's 16 grid, where Home's starts at 2), so
+the path's first icon reads its bearing from `SECTION_ICON_BEARING` to
+stand over the row's first letter. `lib/paths.test.ts`;
+`e2e/library-out-of-paths.spec.ts`, `e2e/trash-links-and-paths.spec.ts`.
