@@ -73,10 +73,19 @@ export function backgroundBand(pid: number, inside: boolean, done: (error: strin
 }
 
 /**
+ * Finder's own call for showing files selected, with every path given
+ * (NSWorkspace's activateFileViewerSelectingURLs, which Electron's
+ * showItemInFolder makes with one), reached through osascript's bridge.
+ * `open -R` reveals each file in turn, and only the last stays selected
+ * (your word of 2026-11-16).
+ */
+const SELECT_IN_FINDER = 'function run(paths) { ObjC.import("AppKit"); $.NSWorkspace.sharedWorkspace.activateFileViewerSelectingURLs($(paths.map(p => $.NSURL.fileURLWithPath(p)))) }'
+
+/**
  * Shows files in the system's file manager, selected: Finder selects every
- * one (`open -R`), so one Cmd+Backspace moves them all; elsewhere the file
- * manager opens on the first, selected (`showOne`, Electron's
- * `shell.showItemInFolder`), or on the first wherever `open` fails. Clean
+ * one (`SELECT_IN_FINDER`), so one Cmd+Backspace moves them all; elsewhere
+ * the file manager opens on the first, selected (`showOne`, Electron's
+ * `shell.showItemInFolder`), as Finder does wherever osascript fails. Clean
  * up's way out for the files the system kept Aleph from moving (2026-11-16),
  * to remove once R1 signs Aleph (docs/roadmap.md, R1).
  */
@@ -87,7 +96,7 @@ export function revealFiles(paths: readonly string[], showOne: (path: string) =>
     showOne(first)
     return
   }
-  execFile('/usr/bin/open', ['-R', ...paths], (error) => {
+  execFile('/usr/bin/osascript', ['-l', 'JavaScript', '-e', SELECT_IN_FINDER, ...paths], (error) => {
     if (error !== null) showOne(first)
   })
 }
