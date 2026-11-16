@@ -64,3 +64,22 @@ export const SIDE_ROW_LAYOUT_GROUP: ContextType<typeof LayoutGroupContext> = { g
 type RowLayout = ContextType<typeof LayoutGroupContext>
 
 export const RowLayoutScope: Context<RowLayout> = createContext<RowLayout>(ROW_LAYOUT_GROUP)
+
+/**
+ * A search page's result and the rows under it: the same group, with layout
+ * ids of their own, named for the result inside the scope around it (`outer`,
+ * the side pane's or none).
+ *
+ * Why: a result shows a block at its own placement, so a row's `layoutId`
+ * (its placement's key) was the same on a result and on that block's row
+ * under its parent, when the parent is a result too and stands open. motion
+ * took the two for one element: closing the parent took its rows away, and
+ * the block's own result, made the element's lead, flew down from where the
+ * row under the parent had been (your Edited today, 2026-11-16). Inside a
+ * search row its results take no `layoutId` at all; a page of results keeps
+ * the slide of a row Tab moves under a result.
+ */
+export function resultLayoutScope(outer: RowLayout, resultKey: string): RowLayout {
+  const id = outer.id === undefined ? `result:${resultKey}` : `${outer.id}-result:${resultKey}`
+  return { group: rowLayoutGroup, id }
+}

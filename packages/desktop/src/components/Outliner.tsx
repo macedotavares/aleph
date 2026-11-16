@@ -1,12 +1,13 @@
 import { HiddenRows, useRowList, useRowStop } from '../contexts/RowsModelContext.js'
 import { useSelectionContext } from '../contexts/SelectionContext.js'
 import { RANK } from '../lib/visible-rows.js'
-import React, { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { Fragment, memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useHistory, useHistoryInView } from '../contexts/HistoryContext.js'
 import { HistoryBar } from './HistoryBar.js'
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence, LayoutGroupContext, motion } from 'motion/react'
 import { formatOrgFileLink, generateKeyBetween, isSchemaContainerKind, noterPage, QUOTE_KIND, calendarLabel, dateBlockLabel, readMonthHeading, ANCHOR_BLOCK_IDS, DAYS_BLOCK_ID, FIELDS_KIND, LIBRARY_BLOCK_ID, MONTH_NAMES, NO_VIEW, TAGS_BLOCK_ID, isRestingView, TRAIL_KIND, canonicalTagName, displayTagName, type BlockWithPlacement } from '@aleph/shared'
 import { tween } from '../lib/motion.js'
+import { resultLayoutScope } from '../lib/row-layout-group.js'
 import { morphOrigin, recordMorphOrigin, rekeyMorphOrigin } from '../lib/hoist-morph.js'
 import { listEnd, useChildren } from '../hooks/useChildren.js'
 import { useBlock } from '../hooks/useBlock.js'
@@ -969,6 +970,13 @@ interface OutlinerInnerProps {
   listsCalendar: boolean
 }
 
+/** A search page's result: its row and the rows under it take layout ids of their own (`resultLayoutScope`). */
+function ResultLayout({ resultKey, children }: { resultKey: string; children: React.ReactNode }) {
+  const outer = useContext(LayoutGroupContext)
+  const scope = useMemo(() => resultLayoutScope(outer, resultKey), [outer, resultKey])
+  return <LayoutGroupContext.Provider value={scope}>{children}</LayoutGroupContext.Provider>
+}
+
 /** How long a read around a wanted row waits for a list that changed under it to land, before it asks again (EA10, §4). */
 const WANTED_AGAIN_MS = 300
 
@@ -1185,20 +1193,25 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, listsCalendar 
 
   // After every hook: a list still loading shows nothing yet.
   if (loading && items.length === 0) return null
-  const renderRow = (row: BlockWithPlacement, index: number, prev: BlockWithPlacement | null | undefined, siblings: readonly BlockWithPlacement[] = items) => (
-    <OutlineItem
-      item={row}
-      parentBlockId={hoistedBlockId}
-      parentKind={hoistedBlock?.kind ?? null}
-      tagContext={tagContext}
-      grandparentBlockId={null}
-      siblings={siblings as BlockWithPlacement[]}
-      selfIndex={index}
-      viewPrev={prev}
-      ancestorIds={[...hoistStack, hoistedBlockId]}
-      onHoist={onHoist}
-    />
-  )
+  const renderRow = (row: BlockWithPlacement, index: number, prev: BlockWithPlacement | null | undefined, siblings: readonly BlockWithPlacement[] = items) => {
+    const shown = (
+      <OutlineItem
+        item={row}
+        parentBlockId={hoistedBlockId}
+        parentKind={hoistedBlock?.kind ?? null}
+        tagContext={tagContext}
+        grandparentBlockId={null}
+        siblings={siblings as BlockWithPlacement[]}
+        selfIndex={index}
+        viewPrev={prev}
+        ancestorIds={[...hoistStack, hoistedBlockId]}
+        onHoist={onHoist}
+      />
+    )
+    // A result shows its block where the block stands, which the rows
+    // under another result can show too.
+    return isSearchKind ? <ResultLayout resultKey={row.block.id}>{shown}</ResultLayout> : shown
+  }
   // A held row of a long list, by its index: its run as its siblings, in your
   // order, where its gestures find the rows beside it; the run's rows held
   // in a view's order give the row shown above it.
