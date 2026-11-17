@@ -76,7 +76,7 @@ export function makeKeptPage(ctx: Ctx, input: KeepInput): { pageId: string } {
     }
     value('kept-page-address', input.url)
     value('kept-page-date', today())
-    for (const at of input.archived) value('kept-page-archived-at', at)
+    for (const at of input.archived) if (at.trim() !== '') value('kept-page-archived-at', at)
     if (input.copy !== null) createBlock(ctx, `[[file:${input.copy}][${title} (local copy)]]`, null, page, positionAfterLast(db, page))
     // Beside it, the picture of the whole page: a file chip whose figure opens on a click.
     if (input.picture != null) createBlock(ctx, `[[file:${input.picture}][${title} (picture)]]`, null, page, positionAfterLast(db, page))

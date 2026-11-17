@@ -7256,7 +7256,31 @@ button.day-heading-label:hover {
 
 .web-embed-keep-size,
 .web-embed-keep-line {
+  display: flex;
+  gap: var(--space-4);
   color: var(--ink-muted);
+}
+
+/* Each part's line, its name in a column of its own, then where it is:
+   waiting in the faint ink, running in the accent, done in the muted ink,
+   failed in the danger's red (your Inbox of 2026-11-17: always in view). */
+.web-embed-keep-part-name {
+  flex: none;
+  min-width: 8em;
+  color: var(--ink);
+}
+
+.web-embed-keep-line.is-waiting,
+.web-embed-keep-line.is-waiting .web-embed-keep-part-name {
+  color: var(--ink-faint);
+}
+
+.web-embed-keep-line.is-working .web-embed-keep-state {
+  color: var(--accent);
+}
+
+.web-embed-keep-line.is-failed .web-embed-keep-state {
+  color: var(--danger);
 }
 
 /* The archived address, as a link in the line's words: the link's ink,
@@ -7270,10 +7294,6 @@ button.day-heading-label:hover {
   text-decoration: underline;
   text-underline-offset: 2px;
   cursor: pointer;
-}
-
-.web-embed-keep-line.is-failed {
-  color: var(--danger);
 }
 
 .web-embed-keep-actions,

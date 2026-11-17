@@ -456,51 +456,65 @@ export function registerIpc(deps: IpcDeps): void {
     let title = request.title
     let blocks: ArticleBlock[] | null = null
     let copy: string | null = null
+    let picture: string | null = null
     const archived: string[] = []
+    const named = (suffix: string) => `${request.title.replace(/[^\p{L}\p{N} -]+/gu, '').trim().slice(0, 60) || 'page'}${suffix}`
+    // The parts side by side, each telling the window as it starts, lands or
+    // fails (your Inbox of 2026-11-17: one after another left long stretches
+    // with nothing moving); the page is made once they've all answered.
+    const jobs: Array<Promise<void>> = []
     if (parts.article) {
-      tell({ part: 'article', state: 'working' })
-      try {
-        const article = await readArticle(url)
-        title = article.title || title
-        blocks = article.blocks
-        tell({ part: 'article', state: 'done', detail: `${blocks.length} rows` })
-      } catch (err) {
-        fail('article', err)
-      }
+      jobs.push((async () => {
+        tell({ part: 'article', state: 'working' })
+        try {
+          const article = await readArticle(url)
+          title = article.title || title
+          blocks = article.blocks
+          tell({ part: 'article', state: 'done', detail: `${article.blocks.length} rows` })
+        } catch (err) {
+          fail('article', err)
+        }
+      })())
     }
     if (parts.copy) {
-      tell({ part: 'copy', state: 'working' })
-      try {
-        const html = Buffer.from(await foldCopy(url), 'utf8')
-        copy = saveAsset(dir, `${title.replace(/[^\p{L}\p{N} -]+/gu, '').trim().slice(0, 60) || 'page'}.html`, html).relPath
-        tell({ part: 'copy', state: 'done', detail: `${(html.length / 1_000_000).toFixed(1)} MB` })
-      } catch (err) {
-        fail('copy', err)
-      }
+      jobs.push((async () => {
+        tell({ part: 'copy', state: 'working' })
+        try {
+          const html = Buffer.from(await foldCopy(url), 'utf8')
+          copy = saveAsset(dir, named('.html'), html).relPath
+          tell({ part: 'copy', state: 'done', detail: `${(html.length / 1_000_000).toFixed(1)} MB` })
+        } catch (err) {
+          fail('copy', err)
+        }
+      })())
     }
-    let picture: string | null = null
     if (parts.picture) {
-      tell({ part: 'picture', state: 'working' })
-      try {
-        const webp = await capturePicture(url)
-        picture = saveAsset(dir, `${title.replace(/[^\p{L}\p{N} -]+/gu, '').trim().slice(0, 60) || 'page'} (picture).webp`, webp).relPath
-        tell({ part: 'picture', state: 'done', detail: `${(webp.length / 1_000_000).toFixed(1)} MB` })
-      } catch (err) {
-        fail('picture', err)
-      }
+      jobs.push((async () => {
+        tell({ part: 'picture', state: 'working' })
+        try {
+          const webp = await capturePicture(url)
+          picture = saveAsset(dir, named(' (picture).webp'), webp).relPath
+          tell({ part: 'picture', state: 'done', detail: `${(webp.length / 1_000_000).toFixed(1)} MB` })
+        } catch (err) {
+          fail('picture', err)
+        }
+      })())
     }
     if (parts.archive) {
-      tell({ part: 'archive', state: 'working' })
-      for (const archive of ARCHIVES) {
-        try {
-          const at = await archive.save(url)
-          archived.push(at)
-          tell({ part: 'archive', state: 'done', detail: at })
-        } catch (err) {
-          fail('archive', err)
+      jobs.push((async () => {
+        tell({ part: 'archive', state: 'working' })
+        for (const archive of ARCHIVES) {
+          try {
+            const at = await archive.save(url)
+            archived.push(at)
+            tell({ part: 'archive', state: 'done', detail: at })
+          } catch (err) {
+            fail('archive', err)
+          }
         }
-      }
+      })())
     }
+    await Promise.all(jobs)
     if (blocks === null && copy === null && picture === null && archived.length === 0) return { pageId: null, title, failed }
     const made = makeKeptPage(ctx, { rowId, url, title, blocks, copy, picture, archived })
     return { ...made, title, failed }

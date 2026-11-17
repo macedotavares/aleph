@@ -229,13 +229,15 @@ export async function foldCopy(url: string): Promise<string> {
   return withDrawnPage(drawn, (win) => run<string>(win, FOLD))
 }
 
-/** The tallest picture a page is taken in: the GPU's texture limit, below which one capture holds it. */
-const PICTURE_MAX_HEIGHT = 16_384
+/** The tallest picture a page is taken in, in pixels: WebP holds 16,383 at most. */
+const PICTURE_MAX_PIXELS = 16_383
 
 /**
  * A picture of the whole page as it drew, banners cleared, as WebP (your
  * answer of 2026-11-17): Chromium's full-page capture through the window's
- * devtools protocol, cut at `PICTURE_MAX_HEIGHT`.
+ * devtools protocol: at twice the pixels while the page fits, once past
+ * that, cut at `PICTURE_MAX_PIXELS` (2026-11-17: a long page at twice came
+ * back empty, past what WebP holds). An empty capture is a failure.
  */
 export function capturePicture(url: string): Promise<Buffer> {
   return withLivePage(url, async (win) => {
@@ -244,14 +246,19 @@ export function capturePicture(url: string): Promise<Buffer> {
     try {
       const metrics = (await dbg.sendCommand('Page.getLayoutMetrics')) as { cssContentSize: { width: number; height: number } }
       const width = Math.ceil(metrics.cssContentSize.width)
-      const height = Math.min(Math.ceil(metrics.cssContentSize.height), PICTURE_MAX_HEIGHT)
+      const full = Math.ceil(metrics.cssContentSize.height)
+      const scale = full * 2 <= PICTURE_MAX_PIXELS ? 2 : 1
+      await dbg.sendCommand('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: scale, mobile: false })
+      const height = Math.min(full, Math.floor(PICTURE_MAX_PIXELS / scale))
       const shot = (await dbg.sendCommand('Page.captureScreenshot', {
         format: 'webp',
         quality: 82,
         captureBeyondViewport: true,
         clip: { x: 0, y: 0, width, height, scale: 1 },
       })) as { data: string }
-      return Buffer.from(shot.data, 'base64')
+      const webp = Buffer.from(shot.data ?? '', 'base64')
+      if (webp.length === 0) throw new Error('the page came back with no picture')
+      return webp
     } finally {
       dbg.detach()
     }
@@ -300,8 +307,11 @@ export const ARCHIVES: WebArchive[] = [
       const base = process.env['ALEPH_ARCHIVE_URL'] ?? 'https://web.archive.org'
       const res = await net.fetch(`${base}/save/${url}`, { method: 'GET', redirect: 'follow' })
       if (!res.ok) throw new Error(`the Wayback Machine answered ${res.status}`)
+      // Where the save landed; Electron's fetch says nothing of a redirect, so
+      // without the header, the page's latest capture, this one just after a
+      // save (2026-11-17: the field stayed empty).
       const at = res.headers.get('content-location')
-      return at !== null ? new URL(at, base).href : res.url
+      return at !== null ? new URL(at, base).href : `${base}/web/${url}`
     },
   },
 ]

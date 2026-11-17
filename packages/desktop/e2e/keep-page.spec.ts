@@ -73,9 +73,12 @@ ${drawer('kp000000-0000-4000-a000-000000000001')}`, { env: { ALEPH_ARCHIVE_URL: 
     await panel.getByRole('button', { name: 'Keep' }).click()
     // The first send asks; the stand-in archives it.
     await panel.getByRole('button', { name: 'Send', exact: true }).click()
+    // Every chosen part's line from then on, and the page's (your Inbox of 2026-11-17).
+    await expect(panel.locator('.web-embed-keep-line .web-embed-keep-part-name')).toHaveText(['Article', 'Local copy', 'Picture', 'Wayback Machine', 'Page'])
     // The archived address opens from its line (your Inbox of 2026-11-17).
     await expect(panel.locator('.web-embed-keep-line', { hasText: 'Wayback Machine' }).locator('.web-embed-keep-open')).toHaveAttribute('title', `${base}/web/2026/${url}`)
-    await expect(panel.locator('.web-embed-keep-line', { hasText: 'Article' })).toContainText(/\d+ rows/)
+    await expect(panel.locator('.web-embed-keep-line', { hasText: 'Article' })).toContainText(/done · \d+ rows/)
+    await expect(panel.locator('.web-embed-keep-line', { hasText: 'Page' })).toContainText('done · added under your row')
     await expect(panel.locator('.web-embed-keep-line', { hasText: 'Local copy' })).toContainText('MB')
     await expect(panel.getByRole('button', { name: 'Open page' })).toBeVisible()
 

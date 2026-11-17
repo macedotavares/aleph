@@ -115,8 +115,15 @@ never holds Aleph up.
 - **A picture of the page** (2026-11-17, your answer): a fourth choice on
   the card, remembered as the others are; the live window, 1,280 px wide
   and its banners cleared, is taken whole by Chromium's full-page capture
-  as WebP (quality 82), up to 16,384 px tall, where a taller page is cut;
-  a file chip on the kept page after the local copy (`capturePicture`).
+  as WebP (quality 82), at twice the pixels while the page fits and once
+  past that, up to 16,383 px tall (WebP's most), where a taller page is
+  cut; an empty capture fails its line. A file chip on the kept page after
+  the local copy (`capturePicture`).
+- **Progress always in view** (2026-11-17, your Inbox): pressing Keep
+  lists every chosen part at once, each waiting, running, done or failed,
+  and a Page line, added once they've answered; the parts run side by
+  side. The Wayback Machine's address falls back to its latest capture of
+  the page when the save names none, and an empty one is never written.
 - **Clear of banners** (2026-11-17, your answer): before the page is
   read, the live window removes the known consent tools by name
   (OneTrust, Cookiebot, Didomi and others), then whatever is pinned over
