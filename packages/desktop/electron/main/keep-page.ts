@@ -125,6 +125,36 @@ const SETTLE = `new Promise((resolve) => {
 })`
 
 /**
+ * The banners and pop-ups a page's scripts draw over it, cleared before it
+ * is read (your answer of 2026-11-17): the known consent tools by their
+ * names, then whatever is pinned over more than a fifth of the window, and
+ * any dialog, and the scroll a pop-up locks, unlocked. A pinned header, a
+ * strip, stays.
+ */
+const CLEAR = `(() => {
+  const consent = [
+    '#onetrust-consent-sdk', '#onetrust-banner-sdk', '#CybotCookiebotDialog', '#CybotCookiebotDialogBodyUnderlay',
+    '#didomi-host', '#didomi-notice', '.qc-cmp2-container', '#qc-cmp2-container', '#truste-consent-track',
+    '.truste_box_overlay', '#usercentrics-root', '#cmpbox', '#cmpwrapper', '.cc-window', '#cookie-banner',
+    '.cookie-banner', '#cookie-notice', '#cookieConsent', '.osano-cm-window', '[id^="sp_message_container"]',
+    '.fc-consent-root', '#gdpr-consent-tool-wrapper', '#iubenda-cs-banner', '.klaro', '#axeptio_overlay',
+  ]
+  for (const selector of consent) for (const el of [...document.querySelectorAll(selector)]) el.remove()
+  const area = innerWidth * innerHeight
+  for (const el of [...document.querySelectorAll('body *')]) {
+    if (!el.isConnected) continue
+    const style = getComputedStyle(el)
+    const dialog = el.tagName === 'DIALOG' || el.getAttribute('role') === 'dialog' || el.getAttribute('aria-modal') === 'true'
+    if (style.position !== 'fixed' && !dialog) continue
+    const r = el.getBoundingClientRect()
+    const seen = Math.max(0, Math.min(r.right, innerWidth) - Math.max(r.left, 0)) * Math.max(0, Math.min(r.bottom, innerHeight) - Math.max(r.top, 0))
+    if (dialog || seen / area > 0.2) el.remove()
+  }
+  for (const el of [document.documentElement, document.body]) if (el) el.style.setProperty('overflow', 'visible', 'important')
+  return true
+})()`
+
+/**
  * What the page drew, its scripts left out, and one `<base>` holding the
  * page's own address: the document as the folding window loads it.
  */
@@ -153,6 +183,7 @@ async function withLivePage<T>(url: string, use: (win: BrowserWindow) => Promise
   try {
     await load(win, url)
     await run(win, SETTLE)
+    await run(win, CLEAR)
     return await use(win)
   } finally {
     win.destroy()
@@ -232,11 +263,13 @@ export const ARCHIVES: WebArchive[] = [
     id: 'wayback',
     name: 'the Wayback Machine',
     // Save Page Now's anonymous request; the saved address is where it lands.
+    // `ALEPH_ARCHIVE_URL` stands in for it under test, as `ALEPH_PLACES_URL` does for the places' lookup.
     save: async (url) => {
-      const res = await net.fetch(`https://web.archive.org/save/${url}`, { method: 'GET', redirect: 'follow' })
+      const base = process.env['ALEPH_ARCHIVE_URL'] ?? 'https://web.archive.org'
+      const res = await net.fetch(`${base}/save/${url}`, { method: 'GET', redirect: 'follow' })
       if (!res.ok) throw new Error(`the Wayback Machine answered ${res.status}`)
       const at = res.headers.get('content-location')
-      return at !== null ? new URL(at, 'https://web.archive.org').href : res.url
+      return at !== null ? new URL(at, base).href : res.url
     },
   },
 ]

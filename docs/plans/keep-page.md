@@ -112,6 +112,15 @@ never holds Aleph up.
   download or sound, read once the page holds still for 0.7 s (6 s at
   most); then what it drew, scripts left out, folded in today's window,
   which runs no script and fetches stylesheets and images across sites.
+- **Clear of banners** (2026-11-17, your answer): before the page is
+  read, the live window removes the known consent tools by name
+  (OneTrust, Cookiebot, Didomi and others), then whatever is pinned over
+  more than a fifth of the window and any dialog, and unlocks the scroll a
+  pop-up locked (`CLEAR`, `keep-page.ts`).
+- **The archive opens** (2026-11-17, your Inbox): the Wayback Machine's
+  line on the card is a link to the archived address, and a web link's
+  row (a kept page's Archived at too) opens its menu with Open link.
+  `ALEPH_ARCHIVE_URL` stands in for the archive under test.
 - **From the row's menu** (2026-11-17, your Inbox): a web link's row opens
   its menu with its link's own group, Keep page…, the preview's switch
   (Remove or Show, for a site you said yes to) and Edit link label…. Keep

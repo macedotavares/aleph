@@ -261,7 +261,19 @@ function KeepPage({ url, blockId, title, ask = 0, onCancel }: { url: string; blo
             const line = lines[part]!
             return (
               <div key={part} className={line.state === 'failed' ? 'web-embed-keep-line is-failed' : 'web-embed-keep-line'}>
-                {PART_NAMES[part]} · {line.state === 'working' ? '…' : line.state === 'done' ? (line.detail ?? 'done') : `failed: ${line.detail ?? ''}`}
+                {PART_NAMES[part]} ·{' '}
+                {line.state === 'working' ? (
+                  '…'
+                ) : line.state === 'done' && part === 'archive' && line.detail !== undefined && /^https?:\/\//.test(line.detail) ? (
+                  // The archived address opens, as the card's page does (your Inbox of 2026-11-17).
+                  <button type="button" className="web-embed-keep-open" onClick={() => void openUrl(line.detail!)} title={line.detail}>
+                    archived
+                  </button>
+                ) : line.state === 'done' ? (
+                  (line.detail ?? 'done')
+                ) : (
+                  `failed: ${line.detail ?? ''}`
+                )}
               </div>
             )
           })}

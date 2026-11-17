@@ -7259,6 +7259,19 @@ button.day-heading-label:hover {
   color: var(--ink-muted);
 }
 
+/* The archived address, as a link in the line's words: the link's ink,
+   underlined, a press opening it in the browser. */
+.web-embed-keep-open {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--color-accent-strong);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
 .web-embed-keep-line.is-failed {
   color: var(--danger);
 }

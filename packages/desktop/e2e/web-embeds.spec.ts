@@ -320,7 +320,7 @@ ${drawer(ROW)}`
     await expect(items.filter({ hasText: 'Keep page…' })).toBeVisible()
     const labels = await items.allTextContents()
     // The link's group, first in the menu.
-    expect(labels.slice(0, 2)).toEqual(['Keep page…', 'Edit link…'])
+    expect(labels.slice(0, 3)).toEqual(['Open link', 'Keep page…', 'Edit link…'])
     await items.filter({ hasText: 'Keep page…' }).click()
     const panel = page.locator('.web-embed-keep-panel')
     await expect(panel).toBeVisible()
@@ -338,7 +338,7 @@ ${drawer(ROW)}`
     await row.locator('.block-editor-input').click({ button: 'right' })
     await expect(items.filter({ hasText: 'Show preview' })).toBeVisible()
     const three = await items.allTextContents()
-    expect(three.slice(0, 3)).toEqual(['Keep page…', 'Show preview', 'Edit link…'])
+    expect(three.slice(0, 4)).toEqual(['Open link', 'Keep page…', 'Show preview', 'Edit link…'])
     await items.filter({ hasText: 'Keep page…' }).click()
     await expect(panel).toBeVisible()
     await panel.getByRole('button', { name: 'Cancel' }).click()

@@ -119,7 +119,7 @@ import { WebEmbed, soleWebLink } from './WebEmbed.js'
 import { usePreviewSites } from '../lib/preview-sites.js'
 import { LinkLabelEditor } from './LinkLabelEditor.js'
 import { useEditLinkLabel } from '../hooks/useEditLinkLabel.js'
-import { forgetLinkPreview } from '../lib/ipc.js'
+import { forgetLinkPreview, openUrl } from '../lib/ipc.js'
 import { useIsPinned } from '../hooks/usePinnedBlocks.js'
 import { useSelectionContext } from '../contexts/SelectionContext.js'
 import { useCodeBlock } from '../hooks/useCodeBlock.js'
@@ -3358,7 +3358,8 @@ function OutlineItemRow({
   // (your answer, 2026-11-16). Its rows and Recent's keep it.
   const isPinRow = decoration.sidebar === true && item.placement?.parentId === FAVORITES_BLOCK_ID
   // A row whose whole text is one web link: its link's own group in the menu
-  // (your Inbox of 2026-11-17). Keep page… opens the card's panel, or the
+  // (your Inbox of 2026-11-17). Open link opens it in the browser. Keep
+  // page… opens the card's panel, or the
   // panel alone where no card shows; Remove preview takes the card off this
   // row and Show preview puts it back, the page read again, for a site you
   // said yes to; Edit link… sets its label and its address in one panel, an
@@ -3370,6 +3371,8 @@ function OutlineItemRow({
     rowLink === null
       ? []
       : [
+          // The page itself, in the browser: a kept page's Archived at too (your Inbox of 2026-11-17).
+          { label: 'Open link', onSelect: () => void openUrl(rowLink) },
           { label: 'Keep page…', onSelect: () => setKeepAsk((n) => n + 1) },
           ...(rowLinkSite === null || previewSites[rowLinkSite] !== true
             ? []

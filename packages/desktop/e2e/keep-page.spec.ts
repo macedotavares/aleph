@@ -22,13 +22,20 @@ const ARTICLE = `<!doctype html><html><head><title>On keeping pages</title><meta
 <p>An article kept as rows can be searched, linked and quoted like anything else you wrote.</p>
 <img src="/pixel.png" alt="a pixel"><h2>How</h2><p>Keep the article, keep a copy, and send the address to an archive.</p></article>
 <footer>© a site</footer>
-<script>document.querySelector('article').insertAdjacentHTML('beforeend', '<p>Drawn by its own script.</p>')</script></body></html>`
+<script>document.querySelector('article').insertAdjacentHTML('beforeend', '<p>Drawn by its own script.</p>')
+document.body.insertAdjacentHTML('beforeend', '<div id="onetrust-banner-sdk"><p>We use cookies on this site.</p></div><div style="position:fixed;inset:0;background:#0009"><p>Subscribe to our newsletter.</p></div>')
+document.body.style.overflow = 'hidden'</script></body></html>`
 
 let server: Server
 let base = ''
 
 test.beforeAll(async () => {
   server = createServer((req, res) => {
+    // The Wayback Machine's stand-in: the saved address in Content-Location.
+    if (req.url?.startsWith('/save/') === true) {
+      res.writeHead(200, { 'Content-Type': 'text/html', 'Content-Location': `/web/2026/${req.url.slice('/save/'.length)}` })
+      return res.end('saved')
+    }
     if (req.url === '/pixel.png') {
       res.writeHead(200, { 'Content-Type': 'image/png', 'Content-Length': PIXEL.length })
       return res.end(PIXEL)
@@ -48,7 +55,7 @@ test('a page kept from its card: the article as rows in the Library, a copy with
   const ws = await launchWith(`* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** ${url}
-${drawer('kp000000-0000-4000-a000-000000000001')}`)
+${drawer('kp000000-0000-4000-a000-000000000001')}`, { env: { ALEPH_ARCHIVE_URL: base } })
   const { page } = ws
   try {
     await gotoSection(page, 'Home')
@@ -58,9 +65,13 @@ ${drawer('kp000000-0000-4000-a000-000000000001')}`)
     await page.locator('.web-embed-keep').click()
     const panel = page.locator('.web-embed-keep-panel')
     const archive = panel.getByLabel('Send to the Wayback Machine')
-    if (await archive.isChecked()) await archive.uncheck()
+    if (!(await archive.isChecked())) await archive.check()
     await expect(panel.locator('.web-embed-keep-size')).toContainText(/\d+ words · ≈/)
     await panel.getByRole('button', { name: 'Keep' }).click()
+    // The first send asks; the stand-in archives it.
+    await panel.getByRole('button', { name: 'Send', exact: true }).click()
+    // The archived address opens from its line (your Inbox of 2026-11-17).
+    await expect(panel.locator('.web-embed-keep-line', { hasText: 'Wayback Machine' }).locator('.web-embed-keep-open')).toHaveAttribute('title', `${base}/web/2026/${url}`)
     await expect(panel.locator('.web-embed-keep-line', { hasText: 'Article' })).toContainText(/\d+ rows/)
     await expect(panel.locator('.web-embed-keep-line', { hasText: 'Local copy' })).toContainText('MB')
     await expect(panel.getByRole('button', { name: 'Open page' })).toBeVisible()
@@ -74,6 +85,9 @@ ${drawer('kp000000-0000-4000-a000-000000000001')}`)
     expect(copy).toContain('Links rot')
     // What the page's own script drew, as a browser shows it (your answer of 2026-11-17).
     expect(copy).toContain('Drawn by its own script.')
+    // Clear of the banner and the pop-up the script drew, its scroll unlocked (your answer of 2026-11-17).
+    expect(copy).not.toContain('We use cookies')
+    expect(copy).not.toContain('Subscribe to our newsletter')
 
     // The page, with its rows, opened from the card.
     await panel.getByRole('button', { name: 'Open page' }).click()
@@ -81,6 +95,7 @@ ${drawer('kp000000-0000-4000-a000-000000000001')}`)
     await expect(page.locator('.block-editor-input', { hasText: 'Why keep them' })).toBeVisible()
     // Under the heading it follows, How, which starts folded: read from the file.
     await expect.poll(() => workspaceText(ws.dir)).toMatch(/\*+ Drawn by its own script\.\n/)
+    expect(workspaceText(ws.dir)).not.toContain('We use cookies')
     // Its fields show their values as it opens, with no reload: the address and the day it was kept.
     const field = (name: string) =>
       page.locator('.property-table-row').filter({ has: page.locator('.property-table-key .clone-pill', { hasText: new RegExp(`^${name}$`) }) }).first()
