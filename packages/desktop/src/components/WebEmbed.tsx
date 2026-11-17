@@ -42,6 +42,47 @@ function Card({ preview }: { preview: LinkPreview }) {
   )
 }
 
+/** The rows whose label a page's title is being written to, so two mounts of a row write it once. */
+const labelling = new Set<string>()
+/** The rows labelled this session: an undo of it stays undone. */
+const labelled = new Set<string>()
+/** A link pasted or typed this long ago at most takes its title: an address you wrote before keeps its text. */
+const FRESH_MS = 10 * 60_000
+
+/**
+ * A row whose whole text is the bare address takes its page's title as its
+ * label once the card has it (your answer of 2026-11-17): `[[url][title]]`,
+ * still one link, so its card stays; its own undo step. Only a row written
+ * in the last ten minutes, a link just pasted or typed, and once a session,
+ * so an undo of it stays; never a row you're typing in, a link you
+ * labelled, or a link inside a sentence. The title is
+ * the site's words: your yes to its previews is the switch that lets them
+ * in (rule 11).
+ */
+function useTitleAsLabel(blockId: string | null, url: string, bare: boolean, title: string | null): void {
+  useEffect(() => {
+    if (blockId === null || !bare || title === null) return
+    const label = title.replace(/[[\]]/g, '').replace(/\s+/g, ' ').trim()
+    if (label === '' || label === url) return
+    if (labelling.has(blockId) || labelled.has(blockId)) return
+    // Not while the row is being typed in: the caret would lose its text.
+    if (document.activeElement?.closest(`[data-row-block-id="${CSS.escape(blockId)}"]`) != null) return
+    labelling.add(blockId)
+    void (async () => {
+      try {
+        const now = await localDataService.getBlock(blockId)
+        // Still the bare address it was, written just now: anything else is yours.
+        if (soleWebLink(now.content) !== url || now.content.trim().startsWith('[[')) return
+        if (Date.now() - now.updatedAt > FRESH_MS) return
+        labelled.add(blockId)
+        await historyStore.batch(`label-from-page-${blockId}`, () => localDataService.updateBlock(blockId, `[[${url}][${label}]]`, null).then(() => undefined), blockId)
+      } finally {
+        labelling.delete(blockId)
+      }
+    })()
+  }, [blockId, url, bare, title])
+}
+
 /**
  * A preview with its ×, which takes it off its row (your answer of
  * 2026-11-17): at its top right, fading in under the pointer. The row's menu
@@ -58,9 +99,10 @@ function Removable({ blockId, children }: { blockId: string | null; children: Re
   )
 }
 
-function Preview({ url, blockId }: { url: string; blockId: string | null }) {
+function Preview({ url, blockId, bare }: { url: string; blockId: string | null; bare: boolean }) {
   const player = playerUrlOf(url)
   const [preview, setPreview] = useState<LinkPreview | null | undefined>(undefined)
+  useTitleAsLabel(blockId, url, bare && player === null, preview?.title ?? null)
   useEffect(() => {
     if (player !== null) return
     let cancelled = false
@@ -267,7 +309,7 @@ export function WebEmbed({ content, blockId = null, off = false }: { content: st
   if (answer !== true) return <Offer url={url} site={site} />
   return (
     <div className="web-embed" contentEditable={false}>
-      <Preview url={url} blockId={blockId} />
+      <Preview url={url} blockId={blockId} bare={!content.trim().startsWith('[[')} />
     </div>
   )
 }

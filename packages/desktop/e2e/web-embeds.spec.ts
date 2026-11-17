@@ -258,3 +258,43 @@ ${drawer(ROW)}`
     await ws.close()
   }
 })
+
+// Your answer of 2026-11-17 (01a1e980-b): a link just pasted or typed, the
+// row's whole text, takes its page's title as its label once the card has
+// it, one undo step that stays undone; a link you labelled keeps yours, and
+// an address written before keeps its text.
+test("a bare address just typed takes its page's title as its label, one undo step; older and labelled ones stay", async () => {
+  const OLD = 'md300000-0000-4000-a000-000000000021'
+  const OWN = 'md300000-0000-4000-a000-000000000022'
+  const source = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** ${origin}/moss
+${drawer(OLD)}*** [[${origin}/moss][the moss guide]]
+${drawer(OWN)}`
+  const ws = await launchWith(source)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Home')
+    await page.locator('.web-embed-ask').first().getByRole('button', { name: 'Show', exact: true }).click()
+    await expect(page.locator('.web-embed-card')).toHaveCount(2)
+    // A new row, the address typed.
+    await page.locator('.block-editor-input', { hasText: 'the moss guide' }).click()
+    await page.keyboard.press('End')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type(`${origin}/moss`)
+    await page.keyboard.press('Escape')
+    await expect.poll(() => workspaceText(ws.dir)).toMatch(new RegExp(`\\*\\*\\* \\[\\[${origin.replace(/[.:/]/g, (c) => `\\${c}`)}/moss\\]\\[A Field Guide to Moss\\]\\]\\n`))
+    await expect(page.locator('.web-embed-card')).toHaveCount(3)
+    // The address written before, and the label of yours, as they were.
+    const text = workspaceText(ws.dir)
+    expect(text).toContain(`*** ${origin}/moss\n:PROPERTIES:\n:ID: ${OLD}`)
+    expect(text).toContain(`[[${origin}/moss][the moss guide]]\n:PROPERTIES:\n:ID: ${OWN}`)
+    // One undo puts the address back, and it stays.
+    await page.keyboard.press('Meta+z')
+    await expect.poll(() => (workspaceText(ws.dir).match(/\]\[A Field Guide to Moss\]\]/g) ?? []).length).toBe(0)
+    await page.waitForTimeout(1500)
+    expect(workspaceText(ws.dir)).not.toContain('][A Field Guide to Moss]]')
+  } finally {
+    await ws.close()
+  }
+})

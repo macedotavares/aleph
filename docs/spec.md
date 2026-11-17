@@ -769,7 +769,10 @@ that holds pills or chips puts their canonical syntax on the clipboard
   row by its × (under the pointer, top right) or the row's menu's Remove
   preview, kept as the row's `:LINK_PREVIEW: off`, one undo step; Show
   preview in the row's menu puts it back, the page read again (since
-  2026-11-17).
+  2026-11-17). A link just pasted or typed, a row's whole text, takes its
+  page's title as its label once the card has it, `[[url][title]]`, one
+  undo step that stays undone; an address written before and a label of
+  yours keep theirs (since 2026-11-17).
 - **Getting a file in**: Cmd+V with a file or image on the clipboard (text
   beside it wins and pastes as text), "Attach file…" in the row's menu, or
   a drag from the OS — onto a row's middle (highlighted; the chips land at
