@@ -164,6 +164,9 @@ test('the emoji panel opens whole at the first click, with Recent, its tabs and 
     const seen = frames.filter((f) => f.seen)
     expect(seen.length).toBeGreaterThan(0)
     expect(seen.every((f) => f.emoji > 0), JSON.stringify(seen.slice(0, 3))).toBe(true)
+    // Nine emoji a row fit inside it: the grid scrolls down alone, with no bar or corner along its bottom.
+    const sideways = await panel.locator('.emoji-panel-viewport').evaluate((v) => v.scrollWidth - v.clientWidth)
+    expect(sideways).toBeLessThanOrEqual(0)
     expect(seen[0]!.t - clickAt).toBeLessThan(200)
     // The caret is in the search; no Recent before a pick.
     await expect(page.getByLabel('Search emoji')).toBeFocused()

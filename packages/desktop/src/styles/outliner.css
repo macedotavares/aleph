@@ -7264,7 +7264,10 @@ button.day-heading-label:hover {
   --emoji-drop: 0.055em;
   /* Nine 32px squares, the grid's inset on the left, and the scrollbar's
      11px on the right (global.css), which the grid keeps whether it shows
-     or not. */
+     or not. The width is the inside's, its border outside it: counted in,
+     the border took 2px from the grid, which scrolled sideways by them
+     under a grey corner (2026-11-17). */
+  box-sizing: content-box;
   width: calc(9 * 32px + var(--space-2) + 11px);
   height: 388px;
   padding: 0;

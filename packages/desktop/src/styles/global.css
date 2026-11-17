@@ -228,6 +228,12 @@ input[type='number'],
   background: transparent;
 }
 
+/* Where two bars meet, nothing: the system's grey square there read as a
+   stain on the glass (2026-11-17). */
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
 ::-webkit-scrollbar-thumb {
   background: var(--rule-strong);
   border-radius: var(--radius-full);
