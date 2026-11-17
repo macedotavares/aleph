@@ -5030,7 +5030,12 @@ span.file-chip-thumb {
      are the same height and this changes nothing. */
   align-items: flex-start;
   gap: 6px;
-  overflow: hidden;
+  /* A long name stops at the cell's side; above it, "editing in N places"
+     shows whole while a name is edited (your look of 2026-11-17: hidden
+     both ways cut it at the cell's top). `clip` lets one axis stay
+     visible, which `hidden` doesn't. */
+  overflow-x: clip;
+  overflow-y: visible;
   /* The same inset as the values cell, so the key's hover background stops
      short of the table's outline and both cells frame their rows alike. */
   padding: var(--property-cell-inset);
