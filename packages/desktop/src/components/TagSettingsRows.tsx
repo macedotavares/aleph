@@ -125,6 +125,12 @@ function ColourRow({ color, tag, onPick }: { color: TagColorValue | null; tag: s
             onClick={openPicker}
           >
             {picking ? <Swatch color={draft} /> : own !== null ? <Swatch color={own} /> : <span className="tag-swatch tag-swatch--tool" aria-hidden="true"><Icon name="color" size={16} /></span>}
+            {/* Your own colour reads apart from the twelve: a pencil on its corner (your Inbox of 2026-11-17). */}
+            {(picking || own !== null) && (
+              <span className="tag-swatches-edit" aria-hidden="true">
+                <Icon name="edit" size={16} filled />
+              </span>
+            )}
           </button>
           <button
             type="button"

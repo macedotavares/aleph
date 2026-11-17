@@ -1358,6 +1358,31 @@
   background: var(--surface-sunken);
   color: var(--ink-muted);
 }
+/* Your own colour's cell, once it holds a colour: a pencil on its swatch's
+   bottom-right corner, a 14px disc of the popover's ground with a hairline,
+   centred on the corner, so it reads apart from the twelve (your Inbox of
+   2026-11-17). The glyph is 10px, centred in the disc. */
+.tag-swatches-item--own {
+  position: relative;
+}
+.tag-swatches-edit {
+  position: absolute;
+  right: -7px;
+  bottom: -7px;
+  width: 14px;
+  height: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-full);
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--rule-strong);
+  color: var(--ink-muted);
+  font-size: 10px;
+  line-height: 0;
+  pointer-events: none;
+}
+
 /* Your own colour's strips, under the grid across its seven columns, in a
    fold that grows as it opens. */
 .tag-swatches-picker {

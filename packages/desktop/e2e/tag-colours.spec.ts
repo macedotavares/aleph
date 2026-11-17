@@ -14,7 +14,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { elementInk } from './ink.js'
+import { elementInk, inkIn } from './ink.js'
 import { graphNode, graphScene, waitForGraph } from './graph.js'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
 import type { Page } from 'playwright'
@@ -235,6 +235,29 @@ test('a colour of your own and a random one, each kept as the drawer keeps it, d
     await expect(value).toHaveAttribute('aria-label', 'Colour: Neutral')
     await page.keyboard.press('Meta+Shift+z')
     await expect(value).toHaveAttribute('aria-label', /^Colour: #[0-9a-f]{6}$/)
+
+    // Your own colour's cell carries a pencil on its corner (your Inbox of
+    // 2026-11-17): the disc centred on the swatch's corner, the pencil's ink
+    // centred in the disc, from the pixels, in both themes.
+    await value.click()
+    const ownCell = page.locator('.tag-swatches-item[aria-label="Your own colour"]')
+    const badge = ownCell.locator('.tag-swatches-edit')
+    await expect(badge).toBeVisible()
+    await expect(page.locator('.tag-swatches-item[aria-label="Teal"] .tag-swatches-edit')).toHaveCount(0)
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme)
+      await page.waitForTimeout(200)
+      const disc = (await badge.boundingBox())!
+      const sw = (await ownCell.locator('.tag-swatch').boundingBox())!
+      expect(Math.abs(disc.x + disc.width / 2 - (sw.x + sw.width)), `${theme}: disc on the corner, x`).toBeLessThanOrEqual(0.75)
+      expect(Math.abs(disc.y + disc.height / 2 - (sw.y + sw.height)), `${theme}: disc on the corner, y`).toBeLessThanOrEqual(0.75)
+      const glyph = (await inkIn(page, { x: disc.x + 2, y: disc.y + 2, width: disc.width - 4, height: disc.height - 4 }, 40))!
+      expect(glyph, theme).not.toBeNull()
+      expect(Math.abs((glyph.left + glyph.right) / 2 - (disc.x + disc.width / 2)), `${theme}: pencil centred, x`).toBeLessThanOrEqual(0.75)
+      expect(Math.abs((glyph.top + glyph.bottom) / 2 - (disc.y + disc.height / 2)), `${theme}: pencil centred, y`).toBeLessThanOrEqual(0.75)
+    }
+    await page.evaluate(() => document.documentElement.removeAttribute('data-theme'))
+    await page.keyboard.press('Escape')
     // Each theme takes its hue at a lightness that reads: 0.5 light, 0.74 dark.
     const swatch = value.locator('.tag-swatch')
     for (const [theme, lightness] of [['light', 0.5], ['dark', 0.74]] as const) {

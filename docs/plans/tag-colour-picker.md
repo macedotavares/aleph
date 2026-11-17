@@ -90,6 +90,11 @@ Aleph's own offers what the chip draws: a hue and a strength.
 - **The tooltip**: the tag's own chip (`TagChip` with a colour drawn in
   its tag's place), on a card of the page's ground, 12 px right of the
   pointer and 44 px above it, clear of the strips.
+- **Your own colour's mark** (2026-11-17, your word): once the cell holds a
+  colour of yours, a pencil on its swatch's bottom-right corner, a 14 px
+  disc of the popover's ground with a hairline, centred on the corner, the
+  10 px glyph centred in it (both held from the pixels, both themes,
+  `tag-colours.spec.ts`), so it reads apart from the twelve.
 - **The theme hook** moved from Appearance into `hooks/useTheme.ts`
   (`useEffectiveTheme`), shared by both pages.
 - Checks: `e2e/tag-colours.spec.ts` (two rows of seven, every ring with
