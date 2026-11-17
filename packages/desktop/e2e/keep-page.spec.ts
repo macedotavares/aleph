@@ -86,6 +86,9 @@ ${drawer('kp000000-0000-4000-a000-000000000001')}`)
       page.locator('.property-table-row').filter({ has: page.locator('.property-table-key .clone-pill', { hasText: new RegExp(`^${name}$`) }) }).first()
     await expect(field('Address').locator('.property-field-values')).toContainText(url)
     await expect(field('Kept').locator('.property-field-values')).toContainText(/\d/)
+    // The Address keeps its address: a field's value takes no page title as its label (2026-11-17).
+    await page.waitForTimeout(1500)
+    expect(workspaceText(ws.dir)).toMatch(new RegExp(`:address: \\[\\[id:[^\\]]+\\]\\[${url.replace(/[.:/]/g, (c) => `\\${c}`)}\\]\\]`))
     // The address's card stays inside its column, narrower than the card's 480 px.
     await page.setViewportSize({ width: 1000, height: 800 })
     const card = field('Address').locator('.web-embed-card')

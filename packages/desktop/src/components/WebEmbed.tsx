@@ -307,13 +307,15 @@ function Offer({ url, site }: { url: string; site: string }) {
  * `content` is the row's text as of when it was last left, so nothing shows
  * or is read while a link is typed. `off`: the row's card was taken off
  * (`:LINK_PREVIEW: off`), and nothing shows, the question neither.
+ * `titleLabel`: a row of the outline takes its page's title as its label; a
+ * field's value (an Address) keeps its address (2026-11-17).
  * `keepAsk`: the row's menu asked to keep the page (your Inbox of
  * 2026-11-17): the card's panel opens, and with no card (taken off, a site
  * not said yes to, a page with nothing to show) the panel shows alone under
  * the row, its Cancel (`onKeepDone`) closing it. Keeping reads the page: the
  * ask is your yes for it.
  */
-export function WebEmbed({ content, blockId = null, off = false, keepAsk = 0, onKeepDone }: { content: string; blockId?: string | null; off?: boolean; keepAsk?: number; onKeepDone?: (() => void) | undefined }) {
+export function WebEmbed({ content, blockId = null, off = false, keepAsk = 0, onKeepDone, titleLabel = true }: { content: string; blockId?: string | null; off?: boolean; keepAsk?: number; onKeepDone?: (() => void) | undefined; titleLabel?: boolean }) {
   const sites = usePreviewSites()
   const url = soleWebLink(content)
   const site = url === null ? null : previewSiteOf(url)
@@ -332,7 +334,7 @@ export function WebEmbed({ content, blockId = null, off = false, keepAsk = 0, on
   }
   return (
     <div className="web-embed" contentEditable={false}>
-      <Preview url={url} blockId={blockId} bare={!content.trim().startsWith('[[')} keepAsk={keepAsk} onKeepDone={onKeepDone} />
+      <Preview url={url} blockId={blockId} bare={titleLabel && !content.trim().startsWith('[[')} keepAsk={keepAsk} onKeepDone={onKeepDone} />
     </div>
   )
 }

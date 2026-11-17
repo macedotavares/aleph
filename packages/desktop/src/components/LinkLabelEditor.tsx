@@ -10,21 +10,31 @@ import { useOtherNames } from '../hooks/useOtherNames.js'
 // target's text again" (see `useEditLinkLabel`), and so does the reset
 // button in the field, shown while the label differs. A label that is none of the
 // target's names can become one of them, "Add as another name"
-// (docs/plans/other-names.md).
+// (docs/plans/other-names.md). A web link's "Edit link" is the same panel
+// with its address under the label (`href`), both saved as one edit (your
+// Inbox of 2026-11-17).
 export function LinkLabelEditor({
   pill,
   onSave,
   onClose,
   placeholder = "the target's name",
+  href,
 }: {
   pill: HTMLElement
-  onSave: (label: string, opts?: { asName?: boolean }) => void
+  onSave: (label: string, opts?: { asName?: boolean; href?: string }) => void
   onClose: () => void
   /** What an empty field means: a web link's goes back to its address. */
   placeholder?: string
+  /** A web link's address: a field of its own under the label. */
+  href?: string | undefined
 }) {
-  // A web link's text ends in its end mark (`WEB_LINK_END`), which is no part of its label.
-  const [value, setValue] = useState((pill.textContent ?? '').replaceAll('\u200b', ''))
+  const [address, setAddress] = useState(href ?? '')
+  const addressRef = useRef(address)
+  addressRef.current = address
+  // A web link's text ends in its end mark (`WEB_LINK_END`), which is no part
+  // of its label; a bare address, or a label that is its address, has none.
+  const shown = (pill.textContent ?? '').replaceAll('\u200b', '')
+  const [value, setValue] = useState(href !== undefined && (shown === href || pill.classList.contains('auto-link')) ? '' : shown)
   const { block: target, main, names } = useOtherNames(pill.dataset.linkId ?? '')
   const typed = value.trim()
   const offerName = target !== null && typed !== '' && typed !== main && !names.includes(typed)
@@ -39,7 +49,7 @@ export function LinkLabelEditor({
   const finish = (save: boolean, asName = false) => {
     if (doneRef.current) return
     doneRef.current = true
-    if (save) onSave(valueRef.current, { asName })
+    if (save) onSave(valueRef.current, href === undefined ? { asName } : { asName, href: addressRef.current })
     onClose()
   }
 
@@ -85,6 +95,25 @@ export function LinkLabelEditor({
             </button>
           )}
         </div>
+        {href !== undefined && (
+          <div className="link-label-field">
+            <input
+              type="url"
+              className="input"
+              aria-label="Link address"
+              value={address}
+              placeholder="https://…"
+              spellCheck={false}
+              onChange={(e) => setAddress(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault()
+                  finish(true)
+                }
+              }}
+            />
+          </div>
+        )}
         {offerName && (
           <button
             type="button"

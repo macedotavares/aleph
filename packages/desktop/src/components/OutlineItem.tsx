@@ -79,7 +79,7 @@ import { isRowHeld, SETTLE_BLUR_EVENT } from '../lib/row-hold.js'
 import { historyInView } from '../contexts/HistoryContext.js'
 import { ringRowBell } from '../lib/row-bell.js'
 import { recordMorphOrigin } from '../lib/hoist-morph.js'
-import { asWebAddress, blockTitleText, contentToVisibleText, hasLinks, joinContent, parseSoleFileLink, parseSoleLink, reifiedPillContent, removeAttachmentLink, textToContent, untitledLabel, withFileNodes, fileLinksIn } from '../lib/render-links.js'
+import { asWebAddress, blockTitleText, contentToVisibleText, hasLinks, joinContent, normalizeAutoLinkUrl, parseSoleFileLink, parseSoleLink, reifiedPillContent, removeAttachmentLink, textToContent, untitledLabel, withFileNodes, fileLinksIn } from '../lib/render-links.js'
 import { maybeCollapseWrapper } from '../lib/wrapper-collapse.js'
 import { chipPageId } from '../lib/file-nodes.js'
 import { typeHeldKeysInto } from '../lib/held-keys.js'
@@ -2701,7 +2701,7 @@ function OutlineItemRow({
   // when the row was last left.
   const committedContent = editingFrom ?? liveBlockContent
   const webEmbedSlot =
-    decoration.contentCell === null && soleWebLink(committedContent) !== null ? <WebEmbed content={committedContent} blockId={item.block.id} off={item.facts?.previewOff === true} keepAsk={keepAsk} onKeepDone={() => setKeepAsk(0)} /> : undefined
+    decoration.contentCell === null && soleWebLink(committedContent) !== null ? <WebEmbed content={committedContent} blockId={item.block.id} off={item.facts?.previewOff === true} keepAsk={keepAsk} onKeepDone={() => setKeepAsk(0)} titleLabel={decoration.structural} /> : undefined
   // How its list shows (V1), on a line of its own right above the list, under
   // the row's Properties, while the list is open: on the row's line, at the
   // right, it read as the page's and pushed the row's tags down; above the
@@ -3361,8 +3361,8 @@ function OutlineItemRow({
   // (your Inbox of 2026-11-17). Keep page… opens the card's panel, or the
   // panel alone where no card shows; Remove preview takes the card off this
   // row and Show preview puts it back, the page read again, for a site you
-  // said yes to; Edit link label… names the link, empty going back to its
-  // address.
+  // said yes to; Edit link… sets its label and its address in one panel, an
+  // empty label going back to the address.
   const previewSites = usePreviewSites()
   const rowLink = decoration.contentCell === null ? soleWebLink(committedContent) : null
   const rowLinkSite = rowLink === null ? null : previewSiteOf(rowLink)
@@ -3377,7 +3377,7 @@ function OutlineItemRow({
               ? [{ label: 'Show preview', onSelect: () => void forgetLinkPreview(rowLink).then(() => localDataService.setRowPreview(item.block.id, true)) }]
               : [{ label: 'Remove preview', onSelect: () => void localDataService.setRowPreview(item.block.id, false) }]),
           {
-            label: 'Edit link label…',
+            label: 'Edit link…',
             onSelect: () => {
               const link = divRef.current?.querySelector<HTMLElement>('.web-link, .auto-link') ?? null
               if (link !== null) setWebLabelAnchor(link)
@@ -4084,7 +4084,13 @@ function OutlineItemRow({
       />
     )}
     {webLabelAnchor && (
-      <LinkLabelEditor pill={webLabelAnchor} placeholder="its address" onSave={(label) => void editLinkLabel(webLabelAnchor, label)} onClose={() => setWebLabelAnchor(null)} />
+      <LinkLabelEditor
+        pill={webLabelAnchor}
+        placeholder="Label"
+        href={webLabelAnchor.dataset['href'] ?? normalizeAutoLinkUrl(webLabelAnchor.textContent ?? '')}
+        onSave={(label, opts) => void editLinkLabel(webLabelAnchor, label, opts)}
+        onClose={() => setWebLabelAnchor(null)}
+      />
     )}
     <BlockMenu
       {...menuBase}

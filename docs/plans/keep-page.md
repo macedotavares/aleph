@@ -118,9 +118,11 @@ never holds Aleph up.
   page… opens the card's panel, or, where no card shows (taken off, a site
   not said yes to, a page with nothing to show), the panel alone under the
   row, its Cancel closing it; the ask is your yes to read that page. Edit
-  link label… is a link pill's Edit label (`LinkLabelEditor`,
-  `useEditLinkLabel`, extended to web links), an empty label going back
-  to the address.
+  link… is a link pill's Edit label (`LinkLabelEditor`,
+  `useEditLinkLabel`, extended to web links) with the address in a field
+  under the label, both one edit, an empty label going back to the
+  address. A kept page's Address keeps its address: a field's value takes
+  no title as its label.
 - **Renamed** (2026-11-17, CLAUDE.md rule 12,
   `docs/plans/own-tags-and-fields.md`): #page and its three fields are
   found by their roles (`:ALEPH_ROLE: kept-pages`, `kept-page-address`,

@@ -300,7 +300,7 @@ ${drawer(OWN)}`
 })
 
 // Your Inbox of 2026-11-17: a link's row offers its own group in the menu,
-// Keep page…, the preview's switch and Edit link label…, together; with no
+// Keep page…, the preview's switch and Edit link…, together; with no
 // card, Keep page… opens its panel alone, and Cancel closes it.
 test("a link's row groups Keep page, its preview and Edit link label in its menu; Keep page opens with no card", async () => {
   const ROW = 'md300000-0000-4000-a000-000000000031'
@@ -320,7 +320,7 @@ ${drawer(ROW)}`
     await expect(items.filter({ hasText: 'Keep page…' })).toBeVisible()
     const labels = await items.allTextContents()
     // The link's group, first in the menu.
-    expect(labels.slice(0, 2)).toEqual(['Keep page…', 'Edit link label…'])
+    expect(labels.slice(0, 2)).toEqual(['Keep page…', 'Edit link…'])
     await items.filter({ hasText: 'Keep page…' }).click()
     const panel = page.locator('.web-embed-keep-panel')
     await expect(panel).toBeVisible()
@@ -338,21 +338,33 @@ ${drawer(ROW)}`
     await row.locator('.block-editor-input').click({ button: 'right' })
     await expect(items.filter({ hasText: 'Show preview' })).toBeVisible()
     const three = await items.allTextContents()
-    expect(three.slice(0, 3)).toEqual(['Keep page…', 'Show preview', 'Edit link label…'])
+    expect(three.slice(0, 3)).toEqual(['Keep page…', 'Show preview', 'Edit link…'])
     await items.filter({ hasText: 'Keep page…' }).click()
     await expect(panel).toBeVisible()
     await panel.getByRole('button', { name: 'Cancel' }).click()
     await expect(panel).toHaveCount(0)
 
-    // Edit link label…: a label of yours, then empty, back to the address.
+    // Edit link…: a label of yours, then empty, back to the address.
     await row.locator('.block-editor-input').click({ button: 'right' })
-    await items.filter({ hasText: 'Edit link label…' }).click()
+    await items.filter({ hasText: 'Edit link…' }).click()
     const field = page.getByLabel('Link label')
+    // A bare address has no label yet: the label starts empty, the address under it.
+    await expect(field).toHaveValue('')
+    await expect(page.getByLabel('Link address')).toHaveValue(`${origin}/moss`)
     await field.fill('The moss guide')
     await field.press('Enter')
     await expect.poll(() => workspaceText(ws.dir)).toContain(`*** [[${origin}/moss][The moss guide]]\n`)
+    // The label and the address together, in one panel (your Inbox of 2026-11-17).
     await row.locator('.block-editor-input').click({ button: 'right' })
-    await items.filter({ hasText: 'Edit link label…' }).click()
+    await items.filter({ hasText: 'Edit link…' }).click()
+    await page.getByLabel('Link label').fill('Lichens')
+    await page.getByLabel('Link address').fill(`${origin}/lichens`)
+    await page.getByLabel('Link address').press('Enter')
+    await expect.poll(() => workspaceText(ws.dir)).toContain(`*** [[${origin}/lichens][Lichens]]\n`)
+    await page.keyboard.press('Meta+z')
+    await expect.poll(() => workspaceText(ws.dir)).toContain(`*** [[${origin}/moss][The moss guide]]\n`)
+    await row.locator('.block-editor-input').click({ button: 'right' })
+    await items.filter({ hasText: 'Edit link…' }).click()
     await page.getByLabel('Link label').fill('')
     await page.getByLabel('Link label').press('Enter')
     // Empty goes back to the address, as a link pill's label goes back to its target's name.
