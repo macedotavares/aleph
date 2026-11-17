@@ -272,8 +272,11 @@ export function applyOp(ctx: Ctx, op: WorkspaceOp, named: Map<string, string>, a
       // A field's settings, through the service its settings rows call: a
       // field a variable sets stays single whatever the patch says.
       const def = definitionNamed(ctx, op.field)
-      const after = updatePropertyDefinition(ctx, def.id, op.multi === undefined ? {} : { multi: op.multi })
-      return `${op.field}: multi ${after.multi}`
+      const after = updatePropertyDefinition(ctx, def.id, {
+        ...(op.multi === undefined ? {} : { multi: op.multi }),
+        ...(op.partOf === undefined ? {} : { partOf: op.partOf }),
+      })
+      return `${op.field}: multi ${after.multi}, part of ${after.partOf === true}`
     }
     default:
       throw new Error(`unknown op: ${JSON.stringify(op)}`)

@@ -100,7 +100,9 @@ unless you publish them.
   neighbourhood; a quiet one records nothing. Outside, the lookup's
   country, city, neighbourhood and street are made once each, in the
   Library tagged #place, each part of the one above by the places' own
-  field, "part of", made once, marked part-of and bound to #place. Radii:
+  field, "within" (`:within:`), made once, marked part-of and bound to
+  #place ("part of" would write its key `:part_of@…:`, beside the
+  definition's own `:PART_OF:`). Radii:
   50 m, 1 km, 10 km, 500 km. Changed 2026-11-17: the first build took any
   field marked part-of, and chained your places by your project field
   (`projecto`); a field of yours is never taken now.

@@ -47,7 +47,7 @@ export type WorkspaceOp =
   /** A row taken away or trashed, back where it was (a redo of `add`, an undo of `trash`). */
   | { op: 'bring-back'; id: string }
   | { op: 'define'; tag: string; field: string; type?: string; multi?: boolean; options?: string[] }
-  | { op: 'definition'; field: string; multi?: boolean }
+  | { op: 'definition'; field: string; multi?: boolean; partOf?: boolean }
 
 /**
  * A step a connection made (docs/plans/mcp-and-api.md): one of Aleph's undo

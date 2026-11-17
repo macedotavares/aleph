@@ -313,13 +313,13 @@ ${drawer('00000000-0000-0000-0000-000000000001')}** Library
 ${drawer('00000000-0000-0000-0000-000000000002')}*** Shelf
 ${drawer(SEARCH, ':KIND: search\n:QUERY: {"filter":{"kind":"all","children":[]}}\n')}*** Portugal  :place:
 ${drawer(place(1))}*** Lisboa  :place:
-${drawer(place(2), `:part_of: [[id:${place(1)}][Portugal]]\n`)}*** Alvalade  :place:
-${drawer(place(3), `:part_of: [[id:${place(2)}][Lisboa]]\n`)}*** Porto  :place:
-${drawer(place(4), `:part_of: [[id:${place(1)}][Portugal]]\n`)}*** Written in Alvalade
+${drawer(place(2), `:within: [[id:${place(1)}][Portugal]]\n`)}*** Alvalade  :place:
+${drawer(place(3), `:within: [[id:${place(2)}][Lisboa]]\n`)}*** Porto  :place:
+${drawer(place(4), `:within: [[id:${place(1)}][Portugal]]\n`)}*** Written in Alvalade
 ${drawer(id(10), `:MADE_AT: [[id:${place(3)}]]\n`)}*** Written in Porto
 ${drawer(id(11), `:MADE_AT: [[id:${place(4)}]]\n`)}*** Written nowhere
 ${drawer(id(12))}** Properties
-${drawer('00000000-0000-0000-0000-000000000005')}*** part of
+${drawer('00000000-0000-0000-0000-000000000005')}*** within
 ${drawer(PART_OF, ':TYPE: node\n:MULTI: false\n:PART_OF: t\n')}`)
   const { page } = ws
   try {

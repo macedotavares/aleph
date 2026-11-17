@@ -75,8 +75,12 @@ export function placeAround(ctx: Ctx, reading: Reading): string | 'quiet' | null
   return place.quiet ? 'quiet' : place.id
 }
 
-/** The places' own part-of field's name: a field of yours marked part-of (a project's) is never taken. */
-export const PLACE_PART_OF = 'part of'
+/**
+ * The places' own part-of field's name: a field of yours marked part-of (a
+ * project's) is never taken. "within", since "part of" writes its key as
+ * `:part_of@…:` beside the definition's own `:PART_OF:`.
+ */
+export const PLACE_PART_OF = 'within'
 
 /** The places' part-of field, found by its name; null when there is none yet. */
 function placePartOf(ctx: Ctx): string | null {

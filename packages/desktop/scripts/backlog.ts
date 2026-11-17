@@ -43,7 +43,7 @@
 //   { "op": "trash", "id": ref }                             the row to the trash, every place of it with it
 //   { "op": "define", "tag": "backlog", "field": "App", "type"?: "text", "multi"?: true,
 //     "options"?: ["Desktop", "Phone"] }                     a new field on the tag; options make its values fixed
-//   { "op": "definition", "field": "criada", "multi": false }  a field's settings changed, as its settings rows change them
+//   { "op": "definition", "field": "criada", "multi"?: false, "partOf"?: true }  a field's settings changed, as its settings rows change them
 // where `at` is "first", "last" (the default) or { "after": ref }. `from`
 // names which place a row placed twice (a tagged row's home is the Library)
 // moves or leaves; a row with one place outside the Library needs none.

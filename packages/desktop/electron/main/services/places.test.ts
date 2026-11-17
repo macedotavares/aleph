@@ -105,6 +105,8 @@ describe('where a node was made', () => {
     const text = serializeWorkspace(db)
     expect(text).toContain(`:MADE_AT: [[id:${place}]]`)
     expect(text).toMatch(/:GEO: 38\.7486,-9\.1452\n:RADIUS: 1000\n/)
+    // The chain under a key of its own, clear of the definition's :PART_OF:.
+    expect(text).toMatch(/:within: \[\[id:[^\]]+\]\[Portugal\]\]/)
     const again = openDatabase(mkdtempSync(join(tmpdir(), 'aleph-places-again-')))
     try {
       loadWorkspace(again, text)
