@@ -892,7 +892,8 @@ The workspace is a tree, and a graph, of blocks. A block has:
   make links to the finest place it was made in, `:MADE_AT: [[id:…]]`, a
   place node in the Library tagged #place with `:GEO:`, `:RADIUS:` and,
   for a place of yours that records nothing, `:QUIET: t`, part of the place
-  above it (Alvalade, Lisboa, Portugal). Places are named by OpenStreetMap,
+  above it (Alvalade, Lisboa, Portugal), at the precision chosen (a place
+  of another grain never stands in, 2026-11-17). Places are named by OpenStreetMap,
   which turning it on agrees to; your own (Home) come first. Its page says
   "Made in Alvalade, Lisboa, Portugal" under its title.
 - **Where it came from**, when it wasn't typed in Aleph (since 2026-11-16,

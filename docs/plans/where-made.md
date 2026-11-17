@@ -136,6 +136,13 @@ unless you publish them.
   system's pane (`LOCATION_SETTINGS_URL`); naming a place reads again first
   and says why it can't. Why macOS didn't ask stays open: the usage
   descriptions are in the app's Info.plist.
+- **The grain you chose** (2026-11-17, found while testing renames): a
+  reading takes a place you named, or a place the lookup made at the
+  precision you chose; a coarser place never stands in. Before, the
+  smallest place around a reading took it whatever its grain, so once
+  Alvalade, Lisboa and Portugal existed, a note in Areeiro recorded
+  "Lisboa" and a note in Porto "Portugal". At City, a reading inside
+  Alvalade takes Lisboa (`placeAround`).
 - **Not built**: the phone half (its captures carrying their reading);
   filed.
 - Checks: `places.test.ts`, `row-facts.test.ts`, `load-version.test.ts`,

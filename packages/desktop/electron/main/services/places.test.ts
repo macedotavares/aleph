@@ -63,6 +63,20 @@ describe('where a node was made', () => {
     expect(db.prepare("SELECT COUNT(*) FROM blocks WHERE content = 'Lisboa'").pluck().get()).toBe(1)
   })
 
+  it('names a reading inside a coarser place at the precision asked: a city or the country never stands in', async () => {
+    const alvalade = (await placeFor(ctx(), ALVALADE, 'neighbourhood', lookup))!
+    // Areeiro: two kilometres from Alvalade, outside its circle, inside Lisboa's and Portugal's.
+    const AREEIRO = { lat: 38.7425, lon: -9.1335, accuracy: 20 }
+    expect(metersBetween(AREEIRO, ALVALADE)).toBeGreaterThan(1000)
+    const areeiro = (await placeFor(ctx(), AREEIRO, 'neighbourhood', async () => ({ neighbourhood: 'Areeiro', city: 'Lisboa', country: 'Portugal' })))!
+    expect(lookups).toBe(1)
+    expect(madeIn(ctx(), stampAndMade(areeiro)).map((p) => p.name)).toEqual(['Areeiro', 'Lisboa', 'Portugal'])
+    expect(db.prepare("SELECT COUNT(*) FROM blocks WHERE content IN ('Lisboa', 'Portugal')").pluck().get()).toBe(2)
+    // At a city's grain, a reading inside Alvalade takes Lisboa.
+    expect(nameOf((await placeFor(ctx(), ALVALADE, 'city', lookup))!)).toBe('Lisboa')
+    expect(madeIn(ctx(), stampAndMade(alvalade)).map((p) => p.name)).toEqual(['Alvalade', 'Lisboa', 'Portugal'])
+  })
+
   it("chains places by a field of their own, never a field of yours marked part-of", async () => {
     const yours = createPropertyDefinition(ctx(), 'projecto', 'node', false).id
     updatePropertyDefinition(ctx(), yours, { partOf: true })

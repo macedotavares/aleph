@@ -65,10 +65,19 @@ function places(ctx: Ctx): Array<{ id: string; name: string; at: { lat: number; 
   })
 }
 
-/** The place a reading falls inside, the smallest first: its id, or 'quiet' for one that records nothing; null outside every place. */
-export function placeAround(ctx: Ctx, reading: Reading): string | 'quiet' | null {
+/** The radii the lookup's places take: any other is a place you named (150 m). */
+const GRAIN_RADII: ReadonlySet<number> = new Set(Object.values(GRAIN_RADIUS))
+
+/**
+ * The place a reading falls inside, the smallest first: its id, or 'quiet'
+ * for one that records nothing; null outside every place. It takes a place
+ * you named, or one the lookup made at the precision asked; a place of
+ * another grain never stands in, so a note in Areeiro, inside Lisboa's
+ * circle but outside Alvalade's, asks the lookup for its neighbourhood.
+ */
+export function placeAround(ctx: Ctx, reading: Reading, precision: Precision): string | 'quiet' | null {
   const inside = places(ctx)
-    .filter((p) => metersBetween(p.at, reading) <= p.radius)
+    .filter((p) => (p.radius === GRAIN_RADIUS[precision] || !GRAIN_RADII.has(p.radius)) && metersBetween(p.at, reading) <= p.radius)
     .sort((a, b) => a.radius - b.radius)
   const place = inside[0]
   if (place === undefined) return null
@@ -131,7 +140,7 @@ function placeNamed(ctx: Ctx, name: string, parent: string | null, reading: Read
  * nothing (a quiet place, a lookup that names nothing).
  */
 export async function placeFor(ctx: Ctx, reading: Reading, precision: Precision, lookup: Lookup): Promise<string | null> {
-  const around = placeAround(ctx, reading)
+  const around = placeAround(ctx, reading, precision)
   if (around === 'quiet') return null
   if (around !== null) return around
   const named = await lookup(reading, precision)
