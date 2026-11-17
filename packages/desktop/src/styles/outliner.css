@@ -6849,8 +6849,10 @@ button.day-heading-label:hover {
   cursor: default;
 }
 
+/* Under the pointer, or reached by the keyboard; the active tab's too
+   (your answer of 2026-11-17: on hover only). */
 .titlebar-tab:hover .titlebar-tab-close,
-.titlebar-tab.is-active .titlebar-tab-close {
+.titlebar-tab:has(:focus-visible) .titlebar-tab-close {
   visibility: visible;
 }
 

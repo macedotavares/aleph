@@ -67,8 +67,13 @@ test('a row opens in a new tab; each tab keeps its view; Ctrl+Tab steps; × clos
     await expect(page.locator('.titlebar-tab.is-active .titlebar-tab-title')).toHaveText('Notes')
     await expect(page.locator('.hoist-title')).toHaveText('Notes')
 
+    // The active tab's × waits for the pointer, as every tab's does (your answer of 2026-11-17).
+    const active = page.locator('.titlebar-tab.is-active')
+    await page.mouse.move(0, 400)
+    await expect(active.locator('.titlebar-tab-close')).toBeHidden()
     // Closing the active tab shows its neighbour; down to one, the bar goes.
-    await page.locator('.titlebar-tab.is-active .titlebar-tab-close').click()
+    await active.hover()
+    await active.locator('.titlebar-tab-close').click()
     await expect(tabs(page)).toHaveText(['Home', 'Project'])
     // A tab's × shows under the pointer.
     const home = page.locator('.titlebar-tab', { hasText: 'Home' })
