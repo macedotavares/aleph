@@ -6666,9 +6666,13 @@ button.day-heading-label:hover {
 
 /* A web embed (MD3, docs/plans/media-figures.md): under a row whose whole
    text is one web link, a full line indented to the text, as the figures
-   are. The question comes first; then a player, or a card. */
+   are. The question comes first; then a player, or a card. No minimum
+   width of its own: a flex item's is its content's, the card's 480 px,
+   which ran it past a narrower column (a field's value in the properties
+   table), where the card's `max-width: 100%` now takes it in. */
 .web-embed {
   flex: 0 0 calc(100% - var(--text-inset, 24px));
+  min-width: 0;
   margin-left: var(--text-inset, 24px);
   padding: var(--space-2) 0;
 }

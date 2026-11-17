@@ -80,6 +80,14 @@ ${drawer('kp000000-0000-4000-a000-000000000001')}`)
       page.locator('.property-table-row').filter({ has: page.locator('.property-table-key .clone-pill', { hasText: new RegExp(`^${name}$`) }) }).first()
     await expect(field('Address').locator('.property-field-values')).toContainText(url)
     await expect(field('Kept').locator('.property-field-values')).toContainText(/\d/)
+    // The address's card stays inside its column, narrower than the card's 480 px.
+    await page.setViewportSize({ width: 1000, height: 800 })
+    const card = field('Address').locator('.web-embed-card')
+    await expect(card).toBeVisible()
+    const cell = await field('Address').locator('.property-table-values').boundingBox()
+    const box = await card.boundingBox()
+    expect(cell!.width).toBeLessThan(480)
+    expect(box!.x + box!.width).toBeLessThanOrEqual(cell!.x + cell!.width)
 
     // One undo takes the page and its link back.
     await page.keyboard.press('Meta+[')
