@@ -12,7 +12,7 @@ import { useEditLinkLabel } from '../hooks/useEditLinkLabel.js'
 import { useMoveTo } from '../hooks/useMoveTo.js'
 import { useFieldMentionEntries } from '../hooks/useFieldMention.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
-import { useSidePane } from '../contexts/SidePaneContext.js'
+import { useInSidePane, useSidePane } from '../contexts/SidePaneContext.js'
 import { useHelperPane } from '../contexts/HelperPaneContext.js'
 
 /** A multi-selection the menu was opened on: the top-most selected rows. */
@@ -164,6 +164,9 @@ export function BlockMenu({
   const setFieldEntries = useFieldMentionEntries(blockId, pill, at !== null && !batch)
   const { openInNewTab } = useNavigationContext()
   const sidePane = useSidePane()
+  // Inside the side pane: a new tab opens in the window's tabs, and Open to
+  // the side has nothing to add (your Inbox of 2026-11-17).
+  const inSidePane = useInSidePane()
   const helperPane = useHelperPane()
 
   // What the menu offers: drawn by the menu, and read by the palette and `/`
@@ -180,8 +183,8 @@ export function BlockMenu({
     // A node's names belong to one block too.
     onOtherNames: batch || !otherNamesAllowed ? undefined : () => setNamesAnchor(anchorRef.current),
     onView: batch || listView !== true ? undefined : () => setViewAnchor(anchorRef.current),
-    onOpenInNewTab: batch ? undefined : () => void openInNewTab(blockId, ancestorIds),
-    onOpenToSide: batch || !sidePane.available ? undefined : () => void sidePane.openToSide(blockId),
+    onOpenInNewTab: batch ? undefined : () => void (inSidePane ? sidePane.openInMainTab : openInNewTab)(blockId, ancestorIds),
+    onOpenToSide: batch || !sidePane.available || inSidePane ? undefined : () => void sidePane.openToSide(blockId),
     hasCheckbox,
     canDelete,
     // On a row of a multi-selection, Delete takes the whole selection.

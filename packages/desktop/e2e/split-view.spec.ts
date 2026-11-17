@@ -249,3 +249,48 @@ test('Cmd+Z after a drop from the pane takes back the drop, then the typing befo
     await ws.close()
   }
 })
+
+// Your Inbox of 2026-11-17: inside the side pane, a page's title offers no
+// Open to the side, and Open in new tab opens it in the window's tabs; the
+// pane's left edge drags its width, kept on this Mac.
+test("the pane's own menu opens a new tab in the window, offers no Open to the side, and its edge sets its width", async () => {
+  const ws = await launchWith(SOURCE)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Home')
+    await text(main(page), 'Project').click({ button: 'right' })
+    await page.locator('.block-context-menu-item', { hasText: 'Open to the side' }).click()
+    await expect(side(page).locator('.hoist-title').last()).toHaveText('Project')
+
+    // The page's title in the pane: no Open to the side.
+    await side(page).locator('.hoist-title').last().click({ button: 'right' })
+    await expect(page.locator('.block-context-menu-item', { hasText: 'Open in new tab' })).toBeVisible()
+    await expect(page.locator('.block-context-menu-item', { hasText: 'Open to the side' })).toHaveCount(0)
+    // Open in new tab: a tab of the window's, the pane as it was.
+    await page.locator('.block-context-menu-item', { hasText: 'Open in new tab' }).click()
+    await expect(page.locator('.titlebar-tab.is-active .titlebar-tab-title')).toHaveText('Project')
+    await expect(main(page).locator('.hoist-title').last()).toHaveText('Project')
+    await expect(side(page).locator('.hoist-title').last()).toHaveText('Project')
+    await expect(side(page).locator('.breadcrumb-bar')).toBeVisible()
+
+    // The pane's left edge drags its width.
+    const before = (await side(page).boundingBox())!
+    const handle = (await side(page).locator('.side-pane-resize-handle').boundingBox())!
+    await page.mouse.move(handle.x + handle.width / 2, handle.y + 200)
+    await page.mouse.down()
+    await page.mouse.move(handle.x + handle.width / 2 - 80, handle.y + 200, { steps: 4 })
+    await page.mouse.up()
+    const after = (await side(page).boundingBox())!
+    expect(Math.round(after.width - before.width)).toBe(80)
+    // Kept: closed and opened again, the pane takes the same width.
+    await side(page).getByRole('button', { name: 'Close the side pane' }).click()
+    await expect(side(page)).toHaveCount(0)
+    await gotoSection(page, 'Home')
+    await text(main(page), 'Project').click({ button: 'right' })
+    await page.locator('.block-context-menu-item', { hasText: 'Open to the side' }).click()
+    await expect(side(page)).toBeVisible()
+    expect(Math.round((await side(page).boundingBox())!.width)).toBe(Math.round(after.width))
+  } finally {
+    await ws.close()
+  }
+})

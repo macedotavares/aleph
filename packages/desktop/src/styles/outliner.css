@@ -6989,6 +6989,22 @@ button.day-heading-label:hover {
   right: var(--side-pane-width);
 }
 
+/* The side pane's left edge drags its width (your Inbox of 2026-11-17), a
+   thin strip that tints under the pointer, as the sidebar's edge does. */
+.side-pane-resize-handle {
+  position: absolute;
+  top: 0;
+  left: -3px;
+  bottom: 0;
+  width: 6px;
+  cursor: col-resize;
+  z-index: 1;
+}
+
+.side-pane-resize-handle:hover {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
 .side-pane {
   position: fixed;
   top: 0;

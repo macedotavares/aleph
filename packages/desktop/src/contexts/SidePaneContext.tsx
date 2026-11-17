@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react'
 import { localDataService } from '../services/local-data-service.js'
-import { blockView, jumpPlace, type AppView } from './NavigationContext.js'
+import { blockView, jumpPlace, useNavigationContext, type AppView } from './NavigationContext.js'
 
 // The split's side pane (W3, docs/plans/tabs-and-windows.md): a second view
 // on the right of the window, with its own Back and Forward, as a tab has.
@@ -26,6 +26,11 @@ interface SidePaneValue {
   register: (handle: SidePaneHandle | null) => void
   /** The open pane's walks, when the caret is in it. */
   focusedPane: () => SidePaneHandle | null
+  /**
+   * A new tab in the main view, the window's tabs: what Open in new tab
+   * does from inside the pane, whose own view has no tabs (2026-11-17).
+   */
+  openInMainTab: (blockId: string, ancestorIds?: readonly string[]) => Promise<void>
 }
 
 const NONE: SidePaneValue = {
@@ -35,9 +40,22 @@ const NONE: SidePaneValue = {
   close: () => {},
   register: () => {},
   focusedPane: () => null,
+  openInMainTab: async () => {},
 }
 
 const SidePaneContext = createContext<SidePaneValue>(NONE)
+
+/** True inside the side pane: its menus offer no Open to the side, and a new tab opens in the main view. */
+const InsideSidePane = createContext(false)
+
+export function InsideSidePaneProvider({ children }: { children: React.ReactNode }) {
+  return <InsideSidePane.Provider value={true}>{children}</InsideSidePane.Provider>
+}
+
+/** Whether this surface is inside the side pane. */
+export function useInSidePane(): boolean {
+  return useContext(InsideSidePane)
+}
 
 /** Whether the focus is inside the side pane. */
 export function focusInSidePane(): boolean {
@@ -45,6 +63,8 @@ export function focusInSidePane(): boolean {
 }
 
 export function SidePaneProvider({ children }: { children: React.ReactNode }) {
+  // Under the main view's navigation: its tabs are the window's.
+  const { openInNewTab: openInMainTab } = useNavigationContext()
   const [pane, setPane] = useState<{ key: number; view: AppView } | null>(null)
   const handle = useRef<SidePaneHandle | null>(null)
   const opens = useRef(0)
@@ -76,8 +96,8 @@ export function SidePaneProvider({ children }: { children: React.ReactNode }) {
   const focusedPane = useCallback(() => (focusInSidePane() ? handle.current : null), [])
 
   const value = useMemo<SidePaneValue>(
-    () => ({ available: true, pane, openToSide, close, register, focusedPane }),
-    [pane, openToSide, close, register, focusedPane],
+    () => ({ available: true, pane, openToSide, close, register, focusedPane, openInMainTab }),
+    [pane, openToSide, close, register, focusedPane, openInMainTab],
   )
   return <SidePaneContext.Provider value={value}>{children}</SidePaneContext.Provider>
 }

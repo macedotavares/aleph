@@ -1,6 +1,6 @@
 import { useConnectionSteps } from './hooks/useConnectionSteps.js'
 import { usePlaceReadings } from './hooks/usePlaceReadings.js'
-import { memo, useCallback, useEffect, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Outliner } from './components/Outliner.js'
 import { CollapsibleBody } from './components/CollapsibleBody.js'
 import { useHoldReveal } from './contexts/RevealGate.js'
@@ -27,7 +27,7 @@ import {
   useNavigationContext,
   type AppView,
 } from './contexts/NavigationContext.js'
-import { focusInSidePane, SidePaneProvider, useSidePane } from './contexts/SidePaneContext.js'
+import { focusInSidePane, InsideSidePaneProvider, SidePaneProvider, useSidePane } from './contexts/SidePaneContext.js'
 import { focusInHelperPane, HelperPaneProvider, useHelperPane } from './contexts/HelperPaneContext.js'
 import { PropertyDefinitionsProvider } from './contexts/PropertyDefinitionsContext.js'
 import { TagColorsProvider } from './contexts/TagColorsContext.js'
@@ -869,7 +869,9 @@ function SidePaneSlot() {
   if (pane === null) return null
   return (
     <NavigationProvider key={pane.key} initialView={pane.view} initialVia="link" fade={false}>
-      <SidePane onClose={close} />
+      <InsideSidePaneProvider>
+        <SidePane onClose={close} />
+      </InsideSidePaneProvider>
     </NavigationProvider>
   )
 }
@@ -886,7 +888,52 @@ function HelperPaneSlot() {
   return null
 }
 
+/** The side pane's width, this Mac's (your Inbox of 2026-11-17), as the sidebar's is kept. */
+const SIDE_PANE_WIDTH_KEY = 'aleph.sidePaneWidth'
+const SIDE_PANE_MIN_WIDTH = 320
+/** The page beside it keeps 480px at least. */
+const sidePaneMaxWidth = () => Math.max(SIDE_PANE_MIN_WIDTH, Math.min(960, window.innerWidth - 480))
+const clampSidePane = (px: number) => Math.min(sidePaneMaxWidth(), Math.max(SIDE_PANE_MIN_WIDTH, px))
+
+/** Sets `--side-pane-width` on the root, which the pane, the page column and the titlebar read. */
+function setSidePaneWidth(px: number): void {
+  document.documentElement.style.setProperty('--side-pane-width', `${px}px`)
+}
+
 function SidePane({ onClose }: { onClose: () => void }) {
+  const paneRef = useRef<HTMLElement | null>(null)
+  // The width kept on this Mac, where one was set; else the stylesheet's.
+  useLayoutEffect(() => {
+    try {
+      const kept = parseInt(localStorage.getItem(SIDE_PANE_WIDTH_KEY) ?? '', 10)
+      if (Number.isFinite(kept)) setSidePaneWidth(clampSidePane(kept))
+    } catch {
+      // No storage: the stylesheet's width.
+    }
+  }, [])
+  // Its left edge drags its width, straight to the root's property while the
+  // drag lasts, as the sidebar's edge does; kept as the drag ends.
+  const startResize = useCallback((e: React.MouseEvent) => {
+    e.preventDefault()
+    const startX = e.clientX
+    const start = paneRef.current?.getBoundingClientRect().width ?? SIDE_PANE_MIN_WIDTH
+    let latest = start
+    const onMove = (ev: MouseEvent) => {
+      latest = clampSidePane(start + (startX - ev.clientX))
+      setSidePaneWidth(latest)
+    }
+    const onUp = () => {
+      document.removeEventListener('mousemove', onMove)
+      document.removeEventListener('mouseup', onUp)
+      document.body.style.removeProperty('cursor')
+      document.body.style.removeProperty('user-select')
+      try { localStorage.setItem(SIDE_PANE_WIDTH_KEY, String(Math.round(latest))) } catch {}
+    }
+    document.addEventListener('mousemove', onMove)
+    document.addEventListener('mouseup', onUp)
+    document.body.style.cursor = 'col-resize'
+    document.body.style.userSelect = 'none'
+  }, [])
   const { view, canGoBack, canGoForward, navigateBack, navigateForward, jumpToBlock } = useNavigationContext()
   const { register } = useSidePane()
   const scroller = useRef<HTMLElement | null>(null)
@@ -898,7 +945,8 @@ function SidePane({ onClose }: { onClose: () => void }) {
   }, [register, jumpToBlock, navigateBack, navigateForward])
   useEffect(() => () => register(null), [register])
   return (
-    <aside className="side-pane" aria-label="Side pane">
+    <aside className="side-pane" aria-label="Side pane" ref={paneRef}>
+      <div className="side-pane-resize-handle" onMouseDown={startResize} aria-hidden="true" />
       <div className="side-pane-bar">
         <button className="titlebar-btn" onClick={navigateBack} disabled={!canGoBack} aria-label="Back in the side pane" data-tip="Back">
           <Icon name="arrow_left" size={20} />

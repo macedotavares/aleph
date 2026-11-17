@@ -1,7 +1,7 @@
 import { useCallback } from 'react'
 import { useInHelperPane } from '../contexts/HelperPaneContext.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
-import { useSidePane } from '../contexts/SidePaneContext.js'
+import { useInSidePane, useSidePane } from '../contexts/SidePaneContext.js'
 import { isModKey } from '../lib/keys.js'
 
 /** The keys a press carries, from a React or a DOM mouse event. */
@@ -27,12 +27,14 @@ export function useOpenElsewhere(): (blockId: string, keys: OpenKeys, ancestorId
   const { openInNewTab } = useNavigationContext()
   const sidePane = useSidePane()
   const inHelperPane = useInHelperPane()
+  // From inside the side pane, a new tab is the window's (2026-11-17).
+  const inSidePane = useInSidePane()
   return useCallback(
     (blockId: string, keys: OpenKeys, ancestorIds?: readonly string[]) => {
       if (keys.altKey) return false
       // A row's own (a pill row, a bullet) walks its path; a link jumps.
       if (isModKey({ metaKey: keys.metaKey, ctrlKey: keys.ctrlKey ?? false })) {
-        void openInNewTab(blockId, ancestorIds)
+        void (inSidePane ? sidePane.openInMainTab : openInNewTab)(blockId, ancestorIds)
         return true
       }
       if (keys.shiftKey && sidePane.available && !inHelperPane) {
@@ -41,6 +43,6 @@ export function useOpenElsewhere(): (blockId: string, keys: OpenKeys, ancestorId
       }
       return false
     },
-    [openInNewTab, sidePane, inHelperPane],
+    [openInNewTab, sidePane, inHelperPane, inSidePane],
   )
 }
