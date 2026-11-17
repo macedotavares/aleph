@@ -7341,8 +7341,6 @@ button.day-heading-label:hover {
    waiting in the faint ink, running in the accent, done in the muted ink,
    failed in the danger's red (your Inbox of 2026-11-17: always in view). */
 .web-embed-keep-part-name {
-  flex: none;
-  min-width: 8em;
   color: var(--ink);
 }
 
