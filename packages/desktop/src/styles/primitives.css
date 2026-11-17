@@ -1317,15 +1317,23 @@
 .settings-row-value--swatch:hover {
   background: transparent;
 }
-.tag-swatches {
+/* The twelve, your own colour and Random in two rows of seven, 12px apart
+   and 12px in, so a ring (2px, 1px out) never meets a neighbour's or the
+   popover's edge (your notes of 2026-11-16, docs/plans/tag-colour-picker.md).
+   Seven 24px squares and six gaps make 240px, a colour strip's width. The
+   grid is the popover's scroller, which holds the cells: on the popover's
+   surface it held the scroller alone, and the cells ran inline, cramped,
+   their rings cut at the scroller's edge. */
+.tag-swatches > .overlay-scroll {
   display: grid;
-  grid-template-columns: repeat(6, auto);
-  gap: var(--space-2);
-  padding: var(--space-3);
+  grid-template-columns: repeat(7, 24px);
+  gap: var(--space-5);
+  padding: var(--space-5);
   min-width: 0;
 }
 .tag-swatches-item {
   appearance: none;
+  display: flex;
   border: 0;
   padding: 0;
   background: transparent;
@@ -1350,14 +1358,28 @@
   background: var(--surface-sunken);
   color: var(--ink-muted);
 }
-/* The system's colour panel opens from your own colour's square; its
-   input draws nothing. */
-.tag-swatches-input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
+/* Your own colour's strips, under the grid across its seven columns, in a
+   fold that grows as it opens. */
+.tag-swatches-picker {
+  grid-column: 1 / -1;
+}
+.tag-swatches-strips {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+/* The tag's chip at the pointer while a strip is dragged, in the colour
+   under it, on a card of the page's own ground so the chip reads as it
+   will; it follows the pointer each frame, with no tween. */
+.tag-colour-tooltip {
+  position: fixed;
+  z-index: 1200;
   pointer-events: none;
+  display: flex;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
 }
 
 /* The `required` / `optional` word on a binding row inside a tag's Fields

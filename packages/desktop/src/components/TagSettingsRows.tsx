@@ -1,11 +1,15 @@
-import { useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useRef, useState, type CSSProperties } from 'react'
+import { createPortal } from 'react-dom'
 import { TAG_COLOR_NAMES, canonicalTagName, displayTagName, isCustomTagColor, normalTagColor, type TagColorValue, type TagTaskInfo, type TagTaskSetting, type NamedTag } from '@aleph/shared'
 import { TagName } from './TagName.js'
 import { useTagColors } from '../hooks/useTagColors.js'
 import { useTagExtends, useWriteFresh } from '../hooks/useTagExtends.js'
 import { useTagTask } from '../hooks/useTagTask.js'
 import { localDataService } from '../services/local-data-service.js'
-import { tagTintVar } from '../lib/tag-tint.js'
+import { ownTagColor, ownTagHueStrength, ownTagInk, tagTintVar } from '../lib/tag-tint.js'
+import { useEffectiveTheme, useTheme } from '../hooks/useTheme.js'
+import { CollapsibleBody } from './CollapsibleBody.js'
+import { ColorStrip } from './settings/ColorStrip.js'
 import { SettingRow, SettingsBullet, type Choice } from './PropertySettingsRows.js'
 import { PickerPopover, type PickerItem } from './picker/PickerPopover.js'
 import { TagChip } from './TagChip.js'
@@ -21,7 +25,8 @@ import { Icon } from './Icon.js'
 // twelve as swatches (your Inbox of 2026-11-13: a colour's name doesn't
 // carry across themes): each an A in the colour a chip's text takes, over
 // the wash its chip takes, so it previews the chip in the theme you see.
-// Twelve is the point, so there is no picker beyond that.
+// A colour of your own is picked on two strips under them
+// (docs/plans/tag-colour-picker.md).
 
 /** The colour's word, for a screen reader alone: the swatch shows the colour. */
 function colorLabel(color: TagColorValue): string {
@@ -37,15 +42,48 @@ function Swatch({ color }: { color: TagColorValue }) {
   )
 }
 
-/** The Colour row: its swatch, opening the twelve. */
-function ColourRow({ color, onPick }: { color: TagColorValue | null; onPick: (next: TagColorValue) => void }) {
+/**
+ * The Colour row: its swatch, opening the twelve, your own colour and Random
+ * in two rows of seven (docs/plans/tag-colour-picker.md). Your own colour's
+ * cell opens a fold under the grid: a hue strip and a strength strip,
+ * painted in the colours the tag's chip will draw in this theme, since a
+ * colour of your own keeps its hue and strength and the theme sets its
+ * lightness (`tagTintVar`). While you drag, the tag's chip follows the
+ * pointer in the colour under it; the tag takes it as you let go, one undo
+ * step, and the popover stays open for another try.
+ */
+function ColourRow({ color, tag, onPick }: { color: TagColorValue | null; tag: string | undefined; onPick: (next: TagColorValue) => void }) {
   const [open, setOpen] = useState(false)
+  const [picking, setPicking] = useState(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
-  const pickerRef = useRef<HTMLInputElement>(null)
   const own = color !== null && isCustomTagColor(color) ? color : null
+  const theme = useEffectiveTheme(useTheme().preference)
+  const [hue, setHue] = useState(0)
+  const [strength, setStrength] = useState(0.7)
+  const [pointer, setPointer] = useState<{ x: number; y: number } | null>(null)
+  const draft = ownTagColor(hue, strength)
   const pick = (next: TagColorValue) => {
     setOpen(false)
+    setPicking(false)
     if (next !== color) onPick(next)
+  }
+  const keep = () => {
+    setPointer(null)
+    if (draft !== color) onPick(draft)
+  }
+  const openPicker = () => {
+    if (!picking) {
+      // From your colour, or a teal to start from.
+      const from = own !== null ? ownTagHueStrength(own) : { hue: 190, strength: 0.7 }
+      setHue(from.hue)
+      setStrength(from.strength)
+    }
+    setPicking((p) => !p)
+  }
+  const hueAt = useCallback((t: number) => ownTagInk(t * 360, strength, theme), [strength, theme])
+  const strengthAt = useCallback((t: number) => ownTagInk(hue, t, theme), [hue, theme])
+  const follow = (e: React.PointerEvent) => {
+    if (e.buttons & 1) setPointer({ x: e.clientX, y: e.clientY })
   }
   return (
     <div className="settings-row">
@@ -63,22 +101,8 @@ function ColourRow({ color, onPick }: { color: TagColorValue | null; onPick: (ne
       >
         {color !== null && <Swatch color={color} />}
       </button>
-      {/* The system's colour panel, for a colour of your own (your answers of
-          2026-11-13: one picker); its change writes once, as the panel closes. */}
-      <input
-        ref={pickerRef}
-        type="color"
-        className="tag-swatches-input"
-        tabIndex={-1}
-        aria-hidden="true"
-        value={own ?? '#3a7bd5'}
-        onChange={(e) => {
-          const next = normalTagColor(e.target.value)
-          if (next !== null) pick(next)
-        }}
-      />
       {open && (
-        <ContextMenu onClose={() => setOpen(false)} anchorRef={triggerRef} className="settings-popover tag-swatches">
+        <ContextMenu onClose={() => { setOpen(false); setPicking(false) }} anchorRef={triggerRef} className="settings-popover tag-swatches">
           {TAG_COLOR_NAMES.map(c => (
             <button
               key={c}
@@ -91,15 +115,16 @@ function ColourRow({ color, onPick }: { color: TagColorValue | null; onPick: (ne
               <Swatch color={c} />
             </button>
           ))}
-          {/* A colour of your own: the system's panel; then Random, a hue of its own. */}
+          {/* A colour of your own: the strips under the grid; then Random, a hue of its own. */}
           <button
             type="button"
             className={`tag-swatches-item tag-swatches-item--own${own !== null ? ' is-current' : ''}`}
             aria-label="Your own colour"
             aria-pressed={own !== null}
-            onClick={() => pickerRef.current?.click()}
+            aria-expanded={picking}
+            onClick={openPicker}
           >
-            {own !== null ? <Swatch color={own} /> : <span className="tag-swatch tag-swatch--tool" aria-hidden="true"><Icon name="color" size={16} /></span>}
+            {picking ? <Swatch color={draft} /> : own !== null ? <Swatch color={own} /> : <span className="tag-swatch tag-swatch--tool" aria-hidden="true"><Icon name="color" size={16} /></span>}
           </button>
           <button
             type="button"
@@ -109,8 +134,22 @@ function ColourRow({ color, onPick }: { color: TagColorValue | null; onPick: (ne
           >
             <span className="tag-swatch tag-swatch--tool" aria-hidden="true"><Icon name="arrow_shuffle" size={16} /></span>
           </button>
+          <CollapsibleBody open={picking} className="tag-swatches-picker">
+            <div className="tag-swatches-strips" onPointerDown={follow} onPointerMove={follow} onPointerUp={() => setPointer(null)}>
+              <ColorStrip value={hue / 360} onChange={(t) => setHue(Math.min(359.99, t * 360))} onCommit={keep} colorAt={hueAt} label="Hue" valueText={`${Math.round(hue)}°`} />
+              <ColorStrip value={strength} onChange={setStrength} onCommit={keep} colorAt={strengthAt} label="Strength" valueText={`${Math.round(strength * 100)}%`} />
+            </div>
+          </CollapsibleBody>
         </ContextMenu>
       )}
+      {pointer !== null && tag !== undefined &&
+        createPortal(
+          // Above the pointer and right of it, clear of the strip it drags and the one under it.
+          <div className="tag-colour-tooltip" style={{ left: pointer.x + 12, top: pointer.y - 44 }} aria-hidden="true">
+            <TagChip tag={tag} color={draft} readOnly />
+          </div>,
+          document.body,
+        )}
     </div>
   )
 }
@@ -376,7 +415,7 @@ export function TagSettingsRows({ tagId }: { tagId: string }) {
 
   return (
     <div className="settings-rows settings-rows--tag">
-      <ColourRow color={color ?? null} onPick={(next) => { void setColor(tagId, next) }} />
+      <ColourRow color={color ?? null} tag={tag} onPick={(next) => { void setColor(tagId, next) }} />
       {tag !== undefined && <ExtendsRow tagId={tagId} tag={tag} />}
       {tag !== undefined && <ChildrenRow tagId={tagId} />}
       {tag !== undefined && <TaskRows tagId={tagId} />}

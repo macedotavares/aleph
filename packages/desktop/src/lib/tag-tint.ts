@@ -3,7 +3,8 @@
 // CSS does the mixing, so the theme switch and any later palette change
 // need no code here: a tint is a `var()` and a blend is a `color-mix()`.
 
-import { isCustomTagColor, type TagColorValue } from '@aleph/shared'
+import { isCustomTagColor, normalTagColor, type TagColorValue } from '@aleph/shared'
+import { maxChroma, oklchToRgb, rgbToOklch } from './appearance-color.js'
 
 /**
  * A tag's colour as a CSS colour expression: one of the twelve, its
@@ -21,6 +22,32 @@ export function tagTintVar(color: TagColorValue): string {
 const CUSTOM_LIGHTNESS = { light: 0.5, dark: 0.74 }
 /** The strongest a colour of your own draws, the palette's own top. */
 const CUSTOM_CHROMA = 0.2
+
+const hex = ([r, g, b]: [number, number, number]) => `#${[r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('')}`
+
+/**
+ * A colour of your own from the picker's two strips
+ * (docs/plans/tag-colour-picker.md): its hue in degrees, and its strength,
+ * 0 to 1 of the palette's top; written as the drawer keeps it, at a
+ * lightness between the themes' (each theme sets its own as it draws).
+ */
+export function ownTagColor(hue: number, strength: number): TagColorValue {
+  const l = (CUSTOM_LIGHTNESS.light + CUSTOM_LIGHTNESS.dark) / 2
+  return normalTagColor(hex(oklchToRgb(l, Math.min(strength * CUSTOM_CHROMA, maxChroma(l, hue)), hue))) ?? 'neutral'
+}
+
+/** A colour of your own read back onto the strips: its hue, and its strength of the palette's top. */
+export function ownTagHueStrength(color: string): { hue: number; strength: number } {
+  const n = Number.parseInt(color.replace('#', ''), 16)
+  const { c, h } = rgbToOklch((n >> 16) & 255, (n >> 8) & 255, n & 255)
+  return { hue: h, strength: Math.min(1, c / CUSTOM_CHROMA) }
+}
+
+/** The ink a colour of your own draws in `theme`, sRGB 0–255: what the picker's strips paint. */
+export function ownTagInk(hue: number, strength: number, theme: 'light' | 'dark'): [number, number, number] {
+  const l = CUSTOM_LIGHTNESS[theme]
+  return oklchToRgb(l, Math.min(strength * CUSTOM_CHROMA, maxChroma(l, hue)), hue)
+}
 
 /**
  * One colour for a row with several tags, their mix in oklch: the lightness

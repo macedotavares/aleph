@@ -75,6 +75,27 @@ Aleph's own offers what the chip draws: a hue and a strength.
 3. What the tooltip at the cursor shows: the tag's own chip in the colour
    under the cursor; or a plain swatch of it.
 
+## As built (2026-11-17)
+
+- **Why it looked cramped**: the popover holds its children in a scroller
+  (`.overlay-scroll`, `ContextMenu`), and the grid was set on the surface
+  around it, so the cells ran inline, the rings cut at the scroller's edge.
+  The grid is the scroller now: seven 24 px columns 12 px apart, 12 px in.
+- **The picker** (`ColourRow`, `TagSettingsRows.tsx`): the own-colour cell
+  opens a fold under the grid (`CollapsibleBody`) with Settings'
+  `ColorStrip` twice, hue and strength, painted by `ownTagInk` in the
+  theme's lightness; the value is written by `ownTagColor`, read back by
+  `ownTagHueStrength` (`lib/tag-tint.ts`, with `rgbToOklch` in
+  `lib/appearance-color.ts`). The system's panel and its input are gone.
+- **The tooltip**: the tag's own chip (`TagChip` with a colour drawn in
+  its tag's place), on a card of the page's ground, 12 px right of the
+  pointer and 44 px above it, clear of the strips.
+- **The theme hook** moved from Appearance into `hooks/useTheme.ts`
+  (`useEffectiveTheme`), shared by both pages.
+- Checks: `e2e/tag-colours.spec.ts` (two rows of seven, every ring with
+  room, the strips, the chip at the pointer, one undo a release, the
+  theme's lightness), screenshots in both themes.
+
 ## Your answers, 2026-11-17
 
 1. A hue strip and a strength strip, drawn in the colours the chip will show

@@ -199,13 +199,42 @@ test('a colour of your own and a random one, each kept as the drawer keeps it, d
     const colourRow = page.locator('.settings-row').filter({ hasText: 'Colour' }).first()
     const value = colourRow.locator('.settings-row-value')
 
-    // Your own colour: the system's panel, through its input (your answers
-    // of 2026-11-13: one colour picker, and Random).
+    // Two rows of seven, each ring with room inside the popover (your notes of 2026-11-16).
     await value.click()
-    await expect(page.locator('.tag-swatches-item[aria-label="Your own colour"]')).toBeVisible()
-    await page.locator('.tag-swatches-input').fill('#2E8B57', { force: true })
-    await expect(value).toHaveAttribute('aria-label', 'Colour: #2e8b57')
-    await expect.poll(() => org(ws)).toContain(':COLOR: #2e8b57\n')
+    const cells = page.locator('.tag-swatches .overlay-scroll > .tag-swatches-item')
+    await expect(cells).toHaveCount(14)
+    const boxes = await cells.evaluateAll((els) => els.map((el) => el.getBoundingClientRect()).map((r) => ({ x: r.x, y: r.y, w: r.width, h: r.height })))
+    expect(new Set(boxes.slice(0, 7).map((b) => Math.round(b.y))).size).toBe(1)
+    expect(new Set(boxes.slice(7).map((b) => Math.round(b.y))).size).toBe(1)
+    expect(boxes[7]!.y).toBeGreaterThan(boxes[0]!.y)
+    const pop = (await page.locator('.tag-swatches .overlay-scroll').boundingBox())!
+    for (const b of boxes) {
+      expect(b.x - 3).toBeGreaterThanOrEqual(pop.x)
+      expect(b.x + b.w + 3).toBeLessThanOrEqual(pop.x + pop.width)
+    }
+    for (let i = 1; i < 7; i++) expect(boxes[i]!.x - (boxes[i - 1]!.x + boxes[i - 1]!.w)).toBeGreaterThanOrEqual(6)
+
+    // Your own colour: a hue strip and a strength strip under the grid (your answers of 2026-11-17).
+    await page.locator('.tag-swatches-item[aria-label="Your own colour"]').click()
+    const strips = page.locator('.tag-swatches-picker .color-strip')
+    await expect(strips).toHaveCount(2)
+    const hue = (await strips.first().boundingBox())!
+    await page.mouse.move(hue.x + hue.width * 0.4, hue.y + hue.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(hue.x + hue.width * 0.42, hue.y + hue.height / 2)
+    // The tag's chip follows the pointer, in the colour under it.
+    await expect(page.locator('.tag-colour-tooltip .block-tag')).toHaveText('alpha')
+    await page.mouse.move(hue.x + hue.width * 0.45, hue.y + hue.height / 2)
+    await page.mouse.up()
+    await expect(page.locator('.tag-colour-tooltip')).toHaveCount(0)
+    await expect(value).toHaveAttribute('aria-label', /^Colour: #[0-9a-f]{6}$/)
+    await expect.poll(() => org(ws)).toMatch(/:COLOR: #[0-9a-f]{6}\n/)
+    // The drag is one undo step.
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Meta+z')
+    await expect(value).toHaveAttribute('aria-label', 'Colour: Neutral')
+    await page.keyboard.press('Meta+Shift+z')
+    await expect(value).toHaveAttribute('aria-label', /^Colour: #[0-9a-f]{6}$/)
     // Each theme takes its hue at a lightness that reads: 0.5 light, 0.74 dark.
     const swatch = value.locator('.tag-swatch')
     for (const [theme, lightness] of [['light', 0.5], ['dark', 0.74]] as const) {
@@ -219,10 +248,8 @@ test('a colour of your own and a random one, each kept as the drawer keeps it, d
     // Random: a hue of its own, kept the same way.
     await value.click()
     await page.locator('.tag-swatches-item[aria-label="Random colour"]').click()
-    await expect(value).not.toHaveAttribute('aria-label', 'Colour: #2e8b57')
     await expect(value).toHaveAttribute('aria-label', /^Colour: #[0-9a-f]{6}$/)
     await expect.poll(() => org(ws)).toMatch(/:COLOR: #[0-9a-f]{6}\n/)
-    await expect.poll(() => org(ws)).not.toContain(':COLOR: #2e8b57\n')
   } finally {
     await ws.close()
   }

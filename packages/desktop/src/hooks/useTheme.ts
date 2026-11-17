@@ -154,3 +154,17 @@ export function useTheme(): {
 export function applyStoredThemeEarly(): void {
   apply(readStored())
 }
+
+/** Which palette the window is drawing right now, following the OS when asked to. */
+export function useEffectiveTheme(preference: ThemePreference): 'light' | 'dark' {
+  const [systemDark, setSystemDark] = useState(
+    () => window.matchMedia('(prefers-color-scheme: dark)').matches,
+  )
+  useEffect(() => {
+    const media = window.matchMedia('(prefers-color-scheme: dark)')
+    const onChange = () => setSystemDark(media.matches)
+    media.addEventListener('change', onChange)
+    return () => media.removeEventListener('change', onChange)
+  }, [])
+  return preference === 'system' ? (systemDark ? 'dark' : 'light') : preference
+}

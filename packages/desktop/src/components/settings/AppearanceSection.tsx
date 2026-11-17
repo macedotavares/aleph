@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactElement } from 'react'
 import { DEFAULT_APPEARANCE, type AppearanceSettings } from '@aleph/shared'
-import { useTheme, type ThemePreference } from '../../hooks/useTheme.js'
+import { useEffectiveTheme, useTheme, type ThemePreference } from '../../hooks/useTheme.js'
 import { sameAppearance, type useAppearance } from '../../hooks/useAppearance.js'
 import { accentColour, chromeSurface, oklchToRgb, warmAccentCeilings, type Oklch } from '../../lib/appearance-color.js'
 import { useTextSettings } from '../../hooks/useTextSettings.js'
@@ -40,19 +40,6 @@ export function warmAccentStrip(): () => void {
   return warmAccentCeilings(STRIP_VALUES.map(toHue))
 }
 
-/** Which palette the window is drawing right now, following the OS when asked to. */
-function useEffectiveTheme(preference: ThemePreference): 'light' | 'dark' {
-  const [systemDark, setSystemDark] = useState(
-    () => window.matchMedia('(prefers-color-scheme: dark)').matches,
-  )
-  useEffect(() => {
-    const media = window.matchMedia('(prefers-color-scheme: dark)')
-    const onChange = () => setSystemDark(media.matches)
-    media.addEventListener('change', onChange)
-    return () => media.removeEventListener('change', onChange)
-  }, [])
-  return preference === 'system' ? (systemDark ? 'dark' : 'light') : preference
-}
 
 export function AppearanceSection({ draft }: { draft: ReturnType<typeof useAppearance> }) {
   const { preference, setPreference } = useTheme()

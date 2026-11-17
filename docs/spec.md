@@ -1235,10 +1235,14 @@ A link takes its target's tag colour, except the neutral, which lends a
 link none, so a link to a node tagged only with it keeps the accent. It is kept on the
 tag block as `:COLOR: teal` and chosen on a `◦ Colour` settings row on the
 tag's page or under its row, from a popover of swatches, each an A in the
-colour over its wash, with no names (since 2026-11-13). After the twelve,
-a colour of your own, picked in the system's colour panel, and Random, a
-hue of its own; either is kept as the colour picked, `:COLOR: #3a7bd5`, and
-drawn in each theme at a lightness that reads, its hue and strength kept.
+colour over its wash, with no names (since 2026-11-13), in two rows of
+seven: the twelve, a colour of your own and Random (since 2026-11-17). Your
+own opens a hue strip and a strength strip under them, painted in the
+colours the chip draws in this theme, the tag's chip following the
+pointer in the colour under it, the tag taking it as you let go
+(`docs/plans/tag-colour-picker.md`); Random takes a hue of its own; either
+is kept as the colour picked, `:COLOR: #3a7bd5`, and drawn in each theme
+at a lightness that reads, its hue and strength kept.
 The phone shows such a tag in the accent for now. A tag with
 no colour gets one when it is first seen: the least-used colour, tags in
 file order, so the first twelve tags all differ, and the choice is written

@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import { displayTagName } from '@aleph/shared'
+import { displayTagName , type TagColorValue } from '@aleph/shared'
 import { Icon } from './Icon.js'
 import { TagIcon } from './BulletShape.js'
 import { useTagColors } from '../hooks/useTagColors.js'
@@ -12,6 +12,8 @@ interface TagChipProps {
   // A label only: no remove cross and nothing to open. The suggestion rows
   // draw their tags this way.
   readOnly?: boolean | undefined
+  /** The colour drawn in its tag's place: the picker's tooltip shows a colour before the tag takes it. */
+  color?: TagColorValue | undefined
 }
 
 /**
@@ -24,9 +26,10 @@ interface TagChipProps {
  * every surface that draws a tag gets the colour with nothing to pass
  * (docs/plans/tag-colours.md). A tag with no colour yet keeps the accent.
  */
-export function TagChip({ tag, onOpen, onRemove, readOnly = false }: TagChipProps) {
+export function TagChip({ tag, onOpen, onRemove, readOnly = false, color: shown }: TagChipProps) {
   const name = displayTagName(tag)
-  const color = useTagColors().byName.get(tag)
+  const kept = useTagColors().byName.get(tag)
+  const color = shown ?? kept
   const style = color !== undefined ? ({ '--tag-tint': tagTintVar(color) } as CSSProperties) : undefined
   if (readOnly) {
     return (
