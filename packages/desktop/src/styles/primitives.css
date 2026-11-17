@@ -1726,6 +1726,14 @@
   border-top: 1px solid var(--rule);
 }
 
+/* A row shown only while a switch above it is on, in a fold (Settings ›
+   Sidebar's Recent count, 2026-11-17): the same rule above it, and above
+   the row after it, as between any two rows. */
+.settings-item-fold .settings-item,
+.settings-item-fold + .settings-item {
+  border-top: 1px solid var(--rule);
+}
+
 .settings-item-text {
   /* Takes the line, and gives way to the control: a narrow window wraps the
      control under the text, still on the right. */

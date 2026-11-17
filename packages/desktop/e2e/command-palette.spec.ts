@@ -206,6 +206,11 @@ test('Cmd+K sets a switch or a choice at once, and opens Settings at a value’s
     await run('nodes in recent', 'Nodes in Recent…')
     await expect(page.locator('.settings-pane-title')).toHaveText('Sidebar')
     await expect.poll(() => page.evaluate(() => document.activeElement?.closest('[data-setting]')?.getAttribute('data-setting') ?? null)).toBe('recent-count')
+    // With Recent off its count is hidden, and the palette lands on Recent's switch (2026-11-17).
+    await page.getByRole('switch', { name: 'Show Recent' }).click()
+    await expect(page.locator('.settings-pane [data-setting="recent-count"]')).toHaveCount(0)
+    await run('nodes in recent', 'Nodes in Recent…')
+    await expect.poll(() => page.evaluate(() => document.activeElement?.closest('[data-setting]')?.getAttribute('data-setting') ?? null)).toBe('sidebar-list:recent')
   } finally {
     await ws.close()
   }

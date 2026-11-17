@@ -86,6 +86,13 @@ test('Settings › Sidebar sets how many Recent lists and hides a list', async (
 
     await page.keyboard.press('Meta+,')
     await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Sidebar' }).click()
+    // The count sits right under Recent's switch, only while it's on (your word of 2026-11-16).
+    const rows = page.locator('.settings-pane .settings-item-label')
+    await expect(rows).toHaveText(['Pinned', 'Recent', 'Nodes'])
+    await page.getByRole('switch', { name: 'Show Recent' }).click()
+    await expect(rows).toHaveText(['Pinned', 'Recent'])
+    await page.getByRole('switch', { name: 'Show Recent' }).click()
+    await expect(rows).toHaveText(['Pinned', 'Recent', 'Nodes'])
     await page.getByRole('radio', { name: '3' }).click()
     await page.getByRole('switch', { name: 'Show Pinned' }).click()
     await expect.poll(() => titles(page)).toEqual(['Recent'])

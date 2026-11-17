@@ -4011,7 +4011,9 @@ view is not built.
   out, and so is a node in the Trash. It reads the activity log (§11.15),
   so with Record activity off it keeps what it had. It folds as Pinned
   does and hides while empty. **Settings › Sidebar** sets how many it
-  lists (3, 5, 10 or 15), and shows or hides Pinned and Recent; their
+  lists (3, 5, 10 or 15), on a row right under Recent's switch and only
+  while Recent shows (since 2026-11-17), and shows or hides Pinned and
+  Recent; their
   order will be set on the sidebar itself, by dragging. The settings are the workspace's, kept beside its index in
   app data (`sidebar.json`) until workspace settings move them into its
   `.aleph/` folder.

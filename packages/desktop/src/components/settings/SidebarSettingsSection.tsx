@@ -1,5 +1,7 @@
+import { Fragment } from 'react'
 import { RECENT_COUNTS, type SidebarSectionId } from '@aleph/shared'
 import { useSidebarSettings } from '../../hooks/useSidebarSettings.js'
+import { CollapsibleBody } from '../CollapsibleBody.js'
 import { SegmentedControl } from '../buttons/SegmentedControl.js'
 import { Switch } from '../buttons/Switch.js'
 import { SettingsGroup, SettingsPage, SettingsRow } from './SettingsLayout.js'
@@ -10,6 +12,10 @@ import { SETTINGS, sidebarListSetting } from '../../lib/settings-catalog.js'
 // and Recent for now, more to come. Their order is set on the sidebar
 // itself, by dragging (TASKS.md, Sidebar, 2026-10-19). They are the
 // workspace's, kept in its settings, and apply at once in every window.
+// Recent's count sits right under Recent's switch, only while it's on (your
+// word of 2026-11-16): it grows in and out as a fold does (CollapsibleBody,
+// design-system's Motion), and while it's hidden, Cmd+K's "Nodes in Recent"
+// lands on Recent's switch.
 
 const NAMES: Record<SidebarSectionId, string> = { pinned: 'Pinned', recent: 'Recent' }
 
@@ -20,21 +26,29 @@ export function SidebarSettingsSection() {
     update({ ...settings, sections: settings.sections.map((s) => (s.id === id ? { ...s, shown } : s)) })
   return (
     <SettingsPage>
-      <SettingsGroup title="Recent">
-        <SettingsRow label={SETTINGS.recentCount.label} setting={SETTINGS.recentCount.id} description="How many of the nodes you opened last Recent lists, the page in view included.">
-          <SegmentedControl
-            segments={counts}
-            value={String(settings.recentCount)}
-            onChange={(n) => update({ ...settings, recentCount: Number(n) })}
-            label={SETTINGS.recentCount.palette}
-          />
-        </SettingsRow>
-      </SettingsGroup>
       <SettingsGroup title="Lists">
         {settings.sections.map((s) => (
-          <SettingsRow key={s.id} label={NAMES[s.id]} setting={sidebarListSetting(s.id, NAMES[s.id]).id}>
-            <Switch checked={s.shown} onChange={(on) => setShown(s.id, on)} label={`Show ${NAMES[s.id]}`} />
-          </SettingsRow>
+          <Fragment key={s.id}>
+            <SettingsRow
+              label={NAMES[s.id]}
+              setting={sidebarListSetting(s.id, NAMES[s.id]).id}
+              standsInFor={s.id === 'recent' && !s.shown ? SETTINGS.recentCount.id : undefined}
+            >
+              <Switch checked={s.shown} onChange={(on) => setShown(s.id, on)} label={`Show ${NAMES[s.id]}`} />
+            </SettingsRow>
+            {s.id === 'recent' && (
+              <CollapsibleBody open={s.shown} className="settings-item-fold">
+                <SettingsRow label={SETTINGS.recentCount.label} setting={SETTINGS.recentCount.id} description="How many of the nodes you opened last Recent lists, the page in view included.">
+                  <SegmentedControl
+                    segments={counts}
+                    value={String(settings.recentCount)}
+                    onChange={(n) => update({ ...settings, recentCount: Number(n) })}
+                    label={SETTINGS.recentCount.palette}
+                  />
+                </SettingsRow>
+              </CollapsibleBody>
+            )}
+          </Fragment>
         ))}
       </SettingsGroup>
     </SettingsPage>

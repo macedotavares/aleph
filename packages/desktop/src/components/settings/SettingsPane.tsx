@@ -93,7 +93,10 @@ export function SettingsPane({ onClose, at = null }: { onClose: () => void; at?:
     let frame = 0
     let tries = 0
     const reach = () => {
-      const row = paneRef.current?.querySelector<HTMLElement>(`[data-setting="${CSS.escape(at.row)}"]`)
+      // The setting's row, or the row standing in for it while it's hidden (Recent's switch for its count).
+      const row =
+        paneRef.current?.querySelector<HTMLElement>(`[data-setting="${CSS.escape(at.row)}"]`) ??
+        paneRef.current?.querySelector<HTMLElement>(`[data-setting-also="${CSS.escape(at.row)}"]`)
       if (row === null || row === undefined) {
         if (++tries < 30) frame = requestAnimationFrame(reach)
         return

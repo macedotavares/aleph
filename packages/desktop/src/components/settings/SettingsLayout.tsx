@@ -70,11 +70,14 @@ export function SettingsRow({
   description,
   stacked = false,
   setting,
+  standsInFor,
   children,
 }: {
   label: ReactNode
   /** Its id in `lib/settings-catalog.ts`: where Cmd+K opens Settings at it. */
   setting?: string | undefined
+  /** A setting it stands in for while that one's row is hidden: Cmd+K lands here for it. */
+  standsInFor?: string | undefined
   /** What the setting does, under its label. */
   description?: ReactNode
   /** The control on a line of its own under the label, full width. */
@@ -83,7 +86,7 @@ export function SettingsRow({
   children?: ReactNode
 }) {
   return (
-    <div className={stacked ? 'settings-item is-stacked' : 'settings-item'} data-setting={setting}>
+    <div className={stacked ? 'settings-item is-stacked' : 'settings-item'} data-setting={setting} data-setting-also={standsInFor}>
       <div className="settings-item-text">
         <div className="settings-item-label">{label}</div>
         {description !== undefined && <div className="settings-item-description">{description}</div>}
