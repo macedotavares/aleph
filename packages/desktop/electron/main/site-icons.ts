@@ -1,8 +1,9 @@
 // A site's icon (docs/plans/web-link-pill.md): drawn before every web link's
-// pill of that site, and before its link on the phone. Read only while
-// Settings › Previews is on and the site isn't switched off there (rule 11:
-// that switch lets a site's words and pictures in), never before: until then
-// a pill shows a globe.
+// pill of that site, and before its link on the phone. Read only for a site
+// a preview has shown from, or, while Settings › Previews adds previews
+// automatically, any site not switched off there (`siteIconShows`; rule 11:
+// showing a link's preview, or that switch, is what lets a site's words and
+// pictures in), never before: until then a pill shows a globe.
 //
 // The icon is the site's own: the icon links its front page names (`icon`,
 // `shortcut icon`, `apple-touch-icon`), the one nearest 64 px first, else
@@ -14,7 +15,7 @@
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { nativeImage, net } from 'electron'
-import { previewsShow, type PreviewSettings } from '@aleph/shared'
+import { siteIconShows, type PreviewSettings } from '@aleph/shared'
 
 const FILE = 'site-icons.json'
 const TIMEOUT_MS = 6000
@@ -137,11 +138,11 @@ async function read(site: string): Promise<string | null> {
 }
 
 /**
- * The icon of `site`, as a data URL, or null: none while previews are off,
- * for a site switched off, or one that has none. Read once, then kept.
+ * The icon of `site`, as a data URL, or null: none for a site whose icon
+ * doesn't show (`siteIconShows`), or one that has none. Read once, then kept.
  */
 export function siteIcon(appDataDir: string, previews: PreviewSettings | null, site: string): Promise<string | null> {
-  if (!previewsShow(previews, site)) return Promise.resolve(null)
+  if (!siteIconShows(previews, site)) return Promise.resolve(null)
   const all = load(appDataDir)
   const known = all[site]
   if (known !== undefined) return Promise.resolve(known)
@@ -162,10 +163,10 @@ export function siteIcon(appDataDir: string, previews: PreviewSettings | null, s
   return pending
 }
 
-/** The icons kept, of the sites whose previews show: the phone's snapshot carries them. */
+/** The icons kept, of the sites whose icon shows: the phone's snapshot carries them. */
 export function keptSiteIcons(appDataDir: string, previews: PreviewSettings | null): Record<string, string> {
   const all = load(appDataDir)
   const out: Record<string, string> = {}
-  for (const [site, icon] of Object.entries(all)) if (previewsShow(previews, site)) out[site] = icon
+  for (const [site, icon] of Object.entries(all)) if (siteIconShows(previews, site)) out[site] = icon
   return out
 }

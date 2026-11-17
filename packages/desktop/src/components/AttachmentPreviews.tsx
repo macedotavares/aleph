@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { figureKindOf, previewSiteOf, previewsShow } from '@aleph/shared'
+import { figureKindOf } from '@aleph/shared'
 import { assetUrl, rowPreviewItems } from '../lib/render-links.js'
-import { usePreviews } from '../lib/preview-sites.js'
 import { LinkCard } from './WebEmbed.js'
 import { firstPageRatio } from '../lib/pdf.js'
 import { localDataService } from '../services/local-data-service.js'
@@ -12,10 +11,10 @@ import { CollapsibleBody } from './CollapsibleBody.js'
 // MD1, docs/plans/media-figures.md): one per `[[file:…]]` link to an image,
 // a PDF, audio or video, in content order, each the same `AttachmentImage` the hover menu and resize thumb
 // live on (rule §10). Among them, in the same order, the card of each web
-// link amid the text that is open (`links`, docs/plans/web-link-pill.md,
-// your answer of 2026-11-17): it starts closed, its toolbar opens and closes
-// it, a pasted one opens, kept per view as a figure's open is; none while
-// previews are off or for a site switched off. The chip in the text is the toggle: a sole image's
+// link of the row that is open, the link alone on the row or amid its text
+// (`links`, docs/plans/web-link-pill.md, your answers of 2026-11-17): it
+// starts closed, its toolbar shows and removes it, one added automatically
+// opens as its link lands, kept per view as a figure's open is. The chip in the text is the toggle: a sole image's
 // figure opens by default — the chip stays on top, so the row always
 // collapses down to it — and an image amid text opens on click. The open
 // and close grow and shrink through `CollapsibleBody`, the same motion a
@@ -34,8 +33,8 @@ interface AttachmentPreviewsProps {
   onOpenFullScreen: (path: string, label: string) => void
   /** The figure's Delete: remove this link from the row's text. */
   onRemoveLink: (path: string) => void
-  /** The web links amid the text: which cards are open, and the ×. Left out on a row whose whole text is one link, whose card is its own. */
-  links?: { isOpen: (href: string) => boolean; onClose: (href: string) => void } | undefined
+  /** The row's web links: which cards are open, the ×, and the bare address that is the row's whole text, which takes its page's title as its label. */
+  links?: { isOpen: (href: string) => boolean; onClose: (href: string) => void; bare: string | null } | undefined
 }
 
 /** A video's size known, so its figure's height is (or a second gone by). */
@@ -87,7 +86,6 @@ export function AttachmentPreviews({
   onRemoveLink,
   links,
 }: AttachmentPreviewsProps) {
-  const previews = usePreviews()
   // path → saved width, present once the width is known AND the image is
   // decoded. The map survives a close, so reopening is instant and a
   // resized width stays current through `onWidthSaved`.
@@ -96,9 +94,7 @@ export function AttachmentPreviews({
     setPrepared(prev => new Map(prev).set(path, width))
   }, [])
 
-  const items = rowPreviewItems(content).filter(
-    (item) => item.kind === 'file' || (links !== undefined && previewsShow(previews, previewSiteOf(item.href))),
-  )
+  const items = rowPreviewItems(content).filter((item) => item.kind === 'file' || links !== undefined)
   const images = items.flatMap((item) => (item.kind === 'file' ? [item] : []))
   const wantOpen = isOpen
   // One string the effect can key on: the paths that want preparing.
@@ -130,8 +126,8 @@ export function AttachmentPreviews({
       {items.map((img) =>
         img.kind === 'link' ? (
           <CollapsibleBody key={`link:${img.href}`} open={links!.isOpen(img.href)} className="attachment-previews-body">
-            <div className="web-embed web-embed--amid" data-href={img.href}>
-              <LinkCard url={img.href} blockId={blockId} onRemove={() => links!.onClose(img.href)} />
+            <div className="web-embed" data-href={img.href}>
+              <LinkCard url={img.href} blockId={blockId} bare={links!.bare === img.href} onRemove={() => links!.onClose(img.href)} />
             </div>
           </CollapsibleBody>
         ) : (

@@ -7,16 +7,17 @@ import { RemoveButton } from './buttons/RemoveButton.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { normalizeAutoLinkUrl, splitUrlSegments } from '../lib/render-links.js'
-import { notePreviewSite, usePreviewsShow } from '../lib/preview-sites.js'
+import { notePreviewSite } from '../lib/preview-sites.js'
 import { useHoldReveal } from '../contexts/RevealGate.js'
 
 // A web embed (MD3, docs/plans/media-figures.md): a video site's player or a
-// page's preview card (`LinkCard`), under a row whose whole text is one web
-// link (`WebEmbed`), or among a row's figures for a link amid text, opened
-// from its toolbar (`AttachmentPreviews`, docs/plans/web-link-pill.md).
-// Shown while Settings › Previews is on and the site isn't switched off
-// there; a site's first preview lists it there, its switch on. No question
-// under a link (your answer, 2026-11-17).
+// page's preview card (`LinkCard`), among a row's figures
+// (`AttachmentPreviews`), for any web link of the row, alone or amid text
+// (docs/plans/web-link-pill.md, your words of 2026-11-17). It is there once
+// you show it from the link's toolbar, or as the link lands while Settings ›
+// Previews adds previews automatically; which are open is kept per view, as
+// an image's figure is. A site's first preview lists it in Settings ›
+// Previews, its switch on. No question under a link.
 
 /**
  * The web link a row's whole text is, or null: an address, or one link in
@@ -173,10 +174,12 @@ function readParts(): KeepParts {
 const sizeOf = (bytes: number) => (bytes >= 1_000_000 ? `${(bytes / 1_000_000).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1000))} KB`)
 
 /**
- * The panel for `url`, kept from the row `blockId`: it opens choosing, and
- * its Cancel (`onCancel`) closes it whole.
+ * The panel for `url`: it opens choosing, and its Cancel, or Done once the
+ * page is kept (`onCancel`), closes it whole. `onKept`: the page made, which
+ * the row shows through its link, in a portal (docs/plans/keep-page.md, The
+ * kept page is its link's).
  */
-export function KeepPage({ url, blockId, title, onCancel }: { url: string; blockId: string; title: string; onCancel: () => void }) {
+export function KeepPage({ url, title, onCancel, onKept }: { url: string; title: string; onCancel: () => void; onKept: (pageId: string) => void }) {
   const [stage, setStage] = useState<'choosing' | 'keeping' | 'kept'>('choosing')
   const [parts, setParts] = useState<KeepParts>(readParts)
   const [estimate, setEstimate] = useState<KeepEstimate | null>(null)
@@ -220,13 +223,14 @@ export function KeepPage({ url, blockId, title, onCancel }: { url: string; block
     setAskArchive(false)
     setStage('keeping')
     setLines(Object.fromEntries((Object.keys(PART_NAMES) as Array<keyof KeepParts>).filter((part) => parts[part]).map((part) => [part, { part, state: 'waiting' as const }])))
-    const made = await keepPage({ rowId: blockId, url, title: estimate?.title ?? title, parts })
+    const made = await keepPage({ url, title: estimate?.title ?? title, parts })
     setKept(made)
     setStage(made.pageId === null ? 'choosing' : 'kept')
     if (made.pageId !== null) {
-      // The page's place under your row goes and comes back with the page.
+      // One step: the page goes and comes back.
       const label = `Keep page: ${made.title}`
       historyStore.record(label, [{ kind: 'connectionStep', step: { app: null, label, undo: [{ op: 'take-away', id: made.pageId }], redo: [{ op: 'bring-back', id: made.pageId }] } }], null)
+      onKept(made.pageId)
     }
     bump()
   }
@@ -296,7 +300,7 @@ export function KeepPage({ url, blockId, title, onCancel }: { url: string; block
             <div className={`web-embed-keep-line ${stage === 'kept' && kept?.pageId != null ? 'is-done' : stage === 'kept' ? 'is-failed' : 'is-waiting'}`}>
               <span className="web-embed-keep-part-name">Page</span>
               <span className="web-embed-keep-state">
-                {stage === 'keeping' ? 'added when the parts are done' : kept?.pageId != null ? 'done · added under your row' : 'failed · nothing was kept'}
+                {stage === 'keeping' ? 'made when the parts are done' : kept?.pageId != null ? 'done · kept in the Library' : 'failed · nothing was kept'}
               </span>
             </div>
           )}
@@ -305,32 +309,9 @@ export function KeepPage({ url, blockId, title, onCancel }: { url: string; block
       {stage === 'kept' && kept?.pageId != null && (
         <div className="web-embed-keep-actions">
           <button type="button" className="btn btn--ghost" onClick={() => void jumpToBlock(kept.pageId!, 'link')}>Open page</button>
+          <button type="button" className="btn btn--ghost" onClick={onCancel}>Done</button>
         </div>
       )}
-    </div>
-  )
-}
-
-/**
- * Under a row whose whole text is one web link, its card at once.
- * `content` is the row's text as of when it was last left, so nothing shows
- * or is read while a link is typed. `off`: the row's card was taken off
- * (`:LINK_PREVIEW: off`), its × writing it. `titleLabel`: a row of the
- * outline takes its page's title as its label; a field's value (an Address)
- * keeps its address (2026-11-17).
- */
-export function WebEmbed({ content, blockId = null, off = false, titleLabel = true }: { content: string; blockId?: string | null; off?: boolean; titleLabel?: boolean }) {
-  const url = soleWebLink(content)
-  const show = usePreviewsShow(url === null ? null : previewSiteOf(url))
-  if (url === null || !show || off) return null
-  return (
-    <div className="web-embed" contentEditable={false}>
-      <LinkCard
-        url={url}
-        blockId={blockId}
-        bare={titleLabel && !content.trim().startsWith('[[')}
-        onRemove={blockId === null ? undefined : () => void localDataService.setRowPreview(blockId, false)}
-      />
     </div>
   )
 }

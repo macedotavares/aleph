@@ -107,8 +107,8 @@ test('a web link is one piece, a press selects it and shows its toolbar, and Cmd
     await page.mouse.click(mid.x, mid.y)
     await expect(link).toHaveAttribute('data-selected', 'true')
     await expect(toolbar(page)).toBeVisible()
-    // A link in a sentence has no card, so no preview switch.
-    expect(await toolbar(page).locator('button').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label')))).toEqual(['Open link', 'Keep page', 'Edit link'])
+    // Its preview is shown from here, for a link amid text as for one alone on its row.
+    expect(await toolbar(page).locator('button').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label')))).toEqual(['Open link', 'Keep page', 'Show preview', 'Edit link'])
     const bar = (await toolbar(page).boundingBox())!
     const pill = (await link.boundingBox())!
     expect(bar.y + bar.height).toBeLessThanOrEqual(pill.y)

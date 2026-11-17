@@ -132,9 +132,3 @@ With its body, written by hand.
 :ID: 01a1822f-eb88-7a00-a000-000000000002
 :UPDATED: [2026-10-29 Thu 09:00]
 :END:
-* https://example.com/a-card-taken-off
-:PROPERTIES:
-:ID: fd000000-0000-4000-a000-000000000001
-:CREATED: [2026-11-17 Tue 13:00]
-:LINK_PREVIEW: off
-:END:

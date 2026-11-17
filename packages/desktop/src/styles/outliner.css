@@ -2433,6 +2433,7 @@ span.file-chip-thumb {
      does. */
   --note-inset: var(--text-inset, 24px);
   flex: 0 0 calc(100% - var(--note-inset));
+  min-width: 0;
   margin-left: var(--note-inset);
   display: flex;
   flex-direction: column;
@@ -2441,11 +2442,15 @@ span.file-chip-thumb {
 
 .attachment-previews-body {
   padding: var(--space-2) 0;
+  /* No wider than the list: a card is 480 px, and a field's value in the
+     properties table has a narrower column (keep-page.spec.ts). */
+  max-width: 100%;
+  min-width: 0;
 }
 
 /* A web link's card among a row's figures (docs/plans/web-link-pill.md):
    the list holds its inset and its room. */
-.attachment-previews .web-embed--amid {
+.attachment-previews .web-embed {
   margin-left: 0;
   padding: 0;
   max-width: 100%;

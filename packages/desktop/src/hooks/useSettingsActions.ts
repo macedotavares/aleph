@@ -1,7 +1,7 @@
 import { RECENT_COUNTS } from '@aleph/shared'
 import { useProvideActions } from '../lib/action-registry.js'
 import type { PaletteAction } from '../lib/actions.js'
-import { answerPreviewSite, showPreviews, usePreviews } from '../lib/preview-sites.js'
+import { addPreviewsAutomatically, answerPreviewSite, usePreviews } from '../lib/preview-sites.js'
 import { setRecordActivity, useRecordActivity } from '../lib/record-activity.js'
 import {
   SETTINGS,
@@ -49,8 +49,8 @@ export function useSettingsActions(openAt: (section: SettingsSectionId, row: str
     valueAction(SETTINGS.accentVividness, openAt),
     ...switchActions(SETTINGS.continuous, continuous, setContinuous),
     valueAction(SETTINGS.clippingsTag, openAt),
-    ...switchActions(SETTINGS.previews, previews.on, (on) => void showPreviews(on)),
-    // Each site's switch, while previews show (your answer, 2026-11-17).
+    ...switchActions(SETTINGS.previews, previews.on, (on) => void addPreviewsAutomatically(on)),
+    // Each site's switch, while previews are added automatically (your answer, 2026-11-17).
     ...(previews.on ? Object.keys(previews.sites).sort() : []).flatMap((site) =>
       switchActions(previewSiteSetting(site), previews.sites[site] === true, (show) => void answerPreviewSite(site, show))),
     ...(RECENT_COUNTS.length > 0 ? [valueAction(SETTINGS.recentCount, openAt)] : []),

@@ -77,7 +77,7 @@ export const SETTINGS = {
   accentVividness: value('accent-vividness', 'appearance', 'Accent vividness'),
   continuous: { id: 'continuous', section: 'calendar', label: 'Continuous scrolling', on: 'Turn continuous scrolling on', off: 'Turn continuous scrolling off' } satisfies SwitchSetting,
   clippingsTag: value('clippings-tag', 'pdfs', 'Default tag', 'Default tag for clippings'),
-  previews: { id: 'previews', section: 'previews', label: 'Show previews', on: 'Show link previews', off: 'Hide link previews' } satisfies SwitchSetting,
+  previews: { id: 'previews', section: 'previews', label: 'Add previews automatically', on: 'Add link previews automatically', off: 'Stop adding link previews automatically' } satisfies SwitchSetting,
   recentCount: value('recent-count', 'sidebar', 'Nodes', 'Nodes in Recent'),
   recordActivity: { id: 'record-activity', section: 'storage', label: 'Record activity', on: 'Record activity', off: 'Stop recording activity' } satisfies SwitchSetting,
   workspaceName: value('workspace-name', 'workspace', 'Name', 'Workspace name and emoji'),
@@ -88,8 +88,8 @@ export const previewSiteSetting = (site: string): SwitchSetting => ({
   id: `preview-site:${site}`,
   section: 'previews',
   label: site,
-  on: `Show previews from ${site}`,
-  off: `Hide previews from ${site}`,
+  on: `Add previews from ${site} automatically`,
+  off: `Stop adding previews from ${site} automatically`,
 })
 
 /** A sidebar list's switch, Settings › Sidebar. */

@@ -196,3 +196,45 @@ off."
   switch; cards amid text in the row's order; a pasted link),
   `keep-page.spec.ts`, `settings-across-windows.spec.ts`.
 
+## The switch adds previews, and every card is kept per view (2026-11-17, later)
+
+Your Inbox the same evening: "the settings' "Show previews" is meant to
+toggle *automatically adding* previews, not to toggle the ones already
+created." The section above built the switch as an on and off for every
+preview; this replaces what it says of the switch and of a one-link row.
+
+- **The switch, Add previews automatically**, off until turned on, and each
+  site's switch under it while it is on, decide one thing: whether a link
+  gets its preview by itself as it lands (`previewsAuto`). A pasted link's
+  card opens at once, a typed one's once its row is left
+  (`addPreviewsOnLeave`), never while it is typed. It adds to nothing that
+  is already there and hides nothing.
+- **By hand, always**: Show preview in a link's toolbar or the row's menu
+  opens its card, the page read afresh; Remove preview or the card's ×
+  closes it. Nothing is read from a site before a preview of it is shown.
+- **Every card per view** (your answer: per view, like images): a row that
+  is one link no longer has a card of its own and a line in its drawer. A
+  link's card, alone on its row or amid text, is one of the row's figures,
+  open or closed by its row and address in the collapse store
+  (`linkcard:<row>:<address>`), so it stays as text is typed around the
+  link. Not shared between devices, and closing one is no undo step, as a
+  row's collapse is neither.
+- **`:LINK_PREVIEW: off` is gone** from the files and the code: the parser
+  and the writer (`@aleph/org`), the index's column (migration v36), the
+  load (`LOAD_VERSION` 20), the devices' document, the row's facts,
+  `setRowPreview` with its undo step, and the heading a field's value took
+  to hold it (FD5). Your workspace's twelve lines were cleared through the
+  services before the build that no longer reads them.
+- **A site's icon** shows for a site a preview has shown from and not
+  switched off, whatever the main switch says, and, while previews are
+  added automatically, for any site not switched off (`siteIconShows`).
+- Taken as: settings from before read the switch on where a site was said
+  yes to. Your cards of before start closed, once: nothing recorded that
+  they were there.
+- Tests: `link-preview.test.ts` (the two rules), `site-icons.test.ts`,
+  `load-version.test.ts`, the writer's and the document's suites unchanged
+  and passing; e2e `web-embeds.spec.ts` rewritten (nothing read before a
+  preview is shown; the switch adds none to links already there and hides
+  none; a typed link, a pasted one, a site switched off; a card kept
+  through a reload and as text is typed around its link).
+

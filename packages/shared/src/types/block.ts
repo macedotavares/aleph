@@ -130,10 +130,6 @@ export interface Block {
   // Absent while it's open. Carried with `task`; a field set by Task done
   // shows it (docs/plans/system-variables.md).
   closedAt?: number
-  // Its link's card taken off (`:LINK_PREVIEW: off`, 2026-11-17). Carried by
-  // `getBlock`, which a row with no list reads (a field's value); a listed
-  // row has it in its facts.
-  previewOff?: true
   // A code block's header (C3): what follows `#+begin_src` in the file, the
   // language first, then any switches and header arguments Emacs added, as
   // written. Absent when the block names no language, which the app then
@@ -311,8 +307,6 @@ export interface RowFacts {
    * tooltip names it, with the places above it. Present only then.
    */
   madeAt?: string
-  /** Its link shows no card: taken off its row, `:LINK_PREVIEW: off` (2026-11-17). Present only then. */
-  previewOff?: true
 }
 
 /**

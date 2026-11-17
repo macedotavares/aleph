@@ -1,14 +1,14 @@
-// Web embeds (MD3, docs/plans/media-figures.md): a link's preview, shown
-// only while Settings › Previews is on and its site isn't switched off
-// (`previewsShow`; your answer of 2026-11-17, docs/plans/web-link-pill.md:
-// no question under a link). A video site is its player, which the renderer
-// frames; any other page is read for its title, description and image, the
-// image fetched here too and handed over as a data URL, so the renderer
-// reaches no site itself. Kept for the session. The settings are the open
-// workspace's, as the main process keeps them (`workspace-settings.ts`).
+// Web embeds (MD3, docs/plans/media-figures.md): a link's preview, read
+// when a window asks for it: for a card you showed from the link's toolbar,
+// or one added as the link landed while Settings › Previews adds them
+// (docs/plans/web-link-pill.md, your words of 2026-11-17). A video site is
+// its player, which the renderer frames; any other page is read for its
+// title, description and image, the image fetched here too and handed over
+// as a data URL, so the renderer reaches no site itself. Kept for the
+// session.
 
 import { net } from 'electron'
-import { playerUrlOf, previewSiteOf, previewsShow, type LinkPreview, type PreviewSettings } from '@aleph/shared'
+import { playerUrlOf, previewSiteOf, type LinkPreview } from '@aleph/shared'
 
 const PAGE_LIMIT = 1_000_000
 const IMAGE_LIMIT = 2_000_000
@@ -131,9 +131,8 @@ export function forgetLinkPreview(url: string): void {
   cache.delete(url)
 }
 
-/** The preview of `url`, or null: none while previews are off, or for a site switched off. */
-export function linkPreview(previews: PreviewSettings | null, url: string): Promise<LinkPreview | null> {
+/** The preview of `url`, or null for an address that is no web page's or a page with nothing to show. */
+export function linkPreview(url: string): Promise<LinkPreview | null> {
   const site = previewSiteOf(url)
-  if (site === null || !previewsShow(previews, site)) return Promise.resolve(null)
-  return cachedRead(url, site)
+  return site === null ? Promise.resolve(null) : cachedRead(url, site)
 }

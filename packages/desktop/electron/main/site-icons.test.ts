@@ -1,6 +1,7 @@
 // A site's icon (docs/plans/web-link-pill.md, `site-icons.ts`): the icon
 // links a site's front page names, the one nearest 64 px first, and none
-// read while previews are off or for a site switched off.
+// read for a site no preview has shown from while previews aren't added
+// automatically, or for a site switched off.
 
 import { describe, expect, it, vi } from 'vitest'
 
@@ -28,9 +29,9 @@ describe("a site's icon", () => {
     ])
   })
 
-  it('reads nothing while previews are off, or for a site switched off', async () => {
+  it('reads nothing for a site switched off, or one no preview has shown from while none is added automatically', async () => {
     expect(await siteIcon('/nowhere', { on: true, sites: { 'example.com': false } }, 'example.com')).toBeNull()
-    expect(await siteIcon('/nowhere', { on: false, sites: { 'example.com': true } }, 'example.com')).toBeNull()
+    expect(await siteIcon('/nowhere', { on: false, sites: {} }, 'example.com')).toBeNull()
     expect(await siteIcon('/nowhere', null, 'example.com')).toBeNull()
     expect(net.fetch).not.toHaveBeenCalled()
   })

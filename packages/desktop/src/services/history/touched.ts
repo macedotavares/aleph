@@ -66,9 +66,6 @@ export function touchedBy(commands: readonly Command[]): Touched {
       case 'setOwnTagRole':
         for (const id of [c.before, c.after]) if (id !== null) blocks.add(id)
         break
-      case 'setRowPreview':
-        blocks.add(c.blockId)
-        break
       case 'clearTemplateMarks':
         for (const m of c.marks) blocks.add(m.blockId)
         break

@@ -169,7 +169,6 @@ export const CHANNELS: Record<string, ChannelUse> = {
   get_clippings_tag: READ,
   set_clippings_tag: on('tagId'),
   set_own_tag_role: on('tagId', x => ({ role: x['role'] })),
-  set_row_preview: on('blockId', x => ({ shown: x['shown'] })),
   get_tag_child_tag: READ,
   child_tags_under: READ,
   child_places: READ,

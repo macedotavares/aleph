@@ -448,11 +448,11 @@ export function registerIpc(deps: IpcDeps): void {
     const ctx = deps.getCtx()
     return ctx === null ? [] : keptPagesOf(ctx, url)
   })
-  ipcMain.handle('aleph:keep_page', async (event, request: { rowId: string; url: string; title: string; parts: KeepParts }): Promise<KeptPage> => {
+  ipcMain.handle('aleph:keep_page', async (event, request: { url: string; title: string; parts: KeepParts }): Promise<KeptPage> => {
     const ctx = deps.getCtx()
     const dir = deps.getWorkspaceDir()
     if (ctx === null || dir === null) throw AppError.invalidInput('No workspace is open')
-    const { rowId, url, parts } = request
+    const { url, parts } = request
     const tell = (p: Omit<KeepProgress, 'url'>) => event.sender.send('aleph:keep-page-progress', { url, ...p })
     const failed: Array<keyof KeepParts> = []
     const fail = (part: keyof KeepParts, err: unknown) => {
@@ -522,7 +522,7 @@ export function registerIpc(deps: IpcDeps): void {
     }
     await Promise.all(jobs)
     if (blocks === null && copy === null && picture === null && archived.length === 0) return { pageId: null, title, failed }
-    const made = makeKeptPage(ctx, { rowId, url, title, blocks, copy, picture, archived })
+    const made = makeKeptPage(ctx, { url, title, blocks, copy, picture, archived })
     return { ...made, failed }
   })
   // Settings › Places (docs/plans/where-made.md): this Mac's, and the window's reading.
@@ -558,9 +558,9 @@ export function registerIpc(deps: IpcDeps): void {
   })
 
   // Web embeds (MD3, docs/plans/media-figures.md): each site's switch, and a
-  // link's preview, shown only while Settings › Previews is on and its site
-  // isn't switched off. They are the workspace's settings: a change made in
-  // one window, quick capture's included, shows in all (2026-10-11).
+  // link's preview, read for a card a window shows. They are the workspace's
+  // settings: a change made in one window, quick capture's included, shows
+  // in all (2026-10-11).
   ipcMain.handle('aleph:set_preview_site', (_e, site: string, answer: boolean | null) => {
     const dir = openDir()
     if (dir === null || typeof site !== 'string' || site === '') return null
@@ -573,11 +573,11 @@ export function registerIpc(deps: IpcDeps): void {
     tellWindows(next)
     return next
   })
-  ipcMain.handle('aleph:link_preview', (_e, url: string) => linkPreview(previews(), String(url)))
+  ipcMain.handle('aleph:link_preview', (_e, url: string) => linkPreview(String(url)))
   ipcMain.handle('aleph:forget_link_preview', (_e, url: string) => forgetLinkPreview(String(url)))
-  // A site's icon, before each of its links' pills, while previews show from it (docs/plans/web-link-pill.md).
+  // A site's icon, before each of its links' pills, where it shows (`siteIconShows`, docs/plans/web-link-pill.md).
   ipcMain.handle('aleph:site_icon', (_e, site: string) => siteIcon(deps.appDataDir, previews(), String(site)))
-  // Settings › Previews' switch (docs/plans/web-link-pill.md): previews from every site not switched off.
+  // Settings › Previews' switch (docs/plans/web-link-pill.md): a link gets its preview automatically, from every site not switched off.
   ipcMain.handle('aleph:set_previews_on', (_e, on: boolean) => {
     const dir = openDir()
     if (dir === null) return null

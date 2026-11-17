@@ -38,7 +38,9 @@ import { listOrgFiles, readOrgTexts } from '../workspace-folder.js'
 // Version 18 reads a row's `:LINK_PREVIEW: off`, its link's card taken off.
 // Version 19 reads a field with no `:TYPE:` as Free, the type Text was
 // renamed to (2026-11-17); the corpus's fields write `:TYPE: free`.
-const RECORDED = { version: 19, digest: '281b29dd0f17dd7f' }
+// Version 20 no longer reads `:LINK_PREVIEW: off`: a link's card is kept per
+// view (docs/plans/web-link-pill.md), and the corpus's row with it is gone.
+const RECORDED = { version: 20, digest: '3955bc7828954429' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 

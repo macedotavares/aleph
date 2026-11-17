@@ -8,7 +8,7 @@ import { RANK } from '../lib/visible-rows.js'
 import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, MouseEvent as ReactMouseEvent, ReactNode } from 'react'
 import type { BlockKind, Placement , BoundFieldRow } from '@aleph/shared'
-import { previewSiteOf, previewsShow, hasFigure, isImageFileName, isRestingView, LIST_FIRST_WINDOW, isSchemaContainerKind, ANCHOR_BLOCK_IDS, LIBRARY_BLOCK_ID, FAVORITES_BLOCK_ID, DAYS_BLOCK_ID, ROOT_BLOCK_ID, TAGS_BLOCK_ID, PROPERTIES_BLOCK_ID, CODE_KIND, QUOTE_KIND, FIELDS_KIND, TEMPLATE_KIND, generateKeyBetween, newBlockId, canonicalTagName, displayTagName, noterPage, indentEdit, outdentEdit, splitEdit, childEdit, swapEdit, removeEdit, linesEdit, tickEdit, mergeEdit, listKey, type KeyEdit, type NoterPlace, type TaskState } from '@aleph/shared'
+import { previewSiteOf, previewsAuto, hasFigure, isImageFileName, isRestingView, LIST_FIRST_WINDOW, isSchemaContainerKind, ANCHOR_BLOCK_IDS, LIBRARY_BLOCK_ID, FAVORITES_BLOCK_ID, DAYS_BLOCK_ID, ROOT_BLOCK_ID, TAGS_BLOCK_ID, PROPERTIES_BLOCK_ID, CODE_KIND, QUOTE_KIND, FIELDS_KIND, TEMPLATE_KIND, generateKeyBetween, newBlockId, canonicalTagName, displayTagName, noterPage, indentEdit, outdentEdit, splitEdit, childEdit, swapEdit, removeEdit, linesEdit, tickEdit, mergeEdit, listKey, type KeyEdit, type NoterPlace, type TaskState } from '@aleph/shared'
 import { QuoteBlockTools } from './QuoteBlockTools.js'
 import { useRowsClipboard } from '../hooks/useRowsClipboard.js'
 import { CLONE_WARNING_HOLD_MS } from '../lib/motion.js'
@@ -115,9 +115,9 @@ import { moveIntoSortedList } from '../lib/sort-off.js'
 import { entryRowKeys, viewEntries } from '../lib/view-rows.js'
 import { GroupHead } from './GroupHead.js'
 import { ViewChip } from './ViewChip.js'
-import { KeepPage, WebEmbed, soleWebLink } from './WebEmbed.js'
+import { KeepPage, soleWebLink } from './WebEmbed.js'
 import { LinkToolbar } from './LinkToolbar.js'
-import { usePreviews } from '../lib/preview-sites.js'
+import { previewsNow } from '../lib/preview-sites.js'
 import { LinkLabelEditor } from './LinkLabelEditor.js'
 import { useEditLinkLabel } from '../hooks/useEditLinkLabel.js'
 import { forgetLinkPreview, keptPagesOf, openUrl } from '../lib/ipc.js'
@@ -667,7 +667,7 @@ function OutlineItemRow({
     onPick: pickField,
     rowEl: () => divRef.current?.closest('.outline-item-row') ?? null,
   })
-  const { portalLinkIdFor, togglePortal, closePortal } = usePortalContext()
+  const { portalLinkIdFor, openPortal, togglePortal, closePortal } = usePortalContext()
   // Portal + references state are keyed by placement id and shared
   // across every rendering of that placement. When the same block
   // appears inside an expansion (portal contents, references panel
@@ -2533,18 +2533,18 @@ function OutlineItemRow({
   // A mention of a file node reads as its file, so its figure shows as
   // every other place of the file does (docs/plans/clones-pills-links.md).
   const attachmentsContent = withFileNodes(editorLiveContent ?? liveBlockContent)
-  // A web link amid the text has its card among the figures, closed until
-  // its toolbar opens it, kept per view as a figure's open is; a row whose
-  // whole text is one link has its card of its own (docs/plans/web-link-pill.md).
+  // A web link's card stands among the row's figures, the link alone on the
+  // row or amid its text: closed until its toolbar shows it, or opened as
+  // the link lands while Settings › Previews adds previews automatically;
+  // kept per view by its row and address, as a figure's open is, so it stays
+  // as text is typed around the link (docs/plans/web-link-pill.md, your
+  // answers of 2026-11-17).
   const linkCardKey = useCallback((href: string) => `linkcard:${rowKey}:${href}`, [rowKey])
-  const amidLinks = useMemo(
-    () => (soleWebLink(attachmentsContent) !== null ? [] : rowPreviewItems(attachmentsContent).flatMap((i) => (i.kind === 'link' ? [i.href] : []))),
-    [attachmentsContent],
-  )
+  const rowLinks = useMemo(() => rowPreviewItems(attachmentsContent).flatMap((i) => (i.kind === 'link' ? [i.href] : [])), [attachmentsContent])
   // Its figures' and cards' keys, read as it renders: one toggled renders this row (EA6).
   const figuresShown = useCollapsedKeys([
     ...fileLinksIn(attachmentsContent).filter(f => hasFigure(f.path)).map(f => figureKey(f.path)),
-    ...amidLinks.map(linkCardKey),
+    ...rowLinks.map(linkCardKey),
   ])
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const figureOpen = useCallback((path: string) => !isCollapsedKey(figureKey(path)), [isCollapsedKey, figureKey, figuresShown])
@@ -2554,18 +2554,34 @@ function OutlineItemRow({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const linkCardOpen = useCallback((href: string) => !isCollapsedKey(linkCardKey(href)), [isCollapsedKey, linkCardKey, figuresShown])
   const toggleLinkCard = useCallback((href: string) => toggleCollapsedKey(linkCardKey(href)), [toggleCollapsedKey, linkCardKey])
-  // A link pasted amid the text opens its card, as a pasted file opens its
-  // figure: the addresses the row holds against the ones it held, within a
-  // moment of a paste into it.
+  // Previews added automatically (Settings › Previews, off until turned on,
+  // and each site's switch): a link that lands in the row opens its card.
+  // A pasted one at once, as a pasted file opens its figure: the addresses
+  // the row holds against the ones it held, within a moment of a paste into
+  // it. A typed one once the row is left (`addPreviewsOnLeave`), never while
+  // it is typed. A card that is open stays whatever the setting says.
+  const openAutomatically = useCallback(
+    (href: string) => {
+      if (previewsAuto(previewsNow(), previewSiteOf(href))) ensureExpanded(linkCardKey(href))
+    },
+    [ensureExpanded, linkCardKey],
+  )
   const pastedAt = useRef(0)
   const heldLinksRef = useRef<Set<string> | null>(null)
   useEffect(() => {
-    const now = new Set(amidLinks)
+    const now = new Set(rowLinks)
     const before = heldLinksRef.current
     heldLinksRef.current = now
     if (before === null || Date.now() - pastedAt.current > 2000) return
-    for (const href of now) if (!before.has(href)) ensureExpanded(linkCardKey(href))
-  }, [amidLinks, ensureExpanded, linkCardKey])
+    for (const href of now) if (!before.has(href)) openAutomatically(href)
+  }, [rowLinks, openAutomatically])
+  /** The addresses the row gained since it took the focus, as it is left. */
+  const addPreviewsOnLeave = (from: string | null) => {
+    const el = divRef.current
+    if (from === null || el === null) return
+    const before = new Set(rowPreviewItems(from).flatMap((i) => (i.kind === 'link' ? [i.href] : [])))
+    for (const item of rowPreviewItems(serializeEditorDOM(el))) if (item.kind === 'link' && !before.has(item.href)) openAutomatically(item.href)
+  }
   // A figure opens as its file lands here while the row is mounted (a
   // paste, a drop, Attach, an image or a PDF alike): the figure paths the
   // row holds against the ones it held. A rename keeps the count, so it
@@ -2733,14 +2749,17 @@ function OutlineItemRow({
 
   // The figures draw under the text, above the note, live off the editor
   // so a pasted image shows on the same tick its chip lands.
-  const attachmentSlot = decoration.contentCell === null && (hasLinks(attachmentsContent) || amidLinks.length > 0) ? (
+  // A row of the outline whose whole text is a bare address takes its page's
+  // title as its label once its card has it; a field's value keeps its address.
+  const bareSole = decoration.structural && !attachmentsContent.trim().startsWith('[[') ? soleWebLink(attachmentsContent) : null
+  const attachmentSlot = decoration.contentCell === null && (hasLinks(attachmentsContent) || rowLinks.length > 0) ? (
     <AttachmentPreviews
       blockId={item.block.id}
       content={attachmentsContent}
       isOpen={figureOpen}
       onOpenFullScreen={(path, label) => setLightbox({ path, label, hostId: item.block.id })}
       onRemoveLink={removeLink}
-      links={amidLinks.length > 0 ? { isOpen: linkCardOpen, onClose: toggleLinkCard } : undefined}
+      links={rowLinks.length > 0 ? { isOpen: linkCardOpen, onClose: toggleLinkCard, bare: bareSole } : undefined}
     />
   ) : undefined
   // The address whose Keep page panel shows under the row, asked by a link's
@@ -2749,18 +2768,16 @@ function OutlineItemRow({
   // Each ask opens the panel afresh, a second keep of the same address too.
   const [keeping, setKeeping] = useState<{ url: string; title: string; ask: number } | null>(null)
   const [webLabelAnchor, setWebLabelAnchor] = useState<HTMLElement | null>(null)
-  // A row whose whole text is one web link: its player or card (MD3), as of
-  // when the row was last left.
+  // The row's text as of when it was last left: its one link, for the menu.
   const committedContent = editingFrom ?? liveBlockContent
-  const webCard =
-    decoration.contentCell === null && soleWebLink(committedContent) !== null ? <WebEmbed content={committedContent} blockId={item.block.id} off={item.facts !== undefined ? item.facts.previewOff === true : liveBlock?.previewOff === true} titleLabel={decoration.structural} /> : null
-  const keepPanel =
-    keeping === null ? null : (
+  // Keep page's panel, under the row; the page it makes shows through its
+  // link, in a portal under the row (docs/plans/keep-page.md).
+  const webEmbedSlot =
+    keeping === null ? undefined : (
       <div className="web-embed" contentEditable={false}>
-        <KeepPage key={keeping.ask} url={keeping.url} blockId={item.block.id} title={keeping.title} onCancel={() => setKeeping(null)} />
+        <KeepPage key={keeping.ask} url={keeping.url} title={keeping.title} onCancel={() => setKeeping(null)} onKept={(pageId) => openPortal(rowKey, pageId)} />
       </div>
     )
-  const webEmbedSlot = webCard === null && keepPanel === null ? undefined : <>{webCard}{keepPanel}</>
   // How its list shows (V1), on a line of its own right above the list, under
   // the row's Properties, while the list is open: on the row's line, at the
   // right, it read as the page's and pushed the row's tags down; above the
@@ -3314,6 +3331,17 @@ function OutlineItemRow({
       const webPill = e.target instanceof Element ? e.target.closest<HTMLElement>('.web-link[data-href], .auto-link[data-href]') : null
       if (webPill !== null && e.button === 0 && !readOnly && e.currentTarget.contains(webPill)) {
         e.preventDefault()
+        // Alt: its kept page in place under the row, as a link to a node's
+        // Alt+click shows its node; the bell where its address has none
+        // (docs/plans/keep-page.md, The kept page is its link's).
+        if (e.altKey) {
+          const editor = e.currentTarget as HTMLElement
+          void keptPagesOf(webPill.dataset['href'] ?? '').then(
+            (pages) => (pages[0] !== undefined ? togglePortal(rowKey, pages[0].id) : ringRowBell(editor)),
+            () => undefined,
+          )
+          return
+        }
         ;(e.currentTarget as HTMLElement).focus()
         setCursorBesideChip(webPill, 'right')
         if (e.detail > 1) {
@@ -3349,7 +3377,7 @@ function OutlineItemRow({
       }
       void handleLinkHoist(e)
     },
-    [handleAutoLinkClick, handleLinkHoist, isVirtualPill, soleLinkTarget, openElsewhere, toggleChip, selectChip, clearChipSelection, figureOpen, settleChipClick, readOnly],
+    [handleAutoLinkClick, handleLinkHoist, isVirtualPill, soleLinkTarget, openElsewhere, toggleChip, selectChip, clearChipSelection, figureOpen, settleChipClick, readOnly, togglePortal, rowKey],
   )
 
   // If this row unmounts while a portal is open under it (host scrolled
@@ -3452,24 +3480,17 @@ function OutlineItemRow({
   // (docs/plans/web-link-pill.md): Open link, in the browser; Keep page…,
   // or once the address has a kept page, Open page and Keep today's
   // version…, which adds a dated one beside it (your answer, 2026-11-17);
-  // Remove preview, which takes its card away, or Show preview, which shows
-  // it, while previews show from its site: on the row's own link, written in
-  // the file; amid the text, kept per view as a figure's open is; Edit link…,
-  // its label and address in one panel, an empty label going back to the
-  // address. Its toolbar holds the same.
-  const previews = usePreviews()
+  // Show preview, which opens its card, the page read afresh, or Remove
+  // preview, which closes it, whatever Settings › Previews says; Show page,
+  // once kept, which opens the kept page in place; Edit link…, its label and
+  // address in one panel, an empty label going back to the address. Its
+  // toolbar holds the same.
   const rowLink = decoration.contentCell === null ? soleWebLink(committedContent) : null
-  const previewOff = item.facts !== undefined ? item.facts.previewOff === true : liveBlock?.previewOff === true
-  // A link's card switch: the row's own link's, or one amid the text.
-  const previewSwitchOf = (href: string): 'show' | 'remove' | null => {
-    if (!previewsShow(previews, previewSiteOf(href))) return null
-    if (href === rowLink) return previewOff ? 'show' : 'remove'
-    return amidLinks.includes(href) ? (linkCardOpen(href) ? 'remove' : 'show') : null
-  }
+  // A link's card switch, for any web link the row holds.
+  const previewSwitchOf = (href: string): 'show' | 'remove' | null => (rowLinks.includes(href) ? (linkCardOpen(href) ? 'remove' : 'show') : null)
   const switchPreviewOf = (href: string) => {
-    if (href !== rowLink) return toggleLinkCard(href)
-    if (previewOff) void forgetLinkPreview(href).then(() => localDataService.setRowPreview(item.block.id, true))
-    else void localDataService.setRowPreview(item.block.id, false)
+    if (linkCardOpen(href)) toggleLinkCard(href)
+    else void forgetLinkPreview(href).then(() => ensureExpanded(linkCardKey(href)))
   }
   const keepLink = (url: string, pill: HTMLElement | null) => setKeeping((was) => ({ url, title: (pill?.textContent ?? '').trim() || url, ask: (was?.ask ?? 0) + 1 }))
   const rowPill = () => divRef.current?.querySelector<HTMLElement>('.web-link[data-href], .auto-link[data-href]') ?? null
@@ -3483,6 +3504,8 @@ function OutlineItemRow({
           ...(menuLink.kept[0] === undefined
             ? [{ label: 'Keep page…', onSelect: () => keepLink(menuLink.url, menuLink.pill ?? rowPill()) }]
             : [
+                // The kept page, in place under the row, as a link to a node's Alt+click shows it.
+                { label: portalLinkId === menuLink.kept[0]!.id ? 'Hide page' : 'Show page', onSelect: () => togglePortal(rowKey, menuLink.kept[0]!.id) },
                 { label: 'Open page', onSelect: () => void jumpToBlock(menuLink.kept[0]!.id, 'link') },
                 { label: 'Keep today’s version…', onSelect: () => keepLink(menuLink.url, menuLink.pill ?? rowPill()) },
               ]),
@@ -3881,7 +3904,7 @@ function OutlineItemRow({
               onBeforeInput={handleBeforeInput}
               onInput={handleInputWithCloneWarning}
               onFocus={() => { setEditingFrom(liveBlockContent); handleFocusWithCloneWarning() }}
-              onBlur={() => { setEditingFrom(null); clearChipSelection(); void handleBlur() }}
+              onBlur={() => { addPreviewsOnLeave(editingFrom); setEditingFrom(null); clearChipSelection(); void handleBlur() }}
               onMouseDown={handleDivMouseDown}
               onDoubleClick={e => {
                 const chip = e.target instanceof Element ? e.target.closest<HTMLElement>('.file-chip[data-file-path]') : null
@@ -4206,6 +4229,8 @@ function OutlineItemRow({
       <LinkToolbar
         pill={linkPill}
         preview={previewSwitchOf(linkPill.dataset['href'] ?? '')}
+        shownPage={portalLinkId}
+        onTogglePage={(pageId) => togglePortal(rowKey, pageId)}
         onKeep={(url) => keepLink(url, linkPill)}
         onPreview={() => switchPreviewOf(linkPill.dataset['href'] ?? '')}
         onEdit={() => setWebLabelAnchor(linkPill)}

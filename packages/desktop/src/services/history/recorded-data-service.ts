@@ -551,10 +551,6 @@ export class RecordedLocalDataService implements LocalDataService {
     if (before !== tagId) historyStore.run({ kind: 'setClippingsTag', before, after: tagId })
   }
   setOwnTagRole(role: OwnTagRole, tagId: string | null) { return this.raw.setOwnTagRole(role, tagId) }
-  async setRowPreview(blockId: string, shown: boolean) {
-    await this.raw.setRowPreview(blockId, shown)
-    historyStore.run({ kind: 'setRowPreview', blockId, shown })
-  }
   getTagExtends(tagId: string) { return this.raw.getTagExtends(tagId) }
   // Recorded by `recordSetTagExtends`, which has the receipt.
   setTagExtends(tagId: string, parents: string[]) { return this.raw.setTagExtends(tagId, parents) }

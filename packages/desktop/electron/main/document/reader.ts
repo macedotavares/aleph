@@ -133,7 +133,6 @@ export const OWN: readonly [column: string, key: string][] = [
   ['radius', 'radius'],
   ['place_quiet', 'quiet'],
   ['role', 'role'],
-  ['preview_off', 'previewOff'],
 ]
 
 interface BlockRow {
@@ -178,7 +177,7 @@ export class DocumentReader {
     const row = statement(
       db,
       'SELECT content, kind, note, task_state, closed_at, planning, code_header, aliases, template_tag, template_source_id, ' +
-        'last_repeat, clip_place, clip_document, origin, changed_by, made_at, geo, radius, place_quiet, role, preview_off, created_at, updated_at FROM blocks WHERE id = ?',
+        'last_repeat, clip_place, clip_document, origin, changed_by, made_at, geo, radius, place_quiet, role, created_at, updated_at FROM blocks WHERE id = ?',
     ).get(id) as BlockRow | undefined
     if (row === undefined) return null
     const own: Record<string, OwnValue> = {}
@@ -309,11 +308,11 @@ export class DocumentReader {
     const db = this.db
     const row = statement(
       db,
-      'SELECT content, kind, note, template_tag, template_source_id, preview_off FROM blocks WHERE id = ? AND id NOT IN (SELECT block_id FROM trash)',
-    ).get(id) as { content: string; kind: string | null; note: string; template_tag: string | null; template_source_id: string | null; preview_off: number | null } | undefined
+      'SELECT content, kind, note, template_tag, template_source_id FROM blocks WHERE id = ? AND id NOT IN (SELECT block_id FROM trash)',
+    ).get(id) as { content: string; kind: string | null; note: string; template_tag: string | null; template_source_id: string | null } | undefined
     if (row === undefined) return null
     const content = row.content
-    if (content.includes('\n') || row.preview_off === 1) return null
+    if (content.includes('\n')) return null
     // As the render's `ownLine`: a web link with its label is a line of its own (2026-11-17).
     if (!content.includes('[[id:') && !content.includes('[[file:') && !/\[\[https?:\/\//.test(content) && parseOrgDate(content) === null) return null
     const own = (v: string | null) => v !== null && v !== ''

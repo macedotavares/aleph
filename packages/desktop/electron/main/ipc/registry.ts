@@ -43,7 +43,6 @@ import * as tagFieldSettings from '../services/tag-field-settings.js'
 import * as rowFacts from '../services/row-facts.js'
 import * as tagClippings from '../services/tag-clippings.js'
 import * as ownRoles from '../services/own-roles.js'
-import * as rowPreview from '../services/row-preview.js'
 import * as tagChildren from '../services/tag-children.js'
 import * as assetLinks from '../services/asset-links.js'
 import * as tagExtends from '../services/tag-extends.js'
@@ -133,7 +132,6 @@ export const HANDLERS: Record<string, Handler> = {
   get_clippings_tag: c => tagClippings.getClippingsTag(c),
   set_clippings_tag: (c, x) => tagClippings.setClippingsTag(c, a<string | null>(x, 'tagId')),
   set_own_tag_role: (c, x) => ownRoles.setOwnTagRole(c, a<OwnTagRole>(x, 'role'), a<string | null>(x, 'tagId')),
-  set_row_preview: (c, x) => rowPreview.setRowPreview(c, a(x, 'blockId'), a<boolean>(x, 'shown')),
   get_tag_child_tag: (c, x) => tagChildren.getTagChildTag(c, a(x, 'tagId')),
   set_tag_child_tag: (c, x) => tagChildren.setTagChildTag(c, a(x, 'tagId'), a<string | null>(x, 'childId')),
   // What a row made under each block takes, read ahead for Enter at the key (P4).

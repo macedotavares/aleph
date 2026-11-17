@@ -20,7 +20,6 @@ import { createBlock, getBlock, getBlockProperties, getPlaceCount, getReferenceC
 import type { Ctx } from './context.js'
 import { getBlockReferences, getChildren, getChildrenOf, getInverseRelations, getPinnedBlocks, getUnlinkedMentions, isClonePlacement } from './placements.js'
 import { stampMadeAt } from './places.js'
-import { setRowPreview } from './row-preview.js'
 import { ROW_FACTS_CAP } from './row-facts.js'
 import { repeatTask } from './task-repeat.js'
 import { setBlockView } from './views.js'
@@ -96,14 +95,13 @@ function factsRead(ctx: Ctx, id: string) {
   }
 }
 
-/** Where the block came from, who changed it (F6), the place it was made in, and its card taken off, by its own row. */
-function originRead(id: string): { origin?: string; changedBy?: string; madeAt?: string; previewOff?: true } {
-  const row = db.prepare('SELECT origin, changed_by, made_at, preview_off FROM blocks WHERE id = ?').get(id) as { origin: string | null; changed_by: string | null; made_at: string | null; preview_off: number | null }
+/** Where the block came from, who changed it (F6), and the place it was made in, by its own row. */
+function originRead(id: string): { origin?: string; changedBy?: string; madeAt?: string } {
+  const row = db.prepare('SELECT origin, changed_by, made_at FROM blocks WHERE id = ?').get(id) as { origin: string | null; changed_by: string | null; made_at: string | null }
   return {
     ...(row.origin ? { origin: row.origin } : {}),
     ...(row.changed_by ? { changedBy: row.changed_by } : {}),
     ...(row.made_at ? { madeAt: row.made_at } : {}),
-    ...(row.preview_off === 1 ? { previewOff: true as const } : {}),
   }
 }
 
@@ -144,8 +142,7 @@ function wrongEntries(ctx: Ctx): string[] {
   for (const [label, entries] of lists) {
     for (const e of entries) {
       const id = e.block.id
-      // A listed row carries its card's state in its facts; `getBlock` carries it for a row with no list.
-      const { view: _view, previewOff: _off, ...block } = getBlock(ctx, id)
+      const { view: _view, ...block } = getBlock(ctx, id)
       const { templateTag: _tag, view: _own, ...carried } = e.block
       const want = {
         block,
@@ -213,18 +210,6 @@ describe("a row's facts are the reads they replace", () => {
     stampMadeAt(ctx, [STEP], place)
     expect(getChildrenOf(ctx, [PROJECT])[0]!.find(r => r.block.id === STEP)?.facts?.madeAt).toBe(place)
     const wrong = [...wrongFacts(ctx), ...wrongEntries(ctx)]
-    if (wrong.length > 0) expect.fail(wrong.join('\n  '))
-  })
-
-  it("after a row's link card is taken off, and put back", () => {
-    const ctx = ctxOf()
-    setRowPreview(ctx, STEP, false)
-    expect(getChildrenOf(ctx, [PROJECT])[0]!.find(r => r.block.id === STEP)?.facts?.previewOff).toBe(true)
-    let wrong = [...wrongFacts(ctx), ...wrongEntries(ctx)]
-    if (wrong.length > 0) expect.fail(wrong.join('\n  '))
-    setRowPreview(ctx, STEP, true)
-    expect(getChildrenOf(ctx, [PROJECT])[0]!.find(r => r.block.id === STEP)?.facts?.previewOff).toBeUndefined()
-    wrong = [...wrongFacts(ctx), ...wrongEntries(ctx)]
     if (wrong.length > 0) expect.fail(wrong.join('\n  '))
   })
 })

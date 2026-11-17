@@ -163,7 +163,7 @@ declare global {
       namePlaceHere(name: string): Promise<string>
       openLocationSettings(): Promise<boolean>
       keepPageEstimate(url: string): Promise<KeepEstimate>
-      keepPage(request: { rowId: string; url: string; title: string; parts: KeepParts }): Promise<KeptPage>
+      keepPage(request: { url: string; title: string; parts: KeepParts }): Promise<KeptPage>
       keptPagesOf(url: string): Promise<KeptPageRef[]>
       siteIcon(site: string): Promise<string | null>
       onKeepPageProgress(callback: (progress: KeepProgress) => void): () => void
@@ -602,11 +602,6 @@ export async function forgetLinkPreview(url: string): Promise<void> {
   if (typeof window.aleph?.forgetLinkPreview === 'function') await window.aleph.forgetLinkPreview(url)
 }
 
-/** A row's link card taken off (`shown` false) or put back (your answer of 2026-11-17). */
-export async function setRowPreview(blockId: string, shown: boolean): Promise<void> {
-  return invoke<void>('set_row_preview', { blockId, shown })
-}
-
 /** The keys the person changed (K2); none under test, with no bridge. */
 /** The keys, after a change made in another window (K2). Returns the unsubscribe; a no-op with no bridge. */
 /** Settings › Places, this Mac's (docs/plans/where-made.md). */
@@ -662,7 +657,7 @@ export function keepPageEstimate(url: string): Promise<KeepEstimate> {
 }
 
 /** Keeps a page: each part read from the web, the kept page made, your row linked to it. */
-export function keepPage(request: { rowId: string; url: string; title: string; parts: KeepParts }): Promise<KeptPage> {
+export function keepPage(request: { url: string; title: string; parts: KeepParts }): Promise<KeptPage> {
   return window.aleph.keepPage(request)
 }
 

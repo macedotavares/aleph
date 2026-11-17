@@ -1,17 +1,18 @@
-// Web embeds (MD3, docs/plans/media-figures.md; docs/plans/web-link-pill.md):
-// nothing shows, and nothing is read from a site, until Settings › Previews
-// is turned on (your answer of 2026-11-17: no question under a link). Then a
-// row whose whole text is one web link shows its page's card once the row
-// is left, a site joins Settings › Previews with its first card, its switch
-// there hides its cards, and a link amid text has its card among the row's
-// figures, closed until its toolbar opens it. A local server stands in for
-// the web.
+// Web embeds (MD3, docs/plans/media-figures.md; docs/plans/web-link-pill.md,
+// your words of 2026-11-17): a web link's card stands among its row's
+// figures, the link alone on the row or amid its text, once you show it from
+// the link's toolbar or the row's menu; nothing is read from a site before.
+// Settings › Previews' switch, off as it starts, adds a link's preview
+// automatically as the link lands, and each site's switch under it says
+// which; it never hides a card that is there. Which cards are open is kept
+// per view, out of the file, as an image's figure is. A local server stands
+// in for the web.
 
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { join } from 'node:path'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { centreBelow, inkIn, textInk } from './ink.js'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
 
@@ -80,62 +81,84 @@ test.afterAll(() => {
   server.close()
 })
 
-/** Settings › Previews' switch, turned `on` or off from the Settings pane. */
-async function showPreviews(page: Page, on = true) {
+/** Settings › Previews' switch, Add previews automatically, turned `on` or off from the Settings pane. */
+async function addAutomatically(page: Page, on = true) {
   await page.keyboard.press('Meta+,')
   await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Previews' }).click()
-  const toggle = page.getByRole('switch', { name: 'Show link previews' })
+  const toggle = page.getByRole('switch', { name: 'Add link previews automatically' })
   if ((await toggle.getAttribute('aria-checked')) !== String(on)) await toggle.click()
   await expect(toggle).toHaveAttribute('aria-checked', String(on))
   await page.keyboard.press('Escape')
 }
 
-test('nothing shows or is read until previews are on; then a link alone on a row shows its card, and its site joins Settings › Previews', async () => {
+const bar = (page: Page) => page.locator('.floating-toolbar[aria-label="Link"]')
+const pills = (within: Page | Locator) => within.locator('.block-editor-input .web-link, .block-editor-input .auto-link')
+
+/** A link's preview shown, or removed, from its toolbar. */
+async function switchPreview(page: Page, pill: Locator, to: 'Show preview' | 'Remove preview') {
+  await pill.click()
+  const button = bar(page).locator('[data-action="link.preview"]')
+  await expect(button).toHaveAttribute('aria-label', to)
+  await button.click()
+}
+
+test('a preview shows once you ask for it, nothing read before; the switch adds none to links already there, and hides none', async () => {
   requests = []
   const source = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** ${origin}/moss
-${drawer('md300000-0000-4000-a000-000000000001')}*** Read ${origin}/moss later
-${drawer('md300000-0000-4000-a000-000000000002')}*** [[${origin}/moss][the moss guide]]
+${drawer('md300000-0000-4000-a000-000000000001')}*** [[${origin}/moss][the moss guide]]
 ${drawer('md300000-0000-4000-a000-000000000003')}*** ${origin}/empty
 ${drawer('md300000-0000-4000-a000-000000000004')}`
   const ws = await launchWith(source)
   try {
     const { page } = ws
     await gotoSection(page, 'Home')
-    // Off, as it starts: no card, no question, nothing read.
+    // As it starts: no card, no question, nothing read.
+    await expect(pills(page)).toHaveCount(3)
     await page.waitForTimeout(800)
     await expect(page.locator('.web-embed')).toHaveCount(0)
     expect(requests).toEqual([])
 
-    await showPreviews(page)
-    // The rows that are a link alone, an address or one in Org's form; the
-    // link amid text waits for its toolbar, and a page with nothing to show has none.
-    const card = page.locator('.web-embed-card').first()
-    await expect(page.locator('.web-embed-card')).toHaveCount(2)
+    // Shown by hand, from the link's toolbar: its page read then.
+    await switchPreview(page, pills(page).first(), 'Show preview')
+    const card = page.locator('.web-embed-card')
+    await expect(card).toHaveCount(1)
+    expect(requests).toContain('/moss')
     await expect(card.locator('.web-embed-card-title')).toHaveText('A Field Guide to Moss')
     await expect(card.locator('.web-embed-card-description')).toHaveText('Forty kinds, and where they grow.')
     await expect(card.locator('.web-embed-card-site')).toHaveText('Moss Society')
     await expect(card.locator('img.web-embed-card-image')).toHaveAttribute('src', /^data:image\/png;base64,/)
+    // A page with nothing to show has no card.
+    await switchPreview(page, pills(page).nth(2), 'Show preview')
+    await expect.poll(() => requests.includes('/empty')).toBe(true)
+    await page.waitForTimeout(300)
+    await expect(card).toHaveCount(1)
 
-    // Its site listed under the switch, its own switch hiding its cards.
+    // The switch: off, with no sites under it; on, the site the card came from, its own switch on.
     await page.keyboard.press('Meta+,')
     await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Previews' }).click()
-    await expect(page.locator('.settings-pane .settings-item-label')).toHaveText(['Show previews', '127.0.0.1'])
-    await page.getByRole('switch', { name: 'Show previews from 127.0.0.1' }).click()
-    // Off, the sites hide.
-    await page.getByRole('switch', { name: 'Show link previews' }).click()
-    await expect(page.locator('.settings-pane .settings-item-label')).toHaveText(['Show previews'])
-    await page.getByRole('switch', { name: 'Show link previews' }).click()
-    await expect(page.locator('.settings-pane .settings-item-label')).toHaveText(['Show previews', '127.0.0.1'])
+    const auto = page.getByRole('switch', { name: 'Add link previews automatically' })
+    await expect(auto).toHaveAttribute('aria-checked', 'false')
+    await expect(page.locator('.settings-pane .settings-item-label')).toHaveText(['Add previews automatically'])
+    await auto.click()
+    await expect(page.locator('.settings-pane .settings-item-label')).toHaveText(['Add previews automatically', '127.0.0.1'])
+    await expect(page.getByRole('switch', { name: 'Add previews from 127.0.0.1 automatically' })).toHaveAttribute('aria-checked', 'true')
     await page.keyboard.press('Escape')
-    await expect(page.locator('.web-embed')).toHaveCount(0)
+    // On adds none to the links already there…
+    await page.waitForTimeout(500)
+    await expect(card).toHaveCount(1)
+    // …and off hides none.
+    await addAutomatically(page, false)
+    await expect(card).toHaveCount(1)
+    // Nothing of a card in the file.
+    expect(workspaceText(ws.dir)).not.toContain('LINK_PREVIEW')
   } finally {
     await ws.close()
   }
 })
 
-test('a link being typed shows its card once its row is left, and nothing is read while it is typed', async () => {
+test('added automatically, a link typed gets its card once its row is left, never while it is typed; a site switched off gets none', async () => {
   requests = []
   const source = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
@@ -145,7 +168,7 @@ ${drawer('md300000-0000-4000-a000-000000000001')}`
   try {
     const { page } = ws
     await gotoSection(page, 'Home')
-    await showPreviews(page)
+    await addAutomatically(page)
     await page.locator('.outline-item-add-row').first().click()
     await page.keyboard.type(`${origin}/moss`)
     // Nothing shows, and nothing is read, while the row is edited.
@@ -155,36 +178,22 @@ ${drawer('md300000-0000-4000-a000-000000000001')}`
     await page.locator('.section-title').first().click()
     await expect(page.locator('.web-embed-card')).toHaveCount(1)
     expect(requests).toContain('/moss')
-  } finally {
-    await ws.close()
-  }
-})
 
-test('previews turned on in one window show in the other at once', async () => {
-  // Each window read the answers once, as it loaded: one given in quick
-  // capture was asked again in the outline (2026-10-11).
-  requests = []
-  const source = `* Root
-${drawer('00000000-0000-0000-0000-000000000001')}** Home
-${drawer('00000000-0000-0000-0000-000000000008')}*** ${origin}/moss
-${drawer('md300000-0000-4000-a000-000000000001')}`
-  const ws = await launchWith(source)
-  try {
-    const { page, app } = ws
-    await gotoSection(page, 'Home')
-    await expect(page.locator('.block-editor-input .auto-link')).toHaveCount(1)
-
-    const next = app.waitForEvent('window')
-    await app.evaluate(({ Menu }) => {
-      const file = Menu.getApplicationMenu()?.items.find((i) => i.label === 'File')
-      file?.submenu?.items.find((i) => i.label === 'New Window')?.click()
-    })
-    const second = await next
-    await second.waitForSelector('.sidebar-item-label', { timeout: 30_000 })
-    await gotoSection(second, 'Home')
-    await showPreviews(second)
-
-    await expect(page.locator('.web-embed-card .web-embed-card-title')).toHaveText('A Field Guide to Moss')
+    // Its site switched off: the card that is there stays, and its next link gets none by itself.
+    await page.keyboard.press('Meta+,')
+    await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Previews' }).click()
+    await page.getByRole('switch', { name: 'Add previews from 127.0.0.1 automatically' }).click()
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.web-embed-card')).toHaveCount(1)
+    await page.locator('.block-editor-input', { hasText: /^a row$/ }).click()
+    await page.keyboard.press('End')
+    await page.keyboard.type(` and ${origin}/fern too`)
+    await page.locator('.section-title').first().click()
+    await page.waitForTimeout(600)
+    await expect(page.locator('.web-embed-card')).toHaveCount(1)
+    // By hand it still shows.
+    await switchPreview(page, pills(page.locator('.outline-item-row', { has: page.locator('.block-editor-input', { hasText: /^a row/ }) })).first(), 'Show preview')
+    await expect(page.locator('.web-embed-card')).toHaveCount(2)
   } finally {
     await ws.close()
   }
@@ -210,8 +219,8 @@ ${drawer('md300000-0000-4000-a000-000000000013')}`
     const rowWith = (inner: string) => page.locator('.outline-item-row[data-row-key]', { has: page.locator(inner) }).first()
     const left = async (selector: string, row: ReturnType<typeof rowWith>) => (await row.locator(selector).first().boundingBox())!.x
 
-    await showPreviews(page)
-    await expect(page.locator('.web-embed')).toHaveCount(1)
+    await switchPreview(page, pills(page).first(), 'Show preview')
+    await expect(page.locator('.web-embed-card')).toHaveCount(1)
     const linkRow = rowWith('.web-embed')
     await expect(linkRow.locator('.task-checkbox')).toHaveCount(1)
     expect(Math.abs((await left('.web-embed', linkRow)) - (await left('.block-editor-input', linkRow)))).toBeLessThan(0.5)
@@ -227,10 +236,10 @@ ${drawer('md300000-0000-4000-a000-000000000013')}`
   }
 })
 
-// Your answer of 2026-11-17 (01a1e97a-4): a card comes off its row by its ×,
-// kept as the row's `:LINK_PREVIEW: off`; undo brings it back, and so does
-// the row's menu, which reads the page again.
-test('a card taken off its row stays off, and comes back by undo or by Show preview, read again', async () => {
+// Your answers of 2026-11-17: a card comes off by its × or Remove preview,
+// and Show preview brings it back, read again; which cards are open is kept
+// per view, through a reload, and stays as text is typed around the link.
+test('a card closes by its × and comes back by Show preview, read again; open, it is kept through a reload and as you type around its link', async () => {
   requests = []
   const ROW = 'md300000-0000-4000-a000-000000000011'
   const source = `* Root
@@ -241,37 +250,43 @@ ${drawer(ROW)}`
   try {
     const { page } = ws
     await gotoSection(page, 'Home')
-    await showPreviews(page)
+    await switchPreview(page, pills(page).first(), 'Show preview')
     const card = page.locator('.web-embed-card')
     await expect(card).toHaveCount(1)
+    await page.keyboard.press('Escape')
     // Its × waits for the pointer.
     const remove = page.locator('.web-embed-remove')
     await expect(remove).toHaveCSS('opacity', '0')
     await card.hover()
     await expect(remove).toHaveCSS('opacity', '1')
     await remove.click()
-    await expect(page.locator('.web-embed')).toHaveCount(0)
-    await expect.poll(() => workspaceText(ws.dir)).toMatch(new RegExp(`:ID: ${ROW}\\n(?:.*\\n)*?:LINK_PREVIEW: off\\n`))
+    await expect(page.locator('.web-embed-card')).toHaveCount(0)
 
-    // Undo puts it back.
-    await page.keyboard.press('Meta+z')
-    await expect(card).toHaveCount(1)
-    await expect.poll(() => workspaceText(ws.dir)).not.toContain(':LINK_PREVIEW: off')
-
-    // Off again, then back from the row's menu, the page read again.
-    await card.hover()
-    await remove.click()
-    await expect(page.locator('.web-embed')).toHaveCount(0)
+    // Back from the row's menu, the page read again.
     const reads = requests.filter((r) => r === '/moss').length
     await page.locator('.block-editor-input', { hasText: '/moss' }).click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'Show preview' }).click()
     await expect(card).toHaveCount(1)
     expect(requests.filter((r) => r === '/moss').length).toBeGreaterThan(reads)
-    await expect.poll(() => workspaceText(ws.dir)).not.toContain(':LINK_PREVIEW: off')
     // With the card showing, the menu offers to take it off.
     await page.locator('.block-editor-input', { hasText: '/moss' }).click({ button: 'right' })
     await expect(page.locator('.block-context-menu-item', { hasText: 'Remove preview' })).toBeVisible()
     await page.keyboard.press('Escape')
+
+    // Kept per view: open after a reload…
+    await page.reload()
+    await page.waitForSelector('.sidebar-item-label', { timeout: 30_000 })
+    await gotoSection(page, 'Home')
+    await expect(card).toHaveCount(1)
+    // …and as text is typed around the link, which is no longer the row's whole text.
+    await pills(page).first().click()
+    await page.keyboard.press('Escape')
+    await page.keyboard.type(' is the guide')
+    await page.locator('.section-title').first().click()
+    await expect.poll(() => workspaceText(ws.dir)).toContain(`*** ${origin}/moss is the guide\n`)
+    await expect(card).toHaveCount(1)
+    // Nothing of it in the file.
+    expect(workspaceText(ws.dir)).not.toContain('LINK_PREVIEW')
   } finally {
     await ws.close()
   }
@@ -293,7 +308,10 @@ ${drawer(OWN)}`
   try {
     const { page } = ws
     await gotoSection(page, 'Home')
-    await showPreviews(page)
+    await addAutomatically(page)
+    // The older two, shown by hand: their cards read the title, and their text stays.
+    await switchPreview(page, pills(page).nth(0), 'Show preview')
+    await switchPreview(page, pills(page).nth(1), 'Show preview')
     await expect(page.locator('.web-embed-card')).toHaveCount(2)
     // A new row, the address typed.
     await page.locator('.block-editor-input', { hasText: 'the moss guide' }).click()
@@ -318,9 +336,9 @@ ${drawer(OWN)}`
 })
 
 // Your Inbox of 2026-11-17: a link's row offers its own group in the menu,
-// Keep page…, the preview's switch and Edit link…, together; with no
-// card, Keep page… opens its panel alone, and Cancel closes it.
-test("a link's row groups Keep page, its preview and Edit link label in its menu; Keep page opens with no card", async () => {
+// Keep page…, the preview's switch and Edit link…, together; Keep page…
+// opens its panel under the row, and Cancel closes it.
+test("a link's row groups Keep page, its preview and Edit link label in its menu; Keep page opens its panel", async () => {
   const ROW = 'md300000-0000-4000-a000-000000000031'
   const source = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
@@ -332,13 +350,11 @@ ${drawer(ROW)}`
     await gotoSection(page, 'Home')
     const row = page.locator(`.outline-item-row[data-row-block-id="${ROW}"]`)
     const items = page.locator('.block-context-menu-item')
-    // Previews off: no card, no preview switch, Keep page and the label.
-    await expect(page.locator('.block-editor-input .auto-link')).toHaveCount(1)
+    await expect(pills(page)).toHaveCount(1)
     await row.locator('.block-editor-input').click({ button: 'right' })
     await expect(items.filter({ hasText: 'Keep page…' })).toBeVisible()
-    const labels = await items.allTextContents()
     // The link's group, first in the menu.
-    expect(labels.slice(0, 3)).toEqual(['Open link', 'Keep page…', 'Edit link…'])
+    expect((await items.allTextContents()).slice(0, 4)).toEqual(['Open link', 'Keep page…', 'Show preview', 'Edit link…'])
     await items.filter({ hasText: 'Keep page…' }).click()
     const panel = page.locator('.web-embed-keep-panel')
     await expect(panel).toBeVisible()
@@ -346,20 +362,15 @@ ${drawer(ROW)}`
     await panel.getByRole('button', { name: 'Cancel' }).click()
     await expect(panel).toHaveCount(0)
 
-    // Previews on, its card taken off: the three together, Keep page opening its panel alone.
-    await showPreviews(page)
-    await expect(page.locator('.web-embed-card')).toHaveCount(1)
-    await page.locator('.web-embed-card').hover()
-    await page.locator('.web-embed-remove').click()
-    await expect(page.locator('.web-embed')).toHaveCount(0)
+    // Its card shown, the menu offers to take it off.
     await row.locator('.block-editor-input').click({ button: 'right' })
-    await expect(items.filter({ hasText: 'Show preview' })).toBeVisible()
-    const three = await items.allTextContents()
-    expect(three.slice(0, 4)).toEqual(['Open link', 'Keep page…', 'Show preview', 'Edit link…'])
-    await items.filter({ hasText: 'Keep page…' }).click()
-    await expect(panel).toBeVisible()
-    await panel.getByRole('button', { name: 'Cancel' }).click()
-    await expect(panel).toHaveCount(0)
+    await items.filter({ hasText: 'Show preview' }).click()
+    await expect(page.locator('.web-embed-card')).toHaveCount(1)
+    await row.locator('.block-editor-input').click({ button: 'right' })
+    await expect(items.filter({ hasText: 'Remove preview' })).toBeVisible()
+    expect((await items.allTextContents()).slice(0, 4)).toEqual(['Open link', 'Keep page…', 'Remove preview', 'Edit link…'])
+    await items.filter({ hasText: 'Remove preview' }).click()
+    await expect(page.locator('.web-embed-card')).toHaveCount(0)
 
     // Edit link…: a label of yours, then empty, back to the address.
     await row.locator('.block-editor-input').click({ button: 'right' })
@@ -392,9 +403,9 @@ ${drawer(ROW)}`
 })
 
 // Your answer of 2026-11-17 (01a1e996-a): a page behind a sign-in (a 401, or
-// a redirect to another host's sign-in page) offers its preview, and shows a
-// plain card: the site and the address, read without your account.
-test('a page behind a sign-in offers its preview and shows a plain card, the site and the address', async () => {
+// a redirect to another host's sign-in page) shows a plain card: the site and
+// the address, read without your account.
+test('a page behind a sign-in shows a plain card, the site and the address', async () => {
   const source = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** ${origin}/private
@@ -404,7 +415,8 @@ ${drawer('md300000-0000-4000-a000-000000000042')}`
   try {
     const { page } = ws
     await gotoSection(page, 'Home')
-    await showPreviews(page)
+    await switchPreview(page, pills(page).nth(0), 'Show preview')
+    await switchPreview(page, pills(page).nth(1), 'Show preview')
     const cards = page.locator('.web-embed-card')
     await expect(cards).toHaveCount(2)
     for (const path of ['/private', '/folder']) {
@@ -419,10 +431,10 @@ ${drawer('md300000-0000-4000-a000-000000000042')}`
   }
 })
 
-// docs/plans/web-link-pill.md: every web link's pill shows its site's icon
-// once previews are on, read from the site itself, and nothing before; its
-// centre on the capitals', in both themes.
-test("a web link's pill shows its site's icon once previews are on, and none is read before", async () => {
+// docs/plans/web-link-pill.md: a web link's pill shows its site's icon once
+// a preview has shown from the site, read from the site itself, and nothing
+// before; its centre on the capitals', in both themes.
+test("a web link's pill shows its site's icon once a preview has shown from its site, and none is read before", async () => {
   requests = []
   const source = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
@@ -433,14 +445,13 @@ ${drawer('md300000-0000-4000-a000-000000000052')}`
   try {
     const { page } = ws
     await gotoSection(page, 'Home')
-    const pills = page.locator('.block-editor-input .auto-link')
-    await expect(pills).toHaveCount(2)
-    const icon = (i: number) => pills.nth(i).evaluate((p) => getComputedStyle(p, '::before').backgroundImage)
-    // Off: the globe, and nothing asked of the site.
+    await expect(pills(page)).toHaveCount(2)
+    const icon = (i: number) => pills(page).nth(i).evaluate((p) => getComputedStyle(p, '::before').backgroundImage)
+    // No preview yet: the globe, and nothing asked of the site.
     await page.waitForTimeout(500)
     expect(await icon(0)).toBe('none')
     expect(requests.filter((r) => r.startsWith('/site'))).toEqual([])
-    await showPreviews(page)
+    await switchPreview(page, pills(page).first(), 'Show preview')
     await expect.poll(() => icon(0)).toContain('data:image/svg+xml')
     expect(await icon(1)).toContain('data:image/svg+xml')
     expect(requests.filter((r) => r.startsWith('/site'))).toEqual(['/site/127.0.0.1/', '/site-icon.svg'])
@@ -463,17 +474,18 @@ ${drawer('md300000-0000-4000-a000-000000000052')}`
   }
 })
 
-// Your answer of 2026-11-17 (docs/plans/web-link-pill.md): a link amid text
+// Your answers of 2026-11-17 (docs/plans/web-link-pill.md): a link amid text
 // has its card among the row's figures, in the order the row names them,
-// closed until its toolbar opens it, as an image's figure is; a pasted one
-// opens; with previews off, none.
-test('a link amid text has its card among the figures, in the row’s order, opened from its toolbar; a pasted one opens', async () => {
+// closed until its toolbar shows it, as an image's figure is; a pasted one
+// opens by itself while previews are added automatically, and only then.
+test('a link amid text has its card among the figures, in the row’s order, shown from its toolbar; a pasted one opens while previews are added automatically', async () => {
   const ROW = 'md300000-0000-4000-a000-000000000061'
+  const OTHER = 'md300000-0000-4000-a000-000000000062'
   const source = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** see [[file:assets/pic.png][pic.png]] then ${origin}/moss and [[${origin}/lichens][lichens]]
 ${drawer(ROW)}*** paste here
-${drawer('md300000-0000-4000-a000-000000000062')}`
+${drawer(OTHER)}`
   const ws = await launchWith(source)
   try {
     const { page, app } = ws
@@ -483,25 +495,16 @@ ${drawer('md300000-0000-4000-a000-000000000062')}`
     await page.waitForSelector('.sidebar-item-label', { timeout: 30_000 })
     await gotoSection(page, 'Home')
     const row = page.locator(`.outline-item-row[data-row-block-id="${ROW}"]`)
-    const bar = page.locator('.floating-toolbar[aria-label="Link"]')
-    const pill = (text: string) => row.locator('.block-editor-input .web-link, .block-editor-input .auto-link', { hasText: text })
-    // Off: no switch on the toolbar.
-    await pill('lichens').click()
-    await expect(bar.locator('[data-action="link.preview"]')).toHaveCount(0)
-    await page.keyboard.press('Escape')
-    await showPreviews(page)
+    const pill = (text: string) => pills(row).filter({ hasText: text })
 
     // Closed until asked.
     await page.waitForTimeout(500)
     await expect(row.locator('.web-embed-card')).toHaveCount(0)
-    await pill('lichens').click()
-    await expect(bar.locator('[data-action="link.preview"]')).toHaveAttribute('aria-label', 'Show preview')
-    await bar.locator('[data-action="link.preview"]').click()
+    await switchPreview(page, pill('lichens'), 'Show preview')
     await expect(row.locator('.web-embed-card')).toHaveCount(1)
     await row.locator('.file-chip').click()
     await expect(row.locator('.attachment-image')).toHaveCount(1)
-    await pill('/moss').click()
-    await bar.locator('[data-action="link.preview"]').click()
+    await switchPreview(page, pill('/moss'), 'Show preview')
     await expect(row.locator('.web-embed-card')).toHaveCount(2)
     // In the row's order: the picture, the address, the labelled link.
     const order = await row.locator('.attachment-previews > *').evaluateAll((els) =>
@@ -510,9 +513,7 @@ ${drawer('md300000-0000-4000-a000-000000000062')}`
     expect(order).toEqual(['pic', `${origin}/moss`, `${origin}/lichens`])
 
     // Remove preview closes it, and so does its ×.
-    await pill('lichens').click()
-    await expect(bar.locator('[data-action="link.preview"]')).toHaveAttribute('aria-label', 'Remove preview')
-    await bar.locator('[data-action="link.preview"]').click()
+    await switchPreview(page, pill('lichens'), 'Remove preview')
     await expect(row.locator('.web-embed-card')).toHaveCount(1)
     await row.locator('.web-embed-card').hover()
     await row.locator('.web-embed-remove').click()
@@ -520,19 +521,27 @@ ${drawer('md300000-0000-4000-a000-000000000062')}`
     // Nothing of it in the file.
     expect(workspaceText(ws.dir)).not.toContain('LINK_PREVIEW')
 
-    // A link pasted amid text opens its card.
-    const other = page.locator('.block-editor-input', { hasText: /^paste here$/ })
-    await other.click()
-    await page.keyboard.press('End')
-    await page.keyboard.type(' ')
-    await app.evaluate(({ clipboard }, url) => clipboard.writeText(url), `${origin}/fern`)
-    await page.keyboard.press('Meta+v')
-    await page.keyboard.type(' now')
-    const pasted = page.locator('.outline-item-row[data-row-block-id="md300000-0000-4000-a000-000000000062"]')
-    await expect(pasted.locator('.block-editor-input')).toHaveText(/^paste here .*\/fern now$/)
-    await expect(pasted.locator('.web-embed-card')).toHaveCount(1)
+    // A link pasted amid text: no card by itself…
+    const other = page.locator(`.outline-item-row[data-row-block-id="${OTHER}"]`)
+    const paste = async (url: string) => {
+      await other.locator('.block-editor-input').click()
+      await page.keyboard.press('End')
+      await page.keyboard.type(' ')
+      await app.evaluate(({ clipboard }, url) => clipboard.writeText(url), url)
+      await page.keyboard.press('Meta+v')
+      await page.keyboard.type(' now')
+      await page.locator('.section-title').first().click()
+    }
+    await paste(`${origin}/fern`)
+    await expect(other.locator('.block-editor-input')).toHaveText(/\/fern now$/)
+    await page.waitForTimeout(600)
+    await expect(other.locator('.web-embed-card')).toHaveCount(0)
+    // …and one, once previews are added automatically.
+    await addAutomatically(page)
+    await paste(`${origin}/reed`)
+    await expect(other.locator('.web-embed-card')).toHaveCount(1)
+    await expect(other.locator('.web-embed[data-href$="/reed"]')).toHaveCount(1)
   } finally {
     await ws.close()
   }
 })
-

@@ -140,7 +140,6 @@ interface RowRecord {
   radius: number | null
   place_quiet: number | null
   role: string | null
-  preview_off: number | null
 }
 
 /** A placement under a parent, in insertion order (rowid). */
@@ -533,7 +532,7 @@ export class SerializeModel {
 
     for (const r of statement(
       db,
-      'SELECT id, content, created_at, updated_at, kind, template_tag, template_source_id, note, task_state, closed_at, planning, last_repeat, code_header, clip_place, clip_document, aliases, origin, changed_by, made_at, geo, radius, place_quiet, role, preview_off FROM blocks ' +
+      'SELECT id, content, created_at, updated_at, kind, template_tag, template_source_id, note, task_state, closed_at, planning, last_repeat, code_header, clip_place, clip_document, aliases, origin, changed_by, made_at, geo, radius, place_quiet, role FROM blocks ' +
         `WHERE ${this.withTrashed ? '1' : 'id NOT IN (SELECT block_id FROM trash)'}${where('id')}`,
     ).all() as RowRecord[]) {
       this.addRow(r)
@@ -708,7 +707,6 @@ export class SerializeModel {
     }
     // What Aleph uses a tag or a field for (CLAUDE.md, rule 12).
     if (r.role !== null && r.role !== '') d.roles!.set(r.id, r.role)
-    if (r.preview_off === 1) d.previewsOff!.add(r.id)
     if (r.note !== '') d.notes.set(r.id, r.note)
     if (r.task_state === 'todo' || r.task_state === 'done') d.taskStates.set(r.id, r.task_state as TaskState)
     if (r.task_state === 'done' && r.closed_at !== null) d.closedAt.set(r.id, r.closed_at)
@@ -840,15 +838,13 @@ export class SerializeModel {
    * And a Date value's block, whose text is its Org timestamp, writes the
    * stamp bare, for Emacs's agenda to read (docs/plans/datetime.md, DT1).
    * A web link with a label of its own (`[[https://…][label]]`) is the
-   * attachment's case: its label alone lost the address (2026-11-17). A
-   * value whose card is off takes a heading instead (`setValueHeadings`).
+   * attachment's case: its label alone lost the address (2026-11-17).
    */
   private ownLine(refId: string): string | null {
     const d = this.data
     const content = this.rows.get(refId)?.content
     if (content === undefined || content.includes('\n')) return null
     if (!content.includes('[[id:') && !content.includes('[[file:') && !WEB_LINK_IN.test(content) && parseOrgDate(content) === null) return null
-    if (d.previewsOff?.has(refId) === true) return null
     const placed = (this.placementsOf.get(refId)?.length ?? 0) > 0
     const holds = this.propRowsOf.get(refId)?.some(r => r.values.length > 0) ?? false
     if (placed || d.children.has(refId) || d.tags.has(refId) || holds) return null
@@ -917,15 +913,13 @@ export class SerializeModel {
   /**
    * The values that keep children (FD5, docs/plans/fields.md): a value
    * block with children and no place of its own is written as a heading
-   * under its first live holder (by id), before that holder's children; so
-   * is one whose card is off (`:LINK_PREVIEW: off`), which its drawer line
-   * can't hold (your answer of 2026-11-17). Worked out whole each time: few
-   * values keep children.
+   * under its first live holder (by id), before that holder's children.
+   * Worked out whole each time: few values keep children.
    */
   private setValueHeadings(): void {
     const next = new Map<string, string[]>()
     for (const [ref, holders] of this.refHolders) {
-      if ((!this.data.children.has(ref) && this.data.previewsOff?.has(ref) !== true) || !this.rows.has(ref)) continue
+      if (!this.data.children.has(ref) || !this.rows.has(ref)) continue
       if ((this.placementsOf.get(ref)?.length ?? 0) > 0) continue
       const holder = [...holders.keys()].filter(h => this.rows.has(h) && h !== ref).sort()[0]
       if (holder === undefined) continue

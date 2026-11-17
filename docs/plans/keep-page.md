@@ -225,9 +225,38 @@ disagree with the screen).
 **Proposed: 1**, since the Address is the one fact, and 2 can follow later
 with no data to move.
 
-### Decide first
+### Decided with you (2026-11-17)
 
-- Which of the three.
-- With 1 or 2: the five kept pages under their rows in your workspace lose
-  those places (the pages stay in the Library), by a script.
+Through the link, everywhere (1). The five kept pages under their rows in
+your workspace lose those places; the pages stay in the Library.
+
+### As built (2026-11-17)
+
+- `makeKeptPage` makes the page in the Library and nothing under the row;
+  the request names no row (`keep_page`).
+- A web link's toolbar shows **Show page** once its address has a kept
+  page (`keptPagesOf`), on while the page shows: it opens the newest in the
+  portal a link to a node has (`PortalView`, `togglePortal`), under the row.
+  Alt+click on the pill does the same, and rings the bell where the address
+  has none. The row's menu has Show page, Open page (which goes to it) and
+  Keep today's version….
+- Keep page's panel says "kept in the Library", opens the portal as the
+  keeping ends (`onKept`), and closes by Done.
+- One undo step takes the page away, as before.
+- **No orphan** (taken as, found while moving your pages: a node in the
+  Library alone that nothing names is an orphan, your rule of 2026-11-14,
+  and a delete of its last place outside sends it to the Trash): a kept
+  page is named by the address it keeps (`keptByItsAddress`,
+  `library-filing.ts`), so it carries no Orphan chip and a place of it
+  taken away leaves it filed. The stricter rule, a kept page named only
+  while a web link to its address stands somewhere, wants an index of web
+  links by address; filed as a question.
+- **Your pages**: three stood under their rows (Morphine Band, Lebanon
+  Hanover, Card Avantaj) and were taken out with `pnpm backlog`; the first
+  try, before the rule above, sent them to the Trash, and they were brought
+  back whole. The two Example Domain pages' rows were in the Trash already.
+- Checks: `keep-page.test.ts` (no place under the row; found by its
+  address; no orphan; a place taken away leaves it filed),
+  `e2e/keep-page.spec.ts` (the portal after Keep, the toolbar's switch,
+  Alt+click, text typed around the link, today's version).
 

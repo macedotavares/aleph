@@ -288,7 +288,29 @@ function clippedFromOutside(db: Database, blockId: string, live: Liveness): bool
   return clippings.some(id => (parentsOf.all(id) as string[]).some(pid => !inside.has(pid) && live.has(pid)))
 }
 
-/** Content links, property values, saved searches, trails and clippings that name it. */
+/**
+ * Whether `blockId` is a kept page: it holds its Address, the field Keep page
+ * finds by its role. A kept page stands in the Library alone by design: it
+ * is its link's, shown through any link to that address
+ * (docs/plans/keep-page.md, The kept page is its link's, your answer of
+ * 2026-11-17), so the address it keeps names where it stands. Taken as: it
+ * is no orphan, and a place of it taken away leaves it filed, a link to its
+ * address in the graph or none.
+ */
+function keptByItsAddress(db: Database, blockId: string): boolean {
+  return (
+    statement(
+      db,
+      `SELECT 1 FROM block_properties bp
+         JOIN blocks d ON d.id = bp.property_id AND d.role = 'kept-page-address'
+         JOIN block_property_values v ON v.property_id = bp.id
+        WHERE bp.block_id = ? AND v.value != '' LIMIT 1`,
+      PLUCK,
+    ).get(blockId) !== undefined
+  )
+}
+
+/** Content links, property values, saved searches, trails and clippings that name it; a kept page's own address. */
 function isReferenced(db: Database, blockId: string, live: Liveness): boolean {
   if (linkedFromContent(db, blockId, live)) return true
   if (clippingsOfFile(db, blockId, live).length > 0) return true
@@ -304,7 +326,8 @@ function isReferenced(db: Database, blockId: string, live: Liveness): boolean {
   if (searches.some(id => live.has(id))) return true
   // A trail's question names its two ends (TQ3).
   const trails = statement(db, 'SELECT block_id FROM block_trails WHERE ? IN (from_id, to_id)', PLUCK).all(blockId) as string[]
-  return trails.some(id => live.has(id))
+  if (trails.some(id => live.has(id))) return true
+  return keptByItsAddress(db, blockId)
 }
 
 /**
@@ -687,7 +710,8 @@ export function fileIfUnplaced(db: Database, blockId: string): void {
  * is a PDF's row a clipping elsewhere names → only this placement goes, and
  * the filing rule keeps the node in the Library; otherwise this was its last
  * place and the node is trashed, tagged or not (the user's answer of
- * 2026-11-14: a tag alone no longer keeps it, as a name does). A node left
+ * 2026-11-14: a tag alone no longer keeps it, as a name does). A kept page
+ * stays, named by its address (`keptByItsAddress`). A node left
  * without text goes whatever mentions it: an empty link target would only
  * be clutter.
  */
@@ -711,6 +735,6 @@ export function deleteDecision(
     .get(p.block_id) as number
   const content = db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(p.block_id) as string
   const mentioned = content.trim() !== '' && mentionedFromOutside(db, p.block_id, live)
-  const keep = remaining > 0 || values > 0 || mentioned || clippedFromOutside(db, p.block_id, live)
+  const keep = remaining > 0 || values > 0 || mentioned || clippedFromOutside(db, p.block_id, live) || keptByItsAddress(db, p.block_id)
   return { blockId: p.block_id, parentId: p.parent_id, outcome: keep ? 'detach' : 'trash' }
 }

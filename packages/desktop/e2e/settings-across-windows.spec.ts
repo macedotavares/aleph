@@ -73,7 +73,7 @@ test('a setting changed in one window shows in the other at once', async () => {
 
     // Previews' switch: the other window's Settings shows it as
     // this one leaves it.
-    const previews = (p: Page) => p.getByRole('switch', { name: 'Show link previews' })
+    const previews = (p: Page) => p.getByRole('switch', { name: 'Add link previews automatically' })
     await second.keyboard.press('Meta+,')
     await expect(second.locator('.settings-pane')).toBeVisible()
     await rail(second, 'Previews')

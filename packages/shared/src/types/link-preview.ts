@@ -1,10 +1,11 @@
 // Web embeds (MD3, docs/plans/media-figures.md): a web link shows, under its
 // row, a player (YouTube, Vimeo) or a preview card (the page's title,
-// description and image): a row whose whole text is one link at once, a link
-// amid text when you open it (docs/plans/web-link-pill.md). Nothing is
-// fetched from a site while Settings › Previews is off, as it starts, or for
-// a site switched off there (your answer, 2026-11-17: no question under a
-// link any more); the settings are the workspace's.
+// description and image), once you show it from its toolbar, or by itself as
+// the link lands while Settings › Previews adds them automatically
+// (docs/plans/web-link-pill.md, your words of 2026-11-17: no question under a
+// link, and the setting adds previews, it never hides one that is there).
+// Which cards are open is kept per view, as an image's figure is; the
+// settings are the workspace's.
 
 /** What shows under a link's row. */
 export interface LinkPreview {
@@ -21,12 +22,12 @@ export interface LinkPreview {
   siteName: string | null
 }
 
-/** Each site previews have shown from: true while its switch is on, false once switched off. */
+/** Each site a preview has shown from: true while its switch is on, false once switched off. */
 export type PreviewSites = Record<string, boolean>
 
-/** Settings › Previews: whether previews show at all, and each site's switch. */
+/** Settings › Previews: whether a link gets its preview automatically, and each site's switch. */
 export interface PreviewSettings {
-  /** Previews show, from every site not switched off. Off until turned on. */
+  /** A link gets its preview as it lands, from every site not switched off. Off until turned on. */
   on: boolean
   sites: PreviewSites
 }
@@ -34,13 +35,23 @@ export interface PreviewSettings {
 export const DEFAULT_PREVIEW_SETTINGS: PreviewSettings = { on: false, sites: {} }
 
 /**
- * Whether `site`'s previews show: Settings › Previews on, and the site not
- * switched off. A site never seen shows, and joins the list with its first
- * preview. Its pages' cards, its players, its icon and a page's title as a
- * link's label all wait on it.
+ * Whether a link to `site` gets its preview automatically, as it lands:
+ * Settings › Previews on, and the site not switched off. A site never seen
+ * gets one, and joins the list with its first preview. A preview that is
+ * there stays whatever this says, and a link's toolbar shows or removes one.
  */
-export function previewsShow(previews: PreviewSettings | null | undefined, site: string | null): boolean {
+export function previewsAuto(previews: PreviewSettings | null | undefined, site: string | null): boolean {
   return previews?.on === true && site !== null && previews.sites[site] !== false
+}
+
+/**
+ * Whether `site`'s icon is read and drawn before its links: a site a preview
+ * has shown from and not switched off, whatever the main switch says, since
+ * what is there stays; and, while previews are added automatically, every
+ * site not switched off.
+ */
+export function siteIconShows(previews: PreviewSettings | null | undefined, site: string | null): boolean {
+  return site !== null && (previews?.sites[site] === true || previewsAuto(previews, site))
 }
 
 /** The previews' answers as stored, entries that aren't yes or no dropped. */

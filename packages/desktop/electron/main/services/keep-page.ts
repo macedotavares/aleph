@@ -2,19 +2,20 @@
 // its own, tagged #page, its fields Address, Kept, Archived at, Local copy and
 // Picture (each found by its role, whatever you name it: CLAUDE.md, rule 12,
 // `own-roles.ts`), the copy and the picture each a file chip in its field; its
-// rows the article's blocks alone (a heading holds the paragraphs after it);
-// and the page placed under your row, as
-// a row holding its link becomes as it loses focus (`convertToClone`), so
-// your row stays its link and keeps its card. Through
-// Aleph's own services, one transaction; the window keeps it as one undo
-// step. What reads the web is `../keep-page.ts`.
+// rows the article's blocks alone (a heading holds the paragraphs after it).
+// It stands in the Library alone: it is its link's, found by its Address
+// (`keptPagesOf`), and any link to that address shows it in a portal
+// (docs/plans/keep-page.md, The kept page is its link's, your answer of
+// 2026-11-17; until then it was placed under the row it was kept from, and
+// stayed there whatever was typed around the link). Through Aleph's own
+// services, one transaction; the window keeps it as one undo step. What
+// reads the web is `../keep-page.ts`.
 
 import { MONTH_NAMES, OWN_FIELDS, type ArticleBlock, type KeptPageRef, type OwnFieldRole } from '@aleph/shared'
 import type { Ctx } from './context.js'
 import { addTagProperty, createBlock, getTagSchema } from './blocks.js'
 import { addOwnTag, ownField, ownFieldId } from './own-roles.js'
 import { positionAfterLast } from './positions.js'
-import { convertToClone } from './placements.js'
 import { fieldRowId } from './tag-fields.js'
 import { addValueBlock } from './value-blocks.js'
 
@@ -74,8 +75,6 @@ export function keptPagesOf(ctx: Ctx, url: string): KeptPageRef[] {
 const plain = (text: string) => text.replace(/\[\[|\]\]/g, '').trim()
 
 export interface KeepInput {
-  /** The row whose link was kept. */
-  rowId: string
   url: string
   title: string
   /** The article's blocks, or null when the article wasn't asked for or failed. */
@@ -88,13 +87,7 @@ export interface KeepInput {
   archived: string[]
 }
 
-/**
- * Makes the kept page and places it under your row, in one transaction: its
- * id. The place is a reference, as a row holding one link becomes when it
- * loses focus (`convertToClone`); a row left holding the link was made a
- * reference by the next load, so the files read otherwise than the session
- * wrote them (2026-11-17).
- */
+/** Makes the kept page, in the Library, in one transaction: its id and its title. */
 export function makeKeptPage(ctx: Ctx, input: KeepInput): { pageId: string; title: string } {
   const { db } = ctx
   return db.transaction(() => {
@@ -126,9 +119,6 @@ export function makeKeptPage(ctx: Ctx, input: KeepInput): { pageId: string; titl
       const id = createBlock(ctx, plain(block.text), null, parent, positionAfterLast(db, parent)).block.id
       if (block.level > 0) stack.push({ level: block.level, id })
     }
-    // Under yours, the page itself: yours stays its address, and its card.
-    const link = createBlock(ctx, `[[id:${page}][${title}]]`, null, input.rowId, positionAfterLast(db, input.rowId))
-    convertToClone(ctx, link.placement.id, page, true)
     return { pageId: page, title }
   })()
 }

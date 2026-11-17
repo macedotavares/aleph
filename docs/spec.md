@@ -744,8 +744,8 @@ that holds pills or chips puts their canonical syntax on the clipboard
   name you give them in Tags and Properties, and the feature goes on using
   them. Each carries its role last in its drawer, `:ALEPH_ROLE: places`; a
   replace hands it to the tag that replaces it.
-- **Keep page** (since 2026-11-16, `docs/plans/keep-page.md`): under a
-  page's card, Keep page… offers the article as a page of its own (in the
+- **Keep page** (since 2026-11-16, `docs/plans/keep-page.md`): from a web
+  link's toolbar or its row's menu, Keep page offers the article as a page of its own (in the
   Library, tagged #page, its fields Address, Kept, Archived at, Local copy
   and Picture, its paragraphs rows and nothing else, a heading holding what
   follows it), a local copy (one self-contained HTML file in `assets/`, its
@@ -754,46 +754,51 @@ that holds pills or chips puts their canonical syntax on the clipboard
   whole page as WebP (since 2026-11-17, up to 16,383 px tall, a file chip
   in Picture whose figure starts closed), and the address sent to
   the Wayback Machine (asking once first); the words and the size show
-  before Keep, each part's line ticks as it lands, and a row under yours
-  links to the kept page. One undo step takes it all back.
+  before Keep, each part's line ticks as it lands. The kept page stands in
+  the Library alone and is its link's, found by its Address (since
+  2026-11-17): any link to that address shows it in place under its row, in
+  the portal a link to a node has, from its toolbar's Show page or
+  Alt+click, the link alone on its row or amid text; it opens by itself as
+  the keeping ends. One undo step takes it all back.
 - **A web embed** (MD3, 2026-10-09, `docs/plans/media-figures.md`): a web
   link shows, under its row, a YouTube or Vimeo player (YouTube's
   privacy-enhanced one), or any other page's card, a bookmark: its title,
   two lines of its description and its site, its image on the right, a
-  click opening the page. Nothing shows, and nothing is read from a site,
-  until Settings › Previews' switch is on; it starts off (since
-  2026-11-17, `docs/plans/web-link-pill.md`: no question under a link any
-  more). On, a row whose whole text is one web link, an address or a link
-  in Org's form whatever its label, shows its card once the row is left,
-  never while it is typed; a link amid text has its card among the row's
-  figures, in the order the text names them, closed until its toolbar's
-  Show preview opens it, a pasted one opening its own, what is open kept
-  per view as a figure's is. A site joins Settings › Previews with its
-  first preview, a switch per site under the main one, hidden while that
-  is off, where it is switched off or forgotten (the trash beside it). The
-  settings are the workspace's (V2). Quick capture's draft shows no embed.
-  The main process fetches a card's page and image (6 s, 1 MB and 2 MB at
-  most) and hands the image over as data, so the window reaches no site
-  but a player's; the file keeps the link alone. A page behind a sign-in
-  (a 401 or 403, or a sign-in page standing for it, as a private Google
-  Doc's) shows a plain card, its site and its address (since 2026-11-17).
-  On a row that is one link, a card or a player comes off by its × (under
-  the pointer, top right) or Remove preview, kept as the row's
-  `:LINK_PREVIEW: off`, one undo step; Show preview in the row's menu or
-  the link's toolbar puts it back, the page read again (since
-  2026-11-17). The row's menu opens with its link's group, as its toolbar
-  holds it: Open link; Keep page…, or once the address has a kept page,
-  Open page and Keep today's version…, which keeps it again beside the
-  first, its title dated; the preview's switch; and Edit link…. Keep
-  page's panel opens under the row (since
-  2026-11-17). A field's value (a kept page's Address) keeps its address:
-  the page's title labels rows of the outline alone. A value's card comes
-  off as a row's does, the value then written as a heading of its own
-  under its page (`:KIND: value`, with `:LINK_PREVIEW: off`); a value
-  holding a labelled web link writes it on its drawer line whole. A link just pasted or typed, a row's whole text, takes its
-  page's title as its label once the card has it, `[[url][title]]`, one
-  undo step that stays undone; an address written before and a label of
-  yours keep theirs (since 2026-11-17).
+  click opening the page. A card stands among the row's figures, in the
+  order the text names them, for any web link of the row, the link alone
+  on the row or amid its text (since 2026-11-17,
+  `docs/plans/web-link-pill.md`). It is there once you show it: Show
+  preview in the link's toolbar or the row's menu opens it, the page read
+  afresh, and Remove preview or its × (under the pointer, top right)
+  closes it. Which cards are open is kept per view, as an image's figure
+  is and a row's collapse: on this device, out of the file, by the row and
+  the address, so a card stays as text is typed around its link. No
+  question is asked under a link, and nothing is read from a site before
+  you show a preview of it. Settings › Previews has one switch, Add
+  previews automatically, off until turned on: with it, a link you paste
+  gets its card at once and one you type once its row is left, never while
+  it is typed. It adds previews and never hides one that is there. Under
+  it, while it is on, each site a preview has shown from has a switch of
+  its own, off for a site whose links get none by themselves, and a trash
+  that forgets it. A site's icon is read and drawn before its links once a
+  preview has shown from it, or, while previews are added automatically,
+  for any site not switched off. The settings are the workspace's (V2).
+  Quick capture's draft shows no embed. The main process fetches a card's
+  page and image (6 s, 1 MB and 2 MB at most) and hands the image over as
+  data, so the window reaches no site but a player's; the file keeps the
+  link alone. A page behind a sign-in (a 401 or 403, or a sign-in page
+  standing for it, as a private Google Doc's) shows a plain card, its site
+  and its address (since 2026-11-17). The row's menu opens with its link's
+  group, as its toolbar holds it: Open link; Keep page…, or once the
+  address has a kept page, Show page, Open page and Keep today's version…,
+  which keeps it again beside the first, its title dated; the preview's
+  switch; and Edit link…. Keep page's panel opens under the row. A field's
+  value (a kept page's Address) keeps its address: the page's title labels
+  rows of the outline alone; a value holding a labelled web link writes it
+  on its drawer line whole. A link just pasted or typed, a row's whole
+  text, takes its page's title as its label once its card has it,
+  `[[url][title]]`, one undo step that stays undone; an address written
+  before and a label of yours keep theirs (since 2026-11-17).
 - **Getting a file in**: Cmd+V with a file or image on the clipboard (text
   beside it wins and pastes as text), "Attach file…" in the row's menu, or
   a drag from the OS — onto a row's middle (highlighted; the chips land at
@@ -978,11 +983,12 @@ A block's text is Org heading text: plain text, with links inside it.
   opens, or `[[https://…]]`, which reads as its address. It is drawn as a
   pill (since 2026-11-17, `docs/plans/web-link-pill.md`), as a link to a
   node is, inside a sentence too: one piece, its label in a link's look,
-  its site's icon before it once you've said yes to the site's previews,
+  its site's icon before it once a preview has shown from the site (or,
+  while previews are added automatically, for any site not switched off),
   a globe until then, its address in the tooltip. Cmd+click opens it. A
-  press selects it and shows its toolbar: Open link; Keep page, or Open
-  page once the address has a kept page; Remove or Show preview on a row
-  that is one link to a site said yes to; Edit link. An arrow against it
+  press selects it and shows its toolbar: Open link; Keep page, or Show
+  page once the address has a kept page, which opens it in place under the
+  row; Show or Remove preview; Edit link. An arrow against it
   selects it, the next steps past; Backspace or Delete takes it in two
   steps; Enter or a double press opens Edit link, its label and its
   address in one panel, an empty label going back to the address. A web
@@ -2177,7 +2183,10 @@ no place outside the Library and nothing naming it is an **orphan**, tagged
 or not (2026-11-14): a field value or a mention is a place a node stands.
 Orphans are computed, never stored: the row carries an "Orphan" chip
 ("Nothing names this, and it has no place outside the Library."), and the
-Library's View… panel offers "All · Orphans (N)".
+Library's View… panel offers "All · Orphans (N)". A kept page is no
+orphan: it stands in the Library alone by design, named by the address it
+keeps, which any link to that address shows it through (since 2026-11-17,
+`docs/plans/keep-page.md`); a place of it taken away leaves it filed.
 
 Nothing moves into or out of the Library by hand, except "Move to…" Home,
 which is the way out, and the undo of that move.

@@ -1,7 +1,8 @@
 // The kept page (docs/plans/keep-page.md, `keep-page.ts`): a page in the
 // Library tagged #page, its fields (the local copy and the picture each a
 // file chip in its own), its article's rows alone with a heading holding what
-// follows it, and a row under yours linking to it; its fields made once.
+// follows it; in the Library alone, found by its address, since it is its
+// link's (your answer of 2026-11-17); its fields made once.
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -18,7 +19,9 @@ import { createBlock, getBlockProperties, getBlockTags, updateBlock } from './bl
 import type { Ctx } from './context.js'
 import { keptPagesOf, makeKeptPage } from './keep-page.js'
 import { trashBlock } from './trash.js'
-import { getChildren } from './placements.js'
+import { convertToClone, getChildren } from './placements.js'
+import { deleteRendering } from './delete-rendering.js'
+import { libraryOrphans } from './library-filing.js'
 import { positionAfterLast } from './positions.js'
 
 let dir: string
@@ -38,10 +41,9 @@ afterEach(() => {
 const ctx = (): Ctx => ({ db, requestOrgSync: () => {} })
 
 describe('a kept page', () => {
-  it('is a page in the Library with its fields, its article as rows, its copy, and a row under yours linking to it', () => {
+  it('is a page in the Library with its fields, its article as rows and its copy, and no place under the row it was kept from', () => {
     const row = createBlock(ctx(), 'https://example.com/a', null, HOME, positionAfterLast(db, HOME)).block.id
     const made = makeKeptPage(ctx(), {
-      rowId: row,
       url: 'https://example.com/a',
       title: 'On [[keeping]] pages',
       blocks: [
@@ -58,8 +60,8 @@ describe('a kept page', () => {
       archived: ['https://web.archive.org/web/2026/https://example.com/a'],
     })
     expect(getBlockTags(ctx(), made.pageId).map((t) => t.tag)).toEqual(['page'])
-    // Its home in the Library, and its place under your row.
-    expect(db.prepare('SELECT parent_id FROM placements WHERE block_id = ? ORDER BY rowid').pluck().all(made.pageId)).toEqual([LIBRARY_BLOCK_ID, row])
+    // Its home in the Library, and no other place: it is its link's, found by its address.
+    expect(db.prepare('SELECT parent_id FROM placements WHERE block_id = ? ORDER BY rowid').pluck().all(made.pageId)).toEqual([LIBRARY_BLOCK_ID])
     const fields = Object.fromEntries(getBlockProperties(ctx(), made.pageId).map((p) => [p.key, p.values.map((v) => (v as { value: string }).value)]))
     expect(fields['Address']).toEqual(['https://example.com/a'])
     expect(fields['Archived at']).toEqual(['https://web.archive.org/web/2026/https://example.com/a'])
@@ -86,16 +88,26 @@ describe('a kept page', () => {
     expect(rows.map((r) => r.block.content)).toEqual(['An opening.', 'Why', 'How'])
     const why = rows.find((r) => r.block.content === 'Why')!.block.id
     expect(getChildren(ctx(), why).map((r) => r.block.content)).toEqual(['Because links rot.', 'How fast'])
-    // Under yours, the page itself, a reference, as a row holding one link becomes as it loses focus.
+    // Nothing under the row it was kept from, which finds it by its address.
+    expect(getChildren(ctx(), row)).toEqual([])
+    expect(keptPagesOf(ctx(), 'https://example.com/a').map((p) => p.id)).toEqual([made.pageId])
+    // In the Library alone, named by the address it keeps: no orphan.
+    expect(libraryOrphans(db).has(made.pageId)).toBe(false)
+    // A place of it under a row, as pages kept before had, taken away: it stays in the Library.
+    const link = createBlock(ctx(), `[[id:${made.pageId}][On keeping pages]]`, null, row, positionAfterLast(db, row))
+    convertToClone(ctx(), link.placement.id, made.pageId, true)
     const under = getChildren(ctx(), row)
     expect(under.map((r) => r.block.id)).toEqual([made.pageId])
-    expect(under[0]!.placement.isReference).toBe(true)
-    // The files read back as the session wrote them (2026-11-17: a row left holding the link became a reference at the next load).
+    expect(deleteRendering(ctx(), under[0]!.placement.id).kind).toBe('detached')
+    expect(getChildren(ctx(), row)).toEqual([])
+    expect(db.prepare('SELECT parent_id FROM placements WHERE block_id = ?').pluck().all(made.pageId)).toEqual([LIBRARY_BLOCK_ID])
+    expect(libraryOrphans(db).has(made.pageId)).toBe(false)
+    // The files read back as the session wrote them.
     const text = serializeWorkspace(db)
     loadWorkspace(db, text)
     expect(serializeWorkspace(db)).toBe(text)
     // A second keep binds no field twice.
-    const again = makeKeptPage(ctx(), { rowId: row, url: 'https://example.com/b', title: 'B', blocks: null, copy: null, archived: [] })
+    const again = makeKeptPage(ctx(), { url: 'https://example.com/b', title: 'B', blocks: null, copy: null, archived: [] })
     expect(getBlockProperties(ctx(), again.pageId).filter((p) => p.key === 'Address')).toHaveLength(1)
     expect(getBlockProperties(ctx(), again.pageId).filter((p) => p.key === 'Picture')).toHaveLength(1)
   })
@@ -103,7 +115,7 @@ describe('a kept page', () => {
   // CLAUDE.md, rule 12 (docs/plans/own-tags-and-fields.md).
   it('keeps its tag and fields under the names you give them', () => {
     const row = createBlock(ctx(), 'https://example.com/a', null, HOME, positionAfterLast(db, HOME)).block.id
-    makeKeptPage(ctx(), { rowId: row, url: 'https://example.com/a', title: 'A', blocks: null, copy: null, archived: [] })
+    makeKeptPage(ctx(), { url: 'https://example.com/a', title: 'A', blocks: null, copy: null, archived: [] })
     const named = (name: string) => db.prepare('SELECT id FROM blocks WHERE content = ?').pluck().all(name) as string[]
     const tag = db.prepare('SELECT b.id FROM blocks b JOIN placements p ON p.block_id = b.id AND p.parent_id = ? WHERE b.content = ?').pluck().get(TAGS_BLOCK_ID, 'page') as string
     updateBlock(ctx(), tag, 'guardada', null)
@@ -112,7 +124,6 @@ describe('a kept page', () => {
     updateBlock(ctx(), named('Local copy')[0]!, 'Cópia', null)
     updateBlock(ctx(), named('Picture')[0]!, 'Imagem', null)
     const again = makeKeptPage(ctx(), {
-      rowId: row,
       url: 'https://example.com/b',
       title: 'B',
       blocks: null,
@@ -141,10 +152,10 @@ describe('a kept page', () => {
   it('is found by its address, the newest first, and today\'s version beside it is dated', () => {
     const row = createBlock(ctx(), 'https://example.com/a', null, HOME, positionAfterLast(db, HOME)).block.id
     expect(keptPagesOf(ctx(), 'https://example.com/a')).toEqual([])
-    const first = makeKeptPage(ctx(), { rowId: row, url: 'https://example.com/a', title: 'Example', blocks: null, copy: null, archived: ['https://web.archive.org/a'] })
+    const first = makeKeptPage(ctx(), { url: 'https://example.com/a', title: 'Example', blocks: null, copy: null, archived: ['https://web.archive.org/a'] })
     expect(first.title).toBe('Example')
     db.prepare('UPDATE blocks SET created_at = created_at - 60000 WHERE id = ?').run(first.pageId)
-    const second = makeKeptPage(ctx(), { rowId: row, url: 'https://example.com/a', title: 'Example', blocks: null, copy: null, archived: ['https://web.archive.org/a2'] })
+    const second = makeKeptPage(ctx(), { url: 'https://example.com/a', title: 'Example', blocks: null, copy: null, archived: ['https://web.archive.org/a2'] })
     const d = new Date()
     expect(second.title).toBe(`Example (${d.getDate()} ${MONTH_NAMES[d.getMonth()]} ${d.getFullYear()})`)
     expect(keptPagesOf(ctx(), 'https://example.com/a')).toEqual([

@@ -2,15 +2,15 @@ import { useEffect, useMemo, useState } from 'react'
 import type { KeptPageRef } from '@aleph/shared'
 import { keptPagesOf, openUrl } from '../lib/ipc.js'
 import { AUTO_LINK_HINT } from '../lib/render-links.js'
-import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { FloatingToolbar, ToolbarButton, type ToolbarAnchor } from './FloatingToolbar.js'
 
 /**
  * A web link's toolbar (docs/plans/web-link-pill.md, design-system D131),
- * over its pill while it is selected: Open link; Keep page, or Open page
- * once the address has a kept page; the card's switch, Remove or Show
- * preview, while previews show from its site, the row's own card or one
- * amid the text; Edit link.
+ * over its pill while it is selected: Open link; Keep page, or once the
+ * address has a kept page, Show page, which opens it in place under the
+ * row, in the portal a link to a node has (docs/plans/keep-page.md, The
+ * kept page is its link's), on while it shows; the card's switch, Show or
+ * Remove preview; Edit link.
  * Icons with their names in the tooltips, as the formatting toolbar's (your
  * answer, 2026-11-17). Each press hands on to what it opens, so the toolbar
  * goes with it (`onDone`), the caret left after the pill.
@@ -21,14 +21,20 @@ import { FloatingToolbar, ToolbarButton, type ToolbarAnchor } from './FloatingTo
 export function LinkToolbar({
   pill,
   preview,
+  shownPage,
+  onTogglePage,
   onKeep,
   onPreview,
   onEdit,
   onDone,
 }: {
   pill: HTMLElement
-  /** The card's switch: `remove` while it shows, `show` once taken off, null where no card belongs. */
+  /** The card's switch: `remove` while it shows, `show` while it doesn't, null where no card belongs. */
   preview: 'show' | 'remove' | null
+  /** The node the portal under the row shows, or null. */
+  shownPage: string | null
+  /** Opens the kept page in place under the row, or closes it. */
+  onTogglePage: (pageId: string) => void
   onKeep: (url: string) => void
   onPreview: () => void
   onEdit: () => void
@@ -36,7 +42,6 @@ export function LinkToolbar({
 }) {
   const url = pill.dataset['href'] ?? ''
   const [kept, setKept] = useState<KeptPageRef[] | null>(null)
-  const { jumpToBlock } = useNavigationContext()
   useEffect(() => {
     let live = true
     setKept(null)
@@ -62,7 +67,7 @@ export function LinkToolbar({
       {newest === undefined ? (
         <ToolbarButton icon="archive" name="Keep page" action="link.keep" onRun={press(() => onKeep(url))} />
       ) : (
-        <ToolbarButton icon="document_arrow_right" name="Open page" action="link.open-page" onRun={press(() => void jumpToBlock(newest.id, 'link'))} />
+        <ToolbarButton icon="document_arrow_right" name={shownPage === newest.id ? 'Hide page' : 'Show page'} pressed={shownPage === newest.id} action="link.page" onRun={press(() => onTogglePage(newest.id))} />
       )}
       {preview !== null && (
         <ToolbarButton

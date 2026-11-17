@@ -537,8 +537,6 @@ class FileScopeWalk extends IndexWalk {
   private readonly lists = new Map<string, string[]>()
   private readonly valuesHeld = new Map<string, string[]>()
   private readonly rows = new Set<string>()
-  /** The rows whose link's card is off (`:LINK_PREVIEW: off`): a value of them takes a heading (FD5). */
-  private readonly previewOff = new Set<string>()
   /** The text of the blocks a walk reads it for: the Calendar's, the Tags', the Properties' lists. */
   private readonly texts = new Map<string, string>()
   /** Each Library month's pages, by its path. */
@@ -573,7 +571,7 @@ class FileScopeWalk extends IndexWalk {
       'SELECT DISTINCT bp.block_id AS holder, v.ref_block_id AS ref FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id ' +
         'WHERE bp.block_id IN (SELECT value FROM json_each(?)) AND v.ref_block_id IS NOT NULL',
     )
-    this.rowsOf = db.prepare('SELECT id, preview_off FROM blocks WHERE id IN (SELECT value FROM json_each(?))').raw()
+    this.rowsOf = db.prepare('SELECT id FROM blocks WHERE id IN (SELECT value FROM json_each(?))').pluck()
   }
 
   /**
@@ -596,10 +594,7 @@ class FileScopeWalk extends IndexWalk {
     }
     for (const r of this.listsOf.all(json) as Array<{ parent: string; child: string }>) this.lists.get(r.parent)!.push(r.child)
     for (const r of this.valuesOf.all(json) as Array<{ holder: string; ref: string }>) this.valuesHeld.get(r.holder)!.push(r.ref)
-    for (const [b, off] of this.rowsOf.all(json) as Array<[string, number | null]>) {
-      this.rows.add(b)
-      if (off === 1) this.previewOff.add(b)
-    }
+    for (const b of this.rowsOf.all(json) as string[]) this.rows.add(b)
     // The next level, each block with its places: a child written as a
     // placement line is read no further, and a value only as far as
     // `valueHeading` asks. A live block under a block that reaches Root
@@ -894,15 +889,10 @@ class FileScopeWalk extends IndexWalk {
     this.visit(id, 'row')
   }
 
-  /**
-   * A value `holder` holds, written as a heading under it when it keeps
-   * children or its card is off (`:LINK_PREVIEW: off`, which its drawer line
-   * can't hold; your answer of 2026-11-17), has no place, and `holder` is its
-   * first live holder (FD5).
-   */
+  /** A value `holder` holds, written as a heading under it when it keeps children, has no place, and `holder` is its first live holder (FD5). */
   private valueHeading(ref: string, holder: string): void {
     if (ref === holder || !this.hasRow(ref) || this.isTrashed(ref)) return
-    if ((this.children(ref).length === 0 && !this.previewOff.has(ref)) || this.places(ref).length > 0) return
+    if (this.children(ref).length === 0 || this.places(ref).length > 0) return
     if (this.firstHolder.get(ref, ref) !== holder) return
     const list = this.valueHeadings.get(holder)
     if (list === undefined) this.valueHeadings.set(holder, [ref])

@@ -106,8 +106,6 @@ export interface SerializeData {
   places: Map<string, { madeAt: string | null; geo: string | null; radius: number | null; quiet: boolean }>
   /** What Aleph uses each tag or field for, `:ALEPH_ROLE:` (CLAUDE.md, rule 12): blockId -> role. */
   roles?: Map<string, string>
-  /** The rows whose link shows no card, `:LINK_PREVIEW: off` (2026-11-17). */
-  previewsOff?: Set<string>
   views: Map<string, { sort: string | null; group: string | null; filter: string | null; where?: string | null; show: string | null }>
   /**
    * holderId -> the values whose headings it writes (FD5, docs/plans/fields.md):
@@ -199,7 +197,6 @@ export function emptySerializeData(zone: string): SerializeData {
     origins: new Map(),
     places: new Map(),
     roles: new Map(),
-    previewsOff: new Set(),
     views: new Map(),
     valueHeadings: new Map(),
     codeHeaders: new Map(),

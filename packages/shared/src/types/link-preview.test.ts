@@ -2,7 +2,7 @@
 // link asks about, and which links are a video site's player.
 
 import { describe, expect, it } from 'vitest'
-import { playerUrlOf, previewSiteOf, previewsShow, readPreviewSettings } from './link-preview.js'
+import { playerUrlOf, previewSiteOf, previewsAuto, readPreviewSettings, siteIconShows } from './link-preview.js'
 
 describe('a link preview', () => {
   it('asks about the host, without www', () => {
@@ -34,13 +34,21 @@ describe('a link preview', () => {
   })
 })
 
-describe('whether a site\'s previews show', () => {
-  it('needs the switch on, and the site not switched off; a site never seen shows', () => {
-    expect(previewsShow({ on: false, sites: { 'a.com': true } }, 'a.com')).toBe(false)
-    expect(previewsShow({ on: true, sites: { 'a.com': true } }, 'a.com')).toBe(true)
-    expect(previewsShow({ on: true, sites: { 'a.com': false } }, 'a.com')).toBe(false)
-    expect(previewsShow({ on: true, sites: {} }, 'new.org')).toBe(true)
-    expect(previewsShow({ on: true, sites: {} }, null)).toBe(false)
-    expect(previewsShow(null, 'a.com')).toBe(false)
+describe('what Settings › Previews decides', () => {
+  it('adds a preview automatically with the switch on, for a site not switched off; a site never seen gets one', () => {
+    expect(previewsAuto({ on: false, sites: { 'a.com': true } }, 'a.com')).toBe(false)
+    expect(previewsAuto({ on: true, sites: { 'a.com': true } }, 'a.com')).toBe(true)
+    expect(previewsAuto({ on: true, sites: { 'a.com': false } }, 'a.com')).toBe(false)
+    expect(previewsAuto({ on: true, sites: {} }, 'new.org')).toBe(true)
+    expect(previewsAuto({ on: true, sites: {} }, null)).toBe(false)
+    expect(previewsAuto(null, 'a.com')).toBe(false)
+  })
+
+  it('draws the icon of a site a preview has shown from, the switch off too, and of every site while it is on', () => {
+    expect(siteIconShows({ on: false, sites: { 'a.com': true } }, 'a.com')).toBe(true)
+    expect(siteIconShows({ on: false, sites: {} }, 'new.org')).toBe(false)
+    expect(siteIconShows({ on: true, sites: {} }, 'new.org')).toBe(true)
+    expect(siteIconShows({ on: true, sites: { 'a.com': false } }, 'a.com')).toBe(false)
+    expect(siteIconShows({ on: false, sites: { 'a.com': false } }, 'a.com')).toBe(false)
   })
 })
