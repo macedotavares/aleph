@@ -7,6 +7,7 @@ import { showToast } from '../../lib/toast.js'
 import { SegmentedControl } from '../buttons/SegmentedControl.js'
 import { Switch } from '../buttons/Switch.js'
 import { SettingsEmpty, SettingsGroup, SettingsPage, SettingsRow } from './SettingsLayout.js'
+import { CollapsibleBody } from '../CollapsibleBody.js'
 
 // Settings › Places (docs/plans/where-made.md): whether each node records
 // where it was made, off until you turn it on, this Mac's; how finely; and
@@ -81,19 +82,22 @@ export function PlacesSection() {
         <SettingsRow label="Record where notes are made" description="Each new row links to the place it was made in, shown on its page and in its bullet's tooltip.">
           <Switch checked={settings.on} onChange={(on) => void set({ on })} label="Record where notes are made" />
         </SettingsRow>
-        {settings.on && (
-          <SettingsRow label="Where you are" description={locationWords(location)}>
+        {/* What's under the switch, only while it's on, growing in and out as a fold does (your Inbox of 2026-11-17, as Recent's count). */}
+        <CollapsibleBody open={settings.on} className="settings-item-fold">
+          {/* The system keeping your location from Aleph is a warning (your Inbox of 2026-11-17). */}
+          <SettingsRow label="Where you are" description={locationWords(location)} warning={blocked}>
             {blocked && LOCATION_SETTINGS !== null && (
               <button type="button" className="btn" onClick={() => void openLocationSettings()}>
                 Open location settings
               </button>
             )}
           </SettingsRow>
-        )}
-        <SettingsRow label="How finely" description="Neighbourhood is about a kilometre; address about fifty metres; city about ten.">
-          <SegmentedControl segments={PRECISIONS} value={settings.precision} onChange={(precision) => void set({ precision })} label="How finely" />
-        </SettingsRow>
+          <SettingsRow label="How finely" description="Neighbourhood is about a kilometre; address about fifty metres; city about ten.">
+            <SegmentedControl segments={PRECISIONS} value={settings.precision} onChange={(precision) => void set({ precision })} label="How finely" />
+          </SettingsRow>
+        </CollapsibleBody>
       </SettingsGroup>
+      <CollapsibleBody open={settings.on} className="settings-group-fold">
       <SettingsGroup
         title="Your places"
         note="A note made inside one of your places links to it ahead of the neighbourhood, or records nothing."
@@ -126,6 +130,7 @@ export function PlacesSection() {
           </SettingsRow>
         ))}
       </SettingsGroup>
+      </CollapsibleBody>
     </SettingsPage>
   )
 }

@@ -152,6 +152,11 @@ unless you publish them.
   bullet's tooltip say "Made in Casa", the place a note was made in, named
   or the lookup's; the places above it are followed from its own page, by
   its field.
+- **Settings › Places, folded** (2026-11-17, your Inbox): what's under the
+  switch (Where you are, How finely, Your places) shows only while it's
+  on, growing in and out as a fold does; while the system keeps your
+  location from Aleph, Where you are is a warning row, on the warning
+  wash with its icon (`SettingsRow`'s `warning`).
 - **Not built**: the phone half (its captures carrying their reading);
   filed.
 - Checks: `places.test.ts`, `row-facts.test.ts`, `load-version.test.ts`,

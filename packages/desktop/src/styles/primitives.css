@@ -1773,6 +1773,33 @@
   border-top: 1px solid var(--rule);
 }
 
+/* A row with something to fix outside Aleph (Settings › Places while the
+   system keeps your location from Aleph, 2026-11-17): on the warning wash,
+   its text still on the column's edge, its label in the warning's ink after
+   the warning's icon, the icon centred on the label's line. */
+.settings-item.is-warning {
+  background: var(--warn-wash);
+  border-radius: var(--radius-md);
+  padding-inline: var(--space-4);
+  margin-inline: calc(-1 * var(--space-4));
+}
+/* The wash is its own edge: no rule across its top, nor under it. */
+.settings-item.is-warning,
+.settings-item-fold .settings-item.is-warning,
+.settings-item.is-warning + .settings-item {
+  border-top-color: transparent;
+}
+.settings-item.is-warning .settings-item-label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--warn);
+}
+.settings-item-warning-icon {
+  flex: none;
+  font-size: var(--icon-sm, 16px);
+}
+
 /* A row shown only while a switch above it is on, in a fold (Settings ›
    Sidebar's Recent count, 2026-11-17): the same rule above it, and above
    the row after it, as between any two rows. */

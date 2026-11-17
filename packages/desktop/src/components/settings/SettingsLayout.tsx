@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { Icon } from '../Icon.js'
 
 /*
  * The Settings pane's layout (design-system D92). Every section is built
@@ -71,6 +72,7 @@ export function SettingsRow({
   stacked = false,
   setting,
   standsInFor,
+  warning = false,
   children,
 }: {
   label: ReactNode
@@ -78,6 +80,8 @@ export function SettingsRow({
   setting?: string | undefined
   /** A setting it stands in for while that one's row is hidden: Cmd+K lands here for it. */
   standsInFor?: string | undefined
+  /** Something to fix outside Aleph: on the warning wash, its label in the warning's ink with its icon. */
+  warning?: boolean
   /** What the setting does, under its label. */
   description?: ReactNode
   /** The control on a line of its own under the label, full width. */
@@ -86,9 +90,12 @@ export function SettingsRow({
   children?: ReactNode
 }) {
   return (
-    <div className={stacked ? 'settings-item is-stacked' : 'settings-item'} data-setting={setting} data-setting-also={standsInFor}>
+    <div className={`settings-item${stacked ? ' is-stacked' : ''}${warning ? ' is-warning' : ''}`} data-setting={setting} data-setting-also={standsInFor}>
       <div className="settings-item-text">
-        <div className="settings-item-label">{label}</div>
+        <div className="settings-item-label">
+          {warning && <Icon name="warning" size={16} filled className="settings-item-warning-icon" />}
+          {label}
+        </div>
         {description !== undefined && <div className="settings-item-description">{description}</div>}
       </div>
       {children !== undefined && <div className="settings-item-control">{children}</div>}

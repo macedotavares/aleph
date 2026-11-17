@@ -429,6 +429,12 @@
         "filled"
       ]
     },
+    "warning": {
+      "16": [
+        "regular",
+        "filled"
+      ]
+    },
     "weather_moon": {
       "16": [
         "regular"

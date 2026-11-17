@@ -10,6 +10,7 @@
 import { createServer, type Server } from 'node:http'
 import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
+import { elementInk, textInk } from './ink.js'
 
 const STAMP = '[2026-11-16 Mon 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -47,7 +48,13 @@ test('a row made with Places on links to where it was made, shown on its page', 
     await page.keyboard.press('Meta+,')
     await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Places' }).click()
     await expect(page.locator('.settings-pane-title')).toHaveText('Places')
+    // Off, the switch alone: what's under it shows once it's on (your Inbox of 2026-11-17).
+    const labels = page.locator('.settings-pane .settings-item-label')
+    await expect(labels).toHaveText(['Record where notes are made'])
+    await expect(page.getByRole('button', { name: 'Name where you are…' })).toHaveCount(0)
     await page.getByLabel('Record where notes are made').click()
+    await expect(labels).toHaveText(['Record where notes are made', 'Where you are', 'How finely'])
+    await expect(page.getByRole('button', { name: 'Name where you are…' })).toBeVisible()
     await expect(page.getByText(/Aleph knows where you are, to within about \d+ metres/)).toBeVisible()
     await expect(page.getByRole('button', { name: 'Open location settings' })).toHaveCount(0)
     await page.keyboard.press('Escape')
@@ -94,6 +101,17 @@ test('Settings says when the system can’t tell where you are, and where to all
     await page.getByLabel('Record where notes are made').click()
     await expect(page.getByText(/couldn’t tell where you are\. Check that location services are on under System Settings/)).toBeVisible()
     await expect(page.getByRole('button', { name: 'Open location settings' })).toBeVisible()
+    // A warning (your Inbox of 2026-11-17): its wash, its icon centred on the label's capitals, from the pixels, both themes.
+    const row = page.locator('.settings-item.is-warning')
+    await expect(row.locator('.settings-item-label')).toHaveText('Where you are')
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme)
+      await page.waitForTimeout(200)
+      const icon = await elementInk(page, row.locator('.settings-item-warning-icon'), 0)
+      const cap = await textInk(page, row.locator('.settings-item-label'), 'W')
+      expect(Math.abs((icon.top + icon.bottom) / 2 - (cap.top + cap.bottom) / 2), theme).toBeLessThanOrEqual(0.75)
+    }
+    await page.evaluate(() => document.documentElement.removeAttribute('data-theme'))
     // Naming a place reads again first, and says why it can't.
     await page.getByRole('button', { name: 'Name where you are…' }).click()
     await page.getByLabel("The place's name").fill('Casa')
