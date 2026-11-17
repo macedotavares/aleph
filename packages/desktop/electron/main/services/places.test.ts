@@ -124,13 +124,15 @@ describe('where a node was made', () => {
     expect(text).toMatch(/:GEO: 38\.7486,-9\.1452\n:RADIUS: 1000\n/)
     // The chain under a key of its own, clear of the definition's :PART_OF:.
     expect(text).toMatch(/:within: \[\[id:[^\]]+\]\[Portugal\]\]/)
-    const again = openDatabase(mkdtempSync(join(tmpdir(), 'aleph-places-again-')))
+    const againDir = mkdtempSync(join(tmpdir(), 'aleph-places-again-'))
+    const again = openDatabase(againDir)
     try {
       loadWorkspace(again, text)
       expect(again.prepare('SELECT made_at FROM blocks WHERE id = ?').pluck().get(row)).toBe(place)
       expect(again.prepare('SELECT radius FROM blocks WHERE id = ?').pluck().get(place)).toBe(1000)
     } finally {
       again.close()
+      rmSync(againDir, { recursive: true, force: true })
     }
   })
 })
@@ -200,13 +202,15 @@ describe('the places renamed', () => {
     const text = serializeWorkspace(db)
     expect(text).toMatch(/\* place\n:PROPERTIES:\n(?::[A-Z_]+: .*\n)*:ALEPH_ROLE: places\n:END:/)
     expect(text).toMatch(/\* within\n:PROPERTIES:\n(?::[A-Z_]+: .*\n)*:ALEPH_ROLE: place-within\n:END:/)
-    const again = openDatabase(mkdtempSync(join(tmpdir(), 'aleph-places-roles-')))
+    const againDir = mkdtempSync(join(tmpdir(), 'aleph-places-roles-'))
+    const again = openDatabase(againDir)
     try {
       loadWorkspace(again, text.replace('* within\n', '* Pertence a\n'))
       expect(again.prepare("SELECT b.content FROM blocks b WHERE b.role = 'place-within'").pluck().all()).toEqual(['Pertence a'])
       expect(again.prepare("SELECT b.content FROM blocks b WHERE b.role = 'places'").pluck().all()).toEqual(['place'])
     } finally {
       again.close()
+      rmSync(againDir, { recursive: true, force: true })
     }
   })
 })

@@ -88,13 +88,15 @@ describe('where a block came from', () => {
     updateBlock(claude(), yours, 'Yours, by Claude', null)
     expect(drawerOf(theirs)).toMatch(/:ORIGIN: mcp Claude, edited\n/)
     const text = serializeWorkspace(db)
-    const again = openDatabase(mkdtempSync(join(tmpdir(), 'aleph-origin-again-')))
+    const againDir = mkdtempSync(join(tmpdir(), 'aleph-origin-again-'))
+    const again = openDatabase(againDir)
     try {
       loadWorkspace(again, text)
       expect(again.prepare('SELECT origin FROM blocks WHERE id = ?').pluck().get(theirs)).toBe('mcp Claude, edited')
       expect(again.prepare('SELECT changed_by FROM blocks WHERE id = ?').pluck().get(yours)).toBe('Claude')
     } finally {
       again.close()
+      rmSync(againDir, { recursive: true, force: true })
     }
   })
 
