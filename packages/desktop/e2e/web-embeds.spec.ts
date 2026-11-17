@@ -298,3 +298,66 @@ ${drawer(OWN)}`
     await ws.close()
   }
 })
+
+// Your Inbox of 2026-11-17: a link's row offers its own group in the menu,
+// Keep page…, the preview's switch and Edit link label…, together; with no
+// card, Keep page… opens its panel alone, and Cancel closes it.
+test("a link's row groups Keep page, its preview and Edit link label in its menu; Keep page opens with no card", async () => {
+  const ROW = 'md300000-0000-4000-a000-000000000031'
+  const source = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** ${origin}/moss
+${drawer(ROW)}`
+  const ws = await launchWith(source)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Home')
+    const row = page.locator(`.outline-item-row[data-row-block-id="${ROW}"]`)
+    const items = page.locator('.block-context-menu-item')
+    // A site not said yes to: no card, no preview switch, Keep page and the label.
+    await expect(page.locator('.web-embed-ask')).toHaveCount(1)
+    await row.locator('.block-editor-input').click({ button: 'right' })
+    await expect(items.filter({ hasText: 'Keep page…' })).toBeVisible()
+    const labels = await items.allTextContents()
+    // The link's group, first in the menu.
+    expect(labels.slice(0, 2)).toEqual(['Keep page…', 'Edit link label…'])
+    await items.filter({ hasText: 'Keep page…' }).click()
+    const panel = page.locator('.web-embed-keep-panel')
+    await expect(panel).toBeVisible()
+    await expect(panel.locator('.web-embed-keep-size')).toContainText(/words/)
+    await panel.getByRole('button', { name: 'Cancel' }).click()
+    await expect(panel).toHaveCount(0)
+    await expect(page.locator('.web-embed-ask')).toHaveCount(1)
+
+    // Said yes to, its card taken off: the three together, Keep page opening its panel alone.
+    await page.locator('.web-embed-ask').getByRole('button', { name: 'Show', exact: true }).click()
+    await expect(page.locator('.web-embed-card')).toHaveCount(1)
+    await page.locator('.web-embed-card').hover()
+    await page.locator('.web-embed-remove').click()
+    await expect(page.locator('.web-embed')).toHaveCount(0)
+    await row.locator('.block-editor-input').click({ button: 'right' })
+    await expect(items.filter({ hasText: 'Show preview' })).toBeVisible()
+    const three = await items.allTextContents()
+    expect(three.slice(0, 3)).toEqual(['Keep page…', 'Show preview', 'Edit link label…'])
+    await items.filter({ hasText: 'Keep page…' }).click()
+    await expect(panel).toBeVisible()
+    await panel.getByRole('button', { name: 'Cancel' }).click()
+    await expect(panel).toHaveCount(0)
+
+    // Edit link label…: a label of yours, then empty, back to the address.
+    await row.locator('.block-editor-input').click({ button: 'right' })
+    await items.filter({ hasText: 'Edit link label…' }).click()
+    const field = page.getByLabel('Link label')
+    await field.fill('The moss guide')
+    await field.press('Enter')
+    await expect.poll(() => workspaceText(ws.dir)).toContain(`*** [[${origin}/moss][The moss guide]]\n`)
+    await row.locator('.block-editor-input').click({ button: 'right' })
+    await items.filter({ hasText: 'Edit link label…' }).click()
+    await page.getByLabel('Link label').fill('')
+    await page.getByLabel('Link label').press('Enter')
+    // Empty goes back to the address, as a link pill's label goes back to its target's name.
+    await expect.poll(() => workspaceText(ws.dir)).toContain(`*** [[${origin}/moss]]\n`)
+  } finally {
+    await ws.close()
+  }
+})

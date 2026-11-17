@@ -67,6 +67,8 @@ interface BlockMenuProps {
   /** The editor holding the rendering's text, where that pill lives. */
   editorRef: React.RefObject<HTMLElement | null>
   extraItems?: MenuExtra[] | undefined
+  /** A web link's row: its link's own group, first in the menu. */
+  linkItems?: MenuExtra[] | undefined
   /** Opens a code block's language picker (C3), where the surface draws one. */
   onPickLanguage?: (() => void) | undefined
   /** The block's name is not the user's to give others here: a day's is its date. */
@@ -118,6 +120,7 @@ export function BlockMenu({
   pill,
   editorRef,
   extraItems,
+  linkItems,
   onPickLanguage,
   namesFixed,
   listView,
@@ -198,6 +201,7 @@ export function BlockMenu({
       ? undefined
       : () => helperPane.show({ kind: 'connect', from: blockId }),
     extraItems,
+    linkItems,
     onMoveTo: batch ? () => setBatchMove({ anchor: anchorRef.current, batch }) : openMoveTo,
     batchCount: batch?.blockIds.length,
     onDuplicate: batch ? batch.duplicate : onDuplicate,

@@ -117,6 +117,8 @@ import { GroupHead } from './GroupHead.js'
 import { ViewChip } from './ViewChip.js'
 import { WebEmbed, soleWebLink } from './WebEmbed.js'
 import { usePreviewSites } from '../lib/preview-sites.js'
+import { LinkLabelEditor } from './LinkLabelEditor.js'
+import { useEditLinkLabel } from '../hooks/useEditLinkLabel.js'
 import { forgetLinkPreview } from '../lib/ipc.js'
 import { useIsPinned } from '../hooks/usePinnedBlocks.js'
 import { useSelectionContext } from '../contexts/SelectionContext.js'
@@ -2691,11 +2693,15 @@ function OutlineItemRow({
       onRemoveLink={removeLink}
     />
   ) : undefined
+  // The row's menu asking its link's card to keep the page, and the editor
+  // its Edit link label… opens (your Inbox of 2026-11-17).
+  const [keepAsk, setKeepAsk] = useState(0)
+  const [webLabelAnchor, setWebLabelAnchor] = useState<HTMLElement | null>(null)
   // A row whose whole text is one web link: its player or card (MD3), as of
   // when the row was last left.
   const committedContent = editingFrom ?? liveBlockContent
   const webEmbedSlot =
-    decoration.contentCell === null && soleWebLink(committedContent) !== null ? <WebEmbed content={committedContent} blockId={item.block.id} off={item.facts?.previewOff === true} /> : undefined
+    decoration.contentCell === null && soleWebLink(committedContent) !== null ? <WebEmbed content={committedContent} blockId={item.block.id} off={item.facts?.previewOff === true} keepAsk={keepAsk} onKeepDone={() => setKeepAsk(0)} /> : undefined
   // How its list shows (V1), on a line of its own right above the list, under
   // the row's Properties, while the list is open: on the row's line, at the
   // right, it read as the page's and pushed the row's tags down; above the
@@ -3351,18 +3357,35 @@ function OutlineItemRow({
   // away, and Delete, which would remove that same place, is left out
   // (your answer, 2026-11-16). Its rows and Recent's keep it.
   const isPinRow = decoration.sidebar === true && item.placement?.parentId === FAVORITES_BLOCK_ID
-  // A link's card, on a row whose whole text is one web link from a site you
-  // said yes to: Remove preview takes it off this row, Show preview puts it
-  // back, the page read again (your answer of 2026-11-17).
+  // A row whose whole text is one web link: its link's own group in the menu
+  // (your Inbox of 2026-11-17). Keep page… opens the card's panel, or the
+  // panel alone where no card shows; Remove preview takes the card off this
+  // row and Show preview puts it back, the page read again, for a site you
+  // said yes to; Edit link label… names the link, empty going back to its
+  // address.
   const previewSites = usePreviewSites()
   const rowLink = decoration.contentCell === null ? soleWebLink(committedContent) : null
   const rowLinkSite = rowLink === null ? null : previewSiteOf(rowLink)
   const previewExtras: MenuExtra[] =
-    rowLink === null || rowLinkSite === null || previewSites[rowLinkSite] !== true
+    rowLink === null
       ? []
-      : item.facts?.previewOff === true
-        ? [{ label: 'Show preview', onSelect: () => void forgetLinkPreview(rowLink).then(() => localDataService.setRowPreview(item.block.id, true)) }]
-        : [{ label: 'Remove preview', onSelect: () => void localDataService.setRowPreview(item.block.id, false) }]
+      : [
+          { label: 'Keep page…', onSelect: () => setKeepAsk((n) => n + 1) },
+          ...(rowLinkSite === null || previewSites[rowLinkSite] !== true
+            ? []
+            : item.facts?.previewOff === true
+              ? [{ label: 'Show preview', onSelect: () => void forgetLinkPreview(rowLink).then(() => localDataService.setRowPreview(item.block.id, true)) }]
+              : [{ label: 'Remove preview', onSelect: () => void localDataService.setRowPreview(item.block.id, false) }]),
+          {
+            label: 'Edit link label…',
+            onSelect: () => {
+              const link = divRef.current?.querySelector<HTMLElement>('.web-link, .auto-link') ?? null
+              if (link !== null) setWebLabelAnchor(link)
+            },
+          },
+        ]
+  // The same edit a link pill's Edit label makes (`useEditLinkLabel`), on the row's web link.
+  const editLinkLabel = useEditLinkLabel(divRef, item.block.id)
   // What every menu this row opens shares, whichever branch renders it.
   const menuBase = {
     at: menuPos,
@@ -3394,7 +3417,6 @@ function OutlineItemRow({
     extraItems: menuChipRef.current
       ? [
           ...(menuExtras ?? []),
-          ...previewExtras,
           // The file's page, when a node holds it (docs/plans/clones-pills-links.md).
           ...(menuChipPage !== null
             ? [{
@@ -3410,7 +3432,8 @@ function OutlineItemRow({
             },
           },
         ]
-      : previewExtras.length > 0 ? [...(menuExtras ?? []), ...previewExtras] : menuExtras,
+      : menuExtras,
+    linkItems: previewExtras,
     onEditNote: decoration.notes ? openNote : undefined,
     // A file has nowhere to go in code (C3).
     onAttachFile: decoration.editors && decoration.contentCell === null && !isCodeKind ? () => void attachFiles() : undefined,
@@ -4059,6 +4082,9 @@ function OutlineItemRow({
         onClipped={lightbox.hostId === item.block.id ? () => ensureExpanded(effectiveCollapseKey) : undefined}
         onClose={() => setLightbox(null)}
       />
+    )}
+    {webLabelAnchor && (
+      <LinkLabelEditor pill={webLabelAnchor} placeholder="its address" onSave={(label) => void editLinkLabel(webLabelAnchor, label)} onClose={() => setWebLabelAnchor(null)} />
     )}
     <BlockMenu
       {...menuBase}

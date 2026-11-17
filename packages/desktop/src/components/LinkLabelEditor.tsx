@@ -15,12 +15,16 @@ export function LinkLabelEditor({
   pill,
   onSave,
   onClose,
+  placeholder = "the target's name",
 }: {
   pill: HTMLElement
   onSave: (label: string, opts?: { asName?: boolean }) => void
   onClose: () => void
+  /** What an empty field means: a web link's goes back to its address. */
+  placeholder?: string
 }) {
-  const [value, setValue] = useState(pill.textContent ?? '')
+  // A web link's text ends in its end mark (`WEB_LINK_END`), which is no part of its label.
+  const [value, setValue] = useState((pill.textContent ?? '').replaceAll('\u200b', ''))
   const { block: target, main, names } = useOtherNames(pill.dataset.linkId ?? '')
   const typed = value.trim()
   const offerName = target !== null && typed !== '' && typed !== main && !names.includes(typed)
@@ -54,7 +58,7 @@ export function LinkLabelEditor({
             className="input"
             aria-label="Link label"
             value={value}
-            placeholder="the target's name"
+            placeholder={placeholder}
             onChange={(e) => setValue(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {

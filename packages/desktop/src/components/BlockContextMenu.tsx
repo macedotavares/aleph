@@ -84,6 +84,8 @@ interface BlockContextMenuProps {
   // set to it by its entry (FD1, docs/plans/fields.md).
   setFieldEntries?: Array<{ label: string; run: () => void }> | undefined
   extraItems?: MenuExtra[] | undefined
+  /** A web link's row: its link's own group, first (Keep page…, the preview, Edit link label…; 2026-11-17). */
+  linkItems?: MenuExtra[] | undefined
   /** Which entries the surface offers, by id; unset offers every one (`RowGestures.menuOffers`). */
   offers?: ((id: string) => boolean) | undefined
 }
@@ -131,6 +133,10 @@ export function blockMenuEntries(p: EntryProps): Array<BlockMenuEntry | 'divider
     if (!p.onEditLinkLabel) return
     add('edit-label', 'Edit label', p.onEditLinkLabel)
     p.setFieldEntries?.forEach((e, i) => add(`set-field-${i}`, e.label, e.run))
+  })
+  // A web link's row: its link's own, together (your Inbox of 2026-11-17).
+  group(() => {
+    for (const item of p.linkItems ?? []) add(`link-${item.label}`, item.label, item.onSelect)
   })
   // What the block holds.
   group(() => {

@@ -112,6 +112,15 @@ never holds Aleph up.
   download or sound, read once the page holds still for 0.7 s (6 s at
   most); then what it drew, scripts left out, folded in today's window,
   which runs no script and fetches stylesheets and images across sites.
+- **From the row's menu** (2026-11-17, your Inbox): a web link's row opens
+  its menu with its link's own group, Keep page…, the preview's switch
+  (Remove or Show, for a site you said yes to) and Edit link label…. Keep
+  page… opens the card's panel, or, where no card shows (taken off, a site
+  not said yes to, a page with nothing to show), the panel alone under the
+  row, its Cancel closing it; the ask is your yes to read that page. Edit
+  link label… is a link pill's Edit label (`LinkLabelEditor`,
+  `useEditLinkLabel`, extended to web links), an empty label going back
+  to the address.
 - **Renamed** (2026-11-17, CLAUDE.md rule 12,
   `docs/plans/own-tags-and-fields.md`): #page and its three fields are
   found by their roles (`:ALEPH_ROLE: kept-pages`, `kept-page-address`,
