@@ -14,7 +14,7 @@ import type { ArticleBlock, KeepParts, KeepProgress, KeptPage } from '@aleph/sha
 import { ARCHIVES, estimateKeep, foldCopy, readArticle } from '../keep-page.js'
 import { makeKeptPage } from '../services/keep-page.js'
 import type { Connections } from '../connections.js'
-import { HAS_WINDOW_MATERIAL, IS_MAC, liveSystemScheme, revealFiles } from '../platform.js'
+import { HAS_WINDOW_MATERIAL, IS_MAC, LOCATION_SETTINGS_URL, liveSystemScheme, revealFiles } from '../platform.js'
 import { overCapture, refreshCaptureKey } from '../capture-window.js'
 import { BrowserWindow, dialog, ipcMain, nativeTheme, shell, systemPreferences } from 'electron'
 import { takeOpenUrl } from '../url-scheme.js'
@@ -498,10 +498,15 @@ export function registerIpc(deps: IpcDeps): void {
   ipcMain.handle('aleph:get_places', () => deps.places?.settings() ?? null)
   ipcMain.handle('aleph:set_places', (_e, patch: Partial<PlacesSettings>) => deps.places?.set(patch) ?? null)
   ipcMain.handle('aleph:place_reading', (_e, reading: { lat: number; lon: number; accuracy: number }) => deps.places?.setReading(reading))
+  ipcMain.handle('aleph:open_location_settings', async () => {
+    if (LOCATION_SETTINGS_URL === null) return false
+    await shell.openExternal(LOCATION_SETTINGS_URL)
+    return true
+  })
   ipcMain.handle('aleph:name_place_here', async (_e, name: string) => {
     const ctx = deps.getCtx()
     const reading = deps.places?.current() ?? null
-    if (ctx === null || reading === null) throw AppError.invalidInput('Aleph doesn’t know where this Mac is yet.')
+    if (ctx === null || reading === null) throw AppError.invalidInput('Aleph doesn’t know where this computer is yet.')
     const around = await placeFor(ctx, reading, 'neighbourhood', lookupPlace).catch(() => null)
     return namePlaceHere(ctx, name, reading, 150, around)
   })

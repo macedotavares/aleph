@@ -559,6 +559,11 @@ function relationSql(relation: SearchRelation, target: string, params: string[],
     }
     case 'part-of':
       return rows ? partOfRowSql(target, params, depth) : partOfSql(target, params, depth)
+    case 'made-at': {
+      // Made at the place, or at any place part of it (docs/plans/where-made.md).
+      params.push(target)
+      return `(b.made_at = ? OR ${partOfSql(target, params, depth).replace(/^b\.id IN/, 'b.made_at IN')})`
+    }
   }
 }
 
@@ -749,6 +754,9 @@ function nodeValueCandidates(propertyId: string, nodes: string[]): CandidateSour
 /** The blocks a relation to `target` can hold, each looked up from it. */
 function relationCandidates(relation: SearchRelation, target: string, depth?: number): CandidateSource | null {
   switch (relation) {
+    case 'made-at':
+      // Every block that records where it was made.
+      return { sql: 'SELECT id FROM blocks WHERE made_at IS NOT NULL', params: [] }
     case 'child-of':
       return { sql: 'SELECT block_id AS id FROM placements WHERE parent_id = ?', params: [target] }
     case 'parent-of':

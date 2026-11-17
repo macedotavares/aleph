@@ -847,6 +847,11 @@ export function SearchSetupPanel({ blockId, placementId, source, bare = false }:
               >
                 + Kind
               </DashedAddButton>
+              <DashedAddButton
+                onClick={() => addClause({ id: nextDraftId(), kind: 'relation', relation: 'made-at', target: '', depth: 0, not: false })}
+              >
+                + Place
+              </DashedAddButton>
               <DashedAddButton onClick={() => addClause({ id: nextDraftId(), kind: 'origin', from: 'elsewhere', edited: 'any', not: false })}>
                 + Origin
               </DashedAddButton>

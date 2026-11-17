@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react'
-import { getNamedPlaces, getPlaces, namePlaceHere, setPlaceQuiet, setPlaces, type PlacesSettings } from '../../lib/ipc.js'
+import { readPlaceNow, useLocationState, type LocationState } from '../../hooks/usePlaceReadings.js'
+import { errorWords } from '../../lib/error-words.js'
+import { getNamedPlaces, getPlaces, namePlaceHere, openLocationSettings, setPlaceQuiet, setPlaces, type PlacesSettings } from '../../lib/ipc.js'
+import { LOCATION_SETTINGS, SYSTEM_NAME } from '../../lib/platform.js'
 import { showToast } from '../../lib/toast.js'
 import { SegmentedControl } from '../buttons/SegmentedControl.js'
 import { Switch } from '../buttons/Switch.js'
@@ -10,6 +13,9 @@ import { SettingsEmpty, SettingsGroup, SettingsPage, SettingsRow } from './Setti
 // the places you name where you stand (Home, Work), each linking the notes
 // made inside it or recording nothing. Turning it on agrees to the lookup
 // that names a place, OpenStreetMap's, which your location reaches then.
+// While it's on, a row says what the window knows of where you are: when
+// the system keeps your location from Aleph, it says where to allow it,
+// with a button to that pane. Its words change in place, with no motion.
 
 const PRECISIONS = [
   { id: 'address', label: 'Address' },
@@ -17,10 +23,27 @@ const PRECISIONS = [
   { id: 'city', label: 'City' },
 ] as const
 
+/** What the location row says for each state: the system's settings named where it can open them. */
+function locationWords(state: LocationState): string {
+  const where = LOCATION_SETTINGS === null ? 'in your system’s location settings' : `under ${LOCATION_SETTINGS}`
+  switch (state.kind) {
+    case 'found':
+      return `Aleph knows where you are, to within about ${Math.max(10, Math.round(state.accuracy / 10) * 10)} metres.`
+    case 'denied':
+      return `${SYSTEM_NAME} doesn’t let Aleph read your location. Allow Aleph ${where}.`
+    case 'unavailable':
+      return `${SYSTEM_NAME} couldn’t tell where you are. Check that location services are on ${where}.`
+    default:
+      return 'Reading where you are…'
+  }
+}
+
 export function PlacesSection() {
   const [settings, setSettings] = useState<PlacesSettings | null>(null)
   const [named, setNamed] = useState<Array<{ id: string; name: string; radius: number; quiet: boolean }>>([])
   const [naming, setNaming] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const location = useLocationState()
   const refresh = () => void getNamedPlaces().then(setNamed, () => setNamed([]))
   useEffect(() => {
     void getPlaces().then(setSettings)
@@ -31,23 +54,42 @@ export function PlacesSection() {
     setSettings(await setPlaces(patch))
     window.dispatchEvent(new Event('aleph:places-changed'))
   }
+  // A place named where you stand waits for a fresh reading: the last one may be gone or stale.
   const name = async () => {
     const text = naming?.trim() ?? ''
-    if (text === '') return
+    if (text === '' || busy) return
+    setBusy(true)
     try {
-      await namePlaceHere(text)
-      setNaming(null)
-      refresh()
+      const where = await readPlaceNow()
+      if (where.kind !== 'found') {
+        showToast(locationWords(where))
+      } else {
+        await namePlaceHere(text)
+        setNaming(null)
+        refresh()
+      }
     } catch (err) {
-      showToast(err instanceof Error ? err.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : 'The place couldn’t be named.')
+      showToast(errorWords(err, 'The place couldn’t be named.'))
+    } finally {
+      setBusy(false)
     }
   }
+  const blocked = location.kind === 'denied' || location.kind === 'unavailable'
   return (
     <SettingsPage>
-      <SettingsGroup note="Only where a note was made, never where it's edited. Turned on, your location goes to OpenStreetMap to name the place, and macOS asks once whether Aleph may read it.">
-        <SettingsRow label="Record where notes are made" description="Each new row links to the place it was made in, shown on its page.">
+      <SettingsGroup note={`Only where a note was made, never where it's edited. Turned on, your location goes to OpenStreetMap to name the place, and ${SYSTEM_NAME} asks once whether Aleph may read it.`}>
+        <SettingsRow label="Record where notes are made" description="Each new row links to the place it was made in, shown on its page and in its bullet's tooltip.">
           <Switch checked={settings.on} onChange={(on) => void set({ on })} label="Record where notes are made" />
         </SettingsRow>
+        {settings.on && (
+          <SettingsRow label="Where you are" description={locationWords(location)}>
+            {blocked && LOCATION_SETTINGS !== null && (
+              <button type="button" className="btn" onClick={() => void openLocationSettings()}>
+                Open location settings
+              </button>
+            )}
+          </SettingsRow>
+        )}
         <SettingsRow label="How finely" description="Neighbourhood is about a kilometre; address about fifty metres; city about ten.">
           <SegmentedControl segments={PRECISIONS} value={settings.precision} onChange={(precision) => void set({ precision })} label="How finely" />
         </SettingsRow>
@@ -63,8 +105,8 @@ export function PlacesSection() {
           ) : (
             <>
               <input className="input" autoFocus aria-label="The place's name" placeholder="Home" value={naming} onChange={(e) => setNaming(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void name()} />
-              <button type="button" className="btn" onClick={() => void name()}>
-                Name it
+              <button type="button" className="btn" disabled={busy} onClick={() => void name()}>
+                {busy ? 'Reading where you are…' : 'Name it'}
               </button>
               <button type="button" className="btn btn--ghost" onClick={() => setNaming(null)}>
                 Cancel

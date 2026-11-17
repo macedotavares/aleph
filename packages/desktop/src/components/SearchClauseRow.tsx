@@ -409,6 +409,7 @@ const RELATIONS: Array<{ value: SearchRelation; label: string; notLabel: string 
   { value: 'linked-from', label: 'linked from', notLabel: 'not linked from' },
   { value: 'references', label: 'references', notLabel: "doesn't reference" },
   { value: 'part-of', label: 'part of', notLabel: 'not part of' },
+  { value: 'made-at', label: 'made at', notLabel: 'not made at' },
 ]
 
 // Each relation, then each negated, as the task row lists its choices: Not

@@ -6,6 +6,10 @@
 // `CmdOrCtrl`.
 
 export const IS_MAC = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform)
+const IS_WINDOWS = typeof navigator !== 'undefined' && /Win/.test(navigator.platform)
+
+/** Where the system lets an app read its location, in its own words; null where Aleph can't open it. */
+export const LOCATION_SETTINGS = IS_MAC ? 'System Settings › Privacy & Security › Location Services' : IS_WINDOWS ? 'Settings › Privacy & security › Location' : null
 
 /** The file manager's own words for showing a folder: Finder on the Mac. */
 export const REVEAL_IN_FILES = IS_MAC ? 'Show in Finder' : 'Show in folder'

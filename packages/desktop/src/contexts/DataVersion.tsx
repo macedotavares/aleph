@@ -1639,13 +1639,15 @@ export function useTopicVersion(topic: string): number {
 
 /**
  * Several topics as one version, which moves when any of them does: a read
- * that shows what more than one kind of change lands.
+ * that shows what more than one kind of change lands. No topics subscribe
+ * to nothing, a row with nothing to follow included.
  */
 export function useTopicVersions(topics: readonly string[]): number {
   const { subscribe, getVersion } = useContext(DataVersionContext)
   const key = topics.join('\u0000')
   const sub = useCallback(
     (cb: () => void) => {
+      if (key === '') return () => {}
       const offs = key.split('\u0000').map((t) => subscribe(t, cb))
       return () => offs.forEach((off) => off())
     },
@@ -1653,7 +1655,7 @@ export function useTopicVersions(topics: readonly string[]): number {
   )
   // The global topic counts once per topic in `getVersion`; the sum still
   // moves whenever any of them does.
-  return useSyncExternalStore(sub, () => key.split('\u0000').reduce((sum, t) => sum + getVersion(t), 0))
+  return useSyncExternalStore(sub, () => (key === '' ? 0 : key.split('\u0000').reduce((sum, t) => sum + getVersion(t), 0)))
 }
 
 /**

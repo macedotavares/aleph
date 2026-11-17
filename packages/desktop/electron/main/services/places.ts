@@ -10,7 +10,7 @@
 // one. Nothing here reaches the web: `lookup` does, and asks first.
 
 import type { Ctx } from './context.js'
-import { addPropertyValue, addTag, createBlock, createPropertyDefinition, getPropertyDefinitions, updatePropertyDefinition } from './blocks.js'
+import { addPropertyValue, addTag, addTagProperty, createBlock, createPropertyDefinition, getPropertyDefinitions, getTagSchema, updatePropertyDefinition } from './blocks.js'
 import { fieldRowId } from './tag-fields.js'
 import { FIELDS_KIND, OPTIONS_KIND, TAGS_BLOCK_ID, TEMPLATE_KIND } from '@aleph/shared'
 
@@ -75,13 +75,21 @@ export function placeAround(ctx: Ctx, reading: Reading): string | 'quiet' | null
   return place.quiet ? 'quiet' : place.id
 }
 
-/** The part-of field: the one a field's settings mark so, else one made once. */
+/** The places' own part-of field's name: a field of yours marked part-of (a project's) is never taken. */
+export const PLACE_PART_OF = 'part of'
+
+/** The places' part-of field, found by its name; null when there is none yet. */
+function placePartOf(ctx: Ctx): string | null {
+  return getPropertyDefinitions(ctx).find((d) => d.name === PLACE_PART_OF)?.id ?? null
+}
+
+/** The places' part-of field, made once, marked part-of and bound to #place, so a place's page shows it. */
 function partOfField(ctx: Ctx): string {
-  const existing = getPropertyDefinitions(ctx).find((d) => d.partOf)
-  if (existing !== undefined) return existing.id
-  const made = createPropertyDefinition(ctx, 'part of', 'node', false).id
-  updatePropertyDefinition(ctx, made, { partOf: true })
-  return made
+  const found = getPropertyDefinitions(ctx).find((d) => d.name === PLACE_PART_OF)
+  const id = found?.id ?? createPropertyDefinition(ctx, PLACE_PART_OF, 'node', false).id
+  if (found?.partOf !== true) updatePropertyDefinition(ctx, id, { partOf: true })
+  if (!getTagSchema(ctx, PLACE_TAG).some((p) => p.propertyId === id)) addTagProperty(ctx, PLACE_TAG, id)
+  return id
 }
 
 /** The place above `id`, by its part-of field, or null. */
@@ -196,8 +204,19 @@ export function stampMadeAt(ctx: Ctx, ids: readonly string[], place: string): vo
 /** Where a node was made, as its page says it: its place and the places above, finest first. */
 export function madeIn(ctx: Ctx, id: string): Array<{ id: string; name: string }> {
   const place = ctx.db.prepare('SELECT made_at FROM blocks WHERE id = ?').pluck().get(id) as string | null | undefined
-  if (place == null) return []
-  const field = getPropertyDefinitions(ctx).find((d) => d.partOf)?.id ?? null
+  return place == null ? [] : placeChain(ctx, place, placePartOf(ctx))
+}
+
+/** A place and the places above it, finest first, as a row's tooltip names them: each place asked, by its id. */
+export function placeChains(ctx: Ctx, ids: readonly string[]): Record<string, Array<{ id: string; name: string }>> {
+  const field = placePartOf(ctx)
+  const out: Record<string, Array<{ id: string; name: string }>> = {}
+  for (const id of new Set(ids)) out[id] = placeChain(ctx, id, field)
+  return out
+}
+
+/** `place` and the places above it by the part-of field, finest first; six at most, a place in the Trash ending it. */
+function placeChain(ctx: Ctx, place: string, field: string | null): Array<{ id: string; name: string }> {
   const out: Array<{ id: string; name: string }> = []
   const seen = new Set<string>()
   for (let at: string | null = place; at !== null && !seen.has(at) && out.length < 6; at = field === null ? null : parentOf(ctx, at, field)) {

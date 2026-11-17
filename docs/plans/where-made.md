@@ -99,9 +99,11 @@ unless you publish them.
   one with the smallest radius, so a named place comes before the
   neighbourhood; a quiet one records nothing. Outside, the lookup's
   country, city, neighbourhood and street are made once each, in the
-  Library tagged #place, each part of the one above by the part-of field
-  (made once as "part of" when no field is marked so). Radii: 50 m, 1 km,
-  10 km, 500 km.
+  Library tagged #place, each part of the one above by the places' own
+  field, "part of", made once, marked part-of and bound to #place. Radii:
+  50 m, 1 km, 10 km, 500 km. Changed 2026-11-17: the first build took any
+  field marked part-of, and chained your places by your project field
+  (`projecto`); a field of yours is never taken now.
 - **The stamp**: after a gesture that makes rows (`create_block`,
   `apply_outline_edit`, `paste_rows`, `duplicate_rows`), its new rows (none
   of the workspace's own structure, none a place) take the place,
@@ -116,7 +118,24 @@ unless you publish them.
   the neighbourhood the lookup names there. Taken as: no map to confirm on.
 - **The page**: "Made in Alvalade, Lisboa, Portugal" under its title, each
   place opening its page.
-- **Not built**: the phone half (its captures carrying their reading), and
-  a search by place; both filed.
-- Checks: `places.test.ts`, `load-version.test.ts`, `document.test.ts`,
-  `e2e/where-made.spec.ts` (emulated location, a stand-in lookup).
+- **The row** (2026-11-17, your word): its bullet's tooltip says it under
+  the times, "Made in Casa, Aleixo, Porto, Portugal". A row's read brings
+  its place's id (`RowFacts.madeAt`); the window reads each place's names
+  once (`get_place_chains`, `lib/place-lines.ts`) and again when a change
+  set names a place of the chain.
+- **A search by place** (2026-11-17): + Place in a search node's or a
+  view's filter adds "Node made at …", the relation `made-at`, which takes
+  the rows made at the place or at any place part of it, by the places'
+  field (`relationSql`, kept by `search-kept.ts` as a part-of read).
+- **When the system won't tell** (2026-11-17, from your report that macOS
+  never asked): Settings › Places says, while it's on, what the window
+  knows of where you are ("to within about 20 metres", or that the system
+  keeps it from Aleph or couldn't tell), with Open location settings to the
+  system's pane (`LOCATION_SETTINGS_URL`); naming a place reads again first
+  and says why it can't. Why macOS didn't ask stays open: the usage
+  descriptions are in the app's Info.plist.
+- **Not built**: the phone half (its captures carrying their reading);
+  filed.
+- Checks: `places.test.ts`, `row-facts.test.ts`, `load-version.test.ts`,
+  `document.test.ts`, `e2e/where-made.spec.ts` (emulated location, a
+  stand-in lookup), `e2e/search-criteria.spec.ts` (the place clause).

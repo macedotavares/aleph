@@ -12,13 +12,14 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { generateKeyBetween } from '@aleph/shared'
-import { HOME, SCENARIOS, SOURCE, seeded, walkOps, type Check } from '../../../test-support/writer-workspace.js'
+import { HOME, PROJECT, SCENARIOS, SOURCE, STEP, seeded, walkOps, type Check } from '../../../test-support/writer-workspace.js'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import type { BlockWithPlacement } from '@aleph/shared'
 import { createBlock, getBlock, getBlockProperties, getPlaceCount, getReferenceCount, getRenderingCount, readTaggedWindow } from './blocks.js'
 import type { Ctx } from './context.js'
 import { getBlockReferences, getChildren, getChildrenOf, getInverseRelations, getPinnedBlocks, getUnlinkedMentions, isClonePlacement } from './placements.js'
+import { stampMadeAt } from './places.js'
 import { ROW_FACTS_CAP } from './row-facts.js'
 import { repeatTask } from './task-repeat.js'
 import { setBlockView } from './views.js'
@@ -94,10 +95,14 @@ function factsRead(ctx: Ctx, id: string) {
   }
 }
 
-/** Where the block came from, and who changed it, by its own row (F6). */
-function originRead(id: string): { origin?: string; changedBy?: string } {
-  const row = db.prepare('SELECT origin, changed_by FROM blocks WHERE id = ?').get(id) as { origin: string | null; changed_by: string | null }
-  return { ...(row.origin ? { origin: row.origin } : {}), ...(row.changed_by ? { changedBy: row.changed_by } : {}) }
+/** Where the block came from, who changed it (F6), and the place it was made in, by its own row. */
+function originRead(id: string): { origin?: string; changedBy?: string; madeAt?: string } {
+  const row = db.prepare('SELECT origin, changed_by, made_at FROM blocks WHERE id = ?').get(id) as { origin: string | null; changed_by: string | null; made_at: string | null }
+  return {
+    ...(row.origin ? { origin: row.origin } : {}),
+    ...(row.changed_by ? { changedBy: row.changed_by } : {}),
+    ...(row.made_at ? { madeAt: row.made_at } : {}),
+  }
 }
 
 /** Whether the block has a planning line or a repeat done, by its own row. */
@@ -198,6 +203,15 @@ describe("a row's facts are the reads they replace", () => {
     }
     expect([...seen].sort()).toEqual(['held', 'none', 'shown'])
   }, 120_000)
+
+  it('after a row is stamped with the place it was made in', () => {
+    const ctx = ctxOf()
+    const place = createBlock(ctx, 'Casa', null, null, 'a0').block.id
+    stampMadeAt(ctx, [STEP], place)
+    expect(getChildrenOf(ctx, [PROJECT])[0]!.find(r => r.block.id === STEP)?.facts?.madeAt).toBe(place)
+    const wrong = [...wrongFacts(ctx), ...wrongEntries(ctx)]
+    if (wrong.length > 0) expect.fail(wrong.join('\n  '))
+  })
 })
 
 describe("a long list's facts", () => {

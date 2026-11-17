@@ -565,7 +565,7 @@ function anchorsOf(node: FilterNode): Set<string> | null {
   }
 }
 
-const PAST_RELATIONS: ReadonlySet<string> = new Set(['descendant-of', 'ancestor-of', 'linked-from', 'part-of'])
+const PAST_RELATIONS: ReadonlySet<string> = new Set(['descendant-of', 'ancestor-of', 'linked-from', 'part-of', 'made-at'])
 
 /** What `node` reads past the blocks it lists, or null for nothing. */
 function pastReadsOf(node: FilterNode): PastReads | null {
@@ -577,7 +577,7 @@ function pastReadsOf(node: FilterNode): PastReads | null {
       if (n.relation === 'descendant-of') out.below.push(n.target)
       else if (n.relation === 'ancestor-of') out.above.push(n.target)
       else if (n.relation === 'linked-from') out.linkedFrom.push(n.target)
-      else if (n.relation === 'part-of') out.partOf = true
+      else if (n.relation === 'part-of' || n.relation === 'made-at') out.partOf = true
     }
   }
   walk(node)

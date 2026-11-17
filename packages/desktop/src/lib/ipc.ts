@@ -161,6 +161,7 @@ declare global {
       setPlaces(patch: Partial<PlacesSettings>): Promise<PlacesSettings | null>
       placeReading(reading: { lat: number; lon: number; accuracy: number }): Promise<void>
       namePlaceHere(name: string): Promise<string>
+      openLocationSettings(): Promise<boolean>
       keepPageEstimate(url: string): Promise<KeepEstimate>
       keepPage(request: { rowId: string; url: string; title: string; parts: KeepParts }): Promise<KeptPage>
       onKeepPageProgress(callback: (progress: KeepProgress) => void): () => void
@@ -632,9 +633,19 @@ export function namePlaceHere(name: string): Promise<string> {
   return window.aleph.namePlaceHere(name)
 }
 
+/** Open the system's pane that lets Aleph read where the computer is; false where there is none. */
+export function openLocationSettings(): Promise<boolean> {
+  return window.aleph.openLocationSettings()
+}
+
 /** Where a node was made: its place and the places above it, finest first. */
 export function getMadeIn(id: string): Promise<Array<{ id: string; name: string }>> {
   return invoke<Array<{ id: string; name: string }>>('get_made_in', { id })
+}
+
+/** Each place asked and the places above it, finest first, by the place's id. */
+export function getPlaceChains(ids: readonly string[]): Promise<Record<string, Array<{ id: string; name: string }>>> {
+  return invoke<Record<string, Array<{ id: string; name: string }>>>('get_place_chains', { ids })
 }
 
 export function getNamedPlaces(): Promise<Array<{ id: string; name: string; radius: number; quiet: boolean }>> {

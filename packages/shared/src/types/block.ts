@@ -301,6 +301,11 @@ export interface RowFacts {
    */
   origin?: string
   changedBy?: string
+  /**
+   * The place it was made in, by id (docs/plans/where-made.md): its bullet's
+   * tooltip names it, with the places above it. Present only then.
+   */
+  madeAt?: string
 }
 
 /**

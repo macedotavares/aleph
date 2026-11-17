@@ -229,6 +229,7 @@ export const HANDLERS: Record<string, Handler> = {
   get_list_filter_counts: (c, x) => listFilter.listFilterCounts(c, a(x, 'list')),
   // Where a node was made (docs/plans/where-made.md).
   get_made_in: (c, x) => places.madeIn(c, a(x, 'id')),
+  get_place_chains: (c, x) => places.placeChains(c, a<string[]>(x, 'ids')),
   get_named_places: (c) => places.namedPlaces(c),
   set_place_quiet: (c, x) => places.setPlaceQuiet(c, a(x, 'id'), a(x, 'quiet')),
   placements_under: (c, x) => placements.placementsUnder(c, a(x, 'rootId'), a(x, 'placementIds')),

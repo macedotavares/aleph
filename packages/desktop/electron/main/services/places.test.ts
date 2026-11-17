@@ -13,10 +13,11 @@ import { HOME, SOURCE } from '../../../test-support/writer-workspace.js'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { serializeWorkspace } from '../org-sync/sync.js'
-import { createBlock } from './blocks.js'
+import { createBlock, createPropertyDefinition, updatePropertyDefinition } from './blocks.js'
 import type { Ctx } from './context.js'
 import { madeIn, metersBetween, namePlaceHere, placeFor, rowsMadeSince, setPlaceQuiet, stampMadeAt, type Lookup } from './places.js'
 import { positionAfterLast } from './positions.js'
+import { executeSearchQuery } from './search.js'
 
 let dir: string
 let db: Database
@@ -62,6 +63,14 @@ describe('where a node was made', () => {
     expect(db.prepare("SELECT COUNT(*) FROM blocks WHERE content = 'Lisboa'").pluck().get()).toBe(1)
   })
 
+  it("chains places by a field of their own, never a field of yours marked part-of", async () => {
+    const yours = createPropertyDefinition(ctx(), 'projecto', 'node', false).id
+    updatePropertyDefinition(ctx(), yours, { partOf: true })
+    const place = (await placeFor(ctx(), ALVALADE, 'neighbourhood', lookup))!
+    expect(db.prepare('SELECT COUNT(*) FROM block_properties WHERE property_id = ?').pluck().get(yours)).toBe(0)
+    expect(madeIn(ctx(), stampAndMade(place)).map((p) => p.name)).toEqual(['Alvalade', 'Lisboa', 'Portugal'])
+  })
+
   it('takes a named place ahead of the neighbourhood, and records nothing in a quiet one', async () => {
     const alvalade = (await placeFor(ctx(), ALVALADE, 'neighbourhood', lookup))!
     const home = namePlaceHere(ctx(), 'Home', HOME_SPOT, 150, alvalade)
@@ -70,6 +79,20 @@ describe('where a node was made', () => {
     expect(madeIn(ctx(), stampAndMade(home)).map((p) => p.name)).toEqual(['Home', 'Alvalade', 'Lisboa', 'Portugal'])
     setPlaceQuiet(ctx(), home, true)
     expect(await placeFor(ctx(), HOME_SPOT, 'neighbourhood', lookup)).toBeNull()
+  })
+
+  it('is found by "made at", following part-of up the chain', async () => {
+    const alvalade = (await placeFor(ctx(), ALVALADE, 'neighbourhood', lookup))!
+    const home = namePlaceHere(ctx(), 'Home', HOME_SPOT, 150, alvalade)
+    const atHome = stampAndMade(home)
+    const inAlvalade = stampAndMade(alvalade)
+    const elsewhere = createBlock(ctx(), 'Made nowhere', null, HOME, positionAfterLast(db, HOME)).block.id
+    const lisboa = db.prepare("SELECT id FROM blocks WHERE content = 'Lisboa'").pluck().get() as string
+    const found = (await executeSearchQuery(ctx(), 'made-at-probe', { filter: { kind: 'relation', relation: 'made-at', target: lisboa } })).map((r) => r.block.id)
+    expect(found).toEqual(expect.arrayContaining([atHome, inAlvalade]))
+    expect(found).not.toContain(elsewhere)
+    const atHomeOnly = (await executeSearchQuery(ctx(), 'made-at-probe', { filter: { kind: 'relation', relation: 'made-at', target: home } })).map((r) => r.block.id)
+    expect(atHomeOnly).toEqual([atHome])
   })
 
   it('stamps the rows a gesture made, none of the workspace’s own, and writes them back', async () => {

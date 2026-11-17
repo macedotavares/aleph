@@ -13,6 +13,13 @@ import { hostname } from 'node:os'
 export const IS_MAC = process.platform === 'darwin'
 export const IS_WINDOWS = process.platform === 'win32'
 
+/** The system's pane that lets an app read its location (Settings › Places); null where there is none to open. */
+export const LOCATION_SETTINGS_URL = IS_MAC
+  ? 'x-apple.systempreferences:com.apple.preference.security?Privacy_LocationServices'
+  : IS_WINDOWS
+    ? 'ms-settings:privacy-location'
+    : null
+
 /**
  * The window's see-through material: the Mac's sidebar vibrancy behind a
  * transparent page. None elsewhere, where a transparent background would

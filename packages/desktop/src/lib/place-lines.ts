@@ -1,0 +1,99 @@
+// Where a row was made, as its bullet's tooltip says it under its times
+// (docs/plans/where-made.md): "Made in Casa, Aleixo, Porto, Portugal".
+//
+// A row's read brings its place's id (`RowFacts.madeAt`). The names are read
+// here once a place, in one call for the rows that mount together, and held
+// for the window's life: a workspace has a handful of places, and every row
+// made in one shares its line. A change set that names a place of the chain
+// (its `block:` topic: renamed, moved under another, trashed) reads it again,
+// once, by the first row that sees it; a row mounting after such a change
+// with none on screen sees it too, since its version is no longer the one
+// the line was read at.
+
+import { useEffect, useSyncExternalStore } from 'react'
+import { useTopicVersions } from '../contexts/DataVersion.js'
+import { getPlaceChains } from './ipc.js'
+
+type Chain = ReadonlyArray<{ id: string; name: string }>
+
+interface Entry {
+  chain: Chain | null
+  /** The topics' version the chain was read at; null until a row first sees it. */
+  seen: number | null
+  reading: boolean
+}
+
+const entries = new Map<string, Entry>()
+const listeners = new Set<() => void>()
+const NO_TOPICS: readonly string[] = []
+let asked = new Set<string>()
+let flushing = false
+
+function notify(): void {
+  for (const listener of listeners) listener()
+}
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener)
+  return () => listeners.delete(listener)
+}
+
+const subscribeNone = () => () => {}
+
+/** Read a place's chain, with the others asked in the same tick. */
+function read(id: string): void {
+  let entry = entries.get(id)
+  if (entry === undefined) entries.set(id, (entry = { chain: null, seen: null, reading: false }))
+  if (entry.reading) return
+  entry.reading = true
+  asked.add(id)
+  if (flushing) return
+  flushing = true
+  queueMicrotask(() => {
+    flushing = false
+    const ids = [...asked]
+    asked = new Set()
+    const done = (chains: Record<string, Chain> | null) => {
+      for (const id of ids) {
+        const e = entries.get(id)
+        if (e === undefined) continue
+        e.reading = false
+        if (chains !== null) e.chain = chains[id] ?? []
+      }
+      notify()
+    }
+    void getPlaceChains(ids).then(done, () => done(null))
+  })
+}
+
+/** The words a row's tooltip adds under its times, for the place it was made in; undefined for none. */
+export function usePlaceLine(placeId: string | undefined): string | undefined {
+  const chain = useSyncExternalStore(placeId === undefined ? subscribeNone : subscribe, () =>
+    placeId === undefined ? undefined : (entries.get(placeId)?.chain ?? undefined),
+  )
+  const topics = placeId === undefined ? NO_TOPICS : chain !== undefined ? chain.map((p) => `block:${p.id}`) : [`block:${placeId}`]
+  const version = useTopicVersions(topics)
+  useEffect(() => {
+    if (placeId === undefined) return
+    const entry = entries.get(placeId)
+    if (entry === undefined || (entry.chain === null && !entry.reading)) return read(placeId)
+    if (entry.chain === null) return
+    if (entry.seen === null) entry.seen = version
+    else if (entry.seen !== version) {
+      entry.seen = version
+      read(placeId)
+    }
+  }, [placeId, version, chain])
+  return chain !== undefined && chain.length > 0 ? placeLine(chain) : undefined
+}
+
+/** "Made in Casa, Aleixo, Porto, Portugal": the place, then the places above it. */
+export function placeLine(chain: Chain): string {
+  return `Made in ${chain.map((p) => p.name).join(', ')}`
+}
+
+/** A bullet's tooltip: its times, and under them where it was made. */
+export function bulletTitle(times: string | undefined, place: string | undefined): string | undefined {
+  if (place === undefined) return times
+  return times === undefined ? place : `${times}\n${place}`
+}

@@ -169,16 +169,25 @@ export function linkTags(ctx: Ctx, ids: readonly string[]): Record<string, strin
  * the blocks with dates a row's read doesn't bring (`dated`): a planning
  * line, or a repeat done.
  */
-/** Each block's origin and the app that changed it since your last edit, where it has either (F6). */
-export function batchOriginFacts(ctx: Ctx, blockIds: readonly string[]): Map<string, { origin?: string; changedBy?: string }> {
-  const out = new Map<string, { origin?: string; changedBy?: string }>()
+/**
+ * Where each block came from, where it has any of it: its origin, the app
+ * that changed it since your last edit (F6), and the place it was made in
+ * (docs/plans/where-made.md).
+ */
+export function batchOriginFacts(ctx: Ctx, blockIds: readonly string[]): Map<string, Pick<RowFacts, 'origin' | 'changedBy' | 'madeAt'>> {
+  const out = new Map<string, Pick<RowFacts, 'origin' | 'changedBy' | 'madeAt'>>()
   if (blockIds.length === 0) return out
-  for (const [id, origin, changedBy] of statement(
+  for (const [id, origin, changedBy, madeAt] of statement(
     ctx.db,
-    `SELECT id, origin, changed_by FROM blocks WHERE id ${IN} AND (origin IS NOT NULL OR changed_by IS NOT NULL)`,
+    `SELECT id, origin, changed_by, made_at FROM blocks
+      WHERE id ${IN} AND (origin IS NOT NULL OR changed_by IS NOT NULL OR made_at IS NOT NULL)`,
     { raw: true },
-  ).all(JSON.stringify([...new Set(blockIds)])) as Array<[string, string | null, string | null]>) {
-    out.set(id, { ...(origin !== null && origin !== '' ? { origin } : {}), ...(changedBy !== null && changedBy !== '' ? { changedBy } : {}) })
+  ).all(JSON.stringify([...new Set(blockIds)])) as Array<[string, string | null, string | null, string | null]>) {
+    out.set(id, {
+      ...(origin !== null && origin !== '' ? { origin } : {}),
+      ...(changedBy !== null && changedBy !== '' ? { changedBy } : {}),
+      ...(madeAt !== null ? { madeAt } : {}),
+    })
   }
   return out
 }

@@ -89,6 +89,7 @@ import { ActionAutocomplete, FieldCandidateAutocomplete, MentionAutocomplete, Se
 import { entryKey, useFieldNamePicker, type FieldChoice } from '../hooks/useFieldNamePicker.js'
 import { BlockBulletSmart } from './BlockBulletSmart.js'
 import { blockTimesTitle } from '../lib/block-times.js'
+import { bulletTitle, usePlaceLine } from '../lib/place-lines.js'
 import { useSpellcheck } from '../lib/spellcheck.js'
 import { bulletGlyphFor } from '../lib/bullet-glyph.js'
 import { usePropertyDefinitionTypes } from '../contexts/PropertyDefinitionsContext.js'
@@ -2817,6 +2818,9 @@ function OutlineItemRow({
   const originSaid = originWords(item.facts?.origin, item.facts?.changedBy)
   const originFrom = item.facts?.origin === undefined ? null : parseOrigin(item.facts.origin).from
   const originIcon = originFrom === 'phone' ? 'phone' : originFrom === 'pasted' ? 'clipboard_paste' : 'bot'
+  // The bullet's tooltip: its times, and under them where it was made.
+  const madeAtLine = usePlaceLine(item.facts?.madeAt)
+  const bulletTimesTitle = bulletTitle(blockTimesTitle(item.block.createdAt, item.block.updatedAt), madeAtLine)
   const removeShownTag = isVirtualPill ? linkTargetTags.removeTag : removeTag
 
   // The pill hook owns the editor's pill-mode state and all the keyboard
@@ -3500,7 +3504,7 @@ function OutlineItemRow({
           bullet={
             <BlockBulletSmart
               blockId={item.block.id}
-              title={blockTimesTitle(item.block.createdAt, item.block.updatedAt)}
+              title={bulletTimesTitle}
               ancestorIds={ancestorIds}
               hasHiddenContent={bulletHasHiddenContent}
               hasContent={bulletHasHiddenContent && hasContent}
@@ -3607,7 +3611,7 @@ function OutlineItemRow({
       bullet={
         <BlockBulletSmart
           blockId={item.block.id}
-          title={blockTimesTitle(item.block.createdAt, item.block.updatedAt)}
+          title={bulletTimesTitle}
           ancestorIds={ancestorIds}
           hasHiddenContent={bulletHasHiddenContent}
           hasContent={bulletHasHiddenContent && hasContent}

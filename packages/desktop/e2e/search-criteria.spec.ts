@@ -302,3 +302,40 @@ ${drawer(DOING)}`
     await ws.close()
   }
 })
+
+// Where a node was made (docs/plans/where-made.md): + Place finds the rows
+// made at a place, or at any place part of it.
+test('a place clause finds the rows made there, places part of it included', async () => {
+  const PART_OF = 'a1000000-0000-4000-a000-000800000077'
+  const place = (n: number) => `ab000000-0000-4000-a000-0008000000${String(n).padStart(2, '0')}`
+  const ws = await launchWith(`* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Library
+${drawer('00000000-0000-0000-0000-000000000002')}*** Shelf
+${drawer(SEARCH, ':KIND: search\n:QUERY: {"filter":{"kind":"all","children":[]}}\n')}*** Portugal  :place:
+${drawer(place(1))}*** Lisboa  :place:
+${drawer(place(2), `:part_of: [[id:${place(1)}][Portugal]]\n`)}*** Alvalade  :place:
+${drawer(place(3), `:part_of: [[id:${place(2)}][Lisboa]]\n`)}*** Porto  :place:
+${drawer(place(4), `:part_of: [[id:${place(1)}][Portugal]]\n`)}*** Written in Alvalade
+${drawer(id(10), `:MADE_AT: [[id:${place(3)}]]\n`)}*** Written in Porto
+${drawer(id(11), `:MADE_AT: [[id:${place(4)}]]\n`)}*** Written nowhere
+${drawer(id(12))}** Properties
+${drawer('00000000-0000-0000-0000-000000000005')}*** part of
+${drawer(PART_OF, ':TYPE: node\n:MULTI: false\n:PART_OF: t\n')}`)
+  const { page } = ws
+  try {
+    await openShelf(page)
+    await addButton(page, '+ Place').click()
+    const clause = page.locator('.search-clause-row').last()
+    await expect(clause.locator('.search-clause-op-select')).toHaveValue('made-at')
+    await clause.locator('.search-clause-nodes .outline-item-add-row').click()
+    await expect(page.locator('.picker-search')).toBeFocused()
+    await page.keyboard.type('Lisboa')
+    await expect(page.locator('.picker-item .suggestion-row-title')).toHaveText(['Lisboa'])
+    await page.keyboard.press('Enter')
+    expect(await results(page)).toEqual(['Written in Alvalade'])
+    await clause.locator('.search-clause-op-select').selectOption('not-made-at')
+    expect(await results(page)).not.toContain('Written in Alvalade')
+  } finally {
+    await ws.close()
+  }
+})

@@ -1,8 +1,10 @@
 // Where a node was made (docs/plans/where-made.md): Settings › Places turned
 // on, the window reads where the Mac is (emulated here), a row made after
 // is stamped with the place the lookup names (a stand-in for OpenStreetMap),
-// the places made once, chained up to the country; its page says "Made in
-// Alvalade, Lisboa, Portugal". Off, nothing is read or recorded.
+// the places made once, chained up to the country; its bullet's tooltip and
+// its page say "Made in Alvalade, Lisboa, Portugal". Off, nothing is read or
+// recorded. Settings says what the window knows of where you are, and where
+// to allow it when the system can't tell.
 
 import { createServer, type Server } from 'node:http'
 import { expect, test } from '@playwright/test'
@@ -42,6 +44,8 @@ test('a row made with Places on links to where it was made, shown on its page', 
     await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Places' }).click()
     await expect(page.locator('.settings-pane-title')).toHaveText('Places')
     await page.getByLabel('Record where notes are made').click()
+    await expect(page.getByText(/Aleph knows where you are, to within about \d+ metres/)).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Open location settings' })).toHaveCount(0)
     await page.keyboard.press('Escape')
 
     await gotoSection(page, 'Home')
@@ -58,10 +62,40 @@ test('a row made with Places on links to where it was made, shown on its page', 
     const text = workspaceText(ws.dir)
     for (const place of ['Alvalade', 'Lisboa', 'Portugal']) expect(text).toContain(`* ${place}  :place:`)
 
+    // Its bullet's tooltip says where, under its times.
+    const row = page.locator('.outline-item-row', { has: page.locator('.block-editor-input', { hasText: 'Written in Alvalade' }) })
+    await expect(row.locator('[title*="Made in"]').first()).toHaveAttribute('title', /^Created .+\nMade in Alvalade, Lisboa, Portugal$/)
+    // A row made before it was on says nothing of where.
+    const first = page.locator('.outline-item-row', { has: page.locator('.block-editor-input', { hasText: 'A first row' }) })
+    await expect(first.locator('[title*="Made in"]')).toHaveCount(0)
+
     // Its page says where.
-    await page.locator('.outline-item-row', { has: page.locator('.block-editor-input', { hasText: 'Written in Alvalade' }) }).locator('.outline-item-bullet').first().dblclick()
+    await row.locator('.outline-item-bullet').first().dblclick()
     await expect(page.locator('.hoist-title')).toHaveText('Written in Alvalade')
     await expect(page.locator('.page-made-in')).toHaveText('Made in Alvalade, Lisboa, Portugal')
+  } finally {
+    await ws.close()
+  }
+})
+
+test('Settings says when the system can’t tell where you are, and where to allow it', async () => {
+  const ws = await launchWith(SOURCE, { env: { ALEPH_PLACES_URL: base } })
+  const { page } = ws
+  try {
+    const cdp = await page.context().newCDPSession(page)
+    // No coordinates: the reading fails as the system's would.
+    await cdp.send('Emulation.setGeolocationOverride', {})
+    await page.keyboard.press('Meta+,')
+    await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Places' }).click()
+    await page.getByLabel('Record where notes are made').click()
+    await expect(page.getByText(/couldn’t tell where you are\. Check that location services are on under System Settings/)).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Open location settings' })).toBeVisible()
+    // Naming a place reads again first, and says why it can't.
+    await page.getByRole('button', { name: 'Name where you are…' }).click()
+    await page.getByLabel("The place's name").fill('Casa')
+    await page.getByRole('button', { name: 'Name it' }).click()
+    await expect(page.locator('.toast')).toContainText('couldn’t tell where you are')
+    await expect(page.locator('.toast')).not.toContainText('AppError')
   } finally {
     await ws.close()
   }

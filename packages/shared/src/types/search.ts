@@ -153,6 +153,9 @@ export type SearchRelation =
   | 'linked-from'
   | 'references'
   | 'part-of'
+  // Made at a place, or at a place part of it (docs/plans/where-made.md):
+  // "made at Lisboa" finds what was made in Alvalade too.
+  | 'made-at'
 
 // `done` is when a task was ticked (O8b), kept as Org's `CLOSED:` line; a
 // block that isn't a done task has no such time and never matches.

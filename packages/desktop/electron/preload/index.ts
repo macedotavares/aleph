@@ -261,6 +261,7 @@ const api = {
   setPlaces: (patch: unknown): Promise<unknown> => ipcRenderer.invoke('aleph:set_places', patch),
   placeReading: (reading: unknown): Promise<void> => ipcRenderer.invoke('aleph:place_reading', reading),
   namePlaceHere: (name: string): Promise<string> => ipcRenderer.invoke('aleph:name_place_here', name),
+  openLocationSettings: (): Promise<boolean> => ipcRenderer.invoke('aleph:open_location_settings'),
   /** Keep page (docs/plans/keep-page.md): the size before you commit, the keep, and its progress. */
   keepPageEstimate: (url: string): Promise<unknown> => ipcRenderer.invoke('aleph:keep_page_estimate', url),
   keepPage: (request: unknown): Promise<unknown> => ipcRenderer.invoke('aleph:keep_page', request),
