@@ -8,9 +8,10 @@
 
 import type { ArticleBlock } from '@aleph/shared'
 import type { Ctx } from './context.js'
-import { addPropertyValue, addTag, addTagProperty, createBlock, findOrCreatePropertyDefinition, getTagSchema } from './blocks.js'
+import { addTag, addTagProperty, createBlock, findOrCreatePropertyDefinition, getTagSchema } from './blocks.js'
 import { positionAfterLast } from './positions.js'
 import { fieldRowId } from './tag-fields.js'
+import { addValueBlock } from './value-blocks.js'
 import { nowMs } from './context.js'
 
 /** The tag every kept page takes, made once. */
@@ -69,9 +70,10 @@ export function makeKeptPage(ctx: Ctx, input: KeepInput): { pageId: string; link
     const page = createBlock(ctx, title, null, null, 'a0').block.id
     addTag(ctx, page, PAGE_TAG)
     const fields = pageFields(ctx)
+    // Each value with its own block, as the field's editor makes it, so the page's fields show it at once.
     const value = (field: string, text: string) => {
       const def = fields.get(field)!
-      addPropertyValue(ctx, { id: fieldRowId(page, def), blockId: page, propertyId: def }, text, null)
+      addValueBlock(ctx, { id: fieldRowId(page, def), blockId: page, propertyId: def }, text, FIELDS.find(([name]) => name === field)![1])
     }
     value('Address', input.url)
     value('Kept', today())

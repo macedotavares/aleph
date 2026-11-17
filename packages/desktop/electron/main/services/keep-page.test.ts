@@ -59,6 +59,19 @@ describe('a kept page', () => {
     expect(fields['Address']).toEqual(['https://example.com/a'])
     expect(fields['Archived at']).toEqual(['https://web.archive.org/web/2026/https://example.com/a'])
     expect(fields['Kept']).toHaveLength(1)
+    // Each value with its own block, as the field's editor makes it: what a
+    // window showing the page's fields draws (a value with none showed only
+    // its key until a reload). The Date's holds an Org date.
+    const blocksOf = Object.fromEntries(
+      getBlockProperties(ctx(), made.pageId).map((p) => [
+        p.key,
+        p.values.map((v) => db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get((v as { refBlockId: string | null }).refBlockId ?? '') as string | undefined),
+      ]),
+    )
+    expect(blocksOf['Address']).toEqual(['https://example.com/a'])
+    expect(blocksOf['Archived at']).toEqual(['https://web.archive.org/web/2026/https://example.com/a'])
+    expect(blocksOf['Kept']![0]).toMatch(/^<\d{4}-\d{2}-\d{2} \w{3}>$/)
+    expect(fields['Kept']![0]).toMatch(/^\d{4}-\d{2}-\d{2}$/)
     const rows = getChildren(ctx(), made.pageId)
     expect(rows.map((r) => r.block.content)).toEqual(['[[file:assets/On keeping pages.html][On keeping pages (local copy)]]', 'An opening.', 'Why', 'How'])
     const why = rows.find((r) => r.block.content === 'Why')!.block.id

@@ -35,6 +35,7 @@ import { trashBlock } from './trash.js'
 import { refileByCreation } from './library-filing.js'
 import { positionAfterLast, positionBeforeFirst } from './positions.js'
 import { fieldRowId } from './tag-fields.js'
+import { addValueBlock } from './value-blocks.js'
 import { bringBack, takeAwayMade } from './take-away.js'
 
 type Db = Ctx['db']
@@ -132,7 +133,10 @@ export function addFieldValue(ctx: Ctx, blockId: string, field: string, given: F
           .get(container, value) as string | undefined) ?? null)
     if (ref === null) throw new Error(`“${value}” is none of ${field}'s options`)
   } else {
-    value = given
+    // Text, or a Date's: its own block, as the field's editor makes it, so a window showing the field draws it.
+    if (!def.multi) clearField(ctx, blockId, def.id)
+    addValueBlock(ctx, { id: fieldRowId(blockId, def.id), blockId, propertyId: def.id }, given, def.type)
+    return
   }
   if (!def.multi) clearField(ctx, blockId, def.id)
   addPropertyValue(ctx, { id: fieldRowId(blockId, def.id), blockId, propertyId: def.id }, value, ref)

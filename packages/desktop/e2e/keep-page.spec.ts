@@ -1,8 +1,9 @@
 // Keep page (docs/plans/keep-page.md): under a page's card, Keep page… offers
 // the article and a local copy (the archive left out: no web from a test);
 // the size shows before Keep; each part's line ticks as it lands; the kept
-// page is in the Library with its rows, its copy holds the page's image
-// inside it and none of its scripts; one undo takes it all back.
+// page is in the Library with its rows and its fields' values, its copy
+// holds the page's image inside it and none of its scripts; one undo takes
+// it all back.
 
 import { createServer, type Server } from 'node:http'
 import { readdirSync, readFileSync } from 'node:fs'
@@ -74,6 +75,11 @@ ${drawer('kp000000-0000-4000-a000-000000000001')}`)
     await panel.getByRole('button', { name: 'Open page' }).click()
     await expect(page.locator('.hoist-title')).toHaveText('On keeping pages')
     await expect(page.locator('.block-editor-input', { hasText: 'Why keep them' })).toBeVisible()
+    // Its fields show their values as it opens, with no reload: the address and the day it was kept.
+    const field = (name: string) =>
+      page.locator('.property-table-row').filter({ has: page.locator('.property-table-key .clone-pill', { hasText: new RegExp(`^${name}$`) }) }).first()
+    await expect(field('Address').locator('.property-field-values')).toContainText(url)
+    await expect(field('Kept').locator('.property-field-values')).toContainText(/\d/)
 
     // One undo takes the page and its link back.
     await page.keyboard.press('Meta+[')
