@@ -12,6 +12,7 @@ import { LIBRARY_BLOCK_ID } from '@aleph/shared'
 import { HOME, SOURCE } from '../../../test-support/writer-workspace.js'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
+import { serializeWorkspace } from '../org-sync/sync.js'
 import { TAGS_BLOCK_ID } from '@aleph/shared'
 import { createBlock, getBlockProperties, getBlockTags, updateBlock } from './blocks.js'
 import type { Ctx } from './context.js'
@@ -55,7 +56,8 @@ describe('a kept page', () => {
       archived: ['https://web.archive.org/web/2026/https://example.com/a'],
     })
     expect(getBlockTags(ctx(), made.pageId).map((t) => t.tag)).toEqual(['page'])
-    expect(db.prepare('SELECT parent_id FROM placements WHERE block_id = ?').pluck().all(made.pageId)).toEqual([LIBRARY_BLOCK_ID])
+    // Its home in the Library, and its place under your row.
+    expect(db.prepare('SELECT parent_id FROM placements WHERE block_id = ? ORDER BY rowid').pluck().all(made.pageId)).toEqual([LIBRARY_BLOCK_ID, row])
     const fields = Object.fromEntries(getBlockProperties(ctx(), made.pageId).map((p) => [p.key, p.values.map((v) => (v as { value: string }).value)]))
     expect(fields['Address']).toEqual(['https://example.com/a'])
     expect(fields['Archived at']).toEqual(['https://web.archive.org/web/2026/https://example.com/a'])
@@ -77,7 +79,14 @@ describe('a kept page', () => {
     expect(rows.map((r) => r.block.content)).toEqual(['[[file:assets/On keeping pages.html][On keeping pages (local copy)]]', 'An opening.', 'Why', 'How'])
     const why = rows.find((r) => r.block.content === 'Why')!.block.id
     expect(getChildren(ctx(), why).map((r) => r.block.content)).toEqual(['Because links rot.', 'How fast'])
-    expect(getChildren(ctx(), row).map((r) => r.block.content)).toEqual([`[[id:${made.pageId}][On keeping pages]]`])
+    // Under yours, the page itself, a reference, as a row holding one link becomes as it loses focus.
+    const under = getChildren(ctx(), row)
+    expect(under.map((r) => r.block.id)).toEqual([made.pageId])
+    expect(under[0]!.placement.isReference).toBe(true)
+    // The files read back as the session wrote them (2026-11-17: a row left holding the link became a reference at the next load).
+    const text = serializeWorkspace(db)
+    loadWorkspace(db, text)
+    expect(serializeWorkspace(db)).toBe(text)
     // A second keep binds no field twice.
     const again = makeKeptPage(ctx(), { rowId: row, url: 'https://example.com/b', title: 'B', blocks: null, copy: null, archived: [] })
     expect(getBlockProperties(ctx(), again.pageId).filter((p) => p.key === 'Address')).toHaveLength(1)

@@ -2,8 +2,9 @@
 // its own, tagged #page, its fields Address, Kept and Archived at (each found
 // by its role, whatever you name it: CLAUDE.md, rule 12, `own-roles.ts`), its rows
 // the article's blocks (a heading holds the paragraphs after it), the local
-// copy a file chip on its first row; and a row under yours linking to it,
-// so your row stays its link and keeps its card. Through
+// copy a file chip on its first row; and the page placed under your row, as
+// a row holding its link becomes as it loses focus (`convertToClone`), so
+// your row stays its link and keeps its card. Through
 // Aleph's own services, one transaction; the window keeps it as one undo
 // step. What reads the web is `../keep-page.ts`.
 
@@ -12,6 +13,7 @@ import type { Ctx } from './context.js'
 import { addTagProperty, createBlock, getTagSchema } from './blocks.js'
 import { addOwnTag, ownField } from './own-roles.js'
 import { positionAfterLast } from './positions.js'
+import { convertToClone } from './placements.js'
 import { fieldRowId } from './tag-fields.js'
 import { addValueBlock } from './value-blocks.js'
 
@@ -52,10 +54,13 @@ export interface KeepInput {
 }
 
 /**
- * Makes the kept page and a row under yours linking to it, in one
- * transaction: their ids.
+ * Makes the kept page and places it under your row, in one transaction: its
+ * id. The place is a reference, as a row holding one link becomes when it
+ * loses focus (`convertToClone`); a row left holding the link was made a
+ * reference by the next load, so the files read otherwise than the session
+ * wrote them (2026-11-17).
  */
-export function makeKeptPage(ctx: Ctx, input: KeepInput): { pageId: string; linkRowId: string } {
+export function makeKeptPage(ctx: Ctx, input: KeepInput): { pageId: string } {
   const { db } = ctx
   return db.transaction(() => {
     const title = plain(input.title) || input.url
@@ -79,8 +84,9 @@ export function makeKeptPage(ctx: Ctx, input: KeepInput): { pageId: string; link
       const id = createBlock(ctx, plain(block.text), null, parent, positionAfterLast(db, parent)).block.id
       if (block.level > 0) stack.push({ level: block.level, id })
     }
-    // A row under yours links to it: yours stays its address, and its card.
-    const linkRowId = createBlock(ctx, `[[id:${page}][${title}]]`, null, input.rowId, positionAfterLast(db, input.rowId)).block.id
-    return { pageId: page, linkRowId }
+    // Under yours, the page itself: yours stays its address, and its card.
+    const link = createBlock(ctx, `[[id:${page}][${title}]]`, null, input.rowId, positionAfterLast(db, input.rowId))
+    convertToClone(ctx, link.placement.id, page, true)
+    return { pageId: page }
   })()
 }

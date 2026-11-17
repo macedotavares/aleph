@@ -30,10 +30,9 @@ export interface KeepProgress {
   detail?: string
 }
 
-/** What a keep made: the page, and the row under yours that links to it. */
+/** What a keep made: the page, placed under your row too. */
 export interface KeptPage {
   pageId: string | null
-  linkRowId: string | null
   title: string
   failed: Array<keyof KeepParts>
 }

@@ -211,9 +211,10 @@ function KeepPage({ url, blockId, title, ask = 0, onCancel }: { url: string; blo
     const made = await keepPage({ rowId: blockId, url, title: estimate?.title ?? title, parts })
     setKept(made)
     setStage(made.pageId === null ? 'choosing' : 'kept')
-    if (made.pageId !== null && made.linkRowId !== null) {
+    if (made.pageId !== null) {
+      // The page's place under your row goes and comes back with the page.
       const label = `Keep page: ${made.title}`
-      historyStore.record(label, [{ kind: 'connectionStep', step: { app: null, label, undo: [{ op: 'take-away', id: made.linkRowId }, { op: 'take-away', id: made.pageId }], redo: [{ op: 'bring-back', id: made.pageId }, { op: 'bring-back', id: made.linkRowId }] } }], null)
+      historyStore.record(label, [{ kind: 'connectionStep', step: { app: null, label, undo: [{ op: 'take-away', id: made.pageId }], redo: [{ op: 'bring-back', id: made.pageId }] } }], null)
     }
     bump()
   }

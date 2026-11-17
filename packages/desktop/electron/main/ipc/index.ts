@@ -490,7 +490,7 @@ export function registerIpc(deps: IpcDeps): void {
         }
       }
     }
-    if (blocks === null && copy === null && archived.length === 0) return { pageId: null, linkRowId: null, title, failed }
+    if (blocks === null && copy === null && archived.length === 0) return { pageId: null, title, failed }
     const made = makeKeptPage(ctx, { rowId, url, title, blocks, copy, archived })
     return { ...made, title, failed }
   })
