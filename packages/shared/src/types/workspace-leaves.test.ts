@@ -5,7 +5,7 @@ const settings: WorkspaceSettings = {
   ...DEFAULT_WORKSPACE_SETTINGS,
   name: 'Showoff',
   text: { face: 'serif', size: 'default', width: 'standard' },
-  previews: { sites: { 'github.com': true, 'example.com': false }, readAhead: true },
+  previews: { on: true, sites: { 'github.com': true, 'example.com': false } },
   shortcuts: { 'row.add-tag': 'Mod+T' },
   sidebar: { recentCount: 10, sections: [{ id: 'recent', shown: true }, { id: 'pinned', shown: false }] },
   library: { view: null },
@@ -18,6 +18,7 @@ describe('settings as leaves (EA13c)', () => {
     expect(leaves.map(([path]) => path.join('.'))).toEqual([
       'library.view',
       'name',
+      'previews.on',
       'previews.sites.example.com',
       'previews.sites.github.com',
       'shortcuts.row.add-tag',
@@ -34,11 +35,11 @@ describe('settings as leaves (EA13c)', () => {
     const one = new Map(settingsLeaves(settings).map(l => [l[0].join('\u0000'), l]))
     // One device answers a site, the other turns read-ahead off.
     one.set('previews\u0000sites\u0000mas.to', [['previews', 'sites', 'mas.to'], true])
-    one.set('previews\u0000readAhead', [['previews', 'readAhead'], false])
+    one.set('previews\u0000on', [['previews', 'on'], false])
     // One cleared the Library's view, the other sorted it.
     one.set('library\u0000view\u0000sort', [['library', 'view', 'sort'], 'name asc'])
     const merged = settingsFromLeaves(one.values() as Iterable<SettingsLeaf>) as unknown as WorkspaceSettings
-    expect(merged.previews).toEqual({ sites: { 'github.com': true, 'example.com': false, 'mas.to': true }, readAhead: false })
+    expect(merged.previews).toEqual({ on: false, sites: { 'github.com': true, 'example.com': false, 'mas.to': true } })
     expect(merged.library.view).toEqual({ sort: 'name asc' })
   })
 })

@@ -312,7 +312,10 @@ two)":
 ## MD3 — web embeds
 
 - **Which links**: a row whose whole text is one web link, as a sole
-  file link's figure. A link amid text stays a link.
+  file link's figure. A link amid text stays a link. (Revised 2026-11-17,
+  your word, `docs/plans/web-link-pill.md`: a link amid text has its card
+  among the row's figures, opened from its toolbar; and the question under
+  a link gave way to one switch in Settings › Previews, off by default.)
 - **A player** for YouTube (watch, youtu.be, shorts) and Vimeo, in a 16:9
   frame, YouTube's privacy-enhanced address; **a card** for any other
   page, a bookmark: title, two lines of description, the site, the image

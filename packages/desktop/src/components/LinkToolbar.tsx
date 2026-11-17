@@ -9,7 +9,8 @@ import { FloatingToolbar, ToolbarButton, type ToolbarAnchor } from './FloatingTo
  * A web link's toolbar (docs/plans/web-link-pill.md, design-system D131),
  * over its pill while it is selected: Open link; Keep page, or Open page
  * once the address has a kept page; the card's switch, Remove or Show
- * preview, on a row that is one link to a site you said yes to; Edit link.
+ * preview, while previews show from its site, the row's own card or one
+ * amid the text; Edit link.
  * Icons with their names in the tooltips, as the formatting toolbar's (your
  * answer, 2026-11-17). Each press hands on to what it opens, so the toolbar
  * goes with it (`onDone`), the caret left after the pill.

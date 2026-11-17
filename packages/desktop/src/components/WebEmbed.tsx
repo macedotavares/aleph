@@ -1,21 +1,22 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { playerUrlOf, previewSiteOf, readWebLinkAt, type KeepEstimate, type KeepParts, type KeepProgress, type KeptPage, type LinkPreview } from '@aleph/shared'
-import { keepPage, keepPageEstimate, linkOffer, linkPreview, onKeepPageProgress, openUrl } from '../lib/ipc.js'
+import { keepPage, keepPageEstimate, linkPreview, onKeepPageProgress, openUrl } from '../lib/ipc.js'
 import { historyStore } from '../services/history/index.js'
 import { localDataService } from '../services/local-data-service.js'
 import { RemoveButton } from './buttons/RemoveButton.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { normalizeAutoLinkUrl, splitUrlSegments } from '../lib/render-links.js'
-import { answerPreviewSite, usePreviewSites } from '../lib/preview-sites.js'
+import { notePreviewSite, usePreviewsShow } from '../lib/preview-sites.js'
+import { useHoldReveal } from '../contexts/RevealGate.js'
 
-// A web embed (MD3, docs/plans/media-figures.md): under a row whose whole
-// text is one web link, a video site's player or a page's preview card.
-// The first link from a site asks "Show previews from youtube.com?", once,
-// and the answer is kept, and listed in Settings › Previews. The question
-// comes once the row is left, with something to show: the main process
-// reads the page first, unless Settings › Previews turns that off, and then
-// nothing is fetched from a site before a yes (your answer, 2026-10-16).
+// A web embed (MD3, docs/plans/media-figures.md): a video site's player or a
+// page's preview card (`LinkCard`), under a row whose whole text is one web
+// link (`WebEmbed`), or among a row's figures for a link amid text, opened
+// from its toolbar (`AttachmentPreviews`, docs/plans/web-link-pill.md).
+// Shown while Settings › Previews is on and the site isn't switched off
+// there; a site's first preview lists it there, its switch on. No question
+// under a link (your answer, 2026-11-17).
 
 /**
  * The web link a row's whole text is, or null: an address, or one link in
@@ -86,25 +87,30 @@ function useTitleAsLabel(blockId: string | null, url: string, bare: boolean, tit
 }
 
 /**
- * A preview with its ×, which takes it off its row (your answer of
- * 2026-11-17): at its top right, fading in under the pointer. The link's
- * toolbar and the row's menu put it back (Show preview).
+ * A preview with its ×, which takes it off (your answer of 2026-11-17): at
+ * its top right, fading in under the pointer. The link's toolbar and the
+ * row's menu put it back (Show preview).
  */
-function Removable({ blockId, children }: { blockId: string | null; children: ReactNode }) {
+function Removable({ onRemove, children }: { onRemove: (() => void) | undefined; children: ReactNode }) {
   return (
     <div className="web-embed-frame">
       {children}
-      {blockId !== null && (
-        <RemoveButton className="web-embed-remove" title="Remove preview" onClick={() => void localDataService.setRowPreview(blockId, false)} />
-      )}
+      {onRemove !== undefined && <RemoveButton className="web-embed-remove" title="Remove preview" onClick={onRemove} />}
     </div>
   )
 }
 
-function Preview({ url, blockId, bare }: { url: string; blockId: string | null; bare: boolean }) {
+/**
+ * A link's player or card. `bare`: the row is the address alone, just
+ * written, and takes the page's title as its label. `onRemove`: the ×. It
+ * holds an opening body until the page is read, so the body grows to the
+ * card's height.
+ */
+export function LinkCard({ url, blockId, bare = false, onRemove }: { url: string; blockId: string | null; bare?: boolean; onRemove?: (() => void) | undefined }) {
   const player = playerUrlOf(url)
   const [preview, setPreview] = useState<LinkPreview | null | undefined>(undefined)
   useTitleAsLabel(blockId, url, bare && player === null, preview?.title ?? null)
+  useHoldReveal(player === null && preview === undefined)
   useEffect(() => {
     if (player !== null) return
     let cancelled = false
@@ -115,9 +121,15 @@ function Preview({ url, blockId, bare }: { url: string; blockId: string | null; 
       cancelled = true
     }
   }, [url, player])
+  // A site's first preview lists it in Settings › Previews, its switch on.
+  const site = previewSiteOf(url)
+  const shown = player !== null || (preview !== undefined && preview !== null)
+  useEffect(() => {
+    if (shown && site !== null) notePreviewSite(site)
+  }, [shown, site])
   if (player !== null) {
     return (
-      <Removable blockId={blockId}>
+      <Removable onRemove={onRemove}>
         <iframe
           className="web-embed-player"
           src={player}
@@ -129,10 +141,10 @@ function Preview({ url, blockId, bare }: { url: string; blockId: string | null; 
       </Removable>
     )
   }
-  // A page with nothing to show (a sign-in) has no card; the link's toolbar still keeps it.
+  // A page with nothing to show has no card; the link's toolbar still keeps it.
   if (!preview) return null
   return (
-    <Removable blockId={blockId}>
+    <Removable onRemove={onRemove}>
       <Card preview={preview} />
     </Removable>
   )
@@ -299,55 +311,26 @@ export function KeepPage({ url, blockId, title, onCancel }: { url: string; block
   )
 }
 
-/** The question about a link's site, once the main process says there is something to show. */
-function Offer({ url, site }: { url: string; site: string }) {
-  const [offered, setOffered] = useState(false)
-  useEffect(() => {
-    let cancelled = false
-    setOffered(false)
-    void linkOffer(url).then(yes => {
-      if (!cancelled) setOffered(yes)
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [url])
-  if (!offered) return null
-  return (
-    <div className="web-embed" contentEditable={false}>
-      <div className="web-embed-ask">
-        <span>Show previews from {site}?</span>
-        <button type="button" className="btn" onClick={() => void answerPreviewSite(site, true)}>
-          Show
-        </button>
-        <button type="button" className="btn btn--ghost" onClick={() => void answerPreviewSite(site, false)}>
-          Don’t show
-        </button>
-      </div>
-    </div>
-  )
-}
-
 /**
+ * Under a row whose whole text is one web link, its card at once.
  * `content` is the row's text as of when it was last left, so nothing shows
  * or is read while a link is typed. `off`: the row's card was taken off
- * (`:LINK_PREVIEW: off`), and nothing shows, the question neither.
- * `titleLabel`: a row of the outline takes its page's title as its label; a
- * field's value (an Address) keeps its address (2026-11-17).
+ * (`:LINK_PREVIEW: off`), its × writing it. `titleLabel`: a row of the
+ * outline takes its page's title as its label; a field's value (an Address)
+ * keeps its address (2026-11-17).
  */
 export function WebEmbed({ content, blockId = null, off = false, titleLabel = true }: { content: string; blockId?: string | null; off?: boolean; titleLabel?: boolean }) {
-  const sites = usePreviewSites()
   const url = soleWebLink(content)
-  const site = url === null ? null : previewSiteOf(url)
-  if (url === null || site === null) return null
-  const answer = sites[site]
-  if (off || answer !== true) {
-    if (off || answer === false) return null
-    return <Offer url={url} site={site} />
-  }
+  const show = usePreviewsShow(url === null ? null : previewSiteOf(url))
+  if (url === null || !show || off) return null
   return (
     <div className="web-embed" contentEditable={false}>
-      <Preview url={url} blockId={blockId} bare={titleLabel && !content.trim().startsWith('[[')} />
+      <LinkCard
+        url={url}
+        blockId={blockId}
+        bare={titleLabel && !content.trim().startsWith('[[')}
+        onRemove={blockId === null ? undefined : () => void localDataService.setRowPreview(blockId, false)}
+      />
     </div>
   )
 }

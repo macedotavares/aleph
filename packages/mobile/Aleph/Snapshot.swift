@@ -24,7 +24,7 @@ nonisolated struct GraphSnapshot: Decodable, Sendable {
     let fields: [String: Field]
     let nodes: [String: SnapshotNode]
     /// Each site's icon by its site (its host, `www.` off), a data URL, for
-    /// the sites said yes to on the Mac; drawn before the site's links.
+    /// the sites whose previews show on the Mac; drawn before the site's links.
     /// Left out by a snapshot written before them.
     var siteIcons: [String: String]? = nil
 }

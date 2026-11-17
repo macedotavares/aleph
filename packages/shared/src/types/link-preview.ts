@@ -1,8 +1,10 @@
-// Web embeds (MD3, docs/plans/media-figures.md): a row whose whole text is
-// one web link shows, under it, a player (YouTube, Vimeo) or a preview card
-// (the page's title, description and image). Nothing is fetched from a site
-// before the person says yes to it, asked once per site; the answers are
-// the workspace's, kept in its settings and listed in Settings › Previews.
+// Web embeds (MD3, docs/plans/media-figures.md): a web link shows, under its
+// row, a player (YouTube, Vimeo) or a preview card (the page's title,
+// description and image): a row whose whole text is one link at once, a link
+// amid text when you open it (docs/plans/web-link-pill.md). Nothing is
+// fetched from a site while Settings › Previews is off, as it starts, or for
+// a site switched off there (your answer, 2026-11-17: no question under a
+// link any more); the settings are the workspace's.
 
 /** What shows under a link's row. */
 export interface LinkPreview {
@@ -19,20 +21,27 @@ export interface LinkPreview {
   siteName: string | null
 }
 
-/** Each site's answer: true shows previews from it, false never asks again. */
+/** Each site previews have shown from: true while its switch is on, false once switched off. */
 export type PreviewSites = Record<string, boolean>
 
-/** Settings › Previews: each site's answer, and whether a link's page is read before its site is asked. */
+/** Settings › Previews: whether previews show at all, and each site's switch. */
 export interface PreviewSettings {
+  /** Previews show, from every site not switched off. Off until turned on. */
+  on: boolean
   sites: PreviewSites
-  /**
-   * Read pages before asking: the question comes only with something to
-   * show (2026-10-16). On unless turned off.
-   */
-  readAhead: boolean
 }
 
-export const DEFAULT_PREVIEW_SETTINGS: PreviewSettings = { sites: {}, readAhead: true }
+export const DEFAULT_PREVIEW_SETTINGS: PreviewSettings = { on: false, sites: {} }
+
+/**
+ * Whether `site`'s previews show: Settings › Previews on, and the site not
+ * switched off. A site never seen shows, and joins the list with its first
+ * preview. Its pages' cards, its players, its icon and a page's title as a
+ * link's label all wait on it.
+ */
+export function previewsShow(previews: PreviewSettings | null | undefined, site: string | null): boolean {
+  return previews?.on === true && site !== null && previews.sites[site] !== false
+}
 
 /** The previews' answers as stored, entries that aren't yes or no dropped. */
 export function readPreviewSites(raw: unknown): PreviewSites {
@@ -42,14 +51,17 @@ export function readPreviewSites(raw: unknown): PreviewSites {
   return out
 }
 
-/** The previews' settings as stored, read safely: what isn't understood falls back to the defaults. */
+/**
+ * The previews' settings as stored, read safely: what isn't understood falls
+ * back to the defaults. Settings from before the switch (2026-11-17) have
+ * none: previews stay on where a site was said yes to, so nothing you chose
+ * goes dark, and start off elsewhere. Their `readAhead` is dropped.
+ */
 export function readPreviewSettings(raw: unknown): PreviewSettings {
-  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return { sites: {}, readAhead: DEFAULT_PREVIEW_SETTINGS.readAhead }
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return { ...DEFAULT_PREVIEW_SETTINGS, sites: {} }
   const r = raw as Record<string, unknown>
-  return {
-    sites: readPreviewSites(r['sites']),
-    readAhead: typeof r['readAhead'] === 'boolean' ? r['readAhead'] : DEFAULT_PREVIEW_SETTINGS.readAhead,
-  }
+  const sites = readPreviewSites(r['sites'])
+  return { on: typeof r['on'] === 'boolean' ? r['on'] : Object.values(sites).includes(true), sites }
 }
 
 /** The site a URL is asked about: its host, without `www.`. Null for a URL that isn't http(s). */

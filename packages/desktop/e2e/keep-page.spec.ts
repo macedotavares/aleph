@@ -50,6 +50,16 @@ test.beforeAll(async () => {
 
 test.afterAll(() => server.close())
 
+/** Settings › Previews' switch, turned on from the Settings pane. */
+async function showPreviews(page: Page) {
+  await page.keyboard.press('Meta+,')
+  await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Previews' }).click()
+  const toggle = page.getByRole('switch', { name: 'Show link previews' })
+  if ((await toggle.getAttribute('aria-checked')) !== 'true') await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-checked', 'true')
+  await page.keyboard.press('Escape')
+}
+
 /** A web link's toolbar, over its pill once pressed (docs/plans/web-link-pill.md). */
 const linkBar = (page: Page) => page.locator('.floating-toolbar[aria-label="Link"]')
 
@@ -62,8 +72,8 @@ ${drawer('kp000000-0000-4000-a000-000000000001')}`, { env: { ALEPH_ARCHIVE_URL: 
   const { page } = ws
   try {
     await gotoSection(page, 'Home')
-    // The site is said yes to, as any preview asks.
-    await page.getByRole('button', { name: 'Show', exact: true }).click()
+    // Previews on, as a card needs (Settings › Previews).
+    await showPreviews(page)
     await expect(page.locator('.web-embed-card')).toBeVisible()
     // The card holds the preview alone; Keep page is the link's toolbar's
     // (docs/plans/web-link-pill.md).
@@ -169,7 +179,7 @@ ${drawer('kp000000-0000-4000-a000-000000000002')}`)
   let { page } = ws
   try {
     await gotoSection(page, 'Home')
-    await page.getByRole('button', { name: 'Show', exact: true }).click()
+    await showPreviews(page)
     await page.locator('.block-editor-input .auto-link').first().click()
     await linkBar(page).locator('[data-action="link.keep"]').click()
     const panel = page.locator('.web-embed-keep-panel')
@@ -215,7 +225,7 @@ ${drawer('kp000000-0000-4000-a000-000000000003')}`)
   const { page } = ws
   try {
     await gotoSection(page, 'Home')
-    await page.getByRole('button', { name: 'Show', exact: true }).click()
+    await showPreviews(page)
     const pill = page.locator('.block-editor-input .auto-link').first()
     await pill.click()
     await linkBar(page).locator('[data-action="link.keep"]').click()

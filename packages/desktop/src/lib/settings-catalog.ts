@@ -77,7 +77,7 @@ export const SETTINGS = {
   accentVividness: value('accent-vividness', 'appearance', 'Accent vividness'),
   continuous: { id: 'continuous', section: 'calendar', label: 'Continuous scrolling', on: 'Turn continuous scrolling on', off: 'Turn continuous scrolling off' } satisfies SwitchSetting,
   clippingsTag: value('clippings-tag', 'pdfs', 'Default tag', 'Default tag for clippings'),
-  readAhead: { id: 'read-ahead', section: 'previews', label: 'Read pages before asking', on: 'Read pages before asking', off: 'Stop reading pages before asking' } satisfies SwitchSetting,
+  previews: { id: 'previews', section: 'previews', label: 'Show previews', on: 'Show link previews', off: 'Hide link previews' } satisfies SwitchSetting,
   recentCount: value('recent-count', 'sidebar', 'Nodes', 'Nodes in Recent'),
   recordActivity: { id: 'record-activity', section: 'storage', label: 'Record activity', on: 'Record activity', off: 'Stop recording activity' } satisfies SwitchSetting,
   workspaceName: value('workspace-name', 'workspace', 'Name', 'Workspace name and emoji'),

@@ -156,3 +156,43 @@ icon" (01a1e980-b): the site's icon, which sits in the pill.
   `web-embeds.spec.ts` (a site's icon after a yes, none read before, its
   centre), `selection-toolbar.spec.ts`.
 
+## Previews amid text, and one switch for previews (2026-11-17)
+
+Your words the same evening: "unlike image pills, these can't currently
+hold previews under them when they're inline in the row. let's do what we
+did for image pills: previews accumulate under the row's text, in the
+order they appear in the row", and, with your answer on how they behave:
+"since it's now easier for the user to add and remove links, remove the
+per-link questions, and move that option to the settings pane (off by
+default). The site-specific toggles go under that, and are hidden when
+off."
+
+- **A link amid text** has its card among the row's figures
+  (`AttachmentPreviews`, `rowPreviewItems`), in the order the text names
+  them, the figures and the cards as one list. Like an image's figure
+  (your answer): closed until its toolbar's Show preview opens it, Remove
+  preview or its × closing it, a pasted one opening its own; what is open
+  is kept per view in the collapse store (`linkcard:<row>:<address>`), out
+  of the file. A row whose whole text is one link keeps its own card, at
+  once, its × written in the file (`:LINK_PREVIEW: off`).
+- **No question under a link.** "Show previews from …?" and Settings ›
+  Previews › Read pages before asking, which served it, are gone
+  (`linkOffer`, `Offer`, `readAhead`).
+- **Settings › Previews** has one switch, Show previews, off until turned
+  on (`PreviewSettings.on`). While it is on, the sites show under it, each
+  with its switch and its trash; a site joins the list, on, with its first
+  preview (`notePreviewSite`). `previewsShow` is the one rule: the switch
+  on, and the site not switched off. Cards, players, a page's title as a
+  link's label, a site's icon and the phone's icons all wait on it.
+- Taken as: settings from before the switch read it on where a site was
+  said yes to, so nothing you had chosen went dark, and off elsewhere.
+- **The site's icon** is asked for the sites whose links come on screen
+  (`SiteIcons`, a watch on the rows added), where it was asked for the
+  sites said yes to.
+- Tests: `link-preview.test.ts` (the switch, old settings), 
+  `workspace-settings.test.ts`, `site-icons.test.ts`,
+  `render-links.test.ts` (a row's previews in order); e2e
+  `web-embeds.spec.ts` (nothing read while off; the switch; a site's
+  switch; cards amid text in the row's order; a pasted link),
+  `keep-page.spec.ts`, `settings-across-windows.spec.ts`.
+

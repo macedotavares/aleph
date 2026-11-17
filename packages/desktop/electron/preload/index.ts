@@ -290,9 +290,8 @@ const api = {
   setPreviewSite: (site: string, answer: boolean | null): Promise<unknown> =>
     ipcRenderer.invoke('aleph:set_preview_site', site, answer),
   linkPreview: (url: string): Promise<unknown> => ipcRenderer.invoke('aleph:link_preview', url),
-  linkOffer: (url: string): Promise<boolean> => ipcRenderer.invoke('aleph:link_offer', url),
   forgetLinkPreview: (url: string): Promise<unknown> => ipcRenderer.invoke('aleph:forget_link_preview', url),
-  setPreviewReadAhead: (on: boolean): Promise<unknown> => ipcRenderer.invoke('aleph:set_preview_read_ahead', on),
+  setPreviewsOn: (on: boolean): Promise<unknown> => ipcRenderer.invoke('aleph:set_previews_on', on),
 }
 
 contextBridge.exposeInMainWorld('aleph', api)

@@ -71,16 +71,16 @@ test('a setting changed in one window shows in the other at once', async () => {
     await gotoSection(second, 'Calendar')
     await expect(second.locator('.day-stream')).toBeVisible({ timeout: 5000 })
 
-    // Previews' read-ahead: the other window's Settings shows the switch as
+    // Previews' switch: the other window's Settings shows it as
     // this one leaves it.
-    const readAhead = (p: Page) => p.getByRole('switch', { name: 'Read pages before asking' })
+    const previews = (p: Page) => p.getByRole('switch', { name: 'Show link previews' })
     await second.keyboard.press('Meta+,')
     await expect(second.locator('.settings-pane')).toBeVisible()
     await rail(second, 'Previews')
-    await expect(readAhead(second)).toHaveAttribute('aria-checked', 'true')
+    await expect(previews(second)).toHaveAttribute('aria-checked', 'false')
     await rail(page, 'Previews')
-    await readAhead(page).click()
-    await expect(readAhead(second)).toHaveAttribute('aria-checked', 'false', { timeout: 5000 })
+    await previews(page).click()
+    await expect(previews(second)).toHaveAttribute('aria-checked', 'true', { timeout: 5000 })
 
     // All of it kept in the workspace's folder.
     await expect.poll(() => settingsFile(ws.dir)).toMatchObject({
@@ -89,7 +89,7 @@ test('a setting changed in one window shows in the other at once', async () => {
       appearance: { chromeHue: 120, accentHue: 30 },
       sidebar: { sections: [{ id: 'pinned', shown: false }, { id: 'recent', shown: true }] },
       calendar: { continuous: true },
-      previews: { readAhead: false },
+      previews: { on: true },
     })
   } finally {
     await ws.close()

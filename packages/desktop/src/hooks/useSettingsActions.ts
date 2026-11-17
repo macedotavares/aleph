@@ -1,7 +1,7 @@
 import { RECENT_COUNTS } from '@aleph/shared'
 import { useProvideActions } from '../lib/action-registry.js'
 import type { PaletteAction } from '../lib/actions.js'
-import { answerPreviewSite, readPagesFirst, usePreviewReadAhead, usePreviewSites } from '../lib/preview-sites.js'
+import { answerPreviewSite, showPreviews, usePreviews } from '../lib/preview-sites.js'
 import { setRecordActivity, useRecordActivity } from '../lib/record-activity.js'
 import {
   SETTINGS,
@@ -33,8 +33,7 @@ export function useSettingsActions(openAt: (section: SettingsSectionId, row: str
   const text = useTextSettings()
   const spellcheck = useSpellcheck()
   const { continuous, setContinuous } = useCalendarContinuous()
-  const readAhead = usePreviewReadAhead()
-  const sites = usePreviewSites()
+  const previews = usePreviews()
   const recording = useRecordActivity()
   const sidebar = useSidebarSettings()
   useProvideActions('settings', (): PaletteAction[] => [
@@ -50,9 +49,10 @@ export function useSettingsActions(openAt: (section: SettingsSectionId, row: str
     valueAction(SETTINGS.accentVividness, openAt),
     ...switchActions(SETTINGS.continuous, continuous, setContinuous),
     valueAction(SETTINGS.clippingsTag, openAt),
-    ...switchActions(SETTINGS.readAhead, readAhead, (on) => void readPagesFirst(on)),
-    ...Object.keys(sites).sort().flatMap((site) =>
-      switchActions(previewSiteSetting(site), sites[site] === true, (show) => void answerPreviewSite(site, show))),
+    ...switchActions(SETTINGS.previews, previews.on, (on) => void showPreviews(on)),
+    // Each site's switch, while previews show (your answer, 2026-11-17).
+    ...(previews.on ? Object.keys(previews.sites).sort() : []).flatMap((site) =>
+      switchActions(previewSiteSetting(site), previews.sites[site] === true, (show) => void answerPreviewSite(site, show))),
     ...(RECENT_COUNTS.length > 0 ? [valueAction(SETTINGS.recentCount, openAt)] : []),
     ...sidebar.settings.sections.flatMap((s) =>
       switchActions(sidebarListSetting(s.id, LIST_NAMES[s.id] ?? s.id), s.shown, (shown) =>

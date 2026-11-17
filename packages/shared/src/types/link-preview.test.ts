@@ -2,7 +2,7 @@
 // link asks about, and which links are a video site's player.
 
 import { describe, expect, it } from 'vitest'
-import { playerUrlOf, previewSiteOf, readPreviewSettings } from './link-preview.js'
+import { playerUrlOf, previewSiteOf, previewsShow, readPreviewSettings } from './link-preview.js'
 
 describe('a link preview', () => {
   it('asks about the host, without www', () => {
@@ -22,11 +22,25 @@ describe('a link preview', () => {
   })
 
   it('reads its settings safely: an answer that is no yes or no dropped, pages read first unless turned off', () => {
-    expect(readPreviewSettings({ sites: { 'youtube.com': true, 'x.com': false, 'odd.org': 'maybe' }, readAhead: false })).toEqual({
+    expect(readPreviewSettings({ on: true, sites: { 'youtube.com': true, 'x.com': false, 'odd.org': 'maybe' } })).toEqual({
+      on: true,
       sites: { 'youtube.com': true, 'x.com': false },
-      readAhead: false,
     })
-    expect(readPreviewSettings({ sites: ['youtube.com'], readAhead: 0 })).toEqual({ sites: {}, readAhead: true })
-    expect(readPreviewSettings(undefined)).toEqual({ sites: {}, readAhead: true })
+    expect(readPreviewSettings({ sites: ['youtube.com'], on: 0 })).toEqual({ on: false, sites: {} })
+    expect(readPreviewSettings(undefined)).toEqual({ on: false, sites: {} })
+    // Settings from before the switch: on where a site was said yes to, its read-ahead dropped.
+    expect(readPreviewSettings({ sites: { 'youtube.com': true }, readAhead: false })).toEqual({ on: true, sites: { 'youtube.com': true } })
+    expect(readPreviewSettings({ sites: { 'x.com': false }, readAhead: true })).toEqual({ on: false, sites: { 'x.com': false } })
+  })
+})
+
+describe('whether a site\'s previews show', () => {
+  it('needs the switch on, and the site not switched off; a site never seen shows', () => {
+    expect(previewsShow({ on: false, sites: { 'a.com': true } }, 'a.com')).toBe(false)
+    expect(previewsShow({ on: true, sites: { 'a.com': true } }, 'a.com')).toBe(true)
+    expect(previewsShow({ on: true, sites: { 'a.com': false } }, 'a.com')).toBe(false)
+    expect(previewsShow({ on: true, sites: {} }, 'new.org')).toBe(true)
+    expect(previewsShow({ on: true, sites: {} }, null)).toBe(false)
+    expect(previewsShow(null, 'a.com')).toBe(false)
   })
 })

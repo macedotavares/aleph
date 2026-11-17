@@ -52,7 +52,7 @@ describe('workspace settings', () => {
       writeWorkspaceSettings(dir, {
         appearance: { ...DEFAULT_APPEARANCE },
         sidebar: { recentCount: 5, sections: [{ id: 'pinned', shown: true }, { id: 'recent', shown: true }] },
-        previews: { sites: {}, readAhead: true },
+        previews: { on: false, sites: {} },
         text: { face: 'serif', size: 'default', width: 'standard' },
       })
       expect(fileOf(dir)).toEqual({ text: { face: 'serif', size: 'default', width: 'standard' } })
@@ -61,7 +61,7 @@ describe('workspace settings', () => {
   it('writes stable sorted text', () =>
     withFolder((dir) => {
       writeWorkspaceSettings(dir, {
-        previews: { sites: { 'youtube.com': true, 'arxiv.org': false }, readAhead: false },
+        previews: { on: true, sites: { 'youtube.com': true, 'arxiv.org': false } },
         name: 'Notas',
         appearance: TINT,
         spellcheck: true,
@@ -99,6 +99,7 @@ describe('workspace settings', () => {
           text: { face: 'mono', size: 'large', width: 'full' },
           calendar: { continuous: true },
           spellcheck: 'on',
+          // From before Settings › Previews' switch: on, since a site was said yes to.
           previews: { sites: { 'youtube.com': true }, readAhead: false },
           // Quick capture's keys are this Mac's: never the workspace's.
           shortcuts: { 'row.add-tag': 'Mod+T', 'app.quick-capture': 'Ctrl+Alt+J', 'text.bold': 7 },
@@ -110,7 +111,7 @@ describe('workspace settings', () => {
         ...DEFAULT_WORKSPACE_SETTINGS,
         text: { face: 'mono', size: 'large', width: 'full' },
         calendar: { continuous: true },
-        previews: { sites: { 'youtube.com': true }, readAhead: false },
+        previews: { on: true, sites: { 'youtube.com': true } },
         shortcuts: { 'row.add-tag': 'Mod+T' },
         sidebar: DEFAULT_SIDEBAR_SETTINGS,
       })

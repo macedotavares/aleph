@@ -36,7 +36,7 @@ reader never sees half of one. The folder service brings it to the phone.
 | `days` | each calendar day's node id by its date, `"2026-10-20"` |
 | `tags` | each tag by its name as Org writes it: `{ id, color?, extends?[] }`; `color` one of the twelve tag colours' names, or a colour of your own, `#` and six lowercase hex digits (since 2026-11-16: a reader that knows the twelve alone draws such a tag as one with no colour, so the version stays 1) |
 | `fields` | each field by its definition's id: `{ name, type, multi }`, `type` one of `text`, `number`, `date`, `boolean`, `search-result`; a key no definition names is `key:<the key>`, typed as text |
-| `siteIcons` | optional: each site's icon by its site, a web link's host with `www.` off, a data URL (`data:image/…`), for the sites said yes to on the desktop; a reader draws it before the site's links, and one it can't decode (an SVG) it leaves out (since 2026-11-17: a reader that knows none of it draws its links as before, so the version stays 1) |
+| `siteIcons` | optional: each site's icon by its site, a web link's host with `www.` off, a data URL (`data:image/…`), for the sites whose previews show on the desktop (Settings › Previews on, the site not switched off); a reader draws it before the site's links, and one it can't decode (an SVG) it leaves out (since 2026-11-17: a reader that knows none of it draws its links as before, so the version stays 1) |
 | `nodes` | every live block the outline reaches, and every field value, by id |
 
 A node:

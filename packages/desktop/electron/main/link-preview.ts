@@ -1,17 +1,14 @@
 // Web embeds (MD3, docs/plans/media-figures.md): a link's preview, shown
-// only for a site the person said yes to. A video site is its player, which
-// the renderer frames; any other page is read for its title, description
-// and image, the image fetched here too and handed over as a data URL, so
-// the renderer reaches no site itself. Kept for the session.
-//
-// Before the site is asked, its page is read, so the question comes only
-// with something to show (your answer, 2026-10-16), unless Settings ›
-// Previews turns that off; then nothing is fetched before a yes. A site said
-// no to is never read. The answers are the open workspace's, from its
-// settings as the main process keeps them (`workspace-settings.ts`).
+// only while Settings › Previews is on and its site isn't switched off
+// (`previewsShow`; your answer of 2026-11-17, docs/plans/web-link-pill.md:
+// no question under a link). A video site is its player, which the renderer
+// frames; any other page is read for its title, description and image, the
+// image fetched here too and handed over as a data URL, so the renderer
+// reaches no site itself. Kept for the session. The settings are the open
+// workspace's, as the main process keeps them (`workspace-settings.ts`).
 
 import { net } from 'electron'
-import { playerUrlOf, previewSiteOf, type LinkPreview, type PreviewSettings } from '@aleph/shared'
+import { playerUrlOf, previewSiteOf, previewsShow, type LinkPreview, type PreviewSettings } from '@aleph/shared'
 
 const PAGE_LIMIT = 1_000_000
 const IMAGE_LIMIT = 2_000_000
@@ -134,22 +131,9 @@ export function forgetLinkPreview(url: string): void {
   cache.delete(url)
 }
 
-/** The preview of `url`, or null: none for a site not said yes to. */
+/** The preview of `url`, or null: none while previews are off, or for a site switched off. */
 export function linkPreview(previews: PreviewSettings | null, url: string): Promise<LinkPreview | null> {
   const site = previewSiteOf(url)
-  if (site === null || previews?.sites[site] !== true) return Promise.resolve(null)
+  if (site === null || !previewsShow(previews, site)) return Promise.resolve(null)
   return cachedRead(url, site)
-}
-
-/**
- * Whether to ask about `url`'s site: when its page has something to show,
- * read first; or at once, when pages aren't read before a yes. Never for a
- * site already answered.
- */
-export async function linkOffer(previews: PreviewSettings | null, url: string): Promise<boolean> {
-  const site = previewSiteOf(url)
-  if (site === null) return false
-  if (previews !== null && Object.hasOwn(previews.sites, site)) return false
-  if (previews?.readAhead === false) return true
-  return (await cachedRead(url, site)) !== null
 }

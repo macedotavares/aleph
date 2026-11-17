@@ -30,7 +30,7 @@ import {
   type RenamedAsset,
   type WorkspaceSettings,
 } from '@aleph/shared'
-import { forgetLinkPreview, linkOffer, linkPreview } from '../link-preview.js'
+import { forgetLinkPreview, linkPreview } from '../link-preview.js'
 import { asWindow, changeSeq, sendChangeSet } from './graph-changed.js'
 import type { Ctx } from '../services/context.js'
 import { HANDLERS } from './registry.js'
@@ -557,11 +557,10 @@ export function registerIpc(deps: IpcDeps): void {
     refreshCaptureKey()
   })
 
-  // Web embeds (MD3, docs/plans/media-figures.md): each site's answer, a
-  // link's preview, shown only for a site said yes to, and whether to ask
-  // about a link, its page read first unless that is turned off. They are
-  // the workspace's settings: an answer given in one window, quick
-  // capture's included, shows in all (2026-10-11), and so does the switch.
+  // Web embeds (MD3, docs/plans/media-figures.md): each site's switch, and a
+  // link's preview, shown only while Settings › Previews is on and its site
+  // isn't switched off. They are the workspace's settings: a change made in
+  // one window, quick capture's included, shows in all (2026-10-11).
   ipcMain.handle('aleph:set_preview_site', (_e, site: string, answer: boolean | null) => {
     const dir = openDir()
     if (dir === null || typeof site !== 'string' || site === '') return null
@@ -575,14 +574,14 @@ export function registerIpc(deps: IpcDeps): void {
     return next
   })
   ipcMain.handle('aleph:link_preview', (_e, url: string) => linkPreview(previews(), String(url)))
-  ipcMain.handle('aleph:link_offer', (_e, url: string) => linkOffer(previews(), String(url)))
   ipcMain.handle('aleph:forget_link_preview', (_e, url: string) => forgetLinkPreview(String(url)))
-  // A site's icon, before each of its links' pills, for a site said yes to (docs/plans/web-link-pill.md).
+  // A site's icon, before each of its links' pills, while previews show from it (docs/plans/web-link-pill.md).
   ipcMain.handle('aleph:site_icon', (_e, site: string) => siteIcon(deps.appDataDir, previews(), String(site)))
-  ipcMain.handle('aleph:set_preview_read_ahead', (_e, on: boolean) => {
+  // Settings › Previews' switch (docs/plans/web-link-pill.md): previews from every site not switched off.
+  ipcMain.handle('aleph:set_previews_on', (_e, on: boolean) => {
     const dir = openDir()
     if (dir === null) return null
-    const next = updateWorkspaceSettings(dir, ({ previews }) => ({ previews: { ...previews, readAhead: on === true } }))
+    const next = updateWorkspaceSettings(dir, ({ previews }) => ({ previews: { ...previews, on: on === true } }))
     tellWindows(next)
     return next
   })

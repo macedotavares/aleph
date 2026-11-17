@@ -473,7 +473,7 @@ export interface SnapshotSession {
   builds(): SnapshotBuilds
   /** A save is on its way: the snapshot waits for it, to name the file that save writes. */
   pending(): boolean
-  /** The icons of the sites said yes to, which the phone draws before their links (docs/plans/web-link-pill.md). */
+  /** The icons of the sites whose previews show, which the phone draws before their links (docs/plans/web-link-pill.md). */
   siteIcons(): Readonly<Record<string, string>>
 }
 

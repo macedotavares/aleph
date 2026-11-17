@@ -37,7 +37,7 @@ export interface GraphSnapshot {
   nodes: Record<string, SnapshotNode>
   /**
    * Each site's icon, by its site as a web link's address names it (its
-   * host, `www.` off), a data URL, for the sites you said yes to; drawn
+   * host, `www.` off), a data URL, for the sites whose previews show; drawn
    * before each of the site's links (docs/plans/web-link-pill.md). Left out
    * when there are none.
    */

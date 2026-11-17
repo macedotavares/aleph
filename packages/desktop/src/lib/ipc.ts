@@ -173,9 +173,8 @@ declare global {
       onConnectionStep(callback: (step: ConnectionStep) => void): () => void
       setPreviewSite(site: string, answer: boolean | null): Promise<WorkspaceSettings | null>
       linkPreview(url: string): Promise<LinkPreview | null>
-      linkOffer(url: string): Promise<boolean>
       forgetLinkPreview?(url: string): Promise<unknown>
-      setPreviewReadAhead(on: boolean): Promise<WorkspaceSettings | null>
+      setPreviewsOn(on: boolean): Promise<WorkspaceSettings | null>
     }
   }
 }
@@ -574,7 +573,7 @@ export async function openUrl(url: string): Promise<void> {
 // effort on purpose: the window is already painted correctly by CSS, so a
 // failure here is a mismatched scrollbar, never a broken screen.
 /**
- * Keep a site's answer to "Show previews from …?" (MD3), or forget it
+ * Keep a site's switch in Settings › Previews (MD3), or forget the site
  * (`null`), in the workspace's settings: the settings as they now stand;
  * null with no bridge.
  */
@@ -583,25 +582,13 @@ export async function setPreviewSite(site: string, answer: boolean | null): Prom
   return window.aleph.setPreviewSite(site, answer)
 }
 
-/**
- * Whether to ask about a link's site (MD3): the main process reads its page
- * first, unless Settings › Previews turns that off. Never under test.
- */
-export async function linkOffer(url: string): Promise<boolean> {
-  try {
-    return await window.aleph.linkOffer(url)
-  } catch {
-    return false
-  }
-}
-
-/** Settings › Previews › Read pages before asking: the settings as they now stand; null with no bridge. */
-export async function setPreviewReadAhead(on: boolean): Promise<WorkspaceSettings | null> {
+/** Settings › Previews' switch: the settings as they now stand; null with no bridge. */
+export async function setPreviewsOn(on: boolean): Promise<WorkspaceSettings | null> {
   if (typeof window.aleph === 'undefined') return null
-  return window.aleph.setPreviewReadAhead(on)
+  return window.aleph.setPreviewsOn(on)
 }
 
-/** A link's preview, fetched by the main process for a site said yes to (MD3). */
+/** A link's preview, fetched by the main process while previews show from its site (MD3). */
 export async function linkPreview(url: string): Promise<LinkPreview | null> {
   try {
     return await window.aleph.linkPreview(url)
@@ -679,7 +666,7 @@ export function keepPage(request: { rowId: string; url: string; title: string; p
   return window.aleph.keepPage(request)
 }
 
-/** A site's icon as a data URL, for a site said yes to, or null (docs/plans/web-link-pill.md). */
+/** A site's icon as a data URL, while previews show from it, or null (docs/plans/web-link-pill.md). */
 export function siteIcon(site: string): Promise<string | null> {
   return window.aleph.siteIcon(site)
 }

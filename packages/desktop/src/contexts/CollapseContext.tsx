@@ -56,12 +56,16 @@ function tracksExpandedKeys(key: string, defaultCollapsed: boolean): boolean {
   // figure: — a file chip's figure under its row (`figure:<row>:<path>`):
   // closed until opened, and each placement remembers what you set, as a
   // row's collapse is kept (review, 2026-10-09; it was per mount before).
+  //
+  // linkcard: — a web link's card amid a row's text
+  // (`linkcard:<row>:<address>`), as a figure is (docs/plans/web-link-pill.md).
   if (
     key.startsWith('propvalue:') ||
     key.startsWith('searchvalue:') ||
     key.startsWith('cycle:') ||
     key.startsWith('propdef:') ||
-    key.startsWith('figure:')
+    key.startsWith('figure:') ||
+    key.startsWith('linkcard:')
   ) {
     return true
   }

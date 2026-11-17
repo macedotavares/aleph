@@ -1,25 +1,24 @@
-import type { PreviewSites } from '@aleph/shared'
-import { setPreviewReadAhead, setPreviewSite } from './ipc.js'
+import { previewsShow, type PreviewSettings } from '@aleph/shared'
+import { setPreviewSite, setPreviewsOn } from './ipc.js'
 import { changeWorkspaceSettings, useWorkspaceSetting, workspaceSettings } from './workspace-settings.js'
 
-// Each site's answer to "Show previews from …?" (MD3,
-// docs/plans/media-figures.md), and whether a link's page is read before its
-// site is asked: the workspace's, in its settings, from the window's store of
-// them and shared by every row and Settings › Previews, so an answer
-// anywhere shows everywhere: in this window, and in the others as the main
-// process tells them (2026-10-11: one given in quick capture was asked again
-// in the outline).
+// Settings › Previews (MD3, docs/plans/media-figures.md;
+// docs/plans/web-link-pill.md): whether previews show at all, off until
+// turned on, and each site's switch: the workspace's, in its settings, from
+// the window's store of them and shared by every row and Settings ›
+// Previews, so a change anywhere shows everywhere: in this window, and in
+// the others as the main process tells them.
 
-export function usePreviewSites(): PreviewSites {
-  return useWorkspaceSetting('previews').sites
+export function usePreviews(): PreviewSettings {
+  return useWorkspaceSetting('previews')
 }
 
-/** Settings › Previews › Read pages before asking. */
-export function usePreviewReadAhead(): boolean {
-  return useWorkspaceSetting('previews').readAhead
+/** Whether `site`'s previews show: the switch on, and the site not switched off. */
+export function usePreviewsShow(site: string | null): boolean {
+  return previewsShow(useWorkspaceSetting('previews'), site)
 }
 
-/** Keeps an answer, or forgets it (`null`), and asks again next time. */
+/** A site's switch, or forgets it (`null`): it shows again from its next preview. */
 export async function answerPreviewSite(site: string, answer: boolean | null): Promise<void> {
   const { previews } = workspaceSettings()
   const sites = { ...previews.sites }
@@ -28,8 +27,14 @@ export async function answerPreviewSite(site: string, answer: boolean | null): P
   await changeWorkspaceSettings({ previews: { ...previews, sites } }, () => setPreviewSite(site, answer))
 }
 
-/** Reads a link's page before its site is asked, or asks first. */
-export async function readPagesFirst(on: boolean): Promise<void> {
+/** A site a preview showed from, listed in Settings › Previews with its switch on. */
+export function notePreviewSite(site: string): void {
+  if (Object.hasOwn(workspaceSettings().previews.sites, site)) return
+  void answerPreviewSite(site, true)
+}
+
+/** Settings › Previews' switch. */
+export async function showPreviews(on: boolean): Promise<void> {
   const { previews } = workspaceSettings()
-  await changeWorkspaceSettings({ previews: { ...previews, readAhead: on } }, () => setPreviewReadAhead(on))
+  await changeWorkspaceSettings({ previews: { ...previews, on } }, () => setPreviewsOn(on))
 }

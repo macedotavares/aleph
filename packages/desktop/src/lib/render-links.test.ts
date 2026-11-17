@@ -10,6 +10,7 @@ import {
   normalizeAutoLinkUrl,
   parseSoleLink,
   renderLinksHTML,
+  rowPreviewItems,
   splitUrlSegments,
   blockTitleText,
 } from './render-links.js'
@@ -270,3 +271,17 @@ describe('blockTitleText for kinds that name themselves', () => {
     expect(blockTitleText({ content: '', kind: null })).toBe('')
   })
 })
+
+// docs/plans/web-link-pill.md: what shows under a row, in the order its text names it.
+describe('a row\'s previews', () => {
+  it('lists its figures and its web links in the text\'s order, each once', () => {
+    const content = 'see [[file:assets/pic.png][pic.png]] then www.x.org, [[https://y.org/a][Y]], [[file:assets/notes.txt][notes]] and [[id:00000000-0000-0000-0000-000000000001][Plan]] and https://y.org/a again'
+    expect(rowPreviewItems(content)).toEqual([
+      { kind: 'file', path: 'assets/pic.png', label: 'pic.png' },
+      { kind: 'link', href: 'https://www.x.org' },
+      { kind: 'link', href: 'https://y.org/a' },
+    ])
+    expect(rowPreviewItems('plain words')).toEqual([])
+  })
+})
+

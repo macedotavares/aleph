@@ -15,6 +15,7 @@ import {
   emphasisKey,
   figureKindOf,
   formatOrgFileLink,
+  hasFigure,
   linkPieces,
   previewSiteOf,
   readWebLinkAt,
@@ -160,6 +161,36 @@ export { backtickPieces, textToContent } from '@aleph/shared'
 /** The `[[file:…]]` attachments named in `content`, in order. */
 export function fileLinksIn(content: string): Array<{ path: string; label: string }> {
   return linkPieces(content).flatMap((p) => (p.kind === 'file' ? [{ path: p.path, label: p.label }] : []))
+}
+
+/** What shows under a row, in the order its text names it: a file's figure, a web link's card. */
+export type RowPreviewItem = { kind: 'file'; path: string; label: string } | { kind: 'link'; href: string }
+
+/**
+ * The figures and web links of `content`, in its order, each once
+ * (docs/plans/web-link-pill.md): a file link that has a figure, a web link
+ * with its label, an address written bare.
+ */
+export function rowPreviewItems(content: string): RowPreviewItem[] {
+  const out: RowPreviewItem[] = []
+  const seen = new Set<string>()
+  const add = (key: string, item: RowPreviewItem) => {
+    if (seen.has(key)) return
+    seen.add(key)
+    out.push(item)
+  }
+  for (const p of linkPieces(content)) {
+    if (p.kind === 'file' && hasFigure(p.path)) add(`file:${p.path}`, { kind: 'file', path: p.path, label: p.label })
+    else if (p.kind === 'web') add(`link:${p.href}`, { kind: 'link', href: p.href })
+    else if (p.kind === 'text') {
+      for (const seg of splitUrlSegments(p.text)) {
+        if (seg.kind !== 'url') continue
+        const href = normalizeAutoLinkUrl(seg.value)
+        add(`link:${href}`, { kind: 'link', href })
+      }
+    }
+  }
+  return out
 }
 
 /**

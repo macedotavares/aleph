@@ -756,34 +756,36 @@ that holds pills or chips puts their canonical syntax on the clipboard
   the Wayback Machine (asking once first); the words and the size show
   before Keep, each part's line ticks as it lands, and a row under yours
   links to the kept page. One undo step takes it all back.
-- **A web embed** (MD3, 2026-10-09, `docs/plans/media-figures.md`): a row
-  whose whole text is one web link, an address or a link in Org's form
-  whatever its label, shows, under it, a YouTube or Vimeo
-  player (YouTube's privacy-enhanced one), or any other page's card, a
-  bookmark: its title, two lines of its description and its site, its
-  image on the right, a click opening the page. A site's first link asks
-  "Show previews from youtube.com?" (Show, Don't show), once the row is
-  left, never while it is typed, and only when the page has something to
-  show: the main process reads it first (2026-10-16), a player's site
-  known from its address; a site said no to is never read. Settings ›
-  Previews › Read pages before asking (on by default) turns the read off,
-  and then the question comes unread and nothing is fetched from a site
-  before a yes. The answer is the workspace's, kept in its settings
-  (V2), and listed in Settings › Previews, a switch per site, where it changes or is forgotten (the
-  trash beside it). Quick capture's draft shows no embed. The main
-  process fetches a card's page and image (6 s, 1 MB and 2 MB at most) and
-  hands the image over as data, so the window reaches no site but a
-  player's; the file keeps the link alone. A page behind a sign-in (a 401
-  or 403, or a sign-in page standing for it, as a private Google Doc's)
-  shows a plain card, its site and its address (since 2026-11-17). A card or a player comes off its
-  row by its × (under the pointer, top right) or the row's menu's Remove
-  preview, kept as the row's `:LINK_PREVIEW: off`, one undo step; Show
-  preview in the row's menu or the link's toolbar puts it back, the page
-  read again (since 2026-11-17). The row's menu opens with its link's
-  group, as its toolbar holds it: Open link; Keep page…, or once the
-  address has a kept page, Open page and Keep today's version…, which
-  keeps it again beside the first, its title dated; the preview's switch;
-  and Edit link…. Keep page's panel opens under the row (since
+- **A web embed** (MD3, 2026-10-09, `docs/plans/media-figures.md`): a web
+  link shows, under its row, a YouTube or Vimeo player (YouTube's
+  privacy-enhanced one), or any other page's card, a bookmark: its title,
+  two lines of its description and its site, its image on the right, a
+  click opening the page. Nothing shows, and nothing is read from a site,
+  until Settings › Previews' switch is on; it starts off (since
+  2026-11-17, `docs/plans/web-link-pill.md`: no question under a link any
+  more). On, a row whose whole text is one web link, an address or a link
+  in Org's form whatever its label, shows its card once the row is left,
+  never while it is typed; a link amid text has its card among the row's
+  figures, in the order the text names them, closed until its toolbar's
+  Show preview opens it, a pasted one opening its own, what is open kept
+  per view as a figure's is. A site joins Settings › Previews with its
+  first preview, a switch per site under the main one, hidden while that
+  is off, where it is switched off or forgotten (the trash beside it). The
+  settings are the workspace's (V2). Quick capture's draft shows no embed.
+  The main process fetches a card's page and image (6 s, 1 MB and 2 MB at
+  most) and hands the image over as data, so the window reaches no site
+  but a player's; the file keeps the link alone. A page behind a sign-in
+  (a 401 or 403, or a sign-in page standing for it, as a private Google
+  Doc's) shows a plain card, its site and its address (since 2026-11-17).
+  On a row that is one link, a card or a player comes off by its × (under
+  the pointer, top right) or Remove preview, kept as the row's
+  `:LINK_PREVIEW: off`, one undo step; Show preview in the row's menu or
+  the link's toolbar puts it back, the page read again (since
+  2026-11-17). The row's menu opens with its link's group, as its toolbar
+  holds it: Open link; Keep page…, or once the address has a kept page,
+  Open page and Keep today's version…, which keeps it again beside the
+  first, its title dated; the preview's switch; and Edit link…. Keep
+  page's panel opens under the row (since
   2026-11-17). A field's value (a kept page's Address) keeps its address:
   the page's title labels rows of the outline alone. A value's card comes
   off as a row's does, the value then written as a heading of its own

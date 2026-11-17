@@ -2444,6 +2444,14 @@ span.file-chip-thumb {
   padding: var(--space-2) 0;
 }
 
+/* A web link's card among a row's figures (docs/plans/web-link-pill.md):
+   the list holds its inset and its room. */
+.attachment-previews .web-embed--amid {
+  margin-left: 0;
+  padding: 0;
+  max-width: 100%;
+}
+
 .attachment-preview {
   display: block;
   max-height: var(--attachment-preview-max-height);
@@ -2939,7 +2947,7 @@ span.file-chip-thumb {
    the accent's ink over a hairline in its edge, the line filling in under
    the pointer. Before it, the site's icon, which the site-icons stylesheet
    sets per site (`--site-icon`, lib/site-icons.ts), and until then, or for a
-   site you haven't said yes to, a globe in the link's ink a step lighter
+   site whose previews don't show, a globe in the link's ink a step lighter
    (D100). A press selects it and shows its toolbar (LinkToolbar);
    Cmd+click opens it (useAutoLinkClick). */
 .auto-link,
@@ -6760,14 +6768,6 @@ button.day-heading-label:hover {
   min-width: 0;
   margin-left: var(--text-inset, 24px);
   padding: var(--space-2) 0;
-}
-
-.web-embed-ask {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  font-size: var(--type-caption-size);
-  color: var(--ink-muted);
 }
 
 .web-embed-player {
