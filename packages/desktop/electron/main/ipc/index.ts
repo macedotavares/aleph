@@ -11,7 +11,7 @@
 import { MAKES_ROWS, lookupPlace, type Places, type PlacesSettings } from '../places.js'
 import { namePlaceHere, placeFor } from '../services/places.js'
 import type { ArticleBlock, KeepParts, KeepProgress, KeptPage } from '@aleph/shared'
-import { ARCHIVES, estimateKeep, foldCopy, readArticle } from '../keep-page.js'
+import { ARCHIVES, capturePicture, estimateKeep, foldCopy, readArticle } from '../keep-page.js'
 import { makeKeptPage } from '../services/keep-page.js'
 import type { Connections } from '../connections.js'
 import { HAS_WINDOW_MATERIAL, IS_MAC, LOCATION_SETTINGS_URL, liveSystemScheme, revealFiles } from '../platform.js'
@@ -478,6 +478,17 @@ export function registerIpc(deps: IpcDeps): void {
         fail('copy', err)
       }
     }
+    let picture: string | null = null
+    if (parts.picture) {
+      tell({ part: 'picture', state: 'working' })
+      try {
+        const webp = await capturePicture(url)
+        picture = saveAsset(dir, `${title.replace(/[^\p{L}\p{N} -]+/gu, '').trim().slice(0, 60) || 'page'} (picture).webp`, webp).relPath
+        tell({ part: 'picture', state: 'done', detail: `${(webp.length / 1_000_000).toFixed(1)} MB` })
+      } catch (err) {
+        fail('picture', err)
+      }
+    }
     if (parts.archive) {
       tell({ part: 'archive', state: 'working' })
       for (const archive of ARCHIVES) {
@@ -490,8 +501,8 @@ export function registerIpc(deps: IpcDeps): void {
         }
       }
     }
-    if (blocks === null && copy === null && archived.length === 0) return { pageId: null, title, failed }
-    const made = makeKeptPage(ctx, { rowId, url, title, blocks, copy, archived })
+    if (blocks === null && copy === null && picture === null && archived.length === 0) return { pageId: null, title, failed }
+    const made = makeKeptPage(ctx, { rowId, url, title, blocks, copy, picture, archived })
     return { ...made, title, failed }
   })
   // Settings › Places (docs/plans/where-made.md): this Mac's, and the window's reading.

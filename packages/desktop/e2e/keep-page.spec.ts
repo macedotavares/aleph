@@ -66,6 +66,9 @@ ${drawer('kp000000-0000-4000-a000-000000000001')}`, { env: { ALEPH_ARCHIVE_URL: 
     const panel = page.locator('.web-embed-keep-panel')
     const archive = panel.getByLabel('Send to the Wayback Machine')
     if (!(await archive.isChecked())) await archive.check()
+    // A picture of the whole page, the fourth choice (your answer of 2026-11-17).
+    const picture = panel.getByLabel('A picture of the page')
+    if (!(await picture.isChecked())) await picture.check()
     await expect(panel.locator('.web-embed-keep-size')).toContainText(/\d+ words · ≈/)
     await panel.getByRole('button', { name: 'Keep' }).click()
     // The first send asks; the stand-in archives it.
@@ -75,6 +78,14 @@ ${drawer('kp000000-0000-4000-a000-000000000001')}`, { env: { ALEPH_ARCHIVE_URL: 
     await expect(panel.locator('.web-embed-keep-line', { hasText: 'Article' })).toContainText(/\d+ rows/)
     await expect(panel.locator('.web-embed-keep-line', { hasText: 'Local copy' })).toContainText('MB')
     await expect(panel.getByRole('button', { name: 'Open page' })).toBeVisible()
+
+    // The picture: one WebP file in assets, a row on the kept page.
+    await expect(panel.locator('.web-embed-keep-line', { hasText: 'Picture' })).toContainText('MB')
+    const pictures = readdirSync(join(ws.dir, 'assets')).filter((f) => f.endsWith('.webp'))
+    expect(pictures).toHaveLength(1)
+    const head = readFileSync(join(ws.dir, 'assets', pictures[0]!))
+    expect([head.subarray(0, 4).toString(), head.subarray(8, 12).toString()]).toEqual(['RIFF', 'WEBP'])
+    await expect.poll(() => workspaceText(ws.dir)).toContain('(picture)]]')
 
     // The copy: the image inside it, the page's script gone.
     const files = readdirSync(join(ws.dir, 'assets')).filter((f) => f.endsWith('.html'))

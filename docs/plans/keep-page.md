@@ -112,6 +112,11 @@ never holds Aleph up.
   download or sound, read once the page holds still for 0.7 s (6 s at
   most); then what it drew, scripts left out, folded in today's window,
   which runs no script and fetches stylesheets and images across sites.
+- **A picture of the page** (2026-11-17, your answer): a fourth choice on
+  the card, remembered as the others are; the live window, 1,280 px wide
+  and its banners cleared, is taken whole by Chromium's full-page capture
+  as WebP (quality 82), up to 16,384 px tall, where a taller page is cut;
+  a file chip on the kept page after the local copy (`capturePicture`).
 - **Clear of banners** (2026-11-17, your answer): before the page is
   read, the live window removes the known consent tools by name
   (OneTrust, Cookiebot, Didomi and others), then whatever is pinned over

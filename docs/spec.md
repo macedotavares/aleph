@@ -744,7 +744,8 @@ that holds pills or chips puts their canonical syntax on the clipboard
   paragraphs rows, a heading holding what follows it), a local copy (one
   self-contained HTML file in `assets/`, its images and styles inside it,
   what its scripts drew kept and the scripts left out, since 2026-11-17, a
-  file chip on the page), and the address sent to
+  file chip on the page), a picture of the whole page as WebP (since
+  2026-11-17, up to 16,384 px tall), and the address sent to
   the Wayback Machine (asking once first); the words and the size show
   before Keep, each part's line ticks as it lands, and a row under yours
   links to the kept page. One undo step takes it all back.

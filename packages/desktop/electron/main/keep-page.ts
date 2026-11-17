@@ -176,6 +176,9 @@ async function load(win: BrowserWindow, url: string): Promise<void> {
 async function withLivePage<T>(url: string, use: (win: BrowserWindow) => Promise<T>): Promise<T> {
   const win = new BrowserWindow({
     show: false,
+    // A desktop's width, so a page lays out as it does in a browser window.
+    width: 1280,
+    height: 900,
     webPreferences: { session: liveSession(), sandbox: true, contextIsolation: true, nodeIntegration: false, webSecurity: true, images: true },
   })
   win.webContents.setAudioMuted(true)
@@ -224,6 +227,35 @@ export function readArticle(url: string): Promise<{ title: string; blocks: Artic
 export async function foldCopy(url: string): Promise<string> {
   const drawn = await withLivePage(url, (win) => run<string>(win, DRAWN))
   return withDrawnPage(drawn, (win) => run<string>(win, FOLD))
+}
+
+/** The tallest picture a page is taken in: the GPU's texture limit, below which one capture holds it. */
+const PICTURE_MAX_HEIGHT = 16_384
+
+/**
+ * A picture of the whole page as it drew, banners cleared, as WebP (your
+ * answer of 2026-11-17): Chromium's full-page capture through the window's
+ * devtools protocol, cut at `PICTURE_MAX_HEIGHT`.
+ */
+export function capturePicture(url: string): Promise<Buffer> {
+  return withLivePage(url, async (win) => {
+    const dbg = win.webContents.debugger
+    dbg.attach('1.3')
+    try {
+      const metrics = (await dbg.sendCommand('Page.getLayoutMetrics')) as { cssContentSize: { width: number; height: number } }
+      const width = Math.ceil(metrics.cssContentSize.width)
+      const height = Math.min(Math.ceil(metrics.cssContentSize.height), PICTURE_MAX_HEIGHT)
+      const shot = (await dbg.sendCommand('Page.captureScreenshot', {
+        format: 'webp',
+        quality: 82,
+        captureBeyondViewport: true,
+        clip: { x: 0, y: 0, width, height, scale: 1 },
+      })) as { data: string }
+      return Buffer.from(shot.data, 'base64')
+    } finally {
+      dbg.detach()
+    }
+  })
 }
 
 /** The size before you commit: the article's words, and the copy's bytes, its images' asked of the web. */

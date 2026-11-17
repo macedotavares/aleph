@@ -149,14 +149,14 @@ function Preview({ url, blockId, bare, keepAsk = 0, onKeepDone }: { url: string;
 
 const PARTS_KEY = 'aleph:keep-parts'
 const ARCHIVE_YES = 'aleph:archive-yes:wayback'
-const PART_NAMES: Record<keyof KeepParts, string> = { article: 'Article', copy: 'Local copy', archive: 'Wayback Machine' }
+const PART_NAMES: Record<keyof KeepParts, string> = { article: 'Article', copy: 'Local copy', picture: 'Picture', archive: 'Wayback Machine' }
 
 function readParts(): KeepParts {
   try {
     const raw = JSON.parse(localStorage.getItem(PARTS_KEY) ?? 'null') as Partial<KeepParts> | null
-    return { article: raw?.article ?? true, copy: raw?.copy ?? true, archive: raw?.archive ?? false }
+    return { article: raw?.article ?? true, copy: raw?.copy ?? true, picture: raw?.picture ?? false, archive: raw?.archive ?? false }
   } catch {
-    return { article: true, copy: true, archive: false }
+    return { article: true, copy: true, picture: false, archive: false }
   }
 }
 
@@ -236,7 +236,7 @@ function KeepPage({ url, blockId, title, ask = 0, onCancel }: { url: string; blo
           {(Object.keys(PART_NAMES) as Array<keyof KeepParts>).map((part) => (
             <label key={part} className="web-embed-keep-part">
               <input type="checkbox" checked={parts[part]} onChange={() => toggle(part)} />
-              {part === 'archive' ? 'Send to the Wayback Machine' : part === 'article' ? 'The article, as a page of its own' : 'A local copy of the page'}
+              {part === 'archive' ? 'Send to the Wayback Machine' : part === 'article' ? 'The article, as a page of its own' : part === 'picture' ? 'A picture of the page' : 'A local copy of the page'}
             </label>
           ))}
           <div className="web-embed-keep-size">
@@ -250,7 +250,7 @@ function KeepPage({ url, blockId, title, ask = 0, onCancel }: { url: string; blo
             </div>
           ) : (
             <div className="web-embed-keep-actions">
-              <button type="button" className="btn" disabled={!parts.article && !parts.copy && !parts.archive} onClick={() => void keep()}>Keep</button>
+              <button type="button" className="btn" disabled={!parts.article && !parts.copy && !parts.picture && !parts.archive} onClick={() => void keep()}>Keep</button>
               <button type="button" className="btn btn--ghost" onClick={() => (onCancel !== undefined ? onCancel() : setStage('offered'))}>Cancel</button>
             </div>
           )}

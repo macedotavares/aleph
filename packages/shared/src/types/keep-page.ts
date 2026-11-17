@@ -1,10 +1,12 @@
 // Keep page (docs/plans/keep-page.md): a web page kept as a page of its own,
 // a local copy, and its address sent to web archives.
 
-/** What Keep page keeps: any or all of its three parts. */
+/** What Keep page keeps: any or all of its parts. */
 export interface KeepParts {
   article: boolean
   copy: boolean
+  /** A picture of the whole page, as WebP (your answer of 2026-11-17). */
+  picture: boolean
   archive: boolean
 }
 
