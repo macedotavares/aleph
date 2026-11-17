@@ -269,6 +269,12 @@
   --tint-soft: 32%;
   --tint-press: 22%;
   --tag-wash-mix: 10%;
+  /* A selected pill's fill, and an open chip's (design-system D132): the
+     accent, or the pill's tag colour, this far over the ground it stands
+     on, its label in the row's ink. The whole accent read as jarring (your
+     word, 2026-11-17). A step past a text selection's band (`--selection`),
+     so a selected pill reads as selected text does, a little stronger. */
+  --pill-fill: 36%;
 
   /* ── Elevation ─────────────────────────────────────────────────────────
      Three steps, tinted with the ink hue so shadows never look like soot. */
@@ -618,6 +624,7 @@
   --tint-soft: 42%;
   --tint-press: 26%;
   --tag-wash-mix: 14%;
+  --pill-fill: 46%;
 
   --ink-muted-l: 0.7106;
   --ink-faint-l: 0.5398;
@@ -642,6 +649,7 @@
     --tint-soft: 42%;
     --tint-press: 26%;
     --tag-wash-mix: 14%;
+    --pill-fill: 46%;
 
     --ink-muted-l: 0.7106;
     --ink-faint-l: 0.5398;

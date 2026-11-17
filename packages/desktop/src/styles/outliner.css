@@ -1745,12 +1745,10 @@ body.outliner-dnd-active * {
    as its bullet does (design-system D52): the link-tints stylesheet sets
    `--link-tint` on it (lib/link-tints.ts). Its ink and line derive from the
    tint the way a tinted bullet's do; with no tint, the derived values are
-   invalid and the accent pair stands. `--link-on` is the label on a filled
-   link, white or near-black by the tint's lightness, as a pill's (D51). */
+   invalid and the accent pair stands. */
 .inline-link {
   --link-ink: color-mix(in oklab, var(--link-tint) calc(100% - var(--tint-press)), var(--ink));
   --link-edge: color-mix(in oklab, var(--link-tint) var(--tint-soft), var(--surface));
-  --link-on: oklch(from var(--link-tint) clamp(0.2, (0.6 - l) * 100, 1) 0 0);
   /* The room between the text and its line, read again by the selection's
      band (D56). */
   --link-pad: 1px;
@@ -2255,14 +2253,15 @@ code.inline-code {
 }
 
 /* Open and selected are two states (D40). A chip whose figure shows takes
-   the accent's fill, its label and mark in the accent's ink, a toggle
-   switched on, for as long as the figure shows, several at once. Selected
-   is a 2px accent ring a hairline off the chip, open or not, so the two
-   read apart; a link pill's selection is its fill alone. */
+   a pill's fill (`--pill-fill`, D132: the accent toned down), its edge in
+   the accent's edge and its label in the row's ink, a toggle switched on,
+   for as long as the figure shows, several at once. Selected is a 2px
+   accent ring a hairline off the chip, open or not, so the two read apart;
+   a link pill's selection is its fill alone. */
 .file-chip[data-open='true'] {
-  background: var(--accent);
-  --chip-edge: var(--accent);
-  color: var(--accent-on);
+  background: color-mix(in oklab, var(--accent) var(--pill-fill), transparent);
+  --chip-edge: var(--accent-edge);
+  color: var(--ink);
 }
 
 .file-chip[data-selected='true'] {
@@ -2748,20 +2747,15 @@ span.file-chip-thumb {
 }
 
 /* Pill-selected state — set by PillWidget when the pill is selected
-   as a unit. Accent background distinguishes "selected" from the other
-   slots (caretLeft, caretRight). The focus-scoped override below clears
-   it when the widget loses focus. */
+   as a unit. Its fill distinguishes "selected" from the other slots
+   (caretLeft, caretRight): the accent toned down (`--pill-fill`,
+   design-system D132), or, for a tagged node's pill, its tag colour, the
+   blend its bullet takes for several tags (D51), as far; the label in the
+   row's ink on either. The focus-scoped override below clears it when the
+   widget loses focus. */
 .clone-pill[data-selected="true"] {
-  background: var(--color-accent);
-  color: var(--surface);
-}
-/* A tagged node's pill fills with its tag colour, the blend its bullet
-   takes for several tags (design-system D51). The label goes white or
-   near-black by the fill's lightness, the side the accent's own label is
-   on in each theme: several tag colours are pale in the dark one. */
-.clone-pill[data-tinted][data-selected="true"] {
-  background: var(--pill-tint);
-  color: oklch(from var(--pill-tint) clamp(0.2, (0.6 - l) * 100, 1) 0 0);
+  background: color-mix(in oklab, var(--pill-tint, var(--color-accent)) var(--pill-fill), transparent);
+  color: var(--ink);
 }
 /* A pill holding a chip amid its text: the chip is a line tall, taller than
    the text it sits in, and an inline fill or ring covers the text's height
@@ -2928,16 +2922,14 @@ span.file-chip-thumb {
 
 /* Pill-selected state for virtual pills — the fill of the
    real `.clone-pill[data-selected]` rule above: the node's tag colour, or
-   the accent. Saturated to read as
-   a proper "this is selected" cue, mirroring native text-selection
-   backgrounds. The selector mirrors the base dressing rule's structure
-   (+ the attribute) so its specificity (0-5-1) beats the dressing
-   rule's `color: inherit` (0-5-0) — otherwise the selected text stays
-   black instead of going white. */
+   the accent, toned down (`--pill-fill`, D132), the label in the row's
+   ink. The selector mirrors the base dressing rule's structure (+ the
+   attribute) so its specificity (0-5-1) beats the dressing rule's
+   (0-5-0). */
 .outline-item-row.is-virtual-pill > .block-title-cell > .block-editor-input > .inline-link[data-selected="true"],
 .outline-item-row.is-virtual-pill > .block-editor-input > .inline-link[data-selected="true"] {
-  background: var(--link-tint, var(--color-accent));
-  color: var(--link-on, var(--surface));
+  background: color-mix(in oklab, var(--link-tint, var(--color-accent)) var(--pill-fill), transparent);
+  color: var(--ink);
   border-color: transparent;
 }
 
@@ -2989,14 +2981,16 @@ span.file-chip-thumb {
   -webkit-mask: var(--glyph-globe) left 0 bottom calc(1em * var(--font-descent) + var(--site-icon-drop)) / var(--site-icon-size) var(--site-icon-size) no-repeat;
   mask: var(--glyph-globe) left 0 bottom calc(1em * var(--font-descent) + var(--site-icon-drop)) / var(--site-icon-size) var(--site-icon-size) no-repeat;
 }
-/* Selected (a press, an arrow against it): the accent's fill, as a selected
-   pill's (D51), the label on it in the surface's ink, its line gone. The
-   site's icon keeps its own colours on the fill. */
+/* Selected (a press, an arrow against it): a selected pill's fill (D51,
+   D132: the accent toned down), a ring of it around the pill, the label in
+   the row's ink, its line gone. The site's icon keeps its own colours on
+   the fill. */
 .auto-link[data-selected='true'],
 .web-link[data-selected='true'] {
-  background: var(--color-accent);
-  color: var(--surface);
-  box-shadow: 0 0 0 2px var(--color-accent);
+  --pill-ground: color-mix(in oklab, var(--color-accent) var(--pill-fill), transparent);
+  background: var(--pill-ground);
+  color: var(--ink);
+  box-shadow: 0 0 0 2px var(--pill-ground);
 }
 .auto-link[data-selected='true'] > .web-link-label,
 .web-link[data-selected='true'] > .web-link-label {
