@@ -34,6 +34,8 @@ function Card({ preview }: { preview: LinkPreview }) {
     <button type="button" className="web-embed-card" onClick={() => void openUrl(preview.url)} title={preview.url}>
       <span className="web-embed-card-text">
         {preview.title !== null && <span className="web-embed-card-title">{preview.title}</span>}
+        {/* A page behind a sign-in has neither: its address, in the description's ink (2026-11-17). */}
+        {preview.title === null && preview.description === null && <span className="web-embed-card-description">{preview.url}</span>}
         {preview.description !== null && <span className="web-embed-card-description">{preview.description}</span>}
         <span className="web-embed-card-site">{preview.siteName ?? preview.site}</span>
       </span>

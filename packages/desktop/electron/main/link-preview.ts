@@ -19,12 +19,22 @@ const TIMEOUT_MS = 6000
 
 const cache = new Map<string, Promise<LinkPreview | null>>()
 
-/** The body of `url`, up to `limit` bytes, or null. */
-async function fetchBytes(url: string, limit: number, accept: string): Promise<{ bytes: Buffer; type: string } | null> {
+/**
+ * A sign-in page standing for the page you linked (Drive's sends you to
+ * Google's): its title says sign in or log in, and it asks for a password
+ * or an address. Electron's fetch says nothing of where a redirect led, so
+ * the page itself is read.
+ */
+const SIGN_IN_TITLE = /\b(sign[ -]?in|log[ -]?in)\b/i
+const SIGN_IN_FIELD = /<input[^>]+type=["']?(password|email)\b/i
+
+/** The body of `url`, up to `limit` bytes, or null; or `signIn` for a page behind a sign-in. */
+async function fetchBytes(url: string, limit: number, accept: string): Promise<{ bytes: Buffer; type: string } | 'signIn' | null> {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS)
   try {
     const res = await net.fetch(url, { signal: controller.signal, headers: { Accept: accept }, redirect: 'follow' })
+    if (res.status === 401 || res.status === 403) return 'signIn'
     if (!res.ok || res.body === null) return null
     const reader = res.body.getReader()
     const chunks: Uint8Array[] = []
@@ -74,9 +84,14 @@ async function read(url: string, site: string): Promise<LinkPreview | null> {
   const player = playerUrlOf(url)
   if (player !== null) return { url, site, player, title: null, description: null, image: null, siteName: null }
   const page = await fetchBytes(url, PAGE_LIMIT, 'text/html,application/xhtml+xml')
+  // Behind a sign-in (your answer of 2026-11-17): a plain card, the site and
+  // the address, read without your account.
+  const plain = { url, site, player: null, title: null, description: null, image: null, siteName: null }
+  if (page === 'signIn') return plain
   const html = page !== null && /html/i.test(page.type) ? page.bytes.toString('utf8') : ''
   const meta = metaTags(html)
   const titleTag = /<title[^>]*>([^<]*)<\/title>/i.exec(html)?.[1]
+  if (titleTag !== undefined && SIGN_IN_TITLE.test(titleTag) && SIGN_IN_FIELD.test(html)) return plain
   const title = meta.get('og:title') ?? meta.get('twitter:title') ?? (titleTag !== undefined ? decodeEntities(titleTag).trim() : null)
   const description = meta.get('og:description') ?? meta.get('twitter:description') ?? meta.get('description') ?? null
   if (!title && !description) return null
@@ -85,7 +100,7 @@ async function read(url: string, site: string): Promise<LinkPreview | null> {
   if (imageUrl !== null) {
     try {
       const got = await fetchBytes(new URL(imageUrl, url).toString(), IMAGE_LIMIT, 'image/*')
-      if (got !== null && /^image\//i.test(got.type)) image = `data:${got.type.split(';')[0]};base64,${got.bytes.toString('base64')}`
+      if (got !== null && got !== 'signIn' && /^image\//i.test(got.type)) image = `data:${got.type.split(';')[0]};base64,${got.bytes.toString('base64')}`
     } catch {
       image = null
     }

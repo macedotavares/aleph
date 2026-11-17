@@ -28,6 +28,19 @@ let origin = ''
 test.beforeAll(async () => {
   server = createServer((req, res) => {
     requests.push(req.url ?? '')
+    // A page behind a sign-in: one answers 401, one sends you to another host's sign-in page.
+    if (req.url === '/private') {
+      res.writeHead(401, { 'Content-Type': 'text/html' })
+      return res.end('<!doctype html><title>Sign in</title>')
+    }
+    if (req.url === '/folder') {
+      res.writeHead(302, { Location: `http://localhost:${(server.address() as AddressInfo).port}/ServiceLogin?continue=x` })
+      return res.end()
+    }
+    if (req.url?.startsWith('/ServiceLogin') === true) {
+      res.writeHead(200, { 'Content-Type': 'text/html' })
+      return res.end('<!doctype html><html><head><title>Sign in to continue</title></head><body><form><input type="email" name="identifier"></form></body></html>')
+    }
     if (req.url === '/empty') {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
       res.end('<!doctype html><html><head></head><body>nothing here</body></html>')
@@ -369,6 +382,35 @@ ${drawer(ROW)}`
     await page.getByLabel('Link label').press('Enter')
     // Empty goes back to the address, as a link pill's label goes back to its target's name.
     await expect.poll(() => workspaceText(ws.dir)).toContain(`*** [[${origin}/moss]]\n`)
+  } finally {
+    await ws.close()
+  }
+})
+
+// Your answer of 2026-11-17 (01a1e996-a): a page behind a sign-in (a 401, or
+// a redirect to another host's sign-in page) offers its preview, and shows a
+// plain card: the site and the address, read without your account.
+test('a page behind a sign-in offers its preview and shows a plain card, the site and the address', async () => {
+  const source = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** ${origin}/private
+${drawer('md300000-0000-4000-a000-000000000041')}*** ${origin}/folder
+${drawer('md300000-0000-4000-a000-000000000042')}`
+  const ws = await launchWith(source)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Home')
+    await expect(page.locator('.web-embed-ask')).toHaveCount(2)
+    await page.locator('.web-embed-ask').first().getByRole('button', { name: 'Show', exact: true }).click()
+    const cards = page.locator('.web-embed-card')
+    await expect(cards).toHaveCount(2)
+    for (const path of ['/private', '/folder']) {
+      const card = cards.filter({ hasText: `${origin}${path}` })
+      await expect(card.locator('.web-embed-card-site')).toHaveText('127.0.0.1')
+      await expect(card.locator('.web-embed-card-title')).toHaveCount(0)
+    }
+    // The sign-in page's own title never stands for the page.
+    await expect(cards.filter({ hasText: 'Sign in to continue' })).toHaveCount(0)
   } finally {
     await ws.close()
   }

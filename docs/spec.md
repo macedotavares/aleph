@@ -765,7 +765,9 @@ that holds pills or chips puts their canonical syntax on the clipboard
   trash beside it). Quick capture's draft shows no embed. The main
   process fetches a card's page and image (6 s, 1 MB and 2 MB at most) and
   hands the image over as data, so the window reaches no site but a
-  player's; the file keeps the link alone. A card or a player comes off its
+  player's; the file keeps the link alone. A page behind a sign-in (a 401
+  or 403, or a sign-in page standing for it, as a private Google Doc's)
+  shows a plain card, its site and its address (since 2026-11-17). A card or a player comes off its
   row by its × (under the pointer, top right) or the row's menu's Remove
   preview, kept as the row's `:LINK_PREVIEW: off`, one undo step; Show
   preview in the row's menu puts it back, the page read again (since
