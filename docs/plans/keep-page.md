@@ -169,3 +169,65 @@ never holds Aleph up.
   the menu Open page and Keep today's version…, which keeps it again beside
   the first, its title dated (your answer of 2026-11-17: an update in place
   would lose the copy, the picture and your rows under it).
+
+## The kept page is its link's (proposed 2026-11-17)
+
+Your words, with a screenshot of "the Lebanon Hanover Official website",
+its kept page still a row under it: "this row originally only held the
+link, and the #website node as a child. then i added text around it …
+and the child stayed there. this is not as other inline links work. the
+moment i add text to the row, the child should leave from view, because
+its parent is no longer the row above, but *the link* inside it. I'm
+thinking maybe we should introduce a portal here too, like for internal
+aleph links."
+
+**What is so today.** Keep page makes the page in the Library and places it
+under your row, a reference (`makeKeptPage`, `convertToClone`). The row is
+an ordinary block whose text is the address, so the page stays its child
+whatever is typed around the link. A link to a node works otherwise: a row
+that is one link *is* the node, and typing beside it makes a new row that
+mentions the node, whose rows then show only through its portal
+(Alt+click, `PortalView`).
+
+**The fact that carries it.** A kept page says whose it is in its Address
+field, found by the field's role (`keptPagesOf`), which the link's toolbar
+already reads for Open page. A place under a row says the same thing a
+second time, for one row only, and nothing keeps the two in step.
+
+**Three ways, weighed.**
+
+1. *Through the link, everywhere.* Keep page stores nothing under the row.
+   Any link to a kept address shows its page in place, in the portal a node
+   link has: its toolbar's button, or Alt+click on the pill; it opens by
+   itself when Keep page finishes. No write, so nothing in the save, undo,
+   row-gesture or sync paths changes. A row that is only the link no longer
+   shows the page until asked.
+2. *The same, and a one-link row shows it unasked.* The portal starts open
+   under a row that is only the link. Each such row asks the index whether
+   its address is kept as it comes on screen, which wants an index on the
+   addresses to stay quick at a million blocks (a migration), and a way to
+   notice a page kept or trashed elsewhere.
+3. *Stored under a one-link row, moved by upkeep.* As today, and the
+   services take the place away when a write makes the row more than its
+   link, and put it back when it is the link alone again. Every such text
+   change also writes the outline, from inside typing; undo, the instant
+   row gestures (`outline-edits.ts`), the files and the devices' document
+   must each agree with it; another row holding the same link shows
+   nothing.
+
+Considered and left: the link becoming a link to the kept page's node (the
+row would stop holding its address, Cmd+click would open the node where it
+opened the web, and a second version would have no link of its own); the
+child kept in the file and hidden from view (a row would hold a child it
+doesn't show: its count, its disclosure, a delete and Emacs would all
+disagree with the screen).
+
+**Proposed: 1**, since the Address is the one fact, and 2 can follow later
+with no data to move.
+
+### Decide first
+
+- Which of the three.
+- With 1 or 2: the five kept pages under their rows in your workspace lose
+  those places (the pages stay in the Library), by a script.
+
