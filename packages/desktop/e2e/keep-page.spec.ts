@@ -80,6 +80,11 @@ ${drawer('kp000000-0000-4000-a000-000000000001')}`, { env: { ALEPH_ARCHIVE_URL: 
     await expect(panel.locator('.web-embed-keep-line', { hasText: 'Article' })).toContainText(/done · \d+ rows/)
     await expect(panel.locator('.web-embed-keep-line', { hasText: 'Page' })).toContainText('done · added under your row')
     await expect(panel.locator('.web-embed-keep-line', { hasText: 'Local copy' })).toContainText('MB')
+    // Every state starts on one line down the panel, past the longest name (your look of 2026-11-17).
+    const starts = await panel.locator('.web-embed-keep-state').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().left))
+    expect(Math.max(...starts) - Math.min(...starts)).toBeLessThan(0.5)
+    const names = await panel.locator('.web-embed-keep-part-name').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().right))
+    expect(Math.min(...starts)).toBeGreaterThan(Math.max(...names))
     await expect(panel.getByRole('button', { name: 'Open page' })).toBeVisible()
 
     // The picture: one WebP file in assets, in the kept page's Picture field.

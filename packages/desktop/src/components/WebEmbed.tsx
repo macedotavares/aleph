@@ -259,44 +259,48 @@ function KeepPage({ url, blockId, title, ask = 0, onCancel }: { url: string; blo
           )}
         </>
       )}
-      {(stage === 'keeping' || stage === 'kept' || Object.keys(lines).length > 0) &&
-        (Object.keys(PART_NAMES) as Array<keyof KeepParts>)
-          .filter((part) => lines[part] !== undefined)
-          .map((part) => {
-            const line = lines[part]!
-            const detail = 'detail' in line ? line.detail : undefined
-            return (
-              <div key={part} className={`web-embed-keep-line is-${line.state}`}>
-                <span className="web-embed-keep-part-name">{PART_NAMES[part]}</span>
-                <span className="web-embed-keep-state">
-                  {line.state === 'waiting' ? (
-                    'waiting'
-                  ) : line.state === 'working' ? (
-                    'running…'
-                  ) : line.state === 'done' && part === 'archive' && detail !== undefined && /^https?:\/\//.test(detail) ? (
-                    // The archived address opens, as the card's page does (your Inbox of 2026-11-17).
-                    <>
-                      done ·{' '}
-                      <button type="button" className="web-embed-keep-open" onClick={() => void openUrl(detail)} title={detail}>
-                        archived
-                      </button>
-                    </>
-                  ) : line.state === 'done' ? (
-                    `done · ${detail ?? ''}`
-                  ) : (
-                    `failed · ${detail ?? 'no reason given'}`
-                  )}
-                </span>
-              </div>
-            )
-          })}
-      {/* The page itself, made once every part has answered. */}
-      {(stage === 'keeping' || stage === 'kept') && (
-        <div className={`web-embed-keep-line ${stage === 'kept' && kept?.pageId != null ? 'is-done' : stage === 'kept' ? 'is-failed' : 'is-waiting'}`}>
-          <span className="web-embed-keep-part-name">Page</span>
-          <span className="web-embed-keep-state">
-            {stage === 'keeping' ? 'added when the parts are done' : kept?.pageId != null ? 'done · added under your row' : 'failed · nothing was kept'}
-          </span>
+      {/* The lines share their columns: every state starts where the longest name ends. */}
+      {(stage === 'keeping' || stage === 'kept' || Object.keys(lines).length > 0) && (
+        <div className="web-embed-keep-lines">
+          {(Object.keys(PART_NAMES) as Array<keyof KeepParts>)
+            .filter((part) => lines[part] !== undefined)
+            .map((part) => {
+              const line = lines[part]!
+              const detail = 'detail' in line ? line.detail : undefined
+              return (
+                <div key={part} className={`web-embed-keep-line is-${line.state}`}>
+                  <span className="web-embed-keep-part-name">{PART_NAMES[part]}</span>
+                  <span className="web-embed-keep-state">
+                    {line.state === 'waiting' ? (
+                      'waiting'
+                    ) : line.state === 'working' ? (
+                      'running…'
+                    ) : line.state === 'done' && part === 'archive' && detail !== undefined && /^https?:\/\//.test(detail) ? (
+                      // The archived address opens, as the card's page does (your Inbox of 2026-11-17).
+                      <>
+                        done ·{' '}
+                        <button type="button" className="web-embed-keep-open" onClick={() => void openUrl(detail)} title={detail}>
+                          archived
+                        </button>
+                      </>
+                    ) : line.state === 'done' ? (
+                      `done · ${detail ?? ''}`
+                    ) : (
+                      `failed · ${detail ?? 'no reason given'}`
+                    )}
+                  </span>
+                </div>
+              )
+            })}
+          {/* The page itself, made once every part has answered. */}
+          {(stage === 'keeping' || stage === 'kept') && (
+            <div className={`web-embed-keep-line ${stage === 'kept' && kept?.pageId != null ? 'is-done' : stage === 'kept' ? 'is-failed' : 'is-waiting'}`}>
+              <span className="web-embed-keep-part-name">Page</span>
+              <span className="web-embed-keep-state">
+                {stage === 'keeping' ? 'added when the parts are done' : kept?.pageId != null ? 'done · added under your row' : 'failed · nothing was kept'}
+              </span>
+            </div>
+          )}
         </div>
       )}
       {stage === 'kept' && kept?.pageId != null && (

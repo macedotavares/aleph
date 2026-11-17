@@ -7315,9 +7315,20 @@ button.day-heading-label:hover {
 }
 
 .web-embed-keep-size,
+/* The lines as one grid of two columns, the names' as wide as the longest
+   name, so every state starts on one line down the panel (your look of
+   2026-11-17: "Wayback Machine" pushed its state right of the others). */
+.web-embed-keep-lines {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: var(--space-4);
+  row-gap: var(--space-2);
+}
+
 .web-embed-keep-line {
-  display: flex;
-  gap: var(--space-4);
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   color: var(--ink-muted);
 }
 
