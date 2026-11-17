@@ -1,0 +1,254 @@
+# The Map section
+
+The backlog's item of 2026-11-17 ("a map section (beside Home, Calendar and
+Graph) where the user can see his notes", with "clustering while zooming",
+"search" and "check the Atlante prototype" under it), with your answers of
+2026-11-17 written under it. A fourth section, Map, draws your places on a
+map of the world. Each place is a pin holding its notes; pins group as you
+zoom out; a search finds your places and the world's, and adds one of those
+to yours.
+
+## Decided, 2026-11-17
+
+1. **What a pin holds**: the notes made at the place, and the notes that
+   name it (a link in their text, or the place as a field's value).
+2. **What the search finds**: your places, then places in the world, with
+   "Add to my places".
+3. **Where the drawing comes from**: the web, asked once and kept on disk,
+   with a coarse world built into the app, so countries, coasts and big
+   cities draw with no network.
+
+Settled by the data, with no question asked: **a pin is a place**. A note
+records the place it was made in and holds no coordinates of its own
+(`docs/plans/where-made.md`), so the 7 notes made at Casa share Casa's one
+point. Pins number as your places do, a few thousand at most, however many
+notes there are.
+
+## What it does
+
+- **The section**: Map, fourth in the sidebar's top group, after Graph,
+  with Fluent's `map` icon. It fills the main column as the Graph does.
+- **Every place of yours is on it.** A place holding notes draws a pin with
+  their count. A place holding none (one added a minute ago, or Porto,
+  which the lookup made only to hold Aleixo) draws a small dot with no
+  number. In your workspace today: Casa 7, Acme 13, and dots for Aleixo,
+  Porto and Portugal.
+- **The count** is the place's own: notes made there, plus notes that name
+  it, each note once. A place within it (Aleixo within Porto) is none of
+  its notes. Notes of the places within it stay on their own pins, so the
+  numbers on screen never count a note twice.
+- **Grouping**: pins that would touch at the current zoom join into one
+  group pin showing the sum of their counts. Zooming in only splits groups
+  and zooming out only joins them, so nothing reshuffles. A click on a
+  group moves the map in to where it splits. Places that share one point
+  never split: a click on that group lists them.
+- **A click on a pin** selects it and opens the place's page in the side
+  pane, the map staying where it is. The selected pin takes the accent and
+  shows the place's reach as a soft circle (Casa's 150 m, Aleixo's 1 km).
+  A double click opens the page in the main view, as in the Graph, and
+  Back returns to the map as it was left.
+- **The place's page lists what was made there.** A section, Made here,
+  under its content, beside References, read the way References is and
+  hidden when empty. The notes that name the place are in References
+  already. The pin's count is what those two list. This also keeps
+  where-made's promise that a place's page lists what was made there, which
+  today only a search by place does.
+- **The search**, a field at the map's top left. Your places come first, at
+  once, matched by the same rule every search in Aleph uses, each with the
+  places above it ("Casa · Aleixo, Porto"). Places in the world come under
+  them a beat later (about 0.3 s), each with its kind and town
+  ("City · Japan"), and never push yours down. Picking one of yours moves
+  the map to it and selects it. Picking one of the world's moves the map
+  there and marks it, with its name and **Add to my places**.
+- **Adding a place** makes it as Places makes one: a node in the Library
+  with the places' tag, its coordinates, and the places above it made once
+  each (Tóquio within Japão), named by the same lookup Places uses, in your
+  system's language. A city, a neighbourhood or a street takes its kind's
+  reach; anything else (a restaurant, a station) takes 150 m, as a place
+  you name where you stand. A pick that falls on a place you have, by name
+  or by one of its other names, selects that one and makes nothing. It is
+  one undo step.
+- **The first open** fits all your places on screen. After that the map
+  opens where you left it, kept with the window as other view state is.
+- **With no places**, the world shows, with a card: turn on Places to
+  record where notes are made, or search for a place to add.
+
+## The drawing
+
+- **Engine**: MapLibre GL, the open-source map library Atlante uses, drawing
+  vector data on the GPU. About 1 MB.
+- **Detail from the web**: OpenFreeMap's public tiles (OpenStreetMap data,
+  free, no key, no account, no cookies; their page, read 2026-11-17). Their
+  terms page is read in part 1, before any request.
+- **Asked once.** The first open shows the built-in world and a card:
+  "Draw streets and detail from the web? Each area you look at is asked of
+  OpenFreeMap, which sees it and your internet address. Your notes and
+  your places never go." Either answer is kept in the workspace's
+  settings and changed in Settings › Places › Map. Until a yes, nothing
+  about the map reaches the web.
+- **Kept on disk**: every piece fetched is saved in app data (never in the
+  workspace folder, which syncs), so an area seen once draws again with no
+  request and with no network. The store holds 500 MB at most, about
+  10,000 pieces, a few hundred areas at several zooms; past that the pieces
+  unused longest go. A piece older than 30 days is asked again when there
+  is a network, the kept one shown meanwhile. Settings › Places › Map says
+  what is kept and clears it.
+- **The built-in world**: OpenFreeMap's own tiles for zooms 0 to 5 (the
+  whole world down to a country filling the window), 1,365 pieces, inside
+  their rule for offline copies (3,000 pieces or 50 MB a download). A
+  script fetches them into one archive in the app's resources, with the
+  label fonts for Latin, Greek and Cyrillic and the style's small icons.
+  Estimated 20 to 60 MB on an app of 596 MB; the script prints the size,
+  and past 60 MB it comes back to you with numbers before anything ships.
+  It is refreshed by running the script again at a release.
+- **One source, one look.** The built-in world is cut from the same tiles
+  the web serves, so the map's style has one source and no seam where two
+  would meet. The window asks Aleph's main process for every piece; it
+  answers from the built-in world, then from the kept store, then from the
+  web when you said yes. The window itself reaches no web address, and its
+  security policy gains none.
+- **Deeper than the built-in world, with no network and nothing kept**
+  (part 5): the main process cuts the missing piece from the built-in
+  piece above it, on a thread of its own, so the coast and the borders
+  still draw, coarse, under your pins. Taken as wanted, since your answer
+  chose a map that draws with no network; it costs about half a day beyond
+  the half day the brief named, and the plan stands without it.
+- **The look**: two styles, light and dark, built by a script from
+  OpenFreeMap's "positron" base and a map palette added to Aleph's tokens
+  (land, water, park, road, border, label), each label checked at 4.5:1
+  against the land. The ground stays neutral; pins take the accent. The
+  palette, the pin and the credit join `docs/design-system.md` as entries
+  of their own.
+- **The credit**: "© OpenStreetMap" at the map's bottom corner, small, in
+  the faint ink, unfolding to the full line (OpenFreeMap, © OpenMapTiles,
+  © OpenStreetMap). OpenStreetMap's licence asks for it, for the built-in
+  world too.
+
+## What reaches the web
+
+| What | Goes to | When | Asked |
+|---|---|---|---|
+| The areas you look at, your internet address | OpenFreeMap | each piece neither built in nor kept | the card at the first open |
+| What you type in the map's search, the map's centre to about 1 km, your internet address | Photon (komoot) | each pause in typing | a line in the search, the first time |
+| The point of a place you add | OpenStreetMap's Nominatim, as Places does | on Add to my places | the same line |
+
+Your notes, your places' names and your own position never go. Requests
+carry a generic client name. Each of the two switches sits in Settings ›
+Places › Map and works alone: the search with the built-in world, or the
+web's detail with a search of your places only.
+
+## From Atlante
+
+| Atlante's | Becomes | Changed |
+|---|---|---|
+| `src/lib/map/clusters.ts` | the window's grouping (`src/lib/map/clusters.ts`) | a member is a place with its count; the split by network, the price zoom and the sparse-zoom shortcut go; levels every eighth of a zoom, the quarter-step margin and the 4 ms slices stay |
+| `src/components/map/markerMotion.ts` | the pins' motion | Aleph's motion tokens |
+| `src/components/map/MapView.tsx` | the map's canvas | no Next, no Tailwind; the theme from Aleph's |
+| `scripts/build-map-styles.mjs` | `pnpm map:styles` | Aleph's palette; one local source |
+| `src/lib/places.ts` (Photon) | a main-process service | every country, the map's centre as "near" |
+| `MapCredit.tsx` | the credit | Aleph's type and ink |
+
+## Where it lives
+
+- **Shared types first** (`@aleph/shared`, `map.ts`): a place as the map
+  draws it (id, name, coordinates, reach, the two counts, the place above),
+  a place of the world's, the map's two settings, and the change set's new
+  part.
+- **The counts are kept**, never counted at open: a table of each place's
+  two counts, moved by triggers as a note is stamped, trashed, brought
+  back, or gains or loses a link to a place, through the log and settle
+  that `services/kept-counts.ts` runs. Opening the Map reads the places, a
+  few thousand rows at most, at any size of workspace. Each change set
+  names the places whose pin changed (`ChangeSet.places`), and the window's
+  one map lands them, so a note written beside an open Map moves its count.
+- **The lookup's centre**: a place the lookup makes takes the lookup's own
+  centre for it. Today Portugal, Porto and Aleixo all sit on Casa's exact
+  point, since each took the reading that made it. Your three are corrected
+  once by a script from the scratchpad.
+- **The page's section**: Made here is a decoration on the one page, keyed
+  off the block being a place, its rows through the one row primitive,
+  read by window as any long list (`docs/architecture-audit.md` read first,
+  rule §10).
+- **Renamed** (rule 12): the places' tag and field are found by their
+  roles, as today; nothing new is made by name.
+- **The phone**: the section is Desktop. Made here changes what a page
+  shows, which the phone draws itself; its half is filed when part 2 ships.
+- **The spec** gains the section in the commit that builds it.
+
+## States and motion
+
+| State | What shows | Motion |
+|---|---|---|
+| Entering, leaving the section | the map, as left | the main column's cross-fade, as any change of view |
+| The first open, unanswered | the built-in world, your pins, the card | the card arrives at `base` |
+| Answered | the card gone; on a yes, detail drawing in | the card leaves at `quick`; labels fade at `base` |
+| No places | the world and its card | none |
+| Pins arriving with the view | pins in place | none: they land with the map |
+| Under the pointer | the place's name in a tooltip | instant, the tooltip at its usual delay |
+| Selected | the accent, the reach circle, the page in the side pane | the circle grows from the pin at `base`; the pane opens at once, as it does |
+| The zoom crossing a level | groups split or join | a new pin glides out of the group that held it and a leaving one into the group that takes it, at `base` with `ease-out` |
+| A group clicked | the map moves in to where it splits | the camera eases over `travel` (400 ms) |
+| Searching | your places, then the world's under them | the list opens as popovers do; the world's rows land under yours, a "Searching the world…" line holding their place |
+| A place picked | the map moves to it | the camera flies over `mark` (600 ms) |
+| A world place marked | a mark with its name and Add to my places | arrives at `base` |
+| Added | the mark becomes a dot, selected | a cross-fade at `quick` |
+| A count changing while open | the new number | none |
+| No network, an area never seen | the built-in world, coarse past zoom 5, and "Offline" by the credit | none |
+| Theme changed | the other style | the ground's colours ease over `theme` (400 ms) |
+| Reduced motion | the same states | glides off, the camera jumps |
+
+## Tests
+
+- `place-pins.test.ts`: the kept counts equal a fresh count after each
+  write of a walk (a stamp, a trash, a bring-back, a link made and removed,
+  a place trashed, another device's writes); a note made at the place it
+  names counts once.
+- `change-sets.test.ts`: the places a change set names are the pins that
+  changed.
+- `map-tiles.test.ts`: the built-in world first, then the kept store, then
+  the web; no request without the yes, held by a stand-in fetch that fails
+  the test when called; the store prunes at its cap; a piece cut from the
+  one above it decodes, its shapes inside it.
+- `clusters.test.ts`: zooming in only splits; no two pins touch at any
+  level; a group's count is its members' sum; the margin holds a level.
+- `world-places.test.ts` and `places.test.ts`: a pick made into a place
+  with its chain, once; a pick on a place you have takes it, by a renamed
+  name too (rule 12).
+- `e2e/map.spec.ts`, the web blocked: the section from the sidebar, pins
+  and their counts, a zoom out joining them, a click opening the side pane
+  with Made here, the search finding a place of yours, a stand-in world
+  answer added, the card, both themes; the number inside a pin and the
+  credit measured from pixels with `e2e/ink.ts`, within 0.75 px.
+- `pnpm efficiency`: opening the Map, and a note made beside it, at the
+  four sizes; both join `docs/efficiency-audit.md`.
+
+## Parts
+
+One commit each, the item ticked after the last.
+
+| Part | What | About |
+|---|---|---|
+| 1 | The ground: MapLibre, the main process's tile path, the built-in world and its script, the kept store, the yes, the two styles, the section in the sidebar, the credit | a day |
+| 2 | The pins: shared types, kept counts, the change set's part, pins, dots and the selected pin, the side pane, Made here, the lookup's centre | a day |
+| 3 | Grouping and its motion, the group's click | half a day |
+| 4 | The search, the world's places, Add to my places | a day |
+| 5 | The coarse cut past zoom 5 with no network | half a day |
+
+## To check in part 1
+
+- OpenFreeMap's terms page, for keeping pieces on disk and shipping zooms 0
+  to 5.
+- The built-in world's size, against the estimate.
+- Which languages the tiles' labels carry, so place names follow the
+  system's language where they can.
+- The memory a map holds while its tab is hidden; past what the Graph
+  holds, it is let go when hidden and made again on return.
+
+## Left out
+
+- A filter of pins by your notes' words ("where did I write about X?"): a
+  later stage, about a day, and a new search to keep fast at a million
+  notes.
+- The Map on the phone.
+- A search "within 2 km", which where-made left for a later stage; the
+  kept places make it cheaper to add.
