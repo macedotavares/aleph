@@ -2,7 +2,7 @@
 // on, the window reads where the Mac is (emulated here), a row made after
 // is stamped with the place the lookup names (a stand-in for OpenStreetMap),
 // the places made once, chained up to the country; its bullet's tooltip and
-// its page say "Made in Alvalade, Lisboa, Portugal". Off, nothing is read or
+// its page say "Made in Alvalade", the place alone. Off, nothing is read or
 // recorded. Settings says what the window knows of where you are, and where
 // to allow it when the system can't tell. The places' field, their tag and
 // a place itself, renamed, keep working (CLAUDE.md, rule 12).
@@ -68,7 +68,7 @@ test('a row made with Places on links to where it was made, shown on its page', 
 
     // Its bullet's tooltip says where, under its times.
     const row = page.locator('.outline-item-row', { has: page.locator('.block-editor-input', { hasText: 'Written in Alvalade' }) })
-    await expect(row.locator('[title*="Made in"]').first()).toHaveAttribute('title', /^Created .+\nMade in Alvalade, Lisboa, Portugal$/)
+    await expect(row.locator('[title*="Made in"]').first()).toHaveAttribute('title', /^Created .+\nMade in Alvalade$/)
     // A row made before it was on says nothing of where.
     const first = page.locator('.outline-item-row', { has: page.locator('.block-editor-input', { hasText: 'A first row' }) })
     await expect(first.locator('[title*="Made in"]')).toHaveCount(0)
@@ -76,7 +76,7 @@ test('a row made with Places on links to where it was made, shown on its page', 
     // Its page says where.
     await row.locator('.outline-item-bullet').first().dblclick()
     await expect(page.locator('.hoist-title')).toHaveText('Written in Alvalade')
-    await expect(page.locator('.page-made-in')).toHaveText('Made in Alvalade, Lisboa, Portugal')
+    await expect(page.locator('.page-made-in')).toHaveText('Made in Alvalade')
   } finally {
     await ws.close()
   }
@@ -164,7 +164,7 @@ test('the places keep their field, their tag and their names through your rename
     expect(text).toMatch(/\* lugar\n:PROPERTIES:\n(?:.*\n)*?:ALEPH_ROLE: places\n:END:/)
     expect(text).toMatch(/\* Pertence a\n:PROPERTIES:\n(?:.*\n)*?:ALEPH_ROLE: place-within\n:END:/)
     const row = page.locator('.outline-item-row', { has: page.locator('.block-editor-input', { hasText: 'Written in Montijo' }) })
-    await expect(row.locator('[title*="Made in"]').first()).toHaveAttribute('title', /\nMade in Montijo, Lisbon, Portugal$/)
+    await expect(row.locator('[title*="Made in"]').first()).toHaveAttribute('title', /\nMade in Montijo$/)
   } finally {
     await ws.close()
   }

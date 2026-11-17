@@ -148,6 +148,10 @@ unless you publish them.
   their roles (`:ALEPH_ROLE: places`, `place-within`), so you can call them
   anything; a place you rename keeps its old name among its other names,
   which the lookup's answer matches.
+- **The place alone** (2026-11-17, your word): the page's line and the
+  bullet's tooltip say "Made in Casa", the place a note was made in, named
+  or the lookup's; the places above it are followed from its own page, by
+  its field.
 - **Not built**: the phone half (its captures carrying their reading);
   filed.
 - Checks: `places.test.ts`, `row-facts.test.ts`, `load-version.test.ts`,

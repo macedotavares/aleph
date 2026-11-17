@@ -902,7 +902,8 @@ The workspace is a tree, and a graph, of blocks. A block has:
   of another grain never stands in, 2026-11-17). A place you rename keeps
   its old name among its other names, so the lookup still finds it. Places are named by OpenStreetMap,
   which turning it on agrees to; your own (Home) come first. Its page says
-  "Made in Alvalade, Lisboa, Portugal" under its title.
+  "Made in Alvalade" under its title, the place alone, as its bullet's
+  tooltip does (2026-11-17); a place's own page follows the places above it.
 - **Where it came from**, when it wasn't typed in Aleph (since 2026-11-16,
   `docs/plans/mcp-and-api.md`): `pasted` for text from outside Aleph, `phone`
   for a capture from the phone, `mcp <app>` for a row an app wrote through

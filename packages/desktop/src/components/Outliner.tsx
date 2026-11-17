@@ -1324,8 +1324,9 @@ interface CalendarTitleProps {
  */
 /**
  * Where the page's node was made (docs/plans/where-made.md), under its
- * title: "Made in Alvalade, Lisboa, Portugal", each place opening its page.
- * Nothing for a node that recorded none. Its words change in place.
+ * title: "Made in Casa", the place alone, opening its page, where the places
+ * above it are followed by its field (your answer of 2026-11-17). Nothing for
+ * a node that recorded none. Its words change in place.
  */
 function MadeInLine({ blockId }: { blockId: string }) {
   const version = useTopicVersion(`block:${blockId}`)
@@ -1338,18 +1339,14 @@ function MadeInLine({ blockId }: { blockId: string }) {
       live = false
     }
   }, [blockId, version])
-  if (places.length === 0) return null
+  const place = places[0]
+  if (place === undefined) return null
   return (
     <div className="page-made-in">
       Made in{' '}
-      {places.map((p, i) => (
-        <span key={p.id}>
-          {i > 0 && ', '}
-          <button type="button" className="page-made-in-place" onClick={() => void jumpToBlock(p.id, 'link')}>
-            {p.name}
-          </button>
-        </span>
-      ))}
+      <button type="button" className="page-made-in-place" onClick={() => void jumpToBlock(place.id, 'link')}>
+        {place.name}
+      </button>
     </div>
   )
 }

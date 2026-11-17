@@ -1,5 +1,5 @@
 // Where a row was made, as its bullet's tooltip says it under its times
-// (docs/plans/where-made.md): "Made in Casa, Aleixo, Porto, Portugal".
+// (docs/plans/where-made.md): "Made in Casa", the place alone (2026-11-17).
 //
 // A row's read brings its place's id (`RowFacts.madeAt`). The names are read
 // here once a place, in one call for the rows that mount together, and held
@@ -87,9 +87,9 @@ export function usePlaceLine(placeId: string | undefined): string | undefined {
   return chain !== undefined && chain.length > 0 ? placeLine(chain) : undefined
 }
 
-/** "Made in Casa, Aleixo, Porto, Portugal": the place, then the places above it. */
+/** "Made in Casa": the place alone; its own page follows the places above it (your answer of 2026-11-17). */
 export function placeLine(chain: Chain): string {
-  return `Made in ${chain.map((p) => p.name).join(', ')}`
+  return `Made in ${chain[0]!.name}`
 }
 
 /** A bullet's tooltip: its times, and under them where it was made. */
