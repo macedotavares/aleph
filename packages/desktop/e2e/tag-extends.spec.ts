@@ -41,9 +41,9 @@ ${drawer(ENG, `:COLOR: neutral\n${engExtra}`)}**** Fields
 ${drawer(ENG_FIELDS, ':KIND: fields\n')}***** [[ref:${REPO}][repo]]
 ** Properties
 ${drawer('00000000-0000-0000-0000-000000000005')}*** priority
-${drawer(PRIORITY, ':TYPE: text\n:MULTI: false\n')}*** due-date
-${drawer(DUE, ':TYPE: text\n:MULTI: false\n')}*** repo
-${drawer(REPO, ':TYPE: text\n:MULTI: false\n')}`
+${drawer(PRIORITY, ':TYPE: free\n:MULTI: false\n')}*** due-date
+${drawer(DUE, ':TYPE: free\n:MULTI: false\n')}*** repo
+${drawer(REPO, ':TYPE: free\n:MULTI: false\n')}`
 }
 
 const org = (ws: Workspace) => workspaceText(ws.dir)

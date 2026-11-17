@@ -26,9 +26,9 @@ ${drawer('00000000-0000-0000-0000-000000000004')}*** person
 *** task
 ** Properties
 ${drawer('00000000-0000-0000-0000-000000000005')}*** director
-${drawer(def(1), ':TYPE: text\n')}*** commit
-${drawer(def(2), ':TYPE: text\n')}*** status
-${drawer(def(3), ':TYPE: text\n:VALUES: fixed\n')}**** Options
+${drawer(def(1), ':TYPE: free\n')}*** commit
+${drawer(def(2), ':TYPE: free\n')}*** status
+${drawer(def(3), ':TYPE: free\n:VALUES: fixed\n')}**** Options
 ${drawer(def(4), ':KIND: options\n')}***** Todo
 ${drawer(TODO)}`
 

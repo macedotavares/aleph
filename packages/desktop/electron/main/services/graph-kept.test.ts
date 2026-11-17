@@ -269,7 +269,7 @@ describe('the kept graph', () => {
     for (let day = 1; day <= 5; day++) getOrCreateDate(ctx, 2026, 10, day)
     addPropertyValue(ctx, getBlockProperties(ctx, WRITE).find(p => p.propertyId === WHEN)!, '2026-10-02', null)
     // A text field, any block's, its values blocks of their own.
-    const AKA = createPropertyDefinition(ctx, 'aka', 'text', true).id
+    const AKA = createPropertyDefinition(ctx, 'aka', 'free', true).id
     const values = () =>
       db
         .prepare(
@@ -296,7 +296,7 @@ describe('the kept graph', () => {
         if (values.length > 0) removePropertyValue(ctx, pick(values))
       },
       // The field retyped, and back: its values reach their days or don't.
-      () => updatePropertyDefinition(ctx, WHEN, { type: random() < 0.5 ? 'text' : 'date' }),
+      () => updatePropertyDefinition(ctx, WHEN, { type: random() < 0.5 ? 'free' : 'date' }),
       // A reference placement, and a mention pill.
       () => createPlacement(ctx, pick(live()), pick([HOME, ...live()]), `r${String(at.n).padStart(5, '0')}`, true),
       () => updateBlock(ctx, pick(live()), `[[id:${pick(live())}][pill]]`, null),

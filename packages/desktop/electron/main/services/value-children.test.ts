@@ -33,7 +33,7 @@ const SOURCE =
   h(4, 'A note on the cover', id(6)) +
   h(3, 'Other', OTHER) +
   h(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
-  h(3, 'resumo', RESUMO, ':TYPE: text\n:MULTI: false\n')
+  h(3, 'resumo', RESUMO, ':TYPE: free\n:MULTI: false\n')
 
 function withDb(source: string, fn: (ctx: Ctx, db: Database) => void): void {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-value-children-'))

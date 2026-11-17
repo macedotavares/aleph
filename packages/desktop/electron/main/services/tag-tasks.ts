@@ -477,7 +477,7 @@ export function getTagTask(ctx: Ctx, tagId: string): TagTaskInfo {
   const fields: TaskFieldChoice[] = []
   for (const id of effectiveFieldIds(db, tag)) {
     if (!mappable(db, id)) continue
-    fields.push({ id, name: contentOf(db, id) ?? '', type: fieldType(db, id) ?? 'text', options: fieldOptions(db, id) })
+    fields.push({ id, name: contentOf(db, id) ?? '', type: fieldType(db, id) ?? 'free', options: fieldOptions(db, id) })
   }
   const up = effectiveTagTask(db, tag, true)
   const parent = up.setting !== null && up.fromTag !== null ? { setting: up.setting, fromTag: up.fromTag } : null

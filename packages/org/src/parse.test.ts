@@ -44,7 +44,7 @@ describe('parser formats (ported from Rust)', () => {
 
   it('ignores_reserved_keys_in_user_properties', () => {
     const content =
-      '* X\n:PROPERTIES:\n:ID: aaa\n:CREATED: 1\n:TYPE: text\n:MULTI: true\n:role: bar\n:END:\n'
+      '* X\n:PROPERTIES:\n:ID: aaa\n:CREATED: 1\n:TYPE: free\n:MULTI: true\n:role: bar\n:END:\n'
     const blocks = parse(content)
     expect(blocks[0]!.properties.map(([k]) => k)).toEqual(['role'])
   })

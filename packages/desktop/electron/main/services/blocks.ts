@@ -2560,7 +2560,7 @@ export function getBlockProperties(ctx: Ctx, blockId: string): BlockProperty[] {
     db,
     `SELECT bp.id, bp.block_id, bp.key, bp.source, bp.property_id,
             bp.created_at, bp.updated_at,
-            COALESCE(pd.type, 'text'), COALESCE(pd.multi, 1),
+            COALESCE(pd.type, 'free'), COALESCE(pd.multi, 1),
             COALESCE(pd.values_mode, 'freeform'), COALESCE(pd.suggest_saved, 1)
        FROM block_properties bp
        LEFT JOIN property_definitions pd ON pd.id = bp.property_id
@@ -3055,7 +3055,7 @@ export function findOrCreatePropertyDefinition(
   db.prepare(
     'INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)',
   ).run(placementId, defId, PROPERTIES_BLOCK_ID, pos, now)
-  const resolvedType = propType ?? 'text'
+  const resolvedType = propType ?? 'free'
   db.prepare(
     'INSERT INTO property_definitions (id, type, multi, created_at, updated_at) VALUES (?, ?, 1, ?, ?)',
   ).run(defId, resolvedType, now, now)

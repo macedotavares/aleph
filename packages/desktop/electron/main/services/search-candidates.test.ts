@@ -52,7 +52,7 @@ function source(): string {
     `**** Fields\n${drawer(id(900012), ':KIND: fields\n')}***** [[ref:${STATUS}][status]]\n` +
     `*** note\n${drawer(id(900013))}` +
     `** Properties\n${drawer('00000000-0000-0000-0000-000000000005')}` +
-    `*** status\n${drawer(STATUS, ':TYPE: text\n:MULTI: false\n')}` +
+    `*** status\n${drawer(STATUS, ':TYPE: free\n:MULTI: false\n')}` +
     `*** partner\n${drawer(PARTNER, ':TYPE: node\n:MULTI: false\n')}`
   )
 }
@@ -62,7 +62,7 @@ const node = (n: number) => ({ type: 'search-result' as const, raw: `Row ${n}`, 
 const clauses: Array<[string, FilterNode]> = [
   ['a tag', { kind: 'tag', op: 'has-any', tags: ['task'] }],
   ['two tags, all', { kind: 'tag', op: 'has-all', tags: ['task', 'note'] }],
-  ['a field', { kind: 'property', key: 'status', op: 'eq', values: [{ type: 'text', raw: 'open' }] }],
+  ['a field', { kind: 'property', key: 'status', op: 'eq', values: [{ type: 'free', raw: 'open' }] }],
   ['a field set', { kind: 'property', key: 'status', op: 'exists', values: [] }],
   ['a field not set', { kind: 'property', key: 'status', op: 'not-exists', values: [] }],
   ['child of', { kind: 'relation', relation: 'child-of', target: id(9) }],
@@ -81,7 +81,7 @@ const clauses: Array<[string, FilterNode]> = [
   ['done after a day', { kind: 'time', field: 'done', op: 'after', date: '2026-10-20' }],
   ['a field is a node', { kind: 'property', key: 'partner', op: 'eq', values: [node(1)] }],
   ['a field holds a node beside text', { kind: 'property', key: 'partner', op: 'has-any', values: [node(2)] }],
-  ['a field holds a node and its text', { kind: 'property', key: 'partner', op: 'has-all', values: [{ type: 'text', raw: 'Row 1 pear' }, node(1)] }],
+  ['a field holds a node and its text', { kind: 'property', key: 'partner', op: 'has-all', values: [{ type: 'free', raw: 'Row 1 pear' }, node(1)] }],
   ['in more than one place', { kind: 'shape', shape: 'multi-placed' }],
 ]
 

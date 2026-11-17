@@ -34,7 +34,7 @@ ${d('hh000000-0000-4000-a000-000000000020', ':KIND: fields\n')}***** [[ref:${SEC
 ${d('hh000000-0000-4000-a000-000000000021', ':KIND: fields\n')}***** [[ref:${EMPRESA}][empresa]]
 ** Properties
 ${d('00000000-0000-0000-0000-000000000005')}*** sector
-${d(SECTOR, ':TYPE: text\n:MULTI: false\n')}*** empresa
+${d(SECTOR, ':TYPE: free\n:MULTI: false\n')}*** empresa
 ${d(EMPRESA, ':TYPE: search-result\n:MULTI: false\n')}*** contacto
 ${d(CONTACTO, ':TYPE: search-result\n:MULTI: false\n')}`
 

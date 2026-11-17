@@ -29,7 +29,7 @@ ${drawer(id(4), `:stage: [[id:${TODO}][Todo]]\n`)}*** Ideas
 ${drawer(id(5), `:stage: [[id:${DOING}][Doing]]\n`)}*** Fresh
 ** Properties
 ${drawer('00000000-0000-0000-0000-000000000005')}*** stage
-${drawer(STAGE, ':TYPE: text\n:MULTI: false\n:VALUES: fixed\n')}**** Options
+${drawer(STAGE, ':TYPE: free\n:MULTI: false\n:VALUES: fixed\n')}**** Options
 ${drawer('cc000000-0000-4000-a000-000800000001', ':KIND: options\n')}***** Backlog
 ${drawer('aa000000-0000-4000-a000-000800000020')}***** Todo
 ${drawer(TODO)}***** Doing
@@ -259,7 +259,7 @@ ${drawer(id(94), ':KIND: fields\n')}***** [[ref:${STAGE}][stage]]
 *** bug
 ${drawer(id(95), ':EXTENDS: task\n')}** Properties
 ${drawer('00000000-0000-0000-0000-000000000005')}*** stage
-${drawer(STAGE, ':TYPE: text\n:MULTI: false\n:VALUES: fixed\n')}**** Options
+${drawer(STAGE, ':TYPE: free\n:MULTI: false\n:VALUES: fixed\n')}**** Options
 ${drawer('cc000000-0000-4000-a000-000800000001', ':KIND: options\n')}***** Todo
 ${drawer(TODO)}***** Doing
 ${drawer(DOING)}`

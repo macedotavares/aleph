@@ -151,8 +151,8 @@ test('in the continuous calendar Cmd+Opt+← stops at the days, and leaves a day
 // The field `status` with its Options under it: a row of its own, as a
 // field holding its values' source has one.
 const WITH_OPTION = ONE_PROPERTY_ONE_TAG.replace(
-  `:ID: ${IDS.STATUS}\n:CREATED: [2026-09-23 Wed 09:00]\n:TYPE: text\n:MULTI: false\n:END:\n`,
-  `:ID: ${IDS.STATUS}\n:CREATED: [2026-09-23 Wed 09:00]\n:TYPE: text\n:MULTI: false\n:END:\n**** Options\n:PROPERTIES:\n:ID: cc000000-0000-4000-a000-000000000009\n:CREATED: [2026-09-23 Wed 09:00]\n:KIND: options\n:END:\n***** an option of status\n`,
+  `:ID: ${IDS.STATUS}\n:CREATED: [2026-09-23 Wed 09:00]\n:TYPE: free\n:MULTI: false\n:END:\n`,
+  `:ID: ${IDS.STATUS}\n:CREATED: [2026-09-23 Wed 09:00]\n:TYPE: free\n:MULTI: false\n:END:\n**** Options\n:PROPERTIES:\n:ID: cc000000-0000-4000-a000-000000000009\n:CREATED: [2026-09-23 Wed 09:00]\n:KIND: options\n:END:\n***** an option of status\n`,
 )
 
 test('on the Tags page Cmd+Opt+← closes an open field, then each level above it, and Cmd+Opt+→ opens the field', async () => {
@@ -212,7 +212,7 @@ ${D('b1000000-0000-4000-a000-000000000012', ':KIND: fields\n')}*** bare
 ${D('b1000000-0000-4000-a000-000000000021')}**** Fields
 ${D('b1000000-0000-4000-a000-000000000022', ':KIND: fields\n')}** Properties
 ${D('00000000-0000-0000-0000-000000000005')}*** author
-${D(AUTHOR, ':TYPE: text\n:MULTI: false\n')}**** Options
+${D(AUTHOR, ':TYPE: free\n:MULTI: false\n')}**** Options
 ${D('b1000000-0000-4000-a000-0000000000a2', ':KIND: options\n')}***** an author
 ${D('b1000000-0000-4000-a000-0000000000a3')}`
 
@@ -280,7 +280,7 @@ ${D('cd000000-0000-4000-a000-000000000010')}**** Fields
 ${D('cd000000-0000-4000-a000-000000000011', ':KIND: fields\n')}***** [[ref:${PANELS_EMAIL}][email]]
 ** Properties
 ${D('00000000-0000-0000-0000-000000000005')}*** email
-${D(PANELS_EMAIL, ':TYPE: text\n:MULTI: false\n')}`
+${D(PANELS_EMAIL, ':TYPE: free\n:MULTI: false\n')}`
 
 test('Cmd+Opt+← closes a search node whole and a row\'s Properties with their row\'s level, each panel keeping its state', async () => {
   const ws = await launchWith(PANELS)

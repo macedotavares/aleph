@@ -573,7 +573,7 @@ ${drawer('00000000-0000-0000-0000-000000000005')}*** status
 :PROPERTIES:
 :ID: ${STATUS}
 :CREATED: ${STAMP}
-:TYPE: text
+:TYPE: free
 :MULTI: false
 :END:
 `)

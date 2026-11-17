@@ -26,7 +26,7 @@ ${drawer('00000000-0000-0000-0000-000000000004')}*** reuniao
 ${drawer('pw000000-0000-4000-a000-000000000004', ':KIND: fields\n')}***** [[ref:${STATUS}][status]]
 ** Properties
 ${drawer('00000000-0000-0000-0000-000000000005')}*** status
-${drawer(STATUS, ':TYPE: text\n:MULTI: false\n')}`
+${drawer(STATUS, ':TYPE: free\n:MULTI: false\n')}`
 
 /**
  * The page after each DOM change for `ms`, read by a MutationObserver: whether

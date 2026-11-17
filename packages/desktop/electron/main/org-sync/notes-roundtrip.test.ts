@@ -94,7 +94,7 @@ what a task is for
 :PROPERTIES:
 :ID: ${STATUS}
 :CREATED: ${STAMP}
-:TYPE: text
+:TYPE: free
 :MULTI: false
 :END:
 where the work stands

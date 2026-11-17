@@ -53,7 +53,7 @@ describe('compareValuesSql', () => {
   it('ref value compares ref_block_id, or a pill of it beside text', () => {
     const params: string[] = []
     const values: TypedValue[] = [
-      { type: 'text', raw: 'label', refBlockId: 'abc-123' },
+      { type: 'free', raw: 'label', refBlockId: 'abc-123' },
     ]
     const sql = compareValuesSql('p1', 'eq', values, params)
     expect(sql).toContain('bpv.ref_block_id = ?')

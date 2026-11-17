@@ -10,7 +10,7 @@ import type { SearchQuery } from './search.js'
  * being the definition's search-node children, or any node when it has none.
  */
 export type PrimitiveType =
-  | 'text'
+  | 'free'
   | 'number'
   | 'date'
   | 'boolean'

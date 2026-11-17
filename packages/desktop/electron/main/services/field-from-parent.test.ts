@@ -57,8 +57,8 @@ const SOURCE =
   `***** [[ref:${PROJECTO}][projecto]]\n` +
   `***** [[ref:${WHO}][participantes]]\n` +
   h(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
-  h(3, 'projecto', PROJECTO, ':TYPE: text\n:MULTI: false\n:FROM_PARENT: t\n') +
-  h(3, 'participantes', WHO, ':TYPE: text\n')
+  h(3, 'projecto', PROJECTO, ':TYPE: free\n:MULTI: false\n:FROM_PARENT: t\n') +
+  h(3, 'participantes', WHO, ':TYPE: free\n')
 
 let dir: string
 let db: Database

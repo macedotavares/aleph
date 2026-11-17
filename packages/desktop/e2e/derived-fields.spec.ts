@@ -17,7 +17,7 @@ const TWO_FIELDS =
     /(\*\*\*\*\* \[\[ref:[^\]]+\]\[status\]\]\n)/,
     `$1***** [[ref:${WHERE}][where]]\n`,
   ) +
-  `*** where\n:PROPERTIES:\n:ID: ${WHERE}\n:CREATED: [2026-09-23 Wed 09:03]\n:TYPE: text\n:MULTI: false\n:END:\n`
+  `*** where\n:PROPERTIES:\n:ID: ${WHERE}\n:CREATED: [2026-09-23 Wed 09:03]\n:TYPE: free\n:MULTI: false\n:END:\n`
 
 const org = (ws: Workspace) => workspaceText(ws.dir)
 

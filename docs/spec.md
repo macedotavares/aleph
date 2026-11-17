@@ -1083,7 +1083,7 @@ shows them:
 
 | Type | Entry | Check | Fixed options and saved values |
 |---|---|---|---|
-| Text | the row editor; can hold @-mentions beside text | none | yes |
+| Free | the row editor: anything a row holds, words, @-mentions, links, files and pictures | none | yes |
 | Number | the row editor | "not a number"; search compares numerically | yes |
 | Date | a calendar picker ("Pick a date"): a day, a time of day beside it (digits, the colon placed as you type), and "+ End" a range; or a date in words typed above its month; the value is an Org timestamp, reached from its days by date | none | no |
 | Boolean | a checkbox, stored `true` or `false` | "not a boolean" | no |
@@ -1091,8 +1091,11 @@ shows them:
 
 A type earns its place when it changes how a value is entered, compared,
 sorted or added up; how a value looks is the renderer's
-(`docs/plans/property-types.md`, 2026-09-29). A type Aleph doesn't know is
-kept as written and treated as Text. A URL in any text is a link, and a
+(`docs/plans/property-types.md`, 2026-09-29). Free was named Text until
+2026-11-17 (your word: a field called Text left you to guess it holds
+pictures too); its bullet is Fluent's shapes, a circle behind a square,
+where Text's was a T, and the file writes `:TYPE: free`. A type Aleph
+doesn't know is kept as written and treated as Free, its bullet Free's. A URL in any text is a link, and a
 file attached to a block is content — an attachment (§4.2a). A setting that
 doesn't apply to a type is kept and not enforced. A Date has no setting of
 its own: every Date value's picker offers a time beside the day, and holds
@@ -1322,14 +1325,14 @@ another field has is refused when a field is made or renamed whole (your
 answer of 2026-11-07); typed into a field's row, not yet (backlog). It opens onto
 its settings, rows with a hollow `◦` bullet:
 
-- **Type**: one of the types in §5.3 (default Text).
+- **Type**: one of the types in §5.3 (default Free).
 - **Multi**: Single or Multiple (default Multiple).
 - **Values**: Freeform or Fixed options (default Freeform).
 - **Suggest saved**: On or Off (default On).
 - **Default** (FD4): what a block takes when a tag binding the field is
   added and it has no value: None or a system variable for a Date (Block
   created, Today, Now), None or one of the options for fixed options, None,
-  Yes or No for a Boolean, a typed value for Text and Number; a list that
+  Yes or No for a Boolean, a typed value for Free and Number; a list that
   grows with the workspace (the options) opens as the searchable picker.
   Kept as `:DEFAULT:` on the definition (the variable's id, an option's
   link, or the text), written only when set. The value is an
@@ -1443,7 +1446,7 @@ field, in faint ink: its first line, cut short if long.
 
 **Ad-hoc keys** are drawer keys no definition's name matches: a key typed in
 Emacs, or values left when a tag or binding went. They show with the word
-"ad hoc". "Turn into property" gives the key a Text definition, and "Add to
+"ad hoc". "Turn into property" gives the key a Free definition, and "Add to
 #tag fields" does that and binds it in one step. The same entry appears on a
 definition's key for each of the block's tags that doesn't bind it. There is
 no gesture to give a block a key none of its tags binds, and search nodes
@@ -1763,7 +1766,7 @@ reorder), "No filters yet. Add one below." when empty, and "+ Tag",
 
 - **Tag**: is one of, is all of, is none of, has a tag, has no tag. A tag
   matches the blocks of every tag that extends it (§5.4).
-- **Property**: by the field's type. Text and Search result take is, is
+- **Property**: by the field's type. Free and Search result take is, is
   not, is one of, is all of, is set, is empty (a node compares by id); Number adds <, ≤,
   >, ≥; Date takes is, is not, <, ≤, >, ≥, is set, is empty, against a day,
   a moment (a day and a time), the live Today or the live Now: "is" matches
@@ -2727,7 +2730,7 @@ One row, in order:
   handle.
 - **Bullet**: a glyph that says what the block is: a dot; a diamond for a
   clone or a lone link; a magnifier for a search node; a tag outline for a
-  tag; for a field, its type's icon (Text, Number, Date, Boolean, and a
+  tag; for a field, its type's icon (Free, Number, Date, Boolean, and a
   filter's narrowing lines for Search result). Tags, fields and search nodes show no clone form.
   A faint disc behind the glyph when collapsed with hidden content; a hollow
   `◦` for a definition's settings rows. It takes the accent tint on a tagged
@@ -4460,7 +4463,7 @@ A launch planned for the spring.
 
 `tags.org` holds each tag with its `Fields` (`*** [[ref:3f2d…][estado]]`
 under `** Fields`, whose drawer says `:KIND: fields`) and `properties.org`
-each definition (`* estado`, its drawer with `:TYPE: text`, `:MULTI: false`,
+each definition (`* estado`, its drawer with `:TYPE: free`, `:MULTI: false`,
 `:VALUES: fixed`, then its `** Options`). `:PROPERTIES: …` stands for a
 drawer like the one under Projects. The headings with no drawer,
 `** [[id:5b0c…][Mercury]]` under Projects and the `Fields` binding, are

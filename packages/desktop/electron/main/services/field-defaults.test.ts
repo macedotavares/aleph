@@ -50,12 +50,12 @@ const SOURCE =
   `***** [[ref:${AT}][hora]]\n` +
   `***** [[ref:${BORN}][nascido]]\n` +
   h(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
-  h(3, 'estado', STAGE, `:TYPE: text\n:MULTI: false\n:VALUES: fixed\n:DEFAULT: [[id:${TODO}][to do]]\n`) +
+  h(3, 'estado', STAGE, `:TYPE: free\n:MULTI: false\n:VALUES: fixed\n:DEFAULT: [[id:${TODO}][to do]]\n`) +
   h(4, 'Options', id(16), ':KIND: options\n') +
   h(5, 'to do', TODO) +
   h(5, 'doing', DOING) +
   h(3, 'quando', WHEN, ':TYPE: date\n:MULTI: false\n:DEFAULT: today\n') +
-  h(3, 'nota', NOTE, ':TYPE: text\n:MULTI: false\n:DEFAULT: por ver\n') +
+  h(3, 'nota', NOTE, ':TYPE: free\n:MULTI: false\n:DEFAULT: por ver\n') +
   h(3, 'criado', MADE, ':TYPE: date\n:MULTI: false\n:SET_BY: created\n') +
   h(3, 'idade', AGE, ':TYPE: number\n:MULTI: false\n:DEFAULT: 13\n') +
   h(3, 'hora', AT, ':TYPE: date\n:MULTI: false\n:DEFAULT: now\n') +
@@ -167,7 +167,7 @@ describe('a field set by a system variable', () => {
       updatePropertyDefinition(ctx, WHEN, { setBy: 'edited' })
       addTag(ctx, ROW, 'tarefa')
       expect(valuesOf(ctx, ROW)['quando']).toEqual([])
-      expect(updatePropertyDefinition(ctx, WHEN, { type: 'text' })).toMatchObject({ setBy: null })
+      expect(updatePropertyDefinition(ctx, WHEN, { type: 'free' })).toMatchObject({ setBy: null })
       expect(updatePropertyDefinition(ctx, WHEN, { type: 'date' })).toMatchObject({ setBy: null })
     }))
 })

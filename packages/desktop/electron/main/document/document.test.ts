@@ -258,7 +258,7 @@ ${drawer('00000000-0000-0000-0000-000000000004')}** Library
 ${drawer('00000000-0000-0000-0000-000000000002')}*** Farol Retail
 ${drawer('aa000000-0000-4000-a000-000100000001', `:sector: [[id:${VALUE}][retalho]]\n`)}** Properties
 ${drawer('00000000-0000-0000-0000-000000000005')}*** sector
-${drawer('edd05a71-2e21-4e1b-bea3-fac525627256', ':TYPE: text\n:MULTI: false\n')}`
+${drawer('edd05a71-2e21-4e1b-bea3-fac525627256', ':TYPE: free\n:MULTI: false\n')}`
     const zone = hostTimeZone()
     const states: State[] = []
     for (const now of [Date.UTC(2026, 10, 5, 12), Date.UTC(2026, 10, 6, 12)]) {

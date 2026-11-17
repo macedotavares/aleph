@@ -940,7 +940,7 @@ function typeMismatchLabel(propertyType: PrimitiveType | undefined, content: str
     case 'boolean':
       return trimmed === 'true' || trimmed === 'false' ? null : 'not a boolean'
     case 'date':
-    case 'text':
+    case 'free':
     case 'search-result':
       return null
   }

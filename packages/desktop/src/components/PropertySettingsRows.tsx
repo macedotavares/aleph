@@ -27,7 +27,7 @@ import { recordFillFieldDefault } from '../services/history/index.js'
 // `:MULTI:`, `:VALUES:` and `:SUGGEST:` are drawer keys on the definition,
 // which is where the parser, the index, the serializer and the search
 // compiler all read them; a real block per setting would mean two sources of
-// truth, and the value ("Text") would have nowhere to live because a heading
+// truth, and the value ("Free") would have nowhere to live because a heading
 // cannot hold one.
 //
 // So they are drawn with their own bullet and muted text, and they are not

@@ -62,7 +62,7 @@ const SOURCE =
   '****** Something on the second\n' +
   h(2, 'Properties', PROPS) +
   h(3, 'hora', HORA, ':TYPE: date\n:MULTI: false\n') +
-  h(3, 'note', NOTE, ':TYPE: text\n:MULTI: false\n')
+  h(3, 'note', NOTE, ':TYPE: free\n:MULTI: false\n')
 
 function withDb<T>(source: string, fn: (ctx: Ctx) => T): T {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-datetime-'))

@@ -21,7 +21,7 @@ export function usePropertyDefinitions() {
   useEffect(() => { refresh() }, [refresh, version])
   useShownCheck(definitions === null ? null : 'the definitions', () => localDataService.getPropertyDefinitions(), definitions)
 
-  const create = useCallback(async (name: string, propType = 'text', multi = true) => {
+  const create = useCallback(async (name: string, propType = 'free', multi = true) => {
     const def = await localDataService.createPropertyDefinition(name, propType, multi)
     // Undo trashes the block, which takes its `property_definitions` row and
     // its Properties-anchor placement with it; redo restores all three.

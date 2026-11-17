@@ -115,11 +115,11 @@ export const SOURCE =
   `***** [[ref:${STATUS}][status]]\n` +
   h(3, 'note', NOTE_TAG, ':EXTENDS: task\n') +
   h(2, 'Properties', PROPS) +
-  h(3, 'status', STATUS, ':TYPE: text\n:MULTI: false\n:VALUES: fixed\n') +
+  h(3, 'status', STATUS, ':TYPE: free\n:MULTI: false\n:VALUES: fixed\n') +
   h(4, 'Options', OPTIONS, ':KIND: options\n') +
   h(5, 'Todo', TODO) +
   h(5, 'Done', DONE) +
-  h(3, 'director', DIRECTOR, ':TYPE: text\n:MULTI: false\n')
+  h(3, 'director', DIRECTOR, ':TYPE: free\n:MULTI: false\n')
 
 export const placementOf = (db: Database, blockId: string, parentId: string) =>
   db.prepare('SELECT id FROM placements WHERE block_id = ? AND parent_id = ?').pluck().get(blockId, parentId) as string
@@ -326,7 +326,7 @@ export const SCENARIOS: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, ch
       check('rename')
       updatePropertyDefinition(ctx, STATUS, { valuesMode: 'freeform' })
       check('values mode')
-      createPropertyDefinition(ctx, 'Directed By!', 'text', false)
+      createPropertyDefinition(ctx, 'Directed By!', 'free', false)
       check('a slug collision')
       updateTagPropertyRequired(ctx, 'task', STATUS, true)
       check('required')

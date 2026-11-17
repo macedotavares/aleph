@@ -41,7 +41,7 @@
 //   { "op": "tick", "id": ref, "on"?: when } | { "op": "untick", "id": ref }
 //   { "op": "remove", "id": ref, "from"?: ref }              its place under `from`; the row goes with its last place
 //   { "op": "trash", "id": ref }                             the row to the trash, every place of it with it
-//   { "op": "define", "tag": "backlog", "field": "App", "type"?: "text", "multi"?: true,
+//   { "op": "define", "tag": "backlog", "field": "App", "type"?: "free", "multi"?: true,
 //     "options"?: ["Desktop", "Phone"] }                     a new field on the tag; options make its values fixed
 //   { "op": "definition", "field": "criada", "multi"?: false, "partOf"?: true }  a field's settings changed, as its settings rows change them
 // where `at` is "first", "last" (the default) or { "after": ref }. `from`

@@ -375,11 +375,11 @@ export function writeDefinitions(db: Database, definitions: readonly DefinitionH
     const position = scope.place(PROPERTIES_BLOCK_ID, slot)
     if (position !== null) insertPlacement.run(scope.placementId(defId, PROPERTIES_BLOCK_ID), defId, PROPERTIES_BLOCK_ID, position, now)
     if (!own) continue
-    // Absent :TYPE: means text; absent :MULTI: means TRUE. Note the asymmetry:
+    // Absent :TYPE: means Free; absent :MULTI: means TRUE. Note the asymmetry:
     // a present :MULTI: is true only for the literal string "true". A type
     // this build doesn't know (a typo in Emacs) is kept as written, and the
-    // app treats it as text's capabilities do.
-    const ptype = block.propType ?? 'text'
+    // app treats it as Free's capabilities do.
+    const ptype = block.propType ?? 'free'
     const setBy = block.propSetBy
     const multi = block.propMulti ?? true
     // Absent :VALUES: means freeform and absent :SUGGEST: means true — the

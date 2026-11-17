@@ -7,7 +7,7 @@ import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG } from './workspace.js'
 // `status` gets a note (body lines under its drawer), and "Call mum",
 // tagged #task, has no status yet: the load seeds the empty slot.
 const ORG = ONE_PROPERTY_ONE_TAG
-  .replace(':TYPE: text\n:MULTI: false\n:END:\n*** notes', ':TYPE: text\n:MULTI: false\n:END:\nWhere the task stands: open, doing or done.\nA second line.\n*** notes')
+  .replace(':TYPE: free\n:MULTI: false\n:END:\n*** notes', ':TYPE: free\n:MULTI: false\n:END:\nWhere the task stands: open, doing or done.\nA second line.\n*** notes')
   .replace('*** in progress', '*** Call mum  :task:\n*** in progress')
 
 test('an empty cell shows its property’s note; a filled one does not', async () => {

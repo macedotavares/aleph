@@ -70,9 +70,9 @@ const SOURCE =
   h(4, 'Fields', 'fe000000-0000-4000-a000-000000000002', ':KIND: fields\n') +
   `***** [[ref:${YEAR}][year]]\n` +
   h(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
-  h(3, 'author', AUTHOR, ':TYPE: text\n:MULTI: false\n') +
-  h(3, 'rating', RATING, ':TYPE: text\n:MULTI: false\n') +
-  h(3, 'year', YEAR, ':TYPE: text\n:MULTI: false\n')
+  h(3, 'author', AUTHOR, ':TYPE: free\n:MULTI: false\n') +
+  h(3, 'rating', RATING, ':TYPE: free\n:MULTI: false\n') +
+  h(3, 'year', YEAR, ':TYPE: free\n:MULTI: false\n')
 
 function withCtx<T>(fn: (ctx: Ctx) => T, source = SOURCE): T {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-tag-fields-'))

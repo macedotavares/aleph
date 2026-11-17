@@ -95,7 +95,7 @@ const SOURCE =
   h(4, 'Template', 'fe000000-0000-4000-a000-000000000003', ':KIND: template\n') +
   h(5, 'Checklist', TEMPLATE_ROW) +
   h(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
-  h(3, 'status', STATUS, ':TYPE: text\n:MULTI: false\n:VALUES: fixed\n') +
+  h(3, 'status', STATUS, ':TYPE: free\n:MULTI: false\n:VALUES: fixed\n') +
   h(4, 'Options', 'fe000000-0000-4000-a000-000000000002', ':KIND: options\n') +
   h(5, 'Todo', TODO) +
   h(5, 'Done', DONE)
@@ -261,10 +261,10 @@ describe('an index opened without a load is the one a rebuild makes', () => {
     const WHO = 'fd000000-0000-4000-a000-000000000098'
     const withField =
       SOURCE.replace(h(3, 'Project', PROJECT), h(3, 'Project', PROJECT, `:participantes: [[id:${PERSON}][Ana]]\n`)) +
-      h(3, 'participantes', WHO, ':TYPE: text\n:MULTI: true\n')
-    const source = withField.replace(h(3, 'participantes', WHO, ':TYPE: text\n:MULTI: true\n'), '').replace(
+      h(3, 'participantes', WHO, ':TYPE: free\n:MULTI: true\n')
+    const source = withField.replace(h(3, 'participantes', WHO, ':TYPE: free\n:MULTI: true\n'), '').replace(
       h(2, 'Properties', '00000000-0000-0000-0000-000000000005'),
-      h(2, 'Properties', '00000000-0000-0000-0000-000000000005') + h(3, 'participantes', WHO, ':TYPE: text\n:MULTI: true\n'),
+      h(2, 'Properties', '00000000-0000-0000-0000-000000000005') + h(3, 'participantes', WHO, ':TYPE: free\n:MULTI: true\n'),
     )
     const address = (ctx: Ctx) => {
       const f = getBlockProperties(ctx, PROJECT).find(p => p.propertyId === WHO)!
@@ -422,7 +422,7 @@ describe('an index opened without a load is the one a rebuild makes', () => {
     const { path, kept, rebuilt } = session(ctx => {
       // A field of its own: trashing `status`, which #task's checkbox maps
       // onto, settles its task setting only at the second save (TASKS.md).
-      const rating = createPropertyDefinition(ctx, 'rating', 'text', false)
+      const rating = createPropertyDefinition(ctx, 'rating', 'free', false)
       addTagProperty(ctx, 'task', rating.id)
       hideBlockField(ctx, WRITE, rating.id)
       deletePropertyDefinition(ctx, rating.id)
@@ -743,7 +743,7 @@ describe('an index opened without a load is the one a rebuild makes', () => {
     )
     expect(path).toBe('kept')
     expectSame(kept, rebuilt)
-    expect(kept.trashFile).toContain(':TYPE: text')
+    expect(kept.trashFile).toContain(':TYPE: free')
     expect(kept.trashFile).toContain(`:ID: ${TODO}`)
   })
 })

@@ -28,7 +28,7 @@ const SOURCE =
   h(3, 'Other', OTHER, `:resumo: [[id:${PLAIN}][A plain one]]\n`) +
   h(4, 'A plain one', PLAIN, ':KIND: value\n') +
   h(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
-  h(3, 'resumo', RESUMO, ':TYPE: text\n:MULTI: false\n')
+  h(3, 'resumo', RESUMO, ':TYPE: free\n:MULTI: false\n')
 
 const org = (ws: Workspace) => workspaceText(ws.dir)
 

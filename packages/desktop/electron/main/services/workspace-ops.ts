@@ -262,11 +262,11 @@ export function applyOp(ctx: Ctx, op: WorkspaceOp, named: Map<string, string>, a
       // What a new field in a tag's Fields makes: its definition under
       // Properties, its Options when its values are fixed, and the binding.
       if (getPropertyDefinitions(ctx).some((d) => d.name === op.field)) throw new Error(`a field named “${op.field}” exists already`)
-      const def = createPropertyDefinition(ctx, op.field, op.type ?? 'text', op.multi ?? false).id
+      const def = createPropertyDefinition(ctx, op.field, op.type ?? 'free', op.multi ?? false).id
       if (op.options !== undefined) {
         updatePropertyDefinition(ctx, def, { valuesMode: 'fixed' })
         const container = getOptionsContainer(ctx, def)
-        if (container === null) throw new Error(`a ${op.type ?? 'text'} field takes no options`)
+        if (container === null) throw new Error(`a ${op.type ?? 'free'} field takes no options`)
         for (const name of op.options) createBlock(ctx, name, null, container, positionAfterLast(db, container))
       }
       addTagProperty(ctx, op.tag, def)

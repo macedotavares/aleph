@@ -17,7 +17,7 @@ export { SNAPSHOT_FILE }
 const KINDS = new Set(['search', 'code', 'quote', 'trail', 'options', 'fields', 'template'])
 const TASKS = new Set(['todo', 'done'])
 const RUNS = new Set(['text', 'code', 'link', 'web', 'file'])
-const TYPES = new Set(['text', 'number', 'date', 'boolean', 'search-result'])
+const TYPES = new Set(['free', 'number', 'date', 'boolean', 'search-result'])
 
 /**
  * What is wrong with `v` as a snapshot, each a sentence naming its place

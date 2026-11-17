@@ -281,7 +281,7 @@ test('a marquee dragged to the bottom edge scrolls and keeps selecting', async (
 test('a selection over a properties table takes the values and leaves the field names', async () => {
   const PROJECT = 'se000000-0000-4000-a000-000000000001'
   const PEOPLE = 'se000000-0000-4000-a000-000000000002'
-  const def = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:TYPE: text\n:MULTI: false\n:END:\n`
+  const def = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:TYPE: free\n:MULTI: false\n:END:\n`
   const ws = await launchWith(`${HEAD}*** Meeting  :meeting:
 :PROPERTIES:
 :ID: se000000-0000-4000-a000-000000000010

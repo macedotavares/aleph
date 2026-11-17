@@ -60,7 +60,7 @@ const SOURCE = `* Root
 :PROPERTIES:
 :ID: ${STATUS}
 :CREATED: [2026-09-11 Fri 14:07]
-:TYPE: text
+:TYPE: free
 :MULTI: false
 :END:
 **** Backlog
@@ -74,7 +74,7 @@ const SOURCE = `* Root
 :PROPERTIES:
 :ID: ${PRIORITY}
 :CREATED: [2026-09-11 Fri 14:08]
-:TYPE: text
+:TYPE: free
 :MULTI: false
 :END:
 `
@@ -139,7 +139,7 @@ const RICH_SOURCE = `* Root
 :PROPERTIES:
 :ID: ${STATUS}
 :CREATED: ${STAMP}
-:TYPE: text
+:TYPE: free
 :MULTI: true
 :END:
 **** All genres

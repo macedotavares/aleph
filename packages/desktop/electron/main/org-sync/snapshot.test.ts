@@ -95,7 +95,7 @@ const SOURCE =
   `***** [[ref:${STATUS}][status]]\n` +
   h(3, 'idea', IDEA, ':COLOR: #3a7bd5\n') +
   h(2, 'Properties', PROPERTIES) +
-  h(3, 'status', STATUS, ':TYPE: text\n:MULTI: false\n:VALUES: fixed\n') +
+  h(3, 'status', STATUS, ':TYPE: free\n:MULTI: false\n:VALUES: fixed\n') +
   h(4, 'Options', 'fe000000-0000-4000-a000-000000000002', ':KIND: options\n') +
   h(5, 'Todo', TODO) +
   h(5, 'Done', DONE) +
@@ -213,7 +213,7 @@ describe('the snapshot is the one a fresh load of the file builds', () => {
       // Fields: an option, a number with no block of its own, a value holding a pill.
       addTag(ctx, PROJECT, 'task')
       const rating = createPropertyDefinition(ctx, 'rating', 'number', false)
-      const company = createPropertyDefinition(ctx, 'company', 'text', true)
+      const company = createPropertyDefinition(ctx, 'company', 'free', true)
       addTagProperty(ctx, 'task', rating.id)
       addTagProperty(ctx, 'task', company.id)
       const fields = getBlockProperties(ctx, PROJECT)
@@ -304,9 +304,9 @@ describe('the snapshot is the one a fresh load of the file builds', () => {
       expect(n[withAna.block.id]).toMatchObject({ title: 'Ana and Rui', runs: [{ t: 'link', s: 'Ana', id: PERSON }, { t: 'text', s: ' and Rui' }] })
       expect(n[PERSON]!.fields).toEqual([{ field: 'key:nickname', values: [expect.any(String)] }])
       expect(live.fields).toMatchObject({
-        [STATUS]: { name: 'status', type: 'text', multi: false },
+        [STATUS]: { name: 'status', type: 'free', multi: false },
         [rating.id]: { name: 'rating', type: 'number', multi: false },
-        'key:nickname': { name: 'nickname', type: 'text', multi: true },
+        'key:nickname': { name: 'nickname', type: 'free', multi: true },
       })
       expect(live.tags['task']).toEqual({ id: TASK, color: 'teal' })
       // A tag in a colour of your own, which the phone draws (2026-11-16).

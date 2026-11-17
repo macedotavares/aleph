@@ -41,8 +41,8 @@ const ORG =
   h(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
   h(3, 'when', 'pm000000-0000-4000-a000-000000000020', ':TYPE: date\n:MULTI: false\n') +
   h(3, 'hours', 'pm000000-0000-4000-a000-000000000021', ':TYPE: number\n:MULTI: false\n') +
-  h(3, 'summary', 'pm000000-0000-4000-a000-000000000022', ':TYPE: text\n:MULTI: false\n') +
-  h(3, 'idade', 'pm000000-0000-4000-a000-000000000023', ':TYPE: text\n:MULTI: false\n')
+  h(3, 'summary', 'pm000000-0000-4000-a000-000000000022', ':TYPE: free\n:MULTI: false\n') +
+  h(3, 'idade', 'pm000000-0000-4000-a000-000000000023', ':TYPE: free\n:MULTI: false\n')
 
 // A row naming a node through a link, and a node whose two words 41 newer
 // rows hold apart (Miguel's Move to… of 2026-10-27).

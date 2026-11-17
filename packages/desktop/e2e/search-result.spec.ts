@@ -24,7 +24,7 @@ const OPEN_TASKS = '{"kind":"task","state":"todo"}'
  */
 type Declared = 'text' | 'any-node' | 'untagged-search' | 'tagged-search'
 const declaration: Record<Declared, string> = {
-  text: d(PROJECT, ':TYPE: text\n:MULTI: false\n'),
+  text: d(PROJECT, ':TYPE: free\n:MULTI: false\n'),
   'any-node': d(PROJECT, ':TYPE: search-result\n:MULTI: false\n'),
   'untagged-search': d(PROJECT, ':TYPE: search-result\n:MULTI: false\n') +
     `**** Open tasks\n${d('tv000000-0000-4000-a000-000000000042', query(OPEN_TASKS))}`,

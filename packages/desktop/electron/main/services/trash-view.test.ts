@@ -298,7 +298,7 @@ describe('the Trash view', () => {
   it('deleting a tag leaves the fields it binds, bound to the other tags, after a relaunch too', () => {
     let s = start()
     let ctx = s.getCtx()!
-    const field = createPropertyDefinition(ctx, 'subject', 'text', false)
+    const field = createPropertyDefinition(ctx, 'subject', 'free', false)
     for (const tag of ['kept', 'gone']) {
       findOrCreateTagBlock(ctx, tag, Date.now())
       addTagProperty(ctx, tag, field.id)

@@ -58,7 +58,7 @@ const SOURCE =
   heading(3, 'people', SEARCH, ':KIND: search\n') +
   heading(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
   heading(3, 'idade', IDADE, ':TYPE: number\n') +
-  heading(3, 'nacionalidade', NACIONALIDADE, ':TYPE: text\n:MULTI: true\n') +
+  heading(3, 'nacionalidade', NACIONALIDADE, ':TYPE: free\n:MULTI: true\n') +
   heading(3, 'urgente', URGENTE, ':TYPE: boolean\n')
 
 async function withCtx<T>(fn: (ctx: Ctx) => T | Promise<T>): Promise<T> {
@@ -95,7 +95,7 @@ function people(key: string, op: PropertyOp, values: TypedValue[] = []): Promise
 }
 
 const num = (raw: string): TypedValue => ({ type: 'number', raw, refBlockId: null })
-const text = (raw: string): TypedValue => ({ type: 'text', raw, refBlockId: null })
+const text = (raw: string): TypedValue => ({ type: 'free', raw, refBlockId: null })
 const bool = (raw: 'true' | 'false'): TypedValue => ({ type: 'boolean', raw, refBlockId: null })
 
 describe('a property clause', () => {

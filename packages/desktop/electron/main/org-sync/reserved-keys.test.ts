@@ -31,8 +31,8 @@ const SOURCE =
   h(2, 'Home', HOME) +
   h(3, 'Write the report', TASK, ':priority: alta\n:status: open\n') +
   h(2, 'Properties', PROPS) +
-  h(3, 'Priority', PRIORITY, ':TYPE: text\n:MULTI: false\n') +
-  h(3, 'Status', STATUS, ':TYPE: text\n:MULTI: false\n')
+  h(3, 'Priority', PRIORITY, ':TYPE: free\n:MULTI: false\n') +
+  h(3, 'Status', STATUS, ':TYPE: free\n:MULTI: false\n')
 
 function withDb<T>(source: string, fn: (ctx: Ctx) => T): T {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-reserved-keys-'))

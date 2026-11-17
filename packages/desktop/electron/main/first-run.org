@@ -79,6 +79,6 @@ Like this note. ⌥Enter or Esc goes back to the line.
 *** author
 :PROPERTIES:
 :ID: {{id:author}}
-:TYPE: text
+:TYPE: free
 :MULTI: false
 :END:

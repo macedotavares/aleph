@@ -36,7 +36,9 @@ import { listOrgFiles, readOrgTexts } from '../workspace-folder.js'
 // Version 17 reads a tag's or a field's `:ALEPH_ROLE:`, what Aleph uses it for
 // (CLAUDE.md, rule 12, docs/plans/own-tags-and-fields.md).
 // Version 18 reads a row's `:LINK_PREVIEW: off`, its link's card taken off.
-const RECORDED = { version: 18, digest: '2c7da5c1cb171814' }
+// Version 19 reads a field with no `:TYPE:` as Free, the type Text was
+// renamed to (2026-11-17); the corpus's fields write `:TYPE: free`.
+const RECORDED = { version: 19, digest: '281b29dd0f17dd7f' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 

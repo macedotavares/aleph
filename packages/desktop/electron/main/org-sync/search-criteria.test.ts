@@ -42,7 +42,7 @@ const SOURCE =
   heading(3, 'Film', FILM, `:about: [[id:${DUNE}][Dune]]\n`) +
   heading(3, `The id ${DUNE} typed as text`, STRAY) +
   heading(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
-  heading(3, 'about', ABOUT, ':TYPE: text\n')
+  heading(3, 'about', ABOUT, ':TYPE: free\n')
 
 const DAY = 24 * 60 * 60 * 1000
 

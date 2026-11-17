@@ -28,7 +28,7 @@ const id = (n: number) => `vf000000-0000-4000-a000-0000000001${String(n).padStar
 
 const h = (lvl: number, title: string, blockId: string, extra = '') =>
   `${'*'.repeat(lvl)} ${title}\n:PROPERTIES:\n:ID: ${blockId}\n:CREATED: ${STAMP}\n:UPDATED: ${STAMP}\n${extra}:END:\n`
-const def = (blockId: string, name: string) => h(3, name, blockId, ':TYPE: text\n:MULTI: false\n')
+const def = (blockId: string, name: string) => h(3, name, blockId, ':TYPE: free\n:MULTI: false\n')
 
 // #receita binds doses; #sobremesa extends it and binds calorias; #reuniao
 // binds participantes. Receitas holds two recipes, a dessert, and a row

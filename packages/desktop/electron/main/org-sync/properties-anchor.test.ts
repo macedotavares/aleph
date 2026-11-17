@@ -79,7 +79,7 @@ const SOURCE = `* Root
 :PROPERTIES:
 :ID: ${AUTHOR}
 :CREATED: ${STAMP}
-:TYPE: text
+:TYPE: free
 :MULTI: false
 :END:
 `
@@ -145,7 +145,7 @@ describe('a row added under Properties', () => {
       return serializeWorkspace(ctx.db)
     })
     expect(reload(text)).toEqual([
-      { name: 'author', type: 'text' },
+      { name: 'author', type: 'free' },
       { name: 'servings', type: 'number' },
     ])
   })
@@ -342,7 +342,7 @@ describe('a definition whose Properties row was removed', () => {
     })
     expect(text.split(`:ID: ${AUTHOR}`).length - 1).toBe(1)
     expect(text).toContain(`[[ref:${AUTHOR}][author]]`)
-    expect(reload(text)).toEqual([{ name: 'author', type: 'text' }])
+    expect(reload(text)).toEqual([{ name: 'author', type: 'free' }])
   })
 
   it('can have its row put back, which is the undo of removing it', () => {

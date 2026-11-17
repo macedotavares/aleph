@@ -21,7 +21,7 @@ anything for it. How a value looks doesn't count.
 
 | # | Question | Decided |
 |---|---|---|
-| 1 | Which types | **Text, Number, Date, Boolean, Search result.** URL, Image, File and Location go. |
+| 1 | Which types | **Text, Number, Date, Boolean, Search result.** URL, Image, File and Location go. (Text renamed Free, 2026-11-17: see below.) |
 | 2 | How a property picks nodes | **A type of its own, named "Search result"**: it says what the possible values are. The alternatives were Fixed options fed by a search, which kept the clash, and a type named "Node". |
 | 3 | Date | **A day, for now.** A time of day waits until something needs it (reminders, calendar sync). |
 | 4 | "+ New" when the search asks for no tag | **Not offered.** A plain node wouldn't meet the search, so it would never show in the list. |
@@ -162,3 +162,25 @@ the glyph; `TASKS.md` checks the item.
 - Checked: unit suite, `e2e/search-result.spec.ts` (4 cases, the old
   Nodes tagged file among them), and the 14 e2e specs on properties, values
   and settings (137 passed).
+
+## Text renamed Free (2026-11-17)
+
+Your word, from a kept page's fields: a field holding pictures drew Text's
+T, and "If the type is called Text, users would have to guess that it can
+hold images as well." Asked whether to bring back a File type (decision 1
+above) or keep one type with a glyph for anything, you chose one type, its
+name Free, everywhere in the project:
+
+- **The app**: the Type menu says Free; its bullet is Fluent's shapes, a
+  circle behind a square, drawn at the field glyphs' 1px weight
+  (`BulletShape`), and the phone's is SF Symbols' `square.on.circle`.
+- **The file**: a definition writes `:TYPE: free`, and one with no
+  `:TYPE:` reads as Free (`LOAD_VERSION` 19). A saved search's field value
+  writes `"type":"free"`. A type this build doesn't know, `text` in a file
+  written before, is kept as written and works and draws as Free does.
+- **The code**: `PrimitiveType`'s `'text'` is `'free'`. The words for the
+  other things called text stay: a row's text, the Text search clause, the
+  sort by text.
+- **History**: the decisions above keep their words, as `docs/archive/`
+  does.
+

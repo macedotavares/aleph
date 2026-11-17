@@ -1,4 +1,4 @@
-import type { PrimitiveType } from '@aleph/shared'
+import { PROPERTY_TYPE_CAPABILITIES, type PrimitiveType } from '@aleph/shared'
 
 // Which shape a row's bullet draws. The shape says what the block is: a
 // node (a dot, or a diamond when this row is one of its clones), a search
@@ -23,7 +23,9 @@ export interface BulletGlyphInput {
 export function bulletGlyphFor({ isSearch, isTag, fieldType, isClone }: BulletGlyphInput): BulletGlyph {
   if (isSearch) return 'search'
   if (isTag) return 'tag'
-  if (fieldType !== null) return `field-${fieldType}`
+  // A type this build doesn't know (a typo in Emacs) is kept as written and
+  // works as Free does (`capabilitiesFor`): it draws Free's glyph too.
+  if (fieldType !== null) return fieldType in PROPERTY_TYPE_CAPABILITIES ? `field-${fieldType}` : 'field-free'
   return isClone ? 'diamond' : 'dot'
 }
 

@@ -257,7 +257,7 @@ export const ONE_PROPERTY_ONE_TAG = `* Root
 :PROPERTIES:
 :ID: ${STATUS}
 :CREATED: ${STAMP}
-:TYPE: text
+:TYPE: free
 :MULTI: false
 :END:
 *** notes
@@ -328,14 +328,14 @@ export const VALUE_EDITING = `* Root
 :PROPERTIES:
 :ID: ${STATUS}
 :CREATED: ${STAMP}
-:TYPE: text
+:TYPE: free
 :MULTI: true
 :END:
 *** stage
 :PROPERTIES:
 :ID: ${STAGE}
 :CREATED: [2026-09-23 Wed 09:02]
-:TYPE: text
+:TYPE: free
 :MULTI: false
 :VALUES: fixed
 :END:
@@ -499,14 +499,14 @@ export const VALUE_PILLS = `* Root
 :PROPERTIES:
 :ID: ${PILL_STATUS}
 :CREATED: ${STAMP}
-:TYPE: text
+:TYPE: free
 :MULTI: true
 :END:
 *** stage
 :PROPERTIES:
 :ID: ${PILL_STAGE}
 :CREATED: ${STAMP}
-:TYPE: text
+:TYPE: free
 :MULTI: false
 :VALUES: fixed
 :END:
@@ -555,8 +555,8 @@ ${undoDrawer('00000000-0000-0000-0000-000000000004')}*** pessoa
 ${undoDrawer('ee000000-0000-4000-a000-0000000000f1', ':KIND: fields\n')}***** [[ref:${U_ROLE}][role]]
 ** Properties
 ${undoDrawer('00000000-0000-0000-0000-000000000005')}*** role
-${undoDrawer(U_ROLE, ':TYPE: text\n:MULTI: false\n')}*** notes
-${undoDrawer(U_NOTES, ':TYPE: text\n:MULTI: false\n')}`
+${undoDrawer(U_ROLE, ':TYPE: free\n:MULTI: false\n')}*** notes
+${undoDrawer(U_NOTES, ':TYPE: free\n:MULTI: false\n')}`
 
 export const UNDO_IDS = { RAFAEL: U_RAFAEL, ROLE: U_ROLE, NOTES: U_NOTES, DESIGNER: U_DESIGNER }
 

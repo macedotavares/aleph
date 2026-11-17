@@ -77,7 +77,7 @@ const SOURCE = `* Root
 :PROPERTIES:
 :ID: ${GENRE}
 :CREATED: ${STAMP}
-:TYPE: text
+:TYPE: free
 :MULTI: true
 :END:
 `

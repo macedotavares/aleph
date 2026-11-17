@@ -51,7 +51,7 @@ const SOURCE =
   h(2, 'Tags', TAGS) +
   h(3, 'thing', TASK_TAG) +
   h(2, 'Properties', PROPS) +
-  h(3, 'status', STATUS, ':TYPE: text\n:MULTI: false\n:VALUES: fixed\n') +
+  h(3, 'status', STATUS, ':TYPE: free\n:MULTI: false\n:VALUES: fixed\n') +
   h(4, 'Options', OPTIONS, ':KIND: options\n') +
   h(5, 'To do', TODO) +
   h(5, 'Doing', DOING) +
@@ -300,7 +300,7 @@ describe('a tag, a field and their containers', () => {
     h(4, 'Fields', FIELDS, ':KIND: fields\n:SORT: text\n') +
     `***** [[ref:${DEF}][time]]\n` +
     h(2, 'Properties', PROPS) +
-    h(3, 'time', DEF, ':TYPE: text\n:MULTI: false\n:VALUES: fixed\n:SORT: text desc\n') +
+    h(3, 'time', DEF, ':TYPE: free\n:MULTI: false\n:VALUES: fixed\n:SORT: text desc\n') +
     h(4, 'Options', OPTS, ':KIND: options\n:SORT: text\n') +
     h(5, 'Slow', 'vw000000-0000-4000-a000-000000000054') +
     h(5, 'Fast', 'vw000000-0000-4000-a000-000000000055')

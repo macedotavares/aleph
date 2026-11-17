@@ -10,7 +10,7 @@ describe('bulletGlyphFor', () => {
   })
 
   it('draws a field by its type', () => {
-    expect(bulletGlyphFor({ ...plain, fieldType: 'text' })).toBe('field-text')
+    expect(bulletGlyphFor({ ...plain, fieldType: 'free' })).toBe('field-free')
     expect(bulletGlyphFor({ ...plain, fieldType: 'date' })).toBe('field-date')
     expect(bulletGlyphFor({ ...plain, fieldType: 'boolean' })).toBe('field-boolean')
   })

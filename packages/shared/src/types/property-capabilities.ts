@@ -19,14 +19,14 @@ import type { PrimitiveType, ValuesMode } from './block.js'
  * - **A search is the value set.** `search-result` values are the nodes the
  *   definition's source search finds; its candidates are those results.
  *
- * What remains — `text` and `number` — is where a list of user-authored
+ * What remains — `free` and `number` — is where a list of user-authored
  * values is the right idea: a status, a rating out of five.
  *
  * ## The declaration is stored even where it does not apply
  *
  * Nothing here erases a flag. A property declared `fixed` and then retyped to
  * `date` keeps `:VALUES: fixed` and keeps its `Options` container; the chips
- * disappear and nothing is enforced. Retyping it back to `text` brings all of
+ * disappear and nothing is enforced. Retyping it back to `free` brings all of
  * it straight back.
  *
  * This is the same rule that governs Fixed → Freeform: the container holds
@@ -48,7 +48,7 @@ export interface PropertyTypeCapabilities {
 export const PROPERTY_TYPE_CAPABILITIES: Readonly<
   Record<PrimitiveType, PropertyTypeCapabilities>
 > = {
-  text: { options: true, suggestions: true },
+  free: { options: true, suggestions: true },
   number: { options: true, suggestions: true },
   // Its value set is part of the type, and it is two.
   boolean: { options: false, suggestions: false },
@@ -58,9 +58,9 @@ export const PROPERTY_TYPE_CAPABILITIES: Readonly<
   'search-result': { options: false, suggestions: false },
 }
 
-/** Unknown types degrade to text's capabilities, which is the permissive read. */
+/** Unknown types degrade to Free's capabilities, which is the permissive read. */
 export function capabilitiesFor(type: PrimitiveType | undefined): PropertyTypeCapabilities {
-  return PROPERTY_TYPE_CAPABILITIES[type as PrimitiveType] ?? PROPERTY_TYPE_CAPABILITIES.text
+  return PROPERTY_TYPE_CAPABILITIES[type as PrimitiveType] ?? PROPERTY_TYPE_CAPABILITIES.free
 }
 
 /** Does a `fixed` declaration bind on this type? */

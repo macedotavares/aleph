@@ -24,6 +24,6 @@ describe('system variables', () => {
   it('offers each use only what means something there', () => {
     expect(liveVariablesFor('date').map(v => v.id)).toEqual(['created', 'edited', 'done'])
     expect(defaultVariablesFor('date').map(v => v.id)).toEqual(['created', 'today', 'now'])
-    expect(liveVariablesFor('text')).toEqual([])
+    expect(liveVariablesFor('free')).toEqual([])
   })
 })

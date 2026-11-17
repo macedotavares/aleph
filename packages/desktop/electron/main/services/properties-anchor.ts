@@ -52,7 +52,7 @@ export function assertDefinitionNameFree(db: Database, name: string, exceptId: s
  */
 export function ensureDefinitionRow(db: Database, blockId: string, now: number): void {
   db.prepare(
-    "INSERT OR IGNORE INTO property_definitions (id, type, multi, created_at, updated_at) VALUES (?, 'text', 1, ?, ?)",
+    "INSERT OR IGNORE INTO property_definitions (id, type, multi, created_at, updated_at) VALUES (?, 'free', 1, ?, ?)",
   ).run(blockId, now, now)
 }
 
@@ -119,7 +119,7 @@ export function leaveProperties(db: Database, blockId: string, undoingPromotion:
     exists(db, 'SELECT 1 FROM block_properties WHERE property_id = ?', blockId)
   const configured = exists(
     db,
-    "SELECT 1 FROM property_definitions WHERE id = ? AND (type != 'text' OR multi != 1 " +
+    "SELECT 1 FROM property_definitions WHERE id = ? AND (type != 'free' OR multi != 1 " +
       "OR values_mode != 'freeform' OR suggest_saved != 1)",
     blockId,
   )

@@ -5,7 +5,7 @@ import type { PrimitiveType } from '@aleph/shared'
  * and the Fields picker say the same word for the same type.
  */
 export const PROPERTY_TYPE_LABELS: Record<PrimitiveType, string> = {
-  text: 'Text',
+  free: 'Free',
   number: 'Number',
   date: 'Date',
   boolean: 'Boolean',

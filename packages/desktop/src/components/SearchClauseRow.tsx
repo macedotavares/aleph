@@ -84,7 +84,7 @@ function opOptionsForType(propType: PrimitiveType): OpOption[] {
       return COMPARABLE_OPS
     case 'boolean':
       return BOOLEAN_OPS
-    case 'text':
+    case 'free':
     // A search result that is a node compares by id (`comparisonSql`).
     case 'search-result':
     default:
@@ -912,7 +912,7 @@ function PropertyClauseEditor({
   formatPropertyName: (name: string) => string
 }) {
   const def = propertyById.get(clause.propertyId)
-  const propType: PrimitiveType = def?.type ?? 'text'
+  const propType: PrimitiveType = def?.type ?? 'free'
   const opOptions = opOptionsForType(propType)
   // If the clause's current op isn't valid for this property's type
   // (e.g. user switched from a number prop to a text prop while op

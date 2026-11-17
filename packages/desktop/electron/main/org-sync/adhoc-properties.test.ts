@@ -59,7 +59,7 @@ const SOURCE = `* Root
 :PROPERTIES:
 :ID: ${ENERGY}
 :CREATED: ${STAMP}
-:TYPE: text
+:TYPE: free
 :MULTI: true
 :END:
 `
@@ -90,7 +90,7 @@ function props(ctx: Ctx, blockId: string) {
 }
 
 describe('promoteAdhocKey', () => {
-  it('gives the key a text property and links every row holding it', () => {
+  it('gives the key a Free field and links every row holding it', () => {
     const [receipt, monday, tuesday, type] = withCtx((ctx) => {
       expect(props(ctx, MONDAY)['Mood']).toEqual([null, ['calm']])
       const r = promoteAdhocKey(ctx, 'Mood')
@@ -100,7 +100,7 @@ describe('promoteAdhocKey', () => {
     expect(receipt.relinkedRowIds).toHaveLength(2)
     expect(monday['Mood']).toEqual(['Mood', ['calm']])
     expect(tuesday['Mood']).toEqual(['Mood', ['tired']])
-    expect(type).toBe('text')
+    expect(type).toBe('free')
   })
 
   it('survives the file: the key is written as the property’s slug and loads back linked', () => {

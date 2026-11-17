@@ -411,7 +411,7 @@ const fieldsOf = (id: string, refs: string[]) =>
   `**** Fields\n:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:KIND: fields\n:END:\n` +
   refs.map((r) => `***** [[ref:${r}][${r === SIZE ? 'size' : r === WEIGHT ? 'weight' : 'shared'}]]\n`).join('')
 const def = (id: string, name: string) =>
-  `*** ${name}\n:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:TYPE: text\n:MULTI: false\n:END:\n`
+  `*** ${name}\n:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:TYPE: free\n:MULTI: false\n:END:\n`
 const FIELDS_ORG = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** Both row  :alpha:beta:

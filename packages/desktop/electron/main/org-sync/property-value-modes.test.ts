@@ -55,7 +55,7 @@ const SOURCE = `* Root
 :PROPERTIES:
 :ID: ${STATUS}
 :CREATED: [2026-09-11 Fri 14:07]
-:TYPE: text
+:TYPE: free
 :MULTI: false
 :VALUES: fixed
 :END:
@@ -78,7 +78,7 @@ const SOURCE = `* Root
 :PROPERTIES:
 :ID: ${NOTES}
 :CREATED: [2026-09-11 Fri 14:08]
-:TYPE: text
+:TYPE: free
 :MULTI: false
 :END:
 **** a stray child
@@ -86,7 +86,7 @@ const SOURCE = `* Root
 :PROPERTIES:
 :ID: ${QUIET}
 :CREATED: [2026-09-11 Fri 14:09]
-:TYPE: text
+:TYPE: free
 :MULTI: false
 :SUGGEST: false
 :END:
@@ -382,7 +382,7 @@ describe('a search result (docs/plans/property-types.md)', () => {
       loadWorkspace(db, SOURCE)
       const ctx = ctxFor(db)
       chooseSearchResult(ctx, NOTES, TAGGED_PROJECT)
-      const asText = updatePropertyDefinition(ctx, NOTES, { type: 'text' })
+      const asText = updatePropertyDefinition(ctx, NOTES, { type: 'free' })
       const back = updatePropertyDefinition(ctx, NOTES, { type: 'search-result' })
       return { asText, back, again: createSourceSearch(ctx, NOTES), fixed: getPropertyDefinition(ctx, STATUS) }
     })
@@ -398,7 +398,7 @@ describe('which types the declarations bind on', () => {
   // while a value is typed. That means something only where the values are
   // strings the user authors, drawn from an open set.
   it('binds on the types whose values the user writes', () => {
-    for (const type of ['text', 'number'] as const) {
+    for (const type of ['free', 'number'] as const) {
       expect(optionsApply(type), type).toBe(true)
       expect(suggestionsApply(type), type).toBe(true)
     }
@@ -425,7 +425,7 @@ describe('which types the declarations bind on', () => {
     // A new type added to PrimitiveType has to make this choice explicitly
     // rather than inheriting whatever the lookup happens to return.
     expect(Object.keys(PROPERTY_TYPE_CAPABILITIES).sort()).toEqual(
-      ['boolean', 'date', 'number', 'search-result', 'text'],
+      ['boolean', 'date', 'free', 'number', 'search-result'],
     )
   })
 
@@ -447,7 +447,7 @@ describe('which types the declarations bind on', () => {
       const ctx = ctxFor(db)
       const afterRetype = updatePropertyDefinition(ctx, STATUS, { type: 'date' })
       const stillThere = getOptionsContainer(ctx, STATUS)
-      const afterRestore = updatePropertyDefinition(ctx, STATUS, { type: 'text' })
+      const afterRestore = updatePropertyDefinition(ctx, STATUS, { type: 'free' })
       return {
         afterRetype,
         afterRestore,
@@ -456,7 +456,7 @@ describe('which types the declarations bind on', () => {
     })
     expect(afterRetype).toMatchObject({ type: 'date', valuesMode: 'fixed' })
     expect(options).toBe(CONTAINER)
-    expect(afterRestore).toMatchObject({ type: 'text', valuesMode: 'fixed' })
+    expect(afterRestore).toMatchObject({ type: 'free', valuesMode: 'fixed' })
   })
 
   it('writes the declaration to the org file even where it does not bind', () => {

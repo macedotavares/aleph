@@ -6,8 +6,11 @@ import type { BulletGlyph } from '../lib/bullet-glyph.js'
 // outliner bullet, never an `Icon` (design-system D30).
 //
 // The field glyphs are Fluent UI's 12px Regular icons, moved into the box as
-// the sheet places them (the offset on each path). Number has no 12px Fluent
-// icon, so it is drawn here at the same 1px weight, after Fluent's 16px one.
+// the sheet places them (the offset on each path). Number and Free have no
+// 12px Fluent icon, so each is drawn here at the same 1px weight, after
+// Fluent's 16px one. Free is Fluent's shapes, a circle behind a square: a
+// Free field holds anything a row holds, words, links, files, pictures
+// (your word of 2026-11-17; it drew Text's T before, which said words only).
 // Search result is Fluent's filter, a list narrowing: its values are what a
 // search lets through, and its bullet must not read as the search node's
 // magnifier, which sits right under it.
@@ -20,8 +23,13 @@ const GLYPHS: Record<BulletGlyph, ReactElement> = {
   diamond: <rect x="8" y="4" width="5.657" height="5.657" transform="rotate(45 8 4)" />,
   search: <path d="M8 4a4 4 0 0 1 3.158 6.451l1.48 1.48a.5.5 0 0 1-.707.708l-1.48-1.48A4 4 0 1 1 8 4m0 1a3 3 0 1 0 0 6a3 3 0 0 0 0-6" />,
   tag: <path d="M10.071 4a2 2 0 0 1 2 2v2.121a2 2 0 0 1-.586 1.414L8.95 12.071a2 2 0 0 1-2.828 0L3.999 9.949a2 2 0 0 1 0-2.828l2.537-2.535A2 2 0 0 1 7.95 4zM7.851 5.005a1 1 0 0 0-.608.288L4.707 7.828a1 1 0 0 0 0 1.414l2.122 2.122.075.068a1 1 0 0 0 1.263 0l.076-.068 2.535-2.536a1 1 0 0 0 .293-.707V6a1 1 0 0 0-1-1H7.95zM9.25 6a.75.75 0 1 1 0 1.5a.75.75 0 0 1 0-1.5" />,
-  // text-t-12-regular
-  'field-text': <path transform="translate(3 2)" d="M2 2.5a.5.5 0 0 1 .5-.5h6a.5.5 0 0 1 .5.5V4a.5.5 0 0 1-1 0V3H6v6h.5a.5.5 0 0 1 0 1h-2a.5.5 0 0 1 0-1H5V3H3v1a.5.5 0 0 1-1 0z" />,
+  // after shapes-16-regular: the circle's arc stops 1px short of the square
+  'field-free': (
+    <g fill="none" stroke="currentColor" strokeLinecap="round">
+      <path d="M9.24 6.5A3 3 0 1 0 6.5 9.24" />
+      <rect x="7.75" y="7.75" width="5" height="5" rx="1.25" />
+    </g>
+  ),
   // calendar-ltr-12-regular
   'field-date': DATE_GLYPH,
   // checkmark-circle-12-regular

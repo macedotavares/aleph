@@ -44,7 +44,7 @@ const SOURCE =
   `** Tags\n${drawer('00000000-0000-0000-0000-000000000004')}` +
   `*** pessoa\n${drawer(TAG)}` +
   `** Properties\n${drawer('00000000-0000-0000-0000-000000000005')}` +
-  `*** spouse\n${drawer(SPOUSE, ':TYPE: text\n')}`
+  `*** spouse\n${drawer(SPOUSE, ':TYPE: free\n')}`
 
 function withCtx<T>(fn: (ctx: Ctx) => T, source = SOURCE): T {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-other-names-'))

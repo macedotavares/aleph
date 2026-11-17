@@ -46,7 +46,7 @@ const SOURCE =
   `**** Fields\n${drawer('cc000000-0000-4000-a000-000000000001', ':KIND: fields\n')}` +
   `***** [[ref:${FIELD}][pessoas]]\n` +
   `** Properties\n${drawer('00000000-0000-0000-0000-000000000005')}` +
-  `*** pessoas\n${drawer(FIELD, ':TYPE: text\n')}`
+  `*** pessoas\n${drawer(FIELD, ':TYPE: free\n')}`
 
 function withCtx<T>(fn: (ctx: Ctx) => T): T {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-unlinked-'))

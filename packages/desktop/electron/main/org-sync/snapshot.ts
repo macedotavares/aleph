@@ -86,7 +86,7 @@ const KINDS: Record<BlockKind, true> = {
 }
 
 const TYPES: Record<PrimitiveType, true> = {
-  text: true,
+  free: true,
   number: true,
   date: true,
   boolean: true,
@@ -98,7 +98,7 @@ const kindOf = (kind: string | undefined): BlockKind | undefined =>
   kind !== undefined && Object.hasOwn(KINDS, kind) ? (kind as BlockKind) : undefined
 
 /** A definition's type; one the app doesn't know reads as text, as its cells do. */
-const typeOf = (type: string): PrimitiveType => (Object.hasOwn(TYPES, type) ? (type as PrimitiveType) : 'text')
+const typeOf = (type: string): PrimitiveType => (Object.hasOwn(TYPES, type) ? (type as PrimitiveType) : 'free')
 
 /** A time as the file keeps it: to the minute. */
 const toMinute = (ms: number): number => Math.floor(ms / 60_000) * 60_000
@@ -296,7 +296,7 @@ export function buildSnapshot(ctx: Ctx, data: SerializeData): GraphSnapshot | nu
     if (held.length > 0) {
       node.fields = held
       for (const f of held) {
-        if (f.field.startsWith('key:') && !fields.has(f.field)) fields.set(f.field, { name: f.field.slice(4), type: 'text', multi: true })
+        if (f.field.startsWith('key:') && !fields.has(f.field)) fields.set(f.field, { name: f.field.slice(4), type: 'free', multi: true })
       }
     }
     const rows = rowsOf(id)

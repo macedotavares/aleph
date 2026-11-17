@@ -42,11 +42,11 @@ const SOURCE =
   h(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
   h(3, 'cliente', CLIENT, ':TYPE: search-result\n:MULTI: false\n') +
   h(4, 'Empresas', SOURCE_SEARCH, ':KIND: search\n:QUERY: {"filter":{"kind":"tag","op":"has-any","tags":["empresa"]}}\n') +
-  h(3, 'estado', STAGE, ':TYPE: text\n:MULTI: false\n:VALUES: fixed\n') +
+  h(3, 'estado', STAGE, ':TYPE: free\n:MULTI: false\n:VALUES: fixed\n') +
   h(4, 'Options', OPTIONS, ':KIND: options\n') +
   h(5, 'activo', ACTIVE) +
   h(3, 'contacto', ANYONE, ':TYPE: search-result\n:MULTI: true\n') +
-  h(3, 'nota', NOTE, ':TYPE: text\n')
+  h(3, 'nota', NOTE, ':TYPE: free\n')
 
 async function withWorkspace(fn: (ctx: Ctx) => Promise<void>): Promise<void> {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-field-mentions-'))

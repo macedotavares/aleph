@@ -73,7 +73,7 @@ function propertiesOrg(n: number): string {
   for (let i = 0; i < n; i++) {
     out += `*** Task ${i}  :task:\n${drawer(uuid(i), `:status: ${i % 2 === 0 ? 'open' : 'done'}\n`)}`
   }
-  out += `** Properties\n${drawer('00000000-0000-0000-0000-000000000005')}*** status\n${drawer(STATUS, ':TYPE: text\n:MULTI: false\n')}`
+  out += `** Properties\n${drawer('00000000-0000-0000-0000-000000000005')}*** status\n${drawer(STATUS, ':TYPE: free\n:MULTI: false\n')}`
   return out
 }
 
@@ -104,7 +104,7 @@ function taggedOrg(n: number): string {
     }
   }
   out.push(`** Properties\n${drawer('00000000-0000-0000-0000-000000000005')}`)
-  for (const [id, name] of defs) out.push(`*** ${name}\n${drawer(id, ':TYPE: text\n:MULTI: false\n')}`)
+  for (const [id, name] of defs) out.push(`*** ${name}\n${drawer(id, ':TYPE: free\n:MULTI: false\n')}`)
   return out.join('')
 }
 

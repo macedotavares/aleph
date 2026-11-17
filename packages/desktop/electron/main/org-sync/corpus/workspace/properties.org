@@ -9,7 +9,7 @@
 :ID: fb000000-0000-4000-a000-000000000001
 :CREATED: [2026-09-30 Wed 12:00]
 :UPDATED: [2026-09-30 Wed 12:00]
-:TYPE: text
+:TYPE: free
 :MULTI: false
 :VALUES: fixed
 :INVERSE_FOR: #task "Tarefas de equipa" #fresh_tag ""

@@ -31,7 +31,7 @@ const SOURCE =
   `* Root\n${drawer('00000000-0000-0000-0000-000000000001')}` +
   `** Home\n${drawer(HOME)}*** Another row\n${drawer(OTHER)}` +
   `** Tags\n${drawer('00000000-0000-0000-0000-000000000004')}*** ideia\n${drawer('ta000000-0000-4000-a000-0000000000e1')}` +
-  `** Properties\n${drawer('00000000-0000-0000-0000-000000000005')}*** status\n${drawer(STATUS, ':TYPE: text\n:MULTI: false\n')}`
+  `** Properties\n${drawer('00000000-0000-0000-0000-000000000005')}*** status\n${drawer(STATUS, ':TYPE: free\n:MULTI: false\n')}`
 
 function withCtx<T>(fn: (ctx: Ctx) => T): T {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-take-away-'))

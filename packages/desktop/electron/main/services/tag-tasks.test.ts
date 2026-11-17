@@ -63,7 +63,7 @@ function source(fixLine = `*** TODO Fix login  :bug:`, fixValue = `:status: [[id
     h(3, 'bug', BUG, ':COLOR: red\n:EXTENDS: task\n') +
     h(3, 'chore', CHORE, ':COLOR: amber\n:TASK: on\n') +
     h(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
-    h(3, 'status', STATUS, ':TYPE: text\n:MULTI: false\n:VALUES: fixed\n') +
+    h(3, 'status', STATUS, ':TYPE: free\n:MULTI: false\n:VALUES: fixed\n') +
     h(4, 'Options', OPTIONS, ':KIND: options\n') +
     h(5, 'Todo', TODO) +
     h(5, 'Doing', DOING) +

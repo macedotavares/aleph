@@ -55,7 +55,7 @@ ${drawer(VALUE)}*** Stale
 ${drawer(STALE)}**** stale child
 ** Properties
 ${drawer(PROPERTIES)}*** status
-${drawer(STATUS, ':TYPE: text\n:MULTI: false\n')}`
+${drawer(STATUS, ':TYPE: free\n:MULTI: false\n')}`
 
 function withCtx<T>(fn: (ctx: Ctx) => T, source = SOURCE): T {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-library-filing-'))

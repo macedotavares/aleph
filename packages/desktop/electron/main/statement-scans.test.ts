@@ -78,7 +78,7 @@ function source(count = ROWS): string {
     `*** task\n${drawer(TAG_TASK)}` +
     `**** Fields\n${drawer(id(900012), ':KIND: fields\n')}***** [[ref:${STATUS}][status]]\n` +
     `** Properties\n${drawer('00000000-0000-0000-0000-000000000005')}` +
-    `*** status\n${drawer(STATUS, ':TYPE: text\n:MULTI: false\n')}` +
+    `*** status\n${drawer(STATUS, ':TYPE: free\n:MULTI: false\n')}` +
     `*** partner\n${drawer(PARTNER, ':TYPE: node\n:MULTI: false\n')}`
   )
 }
@@ -237,7 +237,7 @@ describe("the statements a gesture's services run", () => {
     ['file nodes', () => listFileNodes(ctx)],
     ['clippings', () => listClippingIds(ctx)],
     ['search: a tag', search({ kind: 'tag', op: 'has-any', tags: ['task'] })],
-    ['search: a field', search({ kind: 'property', key: 'status', op: 'eq', values: [{ type: 'text', raw: 'open' }] })],
+    ['search: a field', search({ kind: 'property', key: 'status', op: 'eq', values: [{ type: 'free', raw: 'open' }] })],
     [
       'search: a field is a node, the field held by more rows than the cap',
       searchCapped({ kind: 'property', key: 'partner', op: 'eq', values: [{ type: 'search-result', raw: 'Row 1', refBlockId: id(1) }] }),
@@ -315,7 +315,7 @@ describe("the statements a gesture's services run", () => {
     ['a tag', { kind: 'tag', op: 'has-any', tags: ['task'] }],
     ['two tags, all', { kind: 'tag', op: 'has-all', tags: ['task', 'task'] }],
     ['open tasks', { kind: 'task', state: 'todo' }],
-    ['a field', { kind: 'property', key: 'status', op: 'eq', values: [{ type: 'text', raw: 'open' }] }],
+    ['a field', { kind: 'property', key: 'status', op: 'eq', values: [{ type: 'free', raw: 'open' }] }],
     ['words', { kind: 'text', text: 'row' }],
     ['child of', { kind: 'relation', relation: 'child-of', target: HOME }],
     ['under a row', { kind: 'relation', relation: 'descendant-of', target: HOME }],

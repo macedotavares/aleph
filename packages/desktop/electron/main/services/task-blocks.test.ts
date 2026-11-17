@@ -37,7 +37,7 @@ ${drawer('ta000000-0000-4000-a000-000000000007', `:status: [[id:ta000000-0000-40
 ${drawer(LIBRARY)}*** Plato
 ${drawer(PLATO)}** Properties
 ${drawer('00000000-0000-0000-0000-000000000005')}*** status
-${drawer(STATUS, ':TYPE: text\n:MULTI: false\n')}`
+${drawer(STATUS, ':TYPE: free\n:MULTI: false\n')}`
 
 function withCtx<T>(fn: (ctx: Ctx) => T, source = SOURCE): T {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-tasks-'))

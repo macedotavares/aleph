@@ -56,8 +56,8 @@ ${drawer('00000000-0000-0000-0000-000000000002')}** Calendar
 ${drawer('00000000-0000-0000-0000-000000000003')}** Tags
 ${drawer('00000000-0000-0000-0000-000000000004')}** Properties
 ${drawer('00000000-0000-0000-0000-000000000005')}*** participantes
-${drawer(PARTICIPANTES, ':TYPE: text\n:INVERSE: Reuniões\n')}*** projecto
-${drawer(PROJECTO, ':TYPE: text\n:MULTI: false\n')}** Favorites
+${drawer(PARTICIPANTES, ':TYPE: free\n:INVERSE: Reuniões\n')}*** projecto
+${drawer(PROJECTO, ':TYPE: free\n:MULTI: false\n')}** Favorites
 ${drawer('00000000-0000-0000-0000-000000000006')}`
 
 const dirs: string[] = []

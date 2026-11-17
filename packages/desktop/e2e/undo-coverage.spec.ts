@@ -43,7 +43,7 @@ test.describe('undo reaches the settings rows', () => {
       await page.waitForTimeout(500)
 
       const type = settingValue(page, 'Type')
-      await expect(type).toHaveText('Text')
+      await expect(type).toHaveText('Free')
 
       await type.click()
       await page.waitForTimeout(400)
@@ -53,7 +53,7 @@ test.describe('undo reaches the settings rows', () => {
 
       await page.keyboard.press('Meta+z')
       await page.waitForTimeout(900)
-      await expect(type).toHaveText('Text')
+      await expect(type).toHaveText('Free')
 
       // And forward again, so the command is not one-directional.
       await page.keyboard.press('Meta+Shift+z')

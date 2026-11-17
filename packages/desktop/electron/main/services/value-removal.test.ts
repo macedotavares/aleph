@@ -30,7 +30,7 @@ const SOURCE =
   h(3, 'Christmas campaign', MEETING, `:participantes: [[id:${ANA}][Ana]]\n`) +
   h(3, 'Ana', ANA) +
   h(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
-  h(3, 'participantes', WHO, ':TYPE: text\n:MULTI: true\n')
+  h(3, 'participantes', WHO, ':TYPE: free\n:MULTI: true\n')
 
 let dir: string
 let db: Database

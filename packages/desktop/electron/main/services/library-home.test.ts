@@ -243,7 +243,7 @@ ${drawer(PROPERTIES)}*** status
 :PROPERTIES:
 :ID: ${STATUS}
 :CREATED: ${STAMP}
-:TYPE: text
+:TYPE: free
 :MULTI: false
 :END:
 `

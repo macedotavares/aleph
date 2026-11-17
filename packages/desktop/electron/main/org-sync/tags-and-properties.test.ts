@@ -82,7 +82,7 @@ const PROPERTIES = `** Properties
 :PROPERTIES:
 :ID: ${STATUS}
 :CREATED: ${STAMP}
-:TYPE: text
+:TYPE: free
 :MULTI: false
 :END:
 **** Doing
@@ -146,7 +146,7 @@ describe('the Tags and Properties anchors', () => {
     })
     expect(parents).toEqual([ROOT_BLOCK_ID])
     expect(tagBound).toEqual([{ tag: 'task', property_id: STATUS }])
-    expect(defType?.type).toBe('text')
+    expect(defType?.type).toBe('free')
     expect(options.n).toBe(1)
   })
 

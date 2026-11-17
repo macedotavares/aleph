@@ -11,7 +11,7 @@ const STAMP = '[2026-10-27 Tue 09:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
 const STATUS = 'so000000-0000-4000-a000-000000000001'
 const SEARCH = 'so000000-0000-4000-a000-000000000002'
-const notStatus = (raw: string) => `{"kind":"property","key":"status","op":"neq","values":[{"type":"text","raw":"${raw}"}]}`
+const notStatus = (raw: string) => `{"kind":"property","key":"status","op":"neq","values":[{"type":"free","raw":"${raw}"}]}`
 const QUERY = `{"filter":{"kind":"all","children":[{"kind":"tag","op":"has-any","tags":["task"]},{"kind":"not","child":{"kind":"task","state":"done"}},${['parked', 'dropped', 'waiting', 'later'].map(notStatus).join(',')}]}}`
 const ORG = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Library
@@ -25,7 +25,7 @@ ${drawer('00000000-0000-0000-0000-000000000004')}*** task
 ${drawer('so000000-0000-4000-a000-000000000005', ':KIND: fields\n')}***** [[ref:${STATUS}][status]]
 ** Properties
 ${drawer('00000000-0000-0000-0000-000000000005')}*** status
-${drawer(STATUS, ':TYPE: text\n:MULTI: false\n')}`
+${drawer(STATUS, ':TYPE: free\n:MULTI: false\n')}`
 
 type Frame = { h: number; clauses: number; result: boolean }
 

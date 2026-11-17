@@ -20,7 +20,7 @@ ${drawer(SEARCH, ':KIND: search\n:QUERY: {"filter":{"kind":"all","children":[]}}
 ${drawer(DUNE, `:stage: [[id:${TODO}][Todo]]\n`)}** Library
 ${drawer('00000000-0000-0000-0000-000000000002')}** Properties
 ${drawer('00000000-0000-0000-0000-000000000005')}*** stage
-${drawer(STAGE, ':TYPE: text\n:MULTI: false\n:VALUES: fixed\n')}**** Options
+${drawer(STAGE, ':TYPE: free\n:MULTI: false\n:VALUES: fixed\n')}**** Options
 ${drawer('cc000000-0000-4000-a000-000800000001', ':KIND: options\n')}***** Todo
 ${drawer(TODO)}`
 

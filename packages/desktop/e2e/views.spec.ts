@@ -32,11 +32,11 @@ ${drawer(id(4))}**** DONE Dishes
 ${drawer(id(5))}**** Laundry
 ${drawer(id(6))}** Properties
 ${drawer('00000000-0000-0000-0000-000000000005')}*** status
-${drawer(STATUS, ':TYPE: text\n:MULTI: false\n:VALUES: fixed\n')}**** Options
+${drawer(STATUS, ':TYPE: free\n:MULTI: false\n:VALUES: fixed\n')}**** Options
 ${drawer('v1000000-0000-4000-a000-000000000013', ':KIND: options\n')}***** To do
 ${drawer(TODO)}***** Doing
 ${drawer(DOING)}*** participants
-${drawer('v1000000-0000-4000-a000-000000000014', ':TYPE: text\n:MULTI: false\n')}`
+${drawer('v1000000-0000-4000-a000-000000000014', ':TYPE: free\n:MULTI: false\n')}`
 
 const org = (ws: Workspace) => workspaceText(ws.dir)
 /** The drawer of a block's heading in the file. */
@@ -395,7 +395,7 @@ ${drawer(id(33))}**** Fields
 ${drawer(id(35), ':KIND: fields\n')}***** [[ref:${SUBJECT}][subject]]
 ** Properties
 ${drawer('00000000-0000-0000-0000-000000000005')}*** subject
-${drawer(SUBJECT, ':TYPE: text\n:MULTI: false\n')}`)
+${drawer(SUBJECT, ':TYPE: free\n:MULTI: false\n')}`)
   try {
     const { page } = ws
     await gotoSection(page, 'Home')
@@ -434,7 +434,7 @@ ${drawer(TAG)}**** Fields
 ${drawer(id(43), ':KIND: fields\n')}***** [[ref:${DEF}][time]]
 ** Properties
 ${drawer('00000000-0000-0000-0000-000000000005')}*** time
-${drawer(DEF, ':TYPE: text\n:MULTI: false\n')}`)
+${drawer(DEF, ':TYPE: free\n:MULTI: false\n')}`)
   try {
     const { page } = ws
     const viewItem = page.locator('.block-context-menu-item', { hasText: 'View…' })

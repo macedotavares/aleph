@@ -52,8 +52,8 @@ const QUERIES: Array<[name: string, filter: FilterNode, limit?: number | undefin
   ['a field is an option', { kind: 'property', key: 'status', op: 'eq', values: [node(TODO)] }],
   ['a field is any of two options', { kind: 'property', key: 'status', op: 'has-any', values: [node(TODO), node(DONE)] }],
   ['a field mentions a node beside text', { kind: 'property', key: 'director', op: 'eq', values: [node(PERSON)] }],
-  ['a field reads as text', { kind: 'property', key: 'director', op: 'eq', values: [{ type: 'text', raw: 'Directed by Ana' }] }],
-  ['a field reads as text, any case', { kind: 'property', key: 'director', op: 'eq', values: [{ type: 'text', raw: 'directed BY ana' }] }],
+  ['a field reads as text', { kind: 'property', key: 'director', op: 'eq', values: [{ type: 'free', raw: 'Directed by Ana' }] }],
+  ['a field reads as text, any case', { kind: 'property', key: 'director', op: 'eq', values: [{ type: 'free', raw: 'directed BY ana' }] }],
   // Is not takes a row with no value: a write that empties a field brings it in.
   ['a field is not an option, two at most', { kind: 'property', key: 'status', op: 'neq', values: [node(TODO)] }, 2],
   ['tasks whose field is not an option', { kind: 'all', children: [{ kind: 'tag', op: 'has-any', tags: ['task'] }, { kind: 'property', key: 'status', op: 'neq', values: [node(TODO)] }] }],

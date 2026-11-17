@@ -48,7 +48,7 @@ const TAIL = `** Properties
 :PROPERTIES:
 :ID: ${AUTHOR}
 :CREATED: ${STAMP}
-:TYPE: text
+:TYPE: free
 :MULTI: false
 :END:
 *** Rating

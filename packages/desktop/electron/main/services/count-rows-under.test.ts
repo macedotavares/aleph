@@ -34,7 +34,7 @@ const SOURCE =
   h(4, 'Fields', id(11), ':KIND: fields\n') +
   `***** [[ref:${STATUS}][status]]\n` +
   h(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
-  h(3, 'status', STATUS, ':TYPE: text\n:MULTI: false\n:VALUES: fixed\n') +
+  h(3, 'status', STATUS, ':TYPE: free\n:MULTI: false\n:VALUES: fixed\n') +
   h(4, 'Options', id(22), ':KIND: options\n') +
   h(5, 'to do', TODO) +
   h(2, 'Library', '00000000-0000-0000-0000-000000000002')

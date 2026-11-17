@@ -37,12 +37,12 @@ const SOURCE =
   `***** [[ref:${MADE}][criado]]\n` +
   `***** [[ref:${AGE}][idade]]\n` +
   h(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
-  h(3, 'estado', STAGE, `:TYPE: text\n:MULTI: false\n:VALUES: fixed\n:DEFAULT: [[id:${TODO}][to do]]\n`) +
+  h(3, 'estado', STAGE, `:TYPE: free\n:MULTI: false\n:VALUES: fixed\n:DEFAULT: [[id:${TODO}][to do]]\n`) +
   h(4, 'Options', id(16), ':KIND: options\n') +
   h(5, 'to do', TODO) +
   h(5, 'doing', DOING) +
   h(3, 'quando', WHEN, ':TYPE: date\n:MULTI: false\n:DEFAULT: today\n') +
-  h(3, 'nota', NOTE, ':TYPE: text\n:MULTI: false\n:DEFAULT: por ver\n') +
+  h(3, 'nota', NOTE, ':TYPE: free\n:MULTI: false\n:DEFAULT: por ver\n') +
   h(3, 'criado', MADE, ':TYPE: date\n:MULTI: false\n:SET_BY: created\n') +
   h(3, 'idade', AGE, ':TYPE: number\n:MULTI: false\n')
 
@@ -167,7 +167,7 @@ test('a Date set by a system variable shows it live and writes nothing; a Date d
     await expect(settingRow(page, 'Type').locator('.settings-row-value')).toHaveText('Date')
     await expect(settingRow(page, 'Set by').locator('.settings-row-value')).toHaveText('Block created')
     await settingRow(page, 'Type').locator('.settings-row-value').click()
-    await expect(page.locator('.settings-popover .settings-popover-item')).toHaveText(['Text', 'Number', 'Date', 'Boolean', 'Search result'])
+    await expect(page.locator('.settings-popover .settings-popover-item')).toHaveText(['Free', 'Number', 'Date', 'Boolean', 'Search result'])
     await page.keyboard.press('Escape')
 
     // A Date the user sets: Set by · You, with Multi and a Default that
@@ -323,7 +323,7 @@ const FROM_PARENT =
   h(4, 'Fields', id(37), ':KIND: fields\n') +
   `***** [[ref:${PROJECTO}][projecto]]\n` +
   h(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
-  h(3, 'projecto', PROJECTO, ':TYPE: text\n:MULTI: false\n:FROM_PARENT: t\n')
+  h(3, 'projecto', PROJECTO, ':TYPE: free\n:MULTI: false\n:FROM_PARENT: t\n')
 
 test('a task tagged under a meeting takes its projecto, and undo takes it away with the tag', async () => {
   const ws = await launchWith(FROM_PARENT)

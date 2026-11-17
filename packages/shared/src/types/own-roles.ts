@@ -18,15 +18,15 @@ export const OWN_FIELDS = {
   /** The place a place is part of, up to the country. */
   'place-within': { name: 'within', type: 'node', multi: false },
   /** A kept page's web address. */
-  'kept-page-address': { name: 'Address', type: 'text', multi: true },
+  'kept-page-address': { name: 'Address', type: 'free', multi: true },
   /** The day a page was kept. */
   'kept-page-date': { name: 'Kept', type: 'date', multi: true },
   /** Each web archive's address for a kept page. */
-  'kept-page-archived-at': { name: 'Archived at', type: 'text', multi: true },
+  'kept-page-archived-at': { name: 'Archived at', type: 'free', multi: true },
   /** A kept page's local copy, one self-contained HTML file: a file chip. */
-  'kept-page-copy': { name: 'Local copy', type: 'text', multi: false },
+  'kept-page-copy': { name: 'Local copy', type: 'free', multi: false },
   /** A picture of the whole kept page, WebP: a file chip whose figure starts closed. */
-  'kept-page-picture': { name: 'Picture', type: 'text', multi: false },
+  'kept-page-picture': { name: 'Picture', type: 'free', multi: false },
 } as const
 
 export type OwnFieldRole = keyof typeof OWN_FIELDS

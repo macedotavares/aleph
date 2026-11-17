@@ -31,7 +31,7 @@ const SOURCE =
   `*** A [[id:${MARTA}][Sofi]] riu-se\n${drawer(NICK)}` +
   `*** Eu\n${drawer(ME, `:spouse: [[id:${MARTA}][marta]]\n`)}` +
   `** Properties\n${drawer('00000000-0000-0000-0000-000000000005')}` +
-  `*** spouse\n${drawer(SPOUSE, ':TYPE: text\n')}`
+  `*** spouse\n${drawer(SPOUSE, ':TYPE: free\n')}`
 
 function withCtx<T>(fn: (ctx: Ctx) => T): T {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-rename-undo-'))

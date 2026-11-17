@@ -45,7 +45,7 @@ const SOURCE =
   `**** Fields\n${drawer(id(11), ':KIND: fields\n')}` +
   `***** [[ref:${id(12)}][autor]]\n` +
   `** Properties\n${drawer('00000000-0000-0000-0000-000000000005')}` +
-  `*** autor\n${drawer(id(12), ':TYPE: text\n')}`
+  `*** autor\n${drawer(id(12), ':TYPE: free\n')}`
 
 /** A workspace loaded from `source` in a folder of its own, for `use`. */
 function withWorkspace<T>(source: string, use: (db: Database) => T): T {

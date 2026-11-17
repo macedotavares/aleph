@@ -30,8 +30,8 @@ ${drawer(id(3), ':KIND: fields\n')}***** [[ref:${SUBJECT}][subject]]
 *** todo
 ${drawer(id(4))}** Properties
 ${drawer('00000000-0000-0000-0000-000000000005')}*** subject
-${drawer(SUBJECT, ':TYPE: text\n:MULTI: false\n')}*** owner
-${drawer(OWNER, ':TYPE: text\n:MULTI: false\n')}`
+${drawer(SUBJECT, ':TYPE: free\n:MULTI: false\n')}*** owner
+${drawer(OWNER, ':TYPE: free\n:MULTI: false\n')}`
 
 const org = (ws: Workspace) => workspaceText(ws.dir)
 const searchRow = (page: Page) => page.locator(`.outline-item-row[data-row-block-id="${SEARCH}"]`).first()

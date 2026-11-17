@@ -79,7 +79,7 @@ ${filmDrawer}
 :PROPERTIES:
 :ID: ${DIRECTOR}
 :CREATED: ${STAMP}
-:TYPE: text
+:TYPE: free
 :MULTI: false
 :END:
 `
@@ -198,7 +198,7 @@ describe('a value holding text beside a pill', () => {
       expect(appearsAs(ctx, WKW)).toEqual([['director', [FILM]]])
 
       const is = await executeSearchQuery(ctx, 'no-search-node', {
-        filter: { kind: 'property', key: 'director', op: 'eq', values: [{ type: 'text', raw: 'Chen Ka-wing', refBlockId: WKW }] },
+        filter: { kind: 'property', key: 'director', op: 'eq', values: [{ type: 'free', raw: 'Chen Ka-wing', refBlockId: WKW }] },
       })
       expect(is.map(r => r.block.id)).toEqual([FILM])
       const references = await executeSearchQuery(ctx, 'no-search-node', {

@@ -72,7 +72,7 @@ function prepares(n: number, op?: (ctx: Ctx) => void): number {
 }
 
 const OPERATIONS: Array<[string, (ctx: Ctx) => void]> = [
-  ['binding a field to the tag', ctx => addTagProperty(ctx, 'work', createPropertyDefinition(ctx, 'status', 'text', false).id)],
+  ['binding a field to the tag', ctx => addTagProperty(ctx, 'work', createPropertyDefinition(ctx, 'status', 'free', false).id)],
   ['changing Extends', ctx => setTagExtends(ctx, WORK, ['base'])],
   ['renaming the tag', ctx => renameTag(ctx, 'work', 'job')],
   ['deleting the tag', ctx => deleteTag(ctx, 'work')],

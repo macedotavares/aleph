@@ -33,9 +33,9 @@ ${drawer(ANA, `:company: [[id:${LARDO}][Lardo]]\n`)}*** Rui
 ${drawer(RUI, `:employer: [[id:${LARDO}][Lardo]]\n`)}*** The office
 ${drawer(OFFICE, `:site: [[id:${LARDO}][Lardo]]\n`)}** Properties
 ${drawer('00000000-0000-0000-0000-000000000005')}*** company
-${drawer(COMPANY, ':TYPE: text\n:MULTI: false\n:INVERSE: People\n')}*** employer
-${drawer(EMPLOYER, ':TYPE: text\n:MULTI: false\n:INVERSE: People\n')}*** site
-${drawer(SITE, ':TYPE: text\n:MULTI: false\n')}`
+${drawer(COMPANY, ':TYPE: free\n:MULTI: false\n:INVERSE: People\n')}*** employer
+${drawer(EMPLOYER, ':TYPE: free\n:MULTI: false\n:INVERSE: People\n')}*** site
+${drawer(SITE, ':TYPE: free\n:MULTI: false\n')}`
 
 const dirs: string[] = []
 afterEach(() => {

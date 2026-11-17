@@ -71,7 +71,7 @@ function workspace(): SerializeData {
   place(TAGS_BLOCK_ID, 't')
   data.tagColors.set('t', 'blue')
 
-  data.propDefs.push({ id: 'f', name: 'Role', type: 'text', multi: false, createdAt: created, updatedAt: created } as SerializeData['propDefs'][number])
+  data.propDefs.push({ id: 'f', name: 'Role', type: 'free', multi: false, createdAt: created, updatedAt: created } as SerializeData['propDefs'][number])
   block('f', 'Role')
   place(PROPERTIES_BLOCK_ID, 'f')
 

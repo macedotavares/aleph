@@ -35,7 +35,7 @@ ${drawer(TASK, `:COLOR: teal\n${taskKeys}`)}**** Fields
 ${drawer('ed000000-0000-4000-a000-0000000000d1', ':KIND: fields\n')}***** [[ref:${STATUS}][status]]
 ** Properties
 ${drawer('00000000-0000-0000-0000-000000000005')}*** status
-${drawer(STATUS, ':TYPE: text\n:MULTI: false\n:VALUES: fixed\n')}**** Options
+${drawer(STATUS, ':TYPE: free\n:MULTI: false\n:VALUES: fixed\n')}**** Options
 ${drawer('ed000000-0000-4000-a000-0000000000d2', ':KIND: options\n')}***** Todo
 ${drawer(TODO)}***** Doing
 ${drawer(DOING)}***** Done

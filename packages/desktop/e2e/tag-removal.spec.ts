@@ -15,7 +15,7 @@ const TWO_TAGS = ONE_PROPERTY_ONE_TAG
     '** Properties',
     `*** errand\n**** Fields\n:PROPERTIES:\n:ID: cc000000-0000-4000-a000-0000000000b7\n:CREATED: [2026-09-23 Wed 09:00]\n:KIND: fields\n:END:\n***** [[ref:${WHERE}][where]]\n** Properties`,
   ) +
-  `*** where\n:PROPERTIES:\n:ID: ${WHERE}\n:CREATED: [2026-09-23 Wed 09:03]\n:TYPE: text\n:MULTI: false\n:END:\n`
+  `*** where\n:PROPERTIES:\n:ID: ${WHERE}\n:CREATED: [2026-09-23 Wed 09:03]\n:TYPE: free\n:MULTI: false\n:END:\n`
 
 test('a tag taken off a node takes its fields with it, tray included', async () => {
   const ws = await launchWith(TWO_TAGS)

@@ -46,7 +46,7 @@ ${drawer('00000000-0000-0000-0000-000000000004')}*** person
 ${drawer(FIELDS, ':KIND: fields\n')}***** [[ref:${ROLE}][role]]
 ** Properties
 ${drawer('00000000-0000-0000-0000-000000000005')}*** role
-${drawer(ROLE, ':TYPE: text\n:MULTI: false\n')}** Favorites
+${drawer(ROLE, ':TYPE: free\n:MULTI: false\n')}** Favorites
 ${drawer('00000000-0000-0000-0000-000000000006')}`
 
 /** `fn` on a loaded index, its folder standing in for the workspace's. */
@@ -202,7 +202,7 @@ ${drawer(FIELDS, ':KIND: fields\n')}***** [[ref:${ROLE}][role]]
 *** old
 ${drawer(OLD)}** Properties
 ${drawer('00000000-0000-0000-0000-000000000005')}*** role
-${drawer(ROLE, ':TYPE: text\n:MULTI: false\n')}*** partner
+${drawer(ROLE, ':TYPE: free\n:MULTI: false\n')}*** partner
 ${drawer(n(20), ':TYPE: node\n:MULTI: false\n')}*** quando
 ${drawer(n(21), ':TYPE: date\n:MULTI: false\n')}** Favorites
 ${drawer('00000000-0000-0000-0000-000000000006')}`
@@ -266,10 +266,10 @@ ${drawer('00000000-0000-0000-0000-000000000004')}*** meeting
 ${drawer(def(5), ':KIND: fields\n')}***** [[ref:${def(3)}][hora]]
 ** Properties
 ${drawer('00000000-0000-0000-0000-000000000005')}*** director
-${drawer(def(1), ':TYPE: text\n')}*** commit
-${drawer(def(2), ':TYPE: text\n')}*** hora
+${drawer(def(1), ':TYPE: free\n')}*** commit
+${drawer(def(2), ':TYPE: free\n')}*** hora
 ${drawer(def(3), ':TYPE: date\n')}*** status
-${drawer(def(4), ':TYPE: text\n:VALUES: fixed\n')}**** Options
+${drawer(def(4), ':TYPE: free\n:VALUES: fixed\n')}**** Options
 ${drawer(OPTIONS, ':KIND: options\n')}***** Todo
 ${drawer(TODO)}***** Grouped
 ${drawer(GROUP)}****** Later

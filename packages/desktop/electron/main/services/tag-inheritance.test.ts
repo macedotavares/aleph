@@ -54,7 +54,7 @@ function heading(level: number, title: string, id: string, extra = ''): string {
 }
 
 function def(id: string, name: string): string {
-  return heading(3, name, id, ':TYPE: text\n:MULTI: false\n')
+  return heading(3, name, id, ':TYPE: free\n:MULTI: false\n')
 }
 
 // #task binds priority (required) and due, and seeds "Notes".

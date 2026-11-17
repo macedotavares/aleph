@@ -153,10 +153,10 @@ ${drawer('00000000-0000-0000-0000-000000000004')}*** colega
 *** reunião
 ** Properties
 ${drawer('00000000-0000-0000-0000-000000000005')}*** participantes
-${drawer(PARTICIPANTES, ':TYPE: text\n:INVERSE: Reuniões\n')}*** projecto
-${drawer(PROJECTO, ':TYPE: text\n:MULTI: false\n')}*** leitura
-${drawer(LEITURA, ':TYPE: text\n:MULTI: false\n:VALUES: fixed\n')}*** empresa
-${drawer(EMPRESA, ':TYPE: text\n')}** Favorites
+${drawer(PARTICIPANTES, ':TYPE: free\n:INVERSE: Reuniões\n')}*** projecto
+${drawer(PROJECTO, ':TYPE: free\n:MULTI: false\n')}*** leitura
+${drawer(LEITURA, ':TYPE: free\n:MULTI: false\n:VALUES: fixed\n')}*** empresa
+${drawer(EMPRESA, ':TYPE: free\n')}** Favorites
 ${drawer('00000000-0000-0000-0000-000000000006')}`
 
 const dirs: string[] = []

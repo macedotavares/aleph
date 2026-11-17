@@ -60,7 +60,7 @@ test.describe('an ad-hoc key in a block’s properties', () => {
 
       await expect(page.locator('.property-table-key-adhoc')).toHaveCount(0)
       expect(org(ws)).toMatch(/:mood: \[\[id:[^\]]+\]\[calm\]\]/)
-      expect(org(ws)).toMatch(/\*\*\* Mood\n:PROPERTIES:\n[^*]*:TYPE: text\n/)
+      expect(org(ws)).toMatch(/\*\*\* Mood\n:PROPERTIES:\n[^*]*:TYPE: free\n/)
 
       // Undo puts the ad-hoc key back.
       await page.mouse.click(1200, 900)

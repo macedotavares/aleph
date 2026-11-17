@@ -58,7 +58,7 @@ const SOURCE = `* Root
 :PROPERTIES:
 :ID: ${AUTHOR}
 :CREATED: ${STAMP}
-:TYPE: text
+:TYPE: free
 :MULTI: false
 :END:
 *** Rating

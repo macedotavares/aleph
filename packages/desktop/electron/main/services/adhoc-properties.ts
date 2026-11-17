@@ -35,7 +35,7 @@ export function promoteAdhocKey(ctx: Ctx, rawKey: string): PromotedAdhocKey {
       .pluck()
       .get(key) === 1
   // C5: a new property starts as Text; its Type row is one click away.
-  const definitionId = findOrCreatePropertyDefinition(db, key, now, 'text')
+  const definitionId = findOrCreatePropertyDefinition(db, key, now, 'free')
 
   const relinkedRowIds: string[] = []
   const movedValues: PromotedAdhocKey['movedValues'] = []
