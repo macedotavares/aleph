@@ -6736,6 +6736,12 @@ button.day-heading-label:hover {
 .web-embed-remove:focus-visible {
   opacity: 1;
 }
+/* Under the pointer it takes the remove button's red, on its ground still:
+   the shared hover's wash is see-through, and over a picture the cross lost
+   its ground (your Inbox of 2026-11-17). */
+.web-embed-remove:hover {
+  background: color-mix(in srgb, var(--danger) 12%, var(--color-bg));
+}
 
 .web-embed-card-text {
   display: flex;
