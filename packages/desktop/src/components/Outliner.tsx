@@ -1916,10 +1916,6 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
             ancestorIds={[hoistedBlockId]}
           />
         )}
-        {hoistedBlockId !== rootId && (
-          // What points at the page's node, by name, under its Properties.
-          <InverseRelationsSection blockId={hoistedBlockId} atPage onHoist={hoist} onNavigateAbsolute={navigateAbsolute} />
-        )}
         {hoistedBlockId !== rootId && isSearchKindHoisted && (
           // A search node's setup, under its Properties (its tags bind fields
           // as any node's do, 2026-10-11) and above its results.
@@ -1943,6 +1939,11 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
         {hoistedBlockId !== rootId && hoistedBlock?.kind === TRAIL_KIND && (
           // A trail's question asked live, under its rows (TQ3).
           <TrailAgainSection key={`again-${hoistedBlockId}`} trailId={hoistedBlockId} />
+        )}
+        {hoistedBlockId !== rootId && (
+          // What points at the page's node, by name: below its content,
+          // above References, under Relations (your answer of 2026-11-17).
+          <InverseRelationsSection blockId={hoistedBlockId} atPage onHoist={hoist} onNavigateAbsolute={navigateAbsolute} />
         )}
         {hoistedBlockId !== rootId && (
           <ReferencesSection

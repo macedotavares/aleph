@@ -1252,8 +1252,10 @@ than the accent, so a page of tagged rows stays readable
 (search result, or fixed options) can be "Listed on the value as" a name,
 set on its definition's rows and kept as `:INVERSE: People` last in its
 drawer. The node its values point at lists the holders under that name, in
-a section under its Properties, each a row, two fields of one name in one
-section; the holders leave References' "Appears as".
+a section of its own, each a row, two fields of one name in one section;
+the holders leave References' "Appears as". On a page the sections sit
+below the content, above References, under the heading Relations (since
+2026-11-17); under an open row, under its Properties.
 
 **The part-of field** (since 2026-10-19, same plan): the same rows offer a
 switch whose line speaks from the holder's side, "A #city is part of its

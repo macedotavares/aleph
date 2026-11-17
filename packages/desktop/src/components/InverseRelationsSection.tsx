@@ -1,15 +1,22 @@
+import { motion } from 'motion/react'
 import { CollapseProvider } from '../contexts/CollapseContext.js'
+import { useRowTravel } from '../contexts/DataVersion.js'
 import { ExpansionDepthBoundary } from '../contexts/ExpansionDepthContext.js'
 import { useInverseRelations } from '../hooks/useInverseRelations.js'
+import { SPRING } from '../lib/motion.js'
 import { RANK } from '../lib/visible-rows.js'
 import { ReferenceSubsection, RememberUnder } from './ReferencesSection.js'
 
 /**
- * What points at a block, under its Properties, by name (inverse relations,
+ * What points at a block, by name (inverse relations,
  * docs/plans/part-of-and-inverse.md): "People" on Lardo, the blocks whose
- * company is Lardo. Each name is a group of References' own kind, its
- * holders their rows through `OutlineItem` (rule §10), folding as a
- * References group folds; their holders leave References' "Appears as".
+ * company is Lardo, "Reuniões" on a project, the meetings part of it. Each
+ * name is a group of References' own kind, its holders their rows through
+ * `OutlineItem` (rule §10), folding as a References group folds; their
+ * holders leave References' "Appears as". On a page it sits below the
+ * content, above References, under its own heading, Relations (your answer
+ * of 2026-11-17), and travels with the rows above it as References does;
+ * under an open row it stays under the row's Properties.
  */
 export function InverseRelationsSection({
   blockId,
@@ -24,12 +31,19 @@ export function InverseRelationsSection({
   onNavigateAbsolute: (blockId: string, fullPath: string[]) => void
 }) {
   const { sections, more } = useInverseRelations(blockId)
+  const travel = useRowTravel()
   if (sections.length === 0) return null
   return (
     <RememberUnder.Provider value={`inverse:${blockId}`}>
       <CollapseProvider key={blockId} storageKey={null} rememberAs={`inverse:${blockId}`} defaultCollapsed>
         <ExpansionDepthBoundary>
-          <div className="references-section inverse-relations-section">
+          <motion.div
+            className="references-section inverse-relations-section"
+            layout={atPage ? 'position' : false}
+            layoutDependency={travel}
+            transition={SPRING.row}
+          >
+            {atPage && <div className="references-heading">Relations</div>}
             {sections.map((section, i) => (
               <ReferenceSubsection
                 key={section.name}
@@ -45,7 +59,7 @@ export function InverseRelationsSection({
                 onNavigateAbsolute={onNavigateAbsolute}
               />
             ))}
-          </div>
+          </motion.div>
         </ExpansionDepthBoundary>
       </CollapseProvider>
     </RememberUnder.Provider>

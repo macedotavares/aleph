@@ -38,6 +38,14 @@ test('a node lists who points at it under the field’s name, and the name is se
     await expect(page.locator('.hoist-title')).toHaveText(['Lardo'])
     const people = page.locator('.inverse-relations-section .references-subsection', { hasText: 'People' })
     await expect(people).toBeVisible()
+    // Below the page's content, above References, under a heading of its own (your answer of 2026-11-17).
+    const relations = page.locator('.inverse-relations-section')
+    await expect(relations.locator('.references-heading')).toHaveText('Relations')
+    const box = (await relations.boundingBox())!
+    const content = (await page.locator('.outline-item-add-row').last().boundingBox())!
+    const references = (await page.locator('.references-section:not(.inverse-relations-section)').first().boundingBox())!
+    expect(box.y).toBeGreaterThanOrEqual(content.y + content.height)
+    expect(box.y + box.height).toBeLessThanOrEqual(references.y)
     await expect(people.locator('.block-editor-input', { hasText: /^Ana$/ })).toBeVisible()
     await expect(people.locator('.block-editor-input', { hasText: /^Rui$/ })).toBeVisible()
     // References keeps the field with no name, and no longer lists People's.
