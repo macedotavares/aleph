@@ -192,6 +192,7 @@ interface Accum {
   geo: string | null
   radius: string | null
   quiet: boolean
+  role: string | null
 }
 
 function emptyAccum(): Accum {
@@ -257,6 +258,7 @@ function emptyAccum(): Accum {
     geo: null,
     radius: null,
     quiet: false,
+    role: null,
   }
 }
 
@@ -292,6 +294,7 @@ export function parse(content: string, zone: string): OrgBlock[] {
       geo: cur.geo,
       radius: cur.radius,
       quiet: cur.quiet,
+      role: cur.role,
       id: cur.id,
       tags: cur.tags,
       // With no `:CREATED:`, the time its id holds (EA12c).
@@ -518,6 +521,9 @@ export function parse(content: string, zone: string): OrgBlock[] {
         cur.radius = emptyToNull(t.slice(':RADIUS:'.length))
       } else if (t.startsWith(':QUIET:')) {
         cur.quiet = t.slice(':QUIET:'.length).trim() === 't'
+      } else if (t.startsWith(':ALEPH_ROLE:')) {
+        // What Aleph uses a tag or a field for (rule 12), as written.
+        cur.role = emptyToNull(t.slice(':ALEPH_ROLE:'.length))
       } else if (t.startsWith(':QUERY:')) {
         cur.queryJson = emptyToNull(t.slice(':QUERY:'.length))
       } else if (t.startsWith(':FROM:')) {

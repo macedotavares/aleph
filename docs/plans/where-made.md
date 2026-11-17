@@ -143,6 +143,11 @@ unless you publish them.
   Alvalade, Lisboa and Portugal existed, a note in Areeiro recorded
   "Lisboa" and a note in Porto "Portugal". At City, a reading inside
   Alvalade takes Lisboa (`placeAround`).
+- **Renamed** (2026-11-17, CLAUDE.md rule 12,
+  `docs/plans/own-tags-and-fields.md`): #place and "within" are found by
+  their roles (`:ALEPH_ROLE: places`, `place-within`), so you can call them
+  anything; a place you rename keeps its old name among its other names,
+  which the lookup's answer matches.
 - **Not built**: the phone half (its captures carrying their reading);
   filed.
 - Checks: `places.test.ts`, `row-facts.test.ts`, `load-version.test.ts`,

@@ -1,38 +1,31 @@
 // The kept page (docs/plans/keep-page.md): a web page's article as a page of
-// its own, tagged #page, its fields Address, Kept and Archived at, its rows
+// its own, tagged #page, its fields Address, Kept and Archived at (each found
+// by its role, whatever you name it: CLAUDE.md, rule 12, `own-roles.ts`), its rows
 // the article's blocks (a heading holds the paragraphs after it), the local
 // copy a file chip on its first row; and a row under yours linking to it,
 // so your row stays its link and keeps its card. Through
 // Aleph's own services, one transaction; the window keeps it as one undo
 // step. What reads the web is `../keep-page.ts`.
 
-import type { ArticleBlock } from '@aleph/shared'
+import { OWN_FIELDS, type ArticleBlock, type OwnFieldRole } from '@aleph/shared'
 import type { Ctx } from './context.js'
-import { addTag, addTagProperty, createBlock, findOrCreatePropertyDefinition, getTagSchema } from './blocks.js'
+import { addTagProperty, createBlock, getTagSchema } from './blocks.js'
+import { addOwnTag, ownField } from './own-roles.js'
 import { positionAfterLast } from './positions.js'
 import { fieldRowId } from './tag-fields.js'
 import { addValueBlock } from './value-blocks.js'
-import { nowMs } from './context.js'
 
-/** The tag every kept page takes, made once. */
-export const PAGE_TAG = 'page'
+/** The page's fields, by their roles. */
+const FIELDS: readonly OwnFieldRole[] = ['kept-page-address', 'kept-page-date', 'kept-page-archived-at']
 
-/** The page's fields, by name and type. */
-const FIELDS: ReadonlyArray<readonly [name: string, type: string]> = [
-  ['Address', 'text'],
-  ['Kept', 'date'],
-  ['Archived at', 'text'],
-]
-
-/** The fields' definitions, bound to #page, made where missing. */
-function pageFields(ctx: Ctx): Map<string, string> {
-  const now = nowMs()
-  const bound = new Set(getTagSchema(ctx, PAGE_TAG).map((p) => p.propertyId))
-  const out = new Map<string, string>()
-  for (const [name, type] of FIELDS) {
-    const id = findOrCreatePropertyDefinition(ctx.db, name, now, type)
-    if (!bound.has(id)) addTagProperty(ctx, PAGE_TAG, id)
-    out.set(name, id)
+/** The fields' definitions by role, bound to the kept pages' tag `tag`, made where missing. */
+function pageFields(ctx: Ctx, tag: string): Map<OwnFieldRole, string> {
+  const bound = new Set(getTagSchema(ctx, tag).map((p) => p.propertyId))
+  const out = new Map<OwnFieldRole, string>()
+  for (const role of FIELDS) {
+    const id = ownField(ctx, role)
+    if (!bound.has(id)) addTagProperty(ctx, tag, id)
+    out.set(role, id)
   }
   return out
 }
@@ -68,16 +61,15 @@ export function makeKeptPage(ctx: Ctx, input: KeepInput): { pageId: string; link
     const title = plain(input.title) || input.url
     // In the Library, as every tagged page files there.
     const page = createBlock(ctx, title, null, null, 'a0').block.id
-    addTag(ctx, page, PAGE_TAG)
-    const fields = pageFields(ctx)
+    const fields = pageFields(ctx, addOwnTag(ctx, page, 'kept-pages'))
     // Each value with its own block, as the field's editor makes it, so the page's fields show it at once.
-    const value = (field: string, text: string) => {
-      const def = fields.get(field)!
-      addValueBlock(ctx, { id: fieldRowId(page, def), blockId: page, propertyId: def }, text, FIELDS.find(([name]) => name === field)![1])
+    const value = (role: OwnFieldRole, text: string) => {
+      const def = fields.get(role)!
+      addValueBlock(ctx, { id: fieldRowId(page, def), blockId: page, propertyId: def }, text, OWN_FIELDS[role].type)
     }
-    value('Address', input.url)
-    value('Kept', today())
-    for (const at of input.archived) value('Archived at', at)
+    value('kept-page-address', input.url)
+    value('kept-page-date', today())
+    for (const at of input.archived) value('kept-page-archived-at', at)
     if (input.copy !== null) createBlock(ctx, `[[file:${input.copy}][${title} (local copy)]]`, null, page, positionAfterLast(db, page))
     // The article: a heading holds what follows it, up to one of its level or higher.
     const stack: Array<{ level: number; id: string }> = []

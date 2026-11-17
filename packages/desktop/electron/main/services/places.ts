@@ -10,12 +10,10 @@
 // one. Nothing here reaches the web: `lookup` does, and asks first.
 
 import type { Ctx } from './context.js'
-import { addPropertyValue, addTag, addTagProperty, createBlock, createPropertyDefinition, getPropertyDefinitions, getTagSchema, updatePropertyDefinition } from './blocks.js'
+import { addPropertyValue, addTagProperty, createBlock, getPropertyDefinitions, getTagSchema, updatePropertyDefinition } from './blocks.js'
+import { addOwnTag, ownField, ownFieldId, ownTagName } from './own-roles.js'
 import { fieldRowId } from './tag-fields.js'
 import { FIELDS_KIND, OPTIONS_KIND, TAGS_BLOCK_ID, TEMPLATE_KIND } from '@aleph/shared'
-
-/** The tag every place takes, made once. */
-export const PLACE_TAG = 'place'
 
 /** How fine a place a note records: a street address, a neighbourhood, a city. */
 export type Precision = 'address' | 'neighbourhood' | 'city'
@@ -85,23 +83,22 @@ export function placeAround(ctx: Ctx, reading: Reading, precision: Precision): s
 }
 
 /**
- * The places' own part-of field's name: a field of yours marked part-of (a
- * project's) is never taken. "within", since "part of" writes its key as
- * `:part_of@…:` beside the definition's own `:PART_OF:`.
+ * The places' own part-of field, by its role (`place-within`, rule 12),
+ * whatever you name it; null when there is none yet. A field of yours marked
+ * part-of (a project's) is never taken. It is made as "within", since "part
+ * of" writes its key as `:part_of@…:` beside the definition's own
+ * `:PART_OF:`.
  */
-export const PLACE_PART_OF = 'within'
-
-/** The places' part-of field, found by its name; null when there is none yet. */
 function placePartOf(ctx: Ctx): string | null {
-  return getPropertyDefinitions(ctx).find((d) => d.name === PLACE_PART_OF)?.id ?? null
+  return ownFieldId(ctx, 'place-within')
 }
 
-/** The places' part-of field, made once, marked part-of and bound to #place, so a place's page shows it. */
+/** The places' part-of field, made once, marked part-of and bound to the places' tag, so a place's page shows it. */
 function partOfField(ctx: Ctx): string {
-  const found = getPropertyDefinitions(ctx).find((d) => d.name === PLACE_PART_OF)
-  const id = found?.id ?? createPropertyDefinition(ctx, PLACE_PART_OF, 'node', false).id
-  if (found?.partOf !== true) updatePropertyDefinition(ctx, id, { partOf: true })
-  if (!getTagSchema(ctx, PLACE_TAG).some((p) => p.propertyId === id)) addTagProperty(ctx, PLACE_TAG, id)
+  const id = ownField(ctx, 'place-within')
+  if (getPropertyDefinitions(ctx).find((d) => d.id === id)?.partOf !== true) updatePropertyDefinition(ctx, id, { partOf: true })
+  const tag = ownTagName(ctx, 'places')
+  if (!getTagSchema(ctx, tag).some((p) => p.propertyId === id)) addTagProperty(ctx, tag, id)
   return id
 }
 
@@ -113,19 +110,25 @@ function parentOf(ctx: Ctx, id: string, field: string): string | null {
     .get(fieldRowId(id, field)) as string | undefined) ?? null
 }
 
-/** A place named `name` under `parent`, as you have it, or made: in the Library, tagged #place. */
+/**
+ * A place named `name` under `parent`, as you have it, or made: in the
+ * Library, tagged with the places' tag. A place you renamed keeps the name
+ * it had among its other names (`labels.ts`), so the lookup's name still
+ * finds it.
+ */
 function placeNamed(ctx: Ctx, name: string, parent: string | null, reading: Reading, radius: number, field: string): string {
   const same = ctx.db
     .prepare(
       `SELECT b.id FROM blocks b JOIN block_tags t ON t.block_id = b.id AND t.tag = ?
-        WHERE b.content = ? AND b.id NOT IN (SELECT block_id FROM trash)`,
+        WHERE (b.content = ? OR (b.aliases IS NOT NULL AND EXISTS (SELECT 1 FROM json_each(b.aliases) WHERE value = ?)))
+          AND b.id NOT IN (SELECT block_id FROM trash)`,
     )
     .pluck()
-    .all(PLACE_TAG, name) as string[]
+    .all(ownTagName(ctx, 'places'), name, name) as string[]
   const found = same.find((id) => parentOf(ctx, id, field) === parent)
   if (found !== undefined) return found
   const id = createBlock(ctx, name, null, null, 'a0').block.id
-  addTag(ctx, id, PLACE_TAG)
+  addOwnTag(ctx, id, 'places')
   ctx.db.prepare('UPDATE blocks SET geo = ?, radius = ? WHERE id = ?').run(`${reading.lat.toFixed(4)},${reading.lon.toFixed(4)}`, radius, id)
   if (parent !== null) {
     const parentName = (ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(parent) as string) ?? ''
@@ -167,7 +170,7 @@ export async function placeFor(ctx: Ctx, reading: Reading, precision: Precision,
 export function namePlaceHere(ctx: Ctx, name: string, reading: Reading, radius: number, within: string | null): string {
   return ctx.db.transaction(() => {
     const id = createBlock(ctx, name, null, null, 'a0').block.id
-    addTag(ctx, id, PLACE_TAG)
+    addOwnTag(ctx, id, 'places')
     ctx.db.prepare('UPDATE blocks SET geo = ?, radius = ? WHERE id = ?').run(`${reading.lat.toFixed(5)},${reading.lon.toFixed(5)}`, radius, id)
     if (within !== null) {
       const field = partOfField(ctx)
@@ -201,10 +204,10 @@ export function rowsMadeSince(ctx: Ctx, rowid: number): string[] {
           AND COALESCE(b.kind, '') NOT IN ('${FIELDS_KIND}', '${TEMPLATE_KIND}', '${OPTIONS_KIND}')
           AND b.id NOT IN (SELECT id FROM property_definitions)
           AND NOT EXISTS (SELECT 1 FROM placements p WHERE p.block_id = b.id AND p.parent_id = '${TAGS_BLOCK_ID}')
-          AND NOT EXISTS (SELECT 1 FROM block_tags t WHERE t.block_id = b.id AND t.tag = '${PLACE_TAG}')`,
+          AND NOT EXISTS (SELECT 1 FROM block_tags t WHERE t.block_id = b.id AND t.tag = ?)`,
     )
     .pluck()
-    .all(rowid) as string[]
+    .all(rowid, ownTagName(ctx, 'places')) as string[]
 }
 
 /** Stamps rows with the place they were made in. */

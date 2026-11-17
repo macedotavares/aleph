@@ -1,3 +1,4 @@
+import type { OwnTagRole } from './own-roles.js'
 import type { SystemVariableId } from '../system-variables.js'
 import type { BlockView, ViewPlace } from './view.js'
 import type { SearchQuery } from './search.js'
@@ -930,6 +931,8 @@ export interface ReplacedTag {
   values: Array<{ valueId: string; oldLabel: string; newRefBlockId: string; newLabel: string; oldRefBlockId: string }>
   /** The workspace's clippings tag, moved from `old` to `next`, by tag id. */
   clippingsTag: { before: string | null; after: string | null } | null
+  /** What Aleph used `old` for (CLAUDE.md, rule 12), moved to `next`, by tag id. */
+  ownRole: { role: OwnTagRole; before: string | null; after: string | null } | null
   /** Default tags for children: tags whose children took `old`, and `old`'s own setting. */
   childTags: Array<{ tagId: string; before: string | null; after: string | null }>
   /** The delete of `old` itself, as `deleteTag` reports it. */

@@ -13,8 +13,11 @@ import { HOME, SOURCE } from '../../../test-support/writer-workspace.js'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { serializeWorkspace } from '../org-sync/sync.js'
-import { createBlock, createPropertyDefinition, updatePropertyDefinition } from './blocks.js'
+import { TAGS_BLOCK_ID } from '@aleph/shared'
+import { createBlock, createPropertyDefinition, getBlockTags, updateBlock, updatePropertyDefinition } from './blocks.js'
 import type { Ctx } from './context.js'
+import { restoreLabels, takeRelabelReceipt } from './labels.js'
+import { replaceTag } from './tag-replace.js'
 import { madeIn, metersBetween, namePlaceHere, placeFor, rowsMadeSince, setPlaceQuiet, stampMadeAt, type Lookup } from './places.js'
 import { positionAfterLast } from './positions.js'
 import { executeSearchQuery } from './search.js'
@@ -126,6 +129,82 @@ describe('where a node was made', () => {
       loadWorkspace(again, text)
       expect(again.prepare('SELECT made_at FROM blocks WHERE id = ?').pluck().get(row)).toBe(place)
       expect(again.prepare('SELECT radius FROM blocks WHERE id = ?').pluck().get(place)).toBe(1000)
+    } finally {
+      again.close()
+    }
+  })
+})
+
+// CLAUDE.md, rule 12 (docs/plans/own-tags-and-fields.md): what Aleph makes
+// takes any name you give it, and what uses it keeps working.
+describe('the places renamed', () => {
+  // Across the river, outside Lisboa's own circle (10 km), which the lookup still names Lisboa.
+  const FAR = { lat: 38.7486, lon: -8.97, accuracy: 20 }
+  const elsewhere: Lookup = async () => ({ neighbourhood: 'Montijo', city: 'Lisboa', country: 'Portugal' })
+  const tagBlock = (name: string) =>
+    db
+      .prepare('SELECT b.id FROM blocks b JOIN placements p ON p.block_id = b.id AND p.parent_id = ? WHERE b.content = ? AND b.id NOT IN (SELECT block_id FROM trash)')
+      .pluck()
+      .get(TAGS_BLOCK_ID, name) as string | undefined
+  const fieldNamed = (name: string) =>
+    db.prepare('SELECT d.id FROM property_definitions d JOIN blocks b ON b.id = d.id WHERE b.content = ?').pluck().all(name) as string[]
+
+  it('keeps the chain, its field and its tag through renames of both', async () => {
+    const alvalade = (await placeFor(ctx(), ALVALADE, 'neighbourhood', lookup))!
+    const [within] = fieldNamed('within')
+    updateBlock(ctx(), within!, 'Pertence a', null)
+    updateBlock(ctx(), tagBlock('place')!, 'lugar', null)
+    // The chain still reads up to the country, by the renamed field.
+    expect(madeIn(ctx(), stampAndMade(alvalade)).map((p) => p.name)).toEqual(['Alvalade', 'Lisboa', 'Portugal'])
+    // A place made after the renames joins the chain by it, tagged by the renamed tag.
+    expect(metersBetween(FAR, ALVALADE)).toBeGreaterThan(10_000)
+    const montijo = (await placeFor(ctx(), FAR, 'neighbourhood', elsewhere))!
+    expect(madeIn(ctx(), stampAndMade(montijo)).map((p) => p.name)).toEqual(['Montijo', 'Lisboa', 'Portugal'])
+    expect(getBlockTags(ctx(), montijo).map((t) => t.tag)).toEqual(['lugar'])
+    expect(fieldNamed('within')).toEqual([])
+    expect(tagBlock('place')).toBeUndefined()
+    // A row made since is still told from a place.
+    const since = db.prepare('SELECT MAX(rowid) FROM blocks').pluck().get() as number
+    await placeFor(ctx(), { lat: 38.76, lon: -9.10, accuracy: 20 }, 'neighbourhood', async () => ({ neighbourhood: 'Olivais', city: 'Lisboa', country: 'Portugal' }))
+    expect(rowsMadeSince(ctx(), since)).toEqual([])
+  })
+
+  it('finds a place you renamed by the name the lookup gave it, until an undo takes that name back', async () => {
+    await placeFor(ctx(), ALVALADE, 'neighbourhood', lookup)
+    const lisboa = db.prepare("SELECT id FROM blocks WHERE content = 'Lisboa'").pluck().get() as string
+    updateBlock(ctx(), lisboa, 'Lisbon', null)
+    expect(JSON.parse(db.prepare('SELECT aliases FROM blocks WHERE id = ?').pluck().get(lisboa) as string)).toEqual(['Lisboa'])
+    const montijo = (await placeFor(ctx(), FAR, 'neighbourhood', elsewhere))!
+    expect(madeIn(ctx(), stampAndMade(montijo)).map((p) => p.name)).toEqual(['Montijo', 'Lisbon', 'Portugal'])
+    expect(db.prepare("SELECT COUNT(*) FROM blocks WHERE content IN ('Lisboa', 'Lisbon')").pluck().get()).toBe(1)
+    // The rename's undo puts its other names back as they were.
+    const receipt = takeRelabelReceipt(db, lisboa)!
+    updateBlock(ctx(), lisboa, 'Lisboa', null, { labels: 'keep' })
+    restoreLabels(ctx(), receipt)
+    expect(db.prepare('SELECT aliases FROM blocks WHERE id = ?').pluck().get(lisboa)).toBeNull()
+  })
+
+  it('hands the tag’s role to the tag that replaces it', async () => {
+    await placeFor(ctx(), ALVALADE, 'neighbourhood', lookup)
+    const other = createBlock(ctx(), 'Somewhere', null, HOME, positionAfterLast(db, HOME)).block.id
+    updateBlock(ctx(), other, 'Somewhere #sitio', null)
+    const replaced = replaceTag(ctx(), 'place', 'sitio')
+    expect(replaced.ownRole).toEqual({ role: 'places', before: expect.any(String), after: tagBlock('sitio') })
+    const montijo = (await placeFor(ctx(), FAR, 'neighbourhood', elsewhere))!
+    expect(getBlockTags(ctx(), montijo).map((t) => t.tag)).toEqual(['sitio'])
+    expect(tagBlock('place')).toBeUndefined()
+  })
+
+  it('writes each role in its drawer and reads it back', async () => {
+    await placeFor(ctx(), ALVALADE, 'neighbourhood', lookup)
+    const text = serializeWorkspace(db)
+    expect(text).toMatch(/\* place\n:PROPERTIES:\n(?::[A-Z_]+: .*\n)*:ALEPH_ROLE: places\n:END:/)
+    expect(text).toMatch(/\* within\n:PROPERTIES:\n(?::[A-Z_]+: .*\n)*:ALEPH_ROLE: place-within\n:END:/)
+    const again = openDatabase(mkdtempSync(join(tmpdir(), 'aleph-places-roles-')))
+    try {
+      loadWorkspace(again, text.replace('* within\n', '* Pertence a\n'))
+      expect(again.prepare("SELECT b.content FROM blocks b WHERE b.role = 'place-within'").pluck().all()).toEqual(['Pertence a'])
+      expect(again.prepare("SELECT b.content FROM blocks b WHERE b.role = 'places'").pluck().all()).toEqual(['place'])
     } finally {
       again.close()
     }

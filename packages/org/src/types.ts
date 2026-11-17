@@ -53,6 +53,12 @@ export interface OrgBlock {
   geo: string | null
   radius: string | null
   quiet: boolean
+  /**
+   * `:ALEPH_ROLE:`, what Aleph uses a tag or a field for (CLAUDE.md, rule 12,
+   * docs/plans/own-tags-and-fields.md): `places` on the tag every place
+   * takes, `place-within` on the places' part-of field. Null for none.
+   */
+  role: string | null
   /** From `:ID:`. Null when the drawer omits it, or there is no drawer. */
   id: string | null
   /**
@@ -236,6 +242,7 @@ export const RESERVED_KEYS: readonly string[] = [
   'GEO',
   'RADIUS',
   'QUIET',
+  'ALEPH_ROLE',
   'TYPE',
   'MULTI',
   'REQUIRED',

@@ -16,7 +16,8 @@
 //    or would close a loop, which drops the link.
 // 5. A link to `old`'s block, in a text or a field's value, points at
 //    `next`'s, under `next`'s name.
-// 6. The workspace's clippings tag, and a tag's default tag for its
+// 6. The workspace's clippings tag, what Aleph used `old` for (its role,
+//    CLAUDE.md rule 12: #place's, #page's), and a tag's default tag for its
 //    children, move from `old` to `next`; `old`'s own default goes to `next`
 //    unless `next` has one.
 // 7. `old` is deleted as the delete does it: its block, Fields and Template
@@ -30,6 +31,8 @@ import { getSearchQuery, setSearchQuery } from './search.js'
 import { setTagExtends } from './tag-extends.js'
 import { liveTagIdOf, parentsOf, wouldCycle } from './tag-lineage.js'
 import { getClippingsTag, setClippingsTag } from './tag-clippings.js'
+import { setOwnTagRole } from './own-roles.js'
+import { OWN_TAGS, type OwnTagRole } from '@aleph/shared'
 import { getTagChildTag, setTagChildTag } from './tag-children.js'
 import { trashBlock } from './trash.js'
 
@@ -126,6 +129,13 @@ export function replaceTag(ctx: Ctx, old: string, next: string): ReplacedTag {
       setClippingsTag(ctx, nextId)
       clippingsTag = { before: oldId, after: nextId }
     }
+    const oldRole = db.prepare('SELECT role FROM blocks WHERE id = ?').pluck().get(oldId) as string | null | undefined
+    let ownRole: ReplacedTag['ownRole'] = null
+    if (oldRole != null && oldRole in OWN_TAGS) {
+      const role = oldRole as OwnTagRole
+      setOwnTagRole(ctx, role, nextId)
+      ownRole = { role, before: oldId, after: nextId }
+    }
     const childTags: ReplacedTag['childTags'] = []
     const takingOld = db.prepare('SELECT tag_id FROM tag_children WHERE child_id = ?').pluck().all(oldId) as string[]
     for (const tagId of takingOld) {
@@ -141,7 +151,7 @@ export function replaceTag(ctx: Ctx, old: string, next: string): ReplacedTag {
 
     // 7. The old tag goes.
     const deleted = deleteTag(ctx, old)
-    out = { old, next, added, copiesTrashed, marksCleared, queries, lineage, links, values, clippingsTag, childTags, deleted }
+    out = { old, next, added, copiesTrashed, marksCleared, queries, lineage, links, values, clippingsTag, ownRole, childTags, deleted }
   })()
   ctx.requestOrgSync()
   return out!

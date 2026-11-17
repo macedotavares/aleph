@@ -104,6 +104,8 @@ export interface SerializeData {
   origins: Map<string, { origin: string | null; changedBy: string | null }>
   /** Where each block was made, and each place's coordinates, radius and quiet (docs/plans/where-made.md). */
   places: Map<string, { madeAt: string | null; geo: string | null; radius: number | null; quiet: boolean }>
+  /** What Aleph uses each tag or field for, `:ALEPH_ROLE:` (CLAUDE.md, rule 12): blockId -> role. */
+  roles?: Map<string, string>
   views: Map<string, { sort: string | null; group: string | null; filter: string | null; where?: string | null; show: string | null }>
   /**
    * holderId -> the values whose headings it writes (FD5, docs/plans/fields.md):
@@ -194,6 +196,7 @@ export function emptySerializeData(zone: string): SerializeData {
     trails: new Map(),
     origins: new Map(),
     places: new Map(),
+    roles: new Map(),
     views: new Map(),
     valueHeadings: new Map(),
     codeHeaders: new Map(),

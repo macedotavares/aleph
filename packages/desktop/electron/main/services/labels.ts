@@ -117,11 +117,17 @@ export function relabelRename(
   const texts = fromContent !== '' ? rewriteMentionLabels(db, id, blockLabel(fromContent, kind), blockLabel(toContent, kind)) : []
   const trails = fromContent !== '' ? rewriteTrailLabels(db, id, blockLabel(fromContent, kind), blockLabel(toContent, kind), now) : []
   const main = blockLabel(toContent, kind)
-  const column = statement(db, 'SELECT aliases FROM blocks WHERE id = ?', { pluck: true }).get(id) as string | null
+  const row = statement(db, 'SELECT aliases, geo FROM blocks WHERE id = ?').get(id) as { aliases: string | null; geo: string | null } | undefined
+  const column = row?.aliases ?? null
   const names = readNames(column)
+  // A place renamed keeps the name it had among its other names
+  // (docs/plans/own-tags-and-fields.md): the lookup that named it Porto
+  // finds your Oporto by it, and a search for Porto too.
+  const old = fromContent !== '' ? blockLabel(fromContent, kind) : ''
+  const keepOld = row?.geo != null && old !== '' && old !== main && !names.includes(old)
   let namesChange: RelabelReceipt['names'] = null
-  if (names.includes(main)) {
-    const after = namesColumn(names.filter((n) => n !== main))
+  if (names.includes(main) || keepOld) {
+    const after = namesColumn([...names.filter((n) => n !== main), ...(keepOld ? [old] : [])])
     statement(db, 'UPDATE blocks SET aliases = ? WHERE id = ?').run(after, id)
     namesChange = { before: column, after }
   }

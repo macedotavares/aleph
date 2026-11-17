@@ -1,6 +1,6 @@
 import { historyScope } from './history-scope.js'
 import { DEFAULT_WORKSPACE_SETTINGS, type WorkspaceSettings } from '@aleph/shared'
-import type { ConnectionStep, ConnectionsState, KeepEstimate, KeepParts, KeepProgress, KeptPage, WorkspaceOp } from '@aleph/shared'
+import type { ConnectionStep, ConnectionsState, KeepEstimate, KeepParts, KeepProgress, KeptPage, OwnTagRole, WorkspaceOp } from '@aleph/shared'
 import type { ChangeSet, ChildPlace, ChildrenWindowRead, ConvertedToClone, EntriesWindowRead, ListWindow, ClearedTemplateMark, RemovedEmptyRow, RemovedValue, RemovedRow, MoveFill, OutlineEdit, OutlineEditAnswer, Clipping, InverseRelation, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, RestoredBlock, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload, DayRows } from '@aleph/shared'
 import type {
   BlockView,
@@ -1264,6 +1264,11 @@ export async function getClippingsTag(): Promise<ClippingsTag | null> {
 
 export async function setClippingsTag(tagId: string | null): Promise<void> {
   return invoke<void>('set_clippings_tag', { tagId })
+}
+
+/** Gives one of Aleph's own roles to a tag alone, or to none (CLAUDE.md, rule 12): a replace's undo hands it back. */
+export async function setOwnTagRole(role: OwnTagRole, tagId: string | null): Promise<void> {
+  return invoke<void>('set_own_tag_role', { role, tagId })
 }
 
 /** An event for the activity log. Nothing comes back. */

@@ -489,7 +489,8 @@ format contract.
    made under one of its blocks takes, by name), and its task setting,
    `:TASK:`, `:TASK_FIELD:`, `:TASK_DONE:`, `:TASK_TODO:`
    (`docs/plans/t9-tag-driven-tasks.md`), then `:CLIPPINGS: on` on the
-   one tag every new clipping takes (Settings › PDFs). A note (body text
+   one tag every new clipping takes (Settings › PDFs), then `:ALEPH_ROLE:`
+   on a tag Aleph relies on (rule 12); a field's drawer ends with its own. A note (body text
    under the heading) follows the drawer. The trash file alone closes a
    drawer with `:TRASHED:` and its `:TRASHED_FROM:` lines (EA4); the org
    file never writes them, and a load ignores them there.
@@ -633,6 +634,26 @@ So is a connection the user turns on (the MCP and the API, off until then,
 `docs/plans/mcp-and-api.md`, 2026-11-14): turning it on is the approval,
 its writes reach the graph directly, each an undo step named for the app
 that made it, recorded in the activity log and kept by History.
+
+### 12. What Aleph makes, you can rename
+Every tag, field and value Aleph makes for a feature takes any name the
+user gives it, in Tags, in Properties, on its row or in Settings, and the
+feature keeps working from the moment of the rename, with no step in
+between where it falls short (the user's rule, 2026-11-17,
+`docs/plans/own-tags-and-fields.md`). Today that is #place and the places'
+part-of field, #page and a kept page's Address, Kept and Archived at, and
+the places the lookup names.
+- Aleph finds a tag or a field it relies on by its role, `:ALEPH_ROLE:` in
+  its drawer (`blocks.role`, `services/own-roles.ts`; the roles are
+  `OWN_TAGS` and `OWN_FIELDS` in `@aleph/shared`). Its name in the code is
+  only the one it's first made with. A new one joins those lists.
+- A value Aleph matches against an answer from outside (the lookup's
+  "Porto") matches the node's other names too, and a rename keeps the old
+  name there (a place, `relabelRename` in `labels.ts`).
+- A tag replaced by another hands its role on, inside the replace's undo
+  step (`setOwnTagRole`).
+- `places.test.ts` and `keep-page.test.ts` rename each one and run the
+  feature again: what a new feature makes joins them.
 
 ---
 

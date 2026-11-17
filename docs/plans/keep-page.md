@@ -104,6 +104,11 @@ never holds Aleph up.
 - **Undo**: one step, `Keep page: <title>`, its undo taking the link row
   and the page away, its redo bringing them back (a connection step whose
   app is none: yours).
+- **Renamed** (2026-11-17, CLAUDE.md rule 12,
+  `docs/plans/own-tags-and-fields.md`): #page and its three fields are
+  found by their roles (`:ALEPH_ROLE: kept-pages`, `kept-page-address`,
+  `kept-page-date`, `kept-page-archived-at`), so each takes any name you
+  give it and the next kept page uses it.
 - Checks: `keep-page.test.ts`, `e2e/keep-page.spec.ts` (a local article: its
   rows, its copy holding its image and no script, Open page, one undo),
   `e2e/web-embeds.spec.ts` unchanged.

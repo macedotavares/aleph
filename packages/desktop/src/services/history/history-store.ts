@@ -783,6 +783,7 @@ function primaryBlockIdForCommand(cmd: Command): string | null {
     case 'setTagColor':
     case 'setDateValue':
     case 'setClippingsTag':
+    case 'setOwnTagRole':
       return null
     case 'bindTypedFieldRow':
       return cmd.bound.placeholderId
@@ -1017,6 +1018,10 @@ async function applyCommand(
     }
     case 'setClippingsTag': {
       await svc.setClippingsTag(dir === 'undo' ? cmd.before : cmd.after)
+      return
+    }
+    case 'setOwnTagRole': {
+      await svc.setOwnTagRole(cmd.role, dir === 'undo' ? cmd.before : cmd.after)
       return
     }
     case 'setTagChildTag': {

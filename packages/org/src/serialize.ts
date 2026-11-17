@@ -207,6 +207,10 @@ function renderBlock(
   if (place?.geo != null) out.push(`:GEO: ${place.geo}\n`)
   if (place?.radius != null) out.push(`:RADIUS: ${place.radius}\n`)
   if (place?.quiet === true) out.push(':QUIET: t\n')
+  // What Aleph uses it for (rule 12): on a tag or a field, by their own
+  // writers; kept here too, so one written on any heading outlives a save.
+  const role = data.roles?.get(blockId)
+  if (role !== undefined) out.push(`:ALEPH_ROLE: ${role}\n`)
   if (kind !== undefined && kind !== '') {
     out.push(`:KIND: ${kind}\n`)
     if (kind === 'search') {
@@ -315,6 +319,9 @@ function renderDefinition(def: PropertyDef, data: SerializeData, marks: readonly
   // Per tag where it differs (docs/plans/inverse-by-tag.md).
   if (def.inverseFor !== undefined && def.inverseFor.length > 0) out.push(`:INVERSE_FOR: ${formatInverseFor(def.inverseFor)}\n`)
   if (def.partOfFor !== undefined && def.partOfFor.length > 0) out.push(`:PART_OF_FOR: ${formatPartOfFor(def.partOfFor)}\n`)
+  // What Aleph uses it for (CLAUDE.md, rule 12): last, written only when set.
+  const role = data.roles?.get(def.id)
+  if (role !== undefined) out.push(`:ALEPH_ROLE: ${role}\n`)
   for (const line of marks) out.push(`${line}\n`)
   out.push(':END:\n')
   for (const line of noteBodyLines(data.notes.get(def.id) ?? '')) out.push(`${line}\n`)
@@ -357,6 +364,9 @@ function renderTag(tagBlockId: string, data: SerializeData, marks: readonly stri
   // Whether it joins every new clipping, after its task setting, written
   // only when on (Settings › PDFs).
   if (data.tagClippings.has(tagBlockId)) out.push(':CLIPPINGS: on\n')
+  // What Aleph uses it for (CLAUDE.md, rule 12): last, written only when set.
+  const role = data.roles?.get(tagBlockId)
+  if (role !== undefined) out.push(`:ALEPH_ROLE: ${role}\n`)
   for (const line of marks) out.push(`${line}\n`)
   out.push(':END:\n')
   for (const line of noteBodyLines(data.notes.get(tagBlockId) ?? '')) out.push(`${line}\n`)

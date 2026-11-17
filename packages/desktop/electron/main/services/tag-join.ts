@@ -63,6 +63,8 @@ export function joinTag(ctx: Ctx, now: number, kept: string, other: string, name
     db.prepare('INSERT OR IGNORE INTO tag_extends (tag_id, parent_id, position) VALUES (?, ?, ?)').run(tagId, kept, extendNext.get(tagId))
   }
   db.prepare('UPDATE OR IGNORE tag_children SET child_id = ? WHERE child_id = ?').run(kept, other)
+  // What Aleph uses it for (CLAUDE.md, rule 12), where the kept tag has no role of its own.
+  db.prepare('UPDATE blocks SET role = (SELECT role FROM blocks WHERE id = ?) WHERE id = ? AND role IS NULL').run(other, kept)
 
   // Links to it, in texts and in values, and its places outside Tags: a pin, a clone.
   const linkTo = new RegExp(`\\[\\[id:${other}\\](?:\\[(?:[^\\]]|\\](?!\\]))*\\])?\\]`, 'g')

@@ -1,4 +1,4 @@
-import type { ChildrenWindowRead, ClearedTemplateMark, EntriesWindowRead, Clipping, KeepTrailRequest, MoveFill, OutlineEdit, RemovedRow, ReplaceTrailPathRequest, WorkspaceReload, WorkspaceOp } from '@aleph/shared'
+import type { ChildrenWindowRead, ClearedTemplateMark, EntriesWindowRead, Clipping, KeepTrailRequest, MoveFill, OutlineEdit, OwnTagRole, RemovedRow, ReplaceTrailPathRequest, WorkspaceReload, WorkspaceOp } from '@aleph/shared'
 import type {
   HiddenBlockField,
   RestoreReceipt,
@@ -550,6 +550,7 @@ export class RecordedLocalDataService implements LocalDataService {
     await this.raw.setClippingsTag(tagId)
     if (before !== tagId) historyStore.run({ kind: 'setClippingsTag', before, after: tagId })
   }
+  setOwnTagRole(role: OwnTagRole, tagId: string | null) { return this.raw.setOwnTagRole(role, tagId) }
   getTagExtends(tagId: string) { return this.raw.getTagExtends(tagId) }
   // Recorded by `recordSetTagExtends`, which has the receipt.
   setTagExtends(tagId: string, parents: string[]) { return this.raw.setTagExtends(tagId, parents) }

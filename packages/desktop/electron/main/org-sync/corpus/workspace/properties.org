@@ -14,6 +14,7 @@
 :VALUES: fixed
 :INVERSE_FOR: #task "Tarefas de equipa" #fresh_tag ""
 :PART_OF_FOR: #task t
+:ALEPH_ROLE: place-within
 :END:
 ** Options
 :PROPERTIES:

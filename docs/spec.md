@@ -732,6 +732,12 @@ that holds pills or chips puts their canonical syntax on the clipboard
   their tags. It applies at once and is one undo step in the outline. The
   file keeps it as `:CLIPPINGS: on` on that tag's drawer, after the task
   keys (2026-10-18).
+- **Aleph's own tags and fields** (since 2026-11-17,
+  `docs/plans/own-tags-and-fields.md`): #place and the places' part-of
+  field, #page and a kept page's Address, Kept and Archived at take any
+  name you give them in Tags and Properties, and the feature goes on using
+  them. Each carries its role last in its drawer, `:ALEPH_ROLE: places`; a
+  replace hands it to the tag that replaces it.
 - **Keep page** (since 2026-11-16, `docs/plans/keep-page.md`): under a
   page's card, Keep page… offers the article as a page of its own (in the
   Library, tagged #page, its fields Address, Kept and Archived at, its
@@ -893,7 +899,8 @@ The workspace is a tree, and a graph, of blocks. A block has:
   place node in the Library tagged #place with `:GEO:`, `:RADIUS:` and,
   for a place of yours that records nothing, `:QUIET: t`, part of the place
   above it (Alvalade, Lisboa, Portugal), at the precision chosen (a place
-  of another grain never stands in, 2026-11-17). Places are named by OpenStreetMap,
+  of another grain never stands in, 2026-11-17). A place you rename keeps
+  its old name among its other names, so the lookup still finds it. Places are named by OpenStreetMap,
   which turning it on agrees to; your own (Home) come first. Its page says
   "Made in Alvalade, Lisboa, Portugal" under its title.
 - **Where it came from**, when it wasn't typed in Aleph (since 2026-11-16,

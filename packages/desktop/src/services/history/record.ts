@@ -248,6 +248,7 @@ export async function recordReplaceTag(old: string, next: string): Promise<Repla
     }
     for (const v of r.values) historyStore.run({ kind: 'rebindPropertyValueRef', ...v })
     if (r.clippingsTag !== null) historyStore.run({ kind: 'setClippingsTag', before: r.clippingsTag.before, after: r.clippingsTag.after })
+    if (r.ownRole !== null) historyStore.run({ kind: 'setOwnTagRole', role: r.ownRole.role, before: r.ownRole.before, after: r.ownRole.after })
     for (const c of r.childTags) historyStore.run({ kind: 'setTagChildTag', tagId: c.tagId, before: c.before, after: c.after })
     pushDeletedTag(old, r.deleted)
   }, r.deleted.tagBlockId)

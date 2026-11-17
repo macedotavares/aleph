@@ -1,4 +1,4 @@
-import type { ConnectionStep } from '@aleph/shared'
+import type { ConnectionStep, OwnTagRole } from '@aleph/shared'
 import type { BlockWithPlacement, PasteReceipt, RelabelReceipt, AddedTag, ClearedTemplateMark, FieldAddress, SetTagTaskResult, TaskBoxChange, TaskFieldSnapshot, RepeatReceipt, BlockKind, BoundFieldRow, DissolvedLibraryNode, TaskState, PromotedAdhocKey, NodeNames, PropertyDefinitionPatch, TagFieldSettingPatch, SearchQuery, BlockView, RestoreReceipt, HiddenBlockField, DateRepeatChange, RemovedRow } from '@aleph/shared'
 
 // One user-facing mutation, with enough state to forward-apply and inverse-apply
@@ -145,6 +145,8 @@ export type Command =
   | { kind: 'setDateValue'; valueId: string; before: string; after: string; repeat?: DateRepeatChange }
   // The workspace's clippings tag chosen, or cleared (Settings › PDFs).
   | { kind: 'setClippingsTag'; before: string | null; after: string | null }
+  // One of Aleph's own roles handed from a tag to another by a replace (CLAUDE.md, rule 12).
+  | { kind: 'setOwnTagRole'; role: OwnTagRole; before: string | null; after: string | null }
   // A tag's default tag for children chosen, or cleared (Properties & tags).
   | { kind: 'setTagChildTag'; tagId: string; before: string | null; after: string | null }
   // Template copies kept as their rows' own when a tag replace took their

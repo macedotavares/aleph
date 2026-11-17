@@ -12,7 +12,8 @@ import { LIBRARY_BLOCK_ID } from '@aleph/shared'
 import { HOME, SOURCE } from '../../../test-support/writer-workspace.js'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
-import { createBlock, getBlockProperties, getBlockTags } from './blocks.js'
+import { TAGS_BLOCK_ID } from '@aleph/shared'
+import { createBlock, getBlockProperties, getBlockTags, updateBlock } from './blocks.js'
 import type { Ctx } from './context.js'
 import { makeKeptPage } from './keep-page.js'
 import { getChildren } from './placements.js'
@@ -80,5 +81,25 @@ describe('a kept page', () => {
     // A second keep binds no field twice.
     const again = makeKeptPage(ctx(), { rowId: row, url: 'https://example.com/b', title: 'B', blocks: null, copy: null, archived: [] })
     expect(getBlockProperties(ctx(), again.pageId).filter((p) => p.key === 'Address')).toHaveLength(1)
+  })
+
+  // CLAUDE.md, rule 12 (docs/plans/own-tags-and-fields.md).
+  it('keeps its tag and fields under the names you give them', () => {
+    const row = createBlock(ctx(), 'https://example.com/a', null, HOME, positionAfterLast(db, HOME)).block.id
+    makeKeptPage(ctx(), { rowId: row, url: 'https://example.com/a', title: 'A', blocks: null, copy: null, archived: [] })
+    const named = (name: string) => db.prepare('SELECT id FROM blocks WHERE content = ?').pluck().all(name) as string[]
+    const tag = db.prepare('SELECT b.id FROM blocks b JOIN placements p ON p.block_id = b.id AND p.parent_id = ? WHERE b.content = ?').pluck().get(TAGS_BLOCK_ID, 'page') as string
+    updateBlock(ctx(), tag, 'guardada', null)
+    updateBlock(ctx(), named('Address')[0]!, 'URL', null)
+    updateBlock(ctx(), named('Kept')[0]!, 'Guardada em', null)
+    const again = makeKeptPage(ctx(), { rowId: row, url: 'https://example.com/b', title: 'B', blocks: null, copy: null, archived: ['https://web.archive.org/b'] })
+    expect(getBlockTags(ctx(), again.pageId).map((t) => t.tag)).toEqual(['guardada'])
+    const fields = Object.fromEntries(getBlockProperties(ctx(), again.pageId).map((p) => [p.key, p.values.map((v) => (v as { value: string }).value)]))
+    expect(fields['URL']).toEqual(['https://example.com/b'])
+    expect(fields['Guardada em']).toHaveLength(1)
+    expect(fields['Archived at']).toEqual(['https://web.archive.org/b'])
+    expect(named('Address')).toEqual([])
+    expect(named('Kept')).toEqual([])
+    expect(named('page')).toEqual([])
   })
 })

@@ -4,10 +4,11 @@
 // the places made once, chained up to the country; its bullet's tooltip and
 // its page say "Made in Alvalade, Lisboa, Portugal". Off, nothing is read or
 // recorded. Settings says what the window knows of where you are, and where
-// to allow it when the system can't tell.
+// to allow it when the system can't tell. The places' field, their tag and
+// a place itself, renamed, keep working (CLAUDE.md, rule 12).
 
 import { createServer, type Server } from 'node:http'
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
 
 const STAMP = '[2026-11-16 Mon 09:00]'
@@ -25,7 +26,10 @@ test.beforeAll(async () => {
   server = createServer((req, res) => {
     asked += 1
     res.writeHead(200, { 'Content-Type': 'application/json' })
-    res.end(JSON.stringify({ address: { road: 'Avenida de Roma', neighbourhood: 'Alvalade', city: 'Lisboa', country: 'Portugal' } }))
+    // Across the river (east of 9° W) is Montijo, which the lookup still calls Lisboa.
+    const lon = Number(new URL(req.url ?? '/', 'http://x').searchParams.get('lon'))
+    const neighbourhood = lon > -9 ? 'Montijo' : 'Alvalade'
+    res.end(JSON.stringify({ address: { road: 'Avenida de Roma', neighbourhood, city: 'Lisboa', country: 'Portugal' } }))
   })
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
   const address = server.address()
@@ -96,6 +100,71 @@ test('Settings says when the system can’t tell where you are, and where to all
     await page.getByRole('button', { name: 'Name it' }).click()
     await expect(page.locator('.toast')).toContainText('couldn’t tell where you are')
     await expect(page.locator('.toast')).not.toContainText('AppError')
+  } finally {
+    await ws.close()
+  }
+})
+
+/** A row's text replaced as you type it: the caret at its end, its letters erased, the new name typed, the edit left. */
+async function rename(page: Page, from: string, to: string): Promise<void> {
+  const input = page.locator('.block-editor-input', { hasText: new RegExp(`^${from}$`) }).first()
+  await input.click()
+  await input.evaluate((el) => {
+    const range = document.createRange()
+    range.selectNodeContents(el)
+    range.collapse(false)
+    getSelection()!.removeAllRanges()
+    getSelection()!.addRange(range)
+  })
+  for (let i = 0; i < from.length; i++) await page.keyboard.press('Backspace')
+  await page.keyboard.type(to)
+  await page.keyboard.press('Escape')
+}
+
+test('the places keep their field, their tag and their names through your renames', async () => {
+  const ws = await launchWith(SOURCE, { env: { ALEPH_PLACES_URL: base } })
+  const { page } = ws
+  try {
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send('Emulation.setGeolocationOverride', { latitude: 38.7486, longitude: -9.1452, accuracy: 15 })
+    await page.keyboard.press('Meta+,')
+    await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Places' }).click()
+    await page.getByLabel('Record where notes are made').click()
+    await expect(page.getByText(/Aleph knows where you are/)).toBeVisible()
+    await page.keyboard.press('Escape')
+    await gotoSection(page, 'Home')
+    await page.waitForTimeout(800)
+    await page.locator('.block-editor-input', { hasText: 'A first row' }).click()
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('Written in Alvalade')
+    await page.keyboard.press('Escape')
+    await expect.poll(() => workspaceText(ws.dir)).toContain('* Lisboa  :place:')
+
+    // Each renamed where you see it: the field in Properties, the tag in Tags, the city in the Library.
+    await gotoSection(page, 'Properties')
+    await rename(page, 'within', 'Pertence a')
+    await gotoSection(page, 'Tags')
+    await rename(page, 'place', 'lugar')
+    await gotoSection(page, 'Library')
+    await rename(page, 'Lisboa', 'Lisbon')
+    await expect.poll(() => workspaceText(ws.dir)).toMatch(/\* Lisbon  :lugar:\n:PROPERTIES:\n(?:.*\n)*?:ALIASES: Lisboa\n/)
+
+    // A note across the river, outside Lisboa's circle: its place joins the chain by the renamed field and tag.
+    await page.evaluate(() => (window as unknown as { aleph: { placeReading(r: unknown): Promise<void> } }).aleph.placeReading({ lat: 38.7486, lon: -8.97, accuracy: 15 }))
+    await gotoSection(page, 'Home')
+    await page.locator('.block-editor-input', { hasText: 'Written in Alvalade' }).click()
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('Written in Montijo')
+    await page.keyboard.press('Escape')
+    await expect.poll(() => workspaceText(ws.dir)).toMatch(/\* Montijo  :lugar:\n:PROPERTIES:\n(?:.*\n)*?:pertence_a: \[\[id:[^\]]+\]\[Lisbon\]\]/)
+    const text = workspaceText(ws.dir)
+    expect(text).not.toMatch(/^\* within$/m)
+    expect(text).not.toContain(':place:')
+    expect(text).not.toMatch(/^\* Lisboa /m)
+    expect(text).toMatch(/\* lugar\n:PROPERTIES:\n(?:.*\n)*?:ALEPH_ROLE: places\n:END:/)
+    expect(text).toMatch(/\* Pertence a\n:PROPERTIES:\n(?:.*\n)*?:ALEPH_ROLE: place-within\n:END:/)
+    const row = page.locator('.outline-item-row', { has: page.locator('.block-editor-input', { hasText: 'Written in Montijo' }) })
+    await expect(row.locator('[title*="Made in"]').first()).toHaveAttribute('title', /\nMade in Montijo, Lisbon, Portugal$/)
   } finally {
     await ws.close()
   }

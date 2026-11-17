@@ -1,4 +1,4 @@
-import type { ChildPlace, ChildrenWindowRead, ClearedTemplateMark, ConvertedToClone, EntriesWindowRead, RemovedEmptyRow, RemovedValue, RemovedRow, ListWindow, Clipping, MoveFill, OutlineEdit, OutlineEditAnswer, InverseRelation, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, RestoredBlock, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload, DayRows, WorkspaceOp } from '@aleph/shared'
+import type { ChildPlace, ChildrenWindowRead, ClearedTemplateMark, ConvertedToClone, EntriesWindowRead, RemovedEmptyRow, RemovedValue, RemovedRow, ListWindow, Clipping, MoveFill, OutlineEdit, OutlineEditAnswer, OwnTagRole, InverseRelation, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, RestoredBlock, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload, DayRows, WorkspaceOp } from '@aleph/shared'
 import type {
   CaptureDraft,
   HiddenBlockField,
@@ -203,6 +203,8 @@ export interface LocalDataService {
   /** The tag every new clipping takes (Settings › PDFs), or null. */
   getClippingsTag(): Promise<ClippingsTag | null>
   setClippingsTag(tagId: string | null): Promise<void>
+  /** One of Aleph's own roles (CLAUDE.md, rule 12) given to a tag alone, or to none. */
+  setOwnTagRole(role: OwnTagRole, tagId: string | null): Promise<void>
   /** An event for the activity log. */
   recordActivityEvent(report: ActivityReport): Promise<void>
   /** Settings › Storage › Record activity. */
@@ -556,6 +558,7 @@ class ElectronLocalDataService implements LocalDataService {
   setTagChildTag(tagId: string, childId: string | null) { return ipc.setTagChildTag(tagId, childId) }
   getClippingsTag() { return ipc.getClippingsTag() }
   setClippingsTag(tagId: string | null) { return ipc.setClippingsTag(tagId) }
+  setOwnTagRole(role: OwnTagRole, tagId: string | null) { return ipc.setOwnTagRole(role, tagId) }
   recordActivityEvent(report: ActivityReport) { return ipc.recordActivityEvent(report) }
   getRecordActivity() { return ipc.getRecordActivity() }
   setRecordActivity(on: boolean) { return ipc.setRecordActivity(on) }
