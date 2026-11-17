@@ -16,6 +16,7 @@ The rule is CLAUDE.md's architectural rule 12.
 | | each place the lookup names (Lisboa) | its name under the place above it |
 | Keep page | #page | its name, `page` |
 | | Address, Kept, Archived at | their names |
+| | Local copy, Picture (2026-11-17, after this plan) | their roles from the start |
 | Clippings | the tag Settings › PDFs chooses | its id already (`:CLIPPINGS: on`) |
 
 Renamed, each stopped working at once: you renamed "within" to "Pertence a"

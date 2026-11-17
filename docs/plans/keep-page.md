@@ -144,6 +144,16 @@ never holds Aleph up.
   under the label, both one edit, an empty label going back to the
   address. A kept page's Address keeps its address: a field's value takes
   no title as its label.
+- **Its files in its fields** (2026-11-17, your word: "Add the
+  self-contained html and the screenshot to their own fields in the
+  properties table (collapsed by default). only the page content (if any)
+  goes as rows."): two fields join #page, Local copy and Picture, each
+  found by its role (`kept-page-copy`, `kept-page-picture`) and holding one
+  file chip named by the page; the page's rows are the article alone. Your
+  answer the same day on "collapsed by default": the table stays open, as
+  on every node, and the picture's figure stays closed until its chip is
+  clicked, as every file chip's does. Pages kept before keep their chip
+  rows.
 - **Renamed** (2026-11-17, CLAUDE.md rule 12,
   `docs/plans/own-tags-and-fields.md`): #page and its three fields are
   found by their roles (`:ALEPH_ROLE: kept-pages`, `kept-page-address`,

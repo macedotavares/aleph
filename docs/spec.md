@@ -734,18 +734,20 @@ that holds pills or chips puts their canonical syntax on the clipboard
   keys (2026-10-18).
 - **Aleph's own tags and fields** (since 2026-11-17,
   `docs/plans/own-tags-and-fields.md`): #place and the places' part-of
-  field, #page and a kept page's Address, Kept and Archived at take any
+  field, #page and a kept page's Address, Kept, Archived at, Local copy
+  and Picture take any
   name you give them in Tags and Properties, and the feature goes on using
   them. Each carries its role last in its drawer, `:ALEPH_ROLE: places`; a
   replace hands it to the tag that replaces it.
 - **Keep page** (since 2026-11-16, `docs/plans/keep-page.md`): under a
   page's card, Keep page… offers the article as a page of its own (in the
-  Library, tagged #page, its fields Address, Kept and Archived at, its
-  paragraphs rows, a heading holding what follows it), a local copy (one
-  self-contained HTML file in `assets/`, its images and styles inside it,
-  what its scripts drew kept and the scripts left out, since 2026-11-17, a
-  file chip on the page), a picture of the whole page as WebP (since
-  2026-11-17, up to 16,384 px tall), and the address sent to
+  Library, tagged #page, its fields Address, Kept, Archived at, Local copy
+  and Picture, its paragraphs rows and nothing else, a heading holding what
+  follows it), a local copy (one self-contained HTML file in `assets/`, its
+  images and styles inside it, what its scripts drew kept and the scripts
+  left out, since 2026-11-17, a file chip in Local copy), a picture of the
+  whole page as WebP (since 2026-11-17, up to 16,383 px tall, a file chip
+  in Picture whose figure starts closed), and the address sent to
   the Wayback Machine (asking once first); the words and the size show
   before Keep, each part's line ticks as it lands, and a row under yours
   links to the kept page. One undo step takes it all back.

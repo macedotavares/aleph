@@ -23,6 +23,10 @@ export const OWN_FIELDS = {
   'kept-page-date': { name: 'Kept', type: 'date', multi: true },
   /** Each web archive's address for a kept page. */
   'kept-page-archived-at': { name: 'Archived at', type: 'text', multi: true },
+  /** A kept page's local copy, one self-contained HTML file: a file chip. */
+  'kept-page-copy': { name: 'Local copy', type: 'text', multi: false },
+  /** A picture of the whole kept page, WebP: a file chip whose figure starts closed. */
+  'kept-page-picture': { name: 'Picture', type: 'text', multi: false },
 } as const
 
 export type OwnFieldRole = keyof typeof OWN_FIELDS

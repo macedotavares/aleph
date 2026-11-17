@@ -644,8 +644,8 @@ user gives it, in Tags, in Properties, on its row or in Settings, and the
 feature keeps working from the moment of the rename, with no step in
 between where it falls short (the user's rule, 2026-11-17,
 `docs/plans/own-tags-and-fields.md`). Today that is #place and the places'
-part-of field, #page and a kept page's Address, Kept and Archived at, and
-the places the lookup names.
+part-of field, #page and a kept page's Address, Kept, Archived at, Local
+copy and Picture, and the places the lookup names.
 - Aleph finds a tag or a field it relies on by its role, `:ALEPH_ROLE:` in
   its drawer (`blocks.role`, `services/own-roles.ts`; the roles are
   `OWN_TAGS` and `OWN_FIELDS` in `@aleph/shared`). Its name in the code is

@@ -82,13 +82,13 @@ ${drawer('kp000000-0000-4000-a000-000000000001')}`, { env: { ALEPH_ARCHIVE_URL: 
     await expect(panel.locator('.web-embed-keep-line', { hasText: 'Local copy' })).toContainText('MB')
     await expect(panel.getByRole('button', { name: 'Open page' })).toBeVisible()
 
-    // The picture: one WebP file in assets, a row on the kept page.
+    // The picture: one WebP file in assets, in the kept page's Picture field.
     await expect(panel.locator('.web-embed-keep-line', { hasText: 'Picture' })).toContainText('MB')
     const pictures = readdirSync(join(ws.dir, 'assets')).filter((f) => f.endsWith('.webp'))
     expect(pictures).toHaveLength(1)
     const head = readFileSync(join(ws.dir, 'assets', pictures[0]!))
     expect([head.subarray(0, 4).toString(), head.subarray(8, 12).toString()]).toEqual(['RIFF', 'WEBP'])
-    await expect.poll(() => workspaceText(ws.dir)).toContain('(picture)]]')
+    await expect.poll(() => workspaceText(ws.dir)).toMatch(/:picture: .*\[\[file:assets\/[^\]]+\.webp\]\[On keeping pages\]\]/)
 
     // The copy: the image inside it, the page's script gone.
     const files = readdirSync(join(ws.dir, 'assets')).filter((f) => f.endsWith('.html'))
@@ -115,6 +115,13 @@ ${drawer('kp000000-0000-4000-a000-000000000001')}`, { env: { ALEPH_ARCHIVE_URL: 
       page.locator('.property-table-row').filter({ has: page.locator('.property-table-key .clone-pill', { hasText: new RegExp(`^${name}$`) }) }).first()
     await expect(field('Address').locator('.property-field-values')).toContainText(url)
     await expect(field('Kept').locator('.property-field-values')).toContainText(/\d/)
+    // The copy and the picture in their own fields, each a file chip named by
+    // the page, the picture's figure closed (your word of 2026-11-17)…
+    await expect(field('Local copy').locator('.file-chip')).toHaveText('On keeping pages')
+    await expect(field('Picture').locator('.file-chip')).toHaveText('On keeping pages')
+    await expect(field('Picture').locator('.attachment-image')).toHaveCount(0)
+    // …and the page's rows the article alone: those two are every chip on it.
+    await expect(page.locator('.file-chip')).toHaveCount(2)
     // The Address keeps its address: a field's value takes no page title as its label (2026-11-17).
     await page.waitForTimeout(1500)
     expect(workspaceText(ws.dir)).toMatch(new RegExp(`:address: \\[\\[id:[^\\]]+\\]\\[${url.replace(/[.:/]/g, (c) => `\\${c}`)}\\]\\]`))

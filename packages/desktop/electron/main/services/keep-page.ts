@@ -1,8 +1,9 @@
 // The kept page (docs/plans/keep-page.md): a web page's article as a page of
-// its own, tagged #page, its fields Address, Kept and Archived at (each found
-// by its role, whatever you name it: CLAUDE.md, rule 12, `own-roles.ts`), its rows
-// the article's blocks (a heading holds the paragraphs after it), the local
-// copy a file chip on its first row; and the page placed under your row, as
+// its own, tagged #page, its fields Address, Kept, Archived at, Local copy and
+// Picture (each found by its role, whatever you name it: CLAUDE.md, rule 12,
+// `own-roles.ts`), the copy and the picture each a file chip in its field; its
+// rows the article's blocks alone (a heading holds the paragraphs after it);
+// and the page placed under your row, as
 // a row holding its link becomes as it loses focus (`convertToClone`), so
 // your row stays its link and keeps its card. Through
 // Aleph's own services, one transaction; the window keeps it as one undo
@@ -18,7 +19,13 @@ import { fieldRowId } from './tag-fields.js'
 import { addValueBlock } from './value-blocks.js'
 
 /** The page's fields, by their roles. */
-const FIELDS: readonly OwnFieldRole[] = ['kept-page-address', 'kept-page-date', 'kept-page-archived-at']
+const FIELDS: readonly OwnFieldRole[] = [
+  'kept-page-address',
+  'kept-page-date',
+  'kept-page-archived-at',
+  'kept-page-copy',
+  'kept-page-picture',
+]
 
 /** The fields' definitions by role, bound to the kept pages' tag `tag`, made where missing. */
 function pageFields(ctx: Ctx, tag: string): Map<OwnFieldRole, string> {
@@ -77,9 +84,11 @@ export function makeKeptPage(ctx: Ctx, input: KeepInput): { pageId: string } {
     value('kept-page-address', input.url)
     value('kept-page-date', today())
     for (const at of input.archived) if (at.trim() !== '') value('kept-page-archived-at', at)
-    if (input.copy !== null) createBlock(ctx, `[[file:${input.copy}][${title} (local copy)]]`, null, page, positionAfterLast(db, page))
-    // Beside it, the picture of the whole page: a file chip whose figure opens on a click.
-    if (input.picture != null) createBlock(ctx, `[[file:${input.picture}][${title} (picture)]]`, null, page, positionAfterLast(db, page))
+    // The copy and the picture in their own fields, each a file chip named by
+    // the page (your word, 2026-11-17): the rows are the article alone. The
+    // picture's figure starts closed, as every file chip's does.
+    if (input.copy !== null) value('kept-page-copy', `[[file:${input.copy}][${title}]]`)
+    if (input.picture != null) value('kept-page-picture', `[[file:${input.picture}][${title}]]`)
     // The article: a heading holds what follows it, up to one of its level or higher.
     const stack: Array<{ level: number; id: string }> = []
     for (const block of input.blocks ?? []) {

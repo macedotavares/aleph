@@ -1,7 +1,7 @@
 // The kept page (docs/plans/keep-page.md, `keep-page.ts`): a page in the
-// Library tagged #page, its fields, its article's rows with a heading holding
-// what follows it, the local copy a file chip, and a row under yours linking
-// to it; its fields made once.
+// Library tagged #page, its fields (the local copy and the picture each a
+// file chip in its own), its article's rows alone with a heading holding what
+// follows it, and a row under yours linking to it; its fields made once.
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -53,6 +53,7 @@ describe('a kept page', () => {
         { level: 0, text: 'Keep them.' },
       ],
       copy: 'assets/On keeping pages.html',
+      picture: 'assets/On keeping pages (picture).webp',
       archived: ['https://web.archive.org/web/2026/https://example.com/a'],
     })
     expect(getBlockTags(ctx(), made.pageId).map((t) => t.tag)).toEqual(['page'])
@@ -62,6 +63,8 @@ describe('a kept page', () => {
     expect(fields['Address']).toEqual(['https://example.com/a'])
     expect(fields['Archived at']).toEqual(['https://web.archive.org/web/2026/https://example.com/a'])
     expect(fields['Kept']).toHaveLength(1)
+    expect(fields['Local copy']).toEqual(['[[file:assets/On keeping pages.html][On keeping pages]]'])
+    expect(fields['Picture']).toEqual(['[[file:assets/On keeping pages (picture).webp][On keeping pages]]'])
     // Each value with its own block, as the field's editor makes it: what a
     // window showing the page's fields draws (a value with none showed only
     // its key until a reload). The Date's holds an Org date.
@@ -73,10 +76,13 @@ describe('a kept page', () => {
     )
     expect(blocksOf['Address']).toEqual(['https://example.com/a'])
     expect(blocksOf['Archived at']).toEqual(['https://web.archive.org/web/2026/https://example.com/a'])
+    expect(blocksOf['Local copy']).toEqual(['[[file:assets/On keeping pages.html][On keeping pages]]'])
+    expect(blocksOf['Picture']).toEqual(['[[file:assets/On keeping pages (picture).webp][On keeping pages]]'])
     expect(blocksOf['Kept']![0]).toMatch(/^<\d{4}-\d{2}-\d{2} \w{3}>$/)
     expect(fields['Kept']![0]).toMatch(/^\d{4}-\d{2}-\d{2}$/)
     const rows = getChildren(ctx(), made.pageId)
-    expect(rows.map((r) => r.block.content)).toEqual(['[[file:assets/On keeping pages.html][On keeping pages (local copy)]]', 'An opening.', 'Why', 'How'])
+    // The rows are the article alone.
+    expect(rows.map((r) => r.block.content)).toEqual(['An opening.', 'Why', 'How'])
     const why = rows.find((r) => r.block.content === 'Why')!.block.id
     expect(getChildren(ctx(), why).map((r) => r.block.content)).toEqual(['Because links rot.', 'How fast'])
     // Under yours, the page itself, a reference, as a row holding one link becomes as it loses focus.
@@ -90,6 +96,7 @@ describe('a kept page', () => {
     // A second keep binds no field twice.
     const again = makeKeptPage(ctx(), { rowId: row, url: 'https://example.com/b', title: 'B', blocks: null, copy: null, archived: [] })
     expect(getBlockProperties(ctx(), again.pageId).filter((p) => p.key === 'Address')).toHaveLength(1)
+    expect(getBlockProperties(ctx(), again.pageId).filter((p) => p.key === 'Picture')).toHaveLength(1)
   })
 
   // CLAUDE.md, rule 12 (docs/plans/own-tags-and-fields.md).
@@ -101,14 +108,28 @@ describe('a kept page', () => {
     updateBlock(ctx(), tag, 'guardada', null)
     updateBlock(ctx(), named('Address')[0]!, 'URL', null)
     updateBlock(ctx(), named('Kept')[0]!, 'Guardada em', null)
-    const again = makeKeptPage(ctx(), { rowId: row, url: 'https://example.com/b', title: 'B', blocks: null, copy: null, archived: ['https://web.archive.org/b'] })
+    updateBlock(ctx(), named('Local copy')[0]!, 'Cópia', null)
+    updateBlock(ctx(), named('Picture')[0]!, 'Imagem', null)
+    const again = makeKeptPage(ctx(), {
+      rowId: row,
+      url: 'https://example.com/b',
+      title: 'B',
+      blocks: null,
+      copy: 'assets/B.html',
+      picture: 'assets/B (picture).webp',
+      archived: ['https://web.archive.org/b'],
+    })
     expect(getBlockTags(ctx(), again.pageId).map((t) => t.tag)).toEqual(['guardada'])
     const fields = Object.fromEntries(getBlockProperties(ctx(), again.pageId).map((p) => [p.key, p.values.map((v) => (v as { value: string }).value)]))
     expect(fields['URL']).toEqual(['https://example.com/b'])
     expect(fields['Guardada em']).toHaveLength(1)
     expect(fields['Archived at']).toEqual(['https://web.archive.org/b'])
+    expect(fields['Cópia']).toEqual(['[[file:assets/B.html][B]]'])
+    expect(fields['Imagem']).toEqual(['[[file:assets/B (picture).webp][B]]'])
     expect(named('Address')).toEqual([])
     expect(named('Kept')).toEqual([])
+    expect(named('Local copy')).toEqual([])
+    expect(named('Picture')).toEqual([])
     expect(named('page')).toEqual([])
   })
 })
