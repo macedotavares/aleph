@@ -39,7 +39,9 @@ test('a row opens to the side; the pane walks on its own; × closes it', async (
     await text(main(page), 'Project').click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'Open to the side' }).click()
     await expect(side(page)).toBeVisible()
-    await expect(side(page).locator('.side-pane-title')).toHaveText('Project')
+    await expect(side(page).locator('.hoist-title').last()).toHaveText('Project')
+    // The bar names no page: its title under the bar does (your answer of 2026-11-17).
+    await expect(side(page).locator('.side-pane-title')).toHaveText('')
     await expect(text(side(page), 'A step')).toBeVisible()
     // The page stays where it was, beside it.
     await expect(text(main(page), 'Project')).toBeVisible()
@@ -51,17 +53,17 @@ test('a row opens to the side; the pane walks on its own; × closes it', async (
       .locator('.outline-item-bullet')
       .first()
       .dblclick()
-    await expect(side(page).locator('.side-pane-title')).toHaveText('A step')
+    await expect(side(page).locator('.hoist-title').last()).toHaveText('A step')
     await expect(text(side(page), 'A detail')).toBeVisible()
     await expect(main(page).locator('.hoist-title')).toHaveCount(0)
 
     // Cmd+[ with the caret in the pane steps back there.
     await text(side(page), 'A detail').click()
     await page.keyboard.press('Meta+[')
-    await expect(side(page).locator('.side-pane-title')).toHaveText('Project')
+    await expect(side(page).locator('.hoist-title').last()).toHaveText('Project')
     await expect(page.locator('.sidebar-item--active')).toContainText('Home')
     await side(page).getByLabel('Forward in the side pane').click()
-    await expect(side(page).locator('.side-pane-title')).toHaveText('A step')
+    await expect(side(page).locator('.hoist-title').last()).toHaveText('A step')
 
     await side(page).getByLabel('Close the side pane').click()
     await expect(side(page)).toHaveCount(0)
@@ -76,7 +78,7 @@ test('a Shift+click on a pill opens it to the side, and an edit there shows on t
     const { page } = ws
     await gotoSection(page, 'Home')
     await main(page).locator(`.inline-link[data-link-id="${PROJECT}"]`).first().click({ modifiers: ['Shift'] })
-    await expect(side(page).locator('.side-pane-title')).toHaveText('Project')
+    await expect(side(page).locator('.hoist-title').last()).toHaveText('Project')
 
     await text(side(page), 'A step').click()
     await page.keyboard.press('End')

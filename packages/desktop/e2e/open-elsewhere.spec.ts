@@ -32,7 +32,8 @@ const projectBullet = (page: Page) =>
   page.locator(`.app-main:not(.app-main--side) .outline-item-row[data-row-block-id="${PROJECT}"]`).first().locator('.outline-item-bullet')
 const tabs = (page: Page) => page.locator('.titlebar-tab .titlebar-tab-title')
 const activeTab = (page: Page) => page.locator('.titlebar-tab.is-active .titlebar-tab-title')
-const sideTitle = (page: Page) => page.locator('.side-pane .side-pane-title')
+// The page in the side pane names itself under the bar (2026-11-17).
+const sideTitle = (page: Page) => page.locator('.side-pane .hoist-title').last()
 const folded = (page: Page) => projectBullet(page).getAttribute('data-collapsed')
 
 async function backHome(page: Page) {

@@ -906,7 +906,8 @@ function SidePane({ onClose }: { onClose: () => void }) {
         <button className="titlebar-btn" onClick={navigateForward} disabled={!canGoForward} aria-label="Forward in the side pane" data-tip="Forward">
           <Icon name="arrow_right" size={20} />
         </button>
-        <span className="side-pane-title">{title}</span>
+        {/* A page names itself under the bar, so the bar names a section alone (your answer of 2026-11-17). */}
+        {view.type === 'block' ? <span className="side-pane-title" aria-hidden="true" /> : <span className="side-pane-title">{title}</span>}
         <button className="titlebar-btn" onClick={onClose} aria-label="Close the side pane" data-tip="Close">
           <Icon name="dismiss" size={16} />
         </button>

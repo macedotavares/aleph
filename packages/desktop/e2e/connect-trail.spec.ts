@@ -120,12 +120,12 @@ test('Connect… opens the helper pane on a row, and shows each path as the rows
     // A page open to the side waits under the tool, and shows when it closes.
     await rowOf(page, 'Duarte Vaz').click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'Open to the side' }).click()
-    await expect(page.locator('.side-pane-title')).toHaveText('Duarte Vaz')
+    await expect(page.locator('.side-pane .hoist-title').last()).toHaveText('Duarte Vaz')
     expect(await paneOnTop(page)).toBe(true)
     await pane(page).getByRole('button', { name: 'Close Connect' }).click()
     await expect(pane(page)).toHaveCount(0)
     expect(await paneOnTop(page)).toBe(false)
-    await expect(page.locator('.side-pane-title')).toHaveText('Duarte Vaz')
+    await expect(page.locator('.side-pane .hoist-title').last()).toHaveText('Duarte Vaz')
   } finally {
     await ws.close()
   }
