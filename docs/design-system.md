@@ -571,7 +571,11 @@ a `SegmentedControl`, a row's own remove a trash icon with a tooltip; a
 wide control stacks under its label; a group's actions sit under it. A new
 section is an entry in `SECTIONS` (`SettingsPane.tsx`) and a component. A
 page has no title of its own since 2026-10-16 (D98): its section's name is
-the window's title, in the title bar's line.
+the window's title, in the title bar's line. The page's scroller keeps the
+scrollbar's 11px on its right at all times (`scrollbar-gutter: stable` on
+`.settings-pane-content`, its right padding that much less), so a page sits
+24px from each side whether it scrolls or not (2026-11-17;
+`e2e/settings-appearance.spec.ts`).
 
 ### `<WindowLights>` ✅ *(added 2026-10-16, D98)*
 

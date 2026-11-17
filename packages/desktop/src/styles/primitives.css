@@ -1672,8 +1672,15 @@
   position: relative;
   flex: 1 1 auto;
   min-height: 0;
-  padding: var(--space-2) var(--space-7) var(--space-7);
+  /* The scrollbar's 11px (global.css) are kept on the right whether the
+     page scrolls or not, and the padding there is that much less, so a page
+     sits where it did and stays there once it grows past the window. With
+     no room kept, the bar took its width from the page the moment it
+     showed, and every row's control moved 11px left (your Inbox,
+     2026-11-17). */
+  padding: var(--space-2) calc(var(--space-7) - 11px) var(--space-7) var(--space-7);
   overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 
 /* ── Window controls (design-system D98) ──────────────────────────────────

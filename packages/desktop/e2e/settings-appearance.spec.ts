@@ -248,4 +248,69 @@ test.describe('settings appearance', () => {
       await ws.close()
     }
   })
+
+  test('a page keeps its layout once it scrolls: the scrollbar takes no width from it', async () => {
+    // Your Inbox, 2026-11-17: a page long enough to scroll sat 11px narrower
+    // than a short one, the scrollbar's width, so its controls moved left the
+    // moment the bar showed.
+    const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
+    const { page } = ws
+    try {
+      await openSettings(page)
+      const pane = page.locator('.settings-pane')
+      await pane.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
+
+      /** Where the page sits in its scroller, and whether the scroller scrolls. */
+      const read = async () => {
+        // A section that reads its data first draws its page a moment later.
+        await expect(page.locator('.settings-pane-content .settings-page')).toBeVisible()
+        return page.evaluate(() => {
+          const content = document.querySelector('.settings-pane-content')!
+          const box = content.getBoundingClientRect()
+          const sheet = content.querySelector('.settings-page')!.getBoundingClientRect()
+          return {
+            scrolls: content.scrollHeight > content.clientHeight,
+            left: sheet.left - box.left,
+            right: box.right - sheet.right,
+          }
+        })
+      }
+
+      // Every section, at the window's own size: some fit, some scroll.
+      const rows = page.locator('.settings-pane-nav .sidebar-item')
+      const names = await rows.allTextContents()
+      const seen: { name: string; scrolls: boolean; left: number; right: number }[] = []
+      for (const name of names) {
+        await rows.filter({ hasText: name }).click()
+        await expect(page.locator('.settings-pane-title')).toHaveText(name)
+        seen.push({ name, ...(await read()) })
+      }
+      expect(seen.some((s) => s.scrolls)).toBe(true)
+      expect(seen.some((s) => !s.scrolls)).toBe(true)
+      // The page's own 24px each side (--space-7), on every one of them.
+      for (const s of seen) {
+        expect(s.left, s.name).toBeCloseTo(24, 1)
+        expect(s.right, s.name).toBeCloseTo(24, 1)
+      }
+
+      // One page across the change: a section that fits, then grown past the
+      // window, as a page grows when a switch shows the rows under it.
+      const fits = seen.find((s) => !s.scrolls)!
+      await rows.filter({ hasText: fits.name }).click()
+      await expect(page.locator('.settings-pane-title')).toHaveText(fits.name)
+      const control = page.locator('.settings-pane-content .settings-item-control').first()
+      const before = (await control.boundingBox())!
+      await pane.evaluate((el) => {
+        const sheet = el.querySelector('.settings-pane-content .settings-page') as HTMLElement
+        // Taller than any window: the page scrolls whatever the pane's height.
+        sheet.style.minHeight = '2000px'
+      })
+      expect((await read()).scrolls).toBe(true)
+      const after = (await control.boundingBox())!
+      expect(after.x).toBeCloseTo(before.x, 1)
+      expect(after.width).toBeCloseTo(before.width, 1)
+    } finally {
+      await ws.close()
+    }
+  })
 })
