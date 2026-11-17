@@ -32,7 +32,7 @@ interface Row {
 /** A filtered list as the keeper holds it. */
 export interface KeptFilter {
   readonly list: string
-  /** The `:WHERE:` it was built for. */
+  /** The `:FILTER_QUERY:` it was built for. */
   readonly query: string
   readonly compiled: CompiledQuery | null
   rows: Map<string, Row>

@@ -16,7 +16,7 @@ CLOSED: [2026-10-28 Wed 09:52]
 :SORT: field rating desc
 :GROUP: field status
 :FILTER: hide-done
-:WHERE: {"filter":{"kind":"text","text":"step"}}
+:FILTER_QUERY: {"filter":{"kind":"text","text":"step"}}
 :status: [[id:fc000000-0000-4000-a000-000000000003][Done]]
 :END:
 Why this matters.

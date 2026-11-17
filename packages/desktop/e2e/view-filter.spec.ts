@@ -1,6 +1,6 @@
 // A list's filter (docs/plans/view-filter.md): View…'s Filter row keeps the
 // rows a search node's criteria match, each under its parents, with the
-// search node's own editor. Kept in the file as `:WHERE:` and after a
+// search node's own editor. Kept in the file as `:FILTER_QUERY:` and after a
 // relaunch; its line says how many rows match; a row typed out of the
 // filter stays until it's left; Clear brings every row back.
 
@@ -61,7 +61,7 @@ test('a filter keeps the matching rows under their parents, in the file and afte
     await panel.locator('.search-clause-row').last().locator('input').fill('budget')
     // Each match under its parents; the rest left out.
     await expect.poll(() => shownUnder(page)).toEqual(['Meeting with Ana', 'Talk about the budget', 'Project', 'A step', "The budget's detail"])
-    await expect.poll(() => drawerOf(ws, LIST)).toContain(':WHERE: {"filter":{"kind":"all","children":[{"kind":"text","text":"budget"}]}}')
+    await expect.poll(() => drawerOf(ws, LIST)).toContain(':FILTER_QUERY: {"filter":{"kind":"all","children":[{"kind":"text","text":"budget"}]}}')
     await page.keyboard.press('Escape')
     await expect(page.locator('.view-panel')).toHaveCount(0)
     // Its line says so, with the count.
@@ -86,7 +86,7 @@ test('a filter keeps the matching rows under their parents, in the file and afte
     // Clear: every row back, and the drawer as it was.
     await page.locator('.view-chip-clear').first().click()
     await expect.poll(() => shownUnder(page)).toEqual(['Meeting with Ana', 'Talk about the room', 'Book the room', 'Buy milk', 'Project', 'A step', "The budget's detail"])
-    await expect.poll(() => drawerOf(ws, LIST)).not.toContain(':WHERE:')
+    await expect.poll(() => drawerOf(ws, LIST)).not.toContain(':FILTER_QUERY:')
   } finally {
     await ws.close()
   }

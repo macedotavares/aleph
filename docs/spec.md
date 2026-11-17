@@ -3562,7 +3562,7 @@ a view, set on a parent or a search node and kept in the file on it
   parents up to the list, edited with the search node's own criteria
   editor. The list's line says "Filtered: 3 of 12". A row you type in that
   stops matching stays until you leave it, and so does a row new to the
-  list. Kept in the drawer as `:WHERE:`. A search node lists by its query
+  list. Kept in the drawer as `:FILTER_QUERY:`. A search node lists by its query
   and has no filter; the Library filters by its orphans. The phone shows
   the list unfiltered for now.
 - **Show.** The field the list sorts by shows on each row by itself, muted
@@ -4482,7 +4482,7 @@ Dow HH:MM]` in the home zone on a done task, then any `SCHEDULED: <…>` and
 :SORT: text|created|edited|field <key> [desc]   a list's sort (§11.16)
 :GROUP: field <key>                     a list's groups
 :FILTER: hide-done                      done tasks hidden
-:WHERE: <one-line JSON>                 a list's filter, as :QUERY: holds one
+:FILTER_QUERY: <one-line JSON>                 a list's filter, as :QUERY: holds one
 :SHOW: path, field <key>, …|none        what a list's rows show, when not the default
 :TEMPLATE_TAG: <tag>                    template copies
 :TEMPLATE_SOURCE: <uuid>                template copies
@@ -4498,7 +4498,7 @@ A property definition's drawer holds `:ID:`, `:CREATED:`, `:UPDATED:`,
 and `:DEFAULT:` only when they differ from the defaults. The
 reserved keys are `ID CREATED UPDATED ALIASES ORIGIN CHANGED_BY MADE_AT GEO RADIUS QUIET TYPE MULTI
 REQUIRED HIDDEN VALUES SUGGEST DEFAULT SET_BY LAST_REPEAT KIND
-QUERY FROM TO SORT GROUP FILTER WHERE TEMPLATE_TAG TEMPLATE_SOURCE`, and a tag's `COLOR EXTENDS CHILDREN TASK
+QUERY FROM TO SORT GROUP FILTER FILTER_QUERY TEMPLATE_TAG TEMPLATE_SOURCE`, and a tag's `COLOR EXTENDS CHILDREN TASK
 TASK_FIELD TASK_DONE TASK_TODO CLIPPINGS`, case-sensitive. `:ALIASES:` separates names
 by spaces and quotes a name holding whitespace, `"` or `\`, escaping those
 two, as org-roam writes `:ROAM_ALIASES:`. The two times read in four

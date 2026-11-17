@@ -38,7 +38,7 @@ export interface BlockView {
   /**
    * The list's filter (docs/plans/view-filter.md): the rows under it a
    * search node's criteria match, each under its parents up to the list.
-   * Null for none. Kept in the drawer as `:WHERE:`, the query's JSON as a
+   * Null for none. Kept in the drawer as `:FILTER_QUERY:`, the query's JSON as a
    * search node's `:QUERY:` holds it.
    */
   where?: SearchQuery | null
@@ -184,7 +184,7 @@ export function parseViewFilter(text: string): boolean {
 }
 
 /**
- * `:WHERE:`'s value: the filter's query as JSON, or null for one that holds
+ * `:FILTER_QUERY:`'s value: the filter's query as JSON, or null for one that holds
  * no criterion (an empty group filters nothing).
  */
 export function formatViewWhere(query: SearchQuery | null | undefined): string | null {
@@ -194,7 +194,7 @@ export function formatViewWhere(query: SearchQuery | null | undefined): string |
   return JSON.stringify(query)
 }
 
-/** A `:WHERE:` value read back; null for none or for text that isn't a query. */
+/** A `:FILTER_QUERY:` value read back; null for none or for text that isn't a query. */
 export function parseViewWhere(text: string | null | undefined): SearchQuery | null {
   if (text == null || text.trim() === '') return null
   try {

@@ -532,8 +532,8 @@ export function parse(content: string, zone: string): OrgBlock[] {
         cur.viewGroup = emptyToNull(t.slice(':GROUP:'.length))
       } else if (t.startsWith(':FILTER:')) {
         cur.viewFilter = emptyToNull(t.slice(':FILTER:'.length))
-      } else if (t.startsWith(':WHERE:')) {
-        cur.viewWhere = emptyToNull(t.slice(':WHERE:'.length))
+      } else if (t.startsWith(':FILTER_QUERY:')) {
+        cur.viewWhere = emptyToNull(t.slice(':FILTER_QUERY:'.length))
       } else if (t.startsWith(':SHOW:')) {
         cur.viewShow = emptyToNull(t.slice(':SHOW:'.length))
       } else if (t.startsWith(':TEMPLATE_TAG:')) {

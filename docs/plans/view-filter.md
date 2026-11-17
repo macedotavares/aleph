@@ -18,7 +18,7 @@ and Show paths, its criteria all in its query.
   shown only as a matching row's context is drawn as itself, with its
   other rows left out.
 - **Kept with the view**: in the list's drawer, beside `:FILTER:`, after a
-  relaunch and on the phone: `:WHERE: {"filter":…}`, the query's JSON as
+  relaunch and on the phone: `:FILTER_QUERY: {"filter":…}`, the query's JSON as
   `:QUERY:` holds a search node's, written only while set. (Taken as: a key
   of its own, since `:QUERY:` makes its block a search node.)
 - **A line at the list's top** says it's filtered: "Filtered: 3 of 12 rows",
@@ -52,9 +52,9 @@ and Show paths, its criteria all in its query.
 
 - `list-filter.test.ts`: the shown rows equal a whole run of the query over
   the list's subtree, matches and their parents, after each write of a walk.
-- `view-drawer`: `:WHERE:` written only while set, read back, and Emacs
+- `view-drawer`: `:FILTER_QUERY:` written only while set, read back, and Emacs
   ignoring it (the Emacs test, CLAUDE.md rule 4).
-- `load-version.test.ts`: the corpus gains a list with `:WHERE:`
+- `load-version.test.ts`: the corpus gains a list with `:FILTER_QUERY:`
   (LOAD_VERSION rises); `document.test.ts`: the view row's column.
 - e2e: a page filtered by text and by a tag, the line and Clear, a relaunch
   keeping it, a row typed out of the filter staying until left; a search
@@ -89,6 +89,6 @@ and Show paths, its criteria all in its query.
   without the filter, so the phone shows a filtered list whole; filed.
 - Checks: `list-filter.test.ts` (shown rows equal to a fresh build after
   each step of the writer's walk, four filters, and every list whose rows
-  changed named), `views.test.ts` (`:WHERE:` round trip, an empty group
-  writes nothing), `load-version.test.ts` (the corpus gains a `:WHERE:`,
+  changed named), `views.test.ts` (`:FILTER_QUERY:` round trip, an empty group
+  writes nothing), `load-version.test.ts` (the corpus gains a `:FILTER_QUERY:`,
   LOAD_VERSION 14), `e2e/view-filter.spec.ts`.

@@ -131,17 +131,17 @@ describe("a list's view", () => {
     })
   })
 
-  it("keeps its filter as :WHERE:, written only while it holds a criterion, and reads it back", () => {
+  it("keeps its filter as :FILTER_QUERY:, written only while it holds a criterion, and reads it back", () => {
     withWorkspace((ctx, db) => {
       const where = { filter: { kind: 'text' as const, text: 'pear' } }
       setBlockView(ctx, LIST, { ...getBlockView(db, LIST)!, where })
       const drawer = drawerOf(serializeWorkspace(db), LIST)
-      expect(drawer).toContain(':FILTER: hide-done\n:WHERE: {"filter":{"kind":"text","text":"pear"}}\n')
+      expect(drawer).toContain(':FILTER: hide-done\n:FILTER_QUERY: {"filter":{"kind":"text","text":"pear"}}\n')
       // A load of that file reads it back.
       withWorkspace((_ctx, again) => expect(getBlockView(again, LIST)?.where).toEqual(where), serializeWorkspace(db))
       // An empty group filters nothing, and writes nothing.
       setBlockView(ctx, LIST, { ...getBlockView(db, LIST)!, where: { filter: { kind: 'all', children: [] } } })
-      expect(drawerOf(serializeWorkspace(db), LIST)).not.toContain(':WHERE:')
+      expect(drawerOf(serializeWorkspace(db), LIST)).not.toContain(':FILTER_QUERY:')
       expect(getBlockView(db, LIST)?.where).toBeUndefined()
     })
   })

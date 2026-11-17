@@ -235,7 +235,7 @@ interface ViewFact {
   hideDone: boolean
   showFields: string[] | null
   showPath: boolean
-  /** The filter's query, as `:WHERE:` writes it (docs/plans/view-filter.md). */
+  /** The filter's query, as `:FILTER_QUERY:` writes it (docs/plans/view-filter.md). */
   where: string | null
 }
 

@@ -262,7 +262,7 @@ The write path is (`docs/plans/org-sync-refactor.md`):
   changed: a new sort key, or a write that changes one without naming its row, joins
   its re-test, which `list-kept.test.ts` holds to a sort of the whole list after each
   write of a walk.
-  A list's filter (`:WHERE:`, docs/plans/view-filter.md) is kept in the
+  A list's filter (`:FILTER_QUERY:`, docs/plans/view-filter.md) is kept in the
   main process too (`services/list-filter.ts`): each change set re-tests the
   rows it names under a filtered list and names the lists whose shown rows
   changed in its `lists`; a window under it reads with `within`.
