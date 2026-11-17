@@ -1,26 +1,28 @@
 // Keep page (docs/plans/keep-page.md): under a page's card, Keep page… offers
 // the article and a local copy (the archive left out: no web from a test);
 // the size shows before Keep; each part's line ticks as it lands; the kept
-// page is in the Library with its rows and its fields' values, its copy
-// holds the page's image inside it and none of its scripts; one undo takes
-// it all back.
+// page is in the Library with its rows and its fields' values, what the
+// page's own script drew among them; its copy holds the page's image inside
+// it and what its script drew, none of its scripts; one undo takes it all
+// back.
 
 import { createServer, type Server } from 'node:http'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { gotoSection, launchWith } from './workspace.js'
+import { gotoSection, launchWith, workspaceText } from './workspace.js'
 
 const STAMP = '[2026-11-16 Mon 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
 const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
 const ARTICLE = `<!doctype html><html><head><title>On keeping pages</title><meta property="og:title" content="On keeping pages">
-<script>document.title = 'scripted'</script></head><body><nav>Menu · Home · About</nav>
+</head><body><nav>Menu · Home · About</nav>
 <article><h1>On keeping pages</h1><p>Links rot: a page you read today may be gone next year, and the notes that point at it point at nothing.</p>
 <h2>Why keep them</h2><p>Because what you wrote about it needs it to make sense, and a copy of your own outlives the site.</p>
 <p>An article kept as rows can be searched, linked and quoted like anything else you wrote.</p>
 <img src="/pixel.png" alt="a pixel"><h2>How</h2><p>Keep the article, keep a copy, and send the address to an archive.</p></article>
-<footer>© a site</footer></body></html>`
+<footer>© a site</footer>
+<script>document.querySelector('article').insertAdjacentHTML('beforeend', '<p>Drawn by its own script.</p>')</script></body></html>`
 
 let server: Server
 let base = ''
@@ -70,11 +72,15 @@ ${drawer('kp000000-0000-4000-a000-000000000001')}`)
     expect(copy).toContain('data:image/png;base64,')
     expect(copy).not.toContain('<script')
     expect(copy).toContain('Links rot')
+    // What the page's own script drew, as a browser shows it (your answer of 2026-11-17).
+    expect(copy).toContain('Drawn by its own script.')
 
     // The page, with its rows, opened from the card.
     await panel.getByRole('button', { name: 'Open page' }).click()
     await expect(page.locator('.hoist-title')).toHaveText('On keeping pages')
     await expect(page.locator('.block-editor-input', { hasText: 'Why keep them' })).toBeVisible()
+    // Under the heading it follows, How, which starts folded: read from the file.
+    await expect.poll(() => workspaceText(ws.dir)).toMatch(/\*+ Drawn by its own script\.\n/)
     // Its fields show their values as it opens, with no reload: the address and the day it was kept.
     const field = (name: string) =>
       page.locator('.property-table-row').filter({ has: page.locator('.property-table-key .clone-pill', { hasText: new RegExp(`^${name}$`) }) }).first()

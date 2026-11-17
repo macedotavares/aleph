@@ -104,6 +104,14 @@ never holds Aleph up.
 - **Undo**: one step, `Keep page: <title>`, its undo taking the link row
   and the page away, its redo bringing them back (a connection step whose
   app is none: yours).
+- **As a browser shows it** (2026-11-17, your answer): the page's own
+  scripts run before the copy and the article are read, so what they draw
+  is kept (example.com's icon, its five translations, Learn more; the copy
+  held one paragraph before). Two windows (`keep-page.ts`): a live one with
+  every browser check on, an in-memory session, no permission, pop-up,
+  download or sound, read once the page holds still for 0.7 s (6 s at
+  most); then what it drew, scripts left out, folded in today's window,
+  which runs no script and fetches stylesheets and images across sites.
 - **Renamed** (2026-11-17, CLAUDE.md rule 12,
   `docs/plans/own-tags-and-fields.md`): #page and its three fields are
   found by their roles (`:ALEPH_ROLE: kept-pages`, `kept-page-address`,
