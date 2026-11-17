@@ -124,7 +124,7 @@ export function CrumbPath({ compact = false, children }: { compact?: boolean; ch
  * can't open. A section's crumb shows the section's icon in place of its
  * name (ST1), the name kept for the tooltip and screen readers; `named`
  * shows the name beside the icon, for a path that is the section alone.
- * A listed entry's path draws no chevron after its last crumb (CSS).
+ * A path draws no chevron after its last crumb (CSS).
  */
 export function CrumbItem({ label, onClick, section, absent = false, named = false }: { label: string; onClick?: () => void; section?: Section | null; absent?: boolean; named?: boolean }) {
   const shown = section

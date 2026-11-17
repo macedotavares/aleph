@@ -824,14 +824,14 @@ body.outliner-dnd-active * {
   font-size: var(--icon-xs);
 }
 
-/* A path that is a section alone names it beside its icon ("Home"), and a
-   listed entry's path ends at its last crumb, no chevron after it, in
-   References, the Trash and a search result's path alike (your answers of
-   2026-11-13). */
+/* A path that is a section alone names it beside its icon ("Home"), and
+   every path ends at its last crumb with no chevron after it: a listed
+   entry's in References, the Trash and a search result's (your answers of
+   2026-11-13), and a page's bar (your answer of 2026-11-17). */
 .crumb--named {
   gap: var(--space-2);
 }
-.crumbs--compact > .crumb-slot:nth-last-child(1 of .crumb-slot) .crumb-sep {
+.crumbs > .crumb-slot:nth-last-child(1 of .crumb-slot) .crumb-sep {
   display: none;
 }
 
