@@ -114,6 +114,11 @@ function cachedRead(url: string, site: string): Promise<LinkPreview | null> {
   return known
 }
 
+/** Forgets the read of `url`, so its next preview reads the page again: a card put back on its row. */
+export function forgetLinkPreview(url: string): void {
+  cache.delete(url)
+}
+
 /** The preview of `url`, or null: none for a site not said yes to. */
 export function linkPreview(previews: PreviewSettings | null, url: string): Promise<LinkPreview | null> {
   const site = previewSiteOf(url)

@@ -193,6 +193,7 @@ interface Accum {
   radius: string | null
   quiet: boolean
   role: string | null
+  previewOff: boolean
 }
 
 function emptyAccum(): Accum {
@@ -259,6 +260,7 @@ function emptyAccum(): Accum {
     radius: null,
     quiet: false,
     role: null,
+    previewOff: false,
   }
 }
 
@@ -295,6 +297,7 @@ export function parse(content: string, zone: string): OrgBlock[] {
       radius: cur.radius,
       quiet: cur.quiet,
       role: cur.role,
+      previewOff: cur.previewOff,
       id: cur.id,
       tags: cur.tags,
       // With no `:CREATED:`, the time its id holds (EA12c).
@@ -524,6 +527,9 @@ export function parse(content: string, zone: string): OrgBlock[] {
       } else if (t.startsWith(':ALEPH_ROLE:')) {
         // What Aleph uses a tag or a field for (rule 12), as written.
         cur.role = emptyToNull(t.slice(':ALEPH_ROLE:'.length))
+      } else if (t.startsWith(':LINK_PREVIEW:')) {
+        // A row whose link shows no card (2026-11-17).
+        cur.previewOff = t.slice(':LINK_PREVIEW:'.length).trim() === 'off'
       } else if (t.startsWith(':QUERY:')) {
         cur.queryJson = emptyToNull(t.slice(':QUERY:'.length))
       } else if (t.startsWith(':FROM:')) {

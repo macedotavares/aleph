@@ -35,7 +35,8 @@ import { listOrgFiles, readOrgTexts } from '../workspace-folder.js'
 // definition's `:FROM_PARENT: t` (docs/plans/field-from-parent.md).
 // Version 17 reads a tag's or a field's `:ALEPH_ROLE:`, what Aleph uses it for
 // (CLAUDE.md, rule 12, docs/plans/own-tags-and-fields.md).
-const RECORDED = { version: 17, digest: '41040ebef5e94b69' }
+// Version 18 reads a row's `:LINK_PREVIEW: off`, its link's card taken off.
+const RECORDED = { version: 18, digest: '2c7da5c1cb171814' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 

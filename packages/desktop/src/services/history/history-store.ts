@@ -790,6 +790,7 @@ function primaryBlockIdForCommand(cmd: Command): string | null {
     case 'promoteAdhocKey':
       return cmd.receipt.definitionId
     case 'renameTag':
+    case 'setRowPreview':
       return cmd.blockId
     case 'setTagExtends':
     case 'setTagChildTag':
@@ -1022,6 +1023,10 @@ async function applyCommand(
     }
     case 'setOwnTagRole': {
       await svc.setOwnTagRole(cmd.role, dir === 'undo' ? cmd.before : cmd.after)
+      return
+    }
+    case 'setRowPreview': {
+      await svc.setRowPreview(cmd.blockId, dir === 'undo' ? !cmd.shown : cmd.shown)
       return
     }
     case 'setTagChildTag': {

@@ -211,6 +211,8 @@ function renderBlock(
   // writers; kept here too, so one written on any heading outlives a save.
   const role = data.roles?.get(blockId)
   if (role !== undefined) out.push(`:ALEPH_ROLE: ${role}\n`)
+  // A row whose link shows no card (2026-11-17): written only then.
+  if (data.previewsOff?.has(blockId) === true) out.push(':LINK_PREVIEW: off\n')
   if (kind !== undefined && kind !== '') {
     out.push(`:KIND: ${kind}\n`)
     if (kind === 'search') {

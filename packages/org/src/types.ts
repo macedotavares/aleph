@@ -59,6 +59,8 @@ export interface OrgBlock {
    * takes, `place-within` on the places' part-of field. Null for none.
    */
   role: string | null
+  /** `:LINK_PREVIEW: off`, a row whose link shows no card (2026-11-17). */
+  previewOff: boolean
   /** From `:ID:`. Null when the drawer omits it, or there is no drawer. */
   id: string | null
   /**
@@ -243,6 +245,7 @@ export const RESERVED_KEYS: readonly string[] = [
   'RADIUS',
   'QUIET',
   'ALEPH_ROLE',
+  'LINK_PREVIEW',
   'TYPE',
   'MULTI',
   'REQUIRED',

@@ -29,7 +29,7 @@ import {
   type RenamedAsset,
   type WorkspaceSettings,
 } from '@aleph/shared'
-import { linkOffer, linkPreview } from '../link-preview.js'
+import { forgetLinkPreview, linkOffer, linkPreview } from '../link-preview.js'
 import { asWindow, changeSeq, sendChangeSet } from './graph-changed.js'
 import type { Ctx } from '../services/context.js'
 import { HANDLERS } from './registry.js'
@@ -545,6 +545,7 @@ export function registerIpc(deps: IpcDeps): void {
   })
   ipcMain.handle('aleph:link_preview', (_e, url: string) => linkPreview(previews(), String(url)))
   ipcMain.handle('aleph:link_offer', (_e, url: string) => linkOffer(previews(), String(url)))
+  ipcMain.handle('aleph:forget_link_preview', (_e, url: string) => forgetLinkPreview(String(url)))
   ipcMain.handle('aleph:set_preview_read_ahead', (_e, on: boolean) => {
     const dir = openDir()
     if (dir === null) return null

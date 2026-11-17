@@ -147,6 +147,8 @@ export type Command =
   | { kind: 'setClippingsTag'; before: string | null; after: string | null }
   // One of Aleph's own roles handed from a tag to another by a replace (CLAUDE.md, rule 12).
   | { kind: 'setOwnTagRole'; role: OwnTagRole; before: string | null; after: string | null }
+  // A row's link card taken off or put back (2026-11-17): undo does the other.
+  | { kind: 'setRowPreview'; blockId: string; shown: boolean }
   // A tag's default tag for children chosen, or cleared (Properties & tags).
   | { kind: 'setTagChildTag'; tagId: string; before: string | null; after: string | null }
   // Template copies kept as their rows' own when a tag replace took their

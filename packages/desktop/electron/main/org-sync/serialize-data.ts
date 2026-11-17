@@ -137,6 +137,7 @@ interface RowRecord {
   radius: number | null
   place_quiet: number | null
   role: string | null
+  preview_off: number | null
 }
 
 /** A placement under a parent, in insertion order (rowid). */
@@ -529,7 +530,7 @@ export class SerializeModel {
 
     for (const r of statement(
       db,
-      'SELECT id, content, created_at, updated_at, kind, template_tag, template_source_id, note, task_state, closed_at, planning, last_repeat, code_header, clip_place, clip_document, aliases, origin, changed_by, made_at, geo, radius, place_quiet, role FROM blocks ' +
+      'SELECT id, content, created_at, updated_at, kind, template_tag, template_source_id, note, task_state, closed_at, planning, last_repeat, code_header, clip_place, clip_document, aliases, origin, changed_by, made_at, geo, radius, place_quiet, role, preview_off FROM blocks ' +
         `WHERE ${this.withTrashed ? '1' : 'id NOT IN (SELECT block_id FROM trash)'}${where('id')}`,
     ).all() as RowRecord[]) {
       this.addRow(r)
@@ -704,6 +705,7 @@ export class SerializeModel {
     }
     // What Aleph uses a tag or a field for (CLAUDE.md, rule 12).
     if (r.role !== null && r.role !== '') d.roles!.set(r.id, r.role)
+    if (r.preview_off === 1) d.previewsOff!.add(r.id)
     if (r.note !== '') d.notes.set(r.id, r.note)
     if (r.task_state === 'todo' || r.task_state === 'done') d.taskStates.set(r.id, r.task_state as TaskState)
     if (r.task_state === 'done' && r.closed_at !== null) d.closedAt.set(r.id, r.closed_at)

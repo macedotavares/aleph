@@ -6716,6 +6716,27 @@ button.day-heading-label:hover {
   background: var(--surface-hover);
 }
 
+/* A preview's ×, which takes it off its row (your answer of 2026-11-17): at
+   its top right, on the page's ground so it reads over the card's picture,
+   fading in under the pointer over quick, and out as it leaves. */
+.web-embed-frame {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+}
+.web-embed-remove {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  background: var(--color-bg);
+  opacity: 0;
+  transition: opacity var(--motion-quick) var(--ease-out);
+}
+.web-embed-frame:hover .web-embed-remove,
+.web-embed-remove:focus-visible {
+  opacity: 1;
+}
+
 .web-embed-card-text {
   display: flex;
   flex-direction: column;

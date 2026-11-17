@@ -8,7 +8,7 @@ import { RANK } from '../lib/visible-rows.js'
 import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, MouseEvent as ReactMouseEvent, ReactNode } from 'react'
 import type { BlockKind, Placement , BoundFieldRow } from '@aleph/shared'
-import { hasFigure, isImageFileName, isRestingView, LIST_FIRST_WINDOW, isSchemaContainerKind, ANCHOR_BLOCK_IDS, LIBRARY_BLOCK_ID, FAVORITES_BLOCK_ID, DAYS_BLOCK_ID, ROOT_BLOCK_ID, TAGS_BLOCK_ID, PROPERTIES_BLOCK_ID, CODE_KIND, QUOTE_KIND, FIELDS_KIND, TEMPLATE_KIND, generateKeyBetween, newBlockId, canonicalTagName, displayTagName, noterPage, indentEdit, outdentEdit, splitEdit, childEdit, swapEdit, removeEdit, linesEdit, tickEdit, mergeEdit, listKey, type KeyEdit, type NoterPlace, type TaskState } from '@aleph/shared'
+import { previewSiteOf, hasFigure, isImageFileName, isRestingView, LIST_FIRST_WINDOW, isSchemaContainerKind, ANCHOR_BLOCK_IDS, LIBRARY_BLOCK_ID, FAVORITES_BLOCK_ID, DAYS_BLOCK_ID, ROOT_BLOCK_ID, TAGS_BLOCK_ID, PROPERTIES_BLOCK_ID, CODE_KIND, QUOTE_KIND, FIELDS_KIND, TEMPLATE_KIND, generateKeyBetween, newBlockId, canonicalTagName, displayTagName, noterPage, indentEdit, outdentEdit, splitEdit, childEdit, swapEdit, removeEdit, linesEdit, tickEdit, mergeEdit, listKey, type KeyEdit, type NoterPlace, type TaskState } from '@aleph/shared'
 import { QuoteBlockTools } from './QuoteBlockTools.js'
 import { useRowsClipboard } from '../hooks/useRowsClipboard.js'
 import { CLONE_WARNING_HOLD_MS } from '../lib/motion.js'
@@ -116,6 +116,8 @@ import { entryRowKeys, viewEntries } from '../lib/view-rows.js'
 import { GroupHead } from './GroupHead.js'
 import { ViewChip } from './ViewChip.js'
 import { WebEmbed, soleWebLink } from './WebEmbed.js'
+import { usePreviewSites } from '../lib/preview-sites.js'
+import { forgetLinkPreview } from '../lib/ipc.js'
 import { useIsPinned } from '../hooks/usePinnedBlocks.js'
 import { useSelectionContext } from '../contexts/SelectionContext.js'
 import { useCodeBlock } from '../hooks/useCodeBlock.js'
@@ -2693,7 +2695,7 @@ function OutlineItemRow({
   // when the row was last left.
   const committedContent = editingFrom ?? liveBlockContent
   const webEmbedSlot =
-    decoration.contentCell === null && soleWebLink(committedContent) !== null ? <WebEmbed content={committedContent} blockId={item.block.id} /> : undefined
+    decoration.contentCell === null && soleWebLink(committedContent) !== null ? <WebEmbed content={committedContent} blockId={item.block.id} off={item.facts?.previewOff === true} /> : undefined
   // How its list shows (V1), on a line of its own right above the list, under
   // the row's Properties, while the list is open: on the row's line, at the
   // right, it read as the page's and pushed the row's tags down; above the
@@ -3349,6 +3351,18 @@ function OutlineItemRow({
   // away, and Delete, which would remove that same place, is left out
   // (your answer, 2026-11-16). Its rows and Recent's keep it.
   const isPinRow = decoration.sidebar === true && item.placement?.parentId === FAVORITES_BLOCK_ID
+  // A link's card, on a row whose whole text is one web link from a site you
+  // said yes to: Remove preview takes it off this row, Show preview puts it
+  // back, the page read again (your answer of 2026-11-17).
+  const previewSites = usePreviewSites()
+  const rowLink = decoration.contentCell === null ? soleWebLink(committedContent) : null
+  const rowLinkSite = rowLink === null ? null : previewSiteOf(rowLink)
+  const previewExtras: MenuExtra[] =
+    rowLink === null || rowLinkSite === null || previewSites[rowLinkSite] !== true
+      ? []
+      : item.facts?.previewOff === true
+        ? [{ label: 'Show preview', onSelect: () => void forgetLinkPreview(rowLink).then(() => localDataService.setRowPreview(item.block.id, true)) }]
+        : [{ label: 'Remove preview', onSelect: () => void localDataService.setRowPreview(item.block.id, false) }]
   // What every menu this row opens shares, whichever branch renders it.
   const menuBase = {
     at: menuPos,
@@ -3380,6 +3394,7 @@ function OutlineItemRow({
     extraItems: menuChipRef.current
       ? [
           ...(menuExtras ?? []),
+          ...previewExtras,
           // The file's page, when a node holds it (docs/plans/clones-pills-links.md).
           ...(menuChipPage !== null
             ? [{
@@ -3395,7 +3410,7 @@ function OutlineItemRow({
             },
           },
         ]
-      : menuExtras,
+      : previewExtras.length > 0 ? [...(menuExtras ?? []), ...previewExtras] : menuExtras,
     onEditNote: decoration.notes ? openNote : undefined,
     // A file has nowhere to go in code (C3).
     onAttachFile: decoration.editors && decoration.contentCell === null && !isCodeKind ? () => void attachFiles() : undefined,

@@ -10,7 +10,7 @@ import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { gotoSection, launchWith } from './workspace.js'
+import { gotoSection, launchWith, workspaceText } from './workspace.js'
 
 const STAMP = '[2026-10-09 Fri 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -204,6 +204,56 @@ ${drawer('md300000-0000-4000-a000-000000000013')}`
       await expect(row.locator('.attachment-image')).toHaveCount(1)
       expect(Math.abs((await left('.attachment-image', row)) - (await left('.block-editor-input', row))), title).toBeLessThan(0.5)
     }
+  } finally {
+    await ws.close()
+  }
+})
+
+// Your answer of 2026-11-17 (01a1e97a-4): a card comes off its row by its ×,
+// kept as the row's `:LINK_PREVIEW: off`; undo brings it back, and so does
+// the row's menu, which reads the page again.
+test('a card taken off its row stays off, and comes back by undo or by Show preview, read again', async () => {
+  requests = []
+  const ROW = 'md300000-0000-4000-a000-000000000011'
+  const source = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** ${origin}/moss
+${drawer(ROW)}`
+  const ws = await launchWith(source)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Home')
+    await page.locator('.web-embed-ask').getByRole('button', { name: 'Show', exact: true }).click()
+    const card = page.locator('.web-embed-card')
+    await expect(card).toHaveCount(1)
+    // Its × waits for the pointer.
+    const remove = page.locator('.web-embed-remove')
+    await expect(remove).toHaveCSS('opacity', '0')
+    await card.hover()
+    await expect(remove).toHaveCSS('opacity', '1')
+    await remove.click()
+    await expect(page.locator('.web-embed')).toHaveCount(0)
+    await expect.poll(() => workspaceText(ws.dir)).toMatch(new RegExp(`:ID: ${ROW}\\n(?:.*\\n)*?:LINK_PREVIEW: off\\n`))
+
+    // Undo puts it back.
+    await page.keyboard.press('Meta+z')
+    await expect(card).toHaveCount(1)
+    await expect.poll(() => workspaceText(ws.dir)).not.toContain(':LINK_PREVIEW: off')
+
+    // Off again, then back from the row's menu, the page read again.
+    await card.hover()
+    await remove.click()
+    await expect(page.locator('.web-embed')).toHaveCount(0)
+    const reads = requests.filter((r) => r === '/moss').length
+    await page.locator('.block-editor-input', { hasText: '/moss' }).click({ button: 'right' })
+    await page.locator('.block-context-menu-item', { hasText: 'Show preview' }).click()
+    await expect(card).toHaveCount(1)
+    expect(requests.filter((r) => r === '/moss').length).toBeGreaterThan(reads)
+    await expect.poll(() => workspaceText(ws.dir)).not.toContain(':LINK_PREVIEW: off')
+    // With the card showing, the menu offers to take it off.
+    await page.locator('.block-editor-input', { hasText: '/moss' }).click({ button: 'right' })
+    await expect(page.locator('.block-context-menu-item', { hasText: 'Remove preview' })).toBeVisible()
+    await page.keyboard.press('Escape')
   } finally {
     await ws.close()
   }

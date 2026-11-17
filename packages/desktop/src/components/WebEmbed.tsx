@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { playerUrlOf, previewSiteOf, readWebLinkAt, type KeepEstimate, type KeepParts, type KeepProgress, type KeptPage, type LinkPreview } from '@aleph/shared'
 import { keepPage, keepPageEstimate, linkOffer, linkPreview, onKeepPageProgress, openUrl } from '../lib/ipc.js'
 import { historyStore } from '../services/history/index.js'
+import { localDataService } from '../services/local-data-service.js'
+import { RemoveButton } from './buttons/RemoveButton.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { normalizeAutoLinkUrl, splitUrlSegments } from '../lib/render-links.js'
@@ -40,6 +42,22 @@ function Card({ preview }: { preview: LinkPreview }) {
   )
 }
 
+/**
+ * A preview with its ×, which takes it off its row (your answer of
+ * 2026-11-17): at its top right, fading in under the pointer. The row's menu
+ * puts it back (Show preview).
+ */
+function Removable({ blockId, children }: { blockId: string | null; children: ReactNode }) {
+  return (
+    <div className="web-embed-frame">
+      {children}
+      {blockId !== null && (
+        <RemoveButton className="web-embed-remove" title="Remove preview" onClick={() => void localDataService.setRowPreview(blockId, false)} />
+      )}
+    </div>
+  )
+}
+
 function Preview({ url, blockId }: { url: string; blockId: string | null }) {
   const player = playerUrlOf(url)
   const [preview, setPreview] = useState<LinkPreview | null | undefined>(undefined)
@@ -55,20 +73,24 @@ function Preview({ url, blockId }: { url: string; blockId: string | null }) {
   }, [url, player])
   if (player !== null) {
     return (
-      <iframe
-        className="web-embed-player"
-        src={player}
-        allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-        allowFullScreen
-        referrerPolicy="strict-origin-when-cross-origin"
-        aria-label={url}
-      />
+      <Removable blockId={blockId}>
+        <iframe
+          className="web-embed-player"
+          src={player}
+          allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+          allowFullScreen
+          referrerPolicy="strict-origin-when-cross-origin"
+          aria-label={url}
+        />
+      </Removable>
     )
   }
   if (!preview) return null
   return (
     <>
-      <Card preview={preview} />
+      <Removable blockId={blockId}>
+        <Card preview={preview} />
+      </Removable>
       {blockId !== null && <KeepPage url={url} blockId={blockId} title={preview.title ?? url} />}
     </>
   )
@@ -230,12 +252,16 @@ function Offer({ url, site }: { url: string; site: string }) {
   )
 }
 
-/** `content` is the row's text as of when it was last left, so nothing shows or is read while a link is typed. */
-export function WebEmbed({ content, blockId = null }: { content: string; blockId?: string | null }) {
+/**
+ * `content` is the row's text as of when it was last left, so nothing shows
+ * or is read while a link is typed. `off`: the row's card was taken off
+ * (`:LINK_PREVIEW: off`), and nothing shows, the question neither.
+ */
+export function WebEmbed({ content, blockId = null, off = false }: { content: string; blockId?: string | null; off?: boolean }) {
   const sites = usePreviewSites()
   const url = soleWebLink(content)
   const site = url === null ? null : previewSiteOf(url)
-  if (url === null || site === null) return null
+  if (url === null || site === null || off) return null
   const answer = sites[site]
   if (answer === false) return null
   if (answer !== true) return <Offer url={url} site={site} />

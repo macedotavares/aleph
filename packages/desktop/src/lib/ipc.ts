@@ -172,6 +172,7 @@ declare global {
       setPreviewSite(site: string, answer: boolean | null): Promise<WorkspaceSettings | null>
       linkPreview(url: string): Promise<LinkPreview | null>
       linkOffer(url: string): Promise<boolean>
+      forgetLinkPreview?(url: string): Promise<unknown>
       setPreviewReadAhead(on: boolean): Promise<WorkspaceSettings | null>
     }
   }
@@ -605,6 +606,16 @@ export async function linkPreview(url: string): Promise<LinkPreview | null> {
   } catch {
     return null
   }
+}
+
+/** The main process forgets its read of `url`, so the card put back reads the page again. */
+export async function forgetLinkPreview(url: string): Promise<void> {
+  if (typeof window.aleph?.forgetLinkPreview === 'function') await window.aleph.forgetLinkPreview(url)
+}
+
+/** A row's link card taken off (`shown` false) or put back (your answer of 2026-11-17). */
+export async function setRowPreview(blockId: string, shown: boolean): Promise<void> {
+  return invoke<void>('set_row_preview', { blockId, shown })
 }
 
 /** The keys the person changed (K2); none under test, with no bridge. */

@@ -289,6 +289,7 @@ const api = {
     ipcRenderer.invoke('aleph:set_preview_site', site, answer),
   linkPreview: (url: string): Promise<unknown> => ipcRenderer.invoke('aleph:link_preview', url),
   linkOffer: (url: string): Promise<boolean> => ipcRenderer.invoke('aleph:link_offer', url),
+  forgetLinkPreview: (url: string): Promise<unknown> => ipcRenderer.invoke('aleph:forget_link_preview', url),
   setPreviewReadAhead: (on: boolean): Promise<unknown> => ipcRenderer.invoke('aleph:set_preview_read_ahead', on),
 }
 

@@ -307,6 +307,8 @@ export interface RowFacts {
    * tooltip names it, with the places above it. Present only then.
    */
   madeAt?: string
+  /** Its link shows no card: taken off its row, `:LINK_PREVIEW: off` (2026-11-17). Present only then. */
+  previewOff?: true
 }
 
 /**
