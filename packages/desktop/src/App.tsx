@@ -32,6 +32,7 @@ import { focusInHelperPane, HelperPaneProvider, useHelperPane } from './contexts
 import { PropertyDefinitionsProvider } from './contexts/PropertyDefinitionsContext.js'
 import { TagColorsProvider } from './contexts/TagColorsContext.js'
 import { LinkTints } from './components/LinkTints.js'
+import { SiteIcons } from './components/SiteIcons.js'
 import { DayYears } from './components/DayYears.js'
 import { FileNodesProvider } from './contexts/FileNodesContext.js'
 import { HOME_BLOCK_ID, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, QUICK_CAPTURE_ACTION, QUICK_CAPTURE_KEYS, parseBlockUrl } from '@aleph/shared'
@@ -1206,6 +1207,7 @@ function AppShell({ workspacePath }: { workspacePath: string | null }) {
       <TagColorsProvider>
       <FileNodesProvider>
       <LinkTints />
+      <SiteIcons />
       <SettingsActions openAt={openSettingsAt} />
       <DayYears />
       <div

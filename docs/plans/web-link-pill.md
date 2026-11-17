@@ -5,7 +5,7 @@ From the backlog, Outliner, "A web link's row shows its link as a pill…"
 you paste or type takes the page's title as its label and shows the site's
 icon" (01a1e980-b): the site's icon, which sits in the pill.
 
-**Status: planned 2026-11-17**, with your answers the same day (Decided).
+**Status: planned and built 2026-11-17**, with your answers the same day (Decided with you, As built).
 
 ## What's wrong today
 
@@ -42,8 +42,8 @@ icon" (01a1e980-b): the site's icon, which sits in the pill.
   stays under it: the preview and its ×.
 - **The toolbar** shows when a click selects the pill, and goes on Escape,
   a click elsewhere or a key that types. Enter or a double-click on the
-  selected pill opens Edit link. Its buttons run actions of the catalog, so
-  the palette, Settings › Shortcuts and the row's menu share them.
+  selected pill opens Edit link. Its buttons and the row's menu run the same
+  actions.
 - **The row's menu** keeps its link group (taken as: every action stays in
   the menu too, as a Mac app's do), with Open page and Keep today's
   version… once the address has a kept page.
@@ -62,8 +62,8 @@ icon" (01a1e980-b): the site's icon, which sits in the pill.
   as), as `LinkTints` colours links, so a row's text stays the string it is
   and an icon arriving restyles every pill of its site at once.
 - **The phone**: the snapshot carries the icon of each site you said yes
-  to, small, and the phone draws it before the link's text, the ↗ after it
-  kept (taken as: it says a tap leaves the app).
+  to, small, and the phone draws it before the link's text, a globe where
+  it has none.
 - **Keep page's panel** opens under the row, a card above it or not, as it
   does from the menu today.
 
@@ -103,3 +103,56 @@ icon" (01a1e980-b): the site's icon, which sits in the pill.
 3. **The toolbar's buttons are icons with tooltips**, as the formatting
    toolbar's.
 4. **The phone draws each site's icon** before its link too.
+
+## As built (2026-11-17)
+
+- **The pill** (`render-links.ts`, `webLinkHtml`, `autoLinkHtml`): one
+  `<span contenteditable="false">` for a labelled link and a bare address
+  alike, its label in `.web-link-label`, `data-href` and `data-site`. The
+  editor reads it as an atom (`editor-dom.ts`): a split, a pill, a paste or
+  a caret asked for inside it lands beside it (`outsideIsland`,
+  `ATOMIC_ISLANDS`), and what typed inside a label went: `WEB_LINK_END`,
+  `typeOverWebLinkEnd`, the drawn caret's `pastWebLinkMark`, the click
+  guard on `<a>` (`web-link-clicks.ts`). `selectWebLinkAround` finds the
+  link a selection covers, for the Link picker.
+- **Selected** as a chip is (`useChipSelection`, which reports the
+  selection): an arrow against it selects it, Backspace or Delete takes it
+  in two steps (`removeAtomFromEditor`), Enter opens Edit link, a cut takes
+  it whole. A press selects it and shows the toolbar; an arrow selects it
+  alone (taken as: the toolbar is the press's, as your words had it).
+- **The toolbar** (`LinkToolbar.tsx`) stands on the formatting toolbar's
+  surface, which both share now (`FloatingToolbar.tsx`, `.floating-toolbar`
+  for `.selection-toolbar`). It reads the kept pages once, on its press
+  (`keptPagesOf`, `services/keep-page.ts`, by the Address field's role, out
+  of the trash, the newest first), and shows once it knows.
+- **Keep page** leaves the card: its panel (`KeepPage`, `WebEmbed.tsx`)
+  opens under the row, from the toolbar or the menu, for any web link, each
+  ask afresh. A second keep of an address is titled with the day,
+  "On keeping pages (17 November 2026)" (`makeKeptPage`).
+- **The menu's link group** serves the pill pressed or the row's one link,
+  read for a kept page before the menu opens.
+- **The site's icon** (`electron/main/site-icons.ts`): for a site said yes
+  to, the icon links its front page names, the nearest 64 px first, else
+  `/favicon.ico`; a PNG or JPEG shrunk to 64 px and kept as a PNG, another
+  kind kept as it came up to 24 KB; kept by site in app data
+  (`site-icons.json`). `SiteIcons.tsx` writes one rule per site.
+  `ALEPH_SITE_ICON_URL` stands in for the sites under test.
+- **The icon's place**: a no-break space in `::before` whose start padding
+  holds it, so it stays with the label's first letter wherever the row
+  wraps; its centre the capitals', measured within 0.75 px at rest and
+  selected, in both themes.
+- **The ↗ after a web link went** (taken as: the icon before it says it is
+  the web), on the desktop (D100's mark) and on the phone.
+- **The phone** (`RowText.swift`): a row's text is drawn from its pieces,
+  its runs and a mark before each web link, the site's icon at 16 points
+  or SF Symbols' `globe`; the snapshot's `siteIcons` decoded once a read.
+- Not done: the toolbar's actions are not palette actions, so Settings ›
+  Shortcuts doesn't list them.
+- Tests: `web-links.test.ts`, `render-links.test.ts`, `keep-page.test.ts`
+  (the kept pages of an address, the dated title, the trash),
+  `site-icons.test.ts`, `snapshot.test.ts` (the icons through the thread),
+  the phone's `OutlineTests.swift`; e2e `web-links.spec.ts` (rewritten),
+  `keep-page.spec.ts` (the toolbar, Open page, today's version),
+  `web-embeds.spec.ts` (a site's icon after a yes, none read before, its
+  centre), `selection-toolbar.spec.ts`.
+

@@ -87,8 +87,8 @@ function useTitleAsLabel(blockId: string | null, url: string, bare: boolean, tit
 
 /**
  * A preview with its ×, which takes it off its row (your answer of
- * 2026-11-17): at its top right, fading in under the pointer. The row's menu
- * puts it back (Show preview).
+ * 2026-11-17): at its top right, fading in under the pointer. The link's
+ * toolbar and the row's menu put it back (Show preview).
  */
 function Removable({ blockId, children }: { blockId: string | null; children: ReactNode }) {
   return (
@@ -101,7 +101,7 @@ function Removable({ blockId, children }: { blockId: string | null; children: Re
   )
 }
 
-function Preview({ url, blockId, bare, keepAsk = 0, onKeepDone }: { url: string; blockId: string | null; bare: boolean; keepAsk?: number; onKeepDone?: (() => void) | undefined }) {
+function Preview({ url, blockId, bare }: { url: string; blockId: string | null; bare: boolean }) {
   const player = playerUrlOf(url)
   const [preview, setPreview] = useState<LinkPreview | null | undefined>(undefined)
   useTitleAsLabel(blockId, url, bare && player === null, preview?.title ?? null)
@@ -129,23 +129,21 @@ function Preview({ url, blockId, bare, keepAsk = 0, onKeepDone }: { url: string;
       </Removable>
     )
   }
-  // A page with nothing to show (a sign-in) has no card; the row's menu still keeps it.
-  if (!preview) return blockId !== null && keepAsk > 0 ? <KeepPage url={url} blockId={blockId} title={url} ask={keepAsk} onCancel={onKeepDone} /> : null
+  // A page with nothing to show (a sign-in) has no card; the link's toolbar still keeps it.
+  if (!preview) return null
   return (
-    <>
-      <Removable blockId={blockId}>
-        <Card preview={preview} />
-      </Removable>
-      {blockId !== null && <KeepPage url={url} blockId={blockId} title={preview.title ?? url} ask={keepAsk} />}
-    </>
+    <Removable blockId={blockId}>
+      <Card preview={preview} />
+    </Removable>
   )
 }
 
-// Keep page (docs/plans/keep-page.md): under a page's card, "Keep page…"
-// opens a small panel: the article as a page of its own, a local copy, the
-// address sent to the Wayback Machine, each as you left it last; the size
-// before you commit; Keep. Each part's line ticks as it lands, the work in
-// the main process while you go on; the kept page is one undo step.
+// Keep page (docs/plans/keep-page.md): a link's toolbar or the row's menu
+// opens a small panel under the row (docs/plans/web-link-pill.md): the
+// article as a page of its own, a local copy, a picture, the address sent to
+// the Wayback Machine, each as you left it last; the size before you commit;
+// Keep. Each part's line ticks as it lands, the work in the main process
+// while you go on; the kept page is one undo step.
 
 const PARTS_KEY = 'aleph:keep-parts'
 const ARCHIVE_YES = 'aleph:archive-yes:wayback'
@@ -163,14 +161,11 @@ function readParts(): KeepParts {
 const sizeOf = (bytes: number) => (bytes >= 1_000_000 ? `${(bytes / 1_000_000).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1000))} KB`)
 
 /**
- * `ask`: the row's menu asked for it (Keep page…), each ask opening the
- * panel; `onCancel`: where no card holds it, its Cancel closes it whole.
+ * The panel for `url`, kept from the row `blockId`: it opens choosing, and
+ * its Cancel (`onCancel`) closes it whole.
  */
-function KeepPage({ url, blockId, title, ask = 0, onCancel }: { url: string; blockId: string; title: string; ask?: number; onCancel?: (() => void) | undefined }) {
-  const [stage, setStage] = useState<'offered' | 'choosing' | 'keeping' | 'kept'>(ask > 0 ? 'choosing' : 'offered')
-  useEffect(() => {
-    if (ask > 0) setStage((s) => (s === 'offered' ? 'choosing' : s))
-  }, [ask])
+export function KeepPage({ url, blockId, title, onCancel }: { url: string; blockId: string; title: string; onCancel: () => void }) {
+  const [stage, setStage] = useState<'choosing' | 'keeping' | 'kept'>('choosing')
   const [parts, setParts] = useState<KeepParts>(readParts)
   const [estimate, setEstimate] = useState<KeepEstimate | null>(null)
   // Each chosen part's line from the moment Keep is pressed: waiting, then
@@ -224,14 +219,6 @@ function KeepPage({ url, blockId, title, ask = 0, onCancel }: { url: string; blo
     bump()
   }
 
-  if (stage === 'offered') {
-    if (onCancel !== undefined) return null
-    return (
-      <button type="button" className="btn btn--ghost web-embed-keep" onMouseDown={(e) => e.preventDefault()} onClick={() => setStage('choosing')}>
-        Keep page…
-      </button>
-    )
-  }
   return (
     <div className="web-embed-keep-panel" role="group" aria-label="Keep page">
       {stage === 'choosing' && (
@@ -254,7 +241,7 @@ function KeepPage({ url, blockId, title, ask = 0, onCancel }: { url: string; blo
           ) : (
             <div className="web-embed-keep-actions">
               <button type="button" className="btn" disabled={!parts.article && !parts.copy && !parts.picture && !parts.archive} onClick={() => void keep()}>Keep</button>
-              <button type="button" className="btn btn--ghost" onClick={() => (onCancel !== undefined ? onCancel() : setStage('offered'))}>Cancel</button>
+              <button type="button" className="btn btn--ghost" onClick={onCancel}>Cancel</button>
             </div>
           )}
         </>
@@ -347,32 +334,20 @@ function Offer({ url, site }: { url: string; site: string }) {
  * (`:LINK_PREVIEW: off`), and nothing shows, the question neither.
  * `titleLabel`: a row of the outline takes its page's title as its label; a
  * field's value (an Address) keeps its address (2026-11-17).
- * `keepAsk`: the row's menu asked to keep the page (your Inbox of
- * 2026-11-17): the card's panel opens, and with no card (taken off, a site
- * not said yes to, a page with nothing to show) the panel shows alone under
- * the row, its Cancel (`onKeepDone`) closing it. Keeping reads the page: the
- * ask is your yes for it.
  */
-export function WebEmbed({ content, blockId = null, off = false, keepAsk = 0, onKeepDone, titleLabel = true }: { content: string; blockId?: string | null; off?: boolean; keepAsk?: number; onKeepDone?: (() => void) | undefined; titleLabel?: boolean }) {
+export function WebEmbed({ content, blockId = null, off = false, titleLabel = true }: { content: string; blockId?: string | null; off?: boolean; titleLabel?: boolean }) {
   const sites = usePreviewSites()
   const url = soleWebLink(content)
   const site = url === null ? null : previewSiteOf(url)
   if (url === null || site === null) return null
   const answer = sites[site]
   if (off || answer !== true) {
-    if (keepAsk > 0 && blockId !== null) {
-      return (
-        <div className="web-embed" contentEditable={false}>
-          <KeepPage url={url} blockId={blockId} title={url} ask={keepAsk} onCancel={onKeepDone} />
-        </div>
-      )
-    }
     if (off || answer === false) return null
     return <Offer url={url} site={site} />
   }
   return (
     <div className="web-embed" contentEditable={false}>
-      <Preview url={url} blockId={blockId} bare={titleLabel && !content.trim().startsWith('[[')} keepAsk={keepAsk} onKeepDone={onKeepDone} />
+      <Preview url={url} blockId={blockId} bare={titleLabel && !content.trim().startsWith('[[')} />
     </div>
   )
 }

@@ -265,6 +265,8 @@ const api = {
   /** Keep page (docs/plans/keep-page.md): the size before you commit, the keep, and its progress. */
   keepPageEstimate: (url: string): Promise<unknown> => ipcRenderer.invoke('aleph:keep_page_estimate', url),
   keepPage: (request: unknown): Promise<unknown> => ipcRenderer.invoke('aleph:keep_page', request),
+  keptPagesOf: (url: string): Promise<unknown> => ipcRenderer.invoke('aleph:kept_pages_of', url),
+  siteIcon: (site: string): Promise<unknown> => ipcRenderer.invoke('aleph:site_icon', site),
   onKeepPageProgress(callback: (progress: unknown) => void): () => void {
     const listener = (_e: unknown, progress: unknown) => callback(progress)
     ipcRenderer.on('aleph:keep-page-progress', listener)

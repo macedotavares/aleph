@@ -14,6 +14,11 @@
         "filled"
       ]
     },
+    "archive": {
+      "16": [
+        "regular"
+      ]
+    },
     "arrow_counterclockwise": {
       "16": [
         "regular"
@@ -163,6 +168,11 @@
         "filled"
       ]
     },
+    "document_arrow_right": {
+      "16": [
+        "regular"
+      ]
+    },
     "document_multiple": {
       "16": [
         "regular"
@@ -184,6 +194,16 @@
       "16": [
         "regular",
         "filled"
+      ]
+    },
+    "eye": {
+      "16": [
+        "regular"
+      ]
+    },
+    "eye_off": {
+      "16": [
+        "regular"
       ]
     },
     "flag": {
@@ -305,7 +325,7 @@
       ]
     },
     "open": {
-      "12": [
+      "16": [
         "regular"
       ]
     },

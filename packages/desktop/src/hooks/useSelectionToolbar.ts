@@ -60,7 +60,7 @@ export function useSelectionToolbar(): { state: SelectionToolbarState | null; hi
     }
 
     const onDown = (e: MouseEvent) => {
-      if (e.target instanceof Element && e.target.closest('.selection-toolbar') !== null) return
+      if (e.target instanceof Element && e.target.closest('.floating-toolbar') !== null) return
       pressed = e.button === 0 ? editorOf(e.target) : null
       if (stateRef.current !== null) set(null)
     }

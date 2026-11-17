@@ -35,6 +35,13 @@ export interface GraphSnapshot {
    */
   fields: Record<string, { name: string; type: PrimitiveType; multi: boolean }>
   nodes: Record<string, SnapshotNode>
+  /**
+   * Each site's icon, by its site as a web link's address names it (its
+   * host, `www.` off), a data URL, for the sites you said yes to; drawn
+   * before each of the site's links (docs/plans/web-link-pill.md). Left out
+   * when there are none.
+   */
+  siteIcons?: Record<string, string>
 }
 
 /** A live block the outline reaches, or a field's value. */

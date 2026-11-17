@@ -9,10 +9,10 @@
 // Aleph's own services, one transaction; the window keeps it as one undo
 // step. What reads the web is `../keep-page.ts`.
 
-import { OWN_FIELDS, type ArticleBlock, type OwnFieldRole } from '@aleph/shared'
+import { MONTH_NAMES, OWN_FIELDS, type ArticleBlock, type KeptPageRef, type OwnFieldRole } from '@aleph/shared'
 import type { Ctx } from './context.js'
 import { addTagProperty, createBlock, getTagSchema } from './blocks.js'
-import { addOwnTag, ownField } from './own-roles.js'
+import { addOwnTag, ownField, ownFieldId } from './own-roles.js'
 import { positionAfterLast } from './positions.js'
 import { convertToClone } from './placements.js'
 import { fieldRowId } from './tag-fields.js'
@@ -44,6 +44,32 @@ const today = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
+/** Today in the words a day's name uses: "17 November 2026". */
+const todayInWords = () => {
+  const d = new Date()
+  return `${d.getDate()} ${MONTH_NAMES[d.getMonth()]} ${d.getFullYear()}`
+}
+
+/**
+ * The kept pages of `url`, the newest first: the nodes whose Address, the
+ * field found by its role, is it, out of the trash. A link's toolbar reads
+ * it on a click, so nothing is read per row on screen; the Address field's
+ * values are the kept pages', one each.
+ */
+export function keptPagesOf(ctx: Ctx, url: string): KeptPageRef[] {
+  const address = ownFieldId(ctx, 'kept-page-address')
+  if (address === null) return []
+  return ctx.db
+    .prepare(
+      `SELECT b.id AS id, b.content AS title FROM block_properties bp
+       JOIN block_property_values v ON v.property_id = bp.id
+       JOIN blocks b ON b.id = bp.block_id
+       WHERE bp.property_id = ? AND v.value = ? AND b.id NOT IN (SELECT block_id FROM trash)
+       ORDER BY b.created_at DESC, b.id DESC`,
+    )
+    .all(address, url) as KeptPageRef[]
+}
+
 /** An article's text as a heading's label: plain, its brackets kept out of links. */
 const plain = (text: string) => text.replace(/\[\[|\]\]/g, '').trim()
 
@@ -69,10 +95,13 @@ export interface KeepInput {
  * reference by the next load, so the files read otherwise than the session
  * wrote them (2026-11-17).
  */
-export function makeKeptPage(ctx: Ctx, input: KeepInput): { pageId: string } {
+export function makeKeptPage(ctx: Ctx, input: KeepInput): { pageId: string; title: string } {
   const { db } = ctx
   return db.transaction(() => {
-    const title = plain(input.title) || input.url
+    // Today's version beside one kept before carries its date, so the
+    // Library and the pickers tell them apart (your answer, 2026-11-17).
+    const named = plain(input.title) || input.url
+    const title = keptPagesOf(ctx, input.url).length > 0 ? `${named} (${todayInWords()})` : named
     // In the Library, as every tagged page files there.
     const page = createBlock(ctx, title, null, null, 'a0').block.id
     const fields = pageFields(ctx, addOwnTag(ctx, page, 'kept-pages'))
@@ -100,6 +129,6 @@ export function makeKeptPage(ctx: Ctx, input: KeepInput): { pageId: string } {
     // Under yours, the page itself: yours stays its address, and its card.
     const link = createBlock(ctx, `[[id:${page}][${title}]]`, null, input.rowId, positionAfterLast(db, input.rowId))
     convertToClone(ctx, link.placement.id, page, true)
-    return { pageId: page }
+    return { pageId: page, title }
   })()
 }

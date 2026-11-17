@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import UIKit
 
 /// The graph the phone shows: the snapshot read from the picked folder,
 /// read again on each change notice, with what the phone works out from it.
@@ -33,6 +34,8 @@ final class Graph {
     private(set) var state: State = .idle
     private(set) var reading: SnapshotReading?
     private(set) var derived: Derived = .empty
+    /// The sites' icons the snapshot carries, decoded once a read, 16 points each.
+    private(set) var siteIcons: [String: UIImage] = [:]
     /// When the snapshot in `reading` reached the phone.
     private(set) var readAt: Date?
     private(set) var notices: [Notice] = []
@@ -112,6 +115,7 @@ final class Graph {
             let listed = await CaptureWriter.pending(folder: folder)
             reading = next
             self.derived = derived
+            siteIcons = RowText.icons(of: next.snapshot)
             readAt = now
             footprintMB = memoryFootprintMB()
             settle(listed, in: next.snapshot, at: now)

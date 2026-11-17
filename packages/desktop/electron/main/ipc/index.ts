@@ -10,9 +10,10 @@
 
 import { MAKES_ROWS, lookupPlace, type Places, type PlacesSettings } from '../places.js'
 import { namePlaceHere, placeFor } from '../services/places.js'
-import type { ArticleBlock, KeepParts, KeepProgress, KeptPage } from '@aleph/shared'
+import type { ArticleBlock, KeepParts, KeepProgress, KeptPage, KeptPageRef } from '@aleph/shared'
 import { ARCHIVES, capturePicture, estimateKeep, foldCopy, readArticle } from '../keep-page.js'
-import { makeKeptPage } from '../services/keep-page.js'
+import { keptPagesOf, makeKeptPage } from '../services/keep-page.js'
+import { siteIcon } from '../site-icons.js'
 import type { Connections } from '../connections.js'
 import { HAS_WINDOW_MATERIAL, IS_MAC, LOCATION_SETTINGS_URL, liveSystemScheme, revealFiles } from '../platform.js'
 import { overCapture, refreshCaptureKey } from '../capture-window.js'
@@ -442,6 +443,11 @@ export function registerIpc(deps: IpcDeps): void {
   // each part read from the web, its progress told to the asking window,
   // and the kept page made through the services in one transaction.
   ipcMain.handle('aleph:keep_page_estimate', (_e, url: string) => estimateKeep(url))
+  // The kept pages of a link's address, the newest first: its toolbar's Open page.
+  ipcMain.handle('aleph:kept_pages_of', (_e, url: string): KeptPageRef[] => {
+    const ctx = deps.getCtx()
+    return ctx === null ? [] : keptPagesOf(ctx, url)
+  })
   ipcMain.handle('aleph:keep_page', async (event, request: { rowId: string; url: string; title: string; parts: KeepParts }): Promise<KeptPage> => {
     const ctx = deps.getCtx()
     const dir = deps.getWorkspaceDir()
@@ -517,7 +523,7 @@ export function registerIpc(deps: IpcDeps): void {
     await Promise.all(jobs)
     if (blocks === null && copy === null && picture === null && archived.length === 0) return { pageId: null, title, failed }
     const made = makeKeptPage(ctx, { rowId, url, title, blocks, copy, picture, archived })
-    return { ...made, title, failed }
+    return { ...made, failed }
   })
   // Settings › Places (docs/plans/where-made.md): this Mac's, and the window's reading.
   ipcMain.handle('aleph:get_places', () => deps.places?.settings() ?? null)
@@ -571,6 +577,8 @@ export function registerIpc(deps: IpcDeps): void {
   ipcMain.handle('aleph:link_preview', (_e, url: string) => linkPreview(previews(), String(url)))
   ipcMain.handle('aleph:link_offer', (_e, url: string) => linkOffer(previews(), String(url)))
   ipcMain.handle('aleph:forget_link_preview', (_e, url: string) => forgetLinkPreview(String(url)))
+  // A site's icon, before each of its links' pills, for a site said yes to (docs/plans/web-link-pill.md).
+  ipcMain.handle('aleph:site_icon', (_e, site: string) => siteIcon(deps.appDataDir, previews(), String(site)))
   ipcMain.handle('aleph:set_preview_read_ahead', (_e, on: boolean) => {
     const dir = openDir()
     if (dir === null) return null

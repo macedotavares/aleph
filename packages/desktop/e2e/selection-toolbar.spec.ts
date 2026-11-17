@@ -23,7 +23,7 @@ ${drawer(ANA)}*** Notes for the week
 ${drawer('st000000-0000-4000-a000-000000000003')}`
 
 const readOrg = (ws: Workspace) => workspaceText(ws.dir)
-const toolbar = (page: Page) => page.locator('.selection-toolbar')
+const toolbar = (page: Page) => page.locator('.floating-toolbar[aria-label="Format"]')
 const button = (page: Page, id: string) => toolbar(page).locator(`[data-action="${id}"]`)
 
 /** The middle of `text`'s first occurrence in `el`, and its ends, in the window. */

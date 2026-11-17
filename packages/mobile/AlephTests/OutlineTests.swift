@@ -103,18 +103,42 @@ private func node(titled title: String) -> String {
 
 @Test func aRowsRunsBecomeItsText() {
     let step = fixture.nodes[node(titled: "See Ana run pnpm backlog and this, on the site")]!
-    let text = RowText.text(of: step, tags: fixture.tags)
-    #expect(String(text.characters) == "See Ana run pnpm backlog and this, on the site\u{00A0}↗")
+    let text = RowText.string(of: step, tags: fixture.tags)
+    #expect(String(text.characters) == "See Ana run pnpm backlog and this, on the site")
     let ana = text.runs.first { $0.link != nil && $0.link?.scheme == "aleph-node" }!
     #expect(RowText.node(of: ana.link!) == node(titled: "Ana"))
     #expect(ana.inlinePresentationIntent == .stronglyEmphasized)
     let web = text.runs.first { $0.link?.scheme == "https" }!
     #expect(web.link == URL(string: "https://example.com"))
+    // The site's icon, or a globe, goes right before the web link (docs/plans/web-link-pill.md).
+    let pieces = RowText.pieces(of: step, tags: fixture.tags)
+    let mark = pieces.firstIndex(of: .icon(href: "https://example.com"))!
+    guard case .text(let after) = pieces[mark + 1] else { Issue.record("no text after the mark"); return }
+    #expect(after.runs.first?.link == URL(string: "https://example.com"))
+}
+
+@Test func aSitesIconIsReadFromTheSnapshotBySite() throws {
+    #expect(RowText.site(of: "https://www.Example.com/a?b") == "example.com")
+    #expect(RowText.site(of: "http://figma.com") == "figma.com")
+    #expect(RowText.site(of: "file:///x") == nil)
+    // A one-pixel PNG, 16 points across once decoded; an SVG the phone can't draw is left out.
+    let png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+    let data = try JSONSerialization.data(withJSONObject: [
+        "version": 1, "writtenAt": 0, "orgSha256": "", "resultsSha256": "",
+        "roots": ["home": "h", "library": "l", "calendar": "c", "tags": "t", "pinned": [String]()],
+        "days": [String: String](), "tags": [String: String](), "fields": [String: String](),
+        "nodes": [String: String](),
+        "siteIcons": ["example.com": "data:image/png;base64,\(png)", "drawn.org": "data:image/svg+xml;base64,PHN2Zy8+"],
+    ])
+    let snapshot = try JSONDecoder().decode(GraphSnapshot.self, from: data)
+    let icons = RowText.icons(of: snapshot)
+    #expect(Set(icons.keys) == ["example.com"])
+    #expect(icons["example.com"]!.size == CGSize(width: 16, height: 16))
 }
 
 @Test func aTaggedRowEndsWithItsTags() {
     let write = fixture.nodes[node(titled: "Write the thing")]!
-    let text = String(RowText.text(of: write, tags: fixture.tags).characters)
+    let text = String(RowText.string(of: write, tags: fixture.tags).characters)
     #expect(text.hasPrefix("Write the thing"))
     // The tag icon, a glyph of a font of its own, then the name: no #.
     #expect(text.hasSuffix("\u{2009}\u{E000}task\u{2009}"))

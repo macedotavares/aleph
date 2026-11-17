@@ -778,11 +778,12 @@ that holds pills or chips puts their canonical syntax on the clipboard
   shows a plain card, its site and its address (since 2026-11-17). A card or a player comes off its
   row by its × (under the pointer, top right) or the row's menu's Remove
   preview, kept as the row's `:LINK_PREVIEW: off`, one undo step; Show
-  preview in the row's menu puts it back, the page read again (since
-  2026-11-17). The row's menu opens with its link's group: Keep page…
-  (the card's panel, or the panel alone where no card shows), the preview's
-  switch, and Edit link…, a link pill's label editor with the address
-  under the label, an empty label going back to the address (since
+  preview in the row's menu or the link's toolbar puts it back, the page
+  read again (since 2026-11-17). The row's menu opens with its link's
+  group, as its toolbar holds it: Open link; Keep page…, or once the
+  address has a kept page, Open page and Keep today's version…, which
+  keeps it again beside the first, its title dated; the preview's switch;
+  and Edit link…. Keep page's panel opens under the row (since
   2026-11-17). A field's value (a kept page's Address) keeps its address:
   the page's title labels rows of the outline alone. A value's card comes
   off as a row's does, the value then written as a heading of its own
@@ -967,26 +968,30 @@ A block's text is Org heading text: plain text, with links inside it.
   escaped the way Org escapes it, with a zero-width space.
 - **A reference** is `[[ref:uuid][label]]`, written only as a whole heading:
   an @-mention's clone, or a binding in a tag's `Fields` (§7.1).
-- **A web address** in the text is recognised on screen and opens in the
-  browser on Cmd+click, which its tooltip says. A typed address becomes a
-  link once its word ends (a space, Enter, or leaving the row); a pasted
-  one at once. It stays plain text in the file.
+- **A web address** in the text is recognised on screen and drawn as a
+  web link's pill (below). A typed address becomes one once its word ends
+  (a space, Enter, or leaving the row); a pasted one at once. It stays
+  plain text in the file.
 - **A web link** is `[[https://…][label]]`, Org's own form, which Emacs
-  opens, or `[[https://…]]`, which reads as its address. It is drawn as its
-  label, in a web address's look, its address in the tooltip, and opens on
-  Cmd+click. The label is text edited in place; typing at its very start
-  writes beside the link. A mark after it, Fluent's `open`, makes its end
-  two places (2026-10-17): before the mark, typing goes on with the label;
-  after it, a click or → there, typing writes beside the link. Typing over a
-  selected label keeps the link, the text its new label. A web address
-  pasted over selected text makes the text a link to it; over a selection
-  inside a link, it is the link's new address. The Link picker (`@` or Link
-  on a selection) takes an address typed or pasted in its search, and on a
-  selection inside a link opens on its address, with Remove link. A label
-  holds text alone: a pill or a chip goes beside the link. Emphasis takes
-  the link whole. An address with a bracket is escaped as Org escapes one.
-  Plain-text surfaces read it as its label; rows copied to another app
-  carry it as a link.
+  opens, or `[[https://…]]`, which reads as its address. It is drawn as a
+  pill (since 2026-11-17, `docs/plans/web-link-pill.md`), as a link to a
+  node is, inside a sentence too: one piece, its label in a link's look,
+  its site's icon before it once you've said yes to the site's previews,
+  a globe until then, its address in the tooltip. Cmd+click opens it. A
+  press selects it and shows its toolbar: Open link; Keep page, or Open
+  page once the address has a kept page; Remove or Show preview on a row
+  that is one link to a site said yes to; Edit link. An arrow against it
+  selects it, the next steps past; Backspace or Delete takes it in two
+  steps; Enter or a double press opens Edit link, its label and its
+  address in one panel, an empty label going back to the address. A web
+  address pasted over selected text makes the text a link to it; over a
+  selected link, it is the link's new address. The Link picker (`@` or
+  Link on a selection) takes an address typed or pasted in its search, and
+  on a selected link opens on its address, with Remove link. Emphasis
+  takes the link whole. An address with a bracket is escaped as Org
+  escapes one. Plain-text surfaces read it as its label; rows copied to
+  another app carry it as a link. The phone draws the site's icon before
+  the link, a globe where it has none.
 - **Inline code** is `~code~`, Org's own markup, drawn in the code face on a
   faint ground. Text typed between two backticks becomes code as the closing
   backtick is typed; Cmd+E toggles it on a selection. `=verbatim=` from

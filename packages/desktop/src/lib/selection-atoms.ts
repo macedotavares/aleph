@@ -5,7 +5,7 @@
 // covers are marked `data-in-selection`, and the stylesheet lays the band
 // over them.
 
-const ATOMS = '.file-chip, .inline-link'
+const ATOMS = '.file-chip, .inline-link, .web-link, .auto-link'
 
 /**
  * The atoms `range` covers whole. One holding an end of the range is not
@@ -44,7 +44,7 @@ export function markSelectionAtoms(selection: Selection | null, marked: Set<HTML
     }
   }
   for (const atom of covered) {
-    const wraps = atom.classList.contains('inline-link') && atom.getClientRects().length > 1
+    const wraps = !atom.classList.contains('file-chip') && atom.getClientRects().length > 1
     const value = wraps ? 'wrapped' : ''
     if (atom.getAttribute('data-in-selection') !== value) atom.setAttribute('data-in-selection', value)
     marked.add(atom)

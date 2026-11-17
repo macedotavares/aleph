@@ -2019,37 +2019,38 @@ code.inline-code {
   text-decoration-line: underline line-through;
 }
 
-/* The selection toolbar (docs/plans/selection-toolbar.md, design-system
-   D86): one row of icon buttons on the overlay floor (D15, D38's glass),
-   over a mouse selection. A button is the ghost button, square; one that
-   shows on (the whole selection has its style) is tinted as an open chip is
-   (D40): the accent's ink on its wash. Rules part the styles, Link, and the
-   tools. The button's size takes two classes: primitives.css loads after
-   this file, and `.btn`'s caption size and padding won over one. */
-.selection-toolbar {
+/* The floating toolbar (components/FloatingToolbar.tsx, design-system D86):
+   one row of icon buttons on the overlay floor (D15, D38's glass), over a
+   mouse selection (the formatting toolbar) or a web link's pill (its
+   toolbar, D131). A button is the ghost button, square; one that shows on
+   (the whole selection has its style) is tinted as an open chip is (D40):
+   the accent's ink on its wash. Rules part its groups. The button's size
+   takes two classes: primitives.css loads after this file, and `.btn`'s
+   caption size and padding won over one. */
+.floating-toolbar {
   display: flex;
   align-items: center;
   gap: var(--space-1);
   padding: var(--space-2);
 }
 
-.selection-toolbar > .selection-toolbar-btn {
+.floating-toolbar > .floating-toolbar-btn {
   width: 28px;
   padding: 0;
   font-size: var(--icon-md);
 }
 
-.selection-toolbar-btn[aria-pressed='true'] {
+.floating-toolbar-btn[aria-pressed='true'] {
   background: var(--accent-wash);
   color: var(--accent);
 }
 
-.selection-toolbar-btn[aria-pressed='true']:hover:not(:disabled) {
+.floating-toolbar-btn[aria-pressed='true']:hover:not(:disabled) {
   background: var(--accent-wash-hover);
   color: var(--accent);
 }
 
-.selection-toolbar-rule {
+.floating-toolbar-rule {
   align-self: stretch;
   width: 1px;
   margin: var(--space-2) var(--space-1);
@@ -2932,57 +2933,76 @@ span.file-chip-thumb {
   border-color: transparent;
 }
 
-/* Auto-detected http(s) URLs in block content, and web links with a label
-   (`[[https://…][label]]`, an <a> in the editor). Unlike .inline-link pills,
-   these are editable plain text — only the styling differs. Cmd/Ctrl-click
-   opens the URL in the default browser (handled in useAutoLinkClick).
-   Plain click positions the caret as for any other text — the underline +
-   accent color is the visual cue, the title attribute the discovery cue. */
+/* A web link's pill (docs/plans/web-link-pill.md, design-system D131): a
+   link with its label or an address written bare, one piece in a row, as a
+   link to a node is. Its label takes a node link's look (.inline-link):
+   the accent's ink over a hairline in its edge, the line filling in under
+   the pointer. Before it, the site's icon, which the site-icons stylesheet
+   sets per site (`--site-icon`, lib/site-icons.ts), and until then, or for a
+   site you haven't said yes to, a globe in the link's ink a step lighter
+   (D100). A press selects it and shows its toolbar (LinkToolbar);
+   Cmd+click opens it (useAutoLinkClick). */
 .auto-link,
 .web-link {
+  --site-icon-size: 1em;
+  /* From the baseline to the icon's foot: its centre on the capitals', the
+     face's cap height about 0.7em, checked from the pixels
+     (web-links.spec.ts). */
+  --site-icon-drop: calc((0.7em - var(--site-icon-size)) / 2);
   color: var(--color-accent-strong);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  text-decoration-thickness: 1px;
-  text-decoration-color: var(--color-accent-strong);
+  cursor: pointer;
+  user-select: none;
+  border-radius: var(--radius-xs);
 }
-
-/* A web link is an <a> in the editor: text, so the text cursor. */
-.web-link {
-  cursor: inherit;
+.auto-link > .web-link-label,
+.web-link > .web-link-label {
+  --link-pad: 1px;
+  border-bottom: 1px solid var(--accent-edge);
+  padding-bottom: var(--link-pad);
 }
-
-/* The mark after a web link, its label or its address (your answer,
-   2026-10-16): Fluent's `open`, drawn by CSS (D100), so it stays out of the
-   text the row saves, and a caret after the link stands after it. In the
-   link's ink, a step lighter, at the size of a lowercase letter, sitting
-   on the baseline.
-   It is drawn in the link's own end padding, by its background through its
-   mask, since the end of an inline box goes wherever its last letter goes.
-   A box after the text, as the mark was until 2026-10-27, is one a line can
-   break before, and the mark wrapped alone onto the next line (your Inbox).
-   The mask's first layer keeps the text and what is drawn with it, the
-   underline and a selection's band, which spans the line and so reaches
-   past the box: four times its height, centred, and not clipped to it. The
-   second is the mark, its foot on the baseline by the face's descent. */
-.auto-link,
-.web-link {
-  padding-right: 0.85em;
-  background: linear-gradient(color-mix(in oklab, currentColor 70%, transparent) 0 0)
-    right 0 bottom calc(1em * var(--font-descent)) / 0.7em 0.7em no-repeat;
-  -webkit-mask:
-    linear-gradient(#000 0 0) left center / calc(100% - 0.85em) 400% no-repeat,
-    var(--glyph-open) right 0 bottom calc(1em * var(--font-descent)) / 0.7em 0.7em no-repeat;
-  mask:
-    linear-gradient(#000 0 0) left center / calc(100% - 0.85em) 400% no-repeat,
-    var(--glyph-open) right 0 bottom calc(1em * var(--font-descent)) / 0.7em 0.7em no-repeat;
-  -webkit-mask-clip: no-clip;
-  mask-clip: no-clip;
+.auto-link:hover > .web-link-label,
+.web-link:hover > .web-link-label {
+  border-bottom-color: var(--accent);
+}
+/* The mark: a no-break space whose start padding holds the icon, so it
+   stays on the line of the label's first letter wherever the row wraps (an
+   inline block is a place a line can break). Its foot sits so that its
+   centre is the capitals' (`--site-icon-drop` above the baseline, the box's
+   foot the face's descent below it). The globe is masked from the link's
+   ink; a site's icon (`SiteIcons`) sets the image and takes the mask off. */
+.auto-link::before,
+.web-link::before {
+  content: '\00a0';
+  padding-inline-start: var(--site-icon-size);
+  background-color: color-mix(in oklab, currentColor 70%, transparent);
+  background-position: left 0 bottom calc(1em * var(--font-descent) + var(--site-icon-drop));
+  background-size: var(--site-icon-size) var(--site-icon-size);
+  background-repeat: no-repeat;
+  -webkit-mask: var(--glyph-globe) left 0 bottom calc(1em * var(--font-descent) + var(--site-icon-drop)) / var(--site-icon-size) var(--site-icon-size) no-repeat;
+  mask: var(--glyph-globe) left 0 bottom calc(1em * var(--font-descent) + var(--site-icon-drop)) / var(--site-icon-size) var(--site-icon-size) no-repeat;
+}
+/* Selected (a press, an arrow against it): the accent's fill, as a selected
+   pill's (D51), the label on it in the surface's ink, its line gone. The
+   site's icon keeps its own colours on the fill. */
+.auto-link[data-selected='true'],
+.web-link[data-selected='true'] {
+  background: var(--color-accent);
+  color: var(--surface);
+  box-shadow: 0 0 0 2px var(--color-accent);
+}
+.auto-link[data-selected='true'] > .web-link-label,
+.web-link[data-selected='true'] > .web-link-label {
+  border-bottom-color: transparent;
+}
+/* In a text selection, the band over the pill's box (D56), as a chip's. */
+.auto-link[data-in-selection],
+.web-link[data-in-selection] {
+  background-image: linear-gradient(var(--selection), var(--selection));
 }
 
 /* A link to a clipping ends in a quote mark (TASKS.md, 2026-10-18), Fluent's
-   `text_quote`, the PDF viewer's Clip glyph, drawn as a web link's mark is
-   (D100): the same size, gap and ink, outside the link's line. A mark only:
+   `text_quote`, the PDF viewer's Clip glyph, drawn by CSS (D100), outside
+   the link's line. A mark only:
    a press on it is a press on the link. `data-clipping` is set where the
    link is drawn (lib/clipping-ids.ts).
    The line is the link's border, so the mark's room is its end border, a
@@ -7295,12 +7315,9 @@ button.day-heading-label:hover {
   color: var(--ink);
 }
 
-/* Keep page under a page's card (docs/plans/keep-page.md): a ghost button,
-   then a panel of three choices, the size, Keep; a line a part. */
-.web-embed-keep {
-  margin-top: var(--space-2);
-}
-
+/* Keep page under a link's row (docs/plans/keep-page.md), opened by its
+   toolbar or the row's menu (docs/plans/web-link-pill.md): a panel of the
+   choices, the size, Keep; a line a part. */
 .web-embed-keep-panel {
   display: flex;
   flex-direction: column;

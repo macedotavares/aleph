@@ -1,6 +1,7 @@
 // A web link with a label (`[[https://…][label]]`, Org's own form): read,
-// drawn, edited in place and written back; made from a selection, given a
-// new address, and taken off (TASKS.md, Outliner, "A web link with a label").
+// drawn as one piece, a pill (docs/plans/web-link-pill.md), and written back;
+// made from a selection, given a new address, and taken off (TASKS.md,
+// Outliner, "A web link with a label").
 
 import { afterEach, describe, expect, it } from 'vitest'
 import {
@@ -60,10 +61,10 @@ describe('reading a web link', () => {
     expect(linkPieces('[[https://x.com/a_b_/c][x]]')).toEqual([{ kind: 'web', href: 'https://x.com/a_b_/c', label: 'x', em: [] }])
   })
 
-  it('is drawn as its label, its address kept for a click', () => {
-    expect(renderLinksHTML(LINK)).toContain('class="web-link" data-href="https://example.com/a"')
-    expect(renderLinksHTML(LINK)).toContain('>the site</span>')
-    expect(renderEditorHtml(LINK)).toMatch(/^<a class="web-link" data-href="https:\/\/example.com\/a" [^>]*href="https:\/\/example.com\/a"[^>]*>the site\u200b<\/a>$/u)
+  it('is drawn as one piece, its label in it, its address and site kept for a click and its icon', () => {
+    expect(renderLinksHTML(LINK)).toMatch(/^<span class="web-link" contenteditable="false" data-href="https:\/\/example.com\/a" data-site="example.com" title="[^"]*"><span class="web-link-label">the site<\/span><\/span>$/u)
+    expect(renderEditorHtml(LINK)).toBe(renderLinksHTML(LINK))
+    expect(renderLinksHTML('see www.x.org')).toContain('<span class="auto-link" contenteditable="false" data-href="https://www.x.org" data-site="x.org"')
   })
 
   it('tells a pasted address and pasted link syntax', () => {
@@ -87,12 +88,12 @@ describe('a web link in the editor', () => {
     }
   })
 
-  it('writes an edited label back, and a link the browser emptied goes', () => {
+  it('writes its label back whole, and a link the browser emptied goes', () => {
     const el = editor(`see ${LINK} now`)
-    const a = el.querySelector('a.web-link')!
-    a.firstChild!.textContent = 'the new site'
+    const label = el.querySelector('.web-link > .web-link-label')!
+    label.textContent = 'the new site'
     expect(serializeEditorDOM(el)).toBe('see [[https://example.com/a][the new site]] now')
-    a.firstChild!.textContent = ''
+    label.textContent = ''
     expect(serializeEditorDOM(el)).toBe('see  now')
   })
 
@@ -105,20 +106,20 @@ describe('a web link in the editor', () => {
 
   it('puts a node the browser left inside it back in shape', () => {
     const el = editor(`see ${LINK}`)
-    const a = el.querySelector('a.web-link')!
+    const a = el.querySelector('.web-link')!
     a.appendChild(document.createElement('br'))
     a.appendChild(document.createTextNode('!'))
     expect(repairInlineCode(el)).toBe(true)
-    expect(el.querySelector('a.web-link')!.childNodes.length).toBe(1)
+    expect(el.querySelector('.web-link')!.childNodes.length).toBe(1)
     expect(serializeEditorDOM(el)).toBe('see [[https://example.com/a][the site!]]')
   })
 
-  it('splits with the row, each half keeping the address', () => {
+  it('splits beside it, never inside: a caret asked for in its label stands after it', () => {
     const el = editor(LINK)
     setCursorAt(el, 3)
     const { head, tail } = splitAtCursor(el)
-    expect(head).toBe('[[https://example.com/a][the]]')
-    expect(tail).toBe('[[https://example.com/a][ site]]')
+    expect(head).toBe(LINK)
+    expect(tail).toBe('')
   })
 
   it('puts a pill or pasted links beside it, never inside its label', () => {
@@ -132,13 +133,11 @@ describe('a web link in the editor', () => {
     expect(serializeEditorDOM(at)).toBe(`x [[https://y.org][y]] ${LINK}`)
   })
 
-  it('takes emphasis whole, and refuses it for the caret inside its label', () => {
+  it('takes emphasis whole', () => {
     const el = editor(`see ${LINK}`)
-    select(el, 5, 7)
+    select(el, 4, 12)
     expect(toggleEmphasis(el, 'bold')).toBe('changed')
     expect(serializeEditorDOM(el)).toBe(`see *${LINK}*`)
-    setCursorAt(el, 6)
-    expect(toggleEmphasis(el, 'italic')).toBe('refused')
   })
 })
 
@@ -158,9 +157,9 @@ describe('linking a selection', () => {
     expect(serializeEditorDOM(el)).toBe('*[[https://x.com][bold mixed]]* text')
   })
 
-  it('gives a link within the selection its new address', () => {
+  it('gives a link the selection covers its new address', () => {
     const el = editor(`see ${LINK} now`)
-    select(el, 6, 8)
+    select(el, 4, 12)
     expect(linkSelection(el, 'https://example.org/b')).toBe('changed')
     expect(serializeEditorDOM(el)).toBe('see [[https://example.org/b][the site]] now')
   })
@@ -182,12 +181,15 @@ describe('linking a selection', () => {
     expect(linkSelection(el, 'https://x.com')).toBe('refused')
   })
 
-  it('selects a link whole from inside it, for the picker', () => {
+  it('finds the link a selection covers, spaces beside it allowed, for the picker', () => {
     const el = editor(`see ${LINK} now`)
-    setCursorAt(el, 6)
+    select(el, 4, 12)
     expect(selectWebLinkAround(el)).toEqual({ href: 'https://example.com/a', label: 'the site' })
-    expect(getSelection()!.toString()).toBe('the site')
-    select(el, 2, 6)
+    select(el, 3, 13)
+    expect(selectWebLinkAround(el)).toEqual({ href: 'https://example.com/a', label: 'the site' })
+    select(el, 2, 12)
+    expect(selectWebLinkAround(el)).toBeNull()
+    setCursorAt(el, 12)
     expect(selectWebLinkAround(el)).toBeNull()
   })
 

@@ -1,6 +1,6 @@
 import { historyScope } from './history-scope.js'
 import { DEFAULT_WORKSPACE_SETTINGS, type WorkspaceSettings } from '@aleph/shared'
-import type { ConnectionStep, ConnectionsState, KeepEstimate, KeepParts, KeepProgress, KeptPage, OwnTagRole, WorkspaceOp } from '@aleph/shared'
+import type { ConnectionStep, ConnectionsState, KeepEstimate, KeepParts, KeepProgress, KeptPage, KeptPageRef, OwnTagRole, WorkspaceOp } from '@aleph/shared'
 import type { ChangeSet, ChildPlace, ChildrenWindowRead, ConvertedToClone, EntriesWindowRead, ListWindow, ClearedTemplateMark, RemovedEmptyRow, RemovedValue, RemovedRow, MoveFill, OutlineEdit, OutlineEditAnswer, Clipping, InverseRelation, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, RestoredBlock, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload, DayRows } from '@aleph/shared'
 import type {
   BlockView,
@@ -164,6 +164,8 @@ declare global {
       openLocationSettings(): Promise<boolean>
       keepPageEstimate(url: string): Promise<KeepEstimate>
       keepPage(request: { rowId: string; url: string; title: string; parts: KeepParts }): Promise<KeptPage>
+      keptPagesOf(url: string): Promise<KeptPageRef[]>
+      siteIcon(site: string): Promise<string | null>
       onKeepPageProgress(callback: (progress: KeepProgress) => void): () => void
       getConnections(): Promise<ConnectionsState | null>
       setConnections(patch: { mcp?: boolean; api?: boolean }): Promise<ConnectionsState | null>
@@ -675,6 +677,16 @@ export function keepPageEstimate(url: string): Promise<KeepEstimate> {
 /** Keeps a page: each part read from the web, the kept page made, your row linked to it. */
 export function keepPage(request: { rowId: string; url: string; title: string; parts: KeepParts }): Promise<KeptPage> {
   return window.aleph.keepPage(request)
+}
+
+/** A site's icon as a data URL, for a site said yes to, or null (docs/plans/web-link-pill.md). */
+export function siteIcon(site: string): Promise<string | null> {
+  return window.aleph.siteIcon(site)
+}
+
+/** The kept pages of an address, the newest first (docs/plans/web-link-pill.md). */
+export function keptPagesOf(url: string): Promise<KeptPageRef[]> {
+  return window.aleph.keptPagesOf(url)
 }
 
 export function onKeepPageProgress(callback: (progress: KeepProgress) => void): () => void {

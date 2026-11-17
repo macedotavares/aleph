@@ -6,9 +6,8 @@
 // helpers serialize the DOM back to that syntax and parse it the other way.
 //
 // Plain-text segments also get http(s) URLs wrapped in
-// `<span class="auto-link">`. Unlike pills, auto-link spans are NOT atomic
-// (no contenteditable=false) — they're plain styled text users can edit.
-// `serializeEditorDOM` recurses into them so they round-trip as their text.
+// `<span class="auto-link">`, a web link's pill (below) whose text is the
+// address as written, which a save writes back as that text.
 //
 // Inline code (C2, docs/plans/code-and-type.md) is `<code class="inline-code">`
 // holding a hidden backtick, the code, and a second hidden backtick
@@ -22,12 +21,9 @@
 // styles in `data-em`. No markers in the editor: they are the file's. The
 // same read takes the runs back, and the repair puts them in shape.
 //
-// A web link with a label (`[[https://…][label]]`) is an `<a class="web-link">`
-// holding its label as text, edited in place; its address is in `data-href`.
-// Chromium keeps typing at either edge of an `<a>` outside it (measured in
-// the packaged app, a dead key's accent included), so only typing inside the
-// label changes it. A label holds text alone: a pill, a chip or pasted links
-// land beside the link (`outsideWebLink`).
+// A web link with a label (`[[https://…][label]]`) is a `<span
+// class="web-link">`, a pill as a link to a node is (docs/plans/web-link-pill.md):
+// atomic, its label set in Edit link's panel, its address in `data-href`.
 // ---------------------------------------------------------------------------
 
 import {
@@ -45,7 +41,7 @@ import {
   type InlinePiece,
   type OrgCodeMark,
 } from '@aleph/shared'
-import { AUTO_LINK_HINT, backtickPieces, emphasisRuns, fileChipHtml, inlineCodeHtml, linkHtml, linkPieces, linkifyTextToHtml, splitUrlSegments, webLinkHtml, type LinkPiece } from './render-links.js'
+import { autoLinkHtml, backtickPieces, emphasisRuns, fileChipHtml, inlineCodeHtml, linkHtml, linkPieces, linkifyTextToHtml, splitUrlSegments, webLinkHtml, type LinkPiece } from './render-links.js'
 import { fileNodeOf } from './file-nodes.js'
 import { isClipping } from './clipping-ids.js'
 
@@ -122,7 +118,7 @@ export function renderEditorHtml(content: string, opts: { code?: boolean } = {})
     if (p.kind === 'text') return linkifyTextToHtml(p.text)
     if (p.kind === 'code') return inlineCodeHtml(p.text, p.mark)
     if (p.kind === 'file') return fileChipHtml(p.path, p.label)
-    if (p.kind === 'web') return webLinkHtml(p.href, p.label, true)
+    if (p.kind === 'web') return webLinkHtml(p.href, p.label)
     return linkHtml(p.id, p.label)
   })
   // Mirror ensureTrailingTextNode: ZWSP only when the last child is a
@@ -154,9 +150,8 @@ export function setEditorContent(el: HTMLElement, content: string): void {
   ensureTrailingTextNode(el)
 }
 
-/** Append `text` to `parent` as a mix of text nodes and `.auto-link` spans
- * (one span per detected http(s) URL). Unlike pills, auto-link spans are
- * editable plain text — they only differ visually and on Cmd-click. */
+/** Append `text` to `parent` as a mix of text nodes and `.auto-link`
+ * pills, one per address in it. */
 function appendLinkifiedText(parent: Node, text: string): void {
   for (const seg of splitUrlSegments(text)) {
     if (seg.kind === 'url') {
@@ -167,12 +162,10 @@ function appendLinkifiedText(parent: Node, text: string): void {
   }
 }
 
-function buildAutoLink(url: string): HTMLSpanElement {
-  const span = document.createElement('span')
-  span.className = 'auto-link'
-  span.title = AUTO_LINK_HINT
-  span.textContent = url
-  return span
+function buildAutoLink(url: string): HTMLElement {
+  const holder = document.createElement('div')
+  holder.innerHTML = autoLinkHtml(url)
+  return holder.firstChild as HTMLElement
 }
 
 function isAutoLink(node: Node): boolean {
@@ -182,7 +175,7 @@ function isAutoLink(node: Node): boolean {
 /** A web link, built from the same HTML as its first paint. */
 function buildWebLink(href: string, label: string): HTMLElement {
   const holder = document.createElement('div')
-  holder.innerHTML = webLinkHtml(href, label, true)
+  holder.innerHTML = webLinkHtml(href, label)
   return holder.firstChild as HTMLElement
 }
 
@@ -190,33 +183,24 @@ export function isWebLink(node: Node | null): boolean {
   return node instanceof HTMLElement && node.classList.contains('web-link') && node.dataset['href'] !== undefined
 }
 
-/** The web link `node` sits in, inside `root`, or null. */
-function webLinkAround(node: Node, root: HTMLElement): HTMLElement | null {
-  const start = node instanceof HTMLElement ? node : node.parentElement
-  const link = start?.closest<HTMLElement>('.web-link') ?? null
-  return link !== null && link !== root && root.contains(link) ? link : null
+/** A web link's pill: one with a label, or an address written bare. */
+export function isWebPill(node: Node | null): boolean {
+  return node instanceof HTMLElement && (node.classList.contains('web-link') || node.classList.contains('auto-link')) && node.dataset['href'] !== undefined
 }
 
 /**
- * A collapsed `range` inside a web link's label, moved beside the link: a
- * pill, a chip or pasted links go there, since a label holds text. At the
- * label's start, before the link; anywhere else, after it. A link the
- * insert's own deletion emptied goes.
+ * A collapsed `range` inside an atom (a pill, a chip, a web link), moved
+ * beside it: at its start, before it; anywhere else, after it. The browser
+ * keeps the caret out of them; a range set by code may still land inside.
  */
-function outsideWebLink(range: Range, root: HTMLElement): void {
-  const link = webLinkAround(range.startContainer, root)
-  if (link === null) return
-  if ((link.textContent ?? '').replace(ZWSP_RE, '') === '') {
-    range.setStartBefore(link)
-    range.collapse(true)
-    link.remove()
-    return
-  }
+function outsideIsland(range: Range, root: HTMLElement): void {
+  const island = atomicIslandAround(range.startContainer, root)
+  if (island === null) return
   const lead = document.createRange()
-  lead.selectNodeContents(link)
+  lead.selectNodeContents(island)
   lead.setEnd(range.startContainer, range.startOffset)
-  if (lead.toString().replace(ZWSP_RE, '') === '') range.setStartBefore(link)
-  else range.setStartAfter(link)
+  if (lead.toString().replace(ZWSP_RE, '') === '') range.setStartBefore(island)
+  else range.setStartAfter(island)
   range.collapse(true)
 }
 
@@ -549,7 +533,7 @@ export function insertPillAtCursor(
   } else {
     const range = sel.getRangeAt(0)
     range.deleteContents()
-    outsideWebLink(range, el)
+    outsideIsland(range, el)
     range.insertNode(pill)
   }
   ensureTrailingTextNode(el)
@@ -571,7 +555,7 @@ export function insertFileChipAtCursor(el: HTMLElement, path: string, label: str
   } else {
     const range = sel.getRangeAt(0)
     range.deleteContents()
-    outsideWebLink(range, el)
+    outsideIsland(range, el)
     range.insertNode(chip)
   }
   ensureTrailingTextNode(el)
@@ -604,6 +588,16 @@ export function appendFileChip(el: HTMLElement, path: string, label: string): vo
 export function removeFileChipFromEditor(el: HTMLElement, path: string): boolean {
   const chip = [...el.querySelectorAll<HTMLElement>('.file-chip')].find(c => c.dataset['filePath'] === path)
   if (!chip) return false
+  removeAtomFromEditor(chip)
+  return true
+}
+
+/**
+ * Remove an atom (a chip, a web link's pill) from the editor's DOM, folding
+ * a doubled space the removal leaves; callers dispatch an `input` event
+ * after, which persists the removal.
+ */
+export function removeAtomFromEditor(chip: HTMLElement): void {
   const before = chip.previousSibling
   const after = chip.nextSibling
   chip.remove()
@@ -623,7 +617,6 @@ export function removeFileChipFromEditor(el: HTMLElement, path: string): boolean
     // "[chip] a" at the start: likewise.
     after.textContent = (after.textContent ?? '').replace(/^\s+/, '')
   }
-  return true
 }
 
 /**
@@ -643,7 +636,7 @@ export function insertContentAtCursor(el: HTMLElement, content: string): void {
   } else {
     const range = sel.getRangeAt(0)
     range.deleteContents()
-    outsideWebLink(range, el)
+    outsideIsland(range, el)
     range.insertNode(fragment)
   }
   ensureTrailingTextNode(el)
@@ -657,10 +650,11 @@ export function insertContentAtCursor(el: HTMLElement, content: string): void {
 }
 
 /**
- * The chip beside a collapsed caret in `el`, on `side` of it, or null —
- * the arrow-key selection step an attachment chip shares with pills (the
- * user's two notes, 2026-10-04). A pure-ZWSP gap counts as adjacent: the
- * editor pads a trailing chip with one for the caret's sake.
+ * The chip or web link beside a collapsed caret in `el`, on `side` of it,
+ * or null — the arrow-key selection step an attachment chip shares with
+ * pills (the user's two notes, 2026-10-04), and a web link's pill with the
+ * chip (docs/plans/web-link-pill.md). A pure-ZWSP gap counts as adjacent:
+ * the editor pads a trailing chip with one for the caret's sake.
  */
 export function chipBesideCursor(el: HTMLElement, side: 'left' | 'right'): HTMLElement | null {
   const sel = window.getSelection()
@@ -670,7 +664,7 @@ export function chipBesideCursor(el: HTMLElement, side: 'left' | 'right'): HTMLE
   let offset = 0
   for (const node of el.childNodes) {
     const len = node.textContent?.length ?? 0
-    if (node instanceof HTMLElement && node.classList.contains('file-chip')) {
+    if (node instanceof HTMLElement && (node.classList.contains('file-chip') || isWebPill(node))) {
       if (side === 'right' && atBoundary(el, cursor, offset, -1)) return node
       if (side === 'left' && atBoundary(el, cursor, offset + len, 1)) return node
     }
@@ -760,11 +754,14 @@ export function splitAtCursor(el: HTMLElement): { head: string; tail: string } {
   }
 }
 
-/** The pill or chip that `node` sits inside, when it is one of `root`'s
- *  islands; null for a boundary already between them. */
+/** The atoms of a row's editor: a pill, a chip, a web link. */
+const ATOMIC_ISLANDS = '.inline-link, .file-chip, .web-link, .auto-link'
+
+/** The pill, chip or web link that `node` sits inside, when it is one of
+ *  `root`'s islands; null for a boundary already between them. */
 function atomicIslandAround(node: Node, root: HTMLElement): HTMLElement | null {
   const start = node instanceof HTMLElement ? node : node.parentElement
-  const island = start?.closest<HTMLElement>('.inline-link, .file-chip') ?? null
+  const island = start?.closest<HTMLElement>(ATOMIC_ISLANDS) ?? null
   return island !== null && island !== root && root.contains(island) ? island : null
 }
 
@@ -1018,22 +1015,13 @@ function readEditor(root: Node, points: readonly DomPoint[] = []): EditorRead {
         em = outer
         if (pieces.length === before) canonical = false
       } else if (isWebLink(child)) {
-        // A web link: its label, read whole. Only text belongs in it; any
-        // node the browser put there is read as its text, and goes.
-        // Its text ends in one zero-width space, the label's end
-        // (`WEB_LINK_END`), and holds no other.
-        const only = child.firstChild
-        const raw = only?.textContent ?? ''
-        if (nested || child.childNodes.length !== 1 || only?.nodeType !== Node.TEXT_NODE || !raw.endsWith(ZWSP) || raw.slice(0, -1).includes(ZWSP)) canonical = false
-        flush()
-        const label = newSink()
-        addAllText(child, label)
-        resolve(label, length)
-        if (label.text === '') canonical = false
-        else {
-          pieces.push({ kind: 'web', href: child.dataset['href'] ?? '', label: label.text, em })
-          length += label.text.length
-        }
+        // A web link's pill: whole, as a link to a node is. Its label is
+        // its text; one the browser emptied goes.
+        const label = (child.textContent ?? '').replace(ZWSP_RE, '')
+        const shape = child.firstChild
+        if (nested || child.childNodes.length !== 1 || !(shape instanceof HTMLElement) || !shape.classList.contains('web-link-label')) canonical = false
+        if (label === '') canonical = false
+        else island(child, { kind: 'web', href: child.dataset['href'] ?? '', label, em }, label)
       } else if (isInlineCode(child)) {
         readCode(child, nested)
       } else if (isCodeMark(child)) {
@@ -1503,51 +1491,21 @@ export function clearFormatting(el: HTMLElement): 'changed' | 'refused' {
 }
 
 /**
- * Typing over a selection in one web link that runs to its very end, past
- * the space that ends its label (`WEB_LINK_END`): the browser would take the
- * link with the text and type beside it. The text goes into the label in
- * place of the selection, the space kept, the caret after it. True when it
- * did; the caller tells the editor of the input.
- */
-export function typeOverWebLinkEnd(el: HTMLElement, data: string): boolean {
-  const sel = window.getSelection()
-  if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return false
-  const range = sel.getRangeAt(0)
-  const link = webLinkAround(range.startContainer, el)
-  if (link === null || webLinkAround(range.endContainer, el) !== link) return false
-  const text = link.firstChild
-  if (link.childNodes.length !== 1 || !(text instanceof Text) || !text.data.endsWith(ZWSP)) return false
-  const atEnd = (range.endContainer === text && range.endOffset === text.data.length) ||
-    (range.endContainer === link && range.endOffset === link.childNodes.length)
-  if (!atEnd) return false
-  const start = range.startContainer === text ? range.startOffset : 0
-  text.data = text.data.slice(0, start) + data + ZWSP
-  const caret = document.createRange()
-  caret.setStart(text, start + data.length)
-  caret.collapse(true)
-  sel.removeAllRanges()
-  sel.addRange(caret)
-  return true
-}
-
-/**
- * The web link a selection in `el` lies within, the whole of it selected,
- * or null: Link on a selection inside a link edits its address. A selection
- * that reaches past the link, or touches none, gives null.
+ * The web link a selection in `el` covers, and nothing beside it but spaces,
+ * or null: Link on a selected link edits its address. A selection reaching
+ * past the link, or touching none, gives null.
  */
 export function selectWebLinkAround(el: HTMLElement): { href: string; label: string } | null {
   const sel = window.getSelection()
-  if (!sel || sel.rangeCount === 0) return null
+  if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return null
   const range = sel.getRangeAt(0)
-  const link = webLinkAround(range.startContainer, el)
-  if (link === null || webLinkAround(range.endContainer, el) !== link) return null
-  // The label, its ending space (`WEB_LINK_END`) left out.
-  const whole = document.createRange()
-  whole.selectNodeContents(link)
-  const text = link.firstChild
-  if (link.childNodes.length === 1 && text instanceof Text && text.data.endsWith(ZWSP)) whole.setEnd(text, text.data.length - 1)
-  sel.removeAllRanges()
-  sel.addRange(whole)
+  if (!el.contains(range.commonAncestorContainer)) return null
+  const holder = document.createElement('div')
+  holder.appendChild(range.cloneContents())
+  const links = holder.querySelectorAll<HTMLElement>('.web-link')
+  if (links.length !== 1 || holder.querySelector('.inline-link, .file-chip, .auto-link') !== null) return null
+  const link = links[0]!
+  if ((holder.textContent ?? '').replace(ZWSP_RE, '').trim() !== (link.textContent ?? '').trim()) return null
   return { href: link.dataset['href']!, label: (link.textContent ?? '').replace(ZWSP_RE, '') }
 }
 
@@ -1750,13 +1708,13 @@ function locateVisibleOffset(
         // double-count characters and land the caret inside the pill,
         // where it's invisible (contentEditable=false).
         const parent = node.parentNode as HTMLElement | null
-        if (parent && parent !== root && parent.classList?.contains('inline-link')) {
+        if (parent && parent !== root && (parent.classList?.contains('inline-link') || parent.closest?.('.web-link, .auto-link') != null)) {
           return NodeFilter.FILTER_REJECT
         }
         return NodeFilter.FILTER_ACCEPT
       }
       const el = node as HTMLElement
-      if (el.classList.contains('inline-link')) return NodeFilter.FILTER_ACCEPT
+      if (el.classList.contains('inline-link') || isWebPill(el)) return NodeFilter.FILTER_ACCEPT
       return NodeFilter.FILTER_SKIP
     },
   })

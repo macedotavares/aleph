@@ -43,7 +43,8 @@ import { DocumentFolder } from './document/folder.js'
 import { WriterRole, listDevices, namedIn, type RoleHooks, type Tenure } from './document/role.js'
 import { SearchKeeper } from './services/search-kept.js'
 import { applyLibraryView } from './services/views.js'
-import { homeTimeZone, keepSettingsIn, settingsFromIndex, settingsTaken, writeSettingsToIndex } from './workspace-settings.js'
+import { homeTimeZone, keepSettingsIn, settingsFromIndex, settingsTaken, workspaceSettings, writeSettingsToIndex } from './workspace-settings.js'
+import { keptSiteIcons } from './site-icons.js'
 import { ListKeeper } from './services/list-kept.js'
 import { ListFilters } from './services/list-filter.js'
 import type { SearchRuns } from './services/search-runs.js'
@@ -815,6 +816,7 @@ export function createWorkspaceSession(
       ctx: () => (stopped || !db.open || !role.writing ? null : (current?.ctx ?? null)),
       builds: () => snapshotBuilds,
       pending: () => dirty || timer !== null || flight !== null || saveOwed || taking,
+      siteIcons: () => keptSiteIcons(appDataDir, workspaceSettings(folder).previews),
     })
     // Every save checks every one; the e2e harness sets it.
     const verifyEverySave = process.env['ALEPH_VERIFY_ORG_WRITES'] === '1'

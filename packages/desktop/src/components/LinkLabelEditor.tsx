@@ -31,9 +31,8 @@ export function LinkLabelEditor({
   const [address, setAddress] = useState(href ?? '')
   const addressRef = useRef(address)
   addressRef.current = address
-  // A web link's text ends in its end mark (`WEB_LINK_END`), which is no part
-  // of its label; a bare address, or a label that is its address, has none.
-  const shown = (pill.textContent ?? '').replaceAll('\u200b', '')
+  // A bare address, or a label that is its address, shows no label.
+  const shown = pill.textContent ?? ''
   const [value, setValue] = useState(href !== undefined && (shown === href || pill.classList.contains('auto-link')) ? '' : shown)
   const { block: target, main, names } = useOtherNames(pill.dataset.linkId ?? '')
   const typed = value.trim()

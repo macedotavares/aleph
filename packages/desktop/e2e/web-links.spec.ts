@@ -1,14 +1,14 @@
-// A web link with a label, `[[https://…][label]]`, Org's own form, in the
-// packaged app (TASKS.md, Outliner, "A web link with a label"): drawn as its
-// label, opened by Cmd+click once, never by a plain click; its label edited
-// in place, typing at either edge landing beside it (your answer,
-// 2026-10-14); a pasted address over selected text makes one, undone in one
-// step; the Link picker takes an address, opens on a link's own, and takes
-// it off.
+// A web link, `[[https://…][label]]` (Org's own form) or an address written
+// bare, in the packaged app: one piece, a pill (docs/plans/web-link-pill.md),
+// its label with the globe before it, or its site's icon; a press selects it
+// and shows its toolbar, Cmd+click opens it once, never a plain click; the
+// caret steps over it and Backspace takes it in two steps; Enter or a double
+// press opens Edit link; a pasted address over selected text makes one,
+// undone in one step; the Link picker takes an address, opens on a link a
+// selection covers, and takes it off.
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { centreBelow, inkIn, textInk } from './ink.js'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
 
 const STAMP = '[2026-10-14 Tue 09:00]'
@@ -44,6 +44,17 @@ async function textBox(el: Locator, text: string) {
   }, text)
 }
 
+/** Select the atom `selector` in `el` whole, as a drag over it would. */
+async function selectAround(el: Locator, selector: string) {
+  await el.locator(selector).first().evaluate((atom) => {
+    const range = document.createRange()
+    range.setStartBefore(atom)
+    range.setEndAfter(atom)
+    getSelection()!.removeAllRanges()
+    getSelection()!.addRange(range)
+  })
+}
+
 /** Select `text` in `el` as a drag would. */
 async function select(page: Page, el: Locator, text: string) {
   await el.evaluate((root, word) => {
@@ -73,7 +84,10 @@ async function fakeBrowser(ws: Workspace) {
   return () => ws.app.evaluate(() => (globalThis as { __opened?: string[] }).__opened ?? [])
 }
 
-test('a web link reads as its label, opens on Cmd+click once, and a plain click edits it', async () => {
+const toolbar = (page: Page) => page.locator('.floating-toolbar[aria-label="Link"]')
+const caretRow = (page: Page) => page.locator('.block-editor-input:focus')
+
+test('a web link is one piece, a press selects it and shows its toolbar, and Cmd+click opens it once', async () => {
   const ws = await launchWith(SOURCE)
   const { page } = ws
   try {
@@ -82,87 +96,118 @@ test('a web link reads as its label, opens on Cmd+click once, and a plain click 
     const see = row(page, /^see/)
     await expect(see).toHaveText('see the site now')
     await expect(row(page, /^bare/)).toHaveText('bare https://y.org here')
-    const link = see.locator('a.web-link')
+    const link = see.locator('.web-link')
+    await expect(link).toHaveAttribute('contenteditable', 'false')
+    await expect(link).toHaveAttribute('data-site', 'example.com')
     await expect(link).toHaveAttribute('title', /https:\/\/example.com\/a/u)
 
+    // A press: the pill selected, its toolbar over it, nothing opened.
     const url = page.url()
     const { mid } = await textBox(see, 'the site')
     await page.mouse.click(mid.x, mid.y)
-    await page.waitForTimeout(300)
+    await expect(link).toHaveAttribute('data-selected', 'true')
+    await expect(toolbar(page)).toBeVisible()
+    // A link in a sentence has no card, so no preview switch.
+    expect(await toolbar(page).locator('button').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label')))).toEqual(['Open link', 'Keep page', 'Edit link'])
+    const bar = (await toolbar(page).boundingBox())!
+    const pill = (await link.boundingBox())!
+    expect(bar.y + bar.height).toBeLessThanOrEqual(pill.y)
     expect(page.url()).toBe(url)
     expect(await opened()).toEqual([])
 
+    // Its Open link opens it, and the toolbar goes.
+    await toolbar(page).locator('[data-action="link.open"]').click()
+    await expect.poll(opened).toEqual(['https://example.com/a'])
+    await expect(toolbar(page)).toHaveCount(0)
+
+    // Cmd+click opens it once, and leaves the page where it is.
     await page.keyboard.down('Meta')
     await page.mouse.click(mid.x, mid.y)
     await page.keyboard.up('Meta')
-    await expect.poll(opened).toEqual(['https://example.com/a'])
+    await expect.poll(opened).toEqual(['https://example.com/a', 'https://example.com/a'])
     await page.waitForTimeout(300)
-    expect(await opened()).toEqual(['https://example.com/a'])
+    expect(await opened()).toHaveLength(2)
     expect(page.url()).toBe(url)
+
+    // Escape, or a press on the text beside it, takes the toolbar away.
+    await page.mouse.click(mid.x, mid.y)
+    await expect(toolbar(page)).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(toolbar(page)).toHaveCount(0)
+    await expect(link).not.toHaveAttribute('data-selected', 'true')
+    await page.mouse.click(mid.x, mid.y)
+    await expect(toolbar(page)).toBeVisible()
+    const now = await textBox(see, 'now')
+    await page.mouse.click(now.end.x, now.end.y)
+    await expect(toolbar(page)).toHaveCount(0)
   } finally {
     await ws.close()
   }
 })
 
-test('typing inside a label changes it; its end is two places, before the mark and past it; its start lands beside', async () => {
+test('the caret steps over a web link, Backspace takes it in two steps, and typing lands beside it', async () => {
   const ws = await launchWith(SOURCE)
   const { page } = ws
   try {
     await gotoSection(page, 'Home')
     const see = row(page, /^see/)
-    // Inside: the label.
-    const box = await textBox(see, 'site')
-    await page.mouse.click(box.start.x - 1, box.start.y)
-    await page.keyboard.type('new ')
-    await saved(ws, '*** see [[https://example.com/a][the new site]] now')
-    // A click on the mark puts the caret past it: typing lands beside.
-    const link = (await see.locator('a.web-link').boundingBox())!
-    await page.mouse.click(link.x + link.width - 4, link.y + link.height / 2)
+    const link = see.locator('.web-link')
+    const word = await textBox(see, 'see')
+    await page.mouse.click(word.end.x + 1, word.end.y)
+    await page.keyboard.press('ArrowRight')
+    // Against it, an arrow selects it whole, and no toolbar shows.
+    await page.keyboard.press('ArrowRight')
+    await expect(link).toHaveAttribute('data-selected', 'true')
+    await expect(toolbar(page)).toHaveCount(0)
+    await page.keyboard.press('ArrowRight')
+    await expect(link).not.toHaveAttribute('data-selected', 'true')
     await page.keyboard.type('!')
-    await saved(ws, '*** see [[https://example.com/a][the new site]]! now')
-    // ← over the "!", then ← stops before the mark, at the label's end
-    // (your answer, 2026-10-17): typing there goes on with the label.
+    await saved(ws, '*** see [[https://example.com/a][the site]]! now')
     await page.keyboard.press('ArrowLeft')
-    await page.keyboard.press('ArrowLeft')
-    await page.keyboard.type('s')
-    await saved(ws, '*** see [[https://example.com/a][the new sites]]! now')
-    // At the start, from the keyboard: beside it.
-    for (let i = 0; i < 'the new sites'.length; i++) await page.keyboard.press('ArrowLeft')
-    await page.keyboard.type('>')
-    await saved(ws, '*** see >[[https://example.com/a][the new sites]]! now')
+    await page.keyboard.press('Backspace')
+    await expect(link).toHaveAttribute('data-selected', 'true')
+    await saved(ws, '*** see [[https://example.com/a][the site]]! now')
+    await page.keyboard.press('Backspace')
+    await saved(ws, '*** see ! now')
+    await expect(see.locator('.web-link')).toHaveCount(0)
+    await page.keyboard.press('Meta+z')
+    await saved(ws, '*** see [[https://example.com/a][the site]]! now')
   } finally {
     await ws.close()
   }
 })
 
-test('typing over a whole label keeps the link, the text its new label, a dead key too', async () => {
+test('Enter on a selected web link, its toolbar’s Edit link, or a double press opens Edit link', async () => {
   const ws = await launchWith(SOURCE)
   const { page } = ws
   try {
     await gotoSection(page, 'Home')
     const see = row(page, /^see/)
-    await see.click()
-    // The label selected as a drag over it would.
-    await select(page, see, 'the site')
-    await page.keyboard.type('Docs')
+    const editor = page.locator('.link-label-editor')
+    const label = editor.getByLabel('Link label')
+    const address = editor.getByLabel('Link address')
+    const { mid } = await textBox(see, 'the site')
+    await page.mouse.click(mid.x, mid.y)
+    await page.keyboard.press('Enter')
+    await expect(label).toBeFocused()
+    await expect(address).toHaveValue('https://example.com/a')
+    await label.fill('Docs')
+    await page.keyboard.press('Enter')
     await saved(ws, '*** see [[https://example.com/a][Docs]] now')
-    await expect(see.locator('a.web-link')).toHaveText('Docs')
-    // To the link's very end, past the label's ending space.
-    await see.locator('a.web-link').evaluate((a) => {
-      const r = document.createRange()
-      r.selectNodeContents(a)
-      getSelection()!.removeAllRanges()
-      getSelection()!.addRange(r)
-    })
-    await page.keyboard.type('Guide')
-    await saved(ws, '*** see [[https://example.com/a][Guide]] now')
-    // A dead key's accent at the label's end, as a Portuguese keyboard types it.
-    await page.keyboard.type(' p')
-    const cdp = await page.context().newCDPSession(page)
-    await cdp.send('Input.imeSetComposition', { text: '´', selectionStart: 1, selectionEnd: 1 })
-    await cdp.send('Input.insertText', { text: 'á' })
-    await page.keyboard.type('g')
-    await saved(ws, '*** see [[https://example.com/a][Guide pág]] now')
+    await expect(see).toHaveText('see Docs now')
+
+    const docs = await textBox(see, 'Docs')
+    await page.mouse.click(docs.mid.x, docs.mid.y)
+    await toolbar(page).locator('[data-action="link.edit"]').click()
+    await expect(label).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(editor).toHaveCount(0)
+
+    await page.mouse.dblclick(docs.mid.x, docs.mid.y)
+    await expect(label).toBeFocused()
+    await address.fill('example.org')
+    await page.keyboard.press('Enter')
+    await saved(ws, '*** see [[https://example.org][Docs]] now')
   } finally {
     await ws.close()
   }
@@ -180,9 +225,9 @@ test('an address pasted over selected text links it, undone in one step', async 
     await app.evaluate(({ clipboard }) => clipboard.writeText('https://docs.example.com/guide'))
     await page.keyboard.press('Meta+v')
     await saved(ws, '*** read [[https://docs.example.com/guide][the docs]] today ok')
-    await expect(read.locator('a.web-link')).toHaveText('the docs')
-    // Over a selection inside it: its new address.
-    await select(page, read, 'docs')
+    await expect(read.locator('.web-link')).toHaveText('the docs')
+    // Over the link, selected whole: its new address.
+    await selectAround(read, '.web-link')
     await app.evaluate(({ clipboard }) => clipboard.writeText('example.org'))
     await page.keyboard.press('Meta+v')
     await saved(ws, '*** read [[https://example.org][the docs]] today ok')
@@ -198,83 +243,41 @@ test('an address pasted over selected text links it, undone in one step', async 
   }
 })
 
-test('an address pasted alone is a web link to itself, its label edited in place', async () => {
+test('an address pasted alone is a web link to itself, and one typed is a pill once its word ends', async () => {
   const ws = await launchWith(SOURCE)
   const { app, page } = ws
   try {
     await gotoSection(page, 'Home')
     await page.locator('.outline-item-add-row').first().click()
-    await expect(page.locator('.outline-item-row .block-editor-input:focus')).toHaveCount(1)
+    await expect(caretRow(page)).toHaveCount(1)
     await app.evaluate(({ clipboard }) => clipboard.writeText('https://pasted.example.com/page'))
     await page.keyboard.press('Meta+v')
     // Org's link with no description: Emacs shows the address, as before.
     await saved(ws, '*** [[https://pasted.example.com/page]]\n')
-    const pasted = page.locator('a.web-link', { hasText: 'https://pasted.example.com/page' })
-    await expect(pasted).toHaveCount(1)
-    // The label is the text as pasted, and takes typing inside it.
-    const box = await textBox(pasted, 'pasted')
-    await page.mouse.click(box.start.x - 1, box.start.y)
-    await page.keyboard.type('my ')
-    await saved(ws, '*** [[https://pasted.example.com/page][https://my pasted.example.com/page]]\n')
+    await expect(page.locator('.web-link', { hasText: 'https://pasted.example.com/page' })).toHaveCount(1)
     // With no scheme, the label keeps the text as pasted.
     await page.locator('.outline-item-add-row').first().click()
-    await expect(page.locator('.outline-item-row .block-editor-input:focus')).toHaveText('')
+    await expect(caretRow(page)).toHaveText('')
     await app.evaluate(({ clipboard }) => clipboard.writeText('example.org'))
     await page.keyboard.press('Meta+v')
     await saved(ws, '*** [[https://example.org][example.org]]\n')
-  } finally {
-    await ws.close()
-  }
-})
 
-test('a web link, labelled or bare, shows its mark after it, and a caret at a labelled link’s end stands past it', async () => {
-  const ws = await launchWith(SOURCE)
-  const { page } = ws
-  try {
-    await gotoSection(page, 'Home')
-    // Fluent's `open`, drawn by CSS in the link's end padding: no text in
-    // the row.
-    const mark = (sel: string) =>
-      page.locator(sel).first().evaluate((el) => {
-        const style = getComputedStyle(el)
-        return { mask: style.maskImage.includes('url("data:image/svg+xml'), room: parseFloat(style.paddingRight) }
-      })
-    expect((await mark('a.web-link')).mask).toBe(true)
-    await expect(row(page, /^see/)).toHaveText('see the site now')
-    // A bare address takes it too, once it is a link.
+    // Typed: plain text while its word is typed, a pill at the space after it,
+    // its text the file's.
     await row(page, /^read/).click()
-    await page.keyboard.type(' at https://z.example.org then')
+    await page.keyboard.press('End')
+    await page.keyboard.type(' at https://z.example.org')
+    await expect(page.locator('.auto-link')).toHaveCount(0)
+    await page.keyboard.type(' then')
     await expect(page.locator('.auto-link')).toHaveText('https://z.example.org')
-    expect((await mark('.auto-link')).mask).toBe(true)
-
-    // A click on the mark: the caret stands after it, typing beside.
-    const see = row(page, /^see/)
-    const box = (await see.locator('a.web-link').boundingBox())!
-    await page.mouse.click(box.x + box.width - 4, box.y + box.height / 2)
-    await page.waitForTimeout(150)
-    const caretX = () => page.evaluate(() => {
-      const c = document.querySelector('.drawn-caret')!.getBoundingClientRect()
-      return c.left + c.width / 2
-    })
-    expect(Math.abs((await caretX()) - (box.x + box.width))).toBeLessThanOrEqual(1.5)
-    // ← stands before the mark, at the label's end.
-    await page.keyboard.press('ArrowLeft')
-    await page.waitForTimeout(150)
-    const end = (await textBox(see, 'the site')).end
-    expect(Math.abs((await caretX()) - end.x)).toBeLessThanOrEqual(2)
-    await page.keyboard.press('ArrowRight')
-    await page.keyboard.type('!')
-    await saved(ws, '*** see [[https://example.com/a][the site]]! now')
+    await expect(page.locator('.auto-link')).toHaveAttribute('contenteditable', 'false')
+    await saved(ws, '*** read the docs today at https://z.example.org then')
   } finally {
     await ws.close()
   }
 })
 
-test('the mark stays beside the link’s last letter, wherever the row wraps', async () => {
-  // Your Inbox, 2026-10-27: the mark wrapped onto the next line alone. It
-  // was a box after the text, which a line can break before (34 of these
-  // widths for the address, 13 for the label); in the link's end padding it
-  // goes where the last letter goes.
+test('the globe stands on the line of the label’s first letter, wherever the row wraps', async () => {
   const ws = await launchWith(`* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** Read more at https://example.com/some/path/to/a/page now
@@ -283,26 +286,24 @@ ${drawer('wl000000-0000-4000-a000-000000000012')}`)
   const { page } = ws
   try {
     await gotoSection(page, 'Home')
-    for (const sel of ['.auto-link', 'a.web-link']) {
+    for (const sel of ['.auto-link', '.web-link']) {
       await expect(page.locator(sel)).toHaveCount(1)
       // Each width the row can take, from narrow to wide: the widths where
-      // the link's last box (its end, mark and all) is on a later line than
-      // its last letter, or reaches past the row.
+      // the pill's first box, which the mark starts, is on another line than
+      // the label's first letter.
       const astray = await page.locator(sel).evaluate((link) => {
         const editor = link.closest<HTMLElement>('.block-editor-input')!
-        const text = [...link.childNodes].filter((n): n is Text => n.nodeType === Node.TEXT_NODE).pop()!
-        const end = (text.textContent ?? '').replace(/​/g, '').length
+        const text = link.querySelector('.web-link-label')!.firstChild as Text
         const out: number[] = []
         editor.style.flex = '0 0 auto'
         for (let w = 120; w <= 640; w++) {
           editor.style.width = `${w}px`
           const letter = document.createRange()
-          letter.setStart(text, end - 1)
-          letter.setEnd(text, end)
+          letter.setStart(text, 0)
+          letter.setEnd(text, 1)
           const l = letter.getBoundingClientRect()
-          const rects = link.getClientRects()
-          const last = rects[rects.length - 1]!
-          if (last.top > l.top + l.height / 2 || last.right > editor.getBoundingClientRect().right + 0.5) out.push(w)
+          const first = link.getClientRects()[0]!
+          if (Math.abs(first.top + first.height / 2 - (l.top + l.height / 2)) > l.height / 2 || first.left < editor.getBoundingClientRect().left - 0.5) out.push(w)
         }
         return out
       })
@@ -313,7 +314,49 @@ ${drawer('wl000000-0000-4000-a000-000000000012')}`)
   }
 })
 
-test('the Link picker takes an address, opens on a link’s own, and takes it off', async () => {
+test('the globe’s centre is the capitals’ centre, at rest and selected, in both themes', async () => {
+  const ws = await launchWith(`* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** SEE [[https://example.com/x][OK 2026]] NOW
+${drawer('wl000000-0000-4000-a000-000000000021')}`)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    const see = row(page, /^SEE/)
+    const link = see.locator('.web-link')
+    for (const theme of ['light', 'dark'] as const) {
+      await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme)
+      for (const selected of [false, true]) {
+        if (selected) {
+          const { mid } = await textBox(see, 'OK 2026')
+          await page.mouse.click(mid.x, mid.y)
+          await expect(link).toHaveAttribute('data-selected', 'true')
+          // Its toolbar would draw over the line above: out of the way.
+          await toolbar(page).evaluate((t) => (t.style.visibility = 'hidden'))
+        }
+        // The mark: from the pill's start to a pixel short of its label's,
+        // clear of the label's line.
+        const clip = await link.evaluate((pill) => {
+          const box = pill.getClientRects()[0]!
+          const label = pill.querySelector('.web-link-label')!.getBoundingClientRect()
+          return { x: box.left, y: box.top - 2, width: label.left - box.left - 1, height: box.height + 4 }
+        })
+        const mark = await inkIn(page, clip, selected ? 120 : 60)
+        expect(mark, `${theme}, selected ${selected}`).not.toBeNull()
+        const caps = await textInk(page, see, selected ? 'SEE' : 'OK 2026')
+        expect(Math.abs(centreBelow(mark!, caps)), `${theme}, selected ${selected}`).toBeLessThanOrEqual(0.75)
+        if (selected) {
+          await page.keyboard.press('Escape')
+          await expect(link).not.toHaveAttribute('data-selected', 'true')
+        }
+      }
+    }
+  } finally {
+    await ws.close()
+  }
+})
+
+test('the Link picker takes an address, opens on a link a selection covers, and takes it off', async () => {
   const ws = await launchWith(SOURCE)
   const { page } = ws
   try {
@@ -330,8 +373,9 @@ test('the Link picker takes an address, opens on a link’s own, and takes it of
     await page.keyboard.press('Enter')
     await saved(ws, '*** read the [[https://example.com/docs][docs]] today')
 
-    // Inside the link, Link opens on its address, selected.
-    await select(page, read, 'oc')
+    // Over the link, Link opens on its address, selected.
+    await read.click()
+    await selectAround(read, '.web-link')
     await page.keyboard.type('@')
     await expect(search).toHaveValue('https://example.com/docs')
     expect(await search.evaluate((i: HTMLInputElement) => [i.selectionStart, i.selectionEnd])).toEqual([0, 'https://example.com/docs'.length])
@@ -339,11 +383,12 @@ test('the Link picker takes an address, opens on a link’s own, and takes it of
     await page.keyboard.press('Enter')
     await saved(ws, '*** read the [[https://example.net][docs]] today')
 
-    await select(page, read, 'docs')
+    await read.click()
+    await selectAround(read, '.web-link')
     await page.keyboard.type('@')
     await page.locator('.mention-autocomplete-item', { hasText: 'Remove link' }).click()
     await saved(ws, '*** read the docs today')
-    await expect(read.locator('a.web-link')).toHaveCount(0)
+    await expect(read.locator('.web-link')).toHaveCount(0)
   } finally {
     await ws.close()
   }

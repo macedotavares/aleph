@@ -8,24 +8,33 @@ import { isModKey } from '../lib/keys.js'
 // hidden — the next arrow steps past, Backspace or Delete takes it in two
 // steps, Enter is the click (an image toggles its figure, any other file
 // opens), Escape and typing step out, and the click that expands a figure
-// selects its chip too. The state is DOM-mirrored (`data-selected`) like
-// the pill's, held per row here; a re-render that rebuilds the editor
-// drops it, which is a deselect.
+// selects its chip too. A web link's pill selects the same way, its
+// toolbar showing while it is selected (docs/plans/web-link-pill.md). The
+// state is DOM-mirrored (`data-selected`) like the pill's, held per row
+// here; a re-render that rebuilds the editor drops it, which is a deselect.
 export function useChipSelection({
   divRef,
   onRemove,
   onActivate,
+  onSelect,
 }: {
   divRef: RefObject<HTMLElement | null>
-  onRemove: (path: string) => void
+  onRemove: (chip: HTMLElement) => void
   onActivate: (chip: HTMLElement) => void
+  /** The chip now selected, or null once none is. */
+  onSelect?: (chip: HTMLElement | null) => void
 }) {
   const selectedRef = useRef<HTMLElement | null>(null)
+  const onSelectRef = useRef(onSelect)
+  onSelectRef.current = onSelect
 
   const clearChipSelection = useCallback(() => {
     const chip = selectedRef.current
     selectedRef.current = null
-    if (chip) delete chip.dataset['selected']
+    if (chip) {
+      delete chip.dataset['selected']
+      onSelectRef.current?.(null)
+    }
   }, [])
 
   const selectChip = useCallback(
@@ -33,6 +42,7 @@ export function useChipSelection({
       clearChipSelection()
       chip.dataset['selected'] = 'true'
       selectedRef.current = chip
+      onSelectRef.current?.(chip)
     },
     [clearChipSelection],
   )
@@ -43,6 +53,7 @@ export function useChipSelection({
     if (!chip) return null
     if (!chip.isConnected || !divRef.current?.contains(chip)) {
       selectedRef.current = null
+      onSelectRef.current?.(null)
       return null
     }
     return chip
@@ -67,9 +78,8 @@ export function useChipSelection({
         }
         if (e.key === 'Backspace' || e.key === 'Delete') {
           e.preventDefault()
-          const path = selected.dataset['filePath']
           clearChipSelection()
-          if (path) onRemove(path)
+          onRemove(selected)
           return true
         }
         if (e.key === 'ArrowRight' || e.key === 'ArrowLeft' || e.key === 'Escape') {
@@ -130,9 +140,8 @@ export function useChipSelection({
       e.preventDefault()
       e.clipboardData.setData('text/plain', text)
       if (e.type === 'cut') {
-        const path = chip.dataset['filePath']
         clearChipSelection()
-        if (path) onRemove(path)
+        onRemove(chip)
       }
       return true
     },

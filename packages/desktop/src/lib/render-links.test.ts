@@ -134,15 +134,16 @@ describe('splitUrlSegments', () => {
 })
 
 describe('linkifyTextToHtml', () => {
-  it('wraps detected URLs in `.auto-link` spans', () => {
+  it('draws detected URLs as `.auto-link` pills, their text as written', () => {
     const html = linkifyTextToHtml('visit example.com today')
-    expect(html).toContain(`<span class="auto-link" title="${AUTO_LINK_HINT}">example.com</span>`)
+    expect(html).toContain('<span class="auto-link" contenteditable="false" data-href="https://example.com" data-site="example.com"')
+    expect(html).toContain(`title="https://example.com\n${AUTO_LINK_HINT}"><span class="web-link-label">example.com</span></span>`)
   })
 
   it('escapes HTML in non-URL text', () => {
     const html = linkifyTextToHtml('1 < 2 see foo.com')
     expect(html).toContain('1 &lt; 2 see')
-    expect(html).toContain(`<span class="auto-link" title="${AUTO_LINK_HINT}">foo.com</span>`)
+    expect(html).toContain('<span class="web-link-label">foo.com</span>')
   })
 
   it('escapes HTML inside URL text too', () => {

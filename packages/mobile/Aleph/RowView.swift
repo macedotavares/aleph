@@ -159,7 +159,7 @@ struct RowContent: View {
     }
 
     private var text: some View {
-        Text(RowText.text(of: node, tags: graph.snapshot?.tags ?? [:], isTag: graph.derived.tagOf[id] != nil))
+        RowText.text(of: node, tags: graph.snapshot?.tags ?? [:], icons: graph.siteIcons, isTag: graph.derived.tagOf[id] != nil)
             .font(font)
             .lineSpacing(leading)
             .foregroundStyle(Ink.ink)

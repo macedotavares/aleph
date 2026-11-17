@@ -10,6 +10,7 @@ import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
+import { centreBelow, inkIn, textInk } from './ink.js'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
 
 const STAMP = '[2026-10-09 Fri 09:00]'
@@ -45,6 +46,15 @@ test.beforeAll(async () => {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
       res.end('<!doctype html><html><head></head><body>nothing here</body></html>')
       return
+    }
+    // A site's front page naming its icon, as the stand-in serves it (docs/plans/web-link-pill.md).
+    if (req.url === '/site/127.0.0.1/') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
+      return res.end('<!doctype html><html><head><link rel="icon" type="image/svg+xml" href="/site-icon.svg"></head><body>home</body></html>')
+    }
+    if (req.url === '/site-icon.svg') {
+      res.writeHead(200, { 'Content-Type': 'image/svg+xml' })
+      return res.end(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><rect width="16" height="16" rx="3" fill="#c03020"/></svg>`)
     }
     if (req.url === '/cover.png') {
       res.writeHead(200, { 'Content-Type': 'image/png' })
@@ -411,6 +421,50 @@ ${drawer('md300000-0000-4000-a000-000000000042')}`
     }
     // The sign-in page's own title never stands for the page.
     await expect(cards.filter({ hasText: 'Sign in to continue' })).toHaveCount(0)
+  } finally {
+    await ws.close()
+  }
+})
+
+// docs/plans/web-link-pill.md: every web link's pill shows its site's icon
+// once you've said yes to the site, read from the site itself, and nothing
+// before; its centre on the capitals', in both themes.
+test("a web link's pill shows its site's icon once its site is said yes to, and none is read before", async () => {
+  requests = []
+  const source = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** ${origin}/moss
+${drawer('md300000-0000-4000-a000-000000000051')}*** READ ${origin}/moss NOW
+${drawer('md300000-0000-4000-a000-000000000052')}`
+  const ws = await launchWith(source, { env: { ALEPH_SITE_ICON_URL: origin } })
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Home')
+    const pills = page.locator('.block-editor-input .auto-link')
+    await expect(pills).toHaveCount(2)
+    const icon = (i: number) => pills.nth(i).evaluate((p) => getComputedStyle(p, '::before').backgroundImage)
+    await expect(page.locator('.web-embed-ask')).toHaveCount(1)
+    // Before a yes: the globe, and nothing asked of the site.
+    expect(await icon(0)).toBe('none')
+    expect(requests.filter((r) => r.startsWith('/site'))).toEqual([])
+    await page.locator('.web-embed-ask').getByRole('button', { name: 'Show', exact: true }).click()
+    await expect.poll(() => icon(0)).toContain('data:image/svg+xml')
+    expect(await icon(1)).toContain('data:image/svg+xml')
+    expect(requests.filter((r) => r.startsWith('/site'))).toEqual(['/site/127.0.0.1/', '/site-icon.svg'])
+
+    const row = page.locator('.block-editor-input', { hasText: /^READ/ })
+    const pill = row.locator('.auto-link')
+    for (const theme of ['light', 'dark'] as const) {
+      await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme)
+      const clip = await pill.evaluate((p) => {
+        const box = p.getClientRects()[0]!
+        const label = p.querySelector('.web-link-label')!.getBoundingClientRect()
+        return { x: box.left, y: box.top - 2, width: label.left - box.left - 1, height: box.height + 4 }
+      })
+      const mark = await inkIn(page, clip)
+      expect(mark, theme).not.toBeNull()
+      expect(Math.abs(centreBelow(mark!, await textInk(page, row, 'READ'))), theme).toBeLessThanOrEqual(0.75)
+    }
   } finally {
     await ws.close()
   }

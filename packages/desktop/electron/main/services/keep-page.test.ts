@@ -8,7 +8,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import { LIBRARY_BLOCK_ID } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, MONTH_NAMES } from '@aleph/shared'
 import { HOME, SOURCE } from '../../../test-support/writer-workspace.js'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
@@ -16,7 +16,8 @@ import { serializeWorkspace } from '../org-sync/sync.js'
 import { TAGS_BLOCK_ID } from '@aleph/shared'
 import { createBlock, getBlockProperties, getBlockTags, updateBlock } from './blocks.js'
 import type { Ctx } from './context.js'
-import { makeKeptPage } from './keep-page.js'
+import { keptPagesOf, makeKeptPage } from './keep-page.js'
+import { trashBlock } from './trash.js'
 import { getChildren } from './placements.js'
 import { positionAfterLast } from './positions.js'
 
@@ -122,6 +123,8 @@ describe('a kept page', () => {
     expect(getBlockTags(ctx(), again.pageId).map((t) => t.tag)).toEqual(['guardada'])
     const fields = Object.fromEntries(getBlockProperties(ctx(), again.pageId).map((p) => [p.key, p.values.map((v) => (v as { value: string }).value)]))
     expect(fields['URL']).toEqual(['https://example.com/b'])
+    // The link's toolbar finds the kept page by the field's role, renamed too.
+    expect(keptPagesOf(ctx(), 'https://example.com/b').map((p) => p.id)).toEqual([again.pageId])
     expect(fields['Guardada em']).toHaveLength(1)
     expect(fields['Archived at']).toEqual(['https://web.archive.org/b'])
     expect(fields['Cópia']).toEqual(['[[file:assets/B.html][B]]'])
@@ -131,5 +134,26 @@ describe('a kept page', () => {
     expect(named('Local copy')).toEqual([])
     expect(named('Picture')).toEqual([])
     expect(named('page')).toEqual([])
+  })
+
+  // docs/plans/web-link-pill.md: a link's toolbar shows Open page once its
+  // address has a kept page, and keeping it again adds today's version beside it.
+  it('is found by its address, the newest first, and today\'s version beside it is dated', () => {
+    const row = createBlock(ctx(), 'https://example.com/a', null, HOME, positionAfterLast(db, HOME)).block.id
+    expect(keptPagesOf(ctx(), 'https://example.com/a')).toEqual([])
+    const first = makeKeptPage(ctx(), { rowId: row, url: 'https://example.com/a', title: 'Example', blocks: null, copy: null, archived: ['https://web.archive.org/a'] })
+    expect(first.title).toBe('Example')
+    db.prepare('UPDATE blocks SET created_at = created_at - 60000 WHERE id = ?').run(first.pageId)
+    const second = makeKeptPage(ctx(), { rowId: row, url: 'https://example.com/a', title: 'Example', blocks: null, copy: null, archived: ['https://web.archive.org/a2'] })
+    const d = new Date()
+    expect(second.title).toBe(`Example (${d.getDate()} ${MONTH_NAMES[d.getMonth()]} ${d.getFullYear()})`)
+    expect(keptPagesOf(ctx(), 'https://example.com/a')).toEqual([
+      { id: second.pageId, title: second.title },
+      { id: first.pageId, title: 'Example' },
+    ])
+    // Another address finds none; a page in the Trash isn't found.
+    expect(keptPagesOf(ctx(), 'https://example.com/b')).toEqual([])
+    trashBlock(ctx(), second.pageId)
+    expect(keptPagesOf(ctx(), 'https://example.com/a').map((p) => p.id)).toEqual([first.pageId])
   })
 })

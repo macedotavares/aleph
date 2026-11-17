@@ -26,7 +26,7 @@ export interface SnapshotBuilt {
 /** What the main process asks of the thread. */
 export type SnapshotRequest =
   | { type: 'build'; id: number }
-  | { type: 'write'; id: number; results: Array<[string, string[]]>; sha: string }
+  | { type: 'write'; id: number; results: Array<[string, string[]]>; sha: string; siteIcons: Record<string, string> }
   /** The index was built again, under the same path. */
   | { type: 'reopen' }
 
@@ -40,8 +40,8 @@ export interface SnapshotReply {
 export interface SnapshotBuilds {
   /** Build the snapshot from the index as the last save left it; null with no record, or a write since. */
   build(): Promise<SnapshotBuilt | null>
-  /** Write the snapshot last built, its search nodes holding `results`, run on the file `sha`. */
-  write(results: ReadonlyMap<string, readonly string[]>, sha: string): Promise<void>
+  /** Write the snapshot last built, its search nodes holding `results`, run on the file `sha`, with the sites' icons. */
+  write(results: ReadonlyMap<string, readonly string[]>, sha: string, siteIcons: Readonly<Record<string, string>>): Promise<void>
   /** The index was built again. */
   reopened(): void
   stop(): void
@@ -70,11 +70,14 @@ export class SnapshotBuilder {
     }
   }
 
-  /** The snapshot built last, written with `results`; nothing without one. */
-  write(results: ReadonlyMap<string, readonly string[]>, sha: string): void {
+  /** The snapshot built last, written with `results` and the sites' icons; nothing without one. */
+  write(results: ReadonlyMap<string, readonly string[]>, sha: string, siteIcons: Readonly<Record<string, string>> = {}): void {
     const snapshot = this.built
     this.built = null
-    if (snapshot !== null) writeSnapshot(this.folder, withResults(snapshot, results, sha))
+    if (snapshot === null) return
+    const written = withResults(snapshot, results, sha)
+    if (Object.keys(siteIcons).length > 0) written.siteIcons = { ...siteIcons }
+    writeSnapshot(this.folder, written)
   }
 }
 
@@ -86,7 +89,7 @@ export function snapshotsHere(folder: string, db: () => Database | null): Snapsh
       const open = db()
       return open === null ? null : builder.build(open)
     },
-    write: async (results, sha) => builder.write(results, sha),
+    write: async (results, sha, siteIcons) => builder.write(results, sha, siteIcons),
     reopened: () => {},
     stop: () => {},
   }
@@ -145,11 +148,11 @@ export function startSnapshotThread(options: { workerPath: string; indexPath: st
       if (reply.error !== undefined) throw new Error(reply.error)
       return reply.built ?? null
     },
-    async write(results, sha) {
-      if (builtHere) return here.write(results, sha)
+    async write(results, sha, siteIcons) {
+      if (builtHere) return here.write(results, sha, siteIcons)
       const thread = start()
       if (thread === null) return
-      const reply = await ask({ type: 'write', id: nextId++, results: [...results].map(([id, ids]) => [id, [...ids]]), sha }, thread)
+      const reply = await ask({ type: 'write', id: nextId++, results: [...results].map(([id, ids]) => [id, [...ids]]), sha, siteIcons: { ...siteIcons } }, thread)
       if (reply?.error !== undefined) throw new Error(reply.error)
     },
     reopened() {

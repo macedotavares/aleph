@@ -38,3 +38,13 @@ export interface KeptPage {
   title: string
   failed: Array<keyof KeepParts>
 }
+
+/**
+ * A kept page of an address (docs/plans/web-link-pill.md): a link's
+ * toolbar shows Open page once there is one, and keeping the address again
+ * adds today's version beside it, its title dated.
+ */
+export interface KeptPageRef {
+  id: string
+  title: string
+}

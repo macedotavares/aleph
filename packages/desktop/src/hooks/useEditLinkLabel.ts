@@ -3,7 +3,7 @@ import { useDataVersion } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
 import { flushTextEdit, historyStore } from '../services/history/index.js'
 import { serializeEditorDOM } from '../lib/editor-dom.js'
-import { WEB_LINK_END, contentToPlainText, normalizeAutoLinkUrl, webLinkHtml } from '../lib/render-links.js'
+import { contentToPlainText, normalizeAutoLinkUrl, webLinkHtml } from '../lib/render-links.js'
 
 /**
  * Edit the label of one inline link pill (O2, [151]), as one undoable edit
@@ -35,18 +35,14 @@ export function useEditLinkLabel(
     const typedHref = newHref?.trim() ?? ''
     const href = typedHref === '' ? was : normalizeAutoLinkUrl(typedHref)
     if (href === '') return
-    const shown = (link.textContent ?? '').replaceAll(WEB_LINK_END, '')
+    const shown = link.textContent ?? ''
     // An empty label is the address; a label that was the old address follows the new one.
     const next = label.trim() === '' || label.trim() === was ? href : label.trim()
     if (next === shown && href === was && !(bare && next !== href)) return
     flushTextEdit()
-    if (bare || href !== was) {
-      const holder = document.createElement('span')
-      holder.innerHTML = webLinkHtml(href, next, true)
-      link.replaceWith(holder.firstElementChild!)
-    } else {
-      link.textContent = `${next}${WEB_LINK_END}`
-    }
+    const holder = document.createElement('span')
+    holder.innerHTML = webLinkHtml(href, next)
+    link.replaceWith(holder.firstElementChild!)
     await localDataService.updateBlock(blockId, serializeEditorDOM(editor), null)
     bump()
   }, [editorRef, blockId, bump])

@@ -1,26 +1,16 @@
-import { useLayoutEffect, useRef } from 'react'
-import { createPortal } from 'react-dom'
-import { autoUpdate, computePosition, flip, offset, shift } from '@floating-ui/dom'
+import { useMemo } from 'react'
 import type { Emphasis } from '@aleph/shared'
 import { readActions } from '../lib/action-registry.js'
 import { catalogAction } from '../lib/action-catalog.js'
 import { formatKeys } from '../lib/actions.js'
 import { effectiveKeys } from '../lib/keymap.js'
-import { chromeInset } from '../lib/chrome.js'
-import { popFrom } from '../lib/overlay-motion.js'
 import { takesLinks } from '../lib/text-commands.js'
 import { SELECTION_MOVED_EVENT, useSelectionToolbar, type SelectionToolbarState } from '../hooks/useSelectionToolbar.js'
-import { Icon } from './Icon.js'
-
-// Between the selection and the toolbar, and from the window's edges.
-const GAP = 8
-const EDGE = 8
-
-type ButtonIcon = 'text_bold' | 'text_italic' | 'text_underline' | 'text_strikethrough' | 'code' | 'highlight' | 'link' | 'text_clear_formatting' | 'search'
+import { FloatingToolbar, ToolbarButton, ToolbarRule, type ToolbarAnchor, type ToolbarIcon } from './FloatingToolbar.js'
 
 interface Button {
   id: string
-  icon: ButtonIcon
+  icon: ToolbarIcon
   /** The style it shows on for, when the whole selection has it. */
   on?: Emphasis | 'code'
   /** It hands the selection to a surface of its own: the toolbar goes first. */
@@ -44,27 +34,22 @@ const TOOLS: readonly Button[] = [
 /**
  * The selection toolbar (docs/plans/selection-toolbar.md, design-system
  * D86): the styles, Link, Clear formatting and Search, over a mouse
- * selection in a row or a page's title. Each button runs the palette's
- * action of the same id (K1), so the toolbar, the palette and Settings ›
- * Shortcuts are one set. The buttons never take the focus, so the
- * selection stays where it is through a click.
+ * selection in a row or a page's title, on the floating toolbar's surface.
+ * Each button runs the palette's action of the same id (K1), so the
+ * toolbar, the palette and Settings › Shortcuts are one set.
  */
 export function SelectionToolbar() {
   const { state, hide } = useSelectionToolbar()
   if (state === null) return null
-  return <ToolbarSurface state={state} hide={hide} />
+  return <Toolbar state={state} hide={hide} />
 }
 
-function ToolbarSurface({ state, hide }: { state: SelectionToolbarState; hide: () => void }) {
-  const ref = useRef<HTMLDivElement>(null)
+function Toolbar({ state, hide }: { state: SelectionToolbarState; hide: () => void }) {
   const { editor } = state
-
-  useLayoutEffect(() => {
-    const el = ref.current
-    if (!el) return
-    // The selection's box, live: it moves as the page scrolls and the text
-    // under it changes.
-    const reference = {
+  // The selection's box, live: it moves as the page scrolls and the text
+  // under it changes.
+  const anchor = useMemo<ToolbarAnchor>(
+    () => ({
       contextElement: editor,
       getBoundingClientRect: (): DOMRect => {
         const sel = window.getSelection()
@@ -74,36 +59,9 @@ function ToolbarSurface({ state, hide }: { state: SelectionToolbarState; hide: (
         }
         return editor.getBoundingClientRect()
       },
-    }
-    const padding = { top: chromeInset(), right: EDGE, bottom: EDGE, left: EDGE }
-    let first = true
-    const update = () => {
-      void computePosition(reference, el, {
-        strategy: 'fixed',
-        placement: 'top',
-        middleware: [offset(GAP), flip({ padding }), shift({ padding })],
-      }).then(({ x, y, placement }) => {
-        el.style.left = `${x}px`
-        el.style.top = `${y}px`
-        if (first) {
-          // It grows from the selection's edge it stands on.
-          first = false
-          const at = reference.getBoundingClientRect()
-          const anchor = { x: at.left + at.width / 2, y: placement.startsWith('top') ? at.top : at.bottom }
-          const { transformOrigin, popDy } = popFrom(anchor, { left: x, top: y, height: el.offsetHeight })
-          el.style.transformOrigin = transformOrigin
-          el.style.setProperty('--pop-dy', popDy)
-          el.style.visibility = 'visible'
-        }
-      })
-    }
-    const stop = autoUpdate(reference, el, update)
-    window.addEventListener(SELECTION_MOVED_EVENT, update)
-    return () => {
-      stop()
-      window.removeEventListener(SELECTION_MOVED_EVENT, update)
-    }
-  }, [editor])
+    }),
+    [editor],
+  )
 
   const run = (b: Button) => {
     if (b.leaves) hide()
@@ -113,44 +71,30 @@ function ToolbarSurface({ state, hide }: { state: SelectionToolbarState; hide: (
   const button = (b: Button) => {
     const action = catalogAction(b.id)
     const keys = effectiveKeys(b.id, action?.keys)
-    const name = action?.name.replace(/…$/u, '') ?? b.id
-    const on = isOn(b)
     return (
-      <button
+      <ToolbarButton
         key={b.id}
-        type="button"
-        className="btn btn--ghost selection-toolbar-btn"
-        data-action={b.id}
-        aria-label={name}
-        aria-pressed={on}
-        title={keys === undefined ? name : `${name} ${formatKeys(keys)}`}
-        // The selection stays in the editor: the press never takes the focus.
-        onMouseDown={(e) => e.preventDefault()}
-        onClick={() => run(b)}
-      >
-        <Icon name={b.icon} size={16} />
-      </button>
+        icon={b.icon}
+        name={action?.name.replace(/…$/u, '') ?? b.id}
+        keys={keys === undefined ? undefined : formatKeys(keys)}
+        pressed={isOn(b)}
+        action={b.id}
+        onRun={() => run(b)}
+      />
     )
   }
 
-  return createPortal(
-    <div
-      ref={ref}
-      className="overlay-surface selection-toolbar"
-      role="toolbar"
-      aria-label="Format"
-      style={{ position: 'fixed', top: 0, left: 0, visibility: 'hidden' }}
-    >
+  return (
+    <FloatingToolbar anchor={anchor} label="Format" moveEvent={SELECTION_MOVED_EVENT}>
       {STYLES.map(button)}
       {takesLinks(editor) && (
         <>
-          <span className="selection-toolbar-rule" aria-hidden />
+          <ToolbarRule />
           {button(LINK)}
         </>
       )}
-      <span className="selection-toolbar-rule" aria-hidden />
+      <ToolbarRule />
       {TOOLS.map(button)}
-    </div>,
-    document.body,
+    </FloatingToolbar>
   )
 }

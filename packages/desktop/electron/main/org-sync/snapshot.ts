@@ -473,6 +473,8 @@ export interface SnapshotSession {
   builds(): SnapshotBuilds
   /** A save is on its way: the snapshot waits for it, to name the file that save writes. */
   pending(): boolean
+  /** The icons of the sites said yes to, which the phone draws before their links (docs/plans/web-link-pill.md). */
+  siteIcons(): Readonly<Record<string, string>>
 }
 
 /**
@@ -628,7 +630,7 @@ export class SnapshotWriter {
         this.resultsSha = snapshot.orgSha256
       }
       this.keptResults()
-      await builds.write(this.results ?? new Map(), this.resultsSha)
+      await builds.write(this.results ?? new Map(), this.resultsSha, this.session.siteIcons())
     } catch (err) {
       console.error('[snapshot] the last snapshot could not be written:', err)
     } finally {
@@ -682,7 +684,7 @@ export class SnapshotWriter {
       this.results = results
       this.resultsSha = snapshot.orgSha256
       const written = performance.now()
-      await builds.write(results, snapshot.orgSha256)
+      await builds.write(results, snapshot.orgSha256, this.session.siteIcons())
       console.log(
         `[snapshot] written: built in ${Math.round(built)} ms, ${results.size} searches in ` +
           `${Math.round(written - searched)} ms, written in ${Math.round(performance.now() - written)} ms`,

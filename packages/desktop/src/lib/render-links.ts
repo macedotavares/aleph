@@ -16,6 +16,7 @@ import {
   figureKindOf,
   formatOrgFileLink,
   linkPieces,
+  previewSiteOf,
   readWebLinkAt,
   writeInline,
   type Emphasis,
@@ -119,15 +120,11 @@ export function splitUrlSegments(text: string): Array<{ kind: 'text' | 'url'; va
   return out
 }
 
-/** Render a plain-text string as HTML, wrapping http(s) URLs in
- * `<span class="auto-link">`. Non-URL text is HTML-escaped. */
+/** Render a plain-text string as HTML, each address in it a web link's
+ * pill (`autoLinkHtml`). Non-URL text is HTML-escaped. */
 export function linkifyTextToHtml(text: string): string {
   return splitUrlSegments(text)
-    .map((seg) =>
-      seg.kind === 'url'
-        ? `<span class="auto-link" title="${escapeHtml(AUTO_LINK_HINT)}">${escapeHtml(seg.value)}</span>`
-        : escapeHtml(seg.value),
-    )
+    .map((seg) => (seg.kind === 'url' ? autoLinkHtml(seg.value) : escapeHtml(seg.value)))
     .join('')
 }
 
@@ -230,7 +227,7 @@ export function renderLinksHTML(content: string): string {
     if (p.kind === 'text') return linkifyTextToHtml(p.text)
     if (p.kind === 'code') return inlineCodeHtml(p.text, p.mark)
     if (p.kind === 'file') return fileChipHtml(p.path, p.label)
-    if (p.kind === 'web') return webLinkHtml(p.href, p.label, false)
+    if (p.kind === 'web') return webLinkHtml(p.href, p.label)
     return linkHtml(p.id, p.label)
   })
 }
@@ -240,26 +237,33 @@ export function webLinkHint(href: string): string {
   return `${href}\n${AUTO_LINK_HINT}`
 }
 
-/** The zero-width space that ends a web link's label in the editor. */
-export const WEB_LINK_END = '\u200b'
+/**
+ * What a web link's pill carries (docs/plans/web-link-pill.md): it is one
+ * piece the caret steps over, as a link to a node is, its label set in Edit
+ * link's panel; its address for a Cmd+click and the toolbar; its site, by
+ * which the site-icons stylesheet draws the site's icon before the label
+ * (`lib/site-icons.ts`), a globe until then.
+ */
+function webPillAttrs(href: string): string {
+  const site = previewSiteOf(href)
+  return `contenteditable="false" data-href="${escapeHtml(href)}"${site === null ? '' : ` data-site="${escapeHtml(site)}"`} title="${escapeHtml(webLinkHint(href))}"`
+}
 
 /**
- * A web link drawn: its label, in the look of a bare address, its address
- * kept for a ⌘-click. In the editor it is an `<a>`, text the caret moves
- * through, since Chromium keeps typing at either edge of one outside it, as
- * Notion does (your answer, 2026-10-14); a plain click there never follows
- * it. Read-only surfaces draw a span, which a click can't follow.
+ * A web link with its label (`[[https://…][label]]`), drawn as its pill: the
+ * label in a span of its own, which takes the line a link to a node takes,
+ * so the icon before it stands clear of it.
  */
-export function webLinkHtml(href: string, label: string, editor: boolean): string {
-  const attrs = `class="web-link" data-href="${escapeHtml(href)}" title="${escapeHtml(webLinkHint(href))}"`
-  // In the editor the label ends in a zero-width space (`WEB_LINK_END`), so
-  // its end is two places, as the mark after it shows (your answer,
-  // 2026-10-17): before the space, typing goes on with the label, since
-  // Chromium moves typing out of an `<a>` only at its very end; after it,
-  // past the link, typing lands beside. A save drops it.
-  return editor
-    ? `<a ${attrs} href="${escapeHtml(href)}" draggable="false">${escapeHtml(label)}${WEB_LINK_END}</a>`
-    : `<span ${attrs}>${escapeHtml(label)}</span>`
+export function webLinkHtml(href: string, label: string): string {
+  return `<span class="web-link" ${webPillAttrs(href)}><span class="web-link-label">${escapeHtml(label)}</span></span>`
+}
+
+/**
+ * An address in a row's text, written bare, drawn as a web link's pill: its
+ * text is the address as written, which a save writes back.
+ */
+export function autoLinkHtml(raw: string): string {
+  return `<span class="auto-link" ${webPillAttrs(normalizeAutoLinkUrl(raw))}><span class="web-link-label">${escapeHtml(raw)}</span></span>`
 }
 
 /**

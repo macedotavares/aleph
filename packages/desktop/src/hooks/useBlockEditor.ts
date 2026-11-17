@@ -36,7 +36,6 @@ import {
   linkSelection,
   selectOffsets,
   selectWebLinkAround,
-  typeOverWebLinkEnd,
   unlinkSelection,
   RELOADED_TEXT_EVENT,
   type ReloadedText,
@@ -1560,16 +1559,6 @@ export function useBlockEditor({
     const inputType = (e.nativeEvent as InputEvent).inputType
     if (inputType === 'insertParagraph' || inputType === 'insertLineBreak') {
       e.preventDefault()
-    }
-    // Typing over a web link's label to its very end keeps the link, the
-    // text its new label (2026-10-17): the browser's own would take the
-    // link with the text.
-    const typed = (e.nativeEvent as InputEvent).data
-    const el0 = divRef.current
-    if (inputType === 'insertText' && typed && el0 && !codeRef.current && typeOverWebLinkEnd(el0, typed)) {
-      e.preventDefault()
-      el0.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: typed }))
-      return
     }
     // Nor does code take the browser's formatting (Cmd+B, Cmd+I), and a
     // drop lands as typed, as a paste does (C3).

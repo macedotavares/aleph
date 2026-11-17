@@ -15,7 +15,7 @@ import { CLONE_WARNING_HOLD_MS } from '../lib/motion.js'
 import { listingRow, sidebarRow } from '../lib/decoration.js'
 import { BlockPropertiesSection } from './BlockPropertiesSection.js'
 import { SearchSetupPanel } from './SearchSetupPanel.js'
-import type { BlockWithPlacement, SearchQuery } from '@aleph/shared'
+import type { BlockWithPlacement, KeptPageRef, SearchQuery } from '@aleph/shared'
 import { useBlockEditor } from '../hooks/useBlockEditor.js'
 import { useChildren } from '../hooks/useChildren.js'
 import { ListFilterContext, useListFilter } from '../contexts/ListFilterContext.js'
@@ -74,7 +74,7 @@ import { holdEnterTyping } from '../lib/enter-hold.js'
 import { useRequiredFieldPrompt } from '../hooks/useRequiredFieldPrompt.js'
 import { localDataService, rawLocalDataService } from '../services/local-data-service.js'
 import { historyStore, recordMovePlacement, recordDeleteRendering, recordRemoveEmptyRow, recordDissolveLibraryNode, recordSetTaskState, recordConvertToClone, recordSetBlockNote, recordReifyPlacementToWrapper, recordPromoteAdhocKey, flushTextEdit, attachToTextEdit } from '../services/history/index.js'
-import { getCursorOffsetWithin, removeFileChipFromEditor, selectAllContents, setCursorAt, setCursorAtEnd, setCursorBesideChip, serializeEditorDOM, setEditorContent, renderEditorHtml } from '../lib/editor-dom.js'
+import { ensureTrailingTextNode, getCursorOffsetWithin, isWebPill, removeAtomFromEditor, removeFileChipFromEditor, selectAllContents, setCursorAt, setCursorAtEnd, setCursorBesideChip, serializeEditorDOM, setEditorContent, renderEditorHtml } from '../lib/editor-dom.js'
 import { isRowHeld, SETTLE_BLUR_EVENT } from '../lib/row-hold.js'
 import { historyInView } from '../contexts/HistoryContext.js'
 import { ringRowBell } from '../lib/row-bell.js'
@@ -115,11 +115,12 @@ import { moveIntoSortedList } from '../lib/sort-off.js'
 import { entryRowKeys, viewEntries } from '../lib/view-rows.js'
 import { GroupHead } from './GroupHead.js'
 import { ViewChip } from './ViewChip.js'
-import { WebEmbed, soleWebLink } from './WebEmbed.js'
+import { KeepPage, WebEmbed, soleWebLink } from './WebEmbed.js'
+import { LinkToolbar } from './LinkToolbar.js'
 import { usePreviewSites } from '../lib/preview-sites.js'
 import { LinkLabelEditor } from './LinkLabelEditor.js'
 import { useEditLinkLabel } from '../hooks/useEditLinkLabel.js'
-import { forgetLinkPreview, openUrl } from '../lib/ipc.js'
+import { forgetLinkPreview, keptPagesOf, openUrl } from '../lib/ipc.js'
 import { useIsPinned } from '../hooks/usePinnedBlocks.js'
 import { useSelectionContext } from '../contexts/SelectionContext.js'
 import { useCodeBlock } from '../hooks/useCodeBlock.js'
@@ -554,7 +555,7 @@ function OutlineItemRow({
     if (editor.offsetParent !== null) return editor
     return editor.closest('.block-title-cell')?.querySelector<HTMLElement>('.pill-widget') ?? null
   })
-  const { navigateToTag, navigateToGraphFocused } = useNavigationContext()
+  const { navigateToTag, navigateToGraphFocused, jumpToBlock } = useNavigationContext()
   // The bullet's colour (docs/plans/tag-colours.md): a tag's own row takes
   // its colour; a tagged row blends its tags' colours in oklab, leaving out
   // a tag with none yet; a row with no tags that a template seeded takes the
@@ -2566,10 +2567,26 @@ function OutlineItemRow({
   // bridges the declaration order.
   const removeLinkRef = useRef<(path: string) => void>(() => {})
   const activateChipRef = useRef<(chip: HTMLElement) => void>(() => {})
+  // A web link's pill selects as a chip does, its toolbar showing while it
+  // is selected (docs/plans/web-link-pill.md).
+  const [linkPill, setLinkPill] = useState<HTMLElement | null>(null)
   const { handleChipKeyDown, handleChipClipboard, selectChip, clearChipSelection } = useChipSelection({
     divRef,
-    onRemove: path => removeLinkRef.current(path),
+    onRemove: chip => {
+      if (!isWebPill(chip)) {
+        if (chip.dataset['filePath']) removeLinkRef.current(chip.dataset['filePath'])
+        return
+      }
+      const el = divRef.current
+      if (!el || !el.contains(chip)) return
+      removeAtomFromEditor(chip)
+      ensureTrailingTextNode(el)
+      el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'deleteContent' }))
+    },
     onActivate: chip => activateChipRef.current(chip),
+    // A press shows the toolbar (below), an arrow against the pill selects
+    // it alone; any other selection, or none, takes the toolbar away.
+    onSelect: () => setLinkPill(null),
   })
   // A chip's single click waits out the double-click window (the collapse
   // gesture's own grace), so a rename never flickers the figure. The wait
@@ -2588,6 +2605,12 @@ function OutlineItemRow({
   // and any other file opens in its OS app. A pending click on the same
   // chip clears without firing first, so click-then-Enter toggles once.
   activateChipRef.current = (chip: HTMLElement) => {
+    // Enter on a web link's pill opens Edit link (docs/plans/web-link-pill.md).
+    if (isWebPill(chip)) {
+      clearChipSelection()
+      setWebLabelAnchor(chip)
+      return
+    }
     const path = chip.dataset['filePath']
     if (!path || chip.dataset['renaming'] === 'true') return
     settleChipClick(path)
@@ -2693,15 +2716,24 @@ function OutlineItemRow({
       onRemoveLink={removeLink}
     />
   ) : undefined
-  // The row's menu asking its link's card to keep the page, and the editor
-  // its Edit link label… opens (your Inbox of 2026-11-17).
-  const [keepAsk, setKeepAsk] = useState(0)
+  // The address whose Keep page panel shows under the row, asked by a link's
+  // toolbar or the row's menu, and the editor Edit link opens (your Inbox
+  // of 2026-11-17, docs/plans/web-link-pill.md).
+  // Each ask opens the panel afresh, a second keep of the same address too.
+  const [keeping, setKeeping] = useState<{ url: string; title: string; ask: number } | null>(null)
   const [webLabelAnchor, setWebLabelAnchor] = useState<HTMLElement | null>(null)
   // A row whose whole text is one web link: its player or card (MD3), as of
   // when the row was last left.
   const committedContent = editingFrom ?? liveBlockContent
-  const webEmbedSlot =
-    decoration.contentCell === null && soleWebLink(committedContent) !== null ? <WebEmbed content={committedContent} blockId={item.block.id} off={item.facts !== undefined ? item.facts.previewOff === true : liveBlock?.previewOff === true} keepAsk={keepAsk} onKeepDone={() => setKeepAsk(0)} titleLabel={decoration.structural} /> : undefined
+  const webCard =
+    decoration.contentCell === null && soleWebLink(committedContent) !== null ? <WebEmbed content={committedContent} blockId={item.block.id} off={item.facts !== undefined ? item.facts.previewOff === true : liveBlock?.previewOff === true} titleLabel={decoration.structural} /> : null
+  const keepPanel =
+    keeping === null ? null : (
+      <div className="web-embed" contentEditable={false}>
+        <KeepPage key={keeping.ask} url={keeping.url} blockId={item.block.id} title={keeping.title} onCancel={() => setKeeping(null)} />
+      </div>
+    )
+  const webEmbedSlot = webCard === null && keepPanel === null ? undefined : <>{webCard}{keepPanel}</>
   // How its list shows (V1), on a line of its own right above the list, under
   // the row's Properties, while the list is open: on the row's line, at the
   // right, it read as the page's and pushed the row's tags down; above the
@@ -3249,6 +3281,23 @@ function OutlineItemRow({
       }
       handleAutoLinkClick(e)
       if (e.defaultPrevented) return
+      // A web link's pill (docs/plans/web-link-pill.md): a press selects it
+      // and shows its toolbar, the caret parked after it, as a chip's press
+      // does; a double press opens Edit link. Cmd+click opened it above.
+      const webPill = e.target instanceof Element ? e.target.closest<HTMLElement>('.web-link[data-href], .auto-link[data-href]') : null
+      if (webPill !== null && e.button === 0 && !readOnly && e.currentTarget.contains(webPill)) {
+        e.preventDefault()
+        ;(e.currentTarget as HTMLElement).focus()
+        setCursorBesideChip(webPill, 'right')
+        if (e.detail > 1) {
+          clearChipSelection()
+          setWebLabelAnchor(webPill)
+          return
+        }
+        selectChip(webPill)
+        setLinkPill(webPill)
+        return
+      }
       // Virtual pills are dressed-up inline-links representing the row
       // itself (the row's content is a sole link to the link's target).
       // Clicks should position the caret around the atomic pill — same as
@@ -3273,7 +3322,7 @@ function OutlineItemRow({
       }
       void handleLinkHoist(e)
     },
-    [handleAutoLinkClick, handleLinkHoist, isVirtualPill, soleLinkTarget, openElsewhere, toggleChip, selectChip, clearChipSelection, figureOpen, settleChipClick],
+    [handleAutoLinkClick, handleLinkHoist, isVirtualPill, soleLinkTarget, openElsewhere, toggleChip, selectChip, clearChipSelection, figureOpen, settleChipClick, readOnly],
   )
 
   // If this row unmounts while a portal is open under it (host scrolled
@@ -3326,6 +3375,9 @@ function OutlineItemRow({
   }, [rowGestures, onHoist, decoration.sidebar])
 
   const menuChipRef = useRef<HTMLElement | null>(null)
+  // The web link the menu acts on: its address, the pill pressed (null for
+  // the row's one link), and its kept pages, the newest first.
+  const [menuWeb, setMenuWeb] = useState<{ url: string; pill: HTMLElement | null; kept: KeptPageRef[] } | null>(null)
   // The page the menu's chip opens, when a file node holds its file.
   const [menuChipPage, setMenuChipPage] = useState<string | null>(null)
   const handleRowContextMenu = useCallback((e: ReactMouseEvent<HTMLDivElement>) => {
@@ -3341,12 +3393,23 @@ function OutlineItemRow({
     const chip = e.target instanceof Element ? e.target.closest<HTMLElement>('.file-chip[data-file-path]') : null
     menuChipRef.current = chip && divRef.current?.contains(chip) ? chip : null
     setMenuChipPage(menuChipRef.current ? chipPageId(menuChipRef.current, item.block.id) : null)
-    setMenuPos({ x: e.clientX, y: e.clientY })
+    // A web link's pill under the press, or the row's one link: the menu's
+    // link group acts on it, read first for a kept page (docs/plans/web-link-pill.md).
+    const webPill = e.target instanceof Element ? e.target.closest<HTMLElement>('.web-link[data-href], .auto-link[data-href]') : null
+    const pressed = webPill !== null && divRef.current?.contains(webPill) ? webPill : null
+    const link = pressed?.dataset['href'] ?? (decoration.contentCell === null ? soleWebLink(committedContent) : null)
+    const at = { x: e.clientX, y: e.clientY }
+    const open = (kept: KeptPageRef[]) => {
+      setMenuWeb(link === null ? null : { url: link, pill: pressed, kept })
+      setMenuPos(at)
+    }
+    if (link === null) open([])
+    else void keptPagesOf(link).then(open, () => open([]))
     setMenuMultiTagIds(selectedTagTargets(ctx.rows, rowKey, selectedIds))
     const batch =
       selectedIds.size > 1 && selectedIds.has(rowKey) ? selectionActionsRef.current?.selectedBlockIds() ?? [] : []
     setMenuBatch(batch.length > 1 ? batch : null)
-  }, [rowKey, selectedIds, isVirtualPill, divRef, item.block.id, readOnly, menuExtras])
+  }, [rowKey, selectedIds, isVirtualPill, divRef, item.block.id, readOnly, menuExtras, decoration.contentCell, committedContent])
   const closeMenu = useCallback(() => setMenuPos(null), [])
   // `move to…` needs a placement to move: a property value has none, and
   // protected blocks stay where they are.
@@ -3357,32 +3420,51 @@ function OutlineItemRow({
   // away, and Delete, which would remove that same place, is left out
   // (your answer, 2026-11-16). Its rows and Recent's keep it.
   const isPinRow = decoration.sidebar === true && item.placement?.parentId === FAVORITES_BLOCK_ID
-  // A row whose whole text is one web link: its link's own group in the menu
-  // (your Inbox of 2026-11-17). Open link opens it in the browser. Keep
-  // page… opens the card's panel, or the
-  // panel alone where no card shows; Remove preview takes the card off this
-  // row and Show preview puts it back, the page read again, for a site you
-  // said yes to; Edit link… sets its label and its address in one panel, an
-  // empty label going back to the address.
+  // A web link's own group in the menu (your Inbox of 2026-11-17), for the
+  // pill pressed or the row whose whole text is one link
+  // (docs/plans/web-link-pill.md): Open link, in the browser; Keep page…,
+  // or once the address has a kept page, Open page and Keep today's
+  // version…, which adds a dated one beside it (your answer, 2026-11-17);
+  // on the row's own link, Remove preview, which takes the card off, or Show
+  // preview, which puts it back, the page read again, for a site you said
+  // yes to; Edit link…, its label and address in one panel, an empty label
+  // going back to the address. Its toolbar holds the same.
   const previewSites = usePreviewSites()
   const rowLink = decoration.contentCell === null ? soleWebLink(committedContent) : null
   const rowLinkSite = rowLink === null ? null : previewSiteOf(rowLink)
+  const previewOff = item.facts !== undefined ? item.facts.previewOff === true : liveBlock?.previewOff === true
+  // The card's switch, on the row's own link to a site you said yes to.
+  const previewSwitch: 'show' | 'remove' | null = rowLinkSite === null || previewSites[rowLinkSite] !== true ? null : previewOff ? 'show' : 'remove'
+  const switchPreview = () =>
+    previewSwitch === 'show' && rowLink !== null
+      ? void forgetLinkPreview(rowLink).then(() => localDataService.setRowPreview(item.block.id, true))
+      : void localDataService.setRowPreview(item.block.id, false)
+  const keepLink = (url: string, pill: HTMLElement | null) => setKeeping((was) => ({ url, title: (pill?.textContent ?? '').trim() || url, ask: (was?.ask ?? 0) + 1 }))
+  const rowPill = () => divRef.current?.querySelector<HTMLElement>('.web-link[data-href], .auto-link[data-href]') ?? null
+  const menuLink = menuWeb !== null && (menuWeb.pill !== null || menuWeb.url === rowLink) ? menuWeb : null
   const previewExtras: MenuExtra[] =
-    rowLink === null
+    menuLink === null
       ? []
       : [
           // The page itself, in the browser: a kept page's Archived at too (your Inbox of 2026-11-17).
-          { label: 'Open link', onSelect: () => void openUrl(rowLink) },
-          { label: 'Keep page…', onSelect: () => setKeepAsk((n) => n + 1) },
-          ...(rowLinkSite === null || previewSites[rowLinkSite] !== true
+          { label: 'Open link', onSelect: () => void openUrl(menuLink.url) },
+          ...(menuLink.kept[0] === undefined
+            ? [{ label: 'Keep page…', onSelect: () => keepLink(menuLink.url, menuLink.pill ?? rowPill()) }]
+            : [
+                { label: 'Open page', onSelect: () => void jumpToBlock(menuLink.kept[0]!.id, 'link') },
+                { label: 'Keep today’s version…', onSelect: () => keepLink(menuLink.url, menuLink.pill ?? rowPill()) },
+              ]),
+          ...(menuLink.pill !== null && menuLink.url !== rowLink
             ? []
-            : (item.facts !== undefined ? item.facts.previewOff === true : liveBlock?.previewOff === true)
-              ? [{ label: 'Show preview', onSelect: () => void forgetLinkPreview(rowLink).then(() => localDataService.setRowPreview(item.block.id, true)) }]
-              : [{ label: 'Remove preview', onSelect: () => void localDataService.setRowPreview(item.block.id, false) }]),
+            : previewSwitch === 'show'
+              ? [{ label: 'Show preview', onSelect: switchPreview }]
+              : previewSwitch === 'remove'
+                ? [{ label: 'Remove preview', onSelect: switchPreview }]
+                : []),
           {
             label: 'Edit link…',
             onSelect: () => {
-              const link = divRef.current?.querySelector<HTMLElement>('.web-link, .auto-link') ?? null
+              const link = menuLink.pill ?? rowPill()
               if (link !== null) setWebLabelAnchor(link)
             },
           },
@@ -3777,6 +3859,8 @@ function OutlineItemRow({
                   renameChip(chip)
                   return
                 }
+                // A web link's double press opened Edit link on its mousedown.
+                if (e.target instanceof Element && e.target.closest('.web-link, .auto-link') !== null) return
                 handlePillDoubleClick()
               }}
               onCopy={(e) => { if (!handleChipClipboard(e)) handleCopy(e) }}
@@ -4084,6 +4168,16 @@ function OutlineItemRow({
         // Shift+Enter does; under an ancestor, that row is open already.
         onClipped={lightbox.hostId === item.block.id ? () => ensureExpanded(effectiveCollapseKey) : undefined}
         onClose={() => setLightbox(null)}
+      />
+    )}
+    {linkPill && !readOnly && (
+      <LinkToolbar
+        pill={linkPill}
+        preview={linkPill.dataset['href'] === rowLink ? previewSwitch : null}
+        onKeep={(url) => keepLink(url, linkPill)}
+        onPreview={switchPreview}
+        onEdit={() => setWebLabelAnchor(linkPill)}
+        onDone={clearChipSelection}
       />
     )}
     {webLabelAnchor && (

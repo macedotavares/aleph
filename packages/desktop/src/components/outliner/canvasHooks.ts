@@ -118,9 +118,10 @@ export function useMarqueeSelection(containerRef: React.RefObject<HTMLDivElement
       // `[data-pill-widget]`: a pill widget maps its own press to a slot
       // and takes focus, wherever it sits. A Date value's pill is one in a
       // row that isn't in pill mode (the fifth look, docs/plans/datetime.md).
-      // A web link's label is text, as a bare address is.
+      // A web link's pill selects on a press and shows its toolbar, as a
+      // chip does (docs/plans/web-link-pill.md).
       return !!target.closest(
-        'button, a:not(.web-link), input, textarea, select, label, [role="button"], [draggable="true"], .inline-link, .block-tag, .outline-item-bullet, .block-editor-input[contenteditable="false"], .outline-item-row.is-pill-mode, [data-pill-widget], .attachment-image, .file-chip'
+        'button, a, input, textarea, select, label, [role="button"], [draggable="true"], .inline-link, .block-tag, .outline-item-bullet, .block-editor-input[contenteditable="false"], .outline-item-row.is-pill-mode, [data-pill-widget], .attachment-image, .file-chip, .web-link, .auto-link'
       )
     }
 
@@ -130,7 +131,7 @@ export function useMarqueeSelection(containerRef: React.RefObject<HTMLDivElement
     // a row selects.
     function keepsModifiedClick(target: HTMLElement): boolean {
       return !!target.closest(
-        'button, a, input, textarea, select, label, [role="button"], .inline-link, .clone-pill, .auto-link, .block-tag, .outline-item-bullet',
+        'button, a, input, textarea, select, label, [role="button"], .inline-link, .clone-pill, .auto-link, .web-link, .block-tag, .outline-item-bullet',
       )
     }
 

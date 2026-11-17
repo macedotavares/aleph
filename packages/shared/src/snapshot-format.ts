@@ -52,6 +52,12 @@ export function snapshotProblems(v: unknown): string[] {
   else for (const [name, t] of Object.entries(s.tags)) {
     if (!obj(t) || typeof t['id'] !== 'string') out.push(`tags.${name} has no id`)
   }
+  if (s.siteIcons !== undefined) {
+    if (!obj(s.siteIcons)) out.push('siteIcons is not an object')
+    else for (const [site, icon] of Object.entries(s.siteIcons)) {
+      if (typeof icon !== 'string' || !icon.startsWith('data:image/')) out.push(`siteIcons.${site} is not an image`)
+    }
+  }
   if (!obj(s.fields)) out.push('fields is not an object')
   else for (const [id, f] of Object.entries(s.fields)) {
     if (!obj(f) || typeof f['name'] !== 'string' || typeof f['multi'] !== 'boolean' || !TYPES.has(String(f['type']))) out.push(`fields.${id} is not a field`)

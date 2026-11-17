@@ -13,7 +13,6 @@ import { applyStoredTextSettingsEarly, followTextSettingsAcrossWindows } from '.
 import { followWorkspaceSettings, loadWorkspaceSettings } from './lib/workspace-settings.js'
 import { listenForGraphChanges } from './services/local-data-service.js'
 import { IN_CAPTURE_WINDOW, installCaptureDraft } from './services/capture-draft.js'
-import { holdWebLinkClicks } from './lib/web-link-clicks.js'
 import { installCssGlyphs } from './lib/css-glyphs.js'
 // The faces, bundled (design-system D46; Geist since 2026-11-14): Geist for
 // the window, Geist Mono for code, each variable and with its italic, in
@@ -45,10 +44,7 @@ followTextSettingsAcrossWindows()
 // A search node on screen runs again after any write (docs/plans/live-search-results.md).
 listenForGraphChanges()
 
-// A web link opens on Cmd+click alone, never by Chromium's own click.
-holdWebLinkClicks()
-
-// The icons CSS draws, as the web link's mark (lib/css-glyphs.ts).
+// The icons CSS draws, as a web link's globe (lib/css-glyphs.ts).
 installCssGlyphs()
 
 // Quick capture's window loads the same page at `#capture` (W2,

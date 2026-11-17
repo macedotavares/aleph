@@ -1,7 +1,8 @@
 import SwiftUI
 
 // A row's text as the phone draws it: the snapshot's runs, with their
-// emphasis, links and code, and the row's tags after it.
+// emphasis, links and code, each web link with its site's icon before it,
+// and the row's tags after it.
 
 nonisolated enum RowText {
     private static let scheme = "aleph-node"
@@ -17,21 +18,85 @@ nonisolated enum RowText {
 
     /// The node's text, its runs when it has markup, struck through when it is
     /// a done task. A tag's own row shows its name as the desktop does, `_` as a space.
-    static func text(of node: SnapshotNode, tags: [String: Tag], isTag: Bool = false, showTags: Bool = true) -> AttributedString {
-        var out = AttributedString()
-        if isTag {
-            out = AttributedString(node.title.replacingOccurrences(of: "_", with: " "))
-        } else if let runs = node.runs {
-            for run in runs { out += attributed(run) }
-        } else {
-            out = AttributedString(node.title)
+    /// A web link has its site's icon before it, from `icons`, or a globe
+    /// (docs/plans/web-link-pill.md).
+    static func text(of node: SnapshotNode, tags: [String: Tag], icons: [String: UIImage] = [:], isTag: Bool = false, showTags: Bool = true) -> Text {
+        pieces(of: node, tags: tags, isTag: isTag, showTags: showTags).reduce(Text("")) { out, piece in
+            switch piece {
+            case .text(let a): out + Text(a)
+            case .icon(let href): out + icon(for: href, icons: icons)
+            }
         }
-        if node.task == "done" {
-            out.strikethroughStyle = Text.LineStyle(pattern: .solid, color: Ink.faint)
-            out.foregroundColor = Ink.muted
+    }
+
+    /// What a row's text is drawn from, in order: its text, and a mark
+    /// before each web link.
+    enum Piece: Equatable {
+        case text(AttributedString)
+        case icon(href: String)
+    }
+
+    static func pieces(of node: SnapshotNode, tags: [String: Tag], isTag: Bool = false, showTags: Bool = true) -> [Piece] {
+        let done = node.task == "done"
+        func styled(_ run: AttributedString) -> Piece {
+            var a = run
+            if done {
+                a.strikethroughStyle = Text.LineStyle(pattern: .solid, color: Ink.faint)
+                a.foregroundColor = Ink.muted
+            }
+            return .text(a)
+        }
+        var out: [Piece] = []
+        if isTag {
+            out.append(styled(AttributedString(node.title.replacingOccurrences(of: "_", with: " "))))
+        } else if let runs = node.runs {
+            for run in runs {
+                if case .web(let href) = run.kind { out.append(.icon(href: href)) }
+                out.append(styled(attributed(run)))
+            }
+        } else {
+            out.append(styled(AttributedString(node.title)))
         }
         if showTags, let names = node.tags, !names.isEmpty {
-            out += tagChips(names, tags: tags)
+            out.append(.text(tagChips(names, tags: tags)))
+        }
+        return out
+    }
+
+    /// The row's text alone, its marks left out.
+    static func string(of node: SnapshotNode, tags: [String: Tag], isTag: Bool = false, showTags: Bool = true) -> AttributedString {
+        pieces(of: node, tags: tags, isTag: isTag, showTags: showTags).reduce(into: AttributedString()) { out, piece in
+            if case .text(let a) = piece { out += a }
+        }
+    }
+
+    /// The site a web link's address names, its host with `www.` off: the
+    /// snapshot's `siteIcons` key, as the desktop's `previewSiteOf`.
+    static func site(of href: String) -> String? {
+        guard let url = URL(string: href), let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http",
+              let host = url.host?.lowercased() else { return nil }
+        return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
+    }
+
+    /// A web link's mark before its text: its site's icon, its centre on the
+    /// capitals' as the desktop's, or a globe in the link's ink a step lighter.
+    static func icon(for href: String, icons: [String: UIImage]) -> Text {
+        let gap = Text("\u{2009}")
+        if let site = site(of: href), let image = icons[site] {
+            return Text(Image(uiImage: image)).baselineOffset(-2) + gap
+        }
+        return Text(Image(systemName: "globe")).foregroundColor(Ink.accent.opacity(0.7)) + gap
+    }
+
+    /// The snapshot's icons as images 16 points across, decoded once a read; one
+    /// the phone can't draw (a drawing in SVG) is left out, and its links show the globe.
+    static func icons(of snapshot: GraphSnapshot) -> [String: UIImage] {
+        var out: [String: UIImage] = [:]
+        for (site, url) in snapshot.siteIcons ?? [:] {
+            guard let comma = url.firstIndex(of: ","), url[..<comma].hasSuffix(";base64"),
+                  let data = Data(base64Encoded: String(url[url.index(after: comma)...])),
+                  let image = UIImage(data: data), let cg = image.cgImage else { continue }
+            out[site] = UIImage(cgImage: cg, scale: CGFloat(max(cg.width, cg.height)) / 16, orientation: .up)
         }
         return out
     }
@@ -76,7 +141,8 @@ nonisolated enum RowText {
             a.link = url(of: id)
             a.underlineStyle = Text.LineStyle(pattern: .solid, color: Ink.accentEdge)
         case .web(let href):
-            a = AttributedString(run.s + "\u{00A0}↗")
+            // Its site's icon goes before it (`icon`), where the ↗ went after.
+            a = AttributedString(run.s)
             a.link = URL(string: href)
             a.underlineStyle = Text.LineStyle(pattern: .solid, color: Ink.accentEdge)
         case .file:

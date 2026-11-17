@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import type { BlockWithPlacement, GraphSnapshot, SnapshotNode } from '@aleph/shared'
-import { hostTimeZone } from '@aleph/shared'
+import { hostTimeZone, snapshotProblems } from '@aleph/shared'
 import { blobId, folderHash, markIndexDirty, readOrgFileState } from '../org-file-state.js'
 import { listOrgFiles, readOrgTexts } from '../workspace-folder.js'
 import { openWorkspaceIndex } from '../open-workspace.js'
@@ -370,7 +370,7 @@ describe('the snapshot’s cadence', () => {
   const file = () => join(root, '.aleph', 'snapshot.json')
   const written = (): GraphSnapshot | null => (existsSync(file()) ? (JSON.parse(readFileSync(file(), 'utf8')) as GraphSnapshot) : null)
   const snapshots = () =>
-    new SnapshotWriter({ folder: root, ctx: () => (open ? ctx : null), builds: () => snapshotsHere(root, () => (open ? db : null)), pending: () => pending })
+    new SnapshotWriter({ folder: root, ctx: () => (open ? ctx : null), builds: () => snapshotsHere(root, () => (open ? db : null)), pending: () => pending, siteIcons: () => ({}) })
   /** An edit, saved as the session saves it. */
   const edit = (text: string) => {
     updateBlock(ctx, STEP, text, null)
@@ -743,11 +743,15 @@ describe('the snapshot’s thread (EA12b)', () => {
       expect(await here.build()).toEqual(built)
       expect(built.searchNodes).toEqual([SEARCH])
       const results = (await searchResults(ctx, built.searchNodes))!
-      await here.write(results, built.orgSha256)
+      // The sites' icons ride along (docs/plans/web-link-pill.md).
+      const icons = { 'example.com': 'data:image/png;base64,AAAA' }
+      await here.write(results, built.orgSha256, icons)
       const fromHere = read()
-      await thread.write(results, built.orgSha256)
+      await thread.write(results, built.orgSha256, icons)
       expect(read()).toEqual(fromHere)
       expect(fromHere.nodes[SEARCH]!.results).toEqual([WRITE])
+      expect(fromHere.siteIcons).toEqual(icons)
+      expect(snapshotProblems(fromHere)).toEqual([])
       // A write the files lack waits for its save's snapshot.
       markIndexDirty(db)
       expect(await thread.build()).toBeNull()

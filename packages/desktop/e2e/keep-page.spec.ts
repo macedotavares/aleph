@@ -9,7 +9,7 @@
 import { createServer, type Server } from 'node:http'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
 
 const STAMP = '[2026-11-16 Mon 09:00]'
@@ -50,6 +50,9 @@ test.beforeAll(async () => {
 
 test.afterAll(() => server.close())
 
+/** A web link's toolbar, over its pill once pressed (docs/plans/web-link-pill.md). */
+const linkBar = (page: Page) => page.locator('.floating-toolbar[aria-label="Link"]')
+
 test('a page kept from its card: the article as rows in the Library, a copy with its image and no script, one undo', async () => {
   const url = `${base}/article.html`
   const ws = await launchWith(`* Root
@@ -62,7 +65,13 @@ ${drawer('kp000000-0000-4000-a000-000000000001')}`, { env: { ALEPH_ARCHIVE_URL: 
     // The site is said yes to, as any preview asks.
     await page.getByRole('button', { name: 'Show', exact: true }).click()
     await expect(page.locator('.web-embed-card')).toBeVisible()
-    await page.locator('.web-embed-keep').click()
+    // The card holds the preview alone; Keep page is the link's toolbar's
+    // (docs/plans/web-link-pill.md).
+    await expect(page.locator('.web-embed-card').getByText('Keep page')).toHaveCount(0)
+    await page.locator('.block-editor-input .auto-link').first().click()
+    await expect(linkBar(page).locator('button')).toHaveCount(4)
+    expect(await linkBar(page).locator('button').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label')))).toEqual(['Open link', 'Keep page', 'Remove preview', 'Edit link'])
+    await linkBar(page).locator('[data-action="link.keep"]').click()
     const panel = page.locator('.web-embed-keep-panel')
     const archive = panel.getByLabel('Send to the Wayback Machine')
     if (!(await archive.isChecked())) await archive.check()
@@ -161,7 +170,8 @@ ${drawer('kp000000-0000-4000-a000-000000000002')}`)
   try {
     await gotoSection(page, 'Home')
     await page.getByRole('button', { name: 'Show', exact: true }).click()
-    await page.locator('.web-embed-keep').click()
+    await page.locator('.block-editor-input .auto-link').first().click()
+    await linkBar(page).locator('[data-action="link.keep"]').click()
     const panel = page.locator('.web-embed-keep-panel')
     const archive = panel.getByLabel('Send to the Wayback Machine')
     if (await archive.isChecked()) await archive.uncheck()
@@ -188,6 +198,57 @@ ${drawer('kp000000-0000-4000-a000-000000000002')}`)
     await page.locator('.property-table .property-field-values .block-editor-input').first().click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'Show preview' }).click()
     await expect(page.locator('.property-table .web-embed-card')).toBeVisible()
+  } finally {
+    await ws.close()
+  }
+})
+
+// docs/plans/web-link-pill.md, your answers of 2026-11-17: once the address
+// has a kept page its toolbar opens it, and keeping it again adds today's
+// version beside the first, dated, from the row's menu.
+test('a kept address opens its page from the toolbar, and today’s version is kept beside it', async () => {
+  const url = `${base}/article.html`
+  const ws = await launchWith(`* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** ${url}
+${drawer('kp000000-0000-4000-a000-000000000003')}`)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    await page.getByRole('button', { name: 'Show', exact: true }).click()
+    const pill = page.locator('.block-editor-input .auto-link').first()
+    await pill.click()
+    await linkBar(page).locator('[data-action="link.keep"]').click()
+    await expect(linkBar(page)).toHaveCount(0)
+    const panel = page.locator('.web-embed-keep-panel')
+    const archive = panel.getByLabel('Send to the Wayback Machine')
+    if (await archive.isChecked()) await archive.uncheck()
+    await panel.getByRole('button', { name: 'Keep' }).click()
+    await expect(panel.getByRole('button', { name: 'Open page' })).toBeVisible()
+
+    // Kept: the toolbar's Keep page is Open page.
+    await pill.click()
+    await expect(linkBar(page).locator('[data-action="link.open-page"]')).toBeVisible()
+    expect(await linkBar(page).locator('button').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label')))).toEqual(['Open link', 'Open page', 'Remove preview', 'Edit link'])
+    // The row's menu: Open page, and today's version.
+    await page.keyboard.press('Escape')
+    await pill.click({ button: 'right' })
+    const item = (name: string) => page.locator('.block-context-menu-item', { hasText: name })
+    await expect(item('Open page')).toBeVisible()
+    await expect(item('Keep page…')).toHaveCount(0)
+    await item('Keep today’s version…').click()
+    const again = page.locator('.web-embed-keep-panel')
+    await again.getByRole('button', { name: 'Keep' }).click()
+    await expect(again.locator('.web-embed-keep-line', { hasText: 'Page' })).toContainText('done · added under your row')
+    const d = new Date()
+    const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+    const dated = `On keeping pages (${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()})`
+    await expect.poll(() => workspaceText(ws.dir)).toContain(dated)
+
+    // Open page opens the newest.
+    await pill.click()
+    await linkBar(page).locator('[data-action="link.open-page"]').click()
+    await expect(page.locator('.hoist-title')).toHaveText(dated)
   } finally {
     await ws.close()
   }

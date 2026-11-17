@@ -162,3 +162,10 @@ never holds Aleph up.
 - Checks: `keep-page.test.ts`, `e2e/keep-page.spec.ts` (a local article: its
   rows, its copy holding its image and no script, Open page, one undo),
   `e2e/web-embeds.spec.ts` unchanged.
+- **From the link's toolbar** (2026-11-17, `docs/plans/web-link-pill.md`):
+  Keep page left the card, which holds the preview alone; the link's
+  toolbar and the row's menu open its panel under the row, for any web
+  link. Once the address has a kept page the toolbar shows Open page, and
+  the menu Open page and Keep today's version…, which keeps it again beside
+  the first, its title dated (your answer of 2026-11-17: an update in place
+  would lose the copy, the picture and your rows under it).
