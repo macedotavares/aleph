@@ -35,3 +35,18 @@ export function chromeInset(): number {
   cached = value
   return cached
 }
+
+/**
+ * The outline area `el` is in, in the window's coordinates: its scroll
+ * container (`.app-main`, a side pane's too) less the sidebar, which floats
+ * over the main one's left edge. What a panel opened from a row is kept
+ * inside (the View panel, your look of 2026-11-17). Undefined outside one.
+ */
+export function outlineArea(el: Element | null): { x: number; y: number; width: number; height: number } | undefined {
+  const main = el?.closest('.app-main')?.getBoundingClientRect()
+  if (main === undefined) return undefined
+  const side = document.querySelector('.app-layout > .sidebar, aside.sidebar')?.getBoundingClientRect()
+  const over = side !== undefined && side.width > 0 && side.left <= main.left && side.right > main.left
+  const left = over ? side.right : main.left
+  return { x: left, y: main.top, width: Math.max(0, main.right - left), height: main.height }
+}

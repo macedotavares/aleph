@@ -5,7 +5,7 @@ import type { ReactNode, RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import type { Block, BlockWithPlacement } from '@aleph/shared'
 import { contentToPlainText } from '../lib/render-links.js'
-import { float } from '../lib/floating.js'
+import { float, type FloatBoundary } from '../lib/floating.js'
 import { useOverlayLeave } from '../hooks/useOverlayLeave.js'
 import { useDismiss } from '../hooks/useDismiss.js'
 import { getVisibleOffsetRect } from '../lib/editor-dom.js'
@@ -85,6 +85,7 @@ export function PortaledAutocomplete({
   anchorEl,
   anchorOffset,
   surfaceRef,
+  boundary,
 }: {
   children: ReactNode
   /** Appended to the `overlay-surface` base; never replaces it. */
@@ -103,6 +104,8 @@ export function PortaledAutocomplete({
   // (`useDismiss`): a press on the surface's padding or its scrollbar is
   // inside it.
   surfaceRef?: RefObject<HTMLDivElement>
+  /** What the popup stays inside, besides the window, read at each placement (`float`'s `boundary`). */
+  boundary?: FloatBoundary | undefined
 }) {
   const anchorRef = useRef<HTMLSpanElement>(null)
   const ownRef = useRef<HTMLDivElement>(null)
@@ -137,13 +140,13 @@ export function PortaledAutocomplete({
     // Watches scroll ancestors, resizes of *both* elements, and layout
     // shifts — which is what makes the async-results case correct without
     // any measurement of our own.
-    const { update, stop } = float(reference, popup)
+    const { update, stop } = float(reference, popup, { boundary })
     updateRef.current = update
     return () => {
       updateRef.current = null
       stop()
     }
-  }, [anchorEl, anchorOffset])
+  }, [anchorEl, anchorOffset, boundary])
 
   // The caret moves on every keystroke, but that's a parent re-render rather
   // than a scroll or a resize, so autoUpdate never hears about it. Re-position

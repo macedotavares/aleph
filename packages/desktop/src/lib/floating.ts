@@ -1,5 +1,5 @@
 import { autoUpdate, computePosition, flip, offset, shift, size } from '@floating-ui/dom'
-import type { Placement, ReferenceElement } from '@floating-ui/dom'
+import type { Boundary, Placement, ReferenceElement } from '@floating-ui/dom'
 import { chromeInset } from './chrome.js'
 import { popFrom } from './overlay-motion.js'
 
@@ -41,12 +41,21 @@ export interface PlacedBox {
   height: number
 }
 
+/** What an overlay stays inside besides the window, read at each placement. */
+export type FloatBoundary = () => Boundary | undefined
+
 export interface FloatOptions {
   placement?: Placement
   /** Space between the anchor and the overlay. */
   gap?: number
   /** After each placement, with the box as placed. */
   onPlaced?: (box: PlacedBox) => void
+  /**
+   * What the overlay stays inside, as well as the window, read at each
+   * placement: a panel kept to the outline area, clear of the sidebar
+   * (`outlineArea`). Its width is held to the room it has there too.
+   */
+  boundary?: FloatBoundary | undefined
 }
 
 /** A zero-size anchor at a point in the window: a right-click's. */
@@ -66,7 +75,7 @@ export function pointReference(x: number, y: number): ReferenceElement {
 export function float(
   reference: ReferenceElement,
   floating: HTMLElement,
-  { placement = 'bottom-start', gap = POPUP_GAP, onPlaced }: FloatOptions = {},
+  { placement = 'bottom-start', gap = POPUP_GAP, onPlaced, boundary }: FloatOptions = {},
 ): { update: () => void; stop: () => void } {
   // The design cap comes from the overlay's own class (`.mention-autocomplete`
   // is 200px, `.picker-popover` 240px). size() reports how much room is
@@ -83,18 +92,22 @@ export function float(
   }
 
   const update = () => {
+    const area = boundary?.()
+    const within = area === undefined ? {} : { boundary: area }
     void computePosition(reference, floating, {
       strategy: 'fixed',
       placement,
       middleware: [
         offset(gap),
-        flip({ padding: edgePadding() }),
-        shift({ padding: edgePadding() }),
+        flip({ padding: edgePadding(), ...within }),
+        shift({ padding: edgePadding(), ...within }),
         size({
           padding: edgePadding(),
-          apply({ availableHeight, elements }) {
+          ...within,
+          apply({ availableHeight, availableWidth, elements }) {
             const height = Math.max(Math.min(availableHeight, cssCap()), MIN_POPUP_HEIGHT)
             elements.floating.style.maxHeight = `${height}px`
+            if (area !== undefined) elements.floating.style.maxWidth = `${Math.floor(availableWidth)}px`
           },
         }),
       ],

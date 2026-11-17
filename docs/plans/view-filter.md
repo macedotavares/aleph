@@ -92,3 +92,19 @@ and Show paths, its criteria all in its query.
   changed named), `views.test.ts` (`:FILTER_QUERY:` round trip, an empty group
   writes nothing), `load-version.test.ts` (the corpus gains a `:FILTER_QUERY:`,
   LOAD_VERSION 14), `e2e/view-filter.spec.ts`.
+
+## The panel's layout (2026-11-17, your look)
+
+- It opens wide (640 px) with the filter's editor open: no "None" button
+  to ask for it.
+- Sort (with its direction), Group and Completed share its first line,
+  which wraps where the panel is narrow.
+- It stays inside the outline area, clear of the sidebar, and no wider
+  than the room it has there (`outlineArea` in `lib/chrome.ts`, the
+  placement's boundary in `lib/floating.ts`, read at each placement). In
+  a panel under 420 px the label column folds over its controls.
+- Filter's label sits on its editor's first line, "Match", within 0.75 px
+  from the pixels.
+- Checks: `e2e/view-filter.spec.ts` (one line at 1280 px with the sort's
+  direction showing, inside the outline area at 1280 and 700 px, the
+  label's alignment), and the specs of `views.spec.ts`.
