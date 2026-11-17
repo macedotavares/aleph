@@ -113,7 +113,7 @@ test('a passage selected in the viewer becomes a quote pill under the PDF, in pa
     // Zoom grows the page; the rail shows a thumbnail per page.
     const pageBox = page.locator('.pdf-viewer-pane .page[data-page-number="1"]')
     const before = (await pageBox.boundingBox())!.width
-    await page.locator('.pdf-viewer-btn[aria-label="Zoom in"]').click()
+    await page.locator('.zoom-controls-btn[aria-label="Zoom in"]').click()
     await expect.poll(async () => (await pageBox.boundingBox())!.width).toBeGreaterThan(before)
     await page.locator('.pdf-viewer-btn[aria-label="Thumbnails"]').click()
     await expect(page.locator('.pdf-viewer-thumb')).toHaveCount(2)

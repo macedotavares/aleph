@@ -2597,11 +2597,71 @@ span.file-chip-thumb {
   cursor: zoom-out;
 }
 
-.attachment-lightbox > img {
-  max-width: calc(100vw - 48px);
-  max-height: calc(100vh - 48px);
+/* The image (2026-11-17): placed and sized by its view (`useZoomPan`), at
+   its own pixels' size scaled, never a transform's scale, so it stays sharp
+   at every zoom. A step (a button, a key, a double-click) eases over
+   `base`; a pinch, a scroll and a drag follow the pointer each frame. */
+.attachment-lightbox-image {
+  position: absolute;
+  left: 0;
+  top: 0;
+  max-width: none;
   border-radius: var(--radius-sm);
   box-shadow: var(--shadow-overlay, 0 24px 64px rgb(0 0 0 / 0.35));
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.attachment-lightbox-image.is-animating {
+  transition:
+    width var(--motion-base) var(--ease-out),
+    height var(--motion-base) var(--ease-out),
+    transform var(--motion-base) var(--ease-out);
+}
+
+.attachment-lightbox-image.is-zoom-in {
+  cursor: zoom-in;
+}
+
+.attachment-lightbox-image.is-zoom-out {
+  cursor: zoom-out;
+}
+
+.attachment-lightbox-image.is-grab {
+  cursor: grab;
+}
+
+.attachment-lightbox.is-panning,
+.attachment-lightbox.is-panning .attachment-lightbox-image {
+  cursor: grabbing;
+}
+
+/* Over an image that fills the window, the × keeps a ground of its own, the
+   bar's frosted glass, so it reads over any picture. */
+.attachment-lightbox--image .attachment-lightbox-close {
+  border-color: var(--rule);
+  background: var(--overlay-glass);
+  backdrop-filter: var(--overlay-blur);
+  -webkit-backdrop-filter: var(--overlay-blur);
+}
+
+.attachment-lightbox--image .attachment-lightbox-close:hover:not(:disabled) {
+  border-color: var(--rule);
+  background: linear-gradient(var(--surface-hover), var(--surface-hover)), var(--overlay-glass);
+}
+
+/* The zoom's bar, a floating surface centred at the window's foot; centred
+   by its margins, since the surface's pop animates its transform. */
+.attachment-lightbox-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: var(--space-5);
+  width: max-content;
+  margin-inline: auto;
+  padding: var(--space-1);
+  cursor: default;
+  transform-origin: bottom center;
 }
 
 /* While it is open the window does not drag (`-webkit-app-region` is a

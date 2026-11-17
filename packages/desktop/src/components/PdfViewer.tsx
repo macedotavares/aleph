@@ -11,6 +11,7 @@ import { assetUrl } from '../lib/render-links.js'
 import { bridgeBump } from '../services/data-version-bridge.js'
 import { localDataService } from '../services/local-data-service.js'
 import { Icon } from './Icon.js'
+import { ZoomControls } from './ZoomControls.js'
 
 // Aleph's PDF viewer (MD2, MD2b, docs/plans/media-figures.md), in the
 // lightbox's place for a PDF: pdf.js's component viewer (the pages drawn as
@@ -629,36 +630,15 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, onCl
             />
             <span className="pdf-viewer-page-count">/ {pageCount}</span>
           </div>
-          <div className="pdf-viewer-zoom">
-            <button
-              type="button"
-              className="btn btn--ghost pdf-viewer-btn"
-              title="Zoom out"
-              aria-label="Zoom out"
-              onClick={() => viewerRef.current?.decreaseScale()}
-            >
-              <Icon name="zoom_out" size={16} />
-            </button>
-            <button
-              type="button"
-              className="pdf-viewer-zoom-value"
-              title="Fit the width"
-              onClick={() => {
-                if (viewerRef.current) viewerRef.current.currentScaleValue = 'page-width'
-              }}
-            >
-              {scale === null ? '' : `${Math.round(scale * 100)}%`}
-            </button>
-            <button
-              type="button"
-              className="btn btn--ghost pdf-viewer-btn"
-              title="Zoom in"
-              aria-label="Zoom in"
-              onClick={() => viewerRef.current?.increaseScale()}
-            >
-              <Icon name="zoom_in" size={16} />
-            </button>
-          </div>
+          <ZoomControls
+            scale={scale}
+            onZoomOut={() => viewerRef.current?.decreaseScale()}
+            onZoomIn={() => viewerRef.current?.increaseScale()}
+            onFit={() => {
+              if (viewerRef.current) viewerRef.current.currentScaleValue = 'page-width'
+            }}
+            fitTitle="Fit the width"
+          />
         </div>
         <div className="pdf-viewer-body">
           {rail && (

@@ -104,31 +104,6 @@
   text-align: center;
 }
 
-.pdf-viewer-zoom {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-
-.pdf-viewer-zoom-value {
-  min-width: 52px;
-  height: 28px;
-  padding: 0 var(--space-1);
-  border: 0;
-  border-radius: var(--radius-xs);
-  background: transparent;
-  font: inherit;
-  font-size: var(--type-caption-size);
-  font-variant-numeric: tabular-nums;
-  color: var(--ink-muted);
-  cursor: pointer;
-}
-
-.pdf-viewer-zoom-value:hover {
-  color: var(--ink);
-  background: var(--surface-hover);
-}
-
 .pdf-viewer-body {
   position: relative;
   flex: 1 1 auto;

@@ -1,14 +1,20 @@
-import { useEffect } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { figureKindOf, type NoterPlace } from '@aleph/shared'
+import { useZoomPan } from '../hooks/useZoomPan.js'
 import { assetUrl } from '../lib/render-links.js'
+import { Icon } from './Icon.js'
 import { PdfViewer } from './PdfViewer.js'
+import { ZoomControls } from './ZoomControls.js'
 
-// "Show full screen" (A2, docs/plans/attachments.md): the image at full
-// size over a frosted backdrop (D38), closed by Esc or any click. A plain
-// portal, no focus machinery: the one gesture is "look, then dismiss".
-// A PDF opens whole in Aleph's own viewer in its place (MD2,
-// docs/plans/media-figures.md), which takes its own keys and clicks.
+// "Show full screen" (A2, docs/plans/attachments.md): the image over a
+// frosted backdrop (D38), whole in the window, closed by Esc, its × or a
+// click beside it. It zooms and pans (2026-11-17, `useZoomPan`): a pinch or
+// Cmd with the wheel round the pointer, the bar's buttons, Cmd+= and Cmd+-;
+// a double-click goes to 100% and back; a drag or the wheel pans. A plain
+// portal, no focus machinery. A PDF opens whole in Aleph's own viewer in its
+// place (MD2, docs/plans/media-figures.md), which takes its own keys and
+// clicks.
 interface AttachmentLightboxProps {
   path: string
   label: string
@@ -39,9 +45,60 @@ export function AttachmentLightbox({ path, label, hostId, place, passage, onClip
   if (isPdf) {
     return <PdfViewer path={path} label={label} hostId={hostId} place={place} passage={passage} onClipped={onClipped} onClose={onClose} />
   }
+  return <ImageViewer path={path} label={label} onClose={onClose} />
+}
+
+/** An image, whole in the window, zoomed and panned (`useZoomPan`). */
+function ImageViewer({ path, label, onClose }: { path: string; label: string; onClose: () => void }) {
+  const surface = useRef<HTMLDivElement>(null)
+  const img = useRef<HTMLImageElement>(null)
+  const zoom = useZoomPan(surface)
+  const { image, view, setImage } = zoom
+  // An image already decoded fires no load once it mounts.
+  useLayoutEffect(() => {
+    const el = img.current
+    if (el !== null && el.complete && el.naturalWidth > 0) setImage({ width: el.naturalWidth, height: el.naturalHeight })
+  }, [setImage])
+
+  // The pointer says what a press does: beside the image it closes; on it, a
+  // double-click zooms in from the fit and back out from anywhere else, and
+  // an image past the window's edges drags.
+  const imageCursor = zoom.canPan ? 'is-grab' : zoom.fitted ? 'is-zoom-in' : 'is-zoom-out'
   return createPortal(
-    <div className="attachment-lightbox" onClick={onClose} role="dialog" aria-label={label}>
-      <img src={assetUrl(path)} alt={label} draggable={false} />
+    <div
+      ref={surface}
+      className={`attachment-lightbox attachment-lightbox--image${zoom.panning ? ' is-panning' : ''}`}
+      role="dialog"
+      aria-label={label}
+      onPointerDown={zoom.onPointerDown}
+      onPointerMove={zoom.onPointerMove}
+      onPointerUp={zoom.onPointerUp}
+      onPointerCancel={zoom.onPointerUp}
+      onClick={(e) => {
+        if (zoom.wasDrag()) return
+        if (e.target === e.currentTarget) onClose()
+      }}
+    >
+      <img
+        ref={img}
+        className={`attachment-lightbox-image ${imageCursor}${zoom.animating ? ' is-animating' : ''}`}
+        src={assetUrl(path)}
+        alt={label}
+        draggable={false}
+        onLoad={(e) => setImage({ width: e.currentTarget.naturalWidth, height: e.currentTarget.naturalHeight })}
+        onDoubleClick={zoom.onDoubleClick}
+        style={
+          image !== null && view !== null
+            ? { width: image.width * view.scale, height: image.height * view.scale, transform: `translate(${view.x}px, ${view.y}px)` }
+            : { visibility: 'hidden' }
+        }
+      />
+      <div className="overlay-surface attachment-lightbox-bar">
+        <ZoomControls scale={view?.scale ?? null} onZoomOut={zoom.zoomOut} onZoomIn={zoom.zoomIn} onFit={zoom.fit} fitTitle="Fit the window" />
+      </div>
+      <button type="button" className="attachment-lightbox-close titlebar-btn" aria-label="Close" title="Close" onClick={onClose}>
+        <Icon name="dismiss" size={16} />
+      </button>
     </div>,
     document.body,
   )

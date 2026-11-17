@@ -2086,3 +2086,41 @@
 .settings-default-tag {
   padding: 0 var(--space-3);
 }
+
+/* The zoom's controls (`ZoomControls`), one set for every viewer: the PDF
+   viewer's toolbar (MD2) and the image viewer's bar (2026-11-17). The
+   buttons are the selection toolbar's (D86), 28px, a 16px glyph. */
+.zoom-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.zoom-controls > .zoom-controls-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  font-size: var(--icon-md);
+}
+
+.zoom-controls-value {
+  min-width: 52px;
+  height: 28px;
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  font: inherit;
+  font-size: var(--type-caption-size);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+.zoom-controls-value:hover {
+  color: var(--ink);
+  background: var(--surface-hover);
+}

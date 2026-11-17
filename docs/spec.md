@@ -686,7 +686,12 @@ that holds pills or chips puts their canonical syntax on the clipboard
   opens it), and typing a new name over the title renames the file.
 - **The figure** is one rendering everywhere: height capped until resized,
   the pointer a magnifier — a click anywhere on the image opens the
-  frosted lightbox (Esc or a click closes it) — and on hover, Show in
+  frosted lightbox (Esc, its × or a click beside the image closes it),
+  which zooms and pans (since 2026-11-17): a pinch or Cmd with the wheel
+  round the pointer, the bar's Zoom out, percentage (fit) and Zoom in,
+  Cmd+= and Cmd+-, Cmd+0 to fit, a double-click to 100% and back, a drag or
+  the wheel to pan; a picture of a long page opens fitted to the width, its
+  top first — and on hover, Show in
   Finder, Delete (the link; the bytes stay — and a row holding nothing
   else, no text, children or note, goes with it, one undoable step) and a
   right-edge thumb that
