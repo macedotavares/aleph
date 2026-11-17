@@ -39,6 +39,9 @@ import { readNames } from '../services/names.js'
 import { readShowFields, viewDrawerValues } from '../services/views.js'
 import { formatTrailEnd } from '../services/trail-question.js'
 
+/** A web link in Org's form, `[[https://…]` or `[[http://…]`, which a value's label alone would lose. */
+const WEB_LINK_IN = /\[\[https?:\/\//
+
 /** A trail's question as `block_trails` holds it. */
 interface TrailRecordRow {
   block_id: string
@@ -836,12 +839,16 @@ export class SerializeModel {
    * literal) must write its own line too, or the link dies with the label.
    * And a Date value's block, whose text is its Org timestamp, writes the
    * stamp bare, for Emacs's agenda to read (docs/plans/datetime.md, DT1).
+   * A web link with a label of its own (`[[https://…][label]]`) is the
+   * attachment's case: its label alone lost the address (2026-11-17). A
+   * value whose card is off takes a heading instead (`setValueHeadings`).
    */
   private ownLine(refId: string): string | null {
     const d = this.data
     const content = this.rows.get(refId)?.content
     if (content === undefined || content.includes('\n')) return null
-    if (!content.includes('[[id:') && !content.includes('[[file:') && parseOrgDate(content) === null) return null
+    if (!content.includes('[[id:') && !content.includes('[[file:') && !WEB_LINK_IN.test(content) && parseOrgDate(content) === null) return null
+    if (d.previewsOff?.has(refId) === true) return null
     const placed = (this.placementsOf.get(refId)?.length ?? 0) > 0
     const holds = this.propRowsOf.get(refId)?.some(r => r.values.length > 0) ?? false
     if (placed || d.children.has(refId) || d.tags.has(refId) || holds) return null
@@ -910,13 +917,15 @@ export class SerializeModel {
   /**
    * The values that keep children (FD5, docs/plans/fields.md): a value
    * block with children and no place of its own is written as a heading
-   * under its first live holder (by id), before that holder's children.
-   * Worked out whole each time: few values keep children.
+   * under its first live holder (by id), before that holder's children; so
+   * is one whose card is off (`:LINK_PREVIEW: off`), which its drawer line
+   * can't hold (your answer of 2026-11-17). Worked out whole each time: few
+   * values keep children.
    */
   private setValueHeadings(): void {
     const next = new Map<string, string[]>()
     for (const [ref, holders] of this.refHolders) {
-      if (!this.data.children.has(ref) || !this.rows.has(ref)) continue
+      if ((!this.data.children.has(ref) && this.data.previewsOff?.has(ref) !== true) || !this.rows.has(ref)) continue
       if ((this.placementsOf.get(ref)?.length ?? 0) > 0) continue
       const holder = [...holders.keys()].filter(h => this.rows.has(h) && h !== ref).sort()[0]
       if (holder === undefined) continue

@@ -774,7 +774,10 @@ that holds pills or chips puts their canonical syntax on the clipboard
   switch, and Edit link…, a link pill's label editor with the address
   under the label, an empty label going back to the address (since
   2026-11-17). A field's value (a kept page's Address) keeps its address:
-  the page's title labels rows of the outline alone. A link just pasted or typed, a row's whole text, takes its
+  the page's title labels rows of the outline alone. A value's card comes
+  off as a row's does, the value then written as a heading of its own
+  under its page (`:KIND: value`, with `:LINK_PREVIEW: off`); a value
+  holding a labelled web link writes it on its drawer line whole. A link just pasted or typed, a row's whole text, takes its
   page's title as its label once the card has it, `[[url][title]]`, one
   undo step that stays undone; an address written before and a label of
   yours keep theirs (since 2026-11-17).

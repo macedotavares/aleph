@@ -1455,7 +1455,7 @@ export function existingBlocks(ctx: Ctx, ids: readonly string[]): string[] {
 export function getBlock(ctx: Ctx, id: string): Block {
   const row = rawRows(
     ctx.db,
-    'SELECT id, content, type, created_at, updated_at, kind, note, task_state, code_header, aliases, clip_place, clip_document, closed_at FROM blocks WHERE id = ?',
+    'SELECT id, content, type, created_at, updated_at, kind, note, task_state, code_header, aliases, clip_place, clip_document, closed_at, preview_off FROM blocks WHERE id = ?',
     [id],
   )[0]
   if (row === undefined) {
@@ -1485,6 +1485,8 @@ export function getBlock(ctx: Ctx, id: string): Block {
   // Its other names (docs/plans/other-names.md).
   const aliases = readNames(row[9] as string | null)
   if (aliases.length > 0) block.aliases = aliases
+  // Its link's card taken off (2026-11-17): what a row with no list (a field's value) reads.
+  if (row[13] === 1) block.previewOff = true
   // How the list under it shows (V1, docs/plans/views.md).
   const view = getBlockView(ctx.db, id)
   if (view !== null) block.view = view

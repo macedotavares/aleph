@@ -106,3 +106,48 @@ ${drawer('kp000000-0000-4000-a000-000000000001')}`)
     await ws.close()
   }
 })
+
+// A field's value takes its card off as a row does (your Inbox of
+// 2026-11-17): the kept page's Address, its × and the row's menu, kept in a
+// heading of the value's own under the page (FD5), through a relaunch.
+test("a kept page's Address takes its card off, and keeps it off through a relaunch", async () => {
+  const url = `${base}/article.html`
+  const ws = await launchWith(`* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** ${url}
+${drawer('kp000000-0000-4000-a000-000000000002')}`)
+  let { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    await page.getByRole('button', { name: 'Show', exact: true }).click()
+    await page.locator('.web-embed-keep').click()
+    const panel = page.locator('.web-embed-keep-panel')
+    const archive = panel.getByLabel('Send to the Wayback Machine')
+    if (await archive.isChecked()) await archive.uncheck()
+    await panel.getByRole('button', { name: 'Keep' }).click()
+    await panel.getByRole('button', { name: 'Open page' }).click()
+    await expect(page.locator('.hoist-title')).toHaveText('On keeping pages')
+    const card = page.locator('.property-table .web-embed-card')
+    await expect(card).toBeVisible()
+    await card.hover()
+    await page.locator('.property-table .web-embed-remove').click()
+    await expect(page.locator('.property-table .web-embed')).toHaveCount(0)
+    // The value's own heading under the page, its address in it, its card off.
+    await expect.poll(() => workspaceText(ws.dir)).toMatch(new RegExp(`\\*+ ${url.replace(/[.:/]/g, (c) => `\\${c}`)}\\n:PROPERTIES:\\n(?:.*\\n)*?:LINK_PREVIEW: off\\n(?:.*\\n)*?:KIND: value\\n`))
+    // Still off after a relaunch, the address kept.
+    page = await ws.relaunch()
+    await gotoSection(page, 'Library')
+    await page.locator('.block-editor-input', { hasText: /^On keeping pages$/ }).first().click({ button: 'right' })
+    await page.keyboard.press('Escape')
+    await page.locator('.outline-item-row', { has: page.locator('.block-editor-input', { hasText: /^On keeping pages$/ }) }).first().locator('.outline-item-bullet').first().dblclick()
+    await expect(page.locator('.hoist-title')).toHaveText('On keeping pages')
+    await expect(page.locator('.property-table .property-field-values').first()).toContainText(url)
+    await expect(page.locator('.property-table .web-embed')).toHaveCount(0)
+    // Show preview from the value's own menu brings it back.
+    await page.locator('.property-table .property-field-values .block-editor-input').first().click({ button: 'right' })
+    await page.locator('.block-context-menu-item', { hasText: 'Show preview' }).click()
+    await expect(page.locator('.property-table .web-embed-card')).toBeVisible()
+  } finally {
+    await ws.close()
+  }
+})

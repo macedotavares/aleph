@@ -21,6 +21,8 @@ import {
   rebindPropertyValueRef,
 } from '../services/blocks.js'
 import { getBlockReferences } from '../services/placements.js'
+import { setRowPreview } from '../services/row-preview.js'
+import { updateBlock } from '../services/blocks.js'
 import { executeSearchQuery } from '../services/search.js'
 import type { Ctx } from '../services/context.js'
 import { loadWorkspace } from './load.js'
@@ -218,6 +220,46 @@ describe('a value holding text beside a pill', () => {
       expect(drawerLines(serializeWorkspace(ctx.db), 'director')).toEqual([
         `:director: [[id:${holder}][Directed by Chen Ka-wing]]`,
       ])
+    })
+  })
+})
+
+// A web link with a label of its own, as Edit link writes one (2026-11-17):
+// its label alone lost the address at the next load, as an attachment's
+// did. And a value whose card is off keeps it in a heading of its own under
+// its holder (FD5), its drawer line unable to hold it (your answer of
+// 2026-11-17).
+describe('a value holding a web link', () => {
+  it('is written on its drawer line with its address, and reloads with it', async () => {
+    await withCtx(workspace(CITIES), async ctx => {
+      const value = valuesOf(ctx, TRIP, 'city')[0]!
+      updateBlock(ctx, value.refBlockId!, '[[https://example.com/wkw][Chen Ka-wing]]', null)
+      const first = serializeWorkspace(ctx.db)
+      expect(drawerLines(first, 'city')[0]).toBe(':city: [[https://example.com/wkw][Chen Ka-wing]]')
+      loadWorkspace(ctx.db, first)
+      const again = valuesOf(ctx, TRIP, 'city')[0]!
+      expect(getBlock(ctx, again.refBlockId!).content).toBe('[[https://example.com/wkw][Chen Ka-wing]]')
+      expect(serializeWorkspace(ctx.db)).toBe(first)
+    })
+  })
+
+  it('with its card off, is a heading under its holder, and reloads with its address and its card off', async () => {
+    await withCtx(workspace(CITIES), async ctx => {
+      const value = valuesOf(ctx, TRIP, 'city')[0]!
+      updateBlock(ctx, value.refBlockId!, '[[https://example.com/wkw][Chen Ka-wing]]', null)
+      setRowPreview(ctx, value.refBlockId!, false)
+      const first = serializeWorkspace(ctx.db)
+      expect(drawerLines(first, 'city')[0]).toBe(`:city: [[id:${value.refBlockId}][Chen Ka-wing]]`)
+      expect(first).toMatch(new RegExp(`\\*\\*\\*\\* \\[\\[https://example\\.com/wkw\\]\\[Chen Ka-wing\\]\\]\\n:PROPERTIES:\\n:ID: ${value.refBlockId}\\n(?:.*\\n)*?:LINK_PREVIEW: off\\n(?:.*\\n)*?:KIND: value\\n`))
+      loadWorkspace(ctx.db, first)
+      const again = valuesOf(ctx, TRIP, 'city')[0]!
+      expect(again.refBlockId).toBe(value.refBlockId)
+      expect(getBlock(ctx, again.refBlockId!)).toMatchObject({ content: '[[https://example.com/wkw][Chen Ka-wing]]', previewOff: true })
+      expect(parentsOf(ctx, again.refBlockId!)).toEqual([])
+      expect(serializeWorkspace(ctx.db)).toBe(first)
+      // Its card back: the heading goes, and the value is a line of its own again.
+      setRowPreview(ctx, again.refBlockId!, true)
+      expect(drawerLines(serializeWorkspace(ctx.db), 'city')[0]).toBe(':city: [[https://example.com/wkw][Chen Ka-wing]]')
     })
   })
 })

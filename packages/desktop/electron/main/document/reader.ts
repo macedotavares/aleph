@@ -309,12 +309,13 @@ export class DocumentReader {
     const db = this.db
     const row = statement(
       db,
-      'SELECT content, kind, note, template_tag, template_source_id FROM blocks WHERE id = ? AND id NOT IN (SELECT block_id FROM trash)',
-    ).get(id) as { content: string; kind: string | null; note: string; template_tag: string | null; template_source_id: string | null } | undefined
+      'SELECT content, kind, note, template_tag, template_source_id, preview_off FROM blocks WHERE id = ? AND id NOT IN (SELECT block_id FROM trash)',
+    ).get(id) as { content: string; kind: string | null; note: string; template_tag: string | null; template_source_id: string | null; preview_off: number | null } | undefined
     if (row === undefined) return null
     const content = row.content
-    if (content.includes('\n')) return null
-    if (!content.includes('[[id:') && !content.includes('[[file:') && parseOrgDate(content) === null) return null
+    if (content.includes('\n') || row.preview_off === 1) return null
+    // As the render's `ownLine`: a web link with its label is a line of its own (2026-11-17).
+    if (!content.includes('[[id:') && !content.includes('[[file:') && !/\[\[https?:\/\//.test(content) && parseOrgDate(content) === null) return null
     const own = (v: string | null) => v !== null && v !== ''
     if (own(row.kind) || own(row.template_tag) || own(row.template_source_id) || row.note !== '') return null
     const facts = statement(

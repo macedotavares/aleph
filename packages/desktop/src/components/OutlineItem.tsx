@@ -2701,7 +2701,7 @@ function OutlineItemRow({
   // when the row was last left.
   const committedContent = editingFrom ?? liveBlockContent
   const webEmbedSlot =
-    decoration.contentCell === null && soleWebLink(committedContent) !== null ? <WebEmbed content={committedContent} blockId={item.block.id} off={item.facts?.previewOff === true} keepAsk={keepAsk} onKeepDone={() => setKeepAsk(0)} titleLabel={decoration.structural} /> : undefined
+    decoration.contentCell === null && soleWebLink(committedContent) !== null ? <WebEmbed content={committedContent} blockId={item.block.id} off={item.facts !== undefined ? item.facts.previewOff === true : liveBlock?.previewOff === true} keepAsk={keepAsk} onKeepDone={() => setKeepAsk(0)} titleLabel={decoration.structural} /> : undefined
   // How its list shows (V1), on a line of its own right above the list, under
   // the row's Properties, while the list is open: on the row's line, at the
   // right, it read as the page's and pushed the row's tags down; above the
@@ -3373,7 +3373,7 @@ function OutlineItemRow({
           { label: 'Keep page…', onSelect: () => setKeepAsk((n) => n + 1) },
           ...(rowLinkSite === null || previewSites[rowLinkSite] !== true
             ? []
-            : item.facts?.previewOff === true
+            : (item.facts !== undefined ? item.facts.previewOff === true : liveBlock?.previewOff === true)
               ? [{ label: 'Show preview', onSelect: () => void forgetLinkPreview(rowLink).then(() => localDataService.setRowPreview(item.block.id, true)) }]
               : [{ label: 'Remove preview', onSelect: () => void localDataService.setRowPreview(item.block.id, false) }]),
           {

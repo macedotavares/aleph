@@ -507,7 +507,10 @@ format contract.
    which only an edit outside Aleph makes, loads as a copy with a fresh ID,
    in the file read second (the files are read in the layout's order). A property value that keeps children has no place
    of its own: its heading, `:KIND: value`, is written under its first
-   holder (`docs/plans/fields.md`, FD5).
+   holder (`docs/plans/fields.md`, FD5); so is one whose link's card is off
+   (`:LINK_PREVIEW: off`, 2026-11-17). A value holding a web link with a
+   label writes its own line, as one holding a file link does, since its
+   label alone would lose the address.
 
 4. **The file outlives the app.** Read the file in plain Emacs with Aleph
    gone. A feature that leaves it unreadable or unnavigable there, or loses

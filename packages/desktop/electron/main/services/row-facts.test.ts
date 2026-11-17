@@ -144,7 +144,8 @@ function wrongEntries(ctx: Ctx): string[] {
   for (const [label, entries] of lists) {
     for (const e of entries) {
       const id = e.block.id
-      const { view: _view, ...block } = getBlock(ctx, id)
+      // A listed row carries its card's state in its facts; `getBlock` carries it for a row with no list.
+      const { view: _view, previewOff: _off, ...block } = getBlock(ctx, id)
       const { templateTag: _tag, view: _own, ...carried } = e.block
       const want = {
         block,
