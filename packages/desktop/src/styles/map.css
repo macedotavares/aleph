@@ -15,6 +15,26 @@
   inset: 0;
 }
 
+/* The map's backdrop (App.tsx, `MapBackdrop`), as the Graph's: a layer of
+   `.app-layout` that outlives the map, so it goes on painting behind the
+   sidebar while the main column is pictured for a view's fade, and fades
+   with it, over `slow` both ways. In the sea's colour, what the sidebar most
+   often has behind it; the map takes its place as the fade ends. Behind
+   every sibling, and over the page's ground (see `.graph-backdrop`). */
+.map-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--map-water);
+  opacity: 0;
+  transition: opacity var(--motion-slow) var(--ease-out);
+}
+
+.map-backdrop[data-showing='true'] {
+  opacity: 1;
+}
+
 /* The keeper (App.tsx), as the Graph's: after its first visit the map stays
    mounted, hidden by visibility, so it keeps its size, its camera and its
    pieces, and returning shows it at once. The first open fades in over

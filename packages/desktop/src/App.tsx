@@ -487,6 +487,21 @@ function GraphBackdrop() {
   )
 }
 
+/**
+ * The Map's backdrop, as the Graph's: the map is opaque and reaches behind
+ * the sidebar, whose glass frosts it. While views cross-fade, the main
+ * column is pictured and cut at the sidebar's edge, so the map itself is
+ * gone from behind the sidebar until the fade ends, and the sidebar changed
+ * at once (your note, 2026-11-18). This layer outlives the map and fades
+ * with the view, in the sea's colour, what lies behind the sidebar most.
+ */
+function MapBackdrop() {
+  const { view } = useNavigationContext()
+  // The condition AppContent shows the map on, as the Graph's backdrop does.
+  const showing = view.type === 'section' && view.section === 'map'
+  return <div className="map-backdrop" data-showing={showing ? 'true' : 'false'} aria-hidden="true" />
+}
+
 /** The paged Calendar: today's page. The continuous mode is `ViewBody`'s. */
 function CalendarSection() {
   const [calendarPath, setCalendarPath] = useState<{ dayId: string; monthId: string; yearId: string } | null>(null)
@@ -1254,6 +1269,7 @@ function AppShell({ workspacePath }: { workspacePath: string | null }) {
             window-edge inset where neither titlebar reaches. */}
         <div className="window-drag-strip" />
         <GraphBackdrop />
+        <MapBackdrop />
         <Sidebar
           open={sidebarOpen}
           onResizeStart={handleResizeStart}
