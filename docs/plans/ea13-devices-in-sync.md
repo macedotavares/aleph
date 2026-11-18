@@ -1308,6 +1308,20 @@ neither of which parted a join:
 Both are filed in the backlog under Org file & data integrity, the second
 to close once the probe runs clean past it.
 
+**The probe in the walk, 2026-11-18.** `devices.test.ts`'s walk apart
+loads the writer's files at each round with `DEVICES_LOAD=1`. Its first
+run at 40 seeds found 12 differing. Three kinds are closed, each with a
+case of its own: a field bound to a tag the other device put in the trash
+binds nothing, as `deleteTag` takes a tag's bindings (the second finding
+above, `merge-upkeep.ts`); a year one device emptied as the other gave it
+a day keeps its place in the Calendar's list (`applier.ts`, `writeList`);
+and a Duplicate's undo takes the copy's value block with it
+(`take-away.ts`). The rest arise only at an exchange, most where an undo
+takes a pasted row away for good as the other device puts rows under it,
+and wait on a merge rule (backlog, Org file & data integrity). The first
+finding, a label waiting while you type when a computer takes the role,
+is set aside there as a choice for you.
+
 ## What it changes elsewhere
 
 - `CLAUDE.md`: the first rule (the document holds the truth, and the org
