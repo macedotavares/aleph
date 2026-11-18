@@ -354,7 +354,7 @@ ${drawer(ROW)}`
     await row.locator('.block-editor-input').click({ button: 'right' })
     await expect(items.filter({ hasText: 'Keep page…' })).toBeVisible()
     // The link's group, first in the menu.
-    expect((await items.allTextContents()).slice(0, 4)).toEqual(['Open link', 'Keep page…', 'Show preview', 'Edit link…'])
+    expect((await items.allTextContents()).slice(0, 5)).toEqual(['Open link', 'Copy address', 'Keep page…', 'Show preview', 'Edit link…'])
     await items.filter({ hasText: 'Keep page…' }).click()
     const panel = page.locator('.web-embed-keep-panel')
     await expect(panel).toBeVisible()
@@ -368,7 +368,7 @@ ${drawer(ROW)}`
     await expect(page.locator('.web-embed-card')).toHaveCount(1)
     await row.locator('.block-editor-input').click({ button: 'right' })
     await expect(items.filter({ hasText: 'Remove preview' })).toBeVisible()
-    expect((await items.allTextContents()).slice(0, 4)).toEqual(['Open link', 'Keep page…', 'Remove preview', 'Edit link…'])
+    expect((await items.allTextContents()).slice(0, 5)).toEqual(['Open link', 'Copy address', 'Keep page…', 'Remove preview', 'Edit link…'])
     await items.filter({ hasText: 'Remove preview' }).click()
     await expect(page.locator('.web-embed-card')).toHaveCount(0)
 

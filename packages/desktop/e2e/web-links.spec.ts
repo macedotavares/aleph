@@ -108,7 +108,7 @@ test('a web link is one piece, a press selects it and shows its toolbar, and Cmd
     await expect(link).toHaveAttribute('data-selected', 'true')
     await expect(toolbar(page)).toBeVisible()
     // Its preview is shown from here, for a link amid text as for one alone on its row.
-    expect(await toolbar(page).locator('button').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label')))).toEqual(['Open link', 'Keep page', 'Show preview', 'Edit link'])
+    expect(await toolbar(page).locator('button').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label')))).toEqual(['Open link', 'Copy address', 'Keep page', 'Show preview', 'Edit link'])
     const bar = (await toolbar(page).boundingBox())!
     const pill = (await link.boundingBox())!
     expect(bar.y + bar.height).toBeLessThanOrEqual(pill.y)
@@ -119,6 +119,15 @@ test('a web link is one piece, a press selects it and shows its toolbar, and Cmd
     await toolbar(page).locator('[data-action="link.open"]').click()
     await expect.poll(opened).toEqual(['https://example.com/a'])
     await expect(toolbar(page)).toHaveCount(0)
+
+    // Its Copy address puts the address on the clipboard, says so, and the toolbar goes.
+    await ws.app.evaluate(({ clipboard }) => clipboard.writeText(''))
+    await page.mouse.click(mid.x, mid.y)
+    await toolbar(page).locator('[data-action="link.copy"]').click()
+    await expect.poll(() => ws.app.evaluate(({ clipboard }) => clipboard.readText())).toBe('https://example.com/a')
+    await expect(page.locator('.toast')).toContainText('Address copied')
+    await expect(toolbar(page)).toHaveCount(0)
+    expect(await opened()).toEqual(['https://example.com/a'])
 
     // Cmd+click opens it once, and leaves the page where it is.
     await page.keyboard.down('Meta')

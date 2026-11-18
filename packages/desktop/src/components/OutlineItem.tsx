@@ -121,6 +121,7 @@ import { previewsNow } from '../lib/preview-sites.js'
 import { LinkLabelEditor } from './LinkLabelEditor.js'
 import { useEditLinkLabel } from '../hooks/useEditLinkLabel.js'
 import { forgetLinkPreview, keptPagesOf, openUrl } from '../lib/ipc.js'
+import { showToast } from '../lib/toast.js'
 import { useIsPinned } from '../hooks/usePinnedBlocks.js'
 import { useSelectionContext } from '../contexts/SelectionContext.js'
 import { useCodeBlock } from '../hooks/useCodeBlock.js'
@@ -3501,6 +3502,8 @@ function OutlineItemRow({
       : [
           // The page itself, in the browser: a kept page's Archived at too (your Inbox of 2026-11-17).
           { label: 'Open link', onSelect: () => void openUrl(menuLink.url) },
+          // The address itself; Copy link, further down, is the node's own aleph:// link.
+          { label: 'Copy address', onSelect: () => void navigator.clipboard.writeText(menuLink.url).then(() => showToast('Address copied')) },
           ...(menuLink.kept[0] === undefined
             ? [{ label: 'Keep page…', onSelect: () => keepLink(menuLink.url, menuLink.pill ?? rowPill()) }]
             : [

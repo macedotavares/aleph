@@ -2,11 +2,14 @@ import { useEffect, useMemo, useState } from 'react'
 import type { KeptPageRef } from '@aleph/shared'
 import { keptPagesOf, openUrl } from '../lib/ipc.js'
 import { AUTO_LINK_HINT } from '../lib/render-links.js'
+import { showToast } from '../lib/toast.js'
 import { FloatingToolbar, ToolbarButton, type ToolbarAnchor } from './FloatingToolbar.js'
 
 /**
  * A web link's toolbar (docs/plans/web-link-pill.md, design-system D131),
- * over its pill while it is selected: Open link; Keep page, or once the
+ * over its pill while it is selected: Open link; Copy address, which puts
+ * the address on the clipboard ("Copy link" is a node's own aleph:// link,
+ * in the row's menu); Keep page, or once the
  * address has a kept page, Show page, which opens it in place under the
  * row, in the portal a link to a node has (docs/plans/keep-page.md, The
  * kept page is its link's), on while it shows; the card's switch, Show or
@@ -64,6 +67,7 @@ export function LinkToolbar({
   return (
     <FloatingToolbar anchor={anchor} label="Link" onGone={onDone}>
       <ToolbarButton icon="open" name="Open link" keys={AUTO_LINK_HINT.replace(/ to open$/u, '')} action="link.open" onRun={press(() => void openUrl(url))} />
+      <ToolbarButton icon="copy" name="Copy address" action="link.copy" onRun={press(() => void navigator.clipboard.writeText(url).then(() => showToast('Address copied')))} />
       {newest === undefined ? (
         <ToolbarButton icon="archive" name="Keep page" action="link.keep" onRun={press(() => onKeep(url))} />
       ) : (

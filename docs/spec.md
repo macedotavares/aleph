@@ -789,7 +789,7 @@ that holds pills or chips puts their canonical syntax on the clipboard
   link alone. A page behind a sign-in (a 401 or 403, or a sign-in page
   standing for it, as a private Google Doc's) shows a plain card, its site
   and its address (since 2026-11-17). The row's menu opens with its link's
-  group, as its toolbar holds it: Open link; Keep page…, or once the
+  group, as its toolbar holds it: Open link; Copy address; Keep page…, or once the
   address has a kept page, Show page, Open page and Keep today's version…,
   which keeps it again beside the first, its title dated; the preview's
   switch; and Edit link…. Keep page's panel opens under the row. A field's
@@ -986,7 +986,10 @@ A block's text is Org heading text: plain text, with links inside it.
   its site's icon before it once a preview has shown from the site (or,
   while previews are added automatically, for any site not switched off),
   a globe until then, its address in the tooltip. Cmd+click opens it. A
-  press selects it and shows its toolbar: Open link; Keep page, or Show
+  press selects it and shows its toolbar: Open link; Copy address, which
+  puts the address on the clipboard and says Address copied (since
+  2026-11-18; Copy link, in a row's menu, copies the node's own `aleph://`
+  link); Keep page, or Show
   page once the address has a kept page, which opens it in place under the
   row; Show or Remove preview; Edit link. An arrow against it
   selects it, the next steps past; Backspace or Delete takes it in two
