@@ -1,6 +1,7 @@
 // The Map section (docs/plans/map-section.md): the types the window and the
-// main process share. Part 1 is the ground: where the drawing comes from and
-// what this computer keeps of it.
+// main process share. Part 1, the ground: where the drawing comes from and
+// what this computer keeps of it. Part 2, the pins: each place as the map
+// draws it, with its notes counted.
 
 /**
  * Whether the map draws detail from the web (Settings › Places › Map): not
@@ -37,3 +38,28 @@ export const MAP_BUILT_IN_MAX_ZOOM = 5
 
 /** The deepest zoom the web's pieces hold; past it the map draws them larger. */
 export const MAP_WEB_MAX_ZOOM = 14
+
+/** The heading of a place's Made here, among its Relations. */
+export const MADE_HERE = 'Made here'
+
+/**
+ * A place as the map draws it: every live block with coordinates is one.
+ * Its notes are the live notes made there (`made`) and those that name it
+ * (`named`), a link in their text or the place as a field's value; a note
+ * both made there and naming it is one of its `notes`, which is the pin's
+ * number. A place is no note of another: Aleixo, within Porto, is none of
+ * Porto's notes. Kept as notes change (`place_pins`), never counted at open.
+ */
+export interface MapPin {
+  id: string
+  name: string
+  lat: number
+  lon: number
+  /** How far the place reaches, in meters: Casa's 150, a neighbourhood's 1,000. */
+  radius: number
+  made: number
+  named: number
+  notes: number
+  /** The place above it, by the places' part-of field; null at the top. */
+  within: string | null
+}

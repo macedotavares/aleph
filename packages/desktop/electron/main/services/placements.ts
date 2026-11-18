@@ -6,7 +6,7 @@
 // above is routing only (rule §1/§2).
 
 import { randomUUID } from 'node:crypto'
-import { newBlockId } from '@aleph/shared'
+import { MADE_HERE, newBlockId } from '@aleph/shared'
 import { holderSections } from './tag-field-settings.js'
 import { Buffer } from 'node:buffer'
 import {
@@ -50,6 +50,7 @@ import { ftsQuote } from './search-match.js'
 import { resolveCanonicalTarget, soleLinkTarget } from './canonical.js'
 import { isCodeBlock, notCode } from './code-blocks.js'
 import { tagCarrierCounts } from './kept-counts.js'
+import { madeHereCount, madeHerePlacements } from './place-pins.js'
 import { resolveTagForTemplateBlock, syncTagTemplate,
   fieldsParentOfPlacement,
   getTagContainer,
@@ -2007,6 +2008,11 @@ function referenceEntries(ctx: Ctx, rows: readonly MentionRow[]): ReferenceEntry
 /** A start and a count: a window a caller asks of a list. */
 export type WindowAsked = readonly [start: number, count: number]
 
+/** Entries for places (placements) as a page's sections list them, in that order. */
+export function placementEntries(ctx: Ctx, placementIds: readonly string[]): ReferenceEntry[] {
+  return referenceEntries(ctx, entryRows(ctx, placementIds))
+}
+
 /** Windows of a list held as its entries' places, in order: their rows built for the windows alone. */
 function placesWindows(ctx: Ctx, places: readonly string[], windows: readonly WindowAsked[]): Array<ListWindow<ReferenceEntry>> {
   return windows.map(([start, count]) => {
@@ -2055,13 +2061,18 @@ function namedSections(ctx: Ctx, blockId: string): Array<{ name: string; propert
  * entries and its total; a window reads the rest (`readEntriesWindows`,
  * EA10).
  */
-export function getInverseRelations(ctx: Ctx, blockId: string, limit: number = LIST_FIRST_WINDOW): InverseRelation[] {
-  return namedSections(ctx, blockId).map(({ name, propertyIds, places }) => ({
+export function getInverseRelations(ctx: Ctx, blockId: string, limit: number = LIST_FIRST_WINDOW, withMade = false): InverseRelation[] {
+  const sections: InverseRelation[] = namedSections(ctx, blockId).map(({ name, propertyIds, places }) => ({
     name,
     propertyIds,
     entries: referenceEntries(ctx, entryRows(ctx, places.slice(0, limit))),
     total: places.length,
   }))
+  // On a place's own page, the notes made there come first (docs/plans/map-section.md, part 2).
+  if (!withMade) return sections
+  const made = madeHereCount(ctx, blockId)
+  if (made === 0) return sections
+  return [{ name: MADE_HERE, made: true, propertyIds: [], entries: placementEntries(ctx, madeHerePlacements(ctx, blockId, 0, limit)), total: made }, ...sections]
 }
 
 /** "Mentioned in": each place of a block whose text links to the block, as its count reads them (EA5). */

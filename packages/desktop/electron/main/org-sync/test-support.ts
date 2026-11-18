@@ -14,6 +14,7 @@ import { searchBlocks } from '../services/blocks.js'
 import { readCalendarBlocks } from '../services/calendar-blocks.js'
 import type { Ctx } from '../services/context.js'
 import { settleCounts } from '../services/kept-counts.js'
+import { settlePins } from '../services/place-pins.js'
 import { settleGraph } from '../services/graph-kept.js'
 import { readTrashWindows } from '../services/trash-view.js'
 import { loadWorkspace } from './load.js'
@@ -214,11 +215,22 @@ export function graphOf(db: Database) {
       .map(r => `node ${node(r.id)} ${r.kind} ${r.tag ?? ''}`),
     ...edges.map(r => `edge ${node(r.s)} ${node(r.t)} ${r.kind}`),
   ].sort()
+  // The Map's pins (docs/plans/map-section.md, part 2), settled as a read settles them.
+  settlePins(db)
+  const pins = [
+    ...all<{ place_id: string; made: number; named: number; notes: number }>('SELECT place_id, made, named, notes FROM place_pins ORDER BY 1').map(
+      r => `pin ${r.place_id} made ${r.made} named ${r.named} notes ${r.notes}`,
+    ),
+    ...all<{ place_id: string; block_id: string; how: number }>('SELECT place_id, block_id, how FROM place_notes ORDER BY 1, 2').map(
+      r => `note ${r.place_id} ${r.block_id} ${r.how}`,
+    ),
+  ]
   const ctx: Ctx = { db, requestOrgSync: () => {} }
   const found = (q: string) => searchBlocks(ctx, q).map(b => b.block.id).sort()
   return {
     carriers,
     places,
+    pins,
     graph,
     file: files.text,
     trashFile: renderTrash(db, files.written).text,

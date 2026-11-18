@@ -20,6 +20,7 @@ import * as listWindow from '../services/list-window.js'
 import * as listFilter from '../services/list-filter.js'
 import * as connectionTools from '../services/connection-tools.js'
 import * as places from '../services/places.js'
+import * as placePins from '../services/place-pins.js'
 import * as entriesWindow from '../services/entries-window.js'
 import * as outlineEdit from '../services/outline-edit.js'
 import * as search from '../services/search.js'
@@ -164,7 +165,7 @@ export const HANDLERS: Record<string, Handler> = {
     blocks.getMissingRequiredProps(c, a(x, 'blockId'), a(x, 'tag')),
   get_block_properties: (c, x) => blocks.getBlockProperties(c, a(x, 'blockId')),
   // The named sections under a block's Properties (inverse relations).
-  get_inverse_relations: (c, x) => placements.getInverseRelations(c, a(x, 'blockId'), a(x, 'limit')),
+  get_inverse_relations: (c, x) => placements.getInverseRelations(c, a(x, 'blockId'), a(x, 'limit'), (x as { withMade?: boolean }).withMade === true),
   get_related: (c, x) => related.getRelated(c, a(x, 'blockId')),
   connect_trail: (c, x) => trailAnswer.getTrailAnswer(c, a(x, 'from'), a(x, 'to'), TRAIL_CONFIG.meaning, a<string[][]>(x, 'dismissed')),
   connect_candidates: (c, x) => trailCandidates.connectCandidates(c, a(x, 'from'), a(x, 'query'), a(x, 'limit')),
@@ -233,6 +234,8 @@ export const HANDLERS: Record<string, Handler> = {
   get_made_in: (c, x) => places.madeIn(c, a(x, 'id')),
   get_place_chains: (c, x) => places.placeChains(c, a<string[]>(x, 'ids')),
   get_named_places: (c) => places.namedPlaces(c),
+  // The Map's pins (docs/plans/map-section.md, part 2): all, or those a change set named.
+  map_pins: (c, x) => placePins.readPins(c, (x as { ids?: string[] } | undefined)?.ids),
   set_place_quiet: (c, x) => places.setPlaceQuiet(c, a(x, 'id'), a(x, 'quiet')),
   placements_under: (c, x) => placements.placementsUnder(c, a(x, 'rootId'), a(x, 'placementIds')),
   count_rows_under: (c, x) => placements.countRowsUnder(c, a(x, 'blockIds')),

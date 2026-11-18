@@ -8,7 +8,7 @@
 // so the `NotFound:` / `Database error:` prefixes the Rust produced are
 // unchanged.
 
-import { MAKES_ROWS, lookupPlace, type Places, type PlacesSettings } from '../places.js'
+import { MAKES_ROWS, lookupCentre, lookupPlace, type Places, type PlacesSettings } from '../places.js'
 import { namePlaceHere, placeFor } from '../services/places.js'
 import type { ArticleBlock, KeepParts, KeepProgress, KeptPage, KeptPageRef } from '@aleph/shared'
 import { ARCHIVES, capturePicture, estimateKeep, foldCopy, readArticle } from '../keep-page.js'
@@ -542,7 +542,7 @@ export function registerIpc(deps: IpcDeps): void {
     const ctx = deps.getCtx()
     const reading = deps.places?.current() ?? null
     if (ctx === null || reading === null) throw AppError.invalidInput('Aleph doesn’t know where this computer is yet.')
-    const around = await placeFor(ctx, reading, 'neighbourhood', lookupPlace).catch(() => null)
+    const around = await placeFor(ctx, reading, 'neighbourhood', lookupPlace, lookupCentre).catch(() => null)
     return namePlaceHere(ctx, name, reading, 150, around)
   })
   // The Map (docs/plans/map-section.md): whether it draws detail from the

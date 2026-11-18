@@ -38,6 +38,16 @@ export interface LookedUp {
 
 export type Lookup = (reading: Reading, precision: Precision) => Promise<LookedUp>
 
+/** A grain of place, from a street address up to the country. */
+export type Grain = Precision | 'country'
+
+/**
+ * Where the lookup puts the place of a grain around a reading: the city's
+ * centre for Porto, the country's for Portugal (docs/plans/map-section.md,
+ * part 2); null when it names none.
+ */
+export type Centre = (reading: Reading, grain: Grain) => Promise<{ lat: number; lon: number } | null>
+
 /** The distance between two readings, in meters (the haversine). */
 export function metersBetween(a: { lat: number; lon: number }, b: { lat: number; lon: number }): number {
   const rad = Math.PI / 180
@@ -111,12 +121,11 @@ function parentOf(ctx: Ctx, id: string, field: string): string | null {
 }
 
 /**
- * A place named `name` under `parent`, as you have it, or made: in the
- * Library, tagged with the places' tag. A place you renamed keeps the name
- * it had among its other names (`labels.ts`), so the lookup's name still
- * finds it.
+ * A place named `name` under `parent`, as you have it, or null. A place you
+ * renamed keeps the name it had among its other names (`labels.ts`), so the
+ * lookup's name still finds it.
  */
-function placeNamed(ctx: Ctx, name: string, parent: string | null, reading: Reading, radius: number, field: string): string {
+function placeFound(ctx: Ctx, name: string, parent: string | null, field: string | null): string | null {
   const same = ctx.db
     .prepare(
       `SELECT b.id FROM blocks b JOIN block_tags t ON t.block_id = b.id AND t.tag = ?
@@ -125,11 +134,16 @@ function placeNamed(ctx: Ctx, name: string, parent: string | null, reading: Read
     )
     .pluck()
     .all(ownTagName(ctx, 'places'), name, name) as string[]
-  const found = same.find((id) => parentOf(ctx, id, field) === parent)
-  if (found !== undefined) return found
+  return same.find((id) => (field === null ? null : parentOf(ctx, id, field)) === parent) ?? null
+}
+
+/** A place named `name` under `parent`, as you have it, or made at `at`: in the Library, tagged with the places' tag. */
+function placeNamed(ctx: Ctx, name: string, parent: string | null, at: { lat: number; lon: number }, radius: number, field: string): string {
+  const found = placeFound(ctx, name, parent, field)
+  if (found !== null) return found
   const id = createBlock(ctx, name, null, null, 'a0').block.id
   addOwnTag(ctx, id, 'places')
-  ctx.db.prepare('UPDATE blocks SET geo = ?, radius = ? WHERE id = ?').run(`${reading.lat.toFixed(4)},${reading.lon.toFixed(4)}`, radius, id)
+  ctx.db.prepare('UPDATE blocks SET geo = ?, radius = ? WHERE id = ?').run(`${at.lat.toFixed(4)},${at.lon.toFixed(4)}`, radius, id)
   if (parent !== null) {
     const parentName = (ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(parent) as string) ?? ''
     addPropertyValue(ctx, { id: fieldRowId(id, field), blockId: id, propertyId: field }, parentName, parent)
@@ -140,29 +154,48 @@ function placeNamed(ctx: Ctx, name: string, parent: string | null, reading: Read
 /**
  * The place a reading names: one you have around it, else the lookup's,
  * made where missing with the places above it. Null when it records
- * nothing (a quiet place, a lookup that names nothing).
+ * nothing (a quiet place, a lookup that names nothing). A place it makes
+ * stands where `centre` puts it, the reading where it names nowhere, and a
+ * street address at the reading itself.
  */
-export async function placeFor(ctx: Ctx, reading: Reading, precision: Precision, lookup: Lookup): Promise<string | null> {
+export async function placeFor(ctx: Ctx, reading: Reading, precision: Precision, lookup: Lookup, centre?: Centre): Promise<string | null> {
   const around = placeAround(ctx, reading, precision)
   if (around === 'quiet') return null
   if (around !== null) return around
   const named = await lookup(reading, precision)
+  const grains = ([
+    ['country', named.country],
+    ['city', named.city],
+    ['neighbourhood', precision === 'city' ? undefined : named.neighbourhood],
+    ['address', precision === 'address' ? named.address : undefined],
+  ] as Array<[Grain, string | undefined]>).flatMap(([grain, name]): Array<[Grain, string]> =>
+    name === undefined || name.trim() === '' ? [] : [[grain, name.trim()]],
+  )
+  // Where each place to be made stands: asked only for those you don't
+  // have, the chain read as the transaction below will make it.
+  const at = new Map<Grain, { lat: number; lon: number }>()
+  if (centre !== undefined) {
+    const field = placePartOf(ctx)
+    let parent: string | null = null
+    // Once one is new, every place under it is new too.
+    let known = true
+    for (const [grain, name] of grains) {
+      const found: string | null = known ? placeFound(ctx, name, parent, field) : null
+      if (found !== null) {
+        parent = found
+        continue
+      }
+      known = false
+      if (grain === 'address') continue
+      const point = await centre(reading, grain).catch(() => null)
+      if (point !== null) at.set(grain, point)
+    }
+  }
   return ctx.db.transaction(() => {
     const field = partOfField(ctx)
     let parent: string | null = null
-    let finest: string | null = null
-    const grains: Array<[Precision | 'country', string | undefined]> = [
-      ['country', named.country],
-      ['city', named.city],
-      ['neighbourhood', precision === 'city' ? undefined : named.neighbourhood],
-      ['address', precision === 'address' ? named.address : undefined],
-    ]
-    for (const [grain, name] of grains) {
-      if (name === undefined || name.trim() === '') continue
-      parent = placeNamed(ctx, name.trim(), parent, reading, GRAIN_RADIUS[grain], field)
-      finest = parent
-    }
-    return finest
+    for (const [grain, name] of grains) parent = placeNamed(ctx, name, parent, at.get(grain) ?? reading, GRAIN_RADIUS[grain], field)
+    return parent
   })()
 }
 

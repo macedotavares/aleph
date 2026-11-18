@@ -173,16 +173,38 @@ web's detail with a search of your places only.
   back, or gains or loses a link to a place, through the log and settle
   that `services/kept-counts.ts` runs. Opening the Map reads the places, a
   few thousand rows at most, at any size of workspace. Each change set
-  names the places whose pin changed (`ChangeSet.places`), and the window's
-  one map lands them, so a note written beside an open Map moves its count.
+  names the places whose pin changed (`ChangeSet.pins`, since `places`
+  already named a block's placements), and the window's one map lands
+  them, so a note written beside an open Map moves its count.
+  **As built (part 2)**: migration v37 keeps `place_notes`, a row for each
+  live note made at a place or naming it (`how`: 1 made, 2 naming, 3 both),
+  and `place_pins`, each place's counts; its triggers log into
+  `pin_changes`, which `services/place-pins.ts` settles before every read
+  and change set. A place is a block with a point (`geo`), and is no note
+  of another. A load rests the triggers and fills both, as the kept counts
+  do; `place-pins.test.ts` holds them to a count from scratch over a walk,
+  and the walks that compare a kept index with a rebuild hold them too. The
+  load's digest moved with no raise of `LOAD_VERSION`: v37 fills them
+  itself.
 - **The lookup's centre**: a place the lookup makes takes the lookup's own
   centre for it. Today Portugal, Porto and Aleixo all sit on Casa's exact
   point, since each took the reading that made it. Your three are corrected
   once by a script from the scratchpad.
+  **As built (part 2)**: `placeFor` asks Nominatim for the centre of each
+  place it is about to make, at that grain's zoom (country 3, city 10,
+  neighbourhood 16), one request a second as Nominatim asks; a street
+  address stands at the reading. Your three are left as they are: the
+  overnight run that built part 2 writes nothing of your places, so their
+  correction waits for a session with you.
 - **The page's section**: Made here is a decoration on the one page, keyed
   off the block being a place, its rows through the one row primitive,
   read by window as any long list (`docs/architecture-audit.md` read first,
   rule §10).
+  **As built (part 2)**: Made here is the first group of the page's
+  Relations, the inverse relations' own section, on a place's own page
+  (`getInverseRelations(…, withMade)`), newest first, read by window as
+  `{ kind: 'made' }` in SQL by the `made_at` index, its length the kept
+  count. Under an open row it doesn't show.
 - **Renamed** (rule 12): the places' tag and field are found by their
   roles, as today; nothing new is made by name.
 - **The phone**: the section is Desktop. Made here changes what a page
@@ -244,7 +266,7 @@ One commit each, the item ticked after the last.
 | Part | What | About |
 |---|---|---|
 | 1 | The ground: MapLibre, the main process's tile path, the built-in world and its script, the kept store, the yes, the two styles, the section in the sidebar, the credit. Built 2026-11-18 | a day |
-| 2 | The pins: shared types, kept counts, the change set's part, pins, dots and the selected pin, the side pane, Made here, the lookup's centre | a day |
+| 2 | The pins: shared types, kept counts, the change set's part, pins, dots and the selected pin, the side pane, Made here, the lookup's centre. Built 2026-11-18 | a day |
 | 3 | Grouping and its motion, the group's click | half a day |
 | 4 | The search, the world's places, Add to my places | a day |
 | 5 | The coarse cut past zoom 5 with no network | half a day |
@@ -279,6 +301,13 @@ One commit each, the item ticked after the last.
   20 MB, where zoom 5 (a mid-sized country filling the window) draws zoom
   4's pieces larger, coarser, with no network. Recommended: (1), since the
   look stays and the email costs nothing; until the answer, nothing ships.
+
+## Found in part 2
+
+- A pin draws over the map's own label for its place (Porto's "1" on the
+  word Porto): a later part could hide the base's label under a pin.
+- The side pane a click opens covers the map's right, pins under it
+  included; the map stays where it is, as planned.
 
 ## Left out
 

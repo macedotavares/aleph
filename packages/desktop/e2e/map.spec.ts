@@ -67,7 +67,7 @@ test('the Map draws the built-in world, asks once, and reaches the web only afte
     expect(colourDistance(sea, WATER.light)).toBeLessThan(0.03)
 
     // The question, and nothing sent while it waits.
-    const ask = page.locator('.map-ask')
+    const ask = page.locator('.map-ask:not(.map-empty)')
     await expect(ask).toBeVisible()
     await expect(ask).toContainText('Draw streets and detail from the web?')
     expect(web.asked).toHaveLength(0)
@@ -75,6 +75,8 @@ test('the Map draws the built-in world, asks once, and reaches the web only afte
     // No: the card goes, and past the built-in world's zooms the map draws it larger, still asking nothing.
     await ask.getByRole('button', { name: 'Keep it offline' }).click()
     await expect(ask).toHaveCount(0)
+    // With no places, the world and a card that says how they come.
+    await expect(page.locator('.map-empty')).toContainText('No places yet')
     await jumpTo(page, -8.61, 41.15, 9)
     expect(web.asked).toHaveLength(0)
 
@@ -184,6 +186,99 @@ test('hidden a while, the map lets go of what it holds, and comes back where it 
     expect(centre.lng).toBeCloseTo(-9.14, 1)
     expect(centre.lat).toBeCloseTo(38.72, 1)
     expect(centre.zoom).toBeCloseTo(6, 1)
+  } finally {
+    await ws.close()
+  }
+})
+
+// Part 2, the pins: every place a pin with its notes' count, a dot with none;
+// a click selects it, shows its reach and opens its page in the side pane,
+// with Made here; a double click opens it in the main view; a note written
+// beside the open map moves its count.
+const STAMP = '[2026-11-01 Sun 09:00]'
+const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
+const PORTUGAL = 'ab000000-0000-4000-a000-000900000001'
+const PORTO = 'ab000000-0000-4000-a000-000900000002'
+const CASA = 'ab000000-0000-4000-a000-000900000003'
+const WITHIN = 'a1000000-0000-4000-a000-000900000077'
+const HOME = '00000000-0000-0000-0000-000000000008'
+const PLACES = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer(HOME)}*** Coffee at Casa
+${drawer('ab000000-0000-4000-a000-000900000011', `:MADE_AT: [[id:${CASA}]]\n`)}*** Lunch at Casa
+${drawer('ab000000-0000-4000-a000-000900000012', `:MADE_AT: [[id:${CASA}]]\n`)}*** A weekend in [[id:${PORTO}][Porto]]
+${drawer('ab000000-0000-4000-a000-000900000013')}** Library
+${drawer('00000000-0000-0000-0000-000000000002')}*** Portugal  :place:
+${drawer(PORTUGAL, ':GEO: 39.66,-8.13\n:RADIUS: 500000\n')}*** Porto  :place:
+${drawer(PORTO, `:GEO: 41.15,-8.61\n:RADIUS: 10000\n:within: [[id:${PORTUGAL}][Portugal]]\n`)}*** Casa  :place:
+${drawer(CASA, `:GEO: 41.1652,-8.6106\n:RADIUS: 150\n:within: [[id:${PORTO}][Porto]]\n`)}** Properties
+${drawer('00000000-0000-0000-0000-000000000005')}*** within
+${drawer(WITHIN, ':TYPE: node\n:MULTI: false\n:PART_OF: t\n')}`
+
+const pin = (page: Page, id: string) => page.locator(`.map-view [data-place="${id}"]`)
+
+test('every place is a pin with its notes, opened by a click beside the map and by a double click in its place', async () => {
+  const ws = await launchWith(PLACES, { env: { ALEPH_MAP_URL: 'http://127.0.0.1:9' } })
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Map')
+    await settled(page)
+    await page.locator('.map-ask').getByRole('button', { name: 'Keep it offline' }).click()
+
+    // The first open fits every place; each shows its count, Portugal a dot.
+    await expect(pin(page, CASA)).toHaveText('2')
+    await expect(pin(page, PORTO)).toHaveText('1')
+    await expect(pin(page, PORTUGAL)).toHaveClass('map-dot')
+    await expect(pin(page, CASA)).toHaveAttribute('title', 'Casa')
+    for (const id of [CASA, PORTO, PORTUGAL]) await expect(pin(page, id)).toBeInViewport()
+
+    // A pin's number sits on its middle, read from the pixels.
+    const box = (await pin(page, CASA).boundingBox())!
+    const digit = await textInk(page, pin(page, CASA), '2')
+    expect(Math.abs((digit.top + digit.bottom) / 2 - (box.y + box.height / 2))).toBeLessThanOrEqual(0.75)
+    expect(Math.abs((digit.left + digit.right) / 2 - (box.x + box.width / 2))).toBeLessThanOrEqual(0.75)
+
+    // A click selects Casa, draws its reach and opens its page beside the map, with Made here.
+    await pin(page, CASA).click()
+    await expect(pin(page, CASA)).toHaveAttribute('data-selected', 'true')
+    const pane = page.locator('.side-pane')
+    await expect(pane.locator('.hoist-title')).toContainText('Casa')
+    const madeHere = pane.locator('.inverse-relations-section')
+    await expect(madeHere).toContainText('Made here')
+    await expect(madeHere).toContainText('Coffee at Casa')
+    await expect(madeHere).toContainText('Lunch at Casa')
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const map = (document.querySelector('.map-canvas') as HTMLElement & { __map: { queryRenderedFeatures(o: object): unknown[] } }).__map
+          return map.queryRenderedFeatures({ layers: ['aleph-reach-fill'] }).length
+        }),
+      )
+      .toBeGreaterThan(0)
+
+    // A note written beside the open map moves Casa's count.
+    await page.evaluate(
+      ([home, casa]) =>
+        (window as unknown as { aleph: { invoke: (c: string, a: unknown) => Promise<unknown> } }).aleph.invoke('create_block', {
+          content: `Dinner back at [[id:${casa}][Casa]]`,
+          blockType: null,
+          parentId: home,
+          position: 'z0',
+        }),
+      [HOME, CASA],
+    )
+    await expect(pin(page, CASA)).toHaveText('3')
+
+    // A double click opens Portugal in the main view; Back finds the map as it was.
+    // (Casa's pin covers Porto's at this zoom, 1.7 km apart: grouping is part 3's.
+    // The side pane covers the map's right, Portugal's dot under it.)
+    await page.getByRole('button', { name: 'Close the side pane' }).click()
+    await expect(pane).toHaveCount(0)
+    await pin(page, PORTUGAL).dblclick()
+    await expect(page.locator('.app-main .hoist-title', { hasText: 'Portugal' }).first()).toBeVisible()
+    await page.keyboard.press('Meta+[')
+    await expect(page.locator('.sidebar-item--active .sidebar-item-label')).toHaveText('Map')
+    await expect(pin(page, CASA)).toHaveText('3')
   } finally {
     await ws.close()
   }

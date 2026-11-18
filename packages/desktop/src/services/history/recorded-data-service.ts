@@ -564,7 +564,8 @@ export class RecordedLocalDataService implements LocalDataService {
   // record an operation the store cannot invert.
   deleteTag(tag: string) { return this.raw.deleteTag(tag) }
   replaceTag(old: string, next: string) { return this.raw.replaceTag(old, next) }
-  getInverseRelations(blockId: string, limit: number) { return this.raw.getInverseRelations(blockId, limit) }
+  getInverseRelations(blockId: string, limit: number, withMade?: boolean) { return this.raw.getInverseRelations(blockId, limit, withMade) }
+  getMapPins(ids?: readonly string[]) { return this.raw.getMapPins(ids) }
   getRelated(blockId: string) { return this.raw.getRelated(blockId) }
   connectCandidates(from: string, query: string, limit: number) { return this.raw.connectCandidates(from, query, limit) }
   connectTrail(from: string, to: string, dismissed?: ReadonlyArray<readonly string[]>) { return this.raw.connectTrail(from, to, dismissed) }

@@ -3980,10 +3980,24 @@ under the sidebar's and the titlebar's frosted glass.
   260 MB after a look at seven places) and is made again on return, where
   it was, in about half a second.
 
-Not built yet, by part: places as pins with their counts, Made here on a
-place's page, the side pane on a click (part 2); grouping by zoom (part 3);
-the search of your places and the world's, and Add to my places (part 4);
-the coarse cut past zoom 5 for an area never seen with no network (part 5).
+- **Pins** (part 2): every place is a pin with the count of its notes,
+  those made there and those that name it (a link in their text, the
+  place as a field's value), each note once; a place holding none is a
+  small dot, and a place is no note of another. The counts are kept as
+  notes change, so opening the Map reads the places alone, and a note
+  written beside it moves its count. The first open fits every place on
+  screen. A click selects a pin, in the accent, draws the place's reach
+  as a circle growing from it, and opens its page in the side pane; a
+  double click opens the page in the main view; a click on the map lets
+  the selection go. With no places, a card says how Places records them.
+- **Made here**: a place's own page lists the notes made there, newest
+  first, as the first group of its Relations.
+- **The lookup's places** stand at the lookup's own centre for each: the
+  country's, the city's, the neighbourhood's.
+
+Not built yet, by part: grouping by zoom (part 3); the search of your
+places and the world's, and Add to my places (part 4); the coarse cut past
+zoom 5 for an area never seen with no network (part 5).
 
 ---
 

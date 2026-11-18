@@ -81,6 +81,7 @@ import './styles/pdf-viewer.css'
 import './styles/primitives.css'
 import { Icon } from './components/Icon.js'
 import { NEW_TAB_EVENT, requestNewTab } from './lib/new-tab.js'
+import { OPEN_SETTINGS_EVENT, type OpenSettingsDetail } from './lib/open-settings.js'
 
 // The Map section, with MapLibre, loads at its first visit (docs/plans/map-section.md).
 const MapSection = lazy(() => import('./components/map/MapSection.js'))
@@ -1077,6 +1078,15 @@ function AppShell({ workspacePath }: { workspacePath: string | null }) {
     setSettingsAt((was) => ({ section, row, seq: (was?.seq ?? 0) + 1 }))
     setSettingsOpen(true)
   }, [])
+  // And from anywhere in the window (lib/open-settings.ts): the Map's card with no places.
+  useEffect(() => {
+    const open = (e: Event) => {
+      const { section, row } = (e as CustomEvent<OpenSettingsDetail>).detail
+      openSettingsAt(section, row)
+    }
+    window.addEventListener(OPEN_SETTINGS_EVENT, open)
+    return () => window.removeEventListener(OPEN_SETTINGS_EVENT, open)
+  }, [openSettingsAt])
 
   // Cmd+K, the command palette (K1, docs/plans/command-palette.md): the
   // actions on offer when it opens, and what had the focus, to give back.

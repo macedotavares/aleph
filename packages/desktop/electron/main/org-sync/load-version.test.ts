@@ -40,7 +40,11 @@ import { listOrgFiles, readOrgTexts } from '../workspace-folder.js'
 // renamed to (2026-11-17); the corpus's fields write `:TYPE: free`.
 // Version 20 no longer reads `:LINK_PREVIEW: off`: a link's card is kept per
 // view (docs/plans/web-link-pill.md), and the corpus's row with it is gone.
-const RECORDED = { version: 20, digest: '3955bc7828954429' }
+// Its digest moved without a raise when the load began filling the Map's
+// pins (`place_pins`, `place_notes`, docs/plans/map-section.md, part 2):
+// migration v37 fills them itself, so a kept index already holds what a load
+// builds, and a rebuild would change nothing.
+const RECORDED = { version: 20, digest: 'bb232e2e259dc032' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 

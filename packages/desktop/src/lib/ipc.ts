@@ -1,7 +1,7 @@
 import { historyScope } from './history-scope.js'
 import { DEFAULT_WORKSPACE_SETTINGS, MAP_SETTINGS_DEFAULT, type MapKept, type MapSettings, type WorkspaceSettings } from '@aleph/shared'
 import type { ConnectionStep, ConnectionsState, KeepEstimate, KeepParts, KeepProgress, KeptPage, KeptPageRef, OwnTagRole, WorkspaceOp } from '@aleph/shared'
-import type { ChangeSet, ChildPlace, ChildrenWindowRead, ConvertedToClone, EntriesWindowRead, ListWindow, ClearedTemplateMark, RemovedEmptyRow, RemovedValue, RemovedRow, MoveFill, OutlineEdit, OutlineEditAnswer, Clipping, InverseRelation, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, RestoredBlock, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload, DayRows } from '@aleph/shared'
+import type { ChangeSet, ChildPlace, ChildrenWindowRead, ConvertedToClone, EntriesWindowRead, ListWindow, ClearedTemplateMark, RemovedEmptyRow, RemovedValue, RemovedRow, MoveFill, OutlineEdit, OutlineEditAnswer, Clipping, InverseRelation, MapPin, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, RestoredBlock, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload, DayRows } from '@aleph/shared'
 import type {
   BlockView,
   CaptureKeyStatus,
@@ -1351,8 +1351,13 @@ export async function deleteTag(tag: string): Promise<DeletedTag> {
 
 /** The named sections under a block's Properties (inverse relations). */
 /** The named sections pointing at a block, each with its first `limit` entries and its total (EA10). */
-export async function getInverseRelations(blockId: string, limit: number): Promise<InverseRelation[]> {
-  return invoke<InverseRelation[]>('get_inverse_relations', { blockId, limit })
+export async function getInverseRelations(blockId: string, limit: number, withMade = false): Promise<InverseRelation[]> {
+  return invoke<InverseRelation[]>('get_inverse_relations', { blockId, limit, ...(withMade ? { withMade } : {}) })
+}
+
+/** The Map's pins: every place, or those named (docs/plans/map-section.md, part 2). */
+export async function getMapPins(ids?: readonly string[]): Promise<MapPin[]> {
+  return invoke<MapPin[]>('map_pins', ids === undefined ? {} : { ids: [...ids] })
 }
 
 /** The blocks closest to a page in meaning that nothing ties to it (RB1). */

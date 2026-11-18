@@ -24,6 +24,8 @@ export type ActivityVia =
   | 'recent'
   /** A node in the graph. */
   | 'graph-node'
+  /** A place's pin on the Map (docs/plans/map-section.md). */
+  | 'map-pin'
   /** A node a search node's clause names. */
   | 'clause'
   /** A node picked by chance: Random node, from the palette or its key. */

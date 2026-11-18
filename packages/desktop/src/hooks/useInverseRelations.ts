@@ -35,9 +35,12 @@ const NONE: InverseRelation[] = []
  * field's definition gives, each with its first 500 entries and its total;
  * `more` reads 500 more of each (EA10). Read again when what points at it
  * changes, an entry's block changes or moves, or a definition changes
- * (`inverse:<id>`, EA6), and when its References are bumped.
+ * (`inverse:<id>`, EA6), and when its References are bumped. On a place's
+ * own page (`atPage`), the notes made there come first, as Made here
+ * (docs/plans/map-section.md, part 2), read whether or not any field is
+ * named, and again as its pin changes (`inverse:<id>`).
  */
-export function useInverseRelations(blockId: string, enabled = true): { sections: InverseRelation[]; more: () => void } {
+export function useInverseRelations(blockId: string, enabled = true, atPage = false): { sections: InverseRelation[]; more: () => void } {
   const definitions = useTopicVersion(PROPERTY_DEFINITIONS_TOPIC)
   const own = useTopicVersions([`inverse:${blockId}`, `references:${blockId}`])
   const [sections, setSections] = useState<InverseRelation[]>(NONE)
@@ -49,8 +52,8 @@ export function useInverseRelations(blockId: string, enabled = true): { sections
   useEffect(() => {
     if (!enabled || blockId === '') return
     let current = true
-    void anyNamed(definitions).then(async (any) => {
-      const next = any ? await localDataService.getInverseRelations(blockId, count) : NONE
+    void (atPage ? Promise.resolve(true) : anyNamed(definitions)).then(async (any) => {
+      const next = any ? await localDataService.getInverseRelations(blockId, count, atPage) : NONE
       if (!current) return
       readFor.current = blockId
       // A section and an entry as they were keep their objects, so only
@@ -58,12 +61,12 @@ export function useInverseRelations(blockId: string, enabled = true): { sections
       setSections((prev) => keepSections(prev, next))
     }).catch(() => {})
     return () => { current = false }
-  }, [blockId, enabled, definitions, own, count])
+  }, [blockId, enabled, definitions, own, count, atPage])
   const entries = sections.flatMap((rel) => rel.entries)
   useShowBlocks(enabled && sections.length > 0 ? `inverse:${blockId}` : null, entries.map((e) => e.block.id), [], linkTargetsOf(entries))
   useShownCheck(
     () => (enabled && readFor.current === blockId ? `the inverse relations of ${blockId}` : null),
-    () => anyNamed(definitions).then((any) => (any ? localDataService.getInverseRelations(blockId, count) : NONE)),
+    () => (atPage ? Promise.resolve(true) : anyNamed(definitions)).then((any) => (any ? localDataService.getInverseRelations(blockId, count, atPage) : NONE)),
     sections,
   )
   const more = useCallback(() => setLimit({ blockId, count: count + LIST_FIRST_WINDOW }), [blockId, count])

@@ -8,7 +8,7 @@
 import { app, net } from 'electron'
 import type { Ctx } from './services/context.js'
 import type { PreferenceStore } from './preferences.js'
-import { placeFor, rowsMadeSince, stampMadeAt, type LookedUp, type Precision, type Reading } from './services/places.js'
+import { placeFor, rowsMadeSince, stampMadeAt, type Grain, type LookedUp, type Precision, type Reading } from './services/places.js'
 
 /** The gestures that make rows: after each, its new rows are stamped. */
 export const MAKES_ROWS = new Set(['create_block', 'apply_outline_edit', 'paste_rows', 'duplicate_rows'])
@@ -17,7 +17,21 @@ export const MAKES_ROWS = new Set(['create_block', 'apply_outline_edit', 'paste_
 const STALE_MS = 10 * 60_000
 
 /** Nominatim's zoom for each grain. */
-const ZOOM: Record<Precision, number> = { address: 18, neighbourhood: 16, city: 10 }
+const ZOOM: Record<Grain, number> = { address: 18, neighbourhood: 16, city: 10, country: 3 }
+
+/** Nominatim asks for a request a second at most; each waits its turn. */
+const TURN_MS = 1_100
+let nextTurn = 0
+async function nominatimTurn(): Promise<void> {
+  const now = Date.now()
+  const at = Math.max(now, nextTurn)
+  nextTurn = at + TURN_MS
+  if (at > now) await new Promise((resolve) => setTimeout(resolve, at - now))
+}
+
+function nominatimBase(): string {
+  return process.env['ALEPH_PLACES_URL'] ?? 'https://nominatim.openstreetmap.org'
+}
 
 export interface PlacesSettings {
   on: boolean
@@ -63,7 +77,7 @@ export class Places {
     const rows = rowsMadeSince(ctx, since)
     if (rows.length === 0) return
     try {
-      const place = await placeFor(ctx, reading, settings.precision, lookupPlace)
+      const place = await placeFor(ctx, reading, settings.precision, lookupPlace, lookupCentre)
       if (place !== null) stampMadeAt(ctx, rows, place)
     } catch (err) {
       console.error('[places] the place could not be named:', err)
@@ -73,8 +87,8 @@ export class Places {
 
 /** Nominatim's names at a reading, in the system's language; asks with a generic client name. */
 export async function lookupPlace(reading: Reading, precision: Precision): Promise<LookedUp> {
-  const base = process.env['ALEPH_PLACES_URL'] ?? 'https://nominatim.openstreetmap.org'
-  const url = `${base}/reverse?format=jsonv2&lat=${reading.lat}&lon=${reading.lon}&zoom=${ZOOM[precision]}&addressdetails=1`
+  await nominatimTurn()
+  const url = `${nominatimBase()}/reverse?format=jsonv2&lat=${reading.lat}&lon=${reading.lon}&zoom=${ZOOM[precision]}&addressdetails=1`
   const res = await net.fetch(url, { headers: { 'User-Agent': 'Aleph', 'Accept-Language': app.getLocale() } })
   if (!res.ok) throw new Error(`the lookup answered ${res.status}`)
   const body = (await res.json()) as { address?: Record<string, string> }
@@ -86,4 +100,20 @@ export async function lookupPlace(reading: Reading, precision: Precision): Promi
     ...((a['city'] ?? a['town'] ?? a['village'] ?? a['municipality']) !== undefined ? { city: a['city'] ?? a['town'] ?? a['village'] ?? a['municipality'] } : {}),
     ...(a['country'] !== undefined ? { country: a['country'] } : {}),
   }
+}
+
+/**
+ * Where Nominatim puts the place of a grain around a reading: the city's,
+ * the country's own point (docs/plans/map-section.md, part 2). Asked only
+ * for a place about to be made; null when it answers none.
+ */
+export async function lookupCentre(reading: Reading, grain: Grain): Promise<{ lat: number; lon: number } | null> {
+  await nominatimTurn()
+  const url = `${nominatimBase()}/reverse?format=jsonv2&lat=${reading.lat}&lon=${reading.lon}&zoom=${ZOOM[grain]}`
+  const res = await net.fetch(url, { headers: { 'User-Agent': 'Aleph', 'Accept-Language': app.getLocale() } })
+  if (!res.ok) return null
+  const body = (await res.json()) as { lat?: string | number; lon?: string | number }
+  const lat = Number(body.lat)
+  const lon = Number(body.lon)
+  return Number.isFinite(lat) && Number.isFinite(lon) && body.lat !== undefined && body.lon !== undefined ? { lat, lon } : null
 }

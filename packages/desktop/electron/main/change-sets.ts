@@ -26,6 +26,7 @@ import { DAYS_BLOCK_ID, TAGS_BLOCK_ID, type ChangeSet, type ChangeSetGlobal } fr
 import { statement } from './db/statements.js'
 import { ChangeSetCheck } from './change-set-check.js'
 import { settleCounts } from './services/kept-counts.js'
+import { settlePins } from './services/place-pins.js'
 import { settleGraph } from './services/graph-kept.js'
 
 /**
@@ -431,6 +432,9 @@ function nameWhatChanged(db: Database, raw: RawChanges): ChangeSetBody {
   }
 }
 
+/** A change set that names nothing but what `drain` adds to it. */
+const EMPTY_BODY: ChangeSetBody = { blocks: [], lists: [], places: [], tags: [], tagNames: [], fields: [], refs: [], queries: [], results: [], related: [], globals: [] }
+
 /**
  * The session's record of what its writes change: installed on the
  * connection that writes the index once the open is done, and on the new
@@ -482,6 +486,9 @@ export class ChangeSets {
     settleCounts(db)
     // And the kept graph, whose change goes out with them (EA14b).
     settleGraph(db)
+    // And the Map's pins, the places whose pin changed going out with them
+    // (docs/plans/map-section.md, part 2).
+    const pins = settlePins(db)
     const rows = statement(db, `SELECT kind, id FROM ${TABLE}`, { raw: true }).all() as Array<[RawKind, string]>
     if (rows.length > 0) statement(db, `DELETE FROM ${TABLE}`).run()
     const raw: RawChanges = new Map()
@@ -491,6 +498,8 @@ export class ChangeSets {
       ids.add(id)
     }
     this.check?.compare(raw)
-    return rows.length === 0 ? null : nameWhatChanged(db, raw)
+    if (rows.length === 0) return pins.size === 0 ? null : { ...EMPTY_BODY, pins: [...pins] }
+    const body = nameWhatChanged(db, raw)
+    return pins.size === 0 ? body : { ...body, pins: [...pins] }
   }
 }

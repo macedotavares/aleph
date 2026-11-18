@@ -103,3 +103,70 @@
   color: var(--ink-muted);
   text-decoration: underline;
 }
+
+/* The pins (part 2): a place holding notes is a pin with their count, one
+   holding none a small dot. Neutral at rest, so the selected one carries the
+   accent; its fill and ink change over `quick` (motion rule 6). Grouping by
+   zoom is part 3's. */
+.map-pin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border: 1px solid var(--rule);
+  border-radius: 11px;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--type-caption-size);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-quick) var(--ease-out),
+    border-color var(--motion-quick) var(--ease-out),
+    color var(--motion-quick) var(--ease-out);
+}
+
+.map-pin:hover {
+  border-color: var(--ink-faint);
+}
+
+.map-pin[data-selected='true'] {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--accent-on);
+}
+
+.map-dot {
+  position: relative;
+  width: 10px;
+  height: 10px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--ink-faint);
+  box-shadow: 0 0 0 2px var(--surface), var(--shadow-sm);
+  cursor: pointer;
+  transition: background-color var(--motion-quick) var(--ease-out);
+}
+
+/* A dot's press reaches past its 10px. */
+.map-dot::before {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+}
+
+.map-dot:hover {
+  background: var(--ink-muted);
+}
+
+.map-dot[data-selected='true'] {
+  background: var(--accent);
+}

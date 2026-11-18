@@ -58,6 +58,13 @@ export interface ChangeSet {
    */
   related: string[]
   /**
+   * Places whose pin on the Map changed (docs/plans/map-section.md, part 2):
+   * its notes' counts, its name, its point or reach, its place above, its
+   * trash. Their pins are read again where a map shows them, and their
+   * Made here where a page shows it.
+   */
+  pins?: string[]
+  /**
    * What the writes changed of the kept graph (EA14b,
    * docs/plans/ea14-the-graph-at-a-million.md, §1), when they changed it.
    */

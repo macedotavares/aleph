@@ -8,7 +8,8 @@
 import type { EntriesList, EntriesWindowRead, ListWindow, ReferenceEntry } from '@aleph/shared'
 import { readTaggedWindow } from './blocks.js'
 import type { Ctx } from './context.js'
-import { readFieldWindows, readMentionsWindows, readNamedWindows, readUnlinkedWindows, type WindowAsked } from './placements.js'
+import { madeHereWindows } from './place-pins.js'
+import { placementEntries, readFieldWindows, readMentionsWindows, readNamedWindows, readUnlinkedWindows, type WindowAsked } from './placements.js'
 
 /**
  * Several lists' windows in one call, in the order asked: each list read
@@ -45,5 +46,7 @@ function windowsOf(ctx: Ctx, list: EntriesList, windows: readonly WindowAsked[])
       return readNamedWindows(ctx, list.blockId, list.name, windows)
     case 'unlinked':
       return readUnlinkedWindows(ctx, list.blockId, windows)
+    case 'made':
+      return madeHereWindows(ctx, list, windows, (placements) => placementEntries(ctx, placements))
   }
 }

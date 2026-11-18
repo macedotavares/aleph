@@ -16,7 +16,9 @@ import { ReferenceSubsection, RememberUnder } from './ReferencesSection.js'
  * holders leave References' "Appears as". On a page it sits below the
  * content, above References, under its own heading, Relations (your answer
  * of 2026-11-17), and travels with the rows above it as References does;
- * under an open row it stays under the row's Properties.
+ * under an open row it stays under the row's Properties. On a place's own
+ * page its first group is Made here, the notes made there, newest first
+ * (docs/plans/map-section.md, part 2).
  */
 export function InverseRelationsSection({
   blockId,
@@ -30,7 +32,7 @@ export function InverseRelationsSection({
   onHoist: (blockId: string, ancestorIds: string[], fullPath?: string[]) => void
   onNavigateAbsolute: (blockId: string, fullPath: string[]) => void
 }) {
-  const { sections, more } = useInverseRelations(blockId)
+  const { sections, more } = useInverseRelations(blockId, true, atPage)
   const travel = useRowTravel()
   if (sections.length === 0) return null
   return (
@@ -54,7 +56,11 @@ export function InverseRelationsSection({
                 total={section.total}
                 defaultExpanded
                 onLoadMore={more}
-                windowed={atPage ? { list: { kind: 'named', blockId, name: section.name }, topics: [`inverse:${blockId}`, `references:${blockId}`] } : undefined}
+                windowed={
+                  atPage
+                    ? { list: section.made === true ? { kind: 'made', blockId } : { kind: 'named', blockId, name: section.name }, topics: [`inverse:${blockId}`, `references:${blockId}`] }
+                    : undefined
+                }
                 onHoist={onHoist}
                 onNavigateAbsolute={onNavigateAbsolute}
               />

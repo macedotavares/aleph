@@ -1,4 +1,4 @@
-import type { ChildPlace, ChildrenWindowRead, ClearedTemplateMark, ConvertedToClone, EntriesWindowRead, RemovedEmptyRow, RemovedValue, RemovedRow, ListWindow, Clipping, MoveFill, OutlineEdit, OutlineEditAnswer, OwnTagRole, InverseRelation, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, RestoredBlock, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload, DayRows, WorkspaceOp } from '@aleph/shared'
+import type { ChildPlace, ChildrenWindowRead, ClearedTemplateMark, ConvertedToClone, EntriesWindowRead, RemovedEmptyRow, RemovedValue, RemovedRow, ListWindow, Clipping, MoveFill, OutlineEdit, OutlineEditAnswer, OwnTagRole, InverseRelation, MapPin, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, RestoredBlock, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload, DayRows, WorkspaceOp } from '@aleph/shared'
 import type {
   CaptureDraft,
   HiddenBlockField,
@@ -246,7 +246,10 @@ export interface LocalDataService {
   replaceTag(old: string, next: string): Promise<ReplacedTag>
   /** The named sections under a block's Properties: who points at it, by the field's name. */
   /** The named sections pointing at a block, each with its first `limit` entries and its total (EA10). */
-  getInverseRelations(blockId: string, limit: number): Promise<InverseRelation[]>
+  /** The named sections pointing at a block; on a place's own page, its Made here first (`withMade`). */
+  getInverseRelations(blockId: string, limit: number, withMade?: boolean): Promise<InverseRelation[]>
+  /** The Map's pins (docs/plans/map-section.md, part 2): every place, or those a change set named. */
+  getMapPins(ids?: readonly string[]): Promise<MapPin[]>
   /** The blocks closest to a page in meaning that nothing ties to it (RB1). */
   getRelated(blockId: string): Promise<RelatedBlocks>
   /** Connect…'s picker: the blocks a question from `from` reaches by what you wrote, for what is typed. */
@@ -576,7 +579,8 @@ class ElectronLocalDataService implements LocalDataService {
   getInheritedTagFields(tag: string) { return ipc.getInheritedTagFields(tag) }
   deleteTag(tag: string) { return ipc.deleteTag(tag) }
   replaceTag(old: string, next: string) { return ipc.replaceTag(old, next) }
-  getInverseRelations(blockId: string, limit: number) { return ipc.getInverseRelations(blockId, limit) }
+  getInverseRelations(blockId: string, limit: number, withMade?: boolean) { return ipc.getInverseRelations(blockId, limit, withMade) }
+  getMapPins(ids?: readonly string[]) { return ipc.getMapPins(ids) }
   getRelated(blockId: string) { return ipc.getRelated(blockId) }
   connectCandidates(from: string, query: string, limit: number) { return ipc.connectCandidates(from, query, limit) }
   connectTrail(from: string, to: string, dismissed?: ReadonlyArray<readonly string[]>) { return ipc.connectTrail(from, to, dismissed) }
@@ -858,6 +862,19 @@ export function onGraphDelta(listener: GraphListener): () => void {
   }
 }
 
+/** The places whose pin a change set named, or 'all' when the index was built again. */
+export type PinsListener = (pins: readonly string[] | 'all') => void
+
+const pinsListeners = new Set<PinsListener>()
+
+/** Hear the Map's part of each change set from now on (docs/plans/map-section.md, part 2); returns the unsubscribe. */
+export function onPinChanges(listener: PinsListener): () => void {
+  pinsListeners.add(listener)
+  return () => {
+    pinsListeners.delete(listener)
+  }
+}
+
 /** Gather what the change sets name from now on, until `stop`; `take` hands it over and starts again. */
 export function trackNamed(): { take(): NamedSince; stop(): void } {
   const tracker = { ids: new Set<string>(), all: false }
@@ -911,6 +928,9 @@ export function listenForGraphChanges(): void {
     bridgeHear(changes, !others)
     if (changes.graph !== undefined || changes.all === true) {
       for (const listener of graphListeners) listener(changes.seq, changes.graph ?? null, changes.all === true)
+    }
+    if ((changes.pins?.length ?? 0) > 0 || changes.all === true) {
+      for (const listener of pinsListeners) listener(changes.all === true ? 'all' : changes.pins!)
     }
     for (const tracker of trackers) {
       if (changes.all === true) tracker.all = true

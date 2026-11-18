@@ -886,6 +886,11 @@ export interface DeletedTag {
  */
 export interface InverseRelation {
   name: string
+  /**
+   * A place's Made here (docs/plans/map-section.md, part 2): the notes made
+   * there, read by window as `{ kind: 'made' }`, in place of a field's.
+   */
+  made?: true
   propertyIds: string[]
   /** Its first entries, `LIST_FIRST_WINDOW` at most; a window reads the rest (EA10). */
   entries: ReferenceEntry[]

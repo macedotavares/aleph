@@ -47,6 +47,7 @@ import { settleTrashHeld } from '../services/trash-held.js'
 import { fillLinks, restLinkTriggers } from '../db/links.js'
 import { fillSearchWords } from '../db/search-words.js'
 import { fillCounts, restCountTriggers } from '../services/kept-counts.js'
+import { fillPins, restPinTriggers } from '../services/place-pins.js'
 import { buildGraph, restGraphTriggers } from '../services/graph-kept.js'
 import { restDayRowsTriggers } from '../services/day-rows.js'
 import { stripOrgLinks } from '../services/placements.js'
@@ -132,6 +133,7 @@ export function loadIntoSqlite(db: Database, content: string, opts: LoadOptions 
   const linksTable = tableExists(db, 'block_links')
   const countsTable = tableExists(db, 'count_changes')
   const graphTable = tableExists(db, 'graph_pending')
+  const pinsTable = tableExists(db, 'pin_changes')
   const dayRowsTable = tableExists(db, 'day_rows_pending')
   const run = db.transaction(() => {
     // The full-text indexes are filled once, after the load (V31, S5): their
@@ -145,6 +147,8 @@ export function loadIntoSqlite(db: Database, content: string, opts: LoadOptions 
     // The kept counts are made once the passes are done, their log's
     // triggers gone till then (EA8).
     const countTriggersBack = countsTable ? restCountTriggers(db) : null
+    // And the Map's pins (docs/plans/map-section.md, part 2).
+    const pinTriggersBack = pinsTable ? restPinTriggers(db) : null
     // The kept graph is built once the passes are done, its log's triggers
     // gone till then (EA14b).
     const graphTriggersBack = graphTable ? restGraphTriggers(db) : null
@@ -264,6 +268,10 @@ export function loadIntoSqlite(db: Database, content: string, opts: LoadOptions 
     if (countTriggersBack !== null) {
       fillCounts(db)
       countTriggersBack()
+    }
+    if (pinTriggersBack !== null) {
+      fillPins(db)
+      pinTriggersBack()
     }
     if (graphTriggersBack !== null) {
       if (opts.graph === false) db.prepare("INSERT OR IGNORE INTO graph_pending (kind, id) VALUES ('all', '')").run()

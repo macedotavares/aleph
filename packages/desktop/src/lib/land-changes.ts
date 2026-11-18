@@ -24,6 +24,9 @@
 //   node (`results`, EA8): its results changed, or hold a block that did.
 // - A page's Related is read again where a semantic pass names the page
 //   (`related`, EA9), and the index's status at every pass's end (`meaning`).
+// - A place whose pin changed (`pins`, docs/plans/map-section.md, part 2)
+//   has its Made here read again where a page shows it; the Map takes its
+//   pins from the data service's own listener.
 // - Whether a row can be ticked depends on where it sits (a day can't be):
 //   the rows on screen under a block whose places changed ask again.
 // - A row's links draw the tags of the nodes they link to (`RowFacts.links`):
@@ -48,6 +51,8 @@ export interface Changes {
   results: Set<string>
   /** Pages whose Related a semantic pass could have changed (EA9). */
   related: Set<string>
+  /** Places whose pin on the Map changed. */
+  pins: Set<string>
   globals: Set<ChangeSetGlobal>
   all: boolean
 }
@@ -70,6 +75,7 @@ export function mergeChanges(sets: readonly ChangeSet[]): Changes {
     queries: new Set(),
     results: new Set(),
     related: new Set(),
+    pins: new Set(),
     globals: new Set(),
     all: false,
   }
@@ -85,6 +91,7 @@ export function mergeChanges(sets: readonly ChangeSet[]): Changes {
     for (const id of s.queries) c.queries.add(id)
     for (const id of s.results) c.results.add(id)
     for (const id of s.related) c.related.add(id)
+    for (const id of s.pins ?? []) c.pins.add(id)
     for (const g of s.globals) c.globals.add(g)
     if (s.all === true) c.all = true
   }
@@ -196,6 +203,7 @@ export function landingFor(c: Changes, screen: OnScreen): Landing {
   for (const id of [...c.refs, ...c.places]) topics.add(`references:${id}`)
   for (const key of c.lists) if (key !== 'null') topics.add(`references:${key}`)
   for (const id of c.refs) topics.add(`inverse:${id}`)
+  for (const id of c.pins) topics.add(`inverse:${id}`)
   for (const name of c.tagNames) topics.add(`blocks-by-tag:${name}`)
   for (const id of c.queries) topics.add(`search:${id}`)
   // A search node's results, kept as the writes come (EA8): read again where

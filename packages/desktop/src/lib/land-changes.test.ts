@@ -38,6 +38,13 @@ function screen(extra: Partial<OnScreen> = {}): OnScreen {
 const land = (names: Partial<Omit<ChangeSet, 'seq' | 'from'>>, on = screen()) => landingFor(mergeChanges([changeSet(names)]), on)
 
 describe('the landing of a change set', () => {
+  it("reads a place's Made here where its pin changed, and nothing else for it (docs/plans/map-section.md, part 2)", () => {
+    const landed = land({ pins: ['casa'] })
+    expect(landed.topics).toContain('inverse:casa')
+    expect(landed.topics).not.toContain('references:casa')
+    expect(landed.lists).toEqual([])
+  })
+
   it("reads a page's Related where a semantic pass names it, and the index's status at every pass's end (EA9)", () => {
     const landed = land({ related: ['page'], globals: ['meaning'] })
     expect(landed.topics).toContain('related:page')

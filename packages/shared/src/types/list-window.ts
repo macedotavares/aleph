@@ -76,6 +76,8 @@ export type EntriesList =
   | { kind: 'field'; blockId: string; name: string }
   | { kind: 'named'; blockId: string; name: string }
   | { kind: 'unlinked'; blockId: string }
+  /** A place's Made here: the notes made there, newest first (docs/plans/map-section.md, part 2). */
+  | { kind: 'made'; blockId: string }
 
 /** `count` entries of a list from `start`, with its length. */
 export interface EntriesWindowRead {

@@ -413,10 +413,10 @@ chip whose figure is open (`data-open`) wears the same fill for as long
 as the figure shows, several at once; only the keyboard's traversal
 selection hides the caret.
 
-### Map ✅ (part 1, added 2026-11-18)
+### Map ✅ (parts 1 and 2, added 2026-11-18)
 
-The Map section's ground (`docs/plans/map-section.md`). Three entries; the
-pin joins with part 2.
+The Map section (`docs/plans/map-section.md`): its ground, part 1, and its
+pins, part 2.
 
 - **The palette**: nineteen `--map-*` tokens in `tokens.css`, `light-dark()`
   pairs as the code colours are: land, residential land, park, wood, water,
@@ -441,6 +441,18 @@ pin joins with part 2.
   (rule 4), with no tokens of its own; it sits centred in the main column
   near its foot, following the sidebar's edge on the row spring as the page
   does.
+
+- **The pin** (part 2, `.map-pin`): a place's count on a 22px capsule,
+  `--surface` with a `--rule` hairline and `--shadow-sm`, the count in
+  `--ink` at the caption size, semibold, tabular. A place with no notes is
+  `.map-dot`, 10px in `--ink-faint` on a 2px `--surface` ring, its press
+  reaching 6px past it. Selected, either takes `--accent` with
+  `--accent-on`, and the place's reach draws under it as a circle in the
+  accent (12% fill, a 1.5px line), growing from the pin over `base` with an
+  ease-out (at once under reduced motion). Fill, border and ink change over
+  `quick`; the hover darkens the hairline. The count's ink sits on the
+  capsule's middle within 0.75px (`e2e/map.spec.ts`). The no-places card
+  is the first open's card again (`.map-ask.map-empty`).
 
 The section's layer (`.map-view`) is the Graph's: fixed under the sidebar
 and the titlebar, whose own blur frosts it, and kept after its first visit

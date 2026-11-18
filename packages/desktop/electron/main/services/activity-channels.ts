@@ -260,6 +260,7 @@ export const CHANNELS: Record<string, ChannelUse> = {
   // A connection's write, and its step undone or redone: what it did, and the app.
   // Where a node was made: reads, and a named place's quiet.
   get_made_in: READ,
+  map_pins: READ,
   get_place_chains: READ,
   get_named_places: READ,
   set_place_quiet: on('id', (x) => ({ quiet: x['quiet'] })),
