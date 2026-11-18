@@ -2889,13 +2889,18 @@ span.file-chip-thumb {
 [data-row-pill] > .clone-pill:not([data-chip]) {
   margin-right: calc(0px - var(--pill-edge) - var(--pill-pad));
 }
-/* The box keeps `--row-pill-room` (its 1px ring and 4px of ground) clear
-   of the ink on every side: the first line's capitals above (0.366em under
-   the line's top, measured in Geist at the body's leading), the text's left
-   edge, a chip's foot below (19px, centred on the last line, D1). The text
-   wraps that much short of the cell's right edge, at rest and while it's
-   edited too, so a select moves no word and the ring stands inside the
-   cell, clear of the reference count after it (your notes of 2026-11-18). */
+/* The box frames the text's lines: its ring stands just outside the first
+   line's top and the last line's foot, so it is centred on the line, as the
+   bullet is, and on the capitals (0.366em under the line's top and 0.401em
+   over its foot in Geist at the body's leading, 0.25px apart), at any text
+   size, with a tag's chip (19px, centred on its line, D1) or without. It
+   was set 4px above the capitals and 4px under a chip's foot, which on a
+   row with no chip, a field's name among them, stood it 2px low (your
+   Inbox, 2026-11-18). On the left it keeps `--row-pill-room` (the ring and
+   4px) from the text, about the ground above and below; the text wraps that
+   much short of the cell's right edge, at rest and while it's edited too, so
+   a select moves no word and the ring stands inside the cell, clear of the
+   reference count after it (your notes of 2026-11-18). */
 .outline-item-row.is-pill-mode > .block-title-cell {
   --row-pill-room: 5px;
   position: relative;
@@ -2905,9 +2910,9 @@ span.file-chip-thumb {
 .outline-item-row.is-virtual-pill > .block-title-cell:has(> .block-editor-input:focus > .inline-link[data-selected='true'])::before {
   content: '';
   position: absolute;
-  top: calc(var(--row-text-pad) + 0.366em - var(--row-pill-room));
+  top: calc(var(--row-text-pad) - 1px);
   right: 0;
-  bottom: calc(var(--row-text-pad) + (var(--type-body-leading) * 1em - 19px) / 2 - var(--row-pill-room));
+  bottom: calc(var(--row-text-pad) - 1px);
   left: calc(0px - var(--row-pill-room));
   border: 1px solid var(--row-pill-tint, var(--accent));
   border-radius: var(--radius-sm);

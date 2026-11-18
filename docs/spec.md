@@ -2232,8 +2232,9 @@ permanent mark. With the caret beside it, its text breathes from its ink to
 its node's tag colour (the bullet's blend for several, or the accent for an
 untagged node) and back, 1.2 s each way, held while the caret is; right of
 the pill, the caret stands after its tags. Selected, its row draws one box
-its full width around its text and its tags, a 1px ring in that colour with
-4px of ground to the text on every side (since 2026-11-18). A press in the
+its full width around its text and its tags, a 1px ring in that colour just
+outside its lines, centred on its bullet and on its text, with 5 to 6px of
+ground on every side (since 2026-11-18). A press in the
 blank after its tags, or on the row's margin past them, puts the caret after
 them; one just left of its text, before it. A double-click opens the text
 with the caret under the pointer.

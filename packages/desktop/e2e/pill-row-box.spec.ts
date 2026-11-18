@@ -1,8 +1,9 @@
 // A row resting as a pill, its own text (design-system D133, your Inbox, your
 // answer and your notes of 2026-11-18). Selected, its cell draws one box the
 // row's width around its text and its tags, a 1px ring in its node's colour
-// with 4px of ground to the ink on every side, inside the row's cell, clear
-// of the reference count after it. With the caret beside it, no ring: its
+// framing its lines, so it is centred on its bullet and on its text, a field's
+// name in a properties table among them (your Inbox, 2026-11-18), inside the
+// row's cell, clear of the reference count after it. With the caret beside it, no ring: its
 // text breathes from its ink to that colour and back, and right of the pill
 // the caret stands after the tags. A press in the blank after its tags, or
 // on the row beside its cell, puts the caret at the nearer side; a
@@ -10,7 +11,7 @@
 // beside it keeps its text wrapping. Read from the pixels, in both themes.
 
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { colourDistance, mainColour, textInk, type Rgb } from './ink.js'
+import { colourDistance, elementInk, mainColour, textInk, type Rgb } from './ink.js'
 import { gotoSection, launchWith } from './workspace.js'
 
 const STAMP = '[2026-11-18 Wed 09:00]'
@@ -136,7 +137,7 @@ const wordAt = (el: Locator, word: string) =>
     throw new Error(`no "${word}"`)
   }, word)
 
-test('a selected pill row draws one box its width around its text and tags: 4px of ground to the ink, clear of its count, no fill', async () => {
+test('a selected pill row draws one box its width around its text and tags: its lines framed evenly, clear of its count, no fill', async () => {
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
@@ -172,11 +173,16 @@ test('a selected pill row draws one box its width around its text and tags: 4px 
         expect(Math.abs(cell.x + cell.width - (below.x + below.width)), `${at}: the column's width`).toBeLessThan(1)
         const ring = await ringOf(page, cell, red, ground)
         for (const side of ['left', 'right', 'top', 'bottom'] as const) expect(ring[side], `${at}: the ring's ${side}`).not.toBeNull()
-        // 4px of ground inside a 1px ring, to the capitals' top, the text's
-        // left edge and the chip's foot.
+        // 4px of ground inside a 1px ring to the text's left edge; the box
+        // centred on its lines, from the first line's capitals to the last
+        // line's chip (centred on its line, D1, on a line of its own at the
+        // large size), more than 4px above the capitals, the chip clear.
         expect(Math.abs(caps.left - (ring.left! + 1) - 4), `${at}: left`).toBeLessThan(0.75)
-        expect(Math.abs(caps.top - (ring.top! + 1) - 4), `${at}: top`).toBeLessThan(0.75)
-        expect(Math.abs(ring.bottom! - 1 - (chip.y + chip.height) - 4), `${at}: bottom`).toBeLessThan(0.75)
+        const lines = ((caps.top + caps.bottom) / 2 + chip.y + chip.height / 2) / 2
+        const off = (ring.top! + ring.bottom!) / 2 - lines
+        expect(Math.abs(off), `${at}: ${off.toFixed(2)}px below its lines' middle`).toBeLessThanOrEqual(0.75)
+        expect(caps.top - (ring.top! + 1), `${at}: room above`).toBeGreaterThan(4)
+        expect(ring.bottom! - 1 - (chip.y + chip.height), `${at}: the chip clear`).toBeGreaterThanOrEqual(1)
         // The cell's right edge, clear of the reference count after it, and
         // every line of text 4px short of the ring.
         expect(Math.abs(ring.right! - (cell.x + cell.width)), `${at}: right`).toBeLessThan(0.75)
@@ -192,6 +198,88 @@ test('a selected pill row draws one box its width around its text and tags: 4px 
         await expect(short).toHaveAttribute('data-slot', 'selected')
         expect((await ringOf(page, (await cellOf(short).boundingBox())!, accent, ground)).left, `${at}: the untagged ring`).not.toBeNull()
         expect((await ringOf(page, cell, red, ground)).left, `${at}: the first box gone`).toBeNull()
+      }
+    }
+  } finally {
+    await ws.close()
+  }
+})
+
+// A one-line pill row's box sits centred on its bullet and on its text, a
+// field's name in a properties table among them, tagged or not (your Inbox of
+// 2026-11-18, with a screenshot of the field name "estado": the box stood 2px
+// low, set to clear a chip's foot no row without a chip has).
+const ESTADO = 'pb000000-0000-4000-a000-0000000000e1'
+const RIO = 'pb000000-0000-4000-a000-0000000000e2'
+const LISBON = 'pb000000-0000-4000-a000-0000000000e3'
+const FIELD_ORG = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}** Library
+${drawer('00000000-0000-0000-0000-000000000002')}*** Write the thing  :task:
+${drawer('pb000000-0000-4000-a000-0000000000e4', ':estado: [[id:pb000000-0000-4000-a000-0000000000e5][in progress]]\n')}**** [[id:${RIO}][Rio de Janeiro]]
+${drawer('pb000000-0000-4000-a000-0000000000e6')}**** [[id:${LISBON}][Lisbon Harbour]]
+${drawer('pb000000-0000-4000-a000-0000000000e7')}**** A plain row below
+${drawer('pb000000-0000-4000-a000-0000000000eb')}*** in progress
+${drawer('pb000000-0000-4000-a000-0000000000e5')}*** Rio de Janeiro
+${drawer(RIO)}*** Lisbon Harbour  :viagem:
+${drawer(LISBON)}** Tags
+${drawer('00000000-0000-0000-0000-000000000004')}*** task
+${drawer('pb000000-0000-4000-a000-0000000000e8')}**** Fields
+${drawer('pb000000-0000-4000-a000-0000000000e9', ':KIND: fields\n')}***** [[ref:${ESTADO}][estado]]
+*** viagem
+${drawer('pb000000-0000-4000-a000-0000000000ea', ':COLOR: red\n')}** Properties
+${drawer('00000000-0000-0000-0000-000000000005')}*** estado
+${drawer(ESTADO, ':TYPE: free\n:MULTI: false\n')}`
+
+test("a one-line pill row's box sits centred on its bullet and on its text: a field's name, a row, a tagged row", async () => {
+  const ws = await launchWith(FIELD_ORG)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Library')
+    await page
+      .locator('.outline-item-row')
+      .filter({ has: page.locator('.block-editor-input', { hasText: /^Write the thing$/ }) })
+      .first()
+      .locator('.outline-item-bullet')
+      .first()
+      .dblclick()
+    const field = page.locator('.property-table-key .outline-item-row').filter({ hasText: 'estado' }).first()
+    await expect(field).toBeVisible()
+    await page.waitForTimeout(400)
+    // Each row, the run its text's middle is read from (capitals, or a
+    // lowercase word whose ascenders reach as high), and its node's colour.
+    const rows = [
+      { name: "the field's name", row: field, text: 'estado', colour: 'var(--accent)' },
+      { name: 'a row', row: rowOf(page, RIO), text: 'R', colour: 'var(--accent)' },
+      { name: 'a tagged row', row: rowOf(page, LISBON), text: 'L', colour: 'var(--tag-red)' },
+    ]
+    for (const size of ['default', 'large'] as const) {
+      for (const theme of ['light', 'dark'] as const) {
+        await page.evaluate(([t, s]) => {
+          document.documentElement.setAttribute('data-theme', t)
+          if (s === 'large') document.documentElement.setAttribute('data-text-size', 'large')
+          else document.documentElement.removeAttribute('data-text-size')
+        }, [theme, size] as const)
+        const ground = await painted(page, 'var(--surface)')
+        for (const { name, row, text, colour } of rows) {
+          const at = `${size}, ${theme}, ${name}`
+          const cell = row.locator('.block-title-cell').first()
+          // At rest, before any ring: the caret on a plain row, no pill selected.
+          await plainBelow(page).locator('.block-editor-input').click()
+          await page.keyboard.press('Escape')
+          await page.waitForTimeout(100)
+          const bullet = await elementInk(page, row.locator('.outline-item-bullet').first(), 1)
+          const ink = await textInk(page, cell, text)
+          await row.locator('.clone-pill').first().click({ position: { x: 8, y: 8 } })
+          await expect(row.locator('[data-row-pill]').first()).toHaveAttribute('data-slot', 'selected')
+          const ring = await ringOf(page, (await cell.boundingBox())!, await painted(page, colour), ground)
+          for (const side of ['top', 'bottom'] as const) expect(ring[side], `${at}: the ring's ${side}`).not.toBeNull()
+          const middle = (ring.top! + ring.bottom!) / 2
+          const onBullet = middle - (bullet.top + bullet.bottom) / 2
+          const onText = middle - (ink.top + ink.bottom) / 2
+          expect(Math.abs(onBullet), `${at}: ${onBullet.toFixed(2)}px below the bullet's middle`).toBeLessThanOrEqual(0.75)
+          expect(Math.abs(onText), `${at}: ${onText.toFixed(2)}px below the text's middle`).toBeLessThanOrEqual(0.75)
+        }
       }
     }
   } finally {
