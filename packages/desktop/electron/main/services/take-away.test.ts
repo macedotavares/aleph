@@ -14,12 +14,13 @@ import type { Database } from 'better-sqlite3'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import type { Ctx } from './context.js'
-import { addPropertyValue, addTag, createBlock, setBlockNote, updateBlock } from './blocks.js'
+import { addPropertyValue, addTag, createBlock, removeTag, setBlockNote, updateBlock } from './blocks.js'
 import { settleDayRows } from './day-rows.js'
 import { ELSEWHERE, KEPT_FROM, OWNED, bringBack, isHeld, takeAwayMade } from './take-away.js'
-import { undoPasteRows, redoPasteRows, duplicateRows } from './paste-rows.js'
+import { undoPasteRows, redoPasteRows, duplicateRows, pasteRows } from './paste-rows.js'
 import { applyOutlineEdit } from './outline-edit.js'
 import { newBlockId } from '@aleph/shared'
+import { copyRows } from './rows-clipboard.js'
 
 const STAMP = '[2026-11-01 Sun 09:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -107,6 +108,71 @@ describe('a made row an undo takes away', () => {
       createBlock(ctx, 'x', null, OTHER, 'a0')
       ctx.db.prepare('INSERT INTO placements (id, block_id, parent_id, position, created_at, is_reference) VALUES (?, ?, ?, ?, ?, 0)').run(randomUUID(), placed, OTHER, 'b0', 1)
       expect(takeAwayMade(ctx, placed)).toBe('trashed')
+    })
+  })
+
+  // A tag the undone step made new goes for good too (TASKS.md, Properties &
+  // tags, 2026-11-16), its colour with it; the redo brings it back as it was.
+  it('a tag a # made new, undone: gone for good with its Fields and its colour, and made again by the redo as it was', () => {
+    withCtx((ctx) => {
+      const row = createBlock(ctx, 'A row', null, HOME, 'a5').block.id
+      const before = index(ctx.db)
+      const added = addTag(ctx, row, 'novo')
+      const tag = added.tagBlockCreated!
+      expect(tag).not.toBeNull()
+      const colour = ctx.db.prepare('SELECT color FROM tag_colors WHERE tag_id = ?').pluck().get(tag)
+      // The tag's own rows: its block and its Fields, their places.
+      const own = () => ({
+        blocks: ctx.db.prepare('SELECT * FROM blocks WHERE id = ? OR id IN (SELECT block_id FROM placements WHERE parent_id = ?) ORDER BY id').all(tag, tag),
+        places: ctx.db.prepare('SELECT * FROM placements WHERE block_id = ? OR parent_id = ? ORDER BY id').all(tag, tag),
+      })
+      const tagged = own()
+      // The undo, as the history store runs it.
+      removeTag(ctx, row, 'novo')
+      expect(takeAwayMade(ctx, tag)).toBe('taken')
+      expect(ctx.db.prepare('SELECT COUNT(*) FROM trash').pluck().get()).toBe(0)
+      expect(ctx.db.prepare('SELECT COUNT(*) FROM blocks WHERE id = ? OR id IN (SELECT block_id FROM placements WHERE parent_id = ?)').pluck().get(tag, tag)).toBe(0)
+      expect(ctx.db.prepare('SELECT 1 FROM tag_colors WHERE tag_id = ?').get(tag)).toBeUndefined()
+      expect(index(ctx.db)).toEqual(before)
+      // The redo: the tag back first, then the row tagged with it, its id and colour as they were.
+      bringBack(ctx, tag)
+      expect(addTag(ctx, row, 'novo').tagBlockCreated).toBeNull()
+      expect(ctx.db.prepare('SELECT color FROM tag_colors WHERE tag_id = ?').pluck().get(tag)).toBe(colour)
+      expect(own()).toEqual(tagged)
+      // A # typed again after the undo, with no redo, makes it again.
+      removeTag(ctx, row, 'novo')
+      expect(takeAwayMade(ctx, tag)).toBe('taken')
+      expect(addTag(ctx, row, 'novo').tagBlockCreated).not.toBeNull()
+    })
+  })
+
+  it('a tag something holds by the undo, another row carrying it, goes to the trash as before', () => {
+    withCtx((ctx) => {
+      const row = createBlock(ctx, 'A row', null, HOME, 'a5').block.id
+      const tag = addTag(ctx, row, 'novo').tagBlockCreated!
+      addTag(ctx, OTHER, 'novo')
+      removeTag(ctx, row, 'novo')
+      expect(takeAwayMade(ctx, tag)).toBe('trashed')
+    })
+  })
+
+  it('a tag a paste brought, undone with the paste: gone for good, and the redo brings it back', () => {
+    withCtx((ctx) => {
+      // A row copied with #ideia, pasted as one with a tag no workspace had.
+      const row = createBlock(ctx, 'Pasted', null, HOME, 'a5').block.id
+      addTag(ctx, row, 'ideia')
+      const placementId = ctx.db.prepare('SELECT id FROM placements WHERE block_id = ? AND parent_id = ?').pluck().get(row, HOME) as string
+      const { payload } = copyRows(ctx, { rows: [{ placementId, blockId: row }] })
+      const brought = JSON.stringify({ ...payload, org: payload.org.replace(':ideia:', ':trazida:') })
+      const pasted = pasteRows(ctx, { target: { kind: 'end', parentId: HOME }, payload: brought, text: '', asClones: false })
+      const tags = pasted.receipt.tagBlocks
+      expect(tags).toHaveLength(1)
+      const after = index(ctx.db)
+      undoPasteRows(ctx, pasted.receipt)
+      expect(ctx.db.prepare('SELECT COUNT(*) FROM trash').pluck().get()).toBe(0)
+      expect(ctx.db.prepare('SELECT 1 FROM blocks WHERE id = ?').get(tags[0])).toBeUndefined()
+      redoPasteRows(ctx, pasted.receipt)
+      expect(index(ctx.db)).toEqual(after)
     })
   })
 

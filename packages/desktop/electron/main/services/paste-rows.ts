@@ -200,7 +200,8 @@ export function undoPasteRows(ctx: Ctx, receipt: PasteReceipt): void {
     // The rows it made go for good, held for a redo (`take-away.ts`); one
     // something else holds by now goes to the trash, as a Delete takes it.
     for (const row of receipt.created) if (!isTrashed(db, row.blockId) && !isHeld(db, row.blockId)) takeAwayMade(ctx, row.blockId)
-    for (const tagBlockId of receipt.tagBlocks) if (!isTrashed(db, tagBlockId)) trashBlock(ctx, tagBlockId)
+    // And the tags it made new: for good while nothing holds them, else to the trash.
+    for (const tagBlockId of receipt.tagBlocks) if (!isTrashed(db, tagBlockId) && !isHeld(db, tagBlockId)) takeAwayMade(ctx, tagBlockId)
     if (receipt.replaced !== null && isTrashed(db, receipt.replaced)) restoreBlock(ctx, receipt.replaced)
   })()
   ctx.requestOrgSync()
@@ -211,7 +212,7 @@ export function redoPasteRows(ctx: Ctx, receipt: PasteReceipt): PasteReceipt {
   const { db } = ctx
   const next = db.transaction((): PasteReceipt => {
     if (receipt.replaced !== null && !isTrashed(db, receipt.replaced)) trashBlock(ctx, receipt.replaced)
-    for (const tagBlockId of receipt.tagBlocks) if (isTrashed(db, tagBlockId)) restoreBlock(ctx, tagBlockId)
+    for (const tagBlockId of receipt.tagBlocks) if (isTrashed(db, tagBlockId) || isHeld(db, tagBlockId)) bringBackTaken(ctx, tagBlockId)
     for (const row of receipt.created) if (isTrashed(db, row.blockId) || isHeld(db, row.blockId)) bringBackTaken(ctx, row.blockId)
     const placed = receipt.placed.map(row => {
       const placementId = randomUUID()

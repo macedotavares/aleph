@@ -925,12 +925,17 @@ async function applyCommand(
         await svc.removeTag(cmd.blockId, cmd.tag)
         // What the tag made goes with it: the Template's rows for good, as
         // an undo takes a made row (take-away.ts), then the tag's block if
-        // it was new, to the trash. Each alone, so one gone already doesn't
-        // keep the rest.
+        // it was new, for good while nothing holds it, else to the trash.
+        // Each alone, so one gone already doesn't keep the rest.
         for (const id of cmd.receipt?.seeded ?? []) await svc.takeAwayMade(id).catch(() => {})
-        if (cmd.receipt?.tagBlockCreated) await svc.trashBlock(cmd.receipt.tagBlockCreated).catch(() => {})
+        if (cmd.receipt?.tagBlockCreated) await svc.takeAwayMade(cmd.receipt.tagBlockCreated).catch(() => {})
       } else {
+        // The tag the undo took away comes back first, with its id and its
+        // colour, so the tag is made again as it was.
+        const made = cmd.receipt?.tagBlockCreated ?? null
+        if (made !== null) await svc.restoreBlock(made).catch(() => {})
         cmd.receipt = await svc.addTag(cmd.blockId, cmd.tag)
+        if (made !== null && cmd.receipt !== undefined && cmd.receipt !== null) cmd.receipt = { ...cmd.receipt, tagBlockCreated: made }
       }
       return
     }

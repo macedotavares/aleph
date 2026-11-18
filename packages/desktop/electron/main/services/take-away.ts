@@ -13,10 +13,11 @@
 // A redo can't outlive the session, so nothing is left to clean up. A
 // subtree something else holds (a place, a value or a mention outside it, a
 // row in the trash, a tag's or a field's block) goes to the Trash as a
-// Delete takes it, as before.
+// Delete takes it, as before. A tag the undone step made new, which nothing
+// holds yet, goes for good too, its colour with it (`freshTag`).
 
 import type { Database } from 'better-sqlite3'
-import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, type RestoredBlock } from '@aleph/shared'
+import { FAVORITES_BLOCK_ID, FIELDS_KIND, LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, TEMPLATE_KIND, type RestoredBlock } from '@aleph/shared'
 import type { Ctx } from './context.js'
 import { restoreBlock, trashBlock } from './trash.js'
 
@@ -57,7 +58,7 @@ export const KEPT_FROM = new Set([
   'block_links', 'block_places', 'count_changes', 'tag_carriers', 'day_rows', 'day_rows_pending',
   'graph_chunks', 'graph_dates', 'graph_days', 'graph_edges', 'graph_folded', 'graph_free', 'graph_layout',
   'graph_nodes', 'graph_pending', 'graph_tags', 'search_words', 'search_dictionary', 'notes_fts',
-  'org_unwritten',
+  'org_unwritten', 'place_notes', 'place_pins', 'pin_changes',
 ])
 
 /** Tables no made row owns a row of: a tag's or a field's own (refused), the trash (refused), the workspace's. */
@@ -136,6 +137,47 @@ function ownedWhole(db: Database, root: string, ids: readonly string[]): boolean
   )
 }
 
+/**
+ * Whether `root` is a tag the undone step made new that nothing holds yet
+ * (TASKS.md, Properties & tags, 2026-11-16): a block under Tags that no row
+ * carries, the trash's included; that extends no tag and that no tag
+ * extends; with no field bound to it or set for it, no setting of its own
+ * (the tag its rows take, tasks, clippings), nothing naming it, and nothing
+ * under it but its empty Fields and Template. Such a tag drives no other
+ * row, so it can go for good, as a made row does.
+ */
+function freshTag(db: Database, root: string, ids: readonly string[]): boolean {
+  const row = db
+    .prepare(`SELECT b.content FROM blocks b JOIN placements p ON p.block_id = b.id AND p.parent_id = ? WHERE b.id = ?`)
+    .get(TAGS_BLOCK_ID, root) as { content: string } | undefined
+  if (row === undefined) return false
+  const name = row.content
+  const any = (sql: string, ...args: unknown[]) => db.prepare(sql).get(...args) !== undefined
+  if (any('SELECT 1 FROM trash WHERE block_id = ?', root)) return false
+  if (any('SELECT 1 FROM block_tags WHERE tag = ?', name)) return false
+  if (any('SELECT 1 FROM tag_extends WHERE tag_id = ? OR parent_id = ?', root, root)) return false
+  if (any('SELECT 1 FROM tag_properties WHERE tag = ?', name) || any('SELECT 1 FROM tag_field_settings WHERE tag = ?', name)) return false
+  if (any('SELECT 1 FROM tag_children WHERE tag_id = ? OR child_id = ?', root, root)) return false
+  if (any('SELECT 1 FROM tag_tasks WHERE tag_id = ?', root) || any('SELECT 1 FROM tag_clippings WHERE tag_id = ?', root)) return false
+  if (any('SELECT 1 FROM block_property_values WHERE ref_block_id = ?', root)) return false
+  if (any("SELECT 1 FROM block_links WHERE target = ? AND NOT (source_kind = 'block' AND source_id = ?)", root, root)) return false
+  // Its containers alone under it, each empty.
+  const under = ids.filter((id) => id !== root)
+  if (under.length > 2) return false
+  for (const id of under) {
+    const kind = db.prepare('SELECT kind FROM blocks WHERE id = ?').pluck().get(id) as string | null
+    if (kind !== FIELDS_KIND && kind !== TEMPLATE_KIND) return false
+    if (any('SELECT 1 FROM placements WHERE parent_id = ?', id)) return false
+  }
+  // No other place of it, nor of its containers.
+  return !any(
+    `SELECT 1 FROM placements WHERE block_id IN (SELECT value FROM json_each(?)) AND parent_id NOT IN (SELECT value FROM json_each(?)) AND parent_id IS NOT ?`,
+    JSON.stringify(ids),
+    JSON.stringify(ids),
+    TAGS_BLOCK_ID,
+  )
+}
+
 /** The subtree's own rows, read. */
 function read(db: Database, root: string, ids: readonly string[]): TakenRows {
   const json = JSON.stringify(ids)
@@ -153,12 +195,16 @@ function read(db: Database, root: string, ids: readonly string[]): TakenRows {
 export function takeAwayMade(ctx: Ctx, blockId: string): 'taken' | 'trashed' {
   const { db } = ctx
   const ids = subtree(db, blockId)
-  if (!ownedWhole(db, blockId, ids)) {
+  const tag = freshTag(db, blockId, ids)
+  if (!tag && !ownedWhole(db, blockId, ids)) {
     trashBlock(ctx, blockId)
     return 'trashed'
   }
   const taken = read(db, blockId, ids)
+  // A tag's colour is its own row; it goes and comes back with it, after its block.
+  if (tag) taken.tables.push(['tag_colors', db.prepare('SELECT * FROM tag_colors WHERE tag_id = ?').all(blockId) as Row[]])
   db.transaction(() => {
+    if (tag) db.prepare('DELETE FROM tag_colors WHERE tag_id = ?').run(blockId)
     for (const [table, where] of [...OWNED].reverse()) db.prepare(`DELETE FROM "${table}" WHERE ${where}`).run({ ids: JSON.stringify(ids) })
   })()
   const map = heldOf(db)
