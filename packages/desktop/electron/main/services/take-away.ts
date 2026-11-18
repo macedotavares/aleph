@@ -84,12 +84,20 @@ export function isHeld(db: Database, blockId: string): boolean {
   return held.get(db)?.has(blockId) ?? false
 }
 
-/** `root` and every block placed under it, each once. */
+/**
+ * `root` and every block placed under it, each once, with the blocks of
+ * their values that stand nowhere: a value's own block, which its holder's
+ * value alone names, goes and comes back with it (a load makes it with the
+ * value, and the reload drops it so too).
+ */
 function subtree(db: Database, root: string): string[] {
   return db
     .prepare(
       `WITH RECURSIVE sub(id) AS (
-         SELECT ? UNION SELECT p.block_id FROM placements p JOIN sub ON p.parent_id = sub.id
+         SELECT ?
+         UNION SELECT p.block_id FROM placements p JOIN sub ON p.parent_id = sub.id
+         UNION SELECT v.ref_block_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id JOIN sub ON bp.block_id = sub.id
+                WHERE v.ref_block_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM placements WHERE block_id = v.ref_block_id)
        ) SELECT id FROM sub`,
     )
     .pluck()

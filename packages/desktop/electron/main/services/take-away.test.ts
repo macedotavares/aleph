@@ -34,12 +34,12 @@ const SOURCE =
   `** Tags\n${drawer('00000000-0000-0000-0000-000000000004')}*** ideia\n${drawer('ta000000-0000-4000-a000-0000000000e1')}` +
   `** Properties\n${drawer('00000000-0000-0000-0000-000000000005')}*** status\n${drawer(STATUS, ':TYPE: free\n:MULTI: false\n')}`
 
-function withCtx<T>(fn: (ctx: Ctx) => T): T {
+function withCtx<T>(fn: (ctx: Ctx) => T, source = SOURCE): T {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-take-away-'))
   try {
     const db = openDatabase(dir)
     try {
-      loadWorkspace(db, SOURCE)
+      loadWorkspace(db, source)
       return fn({ db, requestOrgSync: () => {} })
     } finally {
       db.close()
@@ -187,6 +187,34 @@ describe('a made row an undo takes away', () => {
       redoPasteRows(ctx, result.receipt)
       expect(index(ctx.db)).toEqual(after)
     })
+  })
+
+  // A value whose text holds a link has a block of its own, which its
+  // holder's value alone names (EA13d's probe, 2026-11-18: the Duplicate's
+  // undo left the copy's one standing nowhere, which no file writes).
+  it('a Duplicate of a row whose value has its own block: undone, the copy takes its value’s block with it', () => {
+    const FILM = 'ta000000-0000-4000-a000-0000000000a1'
+    const source = SOURCE.replace(
+      `*** Another row\n${drawer(OTHER)}`,
+      `*** Another row\n${drawer(OTHER)}*** A film\n${drawer(FILM, `:status: Directed by [[id:${OTHER}][Another row]]\n`)}`,
+    )
+    withCtx((ctx) => {
+      const valueBlocks = () =>
+        ctx.db
+          .prepare('SELECT v.ref_block_id FROM block_property_values v WHERE v.ref_block_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM placements WHERE block_id = v.ref_block_id)')
+          .pluck()
+          .all() as string[]
+      expect(valueBlocks()).toHaveLength(1)
+      const before = index(ctx.db)
+      const placement = ctx.db.prepare('SELECT id FROM placements WHERE block_id = ? AND parent_id = ?').pluck().get(FILM, HOME) as string
+      const result = duplicateRows(ctx, { rows: [{ placementId: placement, blockId: FILM }] })
+      expect(valueBlocks()).toHaveLength(2)
+      const after = index(ctx.db)
+      undoPasteRows(ctx, result.receipt)
+      expect(index(ctx.db)).toEqual(before)
+      redoPasteRows(ctx, result.receipt)
+      expect(index(ctx.db)).toEqual(after)
+    }, source)
   })
 
   it('replayed at the key (P4): the undo of a making takes the row away for good, and its redo makes it again', () => {
