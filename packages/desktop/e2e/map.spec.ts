@@ -8,7 +8,7 @@
 import { createServer, type IncomingMessage, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { expect, test, type Page } from '@playwright/test'
-import { colourDistance, mainColour, textInk, type Rgb } from './ink.js'
+import { colourDistance, mainColour, pixelsDiffer, textInk, type Rgb } from './ink.js'
 import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG } from './workspace.js'
 
 /** A stand-in for OpenFreeMap: the tiles' index, and an empty answer for every piece. */
@@ -186,6 +186,65 @@ test('hidden a while, the map lets go of what it holds, and comes back where it 
     expect(centre.lng).toBeCloseTo(-9.14, 1)
     expect(centre.lat).toBeCloseTo(38.72, 1)
     expect(centre.zoom).toBeCloseTo(6, 1)
+  } finally {
+    await ws.close()
+  }
+})
+
+// The sidebar's glass frosts the map behind it. While a view fades, the main
+// column is a picture cut at the sidebar's edge, so the map's backdrop stands
+// in for the map there, and the fade's ends must show what the map shows:
+// your recording of 2026-11-18 went navy for the fade, then grey at its end.
+test('behind the sidebar, a fade out of the map starts on it and a fade into it ends on it', async () => {
+  const ws = await launchWith(ONE_PROPERTY_ONE_TAG, { env: { ALEPH_MAP_URL: 'http://127.0.0.1:9' } })
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Map')
+    await settled(page)
+    await page.locator('.map-ask').getByRole('button', { name: 'Keep it offline' }).click()
+    // Central Europe: land behind the sidebar, far from the sea's colour.
+    await jumpTo(page, 10, 50, 5)
+    const [edge, height] = await page.evaluate(() => [document.querySelector('aside.sidebar')!.getBoundingClientRect().right, innerHeight])
+    // The sidebar's lower part, clear of the rows whose hover and active
+    // states change with the click.
+    const clip = { x: 0, y: Math.round(height * 0.6), width: Math.floor(edge) - 2, height: Math.round(height * 0.3) }
+    const shot = () => page.screenshot({ clip })
+    const item = (label: string) => page.locator('.sidebar-item-label', { hasText: label }).first()
+    const fadeStarts = () => page.waitForFunction(() => document.getAnimations().some((a) => (a.effect as KeyframeEffect | null)?.pseudoElement === '::view-transition-group(main-view)'), null, { polling: 'raf', timeout: 5_000 })
+    const fadeEnds = () => page.waitForFunction(() => !document.documentElement.classList.contains('view-fading'), null, { timeout: 5_000 })
+    // Every animation held at the fade's first or last moment.
+    const holdAt = (at: 'start' | 'end') => page.evaluate((at) => {
+      for (const a of document.getAnimations()) {
+        // A scroll's own (a progress, not a time) stays as it is.
+        if (!(a.timeline instanceof DocumentTimeline)) continue
+        a.pause()
+        const end = Number(a.effect?.getComputedTiming().endTime ?? 0)
+        a.currentTime = at === 'start' ? 0 : Math.max(0, end - 1)
+      }
+    }, at)
+    const resume = () => page.evaluate(() => { for (const a of document.getAnimations()) a.play() })
+
+    // Out of it: the fade's first frame shows the map as it stood.
+    const before = await shot()
+    await item('Home').click()
+    await fadeStarts()
+    await holdAt('start')
+    const leaving = await shot()
+    await resume()
+    await fadeEnds()
+    expect(await pixelsDiffer(page, before, leaving), 'out of the map').toBeLessThanOrEqual(4)
+
+    // Into it: the fade's last frame shows what the map shows once it ends.
+    await page.waitForTimeout(300)
+    await item('Map').click()
+    await fadeStarts()
+    await holdAt('end')
+    const arriving = await shot()
+    await resume()
+    await fadeEnds()
+    await page.waitForTimeout(300)
+    const after = await shot()
+    expect(await pixelsDiffer(page, arriving, after), 'into the map').toBeLessThanOrEqual(4)
   } finally {
     await ws.close()
   }

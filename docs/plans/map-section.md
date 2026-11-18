@@ -216,7 +216,7 @@ web's detail with a search of your places only.
 
 | State | What shows | Motion |
 |---|---|---|
-| Entering, leaving the section | the map, as left | the main column's cross-fade, as any change of view; behind the sidebar, which the fade's pictures leave out, the map's backdrop in the sea's colour fades with it, as the Graph's does (2026-11-18) |
+| Entering, leaving the section | the map, as left | the main column's cross-fade, as any change of view; behind the sidebar, which the fade's pictures leave out, the map's backdrop fades with it, as the Graph's does, holding a copy of the map's own last frame so the fade ends on what the sidebar frosts after it (2026-11-18) |
 | The first open, unanswered | the built-in world, your pins, the card | the card arrives at `base` |
 | Answered | the card gone; on a yes, detail drawing in | the card leaves at `quick`; labels fade at `base` |
 | No places | the world and its card | none |

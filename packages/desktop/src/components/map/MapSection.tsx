@@ -19,6 +19,7 @@ import { showToast } from '../../lib/toast.js'
 import { historyStore } from '../../services/history/index.js'
 import { MapAsk } from './MapAsk.js'
 import { MapCredit } from './MapCredit.js'
+import { MapMirror } from './MapMirror.js'
 import { MapPins } from './MapPins.js'
 import { PlacesHere } from './PlacesHere.js'
 import { MapSearch, type Picked } from './MapSearch.js'
@@ -425,6 +426,7 @@ export default function MapSection({ shown }: { shown: boolean }) {
         </div>
       )}
       <MapCredit offline={offline && detail === 'web'} />
+      <MapMirror map={map} loading={loading} />
     </div>
   )
 }

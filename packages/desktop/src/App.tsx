@@ -494,7 +494,9 @@ function GraphBackdrop() {
  * column is pictured and cut at the sidebar's edge, so the map itself is
  * gone from behind the sidebar until the fade ends, and the sidebar changed
  * at once (your note, 2026-11-18). This layer outlives the map and fades
- * with the view, in the sea's colour, what lies behind the sidebar most.
+ * with the view, holding the map's own last frame (`MapMirror`, which the
+ * map draws into it) on the map's ground, so the fade ends on what the
+ * sidebar frosts once it's over (your recording, 2026-11-18).
  */
 function MapBackdrop() {
   const { view } = useNavigationContext()
