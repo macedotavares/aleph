@@ -22,8 +22,8 @@
       "appearance" : "dark",
       "value" : {
         "linear-gradient" : [
-          "display-p3:0.24841,0.25455,0.32514,1.00000",
-          "display-p3:0.20588,0.21217,0.27045,1.00000"
+          "display-p3:0.15540,0.10463,0.39574,1.00000",
+          "display-p3:0.11829,0.07964,0.30122,1.00000"
         ]
       }
     }
@@ -32,55 +32,25 @@
     {
       "layers" : [
         {
-          "blend-mode" : "hard-light",
-          "image-name" : "Image 2.png",
-          "name" : "Image 2",
-          "position" : {
-            "scale" : 0.5,
-            "translation-in-points" : [
-              255,
-              85.75
-            ]
-          }
-        },
-        {
-          "glass" : true,
-          "hidden-specializations" : [
-            {
-              "value" : true
-            },
-            {
-              "appearance" : "dark",
-              "value" : false
-            }
-          ],
+          "blend-mode" : "multiply",
           "image-name" : "Image 3.png",
           "name" : "Image 3",
           "position" : {
-            "scale" : 0.62,
+            "scale" : 0.61,
             "translation-in-points" : [
-              -38.62000000000012,
-              96.3049999999999
+              248,
+              1.9300000000000068
             ]
           }
         },
         {
-          "hidden-specializations" : [
-            {
-              "value" : false
-            },
-            {
-              "appearance" : "light",
-              "value" : false
-            }
-          ],
           "image-name" : "Image.png",
           "name" : "Image",
           "position" : {
-            "scale" : 0.5,
+            "scale" : 0.61,
             "translation-in-points" : [
-              -38.620000000000005,
-              96
+              -38.700000000000045,
+              0
             ]
           }
         }
