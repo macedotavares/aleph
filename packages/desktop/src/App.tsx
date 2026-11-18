@@ -350,8 +350,8 @@ const FOLDED_KEY = 'aleph.sidebarFoldedOpen'
  * The sidebar's bottom (TV1, docs/plans/trash-view.md): the Library, Tags,
  * Properties and the Trash, folded behind a disclosure button, apart from
  * the three a day is spent in. Open or shut is remembered on this machine.
- * Cmd+4, Cmd+5 and Cmd+6 open the Library, Tags and Properties, folded or
- * not. Settings sits across from the disclosure, on its line (your word,
+ * Cmd+5 to Cmd+8 open the Library, Tags, Properties and the Trash, folded
+ * or not. Settings sits across from the disclosure, on its line (your word,
  * 2026-11-09), and opens and shuts the pane as Cmd+, does.
  */
 function SidebarFolded({
@@ -595,8 +595,8 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
     return off
   }, [jumpToBlock])
 
-  // Cmd/Ctrl+1, 2, 3 open the sidebar's sections in its order: Home,
-  // Calendar, Graph. Like a click on the row, from anywhere, the caret in a
+  // Cmd/Ctrl+1 to 4 open the sidebar's sections in its order: Home,
+  // Calendar, Graph, Map. Like a click on the row, from anywhere, the caret in a
   // row included. Cmd+Shift+2 opens Today, as the Calendar row's Today
   // button does, wherever Calendar was left. The key is read by its place,
   // since Shift+2 types a different character on each layout.
@@ -616,7 +616,7 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
         goToday()
         return
       }
-      // Then the Library, Tags and Properties, folded or not (TV1), and the Map.
+      // Then 5 to 8 the folded four, the Library, Tags, Properties and the Trash, folded or not (TV1).
       const section = DIGIT_SECTIONS[Number(e.code.replace('Digit', '')) - 1]
       if (!/^Digit[1-9]$/.test(e.code) || section === undefined) return
       e.preventDefault()
@@ -632,11 +632,11 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
     { id: 'go.calendar', name: 'Calendar', group: 'Go to', keys: 'Mod+2', run: () => navigateToSection('calendar') },
     { id: 'go.graph', name: 'Graph', group: 'Go to', keys: 'Mod+3', run: () => navigateToSection('graph') },
     { id: 'go.today', name: 'Today', group: 'Go to', keys: 'Mod+Shift+2', run: goToday },
-    { id: 'go.library', name: 'Library', group: 'Go to', keys: 'Mod+4', run: () => navigateToSection('library') },
-    { id: 'go.tags', name: 'Tags', group: 'Go to', keys: 'Mod+5', run: () => navigateToSection('tags') },
-    { id: 'go.properties', name: 'Properties', group: 'Go to', keys: 'Mod+6', run: () => navigateToSection('properties') },
-    { id: 'go.map', name: 'Map', group: 'Go to', keys: 'Mod+7', run: () => navigateToSection('map') },
-    { id: 'go.trash', name: 'Trash', group: 'Go to', run: () => navigateToSection('trash') },
+    { id: 'go.map', name: 'Map', group: 'Go to', keys: 'Mod+4', run: () => navigateToSection('map') },
+    { id: 'go.library', name: 'Library', group: 'Go to', keys: 'Mod+5', run: () => navigateToSection('library') },
+    { id: 'go.tags', name: 'Tags', group: 'Go to', keys: 'Mod+6', run: () => navigateToSection('tags') },
+    { id: 'go.properties', name: 'Properties', group: 'Go to', keys: 'Mod+7', run: () => navigateToSection('properties') },
+    { id: 'go.trash', name: 'Trash', group: 'Go to', keys: 'Mod+8', run: () => navigateToSection('trash') },
     { id: 'go.random', name: 'Random node', group: 'Go to', keys: 'Mod+Shift+L', run: goRandom },
     { id: 'go.back', name: 'Back', group: 'Go to', keys: 'Mod+[', run: navigateBack },
     { id: 'go.forward', name: 'Forward', group: 'Go to', keys: 'Mod+]', run: navigateForward },

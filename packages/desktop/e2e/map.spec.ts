@@ -1,5 +1,5 @@
 // The Map section, part 1: the ground (docs/plans/map-section.md). The map
-// opens from the sidebar and Cmd+7, draws the world built into the app, and
+// opens from the sidebar and Cmd+4, draws the world built into the app, and
 // asks once whether to draw detail from the web; until a yes nothing reaches
 // the web, held by a stand-in for OpenFreeMap that records every request.
 // The credit unfolds and folds, its words centred on its glass, read from
@@ -107,16 +107,16 @@ test('the Map draws the built-in world, asks once, and reaches the web only afte
   }
 })
 
-test('Cmd+7 opens the Map, and the sections keep their keys', async () => {
+test('Cmd+4 opens the Map, the sidebar’s fourth, and the folded four follow it', async () => {
   const ws = await launchWith(ONE_PROPERTY_ONE_TAG, { env: { ALEPH_MAP_URL: 'http://127.0.0.1:9' } })
   try {
     const { page } = ws
     const active = page.locator('.sidebar-item--active .sidebar-item-label')
-    await page.keyboard.press('Meta+7')
+    await page.keyboard.press('Meta+4')
     await expect(active).toHaveText('Map')
     await page.keyboard.press('Meta+3')
     await expect(active).toHaveText('Graph')
-    await page.keyboard.press('Meta+4')
+    await page.keyboard.press('Meta+5')
     await expect(page.locator('.sidebar-item--active .sidebar-item-label, .sidebar-folded .sidebar-item--active .sidebar-item-label').first()).toHaveText('Library')
   } finally {
     await ws.close()

@@ -1734,7 +1734,7 @@ its month (DT2).
 
 The anchor for tag blocks (§5.4), under Root. The app shows it as a section
 of its own, titled "Tags", folded at the sidebar's bottom with the Library,
-Properties and the Trash, and on Cmd+5. A tag's page starts its path with
+Properties and the Trash, and on Cmd+6. A tag's page starts its path with
 the section's icon, which opens the section. Tags and Properties are never
 a row (since 2026-10-14). Their lists take a view, as Home's and the
 Library's do, kept on the anchor's drawer (since 2026-10-20): it changes what
@@ -1749,7 +1749,7 @@ results and out of the graph.
 ### 6.6 Properties
 
 The anchor for property definitions, under Root, a section of its own as
-Tags is, on Cmd+6. A property's page starts its path with the section's
+Tags is, on Cmd+7. A property's page starts its path with the section's
 icon. Definitions, their settings and their values are in §5.5. A definition is the same row under
 this anchor, hoisted, in a block's Properties and in a tag's `Fields`, and
 `e2e/row-consistency.spec.ts` holds it to that.
@@ -4115,8 +4115,8 @@ view is not built.
   name, and a menu of recent workspaces.
 - **Sections**: Home, Calendar (with "Go to Today" beside it when you are
   elsewhere), Graph, Map (§12a, since 2026-11-18). Each remembers the last
-  view you walked to in it (§11.12). Cmd+1, Cmd+2 and Cmd+3 open the first
-  three; the Map came after the others had their keys, and takes Cmd+7.
+  view you walked to in it (§11.12). Cmd+1 to Cmd+4 open them in this
+  order (since 2026-11-18; the Map took Cmd+7 before).
 - **Pinned**, when anything is pinned: a tree of pinned blocks, collapsed by
   default; a pinned search node lists its live results. Since R4
   (2026-11-16, `docs/plans/r4-pinned-rows.md`) each row is the outline's
@@ -4149,9 +4149,9 @@ view is not built.
 - **Folded at its bottom**: Library, Tags, Properties and Trash, behind a
   chevron button (TV1, 2026-10-09; Tags and Properties each a row since
   2026-10-14). Open or shut is remembered on this machine, and the group
-  shows while one of the four is in view. Cmd+4, Cmd+5 and Cmd+6 open the
-  Library, Tags and Properties, folded or not; the palette offers all four
-  under Go to. Settings, a gear, sits across from the chevron on its line
+  shows while one of the four is in view. Cmd+5 to Cmd+8 open the
+  Library, Tags, Properties and the Trash, folded or not (since
+  2026-11-18); the palette offers all four under Go to. Settings, a gear, sits across from the chevron on its line
   (2026-11-09), and opens and shuts the Settings pane.
 
 It resizes from 180 to 420 px (default 220), and hides and shows from the

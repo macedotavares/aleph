@@ -97,17 +97,19 @@ test('the sidebar keeps Home, Calendar and Graph; the Library, Tags, Properties 
     await settings.click()
     await expect(page.locator('.settings-pane')).toHaveCount(0)
     await expect(settings).toHaveAttribute('aria-pressed', 'false')
-    // Cmd+4, Cmd+5 and Cmd+6, folded or not.
+    // Cmd+5 to Cmd+8, folded or not.
     await gotoSection(page, 'Home')
     await page.locator('.sidebar-fold-toggle').click()
     await expect(page.locator('.sidebar-folded .sidebar-item')).toHaveCount(0)
     await expect(page.locator('.sidebar-folded')).toHaveCSS('border-top-width', '0px')
-    await page.keyboard.press('Meta+4')
-    await expect(page.locator('.section-title')).toHaveText('Library')
     await page.keyboard.press('Meta+5')
-    await expect(page.locator('.section-title')).toHaveText('Tags')
+    await expect(page.locator('.section-title')).toHaveText('Library')
     await page.keyboard.press('Meta+6')
+    await expect(page.locator('.section-title')).toHaveText('Tags')
+    await page.keyboard.press('Meta+7')
     await expect(page.locator('.section-title')).toHaveText('Properties')
+    await page.keyboard.press('Meta+8')
+    await expect(page.locator('.trash-view')).toBeVisible()
   } finally {
     await ws.close()
   }

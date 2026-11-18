@@ -28,8 +28,9 @@ notes there are.
 
 - **The section**: Map, fourth in the sidebar's top group, after Graph,
   with Fluent's `map` icon. It fills the main column as the Graph does.
-  Cmd+7 opens it: the digits follow the sections that had them first, so
-  the Library keeps Cmd+4 (part 1).
+  Cmd+7 opened it at first, the digits following the sections that had
+  them (part 1). Since 2026-11-18, your order: Cmd+4 opens it, the digits
+  following the sidebar (Library 5, Tags 6, Properties 7, Trash 8).
 - **Every place of yours is on it.** A place holding notes draws a pin with
   their count. A place holding none (one added a minute ago, or Porto,
   which the lookup made only to hold Aleixo) draws a small dot with no

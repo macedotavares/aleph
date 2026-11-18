@@ -21,10 +21,10 @@ export const SECTION_LABELS: Record<Section, string> = {
 export const SIDEBAR_SECTIONS: Section[] = ['home', 'calendar', 'graph', 'map']
 
 /**
- * The section each of Cmd+1 to Cmd+7 opens. The Map came after the others
- * had their keys (2026-11-18), so it takes the next one and theirs stay.
+ * The section each of Cmd+1 to Cmd+8 opens, in the sidebar's order: its
+ * four sections, then the folded four (your order, 2026-11-18).
  */
-export const DIGIT_SECTIONS: Section[] = ['home', 'calendar', 'graph', 'library', 'tags', 'properties', 'map']
+export const DIGIT_SECTIONS: Section[] = ['home', 'calendar', 'graph', 'map', 'library', 'tags', 'properties', 'trash']
 
 /**
  * Folded at the sidebar's bottom, behind its disclosure button (TV1,
