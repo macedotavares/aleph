@@ -162,7 +162,7 @@ describe('a made row an undo takes away', () => {
       const row = createBlock(ctx, 'Pasted', null, HOME, 'a5').block.id
       addTag(ctx, row, 'ideia')
       const placementId = ctx.db.prepare('SELECT id FROM placements WHERE block_id = ? AND parent_id = ?').pluck().get(row, HOME) as string
-      const { payload } = copyRows(ctx, { rows: [{ placementId, blockId: row }] })
+      const { payload } = copyRows(ctx, { rows: [{ placementId, blockId: row }], mode: 'copy' })
       const brought = JSON.stringify({ ...payload, org: payload.org.replace(':ideia:', ':trazida:') })
       const pasted = pasteRows(ctx, { target: { kind: 'end', parentId: HOME }, payload: brought, text: '', asClones: false })
       const tags = pasted.receipt.tagBlocks
