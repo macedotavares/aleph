@@ -20,8 +20,12 @@ import { describe, expect, it } from 'vitest'
 const DIR = dirname(fileURLToPath(import.meta.url))
 const sections = readdirSync(DIR).filter((f) => f.endsWith('Section.tsx'))
 
-/** The layout's own classes, which only SettingsLayout.tsx writes. */
-const LAYOUT_CLASS = /className="[^"]*\bsettings-(page|group|item|empty|field|control-row|storage)(?![-\w]*(value|actions-gap))/
+/**
+ * The layout's own classes, which only SettingsLayout.tsx writes. A fold
+ * (`settings-item-fold`, `settings-group-fold`, 2026-11-17) is a
+ * CollapsibleBody's around rows the layout draws, with none of its own.
+ */
+const LAYOUT_CLASS = /className="[^"]*\bsettings-(page|group|item|empty|field|control-row|storage)(?![-\w]*(value|actions-gap|fold))/
 
 describe('Settings sections', () => {
   it('finds the sections', () => {
