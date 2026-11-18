@@ -8,7 +8,7 @@ import { useNavigationContext } from '../../contexts/NavigationContext.js'
 import { useSidePane } from '../../contexts/SidePaneContext.js'
 import { useMapPins } from '../../hooks/useMapPins.js'
 import { useMapSettings } from '../../hooks/useMapSettings.js'
-import { chromeInsets } from '../../lib/map/chrome-insets.js'
+import { chromeInsets, keepChromePadding } from '../../lib/map/chrome-insets.js'
 import { mapStyle, type MapScheme } from '../../lib/map/map-style.js'
 import { reachCircle } from '../../lib/map/reach.js'
 import { MOTION } from '../../lib/motion.js'
@@ -139,13 +139,12 @@ function ensureReach(map: MapLibreMap): void {
   else map.setPaintProperty(`${REACH}-line`, 'line-color', accent)
 }
 
-/** The first open: every place on screen, clear of the sidebar and the titlebar. */
+/** The first open: every place on screen, clear of the panels (the map's padding) and the band. */
 function fitPlaces(map: MapLibreMap, pins: readonly MapPin[]): void {
   if (pins.length === 0) return
   const bounds = new LngLatBounds()
   for (const p of pins) bounds.extend([p.lon, p.lat])
-  const inset = chromeInsets()
-  map.fitBounds(bounds, { padding: { left: inset.left + 48, right: inset.right + 48, top: inset.top, bottom: 48 }, maxZoom: 13, duration: 0 })
+  map.fitBounds(bounds, { padding: { left: 48, right: 48, top: chromeInsets().top, bottom: 48 }, maxZoom: 13, duration: 0 })
 }
 
 type ProbeHost = HTMLDivElement & { __map?: MapLibreMap }
@@ -176,7 +175,7 @@ export default function MapSection({ shown }: { shown: boolean }) {
       off()
     }
   }, [])
-  const { openToSide } = useSidePane()
+  const { openToSide, pane } = useSidePane()
   const { jumpToBlock } = useNavigationContext()
   // Whole while shown, and for RELEASE_MS after.
   const [alive, setAlive] = useState(shown)
@@ -215,6 +214,9 @@ export default function MapSection({ shown }: { shown: boolean }) {
     })
     instance.touchZoomRotate.disableRotation()
     instance.keyboard.disableRotation()
+    // The chrome is the map's padding, kept as it moves (`keepChromePadding`).
+    const chrome = keepChromePadding(instance)
+    chromeRef.current = chrome
     instance.on('moveend', () => saveCamera(instance))
     instance.once('load', () => {
       ensureReach(instance)
@@ -245,6 +247,8 @@ export default function MapSection({ shown }: { shown: boolean }) {
     return () => {
       observer.disconnect()
       media.removeEventListener('change', retheme)
+      chrome.stop()
+      chromeRef.current = null
       delete el.__map
       saveCamera(instance)
       instance.remove()
@@ -259,6 +263,13 @@ export default function MapSection({ shown }: { shown: boolean }) {
     if (map.isStyleLoaded()) apply()
     else map.once('load', apply)
   }, [map, detail])
+
+  // The side pane opening or closing moves the chrome, which nothing the padding watches says.
+  const chromeRef = useRef<ReturnType<typeof keepChromePadding> | null>(null)
+  const paneOpen = pane !== null
+  useEffect(() => {
+    chromeRef.current?.follow()
+  }, [paneOpen])
 
   // The first open with no camera kept fits every place; after it, the map opens where it was left.
   const fitted = useRef(false)
@@ -326,8 +337,7 @@ export default function MapSection({ shown }: { shown: boolean }) {
   const flyTo = useCallback(
     (lat: number, lon: number, zoom: number) => {
       if (map === null) return
-      const inset = chromeInsets()
-      map.flyTo({ center: [lon, lat], zoom, padding: { top: inset.top, left: inset.left, right: inset.right, bottom: 0 }, duration: reduced() ? 0 : MARK_MS, essential: true })
+      map.flyTo({ center: [lon, lat], zoom, duration: reduced() ? 0 : MARK_MS, essential: true })
     },
     [map],
   )

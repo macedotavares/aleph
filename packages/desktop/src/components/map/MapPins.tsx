@@ -162,13 +162,13 @@ export function MapPins({
     const lngs = group.members.map((m) => m.lon)
     const lats = group.members.map((m) => m.lat)
     const side = FOOTPRINT.min + FOOTPRINT.gap * 4
-    const inset = chromeInsets()
     const fit = map.cameraForBounds(
       [
         [Math.min(...lngs), Math.min(...lats)],
         [Math.max(...lngs), Math.max(...lats)],
       ],
-      { padding: { top: inset.top + FOOTPRINT.height, bottom: FOOTPRINT.height * 2, left: inset.left + side, right: inset.right + side }, maxZoom: TOP_ZOOM },
+      // Clear of the panels too, the map's padding, which a fit adds; and of the band.
+      { padding: { top: chromeInsets().top + FOOTPRINT.height, bottom: FOOTPRINT.height * 2, left: side, right: side }, maxZoom: TOP_ZOOM },
     )
     // Half a level past the split, so the regrouping's margin doesn't hold the group whole.
     const zoom = Math.max(fit?.zoom ?? 0, Math.min(TOP_ZOOM, split + ZOOM_STEP / 2))
