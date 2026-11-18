@@ -48,7 +48,7 @@ async function jumpTo(page: Page, lng: number, lat: number, zoom: number): Promi
 }
 
 const hex = (h: string): Rgb => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)] as const
-const WATER = { light: hex('#d2e2f1'), dark: hex('#141d29') }
+const WATER = { light: hex('#a9cdf0'), dark: hex('#0e1a2b') }
 
 test('the Map draws the built-in world, asks once, and reaches the web only after a yes', async () => {
   const web = await standIn()

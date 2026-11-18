@@ -423,14 +423,16 @@ drawn with no network, part 5.
 - **The palette**: nineteen `--map-*` tokens in `tokens.css`, `light-dark()`
   pairs as the code colours are: land, residential land, park, wood, water,
   building and its outline, road casing, four road kinds and two subtle
-  ones, rail, border, three label inks and the label halo. The ground is
-  neutral, so the pins can carry the accent; the dark land (`#1c1d21`) sits
-  near the page's own. MapLibre draws JSON and can't read a custom property,
+  ones, rail, border, three label inks and the label halo. The land is
+  neutral, so the pins can carry the accent, and the sea stands clearly
+  apart from it (your pick of four, C, 2026-11-18: `#a9cdf0` on `#f3f3f1`,
+  `#0e1a2b` on `#26272c`; it had sat too close to the land); the dark land
+  is a step above the page's own, and what draws on it the same step up. MapLibre draws JSON and can't read a custom property,
   so `pnpm map:styles` reads the tokens (hex or `rgb(r g b / a)` only) and
   writes them into the two styles (`src/map/styles/`), failing when a label
   falls under 4.5:1 on what it sits on. Measured at the build: place labels
-  9.4:1 and up in both themes, road labels 6.1 and 8.3, water labels 5.1 and
-  6.9. A palette change is `pnpm map:styles`, then `pnpm map:world`.
+  9.4:1 and up in both themes, road labels 6.1 and 7.3, water labels 4.9
+  and 7.1 (the light sea's label darkened to `#335178` for its bluer sea). A palette change is `pnpm map:styles`, then `pnpm map:world`.
 - **The credit** (`.map-credit`): "© OpenStreetMap" in the map's bottom
   right, in `--ink-faint` at the caption size, on a wisp of the overlay
   glass (`--overlay-glass` + `--overlay-blur`, `--radius-xs`) so roads and
