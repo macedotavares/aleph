@@ -325,19 +325,24 @@ test('text typed after a pill row and taken back leaves a row that looks as the 
     await long.locator('.clone-pill').click({ position: { x: 20, y: 8 } })
     await page.keyboard.press('ArrowRight')
     await expect(long).toHaveAttribute('data-slot', 'caretRight')
-    await page.keyboard.type('x')
+    await page.keyboard.type('dsd')
     // The row holding the link is a row of its own: the one with the caret.
     const row = page.locator('.app-main .outline-item-row:has(> .block-title-cell > .block-editor-input:focus)')
     const editor = row.locator('.block-editor-input')
     await expect(editor).toBeFocused()
-    await page.keyboard.press('Backspace')
+    // The letters taken back leave the space typing beside the pill brought.
+    for (let i = 0; i < 3; i++) await page.keyboard.press('Backspace')
+    await expect(row).toHaveClass(/is-virtual-pill/)
+    expect(await editor.evaluate((el) => /\S\s+$/u.test((el.textContent ?? '').replaceAll('\u200B', '')))).toBe(true)
+    expect(Math.abs((await x(row)) - rest), 'the tag, a space after the link').toBeLessThan(0.5)
+    // The space deleted, the tag stays.
     await page.keyboard.press('Backspace')
     await expect(row).toHaveClass(/is-virtual-pill/)
+    expect(Math.abs((await x(row)) - rest), 'the tag, the link alone').toBeLessThan(0.5)
     const link = editor.locator('.inline-link')
     // No ring line by line round the link.
     expect(await link.evaluate((el) => getComputedStyle(el).borderTopColor)).toBe('rgba(0, 0, 0, 0)')
-    // The tag where it stood, and the caret after it, on its line.
-    expect(Math.abs((await x(row)) - rest), 'the tag, the link alone').toBeLessThan(0.5)
+    // The caret after the tag, on its line.
     const chip = (await tagOf(row).boundingBox())!
     await expect.poll(async () => (await page.locator('.drawn-caret:visible').first().boundingBox())?.x ?? 0).toBeGreaterThan(chip.x + chip.width)
     const caret = (await page.locator('.drawn-caret:visible').first().boundingBox())!

@@ -74,7 +74,7 @@ import { holdEnterTyping } from '../lib/enter-hold.js'
 import { useRequiredFieldPrompt } from '../hooks/useRequiredFieldPrompt.js'
 import { localDataService, rawLocalDataService } from '../services/local-data-service.js'
 import { historyStore, recordMovePlacement, recordDeleteRendering, recordRemoveEmptyRow, recordDissolveLibraryNode, recordSetTaskState, recordConvertToClone, recordSetBlockNote, recordReifyPlacementToWrapper, recordPromoteAdhocKey, flushTextEdit, attachToTextEdit } from '../services/history/index.js'
-import { ensureTrailingTextNode, getCursorOffsetWithin, isWebPill, removeAtomFromEditor, removeFileChipFromEditor, selectAllContents, setCursorAt, setCursorAtEnd, setCursorBesideChip, serializeEditorDOM, setEditorContent, renderEditorHtml } from '../lib/editor-dom.js'
+import { ensureTrailingTextNode, getCursorOffsetWithin, isWebPill, measureSoleLinkRoom, removeAtomFromEditor, removeFileChipFromEditor, selectAllContents, setCursorAt, setCursorAtEnd, setCursorBesideChip, serializeEditorDOM, setEditorContent, renderEditorHtml } from '../lib/editor-dom.js'
 import { isRowHeld, SETTLE_BLUR_EVENT } from '../lib/row-hold.js'
 import { historyInView } from '../contexts/HistoryContext.js'
 import { ringRowBell } from '../lib/row-bell.js'
@@ -2879,10 +2879,17 @@ function OutlineItemRow({
     if (!el) return
     const live = serializeEditorDOM(el)
     const link = parseSoleLink(live)
-    setSoleLinkTarget(link != null && link.id !== item.block.id ? link.id : null)
+    const sole = link != null && link.id !== item.block.id
+    // A space typed or deleted beside the link takes no room (D133).
+    measureSoleLinkRoom(el, sole ? el.querySelector('.inline-link') : null)
+    setSoleLinkTarget(sole ? link.id : null)
   }, [decoration.pillable, hasChildren, item.block.id])
   const soleLinkIsDate = useIsCalendarBlock(soleLinkTarget)
   const isVirtualPill = soleLinkTarget !== null && soleLinkIsDate === false
+  useLayoutEffect(() => {
+    const el = divRef.current
+    if (el) measureSoleLinkRoom(el, isVirtualPill ? el.querySelector('.inline-link') : null)
+  }, [isVirtualPill, divRef])
   // A row whose text is one link, still being typed in, takes the colour the
   // pill row it becomes will take: its node's tag's, the blend for several
   // (D133), from the tags its links bring (`lib/link-tags.ts`).

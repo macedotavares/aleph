@@ -444,6 +444,31 @@ export function setCursorAt(el: HTMLElement, offset: number): void {
   sel.addRange(range)
 }
 
+/**
+ * A row whose text is one link, still being typed in (design-system D133):
+ * the width of the whitespace before and after its link, which the link's
+ * margins give back (`--sole-link-lead`, `--sole-link-trail`, outliner.css),
+ * so the link stands where the pill row's text will and the tags after it
+ * stay put as a space is typed, deleted or trimmed when the row is left.
+ * With no link, the widths go.
+ */
+export function measureSoleLinkRoom(el: HTMLElement, link: Element | null): void {
+  if (link === null || !el.contains(link)) {
+    el.style.removeProperty('--sole-link-lead')
+    el.style.removeProperty('--sole-link-trail')
+    return
+  }
+  const width = (range: Range) => [...range.getClientRects()].reduce((sum, r) => sum + r.width, 0)
+  const lead = document.createRange()
+  lead.setStart(el, 0)
+  lead.setEndBefore(link)
+  const trail = document.createRange()
+  trail.setStartAfter(link)
+  trail.setEnd(el, el.childNodes.length)
+  el.style.setProperty('--sole-link-lead', `${width(lead)}px`)
+  el.style.setProperty('--sole-link-trail', `${width(trail)}px`)
+}
+
 /** Place the cursor at the very end of `el`'s contents. Robust against
  * trailing ZWSP nodes and pill atoms — unlike `setCursorAt(el, length)`,
  * which has to walk visible-character offsets and can land off-by-one

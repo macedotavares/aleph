@@ -3015,7 +3015,9 @@ span.file-chip-thumb {
   /* Matches `.clone-pill`: the same room around the text, given back by
      the margins so the text aligns with plain rows. */
   padding: 1px 3px;
-  margin: 0 1px 0 -4px;
+  /* The whitespace before the link given back too (D133, measured on each
+     edit, `measureSoleLinkRoom`): the text starts where the pill row's will. */
+  margin: 0 1px 0 calc(-4px - var(--sole-link-lead, 0px));
 }
 /* Its focus draws no hairline, as a pill row's doesn't (D133): the hairline
    ran line by line round a wrapped link (your screenshot, 2026-11-18). Its
@@ -3023,7 +3025,9 @@ span.file-chip-thumb {
    with the pill row's. With tags after it, it gives back its room after
    the link as the pill row does, so they stand still as it becomes one. */
 .outline-item-row.is-virtual-pill > .block-title-cell:has(> .block-tags-inline) > .block-editor-input > .inline-link {
-  margin-right: -4px;
+  /* With the whitespace after it: a space left from text taken back, or
+     typed, or deleted, moves no tag (your notes, 2026-11-18). */
+  margin-right: calc(-4px - var(--sole-link-trail, 0px));
 }
 
 /* A pill in a text selection takes the band over its own box, as a chip
