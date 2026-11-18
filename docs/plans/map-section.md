@@ -220,6 +220,7 @@ web's detail with a search of your places only.
 | The first open, unanswered | the built-in world, your pins, the card | the card arrives at `base` |
 | Answered | the card gone; on a yes, detail drawing in | the card leaves at `quick`; labels fade at `base` |
 | No places | the world and its card | none |
+| Zoomed all the way out | one world, as wide as the window, centred on Greenwich: never its copies (2026-11-18) | none |
 | Pins arriving with the view | pins in place, kept within half the view past its edge, the kept area moving on mid-pan, so they exist before they scroll in (2026-11-18) | one no group held grows and fades in at `quick`, as Atlante's do |
 | Under the pointer | the place's name in a tooltip | instant, the tooltip at its usual delay |
 | Selected | the pin deeper and larger in an accent ring (pins are the accent at rest since 2026-11-18), the reach circle, the page in the side pane | fill, ring and size change at `quick`; the circle grows from the pin at `base`; the pane opens at once, as it does |

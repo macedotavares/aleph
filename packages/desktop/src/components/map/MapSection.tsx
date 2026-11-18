@@ -203,6 +203,10 @@ export default function MapSection({ shown }: { shown: boolean }) {
       zoom: camera.zoom,
       minZoom: 0,
       maxZoom: 18,
+      // One world, never its copies: zoomed out, the map stops where the world
+      // fills the window's width, centred on it, as a familiar world map
+      // (your note, 2026-11-18: Brazil, Africa and Europe drew twice).
+      renderWorldCopies: false,
       attributionControl: false,
       dragRotate: false,
       pitchWithRotate: false,
