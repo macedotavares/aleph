@@ -793,6 +793,19 @@ blocks alone, its hits checked again). `connectCandidates`
 (`trail-candidates.ts`) reads the graph for each query, with no cache:
 measured, none is needed.
 
+**What X holds, left out (2026-11-18).** Your report: "remove rows
+directly held under the origin from connection destinations. they're
+meaningless.", with a trail from a row to one of its own, its one stop
+reading "holds". The picker leaves out what X holds one place down
+(`heldBy`, `trail-graph.ts`): its rows, a node placed under it again, the
+node a pill row under it stands for, each one "holds" or "also holds" hop
+away. Its parent and the rows deeper under it stay offered. A node whose
+only connections are its own rows reaches nothing now, and the picker
+says so in its empty line. The search is unchanged: a trail kept before,
+asking for one of X's rows, still answers on Answer again. Tests:
+`trail-search.test.ts`, the meeting's own row, the kept node under its two
+holders, and a list whose recipes are all it reaches.
+
 **What it gives up.** A pair that only meaning joins is never offered, so
 the answer page's "No explicit path joins them. The closest by meaning:"
 shows only on a kept trail's Answer again, once what joined its ends is

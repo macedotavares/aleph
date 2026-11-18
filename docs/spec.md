@@ -3531,7 +3531,8 @@ values from the other side. Under References sits Related (§11.17).
   the palette, takes the block as X and opens the block picker for Y. It
   offers only the blocks a question from X reaches by what you wrote within
   six hops (2026-10-20), never structure (an anchor, a year, month or day,
-  a tag node, a container) and never X; with nothing typed, those edited
+  a tag node, a container), never X, and never what X holds one place down,
+  a path to which is the single step "holds" (2026-11-18); with nothing typed, those edited
   last, and when X reaches nothing it says "Nothing connects to it within 6
   hops.". Connect… opens in the helper pane (TQ5, 2026-10-20; Split view,
   below), on a line asking the question, "X → Y", its second end a field

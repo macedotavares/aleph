@@ -494,6 +494,23 @@ describe("Connect…'s picker: what a question reaches", () => {
       expect(await ids(LONE, 'other')).toEqual([])
     }))
 
+  it('leaves out what X holds one place down, and keeps its parent and what lies deeper', () =>
+    withCtx(async (ctx) => {
+      const ids = async (from: string) => new Set((await connectCandidates(ctx, from, '', 10)).map((r) => r.block.id))
+      // The meeting's own row is one "holds" away; its fields' ends stay.
+      expect(await ids(MEET)).toEqual(new Set([AURORA, CAROL, DUARTE]))
+      // The kept node's first place and its place as a pill row under the
+      // second holder; each holder still reaches the other through it.
+      expect(await ids(HOLDER_1)).toEqual(new Set([HOLDER_2]))
+      expect(await ids(HOLDER_2)).toEqual(new Set([HOLDER_1]))
+      // From the kept node, both holders it stands under stay offered.
+      expect(await ids(KEPT)).toEqual(new Set([HOLDER_1, HOLDER_2]))
+      // A list holds its recipes and reaches nothing else.
+      expect(await ids(SEA)).toEqual(new Set())
+      // Its recipe reaches the list it's under and the recipe beside it.
+      expect(await ids(FISH_A)).toEqual(new Set([SEA, FISH_A2]))
+    }))
+
   it('keeps the meaning search to what X reaches', () => {
     let asked: readonly string[] | undefined
     const semantic: SemanticIndex = {

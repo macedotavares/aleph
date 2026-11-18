@@ -13,7 +13,9 @@ import { searchBlockItems } from './blockItems.js'
  * the workspace (TQ4), the blocks named from what is typed, then the text
  * search and the meaning index as one list. X itself and structure aren't
  * offered (an anchor, a year, month or day, a tag node, a container): it is
- * never a stop in the middle either, and the main process leaves it out.
+ * never a stop in the middle either, and the main process leaves it out, as
+ * it leaves out what X holds one place down, a path to it the single step
+ * "holds".
  */
 export function ConnectPicker({
   anchorEl,

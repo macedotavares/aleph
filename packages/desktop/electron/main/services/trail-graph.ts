@@ -209,6 +209,19 @@ export function readTrailGraph(ctx: Ctx): TrailGraph {
   return { edges, meaning: new Map(), parents, degree, crowded, closed }
 }
 
+/**
+ * The blocks `id` holds one place down: its rows, a node placed under it
+ * again, the node a pill row under it stands for. A path to one is the
+ * single step "holds" or "also holds".
+ */
+export function heldBy(graph: TrailGraph, id: string): Set<string> {
+  const held = new Set<string>()
+  for (const e of graph.edges.get(id) ?? []) {
+    if ((e.kind === 'parent' || e.kind === 'clone') && graph.parents.get(e.to)?.includes(id)) held.add(e.to)
+  }
+  return held
+}
+
 export function push<T>(map: Map<string, T[]>, key: string, value: T): void {
   const list = map.get(key)
   if (list === undefined) map.set(key, [value])
