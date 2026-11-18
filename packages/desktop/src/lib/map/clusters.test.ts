@@ -1,0 +1,111 @@
+import { describe, expect, it } from 'vitest'
+import type { MapPin } from '@aleph/shared'
+import { FOOTPRINT, PinLevels, TOP_ZOOM, ZOOM_STEP, footprint, levelFor, levelZoom, withoutPlace, worldPx } from './clusters.js'
+
+/** A small random number generator, so a failing seed runs again. */
+function random(seed: number): () => number {
+  let s = seed >>> 0
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0
+    return s / 2 ** 32
+  }
+}
+
+/** Places around Porto and Lisboa, some sharing one point, with counts from none to thousands. */
+function places(seed: number, n: number): MapPin[] {
+  const r = random(seed)
+  const out: MapPin[] = []
+  for (let i = 0; i < n; i++) {
+    const city = r() < 0.5 ? { lat: 41.15, lon: -8.61 } : { lat: 38.72, lon: -9.14 }
+    const same = i > 0 && r() < 0.05 ? out[Math.floor(r() * out.length)]! : null
+    const notes = r() < 0.2 ? 0 : Math.floor(r() ** 4 * 5000)
+    out.push({
+      id: `p${String(i).padStart(4, '0')}`,
+      name: `place ${i}`,
+      lat: same?.lat ?? city.lat + (r() - 0.5) * 0.4,
+      lon: same?.lon ?? city.lon + (r() - 0.5) * 0.4,
+      radius: 150,
+      made: notes,
+      named: 0,
+      notes,
+      within: null,
+    })
+  }
+  return out
+}
+
+describe('the pins grouped by zoom', () => {
+  it('keeps a level within a quarter step of it, and errs towards grouping', () => {
+    const at = levelFor(12.5)
+    expect(levelZoom(at)).toBeLessThanOrEqual(12.5)
+    expect(levelFor(12.5 + ZOOM_STEP / 8, at)).toBe(at)
+    expect(levelFor(levelZoom(at) - ZOOM_STEP / 8, at)).toBe(at)
+    expect(levelFor(levelZoom(at) - ZOOM_STEP / 2, at)).not.toBe(at)
+    expect(levelFor(TOP_ZOOM + 1)).toBe(0)
+  })
+
+  for (const seed of [1, 2, 3]) {
+    it(`never lets two markers touch, sums each group's notes, and only splits zooming in (seed ${seed})`, () => {
+      const pins = places(seed, 400)
+      const levels = new PinLevels(pins)
+      let finer: Map<string, string> | null = null
+      for (let level = 0; level <= TOP_ZOOM / ZOOM_STEP; level += 4) {
+        const zoom = levelZoom(level)
+        const groups = levels.get(level)
+        // Every place in one group, each group's number its members' sum.
+        expect(groups.flatMap((g) => g.members.map((m) => m.id)).sort()).toEqual(pins.map((p) => p.id).sort())
+        for (const g of groups) expect(g.notes).toBe(g.members.reduce((s, m) => s + m.notes, 0))
+        // No two markers touch at this zoom, but places sharing a point.
+        const boxes = groups.map((g) => ({ g, at: worldPx(g.lng, g.lat, zoom), size: footprint(g.notes, g.members.length > 1) }))
+        for (let a = 0; a < boxes.length; a++) {
+          for (let b = a + 1; b < boxes.length; b++) {
+            const p = boxes[a]!
+            const q = boxes[b]!
+            const apart = Math.abs(p.at[0] - q.at[0]) >= (p.size.w + q.size.w) / 2 + FOOTPRINT.gap - 1e-6 || Math.abs(p.at[1] - q.at[1]) >= (p.size.h + q.size.h) / 2 + FOOTPRINT.gap - 1e-6
+            expect(apart, `level ${level}: ${p.g.members[0]!.id} and ${q.g.members[0]!.id} touch`).toBe(true)
+          }
+        }
+        // Each finer level's group sits inside one group of this level: zooming out only joins.
+        const owner = new Map(groups.flatMap((g) => g.members.map((m) => [m.id, g.members[0]!.id] as const)))
+        if (finer !== null) {
+          const byFiner = new Map<string, Set<string>>()
+          for (const [id, lead] of finer) {
+            const set = byFiner.get(lead) ?? new Set<string>()
+            set.add(owner.get(id)!)
+            byFiner.set(lead, set)
+          }
+          for (const set of byFiner.values()) expect(set.size).toBe(1)
+        }
+        finer = owner
+      }
+    })
+  }
+
+  it('names where a group splits, and never for places that share one point', () => {
+    const at = { lat: 41.1652, lon: -8.6106 }
+    const pin = (id: string, lat: number, lon: number, notes: number): MapPin => ({ id, name: id, lat, lon, radius: 150, made: notes, named: 0, notes, within: null })
+    const pins = [pin('casa', at.lat, at.lon, 7), pin('kitchen', at.lat, at.lon, 2), pin('porto', 41.15, -8.61, 1)]
+    const levels = new PinLevels(pins)
+    // 1.7 km apart: 29 px at zoom 10, past the 24 px at which pins touch; 7 px at zoom 8.
+    const out = levelFor(8)
+    const group = levels.get(out).find((g) => g.members.length === 3)!
+    expect(group.notes).toBe(10)
+    const split = levels.splitZoom(out, 'casa')!
+    expect(split).toBeGreaterThan(8)
+    expect(split).toBeLessThanOrEqual(10)
+    // At the split, Porto stands apart and the two sharing Casa's point stay together, for ever.
+    const there = levels.get(levelFor(split))
+    expect(there.find((g) => g.members.some((m) => m.id === 'porto'))!.members).toHaveLength(1)
+    expect(levels.splitZoom(levelFor(split), 'casa')).toBeNull()
+  })
+
+  it('keeps the selected place out of its group', () => {
+    const pins = places(4, 50)
+    const levels = new PinLevels(pins)
+    const group = levels.get(levelFor(3)).find((g) => g.members.length > 2)!
+    const lead = group.members[0]!
+    const rest = withoutPlace(group, lead.id)!
+    expect(rest.members.map((m) => m.id)).not.toContain(lead.id)
+    expect(rest.notes).toBe(group.notes - lead.notes)
+  })
+})

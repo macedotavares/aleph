@@ -170,3 +170,56 @@
 .map-dot[data-selected='true'] {
   background: var(--accent);
 }
+
+/* A group (part 3): the pin of the places it holds, their counts summed, a
+   second ring telling it from a single place. Groups of places with no notes
+   are a dot with that ring. */
+.map-pin.map-group {
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px var(--rule), var(--shadow-sm);
+}
+
+.map-dot.map-group {
+  width: 14px;
+  height: 14px;
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px var(--rule), var(--shadow-sm);
+}
+
+/* The places that share one point, under their group. */
+.map-places-here {
+  position: absolute;
+  z-index: 3;
+  min-width: 180px;
+  max-width: 280px;
+  max-height: 260px;
+  overflow-y: auto;
+  padding: var(--space-2);
+  translate: -50% 0;
+  transform-origin: top center;
+}
+
+.map-places-here-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-5);
+  width: 100%;
+  padding: var(--space-2) var(--space-4);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--type-body-size);
+  text-align: left;
+  cursor: pointer;
+}
+
+.map-places-here-row:hover {
+  background: var(--surface-hover);
+}
+
+.map-places-here-count {
+  color: var(--ink-faint);
+  font-size: var(--type-caption-size);
+  font-variant-numeric: tabular-nums;
+}

@@ -8,6 +8,7 @@ import { useNavigationContext } from '../../contexts/NavigationContext.js'
 import { useSidePane } from '../../contexts/SidePaneContext.js'
 import { useMapPins } from '../../hooks/useMapPins.js'
 import { useMapSettings } from '../../hooks/useMapSettings.js'
+import { chromeInsets } from '../../lib/map/chrome-insets.js'
 import { mapStyle, type MapScheme } from '../../lib/map/map-style.js'
 import { reachCircle } from '../../lib/map/reach.js'
 import { MOTION } from '../../lib/motion.js'
@@ -15,6 +16,7 @@ import { openSettingsAt } from '../../lib/open-settings.js'
 import { MapAsk } from './MapAsk.js'
 import { MapCredit } from './MapCredit.js'
 import { MapPins } from './MapPins.js'
+import { PlacesHere } from './PlacesHere.js'
 
 // The Map section (docs/plans/map-section.md). MapLibre draws the world from
 // pieces the main process answers (`aleph-map:`): the world built into the
@@ -126,18 +128,13 @@ function ensureReach(map: MapLibreMap): void {
   else map.setPaintProperty(`${REACH}-line`, 'line-color', accent)
 }
 
-/** The sidebar's right edge, where the map's free part starts: a fit keeps the places clear of it. */
-function sidebarEdge(): number {
-  const sidebar = document.querySelector('.sidebar')
-  return sidebar === null ? 0 : Math.max(0, sidebar.getBoundingClientRect().right)
-}
-
 /** The first open: every place on screen, clear of the sidebar and the titlebar. */
 function fitPlaces(map: MapLibreMap, pins: readonly MapPin[]): void {
   if (pins.length === 0) return
   const bounds = new LngLatBounds()
   for (const p of pins) bounds.extend([p.lon, p.lat])
-  map.fitBounds(bounds, { padding: { left: sidebarEdge() + 48, right: 48, top: 88, bottom: 48 }, maxZoom: 13, duration: 0 })
+  const inset = chromeInsets()
+  map.fitBounds(bounds, { padding: { left: inset.left + 48, right: inset.right + 48, top: inset.top, bottom: 48 }, maxZoom: 13, duration: 0 })
 }
 
 type ProbeHost = HTMLDivElement & { __map?: MapLibreMap }
@@ -152,6 +149,8 @@ export default function MapSection({ shown }: { shown: boolean }) {
   const [loading, setLoading] = useState(true)
   const pins = useMapPins()
   const [selected, setSelected] = useState<string | null>(null)
+  // Places that share one point, listed by a click on their group (part 3).
+  const [listed, setListed] = useState<{ members: readonly MapPin[]; x: number; y: number } | null>(null)
   const { openToSide } = useSidePane()
   const { jumpToBlock } = useNavigationContext()
   // Whole while shown, and for RELEASE_MS after.
@@ -192,8 +191,12 @@ export default function MapSection({ shown }: { shown: boolean }) {
       ensureReach(instance)
       setLoading(false)
     })
-    // A click on the map, off every pin, lets the selected one go.
-    instance.on('click', () => setSelected(null))
+    // A click on the map, off every pin, lets the selected one go, and a list close.
+    instance.on('click', () => {
+      setSelected(null)
+      setListed(null)
+    })
+    instance.on('movestart', () => setListed(null))
     setMap(instance)
     // For the specs, as the Graph's scene is (`__graph`).
     el.__map = instance
@@ -282,7 +285,21 @@ export default function MapSection({ shown }: { shown: boolean }) {
   return (
     <div className={`map-view${loading ? ' map-view--loading' : ''}`} aria-label="Map">
       <div ref={container} className="map-canvas" />
-      {map !== null && !loading && pins !== null && <MapPins map={map} pins={pins} selected={selected} onSelect={select} onOpen={open} />}
+      {map !== null && !loading && pins !== null && (
+        <MapPins map={map} pins={pins} selected={selected} onSelect={select} onOpen={open} onList={(members, at) => setListed({ members, ...at })} />
+      )}
+      {listed !== null && (
+        <PlacesHere
+          members={listed.members}
+          x={listed.x}
+          y={listed.y}
+          onPick={(id) => {
+            setListed(null)
+            select(id)
+          }}
+          onClose={() => setListed(null)}
+        />
+      )}
       {detail === 'unasked' && !loading && <MapAsk onAnswer={(next) => void setSettings({ detail: next })} />}
       {detail !== null && detail !== 'unasked' && !loading && pins !== null && pins.length === 0 && (
         <div className="map-ask map-empty overlay-surface" role="note" style={{ ['--pop-dy' as string]: '2px', transformOrigin: 'bottom center' }}>

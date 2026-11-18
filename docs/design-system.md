@@ -413,10 +413,10 @@ chip whose figure is open (`data-open`) wears the same fill for as long
 as the figure shows, several at once; only the keyboard's traversal
 selection hides the caret.
 
-### Map ✅ (parts 1 and 2, added 2026-11-18)
+### Map ✅ (parts 1 to 3, added 2026-11-18)
 
-The Map section (`docs/plans/map-section.md`): its ground, part 1, and its
-pins, part 2.
+The Map section (`docs/plans/map-section.md`): its ground, part 1, its
+pins, part 2, and their groups, part 3.
 
 - **The palette**: nineteen `--map-*` tokens in `tokens.css`, `light-dark()`
   pairs as the code colours are: land, residential land, park, wood, water,
@@ -453,6 +453,19 @@ pins, part 2.
   `quick`; the hover darkens the hairline. The count's ink sits on the
   capsule's middle within 0.75px (`e2e/map.spec.ts`). The no-places card
   is the first open's card again (`.map-ask.map-empty`).
+
+- **The group** (part 3, `.map-pin.map-group`, `.map-dot.map-group`): the
+  pin again, its number the members' sum, with a second ring (2px
+  `--surface`, 1px `--rule`) telling it from one place; a group of dots is
+  a 14px dot with that ring. A pin glides out of the group that held it
+  and into the one that takes it, at `base` on the app's ease-out,
+  growing from 60% as it fades in (fading where it stands at `quick` when
+  its places part ways); a group's click moves the camera over `travel`.
+  Under reduced motion the markers change in place and the camera jumps.
+- **Places here** (part 3, `.map-places-here`): the places sharing one
+  point, an `.overlay-surface` under their group, a row a place with its
+  count in `--ink-faint`, rows hovering on `--surface-hover`. It pops at
+  `base` and leaves at `quick`.
 
 The section's layer (`.map-view`) is the Graph's: fixed under the sidebar
 and the titlebar, whose own blur frosts it, and kept after its first visit

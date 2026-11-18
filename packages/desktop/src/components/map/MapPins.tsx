@@ -1,18 +1,41 @@
-import { Marker, type Map as MapLibreMap } from 'maplibre-gl'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { LngLatBounds, Marker, type Map as MapLibreMap } from 'maplibre-gl'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { MapPin } from '@aleph/shared'
+import { FOOTPRINT, PinLevels, TOP_ZOOM, ZOOM_STEP, byRank, levelFor, warmLevels, withoutPlace, type PinGroup } from '../../lib/map/clusters.js'
+import { chromeInsets } from '../../lib/map/chrome-insets.js'
+import { useMarkerMotion, type ShownMarker } from './markerMotion.js'
 
-// The Map's pins (docs/plans/map-section.md, part 2): a place holding notes
-// draws a pin with their count, one holding none a small dot. A click selects
-// it, a double click opens its page. Each is a MapLibre marker whose element
-// React draws into, so a pin takes the app's type and tokens; a marker moves
-// in place as its place does. Grouping by zoom is part 3's.
+// The Map's pins (docs/plans/map-section.md, parts 2 and 3): a place holding
+// notes draws a pin with their count, one holding none a small dot; pins
+// that would touch at the zoom join into a group showing the sum of their
+// counts (`lib/map/clusters.ts`), splitting and joining with motion as the
+// zoom crosses a level (`markerMotion.ts`). A click on a pin selects it, a
+// double click opens its page; a click on a group moves the map in to where
+// it splits, over `travel`, or lists the places that share one point. The
+// selected place keeps a pin of its own. Each is a MapLibre marker whose
+// element React draws into, so a pin takes the app's type and tokens; only
+// those near the view are drawn, which keeps the page small.
 
-/** The words a pin's number stands for, for assistive tech. */
-function notesWords(pin: MapPin): string {
-  return pin.notes === 0 ? `${pin.name}, no notes` : `${pin.name}, ${pin.notes.toLocaleString()} ${pin.notes === 1 ? 'note' : 'notes'}`
+/** The words a marker stands for, for assistive tech. */
+function words(group: PinGroup): string {
+  const n = group.notes
+  const notes = n === 0 ? 'no notes' : `${n.toLocaleString()} ${n === 1 ? 'note' : 'notes'}`
+  if (group.members.length === 1) return `${group.members[0]!.name}, ${notes}`
+  return `${group.members.length} places, ${notes}`
 }
+
+/** A group's tooltip: its first places by name, the most notes first. */
+function title(group: PinGroup): string {
+  if (group.members.length === 1) return group.members[0]!.name
+  const names = [...group.members].sort(byRank).slice(0, 3).map((m) => m.name)
+  const more = group.members.length - names.length
+  return more > 0 ? `${names.join(', ')} and ${more} more` : names.join(', ')
+}
+
+/** The camera eases over `--motion-travel`, 400 ms, and jumps under reduced motion. */
+const TRAVEL_MS = 400
+const reduced = (): boolean => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 export function MapPins({
   map,
@@ -20,17 +43,132 @@ export function MapPins({
   selected,
   onSelect,
   onOpen,
+  onList,
 }: {
   map: MapLibreMap
   pins: readonly MapPin[]
   selected: string | null
   onSelect: (id: string) => void
   onOpen: (id: string) => void
+  /** Places that share one point, a click on their group listing them, by where it stands on screen. */
+  onList: (members: readonly MapPin[], at: { x: number; y: number }) => void
 }) {
+  const [view, setView] = useState<{ level: number; bounds: LngLatBounds } | null>(null)
+  const levels = useMemo(() => new PinLevels(pins), [pins])
+  // The levels the markers come from: the pins' own once their level is built.
+  const [ready, setReady] = useState<PinLevels | null>(null)
+
+  // Regroups as soon as the zoom crosses a level, mid-pinch included; the
+  // bounds follow, so markers coming into view while zooming out are there.
+  useEffect(() => {
+    let level: number | null = null
+    const onZoom = () => {
+      const next = levelFor(map.getZoom(), level)
+      if (next === level) return
+      level = next
+      setView({ level, bounds: map.getBounds() })
+    }
+    const onMoveEnd = () => {
+      level = levelFor(map.getZoom(), level)
+      setView({ level, bounds: map.getBounds() })
+    }
+    onMoveEnd()
+    map.on('zoom', onZoom)
+    map.on('moveend', onMoveEnd)
+    return () => {
+      map.off('zoom', onZoom)
+      map.off('moveend', onMoveEnd)
+    }
+  }, [map])
+
+  // Levels are built in short slices, the one on screen first.
+  const level = view?.level
+  useEffect(
+    () =>
+      warmLevels(levels, () => {
+        if (level !== undefined && levels.has(level)) setReady(levels)
+      }),
+    [levels, level],
+  )
+  // Until the new pins' level is built (a count changed), the markers stay as they were.
+  const source = ready
+
+  const selectedPin = selected === null ? undefined : pins.find((p) => p.id === selected)
+  const shown = useMemo((): Array<ShownMarker & { group: PinGroup }> => {
+    if (view === null || source === null) return []
+    const groups = source.get(view.level).flatMap((g) => (selected === null ? [g] : (withoutPlace(g, selected) ?? [])))
+    const { bounds } = view
+    // A quarter of the view around it, so markers exist just before they scroll in.
+    const west = bounds.getWest()
+    const east = bounds.getEast()
+    const south = bounds.getSouth()
+    const north = bounds.getNorth()
+    const dx = (east - west) * 0.25
+    const dy = (north - south) * 0.25
+    const near = ({ lng, lat }: { lng: number; lat: number }) => lng >= west - dx && lng <= east + dx && lat >= south - dy && lat <= north + dy
+    const markers = groups.filter(near).map((group) => {
+      const lead = group.members[0]!
+      const single = group.members.length === 1
+      // A group keyed by its lead, so one that gains or loses places stays mounted and glides to its new centre.
+      return { key: single ? lead.id : `group:${lead.id}`, lng: group.lng, lat: group.lat, members: group.members, zIndex: single ? 0 : 1, group }
+    })
+    if (selectedPin !== undefined) {
+      markers.push({
+        key: selectedPin.id,
+        lng: selectedPin.lon,
+        lat: selectedPin.lat,
+        members: [selectedPin],
+        zIndex: 2,
+        group: { members: [selectedPin], lng: selectedPin.lon, lat: selectedPin.lat, notes: selectedPin.notes },
+      })
+    }
+    return markers
+  }, [view, source, selected, selectedPin])
+
+  const motion = useMarkerMotion(map, shown)
+
+  // A group fits its places on screen and zooms in at least to where it splits,
+  // so one click always opens it; places sharing one point list instead.
+  const expand = (group: PinGroup) => {
+    const split = source !== null && level !== undefined ? source.splitZoom(level, group.members[0]!.id) : null
+    if (split === null) {
+      const { x, y } = map.project([group.lng, group.lat])
+      onList(group.members, { x, y })
+      return
+    }
+    const lngs = group.members.map((m) => m.lon)
+    const lats = group.members.map((m) => m.lat)
+    const side = FOOTPRINT.min + FOOTPRINT.gap * 4
+    const inset = chromeInsets()
+    const fit = map.cameraForBounds(
+      [
+        [Math.min(...lngs), Math.min(...lats)],
+        [Math.max(...lngs), Math.max(...lats)],
+      ],
+      { padding: { top: inset.top + FOOTPRINT.height, bottom: FOOTPRINT.height * 2, left: inset.left + side, right: inset.right + side }, maxZoom: TOP_ZOOM },
+    )
+    // Half a level past the split, so the regrouping's margin doesn't hold the group whole.
+    const zoom = Math.max(fit?.zoom ?? 0, Math.min(TOP_ZOOM, split + ZOOM_STEP / 2))
+    map.easeTo({ center: fit?.center ?? [group.lng, group.lat], zoom, duration: reduced() ? 0 : TRAVEL_MS, essential: true })
+  }
+
   return (
     <>
-      {pins.map((pin) => (
-        <PinMarker key={pin.id} map={map} pin={pin} selected={pin.id === selected} onSelect={onSelect} onOpen={onOpen} />
+      {shown.map(({ key, lng, lat, zIndex, group }) => (
+        <PinMarker
+          key={key}
+          map={map}
+          lng={lng}
+          lat={lat}
+          zIndex={zIndex}
+          inner={motion(key)}
+          group={group}
+          selected={group.members.length === 1 && group.members[0]!.id === selected}
+          onPress={() => (group.members.length === 1 ? onSelect(group.members[0]!.id) : expand(group))}
+          onOpen={() => {
+            if (group.members.length === 1) onOpen(group.members[0]!.id)
+          }}
+        />
       ))}
     </>
   )
@@ -38,24 +176,32 @@ export function MapPins({
 
 function PinMarker({
   map,
-  pin,
+  lng,
+  lat,
+  zIndex,
+  inner,
+  group,
   selected,
-  onSelect,
+  onPress,
   onOpen,
 }: {
   map: MapLibreMap
-  pin: MapPin
+  lng: number
+  lat: number
+  zIndex: number
+  inner: (el: HTMLElement | null) => void
+  group: PinGroup
   selected: boolean
-  onSelect: (id: string) => void
-  onOpen: (id: string) => void
+  onPress: () => void
+  onOpen: () => void
 }) {
   const [marker] = useState(() => new Marker({ element: document.createElement('div'), anchor: 'center' }))
-  const handlers = useRef({ onSelect, onOpen, id: pin.id })
-  handlers.current = { onSelect, onOpen, id: pin.id }
+  const handlers = useRef({ onPress, onOpen })
+  handlers.current = { onPress, onOpen }
 
   useLayoutEffect(() => {
-    marker.setLngLat([pin.lon, pin.lat])
-  }, [marker, pin.lon, pin.lat])
+    marker.setLngLat([lng, lat])
+  }, [marker, lng, lat])
 
   useLayoutEffect(() => {
     marker.addTo(map)
@@ -64,10 +210,9 @@ function PinMarker({
     }
   }, [map, marker])
 
-  // The selected pin above the others.
   useLayoutEffect(() => {
-    marker.getElement().style.zIndex = selected ? '2' : ''
-  }, [marker, selected])
+    marker.getElement().style.zIndex = String(zIndex)
+  }, [marker, zIndex])
 
   // Caught on the marker's own element, before the map's handlers on the
   // canvas's container hear them: a press on a pin pans nothing, and its
@@ -77,12 +222,12 @@ function PinMarker({
     const stop = (e: Event) => e.stopPropagation()
     const click = (e: MouseEvent) => {
       e.stopPropagation()
-      handlers.current.onSelect(handlers.current.id)
+      handlers.current.onPress()
     }
     const double = (e: MouseEvent) => {
       e.stopPropagation()
       e.preventDefault()
-      handlers.current.onOpen(handlers.current.id)
+      handlers.current.onOpen()
     }
     el.addEventListener('mousedown', stop)
     el.addEventListener('pointerdown', stop)
@@ -98,18 +243,23 @@ function PinMarker({
     }
   }, [marker])
 
+  const single = group.members.length === 1
+  const place = single ? group.members[0]! : null
   return createPortal(
-    <button
-      type="button"
-      className={pin.notes > 0 ? 'map-pin' : 'map-dot'}
-      data-selected={selected ? 'true' : 'false'}
-      data-place={pin.id}
-      title={pin.name}
-      aria-label={notesWords(pin)}
-      aria-pressed={selected}
-    >
-      {pin.notes > 0 ? pin.notes.toLocaleString() : null}
-    </button>,
+    <div ref={inner} className="map-marker">
+      <button
+        type="button"
+        className={`${group.notes > 0 ? 'map-pin' : 'map-dot'}${single ? '' : ' map-group'}`}
+        data-selected={selected ? 'true' : 'false'}
+        data-place={place?.id}
+        data-group={single ? undefined : group.members[0]!.id}
+        title={title(group)}
+        aria-label={words(group)}
+        aria-pressed={single ? selected : undefined}
+      >
+        {group.notes > 0 ? group.notes.toLocaleString() : null}
+      </button>
+    </div>,
     marker.getElement(),
   )
 }

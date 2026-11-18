@@ -3995,9 +3995,17 @@ under the sidebar's and the titlebar's frosted glass.
 - **The lookup's places** stand at the lookup's own centre for each: the
   country's, the city's, the neighbourhood's.
 
-Not built yet, by part: grouping by zoom (part 3); the search of your
-places and the world's, and Add to my places (part 4); the coarse cut past
-zoom 5 for an area never seen with no network (part 5).
+- **Grouping** (part 3): pins that would touch at the zoom join into a
+  group showing the sum of their counts, with a second ring; zooming in
+  only splits groups and zooming out only joins them, a pin gliding out of
+  the group that held it and into the one that takes it. A click on a
+  group moves the map in to where it splits; places that share one point
+  never split, and a click on their group lists them. The selected place
+  keeps its own pin.
+
+Not built yet, by part: the search of your places and the world's, and Add
+to my places (part 4); the coarse cut past zoom 5 for an area never seen
+with no network (part 5).
 
 ---
 

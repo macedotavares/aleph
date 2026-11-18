@@ -267,7 +267,7 @@ One commit each, the item ticked after the last.
 |---|---|---|
 | 1 | The ground: MapLibre, the main process's tile path, the built-in world and its script, the kept store, the yes, the two styles, the section in the sidebar, the credit. Built 2026-11-18 | a day |
 | 2 | The pins: shared types, kept counts, the change set's part, pins, dots and the selected pin, the side pane, Made here, the lookup's centre. Built 2026-11-18 | a day |
-| 3 | Grouping and its motion, the group's click | half a day |
+| 3 | Grouping and its motion, the group's click. Built 2026-11-18 | half a day |
 | 4 | The search, the world's places, Add to my places | a day |
 | 5 | The coarse cut past zoom 5 with no network | half a day |
 
@@ -301,6 +301,22 @@ One commit each, the item ticked after the last.
   20 MB, where zoom 5 (a mid-sized country filling the window) draws zoom
   4's pieces larger, coarser, with no network. Recommended: (1), since the
   look stays and the email costs nothing; until the answer, nothing ships.
+
+## As built in part 3
+
+- `src/lib/map/clusters.ts` groups by Atlante's rule with a member a place:
+  a pin's width follows its number's digits (22px at least), a dot is
+  10px, a group of dots 14px. `clusters.test.ts` holds that no two markers
+  touch at any level, a group's number is its members' sum, and zooming
+  out only joins.
+- A group's click moves in to where it splits, its places fitted clear of
+  the titlebar, the sidebar and an open side pane (`lib/map/chrome-insets.ts`,
+  which the first open's fit uses too), over `travel`, or, for places that
+  share one point, lists them under it (`PlacesHere`), a press selecting
+  one. The selected place keeps a pin of its own, out of its group.
+- A group's tooltip names its first three places, the most notes first.
+- Until the new pins' levels are built, after a count changed, the markers
+  stay as they were, a few frames at most.
 
 ## Found in part 2
 
