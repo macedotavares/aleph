@@ -515,6 +515,12 @@ describe('a reload by heading builds what a full load of the new text builds', (
     expect(compare(placeTrailRowFirst)).toBe('')
   })
 
+  // The deeper walk's seed of 2026-11-11 (`RELOAD_SEEDS=400
+  // RELOAD_EDITS=6`), held at its edits.
+  it('the deeper walk’s seed 46, at its edits', () => {
+    expect(compare(before => edit(before, 46, 1 + (46 % 6)).texts)).toBe('')
+  })
+
   it('after random edits, a few at a time', () => {
     const seeds = Number(process.env['RELOAD_SEEDS'] ?? 60)
     const most = Number(process.env['RELOAD_EDITS'] ?? 4)
@@ -703,4 +709,15 @@ describe('a reload by file builds what a full load of the folder builds (EA12a)'
     // from a later seed, of a few, says nothing about.
     if (first === 1) expect(reads.read).toBeLessThan(reads.all / 2)
   }, 600_000)
+
+  // The deeper walk's seeds of 2026-11-11 (`RELOAD_SEEDS=400
+  // RELOAD_EDITS=6`), held at their edits, after the walk, whose count of
+  // the files read they would raise: each restores a row trashed from a day
+  // that held nothing else, whose year the trash's entry made in the read's
+  // old text while the folder holds it by a month the read left out.
+  for (const seed of [4, 170, 290, 304, 331, 337]) {
+    it(`the deeper walk’s seed ${seed}, at its edits`, () => {
+      expect(compareByFiles(before => edit(before, seed, 1 + (seed % 6)).texts)).toBe('')
+    })
+  }
 })

@@ -361,9 +361,12 @@ function compareAndWrite(
 
   // A heading the read files gained that the index holds in a file they
   // leave out: a copy, and which of the two keeps the id reads both files.
+  // One they lost that the index holds in a file they leave out is still
+  // there: a year the trash's entry made from its day, which the folder
+  // holds by a month the read leaves out (EA12c), reads that month.
   if (reads !== undefined) {
     const gained = [...own].filter(id => a.byId.get(id)?.minted !== true && !b.byId.has(id) && !b.defs.has(id))
-    const need = beyond(reads, gained.map(id => reads.where.headingFile(id)))
+    const need = beyond(reads, [...gained, ...went].map(id => reads.where.headingFile(id)))
     if (need.length > 0) throw new NeedFiles(need)
   }
 
