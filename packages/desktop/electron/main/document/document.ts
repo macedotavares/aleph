@@ -730,6 +730,7 @@ export class WorkspaceDocument {
       placed: applied.placed,
       extended: names.settings.get('tag_extends') ?? [],
       trashed: names.settings.get('trash') ?? [],
+      bound: names.settings.get('tag_properties') ?? [],
     })
     this.waiting = new Set(applied.waiting)
     for (const [device, log, h] of heard) this.store.setHeard(device, log.day, h)
@@ -853,6 +854,7 @@ export class WorkspaceDocument {
       placed: t.agg.placed,
       extended: [...(whole.settings.get('tag_extends') ?? [])],
       trashed: [...(whole.settings.get('trash') ?? [])],
+      bound: [...(whole.settings.get('tag_properties') ?? [])],
     })
     this.waiting = new Set(t.agg.waiting)
     this.store.setMeta(TAKING_META, null)
@@ -893,6 +895,7 @@ export class WorkspaceDocument {
       placed: [...touched.placed, ...owed.placed],
       extended: [...touched.extended, ...owed.extended],
       trashed: [...touched.trashed, ...owed.trashed],
+      bound: [...touched.bound, ...owed.bound],
     })
     if (Object.values(owed).some(ids => ids.length > 0)) this.store.setMeta('owed', null)
   }
@@ -904,14 +907,14 @@ export class WorkspaceDocument {
   settleOwed(): boolean {
     if (this.closed || !this.db.open) return false
     if (!Object.values(this.owed()).some(ids => ids.length > 0)) return false
-    this.upkeep({ blocks: [], made: [], tagged: [], filled: [], placed: [], extended: [], trashed: [] })
+    this.upkeep({ blocks: [], made: [], tagged: [], filled: [], placed: [], extended: [], trashed: [], bound: [] })
     return true
   }
 
   /** What takes made while another computer wrote the files left to settle. */
   private owed(): Owed {
     const raw = this.store.meta('owed')
-    const none: Owed = { blocks: [], made: [], tagged: [], filled: [], placed: [], extended: [], trashed: [] }
+    const none: Owed = { blocks: [], made: [], tagged: [], filled: [], placed: [], extended: [], trashed: [], bound: [] }
     return raw === null ? none : { ...none, ...(JSON.parse(raw) as Partial<Owed>) }
   }
 
@@ -926,6 +929,7 @@ export class WorkspaceDocument {
       placed: keep(owed.placed, touched.placed),
       extended: keep(owed.extended, touched.extended),
       trashed: keep(owed.trashed, touched.trashed),
+      bound: keep(owed.bound, touched.bound),
     }
     if (Object.values(next).some(ids => ids.length > 0)) this.store.setMeta('owed', JSON.stringify(next))
   }

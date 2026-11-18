@@ -20,7 +20,7 @@ import { renderWorkspace } from '../org-sync/sync.js'
 import { renderTrash } from '../org-sync/trash-render.js'
 import { throughFolder } from '../org-sync/test-support.js'
 import { TEMPLATE_KIND } from '@aleph/org'
-import { addPropertyValue, addTag, addTagProperty, createBlock, ensureTagContainer, getBlockProperties, getOrCreateDate, hideBlockField, renameTag, setBlockNote, setTaskState, updateBlock } from '../services/blocks.js'
+import { addPropertyValue, addTag, addTagProperty, createBlock, deleteTag, ensureTagContainer, getBlockProperties, getOrCreateDate, hideBlockField, renameTag, setBlockNote, setTaskState, updateBlock } from '../services/blocks.js'
 import type { Ctx } from '../services/context.js'
 import { createPlacement, movePlacement } from '../services/placements.js'
 import { deleteRendering } from '../services/delete-rendering.js'
@@ -516,6 +516,32 @@ describe('the upkeep a merge needs, on the computer that writes the files (EA13b
     })
   }
 
+  for (const [binds, writer] of [['a', 'a'], ['a', 'b'], ['b', 'a'], ['b', 'b']] as const) {
+    it(`a field bound on ${binds} to a tag the other put in the trash binds nothing, ${writer} writing the files`, async () => {
+      await withDevices(
+        (a, b) => {
+          const by = { a, b }
+          const other = binds === 'a' ? b : a
+          tag(a, PERSON, 'idea')
+          settled(a)
+          exchange([a, b])
+          addTagProperty(by[binds].ctx, 'idea', DIRECTOR)
+          settled(by[binds])
+          deleteTag(other.ctx, 'idea')
+          settled(other)
+          exchange([a, b])
+          for (const d of [a, b]) {
+            expect(d.ctx.db.prepare('SELECT property_id FROM tag_properties WHERE tag = ?').pluck().all('idea')).toEqual([])
+          }
+          same(a, b, 'after')
+          // The files the writer saves load back as its index.
+          expect(loadsAsSaved(by[writer].ctx.db)).toEqual([])
+        },
+        writer === 'a' ? [true, false] : [false, true],
+      )
+    })
+  }
+
   it('a task ticked on one while the other set its field: the box and the field agree', async () => {
     await withDevices(
       (a, b) => {
@@ -620,13 +646,33 @@ describe('the upkeep a merge needs, on the computer that writes the files (EA13b
   })
 })
 
-// More walks, longer: `DEVICES_SEEDS=5 DEVICES_STEPS=2000`.
+// More walks, longer: `DEVICES_SEEDS=5 DEVICES_STEPS=2000`; `DEVICES_LOAD=1` loads
+// the writer's files at each round of the walk apart.
 const SEEDS = Number(process.env['DEVICES_SEEDS'] ?? 1)
 const STEPS = Number(process.env['DEVICES_STEPS'] ?? 300)
+/** Whether the walk loads the writer's saved files at each round and holds the load to its index. */
+const LOAD_EACH_ROUND = process.env['DEVICES_LOAD'] === '1'
 /** Steps between the second device's takes. */
 const EVERY = 3
 /** Steps each device writes apart before they take each other's. */
 const APART = 5
+
+/**
+ * How a load of the files `db` saves reads otherwise than `db`, the
+ * folder's `.aleph/` copies apart, which load apart from the files.
+ */
+function loadsAsSaved(db: Ctx['db']): string[] {
+  const saved = renderWorkspace(db)
+  const root = mkdtempSync(join(tmpdir(), 'aleph-devices-load-'))
+  const loaded = openDatabase(join(root, 'index'))
+  try {
+    loadWorkspace(loaded, saved.text, { zone: hostTimeZone(), trash: renderTrash(db, saved.written).text })
+    return differences(indexState(loaded), indexState(db)).filter(l => !/^settings (graph_node_positions|asset_widths|workspace_settings):/.test(l))
+  } finally {
+    loaded.close()
+    rmSync(root, { recursive: true, force: true })
+  }
+}
 
 describe('another device (EA13b)', () => {
   it.each(Array.from({ length: SEEDS }, (_, i) => i))("takes another device's writes from its log (seed %i)", async seed => {
@@ -697,6 +743,9 @@ describe('another device (EA13b)', () => {
         expect(differences(documentState(b.doc.store), documentState(a.doc.store)), label).toEqual([])
         expect(differences(indexState(b.ctx.db), indexState(a.ctx.db)), label).toEqual([])
         expect(cycles(a.ctx.db), label).toEqual([])
+        // The files the writer saves load back as its index (EA13d's probe),
+        // by hand with `DEVICES_LOAD=1` until the kinds it finds are closed.
+        if (LOAD_EACH_ROUND) expect(loadsAsSaved(a.ctx.db), `${label}, a load of a's files`).toEqual([])
       }
     }, [true, false])
   }, 300_000)

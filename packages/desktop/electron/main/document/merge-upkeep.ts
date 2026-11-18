@@ -19,6 +19,9 @@
 // - A task box and the field it maps agree, by the box (T9), as the box's
 //   gesture keeps them; a merge can keep one device's box and the other's
 //   field.
+// - A field bound to a tag on one device as the other put the tag in the
+//   trash: the binding goes, as `deleteTag` takes a tag's bindings, which a
+//   trashed tag's Fields keep for a restore.
 // - A field hidden on a row (×) on one device as the other gave it a value:
 //   the value shows, as a load reads a drawer that holds both.
 // - The Library's filing (O7), a rule over a row's tags and places: one
@@ -61,6 +64,8 @@ export interface MergeTouched {
   extended: Iterable<string>
   /** The blocks it put in the trash or took out. */
   trashed: Iterable<string>
+  /** The tags whose bindings it wrote: each a tag's id, or `name:` and its name. */
+  bound: Iterable<string>
 }
 
 /** How far up a parent chain the walks go: past it, a list placed inside itself. */
@@ -78,7 +83,8 @@ export function settleMerge(ctx: Ctx, now: number, touched: MergeTouched): void 
   const placed = live(touched.placed)
   const extended = live(touched.extended)
   const trashed = live(touched.trashed)
-  if (blocks.length + made.length + tagged.length + filled.length + placed.length + extended.length + trashed.length === 0) return
+  const bound = [...new Set(touched.bound)]
+  if (blocks.length + made.length + tagged.length + filled.length + placed.length + extended.length + trashed.length + bound.length === 0) return
   db.transaction(() => {
     const parentOf = statement(db, 'SELECT parent_id FROM placements WHERE block_id = ? ORDER BY rowid LIMIT 1', { pluck: true })
     const kindOf = statement(db, 'SELECT kind FROM blocks WHERE id = ?', { pluck: true })
@@ -93,6 +99,27 @@ export function settleMerge(ctx: Ctx, now: number, touched: MergeTouched): void 
     const kept = joinTagsOfOneName(ctx, now, newTags)
     // A row the other held of its own goes into the kept tag's Template, as a load files one.
     if (kept.length > 0) ensureTagContainers(db, now, kept)
+
+    // A binding the take wrote, or kept, for a tag no live tag block names
+    // binds nothing, as a load reads the trash (EA4).
+    const tagNames = new Set<string>()
+    for (const owner of bound) {
+      const name = owner.startsWith('name:') ? owner.slice(5) : (nameOf.get(owner) as string | undefined)
+      if (name !== undefined) tagNames.add(name)
+    }
+    for (const id of trashed) {
+      if (parentOf.get(id) !== TAGS_BLOCK_ID) continue
+      const name = nameOf.get(id) as string | undefined
+      if (name !== undefined) tagNames.add(name)
+    }
+    const liveTag = statement(
+      db,
+      `SELECT 1 FROM placements p JOIN blocks b ON b.id = p.block_id
+        WHERE p.parent_id = '${TAGS_BLOCK_ID}' AND b.content = ? AND b.id NOT IN (SELECT block_id FROM trash) LIMIT 1`,
+      { pluck: true },
+    )
+    const unbind = statement(db, 'DELETE FROM tag_properties WHERE tag = ?')
+    for (const name of [...tagNames].sort()) if (liveTag.get(name) === undefined) unbind.run(name)
 
     // The Templates. A tag whose Template gained a row with text, whose
     // lineage changed, or that a join gave the other's rows, reaches every
