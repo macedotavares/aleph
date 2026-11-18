@@ -63,6 +63,11 @@ async function joinOnRename(blockId: string, before: string, after: string): Pro
   await historyStore.batch(
     'joinTag',
     async () => {
+      // The typing left the tag's block on part of the new name ("luga"):
+      // it takes its own name back first, so the replace finds it by that
+      // name. Found by no name, the replace made a second tag of the new
+      // name (your two #lugar, 2026-11-18).
+      await rawLocalDataService.updateBlock(blockId, before, null)
       await recordReplaceTag(after, before)
       await rawLocalDataService.updateBlock(blockId, after, null)
       await localDataService.renameTag(before, after)

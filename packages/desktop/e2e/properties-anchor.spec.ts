@@ -170,7 +170,11 @@ for (const where of ['row', 'title'] as const) {
         await page.locator('.hoist-title').click()
       }
       await page.keyboard.press('Meta+a')
-      await page.keyboard.type('lugar')
+      // Typed with a pause, as you do: "lu" is saved as the tag's name on
+      // the way (your rename of 2026-11-18 made a second #lugar from it).
+      await page.keyboard.type('lu')
+      await page.waitForTimeout(800)
+      await page.keyboard.type('gar')
       await page.waitForTimeout(800)
       await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
       const dialog = page.getByRole('alertdialog')
@@ -191,6 +195,9 @@ for (const where of ['row', 'title'] as const) {
       expect(joined).toContain(`* lugar\n:PROPERTIES:\n:ID: ${PLACE_TAG}\n`)
       expect(joined).not.toContain(LUGAR_TAG)
       expect(joined).not.toMatch(/\* place\n/)
+      // One tag of the name: the rename typed key by key ("l", "lu", …) made
+      // no second one (2026-11-18: the replace found no #place by its name).
+      expect(joined.match(/\* lugar\n/g) ?? []).toHaveLength(1)
 
       // One undo splits them: each tag on its own row again, as it was.
       await page.keyboard.press('Meta+z')
@@ -205,6 +212,8 @@ for (const where of ['row', 'title'] as const) {
       const split = workspaceText(ws.dir)
       expect(split).toContain(`* place\n:PROPERTIES:\n:ID: ${PLACE_TAG}\n`)
       expect(split).toContain(`* lugar\n:PROPERTIES:\n:ID: ${LUGAR_TAG}\n`)
+      expect(split.match(/\* lugar\n/g) ?? []).toHaveLength(1)
+      expect(split.match(/\* place\n/g) ?? []).toHaveLength(1)
     } finally {
       await ws.close()
     }
