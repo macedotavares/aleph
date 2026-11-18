@@ -1,6 +1,8 @@
 // The graph's "Show tags" switch, off on first load (TASKS.md, filed
 // 2026-09-30): the tag rings and their dashed edges are hidden until the
-// switch brings them back, and the choice holds for the session. A hidden
+// switch brings them back, and the choice holds for the session and, with
+// the other switches and the panel, across a relaunch (your Inbox,
+// 2026-11-16). A hidden
 // node also leaves the forces, and the switch re-settles the visible layout
 // (TASKS.md, 2026-10-01). A tagged block stays in view whatever it links
 // to: its tag says it matters (decided 2026-09-30).
@@ -70,6 +72,38 @@ test('tags are hidden as the graph opens, come back with the switch, and stay fo
     await gotoSection(page, 'Home')
     await gotoSection(page, 'Graph')
     await shown(page, 'tag:person').toBe(true)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('a relaunch brings back the four switches and the panel as you left them, and starts the search empty', async () => {
+  const ws = await launchWith(ORG)
+  try {
+    let { page } = ws
+    await gotoSection(page, 'Graph')
+    await waitForGraph(page)
+    const SWITCHES = ['Show tags', 'Show options', 'Show untagged', 'Show days']
+    const states = (p: Page) =>
+      Promise.all(SWITCHES.map(label => switchRow(p, label).locator('.switch').getAttribute('aria-checked')))
+    // Each from its first-launch state to the other.
+    await expect.poll(() => states(page)).toEqual(['false', 'false', 'true', 'true'])
+    for (const label of SWITCHES) await switchRow(page, label).click()
+    await expect.poll(() => states(page)).toEqual(['true', 'true', 'false', 'false'])
+    await page.locator('.graph-search-input').fill('Ana')
+    await page.locator('.graph-controls-header').click()
+    await expect(page.locator('.graph-controls')).toHaveClass(/graph-controls--collapsed/)
+
+    page = await ws.relaunch()
+    await gotoSection(page, 'Graph')
+    await waitForGraph(page)
+    await expect(page.locator('.graph-controls')).toHaveClass(/graph-controls--collapsed/)
+    await page.locator('.graph-controls-header').click()
+    await expect.poll(() => states(page)).toEqual(['true', 'true', 'false', 'false'])
+    await expect(page.locator('.graph-search-input')).toHaveValue('')
+    // What the graph draws follows them: the tag's node shows, Rui, untagged, doesn't.
+    await shown(page, 'tag:person').toBe(true)
+    await shown(page, RUI).toBe(false)
   } finally {
     await ws.close()
   }

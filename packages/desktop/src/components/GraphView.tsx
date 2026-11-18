@@ -348,12 +348,49 @@ interface DragSubject {
   i: number
 }
 
-// In-session persistence: GraphView is unmounted when the user navigates
-// away from the section, so plain component state evaporates on every
-// visit. We stash the panel toggles, search query, and camera transform
-// at module scope so coming back to the section restores them. Cleared
-// only on app restart — durable cross-session persistence (localStorage,
-// SQLite) is not requested yet.
+// GraphView is unmounted when the user navigates away from the section, so
+// plain component state evaporates on every visit. The panel's state, the
+// search query and the camera are kept at module scope, so coming back to
+// the section restores them for the session. The four switches and the
+// panel open or closed are kept on this computer too (localStorage, beside
+// the tuning), so a relaunch, rebuilt or not, brings them back as you left
+// them (your Inbox, 2026-11-16); the search, the camera and the local
+// graph start fresh at each launch.
+interface GraphSwitches {
+  panelOpen: boolean
+  showTags: boolean
+  showOptions: boolean
+  showUntagged: boolean
+  showDays: boolean
+}
+const DEFAULT_SWITCHES: GraphSwitches = {
+  panelOpen: true,
+  // Off on first load (TASKS.md, 2026-09-30): the graph opens on the nodes
+  // and their links, and the tag rings come in when asked for.
+  showTags: false,
+  // A fixed field's options, off as the tags are (your answer, 2026-11-12,
+  // docs/plans/graph-values.md): terminado joins every done row.
+  showOptions: false,
+  showUntagged: true,
+  // The calendar's days, on until you leave them out (your Inbox, 2026-10-28).
+  showDays: true,
+}
+const SWITCHES_KEY = 'graph-switches'
+function loadSwitches(): GraphSwitches {
+  const switches = { ...DEFAULT_SWITCHES }
+  try {
+    const raw = JSON.parse(globalThis.localStorage?.getItem(SWITCHES_KEY) ?? 'null') as Record<string, unknown> | null
+    if (raw) {
+      for (const key of Object.keys(switches) as Array<keyof GraphSwitches>) {
+        const value = raw[key]
+        if (typeof value === 'boolean') switches[key] = value
+      }
+    }
+  } catch {
+    // Unreadable or unavailable; the defaults stand.
+  }
+  return switches
+}
 // The tuning sliders (TASKS.md, 2026-10-01): the graph's constants, exposed
 // Obsidian-style while their values are being chosen, and probably removed
 // once they settle. `fadeZoom` is the zoom below which no label shows; the
@@ -401,16 +438,7 @@ const TUNING_SLIDERS: Array<{ key: keyof GraphTuning; label: string; min: number
 ]
 
 const persistedGraphState = {
-  panelOpen: true,
-  // Off on first load (TASKS.md, 2026-09-30): the graph opens on the nodes
-  // and their links, and the tag rings come in when asked for.
-  showTags: false,
-  // A fixed field's options, off as the tags are (your answer, 2026-11-12,
-  // docs/plans/graph-values.md): terminado joins every done row.
-  showOptions: false,
-  showUntagged: true,
-  // The calendar's days, on until you leave them out (your Inbox, 2026-10-28).
-  showDays: true,
+  ...loadSwitches(),
   searchQuery: '',
   camera: null as { k: number; x: number; y: number } | null,
   tuning: loadTuning(),
@@ -572,13 +600,18 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
   const visibilityRef = useRef<Visibility>({ showTags, showOptions, showUntagged, showDays })
 
   // Mirror panel state into the module-level cache so the next mount of
-  // this component restores what the user left behind. Camera transform
-  // is mirrored from inside the d3-zoom handler in the build effect.
-  useEffect(() => { persistedGraphState.panelOpen = panelOpen }, [panelOpen])
-  useEffect(() => { persistedGraphState.showTags = showTags }, [showTags])
-  useEffect(() => { persistedGraphState.showOptions = showOptions }, [showOptions])
-  useEffect(() => { persistedGraphState.showUntagged = showUntagged }, [showUntagged])
-  useEffect(() => { persistedGraphState.showDays = showDays }, [showDays])
+  // this component restores what the user left behind, and the switches
+  // into localStorage for the next launch (module comment above). Camera
+  // transform is mirrored from inside the d3-zoom handler in the build effect.
+  useEffect(() => {
+    const switches: GraphSwitches = { panelOpen, showTags, showOptions, showUntagged, showDays }
+    Object.assign(persistedGraphState, switches)
+    try {
+      localStorage.setItem(SWITCHES_KEY, JSON.stringify(switches))
+    } catch {
+      // Nowhere to keep them; the session still has them.
+    }
+  }, [panelOpen, showTags, showOptions, showUntagged, showDays])
   useEffect(() => { persistedGraphState.searchQuery = searchQuery }, [searchQuery])
 
   // The local graph (EA14e, docs/plans/ea14-the-graph-at-a-million.md): the

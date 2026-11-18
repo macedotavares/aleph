@@ -3947,8 +3947,9 @@ thickness, centre, repel and link force, link distance. They act in real
 time: a force slider re-settles the layout as it moves, which then re-pins
 and saves, and the values persist locally. Search skips what the switches hide, and "Show in graph"
 on an untagged block turns "Show untagged" on, on a day "Show days", and on an option "Show options". A badge at the bottom right
-reads "N nodes · M edges". The card's state and the camera last for the
-session.
+reads "N nodes · M edges". The four switches and the card, open or
+folded, are this computer's and come back as left after a relaunch (since
+2026-11-18). The search and the camera last for the session.
 
 Under Search, the switch "Local graph" (EA14e, §12.2) focuses on the
 selected node; with none selected a line reads "Click a node to focus on
