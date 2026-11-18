@@ -72,6 +72,7 @@ import { insideQuery, matchQuery, nearQuery, startsQuery } from './search-match.
 import { denser, walkNewest } from './newest-walk.js'
 import { blockLabel } from './code-blocks.js'
 import { AppError, nowMs, type Ctx } from './context.js'
+import { joinTag } from './tag-join.js'
 import { FILLED_PROPERTY_ROW_IDS_SQL } from './filled-values.js'
 import { canonicalizeContentLinks, resolveCanonicalTarget, soleLinkTarget } from './canonical.js'
 import {
@@ -521,6 +522,22 @@ export function renameTag(ctx: Ctx, oldName: string, newName: string): void {
 
   // Search-node queries: rewrite tag-kind filter nodes naming the old tag.
   rewriteSavedQueries(db, 'tag', 'tags', oldName, newName, now)
+
+  // A tag's name is one tag, as two devices' tags of one name join and a tag
+  // back from the trash joins one of its name: a rename that leaves two live
+  // tag blocks of `newName` joins them into the first under Tags, the one the
+  // index reads the name as. A join on rename once left two (2026-11-18: the
+  // window's steps ran out of order, and the rename renamed a tag the
+  // replace had just made); whatever the steps, a name stays one tag.
+  const ofName = db
+    .prepare(
+      'SELECT b.id FROM placements p JOIN blocks b ON b.id = p.block_id ' +
+        'WHERE p.parent_id = ? AND b.content = ? AND b.id NOT IN (SELECT block_id FROM trash) ORDER BY p.position, p.rowid',
+    )
+    .pluck()
+    .all(TAGS_BLOCK_ID, newName) as string[]
+  const [first, ...others] = ofName
+  if (first !== undefined) for (const other of others) joinTag(ctx, now, first, other, newName)
 
   // Its carriers keep their edit time: the rename edited the tag alone, and
   // the document keeps a block's tags by the tag's id, so a rename is one

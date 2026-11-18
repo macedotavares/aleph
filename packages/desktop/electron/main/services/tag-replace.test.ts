@@ -12,7 +12,7 @@ import type { Ctx } from './context.js'
 import { getSearchQuery } from './search.js'
 import { getClippingsTag } from './tag-clippings.js'
 import { parentsOf } from './tag-lineage.js'
-import { renameTag } from './blocks.js'
+import { renameTag, updateBlock } from './blocks.js'
 import { replaceTag } from './tag-replace.js'
 
 const STAMP = '[2026-10-19 Mon 09:00]'
@@ -140,6 +140,28 @@ describe('replaceTag', () => {
       renameTag(ctx, 'album', 'disco')
       expect(contentOf(ctx, DISCO)).toBe('disco')
       expect(contentOf(ctx, ALBUM)).toBe('album')
+    }))
+
+  // The join as the window once ran it (2026-11-18): the tag's block saved on
+  // part of the new name as it was typed, so the replace found no tag of its
+  // name and made one, which the rename then named as the other. The rename
+  // leaves one tag of the name, whatever the steps.
+  it('leaves one tag of a name after a rename, whatever ran before it', () =>
+    withCtx((ctx) => {
+      updateBlock(ctx, DISCO, 'al', null)
+      replaceTag(ctx, 'album', 'disco')
+      updateBlock(ctx, DISCO, 'album', null)
+      renameTag(ctx, 'disco', 'album')
+      const live = ctx.db
+        .prepare(
+          "SELECT b.id FROM placements p JOIN blocks b ON b.id = p.block_id WHERE p.parent_id = '00000000-0000-0000-0000-000000000004' AND b.content = 'album' AND b.id NOT IN (SELECT block_id FROM trash)",
+        )
+        .pluck()
+        .all()
+      expect(live).toEqual([DISCO])
+      expect(tagsOf(ctx, ONE)).toEqual(['album'])
+      expect(tagsOf(ctx, TWO)).toEqual(['album'])
+      expect(contentOf(ctx, DISCO)).toBe('album')
     }))
 
   it('refuses a tag replacing itself, or one that doesn’t exist', () =>
