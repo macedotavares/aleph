@@ -282,6 +282,31 @@ test('a press beside a pill row places the caret at the nearer side, from its ce
   }
 })
 
+test("a pill row's tag stands still from rest to selected, the caret beside it, and its text opened by a double-click", async () => {
+  const ws = await launchWith(ORG)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    const long = widget(page, LONG)
+    await expect(long).toBeVisible()
+    const tag = rowOf(page, LONG).locator('.block-tag').first()
+    const x = async () => (await tag.boundingBox())!.x
+    const rest = await x()
+    await long.locator('.clone-pill').click({ position: { x: 20, y: 8 } })
+    await expect(long).toHaveAttribute('data-slot', 'selected')
+    expect(Math.abs((await x()) - rest), 'selected').toBeLessThan(0.5)
+    await page.keyboard.press('ArrowRight')
+    await expect(long).toHaveAttribute('data-slot', 'caretRight')
+    expect(Math.abs((await x()) - rest), 'the caret beside it').toBeLessThan(0.5)
+    const word = await wordAt(long.locator('.clone-pill'), 'Coimbra')
+    await page.mouse.dblclick(word.x, word.y)
+    await expect(rowOf(page, LONG).locator('.block-editor-input')).toBeFocused()
+    expect(Math.abs((await x()) - rest), 'its text opened').toBeLessThan(0.5)
+  } finally {
+    await ws.close()
+  }
+})
+
 test('a double-click on a pill row opens its text with the caret under the pointer', async () => {
   const ws = await launchWith(ORG)
   const { page } = ws

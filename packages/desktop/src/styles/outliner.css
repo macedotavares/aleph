@@ -2876,6 +2876,13 @@ span.file-chip-thumb {
   background: transparent;
   color: inherit;
 }
+/* Its room after the last word given back too, as on the left: it draws no
+   ring, and the tags after it stood 5px further out than after the editor's
+   text, so they moved as a double-click opened it (your recording,
+   2026-11-18). */
+[data-row-pill] > .clone-pill:not([data-chip]) {
+  margin-right: calc(0px - var(--pill-edge) - var(--pill-pad));
+}
 /* The box keeps `--row-pill-room` (its 1px ring and 4px of ground) clear
    of the ink on every side: the first line's capitals above (0.366em under
    the line's top, measured in Geist at the body's leading), the text's left
@@ -2914,7 +2921,7 @@ span.file-chip-thumb {
   display: none;
 }
 .block-title-cell:has(> .block-tags-inline) [data-row-pill]:focus[data-slot='caretRight'] > .clone-pill {
-  margin-right: calc(4px - var(--pill-pad));
+  margin-right: calc(0px - var(--pill-edge) - var(--pill-pad));
 }
 .block-title-cell:has(> .block-tags-inline) [data-row-pill][data-has-after]:focus[data-slot='caretRight'] > .pill-widget-after {
   margin-right: 0;
