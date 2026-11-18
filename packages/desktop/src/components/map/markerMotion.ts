@@ -1,18 +1,24 @@
 import { Marker, type Map as MapLibreMap } from 'maplibre-gl'
 import { useCallback, useLayoutEffect, useRef } from 'react'
 import type { MapPin } from '@aleph/shared'
-import { MOTION } from '../../lib/motion.js'
+import { token, tokenMs } from '../../lib/css-tokens.js'
 
 // Groups split and join with motion (docs/plans/map-section.md, part 3, from
 // Atlante's `markerMotion.ts`), so the map keeps its sense of place as the
 // zoom moves. After each change to the markers shown:
 // - a new marker glides out of the marker that held most of its places,
-//   growing and fading in, at `base`;
+//   growing and fading in, on the travel spring;
 // - a marker that stays but moves (a group recentred) glides to its place;
 // - a marker that goes glides into the marker that took all its places,
-//   shrinking and fading out, at `base`, or fades where it stood, at `quick`,
-//   when they went to several.
-// Markers that only scroll in or out of view get none. Each marker's content
+//   shrinking and fading out, on the travel spring, or fades where it stood,
+//   at `quick`, when they went to several;
+// - a new marker that no marker held (a place coming into the kept area
+//   around the view, or one just added) grows and fades in where it stands,
+//   at `quick`, as Atlante's do.
+// A glide travels, so it moves on the spring (motion rule 5): it starts
+// gently, 13% of the way in its first frame, where `base`'s ease-out went 42%
+// and read as a jump (your note, 2026-11-18; Atlante's curve goes 17%).
+// A marker scrolling out of view goes with none. Each marker's content
 // sits in an inner element registered with `ref(key)`; the motion moves it,
 // and MapLibre keeps placing the marker. A marker that goes keeps its element
 // on the map, in a marker of its own, until its motion ends. Off under
@@ -35,7 +41,6 @@ interface Flight {
 
 /** How small a marker starts as it comes out of a group, and ends as it goes into one. */
 const EMERGE_SCALE = 0.6
-const EASE = `cubic-bezier(${MOTION.ease.join(', ')})`
 
 export function useMarkerMotion(map: MapLibreMap | null, shown: readonly ShownMarker[]): (key: string) => (el: HTMLElement | null) => void {
   const elements = useRef(new Map<string, HTMLElement>())
@@ -59,8 +64,10 @@ export function useMarkerMotion(map: MapLibreMap | null, shown: readonly ShownMa
       for (const key of elements.current.keys()) if (!now.has(key)) elements.current.delete(key)
       return
     }
-    const base = MOTION.base * 1000
-    const quick = MOTION.quick * 1000
+    const travel = tokenMs('--motion-travel')
+    const spring = token('--ease-spring') || 'ease-out'
+    const quick = tokenMs('--motion-quick')
+    const easeOut = token('--ease-out') || 'ease-out'
 
     const ownerBefore = new Map<string, string>()
     for (const m of before.values()) for (const p of m.members) ownerBefore.set(p.id, m.key)
@@ -75,9 +82,9 @@ export function useMarkerMotion(map: MapLibreMap | null, shown: readonly ShownMa
       const progress = flight.animation.playState === 'running' ? (flight.animation.effect?.getComputedTiming().progress ?? 1) : 1
       return { x: x + flight.dx * (1 - progress), y: y + flight.dy * (1 - progress) }
     }
-    const glide = (key: string, el: HTMLElement, frames: Keyframe[], dx: number, dy: number, duration: number) => {
+    const glide = (key: string, el: HTMLElement, frames: Keyframe[], dx: number, dy: number, duration: number, easing: string) => {
       flights.current.get(key)?.animation.cancel()
-      const animation = el.animate(frames, { duration, easing: EASE, fill: 'both' })
+      const animation = el.animate(frames, { duration, easing, fill: 'both' })
       const flight = { animation, dx, dy }
       flights.current.set(key, flight)
       animation.onfinish = animation.oncancel = () => {
@@ -97,7 +104,7 @@ export function useMarkerMotion(map: MapLibreMap | null, shown: readonly ShownMa
         const to = map.project([m.lng, m.lat])
         const dx = from.x - to.x
         const dy = from.y - to.y
-        glide(m.key, el, [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], dx, dy, base)
+        glide(m.key, el, [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], dx, dy, travel, spring)
         continue
       }
       // New: out of the marker that held most of its places (the lead's on a tie), else in place.
@@ -110,12 +117,15 @@ export function useMarkerMotion(map: MapLibreMap | null, shown: readonly ShownMa
         counts.set(owner, count)
         if (origin === undefined || count > counts.get(origin)!) origin = owner
       }
-      if (origin === undefined) continue
+      if (origin === undefined) {
+        glide(m.key, el, [{ transform: small, opacity: 0 }, { transform: 'none', opacity: 1 }], 0, 0, quick, easeOut)
+        continue
+      }
       const from = drawnAt(before.get(origin)!)
       const to = map.project([m.lng, m.lat])
       const dx = from.x - to.x
       const dy = from.y - to.y
-      glide(m.key, el, [{ transform: `translate(${dx}px, ${dy}px) ${small}`, opacity: 0 }, { transform: 'none', opacity: 1 }], dx, dy, base)
+      glide(m.key, el, [{ transform: `translate(${dx}px, ${dy}px) ${small}`, opacity: 0 }, { transform: 'none', opacity: 1 }], dx, dy, travel, spring)
     }
 
     for (const old of before.values()) {
@@ -145,8 +155,8 @@ export function useMarkerMotion(map: MapLibreMap | null, shown: readonly ShownMa
       flights.current.get(old.key)?.animation.cancel()
       flights.current.delete(old.key)
       const animation = el.animate([{ transform: start, opacity: 1 }, { transform: end, opacity: 0 }], {
-        duration: into !== undefined ? base : quick,
-        easing: EASE,
+        duration: into !== undefined ? travel : quick,
+        easing: into !== undefined ? spring : easeOut,
         fill: 'both',
       })
       animation.onfinish = animation.oncancel = () => ghost.remove()

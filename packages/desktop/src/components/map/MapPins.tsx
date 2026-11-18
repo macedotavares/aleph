@@ -33,6 +33,18 @@ function title(group: PinGroup): string {
   return more > 0 ? `${names.join(', ')} and ${more} more` : names.join(', ')
 }
 
+/** Whether `inner` lies inside `outer` grown by `margin` of its size on each side. */
+function within(inner: LngLatBounds, outer: LngLatBounds, margin: number): boolean {
+  const dx = (outer.getEast() - outer.getWest()) * margin
+  const dy = (outer.getNorth() - outer.getSouth()) * margin
+  return (
+    inner.getWest() >= outer.getWest() - dx &&
+    inner.getEast() <= outer.getEast() + dx &&
+    inner.getSouth() >= outer.getSouth() - dy &&
+    inner.getNorth() <= outer.getNorth() + dy
+  )
+}
+
 /** The camera eases over `--motion-travel`, 400 ms, and jumps under reduced motion. */
 const TRAVEL_MS = 400
 const reduced = (): boolean => window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -58,25 +70,36 @@ export function MapPins({
   // The levels the markers come from: the pins' own once their level is built.
   const [ready, setReady] = useState<PinLevels | null>(null)
 
-  // Regroups as soon as the zoom crosses a level, mid-pinch included; the
-  // bounds follow, so markers coming into view while zooming out are there.
+  // Regroups as soon as the zoom crosses a level, mid-pinch included. The
+  // markers kept are those within half the view around it, and the view
+  // they were kept for moves on as soon as the map passes a quarter of its
+  // size past it, mid-pan or mid-pinch, so a marker exists, faded in, before
+  // it scrolls in (your note, 2026-11-18: they popped in once the map stopped).
   useEffect(() => {
     let level: number | null = null
-    const onZoom = () => {
+    let kept: LngLatBounds | null = null
+    const keep = () => {
+      kept = map.getBounds()
+      setView({ level: level!, bounds: kept })
+    }
+    const onMove = () => {
       const next = levelFor(map.getZoom(), level)
-      if (next === level) return
-      level = next
-      setView({ level, bounds: map.getBounds() })
+      if (next !== level) {
+        level = next
+        keep()
+        return
+      }
+      if (kept === null || !within(map.getBounds(), kept, 0.25)) keep()
     }
     const onMoveEnd = () => {
       level = levelFor(map.getZoom(), level)
-      setView({ level, bounds: map.getBounds() })
+      keep()
     }
     onMoveEnd()
-    map.on('zoom', onZoom)
+    map.on('move', onMove)
     map.on('moveend', onMoveEnd)
     return () => {
-      map.off('zoom', onZoom)
+      map.off('move', onMove)
       map.off('moveend', onMoveEnd)
     }
   }, [map])
@@ -98,13 +121,13 @@ export function MapPins({
     if (view === null || source === null) return []
     const groups = source.get(view.level).flatMap((g) => (selected === null ? [g] : (withoutPlace(g, selected) ?? [])))
     const { bounds } = view
-    // A quarter of the view around it, so markers exist just before they scroll in.
+    // Half the view around it, so markers exist before they scroll in.
     const west = bounds.getWest()
     const east = bounds.getEast()
     const south = bounds.getSouth()
     const north = bounds.getNorth()
-    const dx = (east - west) * 0.25
-    const dy = (north - south) * 0.25
+    const dx = (east - west) * 0.5
+    const dy = (north - south) * 0.5
     const near = ({ lng, lat }: { lng: number; lat: number }) => lng >= west - dx && lng <= east + dx && lat >= south - dy && lat <= north + dy
     const markers = groups.filter(near).map((group) => {
       const lead = group.members[0]!
