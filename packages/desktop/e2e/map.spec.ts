@@ -289,6 +289,24 @@ test('every place is a pin with its notes, opened by a click beside the map and 
     )
     await expect(pin(page, CASA)).toHaveText('3')
 
+    // A click on the map, off every pin, lets Casa go and its reach with it,
+    // its page still open beside the map (your note, 2026-11-18: the outline's
+    // sweep took the release, and Portugal stayed selected).
+    const side = (await page.locator('aside.sidebar').boundingBox())!
+    await page.mouse.click(side.x + side.width + 80, 560)
+    await expect(page.locator('.map-view [data-selected="true"]')).toHaveCount(0)
+    // Let go, Casa joins Kitchen again, which shares its point.
+    await expect(group(CASA)).toHaveText('3')
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const map = (document.querySelector('.map-canvas') as HTMLElement & { __map: { queryRenderedFeatures(o: object): unknown[] } }).__map
+          return map.queryRenderedFeatures({ layers: ['aleph-reach-fill'] }).length
+        }),
+      )
+      .toBe(0)
+    await expect(page.locator('.outliner-marquee-shield')).toHaveCount(0)
+
     // A double click opens Portugal in the main view; Back finds the map as it was.
     // (The side pane covers the map's right: closed first.)
     await page.getByRole('button', { name: 'Close the side pane' }).click()
@@ -299,7 +317,8 @@ test('every place is a pin with its notes, opened by a click beside the map and 
     await expect(page.locator('.app-main .hoist-title', { hasText: 'Portugal' }).first()).toBeVisible()
     await page.keyboard.press('Meta+[')
     await expect(page.locator('.sidebar-item--active .sidebar-item-label')).toHaveText('Map')
-    await expect(pin(page, CASA)).toHaveText('3')
+    // At zoom 6 Casa, Kitchen and Porto are one group: 3 notes and Porto's 1.
+    await expect(group(CASA)).toHaveText('4')
   } finally {
     await ws.close()
   }

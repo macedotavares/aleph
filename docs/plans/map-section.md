@@ -223,7 +223,7 @@ web's detail with a search of your places only.
 | Zoomed all the way out | one world, as wide as the window, centred on Greenwich: never its copies (2026-11-18) | none |
 | Pins arriving with the view | pins in place, kept within half the view past its edge, the kept area moving on mid-pan, so they exist before they scroll in (2026-11-18) | one no group held grows and fades in at `quick`, as Atlante's do |
 | Under the pointer | the place's name in a tooltip | instant, the tooltip at its usual delay |
-| Selected | the pin deeper and larger in an accent ring (pins are the accent at rest since 2026-11-18), the reach circle, the page in the side pane | fill, ring and size change at `quick`; the circle grows from the pin at `base`; the pane opens at once, as it does |
+| Selected | the pin deeper and larger in an accent ring (pins are the accent at rest since 2026-11-18), the reach circle, the page in the side pane; a click on the map off every pin lets it go, the pane open or not (2026-11-18: the outline's sweep had taken the release) | fill, ring and size change at `quick`; the circle grows from the pin at `base`; the pane opens at once, as it does |
 | The zoom crossing a level | groups split or join | a new pin glides out of the group that held it and a leaving one into the group that takes it, on the travel spring (`--motion-travel`, `--ease-spring`; since 2026-11-18: `base`'s ease-out went 42% of the way in the first frame and read as a jump) |
 | A group clicked | the map moves in to where it splits | the camera eases over `travel` (400 ms) |
 | Searching | your places, then the world's under them | the list opens as popovers do; the world's rows land under yours, a "Searching the world…" line holding their place |

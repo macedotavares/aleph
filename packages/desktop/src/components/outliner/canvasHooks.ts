@@ -172,6 +172,11 @@ export function useMarqueeSelection(containerRef: React.RefObject<HTMLDivElement
       // that happens to be behind it.
       if (e.target.closest('.sidebar')) return
       if (e.target.closest('.main-titlebar')) return
+      // The Map owns its presses: a click off every pin lets the selected
+      // place go, and a sweep's shield took the release from it while a
+      // page was open in the side pane (your note, 2026-11-18). The Graph's
+      // pan stops a press from reaching here; MapLibre lets it through.
+      if (e.target.closest('.map-view')) return
       // Popovers are portaled to <body> and own their clicks, and so does
       // a dialog: the lightbox and the PDF viewer in it (MD2), whose text
       // layer is selected by dragging. A sweep started there cleared the
