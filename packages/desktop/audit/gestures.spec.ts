@@ -307,6 +307,18 @@ test('the gestures', async () => {
     // waits for frames, and a tick of the layout holds one a second and a
     // half at 25,000 blocks.
     const home = await s.page.locator('.sidebar-item-label', { hasText: 'Home' }).first().boundingBox()
+    // The Map (docs/plans/map-section.md, part 2): every place with its kept
+    // counts, and a note written beside it, which moves a pin's count.
+    await step('the Map', () => gotoSection(s.page, 'Map'))
+    await step('a note beside the Map', async () => {
+      await s.page.evaluate(async () => {
+        const aleph = (window as unknown as { aleph: { invoke: (c: string, a: unknown) => Promise<unknown> } }).aleph
+        const pins = (await aleph.invoke('map_pins', {})) as Array<{ id: string; name: string }>
+        const place = pins[0]
+        if (place === undefined) throw new Error('no places in this workspace')
+        await aleph.invoke('create_block', { content: `Written beside the map, at [[id:${place.id}][${place.name}]]`, blockType: null, parentId: '00000000-0000-0000-0000-000000000008', position: 'zzzz' })
+      })
+    })
     await step('the Graph', () => gotoSection(s.page, 'Graph'), { max: 600_000 })
     // A node near the middle of the screen, read from the scene as drawn (`__graphNow`).
     const nodeOnScreen = () =>

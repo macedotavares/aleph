@@ -16,9 +16,11 @@ import Database from 'better-sqlite3'
 import type { Database as Db, Statement } from 'better-sqlite3'
 import { gunzip, gzip } from 'node:zlib'
 import { promisify } from 'node:util'
-import { MAP_WEB_MAX_ZOOM, type MapDetail, type MapKept } from '@aleph/shared'
+import { MAP_BUILT_IN_MAX_ZOOM, MAP_WEB_MAX_ZOOM, type MapDetail, type MapKept } from '@aleph/shared'
 import { prepareArchive, type ArchivedPiece } from './map-archive.js'
 import { MAX_REQUESTS, SPRITE_PATH, TILE_INDEX_PATH, fontUrl, tileUrl } from './openfreemap.js'
+import { ancestor } from './tile-cut.js'
+import type { CutPiece } from './tile-cuts.js'
 
 const gunzipAsync = promisify(gunzip)
 const gzipAsync = promisify(gzip)
@@ -41,6 +43,9 @@ export interface WebAnswer {
 
 export type FetchWeb = (url: string, headers: Record<string, string>) => Promise<WebAnswer>
 
+/** The web out of reach: no network, or none to OpenFreeMap. */
+class NetworkDown extends Error {}
+
 export interface MapPiecesOptions {
   /** The built-in world, read only; null when the build has none. */
   worldPath: string | null
@@ -55,6 +60,13 @@ export interface MapPiecesOptions {
   userAgent: string
   now?: () => number
   capBytes?: number
+  /**
+   * Cuts a piece past the built-in world's zooms from the built-in piece
+   * above it (part 5), for an area never seen while the web is out of reach.
+   */
+  cut?: CutPiece
+  /** The web went out of reach, or came back: the map says Offline by its credit. */
+  onOffline?: (offline: boolean) => void
 }
 
 /** A piece the map asked for: a tile by its place, or a file (a font, the icons) by its path. */
@@ -64,6 +76,8 @@ export type PieceKey = { kind: 'tile'; z: number; x: number; y: number } | { kin
 export interface Piece {
   data: Buffer
   type: string
+  /** Cut from the built-in piece above it, the web out of reach: asked again soon. */
+  coarse?: true
 }
 
 /** Where `aleph-map://…` points: a tile, a font, the icons; null for anything else. */
@@ -119,6 +133,7 @@ export class MapPieces {
   private queue: Array<() => void> = []
   private running = 0
   private index: { template: string; at: number } | null = null
+  private offline = false
 
   constructor(private readonly options: MapPiecesOptions) {
     this.now = options.now ?? Date.now
@@ -148,11 +163,46 @@ export class MapPieces {
       return { data: await unpack(fromKept), type: typeOf(key) }
     }
     if (this.options.detail() !== 'web') return null
-    const fetched = await this.fromWeb(key).catch((err: unknown) => {
-      console.warn('[map] a piece could not be fetched:', keyName(key), err instanceof Error ? err.message : err)
-      return null
-    })
-    return fetched === null ? null : { data: fetched, type: typeOf(key) }
+    try {
+      const fetched = await this.fromWeb(key)
+      this.setOffline(false)
+      return fetched === null ? null : { data: fetched, type: typeOf(key) }
+    } catch (err) {
+      if (err instanceof NetworkDown) this.setOffline(true)
+      else console.warn('[map] a piece could not be fetched:', keyName(key), err instanceof Error ? err.message : err)
+      const coarse = key.kind === 'tile' ? await this.coarse(key).catch(() => null) : null
+      return coarse === null ? null : { data: coarse, type: typeOf(key), coarse: true }
+    }
+  }
+
+  /** A piece past the built-in world's zooms, cut from the built-in piece above it; null where there's none. */
+  private async coarse(key: Extract<PieceKey, { kind: 'tile' }>): Promise<Buffer | null> {
+    if (key.z <= MAP_BUILT_IN_MAX_ZOOM || this.world === null || this.options.cut === undefined) return null
+    const parent = ancestor(key.z, key.x, key.y, MAP_BUILT_IN_MAX_ZOOM)
+    const piece = this.world.read({ kind: 'tile', ...parent })
+    if (piece === null) return null
+    if (piece.data.length === 0) return Buffer.alloc(0)
+    return this.options.cut(piece.data, parent.z, parent.x, parent.y, key.z, key.x, key.y)
+  }
+
+  private setOffline(offline: boolean): void {
+    if (offline === this.offline) return
+    this.offline = offline
+    this.options.onOffline?.(offline)
+  }
+
+  /** Whether the web was out of reach at the last ask. */
+  isOffline(): boolean {
+    return this.offline
+  }
+
+  /** The web, a failure to reach it told apart from an answer. */
+  private async web(url: string): Promise<WebAnswer> {
+    try {
+      return await this.options.fetchWeb(url, { 'User-Agent': this.options.userAgent })
+    } catch (err) {
+      throw new NetworkDown(err instanceof Error ? err.message : String(err))
+    }
   }
 
   /** What this computer keeps. */
@@ -183,7 +233,7 @@ export class MapPieces {
     if (flying !== undefined) return flying
     const run = this.limited(async () => {
       const url = await this.urlOf(key)
-      const answer = await this.options.fetchWeb(url, { 'User-Agent': this.options.userAgent })
+      const answer = await this.web(url)
       const empty = answer.status === 204 || answer.status === 404
       if (!empty && (answer.status < 200 || answer.status >= 300)) throw new Error(`OpenFreeMap answered ${answer.status}`)
       // A font range or an icon the web lacks is an error; a tile it lacks is open sea.
@@ -207,7 +257,7 @@ export class MapPieces {
       return fontUrl(base, m[1]!, m[2]!)
     }
     if (this.index === null || this.now() - this.index.at > INDEX_MS) {
-      const answer = await this.options.fetchWeb(`${base}${TILE_INDEX_PATH}`, { 'User-Agent': this.options.userAgent })
+      const answer = await this.web(`${base}${TILE_INDEX_PATH}`)
       if (answer.status !== 200 || answer.body === null) throw new Error(`the tiles' index answered ${answer.status}`)
       const template = (JSON.parse(answer.body.toString('utf8')) as { tiles?: string[] }).tiles?.[0]
       if (template === undefined) throw new Error('the tiles\' index names no tiles')

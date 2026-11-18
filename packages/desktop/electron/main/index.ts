@@ -8,6 +8,7 @@ import { Connections } from './connections.js'
 import { Places } from './places.js'
 import { MapPieces, pieceOf, type FetchWeb } from './map/map-pieces.js'
 import { openFreeMapBase } from './map/openfreemap.js'
+import { startTileCuts } from './map/tile-cuts.js'
 import { MAP_SCHEME } from '@aleph/shared'
 import { IS_MAC, QUITS_WITH_LAST_WINDOW, WINDOW_MATERIAL } from './platform.js'
 import { app, BrowserWindow, ipcMain, net, protocol, screen, session as electronSession, shell } from 'electron'
@@ -97,6 +98,8 @@ let workspaceJobs: WorkspaceJobs | null = null
 /** The map's pieces (docs/plans/map-section.md), opened at the map's first ask. */
 let mapPieces: MapPieces | null = null
 let openMapPieces: (() => MapPieces | null) | null = null
+/** The map's cutting thread, stopped at quit. */
+let mapCuts: ReturnType<typeof startTileCuts> | null = null
 
 /**
  * Open a workspace in place of the current one, and start the window over on
@@ -358,6 +361,11 @@ function bootstrap(): void {
   }
   openMapPieces = () =>
     (mapPieces ??= new MapPieces({
+      cut: (...args) => (mapCuts ??= startTileCuts(path.join(__dirname, 'map-cut-worker.js'))).cut(...args),
+      // The web out of reach, or back: every window's map says so by its credit.
+      onOffline: offline => {
+        for (const win of BrowserWindow.getAllWindows()) win.webContents.send('aleph:map-offline', offline)
+      },
       worldPath: app.isPackaged ? path.join(process.resourcesPath, 'map', 'world.db') : path.join(app.getAppPath(), 'build', 'map', 'world.db'),
       keptPath: path.join(appDataDir, 'map-pieces.db'),
       detail: () => preferences.get().map.detail,
@@ -489,7 +497,11 @@ void app.whenReady().then(() => {
     if (key === null || pieces === null) return new Response(null, { status: 404 })
     const piece = await pieces.piece(key)
     if (piece === null) return new Response(null, { status: 404 })
-    return new Response(new Uint8Array(piece.data), { headers: { 'Content-Type': piece.type, 'Access-Control-Allow-Origin': '*' } })
+    // A piece cut while the web was out of reach is asked again in a minute,
+    // when MapLibre's copy of it expires, and the web's own may answer then.
+    const headers: Record<string, string> = { 'Content-Type': piece.type, 'Access-Control-Allow-Origin': '*' }
+    if (piece.coarse === true) headers['Cache-Control'] = 'max-age=60'
+    return new Response(new Uint8Array(piece.data), { headers })
   })
   // A web embed's player (MD3, docs/plans/media-figures.md): YouTube's
   // refuses a frame whose page sends no referrer, as one loaded from a file
@@ -580,6 +592,7 @@ app.on('before-quit', event => {
     session?.close()
     workspaceJobs?.stop()
     mapPieces?.close()
+    mapCuts?.stop()
     return
   }
   event.preventDefault()

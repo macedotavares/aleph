@@ -271,6 +271,12 @@ const api = {
     return () => ipcRenderer.removeListener('aleph:map-settings-changed', listener)
   },
   mapKept: (): Promise<unknown> => ipcRenderer.invoke('aleph:map_kept'),
+  mapOffline: (): Promise<boolean> => ipcRenderer.invoke('aleph:map_offline'),
+  onMapOffline(callback: (offline: boolean) => void): () => void {
+    const listener = (_e: unknown, offline: boolean) => callback(offline)
+    ipcRenderer.on('aleph:map-offline', listener)
+    return () => ipcRenderer.removeListener('aleph:map-offline', listener)
+  },
   searchWorld: (query: string, near: unknown): Promise<unknown> => ipcRenderer.invoke('aleph:search_world', { query, near }),
   addWorldPlace: (pick: unknown): Promise<unknown> => ipcRenderer.invoke('aleph:add_world_place', pick),
   clearMapKept: (): Promise<unknown> => ipcRenderer.invoke('aleph:clear_map_kept'),

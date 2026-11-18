@@ -15,7 +15,7 @@ const SOURCES = [
  * the full line at a click; a click anywhere else folds it. Both change at
  * once (motion rule 6: a press is ambient). Each source opens in the browser.
  */
-export function MapCredit() {
+export function MapCredit({ offline = false }: { /** The web out of reach while the map draws from it (part 5): said before the credit, at once. */ offline?: boolean }) {
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
 
@@ -30,6 +30,7 @@ export function MapCredit() {
 
   return (
     <div ref={root} className="map-credit" data-open={open ? 'true' : 'false'}>
+      {offline && <span className="map-credit-offline">Offline</span>}
       {open ? (
         SOURCES.map(({ label, href }) => (
           <a

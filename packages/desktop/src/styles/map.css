@@ -404,3 +404,10 @@
   background: var(--surface);
   box-shadow: var(--shadow-sm);
 }
+
+/* The web out of reach while the map draws from it (part 5): said before the
+   credit, in the muted ink, past zoom 5 the built-in world cut coarse. */
+.map-credit-offline {
+  color: var(--ink-muted);
+  font-weight: var(--weight-semibold);
+}

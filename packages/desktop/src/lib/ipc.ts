@@ -166,6 +166,8 @@ declare global {
       setMapSettings(patch: Partial<MapSettings>): Promise<MapSettings>
       onMapSettingsChanged(callback: (settings: MapSettings) => void): () => void
       mapKept(): Promise<MapKept>
+      mapOffline(): Promise<boolean>
+      onMapOffline(callback: (offline: boolean) => void): () => void
       searchWorld(query: string, near: { lat: number; lon: number } | null): Promise<WorldPlace[]>
       addWorldPlace(pick: WorldPlace): Promise<AddedPlace>
       clearMapKept(): Promise<MapKept>
@@ -642,6 +644,15 @@ export function onMapSettingsChanged(callback: (settings: MapSettings) => void):
 /** What this Mac keeps of the map's pieces, and its clearing. */
 export async function mapKept(): Promise<MapKept> {
   return typeof window.aleph?.mapKept === 'function' ? window.aleph.mapKept() : { pieces: 0, bytes: 0 }
+}
+
+/** Whether the web was out of reach at the map's last ask, and each change of it (part 5). */
+export async function mapOffline(): Promise<boolean> {
+  return typeof window.aleph?.mapOffline === 'function' ? window.aleph.mapOffline() : false
+}
+
+export function onMapOffline(callback: (offline: boolean) => void): () => void {
+  return typeof window.aleph?.onMapOffline === 'function' ? window.aleph.onMapOffline(callback) : () => {}
 }
 
 /** Places of the world a search names, near the map's centre (part 4); none with no bridge or before the yes. */

@@ -375,3 +375,34 @@ test('the search finds your places at once, and the world’s after a yes, one o
     await nominatim.close()
   }
 })
+
+// Part 5: with the web's detail on and no network, an area never seen past
+// zoom 5 draws from the built-in piece above it, cut on the main process's
+// thread, and the credit says Offline.
+test('with no network, an area never seen draws its coast cut from the built-in world, and the credit says Offline', async () => {
+  // Port 9 refuses every connection: the web out of reach.
+  const ws = await launchWith(ONE_PROPERTY_ONE_TAG, { env: { ALEPH_MAP_URL: 'http://127.0.0.1:9' } })
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Map')
+    await settled(page)
+    await page.locator('.map-ask').getByRole('button', { name: 'Draw from the web' }).click()
+    await page.waitForTimeout(300)
+    // A piece that fails to load fires the map's error; a cut one loads.
+    await page.evaluate(() => {
+      const host = document.querySelector('.map-canvas') as HTMLElement & { __map: { on(e: string, f: (ev: { error?: Error }) => void): void } }
+      const w = window as unknown as { __mapErrors: string[] }
+      w.__mapErrors = []
+      host.__map.on('error', (ev) => w.__mapErrors.push(String(ev.error?.message ?? ev.error)))
+    })
+    await jumpTo(page, -8.61, 41.15, 9)
+    await expect(page.locator('.map-credit')).toContainText('Offline')
+    expect(await page.evaluate(() => (window as unknown as { __mapErrors: string[] }).__mapErrors)).toEqual([])
+    // The Atlantic west of Porto is water, cut from zoom 5; with no cut it would be bare land.
+    const box = (await page.locator('.map-view').boundingBox())!
+    const sea = await mainColour(page, { x: box.x + box.width / 2 - 260, y: box.y + box.height / 2 - 20, width: 40, height: 40 })
+    expect(colourDistance(sea, WATER.light)).toBeLessThan(0.03)
+  } finally {
+    await ws.close()
+  }
+})

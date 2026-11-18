@@ -413,10 +413,11 @@ chip whose figure is open (`data-open`) wears the same fill for as long
 as the figure shows, several at once; only the keyboard's traversal
 selection hides the caret.
 
-### Map ✅ (parts 1 to 4, added 2026-11-18)
+### Map ✅ (parts 1 to 5, added 2026-11-18)
 
 The Map section (`docs/plans/map-section.md`): its ground, part 1, its
-pins, part 2, their groups, part 3, and its search, part 4.
+pins, part 2, their groups, part 3, its search, part 4, and the world
+drawn with no network, part 5.
 
 - **The palette**: nineteen `--map-*` tokens in `tokens.css`, `light-dark()`
   pairs as the code colours are: land, residential land, park, wood, water,
@@ -467,6 +468,9 @@ pins, part 2, their groups, part 3, and its search, part 4.
   count in `--ink-faint`, rows hovering on `--surface-hover`. It pops at
   `base` and leaves at `quick`.
 
+- **Offline** (part 5, `.map-credit-offline`): the word before the credit's,
+  in `--ink-muted`, semibold, while the web the map draws from is out of
+  reach. It comes and goes at once.
 - **The search** (part 4, `.map-search`): a 32px field on the overlay glass
   with a `--rule` edge and `--shadow-sm`, Fluent's `search` at 16px in
   `--ink-faint`, the edge taking `--color-accent-border-focus` with focus

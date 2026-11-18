@@ -4015,8 +4015,10 @@ under the sidebar's and the titlebar's frosted glass.
   in one undo step. A pick on a place you have, by name or another name,
   nearby, selects that one.
 
-Not built yet: the coarse cut past zoom 5 for an area never seen with no
-network (part 5).
+- **With no network** (part 5): with the web's detail on, an area never
+  seen past zoom 5 draws cut from the built-in world above it, coarse, its
+  coast, borders and big roads under your pins, and the credit says
+  Offline; the web's own pieces replace the cut ones once it answers.
 
 ---
 

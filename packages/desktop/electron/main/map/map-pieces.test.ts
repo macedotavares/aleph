@@ -2,7 +2,12 @@ import Database from 'better-sqlite3'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { gzipSync } from 'node:zlib'
+import { gunzipSync, gzipSync } from 'node:zlib'
+import { VectorTile } from '@mapbox/vector-tile'
+import { GeoJSONVT } from '@maplibre/geojson-vt'
+import { fromGeojsonVt } from '@maplibre/vt-pbf'
+import { PbfReader } from 'pbf'
+import { TileCutter } from './tile-cut.js'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { MapDetail } from '@aleph/shared'
 import { prepareArchive } from './map-archive.js'
@@ -187,5 +192,60 @@ describe('MapPieces', () => {
   it('draws with no built-in world, from what it keeps', async () => {
     const map = pieces('offline', noWeb, { world: join(dir, 'missing.db') })
     expect(await map.piece(tile(0, 0, 0))).toBeNull()
+  })
+})
+
+/** The tile at a zoom holding a point, as MapLibre counts them. */
+function tileOf(lat: number, lon: number, z: number): { z: number; x: number; y: number } {
+  const n = 2 ** z
+  const rad = (lat * Math.PI) / 180
+  return { z, x: Math.floor(((lon + 180) / 360) * n), y: Math.floor(((1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2) * n) }
+}
+
+describe('a piece cut from the built-in world, the web out of reach (part 5)', () => {
+  it('draws the coast and the roads under Porto, coarse, and says the map is offline until the web answers', async () => {
+    // A built-in zoom-5 piece over Portugal: the sea west of 8.65° W, and a road through Porto.
+    const parent = tileOf(41.15, -8.61, 5)
+    const sea = { type: 'Feature', properties: { class: 'ocean' }, geometry: { type: 'Polygon', coordinates: [[[-11, 40], [-8.65, 40], [-8.65, 43], [-11, 43], [-11, 40]]] } }
+    const road = { type: 'Feature', properties: { class: 'motorway' }, geometry: { type: 'LineString', coordinates: [[-8.7, 41.0], [-8.5, 41.3]] } }
+    const layer = (feature: object) => new GeoJSONVT({ type: 'FeatureCollection', features: [feature] } as GeoJSON.FeatureCollection, { maxZoom: 5, indexMaxZoom: 5 }).getTile(parent.z, parent.x, parent.y)!
+    const world = new Database(worldPath)
+    world.prepare('DELETE FROM tiles WHERE z = ? AND x = ? AND y = ?').run(parent.z, parent.x, parent.y)
+    world.prepare('INSERT INTO tiles VALUES (?, ?, ?, ?, 0, 0)').run(parent.z, parent.x, parent.y, gzipSync(fromGeojsonVt({ water: layer(sea), transportation: layer(road) }, { version: 2, extent: 4096 })))
+    world.close()
+
+    const said: boolean[] = []
+    let up = false
+    const fetchWeb: FetchWeb = async (url) => {
+      if (!up) throw new Error('net::ERR_INTERNET_DISCONNECTED')
+      if (url === `${BASE}/planet`) return { status: 200, body: Buffer.from(JSON.stringify({ tiles: [TEMPLATE] })) }
+      return { status: 200, body: Buffer.from('a web piece') }
+    }
+    const made = new MapPieces({
+      worldPath, keptPath, detail: () => 'web', fetchWeb, base: BASE, userAgent: 'Aleph/test',
+      cut: async (gz, pz, px, py, z, x, y) => Buffer.from(new TileCutter(gunzipSync(gz), pz, px, py).cut(z, x, y)),
+      onOffline: (offline) => said.push(offline),
+    })
+    open.push(made)
+    const porto = tileOf(41.15, -8.61, 8)
+    const piece = (await made.piece({ kind: 'tile', ...porto }))!
+    expect(piece.coarse).toBe(true)
+    expect(said).toEqual([true])
+    const tile = new VectorTile(new PbfReader(piece.data))
+    expect(Object.keys(tile.layers).sort()).toEqual(['transportation', 'water'])
+    for (const name of ['water', 'transportation']) {
+      const feature = tile.layers[name]!.feature(0)
+      expect(feature.properties['class']).toBe(name === 'water' ? 'ocean' : 'motorway')
+      for (const ring of feature.loadGeometry()) for (const p of ring) {
+        expect(p.x).toBeGreaterThanOrEqual(-64)
+        expect(p.x).toBeLessThanOrEqual(4096 + 64)
+        expect(p.y).toBeGreaterThanOrEqual(-64)
+        expect(p.y).toBeLessThanOrEqual(4096 + 64)
+      }
+    }
+    // Nothing cut is kept: back on the web, the same piece is the web's own.
+    up = true
+    expect((await made.piece({ kind: 'tile', ...porto }))!.data.toString()).toBe('a web piece')
+    expect(said).toEqual([true, false])
   })
 })

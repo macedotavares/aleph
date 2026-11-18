@@ -269,7 +269,7 @@ One commit each, the item ticked after the last.
 | 2 | The pins: shared types, kept counts, the change set's part, pins, dots and the selected pin, the side pane, Made here, the lookup's centre. Built 2026-11-18 | a day |
 | 3 | Grouping and its motion, the group's click. Built 2026-11-18 | half a day |
 | 4 | The search, the world's places, Add to my places. Built 2026-11-18 | a day |
-| 5 | The coarse cut past zoom 5 with no network | half a day |
+| 5 | The coarse cut past zoom 5 with no network. Built 2026-11-18 | half a day |
 
 ## Checked in part 1 (2026-11-18)
 
@@ -301,6 +301,25 @@ One commit each, the item ticked after the last.
   20 MB, where zoom 5 (a mid-sized country filling the window) draws zoom
   4's pieces larger, coarser, with no network. Recommended: (1), since the
   look stays and the email costs nothing; until the answer, nothing ships.
+
+## As built in part 5
+
+- When the web's detail is on and a piece past zoom 5 can't be fetched
+  (the web out of reach, or an error from OpenFreeMap), the main process
+  answers a piece cut from the built-in zoom-5 piece above it
+  (`map/tile-cut.ts`): its features read as GeoJSON and indexed by
+  GeoJSON-VT, MapLibre's own cutter, on a worker thread of the main process
+  (`map-cut-worker`), which keeps the last eight parents indexed. A cut
+  piece is never kept; it goes out with `Cache-Control: max-age=60`, so
+  MapLibre asks for it again a minute later and the web's own piece
+  replaces it once the network is back.
+- With the web out of reach, the credit says Offline before "©
+  OpenStreetMap", in `--ink-muted`; it goes at the first piece the web
+  answers. With the web's detail off, MapLibre draws zoom 5's pieces larger
+  itself, as in part 1, and nothing is cut.
+- `map-pieces.test.ts` cuts a piece over Porto from a built-in piece with a
+  sea and a road, and holds its shapes inside it; `e2e/map.spec.ts` draws
+  the sea west of Porto at zoom 9 with no network and no piece failing.
 
 ## As built in part 4
 

@@ -579,6 +579,7 @@ export function registerIpc(deps: IpcDeps): void {
     if (!valid) throw AppError.invalidInput('Not a place')
     return addWorldPlace(ctx, { ...pick, name: pick.name.trim() }, lookupPlace, lookupCentre)
   })
+  ipcMain.handle('aleph:map_offline', () => deps.mapPieces?.()?.isOffline() ?? false)
   ipcMain.handle('aleph:clear_map_kept', () => deps.mapPieces?.()?.clear() ?? { pieces: 0, bytes: 0 })
   // Settings › Connections (docs/plans/mcp-and-api.md).
   ipcMain.handle('aleph:get_connections', () => deps.connections?.state() ?? null)

@@ -13,7 +13,7 @@ import { mapStyle, type MapScheme } from '../../lib/map/map-style.js'
 import { reachCircle } from '../../lib/map/reach.js'
 import { MOTION } from '../../lib/motion.js'
 import { openSettingsAt } from '../../lib/open-settings.js'
-import { addWorldPlace } from '../../lib/ipc.js'
+import { addWorldPlace, mapOffline, onMapOffline } from '../../lib/ipc.js'
 import { errorWords } from '../../lib/error-words.js'
 import { showToast } from '../../lib/toast.js'
 import { historyStore } from '../../services/history/index.js'
@@ -165,6 +165,17 @@ export default function MapSection({ shown }: { shown: boolean }) {
   // A place of the world the search picked, marked until it's added or another is picked (part 4).
   const [marked, setMarked] = useState<WorldPlace | null>(null)
   const [adding, setAdding] = useState(false)
+  // The web out of reach while the map draws from it (part 5).
+  const [offline, setOffline] = useState(false)
+  useEffect(() => {
+    let live = true
+    void mapOffline().then((now) => live && setOffline(now))
+    const off = onMapOffline(setOffline)
+    return () => {
+      live = false
+      off()
+    }
+  }, [])
   const { openToSide } = useSidePane()
   const { jumpToBlock } = useNavigationContext()
   // Whole while shown, and for RELEASE_MS after.
@@ -399,7 +410,7 @@ export default function MapSection({ shown }: { shown: boolean }) {
           </div>
         </div>
       )}
-      <MapCredit />
+      <MapCredit offline={offline && detail === 'web'} />
     </div>
   )
 }

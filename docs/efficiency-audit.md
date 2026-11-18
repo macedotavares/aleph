@@ -1440,6 +1440,18 @@ as the load writes them. **Test**: a load leaves no day to count.
   million rows, once, the first picker opened after a load or the
   migration); past 400 logged parents a read counts the calendar whole.
   EA15a measured it at 500k: E35.
+- **The Map's pins** (docs/plans/map-section.md, part 2, measured
+  2026-11-18 by a script on an index of 100,000 notes and 2,000 places,
+  a fifth of the notes made at one place, one in ten naming another):
+  every pin read with its counts in 1.8 ms, the few a change set names in
+  0.02 ms; a write's settle 0.2 ms (a note linked to a place, a plain
+  edit); Made here's first window of 500 in 0.5 ms, one 13,000 rows down in
+  14 ms (OFFSET walks, as Mentioned in does). A load fills the counts
+  whole in 0.11 s. A write that changes many notes at once settles each,
+  about 10 µs a note (1 s for 100,000 in one write): a load rests the
+  triggers, but another device's very large change would pay it (E21's
+  kind). "The Map" and "a note beside the Map" joined the probe's
+  catalogue (`audit/gestures.spec.ts`) for its next run.
 - **The window's first answer** (EA15a, 2026-11-14): at 502,574 blocks
   every row gesture answers in its first commit within 52 ms of its key
   (Tab, Shift+Tab, the tick and a tag within 6 ms), and every view within

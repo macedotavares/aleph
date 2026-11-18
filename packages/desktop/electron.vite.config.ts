@@ -41,6 +41,8 @@ export default defineConfig({
           'snapshot-worker': 'electron/main/snapshot-worker.ts',
           'places-worker': 'electron/main/places-worker.ts',
           'jobs-worker': 'electron/main/jobs-worker.ts',
+          // The map's pieces cut past the built-in world (docs/plans/map-section.md, part 5).
+          'map-cut-worker': 'electron/main/map/tile-cut-worker.ts',
         },
       },
     },
