@@ -1442,7 +1442,10 @@ part of the typed name.
 
 **Suggest saved** lists the values already used for the field. With Fixed
 options it lists the options first, then the saved values; picking a saved
-value doesn't add it to the options.
+value doesn't add it to the options. A value is listed while a node outside
+the Trash holds it, and never when it reads what the cell reads; values
+reading alike are listed once, a node with a place before a value's own
+text. Picking one is one undo step: Cmd+Z puts back the value it replaced.
 
 **The `Options` container** (`:KIND: options`) appears with Fixed options,
 and stays, unenforced, when the setting changes back. Each of its children

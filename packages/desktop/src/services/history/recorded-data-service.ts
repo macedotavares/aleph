@@ -341,8 +341,8 @@ export class RecordedLocalDataService implements LocalDataService {
   reorderPropertyValues(propertyId: string, valueIds: string[]) {
     return this.raw.reorderPropertyValues(propertyId, valueIds)
   }
-  rebindPropertyValueRef(valueId: string, newRefBlockId: string, label: string) {
-    return this.raw.rebindPropertyValueRef(valueId, newRefBlockId, label)
+  rebindPropertyValueRef(valueId: string, newRefBlockId: string, label: string, fromTrash?: boolean) {
+    return this.raw.rebindPropertyValueRef(valueId, newRefBlockId, label, fromTrash)
   }
   async setDatePropertyValue(valueId: string, value: string, before: string, repeat?: DateRepeatChange) {
     await this.raw.setDatePropertyValue(valueId, value, before, repeat)

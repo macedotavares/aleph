@@ -327,6 +327,70 @@ describe('propertyValueSuggestions', () => {
     expect(results[0]?.id).toBe('calvino')
   })
 
+  it('leaves out a value only a holder in the Trash holds', () => {
+    db = seedDb()
+    // An older page in the Trash and a live one, each holding the address
+    // in a value of its own, and a third value only the trashed page holds.
+    addBlock(db, 'old-page', 'Morphine Band', 0)
+    addBlock(db, 'live-page', 'Album', 0)
+    addBlock(db, 'old-address', 'https://morphineband.com', 100)
+    addBlock(db, 'old-archive', 'https://arquivo.pt/morphineband', 200)
+    addBlock(db, 'shared', 'Boston', 300)
+    addBlockProperty(db, 'bp-old', 'old-page', 'prop-author')
+    addBlockProperty(db, 'bp-live', 'live-page', 'prop-author')
+    addPropertyValue(db, 'v-old-1', 'bp-old', 'old-address')
+    addPropertyValue(db, 'v-old-2', 'bp-old', 'old-archive')
+    addPropertyValue(db, 'v-old-3', 'bp-old', 'shared')
+    addPropertyValue(db, 'v-live', 'bp-live', 'shared')
+    db.exec("INSERT INTO trash (block_id, trashed_at) VALUES ('old-page', 0)")
+
+    // A value the live page holds too stays offered.
+    expect(propertyValueSuggestions(ctxFor(db), 'prop-author', '', null).map((b) => b.id)).toEqual(['shared'])
+  })
+
+  it('leaves out a value reading what the cell reads', () => {
+    db = seedDb()
+    addBlock(db, 'page-a', 'Page A', 0)
+    addBlock(db, 'page-b', 'Page B', 0)
+    addBlock(db, 'a-address', 'https://morphineband.com', 100)
+    addBlock(db, 'b-address', 'https://morphineband.com', 200)
+    addBlock(db, 'b-shop', 'https://morphineband.com/shop', 300)
+    addBlockProperty(db, 'bp-a', 'page-a', 'prop-author')
+    addBlockProperty(db, 'bp-b', 'page-b', 'prop-author')
+    addPropertyValue(db, 'v-a', 'bp-a', 'a-address')
+    addPropertyValue(db, 'v-b', 'bp-b', 'b-address')
+    addPropertyValue(db, 'v-b2', 'bp-b', 'b-shop')
+
+    // Page A's cell, reading its address: B's same address is no suggestion.
+    const results = propertyValueSuggestions(ctxFor(db), 'prop-author', 'https://morphineband.com', 'a-address')
+    expect(results.map((b) => b.id)).toEqual(['b-shop'])
+  })
+
+  it('lists values reading alike once, a node with a place first', () => {
+    db = seedDb()
+    addBlock(db, 'page-a', 'Page A', 0)
+    addBlock(db, 'page-b', 'Page B', 0)
+    addBlock(db, 'page-c', 'Page C', 0)
+    addBlock(db, 'four-a', '4', 100)
+    addBlock(db, 'four-b', '4', 300)
+    addBlock(db, 'five', '5', 200)
+    addBlock(db, 'lisbon-own', 'Lisbon', 500)
+    addBlock(db, 'lisbon-node', 'Lisbon', 400)
+    db.exec("INSERT INTO placements (id, block_id, parent_id) VALUES ('p-lisbon', 'lisbon-node', 'lib')")
+    addBlockProperty(db, 'bp-a', 'page-a', 'prop-author')
+    addBlockProperty(db, 'bp-b', 'page-b', 'prop-author')
+    addBlockProperty(db, 'bp-c', 'page-c', 'prop-author')
+    addPropertyValue(db, 'v-a', 'bp-a', 'four-a')
+    addPropertyValue(db, 'v-b', 'bp-b', 'four-b')
+    addPropertyValue(db, 'v-c', 'bp-c', 'five')
+    addPropertyValue(db, 'v-a2', 'bp-a', 'lisbon-own')
+    addPropertyValue(db, 'v-b2', 'bp-b', 'lisbon-node')
+
+    // Newest first by the newest of each text; the node stands for Lisbon.
+    const results = propertyValueSuggestions(ctxFor(db), 'prop-author', '', null)
+    expect(results.map((b) => b.id)).toEqual(['lisbon-node', 'four-b', 'five'])
+  })
+
   it("leaves out another cell's own text beside a pill", () => {
     db = seedDb()
     addBlock(db, 'holder-a', 'Book A', 0)

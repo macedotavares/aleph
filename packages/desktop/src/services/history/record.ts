@@ -329,7 +329,7 @@ export async function recordRebindPropertyValueRef(
   newRefBlockId: string,
   newLabel: string,
 ): Promise<void> {
-  await svc().rebindPropertyValueRef(valueId, newRefBlockId, newLabel)
+  const { trashed } = await svc().rebindPropertyValueRef(valueId, newRefBlockId, newLabel)
   historyStore.run({
     kind: 'rebindPropertyValueRef',
     valueId,
@@ -337,6 +337,7 @@ export async function recordRebindPropertyValueRef(
     oldLabel,
     newRefBlockId,
     newLabel,
+    trashedOld: trashed,
   })
 }
 

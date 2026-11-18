@@ -237,6 +237,60 @@ test.describe('the candidate list', () => {
   })
 })
 
+// A saved value picked from the list (your Morphine Band page, 2026-11-18):
+// the pick replaced the cell's own value and Cmd+Z did nothing, and a long
+// web address picked ran past the table's right edge.
+test.describe('a saved value picked', () => {
+  const ADDRESS = 'https://arquivo.pt/wayback/20261118173000/https://www.morphineband.com/discography/the-night-1999-rykodisc-remastered-edition'
+  const WITH_ADDRESS = VALUE_EDITING.replace(
+    '*** Anchor target',
+    `*** Older draft  :task:\n:PROPERTIES:\n:ID: aa000000-0000-4000-a000-000100000019\n:CREATED: [2026-09-23 Wed 09:00]\n:status: ${ADDRESS}\n:END:\n*** Anchor target`,
+  )
+
+  async function pickAddress(page: Page) {
+    await openDraftRow(page)
+    await openFieldFromTray(page, 'Status')
+    await page.keyboard.type('arquivo')
+    const popup = page.locator('.mention-autocomplete').first()
+    await expect(popup).toContainText('morphineband')
+    await popup.locator('.mention-autocomplete-item').first().dispatchEvent('mousedown')
+    await expect(valuesOf(page, 'status').first().locator('.pill-widget')).toBeVisible()
+  }
+
+  test('stays inside the table, its box around all of its text', async () => {
+    const ws = await launchWith(WITH_ADDRESS)
+    try {
+      await pickAddress(ws.page)
+      const geo = await ws.page.evaluate(() => {
+        const table = document.querySelector('.property-table')!.getBoundingClientRect()
+        const widget = document.querySelector('.property-field-values .pill-widget')!
+        const range = document.createRange()
+        range.selectNodeContents(widget.querySelector('.clone-pill')!)
+        const lines = [...range.getClientRects()]
+        return { table: table.right, widget: widget.getBoundingClientRect().right, text: Math.max(...lines.map(r => r.right)), lines: lines.length }
+      })
+      expect(geo.lines).toBeGreaterThan(1)
+      expect(geo.text).toBeLessThanOrEqual(geo.widget + 0.5)
+      expect(geo.widget).toBeLessThanOrEqual(geo.table)
+    } finally {
+      await ws.close()
+    }
+  })
+
+  test('Cmd+Z puts back the value it replaced', async () => {
+    const ws = await launchWith(WITH_ADDRESS)
+    const { page } = ws
+    try {
+      await pickAddress(page)
+      await page.keyboard.press('Meta+z')
+      await expect(valuesOf(page, 'status').first()).toHaveText('arquivo')
+      await expect.poll(() => workspaceText(ws.dir)).toMatch(/\*\*\* Draft {2}:task:\n:PROPERTIES:\n(?:(?!:END:).*\n)*?:status: \[\[id:[^\]]+\]\[arquivo\]\]\n/)
+    } finally {
+      await ws.close()
+    }
+  })
+})
+
 test.describe('mentions and pills', () => {
   test('@ opens the mention popup and Enter inserts a pill', async () => {
     await withDraft(async (page) => {

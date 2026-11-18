@@ -271,6 +271,10 @@ export type Command =
       oldLabel: string
       newRefBlockId: string
       newLabel: string
+      /** The old node, when the rebind put it in the Trash: the undo brings it back. */
+      trashedOld?: string | null
+      /** The new node, when the undo put it in the Trash: the redo brings it back. */
+      trashedNew?: string | null
     }
   // ConvertToClone: takes the container block away and adds a placement of
   // the referenced block. Inverse:

@@ -1205,12 +1205,16 @@ async function applyCommand(
       return
     }
     case 'rebindPropertyValueRef': {
+      // A node the other direction put in the Trash (the value it held
+      // before, when nothing else held it) comes back as the value takes it.
       if (dir === 'undo') {
         if (cmd.oldRefBlockId !== null) {
-          await svc.rebindPropertyValueRef(cmd.valueId, cmd.oldRefBlockId, cmd.oldLabel)
+          const back = await svc.rebindPropertyValueRef(cmd.valueId, cmd.oldRefBlockId, cmd.oldLabel, (cmd.trashedOld ?? null) !== null)
+          cmd.trashedNew = back.trashed
         }
       } else {
-        await svc.rebindPropertyValueRef(cmd.valueId, cmd.newRefBlockId, cmd.newLabel)
+        const again = await svc.rebindPropertyValueRef(cmd.valueId, cmd.newRefBlockId, cmd.newLabel, (cmd.trashedNew ?? null) !== null)
+        cmd.trashedOld = again.trashed
       }
       return
     }

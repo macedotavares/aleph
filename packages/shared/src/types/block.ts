@@ -979,6 +979,15 @@ export interface RemovedValue {
   trashed: string | null
 }
 
+/**
+ * What binding a field's value to another node did besides: the node the
+ * value held before, put in the Trash when nothing else held it; null
+ * otherwise. Its undo brings that node back before binding to it again.
+ */
+export interface ReboundValue {
+  trashed: string | null
+}
+
 export interface PropertyValue {
   id: string
   propertyId: string
