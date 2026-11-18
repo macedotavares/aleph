@@ -73,7 +73,7 @@ test('the sidebar keeps Home, Calendar and Graph; the Library, Tags, Properties 
   const ws = await launchWith(SHELF)
   const { page } = ws
   try {
-    await expect(page.locator('.sidebar-sections .sidebar-item-label')).toHaveText(['Home', 'Calendar', 'Graph'])
+    await expect(page.locator('.sidebar-sections .sidebar-item-label')).toHaveText(['Home', 'Calendar', 'Graph', 'Map'])
     // The workspace goes by its name, without the extension.
     // The workspace's name is its folder's (EA12a).
     await expect(page.locator('.sidebar-workspace-trigger-name')).toHaveText(basename(ws.dir))

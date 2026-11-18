@@ -163,7 +163,7 @@ test('on the Tags page Cmd+Opt+← closes an open field, then each level above i
     const fields = page.locator('.block-editor-input', { hasText: /^Fields$/ })
     const status = page.locator(`.outline-item-row[data-row-block-id="${IDS.STATUS}"]`)
     // Open, a field shows its settings and its Options.
-    const option = page.getByRole('button', { name: 'Type: Text' })
+    const option = page.getByRole('button', { name: 'Type: Free' })
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
     await page.keyboard.press('Meta+Alt+ArrowRight')
     await page.keyboard.press('Meta+Alt+ArrowRight')
@@ -239,7 +239,7 @@ test('on the Tags page Cmd+Opt+← closes one level a press, back to the tags, w
         count = next
       }
       // The field opens onto its settings and Options.
-      await expect(page.getByRole('button', { name: 'Type: Text' })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Type: Free' })).toBeVisible()
       if (caret) {
         // The caret in a Template row, as you had it in pessoa's.
         await page.locator('.outline-item-row', { has: page.locator('.block-editor-input', { hasText: /^Template$/ }) }).first().locator('.block-editor-input').click()
