@@ -317,6 +317,27 @@ export function pillCaretSlot(el: HTMLElement): Element | null {
   return el.querySelector('[data-caret-slot]')
 }
 
+/**
+ * The marker after a row's tags, where the caret stands when its text is one
+ * link and the caret is after it, at the text's end, as right of a pill row's
+ * pill (D133): such a row is still an editor until it is left. Null anywhere
+ * else.
+ */
+export function soleLinkCaretSlot(el: HTMLElement, node: Node, offset: number): Element | null {
+  if (!el.closest('.outline-item-row.is-virtual-pill')) return null
+  const after = el.closest('.block-title-cell')?.querySelector('[data-caret-after-tags]')
+  const link = el.querySelector('.inline-link')
+  if (!after || !link || after.getClientRects().length === 0) return null
+  const rest = document.createRange()
+  rest.setStart(node, offset)
+  rest.setEnd(el, el.childNodes.length)
+  if (rest.toString().replaceAll('​', '').trim() !== '') return null
+  const end = document.createRange()
+  end.setStartAfter(link)
+  end.collapse(true)
+  return end.comparePoint(node, offset) < 0 ? null : after
+}
+
 /** The caret's place in a pill or the + row: the slot marker `el` holds. */
 export function slotPlaces(el: HTMLElement, slot: Element): CaretPlaces {
   const r = slot.getBoundingClientRect()

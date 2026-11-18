@@ -307,6 +307,57 @@ test("a pill row's tag stands still from rest to selected, the caret beside it, 
   }
 })
 
+test('text typed after a pill row and taken back leaves a row that looks as the pill row does, its tag still', async () => {
+  const ws = await launchWith(ORG)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    const long = widget(page, LONG)
+    await expect(long).toBeVisible()
+    const tagOf = (row: Locator) => row.locator('.block-tag').first()
+    const x = async (row: Locator) => (await tagOf(row).boundingBox())!.x
+    const rest = await x(rowOf(page, LONG))
+    const ground = await painted(page, 'var(--surface)')
+    const red = await painted(page, 'var(--tag-red)')
+
+    // A letter after the pill makes the row text holding a link; taken
+    // back, the row is one link again, still being typed in.
+    await long.locator('.clone-pill').click({ position: { x: 20, y: 8 } })
+    await page.keyboard.press('ArrowRight')
+    await expect(long).toHaveAttribute('data-slot', 'caretRight')
+    await page.keyboard.type('x')
+    // The row holding the link is a row of its own: the one with the caret.
+    const row = page.locator('.app-main .outline-item-row:has(> .block-title-cell > .block-editor-input:focus)')
+    const editor = row.locator('.block-editor-input')
+    await expect(editor).toBeFocused()
+    await page.keyboard.press('Backspace')
+    await page.keyboard.press('Backspace')
+    await expect(row).toHaveClass(/is-virtual-pill/)
+    const link = editor.locator('.inline-link')
+    // No ring line by line round the link.
+    expect(await link.evaluate((el) => getComputedStyle(el).borderTopColor)).toBe('rgba(0, 0, 0, 0)')
+    // The tag where it stood, and the caret after it, on its line.
+    expect(Math.abs((await x(row)) - rest), 'the tag, the link alone').toBeLessThan(0.5)
+    const chip = (await tagOf(row).boundingBox())!
+    await expect.poll(async () => (await page.locator('.drawn-caret:visible').first().boundingBox())?.x ?? 0).toBeGreaterThan(chip.x + chip.width)
+    const caret = (await page.locator('.drawn-caret:visible').first().boundingBox())!
+    expect(Math.abs(caret.y + caret.height / 2 - (chip.y + chip.height / 2)), "the caret on the tag's line").toBeLessThan(1)
+
+    // Backspace once more selects the link: the row's box, in its colour.
+    await page.keyboard.press('Backspace')
+    await expect(link).toHaveAttribute('data-selected', 'true')
+    const cell = (await row.locator('.block-title-cell').boundingBox())!
+    expect((await ringOf(page, cell, red, ground)).left, 'the box').not.toBeNull()
+
+    // Left, it's the pill row again, its tag still in place.
+    await plainBelow(page).locator('.block-editor-input').click()
+    await expect(widget(page, LONG)).toBeVisible()
+    expect(Math.abs((await x(rowOf(page, LONG))) - rest), 'the tag, a pill row again').toBeLessThan(0.5)
+  } finally {
+    await ws.close()
+  }
+})
+
 test('a double-click on a pill row opens its text with the caret under the pointer', async () => {
   const ws = await launchWith(ORG)
   const { page } = ws

@@ -6,6 +6,7 @@ import {
   isMeasuredField,
   pillCaretSlot,
   slotPlaces,
+  soleLinkCaretSlot,
   type CaretBox,
   type CaretIntent,
   type CaretPlaces,
@@ -162,6 +163,9 @@ export function useDrawnCaret(): void {
         const sel = window.getSelection()
         if (!sel || sel.rangeCount === 0 || !sel.isCollapsed || !sel.focusNode || !el.contains(sel.focusNode)) return null
         const position = { el, node: sel.focusNode, offset: sel.focusOffset }
+        // A row whose text is one link: after it, the caret stands after its tags (D133).
+        const after = soleLinkCaretSlot(el, sel.focusNode, sel.focusOffset)
+        if (after) return { places: slotPlaces(el, after), position }
         return { places: editorPlaces(el, sel.focusNode, sel.focusOffset), position }
       }
       if (source === 'field') {

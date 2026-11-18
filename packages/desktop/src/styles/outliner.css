@@ -2895,7 +2895,8 @@ span.file-chip-thumb {
   position: relative;
   padding-right: var(--row-pill-room);
 }
-.block-title-cell:has([data-row-pill]:focus[data-slot='selected'] > .clone-pill:not([data-chip]))::before {
+.block-title-cell:has([data-row-pill]:focus[data-slot='selected'] > .clone-pill:not([data-chip]))::before,
+.outline-item-row.is-virtual-pill > .block-title-cell:has(> .block-editor-input:focus > .inline-link[data-selected='true'])::before {
   content: '';
   position: absolute;
   top: calc(var(--row-text-pad) + 0.366em - var(--row-pill-room));
@@ -2914,7 +2915,8 @@ span.file-chip-thumb {
   font-size: var(--type-body-size);
   margin-left: 0.35em;
 }
-.block-title-cell:has([data-row-pill]:focus[data-slot='caretRight']) .caret-after-tags {
+.block-title-cell:has([data-row-pill]:focus[data-slot='caretRight']) .caret-after-tags,
+.outline-item-row.is-virtual-pill > .block-title-cell:has(> .block-editor-input:focus) .caret-after-tags {
   display: inline;
 }
 .block-title-cell:has(> .block-tags-inline) [data-row-pill]:focus[data-slot='caretRight'] > .caret-slot {
@@ -2926,7 +2928,8 @@ span.file-chip-thumb {
 .block-title-cell:has(> .block-tags-inline) [data-row-pill][data-has-after]:focus[data-slot='caretRight'] > .pill-widget-after {
   margin-right: 0;
 }
-[data-row-pill]:focus:not([data-slot='selected'], [data-caret-hold]) > .clone-pill:not([data-chip]) {
+[data-row-pill]:focus:not([data-slot='selected'], [data-caret-hold]) > .clone-pill:not([data-chip]),
+.outline-item-row.is-virtual-pill > .block-title-cell > .block-editor-input:focus:not([data-caret-hold]) > .inline-link:not([data-selected='true']) {
   animation: row-pill-breathe var(--pill-breath) ease-in-out infinite alternate;
 }
 @keyframes row-pill-breathe {
@@ -2939,7 +2942,8 @@ span.file-chip-thumb {
 }
 /* Under reduced motion, the colour without the breath (motion rule 7). */
 @media (prefers-reduced-motion: reduce) {
-  [data-row-pill]:focus:not([data-slot='selected']) > .clone-pill:not([data-chip]) {
+  [data-row-pill]:focus:not([data-slot='selected']) > .clone-pill:not([data-chip]),
+  .outline-item-row.is-virtual-pill > .block-title-cell > .block-editor-input:focus > .inline-link:not([data-selected='true']) {
     animation: none;
     color: var(--row-pill-tint, var(--accent));
   }
@@ -3013,9 +3017,13 @@ span.file-chip-thumb {
   padding: 1px 3px;
   margin: 0 1px 0 -4px;
 }
-.outline-item-row.is-virtual-pill > .block-title-cell > .block-editor-input:focus > .inline-link,
-.outline-item-row.is-virtual-pill > .block-editor-input:focus > .inline-link {
-  border-color: var(--link-edge, var(--accent-edge));
+/* Its focus draws no hairline, as a pill row's doesn't (D133): the hairline
+   ran line by line round a wrapped link (your screenshot, 2026-11-18). Its
+   box when selected, its breath and its caret after the tags are below,
+   with the pill row's. With tags after it, it gives back its room after
+   the link as the pill row does, so they stand still as it becomes one. */
+.outline-item-row.is-virtual-pill > .block-title-cell:has(> .block-tags-inline) > .block-editor-input > .inline-link {
+  margin-right: -4px;
 }
 
 /* A pill in a text selection takes the band over its own box, as a chip
@@ -3038,8 +3046,8 @@ span.file-chip-thumb {
    (0-5-0). */
 .outline-item-row.is-virtual-pill > .block-title-cell > .block-editor-input > .inline-link[data-selected="true"],
 .outline-item-row.is-virtual-pill > .block-editor-input > .inline-link[data-selected="true"] {
-  background: color-mix(in oklab, var(--link-tint, var(--color-accent)) var(--pill-fill), transparent);
-  color: var(--ink);
+  background: transparent;
+  color: inherit;
   border-color: transparent;
 }
 

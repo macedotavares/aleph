@@ -2,10 +2,10 @@ import { HiddenRows, RowList } from '../contexts/RowsModelContext.js'
 import { InverseRelationsSection } from './InverseRelationsSection.js'
 import { firstActive } from '../lib/near-rows.js'
 import { useShownCheck } from '../lib/shown-check.js'
-import { useHeldLinkTags } from '../lib/link-tags.js'
+import { linkTagsSnapshot, subscribeLinkTags, useHeldLinkTags } from '../lib/link-tags.js'
 import { samePlaces } from '../lib/keep-rows.js'
 import { RANK } from '../lib/visible-rows.js'
-import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { CSSProperties, MouseEvent as ReactMouseEvent, ReactNode } from 'react'
 import type { BlockKind, Placement , BoundFieldRow } from '@aleph/shared'
 import { previewSiteOf, previewsAuto, hasFigure, isImageFileName, isRestingView, LIST_FIRST_WINDOW, isSchemaContainerKind, ANCHOR_BLOCK_IDS, LIBRARY_BLOCK_ID, FAVORITES_BLOCK_ID, DAYS_BLOCK_ID, ROOT_BLOCK_ID, TAGS_BLOCK_ID, PROPERTIES_BLOCK_ID, CODE_KIND, QUOTE_KIND, FIELDS_KIND, TEMPLATE_KIND, generateKeyBetween, newBlockId, canonicalTagName, displayTagName, noterPage, indentEdit, outdentEdit, splitEdit, childEdit, swapEdit, removeEdit, linesEdit, tickEdit, mergeEdit, listKey, type KeyEdit, type NoterPlace, type TaskState } from '@aleph/shared'
@@ -2883,6 +2883,24 @@ function OutlineItemRow({
   }, [decoration.pillable, hasChildren, item.block.id])
   const soleLinkIsDate = useIsCalendarBlock(soleLinkTarget)
   const isVirtualPill = soleLinkTarget !== null && soleLinkIsDate === false
+  // A row whose text is one link, still being typed in, takes the colour the
+  // pill row it becomes will take: its node's tag's, the blend for several
+  // (D133), from the tags its links bring (`lib/link-tags.ts`).
+  const soleLinkTags = useSyncExternalStore(subscribeLinkTags, () =>
+    soleLinkTarget === null ? null : (linkTagsSnapshot().get(soleLinkTarget) ?? null),
+  )
+  const soleLinkTint = useMemo((): string | undefined => {
+    if (soleLinkTarget === null) return undefined
+    const ownName = tagColors.byId.get(soleLinkTarget)
+    const ownColor = ownName === undefined ? undefined : tagColors.byName.get(ownName)
+    if (ownColor !== undefined) return tagTintVar(ownColor)
+    const tints: string[] = []
+    for (const tag of soleLinkTags ?? []) {
+      const color = tagColors.byName.get(tag)
+      if (color !== undefined) tints.push(tagTintVar(color))
+    }
+    return blendTagTints(tints) ?? undefined
+  }, [tagColors, soleLinkTarget, soleLinkTags])
   // The bullet's shape says what the block is (lib/bullet-glyph.ts); a
   // field's comes from its definition's type.
   const definitionTypes = usePropertyDefinitionTypes()
@@ -2961,7 +2979,7 @@ function OutlineItemRow({
       ))}
       {/* A pill row's caret right of its pill stands after its tags (D133):
           the drawn caret reads this marker then (`pillCaretSlot`). */}
-      {pillInCell && <span className="caret-slot caret-after-tags" data-caret-after-tags="" aria-hidden />}
+      {(pillInCell || isVirtualPill) && <span className="caret-slot caret-after-tags" data-caret-after-tags="" aria-hidden />}
     </span>
   ) : null
   // A press on the cell outside the text and its chips (the blank after the
@@ -3818,7 +3836,7 @@ function OutlineItemRow({
           className={inlineTags ? 'block-title-cell has-inline-tags' : 'block-title-cell'}
           taskCount={taskCountLabel}
           onMouseDown={inlineTags ? onTextCellMouseDown : undefined}
-          tint={isPill ? ownTint : undefined}
+          tint={isPill ? ownTint : isVirtualPill ? soleLinkTint : undefined}
         >
           {decoration.contentCell !== null ? (
             // A typed cell — a date picker, a number field. The hidden
