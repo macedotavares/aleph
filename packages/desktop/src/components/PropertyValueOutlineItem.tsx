@@ -603,16 +603,45 @@ function PropertyValueRow({
   const selectedSuggestIndex = suggestNavigated ? moved.index : startIndex
   const moveTo = (index: number) => setMoved({ index, results: suggestResults, outside: outsideResults, start: startIndex })
 
+  // A single field of fixed options opens its list at a press on its pick
+  // (your Inbox, 2026-11-18), so another option replaces it with one more
+  // click. The list is what the cell's editor lists with nothing typed: the
+  // options but the pick, then the saved values. The pill keeps the focus
+  // and its keys: a character starts a draft over the pick with the list
+  // filtered, and Backspace clears the field, as before. ↑, ↓, Enter and
+  // Escape are the list's while it shows (`handlePillKeyDown`).
+  const opensOnPress = optionsConstrained && !searchResult && !propertyMulti && propertyDefId !== null
+  const openedOnPill = useRef(false)
+  const pressPill = useCallback((widget: HTMLElement) => {
+    // A second press on the pill closes the list it opened.
+    if (isFocused && openedOnPill.current) {
+      openedOnPill.current = false
+      setIsFocused(false)
+      return
+    }
+    openedOnPill.current = true
+    focusedEditor.current = widget
+    edited.current = false
+    setMoved(null)
+    setCurrentText('')
+    setIsFocused(true)
+  }, [isFocused])
+
   // A pick ends the edit, and closes the list at once: while the pick saved,
   // it offered the typed name as a new node.
   const applySuggestion = useCallback(async (b: Block) => {
     setIsFocused(false)
     isProcessing.current = true
     try {
-      // Undo goes back to the pick this replaced. With none, a freeform
-      // value gets its typed text back; a fixed one keeps no text.
+      // Undo goes back to the pick this replaced: the one typing replaced,
+      // or the pill's own when its list was opened by a press. With none, a
+      // freeform value gets its typed text back; a fixed one keeps no text.
       const prior =
-        replacing.get(value.id) ?? (optionsConstrained ? undefined : { id: blockId, label: currentText })
+        replacing.get(value.id) ??
+        (openedOnPill.current
+          ? { id: blockId, label: contentToPlainText(block.content) }
+          : optionsConstrained ? undefined : { id: blockId, label: currentText })
+      openedOnPill.current = false
       // A freeform draft's typing is a step of its own, before the pick.
       if (!optionsConstrained) flushTextEdit()
       replacing.delete(value.id)
@@ -623,7 +652,7 @@ function PropertyValueRow({
     } finally {
       requestAnimationFrame(() => { isProcessing.current = false })
     }
-  }, [value.id, blockId, currentText, optionsConstrained, bump, onPicked])
+  }, [value.id, blockId, block.content, currentText, optionsConstrained, bump, onPicked])
 
   const pickOutside = useCallback(async (b: Block) => {
     if (propertySourceTag === null) return
@@ -731,6 +760,39 @@ function PropertyValueRow({
     ],
   )
 
+  // The keys of the list a press on the pill opened. The highlight shows on
+  // the first row, and with no name typed and no sibling to add, Enter picks
+  // it. Modified keys stay the pill's: Cmd+Shift+↑/↓ move the value.
+  const handlePillKeyDown = useCallback((e: React.KeyboardEvent<HTMLElement>): boolean => {
+    if (!isFocused || !openedOnPill.current || suggestRowCount === 0) return false
+    if (e.metaKey || e.ctrlKey || e.altKey) return false
+    if (e.key === 'ArrowDown') {
+      e.preventDefault()
+      moveTo(Math.max(firstIndex, Math.min(selectedSuggestIndex + 1, lastIndex)))
+      return true
+    }
+    if (e.key === 'ArrowUp') {
+      e.preventDefault()
+      moveTo(Math.max(selectedSuggestIndex - 1, firstIndex))
+      return true
+    }
+    if (e.key === 'Enter' && !e.shiftKey) {
+      const b = suggestResults[selectedSuggestIndex]
+      if (!b) return false
+      e.preventDefault()
+      void applySuggestion(b)
+      return true
+    }
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      e.stopPropagation()
+      openedOnPill.current = false
+      setIsFocused(false)
+      return true
+    }
+    return false
+  }, [isFocused, suggestRowCount, firstIndex, lastIndex, selectedSuggestIndex, suggestResults, applySuggestion])
+
   // ---- the row ----------------------------------------------------------
 
   const gestures: RowGestures = useMemo(() => ({
@@ -745,12 +807,14 @@ function PropertyValueRow({
     onReifyOnType: handleReifyOnType,
     onBulletHoist: isDate ? openDateDay : handleBulletHoist,
     onEditorKeyDown: handleEditorKeyDown,
+    ...(opensOnPress ? { onPillPress: pressPill, onPillKeyDown: handlePillKeyDown } : {}),
     ...(onToName ? { onPrevCell: onToName } : {}),
     // The saved values and Options filter on what is typed. The fold into
     // OutlineItem dropped this, so the list kept filtering on the text the
     // value had when the row mounted.
     onEditorFocus: (content) => {
       focusedEditor.current = document.activeElement
+      openedOnPill.current = false
       setIsFocused(true)
       setCurrentText(content)
       edited.current = false
@@ -786,7 +850,7 @@ function PropertyValueRow({
   }), [
     handleEnter, removeValue, handleShiftEnter, handleMoveUp, handleMoveDown,
     handleBlur, handleReifyOnType, handleBulletHoist, handleEditorKeyDown, isDate, openDateDay,
-    optionsConstrained, blockId, onToName,
+    optionsConstrained, blockId, onToName, opensOnPress, pressPill, handlePillKeyDown,
   ])
 
   const mismatchLabel = typeMismatchLabel(propertyType, block.content)

@@ -3917,6 +3917,8 @@ function OutlineItemRow({
                   chipOpen={cloneChipOpen}
                   after={quoteTools ?? undefined}
                   row
+                  onPress={rowGestures?.onPillPress}
+                  onKeyDownFirst={rowGestures?.onPillKeyDown}
                 />
                 {tagInputOpen && tagInputInline && tagInputField}
               </div>

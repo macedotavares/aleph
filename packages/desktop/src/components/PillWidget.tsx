@@ -145,6 +145,12 @@ export interface PillWidgetProps {
   // selected, its row's cell draws a box around the text and its tags; with
   // the caret beside it, its text breathes (outliner.css, D133).
   row?: boolean
+  // A plain press that took a slot, after it took it: a single field of
+  // fixed options opens its list (your Inbox, 2026-11-18).
+  onPress?: ((widget: HTMLElement) => void) | undefined
+  // Keys the host claims before the pill's own; true when it took the key.
+  // The list a press opened takes ↑, ↓, Enter and Escape.
+  onKeyDownFirst?: ((e: ReactKeyboardEvent<HTMLElement>) => boolean) | undefined
 }
 
 /**
@@ -182,6 +188,8 @@ export function PillWidget({
   chipOpen = false,
   after,
   row = false,
+  onPress,
+  onKeyDownFirst,
 }: PillWidgetProps) {
   const ctx = useOutlinerContext()
   const selectRowFrom = useKeyboardRowSelection()
@@ -309,7 +317,8 @@ export function PillWidget({
     const pill = pillRef.current
     if (!pill) return
     setSlot(slotAt(row ? textBoxes(pill) : lineBoxes(pill), e.clientX, e.clientY))
-  }, [readOnly, onLinkMouseDown, onOpenElsewhere, onEditCanonical, cancelPendingLink, onChipClick, row])
+    if (onPress && e.button === 0 && e.detail === 1 && rootRef.current) onPress(rootRef.current)
+  }, [readOnly, onLinkMouseDown, onOpenElsewhere, onEditCanonical, cancelPendingLink, onChipClick, row, onPress])
 
   // The chip is drawn from the content's HTML, so its open mark is set on it
   // after each draw, as a row's editor marks its own chips.
@@ -332,7 +341,8 @@ export function PillWidget({
   }, [onChipRename, onEditCanonical])
 
   const handleKeyDown = useCallback(
-    (e: ReactKeyboardEvent) => {
+    (e: ReactKeyboardEvent<HTMLElement>) => {
+      if (onKeyDownFirst?.(e)) return
       const k = e.key
 
       // Structural keys available from any slot. Tab is intercepted only if
@@ -491,7 +501,7 @@ export function PillWidget({
         if (onAddText) onAddText(e.key, 'left')
       }
     },
-    [slot, ctx, selectRowFrom, onAddText, onDetach, onEditCanonical, onEnterSibling, onIndent, onNextCell, onPrevCell, onMove, onAltEnter, onShiftEnter, onToggleTask, readOnly],
+    [slot, ctx, selectRowFrom, onAddText, onDetach, onEditCanonical, onEnterSibling, onIndent, onNextCell, onPrevCell, onMove, onAltEnter, onShiftEnter, onToggleTask, readOnly, onKeyDownFirst],
   )
 
   const rightCaret = slot === 'caretRight' && !readOnly ? <span className="caret-slot" data-caret-slot="" aria-hidden /> : null

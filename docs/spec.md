@@ -1414,7 +1414,11 @@ its bullet opens the day.
 cell keeps only a pick. Typing filters the
 options and Enter picks the first match; a name that is no option is offered
 last as `Add "…" to options`. Typing on a pick starts a new one, and the old
-pick comes back if the edit ends without one.
+pick comes back if the edit ends without one. In a Single field, a click on
+the pick opens the list of the other options under it (since 2026-11-18):
+↑ and ↓ move through it, Enter or a click picks, in one undo step, and
+Escape or a second click closes it. The pill stays selected meanwhile, so
+typing and Backspace keep their meaning.
 
 **Search result** (`:TYPE: search-result`) makes each value a node that the
 definition's search finds: its search-node children, read only under this

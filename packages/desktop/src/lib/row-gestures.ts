@@ -108,6 +108,19 @@ export interface RowGestures {
    * only sees what it leaves behind.
    */
   onEditorKeyDown?: (e: React.KeyboardEvent<HTMLDivElement>, row: RowContext) => boolean
+  /**
+   * A plain press on the row's pill, with the pill widget it landed on.
+   * A single field of fixed options opens its list there (your Inbox,
+   * 2026-11-18): a click shows what can replace the pick.
+   */
+  onPillPress?: (widget: HTMLElement) => void
+  /**
+   * Keys this surface claims while the row's pill has the focus, before the
+   * pill's own. Return true when the event was consumed. The list a press
+   * opened takes ↑, ↓, Enter and Escape this way, as `onEditorKeyDown`
+   * gives them to it in the editor.
+   */
+  onPillKeyDown?: (e: React.KeyboardEvent<HTMLElement>) => boolean
   /** Runs after the editor's own focus handling, with the editor's content. */
   onEditorFocus?: (content: string) => void
   /** Runs after the editor's own input handling, with the editor's live content. */

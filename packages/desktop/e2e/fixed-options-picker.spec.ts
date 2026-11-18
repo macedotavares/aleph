@@ -155,3 +155,70 @@ test('typing on a pick replaces it: left alone it comes back, and another pick s
     expect(optionsOf(ws)).toEqual(STAGES)
   })
 })
+
+// A single field's pick opens its list at a click (your Inbox, 2026-11-18):
+// the options but the pick, so another replaces it at once.
+test('a click on a single pick opens its list, and Enter on a row swaps it in one undo step', async () => {
+  await withDraft(async (ws) => {
+    const { page } = ws
+    await startValue(page)
+    await page.keyboard.type('todo')
+    await page.keyboard.press('Enter')
+    await expect(stagePill(page)).toHaveText('Todo')
+    await expect(popup(page)).toBeHidden()
+
+    await stagePill(page).click()
+    await expect(popup(page).locator('.mention-autocomplete-item')).toHaveText(['Backlog', 'Doing'])
+    // The pill keeps the focus, selected, as a click left it before.
+    await expect(stageRow(page).locator('.property-field-values .pill-widget')).toBeFocused()
+    await expect(stageRow(page).locator('.property-field-values .pill-widget')).toHaveAttribute('data-slot', 'selected')
+    await page.keyboard.press('ArrowDown')
+    await expect(popup(page).locator('.mention-autocomplete-item--selected')).toHaveText('Doing')
+    await page.keyboard.press('Enter')
+    await expect(stagePill(page)).toHaveText('Doing')
+    await expect(popup(page)).toBeHidden()
+    await expect.poll(() => draftDrawer(ws)).toMatch(/:stage: \[\[id:[^\]]+\]\[Doing\]\]\n/)
+
+    await page.keyboard.press('Meta+z')
+    await expect(stagePill(page)).toHaveText('Todo')
+    await expect.poll(() => draftDrawer(ws)).toMatch(/:stage: \[\[id:[^\]]+\]\[Todo\]\]\n/)
+    expect(optionsOf(ws)).toEqual(STAGES)
+  })
+})
+
+test('the list a click opened: a click on a row picks it, Escape closes it, and Backspace still clears the field', async () => {
+  await withDraft(async (ws) => {
+    const { page } = ws
+    await startValue(page)
+    await page.keyboard.type('todo')
+    await page.keyboard.press('Enter')
+    await expect(stagePill(page)).toHaveText('Todo')
+
+    await stagePill(page).click()
+    await popup(page).locator('.mention-autocomplete-item', { hasText: 'Backlog' }).click()
+    await expect(stagePill(page)).toHaveText('Backlog')
+    await expect.poll(() => draftDrawer(ws)).toMatch(/:stage: \[\[id:[^\]]+\]\[Backlog\]\]\n/)
+
+    // A second click closes it, and a third opens it again.
+    await stagePill(page).click()
+    await expect(popup(page)).toBeVisible()
+    await page.waitForTimeout(400)
+    await stagePill(page).click()
+    await expect(popup(page)).toBeHidden()
+    await page.waitForTimeout(400)
+    await stagePill(page).click()
+    await expect(popup(page)).toBeVisible()
+
+    await page.keyboard.press('Escape')
+    await expect(popup(page)).toBeHidden()
+    await expect(stageRow(page).locator('.property-field-values .pill-widget')).toBeFocused()
+    await expect(stagePill(page)).toHaveText('Backlog')
+
+    await stagePill(page).click()
+    await expect(popup(page)).toBeVisible()
+    await page.keyboard.press('Backspace')
+    await expect(stageRow(page).locator('.property-field-values .outline-item-row[data-property-value-id]')).toHaveCount(0)
+    await expect(popup(page)).toBeHidden()
+    await expect.poll(() => draftDrawer(ws)).not.toContain(':stage:')
+  })
+})
