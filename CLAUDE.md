@@ -130,6 +130,14 @@ runs per row or per write, and measure a change with `pnpm efficiency`
 (`docs/plans/efficiency-audit.md`). Same hygiene as the other two; check it
 with them when the user asks "what's next?".
 
+The copy guide lives at `docs/voice-and-words.md` (since 2026-11-18): the
+voice, the words, the mechanics and the patterns for every string a person
+reads. Read it **before** writing or changing any such string: helper text,
+a placeholder, an empty state, a status line, a toast, a dialog, an error
+that reaches the screen, a tooltip, a first-run tip, a label. The strings
+themselves are listed in `docs/copy-audit.md`, and the rewrite that brings
+them to the guide is planned in `docs/plans/copy-rewrite.md`.
+
 These instructions apply to every session. Follow them without exception.
 
 ---
