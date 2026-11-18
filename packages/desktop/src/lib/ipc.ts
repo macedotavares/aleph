@@ -1,5 +1,5 @@
 import { historyScope } from './history-scope.js'
-import { DEFAULT_WORKSPACE_SETTINGS, MAP_SETTINGS_DEFAULT, type MapKept, type MapSettings, type WorkspaceSettings } from '@aleph/shared'
+import { DEFAULT_WORKSPACE_SETTINGS, MAP_SETTINGS_DEFAULT, type AddedPlace, type MapKept, type MapSettings, type WorkspaceSettings, type WorldPlace } from '@aleph/shared'
 import type { ConnectionStep, ConnectionsState, KeepEstimate, KeepParts, KeepProgress, KeptPage, KeptPageRef, OwnTagRole, WorkspaceOp } from '@aleph/shared'
 import type { ChangeSet, ChildPlace, ChildrenWindowRead, ConvertedToClone, EntriesWindowRead, ListWindow, ClearedTemplateMark, RemovedEmptyRow, RemovedValue, RemovedRow, MoveFill, OutlineEdit, OutlineEditAnswer, Clipping, InverseRelation, MapPin, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, RestoredBlock, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload, DayRows } from '@aleph/shared'
 import type {
@@ -166,6 +166,8 @@ declare global {
       setMapSettings(patch: Partial<MapSettings>): Promise<MapSettings>
       onMapSettingsChanged(callback: (settings: MapSettings) => void): () => void
       mapKept(): Promise<MapKept>
+      searchWorld(query: string, near: { lat: number; lon: number } | null): Promise<WorldPlace[]>
+      addWorldPlace(pick: WorldPlace): Promise<AddedPlace>
       clearMapKept(): Promise<MapKept>
       keepPageEstimate(url: string): Promise<KeepEstimate>
       keepPage(request: { url: string; title: string; parts: KeepParts }): Promise<KeptPage>
@@ -640,6 +642,16 @@ export function onMapSettingsChanged(callback: (settings: MapSettings) => void):
 /** What this Mac keeps of the map's pieces, and its clearing. */
 export async function mapKept(): Promise<MapKept> {
   return typeof window.aleph?.mapKept === 'function' ? window.aleph.mapKept() : { pieces: 0, bytes: 0 }
+}
+
+/** Places of the world a search names, near the map's centre (part 4); none with no bridge or before the yes. */
+export async function searchWorld(query: string, near: { lat: number; lon: number } | null): Promise<WorldPlace[]> {
+  return typeof window.aleph?.searchWorld === 'function' ? window.aleph.searchWorld(query, near) : []
+}
+
+/** A place of the world added to yours: its id, and the blocks the add made. */
+export function addWorldPlace(pick: WorldPlace): Promise<AddedPlace> {
+  return window.aleph.addWorldPlace(pick)
 }
 
 export async function clearMapKept(): Promise<MapKept> {

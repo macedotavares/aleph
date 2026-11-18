@@ -268,7 +268,7 @@ One commit each, the item ticked after the last.
 | 1 | The ground: MapLibre, the main process's tile path, the built-in world and its script, the kept store, the yes, the two styles, the section in the sidebar, the credit. Built 2026-11-18 | a day |
 | 2 | The pins: shared types, kept counts, the change set's part, pins, dots and the selected pin, the side pane, Made here, the lookup's centre. Built 2026-11-18 | a day |
 | 3 | Grouping and its motion, the group's click. Built 2026-11-18 | half a day |
-| 4 | The search, the world's places, Add to my places | a day |
+| 4 | The search, the world's places, Add to my places. Built 2026-11-18 | a day |
 | 5 | The coarse cut past zoom 5 with no network | half a day |
 
 ## Checked in part 1 (2026-11-18)
@@ -301,6 +301,31 @@ One commit each, the item ticked after the last.
   20 MB, where zoom 5 (a mid-sized country filling the window) draws zoom
   4's pieces larger, coarser, with no network. Recommended: (1), since the
   look stays and the email costs nothing; until the answer, nothing ships.
+
+## As built in part 4
+
+- The search (`MapSearch.tsx`) ranks your places by `rankByWords`, the
+  rule every list held in memory uses, eight at most, each with up to three
+  places above it. The world's come from Photon (`map/world-search.ts`)
+  300 ms after typing pauses, through the main process, with the map's
+  centre to two decimals (about a kilometre) and the client name "Aleph";
+  Photon names places in English, German and French, so another system
+  language gets each place's own name. A place's kind and where it is
+  read from Photon's `type`, else its OpenStreetMap tag ("Train station ·
+  Porto").
+- The line that asks, the first time: "What you type goes to Photon
+  (komoot), with the map's area; a place you add asks OpenStreetMap for the
+  places around it", with Not now and Search the world. The answer is this
+  computer's, beside the web's detail (`map.world`), and Settings ›
+  Places › Map has its switch.
+- Add to my places (`addWorldPlace`, `services/places.ts`) takes a place
+  you have by its name or one of its other names within 50 km of the pick,
+  so a Porto in Brazil is never Portugal's; otherwise the lookup Places
+  uses names the places above it at its point (the country above a city,
+  the city above a neighbourhood, the neighbourhood above anything finer),
+  each made once at its own centre. The pick keeps Photon's name. A street
+  takes an address's 50 m, anything finer 150 m. One undo step takes away
+  what it made; redo brings it back.
 
 ## As built in part 3
 

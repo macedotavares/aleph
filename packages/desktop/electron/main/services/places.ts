@@ -13,7 +13,7 @@ import type { Ctx } from './context.js'
 import { addPropertyValue, addTagProperty, createBlock, getPropertyDefinitions, getTagSchema, updatePropertyDefinition } from './blocks.js'
 import { addOwnTag, ownField, ownFieldId, ownTagName } from './own-roles.js'
 import { fieldRowId } from './tag-fields.js'
-import { FIELDS_KIND, OPTIONS_KIND, TAGS_BLOCK_ID, TEMPLATE_KIND } from '@aleph/shared'
+import { FIELDS_KIND, OPTIONS_KIND, TAGS_BLOCK_ID, TEMPLATE_KIND, type AddedPlace, type WorldGrain, type WorldPlace } from '@aleph/shared'
 
 /** How fine a place a note records: a street address, a neighbourhood, a city. */
 export type Precision = 'address' | 'neighbourhood' | 'city'
@@ -171,31 +171,123 @@ export async function placeFor(ctx: Ctx, reading: Reading, precision: Precision,
   ] as Array<[Grain, string | undefined]>).flatMap(([grain, name]): Array<[Grain, string]> =>
     name === undefined || name.trim() === '' ? [] : [[grain, name.trim()]],
   )
-  // Where each place to be made stands: asked only for those you don't
-  // have, the chain read as the transaction below will make it.
-  const at = new Map<Grain, { lat: number; lon: number }>()
-  if (centre !== undefined) {
-    const field = placePartOf(ctx)
-    let parent: string | null = null
-    // Once one is new, every place under it is new too.
-    let known = true
-    for (const [grain, name] of grains) {
-      const found: string | null = known ? placeFound(ctx, name, parent, field) : null
-      if (found !== null) {
-        parent = found
-        continue
-      }
-      known = false
-      if (grain === 'address') continue
-      const point = await centre(reading, grain).catch(() => null)
-      if (point !== null) at.set(grain, point)
-    }
-  }
+  const at = await centresFor(ctx, grains, reading, centre)
   return ctx.db.transaction(() => {
     const field = partOfField(ctx)
     let parent: string | null = null
     for (const [grain, name] of grains) parent = placeNamed(ctx, name, parent, at.get(grain) ?? reading, GRAIN_RADIUS[grain], field)
     return parent
+  })()
+}
+
+/**
+ * Where each place of a chain to be made stands: asked only for those you
+ * don't have, the chain read as the transaction that makes it will.
+ */
+async function centresFor(ctx: Ctx, grains: ReadonlyArray<readonly [Grain, string]>, reading: Reading, centre?: Centre): Promise<Map<Grain, { lat: number; lon: number }>> {
+  const at = new Map<Grain, { lat: number; lon: number }>()
+  if (centre === undefined) return at
+  const field = placePartOf(ctx)
+  let parent: string | null = null
+  // Once one is new, every place under it is new too.
+  let known = true
+  for (const [grain, name] of grains) {
+    const found: string | null = known ? placeFound(ctx, name, parent, field) : null
+    if (found !== null) {
+      parent = found
+      continue
+    }
+    known = false
+    if (grain === 'address') continue
+    const point = await centre(reading, grain).catch(() => null)
+    if (point !== null) at.set(grain, point)
+  }
+  return at
+}
+
+/** The reach a place of the world takes as it's added: its grain's, or a place's you'd name where you stand. */
+const WORLD_RADIUS: Record<WorldGrain, number> = {
+  country: GRAIN_RADIUS.country,
+  city: GRAIN_RADIUS.city,
+  neighbourhood: GRAIN_RADIUS.neighbourhood,
+  street: GRAIN_RADIUS.address,
+  other: 150,
+}
+
+/** The places of the lookup's above a place of the world, by its grain. */
+const ABOVE: Record<WorldGrain, Grain[]> = {
+  country: [],
+  city: ['country'],
+  neighbourhood: ['country', 'city'],
+  street: ['country', 'city', 'neighbourhood'],
+  other: ['country', 'city', 'neighbourhood'],
+}
+
+/** How near a place of yours by the same name stands to be the one picked: Porto in Portugal, never Porto Alegre's. */
+const SAME_PLACE_M = 50_000
+
+/** A place you have named `name`, or with it among its other names, within 50 km of a point; the nearest; or null. */
+export function placeYouHave(ctx: Ctx, name: string, at: { lat: number; lon: number }): string | null {
+  const rows = ctx.db
+    .prepare(
+      `SELECT id, geo FROM blocks
+        WHERE geo IS NOT NULL AND id NOT IN (SELECT block_id FROM trash)
+          AND (content = ? OR (aliases IS NOT NULL AND EXISTS (SELECT 1 FROM json_each(aliases) WHERE value = ?)))`,
+    )
+    .all(name, name) as Array<{ id: string; geo: string }>
+  let best: string | null = null
+  let bestM = SAME_PLACE_M
+  for (const r of rows) {
+    const point = parseGeo(r.geo)
+    if (point === null) continue
+    const m = metersBetween(point, at)
+    if (m <= bestM) {
+      best = r.id
+      bestM = m
+    }
+  }
+  return best
+}
+
+/**
+ * A place of the world added to yours (docs/plans/map-section.md, part 4):
+ * made as Places makes one, in the Library with the places' tag, its point
+ * and its grain's reach, under the places above it, which the lookup names
+ * in your system's language and which are made once each, each at the
+ * lookup's own centre. A pick that is a place you have, by its name or one
+ * of its other names, near it, is that one, and nothing is made. Answers
+ * the place and the blocks it made, for the one undo step.
+ */
+export async function addWorldPlace(ctx: Ctx, pick: WorldPlace, lookup: Lookup, centre?: Centre): Promise<AddedPlace> {
+  const have = placeYouHave(ctx, pick.name, pick)
+  if (have !== null) return { id: have, made: [] }
+  const reading: Reading = { lat: pick.lat, lon: pick.lon, accuracy: 0 }
+  const above = ABOVE[pick.grain]
+  const named: LookedUp = above.length === 0 ? {} : await lookup(reading, pick.grain === 'city' ? 'city' : 'neighbourhood')
+  const chain = above.flatMap((grain): Array<[Grain, string]> => {
+    const name = (named as Record<string, string | undefined>)[grain]?.trim()
+    return name === undefined || name === '' || name === pick.name ? [] : [[grain, name]]
+  })
+  const at = await centresFor(ctx, chain, reading, centre)
+  return ctx.db.transaction(() => {
+    const field = partOfField(ctx)
+    const made: string[] = []
+    let parent: string | null = null
+    for (const [grain, name] of chain) {
+      const found = placeFound(ctx, name, parent, field)
+      parent = found ?? placeNamed(ctx, name, parent, at.get(grain) ?? reading, GRAIN_RADIUS[grain], field)
+      if (found === null) made.push(parent)
+    }
+    const id = createBlock(ctx, pick.name, null, null, 'a0').block.id
+    addOwnTag(ctx, id, 'places')
+    ctx.db.prepare('UPDATE blocks SET geo = ?, radius = ? WHERE id = ?').run(`${pick.lat.toFixed(5)},${pick.lon.toFixed(5)}`, WORLD_RADIUS[pick.grain], id)
+    if (parent !== null) {
+      const parentName = (ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(parent) as string) ?? ''
+      addPropertyValue(ctx, { id: fieldRowId(id, field), blockId: id, propertyId: field }, parentName, parent)
+    }
+    made.push(id)
+    ctx.requestOrgSync()
+    return { id, made }
   })()
 }
 

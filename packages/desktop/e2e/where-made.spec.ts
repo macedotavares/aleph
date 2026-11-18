@@ -49,11 +49,13 @@ test('a row made with Places on links to where it was made, shown on its page', 
     await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Places' }).click()
     await expect(page.locator('.settings-pane-title')).toHaveText('Places')
     // Off, the switch alone: what's under it shows once it's on (your Inbox of 2026-11-17).
+    // The Map's group below stays, whatever Places records (docs/plans/map-section.md).
+    const MAP_ROWS = ['Draw streets and detail from the web', 'Search places in the world', 'Kept on this computer']
     const labels = page.locator('.settings-pane .settings-item-label')
-    await expect(labels).toHaveText(['Record where notes are made'])
+    await expect(labels).toHaveText(['Record where notes are made', ...MAP_ROWS])
     await expect(page.getByRole('button', { name: 'Name where you are…' })).toHaveCount(0)
     await page.getByLabel('Record where notes are made').click()
-    await expect(labels).toHaveText(['Record where notes are made', 'Where you are', 'How finely'])
+    await expect(labels).toHaveText(['Record where notes are made', 'Where you are', 'How finely', ...MAP_ROWS])
     await expect(page.getByRole('button', { name: 'Name where you are…' })).toBeVisible()
     await expect(page.getByText(/Aleph knows where you are, to within about \d+ metres/)).toBeVisible()
     await expect(page.getByRole('button', { name: 'Open location settings' })).toHaveCount(0)
@@ -69,7 +71,9 @@ test('a row made with Places on links to where it was made, shown on its page', 
     await page.keyboard.press('Escape')
 
     await expect.poll(() => workspaceText(ws.dir)).toMatch(/Written in Alvalade\n:PROPERTIES:\n(?:.*\n)*?:MADE_AT: \[\[id:[^\]]+\]\]/)
-    expect(asked).toBe(1)
+    // One request names the places; one for each of the three it makes asks
+    // where it stands (docs/plans/map-section.md, part 2).
+    expect(asked).toBe(4)
     const text = workspaceText(ws.dir)
     for (const place of ['Alvalade', 'Lisboa', 'Portugal']) expect(text).toContain(`* ${place}  :place:`)
 

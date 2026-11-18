@@ -162,6 +162,9 @@ function MapGroup() {
       <SettingsRow label="Draw streets and detail from the web" description="Each area you look at is asked of OpenFreeMap, which sees it and your internet address. Your notes and your places never go.">
         <Switch checked={map.detail === 'web'} onChange={(on) => void setMap({ detail: on ? 'web' : 'offline' })} label="Draw streets and detail from the web" />
       </SettingsRow>
+      <SettingsRow label="Search places in the world" description="What you type in the map’s search goes to Photon (komoot), with the map’s area to about a kilometre; a place you add asks OpenStreetMap for the places around it.">
+        <Switch checked={map.world === 'on'} onChange={(on) => void setMap({ world: on ? 'on' : 'off' })} label="Search places in the world" />
+      </SettingsRow>
       <SettingsRow label="Kept on this computer" description={kept === null ? '…' : keptWords(kept)}>
         {kept !== null && kept.pieces > 0 && (
           <button type="button" className="btn btn--ghost btn--icon" aria-label="Clear what the map keeps" title="Clear what the map keeps: it asks the web again as you look" onClick={() => void clearMapKept().then(setKept)}>

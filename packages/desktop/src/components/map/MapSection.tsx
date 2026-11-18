@@ -3,7 +3,7 @@ import '../../styles/map.css'
 import { LngLatBounds, Map as MapLibreMap, setWorkerUrl, type GeoJSONSource, type StyleSpecification } from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { MapDetail, MapPin } from '@aleph/shared'
+import type { MapDetail, MapPin, WorldPlace, WorldGrain } from '@aleph/shared'
 import { useNavigationContext } from '../../contexts/NavigationContext.js'
 import { useSidePane } from '../../contexts/SidePaneContext.js'
 import { useMapPins } from '../../hooks/useMapPins.js'
@@ -13,10 +13,16 @@ import { mapStyle, type MapScheme } from '../../lib/map/map-style.js'
 import { reachCircle } from '../../lib/map/reach.js'
 import { MOTION } from '../../lib/motion.js'
 import { openSettingsAt } from '../../lib/open-settings.js'
+import { addWorldPlace } from '../../lib/ipc.js'
+import { errorWords } from '../../lib/error-words.js'
+import { showToast } from '../../lib/toast.js'
+import { historyStore } from '../../services/history/index.js'
 import { MapAsk } from './MapAsk.js'
 import { MapCredit } from './MapCredit.js'
 import { MapPins } from './MapPins.js'
 import { PlacesHere } from './PlacesHere.js'
+import { MapSearch, type Picked } from './MapSearch.js'
+import { WorldMark } from './WorldMark.js'
 
 // The Map section (docs/plans/map-section.md). MapLibre draws the world from
 // pieces the main process answers (`aleph-map:`): the world built into the
@@ -43,6 +49,11 @@ setWorkerUrl(workerUrl)
 const CAMERA_KEY = 'aleph.map.camera'
 /** How long the map stays whole once hidden. */
 const RELEASE_MS = 15_000
+
+/** A picked place's flight: over `--motion-mark`, 600 ms; a jump under reduced motion. */
+const MARK_MS = 600
+/** How near the camera comes to a place of the world, by its grain. */
+const WORLD_ZOOM: Record<WorldGrain, number> = { country: 5, city: 11, neighbourhood: 14, street: 16, other: 16 }
 
 /** The view with no places and no camera kept: the whole world. */
 const WORLD = { center: [10, 28] as [number, number], zoom: 1.4 }
@@ -151,6 +162,9 @@ export default function MapSection({ shown }: { shown: boolean }) {
   const [selected, setSelected] = useState<string | null>(null)
   // Places that share one point, listed by a click on their group (part 3).
   const [listed, setListed] = useState<{ members: readonly MapPin[]; x: number; y: number } | null>(null)
+  // A place of the world the search picked, marked until it's added or another is picked (part 4).
+  const [marked, setMarked] = useState<WorldPlace | null>(null)
+  const [adding, setAdding] = useState(false)
   const { openToSide } = useSidePane()
   const { jumpToBlock } = useNavigationContext()
   // Whole while shown, and for RELEASE_MS after.
@@ -263,9 +277,13 @@ export default function MapSection({ shown }: { shown: boolean }) {
     // A pin's own count changing keeps its circle where it is.
   }, [map, loading, reach?.lat, reach?.lon, reach?.radius]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // A place gone (trashed, no place now) is no longer selected.
+  // A place gone (trashed, no place now) is no longer selected; one just
+  // added is selected before its pin arrives, and kept till it does.
+  const seen = useRef<string | null>(null)
   useEffect(() => {
-    if (selected !== null && pins !== null && !pins.some((p) => p.id === selected)) setSelected(null)
+    if (selected === null || pins === null) return
+    if (pins.some((p) => p.id === selected)) seen.current = selected
+    else if (seen.current === selected) setSelected(null)
   }, [pins, selected])
 
   // Back in view while still whole: the window may have changed size meanwhile.
@@ -281,6 +299,71 @@ export default function MapSection({ shown }: { shown: boolean }) {
     [openToSide],
   )
   const open = useCallback((id: string) => void jumpToBlock(id, 'map-pin'), [jumpToBlock])
+
+  // The search's centre: the map's, for the world's places near it first.
+  const near = useCallback(() => {
+    if (map === null) return null
+    const { lat, lng } = map.getCenter()
+    return { lat, lon: lng }
+  }, [map])
+
+  /** The camera to a picked place, clear of the chrome, over `mark`. */
+  const flyTo = useCallback(
+    (lat: number, lon: number, zoom: number) => {
+      if (map === null) return
+      const inset = chromeInsets()
+      map.flyTo({ center: [lon, lat], zoom, padding: { top: inset.top, left: inset.left, right: inset.right, bottom: 0 }, duration: reduced() ? 0 : MARK_MS, essential: true })
+    },
+    [map],
+  )
+
+  const picked = useCallback(
+    (pick: Picked) => {
+      if (map === null) return
+      if (pick.kind === 'yours') {
+        setMarked(null)
+        flyTo(pick.pin.lat, pick.pin.lon, Math.max(map.getZoom(), 13))
+        select(pick.pin.id)
+        return
+      }
+      setMarked(pick.place)
+      flyTo(pick.place.lat, pick.place.lon, WORLD_ZOOM[pick.place.grain])
+    },
+    [map, flyTo, select],
+  )
+
+  // Added: made as Places makes one, one undo step taking away what it made.
+  const add = useCallback(async () => {
+    if (marked === null) return
+    setAdding(true)
+    try {
+      const added = await addWorldPlace(marked)
+      if (added.made.length > 0) {
+        const label = `Add ${marked.name} to my places`
+        historyStore.record(
+          label,
+          [
+            {
+              kind: 'connectionStep',
+              step: {
+                app: null,
+                label,
+                undo: [...added.made].reverse().map((id) => ({ op: 'take-away' as const, id })),
+                redo: added.made.map((id) => ({ op: 'bring-back' as const, id })),
+              },
+            },
+          ],
+          null,
+        )
+      }
+      setMarked(null)
+      select(added.id)
+    } catch (err) {
+      showToast(errorWords(err, 'The place couldn’t be added.'))
+    } finally {
+      setAdding(false)
+    }
+  }, [marked, select])
 
   return (
     <div className={`map-view${loading ? ' map-view--loading' : ''}`} aria-label="Map">
@@ -299,6 +382,10 @@ export default function MapSection({ shown }: { shown: boolean }) {
           }}
           onClose={() => setListed(null)}
         />
+      )}
+      {map !== null && !loading && marked !== null && <WorldMark map={map} place={marked} adding={adding} onAdd={() => void add()} />}
+      {map !== null && !loading && pins !== null && settings !== null && (
+        <MapSearch pins={pins} world={settings.world} near={near} onAnswerWorld={(world) => void setSettings({ world })} onPick={picked} />
       )}
       {detail === 'unasked' && !loading && <MapAsk onAnswer={(next) => void setSettings({ detail: next })} />}
       {detail !== null && detail !== 'unasked' && !loading && pins !== null && pins.length === 0 && (

@@ -4003,9 +4003,20 @@ under the sidebar's and the titlebar's frosted glass.
   never split, and a click on their group lists them. The selected place
   keeps its own pin.
 
-Not built yet, by part: the search of your places and the world's, and Add
-to my places (part 4); the coarse cut past zoom 5 for an area never seen
-with no network (part 5).
+- **The search** (part 4): a field at the map's top left. Your places come
+  first, at once, matched by the rule every search uses, each with the
+  places above it. Places in the world come under them after a pause in
+  typing, from Photon (komoot), only after a yes the search asks for the
+  first time (Settings › Places › Map has the switch), with what was typed
+  and the map's centre to about a kilometre. Picking one of yours flies the
+  map to it and selects it; picking one of the world's flies there and
+  marks it, with Add to my places, which makes it as Places makes a place,
+  the places above it named by OpenStreetMap's lookup and made once each,
+  in one undo step. A pick on a place you have, by name or another name,
+  nearby, selects that one.
+
+Not built yet: the coarse cut past zoom 5 for an area never seen with no
+network (part 5).
 
 ---
 

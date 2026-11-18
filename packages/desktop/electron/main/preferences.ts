@@ -78,7 +78,10 @@ function readPlaces(raw: unknown): Preferences['places'] {
 /** The map's switch as written, or as a window sent it: anything else is unasked. */
 export function readMapSettings(raw: unknown): MapSettings {
   const m = raw !== null && typeof raw === 'object' ? (raw as Record<string, unknown>) : {}
-  return { detail: m['detail'] === 'web' || m['detail'] === 'offline' ? m['detail'] : 'unasked' }
+  return {
+    detail: m['detail'] === 'web' || m['detail'] === 'offline' ? m['detail'] : 'unasked',
+    world: m['world'] === 'on' || m['world'] === 'off' ? m['world'] : 'unasked',
+  }
 }
 
 /** The preferences, read once and kept; a change writes them through. */

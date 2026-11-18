@@ -11,11 +11,40 @@
  */
 export type MapDetail = 'unasked' | 'web' | 'offline'
 
+/**
+ * Whether the map's search also asks the world (part 4): what you type goes
+ * to Photon, with the map's area; a place you add asks OpenStreetMap for
+ * the places above it. Asked by a line in the search the first time.
+ */
+export type MapWorldSearch = 'unasked' | 'on' | 'off'
+
 export interface MapSettings {
   detail: MapDetail
+  world: MapWorldSearch
 }
 
-export const MAP_SETTINGS_DEFAULT: MapSettings = { detail: 'unasked' }
+export const MAP_SETTINGS_DEFAULT: MapSettings = { detail: 'unasked', world: 'unasked' }
+
+/** How fine a place of the world is: what reach it takes when added. */
+export type WorldGrain = 'country' | 'city' | 'neighbourhood' | 'street' | 'other'
+
+/** A place of the world the map's search found (part 4). */
+export interface WorldPlace {
+  name: string
+  lat: number
+  lon: number
+  grain: WorldGrain
+  /** What it is, in a word or two: City, Neighbourhood, Restaurant. */
+  kind: string
+  /** Where it is: its town, or its country. */
+  where: string
+}
+
+/** A place added from the world: its id, the blocks the add made (itself and the places above it it made), none when you had it. */
+export interface AddedPlace {
+  id: string
+  made: string[]
+}
 
 /** What this computer keeps of the map's pieces fetched from the web, in app data. */
 export interface MapKept {

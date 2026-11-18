@@ -9,7 +9,9 @@
 // unchanged.
 
 import { MAKES_ROWS, lookupCentre, lookupPlace, type Places, type PlacesSettings } from '../places.js'
-import { namePlaceHere, placeFor } from '../services/places.js'
+import { addWorldPlace, namePlaceHere, placeFor } from '../services/places.js'
+import { searchWorld } from '../map/world-search.js'
+import type { WorldPlace } from '@aleph/shared'
 import type { ArticleBlock, KeepParts, KeepProgress, KeptPage, KeptPageRef } from '@aleph/shared'
 import { ARCHIVES, capturePicture, estimateKeep, foldCopy, readArticle } from '../keep-page.js'
 import { keptPagesOf, makeKeptPage } from '../services/keep-page.js'
@@ -19,7 +21,7 @@ import type { MapPieces } from '../map/map-pieces.js'
 import { readMapSettings } from '../preferences.js'
 import { HAS_WINDOW_MATERIAL, IS_MAC, LOCATION_SETTINGS_URL, liveSystemScheme, revealFiles } from '../platform.js'
 import { overCapture, refreshCaptureKey } from '../capture-window.js'
-import { BrowserWindow, dialog, ipcMain, nativeTheme, shell, systemPreferences } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, nativeTheme, net, shell, systemPreferences } from 'electron'
 import { takeOpenUrl } from '../url-scheme.js'
 import {
   DEFAULT_WORKSPACE_SETTINGS,
@@ -556,6 +558,27 @@ export function registerIpc(deps: IpcDeps): void {
     return next
   })
   ipcMain.handle('aleph:map_kept', () => deps.mapPieces?.()?.keptSummary() ?? { pieces: 0, bytes: 0 })
+  // The map's search of the world (part 4): Photon, after the yes; and a
+  // place it found added to yours, named above by the lookup Places uses.
+  const worldOn = () => readMapSettings(deps.preferences?.get().map).world === 'on'
+  ipcMain.handle('aleph:search_world', async (_e, args: { query?: unknown; near?: unknown }) => {
+    if (!worldOn() || typeof args?.query !== 'string') return []
+    const near = args.near as { lat?: unknown; lon?: unknown } | null | undefined
+    const point = near != null && typeof near.lat === 'number' && typeof near.lon === 'number' ? { lat: near.lat, lon: near.lon } : null
+    return searchWorld(args.query, point, app.getLocale(), async (url, headers) => {
+      const res = await net.fetch(url, { headers })
+      if (!res.ok) throw new Error(`Photon answered ${res.status}`)
+      return res.json()
+    }, 'Aleph')
+  })
+  ipcMain.handle('aleph:add_world_place', async (_e, pick: WorldPlace) => {
+    const ctx = deps.getCtx()
+    if (ctx === null) throw AppError.invalidInput('No workspace is open')
+    if (!worldOn()) throw AppError.invalidInput('Searching places in the world is off')
+    const valid = typeof pick?.name === 'string' && pick.name.trim() !== '' && Number.isFinite(pick.lat) && Number.isFinite(pick.lon)
+    if (!valid) throw AppError.invalidInput('Not a place')
+    return addWorldPlace(ctx, { ...pick, name: pick.name.trim() }, lookupPlace, lookupCentre)
+  })
   ipcMain.handle('aleph:clear_map_kept', () => deps.mapPieces?.()?.clear() ?? { pieces: 0, bytes: 0 })
   // Settings › Connections (docs/plans/mcp-and-api.md).
   ipcMain.handle('aleph:get_connections', () => deps.connections?.state() ?? null)

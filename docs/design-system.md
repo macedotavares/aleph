@@ -413,10 +413,10 @@ chip whose figure is open (`data-open`) wears the same fill for as long
 as the figure shows, several at once; only the keyboard's traversal
 selection hides the caret.
 
-### Map ✅ (parts 1 to 3, added 2026-11-18)
+### Map ✅ (parts 1 to 4, added 2026-11-18)
 
 The Map section (`docs/plans/map-section.md`): its ground, part 1, its
-pins, part 2, and their groups, part 3.
+pins, part 2, their groups, part 3, and its search, part 4.
 
 - **The palette**: nineteen `--map-*` tokens in `tokens.css`, `light-dark()`
   pairs as the code colours are: land, residential land, park, wood, water,
@@ -466,6 +466,22 @@ pins, part 2, and their groups, part 3.
   point, an `.overlay-surface` under their group, a row a place with its
   count in `--ink-faint`, rows hovering on `--surface-hover`. It pops at
   `base` and leaves at `quick`.
+
+- **The search** (part 4, `.map-search`): a 32px field on the overlay glass
+  with a `--rule` edge and `--shadow-sm`, Fluent's `search` at 16px in
+  `--ink-faint`, the edge taking `--color-accent-border-focus` with focus
+  (the input inside takes no ring, as a caret's field doesn't). Its list is
+  an `.overlay-surface` under it: rows of a name at the body size and a line
+  in `--ink-faint` at the caption size, the active row on `--surface-hover`;
+  the world's part under a hairline with its caption heading, the first
+  time's line in `--ink-muted` with a ghost and a primary button. It pops
+  at `base`; the camera flies to a pick over `mark`, jumping under reduced
+  motion.
+- **A place of the world** (part 4, `.map-world-mark`): a 14px ring in
+  `--accent` on `--surface` at its point, and above it an `.overlay-surface`
+  card with its name, semibold, its kind and town in `--ink-faint`, and Add
+  to my places, a primary button. Added, the mark goes and the new pin
+  shows selected.
 
 The section's layer (`.map-view`) is the Graph's: fixed under the sidebar
 and the titlebar, whose own blur frosts it, and kept after its first visit

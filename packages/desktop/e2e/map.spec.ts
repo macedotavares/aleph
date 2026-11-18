@@ -215,7 +215,7 @@ ${drawer(PORTO, `:GEO: 41.15,-8.61\n:RADIUS: 10000\n:within: [[id:${PORTUGAL}][P
 ${drawer(CASA, `:GEO: 41.1652,-8.6106\n:RADIUS: 150\n:within: [[id:${PORTO}][Porto]]\n`)}*** Kitchen  :place:
 ${drawer(KITCHEN, `:GEO: 41.1652,-8.6106\n:RADIUS: 150\n:within: [[id:${PORTO}][Porto]]\n`)}** Properties
 ${drawer('00000000-0000-0000-0000-000000000005')}*** within
-${drawer(WITHIN, ':TYPE: node\n:MULTI: false\n:PART_OF: t\n')}`
+${drawer(WITHIN, ':TYPE: node\n:MULTI: false\n:PART_OF: t\n:ALEPH_ROLE: place-within\n')}`
 
 const pin = (page: Page, id: string) => page.locator(`.map-view [data-place="${id}"]`)
 
@@ -302,5 +302,76 @@ test('every place is a pin with its notes, opened by a click beside the map and 
     await expect(pin(page, CASA)).toHaveText('3')
   } finally {
     await ws.close()
+  }
+})
+
+// Part 4, the search: your places first, at once; the world's only after
+// the yes, each request to a stand-in recorded; a place of the world added to
+// yours with the places above it, in one undo step.
+async function server(answer: (url: URL) => unknown): Promise<{ url: string; asked: URL[]; close: () => Promise<void> }> {
+  const asked: URL[] = []
+  const s: Server = createServer((req, res) => {
+    const url = new URL(req.url ?? '/', 'http://stand-in')
+    asked.push(url)
+    res.writeHead(200, { 'Content-Type': 'application/json' })
+    res.end(JSON.stringify(answer(url)))
+  })
+  await new Promise<void>((resolve) => s.listen(0, '127.0.0.1', resolve))
+  return { url: `http://127.0.0.1:${(s.address() as AddressInfo).port}`, asked, close: () => new Promise((resolve) => s.close(() => resolve())) }
+}
+
+test('the search finds your places at once, and the world’s after a yes, one of which is added to yours in one undo step', async () => {
+  const photon = await server(() => ({
+    features: [{ geometry: { coordinates: [-8.6146, 41.1457] }, properties: { name: 'Torre dos Clérigos', type: 'house', osm_key: 'tourism', osm_value: 'attraction', city: 'Porto', country: 'Portugal' } }],
+  }))
+  const nominatim = await server((url) => ({
+    lat: url.searchParams.get('zoom') === '16' ? '41.1462' : url.searchParams.get('lat'),
+    lon: url.searchParams.get('zoom') === '16' ? '-8.6141' : url.searchParams.get('lon'),
+    address: { neighbourhood: 'Vitória', city: 'Porto', country: 'Portugal' },
+  }))
+  const ws = await launchWith(PLACES, { env: { ALEPH_MAP_URL: 'http://127.0.0.1:9', ALEPH_PHOTON_URL: photon.url, ALEPH_PLACES_URL: nominatim.url } })
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Map')
+    await settled(page)
+    await page.locator('.map-ask').getByRole('button', { name: 'Keep it offline' }).click()
+    const search = page.getByRole('searchbox', { name: 'Search places' })
+    const results = page.getByRole('listbox', { name: 'Places' })
+
+    // Yours at once, with the places above; the world waits for a yes, nothing sent.
+    await search.fill('Ca')
+    await expect(results.getByRole('option')).toHaveText([/^CasaPorto, Portugal$/])
+    await expect(results).toContainText('What you type goes to Photon')
+    await page.waitForTimeout(500)
+    expect(photon.asked).toHaveLength(0)
+    await page.keyboard.press('Enter')
+    await expect(pin(page, CASA)).toHaveAttribute('data-selected', 'true')
+
+    // The yes, then the world under yours, what was typed and no more sent.
+    await search.fill('Torre')
+    await results.getByRole('button', { name: 'Search the world' }).click()
+    await expect(results.getByRole('option')).toHaveText([/^Torre dos ClérigosAttraction · Porto$/])
+    expect(photon.asked.at(-1)!.searchParams.get('q')).toBe('Torre')
+    await results.getByRole('option').click()
+    const card = page.getByRole('group', { name: 'Torre dos Clérigos' })
+    await expect(card).toBeVisible()
+    await card.getByRole('button', { name: 'Add to my places' }).click()
+
+    // Added: the tower and Vitória above it, Porto and Portugal taken as you have them.
+    const tower = page.locator('.map-view [aria-label="Torre dos Clérigos, no notes"]')
+    await expect(tower).toHaveAttribute('data-selected', 'true')
+    await expect(page.locator('.side-pane .hoist-title', { hasText: 'Torre dos Clérigos' }).first()).toBeVisible()
+    expect(nominatim.asked.map((u) => u.searchParams.get('zoom'))).toEqual(['16', '16'])
+
+    // One undo step takes both away; redo brings them back.
+    await page.locator('.map-canvas').click({ position: { x: 600, y: 600 } })
+    await page.keyboard.press('Meta+z')
+    await expect(tower).toHaveCount(0)
+    await page.keyboard.press('Meta+Shift+z')
+    await expect(page.locator('.map-view [aria-label="Torre dos Clérigos, no notes"]')).toHaveCount(1)
+  } finally {
+    await ws.close()
+    await photon.close()
+    await nominatim.close()
   }
 })

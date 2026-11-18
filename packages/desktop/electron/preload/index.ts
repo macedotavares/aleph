@@ -271,6 +271,8 @@ const api = {
     return () => ipcRenderer.removeListener('aleph:map-settings-changed', listener)
   },
   mapKept: (): Promise<unknown> => ipcRenderer.invoke('aleph:map_kept'),
+  searchWorld: (query: string, near: unknown): Promise<unknown> => ipcRenderer.invoke('aleph:search_world', { query, near }),
+  addWorldPlace: (pick: unknown): Promise<unknown> => ipcRenderer.invoke('aleph:add_world_place', pick),
   clearMapKept: (): Promise<unknown> => ipcRenderer.invoke('aleph:clear_map_kept'),
   /** Keep page (docs/plans/keep-page.md): the size before you commit, the keep, and its progress. */
   keepPageEstimate: (url: string): Promise<unknown> => ipcRenderer.invoke('aleph:keep_page_estimate', url),
