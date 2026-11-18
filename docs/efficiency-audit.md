@@ -1481,7 +1481,14 @@ as the load writes them. **Test**: a load leaves no day to count.
   every date value in the workspace, 3,287 at 100k, 2 to 6 ms warm. In the
   probe it took 16 ms on the day's open, and 114 to 123 ms cold after a Tab
   or a paste on the day. It grows with the dates a workspace holds. Filed
-  under Performance.
+  under Performance. **✅ 2026-11-18** (migration v38,
+  `DATE_VALUES_COVERING_DAY_SQL`): a day or a moment is found by its date
+  in an index of its own, and a range in an index of the ranges by their
+  last day, so a day reads the ranges that end on it or after. At 30,000
+  date values, one in twenty a range over ten years, the old rule took 6 to
+  7 ms on any day; the new read takes 0.01 ms on a day of this week and
+  0.25 ms on the oldest day, which reads every range. `date-values.test.ts`
+  holds it to the old rule over random values and to its two indexes.
 - **The Trash's entries render about twice since EA10**: 1,485 components
   where 712 for showoff's 13 entries, in 14 commits where 10, each entry's
   path three times where once; its felt time the same (0.36 s).

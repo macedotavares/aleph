@@ -80,7 +80,18 @@ export const DATE_END_MOMENT_SQL = `(CASE WHEN length(${DATE_LAST_POINT_SQL}) > 
 export const DATE_FIELD_SQL = "bp.property_id IN (SELECT id FROM property_definitions WHERE type = 'date')"
 
 /**
- * A Date value on `bpv` that the day `?` falls in, a day and a moment on it,
- * a range covering it. Binds two `?`: the day, twice.
+ * The ids of the Date values the day `?` falls in: a day or a moment on it,
+ * found by its first ten characters, and a range covering it, found among
+ * the ranges that end on the day or after (migration v38's two indexes,
+ * whose WHERE these repeat, named so the planner never reads a field's every
+ * value). Binds three `?`: the day, three times. Today's page reads its own
+ * values and the ranges still running, never every date in the workspace.
  */
-export const DATE_COVERS_DAY_SQL = `(${DATE_FIELD_SQL} AND ${DATE_FIRST_DAY_SQL} <= ? AND ${DATE_LAST_DAY_SQL} >= ?)`
+export const DATE_VALUES_COVERING_DAY_SQL = `
+  SELECT bpv.id FROM block_property_values bpv INDEXED BY idx_bpv_date_day JOIN block_properties bp ON bp.id = bpv.property_id
+   WHERE substr(bpv.value, 1, 10) = ? AND bpv.value GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]*' AND instr(bpv.value, '/') = 0
+     AND ${DATE_FIELD_SQL}
+  UNION
+  SELECT bpv.id FROM block_property_values bpv INDEXED BY idx_bpv_date_range JOIN block_properties bp ON bp.id = bpv.property_id
+   WHERE bpv.value GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]*/*' AND substr(bpv.value, instr(bpv.value, '/') + 1, 10) >= ? AND substr(bpv.value, 1, 10) <= ?
+     AND ${DATE_FIELD_SQL}`

@@ -57,7 +57,7 @@ import { resolveTagForTemplateBlock, syncTagTemplate,
   reconcileTagFields,
 } from './blocks.js'
 import { assertNotIntoCalendar, calendarDayDate, isCalendarBlock } from './calendar-blocks.js'
-import { DATE_COVERS_DAY_SQL } from './date-values.js'
+import { DATE_VALUES_COVERING_DAY_SQL } from './date-values.js'
 import { isTagBlock, isTagContainerOnTag, routeUnderTag } from './tag-containers.js'
 import { isPropertyDefinition } from './properties-anchor.js'
 import { positionAfterLast } from './positions.js'
@@ -1918,7 +1918,7 @@ function holderRefs(ctx: Ctx, blockId: string): HolderRef[] {
   // block holding a pill of it, and on a day's page the Date values whose
   // span covers it. In one OR the day's branch made every value a candidate,
   // a page's or a day's alike.
-  const days = dayDate === null ? '' : `UNION SELECT bpv.id FROM block_properties bp JOIN block_property_values bpv ON bpv.property_id = bp.id WHERE ${DATE_COVERS_DAY_SQL}`
+  const days = dayDate === null ? '' : `UNION ${DATE_VALUES_COVERING_DAY_SQL}`
   return (
     rawAll(
       ctx,
@@ -1940,7 +1940,7 @@ function holderRefs(ctx: Ctx, blockId: string): HolderRef[] {
       blockId,
       blockId,
       blockId,
-      ...(dayDate === null ? [] : [dayDate, dayDate]),
+      ...(dayDate === null ? [] : [dayDate, dayDate, dayDate]),
       LIBRARY_BLOCK_ID,
     ) as Array<[string, string, string, string]>
   ).map(([key, propertyId, holder, placement]) => ({ key, propertyId, blockId: holder, placementId: placement }))
