@@ -109,3 +109,189 @@ test('adding a tag sweeps its colour over the text once, a wrapped block as one'
     await ws.close()
   }
 })
+
+const LONGER = Array.from({ length: 6 }, () => LONG).join('. ')
+const WRAPPED = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** ${LONGER}
+${drawer('aa000000-0000-4000-a000-000000000a03')}** Library
+${drawer('00000000-0000-0000-0000-000000000002')}** Tags
+${drawer('00000000-0000-0000-0000-000000000004')}*** trip
+${drawer('aa000000-0000-4000-a000-000000000a10', ':COLOR: green\n')}`
+
+/**
+ * Each full line of `el`'s text, frozen mid-wave: its ink's right edge, and
+ * where the band stands on it, the middle of its glyph pixels nearer the
+ * tag's colour than the ink. Read from the screenshot's pixels.
+ */
+async function bandByLine(page: Page, el: ReturnType<typeof editorOf>) {
+  const lines = await el.evaluate((root) => {
+    const range = document.createRange()
+    range.selectNodeContents(root)
+    // A line's rects joined: the space a line ends on has a rect of its own.
+    const byTop = new Map<number, { left: number; right: number; top: number; height: number }>()
+    for (const r of range.getClientRects()) {
+      if (r.width === 0) continue
+      const line = byTop.get(Math.round(r.top))
+      byTop.set(Math.round(r.top), {
+        left: Math.min(line?.left ?? r.left, r.left),
+        right: Math.max(line?.right ?? r.right, r.right),
+        top: r.top,
+        height: Math.max(line?.height ?? 0, r.height),
+      })
+    }
+    // A colour as sRGB bytes, whatever space the style writes it in.
+    const bytes = (css: string) => {
+      const g = new OffscreenCanvas(1, 1).getContext('2d')!
+      g.fillStyle = css
+      g.fillRect(0, 0, 1, 1)
+      return [...g.getImageData(0, 0, 1, 1).data.slice(0, 3)]
+    }
+    const probe = document.createElement('span')
+    probe.style.color = 'var(--tag-green)'
+    root.appendChild(probe)
+    const tint = bytes(getComputedStyle(probe).color)
+    probe.remove()
+    const rects = [...byTop.values()].sort((a, b) => a.top - b.top)
+    return {
+      rects: rects.slice(0, -1).map((r) => ({ x: r.left, y: r.top, width: r.right - r.left, height: r.height })),
+      tint,
+      ink: bytes(root.style.getPropertyValue('--wave-ink')),
+    }
+  })
+  const out: { inkRight: number | null; band: number | null }[] = []
+  for (const r of lines.rects) {
+    const clip = { x: Math.floor(r.x), y: Math.floor(r.y), width: Math.ceil(r.width), height: Math.ceil(r.height) }
+    const png = await page.screenshot({ clip, scale: 'device', animations: 'allow', caret: 'hide' })
+    out.push(
+      await page.evaluate(
+        async ({ b64, clip, tint: t, ink: k }) => {
+          const bytes = Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0))
+          const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
+          const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
+          const g = canvas.getContext('2d')!
+          g.drawImage(bitmap, 0, 0)
+          const d = g.getImageData(0, 0, bitmap.width, bitmap.height).data
+          const scale = bitmap.width / clip.width
+          const bg = [d[0]!, d[1]!, d[2]!]
+          const dist = (i: number, c: number[]) => Math.abs(d[i]! - c[0]!) + Math.abs(d[i + 1]! - c[1]!) + Math.abs(d[i + 2]! - c[2]!)
+          // A glyph's pixel is the background blended with one colour: how
+          // far the pixel lies off the blend line toward `c`, and how much of
+          // `c` it holds. A grey edge of a dark letter fits the ink's line,
+          // though its distance to a green may be the shorter.
+          const fit = (i: number, c: number[]) => {
+            const v = [0, 1, 2].map((j) => c[j]! - bg[j]!)
+            const w = [0, 1, 2].map((j) => d[i + j]! - bg[j]!)
+            const a = (w[0]! * v[0]! + w[1]! * v[1]! + w[2]! * v[2]!) / (v[0]! ** 2 + v[1]! ** 2 + v[2]! ** 2)
+            return { off: [0, 1, 2].reduce((s, j) => s + (w[j]! - a * v[j]!) ** 2, 0), share: a }
+          }
+          let right = -1
+          let sum = 0
+          let n = 0
+          for (let y = 0; y < bitmap.height; y++) {
+            for (let x = 0; x < bitmap.width; x++) {
+              const i = (y * bitmap.width + x) * 4
+              if (dist(i, bg) <= 120) continue
+              right = Math.max(right, x + 1)
+              const [tinted, inked] = [fit(i, t), fit(i, k)]
+              if (tinted.share > 0.6 && tinted.off < inked.off) {
+                sum += x
+                n++
+              }
+            }
+          }
+          return { inkRight: right < 0 ? null : clip.x + right / scale, band: n === 0 ? null : clip.x + sum / n / scale }
+        },
+        { b64: png.toString('base64'), clip, tint: lines.tint, ink: lines.ink },
+      ),
+    )
+  }
+  return { lines: lines.rects, out }
+}
+
+/**
+ * Tags the row that starts with `start`, freezes its wave at the middle of
+ * the sweep, where the band crosses the text's middle, and holds every full
+ * line to it: ink to the line's end, the band in one column. The sweep's
+ * length, for the caller.
+ */
+async function tagAndHoldColumn(page: Page, start: string): Promise<number> {
+  await caretAtEnd(page, start)
+  await page.keyboard.type(' #tri')
+  await expect(page.locator('.mention-autocomplete-item--selected')).toContainText('trip')
+  await page.keyboard.press('Enter')
+  const editor = editorOf(page, start)
+  await expect(editor).toHaveAttribute('data-tag-wave', '')
+  // Its tags follow its last word: the text is an inline run.
+  expect(await editor.evaluate((el) => getComputedStyle(el).display)).toBe('inline')
+  const duration = await editor.evaluate((el) => {
+    const wave = el.getAnimations().find((a) => 'backgroundPosition' in ((a.effect as KeyframeEffect).getKeyframes()[0] ?? {}))!
+    wave.pause()
+    const total = Number(wave.effect!.getTiming().duration)
+    wave.currentTime = total / 2
+    return total
+  })
+  const { lines, out } = await bandByLine(page, editor)
+  expect(lines.length).toBeGreaterThanOrEqual(3)
+  const middle = lines[0]!.x + lines[0]!.width / 2
+  for (const [i, line] of out.entries()) {
+    // Ink to the line's end: a line past the gradient's reach drew none.
+    expect(line.inkRight, `line ${i + 1}'s ink`).not.toBeNull()
+    expect(line.inkRight!, `line ${i + 1}'s ink`).toBeGreaterThan(lines[i]!.x + lines[i]!.width - 12)
+    // The band on every line, in one column at the text's middle.
+    expect(line.band, `line ${i + 1}'s band`).not.toBeNull()
+    expect(Math.abs(line.band! - middle), `line ${i + 1}'s band`).toBeLessThan(lines[0]!.width * 0.08)
+  }
+  return duration
+}
+
+test('a wrapped row takes the wave as one column: every line keeps its ink, the band at one place on each', async () => {
+  const ws = await launchWith(WRAPPED)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    const duration = await tagAndHoldColumn(page, 'A long note')
+    // Unhurried: 1.2 s on the shortest row, up to 2 s across a wide one.
+    expect(duration).toBeGreaterThanOrEqual(1200)
+  } finally {
+    await ws.close()
+  }
+})
+
+const UNKNOWN = Array.from({ length: 8 }, () => 'Zorblet quaxim vrennad plotharin skeevo mirtangle').join(' ')
+const MISSPELT = WRAPPED.replace(LONGER, UNKNOWN)
+
+/** The spell checker's dots under `el`'s text: its red pixels, the ink and the ground being grey. */
+async function spellingDots(page: Page, el: ReturnType<typeof editorOf>): Promise<number> {
+  const b = (await el.boundingBox())!
+  const clip = { x: Math.floor(b.x), y: Math.floor(b.y), width: Math.ceil(b.width), height: Math.ceil(b.height) + 4 }
+  const png = await page.screenshot({ clip, scale: 'device', caret: 'hide' })
+  return page.evaluate(async (b64) => {
+    const bytes = Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0))
+    const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
+    const g = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d')!
+    g.drawImage(bitmap, 0, 0)
+    const d = g.getImageData(0, 0, bitmap.width, bitmap.height).data
+    let red = 0
+    for (let i = 0; i < d.length; i += 4) if (d[i]! - d[i + 1]! > 80) red++
+    return red
+  }, png.toString('base64'))
+}
+
+test('a word the spell checker marks takes the band as the words around it do', async () => {
+  const ws = await launchWith(MISSPELT)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    await page.keyboard.press('Meta+,')
+    await page.getByRole('switch', { name: 'Spellcheck' }).click()
+    await page.keyboard.press('Escape')
+    // Every word made up, so every word marked: the checker reads a row once it's focused.
+    const editor = editorOf(page, 'Zorblet')
+    await caretAtEnd(page, 'Zorblet')
+    await expect.poll(() => spellingDots(page, editor), { timeout: 10000 }).toBeGreaterThan(200)
+    await tagAndHoldColumn(page, 'Zorblet')
+  } finally {
+    await ws.close()
+  }
+})

@@ -1,7 +1,8 @@
 // The tag wave (design-system D41): when a tag lands on a block, a band of
 // the tag's colour sweeps once over the characters, left to right. The band
-// is one gradient across the text's box, clipped to the glyphs, so a block
-// that wraps takes the wave as one block, every line at once.
+// is a gradient as wide as the text's box, clipped to the glyphs, each line
+// taking its own copy (`box-decoration-break: clone`, outliner.css), so a
+// block that wraps takes the wave as one column, every line at once.
 
 const reducedMotion =
   typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null
@@ -21,10 +22,11 @@ function settle(el: HTMLElement): void {
   for (const p of ['--wave-ink', '--wave-tint', '--wave-width']) el.style.removeProperty(p)
 }
 
-/** The sweep's length: brief on a short row, a little longer across a wide
- *  block, so the band travels at a steady pace. */
+/** The sweep's length: unhurried on a short row, a little longer across a
+ *  wide block, so the band travels at a steady pace. Twice the first
+ *  600–1000 ms, at your word of 2026-11-17: a subtle delight, no flash. */
 export function tagWaveDuration(width: number): number {
-  return Math.round(Math.min(1000, Math.max(600, 500 + width * 0.6)))
+  return Math.round(Math.min(2000, Math.max(1200, 1000 + width * 1.2)))
 }
 
 export function playTagWave(el: HTMLElement, tint: string): void {

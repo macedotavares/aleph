@@ -17,9 +17,9 @@ describe('the tag-added signal', () => {
 })
 
 describe('the wave', () => {
-  it('is brief on a short row and a little longer across a wide block', () => {
-    expect(tagWaveDuration(80)).toBe(600)
-    expect(tagWaveDuration(400)).toBe(740)
-    expect(tagWaveDuration(2000)).toBe(1000)
+  it('is unhurried on a short row and a little longer across a wide block', () => {
+    expect(tagWaveDuration(80)).toBe(1200)
+    expect(tagWaveDuration(400)).toBe(1480)
+    expect(tagWaveDuration(2000)).toBe(2000)
   })
 })

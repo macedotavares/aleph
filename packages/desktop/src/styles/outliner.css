@@ -2311,12 +2311,17 @@ code.inline-code {
 /* The tag wave (design-system D41, `lib/tag-wave.ts`): while it runs, the
    text's fill is a gradient clipped to the glyphs, ink with one band of the
    tag's colour, sized to three text-widths and slid across by the
-   animation. One background on the whole text box, so a wrapped block takes
-   the wave as one block. The fill goes transparent; `color` stays, so a
-   done task keeps its strike-through. What paints its own background (a
-   chip, a selected pill) keeps its own fill, or its label would vanish
-   into it. */
+   animation. Each line takes its own copy of it (`clone`), so a wrapped
+   block takes the band as one column, every line at once: a tagged row's
+   text is an inline run (its tags follow its last word), whose lines would
+   otherwise share one background laid end to end, three widths long, and a
+   fourth line on had no ink until the wave ended (2026-11-18). The fill
+   goes transparent; `color` stays, so a done task keeps its strike-through.
+   What paints its own background (a chip, a selected pill) keeps its own
+   fill, or its label would vanish into it. */
 [data-tag-wave] {
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
   background-color: transparent;
   background-image: linear-gradient(
     in oklab 90deg,
@@ -2333,6 +2338,14 @@ code.inline-code {
 
 [data-tag-wave] :is(.file-chip, [data-selected='true']) {
   -webkit-text-fill-color: currentcolor;
+}
+
+/* A word the spell checker marks is drawn again over the wave in the ink,
+   and the band skipped it; its underline stays. */
+:is([data-tag-wave], [data-tag-wave] *)::spelling-error,
+:is([data-tag-wave], [data-tag-wave] *)::grammar-error {
+  color: transparent;
+  -webkit-text-fill-color: transparent;
 }
 
 /* Renaming in place (double-click, or the row menu): the label is the
