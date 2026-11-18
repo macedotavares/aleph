@@ -228,7 +228,7 @@ test('Cmd+Enter links the result at the caret of the row being edited, and undo 
   await ws.page.keyboard.press('Meta+ArrowRight')
   await ws.page.keyboard.type(' a ')
   await openSearch(ws.page, 'loja online')
-  await expect(ws.page.locator('.global-search-footer')).toContainText('insert a link')
+  await expect(ws.page.locator('.global-search-footer')).toContainText('Insert a link')
   await expect.poll(async () => (await titles(ws.page))[0]).toBe('Loja online Lusomar')
   await ws.page.keyboard.press('Meta+Enter')
   await expect(ws.page.locator('.global-search-modal')).toHaveCount(0)
@@ -245,7 +245,7 @@ test('Cmd+Enter links the result at the caret of the row being edited, and undo 
 test('Cmd+Enter links the result into an empty row the + just made', async () => {
   await newRowOnHome(ws.page)
   await openSearch(ws.page, 'loja online')
-  await expect(ws.page.locator('.global-search-footer')).toContainText('insert a link')
+  await expect(ws.page.locator('.global-search-footer')).toContainText('Insert a link')
   await expect.poll(async () => (await titles(ws.page))[0]).toBe('Loja online Lusomar')
   await ws.page.keyboard.press('Meta+Enter')
   await expect(ws.page.locator('.global-search-modal')).toHaveCount(0)

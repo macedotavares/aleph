@@ -4328,9 +4328,12 @@ in Reuniões), the query found whole as one run, its short words included, a
 plural or a respelling whole, the word a typo was read as whole.
 
 The arrow keys move through the list. Enter opens a result:
-it hoists to its block, or opens a tag's page. Opened while a row is being
-edited, the box offers Cmd+Enter (or Cmd+click), which inserts a link to the
-result at the caret, as an @-mention does; undo takes it out. Results leave
+it hoists to its block, or opens a tag's page. Shift+Enter or a Shift+click
+opens it in the side pane, Cmd+Shift+Enter or a Cmd+click in a new tab, as
+a pill does (2026-11-18). Opened while a row is being edited, the box offers
+Cmd+Enter, which inserts a link to the result at the caret, as an @-mention
+does; undo takes it out. The bottom of the box lists the keys whenever it
+shows results. Results leave
 out the trash, each shows its tags and path, and clones fold into their
 node. A result's title marks what the rule found, as above; one found by
 meaning alone marks none. The @-mention, node and value pickers search by

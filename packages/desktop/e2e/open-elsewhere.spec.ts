@@ -2,7 +2,9 @@
 // Cmd+click a new tab, Shift+click the side pane, on every pill: a link in a
 // row's text, a row resting as its one link, a clone's pill. A bullet's
 // double click with the same keys opens its row the same way, and the page
-// stays where it was, the row folded or open as it was left.
+// stays where it was, the row folded or open as it was left. A result in
+// Cmd+F opens the same ways, by its keys or a click, and the bottom of the
+// panel lists the keys (your answer, 2026-11-18).
 
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
@@ -157,6 +159,63 @@ test('Pinned\'s and Recent\'s entries open in a new tab with Cmd, the side pane 
     // A new tab opens beside the one in view.
     await expect(tabs(page)).toHaveText(['Home', 'Meeting', 'Project'])
     await expect(activeTab(page)).toHaveText('Meeting')
+  } finally {
+    await ws.close()
+  }
+})
+
+test('a result in Cmd+F opens to the side with Shift, in a new tab with Cmd, and the panel lists the keys', async () => {
+  const ws = await launchWith(SOURCE)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Home')
+    const results = page.locator('.global-search-item')
+    const hints = page.locator('.global-search-footer > span')
+    async function search(query: string) {
+      await page.keyboard.press('Meta+f')
+      await page.locator('.global-search-input').fill(query)
+      await expect(results.first().locator('.suggestion-row-title')).toHaveText(query)
+    }
+    const closed = () => expect(page.locator('.global-search-modal')).toHaveCount(0)
+
+    // Opened from no row, there is no link to insert.
+    await search('Meeting')
+    await expect(hints).toHaveText(['↩ Open', '⇧↩ Open to the side', '⇧⌘↩ Open in new tab'])
+    await page.keyboard.press('Shift+Enter')
+    await closed()
+    await expect(sideTitle(page)).toHaveText('Meeting')
+    // One tab draws no strip.
+    await expect(tabs(page)).toHaveCount(0)
+    await expect(page.locator('.app-main:not(.app-main--side) .section-title')).toHaveText('Home')
+
+    // A Shift+click walks the open pane to the result.
+    await search('Project')
+    await results.first().click({ modifiers: ['Shift'] })
+    await closed()
+    await expect(sideTitle(page)).toHaveText('Project')
+    await expect(tabs(page)).toHaveCount(0)
+
+    await search('Meeting')
+    await page.keyboard.press('Meta+Shift+Enter')
+    await closed()
+    await expect(tabs(page)).toHaveText(['Home', 'Meeting'])
+    await expect(activeTab(page)).toHaveText('Meeting')
+    await backHome(page)
+
+    await search('Project')
+    await results.first().click({ modifiers: ['Meta'] })
+    await closed()
+    await expect(tabs(page)).toHaveCount(3)
+    await expect(activeTab(page)).toHaveText('Project')
+    await backHome(page)
+
+    // Opened from a row being edited, Cmd+Enter's link joins the list.
+    await page.locator('.block-editor-input', { hasText: 'Notes on' }).first().click({ position: { x: 4, y: 4 } })
+    await expect(page.locator('.block-editor-input:focus')).toContainText('Notes on')
+    await search('Project')
+    await expect(hints).toHaveText(['↩ Open', '⇧↩ Open to the side', '⇧⌘↩ Open in new tab', '⌘↩ Insert a link'])
+    await page.keyboard.press('Escape')
+    await closed()
   } finally {
     await ws.close()
   }

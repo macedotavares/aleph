@@ -3526,7 +3526,9 @@ span.file-chip-thumb {
 /* The keys, when a row was being edited as the box opened. */
 .global-search-footer {
   display: flex;
-  gap: 16px;
+  /* Off the Mac the keys are words (Ctrl+Shift+Enter), and the hints wrap. */
+  flex-wrap: wrap;
+  gap: 4px 16px;
   padding: 8px 16px;
   border-top: 1px solid var(--rule);
   font-size: var(--type-caption-size);

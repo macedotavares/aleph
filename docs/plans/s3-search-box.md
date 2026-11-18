@@ -38,6 +38,18 @@ keyword only.
   @-mention does, and closes the box; Enter still opens the result. The
   footer names both keys when there is a row to insert into. Undo takes the
   link out.
+- **Opening elsewhere** (2026-11-18, your Inbox and your answer):
+  Shift+Enter opens the selected result in the side pane and
+  Cmd+Shift+Enter in a new tab; a click with Shift or Cmd does as it does
+  on a pill (`useOpenElsewhere`), so Cmd+click no longer inserts a link, and
+  Cmd+Enter does that alone. The footer lists the keys whenever the box
+  shows results: Enter, Shift+Enter (where a side pane opens),
+  Cmd+Shift+Enter (Enter's own in a box opened for a new tab), and
+  Cmd+Enter when there is a row to insert into, each written by
+  `formatKeys`. States: results with a row held, results with none, a box
+  opened for a new tab; the hints wrap off the Mac, where the keys are
+  words. Motion: nothing new; the side pane and the tab open as they do from
+  a pill. `e2e/open-elsewhere.spec.ts`.
 
 ## What Cmd+F does today
 

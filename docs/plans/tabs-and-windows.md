@@ -293,7 +293,8 @@ caret's, and the bullet's double click ignored the keys. One hook,
 `useOpenElsewhere`, holds the rule (Cmd a new tab, Shift the side pane, Alt
 the portal's), read by `useLinkClickHoist`, `PillWidget`
 (`onOpenElsewhere`), a pill row's press in `OutlineItem` and `BlockBullet`'s
-double click. A clone's pill no longer takes Cmd or Shift for the row
+double click, and since 2026-11-18 a result in Cmd+F, by a click or by
+Shift+Enter and Cmd+Shift+Enter (`GlobalSearch`). A clone's pill no longer takes Cmd or Shift for the row
 selection (`keepsModifiedClick`), as a link already didn't; with either key
 held, a bullet's single click waits out the double-click window before it
 folds, so a double click opening elsewhere never folds the row behind it.
