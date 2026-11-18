@@ -327,7 +327,20 @@ function isReferenced(db: Database, blockId: string, live: Liveness): boolean {
   // A trail's question names its two ends (TQ3).
   const trails = statement(db, 'SELECT block_id FROM block_trails WHERE ? IN (from_id, to_id)', PLUCK).all(blockId) as string[]
   if (trails.some(id => live.has(id))) return true
+  if (madeThere(db, blockId, live)) return true
   return keptByItsAddress(db, blockId)
+}
+
+/**
+ * Whether a live row was made at `blockId`, a place (docs/plans/where-made.md):
+ * a row's Made at names its place as a link does. Read by the made-at
+ * index, the first live row ending it.
+ */
+function madeThere(db: Database, blockId: string, live: Liveness): boolean {
+  for (const id of statement(db, 'SELECT id FROM blocks WHERE made_at = ?', PLUCK).iterate(blockId) as Iterable<string>) {
+    if (live.has(id)) return true
+  }
+  return false
 }
 
 /**
@@ -711,7 +724,8 @@ export function fileIfUnplaced(db: Database, blockId: string): void {
  * the filing rule keeps the node in the Library; otherwise this was its last
  * place and the node is trashed, tagged or not (the user's answer of
  * 2026-11-14: a tag alone no longer keeps it, as a name does). A kept page
- * stays, named by its address (`keptByItsAddress`). A node left
+ * stays, named by its address (`keptByItsAddress`), and a place, named by
+ * the rows made there (`madeThere`). A node left
  * without text goes whatever mentions it: an empty link target would only
  * be clutter.
  */
@@ -735,6 +749,7 @@ export function deleteDecision(
     .get(p.block_id) as number
   const content = db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(p.block_id) as string
   const mentioned = content.trim() !== '' && mentionedFromOutside(db, p.block_id, live)
-  const keep = remaining > 0 || values > 0 || mentioned || clippedFromOutside(db, p.block_id, live) || keptByItsAddress(db, p.block_id)
+  const keep =
+    remaining > 0 || values > 0 || mentioned || clippedFromOutside(db, p.block_id, live) || keptByItsAddress(db, p.block_id) || madeThere(db, p.block_id, live)
   return { blockId: p.block_id, parentId: p.parent_id, outcome: keep ? 'detach' : 'trash' }
 }

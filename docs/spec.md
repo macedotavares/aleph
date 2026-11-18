@@ -2186,7 +2186,10 @@ Orphans are computed, never stored: the row carries an "Orphan" chip
 Library's View… panel offers "All · Orphans (N)". A kept page is no
 orphan: it stands in the Library alone by design, named by the address it
 keeps, which any link to that address shows it through (since 2026-11-17,
-`docs/plans/keep-page.md`); a place of it taken away leaves it filed.
+`docs/plans/keep-page.md`); a place of it taken away leaves it filed. A
+place is no orphan while a live row was made there: a row's Made at names
+its place as a link does (since 2026-11-18, `docs/plans/where-made.md`),
+and its last place outside the Library deleted leaves it filed.
 
 Nothing moves into or out of the Library by hand, except "Move to…" Home,
 which is the way out, and the undo of that move.

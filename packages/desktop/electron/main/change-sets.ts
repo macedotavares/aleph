@@ -124,6 +124,10 @@ const WATCHED: readonly Watch[] = [
       { kind: 'kind', id: 'new.id', when: 'old.kind IS NOT new.kind OR old.clip_document IS NOT new.clip_document' },
       { kind: 'label', id: 'new.id', when: 'old.content IS NOT new.content OR old.kind IS NOT new.kind' },
       { kind: 'task', id: 'new.id', when: 'old.task_state IS NOT new.task_state' },
+      // A row's Made at names its place, as a link names its target: the
+      // place's references and whether it's an orphan follow it.
+      { kind: 'refs', id: 'old.made_at', when: 'old.made_at IS NOT new.made_at' },
+      { kind: 'refs', id: 'new.made_at', when: 'old.made_at IS NOT new.made_at' },
       // A tag's name is its carriers' link to it: their fields follow it.
       ...(['old', 'new'] as const).map(r => ({
         kind: 'tagSchema' as const,
@@ -260,6 +264,8 @@ function nameWhatChanged(db: Database, raw: RawChanges): ChangeSetBody {
     add(places, children)
     add(standIns, [...trashed, ...parents.filter(id => id !== ''), ...children])
     add(refs, lookup(db, `SELECT target FROM block_links WHERE source_kind = 'block' AND source_id ${IN}`, trashed))
+    // And the place a row was made at, which it names (docs/plans/where-made.md).
+    add(refs, lookup(db, `SELECT made_at FROM blocks WHERE made_at IS NOT NULL AND id ${IN}`, trashed))
     const values = statement(
       db,
       `SELECT v.id, v.ref_block_id FROM block_properties bp JOIN block_property_values v ON v.property_id = bp.id WHERE bp.block_id ${IN}`,

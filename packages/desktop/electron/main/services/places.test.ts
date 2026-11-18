@@ -20,6 +20,8 @@ import { restoreLabels, takeRelabelReceipt } from './labels.js'
 import { replaceTag } from './tag-replace.js'
 import { madeIn, metersBetween, namePlaceHere, placeFor, rowsMadeSince, setPlaceQuiet, stampMadeAt, type Lookup } from './places.js'
 import { positionAfterLast } from './positions.js'
+import { deleteDecision, fileIfUnplaced, libraryOrphans, libraryOrphansAmong } from './library-filing.js'
+import { createPlacement } from './placements.js'
 import { executeSearchQuery } from './search.js'
 
 let dir: string
@@ -139,6 +141,31 @@ describe('where a node was made', () => {
 
 // CLAUDE.md, rule 12 (docs/plans/own-tags-and-fields.md): what Aleph makes
 // takes any name you give it, and what uses it keeps working.
+describe('a place named by where rows were made', () => {
+  // The orphan rule (`library-filing.ts`): a live row's Made at names its
+  // place, as a link or a field's value does (your word of 2026-11-17).
+  it('is no orphan while a live row was made there, and its last place deleted keeps it', async () => {
+    const place = (await placeFor(ctx(), ALVALADE, 'neighbourhood', lookup))!
+    fileIfUnplaced(db, place)
+    expect(libraryOrphans(db).has(place)).toBe(true)
+    const row = createBlock(ctx(), 'Written in Alvalade', null, HOME, positionAfterLast(db, HOME)).block.id
+    stampMadeAt(ctx(), [row], place)
+    expect(libraryOrphans(db).has(place)).toBe(false)
+    expect(libraryOrphansAmong(db, [place]).has(place)).toBe(false)
+    // The row in the Trash names nothing: an orphan again until it comes back.
+    db.prepare('INSERT INTO trash (block_id, trashed_at) VALUES (?, ?)').run(row, Date.now())
+    expect(libraryOrphans(db).has(place)).toBe(true)
+    db.prepare('DELETE FROM trash WHERE block_id = ?').run(row)
+
+    // Placed on Home too, that place deleted: the Library keeps it, or,
+    // with the row in the Trash, the place goes there too.
+    const onHome = createPlacement(ctx(), place, HOME, positionAfterLast(db, HOME))
+    expect(deleteDecision(db, onHome.id).outcome).toBe('detach')
+    db.prepare('INSERT INTO trash (block_id, trashed_at) VALUES (?, ?)').run(row, Date.now())
+    expect(deleteDecision(db, onHome.id).outcome).toBe('trash')
+  })
+})
+
 describe('the places renamed', () => {
   // Across the river, outside Lisboa's own circle (10 km), which the lookup still names Lisboa.
   const FAR = { lat: 38.7486, lon: -8.97, accuracy: 20 }
