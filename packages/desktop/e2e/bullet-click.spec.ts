@@ -40,8 +40,10 @@ ${drawer(BRAVO)}**** b1
 *** Charlie
 `
 
+// In the page's own outline: since R4 the sidebar's Recent draws a row of
+// the hoisted block too, with the outline's own row (2026-11-16).
 const bulletOf = (page: Page, id: string) =>
-  page.locator(`.outline-item-row[data-row-block-id="${id}"]`).first().locator('.outline-item-bullet')
+  page.locator(`.app-main .outline-item-row[data-row-block-id="${id}"]`).first().locator('.outline-item-bullet')
 const bullet = (page: Page) => bulletOf(page, BRAVO)
 
 /** Runs in the page: on every frame for `ms`, whether b1 shows and how tall Bravo's children are. */
@@ -53,12 +55,12 @@ function recordChildren(page: Page, ms: number) {
     const start = performance.now()
     const tick = () => {
       const now = performance.now()
-      const row = [...document.querySelectorAll('.outline-item-row[data-placement-id]')]
+      const row = [...document.querySelectorAll('.app-main .outline-item-row[data-placement-id]')]
         .find((r) => r.textContent?.includes('Bravo one'))
       const body = row?.parentElement?.querySelector(':scope > .outline-item-children') as HTMLElement | null
       // In Home: the hoisted view shows b1 as a row of its own.
       const b1 = document.querySelector('.hoist-title') === null
-        && [...document.querySelectorAll('.block-editor-input')].some((e) => e.textContent === 'b1')
+        && [...document.querySelectorAll('.app-main .block-editor-input')].some((e) => e.textContent === 'b1')
       frames.push({ t: mouseUp === null ? -1 : Math.round(now - mouseUp), b1, height: body ? Math.round(body.getBoundingClientRect().height) : null })
       if (now - start < ms) requestAnimationFrame(tick)
       else resolve(frames)
@@ -107,10 +109,14 @@ test.describe('a click on a bullet', () => {
       const { page } = ws
       await gotoSection(page, 'Home')
       await expect(bullet(page)).toBeVisible()
-      await bullet(page).click()
+      // Pressed where the bullet stands: a locator's click first waits for
+      // it to hold still, which can carry the second press past the window.
+      const box = (await bullet(page).boundingBox())!
+      const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+      await page.mouse.click(at.x, at.y)
       // Past the 100 ms wait, inside the 250 ms window: the row has opened.
-      await page.waitForTimeout(200)
-      await bullet(page).click()
+      await page.waitForTimeout(180)
+      await page.mouse.click(at.x, at.y)
       await expect(page.locator('.hoist-title')).toHaveText('Bravo one')
       await page.waitForTimeout(300)
       await page.keyboard.press('Meta+[')
