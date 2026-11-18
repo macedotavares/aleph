@@ -466,7 +466,7 @@ test("a field's bullet in the Properties table takes the colour of the tag that 
   }
 })
 
-test("a tagged node's pill, its row active and the pill not selected, rings in its tag's colour", async () => {
+test("a tagged node's pill, its row active and the pill not selected, breathes to its tag's colour", async () => {
   const ANDRE = 'ab000000-0000-4000-a000-0000000000c1'
   const PLAIN = 'ab000000-0000-4000-a000-0000000000c2'
   const ws = await launchWith(`* Root
@@ -492,16 +492,34 @@ ${drawer('00000000-0000-0000-0000-000000000004')}*** pessoa
     // pill not selected. Since a row's tags follow its text (D115) the widget
     // is as wide as its pill and the row's tag chip comes after it, so the
     // press lands at the text cell's empty end.
-    const ring = async (i: number) => {
+    // With the caret there its text breathes (D133): at the breath's peak it
+    // is its tag's colour, as sRGB bytes, whatever space each is written in.
+    const bytes = (page: Page, colour: string) =>
+      page.evaluate((css) => {
+        const g = new OffscreenCanvas(1, 1).getContext('2d')!
+        g.fillStyle = css
+        g.fillRect(0, 0, 1, 1)
+        return [...g.getImageData(0, 0, 1, 1).data.slice(0, 3)]
+      }, colour)
+    const peak = async (i: number) => {
       const box = (await widgets.nth(i).boundingBox())!
       const cell = (await widgets.nth(i).locator('xpath=ancestor::*[contains(@class, "block-title-cell")][1]').boundingBox())!
       await page.mouse.click(cell.x + cell.width - 8, box.y + box.height / 2)
       await expect(widgets.nth(i)).toHaveAttribute('data-slot', 'caretRight')
-      return widgets.nth(i).locator('.clone-pill').evaluate((el) => getComputedStyle(el).borderTopColor)
+      const pill = widgets.nth(i).locator('.clone-pill')
+      await expect.poll(() => pill.evaluate((el) => el.getAnimations().length)).toBeGreaterThan(0)
+      const colour = await pill.evaluate((el) => {
+        const breath = el.getAnimations().find((a) => (a as CSSAnimation).animationName === 'row-pill-breathe')!
+        breath.pause()
+        breath.currentTime = Number(breath.effect!.getTiming().duration)
+        return getComputedStyle(el).color
+      })
+      return bytes(page, colour)
     }
-    expect(await ring(0)).toBe(await resolve(page, 'color-mix(in oklab, var(--tag-teal) var(--tint-soft), var(--surface))'))
-    // An untagged node's keeps the accent's edge.
-    expect(await ring(1)).toBe(await resolve(page, 'var(--accent-edge)'))
+    const apart = (a: number[], b: number[]) => Math.max(...a.map((v, i) => Math.abs(v - b[i]!)))
+    expect(apart(await peak(0), await bytes(page, await resolve(page, 'var(--tag-teal)')))).toBeLessThanOrEqual(2)
+    // An untagged node's breathes to the accent.
+    expect(apart(await peak(1), await bytes(page, await resolve(page, 'var(--accent)')))).toBeLessThanOrEqual(2)
   } finally {
     await ws.close()
   }

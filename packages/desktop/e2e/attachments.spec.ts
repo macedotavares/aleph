@@ -1045,15 +1045,16 @@ ${drawer('aa000000-0000-4000-a000-000000000004')}**** [[ref:${node}][Omega]]
     await page.keyboard.press('ArrowRight')
     await expect(page.locator('[data-in-selection]')).toHaveCount(0)
 
-    // A node pill has no text to select: Cmd+A selects the pill, and it fills.
+    // A node pill has no text to select: Cmd+A selects the pill, and its row
+    // draws its box (D133, e2e/pill-row-box.spec.ts reads its pixels).
     const widget = page.locator(`.pill-widget[data-block-id="${node}"]`).first()
     const box = (await widget.boundingBox())!
     await widget.click({ position: { x: box.width - 4, y: box.height / 2 } })
     await expect(widget).toHaveAttribute('data-slot', 'caretRight')
     await page.keyboard.press('Meta+a')
     await expect(widget).toHaveAttribute('data-slot', 'selected')
-    const fill = await widget.locator('.clone-pill').evaluate(el => getComputedStyle(el).backgroundColor)
-    expect(fill).not.toBe('rgba(0, 0, 0, 0)')
+    const ring = await widget.locator('xpath=ancestor::*[contains(@class, "block-title-cell")][1]').evaluate((el) => getComputedStyle(el).outlineWidth)
+    expect(ring).toBe('2px')
   } finally {
     await ws.close()
   }

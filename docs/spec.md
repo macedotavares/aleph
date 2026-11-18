@@ -2221,9 +2221,12 @@ every row it returns, and live in the row while you edit.
 
 **At rest**, a clone's text is a pill. It takes focus and a caret drawn on
 either side, and its text is read-only until a double-click. It reads like plain text. The diamond bullet is its one
-permanent mark, focus draws a hairline around the text, and a selected
-pill fills with its node's tag colour (the bullet's blend for several), or
-the accent for an untagged node.
+permanent mark. With the caret beside it, its text breathes from its ink to
+its node's tag colour (the bullet's blend for several, or the accent for an
+untagged node) and back, 1.2 s each way, held while the caret is. Selected,
+its row draws one box its full width around its text and its tags, 2px in
+that colour (since 2026-11-18). A press in the blank after its tags puts
+the caret right of it.
 
 **Editing through a clone:**
 
@@ -2783,7 +2786,7 @@ One row, in order:
 | Collapsed | a faint disc behind the bullet |
 | Hoisted | the block becomes the page's title, under its breadcrumbs |
 | Clone | a diamond bullet; the text is a pill (§7.4) |
-| Pill selected | filled with the accent |
+| Pill selected | a pill amid text fills with the accent toned down; a row resting as a pill draws a box its full width around its text and tags, in its node's colour |
 | Editing through a clone | "editing in N places", for 2.5 s; N leaves out the Library entry, so a node with one place besides it shows nothing |
 | Task done | struck through and muted |
 | Template copy | the second bullet tint |

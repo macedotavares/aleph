@@ -2843,14 +2843,52 @@ span.file-chip-thumb {
    focused, mirroring the virtual pill's rule so a focused widget reads
    the same. 1.5px in the strong accent read too loud (2026-10-06,
    design-system D50). */
-.pill-widget:focus .clone-pill {
+.pill-widget:not([data-row-pill]):focus .clone-pill {
   border-color: var(--accent-edge);
 }
 /* A tagged node's pill takes its tag's edge, as a link to it does
    (`--link-edge`): the tint at `--tint-soft` over the surface (your word,
    2026-10-16). The selected fill and a file's chip keep their own. */
-.pill-widget:focus .clone-pill[data-tinted]:not([data-selected="true"], [data-chip]) {
+.pill-widget:not([data-row-pill]):focus .clone-pill[data-tinted]:not([data-selected="true"], [data-chip]) {
   border-color: color-mix(in oklab, var(--pill-tint) var(--tint-soft), var(--surface));
+}
+
+/* A row resting as a pill, its own text (a clone, a row that is one link, a
+   clipping; design-system D133, your Inbox and answer of 2026-11-18): the
+   hairline and the fill above were an inline box's, drawn line by line, so
+   a wrapped row's were ragged at each line's end and stopped short of its
+   tags, which follow its last word. Selected, the row's cell draws one box
+   the row's full width around its text and its tags, 2px in the node's
+   colour (its tag's, the blend for several, else the accent), as at once as
+   any selection (motion rule 6). With the caret beside it, its text breathes
+   from its ink to that colour and back, the colour the tag wave plays in,
+   held while the caret is. A file's clone selects as its chip does (D40). */
+[data-row-pill] > .clone-pill[data-selected='true']:not([data-chip]) {
+  background: transparent;
+  color: inherit;
+}
+.block-title-cell:has([data-row-pill]:focus[data-slot='selected'] > .clone-pill:not([data-chip])) {
+  outline: 2px solid var(--row-pill-tint, var(--accent));
+  outline-offset: 3px;
+  border-radius: var(--radius-sm);
+}
+[data-row-pill]:focus:not([data-slot='selected'], [data-caret-hold]) > .clone-pill:not([data-chip]) {
+  animation: row-pill-breathe var(--pill-breath) ease-in-out infinite alternate;
+}
+@keyframes row-pill-breathe {
+  from {
+    color: currentcolor;
+  }
+  to {
+    color: var(--row-pill-tint, var(--accent));
+  }
+}
+/* Under reduced motion, the colour without the breath (motion rule 7). */
+@media (prefers-reduced-motion: reduce) {
+  [data-row-pill]:focus:not([data-slot='selected']) > .clone-pill:not([data-chip]) {
+    animation: none;
+    color: var(--row-pill-tint, var(--accent));
+  }
 }
 
 /* Where the caret stands: an empty inline box the caret's width, at the

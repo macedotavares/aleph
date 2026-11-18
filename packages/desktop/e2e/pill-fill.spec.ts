@@ -2,9 +2,10 @@
 // accent, or the pill's tag colour, toned down (`--pill-fill`), where the
 // whole accent read as jarring (your word, 2026-11-17, with a screenshot of
 // a selected web link in the dark theme). Read from the pixels, for every
-// inline pill: a node's, a tagged node's, a web link's and an open file
-// chip's. Each fill reads against its ground, stands well short of the whole
-// colour, and its label keeps text's contrast, in both themes.
+// inline pill: a web link's and an open file chip's. Each fill reads against
+// its ground, stands well short of the whole colour, and its label keeps
+// text's contrast, in both themes. A row resting as a pill draws a box
+// around its row instead (D133, e2e/pill-row-box.spec.ts).
 
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -15,22 +16,12 @@ import { gotoSection, launchWith } from './workspace.js'
 const STAMP = '[2026-11-17 Tue 09:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
 
-const RIO = 'af000000-0000-4000-a000-000000000001'
-const MARTA = 'af000000-0000-4000-a000-000000000002'
-const PESSOA = 'af000000-0000-4000-a000-0000000000a1'
-
 const ORG = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
-${drawer('00000000-0000-0000-0000-000000000008')}*** [[id:${RIO}][Rio]]
-${drawer('af000000-0000-4000-a000-000000000011')}*** [[id:${MARTA}][Marta]]
-${drawer('af000000-0000-4000-a000-000000000012')}*** see [[https://example.com/a][the site]] now
+${drawer('00000000-0000-0000-0000-000000000008')}*** see [[https://example.com/a][the site]] now
 ${drawer('af000000-0000-4000-a000-000000000013')}*** look [[file:assets/pic.png][pic.png]] here
 ${drawer('af000000-0000-4000-a000-000000000014')}** Library
-${drawer('00000000-0000-0000-0000-000000000002')}*** Rio
-${drawer(RIO)}*** Marta  :pessoa:
-${drawer(MARTA)}** Tags
-${drawer('00000000-0000-0000-0000-000000000004')}*** pessoa
-${drawer(PESSOA, ':COLOR: teal\n')}`
+${drawer('00000000-0000-0000-0000-000000000002')}`
 
 // A 1×1 PNG.
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
@@ -77,7 +68,6 @@ test('a selected pill and an open chip fill with the accent toned down, in both 
     await page.waitForSelector('.sidebar-item-label', { timeout: 30_000 })
     await gotoSection(page, 'Home')
 
-    const widget = (id: string) => page.locator(`.pill-widget[data-block-id="${id}"]`).first()
     const web = page.locator('.block-editor-input .web-link')
     const chip = page.locator('.block-editor-input .file-chip')
     // The chip's figure open, the chip no longer the selection.
@@ -86,22 +76,13 @@ test('a selected pill and an open chip fill with the accent toned down, in both 
     await page.keyboard.press('ArrowRight')
     await expect(chip).not.toHaveAttribute('data-selected', 'true')
 
-    /** Selects the node pill `id` whole. */
-    const select = async (id: string) => {
-      await widget(id).locator('.clone-pill').click()
-      await expect(widget(id)).toHaveAttribute('data-slot', 'selected')
-    }
-
     for (const theme of ['light', 'dark'] as const) {
       await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme)
       const ground = await painted(page, 'var(--surface)')
       const ink = await painted(page, 'var(--ink)')
       const accent = await painted(page, 'var(--accent)')
-      const teal = await painted(page, 'var(--tag-teal)')
 
       const cases: Array<{ name: string; whole: Rgb; fill: () => Promise<Rgb> }> = [
-        { name: 'a node pill', whole: accent, fill: async () => (await select(RIO), fillOf(page, widget(RIO).locator('.clone-pill'))) },
-        { name: 'a tagged node pill', whole: teal, fill: async () => (await select(MARTA), fillOf(page, widget(MARTA).locator('.clone-pill'))) },
         {
           name: 'a web link',
           whole: accent,

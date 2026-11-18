@@ -557,6 +557,10 @@
   --caret-color: var(--accent);
   --caret-breath: 1s;
   --caret-floor: 0%;
+  /* With the caret beside a row resting as a pill, its text breathes from
+     its ink to its node's colour and back, each way this long, held while
+     the caret is (D133). Slower than the caret: a gentle pulse. */
+  --pill-breath: 1.2s;
 
   /* ══════════════════════════════════════════════════════════════════════
      ALIASES — the earlier literal names, mapped onto the semantic layer.

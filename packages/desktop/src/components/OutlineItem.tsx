@@ -101,7 +101,7 @@ import { AttachmentPreviews } from './AttachmentPreviews.js'
 import { AttachmentLightbox } from './AttachmentLightbox.js'
 import { beginChipRename, type ChipRenameResult } from '../lib/chip-rename.js'
 import { useChipSelection } from '../hooks/useChipSelection.js'
-import { PillWidget } from './PillWidget.js'
+import { PILL_ENTER, PillWidget } from './PillWidget.js'
 import { BlockTitleText } from './BlockTitleText.js'
 import { BlockReferenceBadge } from './BlockReferenceBadge.js'
 import type { MenuExtra } from './BlockContextMenu.js'
@@ -2974,7 +2974,9 @@ function OutlineItemRow({
       if (widget === null || widget.contains(e.target)) return
       e.preventDefault()
       widget.dataset['enterSlot'] = 'right'
-      widget.focus({ preventScroll: true })
+      // Focused already (the pill selected), it gets no focus event: told.
+      if (document.activeElement === widget) widget.dispatchEvent(new Event(PILL_ENTER))
+      else widget.focus({ preventScroll: true })
       return
     }
     const editor = divRef.current
@@ -3812,6 +3814,7 @@ function OutlineItemRow({
           className={inlineTags ? 'block-title-cell has-inline-tags' : 'block-title-cell'}
           taskCount={taskCountLabel}
           onMouseDown={inlineTags ? onTextCellMouseDown : undefined}
+          tint={isPill ? ownTint : undefined}
         >
           {decoration.contentCell !== null ? (
             // A typed cell — a date picker, a number field. The hidden
@@ -3849,6 +3852,7 @@ function OutlineItemRow({
                 onChipClick={clickCloneChip}
                 onChipRename={renameChip}
                 chipOpen={cloneChipOpen}
+                row
               />
             ) : (
               // Keyed so React never recycles the editor div into this one.
@@ -3883,6 +3887,7 @@ function OutlineItemRow({
                   onChipRename={renameChip}
                   chipOpen={cloneChipOpen}
                   after={quoteTools ?? undefined}
+                  row
                 />
                 {tagInputOpen && tagInputInline && tagInputField}
               </div>

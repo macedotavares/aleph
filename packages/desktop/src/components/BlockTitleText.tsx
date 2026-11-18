@@ -23,6 +23,8 @@ interface BlockTitleTextProps {
   taskCount?: string | undefined
   /** A press on the cell outside its text: a row with its tags inline puts the caret in its text. */
   onMouseDown?: ((e: ReactMouseEvent<HTMLDivElement>) => void) | undefined
+  /** A row resting as a pill: its node's colour, for the box the cell draws while the pill is selected (D133). */
+  tint?: string | undefined
 }
 
 /**
@@ -50,6 +52,7 @@ export function BlockTitleText({
   className,
   taskCount,
   onMouseDown,
+  tint,
 }: BlockTitleTextProps) {
   const own = useRef<HTMLDivElement | null>(null)
   const setRef = useCallback((el: HTMLDivElement | null) => {
@@ -109,6 +112,7 @@ export function BlockTitleText({
         // The text inside draws it (`::after`), and `attr()` only reads the
         // element's own attributes: a custom property reaches the children.
         ...(taskCount !== undefined ? { '--task-count': JSON.stringify(taskCount) } : {}),
+        ...(tint !== undefined ? { '--row-pill-tint': tint } : {}),
       } as MotionStyle}
     >
       {children}

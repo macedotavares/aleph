@@ -13,7 +13,7 @@ import { keepVerticalGoal, verticalGoalX } from '../lib/caret-lines.js'
 // rows on ↑/↓ (`keepVerticalGoal`) reads those positions.
 //
 //   caretLeft  — drawn caret at line start, a visual gap, then the pill
-//   selected   — the pill with an accent fill, no caret
+//   selected   — the pill selected whole, no caret: a fill, or a row's box
 //   caretRight — the pill, a visual gap, then a drawn caret
 //
 // The gap is purely visual (CSS). No real space character exists until the
@@ -51,6 +51,14 @@ export function slotAt(lines: readonly LineBox[], x: number, y: number): Slot {
 
 /** The pill's boxes, one per line it runs over. */
 const lineBoxes = (pill: HTMLElement): DOMRect[] => [...pill.getClientRects()].filter((r) => r.width > 0)
+
+/**
+ * Sent to a widget to take the slot its `data-enter-slot` names, as a focus
+ * does: a press on its row's cell outside it (the blank after its tags) puts
+ * the caret right of the pill, and a widget that has the focus already gets
+ * no focus event.
+ */
+export const PILL_ENTER = 'pill-enter'
 
 export interface PillWidgetProps {
   // Canonical content the pill displays (rendered via renderLinksHTML).
@@ -117,6 +125,10 @@ export interface PillWidgetProps {
   // calendar trigger. The widget's empty room still places the caret, and
   // the control keeps its own press.
   after?: ReactNode
+  // The row's own text, resting as a pill (a clone, a row that is one link):
+  // selected, its row's cell draws a box around the text and its tags; with
+  // the caret beside it, its text breathes (outliner.css, D133).
+  row?: boolean
 }
 
 /**
@@ -153,6 +165,7 @@ export function PillWidget({
   onChipRename,
   chipOpen = false,
   after,
+  row = false,
 }: PillWidgetProps) {
   const ctx = useOutlinerContext()
   const selectRowFrom = useKeyboardRowSelection()
@@ -195,6 +208,12 @@ export function PillWidget({
     else if (enter === 'select') setSlot('selected')
     if (enter) delete el.dataset.enterSlot
   }, [readOnly])
+  useEffect(() => {
+    const el = rootRef.current
+    if (!el) return
+    el.addEventListener(PILL_ENTER, handleFocus)
+    return () => el.removeEventListener(PILL_ENTER, handleFocus)
+  }, [handleFocus])
 
   // A link follow that has been armed but not yet fired, so the second press
   // of a double-click can call it off.
@@ -474,6 +493,7 @@ export function PillWidget({
       onDoubleClick={handleDoubleClick}
       data-readonly={readOnly ? 'true' : undefined}
       data-has-after={after !== undefined ? '' : undefined}
+      data-row-pill={row ? '' : undefined}
     >
       {slot === 'caretLeft' && !readOnly && <span className="caret-slot" data-caret-slot="" aria-hidden />}
       <span
