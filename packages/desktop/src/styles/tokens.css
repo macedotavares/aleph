@@ -599,6 +599,7 @@
      Icons get their own scale, and it is not an alias of the text scale.
      Sizes go UP with the surface's importance, and stay apart from the text's.
      Icons follow `--type-scale`, so a larger text size takes them along. */
+  --icon-2xs: calc(10px * var(--type-scale)); /* a mark on a corner: the pencil on your own tag colour's swatch */
   --icon-xs: calc(12px * var(--type-scale)); /* inside a chip or beside a caption: a chevron, a dismiss */
   --icon-sm: calc(15px * var(--type-scale)); /* sits on a line of text — the workspace chevron */
   --icon-md: calc(17px * var(--type-scale)); /* sidebar rows, menu steppers, panel headers */

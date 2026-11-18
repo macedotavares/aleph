@@ -1378,8 +1378,8 @@
   background: var(--surface);
   box-shadow: 0 0 0 1px var(--rule-strong);
   color: var(--ink-muted);
-  font-size: 10px;
-  line-height: 0;
+  font-size: var(--icon-2xs);
+  line-height: var(--leading-none);
   pointer-events: none;
 }
 

@@ -248,6 +248,7 @@ sizes step up with the **surface's** importance, not with its text.
 
 | Token | Value | Where |
 |---|---|---|
+| `--icon-2xs` | 10px | A mark on a corner: the pencil on your own tag colour's swatch (2026-11-18, the type ratchet, which the swatch's 10px had broken) |
 | `--icon-xs` | 12px | Inside a chip or beside a caption: a chevron, a dismiss, a task's tick (2026-10-05) |
 | `--icon-sm` | 15px | Sits on a line of text — the workspace chevron |
 | `--icon-md` | 17px | Sidebar rows, menu steppers, panel headers |

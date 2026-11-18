@@ -124,7 +124,7 @@
   font-size: var(--type-caption-size);
   font-weight: var(--weight-semibold);
   font-variant-numeric: tabular-nums;
-  line-height: 1;
+  line-height: var(--leading-none);
   cursor: pointer;
   transition:
     background-color var(--motion-quick) var(--ease-out),

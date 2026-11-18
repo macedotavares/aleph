@@ -79,6 +79,14 @@ const ALLOWED = new Set([
   // keeper would leave the caret lost during the reload it announces. The
   // floor's material and edge, restated, as the clone warning restates them.
   '.toast',
+  // The Map's search field (2026-11-18): frosted glass anchored inside the
+  // map, as the graph's controls are inside the graph; it stands there
+  // whenever the Map is open, so the floor's pop would play at every open.
+  '.map-search-field',
+  // The colour under the pointer in the tag colour picker (2026-11-17): a
+  // preview that follows the pointer and owns no keys, as the toast owns
+  // none; opaque, so the colour it shows reads true over the glass.
+  '.tag-colour-tooltip',
 
   // --- real debt: not floating surfaces at all -------------------------
   // An in-flow card, 14px corners against the floor's 10px.
@@ -90,6 +98,15 @@ const ALLOWED = new Set([
   '.outliner-dnd-indicator.is-invalid',
   // A switch's knob: the shadow is the knob's lift.
   '.switch-knob',
+  // A place on the Map (2026-11-18): a pin, a dot, the world's place you
+  // picked; the shadow is the marker's ring and lift against the tiles.
+  '.map-pin',
+  '.map-dot',
+  '.map-world-point',
+  // The pencil's disc on your own tag colour: the shadow is its hairline ring.
+  '.tag-swatches-edit',
+  // A selected web link's pill: the shadow is the fill's ring around it (D132).
+  ".auto-link[data-selected='true'], .web-link[data-selected='true']",
 ])
 /** Rules declaring BOTH a background and a box-shadow — i.e. painting a surface. */
 function paintedSurfaces(): Array<{ file: string; selector: string }> {
