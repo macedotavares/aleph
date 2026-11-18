@@ -42,6 +42,7 @@ import type { StartRebuild } from './rebuild-behind.js'
 import { startWorkspaceJobs, type WorkspaceJobs } from './workspace-jobs.js'
 import { DEFAULT_WINDOW_SIZE, placeOnDisplays, readWindowState, writeWindowState } from './window-state.js'
 import { preferenceStore, type PreferenceStore } from './preferences.js'
+import { readWorkspaceSettings } from './workspace-settings.js'
 import { watchAttention } from './activity-attention.js'
 import { captureInFront, installQuickCapture, isCaptureWindow } from './capture-window.js'
 import { workspaceIndexDir } from './workspace-index.js'
@@ -403,6 +404,17 @@ function bootstrap(): void {
     // The opening state's progress and its landing reach every window (part 8a).
     status => {
       for (const win of BrowserWindow.getAllWindows()) win.webContents.send('aleph:workspace-status-changed', status)
+      // A window that booted while the workspace opened, as one does after a
+      // switch, read the defaults: at the landing it takes the folder's
+      // settings, its colours and text, as any change of them reaches it.
+      if (status.status === 'ready' && status.dir !== null) {
+        try {
+          const settings = readWorkspaceSettings(status.dir)
+          for (const win of BrowserWindow.getAllWindows()) win.webContents.send('aleph:workspace-settings-changed', settings)
+        } catch (err) {
+          console.error('[settings] the opened workspace’s could not be read:', err)
+        }
+      }
     },
   )
   session = current
