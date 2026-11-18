@@ -2959,6 +2959,9 @@ function OutlineItemRow({
           <TagChip tag={tag} onOpen={() => navigateToTag(tag)} onRemove={() => { void removeShownTag(tag) }} />
         </Fragment>
       ))}
+      {/* A pill row's caret right of its pill stands after its tags (D133):
+          the drawn caret reads this marker then (`pillCaretSlot`). */}
+      {pillInCell && <span className="caret-slot caret-after-tags" data-caret-after-tags="" aria-hidden />}
     </span>
   ) : null
   // A press on the cell outside the text and its chips (the blank after the
@@ -3059,28 +3062,29 @@ function OutlineItemRow({
     rereadRow()
   }, [tickCloneWarning, handleInput, rereadRow])
 
-  // Click on the empty space of a pill row (outside the pill content,
-  // bullet, and rowExtras) → focus the pill's editor cell AND park the
-  // caret at the end of its content so the user sees a real caret. The
-  // editor is contentEditable=true even in pill mode (input is
-  // intercepted in JS), so focusing it shows a caret immediately.
-  // Reify is deferred until the user actually types (handlePillKeyDown).
+  // A click on a pill row's empty room outside its cell (the gap after the
+  // bullet, the margin on its right) places the caret at the nearer side of
+  // the pill: left of its text, before it; anywhere else, after it and its
+  // tags. Its box fills the row's width, so there's little room beside it to
+  // aim for (your note, 2026-11-18). The cell's own blank is the cell's
+  // (`onTextCellMouseDown`).
   const handleRowClick = useCallback(
     (e: React.MouseEvent<HTMLDivElement>) => {
       if (!isPill || isEditingPill) return
-      if (!decoration.draggable) return
+      if (!decoration.draggable || e.button !== 0) return
       const target = e.target as HTMLElement
-      if (target.closest('.block-editor-input')) return
+      if (target.closest('.block-title-cell')) return
       if (target.closest('.outline-item-bullet')) return
       if (target.closest('.outline-item-actions')) return
       if (target.closest('.block-decoration-chips')) return
-      if (target.closest('.inline-link')) return
       if (target.closest('.block-tag')) return
       if (target.closest('button, a, input, textarea, select, label')) return
-      const editor = e.currentTarget.querySelector<HTMLDivElement>('.block-editor-input')
-      if (!editor) return
-      editor.focus()
-      setCursorAtEnd(editor)
+      const cell = e.currentTarget.querySelector<HTMLElement>('.block-title-cell')
+      const widget = cell?.querySelector<HTMLElement>('[data-row-pill]')
+      if (!cell || !widget) return
+      widget.dataset['enterSlot'] = e.clientX < cell.getBoundingClientRect().left ? 'left' : 'right'
+      if (document.activeElement === widget) widget.dispatchEvent(new Event(PILL_ENTER))
+      else widget.focus({ preventScroll: true })
     },
     [isPill, isEditingPill, decoration.draggable],
   )

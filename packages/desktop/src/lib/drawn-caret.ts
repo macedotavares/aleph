@@ -304,6 +304,19 @@ export function editorPlaces(el: HTMLElement, node: Node, offset: number): Caret
   return { before: before && onLine(before, lines), after: after && onLine(after, lines) }
 }
 
+/**
+ * The marker a pill widget's caret stands at: the slot it holds, or, right of
+ * a row's own pill whose tags follow it, the marker after its last tag
+ * (design-system D133), shown then by the stylesheet.
+ */
+export function pillCaretSlot(el: HTMLElement): Element | null {
+  if (el.matches('[data-row-pill][data-slot="caretRight"]')) {
+    const after = el.closest('.block-title-cell')?.querySelector('[data-caret-after-tags]')
+    if (after && after.getClientRects().length > 0) return after
+  }
+  return el.querySelector('[data-caret-slot]')
+}
+
 /** The caret's place in a pill or the + row: the slot marker `el` holds. */
 export function slotPlaces(el: HTMLElement, slot: Element): CaretPlaces {
   const r = slot.getBoundingClientRect()

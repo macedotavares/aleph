@@ -419,10 +419,18 @@ body.outliner-dnd-active * {
 .block-title-cell.has-inline-tags > .block-editor-input,
 .block-title-cell.has-inline-tags > .pill-row-slot,
 .block-title-cell.has-inline-tags > .pill-row-slot > .pill-widget,
+.block-title-cell.has-inline-tags > .pill-with-tag-query,
+.block-title-cell.has-inline-tags > .pill-with-tag-query > .pill-widget,
 .block-title-cell.has-inline-tags > .pill-widget {
   display: inline;
   padding: 0;
   min-height: 0;
+}
+/* `#` typed beside a tagged row's pill: the query follows its last word, in
+   the run, as its tags do. Laid out as a flex row, the pill kept its whole
+   text on one line and ran off the window (your recording, 2026-11-18). */
+.block-title-cell.has-inline-tags > .pill-with-tag-query > .block-tag-input-wrapper--inline {
+  padding: 0;
 }
 
 /* The chips' run. The spaces between them are where a line may break, each
@@ -1408,7 +1416,8 @@ body.outliner-dnd-active * {
   min-width: 0;
 }
 .pill-with-tag-query > .pill-widget {
-  flex: 0 0 auto;
+  flex: 0 1 auto;
+  min-width: 0;
 }
 
 /* The query reads as text typed into the row, the way a first tag does:
@@ -2867,10 +2876,48 @@ span.file-chip-thumb {
   background: transparent;
   color: inherit;
 }
-.block-title-cell:has([data-row-pill]:focus[data-slot='selected'] > .clone-pill:not([data-chip])) {
-  outline: 2px solid var(--row-pill-tint, var(--accent));
-  outline-offset: 3px;
+/* The box keeps `--row-pill-room` (its 1px ring and 4px of ground) clear
+   of the ink on every side: the first line's capitals above (0.366em under
+   the line's top, measured in Geist at the body's leading), the text's left
+   edge, a chip's foot below (19px, centred on the last line, D1). The text
+   wraps that much short of the cell's right edge, at rest and while it's
+   edited too, so a select moves no word and the ring stands inside the
+   cell, clear of the reference count after it (your notes of 2026-11-18). */
+.outline-item-row.is-pill-mode > .block-title-cell {
+  --row-pill-room: 5px;
+  position: relative;
+  padding-right: var(--row-pill-room);
+}
+.block-title-cell:has([data-row-pill]:focus[data-slot='selected'] > .clone-pill:not([data-chip]))::before {
+  content: '';
+  position: absolute;
+  top: calc(var(--row-text-pad) + 0.366em - var(--row-pill-room));
+  right: 0;
+  bottom: calc(var(--row-text-pad) + (var(--type-body-leading) * 1em - 19px) / 2 - var(--row-pill-room));
+  left: calc(0px - var(--row-pill-room));
+  border: 1px solid var(--row-pill-tint, var(--accent));
   border-radius: var(--radius-sm);
+  pointer-events: none;
+}
+/* With the caret right of a tagged row's pill, it stands after the tags
+   (your note, 2026-11-18): a marker after the last chip takes the place of
+   the widget's own, and the pill keeps its resting room, so no tag moves. */
+.caret-after-tags {
+  display: none;
+  font-size: var(--type-body-size);
+  margin-left: 0.35em;
+}
+.block-title-cell:has([data-row-pill]:focus[data-slot='caretRight']) .caret-after-tags {
+  display: inline;
+}
+.block-title-cell:has(> .block-tags-inline) [data-row-pill]:focus[data-slot='caretRight'] > .caret-slot {
+  display: none;
+}
+.block-title-cell:has(> .block-tags-inline) [data-row-pill]:focus[data-slot='caretRight'] > .clone-pill {
+  margin-right: calc(4px - var(--pill-pad));
+}
+.block-title-cell:has(> .block-tags-inline) [data-row-pill][data-has-after]:focus[data-slot='caretRight'] > .pill-widget-after {
+  margin-right: 0;
 }
 [data-row-pill]:focus:not([data-slot='selected'], [data-caret-hold]) > .clone-pill:not([data-chip]) {
   animation: row-pill-breathe var(--pill-breath) ease-in-out infinite alternate;

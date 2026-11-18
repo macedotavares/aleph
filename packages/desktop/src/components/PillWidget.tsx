@@ -5,6 +5,7 @@ import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { useKeyboardRowSelection } from '../hooks/useKeyboardRowSelection.js'
 import { isModKey, typesCharacter } from '../lib/keys.js'
 import { keepVerticalGoal, verticalGoalX } from '../lib/caret-lines.js'
+import { pillCaretSlot } from '../lib/drawn-caret.js'
 
 // A clone-pill / sole-link row, when it is NOT being edited, renders as
 // this discrete, non-editable widget instead of a contentEditable div.
@@ -53,6 +54,21 @@ export function slotAt(lines: readonly LineBox[], x: number, y: number): Slot {
 const lineBoxes = (pill: HTMLElement): DOMRect[] => [...pill.getClientRects()].filter((r) => r.width > 0)
 
 /**
+ * A row's pill's lines without the room its first and last carry: it draws
+ * no ring of its own (its row's cell does, D133), so a press in that room,
+ * beside the text, places the caret there.
+ */
+function textBoxes(pill: HTMLElement): LineBox[] {
+  const lines = lineBoxes(pill).map(({ left, right, top, bottom }) => ({ left, right, top, bottom }))
+  const cs = getComputedStyle(pill)
+  const first = lines[0]
+  const last = lines[lines.length - 1]
+  if (first) first.left += parseFloat(cs.paddingLeft) + parseFloat(cs.borderLeftWidth)
+  if (last) last.right -= parseFloat(cs.paddingRight) + parseFloat(cs.borderRightWidth)
+  return lines
+}
+
+/**
  * Sent to a widget to take the slot its `data-enter-slot` names, as a focus
  * does: a press on its row's cell outside it (the blank after its tags) puts
  * the caret right of the pill, and a widget that has the focus already gets
@@ -74,7 +90,7 @@ export interface PillWidgetProps {
   // Enter (while selected) or double-click → edit the pill's OWN canonical
   // content. Propagates to every clone (the consumer shows the warning).
   // Omit on read-only pills.
-  onEditCanonical?: () => void
+  onEditCanonical?: (at?: { x: number; y: number }) => void
   // Two-step Backspace/Delete on a selected pill, Cmd+Backspace from the
   // right of it, Cmd+Delete from the left, or Cmd+Shift+Backspace from any
   // slot → detach this rendering.
@@ -292,8 +308,8 @@ export function PillWidget({
     if (readOnly) { setSlot('selected'); return }
     const pill = pillRef.current
     if (!pill) return
-    setSlot(slotAt(lineBoxes(pill), e.clientX, e.clientY))
-  }, [readOnly, onLinkMouseDown, onOpenElsewhere, onEditCanonical, cancelPendingLink, onChipClick])
+    setSlot(slotAt(row ? textBoxes(pill) : lineBoxes(pill), e.clientX, e.clientY))
+  }, [readOnly, onLinkMouseDown, onOpenElsewhere, onEditCanonical, cancelPendingLink, onChipClick, row])
 
   // The chip is drawn from the content's HTML, so its open mark is set on it
   // after each draw, as a row's editor marks its own chips.
@@ -312,7 +328,7 @@ export function PillWidget({
       onChipRename(chip)
       return
     }
-    onEditCanonical?.()
+    onEditCanonical?.({ x: e.clientX, y: e.clientY })
   }, [onChipRename, onEditCanonical])
 
   const handleKeyDown = useCallback(
@@ -399,7 +415,7 @@ export function PillWidget({
         // Plain ↑/↓ keep the caret's x, as they do from a text row: the
         // drawn caret's, or the pill's middle while it is selected.
         const root = rootRef.current
-        const mark = root?.querySelector<HTMLElement>('[data-caret-slot]')
+        const mark = root ? pillCaretSlot(root) : null
         const pill = pillRef.current?.getBoundingClientRect()
         const x = mark ? mark.getBoundingClientRect().left : pill ? pill.left + pill.width / 2 : null
         const spot = root && slot !== 'selected' ? { node: root, offset: slot === 'caretLeft' ? 0 : 1 } : null

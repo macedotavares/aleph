@@ -1,13 +1,16 @@
-// A row resting as a pill, its own text (design-system D133, your Inbox and
-// answer of 2026-11-18). Selected, its cell draws one box the row's full
-// width around its text and its tags, in its node's colour, where a fill
-// behind each line used to be, ragged on a wrapped row and short of its
-// tags. With the caret beside it, no ring: its text breathes from its ink to
-// that colour and back. A press in the blank after its tags puts the caret
-// there, the pill selected or not. Read from the pixels, in both themes.
+// A row resting as a pill, its own text (design-system D133, your Inbox, your
+// answer and your notes of 2026-11-18). Selected, its cell draws one box the
+// row's width around its text and its tags, a 1px ring in its node's colour
+// with 4px of ground to the ink on every side, inside the row's cell, clear
+// of the reference count after it. With the caret beside it, no ring: its
+// text breathes from its ink to that colour and back, and right of the pill
+// the caret stands after the tags. A press in the blank after its tags, or
+// on the row beside its cell, puts the caret at the nearer side; a
+// double-click opens its text with the caret under the pointer; `#` typed
+// beside it keeps its text wrapping. Read from the pixels, in both themes.
 
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { colourDistance, mainColour, type Rgb } from './ink.js'
+import { colourDistance, mainColour, textInk, type Rgb } from './ink.js'
 import { gotoSection, launchWith } from './workspace.js'
 
 const STAMP = '[2026-11-18 Wed 09:00]'
@@ -25,15 +28,18 @@ ${drawer('00000000-0000-0000-0000-000000000008')}*** A plain row above
 ${drawer('pb000000-0000-4000-a000-000000000010')}*** [[id:${LONG}][${TEXT}]]
 ${drawer('pb000000-0000-4000-a000-000000000011')}*** [[id:${SHORT}][Rio de Janeiro]]
 ${drawer('pb000000-0000-4000-a000-000000000012')}*** A plain row below
-${drawer('pb000000-0000-4000-a000-000000000013')}** Library
+${drawer('pb000000-0000-4000-a000-000000000013')}*** see [[id:${LONG}][the trip]] again
+${drawer('pb000000-0000-4000-a000-000000000014')}** Library
 ${drawer('00000000-0000-0000-0000-000000000002')}*** ${TEXT}  :viagem:
 ${drawer(LONG)}*** Rio de Janeiro
 ${drawer(SHORT)}** Tags
 ${drawer('00000000-0000-0000-0000-000000000004')}*** viagem
 ${drawer('pb000000-0000-4000-a000-0000000000a1', ':COLOR: red\n')}`
 
-const widget = (page: Page, id: string) => page.locator(`.outline-item-row[data-row-block-id="${id}"] .pill-widget`).first()
+const rowOf = (page: Page, id: string) => page.locator(`.app-main .outline-item-row[data-row-block-id="${id}"]`).first()
+const widget = (page: Page, id: string) => rowOf(page, id).locator('.pill-widget').first()
 const cellOf = (w: Locator) => w.locator('xpath=ancestor::*[contains(@class, "block-title-cell")][1]')
+const plainBelow = (page: Page) => page.locator('.outline-item-row', { hasText: 'A plain row below' }).first()
 
 /** A colour as the page paints it: a swatch of `expr`, read from its pixels. */
 async function painted(page: Page, expr: string): Promise<Rgb> {
@@ -48,7 +54,10 @@ async function painted(page: Page, expr: string): Promise<Rgb> {
   return colour
 }
 
-/** The pixels of `clip` that draw `colour` (within 0.08 in OKLab), as CSS px, and the colour its glyphs draw most. */
+/**
+ * The pixels of `clip` that draw `colour` (within 0.08 in OKLab), each a
+ * device pixel's box in CSS px, and the colour its glyphs draw most.
+ */
 async function pixelsOf(page: Page, clip: { x: number; y: number; width: number; height: number }, colour: Rgb, ground: Rgb) {
   const at = { x: Math.floor(clip.x), y: Math.floor(clip.y), width: Math.ceil(clip.width), height: Math.ceil(clip.height) }
   const png = await page.screenshot({ clip: at, scale: 'device', caret: 'hide', animations: 'allow' })
@@ -60,13 +69,13 @@ async function pixelsOf(page: Page, clip: { x: number; y: number; width: number;
     return { w: bitmap.width, h: bitmap.height, d: [...g.getImageData(0, 0, bitmap.width, bitmap.height).data] }
   }, png.toString('base64'))
   const scale = raw.w / at.width
-  const hits: { x: number; y: number }[] = []
+  const hits: { x: number; y: number; size: number }[] = []
   const counts = new Map<string, number>()
   for (let y = 0; y < raw.h; y++) {
     for (let x = 0; x < raw.w; x++) {
       const i = (y * raw.w + x) * 4
       const px: Rgb = [raw.d[i]!, raw.d[i + 1]!, raw.d[i + 2]!]
-      if (colourDistance(px, colour) < 0.08) hits.push({ x: at.x + x / scale, y: at.y + y / scale })
+      if (colourDistance(px, colour) < 0.08) hits.push({ x: at.x + x / scale, y: at.y + y / scale, size: 1 / scale })
       // A glyph's core: well clear of the ground.
       if (colourDistance(px, ground) > 0.25) counts.set(px.join(), (counts.get(px.join()) ?? 0) + 1)
     }
@@ -75,25 +84,31 @@ async function pixelsOf(page: Page, clip: { x: number; y: number; width: number;
   return { hits, ink }
 }
 
-/** Where a ring in `colour` stands around `box`: each side's pixels in a strip across that edge, or null. */
-async function ringAround(page: Page, box: { x: number; y: number; width: number; height: number }, colour: Rgb, ground: Rgb) {
-  const midX = box.x + box.width / 2
+/**
+ * A ring in `colour` around the cell `box`, read where it crosses strips
+ * across each edge: the outside of each side, or null where none draws.
+ * Down the text's left part, above and below, where a chip never stands.
+ */
+async function ringOf(page: Page, box: { x: number; y: number; width: number; height: number }, colour: Rgb, ground: Rgb) {
+  const x = box.x + 30
   const midY = box.y + box.height / 2
-  const side = async (clip: { x: number; y: number; width: number; height: number }, pick: (p: { x: number; y: number }) => number, far: 'min' | 'max') => {
-    const { hits } = await pixelsOf(page, clip, colour, ground)
-    if (hits.length === 0) return null
-    const values = hits.map(pick)
-    return far === 'min' ? Math.min(...values) : Math.max(...values)
-  }
+  const strip = async (clip: { x: number; y: number; width: number; height: number }) => (await pixelsOf(page, clip, colour, ground)).hits
+  const [left, right, top, bottom] = [
+    // Each strip stops short of the glyphs, which breathe in the same colour.
+    await strip({ x: box.x - 12, y: midY - 3, width: 11, height: 6 }),
+    await strip({ x: box.x + box.width - 3, y: midY - 3, width: 11, height: 6 }),
+    await strip({ x: x - 3, y: box.y - 4, width: 6, height: 10 }),
+    await strip({ x: x - 3, y: box.y + box.height - 3, width: 6, height: 9 }),
+  ]
   return {
-    left: await side({ x: box.x - 10, y: midY - 4, width: 12, height: 8 }, (p) => p.x, 'min'),
-    right: await side({ x: box.x + box.width - 2, y: midY - 4, width: 12, height: 8 }, (p) => p.x, 'max'),
-    top: await side({ x: midX - 10, y: box.y - 10, width: 20, height: 12 }, (p) => p.y, 'min'),
-    bottom: await side({ x: midX - 10, y: box.y + box.height - 2, width: 20, height: 12 }, (p) => p.y, 'max'),
+    left: left.length === 0 ? null : Math.min(...left.map((p) => p.x)),
+    right: right.length === 0 ? null : Math.max(...right.map((p) => p.x + p.size)),
+    top: top.length === 0 ? null : Math.min(...top.map((p) => p.y)),
+    bottom: bottom.length === 0 ? null : Math.max(...bottom.map((p) => p.y + p.size)),
   }
 }
 
-/** The pill's text colour at the peak of its breath: its animation paused at the end of a way. */
+/** The pill's text colour at either end of its breath: its animation paused there. */
 async function atPeak(w: Locator, peak: boolean) {
   await expect
     .poll(() => w.locator('.clone-pill').evaluate((el) => el.getAnimations().some((a) => (a as CSSAnimation).animationName === 'row-pill-breathe')))
@@ -105,7 +120,23 @@ async function atPeak(w: Locator, peak: boolean) {
   }, peak)
 }
 
-test('a selected pill row draws one box its full width around its text and its tags, in its colour, with no fill', async () => {
+/** Where `word` is drawn in `el`: its middle, in client px. */
+const wordAt = (el: Locator, word: string) =>
+  el.evaluate((root, word) => {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const at = (n.textContent ?? '').indexOf(word)
+      if (at < 0) continue
+      const range = document.createRange()
+      range.setStart(n, at)
+      range.setEnd(n, at + word.length)
+      const r = range.getBoundingClientRect()
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+    }
+    throw new Error(`no "${word}"`)
+  }, word)
+
+test('a selected pill row draws one box its width around its text and tags: 4px of ground to the ink, clear of its count, no fill', async () => {
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
@@ -113,50 +144,62 @@ test('a selected pill row draws one box its full width around its text and its t
     const long = widget(page, LONG)
     const short = widget(page, SHORT)
     await expect(long).toBeVisible()
-    for (const theme of ['light', 'dark'] as const) {
-      await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme)
-      const ground = await painted(page, 'var(--surface)')
-      const red = await painted(page, 'var(--tag-red)')
-      const accent = await painted(page, 'var(--accent)')
+    await expect(rowOf(page, LONG).locator('.block-reference-count')).toBeVisible()
+    // The capitals' top and the text's left edge, read at rest, where no ring crosses them.
+    const capsAt = async () => textInk(page, cellOf(long), 'A')
+    for (const size of ['default', 'large'] as const) {
+      for (const theme of ['light', 'dark'] as const) {
+        await page.evaluate(([t, s]) => {
+          document.documentElement.setAttribute('data-theme', t)
+          if (s === 'large') document.documentElement.setAttribute('data-text-size', 'large')
+          else document.documentElement.removeAttribute('data-text-size')
+        }, [theme, size] as const)
+        const at = `${size}, ${theme}`
+        const ground = await painted(page, 'var(--surface)')
+        const red = await painted(page, 'var(--tag-red)')
+        const accent = await painted(page, 'var(--accent)')
 
-      // The tagged row, wrapped: one box around every line and its tag.
-      await long.locator('.clone-pill').click({ position: { x: 20, y: 8 } })
-      await expect(long).toHaveAttribute('data-slot', 'selected')
-      const cell = (await cellOf(long).boundingBox())!
-      const chip = (await cellOf(long).locator('.block-tag').first().boundingBox())!
-      const below = (await page.locator('.outline-item-row', { hasText: 'A plain row below' }).first().locator('.block-title-cell').boundingBox())!
-      // The cell holds the text's three lines and the tag after them, and runs the column's width.
-      expect(cell.height, theme).toBeGreaterThan(60)
-      expect(chip.x + chip.width, theme).toBeLessThanOrEqual(cell.x + cell.width)
-      expect(chip.y + chip.height, theme).toBeLessThanOrEqual(cell.y + cell.height)
-      expect(Math.abs(cell.x + cell.width - (below.x + below.width)), theme).toBeLessThan(2)
-      const ring = await ringAround(page, cell, red, ground)
-      expect(ring.left, `${theme}: the ring's left`).not.toBeNull()
-      expect(ring.right, `${theme}: the ring's right`).not.toBeNull()
-      expect(ring.top, `${theme}: the ring's top`).not.toBeNull()
-      expect(ring.bottom, `${theme}: the ring's bottom`).not.toBeNull()
-      expect(ring.left!, theme).toBeLessThan(cell.x)
-      expect(ring.right!, theme).toBeGreaterThan(cell.x + cell.width)
-      expect(ring.top!, theme).toBeLessThan(cell.y)
-      expect(ring.bottom!, theme).toBeGreaterThan(cell.y + cell.height)
-      // No fill behind the text: the cell's ground is the page's.
-      const fill = await mainColour(page, { x: cell.x + 4, y: cell.y + 4, width: cell.width / 2, height: cell.height - 8 })
-      expect(colourDistance(fill, ground), `${theme}: no fill`).toBeLessThan(0.02)
+        // The tagged row, wrapped: one box around every line and its tag.
+        await plainBelow(page).locator('.block-editor-input').click()
+        const caps = await capsAt()
+        await long.locator('.clone-pill').click({ position: { x: 20, y: 8 } })
+        await expect(long).toHaveAttribute('data-slot', 'selected')
+        const cell = (await cellOf(long).boundingBox())!
+        const chip = (await cellOf(long).locator('.block-tag').first().boundingBox())!
+        const count = (await rowOf(page, LONG).locator('.block-reference-count').boundingBox())!
+        const below = (await plainBelow(page).locator('.block-title-cell').boundingBox())!
+        expect(cell.height, at).toBeGreaterThan(60)
+        expect(Math.abs(cell.x + cell.width - (below.x + below.width)), `${at}: the column's width`).toBeLessThan(1)
+        const ring = await ringOf(page, cell, red, ground)
+        for (const side of ['left', 'right', 'top', 'bottom'] as const) expect(ring[side], `${at}: the ring's ${side}`).not.toBeNull()
+        // 4px of ground inside a 1px ring, to the capitals' top, the text's
+        // left edge and the chip's foot.
+        expect(Math.abs(caps.left - (ring.left! + 1) - 4), `${at}: left`).toBeLessThan(0.75)
+        expect(Math.abs(caps.top - (ring.top! + 1) - 4), `${at}: top`).toBeLessThan(0.75)
+        expect(Math.abs(ring.bottom! - 1 - (chip.y + chip.height) - 4), `${at}: bottom`).toBeLessThan(0.75)
+        // The cell's right edge, clear of the reference count after it, and
+        // every line of text 4px short of the ring.
+        expect(Math.abs(ring.right! - (cell.x + cell.width)), `${at}: right`).toBeLessThan(0.75)
+        expect(ring.right!, `${at}: clear of the count`).toBeLessThanOrEqual(count.x - 1)
+        const widest = await long.locator('.clone-pill').evaluate((el) => Math.max(...[...el.getClientRects()].map((r) => r.right)))
+        expect(widest, `${at}: the text inside`).toBeLessThanOrEqual(ring.right! - 1 - 4 + 0.75)
+        // No fill behind the text: the cell's ground is the page's.
+        const fill = await mainColour(page, { x: cell.x + 4, y: cell.y + 6, width: cell.width / 2, height: cell.height - 12 })
+        expect(colourDistance(fill, ground), `${at}: no fill`).toBeLessThan(0.02)
 
-      // An untagged node's box is the accent's.
-      await short.locator('.clone-pill').click()
-      await expect(short).toHaveAttribute('data-slot', 'selected')
-      const shortRing = await ringAround(page, (await cellOf(short).boundingBox())!, accent, ground)
-      expect(shortRing.right, `${theme}: the untagged ring`).not.toBeNull()
-      // The box was the selection's: the long row's went with it.
-      expect((await ringAround(page, cell, red, ground)).right, `${theme}: the first box gone`).toBeNull()
+        // An untagged node's box is the accent's, and the first one went.
+        await short.locator('.clone-pill').click()
+        await expect(short).toHaveAttribute('data-slot', 'selected')
+        expect((await ringOf(page, (await cellOf(short).boundingBox())!, accent, ground)).left, `${at}: the untagged ring`).not.toBeNull()
+        expect((await ringOf(page, cell, red, ground)).left, `${at}: the first box gone`).toBeNull()
+      }
     }
   } finally {
     await ws.close()
   }
 })
 
-test('with the caret beside a pill row, no ring: its text breathes from its ink to its colour', async () => {
+test('with the caret beside a pill row, no ring: its text breathes, and right of it the caret stands after its tags', async () => {
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
@@ -172,11 +215,20 @@ test('with the caret beside a pill row, no ring: its text breathes from its ink 
       const ink = await painted(page, 'var(--ink)')
       for (const [w, colour] of [[long, red], [short, accent]] as const) {
         await w.locator('.clone-pill').click({ position: { x: 20, y: 8 } })
+        const tag = cellOf(w).locator('.block-tag').first()
+        const chipBefore = (await tag.count()) > 0 ? await tag.boundingBox() : null
         await page.keyboard.press('ArrowRight')
         await expect(w).toHaveAttribute('data-slot', 'caretRight')
         const cell = (await cellOf(w).boundingBox())!
-        // No ring around the row.
-        expect((await ringAround(page, cell, colour, ground)).right, `${theme}: no ring`).toBeNull()
+        expect((await ringOf(page, cell, colour, ground)).left, `${theme}: no ring`).toBeNull()
+        if (chipBefore !== null) {
+          // The tag stays put, and the caret stands after it, on its line.
+          const chip = (await cellOf(w).locator('.block-tag').first().boundingBox())!
+          expect(Math.abs(chip.x - chipBefore.x), `${theme}: the tag stays`).toBeLessThan(0.5)
+          await expect.poll(async () => (await page.locator('.drawn-caret:visible').first().boundingBox())?.x ?? 0).toBeGreaterThan(chip.x + chip.width)
+          const caret = (await page.locator('.drawn-caret:visible').first().boundingBox())!
+          expect(Math.abs(caret.y + caret.height / 2 - (chip.y + chip.height / 2)), `${theme}: on the tag's line`).toBeLessThan(1)
+        }
         // Its first line's glyphs, at either end of the breath.
         const line = { x: cell.x, y: cell.y, width: Math.min(cell.width, 160), height: 22 }
         await atPeak(w, false)
@@ -192,29 +244,91 @@ test('with the caret beside a pill row, no ring: its text breathes from its ink 
   }
 })
 
-test('a press in the blank after a pill row\'s tags puts the caret there, the pill selected or not', async () => {
+test('a press beside a pill row places the caret at the nearer side, from its cell\'s blank or the row\'s margins, selected or not', async () => {
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
     await gotoSection(page, 'Home')
     const long = widget(page, LONG)
     await expect(long).toBeVisible()
-    const blank = async () => {
-      const cell = (await cellOf(long).boundingBox())!
-      const chip = (await cellOf(long).locator('.block-tag').first().boundingBox())!
-      return { x: cell.x + cell.width - 8, y: chip.y + chip.height / 2 }
-    }
-    // From elsewhere.
-    await page.locator('.outline-item-row', { hasText: 'A plain row below' }).first().locator('.block-editor-input').click()
-    let at = await blank()
-    await page.mouse.click(at.x, at.y)
+    const elsewhere = () => plainBelow(page).locator('.block-editor-input').click()
+    const cell = async () => (await cellOf(long).boundingBox())!
+    const chip = async () => (await cellOf(long).locator('.block-tag').first().boundingBox())!
+
+    // The blank after the tags, from elsewhere and from the pill selected.
+    await elsewhere()
+    let c = await cell()
+    let t = await chip()
+    await page.mouse.click(c.x + c.width - 8, t.y + t.height / 2)
     await expect(long).toHaveAttribute('data-slot', 'caretRight')
-    // From the pill selected: it had the focus already, and stayed selected.
     await page.keyboard.press('ArrowLeft')
     await expect(long).toHaveAttribute('data-slot', 'selected')
-    at = await blank()
-    await page.mouse.click(at.x, at.y)
+    c = await cell()
+    t = await chip()
+    await page.mouse.click(c.x + c.width - 8, t.y + t.height / 2)
     await expect(long).toHaveAttribute('data-slot', 'caretRight')
+
+    // The row's margin past the cell's right, and the room left of the text,
+    // inside the box, where the bullet's box ends.
+    const row = (await rowOf(page, LONG).boundingBox())!
+    await elsewhere()
+    c = await cell()
+    await page.mouse.click(row.x + row.width - 3, c.y + c.height - 6)
+    await expect(long).toHaveAttribute('data-slot', 'caretRight')
+    await page.mouse.click(c.x - 2, c.y + c.height / 2)
+    await expect(long).toHaveAttribute('data-slot', 'caretLeft')
+  } finally {
+    await ws.close()
+  }
+})
+
+test('a double-click on a pill row opens its text with the caret under the pointer', async () => {
+  const ws = await launchWith(ORG)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    const long = widget(page, LONG)
+    await expect(long).toBeVisible()
+    const word = await wordAt(long.locator('.clone-pill'), 'Coimbra')
+    await page.mouse.dblclick(word.x, word.y)
+    const editor = rowOf(page, LONG).locator('.block-editor-input')
+    await expect(editor).toBeFocused()
+    const offset = await editor.evaluate((el) => {
+      const sel = getSelection()!
+      const range = document.createRange()
+      range.setStart(el, 0)
+      range.setEnd(sel.focusNode!, sel.focusOffset)
+      return range.toString().length
+    })
+    const start = TEXT.indexOf('Coimbra')
+    expect(offset).toBeGreaterThanOrEqual(start)
+    expect(offset).toBeLessThanOrEqual(start + 'Coimbra'.length)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('# typed beside a tagged pill row opens its tag query with the row still wrapping inside the window', async () => {
+  const ws = await launchWith(ORG)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    const long = widget(page, LONG)
+    await expect(long).toBeVisible()
+    await long.locator('.clone-pill').click({ position: { x: 20, y: 8 } })
+    await page.keyboard.press('ArrowRight')
+    await expect(long).toHaveAttribute('data-slot', 'caretRight')
+    await page.keyboard.type('#via')
+    await expect(page.locator('.mention-autocomplete-item--selected')).toBeVisible()
+    const query = rowOf(page, LONG).locator('.pill-with-tag-query')
+    await expect(query).toBeVisible()
+    const lines = await query.locator('.clone-pill').evaluate((el) => el.getClientRects().length)
+    expect(lines).toBeGreaterThan(2)
+    const cell = (await rowOf(page, LONG).locator('.block-title-cell').boundingBox())!
+    const below = (await plainBelow(page).locator('.block-title-cell').boundingBox())!
+    expect(cell.x + cell.width).toBeLessThanOrEqual(below.x + below.width + 1)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+    await page.keyboard.press('Escape')
   } finally {
     await ws.close()
   }

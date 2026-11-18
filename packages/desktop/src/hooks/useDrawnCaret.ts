@@ -4,6 +4,7 @@ import {
   editorPlaces,
   fieldPlaces,
   isMeasuredField,
+  pillCaretSlot,
   slotPlaces,
   type CaretBox,
   type CaretIntent,
@@ -168,7 +169,7 @@ export function useDrawnCaret(): void {
         if (!places) return null
         return { places, position: { el, node: null, offset: (el as HTMLInputElement).selectionEnd ?? 0 } }
       }
-      const slot = el.querySelector('[data-caret-slot]')
+      const slot = pillCaretSlot(el)
       if (!slot) return null
       return { places: slotPlaces(el, slot), position: { el, node: slot, offset: 0 } }
     }

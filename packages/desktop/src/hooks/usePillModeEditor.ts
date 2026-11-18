@@ -117,8 +117,9 @@ export interface UsePillModeEditorReturn {
   // Falls back to `delegateKeyDown` for keys the pill doesn't intercept.
   handlePillKeyDown: (e: KeyboardEvent<HTMLDivElement>) => void
   // Wire to the editor's `onDoubleClick`. Enters edit mode when in
-  // pill mode; no-op otherwise.
-  handlePillDoubleClick: () => void
+  // pill mode; no-op otherwise. A double-click's point puts the caret under
+  // the pointer once the editor shows (your note, 2026-11-18).
+  handlePillDoubleClick: (at?: { x: number; y: number }) => void
   // Wire on focus. Arms the warning badge for the *next* input event
   // — the badge appears once per focus session.
   armCloneWarning: () => void
@@ -217,8 +218,17 @@ export function usePillModeEditor({
 
   // After the user double-clicks a pill, React swaps contentEditable=true
   // on next render — refocus so the editor receives subsequent keystrokes.
+  // The text stands where the pill drew it, so the point a double-click
+  // pressed finds the same letter in the editor.
   useEffect(() => {
-    if (isEditingPill && divRef.current) divRef.current.focus()
+    const el = divRef.current
+    if (!isEditingPill || !el) return
+    el.focus()
+    const at = caretAt.current
+    caretAt.current = null
+    const spot = at === null ? null : document.caretRangeFromPoint(at.x, at.y)
+    if (spot === null || !el.contains(spot.startContainer)) return
+    window.getSelection()?.collapse(spot.startContainer, spot.startOffset)
   }, [isEditingPill, divRef])
 
   // (Removed in phase 5) Two effects used to re-seed the editor DOM on
@@ -240,8 +250,10 @@ export function usePillModeEditor({
     callbacksRef.current = { onDetach, onReifyOnType, onTagKey, onEnter, delegateKeyDown }
   })
 
-  const handlePillDoubleClick = useCallback(() => {
+  const caretAt = useRef<{ x: number; y: number } | null>(null)
+  const handlePillDoubleClick = useCallback((at?: { x: number; y: number }) => {
     if (!isPill) return
+    caretAt.current = at ?? null
     setIsEditingPill(true)
   }, [isPill])
 

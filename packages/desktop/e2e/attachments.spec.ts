@@ -1053,8 +1053,8 @@ ${drawer('aa000000-0000-4000-a000-000000000004')}**** [[ref:${node}][Omega]]
     await expect(widget).toHaveAttribute('data-slot', 'caretRight')
     await page.keyboard.press('Meta+a')
     await expect(widget).toHaveAttribute('data-slot', 'selected')
-    const ring = await widget.locator('xpath=ancestor::*[contains(@class, "block-title-cell")][1]').evaluate((el) => getComputedStyle(el).outlineWidth)
-    expect(ring).toBe('2px')
+    const ring = await widget.locator('xpath=ancestor::*[contains(@class, "block-title-cell")][1]').evaluate((el) => getComputedStyle(el, '::before').borderTopWidth)
+    expect(ring).toBe('1px')
   } finally {
     await ws.close()
   }
