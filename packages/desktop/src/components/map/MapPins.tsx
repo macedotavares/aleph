@@ -4,6 +4,8 @@ import { createPortal } from 'react-dom'
 import type { MapPin } from '@aleph/shared'
 import { FOOTPRINT, PinLevels, TOP_ZOOM, ZOOM_STEP, byRank, levelFor, warmLevels, withoutPlace, type PinGroup } from '../../lib/map/clusters.js'
 import { chromeInsets } from '../../lib/map/chrome-insets.js'
+import { markerRoom } from '../../lib/map/pin-room.js'
+import { usePinRoom } from '../../hooks/usePinRoom.js'
 import { useMarkerMotion, type ShownMarker } from './markerMotion.js'
 
 // The Map's pins (docs/plans/map-section.md, parts 2 and 3): a place holding
@@ -15,7 +17,9 @@ import { useMarkerMotion, type ShownMarker } from './markerMotion.js'
 // it splits, over `travel`, or lists the places that share one point. The
 // selected place keeps a pin of its own. Each is a MapLibre marker whose
 // element React draws into, so a pin takes the app's type and tokens; only
-// those near the view are drawn, which keeps the page small.
+// those near the view are drawn, which keeps the page small. A name the map
+// writes where a marker stands hides while the marker covers it, and shows
+// once it has room (`usePinRoom`).
 
 /** The words a marker stands for, for assistive tech. */
 function words(group: PinGroup): string {
@@ -149,6 +153,17 @@ export function MapPins({
   }, [view, source, selected, selectedPin])
 
   const motion = useMarkerMotion(map, shown)
+
+  // Each marker's room, which the map's own labels leave to it.
+  const room = useMemo(
+    () =>
+      shown.map(({ lng, lat, group }) => {
+        const single = group.members.length === 1
+        return { lng, lat, ...markerRoom(group.notes, !single, single && group.members[0]!.id === selected) }
+      }),
+    [shown, selected],
+  )
+  usePinRoom(map, room)
 
   // A group fits its places on screen and zooms in at least to where it splits,
   // so one click always opens it; places sharing one point list instead.

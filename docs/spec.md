@@ -4015,6 +4015,10 @@ under the sidebar's and the titlebar's frosted glass.
   as a circle growing from it, and opens its page in the side pane; a
   double click opens the page in the main view; a click on the map lets
   the selection go. With no places, a card says how Places records them.
+  A name the map writes where a pin or a group stands hides while the
+  marker covers it, and shows again, with the map's own fade, as soon as
+  a zoom or a pan gives it room (2026-11-18): Porto's pin stands on the
+  word Porto at every zoom.
 - **Made here**: a place's own page lists the notes made there, newest
   first, as the first group of its Relations.
 - **The lookup's places** stand at the lookup's own centre for each: the

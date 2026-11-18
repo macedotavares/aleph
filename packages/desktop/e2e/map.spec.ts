@@ -386,6 +386,65 @@ test('every place is a pin with its notes, opened by a click beside the map and 
 // Part 4, the search: your places first, at once; the world's only after
 // the yes, each request to a stand-in recorded; a place of the world added to
 // yours with the places above it, in one undo step.
+// A name the map writes where a pin stands hides while the pin covers it, and
+// shows again once a zoom gives it room (the backlog, 01a1ec4c-d1e8): Porto's
+// pin stands on the word Porto at every zoom, and a place north-east of Vigo
+// covers the word Vigo only zoomed out.
+const NEAR_VIGO = 'ab000000-0000-4000-a000-000900000021'
+const ROOM = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer(HOME)}*** A weekend in [[id:${PORTO}][Porto]]
+${drawer('ab000000-0000-4000-a000-000900000022')}*** A walk past [[id:${NEAR_VIGO}][Redondela]]
+${drawer('ab000000-0000-4000-a000-000900000023')}** Library
+${drawer('00000000-0000-0000-0000-000000000002')}*** Porto  :place:
+${drawer(PORTO, ':GEO: 41.15,-8.61\n:RADIUS: 10000\n')}*** Redondela  :place:
+${drawer(NEAR_VIGO, ':GEO: 42.33,-8.55\n:RADIUS: 1000\n')}`
+
+/** Whether the map placed a name of its own, as drawn now. */
+async function named(page: Page, name: string): Promise<boolean> {
+  return page.evaluate((name) => {
+    const map = (document.querySelector('.map-canvas') as HTMLElement & {
+      __map: { getStyle(): { layers: Array<{ id: string; type: string }> }; queryRenderedFeatures(o: object): Array<{ properties: Record<string, unknown> }> }
+    }).__map
+    const layers = map.getStyle().layers.filter((l) => l.type === 'symbol' && !l.id.startsWith('aleph-')).map((l) => l.id)
+    return map.queryRenderedFeatures({ layers }).some((f) => f.properties.name === name)
+  }, name)
+}
+
+test('a name the map writes under a pin hides while the pin covers it, and shows once it has room', async () => {
+  const ws = await launchWith(ROOM, { env: { ALEPH_MAP_URL: 'http://127.0.0.1:9' } })
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Map')
+    await settled(page)
+    await page.locator('.map-ask').getByRole('button', { name: 'Keep it offline' }).click()
+    await jumpTo(page, -8.6, 41.75, 5)
+    await expect(pin(page, PORTO)).toHaveText('1')
+    await expect(pin(page, NEAR_VIGO)).toHaveText('1')
+    expect(await named(page, 'Porto')).toBe(false)
+    expect(await named(page, 'Vigo')).toBe(false)
+    // Zoomed in, Porto's pin still stands on Porto; further in, the place
+    // stands clear of Vigo, and its name is back.
+    await jumpTo(page, -8.6, 41.75, 7.5)
+    expect(await named(page, 'Porto')).toBe(false)
+    await jumpTo(page, -8.65, 42.28, 8.5)
+    expect(await named(page, 'Vigo')).toBe(true)
+    // The check reads the map's own placement: without the pins' room, the
+    // map writes Porto under its pin.
+    await page.evaluate(() =>
+      (document.querySelector('.map-canvas') as HTMLElement & { __map: { setLayoutProperty(l: string, k: string, v: string): void } }).__map.setLayoutProperty(
+        'aleph-pin-room',
+        'visibility',
+        'none',
+      ),
+    )
+    await jumpTo(page, -8.6, 41.75, 7.5)
+    expect(await named(page, 'Porto')).toBe(true)
+  } finally {
+    await ws.close()
+  }
+})
+
 async function server(answer: (url: URL) => unknown): Promise<{ url: string; asked: URL[]; close: () => Promise<void> }> {
   const asked: URL[] = []
   const s: Server = createServer((req, res) => {

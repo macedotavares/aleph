@@ -369,6 +369,22 @@ One commit each, the item ticked after the last.
 
 - A pin draws over the map's own label for its place (Porto's "1" on the
   word Porto): a later part could hide the base's label under a pin.
+  **Done 2026-11-18** (the backlog, 01a1ec4c-d1e8), your answer: hide it,
+  only while the pin covers it, and show it as soon as it has room. Every
+  marker has an invisible box of its size, its ring and the selected one's
+  growth included (`markerRoom`, `lib/map/pin-room.ts`), in a symbol layer
+  above the map's labels (`usePinRoom`, `aleph-pin-room`). MapLibre places
+  the top layer first, so its own placement leaves out any label that
+  would overlap a box, at every frame and with its own fade, and brings it
+  back once the label has room. Any name the box covers hides, a road's or
+  a town's beside the place's own, since a covered name can't be read
+  either. The boxes' images are made empty when the map asks for them
+  (`styleimagemissing`), so a change of theme or detail carries the layer
+  over as it carries the reach. States: a name under a marker, hidden; a
+  name clear of every marker, drawn. Motion: the map's label fade, the
+  same as when names cross-fade as pieces arrive. `e2e/map.spec.ts`, "a
+  name the map writes under a pin hides while the pin covers it, and shows
+  once it has room".
 - The side pane a click opens covers the map's right, pins under it
   included; the map stays where it is, as planned.
 
