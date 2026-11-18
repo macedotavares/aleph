@@ -209,8 +209,12 @@ describe('the home zone in the settings', () => {
   it('takes the Mac\'s for a folder that records none, and keeps one recorded', () => {
     withFolder((_root, folder) => {
       expect(existsSync(settingsPath(folder))).toBe(false)
-      expect(homeTimeZone(folder)).toBe(hostTimeZone())
-      expect(JSON.parse(readFileSync(settingsPath(folder), 'utf8'))).toEqual({ timeZone: CAPE_VERDE })
+      // The computer's zone as Intl reads it: Node takes a TZ set at run time
+      // only until something has read the zone, so another test file in the
+      // same worker could leave it Lisbon's. What's recorded is what was read.
+      const host = hostTimeZone()
+      expect(homeTimeZone(folder)).toBe(host)
+      expect(JSON.parse(readFileSync(settingsPath(folder), 'utf8'))).toEqual({ timeZone: host })
       writeWorkspaceSettings(folder, { timeZone: LISBON })
       expect(homeTimeZone(folder)).toBe(LISBON)
     })
