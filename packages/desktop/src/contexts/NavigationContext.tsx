@@ -20,7 +20,7 @@ import { usePrefetchPage } from '../hooks/usePrefetchPage.js'
 import { useDataVersion } from './DataVersion.js'
 import { createViewGate, RevealGateProvider } from './RevealGate.js'
 
-export type Section = 'home' | 'calendar' | 'library' | 'tags' | 'properties' | 'graph' | 'trash'
+export type Section = 'home' | 'calendar' | 'library' | 'tags' | 'properties' | 'graph' | 'map' | 'trash'
 
 export type AppView =
   | { type: 'section'; section: Section; focusBlockId?: string }

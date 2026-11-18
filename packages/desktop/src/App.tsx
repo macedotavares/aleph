@@ -1,6 +1,6 @@
 import { useConnectionSteps } from './hooks/useConnectionSteps.js'
 import { usePlaceReadings } from './hooks/usePlaceReadings.js'
-import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Outliner } from './components/Outliner.js'
 import { CollapsibleBody } from './components/CollapsibleBody.js'
 import { useHoldReveal } from './contexts/RevealGate.js'
@@ -58,7 +58,7 @@ import { TooltipLayer } from './components/TooltipLayer.js'
 import { ToastLayer } from './components/ToastLayer.js'
 import { useWorkspaceReloadToast } from './hooks/useWorkspaceReloadToast.js'
 import { useStaysInLibraryToast } from './hooks/useStaysInLibraryToast.js'
-import { FOLDED_SECTIONS, SECTION_LABELS, SIDEBAR_SECTIONS } from './lib/sections.js'
+import { DIGIT_SECTIONS, FOLDED_SECTIONS, SECTION_LABELS, SIDEBAR_SECTIONS } from './lib/sections.js'
 import { TrashView } from './components/TrashView.js'
 import { ConnectTool } from './components/ConnectTool.js'
 import { SortOffDialog } from './components/SortOffDialog.js'
@@ -81,6 +81,9 @@ import './styles/pdf-viewer.css'
 import './styles/primitives.css'
 import { Icon } from './components/Icon.js'
 import { NEW_TAB_EVENT, requestNewTab } from './lib/new-tab.js'
+
+// The Map section, with MapLibre, loads at its first visit (docs/plans/map-section.md).
+const MapSection = lazy(() => import('./components/map/MapSection.js'))
 
 // Window dragging is CSS `-webkit-app-region` on the titlebar's inert spacer
 // elements (see outliner.css). Electron has no programmatic drag API, and
@@ -142,7 +145,8 @@ function MainTitlebar({
   // The graph fills the window with a fixed layer, so nothing ever scrolls
   // there and the band would never appear. It is also the one view where the
   // bar has something to sit on at rest, so it carries its material always.
-  const frosted = activeSection === 'graph' || scrolled
+  // The Map is the same: a full-window layer (docs/plans/map-section.md).
+  const frosted = activeSection === 'graph' || activeSection === 'map' || scrolled
 
   return (
     <div className="main-titlebar" data-chrome={frosted ? 'frosted' : 'clear'}>
@@ -611,8 +615,8 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
         goToday()
         return
       }
-      // Then the Library, Tags and Properties, folded or not (TV1).
-      const section = [...SIDEBAR_SECTIONS, 'library', 'tags', 'properties'][Number(e.code.replace('Digit', '')) - 1] as typeof SIDEBAR_SECTIONS[number] | undefined
+      // Then the Library, Tags and Properties, folded or not (TV1), and the Map.
+      const section = DIGIT_SECTIONS[Number(e.code.replace('Digit', '')) - 1]
       if (!/^Digit[1-9]$/.test(e.code) || section === undefined) return
       e.preventDefault()
       navigateToSection(section)
@@ -630,6 +634,7 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
     { id: 'go.library', name: 'Library', group: 'Go to', keys: 'Mod+4', run: () => navigateToSection('library') },
     { id: 'go.tags', name: 'Tags', group: 'Go to', keys: 'Mod+5', run: () => navigateToSection('tags') },
     { id: 'go.properties', name: 'Properties', group: 'Go to', keys: 'Mod+6', run: () => navigateToSection('properties') },
+    { id: 'go.map', name: 'Map', group: 'Go to', keys: 'Mod+7', run: () => navigateToSection('map') },
     { id: 'go.trash', name: 'Trash', group: 'Go to', run: () => navigateToSection('trash') },
     { id: 'go.random', name: 'Random node', group: 'Go to', keys: 'Mod+Shift+L', run: goRandom },
     { id: 'go.back', name: 'Back', group: 'Go to', keys: 'Mod+[', run: navigateBack },
@@ -762,6 +767,13 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
   useEffect(() => {
     if (graphShowing) setGraphKept(true)
   }, [graphShowing])
+  // The Map is kept the same way (docs/plans/map-section.md), and MapLibre
+  // loads with its first visit, so a launch never reads it.
+  const mapShowing = view.type === 'section' && view.section === 'map'
+  const [mapKept, setMapKept] = useState(false)
+  useEffect(() => {
+    if (mapShowing) setMapKept(true)
+  }, [mapShowing])
 
   return (
     <>
@@ -772,6 +784,13 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
             shown={graphShowing}
             focusBlockId={graphShowing && view.type === 'section' ? (view.focusBlockId ?? null) : null}
           />
+        </div>
+      )}
+      {(mapShowing || mapKept) && (
+        <div className="map-keeper" data-showing={mapShowing ? 'true' : 'false'}>
+          <Suspense fallback={null}>
+            <MapSection shown={mapShowing} />
+          </Suspense>
         </div>
       )}
       {searchOpen && <GlobalSearch onClose={() => setSearchOpen(false)} insertTarget={insertTarget} initialQuery={searchSeed} inNewTab={searchInNewTab} />}
@@ -827,8 +846,8 @@ function ViewBody({ view, side = false }: { view: AppView; side?: boolean }) {
     const section = view.section
     if (section === 'calendar') {
       body = <CalendarSection />
-    } else if (section === 'graph') {
-      body = null // the kept GraphView below draws the whole section
+    } else if (section === 'graph' || section === 'map') {
+      body = null // the kept GraphView or MapSection below draws the whole section
     } else if (section === 'tags' || section === 'properties') {
       // Tags and Properties are anchors rendered by the outliner, each a
       // section of its own (2026-10-14). Tags used to have a bespoke
@@ -856,6 +875,9 @@ function ViewBody({ view, side = false }: { view: AppView; side?: boolean }) {
 
   if (side && view.type === 'section' && view.section === 'graph') {
     body = <div className="side-pane-note">The graph shows in the page on the left.</div>
+  }
+  if (side && view.type === 'section' && view.section === 'map') {
+    body = <div className="side-pane-note">The map shows in the page on the left.</div>
   }
   return body
 }

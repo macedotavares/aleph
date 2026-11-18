@@ -1,5 +1,5 @@
 import { historyScope } from './history-scope.js'
-import { DEFAULT_WORKSPACE_SETTINGS, type WorkspaceSettings } from '@aleph/shared'
+import { DEFAULT_WORKSPACE_SETTINGS, MAP_SETTINGS_DEFAULT, type MapKept, type MapSettings, type WorkspaceSettings } from '@aleph/shared'
 import type { ConnectionStep, ConnectionsState, KeepEstimate, KeepParts, KeepProgress, KeptPage, KeptPageRef, OwnTagRole, WorkspaceOp } from '@aleph/shared'
 import type { ChangeSet, ChildPlace, ChildrenWindowRead, ConvertedToClone, EntriesWindowRead, ListWindow, ClearedTemplateMark, RemovedEmptyRow, RemovedValue, RemovedRow, MoveFill, OutlineEdit, OutlineEditAnswer, Clipping, InverseRelation, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, RestoredBlock, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload, DayRows } from '@aleph/shared'
 import type {
@@ -162,6 +162,11 @@ declare global {
       placeReading(reading: { lat: number; lon: number; accuracy: number }): Promise<void>
       namePlaceHere(name: string): Promise<string>
       openLocationSettings(): Promise<boolean>
+      getMapSettings(): Promise<MapSettings>
+      setMapSettings(patch: Partial<MapSettings>): Promise<MapSettings>
+      onMapSettingsChanged(callback: (settings: MapSettings) => void): () => void
+      mapKept(): Promise<MapKept>
+      clearMapKept(): Promise<MapKept>
       keepPageEstimate(url: string): Promise<KeepEstimate>
       keepPage(request: { url: string; title: string; parts: KeepParts }): Promise<KeptPage>
       keptPagesOf(url: string): Promise<KeptPageRef[]>
@@ -616,6 +621,29 @@ export async function getPlaces(): Promise<PlacesSettings | null> {
 
 export async function setPlaces(patch: Partial<PlacesSettings>): Promise<PlacesSettings | null> {
   return typeof window.aleph?.setPlaces === 'function' ? window.aleph.setPlaces(patch) : null
+}
+
+/** The Map's switch for the web's detail, this Mac's (docs/plans/map-section.md); unasked with no bridge. */
+export async function getMapSettings(): Promise<MapSettings> {
+  return typeof window.aleph?.getMapSettings === 'function' ? window.aleph.getMapSettings() : MAP_SETTINGS_DEFAULT
+}
+
+export async function setMapSettings(patch: Partial<MapSettings>): Promise<MapSettings> {
+  return typeof window.aleph?.setMapSettings === 'function' ? window.aleph.setMapSettings(patch) : { ...MAP_SETTINGS_DEFAULT, ...patch }
+}
+
+/** A change to the map's switch in any window. Returns the unsubscribe; a no-op with no bridge. */
+export function onMapSettingsChanged(callback: (settings: MapSettings) => void): () => void {
+  return typeof window.aleph?.onMapSettingsChanged === 'function' ? window.aleph.onMapSettingsChanged(callback) : () => {}
+}
+
+/** What this Mac keeps of the map's pieces, and its clearing. */
+export async function mapKept(): Promise<MapKept> {
+  return typeof window.aleph?.mapKept === 'function' ? window.aleph.mapKept() : { pieces: 0, bytes: 0 }
+}
+
+export async function clearMapKept(): Promise<MapKept> {
+  return typeof window.aleph?.clearMapKept === 'function' ? window.aleph.clearMapKept() : { pieces: 0, bytes: 0 }
 }
 
 /** The window's reading of where the Mac is, for the rows it makes next. */

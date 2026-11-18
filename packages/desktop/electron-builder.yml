@@ -31,6 +31,10 @@ files:
 extraResources:
   - from: build/models
     to: models
+  # The Map's built-in world, fetched and built by scripts/map-world.ts before
+  # the build (docs/plans/map-section.md, The drawing).
+  - from: build/map/world.db
+    to: map/world.db
   # The command an MCP app runs to reach Aleph (docs/plans/mcp-and-api.md),
   # by the app's own binary as Node.
   - from: resources/aleph-mcp.cjs

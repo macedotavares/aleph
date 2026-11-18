@@ -413,7 +413,41 @@ chip whose figure is open (`data-open`) wears the same fill for as long
 as the figure shows, several at once; only the keyboard's traversal
 selection hides the caret.
 
-## Primitives (catalogued, not implemented)
+### Map ✅ (part 1, added 2026-11-18)
+
+The Map section's ground (`docs/plans/map-section.md`). Three entries; the
+pin joins with part 2.
+
+- **The palette**: nineteen `--map-*` tokens in `tokens.css`, `light-dark()`
+  pairs as the code colours are: land, residential land, park, wood, water,
+  building and its outline, road casing, four road kinds and two subtle
+  ones, rail, border, three label inks and the label halo. The ground is
+  neutral, so the pins can carry the accent; the dark land (`#1c1d21`) sits
+  near the page's own. MapLibre draws JSON and can't read a custom property,
+  so `pnpm map:styles` reads the tokens (hex or `rgb(r g b / a)` only) and
+  writes them into the two styles (`src/map/styles/`), failing when a label
+  falls under 4.5:1 on what it sits on. Measured at the build: place labels
+  9.4:1 and up in both themes, road labels 6.1 and 8.3, water labels 5.1 and
+  6.9. A palette change is `pnpm map:styles`, then `pnpm map:world`.
+- **The credit** (`.map-credit`): "© OpenStreetMap" in the map's bottom
+  right, in `--ink-faint` at the caption size, on a wisp of the overlay
+  glass (`--overlay-glass` + `--overlay-blur`, `--radius-xs`) so roads and
+  water don't break the words. A click unfolds the three sources as links
+  and a click elsewhere folds them, both at once (motion rule 6). A capital's
+  ink sits on the glass's middle within 0.75px, in both themes
+  (`e2e/map.spec.ts`).
+- **The first open's card** (`.map-ask`) is an `.overlay-surface`, so it
+  arrives on `aleph-pop` at `base` and leaves by `leaveAsCopy` at `quick`
+  (rule 4), with no tokens of its own; it sits centred in the main column
+  near its foot, following the sidebar's edge on the row spring as the page
+  does.
+
+The section's layer (`.map-view`) is the Graph's: fixed under the sidebar
+and the titlebar, whose own blur frosts it, and kept after its first visit
+(`.map-keeper`), its first open fading in over `slow`. The sidebar's icon is
+Fluent's `map`, its bearing 1/16.
+
+## Primitives (catalogued; the ones marked ✅ are built)
 
 Each primitive consolidates 2–6 parallel CSS rule sets. Sketches what
 the unified API looks like; consolidation tracked in the remediation

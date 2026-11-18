@@ -15,7 +15,7 @@
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { readKeymap, splitKeymap, type Keymap } from '@aleph/shared'
+import { MAP_SETTINGS_DEFAULT, readKeymap, splitKeymap, type Keymap, type MapSettings } from '@aleph/shared'
 
 // Beside Chromium's own `Preferences` file, hence the name.
 const FILE_NAME = 'app-preferences.json'
@@ -35,9 +35,16 @@ export interface Preferences {
    * they're made, off until turned on, and how finely.
    */
   places: { on: boolean; precision: 'address' | 'neighbourhood' | 'city' }
+  /**
+   * Settings › Places › Map (docs/plans/map-section.md): whether the map
+   * draws detail from the web, asked at its first open. This computer's,
+   * beside Places' own switch: it says what this computer sends, and the
+   * main process, which fetches, reads it.
+   */
+  map: MapSettings
 }
 
-const DEFAULTS: Preferences = { recordActivity: true, keymap: {}, connections: { mcp: false, api: false, token: null }, places: { on: false, precision: 'neighbourhood' } }
+const DEFAULTS: Preferences = { recordActivity: true, keymap: {}, connections: { mcp: false, api: false, token: null }, places: { on: false, precision: 'neighbourhood' }, map: MAP_SETTINGS_DEFAULT }
 
 function read(appDataDir: string): Preferences {
   const path = join(appDataDir, FILE_NAME)
@@ -49,6 +56,7 @@ function read(appDataDir: string): Preferences {
       keymap: splitKeymap(readKeymap(raw['keymap'])).global,
       connections: readConnections(raw['connections']),
       places: readPlaces(raw['places']),
+      map: readMapSettings(raw['map']),
     }
   } catch {
     // A corrupt file falls back to the defaults; the next change rewrites it.
@@ -65,6 +73,12 @@ function readPlaces(raw: unknown): Preferences['places'] {
   const p = raw !== null && typeof raw === 'object' ? (raw as Record<string, unknown>) : {}
   const precision = p['precision'] === 'address' || p['precision'] === 'city' ? p['precision'] : 'neighbourhood'
   return { on: p['on'] === true, precision }
+}
+
+/** The map's switch as written, or as a window sent it: anything else is unasked. */
+export function readMapSettings(raw: unknown): MapSettings {
+  const m = raw !== null && typeof raw === 'object' ? (raw as Record<string, unknown>) : {}
+  return { detail: m['detail'] === 'web' || m['detail'] === 'offline' ? m['detail'] : 'unasked' }
 }
 
 /** The preferences, read once and kept; a change writes them through. */

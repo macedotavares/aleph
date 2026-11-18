@@ -1,0 +1,105 @@
+/* The Map section (docs/plans/map-section.md). A full-window layer, as the
+   Graph's: under the sidebar (z-index 22) and the titlebar (20), so their
+   glass frosts the map behind them. The land's colour stands in until the
+   canvas draws, so the first frame is the map's ground, never the page's. */
+.map-view {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  background: var(--map-land);
+}
+
+.map-canvas {
+  position: absolute;
+  inset: 0;
+}
+
+/* The keeper (App.tsx), as the Graph's: after its first visit the map stays
+   mounted, hidden by visibility, so it keeps its size, its camera and its
+   pieces, and returning shows it at once. The first open fades in over
+   `slow` once the style has drawn; later opens arrive under the view fade. */
+.map-keeper[data-showing='false'] {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.map-keeper .map-view:not(.map-view--loading) .map-canvas {
+  animation: aleph-fade-in var(--motion-slow) var(--ease-out) backwards;
+}
+
+/* The first open's question: centred in the main column, near its foot,
+   clear of the credit. It follows the sidebar's edge as the page does. */
+.map-ask {
+  position: fixed;
+  bottom: 40px;
+  left: var(--sidebar-width, 220px);
+  right: 0;
+  width: min(400px, calc(100% - 48px));
+  margin: 0 auto;
+  padding: var(--space-5) var(--space-6) var(--space-6);
+  z-index: 3;
+  transition: left var(--motion-travel) var(--ease-spring);
+}
+
+.app-layout--sidebar-hidden .map-ask {
+  left: 0;
+}
+
+.map-ask-title {
+  margin: 0 0 var(--space-2);
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-leading);
+  font-weight: var(--weight-semibold);
+  color: var(--ink);
+}
+
+.map-ask-text {
+  margin: 0 0 var(--space-5);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-leading);
+  letter-spacing: var(--type-caption-tracking);
+  color: var(--ink-muted);
+}
+
+.map-ask-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-4);
+}
+
+/* The credit (The look): small and faint in the map's bottom corner, on a
+   wisp of glass so roads and water under it don't break the words. */
+.map-credit {
+  position: absolute;
+  right: var(--space-4);
+  bottom: var(--space-3);
+  z-index: 2;
+  display: flex;
+  gap: var(--space-3);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-xs);
+  background: var(--overlay-glass);
+  backdrop-filter: var(--overlay-blur);
+  -webkit-backdrop-filter: var(--overlay-blur);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-leading);
+  letter-spacing: var(--type-caption-tracking);
+  color: var(--ink-faint);
+}
+
+.map-credit-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.map-credit-link:hover {
+  color: var(--ink-muted);
+  text-decoration: underline;
+}

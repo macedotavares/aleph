@@ -7,12 +7,14 @@
     <!-- Content-Security-Policy, introduced with the Electron port. Tauri ran
          with CSP disabled entirely, so this is new surface rather than a
          relaxation. Now that the icon font is self-hosted there is no
-         third-party origin at all. `style-src` needs 'unsafe-inline' because
+         third-party origin at all. The map asks its pieces of the main
+         process by `aleph-map:`, which reaches the web for it on a yes
+         (docs/plans/map-section.md), so it adds none either. `style-src` needs 'unsafe-inline' because
          Vite injects <style> tags for hot reload in development, and the app
          uses inline styles for computed positioning and transforms. -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: aleph-asset:; media-src 'self' aleph-asset:; frame-src https://www.youtube-nocookie.com https://player.vimeo.com; worker-src 'self' blob:; connect-src 'self' ws: aleph-asset:; object-src 'none'; base-uri 'none'; form-action 'none'"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: aleph-asset: aleph-map:; media-src 'self' aleph-asset:; frame-src https://www.youtube-nocookie.com https://player.vimeo.com; worker-src 'self' blob:; connect-src 'self' ws: aleph-asset: aleph-map:; object-src 'none'; base-uri 'none'; form-action 'none'"
     />
     <title>Aleph</title>
   </head>

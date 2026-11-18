@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react'
+import type { MapKept } from '@aleph/shared'
+import { useMapSettings } from '../../hooks/useMapSettings.js'
 import { readPlaceNow, useLocationState, type LocationState } from '../../hooks/usePlaceReadings.js'
 import { errorWords } from '../../lib/error-words.js'
-import { getNamedPlaces, getPlaces, namePlaceHere, openLocationSettings, setPlaceQuiet, setPlaces, type PlacesSettings } from '../../lib/ipc.js'
+import { clearMapKept, getNamedPlaces, getPlaces, mapKept, namePlaceHere, openLocationSettings, setPlaceQuiet, setPlaces, type PlacesSettings } from '../../lib/ipc.js'
 import { LOCATION_SETTINGS, SYSTEM_NAME } from '../../lib/platform.js'
 import { showToast } from '../../lib/toast.js'
 import { SegmentedControl } from '../buttons/SegmentedControl.js'
 import { Switch } from '../buttons/Switch.js'
 import { SettingsEmpty, SettingsGroup, SettingsPage, SettingsRow } from './SettingsLayout.js'
 import { CollapsibleBody } from '../CollapsibleBody.js'
+import { Icon } from '../Icon.js'
 
 // Settings › Places (docs/plans/where-made.md): whether each node records
 // where it was made, off until you turn it on, this Mac's; how finely; and
@@ -17,6 +20,9 @@ import { CollapsibleBody } from '../CollapsibleBody.js'
 // While it's on, a row says what the window knows of where you are: when
 // the system keeps your location from Aleph, it says where to allow it,
 // with a button to that pane. Its words change in place, with no motion.
+// Under them, the Map's (docs/plans/map-section.md): whether it draws streets
+// and detail from the web, this computer's, asked at its first open; and what
+// this computer keeps of what it fetched, with a way to clear it.
 
 const PRECISIONS = [
   { id: 'address', label: 'Address' },
@@ -131,6 +137,38 @@ export function PlacesSection() {
         ))}
       </SettingsGroup>
       </CollapsibleBody>
+      <MapGroup />
     </SettingsPage>
+  )
+}
+
+/** "1,234 pieces, 56.7 MB" */
+function keptWords(kept: MapKept): string {
+  if (kept.pieces === 0) return 'Nothing yet. An area the map draws from the web is kept here, and draws again with no network.'
+  const mb = kept.bytes / 1_000_000
+  const size = mb < 0.1 ? 'under 0.1 MB' : `${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB`
+  return `${kept.pieces.toLocaleString()} ${kept.pieces === 1 ? 'piece' : 'pieces'}, ${size}. An area seen once draws again with no network.`
+}
+
+function MapGroup() {
+  const [map, setMap] = useMapSettings()
+  const [kept, setKept] = useState<MapKept | null>(null)
+  useEffect(() => {
+    void mapKept().then(setKept)
+  }, [])
+  if (map === null) return null
+  return (
+    <SettingsGroup title="Map" note="The world's countries, coasts and big cities are built into Aleph and draw with no network.">
+      <SettingsRow label="Draw streets and detail from the web" description="Each area you look at is asked of OpenFreeMap, which sees it and your internet address. Your notes and your places never go.">
+        <Switch checked={map.detail === 'web'} onChange={(on) => void setMap({ detail: on ? 'web' : 'offline' })} label="Draw streets and detail from the web" />
+      </SettingsRow>
+      <SettingsRow label="Kept on this computer" description={kept === null ? '…' : keptWords(kept)}>
+        {kept !== null && kept.pieces > 0 && (
+          <button type="button" className="btn btn--ghost btn--icon" aria-label="Clear what the map keeps" title="Clear what the map keeps: it asks the web again as you look" onClick={() => void clearMapKept().then(setKept)}>
+            <Icon name="delete" size={16} />
+          </button>
+        )}
+      </SettingsRow>
+    </SettingsGroup>
   )
 }

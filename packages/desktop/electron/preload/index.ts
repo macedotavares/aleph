@@ -262,6 +262,16 @@ const api = {
   placeReading: (reading: unknown): Promise<void> => ipcRenderer.invoke('aleph:place_reading', reading),
   namePlaceHere: (name: string): Promise<string> => ipcRenderer.invoke('aleph:name_place_here', name),
   openLocationSettings: (): Promise<boolean> => ipcRenderer.invoke('aleph:open_location_settings'),
+  /** The Map (docs/plans/map-section.md): this Mac's switch for the web's detail, and what it keeps. */
+  getMapSettings: (): Promise<unknown> => ipcRenderer.invoke('aleph:get_map_settings'),
+  setMapSettings: (patch: unknown): Promise<unknown> => ipcRenderer.invoke('aleph:set_map_settings', patch),
+  onMapSettingsChanged(callback: (settings: unknown) => void): () => void {
+    const listener = (_e: unknown, settings: unknown) => callback(settings)
+    ipcRenderer.on('aleph:map-settings-changed', listener)
+    return () => ipcRenderer.removeListener('aleph:map-settings-changed', listener)
+  },
+  mapKept: (): Promise<unknown> => ipcRenderer.invoke('aleph:map_kept'),
+  clearMapKept: (): Promise<unknown> => ipcRenderer.invoke('aleph:clear_map_kept'),
   /** Keep page (docs/plans/keep-page.md): the size before you commit, the keep, and its progress. */
   keepPageEstimate: (url: string): Promise<unknown> => ipcRenderer.invoke('aleph:keep_page_estimate', url),
   keepPage: (request: unknown): Promise<unknown> => ipcRenderer.invoke('aleph:keep_page', request),

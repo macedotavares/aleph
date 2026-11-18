@@ -1,0 +1,39 @@
+// The Map section (docs/plans/map-section.md): the types the window and the
+// main process share. Part 1 is the ground: where the drawing comes from and
+// what this computer keeps of it.
+
+/**
+ * Whether the map draws detail from the web (Settings › Places › Map): not
+ * asked yet, yes, or no. Until a yes, nothing about the map reaches the web,
+ * and the map draws the world built into the app. This computer's, as Places'
+ * own switch is: it says what this computer sends.
+ */
+export type MapDetail = 'unasked' | 'web' | 'offline'
+
+export interface MapSettings {
+  detail: MapDetail
+}
+
+export const MAP_SETTINGS_DEFAULT: MapSettings = { detail: 'unasked' }
+
+/** What this computer keeps of the map's pieces fetched from the web, in app data. */
+export interface MapKept {
+  /** Pieces kept: map tiles, label fonts. */
+  pieces: number
+  bytes: number
+}
+
+/**
+ * The scheme the window asks every piece of the map by
+ * (`aleph-map://tiles/{z}/{x}/{y}.pbf`, `aleph-map://fonts/…`,
+ * `aleph-map://sprites/…`): the main process answers from the built-in
+ * world, then from what it keeps, then from the web on a yes. The window
+ * reaches no web address of its own.
+ */
+export const MAP_SCHEME = 'aleph-map'
+
+/** The deepest zoom the built-in world holds: the whole world down to a country filling the window. */
+export const MAP_BUILT_IN_MAX_ZOOM = 5
+
+/** The deepest zoom the web's pieces hold; past it the map draws them larger. */
+export const MAP_WEB_MAX_ZOOM = 14

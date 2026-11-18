@@ -14,7 +14,7 @@
     "electron:dev": "electron-vite dev",
     "electron:preview": "electron-vite preview",
     "icons": "node scripts/build-icons.mjs",
-    "package": "node scripts/fetch-model.mjs && electron-vite build && electron-builder --mac --dir $(node scripts/aleph-version.mjs --builder)",
+    "package": "node scripts/fetch-model.mjs && tsx scripts/map-world.ts && electron-vite build && electron-builder --mac --dir $(node scripts/aleph-version.mjs --builder)",
     "postinstall": "install-electron",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -31,7 +31,9 @@
     "kernel": "tsx scripts/assemble-kernel.ts",
     "related-eval": "tsx scripts/related-eval.ts",
     "trail-eval": "tsx scripts/trail-eval.ts",
-    "fetch-model": "node scripts/fetch-model.mjs"
+    "fetch-model": "node scripts/fetch-model.mjs",
+    "map:world": "tsx scripts/map-world.ts",
+    "map:styles": "tsx scripts/map-styles.ts"
   },
   "dependencies": {
     "@aleph/embeddings": "workspace:*",
@@ -57,6 +59,7 @@
     "frimousse": "0.4.0",
     "highlight.js": "^11",
     "loro-crdt": "1.17.1",
+    "maplibre-gl": "6.16.0",
     "motion": "^12.38.0",
     "onnxruntime-node": "1.30.0",
     "react": "^18.3.0",
@@ -64,6 +67,9 @@
   },
   "devDependencies": {
     "@automerge/automerge": "3.5.0",
+    "@mapbox/vector-tile": "3.0.0",
+    "@maplibre/maplibre-gl-style-spec": "26.8.0",
+    "@maplibre/vt-pbf": "4.3.3",
     "@orama/orama": "3.1.18",
     "@playwright/test": "^1.63.0",
     "@testing-library/jest-dom": "^6.6.0",
@@ -83,6 +89,7 @@
     "electron-vite": "5.0.0",
     "emojibase-data": "18.0.0",
     "jsdom": "^25.0.0",
+    "pbf": "5.1.2",
     "pdfjs-dist": "^6.4.299",
     "playwright": "^1.63.0",
     "tsx": "^4.21.0",

@@ -28,6 +28,8 @@ notes there are.
 
 - **The section**: Map, fourth in the sidebar's top group, after Graph,
   with Fluent's `map` icon. It fills the main column as the Graph does.
+  Cmd+7 opens it: the digits follow the sections that had them first, so
+  the Library keeps Cmd+4 (part 1).
 - **Every place of yours is on it.** A place holding notes draws a pin with
   their count. A place holding none (one added a minute ago, or Porto,
   which the lookup made only to hold Aleixo) draws a small dot with no
@@ -83,11 +85,14 @@ notes there are.
 - **Asked once.** The first open shows the built-in world and a card:
   "Draw streets and detail from the web? Each area you look at is asked of
   OpenFreeMap, which sees it and your internet address. Your notes and
-  your places never go." Either answer is kept in the workspace's
-  settings and changed in Settings › Places › Map. Until a yes, nothing
-  about the map reaches the web.
-- **Kept on disk**: every piece fetched is saved in app data (never in the
-  workspace folder, which syncs), so an area seen once draws again with no
+  your places never go." Either answer is kept and changed in Settings ›
+  Places › Map. Until a yes, nothing about the map reaches the web. Kept in
+  this computer's preferences (`app-preferences.json`, `map`), beside
+  Places' own switch (part 1): it says what this computer sends, and the
+  main process, which fetches, reads it there; a second computer asks
+  again at its first open.
+- **Kept on disk**: every piece fetched is saved in app data
+  (`map-pieces.db`, never in the workspace folder, which syncs), so an area seen once draws again with no
   request and with no network. The store holds 500 MB at most, about
   10,000 pieces, a few hundred areas at several zooms; past that the pieces
   unused longest go. A piece older than 30 days is asked again when there
@@ -101,6 +106,15 @@ notes there are.
   Estimated 20 to 60 MB on an app of 596 MB; the script prints the size,
   and past 60 MB it comes back to you with numbers before anything ships.
   It is refreshed by running the script again at a release.
+  **Measured in part 1**: 58.6 MB as served, gzipped, mostly place names
+  (a zoom-2 tile holds 11,000 state labels, each in about 70 languages).
+  A tile of zoom 0 to 4 is drawn only until the next zoom, so the build
+  keeps the features some layer of the style draws there, by the style's
+  own filters, and the look is unchanged: zoom 2 goes from 6.7 to 1.4 MB,
+  zoom 4 from 12.9 to 7.3. Zoom 5 stays whole, since past it the map draws
+  it larger. The world ships at **42.2 MB**. The script keeps what
+  OpenFreeMap served (`build/map/served.db`), so a change of the style
+  builds the world again with no second download.
 - **One source, one look.** The built-in world is cut from the same tiles
   the web serves, so the map's style has one source and no seam where two
   would meet. The window asks Aleph's main process for every piece; it
@@ -220,7 +234,8 @@ web's detail with a search of your places only.
   answer added, the card, both themes; the number inside a pin and the
   credit measured from pixels with `e2e/ink.ts`, within 0.75 px.
 - `pnpm efficiency`: opening the Map, and a note made beside it, at the
-  four sizes; both join `docs/efficiency-audit.md`.
+  four sizes; both join `docs/efficiency-audit.md`, with part 2, since
+  part 1's map reads nothing of the workspace.
 
 ## Parts
 
@@ -228,21 +243,42 @@ One commit each, the item ticked after the last.
 
 | Part | What | About |
 |---|---|---|
-| 1 | The ground: MapLibre, the main process's tile path, the built-in world and its script, the kept store, the yes, the two styles, the section in the sidebar, the credit | a day |
+| 1 | The ground: MapLibre, the main process's tile path, the built-in world and its script, the kept store, the yes, the two styles, the section in the sidebar, the credit. Built 2026-11-18 | a day |
 | 2 | The pins: shared types, kept counts, the change set's part, pins, dots and the selected pin, the side pane, Made here, the lookup's centre | a day |
 | 3 | Grouping and its motion, the group's click | half a day |
 | 4 | The search, the world's places, Add to my places | a day |
 | 5 | The coarse cut past zoom 5 with no network | half a day |
 
-## To check in part 1
+## Checked in part 1 (2026-11-18)
 
-- OpenFreeMap's terms page, for keeping pieces on disk and shipping zooms 0
-  to 5.
-- The built-in world's size, against the estimate.
-- Which languages the tiles' labels carry, so place names follow the
-  system's language where they can.
-- The memory a map holds while its tab is hidden; past what the Graph
-  holds, it is let go when hidden and made again on return.
+- **OpenFreeMap's terms** (updated 2026-10-14): an app may let people
+  download areas for offline use when each download is at most 3,000 tiles
+  or 50 MB, made with at most 4 requests at a time and sent with a
+  User-Agent naming the app; "for anything larger, please contact us". The
+  main process and the script keep to 4 at a time and send `Aleph/<version>`.
+- **The built-in world's size**: 42.2 MB shipped (above). The fetch behind
+  it is 1,365 tiles (inside 3,000) but about 56 MB (past 50): a question
+  for you, under Decide below.
+- **Languages**: the tiles carry about 70 (`name:af` to `name:zh-Hant`),
+  with `name:latin`, `name:nonlatin`, `name_en` and `name_int`. Place and
+  water names take `name:<system language>` first, Chinese by region or
+  script; street names stay as the street says.
+- **Memory**: a map that had looked at seven places held about 260 MB in
+  the window, hidden, where the Graph of a small workspace held 25 MB. So
+  past 15 s hidden it lets go, its camera kept, and is made again on
+  return in about half a second (519 ms measured), from the built-in world
+  and the kept pieces. A look elsewhere shorter than that finds it whole.
+
+## Decide
+
+- **The world's fetch is past OpenFreeMap's 50 MB a download.** Who
+  notices: nobody using Aleph; this is the one download a release's build
+  makes, once per machine. Options: (1) write to info@openfreemap.org, as
+  their terms ask for anything larger, and keep zooms 0 to 5; (2) build in
+  zooms 0 to 4 only, a download of about 29 MB and a world of about
+  20 MB, where zoom 5 (a mid-sized country filling the window) draws zoom
+  4's pieces larger, coarser, with no network. Recommended: (1), since the
+  look stays and the email costs nothing; until the answer, nothing ships.
 
 ## Left out
 

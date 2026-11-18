@@ -133,6 +133,31 @@
   --code-type: light-dark(#953800, #ffa657);
   --code-attr: light-dark(#116329, #7ee787);
   --code-meta: light-dark(#424a53, #b1bac4);
+  /* The Map's ground (docs/plans/map-section.md, The look). Neutral, so the
+     pins carry the accent; the dark ground sits near the page's own. Read by
+     `pnpm map:styles`, which writes them into the map's two styles and fails
+     when a label falls under 4.5:1 against what it sits on: the styles are
+     JSON MapLibre draws, which can't read a custom property. Hex or
+     `rgb(r g b / a)` only, which the script reads. */
+  --map-land: light-dark(#f3f3f1, #1c1d21);
+  --map-land-residential: light-dark(#ecece9, #212227);
+  --map-park: light-dark(#e0eee2, #1c2922);
+  --map-wood: light-dark(#d7e8da, #1a251f);
+  --map-water: light-dark(#d2e2f1, #141d29);
+  --map-building: light-dark(#e6e6e3, #26272d);
+  --map-building-outline: light-dark(#dadad7, #2e2f36);
+  --map-road-casing: light-dark(#d4d4d1, #131417);
+  --map-road-minor: light-dark(#ffffff, #2d2e35);
+  --map-road-major: light-dark(#ffffff, #383a42);
+  --map-road-major-subtle: light-dark(#e8e8e5, #292a30);
+  --map-road-motorway: light-dark(#f7eedb, #47443b);
+  --map-road-motorway-subtle: light-dark(#ede5d2, #37352f);
+  --map-rail: light-dark(#d6d6d3, #33343b);
+  --map-border: light-dark(#bdbdc3, #4b4c56);
+  --map-label: light-dark(#3a3a3d, #e2e2e7);
+  --map-label-road: light-dark(#5b5b60, #b4b5be);
+  --map-label-water: light-dark(#3d5d84, #8ea7c9);
+  --map-halo: light-dark(rgb(255 255 255 / 0.9), rgb(22 23 27 / 0.92));
   /* The wash behind a modal. It dims the page so the dialog is clearly the
      thing in hand, and stays translucent so the page is still THERE — a
      search with no visible context behind it is a different screen, not a

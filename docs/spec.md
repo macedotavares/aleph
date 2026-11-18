@@ -3941,6 +3941,52 @@ Not built: filtering by tag or date.
 
 ---
 
+## 12a. Map
+
+`docs/plans/map-section.md`, planned 2026-11-17 with your three answers;
+part 1, the ground, built 2026-11-18. A fourth section in the sidebar, after
+the Graph, with Fluent's `map` icon, filling the window as the Graph does,
+under the sidebar's and the titlebar's frosted glass.
+
+- **The drawing** is MapLibre GL's, from OpenFreeMap's vector tiles
+  (OpenStreetMap's data). The window asks Aleph's main process for every
+  piece by `aleph-map:` and reaches no web address of its own. The main
+  process answers from the world built into the app, then from the pieces
+  this computer keeps, then from the web after a yes.
+- **The built-in world**: zooms 0 to 5, the whole world down to a country
+  filling the window, with the label fonts for Latin, Greek and Cyrillic, in
+  the app's resources (42 MB). Countries, coasts, borders and big cities
+  draw with no network; past zoom 5 with no yes, the map draws zoom 5's
+  pieces larger.
+- **Asked once**: the first open shows the built-in world and a card,
+  "Draw streets and detail from the web?", saying OpenFreeMap sees each area
+  looked at and the internet address, and that notes and places never go.
+  Either answer is kept, this computer's, and Settings › Places › Map
+  changes it. Until a yes, nothing about the map reaches the web.
+- **Kept on this computer**: every piece fetched is kept in app data
+  (`map-pieces.db`, never in the workspace folder), so an area seen once
+  draws again with no request and no network; 500 MB at most, the pieces
+  unused longest going first; a piece older than 30 days is asked again as
+  it's drawn, the kept one shown meanwhile. Settings › Places › Map says how
+  much is kept and clears it.
+- **The look**: two styles from OpenFreeMap's positron, in a neutral
+  palette from Aleph's tokens (`--map-*`), every label 4.5:1 or more; place
+  and water names in the system's language where the tiles carry it. A
+  theme switch repaints the map inside the window's cross-fade.
+- **The credit**: "© OpenStreetMap" in the bottom right, unfolding to
+  OpenFreeMap, © OpenMapTiles and © OpenStreetMap.
+- **Kept and let go**: the map comes back as it was left, its camera kept
+  in the window. Hidden past 15 s, it lets go of what it holds (about
+  260 MB after a look at seven places) and is made again on return, where
+  it was, in about half a second.
+
+Not built yet, by part: places as pins with their counts, Made here on a
+place's page, the side pane on a click (part 2); grouping by zoom (part 3);
+the search of your places and the world's, and Add to my places (part 4);
+the coarse cut past zoom 5 for an area never seen with no network (part 5).
+
+---
+
 ## 13. UI & Layout
 
 ### 13.1 Tabs and Windows
@@ -4030,8 +4076,9 @@ view is not built.
 - **The workspace switcher** at the top (§4.2): the workspace's emoji and
   name, and a menu of recent workspaces.
 - **Sections**: Home, Calendar (with "Go to Today" beside it when you are
-  elsewhere), Graph. Each remembers the last view you walked to in it
-  (§11.12).
+  elsewhere), Graph, Map (§12a, since 2026-11-18). Each remembers the last
+  view you walked to in it (§11.12). Cmd+1, Cmd+2 and Cmd+3 open the first
+  three; the Map came after the others had their keys, and takes Cmd+7.
 - **Pinned**, when anything is pinned: a tree of pinned blocks, collapsed by
   default; a pinned search node lists its live results. Since R4
   (2026-11-16, `docs/plans/r4-pinned-rows.md`) each row is the outline's

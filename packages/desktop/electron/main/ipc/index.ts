@@ -15,6 +15,8 @@ import { ARCHIVES, capturePicture, estimateKeep, foldCopy, readArticle } from '.
 import { keptPagesOf, makeKeptPage } from '../services/keep-page.js'
 import { siteIcon } from '../site-icons.js'
 import type { Connections } from '../connections.js'
+import type { MapPieces } from '../map/map-pieces.js'
+import { readMapSettings } from '../preferences.js'
 import { HAS_WINDOW_MATERIAL, IS_MAC, LOCATION_SETTINGS_URL, liveSystemScheme, revealFiles } from '../platform.js'
 import { overCapture, refreshCaptureKey } from '../capture-window.js'
 import { BrowserWindow, dialog, ipcMain, nativeTheme, shell, systemPreferences } from 'electron'
@@ -77,6 +79,8 @@ export interface IpcDeps {
   connections?: Connections | null
   /** Where nodes are made, on this Mac (docs/plans/where-made.md). */
   places?: Places | null
+  /** The map's pieces, opened at the first ask (docs/plans/map-section.md). */
+  mapPieces?: () => MapPieces | null
 }
 
 /** The absolute file a renderer-supplied relPath may touch: inside the
@@ -541,6 +545,18 @@ export function registerIpc(deps: IpcDeps): void {
     const around = await placeFor(ctx, reading, 'neighbourhood', lookupPlace).catch(() => null)
     return namePlaceHere(ctx, name, reading, 150, around)
   })
+  // The Map (docs/plans/map-section.md): whether it draws detail from the
+  // web, this Mac's, and what it keeps of it. A change reaches every window,
+  // whose map draws from the web or stops at once.
+  ipcMain.handle('aleph:get_map_settings', () => readMapSettings(deps.preferences?.get().map))
+  ipcMain.handle('aleph:set_map_settings', (_e, patch: unknown) => {
+    const next = readMapSettings({ ...readMapSettings(deps.preferences?.get().map), ...(patch !== null && typeof patch === 'object' ? patch : {}) })
+    deps.preferences?.set({ map: next })
+    for (const win of BrowserWindow.getAllWindows()) win.webContents.send('aleph:map-settings-changed', next)
+    return next
+  })
+  ipcMain.handle('aleph:map_kept', () => deps.mapPieces?.()?.keptSummary() ?? { pieces: 0, bytes: 0 })
+  ipcMain.handle('aleph:clear_map_kept', () => deps.mapPieces?.()?.clear() ?? { pieces: 0, bytes: 0 })
   // Settings › Connections (docs/plans/mcp-and-api.md).
   ipcMain.handle('aleph:get_connections', () => deps.connections?.state() ?? null)
   ipcMain.handle('aleph:set_connections', (_e, patch: { mcp?: boolean; api?: boolean }) => deps.connections?.set(patch) ?? null)

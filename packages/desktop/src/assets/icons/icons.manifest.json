@@ -302,6 +302,12 @@
         "filled"
       ]
     },
+    "map": {
+      "16": [
+        "regular",
+        "filled"
+      ]
+    },
     "molecule": {
       "16": [
         "regular",

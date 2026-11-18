@@ -6,6 +6,9 @@
 
 import { Connections } from './connections.js'
 import { Places } from './places.js'
+import { MapPieces, pieceOf, type FetchWeb } from './map/map-pieces.js'
+import { openFreeMapBase } from './map/openfreemap.js'
+import { MAP_SCHEME } from '@aleph/shared'
 import { IS_MAC, QUITS_WITH_LAST_WINDOW, WINDOW_MATERIAL } from './platform.js'
 import { app, BrowserWindow, ipcMain, net, protocol, screen, session as electronSession, shell } from 'electron'
 import { WORKSPACE_LEFT_OUT_CHANNEL, WORKSPACE_RELOADED_CHANNEL } from './ipc/graph-changed.js'
@@ -74,8 +77,12 @@ const RENDERER_DEV_URL = process.env['ELECTRON_RENDERER_URL']
 // reads a PDF's bytes by fetch (MD1, docs/plans/media-figures.md), from the
 // renderer's own origin: the scheme takes fetch and CORS, and the handler
 // allows any origin, since it serves only the workspace's own files.
+// The map asks every piece of its drawing by `aleph-map:` (docs/plans/map-section.md),
+// from its worker by fetch: the main process answers from the built-in world,
+// what it keeps, then the web on a yes, so the window reaches no web address.
 protocol.registerSchemesAsPrivileged([
   { scheme: 'aleph-asset', privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true, corsEnabled: true } },
+  { scheme: MAP_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } },
 ])
 
 let session: WorkspaceSession | null = null
@@ -87,6 +94,9 @@ let connections: Connections | null = null
 let places: Places | null = null
 /** The workspace's large jobs' host (EA15b, part 8), stopped at quit. */
 let workspaceJobs: WorkspaceJobs | null = null
+/** The map's pieces (docs/plans/map-section.md), opened at the map's first ask. */
+let mapPieces: MapPieces | null = null
+let openMapPieces: (() => MapPieces | null) | null = null
 
 /**
  * Open a workspace in place of the current one, and start the window over on
@@ -338,6 +348,23 @@ function bootstrap(): void {
   connections.apply()
   // Where nodes are made, on this Mac (docs/plans/where-made.md).
   places = new Places(preferences)
+  // The map's pieces (docs/plans/map-section.md): the built-in world ships in
+  // the app (extraResources); `pnpm dev` reads the one `pnpm map:world` made.
+  // What the web serves is kept in app data, never in the workspace folder.
+  const fetchWeb: FetchWeb = async (url, headers) => {
+    // Kept by the map's own store, so Chromium's cache keeps no second copy.
+    const res = await net.fetch(url, { headers, cache: 'no-store' })
+    return { status: res.status, body: res.ok ? Buffer.from(await res.arrayBuffer()) : null }
+  }
+  openMapPieces = () =>
+    (mapPieces ??= new MapPieces({
+      worldPath: app.isPackaged ? path.join(process.resourcesPath, 'map', 'world.db') : path.join(app.getAppPath(), 'build', 'map', 'world.db'),
+      keptPath: path.join(appDataDir, 'map-pieces.db'),
+      detail: () => preferences.get().map.detail,
+      fetchWeb,
+      base: openFreeMapBase(),
+      userAgent: `Aleph/${__ALEPH_VERSION__.version}`,
+    }))
   // The search thread's code sits beside the main process's (EA8).
   const startSearch: StartSearchRuns = (indexPath) =>
     startSearchRuns({ workerPath: path.join(__dirname, 'search-worker.js'), indexPath })
@@ -385,6 +412,7 @@ function bootstrap(): void {
     reportWindowMiss: (text: string) => current.reportWindowMiss(text),
     connections,
     places,
+    mapPieces: () => openMapPieces?.() ?? null,
   })
 }
 
@@ -452,6 +480,16 @@ void app.whenReady().then(() => {
     const headers = new Headers(res.headers)
     headers.set('Access-Control-Allow-Origin', '*')
     return new Response(res.body, { status: res.status, statusText: res.statusText, headers })
+  })
+  // aleph-map://tiles/{z}/{x}/{y}.pbf, …/fonts/…, …/sprites/… → the map's
+  // pieces (docs/plans/map-section.md). Anything else is refused.
+  protocol.handle(MAP_SCHEME, async req => {
+    const key = pieceOf(req.url)
+    const pieces = openMapPieces?.() ?? null
+    if (key === null || pieces === null) return new Response(null, { status: 404 })
+    const piece = await pieces.piece(key)
+    if (piece === null) return new Response(null, { status: 404 })
+    return new Response(new Uint8Array(piece.data), { headers: { 'Content-Type': piece.type, 'Access-Control-Allow-Origin': '*' } })
   })
   // A web embed's player (MD3, docs/plans/media-figures.md): YouTube's
   // refuses a frame whose page sends no referrer, as one loaded from a file
@@ -541,6 +579,7 @@ app.on('before-quit', event => {
     connections?.stop()
     session?.close()
     workspaceJobs?.stop()
+    mapPieces?.close()
     return
   }
   event.preventDefault()
