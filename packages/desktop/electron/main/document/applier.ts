@@ -305,10 +305,11 @@ export class Applier {
     let settings = this.writeSettingsOf(TRASH, names, contentOf, now)
     const waiting: string[] = []
     const placed = new Set<string>()
+    const stays = new Set<string>()
     let lists = 0
     for (const parent of names.lists) {
       if (parent === LIBRARY_BLOCK_ID) continue
-      const r = this.writeList(parent, side.list(parent), now, placed)
+      const r = this.writeList(parent, side.list(parent), now, placed, stays)
       if (r === 'written' || r === 'waiting') lists++
       if (r === 'waiting') waiting.push(parent)
     }
@@ -344,7 +345,9 @@ export class Applier {
       filled: [...written.keys()].filter(id => (before.get(id)?.content ?? '') === '' && fill(id) !== ''),
       placed: [...placed],
       tables: [...names.settings.keys()],
-      unheld: this.project(kept),
+      // A year, month or day kept in its place, whatever the document's list
+      // said: the translator writes its record and its parent's list again.
+      unheld: [...new Set([...this.project(kept), ...stays])],
     }
   }
 
@@ -599,10 +602,13 @@ export class Applier {
    * written, each keeping its id, at keys between their neighbours. A year,
    * month or day the files leave out keeps its place, and its key: the keys
    * written stop short of it, and the calendar's list is put in date order
-   * after, as a reload puts it (EA11). An entry whose block the index
-   * doesn't hold yet waits for the import that brings it.
+   * after, as a reload puts it (EA11). One that rows stand under here
+   * keeps its place too, into `stays`, where the document's list left it
+   * out: the other device emptied it as this one gave it a row, and the
+   * translator writes it again (EA13d's probe). An entry whose block the
+   * index doesn't hold yet waits for the import that brings it.
    */
-  private writeList(parent: string, entries: readonly DocumentEntry[], now: number, placed: Set<string>): 'same' | 'written' | 'waiting' {
+  private writeList(parent: string, entries: readonly DocumentEntry[], now: number, placed: Set<string>, stays: Set<string>): 'same' | 'written' | 'waiting' {
     const db = this.db
     const exists = statement(db, 'SELECT 1 FROM blocks WHERE id = ?', { pluck: true })
     // A parent the index doesn't hold: a day another device made and left
@@ -631,6 +637,13 @@ export class Applier {
     }
     const visible = this.reader.list(parent)
     if (sameEntries(visible, target)) return waiting ? 'waiting' : 'same'
+    // The Calendar's, a year's or a month's: a year, month or day the
+    // document's list leaves out that something under it holds here stays.
+    const depth = parent === DAYS_BLOCK_ID ? 0 : this.reader.calendarDepth(parent)
+    const wanted = new Set(target.map(e => e.b))
+    if (depth !== null && depth < 3) {
+      for (const e of visible) if (!wanted.has(e.b) && this.reader.calendarDepth(e.b) === depth + 1) stays.add(e.b)
+    }
     // The blocks that come into the list or leave it.
     const had = new Set(visible.map(e => e.b))
     const wants = new Set(target.map(e => e.b))
@@ -657,7 +670,7 @@ export class Applier {
       if (hi === null || r.position < hi) hi = r.position
     }
     const middle = target.slice(start, target.length - end)
-    const keep = new Set(target.map(e => e.b))
+    const keep = new Set([...wanted, ...stays])
     for (const e of visible.slice(start, visible.length - end)) {
       if (!keep.has(e.b)) statement(db, 'DELETE FROM placements WHERE id = ?').run(byBlock.get(e.b)!.id)
     }
@@ -666,7 +679,7 @@ export class Applier {
       keys = generateNKeysBetween(lo, hi, middle.length)
     } catch {
       // Neighbours the index holds out of order: the whole list written again.
-      return this.writeWhole(pid, target, byBlock, now) ?? (waiting ? 'waiting' : 'written')
+      return this.writeWhole(pid, target, byBlock, now, stays) ?? (waiting ? 'waiting' : 'written')
     }
     middle.forEach((e, i) => {
       const had = byBlock.get(e.b)
@@ -693,12 +706,13 @@ export class Applier {
     target: readonly DocumentEntry[],
     byBlock: ReadonlyMap<string, { id: string; position: string; is_reference: number }>,
     now: number,
+    stays: ReadonlySet<string>,
   ): null {
     const db = this.db
     const keep = new Set(target.map(e => e.b))
     const visible = new Set(this.reader.list(pid ?? DOCUMENT_ROOTS).map(e => e.b))
-    for (const [b, row] of byBlock) if (visible.has(b) && !keep.has(b)) statement(db, 'DELETE FROM placements WHERE id = ?').run(row.id)
-    const left = [...byBlock].filter(([b]) => !visible.has(b) && !keep.has(b)).sort(([, x], [, y]) => (x.position < y.position ? -1 : 1))
+    for (const [b, row] of byBlock) if (visible.has(b) && !keep.has(b) && !stays.has(b)) statement(db, 'DELETE FROM placements WHERE id = ?').run(row.id)
+    const left = [...byBlock].filter(([b]) => (!visible.has(b) || stays.has(b)) && !keep.has(b)).sort(([, x], [, y]) => (x.position < y.position ? -1 : 1))
     const keys = generateNKeysBetween(null, null, target.length + left.length)
     target.forEach((e, i) => {
       const had = byBlock.get(e.b)

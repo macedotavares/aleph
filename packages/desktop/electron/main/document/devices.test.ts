@@ -12,7 +12,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { HOME_BLOCK_ID, LIBRARY_BLOCK_ID, hostTimeZone } from '@aleph/shared'
+import { DAYS_BLOCK_ID, HOME_BLOCK_ID, LIBRARY_BLOCK_ID, dayBlockId, hostTimeZone, monthBlockId, yearBlockId } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import { blobId, recordOrgFiles } from '../org-file-state.js'
 import { loadWorkspace } from '../org-sync/load.js'
@@ -29,6 +29,7 @@ import { setTagTask } from '../services/tag-tasks.js'
 import { keepOtherDeviceText } from '../services/text-copy.js'
 import { positionAfterLast } from '../services/positions.js'
 import {
+  DAY_ROW,
   DIRECTOR,
   DONE,
   FILM,
@@ -361,6 +362,31 @@ describe('the crossings (EA13b, §5)', () => {
       same(a, b, 'after')
     })
   })
+
+  // EA13d's probe, 2026-11-18: the document left the emptied year out of
+  // the Calendar's list, and the take took the year's place away, so the
+  // year went and the new month stood under nothing.
+  for (const writer of ['a', 'b'] as const) {
+    it(`a year emptied on one as the other gave it a day with a row keeps its place, ${writer} writing the files`, async () => {
+      await withDevices(
+        (a, b) => {
+          const { dayId } = getOrCreateDate(a.ctx, 2026, 10, 1)
+          const row = createBlock(a.ctx, 'A row on the first of October', null, dayId, 'd00001').block.id
+          settled(a)
+          move(b, DAY_ROW, dayBlockId(2026, 9, 30), HOME_BLOCK_ID)
+          exchange([a, b])
+          for (const d of [a, b]) {
+            expect(parentsOf(d, yearBlockId(2026)), d === a ? 'a' : 'b').toEqual([DAYS_BLOCK_ID])
+            expect(parentsOf(d, monthBlockId(2026, 10))).toEqual([yearBlockId(2026)])
+            expect(parentsOf(d, row)).toEqual([dayId])
+          }
+          same(a, b, 'after')
+          expect(loadsAsSaved(writer === 'a' ? a.ctx.db : b.ctx.db)).toEqual([])
+        },
+        writer === 'a' ? [true, false] : [false, true],
+      )
+    })
+  }
 })
 
 /** Whether `name` is a live tag block under Tags: each one. */
