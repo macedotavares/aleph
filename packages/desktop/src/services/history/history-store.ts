@@ -200,6 +200,18 @@ class HistoryStore {
   }
 
   /**
+   * The typing that renamed `blockId`, on top, taken out: the step that
+   * follows records the rename whole (a tag joined into another on its
+   * rename, `commitTagName`), and its undo puts the name back.
+   */
+  dropTyping(blockId: string): void {
+    const top = this.past[this.past.length - 1]
+    if (this.active || top?.label !== 'typing' || top.primaryBlockId !== blockId) return
+    top.commands = top.commands.filter((c) => !(c.kind === 'updateBlock' && c.blockId === blockId))
+    if (top.commands.length === 0) this.past.pop()
+  }
+
+  /**
    * A blank row going away that a step made, as when a row made by Enter is
    * left empty. `remove` records into the step that made it, so undo doesn't
    * bring back a blank nobody asked for, and a step that did nothing but make

@@ -493,11 +493,14 @@ export function renameTag(ctx: Ctx, oldName: string, newName: string): void {
 
   // The tag block itself, when it still carries the old name. Renaming the
   // row in the Tags outline has already saved the new one by the time this
-  // runs; undo arrives with the block still named `newName`'s inverse.
+  // runs; undo arrives with the block still named `newName`'s inverse. A
+  // trashed tag of that name keeps it: a rename that joined it (its rows
+  // given to this tag, then this tag named as it was) is undone this name
+  // first, and the tag that comes back from the trash comes back as itself.
   const tagBlocks = db
     .prepare(
       'UPDATE blocks SET content = ?, updated_at = ? WHERE content = ? AND id IN ' +
-        '(SELECT block_id FROM placements WHERE parent_id = ?)',
+        '(SELECT block_id FROM placements WHERE parent_id = ?) AND id NOT IN (SELECT block_id FROM trash)',
     )
     .run(newName, now, oldName, TAGS_BLOCK_ID).changes
   // A blank Tags row named this way is a tag that just came to exist

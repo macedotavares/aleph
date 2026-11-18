@@ -1156,9 +1156,13 @@ tag block:
   new tab), or "Add tag to N blocks" on a selection.
 
 **Renaming** a tag's row, or its page title, renames it on every block,
-template copy, binding and saved search that uses it. A name already in use
-is refused, and the row says "name taken" while you type; left on it, the
-row goes back to the name it had (since 2026-11-13).
+template copy, binding and saved search that uses it. A name another tag
+has shows "name taken" on the row while you type; left on it, Aleph asks
+whether to join the two (since 2026-11-18). Joined, the other tag's rows
+take this one, as the delete's Replace does, and this one takes the name,
+keeping its colour, fields and what Aleph uses it for; one undo splits them
+again. Cancel puts the name it had back, leaving no step. A field's name in
+use still goes back at once (since 2026-11-13).
 
 **A tag's page** is its block, hoisted. It holds up to two containers,
 identified by `:KIND:`:

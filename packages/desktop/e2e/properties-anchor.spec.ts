@@ -114,6 +114,12 @@ test.describe('a row added under Properties', () => {
         await page.waitForTimeout(800)
         await expect(focusedRow(page).locator('.chip--warning')).toHaveText('name taken')
         await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+        if (section === 'Tags') {
+          // A tag's taken name asks to join the two (2026-11-18); Cancel keeps them apart.
+          const dialog = page.getByRole('alertdialog')
+          await expect(dialog).toContainText(`is already a tag`)
+          await dialog.getByRole('button', { name: 'Cancel' }).click()
+        }
         await page.waitForTimeout(800)
         await expect(row(page, made)).toBeVisible()
         await expect(page.locator('.chip--warning')).toHaveCount(0)
@@ -127,6 +133,83 @@ test.describe('a row added under Properties', () => {
     })
   }
 })
+
+// A tag renamed to a name another tag has joins them once asked (your answer
+// of 2026-11-18, the rename of #place to "lugar" that went back): the other
+// tag's rows take this one, which keeps its block and colour and takes the
+// name; one undo splits them again, each tag on its own rows.
+const JOIN_STAMP = '[2026-11-01 Sun 09:00]'
+const jd = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${JOIN_STAMP}\n${extra}:END:\n`
+const PLACE_TAG = 'ad000000-0000-4000-a000-000000000001'
+const LUGAR_TAG = 'ad000000-0000-4000-a000-000000000002'
+const JOIN_ORG = `* Root
+${jd('00000000-0000-0000-0000-000000000001')}** Home
+${jd('00000000-0000-0000-0000-000000000008')}*** Casa  :place:
+${jd('ad000000-0000-4000-a000-000000000011')}*** Praça  :lugar:
+${jd('ad000000-0000-4000-a000-000000000012')}** Tags
+${jd('00000000-0000-0000-0000-000000000004')}*** place
+${jd(PLACE_TAG, ':COLOR: magenta\n')}*** lugar
+${jd(LUGAR_TAG, ':COLOR: red\n')}`
+
+/** Each heading's tags, by its text: `Casa` → `place`. */
+function tagsIn(org: string, heading: string): string {
+  return new RegExp(`\\* ${heading}\\s+:([^\\n]+):\\n`).exec(org)?.[1] ?? ''
+}
+
+for (const where of ['row', 'title'] as const) {
+  test(`a tag renamed by its ${where === 'row' ? 'row in Tags' : 'page title'} to a name another tag has joins them once asked, and one undo splits them`, async () => {
+    const ws = await launchWith(JOIN_ORG)
+    const { page } = ws
+    try {
+      await gotoSection(page, 'Tags')
+      if (where === 'row') {
+        await row(page, 'place').locator('.block-editor-input').click()
+      } else {
+        await row(page, 'place').locator('.outline-item-bullet').first().dblclick()
+        await expect(page.locator('.hoist-title')).toHaveText('place')
+        await page.locator('.hoist-title').click()
+      }
+      await page.keyboard.press('Meta+a')
+      await page.keyboard.type('lugar')
+      await page.waitForTimeout(800)
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+      const dialog = page.getByRole('alertdialog')
+      await expect(dialog).toContainText('is already a tag, on 1 row')
+      await dialog.getByRole('button', { name: 'Join' }).click()
+      await expect(dialog).toHaveCount(0)
+
+      // One tag, lugar: #place's block, colour and all, on both rows.
+      if (where === 'row') {
+        await expect(row(page, 'place')).toHaveCount(0)
+        await expect(page.locator('.outline-item-row').filter({ has: page.locator('.block-editor-input', { hasText: /^lugar$/ }) })).toHaveCount(1)
+      } else {
+        await expect(page.locator('.hoist-title')).toHaveText('lugar')
+      }
+      await expect.poll(() => tagsIn(workspaceText(ws.dir), 'Casa')).toBe('lugar')
+      await expect.poll(() => tagsIn(workspaceText(ws.dir), 'Praça')).toBe('lugar')
+      const joined = workspaceText(ws.dir)
+      expect(joined).toContain(`* lugar\n:PROPERTIES:\n:ID: ${PLACE_TAG}\n`)
+      expect(joined).not.toContain(LUGAR_TAG)
+      expect(joined).not.toMatch(/\* place\n/)
+
+      // One undo splits them: each tag on its own row again, as it was.
+      await page.keyboard.press('Meta+z')
+      if (where === 'row') {
+        await expect(row(page, 'place')).toBeVisible()
+        await expect(row(page, 'lugar')).toBeVisible()
+      } else {
+        await expect(page.locator('.hoist-title')).toHaveText('place')
+      }
+      await expect.poll(() => tagsIn(workspaceText(ws.dir), 'Casa')).toBe('place')
+      await expect.poll(() => tagsIn(workspaceText(ws.dir), 'Praça')).toBe('lugar')
+      const split = workspaceText(ws.dir)
+      expect(split).toContain(`* place\n:PROPERTIES:\n:ID: ${PLACE_TAG}\n`)
+      expect(split).toContain(`* lugar\n:PROPERTIES:\n:ID: ${LUGAR_TAG}\n`)
+    } finally {
+      await ws.close()
+    }
+  })
+}
 
 test.describe('a row typed in Fields', () => {
   test('is a plain row until it binds', async () => {

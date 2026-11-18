@@ -198,6 +198,10 @@ export function useBlockEditor({
   // The same, for the edit's end, and the text the main process refused.
   const nameTakenRef = useRef(false)
   const refusedContent = useRef<string | null>(null)
+  // The refused name is another tag's: leaving it asks whether to join the
+  // two (`commitTagName`, your answer of 2026-11-18), so the row keeps it
+  // until answered. A field's goes back at once.
+  const refusedTag = useRef(false)
   // A typing save deferred a rename's labels, and the edit hasn't ended.
   const labelsDeferred = useRef(false)
   // The edit ended: the labels the typing deferred follow, once. Sent after
@@ -225,6 +229,7 @@ export function useBlockEditor({
         if (NAME_TAKEN.test(String(err))) {
           nameTakenRef.current = true
           refusedContent.current = content
+          refusedTag.current = String(err).includes('Tag "')
           setNameTaken(true)
           return false
         }
@@ -848,12 +853,22 @@ export function useBlockEditor({
       setNameTaken(false)
       void saveContent(was)
     }
+    // A tag's: the row's own blur asks to join (`commitTagName`), and puts
+    // the name back on a Cancel; only the hint goes now.
+    const leaveToJoin = () => {
+      nameTakenRef.current = false
+      refusedContent.current = null
+      setNameTaken(false)
+    }
     const backAfter = (ok: boolean | undefined) => {
-      if (ok === false && document.activeElement !== el) goBack(false)
+      if (ok !== false || document.activeElement === el) return
+      if (refusedTag.current) leaveToJoin()
+      else goBack(false)
     }
     if (nameTakenRef.current && !isRowHeld(el) && saveTimer.current === null && refusedContent.current === trimmed) {
       pendingSave.current = null
-      goBack(true)
+      if (refusedTag.current) leaveToJoin()
+      else goBack(true)
     } else if (trimmed !== content) {
       content = trimmed
       setEditorContent(el, content)

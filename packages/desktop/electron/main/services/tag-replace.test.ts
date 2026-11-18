@@ -12,6 +12,7 @@ import type { Ctx } from './context.js'
 import { getSearchQuery } from './search.js'
 import { getClippingsTag } from './tag-clippings.js'
 import { parentsOf } from './tag-lineage.js'
+import { renameTag } from './blocks.js'
 import { replaceTag } from './tag-replace.js'
 
 const STAMP = '[2026-10-19 Mon 09:00]'
@@ -121,6 +122,24 @@ describe('replaceTag', () => {
         again.close()
         rmSync(againDir, { recursive: true, force: true })
       }
+    }))
+
+  // A rename onto another tag's name joins them, once asked (your answer of
+  // 2026-11-18, `commitTagName`): the other is replaced with this one, which
+  // then takes the name. Its undo renames this one back before the other
+  // comes back from the trash, which must come back as itself.
+  it('joins on a rename: #disco renamed album takes #album’s rows, and its undo leaves the trashed #album its name', () =>
+    withCtx((ctx) => {
+      replaceTag(ctx, 'album', 'disco')
+      renameTag(ctx, 'disco', 'album')
+      expect(tagsOf(ctx, ONE)).toEqual(['album'])
+      expect(tagsOf(ctx, TWO)).toEqual(['album'])
+      expect(contentOf(ctx, DISCO)).toBe('album')
+      expect(trashed(ctx, ALBUM)).toBe(true)
+      // The undo's first part: this tag named as it was.
+      renameTag(ctx, 'album', 'disco')
+      expect(contentOf(ctx, DISCO)).toBe('disco')
+      expect(contentOf(ctx, ALBUM)).toBe('album')
     }))
 
   it('refuses a tag replacing itself, or one that doesn’t exist', () =>

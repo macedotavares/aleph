@@ -62,6 +62,7 @@ import { DIGIT_SECTIONS, FOLDED_SECTIONS, SECTION_LABELS, SIDEBAR_SECTIONS } fro
 import { TrashView } from './components/TrashView.js'
 import { ConnectTool } from './components/ConnectTool.js'
 import { SortOffDialog } from './components/SortOffDialog.js'
+import { TagJoinDialog } from './components/TagJoinDialog.js'
 import { SectionIcon } from './components/SectionIcon.js'
 import { isModKey } from './lib/keys.js'
 import { CommandPalette } from './components/CommandPalette.js'
@@ -1293,6 +1294,7 @@ function AppShell({ workspacePath }: { workspacePath: string | null }) {
         )}
         {palette !== null && <CommandPalette actions={palette.actions} onClose={closePalette} />}
         <SortOffDialog />
+        <TagJoinDialog />
         <main className="app-main" ref={mainRefs} onScroll={onMainScroll}>
           <div className="app-main-inner">
             <MainContent mainEl={mainEl} />
