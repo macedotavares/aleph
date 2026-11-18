@@ -221,7 +221,7 @@ web's detail with a search of your places only.
 | No places | the world and its card | none |
 | Pins arriving with the view | pins in place | none: they land with the map |
 | Under the pointer | the place's name in a tooltip | instant, the tooltip at its usual delay |
-| Selected | the accent, the reach circle, the page in the side pane | the circle grows from the pin at `base`; the pane opens at once, as it does |
+| Selected | the pin deeper and larger in an accent ring (pins are the accent at rest since 2026-11-18), the reach circle, the page in the side pane | fill, ring and size change at `quick`; the circle grows from the pin at `base`; the pane opens at once, as it does |
 | The zoom crossing a level | groups split or join | a new pin glides out of the group that held it and a leaving one into the group that takes it, at `base` with `ease-out` |
 | A group clicked | the map moves in to where it splits | the camera eases over `travel` (400 ms) |
 | Searching | your places, then the world's under them | the list opens as popovers do; the world's rows land under yours, a "Searching the world…" line holding their place |
@@ -349,7 +349,8 @@ One commit each, the item ticked after the last.
 ## As built in part 3
 
 - `src/lib/map/clusters.ts` groups by Atlante's rule with a member a place:
-  a pin's width follows its number's digits (22px at least), a dot is
+  a pin's width follows its number's digits (26px at least since
+  2026-11-18, the accent ringed in the surface; 22px and neutral before), a dot is
   10px, a group of dots 14px. `clusters.test.ts` holds that no two markers
   touch at any level, a group's number is its members' sum, and zooming
   out only joins.

@@ -29,8 +29,8 @@ const LAST = Math.round(TOP_ZOOM / ZOOM_STEP)
 /** How far the zoom may stray past a level's edges before the level changes. */
 const HYSTERESIS = ZOOM_STEP / 4
 
-/** The pins' footprints on screen, in px (`map.css`): a pin's capsule, a dot, the gap kept between them. */
-export const FOOTPRINT = { height: 22, min: 22, perDigit: 7, padding: 12, dot: 10, gap: 2 } as const
+/** The pins' footprints on screen, in px (`map.css`): a pin's capsule, a dot, the gap kept between them, room for their surface rings. */
+export const FOOTPRINT = { height: 26, min: 26, perDigit: 9, padding: 16, dot: 10, gap: 4 } as const
 
 /** A level's zoom. Level 0 is the map's deepest zoom; each level below it is one step further out. */
 export function levelZoom(level: number): number {

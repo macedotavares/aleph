@@ -105,54 +105,58 @@
 }
 
 /* The pins (part 2): a place holding notes is a pin with their count, one
-   holding none a small dot. Neutral at rest, so the selected one carries the
-   accent; its fill and ink change over `quick` (motion rule 6). Grouping by
-   zoom is part 3's. */
+   holding none a small dot. A pin is the accent, ringed in the surface, so
+   it reads over the tiles in both themes (your note, 2026-11-18); a dot is
+   quieter. The selected marker grows, deepens and gains an accent ring past
+   the surface's. Fill, rings and size change over `quick` (motion rule 6).
+   Each state sets the variables the marker's own rule paints with. Its
+   size is `FOOTPRINT` in lib/map/clusters.ts, which groups the pins. */
 .map-pin {
+  --marker-fill: var(--accent);
+  --marker-ring: 0 0 0 2px var(--surface);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 22px;
-  height: 22px;
-  padding: 0 6px;
-  border: 1px solid var(--rule);
-  border-radius: 11px;
-  background: var(--surface);
-  box-shadow: var(--shadow-sm);
-  color: var(--ink);
+  min-width: 26px;
+  height: 26px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 13px;
+  background: var(--marker-fill);
+  box-shadow: var(--marker-ring), var(--shadow-md);
+  color: var(--accent-on);
   font: inherit;
-  font-size: var(--type-caption-size);
+  font-size: var(--type-body-size);
   font-weight: var(--weight-semibold);
   font-variant-numeric: tabular-nums;
   line-height: var(--leading-none);
   cursor: pointer;
   transition:
     background-color var(--motion-quick) var(--ease-out),
-    border-color var(--motion-quick) var(--ease-out),
-    color var(--motion-quick) var(--ease-out);
+    box-shadow var(--motion-quick) var(--ease-out),
+    scale var(--motion-quick) var(--ease-out);
 }
 
 .map-pin:hover {
-  border-color: var(--ink-faint);
-}
-
-.map-pin[data-selected='true'] {
-  border-color: transparent;
-  background: var(--accent);
-  color: var(--accent-on);
+  --marker-fill: var(--accent-hover);
 }
 
 .map-dot {
+  --marker-fill: var(--ink-faint);
+  --marker-ring: 0 0 0 2px var(--surface);
   position: relative;
   width: 10px;
   height: 10px;
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: var(--ink-faint);
-  box-shadow: 0 0 0 2px var(--surface), var(--shadow-sm);
+  background: var(--marker-fill);
+  box-shadow: var(--marker-ring), var(--shadow-sm);
   cursor: pointer;
-  transition: background-color var(--motion-quick) var(--ease-out);
+  transition:
+    background-color var(--motion-quick) var(--ease-out),
+    box-shadow var(--motion-quick) var(--ease-out),
+    scale var(--motion-quick) var(--ease-out);
 }
 
 /* A dot's press reaches past its 10px. */
@@ -164,24 +168,35 @@
 }
 
 .map-dot:hover {
-  background: var(--ink-muted);
-}
-
-.map-dot[data-selected='true'] {
-  background: var(--accent);
+  --marker-fill: var(--ink-muted);
 }
 
 /* A group (part 3): the pin of the places it holds, their counts summed, a
    second ring telling it from a single place. Groups of places with no notes
-   are a dot with that ring. */
-.map-pin.map-group {
-  box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px var(--rule), var(--shadow-sm);
+   are a dot with that ring. A group is never selected: the selected place
+   keeps a pin of its own. */
+.map-pin.map-group,
+.map-dot.map-group {
+  --marker-ring: 0 0 0 2px var(--surface), 0 0 0 3px var(--rule);
 }
 
 .map-dot.map-group {
   width: 14px;
   height: 14px;
-  box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px var(--rule), var(--shadow-sm);
+}
+
+.map-pin[data-selected='true'],
+.map-dot[data-selected='true'] {
+  --marker-fill: var(--accent-pressed);
+  --marker-ring: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent);
+}
+
+.map-pin[data-selected='true'] {
+  scale: 1.15;
+}
+
+.map-dot[data-selected='true'] {
+  scale: 1.2;
 }
 
 /* The places that share one point, under their group. */

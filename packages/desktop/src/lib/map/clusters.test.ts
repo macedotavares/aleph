@@ -86,13 +86,13 @@ describe('the pins grouped by zoom', () => {
     const pin = (id: string, lat: number, lon: number, notes: number): MapPin => ({ id, name: id, lat, lon, radius: 150, made: notes, named: 0, notes, within: null })
     const pins = [pin('casa', at.lat, at.lon, 7), pin('kitchen', at.lat, at.lon, 2), pin('porto', 41.15, -8.61, 1)]
     const levels = new PinLevels(pins)
-    // 1.7 km apart: 29 px at zoom 10, past the 24 px at which pins touch; 7 px at zoom 8.
+    // 1.7 km apart: 29 px at zoom 10, just short of the 30 px at which pins touch; 58 px at zoom 11; 7 px at zoom 8.
     const out = levelFor(8)
     const group = levels.get(out).find((g) => g.members.length === 3)!
     expect(group.notes).toBe(10)
     const split = levels.splitZoom(out, 'casa')!
-    expect(split).toBeGreaterThan(8)
-    expect(split).toBeLessThanOrEqual(10)
+    expect(split).toBeGreaterThan(10)
+    expect(split).toBeLessThanOrEqual(11)
     // At the split, Porto stands apart and the two sharing Casa's point stay together, for ever.
     const there = levels.get(levelFor(split))
     expect(there.find((g) => g.members.some((m) => m.id === 'porto'))!.members).toHaveLength(1)
