@@ -11,7 +11,7 @@ import { loadWorkspace } from '../org-sync/load.js'
 import { serializeWorkspace } from '../org-sync/sync.js'
 import { getBlock, linkUnlinkedMention, searchBlocks, updateBlock } from './blocks.js'
 import type { Ctx } from './context.js'
-import { settleAllLabels, settleLabels } from './labels.js'
+import { settleAllLabels, settleLabels, writtenLabel } from './labels.js'
 import { makeMainName, mayHaveOtherNames, restoreNames, setOtherNames } from './other-names.js'
 import { getUnlinkedMentions } from './placements.js'
 
@@ -62,8 +62,9 @@ function withCtx<T>(fn: (ctx: Ctx) => T, source = SOURCE): T {
 }
 
 const text = (ctx: Ctx, id: string) => getBlock(ctx, id).content
+/** The value's label as the file writes it: a label that follows Marta is stored empty (EA15b part 2). */
 const valueLabel = (ctx: Ctx) =>
-  ctx.db.prepare('SELECT value FROM block_property_values WHERE ref_block_id = ?').pluck().get(MARTA)
+  writtenLabel(ctx.db, ctx.db.prepare('SELECT id FROM block_property_values WHERE ref_block_id = ?').pluck().get(MARTA) as string)
 
 describe('other names in the file', () => {
   it('load trimmed to the names kept: no repeat, not the main name', () => {

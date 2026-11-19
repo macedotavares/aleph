@@ -40,6 +40,7 @@ import { updateWorkspaceSettings } from '../workspace-settings.js'
 import { AppError, nowMs, type Ctx } from './context.js'
 import { statement } from '../db/statements.js'
 import { stripOrgLinks } from './placements.js'
+import { shownLabel } from './value-labels.js'
 
 interface ViewRow {
   block_id: string
@@ -332,12 +333,14 @@ function fieldFacts(db: Database, propertyId: string, rowIds: readonly string[])
   const first = new Map<string, FieldValue>()
   for (const r of statement(
     db,
-    'SELECT bp.block_id AS block_id, v.value AS value, v.ref_block_id AS ref FROM block_properties bp ' +
-      'JOIN block_property_values v ON v.property_id = bp.id ' +
+    'SELECT bp.block_id AS block_id, v.value AS value, v.ref_block_id AS ref, ' +
+      "CASE WHEN v.value = '' THEN vb.content END AS content, vb.kind AS kind FROM block_properties bp " +
+      'JOIN block_property_values v ON v.property_id = bp.id LEFT JOIN blocks vb ON vb.id = v.ref_block_id ' +
       'WHERE bp.property_id = ? AND bp.block_id IN (SELECT value FROM json_each(?)) ' +
       'ORDER BY bp.block_id, v.position ASC, v.rowid ASC',
-  ).all(propertyId, JSON.stringify(rowIds)) as Array<{ block_id: string; value: string; ref: string | null }>) {
-    if (!first.has(r.block_id)) first.set(r.block_id, { value: r.value, refId: r.ref, nodeId: null })
+  ).all(propertyId, JSON.stringify(rowIds)) as Array<{ block_id: string; value: string; ref: string | null; content: string | null; kind: string | null }>) {
+    // A label that follows its node sorts and groups by the node's name (EA15b part 2).
+    if (!first.has(r.block_id)) first.set(r.block_id, { value: shownLabel(r.value, r.ref, r.content, r.kind), refId: r.ref, nodeId: null })
   }
   // A value is a node when its block has a place, or another value holds it
   // too; a value block of the row's own has neither.

@@ -63,6 +63,7 @@ import {
 import { ANCHOR_BLOCK_IDS, newBlockId, yearBlockId, monthBlockId, dayBlockId, CODE_KIND, QUOTE_KIND, TRAIL_KIND, WordMatch, canonicalTagName, matchesWords, rankByWords, searchWords, startsWithWords, typedWords, wordMatchOf, type Typed, dayHeading, formatOrgLink, formatRepeater, liveVariablesFor, monthHeading, optionsApply, parseOrgDate, readDayHeading, readMonthHeading, readYearHeading, repeaterOf, type SystemVariableId, zonedInstant } from '@aleph/shared'
 import { notCode } from './code-blocks.js'
 import { deferLabels, keepRelabelReceipt, relabelRename, takeDeferredLabels } from './labels.js'
+import { shownLabel } from './value-labels.js'
 import { copyTrailQuestion } from './trail-question.js'
 import { readNames } from './names.js'
 import { getBlockView } from './views.js'
@@ -2576,24 +2577,6 @@ export function getTagsWithProperties(ctx: Ctx, propertyIds: string[]): string[]
 // Property values
 // ---------------------------------------------------------------------------
 
-function loadPropertyValues(db: Database, propertyId: string): PropertyValue[] {
-  const rows = rawRows(
-    db,
-    `SELECT id, property_id, value, ref_block_id, position, created_at, updated_at
-         FROM block_property_values WHERE property_id = ? ORDER BY position ASC`,
-    [propertyId],
-  )
-  return rows.map((row) => ({
-    id: row[0] as string,
-    propertyId: row[1] as string,
-    value: row[2] as string,
-    refBlockId: row[3] as string | null,
-    position: row[4] as number,
-    createdAt: row[5] as number,
-    updatedAt: row[6] as number,
-  }))
-}
-
 /**
  * A block's fields (docs/plans/p3-tag-changes-without-a-row-per-block.md).
  *
@@ -2667,7 +2650,8 @@ export function getBlockProperties(ctx: Ctx, blockId: string): BlockProperty[] {
       db,
       `SELECT bpv.property_id, bpv.id, bpv.value, bpv.ref_block_id,
               bpv.position, bpv.created_at, bpv.updated_at,
-              CASE WHEN vb.content LIKE '<%' THEN vb.content END
+              CASE WHEN vb.content LIKE '<%' THEN vb.content END,
+              CASE WHEN bpv.value = '' THEN vb.content END, vb.kind
          FROM block_property_values bpv
          LEFT JOIN blocks vb ON vb.id = bpv.ref_block_id
         WHERE bpv.property_id IN (SELECT id FROM block_properties WHERE block_id = ?)
@@ -2678,7 +2662,8 @@ export function getBlockProperties(ctx: Ctx, blockId: string): BlockProperty[] {
       const pv: PropertyValue = {
         id: row[1] as string,
         propertyId: propId,
-        value: row[2] as string,
+        // A label that follows its node is the node's name (EA15b part 2).
+        value: shownLabel(row[2] as string, row[3] as string | null, row[8] as string | null, row[9] as string | null),
         refBlockId: row[3] as string | null,
         position: row[4] as number,
         createdAt: row[5] as number,

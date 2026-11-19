@@ -215,7 +215,8 @@ describe('schema blocks are not filed in the Library', () => {
         out: serializeWorkspace(db),
       }
     })
-    expect(value?.value).toBe('Doing')
+    // Its label follows Doing, stored empty (EA15b part 2); the file writes the name.
+    expect(value?.value).toBe('')
     expect(value?.ref).toBe(DOING)
     expect(out).toContain(`:status: [[id:${DOING}][Doing]]`)
     // The Library link line for the definition is gone from the file.

@@ -29,6 +29,7 @@ import { settleCounts } from './services/kept-counts.js'
 import { linkOnlyRow } from './services/link-only.js'
 import { settlePins } from './services/place-pins.js'
 import { settleGraph } from './services/graph-kept.js'
+import { deferredLabelsFrom } from './services/labels.js'
 
 /**
  * A change set as the drain names it; the sender numbers it and names its
@@ -509,6 +510,9 @@ export class ChangeSets {
     // And the Map's pins, the places whose pin changed going out with them
     // (docs/plans/map-section.md, part 2).
     const pins = settlePins(db)
+    // And the holders of a value that follows a node whose name settled:
+    // what their fields show changed with no row of theirs (EA15b part 2).
+    const relabelled = tellLabels(db)
     const rows = statement(db, `SELECT kind, id FROM ${TABLE}`, { raw: true }).all() as Array<[RawKind, string]>
     if (rows.length > 0) statement(db, `DELETE FROM ${TABLE}`).run()
     const raw: RawChanges = new Map()
@@ -518,8 +522,25 @@ export class ChangeSets {
       ids.add(id)
     }
     this.check?.compare(raw)
-    if (rows.length === 0) return pins.size === 0 ? null : { ...EMPTY_BODY, pins: [...pins] }
-    const body = nameWhatChanged(db, raw)
+    if (rows.length === 0 && relabelled.length === 0) return pins.size === 0 ? null : { ...EMPTY_BODY, pins: [...pins] }
+    const named = rows.length === 0 ? EMPTY_BODY : nameWhatChanged(db, raw)
+    const body = relabelled.length === 0 ? named : { ...named, fields: [...new Set([...named.fields, ...relabelled])] }
     return pins.size === 0 ? body : { ...body, pins: [...pins] }
   }
+}
+
+/**
+ * The holders of a value that follows a node in `labels_behind` not yet
+ * told, once no typing defers its name: each such node is told once.
+ */
+function tellLabels(db: Database): string[] {
+  const ids = statement(db, 'SELECT id FROM labels_behind WHERE told = 0', { pluck: true }).all() as string[]
+  const due = ids.filter(id => deferredLabelsFrom(db, id) === undefined)
+  if (due.length === 0) return []
+  statement(db, `UPDATE labels_behind SET told = 1 WHERE id ${IN}`).run(JSON.stringify(due))
+  return lookup(
+    db,
+    `SELECT DISTINCT bp.block_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE v.ref_block_id ${IN} AND v.value = ''`,
+    due,
+  )
 }

@@ -12,7 +12,7 @@ import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { addTag, getBlock, renameTag, updateBlock } from './blocks.js'
 import type { Ctx } from './context.js'
-import { restoreLabels, settleLabels, takeRelabelReceipt } from './labels.js'
+import { restoreLabels, settleLabels, takeRelabelReceipt, writtenLabel } from './labels.js'
 
 const STAMP = '[2026-10-06 Tue 10:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -50,8 +50,9 @@ function withCtx<T>(fn: (ctx: Ctx) => T): T {
 
 const text = (ctx: Ctx, id: string) => getBlock(ctx, id).content
 const names = (ctx: Ctx) => ctx.db.prepare('SELECT aliases FROM blocks WHERE id = ?').pluck().get(MARTA)
+/** The value's label as the file writes it: a label that follows Marta is stored empty (EA15b part 2). */
 const valueLabel = (ctx: Ctx) =>
-  ctx.db.prepare('SELECT value FROM block_property_values WHERE ref_block_id = ?').pluck().get(MARTA)
+  writtenLabel(ctx.db, ctx.db.prepare('SELECT id FROM block_property_values WHERE ref_block_id = ?').pluck().get(MARTA) as string)
 
 /** Undo of a text step, as the history replays it. */
 function undo(ctx: Ctx, before: string, receipt: ReturnType<typeof settleLabels>) {

@@ -56,7 +56,9 @@ import { listOrgFiles, readOrgTexts } from '../workspace-folder.js'
 // where it went by id, first among months with random ids: the corpus's
 // year reads as one and is sorted after, so its digest stays, and a year
 // retitled outside Aleph is not (reload.test.ts's seed 46).
-const RECORDED = { version: 23, digest: '4309ee341aabeb13' }
+// Version 24 stores a value's label empty while it is its node's name, the
+// node's name read wherever it shows (EA15b part 2, migration v40).
+const RECORDED = { version: 24, digest: '5dbfe208760d2941' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 

@@ -309,7 +309,7 @@ function keptByItsAddress(db: Database, blockId: string): boolean {
       `SELECT 1 FROM block_properties bp
          JOIN blocks d ON d.id = bp.property_id AND d.role = 'kept-page-address'
          JOIN block_property_values v ON v.property_id = bp.id
-        WHERE bp.block_id = ? AND v.value != '' LIMIT 1`,
+        WHERE bp.block_id = ? AND (v.value != '' OR v.ref_block_id IS NOT NULL) LIMIT 1`,
       PLUCK,
     ).get(blockId) !== undefined
   )

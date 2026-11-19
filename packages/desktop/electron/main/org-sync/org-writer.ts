@@ -26,6 +26,7 @@ import { FilesCarry, HeldFile, IndexFiles, renderHeld, type WalkChanges } from '
 import { readIndexZone, readOrgFileRecords } from '../org-file-state.js'
 import { definitionKeys } from './serialize-data.js'
 import { renderFolder } from './sync.js'
+import { deferredLabelsFrom } from '../services/labels.js'
 
 const CHANGES = 'temp.org_changes'
 /** Parents whose child lists changed. */
@@ -264,7 +265,7 @@ export class OrgWriter {
    * writer not recording says so, since it can't tell.
    */
   changed(): boolean {
-    return this.forced !== null || this.anyChange === null || this.anyChange.get() === 1
+    return this.forced !== null || this.anyChange === null || this.anyChange.get() === 1 || labelsDue(this.db).length > 0
   }
 
   /**
@@ -405,8 +406,34 @@ export class OrgWriter {
       redated: db.prepare(`SELECT id, was FROM ${REDATED}`).all() as Array<{ id: string; was: number }>,
     }
     for (const table of [CHANGES, PARENTS, GLOBALS, MOVED, TRASHED, LINKED, REDATED]) db.prepare(`DELETE FROM ${table}`).run()
+    // The holders of a value that follows a node whose name changed: their
+    // headings write the new name (EA15b part 2), once a rename's typing
+    // stops deferring it, whatever wrote it (an undo, a reload, a take).
+    const due = labelsDue(db)
+    if (due.length > 0) {
+      const changed = new Set(recorded.changed)
+      for (const id of followingHolders(db, due)) if (!changed.has(id)) recorded.changed.push(id)
+      db.prepare('DELETE FROM labels_behind WHERE id IN (SELECT value FROM json_each(?))').run(JSON.stringify(due))
+    }
     return recorded
   }
+}
+
+/** The nodes in `labels_behind` whose name the files can take now: no typing defers it. */
+function labelsDue(db: Database): string[] {
+  const ids = db.prepare('SELECT id FROM labels_behind').pluck().all() as string[]
+  return ids.filter(id => deferredLabelsFrom(db, id) === undefined)
+}
+
+/** The blocks holding a value whose label follows one of `ids`. */
+function followingHolders(db: Database, ids: readonly string[]): string[] {
+  return db
+    .prepare(
+      'SELECT DISTINCT bp.block_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id ' +
+        "WHERE v.ref_block_id IN (SELECT value FROM json_each(?)) AND v.value = ''",
+    )
+    .pluck()
+    .all(JSON.stringify(ids)) as string[]
 }
 
 /** The files a save renders, the blocks it asks about, and the definitions' keys it compared. */

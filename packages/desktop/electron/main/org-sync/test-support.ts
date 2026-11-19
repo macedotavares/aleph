@@ -133,7 +133,8 @@ export function graphOf(db: Database) {
   ).map(r => `${r.block_id} ${r.key} ${r.property_id ?? '-'} ${r.source}`)
   const values = all<{ block_id: string; value: string; ref_block_id: string | null }>(
     'SELECT bp.block_id, v.value, v.ref_block_id FROM block_property_values v ' +
-      'JOIN block_properties bp ON bp.id = v.property_id ORDER BY 1, v.position, 2',
+      // By field, then place: a label that follows its node is empty (EA15b part 2), and two fields' values tie on their places.
+      'JOIN block_properties bp ON bp.id = v.property_id ORDER BY 1, bp.key, v.position, 2',
   ).map(r => `${r.block_id} = ${r.value} ${r.ref_block_id === null ? '-' : stamps.has(r.ref_block_id) ? 'a stamp' : r.ref_block_id}`)
   const hidden = all<{ block_id: string; property_id: string }>(
     'SELECT block_id, property_id FROM block_hidden_fields ORDER BY 1, 2',

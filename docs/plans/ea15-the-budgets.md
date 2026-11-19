@@ -433,11 +433,38 @@ writes pause, a second or two in showoff. No new state or motion.
 - The probe at 100k and 500k: the word typed in Phase 1 holds the main
   process under 250 ms (18.5 s and 529 s before).
 
-**Parts**, each a commit: 2a the rule (the function, the trigger, the
-migration, the load, every read); 2b a rename writes one row, and what
-reads a holder told when the edit ends; 2c the files catch up in steps
-(`labels_behind`, the writer's steps, the quit, the waits, the held files'
-bound). Work: L.
+**Parts**, each a commit: 2a the rule and the catch-up whole; 2b a rename
+writes one row; 2c the files catch up in steps (the writer's steps, the
+quit, the waits, the held files' bound). Work: L.
+
+**Part 2a, built 2026-11-19.** A label that follows its node is stored
+empty (migration v40: its triggers, and the 3,406 in showoff emptied at the
+open) and read from the node wherever it shows, sorts, groups, matches or
+is written (`services/value-labels.ts`). A name changed by any path (a
+typed rename once its edit ends, an undo, a reload, another device's take)
+lists the node in `labels_behind`; the next change set names its holders
+once, and the next save writes their headings. `LOAD_VERSION` 24. The
+rename still rewrites its values in 2a, so a typed rename reaches the
+windows and the kept searches as before; 2b takes that away.
+
+Found while building it:
+
+- **Date values are left out by their field's type.** A Date written bare
+  (`:quando: 2026-09-25`) makes a stamp whose text is the date, so the
+  rule took it, and the calendar and the Graph read the stored date.
+- **A kept page's Address names a node holding the address.** Finding a
+  page by its address reads the label through the rule, and the Library's
+  "kept by its address" counts a value naming a node as filled.
+- **Make main's "no label changes" now writes.** A value that followed the
+  old main name keeps the words it showed, stored as its own; its undo and
+  redo empty them again where they say the main name. A write per holder,
+  on a rare gesture.
+- **The idle check waits while a rename's labels are deferred.** The files
+  keep the name from before the edit, which the jobs process can't know.
+- **The kept searches and lists already re-test a node's holders at every
+  write of its text,** which keeps them right with no change. That path is
+  most of E22's 14.2 s: each holder is re-tested against every query that
+  lists it. 2b narrows it to the queries with a clause on a value's text.
 
 **Claude's calls, written here for you to overturn:**
 

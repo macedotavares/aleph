@@ -38,6 +38,8 @@ import { readIndexZone } from '../org-file-state.js'
 import { readNames } from '../services/names.js'
 import { readShowFields, viewDrawerValues } from '../services/views.js'
 import { formatTrailEnd } from '../services/trail-question.js'
+import { deferredLabelsFrom } from '../services/labels.js'
+import { shownLabel } from '../services/value-labels.js'
 
 /** A web link in Org's form, `[[https://…]` or `[[http://…]`, which a value's label alone would lose. */
 const WEB_LINK_IN = /\[\[https?:\/\//
@@ -585,13 +587,21 @@ export class SerializeModel {
       if (list) list.push(fact)
       else this.propRowsOf.set(r.block_id, [fact])
     }
+    // A label that follows its node is written as the node's name, read
+    // here whatever file holds the node (EA15b part 2): the name the labels
+    // still read while a rename's typing defers them (`deferredLabelsFrom`),
+    // as the document reads it.
     const values = statement(
       db,
-      'SELECT v.property_id, v.value, v.ref_block_id FROM block_property_values v ' +
+      "SELECT v.property_id, v.value, v.ref_block_id, CASE WHEN v.value = '' THEN vb.content END AS content, vb.kind " +
+        'FROM block_property_values v LEFT JOIN blocks vb ON vb.id = v.ref_block_id ' +
         (scoped ? `JOIN block_properties bp ON bp.id = v.property_id WHERE bp.block_id IN (SELECT id FROM ${SCOPE}) ` : '') +
         'ORDER BY v.property_id, v.position ASC, v.rowid ASC',
-    ).all() as Array<{ property_id: string; value: string; ref_block_id: string | null }>
-    for (const v of values) byRow.get(v.property_id)?.values.push([v.value, v.ref_block_id])
+    ).all() as Array<{ property_id: string; value: string; ref_block_id: string | null; content: string | null; kind: string | null }>
+    for (const v of values) {
+      const content = v.content !== null && v.ref_block_id !== null ? (deferredLabelsFrom(db, v.ref_block_id) ?? v.content) : v.content
+      byRow.get(v.property_id)?.values.push([shownLabel(v.value, v.ref_block_id, content, v.kind), v.ref_block_id])
+    }
     for (const r of rows) this.addPropRow(r.block_id, byRow.get(r.id)!)
 
     // The tag fields hidden on each block (P3). Their keys are the

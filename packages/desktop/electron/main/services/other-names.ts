@@ -8,10 +8,11 @@ import { updateBlock } from './blocks.js'
 import { isCalendarBlock } from './calendar-blocks.js'
 import { blockLabel } from './code-blocks.js'
 import { AppError, nowMs, type Ctx } from './context.js'
-import { rewriteMentionLabels, rewriteTrailLabels, rewriteValueLabels, settleLabels } from './labels.js'
+import { followRenamedLabels, rewriteMentionLabels, rewriteTrailLabels, rewriteValueLabels, settleLabels } from './labels.js'
 import { namesColumn, normalizeNames, readNames } from './names.js'
 import { isPropertyDefinition } from './properties-anchor.js'
 import { isTagBlock } from './tag-containers.js'
+import { nodeValueLabel } from './value-labels.js'
 
 interface NamesRow {
   content: string
@@ -95,11 +96,20 @@ export function makeMainName(ctx: Ctx, id: string, name: string): NodeNames {
  */
 export function restoreNames(ctx: Ctx, id: string, content: string, names: readonly string[]): NodeNames {
   settleLabels(ctx, id)
-  const { type } = namesRow(ctx, id)
+  const { type, content: was, kind: wasKind } = namesRow(ctx, id)
   return ctx.db.transaction(() => {
     const block = updateBlock(ctx, id, content, type, { labels: 'keep' })
     const kept = normalizeNames(names, blockLabel(block.content, block.kind))
     statement(ctx.db, 'UPDATE blocks SET aliases = ? WHERE id = ?').run(namesColumn(kept), id)
+    // No label changes: a value that followed the main name keeps the words
+    // it showed, stored as its own (EA15b part 2), and one that says the new
+    // main name follows it, as a load of the files reads them.
+    const before = nodeValueLabel(was, wasKind)
+    if (nodeValueLabel(block.content, block.kind) !== before) {
+      const now = nowMs()
+      statement(ctx.db, "UPDATE block_property_values SET value = ?, updated_at = ? WHERE ref_block_id = ? AND value = ''").run(before, now, id)
+      followRenamedLabels(ctx.db, id, block.content, block.kind, now)
+    }
     return { content: block.content, names: kept }
   })()
 }

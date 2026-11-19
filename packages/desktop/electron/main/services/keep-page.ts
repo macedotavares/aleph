@@ -65,7 +65,9 @@ export function keptPagesOf(ctx: Ctx, url: string): KeptPageRef[] {
       `SELECT b.id AS id, b.content AS title FROM block_properties bp
        JOIN block_property_values v ON v.property_id = bp.id
        JOIN blocks b ON b.id = bp.block_id
-       WHERE bp.property_id = ? AND v.value = ? AND b.id NOT IN (SELECT block_id FROM trash)
+       LEFT JOIN blocks vb ON vb.id = v.ref_block_id
+       WHERE bp.property_id = ? AND COALESCE(NULLIF(v.value, ''), aleph_value_label(vb.content, vb.kind)) = ?
+         AND b.id NOT IN (SELECT block_id FROM trash)
        ORDER BY b.created_at DESC, b.id DESC`,
     )
     .all(address, url) as KeptPageRef[]

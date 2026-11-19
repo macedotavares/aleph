@@ -20,6 +20,7 @@ import { blockLabel, notCode } from './code-blocks.js'
 import { nowMs, type Ctx } from './context.js'
 import { namesColumn, readNames } from './names.js'
 import { stripOrgLinks } from './placements.js'
+import { labelFollows, shownLabel } from './value-labels.js'
 
 /** One label's change: a block's text, or a value's label, before and after. */
 type Change = { id: string; before: string; after: string }
@@ -73,6 +74,31 @@ export function rewriteValueLabels(db: Database, id: string, from: string, to: s
   return rows.map((r) => ({ id: r.id, before: r.value, after: to }))
 }
 
+/**
+ * The labels of your own on values pointing at `id` that its new text names
+ * exactly: they follow it from here on, stored empty, as a load of the files
+ * stores them (EA15b part 2, migration v40). At the edit's end alone, so the
+ * names a typing passes through take none. Returns each label it emptied.
+ */
+export function followRenamedLabels(db: Database, id: string, toContent: string, kind: string | null, now: number): Change[] {
+  const rows = statement(
+    db,
+    "SELECT v.id, v.value FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE v.ref_block_id = ? AND v.value != '' " +
+      "AND NOT EXISTS (SELECT 1 FROM property_definitions pd WHERE pd.id = bp.property_id AND pd.type = 'date')",
+  ).all(id) as Array<{
+    id: string
+    value: string
+  }>
+  const empty = statement(db, "UPDATE block_property_values SET value = '', updated_at = ? WHERE id = ?")
+  const touched: Change[] = []
+  for (const r of rows) {
+    if (!labelFollows(r.value, toContent, kind)) continue
+    empty.run(now, r.id)
+    touched.push({ id: r.id, before: r.value, after: '' })
+  }
+  return touched
+}
+
 /** A trail's end, `:FROM:` or `:TO:`, whose label changed. */
 type TrailChange = { id: string; end: 'from' | 'to'; before: string; after: string }
 
@@ -113,7 +139,7 @@ export function relabelRename(
   // A value's label is the target's plain text, a code block's its title.
   const valueFrom = isCode ? codeTitle(fromContent) : stripOrgLinks(fromContent)
   const valueTo = isCode ? codeTitle(toContent) : stripOrgLinks(toContent)
-  const values = rewriteValueLabels(db, id, valueFrom, valueTo, now, true)
+  const values = [...rewriteValueLabels(db, id, valueFrom, valueTo, now, true), ...followRenamedLabels(db, id, toContent, kind, now)]
   const texts = fromContent !== '' ? rewriteMentionLabels(db, id, blockLabel(fromContent, kind), blockLabel(toContent, kind)) : []
   const trails = fromContent !== '' ? rewriteTrailLabels(db, id, blockLabel(fromContent, kind), blockLabel(toContent, kind), now) : []
   const main = blockLabel(toContent, kind)
@@ -208,6 +234,25 @@ function deferredOf(db: Database): Map<string, string> {
 export function deferLabels(db: Database, id: string, fromContent: string): void {
   const map = deferredOf(db)
   if (!map.has(id)) map.set(id, fromContent)
+}
+
+/**
+ * The value `valueId`'s label as the files write it: its own, or its node's
+ * name, the one a rename's typing still defers its labels from (EA15b part 2).
+ */
+export function writtenLabel(db: Database, valueId: string): string | undefined {
+  const row = statement(
+    db,
+    'SELECT v.value, v.ref_block_id AS ref, b.content, b.kind FROM block_property_values v LEFT JOIN blocks b ON b.id = v.ref_block_id WHERE v.id = ?',
+  ).get(valueId) as { value: string; ref: string | null; content: string | null; kind: string | null } | undefined
+  if (row === undefined) return undefined
+  const content = row.ref !== null && row.content !== null ? (deferredLabelsFrom(db, row.ref) ?? row.content) : row.content
+  return shownLabel(row.value, row.ref, content, row.kind)
+}
+
+/** Whether some block's typing defers its labels: the files hold the names from before it. */
+export function labelsDeferred(db: Database): boolean {
+  return (deferred.get(db)?.size ?? 0) > 0
 }
 
 /** The text a block's labels still read while its typing defers them; undefined when none wait. */

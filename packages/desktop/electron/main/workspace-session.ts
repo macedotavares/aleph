@@ -95,7 +95,7 @@ import { WorkspaceCopies, recordFile } from './workspace-files.js'
 import { TRASH_FILE, TrashFile, readTrashFile, trashFileStands, trashRecord, trashToLoad, unwrittenAfter, unwrittenBeside } from './workspace-trash.js'
 import { TrashHeldWatch } from './services/trash-held.js'
 import { renderTrash, type Carried, type RenderedTrash } from './org-sync/trash-render.js'
-import { settleAllLabels } from './services/labels.js'
+import { labelsDeferred, settleAllLabels } from './services/labels.js'
 import { openActivityLog, type ActivityLog } from './services/activity-log.js'
 import type { PreferenceStore } from './preferences.js'
 import { historyBundleDir, WorkspaceHistory, type HistoryWriter } from './history/workspace-history.js'
@@ -1237,6 +1237,9 @@ export function createWorkspaceSession(
         // the check waits for the next quiet stretch. Another computer
         // writing the files checks them (EA13b).
         if (dirty || stopped || timer !== null || flight !== null || saveOwed || taking || !role.writing) return
+        // A rename being typed: the files keep the name from before it, which
+        // the jobs process can't know (EA15b part 2). Its edit's end saves.
+        if (labelsDeferred(db)) return
         if (outside().size > 0) return
         // The render runs in the jobs process (part 8d): its cost is the
         // files' size, and a clean check costs this process nothing.
