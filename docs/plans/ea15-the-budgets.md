@@ -148,7 +148,8 @@ main process read a value's label, and the plan says which of them read the
 node's name instead, with you, before code. Part 5a (E35) was built ahead
 of it, holding no design choice: a load counts every day as it ends, in the
 jobs process. Part 5b (E34, a long list's kept length) is next of the parts
-with no question.
+with no question. Part 2 was planned the same morning (below), with no
+question left for you; its calls are written there to overturn.
 
 ### Part 1, E30: a save by heading (planned 2026-11-14)
 
@@ -327,6 +328,133 @@ Calls made while building, for you to overturn:
 Found on the way: the promises' `writeFile` writes 512 KiB a request and
 waits a turn of the event loop for each, E1's pipe again. History's E1 test
 took 2.1 s with the loop held. `writeWhole` writes a file in one request.
+
+### Part 2, E22: a rename writes one row (planned 2026-11-19)
+
+**What a rename costs today.** A value that names a node keeps the node's
+name as its label, in its row (`block_property_values.value`) and in the
+file (`:iniciativa: [[id:…][Phase 1 — Local single player]]`). When the
+edit ends, a rename rewrites every such row (`relabelRename`,
+`services/labels.ts`), and each holder is then a changed row: its file is
+saved, every kept search re-tests it, the document reads it again. EA15a's
+word typed in Phase 1 held the main process 18.5 s at 100k, 14.2 s of it
+the re-tests, and 529 s at 500k, where the save after it touched 843 files.
+
+**What showoff holds** (its index, 2026-11-19). 3,591 values name a node.
+3,406 carry the node's name: Phase 1 is named by 842 of them, `terminado`
+by 906. 175 are Date values, whose stored text is the date ("2026-01-05"),
+read by the calendar, the date clauses and the Graph's day links; their
+node is the stamp, `<2026-01-05 Mon>`, so their text never equals its
+name. 7 name a file link's node, written as that node's own line. 3 carry
+one of the node's other names ("Rafaela Soares" for Rafaela), and follow
+edits of that name (`setOtherNames`).
+
+**The design**, from your answer to question 5: the name is kept by the
+node, and the files catch up once the writes pause.
+
+1. **A label that follows its node is stored empty.** An empty label
+   already means that: it is what a value holds before its first key, and
+   the document keeps such a value as `{ ref }` (EA13, `document/reader.ts`).
+   One rule stores a label equal to its node's name as empty, wherever a
+   value is written: a trigger on the value table, through a function of
+   the connection (`aleph_value_label`, as `aleph_links` in migration v13).
+   A migration empties the 3,406. The load applies the rule after its stubs
+   take their names from the labels (`settleUnheadedBlocks`), and
+   `LOAD_VERSION` rises. A Date value's text, a file link's line and a
+   label equal to an other name keep their text, as do the labels you gave
+   yourself.
+2. **Every read takes the node's name for an empty label**:
+   `COALESCE(NULLIF(v.value, ''), aleph_value_label(b.content, b.kind))`,
+   or its JS twin. The window still gets every label filled in. What copies
+   a value as it is (a field from the parent, an undo's snapshot, History's
+   restore) copies it empty, so the copy follows too.
+3. **A rename writes the node's row alone.** `relabelRename` stops
+   rewriting values. Mentions and trail ends keep their rewrite, since their
+   labels sit in other rows' text (E22 is the values). A label of your own
+   that equals the new name is emptied, one statement through the ref's
+   index. Undo puts the text back, and the name follows.
+4. **What reads a holder through its node is told when the edit ends.** No
+   holder row changes, so three kept things learn of a rename from the
+   node: the window reads again the shown rows holding a value that names
+   it (`land-changes.ts`, from the rows it holds); a kept search with a
+   text clause on a field (`VALUE_TEXT_SQL`) re-tests the holders in the
+   change set the pause sends, as a query that reads past a block does
+   (EA8); a kept list sorted or grouped by a field moves the holders it
+   shows (`list-kept.ts`). The document needs nothing: a rename is already
+   one record between devices.
+5. **The files catch up once the writes pause, a few at a time.** A
+   persistent trigger lists a node whose name changed while values name it
+   (`labels_behind`, as `graph_pending` in migration v24), whatever wrote
+   it: a typed rename, a file changed in Emacs, another device's take, an
+   undo. The save writes the node's heading at once. Its holders' headings
+   keep the old name until the writes pause; then the writer marks them
+   changed and saves their files a few at a time, each step under 50 ms,
+   a write in between pausing it. A node leaves the list with the step that
+   writes its last holder, so a crash or a quit resumes at the next
+   launch. Three things that read the folder wait for the list to empty,
+   as they wait for a save in flight (`settle`): the idle check, History's
+   next version, and a rebuild from the files. With no save touching
+   hundreds of files, the writer's held files take their bound back, by
+   count and bytes (part 1's last call).
+
+**The reads, by what they do** (a survey of the main process, 2026-11-19):
+
+| What | Where | Change |
+|---|---|---|
+| Shown | `services/blocks.ts` `getBlockProperties`; `services/views.ts` a group's head | the rule |
+| Written | `org-sync/serialize-data.ts` `readBlocks`, `setDrawer` | the rule; the node's name is a fact from another file, so it joins `SerializeModel.loadFiles` |
+| Matched | `services/search.ts` `VALUE_TEXT_SQL`, its branch for a node holding a pill | the rule |
+| Ordered | `services/views.ts` `fieldFacts`, `compareValues`, `groupOf` | the rule |
+| The document | `document/reader.ts` `value`; `document/applier.ts` `indexValue` | an empty label is `{ ref }`; a record with no label writes it empty |
+| Written from the node's name | `services/tag-tasks.ts` `setField`; `services/blocks.ts` `rebindPropertyValueRef` (a tag replaced or joined) | the trigger empties it |
+| Gone | `services/labels.ts` `rewriteValueLabels` for a rename, `restoreLabels`'s values, `RelabelReceipt.values`; `document/translator.ts` `valuesNaming`; `services/blocks.ts` `loadPropertyValues` (no caller) | removed |
+| As they are | the date reads (`date-values.ts`, `graph-kept.ts`, `graph.ts`, `task-repeat.ts`, `date-stamps.ts`); the stubs' names at a load and a reload (read before the rule runs); `history/restore.ts` `ownSignature` (both sides stored by the rule); `block_properties.value`, a copy of the first label read only for a field with no values | none |
+
+**What you see.** Nothing new in Aleph: the values change when the edit
+ends, all at once, as today, and the wait after it goes. In Emacs, a file
+holding a value that names a renamed node shows the old name until the
+writes pause, a second or two in showoff. No new state or motion.
+
+**What holds it.**
+
+- `kept-index.test.ts`: renames in its walk, the kept index equal to a
+  rebuild once the files catch up.
+- `org-writer.test.ts`: every file equal to a full render once the catch-up
+  lands; before, differing only in the headings of the renamed nodes'
+  holders.
+- `search-kept.test.ts` and `list-kept.test.ts`: renames in their walks,
+  the holders re-tested and moved when the edit ends.
+- `document.test.ts` as it is: the document already derives the label.
+- A counting test: a word typed in a node 10,000 values name writes one row
+  and re-tests no holder before the edit ends, and each step of the
+  catch-up holds the main process under 50 ms at 100k.
+- `load-version.test.ts`, with `LOAD_VERSION` raised.
+- The probe at 100k and 500k: the word typed in Phase 1 holds the main
+  process under 250 ms (18.5 s and 529 s before).
+
+**Parts**, each a commit: 2a the rule (the function, the trigger, the
+migration, the load, every read); 2b a rename writes one row, and what
+reads a holder told when the edit ends; 2c the files catch up in steps
+(`labels_behind`, the writer's steps, the quit, the waits, the held files'
+bound). Work: L.
+
+**Claude's calls, written here for you to overturn:**
+
+- **The values keep changing when the edit ends.** They could show each
+  keystroke, since an empty label reads the node as it is. They wait, as
+  the mentions in text do, so the two change together, and a list sorted
+  by the field doesn't move under your typing. The rule reads the name
+  from before the edit while it lasts, as the document does
+  (`deferredLabelsFrom`).
+- **A quit writes the catch-up as far as its 2 s hold allows**, the rest at
+  the next launch. In showoff it fits. In a workspace far larger, Emacs and
+  your other devices' copies of those files would show the old name until
+  then; Aleph shows the new one everywhere.
+- **History's next version waits for the catch-up**, so no version holds a
+  file half caught up: restoring one would read the old name as a label of
+  your own.
+- **A label equal to an other name stays stored**, following that name's
+  edits as today. Three values in showoff.
 
 ### Part 8, E28 and E29 with E21: the workspace's large jobs in a process of their own (planned 2026-11-15)
 
