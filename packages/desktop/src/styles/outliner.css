@@ -2856,12 +2856,9 @@ span.file-chip-thumb {
   /* Its line under the text alone, square, as a link's in a sentence: the
      margins give the padding back, so the text stays where a pill's is. */
   --pill-pad: 0px;
+  --pill-edge: 0px;
   border-width: 0 0 1px;
   border-radius: 0;
-  /* The pill's 5px after its text (padding, edge, margin), so its tags and
-     the caret after it stand still when it becomes a clone. */
-  margin-left: 0;
-  margin-right: 5px;
 }
 /* At rest a row's pill keeps its `selected` slot, unseen while the row has
    no focus: the link's look holds there, and with the caret beside it. */
@@ -2921,8 +2918,8 @@ span.file-chip-thumb {
   position: relative;
   padding-right: var(--row-pill-room);
 }
-.block-title-cell:has([data-row-pill]:focus[data-slot='selected'] > .clone-pill:not([data-chip]))::before,
-.outline-item-row.is-virtual-pill > .block-title-cell:has(> .block-editor-input:focus > .inline-link[data-selected='true'])::before {
+.block-title-cell:has([data-row-pill]:focus[data-slot='selected'] > .clone-pill:not([data-chip], .clone-pill--link))::before,
+.outline-item-row.is-virtual-pill:not(.is-link-pill) > .block-title-cell:has(> .block-editor-input:focus > .inline-link[data-selected='true'])::before {
   content: '';
   position: absolute;
   top: calc(var(--row-text-pad) - 1px);
@@ -3100,6 +3097,34 @@ span.file-chip-thumb {
   background: transparent;
   color: inherit;
   border-color: transparent;
+}
+
+/* A link row selected (a press, an arrow against it), left or being typed:
+   as a selected link in a sentence (D131), the fill toned from its node's
+   tag colour or the accent, a ring of it round the link, the label in the
+   row's ink, its line gone. It draws no row box: that is a clone's (D133),
+   and a link row is none (docs/plans/exact-clones.md, decision 9). */
+[data-row-pill]:focus > .clone-pill.clone-pill--link[data-selected='true'] {
+  background: color-mix(in oklab, var(--pill-tint, var(--color-accent)) var(--pill-fill), transparent);
+  color: var(--ink);
+  border-bottom-color: transparent;
+  /* The fill 2px past its ends, line by line as selected text's: a ring
+     above and below each line overlapped the next one's on a wrapped row.
+     The margins give the room back, so no word moves. */
+  padding: 1px 2px;
+  margin-left: -2px;
+  margin-right: -2px;
+}
+.outline-item-row.is-virtual-pill.is-link-pill > .block-title-cell > .block-editor-input:focus > .inline-link[data-selected='true'],
+.outline-item-row.is-virtual-pill.is-link-pill > .block-editor-input:focus > .inline-link[data-selected='true'] {
+  background: color-mix(in oklab, var(--link-tint, var(--color-accent)) var(--pill-fill), transparent);
+  color: var(--ink);
+  border-bottom-color: transparent;
+  padding: 1px 2px;
+  margin: 0 3px 0 calc(-2px - var(--sole-link-lead, 0px));
+}
+.outline-item-row.is-virtual-pill.is-link-pill > .block-title-cell:has(> .block-tags-inline) > .block-editor-input:focus > .inline-link[data-selected='true'] {
+  margin-right: calc(-2px - var(--sole-link-trail, 0px));
 }
 
 /* A web link's pill (docs/plans/web-link-pill.md, design-system D131): a
