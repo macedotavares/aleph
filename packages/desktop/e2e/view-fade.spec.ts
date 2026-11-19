@@ -142,6 +142,50 @@ test.describe('views cross-fade', () => {
     }
   })
 
+  // Your Inbox of 2026-11-19, with a recording: a clone's page opened with
+  // no flight. A clone row rests as a pill, with no editor, and its bullet
+  // recorded nothing for the title to fly in from.
+  test("a clone row's hoist flies its title in from the pill", async () => {
+    const CLONE = 'vf000000-0000-4000-a000-000000000002'
+    const ws = await launchWith(SOURCE.replace('*** Charlie\n', `*** Charlie\n*** A node in two places\n${drawer(CLONE)}`).replace("****** Today's note\n", `****** Today's note\n****** [[id:${CLONE}][A node in two places]]\n`))
+    try {
+      const { page } = ws
+      /** The title's transform on each frame for 700 ms after a double click on `bullet`. */
+      const flight = async (bullet: ReturnType<Page['locator']>) => {
+        const frames = page.evaluate(() => new Promise<string[]>((resolve) => {
+          const out: string[] = []
+          const start = performance.now()
+          const tick = () => {
+            const morph = document.querySelector<HTMLElement>('.app-main .hoist-title-morph')
+            if (morph !== null) out.push(morph.style.transform)
+            if (performance.now() - start < 700) requestAnimationFrame(tick)
+            else resolve(out)
+          }
+          requestAnimationFrame(tick)
+        }))
+        await bullet.dblclick()
+        return frames
+      }
+      // From its day, then from Home: the second open found no row by the
+      // place the node was last opened from, and only the bullet's own
+      // record could say where the pill stood.
+      for (const section of ['Calendar', 'Home']) {
+        await gotoSection(page, section)
+        await page.waitForTimeout(400)
+        const bullet = page.locator(`.app-main .outline-item-row[data-row-block-id="${CLONE}"] .outline-item-bullet`).first()
+        await expect(bullet).toHaveAttribute('data-glyph', 'diamond')
+        const transforms = await flight(bullet)
+        // The title's first frame stands where the pill stood, smaller, and it settles in place.
+        expect(transforms[0], section).toMatch(/scale\(0\.\d+\)/)
+        expect(transforms[transforms.length - 1]).toMatch(/none|translateX\(0px\) translateY\(0px\) scale\(1\)/)
+        await page.keyboard.press('Meta+[')
+        await page.waitForTimeout(400)
+      }
+    } finally {
+      await ws.close()
+    }
+  })
+
   // The old view's picture holds the graph's canvas, a fixed child of the
   // main column, so the graph fades out as a view does (TASKS.md, 2026-10-18).
   test('a switch into the graph and out of it fades, and the graph’s own fade is its first build’s', async () => {

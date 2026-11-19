@@ -546,6 +546,8 @@ function OutlineItemRow({
   const { selectedIds, actionsRef: selectionActionsRef } = useSelectionContext()
   // divRef is created here so merge handlers can reference it before useBlockEditor is called.
   const divRef = useRef<HTMLDivElement>(null)
+  /** The pill a row resting as one draws in place of its editor: where a hoist's title flies from. */
+  const pillSlotRef = useRef<HTMLDivElement>(null)
 
   const { tags, tagsLoaded, addTag, removeTag } = useTags(item.block.id, item.tags)
   // A tag that lands sweeps its colour over the row's text (D41): the
@@ -3536,10 +3538,12 @@ function OutlineItemRow({
   // of a multi-selection (O3): the top-most selected rows.
   const [menuBatch, setMenuBatch] = useState<string[] | null>(null)
   // A bullet hoist records where this row's text sits, so the title flies
-  // in from this rendering and no other (`lib/hoist-morph.ts`).
+  // in from this rendering and no other (`lib/hoist-morph.ts`): its editor,
+  // or the pill a clone row rests as, which has none (your Inbox of
+  // 2026-11-19: a clone's page opened with no flight).
   const hoistFromBullet = useCallback((id: string, ancestors: string[]) => {
     // The sidebar's rows open their node as a jump, with no flight (R4).
-    if (decoration.sidebar !== true) recordMorphOrigin(`title:${id}`, divRef.current?.closest('.block-title-cell'))
+    if (decoration.sidebar !== true) recordMorphOrigin(`title:${id}`, (divRef.current ?? pillSlotRef.current)?.closest('.block-title-cell'))
     ;(rowGestures?.onBulletHoist ?? onHoist)(id, ancestors)
   }, [rowGestures, onHoist, decoration.sidebar])
 
@@ -3971,7 +3975,7 @@ function OutlineItemRow({
               />
             ) : (
               // Keyed so React never recycles the editor div into this one.
-              <div key="pill-slot" className={tagInputOpen && tagInputInline ? 'pill-with-tag-query' : 'pill-row-slot'}>
+              <div key="pill-slot" ref={pillSlotRef} className={tagInputOpen && tagInputInline ? 'pill-with-tag-query' : 'pill-row-slot'}>
                 <PillWidget
                   content={linkCloneContent ?? liveBlockContent}
                   blockId={item.block.id}
