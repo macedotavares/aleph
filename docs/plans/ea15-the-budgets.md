@@ -410,8 +410,9 @@ node, and the files catch up once the writes pause.
 | Gone | `services/labels.ts` `rewriteValueLabels` for a rename, `restoreLabels`'s values, `RelabelReceipt.values`; `document/translator.ts` `valuesNaming`; `services/blocks.ts` `loadPropertyValues` (no caller) | removed |
 | As they are | the date reads (`date-values.ts`, `graph-kept.ts`, `graph.ts`, `task-repeat.ts`, `date-stamps.ts`); the stubs' names at a load and a reload (read before the rule runs); `history/restore.ts` `ownSignature` (both sides stored by the rule); `block_properties.value`, a copy of the first label read only for a field with no values | none |
 
-**What you see.** Nothing new in Aleph: the values change when the edit
-ends, all at once, as today, and the wait after it goes. In Emacs, a file
+**What you see.** Nothing new in Aleph, and the wait after a rename goes.
+A value shows its node as you type, as today; a list sorted or grouped by
+the field moves when the edit ends, as today. In Emacs, a file
 holding a value that names a renamed node shows the old name until the
 writes pause, a second or two in showoff. No new state or motion.
 
@@ -440,12 +441,12 @@ bound). Work: L.
 
 **Claude's calls, written here for you to overturn:**
 
-- **The values keep changing when the edit ends.** They could show each
-  keystroke, since an empty label reads the node as it is. They wait, as
-  the mentions in text do, so the two change together, and a list sorted
-  by the field doesn't move under your typing. The rule reads the name
-  from before the edit while it lasts, as the document does
-  (`deferredLabelsFrom`).
+- **What moves when the edit ends stays so.** A value already shows its
+  node as you type: the properties table draws the node's own row, and a
+  row's shown fields read the node's text. A list sorted or grouped by the
+  field, and a group's head, read the stored label today, so they change
+  when the edit ends. They keep that moment: the holders are re-placed when
+  the edit ends, so a sorted list doesn't move under your typing.
 - **A quit writes the catch-up as far as its 2 s hold allows**, the rest at
   the next launch. In showoff it fits. In a workspace far larger, Emacs and
   your other devices' copies of those files would show the old name until
