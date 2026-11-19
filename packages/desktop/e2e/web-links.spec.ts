@@ -100,6 +100,10 @@ test('a web link is one piece, a press selects it and shows its toolbar, and Cmd
     await expect(link).toHaveAttribute('contenteditable', 'false')
     await expect(link).toHaveAttribute('data-site', 'example.com')
     await expect(link).toHaveAttribute('title', /https:\/\/example.com\/a/u)
+    // The arrow over it, label and icon: a click selects it.
+    for (const piece of [link, link.locator('.web-link-label')]) {
+      expect(await piece.evaluate((el) => getComputedStyle(el).cursor)).toBe('default')
+    }
 
     // A press: the pill selected, its toolbar over it, nothing opened.
     const url = page.url()

@@ -3062,7 +3062,9 @@ span.file-chip-thumb {
    sets per site (`--site-icon`, lib/site-icons.ts), and until then, or for a
    site whose previews don't show, a globe in the link's ink a step lighter
    (D100). A press selects it and shows its toolbar (LinkToolbar);
-   Cmd+click opens it (useAutoLinkClick). */
+   Cmd+click opens it (useAutoLinkClick). So the pointer stays the arrow, as
+   over a pill: the hand promised a click that opens (your Inbox,
+   2026-11-18). */
 .auto-link,
 .web-link {
   --site-icon-size: 1em;
@@ -3071,7 +3073,7 @@ span.file-chip-thumb {
      (web-links.spec.ts). */
   --site-icon-drop: calc((0.7em - var(--site-icon-size)) / 2);
   color: var(--color-accent-strong);
-  cursor: pointer;
+  cursor: default;
   user-select: none;
   border-radius: var(--radius-xs);
 }
