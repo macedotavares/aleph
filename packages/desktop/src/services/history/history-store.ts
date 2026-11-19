@@ -652,7 +652,8 @@ function replayOps(batch: Batch, dir: 'undo' | 'redo', at: number): OutlineOp[] 
       case 'updateBlock': {
         if ((c.labels?.length ?? 0) > 0 || c.beforeKind !== c.afterKind) return null
         const [from, to] = undo ? [c.after, c.before] : [c.before, c.after]
-        ops.push({ kind: 'text', blockId: c.blockId, content: to, before: from, at })
+        const origin = c.origin === undefined ? {} : { origin: undo ? { before: c.origin.after, after: c.origin.before } : c.origin }
+        ops.push({ kind: 'text', blockId: c.blockId, content: to, before: from, at, ...origin })
         break
       }
       case 'setBlockNote': {
@@ -849,13 +850,16 @@ async function applyCommand(
     case 'updateBlock': {
       const target = dir === 'undo' ? cmd.before : cmd.after
       const targetKind = dir === 'undo' ? cmd.beforeKind : cmd.afterKind
+      // An origin the step set goes back with its text (F6).
+      const origin = cmd.origin === undefined ? undefined : dir === 'undo' ? { before: cmd.origin.after, after: cmd.origin.before } : cmd.origin
       if (dir === 'undo' && cmd.labels !== undefined) {
         // The labels the rename changed go back as they were, and only
         // those (docs/plans/clones-pills-links.md).
-        await svc.updateBlock(cmd.blockId, target, targetKind, { keepLabels: true })
+        await svc.updateBlock(cmd.blockId, target, targetKind, { keepLabels: true, ...(origin !== undefined ? { origin } : {}) })
         for (const receipt of [...cmd.labels].reverse()) await svc.restoreLabels(receipt)
       } else {
-        await svc.updateBlock(cmd.blockId, target, targetKind)
+        if (origin !== undefined) await svc.updateBlock(cmd.blockId, target, targetKind, { origin })
+        else await svc.updateBlock(cmd.blockId, target, targetKind)
         if (dir === 'redo') {
           const receipt = await svc.takeRelabelReceipt(cmd.blockId)
           cmd.labels = receipt ? [receipt] : []

@@ -1,4 +1,4 @@
-import type { ConnectionStep, OwnTagRole } from '@aleph/shared'
+import type { ConnectionStep, OriginChange, OwnTagRole } from '@aleph/shared'
 import type { BlockWithPlacement, PasteReceipt, RelabelReceipt, AddedTag, ClearedTemplateMark, FieldAddress, SetTagTaskResult, TaskBoxChange, TaskFieldSnapshot, RepeatReceipt, BlockKind, BoundFieldRow, DissolvedLibraryNode, TaskState, PromotedAdhocKey, NodeNames, PropertyDefinitionPatch, TagFieldSettingPatch, SearchQuery, BlockView, RestoreReceipt, HiddenBlockField, DateRepeatChange, RemovedRow } from '@aleph/shared'
 
 // One user-facing mutation, with enough state to forward-apply and inverse-apply
@@ -32,6 +32,9 @@ export type Command =
       // and puts these back, and nothing else (docs/plans/clones-pills-links.md).
       // Absent when it was never learned: undo then relabels backwards.
       labels?: RelabelReceipt[]
+      // The origin the write set, and the one it held: a paste that filled
+      // an empty row (docs/plans/mcp-and-api.md, F6). Undo writes `before`.
+      origin?: OriginChange
     }
   // The forward path was a `createBlock(content, type, parent, position)` whose
   // result we captured. Undo trashes the block; redo restores it (trash is a

@@ -27,7 +27,7 @@ export function ConnectionsSection() {
   const set = async (patch: { mcp?: boolean; api?: boolean }) => setState(await setConnections(patch))
   return (
     <SettingsPage lead="Apps and scripts you allow read this workspace and change it directly. Each change is a step you can undo, and History keeps every version.">
-      <SettingsGroup title="AI apps (MCP)" note="An app writes as itself: a row it makes says so, with a faint mark at its end.">
+      <SettingsGroup title="AI apps (MCP)" note="An app writes as itself. A node it makes names the app in its bullet’s tooltip, and a search by Origin finds every node an app wrote.">
         <SettingsRow label="Let AI apps connect" description="Claude and other apps that speak MCP, set up with the lines below.">
           <Switch checked={state.mcp} onChange={(on) => void set({ mcp: on })} label="Let AI apps connect" />
         </SettingsRow>

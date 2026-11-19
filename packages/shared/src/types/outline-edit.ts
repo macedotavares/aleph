@@ -79,6 +79,21 @@ export interface CreateOp {
   note?: string
   /** A done task's `CLOSED:` time, a pasted or duplicated one's as it was; `at` when left out. */
   closedAt?: number
+  /**
+   * Where the row came from, as `:ORIGIN:` writes it (docs/plans/mcp-and-api.md,
+   * F6): `pasted` for text pasted from outside Aleph, a copied row's own. Left
+   * out for a row you make.
+   */
+  origin?: string
+}
+
+/**
+ * A row's origin a text write sets, and the one it held, which its undo puts
+ * back (`OriginChange`): a paste fills an empty row, and the row is the paste's.
+ */
+export interface OriginChange {
+  before: string | null
+  after: string | null
 }
 
 /** A row's text written: Enter's head, a paste's first line. */
@@ -95,6 +110,11 @@ export interface TextOp {
    * holds them (a merge takes the leaving row's): its tint, drawn at the key.
    */
   links?: Record<string, string[] | null>
+  /**
+   * The row's origin the write sets, exactly, in place of the mark your edit
+   * leaves (`, edited`): a paste that fills an empty row.
+   */
+  origin?: OriginChange
 }
 
 /**

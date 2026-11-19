@@ -8,7 +8,7 @@ import { RANK } from '../lib/visible-rows.js'
 import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { CSSProperties, MouseEvent as ReactMouseEvent, ReactNode } from 'react'
 import type { BlockKind, Placement , BoundFieldRow } from '@aleph/shared'
-import { previewSiteOf, previewsAuto, hasFigure, isImageFileName, isRestingView, LIST_FIRST_WINDOW, isSchemaContainerKind, ANCHOR_BLOCK_IDS, LIBRARY_BLOCK_ID, FAVORITES_BLOCK_ID, DAYS_BLOCK_ID, ROOT_BLOCK_ID, TAGS_BLOCK_ID, PROPERTIES_BLOCK_ID, CODE_KIND, QUOTE_KIND, FIELDS_KIND, TEMPLATE_KIND, generateKeyBetween, newBlockId, canonicalTagName, displayTagName, noterPage, indentEdit, outdentEdit, splitEdit, childEdit, swapEdit, removeEdit, linesEdit, tickEdit, mergeEdit, listKey, type KeyEdit, type NoterPlace, type TaskState } from '@aleph/shared'
+import { previewSiteOf, previewsAuto, hasFigure, isImageFileName, isRestingView, LIST_FIRST_WINDOW, isSchemaContainerKind, ANCHOR_BLOCK_IDS, LIBRARY_BLOCK_ID, FAVORITES_BLOCK_ID, DAYS_BLOCK_ID, ROOT_BLOCK_ID, TAGS_BLOCK_ID, PROPERTIES_BLOCK_ID, CODE_KIND, QUOTE_KIND, FIELDS_KIND, TEMPLATE_KIND, generateKeyBetween, newBlockId, canonicalTagName, displayTagName, noterPage, indentEdit, outdentEdit, splitEdit, childEdit, swapEdit, removeEdit, linesEdit, pastedOrigins, tickEdit, mergeEdit, listKey, type KeyEdit, type NoterPlace, type TaskState } from '@aleph/shared'
 import { QuoteBlockTools } from './QuoteBlockTools.js'
 import { useRowsClipboard } from '../hooks/useRowsClipboard.js'
 import { CLONE_WARNING_HOLD_MS } from '../lib/motion.js'
@@ -19,7 +19,7 @@ import type { BlockWithPlacement, KeptPageRef, SearchQuery } from '@aleph/shared
 import { useBlockEditor } from '../hooks/useBlockEditor.js'
 import { useChildren } from '../hooks/useChildren.js'
 import { ListFilterContext, useListFilter } from '../contexts/ListFilterContext.js'
-import { originWords, parseOrigin } from '@aleph/shared'
+import { originWords } from '@aleph/shared'
 import { Icon } from './Icon.js'
 import { useSearchResults } from '../hooks/useSearchResults.js'
 import { useInheritedTagFieldsLoaded } from '../hooks/useTagExtends.js'
@@ -1212,6 +1212,8 @@ function OutlineItemRow({
           made: contents.map(() => ({ blockId: newBlockId(at), placementId: crypto.randomUUID() })),
           at,
           hidden: hiddenIn,
+          // Text from outside Aleph: a row it alone wrote is marked pasted (F6).
+          pasted: { tail },
         })
         const last = made?.edit.ops.at(-1)
         // The editor rewrote the row before the key's step: the step is told
@@ -1227,12 +1229,15 @@ function OutlineItemRow({
         // The editor rewrote the row before this step opened, so the step is
         // told where the caret stood: where the paste went in, after the head.
         await historyStore.batch('paste-multi-line', async () => {
+          // A row the paste alone wrote is marked pasted (F6), as at the key.
+          const marks = pastedOrigins(before, tail, lines.length - 1)
           // Save the new content for the current block.
           // Joined as pieces, and the pasted lines read as typed text: a
           // code span at a seam stays code, backticks make code (C2).
           const newCurrentContent = joinContent(head, textToContent(lines[0] ?? ''))
           if (newCurrentContent !== item.block.content) {
-            await localDataService.updateBlock(item.block.id, newCurrentContent, null)
+            const origin = marks.row ? { origin: { before: item.facts?.origin ?? null, after: 'pasted' } } : {}
+            await localDataService.updateBlock(item.block.id, newCurrentContent, null, origin)
           }
 
           // Build the list of sibling contents for lines[1..N-1], with tail
@@ -1249,13 +1254,14 @@ function OutlineItemRow({
           const upperBound = nextSibling?.placement.position ?? null
           let lowerBound: string = placement.position
           let lastNewItemId: string | null = null
-          for (const lineContent of siblingContents) {
+          for (const [i, lineContent] of siblingContents.entries()) {
             const pos = generateKeyBetween(lowerBound, upperBound)
             const created = await localDataService.createBlock(
               lineContent,
               null,
               parentBlockId,
               pos,
+              marks.made[i] === true ? { origin: 'pasted' } : {},
             )
             lastNewItemId = created.block.id
             lowerBound = pos
@@ -2155,6 +2161,8 @@ function OutlineItemRow({
         }
       : undefined,
     mentions: decoration.mentions,
+    // A row of an outline: a paste that fills it marks it pasted (F6).
+    origin: item.placement !== null ? (item.facts?.origin ?? null) : undefined,
   })
 
   useAutoRenamePills(divRef, item.block.id)
@@ -2924,13 +2932,13 @@ function OutlineItemRow({
   // the ones `#` puts there, and a chip's × takes one off the target.
   const linkTargetTags = useTags(isVirtualPill ? soleLinkTarget : null)
   const shownTags = isVirtualPill ? linkTargetTags.tags : tags
-  // A faint mark at the row's end for a block from elsewhere (F6).
-  const originSaid = originWords(item.facts?.origin, item.facts?.changedBy)
-  const originFrom = item.facts?.origin === undefined ? null : parseOrigin(item.facts.origin).from
-  const originIcon = originFrom === 'phone' ? 'phone' : originFrom === 'pasted' ? 'clipboard_paste' : 'bot'
-  // The bullet's tooltip: its times, and under them where it was made.
+  // The bullet's tooltip: its times, under them where it was made, and
+  // where it came from when it wasn't typed here, or the app that changed
+  // it since your last edit (F6). No mark on the row says so (your answer,
+  // 2026-11-18): the Origin criterion finds such rows.
   const madeAtLine = usePlaceLine(item.facts?.madeAt)
-  const bulletTimesTitle = bulletTitle(blockTimesTitle(item.block.createdAt, item.block.updatedAt), madeAtLine)
+  const originSaid = originWords(item.facts?.origin, item.facts?.changedBy) ?? undefined
+  const bulletTimesTitle = bulletTitle(blockTimesTitle(item.block.createdAt, item.block.updatedAt), madeAtLine, originSaid)
   const removeShownTag = isVirtualPill ? linkTargetTags.removeTag : removeTag
 
   // The pill hook owns the editor's pill-mode state and all the keyboard
@@ -4017,13 +4025,6 @@ function OutlineItemRow({
               ))}
               {detailsSlot}
             </div>
-          )}
-          {/* Where it came from, when not typed here, or the app that
-              changed it since your last edit (docs/plans/mcp-and-api.md, F6). */}
-          {originSaid !== null && decoration.sidebar !== true && (
-            <span className="row-origin-mark" title={originSaid} aria-label={originSaid} role="img">
-              <Icon name={originIcon} size={16} />
-            </span>
           )}
           {tagInputOpen && !tagInputInline && tagInputField}
           {tagQuery !== null && (

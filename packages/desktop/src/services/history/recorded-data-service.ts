@@ -49,6 +49,7 @@ import type {
   DateRepeatChange,
 } from '@aleph/shared'
 import type * as tauri from '../../lib/ipc.js'
+import type { UpdateBlockOpts } from '../../lib/ipc.js'
 import type { LocalDataService } from '../local-data-service.js'
 import { historyStore, mirrorBlockTexts } from './history-store.js'
 import { flushTextEdit, rebaseTextEdit } from './text-edit-coalesce.js'
@@ -375,8 +376,9 @@ export class RecordedLocalDataService implements LocalDataService {
     blockType: string | null,
     parentId: string | null,
     position: string,
+    opts?: { origin?: string },
   ): Promise<BlockWithPlacement> {
-    const result = await this.raw.createBlock(content, blockType, parentId, position)
+    const result = await this.raw.createBlock(content, blockType, parentId, position, opts)
     push({
       kind: 'createBlock',
       blockId: result.block.id,
@@ -421,7 +423,7 @@ export class RecordedLocalDataService implements LocalDataService {
     return result
   }
 
-  async updateBlock(id: string, content: string, blockType: string | null, opts?: { labelsLater?: boolean }): Promise<Block> {
+  async updateBlock(id: string, content: string, blockType: string | null, opts?: UpdateBlockOpts): Promise<Block> {
     let before = ''
     let beforeKind: BlockKind | null = null
     try {
@@ -445,6 +447,7 @@ export class RecordedLocalDataService implements LocalDataService {
         beforeKind,
         afterKind: (blockType as BlockKind | null) ?? beforeKind,
         ...(receipt !== undefined ? { labels: receipt ? [receipt] : [] } : {}),
+        ...(opts?.origin !== undefined ? { origin: opts.origin } : {}),
       }, id)
     }
     return result

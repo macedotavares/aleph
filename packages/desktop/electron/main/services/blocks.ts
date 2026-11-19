@@ -1599,9 +1599,9 @@ export function createBlock(
    * phone's capture keeps its own (M2). Otherwise a new id, and now. A row
    * the window made at the key (P4) brings its placement's id too, and its
    * time, `at`, which the block takes as made and as edited, and the
-   * placement as made.
+   * placement as made. `origin`: where a row a paste made came from (F6).
    */
-  given: { id?: string; created?: number; placementId?: string; at?: number } = {},
+  given: { id?: string; created?: number; placementId?: string; at?: number; origin?: string } = {},
 ): BlockWithPlacement {
   const { db } = ctx
 
@@ -1635,6 +1635,7 @@ export function createBlock(
   // A row an app made through a connection you turned on says so
   // (docs/plans/mcp-and-api.md, F6).
   if (ctx.actor !== undefined) db.prepare('UPDATE blocks SET origin = ? WHERE id = ?').run(`mcp ${ctx.actor}`, blockId)
+  else if (given.origin !== undefined) db.prepare('UPDATE blocks SET origin = ? WHERE id = ?').run(given.origin, blockId)
   if (underProperties) ensureDefinitionRow(db, blockId, now)
 
   // `parentId = null` means "orphan block, not placed in the tree" —
@@ -1705,8 +1706,12 @@ export function updateBlock(
   id: string,
   rawContent: string,
   blockType: string | null,
-  /** `at`: the time the window wrote it, a text written at the key (P4). */
-  { labels = 'now', at }: { labels?: 'now' | 'later' | 'keep'; at?: number } = {},
+  /**
+   * `at`: the time the window wrote it, a text written at the key (P4).
+   * `origin`: the block's origin the write sets, exactly, in place of the
+   * mark your edit leaves: a paste that fills an empty row, and its undo (F6).
+   */
+  { labels = 'now', at, origin }: { labels?: 'now' | 'later' | 'keep'; at?: number; origin?: string | null } = {},
 ): Block {
   const { db } = ctx
   const now = at ?? nowMs()
@@ -1809,7 +1814,8 @@ export function updateBlock(
   if (rows === 0) {
     throw AppError.notFound(id)
   }
-  if (priorContent !== content) markTextEdit(ctx, id)
+  if (origin !== undefined && ctx.actor === undefined) db.prepare('UPDATE blocks SET origin = ?, changed_by = NULL WHERE id = ?').run(origin, id)
+  else if (priorContent !== content) markTextEdit(ctx, id)
 
   // A blank Tags row just named is a tag that came to exist, and takes its
   // colour here (docs/plans/tag-colours.md), and its Fields: a tag

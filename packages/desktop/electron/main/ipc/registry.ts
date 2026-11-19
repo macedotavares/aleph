@@ -94,12 +94,17 @@ export const HANDLERS: Record<string, Handler> = {
   // A row you make (Enter, the + row, a line pasted as text) takes the
   // child tags of the block it is made under (tag-children.ts).
   create_block: (c, x) => {
-    const made = blocks.createBlock(c, a(x, 'content'), a(x, 'blockType'), a(x, 'parentId'), a(x, 'position'))
+    const origin = a<string | undefined>(x, 'origin')
+    const made = blocks.createBlock(c, a(x, 'content'), a(x, 'blockType'), a(x, 'parentId'), a(x, 'position'), origin !== undefined ? { origin } : {})
     const took = tagChildren.applyChildTags(c, a<string | null>(x, 'parentId'), made.block.id)
     return took.length === 0 ? made : { ...made, tags: [...(made.tags ?? []), ...took] }
   },
   update_block: (c, x) =>
-    blocks.updateBlock(c, a(x, 'id'), a(x, 'content'), a(x, 'blockType'), { labels: a<'now' | 'later' | 'keep' | undefined>(x, 'labels') ?? 'now' }),
+    blocks.updateBlock(c, a(x, 'id'), a(x, 'content'), a(x, 'blockType'), {
+      labels: a<'now' | 'later' | 'keep' | undefined>(x, 'labels') ?? 'now',
+      // An origin the write sets (F6): present only then, null to clear it.
+      ...('origin' in (x as Record<string, unknown>) ? { origin: a<string | null>(x, 'origin') } : {}),
+    }),
   settle_labels: (c, x) => labels.settleLabels(c, a(x, 'id')),
   keep_device_text: (c, x) => textCopy.keepOtherDeviceText(c, a(x, 'id'), a(x, 'text')),
   take_relabel_receipt: (c, x) => labels.takeRelabelReceipt(c.db, a(x, 'id')),

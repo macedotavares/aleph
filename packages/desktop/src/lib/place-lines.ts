@@ -92,8 +92,11 @@ export function placeLine(chain: Chain): string {
   return `Made in ${chain[0]!.name}`
 }
 
-/** A bullet's tooltip: its times, and under them where it was made. */
-export function bulletTitle(times: string | undefined, place: string | undefined): string | undefined {
-  if (place === undefined) return times
-  return times === undefined ? place : `${times}\n${place}`
+/**
+ * A bullet's tooltip: its times, under them where it was made, and where it
+ * came from when it wasn't typed here (`originWords`, F6).
+ */
+export function bulletTitle(times: string | undefined, place: string | undefined, origin?: string): string | undefined {
+  const lines = [times, place, origin].filter((l): l is string => l !== undefined)
+  return lines.length === 0 ? undefined : lines.join('\n')
 }

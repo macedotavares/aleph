@@ -943,9 +943,13 @@ The workspace is a tree, and a graph, of blocks. A block has:
   for a capture from the phone, `mcp <app>` for a row an app wrote through
   a connection you turned on, then `, edited` once you edited its text;
   written as `:ORIGIN:`. An app's edit of a block of yours writes
-  `:CHANGED_BY: <app>` until your next edit. A row from elsewhere carries a
-  faint mark at its end, its words in the tooltip; the Origin criterion
-  finds them ("written by an app, never edited by you").
+  `:CHANGED_BY: <app>` until your next edit. A paste marks each row whose
+  text it alone wrote: one line into an empty row, lines that split a row,
+  rows with depth; a paste into your own text leaves the row yours. Nothing
+  on the row shows it (since 2026-11-18, at your word: recorded, not shown
+  at all times). Its bullet's tooltip says it under the times, and the
+  Origin criterion finds such rows ("written by an app, never edited by
+  you").
 - **An ID**, written as `:ID:` in its drawer, stable across launches.
 - **Timestamps**: when it was made, `:CREATED:`, and last edited,
   `:UPDATED:`, both to the minute, written in the workspace's home zone

@@ -8,11 +8,19 @@ const payload = (org: string, more: Partial<RowsClipboardPayload> = {}): RowsCli
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: [2026-10-26 Mon 09:00]\n:END:\n`
 
 describe('a paste the window builds', () => {
-  it('reads an indented outline as rows, a box and rows under them kept', () => {
+  it('reads an indented outline as rows, a box and rows under them kept, each marked pasted', () => {
+    const pasted = { links: {}, origin: 'pasted' }
     expect(pastedNodes(null, '- one\n  - [ ] two\n- three', false)).toEqual([
-      { content: 'one', note: '', task: null, closedAt: null, links: {}, children: [{ content: 'two', note: '', task: 'todo', closedAt: null, links: {}, children: [] }] },
-      { content: 'three', note: '', task: null, closedAt: null, links: {}, children: [] },
+      { content: 'one', note: '', task: null, closedAt: null, ...pasted, children: [{ content: 'two', note: '', task: 'todo', closedAt: null, ...pasted, children: [] }] },
+      { content: 'three', note: '', task: null, closedAt: null, ...pasted, children: [] },
     ])
+  })
+
+  it('keeps where each of your own rows came from, and marks none of them pasted', () => {
+    rememberCopied(payload(''))
+    const org = `* Alpha\n${drawer('00000000-0000-0000-0000-0000000000a1').replace(':END:', ':ORIGIN: phone, edited\n:END:')}** Beta\n${drawer('00000000-0000-0000-0000-0000000000b1')}`
+    const nodes = pastedNodes(JSON.stringify(payload(org)), 'Alpha', false)
+    expect(nodes?.map((n) => [n.origin, n.children.map((c) => c.origin)])).toEqual([['phone, edited', [undefined]]])
   })
 
   it('takes a copy of this workspace’s own rows, their IDs left to fresh ones', () => {

@@ -1,5 +1,6 @@
 import { historyScope } from './history-scope.js'
 import { DEFAULT_WORKSPACE_SETTINGS, MAP_SETTINGS_DEFAULT, type AddedPlace, type MapKept, type MapSettings, type WorkspaceSettings, type WorldPlace } from '@aleph/shared'
+import type { OriginChange } from '@aleph/shared'
 import type { ConnectionStep, ConnectionsState, KeepEstimate, KeepParts, KeepProgress, KeptPage, KeptPageRef, OwnTagRole, WorkspaceOp } from '@aleph/shared'
 import type { ChangeSet, ChildPlace, ChildrenWindowRead, ConvertedToClone, EntriesWindowRead, ListWindow, ClearedTemplateMark, RemovedEmptyRow, RemovedValue, RemovedRow, ReboundValue, MoveFill, OutlineEdit, OutlineEditAnswer, Clipping, InverseRelation, MapPin, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, RestoredBlock, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload, DayRows } from '@aleph/shared'
 import type {
@@ -874,12 +875,14 @@ export async function createBlock(
   blockType: string | null,
   parentId: string | null,
   position: string,
+  opts: { origin?: string } = {},
 ): Promise<BlockWithPlacement> {
   return invoke<BlockWithPlacement>('create_block', {
     content,
     blockType,
     parentId,
     position,
+    ...(opts.origin !== undefined ? { origin: opts.origin } : {}),
   })
 }
 
@@ -887,10 +890,25 @@ export async function updateBlock(
   id: string,
   content: string,
   blockType: string | null,
-  opts: { labelsLater?: boolean; keepLabels?: boolean } = {},
+  opts: UpdateBlockOpts = {},
 ): Promise<Block> {
   const labels = opts.labelsLater === true ? 'later' : opts.keepLabels === true ? 'keep' : 'now'
-  return invoke<Block>('update_block', { id, content, blockType, labels })
+  // An origin the write sets (F6): sent only then, null to clear it.
+  return invoke<Block>('update_block', { id, content, blockType, labels, ...(opts.origin !== undefined ? { origin: opts.origin.after } : {}) })
+}
+
+/**
+ * A text write's options. `labelsLater`: a typing save, whose rename the
+ * labels follow once the edit ends, at `settleLabels`
+ * (docs/plans/other-names.md). `keepLabels`: undo's write, which puts the
+ * labels back itself (`restoreLabels`). `origin`: the block's origin the
+ * write sets, exactly: a paste that fills an empty row, its undo putting
+ * back what it was (docs/plans/mcp-and-api.md, F6).
+ */
+export interface UpdateBlockOpts {
+  labelsLater?: boolean
+  keepLabels?: boolean
+  origin?: OriginChange
 }
 
 /** What the last write of `id`'s text relabelled, taken once (docs/plans/clones-pills-links.md). */

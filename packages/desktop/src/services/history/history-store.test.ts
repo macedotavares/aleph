@@ -176,6 +176,21 @@ describe('historyStore', () => {
       ])
     })
 
+    // docs/plans/mcp-and-api.md, F6: a paste that filled an empty row set its
+    // origin, which its undo puts back with the text, the labels the edit's
+    // end attached or not.
+    it('puts back the origin a paste set with its text, and the redo sets it again', async () => {
+      const origin = { before: null, after: 'pasted' }
+      historyStore.run({ kind: 'updateBlock', blockId: 'b1', before: '', after: 'From a web page', beforeKind: null, afterKind: null, origin, labels: [] })
+      await historyStore.undo()
+      expect(recorder.calls).toContainEqual({ method: 'updateBlock', args: ['b1', '', null, { keepLabels: true, origin: { before: 'pasted', after: null } }] })
+      await historyStore.redo()
+      expect(recorder.calls).toContainEqual({ method: 'updateBlock', args: ['b1', 'From a web page', null, { origin }] })
+      historyStore.run({ kind: 'updateBlock', blockId: 'b2', before: '', after: 'Another', beforeKind: null, afterKind: null, origin })
+      await historyStore.undo()
+      expect(recorder.calls).toContainEqual({ method: 'updateBlock', args: ['b2', '', null, { origin: { before: 'pasted', after: null } }] })
+    })
+
     // docs/plans/clones-pills-links.md: a step that learned what its rename's
     // labels changed puts back exactly that, and relabels nothing itself.
     it("puts back a rename's labels from the step, and relabels nothing on its own", async () => {

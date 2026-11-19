@@ -1259,18 +1259,6 @@ body.outliner-dnd-active * {
 }
 
 /* Tag pills */
-/* A block from elsewhere (docs/plans/mcp-and-api.md, F6): a faint mark at
-   the row's end, its glyph centred on the first text line as a tag pill's
-   is (`--row-first-line-center`), its words the tooltip. */
-.row-origin-mark {
-  display: flex;
-  flex: none;
-  align-self: flex-start;
-  padding: calc(var(--row-first-line-center) - var(--icon-xs) / 2) 0 0 var(--space-2);
-  color: var(--ink-ghost);
-  font-size: var(--icon-xs);
-}
-
 .block-tags {
   display: flex;
   flex-wrap: wrap;

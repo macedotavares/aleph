@@ -78,6 +78,7 @@ import type {
   DateRepeatChange,
 } from '@aleph/shared'
 import * as ipc from '../lib/ipc.js'
+import type { UpdateBlockOpts } from '../lib/ipc.js'
 import { RELOADED_TEXT_EVENT, serializeEditorDOM, setEditorContent, type ReloadedText } from '../lib/editor-dom.js'
 import { GRAPH_CHANGED_TOPIC, GRAPH_SETTLED_TOPIC, bridgeHear, bridgeNotify } from './data-version-bridge.js'
 import { announceTagAdded } from './tag-added-signal.js'
@@ -96,18 +97,16 @@ export interface LocalDataService {
   existingBlocks(ids: string[]): Promise<string[]>
   /** Link the first of the target's names the row holds, as written. */
   linkUnlinkedMention(sourceBlockId: string, targetBlockId: string): Promise<Block>
+  /** `origin`: where a row a paste makes came from (docs/plans/mcp-and-api.md, F6). */
   createBlock(
     content: string,
     blockType: string | null,
     parentId: string | null,
     position: string,
+    opts?: { origin?: string },
   ): Promise<BlockWithPlacement>
-  /**
-   * `labelsLater`: a typing save, whose rename the labels follow once the
-   * edit ends, at `settleLabels` (docs/plans/other-names.md). `keepLabels`:
-   * undo's write, which puts the labels back itself (`restoreLabels`).
-   */
-  updateBlock(id: string, content: string, blockType: string | null, opts?: { labelsLater?: boolean; keepLabels?: boolean }): Promise<Block>
+  /** A row's text written (`UpdateBlockOpts`). */
+  updateBlock(id: string, content: string, blockType: string | null, opts?: UpdateBlockOpts): Promise<Block>
   /** The edit of `id`'s text ended: the labels its typing deferred follow. Returns what changed. */
   settleLabels(id: string): Promise<RelabelReceipt | null>
   /**
@@ -490,12 +489,12 @@ class ElectronLocalDataService implements LocalDataService {
   linkUnlinkedMention(sourceBlockId: string, targetBlockId: string) {
     return ipc.linkUnlinkedMention(sourceBlockId, targetBlockId)
   }
-  createBlock(content: string, blockType: string | null, parentId: string | null, position: string) {
-    return ipc.createBlock(content, blockType, parentId, position)
+  createBlock(content: string, blockType: string | null, parentId: string | null, position: string, opts?: { origin?: string }) {
+    return ipc.createBlock(content, blockType, parentId, position, opts)
   }
   createLinkTarget(content: string) { return ipc.createLinkTarget(content) }
   createSourceSearch(defId: string) { return ipc.createSourceSearch(defId) }
-  updateBlock(id: string, content: string, blockType: string | null, opts?: { labelsLater?: boolean; keepLabels?: boolean }) {
+  updateBlock(id: string, content: string, blockType: string | null, opts?: UpdateBlockOpts) {
     return ipc.updateBlock(id, content, blockType, opts)
   }
   getChildren(parentId: string | null) { return ipc.getChildren(parentId) }

@@ -56,7 +56,9 @@ rest on it.
   by Claude and never edited by me").
 - **How it shows**: a faint mark at the row's end for an origin other than
   yours, its tooltip the words ("Written by Claude", "Captured on the
-  phone, edited"); nothing for a block you typed.
+  phone, edited"); nothing for a block you typed. Revised 2026-11-18 (below,
+  Where a block came from, revised): the words moved to the bullet's
+  tooltip, and the mark went.
 
 ## What changes elsewhere, in this plan's commit
 
@@ -74,7 +76,7 @@ rest on it.
 | On | The switch on, the line to paste, the token with Copy | none |
 | Aleph closed | the client's tool answers "Aleph must be open" | (in the client) |
 | A write lands | The rows as any edit lands, an undo step named for the app | the edit's own (rows arriving) |
-| A block from elsewhere | Its faint origin mark, the tooltip | none |
+| A block from elsewhere | Its words in the bullet's tooltip (a faint mark until 2026-11-18) | none |
 
 ## Tests
 
@@ -103,11 +105,40 @@ rest on it.
 - **Found** by the Origin clause (`origin`: not typed here, pasted, the
   phone, an app; edited by you, never, either), `+ Origin` in the criteria.
 - **Shown**: the row's faint mark (D126), from the row's facts
-  (`RowFacts.origin`, `changedBy`).
+  (`RowFacts.origin`, `changedBy`), until 2026-11-18 (below).
 - Not built: an edit in Emacs adding `, edited` (a reload writes what the
-  file says), and the phone drawing the mark (its rows are its own).
+  file says).
 - Checks: `origin.test.ts`, `row-facts.test.ts`, `load-version.test.ts`,
-  `e2e/origin-mark.spec.ts`.
+  `e2e/origin.spec.ts`.
+
+## Where a block came from, revised (2026-11-18)
+
+Your Inbox of 2026-11-18 found both halves short: a filter for pasted rows
+listed none, and the mark on a phone capture stood in the way ("i want
+origin info recorded, but not displayed at all times").
+
+- **No mark on the row.** Its words join the bullet's tooltip, under the
+  times and where the node was made (`bulletTitle`, `place-lines.ts`). The
+  three icons only the mark used (`bot`, `phone`, `clipboard_paste`) left the
+  icon set. The Origin criterion is how a person finds such rows.
+- **Every paste marks.** The main process's paste marked text from outside,
+  and the window's ways of pasting never reached it. Now each row whose text
+  the paste alone wrote is `pasted`: a line into an empty row (the editor's
+  one-line paste, a step of its own, `savePasted` in `useBlockEditor.ts`),
+  lines that split a row (`linesEdit`, `pastedOrigins`, and its fallback),
+  rows with depth at the key (`rowsEdit`, a `CreateOp`'s `origin`). A paste
+  into your own text, and the row that takes your text after the caret,
+  stay yours. A link to one of your nodes is yours, wherever its text was
+  copied. A copy of your own rows keeps each row's origin, at the key as in
+  the main process.
+- **Undo.** A text write can set the origin exactly (`updateBlock`'s
+  `origin`, a `TextOp`'s, an `updateBlock` command's), and its undo puts
+  back the one before, so an empty row a paste filled is yours again after
+  Cmd+Z.
+- Checks: `outline-edit.test.ts` (the lines and rows pastes' rules against
+  the main process's read), `e2e/origin.spec.ts` (each way of pasting
+  through the window, the Pasted search listing the rows, the undo and redo,
+  and the bullet's tooltip).
 
 ## As built: the MCP and the API (2026-11-16, autopilot)
 

@@ -152,7 +152,15 @@ function commandOf(op: OutlineOp): Command {
         blockType: null,
       }
     case 'text':
-      return { kind: 'updateBlock', blockId: op.blockId, before: op.before, after: op.content, beforeKind: null, afterKind: null }
+      return {
+        kind: 'updateBlock',
+        blockId: op.blockId,
+        before: op.before,
+        after: op.content,
+        beforeKind: null,
+        afterKind: null,
+        ...(op.origin !== undefined ? { origin: op.origin } : {}),
+      }
     case 'trash':
       // Undo restores the row from the trash, where its place waits.
       return { kind: 'trashBlock', blockId: op.blockId }

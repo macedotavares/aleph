@@ -1,5 +1,5 @@
 // Where a block came from (docs/plans/mcp-and-api.md, F6), in words: what
-// a row's faint mark says in its tooltip. `:ORIGIN:` is `pasted`, `phone`
+// a row's bullet says in its tooltip, under its times. `:ORIGIN:` is `pasted`, `phone`
 // or `mcp <app>`, then `, edited` once you edited it; `:CHANGED_BY:` the
 // app that changed a block of yours since your last edit.
 

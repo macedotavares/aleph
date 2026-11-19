@@ -47,7 +47,7 @@ import { ignoreTrigger, isTriggerIgnored } from '../lib/ignored-triggers.js'
 import { pasteLines, startsRow } from '../lib/paste-lines.js'
 import { isRowHeld } from '../lib/row-hold.js'
 import { takePasteAsClones } from '../lib/edit-menu.js'
-import { ROWS_CLIPBOARD_MIME, formatOrgLink, formatOrgWebLink, parseBlockUrl, pasteHasStructure } from '@aleph/shared'
+import { ROWS_CLIPBOARD_MIME, emptyRowText, formatOrgLink, formatOrgWebLink, parseBlockUrl, pasteHasStructure } from '@aleph/shared'
 import { saveFilesAsAssets } from '../lib/attachments.js'
 import { ringRowBell } from '../lib/row-bell.js'
 import { emphasisShortcut, isModKey } from '../lib/keys.js'
@@ -137,6 +137,11 @@ interface UseBlockEditorProps {
   // Whether `@` opens the mention list. Off in a value cell whose field
   // keeps only a pick: the field's own list picks there.
   mentions?: boolean
+  // The row's origin as its list shows it (docs/plans/mcp-and-api.md, F6),
+  // null for a row you typed. A surface that gives it marks a paste of text
+  // that fills the empty row as pasted, a step of its own whose undo puts
+  // the origin back.
+  origin?: string | null | undefined
 }
 
 /** The main process's refusal of a property name another one has. */
@@ -172,7 +177,10 @@ export function useBlockEditor({
   onCodeEmptyBackspace,
   onCodePrefix,
   mentions = true,
+  origin,
 }: UseBlockEditorProps) {
+  const originRef = useRef(origin)
+  originRef.current = origin
   const ctx = useOutlinerContext()
   const selectRowFrom = useKeyboardRowSelection()
   const { bump } = useDataVersion()
@@ -278,6 +286,28 @@ export function useBlockEditor({
     }
     settleTextEdit(blockId, content)
   }, [blockId, divRef, saveContent])
+
+  // A paste that filled the empty row, saved now as a step of its own: the
+  // row's text and its origin, pasted, which the step's undo puts back as
+  // it was (docs/plans/mcp-and-api.md, F6). The typing run the paste's
+  // input opened holds nothing then, and the typing after it starts here.
+  const savePasted = useCallback(
+    (held: string, content: string) => {
+      if (saveTimer.current) {
+        clearTimeout(saveTimer.current)
+        saveTimer.current = null
+      }
+      pendingSave.current = null
+      historyStore.rebaseText(blockId, content)
+      const origin = { before: originRef.current ?? null, after: 'pasted' }
+      void (async () => {
+        await rawLocalDataService.updateBlock(blockId, content, null, { labelsLater: true, origin })
+        historyStore.run({ kind: 'updateBlock', blockId, before: held, after: content, beforeKind: null, afterKind: null, origin }, blockId)
+        bump(undefined, undefined, { travel: false })
+      })()
+    },
+    [blockId, bump],
+  )
 
   // The save 300 ms after the last edit; the typing run holds the text
   // until then.
@@ -1491,6 +1521,11 @@ export function useBlockEditor({
         // browser path that fires a proper input event so the autosave runs.
         // A single row takes several lines as one, joined by spaces.
         const text = (lines.length === 1 ? lines[0] : lines.filter((l) => l.trim() !== '').join(' ')) ?? ''
+        // Text that fills an empty row makes it the paste's (F6): the row as
+        // it was, for the step's undo, and the typing before it a step first.
+        const held = serializeEditorDOM(el)
+        const fills = originRef.current !== undefined && emptyRowText(held)
+        if (fills) closeTypingRun()
         // Canonical link syntax — what a copy of a pill or a chip holds —
         // lands live (A3), persisted the way a picked mention is. Inside
         // code it is text, as everything typed there is (C2).
@@ -1525,12 +1560,19 @@ export function useBlockEditor({
           if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = null }
           const content = serializeEditorDOM(el)
           updateTextEdit(blockId, content, null)
-          saveContent(content)
+          // A link to one of your nodes is yours, wherever its text was copied.
+          if (fills && !pasted.includes('[[id:')) savePasted(held, content)
+          else saveContent(content)
           return
         }
         document.execCommand('insertText', false, text)
         // A pasted URL arrives whole: it is a link at once.
         linkifyAfterInput(el, { wrapAll: true })
+        if (fills) {
+          const content = serializeEditorDOM(el)
+          updateTextEdit(blockId, content, null)
+          savePasted(held, content)
+        }
         return
       }
 
@@ -1561,7 +1603,7 @@ export function useBlockEditor({
       setEditorContent(el, joinContent(head, textToContent(firstLine)))
       handlersRef.current.onMultiLinePaste?.({ head, tail, lines, before: held })
     },
-    [divRef, closeTypingRun, handleFilePaste, blockId, saveContent, codeChanged, pasteNodeAddress],
+    [divRef, closeTypingRun, handleFilePaste, blockId, saveContent, savePasted, codeChanged, pasteNodeAddress],
   )
 
   // A block holds one line, so contentEditable's own paragraph and line

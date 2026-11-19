@@ -139,7 +139,12 @@ function applyTrash(ctx: Ctx, op: TrashOp): void {
 function applyCreate(ctx: Ctx, op: CreateOp): void {
   const taken = ctx.db.prepare('SELECT 1 FROM blocks WHERE id = ? UNION ALL SELECT 1 FROM placements WHERE id = ?').get(op.blockId, op.placementId)
   if (taken !== undefined) throw AppError.invalidInput(`The row's ids are taken: ${op.blockId}`)
-  const made = createBlock(ctx, op.content, null, op.parentId, op.position, { id: op.blockId, placementId: op.placementId, at: op.at })
+  const made = createBlock(ctx, op.content, null, op.parentId, op.position, {
+    id: op.blockId,
+    placementId: op.placementId,
+    at: op.at,
+    ...(op.origin !== undefined ? { origin: op.origin } : {}),
+  })
   if (made.placement.parentId !== op.parentId || made.placement.position !== op.position) {
     throw AppError.invalidInput(`The row went somewhere else than the edit put it: ${op.blockId}`)
   }
@@ -163,7 +168,7 @@ function applyCreate(ctx: Ctx, op: CreateOp): void {
 
 function applyText(ctx: Ctx, op: TextOp): void {
   if (ctx.db.prepare('SELECT 1 FROM blocks WHERE id = ?').get(op.blockId) === undefined) throw AppError.notFound(op.blockId)
-  updateBlock(ctx, op.blockId, op.content, null, { at: op.at })
+  updateBlock(ctx, op.blockId, op.content, null, { at: op.at, ...(op.origin !== undefined ? { origin: op.origin.after } : {}) })
 }
 
 function applyReify(ctx: Ctx, op: ReifyOp): void {

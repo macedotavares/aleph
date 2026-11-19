@@ -383,11 +383,18 @@ function tiesMadeBy(edit: OutlineEdit): string[] {
   return out
 }
 
-/** Rows a paste brings: plain ones, a box, a note or a web link on some, rows under some. */
+/**
+ * Rows a paste brings: plain ones, a box, a note or a web link on some, rows
+ * under some; text from outside marked pasted, a copy of your rows keeping
+ * where each came from (F6).
+ */
 function pastedNodes(random: () => number, step: number): PastedNode[] {
+  // By the step, so the walk's own draws stay as they were.
+  const from = [undefined, 'pasted', 'pasted', 'phone, edited'][step % 4]
   const one = (i: string, depth: number): PastedNode => {
     const task = [null, null, 'todo', 'done'][Math.floor(random() * 4)] as TaskState | null
     return {
+      ...(from !== undefined ? { origin: from } : {}),
       content: random() < 0.2 ? `pasted [[https://example.com/${i}][site ${i}]]` : `pasted ${step}.${i}`,
       note: random() < 0.25 ? normalizeNote(`a note on ${i}`) : '',
       task,
@@ -431,7 +438,15 @@ function copied(row: BlockWithPlacement, lists: Map<string, BlockWithPlacement[]
     if (child === null) return null
     children.push(child)
   }
-  return { content: b.content, note: b.note ?? '', task: b.task ?? null, closedAt: b.closedAt ?? null, links: row.facts!.links, children }
+  return {
+    content: b.content,
+    note: b.note ?? '',
+    task: b.task ?? null,
+    closedAt: b.closedAt ?? null,
+    links: row.facts!.links,
+    children,
+    ...(row.facts!.origin !== undefined ? { origin: row.facts!.origin } : {}),
+  }
 }
 
 /** A list's rows in the order of their positions, as the window reads ahead a list a view orders. */
@@ -524,6 +539,8 @@ describe('a gesture made at the key', () => {
     let runs = 0
     let viewMoves = 0
     let pasted = 0
+    // Lines pasted into an empty row, which the paste made its own (F6).
+    let pastedInto = 0
     let duplicated = 0
     const refusals: string[] = []
     for (let step = 0; step < 600; step++) {
@@ -725,7 +742,12 @@ describe('a gesture made at the key', () => {
               made: Array.from({ length: n }, () => ({ blockId: randomUUID(), placementId: randomUUID() })),
               at: 1_800_000_000_000 + step,
               hidden: hiddenOf,
+              // Text from outside (F6): the rows it alone wrote are marked, the
+              // row pasted into when it was empty, the last unless a tail went in.
+              // By the step, so the walk's own draws stay as they were.
+              ...(step % 10 < 7 ? { pasted: { tail: step % 2 === 0 ? '' : ' tail' } } : {}),
             })
+            if (made_?.edit.ops.some((op) => op.kind === 'text' && op.origin !== undefined)) pastedInto++
           } else if (kind === 'remove') {
             const parentRow = [...before.values()].flat().find((r) => r.block.id === row.placement.parentId)
             const wrapperLeftEmpty = list.length === 1 && /^\[\[id:[^\]]+\](\[[^\]]*\])?\]$/.test((parentRow?.block.content ?? '').trim()) && (parentRow?.placementCount ?? 0) <= 1
@@ -861,6 +883,7 @@ describe('a gesture made at the key', () => {
     expect(unwrapped).toBeGreaterThan(0)
     expect(viewMoves).toBeGreaterThan(5)
     expect(pasted).toBeGreaterThan(20)
+    expect(pastedInto).toBeGreaterThan(0)
     expect(duplicated).toBeGreaterThan(10)
     expect(filled).toBeGreaterThan(FILLED_AT_LEAST)
   // About 40 s alone; beside the writer's walk in the full suite, three times that.

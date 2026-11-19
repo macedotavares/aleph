@@ -298,7 +298,7 @@ export interface RowFacts {
    * Where the block came from, when it wasn't typed in Aleph, as `:ORIGIN:`
    * writes it (`pasted`, `phone`, `mcp Claude`, each with `, edited` once
    * you edited it), and the app that changed it since your last edit
-   * (docs/plans/mcp-and-api.md, F6). Present only then: the row's faint mark.
+   * (docs/plans/mcp-and-api.md, F6). Present only then: its bullet's tooltip says it.
    */
   origin?: string
   changedBy?: string

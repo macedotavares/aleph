@@ -69,7 +69,7 @@ test('an AI app adds rows through the MCP, as itself, and the window undoes them
     // In the window, as a row that says where it came from.
     const row = page.locator('.outline-item-row', { has: page.locator('.block-editor-input', { hasText: 'Written by the app' }) })
     await expect(row).toHaveCount(1)
-    await expect(row.locator('.row-origin-mark')).toHaveAttribute('title', 'Written by Claude.')
+    await expect(row.locator('[title^="Created"]').first()).toHaveAttribute('title', /\nWritten by Claude\.$/)
 
     // The window's undo takes it back.
     await page.locator('.block-editor-input', { hasText: 'A row of yours' }).click()

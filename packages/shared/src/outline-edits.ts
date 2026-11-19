@@ -89,7 +89,7 @@ export function madeRow(op: CreateOp, links: Record<string, string[] | null>): B
     tags: [],
     ancestors: [],
     isClone: false,
-    facts: { places: 1, fields: 'none', children: 0, tasks: { done: 0, total: 0 }, links },
+    facts: { places: 1, fields: 'none', children: 0, tasks: { done: 0, total: 0 }, links, ...(op.origin !== undefined ? { origin: op.origin } : {}) },
   }
 }
 
@@ -274,6 +274,26 @@ export interface PastedLines {
   at: number
   /** The positions the lists' views hide (`HiddenOf`). */
   hidden?: HiddenOf
+  /**
+   * The lines are text from outside Aleph, and `tail` the row's text after
+   * the caret: a row all of whose text the paste brought is marked `pasted`
+   * (F6), the row pasted into when it was empty (`pastedOrigins`).
+   */
+  pasted?: { tail: string }
+}
+
+/** Empty as a row's editor shows it: nothing but spaces and the editor's zero-width marks. */
+export function emptyRowText(text: string): boolean {
+  return text.replace(/[\u200b\ufeff]/gu, '').trim() === ''
+}
+
+/**
+ * Which rows of a paste of lines the paste alone wrote (F6): the row pasted
+ * into when it held nothing, and each row made, the last unless the row's
+ * tail went into it.
+ */
+export function pastedOrigins(before: string, tail: string, made: number): { row: boolean; made: boolean[] } {
+  return { row: emptyRowText(before), made: Array.from({ length: made }, (_, i) => i < made - 1 || emptyRowText(tail)) }
 }
 
 /**
@@ -294,7 +314,9 @@ export function linesEdit(p: PastedLines): KeyEdit | null {
   // A link the row's own text gains points at a node whose tags it doesn't hold.
   const had = new Set(idLinks(p.before))
   if (idLinks(p.content).some((id) => !had.has(id) && row.facts?.links[id] === undefined)) return null
-  if (p.content !== p.before) ops.push({ kind: 'text', blockId: row.block.id, content: p.content, before: p.before, at: p.at })
+  const marks = p.pasted !== undefined ? pastedOrigins(p.before, p.pasted.tail, p.contents.length) : null
+  const origin = marks?.row === true ? { origin: { before: row.facts?.origin ?? null, after: 'pasted' } } : {}
+  if (p.content !== p.before) ops.push({ kind: 'text', blockId: row.block.id, content: p.content, before: p.before, at: p.at, ...origin })
   const rows = new Map<string, BlockWithPlacement>()
   const hidden = p.hidden?.(listKey(row.placement.parentId))
   for (let i = 0; i < p.contents.length; i++) {
@@ -309,7 +331,17 @@ export function linesEdit(p: PastedLines): KeyEdit | null {
       links[id] = tags
     }
     const { blockId, placementId } = p.made[i]!
-    const create: CreateOp = { kind: 'create', blockId, placementId, parentId: row.placement.parentId, position, content, at: p.at, task: null }
+    const create: CreateOp = {
+      kind: 'create',
+      blockId,
+      placementId,
+      parentId: row.placement.parentId,
+      position,
+      content,
+      at: p.at,
+      task: null,
+      ...(marks?.made[i] === true ? { origin: 'pasted' } : {}),
+    }
     ops.push(create)
     rows.set(placementId, madeRow(create, links))
   }
@@ -331,6 +363,8 @@ export interface PastedNode {
   /** The tags of each node its text links to: its links' tints. */
   links: Record<string, string[] | null>
   children: PastedNode[]
+  /** Where it came from (F6): `pasted` for text from outside Aleph, a copied row's own. */
+  origin?: string
 }
 
 /** Where a paste of rows lands: the gap between two positions under a parent, and an empty row it takes the place of. */
@@ -380,6 +414,7 @@ export function rowsEdit(
       task: node.task,
       ...(node.note !== '' ? { note: node.note } : {}),
       ...(node.task === 'done' && node.closedAt !== null ? { closedAt: node.closedAt } : {}),
+      ...(node.origin !== undefined ? { origin: node.origin } : {}),
     }
     ops.push(create)
     rows.set(create.placementId, madeRow(create, node.links))
@@ -1066,6 +1101,12 @@ function applyText(
         for (const id of linked) {
           const tags = id in tints ? tints[id] : op.links?.[id]
           if (tags !== undefined) links[id] = tags
+        }
+        // A paste that fills an empty row sets its origin exactly (F6,
+        // `updateBlock`'s `origin` in the main process).
+        if (op.origin !== undefined) {
+          const { changedBy: _app, origin: _was, ...facts } = r.facts
+          return { ...r, block, facts: { ...facts, ...(op.origin.after !== null ? { origin: op.origin.after } : {}), links } }
         }
         // Your text edit says so where the row came from elsewhere, and takes
         // an app's mark away (F6, `markTextEdit` in the main process).

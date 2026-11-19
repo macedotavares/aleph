@@ -38,6 +38,9 @@ export function pastedNodes(payloadJson: string | null, text: string, asClones: 
   if (asClones) return null
   const payload = readPayload(payloadJson)
   let roots: FragmentNode[]
+  // Where the rows came from (F6): text from outside is pasted, your own
+  // rows keep theirs, as `paste-rows.ts` marks them.
+  const origin = payload === null ? 'pasted' : null
   if (payload !== null) {
     // A cut's rows come back whole, and another workspace's IDs may be kept.
     if (payload.mode !== 'copy' || ownWorkspace === null || payload.workspace !== ownWorkspace) return null
@@ -51,7 +54,7 @@ export function pastedNodes(payloadJson: string | null, text: string, asClones: 
   if (roots.length === 0) return null
   const out: PastedNode[] = []
   for (const root of roots) {
-    const node = plainNode(root)
+    const node = plainNode(root, origin)
     if (node === null) return null
     out.push(node)
   }
@@ -91,7 +94,16 @@ export function copiedNode(row: BlockWithPlacement, held: (parentId: string) => 
     if (child === null) return null
     children.push(child)
   }
-  return { content: b.content, note: b.note ?? '', task: b.task ?? null, closedAt: b.closedAt ?? null, links: facts.links, children }
+  return {
+    content: b.content,
+    note: b.note ?? '',
+    task: b.task ?? null,
+    closedAt: b.closedAt ?? null,
+    links: facts.links,
+    children,
+    // A copy keeps where its row came from (F6), as the main process's does.
+    ...(facts.origin !== undefined ? { origin: facts.origin } : {}),
+  }
 }
 
 /** The clipboard's own rows, as `paste-rows.ts` reads them: null for anything else. */
@@ -125,8 +137,11 @@ function anyHeading(nodes: readonly FragmentNode[], test: (n: FragmentNode) => b
   return nodes.some((n) => test(n) || anyHeading(n.children, test))
 }
 
-/** A heading the window can make a row of, and its rows: null when one isn't plain. */
-function plainNode(node: FragmentNode): PastedNode | null {
+/**
+ * A heading the window can make a row of, and its rows: null when one isn't
+ * plain. Each takes the origin its heading holds, else `origin` (F6).
+ */
+function plainNode(node: FragmentNode, origin: string | null): PastedNode | null {
   const b = node.block
   if (!plainBlock(b)) return null
   // A bare placement line places the node it names.
@@ -134,10 +149,11 @@ function plainNode(node: FragmentNode): PastedNode | null {
   if (bare && parseSolePlacementHeading(b.content) !== null) return null
   const children: PastedNode[] = []
   for (const child of node.children) {
-    const made = plainNode(child)
+    const made = plainNode(child, origin)
     if (made === null) return null
     children.push(made)
   }
+  const from = b.origin ?? origin
   return {
     content: b.content,
     note: normalizeNote(b.note),
@@ -145,6 +161,7 @@ function plainNode(node: FragmentNode): PastedNode | null {
     closedAt: b.task === 'done' ? b.closedAt : null,
     links: {},
     children,
+    ...(from !== null ? { origin: from } : {}),
   }
 }
 
