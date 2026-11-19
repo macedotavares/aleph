@@ -33,23 +33,68 @@
       "layers" : [
         {
           "blend-mode" : "multiply",
-          "image-name" : "Image 3.png",
-          "name" : "Image 3",
+          "fill" : {
+            "linear-gradient" : [
+              "display-p3:1.00000,0.31640,0.46060,1.00000",
+              "srgb:0.87859,0.00000,0.48566,1.00000"
+            ],
+            "orientation" : {
+              "start" : {
+                "x" : -0.16648260889768798,
+                "y" : 0
+              },
+              "stop" : {
+                "x" : 1.2969486172009415,
+                "y" : 1
+              }
+            }
+          },
+          "image-name" : "SVG Image 3.svg",
+          "name" : "SVG Image 3",
+          "opacity" : 1,
           "position" : {
-            "scale" : 0.61,
+            "scale" : 1,
             "translation-in-points" : [
-              248,
-              1.9300000000000068
+              252.27499999999998,
+              -2
             ]
           }
         },
         {
-          "image-name" : "Image.png",
-          "name" : "Image",
+          "image-name" : "SVG Image.svg",
+          "name" : "SVG Image",
+          "opacity" : 0.67,
           "position" : {
-            "scale" : 0.61,
+            "scale" : 1.06,
             "translation-in-points" : [
-              -38.700000000000045,
+              -33.298,
+              0.21200000000004593
+            ]
+          }
+        },
+        {
+          "fill" : {
+            "linear-gradient" : [
+              "display-p3:0.70713,0.00000,1.00000,1.00000",
+              "extended-srgb:0.00000,0.53333,1.00000,1.00000"
+            ],
+            "orientation" : {
+              "start" : {
+                "x" : 1,
+                "y" : 1
+              },
+              "stop" : {
+                "x" : 0,
+                "y" : 0
+              }
+            }
+          },
+          "image-name" : "SVG Image 2.svg",
+          "name" : "SVG Image 2",
+          "position" : {
+            "scale" : 1,
+            "translation-in-points" : [
+              -33.50999999999999,
               0
             ]
           }
