@@ -8,6 +8,11 @@ under it is no clone and no place, and a node whose only row was made with @
 keeps its Library entry. A field that holds a node now counts as one of its
 places.
 
+**Revised 2026-11-19, evening**: a mention of a node in no other place is a
+link, and stays one (decision 9). A first build that evening (cca805b6,
+314248ed) kept the row a placement of the node and dressed it as a link;
+it is taken back.
+
 ## The rule
 
 A row either is a node or mentions one.
@@ -18,9 +23,9 @@ A row either is a node or mentions one.
   entry, a tag, a mention inside a sentence and a link with rows of its own
   under it never count.
 - **One place**: a round bullet. A node's only row you typed is the node:
-  typing renames it, rows nested under it go into it. A node's only row
-  made with @ is a link to it (decision 9): drawn as a link, a word typed
-  beside it or a row nested under it by Tab making it a row of its own.
+  typing renames it, rows nested under it go into it. A link alone on a row
+  to a node in no other place is a link (decision 9): a row of its own
+  holding `[[id:…][name]]`, its words the link, a click opening the node.
 - **Two or more places**: each row is a clone, with a diamond. On a row that
   means the pill. A word typed beside the pill, or a row nested under it by
   Tab, turns that row into a row of its own that mentions the node: a round
@@ -76,15 +81,20 @@ A row either is a node or mentions one.
    autor, and a project picked into a field no row holds, read so; a value
    whose node has another place is a pill with the diamond. Claude
    recommended a round pill.
-9. **A row made with @ that is its node's only place is a link** (your
-   words, 2026-11-19, evening, on "uma nova pessoa e mais nada na linha":
-   "it should have become a link, because i clearly wanted to make it
-   different"; your pick of a link over a clone the same evening). It
-   draws as a link with a round bullet and takes a clone's gestures: a word
-   typed beside it makes a sentence holding the link, Tab under it a link
-   holding the new row, the node untouched. Its node is filed, as decision
-   2 has it, and the diamond keeps meaning two or more places. A typed row
-   and a field's value are unchanged.
+9. **A mention of a node in no other place is a link** (your words,
+   2026-11-19, evening, on "uma nova pessoa e mais nada na linha": "it
+   should have become a link, because i clearly wanted to make it
+   different", then "i don't want it to look and behave *like* a link. i
+   want it to *be* a link!"). The row made with @ stays a row of its own
+   whose text is `[[id:X][name]]`: drawn as a link, a click opening the
+   node, a word typed beside it making a sentence, Tab nesting a row under
+   it, the node untouched. Its node keeps its Library entry (decision 2).
+   It becomes a placement of the node, a clone, once the node has another
+   place: a row, a field, or a second link alone on a row, which is itself
+   then the clone. A node's typed row and a field's value are unchanged.
+   The rows made with @ before it are turned by a one-off op of the backlog
+   tool, `link-lone-mentions`; a node with rows under it keeps its row,
+   since a link wouldn't show them there, until you say.
 
 ## Settled here
 
@@ -161,10 +171,10 @@ A row either is a node or mentions one.
 | State | Bullet | Text | Typing, Tab |
 |---|---|---|---|
 | A node's only place, a row you typed | round | the node's text, edited in place | typing renames the node; Tab nests into it |
-| A node's only place, a row made with @ | round | the name as a link (D134) | a word beside it makes a sentence; Tab makes a link holding the new row |
+| A link alone to a node in no other place | round | the link, in a plain row; a click opens the node | its own text: a word beside it makes a sentence; Tab nests under the link; it stays a link |
 | A row of a node with two or more places | diamond, in the node's colour | a pill reading the node's name | a word beside it makes a row that mentions the node; Tab makes a link holding the new row; a double-click edits the name everywhere |
 | A link with rows under it | round | the link, in a plain row | its own text; no place |
-| A link alone, nothing under it (typed, or left so) | diamond while the node has another place, else round | the virtual pill | leaving it makes it a placement: one of the first two |
+| A link alone to a node with another place (typed, or left so) | diamond | the virtual pill | leaving it makes it a placement, a clone |
 | A sentence holding a link | round | the sentence | no place |
 | A field's value, the node held elsewhere | diamond | the value's pill | as a clone row's pill |
 | A field's value, its node's only place | round | the node's own text | typing renames the node, as its only row would |
@@ -209,6 +219,22 @@ folding back is today's. Nothing new moves.
   editor binding) goes; `@aleph/shared` loses `cloneOf`.
 - `scripts/backlog.ts`: a one-off op makes a row one made with @ again and
   files its node.
+
+Decision 9, the evening:
+
+- `services/placements.ts`'s `cloneTarget`: a link to a node in no other
+  place (`otherPlaces`, the node's count less this row's own) is refused,
+  so the blur, the hoist, a wrapper folding back, the load's pass and the
+  reload all leave the row a link. `LOAD_VERSION` 26, and the corpus gains
+  such a row.
+- `OutlineItem.tsx`: the virtual pill waits for `linkRowCloneOf`, so a link
+  to a node in no other place draws and clicks as the link it is.
+- `DataVersion.tsx`: a wrapper whose node is in no other place is read
+  ahead as staying (`wrapperStays`), so the gesture that empties it lands at
+  the key, the link left; `outline-edit.test.ts`'s walk reads it the same.
+- `scripts/backlog.ts`: `link-lone-mentions` turns each row made with @
+  whose fileable node is in no other place into a row holding the link;
+  `withRows` takes the nodes with rows under them too.
 
 ## Tests
 

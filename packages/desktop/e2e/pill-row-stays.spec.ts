@@ -16,13 +16,16 @@ const ZEF = 'ps000000-0000-4000-a000-000000000001'
 const ROW = 'ps000000-0000-4000-a000-000000000002'
 const OTHER = 'ps000000-0000-4000-a000-000000000003'
 
+// Zeferino has a row under Later, so the mention made above it becomes a
+// placement on blur, a clone; a mention of a node in no other place stays a
+// link (docs/plans/exact-clones.md, decision 9).
 const ORG = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** Call
 ${drawer(ROW)}*** Later
-${drawer(OTHER)}** Library
-${drawer('00000000-0000-0000-0000-000000000002')}*** Zeferino
-${drawer(ZEF)}`
+${drawer(OTHER)}**** Zeferino
+${drawer(ZEF)}** Library
+${drawer('00000000-0000-0000-0000-000000000002')}`
 
 interface Frame { t: number; pill: { top: number; opacity: string; blockId: string } | null; standins: number }
 
@@ -34,7 +37,8 @@ function sample(page: Page, ms: number) {
     const tick = () => {
       const t = performance.now() - start
       const row = [...document.querySelectorAll<HTMLElement>('.outline-item-row')]
-        .find((r) => (r.textContent ?? '').trim() === 'Zeferino')
+        // A clone's row reads its count after the name.
+        .find((r) => /^Zeferino\d*$/.test((r.textContent ?? '').trim()))
       const pill = row
         ? {
             top: Math.round(row.getBoundingClientRect().top * 10) / 10,

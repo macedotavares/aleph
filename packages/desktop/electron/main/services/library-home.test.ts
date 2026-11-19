@@ -19,7 +19,7 @@ import { serializeWorkspace } from '../org-sync/sync.js'
 import { addTag, createBlock, createLinkTarget, getPlaceCount, getReferenceCount, readTaggedWindow, removePropertyValue, searchBlocks, updateBlock } from './blocks.js'
 import type { Ctx } from './context.js'
 import { deleteRendering } from './delete-rendering.js'
-import { buildAncestorPaths, convertToClone, getBlockReferences, getChildren, isClonePlacement, linkRowCloneOf, pinBlock, reifyPlacementToWrapper } from './placements.js'
+import { buildAncestorPaths, convertToClone, createPlacement, getBlockReferences, getChildren, isClonePlacement, linkRowCloneOf, pinBlock, reifyPlacementToWrapper } from './placements.js'
 import { withoutPropertyDrawers } from '../org-sync/test-support.js'
 
 const STAMP = '[2026-09-27 Sun 09:00]'
@@ -286,71 +286,90 @@ describe('a listing', () => {
   })
 })
 
-// A row made with @ is a link to its node while it is the node's only place
-// (a clone's gestures, drawn as a link, `isLinkRow`), and a clone once the
-// node has another; it is no home, so an untagged node whose only place it
-// is keeps its Library entry, which the row's `[[ref:…]]` line carries
-// across a reload (your answers of 2026-11-19, docs/plans/exact-clones.md).
+// A row made with @ alone on a row is the node while it is its only place,
+// and a clone once the node has another; it is no home, so an untagged node
+// whose only place it is keeps its Library entry, which the row's
+// `[[ref:…]]` line carries across a reload (your answers of 2026-11-19,
+// docs/plans/exact-clones.md, revised).
 describe('a row made with @', () => {
   const inLibrary = (ctx: Ctx, blockId: string) => placementUnder(ctx, blockId, LIBRARY) !== undefined
 
-  it("is a link to the node as its only place, and an untagged node keeps its Library entry", () => {
+  // A link to a node in no other place is a link, and stays one (your words
+  // of 2026-11-19: "i want it to *be* a link!", exact-clones.md, decision 9).
+  it('is a link while its node is in no other place, and an untagged node keeps its Library entry', () => {
     const text = withCtx(ctx => {
       const made = createLinkTarget(ctx, 'Zeferino')
       const row = createBlock(ctx, `[[id:${made.block.id}][Zeferino]]`, null, HOME, 'z9')
-      const clone = convertToClone(ctx, row.placement.id, made.block.id)
-      // A clone's gestures, one place: the window draws it as a link.
-      expect(clone.isClone).toBe(true)
-      expect(clone.placement.isReference).toBe(true)
-      expect(isClonePlacement(ctx, clone.placement.id)).toBe(true)
-      expect(getPlaceCount(ctx, made.block.id)).toBe(1)
+      expect(() => convertToClone(ctx, row.placement.id, made.block.id)).toThrow('stays a link')
+      expect(linkRowCloneOf(ctx, row.block.id, made.block.id)).toBeNull()
+      const shown = getChildren(ctx, HOME).find(c => c.placement.id === row.placement.id)
+      expect(shown?.block.id).toBe(row.block.id)
+      expect(shown?.isClone).toBe(false)
       expect(inLibrary(ctx, made.block.id)).toBe(true)
-      // The node's own rows, made on its page.
-      createBlock(ctx, 'his own row', null, made.block.id, 'a0')
-      return serializeWorkspace(ctx.db)
+      // Rows nested under it are its own: a row that mentions the node.
+      createBlock(ctx, 'his own row', null, row.block.id, 'a0')
+      return { text: serializeWorkspace(ctx.db), id: made.block.id }
     })
-    expect(text).toContain(`*** [[ref:`)
-    // The same after a save and a reload.
+    expect(text.text).not.toContain(`[[ref:${text.id}`)
+    // The same after a save and a reload: the load leaves it a link.
     withCtx(ctx => {
       const id = idOf(ctx, 'Zeferino')
       expect(inLibrary(ctx, id)).toBe(true)
-      expect(isReferenceUnder(ctx, id, HOME)).toBe(1)
-      expect(isClonePlacement(ctx, placementUnder(ctx, id, HOME))).toBe(true)
-      expect(getChildren(ctx, id).map(c => c.block.content)).toEqual(['his own row'])
+      expect(placementUnder(ctx, id, HOME)).toBeUndefined()
+      const link = getChildren(ctx, HOME).find(c => c.block.content === `[[id:${id}][Zeferino]]`)!
+      expect(getChildren(ctx, link.block.id).map(c => c.block.content)).toEqual(['his own row'])
+      expect(getChildren(ctx, id)).toEqual([])
+    }, text.text)
+  })
+
+  it('stays a link at a load while its node is in no other place', () => {
+    const text = withCtx(ctx => {
+      const made = createLinkTarget(ctx, 'Zeferino')
+      createBlock(ctx, `[[id:${made.block.id}][Zeferino]]`, null, HOME, 'z9')
+      return serializeWorkspace(ctx.db)
+    })
+    withCtx(ctx => {
+      const id = idOf(ctx, 'Zeferino')
+      expect(placementUnder(ctx, id, HOME)).toBeUndefined()
+      expect(getChildren(ctx, HOME).some(c => c.block.content === `[[id:${id}][Zeferino]]`)).toBe(true)
+      expect(inLibrary(ctx, id)).toBe(true)
     }, text)
   })
 
-  it('is a clone once its node has another place', () => {
+  it('is a clone once its node has another place, and a link to it draws as one', () => {
     withCtx(ctx => {
       const made = createLinkTarget(ctx, 'Zeferino')
-      const first = convertToClone(ctx, createBlock(ctx, `[[id:${made.block.id}][Zeferino]]`, null, HOME, 'z9').placement.id, made.block.id)
+      const first = createBlock(ctx, `[[id:${made.block.id}][Zeferino]]`, null, HOME, 'z9')
+      expect(() => convertToClone(ctx, first.placement.id, made.block.id)).toThrow('stays a link')
       const meeting = idOf(ctx, 'Meeting')
+      // The first link is a place of the node: the second is a clone.
       const second = convertToClone(ctx, createBlock(ctx, `[[id:${made.block.id}][Zeferino]]`, null, meeting, 'z9').placement.id, made.block.id)
-      expect(isClonePlacement(ctx, first.placement.id)).toBe(true)
       expect(isClonePlacement(ctx, second.placement.id)).toBe(true)
+      expect(linkRowCloneOf(ctx, first.block.id, made.block.id)).toBe(made.block.id)
+      // And the first becomes one as it's left.
+      const firstClone = convertToClone(ctx, first.placement.id, made.block.id)
+      expect(isClonePlacement(ctx, firstClone.placement.id)).toBe(true)
       expect(inLibrary(ctx, made.block.id)).toBe(true)
     })
   })
 
-  it('is a link to the node once the row where the node was written goes, and keeps it in the Library', () => {
+  it('is the node, round, once the row where the node was written goes, and keeps it in the Library', () => {
     withCtx(ctx => {
       const meeting = idOf(ctx, 'Meeting')
       expect(deleteRendering(ctx, placementUnder(ctx, DORA, HOME))).toMatchObject({ kind: 'detached' })
       expect(inLibrary(ctx, DORA)).toBe(true)
       expect(isReferenceUnder(ctx, DORA, meeting)).toBe(1)
-      expect(isClonePlacement(ctx, placementUnder(ctx, DORA, meeting))).toBe(true)
-      expect(getPlaceCount(ctx, DORA)).toBe(1)
+      expect(isClonePlacement(ctx, placementUnder(ctx, DORA, meeting))).toBe(false)
     })
   })
 
-  it('is a link to a tagged node once the row where the node was written goes, which keeps its Library home', () => {
+  it('is a tagged node once the row where the node was written goes, which keeps its Library home', () => {
     withCtx(ctx => {
       const meeting = idOf(ctx, 'Meeting')
       deleteRendering(ctx, placementUnder(ctx, ALICE, HOME))
       expect(inLibrary(ctx, ALICE)).toBe(true)
-      // Her meeting row was made with @: a link to her, one place.
-      expect(isClonePlacement(ctx, placementUnder(ctx, ALICE, meeting))).toBe(true)
-      expect(getChildren(ctx, meeting).find(c => c.block.id === ALICE)?.facts?.places).toBe(1)
+      expect(isClonePlacement(ctx, placementUnder(ctx, ALICE, meeting))).toBe(false)
+      expect(getChildren(ctx, meeting).find(c => c.block.id === ALICE)?.isClone).toBe(false)
     })
   })
 
@@ -618,26 +637,40 @@ ${drawer(LIBRARY)}`
     return wrapper
   }
 
-  it('puts an untagged node back in its place, out of the Library', () => {
+  // Brought back to the link alone, the row is a link to a node in no other
+  // place: it stays one (exact-clones.md, decision 9), and the node keeps the
+  // Library entry the row's text gave it.
+  it('leaves an untagged node in the Library, the row a link to it', () => {
     withCtx(ctx => {
       const wrapper = typeBeside(ctx, EMA, 'Ema')
       expect(placementUnder(ctx, EMA, LIBRARY)).toBeDefined()
       updateBlock(ctx, wrapper.block.id, `[[id:${EMA}][Ema]]`, null)
-      convertToClone(ctx, wrapper.placement.id, EMA)
-      expect(isReferenceUnder(ctx, EMA, HOME)).toBe(0)
-      expect(isClonePlacement(ctx, placementUnder(ctx, EMA, HOME))).toBe(false)
-      expect(placementUnder(ctx, EMA, LIBRARY)).toBeUndefined()
+      expect(() => convertToClone(ctx, wrapper.placement.id, EMA)).toThrow('stays a link')
+      expect(placementUnder(ctx, EMA, HOME)).toBeUndefined()
+      expect(placementUnder(ctx, EMA, LIBRARY)).toBeDefined()
       expect(getChildren(ctx, EMA).map(c => c.block.content)).toEqual(['her own child'])
     }, source)
   })
 
-  it('leaves a tagged node its Library home, its row its own place, not a clone', () => {
+  it('puts an untagged node back in its place once it is in another place too', () => {
+    withCtx(ctx => {
+      const wrapper = typeBeside(ctx, EMA, 'Ema')
+      const meeting = idOf(ctx, 'Meeting')
+      createPlacement(ctx, EMA, meeting, 'a0', true)
+      updateBlock(ctx, wrapper.block.id, `[[id:${EMA}][Ema]]`, null)
+      convertToClone(ctx, wrapper.placement.id, EMA)
+      expect(isReferenceUnder(ctx, EMA, HOME)).toBe(0)
+      expect(isClonePlacement(ctx, placementUnder(ctx, EMA, HOME))).toBe(true)
+      expect(getChildren(ctx, EMA).map(c => c.block.content)).toEqual(['her own child'])
+    }, source)
+  })
+
+  it('leaves a tagged node its Library home, the row a link to it', () => {
     withCtx(ctx => {
       const wrapper = typeBeside(ctx, FIA, 'Fia')
       updateBlock(ctx, wrapper.block.id, `[[id:${FIA}][Fia]]`, null)
-      convertToClone(ctx, wrapper.placement.id, FIA)
-      expect(isReferenceUnder(ctx, FIA, HOME)).toBe(0)
-      expect(isClonePlacement(ctx, placementUnder(ctx, FIA, HOME))).toBe(false)
+      expect(() => convertToClone(ctx, wrapper.placement.id, FIA)).toThrow('stays a link')
+      expect(placementUnder(ctx, FIA, HOME)).toBeUndefined()
       expect(placementUnder(ctx, FIA, LIBRARY)).toBeDefined()
     }, source)
   })

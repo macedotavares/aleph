@@ -47,3 +47,8 @@ def f():
 :CREATED: [2026-10-28 Wed 09:52]
 :UPDATED: [2026-10-28 Wed 09:52]
 :END:
+* Named with @, in no other place
+:PROPERTIES:
+:ID: 01a1f600-0000-7a00-a000-000000000011
+:CREATED: [2026-10-28 Wed 09:52]
+:END:

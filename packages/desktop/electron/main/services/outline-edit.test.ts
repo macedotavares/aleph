@@ -65,7 +65,7 @@ import { applyOutlineEdit, previewOutlineEdit } from './outline-edit.js'
 import { childTagsUnder } from './tag-children.js'
 import { wrapperFor } from '../../../src/lib/clone-wrapper.js'
 import { createPlacement, getChildren } from './placements.js'
-import { addPropertyValue, addTag, createBlock, getBlockProperties, removePropertyValue, updatePropertyDefinition } from './blocks.js'
+import { addPropertyValue, addTag, createBlock, getBlockProperties, getPlaceCount, removePropertyValue, updatePropertyDefinition } from './blocks.js'
 import { fillValueId } from './field-from-parent.js'
 import { reconcileAllLibraryFiling } from './library-filing.js'
 import { settleTrashHeld } from './trash-held.js'
@@ -728,7 +728,8 @@ describe('a gesture made at the key', () => {
               ? { into: list[at - 1] ?? parentRow, away: row }
               : { into: row, away: list[at + 1] }
             const { into, away } = pair
-            if (into === undefined || away === undefined) continue
+            // A day's row is read-only where the walk put it: no merge reaches it.
+            if (into === undefined || away === undefined || !outlineRow(into) || !outlineRow(away)) continue
             const awayList = before.get(listKey(away.placement.parentId)) ?? []
             const awayParent = [...before.values()].flat().find((r) => r.block.id === away.placement.parentId)
             const empties = awayList.length === 1 && away.placement.parentId !== into.block.id && /^\[\[id:[^\]]+\](\[[^\]]*\])?\]$/.test((awayParent?.block.content ?? '').trim()) && (awayParent?.placementCount ?? 0) <= 1
@@ -821,12 +822,16 @@ describe('a gesture made at the key', () => {
           const parentRows = [...before.values()].flat().filter((r) => r.block.id === parentId && outlineRow(r))
           if (parentRows.length === 0) continue
           const parentRow = pick(parentRows)
-          // A wrapper that stands elsewhere too stays as it is when emptied (`convertToClone`).
-          const emptiesWrapper = list.length === 1 && /^\[\[id:[^\]]+\](\[[^\]]*\])?\]$/.test(parentRow.block.content.trim()) && parentRow.placementCount <= 1
+          // A wrapper that stands elsewhere too stays as it is when emptied
+          // (`convertToClone`), and so does one whose node is in no other
+          // place, read ahead (`wrapperStays`): a link to it stays a link.
+          const target = /^\[\[id:([^\]]+)\]/.exec(parentRow.block.content.trim())?.[1]
+          const stays = target !== undefined && getPlaceCount(ctx, target) === 0
+          const emptiesWrapper =
+            list.length === 1 && /^\[\[id:[^\]]+\](\[[^\]]*\])?\]$/.test(parentRow.block.content.trim()) && parentRow.placementCount <= 1 && !stays
           // The wrapper's node, read ahead as the window reads it: the row
           // leaving, the wrapper unwrapped, written and rolled back.
           let unwrap: UnwrapAhead | undefined
-          const target = /^\[\[id:([^\]]+)\]/.exec(parentRow.block.content.trim())?.[1]
           if (emptiesWrapper && target !== undefined && target !== parentRow.block.id) {
             const op = { kind: 'unwrap' as const, placementId: parentRow.placement.id, wrapperId: parentRow.block.id, canonicalId: target, newPlacementId: randomUUID(), at: 1_800_000_000_000 + step }
             const leave = { kind: 'move' as const, placementId: row.placement.id, blockId: row.block.id, from: { parentId: row.placement.parentId, position: row.placement.position }, to: { parentId: parentRow.placement.parentId, position: 'zzzzzz' } }

@@ -173,11 +173,11 @@ test('in two places outside the Library, both are clones; a child typed under on
   }
 })
 
-test('a node made by a lone @-mention is a link on its row, round, and lives in the Library', async () => {
-  // Your words of 2026-11-19 (docs/plans/exact-clones.md): a row made with @
-  // is a link to its node while the node has no other place ("it should have
-  // become a link, because i clearly wanted to make it different"), and no
-  // home, so the Library keeps it; the row's line, [[ref:…]], says so.
+test('a node made by a lone @-mention is a link to it, and lives in the Library', async () => {
+  // Your words of 2026-11-19, evening (docs/plans/exact-clones.md, decision 9):
+  // a mention of a node in no other place is a link, and stays one: a row of
+  // its own whose text is the link, a click on it opening the node, the node
+  // in the Library.
   const ws = await launchWith(SOURCE)
   const { page } = ws
   try {
@@ -191,16 +191,18 @@ test('a node made by a lone @-mention is a link on its row, round, and lives in 
     await page.waitForTimeout(1500)
 
     const leads = page.locator('.outline-item', { has: homeRow(page, 'Leads Weekly') }).first()
-    const made = leads.locator('.outline-item-row[data-row-key]', { has: page.locator('.clone-pill.clone-pill--link', { hasText: /^Zeferino/ }) })
+    const made = leads.locator('.outline-item-row[data-row-key]', { has: page.locator('.block-editor-input .inline-link', { hasText: /^Zeferino$/ }) })
     await expect(made).toHaveCount(1)
     await expect(diamond(made)).toHaveCount(0)
-    // Drawn as a link: the accent's ink, where a row's text is the ink.
-    const ink = await made.locator('.clone-pill').evaluate((el) => getComputedStyle(el).color)
-    const text = await homeRow(page, 'Milk').locator('.block-editor-input').evaluate((el) => getComputedStyle(el).color)
-    expect(ink).not.toBe(text)
-    const file = org(ws)
-    expect(section(file, '** Library', '** Tags')).toMatch(/^\*\*\* Zeferino\n:PROPERTIES:/m)
-    expect(section(file, '*** Leads Weekly', '** Library')).toMatch(/^\*\*\*\* \[\[ref:[0-9a-f-]+\]\[Zeferino\]\]$/m)
+    await expect(made.locator('.is-virtual-pill, .clone-pill')).toHaveCount(0)
+    await expect(made).not.toHaveClass(/is-virtual-pill/)
+    const text = org(ws)
+    expect(section(text, '** Library', '** Tags')).toMatch(/^\*\*\* Zeferino\n:PROPERTIES:/m)
+    expect(section(text, '*** Leads Weekly', '** Library')).toMatch(/^\*\*\*\* \[\[id:[0-9a-f-]+\]\[Zeferino\]\]\n:PROPERTIES:/m)
+
+    // A click on the link opens Zeferino.
+    await made.locator('.inline-link').click()
+    await expect(page.locator('.hoist-title').last()).toHaveText('Zeferino')
   } finally {
     await ws.close()
   }
@@ -280,7 +282,8 @@ test('a node just made by a lone @-mention takes a # tag at once', async () => {
     await page.waitForTimeout(1500)
     const text = org(ws)
     expect(section(text, '** Library', '** Tags')).toMatch(/^\*\*\* Zeferino  :person:\n:PROPERTIES:/m)
-    expect(section(text, '*** Leads Weekly', '** Library')).toMatch(/^\*\*\*\* \[\[ref:[0-9a-f-]+\]\[Zeferino\]\]$/m)
+    // The row stays a link to it (exact-clones.md, decision 9).
+    expect(section(text, '*** Leads Weekly', '** Library')).toMatch(/^\*\*\*\* \[\[id:[0-9a-f-]+\]\[Zeferino\]\]\n:PROPERTIES:/m)
   } finally {
     await ws.close()
   }

@@ -47,6 +47,9 @@
 //   { "op": "made-with-at", "id": ref, "parent": ref }        the node's row under `parent` becomes one made with @,
 //                                                            written `[[ref:…]]`, and the Library files the node as
 //                                                            its rule says (docs/plans/exact-clones.md, revised 2026-11-19)
+//   { "op": "link-lone-mentions", "withRows"?: true }        every row made with @ whose node is in no other place becomes
+//                                                            a row of its own holding a link to it (exact-clones.md, decision 9);
+//                                                            a node with rows under it only with `withRows`, its rows staying its own
 // where `at` is "first", "last" (the default) or { "after": ref }. `from`
 // names which place a row placed twice (a tagged row's home is the Library)
 // moves or leaves; a row with one place outside the Library needs none.
@@ -65,9 +68,11 @@ import { loadFiles } from '../electron/main/org-sync/load-files.js'
 import { renderFolder } from '../electron/main/org-sync/sync.js'
 import { listOrgFiles, readOrgTexts, writeOrgFiles } from '../electron/main/workspace-folder.js'
 import type { Ctx } from '../electron/main/services/context.js'
-import type { WorkspaceOp } from '@aleph/shared'
+import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, type WorkspaceOp } from '@aleph/shared'
 import { applyOp, resolveRef } from '../electron/main/services/workspace-ops.js'
-import { reconcileLibraryFiling } from '../electron/main/services/library-filing.js'
+import { isFileable, reconcileLibraryFiling } from '../electron/main/services/library-filing.js'
+import { batchPlaceCounts } from '../electron/main/services/clone-rule.js'
+import { reifyPlacementToWrapper } from '../electron/main/services/placements.js'
 import { renderTrash } from '../electron/main/org-sync/trash-render.js'
 import { TRASH_FILE } from '../electron/main/workspace-trash.js'
 import { homeTimeZone } from '../electron/main/workspace-settings.js'
@@ -165,7 +170,9 @@ export function applyOps(before: Files, ops: WorkspaceOp[]): { files: Files; log
   const built = withIndex(before, (ctx) => {
     const named = new Map<string, string>()
     ctx.db.transaction(() => {
-      for (const op of ops) log.push(isMadeWithAt(op) ? madeWithAt(ctx, op, named) : applyOp(ctx, op, named, LISTS))
+      for (const op of ops) {
+        log.push(isMadeWithAt(op) ? madeWithAt(ctx, op, named) : isLinkLoneMentions(op) ? linkLoneMentions(ctx, op) : applyOp(ctx, op, named, LISTS))
+      }
     })()
     return render(ctx.db)
   })
@@ -200,6 +207,58 @@ function madeWithAt(ctx: Ctx, op: MadeWithAt, named: Map<string, string>): strin
   if (changed !== 1) throw new Error(`no row of ${id} under ${parent}`)
   reconcileLibraryFiling(ctx, id)
   return `made with @: ${id} under ${parent}`
+}
+
+// --- rows made with @ that are links ----------------------------------------------------
+
+interface LinkLoneMentions {
+  op: 'link-lone-mentions'
+  withRows?: boolean
+}
+
+const isLinkLoneMentions = (op: unknown): op is LinkLoneMentions => (op as { op?: string }).op === 'link-lone-mentions'
+
+/**
+ * Every row made with @ (`[[ref:…]]`) whose node the Library files and has no
+ * other place becomes a row of its own holding a link to it, `[[id:X][label]]`,
+ * at the same place: a link to a node in no other place is a link, and the
+ * window and the load keep it one from 2026-11-19 (docs/plans/exact-clones.md,
+ * decision 9). The rows made before are turned once, by this. The node keeps
+ * its Library entry, its rows and its note; the link row is a row you typed.
+ * A node with rows under it shows them there no more, only on its page: it
+ * is left as it is unless `withRows` says so.
+ */
+function linkLoneMentions(ctx: Ctx, op: LinkLoneMentions): string {
+  const rows = ctx.db
+    .prepare(
+      `SELECT p.id, p.block_id FROM placements p
+        WHERE p.is_reference = 1 AND p.parent_id IS NOT NULL AND p.parent_id NOT IN (?, ?)
+          AND p.parent_id NOT IN (SELECT block_id FROM trash) AND p.block_id NOT IN (SELECT block_id FROM trash)
+        ORDER BY p.rowid`,
+    )
+    .all(LIBRARY_BLOCK_ID, FAVORITES_BLOCK_ID) as Array<{ id: string; block_id: string }>
+  const counts = batchPlaceCounts(ctx, rows.map((r) => r.block_id))
+  const rowsUnder = ctx.db.prepare('SELECT COUNT(*) FROM placements WHERE parent_id = ? AND block_id NOT IN (SELECT block_id FROM trash)').pluck()
+  const made: string[] = []
+  const left: string[] = []
+  for (const row of rows) {
+    if (counts.get(row.block_id)?.places !== 1 || !isFileable(ctx.db, row.block_id)) continue
+    const text = ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(row.block_id) as string
+    // A row whose node is a link already: a link row as it is.
+    if (/^\[\[id:[^\]]+\](\[[^\]]*\])?\]$/.test(text.trim())) continue
+    const under = rowsUnder.get(row.block_id) as number
+    if (under > 0 && op.withRows !== true) {
+      left.push(`${row.block_id} ${text} (${under} rows under it)`)
+      continue
+    }
+    const link = reifyPlacementToWrapper(ctx, row.id)
+    ctx.db.prepare('UPDATE placements SET is_reference = 0 WHERE id = ?').run(row.id)
+    reconcileLibraryFiling(ctx, row.block_id, link.block.id)
+    made.push(`${row.block_id} → ${link.block.id} ${link.block.content}${under > 0 ? ` (${under} rows under the node)` : ''}`)
+  }
+  const said = [`linked ${made.length}${made.length > 0 ? `:\n  ${made.join('\n  ')}` : ''}`]
+  if (left.length > 0) said.push(`left, with rows under the node (withRows to link them):\n  ${left.join('\n  ')}`)
+  return said.join('\n')
 }
 
 // --- show -------------------------------------------------------------------------------

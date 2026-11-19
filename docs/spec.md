@@ -2176,9 +2176,10 @@ when:
   a row (since 2026-11-19): a value typed in a field for the first time
   files nothing, and an option, whose home is its field's Options list,
   files by no field;
-- its only place is a row made with @ (written `[[ref:…]]`): a mention's
-  row is no home, so the Library stays a node's home until it's deleted
-  (since 2026-11-19);
+- its only place is a row made with @ (written `[[ref:…]]`, a clone's
+  line left with one place when the node's other row goes) or a link alone
+  on a row: a mention's row is no home, so the Library stays a node's home
+  until it's deleted (since 2026-11-19);
 - it has no place and live content links to it (a **link target**), such as a
   node made with "+ Create" in the @ menu.
 
@@ -2191,15 +2192,21 @@ Library's order (§6.3).
 Filing moves nothing on screen, and it changes how rows look: once a node
 has two or more places, each place shows it as a clone (§7.4).
 
-**A lone @-mention becomes a placement.** A row whose whole text is one
-mention shows as a pill while you type, and on blur it turns into a
-placement of the node, made with @: a clone while the node has another
-place, a link to it while it is its only place (§7.4). A row like it that arrives from the file with a
+**A lone @-mention of a node placed elsewhere becomes a placement.** A row
+whose whole text is one mention of a node with another place shows as a
+pill with the diamond while you type, and on blur it turns into a placement
+of the node, made with @: a clone (§7.4). **A mention of a node in no other
+place is a link**, and stays one (since 2026-11-19, evening,
+`docs/plans/exact-clones.md`, decision 9): a row of its own holding
+`[[id:…][name]]`, drawn as a link, a click on it opening the node, its
+node in the Library. It becomes a placement of the node once the node has
+another place, a second link alone on a row or a field among them. A row
+like it that arrives from the file with a
 drawer of its own (written outside Aleph, or by an older build) turns at
 load, through the same checks, when nothing else is on it and nothing links
 to it; the save after the load writes it as a placement line. Such a row stands for its node: hoisting it opens the node's page, and a
 hoist before the row loses focus converts it then, as the blur would. It stays a row holding the link when the target is a
-calendar day, the row has a note, a tag, a field or children, it is a task,
+calendar day or in no other place, the row has a note, a tag, a field or children, it is a task,
 its parent already holds the node, it sits at the Library's top level, or it
 sits under Properties. The row the clone replaces goes for good, and leaves
 nothing in the Trash; an undo makes it again as it was. One something links
@@ -2211,7 +2218,7 @@ An untagged node's Library entry goes when the node is down to one place,
 a row you typed: that row is its home, and the next write moves the full
 heading to it. A row made with @ is no home: a node whose only place it is
 keeps its entry (since 2026-11-19, `docs/plans/exact-clones.md`; the night
-before it went). A stand-in's place keeps the entry too, since the node
+before it went). A link alone on a row keeps the entry too, since the node
 has no placement to be written under.
 
 A node with no place stays filed while something references it: a link in
@@ -2240,11 +2247,10 @@ the node's placements, a stand-in (a row whose whole text is one link to
 it, nothing under it), or a value naming it. The Library entry, a pin, a
 tag, a mention inside a sentence and a link with rows of its own under it
 never count. With one place, a row you typed is the node: typing renames
-it, rows nested under it go into it. A row made with @ that is its node's
-only place is a link to it: its name drawn as a link, a round bullet, and a
-clone's gestures, a word typed beside it making a sentence and a row nested
-under it by Tab making a link holding that row (since 2026-11-19, evening).
-With two or more places, each of its rows is a clone. A field that holds a node with a row files it in
+it, rows nested under it go into it. A link alone on a row to a node in no
+other place is a link: a row of its own, round, its text the link, a click
+opening the node (since 2026-11-19, evening). With two or more places, each
+of the node's rows is a clone. A field that holds a node with a row files it in
 the Library, as a second row would (§7.2). A node with a home of its own (a property definition, an option, a tag, a
 day) keeps the older rule: only its placement made with @, placed twice,
 is a clone, so an option's row under its field's Options stays plain.
@@ -2253,8 +2259,9 @@ A place is a placement outside the Library and Favorites, under a live
 parent, a stand-in's, or a value on a holder out of the Trash.
 
 **A link alone on a row**, with nothing under it, is the pill typed (§7.2)
-until the caret leaves it, and draws the diamond while its node has
-another place. **A link with rows under it** is a row of its own that
+while its node has another place, with the diamond, until the caret leaves
+it and it becomes a placement; while its node has none, it is a link and
+stays one. **A link with rows under it** is a row of its own that
 mentions the node: a round bullet, a plain row holding the link, and no
 place.
 
@@ -2283,14 +2290,15 @@ with the caret under the pointer.
 - **Typing beside the pill** makes a new block that holds the link and the
   typed character, separated by a space. The node is untouched; the row is
   now a mention, round, and no place. Brought back to the link alone, the
-  row is a placement of the node again: a clone while the node has another
-  place, the node itself while it doesn't.
+  row is a placement of the node again while the node has another place, a
+  clone; while it has none, the row stays a link to it.
 - **Children typed under a clone** go into a local wrapper. Tab or
   Shift+Enter under a clone first turns the placement into a new block that
   links to the node and owns the local children: a row of its own, round,
   that mentions the node and is no place, so the node's other rows may go
   round. The node's own rows stay on its page. When its last child goes,
-  the wrapper folds back into a placement of the node.
+  the wrapper folds back into a placement of the node, a clone, while the
+  node has another place; while it has none, it stays a link.
 - **Enter** makes an empty sibling above or below, by the caret's side; it
   never splits the node. **`#`** tags the node itself.
 - **Backspace** right against the pill selects it, and a second press removes

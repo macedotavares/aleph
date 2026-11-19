@@ -599,14 +599,16 @@ function OutlineItemRow({
   // `rereadRow`; set once it exists.
   const rereadRowRef = useRef<() => void>(() => {})
   const ctx = useOutlinerContext()
-  const { bump, shownList, heldList, hiddenIn, unwrapAhead, viewAhead } = useDataVersion()
+  const { bump, shownList, heldList, hiddenIn, unwrapAhead, wrapperStays, viewAhead } = useDataVersion()
   // Whether this row's parent is a wrapper, one link with rows of its own: a
   // gesture that leaves it empty collapses it to a clone of its node. One
-  // that stands elsewhere too stays as it is (`convertToClone`).
+  // that stands elsewhere too stays as it is (`convertToClone`), and so does
+  // one whose node has no other place, read ahead (`wrapperStays`): a link
+  // to a node in no other place stays a link.
   const parentRowIsWrapper = useCallback(() => {
     const row = grandparentBlockId ? shownList(grandparentBlockId)?.find((r) => r.placement.id === parentPlacementId) : undefined
-    return row !== undefined && parseSoleLink(row.block.content) !== null && row.placementCount <= 1
-  }, [grandparentBlockId, parentPlacementId, shownList])
+    return row !== undefined && parseSoleLink(row.block.content) !== null && row.placementCount <= 1 && !wrapperStays(row.placement.id)
+  }, [grandparentBlockId, parentPlacementId, shownList, wrapperStays])
   const { ensureExpanded, isCollapsed: isCollapsedKey, toggleCollapsed: toggleCollapsedKey } = useCollapseContext()
   useEffect(() => {
     if (isUnnamedDefinition && collapseKey === undefined) ensureExpanded(effectiveCollapseKey)
@@ -1833,7 +1835,8 @@ function OutlineItemRow({
       const parentRow = grandparentRows?.find((r) => r.placement.id === parentPlacementId)
       if (grandparentRows !== undefined && parentRow !== undefined) {
         // A wrapper that stands elsewhere too stays as it is when emptied.
-        const emptiesWrapper = siblings.length === 1 && parseSoleLink(parentRow.block.content) !== null && parentRow.placementCount <= 1
+        const emptiesWrapper =
+          siblings.length === 1 && parseSoleLink(parentRow.block.content) !== null && parentRow.placementCount <= 1 && !wrapperStays(parentRow.placement.id)
         const made =
           outdentEdit({ ...item, placement }, parentRow, grandparentRows, emptiesWrapper, emptiesWrapper ? unwrapAhead(parentRow.placement.id) : undefined, hiddenIn) ??
           (emptiesWrapper ? null : viewMove(viewAhead(placement.id, parentRow.placement.parentId), placement))
@@ -1875,7 +1878,7 @@ function OutlineItemRow({
       // Same deferred reset as handleTab — see comment there.
       requestAnimationFrame(() => { isProcessing.current = false })
     }
-  }, [rowKey, item, siblings, grandparentBlockId, parentBlockId, parentPlacementId, parentIsCalendarBlock, ctx, bump, decoration.structural, atKeyRow, shownList, unwrapAhead, viewAhead])
+  }, [rowKey, item, siblings, grandparentBlockId, parentBlockId, parentPlacementId, parentIsCalendarBlock, ctx, bump, decoration.structural, atKeyRow, shownList, unwrapAhead, wrapperStays, viewAhead])
 
   // Keep the ref in sync so handleEnterEmpty always calls the latest handleShiftTab.
   shiftTabRef.current = handleShiftTab
@@ -2374,11 +2377,6 @@ function OutlineItemRow({
   // and pins left out (docs/plans/exact-clones.md, your answer of
   // 2026-11-19). Antoine de Saint-Exupéry, named in one field, goes round.
   const isCloneRendering = item.placement ? liveIsClone : livePlaceCount > 1
-  // A row made with @ that is its node's only place is a link to it: a
-  // clone's gestures, its name drawn as a link, a round bullet (your words of
-  // 2026-11-19: "it should have become a link, because i clearly wanted to
-  // make it different"). The main process's rule (`isLinkRow`).
-  const isLinkRow = item.placement !== null && item.placement !== undefined && isCloneRendering && livePlaceCount === 1
   // A quote block is a pill too (MD2b), and works as a clone pill does
   // (TASKS.md, Outliner, your answers of 2026-10-18; spec §7.4): a click
   // beside it puts the caret there, Enter makes a sibling on the caret's
@@ -2863,12 +2861,13 @@ function OutlineItemRow({
   }
 
   // Virtual pill: the row's content is a sole link to ANOTHER block
-  // (e.g. `[[id:X][label]]` only, nothing else). Data-wise this row is
-  // a singleton wrapper (placementCount=1, so `isPill` is false), but
-  // VISUALLY it represents the link target — same shape as a clone
-  // pill. We flip a state on/off as the content crosses the sole-link
-  // boundary so the row gets dressed up immediately, without waiting
-  // for the blur-time `convert_to_clone` data migration. The `useState`
+  // (e.g. `[[id:X][label]]` only, nothing else) whose node shows whole
+  // somewhere else too. Data-wise this row is a singleton wrapper
+  // (placementCount=1, so `isPill` is false), but VISUALLY it represents the
+  // link target — same shape as a clone pill — as the blur-time
+  // `convert_to_clone` will make it. A link to a node in no other place is
+  // no pill: the conversion leaves it a link, and the row draws and clicks
+  // as one (docs/plans/exact-clones.md, decision 9). The `useState`
   // initializer captures the mount-time value from `item.block.content`;
   // later content changes flow through the effect below (external
   // updates) and `refreshVirtualPill` (live DOM updates during typing).
@@ -2905,13 +2904,18 @@ function OutlineItemRow({
     setSoleLinkTarget(sole ? link.id : null)
   }, [decoration.pillable, hasChildren, item.block.id])
   const soleLinkIsDate = useIsCalendarBlock(soleLinkTarget)
-  const isVirtualPill = soleLinkTarget !== null && soleLinkIsDate === false
-  // A row being typed as one link takes the diamond once its node shows whole
-  // somewhere else too, as it will once leaving it makes it a placement
-  // (docs/plans/exact-clones.md).
-  const virtualCloneOf = useLinkRowCloneOf(item.block.id, isVirtualPill ? soleLinkTarget : null, isVirtualPill)
-  // The node a link alone on a row stands for, typed or left so.
-  const standsFor = isVirtualPill ? soleLinkTarget : null
+  const soleNodeLink = soleLinkTarget !== null && soleLinkIsDate === false
+  // A row typed as one link to a node that shows whole somewhere else too is
+  // that node, as leaving it makes it a placement: a pill with the diamond.
+  // A link to a node in no other place is a link, and stays one: a row of
+  // its own holding it, drawn and clicked as a link (docs/plans/exact-clones.md,
+  // decision 9, your words of 2026-11-19: "i want it to *be* a link!").
+  const virtualCloneOf = useLinkRowCloneOf(item.block.id, soleNodeLink ? soleLinkTarget : null, soleNodeLink)
+  const isVirtualPill = soleNodeLink && virtualCloneOf !== null
+  // The node a link alone on a row stands for, typed or left so, a pill or a
+  // link: `#` typed after it tags the node (`applyTagAndAdd`), so its chips
+  // are the node's.
+  const standsFor = soleNodeLink ? soleLinkTarget : null
   useLayoutEffect(() => {
     const el = divRef.current
     if (el) measureSoleLinkRoom(el, isVirtualPill ? el.querySelector('.inline-link') : null)
@@ -2943,7 +2947,7 @@ function OutlineItemRow({
     // the tag glyph.
     isTag: isTagBlock || isLiveTag,
     fieldType: isPropertyDefinition ? (definitionTypes?.get(item.block.id) ?? null) : null,
-    isClone: (isCloneRendering && !isLinkRow) || (isVirtualPill && virtualCloneOf !== null) || !!asClonePill || decoration.cloneGlyph === true,
+    isClone: isCloneRendering || isVirtualPill || !!asClonePill || decoration.cloneGlyph === true,
   })
   // A row that is only a link stands for its target (a mention just made,
   // before leaving the row makes it a clone): it shows the target's tags,
@@ -3838,9 +3842,6 @@ function OutlineItemRow({
               decoration.dayHeading === true ? 'is-day-heading' : null,
               isPill && isEditingPill ? 'is-pill-editing' : null,
               isVirtualPill ? 'is-virtual-pill' : null,
-              // Being typed, a link alone on its row reads as the link it
-              // stays while its node has no other place (`isLinkRow`).
-              isVirtualPill && virtualCloneOf === null ? 'is-link-pill' : null,
               taskState !== null ? 'has-task' : null,
               taskState === 'done' ? 'is-task-done' : null,
               isCodeKind ? 'is-code-block' : null,
@@ -3904,7 +3905,6 @@ function OutlineItemRow({
               // removes the rendering via the host's override.
               <PillWidget
                 content={liveBlockContent}
-                link={isLinkRow}
                 blockId={item.block.id}
                 onEditCanonical={handlePillDoubleClick}
                 onDetach={onDetachOverride ?? onDeleteRow}
@@ -3922,7 +3922,6 @@ function OutlineItemRow({
               <div key="pill-slot" ref={pillSlotRef} className={tagInputOpen && tagInputInline ? 'pill-with-tag-query' : 'pill-row-slot'}>
                 <PillWidget
                   content={liveBlockContent}
-                  link={isLinkRow}
                   blockId={item.block.id}
                   onAddText={(char: string, side: 'left' | 'right') => {
                     // A space typed first is the one the first letter brings

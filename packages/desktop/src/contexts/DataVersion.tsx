@@ -247,6 +247,12 @@ interface DataVersionContextValue {
   /** A wrapper's node as read ahead (`readAheadAround`), by the wrapper's placement, while nothing changed it. */
   unwrapAhead: (wrapperPlacementId: string) => UnwrapAhead | undefined
   /**
+   * A wrapper read ahead as staying a link when its last row leaves it: its
+   * node has no other place (`cloneTarget`, docs/plans/exact-clones.md,
+   * decision 9), so the gesture takes its row away and leaves the link.
+   */
+  wrapperStays: (wrapperPlacementId: string) => boolean
+  /**
    * A row's Tab or Shift+Tab into a list a view orders, as read ahead: the
    * move, and that list as the main process lists it with the row in it.
    */
@@ -424,6 +430,7 @@ export const DataVersionContext = createContext<DataVersionContextValue>({
   hiddenIn: () => undefined,
   readAheadAround: () => {},
   unwrapAhead: () => undefined,
+  wrapperStays: () => false,
   viewAhead: () => undefined,
   rowWhere: () => undefined,
 })
@@ -590,6 +597,8 @@ export function DataVersionProvider({
   const aheads = useRef(new Map<string, { rows: readonly BlockWithPlacement[]; held: HeldList; free?: string; version: number }>())
   // The node's row each wrapper becomes, read ahead by the wrapper's placement.
   const unwraps = useRef(new Map<string, UnwrapAhead & { parentKey: string }>())
+  // The wrappers read ahead as staying links, by placement.
+  const stays = useRef(new Map<string, { wrapperId: string; canonicalId: string; parentKey: string }>())
   // A row's moves into lists views order, read ahead, by the row's placement.
   const viewMoves = useRef(new Map<string, ViewAhead[]>())
 
@@ -951,8 +960,13 @@ export function DataVersionProvider({
     // wrapper or the node.
     for (const [key, ahead] of unwraps.current) {
       const { op } = ahead
-      if (changes.all || changes.lists.has(ahead.parentKey) || changes.lists.has(op.canonicalId) || changes.blocks.has(op.wrapperId) || changes.blocks.has(op.canonicalId)) {
+      if (changes.all || changes.lists.has(ahead.parentKey) || changes.lists.has(op.canonicalId) || changes.blocks.has(op.wrapperId) || changes.blocks.has(op.canonicalId) || changes.places.has(op.canonicalId)) {
         unwraps.current.delete(key)
+      }
+    }
+    for (const [key, ahead] of stays.current) {
+      if (changes.all || changes.lists.has(ahead.parentKey) || changes.lists.has(ahead.canonicalId) || changes.blocks.has(ahead.wrapperId) || changes.blocks.has(ahead.canonicalId) || changes.places.has(ahead.canonicalId)) {
+        stays.current.delete(key)
       }
     }
     // A list read ahead for the caret is dropped when a change set names it,
@@ -1281,7 +1295,7 @@ export function DataVersionProvider({
       wrapper === undefined || (wrapper.block.kind ?? null) !== null || wrapper.view !== undefined || wrapper.placementCount > 1
         ? null
         : parseSoleLink(wrapper.block.content)
-    if (wrapper === undefined || target === null || target.id === parentKey || unwraps.current.has(wrapper.placement.id)) return
+    if (wrapper === undefined || target === null || target.id === parentKey || unwraps.current.has(wrapper.placement.id) || stays.current.has(wrapper.placement.id)) return
     const op: UnwrapOp = {
       kind: 'unwrap',
       placementId: wrapper.placement.id,
@@ -1295,10 +1309,18 @@ export function DataVersionProvider({
     // gesture leaves it.
     const only = list[0]!
     const leave: OutlineOp = { kind: 'move', placementId: only.placement.id, blockId: only.block.id, from: { parentId: parentKey, position: only.placement.position }, to: { parentId: outer, position: 'zzzzzz' } }
-    localDataService.previewOutlineEdit({ ops: [leave, op] }, [outer]).then(
-      (lists) => {
-        const row = lists?.[0]?.find((r) => r.placement.id === op.newPlacementId)
-        if (row !== undefined) unwraps.current.set(op.placementId, { op, row, parentKey: outer ?? 'null' })
+    // A node with no other place keeps the wrapper a link, once emptied: a
+    // link to a node in no other place stays one (`cloneTarget`).
+    localDataService.getPlaceCount(target.id).then(
+      (places) => {
+        if (places === 0) {
+          stays.current.set(op.placementId, { wrapperId: parentKey, canonicalId: target.id, parentKey: outer ?? 'null' })
+          return
+        }
+        return localDataService.previewOutlineEdit({ ops: [leave, op] }, [outer]).then((lists) => {
+          const row = lists?.[0]?.find((r) => r.placement.id === op.newPlacementId)
+          if (row !== undefined) unwraps.current.set(op.placementId, { op, row, parentKey: outer ?? 'null' })
+        })
       },
       () => {},
     )
@@ -1368,6 +1390,7 @@ export function DataVersionProvider({
     const ahead = unwraps.current.get(wrapperPlacementId)
     return ahead === undefined ? undefined : { op: ahead.op, row: ahead.row }
   }, [])
+  const wrapperStays = useCallback((wrapperPlacementId: string) => stays.current.has(wrapperPlacementId), [])
 
   const landEdit = useCallback((
     ops: readonly OutlineOp[],
@@ -1620,6 +1643,7 @@ export function DataVersionProvider({
       hiddenIn,
       readAheadAround,
       unwrapAhead,
+      wrapperStays,
       viewAhead,
       rowWhere,
     }}>
@@ -1725,6 +1749,7 @@ export function useDataVersion() {
     heldList: ctx.heldList,
     hiddenIn: ctx.hiddenIn,
     unwrapAhead: ctx.unwrapAhead,
+    wrapperStays: ctx.wrapperStays,
     viewAhead: ctx.viewAhead,
     rowWhere: ctx.rowWhere,
   }

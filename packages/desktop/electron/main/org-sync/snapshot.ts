@@ -280,9 +280,7 @@ export function buildSnapshot(ctx: Ctx, data: SerializeData): GraphSnapshot | nu
       const c = counts.get(id)
       const target = linkOnly.get(id)
       const t = target === undefined ? undefined : counts.get(target)
-      // The diamond: a row made with @ that is its node's only place draws
-      // as a link on the Mac, and takes none (`isLinkRow`).
-      const clone = (cloneRule(parent, ref, c) && (c?.places ?? 0) >= 2) || cloneRule(parent, false, t)
+      const clone = cloneRule(parent, ref, c) || cloneRule(parent, false, t)
       return { id, ...(clone ? { clone: true as const } : {}) }
     })
   }

@@ -23,7 +23,6 @@ import {
   createPropertyDefinition,
   getBlockProperties,
   getOrCreateDate,
-  getPlaceCount,
   removeTag,
   setBlockNote,
   setTaskState,
@@ -329,16 +328,14 @@ describe('the snapshot is the one a fresh load of the file builds', () => {
       for (const id of [scrap.block.id, scrapChild.block.id, emptyDay]) expect(n[id]).toBeUndefined()
 
       // Every list holds the rows a window lists (`getChildren`), in its view's
-      // order, each with the diamond as the window draws it: a clone placed
-      // twice (a row made with @ that is its node's only place draws as a
-      // link), or a link alone on its row by its node's count
-      // (docs/plans/exact-clones.md).
+      // order, each a clone as the window draws it: by the clone rule, or a
+      // link alone on its row by its node's count (docs/plans/exact-clones.md).
       for (const [id, node] of Object.entries(n)) {
         const rows = inViewOrder(getChildren(ctx, id)).filter(r => Object.hasOwn(n, r.block.id))
         const standing = batchLinkOnlyTargets(ctx, rows.map(r => r.block.id))
         const listed = rows.map(r => {
           const target = standing.get(r.block.id)
-          const clone = (r.isClone === true && getPlaceCount(ctx, r.block.id) >= 2) || (target !== undefined && linkRowCloneOf(ctx, r.block.id, target) !== null)
+          const clone = r.isClone === true || (target !== undefined && linkRowCloneOf(ctx, r.block.id, target) !== null)
           return { id: r.block.id, ...(clone ? { clone: true } : {}) }
         })
         expect(node.rows ?? [], node.title).toEqual(listed)

@@ -302,16 +302,12 @@ export function batchLinkOnlyTargets(ctx: Ctx, blockIds: readonly string[]): Map
 }
 
 /**
- * The node a link-only row draws as a clone of, or null: for a row no list
- * brought, and for a row being typed whose text is one link to `target`,
- * saved or not yet (docs/plans/exact-clones.md). The row counts as one place
- * of the node wherever it is, in place of what its saved text gave it, and
- * the node must be one the Library files, as anything placed twice is.
+ * The places `target` has besides the row `blockId`, a link alone on its row
+ * to it: its rows, its fields and the other links alone on their rows
+ * (`batchPlaceCounts`), less what this row's saved text gave it.
  */
-export function linkRowCloneOf(ctx: Ctx, blockId: string, target: string): string | null {
-  if (target === blockId || !isFileable(ctx.db, target)) return null
-  const counted = batchPlaceCounts(ctx, [target]).get(target)
-  // What this row's saved text already gave the node, taken back out.
+export function otherPlaces(ctx: Ctx, blockId: string, target: string): number {
+  const places = batchPlaceCounts(ctx, [target]).get(target)?.places ?? 0
   const own = (rawAll(
     ctx,
     `SELECT COUNT(*) FROM placements p JOIN block_links l ON l.source_id = p.block_id
@@ -324,10 +320,20 @@ export function linkRowCloneOf(ctx: Ctx, blockId: string, target: string): strin
     LIBRARY_BLOCK_ID,
     FAVORITES_BLOCK_ID,
   )[0]?.[0] as number | undefined) ?? 0
-  // Counted as one place wherever it stands; a node with a home of its own (an
-  // option, a day) keeps the older rule, as its rows do (`cloneRule`).
-  const places = (counted?.places ?? 0) - own + 1
-  return cloneRule(null, false, counted === undefined ? undefined : { ...counted, places }) ? target : null
+  return places - own
+}
+
+/**
+ * The node a link-only row draws as a clone of, or null: for a row no list
+ * brought, and for a row being typed whose text is one link to `target`,
+ * saved or not yet (docs/plans/exact-clones.md). The row counts as one place
+ * of the node wherever it is, in place of what its saved text gave it, and
+ * the node must be one the Library files, as anything placed twice is.
+ */
+export function linkRowCloneOf(ctx: Ctx, blockId: string, target: string): string | null {
+  if (target === blockId || !isFileable(ctx.db, target)) return null
+  // Counted as one place wherever it stands.
+  return otherPlaces(ctx, blockId, target) + 1 >= 2 ? target : null
 }
 
 /**
@@ -1190,6 +1196,16 @@ export function cloneTarget(
   // same way). The row stays a block holding the link, as 1c's rows do.
   if (parentId !== null && isInsideItself(ctx.db, referencedBlockId, parentId)) {
     throw AppError.invalidInput('a block cannot be placed inside itself')
+  }
+
+  // 1f. A link alone on its row whose node has no other place is a link,
+  // and stays one: it becomes a placement of the node only once the node is
+  // in a second place, as a clone (your words of 2026-11-19: "i don't want it
+  // to look and behave *like* a link. i want it to *be* a link!",
+  // docs/plans/exact-clones.md, decision 9). A row, a field and a link alone
+  // on another row count; this row doesn't.
+  if (otherPlaces(ctx, containerBlockId, referencedBlockId) === 0) {
+    throw AppError.invalidInput('a link to a node in no other place stays a link')
   }
 
   // 2. The one collision to look for: the container's parent already holds a

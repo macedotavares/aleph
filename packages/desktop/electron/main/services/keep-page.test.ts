@@ -19,7 +19,7 @@ import { createBlock, getBlockProperties, getBlockTags, updateBlock } from './bl
 import type { Ctx } from './context.js'
 import { keptPagesOf, makeKeptPage } from './keep-page.js'
 import { trashBlock } from './trash.js'
-import { convertToClone, getChildren } from './placements.js'
+import { createPlacement, getChildren } from './placements.js'
 import { deleteRendering } from './delete-rendering.js'
 import { libraryOrphans } from './library-filing.js'
 import { positionAfterLast } from './positions.js'
@@ -95,8 +95,7 @@ describe('a kept page', () => {
     // In the Library alone, named by the address it keeps: no orphan.
     expect(libraryOrphans(db).has(made.pageId)).toBe(false)
     // A place of it under a row, as pages kept before had, taken away: it stays in the Library.
-    const link = createBlock(ctx(), `[[id:${made.pageId}][On keeping pages]]`, null, row, positionAfterLast(db, row))
-    convertToClone(ctx(), link.placement.id, made.pageId, true)
+    createPlacement(ctx(), made.pageId, row, positionAfterLast(db, row), true)
     const under = getChildren(ctx(), row)
     expect(under.map((r) => r.block.id)).toEqual([made.pageId])
     expect(deleteRendering(ctx(), under[0]!.placement.id).kind).toBe('detached')
