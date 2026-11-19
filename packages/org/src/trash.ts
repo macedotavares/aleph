@@ -9,7 +9,7 @@
 // that the org file still has, after its row, and every other place as a
 // placement line, so the load builds the whole outline in one pass.
 
-import { CODE_KIND, DAYS_BLOCK_ID, codeTitle, dateOfId, dayBlockId, dayHeading, formatOrgLink, monthBlockId, monthHeading, yearBlockId } from '@aleph/shared'
+import { CODE_KIND, DAYS_BLOCK_ID, codeTitle, dateOfId, dayBlockId, dayHeading, formatOrgLink, monthBlockId, monthHeading, readDayHeading, readMonthHeading, readYearHeading, yearBlockId } from '@aleph/shared'
 import { plainOrgBlock } from './fragment.js'
 import { flattenOrgLabel, parseSolePlacementHeading } from './links.js'
 import { LIBRARY_BLOCK_ID, ROOT_BLOCK_ID, type OrgBlock } from './types.js'
@@ -162,16 +162,26 @@ function withCalendarPlaces(main: readonly OrgBlock[], trash: readonly OrgBlock[
     const chain: Array<[string, string]> = [[yearBlockId(y), String(y)], [monthBlockId(y, m), monthHeading(y, m)]]
     if (d !== null) chain.push([dayBlockId(y, m, d), dayHeading(y, m, d)])
     let parent = calendar
-    for (const [own, title] of chain) {
+    for (const [depth, [own, title]] of chain.entries()) {
       const end = subtreeEnds(out)
-      let at = end[parent]!
+      const order = dateOrder(depth + 1, title)!
+      // In date order among its siblings, as a session places it
+      // (`calendarPosition`): before the first that names a later date, or
+      // else after the last that names one. A sibling's date is its
+      // heading's, whatever its id: a month made before ids held their
+      // dates (EA13) has a random one, and by id this one went first.
+      let before = -1
+      let lastDated = -1
       let found = -1
       for (let j = parent + 1; j < end[parent]!; j = end[j]!) {
         if (out[j]!.id === own) found = j
-        // Its siblings' ids hold their dates, in their order.
-        else if (found === -1 && at === end[parent]! && (out[j]!.id ?? '') > own) at = j
+        const at = dateOrder(depth + 1, out[j]!.content)
+        if (at === null) continue
+        if (at > order && before === -1) before = j
+        lastDated = j
       }
       if (found === -1) {
+        const at = before !== -1 ? before : lastDated !== -1 ? end[lastDated]! : end[parent]!
         out.splice(at, 0, { ...plainOrgBlock(title, out[parent]!.level + 1), id: own })
         found = at
       }
@@ -179,6 +189,17 @@ function withCalendarPlaces(main: readonly OrgBlock[], trash: readonly OrgBlock[
     }
   }
   return out
+}
+
+/** The date a calendar heading names at `depth` (1 a year, 2 a month, 3 a day), as a number that sorts as the dates do; null for any other heading. */
+function dateOrder(depth: number, heading: string): number | null {
+  if (depth === 1) return readYearHeading(heading)
+  if (depth === 2) {
+    const month = readMonthHeading(heading)
+    return month === null ? null : month.y * 100 + month.m
+  }
+  const day = readDayHeading(heading)
+  return day === null ? null : day.y * 10000 + day.m * 100 + day.d
 }
 
 /** The trash file's entries: each top-level heading with its rows. */

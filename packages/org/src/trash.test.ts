@@ -4,7 +4,7 @@
 // load, and `serializeTrash` closing a drawer with them.
 
 import { describe, expect, it } from 'vitest'
-import { hostTimeZone } from '@aleph/shared'
+import { DAYS_BLOCK_ID, dayBlockId, hostTimeZone, monthBlockId, yearBlockId } from '@aleph/shared'
 import { parse as parseIn } from './parse.js'
 import { serializeTrash } from './serialize.js'
 import { emptySerializeData } from './serialize-types.js'
@@ -127,6 +127,39 @@ describe('the graft', () => {
     expect(grafted.blocks.map(b => b.id)).not.toContain(CHILD)
     expect([...grafted.trashed.keys()]).toEqual([T])
   })
+
+  // A month made before ids held their dates (EA13) has a random one, and
+  // the month a trash entry's day needs went before it by id: under a year
+  // retitled outside Aleph, which the load's sort leaves alone, it stayed
+  // first (reload.test.ts's seed 46, 2026-11-19).
+  for (const year of ['2026', '2026 retitled in Emacs']) {
+    it(`makes a day the files leave out in date order among its siblings, whatever their ids: under ${year === '2026' ? 'a year' : 'a retitled year'}`, () => {
+      const SEPT = '5273ac7f-5e14-41ed-9ac9-2e085a0f8f7e'
+      const OCT = '35b80e89-81be-4c80-961f-4cc962778f90'
+      const DEC = '01a18261-a600-7000-8000-000000000012'
+      const calendar =
+        h(1, 'Root', ROOT_BLOCK_ID) +
+        h(2, 'Calendar', DAYS_BLOCK_ID) +
+        h(3, year, yearBlockId(2026)) +
+        h(4, '2026-09 September', SEPT) +
+        h(4, '2026-10 October', OCT) +
+        h(4, '2026-12 December', DEC) +
+        h(2, 'Library', LIBRARY_BLOCK_ID)
+      const trash = entry('T', T, [`[[id:${dayBlockId(2026, 11, 5)}][2026-11-05 Thursday]]`])
+      expect(outline(calendar, trash)).toEqual([
+        `1 ${ROOT_BLOCK_ID}`,
+        `2 ${DAYS_BLOCK_ID}`,
+        `3 ${yearBlockId(2026)}`,
+        `4 ${SEPT}`,
+        `4 ${OCT}`,
+        `4 ${monthBlockId(2026, 11)}`,
+        `5 ${dayBlockId(2026, 11, 5)}`,
+        `6 ${T}`,
+        `4 ${DEC}`,
+        `2 ${LIBRARY_BLOCK_ID}`,
+      ])
+    })
+  }
 
   it('an entry with no time or no id is not the trash’s', () => {
     const trash = h(1, 'typed in Emacs', T, `:TRASHED_FROM: ${from(HOME, null)}\n`) + `* no drawer\n`

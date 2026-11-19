@@ -518,13 +518,12 @@ describe('a reload by heading builds what a full load of the new text builds', (
   // The deeper walk's seed of 2026-11-11 (`RELOAD_SEEDS=400
   // RELOAD_EDITS=6`), held at its edits. Since the corpus gained a block's
   // `:TEMPLATE_DELETED:` (2026-11-19, docs/plans/template-rows-you-delete.md)
-  // its edits are others, and they reach an older difference: the year
-  // heading retitled, its months the files leave out keep the order the
-  // index sorted them in after a reload, and a load sorts nothing under a
-  // heading that no longer reads as a year (filed in the backlog, Org file &
-  // data integrity, 2026-11-19; the last commit before it fails the same with
-  // the year retitled alone). It fails until that is fixed, and says so then.
-  it.fails('the deeper walk’s seed 46, at its edits', () => {
+  // its edits retitle the year, and reach an older difference: November, a
+  // month the files leave out that the trash's entry from 5 November needs,
+  // went first among the months by its id in a load's graft, which the
+  // load's sort set right only while the year read as one. The graft now
+  // places it by its siblings' dates (`withCalendarPlaces`, 2026-11-19).
+  it('the deeper walk’s seed 46, at its edits', () => {
     expect(compare(before => edit(before, 46, 1 + (46 % 6)).texts)).toBe('')
   })
 

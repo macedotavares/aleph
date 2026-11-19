@@ -51,7 +51,12 @@ import { listOrgFiles, readOrgTexts } from '../workspace-folder.js'
 // one whose only place is its own: out of the Library, untagged, its line
 // its own place; and counts a link-only row with rows under it as a place
 // (docs/plans/exact-clones.md).
-const RECORDED = { version: 22, digest: '4309ee341aabeb13' }
+// Version 23 makes a month or a day the files leave out, that a trash
+// entry's place needs, in date order among its siblings by their headings,
+// where it went by id, first among months with random ids: the corpus's
+// year reads as one and is sorted after, so its digest stays, and a year
+// retitled outside Aleph is not (reload.test.ts's seed 46).
+const RECORDED = { version: 23, digest: '4309ee341aabeb13' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 
