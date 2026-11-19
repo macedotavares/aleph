@@ -2680,8 +2680,9 @@ it.
   root mirrors the desktop's sidebar (Today, Home, Calendar, Library,
   Tags, the pins) and it opens on Today. A node's page shows its title
   with its tags, its note and fields, its rows, which the bullet opens in
-  place, and the nodes that link to it; a tap on a row or a link opens its
-  node. A capture is one row, its `#words` its tags, with a note and a
+  place, a place's Made here (the notes made there, newest first, as on
+  the Mac; since 2026-11-19), and the nodes that link to it; a tap on a
+  row or a link opens its node. A capture is one row, its `#words` its tags, with a note and a
   task's box; it shows under its day, faded, until a snapshot holds it.
   Search (M5) is next. It is signed with a personal team today, installed
   from Xcode, until the Developer Program's team brings TestFlight.

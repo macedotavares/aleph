@@ -75,6 +75,11 @@ export interface SnapshotNode {
   results?: string[]
   /** An orphan (O7): in the Library alone, tagged or not, with nothing naming it (since 2026-11-14). */
   orphan?: true
+  /**
+   * Where it was made, the place's id (docs/plans/where-made.md), when that
+   * place is in the snapshot: a place's page lists its Made here from these.
+   */
+  madeAt?: string
 }
 
 /** A stretch of a row's text: plain, inline code, or a link, with its emphasis (E1). */

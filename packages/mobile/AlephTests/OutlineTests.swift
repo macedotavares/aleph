@@ -179,3 +179,14 @@ private func node(titled title: String) -> String {
     #expect(mixed.c > 0.08)
     #expect(TagColors.tint("nonsense") == nil)
 }
+
+// A place's page lists Made here, the notes made there, newest first, as the
+// Mac's does (backlog 01a1ec4c-d1e4): the fixture's step was made at Project,
+// which stands in for a place.
+@Test func aPlacesPageListsTheNotesMadeThere() async {
+    let derived = await Derived.of(fixture)
+    let project = node(titled: "Project")
+    let step = node(titled: "See Ana run pnpm backlog and this, on the site")
+    #expect(derived.madeHere[project] == [step])
+    #expect(derived.madeHere[step] == nil)
+}

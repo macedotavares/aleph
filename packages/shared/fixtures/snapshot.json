@@ -1,8 +1,8 @@
 {
   "version": 1,
   "writtenAt": 1792483470250,
-  "orgSha256": "223aa0a35eec68922dabf720a5a051d89d9076d3ecdf170f1ee200058a4411b4",
-  "resultsSha256": "223aa0a35eec68922dabf720a5a051d89d9076d3ecdf170f1ee200058a4411b4",
+  "orgSha256": "52f3066fcbec037d779ccb5fae727d1349dfd68188a50b0107ae28927ace33eb",
+  "resultsSha256": "52f3066fcbec037d779ccb5fae727d1349dfd68188a50b0107ae28927ace33eb",
   "roots": {
     "home": "00000000-0000-0000-0000-000000000008",
     "library": "00000000-0000-0000-0000-000000000002",
@@ -28,22 +28,22 @@
   "fields": {
     "fb000000-0000-4000-a000-000000000001": {
       "name": "status",
-      "type": "text",
+      "type": "free",
       "multi": false
     },
-    "01a15854-6c8a-73f1-ac98-26db0bab978e": {
+    "01a15854-6c8a-7be2-ac01-7de1192d19c1": {
       "name": "rating",
       "type": "number",
       "multi": false
     },
-    "01a15854-6c8a-79ba-8e47-4533b4c475aa": {
+    "01a15854-6c8a-7fed-9df3-6728ee47fd89": {
       "name": "company",
-      "type": "text",
+      "type": "free",
       "multi": true
     },
     "key:nickname": {
       "name": "nickname",
-      "type": "text",
+      "type": "free",
       "multi": true
     }
   },
@@ -79,7 +79,7 @@
       "updated": 1792483380000,
       "rows": [
         {
-          "id": "01a15856-414a-76b7-99b1-5cdcedaed814"
+          "id": "01a15856-414a-770f-99b7-562a8b835d6e"
         },
         {
           "id": "fd000000-0000-4000-a000-000000000005"
@@ -112,15 +112,15 @@
           ]
         },
         {
-          "field": "01a15854-6c8a-73f1-ac98-26db0bab978e",
+          "field": "01a15854-6c8a-7be2-ac01-7de1192d19c1",
           "values": [
             "5"
           ]
         },
         {
-          "field": "01a15854-6c8a-79ba-8e47-4533b4c475aa",
+          "field": "01a15854-6c8a-7fed-9df3-6728ee47fd89",
           "values": [
-            "01a15854-6c8a-76c9-8b36-e7ea89b7afcd"
+            "01a15854-6c8a-7cd5-b706-a2f42cdad999"
           ]
         }
       ],
@@ -130,11 +130,10 @@
         },
         {
           "id": "fd000000-0000-4000-a000-000000000004",
-          "ref": true,
           "clone": true
         },
         {
-          "id": "01a15856-414a-7c99-83c0-ed42f3b861ed"
+          "id": "01a15856-414a-7bd5-b560-812bab03a64c"
         }
       ]
     },
@@ -189,7 +188,8 @@
           "id": "fd000000-0000-4000-a000-000000000003",
           "clone": true
         }
-      ]
+      ],
+      "madeAt": "fd000000-0000-4000-a000-000000000001"
     },
     "fd000000-0000-4000-a000-000000000003": {
       "title": "A detail",
@@ -204,17 +204,17 @@
         {
           "field": "key:nickname",
           "values": [
-            "664b8fb7-68f5-49c9-8d38-ff74e620a0e7"
+            "5d524fa4-f805-40bd-b031-8bcfbd1eaba0"
           ]
         }
       ]
     },
-    "664b8fb7-68f5-49c9-8d38-ff74e620a0e7": {
+    "5d524fa4-f805-40bd-b031-8bcfbd1eaba0": {
       "title": "Aninhas",
       "created": 1792483200000,
       "updated": 1792483200000
     },
-    "01a15856-414a-7c99-83c0-ed42f3b861ed": {
+    "01a15856-414a-7bd5-b560-812bab03a64c": {
       "title": "echo one",
       "created": 1792483380000,
       "updated": 1792483380000,
@@ -226,7 +226,7 @@
       ],
       "kind": "code"
     },
-    "01a15854-6c8a-76c9-8b36-e7ea89b7afcd": {
+    "01a15854-6c8a-7cd5-b706-a2f42cdad999": {
       "title": "Ana and Rui",
       "created": 1792483260000,
       "updated": 1792483260000,
@@ -281,7 +281,7 @@
         }
       ]
     },
-    "01a15856-414a-76b7-99b1-5cdcedaed814": {
+    "01a15856-414a-770f-99b7-562a8b835d6e": {
       "title": "Open tasks",
       "created": 1792483380000,
       "updated": 1792483380000,
@@ -355,11 +355,11 @@
       "updated": 1792450800000,
       "rows": [
         {
-          "id": "01a15856-414a-72ea-8878-076981376aa7"
+          "id": "01a15856-414a-763d-a826-292335dd8366"
         }
       ]
     },
-    "01a15856-414a-72ea-8878-076981376aa7": {
+    "01a15856-414a-763d-a826-292335dd8366": {
       "title": "Written on the day",
       "created": 1792483380000,
       "updated": 1792483380000
@@ -395,17 +395,14 @@
       "rows": [
         {
           "id": "fb000000-0000-4000-a000-000000000001",
-          "ref": true,
           "clone": true
         },
         {
-          "id": "01a15854-6c8a-73f1-ac98-26db0bab978e",
-          "ref": true,
+          "id": "01a15854-6c8a-7be2-ac01-7de1192d19c1",
           "clone": true
         },
         {
-          "id": "01a15854-6c8a-79ba-8e47-4533b4c475aa",
-          "ref": true,
+          "id": "01a15854-6c8a-7fed-9df3-6728ee47fd89",
           "clone": true
         }
       ]
@@ -439,12 +436,12 @@
       "created": 1790766000000,
       "updated": 1790766000000
     },
-    "01a15854-6c8a-73f1-ac98-26db0bab978e": {
+    "01a15854-6c8a-7be2-ac01-7de1192d19c1": {
       "title": "rating",
       "created": 1792483260000,
       "updated": 1792483260000
     },
-    "01a15854-6c8a-79ba-8e47-4533b4c475aa": {
+    "01a15854-6c8a-7fed-9df3-6728ee47fd89": {
       "title": "company",
       "created": 1792483260000,
       "updated": 1792483260000
@@ -455,11 +452,11 @@
       "updated": 1790766000000,
       "rows": [
         {
-          "id": "4a5f7097-d6af-4847-87b9-76c98306d7cb"
+          "id": "16a00f8a-5212-495c-83ca-4bbab5addcbc"
         }
       ]
     },
-    "4a5f7097-d6af-4847-87b9-76c98306d7cb": {
+    "16a00f8a-5212-495c-83ca-4bbab5addcbc": {
       "title": "Fields",
       "created": 1792483200000,
       "updated": 1792483200000,
@@ -474,10 +471,10 @@
           "id": "fb000000-0000-4000-a000-000000000001"
         },
         {
-          "id": "01a15854-6c8a-73f1-ac98-26db0bab978e"
+          "id": "01a15854-6c8a-7be2-ac01-7de1192d19c1"
         },
         {
-          "id": "01a15854-6c8a-79ba-8e47-4533b4c475aa"
+          "id": "01a15854-6c8a-7fed-9df3-6728ee47fd89"
         }
       ]
     },

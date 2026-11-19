@@ -51,6 +51,8 @@ nonisolated struct Derived: Sendable {
     let tagOf: [String: String]
     /// Each calendar day's date by its id, `2026-10-21`.
     let dayOf: [String: String]
+    /// Each place's Made here: the notes made there, newest first, as the Mac lists them.
+    var madeHere: [String: [String]] = [:]
 
     static let empty = Derived(backlinks: [:], tagOf: [:], dayOf: [:])
 
@@ -69,10 +71,17 @@ nonisolated struct Derived: Sendable {
         let backlinks = links.mapValues { from in
             from.sorted { (s.nodes[$0]?.updated ?? 0) > (s.nodes[$1]?.updated ?? 0) }
         }
+        var made: [String: [String]] = [:]
+        for (id, node) in s.nodes {
+            if let place = node.madeAt { made[place, default: []].append(id) }
+        }
         return Derived(
             backlinks: backlinks,
             tagOf: Dictionary(s.tags.map { ($1.id, $0) }, uniquingKeysWith: { a, _ in a }),
-            dayOf: Dictionary(s.days.map { ($1, $0) }, uniquingKeysWith: { a, _ in a })
+            dayOf: Dictionary(s.days.map { ($1, $0) }, uniquingKeysWith: { a, _ in a }),
+            madeHere: made.mapValues { ids in
+                ids.sorted { ((s.nodes[$0]?.created ?? 0), $0) > ((s.nodes[$1]?.created ?? 0), $1) }
+            }
         )
     }
 }

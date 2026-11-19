@@ -23,6 +23,7 @@ struct NodePage: View {
     private func page(_ node: SnapshotNode, in s: GraphSnapshot) -> some View {
         let rows = Outline.rows(of: id, in: s, open: open)
         let backlinks = graph.derived.backlinks[id] ?? []
+        let madeHere = graph.derived.madeHere[id] ?? []
         return ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 header(node, in: s)
@@ -35,6 +36,19 @@ struct NodePage: View {
                 }
                 if let day = graph.derived.dayOf[id] {
                     PendingRows(day: day)
+                }
+                // A place's notes made there, first of its relations, as on the Mac.
+                if !madeHere.isEmpty {
+                    Text("Made here")
+                        .font(Face.text(.footnote, weight: .semibold))
+                        .foregroundStyle(Ink.faint)
+                        .padding(.top, 24)
+                        .padding(.bottom, 4)
+                    ForEach(madeHere, id: \.self) { from in
+                        if let node = s.nodes[from] {
+                            RowView(row: VisibleRow(id: "made:\(from)", node: from, depth: 0, clone: false, cycle: false), node: node, isOpen: false) {}
+                        }
+                    }
                 }
                 if !backlinks.isEmpty {
                     Text("Linked from")

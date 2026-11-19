@@ -282,6 +282,14 @@ export function buildSnapshot(ctx: Ctx, data: SerializeData): GraphSnapshot | nu
   for (const def of data.propDefs) fields.set(def.id, { name: def.name, type: typeOf(def.type), multi: def.multi })
 
   const orphans = libraryOrphans(db)
+  // Where each note was made, a named place, for a place's Made here
+  // (docs/plans/where-made.md), as the Mac lists it (`madeHerePlacements`).
+  const madeAtOf = new Map(
+    db
+      .prepare('SELECT id, made_at FROM blocks WHERE made_at IS NOT NULL AND geo IS NULL AND id NOT IN (SELECT block_id FROM trash)')
+      .raw()
+      .all() as Array<[string, string]>,
+  )
   const nodes: Record<string, SnapshotNode> = {}
   for (const id of reached) {
     const [content, created, updated] = data.blocks.get(id)!
@@ -313,6 +321,8 @@ export function buildSnapshot(ctx: Ctx, data: SerializeData): GraphSnapshot | nu
     const rows = rowsOf(id)
     if (rows.length > 0) node.rows = rows
     if (orphans.has(id)) node.orphan = true
+    const madeAt = madeAtOf.get(id)
+    if (madeAt !== undefined && reached.has(madeAt)) node.madeAt = madeAt
     nodes[id] = node
   }
 

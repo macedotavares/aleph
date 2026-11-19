@@ -76,6 +76,8 @@ nonisolated struct SnapshotNode: Decodable, Sendable {
     /// A search node's results, in its order.
     let results: [String]?
     let orphan: Bool?
+    /// Where it was made, a place's id, when the place is in the snapshot.
+    var madeAt: String? = nil
 }
 
 nonisolated struct FieldValues: Decodable, Sendable {

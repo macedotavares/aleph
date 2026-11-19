@@ -5,6 +5,7 @@
 // written on its cadence, at quit, and never once the session is gone.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { stampMadeAt } from '../services/places.js'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -206,6 +207,9 @@ describe('the snapshot is the one a fresh load of the file builds', () => {
     try {
       // A row with a link, code, emphasis and a web link.
       updateBlock(ctx, STEP, `See *[[id:${PERSON}][Ana]]* run ~pnpm backlog~ and /this/, on [[https://example.com][the site]]`, null)
+      // A note made at a place: a place's Made here on the phone
+      // (docs/plans/where-made.md), the place PROJECT standing in for one.
+      stampMadeAt(ctx, [STEP], PROJECT)
       // A clone, and a mention's clone, a reference.
       createPlacement(ctx, DETAIL, HOME, 'zz')
       createPlacement(ctx, PERSON, PROJECT, 'zz', true)
@@ -283,6 +287,9 @@ describe('the snapshot is the one a fresh load of the file builds', () => {
       // Clones and the reference.
       expect(n[STEP]!.rows).toEqual([{ id: DETAIL, clone: true }])
       expect(n[PROJECT]!.rows).toContainEqual({ id: PERSON, clone: true })
+      // Where a note was made, which a place's Made here lists.
+      expect(n[STEP]!.madeAt).toBe(PROJECT)
+      expect(n[PERSON]!.madeAt).toBeUndefined()
       // Home in its view: by text, high to low, the done tasks left out
       // (the project's status, Done, ticks its box).
       expect(n[PROJECT]!.task).toBe('done')
