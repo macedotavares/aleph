@@ -78,7 +78,13 @@ function tracksExpandedKeys(key: string, defaultCollapsed: boolean): boolean {
   // separate thing to go find. The main outliner runs defaultCollapsed,
   // and without this the properties panel inherited that and started life
   // collapsed on every node.
-  if (key.startsWith('searchpanel:') || key.endsWith(':props')) return false
+  //
+  // portal: — the node an Alt+click opens in a portal shows its own rows;
+  // the portal runs defaultCollapsed, so every row under them starts closed
+  // (2026-11-19: Aleph's portal opened all 17,746 rows under it, at every
+  // depth, and Aleph hung for 46 s). A cycle's portal key starts `cycle:`
+  // and stays closed.
+  if (key.startsWith('searchpanel:') || key.startsWith('portal:') || key.endsWith(':props')) return false
   return defaultCollapsed
 }
 

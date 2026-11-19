@@ -40,6 +40,25 @@ describe('the collapse store', () => {
     expect(commands).toBe(first)
   })
 
+  it('opens a portal’s node and leaves every row under it closed', () => {
+    // Aleph's portal opened all 17,746 rows under it and hung for 46 s
+    // (2026-11-19): the portal runs defaultCollapsed, its node's key open.
+    function Row({ id }: { id: string }) {
+      return <span data-id={id}>{useCollapsed(id) ? 'closed' : 'open'}</span>
+    }
+    const view = render(
+      <CollapseProvider storageKey={null} defaultCollapsed>
+        <Row id="portal:host:node" />
+        <Row id="child" />
+        <Row id="cycle:portal:host:node" />
+      </CollapseProvider>,
+    )
+    const state = (id: string) => view.container.querySelector(`[data-id="${id}"]`)!.textContent
+    expect(state('portal:host:node')).toBe('open')
+    expect(state('child')).toBe('closed')
+    expect(state('cycle:portal:host:node')).toBe('closed')
+  })
+
   it('renders a row that reads several keys when one of them changes', () => {
     let renders = 0
     let toggle: (key: string) => void = () => {}

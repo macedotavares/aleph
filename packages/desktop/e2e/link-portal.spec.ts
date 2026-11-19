@@ -1,4 +1,5 @@
-// Link portals (Alt+click a link): switching targets, and inside References.
+// Link portals (Alt+click a link): switching targets, inside References, and
+// how much of its node a portal opens.
 
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith } from './workspace.js'
@@ -115,6 +116,69 @@ test('a portal opens whole: no frame shows its box without its rows', async () =
     // It grew: more than one frame between nothing and its full height.
     const full = Math.max(...shown.map((f) => f.h))
     expect(shown.filter((f) => f.h < full - 0.5).length).toBeGreaterThan(0)
+  } finally {
+    await ws.close()
+  }
+})
+
+// A node with rows two levels deep and two holders that name it, People.
+const NODE = 'aa000000-0000-4000-a000-0000000007c1'
+const PEOPLE = 'aa000000-0000-4000-a000-0000000007c2'
+const DEEP = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Host [[id:${NODE}][Lardo]]
+*** Lardo
+${drawer(NODE)}**** first level
+***** second level
+*** Ana
+:PROPERTIES:
+:ID: aa000000-0000-4000-a000-0000000007c3
+:CREATED: ${STAMP}
+:company: [[id:${NODE}][Lardo]]
+:END:
+*** Rui
+:PROPERTIES:
+:ID: aa000000-0000-4000-a000-0000000007c4
+:CREATED: ${STAMP}
+:company: [[id:${NODE}][Lardo]]
+:END:
+** Properties
+${drawer('00000000-0000-0000-0000-000000000005')}*** company
+:PROPERTIES:
+:ID: ${PEOPLE}
+:CREATED: ${STAMP}
+:TYPE: search-result
+:MULTI: false
+:INVERSE: People
+:END:
+`
+
+test('a portal opens its node one level, its groups closed, and the page keeps its own', async () => {
+  // Alt+click on Aleph opened all 17,746 rows under it, at every depth, and
+  // Aleph hung for 46 s (2026-11-19, your answer: one level).
+  const ws = await launchWith(DEEP)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    const host = page.locator('.outline-item-row', { hasText: /^Host/ }).first()
+    await host.locator('.inline-link', { hasText: 'Lardo' }).click({ modifiers: ['Alt'] })
+    const portal = page.locator('.portal-view')
+    await expect(portal.locator('.block-editor-input', { hasText: /^first level$/ })).toBeVisible()
+    await expect(portal.locator('.block-editor-input', { hasText: /^second level$/ })).toHaveCount(0)
+    // Its Relations group shows its heading and count, closed until a click.
+    const people = portal.locator('.references-subsection', { hasText: 'People' })
+    await expect(people.locator('.disclosure-toggle')).not.toHaveClass(/is-expanded/)
+    await expect(people.locator('.disclosure-toggle-count')).toHaveText('(2)')
+    await expect(people.locator('.block-editor-input', { hasText: /^Ana$/ })).toHaveCount(0)
+    await people.locator('.disclosure-toggle').click()
+    await expect(people.locator('.block-editor-input', { hasText: /^Ana$/ })).toBeVisible()
+    await people.locator('.disclosure-toggle').click()
+    // The node's own page keeps its group open, as it starts there.
+    await page.locator(`.outline-item-row[data-row-block-id="${NODE}"] .outline-item-bullet`).first().dblclick()
+    await expect(page.locator('.hoist-title')).toHaveText(['Lardo'])
+    const onPage = page.locator('.inverse-relations-section .references-subsection', { hasText: 'People' })
+    await expect(onPage.locator('.disclosure-toggle')).toHaveClass(/is-expanded/)
+    await expect(onPage.locator('.block-editor-input', { hasText: /^Ana$/ })).toBeVisible()
   } finally {
     await ws.close()
   }

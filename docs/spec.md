@@ -3397,7 +3397,11 @@ without leaving the page:
 - **Alt+click** opens a peek: the linked node's row, children and
   properties, editable in place under the row, with a close button and an
   add-child row. Escape or a second Alt+click closes it, and Alt+click on
-  another link swaps it. It works inside References too.
+  another link swaps it. It works inside References too. It opens one
+  level: the node's own rows, each closed, as rows on a page start, and
+  its Relations and References groups closed, a click opening each; it
+  remembers what you open in it apart from the page (2026-11-19: a peek
+  that opened every row under Aleph hung the app for 46 s).
 
 An inline link is accent text on a hairline underline that fills in on
 hover. A link to a tagged node takes the tag's colour instead, the blend for
@@ -3542,8 +3546,10 @@ icon, so a row under a tagged page reads "Library › José" (your word of
 2026-11-16); a node the Library holds itself shows no path, but in the
 Trash. Entries start collapsed, can't be dragged or indented, and don't show as pills. A
 double-click on an entry's bullet hoists along its path. Under a row each
-group shows 20 entries at a time (Tagged with this 200, a named section
-500), with "Show more…". At a page's foot a longer group scrolls through
+group shows 20 entries at a time (Tagged with this 200), with "Show
+more…" under it: nothing windows a list there, so each entry mounts as a
+row (a named section showed 500 until 2026-11-19, 340 ms to open Phase 1's
+row). At a page's foot a longer group scrolls through
 every entry, read by window as the view reaches it (EA10, 2026-10-27).
 
 The search criterion "references" (§6.7) matches the same links, clones and

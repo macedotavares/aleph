@@ -1436,6 +1436,25 @@ counts. A past version History opens skips the count (`days: false`).
 `day-rows.test.ts` holds that a load leaves no whole count to the first
 read.
 
+### E37 — A portal opened every row under its node *(critical)*
+
+Found 2026-11-19 by Miguel: Alt+click on "Aleph" on 19 November held the
+app for a long time. Measured on a copy of showoff: the portal mounted
+17,746 rows (Aleph's backlog, every row open at every depth, each with its
+Properties), 10,424 calls, frozen stretches up to 5.9 s, 46 s to settle. The
+portal's collapse store started rows open, where a page's starts them
+closed. A Relations group under an open row showed its first 500 entries at
+once, also open: opening Phase 1's row mounted 536 rows, 338 ms frozen.
+**Fixed the same day** (Miguel's answer: one level): a portal opens its node
+and its own rows, each closed (`portal:` keys open in a `defaultCollapsed`
+store), its Relations and References groups closed and remembered apart
+from the page (`InsidePortal`); a group under a row shows 20 entries at a
+time (`ENTRIES_PAGE`), as References did. The same Alt+click mounts 12 rows
+with 26 calls and no long task, Phase 1's row 56 rows and none.
+`e2e/link-portal.spec.ts` and `e2e/inverse-relations.spec.ts` hold both.
+A row's own children past 500 still mount 500 at once (EA10's "Show 500
+more"), until VZ3 windows them.
+
 ## Measured and fine
 
 - **Typing**: a word is 22 calls and one save at every size; the save's

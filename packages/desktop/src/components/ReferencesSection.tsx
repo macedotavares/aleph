@@ -14,6 +14,7 @@ import { GRAPH_SETTLED_TOPIC } from '../services/data-version-bridge.js'
 import { READ_PAST_VIEW } from '../lib/row-window.js'
 import { RowWindow } from './outliner/RowWindow.js'
 import { CollapseProvider } from '../contexts/CollapseContext.js'
+import { InsidePortal } from '../contexts/PortalContext.js'
 import { ExpansionDepthBoundary } from '../contexts/ExpansionDepthContext.js'
 import { ListedBlockEntry, type EntryAction } from './ListedBlockEntry.js'
 import { ClonedBlockEntry } from './ClonedBlockEntry.js'
@@ -327,7 +328,13 @@ export function ReferenceSubsection({
   windowed,
 }: ReferenceSubsectionProps) {
   const under = useContext(RememberUnder)
-  const [expanded, setExpanded] = useRememberedState(under === null ? null : `${under}:${title}`, defaultExpanded)
+  // Inside a portal every group starts closed, a click opening it, and a
+  // portal remembers its groups apart: the page's own stay as they were left.
+  const inPortal = useContext(InsidePortal)
+  const [expanded, setExpanded] = useRememberedState(
+    under === null ? null : `${inPortal ? 'portal:' : ''}${under}:${title}`,
+    defaultExpanded && !inPortal,
+  )
   const scrolls = windowed !== undefined && total > entries.length
   // The entries' rows while open, for the visible-rows model; a window
   // registers the rows it holds.

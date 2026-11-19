@@ -27,7 +27,7 @@ export function InverseRelationsSection({
   onNavigateAbsolute,
 }: {
   blockId: string
-  /** On the block's own page, where a long section scrolls through every entry (EA10); under a row, "Show more…" reads 500 more. */
+  /** On the block's own page, where a long section scrolls through every entry (EA10); under a row, it shows 20 and "Show more…" reads 20 more (`ENTRIES_PAGE`). */
   atPage?: boolean
   onHoist: (blockId: string, ancestorIds: string[], fullPath?: string[]) => void
   onNavigateAbsolute: (blockId: string, fullPath: string[]) => void

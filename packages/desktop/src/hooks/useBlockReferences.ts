@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { BlockReferences, BlockWithPlacement, ReferenceEntry, UnlinkedMentions } from '@aleph/shared'
+import { ENTRIES_PAGE, type BlockReferences, type BlockWithPlacement, type ReferenceEntry, type UnlinkedMentions } from '@aleph/shared'
 import { localDataService, trackNamed } from '../services/local-data-service.js'
 import { linkTargetsOf, useShowBlocks, useTopicVersion, useTopicVersions, useTravelLanding } from '../contexts/DataVersion.js'
 import { FILE_LINKS_TOPIC, GRAPH_SETTLED_TOPIC } from '../services/data-version-bridge.js'
@@ -7,7 +7,8 @@ import { CLIPPINGS_TOPIC } from '../lib/land-changes.js'
 import { useShownCheck } from '../lib/shown-check.js'
 import { keepUnchangedReferences, keepUnchangedRows, samePlaces } from '../lib/keep-rows.js'
 
-const PAGE_SIZE = 20
+// A page of each group's entries under a row (`ENTRIES_PAGE`), "Show more…" reading the next.
+const PAGE_SIZE = ENTRIES_PAGE
 
 interface PropertyPagination {
   offset: number

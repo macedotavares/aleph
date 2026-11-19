@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { LIST_FIRST_WINDOW, inverseSectionName, type InverseRelation } from '@aleph/shared'
+import { ENTRIES_PAGE, LIST_FIRST_WINDOW, inverseSectionName, type InverseRelation } from '@aleph/shared'
 import { linkTargetsOf, useShowBlocks, useTopicVersion, useTopicVersions } from '../contexts/DataVersion.js'
 import { PROPERTY_DEFINITIONS_TOPIC } from '../services/data-version-bridge.js'
 import { localDataService } from '../services/local-data-service.js'
@@ -32,8 +32,10 @@ const NONE: InverseRelation[] = []
 /**
  * The named sections under a block's Properties (inverse relations,
  * docs/plans/part-of-and-inverse.md): who points at it, by the name their
- * field's definition gives, each with its first 500 entries and its total;
- * `more` reads 500 more of each (EA10). Read again when what points at it
+ * field's definition gives, each with its first entries and its total, and
+ * `more` as many more of each: 500 on its page, where a group scrolls by
+ * window (EA10), and 20 under a row, where each entry mounts as a row
+ * (`ENTRIES_PAGE`). Read again when what points at it
  * changes, an entry's block changes or moves, or a definition changes
  * (`inverse:<id>`, EA6), and when its References are bumped. On a place's
  * own page (`atPage`), the notes made there come first, as Made here
@@ -44,8 +46,9 @@ export function useInverseRelations(blockId: string, enabled = true, atPage = fa
   const definitions = useTopicVersion(PROPERTY_DEFINITIONS_TOPIC)
   const own = useTopicVersions([`inverse:${blockId}`, `references:${blockId}`])
   const [sections, setSections] = useState<InverseRelation[]>(NONE)
-  const [limit, setLimit] = useState({ blockId, count: LIST_FIRST_WINDOW })
-  const count = limit.blockId === blockId ? limit.count : LIST_FIRST_WINDOW
+  const step = atPage ? LIST_FIRST_WINDOW : ENTRIES_PAGE
+  const [limit, setLimit] = useState({ blockId, count: step })
+  const count = limit.blockId === blockId ? limit.count : step
   // The block the last read was for: every open row reads, and one with no
   // sections sets nothing, so it renders nothing more.
   const readFor = useRef<string | null>(null)
@@ -69,7 +72,7 @@ export function useInverseRelations(blockId: string, enabled = true, atPage = fa
     () => (atPage ? Promise.resolve(true) : anyNamed(definitions)).then((any) => (any ? localDataService.getInverseRelations(blockId, count, atPage) : NONE)),
     sections,
   )
-  const more = useCallback(() => setLimit({ blockId, count: count + LIST_FIRST_WINDOW }), [blockId, count])
+  const more = useCallback(() => setLimit({ blockId, count: count + step }), [blockId, count, step])
   return { sections: enabled ? sections : NONE, more }
 }
 

@@ -255,3 +255,35 @@ test('a field on two tags sets each one’s heading and switch apart, and the va
     await ws.close()
   }
 })
+
+test('under a row a group shows 20 of its entries, and Show more… 20 more', async () => {
+  // Under a row nothing windows a list: Relations' first 500 mounted at
+  // once held the window 340 ms opening Phase 1's row (2026-11-19).
+  const holders = Array.from({ length: 25 }, (_, i) => {
+    const n = String(i + 1).padStart(2, '0')
+    return `*** Holder ${n}\n${drawer(`ie000000-0000-4000-a000-0000000001${n}`, `:company: [[id:${LARDO}][Lardo]]\n`)}`
+  }).join('')
+  const org = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Lardo
+${drawer(LARDO)}**** a row of its own, so the row opens
+${holders}** Properties
+${drawer('00000000-0000-0000-0000-000000000005')}*** company
+${drawer(COMPANY, ':TYPE: search-result\n:MULTI: false\n:INVERSE: People\n')}`
+  const ws = await launchWith(org)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    await page.locator(`.outline-item-row[data-row-block-id="${LARDO}"] .outline-item-toggle`).first().click()
+    // Lardo's row is the one with Relations on Home.
+    const people = page.locator('.inverse-relations-section .references-subsection', { hasText: 'People' })
+    await expect(people.locator('.disclosure-toggle-count')).toHaveText('(25)')
+    const entries = people.locator('.block-editor-input', { hasText: /^Holder \d\d$/ })
+    await expect(entries).toHaveCount(20)
+    await people.locator('.references-load-more').click()
+    await expect(entries).toHaveCount(25)
+    await expect(people.locator('.references-load-more')).toHaveCount(0)
+  } finally {
+    await ws.close()
+  }
+})

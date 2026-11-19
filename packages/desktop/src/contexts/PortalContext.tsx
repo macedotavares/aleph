@@ -31,6 +31,13 @@ interface PortalContextValue {
 
 const PortalContext = createContext<PortalContextValue | null>(null)
 
+/**
+ * True inside a portal's view (`PortalView`). A References or Relations
+ * group there starts closed, its heading and count alone, until a click
+ * opens it: nothing a peek shows grows on its own (2026-11-19).
+ */
+export const InsidePortal = createContext(false)
+
 // Kept for the session per outline, as a row's References are
 // (`ReferencesContext`): a page that mounts again shows its portals open.
 export function PortalProvider({ children, rememberAs = null }: { children: ReactNode; rememberAs?: string | null }) {

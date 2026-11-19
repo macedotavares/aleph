@@ -3,6 +3,7 @@ import { RANK } from '../lib/visible-rows.js'
 import { useCallback, useEffect, useRef } from 'react'
 import { generateKeyBetween } from '@aleph/shared'
 import { CollapseProvider } from '../contexts/CollapseContext.js'
+import { InsidePortal } from '../contexts/PortalContext.js'
 import { useHoldReveal } from '../contexts/RevealGate.js'
 import { ExpansionDepthBoundary } from '../contexts/ExpansionDepthContext.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
@@ -147,7 +148,12 @@ function PortalPanel({
           properties followed). A fresh row per target, with its own collapse
           state. Not keyed by `linkId`: the old target stays on screen until
           the new one loads, and a row remounted then seeds the old text. */}
-      <CollapseProvider key={target.item.block.id} storageKey={null} rememberAs={`portal:${target.item.block.id}`}>
+      {/* The node shows its own rows, each closed, as rows on a page start:
+          a portal that opened every row under it at every depth hung Aleph
+          (2026-11-19, Alt+click on Aleph: 17,746 rows, 46 s). Its Relations
+          and References groups start closed too (`InsidePortal`). */}
+      <CollapseProvider key={target.item.block.id} storageKey={null} rememberAs={`portal:${target.item.block.id}`} defaultCollapsed>
+        <InsidePortal.Provider value>
         <ExpansionDepthBoundary>
         <OutlineItem
           item={target.item}
@@ -175,6 +181,7 @@ function PortalPanel({
           belowSlotAppend={<AddBlockRow onAdd={handleAddChild} makesRow />}
         />
         </ExpansionDepthBoundary>
+        </InsidePortal.Provider>
       </CollapseProvider>
     </div>
   )

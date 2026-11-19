@@ -15,6 +15,15 @@ import type { BlockWithPlacement } from './block.js'
 export const LIST_FIRST_WINDOW = 500
 
 /**
+ * How many entries a References or Relations group under a row shows at a
+ * time, "Show more…" under it reading as many again. Under a row nothing
+ * windows a list, so every entry mounts as a row: Relations' 500 at once
+ * held the window 340 ms opening Phase 1's row (2026-11-19). A group at a
+ * page's foot scrolls through every entry by window (EA10) instead.
+ */
+export const ENTRIES_PAGE = 20
+
+/**
  * Where a window starts. A row is named by its placement id; `index` is
  * where the caller last saw it, which the read takes when the row has left
  * the list.
