@@ -3676,7 +3676,10 @@ a view, set on a parent or a search node and kept in the file on it
   stops matching stays until you leave it, and so does a row new to the
   list. Kept in the drawer as `:FILTER_QUERY:`. A search node lists by its query
   and has no filter; the Library filters by its orphans. The phone shows
-  the list unfiltered for now.
+  the list as filtered, with its line under the page's title or the open
+  row (since 2026-11-19): the Mac runs each list's filter beside its search
+  nodes' queries, and the snapshot carries the rows it shows under each
+  node.
 - **Show.** The field the list sorts by shows on each row by itself, muted
   at the row's right edge, its tags following its text, so a sorted list's
   values end on one edge; Show adds other fields or takes that one off. Values read as their

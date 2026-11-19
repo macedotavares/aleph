@@ -84,6 +84,15 @@ export function snapshotProblems(v: unknown): string[] {
       if (!Array.isArray(n['results'])) out.push(`${at}.results is not a list`)
       else (n['results'] as unknown[]).forEach((r, i) => known(r, `${at}.results[${i}]`))
     }
+    if (n['filter'] !== undefined) {
+      const f = n['filter']
+      if (!obj(f) || typeof f['matched'] !== 'number' || typeof f['total'] !== 'number' || !obj(f['shown'])) out.push(`${at}.filter is not a filter`)
+      else for (const [parent, ids] of Object.entries(f['shown'])) {
+        known(parent, `${at}.filter.shown`)
+        if (!Array.isArray(ids)) out.push(`${at}.filter.shown[${parent}] is not a list`)
+        else (ids as unknown[]).forEach((r, i) => known(r, `${at}.filter.shown[${parent}][${i}]`))
+      }
+    }
     if (n['fields'] !== undefined) {
       if (!Array.isArray(n['fields'])) out.push(`${at}.fields is not a list`)
       else (n['fields'] as unknown[]).forEach((f, i) => {

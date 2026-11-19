@@ -190,3 +190,35 @@ private func node(titled title: String) -> String {
     #expect(derived.madeHere[project] == [step])
     #expect(derived.madeHere[step] == nil)
 }
+
+@Test func aFilteredListShowsTheRowsItsFilterShowsUnderTheirParents() throws {
+    // The Mac's filter, run into the snapshot (docs/plans/view-filter.md):
+    // Plans shows Review and Meetings, and Meetings its budget call alone.
+    let json = """
+    {"version":1,"writtenAt":0,"orgSha256":"","resultsSha256":"",
+     "roots":{"home":"plans","library":"plans","calendar":"plans","tags":"plans","pinned":[]},
+     "days":{},"tags":{},"fields":{},
+     "nodes":{
+      "plans":{"title":"Plans","created":0,"updated":0,
+        "rows":[{"id":"review"},{"id":"holidays"},{"id":"meetings"}],
+        "filter":{"matched":2,"total":6,"shown":{"plans":["review","meetings"],"meetings":["call"]}}},
+      "review":{"title":"Q1 budget review","created":0,"updated":0,"rows":[{"id":"detail"}]},
+      "detail":{"title":"a detail of it","created":0,"updated":0},
+      "holidays":{"title":"Holidays","created":0,"updated":0},
+      "meetings":{"title":"Meetings","created":0,"updated":0,"rows":[{"id":"call"},{"id":"standup"}]},
+      "call":{"title":"the budget call","created":0,"updated":0},
+      "standup":{"title":"standup","created":0,"updated":0}
+     }}
+    """
+    let s = try JSONDecoder().decode(GraphSnapshot.self, from: Data(json.utf8))
+    #expect(s.nodes["plans"]?.filter == SnapshotFilter(matched: 2, total: 6, shown: ["plans": ["review", "meetings"], "meetings": ["call"]]))
+    let top = Outline.rows(of: "plans", in: s, open: [])
+    #expect(top.map(\.node) == ["review", "meetings"])
+    // Review matched with its rows left out: nothing to open. Meetings opens on its call.
+    #expect(top[0].holds == false)
+    #expect(top[1].holds == true)
+    let opened = Outline.rows(of: "plans", in: s, open: Set(top.map(\.id)))
+    #expect(opened.map(\.node) == ["review", "meetings", "call"])
+    // Its own page, opened from the list, shows all of its rows.
+    #expect(Outline.rows(of: "meetings", in: s, open: []).map(\.node) == ["call", "standup"])
+}

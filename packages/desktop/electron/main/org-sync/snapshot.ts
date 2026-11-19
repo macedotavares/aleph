@@ -18,7 +18,9 @@
 //
 // Every search node's results follow the build, off the save path: each
 // query takes a turn of the event loop of its own, and a clause by meaning
-// asks the vectors the Mac already holds.
+// asks the vectors the Mac already holds. So does each filtered list's
+// filter (docs/plans/view-filter.md), the rows it shows under each node,
+// from the session's keeper (`services/list-filter.ts`).
 //
 // When (your answer, 2026-10-20): 10 s after the last save, at most 60 s
 // after the first save it hasn't taken, after a reload from the file, at
@@ -26,6 +28,7 @@
 // quit. A quit can't wait for a search: it writes the outline with the last
 // run's results and says so (`resultsSha256`), and the next open runs them.
 
+import type { Database } from 'better-sqlite3'
 import { readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { auditScope } from '../audit.js'
@@ -47,6 +50,7 @@ import {
   type GraphSnapshot,
   type LinkPiece,
   type PrimitiveType,
+  type SnapshotFilter,
   type SnapshotNode,
   type SnapshotRun,
   type TagColorValue,
@@ -60,6 +64,7 @@ import { SETTINGS_DIR } from '../workspace-settings.js'
 import { listCalendarDays } from '../services/calendar-blocks.js'
 import { soleLinkTarget } from '../services/canonical.js'
 import type { Ctx } from '../services/context.js'
+import { listFilterShown } from '../services/list-filter.js'
 import { VALUE_IS_FILLED_SQL } from '../services/filled-values.js'
 import { libraryOrphans } from '../services/library-filing.js'
 import { batchLinkOnlyTargets, batchPlaceCounts, cloneRule } from '../services/placements.js'
@@ -413,11 +418,53 @@ export function searchNodesOf(snapshot: GraphSnapshot): string[] {
   return Object.entries(snapshot.nodes).flatMap(([id, node]) => (node.kind === 'search' ? [id] : []))
 }
 
-/** `snapshot` with `results` on its search nodes, run on the file `sha`; a result it doesn't hold is left out. */
+/**
+ * The filtered lists a snapshot holds, which `filterResults` runs: each node
+ * whose view filters its list, a search node aside, whose View has no
+ * filter (docs/plans/view-filter.md).
+ */
+export function filteredListsOf(db: Database, snapshot: GraphSnapshot): string[] {
+  const ids = db.prepare('SELECT block_id FROM block_views WHERE where_query IS NOT NULL ORDER BY block_id').pluck().all() as string[]
+  return ids.filter(id => Object.hasOwn(snapshot.nodes, id) && snapshot.nodes[id]!.kind !== 'search' && getBlockView(db, id)?.where != null)
+}
+
+/**
+ * Each filtered list's filter, as the snapshot carries it, each list in a
+ * turn of its own, as `searchResults` runs its queries. Null when `stop`
+ * says the run is over.
+ */
+export async function filterResults(
+  ctx: Ctx,
+  lists: readonly string[],
+  stop: () => boolean = () => false,
+): Promise<Map<string, SnapshotFilter> | null> {
+  const out = new Map<string, SnapshotFilter>()
+  for (const id of lists) {
+    await nextTurn()
+    if (stop() || !ctx.db.open) return null
+    try {
+      const filter = await listFilterShown(ctx, id)
+      if (filter !== null) out.set(id, filter)
+    } catch (err) {
+      if (stop() || !ctx.db.open) return null
+      console.error(`[snapshot] the filter of ${id} could not be run; its list shows whole:`, err)
+    }
+  }
+  return stop() ? null : out
+}
+
+/**
+ * `snapshot` with `results` on its search nodes, run on the file `sha`; a
+ * result it doesn't hold is left out. With `filters`, each list `lists`
+ * names filtered takes its filter: a list whose filter went since the run
+ * takes none.
+ */
 export function withResults(
   snapshot: GraphSnapshot,
   results: ReadonlyMap<string, readonly string[]>,
   sha: string,
+  filters: ReadonlyMap<string, SnapshotFilter> = new Map(),
+  lists: ReadonlySet<string> = new Set(filters.keys()),
 ): GraphSnapshot {
   for (const [id, ids] of results) {
     if (!Object.hasOwn(snapshot.nodes, id)) continue
@@ -425,6 +472,16 @@ export function withResults(
     if (node.kind !== 'search') continue
     const held = ids.filter(r => Object.hasOwn(snapshot.nodes, r))
     if (held.length > 0) node.results = held
+  }
+  for (const [id, filter] of filters) {
+    if (!lists.has(id) || !Object.hasOwn(snapshot.nodes, id)) continue
+    const shown: Record<string, string[]> = {}
+    for (const [parent, ids] of Object.entries(filter.shown)) {
+      if (!Object.hasOwn(snapshot.nodes, parent)) continue
+      const held = ids.filter(r => Object.hasOwn(snapshot.nodes, r))
+      if (held.length > 0) shown[parent] = held
+    }
+    snapshot.nodes[id]!.filter = { matched: filter.matched, total: filter.total, shown }
   }
   snapshot.resultsSha256 = sha
   return snapshot
@@ -450,6 +507,16 @@ function resultsOf(snapshot: GraphSnapshot): Map<string, string[]> {
   for (const [id, node] of Object.entries(snapshot.nodes)) {
     const results = (node as { results?: unknown } | null)?.results
     if (Array.isArray(results)) out.set(id, results.filter((r): r is string => typeof r === 'string'))
+  }
+  return out
+}
+
+/** The filters a snapshot holds, by list. */
+function filtersOf(snapshot: GraphSnapshot): Map<string, SnapshotFilter> {
+  const out = new Map<string, SnapshotFilter>()
+  for (const [id, node] of Object.entries(snapshot.nodes)) {
+    const filter = (node as { filter?: SnapshotFilter } | null)?.filter
+    if (filter !== undefined && typeof filter === 'object' && filter !== null) out.set(id, filter)
   }
   return out
 }
@@ -514,6 +581,8 @@ export class SnapshotWriter {
   private closed = false
   /** The last run's results, and the file they were run on. */
   private results: Map<string, string[]> | null = null
+  /** The last run's filters, by list, run with its results. */
+  private filters: Map<string, SnapshotFilter> | null = null
   private resultsSha = ''
   /**
    * The snapshot the open found current, by its hashes alone: its results
@@ -536,6 +605,7 @@ export class SnapshotWriter {
       const raw: unknown = JSON.parse(readFileSync(join(this.session.folder, SETTINGS_DIR, SNAPSHOT_FILE), 'utf8'))
       if (!isGraphSnapshot(raw) || raw.resultsSha256 !== sha.resultsSha256) return
       this.results = resultsOf(raw)
+      this.filters = filtersOf(raw)
       this.resultsSha = raw.resultsSha256
     } catch {
       // The next run rebuilds the results.
@@ -608,7 +678,8 @@ export class SnapshotWriter {
       const snapshot = buildSnapshot(ctx, loadSerializeData(ctx.db))
       if (snapshot === null) return
       this.keptResults()
-      writeSnapshot(this.session.folder, withResults(snapshot, this.results ?? new Map(), this.resultsSha))
+      const filters = this.filters ?? new Map<string, SnapshotFilter>()
+      writeSnapshot(this.session.folder, withResults(snapshot, this.results ?? new Map(), this.resultsSha, filters, new Set(filteredListsOf(ctx.db, snapshot))))
     } catch (err) {
       console.error('[snapshot] the last snapshot could not be written:', err)
     }
@@ -641,17 +712,23 @@ export class SnapshotWriter {
       if (snapshot === null || this.closed) return
       const stop = () => late || this.closed || this.session.ctx()?.db !== ctx.db
       const { kept, putBack } = this.takeChanged()
-      const results = await Promise.race([searchResults(ctx, snapshot.searchNodes, stop, kept), waited])
-      if (results === null) putBack()
+      const ran = async () => {
+        const results = await searchResults(ctx, snapshot.searchNodes, stop, kept)
+        const filters = results === null ? null : await filterResults(ctx, snapshot.filteredLists, stop)
+        return results === null || filters === null ? null : { results, filters }
+      }
+      const run = await Promise.race([ran(), waited])
+      if (run === null) putBack()
       // Closed meanwhile, or a reload replaced the index: the close writes
       // the snapshot of the new one.
-      if (this.closed || (results === null && !late)) return
-      if (results !== null) {
-        this.results = results
+      if (this.closed || (run === null && !late)) return
+      if (run !== null) {
+        this.results = run.results
+        this.filters = run.filters
         this.resultsSha = snapshot.orgSha256
       }
       this.keptResults()
-      await builds.write(this.results ?? new Map(), this.resultsSha, this.session.siteIcons())
+      await builds.write(this.results ?? new Map(), this.resultsSha, this.session.siteIcons(), this.filters ?? new Map())
     } catch (err) {
       console.error('[snapshot] the last snapshot could not be written:', err)
     } finally {
@@ -697,17 +774,20 @@ export class SnapshotWriter {
       const built = performance.now() - start
       const searched = performance.now()
       const { kept, putBack } = this.takeChanged()
-      const results = await searchResults(ctx, snapshot.searchNodes, () => this.closed || this.session.ctx()?.db !== ctx.db, kept)
-      if (results === null) {
+      const stop = () => this.closed || this.session.ctx()?.db !== ctx.db
+      const results = await searchResults(ctx, snapshot.searchNodes, stop, kept)
+      const filters = results === null ? null : await filterResults(ctx, snapshot.filteredLists, stop)
+      if (results === null || filters === null) {
         putBack()
         return
       }
       this.results = results
+      this.filters = filters
       this.resultsSha = snapshot.orgSha256
       const written = performance.now()
-      await builds.write(results, snapshot.orgSha256, this.session.siteIcons())
+      await builds.write(results, snapshot.orgSha256, this.session.siteIcons(), filters)
       console.log(
-        `[snapshot] written: built in ${Math.round(built)} ms, ${results.size} searches in ` +
+        `[snapshot] written: built in ${Math.round(built)} ms, ${results.size} searches and ${filters.size} filters in ` +
           `${Math.round(written - searched)} ms, written in ${Math.round(performance.now() - written)} ms`,
       )
     } catch (err) {

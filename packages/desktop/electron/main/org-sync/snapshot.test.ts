@@ -38,7 +38,7 @@ import { createWorkspaceSession, type WorkspaceSession } from '../workspace-sess
 import { loadWorkspace } from './load.js'
 import { OrgWriter } from './org-writer.js'
 import { loadSerializeData } from './serialize-data.js'
-import { buildSnapshot, searchNodesOf, searchResults, SnapshotWriter, withResults } from './snapshot.js'
+import { buildSnapshot, filteredListsOf, filterResults, searchNodesOf, searchResults, SnapshotWriter, withResults } from './snapshot.js'
 import { snapshotsHere, startSnapshotThread } from './snapshot-builds.js'
 import { DB_FILENAME } from '../db/index.js'
 import { readFolderText, saveFolder, writeFolderText } from './test-support.js'
@@ -116,7 +116,8 @@ async function snapshotOf(ctx: Ctx, data = loadSerializeData(ctx.db)): Promise<G
   const snapshot = buildSnapshot(ctx, data)
   if (snapshot === null) throw new Error('the index holds no record of the file')
   const results = await searchResults(ctx, searchNodesOf(snapshot))
-  return withResults(snapshot, results!, snapshot.orgSha256)
+  const filters = await filterResults(ctx, filteredListsOf(ctx.db, snapshot))
+  return withResults(snapshot, results!, snapshot.orgSha256, filters!)
 }
 
 /**
@@ -338,6 +339,65 @@ describe('the snapshot is the one a fresh load of the file builds', () => {
       writer.uninstall()
       db.close()
       fresh?.close()
+    }
+  })
+})
+
+// --- a filtered list (docs/plans/view-filter.md) --------------------------------------
+
+const PLANS = 'f1000000-0000-4000-a000-000000000001'
+const REVIEW = 'f1000000-0000-4000-a000-000000000002'
+const REVIEW_DETAIL = 'f1000000-0000-4000-a000-000000000003'
+const HOLIDAYS = 'f1000000-0000-4000-a000-000000000004'
+const MEETINGS = 'f1000000-0000-4000-a000-000000000005'
+const CALL = 'f1000000-0000-4000-a000-000000000006'
+const STANDUP = 'f1000000-0000-4000-a000-000000000007'
+const WITH_FILTER = SOURCE.replace(
+  h(3, 'Ana', PERSON, ':nickname: Aninhas\n'),
+  h(3, 'Ana', PERSON, ':nickname: Aninhas\n') +
+    h(3, 'Plans', PLANS, `:FILTER_QUERY: {"filter":{"kind":"all","children":[{"kind":"text","text":"budget"}]}}\n`) +
+    h(4, 'Q1 budget review', REVIEW) +
+    h(5, 'a detail of it', REVIEW_DETAIL) +
+    h(4, 'Holidays', HOLIDAYS) +
+    h(4, 'Meetings', MEETINGS) +
+    h(5, 'the budget call', CALL) +
+    h(5, 'standup', STANDUP),
+)
+
+describe('a filtered list on the phone', () => {
+  let root: string
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'aleph-snapshot-'))
+  })
+  afterEach(() => {
+    rmSync(root, { recursive: true, force: true })
+  })
+
+  // The phone showed a filtered list whole (filed 2026-11-16): the snapshot
+  // carries the rows its filter shows, each under its parents, and its counts.
+  it('carries the rows its filter shows under each node, and how many it matches of all', async () => {
+    writeFolderText(root, WITH_FILTER)
+    const db = openIndex(join(root, 'index'), root)
+    const ctx: Ctx = { db, requestOrgSync: () => {} }
+    try {
+      const snapshot = await snapshotOf(ctx)
+      // The rows stay whole; the filter says which show.
+      expect(snapshot.nodes[PLANS]!.rows!.map(r => r.id)).toEqual([REVIEW, HOLIDAYS, MEETINGS])
+      const filter = snapshot.nodes[PLANS]!.filter!
+      expect(filter.matched).toBe(2)
+      expect(filter.total).toBe(6)
+      expect(Object.keys(filter.shown).sort()).toEqual([MEETINGS, PLANS].sort())
+      expect([...filter.shown[PLANS]!].sort()).toEqual([MEETINGS, REVIEW].sort())
+      expect(filter.shown[MEETINGS]).toEqual([CALL])
+      // A list with no filter carries none.
+      expect(snapshot.nodes[HOME]!.filter).toBeUndefined()
+      expect(snapshotProblems(snapshot)).toEqual([])
+      // A filter that went since the run is left off.
+      const unfiltered = buildSnapshot(ctx, loadSerializeData(db))!
+      const ran = (await filterResults(ctx, [PLANS]))!
+      expect(withResults(unfiltered, new Map(), '', ran, new Set()).nodes[PLANS]!.filter).toBeUndefined()
+    } finally {
+      db.close()
     }
   })
 })

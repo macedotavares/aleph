@@ -38,6 +38,9 @@ struct RowView: View {
                         .foregroundStyle(Ink.muted)
                         .lineSpacing(2)
                 }
+                if isOpen, let filter = node.filter, node.kind != "search" {
+                    FilterLine(filter: filter)
+                }
                 if isOpen, let fields = node.fields, !fields.isEmpty {
                     FieldsView(fields: fields)
                         .padding(.top, 3)
@@ -55,7 +58,7 @@ struct RowView: View {
     }
 
     private var bullet: some View {
-        let content = !row.cycle && Outline.hasContent(node)
+        let content = !row.cycle && (row.holds ?? Outline.hasContent(node))
         return Bullet(glyph: glyph, tint: tint, closedWithContent: content && !isOpen)
             .frame(height: line)
             .frame(width: 24, alignment: .leading)
@@ -221,5 +224,18 @@ struct FieldsView: View {
             }
         }
         return out
+    }
+}
+
+/// A filtered list's line, as the Mac's view chip says it: how many rows its
+/// filter matches, of every row under it (docs/plans/view-filter.md).
+struct FilterLine: View {
+    let filter: SnapshotFilter
+
+    var body: some View {
+        Text("Filtered: \(filter.matched) of \(filter.total)")
+            .font(Face.text(.footnote))
+            .foregroundStyle(Ink.muted)
+            .accessibilityLabel("\(filter.matched) of the \(filter.total) rows under it match the filter, each shown under its parents.")
     }
 }

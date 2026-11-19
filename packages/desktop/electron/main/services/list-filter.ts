@@ -14,7 +14,7 @@
 // `list-filter.test.ts` holds the shown rows to a whole run of the query
 // over the list's rows, after each write of a walk.
 
-import { formatViewWhere, parseViewWhere, type ChangeSet, type SearchQuery } from '@aleph/shared'
+import { formatViewWhere, parseViewWhere, type ChangeSet, type SearchQuery, type SnapshotFilter } from '@aleph/shared'
 import type { Ctx } from './context.js'
 import { statement } from '../db/statements.js'
 import { compileQuery, retestBlocks, type CompiledQuery } from './search.js'
@@ -284,4 +284,18 @@ export function holdFilterRow(ctx: Ctx, list: string, row: string | null): void 
 export async function listFilterCounts(ctx: Ctx, list: string): Promise<{ matched: number; total: number } | null> {
   const kept = (await ctx.filters?.ready(ctx, list)) ?? null
   return kept === null ? null : { matched: kept.matchedRows, total: kept.rows.size }
+}
+
+/**
+ * A filtered list as the phone's snapshot carries it (`SnapshotFilter`): its
+ * counts, and the nodes of the rows it shows under each node, by the
+ * session's keeper, or built here for a context with none (the tests).
+ * Null for a list with no filter.
+ */
+export async function listFilterShown(ctx: Ctx, list: string): Promise<SnapshotFilter | null> {
+  const kept = await (ctx.filters ?? new ListFilters()).ready(ctx, list)
+  if (kept === null) return null
+  const shown: Record<string, string[]> = {}
+  for (const [parent, rows] of kept.shownIn) shown[parent] = [...new Set(rows.map((id) => kept.rows.get(id)!.block))]
+  return { matched: kept.matchedRows, total: kept.rows.size, shown }
 }

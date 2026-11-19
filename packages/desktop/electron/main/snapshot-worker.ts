@@ -27,7 +27,7 @@ port.on('message', (message: SnapshotRequest) => {
       break
     case 'write':
       try {
-        builder.write(new Map(message.results), message.sha, message.siteIcons)
+        builder.write(new Map(message.results), message.sha, message.siteIcons, new Map(message.filters))
         reply({ id: message.id, written: true })
       } catch (err) {
         reply({ id: message.id, error: err instanceof Error ? err.message : String(err) })

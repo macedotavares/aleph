@@ -80,6 +80,22 @@ export interface SnapshotNode {
    * place is in the snapshot: a place's page lists its Made here from these.
    */
   madeAt?: string
+  /**
+   * Its list's filter (docs/plans/view-filter.md), run by the Mac, as a
+   * search node's results are: the rows under it show only where `shown`
+   * names them, at every depth, until a list with a filter of its own.
+   */
+  filter?: SnapshotFilter
+}
+
+/** A filtered list as the Mac shows it: the rows its filter matches, each under its parents. */
+export interface SnapshotFilter {
+  /** The rows under the list its filter matches: the 3 of "Filtered: 3 of 12". */
+  matched: number
+  /** Every row under the list, at any depth: the 12. */
+  total: number
+  /** Each node under the list whose rows show any, by its id: the nodes of the rows it shows, in no order. */
+  shown: Record<string, string[]>
 }
 
 /** A stretch of a row's text: plain, inline code, or a link, with its emphasis (E1). */

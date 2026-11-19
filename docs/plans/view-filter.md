@@ -85,8 +85,15 @@ and Show paths, its criteria all in its query.
   row, "None" until asked for. A search node's panel has no Filter, and
   Completed only while its file holds one. The Library's view keeps no
   filter.
-- **Not built**: the phone. The snapshot places each list by its view
-  without the filter, so the phone shows a filtered list whole; filed.
+- **The phone** (built 2026-11-19): the snapshot carries each filtered
+  list's `filter`, its counts and the nodes of the rows it shows under each
+  node, which the main process runs from the session's keeper beside the
+  search nodes' queries (`filterResults` in `org-sync/snapshot.ts`, a
+  clause by meaning reading the vectors the Mac holds). The phone draws a
+  list's rows within the nearest filter above them, as `ListFilterContext`
+  carries it, a row's bullet opening only on the rows shown under it, and
+  the line "Filtered: 3 of 12" under the page's title or an open row.
+  `snapshot.test.ts` and the phone's `OutlineTests` hold it.
 - Checks: `list-filter.test.ts` (shown rows equal to a fresh build after
   each step of the writer's walk, four filters, and every list whose rows
   changed named), `views.test.ts` (`:FILTER_QUERY:` round trip, an empty group

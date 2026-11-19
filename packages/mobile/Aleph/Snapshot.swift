@@ -78,6 +78,17 @@ nonisolated struct SnapshotNode: Decodable, Sendable {
     let orphan: Bool?
     /// Where it was made, a place's id, when the place is in the snapshot.
     var madeAt: String? = nil
+    /// Its list's filter, run by the Mac: the rows under it show only where it names them.
+    var filter: SnapshotFilter? = nil
+}
+
+/// A filtered list as the Mac shows it: the rows its filter matches, each under its parents.
+nonisolated struct SnapshotFilter: Decodable, Sendable, Equatable {
+    /// The rows under the list its filter matches, of `total`, every row under it: "3 of 12".
+    let matched: Int
+    let total: Int
+    /// The nodes of the rows each node under the list shows, by its id.
+    let shown: [String: [String]]
 }
 
 nonisolated struct FieldValues: Decodable, Sendable {

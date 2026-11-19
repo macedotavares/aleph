@@ -10,6 +10,8 @@ nonisolated struct VisibleRow: Identifiable, Sendable, Equatable {
     let clone: Bool
     /// The row holds a node above it on its own path, so it stops there.
     let cycle: Bool
+    /// Whether it has something to open, where a list's filter decides; nil: as its node has.
+    var holds: Bool? = nil
 }
 
 nonisolated enum Outline {
@@ -24,21 +26,43 @@ nonisolated enum Outline {
         !children(of: node).isEmpty || !(node.fields ?? []).isEmpty
     }
 
+    /// The filter a node's rows show by: its own list's, else the one it sits under,
+    /// as the Mac carries a list's filter down its outline (docs/plans/view-filter.md).
+    static func filter(of node: SnapshotNode, above: SnapshotFilter?) -> SnapshotFilter? {
+        node.kind == "search" ? above : (node.filter ?? above)
+    }
+
+    /// The rows `node` shows within `filter`: those it names under the node, or every row with none.
+    /// A search node's results are its own.
+    static func children(of id: String, _ node: SnapshotNode, within filter: SnapshotFilter?) -> [Row] {
+        let all = children(of: node)
+        guard let filter, node.kind != "search" else { return all }
+        let shown = Set(filter.shown[id] ?? [])
+        return all.filter { shown.contains($0.id) }
+    }
+
     /// The rows a page shows under `page`, those in `open` opened.
     static func rows(of page: String, in snapshot: GraphSnapshot, open: Set<String>) -> [VisibleRow] {
         var out: [VisibleRow] = []
-        func walk(_ id: String, key: String, depth: Int, path: Set<String>) {
+        func walk(_ id: String, key: String, depth: Int, path: Set<String>, above: SnapshotFilter?) {
             guard let node = snapshot.nodes[id] else { return }
-            for (i, row) in children(of: node).enumerated() where snapshot.nodes[row.id] != nil {
+            let within = filter(of: node, above: above)
+            for (i, row) in children(of: id, node, within: within).enumerated() where snapshot.nodes[row.id] != nil {
                 let k = "\(key)/\(i):\(row.id)"
                 let cycle = path.contains(row.id)
-                out.append(VisibleRow(id: k, node: row.id, depth: depth, clone: row.clone == true, cycle: cycle))
+                var visible = VisibleRow(id: k, node: row.id, depth: depth, clone: row.clone == true, cycle: cycle)
+                // Under a filter, a row opens on the rows it shows there: its bullet says so.
+                if within != nil, let child = snapshot.nodes[row.id] {
+                    let under = children(of: row.id, child, within: filter(of: child, above: within))
+                    visible.holds = !under.isEmpty || !(child.fields ?? []).isEmpty
+                }
+                out.append(visible)
                 if !cycle, open.contains(k) {
-                    walk(row.id, key: k, depth: depth + 1, path: path.union([row.id]))
+                    walk(row.id, key: k, depth: depth + 1, path: path.union([row.id]), above: within)
                 }
             }
         }
-        walk(page, key: "", depth: 0, path: [page])
+        walk(page, key: "", depth: 0, path: [page], above: nil)
         return out
     }
 }

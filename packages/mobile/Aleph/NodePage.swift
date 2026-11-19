@@ -85,6 +85,9 @@ struct NodePage: View {
             if let fields = node.fields, !fields.isEmpty {
                 FieldsView(fields: fields).padding(.top, 4)
             }
+            if let filter = node.filter, node.kind != "search" {
+                FilterLine(filter: filter).padding(.top, 4)
+            }
         }
         .padding(.top, 8)
     }
