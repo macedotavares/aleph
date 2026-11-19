@@ -9,6 +9,9 @@
 // on the row beside its cell, puts the caret at the nearer side; a
 // double-click opens its text with the caret under the pointer; `#` typed
 // beside it keeps its text wrapping. Read from the pixels, in both themes.
+// Each node shows whole in two places, Home and Trips, so its rows are
+// clones and rest as pills (docs/plans/exact-clones.md: a node's only row
+// outside the Library is the node itself, and draws its text).
 
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { colourDistance, elementInk, mainColour, textInk, type Rgb } from './ink.js'
@@ -30,7 +33,10 @@ ${drawer('pb000000-0000-4000-a000-000000000010')}*** [[id:${LONG}][${TEXT}]]
 ${drawer('pb000000-0000-4000-a000-000000000011')}*** [[id:${SHORT}][Rio de Janeiro]]
 ${drawer('pb000000-0000-4000-a000-000000000012')}*** A plain row below
 ${drawer('pb000000-0000-4000-a000-000000000013')}*** see [[id:${LONG}][the trip]] again
-${drawer('pb000000-0000-4000-a000-000000000014')}** Library
+${drawer('pb000000-0000-4000-a000-000000000014')}*** Trips, where both show whole again
+${drawer('pb000000-0000-4000-a000-000000000015')}**** [[id:${LONG}][${TEXT}]]
+**** [[id:${SHORT}][Rio de Janeiro]]
+** Library
 ${drawer('00000000-0000-0000-0000-000000000002')}*** ${TEXT}  :viagem:
 ${drawer(LONG)}*** Rio de Janeiro
 ${drawer(SHORT)}** Tags
@@ -214,7 +220,9 @@ const RIO = 'pb000000-0000-4000-a000-0000000000e2'
 const LISBON = 'pb000000-0000-4000-a000-0000000000e3'
 const FIELD_ORG = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
-${drawer('00000000-0000-0000-0000-000000000008')}** Library
+${drawer('00000000-0000-0000-0000-000000000008')}*** [[id:${RIO}][Rio de Janeiro]]
+*** [[id:${LISBON}][Lisbon Harbour]]
+** Library
 ${drawer('00000000-0000-0000-0000-000000000002')}*** Write the thing  :task:
 ${drawer('pb000000-0000-4000-a000-0000000000e4', ':estado: [[id:pb000000-0000-4000-a000-0000000000e5][in progress]]\n')}**** [[id:${RIO}][Rio de Janeiro]]
 ${drawer('pb000000-0000-4000-a000-0000000000e6')}**** [[id:${LISBON}][Lisbon Harbour]]
