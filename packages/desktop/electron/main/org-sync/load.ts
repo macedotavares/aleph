@@ -92,6 +92,12 @@ export interface LoadOptions {
    * a past version History reads has none.
    */
   graph?: boolean
+  /**
+   * How full each day is, counted as the load ends (E35). False leaves every
+   * day to count at the first read, as for a past version History opens,
+   * whose calendar picker nobody opens.
+   */
+  days?: boolean
 }
 
 /**
@@ -279,7 +285,7 @@ export function loadIntoSqlite(db: Database, content: string, opts: LoadOptions 
       else buildGraph(db)
       graphTriggersBack()
     }
-    dayRowsBack?.()
+    dayRowsBack?.(opts.days !== false)
     if (searchIndex) db.prepare('DELETE FROM search_fts_paused').run()
   })
 

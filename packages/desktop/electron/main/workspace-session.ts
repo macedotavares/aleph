@@ -2169,7 +2169,7 @@ export function createWorkspaceSession(
           : {
               history,
               // A past version's graph is left to a read that needs it (EA14b).
-              versions: new VersionIndexes(history, (db, content) => loadFiles(db, content, { zone, graph: false }), workspaceKey(folder)),
+              versions: new VersionIndexes(history, (db, content) => loadFiles(db, content, { zone, graph: false, days: false }), workspaceKey(folder)),
             }),
       },
       homePath,

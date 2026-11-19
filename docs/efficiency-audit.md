@@ -1417,6 +1417,15 @@ workspace reaches 20,000 days after 55 years. It passes a quarter second
 once, the first picker after each load. **Fix** direction: count the days
 as the load writes them. **Test**: a load leaves no day to count.
 
+**Fixed 2026-11-19** (EA15b part 5a): a load counts every day as it ends
+(`fillDayRows`, `services/day-rows.ts`), day by day, a seek down from each,
+which measured faster than one statement over the whole calendar (2.7 ms
+against 21 ms on showoff's 8,052 blocks). A load runs in the jobs process
+since part 8, so the main process counts none; the first picker reads the
+counts. A past version History opens skips the count (`days: false`).
+`day-rows.test.ts` holds that a load leaves no whole count to the first
+read.
+
 ## Measured and fine
 
 - **Typing**: a word is 22 calls and one save at every size; the save's

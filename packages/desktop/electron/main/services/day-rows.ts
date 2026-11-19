@@ -75,8 +75,8 @@ export function settleDayRows(db: Database): void {
   if (pending.length === 0) return
   db.transaction(() => {
     if (pending.length > WHOLE_PAST || pending.includes('*')) {
-      statement(db, 'DELETE FROM day_rows').run()
-      for (const day of statement(db, ALL_DAYS, { pluck: true }).all() as string[]) recount(db, day)
+      fillDayRows(db)
+      return
     } else {
       const days = new Set<string>()
       for (const id of pending) for (const day of daysAbove(db, id)) days.add(day)
@@ -86,15 +86,32 @@ export function settleDayRows(db: Database): void {
   })()
 }
 
-/** A load rests the log's triggers and leaves every day to count at the first read; the returned call puts them back. */
-export function restDayRowsTriggers(db: Database): () => void {
+/**
+ * Every day's rows counted again, the log emptied: a statement a day, each a
+ * seek down from it, which measured faster than one statement over the
+ * whole calendar (2.7 ms against 21 ms at 8,052 blocks, 255 days).
+ */
+export function fillDayRows(db: Database): void {
+  statement(db, 'DELETE FROM day_rows').run()
+  for (const day of statement(db, ALL_DAYS, { pluck: true }).all() as string[]) recount(db, day)
+  statement(db, 'DELETE FROM day_rows_pending').run()
+}
+
+/**
+ * A load rests the log's triggers; the returned call puts them back and
+ * counts every day as the load leaves it, in the jobs process that runs a
+ * load, so the first picker after it reads its counts where it counted
+ * every day on the main process (E35: 0.54 s at 500k).
+ */
+export function restDayRowsTriggers(db: Database): (count?: boolean) => void {
   const triggers = db
     .prepare("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND name GLOB 'day_rows_*'")
     .all() as Array<{ name: string; sql: string }>
   for (const t of triggers) db.exec(`DROP TRIGGER ${t.name}`)
-  return () => {
+  return (count = true) => {
     for (const t of triggers) db.exec(t.sql)
-    db.prepare("INSERT OR IGNORE INTO day_rows_pending (id) VALUES ('*')").run()
+    if (count) fillDayRows(db)
+    else db.prepare("INSERT OR IGNORE INTO day_rows_pending (id) VALUES ('*')").run()
   }
 }
 

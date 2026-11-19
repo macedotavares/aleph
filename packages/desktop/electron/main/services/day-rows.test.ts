@@ -2,7 +2,8 @@
 // answers of 2026-11-13; migration v27): after each write of a walk, the
 // kept counts equal a count of the whole calendar, every level down, each
 // block once, the trash counting for nothing; the busiest day is the
-// counts' top; and a load leaves every day to count at the first read.
+// counts' top; and a load counts every day as it ends, leaving none to count
+// at the first read (E35).
 
 import { describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -85,6 +86,10 @@ function rng(seed: number): () => number {
 describe('each day’s rows, kept', () => {
   it('counts every row under a day once a load is read, and the month’s days and the busiest day', () => {
     withCtx((ctx) => {
+      // The load counted them: no whole count is left for the first read
+      // (E35), only the anchors seeded after it, under Root, which no day is.
+      expect(ctx.db.prepare('SELECT id FROM day_rows_pending').pluck().all()).not.toContain('*')
+      expect(ctx.db.prepare('SELECT day_id, rows FROM day_rows').all()).toEqual([{ day_id: DAY(4), rows: 2 }])
       expect(kept(ctx)).toEqual({ [DAY(4)]: 2 })
       expect(getDayRows(ctx, 2026, 11)).toEqual({ days: [[4, 2]], busiest: 2 })
       expect(getDayRows(ctx, 2026, 10)).toEqual({ days: [], busiest: 2 })

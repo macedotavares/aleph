@@ -143,6 +143,13 @@ and a million can't open until part 8 lands (E28). And the plan already
 expected part 8's process to take the idle check, so part 1d is built
 once, there. The order is now: part 8, then 1d inside it, then 2 to 7.
 
+**2026-11-19, overnight.** Part 2 (E22) waits on its plan: 62 files of the
+main process read a value's label, and the plan says which of them read the
+node's name instead, with you, before code. Part 5a (E35) was built ahead
+of it, holding no design choice: a load counts every day as it ends, in the
+jobs process. Part 5b (E34, a long list's kept length) is next of the parts
+with no question.
+
 ### Part 1, E30: a save by heading (planned 2026-11-14)
 
 **What a save costs today**, timed on the grown 100k workspace by a script
