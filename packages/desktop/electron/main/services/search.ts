@@ -15,7 +15,7 @@ import { inOrderQuery, matchQuery } from './search-match.js'
 import { notCode } from './code-blocks.js'
 import { DATE_END_MOMENT_SQL, DATE_FIRST_DAY_SQL, DATE_LAST_DAY_SQL, DATE_START_MOMENT_SQL } from './date-values.js'
 import { getBlockView, placeInView } from './views.js'
-import { CALENDAR_BLOCK_IDS_SQL, calendarBlockSql } from './calendar-blocks.js'
+import { CALENDAR_BLOCK_IDS_SQL, calendarBlockSql, isCalendarBlock } from './calendar-blocks.js'
 import { countUpTo, planning } from './candidates.js'
 import { settleCounts, tagCarrierCounts } from './kept-counts.js'
 import { liveAmong } from './library-filing.js'
@@ -1141,6 +1141,13 @@ export function setBlockKind(ctx: Ctx, blockId: string, kind: string | null): vo
     ctx.db.prepare('SELECT EXISTS(SELECT 1 FROM property_definitions WHERE id = ?)').pluck().get(blockId) === 1
   ) {
     throw AppError.invalidInput('A property cannot be turned into a search node.')
+  }
+  // A year, month or day of the calendar is its date's heading, which no
+  // kind changes: a day given one wrote a heading the files can't place, and
+  // the trash file named the rows around it otherwise than a full render
+  // (backlog 01a1e692-b414, the save walk's step 1219).
+  if (normalized !== null && isCalendarBlock(ctx.db, blockId)) {
+    throw AppError.invalidInput('A year, month or day of the calendar keeps no kind.')
   }
   // A tag block is written as a tag, whose heading is its name and whose
   // drawer has no `:KIND:`: it has no room for code (C3).

@@ -11,7 +11,7 @@ import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { serializeWorkspace } from '../org-sync/sync.js'
 import type { Ctx } from './context.js'
-import { addTag, createBlock, getBlock, updateBlock } from './blocks.js'
+import { addTag, createBlock, getBlock, getOrCreateDate, updateBlock } from './blocks.js'
 import { resolveCanonicalTarget } from './canonical.js'
 import { setCodeHeader } from './code-blocks.js'
 import { readGraph } from '../../../test-support/graph-read.js'
@@ -59,6 +59,20 @@ function withCtx<T>(fn: (ctx: Ctx) => T): T {
 }
 
 describe('a code block in the index (C3)', () => {
+  // backlog 01a1e692-b414: a day given a kind wrote a heading the files can't
+  // place, and the trash file named the rows around it otherwise than a
+  // full render.
+  it('is no calendar year, month or day: they keep no kind', () => {
+    withCtx((ctx) => {
+      const { dayId, monthId, yearId } = getOrCreateDate(ctx, 2026, 10, 4)
+      for (const id of [dayId, monthId, yearId]) {
+        expect(() => setBlockKind(ctx, id, 'code')).toThrow(/keeps no kind/)
+        expect(() => setBlockKind(ctx, id, 'search')).toThrow(/keeps no kind/)
+        expect(getBlock(ctx, id).kind ?? null).toBeNull()
+      }
+    })
+  })
+
   it('loads with its code, its kind and its header, and lists so', () => {
     withCtx((ctx) => {
       expect(getBlock(ctx, CODE)).toMatchObject({ kind: 'code', content: CODE_TEXT, codeHeader: 'sh' })

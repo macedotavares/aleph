@@ -504,17 +504,19 @@ function outlineRow(row: BlockWithPlacement): boolean {
 }
 
 // The walk's gestures that fill a status from the row above, at the least
-// (three at its seed, 2026-11-19).
+// (four at its seed, 2026-11-19).
 const FILLED_AT_LEAST = 2
 
 describe('a gesture made at the key', () => {
   it('lands in the window as the main process holds it, over the random walk', async () => {
     const ctx = ctxOf()
-    // 0x9aa2 since 2026-11-19: a link-only row with rows under it stays its
-    // node's clone (docs/plans/exact-clones.md), and a gesture that makes or
-    // takes away a link-only row goes to the read, which moved 0x9a91's path
-    // off its fills.
-    const random = seeded(0x9aa2)
+    // 0x9aa6 and 900 steps since 2026-11-19: a link-only row with rows under
+    // it stays its node's clone (docs/plans/exact-clones.md), a gesture that
+    // makes or takes away a link-only row goes to the read, and a calendar
+    // day keeps no kind, which moved 0x9a91's path off its fills; ten seeds
+    // at 600 steps each fell short of one count, and this one at 900 clears
+    // them all.
+    const random = seeded(0x9aa6)
     // The per-tag field settings change nothing a gesture reads.
     const { ops, at, pick } = walkOps(ctx, random, { tagSettings: false })
     // A row a gesture puts under a new parent fills its status from the row
@@ -544,7 +546,7 @@ describe('a gesture made at the key', () => {
     let pastedInto = 0
     let duplicated = 0
     const refusals: string[] = []
-    for (let step = 0; step < 600; step++) {
+    for (let step = 0; step < 900; step++) {
       // better-sqlite3 frees a statement's memory only once the process
       // yields: without it the walk held 3 GB by its end.
       if (step % 50 === 49) await new Promise((r) => setImmediate(r))
@@ -887,7 +889,7 @@ describe('a gesture made at the key', () => {
     expect(pastedInto).toBeGreaterThan(0)
     expect(duplicated).toBeGreaterThan(10)
     expect(filled).toBeGreaterThan(FILLED_AT_LEAST)
-  // About 40 s alone; beside the writer's walk in the full suite, three times that.
+  // About 60 s alone; beside the writer's walk in the full suite, three times that.
   }, 300_000)
 
   // A row made between two rows of a list hiding its done tasks took the

@@ -18,6 +18,7 @@ import { materializeSearchAsPlain } from '../services/search-node.js'
 import { flushEdit, turnIntoCode, turnIntoText } from '../services/code-block.js'
 import { serializeEditorDOM } from '../lib/editor-dom.js'
 import { useIsTagBlock } from './useTagColors.js'
+import { useIsCalendarBlock } from './useIsCalendarBlock.js'
 import { useHistory } from '../contexts/HistoryContext.js'
 import { graphNodeOf } from './useGraphMembership.js'
 
@@ -109,8 +110,12 @@ export function useBlockMenuActions(
   // synthesised heading that has no room for a kind at all. Neither is
   // offered the conversion; the main process refuses it as well.
   const definitionTypes = usePropertyDefinitionTypes()
+  // A year, month or day of the calendar keeps no kind (the main process
+  // refuses one), so it is offered none.
+  const isCalendar = useIsCalendarBlock(blockId) === true
   const kindIsFixed =
     surfaceKindFixed ||
+    isCalendar ||
     (blockKind !== null && CONTAINER_KINDS.includes(blockKind as BlockKind)) ||
     (definitionTypes?.has(blockId) ?? false)
 
