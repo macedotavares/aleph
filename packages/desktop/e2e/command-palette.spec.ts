@@ -50,6 +50,27 @@ test('Cmd+K lists the actions with their keys, and runs one', async () => {
 
 // A row the palette opened under the resting pointer took the selection,
 // so Enter ran it (the backlog, 2026-10-24).
+// Your Inbox of 2026-11-18: with the theme set in Settings, Cmd+K offered
+// the theme you were on. It offers the other two.
+test('Cmd+K offers every theme but the one set in Settings', async () => {
+  const ws = await launchWith(SOURCE)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Home')
+    await page.keyboard.press('Meta+,')
+    await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Appearance' }).click()
+    await page.locator('.settings-pane').getByRole('radio', { name: 'Dark' }).click()
+    await page.getByRole('button', { name: 'Close settings' }).click()
+    await page.keyboard.press('Meta+k')
+    await page.keyboard.type('theme', { delay: 20 })
+    const names = palette(ws).locator('.palette-item-name')
+    await expect(names).toContainText(['Theme: Auto', 'Theme: Light'])
+    expect(await names.allTextContents()).not.toContain('Theme: Dark')
+  } finally {
+    await ws.close()
+  }
+})
+
 test('Enter runs the best match wherever the pointer rests', async () => {
   const ws = await launchWith(SOURCE)
   const { page } = ws

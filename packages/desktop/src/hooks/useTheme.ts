@@ -96,8 +96,8 @@ function store(pref: ThemePreference): void {
   }
 }
 
-// The hooks mounted in this window (a Settings pane's), told of a theme
-// that arrived from another window so their control follows.
+// The hooks mounted in this window (a Settings pane's, the palette's), told
+// of a theme set in this window or another so each follows.
 const mounted = new Set<(pref: ThemePreference) => void>()
 
 /**
@@ -137,9 +137,13 @@ export function useTheme(): {
     }
   }, [])
 
+  // Every holder in this window takes it, the palette's offer among them, as
+  // the other windows do (Cmd+K offered the theme you were on, your Inbox of
+  // 2026-11-18).
   const setPreference = useCallback((next: ThemePreference) => {
-    setPref(next)
     store(next)
+    for (const tell of mounted) tell(next)
+    setPref(next)
   }, [])
 
   return { preference, setPreference }
