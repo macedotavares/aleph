@@ -6,6 +6,10 @@ enum Route: Hashable {
     case today
     case node(String)
     case diagnostics
+    #if DEBUG
+    /// `-AlephDay 2026-11-18`: a day's page, to check it by screenshot.
+    case day(String)
+    #endif
 }
 
 @Observable
@@ -21,6 +25,7 @@ final class Navigator {
         // with the folder's picker up, to check them by screenshot.
         // `-AlephRoute root` opens on the list itself, its footer in view.
         if let id = UserDefaults.standard.string(forKey: "AlephRoute") { path = id == "root" ? [] : [.node(id)] }
+        if let day = UserDefaults.standard.string(forKey: "AlephDay") { path = [.day(day)] }
         if UserDefaults.standard.bool(forKey: "AlephChooseFolder") { path = []; choosingFolder = true }
         #endif
     }
@@ -95,9 +100,14 @@ struct RootView: View {
                 SidebarView()
                     .navigationDestination(for: Route.self) { route in
                         switch route {
-                        case .today: TodayPage()
-                        case .node(let id): NodePage(id: id, title: graph.derived.dayOf[id].flatMap(dayTitle))
+                        case .today: DayPage()
+                        case .node(let id):
+                            // A day opened from the Calendar is a day's page, with its controls.
+                            if let day = graph.derived.dayOf[id] { DayPage(start: day) } else { NodePage(id: id) }
                         case .diagnostics: DiagnosticsView()
+                        #if DEBUG
+                        case .day(let day): DayPage(start: day)
+                        #endif
                         }
                     }
             }

@@ -107,36 +107,6 @@ struct NodePage: View {
     }
 }
 
-/// Today: the day node of the phone's date, or an empty day when the desktop hasn't made it.
-struct TodayPage: View {
-    @Environment(Graph.self) private var graph
-
-    var body: some View {
-        let today = dayString(.now)
-        let title = Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide))
-        if let id = graph.snapshot?.days[today] {
-            NodePage(id: id, title: title)
-        } else {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(title).font(Face.text(.title2, weight: .semibold)).foregroundStyle(Ink.ink)
-                        .padding(.bottom, 16)
-                    if graph.pending(on: today).isEmpty {
-                        Text("Nothing yet today.").foregroundStyle(Ink.faint)
-                    }
-                    PendingRows(day: today)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 20)
-                .padding(.top, 8)
-                .outlineType()
-            }
-            .titleOnceScrolled(title)
-            .captureButton()
-        }
-    }
-}
-
 /// A day's page title, `Tuesday, 21 October`, from its date.
 func dayTitle(_ day: String) -> String? {
     let parts = day.split(separator: "-").compactMap { Int($0) }
