@@ -1,5 +1,10 @@
 # The Library is a node's home; clones look like clones
 
+**Revised 2026-11-19** ([`exact-clones.md`](./exact-clones.md)): D5 is
+reversed. A node's only row is the node, whatever made it, an @-mention
+included, and an untagged node whose only place is a mention leaves the
+Library. D4's rule counts a link-only row with rows under it as a place.
+
 `TASKS.md`, [CRITICAL] 2026-09-27: two clones of one node behave
 differently. In `showoff.org`, "clone pill inconsistency" is in Home and on
 27 September. Enter and Tab after the pill add a child to the node in Home,

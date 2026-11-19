@@ -47,7 +47,11 @@ import { listOrgFiles, readOrgTexts } from '../workspace-folder.js'
 // Version 21 reads a block's `:TEMPLATE_DELETED:`, the Template rows taken
 // out of it, which the broadcast leaves out (docs/plans/template-rows-you-delete.md):
 // the corpus's "Write the thing" keeps its tag's Checklist out.
-const RECORDED = { version: 21, digest: 'a85e4c72679f71c1' }
+// Version 22 files a node whose only place is a `[[ref:…]]` line as it does
+// one whose only place is its own: out of the Library, untagged, its line
+// its own place; and counts a link-only row with rows under it as a place
+// (docs/plans/exact-clones.md).
+const RECORDED = { version: 22, digest: '4309ee341aabeb13' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 

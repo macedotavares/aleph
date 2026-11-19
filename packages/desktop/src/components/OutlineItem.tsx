@@ -25,6 +25,7 @@ import { useSearchResults } from '../hooks/useSearchResults.js'
 import { useInheritedTagFieldsLoaded } from '../hooks/useTagExtends.js'
 import { useSearchQuery } from '../hooks/useSearchQuery.js'
 import { useBlock } from '../hooks/useBlock.js'
+import { useLinkRowCloneOf } from '../hooks/useLinkRowCloneOf.js'
 import { useBlockProperties } from '../hooks/useBlockProperties.js'
 import { useTags } from '../hooks/useTags.js'
 import { useSearchBlocks } from '../hooks/useSearchBlocks.js'
@@ -944,6 +945,47 @@ function OutlineItemRow({
     [liveRenderingCount, liveReferenceCount, liveIsClone, livePlaceCount],
   )
 
+  // A link-only row with rows under it, its notes, draws as its node's clone
+  // while the node shows whole somewhere else too: a pill reading the node's
+  // name, a double-click editing it everywhere, the node's tags and colour,
+  // while the rows under it stay the row's own (docs/plans/exact-clones.md).
+  // A row its list brought carries it (`cloneOf`); another reads it. One with
+  // no rows under it is the virtual pill below, until leaving it makes it a
+  // placement of its node.
+  const savedLinkTarget = useMemo(() => {
+    const link = parseSoleLink(item.block.content)
+    return link !== null && link.id !== item.block.id ? link.id : null
+  }, [item.block.content, item.block.id])
+  const readCloneOf = useLinkRowCloneOf(item.block.id, savedLinkTarget, listed === undefined && hasChildren && decoration.pillable)
+  const rowCloneOf = listed === undefined ? readCloneOf : (item.cloneOf ?? null)
+  const linkClone = hasChildren && decoration.pillable && !isCodeKind && rowCloneOf !== null && rowCloneOf === savedLinkTarget ? rowCloneOf : null
+  const { block: linkCloneBlock } = useBlock(linkClone ?? '', linkClone !== null)
+  // Its badge and its "editing in N places" count the node's, as a clone's do.
+  const linkCloneVersion = useTopicVersion(linkClone !== null ? `block:${linkClone}` : COUNTS_IDLE_TOPIC)
+  const [linkCloneCounts, setLinkCloneCounts] = useState<{ id: string; refs: number; places: number } | null>(null)
+  useEffect(() => {
+    if (linkClone === null) return
+    let cancelled = false
+    Promise.all([localDataService.getReferenceCount(linkClone), localDataService.getPlaceCount(linkClone)]).then(
+      ([refs, places]) => {
+        if (!cancelled) setLinkCloneCounts({ id: linkClone, refs, places })
+      },
+      () => {},
+    )
+    return () => {
+      cancelled = true
+    }
+  }, [linkClone, linkCloneVersion])
+  const linkCloneShown = linkClone !== null && linkCloneCounts?.id === linkClone ? linkCloneCounts : null
+  useShownCheck(
+    linkCloneShown !== null ? `the counts of ${linkClone} through its link-only row ${item.block.id}` : null,
+    () => Promise.all([localDataService.getReferenceCount(linkClone!), localDataService.getPlaceCount(linkClone!)]),
+    linkCloneShown === null ? null : [linkCloneShown.refs, linkCloneShown.places],
+  )
+  // The text the row shows and edits: its node's while it is one's clone.
+  const linkLabel = savedLinkTarget === null ? '' : (parseSoleLink(item.block.content)?.label ?? '')
+  const linkCloneContent = linkClone === null ? null : (linkCloneBlock?.id === linkClone ? linkCloneBlock.content : linkLabel)
+
   // Enter mid-text holds the row's tail (`holdSplitTail`) until the new row
   // is in a list this row renders, its siblings or its children, and cuts
   // the row to its head in that commit, before paint: the tail goes from one
@@ -1463,7 +1505,9 @@ function OutlineItemRow({
       if (isProcessing.current) return
       // A merge refused (nothing to join above, a pill or the title there, a
       // block held elsewhere) shakes the row, as other refused keys do.
-      if (PROTECTED_IDS.has(item.block.id) || atLibraryTop) { ringRowBell(divRef.current); return }
+      // A link-only row drawn as its node's clone holds the node's text in its
+      // editor, which no merge takes.
+      if (PROTECTED_IDS.has(item.block.id) || atLibraryTop || linkClone !== null) { ringRowBell(divRef.current); return }
       const prevInfo = ctx.getPrevEditorInfo(item.block.id)
       if (!prevInfo) { ringRowBell(divRef.current); return }
       // The row above is a listing (the search node's last result): joining
@@ -1588,12 +1632,13 @@ function OutlineItemRow({
         isProcessing.current = false
       }
     },
-    [item, hasChildren, children, readsChildren, childrenLoading, parentBlockId, parentPlacementId, grandparentBlockId, ctx, bump, ensureExpanded, atKeyRow, shownList, heldList, siblings, parentRowIsWrapper, unwrapAhead],
+    [item, linkClone, hasChildren, children, readsChildren, childrenLoading, parentBlockId, parentPlacementId, grandparentBlockId, ctx, bump, ensureExpanded, atKeyRow, shownList, heldList, siblings, parentRowIsWrapper, unwrapAhead],
   )
 
   const handleMergeWithNext = useCallback(async () => {
     if (isProcessing.current) return
     // Refused, it shakes the row, as in handleMergeWithPrev.
+    if (linkClone !== null) { ringRowBell(divRef.current); return }
     const nextInfo = ctx.getNextEditorInfo(item.block.id)
     if (!nextInfo || PROTECTED_IDS.has(nextInfo.blockId)) { ringRowBell(divRef.current); return }
     // Merging would delete the next row: a Library node goes only by Delete,
@@ -1703,7 +1748,7 @@ function OutlineItemRow({
     } finally {
       isProcessing.current = false
     }
-  }, [item, ctx, bump, divRef, ensureExpanded, atKeyRow, shownList, heldList])
+  }, [item, linkClone, ctx, bump, divRef, ensureExpanded, atKeyRow, shownList, heldList])
 
   const handleTab = useCallback(async () => {
     // A property value has no placement, and every structural operation
@@ -2092,8 +2137,9 @@ function OutlineItemRow({
     unlinkSelectionMention,
     closeSelectionMention,
   } = useBlockEditor({
-    blockId: item.block.id,
-    initialContent: isTagBlock ? displayTagName(item.block.content) : item.block.content,
+    // A link-only row drawn as its node's clone edits the node's text.
+    blockId: linkClone ?? item.block.id,
+    initialContent: linkCloneContent ?? (isTagBlock ? displayTagName(item.block.content) : item.block.content),
     divRef,
     // Tab, Shift+Tab and the two merges are deliberately NOT overridable:
     // there is no sensible field-level reading of "join this value to the
@@ -2366,7 +2412,8 @@ function OutlineItemRow({
   // (docs/plans/library-home-clones.md, D4): a place outside the Library of
   // a node with two or more such places. A value cell has no placement and
   // keeps the count.
-  const isCloneRendering = item.placement ? liveIsClone : liveRenderingCount > 1
+  // A link-only row with notes draws as its node's clone (docs/plans/exact-clones.md).
+  const isCloneRendering = linkClone !== null || (item.placement ? liveIsClone : liveRenderingCount > 1)
   // A quote block is a pill too (MD2b), and works as a clone pill does
   // (TASKS.md, Outliner, your answers of 2026-10-18; spec §7.4): a click
   // beside it puts the caret there, Enter makes a sibling on the caret's
@@ -2378,19 +2425,24 @@ function OutlineItemRow({
   // The badge shows every counted place but this one. A Library entry isn't
   // counted (library-home-clones.md, D3), so on a row in the Library every
   // counted place is another one.
-  const badgeCount = item.placement?.parentId === LIBRARY_BLOCK_ID ? liveReferenceCount + 1 : liveReferenceCount
+  const badgeCount =
+    linkCloneShown !== null
+      ? linkCloneShown.refs
+      : item.placement?.parentId === LIBRARY_BLOCK_ID
+        ? liveReferenceCount + 1
+        : liveReferenceCount
 
   // `#` on a row that is nothing but a pill tags the block the pill stands
   // for: a clone row's block IS the original, a link-only row points at it.
   // Reifying first would tag a fresh wrapper instead, and the row would stop
   // being a clone — the opposite of what the user asked for.
   const openTagInputOnPillTarget = useCallback(() => {
-    const target = isPill ? item.block.id : parseSoleLink(item.block.content)?.id
+    const target = linkClone ?? (isPill ? item.block.id : parseSoleLink(item.block.content)?.id)
     if (!target) return
     setTagInputTargetIds([target])
     setTagInputInline(true)
     setTagInputOpen(true)
-  }, [isPill, item.block.id, item.block.content])
+  }, [isPill, linkClone, item.block.id, item.block.content])
 
   // Reify-on-type: outline-row-specific implementation of the gesture the
   // pill hook delegates to us. Creates a wrapper block via
@@ -2401,6 +2453,17 @@ function OutlineItemRow({
   const handleReifyOnType = useCallback(
     async (char: string, side: 'left' | 'right') => {
       const insertBeforePill = side === 'left'
+      // A link-only row drawn as its node's clone is a block of its own: the
+      // character joins its text, which becomes a sentence holding the link,
+      // a plain row (docs/plans/exact-clones.md).
+      if (linkClone !== null) {
+        await historyStore.batch('type-beside-link', async () => {
+          await localDataService.updateBlock(item.block.id, reifiedPillContent(char, item.block.content, side), null)
+          bump()
+          ctx.requestFocus(item.block.id, insertBeforePill ? 1 : undefined)
+        }, item.block.id)
+        return
+      }
       await historyStore.batch('reify-on-type', async () => {
         const wrapper = await recordReifyPlacementToWrapper(
           rowKey,
@@ -2438,7 +2501,7 @@ function OutlineItemRow({
         ctx.requestFocus(wrapper.block.id, insertBeforePill ? 1 : undefined)
       }, item.block.id)
     },
-    [rowKey, item.block.id, parentBlockId, bump, ctx],
+    [rowKey, item.block.id, item.block.content, linkClone, parentBlockId, bump, ctx],
   )
   // A value reifies by rebinding the VALUE; the tree version above retargets
   // a placement, which a value row does not have.
@@ -2455,7 +2518,10 @@ function OutlineItemRow({
       reifyInFlight.current = true
       try {
         await typeHeldKeysInto(
-          (editor) => editor.dataset.blockId !== undefined && editor.dataset.blockId !== item.block.id,
+          // A link-only row's own editor takes them: its text is its own.
+          (editor) =>
+            editor.dataset.blockId !== undefined &&
+            (linkClone !== null ? editor.dataset.blockId === item.block.id : editor.dataset.blockId !== item.block.id),
           async () => {
             await (rowGestures?.onReifyOnType
               ? rowGestures.onReifyOnType(char, side, rowContextRef.current)
@@ -2466,7 +2532,7 @@ function OutlineItemRow({
         reifyInFlight.current = false
       }
     },
-    [rowGestures, handleReifyOnType, item.block.id],
+    [rowGestures, handleReifyOnType, item.block.id, linkClone],
   )
 
   const liveBlockContent = liveBlock?.content ?? item.block.content
@@ -2894,6 +2960,13 @@ function OutlineItemRow({
   }, [decoration.pillable, hasChildren, item.block.id])
   const soleLinkIsDate = useIsCalendarBlock(soleLinkTarget)
   const isVirtualPill = soleLinkTarget !== null && soleLinkIsDate === false
+  // A row being typed as one link takes the diamond once its node shows whole
+  // somewhere else too, as it will once leaving it makes it a placement
+  // (docs/plans/exact-clones.md).
+  const virtualCloneOf = useLinkRowCloneOf(item.block.id, isVirtualPill ? soleLinkTarget : null, isVirtualPill)
+  // The node a link-only row stands for: the one being typed, or the one it
+  // draws as a clone of.
+  const standsFor = isVirtualPill ? soleLinkTarget : linkClone
   useLayoutEffect(() => {
     const el = divRef.current
     if (el) measureSoleLinkRoom(el, isVirtualPill ? el.querySelector('.inline-link') : null)
@@ -2902,11 +2975,11 @@ function OutlineItemRow({
   // pill row it becomes will take: its node's tag's, the blend for several
   // (D133), from the tags its links bring (`lib/link-tags.ts`).
   const soleLinkTags = useSyncExternalStore(subscribeLinkTags, () =>
-    soleLinkTarget === null ? null : (linkTagsSnapshot().get(soleLinkTarget) ?? null),
+    standsFor === null ? null : (linkTagsSnapshot().get(standsFor) ?? null),
   )
   const soleLinkTint = useMemo((): string | undefined => {
-    if (soleLinkTarget === null) return undefined
-    const ownName = tagColors.byId.get(soleLinkTarget)
+    if (standsFor === null) return undefined
+    const ownName = tagColors.byId.get(standsFor)
     const ownColor = ownName === undefined ? undefined : tagColors.byName.get(ownName)
     if (ownColor !== undefined) return tagTintVar(ownColor)
     const tints: string[] = []
@@ -2915,7 +2988,7 @@ function OutlineItemRow({
       if (color !== undefined) tints.push(tagTintVar(color))
     }
     return blendTagTints(tints) ?? undefined
-  }, [tagColors, soleLinkTarget, soleLinkTags])
+  }, [tagColors, standsFor, soleLinkTags])
   // The bullet's shape says what the block is (lib/bullet-glyph.ts); a
   // field's comes from its definition's type.
   const definitionTypes = usePropertyDefinitionTypes()
@@ -2925,13 +2998,13 @@ function OutlineItemRow({
     // the tag glyph.
     isTag: isTagBlock || isLiveTag,
     fieldType: isPropertyDefinition ? (definitionTypes?.get(item.block.id) ?? null) : null,
-    isClone: isCloneRendering || isVirtualPill || !!asClonePill || decoration.cloneGlyph === true,
+    isClone: isCloneRendering || (isVirtualPill && virtualCloneOf !== null) || !!asClonePill || decoration.cloneGlyph === true,
   })
   // A row that is only a link stands for its target (a mention just made,
   // before leaving the row makes it a clone): it shows the target's tags,
   // the ones `#` puts there, and a chip's × takes one off the target.
-  const linkTargetTags = useTags(isVirtualPill ? soleLinkTarget : null)
-  const shownTags = isVirtualPill ? linkTargetTags.tags : tags
+  const linkTargetTags = useTags(standsFor)
+  const shownTags = standsFor !== null ? linkTargetTags.tags : tags
   // The bullet's tooltip: its times, under them where it was made, and
   // where it came from when it wasn't typed here, or the app that changed
   // it since your last edit (F6). No mark on the row says so (your answer,
@@ -2939,7 +3012,7 @@ function OutlineItemRow({
   const madeAtLine = usePlaceLine(item.facts?.madeAt)
   const originSaid = originWords(item.facts?.origin, item.facts?.changedBy) ?? undefined
   const bulletTimesTitle = bulletTitle(blockTimesTitle(item.block.createdAt, item.block.updatedAt), madeAtLine, originSaid)
-  const removeShownTag = isVirtualPill ? linkTargetTags.removeTag : removeTag
+  const removeShownTag = standsFor !== null ? linkTargetTags.removeTag : removeTag
 
   // The pill hook owns the editor's pill-mode state and all the keyboard
   // gestures that flow through it. We give it the data-derived `isPill`,
@@ -2962,9 +3035,9 @@ function OutlineItemRow({
     isVirtualPill,
     // A tag row shows its name with spaces (`displayTagName`); the block
     // keeps the Org form, and leaving the row stores it (`commitTagName`).
-    blockContent: isTagBlock ? displayTagName(liveBlockContent) : liveBlockContent,
+    blockContent: linkCloneContent ?? (isTagBlock ? displayTagName(liveBlockContent) : liveBlockContent),
     code: isCodeKind,
-    warningCount: livePlaceCount,
+    warningCount: linkCloneShown?.places ?? livePlaceCount,
     onDetach: onDeleteRow,
     onReifyOnType: onReifyOnTypeRow,
     onTagKey: openTagInputOnPillTarget,
@@ -3143,8 +3216,9 @@ function OutlineItemRow({
     // until the caret leaves it here.
     if (divRef.current !== null && (document.activeElement === divRef.current || !document.hasFocus())) return
     // A past version in view (H2), or a read-only outline (the Trash):
-    // nothing to settle.
-    if (historyInView() || readOnly) return
+    // nothing to settle. Nor on a link-only row drawn as its node's clone:
+    // its editor held the node's text, and the row is as it was.
+    if (historyInView() || readOnly || linkClone !== null) return
     // What happens NEXT is policy, and a surface can own it. The tree's is
     // auto-trash an empty block, collapse a spent wrapper, convert a sole
     // link into a clone. A value cell removes the empty value and rebinds a
@@ -3270,7 +3344,7 @@ function OutlineItemRow({
         }
       }
     }
-  }, [applyPendingCut, handleEditorBlur, resetPillOnBlur, item.block.id, item.block.kind, rowKey, item.placement?.position, liveRenderingCount, divRef, bump, tags, tagsLoaded, ctx, hasChildren, parentBlockId, parentPlacementId, grandparentBlockId, isSearchKind, parentKind, rowGestures, isTagBlock, tagContext, ensureExpanded, deleteEmptyRow, liveBlockContent, isCodeKind, readOnly])
+  }, [applyPendingCut, handleEditorBlur, resetPillOnBlur, linkClone, item.block.id, item.block.kind, rowKey, item.placement?.position, liveRenderingCount, divRef, bump, tags, tagsLoaded, ctx, hasChildren, parentBlockId, parentPlacementId, grandparentBlockId, isSearchKind, parentKind, rowGestures, isTagBlock, tagContext, ensureExpanded, deleteEmptyRow, liveBlockContent, isCodeKind, readOnly])
 
   // The box or the picker let the row go with the caret elsewhere: the
   // blur it held runs now.
@@ -3297,8 +3371,8 @@ function OutlineItemRow({
   // a new tab or the side pane, as on a link (W1, W3).
   const openElsewhere = useOpenElsewhere()
   const openPillElsewhere = useCallback(
-    (e: ReactMouseEvent) => openElsewhere(item.block.id, e, ancestorIds),
-    [openElsewhere, item.block.id, ancestorIds],
+    (e: ReactMouseEvent) => openElsewhere(linkClone ?? item.block.id, e, ancestorIds),
+    [openElsewhere, linkClone, item.block.id, ancestorIds],
   )
   // Combined mouseDown: auto-link Cmd-click wins first (it only fires with
   // the modifier and won't be confused with inline-link hoist). Falls
@@ -3828,7 +3902,9 @@ function OutlineItemRow({
       layoutId={decoration.motion ? `row:${rowKey}` : undefined}
       bullet={
         <BlockBulletSmart
-          blockId={item.block.id}
+          // A link-only row drawn as its node's clone opens the node, and
+          // takes its colour, as any clone does (docs/plans/exact-clones.md).
+          blockId={linkClone ?? item.block.id}
           title={bulletTimesTitle}
           ancestorIds={ancestorIds}
           hasHiddenContent={bulletHasHiddenContent}
@@ -3836,9 +3912,9 @@ function OutlineItemRow({
           glyph={bulletGlyph}
           onHoist={hoistFromBullet}
           onOpenElsewhere={openElsewhere}
-          tinted={tags.length > 0 || isLiveTag || decoration.bulletTint !== undefined}
+          tinted={linkClone !== null ? shownTags.length > 0 : tags.length > 0 || isLiveTag || decoration.bulletTint !== undefined}
           templated={!!item.block.templateTag}
-          tint={bulletTint}
+          tint={linkClone !== null ? soleLinkTint : bulletTint}
           collapseKey={effectiveCollapseKey}
           passive={isInNonCollapsibleHost}
         />
@@ -3851,7 +3927,7 @@ function OutlineItemRow({
           className={inlineTags ? 'block-title-cell has-inline-tags' : 'block-title-cell'}
           taskCount={taskCountLabel}
           onMouseDown={inlineTags ? onTextCellMouseDown : undefined}
-          tint={isPill ? ownTint : isVirtualPill ? soleLinkTint : undefined}
+          tint={linkClone !== null ? soleLinkTint : isPill ? ownTint : isVirtualPill ? soleLinkTint : undefined}
         >
           {decoration.contentCell !== null ? (
             // A typed cell — a date picker, a number field. The hidden
@@ -3878,7 +3954,7 @@ function OutlineItemRow({
               // editable from its property-table renderings. Detach
               // removes the rendering via the host's override.
               <PillWidget
-                content={liveBlockContent}
+                content={linkCloneContent ?? liveBlockContent}
                 blockId={item.block.id}
                 onEditCanonical={handlePillDoubleClick}
                 onDetach={onDetachOverride ?? onDeleteRow}
@@ -3895,7 +3971,7 @@ function OutlineItemRow({
               // Keyed so React never recycles the editor div into this one.
               <div key="pill-slot" className={tagInputOpen && tagInputInline ? 'pill-with-tag-query' : 'pill-row-slot'}>
                 <PillWidget
-                  content={liveBlockContent}
+                  content={linkCloneContent ?? liveBlockContent}
                   blockId={item.block.id}
                   onAddText={(char: string, side: 'left' | 'right') => {
                     // A space typed first is the one the first letter brings
@@ -3919,7 +3995,7 @@ function OutlineItemRow({
                   onToggleTask={taskActions.cmdEnter}
                   onLinkMouseDown={handleLinkHoist}
                   onOpenElsewhere={openPillElsewhere}
-                  tint={ownTint}
+                  tint={linkClone !== null ? soleLinkTint : ownTint}
                   onChipClick={clickCloneChip}
                   onChipRename={renameChip}
                   chipOpen={cloneChipOpen}

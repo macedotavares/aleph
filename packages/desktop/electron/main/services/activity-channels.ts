@@ -114,6 +114,7 @@ export const CHANNELS: Record<string, ChannelUse> = {
   get_place_count: READ,
   get_reference_count: READ,
   is_clone_placement: READ,
+  link_row_clone_of: READ,
   link_unlinked_mention: on('sourceBlockId', x => ({ to: x['targetBlockId'] })),
   // Another device's text kept beside the row you were typing in (EA13b, §5).
   keep_device_text: on('id'),

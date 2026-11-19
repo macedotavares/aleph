@@ -93,6 +93,24 @@ export function madeRow(op: CreateOp, links: Record<string, string[] | null>): B
   }
 }
 
+/** A text that is one node link, whole: a link-only row's (docs/plans/exact-clones.md). */
+const SOLE_NODE_LINK = /^\[\[(?:id|ref):[^\]]+\](?:\[(?:(?!\]\]).)*\])?\]$/su
+
+/**
+ * A text written over another that is, or becomes, a link-only row's: the
+ * row's node gains a place or loses one, and every row of it may draw as its
+ * clone or stop, which the window's rows can't say. The read gives it.
+ */
+function linkOnlyChanges(before: string, content: string): boolean {
+  return content !== before && (SOLE_NODE_LINK.test(before.trim()) || SOLE_NODE_LINK.test(content.trim()))
+}
+
+/** Whether `content` is one link to `id`, whole: a link-only row's text. */
+function soleLinkTo(content: string, id: string): boolean {
+  const text = content.trim()
+  return (text.startsWith(`[[id:${id}]`) || text.startsWith(`[[ref:${id}]`)) && text.endsWith(']]') && text.indexOf('[[', 2) === -1
+}
+
 /** Enter in a row (`OutlineItem`'s `handleEnter`), as `splitEdit` takes it. */
 export interface Split {
   /** The row Enter is pressed in, as its list shows it. */
@@ -130,6 +148,7 @@ export function splitEdit(s: Split): KeyEdit | null {
   const { row, list, where } = s
   if (row.view !== undefined || (row.block.kind ?? null) !== null) return null
   if (where === 'first' && (s.children === null || !editableList(row))) return null
+  if (where !== 'above' && linkOnlyChanges(s.before, s.head)) return null
   const at = list.findIndex((r) => r.placement.id === row.placement.id)
   if (at === -1) return null
   const own = s.hidden?.(listKey(row.placement.parentId))
@@ -141,6 +160,8 @@ export function splitEdit(s: Split): KeyEdit | null {
         : keyBetween(null, s.children![0]?.placement.position ?? null, s.hidden?.(listKey(row.block.id)))
   if (position === null) return null
   const content = where === 'above' ? '' : s.tail
+  // A new link-only row is a new place of its node (docs/plans/exact-clones.md).
+  if (SOLE_NODE_LINK.test(content.trim())) return null
   const links: Record<string, string[] | null> = {}
   for (const id of idLinks(content)) {
     const tags = row.facts?.links[id]
@@ -306,6 +327,7 @@ export function pastedOrigins(before: string, tail: string, made: number): { row
 export function linesEdit(p: PastedLines): KeyEdit | null {
   const { row, list } = p
   if (row.view !== undefined || (row.block.kind ?? null) !== null || p.made.length !== p.contents.length) return null
+  if (linkOnlyChanges(p.before, p.content) || p.contents.some((c) => SOLE_NODE_LINK.test(c.trim()))) return null
   const at = list.findIndex((r) => r.placement.id === row.placement.id)
   if (at === -1) return null
   const upper = list[at + 1]?.placement.position ?? null
@@ -392,6 +414,10 @@ export function rowsEdit(
   at: number,
 ): (KeyEdit & { top: Array<{ blockId: string; placementId: string }> }) | null {
   if (nodes.length === 0) return null
+  // A link-only row made or replaced is a place its node gains or loses
+  // (docs/plans/exact-clones.md): the read gives every row of the node.
+  const linkOnly = (n: PastedNode): boolean => SOLE_NODE_LINK.test(n.content.trim()) || n.children.some(linkOnly)
+  if (nodes.some(linkOnly) || (slot.replace !== null && SOLE_NODE_LINK.test(slot.replace.block.content.trim()))) return null
   const ops: OutlineOp[] = []
   const lists = new Map<string, readonly BlockWithPlacement[]>()
   const rows = new Map<string, BlockWithPlacement>()
@@ -471,7 +497,8 @@ export function swapEdit(row: BlockWithPlacement, list: readonly BlockWithPlacem
  */
 export function removeEdit(row: BlockWithPlacement, unwrap?: UnwrapAhead): KeyEdit | null {
   const held = (row.tags?.length ?? 0) > 0 || (row.propValueRefCount ?? 0) > 0 || row.placementCount !== 1 || row.referenceCount > 1
-  if (held || row.block.view?.hideDone === true) return null
+  // A link-only row is a place of its node: the read gives every row of it.
+  if (held || row.block.view?.hideDone === true || SOLE_NODE_LINK.test(row.block.content.trim())) return null
   const made: KeyEdit = {
     edit: { ops: [{ kind: 'trash', blockId: row.block.id, placementId: row.placement.id, parentId: row.placement.parentId }] },
     lists: new Map(),
@@ -523,8 +550,11 @@ export function mergeEdit(m: Merge): KeyEdit | 'refused' | null {
   // A file's row may hold its clippings' place (the main process keeps it
   // for them), and a view hiding done tasks hides rows from the window.
   if (away.block.view?.hideDone === true || SOLE_FILE_LINK.test(away.block.content.trim())) return null
+  // A link-only row leaving is a place its node loses (docs/plans/exact-clones.md).
+  if (SOLE_NODE_LINK.test(away.block.content.trim())) return null
   // A row can't link to itself: its write keeps the link's label alone.
   if (idLinks(m.content).includes(into.block.id)) return null
+  if (linkOnlyChanges(m.before, m.content)) return null
   const ops: OutlineOp[] = []
   if (m.content !== m.before) {
     // A link the joined text gains is the leaving row's: tinted as it was.
@@ -1147,6 +1177,10 @@ function applyReify(
       tags: [],
       ancestors: [],
       isClone: false,
+      // The wrapper is a link-only row holding the place the clone held: the
+      // node's count stands, and the row draws as its clone still
+      // (docs/plans/exact-clones.md).
+      ...(clone.isClone === true && soleLinkTo(op.content, op.canonicalId) ? { cloneOf: op.canonicalId } : {}),
       facts: { places: 1, fields: 'none', children: 0, tasks: { done: 0, total: 0 }, links: { [op.canonicalId]: clone.tags ?? [] } },
     }
     out.set(key, [...rows.slice(0, at), wrapper, ...rows.slice(at + 1)])

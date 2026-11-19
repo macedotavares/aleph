@@ -40,11 +40,11 @@ private func node(titled title: String) -> String {
 @Test func aNodeShownTwiceOpensInEachPlaceOnItsOwn() {
     let twice = SnapshotNode(
         title: "Twice", runs: nil, kind: nil, note: nil, task: nil, closedAt: nil, created: 0, updated: 0,
-        tags: nil, aliases: nil, fields: nil, rows: [Row(id: "child", ref: nil, clone: nil)], results: nil, orphan: nil
+        tags: nil, aliases: nil, fields: nil, rows: [Row(id: "child", clone: nil)], results: nil, orphan: nil
     )
     let page = SnapshotNode(
         title: "Page", runs: nil, kind: nil, note: nil, task: nil, closedAt: nil, created: 0, updated: 0,
-        tags: nil, aliases: nil, fields: nil, rows: [Row(id: "twice", ref: nil, clone: nil), Row(id: "twice", ref: nil, clone: true)],
+        tags: nil, aliases: nil, fields: nil, rows: [Row(id: "twice", clone: nil), Row(id: "twice", clone: true)],
         results: nil, orphan: nil
     )
     let child = SnapshotNode(
@@ -76,7 +76,7 @@ private func node(titled title: String) -> String {
     let looped = SnapshotNode(
         title: nodes[child]!.title, runs: nil, kind: nil, note: nil, task: nil, closedAt: nil,
         created: 0, updated: 0, tags: nil, aliases: nil, fields: nil,
-        rows: [Row(id: page, ref: nil, clone: true)], results: nil, orphan: nil
+        rows: [Row(id: page, clone: true)], results: nil, orphan: nil
     )
     nodes[child] = looped
     let s = GraphSnapshot(

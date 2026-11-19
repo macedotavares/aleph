@@ -1,5 +1,10 @@
 # Clones, pills and links (✅ shipped 2026-10-06)
 
+**Revised 2026-11-19** ([`exact-clones.md`](./exact-clones.md)): decisions
+2 and 3 are reversed. A link-only row with rows under it is a place of its
+node and draws as its clone while the node shows whole elsewhere; a
+mention's lone row is the node, with a round bullet.
+
 Shipped the same day, one commit per item, and one Miguel added while it
 ran: links to a tagged node take the tag's colour too (design-system D52),
 which also gave the virtual pill its tag-coloured fill. Where the build

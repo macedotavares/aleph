@@ -241,6 +241,12 @@ export interface BlockWithPlacement {
   // by the outline's listing queries; absent on rows built elsewhere, which
   // fetch it (`isClonePlacement`).
   isClone?: boolean
+  // This row is a link-only row (its whole text one link, nothing of its
+  // own but rows under it) whose node shows whole in two or more places:
+  // it draws as that node's clone, a pill reading the node's name with the
+  // diamond, while the rows under it stay its own
+  // (docs/plans/exact-clones.md). Set where `isClone` is.
+  cloneOf?: string
   // Ancestor chain (root → parent) for breadcrumb display in search /
   // mention surfaces. Populated only by callers that need it
   // (e.g. searchBlocks); omitted elsewhere to avoid the breadcrumb

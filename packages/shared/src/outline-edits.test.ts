@@ -217,6 +217,36 @@ describe('Shift+Enter at the key', () => {
     expect(wrapper.placement.id).toBe('p-c')
     expect(wrapper.facts).toMatchObject({ children: 1, links: { c: ['idea'] } })
     expect(out.get('w')!.map((r) => r.block.id)).toEqual(['n'])
+    // The wrapper holds the clone's place: it draws as the node's clone
+    // still (docs/plans/exact-clones.md).
+    expect(wrapper.cloneOf).toBe('c')
+  })
+})
+
+// A link-only row is a place of its node (docs/plans/exact-clones.md): a
+// gesture that makes one, takes one away or turns one into a sentence
+// changes whether every row of the node draws as its clone, which the
+// window's rows can't say, so the read gives it.
+describe('a link-only row at the key', () => {
+  const made = { blockId: 'n', placementId: 'p-n', at: 7 }
+  const linkOnly = (r: BlockWithPlacement): BlockWithPlacement => ({ ...r, block: { ...r.block, content: '[[id:x][X]]' }, facts: { ...facts(0), links: { x: [] } } })
+
+  it('leaves Enter that makes one, or writes over one, to the read', () => {
+    const { b, lists } = outline()
+    expect(splitEdit({ row: b, list: lists.get('home')!, children: null, head: 'b ', tail: '[[id:x][X]]', before: 'b [[id:x][X]]', where: 'after', made, task: null })).toBeNull()
+    const held = linkOnly(b)
+    expect(splitEdit({ row: held, list: lists.get('home')!, children: null, head: '[[id:x][X', tail: ']]', before: '[[id:x][X]]', where: 'after', made, task: null })).toBeNull()
+  })
+
+  it('leaves its delete to the read', () => {
+    const { c } = outline()
+    expect(removeEdit({ ...linkOnly(c), tags: [], propValueRefCount: 0 })).toBeNull()
+  })
+
+  it('leaves a merge that takes one away to the read', () => {
+    const { b, c } = outline()
+    const away = { ...linkOnly(c), tags: [], propValueRefCount: 0 }
+    expect(mergeEdit({ into: b, away, content: 'b[[id:x][X]]', before: 'b', note: null, intoRows: [], awayRows: [], at: 7 } as Merge)).toBeNull()
   })
 })
 

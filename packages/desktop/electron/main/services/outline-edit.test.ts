@@ -504,16 +504,17 @@ function outlineRow(row: BlockWithPlacement): boolean {
 }
 
 // The walk's gestures that fill a status from the row above, at the least
-// (four at its seed, 2026-11-16).
+// (three at its seed, 2026-11-19).
 const FILLED_AT_LEAST = 2
 
 describe('a gesture made at the key', () => {
   it('lands in the window as the main process holds it, over the random walk', async () => {
     const ctx = ctxOf()
-    // 0x9a91 since 2026-11-16: an undo takes a paste's rows away for good,
-    // and the walk redoes it (take-away.ts), which moved 0x9a8a's path off
-    // its fills.
-    const random = seeded(0x9a91)
+    // 0x9aa2 since 2026-11-19: a link-only row with rows under it stays its
+    // node's clone (docs/plans/exact-clones.md), and a gesture that makes or
+    // takes away a link-only row goes to the read, which moved 0x9a91's path
+    // off its fills.
+    const random = seeded(0x9aa2)
     // The per-tag field settings change nothing a gesture reads.
     const { ops, at, pick } = walkOps(ctx, random, { tagSettings: false })
     // A row a gesture puts under a new parent fills its status from the row

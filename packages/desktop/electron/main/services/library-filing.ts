@@ -151,6 +151,11 @@ function filedApart(db: Database, blockId: string): boolean {
   return ANCHOR_BLOCK_IDS.has(blockId) || isSchemaBlock(db, blockId) || isCalendarBlock(db, blockId)
 }
 
+/** A live block the Library would file once it stands in two places: no anchor, schema or calendar block. */
+export function isFileable(db: Database, blockId: string): boolean {
+  return !filedApart(db, blockId) && !isTrashed(db, blockId)
+}
+
 function isTrashed(db: Database, blockId: string): boolean {
   return (statement(db, 'SELECT COUNT(*) FROM trash WHERE block_id = ?', PLUCK).get(blockId) as number) > 0
 }
@@ -208,14 +213,14 @@ export function placesOutsideLibrary(
   return count
 }
 
-/** One of its placements outside the Library is a reference: an @-mention's clone. */
-function hasReferencePlaceOutside(db: Database, blockId: string, live: Liveness): boolean {
-  const parents = statement(
+/** Its place outside the Library, under a live parent, is its own, no reference. */
+function ownPlaceOutside(db: Database, blockId: string, live: Liveness): void {
+  const refs = statement(
     db,
-    'SELECT parent_id FROM placements WHERE block_id = ? AND is_reference = 1 AND parent_id IS NOT NULL',
-    PLUCK,
-  ).all(blockId) as string[]
-  return parents.some(pid => pid !== LIBRARY_BLOCK_ID && pid !== FAVORITES_BLOCK_ID && live.has(pid))
+    'SELECT id, parent_id FROM placements WHERE block_id = ? AND is_reference = 1 AND parent_id IS NOT ? AND parent_id IS NOT ?',
+  ).all(blockId, LIBRARY_BLOCK_ID, FAVORITES_BLOCK_ID) as Array<{ id: string; parent_id: string | null }>
+  const own = statement(db, 'UPDATE placements SET is_reference = 0 WHERE id = ?')
+  for (const p of refs) if (p.parent_id !== null && live.has(p.parent_id)) own.run(p.id)
 }
 
 /** The blocks whose text links to it, code left out (`block_links`, EA5). */
@@ -523,17 +528,15 @@ function reconcileOne(db: Database, blockId: string, live: Liveness): void {
     if (!filed) addLibraryPlacement(db, blockId)
     return
   }
-  // One place, and it is the node's own: it lives there. A stand-in's place
-  // is not enough to let the entry go — the node would have no placement to
-  // be written under. Nor is a clone made by an @-mention: the node lives in
-  // the Library then, and the clone keeps its home there
-  // (docs/plans/library-home-clones.md, D5).
+  // One place, and it is a placement of the node's: it lives there, whatever
+  // made it, an @-mention included (docs/plans/exact-clones.md, which
+  // reversed library-home-clones.md's D5). That placement becomes the node's
+  // own, as a load reads the full heading the writer then puts there. A
+  // link-only row's place is not enough to let the entry go — the node would
+  // have no placement to be written under.
   if (outside === 1 && placesOutsideLibrary(db, blockId, live, null, false) === 1) {
-    if (hasReferencePlaceOutside(db, blockId, live)) {
-      if (!filed) addLibraryPlacement(db, blockId)
-      return
-    }
     if (filed) removeLibraryPlacement(db, blockId)
+    ownPlaceOutside(db, blockId, live)
     return
   }
   // No place of its own outside. A filed node stays, as a link target or an

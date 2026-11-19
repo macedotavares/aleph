@@ -91,6 +91,7 @@ export const HANDLERS: Record<string, Handler> = {
   get_place_count: (c, x) => blocks.getPlaceCount(c, a(x, 'id')),
   get_reference_count: (c, x) => blocks.getReferenceCount(c, a(x, 'id')),
   is_clone_placement: (c, x) => placements.isClonePlacement(c, a(x, 'placementId')),
+  link_row_clone_of: (c, x) => placements.linkRowCloneOf(c, a(x, 'blockId'), a(x, 'target')),
   link_unlinked_mention: (c, x) => blocks.linkUnlinkedMention(c, a(x, 'sourceBlockId'), a(x, 'targetBlockId')),
   // A row you make (Enter, the + row, a line pasted as text) takes the
   // child tags of the block it is made under (tag-children.ts).

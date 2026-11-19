@@ -121,6 +121,7 @@ export function answerForDraft(channel: string, args: Record<string, unknown> | 
     case 'settle_labels':
     case 'take_relabel_receipt':
     case 'find_property_owner':
+    case 'link_row_clone_of':
       return Promise.resolve(null)
     case 'may_have_other_names':
     case 'is_block_trashed':

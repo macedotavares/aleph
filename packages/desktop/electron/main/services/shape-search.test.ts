@@ -138,9 +138,11 @@ describe('in more than one place counts what the clone rule counts', () => {
       expect(await run(ctx, shape('multi-placed'))).not.toContain('Binned')
     }))
 
-  it("a wrapper with children is no place, and one with none is the node's", () =>
+  // A link-only row is a place of its node, rows under it or none
+  // (docs/plans/exact-clones.md).
+  it("counts a link-only row as the node's place, with rows under it and without", () =>
     withPlaces(async (ctx) => {
-      expect(await run(ctx, shape('multi-placed'))).not.toContain('Wrapped')
+      expect(await run(ctx, shape('multi-placed'))).toContain('Wrapped')
       const child = ctx.db.prepare('SELECT id FROM blocks WHERE content = ?').pluck().get('typed under the clone') as string
       trashBlock(ctx, child)
       expect(await run(ctx, shape('multi-placed'))).toContain('Wrapped')

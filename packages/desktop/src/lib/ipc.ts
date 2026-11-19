@@ -273,6 +273,7 @@ const BATCHED = new Set([
   'get_place_count',
   'get_reference_count',
   'is_clone_placement',
+  'link_row_clone_of',
   'get_children',
   'get_child_under',
   'get_children_of',
@@ -856,6 +857,10 @@ export async function getReferenceCount(id: string): Promise<number> {
 
 export async function isClonePlacement(placementId: string): Promise<boolean> {
   return invoke<boolean>('is_clone_placement', { placementId })
+}
+
+export async function linkRowCloneOf(blockId: string, target: string): Promise<string | null> {
+  return invoke<string | null>('link_row_clone_of', { blockId, target })
 }
 
 export async function getBlock(id: string): Promise<Block> {

@@ -31,7 +31,7 @@ struct RowView: View {
                     .padding(.trailing, 8)
             }
             VStack(alignment: .leading, spacing: 3) {
-                RowContent(id: row.node, node: node)
+                RowContent(id: shownId, node: shown)
                 if let note = node.note, !note.isEmpty {
                     Text(note)
                         .font(Face.text(.footnote))
@@ -50,7 +50,7 @@ struct RowView: View {
         .padding(.leading, CGFloat(row.depth) * Self.indent)
         .background(alignment: .leading) { guides }
         .contentShape(Rectangle())
-        .onTapGesture { if !pending { nav.open(row.node) } }
+        .onTapGesture { if !pending { nav.open(shownId) } }
         .accessibilityHint(pending ? "Waiting for the Mac to file it" : "")
     }
 
@@ -80,13 +80,28 @@ struct RowView: View {
         }
     }
 
+    /// A link-only row drawn as its node's clone stands for the node: its
+    /// text, tags and colour, and a tap opens it, as any clone's
+    /// (docs/plans/exact-clones.md). Its rows stay its own.
+    private var standsFor: String? {
+        guard row.clone, RowText.isSoleLink(node), case .link(let id) = node.runs?.first?.kind,
+              graph.snapshot?.nodes[id] != nil else { return nil }
+        return id
+    }
+
+    private var shownId: String { standsFor ?? row.node }
+
+    private var shown: SnapshotNode { standsFor.flatMap { graph.snapshot?.nodes[$0] } ?? node }
+
+    /// The diamond marks a clone alone: a node shown whole as a row in two
+    /// or more places (docs/plans/exact-clones.md).
     private var glyph: Bullet.Glyph {
         if pending { return .pending }
         if row.cycle { return .cycle }
         if node.kind == "search" { return .search }
         if graph.derived.tagOf[row.node] != nil { return .tag }
         if let field = graph.snapshot?.fields[row.node] { return .field(type: field.type) }
-        if row.clone || row.ref || RowText.isSoleLink(node) { return .diamond }
+        if row.clone { return .diamond }
         return .dot
     }
 
@@ -94,7 +109,7 @@ struct RowView: View {
     /// tags' colours, as the desktop's bullet (`TagColors.bullet`).
     private var tint: Color? {
         if let tag = graph.derived.tagOf[row.node] { return TagColors.paint(graph.snapshot?.tags[tag]?.color).bullet }
-        guard let names = node.tags, !names.isEmpty else { return nil }
+        guard let names = shown.tags, !names.isEmpty else { return nil }
         return TagColors.bullet(names.map { graph.snapshot?.tags[$0]?.color })
     }
 }
@@ -119,7 +134,7 @@ struct PendingRows: View {
     var body: some View {
         ForEach(graph.pending(on: day), id: \.draft.id) { c in
             RowView(
-                row: VisibleRow(id: "pending:\(c.draft.id)", node: c.draft.id, depth: 0, ref: false, clone: false, cycle: false),
+                row: VisibleRow(id: "pending:\(c.draft.id)", node: c.draft.id, depth: 0, clone: false, cycle: false),
                 node: SnapshotNode(pending: c), isOpen: false, pending: true
             ) {}
             .transition(.opacity)

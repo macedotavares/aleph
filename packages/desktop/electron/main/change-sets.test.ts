@@ -52,9 +52,11 @@ import {
   getOrCreateDate,
   getPropertyDefinitions,
   removePropertyValue,
+  removeTag,
   removeTagProperty,
   renameTag,
   setTaskState,
+  updateBlock,
   updatePropertyDefinition,
   updateTagPropertyRequired,
 } from './services/blocks.js'
@@ -146,7 +148,7 @@ const entryRows = (entries: readonly BlockWithPlacement[]) =>
   new Map(
     entries.map(e => [
       `${e.placement.id} ${e.block.id}`,
-      JSON.stringify([e.block, e.tags ?? [], e.placementCount, e.propValueRefCount, e.referenceCount, e.isClone ?? null, e.facts ?? null]),
+      JSON.stringify([e.block, e.tags ?? [], e.placementCount, e.propValueRefCount, e.referenceCount, e.isClone ?? null, e.cloneOf ?? null, e.facts ?? null]),
     ]),
   )
 
@@ -167,7 +169,7 @@ function shown(ctx: Ctx): Shown {
         parent,
         block: JSON.stringify(c.block),
         tags: JSON.stringify(c.tags ?? []),
-        facts: JSON.stringify([c.placementCount, c.propValueRefCount, c.referenceCount, c.isClone ?? null, c.orphan ?? null, c.facts ?? null]),
+        facts: JSON.stringify([c.placementCount, c.propValueRefCount, c.referenceCount, c.isClone ?? null, c.cloneOf ?? null, c.orphan ?? null, c.facts ?? null]),
         view: JSON.stringify(c.view ?? null),
       })
     }
@@ -476,16 +478,22 @@ describe('a change set names what each write changed', () => {
     expect(changes.drain()!.refs).toContain(PERSON)
   })
 
-  it("names a stand-in's target when the stand-in moves, or takes a row", () => {
+  it("names a link-only row's target when the row moves or takes a tag, and a node's link-only rows when its places change", () => {
     const { ctx, changes } = session()
     // A row whose text is one link to Ana, whole: one of Ana's places.
     const standIn = createBlock(ctx, `[[id:${PERSON}][Ana]]`, null, PROJECT, 'zz')
     expect(changes.drain()!.places).toContain(PERSON)
     movePlacement(ctx, standIn.placement.id, HOME, 'zz')
     expect(changes.drain()!.places).toContain(PERSON)
-    // With a row under it, it is a row holding a link, and no place.
-    createBlock(ctx, 'under it', null, standIn.block.id, 'a0')
+    // A tag of its own makes it a node about the link, and no place.
+    addTag(ctx, standIn.block.id, 'note')
     expect(changes.drain()!.places).toContain(PERSON)
+    removeTag(ctx, standIn.block.id, 'note')
+    changes.drain()
+    // Ana placed once more: her link-only row's look follows her count
+    // (docs/plans/exact-clones.md).
+    createBlock(ctx, `[[id:${PERSON}][Ana]]`, null, PROJECT, 'zy')
+    expect(changes.drain()!.places).toEqual(expect.arrayContaining([PERSON, standIn.block.id]))
   })
 
   it('names a search node whose query changed, and a list whose view changed', () => {
@@ -532,6 +540,9 @@ describe("a random walk over the writer's operations, and the rest of a change s
         .pluck()
         .all(TAGS_BLOCK_ID) as string[]
     ops.push(
+      // A row whose whole text is one link: a place of its node, drawn as its
+      // clone by the node's count (docs/plans/exact-clones.md).
+      () => updateBlock(ctx, pick(live()), `[[id:${pick(live())}][x]]`, null),
       () => trashBlock(ctx, pick(live())),
       () => setTagExtends(ctx, NOTE_TAG, random() < 0.5 ? [] : ['task']),
       () => setTagTask(ctx, TASK, random() < 0.5 ? null : { mode: 'on', fieldId: STATUS, doneId: DONE, todoId: TODO }),

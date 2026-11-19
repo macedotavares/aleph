@@ -44,7 +44,7 @@ struct NodePage: View {
                         .padding(.bottom, 4)
                     ForEach(backlinks, id: \.self) { from in
                         if let node = s.nodes[from] {
-                            RowView(row: VisibleRow(id: "linked:\(from)", node: from, depth: 0, ref: false, clone: false, cycle: false), node: node, isOpen: false) {}
+                            RowView(row: VisibleRow(id: "linked:\(from)", node: from, depth: 0, clone: false, cycle: false), node: node, isOpen: false) {}
                         }
                     }
                 }

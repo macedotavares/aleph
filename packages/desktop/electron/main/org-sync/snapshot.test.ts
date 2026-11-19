@@ -282,7 +282,7 @@ describe('the snapshot is the one a fresh load of the file builds', () => {
       expect(n[snippet.block.id]).toMatchObject({ kind: 'code', title: 'echo one', runs: [{ t: 'code', s: 'echo one\necho two' }] })
       // Clones and the reference.
       expect(n[STEP]!.rows).toEqual([{ id: DETAIL, clone: true }])
-      expect(n[PROJECT]!.rows).toContainEqual({ id: PERSON, ref: true, clone: true })
+      expect(n[PROJECT]!.rows).toContainEqual({ id: PERSON, clone: true })
       // Home in its view: by text, high to low, the done tasks left out
       // (the project's status, Done, ticks its box).
       expect(n[PROJECT]!.task).toBe('done')
@@ -323,7 +323,7 @@ describe('the snapshot is the one a fresh load of the file builds', () => {
       for (const [id, node] of Object.entries(n)) {
         const listed = inViewOrder(getChildren(ctx, id))
           .filter(r => Object.hasOwn(n, r.block.id))
-          .map(r => ({ id: r.block.id, ...(r.placement.isReference === true ? { ref: true } : {}), ...(r.isClone === true ? { clone: true } : {}) }))
+          .map(r => ({ id: r.block.id, ...(r.isClone === true || r.cloneOf !== undefined ? { clone: true } : {}) }))
         expect(node.rows ?? [], node.title).toEqual(listed)
       }
     } finally {

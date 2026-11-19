@@ -64,8 +64,13 @@ export interface SnapshotNode {
   aliases?: string[]
   /** The fields holding a value, in the drawer's order: each value a node's id, or its text when it has none. */
   fields?: Array<{ field: string; values: string[] }>
-  /** The rows under it as the desktop lists them: in its view's order, done tasks left out when it hides them. */
-  rows?: Array<{ id: string; ref?: true; clone?: true }>
+  /**
+   * The rows under it as the desktop lists them: in its view's order, done
+   * tasks left out when it hides them. `clone` draws the diamond: the row's
+   * node shows whole in two or more places, a link-only row's included
+   * (docs/plans/exact-clones.md).
+   */
+  rows?: Array<{ id: string; clone?: true }>
   /** A search node's results, in its order. */
   results?: string[]
   /** An orphan (O7): in the Library alone, tagged or not, with nothing naming it (since 2026-11-14). */

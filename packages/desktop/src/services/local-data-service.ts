@@ -363,6 +363,12 @@ export interface LocalDataService {
   getReferenceCount(blockId: string): Promise<number>
   /** Whether a placement renders as a clone (docs/plans/library-home-clones.md, D4). */
   isClonePlacement(placementId: string): Promise<boolean>
+  /**
+   * The node a link-only row draws as a clone of, its text one link to
+   * `target`, saved or being typed; null while the node shows whole nowhere
+   * else (docs/plans/exact-clones.md).
+   */
+  linkRowCloneOf(blockId: string, target: string): Promise<string | null>
   /** Add a value to a field; the first value of an empty tag field creates its row. */
   addPropertyValue(field: FieldAddress, value: string, refBlockId: string | null): Promise<PropertyValue>
   rebindPropertyValueRef(valueId: string, newRefBlockId: string, label: string, fromTrash?: boolean): Promise<ReboundValue>
@@ -661,6 +667,7 @@ class ElectronLocalDataService implements LocalDataService {
   getRenderingCount(blockId: string) { return ipc.getRenderingCount(blockId) }
   getPlaceCount(blockId: string) { return ipc.getPlaceCount(blockId) }
   isClonePlacement(placementId: string) { return ipc.isClonePlacement(placementId) }
+  linkRowCloneOf(blockId: string, target: string) { return ipc.linkRowCloneOf(blockId, target) }
   getReferenceCount(blockId: string) { return ipc.getReferenceCount(blockId) }
   addPropertyValue(field: FieldAddress, value: string, refBlockId: string | null) {
     return ipc.addPropertyValue(field, value, refBlockId)

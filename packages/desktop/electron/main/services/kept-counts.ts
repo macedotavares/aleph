@@ -19,7 +19,7 @@
 import type { Database } from 'better-sqlite3'
 import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, TAGS_BLOCK_ID } from '@aleph/shared'
 import { statement } from '../db/statements.js'
-import { notCode } from './code-blocks.js'
+import { linkOnlyRow } from './link-only.js'
 
 /** A row of the log: what a write did, by the triggers' kinds. */
 interface Change {
@@ -50,9 +50,8 @@ const place = (p: string): string =>
 
 /**
  * Each placed block's places and whether it is filed, for every block, or
- * for the ids bound twice when `among`. A stand-in's places, a live row
- * whose whole text is one link to the block and which has no live rows of
- * its own, count as its target's.
+ * for the ids bound twice when `among`. A link-only row's places
+ * (`linkOnlyRow`, docs/plans/exact-clones.md) count as its target's.
  */
 const placesSql = (among: boolean): string => `
   WITH stand_ins(target, n) AS (
@@ -61,8 +60,7 @@ const placesSql = (among: boolean): string => `
       JOIN blocks b ON b.id = l.source_id
       JOIN placements p ON p.block_id = b.id
      WHERE l.kind IN ('id', 'ref') AND l.source_kind = 'block' AND l.sole = 1
-       AND b.id != l.target AND b.id NOT IN (SELECT block_id FROM trash) AND ${notCode('b')}
-       AND NOT EXISTS (SELECT 1 FROM placements cp WHERE cp.parent_id = b.id AND cp.block_id NOT IN (SELECT block_id FROM trash))
+       AND b.id != l.target AND ${linkOnlyRow('b')}
        ${among ? `AND l.target ${IN}` : ''}
      GROUP BY l.target
   )
@@ -235,10 +233,10 @@ function readLineage(db: Database): Map<string, string[]> {
 /**
  * The places of every block a logged write could have moved, counted again:
  * a block placed, unplaced or moved, in or out of the trash, and the rows of
- * one that went in or came out; and the target of every stand-in among them,
- * of a block whose rows changed (it may have become one, or stopped), of one
- * whose kind changed (a code block's link is no stand-in), and of a text
- * that became one link, whole, or stopped being one.
+ * one that went in or came out; and the target of every link-only row among
+ * them, of one whose kind or tags changed (a code block's link or a tagged
+ * row's makes no link-only row), and of a text that became one link, whole,
+ * or stopped being one.
  */
 function settlePlaces(db: Database, changes: readonly Change[]): void {
   const dirty = new Set<string>()
@@ -249,7 +247,6 @@ function settlePlaces(db: Database, changes: readonly Change[]): void {
       case 'place':
         dirty.add(c.id)
         standIns.add(c.id)
-        if (c.other !== null) standIns.add(c.other)
         break
       case 'trash':
         dirty.add(c.id)
@@ -260,6 +257,7 @@ function settlePlaces(db: Database, changes: readonly Change[]): void {
         dirty.add(c.id)
         break
       case 'kind':
+      case 'tag':
         standIns.add(c.id)
         break
     }
@@ -270,7 +268,6 @@ function settlePlaces(db: Database, changes: readonly Change[]): void {
     dirty.add(id)
     standIns.add(id)
   }
-  for (const id of lookup(`SELECT parent_id FROM placements WHERE block_id ${IN} AND parent_id IS NOT NULL`, trashed)) standIns.add(id)
   for (const id of lookup(
     `SELECT target FROM block_links WHERE source_kind = 'block' AND sole = 1 AND kind IN ('id', 'ref') AND source_id ${IN}`,
     standIns,

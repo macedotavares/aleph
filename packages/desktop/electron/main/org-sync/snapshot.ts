@@ -62,7 +62,7 @@ import { soleLinkTarget } from '../services/canonical.js'
 import type { Ctx } from '../services/context.js'
 import { VALUE_IS_FILLED_SQL } from '../services/filled-values.js'
 import { libraryOrphans } from '../services/library-filing.js'
-import { batchPlaceCounts, cloneRule } from '../services/placements.js'
+import { batchLinkOnlyTargets, batchPlaceCounts, cloneRule } from '../services/placements.js'
 import { executeSearchQuery, getSearchQuery } from '../services/search.js'
 import { getBlockView, placeInView } from '../services/views.js'
 
@@ -230,8 +230,10 @@ export function buildSnapshot(ctx: Ctx, data: SerializeData): GraphSnapshot | nu
   }
 
   // The clone rule (`placements.ts`), asked only about the rows it can make
-  // a clone: a block with two places or more, a reference, a stand-in's
-  // target. Any other row has one place at most, and none is a clone.
+  // a clone: a block with two places or more, a reference, a link-only row's
+  // target. Any other row has one place at most, and none is a clone. A
+  // link-only row draws as its target's clone by the target's count
+  // (docs/plans/exact-clones.md).
   const places = new Map<string, number>()
   const candidates = new Set<string>()
   for (const [parent, list] of data.children) {
@@ -241,12 +243,17 @@ export function buildSnapshot(ctx: Ctx, data: SerializeData): GraphSnapshot | nu
     }
   }
   for (const [id, n] of places) if (n >= 2) candidates.add(id)
+  const linked: string[] = []
   for (const [id, [content]] of data.blocks) {
     if (!content.includes('[[')) continue
     const target = soleLinkTarget(content)
-    if (target !== null && target !== id) candidates.add(target)
+    if (target === null || target === id) continue
+    candidates.add(target)
+    if (reached.has(id)) linked.push(id)
   }
-  const counts = batchPlaceCounts(ctx, [...candidates].filter(id => reached.has(id)))
+  const linkOnly = batchLinkOnlyTargets(ctx, linked)
+  const targets = new Set(linkOnly.values())
+  const counts = batchPlaceCounts(ctx, [...candidates].filter(id => reached.has(id) || targets.has(id)))
 
   // A list in its view (V1): sorted, grouped, done tasks left out.
   const views = new Set(db.prepare('SELECT block_id FROM block_views').pluck().all() as string[])
@@ -262,8 +269,12 @@ export function buildSnapshot(ctx: Ctx, data: SerializeData): GraphSnapshot | nu
     return ids.map(id => {
       const ref = data.referencePlacements.has(placementKey(id, parent))
       const c = counts.get(id)
-      const clone = c !== undefined && cloneRule(parent, ref, c.places, c.filed)
-      return { id, ...(ref ? { ref: true as const } : {}), ...(clone ? { clone: true as const } : {}) }
+      const target = linkOnly.get(id)
+      const t = target === undefined ? undefined : counts.get(target)
+      const clone =
+        (c !== undefined && cloneRule(parent, ref, c.places, c.filed)) ||
+        (t !== undefined && cloneRule(parent, false, t.places, t.filed))
+      return { id, ...(clone ? { clone: true as const } : {}) }
     })
   }
 

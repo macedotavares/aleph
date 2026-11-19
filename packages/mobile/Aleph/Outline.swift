@@ -7,7 +7,6 @@ nonisolated struct VisibleRow: Identifiable, Sendable, Equatable {
     let id: String
     let node: String
     let depth: Int
-    let ref: Bool
     let clone: Bool
     /// The row holds a node above it on its own path, so it stops there.
     let cycle: Bool
@@ -16,7 +15,7 @@ nonisolated struct VisibleRow: Identifiable, Sendable, Equatable {
 nonisolated enum Outline {
     /// The rows under a node as the desktop lists them: a search node's are its results.
     static func children(of node: SnapshotNode) -> [Row] {
-        if node.kind == "search" { return (node.results ?? []).map { Row(id: $0, ref: nil, clone: nil) } }
+        if node.kind == "search" { return (node.results ?? []).map { Row(id: $0, clone: nil) } }
         return node.rows ?? []
     }
 
@@ -33,7 +32,7 @@ nonisolated enum Outline {
             for (i, row) in children(of: node).enumerated() where snapshot.nodes[row.id] != nil {
                 let k = "\(key)/\(i):\(row.id)"
                 let cycle = path.contains(row.id)
-                out.append(VisibleRow(id: k, node: row.id, depth: depth, ref: row.ref == true, clone: row.clone == true, cycle: cycle))
+                out.append(VisibleRow(id: k, node: row.id, depth: depth, clone: row.clone == true, cycle: cycle))
                 if !cycle, open.contains(k) {
                     walk(row.id, key: k, depth: depth + 1, path: path.union([row.id]))
                 }

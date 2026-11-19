@@ -8,9 +8,9 @@
 // the end of a call or of the writes made outside one (`ipc/graph-changed.ts`),
 // reads them and names what changed with them, from the index as the writes
 // left it: a value's holder, a trashed block's parents, children, links and
-// tags, a stand-in's target, the links of a block placed, a tag's carriers
-// when its fields or lineage change, the tags a tag whose carriers changed
-// extends. A row the writes took away named its own ids as it went, so the
+// tags, a link-only row's target and a node's link-only rows, the links of a
+// block placed, a tag's carriers when its fields or lineage change, the tags
+// a tag whose carriers changed extends. A row the writes took away named its own ids as it went, so the
 // drain never needs it.
 //
 // The triggers and their table live in the connection that writes the index,
@@ -26,6 +26,7 @@ import { DAYS_BLOCK_ID, TAGS_BLOCK_ID, type ChangeSet, type ChangeSetGlobal } fr
 import { statement } from './db/statements.js'
 import { ChangeSetCheck } from './change-set-check.js'
 import { settleCounts } from './services/kept-counts.js'
+import { linkOnlyRow } from './services/link-only.js'
 import { settlePins } from './services/place-pins.js'
 import { settleGraph } from './services/graph-kept.js'
 
@@ -247,9 +248,10 @@ function nameWhatChanged(db: Database, raw: RawChanges): ChangeSetBody {
   add(lists, lookup(db, `SELECT ifnull(parent_id, '') FROM placements WHERE block_id ${IN}`, get('task')))
   const valueRefs = new Set(get('valueRef'))
 
-  // Blocks that may be stand-ins whose places changed: a block placed, a
-  // parent whose rows changed, a block whose kind changed, the trash's.
-  const standIns = new Set([...get('place'), ...get('kind'), ...[...get('list')].filter(id => id !== '')])
+  // Blocks that may be link-only rows whose places changed: a block placed,
+  // one whose kind or tags changed (a code block or a tagged row is none),
+  // the trash's.
+  const standIns = new Set([...get('place'), ...get('kind'), ...get('tags')])
 
   // A block in or out of the trash: its parents' lists, its children's
   // places, the references of what it links to and what its values name,
@@ -262,7 +264,7 @@ function nameWhatChanged(db: Database, raw: RawChanges): ChangeSetBody {
     const children = lookup(db, `SELECT block_id FROM placements WHERE parent_id ${IN}`, trashed)
     add(lists, parents)
     add(places, children)
-    add(standIns, [...trashed, ...parents.filter(id => id !== ''), ...children])
+    add(standIns, [...trashed, ...children])
     add(refs, lookup(db, `SELECT target FROM block_links WHERE source_kind = 'block' AND source_id ${IN}`, trashed))
     // And the place a row was made at, which it names (docs/plans/where-made.md).
     add(refs, lookup(db, `SELECT made_at FROM blocks WHERE made_at IS NOT NULL AND id ${IN}`, trashed))
@@ -301,8 +303,7 @@ function nameWhatChanged(db: Database, raw: RawChanges): ChangeSetBody {
     ]),
   )
 
-  // A stand-in's places, and whether it has rows of its own, are its
-  // target's places (`batchPlaceCounts`).
+  // A link-only row's places are its target's places (`batchPlaceCounts`).
   add(
     places,
     lookup(
@@ -403,6 +404,19 @@ function nameWhatChanged(db: Database, raw: RawChanges): ChangeSetBody {
     add(refs, lineage)
     add(tagNames, lookup(db, `SELECT content FROM blocks WHERE id ${IN}`, lineage))
   }
+
+  // A node whose places changed: its link-only rows draw as its clones by its
+  // count (docs/plans/exact-clones.md), so they are read again too.
+  add(
+    places,
+    lookup(
+      db,
+      `SELECT l.source_id FROM block_links l JOIN blocks b ON b.id = l.source_id
+        WHERE l.target ${IN} AND l.source_kind = 'block' AND l.sole = 1 AND l.kind IN ('id', 'ref')
+          AND b.id != l.target AND ${linkOnlyRow('b')}`,
+      [...places],
+    ),
+  )
 
   // The calendar's days: a list of the Calendar, a year or a month changed,
   // a month or a year with no day yet included, which no window's read names.

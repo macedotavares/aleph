@@ -59,7 +59,7 @@ checked by screenshot against the desktop.
 | Part | Desktop | Phone |
 |---|---|---|
 | Bullet, plain | dot, 6 px, ink-ghost | same |
-| Bullet, clone, reference, sole link | diamond | same |
+| Bullet, clone (a node shown whole in two or more places, `exact-clones.md`, 2026-11-19) | diamond | same |
 | Bullet, search node | magnifier, ink-faint | same |
 | Bullet, tag block | tag glyph | same |
 | Bullet, field definition | its type's glyph | same |

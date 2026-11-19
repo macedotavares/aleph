@@ -49,6 +49,7 @@ import { searchText } from '../db/search-words.js'
 import { ftsQuote } from './search-match.js'
 import { resolveCanonicalTarget, soleLinkTarget } from './canonical.js'
 import { isCodeBlock, notCode } from './code-blocks.js'
+import { linkOnlyRow } from './link-only.js'
 import { tagCarrierCounts } from './kept-counts.js'
 import { madeHereCount, madeHerePlacements } from './place-pins.js'
 import { resolveTagForTemplateBlock, syncTagTemplate,
@@ -61,7 +62,7 @@ import { DATE_VALUES_COVERING_DAY_SQL } from './date-values.js'
 import { isTagBlock, isTagContainerOnTag, routeUnderTag } from './tag-containers.js'
 import { isPropertyDefinition } from './properties-anchor.js'
 import { positionAfterLast } from './positions.js'
-import { assertNotIntoLibrary, libraryOrphans, libraryPositionAt, livenessOf, placesOutsideLibrary, reconcileLibraryFiling } from './library-filing.js'
+import { assertNotIntoLibrary, isFileable, libraryOrphans, libraryPositionAt, livenessOf, placesOutsideLibrary, reconcileLibraryFiling } from './library-filing.js'
 import {
   assertCanEnterProperties,
   assertCanPlaceUnderProperties,
@@ -276,32 +277,28 @@ export function batchTaggedCounts(ctx: Ctx, blockIds: string[]): Map<string, num
 }
 
 /**
- * The clone rule (docs/plans/library-home-clones.md, D4 and D5, revised
- * 2026-09-27). A node's Library entry is its home. Once the node has two or
- * more places outside the Library, every one of them is a clone, the row
- * where it was written included: a pill with a diamond bullet, and children
- * typed under it stay local. With one place outside, that row is the node,
- * unless an @-mention made it: a mention's clone stays a clone. A node never
- * filed (a property definition, a day) keeps the older rule: only its
- * reference placements are clones, as a definition's Fields bindings are.
+ * The clone rule (docs/plans/exact-clones.md, 2026-11-19, after
+ * library-home-clones.md's D4). A row is a clone when its node shows whole
+ * as a row in two or more places outside the Library: its own rows, an
+ * @-mention alone on a row, a link-only row with or without rows under it.
+ * Every one of them is then a clone, the row where it was written included:
+ * a pill with a diamond bullet, and children typed under it stay local. A
+ * node's only row is the node, whatever made it. A node never filed (a
+ * property definition, a day) keeps the older rule: only its reference
+ * placements are clones, as a definition's Fields bindings are.
  */
 export function cloneRule(parentId: string | null, isReference: boolean, places: number, filed: boolean): boolean {
-  if (parentId === LIBRARY_BLOCK_ID || places < 1) return false
-  if (filed) return places >= 2 || isReference
-  return isReference && places >= 2
+  if (parentId === LIBRARY_BLOCK_ID || places < 2) return false
+  return filed || isReference
 }
 
 /**
  * Each block's places outside the Library, and whether it is filed there. A
- * place is one of the block's placements, or one of a stand-in's while it
- * has no children: a row whose whole content is a link to it, which draws
- * as a pill. A wrapper with children typed under it draws as a plain row
- * holding a link, as a mention in text does, and is no place
- * (docs/plans/clones-pills-links.md, decision 2). A pin is a bookmark and a
- * trashed parent is no place, so neither counts. The Library's filing
- * counts every stand-in (`placesOutsideLibrary`), so a node whose only
- * place is a wrapper keeps its entry. Found through the links table in one
- * query.
+ * place is one of the block's placements, or one of a link-only row's
+ * (`linkOnlyRow`): a row whose whole content is a link to it, notes under it
+ * or none (docs/plans/exact-clones.md, which reversed clones-pills-links.md's
+ * decision 2). A pin is a bookmark and a trashed parent is no place, so
+ * neither counts. Found through the links table in one query.
  */
 export function batchPlaceCounts(ctx: Ctx, blockIds: string[]): Map<string, { places: number; filed: boolean }> {
   const out = new Map<string, { places: number; filed: boolean }>()
@@ -323,8 +320,7 @@ export function batchPlaceCounts(ctx: Ctx, blockIds: string[]): Map<string, { pl
   for (const [id, places, filed] of rows) {
     out.set(id as string, { places: Number(places ?? 0), filed: Number(filed ?? 0) === 1 })
   }
-  // A stand-in's places count as its target's: a live row whose whole text
-  // is a link to it, with no rows of its own (`block_links`, EA5).
+  // A link-only row's places count as its target's (`block_links`, EA5).
   const standIns = rawAll(
     ctx,
     `SELECT l.target,
@@ -336,10 +332,7 @@ export function batchPlaceCounts(ctx: Ctx, blockIds: string[]): Map<string, { pl
        WHERE l.target IN (SELECT value FROM json_each(?)) AND l.kind IN ('id', 'ref')
        AND l.source_kind = 'block' AND l.sole = 1
        AND b.id != l.target
-       AND b.id NOT IN (SELECT block_id FROM trash)
-       AND ${notCode('b')}
-       AND NOT EXISTS (SELECT 1 FROM placements cp WHERE cp.parent_id = b.id
-                        AND cp.block_id NOT IN (SELECT block_id FROM trash))
+       AND ${linkOnlyRow('b')}
        GROUP BY l.target, b.id`,
     LIBRARY_BLOCK_ID,
     FAVORITES_BLOCK_ID,
@@ -362,6 +355,47 @@ export function isClonePlacement(ctx: Ctx, placementId: string): boolean {
   return cloneRule(p.parent_id, p.is_reference === 1, counts?.places ?? 0, counts?.filed ?? false)
 }
 
+/** Each link-only row among `blockIds` (`linkOnlyRow`), with the node it names. */
+export function batchLinkOnlyTargets(ctx: Ctx, blockIds: readonly string[]): Map<string, string> {
+  const out = new Map<string, string>()
+  if (blockIds.length === 0) return out
+  const rows = rawAll(
+    ctx,
+    `SELECT l.source_id, l.target FROM block_links l JOIN blocks b ON b.id = l.source_id
+      WHERE l.source_id IN (SELECT value FROM json_each(?)) AND l.kind IN ('id', 'ref')
+        AND l.source_kind = 'block' AND l.sole = 1 AND b.id != l.target AND ${linkOnlyRow('b')}`,
+    JSON.stringify([...new Set(blockIds)]),
+  ) as Array<[string, string]>
+  for (const [source, target] of rows) out.set(source, target)
+  return out
+}
+
+/**
+ * The node a link-only row draws as a clone of, or null: for a row no list
+ * brought, and for a row being typed whose text is one link to `target`,
+ * saved or not yet (docs/plans/exact-clones.md). The row counts as one place
+ * of the node wherever it is, in place of what its saved text gave it, and
+ * the node must be one the Library files, as anything placed twice is.
+ */
+export function linkRowCloneOf(ctx: Ctx, blockId: string, target: string): string | null {
+  if (target === blockId || !isFileable(ctx.db, target)) return null
+  const places = batchPlaceCounts(ctx, [target]).get(target)?.places ?? 0
+  // What this row's saved text already gave the node, taken back out.
+  const own = (rawAll(
+    ctx,
+    `SELECT COUNT(*) FROM placements p JOIN block_links l ON l.source_id = p.block_id
+      JOIN blocks b ON b.id = p.block_id
+      WHERE p.block_id = ? AND l.target = ? AND l.kind IN ('id', 'ref') AND l.source_kind = 'block' AND l.sole = 1
+        AND p.parent_id IS NOT ? AND p.parent_id IS NOT ? AND p.parent_id NOT IN (SELECT block_id FROM trash)
+        AND ${linkOnlyRow('b')}`,
+    blockId,
+    target,
+    LIBRARY_BLOCK_ID,
+    FAVORITES_BLOCK_ID,
+  )[0]?.[0] as number | undefined) ?? 0
+  return places - own + 1 >= 2 ? target : null
+}
+
 /**
  * Finish a batch of rows. Reference counts start as placements plus values:
  * add the links mentioning each block and, for a tag, the blocks carrying it
@@ -381,6 +415,7 @@ export function finishRows<
     propValueRefCount?: number
     referenceCount: number
     isClone?: boolean
+    cloneOf?: string
     facts?: RowFacts
   },
 >(ctx: Ctx, rows: T[], facts: 'now' | 'later' = 'now'): ReadonlyMap<string, number> {
@@ -388,13 +423,20 @@ export function finishRows<
   const mentions = batchCountBlockMentions(ctx, ids)
   const unlisted = batchUnlistedPlacements(ctx, ids)
   const tagged = batchTaggedCounts(ctx, ids)
-  const places = batchPlaceCounts(ctx, ids)
+  // A link-only row draws as its node's clone while the node shows whole in
+  // two or more places (docs/plans/exact-clones.md): its target's count too.
+  const linkOnly = batchLinkOnlyTargets(ctx, ids)
+  const places = batchPlaceCounts(ctx, [...ids, ...linkOnly.values()])
   for (const row of rows) {
     row.referenceCount += mentions.get(row.block.id) ?? 0
     row.referenceCount += tagged.get(row.block.id) ?? 0
     row.referenceCount -= unlisted.get(row.block.id) ?? 0
     const c = places.get(row.block.id)
     row.isClone = cloneRule(row.placement.parentId, row.placement.isReference === true, c?.places ?? 0, c?.filed ?? false)
+    const target = linkOnly.get(row.block.id)
+    const t = target === undefined ? undefined : places.get(target)
+    if (target !== undefined && t !== undefined && cloneRule(row.placement.parentId, false, t.places, t.filed)) row.cloneOf = target
+    else delete row.cloneOf
   }
   // The places an edit reaches and the fields, for the row to draw with
   // the rest (EA6): it reads nothing for itself as it mounts.
@@ -1240,33 +1282,6 @@ export function cloneTarget(
 }
 
 /**
- * The wrappers this session made from a node's own place, wrapper to node: a
- * row typed beside the node's own row (`reifyPlacementToWrapper`). Brought
- * back to the node's link alone, such a row is the node's own place again,
- * as before the typing, where any other row holding a link alone is a
- * mention's clone (D5, docs/plans/library-home-clones.md; TASKS.md,
- * Outliner, 2026-10-18: a clipping left a clone). Nothing in the index
- * depends on it, so the kept index still equals a rebuild.
- */
-const ownWrappers = new WeakMap<Ctx['db'], Map<string, string>>()
-
-/**
- * Run `fn` with the wrappers made from a node's own place kept as they are,
- * whatever it does to them: a preview of an edit that rolls its writes back
- * (./outline-edit.ts) keeps this memory of them too.
- */
-export function keepingOwnWrappers<T>(ctx: Ctx, fn: () => T): T {
-  const before = ownWrappers.get(ctx.db)
-  const copy = before === undefined ? undefined : new Map(before)
-  try {
-    return fn()
-  } finally {
-    if (copy === undefined) ownWrappers.delete(ctx.db)
-    else ownWrappers.set(ctx.db, copy)
-  }
-}
-
-/**
  * The row at a placement, when it holds nothing but its text and that one
  * place: no note, task, tag, field, view, query, other names or clipping,
  * no row under it and no other place, and nothing links to it or names it
@@ -1335,6 +1350,33 @@ export function restoreRemovedRow(ctx: Ctx, row: RemovedRow): void {
 }
 
 /**
+ * The wrappers this session made from a node's own place, wrapper to node: a
+ * row typed beside the node's own row, or a row Tabbed under it
+ * (`reifyPlacementToWrapper`). Brought back to the node's link alone, such a
+ * row is the node's own placement again, written `[[id:…]]` as Emacs reads
+ * it, where any other row holding a link alone is a reference (`[[ref:…]]`).
+ * Nothing in the index depends on it, so the kept index still equals a
+ * rebuild; what shows doesn't either (docs/plans/exact-clones.md).
+ */
+const ownWrappers = new WeakMap<Ctx['db'], Map<string, string>>()
+
+/**
+ * Run `fn` with the wrappers made from a node's own place kept as they are,
+ * whatever it does to them: a preview of an edit that rolls its writes back
+ * (./outline-edit.ts) keeps this memory of them too.
+ */
+export function keepingOwnWrappers<T>(ctx: Ctx, fn: () => T): T {
+  const before = ownWrappers.get(ctx.db)
+  const copy = before === undefined ? undefined : new Map(before)
+  try {
+    return fn()
+  } finally {
+    if (copy === undefined) ownWrappers.delete(ctx.db)
+    else ownWrappers.set(ctx.db, copy)
+  }
+}
+
+/**
  * The rows under a row that are in the trash, moved out to where it stands:
  * after it under its parent, in their order, each keeping its trash. A pill
  * row whose last row you deleted (a wrapper, `reifyPlacementToWrapper`)
@@ -1368,7 +1410,9 @@ export function convertToClone(
   // Whether the new placement is a reference (`[[ref:…]]`), as an @-mention
   // makes it. The undo of a wrapper passes what the place was before, so a
   // node's own placement comes back as its own (`[[id:…]]`); left out, a
-  // wrapper made from the node's own place comes back as its own too.
+  // wrapper made from the node's own place comes back as its own too. The
+  // Library's filing makes a node's only place its own either way
+  // (docs/plans/exact-clones.md).
   asReference?: boolean,
   /** The new placement's id and its time, when the window made them (P4). */
   given: { placementId?: string; at?: number } = {},
@@ -1413,7 +1457,6 @@ export function convertToClone(
     .run(newPlacementId, referencedBlockId, parentId, position, now, asReference ? 1 : 0)
   const resolvedPosition = position
   const resolvedCreatedAt = now
-  const resolvedIsReference = asReference
 
   // 3. The container goes: for good when it holds nothing but its link and
   // this place, so the Trash lists only what you deleted (your answer of
@@ -1433,8 +1476,10 @@ export function convertToClone(
   }
   // A clone of a definition landing in a tag's `Fields` binds it.
   if (parentId !== null) reconcileTagFields(ctx, parentId)
-  // A new place: the rule files the block when it now has two.
+  // A new place: the rule files the block when it now has two, and makes
+  // its only one its own.
   reconcileLibraryFiling(ctx, referencedBlockId)
+  const resolvedIsReference = countOr(ctx, 0, 'SELECT is_reference FROM placements WHERE id = ?', newPlacementId) === 1
 
   // 4. Org sync.
   ctx.requestOrgSync()

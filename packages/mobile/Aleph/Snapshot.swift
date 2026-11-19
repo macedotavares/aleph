@@ -85,7 +85,6 @@ nonisolated struct FieldValues: Decodable, Sendable {
 
 nonisolated struct Row: Decodable, Sendable {
     let id: String
-    let ref: Bool?
     let clone: Bool?
 }
 

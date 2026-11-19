@@ -2168,7 +2168,6 @@ when:
 
 - it carries a user tag;
 - it has two or more places;
-- its one place is a clone made by an @-mention;
 - it has no place and live content links to it (a **link target**), such as a
   node made with "+ Create" in the @ menu.
 
@@ -2181,9 +2180,10 @@ Library's order (§6.3).
 Filing moves nothing on screen, and it changes how rows look: once a node
 has two or more places, each place shows it as a clone (§7.4).
 
-**A lone @-mention becomes a clone.** A row whose whole text is one mention
-shows as a pill while you type, and on blur it turns into a reference
-placement of the node. A row like it that arrives from the file with a
+**A lone @-mention becomes a placement.** A row whose whole text is one
+mention shows as a pill while you type, and on blur it turns into a
+placement of the node: a clone while the node shows whole elsewhere too,
+the node itself while it is its only place (§7.4). A row like it that arrives from the file with a
 drawer of its own (written outside Aleph, or by an older build) turns at
 load, through the same checks, when nothing else is on it and nothing links
 to it; the save after the load writes it as a placement line. Such a row stands for its node: hoisting it opens the node's page, and a
@@ -2196,9 +2196,12 @@ to goes to the trash, where an undo finds it (2026-10-28).
 
 ### 7.3 Leaving the Library
 
-An untagged node's Library entry goes when the node is down to one place of
-its own. The next write moves the full heading to that place. A mention's
-clone as the last place keeps the entry, and so does a stand-in's place.
+An untagged node's Library entry goes when the node is down to one
+placement outside the Library, whatever made it, an @-mention included
+(since 2026-11-19, `docs/plans/exact-clones.md`): that placement becomes the
+node's own, and the next write moves the full heading to it. A link-only
+row's place keeps the entry, since the node has no placement to be written
+under.
 
 A node with no place stays filed while something references it: a link in
 content, a property value, or a saved search's target. A Library node with
@@ -2219,18 +2222,29 @@ which is the way out, and the undo of that move.
 
 ### 7.4 How a Clone Looks and Behaves
 
-**The clone rule.** A row draws and behaves as a clone when:
-
-- the node is filed, and the row is one of two or more places, or a reference
-  placement;
-- the node is not filed, and the row is a reference placement with at least
-  one other place.
+**The clone rule** (since 2026-11-19, `docs/plans/exact-clones.md`:
+diamonds are for exact clones). A row draws and behaves as a clone when its
+node shows whole as a row in two or more places outside the Library. A row
+shows its node whole when it is one of the node's placements, an @-mention
+alone on a row included, or a link-only row: a row whose whole text is one
+link to the node, no code and no tag of its own, rows under it or none. The
+Library entry, a pin, a tag, a field value and a mention inside a sentence
+never count. A node's only row is the node, whatever made it. A node never
+filed (a property definition, a day) keeps the older rule: a reference
+placement with at least one other place is a clone.
 
 A place is a placement outside the Library and Favorites, under a live
-parent, or a row whose whole text is one link to the node while nothing is
-under it (it draws as a pill). A wrapper with children typed under it draws
-as a plain row holding the link, as a mention in text does, and is no
-place; the Library's filing still counts it (§7.3).
+parent, or a link-only row's.
+
+**A link-only row as a clone** draws as one: its node's name in a pill
+(the label typed in the link stays in the file), the diamond in its node's
+colour, its node's tags after it. A double-click edits the node's name
+everywhere, `#` tags the node, and its bullet opens the node. The rows under
+it, its note and its box stay its own. Typing beside the pill writes into
+the row, which becomes a sentence holding the link, a plain row. While its
+node shows whole nowhere else it is a row holding the link, with a round
+bullet. A link-only row with nothing under it is the pill typed (§7.2) until
+the caret leaves it.
 
 A Library entry is never a clone. The rule runs in the main process for
 every row it returns, and live in the row while you edit.
@@ -2256,16 +2270,15 @@ with the caret under the pointer.
   the Library shows nothing.
 - **Typing beside the pill** makes a new block that holds the link and the
   typed character, separated by a space. The node is untouched; the row is
-  now a mention. Brought back to the link alone in the same session, the
-  row is what it was before the typing: a clone, or the node's own place,
-  so a node's own row typed beside and erased is the node again, out of
-  the Library if it is untagged (2026-10-19).
+  now a mention. Brought back to the link alone, the row is a placement of
+  the node again: a clone while the node shows whole elsewhere, the node
+  itself while it doesn't, out of the Library if it is untagged.
 - **Children typed under a clone** go into a local wrapper. Tab or
   Shift+Enter under a clone first turns the placement into a new block that
-  links to the node and owns the local children. The wrapper draws as a
-  plain row holding the link and is no place of the node, so a node left
-  with one other place is the node there again. When its last child goes,
-  the wrapper folds back into a placement of the node.
+  links to the node and owns the local children. The wrapper is a
+  link-only row, one of the node's places, and draws as its clone. When
+  its last child goes, the wrapper folds back into a placement of the
+  node.
 - **Enter** makes an empty sibling above or below, by the caret's side; it
   never splits the node. **`#`** tags the node itself.
 - **Backspace** right against the pill selects it, and a second press removes
@@ -2778,7 +2791,7 @@ One row, in order:
 - **Gutter**: a 20 px column holding the bullet, which is also the drag
   handle.
 - **Bullet**: a glyph that says what the block is: a dot; a diamond for a
-  clone or a lone link; a magnifier for a search node; a tag outline for a
+  clone, a node shown whole in two or more places (§7.4); a magnifier for a search node; a tag outline for a
   tag; for a field, its type's icon (Free, Number, Date, Boolean, and a
   filter's narrowing lines for Search result). Tags, fields and search nodes show no clone form.
   A faint disc behind the glyph when collapsed with hidden content; a hollow
