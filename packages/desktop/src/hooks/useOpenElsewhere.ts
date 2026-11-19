@@ -16,7 +16,8 @@ export interface OpenKeys {
 /**
  * Where a press with Cmd or Shift opens a node (W1, W3,
  * docs/plans/tabs-and-windows.md): Cmd (Ctrl off the Mac) in a new tab, Shift in the side pane
- * beside the page. The same keys on a link in a row's text, a row resting as
+ * beside the page, and from inside the side pane in the main view: Shift
+ * means the other pane (your answer, 2026-11-18). The same keys on a link in a row's text, a row resting as
  * a pill, a value's pill and a bullet's double-click. Returns whether the
  * press asked for either, so the caller leaves its plain gesture alone. Alt
  * belongs to the in-place portal, and Shift asks for nothing where no side
@@ -38,7 +39,7 @@ export function useOpenElsewhere(): (blockId: string, keys: OpenKeys, ancestorId
         return true
       }
       if (keys.shiftKey && sidePane.available && !inHelperPane) {
-        void sidePane.openToSide(blockId)
+        void (inSidePane ? sidePane.openInMainView : sidePane.openToSide)(blockId)
         return true
       }
       return false

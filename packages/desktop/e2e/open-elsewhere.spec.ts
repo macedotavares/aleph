@@ -6,6 +6,7 @@
 // Cmd+F opens the same ways, by its keys or a click, and the bottom of the
 // panel lists the keys (your answer, 2026-11-18).
 
+import { centreBelow, inkIn, textInk } from './ink.js'
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { gotoSection, launchWith } from './workspace.js'
@@ -106,6 +107,48 @@ test('Shift opens the side pane from a link, a pill row, a clone pill and a bull
     await expect(page.locator('.app-main:not(.app-main--side) .hoist-title')).toHaveCount(0)
     await page.waitForTimeout(400)
     expect(await folded(page)).toBe(was)
+  } finally {
+    await ws.close()
+  }
+})
+
+// Inside the side pane, Shift means the other pane: the main view (your
+// answer, 2026-11-18). The pane's menu offers Open in main view with ⇧, and
+// Cmd keeps opening a new tab.
+test('Shift inside the side pane opens the node in the main view, and the pane’s menu offers it with ⇧', async () => {
+  const ws = await launchWith(SOURCE)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Home')
+    const mainTitle = () => page.locator('.app-main:not(.app-main--side) .hoist-title').last()
+    await linkInText(page).click({ modifiers: ['Shift'] })
+    await expect(sideTitle(page)).toHaveText('Project')
+
+    // Project's own row of Meeting, a clone's pill in the pane.
+    await page.locator('.side-pane .pill-widget .clone-pill', { hasText: /^Meeting$/ }).first().click({ modifiers: ['Shift'] })
+    await expect(mainTitle()).toHaveText('Meeting')
+    await expect(sideTitle(page)).toHaveText('Project')
+
+    // The pane's title: Open in main view, with its key.
+    await sideTitle(page).click({ button: 'right' })
+    const item = page.locator('.block-context-menu-item', { hasText: 'Open in main view' })
+    await expect(item).toBeVisible()
+    await expect(item.locator('.block-context-menu-shortcut')).toHaveText('⇧')
+    // The key's ink centred on the label's capitals (the rule of 2026-10-28).
+    await page.waitForTimeout(300)
+    const box = (await item.locator('.block-context-menu-shortcut').boundingBox())!
+    // A muted key, fainter than the label's ink.
+    const shift = (await inkIn(page, { x: box.x - 2, y: box.y - 2, width: box.width + 4, height: box.height + 4 }, 25))!
+    const capital = await textInk(page, item.locator('.block-context-menu-label'), 'O')
+    expect(Math.abs(centreBelow(shift, capital))).toBeLessThanOrEqual(0.75)
+    await item.click()
+    await expect(mainTitle()).toHaveText('Project')
+    await expect(sideTitle(page)).toHaveText('Project')
+
+    // The main view's own menu offers none.
+    await mainTitle().click({ button: 'right' })
+    await expect(page.locator('.block-context-menu-item', { hasText: 'Open to the side' })).toBeVisible()
+    await expect(page.locator('.block-context-menu-item', { hasText: 'Open in main view' })).toHaveCount(0)
   } finally {
     await ws.close()
   }

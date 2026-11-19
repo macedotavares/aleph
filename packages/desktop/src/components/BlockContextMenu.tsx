@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { formatKeys } from '../lib/actions.js'
 import { ContextMenu } from './ContextMenu.js'
 
 /** An entry a surface adds to a row's menu (`OutlineItem`'s `menuExtras`). */
@@ -55,6 +56,8 @@ interface BlockContextMenuProps {
   onOpenInNewTab?: (() => void) | undefined
   // Opens the block in the split's side pane (W3).
   onOpenToSide?: (() => void) | undefined
+  /** Inside the side pane: the node in the main view, as Shift opens it there. */
+  onOpenInMainView?: (() => void) | undefined
   // How the list under the block shows (V1, docs/plans/views.md): sort,
   // filter, group. Where the rendering shows the block's children.
   onView?: (() => void) | undefined
@@ -100,8 +103,14 @@ export interface BlockMenuEntry {
   run: () => void
   destructive?: boolean
   disabled?: boolean
-  /** The key that does the same, shown in the palette (K1). */
+  /** The key that does the same, shown in the palette (K1) and the menu. */
   keys?: string
+  /**
+   * The modifier a click takes to do the same, on a link, a pill or a
+   * bullet's double click: shown in the menu alone, since no key alone runs
+   * it (2026-11-19).
+   */
+  clickKeys?: string
 }
 
 type EntryProps = Omit<BlockContextMenuProps, 'x' | 'y' | 'onClose'>
@@ -171,8 +180,11 @@ export function blockMenuEntries(p: EntryProps): Array<BlockMenuEntry | 'divider
   // Where to see it.
   group(() => {
     add('view', 'View…', p.onView)
-    add('open-in-new-tab', 'Open in new tab', p.onOpenInNewTab)
-    add('open-to-side', 'Open to the side', p.onOpenToSide)
+    // The modifier a click opens it with, from a link, a pill or a bullet's
+    // double click: Cmd a new tab, Shift the other pane (W1, W3).
+    add('open-in-new-tab', 'Open in new tab', p.onOpenInNewTab, { clickKeys: 'Mod' })
+    add('open-to-side', 'Open to the side', p.onOpenToSide, { clickKeys: 'Shift' })
+    add('open-in-main-view', 'Open in main view', p.onOpenInMainView, { clickKeys: 'Shift' })
     add('pin', 'Pin to sidebar', p.onPin)
     add('unpin', 'Unpin from sidebar', p.onUnpin)
     add('show-in-graph', 'Show in graph', p.onShowInGraph)
@@ -211,6 +223,11 @@ export function BlockContextMenu({ x, y, onClose, ...entryProps }: BlockContextM
             }}
           >
             <span className="block-context-menu-label">{entry.content ?? entry.label}</span>
+            {/* Its key, as the palette lists it, or the modifier a click
+                takes to open a node elsewhere (2026-11-19). */}
+            {(entry.keys ?? entry.clickKeys) !== undefined && (
+              <span className="block-context-menu-shortcut">{formatKeys((entry.keys ?? entry.clickKeys)!)}</span>
+            )}
           </button>
         ),
       )}

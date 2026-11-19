@@ -42,6 +42,7 @@ export const ACTION_CATALOG: readonly CatalogAction[] = [
   { id: 'row.view', name: 'View…', group: 'Row' },
   { id: 'row.open-in-new-tab', name: 'Open in new tab', group: 'Row' },
   { id: 'row.open-to-side', name: 'Open to the side', group: 'Row' },
+  { id: 'row.open-in-main-view', name: 'Open in main view', group: 'Row' },
   { id: 'row.pin', name: 'Pin to sidebar', group: 'Row' },
   { id: 'row.unpin', name: 'Unpin from sidebar', group: 'Row' },
   { id: 'row.turn-into-search', name: 'Turn into search node', group: 'Row' },

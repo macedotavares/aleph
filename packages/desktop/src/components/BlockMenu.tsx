@@ -188,6 +188,8 @@ export function BlockMenu({
     onView: batch || listView !== true ? undefined : () => setViewAnchor(anchorRef.current),
     onOpenInNewTab: batch ? undefined : () => void (inSidePane ? sidePane.openInMainTab : openInNewTab)(blockId, ancestorIds),
     onOpenToSide: batch || !sidePane.available || inSidePane ? undefined : () => void sidePane.openToSide(blockId),
+    // Inside the side pane, the other pane: the main view (your answer, 2026-11-18).
+    onOpenInMainView: batch || !inSidePane ? undefined : () => void sidePane.openInMainView(blockId),
     hasCheckbox,
     canDelete,
     // On a row of a multi-selection, Delete takes the whole selection.

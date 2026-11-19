@@ -25,13 +25,17 @@ const GROUPS: string[][] = [
   ['Add tag', 'Add note', 'Edit note', 'Add checkbox', 'Remove checkbox', 'Attach file…', 'Other names…'],
   ['Turn into search node', 'Turn into plain block', 'Turn into code block', 'Turn into text', 'Language…'],
   ['Move to…', 'Duplicate'],
-  ['View…', 'Open in new tab', 'Open to the side', 'Pin to sidebar', 'Unpin from sidebar', 'Show in graph', 'Connect…', 'History', 'Copy link'],
+  ['View…', 'Open in new tab', 'Open to the side', 'Open in main view', 'Pin to sidebar', 'Unpin from sidebar', 'Show in graph', 'Connect…', 'History', 'Copy link'],
 ]
 
 /** The menu as drawn: labels, with '—' for each divider. */
 const drawn = (page: Page) =>
   page.locator('.block-context-menu > .overlay-scroll > *').evaluateAll((els) =>
-    els.map((el) => (el.classList.contains('block-context-menu-divider') ? '—' : (el.textContent ?? '').trim())),
+    els.map((el) =>
+      el.classList.contains('block-context-menu-divider')
+        ? '—'
+        : (el.querySelector('.block-context-menu-label')?.textContent ?? el.textContent ?? '').trim(),
+    ),
   )
 
 function expected(present: string[]): string[] {

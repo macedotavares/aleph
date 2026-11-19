@@ -31,6 +31,12 @@ interface SidePaneValue {
    * does from inside the pane, whose own view has no tabs (2026-11-17).
    */
   openInMainTab: (blockId: string, ancestorIds?: readonly string[]) => Promise<void>
+  /**
+   * The node opened in the main view, where it lives, as a jump: what Shift
+   * does from inside the pane, Shift meaning the other pane from either side
+   * (your answer, 2026-11-18), and the pane's menu's Open in main view.
+   */
+  openInMainView: (blockId: string) => Promise<void>
 }
 
 const NONE: SidePaneValue = {
@@ -41,6 +47,7 @@ const NONE: SidePaneValue = {
   register: () => {},
   focusedPane: () => null,
   openInMainTab: async () => {},
+  openInMainView: async () => {},
 }
 
 const SidePaneContext = createContext<SidePaneValue>(NONE)
@@ -64,7 +71,7 @@ export function focusInSidePane(): boolean {
 
 export function SidePaneProvider({ children }: { children: React.ReactNode }) {
   // Under the main view's navigation: its tabs are the window's.
-  const { openInNewTab: openInMainTab } = useNavigationContext()
+  const { openInNewTab: openInMainTab, jumpToBlock } = useNavigationContext()
   const [pane, setPane] = useState<{ key: number; view: AppView } | null>(null)
   const handle = useRef<SidePaneHandle | null>(null)
   const opens = useRef(0)
@@ -95,9 +102,13 @@ export function SidePaneProvider({ children }: { children: React.ReactNode }) {
 
   const focusedPane = useCallback(() => (focusInSidePane() ? handle.current : null), [])
 
+  const openInMainView = useCallback(async (blockId: string) => {
+    await jumpToBlock(blockId, 'link')
+  }, [jumpToBlock])
+
   const value = useMemo<SidePaneValue>(
-    () => ({ available: true, pane, openToSide, close, register, focusedPane, openInMainTab }),
-    [pane, openToSide, close, register, focusedPane, openInMainTab],
+    () => ({ available: true, pane, openToSide, close, register, focusedPane, openInMainTab, openInMainView }),
+    [pane, openToSide, close, register, focusedPane, openInMainTab, openInMainView],
   )
   return <SidePaneContext.Provider value={value}>{children}</SidePaneContext.Provider>
 }

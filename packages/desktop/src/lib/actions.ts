@@ -29,14 +29,19 @@ const GLYPHS: Record<string, string> = IS_MAC
   ? { Mod: '⌘', Shift: '⇧', Alt: '⌥', Ctrl: '⌃', Enter: '↩', Backspace: '⌫', Tab: '⇥', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Escape: '⎋', Space: 'Space' }
   : { Mod: 'Ctrl+', Shift: 'Shift+', Alt: 'Alt+', Ctrl: 'Ctrl+', Enter: 'Enter', Backspace: 'Backspace', Tab: 'Tab', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Escape: 'Esc', Space: 'Space' }
 
-/** `Mod+Shift+ArrowUp` as the Mac writes it: `⇧⌘↑`, modifiers in Apple's order. */
+/**
+ * `Mod+Shift+ArrowUp` as the Mac writes it: `⇧⌘↑`, modifiers in Apple's
+ * order. A modifier alone, the one a click takes (`Shift`), is its glyph,
+ * `⇧`, or its name off the Mac.
+ */
 export function formatKeys(keys: string): string {
   const parts = keys.split('+')
   const key = parts.pop()!
   // Apple's order on the Mac; Ctrl, Alt, Shift elsewhere.
   const order = IS_MAC ? ['Ctrl', 'Alt', 'Shift', 'Mod'] : ['Mod', 'Ctrl', 'Alt', 'Shift']
   const mods = order.filter((m) => parts.includes(m)).map((m) => GLYPHS[m]!).join('')
-  return mods + (GLYPHS[key] ?? key.toUpperCase())
+  const glyph = GLYPHS[key] ?? key.toUpperCase()
+  return mods + (order.includes(key) ? glyph.replace(/\+$/u, '') : glyph)
 }
 
 /**

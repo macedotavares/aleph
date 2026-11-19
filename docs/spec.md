@@ -4106,8 +4106,13 @@ remembers in each section (§11.12).
 Shift+click on a pill, or a Shift+double-click on a bullet, opens a side pane on the right of the window: a view
 of its own, with Back, Forward, its page's name and × on the titlebar's
 line, as a tab has its own Back and Forward. A bullet, a crumb, a pill or a
-reference inside the pane walks the pane, and "Open to the side" there too;
-opened again from the page, the pane walks to the new node. The sidebar and
+reference inside the pane walks the pane; opened again from the page, the
+pane walks to the new node. Inside the pane Shift means the other pane
+(2026-11-18): a Shift+click on a pill or a Shift+double-click on a bullet
+there opens the node in the main view, as "Open in main view" on the pane's
+row menu does, and Cmd opens it in a new tab of the window. The row menu
+shows the keys: ⌘ on "Open in new tab", ⇧ on "Open to the side" and on
+"Open in main view", as it shows ⌘D on Duplicate. The sidebar and
 the titlebar drive the page on the left. Cmd+[ and Cmd+] step back and
 forward in the pane while the caret is in it, and Cmd+W closes it. The pane
 takes 42% of the window, 320 to 640px; one per window, kept across tabs;
