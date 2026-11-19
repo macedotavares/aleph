@@ -3,6 +3,7 @@ import type { MapKept } from '@aleph/shared'
 import { useMapSettings } from '../../hooks/useMapSettings.js'
 import { readPlaceNow, useLocationState, type LocationState } from '../../hooks/usePlaceReadings.js'
 import { errorWords } from '../../lib/error-words.js'
+import { useFeatures } from '../../lib/features.js'
 import { clearMapKept, getNamedPlaces, getPlaces, mapKept, namePlaceHere, openLocationSettings, setPlaceQuiet, setPlaces, type PlacesSettings } from '../../lib/ipc.js'
 import { LOCATION_SETTINGS, SYSTEM_NAME } from '../../lib/platform.js'
 import { showToast } from '../../lib/toast.js'
@@ -46,6 +47,7 @@ function locationWords(state: LocationState): string {
 }
 
 export function PlacesSection() {
+  const features = useFeatures()
   const [settings, setSettings] = useState<PlacesSettings | null>(null)
   const [named, setNamed] = useState<Array<{ id: string; name: string; radius: number; quiet: boolean }>>([])
   const [naming, setNaming] = useState<string | null>(null)
@@ -137,7 +139,8 @@ export function PlacesSection() {
         ))}
       </SettingsGroup>
       </CollapsibleBody>
-      <MapGroup />
+      {/* The Map's own, gone while it's off on this computer (Settings › Features). */}
+      {features.map && <MapGroup />}
     </SettingsPage>
   )
 }

@@ -22,7 +22,7 @@ import { HeldGraph } from '../../../src/lib/held-graph.js'
 import { addPropertyValue, addTag, addTagProperty, createBlock, createPropertyDefinition, getBlockProperties, getOrCreateDate, removePropertyValue, removeTag, updateBlock, updatePropertyDefinition } from './blocks.js'
 import type { Ctx } from './context.js'
 import { dayLabel, projectGraph, writeGraphPositions, tagNodeId } from './graph.js'
-import { buildGraph, clearGraphPositions, getGraphMembership, graphNames, graphOwed, graphSlots, openGraph, saveGraphPlaces, settleGraph, takeGraphDelta } from './graph-kept.js'
+import { buildGraph, clearGraphPositions, getGraphMembership, graphNames, graphOwed, graphSlots, keepGraph, openGraph, saveGraphPlaces, settleGraph, takeGraphDelta } from './graph-kept.js'
 import { createPlacement } from './placements.js'
 import { deleteForGood } from './trash-view.js'
 import { TrashHeldWatch } from './trash-held.js'
@@ -478,5 +478,28 @@ describe('the kept graph', () => {
     const before = shapeOf(kept(db))
     buildGraph(db)
     expect(shapeOf(kept(db))).toEqual(before)
+  })
+
+  // Settings › Features (your answers of 2026-11-18): the Graph off on this
+  // computer, nothing keeps it as the writes come, and its log is let go; on
+  // again, it is built from the index, each node at its layout place, and
+  // its change set carries it whole.
+  it('is kept no more while off, and built again, each node where it was, when it comes back', () => {
+    settleGraph(db)
+    takeGraphDelta(db)
+    const ctx: Ctx = { db, requestOrgSync: () => {} }
+    saveLayout(ctx, graphSlots(ctx, [WRITE]).slots.filter((slot): slot is number => slot !== null), () => [123, 456])
+    const placed = placesById(db).filter(p => p.startsWith(WRITE))
+    keepGraph(db, false)
+    const made = createBlock(ctx, `About [[id:${WRITE}][the thing]]`, null, HOME, 'zz')
+    settleGraph(db)
+    expect(graphOwed(db)).toBe(false)
+    expect(db.prepare('SELECT COUNT(*) FROM graph_pending').pluck().get()).toBe(0)
+    expect(shapeOf(kept(db))).not.toEqual(shapeOf(whole(db)))
+    keepGraph(db, true)
+    expect(shapeOf(kept(db))).toEqual(shapeOf(whole(db)))
+    expect(graphSlots(ctx, [made.block.id]).slots[0]).not.toBeNull()
+    expect(placesById(db).filter(p => p.startsWith(WRITE))).toEqual(placed)
+    expect(takeGraphDelta(db)).toMatchObject({ whole: true })
   })
 })

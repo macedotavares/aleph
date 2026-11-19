@@ -1,4 +1,5 @@
 import { RECENT_COUNTS } from '@aleph/shared'
+import { setFeature, useFeatures } from '../lib/features.js'
 import { useProvideActions } from '../lib/action-registry.js'
 import type { PaletteAction } from '../lib/actions.js'
 import { addPreviewsAutomatically, answerPreviewSite, usePreviews } from '../lib/preview-sites.js'
@@ -36,7 +37,10 @@ export function useSettingsActions(openAt: (section: SettingsSectionId, row: str
   const previews = usePreviews()
   const recording = useRecordActivity()
   const sidebar = useSidebarSettings()
+  const features = useFeatures()
   useProvideActions('settings', (): PaletteAction[] => [
+    ...switchActions(SETTINGS.graph, features.graph, (on) => void setFeature('graph', on)),
+    ...switchActions(SETTINGS.map, features.map, (on) => void setFeature('map', on)),
     ...choiceActions(SETTINGS.theme, preference, setPreference),
     ...choiceActions(SETTINGS.face, text.settings.face, (face) => text.change({ face })),
     ...choiceActions(SETTINGS.size, text.settings.size, (size) => text.change({ size })),

@@ -142,8 +142,30 @@ export function restGraphTriggers(db: Database): () => void {
   }
 }
 
+/** The writing connections whose graph isn't kept: the Graph off on this computer. */
+const notKept = new WeakSet<Database>()
+
+/**
+ * Whether the graph is kept as the writes come (Settings › Features, your
+ * answers of 2026-11-18): off, nothing settles it and its log is let go, so a
+ * write does none of the graph's work but the log's triggers; on again, it is
+ * built from the index, each node at its layout place, its change set
+ * carrying it whole.
+ */
+export function keepGraph(db: Database, on: boolean): void {
+  if (on !== notKept.has(db)) return
+  if (!on) {
+    notKept.add(db)
+    statement(db, 'DELETE FROM graph_pending').run()
+    return
+  }
+  notKept.delete(db)
+  db.transaction(() => buildGraph(db))()
+}
+
 /** Whether writes are logged that the graph hasn't settled: a change set is owed to the windows. */
 export function graphOwed(db: Database): boolean {
+  if (notKept.has(db)) return false
   // A run's places go out without the log: written by slot (EA14d, part 5).
   const out = outgoing.get(db)
   if (out !== undefined && (out.chunks.size > 0 || out.nodes.size > 0 || out.edges.size > 0)) return true
@@ -157,6 +179,10 @@ export function graphOwed(db: Database): boolean {
  */
 export function settleGraph(db: Database): void {
   if (db.readonly) return
+  if (notKept.has(db)) {
+    if (statement(db, 'SELECT EXISTS (SELECT 1 FROM graph_pending)', { pluck: true }).get() === 1) statement(db, 'DELETE FROM graph_pending').run()
+    return
+  }
   if (statement(db, 'SELECT EXISTS (SELECT 1 FROM graph_pending)', { pluck: true }).get() !== 1) return
   db.transaction(() => {
     const logged = statement(db, 'SELECT kind, id FROM graph_pending', { raw: true }).all() as Array<[string, string]>

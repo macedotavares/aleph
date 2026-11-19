@@ -12,6 +12,7 @@ import { MAKES_ROWS, lookupCentre, lookupPlace, type Places, type PlacesSettings
 import { addWorldPlace, namePlaceHere, placeFor } from '../services/places.js'
 import { searchWorld } from '../map/world-search.js'
 import type { WorldPlace } from '@aleph/shared'
+import { keepGraph } from '../services/graph-kept.js'
 import type { ArticleBlock, KeepParts, KeepProgress, KeptPage, KeptPageRef } from '@aleph/shared'
 import { ARCHIVES, capturePicture, estimateKeep, foldCopy, readArticle } from '../keep-page.js'
 import { keptPagesOf, makeKeptPage } from '../services/keep-page.js'
@@ -26,6 +27,7 @@ import { takeOpenUrl } from '../url-scheme.js'
 import {
   DEFAULT_WORKSPACE_SETTINGS,
   isThemePreference,
+  readFeatures,
   readKeymap,
   settingsEqual,
   splitKeymap,
@@ -558,6 +560,19 @@ export function registerIpc(deps: IpcDeps): void {
     return next
   })
   ipcMain.handle('aleph:map_kept', () => deps.mapPieces?.()?.keptSummary() ?? { pieces: 0, bytes: 0 })
+  // Settings › Features (your answers of 2026-11-18): the Graph and the Map,
+  // this computer's. The Graph off stops its upkeep as you write; on again,
+  // it is built from the index before the answer, each node where it was. A
+  // change reaches every window, which drops or brings back every way to it.
+  ipcMain.handle('aleph:get_features', () => readFeatures(deps.preferences?.get().features))
+  ipcMain.handle('aleph:set_features', (_e, patch: unknown) => {
+    const next = readFeatures({ ...readFeatures(deps.preferences?.get().features), ...(patch !== null && typeof patch === 'object' ? patch : {}) })
+    deps.preferences?.set({ features: next })
+    const ctx = deps.getCtx()
+    if (ctx !== null) keepGraph(ctx.db, next.graph)
+    for (const win of BrowserWindow.getAllWindows()) win.webContents.send('aleph:features-changed', next)
+    return next
+  })
   // The map's search of the world (part 4): Photon, after the yes; and a
   // place it found added to yours, named above by the lookup Places uses.
   const worldOn = () => readMapSettings(deps.preferences?.get().map).world === 'on'

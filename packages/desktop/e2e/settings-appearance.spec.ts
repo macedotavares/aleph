@@ -133,7 +133,7 @@ test.describe('settings appearance', () => {
     try {
       await openSettings(page)
       const rows = page.locator('.settings-pane-nav .sidebar-item')
-      await expect(rows).toHaveText(['Workspace', 'Appearance', 'Sidebar', 'Storage', 'Calendar', 'PDFs', 'Shortcuts', 'Previews', 'Places', 'Connections', 'About'])
+      await expect(rows).toHaveText(['Workspace', 'Appearance', 'Sidebar', 'Features', 'Storage', 'Calendar', 'PDFs', 'Shortcuts', 'Previews', 'Places', 'Connections', 'About'])
       await expect(page.locator('.settings-pane-nav .sidebar-item--active')).toHaveText('Appearance')
       await expect(page.locator('.settings-pane-nav .app-menu-item')).toHaveCount(0)
       // The sidebar's icon size and colour, and the selected fill.

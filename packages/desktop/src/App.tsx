@@ -58,7 +58,8 @@ import { TooltipLayer } from './components/TooltipLayer.js'
 import { ToastLayer } from './components/ToastLayer.js'
 import { useWorkspaceReloadToast } from './hooks/useWorkspaceReloadToast.js'
 import { useStaysInLibraryToast } from './hooks/useStaysInLibraryToast.js'
-import { DIGIT_SECTIONS, FOLDED_SECTIONS, SECTION_LABELS, SIDEBAR_SECTIONS } from './lib/sections.js'
+import { DIGIT_SECTIONS, FOLDED_SECTIONS, SECTION_LABELS, SIDEBAR_SECTIONS, sectionKeys, sectionOn, shownSections } from './lib/sections.js'
+import { features as currentFeatures, useFeatures } from './lib/features.js'
 import { TrashView } from './components/TrashView.js'
 import { ConnectTool } from './components/ConnectTool.js'
 import { SortOffDialog } from './components/SortOffDialog.js'
@@ -260,6 +261,8 @@ function Sidebar({
   onToggleSettings: () => void
 }) {
   const { activeSection, navigateToSection } = useNavigationContext()
+  // A section this computer has off isn't listed (Settings › Features).
+  const features = useFeatures()
 
   return (
     <aside className={`sidebar${open ? '' : ' sidebar--hidden'}`}>
@@ -272,7 +275,7 @@ function Sidebar({
       <div className="sidebar-sections">
         <WorkspaceMenu path={workspacePath} />
         <WorkspaceTitle path={workspacePath} />
-        {SIDEBAR_SECTIONS.map(s => {
+        {shownSections(SIDEBAR_SECTIONS, features).map(s => {
           const className = `sidebar-item${activeSection === s ? ' sidebar-item--active' : ''}`
           // Calendar gets a secondary right-aligned button that jumps
           // straight to today's day node, regardless of the section's
@@ -635,7 +638,7 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
         return
       }
       // Then 5 to 8 the folded four, the Library, Tags, Properties and the Trash, folded or not (TV1).
-      const section = DIGIT_SECTIONS[Number(e.code.replace('Digit', '')) - 1]
+      const section = shownSections(DIGIT_SECTIONS, currentFeatures())[Number(e.code.replace('Digit', '')) - 1]
       if (!/^Digit[1-9]$/.test(e.code) || section === undefined) return
       e.preventDefault()
       navigateToSection(section)
@@ -644,17 +647,14 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
     return () => document.removeEventListener('keydown', onKeyDown)
   }, [navigateToSection, goToday, goRandom])
 
-  // The palette's Go to actions (K1, docs/plans/command-palette.md).
+  // The palette's Go to actions (K1, docs/plans/command-palette.md); a
+  // section off on this computer offers none, and the keys close up.
+  const features = useFeatures()
   useProvideActions('go-to', () => [
-    { id: 'go.home', name: 'Home', group: 'Go to', keys: 'Mod+1', run: () => navigateToSection('home') },
-    { id: 'go.calendar', name: 'Calendar', group: 'Go to', keys: 'Mod+2', run: () => navigateToSection('calendar') },
-    { id: 'go.graph', name: 'Graph', group: 'Go to', keys: 'Mod+3', run: () => navigateToSection('graph') },
+    ...(['home', 'calendar', 'graph', 'map', 'library', 'tags', 'properties', 'trash'] as const)
+      .filter((s) => sectionOn(s, features))
+      .map((s) => ({ id: `go.${s}`, name: SECTION_LABELS[s], group: 'Go to' as const, keys: sectionKeys(s, features), run: () => navigateToSection(s) })),
     { id: 'go.today', name: 'Today', group: 'Go to', keys: 'Mod+Shift+2', run: goToday },
-    { id: 'go.map', name: 'Map', group: 'Go to', keys: 'Mod+4', run: () => navigateToSection('map') },
-    { id: 'go.library', name: 'Library', group: 'Go to', keys: 'Mod+5', run: () => navigateToSection('library') },
-    { id: 'go.tags', name: 'Tags', group: 'Go to', keys: 'Mod+6', run: () => navigateToSection('tags') },
-    { id: 'go.properties', name: 'Properties', group: 'Go to', keys: 'Mod+7', run: () => navigateToSection('properties') },
-    { id: 'go.trash', name: 'Trash', group: 'Go to', keys: 'Mod+8', run: () => navigateToSection('trash') },
     { id: 'go.random', name: 'Random node', group: 'Go to', keys: 'Mod+Shift+L', run: goRandom },
     { id: 'go.back', name: 'Back', group: 'Go to', keys: 'Mod+[', run: navigateBack },
     { id: 'go.forward', name: 'Forward', group: 'Go to', keys: 'Mod+]', run: navigateForward },
@@ -793,11 +793,18 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
   useEffect(() => {
     if (mapShowing) setMapKept(true)
   }, [mapShowing])
+  // A section turned off on this computer (Settings › Features) goes, kept
+  // scene and all, and a page showing it goes Home.
+  useEffect(() => {
+    if (!features.graph) setGraphKept(false)
+    if (!features.map) setMapKept(false)
+    if (view.type === 'section' && !sectionOn(view.section, features)) navigateToSection('home')
+  }, [features, view, navigateToSection])
 
   return (
     <>
       <ViewBody view={view} />
-      {(graphShowing || graphKept) && (
+      {(graphShowing || graphKept) && features.graph && (
         <div className="graph-keeper" data-showing={graphShowing ? 'true' : 'false'}>
           <GraphView
             shown={graphShowing}
@@ -805,7 +812,7 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
           />
         </div>
       )}
-      {(mapShowing || mapKept) && (
+      {(mapShowing || mapKept) && features.map && (
         <div className="map-keeper" data-showing={mapShowing ? 'true' : 'false'}>
           <Suspense fallback={null}>
             <MapSection shown={mapShowing} />

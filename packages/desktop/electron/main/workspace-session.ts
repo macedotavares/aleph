@@ -33,7 +33,7 @@ import { PlacesCopy, placesHere, type PlacesTexts } from './graph-places.js'
 import { FilesCarry, renderFiles } from './org-sync/file-scope.js'
 import type { Ctx } from './services/context.js'
 import type { SemanticIndex } from './services/semantic-search.js'
-import { graphOwed, settleGraph, takeGraphDelta } from './services/graph-kept.js'
+import { graphOwed, keepGraph, settleGraph, takeGraphDelta } from './services/graph-kept.js'
 import { asDevice, changeSeq, inWindow, notifyGraphChanged, sendEverything, sendLists, sendMeaning, sendSearchResults, setChangeSource } from './ipc/graph-changed.js'
 import { ChangeSets } from './change-sets.js'
 import type { Applied } from './document/applier.js'
@@ -687,7 +687,9 @@ export function createWorkspaceSession(
     let changes = new ChangeSets(db, changesLog)
     changes.install()
     // The kept graph settled as the session opens (EA14b): an index made
-    // before it builds it here, where a keystroke would have.
+    // before it builds it here, where a keystroke would have. Unless the
+    // Graph is off on this computer (Settings › Features).
+    keepGraph(db, preferences?.get().features.graph ?? true)
     settleGraph(db)
     takeGraphDelta(db)
     // And for the document your devices keep in step (EA13a,

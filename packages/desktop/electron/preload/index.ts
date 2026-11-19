@@ -271,6 +271,14 @@ const api = {
     return () => ipcRenderer.removeListener('aleph:map-settings-changed', listener)
   },
   mapKept: (): Promise<unknown> => ipcRenderer.invoke('aleph:map_kept'),
+  /** Settings › Features: the Graph and the Map, this computer's. */
+  getFeatures: (): Promise<unknown> => ipcRenderer.invoke('aleph:get_features'),
+  setFeatures: (patch: unknown): Promise<unknown> => ipcRenderer.invoke('aleph:set_features', patch),
+  onFeaturesChanged(callback: (features: unknown) => void): () => void {
+    const listener = (_e: unknown, features: unknown) => callback(features)
+    ipcRenderer.on('aleph:features-changed', listener)
+    return () => ipcRenderer.removeListener('aleph:features-changed', listener)
+  },
   mapOffline: (): Promise<boolean> => ipcRenderer.invoke('aleph:map_offline'),
   onMapOffline(callback: (offline: boolean) => void): () => void {
     const listener = (_e: unknown, offline: boolean) => callback(offline)

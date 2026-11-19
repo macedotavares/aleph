@@ -15,6 +15,7 @@ import { ShortcutsSection } from './ShortcutsSection.js'
 import { PreviewsSection } from './PreviewsSection.js'
 import { PdfsSection } from './PdfsSection.js'
 import { SidebarSettingsSection } from './SidebarSettingsSection.js'
+import { FeaturesSection } from './FeaturesSection.js'
 import { WorkspaceSettingsSection } from './WorkspaceSettingsSection.js'
 
 /**
@@ -49,6 +50,7 @@ const SECTIONS: ReadonlyArray<{ id: SectionId; label: string; icon: (active: boo
   { id: 'workspace', label: 'Workspace', icon: (on) => <Icon name="notebook" size={16} filled={on} /> },
   { id: 'appearance', label: 'Appearance', icon: (on) => <Icon name="dark_theme" size={20} filled={on} /> },
   { id: 'sidebar', label: 'Sidebar', icon: (on) => <Icon name="panel_left" size={16} filled={on} /> },
+  { id: 'features', label: 'Features', icon: (on) => <Icon name="apps" size={16} filled={on} /> },
   { id: 'storage', label: 'Storage', icon: (on) => <Icon name="folder_open" size={16} filled={on} /> },
   { id: 'calendar', label: 'Calendar', icon: (on) => <Icon name="calendar_ltr" size={16} filled={on} /> },
   { id: 'pdfs', label: 'PDFs', icon: (on) => <Icon name="document_pdf" size={16} filled={on} /> },
@@ -208,6 +210,8 @@ export function SettingsPane({ onClose, at = null }: { onClose: () => void; at?:
             <AppearanceSection draft={draft} />
           ) : section === 'sidebar' ? (
             <SidebarSettingsSection />
+          ) : section === 'features' ? (
+            <FeaturesSection />
           ) : section === 'storage' ? (
             <StorageSection />
           ) : section === 'calendar' ? (

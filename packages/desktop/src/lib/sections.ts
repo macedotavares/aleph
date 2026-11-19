@@ -1,4 +1,5 @@
 import { DAYS_BLOCK_ID, HOME_BLOCK_ID, LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID } from '@aleph/shared'
+import type { Features } from '@aleph/shared'
 import type { Section } from '../contexts/NavigationContext.js'
 
 // The main sections: what each is called, and where it is opened from (the
@@ -33,6 +34,41 @@ export const DIGIT_SECTIONS: Section[] = ['home', 'calendar', 'graph', 'map', 'l
  * Settings sits across from their disclosure (2026-11-09).
  */
 export const FOLDED_SECTIONS: Section[] = ['library', 'tags', 'properties', 'trash']
+
+/** Whether this computer has `section` on (Settings › Features): the Graph and the Map can be off. */
+export function sectionOn(section: Section, features: Features): boolean {
+  return section === 'graph' ? features.graph : section === 'map' ? features.map : true
+}
+
+/**
+ * `list` without the sections this computer has off: nothing leads to one,
+ * and the Cmd+digit keys close up over the rest (your answer, 2026-11-18).
+ */
+export function shownSections(list: readonly Section[], features: Features): Section[] {
+  return list.filter((s) => sectionOn(s, features))
+}
+
+/** The section a Go to action opens (`go.map`), or null for another action. */
+export function goSection(actionId: string): Section | null {
+  const id = actionId.startsWith('go.') ? actionId.slice(3) : ''
+  return (DIGIT_SECTIONS as readonly string[]).includes(id) ? (id as Section) : null
+}
+
+/**
+ * Whether an action belongs to a section this computer has off: its Go to,
+ * and a row's Show in graph.
+ */
+export function actionOff(actionId: string, features: Features): boolean {
+  if (actionId === 'row.show-in-graph') return !features.graph
+  const section = goSection(actionId)
+  return section !== null && !sectionOn(section, features)
+}
+
+/** A section's Cmd+digit, by its place among the sections shown; none for one off. */
+export function sectionKeys(section: Section, features: Features): string | undefined {
+  const at = shownSections(DIGIT_SECTIONS, features).indexOf(section)
+  return at < 0 ? undefined : `Mod+${at + 1}`
+}
 
 const ANCHOR_SECTIONS: Readonly<Record<string, Section>> = {
   [HOME_BLOCK_ID]: 'home',

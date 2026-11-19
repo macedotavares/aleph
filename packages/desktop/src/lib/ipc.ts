@@ -1,5 +1,5 @@
 import { historyScope } from './history-scope.js'
-import { DEFAULT_WORKSPACE_SETTINGS, MAP_SETTINGS_DEFAULT, type AddedPlace, type MapKept, type MapSettings, type WorkspaceSettings, type WorldPlace } from '@aleph/shared'
+import { DEFAULT_WORKSPACE_SETTINGS, FEATURES_DEFAULT, MAP_SETTINGS_DEFAULT, type AddedPlace, type Features, type MapKept, type MapSettings, type WorkspaceSettings, type WorldPlace } from '@aleph/shared'
 import type { OriginChange } from '@aleph/shared'
 import type { ConnectionStep, ConnectionsState, KeepEstimate, KeepParts, KeepProgress, KeptPage, KeptPageRef, OwnTagRole, WorkspaceOp } from '@aleph/shared'
 import type { ChangeSet, ChildPlace, ChildrenWindowRead, ConvertedToClone, EntriesWindowRead, ListWindow, ClearedTemplateMark, RemovedEmptyRow, RemovedValue, RemovedRow, ReboundValue, MoveFill, OutlineEdit, OutlineEditAnswer, Clipping, InverseRelation, MapPin, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, RestoredBlock, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload, DayRows } from '@aleph/shared'
@@ -166,6 +166,9 @@ declare global {
       getMapSettings(): Promise<MapSettings>
       setMapSettings(patch: Partial<MapSettings>): Promise<MapSettings>
       onMapSettingsChanged(callback: (settings: MapSettings) => void): () => void
+      getFeatures(): Promise<Features>
+      setFeatures(patch: Partial<Features>): Promise<Features>
+      onFeaturesChanged(callback: (features: Features) => void): () => void
       mapKept(): Promise<MapKept>
       mapOffline(): Promise<boolean>
       onMapOffline(callback: (offline: boolean) => void): () => void
@@ -636,6 +639,20 @@ export async function getMapSettings(): Promise<MapSettings> {
 
 export async function setMapSettings(patch: Partial<MapSettings>): Promise<MapSettings> {
   return typeof window.aleph?.setMapSettings === 'function' ? window.aleph.setMapSettings(patch) : { ...MAP_SETTINGS_DEFAULT, ...patch }
+}
+
+/** Settings › Features, this computer's (your answers of 2026-11-18); both on with no bridge. */
+export async function getFeatures(): Promise<Features> {
+  return typeof window.aleph?.getFeatures === 'function' ? window.aleph.getFeatures() : FEATURES_DEFAULT
+}
+
+export async function setFeatures(patch: Partial<Features>): Promise<Features> {
+  return typeof window.aleph?.setFeatures === 'function' ? window.aleph.setFeatures(patch) : { ...FEATURES_DEFAULT, ...patch }
+}
+
+/** A change to the features in any window. Returns the unsubscribe; a no-op with no bridge. */
+export function onFeaturesChanged(callback: (features: Features) => void): () => void {
+  return typeof window.aleph?.onFeaturesChanged === 'function' ? window.aleph.onFeaturesChanged(callback) : () => {}
 }
 
 /** A change to the map's switch in any window. Returns the unsubscribe; a no-op with no bridge. */

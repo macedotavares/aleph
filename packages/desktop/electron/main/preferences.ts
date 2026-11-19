@@ -15,7 +15,7 @@
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { MAP_SETTINGS_DEFAULT, readKeymap, splitKeymap, type Keymap, type MapSettings } from '@aleph/shared'
+import { FEATURES_DEFAULT, MAP_SETTINGS_DEFAULT, readFeatures, readKeymap, splitKeymap, type Features, type Keymap, type MapSettings } from '@aleph/shared'
 
 // Beside Chromium's own `Preferences` file, hence the name.
 const FILE_NAME = 'app-preferences.json'
@@ -42,9 +42,21 @@ export interface Preferences {
    * main process, which fetches, reads it.
    */
   map: MapSettings
+  /**
+   * Settings › Features (backlog 01a1ee41, your answers of 2026-11-18): the
+   * Graph and the Map, each on unless turned off, on this computer alone.
+   */
+  features: Features
 }
 
-const DEFAULTS: Preferences = { recordActivity: true, keymap: {}, connections: { mcp: false, api: false, token: null }, places: { on: false, precision: 'neighbourhood' }, map: MAP_SETTINGS_DEFAULT }
+const DEFAULTS: Preferences = {
+  recordActivity: true,
+  keymap: {},
+  connections: { mcp: false, api: false, token: null },
+  places: { on: false, precision: 'neighbourhood' },
+  map: MAP_SETTINGS_DEFAULT,
+  features: FEATURES_DEFAULT,
+}
 
 function read(appDataDir: string): Preferences {
   const path = join(appDataDir, FILE_NAME)
@@ -57,6 +69,7 @@ function read(appDataDir: string): Preferences {
       connections: readConnections(raw['connections']),
       places: readPlaces(raw['places']),
       map: readMapSettings(raw['map']),
+      features: readFeatures(raw['features']),
     }
   } catch {
     // A corrupt file falls back to the defaults; the next change rewrites it.

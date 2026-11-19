@@ -14,6 +14,7 @@ import { useFieldMentionEntries } from '../hooks/useFieldMention.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { useInSidePane, useSidePane } from '../contexts/SidePaneContext.js'
 import { useHelperPane } from '../contexts/HelperPaneContext.js'
+import { useFeatures } from '../lib/features.js'
 
 /** A multi-selection the menu was opened on: the top-most selected rows. */
 export interface MenuBatch {
@@ -171,6 +172,7 @@ export function BlockMenu({
   // the side has nothing to add (your Inbox of 2026-11-17).
   const inSidePane = useInSidePane()
   const helperPane = useHelperPane()
+  const features = useFeatures()
 
   // What the menu offers: drawn by the menu, and read by the palette and `/`
   // while this rendering's text holds the caret (K1).
@@ -196,7 +198,8 @@ export function BlockMenu({
     onDelete: batch ? batch.delete : onDelete,
     deleteLabel: batch ? `Delete ${batch.blockIds.length} blocks` : deleteLabel,
     ...menuActions,
-    onShowInGraph: showInGraph(),
+    // None while the Graph is off on this computer (Settings › Features).
+    onShowInGraph: features.graph ? showInGraph() : undefined,
     // An anchor joins nothing as an end (TQ1): offered on any other block, a
     // title's included, in the helper pane (TQ5).
     onConnect: batch || ANCHOR_BLOCK_IDS.has(blockId) || !helperPane.available
@@ -216,7 +219,7 @@ export function BlockMenu({
     const editor = editorRef.current
     const active = document.activeElement
     if (editor === null || active === null || !(editor === active || editor.contains(active))) return []
-    return blockMenuEntries({ ...entryProps, onShowInGraph: showInGraph(), onEditLinkLabel: undefined }).flatMap((e) =>
+    return blockMenuEntries({ ...entryProps, onShowInGraph: features.graph ? showInGraph() : undefined, onEditLinkLabel: undefined }).flatMap((e) =>
       e === 'divider' || e.disabled ? [] : [{ id: `row.${e.id}`, name: e.label, group: 'Row' as const, keys: e.keys, run: e.run }],
     )
   })

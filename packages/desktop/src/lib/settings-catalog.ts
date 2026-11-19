@@ -9,7 +9,7 @@
 import type { PaletteAction } from './actions.js'
 
 /** Settings' sections, as its rail lists them. */
-export type SettingsSectionId = 'about' | 'appearance' | 'calendar' | 'connections' | 'pdfs' | 'places' | 'previews' | 'shortcuts' | 'sidebar' | 'storage' | 'workspace'
+export type SettingsSectionId = 'about' | 'appearance' | 'calendar' | 'connections' | 'features' | 'pdfs' | 'places' | 'previews' | 'shortcuts' | 'sidebar' | 'storage' | 'workspace'
 
 export interface SettingStep<T extends string = string> {
   id: T
@@ -81,6 +81,8 @@ export const SETTINGS = {
   recentCount: value('recent-count', 'sidebar', 'Nodes', 'Nodes in Recent'),
   recordActivity: { id: 'record-activity', section: 'storage', label: 'Record activity', on: 'Record activity', off: 'Stop recording activity' } satisfies SwitchSetting,
   workspaceName: value('workspace-name', 'workspace', 'Name', 'Workspace name and emoji'),
+  graph: { id: 'feature-graph', section: 'features', label: 'Graph', on: 'Turn the Graph on', off: 'Turn the Graph off' } satisfies SwitchSetting,
+  map: { id: 'feature-map', section: 'features', label: 'Map', on: 'Turn the Map on', off: 'Turn the Map off' } satisfies SwitchSetting,
 } as const
 
 /** A preview site's switch, Settings › Previews: one row a site. */

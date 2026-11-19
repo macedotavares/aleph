@@ -12,6 +12,8 @@ import {
   useKeymap,
 } from '../../lib/keymap.js'
 import { captureKeyStatus } from '../../lib/ipc.js'
+import { useFeatures } from '../../lib/features.js'
+import { actionOff, goSection, sectionKeys } from '../../lib/sections.js'
 import { SettingsGroup, SettingsPage, SettingsRow } from './SettingsLayout.js'
 
 // Settings › Shortcuts (K2, docs/plans/custom-shortcuts.md): every action
@@ -35,6 +37,9 @@ const nameOf = (id: string) => catalogAction(id)?.name ?? id
 
 export function ShortcutsSection() {
   const keymap = useKeymap()
+  // A section off on this computer has no actions here, and the Go to keys
+  // close up over the rest (Settings › Features).
+  const features = useFeatures()
   const [recordingId, setRecordingId] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const changed = Object.keys(keymap).some((id) => !isGlobalAction(id))
@@ -113,9 +118,10 @@ export function ShortcutsSection() {
             ) : undefined
           }
         >
-          {ACTION_CATALOG.filter((a) => a.group === group).map((a) => {
-            const keys = effectiveKeys(a.id)
+          {ACTION_CATALOG.filter((a) => a.group === group && !actionOff(a.id, features)).map((a) => {
             const own = Object.hasOwn(keymap, a.id)
+            const section = goSection(a.id)
+            const keys = section !== null && !own ? sectionKeys(section, features) : effectiveKeys(a.id)
             const recording = recordingId === a.id
             const global = isGlobalAction(a.id)
             const unheld = global && keys !== undefined && globalStatus !== null && globalStatus.keys === keys && !globalStatus.registered

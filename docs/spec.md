@@ -4172,7 +4172,15 @@ view is not built.
 - **Sections**: Home, Calendar (with "Go to Today" beside it when you are
   elsewhere), Graph, Map (§12a, since 2026-11-18). Each remembers the last
   view you walked to in it (§11.12). Cmd+1 to Cmd+4 open them in this
-  order (since 2026-11-18; the Map took Cmd+7 before).
+  order (since 2026-11-18; the Map took Cmd+7 before). Settings › Features
+  turns the Graph or the Map off on this computer (since 2026-11-19, your
+  answers of 2026-11-18): a section off leaves no trace, no sidebar row, no
+  Go to in the palette, no Show in graph on a row's menu, no Map group in
+  Settings › Places, and the Cmd+digit keys close up over the sections
+  left (with the Graph off, Cmd+3 opens the Map). The Graph off is kept no
+  more as you write; turned on, it's built from the index before its
+  switch answers, its row reading "Building the Graph…", each node where it
+  was. The Map off stops nothing, since it reads nothing until it opens.
 - **Pinned**, when anything is pinned: a tree of pinned blocks, collapsed by
   default; a pinned search node lists its live results. Since R4
   (2026-11-16, `docs/plans/r4-pinned-rows.md`) each row is the outline's
