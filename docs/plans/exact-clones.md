@@ -93,8 +93,15 @@ A row either is a node or mentions one.
    place: a row, a field, or a second link alone on a row, which is itself
    then the clone. A node's typed row and a field's value are unchanged.
    The rows made with @ before it are turned by a one-off op of the backlog
-   tool, `link-lone-mentions`; a node with rows under it keeps its row,
-   since a link wouldn't show them there, until you say.
+   tool, `link-lone-mentions`: six on 2026-11-19, then six whose nodes had
+   rows under them, those rows moving under the link (your pick the same
+   night: the day reads as it did, and the node's page lists the link under
+   References), as a Tab under a link typed today puts them.
+10. **A clone made with @ that a delete leaves as its node's only place
+    stays the node** (your pick, 2026-11-19, night): round, the node's own
+    text, typing renames it. A delete changes only the row deleted. Such a
+    row reads as the node; a mention made fresh reads as a link. Claude
+    recommended it.
 
 ## Settled here
 

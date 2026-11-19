@@ -47,9 +47,10 @@
 //   { "op": "made-with-at", "id": ref, "parent": ref }        the node's row under `parent` becomes one made with @,
 //                                                            written `[[ref:…]]`, and the Library files the node as
 //                                                            its rule says (docs/plans/exact-clones.md, revised 2026-11-19)
-//   { "op": "link-lone-mentions", "withRows"?: true }        every row made with @ whose node is in no other place becomes
+//   { "op": "link-lone-mentions", "withRows"?: true, "ids"?: [ref] }  every row made with @ whose node is in no other place becomes
 //                                                            a row of its own holding a link to it (exact-clones.md, decision 9);
-//                                                            a node with rows under it only with `withRows`, its rows staying its own
+//                                                            a node with rows under it only with `withRows`, its rows moving under the link;
+//                                                            `ids` names the nodes, the others left (a clone left alone stays the node)
 // where `at` is "first", "last" (the default) or { "after": ref }. `from`
 // names which place a row placed twice (a tagged row's home is the Library)
 // moves or leaves; a row with one place outside the Library needs none.
@@ -72,7 +73,7 @@ import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, type WorkspaceOp } from '@aleph/s
 import { applyOp, resolveRef } from '../electron/main/services/workspace-ops.js'
 import { isFileable, reconcileLibraryFiling } from '../electron/main/services/library-filing.js'
 import { batchPlaceCounts } from '../electron/main/services/clone-rule.js'
-import { reifyPlacementToWrapper } from '../electron/main/services/placements.js'
+import { movePlacement, reifyPlacementToWrapper } from '../electron/main/services/placements.js'
 import { renderTrash } from '../electron/main/org-sync/trash-render.js'
 import { TRASH_FILE } from '../electron/main/workspace-trash.js'
 import { homeTimeZone } from '../electron/main/workspace-settings.js'
@@ -171,7 +172,7 @@ export function applyOps(before: Files, ops: WorkspaceOp[]): { files: Files; log
     const named = new Map<string, string>()
     ctx.db.transaction(() => {
       for (const op of ops) {
-        log.push(isMadeWithAt(op) ? madeWithAt(ctx, op, named) : isLinkLoneMentions(op) ? linkLoneMentions(ctx, op) : applyOp(ctx, op, named, LISTS))
+        log.push(isMadeWithAt(op) ? madeWithAt(ctx, op, named) : isLinkLoneMentions(op) ? linkLoneMentions(ctx, op, named) : applyOp(ctx, op, named, LISTS))
       }
     })()
     return render(ctx.db)
@@ -214,6 +215,8 @@ function madeWithAt(ctx: Ctx, op: MadeWithAt, named: Map<string, string>): strin
 interface LinkLoneMentions {
   op: 'link-lone-mentions'
   withRows?: boolean
+  /** The nodes to turn, the others left: a clone left alone by a delete stays the node (your answer of 2026-11-19). */
+  ids?: string[]
 }
 
 const isLinkLoneMentions = (op: unknown): op is LinkLoneMentions => (op as { op?: string }).op === 'link-lone-mentions'
@@ -225,10 +228,13 @@ const isLinkLoneMentions = (op: unknown): op is LinkLoneMentions => (op as { op?
  * window and the load keep it one from 2026-11-19 (docs/plans/exact-clones.md,
  * decision 9). The rows made before are turned once, by this. The node keeps
  * its Library entry, its rows and its note; the link row is a row you typed.
- * A node with rows under it shows them there no more, only on its page: it
- * is left as it is unless `withRows` says so.
+ * A node with rows under it is left as it is unless `withRows` says so;
+ * then its rows move under the link, in their order, as a Tab under a link
+ * typed today puts them (your pick of 2026-11-19: the day reads as it did,
+ * and the node's own page lists the link under References).
  */
-function linkLoneMentions(ctx: Ctx, op: LinkLoneMentions): string {
+function linkLoneMentions(ctx: Ctx, op: LinkLoneMentions, named: Map<string, string>): string {
+  const only = op.ids === undefined ? null : new Set(op.ids.map((ref) => resolveRef(ctx.db, ref, named, LISTS)))
   const rows = ctx.db
     .prepare(
       `SELECT p.id, p.block_id FROM placements p
@@ -242,6 +248,7 @@ function linkLoneMentions(ctx: Ctx, op: LinkLoneMentions): string {
   const made: string[] = []
   const left: string[] = []
   for (const row of rows) {
+    if (only !== null && !only.has(row.block_id)) continue
     if (counts.get(row.block_id)?.places !== 1 || !isFileable(ctx.db, row.block_id)) continue
     const text = ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(row.block_id) as string
     // A row whose node is a link already: a link row as it is.
@@ -253,8 +260,21 @@ function linkLoneMentions(ctx: Ctx, op: LinkLoneMentions): string {
     }
     const link = reifyPlacementToWrapper(ctx, row.id)
     ctx.db.prepare('UPDATE placements SET is_reference = 0 WHERE id = ?').run(row.id)
+    const moved: string[] = []
+    if (under > 0) {
+      const children = ctx.db
+        .prepare(
+          `SELECT p.id, p.position, b.content FROM placements p JOIN blocks b ON b.id = p.block_id
+            WHERE p.parent_id = ? AND p.block_id NOT IN (SELECT block_id FROM trash) ORDER BY p.position`,
+        )
+        .all(row.block_id) as Array<{ id: string; position: string; content: string }>
+      for (const child of children) {
+        movePlacement(ctx, child.id, link.block.id, child.position)
+        moved.push(`    moved under the link: ${child.content.slice(0, 80)}`)
+      }
+    }
     reconcileLibraryFiling(ctx, row.block_id, link.block.id)
-    made.push(`${row.block_id} → ${link.block.id} ${link.block.content}${under > 0 ? ` (${under} rows under the node)` : ''}`)
+    made.push(`${row.block_id} → ${link.block.id} ${link.block.content}${moved.length > 0 ? `\n${moved.join('\n')}` : ''}`)
   }
   const said = [`linked ${made.length}${made.length > 0 ? `:\n  ${made.join('\n  ')}` : ''}`]
   if (left.length > 0) said.push(`left, with rows under the node (withRows to link them):\n  ${left.join('\n  ')}`)

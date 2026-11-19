@@ -2249,8 +2249,10 @@ tag, a mention inside a sentence and a link with rows of its own under it
 never count. With one place, a row you typed is the node: typing renames
 it, rows nested under it go into it. A link alone on a row to a node in no
 other place is a link: a row of its own, round, its text the link, a click
-opening the node (since 2026-11-19, evening). With two or more places, each
-of the node's rows is a clone. A field that holds a node with a row files it in
+opening the node (since 2026-11-19, evening). A clone made with @ that a
+delete leaves as its node's only place stays the node: deleting a row
+changes only that row. With two or more places, each of the node's rows is
+a clone. A field that holds a node with a row files it in
 the Library, as a second row would (§7.2). A node with a home of its own (a property definition, an option, a tag, a
 day) keeps the older rule: only its placement made with @, placed twice,
 is a clone, so an option's row under its field's Options stays plain.
