@@ -35,6 +35,7 @@ export function entryRowFacts(
     stayOpen: false,
     foldable: true,
     foldShows: false,
+    holds: (item.facts?.children ?? 0) > 0,
     task: taskable ? (item.block.task ?? null) : null,
     content: item.block.content,
   }

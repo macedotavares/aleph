@@ -82,6 +82,12 @@ export interface RowFacts {
    * to Cmd+Opt+←, rows under it or none (your answers of 2026-11-13).
    */
   foldShows: boolean
+  /**
+   * A fold of it hides something: rows, fields, a query, as its bullet's
+   * disc says. Cmd+↓ opens only such rows, a level at a time, so a press
+   * never stalls on leaves (2026-11-19).
+   */
+  holds: boolean
   task: TaskState | null
   /** The block's content, as stored. */
   content: string

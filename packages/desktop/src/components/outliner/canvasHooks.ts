@@ -1366,35 +1366,7 @@ export function useOutlinerShortcuts(
         // children — depth+1 — become visible. Setting collapsed=false on
         // a leaf is a no-op for visibility; the set entry sits harmlessly.
         const opening = rows.filter((row, i) => depths[i] === maxDepth && row.foldable && row.placementId !== null)
-        if (opening.length === 0) return
-        const open = () => ctxRef.current.setManyCollapsed(opening.map((row) => ({ key: collapseKeyOf(row)!, collapsed: false })))
-        // A step that would show more rows than Aleph shows at ease asks
-        // first (docs/plans/expansion-guard.md): the toast's Proceed takes
-        // it, on its button or these same keys; Hoist into this row opens
-        // the caret's row as its page instead.
-        const blockIds = opening.map((row) => row.blockId).filter((id): id is string => id !== null)
-        let count: number
-        try {
-          count = await localDataService.countRowsUnder(blockIds)
-        } catch {
-          open()
-          return
-        }
-        if (count <= GUARD_ROWS) {
-          const before = rowsInContainer().length
-          open()
-          // The next step reads the rows this one shows: wait for them to
-          // reach the model, their children fetched, or give up after a
-          // while (a level of leaves shows nothing new).
-          const until = performance.now() + 500
-          while (rowsInContainer().length === before && performance.now() < until) await rendered()
-          return
-        }
-        const caret = focusedRow()
-        showToast(guardText(count), [
-          { label: 'Proceed', keys: 'Mod+Alt+ArrowRight', run: open },
-          ...(caret?.blockId != null ? [{ label: 'Hoist into this row', keys: 'Mod+.', run: hoistFocused }] : []),
-        ])
+        await openGuarded(opening, 'Mod+Alt+ArrowRight')
       } else {
         // Close every row whose children are on screen at the deepest such
         // depth: the horizon moves up one level. A row a fold can't reach
@@ -1438,6 +1410,72 @@ export function useOutlinerShortcuts(
           for (const key of left) stuck.add(key)
         }
       }
+    }
+
+    /**
+     * Opens `opening` in one write, or asks first when it would show more
+     * rows than Aleph shows at ease (docs/plans/expansion-guard.md): the
+     * toast's Proceed takes it, on its button or `keys`, the keys that
+     * asked; Hoist into this row opens the caret's row as its page instead.
+     */
+    async function openGuarded(opening: VisibleRow[], keys: string): Promise<void> {
+      if (opening.length === 0) return
+      const open = () => ctxRef.current.setManyCollapsed(opening.map((row) => ({ key: collapseKeyOf(row)!, collapsed: false })))
+      const blockIds = opening.map((row) => row.blockId).filter((id): id is string => id !== null)
+      let count: number
+      try {
+        count = await localDataService.countRowsUnder(blockIds)
+      } catch {
+        open()
+        return
+      }
+      if (count <= GUARD_ROWS) {
+        const before = rowsInContainer().length
+        open()
+        // The next step reads the rows this one shows: wait for them to
+        // reach the model, their children fetched, or give up after a
+        // while (a level of leaves shows nothing new).
+        const until = performance.now() + 500
+        while (rowsInContainer().length === before && performance.now() < until) await rendered()
+        return
+      }
+      const caret = focusedRow()
+      showToast(guardText(count), [
+        { label: 'Proceed', keys, run: open },
+        ...(caret?.blockId != null ? [{ label: 'Hoist into this row', keys: 'Mod+.', run: hoistFocused }] : []),
+      ])
+    }
+
+    /**
+     * Cmd+↓ (your Inbox of 2026-11-19): the caret's row opens, and each
+     * press after opens one more level of what lies under it, as Cmd+Opt+→
+     * does across the view: every row under it, at the shallowest depth
+     * where one is closed with something to show, opens, so the rows under
+     * it reach one depth. A row with nothing more to open rings the bell.
+     * The presses queue as Cmd+Opt+→'s do, each after the one before lands.
+     */
+    function expandFocused() {
+      stepping = stepping.then(() => expandStep()).then(rendered, rendered)
+    }
+
+    async function expandStep(): Promise<void> {
+      const row = ensureFocusedRow()
+      if (!row) return
+      const key = collapseKeyOf(row)
+      if (key === undefined) return
+      if (!row.open && row.holds && row.foldable) {
+        ctxRef.current.setManyCollapsed([{ key, collapsed: false }])
+        return
+      }
+      const under = rowsInContainer().filter((r) => r !== row && RowsModel.ancestors(r).includes(row))
+      const closed = under.filter((r) => !r.open && r.holds && r.foldable && collapseKeyOf(r) !== undefined)
+      if (closed.length === 0) {
+        if (!row.open) ctxRef.current.setManyCollapsed([{ key, collapsed: false }])
+        else ringRowBell(row.el)
+        return
+      }
+      const depth = Math.min(...closed.map((r) => r.depth))
+      await openGuarded(closed.filter((r) => r.depth === depth), 'Mod+ArrowDown')
     }
 
     // Fold `updates` in one write. Capture an ancestor chain of the
@@ -1568,7 +1606,7 @@ export function useOutlinerShortcuts(
 
       if (e.key === 'ArrowDown') {
         e.preventDefault()
-        setFocusedCollapsed(false)
+        expandFocused()
         return
       }
       if (e.key === 'ArrowUp') {

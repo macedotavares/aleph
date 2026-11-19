@@ -3781,6 +3781,7 @@ function OutlineItemRow({
           collapseKey={effectiveCollapseKey}
           foldable={!openWhatever}
           foldShows={foldShows}
+          holds={bulletHasHiddenContent}
           propertyValueId={propertyValueId}
           propertyId={propertyId}
           libraryEntry={isLibraryEntry}
@@ -3881,6 +3882,7 @@ function OutlineItemRow({
       stayOpen={decoration.dayHeading === true}
       foldable={!openWhatever}
       foldShows={foldShows}
+      holds={bulletHasHiddenContent}
       pillMode={isPill || isVirtualPill}
       {...(decoration.dayHeading === true ? { itemClassName: 'is-day-heading' } : {})}
       {...((isPill && isEditingPill) || isVirtualPill || taskState !== null || isCodeKind || isQuoteKind || decoration.header === true || decoration.dayHeading === true

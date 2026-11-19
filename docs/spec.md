@@ -2760,7 +2760,9 @@ ancestor's bullet a thread in the accent runs down the guide and curves
 into the next bullet on the way, as Logseq's bullet-threading plugin draws
 it; a selection of rows shows none.
 
-Keys: Cmd+↓ expands and Cmd+↑ collapses the focused row; Cmd+Opt+→ and
+Keys: Cmd+↓ expands the focused row, and each press after opens one more
+level of what lies under it, ringing once nothing under it is left to open
+(2026-11-19); Cmd+↑ collapses it whole; Cmd+Opt+→ and
 Cmd+Opt+← expand or collapse one level at a time across the view; a level
 that would show more than 1,000 rows (children and field values) asks
 first, in a toast, with Proceed (the same keys again) and Hoist into this
@@ -2930,7 +2932,7 @@ Ctrl+click is a right-click.
 
 | Key or gesture | Does |
 |---|---|
-| Cmd+↓ / Cmd+↑ | Expand / collapse the focused row (the first row when nothing is focused). |
+| Cmd+↓ / Cmd+↑ | Expand the focused row, then one more level under it at each press / collapse it (the first row when nothing is focused). |
 | Cmd+Opt+→ / ← | Expand / collapse one level across the view. |
 | Cmd+. / Cmd+Shift+. | Hoist the focused row / go up one level. |
 | Cmd+[ / Cmd+] | Back / Forward. |

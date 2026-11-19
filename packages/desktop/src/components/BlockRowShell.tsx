@@ -74,6 +74,8 @@ interface BlockRowShellProps {
   foldable?: boolean | undefined
   /** Its open fold shows something besides rows (`RowFacts.foldShows`). */
   foldShows?: boolean | undefined
+  /** A fold of it hides something (`RowFacts.holds`). */
+  holds?: boolean | undefined
   /** The row is a listing of its block (a search result, a References
    *  entry, a value), not a position in the tree: a neighbour's merge
    *  must not join it. */
@@ -172,6 +174,7 @@ export function BlockRowShell({
   stayOpen = false,
   foldable = true,
   foldShows = false,
+  holds = false,
   notTreePosition = false,
   libraryEntry = false,
   atKey = false,
@@ -265,10 +268,11 @@ export function BlockRowShell({
       stayOpen,
       foldable,
       foldShows,
+      holds,
       task,
       content: text,
     })
-  }, [rows, rowId, parentRow, rowKey, blockId, placementId, collapseKey, parentBlockId, propertyValueId, propertyId, libraryEntry, notTreePosition, hidden, calendar, stayOpen, foldable, foldShows, task, text])
+  }, [rows, rowId, parentRow, rowKey, blockId, placementId, collapseKey, parentBlockId, propertyValueId, propertyId, libraryEntry, notTreePosition, hidden, calendar, stayOpen, foldable, foldShows, holds, task, text])
   useLayoutEffect(() => () => rows.removeEntry(rowId), [rows, rowId])
 
   // A node's history in view (H2): what the version added, changed or

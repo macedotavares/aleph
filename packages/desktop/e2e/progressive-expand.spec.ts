@@ -324,3 +324,49 @@ test('Cmd+Opt+← closes a search node whole and a row\'s Properties with their 
     await ws.close()
   }
 })
+
+/** A branch three levels deep beside a leaf, and a sibling with a row of its own. */
+const BRANCH = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Top
+**** Branch
+***** Twig
+****** Leaf of the twig
+**** Lone leaf
+*** Sibling
+**** Under the sibling
+`
+
+test('Cmd+↓ opens one more level of the caret\'s row at each press, and rings once nothing under it is left to open', async () => {
+  // Your Inbox of 2026-11-19: Cmd+↓ opened the row's children, and nothing
+  // under them. Each press now opens the next level of that row alone, as
+  // Cmd+Opt+→ does across the view.
+  const ws = await launchWith(BRANCH)
+  const { page } = ws
+  try {
+    await page.locator('.sidebar-item-label', { hasText: 'Home' }).first().click()
+    const shown = (text: string) => page.locator('.block-editor-input', { hasText: new RegExp(`^${text}$`) })
+    await shown('Top').click()
+    await page.keyboard.press('Meta+ArrowDown')
+    await expect(shown('Branch')).toBeVisible()
+    await expect(shown('Lone leaf')).toBeVisible()
+    await expect(shown('Twig')).toHaveCount(0)
+    // The next press opens Branch, past the leaf beside it.
+    await page.keyboard.press('Meta+ArrowDown')
+    await expect(shown('Twig')).toBeVisible()
+    await expect(shown('Leaf of the twig')).toHaveCount(0)
+    await page.keyboard.press('Meta+ArrowDown')
+    await expect(shown('Leaf of the twig')).toBeVisible()
+    // Nothing under Top is left to open: the press rings, and the sibling stays closed.
+    await page.keyboard.press('Meta+ArrowDown')
+    await expect(page.locator('.outline-item-row[data-bell]', { has: shown('Top') }).first()).toBeAttached()
+    await expect(shown('Under the sibling')).toHaveCount(0)
+    // The caret stayed in Top all along.
+    await expect(shown('Top')).toBeFocused()
+    // Cmd+↑ closes the row whole.
+    await page.keyboard.press('Meta+ArrowUp')
+    await expect(shown('Branch')).toHaveCount(0)
+  } finally {
+    await ws.close()
+  }
+})
