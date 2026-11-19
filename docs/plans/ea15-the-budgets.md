@@ -365,9 +365,12 @@ node, and the files catch up once the writes pause.
    yourself.
 2. **Every read takes the node's name for an empty label**:
    `COALESCE(NULLIF(v.value, ''), aleph_value_label(b.content, b.kind))`,
-   or its JS twin. The window still gets every label filled in. What copies
-   a value as it is (a field from the parent, an undo's snapshot, History's
-   restore) copies it empty, so the copy follows too.
+   or its JS twin; a sort, a group and the files read the name from before
+   a rename's typing until its edit ends. The window gets a label as
+   stored: it draws a value naming a node as the node's own row, and its
+   check holds what it shows to a fresh read at every keystroke. What
+   copies a value as it is (a field from the parent, an undo's snapshot,
+   History's restore) copies it empty, so the copy follows too.
 3. **A rename writes the node's row alone.** `relabelRename` stops
    rewriting values. Mentions and trail ends keep their rewrite, since their
    labels sit in other rows' text (E22 is the values). A label of your own
@@ -401,7 +404,8 @@ node, and the files catch up once the writes pause.
 
 | What | Where | Change |
 |---|---|---|
-| Shown | `services/blocks.ts` `getBlockProperties`; `services/views.ts` a group's head | the rule |
+| Shown | `services/blocks.ts` `getBlockProperties` | as stored: the window draws the node's row |
+| Shown | `services/views.ts` a group's head | the rule |
 | Written | `org-sync/serialize-data.ts` `readBlocks`, `setDrawer` | the rule; the node's name is a fact from another file, so it joins `SerializeModel.loadFiles` |
 | Matched | `services/search.ts` `VALUE_TEXT_SQL`, its branch for a node holding a pill | the rule |
 | Ordered | `services/views.ts` `fieldFacts`, `compareValues`, `groupOf` | the rule |

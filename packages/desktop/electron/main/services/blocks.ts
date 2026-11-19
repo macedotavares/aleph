@@ -63,7 +63,6 @@ import {
 import { ANCHOR_BLOCK_IDS, newBlockId, yearBlockId, monthBlockId, dayBlockId, CODE_KIND, QUOTE_KIND, TRAIL_KIND, WordMatch, canonicalTagName, matchesWords, rankByWords, searchWords, startsWithWords, typedWords, wordMatchOf, type Typed, dayHeading, formatOrgLink, formatRepeater, liveVariablesFor, monthHeading, optionsApply, parseOrgDate, readDayHeading, readMonthHeading, readYearHeading, repeaterOf, type SystemVariableId, zonedInstant } from '@aleph/shared'
 import { notCode } from './code-blocks.js'
 import { deferLabels, keepRelabelReceipt, relabelRename, takeDeferredLabels } from './labels.js'
-import { shownLabel } from './value-labels.js'
 import { copyTrailQuestion } from './trail-question.js'
 import { readNames } from './names.js'
 import { getBlockView } from './views.js'
@@ -2650,8 +2649,7 @@ export function getBlockProperties(ctx: Ctx, blockId: string): BlockProperty[] {
       db,
       `SELECT bpv.property_id, bpv.id, bpv.value, bpv.ref_block_id,
               bpv.position, bpv.created_at, bpv.updated_at,
-              CASE WHEN vb.content LIKE '<%' THEN vb.content END,
-              CASE WHEN bpv.value = '' THEN vb.content END, vb.kind
+              CASE WHEN vb.content LIKE '<%' THEN vb.content END
          FROM block_property_values bpv
          LEFT JOIN blocks vb ON vb.id = bpv.ref_block_id
         WHERE bpv.property_id IN (SELECT id FROM block_properties WHERE block_id = ?)
@@ -2662,8 +2660,9 @@ export function getBlockProperties(ctx: Ctx, blockId: string): BlockProperty[] {
       const pv: PropertyValue = {
         id: row[1] as string,
         propertyId: propId,
-        // A label that follows its node is the node's name (EA15b part 2).
-        value: shownLabel(row[2] as string, row[3] as string | null, row[8] as string | null, row[9] as string | null),
+        // As stored: empty while it follows its node (EA15b part 2). The
+        // window draws a value naming a node as the node's own row.
+        value: row[2] as string,
         refBlockId: row[3] as string | null,
         position: row[4] as number,
         createdAt: row[5] as number,

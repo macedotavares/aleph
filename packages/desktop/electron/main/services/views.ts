@@ -41,6 +41,7 @@ import { AppError, nowMs, type Ctx } from './context.js'
 import { statement } from '../db/statements.js'
 import { stripOrgLinks } from './placements.js'
 import { shownLabel } from './value-labels.js'
+import { deferredLabelsFrom } from './labels.js'
 
 interface ViewRow {
   block_id: string
@@ -339,8 +340,13 @@ function fieldFacts(db: Database, propertyId: string, rowIds: readonly string[])
       'WHERE bp.property_id = ? AND bp.block_id IN (SELECT value FROM json_each(?)) ' +
       'ORDER BY bp.block_id, v.position ASC, v.rowid ASC',
   ).all(propertyId, JSON.stringify(rowIds)) as Array<{ block_id: string; value: string; ref: string | null; content: string | null; kind: string | null }>) {
-    // A label that follows its node sorts and groups by the node's name (EA15b part 2).
-    if (!first.has(r.block_id)) first.set(r.block_id, { value: shownLabel(r.value, r.ref, r.content, r.kind), refId: r.ref, nodeId: null })
+    // A label that follows its node sorts and groups by the node's name as
+    // the files write it: the one from before a rename's typing until its
+    // edit ends, so a list doesn't move under it (EA15b part 2).
+    if (!first.has(r.block_id)) {
+      const content = r.ref !== null && r.content !== null ? (deferredLabelsFrom(db, r.ref) ?? r.content) : r.content
+      first.set(r.block_id, { value: shownLabel(r.value, r.ref, content, r.kind), refId: r.ref, nodeId: null })
+    }
   }
   // A value is a node when its block has a place, or another value holds it
   // too; a value block of the row's own has neither.

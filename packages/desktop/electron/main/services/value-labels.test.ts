@@ -14,7 +14,7 @@ import { serializeWorkspace } from '../org-sync/sync.js'
 import { ChangeSets } from '../change-sets.js'
 import { getBlockProperties, updateBlock } from './blocks.js'
 import type { Ctx } from './context.js'
-import { settleLabels } from './labels.js'
+import { settleLabels, writtenLabel } from './labels.js'
 
 const STAMP = '[2026-10-06 Tue 10:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -57,7 +57,8 @@ const stored = (ctx: Ctx, holder: string, property: string) =>
     .prepare('SELECT v.value FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE bp.block_id = ? AND bp.property_id = ?')
     .pluck()
     .get(holder, property) as string
-const shown = (ctx: Ctx, holder: string) => getBlockProperties(ctx, holder).find(p => p.propertyId === SPOUSE)?.values[0]?.value
+/** The holder's label as the files write it and a view sorts by it; the window reads it as stored. */
+const shown = (ctx: Ctx, holder: string) => writtenLabel(ctx.db, getBlockProperties(ctx, holder).find(p => p.propertyId === SPOUSE)!.values[0]!.id)
 /** The text the writer's render gave every file it wrote, joined. */
 const rendered = (writer: OrgWriter) => [...writer.render().files.values()].join('\n')
 
