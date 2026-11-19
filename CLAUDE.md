@@ -35,6 +35,7 @@ in Open whose text is the outcome sentence, tagged with its type (`#bug`,
 `#improvement`, `#feature`, `#question`, `#chore`, each extending
 `#backlog`, which extends `#tarefa`). Its note is the Filed line with the
 user's words; its children are the labelled rows (`Claude, filing:`,
+`Run:`, the skill's routing line, rewritten in place since 2026-11-19,
 `Your answer, <date>:`, `Claude, <date>:`, `Status:`). `#backlog`'s fields:
 `Flags` (Critical, Ask first), `Plan`, `Brings it back`, `Commit`, `App`. Through
 `#tarefa` it has `iniciativa`, the item's phase: one of the six
