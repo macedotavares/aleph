@@ -1,9 +1,17 @@
 # The Library is a node's home; clones look like clones
 
-**Revised 2026-11-19** ([`exact-clones.md`](./exact-clones.md)): D5 is
-reversed. A node's only row is the node, whatever made it, an @-mention
-included, and an untagged node whose only place is a mention leaves the
-Library. D4's rule counts a link-only row with rows under it as a place.
+**Revised 2026-11-19, afternoon** ([`exact-clones.md`](./exact-clones.md),
+revised): D5 holds for filing alone. A node's only row is the node, round,
+whatever made it, an @-mention included; an untagged node whose only place
+is a row made with @ keeps its Library entry, as D5 had it. D4 counts a
+field that holds a node as one of its places, for its rows and its values,
+and files the node by it while the node has a row; a link with rows under
+it is no place, as `clones-pills-links.md`'s decision 2 has it. A listing
+draws a node as its rows do.
+
+**Revised 2026-11-19, the night before** (reversed in part that afternoon):
+D5 reversed whole, and a link-only row with rows under it counted as a
+place.
 
 `TASKS.md`, [CRITICAL] 2026-09-27: two clones of one node behave
 differently. In `showoff.org`, "clone pill inconsistency" is in Home and on

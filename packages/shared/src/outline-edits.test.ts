@@ -217,9 +217,6 @@ describe('Shift+Enter at the key', () => {
     expect(wrapper.placement.id).toBe('p-c')
     expect(wrapper.facts).toMatchObject({ children: 1, links: { c: ['idea'] } })
     expect(out.get('w')!.map((r) => r.block.id)).toEqual(['n'])
-    // The wrapper holds the clone's place: it draws as the node's clone
-    // still (docs/plans/exact-clones.md).
-    expect(wrapper.cloneOf).toBe('c')
   })
 })
 

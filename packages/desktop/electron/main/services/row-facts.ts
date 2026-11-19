@@ -224,14 +224,15 @@ export function batchDateFacts(ctx: Ctx, blockIds: readonly string[]): { repeats
 /**
  * Give each row its facts, the first `cap` of `rows` in their order: a
  * window's every row (EA10), a whole list's first `ROW_FACTS_CAP`.
- * `unlisted` is each block's Library entry and pin, which `finishRows`
- * counted for its reference count; a row that doesn't carry its value
- * renderings (a References entry) has them counted here.
+ * `places` is each block's count of places as the clone rule counts them
+ * (`batchPlaceCounts`, docs/plans/exact-clones.md: rows, stand-ins and the
+ * fields that hold it, the Library entry and pins left out), which
+ * `finishRows` read for each row's clone mark: the places an edit reaches.
  */
 export function attachRowFacts(
   ctx: Ctx,
-  all: Array<{ block: { id: string }; placementCount: number; propValueRefCount?: number; facts?: RowFacts }>,
-  unlisted: ReadonlyMap<string, number>,
+  all: Array<{ block: { id: string }; facts?: RowFacts }>,
+  places: ReadonlyMap<string, { places: number }>,
   cap = ROW_FACTS_CAP,
 ): void {
   const rows = all.length > cap ? all.slice(0, cap) : all
@@ -242,22 +243,10 @@ export function attachRowFacts(
   const links = batchLinkFacts(ctx, ids)
   const dates = batchDateFacts(ctx, ids)
   const origins = batchOriginFacts(ctx, ids)
-  const needValues = [...new Set(rows.filter(r => r.propValueRefCount === undefined).map(r => r.block.id))]
-  const valueRefs = new Map<string, number>()
-  if (needValues.length > 0) {
-    for (const [id, n] of statement(
-      ctx.db,
-      `SELECT ref_block_id, COUNT(*) FROM block_property_values WHERE ref_block_id ${IN} GROUP BY ref_block_id`,
-      { raw: true },
-    ).all(JSON.stringify(needValues)) as Array<[string, number]>) {
-      valueRefs.set(id, n)
-    }
-  }
   for (const row of rows) {
     const id = row.block.id
-    const renderings = row.placementCount + (row.propValueRefCount ?? valueRefs.get(id) ?? 0)
     row.facts = {
-      places: renderings - (unlisted.get(id) ?? 0),
+      places: places.get(id)?.places ?? 0,
       fields: fields.get(id) ?? 'none',
       ...(lists.get(id) ?? { children: 0, tasks: { done: 0, total: 0 } }),
       links: links.get(id) ?? {},

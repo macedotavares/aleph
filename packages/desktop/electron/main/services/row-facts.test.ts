@@ -18,7 +18,7 @@ import { loadWorkspace } from '../org-sync/load.js'
 import type { BlockWithPlacement } from '@aleph/shared'
 import { createBlock, getBlock, getBlockProperties, getPlaceCount, getReferenceCount, getRenderingCount, readTaggedWindow } from './blocks.js'
 import type { Ctx } from './context.js'
-import { getBlockReferences, getChildren, getChildrenOf, getInverseRelations, getPinnedBlocks, getUnlinkedMentions, isClonePlacement } from './placements.js'
+import { getBlockReferences, getChildren, getChildrenOf, getInverseRelations, getPinnedBlocks, getUnlinkedMentions, isListedClonePlacement } from './placements.js'
 import { stampMadeAt } from './places.js'
 import { ROW_FACTS_CAP } from './row-facts.js'
 import { repeatTask } from './task-repeat.js'
@@ -146,7 +146,8 @@ function wrongEntries(ctx: Ctx): string[] {
       const { templateTag: _tag, view: _own, ...carried } = e.block
       const want = {
         block,
-        counts: [getRenderingCount(ctx, id), getReferenceCount(ctx, id), isClonePlacement(ctx, e.placement.id)],
+        // A listing's row reads as the node's rows do (docs/plans/exact-clones.md).
+        counts: [getRenderingCount(ctx, id), getReferenceCount(ctx, id), isListedClonePlacement(ctx, e.placement.id)],
         facts: factsRead(ctx, id),
       }
       const got = {

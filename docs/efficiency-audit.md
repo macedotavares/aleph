@@ -1455,6 +1455,22 @@ with 26 calls and no long task, Phase 1's row 56 rows and none.
 A row's own children past 500 still mount 500 at once (EA10's "Show 500
 more"), until VZ3 windows them.
 
+### E38 — A node's place count reads every value naming it *(to check, grows with values)*
+
+Found 2026-11-19 with the clone rule's fields (docs/plans/exact-clones.md,
+revised): a field that holds a node is one of its places, so
+`batchPlaceCounts` (`services/clone-rule.ts`) counts the values naming each
+node it is asked about, a value's holder checked out of the Trash. On
+showoff (8,000 blocks) it reads 1.2 ms for Phase 1 alone (843 values), and
+11.4 ms for the Library's 1,678 rows, 3.4 ms of that the values. A value's
+cell asks it of its node as it mounts, as `getRenderingCount` and
+`getReferenceCount` already count every value of it there: the same growth,
+a larger constant. An option a million-block workspace gives 100,000 rows
+would cost each of its cells about 0.1 s. **Fix** direction: read the count
+from `block_places`, which keeps it (migration v41) and which
+`kept-counts.test.ts` holds to the recount, settled before the read.
+**Test**: a value's cell of a node with 100,000 values reads in under 1 ms.
+
 ## Measured and fine
 
 - **Typing**: a word is 22 calls and one save at every size; the save's

@@ -452,11 +452,20 @@ const PILL_STAGE = 'a1000000-0000-4000-a000-0000000000d2'
  * `:status: first` is the legacy form, and the loader places its backing
  * block in Library — a second rendering, so it would rest as a pill too.
  */
+// Anchor target has a row in Home as well as its value, so the value is a
+// pill: a node whose one place is the field is the node itself, its text
+// (docs/plans/exact-clones.md, your answer of 2026-11-19).
 export const VALUE_PILLS = `* Root
 :PROPERTIES:
 :ID: 00000000-0000-0000-0000-000000000001
 :CREATED: ${STAMP}
 :END:
+** Home
+:PROPERTIES:
+:ID: 00000000-0000-0000-0000-000000000008
+:CREATED: ${STAMP}
+:END:
+*** [[id:${PILL_ANCHOR}][Anchor target]]
 ** Library
 :PROPERTIES:
 :ID: 00000000-0000-0000-0000-000000000002

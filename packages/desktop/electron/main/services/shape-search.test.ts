@@ -138,11 +138,12 @@ describe('in more than one place counts what the clone rule counts', () => {
       expect(await run(ctx, shape('multi-placed'))).not.toContain('Binned')
     }))
 
-  // A link-only row is a place of its node, rows under it or none
-  // (docs/plans/exact-clones.md).
-  it("counts a link-only row as the node's place, with rows under it and without", () =>
+  // A link alone on a row is a place of its node while nothing is under it;
+  // with rows under it, it is a row of its own (docs/plans/exact-clones.md,
+  // revised 2026-11-19).
+  it("a link with rows under it is no place, and one with none is the node's", () =>
     withPlaces(async (ctx) => {
-      expect(await run(ctx, shape('multi-placed'))).toContain('Wrapped')
+      expect(await run(ctx, shape('multi-placed'))).not.toContain('Wrapped')
       const child = ctx.db.prepare('SELECT id FROM blocks WHERE content = ?').pluck().get('typed under the clone') as string
       trashBlock(ctx, child)
       expect(await run(ctx, shape('multi-placed'))).toContain('Wrapped')

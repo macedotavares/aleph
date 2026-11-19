@@ -76,6 +76,7 @@ import { AppError, nowMs, type Ctx } from './context.js'
 import { joinTag } from './tag-join.js'
 import { FILLED_PROPERTY_ROW_IDS_SQL } from './filled-values.js'
 import { canonicalizeContentLinks, resolveCanonicalTarget, soleLinkTarget } from './canonical.js'
+import { batchPlaceCounts } from './clone-rule.js'
 import {
   batchCountBlockMentions,
   batchTaggedCounts,
@@ -90,7 +91,7 @@ import { isSchemaBlock } from './schema-blocks.js'
 import { CALENDAR_BLOCK_IDS_SQL, assertNotIntoCalendar, calendarBlockSql, calendarPosition, findCalendarChild, isCalendarBlock } from './calendar-blocks.js'
 import { planning } from './candidates.js'
 import { repeatTask } from './task-repeat.js'
-import { assertNotIntoLibrary, fileInLibrary, liveAmong, reconcileLibraryFiling, reconcileLibraryFilingOf } from './library-filing.js'
+import { assertNotIntoLibrary, fileInLibrary, liveAmong, reconcileLibraryFiling, reconcileLibraryFilingOf, valueTargets } from './library-filing.js'
 import { settleTrashHeld } from './trash-held.js'
 import { assertDefinitionNameFree, ensureDefinitionRow } from './properties-anchor.js'
 import { positionAfterLast, positionBeforeFirst } from './positions.js'
@@ -1429,14 +1430,15 @@ export function getRenderingCount(ctx: Ctx, id: string): number {
 }
 
 /**
- * The places an edit to this block reaches: its renderings, less its Library
- * entry, which is the node's home and not a place the user put it
- * (docs/plans/library-home-clones.md, D3), and its pin, a bookmark the
- * sidebar draws, as the clone rule leaves both out. Drives the "editing in N
- * places" warning, so a node with one place besides them doesn't warn.
+ * The places an edit to this block reaches, as the clone rule counts them
+ * (`batchPlaceCounts`, docs/plans/exact-clones.md, revised 2026-11-19): its
+ * rows, the stand-ins naming it and the fields that hold it, its Library
+ * entry and its pins left out. Drives the "editing in N places" warning,
+ * so a node with one place doesn't warn, and a value's diamond: a node with
+ * two or more places draws one beside each value that holds it.
  */
 export function getPlaceCount(ctx: Ctx, id: string): number {
-  return getRenderingCount(ctx, id) - (batchUnlistedPlacements(ctx, [id]).get(id) ?? 0)
+  return batchPlaceCounts(ctx, [id]).get(id)?.places ?? 0
 }
 
 /**
@@ -2787,12 +2789,11 @@ export function addPropertyValue(
   )
   // A field a tag maps the checkbox onto ticks or unticks it (T9).
   syncBoxFromFieldRow(db, propertyId, now)
-  // Property-value blocks are *not* automatically promoted to Library
-  // citizens. They live only as `[[id:…][label]]` references in the
-  // holder block's drawer, so they render as regular outline rows in
-  // the field rather than clones of a Library entry. Users opt in to a
-  // Library placement (and thus clone semantics) explicitly via
-  // convertToClone or by mentioning an existing Library block.
+  // A field that holds a node with a row elsewhere is one of its places, and
+  // files it in the Library as a second row would; a value typed here for
+  // the first time files nothing (your answer of 2026-11-19,
+  // docs/plans/exact-clones.md).
+  if (refBlockId !== null) reconcileLibraryFiling(ctx, refBlockId)
   ctx.requestOrgSync()
   return {
     id: valId,
@@ -2854,10 +2855,10 @@ export function rebindPropertyValueRef(
   // so the value doesn't bind to a rendering. See ./canonical.ts.
   const refBlockId = resolveCanonicalTarget(db, newRefBlockId)
 
-  // Binding files nothing: a property value is not a place (O7,
-  // ./library-filing.ts). A block private to its value stays unplaced, the
-  // way every value block starts; placing it would give it a second rendering
-  // and the cell would rest as a pill.
+  // A block private to its value stays unplaced, the way every value block
+  // starts. A node with a row elsewhere is filed by the field that holds it,
+  // as a second row would file it, and the one it leaves may go (your answer
+  // of 2026-11-19, docs/plans/exact-clones.md): refiled below.
 
   db.prepare(
     'UPDATE block_property_values SET ref_block_id = ?, value = ?, updated_at = ? WHERE id = ?',
@@ -2889,6 +2890,7 @@ export function rebindPropertyValueRef(
       trashed = oldRef
     }
   }
+  reconcileLibraryFiling(ctx, ...[refBlockId, oldRef].filter((id): id is string => id !== null && id !== trashed))
 
   ctx.requestOrgSync()
   return { trashed }
@@ -2926,6 +2928,8 @@ export function hideBlockField(ctx: Ctx, blockId: string, propertyId: string): H
         .all(row['id']) as Array<Record<string, unknown>>
       db.prepare('DELETE FROM block_property_values WHERE property_id = ?').run(row['id'])
       db.prepare('DELETE FROM block_properties WHERE id = ?').run(row['id'])
+      // The nodes its values named have one place fewer.
+      reconcileLibraryFilingOf(ctx, receipt.values.flatMap(v => (v['ref_block_id'] === null ? [] : [v['ref_block_id'] as string])))
     }
     if (isBoundOn(db, blockId, propertyId)) {
       receipt.hidden =
@@ -2962,6 +2966,7 @@ export function unhideBlockField(ctx: Ctx, receipt: HiddenBlockField): void {
         const ref = v['ref_block_id'] as string | null
         insert('block_property_values', { ...v, ref_block_id: ref !== null && exists.get(ref) !== undefined ? ref : null })
       }
+      reconcileLibraryFilingOf(ctx, valueTargets(db, [receipt.blockId]))
     }
   })()
   ctx.requestOrgSync()
@@ -2974,7 +2979,10 @@ export function removePropertyValue(ctx: Ctx, valueId: string): void {
     scalar<string>(db, 'SELECT property_id FROM block_property_values WHERE id = ?', [
       valueId,
     ]) ?? null
+  const named = scalar<string | null>(db, 'SELECT ref_block_id FROM block_property_values WHERE id = ?', [valueId]) ?? null
   db.prepare('DELETE FROM block_property_values WHERE id = ?').run(valueId)
+  // The node it named has one place fewer (docs/plans/exact-clones.md).
+  if (named !== null) reconcileLibraryFiling(ctx, named)
   if (propertyId !== null) {
     const firstValue =
       scalar<string>(

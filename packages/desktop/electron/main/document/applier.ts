@@ -37,7 +37,7 @@ import { getOrCreateDate } from '../services/blocks.js'
 import { sortCalendar } from '../services/calendar-blocks.js'
 import { blockLabel } from '../services/code-blocks.js'
 import { relabelRename } from '../services/labels.js'
-import { libraryPosition } from '../services/library-filing.js'
+import { libraryPosition, valueTargets } from '../services/library-filing.js'
 import { stripOrgLinks } from '../services/placements.js'
 import { fieldRowId, settleStoredSources } from '../services/tag-fields.js'
 import { settleTrashHeld } from '../services/trash-held.js'
@@ -291,11 +291,15 @@ export class Applier {
     for (const [id, rec] of written) this.writeRow(id, rec, fill(id), tagName)
     const fieldsWritten: string[] = []
     const tagged: string[] = []
+    // The nodes the values written named, before and after: a field holding
+    // a node with a row files it (docs/plans/exact-clones.md, revised
+    // 2026-11-19), so their filing follows.
+    const named = new Set<string>()
     for (const [id, rec] of written) {
       if (this.writeTags(id, rec.tags.map(tagName), now)) tagged.push(id)
       this.writeHidden(id, (rec.own['hidden'] as string[] | undefined) ?? [], now)
       this.writeDeclined(id, (rec.own['templateDeleted'] as string[] | undefined) ?? [], now)
-      if (this.writeFields(id, rec, tagName, contentOf, now)) fieldsWritten.push(id)
+      if (this.writeFields(id, rec, tagName, contentOf, now, named)) fieldsWritten.push(id)
     }
 
     // The trash, which says whether a day holds a row and which of two tags
@@ -331,6 +335,7 @@ export class Applier {
     // other gave it a row, and the translator writes its record again.
     reader.begin()
     const gone = unkept.filter(id => reader.block(id) !== null && reader.calendarDepth(id) === null)
+    for (const ref of valueTargets(db, gone)) named.add(ref)
     for (const id of gone) this.drop(id)
 
     const touched = [...written.keys(), ...gone]
@@ -344,7 +349,7 @@ export class Applier {
       made: [...written.keys()].filter(id => !before.has(id)),
       tagged,
       filled: [...written.keys()].filter(id => (before.get(id)?.content ?? '') === '' && fill(id) !== ''),
-      placed: [...placed],
+      placed: [...placed, ...named],
       tables: [...names.settings.keys()],
       // A year, month or day kept in its place, whatever the document's list
       // said: the translator writes its record and its parent's list again.
@@ -505,10 +510,12 @@ export class Applier {
     tagName: (id: string) => string,
     contentOf: (id: string) => { content: string; kind: string | null } | undefined,
     now: number,
+    named: Set<string>,
   ): boolean {
     const db = this.db
     const idx = this.reader.block(id)
     if (idx !== null && same(Object.fromEntries(idx.fields), Object.fromEntries(rec.fields))) return false
+    for (const ref of valueTargets(db, [id])) named.add(ref)
     // What the block's values were: a value's line is the load's own block, made again with it.
     const refs = statement(
       db,
@@ -539,6 +546,7 @@ export class Applier {
         'INSERT OR REPLACE INTO block_properties (id, block_id, key, value, source, property_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
       ).run(rowId, id, key, values.map(x => x.label).join(', '), source, propertyId, now, now)
       values.forEach((x, pos) => {
+        named.add(x.ref)
         statement(db, 'INSERT INTO block_property_values (id, property_id, value, ref_block_id, position, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(
           randomUUID(),
           rowId,

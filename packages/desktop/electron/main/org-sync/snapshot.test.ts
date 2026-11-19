@@ -30,7 +30,7 @@ import {
 } from '../services/blocks.js'
 import type { Ctx } from '../services/context.js'
 import { deleteRendering } from '../services/delete-rendering.js'
-import { createPlacement, getChildren, pinBlock } from '../services/placements.js'
+import { batchLinkOnlyTargets, createPlacement, getChildren, linkRowCloneOf, pinBlock } from '../services/placements.js'
 import { setBlockKind, setSearchQuery } from '../services/search.js'
 import { setBlockView } from '../services/views.js'
 import { WorkspaceCopies } from '../workspace-files.js'
@@ -327,11 +327,17 @@ describe('the snapshot is the one a fresh load of the file builds', () => {
       // Left out: the deleted row and the row under it, the empty day.
       for (const id of [scrap.block.id, scrapChild.block.id, emptyDay]) expect(n[id]).toBeUndefined()
 
-      // Every list holds the rows a window lists (`getChildren`), in its view's order.
+      // Every list holds the rows a window lists (`getChildren`), in its view's
+      // order, each a clone as the window draws it: by the clone rule, or a
+      // link alone on its row by its node's count (docs/plans/exact-clones.md).
       for (const [id, node] of Object.entries(n)) {
-        const listed = inViewOrder(getChildren(ctx, id))
-          .filter(r => Object.hasOwn(n, r.block.id))
-          .map(r => ({ id: r.block.id, ...(r.isClone === true || r.cloneOf !== undefined ? { clone: true } : {}) }))
+        const rows = inViewOrder(getChildren(ctx, id)).filter(r => Object.hasOwn(n, r.block.id))
+        const standing = batchLinkOnlyTargets(ctx, rows.map(r => r.block.id))
+        const listed = rows.map(r => {
+          const target = standing.get(r.block.id)
+          const clone = r.isClone === true || (target !== undefined && linkRowCloneOf(ctx, r.block.id, target) !== null)
+          return { id: r.block.id, ...(clone ? { clone: true } : {}) }
+        })
         expect(node.rows ?? [], node.title).toEqual(listed)
       }
     } finally {

@@ -67,7 +67,8 @@ import type { Ctx } from '../services/context.js'
 import { listFilterShown } from '../services/list-filter.js'
 import { VALUE_IS_FILLED_SQL } from '../services/filled-values.js'
 import { libraryOrphans } from '../services/library-filing.js'
-import { batchLinkOnlyTargets, batchPlaceCounts, cloneRule } from '../services/placements.js'
+import { batchPlaceCounts, cloneRule } from '../services/clone-rule.js'
+import { batchLinkOnlyTargets } from '../services/placements.js'
 import { executeSearchQuery, getSearchQuery } from '../services/search.js'
 import { getBlockView, placeInView } from '../services/views.js'
 
@@ -234,11 +235,13 @@ export function buildSnapshot(ctx: Ctx, data: SerializeData): GraphSnapshot | nu
     for (let i = children.length - 1; i >= 0; i--) stack.push(children[i]!)
   }
 
-  // The clone rule (`placements.ts`), asked only about the rows it can make
-  // a clone: a block with two places or more, a reference, a link-only row's
-  // target. Any other row has one place at most, and none is a clone. A
-  // link-only row draws as its target's clone by the target's count
-  // (docs/plans/exact-clones.md).
+  // The clone rule (`clone-rule.ts`), asked only about the rows it can make
+  // a clone: a block with two placements or more, one made with @, one a
+  // field holds, a stand-in's target. Any other row has one place at most,
+  // and none is a clone. A stand-in (a link alone on a row, nothing under
+  // it) draws as its target's clone by the target's count; a link with rows
+  // under it is a row of its own (docs/plans/exact-clones.md, revised
+  // 2026-11-19).
   const places = new Map<string, number>()
   const candidates = new Set<string>()
   for (const [parent, list] of data.children) {
@@ -248,6 +251,7 @@ export function buildSnapshot(ctx: Ctx, data: SerializeData): GraphSnapshot | nu
     }
   }
   for (const [id, n] of places) if (n >= 2) candidates.add(id)
+  for (const fields of fieldsOf.values()) for (const f of fields) for (const v of f.values) if (v.ref !== null && places.has(v.ref)) candidates.add(v.ref)
   const linked: string[] = []
   for (const [id, [content]] of data.blocks) {
     if (!content.includes('[[')) continue
@@ -276,9 +280,7 @@ export function buildSnapshot(ctx: Ctx, data: SerializeData): GraphSnapshot | nu
       const c = counts.get(id)
       const target = linkOnly.get(id)
       const t = target === undefined ? undefined : counts.get(target)
-      const clone =
-        (c !== undefined && cloneRule(parent, ref, c.places, c.filed)) ||
-        (t !== undefined && cloneRule(parent, false, t.places, t.filed))
+      const clone = cloneRule(parent, ref, c) || cloneRule(parent, false, t)
       return { id, ...(clone ? { clone: true as const } : {}) }
     })
   }

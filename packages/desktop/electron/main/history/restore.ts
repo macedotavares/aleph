@@ -33,7 +33,7 @@ import {
 } from '@aleph/shared'
 import type { Ctx } from '../services/context.js'
 import { readShowFields, writeViewRow } from '../services/views.js'
-import { reconcileSubtree, sortLibrary } from '../services/library-filing.js'
+import { reconcileLibraryFilingOf, reconcileSubtree, sortLibrary, valueTargets } from '../services/library-filing.js'
 import { notifyGraphChanged } from '../ipc/graph-changed.js'
 
 /** Live blocks under `rootId`, itself included, through every placement. */
@@ -324,6 +324,9 @@ export function restoreVersion(ctx: Ctx, version: Database, pageId: string): Res
   const blocks = new Set<string>([...writeOwn, ...untrash, ...copies.keys()])
   const parents = [...finalLists.keys()]
   const before = snapshot(live, blocks, parents)
+  // The nodes the page's fields named before: a field holding a node with a
+  // row files it (docs/plans/exact-clones.md, revised 2026-11-19).
+  const namedBefore = valueTargets(live, [...blocks])
 
   live.transaction(() => {
     for (const id of untrash) live.prepare('DELETE FROM trash WHERE block_id = ?').run(id)
@@ -352,8 +355,9 @@ export function restoreVersion(ctx: Ctx, version: Database, pageId: string): Res
   })()
 
   const after = snapshot(live, blocks, parents)
-  // The Library files what the page's rows hold now.
+  // The Library files what the page's rows hold now, and what they held.
   reconcileSubtree(ctx, pageId)
+  reconcileLibraryFilingOf(ctx, namedBefore)
   ctx.requestOrgSync()
   notifyGraphChanged()
   return {
@@ -368,8 +372,10 @@ export function restoreVersion(ctx: Ctx, version: Database, pageId: string): Res
 
 /** Undo or redo a Restore: write the receipt's rows back. */
 export function applyRestoreReceipt(ctx: Ctx, receipt: RestoreReceipt, side: 'before' | 'after'): void {
+  const namedBefore = valueTargets(ctx.db, receipt.blocks)
   applySnapshot(ctx.db, receipt.blocks, receipt.parents, receipt[side])
   for (const parent of receipt.parents) reconcileSubtree(ctx, parent)
+  reconcileLibraryFilingOf(ctx, namedBefore)
   ctx.requestOrgSync()
   notifyGraphChanged()
 }

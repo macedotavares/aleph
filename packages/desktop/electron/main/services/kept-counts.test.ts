@@ -2,7 +2,7 @@
 // write of the writer's cases and of its random walk, settled, `tag_carriers`
 // equals a count of each tag's live, placed carriers through its lineage,
 // and `block_places` the clone rule's count (`batchPlaceCounts`) of every
-// placed block; and a load of the file the walk leaves fills them as the
+// block placed or named by a value; and a load of the file the walk leaves fills them as the
 // walk kept them.
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -18,7 +18,7 @@ import { renderWorkspace } from '../org-sync/sync.js'
 import { addTag, deleteTag, renameTag } from './blocks.js'
 import type { Ctx } from './context.js'
 import { settleCounts } from './kept-counts.js'
-import { batchPlaceCounts } from './placements.js'
+import { batchPlaceCounts } from './clone-rule.js'
 import { setTagExtends } from './tag-extends.js'
 import { restoreBlock, trashBlock } from './trash.js'
 import { TrashHeldWatch } from './trash-held.js'
@@ -72,10 +72,13 @@ function carriersKept(on: Database): string[] {
   return (on.prepare('SELECT tag, count FROM tag_carriers').all() as Array<{ tag: string; count: number }>).map(r => `${r.tag} ${r.count}`).sort()
 }
 
-/** Every placed block's places and filing, by the clone rule's own read. */
+/** The places and filing of every block placed or named by a value, by the clone rule's own read. */
 function placesCounted(on: Database): string[] {
-  const ids = on.prepare('SELECT DISTINCT block_id FROM placements').pluck().all() as string[]
-  return [...batchPlaceCounts({ db: on, requestOrgSync: () => {} }, ids)].map(([id, c]) => `${id} ${c.places} ${c.filed ? 1 : 0}`).sort()
+  const ids = on
+    .prepare('SELECT block_id FROM placements UNION SELECT ref_block_id FROM block_property_values WHERE ref_block_id IS NOT NULL')
+    .pluck()
+    .all() as string[]
+  return [...batchPlaceCounts({ db: on }, ids)].map(([id, c]) => `${id} ${c.places} ${c.filed ? 1 : 0}`).sort()
 }
 
 function placesKept(on: Database): string[] {

@@ -44,6 +44,9 @@
 //   { "op": "define", "tag": "backlog", "field": "App", "type"?: "free", "multi"?: true,
 //     "options"?: ["Desktop", "Phone"] }                     a new field on the tag; options make its values fixed
 //   { "op": "definition", "field": "criada", "multi"?: false, "partOf"?: true }  a field's settings changed, as its settings rows change them
+//   { "op": "made-with-at", "id": ref, "parent": ref }        the node's row under `parent` becomes one made with @,
+//                                                            written `[[ref:…]]`, and the Library files the node as
+//                                                            its rule says (docs/plans/exact-clones.md, revised 2026-11-19)
 // where `at` is "first", "last" (the default) or { "after": ref }. `from`
 // names which place a row placed twice (a tagged row's home is the Library)
 // moves or leaves; a row with one place outside the Library needs none.
@@ -64,6 +67,7 @@ import { listOrgFiles, readOrgTexts, writeOrgFiles } from '../electron/main/work
 import type { Ctx } from '../electron/main/services/context.js'
 import type { WorkspaceOp } from '@aleph/shared'
 import { applyOp, resolveRef } from '../electron/main/services/workspace-ops.js'
+import { reconcileLibraryFiling } from '../electron/main/services/library-filing.js'
 import { renderTrash } from '../electron/main/org-sync/trash-render.js'
 import { TRASH_FILE } from '../electron/main/workspace-trash.js'
 import { homeTimeZone } from '../electron/main/workspace-settings.js'
@@ -161,7 +165,7 @@ export function applyOps(before: Files, ops: WorkspaceOp[]): { files: Files; log
   const built = withIndex(before, (ctx) => {
     const named = new Map<string, string>()
     ctx.db.transaction(() => {
-      for (const op of ops) log.push(applyOp(ctx, op, named, LISTS))
+      for (const op of ops) log.push(isMadeWithAt(op) ? madeWithAt(ctx, op, named) : applyOp(ctx, op, named, LISTS))
     })()
     return render(ctx.db)
   })
@@ -171,6 +175,31 @@ export function applyOps(before: Files, ops: WorkspaceOp[]): { files: Files; log
   const files = withIndex(built, (ctx) => render(ctx.db))
   if (!withIndex(files, (ctx) => same(render(ctx.db), files))) throw new Error('a save of the result would change it: nothing written')
   return { files, log }
+}
+
+// --- a row made with @ ------------------------------------------------------------------
+
+interface MadeWithAt {
+  op: 'made-with-at'
+  id: string
+  parent: string
+}
+
+const isMadeWithAt = (op: unknown): op is MadeWithAt => (op as { op?: string }).op === 'made-with-at'
+
+/**
+ * The node's row under `parent` becomes one made with @ (`is_reference`), as
+ * the build of 2026-11-19 (7112b8e6) left none: the four nodes it took out
+ * of the Library come back by it, filed as the rule files a node whose only
+ * row was made with @ (docs/plans/exact-clones.md, revised 2026-11-19).
+ */
+function madeWithAt(ctx: Ctx, op: MadeWithAt, named: Map<string, string>): string {
+  const id = resolveRef(ctx.db, op.id, named, LISTS)
+  const parent = resolveRef(ctx.db, op.parent, named, LISTS)
+  const changed = ctx.db.prepare('UPDATE placements SET is_reference = 1 WHERE block_id = ? AND parent_id = ?').run(id, parent).changes
+  if (changed !== 1) throw new Error(`no row of ${id} under ${parent}`)
+  reconcileLibraryFiling(ctx, id)
+  return `made with @: ${id} under ${parent}`
 }
 
 // --- show -------------------------------------------------------------------------------

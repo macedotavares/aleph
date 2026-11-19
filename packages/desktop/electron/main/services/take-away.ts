@@ -21,6 +21,7 @@ import { FAVORITES_BLOCK_ID, FIELDS_KIND, LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID,
 import type { Ctx } from './context.js'
 import { restoreBlock, trashBlock } from './trash.js'
 import { noteCopyBroughtBack } from './template-declines.js'
+import { reconcileLibraryFilingOf, valueTargets } from './library-filing.js'
 
 type Value = string | number | bigint | null | Buffer
 type Row = Record<string, Value>
@@ -213,9 +214,13 @@ export function takeAwayMade(ctx: Ctx, blockId: string): 'taken' | 'trashed' {
   const taken = read(db, blockId, ids)
   // A tag's colour is its own row; it goes and comes back with it, after its block.
   if (tag) taken.tables.push(['tag_colors', db.prepare('SELECT * FROM tag_colors WHERE tag_id = ?').all(blockId) as Row[]])
+  // The nodes its fields held, filed while a field held them beside a row
+  // (docs/plans/exact-clones.md, revised 2026-11-19).
+  const named = valueTargets(db, ids)
   db.transaction(() => {
     if (tag) db.prepare('DELETE FROM tag_colors WHERE tag_id = ?').run(blockId)
     for (const [table, where] of [...OWNED].reverse()) db.prepare(`DELETE FROM "${table}" WHERE ${where}`).run({ ids: JSON.stringify(ids) })
+    reconcileLibraryFilingOf(ctx, named.filter((id) => !ids.includes(id)))
   })()
   const map = heldOf(db)
   map.set(blockId, taken)
@@ -238,6 +243,7 @@ export function bringBack(ctx: Ctx, blockId: string): RestoredBlock {
     }
   })()
   held.get(db)!.delete(blockId)
+  reconcileLibraryFilingOf(ctx, valueTargets(db, subtree(db, blockId)))
   // A copy of a Template row made again under its node: the node takes its
   // row again (docs/plans/template-rows-you-delete.md).
   noteCopyBroughtBack(ctx, blockId)

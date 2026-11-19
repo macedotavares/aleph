@@ -105,12 +105,6 @@ function linkOnlyChanges(before: string, content: string): boolean {
   return content !== before && (SOLE_NODE_LINK.test(before.trim()) || SOLE_NODE_LINK.test(content.trim()))
 }
 
-/** Whether `content` is one link to `id`, whole: a link-only row's text. */
-function soleLinkTo(content: string, id: string): boolean {
-  const text = content.trim()
-  return (text.startsWith(`[[id:${id}]`) || text.startsWith(`[[ref:${id}]`)) && text.endsWith(']]') && text.indexOf('[[', 2) === -1
-}
-
 /** Enter in a row (`OutlineItem`'s `handleEnter`), as `splitEdit` takes it. */
 export interface Split {
   /** The row Enter is pressed in, as its list shows it. */
@@ -1177,10 +1171,6 @@ function applyReify(
       tags: [],
       ancestors: [],
       isClone: false,
-      // The wrapper is a link-only row holding the place the clone held: the
-      // node's count stands, and the row draws as its clone still
-      // (docs/plans/exact-clones.md).
-      ...(clone.isClone === true && soleLinkTo(op.content, op.canonicalId) ? { cloneOf: op.canonicalId } : {}),
       facts: { places: 1, fields: 'none', children: 0, tasks: { done: 0, total: 0 }, links: { [op.canonicalId]: clone.tags ?? [] } },
     }
     out.set(key, [...rows.slice(0, at), wrapper, ...rows.slice(at + 1)])

@@ -58,7 +58,12 @@ import { listOrgFiles, readOrgTexts } from '../workspace-folder.js'
 // retitled outside Aleph is not (reload.test.ts's seed 46).
 // Version 24 stores a value's label empty while it is its node's name, the
 // node's name read wherever it shows (EA15b part 2, migration v40).
-const RECORDED = { version: 24, digest: '5dbfe208760d2941' }
+// Version 25 keeps the Library entry of an untagged node whose only place is
+// a `[[ref:…]]` line, a row made with @ (your answer of 2026-11-19, which
+// reverses 22's), counts a link with rows under it as no place, and counts
+// each value naming a node in `block_places` (docs/plans/exact-clones.md,
+// revised 2026-11-19, migration v41).
+const RECORDED = { version: 25, digest: 'c4907995891360de' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 

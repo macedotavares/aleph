@@ -57,7 +57,7 @@ import { addTag, resolveTagForTemplateBlock, syncTagTemplate } from './blocks.js
 import { blockLabel } from './code-blocks.js'
 import { canonicalizeContentLinks } from './canonical.js'
 import { AppError, nowMs, type Ctx } from './context.js'
-import { assertNotIntoLibrary, fileIfUnplaced, reconcileLibraryFiling } from './library-filing.js'
+import { assertNotIntoLibrary, fileIfUnplaced, reconcileLibraryFiling, reconcileLibraryFilingOf, valueTargets } from './library-filing.js'
 import { namesColumn, normalizeNames } from './names.js'
 import { isInsideItself, movePlacement, removePlacement, stripOrgLinks } from './placements.js'
 import { calendarDepth, duplicateText } from './rows-clipboard.js'
@@ -332,7 +332,8 @@ function placeRoots(
   for (const row of [...receipt.restored.map((r) => r.blockId), ...receipt.placed.map((r) => r.blockId)]) {
     if (fillOnMove(ctx, row, slot.parentId, token).length > 0) receipt.fill = token
   }
-  if (run.touched.length > 0) reconcileLibraryFiling(ctx, ...run.touched)
+  // And the nodes their fields hold, which a field files while they have a row (docs/plans/exact-clones.md).
+  if (run.touched.length > 0) reconcileLibraryFilingOf(ctx, [...run.touched, ...valueTargets(ctx.db, run.touched)])
   // Rows pasted into a tag's Template reach every block the tag is on.
   let tag: [string, string] | null = null
   try {

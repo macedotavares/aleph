@@ -52,7 +52,7 @@ import { seedIfNeeded } from '../db/seed.js'
 import { statement } from '../db/statements.js'
 import { syncTagTemplate } from '../services/blocks.js'
 import { dropCalendarBlocksFromLibrary, sortCalendar } from '../services/calendar-blocks.js'
-import { reconcileFilingInOrder, refileInLibrary } from '../services/library-filing.js'
+import { reconcileFilingInOrder, refileInLibrary, valueTargets } from '../services/library-filing.js'
 import { dropSchemaBlocksFromLibrary } from '../services/schema-blocks.js'
 import { loadTagChildren, type PendingChildren } from '../services/tag-children.js'
 import { ensureTagColors } from '../services/tag-colors.js'
@@ -819,7 +819,9 @@ function settle(db: Database, now: number, opts: Pick<LoadOptions, 'syncTagTempl
   // Only blocks with a row: the load files what its rows hold, and a place
   // whose heading went keeps no row (a load writes it as an empty heading).
   const hasRow = db.prepare('SELECT 1 FROM blocks WHERE id = ?').pluck()
-  const filing = inOrder([...written, ...t.named, ...linksIn(db, written), ...stubs, ...madeTags, ...[...t.trashMoved].flatMap(id => subtree(db, id))])
+  // And the nodes its fields hold now: a field holding a node with a row
+  // files it (docs/plans/exact-clones.md, revised 2026-11-19).
+  const filing = inOrder([...written, ...t.named, ...linksIn(db, written), ...valueTargets(db, [...written]), ...stubs, ...madeTags, ...[...t.trashMoved].flatMap(id => subtree(db, id))])
   reconcileFilingInOrder(db, filing.filter(id => hasRow.get(id) !== undefined))
 
   // 16: what the trash holds, after the places the passes changed.

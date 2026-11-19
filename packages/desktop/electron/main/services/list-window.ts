@@ -232,8 +232,8 @@ function finishWindow(ctx: Ctx, parentId: string | null, rows: BlockWithPlacemen
     const orphans = libraryOrphansAmong(ctx.db, rows.map((row) => row.block.id))
     for (const row of rows) if (orphans.has(row.block.id)) row.orphan = true
   }
-  const unlisted = finishRows(ctx, rows, 'later')
+  const places = finishRows(ctx, rows, 'later')
   attachViews(ctx.db, rows.map((row) => row.block))
   // Every row of a window carries its facts: the window is what is drawn.
-  attachRowFacts(ctx, rows, unlisted, rows.length)
+  attachRowFacts(ctx, rows, places, rows.length)
 }

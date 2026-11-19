@@ -504,18 +504,23 @@ function outlineRow(row: BlockWithPlacement): boolean {
 }
 
 // The walk's gestures that fill a status from the row above, at the least
-// (four at its seed, 2026-11-19).
-const FILLED_AT_LEAST = 2
+// (two at its seed, 2026-11-19, afternoon). A field holding a node makes its
+// one row a clone (docs/plans/exact-clones.md, revised): a row the walk puts
+// under PERSON, whom its fields hold, goes into a wrapper with no status to
+// lend, where it filled from PERSON's before.
+const FILLED_AT_LEAST = 1
 
 describe('a gesture made at the key', () => {
   it('lands in the window as the main process holds it, over the random walk', async () => {
     const ctx = ctxOf()
-    // 0x9aa6 and 900 steps since 2026-11-19: a link-only row with rows under
-    // it stays its node's clone (docs/plans/exact-clones.md), a gesture that
-    // makes or takes away a link-only row goes to the read, and a calendar
-    // day keeps no kind, which moved 0x9a91's path off its fills; ten seeds
-    // at 600 steps each fell short of one count, and this one at 900 clears
-    // them all.
+    // 0x9aa6 and 900 steps since 2026-11-19: a gesture that makes or takes
+    // away a link alone on a row goes to the read, and a calendar day keeps
+    // no kind, which moved 0x9a91's path off its fills; ten seeds at 600
+    // steps each fell short of one count, and this one at 900 clears them
+    // all. That afternoon a field became one of its node's places
+    // (docs/plans/exact-clones.md, revised): fewer rows were left to make
+    // clones of, and twelve seeds met no unwrap, which the walk now makes
+    // now and then (`towardUnwrap`).
     const random = seeded(0x9aa6)
     // The per-tag field settings change nothing a gesture reads.
     const { ops, at, pick } = walkOps(ctx, random, { tagSettings: false })
@@ -533,6 +538,7 @@ describe('a gesture made at the key', () => {
     let filled = 0
     // Its own picks, so the walk's others keep their path.
     const tagging = seeded(0x7a6)
+    const unwrapping = seeded(0x3b7)
     let made = 0
     let reified = 0
     let created = 0
@@ -562,7 +568,11 @@ describe('a gesture made at the key', () => {
       if (step % 20 === 10) {
         const homeRows = getChildren(ctx, HOME)
         const last = homeRows[homeRows.length - 1]?.placement.position ?? null
-        const node = pick(homeRows.filter((r) => r.isClone !== true && (r.block.kind ?? null) === null && !homeRows.some((o) => o !== r && o.block.id === r.block.id)))
+        // A node with one row outside the Library: a field holding it may
+        // make that row a clone already (docs/plans/exact-clones.md, revised
+        // 2026-11-19), which leaves it a node to place twice all the same.
+        const rowsOf = ctx.db.prepare("SELECT COUNT(*) FROM placements WHERE block_id = ? AND parent_id IS NOT '00000000-0000-0000-0000-000000000002'").pluck()
+        const node = pick(homeRows.filter((r) => (rowsOf.get(r.block.id) as number) === 1 && (r.block.kind ?? null) === null))
         try {
           if (node !== undefined && /^[a-zA-Z0-9]+$/.test(last ?? 'a0')) {
             const p = generateKeyBetween(last, null)
@@ -635,11 +645,20 @@ describe('a gesture made at the key', () => {
         return list[list.findIndex((x) => x.placement.id === r.placement.id) - 1]?.isClone === true
       })
       const towardClone = underClones.length > 0 && random() < 0.5
+      // Now and then, the one row under a wrapper Shift+Tabbed out of it: the
+      // wrapper unwraps. A link with rows under it is no place of its node
+      // (docs/plans/exact-clones.md, revised 2026-11-19), so its node's other
+      // rows stop being clones, and the walk Tabs under fewer of them.
+      const soleUnderWrappers = rows.filter((r) => {
+        const parent = rows.find((p) => p.block.id === r.placement.parentId)
+        return parent !== undefined && before.get(listKey(parent.block.id))?.length === 1 && /^\[\[id:[^\]]+\](\[[^\]]*\])?\]$/.test(parent.block.content.trim())
+      })
+      const towardUnwrap = !towardClone && soleUnderWrappers.length > 0 && unwrapping() < 0.25
       for (let tries = 0; tries < 20 && made_ === null && rows.length > 0; tries++) {
         overrides = new Map()
-        const row = towardClone ? pick(underClones) : pick(rows)
+        const row = towardClone ? pick(underClones) : towardUnwrap ? soleUnderWrappers[Math.floor(unwrapping() * soleUnderWrappers.length)]! : pick(rows)
         const list = before.get(listKey(row.placement.parentId))!
-        const gesture = towardClone ? 0.5 : random()
+        const gesture = towardClone ? 0.5 : towardUnwrap ? 0.99 : random()
         if (gesture < 0.35) {
           // Enter: a split at a word's edge (the editor never splits a link),
           // an empty row above, or a first row under an open row with rows.
@@ -818,7 +837,9 @@ describe('a gesture made at the key', () => {
             expect(differences(before, everyList(ctx))).toEqual([])
           }
           const grandparentRows = before.get(listKey(parentRow.placement.parentId))!
-          made_ = outdentEdit(row, parentRow, grandparentRows, emptiesWrapper, unwrap, hiddenOf)
+          // As the window does: a wrapper it can't read unwrapped ahead (a
+          // link to a day, which the calendar keeps) goes the slow way.
+          made_ = emptiesWrapper && unwrap === undefined ? null : outdentEdit(row, parentRow, grandparentRows, emptiesWrapper, unwrap, hiddenOf)
           // Out into a list a view orders, as read ahead.
           if (made_ === null && parentRow.view !== undefined && !emptiesWrapper && !grandparentRows.some((r) => r.block.id === row.block.id)) {
             made_ = viewMove(outdentOp(row, parentRow, byPosition(grandparentRows), hiddenOf))

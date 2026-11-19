@@ -4,9 +4,10 @@
 // its other places are link lines, and a second save changes nothing. A link
 // line keeps its scheme across a reload. D3: the Library entry stays out of
 // reference counts, "Cloned in" and "Mentioned in". D4, as
-// docs/plans/exact-clones.md has it: a node shown whole as a row in two or
-// more places outside the Library is a clone in every one of them, and its
-// only row is the node, whatever made it.
+// docs/plans/exact-clones.md has it (revised 2026-11-19): a node with two or
+// more places outside the Library, a field that holds it among them, is a
+// clone in every one of its rows, and its only place is the node, whatever
+// made it.
 
 import { describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -15,7 +16,7 @@ import { join } from 'node:path'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { serializeWorkspace } from '../org-sync/sync.js'
-import { addTag, createBlock, createLinkTarget, getPlaceCount, getReferenceCount, searchBlocks, updateBlock } from './blocks.js'
+import { addTag, createBlock, createLinkTarget, getPlaceCount, getReferenceCount, readTaggedWindow, removePropertyValue, searchBlocks, updateBlock } from './blocks.js'
 import type { Ctx } from './context.js'
 import { deleteRendering } from './delete-rendering.js'
 import { buildAncestorPaths, convertToClone, getBlockReferences, getChildren, isClonePlacement, linkRowCloneOf, pinBlock, reifyPlacementToWrapper } from './placements.js'
@@ -186,60 +187,45 @@ describe('the clone rule', () => {
     })
   })
 
-  // A link-only row is a place of its node, notes under it or none, and
-  // draws as the node's clone while the node shows whole elsewhere too
-  // (docs/plans/exact-clones.md, reversing clones-pills-links.md's decision
-  // 2). A tag of its own makes it a node about the link, and no place.
-  it('counts a link-only row as a place, notes under it or none, and draws it as the clone', () => {
+  // A link alone on a row is a place of its node while nothing is under it;
+  // once a row is nested under it, it is a row of its own that mentions the
+  // node: round, no place (your answer of 2026-11-19, restoring
+  // clones-pills-links.md's decision 2). Filing still counts it.
+  it('counts a link alone on a row while nothing is under it, and not after', () => {
     withCtx(ctx => {
       const meeting = idOf(ctx, 'Meeting')
       const wrapper = reifyPlacementToWrapper(ctx, placementUnder(ctx, ALICE, meeting))
       expect(placementUnder(ctx, ALICE, meeting)).toBeUndefined()
       expect(isClonePlacement(ctx, placementUnder(ctx, ALICE, HOME))).toBe(true)
-      const child = createBlock(ctx, 'what she said', null, wrapper.block.id, 'a0')
-      expect(isClonePlacement(ctx, placementUnder(ctx, ALICE, HOME))).toBe(true)
-      expect(getChildren(ctx, HOME).find(c => c.block.id === ALICE)?.isClone).toBe(true)
-      const row = getChildren(ctx, meeting).find(c => c.block.id === wrapper.block.id)
-      expect(row?.cloneOf).toBe(ALICE)
-      expect(row?.isClone).toBe(false)
       expect(linkRowCloneOf(ctx, wrapper.block.id, ALICE)).toBe(ALICE)
+      const child = createBlock(ctx, 'what she said', null, wrapper.block.id, 'a0')
+      expect(isClonePlacement(ctx, placementUnder(ctx, ALICE, HOME))).toBe(false)
+      expect(getChildren(ctx, HOME).find(c => c.block.id === ALICE)?.isClone).toBe(false)
+      expect(getChildren(ctx, meeting).find(c => c.block.id === wrapper.block.id)?.isClone).toBe(false)
       expect(placementUnder(ctx, ALICE, LIBRARY)).toBeDefined()
+      // Its last row gone, it counts again.
       deleteRendering(ctx, child.placement.id)
       expect(isClonePlacement(ctx, placementUnder(ctx, ALICE, HOME))).toBe(true)
     })
   })
 
-  it('counts no link-only row that has a tag of its own', () => {
+  it('counts no link alone on a row that has a tag of its own', () => {
     withCtx(ctx => {
       const meeting = idOf(ctx, 'Meeting')
       const wrapper = reifyPlacementToWrapper(ctx, placementUnder(ctx, ALICE, meeting))
-      createBlock(ctx, 'what she said', null, wrapper.block.id, 'a0')
       addTag(ctx, wrapper.block.id, 'followup')
       expect(isClonePlacement(ctx, placementUnder(ctx, ALICE, HOME))).toBe(false)
-      expect(getChildren(ctx, meeting).find(c => c.block.id === wrapper.block.id)?.cloneOf).toBeUndefined()
     })
   })
 
-  it('draws an untagged node and its link-only row with notes as clones of each other', () => {
+  it("keeps an untagged node in the Library when its other place became a link with rows under it", () => {
     withCtx(ctx => {
       const meeting = idOf(ctx, 'Meeting')
       const wrapper = reifyPlacementToWrapper(ctx, placementUnder(ctx, DORA, meeting))
       createBlock(ctx, 'what she said', null, wrapper.block.id, 'a0')
       expect(placementUnder(ctx, DORA, LIBRARY)).toBeDefined()
-      expect(isClonePlacement(ctx, placementUnder(ctx, DORA, HOME))).toBe(true)
-      expect(getChildren(ctx, meeting).find(c => c.block.id === wrapper.block.id)?.cloneOf).toBe(DORA)
-    })
-  })
-
-  it("leaves a link-only row a row holding its link while its node shows whole nowhere else", () => {
-    withCtx(ctx => {
-      const meeting = idOf(ctx, 'Meeting')
-      const wrapper = reifyPlacementToWrapper(ctx, placementUnder(ctx, DORA, meeting))
-      createBlock(ctx, 'what she said', null, wrapper.block.id, 'a0')
-      deleteRendering(ctx, placementUnder(ctx, DORA, HOME))
-      expect(getChildren(ctx, meeting).find(c => c.block.id === wrapper.block.id)?.cloneOf).toBeUndefined()
-      expect(linkRowCloneOf(ctx, wrapper.block.id, DORA)).toBeNull()
-      // A second link-only row, being typed elsewhere, would make it two.
+      expect(isClonePlacement(ctx, placementUnder(ctx, DORA, HOME))).toBe(false)
+      // A second link alone, being typed elsewhere, would make it two.
       expect(linkRowCloneOf(ctx, 'lh000000-0000-4000-a000-0000000000ff', DORA)).toBe(DORA)
     })
   })
@@ -284,33 +270,55 @@ ${drawer(PROPERTIES)}*** status
   })
 })
 
-// An @-mention alone on a row is a whole row of its node like any other:
-// the node's only row is the node, and its only place its own
-// (docs/plans/exact-clones.md, reversing library-home-clones.md's D5).
-describe('an @-mention alone on a row', () => {
+// A listing shows a node as its rows show it (your answer of 2026-11-19): a
+// node listed through its Library entry takes the diamond while its rows are
+// clones; the Library's own page keeps its entries round.
+describe('a listing', () => {
+  it("follows the node: Alice, in two places, draws as a clone in a tag's page; Carol, in one, doesn't", () => {
+    withCtx(ctx => {
+      const rows = readTaggedWindow(ctx, 'person', 0, 200).rows
+      const alice = rows.find(r => r.block.id === ALICE)!
+      expect(alice.placement.parentId).toBe(LIBRARY)
+      expect(alice.isClone).toBe(true)
+      expect(rows.find(r => r.block.id === CAROL)?.isClone).toBe(false)
+      expect(getChildren(ctx, LIBRARY).find(c => c.block.id === ALICE)?.isClone).toBe(false)
+    })
+  })
+})
+
+// A row made with @ alone on a row is the node while it is its only place,
+// and a clone once the node has another; it is no home, so an untagged node
+// whose only place it is keeps its Library entry, which the row's
+// `[[ref:…]]` line carries across a reload (your answers of 2026-11-19,
+// docs/plans/exact-clones.md, revised).
+describe('a row made with @', () => {
   const inLibrary = (ctx: Ctx, blockId: string) => placementUnder(ctx, blockId, LIBRARY) !== undefined
 
-  it("is the node as its only place, and an untagged node leaves the Library for it", () => {
+  it("is the node as its only place, round, and an untagged node keeps its Library entry", () => {
     const text = withCtx(ctx => {
       const made = createLinkTarget(ctx, 'Zeferino')
       const row = createBlock(ctx, `[[id:${made.block.id}][Zeferino]]`, null, HOME, 'z9')
       const clone = convertToClone(ctx, row.placement.id, made.block.id)
       expect(clone.isClone).toBe(false)
-      expect(clone.placement.isReference).toBe(false)
+      expect(clone.placement.isReference).toBe(true)
       expect(isClonePlacement(ctx, clone.placement.id)).toBe(false)
-      expect(inLibrary(ctx, made.block.id)).toBe(false)
-      expect(isReferenceUnder(ctx, made.block.id, HOME)).toBe(0)
+      expect(inLibrary(ctx, made.block.id)).toBe(true)
+      // Rows nested under it go into the node.
+      createBlock(ctx, 'his own row', null, made.block.id, 'a0')
       return serializeWorkspace(ctx.db)
     })
+    expect(text).toContain(`*** [[ref:`)
     // The same after a save and a reload.
     withCtx(ctx => {
       const id = idOf(ctx, 'Zeferino')
-      expect(inLibrary(ctx, id)).toBe(false)
+      expect(inLibrary(ctx, id)).toBe(true)
+      expect(isReferenceUnder(ctx, id, HOME)).toBe(1)
       expect(isClonePlacement(ctx, placementUnder(ctx, id, HOME))).toBe(false)
+      expect(getChildren(ctx, id).map(c => c.block.content)).toEqual(['his own row'])
     }, text)
   })
 
-  it('is a clone once its node shows whole somewhere else too', () => {
+  it('is a clone once its node has another place', () => {
     withCtx(ctx => {
       const made = createLinkTarget(ctx, 'Zeferino')
       const first = convertToClone(ctx, createBlock(ctx, `[[id:${made.block.id}][Zeferino]]`, null, HOME, 'z9').placement.id, made.block.id)
@@ -322,12 +330,12 @@ describe('an @-mention alone on a row', () => {
     })
   })
 
-  it('is the node once the row where the node was written goes', () => {
+  it('is the node, round, once the row where the node was written goes, and keeps it in the Library', () => {
     withCtx(ctx => {
       const meeting = idOf(ctx, 'Meeting')
       expect(deleteRendering(ctx, placementUnder(ctx, DORA, HOME))).toMatchObject({ kind: 'detached' })
-      expect(inLibrary(ctx, DORA)).toBe(false)
-      expect(isReferenceUnder(ctx, DORA, meeting)).toBe(0)
+      expect(inLibrary(ctx, DORA)).toBe(true)
+      expect(isReferenceUnder(ctx, DORA, meeting)).toBe(1)
       expect(isClonePlacement(ctx, placementUnder(ctx, DORA, meeting))).toBe(false)
     })
   })
@@ -340,6 +348,161 @@ describe('an @-mention alone on a row', () => {
       expect(isClonePlacement(ctx, placementUnder(ctx, ALICE, meeting))).toBe(false)
       expect(getChildren(ctx, meeting).find(c => c.block.id === ALICE)?.isClone).toBe(false)
     })
+  })
+
+  it('leaves a typed row its node\'s home: down to it, the node leaves the Library', () => {
+    withCtx(ctx => {
+      const meeting = idOf(ctx, 'Meeting')
+      expect(inLibrary(ctx, DORA)).toBe(true)
+      deleteRendering(ctx, placementUnder(ctx, DORA, meeting))
+      expect(inLibrary(ctx, DORA)).toBe(false)
+      expect(isClonePlacement(ctx, placementUnder(ctx, DORA, HOME))).toBe(false)
+    })
+  })
+})
+
+// A field that holds a node is one of its places, as a row is (your answers
+// of 2026-11-19): for its rows' bullet and behaviour, and beside each value.
+// It files nothing.
+describe('a field that holds a node', () => {
+  const PROPERTIES = '00000000-0000-0000-0000-000000000005'
+  const AUTHOR = 'lh000000-0000-4000-a000-000000000021'
+  const BOOK = 'lh000000-0000-4000-a000-000000000022'
+  const ANTOINE = 'lh000000-0000-4000-a000-000000000023'
+  const READER = 'lh000000-0000-4000-a000-000000000024'
+  const WRITER = 'lh000000-0000-4000-a000-000000000025'
+  // A book whose autor, Antoine, is named nowhere else; Carol, one row in
+  // Home, read it (\`leitor\`); Writer, untagged, one row in Home, is the
+  // book's other autor.
+  const source = `* Root
+${drawer(ROOT)}** Home
+${drawer(HOME)}*** Carol  :person:
+${drawer(CAROL)}*** Writer
+${drawer(WRITER)}** Library
+${drawer(LIBRARY)}*** O Principezinho  :livro:
+:PROPERTIES:
+:ID: ${BOOK}
+:CREATED: ${STAMP}
+:autor: [[id:${ANTOINE}][Antoine de Saint-Exupéry]]
+:autor+: [[id:${WRITER}][Writer]]
+:leitor: [[id:${CAROL}][Carol]]
+:END:
+*** Antoine de Saint-Exupéry
+${drawer(ANTOINE)}** Properties
+${drawer(PROPERTIES)}*** autor
+:PROPERTIES:
+:ID: ${AUTHOR}
+:CREATED: ${STAMP}
+:TYPE: search-result
+:MULTI: t
+:END:
+*** leitor
+:PROPERTIES:
+:ID: ${READER}
+:CREATED: ${STAMP}
+:TYPE: search-result
+:MULTI: false
+:END:
+`
+
+  it('makes a node with one row a clone on that row, and its value a clone beside it', () => {
+    withCtx(ctx => {
+      expect(getPlaceCount(ctx, CAROL)).toBe(2)
+      expect(isClonePlacement(ctx, placementUnder(ctx, CAROL, HOME))).toBe(true)
+      expect(getChildren(ctx, HOME).find(c => c.block.id === CAROL)?.isClone).toBe(true)
+      expect(getChildren(ctx, HOME).find(c => c.block.id === CAROL)?.facts?.places).toBe(2)
+    }, source)
+  })
+
+  it("leaves a node named in one field and nowhere else round beside it, its Library entry left out", () => {
+    withCtx(ctx => {
+      expect(placementUnder(ctx, ANTOINE, LIBRARY)).toBeDefined()
+      expect(getPlaceCount(ctx, ANTOINE)).toBe(1)
+    }, source)
+  })
+
+  // Your answer of 2026-11-19: a field holding a row that exists elsewhere
+  // is a clone, and goes in the Library; a value typed in its field for the
+  // first time files nothing.
+  it('files an untagged node with one row and a field, and lets it go with the field', () => {
+    withCtx(ctx => {
+      expect(placementUnder(ctx, WRITER, LIBRARY)).toBeDefined()
+      expect(isClonePlacement(ctx, placementUnder(ctx, WRITER, HOME))).toBe(true)
+      const value = ctx.db.prepare(
+        'SELECT v.id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE bp.block_id = ? AND v.ref_block_id = ?',
+      ).pluck().get(BOOK, WRITER) as string
+      removePropertyValue(ctx, value)
+      expect(placementUnder(ctx, WRITER, LIBRARY)).toBeUndefined()
+      expect(isClonePlacement(ctx, placementUnder(ctx, WRITER, HOME))).toBe(false)
+    }, source)
+  })
+
+  it('files nothing for a value typed in its field, which no row holds', () => {
+    const withTyped = source.replace(':leitor: [[id:', ':editora: Gallimard\n:leitor: [[id:')
+    withCtx(ctx => {
+      const typed = ctx.db.prepare(
+        "SELECT v.ref_block_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE bp.block_id = ? AND bp.key = 'editora'",
+      ).pluck().get(BOOK) as string
+      expect(typed).toBeTruthy()
+      expect(placementUnder(ctx, typed, LIBRARY)).toBeUndefined()
+      expect(getPlaceCount(ctx, typed)).toBe(1)
+    }, withTyped)
+  })
+
+  it('turns its row round again once the field lets it go, and counts no field on a holder in the Trash', () => {
+    withCtx(ctx => {
+      const value = ctx.db.prepare(
+        'SELECT v.id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE bp.block_id = ? AND v.ref_block_id = ?',
+      ).pluck().get(BOOK, CAROL) as string
+      ctx.db.prepare('DELETE FROM block_property_values WHERE id = ?').run(value)
+      expect(getPlaceCount(ctx, CAROL)).toBe(1)
+      expect(isClonePlacement(ctx, placementUnder(ctx, CAROL, HOME))).toBe(false)
+      ctx.db.prepare('INSERT INTO trash (block_id, trashed_at) VALUES (?, 0)').run(BOOK)
+      expect(getPlaceCount(ctx, WRITER)).toBe(1)
+      expect(isClonePlacement(ctx, placementUnder(ctx, WRITER, HOME))).toBe(false)
+    }, source)
+  })
+
+  it("keeps an option's own row under its Options plain, however many fields hold it", () => {
+    const STATE = 'lh000000-0000-4000-a000-000000000031'
+    const OPTIONS = 'lh000000-0000-4000-a000-000000000032'
+    const DONE = 'lh000000-0000-4000-a000-000000000033'
+    const withOption = `* Root
+${drawer(ROOT)}** Home
+${drawer(HOME)}*** one
+:PROPERTIES:
+:ID: lh000000-0000-4000-a000-000000000034
+:CREATED: ${STAMP}
+:estado: [[id:${DONE}][terminado]]
+:END:
+*** two
+:PROPERTIES:
+:ID: lh000000-0000-4000-a000-000000000035
+:CREATED: ${STAMP}
+:estado: [[id:${DONE}][terminado]]
+:END:
+** Library
+${drawer(LIBRARY)}** Properties
+${drawer(PROPERTIES)}*** estado
+:PROPERTIES:
+:ID: ${STATE}
+:CREATED: ${STAMP}
+:TYPE: options
+:MULTI: false
+:END:
+**** Options
+:PROPERTIES:
+:ID: ${OPTIONS}
+:CREATED: ${STAMP}
+:KIND: options
+:END:
+***** terminado
+${drawer(DONE)}`
+    withCtx(ctx => {
+      expect(getPlaceCount(ctx, DONE)).toBe(3)
+      expect(isClonePlacement(ctx, placementUnder(ctx, DONE, OPTIONS))).toBe(false)
+      expect(placementUnder(ctx, DONE, LIBRARY)).toBeUndefined()
+    }, withOption)
   })
 })
 

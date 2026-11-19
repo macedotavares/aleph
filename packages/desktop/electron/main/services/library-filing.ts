@@ -4,15 +4,20 @@
 // their own outline is Home. It holds four kinds of node:
 //
 //   tagged          while it carries a user tag;
-//   clone           untagged, in two or more places outside the Library;
+//   clone           untagged, in two or more places outside the Library, a
+//                   field that holds a node with a row among them (your
+//                   answer of 2026-11-19, docs/plans/exact-clones.md): a node
+//                   only fields hold, and an option, files nothing by them;
+//   made with @     untagged, its one place a row made with @ (`[[ref:…]]`):
+//                   a mention's row is no home;
 //   link target     untagged, no place outside, and something links to it
 //                   (a node made from an @-mention, a target the loader
 //                   rebuilds): a node has to hang under Root to be written;
 //   orphan          untagged, no place outside, nothing references it. Shown
 //                   with a chip, filterable, for the user to delete or move.
 //
-// Down to one place outside, an untagged node's Library entry goes and it
-// lives on where it is. Deleting a node's last place outside the Library
+// Down to one place outside, a row you typed, an untagged node's Library
+// entry goes and it lives on where it is. Deleting a node's last place outside the Library
 // trashes it, unless it is tagged (it stays in the Library), a property
 // value uses it (it lives on as that value), text elsewhere mentions it, or,
 // for a PDF's row, a clipping elsewhere names its PDF (it stays in the
@@ -31,7 +36,7 @@
 import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
 import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, ROOT_BLOCK_ID, parseOrgLink } from '@aleph/org'
-import { ANCHOR_BLOCK_IDS, QUOTE_KIND, generateKeyBetween, type Placement } from '@aleph/shared'
+import { ANCHOR_BLOCK_IDS, OPTIONS_KIND, QUOTE_KIND, generateKeyBetween, type Placement } from '@aleph/shared'
 import { AppError, nowMs, type Ctx } from './context.js'
 import { isCalendarBlock } from './calendar-blocks.js'
 import { isSchemaBlock } from './schema-blocks.js'
@@ -213,14 +218,53 @@ export function placesOutsideLibrary(
   return count
 }
 
-/** Its place outside the Library, under a live parent, is its own, no reference. */
-function ownPlaceOutside(db: Database, blockId: string, live: Liveness): void {
-  const refs = statement(
+/**
+ * One of its placements outside the Library is a row made with @, written
+ * `[[ref:…]]`: a mention's place, which is no home (your answer of
+ * 2026-11-19: the row's line marks it, docs/plans/exact-clones.md).
+ */
+function hasReferencePlaceOutside(db: Database, blockId: string, live: Liveness): boolean {
+  const parents = statement(
     db,
-    'SELECT id, parent_id FROM placements WHERE block_id = ? AND is_reference = 1 AND parent_id IS NOT ? AND parent_id IS NOT ?',
-  ).all(blockId, LIBRARY_BLOCK_ID, FAVORITES_BLOCK_ID) as Array<{ id: string; parent_id: string | null }>
-  const own = statement(db, 'UPDATE placements SET is_reference = 0 WHERE id = ?')
-  for (const p of refs) if (p.parent_id !== null && live.has(p.parent_id)) own.run(p.id)
+    'SELECT parent_id FROM placements WHERE block_id = ? AND is_reference = 1 AND parent_id IS NOT NULL',
+    PLUCK,
+  ).all(blockId) as string[]
+  return parents.some(pid => pid !== LIBRARY_BLOCK_ID && pid !== FAVORITES_BLOCK_ID && live.has(pid))
+}
+
+/** The fields that hold it, a value each, on a live holder. */
+function fieldsHolding(db: Database, blockId: string, live: Liveness): number {
+  const holders = statement(
+    db,
+    'SELECT bp.block_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE v.ref_block_id = ?',
+    PLUCK,
+  ).all(blockId) as string[]
+  return holders.filter(id => live.has(id)).length
+}
+
+/** One of a field's options: a row of its Options list. */
+function isOption(db: Database, blockId: string): boolean {
+  return (
+    statement(
+      db,
+      `SELECT EXISTS (SELECT 1 FROM placements p JOIN blocks o ON o.id = p.parent_id WHERE p.block_id = ? AND o.kind = '${OPTIONS_KIND}')`,
+      PLUCK,
+    ).get(blockId) === 1
+  )
+}
+
+/**
+ * The nodes the values of `holderIds` name: a value made, taken away or
+ * pointed elsewhere, or its holder in or out of the trash, refiles them.
+ */
+export function valueTargets(db: Database, holderIds: readonly string[]): string[] {
+  if (holderIds.length === 0) return []
+  return statement(
+    db,
+    `SELECT DISTINCT v.ref_block_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id
+      WHERE v.ref_block_id IS NOT NULL AND bp.block_id IN (SELECT value FROM json_each(?))`,
+    PLUCK,
+  ).all(JSON.stringify(holderIds)) as string[]
 }
 
 /** The blocks whose text links to it, code left out (`block_links`, EA5). */
@@ -523,20 +567,30 @@ function reconcileOne(db: Database, blockId: string, live: Liveness): void {
     if (!filed) addLibraryPlacement(db, blockId)
     return
   }
+  // Its rows and the rows standing in for it, and, while it has one, the
+  // fields that hold it: a field holding a row that exists elsewhere is a
+  // clone, and goes in the Library; a value typed in its field files nothing
+  // (your answer of 2026-11-19, docs/plans/exact-clones.md). An option's
+  // home is its field's Options list.
   const outside = placesOutsideLibrary(db, blockId, live, null, true)
-  if (outside >= 2) {
+  const fields = outside >= 1 && !isOption(db, blockId) ? fieldsHolding(db, blockId, live) : 0
+  if (outside + fields >= 2) {
     if (!filed) addLibraryPlacement(db, blockId)
     return
   }
-  // One place, and it is a placement of the node's: it lives there, whatever
-  // made it, an @-mention included (docs/plans/exact-clones.md, which
-  // reversed library-home-clones.md's D5). That placement becomes the node's
-  // own, as a load reads the full heading the writer then puts there. A
-  // link-only row's place is not enough to let the entry go — the node would
-  // have no placement to be written under.
+  // One place, and it is a placement of the node's. A row you typed is its
+  // home: it lives there, and the next write puts its heading there. A row
+  // made with @ is none: the Library stays its home until it's deleted (your
+  // answer of 2026-11-19, reversing the night's; the row's line,
+  // `[[ref:…]]`, marks it, as D5 of library-home-clones.md read it). A
+  // stand-in's place is not enough to let the entry go either: the node
+  // would have no placement to be written under.
   if (outside === 1 && placesOutsideLibrary(db, blockId, live, null, false) === 1) {
+    if (hasReferencePlaceOutside(db, blockId, live)) {
+      if (!filed) addLibraryPlacement(db, blockId)
+      return
+    }
     if (filed) removeLibraryPlacement(db, blockId)
-    ownPlaceOutside(db, blockId, live)
     return
   }
   // No place of its own outside. A filed node stays, as a link target or an
@@ -600,7 +654,8 @@ export function reconcileSubtree(ctx: Ctx, rootId: string): void {
     below.add(id)
     for (const child of childrenOf.all(id) as string[]) frontier.push(child)
   }
-  reconcileLibraryFiling(ctx, ...below)
+  // And every node a value below names: its holder came or went.
+  reconcileLibraryFilingOf(ctx, [...below, ...valueTargets(db, [...below])])
 }
 
 /** The whole workspace, once, at load: a repair pass. */
@@ -615,6 +670,7 @@ export function reconcileAllLibraryFiling(db: Database): void {
         'id IN (SELECT block_id FROM placements GROUP BY block_id HAVING COUNT(*) > 1) OR ' +
         'id IN (SELECT block_id FROM placements WHERE parent_id = ?) OR ' +
         "id IN (SELECT target FROM block_links WHERE kind = 'id' AND source_kind = 'block' AND sole = 1) OR " +
+        'id IN (SELECT ref_block_id FROM block_property_values) OR ' +
         'id NOT IN (SELECT block_id FROM placements)) ' +
         // In the order the load made them, the file's: a reload files what it
         // touched in that order too (EA11), and both append alike.

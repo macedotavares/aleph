@@ -5,10 +5,10 @@
 // same as its @-mention on a day, yet Tab under the one in Home added a child
 // to the node and Tab under the one on the day made a local wrapper. Now the
 // Library entry is the node's home. With one place outside it, that place is
-// the node too, whatever made it; with two or more, every one of them is a
-// clone, in look and in behaviour, a link-only row with notes under it
-// included (docs/plans/exact-clones.md). The Library entry stays out of
-// counts.
+// the node too, whatever made it; with two or more, a field that holds it
+// among them, every one of its rows is a clone, in look and in behaviour
+// (docs/plans/exact-clones.md, revised 2026-11-19). The Library entry stays
+// out of counts.
 
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -124,10 +124,10 @@ test("a tagged node written in Home draws as the node, and a child typed under i
 })
 
 // A wrapper with children is no place of the node
-// (docs/plans/clones-pills-links.md, decision 2): once a child is typed under
+// (docs/plans/clones-pills-links.md, decision 2, restored 2026-11-19): once a child is typed under
 // the mention, the row it wraps draws as a plain row holding a link, and
 // Alice's row in Home is her one place again, so it is the node.
-test('in two places outside the Library, both are clones, and stay so when the mention takes rows of its own', async () => {
+test('in two places outside the Library, both are clones; a child typed under one makes the other the node again', async () => {
   const ws = await launchWith(SOURCE)
   const { page } = ws
   try {
@@ -145,85 +145,38 @@ test('in two places outside the Library, both are clones, and stay so when the m
     await expect(alice.locator('.block-reference-count')).toHaveCount(1)
 
     // The empty row below the mention: Tab, and what she says. The mention
-    // becomes a link-only row with a row under it, still one of her places,
-    // still drawn as her clone (docs/plans/exact-clones.md).
+    // becomes a wrapper with a child: a plain row holding the link.
     await page.keyboard.press('Tab')
     await page.waitForTimeout(600)
     await page.keyboard.type('what she said', { delay: 20 })
+    await expect(leads.locator('.clone-pill')).toHaveCount(0)
+    await expect(diamond(leads)).toHaveCount(0)
+    // Her row in Home is the node again, at once.
+    await expect(alice.locator('.clone-pill')).toHaveCount(0)
+    await expect(diamond(alice)).toHaveCount(0)
+    await expect(alice.locator('.block-editor-input')).toHaveText(/^Alice/)
+
+    // A child typed under her row in Home goes into the node.
+    await childRowOf(page, 'Alice')
+    await page.keyboard.type('a note in Home', { delay: 20 })
     await page.locator('.section-title').click()
     await page.waitForTimeout(1500)
-    await expect(leads.locator('.clone-pill', { hasText: /^Alice/ })).toHaveCount(1)
-    await expect(diamond(leads.locator('.outline-item-row[data-row-key]', { has: page.locator('.clone-pill') }).first())).toHaveCount(1)
-    await expect(alice.locator('.clone-pill')).toHaveText(/Alice/)
-    await expect(diamond(alice)).toHaveCount(1)
 
     const text = org(ws)
     const library = section(text, '** Library', '** Tags')
     expect(library).toContain(`*** Alice  :person:\n:PROPERTIES:\n:ID: ${ALICE}\n`)
     expect(library).not.toContain('what she said')
+    expect(library).toContain('a note in Home')
     expect(section(text, '*** Leads Weekly', '** Library')).toContain('what she said')
   } finally {
     await ws.close()
   }
 })
 
-// A link-only row with notes under it, the label typed short (Aaron's
-// "aaron" under Sync RFP QUIPU, 2026-11-19): with the node shown in another
-// row too, it reads the node's name and edits it; with the other row gone,
-// it is a row holding the link again.
-test('a link-only row with notes reads its node’s name while the node shows elsewhere, and edits it', async () => {
-  const MEETING = 'lh000000-0000-4000-a000-000000000031'
-  const source = SOURCE.replace(
-    '*** Leads Weekly\n',
-    `*** Leads Weekly\n${drawer(MEETING)}**** [[id:${ALICE}][ali]]\n${drawer('lh000000-0000-4000-a000-000000000032')}***** what she said\n`,
-  )
-  const ws = await launchWith(source)
-  const { page } = ws
-  try {
-    await gotoSection(page, 'Home')
-    const leads = page.locator('.outline-item', { has: homeRow(page, 'Leads Weekly') }).first()
-    const row = leads.locator('.outline-item-row[data-row-key]', { has: page.locator('.clone-pill', { hasText: /^Alice/ }) }).first()
-    // Rows that came with rows under them open folded.
-    await page.waitForTimeout(600)
-    if (!(await row.isVisible())) await homeRow(page, 'Leads Weekly').locator('.outline-item-bullet').first().click()
-    await expect(row).toHaveCount(1)
-    await expect(diamond(row)).toHaveCount(1)
-    if (!(await leads.getByText('what she said').isVisible())) await row.locator('.outline-item-bullet').first().click()
-    await expect(leads.getByText('what she said')).toBeVisible()
-    const alice = homeRow(page, 'Alice')
-    await expect(diamond(alice)).toHaveCount(1)
-
-    // A double-click edits her name, everywhere.
-    await row.locator('.clone-pill').dblclick()
-    await caretTo(page, 'end')
-    await page.keyboard.type(' Smith', { delay: 30 })
-    await page.locator('.section-title').click()
-    await page.waitForTimeout(1500)
-    await expect(homeRow(page, 'Alice Smith').locator('.clone-pill')).toHaveText(/Alice Smith/)
-    await expect(leads.locator('.clone-pill', { hasText: /^Alice Smith/ })).toHaveCount(1)
-    await expect(leads.getByText('what she said')).toBeVisible()
-    const text = org(ws)
-    expect(section(text, '** Library', '** Tags')).toContain(`*** Alice Smith  :person:\n:PROPERTIES:\n:ID: ${ALICE}\n`)
-    expect(section(text, '*** Leads Weekly', '** Library')).toContain(`[[id:${ALICE}][ali]]`)
-
-    // Her row in Home deleted, the meeting's row is her one row: a row
-    // holding its link, round, at once.
-    await homeRow(page, 'Alice Smith').click({ button: 'right' })
-    await page.locator('.block-context-menu-item', { hasText: 'Delete block' }).click()
-    await page.waitForTimeout(800)
-    await expect(leads.locator('.clone-pill')).toHaveCount(0)
-    const plain = leads.locator('.outline-item-row[data-row-key]', { has: page.locator('.block-editor-input .inline-link', { hasText: /^ali$/ }) })
-    await expect(plain).toHaveCount(1)
-    await expect(diamond(plain)).toHaveCount(0)
-    await expect(leads.getByText('what she said')).toBeVisible()
-  } finally {
-    await ws.close()
-  }
-})
-
-test('a node made by a lone @-mention is the node, round, and leaves the Library while it has no tag', async () => {
-  // Since 2026-11-19 (docs/plans/exact-clones.md): its only row is the node,
-  // whatever made it, and the file writes it there.
+test('a node made by a lone @-mention is the node, round, and lives in the Library', async () => {
+  // Your answer of 2026-11-19 (docs/plans/exact-clones.md, revised): its only
+  // row is the node, and a row made with @ is no home, so the Library keeps
+  // it; the row's line, [[ref:…]], says so to a reload.
   const ws = await launchWith(SOURCE)
   const { page } = ws
   try {
@@ -242,8 +195,57 @@ test('a node made by a lone @-mention is the node, round, and leaves the Library
     await expect(diamond(made)).toHaveCount(0)
     await expect(leads.locator('.clone-pill', { hasText: /Zeferino/ })).toHaveCount(0)
     const text = org(ws)
-    expect(section(text, '** Library', '** Tags')).not.toContain('Zeferino')
-    expect(section(text, '*** Leads Weekly', '** Library')).toMatch(/^\*\*\*\* Zeferino$/m)
+    expect(section(text, '** Library', '** Tags')).toMatch(/^\*\*\* Zeferino\n:PROPERTIES:/m)
+    expect(section(text, '*** Leads Weekly', '** Library')).toMatch(/^\*\*\*\* \[\[ref:[0-9a-f-]+\]\[Zeferino\]\]$/m)
+  } finally {
+    await ws.close()
+  }
+})
+
+// A field that holds a node is one of its places, as a row is (your answer of
+// 2026-11-19, docs/plans/exact-clones.md, revised): Alice, one row in Home and
+// Bob's \`knows\`, is a clone on her row. A row nested under it by Tab turns
+// it into a row of its own that mentions her, round, holding that row alone;
+// her own rows stay on her page.
+test('a node a field holds is a clone on its one row, and Tab under it makes a round link', async () => {
+  const BOB = 'lh000000-0000-4000-a000-000000000041'
+  const KNOWS = 'lh000000-0000-4000-a000-000000000042'
+  const source = SOURCE.replace(
+    `${drawer(ALICE)}*** Leads Weekly\n`,
+    `${drawer(ALICE)}**** her own child\n*** Leads Weekly\n*** Bob\n:PROPERTIES:\n:ID: ${BOB}\n:CREATED: ${STAMP}\n:knows: [[id:${ALICE}][Alice]]\n:END:\n`,
+  ) + `** Properties\n${drawer('00000000-0000-0000-0000-000000000005')}*** knows\n:PROPERTIES:\n:ID: ${KNOWS}\n:CREATED: ${STAMP}\n:TYPE: search-result\n:MULTI: t\n:END:\n`
+  const ws = await launchWith(source)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    const alice = homeRow(page, 'Alice')
+    await expect(alice.locator('.clone-pill')).toHaveText(/Alice/)
+    await expect(diamond(alice)).toHaveCount(1)
+
+    // An empty row right under hers (Enter at the start of the row after it
+    // makes one above it, the caret in it), a row typed there, Tab.
+    await homeRow(page, 'Leads Weekly').locator('.block-editor-input').click()
+    await caretTo(page, 'start')
+    await page.keyboard.press('Enter')
+    await page.waitForTimeout(400)
+    await page.keyboard.type('a row nested by Tab', { delay: 20 })
+    await page.keyboard.press('Tab')
+    await page.waitForTimeout(800)
+    await page.locator('.section-title').click()
+    await page.waitForTimeout(1500)
+
+    // Her row is a round row holding the link, with the new row alone under it.
+    const link = page.locator('.outline-item-row[data-row-key][data-parent-block-id="00000000-0000-0000-0000-000000000008"]', {
+      has: page.locator('.block-editor-input .inline-link', { hasText: /^Alice$/ }),
+    })
+    await expect(link).toHaveCount(1)
+    await expect(diamond(link)).toHaveCount(0)
+    await expect(page.locator('.clone-pill', { hasText: /^Alice/ })).toHaveCount(0)
+    await expect(page.getByText('a row nested by Tab')).toBeVisible()
+    await expect(page.getByText('her own child')).toHaveCount(0)
+    const text = org(ws)
+    expect(withoutPropertyDrawers(section(text, '** Library', '** Tags'))).toContain('*** Alice  :person:\n**** her own child\n')
+    expect(withoutPropertyDrawers(section(text, '** Home', '** Library'))).toContain(`*** [[id:${ALICE}][Alice]]\n**** a row nested by Tab\n`)
   } finally {
     await ws.close()
   }

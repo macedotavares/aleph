@@ -7,11 +7,11 @@ import { useShownCheck } from '../lib/shown-check.js'
 const IDLE_TOPIC = 'link-row-idle'
 
 /**
- * The node a link-only row draws as a clone of, or null while the node shows
- * whole nowhere else (docs/plans/exact-clones.md): for a row whose text is one
- * link to `target`, saved or being typed, that no list brought. A row its list
- * brought carries it (`cloneOf`), which the landing keeps current. Read again
- * when the node's places change, or the row's own text or tags.
+ * The node a link alone on a row draws as a clone of, or null while the node
+ * has no other place (docs/plans/exact-clones.md, revised 2026-11-19): for a
+ * row whose text is one link to `target`, saved or being typed, with nothing
+ * under it, counted as one of the node's places wherever it stands. Read
+ * again when the node's places change, or the row's own text or tags.
  */
 export function useLinkRowCloneOf(blockId: string, target: string | null, enabled = true): string | null {
   const on = enabled && target !== null

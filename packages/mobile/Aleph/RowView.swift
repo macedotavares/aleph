@@ -83,9 +83,10 @@ struct RowView: View {
         }
     }
 
-    /// A link-only row drawn as its node's clone stands for the node: its
-    /// text, tags and colour, and a tap opens it, as any clone's
-    /// (docs/plans/exact-clones.md). Its rows stay its own.
+    /// A link alone on a row, nothing under it, drawn as its node's clone
+    /// stands for the node: its text, tags and colour, and a tap opens it,
+    /// as any clone's (docs/plans/exact-clones.md, revised 2026-11-19). A
+    /// link with rows under it is a row of its own, and never takes `clone`.
     private var standsFor: String? {
         guard row.clone, RowText.isSoleLink(node), case .link(let id) = node.runs?.first?.kind,
               graph.snapshot?.nodes[id] != nil else { return nil }
@@ -96,8 +97,9 @@ struct RowView: View {
 
     private var shown: SnapshotNode { standsFor.flatMap { graph.snapshot?.nodes[$0] } ?? node }
 
-    /// The diamond marks a clone alone: a node shown whole as a row in two
-    /// or more places (docs/plans/exact-clones.md).
+    /// The diamond marks a clone alone: a row of a node with two or more
+    /// places, its rows and the fields that hold it
+    /// (docs/plans/exact-clones.md, revised 2026-11-19).
     private var glyph: Bullet.Glyph {
         if pending { return .pending }
         if row.cycle { return .cycle }

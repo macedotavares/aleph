@@ -91,6 +91,14 @@ async function startProjectValue(page: Page) {
 
 const popup = (page: Page) => page.locator('.mention-autocomplete').first()
 
+/**
+ * The project value's text. A node only this field holds is the node itself
+ * in it, its own text, where one held elsewhere too is a pill
+ * (docs/plans/exact-clones.md, your answer of 2026-11-19).
+ */
+const valueText = (page: Page) =>
+  projectCell(page).locator('.property-field-values .outline-item-row[data-property-value-id] :is(.block-editor-input, .clone-pill)')
+
 test('Type · Search result opens its search to build, lists what it finds, and survives a restart', async () => {
   const ws = await launchWith(workspace('text'))
   let page = ws.page
@@ -120,7 +128,7 @@ test('Type · Search result opens its search to build, lists what it finds, and 
     await page.keyboard.type('gem')
     await expect(popup(page).locator('.mention-autocomplete-item')).toHaveText(['Gemini'])
     await page.keyboard.press('Enter')
-    await expect(projectCell(page).locator('.property-field-values .clone-pill')).toHaveText('Gemini')
+    await expect(valueText(page)).toHaveText('Gemini')
     await expect.poll(() => launchDrawer(ws)).toMatch(/:project: \[\[id:tv000000-0000-4000-a000-000000000021\]\[Gemini\]\]/)
     // The value leads to its node: a double-click on its bullet hoists it.
     await projectCell(page).locator('.property-field-values .outline-item-bullet').first().dblclick()
@@ -145,7 +153,7 @@ test('a new name becomes a node with the search\'s tag, and undo takes it back',
     await expect(popup(page).locator('.mention-autocomplete-create').locator('.property-name-suggestion-label')).toHaveText('+ New "Mercury"')
     await expect(popup(page).locator('.mention-autocomplete-create').locator('.property-name-suggestion-type')).toHaveText('+ #project')
     await page.keyboard.press('Enter')
-    await expect(projectCell(page).locator('.property-field-values .clone-pill')).toHaveText('Mercury')
+    await expect(valueText(page)).toHaveText('Mercury')
     await expect.poll(() => libraryOf(ws)).toMatch(/^\*\*\* Mercury\s+:project:$/m)
     await expect.poll(() => launchDrawer(ws)).toMatch(/:project: \[\[id:[^\]]+\]\[Mercury\]\]/)
 
@@ -164,19 +172,20 @@ test('with no search, any node is a value, and a new name is a plain node filed 
     await page.keyboard.type('Rex')
     await expect(popup(page).locator('.mention-autocomplete-item').first()).toHaveText('Rex')
     await page.keyboard.press('Enter')
-    await expect(projectCell(page).locator('.property-field-values .clone-pill')).toHaveText('Rex')
+    await expect(valueText(page)).toHaveText('Rex')
     await expect.poll(() => launchDrawer(ws)).toMatch(/:project: \[\[id:tv000000-0000-4000-a000-000000000022\]\[Rex\]\]/)
 
-    await projectCell(page).locator('.property-field-values .clone-pill').first().click()
-    await page.keyboard.press('Backspace')
-    await page.keyboard.press('Backspace')
+    // Rex's one place is this field: the value is Rex himself, his text, and
+    // Cmd+Shift+Backspace takes the value away (docs/plans/exact-clones.md).
+    await valueText(page).first().click()
+    await page.keyboard.press('Meta+Shift+Backspace')
     await page.waitForTimeout(300)
     await projectCell(page).locator('.outline-item-add-row').first().click()
     await page.waitForTimeout(300)
     await page.keyboard.type('Mercury')
     await expect(popup(page).locator('.mention-autocomplete-create')).toHaveText('+ New "Mercury"')
     await page.keyboard.press('Enter')
-    await expect(projectCell(page).locator('.property-field-values .clone-pill')).toHaveText('Mercury')
+    await expect(valueText(page)).toHaveText('Mercury')
     await expect.poll(() => libraryOf(ws)).toMatch(/^\*\*\* Mercury$/m)
   } finally {
     await ws.close()
@@ -221,7 +230,7 @@ test('a node outside the search is listed with the tag a pick gives it, and @ op
     // A node outside is reached by the arrows alone: Enter never tags one unasked.
     await page.keyboard.press('ArrowDown')
     await page.keyboard.press('Enter')
-    await expect(projectCell(page).locator('.property-field-values .clone-pill')).toHaveText('Rex')
+    await expect(valueText(page)).toHaveText('Rex')
     await expect.poll(() => launchDrawer(ws)).toMatch(/:project: \[\[id:tv000000-0000-4000-a000-000000000022\]\[Rex\]\]/)
     await expect.poll(rexHeading).toMatch(/\s:(client:project|project:client):$/)
 

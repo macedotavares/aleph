@@ -49,7 +49,7 @@ import { searchText } from '../db/search-words.js'
 import { ftsQuote } from './search-match.js'
 import { resolveCanonicalTarget, soleLinkTarget } from './canonical.js'
 import { isCodeBlock, notCode } from './code-blocks.js'
-import { linkOnlyRow } from './link-only.js'
+import { batchPlaceCounts, cloneRule, linkOnlyRow, type PlaceCount } from './clone-rule.js'
 import { tagCarrierCounts } from './kept-counts.js'
 import { madeHereCount, madeHerePlacements } from './place-pins.js'
 import { resolveTagForTemplateBlock, syncTagTemplate,
@@ -276,75 +276,6 @@ export function batchTaggedCounts(ctx: Ctx, blockIds: string[]): Map<string, num
   return out
 }
 
-/**
- * The clone rule (docs/plans/exact-clones.md, 2026-11-19, after
- * library-home-clones.md's D4). A row is a clone when its node shows whole
- * as a row in two or more places outside the Library: its own rows, an
- * @-mention alone on a row, a link-only row with or without rows under it.
- * Every one of them is then a clone, the row where it was written included:
- * a pill with a diamond bullet, and children typed under it stay local. A
- * node's only row is the node, whatever made it. A node never filed (a
- * property definition, a day) keeps the older rule: only its reference
- * placements are clones, as a definition's Fields bindings are.
- */
-export function cloneRule(parentId: string | null, isReference: boolean, places: number, filed: boolean): boolean {
-  if (parentId === LIBRARY_BLOCK_ID || places < 2) return false
-  return filed || isReference
-}
-
-/**
- * Each block's places outside the Library, and whether it is filed there. A
- * place is one of the block's placements, or one of a link-only row's
- * (`linkOnlyRow`): a row whose whole content is a link to it, notes under it
- * or none (docs/plans/exact-clones.md, which reversed clones-pills-links.md's
- * decision 2). A pin is a bookmark and a trashed parent is no place, so
- * neither counts. Found through the links table in one query.
- */
-export function batchPlaceCounts(ctx: Ctx, blockIds: string[]): Map<string, { places: number; filed: boolean }> {
-  const out = new Map<string, { places: number; filed: boolean }>()
-  if (blockIds.length === 0) return out
-  // A block listed twice (a mention with two placements) is counted once.
-  const ids = [...new Set(blockIds)]
-  const rows = rawAll(
-    ctx,
-    `SELECT block_id,
-            SUM(CASE WHEN parent_id IS NOT ? AND parent_id IS NOT ?
-                      AND parent_id NOT IN (SELECT block_id FROM trash) THEN 1 ELSE 0 END),
-            MAX(CASE WHEN parent_id = ? THEN 1 ELSE 0 END)
-       FROM placements WHERE block_id IN (SELECT value FROM json_each(?)) GROUP BY block_id`,
-    LIBRARY_BLOCK_ID,
-    FAVORITES_BLOCK_ID,
-    LIBRARY_BLOCK_ID,
-    JSON.stringify(ids),
-  ) as unknown[][]
-  for (const [id, places, filed] of rows) {
-    out.set(id as string, { places: Number(places ?? 0), filed: Number(filed ?? 0) === 1 })
-  }
-  // A link-only row's places count as its target's (`block_links`, EA5).
-  const standIns = rawAll(
-    ctx,
-    `SELECT l.target,
-            SUM(CASE WHEN p.parent_id IS NOT ? AND p.parent_id IS NOT ?
-                      AND p.parent_id NOT IN (SELECT block_id FROM trash) THEN 1 ELSE 0 END)
-       FROM block_links l
-       JOIN blocks b ON b.id = l.source_id
-       JOIN placements p ON p.block_id = b.id
-       WHERE l.target IN (SELECT value FROM json_each(?)) AND l.kind IN ('id', 'ref')
-       AND l.source_kind = 'block' AND l.sole = 1
-       AND b.id != l.target
-       AND ${linkOnlyRow('b')}
-       GROUP BY l.target, b.id`,
-    LIBRARY_BLOCK_ID,
-    FAVORITES_BLOCK_ID,
-    JSON.stringify(ids),
-  ) as unknown[][]
-  for (const [target, places] of standIns) {
-    const entry = out.get(target as string)
-    if (entry !== undefined) entry.places += Number(places ?? 0)
-  }
-  return out
-}
-
 /** Whether one placement renders as a clone, by the rule above. */
 export function isClonePlacement(ctx: Ctx, placementId: string): boolean {
   const p = ctx.db
@@ -352,7 +283,7 @@ export function isClonePlacement(ctx: Ctx, placementId: string): boolean {
     .get(placementId) as { block_id: string; parent_id: string | null; is_reference: number } | undefined
   if (p === undefined) return false
   const counts = batchPlaceCounts(ctx, [p.block_id]).get(p.block_id)
-  return cloneRule(p.parent_id, p.is_reference === 1, counts?.places ?? 0, counts?.filed ?? false)
+  return cloneRule(p.parent_id, p.is_reference === 1, counts)
 }
 
 /** Each link-only row among `blockIds` (`linkOnlyRow`), with the node it names. */
@@ -379,7 +310,7 @@ export function batchLinkOnlyTargets(ctx: Ctx, blockIds: readonly string[]): Map
  */
 export function linkRowCloneOf(ctx: Ctx, blockId: string, target: string): string | null {
   if (target === blockId || !isFileable(ctx.db, target)) return null
-  const places = batchPlaceCounts(ctx, [target]).get(target)?.places ?? 0
+  const counted = batchPlaceCounts(ctx, [target]).get(target)
   // What this row's saved text already gave the node, taken back out.
   const own = (rawAll(
     ctx,
@@ -393,7 +324,10 @@ export function linkRowCloneOf(ctx: Ctx, blockId: string, target: string): strin
     LIBRARY_BLOCK_ID,
     FAVORITES_BLOCK_ID,
   )[0]?.[0] as number | undefined) ?? 0
-  return places - own + 1 >= 2 ? target : null
+  // Counted as one place wherever it stands; a node with a home of its own (an
+  // option, a day) keeps the older rule, as its rows do (`cloneRule`).
+  const places = (counted?.places ?? 0) - own + 1
+  return cloneRule(null, false, counted === undefined ? undefined : { ...counted, places }) ? target : null
 }
 
 /**
@@ -415,33 +349,25 @@ export function finishRows<
     propValueRefCount?: number
     referenceCount: number
     isClone?: boolean
-    cloneOf?: string
     facts?: RowFacts
   },
->(ctx: Ctx, rows: T[], facts: 'now' | 'later' = 'now'): ReadonlyMap<string, number> {
+>(ctx: Ctx, rows: T[], facts: 'now' | 'later' = 'now'): ReadonlyMap<string, PlaceCount> {
   const ids = rows.map((r) => r.block.id)
   const mentions = batchCountBlockMentions(ctx, ids)
   const unlisted = batchUnlistedPlacements(ctx, ids)
   const tagged = batchTaggedCounts(ctx, ids)
-  // A link-only row draws as its node's clone while the node shows whole in
-  // two or more places (docs/plans/exact-clones.md): its target's count too.
-  const linkOnly = batchLinkOnlyTargets(ctx, ids)
-  const places = batchPlaceCounts(ctx, [...ids, ...linkOnly.values()])
+  const places = batchPlaceCounts(ctx, ids)
   for (const row of rows) {
     row.referenceCount += mentions.get(row.block.id) ?? 0
     row.referenceCount += tagged.get(row.block.id) ?? 0
     row.referenceCount -= unlisted.get(row.block.id) ?? 0
     const c = places.get(row.block.id)
-    row.isClone = cloneRule(row.placement.parentId, row.placement.isReference === true, c?.places ?? 0, c?.filed ?? false)
-    const target = linkOnly.get(row.block.id)
-    const t = target === undefined ? undefined : places.get(target)
-    if (target !== undefined && t !== undefined && cloneRule(row.placement.parentId, false, t.places, t.filed)) row.cloneOf = target
-    else delete row.cloneOf
+    row.isClone = cloneRule(row.placement.parentId, row.placement.isReference === true, c)
   }
   // The places an edit reaches and the fields, for the row to draw with
   // the rest (EA6): it reads nothing for itself as it mounts.
-  if (facts === 'now') attachRowFacts(ctx, rows, unlisted)
-  return unlisted
+  if (facts === 'now') attachRowFacts(ctx, rows, places)
+  return places
 }
 
 // b.id, b.content, b.type, b.created_at, b.updated_at, b.kind,
@@ -527,9 +453,28 @@ export function completeRows<T extends BlockWithPlacement>(ctx: Ctx, rows: T[]):
     row.propValueRefCount = w.values
     row.referenceCount = w.placements + w.values
   }
-  finishRows(ctx, rows)
+  const places = finishRows(ctx, rows)
+  // A listing shows a node as its rows show it: one listed through its
+  // Library entry takes the diamond while its rows are clones (your answer
+  // of 2026-11-19, docs/plans/exact-clones.md). The Library's own page lists
+  // its rows by `getChildren`, where an entry is never a clone.
+  for (const row of rows) if (row.placement.parentId === LIBRARY_BLOCK_ID) row.isClone = listedIsClone(row.placement, places.get(row.block.id))
   attachViews(ctx.db, rows.map((row) => row.block))
   return rows
+}
+
+/** A listing's row, by the clone rule: through the Library entry, as the node's rows read. */
+function listedIsClone(placement: { parentId: string | null; isReference?: boolean }, counted: PlaceCount | undefined): boolean {
+  return cloneRule(placement.parentId === LIBRARY_BLOCK_ID ? null : placement.parentId, placement.isReference === true, counted)
+}
+
+/** Whether a listing's row at `placementId` draws as a clone (`completeRows`). */
+export function isListedClonePlacement(ctx: Ctx, placementId: string): boolean {
+  const p = ctx.db
+    .prepare('SELECT block_id, parent_id, is_reference FROM placements WHERE id = ?')
+    .get(placementId) as { block_id: string; parent_id: string | null; is_reference: number } | undefined
+  if (p === undefined) return false
+  return listedIsClone({ parentId: p.parent_id, isReference: p.is_reference === 1 }, batchPlaceCounts(ctx, [p.block_id]).get(p.block_id))
 }
 
 /**
@@ -635,14 +580,14 @@ export function getChildren(ctx: Ctx, parentId: string | null): BlockWithPlaceme
   // path; with hundreds of children the saving is the user-visible
   // difference between row data appearing progressively and landing in one
   // frame.
-  const unlisted = finishRows(ctx, items, 'later')
+  const places = finishRows(ctx, items, 'later')
   // Each row's own view, for its chip; and this list in its parent's view
   // (V1, docs/plans/views.md), still in your order.
   attachViews(ctx.db, items.map((i) => i.block))
   const shown = parentId === null ? items : placeInView(ctx.db, getBlockView(ctx.db, parentId), items)
   // The facts in the order the list shows its rows, so a long list's first
   // rows carry them (`ROW_FACTS_CAP`).
-  attachRowFacts(ctx, inShownOrder(shown), unlisted)
+  attachRowFacts(ctx, inShownOrder(shown), places)
   return shown
 }
 
@@ -1354,9 +1299,12 @@ export function restoreRemovedRow(ctx: Ctx, row: RemovedRow): void {
  * row typed beside the node's own row, or a row Tabbed under it
  * (`reifyPlacementToWrapper`). Brought back to the node's link alone, such a
  * row is the node's own placement again, written `[[id:…]]` as Emacs reads
- * it, where any other row holding a link alone is a reference (`[[ref:…]]`).
- * Nothing in the index depends on it, so the kept index still equals a
- * rebuild; what shows doesn't either (docs/plans/exact-clones.md).
+ * it, where any other row holding a link alone is a row made with @
+ * (`[[ref:…]]`). The kind decides where an untagged node lives once that
+ * row is its one place: a row you typed is its home, one made with @ leaves
+ * it in the Library (docs/plans/exact-clones.md, revised 2026-11-19). The
+ * index holds only the kind, which the file writes, so the kept index still
+ * equals a rebuild.
  */
 const ownWrappers = new WeakMap<Ctx['db'], Map<string, string>>()
 
@@ -1411,8 +1359,9 @@ export function convertToClone(
   // makes it. The undo of a wrapper passes what the place was before, so a
   // node's own placement comes back as its own (`[[id:…]]`); left out, a
   // wrapper made from the node's own place comes back as its own too. The
-  // Library's filing makes a node's only place its own either way
-  // (docs/plans/exact-clones.md).
+  // kind decides filing once it is the node's one place: a row made with @
+  // keeps an untagged node in the Library (docs/plans/exact-clones.md,
+  // revised 2026-11-19).
   asReference?: boolean,
   /** The new placement's id and its time, when the window made them (P4). */
   given: { placementId?: string; at?: number } = {},
@@ -1476,8 +1425,8 @@ export function convertToClone(
   }
   // A clone of a definition landing in a tag's `Fields` binds it.
   if (parentId !== null) reconcileTagFields(ctx, parentId)
-  // A new place: the rule files the block when it now has two, and makes
-  // its only one its own.
+  // A new place: the rule files the block when it now has two, or keeps it
+  // filed when its one place was made with @.
   reconcileLibraryFiling(ctx, referencedBlockId)
   const resolvedIsReference = countOr(ctx, 0, 'SELECT is_reference FROM placements WHERE id = ?', newPlacementId) === 1
 

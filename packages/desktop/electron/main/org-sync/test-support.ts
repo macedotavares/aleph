@@ -198,9 +198,13 @@ export function graphOf(db: Database) {
   // settles them.
   settleCounts(db)
   const carriers = all<{ tag: string; count: number }>('SELECT tag, count FROM tag_carriers ORDER BY 1').map(r => `${r.tag} ${r.count}`)
+  // A Date value's block, which a load mints afresh, by its stamp: a value
+  // names it, so it has a count (docs/plans/exact-clones.md, revised
+  // 2026-11-19).
   const places = all<{ block_id: string; places: number; filed: number }>('SELECT block_id, places, filed FROM block_places ORDER BY 1')
     .filter(r => !ownDays.has(r.block_id))
-    .map(r => `${r.block_id} ${r.places}${r.filed === 1 ? ' filed' : ''}`)
+    .map(r => `${stamps.has(r.block_id) ? 'a stamp' : r.block_id} ${r.places}${r.filed === 1 ? ' filed' : ''}`)
+    .sort()
   // The kept graph (EA14b), settled as a read settles it: its nodes and
   // edges by id, whatever slots they hold, a Date value's block by its
   // stamp, and the index's own days and their edges left out, with an
