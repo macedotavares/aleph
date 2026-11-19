@@ -12,8 +12,9 @@ import { FloatingToolbar, ToolbarButton, type ToolbarAnchor } from './FloatingTo
  * in the row's menu); Keep page, or once the
  * address has a kept page, Show page, which opens it in place under the
  * row, in the portal a link to a node has (docs/plans/keep-page.md, The
- * kept page is its link's), on while it shows; the card's switch, Show or
- * Remove preview; Edit link.
+ * kept page is its link's), on while it shows, and neither on the page it
+ * keeps, whose own Address is a plain link there (your answer, 2026-11-18);
+ * the card's switch, Show or Remove preview; Edit link.
  * Icons with their names in the tooltips, as the formatting toolbar's (your
  * answer, 2026-11-17). Each press hands on to what it opens, so the toolbar
  * goes with it (`onDone`), the caret left after the pill.
@@ -64,11 +65,14 @@ export function LinkToolbar({
     act()
   }
   const newest = kept[0]
+  // The page the link sits on: the kept page itself, in its own Address.
+  const onPage = pill.closest<HTMLElement>('[data-page-id]')?.dataset['pageId']
+  const itsOwnPage = kept.some((p) => p.id === onPage)
   return (
     <FloatingToolbar anchor={anchor} label="Link" onGone={onDone}>
       <ToolbarButton icon="open" name="Open link" keys={AUTO_LINK_HINT.replace(/ to open$/u, '')} action="link.open" onRun={press(() => void openUrl(url))} />
       <ToolbarButton icon="copy" name="Copy address" action="link.copy" onRun={press(() => void navigator.clipboard.writeText(url).then(() => showToast('Address copied')))} />
-      {newest === undefined ? (
+      {itsOwnPage ? null : newest === undefined ? (
         <ToolbarButton icon="archive" name="Keep page" action="link.keep" onRun={press(() => onKeep(url))} />
       ) : (
         <ToolbarButton icon="document_arrow_right" name={shownPage === newest.id ? 'Hide page' : 'Show page'} pressed={shownPage === newest.id} action="link.page" onRun={press(() => onTogglePage(newest.id))} />

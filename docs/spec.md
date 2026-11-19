@@ -759,7 +759,9 @@ that holds pills or chips puts their canonical syntax on the clipboard
   2026-11-17): any link to that address shows it in place under its row, in
   the portal a link to a node has, from its toolbar's Show page or
   Alt+click, the link alone on its row or amid text; it opens by itself as
-  the keeping ends. One undo step takes it all back.
+  the keeping ends. On the kept page itself its own Address is a plain
+  link: its toolbar offers neither Show page nor Keep page (2026-11-18).
+  One undo step takes it all back.
 - **A web embed** (MD3, 2026-10-09, `docs/plans/media-figures.md`): a web
   link shows, under its row, a YouTube or Vimeo player (YouTube's
   privacy-enhanced one), or any other page's card, a bookmark: its title,

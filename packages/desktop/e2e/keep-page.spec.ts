@@ -143,6 +143,10 @@ ${drawer('kp000000-0000-4000-a000-000000000001')}`, { env: { ALEPH_ARCHIVE_URL: 
     // The address's card, shown from its link, stays inside its column, narrower than the card's 480 px.
     await page.setViewportSize({ width: 1000, height: 800 })
     await field('Address').locator('.auto-link, .web-link').first().click()
+    // On the page it keeps, its own Address offers no page: neither Show page
+    // nor Keep page (your answer, 2026-11-18).
+    await expect(linkBar(page).locator('[data-action="link.preview"]')).toBeVisible()
+    await expect(linkBar(page).locator('[data-action="link.page"], [data-action="link.keep"]')).toHaveCount(0)
     await linkBar(page).locator('[data-action="link.preview"]').click()
     const card = field('Address').locator('.web-embed-card')
     await expect(card).toBeVisible()
