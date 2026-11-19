@@ -180,18 +180,22 @@ export function SettingsPane({ onClose, at = null }: { onClose: () => void; at?:
         <div className="settings-pane-titlebar" onPointerDown={onTitlebarPointerDown}>
           <WindowLights onClose={onClose} closeLabel="Close settings" />
         </div>
-        {SECTIONS.map(({ id, label, icon }) => (
-          <button
-            key={id}
-            type="button"
-            className={section === id ? 'sidebar-item sidebar-item--active' : 'sidebar-item'}
-            aria-current={section === id ? 'page' : undefined}
-            onClick={() => setSection(id)}
-          >
-            <span className="sidebar-item-icon">{icon(section === id)}</span>
-            <span className="sidebar-item-label">{label}</span>
-          </button>
-        ))}
+        {/* The rows scroll under the title bar, which stays, the lights on
+            it (2026-11-18). */}
+        <div className="settings-pane-nav-list">
+          {SECTIONS.map(({ id, label, icon }) => (
+            <button
+              key={id}
+              type="button"
+              className={section === id ? 'sidebar-item sidebar-item--active' : 'sidebar-item'}
+              aria-current={section === id ? 'page' : undefined}
+              onClick={() => setSection(id)}
+            >
+              <span className="sidebar-item-icon">{icon(section === id)}</span>
+              <span className="sidebar-item-label">{label}</span>
+            </button>
+          ))}
+        </div>
       </nav>
       <div className="settings-pane-main">
         <div className="settings-pane-titlebar settings-pane-toolbar" onPointerDown={onTitlebarPointerDown}>

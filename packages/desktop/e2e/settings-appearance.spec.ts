@@ -152,6 +152,36 @@ test.describe('settings appearance', () => {
     }
   })
 
+  test('the rail keeps its rows’ width and its lights where they are as it scrolls in a short window', async () => {
+    // Your answers of 2026-11-18: room for the bar at all times, the list's
+    // right edge 3 px wider than its left; the lights stay as it scrolls.
+    const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
+    const { page } = ws
+    try {
+      await openSettings(page)
+      // Its arrival scales it from 0.97: measured once it has landed.
+      await page.waitForTimeout(600)
+      const list = page.locator('.settings-pane-nav-list')
+      const first = list.locator('.sidebar-item').first()
+      const close = page.getByRole('button', { name: 'Close settings' })
+      const tall = (await first.boundingBox())!
+      const box = (await list.boundingBox())!
+      expect(Math.round(tall.x - box.x)).toBe(8)
+      expect(Math.round(box.x + box.width - (tall.x + tall.width))).toBe(11)
+      // Too short for its rows: it scrolls, the rows as wide as before.
+      await page.evaluate(() => { (document.querySelector('.settings-pane') as HTMLElement).style.height = '400px' })
+      await expect.poll(() => list.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true)
+      expect((await first.boundingBox())!.width).toBe(tall.width)
+      const lights = (await close.boundingBox())!
+      await list.evaluate((el) => { el.scrollTop = el.scrollHeight })
+      await expect.poll(() => list.evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
+      expect(await close.boundingBox()).toEqual(lights)
+      await expect(close).toBeVisible()
+    } finally {
+      await ws.close()
+    }
+  })
+
   test('the accent strip bottoms out on a colour, never grey', async () => {
     const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
     const { page } = ws

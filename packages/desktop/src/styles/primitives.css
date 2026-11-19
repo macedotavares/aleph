@@ -1630,19 +1630,31 @@
 .settings-pane-nav {
   display: flex;
   flex-direction: column;
-  gap: 1px;
   min-height: 0;
-  padding: 0 var(--space-4) var(--space-5);
-  overflow-y: auto;
   border-right: 1px solid var(--rule);
 }
 
 /* The controls 20px from the window's outer edge, as the main window's
    are (electron/main/index.ts, trafficLightPosition): 19px inside its 1px
-   edge, out past the rail's own 16px padding. */
+   edge. The title bar stays as the rows scroll under it, and the lights
+   with it (your Inbox, 2026-11-18). */
 .settings-pane-nav > .settings-pane-titlebar {
-  margin: 0 calc(-1 * var(--space-4)) var(--space-2);
+  margin-bottom: var(--space-2);
   padding-left: 19px;
+}
+
+/* The rows, which scroll in a window too short for them. Room for the bar
+   is kept at all times, so the rows keep their width as it shows: the
+   bar's 11px on the right, 3px more than the left's 8px (your answer,
+   2026-11-18), where the bar took 11px off each row as it showed. */
+.settings-pane-nav-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-height: 0;
+  padding: 0 0 var(--space-5) var(--space-4);
+  overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 
 /* The page: solid, as System Settings' is, so what's behind the window
