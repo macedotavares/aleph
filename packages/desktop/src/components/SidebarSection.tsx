@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from 'react'
+import { createContext, useContext, useState, type MutableRefObject, type ReactNode } from 'react'
+import type { DragControls } from 'motion/react'
 import { CollapsibleBody } from './CollapsibleBody.js'
 import { Icon } from './Icon.js'
 
@@ -11,6 +12,20 @@ import { Icon } from './Icon.js'
 
 const foldedKey = (id: string) => `aleph:sidebar-section-folded:${id}`
 
+/**
+ * The drag a section's head starts, where the lists reorder (your item,
+ * af85821c): its controls, and whether the press that ends dragged, so its
+ * release folds nothing.
+ */
+export interface SectionDrag {
+  controls: DragControls
+  dragged: MutableRefObject<boolean>
+  /** The press holds the section inside the lists until it ends. */
+  press: () => void
+}
+
+export const SectionDragContext = createContext<SectionDrag | null>(null)
+
 function readFolded(id: string): boolean {
   try {
     return localStorage.getItem(foldedKey(id)) === 'true'
@@ -21,6 +36,7 @@ function readFolded(id: string): boolean {
 
 export function SidebarSection({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   const [folded, setFolded] = useState(() => readFolded(id))
+  const drag = useContext(SectionDragContext)
   const toggle = () => {
     setFolded((f) => {
       try {
@@ -40,8 +56,21 @@ export function SidebarSection({ id, title, children }: { id: string; title: str
           className="sidebar-section-head"
           aria-expanded={!folded}
           title={folded ? `Show ${title}` : `Hide ${title}`}
-          onClick={toggle}
+          onClick={() => {
+            // A press that dragged the section moved it, and folds nothing.
+            if (drag?.dragged.current === true) {
+              drag.dragged.current = false
+              return
+            }
+            toggle()
+          }}
           onMouseDown={(e) => e.preventDefault()}
+          onPointerDown={(e) => {
+            if (drag === null || e.button !== 0) return
+            drag.dragged.current = false
+            drag.press()
+            drag.controls.start(e)
+          }}
         >
           <span className="sidebar-section-title">{title}</span>
           <span className="sidebar-section-chevron">

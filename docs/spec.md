@@ -4206,10 +4206,11 @@ view is not built.
   does and hides while empty. **Settings › Sidebar** sets how many it
   lists (3, 5, 10 or 15), on a row right under Recent's switch and only
   while Recent shows (since 2026-11-17), and shows or hides Pinned and
-  Recent; their
-  order will be set on the sidebar itself, by dragging. The settings are the workspace's, kept beside its index in
-  app data (`sidebar.json`) until workspace settings move them into its
-  `.aleph/` folder.
+  Recent. Their order is set on the sidebar itself (since 2026-11-19): a
+  list dragged by its head follows the pointer, held inside the lists, and
+  the other moves aside on the row spring as it passes its middle; let go,
+  it settles into its place, as a pin does, and a press that dragged folds
+  nothing. The settings are the workspace's, in its `.aleph/settings.json`.
 - **Folded at its bottom**: Library, Tags, Properties and Trash, behind a
   chevron button (TV1, 2026-10-09; Tags and Properties each a row since
   2026-10-14). Open or shut is remembered on this machine, and the group

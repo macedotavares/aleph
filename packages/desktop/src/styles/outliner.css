@@ -4281,7 +4281,20 @@ span.file-chip-thumb {
   gap: 1px;
 }
 
-.sidebar-lists > .sidebar-section:first-child {
+/* The lists in their order, each dragged by its head (af85821c): the first
+   one that lists anything sits at the top. A list with nothing to list
+   draws nothing, its slot empty. */
+.sidebar-list-order {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.sidebar-list-item:empty {
+  display: none;
+}
+
+.sidebar-list-item:not(:empty):not(.sidebar-list-item:not(:empty) ~ .sidebar-list-item) > .sidebar-section {
   margin-top: 0;
 }
 

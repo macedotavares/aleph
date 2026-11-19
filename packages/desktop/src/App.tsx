@@ -1,6 +1,8 @@
 import { useConnectionSteps } from './hooks/useConnectionSteps.js'
 import { usePlaceReadings } from './hooks/usePlaceReadings.js'
-import { lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { LayoutGroup, Reorder, useDragControls } from 'motion/react'
+import type { SidebarSectionId } from '@aleph/shared'
 import { Outliner } from './components/Outliner.js'
 import { CollapsibleBody } from './components/CollapsibleBody.js'
 import { useHoldReveal } from './contexts/RevealGate.js'
@@ -11,6 +13,8 @@ import { captureInsertTarget, type InsertTarget } from './lib/insert-link.js'
 import { formattingEditor, hasTextSelection } from './lib/text-commands.js'
 import { selectedText } from './lib/editor-dom.js'
 import { SidebarPinnedSection, SidebarRecentSection } from './components/SidebarPinnedTree.js'
+import { SectionDragContext } from './components/SidebarSection.js'
+import { SPRING } from './lib/motion.js'
 import { useSidebarSettings } from './hooks/useSidebarSettings.js'
 import { WorkspaceSetup } from './components/WorkspaceSetup.js'
 import { WorkspaceOpening } from './components/WorkspaceOpening.js'
@@ -450,16 +454,83 @@ function SidebarFolded({
  * 2026-10-18). Each hides itself while it has nothing to list.
  */
 function SidebarLists() {
-  const { settings } = useSidebarSettings()
+  const { settings, update } = useSidebarSettings()
+  const box = useRef<HTMLDivElement>(null)
+  // The lists' order while a drag moves one, until the settings land it.
+  const [held, setHeld] = useState<SidebarSectionId[] | null>(null)
+  const heldRef = useRef<SidebarSectionId[] | null>(null)
+  heldRef.current = held
+  const shown = useMemo(() => settings.sections.filter((s) => s.shown).map((s) => s.id), [settings.sections])
+  useEffect(() => setHeld(null), [settings.sections])
+  const order = held !== null && held.length === shown.length ? held : shown
+  // Let go: the shown lists take their new order among the hidden ones' places.
+  const drop = useCallback(() => {
+    const next = heldRef.current
+    if (next === null || next.join() === shown.join()) return setHeld(null)
+    const byId = new Map(settings.sections.map((s) => [s.id, s]))
+    let at = 0
+    update({ ...settings, sections: settings.sections.map((s) => (s.shown ? (byId.get(next[at++]!) ?? s) : s)) })
+  }, [settings, shown, update])
   return (
-    <>
-      {settings.sections.map(({ id, shown }) => {
-        if (!shown) return null
-        return id === 'pinned' ? <SidebarPinnedSection key={id} /> : <SidebarRecentSection key={id} count={settings.recentCount} />
-      })}
-    </>
+    <LayoutGroup id="sidebar-lists" inherit={false}>
+      <Reorder.Group as="div" axis="y" ref={box} values={order} onReorder={setHeld} className="sidebar-list-order">
+        {order.map((id) => (
+          <SidebarListItem key={id} id={id} box={box} onDrop={drop}>
+            {id === 'pinned' ? <SidebarPinnedSection /> : <SidebarRecentSection count={settings.recentCount} />}
+          </SidebarListItem>
+        ))}
+      </Reorder.Group>
+    </LayoutGroup>
   )
 }
+
+/**
+ * One of the sidebar's lists, dragged by its head along the others (your
+ * item, af85821c): it follows the pointer, held inside the lists, above
+ * them, and they move aside on the row spring as it passes their middles;
+ * let go, it settles into its place on the same spring, as a pin does, and
+ * Settings › Sidebar keeps the order.
+ */
+function SidebarListItem({ id, box, onDrop, children }: { id: SidebarSectionId; box: RefObject<HTMLDivElement>; onDrop: () => void; children: ReactNode }) {
+  const controls = useDragControls()
+  const dragged = useRef(false)
+  const [pressed, setPressed] = useState(false)
+  const drag = useMemo(
+    () => ({
+      controls,
+      dragged,
+      press: () => {
+        setPressed(true)
+        window.addEventListener('pointerup', () => setPressed(false), { once: true })
+        window.addEventListener('pointercancel', () => setPressed(false), { once: true })
+      },
+    }),
+    [controls],
+  )
+  return (
+    <Reorder.Item
+      as="div"
+      value={id}
+      layout="position"
+      transition={LIST_MOVE}
+      dragListener={false}
+      dragControls={controls}
+      dragConstraints={pressed ? box : false}
+      dragElastic={0}
+      whileDrag={LIST_DRAGGING}
+      className="sidebar-list-item"
+      onDragStart={() => {
+        dragged.current = true
+      }}
+      onDragEnd={onDrop}
+    >
+      <SectionDragContext.Provider value={drag}>{children}</SectionDragContext.Provider>
+    </Reorder.Item>
+  )
+}
+
+const LIST_MOVE = { layout: SPRING.row }
+const LIST_DRAGGING = { zIndex: 1 }
 
 /**
  * The graph's background, as a layer that outlives the graph.

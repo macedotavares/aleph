@@ -5,6 +5,8 @@
 // its menu is the node's own, Unpin in it and Delete left out; and a pin
 // drags to a new place along Pinned, the others moving aside, one undo step.
 
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { centreBelow, elementInk, textInk } from './ink.js'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
@@ -149,6 +151,46 @@ test('a pin drags to a new place, the press opening nothing, and Cmd+Z puts it b
 
     await page.keyboard.press('Meta+z')
     await expect.poll(() => pinNames(page)).toEqual(['Project Alpha', 'Open tasks', 'Meeting with Ana', 'NOTES 2026', 'Plain page', 'Friday, 25 September'])
+  } finally {
+    await ws.close()
+  }
+})
+
+// The sidebar's lists reorder by dragging their heads (your item,
+// af85821c): the one dragged follows the pointer, the others move aside, a
+// press that dragged folds nothing, and Settings › Sidebar keeps the order.
+test('the lists reorder by dragging a head, the press folding nothing, and the order is kept', async () => {
+  const ws = await launchWith(ORG)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    await expect.poll(() => pinNames(page)).toContain('Plain page')
+    // A node opened, so Recent lists one.
+    await pinRow(page, 'Plain page').locator('.sidebar-row-name').click()
+    const heads = () => page.locator('.sidebar-lists .sidebar-section-title').allTextContents()
+    await expect.poll(heads).toEqual(['Pinned', 'Recent'])
+    const head = (name: string) => page.locator('.sidebar-section-head', { has: page.locator('.sidebar-section-title', { hasText: name }) })
+    const from = (await head('Recent').boundingBox())!
+    const to = (await head('Pinned').boundingBox())!
+    await page.mouse.move(from.x + 20, from.y + from.height / 2)
+    await page.mouse.down()
+    const steps = 14
+    for (let i = 1; i <= steps; i++) {
+      await page.mouse.move(from.x + 20, from.y + from.height / 2 + ((to.y + 2 - (from.y + from.height / 2)) * i) / steps)
+      await page.waitForTimeout(16)
+    }
+    await page.mouse.up()
+    await expect.poll(heads).toEqual(['Recent', 'Pinned'])
+    await page.waitForTimeout(300)
+    await expect(head('Recent')).toHaveAttribute('aria-expanded', 'true')
+    await expect(head('Pinned')).toHaveAttribute('aria-expanded', 'true')
+    await expect.poll(() => {
+      const settings = JSON.parse(readFileSync(join(ws.dir, '.aleph', 'settings.json'), 'utf8')) as { sidebar?: { sections?: Array<{ id: string }> } }
+      return settings.sidebar?.sections?.map((s) => s.id)
+    }).toEqual(['recent', 'pinned'])
+    // A press with no drag still folds its list.
+    await head('Pinned').click()
+    await expect(head('Pinned')).toHaveAttribute('aria-expanded', 'false')
   } finally {
     await ws.close()
   }
