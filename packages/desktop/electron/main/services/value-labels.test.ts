@@ -7,14 +7,21 @@ import { describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import type { Database, Statement } from 'better-sqlite3'
+import type { FilterNode, SearchQuery } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { OrgWriter } from '../org-sync/org-writer.js'
 import { serializeWorkspace } from '../org-sync/sync.js'
 import { ChangeSets } from '../change-sets.js'
-import { getBlockProperties, updateBlock } from './blocks.js'
+import { createBlock, getBlockProperties, updateBlock } from './blocks.js'
 import type { Ctx } from './context.js'
 import { settleLabels, writtenLabel } from './labels.js'
+import { ListKeeper } from './list-kept.js'
+import { readChildrenWindows, readListWindows } from './list-window.js'
+import { executeSearchQuery, setBlockKind, setSearchQuery } from './search.js'
+import { SearchKeeper } from './search-kept.js'
+import { getBlockView, setBlockView } from './views.js'
 
 const STAMP = '[2026-10-06 Tue 10:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -111,4 +118,131 @@ describe('a label that follows its node', () => {
       expect(rendered(writer)).toContain(`:spouse: [[id:${MARTA}][Marta Pereira]]`)
     })
   })
+})
+
+// The counting test (E22): a word typed in a node 10,000 values name writes
+// its own row alone and re-tests no holder; the edit's end names the
+// holders once, which a kept search leaves alone and a list sorted by their
+// field moves.
+
+const PHASE = 'vl000000-0000-4000-a000-000000000100'
+const INICIATIVA = 'vl000000-0000-4000-a000-000000000101'
+const TASKS = 'vl000000-0000-4000-a000-000000000102'
+const HOLDERS = 10_000
+const holder = (n: number) => `vl100000-0000-4000-a000-${String(n).padStart(12, '0')}`
+
+function phaseSource(): string {
+  let rows = ''
+  for (let n = 0; n < HOLDERS; n++) rows += `*** TODO Task ${n}\n${drawer(holder(n), `:iniciativa: [[id:${PHASE}][Phase 1]]\n`)}`
+  return (
+    `* Root\n${drawer('00000000-0000-0000-0000-000000000001')}` +
+    `** Home\n${drawer('00000000-0000-0000-0000-000000000008')}` +
+    `*** Phase 1\n${drawer(PHASE)}` +
+    `*** Tasks\n${drawer(TASKS)}` +
+    rows.replace(/^\*\*\* /gm, '**** ') +
+    `** Properties\n${drawer('00000000-0000-0000-0000-000000000005')}` +
+    `*** iniciativa\n${drawer(INICIATIVA, ':TYPE: free\n')}`
+  )
+}
+
+/** Every statement run while `fn` runs, counted. */
+function counted<T>(db: Database, fn: () => T): { result: T; runs: number } {
+  const proto = Object.getPrototypeOf(db.prepare('SELECT 1')) as Record<string, (...args: unknown[]) => unknown>
+  const originals = new Map<string, (...args: unknown[]) => unknown>()
+  let runs = 0
+  for (const method of ['run', 'get', 'all', 'iterate']) {
+    const original = proto[method]!
+    originals.set(method, original)
+    proto[method] = function (this: Statement, ...args: unknown[]) {
+      runs++
+      return original.apply(this, args)
+    }
+  }
+  try {
+    return { result: fn(), runs }
+  } finally {
+    for (const [method, original] of originals) proto[method] = original
+  }
+}
+
+describe('a word typed in a node 10,000 values name (E22)', () => {
+  it('writes its row alone and re-tests no holder; the edit ends naming each holder once', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'aleph-value-labels-'))
+    const db = openDatabase(dir)
+    try {
+      loadWorkspace(db, phaseSource())
+      expect(db.prepare("SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = ? AND value = ''").pluck().get(PHASE)).toBe(HOLDERS)
+      const changes = new ChangeSets(db)
+      changes.install()
+      const searches = new SearchKeeper()
+      const lists = new ListKeeper({ from: 0 })
+      const ctx: Ctx = { db, requestOrgSync: () => {}, searches, lists }
+      // Kept searches: open tasks, which lists them all; by the field's node;
+      // by its text. And the list of tasks sorted by the field.
+      const nodes: Record<string, [string, SearchQuery]> = {}
+      const queries: Record<string, FilterNode> = {
+        open: { kind: 'task', state: 'todo' },
+        node: { kind: 'property', key: 'iniciativa', op: 'eq', values: [{ type: 'search-result', raw: 'Phase 1', refBlockId: PHASE }] },
+        text: { kind: 'property', key: 'iniciativa', op: 'eq', values: [{ type: 'free', raw: 'Phase 1' }] },
+      }
+      for (const [name, filter] of Object.entries(queries)) {
+        const id = createBlock(ctx, name, null, '00000000-0000-0000-0000-000000000008', `z-${name}`).block.id
+        setBlockKind(ctx, id, 'search')
+        const query: SearchQuery = { filter, limit: 50 }
+        setSearchQuery(ctx, id, query)
+        nodes[name] = [id, query]
+      }
+      setBlockView(ctx, TASKS, { sort: { by: 'field', propertyId: INICIATIVA, desc: false }, groupPropertyId: null, hideDone: false, showFields: null, showPath: false })
+      changes.drain()
+      for (const [id, query] of Object.values(nodes)) expect(await executeSearchQuery(ctx, id, query)).toHaveLength(50)
+      const read = { parentId: TASKS, at: { index: 0 }, count: 20 }
+      await readListWindows(ctx, [read])
+      expect(lists.kept(ctx, TASKS, getBlockView(db, TASKS)!, false)).not.toBeNull()
+      // Every write to a value from here on, counted.
+      db.exec(`CREATE TEMP TABLE value_writes (n INTEGER);
+        CREATE TEMP TRIGGER value_writes_u AFTER UPDATE ON block_property_values BEGIN INSERT INTO value_writes VALUES (1); END;
+        CREATE TEMP TRIGGER value_writes_i AFTER INSERT ON block_property_values BEGIN INSERT INTO value_writes VALUES (1); END;
+        CREATE TEMP TRIGGER value_writes_d AFTER DELETE ON block_property_values BEGIN INSERT INTO value_writes VALUES (1); END;`)
+      const valueWrites = () => db.prepare('SELECT COUNT(*) FROM temp.value_writes').pluck().get() as number
+
+      // A word typed: the node's row alone, and its holders tested by no query.
+      const typed = counted(db, () => {
+        updateBlock(ctx, PHASE, 'Phase 1 — Local', null, { labels: 'later' })
+        const body = changes.drain()!
+        lists.take(ctx, body)
+        return { body, named: searches.take(ctx, body) }
+      })
+      expect(valueWrites()).toBe(0)
+      expect(typed.result.body.blocks).toEqual([PHASE])
+      expect(typed.result.body.fields).toEqual([])
+      // The queries on the field run whole once the typing pauses; the one on tasks stays.
+      expect(typed.result.named.now).toEqual([])
+      expect(typed.result.named.later.sort()).toEqual([nodes['node']![0], nodes['text']![0]].sort())
+      expect(typed.runs).toBeLessThan(150)
+
+      // The edit ends: each holder is named once, and no query re-tests one.
+      const ended = counted(db, () => {
+        settleLabels(ctx, PHASE)
+        const body = changes.drain()!
+        return { body, named: searches.take(ctx, { ...body, followers: body.followers ?? [] }) }
+      })
+      expect(valueWrites()).toBe(0)
+      expect(ended.result.body.fields).toHaveLength(HOLDERS)
+      expect(ended.result.body.followers).toHaveLength(HOLDERS)
+      expect(ended.result.named).toEqual({ now: [], later: [] })
+      expect(ended.runs).toBeLessThan(150)
+      // A list sorted by the field moves them, once.
+      lists.take(ctx, ended.result.body)
+      expect(await readListWindows(ctx, [read])).toEqual(readChildrenWindows({ db, requestOrgSync: () => {} }, [read]))
+      // Every kept query equal to its run whole.
+      for (const [id, query] of Object.values(nodes)) {
+        expect((await executeSearchQuery(ctx, id, query)).map(r => r.block.id)).toEqual(
+          (await executeSearchQuery({ db, requestOrgSync: () => {} }, id, query)).map(r => r.block.id),
+        )
+      }
+    } finally {
+      db.close()
+      rmSync(dir, { recursive: true, force: true })
+    }
+  }, 60_000)
 })

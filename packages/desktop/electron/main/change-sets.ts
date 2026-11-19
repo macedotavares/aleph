@@ -34,12 +34,18 @@ import { deferredLabelsFrom } from './services/labels.js'
 /**
  * A change set as the drain names it; the sender numbers it and names its
  * windows. `renamed` is the semantic index's alone (EA9,
- * docs/plans/ea9-semantic-index-by-change.md): the session takes it off
- * before the windows hear the rest.
+ * docs/plans/ea9-semantic-index-by-change.md), and `followers` the kept
+ * searches': the session takes them off before the windows hear the rest.
  */
 export type ChangeSetBody = Omit<ChangeSet, 'seq' | 'from'> & {
   /** Blocks whose text or kind changed: the rows under them read their label in a document. */
   renamed?: string[]
+  /**
+   * The holders in `fields` named only because the label their value follows
+   * changed with its node's name (EA15b part 2): a kept search's clause reads
+   * the node, which the change set that changed it named.
+   */
+  followers?: string[]
 }
 
 /**
@@ -524,7 +530,9 @@ export class ChangeSets {
     this.check?.compare(raw)
     if (rows.length === 0 && relabelled.length === 0) return pins.size === 0 ? null : { ...EMPTY_BODY, pins: [...pins] }
     const named = rows.length === 0 ? EMPTY_BODY : nameWhatChanged(db, raw)
-    const body = relabelled.length === 0 ? named : { ...named, fields: [...new Set([...named.fields, ...relabelled])] }
+    const own = new Set(named.fields)
+    const followers = relabelled.filter(id => !own.has(id))
+    const body = followers.length === 0 ? named : { ...named, fields: [...named.fields, ...followers], followers }
     return pins.size === 0 ? body : { ...body, pins: [...pins] }
   }
 }

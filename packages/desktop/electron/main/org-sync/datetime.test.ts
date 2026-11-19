@@ -20,6 +20,7 @@ import { executeSearchQuery } from '../services/search.js'
 import { loadWorkspace } from './load.js'
 import { OrgWriter } from './org-writer.js'
 import { renderFolder, serializeWorkspace } from './sync.js'
+import { writtenLabel } from '../services/labels.js'
 
 const STAMP = '[2026-09-30 Wed 12:00]'
 const ROOT = '00000000-0000-0000-0000-000000000001'
@@ -90,8 +91,11 @@ async function withDbAsync<T>(source: string, fn: (ctx: Ctx) => Promise<T>): Pro
 
 const drawerLines = (text: string, key: string) => text.split('\n').filter(l => l.startsWith(`:${key}: `))
 
-const valueOf = (ctx: Ctx, holder: string, propertyId = HORA) =>
-  getBlockProperties(ctx, holder).find(p => p.propertyId === propertyId)!.values[0]!
+/** The holder's first value of a field, its label as shown: a stamp in a text field follows its node (EA15b part 2). */
+const valueOf = (ctx: Ctx, holder: string, propertyId = HORA) => {
+  const v = getBlockProperties(ctx, holder).find(p => p.propertyId === propertyId)!.values[0]!
+  return { ...v, value: writtenLabel(ctx.db, v.id) ?? v.value }
+}
 
 describe('a Date value in the file', () => {
   it('is an Org timestamp, written back as read', () => {

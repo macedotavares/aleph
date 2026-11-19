@@ -765,6 +765,10 @@ export function createWorkspaceSession(
         // it, which no window hears (EA9).
         semantic?.changed(body)
         delete body.renamed
+        // The holders a node's name settled names are the kept searches'
+        // to leave out (EA15b part 2); a window reads them as any.
+        const followers = body.followers
+        delete body.followers
         if (current === null) return body
         if (taking) {
           // A large take lands in ticks (part 8c): the kept searches and
@@ -775,7 +779,7 @@ export function createWorkspaceSession(
         }
         filters.take(current.ctx, body)
         lists.take(current.ctx, body)
-        const named = searches.take(current.ctx, body)
+        const named = searches.take(current.ctx, followers === undefined ? body : { ...body, followers })
         body.results = named.now
         snapshots.searchesChanged([...named.now, ...named.later])
         for (const id of named.later) later.add(id)

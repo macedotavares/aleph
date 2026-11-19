@@ -1110,6 +1110,16 @@ of the holders (12,922 reads of `projected`) are most of the rest. A
 label kept by the node (the fix's first direction) ends the re-tests too,
 since no holder changes.
 
+**Fixed in part by EA15b part 2** ([`plans/ea15-the-budgets.md`](./plans/ea15-the-budgets.md),
+Part 2). 2a (2026-11-19): a label that follows its node is stored empty and
+read from the node. 2b (2026-11-19): a rename writes the node's row alone,
+and a save of its text reads none of its holders. At a node 10,000 values
+name, a word typed runs 31 statements in 9 ms, the edit's end 15 in 7 ms
+(`value-labels.test.ts`). The kept searches with a clause reading the
+node run whole once the typing pauses. Still open: 2c, the holders'
+headings written in steps after the edit ends, and the probe at 100k and
+500k.
+
 ### E23 — A page that gives way to another lays the page out once a row *(high, every page change)*
 
 Found 2026-11-11 from your Inbox: on four of your pinned pages the title

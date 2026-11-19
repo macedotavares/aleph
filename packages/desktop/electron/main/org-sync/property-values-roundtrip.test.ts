@@ -26,6 +26,7 @@ import { executeSearchQuery } from '../services/search.js'
 import type { Ctx } from '../services/context.js'
 import { loadWorkspace } from './load.js'
 import { serializeWorkspace } from './sync.js'
+import { writtenLabel } from '../services/labels.js'
 
 const STAMP = '[2026-09-25 Fri 09:00]'
 const TRIP = 'cc000000-0000-4000-a000-000000000001'
@@ -107,9 +108,9 @@ async function withCtx<T>(source: string, fn: (ctx: Ctx) => T | Promise<T>): Pro
   }
 }
 
-/** A block's values for one key, as their labels. */
+/** A block's values for one key, each label as shown: one that follows its node is stored empty (EA15b part 2). */
 const valuesOf = (ctx: Ctx, blockId: string, key: string) =>
-  getBlockProperties(ctx, blockId).find(p => p.key === key)?.values ?? []
+  (getBlockProperties(ctx, blockId).find(p => p.key === key)?.values ?? []).map(v => ({ ...v, value: writtenLabel(ctx.db, v.id) ?? v.value }))
 
 const drawerLines = (text: string, key: string) =>
   text.split('\n').filter(l => l.startsWith(`:${key}: `) || l.startsWith(`:${key}+: `))

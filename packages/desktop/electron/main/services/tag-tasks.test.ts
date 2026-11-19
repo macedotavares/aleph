@@ -89,12 +89,18 @@ function withCtx<T>(fn: (ctx: Ctx) => T, src = source()): T {
 
 const stateOf = (ctx: Ctx, id: string) => ctx.db.prepare('SELECT task_state FROM blocks WHERE id = ?').pluck().get(id)
 
-/** A field's values on a block, as labels (a Boolean's as its text). */
+/**
+ * A field's values on a block, as labels (a Boolean's as its text). A label
+ * that follows its option is stored empty and shows the option's name
+ * (EA15b part 2).
+ */
 function field(ctx: Ctx, blockId: string, defId: string): string[] {
   const p = getBlockProperties(ctx, blockId).find(x => x.propertyId === defId)
   if (p === undefined) return []
   const content = ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck()
-  return p.values.map(v => (v.refBlockId !== null && defId === FINISHED ? (content.get(v.refBlockId) as string) : v.value))
+  return p.values.map(v =>
+    v.refBlockId !== null && (defId === FINISHED || v.value === '') ? (content.get(v.refBlockId) as string) : v.value,
+  )
 }
 
 const rowOf = (ctx: Ctx, blockId: string, defId: string) => getBlockProperties(ctx, blockId).find(p => p.propertyId === defId)!

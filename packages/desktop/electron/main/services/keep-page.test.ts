@@ -23,6 +23,7 @@ import { convertToClone, getChildren } from './placements.js'
 import { deleteRendering } from './delete-rendering.js'
 import { libraryOrphans } from './library-filing.js'
 import { positionAfterLast } from './positions.js'
+import { writtenLabel } from './labels.js'
 
 let dir: string
 let db: Database
@@ -62,7 +63,7 @@ describe('a kept page', () => {
     expect(getBlockTags(ctx(), made.pageId).map((t) => t.tag)).toEqual(['page'])
     // Its home in the Library, and no other place: it is its link's, found by its address.
     expect(db.prepare('SELECT parent_id FROM placements WHERE block_id = ? ORDER BY rowid').pluck().all(made.pageId)).toEqual([LIBRARY_BLOCK_ID])
-    const fields = Object.fromEntries(getBlockProperties(ctx(), made.pageId).map((p) => [p.key, p.values.map((v) => (v as { value: string }).value)]))
+    const fields = Object.fromEntries(getBlockProperties(ctx(), made.pageId).map((p) => [p.key, p.values.map((v) => writtenLabel(db, v.id) ?? v.value)]))
     expect(fields['Address']).toEqual(['https://example.com/a'])
     expect(fields['Archived at']).toEqual(['https://web.archive.org/web/2026/https://example.com/a'])
     expect(fields['Kept']).toHaveLength(1)
@@ -132,7 +133,7 @@ describe('a kept page', () => {
       archived: ['https://web.archive.org/b'],
     })
     expect(getBlockTags(ctx(), again.pageId).map((t) => t.tag)).toEqual(['guardada'])
-    const fields = Object.fromEntries(getBlockProperties(ctx(), again.pageId).map((p) => [p.key, p.values.map((v) => (v as { value: string }).value)]))
+    const fields = Object.fromEntries(getBlockProperties(ctx(), again.pageId).map((p) => [p.key, p.values.map((v) => writtenLabel(db, v.id) ?? v.value)]))
     expect(fields['URL']).toEqual(['https://example.com/b'])
     // The link's toolbar finds the kept page by the field's role, renamed too.
     expect(keptPagesOf(ctx(), 'https://example.com/b').map((p) => p.id)).toEqual([again.pageId])

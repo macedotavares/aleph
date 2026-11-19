@@ -1,9 +1,12 @@
 // How a link's label follows its target (docs/plans/other-names.md).
 //
 // A mention is `[[id:X][label]]` and a value carries its label on its drawer
-// line, as a trail's `:FROM:` and `:TO:` do (TQ3). Nothing records whether a label follows the node: a label equal to
-// the node's main name follows renames of it, a label equal to one of its
-// other names follows edits of that name, and any other is the user's own.
+// line, as a trail's `:FROM:` and `:TO:` do (TQ3). Nothing records whether a
+// label follows the node: a label equal to the node's main name follows
+// renames of it, a label equal to one of its other names follows edits of
+// that name, and any other is the user's own. A value's label that follows
+// the main name is stored empty and read from the node (EA15b part 2,
+// `value-labels.ts`), so a rename rewrites the mentions and trails alone.
 //
 // A rename relabels once, when the edit ends. The editor saves every 300 ms
 // while you type, and relabelling at each save walked the rename through
@@ -14,12 +17,11 @@
 // before the first deferred save to the text it has now.
 
 import type { Database } from 'better-sqlite3'
-import { CODE_KIND, codeTitle, formatOrgLink, type RelabelReceipt } from '@aleph/shared'
+import { formatOrgLink, type RelabelReceipt } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import { blockLabel, notCode } from './code-blocks.js'
 import { nowMs, type Ctx } from './context.js'
 import { namesColumn, readNames } from './names.js'
-import { stripOrgLinks } from './placements.js'
 import { labelFollows, shownLabel } from './value-labels.js'
 
 /** One label's change: a block's text, or a value's label, before and after. */
@@ -58,13 +60,14 @@ export function rewriteMentionLabels(db: Database, id: string, from: string, to:
 }
 
 /**
- * The values pointing at `id` labelled `from` take `to`. With `orEmpty`, an
- * empty label too: it is the label a value is made with before its first
- * key, never a custom one. Returns each label it changed.
+ * The values pointing at `id` labelled `from` take `to`: a label equal to
+ * one of the node's other names follows edits of that name (`setOtherNames`).
+ * A label that follows the main name is stored empty and read from the node
+ * (EA15b part 2), so a rename writes none. Returns each label it changed.
  */
-export function rewriteValueLabels(db: Database, id: string, from: string, to: string, now: number, orEmpty: boolean): Change[] {
-  if (from === to) return []
-  const which = `WHERE ref_block_id = ? AND (value = ?${orEmpty ? " OR value = ''" : ''})`
+export function rewriteValueLabels(db: Database, id: string, from: string, to: string, now: number): Change[] {
+  if (from === '' || from === to) return []
+  const which = 'WHERE ref_block_id = ? AND value = ?'
   const rows = statement(db, `SELECT id, value FROM block_property_values ${which}`).all(id, from) as Array<{
     id: string
     value: string
@@ -122,9 +125,13 @@ export function rewriteTrailLabels(db: Database, id: string, from: string, to: s
 
 /**
  * The block's main name went from `fromContent` to `toContent`: the labels
- * that followed it follow. Another name the main name now equals is
- * dropped, and its labels follow the main name from here on. Returns what
- * changed, for undo to put back (`restoreLabels`), or null when nothing did.
+ * that followed it follow. A mention's and a trail end's are rewritten, in
+ * the rows that hold them. A value's is stored empty and read from the node
+ * (EA15b part 2, E22), so a rename writes none of them; a label of your own
+ * that the new name equals follows from here on. Another name the main name
+ * now equals is dropped, and its labels follow the main name from here on.
+ * Returns what changed, for undo to put back (`restoreLabels`), or null when
+ * nothing did.
  */
 export function relabelRename(
   db: Database,
@@ -135,11 +142,7 @@ export function relabelRename(
   now: number,
 ): RelabelReceipt | null {
   if (fromContent === toContent) return null
-  const isCode = kind === CODE_KIND
-  // A value's label is the target's plain text, a code block's its title.
-  const valueFrom = isCode ? codeTitle(fromContent) : stripOrgLinks(fromContent)
-  const valueTo = isCode ? codeTitle(toContent) : stripOrgLinks(toContent)
-  const values = [...rewriteValueLabels(db, id, valueFrom, valueTo, now, true), ...followRenamedLabels(db, id, toContent, kind, now)]
+  const values = followRenamedLabels(db, id, toContent, kind, now)
   const texts = fromContent !== '' ? rewriteMentionLabels(db, id, blockLabel(fromContent, kind), blockLabel(toContent, kind)) : []
   const trails = fromContent !== '' ? rewriteTrailLabels(db, id, blockLabel(fromContent, kind), blockLabel(toContent, kind), now) : []
   const main = blockLabel(toContent, kind)

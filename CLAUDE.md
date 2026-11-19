@@ -283,7 +283,9 @@ The write path is (`docs/plans/org-sync-refactor.md`):
   goes to the search thread (`search-worker.ts`). A new clause kind joins
   `keptByRetest` in `@aleph/shared` and the queries of `search-kept.test.ts`, which
   holds every node to a run of its query, and the window to reading it again, after
-  each write of a walk. Its re-test reads the rows it tests and builds no list from
+  each write of a walk. A clause that reads the node a value names (its text, its
+  links, its place) joins `valueReadsOf` there: a write to such a node runs those
+  queries whole once writing pauses, and re-tests none of its holders (EA15b part 2). Its re-test reads the rows it tests and builds no list from
   the tables, which `statement-scans.test.ts` holds (P5,
   `docs/plans/p5-every-search-node-kept.md`); a count a query reads is kept in
   `services/kept-counts.ts`, held by `kept-counts.test.ts`.

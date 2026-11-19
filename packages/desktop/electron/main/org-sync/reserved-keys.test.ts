@@ -13,6 +13,7 @@ import { getBlockProperties } from '../services/blocks.js'
 import type { Ctx } from '../services/context.js'
 import { loadWorkspace } from './load.js'
 import { serializeWorkspace } from './sync.js'
+import { writtenLabel } from '../services/labels.js'
 
 const STAMP = '[2026-09-30 Wed 12:00]'
 const ROOT = '00000000-0000-0000-0000-000000000001'
@@ -46,8 +47,11 @@ function withDb<T>(source: string, fn: (ctx: Ctx) => T): T {
   }
 }
 
-const valueOf = (ctx: Ctx, propertyId: string) =>
-  getBlockProperties(ctx, TASK).find(p => p.propertyId === propertyId)?.values[0]?.value
+/** A field's first value on the task, its label as shown (EA15b part 2). */
+const valueOf = (ctx: Ctx, propertyId: string) => {
+  const v = getBlockProperties(ctx, TASK).find(p => p.propertyId === propertyId)?.values[0]
+  return v === undefined ? undefined : (writtenLabel(ctx.db, v.id) ?? v.value)
+}
 
 describe('a field whose key is a reserved name', () => {
   it('reads from its plain key, is written with its id, and reads back the same', () => {

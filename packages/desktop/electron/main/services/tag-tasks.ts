@@ -358,14 +358,20 @@ export function syncBoxFromField(db: Database, blockId: string, defId: string, n
   for (const other of mappings) if (other !== m) setField(db, blockId, other, next === 'done', now)
 }
 
-/** The holders of a value block or a field row, for the sync above. */
+/**
+ * The holders of a value block whose text changed, for the sync above: on a
+ * Boolean field a tag's checkbox sets, whose value is its block's text. An
+ * option's box reads which option it is, never its words, so a node many
+ * values name reads none of its holders (EA15b part 2, E22).
+ */
 export function syncBoxesFromValueBlock(db: Database, valueBlockId: string, now: number): void {
-  const holders = db
-    .prepare(
-      'SELECT bp.block_id AS block_id, bp.property_id AS def_id FROM block_property_values v ' +
-        'JOIN block_properties bp ON bp.id = v.property_id WHERE v.ref_block_id = ? AND bp.property_id IS NOT NULL',
-    )
-    .all(valueBlockId) as Array<{ block_id: string; def_id: string }>
+  if (!anyTagTask(db)) return
+  const holders = statement(
+    db,
+    'SELECT bp.block_id AS block_id, bp.property_id AS def_id FROM block_property_values v ' +
+      'JOIN block_properties bp ON bp.id = v.property_id ' +
+      "WHERE v.ref_block_id = ? AND bp.property_id IN (SELECT t.field_id FROM tag_tasks t JOIN property_definitions pd ON pd.id = t.field_id WHERE t.mode = 'on' AND pd.type = 'boolean')",
+  ).all(valueBlockId) as Array<{ block_id: string; def_id: string }>
   for (const h of holders) syncBoxFromField(db, h.block_id, h.def_id, now)
 }
 

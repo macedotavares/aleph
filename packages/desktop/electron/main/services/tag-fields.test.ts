@@ -36,6 +36,7 @@ import {
 import type { Ctx } from './context.js'
 import { fieldRowId } from './tag-fields.js'
 import { setTagExtends } from './tag-extends.js'
+import { writtenLabel } from './labels.js'
 
 const STAMP = '[2026-10-05 Mon 12:00]'
 const HOME = '00000000-0000-0000-0000-000000000008'
@@ -120,7 +121,8 @@ function nextOpen<T>(act: (ctx: Ctx) => void, check: (ctx: Ctx, path: LaunchPath
 function fields(ctx: Ctx, blockId: string): string[] {
   const name = new Map([[AUTHOR, 'author'], [RATING, 'rating'], [YEAR, 'year']])
   return getBlockProperties(ctx, blockId).map(p => {
-    const values = p.values.map(v => v.value).join(',')
+    // Each label as shown: one that follows its node is stored empty (EA15b part 2).
+    const values = p.values.map(v => writtenLabel(ctx.db, v.id) ?? v.value).join(',')
     return `${name.get(p.propertyId ?? '') ?? p.key} ${p.source}${p.hidden === true ? ' hidden' : ''}${values !== '' ? ` = ${values}` : ''}`
   })
 }

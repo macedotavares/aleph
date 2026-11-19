@@ -66,7 +66,7 @@ export function setOtherNames(
     for (const { from, to } of renamed) {
       if (!before.includes(from) || next.includes(from) || !next.includes(to)) continue
       rewriteMentionLabels(ctx.db, id, from, to)
-      rewriteValueLabels(ctx.db, id, from, to, now, false)
+      rewriteValueLabels(ctx.db, id, from, to, now)
       rewriteTrailLabels(ctx.db, id, from, to, now)
     }
   })()

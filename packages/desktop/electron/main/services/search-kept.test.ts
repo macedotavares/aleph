@@ -15,7 +15,8 @@ import { ChangeSets } from '../change-sets.js'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { OrgWriter } from '../org-sync/org-writer.js'
-import { addPropertyValue, createBlock, createPropertyDefinition, removePropertyValue, renameTag, updatePropertyDefinition } from './blocks.js'
+import { addPropertyValue, createBlock, createPropertyDefinition, removePropertyValue, renameTag, updateBlock, updatePropertyDefinition } from './blocks.js'
+import { deferredLabelsFrom, settleLabels } from './labels.js'
 import type { Ctx } from './context.js'
 import { movePlacement } from './placements.js'
 import { positionAfterLast } from './positions.js'
@@ -340,6 +341,19 @@ describe('a search node\'s kept results', () => {
           .pluck()
           .all(PART_OF) as string[]
         if (values.length > 0) removePropertyValue(ctx, pick(values))
+      },
+      // A word typed in a node values name, its labels deferred to the
+      // edit's end, and the edit ended (EA15b part 2): a clause on its
+      // field reads the node, and no holder's row changes.
+      () => {
+        const named = db.prepare('SELECT DISTINCT ref_block_id FROM block_property_values WHERE ref_block_id IS NOT NULL ORDER BY rowid').pluck().all() as string[]
+        const id = pick(named)
+        const content = db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(id) as string | undefined
+        if (content !== undefined) updateBlock(ctx, id, pick([`${content} ${at.n}`, `Directed by Ana ${at.n}`, 'Directed by Ana', '']), null, { labels: 'later' })
+      },
+      () => {
+        const typed = db.prepare('SELECT id FROM blocks ORDER BY rowid').pluck().all() as string[]
+        for (const id of typed) if (deferredLabelsFrom(db, id) !== undefined) settleLabels(ctx, id)
       },
       // A search node moved: its "this node" is another.
       () => {

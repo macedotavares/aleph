@@ -21,6 +21,7 @@ import { fillValueId, moveFilling } from './field-from-parent.js'
 import { copyRows } from './rows-clipboard.js'
 import { pasteRows, redoPasteRows, undoPasteRows } from './paste-rows.js'
 import { deleteRendering } from './delete-rendering.js'
+import { writtenLabel } from './labels.js'
 
 const STAMP = '[2026-11-14 Sat 09:00]'
 const h = (lvl: number, title: string, id: string, extra = '') =>
@@ -75,8 +76,9 @@ afterEach(() => {
   rmSync(dir, { recursive: true, force: true })
 })
 
+/** A field's values on a block, each label as shown (EA15b part 2), with the node it names. */
 const valuesOf = (blockId: string, propertyId: string) =>
-  (getBlockProperties(ctx(), blockId).find((p) => p.propertyId === propertyId)?.values ?? []).map((v) => [v.value, v.refBlockId])
+  (getBlockProperties(ctx(), blockId).find((p) => p.propertyId === propertyId)?.values ?? []).map((v) => [writtenLabel(db, v.id) ?? v.value, v.refBlockId])
 const valueIds = (blockId: string, propertyId: string) =>
   (getBlockProperties(ctx(), blockId).find((p) => p.propertyId === propertyId)?.values ?? []).map((v) => v.id)
 const placementOf = (blockId: string, parentId: string) =>

@@ -16,14 +16,16 @@ import { DIRECTOR, DONE, HOME, SOURCE, STATUS, TODO, seeded, walkOps } from '../
 import { ChangeSets } from '../change-sets.js'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
-import { addTag, createBlock, removeTag, updateBlock, updatePropertyDefinition } from './blocks.js'
+import { addPropertyValue, addTag, createBlock, removeTag, updateBlock, updatePropertyDefinition } from './blocks.js'
 import type { Ctx } from './context.js'
 import { deleteRendering } from './delete-rendering.js'
+import { deferredLabelsFrom, settleLabels } from './labels.js'
 import { libraryOrphans } from './library-filing.js'
 import { ListKeeper, sortWhole, type OrderColumns, type WholeOrders } from './list-kept.js'
 import { readChildrenWindows, readListWindows } from './list-window.js'
 import { movePlacement } from './placements.js'
 import { positionAfterLast } from './positions.js'
+import { fieldRowId } from './tag-fields.js'
 import { trashBlock } from './trash.js'
 import { TrashHeldWatch } from './trash-held.js'
 import { getBlockView, setBlockView } from './views.js'
@@ -50,6 +52,8 @@ const VIEWS: BlockView[] = [
   { sort: { by: 'field', propertyId: STATUS, desc: false }, groupPropertyId: DIRECTOR, hideDone: false, showFields: [STATUS], showPath: false },
   { sort: { by: 'field', propertyId: STATUS, desc: true }, groupPropertyId: null, hideDone: true, showFields: null, showPath: false },
   { sort: null, groupPropertyId: STATUS, hideDone: false, showFields: null, showPath: false },
+  // Sorted by the words a value shows, which a rename of its node changes (EA15b part 2).
+  { sort: { by: 'field', propertyId: DIRECTOR, desc: false }, groupPropertyId: STATUS, hideDone: false, showFields: null, showPath: false },
 ]
 
 /**
@@ -174,6 +178,38 @@ describe("a long list's kept order", () => {
     expect(sorts()).toBe(1)
   })
 
+  it("moves the rows whose value follows a node once a rename's edit ends, and none while it is typed (EA15b part 2)", async () => {
+    const { ctx, whole, lists, step } = session()
+    const make = (text: string, parent: string) => createBlock(ctx, text, null, parent, positionAfterLast(db, parent)).block.id
+    const ana = make('Ana', HOME)
+    const rui = make('Rui', HOME)
+    const list = make('Films', HOME)
+    for (let i = 0; i < 8; i++) {
+      const row = make(`Film ${i}`, list)
+      const [label, node] = i % 2 === 0 ? ['Ana', ana] : ['Rui', rui]
+      addPropertyValue(ctx, { id: fieldRowId(row, DIRECTOR), blockId: row, propertyId: DIRECTOR }, label, node)
+    }
+    setBlockView(ctx, list, VIEWS[6]!)
+    step()
+    const read: ChildrenWindowRead = { parentId: list, at: { index: 0 }, count: 20 }
+    const directors = async () =>
+      (await readListWindows(ctx, [read]))[0]!.rows.map((r) => db.prepare('SELECT ref_block_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE bp.block_id = ?').pluck().get(r.block.id))
+    expect(await directors()).toEqual([ana, ana, ana, ana, rui, rui, rui, rui])
+    const view = getBlockView(db, list)!
+    expect(lists.kept(ctx, list, view, false)).not.toBeNull()
+    // Typed: the files keep "Ana", and so does the list's order.
+    updateBlock(ctx, ana, 'Marta', null, { labels: 'later' })
+    step()
+    expect(await readListWindows(ctx, [read])).toEqual(readChildrenWindows(whole, [read]))
+    expect(await directors()).toEqual([ana, ana, ana, ana, rui, rui, rui, rui])
+    // The edit ended: its holders move past Rui's, the list still kept.
+    settleLabels(ctx, ana)
+    step()
+    expect(lists.kept(ctx, list, view, false)).not.toBeNull()
+    expect(await readListWindows(ctx, [read])).toEqual(readChildrenWindows(whole, [read]))
+    expect(await directors()).toEqual([rui, rui, rui, rui, ana, ana, ana, ana])
+  })
+
   it('sorts again once the view changes, or the options its field sorts by', async () => {
     const { ctx, whole, lists, step } = session()
     const list = longList(ctx, 40)
@@ -226,6 +262,16 @@ describe("a long list's kept order", () => {
         },
         () => updateBlock(ctx, pick([TODO, DONE]), pick(['Todo', 'To do', 'Done', 'Finished']), null),
         () => updatePropertyDefinition(ctx, STATUS, { name: pick(['status', 'state']) }),
+        // A word typed in a node values name, its labels deferred to the
+        // edit's end, and the edit ended (EA15b part 2): a list sorted or
+        // grouped by its field moves its holders then.
+        () => {
+          const named = db.prepare('SELECT DISTINCT ref_block_id FROM block_property_values WHERE ref_block_id IS NOT NULL ORDER BY rowid').pluck().all() as string[]
+          if (named.length > 0) updateBlock(ctx, pick(named), pick(['Ana', 'Zé', `Typed ${at.n}`, 'Done', 'Todo']), null, { labels: 'later' })
+        },
+        () => {
+          for (const id of db.prepare('SELECT id FROM blocks ORDER BY rowid').pluck().all() as string[]) if (deferredLabelsFrom(db, id) !== undefined) settleLabels(ctx, id)
+        },
       )
       let moved = 0
       let dropped = 0

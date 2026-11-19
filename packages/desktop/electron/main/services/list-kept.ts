@@ -190,9 +190,12 @@ export class ListKeeper {
     if (this.lists.size === 0 && this.running.size === 0 && this.orphanSet === null) return
     const touched = new Set<string>([...changes.blocks, ...changes.tags, ...changes.fields, ...changes.places])
     // A row's group is the node its value names when that node has a place
-    // or another value holds it: a change to either moves the row.
+    // or another value holds it: a change to either moves the row. Its name
+    // moves the row too, as the files write it: the change set that settles
+    // it names the holders (`fields`, EA15b part 2), so a word typed in a
+    // node many values name looks none of them up.
     const fields = [...new Set([...this.lists.values()].flatMap((list) => list.fields))]
-    const named = [...changes.blocks, ...changes.places, ...changes.refs]
+    const named = [...changes.places, ...changes.refs]
     if (fields.length > 0 && named.length > 0) {
       for (const holder of statement(
         ctx.db,

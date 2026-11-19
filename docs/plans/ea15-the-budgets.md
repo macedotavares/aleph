@@ -411,7 +411,7 @@ node, and the files catch up once the writes pause.
 | Ordered | `services/views.ts` `fieldFacts`, `compareValues`, `groupOf` | the rule |
 | The document | `document/reader.ts` `value`; `document/applier.ts` `indexValue` | an empty label is `{ ref }`; a record with no label writes it empty |
 | Written from the node's name | `services/tag-tasks.ts` `setField`; `services/blocks.ts` `rebindPropertyValueRef` (a tag replaced or joined) | the trigger empties it |
-| Gone | `services/labels.ts` `rewriteValueLabels` for a rename, `restoreLabels`'s values, `RelabelReceipt.values`; `document/translator.ts` `valuesNaming`; `services/blocks.ts` `loadPropertyValues` (no caller) | removed |
+| Gone | `services/labels.ts` `rewriteValueLabels` for a rename (2b); `services/blocks.ts` `loadPropertyValues` (no caller, 2a) | removed |
 | As they are | the date reads (`date-values.ts`, `graph-kept.ts`, `graph.ts`, `task-repeat.ts`, `date-stamps.ts`); the stubs' names at a load and a reload (read before the rule runs); `history/restore.ts` `ownSignature` (both sides stored by the rule); `block_properties.value`, a copy of the first label read only for a field with no values | none |
 
 **What you see.** Nothing new in Aleph, and the wait after a rename goes.
@@ -487,6 +487,67 @@ Found while building it:
   your own.
 - **A label equal to an other name stays stored**, following that name's
   edits as today. Three values in showoff.
+
+**Part 2b, built 2026-11-19.** A rename writes the node's row alone:
+`relabelRename` rewrites the mentions and the trails' ends, and empties a
+label of your own that the new name equals. Two paths that read every
+holder at each save of the node's text read none now.
+
+- **The kept searches** (`search-kept.ts`) re-tested every holder of a
+  changed block against every query that listed it. A query with a clause
+  that reads a value's node is now set aside when a write changes a node
+  its fields' values name, and runs whole once writing pauses, on the
+  search thread, as a query past its blocks does. A clause on a field reads
+  the node's text, its trash, its links and its place; References reads a
+  value's own block on any field (`valueReadsOf`). The holders the edit's
+  end names reach the windows, the kept lists and the filters, and the kept
+  searches leave them out (`followers` on the change set, which the session
+  takes off before the windows hear it).
+- **The kept lists** (`list-kept.ts`) looked up the holders of every block a
+  change set named. A holder's place reads its node's name as the files
+  write it, so the holders the edit's end names move it; the lookup keeps
+  the node's places and references.
+- **Found on the way: the task boxes** (`tag-tasks.ts`,
+  `syncBoxesFromValueBlock`) read each holder's tags and task state at every
+  save of a value's node, for a Boolean value whose text is "true". It reads
+  the holders on a Boolean field a tag's checkbox sets, and none for an
+  option, whose box reads which option it is.
+
+| A node 10,000 values name (`value-labels.test.ts`) | Statements | Main process |
+|---|---|---|
+| A word typed: the save, its change set, the kept searches and lists | 31 | 9 ms |
+| The edit's end: the labels settle, the holders named once | 15 | 7 ms |
+| A kept list sorted by the field moves its 10,000 holders | 1 | 14 ms |
+
+Before, each save of the word took 1.4 s at 12,906 holders (EA14b), and
+18.5 s with the kept searches' re-tests (EA15a). The save that writes the
+holders' headings after the edit ends is 2c's; the probe confirms both
+parts once 2c lands.
+
+Found while building it: part 2a left 39 tests in 9 files asserting the
+stored label, which a label that follows its node no longer holds. Each
+reads the label as shown now (`writtenLabel`). The app showed every one of
+those labels as before.
+
+Calls made while building, for you to overturn:
+
+- **A search by a field's text follows a word typed in its node when the
+  typing pauses**, a second after the last save. It followed each save
+  before, by re-testing every holder. A search that reads no field follows
+  every save as before, and so does a search whose field names none of the
+  changed nodes.
+- **The windows still hear each holder once, at the edit's end**: 10,000
+  ids in one change set. A window finding them from the rows it holds
+  waits for the budgets to ask.
+- **Undo keeps putting back a label of your own the rename emptied**
+  (`RelabelReceipt.values`, `restoreLabels`), the one value a rename
+  still writes.
+- **The document's lookup of holders by label stays**
+  (`translator.ts`, `valuesNaming`): a label of your own that equals a name
+  the typing passes through reads as following while it does. It reads
+  every holder of the node, 0.7 ms at 10,000 for the two names a save
+  compares, about 10 ms at 130,000. An index on the node and the label
+  would make it a lookup; it waits for the budgets to ask.
 
 ### Part 8, E28 and E29 with E21: the workspace's large jobs in a process of their own (planned 2026-11-15)
 

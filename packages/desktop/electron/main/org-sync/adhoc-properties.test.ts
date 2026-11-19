@@ -14,6 +14,7 @@ import { promoteAdhocKey, unpromoteAdhocKey } from '../services/adhoc-properties
 import type { Ctx } from '../services/context.js'
 import { loadWorkspace } from './load.js'
 import { serializeWorkspace } from './sync.js'
+import { writtenLabel } from '../services/labels.js'
 
 const MONDAY = 'aa000000-0000-4000-a000-000000000001'
 const TUESDAY = 'aa000000-0000-4000-a000-000000000002'
@@ -79,13 +80,13 @@ function withCtx<T>(fn: (ctx: Ctx) => T, source = SOURCE): T {
   }
 }
 
-/** A block's properties as `key → [definition name or null, values]`. */
+/** A block's properties as `key → [definition name or null, values]`, each label as shown (EA15b part 2). */
 function props(ctx: Ctx, blockId: string) {
   const names = new Map(getPropertyDefinitions(ctx).map(d => [d.id, d.name]))
   return Object.fromEntries(
     getBlockProperties(ctx, blockId)
       .filter(p => p.values.length > 0)
-      .map(p => [p.key, [p.propertyId === null ? null : names.get(p.propertyId), p.values.map(v => v.value)]]),
+      .map(p => [p.key, [p.propertyId === null ? null : names.get(p.propertyId), p.values.map(v => writtenLabel(ctx.db, v.id) ?? v.value)]]),
   )
 }
 

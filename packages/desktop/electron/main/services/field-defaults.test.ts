@@ -16,6 +16,7 @@ import { addTag, getBlock, getBlockProperties, getPropertyDefinition, removeProp
 import { getChildren } from './placements.js'
 import { countFieldDefaultFill, fillFieldDefault } from './field-defaults.js'
 import { trashBlock } from './trash.js'
+import { writtenLabel } from './labels.js'
 
 const STAMP = '[2026-10-09 Fri 09:00]'
 const h = (lvl: number, title: string, id: string, extra = '') =>
@@ -73,8 +74,9 @@ function withWorkspace(fn: (ctx: Ctx) => void, source = SOURCE): void {
   }
 }
 
+/** A block's fields, each label as shown: one that follows its node is stored empty (EA15b part 2). */
 const valuesOf = (ctx: Ctx, blockId: string) =>
-  Object.fromEntries(getBlockProperties(ctx, blockId).map((f) => [f.key, f.values.map((v) => v.value)]))
+  Object.fromEntries(getBlockProperties(ctx, blockId).map((f) => [f.key, f.values.map((v) => writtenLabel(ctx.db, v.id) ?? v.value)]))
 
 const pad = (n: number) => String(n).padStart(2, '0')
 const today = () => {

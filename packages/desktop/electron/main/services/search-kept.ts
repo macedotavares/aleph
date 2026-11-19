@@ -19,6 +19,10 @@
 // and so does one whose fields or tags changed whole, one past a block whose
 // block a write changed (P5, docs/plans/p5-every-search-node-kept.md, §2),
 // and one by meaning whose pool a semantic pass changed (`byMeaning`, §3).
+// So does one with a clause on a field whose values name a block a write
+// changed, once writing pauses (EA15b part 2, E22): the clause reads that
+// node, and a node many values name re-tests none of its holders at each
+// word typed in it.
 //
 // `take` also names the search nodes to read again: those whose results
 // changed or hold a block that did, now, and those whose query no re-test
@@ -65,8 +69,14 @@ const KEPT_QUERIES = 20_000
  */
 const MOVED_ROWS = 2_000
 
-/** What a change set names that a kept query reads. */
-export type SearchChanges = Pick<ChangeSet, 'blocks' | 'tags' | 'fields' | 'places' | 'lists' | 'refs' | 'queries' | 'globals' | 'all'>
+/**
+ * What a change set names that a kept query reads. `followers`: the holders
+ * in `fields` named only because the label their value follows changed with
+ * its node's name (EA15b part 2), which a clause reads from the node.
+ */
+export type SearchChanges = Pick<ChangeSet, 'blocks' | 'tags' | 'fields' | 'places' | 'lists' | 'refs' | 'queries' | 'globals' | 'all'> & {
+  followers?: readonly string[]
+}
 
 /**
  * A query run whole by its blocks' own rows, its nodes named, off the main
@@ -88,6 +98,8 @@ interface Running {
   again: boolean
   /** What the query reads past the blocks it lists. */
   past: PastReads | null
+  /** It has a clause that reads the nodes values name (`valueReadsOf`). */
+  readsValues: boolean
   /** The texts its clauses by meaning ask for. */
   texts: readonly string[]
   done: Promise<Kept | 'nothing' | null>
@@ -106,7 +118,7 @@ interface PastReads {
   above: string[]
   /** Linked from: the links of each, which a write to its text changes. */
   linkedFrom: string[]
-  /** Part of: a chain of part-of values, which a change to any value may cut or join. */
+  /** Part of: a chain of part-of values, which a change to any value, or a part's trash, may cut or join. */
   partOf: boolean
 }
 
@@ -134,6 +146,8 @@ interface Kept {
   past: PastReads | null
   readsFields: boolean
   readsTags: boolean
+  /** The fields its clauses read through the nodes their values name (`valueReadsOf`). */
+  valueFields: ValueReads
   asked: number
 }
 
@@ -256,7 +270,11 @@ export class SearchKeeper {
     for (const id of changes.places) for (const node of this.nodesBelow.get(id) ?? []) now.add(node)
     const definitions = changes.globals.includes('definitions')
     const tagSettings = changes.globals.includes('tag-settings')
-    const touched = new Set<string>([...changes.blocks, ...changes.tags, ...changes.fields, ...changes.places])
+    // A holder whose value follows its node changed with the node, which
+    // the change set that changed it named (EA15b part 2).
+    const followers = new Set(changes.followers ?? [])
+    const fields = followers.size === 0 ? changes.fields : changes.fields.filter((id) => !followers.has(id))
+    const touched = new Set<string>([...changes.blocks, ...changes.tags, ...fields, ...changes.places])
     for (const id of changes.lists) if (id !== null) touched.add(id)
     if (touched.size === 0 && !definitions && !tagSettings) return named()
 
@@ -266,7 +284,7 @@ export class SearchKeeper {
     // A holder's tags pick the part-of switch its field answers to, where a
     // field sets one per tag (docs/plans/inverse-by-tag.md).
     const fieldsChanged =
-      changes.fields.length > 0 ||
+      fields.length > 0 ||
       definitions ||
       (changes.tags.length > 0 && statement(ctx.db, 'SELECT EXISTS (SELECT 1 FROM tag_field_settings)', { pluck: true }).get() === 1)
     let movedBelow: string[] = []
@@ -290,26 +308,34 @@ export class SearchKeeper {
         this.name(kept, now)
       }
     }
+    // A clause on a field reads the node a value names: its text, whether
+    // it is in the trash, its links and whether it has a place
+    // (`VALUE_TEXT_SQL`, `VALUE_IS_FILLED_SQL`, `VALUE_MENTIONS_SQL`). A
+    // query with one on a field whose values name a block the writes changed
+    // runs whole once writing pauses, as a query past its blocks does: a
+    // node many values name re-tests none of its holders at each word typed
+    // in it (EA15b part 2, E22).
+    const valued = this.fieldsNaming(ctx, [...new Set([...changes.blocks, ...changes.places])])
+    if (valued.size > 0) {
+      for (const kept of this.kept.values()) {
+        if (kept.stale || !readsAny(kept.valueFields, valued)) continue
+        this.unindex(kept, true)
+        this.name(kept, later)
+      }
+    }
     for (const running of this.running.values()) {
       if (definitions || tagSettings) running.again = true
       // What it reads past its blocks changed while it ran: a run again.
       const past = running.past
-      if (past !== null && (changes.places.length > 0 || fieldsChanged || past.linkedFrom.some((x) => changes.blocks.includes(x)))) running.again = true
+      if (past !== null && (changes.places.length > 0 || fieldsChanged || changes.globals.includes('trash') || past.linkedFrom.some((x) => changes.blocks.includes(x)))) {
+        running.again = true
+      }
+      if (running.readsValues && valued.size > 0) running.again = true
       for (const id of touched) running.since.add(id)
     }
     if (touched.size === 0) return named()
 
-    // A value naming a changed block reads its text: its holder may match, or stop.
     const ids = [...touched]
-    for (const holder of statement(
-      ctx.db,
-      `SELECT DISTINCT bp.block_id FROM block_property_values v CROSS JOIN block_properties bp ON bp.id = v.property_id WHERE v.ref_block_id ${IN}`,
-      { pluck: true },
-    ).all(JSON.stringify(changes.blocks)) as string[]) {
-      if (touched.has(holder)) continue
-      ids.push(holder)
-      for (const running of this.running.values()) running.since.add(holder)
-    }
     // A move into or out of the Calendar's first levels makes the rows two
     // below it a month or a day, or no longer one: they are tested too.
     const below = belowMoves(ctx, changes)
@@ -345,6 +371,32 @@ export class SearchKeeper {
       this.name(kept, nodes)
     }
     return [...nodes]
+  }
+
+  /**
+   * The fields a kept query reads whose values name one of `ids`, or, with
+   * a query reading every field's (or a run out reading any), every field
+   * naming one. None when no value names them, as for nearly every block
+   * written.
+   */
+  private fieldsNaming(ctx: Ctx, ids: readonly string[]): Set<string> {
+    if (ids.length === 0) return new Set()
+    const fields = new Set<string>()
+    let any = [...this.running.values()].some((running) => running.readsValues)
+    for (const kept of this.kept.values()) {
+      if (kept.stale || kept.valueFields === null) continue
+      if (kept.valueFields === 'any') any = true
+      else for (const f of kept.valueFields) fields.add(f)
+    }
+    if (fields.size === 0 && !any) return new Set()
+    return new Set(
+      statement(
+        ctx.db,
+        `SELECT DISTINCT bp.property_id FROM block_property_values v CROSS JOIN block_properties bp ON bp.id = v.property_id
+          WHERE v.ref_block_id ${IN} AND (? OR bp.property_id ${IN})`,
+        { pluck: true },
+      ).all(JSON.stringify(ids), any ? 1 : 0, JSON.stringify([...fields])) as string[],
+    )
   }
 
   /** Nothing kept: the index was built again. A run out answers nothing. */
@@ -396,7 +448,14 @@ export class SearchKeeper {
     const out = this.running.get(key)
     if (out !== undefined) return out.done
     const generation = this.generation
-    const running: Running = { since: new Set(), again: false, past: pastReadsOf(filter), texts: meaningTexts(filter), done: Promise.resolve(null) }
+    const running: Running = {
+      since: new Set(),
+      again: false,
+      past: pastReadsOf(filter),
+      readsValues: valueReadsOf(filter) !== null,
+      texts: meaningTexts(filter),
+      done: Promise.resolve(null),
+    }
     running.done = (async (): Promise<Kept | 'nothing' | null> => {
       try {
         for (let tries = 0; tries < 3; tries++) {
@@ -452,6 +511,7 @@ export class SearchKeeper {
       past: pastReadsOf(compiled.filter),
       readsFields: reads(compiled.filter, 'property'),
       readsTags: reads(compiled.filter, 'tag'),
+      valueFields: valueReadsOf(compiled.filter),
       asked: 0,
     }
     this.kept.set(key, kept)
@@ -591,7 +651,8 @@ function pastReadsOf(node: FilterNode): PastReads | null {
  * a re-test takes.
  */
 function pastChanged(ctx: Ctx, past: PastReads, changes: SearchChanges, fieldsChanged: boolean, movedTooMany: boolean): boolean {
-  if (past.partOf && fieldsChanged) return true
+  // A part in the Trash ends its branch of the chain, and the parts under it leave.
+  if (past.partOf && (fieldsChanged || changes.globals.includes('trash'))) return true
   if (past.linkedFrom.some((x) => changes.blocks.includes(x))) return true
   if (past.below.length > 0 && movedTooMany) return true
   if (past.above.length > 0 && changes.places.length > 0) {
@@ -628,6 +689,37 @@ function reads(node: FilterNode, kind: 'property' | 'tag'): boolean {
     default:
       return node.kind === kind
   }
+}
+
+/**
+ * The fields whose values a query reads through the nodes they name, by
+ * their definitions: a clause on a field reads its value's node (its text,
+ * its trash, its links and place), and References a value's own block of
+ * any field (its links and place). 'any' for every field; null for none.
+ */
+type ValueReads = ReadonlySet<string> | 'any' | null
+
+function valueReadsOf(node: FilterNode): ValueReads {
+  const out = new Set<string>()
+  let any = false
+  const walk = (n: FilterNode): void => {
+    if (n.kind === 'all' || n.kind === 'any') n.children.forEach(walk)
+    else if (n.kind === 'not') walk(n.child)
+    else if (n.kind === 'relation' && n.relation === 'references') any = true
+    // A key no definition holds reads no value; once one does, the
+    // definitions change and the query runs whole.
+    else if (n.kind === 'property' && n.propertyId !== undefined && n.propertyId !== null) out.add(n.propertyId)
+  }
+  walk(node)
+  return any ? 'any' : out.size > 0 ? out : null
+}
+
+/** Whether a query's value reads take one of `fields`. */
+function readsAny(reads: ValueReads, fields: ReadonlySet<string>): boolean {
+  if (reads === null) return false
+  if (reads === 'any') return true
+  for (const f of reads) if (fields.has(f)) return true
+  return false
 }
 
 /**
