@@ -500,6 +500,14 @@ function insertNode(
   run.headings.push(placementId)
   run.touched.push(blockId)
   writeFields(db, blockId, block.properties, block.tags, block.hiddenKeys, run)
+  // The Template rows taken out of the copied node stay out of the copy
+  // (docs/plans/template-rows-you-delete.md).
+  for (const sourceId of block.templateDeleted) {
+    statement(
+      db,
+      'INSERT OR IGNORE INTO block_template_declines (block_id, source_id, created_at) SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM blocks WHERE id = ?)',
+    ).run(blockId, sourceId, run.now, sourceId)
+  }
   for (const tag of block.tags) {
     const name = canonicalTagName(tag)
     if (name !== '') run.tags.push([blockId, name])

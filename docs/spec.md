@@ -1196,6 +1196,11 @@ identified by `:KIND:`:
   the Template reaches every block carrying the tag, an edit to a template
   row updates the copies whose text still matches, and deleting one removes
   the copies nobody edited. Removing the tag from a block leaves its copies.
+  A copy you delete from a block, or move out of it, stays out: the block
+  names the row in `:TEMPLATE_DELETED:`, and no load copies it again (since
+  2026-11-19, `docs/plans/template-rows-you-delete.md`). Undo, Restore from
+  the Trash and a move back give it back, and so does the tag taken off and
+  put on again.
   A search node in the Template is copied as a search node with its query
   (an untitled one too), and a copy follows its source's kind and query
   while nobody edits it (FD2), so "this node" in it finds each block's
@@ -4669,6 +4674,7 @@ Dow HH:MM]` in the home zone on a done task, then any `SCHEDULED: <…>` and
 :TEMPLATE_SOURCE: <uuid>                template copies
 :REQUIRED: <key> <key>                  Fields containers
 :HIDDEN: <key> <key>                    tag fields hidden on this block
+:TEMPLATE_DELETED: [[id:…][…]] …         its tags' Template rows taken out of it
 :<key>: <value>                         one line per value
 :LAST_REPEAT: [YYYY-MM-DD Dow HH:MM]    a repeating task's last tick, the home zone
 :END:
@@ -4789,6 +4795,7 @@ connection for the org writer. Each workspace keeps its own (§4.2).
 | `block_tags` | `block_id`, `tag` (the name) |
 | `block_properties` | one row per block and field holding a value (an empty field is read from the block's tags): `key`, `property_id`, `source` (`tag` when a tag of the block binds it at the last load or open, `adhoc` otherwise) |
 | `block_hidden_fields` | `block_id`, `property_id`: tag fields × hid on one block, written as `:HIDDEN:` |
+| `block_template_declines` | `block_id`, `source_id`: a row of a tag's Template whose copy you took out of the block, written as `:TEMPLATE_DELETED:` (v39) |
 | `block_property_values` | the values of a block property, in order, each with its `ref_block_id` |
 | `property_definitions` | `id` (the definition's block), `type`, `multi`, `values_mode`, `suggest_saved` |
 | `tag_properties` | `tag`, `property_id`, `position`, `required`: derived from each tag's `Fields` |

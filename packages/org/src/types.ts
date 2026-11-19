@@ -120,6 +120,12 @@ export interface OrgBlock {
    * resolves them as it resolves a value's key.
    */
   hiddenKeys: string[]
+  /**
+   * `:TEMPLATE_DELETED:`, links to the rows of a tag's Template whose copies
+   * you took out of this block, by their ids (docs/plans/template-rows-you-delete.md).
+   * The broadcast leaves them out.
+   */
+  templateDeleted: string[]
   /** `:KIND:`. Empty string coerced to null. */
   kind: string | null
   /** `:QUERY:`. Raw JSON string, never parsed here. */
@@ -247,6 +253,7 @@ export const RESERVED_KEYS: readonly string[] = [
   'MULTI',
   'REQUIRED',
   'HIDDEN',
+  'TEMPLATE_DELETED',
   'VALUES',
   'SUGGEST',
   'DEFAULT',

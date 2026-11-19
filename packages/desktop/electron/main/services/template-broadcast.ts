@@ -17,6 +17,7 @@ import { FIELDS_KIND, OPTIONS_KIND, TEMPLATE_KIND, indexToKey } from '@aleph/org
 import { CODE_KIND, TRAIL_KIND, generateNKeysBetween } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import { insertBlocksIndexedInBulk } from './full-text.js'
+import { declinedBy } from './template-declines.js'
 import { copyTrailQuestion } from './trail-question.js'
 
 /** A Template row, as copies are made of it, with the rows under it. */
@@ -135,6 +136,10 @@ export function broadcastTemplate(
     ) as string[],
   )
   if (trashed.size > 0) targets = targets.filter(id => !trashed.has(id))
+  // The rows each block keeps out, whose copies you took out of it
+  // (docs/plans/template-rows-you-delete.md): neither they nor anything
+  // under them is copied again.
+  const declined = declinedBy(db, targets)
 
   const blocks: Array<[id: string, content: string, sourceId: string, kind: string | null, header: string | null]> = []
   const placements: Array<[id: string, blockId: string, parentId: string, position: string]> = []
@@ -154,10 +159,11 @@ export function broadcastTemplate(
     for (const child of row.children) copy(child, id, child.position)
   }
 
-  let level: Array<{ parent: string; rows: SourceRow[]; top: boolean }> = targets.map(t => ({
+  let level: Array<{ parent: string; rows: SourceRow[]; top: boolean; target: string }> = targets.map(t => ({
     parent: t,
     rows: source,
     top: true,
+    target: t,
   }))
   while (level.length > 0) {
     const children = readChildren(
@@ -165,7 +171,8 @@ export function broadcastTemplate(
       level.map(l => l.parent),
     )
     const next: typeof level = []
-    for (const { parent, rows, top } of level) {
+    for (const { parent, rows, top, target } of level) {
+      const keptOut = declined.get(target)
       const kids = children.get(parent) ?? []
       const copyOf = new Map<string, Child>()
       for (const k of kids) if (k.sourceId !== null && !copyOf.has(k.sourceId)) copyOf.set(k.sourceId, k)
@@ -186,13 +193,13 @@ export function broadcastTemplate(
       for (const row of rows) {
         const existing = copyOf.get(row.id)
         if (existing === undefined) {
-          run.push(row)
+          if (keptOut?.has(row.id) !== true) run.push(row)
           continue
         }
         place()
         after = existing.position
         if (existing.content === '') backfill.push([existing.id, row.content, row.code])
-        if (row.children.length > 0) next.push({ parent: existing.id, rows: row.children, top: false })
+        if (row.children.length > 0) next.push({ parent: existing.id, rows: row.children, top: false, target })
       }
       place()
     }

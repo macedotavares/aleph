@@ -109,6 +109,7 @@ export function convertSoleLinkWrappers(db: Database, among?: readonly string[])
           AND NOT EXISTS (SELECT 1 FROM block_tags t WHERE t.block_id = b.id)
           AND NOT EXISTS (SELECT 1 FROM block_properties bp WHERE bp.block_id = b.id)
           AND NOT EXISTS (SELECT 1 FROM block_hidden_fields h WHERE h.block_id = b.id)
+          AND NOT EXISTS (SELECT 1 FROM block_template_declines d WHERE d.block_id = b.id)
           AND NOT EXISTS (SELECT 1 FROM block_views w WHERE w.block_id = b.id)
           AND NOT EXISTS (SELECT 1 FROM block_property_values v WHERE v.ref_block_id = b.id)`,
     )

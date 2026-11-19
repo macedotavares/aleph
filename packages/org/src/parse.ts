@@ -138,6 +138,7 @@ interface Accum {
   propPartOfFor: TagPartOf[]
   requiredIds: string[]
   hiddenKeys: string[]
+  templateDeleted: string[]
   kind: string | null
   queryJson: string | null
   trailFrom: string | null
@@ -218,6 +219,7 @@ function emptyAccum(): Accum {
     propPartOfFor: [],
     requiredIds: [],
     hiddenKeys: [],
+    templateDeleted: [],
     kind: null,
     queryJson: null,
     trailFrom: null,
@@ -315,6 +317,7 @@ export function parse(content: string, zone: string): OrgBlock[] {
       propPartOfFor: cur.propPartOfFor,
       requiredIds: cur.requiredIds,
       hiddenKeys: cur.hiddenKeys,
+      templateDeleted: cur.templateDeleted,
       kind: cur.kind,
       queryJson: cur.queryJson,
       trailFrom: cur.trailFrom,
@@ -499,6 +502,10 @@ export function parse(content: string, zone: string): OrgBlock[] {
           .trim()
           .split(/\s+/u)
           .filter(x => x.length > 0)
+      } else if (t.startsWith(':TEMPLATE_DELETED:')) {
+        // The Template rows taken out of this block, as links to them
+        // (docs/plans/template-rows-you-delete.md).
+        cur.templateDeleted = [...t.slice(':TEMPLATE_DELETED:'.length).matchAll(/\[\[id:([^\]\s]+)\]/gu)].map(m => m[1]!)
       } else if (t.startsWith(':KIND:')) {
         cur.kind = emptyToNull(t.slice(':KIND:'.length))
       } else if (t.startsWith(':NOTER_PAGE:')) {

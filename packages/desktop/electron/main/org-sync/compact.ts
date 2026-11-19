@@ -106,6 +106,7 @@ export function compactUnwritten(db: Database, ids: readonly string[], now: numb
         `DELETE FROM block_property_values WHERE property_id IN (SELECT id FROM block_properties WHERE block_id ${IN})`,
         `DELETE FROM block_properties WHERE block_id ${IN}`,
         `DELETE FROM block_hidden_fields WHERE block_id ${IN}`,
+        `DELETE FROM block_template_declines WHERE block_id ${IN} OR source_id ${IN}`,
         `DELETE FROM block_views WHERE block_id ${IN}`,
         `DELETE FROM block_tags WHERE block_id ${IN}`,
         `DELETE FROM block_search_queries WHERE block_id ${IN}`,
@@ -141,6 +142,11 @@ export function settleFieldSources(db: Database): void {
   db.prepare(
     'DELETE FROM block_hidden_fields WHERE property_id IN (SELECT block_id FROM trash) ' +
       'OR property_id NOT IN (SELECT id FROM property_definitions)',
+  ).run()
+  // A Template row taken out of a block names a row in the index, as a load
+  // of the files reads it (docs/plans/template-rows-you-delete.md).
+  db.prepare(
+    'DELETE FROM block_template_declines WHERE source_id NOT IN (SELECT id FROM blocks) OR block_id NOT IN (SELECT id FROM blocks)',
   ).run()
   settleViews(db)
 }

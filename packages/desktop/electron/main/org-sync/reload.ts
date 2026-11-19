@@ -273,6 +273,7 @@ function spansFiles(parent: string, a: Read, b: Read): boolean {
 const OWN_TABLES: ReadonlyArray<[table: string, column: string]> = [
   ['block_tags', 'block_id'],
   ['block_hidden_fields', 'block_id'],
+  ['block_template_declines', 'block_id'],
   ['block_views', 'block_id'],
   ['block_search_queries', 'block_id'],
   ['block_trails', 'block_id'],

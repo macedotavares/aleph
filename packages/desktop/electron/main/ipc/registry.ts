@@ -14,6 +14,7 @@ import type { Ctx } from '../services/context.js'
 import * as blocks from '../services/blocks.js'
 import * as dayRows from '../services/day-rows.js'
 import * as takeAway from '../services/take-away.js'
+import * as templateDeclines from '../services/template-declines.js'
 import * as devices from '../services/devices.js'
 import * as placements from '../services/placements.js'
 import * as listWindow from '../services/list-window.js'
@@ -311,6 +312,7 @@ export const HANDLERS: Record<string, Handler> = {
   // From the trash, or made again from what an undo took away (take-away.ts).
   restore_block: (c, x) => takeAway.bringBack(c, a(x, 'blockId')),
   take_away_made: (c, x) => takeAway.takeAwayMade(c, a(x, 'blockId')),
+  restore_template_declines: (c, x) => templateDeclines.restoreTemplateDeclines(c, a(x, 'blockId'), a<string[]>(x, 'sources')),
   trash_blocks: (c, x) => trash.trashBlocks(c, a(x, 'blockIds')),
   restore_blocks: (c, x) => trash.restoreBlocks(c, a(x, 'blockIds')),
   restore_removed_row: (c, x) => placements.restoreRemovedRow(c, a(x, 'row')),

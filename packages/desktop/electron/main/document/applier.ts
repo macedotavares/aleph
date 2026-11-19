@@ -294,6 +294,7 @@ export class Applier {
     for (const [id, rec] of written) {
       if (this.writeTags(id, rec.tags.map(tagName), now)) tagged.push(id)
       this.writeHidden(id, (rec.own['hidden'] as string[] | undefined) ?? [], now)
+      this.writeDeclined(id, (rec.own['templateDeleted'] as string[] | undefined) ?? [], now)
       if (this.writeFields(id, rec, tagName, contentOf, now)) fieldsWritten.push(id)
     }
 
@@ -470,6 +471,19 @@ export class Applier {
       gained = true
     }
     return gained
+  }
+
+  /** The Template rows taken out of the block (docs/plans/template-rows-you-delete.md), in the order taken. */
+  private writeDeclined(id: string, sources: readonly string[], now: number): void {
+    const db = this.db
+    const had = statement(db, 'SELECT source_id FROM block_template_declines WHERE block_id = ? ORDER BY created_at, rowid', { pluck: true }).all(id) as string[]
+    if (same(had, sources)) return
+    statement(db, 'DELETE FROM block_template_declines WHERE block_id = ?').run(id)
+    const insert = statement(
+      db,
+      'INSERT OR IGNORE INTO block_template_declines (block_id, source_id, created_at) SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM blocks WHERE id = ?)',
+    )
+    for (const s of sources) insert.run(id, s, now, s)
   }
 
   private writeHidden(id: string, fields: readonly string[], now: number): void {

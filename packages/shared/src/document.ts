@@ -12,7 +12,8 @@
 //             the keys below, `tags` (a map, the tag's id to 1), `fields` (a
 //             map, a definition's id, or `key:<name>` for a field with none,
 //             to a DocumentField), `hidden` (the tag fields × took off it,
-//             by definition id), `lib` when the Library holds it, and
+//             by definition id), `templateDeleted` (the rows of its tags'
+//             Templates taken out of it, by id), `lib` when the Library holds it, and
 //             `places` (the parents it is placed under outside the Library,
 //             in the order they were made) when it has two or more
 //   lists     each of its blocks' child list, a movable list of entries; the

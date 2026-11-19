@@ -77,7 +77,7 @@ const ids = (list: Iterable<string>) => JSON.stringify([...list])
 const IN = 'IN (SELECT value FROM json_each(?))'
 
 /** The per-block tables, in the order they are written back. */
-const BLOCK_TABLES = ['block_tags', 'block_properties', 'block_search_queries', 'block_trails', 'block_hidden_fields', 'block_views', 'trash'] as const
+const BLOCK_TABLES = ['block_tags', 'block_properties', 'block_search_queries', 'block_trails', 'block_hidden_fields', 'block_template_declines', 'block_views', 'trash'] as const
 
 export function snapshot(db: Database, blocks: Iterable<string>, parents: Iterable<string>): RowSnapshot {
   const b = ids(blocks)
@@ -154,10 +154,11 @@ function ownSignature(db: Database, id: string): string | null {
   const query = db.prepare('SELECT query_json FROM block_search_queries WHERE block_id = ?').pluck().get(id) ?? null
   const trail = db.prepare('SELECT from_id, from_label, to_id, to_label FROM block_trails WHERE block_id = ?').raw().get(id) ?? null
   const hidden = db.prepare('SELECT property_id FROM block_hidden_fields WHERE block_id = ? ORDER BY property_id').pluck().all(id)
+  const declined = db.prepare('SELECT source_id FROM block_template_declines WHERE block_id = ? ORDER BY source_id').pluck().all(id)
   const view = db
     .prepare('SELECT sort_by, sort_property_id, sort_desc, group_property_id, hide_done, show_fields, show_path, where_query FROM block_views WHERE block_id = ?')
     .get(id) ?? null
-  return JSON.stringify([block, tags, props, query, hidden, view, trail])
+  return JSON.stringify([block, tags, props, query, hidden, view, trail, declined])
 }
 
 interface Child {
@@ -436,6 +437,14 @@ function copyOwnRows(version: Database, live: Database, from: string, to: string
   live.prepare('DELETE FROM block_hidden_fields WHERE block_id = ?').run(to)
   for (const h of version.prepare('SELECT property_id FROM block_hidden_fields WHERE block_id = ?').pluck().all(from) as string[]) {
     if (definition(h)) live.prepare('INSERT INTO block_hidden_fields (block_id, property_id, created_at) VALUES (?, ?, ?)').run(to, h, now)
+  }
+  // The Template rows taken out of it, each while its row is in the index
+  // (docs/plans/template-rows-you-delete.md).
+  live.prepare('DELETE FROM block_template_declines WHERE block_id = ?').run(to)
+  for (const s of version.prepare('SELECT source_id FROM block_template_declines WHERE block_id = ? ORDER BY created_at, rowid').pluck().all(from) as string[]) {
+    live
+      .prepare('INSERT OR IGNORE INTO block_template_declines (block_id, source_id, created_at) SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM blocks WHERE id = ?)')
+      .run(to, s, now, s)
   }
 
   // The list's view (V1); a field gone since is left out of it.

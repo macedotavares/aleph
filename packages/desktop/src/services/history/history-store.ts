@@ -944,6 +944,8 @@ async function applyCommand(
         // it was new, for good while nothing holds it, else to the trash.
         // Each alone, so one gone already doesn't keep the rest.
         for (const id of cmd.receipt?.seeded ?? []) await svc.takeAwayMade(id).catch(() => {})
+        // The rows the block kept out before the tag came on, kept out again.
+        if ((cmd.receipt?.undeclined?.length ?? 0) > 0) await svc.restoreTemplateDeclines(cmd.blockId, cmd.receipt!.undeclined!)
         if (cmd.receipt?.tagBlockCreated) await svc.takeAwayMade(cmd.receipt.tagBlockCreated).catch(() => {})
       } else {
         // The tag the undo took away comes back first, with its id and its
@@ -961,6 +963,8 @@ async function applyCommand(
         // any the tag seeds again, because they were deleted before, go.
         const added = await svc.addTag(cmd.blockId, cmd.tag)
         for (const id of added?.seeded ?? []) await svc.takeAwayMade(id).catch(() => {})
+        // And the rows the block kept out stay out: the tag came back, as it was.
+        if ((added?.undeclined?.length ?? 0) > 0) await svc.restoreTemplateDeclines(cmd.blockId, added!.undeclined!)
         // Nor any default: the fields kept their values when it came off.
         for (const id of added?.defaulted ?? []) await svc.removePropertyValue(id).catch(() => {})
         // The box the tag took, back as it was: re-tagging gives an

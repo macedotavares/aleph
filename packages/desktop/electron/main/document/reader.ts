@@ -208,6 +208,11 @@ export class DocumentReader {
       pluck: true,
     }).all(id) as string[]
     if (hidden.length > 0) own['hidden'] = hidden
+    // The Template rows taken out of it (docs/plans/template-rows-you-delete.md).
+    const declined = statement(db, 'SELECT source_id FROM block_template_declines WHERE block_id = ? ORDER BY created_at, rowid', {
+      pluck: true,
+    }).all(id) as string[]
+    if (declined.length > 0) own['templateDeleted'] = declined
 
     const tags = (statement(db, 'SELECT tag FROM block_tags WHERE block_id = ?', { pluck: true }).all(id) as string[])
       .map(name => this.tagId(name))
@@ -457,6 +462,7 @@ export class DocumentReader {
            OR EXISTS (SELECT 1 FROM block_tags WHERE block_id = @id)
            OR EXISTS (SELECT 1 FROM block_properties bp JOIN block_property_values v ON v.property_id = bp.id WHERE bp.block_id = @id)
            OR EXISTS (SELECT 1 FROM block_hidden_fields WHERE block_id = @id)
+           OR EXISTS (SELECT 1 FROM block_template_declines WHERE block_id = @id)
            OR EXISTS (SELECT 1 FROM block_views WHERE block_id = @id)`,
       { pluck: true },
     ).get({ id }) as number

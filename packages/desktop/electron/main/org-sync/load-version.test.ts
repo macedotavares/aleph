@@ -44,7 +44,10 @@ import { listOrgFiles, readOrgTexts } from '../workspace-folder.js'
 // pins (`place_pins`, `place_notes`, docs/plans/map-section.md, part 2):
 // migration v37 fills them itself, so a kept index already holds what a load
 // builds, and a rebuild would change nothing.
-const RECORDED = { version: 20, digest: 'bb232e2e259dc032' }
+// Version 21 reads a block's `:TEMPLATE_DELETED:`, the Template rows taken
+// out of it, which the broadcast leaves out (docs/plans/template-rows-you-delete.md):
+// the corpus's "Write the thing" keeps its tag's Checklist out.
+const RECORDED = { version: 21, digest: 'a85e4c72679f71c1' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 

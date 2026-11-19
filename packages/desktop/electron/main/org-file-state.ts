@@ -288,6 +288,7 @@ export function holdsRows(db: Database): (id: string) => boolean {
         'OR EXISTS (SELECT 1 FROM block_tags WHERE block_id = @id) ' +
         'OR EXISTS (SELECT 1 FROM block_properties WHERE block_id = @id) ' +
         'OR EXISTS (SELECT 1 FROM block_hidden_fields WHERE block_id = @id) ' +
+        'OR EXISTS (SELECT 1 FROM block_template_declines WHERE block_id = @id) ' +
         'OR EXISTS (SELECT 1 FROM block_search_queries WHERE block_id = @id) ' +
         'OR EXISTS (SELECT 1 FROM block_trails WHERE block_id = @id) ' +
         'OR EXISTS (SELECT 1 FROM block_views WHERE block_id = @id) ' +

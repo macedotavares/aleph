@@ -76,6 +76,7 @@ const WATCHED: readonly Watch[] = [
     when: `${changed('block_id', 'property_id', 'source', 'value', 'created_at')} OR (new.property_id IS NULL AND old.key IS NOT new.key)`,
   },
   { table: 'block_hidden_fields', names: r => [{ kind: 'block', id: `${r}.block_id` }], when: changed('block_id', 'property_id', 'created_at') },
+  { table: 'block_template_declines', names: r => [{ kind: 'block', id: `${r}.block_id` }], when: changed('block_id', 'source_id', 'created_at') },
   {
     table: 'block_property_values',
     names: r => [

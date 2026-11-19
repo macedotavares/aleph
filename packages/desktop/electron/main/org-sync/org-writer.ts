@@ -60,6 +60,7 @@ const WATCHED: ReadonlyArray<readonly [table: string, ids: (row: 'new' | 'old') 
   ['block_trails', r => [[`${r}.block_id`, CHANGES], [`${r}.from_id`, LINKED], [`${r}.to_id`, LINKED]]],
   ['block_properties', r => [[`${r}.block_id`, CHANGES]]],
   ['block_hidden_fields', r => [[`${r}.block_id`, CHANGES]]],
+  ['block_template_declines', r => [[`${r}.block_id`, CHANGES]]],
   ['block_views', r => [[`${r}.block_id`, CHANGES]]],
   [
     'block_property_values',
@@ -447,6 +448,16 @@ function touchedFiles(db: Database, recorded: Recorded, keysBefore: Map<string, 
     if (path !== null) paths.add(path)
   }
   const blocks = new Set(recorded.changed)
+  // A block's `:TEMPLATE_DELETED:` line reads the text of each Template row
+  // it names (docs/plans/template-rows-you-delete.md).
+  if (recorded.changed.length > 0) {
+    for (const id of db
+      .prepare('SELECT block_id FROM block_template_declines WHERE source_id IN (SELECT value FROM json_each(?))')
+      .pluck()
+      .all(json(recorded.changed)) as string[]) {
+      blocks.add(id)
+    }
+  }
   // The lists that changed: the triggers', and those a block into or out of
   // the trash left or joined, its places' parents.
   const lists = new Set(recorded.parents)

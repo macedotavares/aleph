@@ -311,6 +311,8 @@ export interface LocalDataService {
   restoreBlock(blockId: string): Promise<RestoredBlock>
   /** The undo of a row's making: gone for good, or to the trash when something else holds it (take-away.ts). */
   takeAwayMade(blockId: string): Promise<'taken' | 'trashed'>
+  /** The Template rows a block keeps out, back on its record: a tag's undo (docs/plans/template-rows-you-delete.md). */
+  restoreTemplateDeclines(blockId: string, sources: readonly string[]): Promise<void>
   /** The Trash view (TV1). Delete for good and Empty are not undoable. */
   /** The Trash's windows, each its entries from its start, newest first, with how many it lists (EA10). */
   readTrashWindows(windows: ReadonlyArray<readonly [number, number]>): Promise<Array<ListWindow<TrashEntry>>>
@@ -619,6 +621,7 @@ class ElectronLocalDataService implements LocalDataService {
   getPinnedBlocks() { return ipc.getPinnedBlocks() }
   restoreBlock(blockId: string) { return ipc.restoreBlock(blockId) }
   takeAwayMade(blockId: string) { return ipc.takeAwayMade(blockId) }
+  restoreTemplateDeclines(blockId: string, sources: readonly string[]) { return ipc.restoreTemplateDeclines(blockId, sources) }
   readTrashWindows(windows: ReadonlyArray<readonly [number, number]>) { return ipc.readTrashWindows(windows) }
   onWorkspaceReloaded(callback: (reload: WorkspaceReload) => void) {
     reloadListeners.add(callback)

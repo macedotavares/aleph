@@ -20,6 +20,7 @@ import type { Database } from 'better-sqlite3'
 import { FAVORITES_BLOCK_ID, FIELDS_KIND, LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, TEMPLATE_KIND, type RestoredBlock } from '@aleph/shared'
 import type { Ctx } from './context.js'
 import { restoreBlock, trashBlock } from './trash.js'
+import { noteCopyBroughtBack } from './template-declines.js'
 
 type Value = string | number | bigint | null | Buffer
 type Row = Record<string, Value>
@@ -46,6 +47,7 @@ export const OWNED: ReadonlyArray<readonly [table: string, where: string]> = [
     'property_id IN (SELECT id FROM block_properties WHERE block_id IN (SELECT value FROM json_each(@ids)))',
   ],
   ['block_hidden_fields', 'block_id IN (SELECT value FROM json_each(@ids))'],
+  ['block_template_declines', 'block_id IN (SELECT value FROM json_each(@ids)) OR source_id IN (SELECT value FROM json_each(@ids))'],
   ['block_views', 'block_id IN (SELECT value FROM json_each(@ids))'],
   ['block_search_queries', 'block_id IN (SELECT value FROM json_each(@ids))'],
   ['block_trails', 'block_id IN (SELECT value FROM json_each(@ids))'],
@@ -236,6 +238,9 @@ export function bringBack(ctx: Ctx, blockId: string): RestoredBlock {
     }
   })()
   held.get(db)!.delete(blockId)
+  // A copy of a Template row made again under its node: the node takes its
+  // row again (docs/plans/template-rows-you-delete.md).
+  noteCopyBroughtBack(ctx, blockId)
   ctx.requestOrgSync()
   return { joinedInto: null }
 }

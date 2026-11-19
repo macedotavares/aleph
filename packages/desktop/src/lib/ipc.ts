@@ -1211,6 +1211,14 @@ export async function restoreBlock(blockId: string): Promise<RestoredBlock> {
   return invoke<RestoredBlock>('restore_block', { blockId })
 }
 
+/**
+ * The rows of a tag's Templates a block keeps out, put back on its record by
+ * the undo of the tag coming on afresh (docs/plans/template-rows-you-delete.md).
+ */
+export async function restoreTemplateDeclines(blockId: string, sources: readonly string[]): Promise<void> {
+  return invoke<void>('restore_template_declines', { blockId, sources })
+}
+
 /** A made row an undo takes away: for good, its rows held for a redo, or to the trash when something else holds it. */
 export async function takeAwayMade(blockId: string): Promise<'taken' | 'trashed'> {
   return invoke<'taken' | 'trashed'>('take_away_made', { blockId })

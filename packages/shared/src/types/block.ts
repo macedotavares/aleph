@@ -837,6 +837,12 @@ export interface AddedTag {
   seeded: string[]
   /** The values its fields' defaults wrote (FD4), which undo takes back. */
   defaulted?: string[]
+  /**
+   * The rows of its Templates the block kept out until the tag came on
+   * afresh, which gave them back (docs/plans/template-rows-you-delete.md):
+   * undo keeps them out again.
+   */
+  undeclined?: string[]
 }
 
 /**

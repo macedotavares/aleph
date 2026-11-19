@@ -489,8 +489,10 @@ format contract.
    (`:SORT:`, `:GROUP:`, `:FILTER:`, `:SHOW:`, `docs/plans/views.md`), the template
    marks, `:REQUIRED:`,
    `:HIDDEN:` (the tag fields × took off this block, by their drawer keys,
-   `docs/plans/p3-tag-changes-without-a-row-per-block.md`), and one line per
-   property value. An empty field writes nothing: a block's fields are read
+   `docs/plans/p3-tag-changes-without-a-row-per-block.md`),
+   `:TEMPLATE_DELETED:` (the rows of its tags' Templates whose copies you
+   took out of it, as links, `docs/plans/template-rows-you-delete.md`), and
+   one line per property value. An empty field writes nothing: a block's fields are read
    from its tags. A tag block's drawer carries its own
    keys after the times: `:COLOR:`, `:EXTENDS:` (the tags it extends, by
    name, `docs/plans/t7-tag-inheritance.md`), `:CHILDREN:` (the tag a row

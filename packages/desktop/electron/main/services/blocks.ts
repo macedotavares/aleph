@@ -99,6 +99,7 @@ import { ensureTagColors } from './tag-colors.js'
 import { blocksAtOrBelow, extendedBy, inheritedTagFields, lineageOf, requiredFieldIds, tagsAtOrBelow } from './tag-lineage.js'
 import { boundFieldTags, ensureFieldRow, fieldRowId, isBoundOn } from './tag-fields.js'
 import { broadcastTemplate, promoteTemplateChildrenToTop } from './template-broadcast.js'
+import { declinesUnder, undeclineForTag } from './template-declines.js'
 import {
   applyBoxToFields,
   makesTaskNow,
@@ -383,7 +384,10 @@ export function seedLineageTemplates(ctx: Ctx, blockId: string, tag: string, now
     if (sourceBlock === null) continue
     const template = getTagContainer(ctx, sourceBlock, TEMPLATE_KIND)
     if (template === null || copiesOf(source).length > 0) continue
-    deepCopySubtree(ctx, template, blockId, now, source)
+    // A block that keeps some of the rows out takes the rest
+    // (docs/plans/template-rows-you-delete.md).
+    if (declinesUnder(db, blockId, template)) broadcastTemplate(db, source, template, [blockId], now)
+    else deepCopySubtree(ctx, template, blockId, now, source)
     seeded.push(...copiesOf(source))
   }
   if (seeded.length > 0) promoteTemplateChildrenToTop(db, blockId)
@@ -402,6 +406,21 @@ export function getOrCreateTagBlock(ctx: Ctx, tag: string): string {
   return id
 }
 
+/** The copies of Template rows under `blockId`, at every depth, each with its parent. */
+function copiesUnder(db: Database, blockId: string): Map<string, string> {
+  return new Map(
+    db
+      .prepare(
+        'WITH RECURSIVE under(id, parent) AS (SELECT block_id, parent_id FROM placements WHERE parent_id = ? ' +
+          'UNION SELECT p.block_id, p.parent_id FROM placements p JOIN under ON p.parent_id = under.id) ' +
+          'SELECT u.id, u.parent FROM under u JOIN blocks b ON b.id = u.id ' +
+          'WHERE b.template_source_id IS NOT NULL AND b.id NOT IN (SELECT block_id FROM trash)',
+      )
+      .raw()
+      .all(blockId) as Array<[string, string]>,
+  )
+}
+
 /**
  * Tag a block, seeding the tag's Template onto it. Its fields come with the
  * tag as the block is read (./tag-fields.ts). The receipt names what else
@@ -411,6 +430,11 @@ export function addTag(ctx: Ctx, blockId: string, tag: string): AddedTag {
   const { db } = ctx
   const now = nowMs()
   const wasTask = makesTaskNow(db, [blockId])
+  const carried = db.prepare('SELECT tag FROM block_tags WHERE block_id = ?').pluck().all(blockId) as string[]
+  // Put on afresh, the tag gives the block every row of its Templates: the
+  // rows the block kept out come back, and the undo puts the record back
+  // (docs/plans/template-rows-you-delete.md).
+  const undeclined = carried.includes(tag) ? [] : undeclineForTag(ctx, blockId, tag, carried)
   db.prepare(
     'INSERT OR REPLACE INTO block_tags (block_id, tag, created_at) VALUES (?, ?, ?)',
   ).run(blockId, tag, now)
@@ -428,7 +452,16 @@ export function addTag(ctx: Ctx, blockId: string, tag: string): AddedTag {
   //
   // The templates come along the tag's lineage (T7), farthest ancestor
   // first, each copy marked with the tag whose Template it came from.
+  const copiesBefore = undeclined.length > 0 ? copiesUnder(db, blockId) : null
   const seeded = seedLineageTemplates(ctx, blockId, tag, now)
+  // The rows it kept out come back now, beside copies it has, and the
+  // undo takes them away with the rest it seeded.
+  if (copiesBefore !== null) {
+    for (const { tag: t } of lineageOf(db, tag)) syncTagTemplate(ctx, t, now, [blockId])
+    const made = [...copiesUnder(db, blockId)].filter(([id]) => !copiesBefore.has(id))
+    const madeIds = new Set(made.map(([id]) => id))
+    for (const [id, parent] of made) if (!madeIds.has(parent) && !seeded.includes(id)) seeded.push(id)
+  }
   // Its fields filled from the row it stands under, where switched on
   // (docs/plans/field-from-parent.md), then the defaults where the block
   // still has no value (FD4); undo takes both away.
@@ -436,7 +469,7 @@ export function addTag(ctx: Ctx, blockId: string, tag: string): AddedTag {
   // A tag files the block in the Library (./library-filing.ts).
   reconcileLibraryFiling(ctx, blockId)
   ctx.requestOrgSync()
-  return { tagBlockCreated: hadTagBlock ? null : tagBlockId, seeded, defaulted }
+  return { tagBlockCreated: hadTagBlock ? null : tagBlockId, seeded, defaulted, ...(undeclined.length > 0 ? { undeclined } : {}) }
 }
 
 export function removeTag(ctx: Ctx, blockId: string, tag: string): TaskBoxChange[] {

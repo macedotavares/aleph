@@ -76,6 +76,12 @@ export interface SerializeData {
    */
   hiddenFields: Map<string, string[]>
   /**
+   * blockId -> the Template rows taken out of it, each a link with the row's
+   * text, written as `:TEMPLATE_DELETED:` (docs/plans/template-rows-you-delete.md).
+   * Blocks with none are absent.
+   */
+  templateDeleted: Map<string, string[]>
+  /**
    * blockId -> its other names, in order, written as `:ALIASES:`
    * (docs/plans/other-names.md). Blocks with none are absent. The tag and
    * definition writers synthesise their headings and write none.
@@ -187,6 +193,7 @@ export function emptySerializeData(zone: string): SerializeData {
     referencePlacements: new Set(),
     blockProps: new Map(),
     hiddenFields: new Map(),
+    templateDeleted: new Map(),
     aliases: new Map(),
     propDefs: [],
     tagProps: [],

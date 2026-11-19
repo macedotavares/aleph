@@ -72,6 +72,7 @@ import { nodeNames } from './node-names.js'
 import { readNames } from './names.js'
 import { attachViews, getBlockView, placeInView } from './views.js'
 import { attachRowFacts } from './row-facts.js'
+import { noteCopyMoved } from './template-declines.js'
 
 /**
  * The place a page opens a block through when it was reached with no "from"
@@ -1067,6 +1068,11 @@ export function movePlacement(
     is_reference: row[5],
   })
 
+  // A Template row's copy moved out of the node it came with stays out of
+  // it; moved into one, that node takes it again
+  // (docs/plans/template-rows-you-delete.md).
+  if (before.parent_id !== newParentId) noteCopyMoved(ctx, before.block_id, before.parent_id, newParentId)
+
   // Template broadcast: if the move puts the block inside a tag block's
   // subtree, push the resulting template state out to every existing tagged
   // block. Same hook as createBlock — keeps tagged nodes in sync with the
@@ -1281,6 +1287,7 @@ const bareRowSql = (children: string) => `
      AND NOT EXISTS (SELECT 1 FROM block_tags WHERE block_id = b.id)
      AND NOT EXISTS (SELECT 1 FROM block_properties WHERE block_id = b.id)
      AND NOT EXISTS (SELECT 1 FROM block_hidden_fields WHERE block_id = b.id)
+     AND NOT EXISTS (SELECT 1 FROM block_template_declines WHERE block_id = b.id)
      AND NOT EXISTS (SELECT 1 FROM block_views WHERE block_id = b.id)
      AND NOT EXISTS (SELECT 1 FROM block_search_queries WHERE block_id = b.id)
      AND NOT EXISTS (SELECT 1 FROM block_trails WHERE block_id = b.id)

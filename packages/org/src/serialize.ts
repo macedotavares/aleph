@@ -65,6 +65,7 @@ function isEmptyCalendarSubtree(
   if ((data.tags.get(blockId)?.length ?? 0) > 0) return false
   if ((data.blockProps.get(blockId)?.length ?? 0) > 0) return false
   if (data.hiddenFields.has(blockId)) return false
+  if (data.templateDeleted.has(blockId)) return false
   if (data.views.has(blockId)) return false
 
   const kids = data.children.get(blockId)
@@ -266,6 +267,10 @@ function renderBlock(
   // values (docs/plans/p3-tag-changes-without-a-row-per-block.md).
   const hidden = data.hiddenFields.get(blockId)
   if (hidden !== undefined && hidden.length > 0) out.push(`:HIDDEN: ${hidden.join(' ')}\n`)
+  // The Template rows taken out of this block, as links to them
+  // (docs/plans/template-rows-you-delete.md).
+  const deleted = data.templateDeleted.get(blockId)
+  if (deleted !== undefined && deleted.length > 0) out.push(`:TEMPLATE_DELETED: ${deleted.join(' ')}\n`)
   // One line per VALUE: joining them onto one line is lossy for free text
   // containing whitespace. A later value of a key is `:key+:`, as Org adds to
   // a property; Emacs reads only the last of a repeated plain key.

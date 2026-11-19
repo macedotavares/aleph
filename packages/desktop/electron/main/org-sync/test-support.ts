@@ -138,6 +138,10 @@ export function graphOf(db: Database) {
   const hidden = all<{ block_id: string; property_id: string }>(
     'SELECT block_id, property_id FROM block_hidden_fields ORDER BY 1, 2',
   ).map(r => `${r.block_id} hides ${r.property_id}`)
+  // The Template rows taken out of each block (docs/plans/template-rows-you-delete.md).
+  const declined = all<{ block_id: string; source_id: string }>(
+    'SELECT block_id, source_id FROM block_template_declines ORDER BY 1, 2',
+  ).map(r => `${r.block_id} declines ${r.source_id}`)
   // The trash whole, to the minute the trash file keeps when each went
   // (EA4), and the Graph's places and widths: a fresh index reads them from
   // the folder (V2). A place by its node, a drawn node's own over its
@@ -241,6 +245,7 @@ export function graphOf(db: Database) {
     properties,
     values,
     hidden,
+    declined,
     views,
     trails,
     queries,

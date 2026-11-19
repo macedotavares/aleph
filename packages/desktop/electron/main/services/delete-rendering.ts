@@ -20,6 +20,7 @@ import { deleteDecision, fileIfUnplaced, placesOutsideLibrary } from './library-
 import { bareRow, removeForGood, removePlacement } from './placements.js'
 import { trashBlock } from './trash.js'
 import { libraryNodeUsage } from './library-dissolve.js'
+import { noteCopyTakenOut } from './template-declines.js'
 
 /**
  * An empty row the caret left, taken away: for good when its text is empty
@@ -29,6 +30,9 @@ import { libraryNodeUsage } from './library-dissolve.js'
 export function removeEmptyRow(ctx: Ctx, placementId: string): RemovedEmptyRow {
   const row = bareRow(ctx, placementId)
   if (row !== null && row.block.content === '') {
+    // An empty copy of a Template row stays out of its node too
+    // (docs/plans/template-rows-you-delete.md).
+    noteCopyTakenOut(ctx, row.block.id)
     removeForGood(ctx, row)
     return { kind: 'removed', row }
   }
@@ -48,6 +52,9 @@ export function deleteRendering(ctx: Ctx, placementId: string): DeletedRendering
     const staysNamed = decision.parentId === FAVORITES_BLOCK_ID ? null : namedInLibraryAlone(ctx, decision.blockId)
     return { kind: 'detached', isReference, unpinned, ...(staysNamed !== null ? { staysNamed } : {}) }
   }
+  // A copy of a Template row you delete stays out of its node
+  // (docs/plans/template-rows-you-delete.md).
+  noteCopyTakenOut(ctx, decision.blockId)
   trashBlock(ctx, decision.blockId)
   return { kind: 'trashed' }
 }

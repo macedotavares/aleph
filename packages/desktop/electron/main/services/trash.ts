@@ -18,6 +18,7 @@ import { joinTag } from './tag-join.js'
 import { blocksAtOrBelow } from './tag-lineage.js'
 import { settleTrashHeld } from './trash-held.js'
 import { rebindKeysTo } from './adhoc-properties.js'
+import { noteCopyBroughtBack, noteCopyTakenOut } from './template-declines.js'
 
 export function trashBlock(ctx: Ctx, blockId: string): void {
   // A block gone for good has nothing to trash: a redo reaching a tag a
@@ -138,6 +139,9 @@ export function restoreBlock(ctx: Ctx, blockId: string): RestoredBlock {
   // every place it held in the trash, in the Library.
   fileIfOrphaned(ctx.db, blockId)
   reconcileSubtree(ctx, blockId)
+  // A copy of a Template row back under its node: the node takes its row
+  // again (docs/plans/template-rows-you-delete.md).
+  noteCopyBroughtBack(ctx, blockId)
   // A restored tag is live again. Its colour row survived the trash; one
   // whose row is gone takes a colour here (docs/plans/tag-colours.md).
   const isTag =
@@ -204,7 +208,14 @@ export function isBlockTrashed(ctx: Ctx, blockId: string): boolean {
  */
 export function trashBlocks(ctx: Ctx, blockIds: readonly string[]): void {
   ctx.db.transaction(() => {
-    for (const id of blockIds) eachAlone(ctx, () => trashBlock(ctx, id))
+    for (const id of blockIds) {
+      eachAlone(ctx, () => {
+        // A selection's Delete redone: its Template copies stay out again
+        // (docs/plans/template-rows-you-delete.md).
+        noteCopyTakenOut(ctx, id)
+        trashBlock(ctx, id)
+      })
+    }
   })()
 }
 

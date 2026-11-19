@@ -37,6 +37,7 @@ import { positionAfterLast, positionBeforeFirst } from './positions.js'
 import { fieldRowId } from './tag-fields.js'
 import { addValueBlock } from './value-blocks.js'
 import { bringBack, takeAwayMade } from './take-away.js'
+import { noteCopyTakenOut } from './template-declines.js'
 
 type Db = Ctx['db']
 
@@ -255,6 +256,9 @@ export function applyOp(ctx: Ctx, op: WorkspaceOp, named: Map<string, string>, a
       // What Delete on its last place does to a node: the file then writes
       // none of its places, and the rows only it held go with it.
       const id = ref(op.id)
+      // A copy of a Template row stays out of its node, as a Delete in Aleph
+      // leaves it (docs/plans/template-rows-you-delete.md).
+      noteCopyTakenOut(ctx, id)
       trashBlock(ctx, id)
       return `trashed ${id}`
     }

@@ -180,6 +180,7 @@ export function loadIntoSqlite(db: Database, content: string, opts: LoadOptions 
       'block_property_values',
       'block_properties',
       'block_hidden_fields',
+      'block_template_declines',
       'block_views',
       'tag_properties',
       'property_definitions',
@@ -859,6 +860,12 @@ export function writeTree(db: Database, steps: readonly TreeStep[], now: number,
   const insertHidden = db.prepare(
     'INSERT OR IGNORE INTO block_hidden_fields (block_id, property_id, created_at) VALUES (?, ?, ?)',
   )
+  // A Template row taken out of a block, named only while the row is in the
+  // index (docs/plans/template-rows-you-delete.md).
+  const insertDeclined = db.prepare(
+    'INSERT OR IGNORE INTO block_template_declines (block_id, source_id, created_at) ' +
+      'SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM blocks WHERE id = ?)',
+  )
   const insertValueBlock = db.prepare(
     'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)',
   )
@@ -867,6 +874,7 @@ export function writeTree(db: Database, steps: readonly TreeStep[], now: number,
       'VALUES (?, ?, ?, ?, ?, ?, ?)',
   )
 
+  const declined: Array<[block: string, source: string]> = []
   for (const step of steps) {
     if (step.kind === 'link') {
       const position = scope.place(step.parentId, step.slot)
@@ -1029,12 +1037,18 @@ export function writeTree(db: Database, steps: readonly TreeStep[], now: number,
       insertHidden.run(blockId, propertyId, now)
     }
 
+    // The Template rows taken out of this block, which the broadcast
+    // leaves out (docs/plans/template-rows-you-delete.md): once the walk has
+    // made every block, since a row may stand later in the folder.
+    for (const sourceId of block.templateDeleted) declined.push([blockId, sourceId])
+
     // The list's view (V1, docs/plans/views.md). A field named by a key that
     // names no definition is dropped, and the rest of the view stays.
     // Not the Library's, which the folder's settings hold (EA12c).
     const view = readDrawerView(block, (key) => resolveDrawerKey(key, lookups.propDefIds, lookups.propSlugToIds))
     if (view !== null && blockId !== LIBRARY_BLOCK_ID) writeViewRow(db, blockId, view, now)
   }
+  for (const [blockId, sourceId] of declined) insertDeclined.run(blockId, sourceId, now, sourceId)
 }
 
 // ---------------------------------------------------------------------------

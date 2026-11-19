@@ -606,6 +606,22 @@ export class SerializeModel {
       else this.hiddenOf.set(r.block_id, [r.property_id])
     }
 
+    // The Template rows taken out of each block, as links with each row's
+    // text at this save (docs/plans/template-rows-you-delete.md). A row in
+    // the trash is still named: its block is in the index until the trash
+    // is emptied, and its decline goes then.
+    for (const r of statement(
+      db,
+      'SELECT d.block_id, d.source_id, b.content FROM block_template_declines d JOIN blocks b ON b.id = d.source_id ' +
+        `WHERE 1${where('d.block_id')} ORDER BY d.block_id, d.created_at ASC, d.rowid ASC`,
+    ).all() as Array<{ block_id: string; source_id: string; content: string }>) {
+      const label = flattenOrgLabel(r.content).trim()
+      const link = label === '' ? `[[id:${r.source_id}]]` : formatOrgLink(r.source_id, label)
+      const list = this.data.templateDeleted.get(r.block_id)
+      if (list) list.push(link)
+      else this.data.templateDeleted.set(r.block_id, [link])
+    }
+
     // Each list's view (V1). Its fields are named by their drawer keys, so
     // a rename moves them as it moves a value's.
     for (const r of statement(
