@@ -173,10 +173,11 @@ test('in two places outside the Library, both are clones; a child typed under on
   }
 })
 
-test('a node made by a lone @-mention is the node, round, and lives in the Library', async () => {
-  // Your answer of 2026-11-19 (docs/plans/exact-clones.md, revised): its only
-  // row is the node, and a row made with @ is no home, so the Library keeps
-  // it; the row's line, [[ref:…]], says so to a reload.
+test('a node made by a lone @-mention is a link on its row, round, and lives in the Library', async () => {
+  // Your words of 2026-11-19 (docs/plans/exact-clones.md): a row made with @
+  // is a link to its node while the node has no other place ("it should have
+  // become a link, because i clearly wanted to make it different"), and no
+  // home, so the Library keeps it; the row's line, [[ref:…]], says so.
   const ws = await launchWith(SOURCE)
   const { page } = ws
   try {
@@ -190,13 +191,16 @@ test('a node made by a lone @-mention is the node, round, and lives in the Libra
     await page.waitForTimeout(1500)
 
     const leads = page.locator('.outline-item', { has: homeRow(page, 'Leads Weekly') }).first()
-    const made = leads.locator('.outline-item-row[data-row-key]', { has: page.locator('.block-editor-input', { hasText: /^Zeferino/ }) })
+    const made = leads.locator('.outline-item-row[data-row-key]', { has: page.locator('.clone-pill.clone-pill--link', { hasText: /^Zeferino/ }) })
     await expect(made).toHaveCount(1)
     await expect(diamond(made)).toHaveCount(0)
-    await expect(leads.locator('.clone-pill', { hasText: /Zeferino/ })).toHaveCount(0)
-    const text = org(ws)
-    expect(section(text, '** Library', '** Tags')).toMatch(/^\*\*\* Zeferino\n:PROPERTIES:/m)
-    expect(section(text, '*** Leads Weekly', '** Library')).toMatch(/^\*\*\*\* \[\[ref:[0-9a-f-]+\]\[Zeferino\]\]$/m)
+    // Drawn as a link: the accent's ink, where a row's text is the ink.
+    const ink = await made.locator('.clone-pill').evaluate((el) => getComputedStyle(el).color)
+    const text = await homeRow(page, 'Milk').locator('.block-editor-input').evaluate((el) => getComputedStyle(el).color)
+    expect(ink).not.toBe(text)
+    const file = org(ws)
+    expect(section(file, '** Library', '** Tags')).toMatch(/^\*\*\* Zeferino\n:PROPERTIES:/m)
+    expect(section(file, '*** Leads Weekly', '** Library')).toMatch(/^\*\*\*\* \[\[ref:[0-9a-f-]+\]\[Zeferino\]\]$/m)
   } finally {
     await ws.close()
   }

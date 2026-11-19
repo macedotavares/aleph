@@ -286,24 +286,26 @@ describe('a listing', () => {
   })
 })
 
-// A row made with @ alone on a row is the node while it is its only place,
-// and a clone once the node has another; it is no home, so an untagged node
-// whose only place it is keeps its Library entry, which the row's
-// `[[ref:…]]` line carries across a reload (your answers of 2026-11-19,
-// docs/plans/exact-clones.md, revised).
+// A row made with @ is a link to its node while it is the node's only place
+// (a clone's gestures, drawn as a link, `isLinkRow`), and a clone once the
+// node has another; it is no home, so an untagged node whose only place it
+// is keeps its Library entry, which the row's `[[ref:…]]` line carries
+// across a reload (your answers of 2026-11-19, docs/plans/exact-clones.md).
 describe('a row made with @', () => {
   const inLibrary = (ctx: Ctx, blockId: string) => placementUnder(ctx, blockId, LIBRARY) !== undefined
 
-  it("is the node as its only place, round, and an untagged node keeps its Library entry", () => {
+  it("is a link to the node as its only place, and an untagged node keeps its Library entry", () => {
     const text = withCtx(ctx => {
       const made = createLinkTarget(ctx, 'Zeferino')
       const row = createBlock(ctx, `[[id:${made.block.id}][Zeferino]]`, null, HOME, 'z9')
       const clone = convertToClone(ctx, row.placement.id, made.block.id)
-      expect(clone.isClone).toBe(false)
+      // A clone's gestures, one place: the window draws it as a link.
+      expect(clone.isClone).toBe(true)
       expect(clone.placement.isReference).toBe(true)
-      expect(isClonePlacement(ctx, clone.placement.id)).toBe(false)
+      expect(isClonePlacement(ctx, clone.placement.id)).toBe(true)
+      expect(getPlaceCount(ctx, made.block.id)).toBe(1)
       expect(inLibrary(ctx, made.block.id)).toBe(true)
-      // Rows nested under it go into the node.
+      // The node's own rows, made on its page.
       createBlock(ctx, 'his own row', null, made.block.id, 'a0')
       return serializeWorkspace(ctx.db)
     })
@@ -313,7 +315,7 @@ describe('a row made with @', () => {
       const id = idOf(ctx, 'Zeferino')
       expect(inLibrary(ctx, id)).toBe(true)
       expect(isReferenceUnder(ctx, id, HOME)).toBe(1)
-      expect(isClonePlacement(ctx, placementUnder(ctx, id, HOME))).toBe(false)
+      expect(isClonePlacement(ctx, placementUnder(ctx, id, HOME))).toBe(true)
       expect(getChildren(ctx, id).map(c => c.block.content)).toEqual(['his own row'])
     }, text)
   })
@@ -330,23 +332,25 @@ describe('a row made with @', () => {
     })
   })
 
-  it('is the node, round, once the row where the node was written goes, and keeps it in the Library', () => {
+  it('is a link to the node once the row where the node was written goes, and keeps it in the Library', () => {
     withCtx(ctx => {
       const meeting = idOf(ctx, 'Meeting')
       expect(deleteRendering(ctx, placementUnder(ctx, DORA, HOME))).toMatchObject({ kind: 'detached' })
       expect(inLibrary(ctx, DORA)).toBe(true)
       expect(isReferenceUnder(ctx, DORA, meeting)).toBe(1)
-      expect(isClonePlacement(ctx, placementUnder(ctx, DORA, meeting))).toBe(false)
+      expect(isClonePlacement(ctx, placementUnder(ctx, DORA, meeting))).toBe(true)
+      expect(getPlaceCount(ctx, DORA)).toBe(1)
     })
   })
 
-  it('is a tagged node once the row where the node was written goes, which keeps its Library home', () => {
+  it('is a link to a tagged node once the row where the node was written goes, which keeps its Library home', () => {
     withCtx(ctx => {
       const meeting = idOf(ctx, 'Meeting')
       deleteRendering(ctx, placementUnder(ctx, ALICE, HOME))
       expect(inLibrary(ctx, ALICE)).toBe(true)
-      expect(isClonePlacement(ctx, placementUnder(ctx, ALICE, meeting))).toBe(false)
-      expect(getChildren(ctx, meeting).find(c => c.block.id === ALICE)?.isClone).toBe(false)
+      // Her meeting row was made with @: a link to her, one place.
+      expect(isClonePlacement(ctx, placementUnder(ctx, ALICE, meeting))).toBe(true)
+      expect(getChildren(ctx, meeting).find(c => c.block.id === ALICE)?.facts?.places).toBe(1)
     })
   })
 

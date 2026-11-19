@@ -129,6 +129,12 @@ export interface PillWidgetProps {
   // The node's tag colour, as its bullet takes it (the blend for several
   // tags): the fill the pill takes while selected. Unset, the accent.
   tint?: string | undefined
+  /**
+   * Draws the name as a link (accent ink over its line, a tagged node's in its
+   * tag's colour): a row made with @ that is its node's only place
+   * (docs/plans/exact-clones.md, 2026-11-19, evening).
+   */
+  link?: boolean
   // A clone of a file node is the file's chip (docs/plans/clones-pills-links.md),
   // and its chip answers as a chip does anywhere: a click toggles its figure
   // (an image) or opens the file, once the double-click window has passed;
@@ -183,6 +189,7 @@ export function PillWidget({
   onLinkMouseDown,
   onOpenElsewhere,
   tint,
+  link = false,
   onChipClick,
   onChipRename,
   chipOpen = false,
@@ -524,7 +531,7 @@ export function PillWidget({
       {slot === 'caretLeft' && !readOnly && <span className="caret-slot" data-caret-slot="" aria-hidden />}
       <span
         ref={pillRef}
-        className="clone-pill"
+        className={link ? 'clone-pill clone-pill--link' : 'clone-pill'}
         contentEditable={false}
         data-selected={slot === 'selected' ? 'true' : undefined}
         data-tinted={tint !== undefined ? '' : undefined}

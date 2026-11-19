@@ -36,14 +36,30 @@ const rawAll = (db: Database, sql: string, ...params: unknown[]): unknown[][] =>
  * naming it, and the fields that hold it. Every row of it is then a clone,
  * the row where it was written included: a pill with a diamond bullet, a
  * word typed beside it or a row nested under it making that row a link of
- * its own. A node's only place is the node, whatever made it. A node never
- * filed (a property definition, an option, a day) keeps the older rule: only
- * its placements made with @ are clones, as a definition's Fields bindings
- * are.
+ * its own. A node's only place, a row you typed or a value, is the node; a
+ * row made with @ that is its only place is a link to it (`isLinkRow`). A
+ * node never filed (a property definition, an option, a day) keeps the
+ * older rule: only its placements made with @ and placed twice are clones,
+ * as a definition's Fields bindings are.
  */
 export function cloneRule(parentId: string | null, isReference: boolean, counted: PlaceCount | undefined): boolean {
-  if (counted === undefined || parentId === LIBRARY_BLOCK_ID || counted.places < 2) return false
+  if (counted === undefined || parentId === LIBRARY_BLOCK_ID || counted.places < 1) return false
+  // A row made with @ is a link to its node while the node has no other
+  // place: it takes a clone's gestures, and draws as a link with a round
+  // bullet (your words of 2026-11-19: "it should have become a link,
+  // because i clearly wanted to make it different"). `isLinkRow` says which.
+  // Its node lives in the Library, as a node made with @ does: a wrapper
+  // keeps the mark of the row it replaced, and is no link to itself.
+  if (counted.places < 2) return isReference && !counted.apart && counted.filed
   return !counted.apart || isReference
+}
+
+/**
+ * A clone by the rule above that draws as a link: a row made with @ that is
+ * its node's only place. Every other clone is a pill with the diamond.
+ */
+export function isLinkRow(isClone: boolean, places: number): boolean {
+  return isClone && places === 1
 }
 
 /**
@@ -117,11 +133,12 @@ export function batchPlaceCounts(ctx: { db: Database }, blockIds: readonly strin
   for (const [id, n] of rawAll(ctx.db, VALUE_PLACES_SQL, JSON.stringify(ids)) as Array<[string, number]>) {
     entry(id).places += Number(n)
   }
-  // Which of those placed twice keep the older rule: the rest have none to keep.
-  const twice = [...out].filter(([, c]) => c.places >= 2).map(([id]) => id)
-  if (twice.length > 0) {
-    for (const id of rawAll(ctx.db, APART_SQL, JSON.stringify(twice)).map((r) => r[0] as string)) out.get(id)!.apart = true
-    for (const id of twice) if (ANCHOR_BLOCK_IDS.has(id)) out.get(id)!.apart = true
+  // Which of those placed keep the older rule: one with no place has none
+  // to keep.
+  const placed = [...out].filter(([, c]) => c.places >= 1).map(([id]) => id)
+  if (placed.length > 0) {
+    for (const id of rawAll(ctx.db, APART_SQL, JSON.stringify(placed)).map((r) => r[0] as string)) out.get(id)!.apart = true
+    for (const id of placed) if (ANCHOR_BLOCK_IDS.has(id)) out.get(id)!.apart = true
   }
   return out
 }

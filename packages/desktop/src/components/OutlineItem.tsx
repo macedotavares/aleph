@@ -2374,6 +2374,11 @@ function OutlineItemRow({
   // and pins left out (docs/plans/exact-clones.md, your answer of
   // 2026-11-19). Antoine de Saint-Exupéry, named in one field, goes round.
   const isCloneRendering = item.placement ? liveIsClone : livePlaceCount > 1
+  // A row made with @ that is its node's only place is a link to it: a
+  // clone's gestures, its name drawn as a link, a round bullet (your words of
+  // 2026-11-19: "it should have become a link, because i clearly wanted to
+  // make it different"). The main process's rule (`isLinkRow`).
+  const isLinkRow = item.placement !== null && item.placement !== undefined && isCloneRendering && livePlaceCount === 1
   // A quote block is a pill too (MD2b), and works as a clone pill does
   // (TASKS.md, Outliner, your answers of 2026-10-18; spec §7.4): a click
   // beside it puts the caret there, Enter makes a sibling on the caret's
@@ -2938,7 +2943,7 @@ function OutlineItemRow({
     // the tag glyph.
     isTag: isTagBlock || isLiveTag,
     fieldType: isPropertyDefinition ? (definitionTypes?.get(item.block.id) ?? null) : null,
-    isClone: isCloneRendering || (isVirtualPill && virtualCloneOf !== null) || !!asClonePill || decoration.cloneGlyph === true,
+    isClone: (isCloneRendering && !isLinkRow) || (isVirtualPill && virtualCloneOf !== null) || !!asClonePill || decoration.cloneGlyph === true,
   })
   // A row that is only a link stands for its target (a mention just made,
   // before leaving the row makes it a clone): it shows the target's tags,
@@ -3833,6 +3838,9 @@ function OutlineItemRow({
               decoration.dayHeading === true ? 'is-day-heading' : null,
               isPill && isEditingPill ? 'is-pill-editing' : null,
               isVirtualPill ? 'is-virtual-pill' : null,
+              // Being typed, a link alone on its row reads as the link it
+              // stays while its node has no other place (`isLinkRow`).
+              isVirtualPill && virtualCloneOf === null ? 'is-link-pill' : null,
               taskState !== null ? 'has-task' : null,
               taskState === 'done' ? 'is-task-done' : null,
               isCodeKind ? 'is-code-block' : null,
@@ -3896,6 +3904,7 @@ function OutlineItemRow({
               // removes the rendering via the host's override.
               <PillWidget
                 content={liveBlockContent}
+                link={isLinkRow}
                 blockId={item.block.id}
                 onEditCanonical={handlePillDoubleClick}
                 onDetach={onDetachOverride ?? onDeleteRow}
@@ -3913,6 +3922,7 @@ function OutlineItemRow({
               <div key="pill-slot" ref={pillSlotRef} className={tagInputOpen && tagInputInline ? 'pill-with-tag-query' : 'pill-row-slot'}>
                 <PillWidget
                   content={liveBlockContent}
+                  link={isLinkRow}
                   blockId={item.block.id}
                   onAddText={(char: string, side: 'left' | 'right') => {
                     // A space typed first is the one the first letter brings

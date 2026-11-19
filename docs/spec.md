@@ -2194,7 +2194,7 @@ has two or more places, each place shows it as a clone (§7.4).
 **A lone @-mention becomes a placement.** A row whose whole text is one
 mention shows as a pill while you type, and on blur it turns into a
 placement of the node, made with @: a clone while the node has another
-place, the node itself while it is its only place (§7.4). A row like it that arrives from the file with a
+place, a link to it while it is its only place (§7.4). A row like it that arrives from the file with a
 drawer of its own (written outside Aleph, or by an older build) turns at
 load, through the same checks, when nothing else is on it and nothing links
 to it; the save after the load writes it as a placement line. Such a row stands for its node: hoisting it opens the node's page, and a
@@ -2239,9 +2239,12 @@ row that is the node, or a field that holds it, outside the Library: one of
 the node's placements, a stand-in (a row whose whole text is one link to
 it, nothing under it), or a value naming it. The Library entry, a pin, a
 tag, a mention inside a sentence and a link with rows of its own under it
-never count. With one place, that row is the node, typed or made with @:
-typing renames it, rows nested under it go into it. With two or more, each
-of its rows is a clone. A field that holds a node with a row files it in
+never count. With one place, a row you typed is the node: typing renames
+it, rows nested under it go into it. A row made with @ that is its node's
+only place is a link to it: its name drawn as a link, a round bullet, and a
+clone's gestures, a word typed beside it making a sentence and a row nested
+under it by Tab making a link holding that row (since 2026-11-19, evening).
+With two or more places, each of its rows is a clone. A field that holds a node with a row files it in
 the Library, as a second row would (§7.2). A node with a home of its own (a property definition, an option, a tag, a
 day) keeps the older rule: only its placement made with @, placed twice,
 is a clone, so an option's row under its field's Options stays plain.

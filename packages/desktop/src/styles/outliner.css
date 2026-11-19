@@ -2846,6 +2846,33 @@ span.file-chip-thumb {
    focused, mirroring the virtual pill's rule so a focused widget reads
    the same. 1.5px in the strong accent read too loud (2026-10-06,
    design-system D50). */
+/* A row made with @ that is its node's only place: its pill reads as a link,
+   as the row did while it was typed (docs/plans/exact-clones.md, 2026-11-19,
+   evening). The tag's colour comes as `--pill-tint`, as `--link-tint` does
+   for a link in text. */
+.clone-pill.clone-pill--link {
+  --link-ink: color-mix(in oklab, var(--pill-tint) calc(100% - var(--tint-press)), var(--ink));
+  --link-edge: color-mix(in oklab, var(--pill-tint) var(--tint-soft), var(--surface));
+  /* Its line under the text alone, square, as a link's in a sentence: the
+     margins give the padding back, so the text stays where a pill's is. */
+  --pill-pad: 0px;
+  border-width: 0 0 1px;
+  border-radius: 0;
+  /* The pill's 5px after its text (padding, edge, margin), so its tags and
+     the caret after it stand still when it becomes a clone. */
+  margin-left: 0;
+  margin-right: 5px;
+}
+/* At rest a row's pill keeps its `selected` slot, unseen while the row has
+   no focus: the link's look holds there, and with the caret beside it. */
+.pill-widget:not(:focus) > .clone-pill.clone-pill--link:not([data-chip]),
+.pill-widget > .clone-pill.clone-pill--link:not([data-selected='true']):not([data-chip]) {
+  color: var(--link-ink, var(--color-accent-strong));
+  border-bottom-color: var(--link-edge, var(--accent-edge));
+}
+.pill-widget:not(:focus) > .clone-pill.clone-pill--link:not([data-chip]):hover {
+  border-bottom-color: var(--pill-tint, var(--accent));
+}
 .pill-widget:not([data-row-pill]):focus .clone-pill {
   border-color: var(--accent-edge);
 }
@@ -3017,6 +3044,27 @@ span.file-chip-thumb {
   /* The whitespace before the link given back too (D133, measured on each
      edit, `measureSoleLinkRoom`): the text starts where the pill row's will. */
   margin: 0 1px 0 calc(-4px - var(--sole-link-lead, 0px));
+}
+/* A link alone on its row whose node has no other place reads as the link it
+   stays, being typed and once left (docs/plans/exact-clones.md, 2026-11-19,
+   evening): the inline link's ink and line, a tagged node's in its tag's
+   colour, in the pill's box, so nothing moves when it becomes a clone. */
+.outline-item-row.is-virtual-pill.is-link-pill > .block-title-cell > .block-editor-input > .inline-link:not([data-selected='true']),
+.outline-item-row.is-virtual-pill.is-link-pill > .block-editor-input > .inline-link:not([data-selected='true']) {
+  color: var(--link-ink, var(--color-accent-strong));
+  border-bottom-color: var(--link-edge, var(--accent-edge));
+}
+/* Its line under the text alone, square, as the link row's once left: the
+   margins give the padding back, so the text and tags stay put. */
+.outline-item-row.is-virtual-pill.is-link-pill > .block-title-cell > .block-editor-input > .inline-link,
+.outline-item-row.is-virtual-pill.is-link-pill > .block-editor-input > .inline-link {
+  padding: 1px 0;
+  border-width: 0 0 1px;
+  border-radius: 0;
+  margin: 0 5px 0 calc(0px - var(--sole-link-lead, 0px));
+}
+.outline-item-row.is-virtual-pill.is-link-pill > .block-title-cell:has(> .block-tags-inline) > .block-editor-input > .inline-link {
+  margin-right: calc(0px - var(--sole-link-trail, 0px));
 }
 /* Its focus draws no hairline, as a pill row's doesn't (D133): the hairline
    ran line by line round a wrapped link (your screenshot, 2026-11-18). Its

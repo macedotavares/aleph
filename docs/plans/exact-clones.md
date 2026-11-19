@@ -17,8 +17,10 @@ A row either is a node or mentions one.
   is a place of the node it names too (a stand-in). A pin, the Library
   entry, a tag, a mention inside a sentence and a link with rows of its own
   under it never count.
-- **One place**: a round bullet. A node's only row is the node, typed or
-  made with @: typing renames it, rows nested under it go into it.
+- **One place**: a round bullet. A node's only row you typed is the node:
+  typing renames it, rows nested under it go into it. A node's only row
+  made with @ is a link to it (decision 9): drawn as a link, a word typed
+  beside it or a row nested under it by Tab making it a row of its own.
 - **Two or more places**: each row is a clone, with a diamond. On a row that
   means the pill. A word typed beside the pill, or a row nested under it by
   Tab, turns that row into a row of its own that mentions the node: a round
@@ -74,6 +76,15 @@ A row either is a node or mentions one.
    autor, and a project picked into a field no row holds, read so; a value
    whose node has another place is a pill with the diamond. Claude
    recommended a round pill.
+9. **A row made with @ that is its node's only place is a link** (your
+   words, 2026-11-19, evening, on "uma nova pessoa e mais nada na linha":
+   "it should have become a link, because i clearly wanted to make it
+   different"; your pick of a link over a clone the same evening). It
+   draws as a link with a round bullet and takes a clone's gestures: a word
+   typed beside it makes a sentence holding the link, Tab under it a link
+   holding the new row, the node untouched. Its node is filed, as decision
+   2 has it, and the diamond keeps meaning two or more places. A typed row
+   and a field's value are unchanged.
 
 ## Settled here
 
@@ -149,7 +160,8 @@ A row either is a node or mentions one.
 
 | State | Bullet | Text | Typing, Tab |
 |---|---|---|---|
-| A node's only place, a row | round | the node's text, edited in place | typing renames the node; Tab nests into it |
+| A node's only place, a row you typed | round | the node's text, edited in place | typing renames the node; Tab nests into it |
+| A node's only place, a row made with @ | round | the name as a link (D134) | a word beside it makes a sentence; Tab makes a link holding the new row |
 | A row of a node with two or more places | diamond, in the node's colour | a pill reading the node's name | a word beside it makes a row that mentions the node; Tab makes a link holding the new row; a double-click edits the name everywhere |
 | A link with rows under it | round | the link, in a plain row | its own text; no place |
 | A link alone, nothing under it (typed, or left so) | diamond while the node has another place, else round | the virtual pill | leaving it makes it a placement: one of the first two |
