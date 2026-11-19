@@ -146,7 +146,8 @@ test('Add lands the draft; Escape and a click elsewhere keep it, Delete throws i
 
     // The row's menu keeps what the row holds, and Delete, which throws the draft away.
     await row(capture).click({ button: 'right' })
-    await expect(capture.locator('.block-context-menu-item')).toHaveText([
+    // Each entry's label: the menu draws its keys beside it (2026-11-19).
+    await expect(capture.locator('.block-context-menu-item .block-context-menu-label')).toHaveText([
       'Add tag', 'Add note', 'Add checkbox', 'Attach file…', 'Delete block',
     ])
     await capture.locator('.block-context-menu-item', { hasText: 'Delete block' }).click()
