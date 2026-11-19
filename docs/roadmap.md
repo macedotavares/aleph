@@ -194,7 +194,7 @@ U2 ✅ → U3a ✅ → T7 ✅ → T9 ✅ → P1 ✅ → S1 ✅ → S2 ✅ → S3
 → LR1 ✅ → RB1 ✅ (→ RB2, only if RB1's evaluation asks for it)
 → TQ0 ✅ → TQ1 ✅ → TQ2 ✅ → TQ3 ✅ → TQ4 ✅ → TQ5 ✅
 → EA1 ✅ → EA2 ✅ → EA3 ✅ → EA4 ✅ → EA5 ✅ → EA6 ✅ → EA7 ✅ → P4 ✅ → EA8 ✅ → EA9 ✅ → P5 ✅ → EA10 ✅ → S5 ✅ → EA11 ✅ → EA12 ✅ → EA13 ✅ → EA14 ✅ → EA15
-→ (phase 2's M6, M7 and M8) → VZ3
+→ (phase 3's N1 to N3, then phase 4's shared node) → (phase 2's M6, M7 and M8) → VZ3
 ```
 
 Rationale:
@@ -1286,6 +1286,30 @@ what's built.
 
 **Goal**: two or more people editing the same blocks. Spec §9.6 names the
 mechanism, a CRDT (Yjs or Automerge), and nothing more is planned.
+
+**Moved ahead, 2026-11-19, at the author's word.** The first slice starts
+once EA15 ships, ahead of phase 2's M6 to M8 and VZ3: someone signed in to
+an Aleph instance shares a node's link with someone who has an account
+there, and both edit it live, the same node in both apps. Its bar is the
+author's: top-tier from the start, Google Docs level, with Workflowy the
+closer model (a shared node lands in the other person's tree and is one
+node in two outlines). That means a shared row's text merged by character,
+another person's edit landing in the row you type in with your caret held,
+their carets and who is here shown, and changes arriving in a few hundred
+milliseconds. Phase 3's N1 to N3 (identity, the shared types, the server)
+come first, built once for publishing and sharing; N4, N5, N6 and R1 keep
+their place in phase 3. Claude's estimate (2026-11-19, Claude-Code-paced):
+four to six weeks of sessions after EA15, the planning pass's answers
+moving it most. Three constraints from that estimate: the account is
+phase 3's key pair with a handle, never a second identity; a shared node
+is a Loro document of its own, since the workspace's buckets mix it with
+private blocks; and text merged by character stays inside shared nodes,
+since EA7 measured its cost per block. The questions below, with the ones
+the scenario raises (what the other person sees of a tag, a field value or
+a mention that points outside the shared node; where the node lands in
+their files; edit and view grants; whether the server can read the
+content; where the instance runs; rule §11's amendment), are the planning
+pass's.
 
 ### Decide first
 
