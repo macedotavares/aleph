@@ -345,8 +345,9 @@ lines, Backspace on an empty row, Backspace and Delete merges,
 Cmd+Shift+↑/↓, the tick, a selection's Tab and Shift+Tab, a drop, a paste
 of whole rows, Duplicate, and undo and redo of each.
 
-**What keeps today's path**, the rule's null: configuration rows (Decide
-first 4, filed 2520b573); Enter, a paste or a Duplicate under a block
+**What keeps today's path**, the rule's null: a configuration row's
+gestures (Decide first 4, filed 2520b573), but for those at the key since
+2026-11-20 (Configuration rows, below); Enter, a paste or a Duplicate under a block
 whose tags give its rows a tag; a tick, Enter, a merge or a paste in a list
 a view orders (the write may move the row there); a repeating task's
 tick; a done task put under a parent whose view hides done tasks, or under
@@ -370,6 +371,26 @@ new parent, the Library's own row); a write pointing a link at the node its
 target stands for (`canonicalizeContentLinks`, the label kept); a list a
 view orders showing a block whose text, note or box changed, or a row
 changed elsewhere; a task opened again under a parent hiding done tasks.
+
+**Configuration rows, 2026-11-20** (backlog, Performance, filed from
+Decide first 4). On a tag's row on the Tags page, a definition in
+Properties, a tag's Fields or Template, and the rows directly in them
+(`configRowOf`), three gestures go at the key. The Tab and Shift+Tab the
+main process always refuses ring in the key's frame and send nothing
+(`configMoveRefused`): a definition's, Fields' and Template's own, and
+Shift+Tab out of Fields or Template. Enter makes an empty row
+(`configSplitEdit`): above a field or a tag, or after it with the caret at
+its end, the tag in a Tags list in your order. Enter on Fields or Template
+makes its first row inside (`slotEdit`). The rest keeps the main process's
+way: a Tab the main process makes (a tag into the Template of the tag
+above, a field under the field above), Enter that splits a name (a rename
+every row carrying it reads, which another's name refuses), Enter on a
+definition (the window draws one from its read of the definitions), on a
+row of a Template, or in a list a view orders, and every other gesture on
+these rows. A row made in a tag's subtree brings the tag's Template to each
+block carrying it: those copies land with the change set. Held by
+`outline-edits.test.ts`, a walk of its own in `outline-edit.test.ts` (seed
+0xc0f1, 600 steps), and five first-frame cases in `e2e/at-key.spec.ts`.
 
 **Found on the way.** A row moved by Tab or Shift+Tab remounts under its
 new parent, and its editor took the caret in a timeout: the second of

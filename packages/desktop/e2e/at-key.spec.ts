@@ -395,3 +395,213 @@ test.describe('a link alone on a row, at its key', () => {
     })
   })
 })
+
+// The rows that configure tags and fields (backlog, Performance, filed
+// 2026-10-26): Enter makes an empty row at the key on a field, on Fields and
+// on a tag in a Tags list in your order, and the Tab and Shift+Tab the main
+// process refuses ring in the key's frame, with no call made. A field's row
+// draws as its definition's pill: its caret is the slot after the pill.
+const BOOK = 'cf000000-0000-4000-a000-000000000001'
+const FILM = 'cf000000-0000-4000-a000-000000000002'
+const AUTHOR = 'cf000000-0000-4000-a000-000000000003'
+const TITLE = 'cf000000-0000-4000-a000-000000000004'
+const CONFIG = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Alpha
+** Library
+${drawer('00000000-0000-0000-0000-000000000002')}** Tags
+${drawer('00000000-0000-0000-0000-000000000004')}*** book
+${drawer(BOOK)}**** Fields
+:PROPERTIES:
+:ID: cf000000-0000-4000-a000-000000000011
+:CREATED: ${STAMP}
+:KIND: fields
+:END:
+***** [[ref:${AUTHOR}][author]]
+***** [[ref:${TITLE}][title]]
+*** film
+${drawer(FILM)}** Properties
+${drawer('00000000-0000-0000-0000-000000000005')}*** author
+:PROPERTIES:
+:ID: ${AUTHOR}
+:CREATED: ${STAMP}
+:TYPE: free
+:MULTI: false
+:END:
+*** title
+:PROPERTIES:
+:ID: ${TITLE}
+:CREATED: ${STAMP}
+:TYPE: free
+:MULTI: false
+:END:
+`
+
+const configRow = (page: Page, text: string) =>
+  page.locator('.app-main .outline-item-row[data-placement-id]').filter({ has: page.locator('.block-editor-input', { hasText: exactly(text) }) }).first()
+
+async function withConfig(section: 'Tags' | 'Properties', fn: (page: Page, ws: Workspace) => Promise<void>) {
+  const ws = await launchWith(CONFIG)
+  try {
+    await gotoSection(ws.page, section)
+    await expect(editorOf(ws.page, section === 'Tags' ? 'film' : 'title')).toBeVisible()
+    await fn(ws.page, ws)
+  } finally {
+    await ws.close()
+  }
+}
+
+/** A field's row under Fields: a binding, drawn as its definition's pill. */
+const pillOf = (page: Page, text: string) =>
+  page
+    .locator('.app-main .outline-item-row[data-placement-id]')
+    .filter({ has: page.locator('.pill-widget', { hasText: exactly(text) }) })
+    .first()
+    .locator('.pill-widget')
+    .first()
+
+/** The caret after a field's pill, focused with no click (a click opens its node). */
+async function caretAfterPill(page: Page, text: string) {
+  await pillOf(page, text).focus()
+  await page.keyboard.press('Meta+ArrowRight')
+  await expect(pillOf(page, text)).toHaveAttribute('data-slot', 'caretRight')
+  // The caret settles: what the row's next gesture needs is read ahead.
+  await page.waitForTimeout(250)
+}
+
+/** book open, its Fields open with its two fields. */
+async function openBook(page: Page) {
+  await configRow(page, 'book').locator('.outline-item-bullet').first().click()
+  await expect(configRow(page, 'Fields')).toBeVisible()
+  if (!(await pillOf(page, 'author').isVisible())) await configRow(page, 'Fields').locator('.outline-item-bullet').first().click()
+  await expect(pillOf(page, 'author')).toBeVisible()
+}
+
+/**
+ * Whether the row rang in the first frame after `key`, and how many calls
+ * that move a row or read its neighbours the main process took meanwhile.
+ */
+async function bellAtKey(page: Page, ws: Workspace, key: string): Promise<{ bell: boolean; calls: string[] }> {
+  await ws.app.evaluate(({ ipcMain }) => {
+    const handlers = (ipcMain as unknown as { _invokeHandlers: Map<string, (...a: unknown[]) => unknown> })._invokeHandlers
+    const g = globalThis as unknown as { moves: string[] }
+    g.moves = []
+    const counted = new Set(['is_clone_placement', 'get_children', 'move_placement', 'apply_outline_edit'])
+    const inner = handlers.get('aleph:invoke')!
+    handlers.set('aleph:invoke', (event: unknown, channel: string, args: unknown) => {
+      if (counted.has(channel)) g.moves.push(channel)
+      return inner(event, channel, args)
+    })
+    const many = handlers.get('aleph:invoke_many')!
+    handlers.set('aleph:invoke_many', (event: unknown, calls: Array<[string, unknown]>) => {
+      for (const [channel] of calls) if (counted.has(channel)) g.moves.push(channel)
+      return many(event, calls)
+    })
+  })
+  await page.evaluate((key) => {
+    const w = window as unknown as { __bell: boolean | null }
+    w.__bell = null
+    const name = key.split('+').at(-1)
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== name) return
+      document.removeEventListener('keydown', onKey, true)
+      requestAnimationFrame(() => { w.__bell = document.querySelector('.app-main .outline-item-row[data-bell]') !== null })
+    }
+    document.addEventListener('keydown', onKey, true)
+  }, key)
+  await page.keyboard.press(key)
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __bell: boolean | null }).__bell)).not.toBeNull()
+  const bell = await page.evaluate(() => (window as unknown as { __bell: boolean }).__bell)
+  await page.waitForTimeout(400)
+  return { bell, calls: await ws.app.evaluate(() => (globalThis as unknown as { moves: string[] }).moves) }
+}
+
+test.describe('a configuration row at its key', () => {
+  test('Enter at the end of a field makes an empty row after it, in the first frame', async () => {
+    await withConfig('Tags', async (page) => {
+      await openBook(page)
+      await caretAfterPill(page, 'author')
+      const { first, after } = await firstFrameAndAfter(page, 'Enter')
+      const at = trimmed(first).indexOf('author')
+      expect(trimmed(first).slice(at, at + 3)).toEqual(['author', '', 'title'])
+      expect(after).toEqual(first)
+    })
+  })
+
+  test('Enter on Fields makes its first row inside, in the first frame', async () => {
+    await withConfig('Tags', async (page) => {
+      await openBook(page)
+      await caretAtEnd(page, 'Fields')
+      const { first, after } = await firstFrameAndAfter(page, 'Enter')
+      const at = trimmed(first).indexOf('Fields')
+      expect(trimmed(first).slice(at, at + 4)).toEqual(['Fields', '', 'author', 'title'])
+      expect(after).toEqual(first)
+    })
+  })
+
+  test('Enter at the end of a closed tag makes an empty row after it, in the first frame', async () => {
+    await withConfig('Tags', async (page) => {
+      await caretAtEnd(page, 'book')
+      const { first, after } = await firstFrameAndAfter(page, 'Enter')
+      const at = trimmed(first).indexOf('book')
+      expect(trimmed(first).slice(at, at + 3)).toEqual(['book', '', 'film'])
+      expect(after).toEqual(first)
+    })
+  })
+
+  test('Tab on a definition rings in the key frame, with no call made', async () => {
+    await withConfig('Properties', async (page, ws) => {
+      await caretAtEnd(page, 'title')
+      const before = await page.evaluate(readOutline)
+      const { bell, calls } = await bellAtKey(page, ws, 'Tab')
+      expect(bell).toBe(true)
+      expect(calls).toEqual([])
+      expect(await page.evaluate(readOutline)).toEqual(before)
+    })
+  })
+
+  test('Shift+Tab on a field rings in the key frame, with no call made', async () => {
+    await withConfig('Tags', async (page, ws) => {
+      await openBook(page)
+      await caretAfterPill(page, 'title')
+      const before = await page.evaluate(readOutline)
+      const { bell, calls } = await bellAtKey(page, ws, 'Shift+Tab')
+      expect(bell).toBe(true)
+      expect(calls).toEqual([])
+      expect(await page.evaluate(readOutline)).toEqual(before)
+    })
+  })
+})
+
+// A row drawn as a pill rings too (backlog, Performance, 2026-11-20): its
+// bell rang from the row's editor, which a pill row doesn't draw, so every
+// refusal on one was silent. Pinned has two places in Home, so each row is
+// its pill (decision 9), and Tab on the first has no row to go under.
+const PINNED = 'pn000000-0000-4000-a000-000000000001'
+const PILLS = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** [[id:${PINNED}][Pinned]]
+${drawer('pn000000-0000-4000-a000-000000000011')}*** Alpha
+*** [[id:${PINNED}][Pinned]]
+${drawer('pn000000-0000-4000-a000-000000000012')}** Library
+${drawer('00000000-0000-0000-0000-000000000002')}*** Pinned
+${drawer(PINNED)}`
+
+test.describe('a pill row at its key', () => {
+  test('Tab on a pill first in its list rings in the key frame, with no call made', async () => {
+    const ws = await launchWith(PILLS)
+    try {
+      await gotoSection(ws.page, 'Home')
+      await expect(pillOf(ws.page, 'Pinned')).toBeVisible()
+      await pillOf(ws.page, 'Pinned').focus()
+      await ws.page.waitForTimeout(250)
+      const before = await ws.page.evaluate(readOutline)
+      const { bell, calls } = await bellAtKey(ws.page, ws, 'Tab')
+      expect(bell).toBe(true)
+      expect(calls).toEqual([])
+      expect(await ws.page.evaluate(readOutline)).toEqual(before)
+    } finally {
+      await ws.close()
+    }
+  })
+})

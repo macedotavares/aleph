@@ -2954,8 +2954,8 @@ Ctrl+click is a right-click.
 | Delete | end of text | Merge the next visible row into this one: its children follow, notes join. Same guards as Backspace. |
 | Cmd+Backspace / Cmd+Delete | in text | Delete to the start / end of the line; at the row's edge, merge. |
 | Cmd+Shift+Backspace / Delete | row or pill | Delete the row (§8.1). |
-| Tab | row | Make it the last child of the sibling above, which opens. Under a clone, a wrapper first. The bell on a first sibling, on a value, and on a listing row. |
-| Shift+Tab | row | Move it to just after its parent. The bell at the view's top level, in a day, across the Library's top level, on a value's first row, on a value (in the Properties table too), on a listing row, and where the move is refused (out of a tag's Template). |
+| Tab | row | Make it the last child of the sibling above, which opens. Under a clone, a wrapper first. The bell on a first sibling, on a value, on a listing row, on a definition, and on a tag's Fields or Template. |
+| Shift+Tab | row | Move it to just after its parent. The bell at the view's top level, in a day, across the Library's top level, on a value's first row, on a value (in the Properties table too), on a listing row, and where the move is refused (out of a tag's Fields or Template, a definition out of Properties, a tag's Fields or Template off its tag). |
 | Cmd+Shift+↑ / ↓ | row or pill | Move it among its siblings, or a value among its field's; the bell at either end, and on a listing row. |
 
 #### Collapse, hoist, navigation
@@ -3121,8 +3121,8 @@ the window computes the edit from the lists it shows and lands it in the
 key's own commit, before the main process answers, which applies the same
 edit in one transaction and confirms it. An edit the main process refuses
 travels back, with the bell. A gesture the window can't make from what it
-holds (the plan's list: configuration rows, rows a view sorts, rows with
-tags or fields in a paste) lands as every structural edit did before: the
+holds (the plan's list: most gestures on configuration rows, rows a view
+sorts, rows with tags or fields in a paste) lands as every structural edit did before: the
 lists it touched fetched together and shown in one React commit. Either
 way no frame shows a row in two places, in none, or its text twice
 (`docs/plans/u3a-one-commit-edits.md`). The same holds for undo and redo.

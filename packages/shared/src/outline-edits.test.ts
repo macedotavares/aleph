@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest'
 import {
   applyOutlineOps,
   childEdit,
+  configMoveRefused,
+  configRowOf,
+  configSplitEdit,
   idLinks,
   indentEdit,
   linesEdit,
@@ -12,6 +15,7 @@ import {
   removeEdit,
   rowsEdit,
   rowsMovedBy,
+  slotEdit,
   splitEdit,
   tickEdit,
   withFillTokens,
@@ -19,6 +23,8 @@ import {
 } from './outline-edits.js'
 import type { BlockWithPlacement, RowFacts } from './types/block.js'
 import type { TaskState } from './types/block.js'
+import { FIELDS_KIND, TEMPLATE_KIND } from './types/block.js'
+import { PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID } from './constants/index.js'
 
 const facts = (children: number, total = 0, done = 0): RowFacts => ({ places: 1, children, tasks: { done, total }, fields: 'none', links: {} })
 
@@ -474,5 +480,86 @@ describe('a paste of whole rows at the key', () => {
     const made = rowsEdit({ parentId: 'home', lower: 'a1', upper: 'a2', replace: empty }, [node('pasted')], ids, 9)!
     expect(made.edit.ops.map((op) => op.kind)).toEqual(['trash', 'create'])
     expect(applyOutlineOps(held, made.edit.ops, made.rows).get('home')!.map((r) => r.block.content)).toEqual(['a', 'pasted', 'c'])
+  })
+})
+
+// The rows that configure tags and fields (backlog, Performance, filed
+// 2026-10-26): what rings at the key, and what Enter makes there.
+describe('a configuration row at the key', () => {
+  const plain = { parentKind: null, parentIsTag: false, grandparentIsTag: false }
+  const tag = (id: string, position: string) => row(id, TAGS_BLOCK_ID, position, { facts: facts(1) })
+  const definition = (id: string, position: string) => row(id, PROPERTIES_BLOCK_ID, position, { facts: facts(0) })
+  const container = (id: string, kind: typeof FIELDS_KIND | typeof TEMPLATE_KIND, children: number) => {
+    const r = row(id, 'book', kind === FIELDS_KIND ? 'a0' : 'a1', { facts: facts(children) })
+    return { ...r, block: { ...r.block, kind } }
+  }
+  const made = { blockId: 'new', placementId: 'p-new', at: 7 }
+
+  it('tells each configuration row by its place', () => {
+    expect(configRowOf(tag('book', 'a0'), plain)).toBe('tag')
+    expect(configRowOf(definition('author', 'a0'), plain)).toBe('definition')
+    expect(configRowOf(container('fields', FIELDS_KIND, 1), { ...plain, parentIsTag: true })).toBe('slot')
+    expect(configRowOf(container('template', TEMPLATE_KIND, 0), { ...plain, parentIsTag: true })).toBe('slot')
+    expect(configRowOf(row('author', 'fields', 'a0'), { parentKind: FIELDS_KIND, parentIsTag: false, grandparentIsTag: true })).toBe('in-fields')
+    expect(configRowOf(row('step', 'template', 'a0'), { parentKind: TEMPLATE_KIND, parentIsTag: false, grandparentIsTag: true })).toBe('in-template')
+    // Deeper in a Template, an outline row; a container on no tag, none.
+    expect(configRowOf(row('deeper', 'step', 'a0'), plain)).toBeNull()
+    expect(configRowOf(container('fields', FIELDS_KIND, 0), plain)).toBeNull()
+    expect(configRowOf({ block: { kind: null }, placement: null }, plain)).toBeNull()
+  })
+
+  it('rings Tab and Shift+Tab where the main process refuses them', () => {
+    for (const gesture of ['indent', 'outdent'] as const) {
+      expect(configMoveRefused('definition', gesture)).toBe(true)
+      expect(configMoveRefused('slot', gesture)).toBe(true)
+    }
+    expect(configMoveRefused('in-fields', 'outdent')).toBe(true)
+    expect(configMoveRefused('in-template', 'outdent')).toBe(true)
+    // A move the main process makes: the main process's way.
+    expect(configMoveRefused('in-fields', 'indent')).toBe(false)
+    expect(configMoveRefused('in-template', 'indent')).toBe(false)
+    expect(configMoveRefused('tag', 'indent')).toBe(false)
+    expect(configMoveRefused('tag', 'outdent')).toBe(false)
+  })
+
+  it('makes an empty row after a field or a tag, and above it, with no text written', () => {
+    const fields = [row('author', 'fields', 'a0'), row('title', 'fields', 'a1')]
+    const split = (where: 'after' | 'above', r = fields[0]!, list = fields) =>
+      ({ row: r, list, children: null, head: where === 'above' ? '' : r.block.content, tail: where === 'above' ? r.block.content : '', before: r.block.content, where, made, task: null })
+    const after = configSplitEdit('in-fields', split('after'))!
+    expect(after.edit.ops).toEqual([{ kind: 'create', blockId: 'new', placementId: 'p-new', parentId: 'fields', position: expect.any(String), content: '', at: 7, task: null }])
+    const position = (after.edit.ops[0] as { position: string }).position
+    expect(position > 'a0' && position < 'a1').toBe(true)
+    const above = configSplitEdit('in-fields', split('above'))!
+    expect((above.edit.ops[0] as { position: string }).position < 'a0').toBe(true)
+    const tags = [tag('book', 'a0'), tag('film', 'a1')]
+    expect(configSplitEdit('tag', split('after', tags[1]!, tags))!.edit.ops).toHaveLength(1)
+  })
+
+  it('leaves to the main process a split name, a first row, a definition, a Template row, and a list a view orders', () => {
+    const fields = [row('author', 'fields', 'a0')]
+    const base = { row: fields[0]!, list: fields, children: null, head: 'au', tail: 'thor', before: 'author', where: 'after' as const, made, task: null }
+    expect(configSplitEdit('in-fields', base)).toBeNull()
+    expect(configSplitEdit('in-fields', { ...base, head: 'author!', tail: '' })).toBeNull()
+    expect(configSplitEdit('in-fields', { ...base, head: 'author', tail: '', where: 'first', children: [] })).toBeNull()
+    const defs = [definition('author', 'a0')]
+    expect(configSplitEdit('definition', { ...base, row: defs[0]!, list: defs, head: 'author', tail: '' })).toBeNull()
+    expect(configSplitEdit('in-template', { ...base, head: 'author', tail: '' })).toBeNull()
+    expect(configSplitEdit('slot', { ...base, head: 'author', tail: '' })).toBeNull()
+    const sorted = { ...tag('book', 'a0'), view: { rank: 0, group: null, sorted: true } }
+    expect(configSplitEdit('tag', { ...base, row: sorted, list: [sorted], head: 'book', tail: '', before: 'book' })).toBeNull()
+  })
+
+  it('makes an empty first row in Fields or Template, from its rows or from its count of none', () => {
+    const fields = container('fields', FIELDS_KIND, 1)
+    const author = row('author', 'fields', 'a0')
+    const first = slotEdit(fields, [author], made)!
+    expect(first.edit.ops).toEqual([{ kind: 'create', blockId: 'new', placementId: 'p-new', parentId: 'fields', position: expect.any(String), content: '', at: 7, task: null }])
+    expect((first.edit.ops[0] as { position: string }).position < 'a0').toBe(true)
+    expect(first.lists.get('fields')).toEqual([author])
+    // Closed with rows the window hasn't read: the main process's way.
+    expect(slotEdit(fields, null, made)).toBeNull()
+    expect(slotEdit(container('template', TEMPLATE_KIND, 0), null, made)!.edit.ops).toHaveLength(1)
+    expect(slotEdit(row('plain', 'book', 'a0', { facts: facts(0) }), null, made)).toBeNull()
   })
 })

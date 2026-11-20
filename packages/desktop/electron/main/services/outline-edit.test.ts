@@ -55,6 +55,11 @@ import {
   isNoView,
   rowsEdit,
   withFillTokens,
+  configRowOf,
+  configMoveRefused,
+  configSplitEdit,
+  slotEdit,
+  type ConfigRow,
 } from '@aleph/shared'
 import { DIRECTOR, DONE, FILM, HOME, PERSON, PROJECT, SOURCE, STATUS, STEP, TASK, TODO, seeded, walkOps } from '../../../test-support/writer-workspace.js'
 import { normalizeNote } from '@aleph/org'
@@ -64,8 +69,9 @@ import type { Ctx } from './context.js'
 import { applyOutlineEdit, previewOutlineEdit } from './outline-edit.js'
 import { childTagsUnder } from './tag-children.js'
 import { wrapperFor } from '../../../src/lib/clone-wrapper.js'
-import { createPlacement, getChildren } from './placements.js'
-import { addPropertyValue, addTag, createBlock, getBlockProperties, getPlaceCount, removePropertyValue, updatePropertyDefinition } from './blocks.js'
+import { createPlacement, getChildren, movePlacement } from './placements.js'
+import { isTagBlock } from './tag-containers.js'
+import { addPropertyValue, addTag, addTagProperty, createBlock, getBlockProperties, getPlaceCount, removePropertyValue, updatePropertyDefinition } from './blocks.js'
 import { fillValueId } from './field-from-parent.js'
 import { reconcileAllLibraryFiling } from './library-filing.js'
 import { settleTrashHeld } from './trash-held.js'
@@ -1152,4 +1158,163 @@ describe('a gesture made at the key', () => {
     expect(() => applyOutlineEdit(ctx, edit)).toThrow()
     expect(differences(before, everyList(ctx))).toEqual([])
   })
+})
+
+// The rows that configure tags and fields (backlog, Performance, filed
+// 2026-10-26 from P4's Decide first 4): a tag's row on the Tags page, a
+// definition, a tag's Fields or Template and the rows directly in them. The
+// window rings at the key the Tab and Shift+Tab the main process refuses, and
+// makes an empty row at the key where it holds all it needs.
+describe('a configuration row at the key', () => {
+  it('rings where the main process refuses its Tab or Shift+Tab, and lands its Enter as the main process holds it, over a walk of its own', async () => {
+    const ctx = ctxOf()
+    const random = seeded(0xc0f1)
+    const { ops, at, pick } = walkOps(ctx, random)
+    const kindOf = (id: string | null) => (id === null ? null : ((db.prepare('SELECT kind FROM blocks WHERE id = ?').pluck().get(id) as string | null | undefined) ?? null))
+    // A container has one place: the row above it in every list that shows it.
+    const parentOf = (id: string) => (db.prepare('SELECT parent_id FROM placements WHERE block_id = ? ORDER BY rowid LIMIT 1').pluck().get(id) as string | null | undefined) ?? null
+    // As `OutlineItem` reads it: the row's parent's kind, and whether its parent and grandparent are live tags.
+    const configOf = (row: BlockWithPlacement): ConfigRow | null => {
+      const parent = row.placement.parentId
+      const grand = parent === null ? null : parentOf(parent)
+      return configRowOf(row, { parentKind: kindOf(parent), parentIsTag: parent !== null && isTagBlock(ctx, parent), grandparentIsTag: grand !== null && isTagBlock(ctx, grand) })
+    }
+    const trashed = (id: string) => db.prepare('SELECT 1 FROM trash WHERE block_id = ?').get(id) !== undefined
+    const refused: Record<string, number> = {}
+    const made: Record<string, number> = {}
+    let leftBySort = 0
+    const failures: string[] = []
+    for (let step = 0; step < 600; step++) {
+      if (step % 50 === 49) await new Promise((r) => setImmediate(r))
+      at.n = step
+      try {
+        pick(ops)()
+      } catch {
+        // A step the services refuse writes nothing.
+      }
+      // Every tenth step, a row put on a live tag, which goes into its
+      // Template, and a definition bound to one, so their lists hold rows.
+      if (step % 10 === 2) {
+        const tags = getChildren(ctx, TAGS_BLOCK_ID).filter((t) => isTagBlock(ctx, t.block.id))
+        const tag = tags[Math.floor(random() * tags.length)]
+        const defs = getChildren(ctx, PROPERTIES_BLOCK_ID).filter((d) => d.block.content !== '')
+        const def = defs[Math.floor(random() * defs.length)]
+        try {
+          if (tag !== undefined) createBlock(ctx, `template ${step}`, null, tag.block.id, 'a0')
+          if (tag !== undefined && def !== undefined) addTagProperty(ctx, tag.block.content, def.block.id)
+        } catch {
+          // Refused: the walk goes on.
+        }
+      }
+      // Every twenty-fifth step, the Tags or the Properties list sorted by
+      // name, or in your order.
+      if (step % 25 === 12) {
+        const byName: BlockView = { sort: { by: 'text', propertyId: null, desc: false }, groupPropertyId: null, hideDone: false, showFields: null, showPath: false }
+        setBlockView(ctx, random() < 0.5 ? TAGS_BLOCK_ID : PROPERTIES_BLOCK_ID, random() < 0.5 ? byName : null)
+      }
+      reconcileAllLibraryFiling(db)
+      settleTrashHeld(db)
+      const before = everyList(ctx)
+      const rows = [...before.values()].flat().filter((r) => configOf(r) !== null && !trashed(r.block.id) && (r.placement.parentId === null || !trashed(r.placement.parentId)))
+      if (rows.length === 0) continue
+      const row = rows[Math.floor(random() * rows.length)]!
+      const kind = configOf(row)!
+      const list = before.get(listKey(row.placement.parentId))!
+      const gesture = pick(['indent', 'outdent', 'enter', 'enter'] as const)
+      if (gesture !== 'enter') {
+        if (!configMoveRefused(kind, gesture)) continue
+        // Where the window's Tab and Shift+Tab would send the row today
+        // (`handleTab`, `handleShiftTab`): last under the row shown above
+        // it, or right after its parent.
+        let to: { parentId: string | null; position: string }
+        try {
+          if (gesture === 'indent') {
+            const above = list[list.findIndex((r) => r.placement.id === row.placement.id) - 1]
+            // The first row rings with no rule.
+            if (above === undefined) continue
+            const own = byPosition(getChildren(ctx, above.block.id))
+            to = { parentId: above.block.id, position: generateKeyBetween(own.at(-1)?.placement.position ?? null, null) }
+          } else {
+            const parent = row.placement.parentId!
+            const grand = parentOf(parent)
+            const around = byPosition(getChildren(ctx, grand))
+            const i = around.findIndex((r) => r.block.id === parent)
+            to = { parentId: grand, position: generateKeyBetween(around[i]?.placement.position ?? null, around[i + 1]?.placement.position ?? null) }
+          }
+        } catch {
+          // Two rows at one position: no key between them.
+          continue
+        }
+        try {
+          movePlacement(ctx, row.placement.id, to.parentId, to.position)
+          failures.push(`step ${step}: ${kind} ${gesture} moved, where the window rang`)
+        } catch {
+          // Refused, as the window foresaw.
+        }
+        expect(differences(before, everyList(ctx)), `step ${step}: ${kind} ${gesture}`).toEqual([])
+        refused[`${kind} ${gesture}`] = (refused[`${kind} ${gesture}`] ?? 0) + 1
+        continue
+      }
+      const ids = { blockId: randomUUID(), placementId: randomUUID(), at: 1_800_000_000_000 + step }
+      let key: KeyEdit | null
+      let label: string = kind
+      if (kind === 'slot') {
+        if (childTagsUnder(ctx, row.block.id).length > 0) continue
+        // Half the time closed: the window holds no list of it.
+        key = slotEdit(row, random() < 0.5 ? (before.get(listKey(row.block.id)) ?? []) : null, ids, hiddenOf)
+        label = `slot ${kindOf(row.block.id)}`
+      } else {
+        const where = pick(['above', 'after', 'after', 'first'] as const)
+        if (childTagsUnder(ctx, where === 'first' ? row.block.id : row.placement.parentId!).length > 0) continue
+        const content = row.block.content
+        if (where === 'above' && content === '') continue
+        // A third of the time the caret splits the name.
+        const cut = where === 'after' && content.length > 1 && random() < 0.33 ? 1 : content.length
+        key = configSplitEdit(kind, {
+          row,
+          list,
+          children: where === 'first' ? (before.get(listKey(row.block.id)) ?? null) : null,
+          head: where === 'above' ? '' : content.slice(0, cut),
+          tail: where === 'above' ? content : content.slice(cut),
+          before: content,
+          where,
+          made: ids,
+          task: null,
+          hidden: hiddenOf,
+        })
+        // What keeps the main process's way: a name split, a first row, a
+        // definition, a Template's row, a list a view orders.
+        if (where === 'first' || cut !== content.length || kind === 'definition' || kind === 'in-template' || row.view !== undefined) {
+          expect(key, `step ${step}: ${kind} ${where}`).toBeNull()
+          if (row.view !== undefined && kind === 'tag') leftBySort++
+          continue
+        }
+      }
+      if (key === null) continue
+      const window = landed(before, key)
+      const copiesBefore = new Set(db.prepare('SELECT id FROM blocks WHERE template_source_id IS NOT NULL').pluck().all() as string[])
+      try {
+        applyOutlineEdit(ctx, key.edit)
+      } catch (err) {
+        failures.push(`step ${step}: ${label} refused: ${String(err)}`)
+        expect(differences(before, everyList(ctx))).toEqual([])
+        continue
+      }
+      // A row made in a tag's subtree brings the tag's Template to each block
+      // carrying it (`syncTagTemplate`): the copies it makes land with the
+      // change set (P4, What lands with the change set).
+      const holders = (db.prepare('SELECT b.id, p.parent_id FROM placements p JOIN blocks b ON b.id = p.block_id WHERE b.template_source_id IS NOT NULL').all() as Array<{ id: string; parent_id: string }>)
+        .filter((c) => !copiesBefore.has(c.id))
+        .map((c) => c.parent_id)
+      const leave = new Set([...elsewhere(key.edit, before, new Set()), ...holders])
+      expect(differences(window, everyList(ctx), leave, touchedBy(key.edit), new Set(holders.map(listKey))), `step ${step}: ${JSON.stringify(key.edit)}`).toEqual([])
+      made[label] = (made[label] ?? 0) + 1
+    }
+    console.log('configuration walk', JSON.stringify({ refused, made, leftBySort }))
+    expect(failures).toEqual([])
+    // Each refusal and each row made met often enough to hold its rule.
+    for (const k of ['definition indent', 'definition outdent', 'slot indent', 'slot outdent', 'in-fields outdent', 'in-template outdent']) expect(refused[k] ?? 0, k).toBeGreaterThan(2)
+    for (const k of ['tag', 'in-fields', 'slot fields', 'slot template']) expect(made[k] ?? 0, k).toBeGreaterThan(2)
+    expect(leftBySort).toBeGreaterThan(2)
+  }, 120_000)
 })

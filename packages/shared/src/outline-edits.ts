@@ -6,11 +6,12 @@
 // made of them, which the main process's prediction test holds.
 
 import { generateKeyBetween, generateNKeysBetween } from 'fractional-indexing'
-import type { Block, BlockWithPlacement, TaskState } from './types/block.js'
+import type { Block, BlockWithPlacement, Placement, TaskState } from './types/block.js'
+import { FIELDS_KIND, TEMPLATE_KIND } from './types/block.js'
 import type { CreateOp, MoveOp, NoteOp, OutlineEdit, OutlineOp, ReifyOp, RestoreOp, TaskOp, TextOp, TrashOp, UnwrapOp } from './types/outline-edit.js'
 import { isNoView } from './types/view.js'
 import { contentKind } from './content-kind.js'
-import { LIBRARY_BLOCK_ID } from './constants/index.js'
+import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID } from './constants/index.js'
 
 /** A whole text that is one file link (`db/links.ts`): a file's row. */
 const SOLE_FILE_LINK = /^\[\[file:([^\]]+)\]\[((?:[^\]]|\]\u200B)*)\]\]$/
@@ -163,6 +164,84 @@ export function splitEdit(s: Split): KeyEdit | null {
   const lists = new Map<string, readonly BlockWithPlacement[]>()
   if (where === 'first') lists.set(listKey(row.block.id), s.children!)
   return { edit: { ops }, lists, rows: new Map([[create.placementId, madeRow(create, links)]]) }
+}
+
+/**
+ * Where a row stands among the rows that configure tags and fields (backlog,
+ * Performance, filed 2026-10-26 from P4's Decide first 4): a tag's row on the
+ * Tags page, a definition in Properties, a tag's Fields or Template, or a row
+ * directly in one of them. Null for every other row, which the outline's
+ * rules above take or leave to the main process.
+ */
+export type ConfigRow = 'tag' | 'definition' | 'slot' | 'in-fields' | 'in-template'
+
+/** What the window knows of the rows above a row: the kind of its parent, and whether its parent and grandparent are live tags. */
+export interface ConfigPlace {
+  parentKind: string | null
+  parentIsTag: boolean
+  grandparentIsTag: boolean
+}
+
+export function configRowOf(row: { block: Pick<Block, 'kind'>; placement: Pick<Placement, 'parentId'> | null }, place: ConfigPlace): ConfigRow | null {
+  const parent = row.placement?.parentId ?? null
+  if (parent === null) return null
+  if (parent === TAGS_BLOCK_ID) return 'tag'
+  if (parent === PROPERTIES_BLOCK_ID) return 'definition'
+  const kind = row.block.kind ?? null
+  if (place.parentIsTag && (kind === FIELDS_KIND || kind === TEMPLATE_KIND)) return 'slot'
+  if (place.grandparentIsTag && place.parentKind === FIELDS_KIND) return 'in-fields'
+  if (place.grandparentIsTag && place.parentKind === TEMPLATE_KIND) return 'in-template'
+  return null
+}
+
+/**
+ * Tab (`indent`) or Shift+Tab (`outdent`) on a configuration row that the
+ * main process always refuses (`movePlacement`): a definition keeps its place
+ * in Properties (`leaveProperties`), a tag's Fields and Template stay on it,
+ * and a row of either stays in it. The window rings at the key and sends
+ * nothing.
+ */
+export function configMoveRefused(kind: ConfigRow, gesture: 'indent' | 'outdent'): boolean {
+  if (kind === 'definition' || kind === 'slot') return true
+  return gesture === 'outdent' && (kind === 'in-fields' || kind === 'in-template')
+}
+
+/**
+ * Enter on a configuration row, at the key: an empty row above it, or after
+ * it with the caret at its end, on a tag's row in a Tags list in your order
+ * and on a row of a tag's Fields. Null for the rest, which keeps the main
+ * process's way: a text the key would write (a tag's or a field's name,
+ * which every row carrying it reads, and which another's name refuses), a
+ * first row under the row, a definition (the window marks one by a read), a
+ * row of a tag's Template, and a list a view orders.
+ */
+export function configSplitEdit(kind: ConfigRow, s: Split): KeyEdit | null {
+  if (kind !== 'tag' && kind !== 'in-fields') return null
+  if (s.where === 'first') return null
+  if (s.where === 'after' && (s.tail !== '' || s.head !== s.before)) return null
+  return splitEdit(s)
+}
+
+/**
+ * Enter on a tag's Fields or Template, at the key: an empty first row inside
+ * it (docs/plans/tag-page-config-only.md, 3), whose rows are `rows` (null
+ * when the window hasn't read them). Null when they are unread, or the
+ * container's list is one a view orders.
+ */
+export function slotEdit(
+  container: BlockWithPlacement,
+  rows: readonly BlockWithPlacement[] | null,
+  made: { blockId: string; placementId: string; at: number },
+  hidden?: HiddenOf,
+): KeyEdit | null {
+  const kind = container.block.kind ?? null
+  if ((kind !== FIELDS_KIND && kind !== TEMPLATE_KIND) || !isNoView(container.block.view)) return null
+  const own = rows ?? (container.facts?.children === 0 ? [] : null)
+  if (own === null) return null
+  const position = keyBetween(null, own[0]?.placement.position ?? null, hidden?.(listKey(container.block.id)))
+  if (position === null) return null
+  const op: CreateOp = { kind: 'create', blockId: made.blockId, placementId: made.placementId, parentId: container.block.id, position, content: '', at: made.at, task: null }
+  return { edit: { ops: [op] }, lists: new Map([[listKey(container.block.id), own]]), rows: new Map([[op.placementId, madeRow(op, {})]]) }
 }
 
 /** The wrapper a clone becomes under a Tab, as the window makes it: its id, its text, its time. */
