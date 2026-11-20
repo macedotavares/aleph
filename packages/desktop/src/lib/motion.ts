@@ -14,6 +14,8 @@ export const MOTION = {
   base: 0.18,
   /** Slow fades: the graph's backdrop, the clone warning leaving. */
   flow: 0.28,
+  /** A wait for a pointer or a scroll to be still: `--motion-settle`. */
+  settle: 0.2,
   /** cubic-bezier(0.16, 0.84, 0.28, 1) — matches `--ease-out`. */
   ease: [0.16, 0.84, 0.28, 1] as [number, number, number, number],
 }

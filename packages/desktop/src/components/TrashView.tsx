@@ -19,6 +19,7 @@ import { OutlineItem } from "./OutlineItem.js";
 import { ConfirmDialog } from "./ConfirmDialog.js";
 import { OutlinerShell } from "./outliner/OutlinerShell.js";
 import { ExpansionDepthBoundary } from "../contexts/ExpansionDepthContext.js";
+import { useScrollingFlag } from "../hooks/useScrollingFlag.js";
 
 // The Trash (TV1, docs/plans/trash-view.md): every trashed block, newest
 // first, listed from the index, which keeps their rows (EA4,
@@ -60,6 +61,9 @@ const readTrash = (windows: ReadonlyArray<readonly [number, number]>) => localDa
 const TRASH_TOPICS = [TRASH_TOPIC];
 
 export function TrashView() {
+  // Marks the view while its scroller moves, so an entry's buttons wait for
+  // the scroll under the pointer too (D123).
+  const viewRef = useScrollingFlag<HTMLDivElement>();
   const [asking, setAsking] = useState<{ ids: string[]; all: boolean } | null>(
     null,
   );
@@ -182,7 +186,7 @@ export function TrashView() {
   );
 
   return (
-    <div className="trash-view">
+    <div className="trash-view" ref={viewRef}>
       <div className="trash-header">
         <div className="section-title">Trash</div>
         {held.length > 0 && (

@@ -154,6 +154,12 @@ test('an entry’s buttons wait for the pointer to settle, a scroll under it sho
     expect(scrolling.length).toBeGreaterThan(60)
     expect(scrolling.filter((f) => f.opacity > 0.05), JSON.stringify(frames)).toEqual([])
 
+    // The scroll over and the pointer still, the entry now under it shows
+    // its buttons: the scroll's wait, then the pointer's.
+    recording = recordButtons(page, 1200)
+    frames = await recording
+    expect(frames[frames.length - 1]!.opacity, JSON.stringify(frames)).toBe(1)
+
     // Focus, where a key acts: at once.
     await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 5, y: 5 })
     await page.waitForTimeout(400)

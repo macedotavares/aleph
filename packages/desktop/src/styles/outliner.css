@@ -1873,7 +1873,8 @@ code.inline-code {
    their place, so the time never shifts. Under the pointer they wait for
    it to settle, then fade in over `quick`, and leave over `quick` (D123,
    your word of 2026-11-16: a scroll under a still pointer flickered them
-   beside each entry it passed). Focus shows them at once. */
+   beside each entry it passed), and the wait starts again after each
+   scroll, as the pointer's does (2026-11-20). Focus shows them at once. */
 .trash-entry-line .trash-entry-action {
   flex: none;
   width: 22px;
@@ -1884,7 +1885,11 @@ code.inline-code {
   transition: opacity var(--motion-quick) var(--ease-out);
 }
 
-.trash-entry:hover .trash-entry-action {
+/* Not while the view scrolls, and for `settle` after (`useScrollingFlag`):
+   a notch of a wheel or a step of a glide can leave one entry under the
+   pointer for longer than the wait. `:where` keeps the rule as light as it
+   was, so focus below still wins. */
+:where(.trash-view:not([data-scrolling])) .trash-entry:hover .trash-entry-action {
   opacity: 1;
   transition-delay: var(--motion-settle);
 }
