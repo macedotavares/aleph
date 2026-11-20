@@ -68,7 +68,7 @@ struct NodePage: View {
             .outlineType()
         }
         .titleOnceScrolled(title ?? node.title)
-        .captureButton()
+        .bottomBar()
         .onAppear { openAllForScreenshots(in: s) }
     }
 
@@ -108,7 +108,7 @@ struct NodePage: View {
 }
 
 /// A day's page title, `Tuesday, 21 October`, from its date.
-func dayTitle(_ day: String) -> String? {
+nonisolated func dayTitle(_ day: String) -> String? {
     let parts = day.split(separator: "-").compactMap { Int($0) }
     guard parts.count == 3,
           let date = Calendar(identifier: .gregorian).date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))

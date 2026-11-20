@@ -1,0 +1,33 @@
+{
+  "about": "Where a search result's line starts so its match shows: the Mac's matchLineStart (packages/desktop/src/lib/match-line.ts, at its LINE and BEFORE below) and the phraseRanges it reads (packages/shared/src/word-match.ts). match-line.test.ts runs them on the Mac, MatchLineTests.swift on the phone (packages/mobile/Aleph/MatchLine.swift). Offsets are UTF-16, as JavaScript's. Every value was computed by the TypeScript rule: a case the rule answers differently is wrong in this file.",
+  "line": 60,
+  "before": 16,
+  "phrases": [
+    {"text":"Porque é que deixei de escrever","query":"porque e que deixei","ranges":[[0,19]]},
+    {"text":"organizar as notas","query":"organizar notas","ranges":[]},
+    {"text":"A Lusomar só abre a loja; a lusomar loja abre","query":"lusomar loja","ranges":[[28,40]]},
+    {"text":"Reuniões de equipa","query":"reunião de equipa","ranges":[[0,18]]},
+    {"text":"Reunia\u0303o de equipa","query":"reuniao de equipa","ranges":[]},
+    {"text":"😀 pedido da Marta, e outro pedido da Marta","query":"pedido da marta","ranges":[[3,18],[28,43]]},
+    {"text":"Lusomar","query":"lusomar","ranges":[]},
+    {"text":"","query":"a b","ranges":[]}
+  ],
+  "starts": [
+    {"text":"Lusomar, o projecto antigo, que ficou parado quando a loja abriu e ninguém voltou a ele durante o verão inteiro.","query":"lusomar","ranges":[[0,7]],"start":0},
+    {"text":"Segundo, o calendário dos clientes: a reunião de equipa decide as acções da próxima semana. Na semana seguinte a Lusomar fecha as contas, e depois o armazém faz o inventário do ano inteiro.","query":"lusomar","ranges":[[113,120]],"start":95},
+    {"text":"Segundo, o calendário dos clientes: a reunião de equipa decide as acções da próxima semana, e cada pedido passa pela Marta antes de chegar ao armazém. Segundo, o calendário dos clientes: a reunião de equipa decide as acções da próxima semana, e cada pedido passa pela Marta antes de chegar ao armazém. Depois do fecho do mês, as faturas seguem para a contabilidade com uma semana. A Lusomar só abre a loja depois da feira, e o resto espera.","query":"lusomar","ranges":[[383,390]],"start":365},
+    {"text":"Uma linha longa sobre muitas coisas, com calma, antes de chegar ao fim onde diz Lusomar","query":"lusomar","ranges":[[80,87]],"start":64},
+    {"text":"Uma linha que termina no carácter sessenta com a ....Lusomar","query":"lusomar","ranges":[[53,60]],"start":0},
+    {"text":"Uma linha que termina no carácter sessenta com a .....Lusomar","query":"lusomar","ranges":[[54,61]],"start":34},
+    {"text":"Depois do fecho do mês, as faturas seguem para a contabilidade com uma semana. A Lusomar só abre a loja depois da feira.","query":"lusomar loja","ranges":[[81,88],[99,103]],"start":63},
+    {"text":"Depois do fecho do mês, as faturas seguem para a contabilidade com uma semana. A Lusomar só abre a loja depois da feira.","query":"loja lusomar","ranges":[[81,88],[99,103]],"start":63},
+    {"text":"Uma reunião longa com a equipa inteira sobre o calendário do ano, e depois as Reuniões de equipa","query":"reunioes de equipa","ranges":[[4,11],[24,30],[78,96]],"start":61},
+    {"text":"Depois do fecho do mês, as faturas seguem para a contabilidade com uma semana. A Lusomar só abre a loja depois da feira.","query":"lusomra","near":["lusomar"],"ranges":[[81,88]],"start":63},
+    {"text":"A long row about many things, at length, before it names the meadow, and then goes on.","query":"meadow notes","ranges":[[61,67]],"start":41},
+    {"text":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx meadow and more","query":"meadow","ranges":[[81,87]],"start":81},
+    {"text":"Nada aqui se parece com o que se procura, por mais longa que a linha seja até ao fim.","query":"lusomar","ranges":[],"start":0},
+    {"text":"😀😀😀 Uma linha com caras no início, e depois muito texto até que por fim aparece a Lusomar","query":"lusomar","ranges":[[85,92]],"start":67},
+    {"text":"Uma linha com espaços\u00a0que não quebram, e\ttabulações pelo meio, antes de chegar à Lusomar","query":"lusomar","ranges":[[81,88]],"start":63},
+    {"text":"Configurar o terminal da loja, as contas e por fim as referências Multibanco da Lusomar","query":"banco","ranges":[[71,76]],"start":54}
+  ]
+}

@@ -1,5 +1,5 @@
 {
-  "about": "The search rule's cases (docs/plans/s5-one-search.md, The rule): a text's words as the rule cuts them, and whether a text holds what was typed. The desktop's tests run them (packages/shared/src/search-words.test.ts); the phone's search (M6) runs them too. A text here is what a row shows: a link already read as its label.",
+  "about": "The search rule's cases (docs/plans/s5-one-search.md, The rule): a text's words as the rule cuts them, and whether a text holds what was typed. The desktop's tests run them (packages/shared/src/search-words.test.ts); the phone's search runs them too (packages/mobile/Aleph/SearchWords.swift). `variants`, `kinds`, `ranked` and `marks` were computed by the rule itself; a case the rule answers differently is wrong here, never there. A text here is what a row shows: a link already read as its label.",
   "words": [
     { "text": "pedido da Marta Miranda", "words": ["pedido", "da", "marta", "miranda"] },
     { "text": "Reunião de equipa", "words": ["reuniao", "de", "equipa"] },
@@ -36,5 +36,63 @@
     { "text": "createPlacement and block_tags", "query": "createpl", "match": true },
     { "text": "createPlacement and block_tags", "query": "tags block", "match": true },
     { "text": "", "query": "a", "match": false }
+  ],
+  "variants": [
+    {"word": "reuniao", "variants": ["reuniaes", "reuniaos", "reunioes"]},
+    {"word": "reunioes", "variants": ["reuniao", "reunioe", "reunioeses"]},
+    {"word": "papel", "variants": ["papeis", "papels"]},
+    {"word": "nuvem", "variants": ["nuvems", "nuvens"]},
+    {"word": "city", "variants": ["cities", "citys"]},
+    {"word": "flor", "variants": ["flores", "flors"]},
+    {"word": "notes", "variants": ["note", "noteses"]},
+    {"word": "projecto", "variants": ["projectos", "projeto", "projetos"]},
+    {"word": "projetos", "variants": ["projecto", "projectos", "projectoses", "projeto", "projetoses"]},
+    {"word": "fatura", "variants": ["factura", "facturas", "faturas"]},
+    {"word": "actividades", "variants": ["actividade", "actividadeses", "atividade", "atividades", "atividadeses"]},
+    {"word": "casa", "variants": ["casas"]},
+    {"word": "box", "variants": ["boxes", "boxs"]},
+    {"word": "animais", "variants": ["animai", "animaises", "animal"]},
+    {"word": "da", "variants": []},
+    {"word": "mais", "variants": ["mai", "maises"]}
+  ],
+  "kinds": [
+    {"text": "Lusomar", "query": "lusomar", "kind": 0},
+    {"text": "Lusomar, o projecto antigo", "query": "lusomar", "kind": 1},
+    {"text": "Loja online Lusomar", "query": "lusomar", "kind": 3},
+    {"text": "Loja online Lusomar", "query": "loja online", "kind": 1},
+    {"text": "Loja online Lusomar", "query": "online lusomar", "kind": 2},
+    {"text": "Loja online Lusomar", "query": "lusomar loja", "kind": 3},
+    {"text": "Noemi Sandoval", "query": "noemi s", "kind": 1},
+    {"text": "Noemi Sandoval", "query": "sandoval", "kind": 3},
+    {"text": "Reunião com a Lusomar", "query": "reunioes", "kind": 3},
+    {"text": "Projecto Lusomar", "query": "projeto", "kind": 3},
+    {"text": "pedido da Marta Miranda", "query": "pedido da marta", "kind": 1},
+    {"text": "pedido da Marta Miranda", "query": "marta pedido", "kind": 3},
+    {"text": "Ana Costa", "query": "ana costa", "kind": 0},
+    {"text": "Ana Costa", "query": "ana costar", "kind": null},
+    {"text": "Multibanco", "query": "banco", "kind": null},
+    {"text": "", "query": "", "kind": null}
+  ],
+  "ranked": [
+    {"items": ["Loja online Lusomar", "Lusomar", "Reunião com a Lusomar", "Lusomar, o projecto antigo", "Receita de bacalhau"], "query": "lusomar", "ranked": [{"item": "Lusomar", "match": 0}, {"item": "Lusomar, o projecto antigo", "match": 1}, {"item": "Loja online Lusomar", "match": 3}, {"item": "Reunião com a Lusomar", "match": 3}]},
+    {"items": ["Noemi Sandoval", "Noelia Ruiz", "Noémia", "Noemi: anything else? No? Thanks everyone.", "Ana"], "query": "noe", "ranked": [{"item": "Noemi Sandoval", "match": 1}, {"item": "Noelia Ruiz", "match": 1}, {"item": "Noémia", "match": 1}, {"item": "Noemi: anything else? No? Thanks everyone.", "match": 1}]},
+    {"items": ["Loja online Lusomar", "Receita de bacalhau", "Multibanco"], "query": "lusomra", "ranked": [{"item": "Loja online Lusomar", "match": 4}]},
+    {"items": ["Loja online Lusomar", "Receita de bacalhau", "Configurar as referências Multibanco"], "query": "banco", "ranked": [{"item": "Configurar as referências Multibanco", "match": 5}]},
+    {"items": ["pessoa", "empresa", "reunião", "tarefa", "receita", "livro"], "query": "reunioes", "ranked": [{"item": "reunião", "match": 3}]},
+    {"items": ["pessoa", "empresa", "reunião"], "query": "", "ranked": [{"item": "pessoa", "match": null}, {"item": "empresa", "match": null}, {"item": "reunião", "match": null}]},
+    {"items": ["bacalhau", "bacalhoada"], "query": "bacalahu", "ranked": [{"item": "bacalhau", "match": 4}]}
+  ],
+  "marks": [
+    {"text": "Noemi Sandoval", "query": "noe", "ranges": [[0, 3]]},
+    {"text": "Loja online Lusomar", "query": "loja online", "ranges": [[0, 11]]},
+    {"text": "pedido da Marta Miranda", "query": "pedido da marta", "ranges": [[0, 15]]},
+    {"text": "Reuniões de equipa", "query": "reunião", "ranges": [[0, 8]]},
+    {"text": "Zé Carlos, 1:1 (24 Ago)", "query": "ze", "ranges": [[0, 2]]},
+    {"text": "A Lusomar só abre a loja depois da feira", "query": "lusomar loja", "ranges": [[2, 9], [20, 24]]},
+    {"text": "Configurar as referências Multibanco", "query": "banco", "ranges": [[31, 36]]},
+    {"text": "Projecto Lusomar", "query": "projeto", "ranges": [[0, 8]]},
+    {"text": "Loja online Lusomar", "query": "lusomra", "near": ["lusomar"], "ranges": [[12, 19]]},
+    {"text": "naïve café", "query": "naive cafe", "ranges": [[0, 10]]},
+    {"text": "e-mail à Ação Social", "query": "acao", "ranges": [[9, 13]]}
   ]
 }

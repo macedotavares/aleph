@@ -6,6 +6,7 @@ enum Route: Hashable {
     case today
     case node(String)
     case diagnostics
+    case search
     #if DEBUG
     /// `-AlephDay 2026-11-18`: a day's page, to check it by screenshot.
     case day(String)
@@ -27,11 +28,22 @@ final class Navigator {
         if let id = UserDefaults.standard.string(forKey: "AlephRoute") { path = id == "root" ? [] : [.node(id)] }
         if let day = UserDefaults.standard.string(forKey: "AlephDay") { path = [.day(day)] }
         if UserDefaults.standard.bool(forKey: "AlephChooseFolder") { path = []; choosingFolder = true }
+        // `-AlephSearch <words>` opens on Search with those words, to check it by screenshot.
+        if UserDefaults.standard.string(forKey: "AlephSearch") != nil { path = [.today, .search] }
         #endif
     }
 
     func open(_ id: String) {
         path.append(.node(id))
+    }
+
+    /// Search: back to the Search page already in the stack, its words kept, or a new one.
+    func search() {
+        if let i = path.lastIndex(of: .search) {
+            path.removeSubrange((i + 1)...)
+        } else {
+            path.append(.search)
+        }
     }
 }
 
@@ -105,6 +117,7 @@ struct RootView: View {
                             // A day opened from the Calendar is a day's page, with its controls.
                             if let day = graph.derived.dayOf[id] { DayPage(start: day) } else { NodePage(id: id) }
                         case .diagnostics: DiagnosticsView()
+                        case .search: SearchPage()
                         #if DEBUG
                         case .day(let day): DayPage(start: day)
                         #endif
@@ -162,7 +175,7 @@ struct SidebarView: View {
                 }
             }
             .refreshable { await graph.refresh() }
-            .captureButton()
+            .bottomBar()
         }
     }
 
@@ -188,13 +201,16 @@ struct SidebarView: View {
     }
 }
 
-/// The capture button, at the foot of every screen: a capture lands under
-/// today whatever the screen.
-private struct CaptureButton: ViewModifier {
+/// The bottom bar of every screen: Search at its leading end, Capture at its
+/// trailing end. A capture lands under today whatever the screen.
+private struct BottomBar: ViewModifier {
     @Environment(Navigator.self) private var nav
 
     func body(content: Content) -> some View {
         content.toolbar {
+            ToolbarItem(placement: .bottomBar) {
+                Button("Search", systemImage: "magnifyingglass") { nav.search() }
+            }
             ToolbarSpacer(.flexible, placement: .bottomBar)
             ToolbarItem(placement: .bottomBar) {
                 Button("Capture", systemImage: "square.and.pencil") { nav.capturing = true }
@@ -204,7 +220,7 @@ private struct CaptureButton: ViewModifier {
 }
 
 extension View {
-    func captureButton() -> some View {
-        modifier(CaptureButton())
+    func bottomBar() -> some View {
+        modifier(BottomBar())
     }
 }

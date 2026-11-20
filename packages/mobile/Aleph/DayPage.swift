@@ -86,7 +86,7 @@ private struct DayContent: View {
                 .outlineType()
             }
             .titleOnceScrolled(title)
-            .captureButton()
+            .bottomBar()
         }
     }
 }

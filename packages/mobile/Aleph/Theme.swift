@@ -34,6 +34,8 @@ nonisolated enum Ink {
     /// Inline code's and a code block's ground: the ink at 7 %.
     static let codeGround = Color(light: 0x15161e, dark: 0xe8e9f2, lightOpacity: 0.07, darkOpacity: 0.07)
     static let highlight = Color(light: 0xfce765, dark: 0xdcbc33, lightOpacity: 0.8, darkOpacity: 0.32)
+    /// What a search found, as the desktop's `--mark`: the accent at 20 % light, 28 % dark.
+    static let mark = Color(light: 0x3c4ac4, dark: 0x8b94f5, lightOpacity: 0.2, darkOpacity: 0.28)
 }
 
 /// A tag colour's three uses: a chip's text and ground, and a tagged row's bullet.

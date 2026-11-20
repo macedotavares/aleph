@@ -2690,7 +2690,14 @@ it.
   keep one writer. Until a capture is filed, the phone shows it as pending
   under its day.
 - **Search** starts as keyword search, over an index the phone builds from
-  the snapshot. The embedding model stays possible on iOS through ONNX.
+  the snapshot. Built on 2026-11-20: a Search button at the foot of every
+  screen opens a page whose field finds nodes by their text, other names
+  and note with the desktop's rule (S5), names first, the calendar's
+  years, months and days among them. Each result is a row with what
+  matched marked: its text at most four lines from just before its match,
+  its note at most two, and its tags and path under it, a long path
+  keeping its end. The index is built from the snapshot at each read, and M6 builds it from the
+  phone's store. The embedding model stays possible on iOS through ONNX.
 - **Its outline is a second renderer**, the one documented exception to
   §3.11, kept small because it never edits.
 - **iPhone only, through iCloud Drive**, installed by TestFlight in this

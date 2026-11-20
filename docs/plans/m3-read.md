@@ -77,6 +77,7 @@ checked by screenshot against the desktop.
 | Code block | mono, ink 7 % ground, radius 6 | same, no syntax colours |
 | Quote | 3 px rule at the left | same |
 | Search node | a Search panel, then the results as rows | the results as rows |
+| Search result | Cmd+F: one line, from a few words before its match when the match lies past the line, marked; tags and path under it, a long path as first › … › last | the row, its text four lines and its note two, each from "…" a few words before its match when it lies past them, marked; its tags and path on one line under its text, a long path as … › its last crumbs |
 | Day | label 19 px semibold, no bullet | the date as the page's title |
 | Text | system 15 px, line 1.5 | system body a Dynamic Type step above the system's (19 pt at the default size), 3 pt leading, 12 pt between rows; bullets and boxes scale with it |
 | Indent | 24 px a level, a 1 px guide | same |

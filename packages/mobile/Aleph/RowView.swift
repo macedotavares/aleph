@@ -1,5 +1,15 @@
 import SwiftUI
 
+/// A search result's decoration on its row (docs/plans/m5-phone-search.md,
+/// decision 14): what was typed, the words a typo was read as, the path's crumbs
+/// under it, and the Search page's column in points, which sets how much four lines hold.
+nonisolated struct RowSearch: Sendable {
+    let query: String
+    let near: [String]
+    let crumbs: [String]?
+    var width: CGFloat = 0
+}
+
 /// One row of a page's outline: the bullet, which opens the row's children
 /// in place, a task's box, the text with its tags, the note, and, while
 /// open, the fields. A tap anywhere else opens the row's node. A capture
@@ -9,6 +19,8 @@ struct RowView: View {
     let node: SnapshotNode
     let isOpen: Bool
     var pending = false
+    /// Set on a search's result: its matches marked, its text cut to four lines, its tags and path under it.
+    var search: RowSearch? = nil
     let toggle: () -> Void
 
     @Environment(Graph.self) private var graph
@@ -17,6 +29,10 @@ struct RowView: View {
     @ScaledMetric(relativeTo: .body) private var line: CGFloat = 22
     /// Half the space between two rows, above and below each.
     @ScaledMetric(relativeTo: .body) private var gap: CGFloat = 6
+    /// Face's body and footnote at the default size, scaled as the text is:
+    /// what the four lines and the note's two hold (`MatchLine.budget`).
+    @ScaledMetric(relativeTo: .body) private var bodySize: CGFloat = 17
+    @ScaledMetric(relativeTo: .footnote) private var noteSize: CGFloat = 13
 
     /// The desktop's 24 px a level.
     static let indent: CGFloat = 24
@@ -31,12 +47,49 @@ struct RowView: View {
                     .padding(.trailing, 8)
             }
             VStack(alignment: .leading, spacing: 3) {
-                RowContent(id: shownId, node: shown)
+                if let s = search {
+                    let budget = MatchLine.budget(lines: 4, width: textWidth(s), size: bodySize)
+                    let ranges = SearchWords.matchRanges(shown.title, s.query, s.near)
+                    let from = MatchLine.cut(shown, query: s.query, ranges: ranges, line: budget, before: MatchLine.lead(budget: budget))
+                    RowContent(id: shownId, node: shown, marks: ranges, from: from, showTags: false, lines: 4)
+                    let chips = RowText.chips(shown.tags, of: graph.snapshot?.tags ?? [:])
+                    if chips != nil || s.crumbs != nil {
+                        // The chips whole, then the path, a long one keeping its end (decision 17).
+                        HStack(spacing: 0) {
+                            if let chips {
+                                Text(chips).lineLimit(1).fixedSize()
+                            }
+                            if chips != nil, s.crumbs != nil {
+                                Text("  ").font(Face.text(.footnote))
+                            }
+                            if let crumbs = s.crumbs {
+                                Text(SearchIndex.pathLine(crumbs, limit: pathLimit(s, tags: shown.tags ?? [])))
+                                    .font(Face.text(.footnote))
+                                    .foregroundStyle(Ink.faint)
+                                    .lineLimit(1)
+                                    .truncationMode(.head)
+                            }
+                        }
+                    }
+                } else {
+                    RowContent(id: shownId, node: shown)
+                }
                 if let note = node.note, !note.isEmpty {
-                    Text(note)
-                        .font(Face.text(.footnote))
-                        .foregroundStyle(Ink.muted)
-                        .lineSpacing(2)
+                    if let s = search {
+                        let noteBudget = MatchLine.budget(lines: 2, width: textWidth(s), size: noteSize)
+                        let noteMarks = SearchWords.matchRanges(note, s.query, s.near)
+                        let from = MatchLine.start(note, s.query, noteMarks, line: noteBudget, before: MatchLine.lead(budget: noteBudget))
+                        Text(RowText.marked(note, noteMarks, from: from))
+                            .font(Face.text(.footnote))
+                            .foregroundStyle(Ink.muted)
+                            .lineSpacing(2)
+                            .lineLimit(2)
+                    } else {
+                        Text(note)
+                            .font(Face.text(.footnote))
+                            .foregroundStyle(Ink.muted)
+                            .lineSpacing(2)
+                    }
                 }
                 if isOpen, let filter = node.filter, node.kind != "search" {
                     FilterLine(filter: filter)
@@ -55,6 +108,19 @@ struct RowView: View {
         .contentShape(Rectangle())
         .onTapGesture { if !pending { nav.open(shownId) } }
         .accessibilityHint(pending ? "Waiting for the Mac to file it" : "")
+    }
+
+    /// The row's text column on the Search page: its width less the bullet's
+    /// column (24 + 4) and a task's box with its padding; 0 while unknown.
+    private func textWidth(_ s: RowSearch) -> CGFloat {
+        s.width <= 0 ? 0 : s.width - 28 - (node.task != nil ? line + 2 : 0)
+    }
+
+    /// What the path's line holds beside the tag chips: one footnote line,
+    /// less each chip (its name and 4 for its icon and gaps) and the 2 spaces before the path.
+    private func pathLimit(_ s: RowSearch, tags: [String]) -> Int {
+        let line = MatchLine.budget(lines: 1, width: textWidth(s), size: noteSize)
+        return line - tags.reduce(0) { $0 + $1.utf16.count + 4 } - (tags.isEmpty ? 0 : 2)
     }
 
     private var bullet: some View {
@@ -153,6 +219,12 @@ struct RowContent: View {
     let id: String
     let node: SnapshotNode
     var font: Font = Face.text(.body)
+    /// A search's matches, and where the text starts (`RowText.text`); a code block takes neither.
+    var marks: [Range<Int>] = []
+    var from = 0
+    var showTags = true
+    /// At most this many lines, on a search's result.
+    var lines: Int? = nil
 
     @Environment(Graph.self) private var graph
     /// Leading near the desktop's line 1.5.
@@ -163,6 +235,7 @@ struct RowContent: View {
         case "code":
             Text(node.runs?.first?.s ?? node.title)
                 .font(Face.code(.callout))
+                .lineLimit(lines)
                 .padding(.vertical, 6)
                 .padding(.horizontal, 8)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -179,8 +252,12 @@ struct RowContent: View {
     }
 
     private var text: some View {
-        RowText.text(of: node, tags: graph.snapshot?.tags ?? [:], icons: graph.siteIcons, isTag: graph.derived.tagOf[id] != nil)
+        RowText.text(
+            of: node, tags: graph.snapshot?.tags ?? [:], icons: graph.siteIcons, isTag: graph.derived.tagOf[id] != nil,
+            showTags: showTags, marks: marks, from: from
+        )
             .font(font)
+            .lineLimit(lines)
             .lineSpacing(leading)
             .foregroundStyle(Ink.ink)
             .tint(Ink.accentHover)

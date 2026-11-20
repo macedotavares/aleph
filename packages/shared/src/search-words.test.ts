@@ -10,6 +10,7 @@ import {
   rankByWords,
   searchWords,
   typedWords,
+  wordMatchOf,
   wordVariants,
   wordsAt,
 } from './search-words.js'
@@ -17,6 +18,10 @@ import {
 const fixture = JSON.parse(readFileSync(new URL('../fixtures/search-words.json', import.meta.url), 'utf8')) as {
   words: Array<{ text: string; words: string[] }>
   matches: Array<{ text: string; query: string; match: boolean }>
+  variants: Array<{ word: string; variants: string[] }>
+  kinds: Array<{ text: string; query: string; kind: WordMatch | null }>
+  ranked: Array<{ items: string[]; query: string; ranked: Array<{ item: string; match: WordMatch | null }> }>
+  marks: Array<{ text: string; query: string; near?: string[]; ranges: Array<[number, number]> }>
 }
 
 describe('the search rule (S5)', () => {
@@ -28,6 +33,26 @@ describe('the search rule (S5)', () => {
     for (const c of fixture.matches) {
       expect(matchesWords(searchWords(c.text), typedWords(c.query)), `"${c.query}" in "${c.text}"`).toBe(c.match)
     }
+  })
+
+  it("gives each word the other forms the fixture says", () => {
+    for (const c of fixture.variants) expect([...wordVariants(c.word)].sort(), c.word).toEqual(c.variants)
+  })
+
+  it('reads how a text answers what was typed as the fixture says', () => {
+    for (const c of fixture.kinds) {
+      expect(wordMatchOf(searchWords(c.text), typedWords(c.query)), `"${c.query}" in "${c.text}"`).toBe(c.kind)
+    }
+  })
+
+  it('ranks a list held in memory as the fixture says', () => {
+    for (const c of fixture.ranked) {
+      expect(rankByWords(c.items, c.query, (s) => s).map(({ item, match }) => ({ item, match })), c.query).toEqual(c.ranked)
+    }
+  })
+
+  it('marks a text where the fixture says', () => {
+    for (const c of fixture.marks) expect(matchRanges(c.text, c.query, c.near ?? []), `"${c.query}" in "${c.text}"`).toEqual(c.ranges)
   })
 
   it('keeps where each word stands, so a mark lands on the text as written', () => {

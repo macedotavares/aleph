@@ -1030,6 +1030,8 @@ showed the setup works: `iCloud Drive/showoff`, with a link at
    on the phone as soon as possible: a keyword search over the snapshot
    ships ahead of EA15b part 2, its screen and its Swift copy of S5's rule
    kept by M6, which rebuilds only its word list on the phone's store.
+   The search over the snapshot shipped 2026-11-20: `SearchWords.swift`
+   and the Search page stay; M6 replaces `SearchIndex.build`.
 7. **M6 — The phone a peer** (L–XL, added 2026-10-22). After the efficiency
    refactor: the CRDT document on the phone (EA7 measures it there), the
    phone's store built from it, keyword search in that store, its search

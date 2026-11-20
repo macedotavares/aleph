@@ -1,8 +1,19 @@
 // A result's line starts where its match shows (Cmd+F; your Inbox, 2026-10-27).
 
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { matchRanges } from '@aleph/shared'
+import { matchRanges, phraseRanges } from '@aleph/shared'
 import { matchLineStart } from './match-line.js'
+
+// The cases the phone runs too (packages/mobile/AlephTests/MatchLineTests.swift),
+// read from the package root: under jsdom `import.meta.url` gives no usable path.
+const fixture = JSON.parse(readFileSync(resolve(process.cwd(), '../shared/fixtures/match-line.json'), 'utf8')) as {
+  line: number
+  before: number
+  phrases: Array<{ text: string; query: string; ranges: Array<[number, number]> }>
+  starts: Array<{ text: string; query: string; near?: string[]; ranges: Array<[number, number]>; start: number }>
+}
 
 const start = (text: string, query: string) => matchLineStart(text, query, matchRanges(text, query))
 
@@ -38,5 +49,18 @@ describe("a result's line", () => {
   it('starts at the match itself after a word longer than its lead', () => {
     const text = `${'x'.repeat(80)} meadow and more`
     expect(start(text, 'meadow')).toBe(text.indexOf('meadow'))
+  })
+})
+
+describe("the line rule's fixture, which the phone runs too", () => {
+  it('finds each phrase where the fixture says', () => {
+    for (const c of fixture.phrases) expect(phraseRanges(c.text, c.query), c.text).toEqual(c.ranges)
+  })
+
+  it('starts each line where the fixture says', () => {
+    for (const c of fixture.starts) {
+      expect(matchRanges(c.text, c.query, c.near ?? []), c.text).toEqual(c.ranges)
+      expect(matchLineStart(c.text, c.query, c.ranges), c.text).toBe(c.start)
+    }
   })
 })

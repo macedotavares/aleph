@@ -34,6 +34,8 @@ final class Graph {
     private(set) var state: State = .idle
     private(set) var reading: SnapshotReading?
     private(set) var derived: Derived = .empty
+    /// The words of every node the search finds, built at each read (docs/plans/m5-phone-search.md).
+    private(set) var search: SearchIndex = .empty
     /// The sites' icons the snapshot carries, decoded once a read, 16 points each.
     private(set) var siteIcons: [String: UIImage] = [:]
     /// When the snapshot in `reading` reached the phone.
@@ -57,6 +59,7 @@ final class Graph {
         self.folder = folder
         reading = nil
         derived = .empty
+        search = .empty
         let watch = ChangeWatch { [weak self] mechanism, detail in
             self?.notice(mechanism, detail)
         }
@@ -111,10 +114,13 @@ final class Graph {
             for i in notices.indices where notices[i].lagMs == nil && notices[i].at >= written {
                 notices[i].lagMs = notices[i].at.timeIntervalSince(written) * 1000
             }
+            async let built = SearchIndex.of(next.snapshot)
             let derived = await Derived.of(next.snapshot)
+            let search = await built
             let listed = await CaptureWriter.pending(folder: folder)
             reading = next
             self.derived = derived
+            self.search = search
             siteIcons = RowText.icons(of: next.snapshot)
             readAt = now
             footprintMB = memoryFootprintMB()

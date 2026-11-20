@@ -141,7 +141,7 @@ Search page.
     - a path that is the Library alone draws nothing;
     - a value with no place shows its holder's path, its holder and the field's name.
 
-    **A path too long for its line keeps its end** (your answer 5). This is a named difference from the Mac, whose `first › … › last` hid which meeting each "projecto" value sits in. The phone keeps the most last crumbs that fit, whole, after "… › ". The limit is what one footnote line holds beside the row's tag chips (`MatchLine.budget`, 42 characters at the default size with no tags). Should the line still run over, iOS cuts its start, so the end always shows.
+    **A path too long for its line keeps its end** (your answer 5). This is a named difference from the Mac, whose `first › … › last` hid which meeting each "projecto" value sits in. The phone keeps the most last crumbs that fit, whole, after "… › ", and never fewer than the last two: a value's holder and its field, a row's parent and the one above it. The first build kept one, and four of your nine "projecto" values under long meeting titles read "… › projecto" (corrected 2026-11-20, from the screenshots). The limit is what one footnote line holds beside the row's tag chips (`MatchLine.budget`, 42 characters at the default size with no tags). Should the line still run over, iOS cuts its start, so the end always shows.
 18. **Strings** (`docs/voice-and-words.md`): prompt `Search nodes…`; title
     `Search`; button `Search`; nothing typed `Nodes whose text, other names
     or note hold the words you type appear here.`; no results `No node holds
@@ -593,7 +593,8 @@ Root is left out. A path that is `["Library"]` alone, or has no crumbs, is nil.
 
 **`static func pathLine(_ crumbs: [String], limit: Int) -> String`**, lengths in UTF-16 units:
 - the crumbs joined with ` › `, when that is `limit` or less;
-- otherwise `… › ` and the most last crumbs whose join fits with it, at least the last one, whole. A last crumb too long alone stays whole after `… › `, and the line's head truncation (step 6) shows its end.
+- the crumbs joined, when there are two or fewer, whatever their length;
+- otherwise `… › ` and the most last crumbs whose join fits with it, never fewer than the last two, whole. A line still too long keeps its end through the line's head truncation (step 6).
 
 Also: in `packages/mobile/Aleph/NodePage.swift`, mark `func dayTitle`
 `nonisolated` (it uses only `Calendar` and `formatted`). Results, a path
@@ -658,7 +659,8 @@ Each case one `@Test`:
       - VALUE at 42: `"Home › Weekly Lusomar (2 Mar) › projecto"` (40 units, whole).
       - DAYROW at 60: whole. At 42: `"… › November › " + dayTitle("2026-11-19")!`.
       - VALUE2 at 60: `"… › " + dayTitle("2026-11-19")! + " › Ligar à Marta › projecto"`. At 42: `"… › Ligar à Marta › projecto"`.
-      - `pathLine(["Calendar", "A very long meeting title that runs well past the limit of the line"], limit: 42)`: `"… › A very long meeting title that runs well past the limit of the line"`.
+      - `pathLine(["Calendar", "A very long meeting title that runs well past the limit of the line"], limit: 42)`: `"Calendar › A very long meeting title that runs well past the limit of the line"`, two crumbs kept whole.
+      - `pathLine(["Calendar", "2026", "March", "Revisão do checkout Lusomar (23 Mar)", "projecto"], limit: 42)`: `"… › Revisão do checkout Lusomar (23 Mar) › projecto"`, the last two kept past the limit.
 
     These hold in British and American date formats (dayTitle runs 26 and 27 units).
 

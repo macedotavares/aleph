@@ -20,8 +20,13 @@ nonisolated enum RowText {
     /// a done task. A tag's own row shows its name as the desktop does, `_` as a space.
     /// A web link has its site's icon before it, from `icons`, or a globe
     /// (docs/plans/web-link-pill.md).
-    static func text(of node: SnapshotNode, tags: [String: Tag], icons: [String: UIImage] = [:], isTag: Bool = false, showTags: Bool = true) -> Text {
-        pieces(of: node, tags: tags, isTag: isTag, showTags: showTags).reduce(Text("")) { out, piece in
+    /// A search's result passes `marks`, what it found, and `from`, where its
+    /// text starts (`MatchLine.cut`), both in UTF-16 offsets of the text.
+    static func text(
+        of node: SnapshotNode, tags: [String: Tag], icons: [String: UIImage] = [:], isTag: Bool = false, showTags: Bool = true,
+        marks: [Range<Int>] = [], from: Int = 0
+    ) -> Text {
+        pieces(of: node, tags: tags, isTag: isTag, showTags: showTags, marks: marks, from: from).reduce(Text("")) { out, piece in
             switch piece {
             case .text(let a): out + Text(a)
             case .icon(let href): out + icon(for: href, icons: icons)
@@ -36,7 +41,10 @@ nonisolated enum RowText {
         case icon(href: String)
     }
 
-    static func pieces(of node: SnapshotNode, tags: [String: Tag], isTag: Bool = false, showTags: Bool = true) -> [Piece] {
+    static func pieces(
+        of node: SnapshotNode, tags: [String: Tag], isTag: Bool = false, showTags: Bool = true,
+        marks: [Range<Int>] = [], from: Int = 0
+    ) -> [Piece] {
         let done = node.task == "done"
         func styled(_ run: AttributedString) -> Piece {
             var a = run
@@ -47,15 +55,44 @@ nonisolated enum RowText {
             return .text(a)
         }
         var out: [Piece] = []
+        // A cut row starts with "…", as on Cmd+F.
+        if from > 0 { out.append(styled(AttributedString("…"))) }
+        // The offset of each stretch in the text as drawn.
+        var o = 0
+        func add(_ s: String, _ run: AttributedString, icon href: String? = nil) {
+            let length = s.utf16.count
+            defer { o += length }
+            // Before the cut: left out, with its icon.
+            if o + length <= from { return }
+            var a = run
+            if o < from {
+                // Only a plain text run reaches here: `MatchLine.cut` stops inside no other kind.
+                guard let kept = Range(NSRange(location: from - o, length: length - (from - o)), in: a) else { return }
+                a = AttributedString(a[kept])
+            } else if let href {
+                out.append(.icon(href: href))
+            }
+            let start = max(o, from)
+            for m in marks where m.lowerBound < o + length && m.upperBound > start {
+                let lo = max(m.lowerBound, start) - start
+                let hi = min(m.upperBound, o + length) - start
+                if let r = Range(NSRange(location: lo, length: hi - lo), in: a) { a[r].backgroundColor = Ink.mark }
+            }
+            out.append(styled(a))
+        }
         if isTag {
-            out.append(styled(AttributedString(node.title.replacingOccurrences(of: "_", with: " "))))
+            let name = node.title.replacingOccurrences(of: "_", with: " ")
+            add(name, AttributedString(name))
         } else if let runs = node.runs {
             for run in runs {
-                if case .web(let href) = run.kind { out.append(.icon(href: href)) }
-                out.append(styled(attributed(run)))
+                if case .web(let href) = run.kind {
+                    add(run.s, attributed(run), icon: href)
+                } else {
+                    add(run.s, attributed(run))
+                }
             }
         } else {
-            out.append(styled(AttributedString(node.title)))
+            add(node.title, AttributedString(node.title))
         }
         if showTags, let names = node.tags, !names.isEmpty {
             out.append(.text(tagChips(names, tags: tags)))
@@ -64,10 +101,35 @@ nonisolated enum RowText {
     }
 
     /// The row's text alone, its marks left out.
-    static func string(of node: SnapshotNode, tags: [String: Tag], isTag: Bool = false, showTags: Bool = true) -> AttributedString {
-        pieces(of: node, tags: tags, isTag: isTag, showTags: showTags).reduce(into: AttributedString()) { out, piece in
+    static func string(
+        of node: SnapshotNode, tags: [String: Tag], isTag: Bool = false, showTags: Bool = true,
+        marks: [Range<Int>] = [], from: Int = 0
+    ) -> AttributedString {
+        pieces(of: node, tags: tags, isTag: isTag, showTags: showTags, marks: marks, from: from).reduce(into: AttributedString()) { out, piece in
             if case .text(let a) = piece { out += a }
         }
+    }
+
+    /// A note with what a search found marked, from "…" at `from` when it is cut.
+    static func marked(_ text: String, _ marks: [Range<Int>], from: Int = 0) -> AttributedString {
+        let units = Array(text.utf16)
+        let start = min(max(0, from), units.count)
+        var a = AttributedString(String(decoding: units[start...], as: UTF16.self))
+        for m in marks where m.upperBound > start {
+            let lo = max(m.lowerBound, start) - start
+            let hi = min(m.upperBound, units.count) - start
+            if hi > lo, let r = Range(NSRange(location: lo, length: hi - lo), in: a) { a[r].backgroundColor = Ink.mark }
+        }
+        return start > 0 ? AttributedString("…") + a : a
+    }
+
+    /// A search result's tags as chips, for the line under its text: the
+    /// chips' gap before the first left out, so the line starts with a chip. Nil with no tags.
+    static func chips(_ names: [String]?, of tags: [String: Tag]) -> AttributedString? {
+        guard let names, !names.isEmpty else { return nil }
+        var out = tagChips(names, tags: tags)
+        out.removeSubrange(out.startIndex..<out.characters.index(out.startIndex, offsetBy: 2))
+        return out
     }
 
     /// The site a web link's address names, its host with `www.` off: the
