@@ -11,6 +11,7 @@ import Sqlite from 'better-sqlite3'
 import { DB_FILENAME } from './db/index.js'
 import { buildIndex, readLocalState, NO_LOCAL_STATE } from './open-workspace.js'
 import { loadFiles } from './org-sync/load-files.js'
+import type { BehindEntry } from './services/labels-behind.js'
 
 /** What the worker builds: the files as they read at its start, into `name` beside the index in `dir`. */
 export interface RebuildJob {
@@ -20,6 +21,12 @@ export interface RebuildJob {
   trash: string
   /** The zone the files' times read in, the serving index's (docs/plans/home-time-zone.md). */
   zone: string
+  /**
+   * What the serving index lists as behind (EA15b part 2d, `behindNote`):
+   * a build never reads a name a rename left in a holder's file as a label
+   * of your own.
+   */
+  behind?: Array<[string, BehindEntry]>
 }
 
 export type Rebuilt = { ok: true } | { ok: false; error: string }
@@ -45,7 +52,7 @@ export function buildBehind(job: RebuildJob): void {
   } finally {
     kept.close()
   }
-  buildIndex(job.dir, job.name, job.text, (db, content) => loadFiles(db, content, { zone: job.zone, trash: job.trash }), local)
+  buildIndex(job.dir, job.name, job.text, (db, content) => loadFiles(db, content, { zone: job.zone, trash: job.trash, behind: new Map(job.behind ?? []) }), local)
 }
 
 /** The same build in this thread, a turn of the event loop later: tests, which have no jobs process. */

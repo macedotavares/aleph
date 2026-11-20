@@ -23,6 +23,7 @@ import { PlacesCopy, placesFile, placesHere } from './graph-places.js'
 import { placeGroup } from '@aleph/shared'
 import { readFolderText, writeFolderText } from './org-sync/test-support.js'
 import { LastWritten, lastWrittenDir, type FolderChanges, type FolderTexts } from './workspace-folder.js'
+import { LABELS_NOTE_FILE, renderLabelsNote, writeLabelsNote } from './labels-note.js'
 
 const NOTE = 'aa000000-0000-4000-a000-000000000001'
 const HOME = '00000000-0000-0000-0000-000000000008'
@@ -199,6 +200,73 @@ describe('opening a workspace', () => {
       for (const p of paths) expect(copies.rendered(p), p).toBe(readFileSync(join(dirname(org), p), 'utf8'))
       db.close()
     })
+  })
+
+  // Case B (EA15b part 2d): a quit or a crash mid-catch-up leaves holders
+  // whose lines still read the name their node had, and the note beside
+  // them. A rebuild reads the note: those labels follow the node, the index
+  // lists it as behind, and the open's write brings the lines up to date.
+  // Without the note the same lines read as labels of your own.
+  it("a rebuild reads the note of a rename's catch-up", () => {
+    const NODE = 'c1000000-0000-4000-a000-000000000001'
+    const ROWS = ['c2000000-0000-4000-a000-000000000002', 'c3000000-0000-4000-a000-000000000003']
+    const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: [2026-09-29 Tue 09:00]\n${extra}:END:\n`
+    const behindText =
+      `* Root\n${drawer('00000000-0000-0000-0000-000000000001')}` +
+      `** Home\n${drawer(HOME)}` +
+      `*** New\n${drawer(NODE)}` +
+      `*** Row one\n${drawer(ROWS[0]!, `:fase: [[id:${NODE}][Old]]\n`)}` +
+      `*** Row two\n${drawer(ROWS[1]!, `:fase: [[id:${NODE}][Old]]\n`)}` +
+      `** Properties\n${drawer('00000000-0000-0000-0000-000000000005')}` +
+      `*** fase\n${drawer('c4000000-0000-4000-a000-000000000004', ':TYPE: free\n')}`
+    const root = mkdtempSync(join(tmpdir(), 'aleph-open-workspace-'))
+    try {
+      const openIn = (name: string, noted: boolean) => {
+        const folder = join(root, name, 'workspace')
+        writeFolderText(folder, behindText)
+        if (noted) writeLabelsNote(folder, renderLabelsNote(new Map([[NODE, { name: 'New', was: ['Old'] }]])))
+        const versions: string[] = []
+        const opened = openWorkspaceIndex(
+          join(root, name, 'index'),
+          folder,
+          options({
+            load: (db, content, trash, behind) => loadWorkspace(db, content, { trash, behind }),
+            history: noting(writer => versions.push(writer)),
+          }),
+        )
+        if (!opened.ok) throw opened.error
+        const lines = [...readFolderText(folder).matchAll(/^:fase: .*$/gmu)].map(m => m[0])
+        const labels = opened.db.prepare('SELECT value FROM block_property_values WHERE ref_block_id = ?').pluck().all(NODE)
+        const listed = opened.db.prepare('SELECT id FROM labels_behind').pluck().all()
+        const names = opened.db.prepare('SELECT name FROM labels_behind_names WHERE id = ?').pluck().all(NODE)
+        const out = { path: opened.path, lines, labels, listed, names, versions, noted: existsSync(join(folder, '.aleph', LABELS_NOTE_FILE)) }
+        opened.db.close()
+        return out
+      }
+      expect(openIn('noted', true)).toEqual({
+        path: 'rebuilt',
+        // The open's write leaves both lines reading the node's name.
+        lines: [`:fase: [[id:${NODE}][New]]`, `:fase: [[id:${NODE}][New]]`],
+        labels: ['', ''],
+        listed: [NODE],
+        names: ['Old'],
+        // The files as found, half caught up, are no version of their own.
+        versions: [],
+        // The note stays for the session, whose catch-up takes it away.
+        noted: true,
+      })
+      expect(openIn('bare', false)).toEqual({
+        path: 'rebuilt',
+        lines: [`:fase: [[id:${NODE}][Old]]`, `:fase: [[id:${NODE}][Old]]`],
+        labels: ['Old', 'Old'],
+        listed: [],
+        names: [],
+        versions: ['aleph'],
+        noted: false,
+      })
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
   })
 
   it('opens the index as it was when the file is as Aleph wrote it', () => {

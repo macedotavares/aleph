@@ -24,6 +24,8 @@ import type { OpeningProgress, ReloadPlace, WorkspaceReload, WorkspaceStatus } f
 import { buildAncestorPaths } from './services/placements.js'
 import { DB_FILENAME, openDatabase, removeIndex } from './db/index.js'
 import { loadBroadcast, loadFiles } from './org-sync/load-files.js'
+import { behindNote, type BehindEntry } from './services/labels-behind.js'
+import { readLabelsNoteText, renderLabelsNote, writeLabelsNote } from './labels-note.js'
 import { reloadByFiles, reloadByHeading, type Reloaded, type WorkspaceTexts } from './org-sync/reload.js'
 import { OrgWriter, labelsBehind, type LabelStep, type LabelsWritten, type RenderedOrg } from './org-sync/org-writer.js'
 import { SnapshotWriter } from './org-sync/snapshot.js'
@@ -477,9 +479,10 @@ export function createWorkspaceSession(
       return
     }
     // The trash file's text rides along (EA4); a past version, read for
-    // History, has none.
-    const load = (db: Database, content: string, trash?: string) =>
-      loadFiles(db, content, { zone, ...(trash === undefined ? {} : { trash }) })
+    // History, has none. And the note a rename's catch-up left in the
+    // folder, which a rebuild from the files reads (EA15b part 2d).
+    const load = (db: Database, content: string, trash?: string, behind?: ReadonlyMap<string, BehindEntry>) =>
+      loadFiles(db, content, { zone, ...(trash === undefined ? {} : { trash }), ...(behind === undefined ? {} : { behind }) })
     // What Aleph last wrote to each file, beside the index (EA12a), and
     // where a save of several files waits to land.
     const last = new LastWritten(lastWrittenDir(dir))
@@ -533,6 +536,10 @@ export function createWorkspaceSession(
         if (from !== null) takeNamed(new Map(Object.keys(from.files).map(path => [path, readFolderFile(path)])), (path, blob) => namedIn(from, path, blob), hash => hash === from.trash)
         // The folder's copies checked against the index (EA13c).
         copies.taken()
+        // And the note of a rename's catch-up, which the last writer may
+        // have written or taken away since this computer last read it.
+        noteText = null
+        syncLabelsNote()
         // What this computer held back while another wrote the files, and the trash file whole.
         const ahead = takeAhead(db)
         if (from === null && ahead.length === 0) return
@@ -935,6 +942,28 @@ export function createWorkspaceSession(
       writer.reset('a check found the file and the index apart')
     }
 
+    /** The note of a rename's catch-up as the folder holds it (`labels-note.ts`); null until read. */
+    let noteText: string | null = null
+    /**
+     * The note follows the index's list (EA15b part 2d,
+     * docs/plans/ea15-the-budgets.md, decision 15): written by the computer
+     * that writes the files, before the files of each save, so it names a
+     * renamed node before any file shows its new name, and after the landing
+     * that takes a node off the list. A rebuild from the files reads it.
+     */
+    const syncLabelsNote = () => {
+      if (stopped || !db.open || !role.writing) return
+      try {
+        const text = renderLabelsNote(behindNote(db))
+        noteText ??= readLabelsNoteText(folder)
+        if (text === noteText) return
+        writeLabelsNote(folder, text)
+        noteText = text
+      } catch (err) {
+        console.error("[org] the note of a rename's catch-up could not be written:", err)
+      }
+    }
+
     // Every write records what it put in the files, in the same tick as the
     // renames that put them there, so nothing that reads the folder finds the
     // one without the other. The trash file goes first: a crash between the
@@ -953,6 +982,8 @@ export function createWorkspaceSession(
     ) => {
       saveGen++
       trashFile.write(trash)
+      // The note names a renamed node before any file shows its new name (EA15b part 2d).
+      syncLabelsNote()
       // The copies of the files written are no render of what the folder
       // holds until they follow it: a stop between leaves them unmarked (EA15b).
       last.unmark(changes.keys())
@@ -961,6 +992,8 @@ export function createWorkspaceSession(
       recordOrgFiles(db, wrote, gone, unwritten, indexLoad, Date.now(), clean)
       // A renamed node whose every holder the files now hold leaves the list (EA15b part 2c).
       writer.landed(labels)
+      // And the note, after the files that caught it up (EA15b part 2d).
+      syncLabelsNote()
       // Written from the index, which holds the document's base (EA13d).
       document?.rendered()
       last.placeRendered(placed(staged.copies))
@@ -1191,10 +1224,13 @@ export function createWorkspaceSession(
           // The texts the files hold already: nothing is written, and no
           // version, snapshot or semantic pass follows (E5,
           // docs/efficiency-audit.md). The index is recorded as matching the
-          // files, and the trash file follows the index.
+          // files, and the trash file follows the index. The note of a
+          // rename's catch-up follows it too, before and after (EA15b part 2d).
+          syncLabelsNote()
           trashFile.write(trash)
           recordOrgFiles(db, new Map(), [], unwritten, indexLoad, Date.now(), clean)
           writer.landed(labels)
+          syncLabelsNote()
           document?.rendered()
           role.wrote(new Map(), trashRecord(db)?.sha256 ?? null)
           captures.written()
@@ -1772,7 +1808,7 @@ export function createWorkspaceSession(
       const files = { text: lastText(), trash: heldTrash(), zone: readIndexZone(db) }
       const started = performance.now()
       console.log(`[startup] the index was built by ${indexLoad}; building it again behind the window for ${LOAD_STAMP}`)
-      const job = startRebuild({ dir, name: `${DB_FILENAME}.behind`, ...files })
+      const job = startRebuild({ dir, name: `${DB_FILENAME}.behind`, ...files, behind: [...behindNote(db)] })
       behind = job
       void job.done.then(result => {
         if (behind !== job) return
@@ -2419,6 +2455,8 @@ export function createWorkspaceSession(
     takeFromDevices()
     role.tick()
     roleDecided = true
+    // The note of a rename's catch-up, as the index lists it, once the role is known (EA15b part 2d).
+    syncLabelsNote()
     startWatching()
     armMidnight()
     if (indexLoad !== LOAD_STAMP) rebuildBehind()

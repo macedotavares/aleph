@@ -91,7 +91,7 @@ export function runOpenJob(job: OpenJob, progress: (p: OpeningProgress) => void)
   try {
     progress({ phase: 'load' })
     const opened = openWorkspaceIndex(job.dir, job.folder, {
-      load: (db, content, trash) => loadFiles(db, content, { zone: job.zone, trash }),
+      load: (db, content, trash, behind) => loadFiles(db, content, { zone: job.zone, trash, behind }),
       loadVersion: LOAD_STAMP,
       zone: job.zone,
       rebuild: job.rebuild,

@@ -45,6 +45,8 @@ import {
 } from './org-sync/compact.js'
 import { renderFolder } from './org-sync/sync.js'
 import { labelsBehind } from './org-sync/org-writer.js'
+import { readLabelsNote } from './labels-note.js'
+import type { BehindEntry } from './services/labels-behind.js'
 import { renderTrash, trashShown } from './org-sync/trash-render.js'
 import { settleTrashHeld } from './services/trash-held.js'
 import { isCalendarBlock, keepCalendarBlocks, readCalendarBlocks, type KeptCalendarBlock } from './services/calendar-blocks.js'
@@ -132,8 +134,12 @@ export type OpenedWorkspace =
   | { ok: false; error: unknown }
 
 export interface OpenOptions {
-  /** Load the folder's files, joined (`joinFolder`), and the trash file's text (EA4). */
-  load: (db: Database, content: string, trash: string) => void
+  /**
+   * Load the folder's files, joined (`joinFolder`), and the trash file's
+   * text (EA4), with the note a rename's catch-up left in the folder, empty
+   * when it left none (EA15b part 2d, `labels-note.ts`).
+   */
+  load: (db: Database, content: string, trash: string, behind: ReadonlyMap<string, BehindEntry>) => void
   /**
    * Bring an index from the files it holds to others, by heading (EA11,
    * `org-sync/reload.ts`): files changed while Aleph was closed. Without it,
@@ -445,10 +451,18 @@ export function openWorkspaceIndex(dir: string, folder: string, opts: OpenOption
   } catch (error) {
     return { ok: false, error }
   }
+  // The note a rename's catch-up left in the folder (EA15b part 2d): the
+  // nodes whose holders' files may still hold a name they had, which the
+  // load reads as following them.
+  const behind = readLabelsNote(folder)
   // A history read in from the folder's bundle holds no word of what Aleph
   // last wrote here: files that differ from its last version changed
-  // outside Aleph (V2, docs/plans/v2-self-contained-workspace.md).
-  if (!foundRecorded) opts.history?.recordAll(found, opts.history.fromBundle === true ? 'outside' : 'aleph')
+  // outside Aleph (V2, docs/plans/v2-self-contained-workspace.md). With a
+  // note naming a node, the files as found are half caught up, and no
+  // version of their own (docs/plans/ea15-the-budgets.md, part 2d, decision
+  // 17): the version after the catch-up takes every file, as after a quit
+  // mid-catch-up on the kept index.
+  if (!foundRecorded && behind.size === 0) opts.history?.recordAll(found, opts.history.fromBundle === true ? 'outside' : 'aleph')
   const local = (kept === null ? stale : readLocalState(kept)) ?? NO_LOCAL_STATE
   const heldBack = (local.ahead?.length ?? 0) > 0
   // The trash the rebuild loads, read off the old index before it closes
@@ -462,7 +476,7 @@ export function openWorkspaceIndex(dir: string, folder: string, opts: OpenOption
 
   let db: Database
   try {
-    db = rebuildInto(dir, opts.content ?? joinFolder(found).text, (d, c) => opts.load(d, c, trash), { ...local, ...seedCopies(local, settled(), copyRules) })
+    db = rebuildInto(dir, opts.content ?? joinFolder(found).text, (d, c) => opts.load(d, c, trash, behind), { ...local, ...seedCopies(local, settled(), copyRules) })
   } catch (error) {
     return { ok: false, error }
   }

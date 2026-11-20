@@ -108,6 +108,16 @@ describe('live reload', () => {
     expect(heard).toHaveLength(0)
   }, 20_000)
 
+  // EA15b part 2d: the note is the writer's own, in the folder's `.aleph/`,
+  // and no file of the layout.
+  it("reloads nothing for the note of a rename's catch-up", async () => {
+    await started()
+    mkdirSync(join(folder, '.aleph'), { recursive: true })
+    writeFileSync(join(folder, '.aleph', 'labels-behind.json'), `{\n  "${NOTE}": {"name":"A note worth keeping","was":["A note"]}\n}\n`)
+    await sleep(800)
+    expect(heard).toHaveLength(0)
+  })
+
   it('merges an edit Aleph holds unsaved with one made outside in the same second', async () => {
     const s = await started()
     updateBlock(ctxOf(s), NOTE, 'Typed in Aleph', null)

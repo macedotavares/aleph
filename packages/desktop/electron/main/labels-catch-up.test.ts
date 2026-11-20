@@ -8,7 +8,7 @@
 // your own.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -19,6 +19,8 @@ import { writeFolderText, graphOf, graphDiff } from './org-sync/test-support.js'
 import { loadFiles } from './org-sync/load-files.js'
 import { LOAD_STAMP } from './org-sync/load-version.js'
 import { openWorkspaceIndex } from './open-workspace.js'
+import { removeIndex } from './db/index.js'
+import { LABELS_NOTE_FILE, readLabelsNote } from './labels-note.js'
 import { updateBlock } from './services/blocks.js'
 import { settleLabels } from './services/labels.js'
 import { trashBlock } from './services/trash.js'
@@ -101,6 +103,10 @@ const holderFiles = () => [...MONTHS, 'home.org']
 const filesSay = () => Object.fromEntries(holderFiles().map(path => [path, [...new Set(labelsIn(read(path)))]]))
 const behind = (s: WorkspaceSession) => s.getCtx()!.db.prepare('SELECT COUNT(*) FROM labels_behind').pluck().get() as number
 const divergence = () => existsSync(join(workspaceIndexDir(app(), folder()), 'org-write-divergence.log'))
+/** Whether the folder holds the note of a rename's catch-up (EA15b part 2d). */
+const noted = () => existsSync(join(folder(), '.aleph', LABELS_NOTE_FILE))
+/** The labels the index stores for the values naming Phase 1: empty for one that follows it. */
+const stored = (s: WorkspaceSession) => new Set(s.getCtx()!.db.prepare('SELECT value FROM block_property_values WHERE ref_block_id = ?').pluck().all(NODE))
 
 const git = () => createGit(GIT, join(app(), 'workspaces', workspaceKey(folder()), HISTORY_REPO))
 const settled = (s: WorkspaceSession) => s.getCtx()!.history!.settled()
@@ -131,6 +137,10 @@ describe("a rename's holders in a session (EA15b part 2c)", () => {
     expect(read('library/2025-12.org')).toContain('* Phase 1 — Local\n')
     expect(filesSay()).toEqual(Object.fromEntries(holderFiles().map(path => [path, ['Phase 1']])))
     expect(behind(s)).toBe(1)
+    // The note names the node, with the names a holder's file may hold
+    // (EA15b part 2d): the one from before, which every holder's file still
+    // holds, and the new one, which a holder rendered from this save on takes.
+    expect([...readLabelsNote(folder())]).toEqual([[NODE, { name: 'Phase 1 — Local', was: ['Phase 1', 'Phase 1 — Local'] }]])
     // A write before the first step: the step waits for its save.
     await vi.advanceTimersByTimeAsync(10)
     updateBlock(s.getCtx()!, OTHER, 'Typed between', null)
@@ -148,6 +158,8 @@ describe("a rename's holders in a session (EA15b part 2c)", () => {
     await vi.advanceTimersByTimeAsync(25)
     expect(filesSay()).toEqual(Object.fromEntries(holderFiles().map(path => [path, ['Phase 1 — Local']])))
     expect(behind(s)).toBe(0)
+    // The note went with the landing that wrote the last holder.
+    expect(noted()).toBe(false)
     // And the idle check finds every file as the index would write it.
     await vi.advanceTimersByTimeAsync(40_000)
     expect(divergence()).toBe(false)
@@ -229,6 +241,72 @@ describe("a rename's holders in a session (EA15b part 2c)", () => {
       kept.db.close()
       fresh.db.close()
     }
+  })
+
+  // Case B (EA15b part 2d): a quit mid-catch-up leaves files whose holders
+  // still show the old name, and the note beside them. An open that must
+  // rebuild from the files (an index that won't open, a time zone changed)
+  // read that name as a label of your own on every holder still behind, and
+  // took the files as found, half caught up, as a version.
+  it('a rebuild from the files after a quit mid-catch-up reads every holder as following (case B)', { timeout: 30_000 }, async () => {
+    let s = start()
+    await settled(s)
+    await settle(s)
+    updateBlock(s.getCtx()!, NODE, 'Phase 1 — Local', null)
+    await vi.advanceTimersByTimeAsync(1_000)
+    await s.quit(0)
+    session = null
+    expect(filesSay()).toEqual({
+      ...Object.fromEntries(MONTHS.map((path, i) => [path, [i < 3 ? 'Phase 1 — Local' : 'Phase 1']])),
+      'home.org': ['Phase 1 — Local'],
+    })
+    // The note stays with what is still behind.
+    expect(readLabelsNote(folder()).get(NODE)?.name).toBe('Phase 1 — Local')
+    expect(readLabelsNote(folder()).get(NODE)?.was).toContain('Phase 1')
+
+    // The index gone: the next launch builds it again from the files.
+    removeIndex(workspaceIndexDir(app(), folder()))
+    s = start()
+    expect(stored(s)).toEqual(new Set(['']))
+    expect(behind(s)).toBe(1)
+    await vi.advanceTimersByTimeAsync(1_100)
+    await vi.advanceTimersByTimeAsync(40_000)
+    expect(behind(s)).toBe(0)
+    expect(filesSay()).toEqual(Object.fromEntries(holderFiles().map(path => [path, ['Phase 1 — Local']])))
+    expect(noted()).toBe(false)
+    expect(divergence()).toBe(false)
+    await settled(s)
+    expect(halfVersions()).toEqual([])
+  })
+
+  // Case A (EA15b part 2d), in a session: a holder edited in Emacs while its
+  // file still holds the old name is read anew by the live reload, and that
+  // name was stored as a label of its own.
+  it('an edit outside Aleph to a holder still behind keeps following (case A)', { timeout: 30_000 }, async () => {
+    const s = start()
+    await settle(s)
+    // A rename still being typed: the node's heading is saved, and the
+    // files keep the old name in its holders while the typing defers it.
+    updateBlock(s.getCtx()!, NODE, 'Phase 1 — Local', null, { labels: 'later' })
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(filesSay()).toEqual(Object.fromEntries(holderFiles().map(path => [path, ['Phase 1']])))
+    const june = join(folder(), 'library/2026-06.org')
+    const text = readFileSync(june, 'utf8')
+    expect(text).toContain('* Page 6.0\n')
+    writeFileSync(june, text.replace('* Page 6.0\n', '* Page 6.0, edited in Emacs\n'))
+    // Past the watch's poll.
+    await vi.advanceTimersByTimeAsync(6_000)
+    const db = s.getCtx()!.db
+    expect(db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(page(6, 0))).toBe('Page 6.0, edited in Emacs')
+    expect(stored(s)).toEqual(new Set(['']))
+    expect(db.prepare("SELECT COUNT(*) FROM blocks WHERE content LIKE '%(conflict%'").pluck().get()).toBe(0)
+    // The edit ends: the files catch up, the edited holder's with them.
+    settleLabels(s.getCtx()!, NODE)
+    await vi.advanceTimersByTimeAsync(2_000)
+    expect(filesSay()).toEqual(Object.fromEntries(holderFiles().map(path => [path, ['Phase 1 — Local']])))
+    expect(behind(s)).toBe(0)
+    expect(read('library/2026-06.org')).toContain('* Page 6.0, edited in Emacs\n')
+    expect(noted()).toBe(false)
   })
 
   // F5 (EA15b part 2d): a row in the trash is written in `.aleph/trash.org`
