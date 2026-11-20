@@ -1187,6 +1187,8 @@ This is the save path. A slip writes a file that differs from what you made, so 
 
 - **Recommendation: A now, and B planned as the next piece (part 2e), measured first.** A's numbers are measured at 28,000 and 56,000 blocks and prototyped; B changes the moment a save lands, and nothing about it is measured. Nothing differs at your size for a long while, so the order costs you nothing today, and B lands before EA15's budgets are declared.
 
+**Your answer, 2026-11-20:** A now, and B as the next piece (part 2e), measured first, before EA15's budgets are declared. The same day you gave the go-ahead to build this piece in its three runs, the critical fix (F7, step 1) first.
+
 #### For CLAUDE.md
 
 For the main session to apply with you, once the piece is built:
