@@ -250,7 +250,9 @@ your workspace lose those places; the pages stay in the Library.
   `library-filing.ts`), so it carries no Orphan chip and a place of it
   taken away leaves it filed. The stricter rule, a kept page named only
   while a web link to its address stands somewhere, wants an index of web
-  links by address; filed as a question.
+  links by address; filed as a question. Answered 2026-11-20: the rule
+  above stays, and the stricter one comes back, with no data to move, once
+  something else needs web links listed by address (way 2 above).
 - **Your pages**: three stood under their rows (Morphine Band, Lebanon
   Hanover, Card Avantaj) and were taken out with `pnpm backlog`; the first
   try, before the rule above, sent them to the Trash, and they were brought
