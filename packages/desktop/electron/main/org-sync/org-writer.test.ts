@@ -308,6 +308,67 @@ describe('a tag change writes what it touches (P3)', () => {
   })
 })
 
+// F1 (EA15b part 2d): a tag's task setting writes its field and its options
+// as links with their names, on the tag's heading in tags.org. A rename of
+// one writes its own row, in properties.org, and reached no tag.
+describe("a task tag's setting follows the names it reads (EA15b part 2d)", () => {
+  it("a rename of the option a tag's task setting names writes the tag's heading", () => {
+    const TAG = 'f1000000-0000-4000-a000-000000000001'
+    const F = 'f1000000-0000-4000-a000-000000000002'
+    const D = 'f1000000-0000-4000-a000-000000000003'
+    const T = 'f1000000-0000-4000-a000-000000000004'
+    const at = '[2026-01-05 Mon 09:00]'
+    const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${at}\n${extra}:END:\n`
+    const source =
+      `* Root\n${drawer(ROOT_BLOCK_ID)}** Home\n${drawer(HOME_BLOCK_ID)}` +
+      `** Tags\n${drawer('00000000-0000-0000-0000-000000000004')}` +
+      `*** tarefa\n${drawer(TAG, `:TASK: on\n:TASK_FIELD: [[id:${F}][estado]]\n:TASK_DONE: [[id:${D}][terminado]]\n:TASK_TODO: [[id:${T}][activo]]\n`)}` +
+      `**** Fields\n${drawer('f1000000-0000-4000-a000-000000000005', ':KIND: fields\n')}` +
+      `***** [[ref:${F}][estado]]\n` +
+      `** Properties\n${drawer('00000000-0000-0000-0000-000000000005')}` +
+      `*** estado\n${drawer(F, ':TYPE: free\n:MULTI: false\n:VALUES: fixed\n')}` +
+      `**** Options\n${drawer('f1000000-0000-4000-a000-000000000006', ':KIND: options\n')}` +
+      `***** activo\n${drawer(T)}` +
+      `***** terminado\n${drawer(D)}`
+    const dir = mkdtempSync(join(tmpdir(), 'aleph-org-writer-'))
+    const db = openDatabase(dir)
+    try {
+      loadWorkspace(db, source)
+      const ctx: Ctx = { db, requestOrgSync: () => {} }
+      const folder = new Map<string, string>(renderFolder(db).files)
+      expect(folder.get('tags.org')).toContain(`:TASK_DONE: [[id:${D}][terminado]]`)
+      expect(folder.get('tags.org')).toContain(`:TASK_FIELD: [[id:${F}][estado]]`)
+      const writer = new OrgWriter(db, null, path => folder.get(path) ?? null)
+      writer.install()
+      const land = (out: RenderedOrg) => {
+        for (const [path, text] of out.files) {
+          if (text === null) folder.delete(path)
+          else folder.set(path, text)
+        }
+        writer.landed(out.labels)
+      }
+      const held = (label: string) => {
+        const full = renderFolder(db).files
+        expect([...folder.keys()].sort(), label).toEqual([...full.keys()].sort())
+        for (const [path, text] of full) same(`${label}: ${path}`, folder.get(path)!, text)
+      }
+      land(writer.render())
+      updateBlock(ctx, D, 'feito', null)
+      land(writer.render())
+      held('the option renamed')
+      expect(folder.get('tags.org')).toContain(`:TASK_DONE: [[id:${D}][feito]]`)
+      updateBlock(ctx, F, 'situação', null)
+      land(writer.render())
+      held('the field renamed')
+      expect(folder.get('tags.org')).toContain(`:TASK_FIELD: [[id:${F}][situação]]`)
+      writer.uninstall()
+    } finally {
+      db.close()
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+})
+
 describe('what a write changed (E5, docs/efficiency-audit.md)', () => {
   it('records nothing for a write that changes nothing the file holds, and the rest as before', () => {
     const dir = mkdtempSync(join(tmpdir(), 'aleph-org-writer-'))

@@ -613,6 +613,8 @@ interface Reached {
  *   line reads its row, its places, its children and the links into it;
  * - a date whose links in changed: an empty one is written while linked;
  * - the holders a definition's new drawer key moves;
+ * - a tag whose task setting names a changed block: its heading writes the
+ *   field's and the options' names;
  * - a Library page's month, after it left the Library or its time changed;
  * - a date's own file, after it moved, and a year's months' files.
  *
@@ -627,6 +629,20 @@ function touchedFiles(db: Database, recorded: Recorded, keysBefore: Map<string, 
     if (path !== null) paths.add(path)
   }
   const blocks = new Set(recorded.changed)
+  // A tag's task setting writes its field and its two options as links with
+  // their names, on the tag's heading: `:TASK_FIELD:`, `:TASK_DONE:` and
+  // `:TASK_TODO:` (F1, EA15b part 2d).
+  if (recorded.changed.length > 0) {
+    for (const id of db
+      .prepare(
+        'SELECT tag_id FROM tag_tasks WHERE field_id IN (SELECT value FROM json_each(@ids)) ' +
+          'OR done_id IN (SELECT value FROM json_each(@ids)) OR todo_id IN (SELECT value FROM json_each(@ids))',
+      )
+      .pluck()
+      .all({ ids: json(recorded.changed) }) as string[]) {
+      blocks.add(id)
+    }
+  }
   // A block's `:TEMPLATE_DELETED:` line reads the text of each Template row
   // it names (docs/plans/template-rows-you-delete.md).
   if (recorded.changed.length > 0) {
