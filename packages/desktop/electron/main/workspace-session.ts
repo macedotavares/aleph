@@ -25,7 +25,7 @@ import { buildAncestorPaths } from './services/placements.js'
 import { DB_FILENAME, openDatabase, removeIndex } from './db/index.js'
 import { loadBroadcast, loadFiles } from './org-sync/load-files.js'
 import { reloadByFiles, reloadByHeading, type Reloaded, type WorkspaceTexts } from './org-sync/reload.js'
-import { OrgWriter, type RenderedOrg } from './org-sync/org-writer.js'
+import { OrgWriter, labelsBehind, type LabelsWritten, type RenderedOrg } from './org-sync/org-writer.js'
 import { SnapshotWriter } from './org-sync/snapshot.js'
 import { renderFolder, renderWorkspace } from './org-sync/sync.js'
 import { snapshotsHere, type SnapshotBuilds } from './org-sync/snapshot-builds.js'
@@ -124,6 +124,13 @@ const TAKE_JOB_BYTES = 512 * 1024
 
 /** How long after a save, with no write since, the idle check renders the files it wrote (EA12a). */
 const IDLE_CHECK_MS = 30_000
+
+/**
+ * Between two steps of a rename's catch-up, the files its holders' headings
+ * are in written a few at a time once the writes pause (EA15b part 2c,
+ * docs/plans/ea15-the-budgets.md): a turn for the windows' calls between.
+ */
+const CATCH_UP_GAP_MS = 20
 
 /**
  * Unbroken editing is committed this often (H1, docs/plans/history.md), so an
@@ -269,6 +276,17 @@ interface OpenWorkspace {
   cancel: () => void
   /** Write what is pending, and check the file against a full render. */
   flush: () => void
+  /**
+   * A rename's catch-up (EA15b part 2c), its steps taken now, holding the
+   * process, until `deadline` (`performance.now()`'s clock) or the end: a
+   * quit's, as far as its hold allows, and a rebuild's, whole.
+   */
+  catchUp: (deadline: number) => void
+  /**
+   * Whether History's next version waits for a rename's catch-up: a file
+   * half caught up reads the old name as a label of your own (EA15b part 2c).
+   */
+  versionWaits: () => boolean
   /** The writer of the index open now: a reload builds a new index, and a new writer. */
   writer: () => OrgWriter
   /** The record of what the writes change, for the windows (EA6), new with each index too. */
@@ -361,6 +379,15 @@ export function createWorkspaceSession(
   }
 
   function open(next: WorkspaceStatus, request: OpenRequest = {}): void {
+    // A rebuild reads the files: a rename's holders reach them first, whole (EA15b part 2c).
+    if (request.rebuild === true && current !== null) {
+      try {
+        finalSave()
+        current.catchUp(Infinity)
+      } catch (err) {
+        console.error('[org] the catch-up before the rebuild failed:', err)
+      }
+    }
     close()
     status = next
     toldLeftOut = new Set()
@@ -472,7 +499,14 @@ export function createWorkspaceSession(
         if (timer !== null) clearTimeout(timer)
         timer = null
         if (dirty || writer.changed()) save()
-        history?.commitPending()
+        // A rename's holders, written whole while this computer still writes
+        // the files, so the versions handed over hold none half caught up
+        // (EA15b part 2c). One a typing still defers waits for the next writer.
+        catchUpNow(Infinity, Infinity, true)
+        if (versionWaits()) {
+          history?.dropPending()
+          historyOwed = true
+        } else history?.commitPending()
         // The versions so far reach the folder's copy, for the next writer to hold (EA13c).
         history?.handOver()
       },
@@ -633,8 +667,11 @@ export function createWorkspaceSession(
     /** The trash file as the last save rendered it: a new render asks again about every block it holds (EA12b). */
     let lastTrash: RenderedTrash | null = null
     // What the open wrote (a rebuild's rewrite, a recovery) is a version
-    // of its own, after the files as found.
-    history?.catchUp(recordedBlobs(db), paths => last.readAll(paths))
+    // of its own, after the files as found. A rename's holders an earlier
+    // session left behind wait for their catch-up first (EA15b part 2c).
+    /** History's next version takes every file the index records, once a rename's holders are written (`caughtUp`). */
+    let historyOwed = labelsBehind(db)
+    if (!historyOwed) history?.catchUp(recordedBlobs(db), paths => last.readAll(paths))
     // The folder's copy of the history is written every half hour, and at
     // the switch or the quit that closes it.
     history?.bundleEvery(HISTORY_BUNDLE_MS)
@@ -849,6 +886,15 @@ export function createWorkspaceSession(
     /** The debounced save came due while one flew: it follows the landing. */
     let saveOwed = false
     /**
+     * The next step of a rename's catch-up (EA15b part 2c): the holders'
+     * headings the files take a few at a time once the writes pause.
+     */
+    let catchTimer: NodeJS.Timeout | null = null
+    /** The idle check met a rename's holders still behind: it runs once they're written. */
+    let checkOwed = false
+    /** The rebuild behind the window waits for them too: it reads the files. */
+    let rebuildOwed = false
+    /**
      * Another device's large change is on its way in (EA15b part 8c): the
      * import in the jobs process, then the apply in ticks here. Saves, the
      * document's own work, the role's steps and the watcher's reloads wait
@@ -903,6 +949,7 @@ export function createWorkspaceSession(
       unwritten: Unwritten,
       by: HistoryWriter,
       clean: boolean,
+      labels: LabelsWritten,
     ) => {
       saveGen++
       trashFile.write(trash)
@@ -912,6 +959,8 @@ export function createWorkspaceSession(
       const placed = (of: Map<string, string>) => new Map([...changes].map(([path, text]) => [path, text === null ? null : of.get(path)!]))
       const { wrote, gone } = landOrgFiles(folder, staging, placed(staged.files), blobs)
       recordOrgFiles(db, wrote, gone, unwritten, indexLoad, Date.now(), clean)
+      // A renamed node whose every holder the files now hold leaves the list (EA15b part 2c).
+      writer.landed(labels)
       // Written from the index, which holds the document's base (EA13d).
       document?.rendered()
       last.placeRendered(placed(staged.copies))
@@ -925,17 +974,20 @@ export function createWorkspaceSession(
       // And the document's log takes what the document took since (EA13a).
       document?.saved()
       const texts = new Map([...changes].map(([path, text]) => [path, text?.text ?? null]))
+      // While a rename's holders are behind, the version waits for them (EA15b part 2c).
+      const waits = versionWaits()
       if (history !== null) {
-        // A filing of the phone's captures is a version of its own (M2).
-        if (by === 'phone') {
+        // A filing of the phone's captures is a version of its own (M2),
+        // or joins the one after the catch-up.
+        if (by === 'phone' && !waits) {
           history.record(texts, 'phone', blobs)
         } else {
           history.saved(texts, blobs)
-          if ((cutAtSave && clean) || history.pendingFor() >= HISTORY_MAX_WAIT_MS) history.commitPending()
+          if (!waits && ((cutAtSave && clean) || history.pendingFor() >= HISTORY_MAX_WAIT_MS)) history.commitPending()
         }
       }
       // A row left after the render: its edit is the next save's, and so is the cut.
-      if (clean) cutAtSave = false
+      if (clean && !waits) cutAtSave = false
       // Named in this computer's file, after its log took the save: a computer taking the role checks both (EA13b).
       role.wrote(new Map([...changes].map(([path, text]) => [path, text === null ? null : blobs.get(path)!])), trashRecord(db)?.sha256 ?? null)
       scheduleIdleCheck()
@@ -951,7 +1003,7 @@ export function createWorkspaceSession(
         blobs.set(path, text.blobNow())
         bytes.set(path, text.bytes)
       }
-      commit(texts, blobs, stageTextsSync(staging, `c${++flights}`, bytes), trash, unwritten, 'aleph', !dirty)
+      commit(texts, blobs, stageTextsSync(staging, `c${++flights}`, bytes), trash, unwritten, 'aleph', !dirty, [])
     }
 
     /**
@@ -976,12 +1028,19 @@ export function createWorkspaceSession(
     // A text the last version holds commits nothing.
     const cutVersion = () => {
       if (history === null || stopped) return
-      if (dirty || timer !== null || flight !== null || saveOwed) {
+      // A rename's holders still behind: the cut waits for the catch-up (EA15b part 2c).
+      if (dirty || timer !== null || flight !== null || saveOwed || versionWaits()) {
         cutAtSave = true
         return
       }
       history.commitPending()
     }
+
+    /**
+     * Whether History's next version waits: a rename's holders not all
+     * written (EA15b part 2c), or a version owed that takes every file.
+     */
+    const versionWaits = () => historyOwed || writer.labelsBehind()
 
     // History opening lists what you just wrote: a save still waiting goes
     // now (through the merge, when the file changed outside Aleph), and its
@@ -994,7 +1053,14 @@ export function createWorkspaceSession(
         timer = null
         saveOrMerge()
       }
-      history.commitPending()
+      // A rename's holders reach the files first, a step a turn: no version
+      // holds a file half caught up (EA15b part 2c).
+      while (!stopped && db.open && role.writing && writer.labelsDue()) {
+        catchUpNow(-Infinity, 1)
+        await new Promise(resolve => setImmediate(resolve))
+      }
+      if (stopped) return
+      if (!versionWaits()) history.commitPending()
       await history.settled()
     }
 
@@ -1005,7 +1071,7 @@ export function createWorkspaceSession(
      * save landed on return (EA15b, part 1c), and the save lands once they're
      * done (`landSave`). A save still landing lands first.
      */
-    const save = (by: HistoryWriter = 'aleph', wait = true) => {
+    const save = (by: HistoryWriter = 'aleph', wait = true, step = false) => {
       settle()
       const start = performance.now()
       let out: RenderedOrg
@@ -1015,7 +1081,9 @@ export function createWorkspaceSession(
         writer.reset('a render failed')
         throw err
       }
-      if (verifyEverySave) {
+      // Not while a rename's holders are behind: the files keep the old name
+      // there until the catch-up writes them (EA15b part 2c).
+      if (verifyEverySave && !writer.labelsBehind()) {
         // Every file as the save leaves the folder, against a full render.
         const changes = changesFrom(out.files, out.whole, (_, text) => blobId(text))
         const full = renderFolder(db)
@@ -1042,9 +1110,10 @@ export function createWorkspaceSession(
       // again, and is the next save's.
       dirty = false
       const how =
-        out.full === null
+        (step ? "a step of a rename's catch-up: " : '') +
+        (out.full === null
           ? `${out.read} blocks and ${out.lists} child lists named, ${out.rendered} ${out.rendered === 1 ? 'file' : 'files'} rendered, ${out.rows} rows read`
-          : `everything rendered: ${out.full}`
+          : `everything rendered: ${out.full}`)
       const texts = new Map<string, EncodedText | null>()
       let bytes = 0
       for (const [path, text] of out.files) {
@@ -1058,7 +1127,7 @@ export function createWorkspaceSession(
       const next = new SaveFlight(texts, staging, `s${++flights}`, {
         changes: blobs => changesFrom(texts, whole, path => blobs.get(path)!),
         writes: () => role.writing,
-        land: landing => landSave(landing, { trash, unwritten, by, how, timing }),
+        land: landing => landSave(landing, { trash, unwritten, by, how, timing, labels: out.labels }),
         failed: () => {
           if (flight === next) flight = null
           // Its edits are the next save's, which a write or a quit asks for.
@@ -1083,14 +1152,21 @@ export function createWorkspaceSession(
      */
     const landSave = (
       { changes, blobs, staged }: Landing,
-      at: { trash: RenderedTrash; unwritten: Unwritten; by: HistoryWriter; how: string; timing: { start: number; held: number | null } },
+      at: {
+        trash: RenderedTrash
+        unwritten: Unwritten
+        by: HistoryWriter
+        how: string
+        timing: { start: number; held: number | null }
+        labels: LabelsWritten
+      },
     ) => {
       flight = null
       const landing = performance.now()
       // A write from the window since the render: the index keeps its mark,
       // and a version cut waits for that write's save.
       const clean = !dirty
-      const { trash, unwritten, by, how, timing } = at
+      const { trash, unwritten, by, how, timing, labels } = at
       const took = () => {
         const now = performance.now()
         const main = timing.held === null ? now - timing.start : timing.held + now - landing
@@ -1117,15 +1193,17 @@ export function createWorkspaceSession(
           // files, and the trash file follows the index.
           trashFile.write(trash)
           recordOrgFiles(db, new Map(), [], unwritten, indexLoad, Date.now(), clean)
+          writer.landed(labels)
           document?.rendered()
           role.wrote(new Map(), trashRecord(db)?.sha256 ?? null)
           captures.written()
-          if (history !== null && by !== 'phone' && ((cutAtSave && clean) || history.pendingFor() >= HISTORY_MAX_WAIT_MS)) history.commitPending()
-          if (clean) cutAtSave = false
+          const waits = versionWaits()
+          if (history !== null && by !== 'phone' && !waits && ((cutAtSave && clean) || history.pendingFor() >= HISTORY_MAX_WAIT_MS)) history.commitPending()
+          if (clean && !waits) cutAtSave = false
           console.log(`[org] nothing to write ${took()} (${how})`)
           return
         }
-        commit(changes, blobs, staged!, trash, unwritten, by, clean)
+        commit(changes, blobs, staged!, trash, unwritten, by, clean, labels)
         console.log(`[org] saved ${changes.size} ${changes.size === 1 ? 'file' : 'files'} ${took()} (${how})`)
       } finally {
         afterFlight()
@@ -1137,11 +1215,89 @@ export function createWorkspaceSession(
       flight?.finish()
     }
 
-    /** The debounced save that came due while one flew follows it now. */
+    /** The debounced save that came due while one flew follows it now; with none, a rename's catch-up takes its next step. */
     const afterFlight = () => {
-      if (!saveOwed || stopped) return
+      if (stopped) return
+      if (!saveOwed) return armCatchUp()
       saveOwed = false
       if (timer === null) armSave(0)
+    }
+
+    /**
+     * A rename's catch-up (EA15b part 2c, docs/plans/ea15-the-budgets.md):
+     * once the writes pause, the files its holders' headings are in, a few
+     * at a time (`OrgWriter.stepLabels`), each step a save of its own and
+     * the next after its landing. A write in between goes first, and the
+     * catch-up follows that save's landing.
+     */
+    const armCatchUp = (ms = CATCH_UP_GAP_MS) => {
+      if (catchTimer !== null || stopped || !db.open || !role.writing) return
+      if (!writer.labelsDue()) return caughtUp(false)
+      catchTimer = setTimeout(() => auditScope('labels-catch-up', () => {
+        catchTimer = null
+        if (stopped || !db.open || current?.ctx.db !== db || !role.writing) return
+        if (dirty || timer !== null || flight !== null || saveOwed || taking) return
+        try {
+          if (!writer.stepLabels()) return caughtUp(false)
+          save('aleph', false, true)
+        } catch (err) {
+          console.error('[org] a step of the catch-up after a rename failed:', err)
+        }
+      }), ms)
+    }
+
+    /**
+     * The catch-up's steps now, holding the process, each landed before the
+     * next: `steps` of them at most, until `deadline` or the end. What
+     * waits for the catch-up follows if it ended; at a close, only History.
+     */
+    const catchUpNow = (deadline: number, steps = Infinity, closing = false) => {
+      if (stopped || !db.open || !role.writing) return
+      if (catchTimer !== null) clearTimeout(catchTimer)
+      catchTimer = null
+      settle()
+      if (timer !== null) {
+        clearTimeout(timer)
+        timer = null
+      }
+      if (dirty || writer.changed()) save()
+      for (let n = 0; n < steps && (n === 0 || performance.now() < deadline); n++) {
+        if (!writer.stepLabels()) break
+        save('aleph', true, true)
+        // Its landing armed the next step: this loop takes it.
+        if (catchTimer !== null) clearTimeout(catchTimer)
+        catchTimer = null
+      }
+      caughtUp(closing)
+    }
+
+    /**
+     * Once every renamed node's holders are written (none deferred by a
+     * typing either): History's version owed, over every file the index
+     * records; the idle check, and the rebuild behind the window, that
+     * waited for it.
+     */
+    const caughtUp = (closing: boolean) => {
+      if (writer.labelsBehind()) return
+      if (historyOwed) {
+        historyOwed = false
+        // What the saves wrote meanwhile is in the records: one version takes it all.
+        history?.dropPending()
+        history?.catchUp(recordedBlobs(db), paths => last.readAll(paths))
+        if (!dirty) cutAtSave = false
+      } else if (cutAtSave && !dirty && timer === null && flight === null) {
+        cutAtSave = false
+        history?.commitPending()
+      }
+      if (closing) return
+      if (checkOwed) {
+        checkOwed = false
+        scheduleIdleCheck()
+      }
+      if (rebuildOwed) {
+        rebuildOwed = false
+        rebuildBehind()
+      }
     }
 
     /**
@@ -1241,9 +1397,13 @@ export function createWorkspaceSession(
         // the check waits for the next quiet stretch. Another computer
         // writing the files checks them (EA13b).
         if (dirty || stopped || timer !== null || flight !== null || saveOwed || taking || !role.writing) return
-        // A rename being typed: the files keep the name from before it, which
-        // the jobs process can't know (EA15b part 2). Its edit's end saves.
-        if (labelsDeferred(db)) return
+        // A rename being typed, or its holders not all written: the files
+        // keep the name from before it, which a render would find apart
+        // (EA15b part 2). The check runs once the catch-up is done.
+        if (labelsDeferred(db) || writer.labelsBehind()) {
+          checkOwed = true
+          return
+        }
         if (outside().size > 0) return
         // The render runs in the jobs process (part 8d): its cost is the
         // files' size, and a clean check costs this process nothing.
@@ -1269,6 +1429,11 @@ export function createWorkspaceSession(
         checkRun = null
         if (stopped || !db.open || current?.ctx.db !== db) return
         auditScope('idle-check', () => {
+          // A rename's holders behind since it started: it runs again once they're written (EA15b part 2c).
+          if (writer.labelsBehind()) {
+            checkOwed = true
+            return
+          }
           // A write landed while the job read: the next quiet stretch checks again.
           if (gen !== saveGen || dirty || timer !== null || flight !== null || saveOwed || taking || !role.writing) return scheduleIdleCheck()
           if (!result.ok) {
@@ -1345,6 +1510,8 @@ export function createWorkspaceSession(
       if (!final && [...changed.values()].some(t => t !== null && t.length > 0 && !t.endsWith('\n'))) return 'wait'
       const start = performance.now()
       const pending = dirty || timer !== null
+      // A rename's holders not all written: the files keep its old name there (EA15b part 2c).
+      const holdersBehind = writer.labelsBehind()
       const records = readOrgFileRecords(db)
       // What Aleph holds unsaved, the merge's `ours`: each file the reload
       // reads, rendered alone from the index (EA12b), which the reload rolls
@@ -1357,8 +1524,13 @@ export function createWorkspaceSession(
       }
       const trash = trashForReload(pending ? carries : null, () => carries)
       if (history !== null) {
-        // Aleph's last save first, then the files as found.
-        history.commitPending()
+        // Aleph's last save first, then the files as found. With a rename's
+        // holders behind, Aleph's saves join the version after the catch-up,
+        // which takes every file (EA15b part 2c).
+        if (holdersBehind || historyOwed) {
+          history.dropPending()
+          historyOwed = true
+        } else history.commitPending()
         history.record(changed, 'outside')
       }
 
@@ -1407,13 +1579,13 @@ export function createWorkspaceSession(
         for (const path of changed.keys()) savedSince.add(path)
         trashHeld.settle()
         save()
-        history?.commitPending()
+        if (!versionWaits()) history?.commitPending()
         // The phone's snapshot and the semantic index follow the files, as
         // they follow a save (M2, EA9).
         snapshots.saved()
         semantic?.saved()
         scheduleIdleCheck()
-        if (verifyingReloads) verifyReload()
+        if (verifyingReloads && !writer.labelsBehind()) verifyReload()
         console.log(
           `[org] reloaded ${changed.size} ${changed.size === 1 ? 'file' : 'files'} by heading in ${Math.round(performance.now() - start)} ms` +
             ` (${byHeading.read} of ${records.size} files read, ${byHeading.headings} headings and ${byHeading.lists} lists written, ${byHeading.outside} headings changed outside` +
@@ -1438,7 +1610,9 @@ export function createWorkspaceSession(
       const theirs = withChanges(base, changed)
       const baseText = joinFolder(base).text
       let content = joinFolder(theirs).text
-      if (pending) {
+      // A rename's holders still behind take the index's name through the
+      // merge, as an unsaved edit does: the files keep the old one (EA15b part 2c).
+      if (pending || holdersBehind) {
         const merged = mergeOrg(baseText, joinFolder(renderFolder(db).files).text, content, { newId: () => newBlockId(), conflictNote: conflictNote(new Date()) })
         content = merged.text
         conflicts = merged.conflicts.length
@@ -1475,6 +1649,7 @@ export function createWorkspaceSession(
       cutAtSave = false
       // What the load wrote back: the merge, the ids it gave new headings.
       history?.catchUp(recordedBlobs(db), paths => last.readAll(paths))
+      historyOwed = false
       semantic?.reopened()
       searchRuns?.reopened()
       snapshotBuilds.reopened()
@@ -1563,6 +1738,12 @@ export function createWorkspaceSession(
     let behind: RebuildBehind | null = null
     const rebuildBehind = () => {
       if (startRebuild === undefined || stopped) return
+      // The files keep a renamed node's old name in its holders until the
+      // catch-up writes them: a load would read it as a label of your own (EA15b part 2c).
+      if (writer.labelsBehind()) {
+        rebuildOwed = true
+        return
+      }
       const files = { text: lastText(), trash: heldTrash(), zone: readIndexZone(db) }
       const started = performance.now()
       console.log(`[startup] the index was built by ${indexLoad}; building it again behind the window for ${LOAD_STAMP}`)
@@ -1646,7 +1827,7 @@ export function createWorkspaceSession(
       // What the new load's passes changed reaches the files, and the record
       // names this load from here.
       save()
-      history?.commitPending()
+      if (!versionWaits()) history?.commitPending()
       semantic?.reopened()
       searchRuns?.reopened()
       snapshotBuilds.reopened()
@@ -1746,7 +1927,7 @@ export function createWorkspaceSession(
       if (timer !== null) clearTimeout(timer)
       timer = null
       if (dirty) save()
-      history?.commitPending()
+      if (!versionWaits()) history?.commitPending()
       if (file(ctx) === 0) return true
       // The filing asked for the debounced save: it is made now.
       if (timer !== null) clearTimeout(timer)
@@ -1906,6 +2087,8 @@ export function createWorkspaceSession(
       checkRun = null
       if (timer !== null) clearTimeout(timer)
       timer = null
+      if (catchTimer !== null) clearTimeout(catchTimer)
+      catchTimer = null
       if (logTimer !== null) clearTimeout(logTimer)
       logTimer = null
       if (idleTimer !== null) clearTimeout(idleTimer)
@@ -2046,6 +2229,9 @@ export function createWorkspaceSession(
         // One the kept graph took alone, a node's place, reaches the
         // windows' copies of it (EA14b).
         if (current !== null && graphOwed(current.ctx.db)) notifyGraphChanged()
+        // A rename's edit that ended writing nothing more: its holders' files
+        // follow once the writes pause (EA15b part 2c).
+        if (writer.labelsDue()) armCatchUp(ORG_FLUSH_DEBOUNCE_MS)
         return
       }
       markDirty()
@@ -2113,6 +2299,9 @@ export function createWorkspaceSession(
         for (const [path, text] of files) if (theirs.get(path) !== text) changes.set(path, text)
         for (const path of theirs.keys()) if (!files.has(path)) changes.set(path, null)
         if (history !== null) {
+          // Saves half caught up after a rename go uncommitted: the next
+          // open, built from the merge, takes every file (EA15b part 2c).
+          if (versionWaits()) history.dropPending()
           history.flushSync()
           history.recordSync(changed, 'outside')
         }
@@ -2132,8 +2321,9 @@ export function createWorkspaceSession(
       // And the files the saves wrote are checked, as the idle check does.
       // Left alone when they agree, so a quit does not touch the files, and
       // when a file changed outside Aleph with nothing pending: the next
-      // open loads it.
-      if (outside().size > 0) return
+      // open loads it. And while a rename's holders are behind, which the
+      // next launch writes (EA15b part 2c).
+      if (outside().size > 0 || writer.labelsBehind()) return
       checkSaved()
     }
 
@@ -2183,6 +2373,8 @@ export function createWorkspaceSession(
       release: lock.release,
       cancel,
       flush,
+      catchUp: deadline => catchUpNow(deadline, Infinity, true),
+      versionWaits,
       writer: () => writer,
       changes: () => changes,
       copies: () => copies,
@@ -2205,6 +2397,9 @@ export function createWorkspaceSession(
     startWatching()
     armMidnight()
     if (indexLoad !== LOAD_STAMP) rebuildBehind()
+    // A rename's holders an earlier session left behind (a quit or a crash
+    // mid-catch-up) follow once the launch's writes pause (EA15b part 2c).
+    armCatchUp(ORG_FLUSH_DEBOUNCE_MS)
     // A snapshot of another file than the one the index holds (an edit made
     // while Aleph was closed) is written again.
     void snapshots.opened()
@@ -2234,9 +2429,17 @@ export function createWorkspaceSession(
   async function quit(ms: number): Promise<void> {
     const quitting = current
     if (quitting === null) return
+    const started = performance.now()
     finalSave()
+    // A rename's holders, as far as half the hold allows; the rest at the
+    // next launch (EA15b part 2c).
+    try {
+      quitting.catchUp(started + ms / 2)
+    } catch (err) {
+      console.error('[org] the catch-up at quit failed:', err)
+    }
     // The phone's snapshot runs its searches again for that save (M2).
-    await quitting.snapshots.finish(ms)
+    await quitting.snapshots.finish(Math.max(0, ms - (performance.now() - started)))
     // Unless a switch closed it meanwhile.
     if (current === quitting) close()
   }
@@ -2252,7 +2455,7 @@ export function createWorkspaceSession(
     }
     if (current === null) return
     flush()
-    const { ctx, release, semantic, searchRuns, snapshotBuilds, placesTexts, history } = current
+    const { ctx, release, semantic, searchRuns, snapshotBuilds, placesTexts, history, versionWaits } = current
     const writer = current.writer()
     const changes = current.changes()
     const copies = current.copies()
@@ -2269,8 +2472,11 @@ export function createWorkspaceSession(
     current = null
     // The last version, committed while the process waits, then the
     // folder's copy of the history, before the index and the lock go; the
-    // versions open for reading go with the session.
+    // versions open for reading go with the session. Saves half caught up
+    // after a rename go uncommitted: the next launch's catch-up ends in a
+    // version of every file (EA15b part 2c).
     ctx.versions?.closeAll()
+    if (versionWaits()) history?.dropPending()
     history?.close()
     // The role given up, after History's last bundle and before the document closes (EA13b).
     role.close()

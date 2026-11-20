@@ -549,6 +549,107 @@ Calls made while building, for you to overturn:
   compares, about 10 ms at 130,000. An index on the node and the label
   would make it a lookup; it waits for the budgets to ask.
 
+**Part 2c, built 2026-11-20.** The save after a rename writes the node's
+own heading, and nothing of its holders. Once the writes pause, the
+session asks the writer for the next step (`OrgWriter.stepLabels`): up to
+250 holders, of up to four files, marked changed for the next render, in
+the order of each holder's first place and its making, so a step's holders
+share a few files. Each step is a save of its own, the next after its
+landing; a write in between goes first, and the catch-up follows that
+save's landing. A node leaves `labels_behind` with the landing of the step
+that wrote its last holder (`landed`), unless its name moved meanwhile. A
+full render writes every holder, and its landing empties the list.
+
+What waits for the list to empty, as it waits for a save in flight:
+
+- The idle check, and the check at quit and at a switch: a file saved
+  beside a holder still behind reads apart from a render.
+- History's next version (`versionWaits`): a row left, a quiet stretch, ten
+  minutes of editing. The saves join the pending version, and the last
+  step's landing cuts it. Where an order between versions matters (an edit
+  made outside Aleph, the role handed over, a close, a merge at quit) the
+  pending saves are let go uncommitted, and the version after the catch-up
+  takes every file the index records (`WorkspaceHistory.catchUp`). The
+  open's own commit of Aleph's last write waits too: after a quit
+  mid-catch-up it took the half-written files as a version.
+- A rebuild from the files: Rebuild Index writes the catch-up whole first;
+  the rebuild behind the window starts once it ends; a reload the files
+  refuse by heading merges with the index's render while holders are
+  behind, as it does with an unsaved edit.
+
+`org-writer.test.ts` holds the files before the catch-up to a full render
+but for those holders' labels, and every file after it to the render (its
+walk with one file held reaches a held-back rename 3 times in 2,000 steps;
+a case of its own takes six months of holders in steps). The session's
+steps, quit, waits and relaunch are held by `labels-catch-up.test.ts`,
+which also holds the kept index after a quit mid-catch-up and a relaunch
+to a rebuild of the files: `kept-index.test.ts` writes its files whole, so
+the session's quit is the place for it.
+
+Opening History writes the catch-up first, a step a turn. A quit writes it
+as far as half its 2 s hold allows, at least one step, and the next launch
+the rest, once the launch's writes pause. The writer's held files take a
+bound again: four files, as before, and 64 M characters among the ones
+written before the last save. The last save's files stay whatever their
+length, since one let go is cut again from its copy at its next save.
+
+| A node 10,000 values name, in a file of 50,000 rows (6.1 MB, `value-labels.test.ts`) | Main process |
+|---|---|
+| A word typed: its save, the node's heading alone | 12.3 ms |
+| The edit's end: its save, no holder | 0.3 ms |
+| The catch-up: 40 steps of 250 holders, each a render and its bytes encoded | median 22.9 ms, slowest 38.6 ms |
+
+A step costs about 12 ms for its file (the list its holders sit in, walked,
+and the text joined) and 0.04 ms a holder: 13.7 ms a step at 50 holders,
+16.4 at 125, 22.9 at 250. At 100k, a Tab in the 21.6 MB Library month held
+the main process 21 ms (part 1b), so a step of 250 holders there should
+come to about 35 to 40 ms; the probe confirms it. The first step also
+orders the node's holders, 14 ms at 10,000.
+
+Found while building it:
+
+- **A file the writer starts with no copy of its own render** (the first
+  save after an open that wrote the folder, part 1b's marked copies)
+  renders whole, so its holders take the new name in the node's own save.
+  The files still differ from a render only in holders' labels.
+- **A value with no place of its own** (one typed in its field, written
+  under its first holder or on its holder's line) still writes every holder
+  at each save of its text: `touchedFiles` names them, since its heading
+  or line is in a holder's file. A rename of such a node many values name
+  still touches all their files at once. Left as it was; the probe will say
+  whether showoff holds one.
+- **Two tests fail on main as they did before this part.**
+  `workspace-trash.test.ts`, "an idle check writes a trash file that lags
+  the index": its second connection lacks `aleph_value_label`, which
+  migration v40's trigger calls (`registerIndexFunctions` registers none of
+  the query functions; the test registers them since d4d5b96a). `list-kept.test.ts`, the walk with each sort
+  answered late, fails one run in three on main too (`moved` under 20).
+
+**Claude's calls, written here for you to overturn:**
+
+- **The catch-up's progress is kept in memory.** A quit or a crash starts
+  each listed node's holders again from the first at the next launch; a
+  file already caught up renders to the text it holds and isn't written
+  again. A progress kept in the index would need a migration.
+- **A quit gives the catch-up the first half of its hold**, at least one
+  step, and the phone's snapshot the rest. Before, the snapshot had all
+  2 s.
+- **A filing of the phone's captures during the catch-up joins the version
+  after it**, where it was a version of its own.
+- **The role handed over to another computer writes the catch-up whole
+  first**, holding the process, so the versions it hands over hold no file
+  half caught up. Rare, and the other computer's index lists the node
+  anyway, from the take of the rename.
+- **The e2e harness's checks of every save and of every reload** skip while
+  holders are behind, since the files differ from a render there until the
+  catch-up.
+- **Still open: an edit made in Emacs to a holder's heading while it is
+  behind**, a few seconds in showoff, reloads the old name as a label of
+  your own, since the reload reads that heading anew. So does an open that
+  must rebuild from the files after a quit mid-catch-up (a time zone
+  changed, an index that won't open). Both were open for the second before
+  a save in 2a; 2c makes the window as long as the catch-up.
+
 ### Part 8, E28 and E29 with E21: the workspace's large jobs in a process of their own (planned 2026-11-15)
 
 **What stands in the way today.** Three jobs run on the main process from

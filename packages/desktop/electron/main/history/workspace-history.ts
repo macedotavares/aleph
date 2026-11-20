@@ -330,6 +330,16 @@ export class WorkspaceHistory {
     if (taken !== null) this.ask(taken, 'aleph')
   }
 
+  /**
+   * Let go of what the saves wrote since the last commit, uncommitted: they
+   * may hold a file half caught up after a rename (EA15b part 2c), and the
+   * version that follows the catch-up (`catchUp`) takes every file the index
+   * records, these among them.
+   */
+  dropPending(): void {
+    this.takePending()
+  }
+
   /** Commit the files that changed, as `writer`, in the background, after what was asked before; `blobs`, the ids a save hashed. */
   record(changes: FolderChanges, writer: HistoryWriter, blobs?: ReadonlyMap<string, string>): void {
     this.ask(blobs === undefined ? { changes } : { changes, blobs }, writer)

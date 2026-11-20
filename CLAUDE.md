@@ -247,6 +247,21 @@ The write path is (`docs/plans/org-sync-refactor.md`):
   from other files read exactly), and `org-writer.test.ts` holds every file rendered
   alone to the full render: a fact a heading's text reads from another block joins
   `SerializeModel.loadFiles`.
+  A value whose label follows its node writes the node's name, so a rename writes the
+  node's row alone (EA15b part 2): the save writes the node's heading, `labels_behind`
+  lists the node, and once the writes pause the session asks the writer for its
+  holders' headings a step at a time (`stepLabels`, a few files a step, each a save
+  of its own, a write in between going first). A node leaves the list with the
+  landing of the step that wrote its last holder (`landed`), so a quit, which writes
+  as far as half its hold allows, or a crash resumes at the next launch. What reads
+  the folder whole waits for the list to empty as it waits for a save in flight: the
+  idle check and the check at quit, History's next version (`versionWaits`: no version
+  holds a file half caught up, and the one after the catch-up takes every file the
+  index records), and a rebuild from the files (Rebuild Index writes the holders first,
+  the rebuild behind the window starts after). `org-writer.test.ts` holds the files
+  before the catch-up to a full render but for those holders' labels, and after it to
+  the render; `labels-catch-up.test.ts` holds the session's steps, quit, waits and
+  relaunch.
   Each call's writes reach every window as one change set, what they changed by kind
   (EA6, `docs/plans/ea6-every-write-says-what-it-changed.md`), recorded by temporary
   triggers beside the writer's (`change-sets.ts`): a table a window shows joins

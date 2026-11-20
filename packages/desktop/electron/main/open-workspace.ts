@@ -44,6 +44,7 @@ import {
   settleTrails,
 } from './org-sync/compact.js'
 import { renderFolder } from './org-sync/sync.js'
+import { labelsBehind } from './org-sync/org-writer.js'
 import { renderTrash, trashShown } from './org-sync/trash-render.js'
 import { settleTrashHeld } from './services/trash-held.js'
 import { isCalendarBlock, keepCalendarBlocks, readCalendarBlocks, type KeptCalendarBlock } from './services/calendar-blocks.js'
@@ -338,8 +339,10 @@ export function openWorkspaceIndex(dir: string, folder: string, opts: OpenOption
       // What Aleph last wrote to each file, kept beside the index: a file
       // still as Aleph wrote it gives its copy when the copy is missing.
       for (const path of records.keys()) if (!changed.has(path) && !copies.has(path)) copies.copyFrom(folder, path)
-      // The history has Aleph's last write before anything after it.
-      opts.history?.catchUp(new Map([...records].map(([path, r]) => [path, r.blob])), paths => copies.readAll(paths))
+      // The history has Aleph's last write before anything after it, unless
+      // a rename's holders were left behind in it (a quit or a crash
+      // mid-catch-up): the session's catch-up ends in that version (EA15b part 2c).
+      if (!labelsBehind(kept)) opts.history?.catchUp(new Map([...records].map(([path, r]) => [path, r.blob])), paths => copies.readAll(paths))
       let matches = state !== null && records.size > 0 && changed.size === 0
       let path: LaunchPath = 'kept'
       // Another version of the load built it: it serves, when the caller

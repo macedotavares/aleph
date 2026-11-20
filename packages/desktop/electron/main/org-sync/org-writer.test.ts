@@ -75,6 +75,38 @@ function sameAsFull(db: Database, out: RenderedOrg): void {
   for (const [path, text] of out.files) expect(text, path).toBe(full.get(path) ?? null)
 }
 
+/** A drawer line naming a node by its label: `:key: [[id:…][label]]`. */
+const VALUE_LINE = /^(:[^\s:]+:) \[\[id:([^\]]+)\]\[.*\]\]$/u
+
+/**
+ * Before a rename's catch-up (EA15b part 2c): the files differ from a full
+ * render only in the labels of the values that name a node `labels_behind`
+ * lists, line for line.
+ */
+function behindOnly(label: string, db: Database, folder: ReadonlyMap<string, string>): void {
+  const behind = new Set(db.prepare('SELECT id FROM labels_behind').pluck().all() as string[])
+  const full = renderFolder(db).files
+  expect(
+    { extra: [...folder.keys()].filter(path => !full.has(path)), missing: [...full.keys()].filter(path => !folder.has(path)) },
+    `${label}: the files before the catch-up`,
+  ).toEqual({ extra: [], missing: [] })
+  for (const [path, text] of full) {
+    const saved = folder.get(path)!
+    if (saved === text) continue
+    const a = saved.split('\n')
+    const b = text.split('\n')
+    if (a.length !== b.length) same(`${label}: ${path} before the catch-up differs from a full render beyond its holders' labels`, saved, text)
+    for (let i = 0; i < a.length; i++) {
+      if (a[i] === b[i]) continue
+      const was = VALUE_LINE.exec(a[i]!)
+      const now = VALUE_LINE.exec(b[i]!)
+      if (was === null || now === null || was[1] !== now[1] || was[2] !== now[2] || !behind.has(was[2]!)) {
+        expect.fail(`${label}: ${path} before the catch-up differs from a full render at line ${i + 1} beyond its holders' labels\n  saved: ${a[i]}\n  full:  ${b[i]}`)
+      }
+    }
+  }
+}
+
 /** How often each file rendered alone (`renderFiles`, the idle check's) found a shape it can't scope. */
 const unscoped = { checks: 0, whole: 0 }
 
@@ -123,8 +155,8 @@ async function withWorkspace(fn: (ctx: Ctx, check: Check) => void | Promise<void
     // Every file a render has written, so one the index no longer writes is asked for too.
     const seen = new Set<string>()
     let steps = 0
-    const check = (label: string) => {
-      const saved = writer.render()
+    /** A render landed as the session lands a save: its files, their record, the trash file and what the files leave out. */
+    const land = (saved: RenderedOrg) => {
       for (const [path, text] of saved.files) {
         if (text === null) folder.delete(path)
         else folder.set(path, text)
@@ -137,6 +169,22 @@ async function withWorkspace(fn: (ctx: Ctx, check: Check) => void | Promise<void
           record(path, null)
         }
       }
+      const before = trash
+      trash = trashFile.render(saved.carries, saved.touched)
+      recordUnwritten(db, unwrittenAfter(db, saved, trash, before))
+      writer.landed(saved.labels)
+    }
+    const check = (label: string) => {
+      const saved = writer.render()
+      land(saved)
+      // A rename's holders keep the old name until the catch-up writes
+      // them, a step at a time (EA15b part 2c).
+      behindOnly(label, db, folder)
+      for (let step = 0; writer.stepLabels(); step++) {
+        if (step > 1000) expect.fail(`${label}: the catch-up doesn't end`)
+        land(writer.render())
+      }
+      expect(db.prepare('SELECT COUNT(*) FROM labels_behind').pluck().get(), `${label}: renamed nodes left behind`).toBe(0)
       const full = renderFolder(db)
       const extra = [...folder.keys()].filter(path => !full.files.has(path))
       const missing = [...full.files.keys()].filter(path => !folder.has(path))
@@ -144,14 +192,11 @@ async function withWorkspace(fn: (ctx: Ctx, check: Check) => void | Promise<void
       for (const [path, text] of full.files) same(`${label}: ${path} as the saves left it differs from a full render`, folder.get(path)!, text)
       same(`${label}: the files join into another text than the index's`, joinFolder(folder).text, whole(db))
 
-      // The trash file from the save's answer of what the files carry, and
+      // The trash file from the saves' answers of what the files carry, and
       // the record of what they leave out, kept by the blocks each save asks
       // about again, as the session keeps them.
-      const before = trash
-      trash = trashFile.render(saved.carries, saved.touched)
       const fullTrash = renderTrash(db, full.written)
-      same(`${label}: the trash file from the save's answer`, trash.text, fullTrash.text)
-      recordUnwritten(db, unwrittenAfter(db, saved, trash, before))
+      same(`${label}: the trash file from the save's answer`, trash!.text, fullTrash.text)
       expect(unwrittenBlocks(db).sort(), `${label}: what the files leave out`).toEqual(
         unwrittenBeside(db, leftOut(db, full.written), fullTrash).sort(),
       )
@@ -393,6 +438,120 @@ describe('a save by heading (EA15b, docs/plans/ea15-the-budgets.md, part 1)', ()
       rmSync(dir, { recursive: true, force: true })
     }
   }, 120_000)
+})
+
+describe("a rename's holders written in steps (EA15b part 2c)", () => {
+  const NODE = 'cc000000-0000-4000-a000-000000000001'
+  const FIELD = 'cc000000-0000-4000-a000-000000000002'
+  const page = (m: number, n: number) => `cc000000-0000-4000-a${String(m).padStart(3, '0')}-${String(n).padStart(12, '0')}`
+  const drawer = (id: string, created: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${created}\n${extra}:END:\n`
+  const at = '[2026-01-05 Mon 09:00]'
+  /** Phase 1 on Home; six months of Library pages, three a month, each naming it in its field. */
+  function source(): string {
+    // Named by values, it is filed in the Library too: its heading is in its month's file, December's.
+    let text = `* Root\n${drawer(ROOT_BLOCK_ID, at)}** Home\n${drawer(HOME_BLOCK_ID, at)}*** Phase 1\n${drawer(NODE, '[2025-12-01 Mon 09:00]')}`
+    text += `** Library\n${drawer('00000000-0000-0000-0000-000000000002', at)}`
+    for (let m = 1; m <= 6; m++) {
+      for (let n = 0; n < 3; n++) {
+        text += `*** Page ${m}.${n}\n${drawer(page(m, n), `[2026-0${m}-0${n + 1} Thu 10:00]`, `:fase: [[id:${NODE}][Phase 1]]\n`)}`
+      }
+    }
+    return text + `** Properties\n${drawer('00000000-0000-0000-0000-000000000005', at)}*** fase\n${drawer(FIELD, at, ':TYPE: free\n')}`
+  }
+
+  it("writes the node's heading at once, then its holders' files four at a time; the list empties with the last, and a rename between starts again", () => {
+    const dir = mkdtempSync(join(tmpdir(), 'aleph-org-writer-'))
+    const db = openDatabase(dir)
+    try {
+      loadWorkspace(db, source())
+      const ctx: Ctx = { db, requestOrgSync: () => {} }
+      const folder = new Map<string, string>(renderFolder(db).files)
+      const writer = new OrgWriter(db, null, path => folder.get(path) ?? null)
+      writer.install()
+      const months = [1, 2, 3, 4, 5, 6].map(m => `library/2026-0${m}.org`)
+      const behind = () => db.prepare('SELECT COUNT(*) FROM labels_behind').pluck().get() as number
+      const named = (text: string) => (text.match(new RegExp(`\\[\\[id:${NODE}\\]\\[([^\\]]*)\\]\\]`, 'gu')) ?? []).map(l => l.slice(l.indexOf('][') + 2, -2))
+      const land = (out: RenderedOrg) => {
+        for (const [path, text] of out.files) if (text !== null) folder.set(path, text)
+        writer.landed(out.labels)
+        return [...out.files.keys()].sort()
+      }
+
+      updateBlock(ctx, NODE, 'Phase 1 — Local', null)
+      expect(behind()).toBe(1)
+      // The save writes the node's own files, its heading and its line on Home, and no holder's.
+      const own = land(writer.render())
+      expect(own.filter(path => months.includes(path))).toEqual([])
+      expect([...folder.values()].some(text => text.includes('* Phase 1 — Local\n:PROPERTIES:'))).toBe(true)
+      for (const path of months) expect(named(folder.get(path)!)).toEqual(['Phase 1', 'Phase 1', 'Phase 1'])
+      expect(writer.labelsBehind()).toBe(true)
+
+      // The first step: four months' pages, and the node stays listed.
+      expect(writer.stepLabels()).toBe(true)
+      expect(land(writer.render())).toEqual(months.slice(0, 4))
+      for (const path of months.slice(0, 4)) expect(named(folder.get(path)!)).toEqual(['Phase 1 — Local', 'Phase 1 — Local', 'Phase 1 — Local'])
+      expect(behind()).toBe(1)
+
+      // Renamed again between steps: the catch-up starts over for the new name.
+      updateBlock(ctx, NODE, 'Phase 1 — Local single player', null)
+      expect(land(writer.render())).toEqual(own)
+      expect(writer.stepLabels()).toBe(true)
+      expect(land(writer.render())).toEqual(months.slice(0, 4))
+      expect(behind()).toBe(1)
+      // The last step writes the last two months, and the node leaves the list as it lands.
+      expect(writer.stepLabels()).toBe(true)
+      const last = writer.render()
+      expect(behind()).toBe(1)
+      expect(land(last)).toEqual(months.slice(4))
+      expect(behind()).toBe(0)
+      expect(writer.stepLabels()).toBe(false)
+      expect(writer.labelsBehind()).toBe(false)
+      for (const [path, text] of renderFolder(db).files) same(`${path} once caught up`, folder.get(path)!, text)
+
+      // A step that lands after another rename leaves the node listed: its files took the name before.
+      updateBlock(ctx, NODE, 'Phase 1', null)
+      land(writer.render())
+      expect(writer.stepLabels()).toBe(true)
+      const first = writer.render()
+      expect(writer.stepLabels()).toBe(true)
+      const second = writer.render()
+      updateBlock(ctx, NODE, 'Phase One', null)
+      land(first)
+      land(second)
+      expect(behind()).toBe(1)
+      land(writer.render())
+      while (writer.stepLabels()) land(writer.render())
+      expect(behind()).toBe(0)
+      for (const [path, text] of renderFolder(db).files) same(`${path} once caught up again`, folder.get(path)!, text)
+      writer.uninstall()
+    } finally {
+      db.close()
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('a full render writes every holder, and its landing empties the list', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'aleph-org-writer-'))
+    const db = openDatabase(dir)
+    try {
+      loadWorkspace(db, source())
+      const ctx: Ctx = { db, requestOrgSync: () => {} }
+      const writer = new OrgWriter(db)
+      writer.install()
+      writer.render()
+      updateBlock(ctx, NODE, 'Phase 1 — Local', null)
+      writer.reset('a test')
+      const out = writer.render()
+      expect(out.whole).toBe(true)
+      sameAsFull(db, out)
+      writer.landed(out.labels)
+      expect(writer.labelsBehind()).toBe(false)
+      writer.uninstall()
+    } finally {
+      db.close()
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
 })
 
 describe('a random walk over the same operations', () => {

@@ -1116,9 +1116,13 @@ read from the node. 2b (2026-11-19): a rename writes the node's row alone,
 and a save of its text reads none of its holders. At a node 10,000 values
 name, a word typed runs 31 statements in 9 ms, the edit's end 15 in 7 ms
 (`value-labels.test.ts`). The kept searches with a clause reading the
-node run whole once the typing pauses. Still open: 2c, the holders'
-headings written in steps after the edit ends, and the probe at 100k and
-500k.
+node run whole once the typing pauses. 2c (2026-11-20): the save after
+the edit writes the node's own heading, and the holders' headings follow
+once the writes pause, 250 holders of up to four files a step, each step a
+save of its own. At a node 10,000 values name, in a file of 50,000 rows
+(6.1 MB), 40 steps, a median of 22.9 ms and the slowest 38.6 ms on the main
+process; the edit's end 0.3 ms (`value-labels.test.ts`). Still open: the
+probe at 100k and 500k.
 
 ### E23 — A page that gives way to another lays the page out once a row *(high, every page change)*
 

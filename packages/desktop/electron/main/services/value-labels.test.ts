@@ -12,7 +12,8 @@ import type { FilterNode, SearchQuery } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { OrgWriter } from '../org-sync/org-writer.js'
-import { serializeWorkspace } from '../org-sync/sync.js'
+import { renderFolder, serializeWorkspace } from '../org-sync/sync.js'
+import { EncodedText } from '../org-file-state.js'
 import { ChangeSets } from '../change-sets.js'
 import { createBlock, getBlockProperties, updateBlock } from './blocks.js'
 import type { Ctx } from './context.js'
@@ -68,6 +69,17 @@ const stored = (ctx: Ctx, holder: string, property: string) =>
 const shown = (ctx: Ctx, holder: string) => writtenLabel(ctx.db, getBlockProperties(ctx, holder).find(p => p.propertyId === SPOUSE)!.values[0]!.id)
 /** The text the writer's render gave every file it wrote, joined. */
 const rendered = (writer: OrgWriter) => [...writer.render().files.values()].join('\n')
+/** A render, then the catch-up's steps to the end (EA15b part 2c), each landed: every file they wrote, as last written, joined. */
+function caughtUp(writer: OrgWriter): string {
+  const files = new Map<string, string | null>()
+  const land = (out: ReturnType<OrgWriter['render']>) => {
+    for (const [path, text] of out.files) files.set(path, text)
+    writer.landed(out.labels)
+  }
+  land(writer.render())
+  while (writer.stepLabels()) land(writer.render())
+  return [...files.values()].join('\n')
+}
 
 describe('a label that follows its node', () => {
   it('is stored empty and read from the node; a label of your own and a date keep their text', () => {
@@ -83,7 +95,7 @@ describe('a label that follows its node', () => {
     })
   })
 
-  it('follows a name put back with no relabel, as an undo writes it: the holders are named once and their files take it', () => {
+  it('follows a name put back with no relabel, as an undo writes it: the holders are named once and their files take it in the catch-up', () => {
     withCtx(ctx => {
       const writer = new OrgWriter(ctx.db)
       writer.install()
@@ -96,7 +108,8 @@ describe('a label that follows its node', () => {
       // Told once: the next change set names it no more.
       updateBlock(ctx, DINNER, 'Jantar fora', null)
       expect(changes.drain()?.fields ?? []).not.toContain(ME)
-      const out = rendered(writer)
+      expect(ctx.db.prepare('SELECT COUNT(*) FROM labels_behind').pluck().get()).toBe(1)
+      const out = caughtUp(writer)
       expect(out).toContain(`:spouse: [[id:${MARTA}][Marta Pereira]]`)
       expect(out).toContain(`:spouse: [[id:${MARTA}][Mãe]]`)
       expect(ctx.db.prepare('SELECT COUNT(*) FROM labels_behind').pluck().get()).toBe(0)
@@ -115,7 +128,7 @@ describe('a label that follows its node', () => {
       expect(typing).not.toContain(`[[id:${MARTA}][Marta Pereira]]`)
       expect(serializeWorkspace(ctx.db)).toContain(`:spouse: [[id:${MARTA}][marta]]`)
       settleLabels(ctx, MARTA)
-      expect(rendered(writer)).toContain(`:spouse: [[id:${MARTA}][Marta Pereira]]`)
+      expect(caughtUp(writer)).toContain(`:spouse: [[id:${MARTA}][Marta Pereira]]`)
     })
   })
 })
@@ -245,4 +258,81 @@ describe('a word typed in a node 10,000 values name (E22)', () => {
       rmSync(dir, { recursive: true, force: true })
     }
   }, 60_000)
+})
+
+// The catch-up (EA15b part 2c): the save after the word writes the node's
+// own heading, and the holders' headings follow a step at a time, each step
+// a render of a few files and the bytes encoded, the main process's part of
+// a save of a file past 1 MiB (its id and writes go to the thread pool).
+// Their 10,000 holders sit in one file with 40,000 rows more, Home's, the
+// worst a step meets: every step renders it.
+
+const FILLER = 40_000
+const filler = (n: number) => `vl200000-0000-4000-a000-${String(n).padStart(12, '0')}`
+
+describe("a rename's catch-up at 10,000 holders, in a file of 50,000 rows (EA15b part 2c)", () => {
+  it("writes the node's heading at once; then 250 holders a step, each step under 50 ms", async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'aleph-value-labels-'))
+    const db = openDatabase(dir)
+    try {
+      let rows = ''
+      for (let n = 0; n < FILLER; n++) rows += `**** Row ${n}\n${drawer(filler(n))}`
+      loadWorkspace(db, phaseSource().replace(`** Properties\n`, `*** Rows\n${drawer('vl000000-0000-4000-a000-000000000103')}${rows}** Properties\n`))
+      expect(db.prepare('SELECT COUNT(*) FROM blocks').pluck().get()).toBeGreaterThan(50_000)
+      const folder = new Map<string, string>(renderFolder(db).files)
+      const writer = new OrgWriter(db, null, path => folder.get(path) ?? null)
+      writer.install()
+      const ctx: Ctx = { db, requestOrgSync: () => {} }
+      /** A save's part on the main process: the render and its bytes encoded; then its landing. */
+      const save = () => {
+        const start = performance.now()
+        const out = writer.render()
+        for (const text of out.files.values()) if (text !== null) new EncodedText(text)
+        const ms = performance.now() - start
+        for (const [path, text] of out.files) if (text !== null) folder.set(path, text)
+        writer.landed(out.labels)
+        return { out, ms }
+      }
+      // Home's file held, as after any save there.
+      updateBlock(ctx, 'vl000000-0000-4000-a000-000000000103', 'Rows, typed', null)
+      save()
+
+      // A word typed, and the edit's end: the node's heading alone, no holder's row read.
+      updateBlock(ctx, PHASE, 'Phase 1 — Local', null, { labels: 'later' })
+      const typed = save()
+      settleLabels(ctx, PHASE)
+      const ended = save()
+      expect(typed.out.rows).toBeLessThan(50)
+      expect(ended.out.rows).toBeLessThan(50)
+      expect([...folder.values()].some(text => text.includes('* Phase 1 — Local\n:PROPERTIES:'))).toBe(true)
+      expect(folder.get('home.org')).not.toContain(`:iniciativa: [[id:${PHASE}][Phase 1 — Local]]`)
+
+      // The catch-up, a step at a time.
+      const steps: number[] = []
+      for (;;) {
+        // Yield between steps, as the session does: better-sqlite3 frees a statement's memory then.
+        await new Promise(resolve => setImmediate(resolve))
+        const start = performance.now()
+        if (!writer.stepLabels()) break
+        const marked = performance.now() - start
+        const { out, ms } = save()
+        expect(out.rows).toBeLessThan(300)
+        steps.push(marked + ms)
+      }
+      expect(steps).toHaveLength(HOLDERS / 250)
+      expect(db.prepare('SELECT COUNT(*) FROM labels_behind').pluck().get()).toBe(0)
+      expect(folder.get('home.org')).toBe(renderFolder(db).files.get('home.org'))
+      const sorted = [...steps].sort((a, b) => a - b)
+      console.log(
+        `[catch-up] ${steps.length} steps over ${folder.get('home.org')!.length} characters: ` +
+          `median ${sorted[sorted.length >> 1]!.toFixed(1)} ms, slowest ${sorted[sorted.length - 1]!.toFixed(1)} ms; ` +
+          `the word ${typed.ms.toFixed(1)} ms, the edit's end ${ended.ms.toFixed(1)} ms`,
+      )
+      expect(sorted[sorted.length >> 1]).toBeLessThan(50)
+      writer.uninstall()
+    } finally {
+      db.close()
+      rmSync(dir, { recursive: true, force: true })
+    }
+  }, 120_000)
 })

@@ -18,6 +18,15 @@
 // whole at every save record that they changed, so the session can tell a
 // write that changed nothing the files hold (`changed`): it then asks for no
 // save and tells no window (E5, docs/efficiency-audit.md).
+//
+// A value whose label follows its node writes the node's name (EA15b part
+// 2, E22, docs/plans/ea15-the-budgets.md). A rename writes the node's row
+// alone, and `labels_behind` lists the node (migration v40). Its holders'
+// headings keep the old name until the writes pause; then the session asks
+// for the catch-up a step at a time (`stepLabels`), each step marking a few
+// files' holders changed for the next render, and a node leaves the list
+// with the landing of the step that wrote its last holder (`landed`), so a
+// crash or a quit resumes at the next launch.
 
 import type { Database, Statement } from 'better-sqlite3'
 import { HOME_FILE, LIBRARY_BLOCK_ID, ROOT_BLOCK_ID, libraryFile, monthFile, yearFile, type HeadingCut } from '@aleph/org'
@@ -27,6 +36,8 @@ import { readIndexZone, readOrgFileRecords } from '../org-file-state.js'
 import { definitionKeys } from './serialize-data.js'
 import { renderFolder } from './sync.js'
 import { deferredLabelsFrom } from '../services/labels.js'
+import { nodeValueLabel } from '../services/value-labels.js'
+import { statement } from '../db/statements.js'
 
 const CHANGES = 'temp.org_changes'
 /** Parents whose child lists changed. */
@@ -95,8 +106,15 @@ function whenChanged(db: Database, table: string): string {
   return `WHEN ${columns.map(c => `old."${c}" IS NOT new."${c}"`).join(' OR ')}`
 }
 
-/** The files the writer keeps between saves, at most: the last ones written (EA12b), whatever their length. */
+/** The files the writer keeps between saves, at most: the last ones written (EA12b). */
 const HELD_FILES = 4
+/**
+ * The text the files written before the last save may hold between them, in
+ * UTF-16 units (EA15b part 2c). The last save's files stay whatever their
+ * length: one let go is cut again from its copy at its next save, 90 ms at
+ * 106 MB.
+ */
+const HELD_TEXT = 64 * 1024 * 1024
 /** The ids a kept file's unrendered writes may name before a fresh start costs less. */
 const HELD_OWED = 50_000
 
@@ -104,6 +122,27 @@ const HELD_OWED = 50_000
 const FULL_RENDER_SHARE = 0.25
 /** Below this many blocks changed, the share isn't asked. */
 const FULL_RENDER_FLOOR = 5_000
+
+/** A step of a rename's catch-up marks this many holders at most (EA15b part 2c). */
+const STEP_HOLDERS = 250
+/** And the holders of this many files at most. */
+const STEP_FILES = 4
+
+/** A node's catch-up: its holders in the order the steps take them, as far as the steps got, for one name. */
+export interface Catching {
+  /** The name the files take for it. */
+  name: string | null
+  holders: string[]
+  /** The next holder a step marks. */
+  at: number
+}
+
+/**
+ * The nodes a render wrote every holder of, each with the name it wrote:
+ * its landing takes them off `labels_behind` (`landed`). `entry` is the
+ * catch-up that got there; null after a full render.
+ */
+export type LabelsWritten = ReadonlyArray<{ id: string; name: string | null; entry: Catching | null }>
 
 /** What the writes since the last render touched: the trash file renders again when they reach it (EA4). */
 export interface Touched {
@@ -163,6 +202,8 @@ export interface RenderedOrg {
   rows: number | null
   /** What the writes since the last render touched. */
   touched: Touched
+  /** The renamed nodes whose holders the files now hold in full, for the landing (`landed`). */
+  labels: LabelsWritten
 }
 
 export class OrgWriter {
@@ -175,6 +216,10 @@ export class OrgWriter {
   private readonly held = new Map<string, HeldFile>()
   /** Files the next render takes whatever the writes reached, and whether the trash file renders again (`touch`). */
   private forced: { paths: Set<string>; trash: boolean } | null = null
+  /** Each renamed node's catch-up, as far as the steps got (EA15b part 2c). */
+  private readonly catching = new Map<string, Catching>()
+  /** The nodes the step asked for since the last render finishes. */
+  private stepped: LabelsWritten = []
 
   /**
    * `whole` renders the folder whole at the first save: after a rebuild,
@@ -265,7 +310,86 @@ export class OrgWriter {
    * writer not recording says so, since it can't tell.
    */
   changed(): boolean {
-    return this.forced !== null || this.anyChange === null || this.anyChange.get() === 1 || labelsDue(this.db).length > 0
+    return this.forced !== null || this.anyChange === null || this.anyChange.get() === 1
+  }
+
+  /**
+   * Whether a renamed node's holders still write its old name somewhere
+   * (EA15b part 2c): its typing goes on, or the catch-up hasn't written them
+   * all. What reads the folder as a whole waits for it (the idle check,
+   * History's next version, a rebuild from the files).
+   */
+  labelsBehind(): boolean {
+    return labelsBehind(this.db)
+  }
+
+  /** Whether the catch-up has a step to take: a node no typing defers. */
+  labelsDue(): boolean {
+    return labelsDue(this.db).length > 0
+  }
+
+  /**
+   * The next step of the catch-up: up to `STEP_HOLDERS` holders, of up to
+   * `STEP_FILES` files, marked changed for the next render, which writes
+   * them with the node's name. The nodes whose last holder it marks are
+   * that render's `labels`. False when no step is due.
+   */
+  stepLabels(): boolean {
+    const db = this.db
+    const due = labelsDue(db)
+    if (due.length === 0) return false
+    const where = new IndexFiles(db)
+    const files = new Set<string>()
+    const picked: string[] = []
+    const finished: Array<{ id: string; name: string | null; entry: Catching }> = []
+    let full = false
+    for (const id of due) {
+      const name = writtenName(db, id)
+      let entry = this.catching.get(id)
+      if (entry === undefined || entry.name !== name) {
+        entry = { name, holders: orderedHolders(db, id), at: 0 }
+        this.catching.set(id, entry)
+      }
+      while (entry.at < entry.holders.length) {
+        if (picked.length >= STEP_HOLDERS) {
+          full = true
+          break
+        }
+        const holder = entry.holders[entry.at]!
+        // A holder no file writes (one in the trash) has nothing to catch up.
+        const file = where.headingFile(holder)
+        if (file !== null && !files.has(file)) {
+          if (files.size >= STEP_FILES) {
+            full = true
+            break
+          }
+          files.add(file)
+        }
+        if (file !== null) picked.push(holder)
+        entry.at++
+      }
+      if (entry.at >= entry.holders.length) finished.push({ id, name, entry })
+      if (full) break
+    }
+    if (picked.length > 0) {
+      statement(db, `INSERT INTO ${CHANGES} (id) SELECT value FROM json_each(?) WHERE value NOT IN (SELECT id FROM ${CHANGES})`).run(JSON.stringify(picked))
+    }
+    this.stepped = [...this.stepped, ...finished]
+    return true
+  }
+
+  /**
+   * A render landed in the files: the nodes it wrote every holder of leave
+   * `labels_behind`, unless their name moved since, or a typing defers it.
+   */
+  landed(labels: LabelsWritten): void {
+    const db = this.db
+    for (const { id, name, entry } of labels) {
+      if (entry !== null && this.catching.get(id) !== entry) continue
+      if (deferredLabelsFrom(db, id) !== undefined || writtenName(db, id) !== name) continue
+      statement(db, 'DELETE FROM labels_behind WHERE id = ?').run(id)
+      this.catching.delete(id)
+    }
   }
 
   /**
@@ -292,6 +416,11 @@ export class OrgWriter {
     const recorded = this.drain()
     const forced = this.forced
     this.forced = null
+    // A catch-up whose node's name moved starts again: the holders written
+    // so far took the name before (EA15b part 2c).
+    for (const [id, entry] of this.catching) if (writtenName(db, id) !== entry.name) this.catching.delete(id)
+    const stepped = this.stepped
+    this.stepped = []
     const touched: Touched = { blocks: recorded.changed, parents: recorded.parents, globals: recorded.globals || forced?.trash === true }
     const counts = { read: recorded.changed.length, lists: recorded.parents.length }
     if (
@@ -341,6 +470,7 @@ export class OrgWriter {
           rendered: files.size,
           rows: rendering.reduce((n, file) => n + file.read.rows, 0),
           touched,
+          labels: stepped,
         }
       }
       this.coldReason = 'a file a render alone can\'t scope'
@@ -349,6 +479,9 @@ export class OrgWriter {
     this.coldReason = null
     this.held.clear()
     this.keys = definitionKeys(db)
+    // Every holder is written: each node no typing defers is caught up.
+    this.catching.clear()
+    const labels = labelsDue(db).map(id => ({ id, name: writtenName(db, id), entry: null }))
     const rendered = renderFolder(db)
     return {
       files: rendered.files,
@@ -362,6 +495,7 @@ export class OrgWriter {
       rows: null,
       // Whatever reads this writer's renders reads everything again too.
       touched: { ...touched, globals: true },
+      labels,
     }
   }
 
@@ -377,18 +511,28 @@ export class OrgWriter {
   }
 
   /**
-   * Keep the files just rendered, the last written last, within the bounds.
-   * A file let go starts again from the text its save wrote: what the writes
-   * since named, which it hadn't rendered, its text didn't need.
+   * Keep the files just rendered, the last written last, within the bounds:
+   * `heldFiles` files, and `HELD_TEXT` of text among the ones written before
+   * this save (EA15b part 2c). A file let go starts again from the text its
+   * save wrote: what the writes since named, which it hadn't rendered, its
+   * text didn't need.
    */
   private keep(rendered: readonly HeldFile[]): void {
+    const now = new Set<string>()
     for (const file of rendered) {
       this.held.delete(file.path)
       this.held.set(file.path, file)
+      now.add(file.path)
     }
+    let before = 0
+    for (const [path, file] of this.held) if (!now.has(path)) before += file.text?.length ?? 0
     for (const [path, file] of this.held) {
       const last = this.held.size === 1
-      if (!last && (this.held.size > this.heldFiles || file.owed > HELD_OWED || file.text === null)) this.held.delete(path)
+      const older = !now.has(path)
+      if (!last && (this.held.size > this.heldFiles || file.owed > HELD_OWED || file.text === null || (older && before > HELD_TEXT))) {
+        this.held.delete(path)
+        if (older) before -= file.text?.length ?? 0
+      }
     }
   }
 
@@ -406,34 +550,42 @@ export class OrgWriter {
       redated: db.prepare(`SELECT id, was FROM ${REDATED}`).all() as Array<{ id: string; was: number }>,
     }
     for (const table of [CHANGES, PARENTS, GLOBALS, MOVED, TRASHED, LINKED, REDATED]) db.prepare(`DELETE FROM ${table}`).run()
-    // The holders of a value that follows a node whose name changed: their
-    // headings write the new name (EA15b part 2), once a rename's typing
-    // stops deferring it, whatever wrote it (an undo, a reload, a take).
-    const due = labelsDue(db)
-    if (due.length > 0) {
-      const changed = new Set(recorded.changed)
-      for (const id of followingHolders(db, due)) if (!changed.has(id)) recorded.changed.push(id)
-      db.prepare('DELETE FROM labels_behind WHERE id IN (SELECT value FROM json_each(?))').run(JSON.stringify(due))
-    }
     return recorded
   }
 }
 
-/** The nodes in `labels_behind` whose name the files can take now: no typing defers it. */
+/** The nodes in `labels_behind` whose name the files can take now, in the order they were listed: no typing defers it. */
 function labelsDue(db: Database): string[] {
-  const ids = db.prepare('SELECT id FROM labels_behind').pluck().all() as string[]
+  const ids = statement(db, 'SELECT id FROM labels_behind ORDER BY rowid', { pluck: true }).all() as string[]
   return ids.filter(id => deferredLabelsFrom(db, id) === undefined)
 }
 
-/** The blocks holding a value whose label follows one of `ids`. */
-function followingHolders(db: Database, ids: readonly string[]): string[] {
-  return db
-    .prepare(
-      'SELECT DISTINCT bp.block_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id ' +
-        "WHERE v.ref_block_id IN (SELECT value FROM json_each(?)) AND v.value = ''",
-    )
-    .pluck()
-    .all(JSON.stringify(ids)) as string[]
+/** Whether the index lists a renamed node whose holders' files keep its old name (EA15b part 2c). */
+export function labelsBehind(db: Database): boolean {
+  return statement(db, 'SELECT EXISTS (SELECT 1 FROM labels_behind)', { pluck: true }).get() === 1
+}
+
+/** The name a value that follows `id` writes: the one a typing still defers its labels from, else its own; null for a node gone. */
+function writtenName(db: Database, id: string): string | null {
+  const row = statement(db, 'SELECT content, kind FROM blocks WHERE id = ?').get(id) as { content: string; kind: string | null } | undefined
+  if (row === undefined) return null
+  return nodeValueLabel(deferredLabelsFrom(db, id) ?? row.content, row.kind)
+}
+
+/**
+ * The blocks holding a value whose label follows `id`, in the order the
+ * catch-up writes them: by the parent of each one's first place, then by
+ * its making, so a step's holders share a few files (a Library page's month
+ * follows its making, a day's rows their day).
+ */
+function orderedHolders(db: Database, id: string): string[] {
+  return statement(
+    db,
+    'SELECT h.id FROM (SELECT DISTINCT bp.block_id AS id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id ' +
+      "WHERE v.ref_block_id = ? AND v.value = '') h LEFT JOIN blocks b ON b.id = h.id " +
+      'ORDER BY (SELECT p.parent_id FROM placements p WHERE p.block_id = h.id ORDER BY p.rowid LIMIT 1), b.created_at, h.id',
+    { pluck: true },
+  ).all(id) as string[]
 }
 
 /** The files a save renders, the blocks it asks about, and the definitions' keys it compared. */
