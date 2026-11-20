@@ -9,8 +9,9 @@ rebuilds only the word list on its store (`docs/roadmap.md`, phase 2's M5).
 Planned 2026-11-20 by a planner run on Opus at high effort. Amended the same day to your answers (section 6):
 - Search sits at the bottom left of every screen.
 - A long result shows four lines, starting just before its match.
-
 - A result's tags sit on one line under its text, with its path.
+- The calendar's years, months and days are found; the sections are not.
+- A path too long for its line keeps its end.
 
 No question is left open.
 
@@ -35,6 +36,21 @@ No question is left open.
 - Baseline: the phone's suite passes (25 tests). The shared rule's test passes (17 tests, about 1 s). The Mac's line-rule test, `packages/desktop/src/lib/match-line.test.ts`, passes (4 tests).
 - Geist Regular averages 0.46 em per character over Portuguese and English text. This was measured with CoreText on this Mac, from the app's own `Geist-Variable.ttf`. A 334-point column (a row at depth 0 on iPhone 18 Pro's 402-point screen, less the page's 40 and the bullet's 28) wraps 37 to 42 characters a line at 17 points and 48 to 57 at 13 points.
 - The new fixture's 16 line starts and 8 phrases (step 1b) were computed with the Mac's own rule (tsx, 2026-11-20), and a second run read every value back.
+- Cmd+F on the calendar, run with the Mac's own code over test data (tsx, 2026-11-20):
+  - "november" lists the month above 28 newer rows that mention November;
+  - "thursday" lists the days first, oldest first;
+  - "2026" lists the year, then its months, then its days;
+  - no calendar node is named from what's typed;
+  - "19 november" finds no day.
+- Your snapshot (a later copy): 8,422 nodes, 271 of them the calendar's (1 year, 12 months, 258 days, 10 of them with no rows). Their titles add no new word to the index.
+- The built search on your snapshot (7,845 nodes indexed, 12,417 words), measured by the executor in the simulator:
+
+  | Build | Index | "a" | "de" | "lusomar" |
+  |---|---|---|---|---|
+  | Debug (`-Onone`) | 322 ms | 25.84 ms | 7.41 ms | 1.49 ms |
+  | `-O` | 51–54 ms | about 14 ms | 2.11 ms | 0.32 ms |
+
+  Step 4's first shape tiered, sorted and folded every match before cutting to 50 (step 4, Search, as amended). The benchmark measured the lookup alone.
 
 ## 1. Goal and non-goals
 
@@ -59,6 +75,8 @@ Search page.
 - No Chinese, Japanese or Thai test case. The port supports those scripts; V8's and Apple's word breakers may cut them differently, and your data holds none.
 - No other name shown as a result's title, as Cmd+F shows it. A result found by another name shows its text from the start.
 - No version raise, no tag.
+- No date typed in words: "19 nov" or "tomorrow" finds no day, as on Cmd+F, which reads no dates (the @ menu's `natural-dates.ts` is the picker's). A day is found by its weekday, its month's name or its date in digits ("2026-11-19").
+- No calendar result drawn by the friendly name Cmd+F shows ("November", "Thursday, 19 November"). A result draws the title the snapshot holds ("2026-11 November"), as the phone's Calendar page draws its rows today.
 
 ## 2. Decisions already made
 
@@ -73,9 +91,12 @@ Search page.
    it,** keeping one search with its query; the stack never grows.
 6. **The index is built off the main thread at each snapshot read, beside
    `Derived`:** about 95 ms at 8k nodes, about 1.1 s at 100k.
-7. **Each keystroke searches synchronously on the main thread, with no pause
-   before searching:** 0.4 ms or less at 8k; at 100k an estimated 10 to
-   15 ms for one letter, inside a frame, and under 3 ms for anything longer.
+7. **Each keystroke searches synchronously on the main thread, with no pause before searching.** On an optimised build (`-O`) at about 8,100 entries:
+   - one letter takes under 2 ms;
+   - two letters under 1 ms;
+   - a word under 0.5 ms.
+
+   A frame is 16 ms. A Debug build is slower and is timed for information only. The work per keystroke is a lookup and one walk over what matched, with no allocation per match. Only the named tier is sorted, and only 50 results are built.
 8. **The index is a sorted list of distinct folded words, each with the
    nodes that hold it,** sorted by UTF-8 bytes; a typed word's prefix is a
    binary-search range. The same lookup as the Mac's FTS5 index, so M6 keeps
@@ -83,11 +104,12 @@ Search page.
 9. **What a node is searched by:** its `title` (the snapshot's plain text,
    the text the Mac's index cuts), its `aliases` and its `note`. Cmd+F's
    scope (S5, The rule, point 3).
-10. **Left out of the index:** Root and the four roots (home, library,
-    calendar, tags); calendar years, months and days; nodes of kind
-    `fields`, `options` and `template`; nodes held only as a value of a
-    `date` or `number` field. The Mac's `namedFrom` leaves these out, and
-    the sidebar and the day controls reach them.
+10. **Left out of the index:**
+    - Root and the four sections (Home, Library, Calendar, Tags);
+    - nodes of kind `fields`, `options` and `template`;
+    - nodes held only as a value of a `date` or `number` field.
+
+    The calendar's years, months and days are found, as Cmd+F finds them (your answer 4). They are never named from what's typed, because `namedFrom` leaves the calendar out. A year typed whole is named exactly; a month or a day holds the typed words in order.
 11. **The order follows Cmd+F with its meaning half removed** (`global-search.ts`, `namedFrom` then `textMatches`):
     1. named from what was typed, with `namedFrom`'s sort;
     2. named exactly;
@@ -113,12 +135,13 @@ Search page.
     - A result found by another name or a tag shows its text from the start, since the text holds no match.
 16. **The mark is a new token, `Ink.mark`:** the accent at 20 % in light and
     28 % in dark, the desktop's `--mark` (`tokens.css`).
-17. **The path follows the desktop's rule** (`pathCrumbs`, `buildBreadcrumb`):
+17. **The path is built by the desktop's rule** (`pathCrumbs`, `buildBreadcrumb`):
     - each step prefers a place outside the Library;
     - Root is left out;
     - a path that is the Library alone draws nothing;
-    - a value with no place shows its holder's path, its holder and the field's name;
-    - the line is cut at 60 UTF-16 units, the desktop's length, never inside a character.
+    - a value with no place shows its holder's path, its holder and the field's name.
+
+    **A path too long for its line keeps its end** (your answer 5). This is a named difference from the Mac, whose `first › … › last` hid which meeting each "projecto" value sits in. The phone keeps the most last crumbs that fit, whole, after "… › ". The limit is what one footnote line holds beside the row's tag chips (`MatchLine.budget`, 42 characters at the default size with no tags). Should the line still run over, iOS cuts its start, so the end always shows.
 18. **Strings** (`docs/voice-and-words.md`): prompt `Search nodes…`; title
     `Search`; button `Search`; nothing typed `Nodes whose text, other names
     or note hold the words you type appear here.`; no results `No node holds
@@ -160,6 +183,13 @@ Search page.
 30. **A code block's result shows its first four lines, uncut.** Code takes no marks (step 6), so there is no match to start from.
 
 31. **Dynamic Type: four lines at every text size; they hold fewer words as the text grows, and the count scales with the size.** Both themes: the cut adds no colour.
+32. **A calendar node leads its tier:** years, then months, then days, each in date order, then the tier's other rows newest first. Cmd+F's bm25 puts a short title above longer rows holding the same word, as measured. The phone has no bm25, and newest first would put your November 26th of 29.
+33. **What the index keeps from its build, so a keystroke allocates nothing per match:**
+    - the walk order of decision 32;
+    - each entry's place in it;
+    - each name's word and UTF-16 counts;
+    - the key a sole-link row folds to;
+    - the tag names' words.
 
 ## 3. Ordered steps
 
@@ -472,16 +502,14 @@ Every `cut` call passes `ranges: SearchWords.matchRanges(title, query, [])`, `li
   `@concurrent static func of(_ s: GraphSnapshot) async -> SearchIndex`
   (which times `build` and calls `log(String(format: "search index %.0f ms,
   %d nodes, %d words", …))`), `func search(_ query: String, limit: Int =
-  SearchIndex.limit) -> SearchFound`, `func path(of id: String) ->
-  String?`. It keeps `snapshot: GraphSnapshot?`.
+  SearchIndex.limit) -> SearchFound`, `func crumbs(of id: String) -> [String]?`, `static func pathLine(_ crumbs: [String], limit: Int) -> String`. It keeps `snapshot: GraphSnapshot?`.
 
 **Build.**
 
-- Index every node of `s.nodes` except decision 10's: years are the ids in
-  `s.nodes[s.roots.calendar].rows`; months those years' rows; days the
-  `s.days` values; date and number values are nodes with no parent (below)
-  whose every holder's field has `s.fields[field].type` of `date` or
-  `number`.
+- Index every node of `s.nodes` except decision 10's.
+  - Root is `00000000-0000-0000-0000-000000000001`. The sections are `s.roots.home`, `library`, `calendar` and `tags`.
+  - Date and number values are nodes with no parent (below) whose every holder's field has `s.fields[field].type` of `date` or `number`.
+  - The calendar's nodes are indexed, and marked: years are the ids in `s.nodes[s.roots.calendar].rows`, months those years' rows, days the `s.days` values.
 - For each indexed node keep, in parallel arrays by entry index:
   - its id;
   - its `title` words, each alias's words, and its `note` words (via `SearchWords.searchWords`);
@@ -498,6 +526,20 @@ Every `cut` call passes `ranges: SearchWords.matchRanges(title, query, [])`, `li
   some node's `fields` values, the holder with the newest `updated`, ties
   by id ascending.
 - `tagNames`: `s.tags` keys.
+- Kept for the search (decisions 32 and 33):
+  - `nameable: [UInt8]`, per entry:
+    - 0 for a calendar node, which nothing names;
+    - 1 for a code block, named by its other names alone;
+    - 2 otherwise.
+  - `titleUnits: [Int32]` and `aliasUnits: [[Int32]]`: the UTF-16 length of the words joined by spaces.
+  - `order: [Int32]`, every entry in decision 32's order:
+    1. years by title;
+    2. months by title;
+    3. days by date;
+    4. then every other entry, newest `updated` first, ties by id ascending.
+  - `rankOf: [Int32]`: each entry's place in `order`.
+  - `foldKey: [Int32]`. For a row whose node `RowText.isSoleLink`, follow links while the target is in `s.nodes`; a cycle keeps the row itself. The key is the target's entry when it is indexed, else `n + j`, where `extraIds[j]` holds the target's id. Every other entry's key is its own index.
+  - `tagWords: [[String]]`: each of `tagNames`, `_` as a space, cut by `searchWords`.
 
 **Search(query).**
 
@@ -508,70 +550,50 @@ Every `cut` call passes `ranges: SearchWords.matchRanges(title, query, [])`, `li
    `variants_k` found in `vocabIndex`. `every` is the intersection of all
    `match_k`, as `[Bool]` masks the size of the entries (as the benchmark
    does).
-3. `carriers`: `SearchWords.rankByWords(tagNames, query, {
-   $0.replacingOccurrences(of: "_", with: " ") })`, keeping the names whose
-   `match != nil`; the entries whose `tags` hold one of them.
-4. For each entry in `every ∪ carriers`, its tier is the first that holds, in Cmd+F's order (`namedFrom` and `textMatches` in `packages/desktop/electron/main/services/global-search.ts`):
-   - **named**: its title starts with the typed words, word by word, the last as a prefix (`startsWithWords(title words, typed.words)`), and `titleNames` is true. Or one of its other names starts with them, whatever its kind. Keep the matching name with the fewest words; on a tie, the title first, then the other names in their order.
+3. `carriers`: `SearchWords.rankByNames(tagNames, query, { [tagWords[its index]] })`, keeping the names whose `match != nil`; the entries carrying one of them (`carrying`). The per-keystroke masks (`prefix_k`, `match_k`, `every`, `carriers`) are allocated in each search: about 8 KB each, a few microseconds.
+4. Walk `order` once. For each entry `e` with `every[e] || carriers[e]`, count it in `found` and give it the first tier that holds, in Cmd+F's order (`namedFrom` and `textMatches` in `packages/desktop/electron/main/services/global-search.ts`):
+   - **named**: `nameable[e] == 2` and its title starts with the typed words, word by word, the last as a prefix (`startsWithWords`). Or `nameable[e] >= 1` and one of its other names does. Test the title, then each alias, in place, with no array built. Keep the matching name with the fewest words; on a tie, the title, then the other names in order. Record `(e, exact, tagged[e], words, units)`, where `units` comes from `titleUnits` or `aliasUnits`.
    - **exactly**: its title's words, or some alias's words, equal `typed.words`.
    - **inOrder**: it holds the typed words in that order, the last as a prefix (`holdsRun`), in its title, in some alias, or in its note.
      - For one typed word, this means holding any word that starts with it: membership in `prefix_0`.
      - A word matched only through another form (a plural, a respelling) is never inOrder. Cmd+F's tier here is `runQuery`, which reads prefixes alone (`textMatches`, line 109; `search-match.ts`, `runQuery`).
-     - `wordMatchOf` in `search-words.ts`, which never calls one word InOrder, ranks lists held in memory (tag names, pickers). Cmd+F's search over nodes doesn't use it.
+     - `wordMatchOf` in `search-words.ts`, which never calls one word InOrder, ranks lists held in memory. Cmd+F's search over nodes doesn't use it.
    - **otherName**: `matchesWords(all alias words flattened, typed)`.
    - **tag**: the entry is in `carriers`.
-   - **everyWord**: otherwise. Every typed word is held, by a prefix or another form, in any order and any of the three fields.
-5. Sort.
-   - `named` follows `namedFrom`'s sort (global-search.ts, lines 217–225):
-     1. an exact name first (the kept name's words joined by spaces equal the typed words joined);
-     2. tagged first;
-     3. fewer words in the kept name;
-     4. fewer UTF-16 units in the kept name joined by spaces;
-     5. newer `updated`;
-     6. id ascending.
+   - **everyWord**: otherwise.
 
-     Length comes before recency, so "Nota número 9" lists before "Nota número 59".
-   - The other tiers sort by tier, then newer `updated`, then id ascending. Cmd+F orders within a tier by bm25, which the phone doesn't have (decision 11).
-6. **The near tier,** when fewer than `room` entries were found. For each
-   k, `held_k` is whether `prefix_k` or a variant exists in the vocab.
-   - **Some word not held:** for each such word, the typo neighbours: if
-     `t.utf16.count >= 4`, `editsOf(t)` found in the vocab, sorted by
-     document count descending then word, first 8; if none, the inside
-     words (vocab words holding `t` at UTF-16 location > 0, only when
-     `t.utf16.count >= 3` and `t` is all letters and digits), sorted by
-     count descending then word, first 8; if both are empty, no near tier.
-     Each held word keeps `match_k`; each unheld word takes the union of
-     postings of its chosen words. `near` is every typo neighbour
-     collected; inside words add none.
-   - **Every word held:** the inside words per k as above; if no k has any,
-     no near tier; otherwise k's candidates are `match_k ∪` the postings of
-     its inside words, `near = []`.
-   - Intersect over k and drop entries already listed. More than `nearCap`
-     left: add none. Otherwise add them as tier `near`, carrying the `near`
-     words, sorted by newer `updated` then id.
-7. Fold each id whose node `RowText.isSoleLink` to its target, following
-   links while the target is in `snapshot.nodes`; a cycle keeps the
-   original id; a later duplicate is dropped. `total` counts after folding,
-   `results` its first `limit`.
+   Append each entry that isn't named to its tier's bucket. Walking `order` leaves each bucket in decision 32's order, so the buckets are never sorted.
+5. Sort the named records alone, by integer keys, never by joined strings. This is `namedFrom`'s sort (global-search.ts, lines 217–225):
+   1. exact first;
+   2. tagged first;
+   3. fewer words;
+   4. fewer units;
+   5. smaller `rankOf` (newer, then id; no named entry is a calendar node).
 
-**`path(of id)`.** Climb parents from the node, at most 32 steps, stopping
-at Root or a node with no parent, never re-entering a node already walked.
-At each step choose a parent: not `roots.library` first, then the parent
-with the smallest `created`, then id ascending. A starting node with no
-parent and a `holder`: the holder's path crumbs plus `[holder's label,
-s.fields[field]?.name ?? field]`. **Labels:** the four roots their `title`;
-a tag block (a `s.tags` value's id) its name with `_` as a space; a day
-`dayTitle(date)`, the date from the inverse of `s.days`; a month (title
-like `2026-01 January`) the text after the first space; anything else its
-`title`, or `…` when empty. Root is left out; a path that is `["Library"]`
-alone, or no crumbs, returns nil.
+   Length comes before recency, so "Nota número 9" lists before "Nota número 59".
+6. **The near tier**, when `found` is under `room` (12), counted before folding. Its candidates are as before:
+   - **Some word not held:** for each such word, the typo neighbours: if `t.utf16.count >= 4`, `editsOf(t)` found in the vocab, sorted by document count descending then word, first 8. If none, the inside words: vocab words holding `t` at UTF-16 location > 0, only when `t.utf16.count >= 3` and `t` is all letters and digits, sorted by count descending then word, first 8. If both are empty, there is no near tier. Each held word keeps `match_k`; each unheld word takes the union of postings of its chosen words. `near` is every typo neighbour collected; inside words add none.
+   - **Every word held:** the inside words per k, as above. If no k has any, there is no near tier. Otherwise k's candidates are `match_k ∪` the postings of its inside words, with `near = []`.
 
-**Join and cut** with ` › `, measuring lengths in UTF-16 units, as the desktop's `.length`:
-- the whole line, if it is 60 or less;
-- else, with 3 or more crumbs, `first › … › last`, if that is 60 or less;
-- else the line's longest prefix of whole characters within 60 units, plus `…`.
+   Intersect over k. Leave out entries already found, using a mask by entry. With more than `nearCap` (400) left, add none. Otherwise add them as tier `near` in `rankOf` order, carrying the `near` words.
+7. **Fold and cut in one walk:** go through the named records, then the buckets in tier order, then the near tier. For each entry, take `key = foldKey[e]`. When `seen[key]` is unset, set it and add 1 to `total`; while `results` holds fewer than `limit`, append `SearchResult(id: key < n ? ids[key] : extraIds[key - n], tier, near)`. `seen` is a `[Bool]` the size of the entries plus `extraIds`. Only the results shown are built.
 
-The desktop's `slice(0, 60)` can split an emoji in two. The phone stops before it.
+**`crumbs(of id) -> [String]?`** Climb parents from the node, at most 32 steps, stopping at Root or a node with no parent, never re-entering a node already walked. At each step choose a parent: one other than `roots.library` first, then the parent with the smallest `created`, then id ascending.
+
+A starting node with no parent and a `holder` takes the holder's crumbs plus `[holder's label, s.fields[field]?.name ?? field]`.
+
+**Labels:**
+- the four sections: their `title`;
+- a tag block: its name, `_` as a space;
+- a day: `dayTitle(date)`, the date read from the inverse of `s.days`;
+- a month (title like `2026-01 January`): the text after the first space;
+- anything else: its `title`, or `…` when empty.
+
+Root is left out. A path that is `["Library"]` alone, or has no crumbs, is nil.
+
+**`static func pathLine(_ crumbs: [String], limit: Int) -> String`**, lengths in UTF-16 units:
+- the crumbs joined with ` › `, when that is `limit` or less;
+- otherwise `… › ` and the most last crumbs whose join fits with it, at least the last one, whole. A last crumb too long alone stays whole after `… › `, and the line's head truncation (step 6) shows its end.
 
 Also: in `packages/mobile/Aleph/NodePage.swift`, mark `func dayTitle`
 `nonisolated` (it uses only `Calendar` and `formatted`). Results, a path
@@ -596,6 +618,8 @@ shared fixture's `roots`. The data mirrors
   "Monday, 12 October", with no place.
 - **LINK**: a row under Home whose `runs` are one link to SHOP.
 - **SNIPPET**: a code block (`kind` `code`) under Home, title "SELECT * FROM encomendas", alias "Consulta das encomendas", `updated` newer than every other row's.
+- **NOVROW** "Plan for the November offsite" under Home, `updated` newer than MONTH's and every row's above it.
+- **VALUE2** "Pedido de Março", with no place, the value of a `projecto` field on DAYROW.
 - 60 fillers "Nota número N" under Home, `updated` = N. NOEMI and NOELIA
   equal in age.
 
@@ -614,13 +638,29 @@ Each case one `@Test`:
 8. "nuno": `[NICKNAMED]`. "consulta": `[SNIPPET]` with `tier == .named`, a code block named by its other name. "select": `[SNIPPET]` with `tier == .inOrder`, since a code block's own text names nothing.
 9. "colega": the tag's block first (`.named`), then NOEMI and NOELIA
    (`.tag`).
-10. Left out: "2026", "november", "thursday", "home", "calendar",
-    "library", "tags" and "october" find no anchor, year, month, day or
-    DATE.
+10. The sections left out, the calendar found:
+    - "home", "calendar", "library", "tags" and "october" each give `[]`: no section, no Root, no DATE.
+    - "2026" gives `[YEAR, MONTH, DAY]`: YEAR `.exactly`, MONTH and DAY `.inOrder`.
+    - "november" gives `[MONTH, NOVROW]`, both `.inOrder`, the month first though NOVROW was edited later.
+    - "thursday" gives `[DAY]`, `.inOrder`.
+    - "2026-11-19" gives `[DAY]`, `.inOrder`.
+
+    The Mac's code gives the same on this data, its sections aside.
 11. "nota": `total == 61` (the 60 fillers and TWICE, whose "Notas" starts with "nota"). `results` is 50, every one `.named`, in this order: filler 9, 8, …, 0, then filler 59, 58, …, 20. Shorter names come first, then newer ones; TWICE, with nine words, is 61st. This is `namedFrom`'s order on this data, computed with the Mac's code.
-12. Paths: each Home row `"Home"`; NOELIA nil; DAYROW `"Calendar › 2026 ›
-    November › " + dayTitle("2026-11-19")!`; VALUE `"Home › Weekly Lusomar
-    (2 Mar) › projecto"`.
+12. Paths:
+    - `crumbs(of:)`:
+      - each Home row: `["Home"]`;
+      - NOELIA: nil;
+      - DAYROW: `["Calendar", "2026", "November", dayTitle("2026-11-19")!]`;
+      - VALUE: `["Home", "Weekly Lusomar (2 Mar)", "projecto"]`;
+      - VALUE2: `["Calendar", "2026", "November", dayTitle("2026-11-19")!, "Ligar à Marta", "projecto"]`.
+    - `pathLine`:
+      - VALUE at 42: `"Home › Weekly Lusomar (2 Mar) › projecto"` (40 units, whole).
+      - DAYROW at 60: whole. At 42: `"… › November › " + dayTitle("2026-11-19")!`.
+      - VALUE2 at 60: `"… › " + dayTitle("2026-11-19")! + " › Ligar à Marta › projecto"`. At 42: `"… › Ligar à Marta › projecto"`.
+      - `pathLine(["Calendar", "A very long meeting title that runs well past the limit of the line"], limit: 42)`: `"… › A very long meeting title that runs well past the limit of the line"`.
+
+    These hold in British and American date formats (dayTitle runs 26 and 27 units).
 
 **Check:** the test command prints `** TEST SUCCEEDED **` and `✔ Test run with 53 tests` (41 after step 3b, plus these twelve).
 
@@ -653,13 +693,10 @@ static let mark = Color(light: 0x3c4ac4, dark: 0x8b94f5, lightOpacity: 0.2, dark
   - otherwise, keep it whole, with a web run's icon before it.
 - For each kept part, spanning `[max(o, from), o + L)`, take each mark that overlaps it and set the overlapping slice's `backgroundColor = Ink.mark`, at offsets local to the part. Tag chips, icons and the "…" take no marks.
 - Add `static func marked(_ text: String, _ marks: [Range<Int>], from: Int = 0) -> AttributedString`, for the note. When `from > 0` it returns "…" followed by the text from UTF-16 offset `from`; otherwise the whole text. Each mark's overlapping part is on `Ink.mark`.
-- Add `static func meta(tags names: [String]?, of tags: [String: Tag], path: String?) -> AttributedString?`, a result's line under its text (decision 29):
-  - `tagChips(names, tags:)` with its first two characters removed (the gap before the first chip);
-  - then, when there is a path, two spaces and the path, in `Face.text(.footnote)` and `Ink.faint`;
-  - nil when there are no tags and no path.
+- Add `static func chips(_ names: [String]?, of tags: [String: Tag]) -> AttributedString?`: `tagChips(names, tags:)` with its first two characters removed (the gap before the first chip); nil with no tags.
 
 **`packages/mobile/Aleph/RowView.swift`.**
-- Add `nonisolated struct RowSearch: Sendable { let query: String; let near: [String]; let path: String?; var width: CGFloat = 0 }`. `width` is the Search page's column in points (step 7). Add `var search: RowSearch? = nil` on `RowView`, after `pending`.
+- Add `nonisolated struct RowSearch: Sendable { let query: String; let near: [String]; let crumbs: [String]?; var width: CGFloat = 0 }`. Add `var search: RowSearch? = nil` on `RowView`, after `pending`.
 - Beside `line` and `gap`, add `@ScaledMetric(relativeTo: .body) private var bodySize: CGFloat = 17` and `@ScaledMetric(relativeTo: .footnote) private var noteSize: CGFloat = 13`. Comment them: "Face's body and footnote at the default size, scaled as the text is: what the four lines and the note's two hold (`MatchLine.budget`)."
 - Add `private func textWidth(_ s: RowSearch) -> CGFloat`. It returns 0 when `s.width <= 0`, and otherwise `s.width - 28 - (node.task != nil ? line + 2 : 0)`: the bullet's column (24 + 4), and a task's box with its padding.
 - `RowContent` gains:
@@ -669,7 +706,12 @@ static let mark = Color(light: 0x3c4ac4, dark: 0x8b94f5, lightOpacity: 0.2, dark
   The `code` case ignores `marks` and `from`.
 - In `RowView.body`, inside the VStack, when `search` is set (as `s`):
   - Compute `let budget = MatchLine.budget(lines: 4, width: textWidth(s), size: bodySize)`, `let ranges = SearchWords.matchRanges(shown.title, s.query, s.near)` and `let from = MatchLine.cut(shown, query: s.query, ranges: ranges, line: budget, before: MatchLine.lead(budget: budget))`. Draw `RowContent(id: shownId, node: shown, marks: ranges, from: from, lines: 4, showTags: false)`.
-  - Then, when `RowText.meta(tags: shown.tags, of: graph.snapshot?.tags ?? [:], path: s.path)` is non-nil, draw `Text(meta).font(Face.text(.footnote)).lineLimit(1)`.
+  - Under the text, when there are chips or crumbs, draw an `HStack(spacing: 0)` with three parts:
+    - the chips: `Text(chips).lineLimit(1).fixedSize()`;
+    - with both chips and crumbs, `Text("  ")`;
+    - the path: `Text(SearchIndex.pathLine(crumbs, limit: limit)).font(Face.text(.footnote)).foregroundStyle(Ink.faint).lineLimit(1).truncationMode(.head)`.
+
+    `limit` is `MatchLine.budget(lines: 1, width: textWidth(s), size: noteSize)` less, for each tag, its name's UTF-16 count plus 4, and 2 more when there are tags. The two spaces sit only between chips and a path; a path alone starts at the line's edge.
   - For the note: `let noteBudget = MatchLine.budget(lines: 2, width: textWidth(s), size: noteSize)` and `let noteMarks = SearchWords.matchRanges(note, s.query, s.near)`. Draw `Text(RowText.marked(note, noteMarks, from: MatchLine.start(note, s.query, noteMarks, line: noteBudget, before: MatchLine.lead(budget: noteBudget))))` with `.lineLimit(2)`, its font, ink and spacing as today.
 - With `search` nil, the row draws as before: `RowContent(id: shownId, node: shown)`, and the note as `Text(note)`.
 
@@ -713,7 +755,7 @@ static let mark = Color(light: 0x3c4ac4, dark: 0x8b94f5, lightOpacity: 0.2, dark
   - `let typed = query.trimmingCharacters(in: .whitespaces)`; `let found = graph.search.search(query)`.
   - A `ScrollView { LazyVStack(alignment: .leading, spacing: 0) { … } .padding(.horizontal, 20) .padding(.top, 8) .padding(.bottom, 40) .outlineType() }`.
   - Inside: when `typed` is empty, the nothing-typed line; when there are no results, the no-results line (both in `Face.text(.body)` and `Ink.faint`).
-  - Otherwise, `ForEach(found.results, id: \.id)`, each `if let node = graph.snapshot?.nodes[r.id]`, drawing `RowView(row: VisibleRow(id: "search:\(r.id)", node: r.id, depth: 0, clone: false, cycle: false), node: node, isOpen: false, search: RowSearch(query: query, near: r.near, path: graph.search.path(of: r.id), width: max(0, width - 40))) {}`.
+  - Otherwise, `ForEach(found.results, id: \.id)`, each `if let node = graph.snapshot?.nodes[r.id]`, drawing `RowView(row: VisibleRow(id: "search:\(r.id)", node: r.id, depth: 0, clone: false, cycle: false), node: node, isOpen: false, search: RowSearch(query: query, near: r.near, crumbs: graph.search.crumbs(of: r.id), width: max(0, width - 40))) {}`.
   - When `found.total > found.results.count`, the count line (`Face.text(.footnote)`, `Ink.muted`, `.padding(.top, 16)`).
 - Modifiers:
   - on the ScrollView, `.onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }`;
@@ -735,10 +777,10 @@ static let mark = Color(light: 0x3c4ac4, dark: 0x8b94f5, lightOpacity: 0.2, dark
 | No results | The one faint line | None (rule 1) |
 | More than 50 | The count line after the 50th row | None (rule 1) |
 | A long result | Four lines of its text from "…" a few words before its match, the match marked, "…" at the end where it runs on; its note in two lines the same way | None (rule 1) |
-| A result's tags and path | One line under its text: the chips, then the path in faint ink | None |
+| A result's tags and path | One line under its text: the chips, then the path in faint ink, a long path from "… › " with its end kept | None |
 | A larger text size | Still four lines, holding fewer words, the start closer to the match | The system's |
 | A new snapshot while searching | The results recompute for the same words | None (rule 2) |
-| A result tapped | Its page pushes, a day through `DayPage` | The system's push |
+| A result tapped | Its page pushes: a day through `DayPage`, a month or a year through its node page, listing its days or months | The system's push |
 | Back from a result | The Search page with its words and scroll | The system's pop |
 | The field's close button | The field closes, as iOS does | The system's |
 
@@ -746,8 +788,8 @@ static let mark = Color(light: 0x3c4ac4, dark: 0x8b94f5, lightOpacity: 0.2, dark
 
 ### Step 8. Docs
 
-- `docs/spec.md` §9.7: after the first sentence of the bullet "Search starts as keyword search…", add: "Built on <date>: a Search button at the foot of every screen opens a page whose field finds nodes by their text, other names and note with the desktop's rule (S5), names first. Each result is a row with what matched marked: its text at most four lines from just before its match, its note at most two, and its tags and path under it. The index is built from the snapshot at each read, and M6 builds it from the phone's store."
-- `docs/plans/m3-read.md`, the row checklist: `| Search result | Cmd+F: one line, from a few words before its match when the match lies past the line, marked; tags and path under it | the row, its text four lines and its note two, each from "…" a few words before its match when it lies past them, marked; its tags and path on one line under its text |`.
+- `docs/spec.md` §9.7: after the first sentence of the bullet "Search starts as keyword search…", add: "Built on <date>: a Search button at the foot of every screen opens a page whose field finds nodes by their text, other names and note with the desktop's rule (S5), names first, the calendar's years, months and days among them. Each result is a row with what matched marked: its text at most four lines from just before its match, its note at most two, and its tags and path under it, a long path keeping its end. The index is built from the snapshot at each read, and M6 builds it from the phone's store."
+- `docs/plans/m3-read.md`, the row checklist: `| Search result | Cmd+F: one line, from a few words before its match when the match lies past the line, marked; tags and path under it, a long path as first › … › last | the row, its text four lines and its note two, each from "…" a few words before its match when it lies past them, marked; its tags and path on one line under its text, a long path as … › its last crumbs |`.
 - `docs/roadmap.md`, phase 2's M5 entry: "The search over the snapshot
   shipped <date>: `SearchWords.swift` and the Search page stay; M6 replaces
   `SearchIndex.build`."
@@ -755,8 +797,8 @@ static let mark = Color(light: 0x3c4ac4, dark: 0x8b94f5, lightOpacity: 0.2, dark
 
 ### Step 9. Check in the simulator
 
-- Copy the snapshot into `$S/ws/.aleph/snapshot.json`, from the workspace's `.aleph/`; never write there. Then `xcrun simctl install <udid> $S/dd/Build/Products/Debug-iphonesimulator/Aleph.app` (bundle `com.aleph.mobile`).
-- Console: `xcrun simctl launch --console-pty --terminate-running-process <udid> com.aleph.mobile -AlephFolder $S/ws -AlephSearch a > $S/console.log 2>&1 &`. Wait 8 s, run `pkill -f "simctl launch --console-pty"`, and read the `[aleph] search index` and `[aleph] search "a"` lines. Do the same with `de` and `lusomar`.
+- Build optimised for the console and the screenshots: `xcodebuild -project packages/mobile/Aleph.xcodeproj -scheme Aleph -destination 'platform=iOS Simulator,id=<udid>' -derivedDataPath $S/dd-o SWIFT_OPTIMIZATION_LEVEL=-O build`. Copy the snapshot into `$S/ws/.aleph/snapshot.json`, from the workspace's `.aleph/`; never write there. Then `xcrun simctl install <udid> $S/dd-o/Build/Products/Debug-iphonesimulator/Aleph.app` (bundle `com.aleph.mobile`).
+- Console: `xcrun simctl launch --console-pty --terminate-running-process <udid> com.aleph.mobile -AlephFolder $S/ws -AlephSearch a > $S/console.log 2>&1 &`. Wait 8 s, run `pkill -f "simctl launch --console-pty"`, and read the `[aleph] search index` and `[aleph] search "a"` lines. Do the same with `de` and `lusomar`. Read the targets on this build: the index under 100 ms at about 8,100 nodes; "a" under 2 ms; "de" under 1 ms; "lusomar" under 0.5 ms. Repeat once on the test build (`$S/dd`, Debug) and report its numbers alongside, for information.
 - Screenshots, light then dark (`xcrun simctl ui <udid> appearance light|dark`):
   - Home with the bottom bar (`-AlephRoute 00000000-0000-0000-0000-000000000008`);
   - nothing typed (`-AlephSearch ""`);
@@ -774,6 +816,9 @@ static let mark = Color(light: 0x3c4ac4, dark: 0x8b94f5, lightOpacity: 0.2, dark
   - A row shorter than four lines shows whole.
   - No cut starts inside a link, and each site icon sits right before its link's text.
   - Tags and path share the line under the text.
+  - "november" lists the November month first, "thursday" the days first.
+  - Each "Loja online Lusomar" value's path ends with its meeting and "projecto" ("… › Weekly Lusomar (2 Mar) › projecto"). No path reads "Calendar › … › projecto".
+  - Two more screenshots in both themes, "november" and "thursday": twenty-two in all.
 - Alignment: the only marks are the system's toolbar buttons and a text background. Check that the wash covers each matched word's letters and nothing else.
 
 ## 4. Verification
@@ -783,8 +828,8 @@ static let mark = Color(light: 0x3c4ac4, dark: 0x8b94f5, lightOpacity: 0.2, dark
 | `cd packages/shared && node_modules/.bin/vitest run src/search-words.test.ts` | `Tests 21 passed`, about 1 s |
 | `cd packages/desktop && pnpm test:guarded src/lib/match-line.test.ts` | `Tests  6 passed (6)` (4 before), a few seconds |
 | The phone's `xcodebuild … test` (docs/testing.md, The phone) | `** TEST SUCCEEDED **`, `✔ Test run with 56 tests`, 1 to 2 minutes |
-| Step 9's console | `search index` under 300 ms at about 8,200 nodes; `search "a"` under 2 ms; `search "lusomar"` under 0.5 ms with 30 or more found |
-| Step 9's eighteen screenshots | Every state above in both themes; the long result at three text sizes with its match in view |
+| Step 9's console, `-O` build | `search index` under 100 ms at about 8,100 nodes; `search "a"` under 2 ms; `"de"` under 1 ms; `"lusomar"` under 0.5 ms with 30 or more found. The Debug numbers reported alongside |
+| Step 9's twenty-two screenshots | Every state above in both themes; the long result at three text sizes with its match in view; "november" and "thursday" with their calendar nodes first |
 | `git status --short` | Only the files this plan names, `packages/shared/fixtures/match-line.json`, `packages/desktop/src/lib/match-line.test.ts`, `MatchLine.swift` and `MatchLineTests.swift` among them |
 
 ## 5. Risks and stop conditions
@@ -794,7 +839,8 @@ Stop and report, changing nothing further, if:
 - a fixture case fails in TypeScript after step 1 or step 1b (the values came from the rules themselves, so a rule changed since 2026-11-20);
 - a fixture case fails in Swift after two fixes;
 - the real build differs from the prototype: the field doesn't focus on opening, shows at the top, or the Search and Capture buttons overlap;
-- `search "a"` logs above 8 ms at about 8,200 nodes;
+- On the `-O` build, `search "a"` logs above 4 ms, or the index above 200 ms, at about 8,100 nodes.
+- A path line cuts inside a crumb at the default text size with no tags, or shows its start where its end should be.
 - a step needs a change to the snapshot, to `packages/desktop` beyond `src/lib/match-line.test.ts`, or a string beyond decision 18's;
 - marks land on the wrong letters in a row with links or web icons, cut or whole;
 - a screenshot shows a result whose first match lies outside its four lines, at any of the three text sizes. That means decision 24's count runs over. Report it with the screenshot and leave the 0.6 as it is;
@@ -814,3 +860,5 @@ Never write in the workspace folder. Never install on your iPhone (that is the m
 1. **Where search sits:** A. A Search button at the bottom left of every screen, opposite Capture, as the plan has it.
 2. **How long a result row is:** B. Four lines starting just before the match, the match always in view. Searching "lusomar", the 479-character row "Segundo, o calendário dos clientes…" shows four lines from "…semana. A Lusomar só abre a loja…". Decisions 15 and 22 to 31 build it.
 3. **Where a result's tags go:** A. On one line under its text, the chips then the path, so a result cut to four lines keeps its tags in view, as Cmd+F on the Mac shows them. Left: after the text, as on a page, where a long result's tags are hidden with its cut text. Decision 29 builds it.
+4. **What the search leaves out:** the calendar is found, the sections are not. Typing "november" or a day's weekday reaches that month or day, first among the rows that mention the word, as Cmd+F lists them. Home, Library, Calendar, Tags and Root stay out. Left: the plan as it was, with the calendar out too. Decisions 10 and 32 build it.
+5. **How a long path is cut:** its end kept, "… › Weekly Lusomar (2 Mar) › projecto", so each value shows which meeting it sits in. Left: first and last, as the Mac's "Calendar › … › projecto". Decision 17 builds it.
