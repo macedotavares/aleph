@@ -137,8 +137,16 @@ const reducedMotion =
 
 const scrollBehavior = (): ScrollBehavior => (reducedMotion?.matches === true ? 'auto' : 'smooth')
 
-/** The title's crumb: back to the top of the page. */
+/**
+ * The title's crumb: back to the top of the page, by the smooth scroll. The
+ * crumb leaves the trail as the title scrolls back in, and a pressed crumb
+ * holds focus: removed while it does, the browser stops the scroll where it
+ * is (10.5 px short of the top, 2026-11-20). The press hands focus back
+ * first.
+ */
 export function scrollToPageTop(from: HTMLElement | null): void {
+  const held = document.activeElement
+  if (held instanceof HTMLElement && from?.contains(held)) held.blur()
   from?.closest<HTMLElement>('.app-main')?.scrollTo({ top: 0, behavior: scrollBehavior() })
 }
 

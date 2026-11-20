@@ -103,8 +103,12 @@ test('a page with no path shows none at rest, and the title once it scrolls out'
     await expect(trail(page)).toHaveText(['Home', 'Projects', 'Aleph'])
     await expect(trail(page).first()).toHaveClass(/crumb--icon/)
 
-    // The title's crumb goes back to the top.
-    await trail(page).first().click()
+    // The title's crumb goes back to the top. The mouse presses where the
+    // crumb stands, as in the first test: a person's click scrolls nothing
+    // before it.
+    const crumb = await trail(page).first().boundingBox()
+    expect(crumb).not.toBeNull()
+    await page.mouse.click(crumb!.x + crumb!.width / 2, crumb!.y + crumb!.height / 2)
     await expect.poll(() => page.locator('.app-main').evaluate((el) => el.scrollTop)).toBe(0)
     await expect(page.locator('.breadcrumb-bar')).toHaveCount(0)
   } finally {
