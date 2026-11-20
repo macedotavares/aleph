@@ -100,15 +100,19 @@ test('a tab shows as active from the press, while the page fades to it', async (
     // answered at once, where the bar waited for the page (your recording,
     // 2026-10-17).
     const home = (await page.locator('.titlebar-tab', { hasText: 'Home' }).boundingBox())!
-    const seen = page.evaluate(() => new Promise<string[]>((resolve) => {
+    // The listener is in before the press: a page still busy with the new
+    // tab's fade runs the click before an evaluate sent ahead of it, and
+    // the reads waited for a click that had passed (2026-11-20, 1 run in 20).
+    await page.evaluate(() => {
       const read = () => document.querySelector('.titlebar-tab.is-active .titlebar-tab-title')?.textContent ?? ''
+      const w = window as unknown as { seenAtPress?: string[] }
       document.addEventListener('click', () => {
         const at = [read()]
-        requestAnimationFrame(() => { at.push(read()); resolve(at) })
+        requestAnimationFrame(() => { at.push(read()); w.seenAtPress = at })
       }, { once: true })
-    }))
+    })
     await page.mouse.click(home.x + 12, home.y + home.height / 2)
-    expect(await seen).toEqual(['Home', 'Home'])
+    await expect.poll(() => page.evaluate(() => (window as unknown as { seenAtPress?: string[] }).seenAtPress ?? null)).toEqual(['Home', 'Home'])
     await expect(page.locator('.hoist-title')).toHaveCount(0)
   } finally {
     await ws.close()

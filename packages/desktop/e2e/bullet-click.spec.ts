@@ -6,7 +6,7 @@
 // toggle, and the hoist puts the row back, so Back finds it as it was.
 
 import { expect, test } from '@playwright/test'
-import type { Page } from 'playwright'
+import type { ElectronApplication, Page } from 'playwright'
 import { gotoSection, launchWith } from './workspace.js'
 
 const STAMP = '[2026-10-05 Mon 09:00]'
@@ -45,6 +45,27 @@ ${drawer(BRAVO)}**** b1
 const bulletOf = (page: Page, id: string) =>
   page.locator(`.app-main .outline-item-row[data-row-block-id="${id}"]`).first().locator('.outline-item-bullet')
 const bullet = (page: Page) => bulletOf(page, BRAVO)
+
+/** From now on, every read of `parentId`'s rows answers `ms` late, a batch holding one included. */
+async function holdBack(app: ElectronApplication, parentId: string, ms: number) {
+  await app.evaluate(({ ipcMain }, { parentId, ms }) => {
+    type Handler = (event: unknown, ...args: unknown[]) => Promise<unknown>
+    const handlers = (ipcMain as unknown as { _invokeHandlers: Map<string, Handler> })._invokeHandlers
+    const reads = (channel: string, args: unknown) =>
+      (channel === 'get_children' || channel === 'read_children_windows') && JSON.stringify(args).includes(parentId)
+    const late = () => new Promise((resolve) => setTimeout(resolve, ms))
+    const one = handlers.get('aleph:invoke')!
+    handlers.set('aleph:invoke', async (event, channel, args) => {
+      if (reads(channel as string, args)) await late()
+      return one(event, channel, args)
+    })
+    const many = handlers.get('aleph:invoke_many')!
+    handlers.set('aleph:invoke_many', async (event, calls) => {
+      if ((calls as Array<[string, unknown]>).some(([channel, args]) => reads(channel, args))) await late()
+      return many(event, calls)
+    })
+  }, { parentId, ms })
+}
 
 /** Runs in the page: on every frame for `ms`, whether b1 shows and how tall Bravo's children are. */
 function recordChildren(page: Page, ms: number) {
@@ -173,6 +194,12 @@ test.describe('a click on a bullet', () => {
         await expect(page.locator('.hoist-title')).toHaveText('Bravo one')
         await page.waitForTimeout(300)
 
+        // Bravo's rows answer 60 ms late on the way back, as on a busy
+        // machine: Back's fade waits for them (the view gate), so they
+        // land with Bravo. Its page used to mount a task after the gate
+        // had let go, and 4 Backs in 10 drew Bravo open over no rows for
+        // a frame, at 0 px then 55 (2026-11-20); this delay made it every one.
+        await holdBack(ws.app, BRAVO, 60)
         const returning = recordChildren(page, 500)
         await page.waitForTimeout(30)
         await page.keyboard.press('Meta+[')

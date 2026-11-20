@@ -1,7 +1,7 @@
 import { HiddenRows, useRowList, useRowStop } from '../contexts/RowsModelContext.js'
 import { useSelectionContext } from '../contexts/SelectionContext.js'
 import { RANK } from '../lib/visible-rows.js'
-import React, { Fragment, memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import React, { Fragment, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useHistory, useHistoryInView } from '../contexts/HistoryContext.js'
 import { HistoryBar } from './HistoryBar.js'
 import { AnimatePresence, LayoutGroupContext, motion } from 'motion/react'
@@ -1643,7 +1643,15 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
   // back/forward updates the outliner. The outliner key is stable per rootId,
   // so it isn't remounted on in-section hoist changes. The same block can
   // come back with another path: walked to, then jumped to by a link.
-  useEffect(() => {
+  //
+  // In the view's own commit: Back and Forward fade inside a view gate,
+  // which counts the holds of the lists the switch mounts once its
+  // `flushSync` returns (`crossFade`). Synced in a passive effect, the new
+  // page rendered a task later, its holds came after the gate had let go,
+  // and the fade showed whatever the first frame caught: an open row's
+  // children a frame after the row, at 0 px then 55 (measured 2026-11-20,
+  // `e2e/bullet-click.spec.ts`, 4 Backs in 10).
+  useLayoutEffect(() => {
     // The list stays the list: the day a view names is where it lands.
     if (stream) return
     if (view.type === 'block' && view.rootId === rootId) {
