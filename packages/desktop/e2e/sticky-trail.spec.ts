@@ -72,10 +72,21 @@ test('the trail holds at the top, and grows by the title and the rows scrolled i
     await page.mouse.click(crumb!.x + crumb!.width / 2, crumb!.y + crumb!.height / 2)
     await expect(trail(page)).toHaveText(['Home', 'Projects'])
     // The smooth scroll may still be moving when the trail first reads so:
-    // wait for Aleph's row to settle just under it.
+    // wait for Aleph's row to rest, then hold it to where the code aims
+    // (`scrollToRow`: the scroller's scroll-padding, the band, the trail
+    // and 8 px). A crumb that stopped the scroll early rests short of it
+    // (measured 2026-11-20: pressed or by code, the row rests at 88 px, to
+    // half a pixel).
     const rowTop = () => row(page, ALEPH).evaluate((el) => el.getBoundingClientRect().top)
-    await expect.poll(rowTop).toBeGreaterThanOrEqual(52 + 28)
-    await expect.poll(rowTop).toBeLessThan(52 + 28 + 24)
+    const restingTop = async () => {
+      const before = await rowTop()
+      await page.waitForTimeout(150)
+      const after = await rowTop()
+      return after === before ? after : -1
+    }
+    const aimed = 52 + 28 + 8
+    await expect.poll(restingTop).toBeGreaterThanOrEqual(aimed - 1)
+    await expect.poll(restingTop).toBeLessThanOrEqual(aimed + 1)
 
     // Back to the top: the path alone, in its place.
     await scrollTo(page, 0)
