@@ -1,0 +1,159 @@
+# Running tests and builds
+
+How every session and every subagent tests Aleph, builds it, and treats the
+user's running copy. CLAUDE.md points here; read it before running a test,
+building the app, or touching the app the user has open. The routine is the
+one sessions have kept since 2026-11-04. Written down on 2026-11-19, when
+backlog items started going to subagents, so the routine holds for every one
+of them. A rule here comes from a crash or a lost hour, named beside it.
+
+## The routine
+
+1. **A change lands with the tests that hold it.** A bug with a test that
+   fails before the fix. A write path or a gesture joins the walk tests
+   CLAUDE.md names for it (the writer, the change sets, the kept lists and
+   searches, the document, the reload). Behaviour the user sees gets an e2e
+   spec in `packages/desktop/e2e/`; the phone's logic a test in
+   `packages/mobile/AlephTests/`.
+2. **Unit tests: the files a change touches,** through the guard, in
+   `packages/desktop`:
+
+   ```
+   pnpm test:guarded <test files…>
+   ```
+
+   Never plain `pnpm test` or `vitest run`: that runs the whole suite with
+   no guard (below, Memory).
+3. **The full unit suite: once a stage, at its end, after asking the user.**
+   `pnpm test:guarded --full` runs it on one worker. Never two full runs in
+   a row.
+4. **E2E specs: against a build kept in the scratchpad** (below, The
+   user's Aleph), the specs that cover the change, `--workers=1`. The full
+   e2e suite runs only when the user asks for it.
+5. **Say how long a run takes before starting it**, from the table below,
+   and give the time left from its log when asked.
+6. **The work done, the user's Aleph runs it.** For anything the user can
+   see on the desktop, the session that did the work quits the user's
+   Aleph, packages, opens it again, and checks its start time (below). A
+   subagent never does this: the session that briefed it does.
+
+| Run | Takes |
+|---|---|
+| Desktop unit suite, whole (~1,700 tests) | ~25–40 s |
+| A few touched unit files | seconds |
+| A scratch build for e2e | ~1 min |
+| One e2e spec file | 5–30 s |
+| ~10 specs (~55 tests) | ~3 min |
+| Full e2e suite (~700 tests) | ~40 min |
+| `pnpm package` | ~25 s |
+| Phone app's unit tests (simulator) | ~1–2 min with the build |
+
+## Memory
+
+The Mac has 16 GB and often only ~3.5 GB free. On 2026-10-05 a random-walk
+test hit a loop (2.8 GB in six seconds) and the whole Mac crashed; on
+2026-11-04 two full runs back to back peaked at 3.2 and 3.6 GB and failed
+nine tests on timeouts alone. So:
+
+- `pnpm test:guarded` (`packages/desktop/scripts/vitest-guarded.sh`) gives
+  each process a 2 GB heap, runs two workers (one with `--full`), and
+  stops the run once its own processes pass 2.5 GB (3.5 GB with `--full`).
+  It counts only the processes it started, and a second guarded run waits
+  for the first, so two sessions never stack runs.
+- A killed vitest leaves its workers alive (`node (vitest N)`, 0.5–0.9 GB
+  each); the guard kills them with it. Never `pkill` every vitest on the
+  Mac: another session's run is among them.
+- better-sqlite3 frees a statement's memory only when the process yields:
+  a synchronous test loop shows memory climbing that the app never sees.
+  Yield (`await new Promise(r => setImmediate(r))`) every ~100 iterations
+  before calling it a leak.
+- A 100,000-block load doesn't fit under the guard: measure at 25,000 and
+  50,000 and extrapolate. Large measures go through `pnpm efficiency`
+  (`docs/efficiency-audit.md`).
+
+## The user's Aleph
+
+The user runs the packaged app, `packages/desktop/release/mac-arm64/Aleph.app`.
+
+- **Never package into `release/` while the user's Aleph runs.** Packaging
+  rewrites the bundle the running app reads from: on 2026-11-17 a test
+  build swapped its `app.asar` and the next search crashed Aleph; on
+  2026-11-19 a package under it crashed it again. Every test build goes to
+  the scratchpad:
+
+  ```
+  cd packages/desktop
+  node_modules/.bin/electron-vite build && \
+  node_modules/.bin/electron-builder --mac --dir $(node scripts/aleph-version.mjs --builder) \
+    --config.directories.output=$SCRATCH/release
+  env -u ELECTRON_RUN_AS_NODE E2E_APP=$SCRATCH/release/mac-arm64/Aleph.app/Contents/MacOS/Aleph \
+    node_modules/.bin/playwright test e2e/<spec>.ts --workers=1
+  ```
+
+  `$SCRATCH` is your own scratchpad. `launchWith(org, { env })` passes a
+  test's own variables to the app.
+- **`env -u ELECTRON_RUN_AS_NODE`** before every e2e run and every `open` of
+  the app: the VS Code host exports it, and the app then starts as plain
+  Node ("bad option: --user-data-dir", or no window at all).
+- **Stop a test's app by its pid**, the process whose path is in your
+  scratchpad. Never by bundle id (`tell application id "com.aleph.desktop"
+  to quit`): every build shares it, the user's included.
+- **Rebuild and relaunch the user's Aleph** at the end of desktop work, in
+  this order: check its pid is alive, quit it
+  (`osascript -e 'tell application id "com.aleph.desktop" to quit'`), wait
+  for the pid to go, `pnpm package`, then
+  `env -u ELECTRON_RUN_AS_NODE open release/mac-arm64/Aleph.app`, and
+  confirm the new process started after the build
+  (`ps -p <pid> -o lstart=`). A build kept apart for e2e never reaches the
+  user's window.
+- **To tell whether a failure is older than a change**, run the same tests
+  on the last commit: `git worktree add $SCRATCH/wt HEAD`, each package's
+  `node_modules` symlinked in; remove the worktree after.
+
+## E2E specs: what costs a failed run
+
+- `ws.reopen()` deletes `<userData>/workspaces` (the index and what sits
+  beside it): a test of anything kept across a launch uses `ws.relaunch()`.
+- A tagged node files in the Library: it is written in full under the
+  Library, with a link line where it was made. Match both.
+- Playwright types an accented letter as text with no keydown, as
+  dictation and the emoji panel do.
+- Home opens on the page last walked to in it: press `Meta+Shift+.` until
+  `.hoist-title` is gone to reach its root.
+- Two `.hoist-title`s exist for a moment while a page changes: assert
+  `toHaveText([name])`.
+- A picker's search takes focus a frame late: expect it focused before
+  typing.
+- A new Settings page joins the rail's list in `e2e/settings-appearance.spec.ts`.
+- `.pill-widget` is wider than its pill: click `.clone-pill` to select it.
+- Tabs and rows still moving on a layout spring give a mid-slide
+  `boundingBox()`: wait for `transform: none`.
+- `.outline-item-row[data-row-block-id=…]` matches Pinned and Recent too:
+  scope it to `.app-main`.
+- `connections.spec.ts` fails while the user's Aleph runs with the API on
+  (it holds port 7316): run it while their Aleph is quit.
+- A node in one place outside the Library is no clone: a fixture needing a
+  pill or a diamond places it twice outside the Library.
+- Marks beside text are held within 0.75 px from pixels
+  (`packages/desktop/e2e/ink.ts`), in both themes.
+
+## The phone
+
+- Build and test in the simulator (`xcrun simctl list devices booted`
+  names it; a booted simulator shows no window and takes no focus):
+
+  ```
+  xcodebuild -project packages/mobile/Aleph.xcodeproj -scheme Aleph \
+    -destination 'platform=iOS Simulator,id=<udid>' -derivedDataPath $SCRATCH/dd \
+    -parallel-testing-enabled NO test
+  ```
+
+  The tests use Swift Testing: read the `✔ Test run with N tests` line;
+  XCTest's "Executed 0 tests" above it is not the count. A crashed test
+  host can hang xcodebuild: kill it.
+- Pages are checked on a copy of the user's snapshot
+  (`.aleph/snapshot.json` copied into `$SCRATCH/ws/.aleph/`, never written
+  in the workspace), launched with `-AlephFolder $SCRATCH/ws` and a route
+  argument, and screenshot with `xcrun simctl io <udid> screenshot`.
+- The user's own iPhone is the main session's to install on, never a
+  subagent's.

@@ -702,6 +702,27 @@ copy and Picture, and the places the lookup names.
 
 ---
 
+## Running Tests and Builds
+
+`docs/testing.md` is the routine every session and every subagent follows
+(written down 2026-11-19, the routine itself unchanged since 2026-11-04).
+Read it before running a test, building the app, or touching the app the
+user has open. Its hard rules:
+
+- A change lands with the tests that hold it: a bug with one that fails
+  before the fix, behaviour the user sees with an e2e spec.
+- Unit tests: only the files a change touches, `pnpm test:guarded <files>`
+  in `packages/desktop`, never plain `pnpm test`. The full suite once a
+  stage, at its end, after asking the user.
+- E2E against a build in your scratchpad (`E2E_APP`), with
+  `env -u ELECTRON_RUN_AS_NODE`. Never package into `release/` while the
+  user's Aleph runs: it has crashed it twice.
+- Stop a test's app by its pid, never by bundle id.
+- The user's own Aleph is rebuilt and relaunched at the end of the work by
+  the session that did it, never by a subagent; their iPhone likewise.
+
+---
+
 ## No Orphaned Code
 
 When removing or refactoring a feature, remove all associated code:

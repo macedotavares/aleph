@@ -18,6 +18,7 @@
     "postinstall": "install-electron",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:guarded": "bash scripts/vitest-guarded.sh",
     "test:perf": "ALEPH_PERF=1 vitest run pipeline-perf open-heap",
     "test:semantic": "ALEPH_EVAL=1 vitest run --project main semantic-eval",
     "test:cmdf": "vitest run --project main cmdf-graded",
