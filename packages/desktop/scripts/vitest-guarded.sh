@@ -62,7 +62,7 @@ done
 wait $RUN
 CODE=$?
 
-grep -E "FAIL|✗|×|AssertionError|Error:|Test Files|Tests  |Duration" "$LOG" | grep -v "^ *✓" | tail -40
+grep -E "FAIL|✗|×|AssertionError|Error:|Test Files|Tests  |Duration" "$LOG" | grep -v -e "^ *✓" -e "Not implemented: HTMLCanvasElement" | tail -40
 [ -n "$STOPPED" ] && echo "$STOPPED" && CODE=137
 echo "log: $LOG"
 exit $CODE

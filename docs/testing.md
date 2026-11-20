@@ -110,6 +110,28 @@ The user runs the packaged app, `packages/desktop/release/mac-arm64/Aleph.app`.
   on the last commit: `git worktree add $SCRATCH/wt HEAD`, each package's
   `node_modules` symlinked in; remove the worktree after.
 
+## Working in a worktree
+
+When two agents work at once, the one that builds the app works in a git
+worktree of its own, so its build never takes the other's unfinished code
+(2026-11-20).
+
+- **Start from main.** An agent's worktree begins at the commit the
+  session started on, which may be behind: `git merge --ff-only main`
+  before changing anything.
+- **Dependencies, with no install:**
+  `bash packages/desktop/scripts/worktree-deps.sh` from inside the worktree.
+  It links each package's `node_modules` to the main checkout's and
+  `@aleph/*` to the worktree's own packages. A plain link to the main
+  checkout's `node_modules` reads the main checkout's `@aleph` code.
+- Tests and builds as above, from the worktree; the scratch build goes to
+  your scratchpad.
+- **Carrying it over** (the main session): commit on the worktree's branch,
+  `git cherry-pick` it onto main, then `git worktree remove --force <path>`
+  (it deletes the links alone) and `git branch -D` its branch.
+- Set work aside with a commit. The stash is shared by every worktree and
+  session.
+
 ## E2E specs: what costs a failed run
 
 - `ws.reopen()` deletes `<userData>/workspaces` (the index and what sits
