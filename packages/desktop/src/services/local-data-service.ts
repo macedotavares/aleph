@@ -1,4 +1,4 @@
-import type { ChildPlace, ChildrenWindowRead, ClearedTemplateMark, ConvertedToClone, EntriesWindowRead, RemovedEmptyRow, RemovedValue, RemovedRow, ReboundValue, ListWindow, Clipping, MoveFill, OutlineEdit, OutlineEditAnswer, OwnTagRole, InverseRelation, MapPin, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, RestoredBlock, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload, DayRows, WorkspaceOp } from '@aleph/shared'
+import type { ChildPlace, ChildrenWindowRead, MadeUnder, ClearedTemplateMark, ConvertedToClone, EntriesWindowRead, RemovedEmptyRow, RemovedValue, RemovedRow, ReboundValue, ListWindow, Clipping, MoveFill, OutlineEdit, OutlineEditAnswer, OwnTagRole, InverseRelation, MapPin, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, RestoredBlock, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload, DayRows, WorkspaceOp } from '@aleph/shared'
 import type {
   CaptureDraft,
   HiddenBlockField,
@@ -168,8 +168,8 @@ export interface LocalDataService {
   ): Promise<Placement>
   /** A row's gesture as the window made it at the key (P4): one transaction, refused whole. */
   applyOutlineEdit(edit: OutlineEdit): Promise<OutlineEditAnswer>
-  /** What a row made under each block takes: the child tags of its tags (P4). */
-  childTagsUnder(ids: string[]): Promise<Record<string, string[]>>
+  /** What a row made under each block takes from its tags (P4, read ahead): null where it takes nothing. */
+  madeUnder(ids: string[]): Promise<Record<string, MadeUnder | null>>
   childPlaces(parentId: string): Promise<ChildPlace[]>
   /** The lists as they would read after an edit, which the main process rolls back (P4, read ahead). */
   previewOutlineEdit(edit: OutlineEdit, parentIds: Array<string | null>): Promise<BlockWithPlacement[][] | null>
@@ -529,7 +529,7 @@ class ElectronLocalDataService implements LocalDataService {
     return ipc.movePlacement(placementId, newParentId, newPosition, undoingPromotion, restoringLibrary, fill)
   }
   applyOutlineEdit(edit: OutlineEdit) { return ipc.applyOutlineEdit(edit) }
-  childTagsUnder(ids: string[]) { return ipc.childTagsUnder(ids) }
+  madeUnder(ids: string[]) { return ipc.madeUnder(ids) }
   childPlaces(parentId: string) { return ipc.childPlaces(parentId) }
   previewOutlineEdit(edit: OutlineEdit, parentIds: Array<string | null>) { return ipc.previewOutlineEdit(edit, parentIds) }
   getBlockReferences(

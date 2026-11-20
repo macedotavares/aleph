@@ -8,14 +8,16 @@
 // row somewhere other than where the window put it: the window then reads
 // its lists again, and the row goes back.
 
-import { withFillTokens, type BlockWithPlacement, type CreateOp, type MoveOp, type NoteOp, type OutlineEdit, type OutlineEditAnswer, type OutlineOp, type ReifyOp, type RemovedRow, type RestoreOp, type TaskOp, type TaskStateChange, type TextOp, type TrashOp, type UnwrapOp } from '@aleph/shared'
-import { createBlock, setBlockNote, setTaskState, updateBlock } from './blocks.js'
+import { newBlockId, TEMPLATE_KIND, withFillTokens, type BlockWithPlacement, type CreateOp, type MadeUnder, type MoveOp, type NoteOp, type OutlineEdit, type OutlineEditAnswer, type OutlineOp, type ReifyOp, type RemovedRow, type RestoreOp, type TaskOp, type TaskStateChange, type TextOp, type TrashOp, type UnwrapOp } from '@aleph/shared'
+import { randomUUID } from 'node:crypto'
+import { createBlock, findTagBlock, getTagContainer, setBlockNote, setTaskState, updateBlock } from './blocks.js'
 import { AppError, type Ctx } from './context.js'
 import { deleteRendering } from './delete-rendering.js'
 import { restoreTaskFields } from './tag-tasks.js'
 import { bringBack, takeAwayMade } from './take-away.js'
-import { convertToClone, getChildrenOf, keepingOwnWrappers, movePlacement, reifyPlacementToWrapper } from './placements.js'
-import { applyChildTags } from './tag-children.js'
+import { convertToClone, getChildrenOf, getChildUnder, keepingOwnWrappers, movePlacement, reifyPlacementToWrapper } from './placements.js'
+import { applyChildTags, childTagsUnder } from './tag-children.js'
+import { lineageOf } from './tag-lineage.js'
 import { fillOnMove, unfillOnMove } from './field-from-parent.js'
 
 export function applyOutlineEdit(ctx: Ctx, edit: OutlineEdit): OutlineEditAnswer {
@@ -44,6 +46,63 @@ export function previewOutlineEdit(ctx: Ctx, edit: OutlineEdit, parentIds: Array
     } finally {
       ctx.db.exec('ROLLBACK TO outline_preview')
       ctx.db.exec('RELEASE outline_preview')
+    }
+  })
+}
+
+/**
+ * What a row made under `parentId` takes from the child tags of its tags
+ * (./tag-children.ts), as a row made there reads back: one made with no
+ * text, given them, read, and rolled back, the memory a write keeps with
+ * it put back. Null where the block gives its rows no tag. The window
+ * reads it ahead when the caret settles, and makes Enter's, a paste's and
+ * a Duplicate's rows there at the key, dressed with it (`madeRow`).
+ */
+export function madeUnder(ctx: Ctx, parentId: string): MadeUnder | null {
+  const tags = childTagsUnder(ctx, parentId)
+  if (tags.length === 0) return null
+  const quiet: Ctx = { ...ctx, requestOrgSync: () => {} }
+  // What the read reads besides the block's fields: each tag the child tags
+  // extend, with its Template and the Template's rows, which the row's count
+  // of rows and of tasks reads.
+  const reads = new Set<string>()
+  for (const tag of tags) {
+    for (const { tag: source } of lineageOf(ctx.db, tag)) {
+      const tagBlock = findTagBlock(ctx, source)
+      if (tagBlock === null) continue
+      reads.add(tagBlock)
+      const template = getTagContainer(ctx, tagBlock, TEMPLATE_KIND)
+      if (template === null) continue
+      reads.add(template)
+      for (const id of ctx.db.prepare('SELECT block_id FROM placements WHERE parent_id = ?').pluck().all(template) as string[]) reads.add(id)
+    }
+  }
+  return keepingOwnWrappers(ctx, () => {
+    ctx.db.exec('SAVEPOINT made_under')
+    try {
+      const at = Date.now()
+      const id = newBlockId(at)
+      // Last in the list, as the unwrap's read ahead places its row: the
+      // read needs a row there, and no read of the list's keys.
+      createBlock(quiet, '', null, parentId, 'zzzzzz', { id, placementId: randomUUID(), at })
+      applyChildTags(quiet, parentId, id)
+      const row = getChildUnder(quiet, parentId, id)
+      if (row === null || row.facts === undefined) throw AppError.invalidInput(`No row made under ${parentId} reads back`)
+      const { places, fields, children, tasks } = row.facts
+      return {
+        tags: row.tags ?? [],
+        task: row.block.task ?? null,
+        placementCount: row.placementCount,
+        propValueRefCount: row.propValueRefCount ?? 0,
+        referenceCount: row.referenceCount,
+        isClone: row.isClone ?? false,
+        facts: { places, fields, children, tasks },
+        givesTags: childTagsUnder(quiet, id).length > 0,
+        reads: [...reads],
+      }
+    } finally {
+      ctx.db.exec('ROLLBACK TO made_under')
+      ctx.db.exec('RELEASE made_under')
     }
   })
 }
@@ -150,7 +209,7 @@ function applyCreate(ctx: Ctx, op: CreateOp): void {
   }
   // A row you make takes the child tags of the block it is made under, as
   // `create_block` gives them (./tag-children.ts).
-  applyChildTags(ctx, op.parentId, op.blockId)
+  const took = applyChildTags(ctx, op.parentId, op.blockId)
   if (op.task !== null) {
     setTaskState(ctx, op.blockId, op.task, op.at)
     // A pasted or duplicated done task keeps when it was done.
@@ -162,8 +221,9 @@ function applyCreate(ctx: Ctx, op: CreateOp): void {
   if (op.note !== undefined && op.note !== '' && setBlockNote(ctx, op.blockId, op.note, op.at) !== op.note) {
     throw AppError.invalidInput(`The note is kept otherwise than the edit wrote it: ${op.blockId}`)
   }
-  // Made at the key: the row keeps the window's time as edited too.
-  if (op.task !== null || op.note !== undefined) ctx.db.prepare('UPDATE blocks SET updated_at = ? WHERE id = ?').run(op.at, op.blockId)
+  // Made at the key: the row keeps the window's time as edited too, the box
+  // or the fields its child tags gave it included.
+  if (op.task !== null || op.note !== undefined || took.length > 0) ctx.db.prepare('UPDATE blocks SET updated_at = ? WHERE id = ?').run(op.at, op.blockId)
 }
 
 function applyText(ctx: Ctx, op: TextOp): void {

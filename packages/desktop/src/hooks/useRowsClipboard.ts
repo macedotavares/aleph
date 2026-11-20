@@ -36,7 +36,7 @@ import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { localDataService } from '../services/local-data-service.js'
 import { historyStore } from '../services/history/history-store.js'
 import { editAtKey } from '../services/outline-edit.js'
-import { childTagsKnown } from '../lib/child-tags.js'
+import { madeUnderKnown } from '../lib/child-tags.js'
 import { copiedNode, pastedNodes } from '../lib/plain-paste.js'
 
 /** Parents whose rows are the app's: no paste writes under them (`paste-rows.ts`). */
@@ -118,8 +118,8 @@ export function useRowsClipboard() {
 
   /**
    * Where rows land, from the lists on screen: a gap in a list shown in your
-   * order, under a parent that takes rows and gives them no tags. Null when
-   * the main process places them.
+   * order, under a parent that takes rows, with what its tags give a row
+   * made there, as read ahead. Null when the main process places them.
    */
   const slotOf = useCallback(
     (target: PasteTarget): PasteSlot | null => {
@@ -144,9 +144,11 @@ export function useRowsClipboard() {
       }
       // A list a view orders places rows by values the window doesn't hold.
       if (CLOSED_PARENTS.has(slot.parentId) || list.some((r) => r.view !== undefined)) return null
-      // A row made there takes the tags its parent gives: the main process's.
-      if (childTagsKnown(slot.parentId)?.length !== 0) return null
-      return slot
+      // A row made there takes what its parent's tags give, read ahead
+      // (`lib/child-tags.ts`); before the read, the main process's way.
+      const under = madeUnderKnown(slot.parentId)
+      if (under === undefined) return null
+      return under === null ? slot : { ...slot, under }
     },
     [shownList, rowWhere],
   )
@@ -162,6 +164,9 @@ export function useRowsClipboard() {
       const hidden = hiddenIn(listKey(slot.parentId))
       const made = rowsEdit(hidden === undefined ? slot : { ...slot, hidden }, nodes, () => ({ blockId: newBlockId(at), placementId: crypto.randomUUID() }), at)
       if (made === null) return null
+      // A row a tag's Template gives rows to, open as it's made, shows them:
+      // the main process's way, which reads them.
+      if ((slot.under?.facts.children ?? 0) > 0 && made.top.some((_, i) => !closed(i))) return null
       const created = made.edit.ops.filter((op): op is CreateOp => op.kind === 'create')
       const last = made.top[made.top.length - 1]!
       let landed = false

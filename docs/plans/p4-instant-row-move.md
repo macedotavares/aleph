@@ -348,7 +348,11 @@ of whole rows, Duplicate, and undo and redo of each.
 **What keeps today's path**, the rule's null: a configuration row's
 gestures (Decide first 4, filed 2520b573), but for those at the key since
 2026-11-20 (Configuration rows, below); Enter, a paste or a Duplicate under a block
-whose tags give its rows a tag; a tick, Enter, a merge or a paste in a list
+whose tags give its rows a tag where the tags tick the row, where the row
+brings a box they don't give, where a row it makes would open on rows its
+tag's Template seeds, or where a pasted or copied row holds rows of its own
+while the tag seeds rows or gives a tag in turn (Rows made under a block
+whose tags give its rows a tag, below); a tick, Enter, a merge or a paste in a list
 a view orders (the write may move the row there); a repeating task's
 tick; a done task put under a parent whose view hides done tasks, or under
 one no list on screen shows; a wrapper with other places; a merge of a
@@ -371,6 +375,30 @@ new parent, the Library's own row); a write pointing a link at the node its
 target stands for (`canonicalizeContentLinks`, the label kept); a list a
 view orders showing a block whose text, note or box changed, or a row
 changed elsewhere; a task opened again under a parent hiding done tasks.
+
+**Rows made under a block whose tags give its rows a tag (2026-11-20,
+backlog, Performance).** As the caret settles in a row, the window reads
+ahead what a row made under the row's parent and under the row itself
+takes, once per block (`made_under`, `MadeUnder | null`, null where it
+takes nothing): the main process makes a row with no text last in the
+list, gives it the child tags, reads it back alone and rolls it back in a
+savepoint. The read takes 0.7 to 1.9 ms of the main process's time (2.4 ms at
+the 95th percentile, 9 ms cold) at 8,333 and 57,506 blocks, flat between
+them, and reads none of the block's rows (`statement-scans.test.ts`). Enter, a paste of lines, a paste of rows and Duplicate then
+make their rows at the key, each dressed with that read (`madeRow(op,
+links, under)`): its tags, their box, its fields, the count of rows its
+Template seeds, its places. The row keeps its own text, ids and time, and
+the main process keeps that time where the row took child tags
+(`applyCreate`). A row its Template seeds is made closed; the seeded rows
+come with the change set. The main process's way stays where the read
+hasn't answered and in the cases listed above (`takesUnder`, `rowsEdit`).
+A change set naming a tag, a tag's settings, a global setting, the block's
+fields or a block the read depends on (`MadeUnder.reads`) forgets the
+read, and the latest reads are made again at once (`lib/child-tags.ts`).
+Held by four cases in `outline-edits.test.ts`, the walk in
+`outline-edit.test.ts` (seed 0x9ab3, a sixth of its steps leaning toward
+blocks whose tags give a tag), and five first-frame cases in
+`e2e/at-key.spec.ts`, undo and redo among them.
 
 **Configuration rows, 2026-11-20** (backlog, Performance, filed from
 Decide first 4). On a tag's row on the Tags page, a definition in

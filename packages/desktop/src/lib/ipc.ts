@@ -2,7 +2,7 @@ import { historyScope } from './history-scope.js'
 import { DEFAULT_WORKSPACE_SETTINGS, FEATURES_DEFAULT, MAP_SETTINGS_DEFAULT, type AddedPlace, type Features, type MapKept, type MapSettings, type WorkspaceSettings, type WorldPlace } from '@aleph/shared'
 import type { OriginChange } from '@aleph/shared'
 import type { ConnectionStep, ConnectionsState, KeepEstimate, KeepParts, KeepProgress, KeptPage, KeptPageRef, OwnTagRole, WorkspaceOp } from '@aleph/shared'
-import type { ChangeSet, ChildPlace, ChildrenWindowRead, ConvertedToClone, EntriesWindowRead, ListWindow, ClearedTemplateMark, RemovedEmptyRow, RemovedValue, RemovedRow, ReboundValue, MoveFill, OutlineEdit, OutlineEditAnswer, Clipping, InverseRelation, MapPin, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, RestoredBlock, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload, DayRows } from '@aleph/shared'
+import type { ChangeSet, ChildPlace, ChildrenWindowRead, MadeUnder, ConvertedToClone, EntriesWindowRead, ListWindow, ClearedTemplateMark, RemovedEmptyRow, RemovedValue, RemovedRow, ReboundValue, MoveFill, OutlineEdit, OutlineEditAnswer, Clipping, InverseRelation, MapPin, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, RestoredBlock, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload, DayRows } from '@aleph/shared'
 import type {
   BlockView,
   CaptureKeyStatus,
@@ -289,7 +289,7 @@ const BATCHED = new Set([
   'get_inverse_relations',
   'get_tag_schema',
   'is_block_trashed',
-  'child_tags_under',
+  'made_under',
   'child_places',
   'preview_outline_edit',
 ])
@@ -1061,9 +1061,9 @@ export async function childPlaces(parentId: string): Promise<ChildPlace[]> {
   return invoke<ChildPlace[]>('child_places', { parentId })
 }
 
-/** What a row made under each block takes: the child tags of its tags (P4, read ahead for Enter). */
-export async function childTagsUnder(ids: string[]): Promise<Record<string, string[]>> {
-  return invoke<Record<string, string[]>>('child_tags_under', { ids })
+/** What a row made under each block takes from its tags (P4, read ahead): null where it takes nothing. */
+export async function madeUnder(ids: string[]): Promise<Record<string, MadeUnder | null>> {
+  return invoke<Record<string, MadeUnder | null>>('made_under', { ids })
 }
 
 /**

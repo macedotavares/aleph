@@ -1,6 +1,6 @@
 import { useContext, useEffect } from 'react'
 import { DataVersionContext } from '../contexts/DataVersion.js'
-import { readChildTags } from '../lib/child-tags.js'
+import { readMadeUnder } from '../lib/child-tags.js'
 
 // What the caret's row may need next (P4, docs/plans/p4-instant-row-move.md,
 // §7). When the caret settles in a row, the rows of a closed row above it,
@@ -26,8 +26,9 @@ export function useReadAhead(): void {
       window.clearTimeout(timer)
       timer = window.setTimeout(() => {
         readAheadAround(parentKey, placementId)
-        // What a row made beside it or under it takes, for Enter at the key.
-        readChildTags(blockId === undefined ? [parentKey] : [parentKey, blockId])
+        // What a row made beside it or under it takes, for Enter, a paste
+        // and a Duplicate at the key.
+        readMadeUnder(blockId === undefined ? [parentKey] : [parentKey, blockId])
       }, SETTLE_MS)
     }
     document.addEventListener('focusin', onFocus)

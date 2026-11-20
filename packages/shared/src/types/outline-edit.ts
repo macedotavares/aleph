@@ -6,7 +6,7 @@
 // edit found it, or when a write would break an invariant, and the window
 // puts its lists back.
 
-import type { RemovedRow, TaskFieldSnapshot, TaskState, TaskStateChange } from './block.js'
+import type { RemovedRow, RowFacts, TaskFieldSnapshot, TaskState, TaskStateChange } from './block.js'
 
 /** Where a placement stands: its parent (null for the roots) and its position there. */
 export interface OutlineSlot {
@@ -85,6 +85,37 @@ export interface CreateOp {
    * out for a row you make.
    */
   origin?: string
+}
+
+/**
+ * What a row made under a block takes from the child tags of the block's
+ * tags (`:CHILDREN:`, `applyChildTags`), as the main process reads such a
+ * row back: the tags, the box a tag gives, its fields, the rows its
+ * Templates seed, and its places once the tags file it in the Library.
+ * Read ahead when the caret settles (`made_under`: a row made under the
+ * block and rolled back), so Enter, a paste and a Duplicate there make
+ * their rows at the key, each with its own text, ids and time, dressed
+ * with this (`madeRow`). Null from the read where the block gives its rows
+ * no tag.
+ */
+export interface MadeUnder {
+  tags: string[]
+  /** The box its tags give it, or null. */
+  task: TaskState | null
+  placementCount: number
+  propValueRefCount: number
+  referenceCount: number
+  isClone: boolean
+  facts: Pick<RowFacts, 'places' | 'fields' | 'children' | 'tasks'>
+  /** Whether such a row gives a row made under it a tag in turn. */
+  givesTags: boolean
+  /**
+   * The blocks the read depends on besides the block's own fields (a field
+   * filled from the row above): each tag its child tags extend, and their
+   * Templates with their rows. A change set naming one in its lists, blocks
+   * or fields makes the window read it again.
+   */
+  reads: string[]
 }
 
 /**

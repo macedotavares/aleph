@@ -34,7 +34,7 @@ import { useNoteSlot } from '../hooks/useBlockNote.js'
 import { useDataVersion, useTopicVersion, type ViewAhead } from '../contexts/DataVersion.js'
 import { editAtKey } from '../services/outline-edit.js'
 import { wrapperFor } from '../lib/clone-wrapper.js'
-import { childTagsKnown } from '../lib/child-tags.js'
+import { madeUnderKnown } from '../lib/child-tags.js'
 import { normalizeNote } from '@aleph/org'
 import { useAttachFiles } from '../hooks/useAttachFiles.js'
 import { ReadOnlyRows, useOutlinerContext } from '../contexts/OutlinerContext.js'
@@ -1003,7 +1003,7 @@ function OutlineItemRow({
       if (slotKind !== null) {
         // At the key (P4): the empty first row, where the window holds the
         // container's rows and a row made in it takes no tag.
-        if (childTagsKnown(item.block.id)?.length === 0) {
+        if (madeUnderKnown(item.block.id) === null) {
           const at = Date.now()
           const madeId = newBlockId(at)
           const made = slotEdit({ ...item, placement }, heldList(item.block.id) ?? null, { blockId: madeId, placementId: crypto.randomUUID(), at }, hiddenIn)
@@ -1047,12 +1047,16 @@ function OutlineItemRow({
         landed = true
       }
       // At the key, from what the window shows (P4): the new row, with ids
-      // and a time made here, and the row cut to its head, where the block
-      // the new row goes under gives it no child tag (`lib/child-tags.ts`).
+      // and a time made here, and the row cut to its head, with what the
+      // block it goes under gives it, as read ahead (`lib/child-tags.ts`).
       if ((atKeyRow || configRow !== null) && !opts.below) {
         const where = head === '' ? 'above' : hasChildren && !collapsed ? 'first' : 'after'
         const under = where === 'first' ? item.block.id : parentBlockId
-        if (under !== null && childTagsKnown(under)?.length === 0) {
+        const takes = under === null ? undefined : madeUnderKnown(under)
+        const madePlacementId = crypto.randomUUID()
+        // A row a tag's Template gives rows to shows them where it opens as
+        // it's made: the main process's way, which reads them.
+        if (under !== null && takes !== undefined && (takes === null || takes.facts.children === 0 || isCollapsedKey(madePlacementId))) {
           const at = Date.now()
           const madeId = newBlockId(at)
           const split: Split = {
@@ -1063,9 +1067,10 @@ function OutlineItemRow({
             tail,
             before: divRef.current ? serializeEditorDOM(divRef.current) : item.block.content,
             where,
-            made: { blockId: madeId, placementId: crypto.randomUUID(), at },
+            made: { blockId: madeId, placementId: madePlacementId, at },
             task: taskState !== null ? 'todo' : null,
             hidden: hiddenIn,
+            under: takes,
           }
           const made = configRow === null ? splitEdit(split) : configSplitEdit(configRow, split)
           // A tail was on screen a moment ago, in this row: its new row shows
@@ -1174,6 +1179,7 @@ function OutlineItemRow({
       configRow,
       heldList,
       ringBell,
+      isCollapsedKey,
     ],
   )
 
@@ -1230,20 +1236,25 @@ function OutlineItemRow({
       if (lines.length < 2) return
       // At the key, from what the window shows (P4): the row's head and first
       // line, and a row for each other line after it, the last holding the
-      // tail, where the row's parent gives a new row no child tag.
+      // tail, with what the row's parent gives a new row, as read ahead.
       const contents = lines.slice(1).map(textToContent)
       contents[contents.length - 1] = joinContent(contents[contents.length - 1] ?? '', tail)
-      if (atKeyRow && parentBlockId !== null && childTagsKnown(parentBlockId)?.length === 0) {
+      const takes = parentBlockId === null ? undefined : madeUnderKnown(parentBlockId)
+      const ids = contents.map(() => ({ blockId: '', placementId: crypto.randomUUID() }))
+      // Rows a tag's Template gives rows to, open as they're made: the main process's way.
+      if (atKeyRow && parentBlockId !== null && takes !== undefined && (takes === null || takes.facts.children === 0 || ids.every((m) => isCollapsedKey(m.placementId)))) {
         const at = Date.now()
+        for (const m of ids) m.blockId = newBlockId(at)
         const made = linesEdit({
           row: { ...item, placement },
           list: siblings,
           content: joinContent(head, textToContent(lines[0] ?? '')),
           before,
           contents,
-          made: contents.map(() => ({ blockId: newBlockId(at), placementId: crypto.randomUUID() })),
+          made: ids,
           at,
           hidden: hiddenIn,
+          under: takes,
           // Text from outside Aleph: a row it alone wrote is marked pasted (F6).
           pasted: { tail },
         })
@@ -1315,6 +1326,7 @@ function OutlineItemRow({
       selfIndex,
       atKeyRow,
       ringBell,
+      isCollapsedKey,
     ],
   )
 
@@ -1342,14 +1354,19 @@ function OutlineItemRow({
     if (isProcessing.current) return
     // At the key, from what the window shows (P4): an empty row first under
     // this one, which opens; under a clone, the wrapper made here first. A
-    // new wrapper has no tags, so its new row takes none.
+    // new wrapper has no tags, so its new row takes none; this row's give
+    // it what they give, as read ahead.
     if (atKeyRow) {
       const row = { ...item, placement }
       const wrapper = item.isClone === true ? wrapperFor(row) : undefined
-      if ((wrapper !== undefined && wrapper !== 'as-is') || childTagsKnown(item.block.id)?.length === 0) {
+      const wraps = wrapper !== undefined && wrapper !== 'as-is'
+      const takes = wraps ? null : madeUnderKnown(item.block.id)
+      const madePlacementId = crypto.randomUUID()
+      // A row a tag's Template gives rows to, open as it's made: the main process's way.
+      if (takes !== undefined && (takes === null || takes.facts.children === 0 || isCollapsedKey(madePlacementId))) {
         const at = Date.now()
         const madeId = newBlockId(at)
-        const made = childEdit(row, heldList(item.block.id) ?? null, { blockId: madeId, placementId: crypto.randomUUID(), at }, wrapper, hiddenIn)
+        const made = childEdit(row, heldList(item.block.id) ?? null, { blockId: madeId, placementId: madePlacementId, at }, wrapper, hiddenIn, takes)
         if (made !== null && editAtKey({ label: 'shift-enter-create-child', ...made, primaryBlockId: item.block.id })) {
           // Forced open so the new row shows, under the row or its wrapper,
           // which keeps the placement.
@@ -1397,7 +1414,7 @@ function OutlineItemRow({
     } finally {
       isProcessing.current = false
     }
-  }, [children, readsChildren, childrenLoading, item, ctx, bump, ensureExpanded, rowKey, atKeyRow, heldList])
+  }, [children, readsChildren, childrenLoading, item, ctx, bump, ensureExpanded, rowKey, atKeyRow, heldList, isCollapsedKey])
 
   // Convert this search node into a plain block, materializing the current
   // search results as reference placements under it. Used by both backspace-

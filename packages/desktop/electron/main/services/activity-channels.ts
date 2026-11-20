@@ -171,7 +171,7 @@ export const CHANNELS: Record<string, ChannelUse> = {
   set_clippings_tag: on('tagId'),
   set_own_tag_role: on('tagId', x => ({ role: x['role'] })),
   get_tag_child_tag: READ,
-  child_tags_under: READ,
+  made_under: READ,
   child_places: READ,
   set_tag_child_tag: on('tagId'),
   get_tag_extends: READ,

@@ -36,6 +36,8 @@ import {
   movePlacement,
 } from './services/placements.js'
 import { compileQuery, executeSearchQuery, retestBlocks } from './services/search.js'
+import { madeUnder } from './services/outline-edit.js'
+import { setTagChildTag } from './services/tag-children.js'
 import { restoreBlock } from './services/trash.js'
 import { readTrashWindows } from './services/trash-view.js'
 import { setBlockView } from './services/views.js'
@@ -314,6 +316,35 @@ describe("the statements a gesture's services run", () => {
         .map((walk) => `${walk}\n    ${sql.replace(/\s+/g, ' ').slice(0, 220)}`),
     )
     expect(walks).toEqual([])
+  })
+
+  // What a row made under a block takes, read ahead as the caret settles in
+  // it (P4, child tags): a row made there, given its tags and read alone,
+  // then rolled back. It reads no table whole, and none of the block's rows
+  // but the last, however long its list: the page's 400 rows here.
+  it('what a row made under a page takes reads no table whole, nor the page’s rows', () => {
+    const parent = id(400)
+    // The 400 rows moved under row 400, a #task, whose tag gives its rows #task.
+    const moved = ctx.db.prepare("UPDATE placements SET parent_id = ? WHERE parent_id = ? AND block_id != ?").run(parent, HOME, parent).changes
+    setTagChildTag(ctx, TAG_TASK, TAG_TASK)
+    ran.clear()
+    recording = true
+    let under
+    try {
+      under = madeUnder(ctx, parent)
+    } finally {
+      recording = false
+      setTagChildTag(ctx, TAG_TASK, null)
+      ctx.db.prepare('UPDATE placements SET parent_id = ? WHERE parent_id = ?').run(HOME, parent)
+    }
+    expect(moved).toBeGreaterThan(300)
+    expect(under).toMatchObject({ tags: ['task'] })
+    // The child tags' read names the page beside the Tags anchor, whose list it walks.
+    const oneRow = (sql: string) => sql.includes('JOIN placements tp ON tp.parent_id = ?')
+    const scans = [...ran].flatMap(([sql, { db, args }]) =>
+      [...wholeScans(sql, db, args, partial), ...(oneRow(sql) ? [] : listWalks(sql, db, args, parent))].map((scan) => `${scan}\n    ${sql.replace(/\s+/g, ' ').slice(0, 220)}`),
+    )
+    expect(scans).toEqual([])
   })
 
   // A kept query's re-test runs at every write the query could see, once a

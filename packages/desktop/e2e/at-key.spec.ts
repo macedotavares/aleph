@@ -41,9 +41,10 @@ function readOutline(): string[] {
 /**
  * The outline in the first frame after `key`, read from a capture listener
  * that waits for the frame, then the outline once the answer has landed.
+ * `read` reads it (`readOutline`, or `readTagged` with each row's tags).
  */
-async function firstFrameAndAfter(page: Page, key: string): Promise<{ first: string[]; after: string[] }> {
-  await page.evaluate(`window.__readOutline = ${readOutline.toString()}`)
+async function firstFrameAndAfter(page: Page, key: string, read: () => string[] = readOutline): Promise<{ first: string[]; after: string[] }> {
+  await page.evaluate(`window.__readOutline = ${read.toString()}`)
   await page.evaluate((key) => {
     const w = window as unknown as { __first: string[] | null; __readOutline: () => string[] }
     w.__first = null
@@ -59,7 +60,7 @@ async function firstFrameAndAfter(page: Page, key: string): Promise<{ first: str
   await expect.poll(() => page.evaluate(() => (window as unknown as { __first: string[] | null }).__first)).not.toBeNull()
   const first = await page.evaluate(() => (window as unknown as { __first: string[] }).__first)
   await page.waitForTimeout(600)
-  return { first, after: await page.evaluate(readOutline) }
+  return { first, after: await page.evaluate(read) }
 }
 
 const exactly = (text: string) => new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\u200B?$`)
@@ -392,6 +393,119 @@ test.describe('a link alone on a row, at its key', () => {
       // Two links alone to Xavier: each is a place of his, so both draw as
       // his pills once their reads answer (decision 9).
       await expect(page.locator('.app-main .outline-item-row.is-pill-mode')).toHaveCount(2)
+    })
+  })
+})
+
+// A block whose tags give its rows a tag (P4, child tags): Enter, a paste and
+// a Duplicate under it make their rows at the key, each with the tag, the
+// box it gives and the rows its Template seeds, as the main process read a
+// row made there ahead when the caret settled (`made_under`). A #meeting's
+// rows take #action, which makes them tasks; a #review's rows take #retro,
+// whose Template seeds a row, which shows once the new row is opened.
+const tagged = (id: string, extra: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
+const CHILD_TAGS = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Standup :meeting:
+${drawer('ct000000-0000-4000-a000-000000000001')}**** Budget
+${drawer('ct000000-0000-4000-a000-000000000002')}*** Retro :review:
+${drawer('ct000000-0000-4000-a000-000000000003')}**** Wins
+${drawer('ct000000-0000-4000-a000-000000000004')}** Tags
+${drawer('00000000-0000-0000-0000-000000000004')}*** meeting
+${tagged('ct000000-0000-4000-a000-0000000000a1', ':CHILDREN: action\n')}*** action
+${tagged('ct000000-0000-4000-a000-0000000000a2', ':TASK: on\n')}*** review
+${tagged('ct000000-0000-4000-a000-0000000000a3', ':CHILDREN: retro\n')}*** retro
+${drawer('ct000000-0000-4000-a000-0000000000a4')}**** Template
+${tagged('ct000000-0000-4000-a000-0000000000a5', ':KIND: template\n')}***** What went well
+${drawer('ct000000-0000-4000-a000-0000000000a6')}`
+
+/** Runs in the page: the open outline as indented lines, a task with its box, each row with its tags. */
+function readTagged(): string[] {
+  const lines: string[] = []
+  for (const row of document.querySelectorAll<HTMLElement>('.app-main .outline-item-row[data-placement-id]')) {
+    if (getComputedStyle(row).visibility === 'hidden') continue
+    let depth = 0
+    for (let el = row.parentElement; el; el = el.parentElement) if (el.classList.contains('outline-item-children')) depth++
+    const editor = row.querySelector('.block-editor-input, .pill-widget')
+    const box = row.querySelector('.task-checkbox')
+    const mark = box === null ? '' : box.classList.contains('is-done') ? '[done]' : '[todo]'
+    const tags = [...row.querySelectorAll('.block-tag-name')].map((t) => `#${t.textContent ?? ''}`)
+    const text = (editor?.textContent ?? '').replace(/\u200B/g, '').trim()
+    lines.push('  '.repeat(depth) + [mark, text, ...tags].filter((part) => part !== '').join(' '))
+  }
+  return lines
+}
+
+async function withChildTags(fn: (page: Page, ws: Workspace) => Promise<void>) {
+  const ws = await launchWith(CHILD_TAGS)
+  try {
+    await gotoSection(ws.page, 'Home')
+    for (const name of ['Standup', 'Retro']) {
+      await editorOf(ws.page, name).click()
+      await ws.page.keyboard.press('Meta+ArrowDown')
+    }
+    await ws.page.waitForTimeout(300)
+    await fn(ws.page, ws)
+  } finally {
+    await ws.close()
+  }
+}
+
+test.describe('a row made under a block whose tags give its rows a tag, at its key', () => {
+  test('Enter makes the row with its tag and its box, in the first frame', async () => {
+    await withChildTags(async (page) => {
+      await caretAtEnd(page, 'Budget')
+      const { first, after } = await firstFrameAndAfter(page, 'Enter', readTagged)
+      const at = first.indexOf('  Budget')
+      expect(first.slice(at - 1, at + 3)).toEqual(['Standup #meeting', '  Budget', '  [todo] #action', 'Retro #review'])
+      expect(after).toEqual(first)
+    })
+  })
+
+  test('Enter under a tag whose Template gives rows makes the row closed, its rows not shown, in the first frame', async () => {
+    await withChildTags(async (page) => {
+      await caretAtEnd(page, 'Wins')
+      const { first, after } = await firstFrameAndAfter(page, 'Enter', readTagged)
+      const at = first.indexOf('  Wins')
+      expect(first.slice(at - 1, at + 2)).toEqual(['Retro #review', '  Wins', '  #retro'])
+      expect(first.some((line) => line.includes('What went well'))).toBe(false)
+      expect(after).toEqual(first)
+    })
+  })
+
+  test('a paste of lines makes each row with its tag and its box, in the first frame', async () => {
+    await withChildTags(async (page, ws) => {
+      await caretAtEnd(page, 'Budget')
+      await ws.app.evaluate(({ clipboard }, t) => clipboard.writeText(t), 'one\ntwo\nthree')
+      const { first, after } = await firstFrameAndAfter(page, 'Meta+v', readTagged)
+      const at = first.indexOf('  Budgetone')
+      expect(first.slice(at, at + 3)).toEqual(['  Budgetone', '  [todo] two #action', '  [todo] three #action'])
+      expect(after).toEqual(first)
+    })
+  })
+
+  test('undo and redo of Enter there paint at their keys, the row with its tag', async () => {
+    await withChildTags(async (page) => {
+      await caretAtEnd(page, 'Budget')
+      await page.keyboard.press('Enter')
+      await page.waitForTimeout(400)
+      const undo = await firstFrameAndAfter(page, 'Meta+z', readTagged)
+      expect(undo.first).not.toContain('  [todo] #action')
+      expect(undo.after).toEqual(undo.first)
+      const redo = await firstFrameAndAfter(page, 'Meta+Shift+z', readTagged)
+      const at = redo.first.indexOf('  Budget')
+      expect(redo.first.slice(at, at + 2)).toEqual(['  Budget', '  [todo] #action'])
+      expect(redo.after).toEqual(redo.first)
+    })
+  })
+
+  test('Cmd+D copies the row with the tag it takes, in the first frame', async () => {
+    await withChildTags(async (page) => {
+      await caretAtEnd(page, 'Budget')
+      const { first, after } = await firstFrameAndAfter(page, 'Meta+d', readTagged)
+      const at = first.indexOf('  Budget')
+      expect(first.slice(at, at + 2)).toEqual(['  Budget', '  [todo] Budget #action'])
+      expect(after).toEqual(first)
     })
   })
 })

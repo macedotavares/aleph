@@ -23,6 +23,7 @@ import {
 } from './outline-edits.js'
 import type { BlockWithPlacement, RowFacts } from './types/block.js'
 import type { TaskState } from './types/block.js'
+import type { MadeUnder } from './types/outline-edit.js'
 import { FIELDS_KIND, TEMPLATE_KIND } from './types/block.js'
 import { PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID } from './constants/index.js'
 
@@ -480,6 +481,85 @@ describe('a paste of whole rows at the key', () => {
     const made = rowsEdit({ parentId: 'home', lower: 'a1', upper: 'a2', replace: empty }, [node('pasted')], ids, 9)!
     expect(made.edit.ops.map((op) => op.kind)).toEqual(['trash', 'create'])
     expect(applyOutlineOps(held, made.edit.ops, made.rows).get('home')!.map((r) => r.block.content)).toEqual(['a', 'pasted', 'c'])
+  })
+})
+
+// A row made under a block whose tags give its rows a tag (P4, child tags):
+// the window dresses it as the main process read such a row ahead
+// (`made_under`), its text, ids and time its own.
+describe('a row made under a block whose tags give its rows a tag', () => {
+  const made = { blockId: 'n', placementId: 'p-n', at: 7 }
+  const agenda: MadeUnder = {
+    tags: ['agenda'],
+    task: 'todo',
+    placementCount: 2,
+    propValueRefCount: 0,
+    referenceCount: 1,
+    isClone: false,
+    facts: { places: 1, fields: 'held', children: 2, tasks: { done: 0, total: 0 } },
+    givesTags: false,
+    reads: ['home'],
+  }
+
+  it('takes the tags, their box, fields and Template rows, and its parent counts it as a task', () => {
+    const { b, lists } = outline()
+    const split = splitEdit({ row: b, list: lists.get('home')!, children: null, head: 'b', tail: 'tail', before: 'btail', where: 'after', made, task: null, under: agenda })!
+    const out = applyOutlineOps(lists, split.edit.ops, split.rows)
+    const row = out.get('home')![2]!
+    expect(row.block).toEqual({ id: 'n', content: 'tail', type: null, kind: null, createdAt: 7, updatedAt: 7, task: 'todo' })
+    expect(row.tags).toEqual(['agenda'])
+    expect(row).toMatchObject({ placementCount: 2, referenceCount: 1, isClone: false })
+    expect(row.facts).toEqual({ places: 1, fields: 'held', children: 2, tasks: { done: 0, total: 0 }, links: {} })
+    // The op leaves the box to the tag: the main process gives it.
+    expect(split.edit.ops.find((op) => op.kind === 'create')).toMatchObject({ task: null })
+    expect(out.get('root')![0]!.facts).toMatchObject({ children: 4, tasks: { done: 1, total: 2 } })
+  })
+
+  it('leaves a row whose box the tags tick, or one bringing a box they don’t give, to the main process', () => {
+    const { b, lists } = outline()
+    const split = (task: TaskState | null, under: MadeUnder) =>
+      splitEdit({ row: b, list: lists.get('home')!, children: null, head: 'b', tail: 't', before: 'bt', where: 'after', made, task, under })
+    expect(split('todo', agenda)).not.toBeNull()
+    expect(split(null, { ...agenda, task: 'done' })).toBeNull()
+    expect(split('todo', { ...agenda, task: null })).toBeNull()
+  })
+
+  it('dresses Shift+Enter’s row and each row a paste of lines makes', () => {
+    const { a, b, lists } = outline()
+    const child = childEdit(a, lists.get('a')!, made, undefined, undefined, agenda)!
+    expect(child.rows!.get('p-n')!.tags).toEqual(['agenda'])
+    const lines = linesEdit({
+      row: b,
+      list: lists.get('home')!,
+      content: 'b one',
+      before: 'b',
+      contents: ['two', 'three'],
+      made: [{ blockId: 'n1', placementId: 'p-n1' }, { blockId: 'n2', placementId: 'p-n2' }],
+      at: 9,
+      under: agenda,
+    })!
+    expect([...lines.rows!.values()].map((r) => [r.block.content, r.tags, r.block.task])).toEqual([
+      ['two', ['agenda'], 'todo'],
+      ['three', ['agenda'], 'todo'],
+    ])
+  })
+
+  it('dresses a paste’s rows at the top alone, and leaves rows with rows of their own to the main process while the tag gives rows or a tag', () => {
+    const slot = { parentId: 'home', lower: 'a2', upper: null, replace: null }
+    const leaf = { content: 'x', note: '', task: null, closedAt: null, links: {}, children: [] }
+    const nested = { ...leaf, children: [{ ...leaf, content: 'y' }] }
+    let n = 0
+    const ids = () => ({ blockId: `m${++n}`, placementId: `p-m${n}` })
+    const flat = rowsEdit({ ...slot, under: agenda }, [leaf], ids, 9)!
+    expect([...flat.rows!.values()][0]!.tags).toEqual(['agenda'])
+    expect(rowsEdit({ ...slot, under: agenda }, [nested], ids, 9)).toBeNull()
+    expect(rowsEdit({ ...slot, under: { ...agenda, facts: { ...agenda.facts, children: 0 }, givesTags: true } }, [nested], ids, 9)).toBeNull()
+    const item = { ...agenda, tags: ['item'], task: null, facts: { ...agenda.facts, children: 0, fields: 'none' as const } }
+    const both = rowsEdit({ ...slot, under: item }, [nested], ids, 9)!
+    expect([...both.rows!.values()].map((r) => [r.block.content, r.tags])).toEqual([
+      ['x', ['item']],
+      ['y', []],
+    ])
   })
 })
 

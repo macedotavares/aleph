@@ -5,8 +5,10 @@
 // computed from the lists the window would hold (`indentEdit`, `splitEdit`,
 // `tickEdit`, …) and landed on them (`applyOutlineOps`), a list a view
 // orders that a move goes into as the main process reads it ahead
-// (`previewOutlineEdit`), then applied here (`applyOutlineEdit`): every list
-// read again equals the window's, row for row, facts included. And an edit
+// (`previewOutlineEdit`), a row made under a block whose tags give its rows
+// a tag dressed as the main process reads such a row ahead (`madeUnder`),
+// then applied here (`applyOutlineEdit`): every list read again equals the
+// window's, row for row, facts included. And an edit
 // whose rows have moved since, or that a write would put elsewhere, is
 // refused whole, with nothing written.
 
@@ -60,18 +62,21 @@ import {
   configSplitEdit,
   slotEdit,
   type ConfigRow,
+  TEMPLATE_KIND,
+  type MadeUnder,
 } from '@aleph/shared'
 import { DIRECTOR, DONE, FILM, HOME, PERSON, PROJECT, SOURCE, STATUS, STEP, TASK, TODO, seeded, walkOps } from '../../../test-support/writer-workspace.js'
 import { normalizeNote } from '@aleph/org'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import type { Ctx } from './context.js'
-import { applyOutlineEdit, previewOutlineEdit } from './outline-edit.js'
-import { childTagsUnder } from './tag-children.js'
+import { applyOutlineEdit, madeUnder, previewOutlineEdit } from './outline-edit.js'
+import { childTagsUnder, setTagChildTag } from './tag-children.js'
+import { setTagTask } from './tag-tasks.js'
 import { wrapperFor } from '../../../src/lib/clone-wrapper.js'
 import { createPlacement, getChildren, movePlacement } from './placements.js'
 import { isTagBlock } from './tag-containers.js'
-import { addPropertyValue, addTag, addTagProperty, createBlock, getBlockProperties, getPlaceCount, removePropertyValue, updatePropertyDefinition } from './blocks.js'
+import { addPropertyValue, addTag, addTagProperty, createBlock, ensureTagContainer, findOrCreateTagBlock, getBlockProperties, getPlaceCount, removePropertyValue, updatePropertyDefinition } from './blocks.js'
 import { fillValueId } from './field-from-parent.js'
 import { reconcileAllLibraryFiling } from './library-filing.js'
 import { settleTrashHeld } from './trash-held.js'
@@ -531,6 +536,17 @@ function touchesLinkOnly(edit: OutlineEdit, before: Map<string, BlockWithPlaceme
   )
 }
 
+/** What the index holds, counted: a read ahead that writes and rolls back leaves it as it was. */
+function written(): unknown {
+  return db
+    .prepare(
+      `SELECT (SELECT COUNT(*) FROM blocks), (SELECT COUNT(*) FROM placements), (SELECT COUNT(*) FROM block_tags),
+              (SELECT COUNT(*) FROM block_properties), (SELECT COUNT(*) FROM block_property_values), (SELECT MAX(updated_at) FROM blocks)`,
+    )
+    .raw()
+    .get()
+}
+
 // The walk's gestures that fill a status from the row above, at the least
 // (two at its seed, 2026-11-19, afternoon). A field holding a node makes its
 // one row a clone (docs/plans/exact-clones.md, revised): a row the walk puts
@@ -541,7 +557,10 @@ const FILLED_AT_LEAST = 1
 describe('a gesture made at the key', () => {
   it('lands in the window as the main process holds it, over the random walk', async () => {
     const ctx = ctxOf()
-    // 0x9ab3 since 2026-11-20: a gesture that makes or takes away a link
+    // 0x9ab3 since 2026-11-20, and still since a row made under a block
+    // whose tags give its rows a tag lands at the key (P4, child tags), with a
+    // sixth of the other steps leaning toward such rows (`towardTags`, its own
+    // picks): it clears every count. Before that, a gesture that makes or takes away a link
     // alone on a row lands at the key, and a fifth of the steps lean toward
     // rows holding a link (`towardLink`); 0x9aa6 to 0x9ab2 each fell short of
     // the fills or the moves into a list a view orders, and this one clears
@@ -564,10 +583,24 @@ describe('a gesture made at the key', () => {
       if (field !== undefined && field.values.length === 0) addPropertyValue(ctx, field, name, option)
     }
     let filled = 0
+    // A tag whose blocks give their rows another (P4, child tags): a row made
+    // under a #meeting takes #agenda, which makes it a task, binds the status
+    // it fills from the meeting's, and seeds the two rows of its Template.
+    const meetingTag = findOrCreateTagBlock(ctx, 'meeting', 1_790_000_000_000)
+    const agendaTag = findOrCreateTagBlock(ctx, 'agenda', 1_790_000_000_000)
+    setTagChildTag(ctx, meetingTag, agendaTag)
+    addTagProperty(ctx, 'agenda', STATUS)
+    setTagTask(ctx, agendaTag, { mode: 'on', fieldId: null, doneId: null, todoId: null })
+    const agendaTemplate = ensureTagContainer(ctx, agendaTag, TEMPLATE_KIND, 1_790_000_000_000)
+    createBlock(ctx, 'Notes', null, agendaTemplate, 'a0')
+    createBlock(ctx, 'Decisions', null, agendaTemplate, 'a1')
+    // And a #list's rows take #item, which gives them nothing more.
+    setTagChildTag(ctx, findOrCreateTagBlock(ctx, 'list', 1_790_000_000_000), findOrCreateTagBlock(ctx, 'item', 1_790_000_000_000))
     // Its own picks, so the walk's others keep their path.
     const tagging = seeded(0x7a6)
     const unwrapping = seeded(0x3b7)
     const linking = seeded(0x51d)
+    const meeting = seeded(0xc41)
     let made = 0
     let reified = 0
     let created = 0
@@ -582,6 +615,10 @@ describe('a gesture made at the key', () => {
     let duplicated = 0
     // The gestures that made or took away a link alone on a row, by kind.
     const linkOnly = { enter: 0, paste: 0, duplicate: 0, merge: 0, remove: 0 }
+    // The gestures that made rows under a block whose tags give its rows a
+    // tag, by kind, and those whose tag seeded its Template's rows.
+    const underTags = { enter: 0, shiftEnter: 0, paste: 0, rows: 0, duplicate: 0 }
+    let templated = 0
     const refusals: string[] = []
     for (let step = 0; step < 900; step++) {
       // better-sqlite3 frees a statement's memory only once the process
@@ -622,6 +659,20 @@ describe('a gesture made at the key', () => {
         const row = rows[Math.floor(tagging() * rows.length)]
         try {
           if (row !== undefined) addTag(ctx, row.block.id, 'task')
+        } catch {
+          // A block that takes no tag: the walk goes on.
+        }
+      }
+      // Every tenth step, an outline row tagged #meeting or #list with a row
+      // under it: rows made under it take #agenda or #item.
+      if (step % 10 === 5) {
+        const rows = [...everyList(ctx).values()].flat().filter((r) => outlineRow(r) && (r.block.kind ?? null) === null)
+        const row = rows[Math.floor(meeting() * rows.length)]
+        try {
+          if (row !== undefined) {
+            addTag(ctx, row.block.id, step % 20 === 15 ? 'meeting' : 'list')
+            createBlock(ctx, `agenda ${step}`, null, row.block.id, generateKeyBetween(getChildren(ctx, row.block.id).at(-1)?.placement.position ?? null, null))
+          }
         } catch {
           // A block that takes no tag: the walk goes on.
         }
@@ -692,10 +743,37 @@ describe('a gesture made at the key', () => {
       const linkRows = rows.filter((r) => NODE_LINK.test(r.block.content))
       const soleLinkRows = linkRows.filter((r) => SOLE_LINK.test(r.block.content.trim()) && (before.get(listKey(r.block.id))?.length ?? 0) === 0)
       const towardLink = !towardClone && !towardUnwrap && linkRows.length > 0 && linking() < 0.2
+      // A sixth of the rest, a row under a block whose tags give its rows a
+      // tag, or one whose own do: Enter, Shift+Enter, a paste or a Duplicate
+      // there makes its rows dressed as read ahead (`madeUnder`).
+      const givers = new Set<string>()
+      const towardTags = !towardClone && !towardUnwrap && !towardLink && meeting() < 0.17
+      if (towardTags) {
+        for (const id of new Set(rows.flatMap((r) => [r.placement.parentId!, r.block.id]))) if (childTagsUnder(ctx, id).length > 0) givers.add(id)
+      }
+      const tagKind = towardTags ? (['enter', 'shiftEnter', 'paste', 'rows', 'duplicate'] as const)[Math.floor(meeting() * 5)]! : null
+      // Shift+Enter's row gives its new row a tag; the others' parent does.
+      const tagRows = rows.filter((r) => givers.has(tagKind === 'shiftEnter' ? r.block.id : r.placement.parentId!))
+      const leanTags = tagKind !== null && tagRows.length > 0
+      // What a row made under a block takes, read as the window reads it
+      // ahead, once a step: the read writes nothing.
+      const reads = new Map<string, MadeUnder | null>()
+      const readUnder = (id: string): MadeUnder | null => {
+        if (reads.has(id)) return reads.get(id)!
+        const was = written()
+        const under = madeUnder(ctx, id)
+        expect(written()).toEqual(was)
+        reads.set(id, under)
+        return under
+      }
+      let takes: MadeUnder | null = null
       let gestureKind = ''
       for (let tries = 0; tries < 20 && made_ === null && rows.length > 0; tries++) {
         overrides = new Map()
-        const row = towardClone
+        takes = null
+        const row = leanTags
+          ? tagRows[Math.floor(meeting() * tagRows.length)]!
+          : towardClone
           ? pick(underClones)
           : towardUnwrap
             ? soleUnderWrappers[Math.floor(unwrapping() * soleUnderWrappers.length)]!
@@ -703,13 +781,14 @@ describe('a gesture made at the key', () => {
               ? (soleLinkRows.length > 0 && linking() < 0.5 ? soleLinkRows[Math.floor(linking() * soleLinkRows.length)]! : linkRows[Math.floor(linking() * linkRows.length)]!)
               : pick(rows)
         const list = before.get(listKey(row.placement.parentId))!
-        const gesture = towardClone ? 0.5 : towardUnwrap ? 0.99 : towardLink ? (linking() < 0.4 ? 0.2 : 0.5) : random()
+        const gesture = leanTags
+          ? (tagKind === 'enter' ? 0.2 : tagKind === 'shiftEnter' ? 0.4 : 0.5)
+          : towardClone ? 0.5 : towardUnwrap ? 0.99 : towardLink ? (linking() < 0.4 ? 0.2 : 0.5) : random()
         if (gesture < 0.35) {
           // Enter: a split at a word's edge (the editor never splits a link),
           // an empty row above, or a first row under an open row with rows.
           const where = pick(['above', 'after', 'after', 'first'] as const)
           const under = where === 'first' ? row.block.id : row.placement.parentId!
-          if (childTagsUnder(ctx, under).length > 0) continue
           const content = row.block.content
           // At the row's start, Enter makes the empty row above (`handleEnter`).
           const edges = [content.length, ...[...content.matchAll(/ /g)].map((m) => m.index!)].filter((i) => i > 0 && !insideLink(content, i))
@@ -722,6 +801,7 @@ describe('a gesture made at the key', () => {
           const tail = where === 'above' ? content : content.slice(cut).replace(/^\s+/u, '')
           if (where === 'above' && content === '') continue
           gestureKind = 'enter'
+          takes = readUnder(under)
           made_ = splitEdit({
             row,
             list,
@@ -733,17 +813,22 @@ describe('a gesture made at the key', () => {
             made: { blockId: randomUUID(), placementId: randomUUID(), at: 1_800_000_000_000 + step },
             task: row.block.task !== undefined ? 'todo' : null,
             hidden: hiddenOf,
+            under: takes,
           })
         } else if (gesture < 0.45) {
           // Shift+Enter: an empty first row under it, under a clone's wrapper.
           const wrapper = row.isClone === true ? wrapperFor(row) : undefined
-          if (!(wrapper !== undefined && wrapper !== 'as-is') && childTagsUnder(ctx, row.block.id).length > 0) continue
+          // A wrapper made here has no tags: its new row takes none.
+          takes = wrapper !== undefined && wrapper !== 'as-is' ? null : readUnder(row.block.id)
           const own = random() < 0.5 ? (before.get(listKey(row.block.id)) ?? []) : null
-          made_ = childEdit(row, own, { blockId: randomUUID(), placementId: randomUUID(), at: 1_800_000_000_000 + step }, wrapper, hiddenOf)
+          gestureKind = 'shiftEnter'
+          made_ = childEdit(row, own, { blockId: randomUUID(), placementId: randomUUID(), at: 1_800_000_000_000 + step }, wrapper, hiddenOf, takes)
         } else if (gesture < 0.52) {
           // A paste of lines, a swap up or down, or Backspace on a row with
           // nothing under it (the editor takes it only when it is empty).
-          const kind = towardLink
+          const kind = leanTags && (tagKind === 'paste' || tagKind === 'rows' || tagKind === 'duplicate')
+            ? tagKind
+            : towardLink
             ? (['paste', 'remove', 'merge', 'merge', 'duplicate'] as const)[Math.floor(linking() * 5)]!
             : pick(['paste', 'up', 'down', 'remove', 'tick', 'tick', 'merge', 'merge', 'rows', 'duplicate'] as const)
           if (kind === 'rows' || kind === 'duplicate') {
@@ -751,7 +836,11 @@ describe('a gesture made at the key', () => {
             // Duplicate of a row whose rows the window holds.
             const parentId = row.placement.parentId!
             // A list a view orders places rows by values the window doesn't hold.
-            if (childTagsUnder(ctx, parentId).length > 0 || list.some((r) => r.view !== undefined)) continue
+            if (list.some((r) => r.view !== undefined)) continue
+            takes = readUnder(parentId)
+            // Rows pasted from outside open as they're made: under a tag whose
+            // Template gives them rows, the window leaves them to the main process.
+            if (kind === 'rows' && (takes?.facts.children ?? 0) > 0) continue
             const at = list.findIndex((r) => r.placement.id === row.placement.id)
             const next = list[at + 1]?.placement.position ?? null
             const where = kind === 'duplicate' ? 'after' : pick(['after', 'before', 'replace'] as const)
@@ -764,8 +853,8 @@ describe('a gesture made at the key', () => {
             const hidden = hiddenOf(listKey(parentId))
             const slot: PasteSlot =
               where === 'before'
-                ? { parentId, lower: list[at - 1]?.placement.position ?? null, upper: row.placement.position, replace: null, ...(hidden !== undefined ? { hidden } : {}) }
-                : { parentId, lower: row.placement.position, upper: next, replace: where === 'replace' && empty ? row : null, ...(hidden !== undefined ? { hidden } : {}) }
+                ? { parentId, lower: list[at - 1]?.placement.position ?? null, upper: row.placement.position, replace: null, ...(hidden !== undefined ? { hidden } : {}), under: takes }
+                : { parentId, lower: row.placement.position, upper: next, replace: where === 'replace' && empty ? row : null, ...(hidden !== undefined ? { hidden } : {}), under: takes }
             const nodes = kind === 'duplicate' ? copied(row, before) : pastedNodes(random, step)
             if (nodes === null) continue
             gestureKind = kind
@@ -807,7 +896,7 @@ describe('a gesture made at the key', () => {
             const next = pick([null, 'todo', 'done'] as const)
             made_ = tickEdit(row, next, 1_800_000_000_000 + step)
           } else if (kind === 'paste') {
-            if (childTagsUnder(ctx, row.placement.parentId!).length > 0) continue
+            takes = readUnder(row.placement.parentId!)
             const n = 1 + Math.floor(random() * 3)
             gestureKind = 'paste'
             made_ = linesEdit({
@@ -824,6 +913,7 @@ describe('a gesture made at the key', () => {
               // row pasted into when it was empty, the last unless a tail went in.
               // By the step, so the walk's own draws stay as they were.
               ...(step % 10 < 7 ? { pasted: { tail: step % 2 === 0 ? '' : ' tail' } } : {}),
+              under: takes,
             })
             if (made_?.edit.ops.some((op) => op.kind === 'text' && op.origin !== undefined)) pastedInto++
           } else if (kind === 'remove') {
@@ -938,6 +1028,8 @@ describe('a gesture made at the key', () => {
       }
       made++
       if (touchesLinkOnly(edit, before) && gestureKind in linkOnly) linkOnly[gestureKind as keyof typeof linkOnly]++
+      if (takes !== null && edit.ops.some((op) => op.kind === 'create') && gestureKind in underTags) underTags[gestureKind as keyof typeof underTags]++
+      if (takes !== null && takes.facts.children > 0 && edit.ops.some((op) => op.kind === 'create')) templated++
       if (edit.ops.some((op) => op.kind === 'reify')) reified++
       if (edit.ops.some((op) => op.kind === 'create')) created++
       if (edit.ops.some((op) => op.kind === 'task')) ticked++
@@ -950,8 +1042,20 @@ describe('a gesture made at the key', () => {
       // its values name count one value more.
       const fills = fillsOf(edit)
       if (fills.size > 0) filled++
-      const leave = new Set([...elsewhere(edit, before, repointed), ...[...fills.values()].flat()])
-      const later = new Set([...readLater(edit, before, leave), ...orderedByFill(before, fills, overrides)])
+      // A row made under a block whose tags give it fields filled from the
+      // block: the nodes its values name count one value more, elsewhere,
+      // with the change set. And the rows its tag's Template seeds under it,
+      // closed as it's made, are read when it opens.
+      // The rows made at the top, which take what their parent's tags give.
+      const creates = edit.ops.filter((op) => op.kind === 'create')
+      const createdIds = new Set(creates.map((op) => op.blockId))
+      const madeTop = takes === null ? [] : creates.filter((op) => !createdIds.has(op.parentId ?? '')).map((op) => op.blockId)
+      const valuesNamed = madeTop.flatMap((id) =>
+        db.prepare('SELECT v.ref_block_id FROM block_properties bp JOIN block_property_values v ON v.property_id = bp.id WHERE bp.block_id = ? AND v.ref_block_id IS NOT NULL').pluck().all(id) as string[],
+      )
+      const seededUnder = takes !== null && takes.facts.children > 0 ? madeTop.map(listKey) : []
+      const leave = new Set([...elsewhere(edit, before, repointed), ...[...fills.values()].flat(), ...valuesNamed])
+      const later = new Set([...readLater(edit, before, leave), ...orderedByFill(before, fills, overrides), ...seededUnder])
       const diff = differences(withFilled(window, fills), everyList(ctx), leave, touchedBy(edit), later)
       expect(diff, `step ${step}: ${JSON.stringify(edit)}`).toEqual([])
       // A row the edit placed takes a position no other row under its
@@ -982,8 +1086,14 @@ describe('a gesture made at the key', () => {
     expect(linkOnly.duplicate).toBeGreaterThan(2)
     expect(linkOnly.merge).toBeGreaterThan(2)
     expect(linkOnly.remove).toBeGreaterThan(2)
-  // About 60 s alone; beside the writer's walk in the full suite, three times that.
-  }, 300_000)
+    // Each gesture that makes rows under a block whose tags give its rows a
+    // tag, met often enough to hold the dressing, and the Template's rows.
+    // (51, 4, 27, 11 and 13 at the seed, and 42 seeding a Template's rows.)
+    for (const [kind, n] of Object.entries(underTags)) expect(n, kind).toBeGreaterThan(2)
+    expect(templated).toBeGreaterThan(2)
+  // About 105 s alone since the rows made under tags giving tags joined it
+  // (75 s before); beside the writer's walk in the full suite, three times that.
+  }, 450_000)
 
   // A row made between two rows of a list hiding its done tasks took the
   // very key a hidden task took, made between the same two before it was

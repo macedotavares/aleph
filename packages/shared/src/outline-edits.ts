@@ -8,7 +8,7 @@
 import { generateKeyBetween, generateNKeysBetween } from 'fractional-indexing'
 import type { Block, BlockWithPlacement, Placement, TaskState } from './types/block.js'
 import { FIELDS_KIND, TEMPLATE_KIND } from './types/block.js'
-import type { CreateOp, MoveOp, NoteOp, OutlineEdit, OutlineOp, ReifyOp, RestoreOp, TaskOp, TextOp, TrashOp, UnwrapOp } from './types/outline-edit.js'
+import type { CreateOp, MadeUnder, MoveOp, NoteOp, OutlineEdit, OutlineOp, ReifyOp, RestoreOp, TaskOp, TextOp, TrashOp, UnwrapOp } from './types/outline-edit.js'
 import { isNoView } from './types/view.js'
 import { contentKind } from './content-kind.js'
 import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID } from './constants/index.js'
@@ -68,9 +68,12 @@ export function idLinks(text: string): string[] {
  * A row made at the key, as the main process reads it back (`childRows`,
  * `finishRows`, `attachRowFacts`): one rendering, no clone mark, no rows of
  * its own, its links tinted by `links` (each node it links to, with its
- * tags).
+ * tags). Under a block whose tags give its rows a tag, dressed as `under`
+ * read such a row back: its tags, their box, fields and Template's rows,
+ * its places; its text, ids and time stay the op's.
  */
-export function madeRow(op: CreateOp, links: Record<string, string[] | null>): BlockWithPlacement {
+export function madeRow(op: CreateOp, links: Record<string, string[] | null>, under: MadeUnder | null = null): BlockWithPlacement {
+  const task = op.task ?? under?.task ?? null
   return {
     block: laidOut({
       id: op.blockId,
@@ -80,18 +83,38 @@ export function madeRow(op: CreateOp, links: Record<string, string[] | null>): B
       createdAt: op.at,
       updatedAt: op.at,
       ...(op.note !== undefined && op.note !== '' ? { note: op.note } : {}),
-      ...(op.task !== null ? { task: op.task } : {}),
-      ...(op.task === 'done' ? { closedAt: op.closedAt ?? op.at } : {}),
+      ...(task !== null ? { task } : {}),
+      ...(task === 'done' ? { closedAt: op.closedAt ?? op.at } : {}),
     }),
     placement: { id: op.placementId, blockId: op.blockId, parentId: op.parentId, position: op.position, createdAt: op.at, isReference: false },
-    placementCount: 1,
-    propValueRefCount: 0,
-    referenceCount: 1,
-    tags: [],
+    placementCount: under?.placementCount ?? 1,
+    propValueRefCount: under?.propValueRefCount ?? 0,
+    referenceCount: under?.referenceCount ?? 1,
+    tags: under === null ? [] : [...under.tags],
     ancestors: [],
-    isClone: false,
-    facts: { places: 1, fields: 'none', children: 0, tasks: { done: 0, total: 0 }, links, ...(op.origin !== undefined ? { origin: op.origin } : {}) },
+    isClone: under?.isClone ?? false,
+    facts: {
+      places: under?.facts.places ?? 1,
+      fields: under?.facts.fields ?? 'none',
+      children: under?.facts.children ?? 0,
+      tasks: under === null ? { done: 0, total: 0 } : { ...under.facts.tasks },
+      links,
+      ...(op.origin !== undefined ? { origin: op.origin } : {}),
+    },
   }
+}
+
+/**
+ * Whether a row made by `op` under a block whose tags give its rows
+ * `under` reads back as `madeRow` dresses it: not when the tags tick it
+ * (a box ticked by a field the block lends, done at the main process's
+ * time), nor when the row brings a box other than the one they give
+ * (ticking it sets the fields a tag maps the box onto).
+ */
+export function takesUnder(op: CreateOp, under: MadeUnder | null): boolean {
+  if (under === null) return true
+  if (under.task === 'done') return false
+  return op.task === null || op.task === under.task
 }
 
 /** Enter in a row (`OutlineItem`'s `handleEnter`), as `splitEdit` takes it. */
@@ -118,6 +141,11 @@ export interface Split {
   task: TaskState | null
   /** The positions the lists' views hide (`HiddenOf`). */
   hidden?: HiddenOf
+  /**
+   * What a row made under the block the new row goes under takes from its
+   * tags (`MadeUnder`, read ahead); null or left out where it takes nothing.
+   */
+  under?: MadeUnder | null
 }
 
 /**
@@ -158,12 +186,14 @@ export function splitEdit(s: Split): KeyEdit | null {
     at: s.made.at,
     task: s.task,
   }
+  const under = s.under ?? null
+  if (!takesUnder(create, under)) return null
   const ops: OutlineOp[] = []
   if (where !== 'above' && s.head !== s.before) ops.push({ kind: 'text', blockId: row.block.id, content: s.head, before: s.before, at: s.made.at })
   ops.push(create)
   const lists = new Map<string, readonly BlockWithPlacement[]>()
   if (where === 'first') lists.set(listKey(row.block.id), s.children!)
-  return { edit: { ops }, lists, rows: new Map([[create.placementId, madeRow(create, links)]]) }
+  return { edit: { ops }, lists, rows: new Map([[create.placementId, madeRow(create, links, under)]]) }
 }
 
 /**
@@ -306,6 +336,8 @@ export function childEdit(
   made: { blockId: string; placementId: string; at: number },
   wrapper?: WrapperMade | 'as-is',
   hidden?: HiddenOf,
+  /** What a row made under `row` takes from its tags (`MadeUnder`); a wrapper made here has none. */
+  under: MadeUnder | null = null,
 ): KeyEdit | null {
   if (!editableList(row)) return null
   const create = (parentId: string, next: BlockWithPlacement | undefined): CreateOp | null => {
@@ -331,9 +363,9 @@ export function childEdit(
   const own = rows ?? (row.facts?.children === 0 ? [] : null)
   if (own === null) return null
   const op = create(row.block.id, own[0])
-  return op === null
+  return op === null || !takesUnder(op, under)
     ? null
-    : { edit: { ops: [op] }, lists: new Map([[listKey(row.block.id), own]]), rows: new Map([[op.placementId, madeRow(op, {})]]) }
+    : { edit: { ops: [op] }, lists: new Map([[listKey(row.block.id), own]]), rows: new Map([[op.placementId, madeRow(op, {}, under)]]) }
 }
 
 /** A paste of lines (`OutlineItem`'s `handleMultiLinePaste`), as `linesEdit` takes it. */
@@ -359,6 +391,8 @@ export interface PastedLines {
    * (F6), the row pasted into when it was empty (`pastedOrigins`).
    */
   pasted?: { tail: string }
+  /** What a row made under the row's parent takes from its tags (`MadeUnder`); null or left out where it takes nothing. */
+  under?: MadeUnder | null
 }
 
 /** Empty as a row's editor shows it: nothing but spaces and the editor's zero-width marks. */
@@ -421,8 +455,9 @@ export function linesEdit(p: PastedLines): KeyEdit | null {
       task: null,
       ...(marks?.made[i] === true ? { origin: 'pasted' } : {}),
     }
+    if (!takesUnder(create, p.under ?? null)) return null
     ops.push(create)
-    rows.set(placementId, madeRow(create, links))
+    rows.set(placementId, madeRow(create, links, p.under ?? null))
   }
   return { edit: { ops }, lists: new Map(), rows }
 }
@@ -455,6 +490,11 @@ export interface PasteSlot {
   replace: BlockWithPlacement | null
   /** The positions the parent's view hides (`HiddenOf`), which the rows' keys keep clear of. */
   hidden?: readonly string[]
+  /**
+   * What a row made under the parent takes from its tags (`MadeUnder`):
+   * the rows at the top take it, the rows under them nothing.
+   */
+  under?: MadeUnder | null
 }
 
 /**
@@ -462,7 +502,9 @@ export interface PasteSlot {
  * `slot`, in order, its rows under it, every row made with the ids `ids`
  * hands out, in the order the rows are made (each row, then its rows). The
  * rows made at the top come back in order (`top`). Null when no key falls
- * in the gap.
+ * in the gap, or under a parent whose tags give its rows a tag (`slot.under`)
+ * a row at the top brings rows of its own while the tag gives it rows or a
+ * tag for them, or a box the tag doesn't.
  */
 export function rowsEdit(
   slot: PasteSlot,
@@ -480,6 +522,10 @@ export function rowsEdit(
   }
   const keys = keysBetween(slot.lower, slot.upper, nodes.length, slot.hidden)
   if (keys === null) return null
+  const under = slot.under ?? null
+  // A tag's Template seeds its rows among a copy's own, and a tag that gives
+  // its rows a tag in turn reaches the copy's rows: the main process's.
+  if (under !== null && nodes.some((n) => n.children.length > 0) && (under.facts.children > 0 || under.givesTags)) return null
   const make = (node: PastedNode, parentId: string, position: string): { blockId: string; placementId: string } | null => {
     const made = ids()
     const create: CreateOp = {
@@ -495,8 +541,11 @@ export function rowsEdit(
       ...(node.task === 'done' && node.closedAt !== null ? { closedAt: node.closedAt } : {}),
       ...(node.origin !== undefined ? { origin: node.origin } : {}),
     }
+    // The rows at the top take what their parent's tags give.
+    const dressed = parentId === slot.parentId ? under : null
+    if (!takesUnder(create, dressed)) return null
     ops.push(create)
-    rows.set(create.placementId, madeRow(create, node.links))
+    rows.set(create.placementId, madeRow(create, node.links, dressed))
     if (node.children.length > 0) {
       lists.set(listKey(made.blockId), [])
       const under = keysBetween(null, null, node.children.length)

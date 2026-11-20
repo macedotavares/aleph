@@ -10,7 +10,7 @@ import { auditBump, auditNotify } from '../lib/audit.js'
 import { answeredUpTo } from '../lib/ipc.js'
 import { landingFor, mergeChanges, relinkedBy, type OnScreen, type ShownEntries } from '../lib/land-changes.js'
 import { keepUnchangedRows } from '../lib/keep-rows.js'
-import { forgetChildTags } from '../lib/child-tags.js'
+import { forgetMadeUnder } from '../lib/child-tags.js'
 import { parseSoleLink } from '../lib/render-links.js'
 import { viewEntries } from '../lib/view-rows.js'
 import { shownCheck } from '../lib/shown-check.js'
@@ -942,8 +942,9 @@ export function DataVersionProvider({
     if (caller.others.length > 0) notify(caller.others)
     const afterNotify = caller.after.length === 0 ? undefined : () => caller.after.forEach((fn) => fn())
     const changes = mergeChanges(sets)
-    // What a row made under a block takes goes with a tag's change (P4).
-    forgetChildTags(changes)
+    // What a row made under a block takes goes with a tag's change, or one
+    // to a block its read read (P4).
+    forgetMadeUnder(changes)
     // A move read ahead goes when a change set names the list it leaves or
     // the one it goes into, the row, or a row of that list or its own rows.
     for (const [key, moves] of viewMoves.current) {

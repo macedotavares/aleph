@@ -160,7 +160,7 @@ export function getBlockTags(ctx: Ctx, blockId: string): BlockTag[] {
  * under `TAGS_BLOCK_ID`; its children are the template tree.
  */
 /** The tag's block under the Tags anchor, if the tag has one. */
-function findTagBlock(ctx: Ctx, tag: string): string | null {
+export function findTagBlock(ctx: Ctx, tag: string): string | null {
   return (
     scalar<string>(
       ctx.db,
