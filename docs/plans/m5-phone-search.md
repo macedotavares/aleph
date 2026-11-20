@@ -6,9 +6,13 @@ page." Your answer of 2026-11-19: now, ahead of EA15b part 2, built over the
 phone's copy of the graph; its screen and the Swift rule carry into M6, which
 rebuilds only the word list on its store (`docs/roadmap.md`, phase 2's M5).
 
-Planned 2026-11-20 by a planner run on Opus at high effort. **Two questions
-for you before code** (Open questions, at the end). The plan is written for
-the recommended answer to each.
+Planned 2026-11-20 by a planner run on Opus at high effort. Amended the same day to your answers (section 6):
+- Search sits at the bottom left of every screen.
+- A long result shows four lines, starting just before its match.
+
+- A result's tags sit on one line under its text, with its path.
+
+No question is left open.
 
 ## What was measured
 
@@ -28,8 +32,9 @@ the recommended answer to each.
   `isPresented = true` in `onAppear` focuses it; a magnifier at the
   bottom-left and Capture at the bottom-right lay out as Notes does, in both
   themes.
-- Baseline: the phone's suite passes (25 tests); the shared rule's test
-  passes (17 tests, about 1 s).
+- Baseline: the phone's suite passes (25 tests). The shared rule's test passes (17 tests, about 1 s). The Mac's line-rule test, `packages/desktop/src/lib/match-line.test.ts`, passes (4 tests).
+- Geist Regular averages 0.46 em per character over Portuguese and English text. This was measured with CoreText on this Mac, from the app's own `Geist-Variable.ttf`. A 334-point column (a row at depth 0 on iPhone 18 Pro's 402-point screen, less the page's 40 and the bullet's 28) wraps 37 to 42 characters a line at 17 points and 48 to 57 at 13 points.
+- The new fixture's 16 line starts and 8 phrases (step 1b) were computed with the Mac's own rule (tsx, 2026-11-20), and a second run read every value back.
 
 ## 1. Goal and non-goals
 
@@ -38,26 +43,28 @@ Search page.
 
 - Typing finds nodes by the words of their text, other names and note, by
   the Mac's rule (S5), in Cmd+F's order, names first.
-- Each result draws through the phone's row primitive (`RowView`), what
-  matched marked and its path under its text.
+- Each result draws through the phone's row primitive (`RowView`):
+  - what matched is marked;
+  - its text shows at most four lines, starting just before its match;
+  - its note shows at most two lines;
+  - its tags and path sit on one line under its text.
 - A tap opens the node's page; a day opens through `DayPage`.
 - The Swift copy of the rule is held to
   `packages/shared/fixtures/search-words.json`, which this item extends.
 
-**Non-goals.** No change to the snapshot or the desktop app (the item stays
-App: Phone). No search by meaning. No recent searches. No Chinese, Japanese
-or Thai test case (the port supports those scripts; V8's and Apple's word
-breakers may cut them differently, and your data holds none). No cut of long
-rows around the match (Open question 2). No version raise, no tag.
+**Non-goals.**
+- No change to the snapshot or to the desktop app (the item stays App: Phone). The Mac's test of its line rule reads the new shared fixture; that changes a test alone.
+- No search by meaning.
+- No recent searches.
+- No Chinese, Japanese or Thai test case. The port supports those scripts; V8's and Apple's word breakers may cut them differently, and your data holds none.
+- No other name shown as a result's title, as Cmd+F shows it. A result found by another name shows its text from the start.
+- No version raise, no tag.
 
 ## 2. Decisions already made
 
 1. **Search is a page of its own (`Route.search`), pushed on the navigation
    stack.** Back from a result returns to the results, the query kept.
-2. **It is reached by a magnifier button at the bottom-left of every screen
-   that has the Capture button;** Capture stays at the bottom-right. The
-   Notes layout, one tap from anywhere; the prototype showed it fits. Open
-   question 1 asks you to confirm it.
+2. **It is reached by a magnifier button at the bottom-left of every screen that has the Capture button;** Capture stays at the bottom-right. This is the Notes layout, one tap from anywhere, and the prototype showed it fits. Your answer 1 confirmed it.
 3. **The field is iOS's `.searchable`, focused on the page's first
    appearance.** On this iOS it sits at the bottom, near the thumb.
 4. **The Search page carries no Capture button.** The field fills the bottom
@@ -93,11 +100,15 @@ rows around the match (Open question 2). No version raise, no tag.
     and each node is listed once** (the desktop's `canonicalizeSearchHits`,
     `resolveCanonicalTarget`).
 13. **The page shows 50 results, with a count line when more matched.**
-14. **Results draw through `RowView` with an optional `search` decoration**
-    that marks matches in the text and the note and adds a one-line path
-    under the text (rule §10).
-15. **A result's text and note show whole,** as every list of rows on the
-    phone shows them. Open question 2 offers the cut.
+14. **Results draw through `RowView` with an optional `search` decoration** (rule §10). The decoration:
+    - marks matches in the text and the note;
+    - cuts a long text to four lines from just before its match, and a note to two;
+    - adds one line under the text with the row's tags and path.
+
+15. **A result's text shows at most four lines. It starts just before its match when the match lies past them** (your answer 2).
+    - A match that ends inside the four lines shows the text from its start.
+    - With several matches, the line starts before the typed words found whole in order, or else before the first match.
+    - A result found by another name or a tag shows its text from the start, since the text holds no match.
 16. **The mark is a new token, `Ink.mark`:** the accent at 20 % in light and
     28 % in dark, the desktop's `--mark` (`tokens.css`).
 17. **The path follows the desktop's rule** (`pathCrumbs`,
@@ -120,6 +131,32 @@ rows around the match (Open question 2). No version raise, no tag.
     characters, which differs from JavaScript on decomposed text.
 21. **No version raise and no tag,** as day stepping (a710e787) took
     neither.
+22. **The phone carries the Mac's rule for where a result's line starts, `matchLineStart`, ported whole to Swift (`MatchLine.start`).** Its line length and lead are parameters, defaulting to the Mac's 60 and 16. One rule then serves both apps, as S5 keeps one rule for what matches; the phone passes its own lengths.
+
+23. **The port is held to a fixture of its own, `packages/shared/fixtures/match-line.json`.** It holds the rule's line starts and the `phraseRanges` cases the rule reads, at the Mac's values. Two tests read it: `packages/desktop/src/lib/match-line.test.ts` and `packages/mobile/AlephTests/MatchLineTests.swift`. Reason: the rule lives in the desktop package, which shared's tests can't import, so `search-words.json` keeps to the shared rule; fixtures live in `packages/shared/fixtures/`, where both apps read them.
+
+24. **Four lines are counted in characters: `lines × ⌊width ÷ (text size × 0.6)⌋`.** The width is the row's text column. The text size is the body's at the current Dynamic Type (17 points by default). While the width is still unknown, the count is the Mac's 60. Reasons:
+    - SwiftUI's text gives no line breaks to read, and the Mac's rule counts characters too.
+    - Geist averages 0.46 em a character, so 0.6 leaves room for wrapping and bold. A match counted inside four lines is inside them.
+    - On a 334-point column at the default size the count is 128 characters, where about 150 fit.
+
+25. **"Just before" is the Mac's lead.** The line starts about 16 characters back, at the nearest word start within 32. When a quarter of the count is less than 16, the lead is that quarter. His example's "…semana. A Lusomar" is this rule's output. The quarter keeps the match inside four lines at the largest text sizes (a count of 40 there).
+
+26. **The cut never falls inside a link, a file link or inline code.** When the rule's start lands inside one:
+    - if the match comes after it, the start moves to that run's end and past the spaces after it;
+    - if the match is inside it, the start moves to the run's start.
+
+    A site's icon goes with its link: it is left out with the link, or kept before it. A link stays one tappable piece with its icon, as on every row.
+
+27. **A cut row starts with "…" (U+2026) in the row's ink, with no space after it, as on Cmd+F.** Where the text runs past four lines, iOS ends it with its own "…". The same mark says "there is more" at either end.
+
+28. **A result's note shows at most two lines, cut by the same rule at the note's size (13 points by default).** A match in the note stays in view, and two lines keep a result short.
+
+29. **A result's tags draw on one line under its text: the chips, then the path, cut at the line's end** (your answer 3). Four lines can hide a long row's end, where a page puts its tags.
+
+30. **A code block's result shows its first four lines, uncut.** Code takes no marks (step 6), so there is no match to start from.
+
+31. **Dynamic Type: four lines at every text size; they hold fewer words as the text grows, and the count scales with the size.** Both themes: the cut adds no colour.
 
 ## 3. Ordered steps
 
@@ -213,6 +250,66 @@ does.
 - **Check:** `cd packages/shared && node_modules/.bin/vitest run
   src/search-words.test.ts` reports `Tests 21 passed`.
 
+### Step 1b. The line rule's fixture and the Mac's test of it
+
+**Files:** new `packages/shared/fixtures/match-line.json`, and `packages/desktop/src/lib/match-line.test.ts`.
+
+- Write the fixture exactly as below. The values came from the TypeScript rule.
+
+```json
+{
+  "about": "Where a search result's line starts so its match shows: the Mac's matchLineStart (packages/desktop/src/lib/match-line.ts, at its LINE and BEFORE below) and the phraseRanges it reads (packages/shared/src/word-match.ts). match-line.test.ts runs them on the Mac, MatchLineTests.swift on the phone (packages/mobile/Aleph/MatchLine.swift). Offsets are UTF-16, as JavaScript's. Every value was computed by the TypeScript rule: a case the rule answers differently is wrong in this file.",
+  "line": 60,
+  "before": 16,
+  "phrases": [
+    {"text":"Porque é que deixei de escrever","query":"porque e que deixei","ranges":[[0,19]]},
+    {"text":"organizar as notas","query":"organizar notas","ranges":[]},
+    {"text":"A Lusomar só abre a loja; a lusomar loja abre","query":"lusomar loja","ranges":[[28,40]]},
+    {"text":"Reuniões de equipa","query":"reunião de equipa","ranges":[[0,18]]},
+    {"text":"Reunia\u0303o de equipa","query":"reuniao de equipa","ranges":[]},
+    {"text":"😀 pedido da Marta, e outro pedido da Marta","query":"pedido da marta","ranges":[[3,18],[28,43]]},
+    {"text":"Lusomar","query":"lusomar","ranges":[]},
+    {"text":"","query":"a b","ranges":[]}
+  ],
+  "starts": [
+    {"text":"Lusomar, o projecto antigo, que ficou parado quando a loja abriu e ninguém voltou a ele durante o verão inteiro.","query":"lusomar","ranges":[[0,7]],"start":0},
+    {"text":"Segundo, o calendário dos clientes: a reunião de equipa decide as acções da próxima semana. Na semana seguinte a Lusomar fecha as contas, e depois o armazém faz o inventário do ano inteiro.","query":"lusomar","ranges":[[113,120]],"start":95},
+    {"text":"Segundo, o calendário dos clientes: a reunião de equipa decide as acções da próxima semana, e cada pedido passa pela Marta antes de chegar ao armazém. Segundo, o calendário dos clientes: a reunião de equipa decide as acções da próxima semana, e cada pedido passa pela Marta antes de chegar ao armazém. Depois do fecho do mês, as faturas seguem para a contabilidade com uma semana. A Lusomar só abre a loja depois da feira, e o resto espera.","query":"lusomar","ranges":[[383,390]],"start":365},
+    {"text":"Uma linha longa sobre muitas coisas, com calma, antes de chegar ao fim onde diz Lusomar","query":"lusomar","ranges":[[80,87]],"start":64},
+    {"text":"Uma linha que termina no carácter sessenta com a ....Lusomar","query":"lusomar","ranges":[[53,60]],"start":0},
+    {"text":"Uma linha que termina no carácter sessenta com a .....Lusomar","query":"lusomar","ranges":[[54,61]],"start":34},
+    {"text":"Depois do fecho do mês, as faturas seguem para a contabilidade com uma semana. A Lusomar só abre a loja depois da feira.","query":"lusomar loja","ranges":[[81,88],[99,103]],"start":63},
+    {"text":"Depois do fecho do mês, as faturas seguem para a contabilidade com uma semana. A Lusomar só abre a loja depois da feira.","query":"loja lusomar","ranges":[[81,88],[99,103]],"start":63},
+    {"text":"Uma reunião longa com a equipa inteira sobre o calendário do ano, e depois as Reuniões de equipa","query":"reunioes de equipa","ranges":[[4,11],[24,30],[78,96]],"start":61},
+    {"text":"Depois do fecho do mês, as faturas seguem para a contabilidade com uma semana. A Lusomar só abre a loja depois da feira.","query":"lusomra","near":["lusomar"],"ranges":[[81,88]],"start":63},
+    {"text":"A long row about many things, at length, before it names the meadow, and then goes on.","query":"meadow notes","ranges":[[61,67]],"start":41},
+    {"text":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx meadow and more","query":"meadow","ranges":[[81,87]],"start":81},
+    {"text":"Nada aqui se parece com o que se procura, por mais longa que a linha seja até ao fim.","query":"lusomar","ranges":[],"start":0},
+    {"text":"😀😀😀 Uma linha com caras no início, e depois muito texto até que por fim aparece a Lusomar","query":"lusomar","ranges":[[85,92]],"start":67},
+    {"text":"Uma linha com espaços\u00a0que não quebram, e\ttabulações pelo meio, antes de chegar à Lusomar","query":"lusomar","ranges":[[81,88]],"start":63},
+    {"text":"Configurar o terminal da loja, as contas e por fim as referências Multibanco da Lusomar","query":"banco","ranges":[[71,76]],"start":54}
+  ]
+}
+```
+
+  The `xxx…` text is 80 `x` characters, then ` meadow and more`.
+- In `match-line.test.ts`:
+  - Add `import { readFileSync } from 'node:fs'` and `import { resolve } from 'node:path'`.
+  - Widen the `@aleph/shared` import to `{ matchRanges, phraseRanges }`.
+  - Read the fixture from the package root. This is the pattern `src/styles/surface-ratchet.test.ts` uses, because under jsdom `import.meta.url` gives no usable path:
+    ```ts
+    const fixture = JSON.parse(readFileSync(resolve(process.cwd(), '../shared/fixtures/match-line.json'), 'utf8')) as {
+      line: number
+      before: number
+      phrases: Array<{ text: string; query: string; ranges: Array<[number, number]> }>
+      starts: Array<{ text: string; query: string; near?: string[]; ranges: Array<[number, number]>; start: number }>
+    }
+    ```
+  - Add a block `describe("the line rule's fixture, which the phone runs too", …)` with two `it`s:
+    - `'finds each phrase where the fixture says'`: for each phrase, `expect(phraseRanges(c.text, c.query), c.text).toEqual(c.ranges)`.
+    - `'starts each line where the fixture says'`: for each start, `expect(matchRanges(c.text, c.query, c.near ?? []), c.text).toEqual(c.ranges)` and `expect(matchLineStart(c.text, c.query, c.ranges), c.text).toBe(c.start)`.
+- **Check:** `cd packages/desktop && pnpm test:guarded src/lib/match-line.test.ts` reports `Tests  6 passed (6)`.
+
 ### Step 2. Port the rule to Swift
 
 **File:** new `packages/mobile/Aleph/SearchWords.swift`, a
@@ -286,6 +383,73 @@ order, each with a one-line comment naming its TypeScript twin.
   Aleph -destination 'platform=iOS Simulator,id=<udid>' -derivedDataPath
   $S/dd -parallel-testing-enabled NO test` prints `** TEST SUCCEEDED **` and
   `✔ Test run with 32 tests` (25 before, plus 7).
+
+### Step 3b. Port the line rule and the cut
+
+**File:** new `packages/mobile/Aleph/MatchLine.swift`, a `nonisolated enum MatchLine`. Comment it with the Mac's file and the fixture's path.
+
+- `static let line = 60` and `static let before = 16`: the Mac's `LINE` and `BEFORE`.
+- `static let em: CGFloat = 0.6`: the width counted per character, in ems (decision 24).
+- `static func isSpace(_ u: UInt16) -> Bool`: JavaScript's `\s` on one UTF-16 unit. It is true for 0x09–0x0D, 0x20, 0xA0, 0x1680, 0x2000–0x200A, 0x2028, 0x2029, 0x202F, 0x205F, 0x3000 and 0xFEFF. Swift's `isWhitespace` differs: it adds U+0085 and leaves out U+FEFF.
+- `static func phraseRanges(_ text: String, _ query: String) -> [Range<Int>]`, the twin of `phraseRanges` in `packages/shared/src/word-match.ts`:
+  - A word is a maximal run of scalars whose general category is a letter (`uppercaseLetter`, `lowercaseLetter`, `titlecaseLetter`, `modifierLetter`, `otherLetter`) or a number (`decimalNumber`, `letterNumber`, `otherNumber`), with UTF-16 start and end.
+  - A combining mark ends a word, as in JavaScript's `[\p{L}\p{N}]+`. This differs from `SearchWords.wordsAt`, and the fixture's `Reunia\u0303o` case holds it.
+  - A query of fewer than two words returns `[]`.
+  - Walk with `i` from 0 while `i + n <= words.count`. When every `k` has `SearchWords.sameWord(word i+k, query word k)`, append `first.start..<last.end` and add `n` to `i`; otherwise add 1.
+- `static func start(_ text: String, _ query: String, _ ranges: [Range<Int>], line: Int = line, before: Int = before) -> Int`, the twin of `matchLineStart`, on `let u = Array(text.utf16)`:
+  1. `match = phraseRanges(text, query).first ?? ranges.first`. If there is none, or `match.upperBound <= line`, return 0.
+  2. `anchor = match.lowerBound`; `from = anchor - before`. If `from <= 0`, return 0.
+  3. Set `at = from`. While `at >= anchor - 2 * before && at > 0`: if `isSpace(u[at - 1])`, return `at`; else subtract 1.
+  4. Set `at = from + 1`. While `at < anchor`: if `isSpace(u[at - 1])`, return `at`; else add 1.
+  5. Return `anchor`.
+- `static func budget(lines: Int, width: CGFloat, size: CGFloat) -> Int`: `line` when `width <= 0`, otherwise `lines * max(1, Int(width / (size * em)))`.
+- `static func lead(budget: Int) -> Int`: `min(before, budget / 4)`.
+- `static func cut(_ node: SnapshotNode, query: String, ranges: [Range<Int>], line: Int, before: Int) -> Int`, where a row's shown text starts:
+  1. Return 0 when `node.kind == "code"` or `ranges` is empty.
+  2. `s = start(node.title, query, ranges, line: line, before: before)`. Return 0 when `s == 0`, and `s` when `node.runs` is nil.
+  3. `anchor = phraseRanges(node.title, query).first?.lowerBound ?? ranges[0].lowerBound`.
+  4. Walk the runs with a UTF-16 offset `o`, each of length `L = run.s.utf16.count`. For the run with `o < s && s < o + L`:
+     - if its kind is `.text`, return `s`;
+     - otherwise, if `anchor >= o + L`, set `t = o + L`, step `t` past each unit where `t < anchor && isSpace(title unit t)`, and return `t`;
+     - otherwise, return `o`.
+  5. Return `s`.
+
+**File:** new `packages/mobile/AlephTests/MatchLineTests.swift`.
+- Read `shared/fixtures/match-line.json` with the `repoFile` pattern from `ContractTests.swift`, as a private helper in this file. Decode with `Decodable` structs: `line`, `before`, `phrases` (text, query, ranges as `[[Int]]`) and `starts` (text, query, `near: [String]?`, ranges, start).
+- A private helper `row(_ runs: [[String: String]]) throws -> SnapshotNode`. `SnapshotRun` has no memberwise init, because its `init(from:)` sits in the struct, so the helper decodes the runs from `JSONSerialization.data(withJSONObject: runs)`. It returns a `SnapshotNode` whose `title` is the runs' `s` joined, with `created`/`updated` 0 and every other field nil. A plain row is `SnapshotNode(title: …, runs: nil, …)`.
+
+Nine `@Test`s:
+1. **The phrases are the Mac's:** each fixture phrase, `MatchLine.phraseRanges(text, query)` as `[[lower, upper]]` equals `ranges`.
+2. **The line starts are the Mac's:**
+   - `MatchLine.line == f.line` and `MatchLine.before == f.before`.
+   - For each start, `SearchWords.matchRanges(text, query, near ?? [])` as `[[lower, upper]]` equals `ranges`.
+   - For each start, `MatchLine.start(text, query, ranges, line: f.line, before: f.before)` equals `start`.
+3. **The count follows the width and the text size:**
+   - `budget(lines: 4, width: 334, size: 17) == 128`
+   - `budget(lines: 2, width: 334, size: 13) == 84`
+   - `budget(lines: 4, width: 334, size: 53) == 40`
+   - `budget(lines: 4, width: 0, size: 17) == 60`
+   - `lead(budget: 128) == 16` and `lead(budget: 40) == 10`
+4. **A match at the start keeps the row whole:**
+   - The plain row "Lusomar, o projecto antigo, que ficou parado quando a loja abriu e ninguém voltou a ele durante o verão inteiro.", query "lusomar": `cut` at `line: 60, before: 16` is 0.
+   - A row of kind `code` whose title is the fixture's 440-character text: `cut` is 0.
+5. **A row shorter than its lines is never cut:** "Uma linha que termina no carácter sessenta com a ....Lusomar" (60 characters) cuts at 0. The same with one more dot (61) cuts at 34.
+6. **A match in the middle or at the end starts just before it:**
+   - The fixture's 189-character "Segundo, … Na semana seguinte a Lusomar fecha as contas, …" cuts at 95.
+   - "Uma linha longa sobre muitas coisas, com calma, antes de chegar ao fim onde diz Lusomar" cuts at 64.
+7. **A cut inside a link moves past it, or to its start:**
+   - `row([["t":"text","s":"Na reunião de ontem, depois do almoço, falámos com "],["t":"link","s":"Marta Miranda Pereira","id":"marta"],["t":"text","s":" e a Lusomar abre a loja."]])`: `MatchLine.start` on its title is 57 (inside the link); `cut` is 73.
+   - `row([["t":"text","s":"Uma frase comprida sobre o fornecedor, ver "],["t":"link","s":"Notas soltas das encomendas da Lusomar","id":"notas"],["t":"text","s":" para os detalhes."]])`: start 56; `cut` 43, the link's start.
+8. **A site's icon stays with its link:**
+   - `row([["t":"text","s":"Na reunião de ontem, depois do almoço, falámos com "],["t":"web","s":"Artigo do Público sobre o porto","href":"https://www.publico.pt/porto"],["t":"text","s":" e a Lusomar responde."]])`: start 69; `cut` 83.
+   - `row([["t":"text","s":"Uma frase comprida sobre o fornecedor e o porto, "],["t":"web","s":"Artigo do Público sobre a Lusomar","href":"https://www.publico.pt/porto"],["t":"text","s":" para ler."]])`: start 59; `cut` 49, the web run's start.
+9. **Several matches start before the phrase, or before the first:**
+   - "Uma reunião longa com a equipa inteira sobre o calendário do ano, e depois as Reuniões de equipa", query "reunioes de equipa": `cut` is 61, though "reunião" matches at 4.
+   - "Depois do fecho do mês, as faturas seguem para a contabilidade com uma semana. A Lusomar só abre a loja depois da feira.", query "loja lusomar": `cut` is 63.
+
+Every `cut` call passes `ranges: SearchWords.matchRanges(title, query, [])`, `line: 60` and `before: 16`.
+
+**Check:** the test command prints `** TEST SUCCEEDED **` and `✔ Test run with 41 tests` (32 after step 3, plus 9).
 
 ### Step 4. The index and the search
 
@@ -446,8 +610,7 @@ Each case one `@Test`:
     November › " + dayTitle("2026-11-19")!`; VALUE `"Home › Weekly Lusomar
     (2 Mar) › projecto"`.
 
-**Check:** the test command prints `** TEST SUCCEEDED **`; note the count
-from `✔ Test run with N tests` (44 with the twelve above).
+**Check:** the test command prints `** TEST SUCCEEDED **` and `✔ Test run with 53 tests` (41 after step 3b, plus these twelve).
 
 ### Step 5. The graph holds the index
 
@@ -459,7 +622,7 @@ await built`; assign `self.search = search` on the line after
 `self.derived = derived`. **Check:** the build succeeds; step 9's console
 shows `search index … ms, 8xxx nodes`.
 
-### Step 6. The mark and the decoration on the row
+### Step 6. The mark, the cut and the decoration on the row
 
 **`packages/mobile/Aleph/Theme.swift`.** In `Ink`, after `highlight`:
 
@@ -468,28 +631,47 @@ shows `search index … ms, 8xxx nodes`.
 static let mark = Color(light: 0x3c4ac4, dark: 0x8b94f5, lightOpacity: 0.2, darkOpacity: 0.28)
 ```
 
-**`packages/mobile/Aleph/RowText.swift`.** Add `marks: [Range<Int>] = []`
-to `text(of:…)`, `pieces(of:…)` and `string(of:…)`, passed through. In
-`pieces`, keep a UTF-16 offset over the title as drawn (the tag row's name;
-each run's `s`; or `node.title` when there are no runs). For each text piece
-of UTF-16 length L at offset o, and each mark overlapping `[o, o+L)`, set
-the local `NSRange`'s `Range(nsRange, in: attributed)` slice's
-`backgroundColor = Ink.mark`. Tag chips and icons take no marks. Add
-`static func marked(_ text: String, _ marks: [Range<Int>]) ->
-AttributedString` for the note, the same way.
+**`packages/mobile/Aleph/RowText.swift`.**
+- Add `marks: [Range<Int>] = []` and `from: Int = 0` to `text(of:…)`, `pieces(of:…)` and `string(of:…)`, after `showTags`, and pass them through.
+- In `pieces`, keep a UTF-16 offset over the title as drawn: the tag row's name; each run's `s`; or `node.title` when there are no runs.
+- When `from > 0`, the first piece is `styled(AttributedString("…"))`: U+2026, no space after it, in the row's ink, and struck through on a done task like the rest.
+- Then, for each stretch of UTF-16 length `L` at offset `o`:
+  - when `o + L <= from`, leave it out, with the icon before it;
+  - when `o < from`, keep its part from `from - o`, through `Range(NSRange(location: from - o, length: L - (from - o)), in: a)`. Only a plain text run reaches this case, because `MatchLine.cut` never stops inside another kind;
+  - otherwise, keep it whole, with a web run's icon before it.
+- For each kept part, spanning `[max(o, from), o + L)`, take each mark that overlaps it and set the overlapping slice's `backgroundColor = Ink.mark`, at offsets local to the part. Tag chips, icons and the "…" take no marks.
+- Add `static func marked(_ text: String, _ marks: [Range<Int>], from: Int = 0) -> AttributedString`, for the note. When `from > 0` it returns "…" followed by the text from UTF-16 offset `from`; otherwise the whole text. Each mark's overlapping part is on `Ink.mark`.
+- Add `static func meta(tags names: [String]?, of tags: [String: Tag], path: String?) -> AttributedString?`, a result's line under its text (decision 29):
+  - `tagChips(names, tags:)` with its first two characters removed (the gap before the first chip);
+  - then, when there is a path, two spaces and the path, in `Face.text(.footnote)` and `Ink.faint`;
+  - nil when there are no tags and no path.
 
-**`packages/mobile/Aleph/RowView.swift`.** Add `nonisolated struct
-RowSearch: Sendable { let query: String; let near: [String]; let path:
-String? }` and `var search: RowSearch? = nil` on `RowView`, after
-`pending`. `RowContent` gains `var marks: [Range<Int>] = []`, passed to
-`RowText.text`; its `code` case ignores marks. In `RowView.body`, inside the
-VStack: `RowContent(id: shownId, node: shown, marks: search.map {
-SearchWords.matchRanges(shown.title, $0.query, $0.near) } ?? [])`; then,
-when `search?.path` is non-nil, `Text(path).font(Face.text(.footnote))
-.foregroundStyle(Ink.faint).lineLimit(1)`; the note's `Text(note)` becomes
-`Text(search.map { RowText.marked(note, SearchWords.matchRanges(note,
-$0.query, $0.near)) } ?? AttributedString(note))`. **Check:** the build
-succeeds and existing tests pass; with no `search`, pages draw as before.
+**`packages/mobile/Aleph/RowView.swift`.**
+- Add `nonisolated struct RowSearch: Sendable { let query: String; let near: [String]; let path: String?; var width: CGFloat = 0 }`. `width` is the Search page's column in points (step 7). Add `var search: RowSearch? = nil` on `RowView`, after `pending`.
+- Beside `line` and `gap`, add `@ScaledMetric(relativeTo: .body) private var bodySize: CGFloat = 17` and `@ScaledMetric(relativeTo: .footnote) private var noteSize: CGFloat = 13`. Comment them: "Face's body and footnote at the default size, scaled as the text is: what the four lines and the note's two hold (`MatchLine.budget`)."
+- Add `private func textWidth(_ s: RowSearch) -> CGFloat`. It returns 0 when `s.width <= 0`, and otherwise `s.width - 28 - (node.task != nil ? line + 2 : 0)`: the bullet's column (24 + 4), and a task's box with its padding.
+- `RowContent` gains:
+  - `var marks: [Range<Int>] = []`, `var from = 0` and `var showTags = true`, passed to `RowText.text`;
+  - `var lines: Int? = nil`, applied as `.lineLimit(lines)` on its `text` and on the `code` case's `Text`.
+
+  The `code` case ignores `marks` and `from`.
+- In `RowView.body`, inside the VStack, when `search` is set (as `s`):
+  - Compute `let budget = MatchLine.budget(lines: 4, width: textWidth(s), size: bodySize)`, `let ranges = SearchWords.matchRanges(shown.title, s.query, s.near)` and `let from = MatchLine.cut(shown, query: s.query, ranges: ranges, line: budget, before: MatchLine.lead(budget: budget))`. Draw `RowContent(id: shownId, node: shown, marks: ranges, from: from, lines: 4, showTags: false)`.
+  - Then, when `RowText.meta(tags: shown.tags, of: graph.snapshot?.tags ?? [:], path: s.path)` is non-nil, draw `Text(meta).font(Face.text(.footnote)).lineLimit(1)`.
+  - For the note: `let noteBudget = MatchLine.budget(lines: 2, width: textWidth(s), size: noteSize)` and `let noteMarks = SearchWords.matchRanges(note, s.query, s.near)`. Draw `Text(RowText.marked(note, noteMarks, from: MatchLine.start(note, s.query, noteMarks, line: noteBudget, before: MatchLine.lead(budget: noteBudget))))` with `.lineLimit(2)`, its font, ink and spacing as today.
+- With `search` nil, the row draws as before: `RowContent(id: shownId, node: shown)`, and the note as `Text(note)`.
+
+**File:** `packages/mobile/AlephTests/MatchLineTests.swift`. Add a private helper `markedText(_ a: AttributedString) -> [String]`: the text of each run whose `backgroundColor` is non-nil. Add three `@Test`s:
+10. **A cut row draws from "…", its links whole:**
+    - For step 3b's second web row, `RowText.pieces(of:tags: [:], marks: [75..<82], from: 49)` is four pieces: text "…"; `.icon(href: "https://www.publico.pt/porto")`; text "Artigo do Público sobre a Lusomar", marked `["Lusomar"]`; text " para ler.".
+    - For the first web row at `from: 83` with marks `[87..<94]`, the pieces hold no `.icon`, and `String(RowText.string(of:…).characters)` is "…e a Lusomar responde.".
+    - For the first link row at `from: 73`, the string is "…e a Lusomar abre a loja.".
+11. **A cut keeps every later mark on its letters:**
+    - For the plain row "Depois do fecho do mês, as faturas seguem para a contabilidade com uma semana. A Lusomar só abre a loja depois da feira." with marks `[81..<88, 99..<103]` and `from: 63`, `RowText.string` is "…com uma semana. A Lusomar só abre a loja depois da feira." and `markedText` is `["Lusomar", "loja"]`.
+    - With `from: 0` and no marks, `pieces` equals `pieces(of:tags:)` called with no arguments of its own.
+12. **A cut note keeps its match:** `RowText.marked("Ligar ao fornecedor antes de sexta, confirmar as quantidades do pedido e depois avisar a Lusomar do prazo.", [89..<96], from: 73)` reads "…depois avisar a Lusomar do prazo.", marked `["Lusomar"]`. `MatchLine.start` gives that note 73 at the Mac's values.
+
+**Check:** the build succeeds, `✔ Test run with 56 tests`, and the existing tests pass. With no `search`, pages draw as before.
 
 ### Step 7. The route, the button and the page
 
@@ -510,41 +692,39 @@ succeeds and existing tests pass; with no `search`, pages draw as before.
   "magnifyingglass") { nav.search() } }`. Update the callers in
   `RootView.swift` (`SidebarView`), `NodePage.swift` and `DayPage.swift`.
 
-**New `packages/mobile/Aleph/SearchPage.swift`**, `struct SearchPage:
-View`: `@Environment(Graph.self)`; `@State var query` (in DEBUG from
-`UserDefaults.standard.string(forKey: "AlephSearch") ?? ""`, else `""`);
-`@State var presented = false`; `@State var started = false`.
+**New `packages/mobile/Aleph/SearchPage.swift`**, `struct SearchPage: View`, with:
+- `@Environment(Graph.self)`;
+- `@State var query`: in DEBUG from `UserDefaults.standard.string(forKey: "AlephSearch") ?? ""`, else `""`;
+- `@State var presented = false`, `@State var started = false`, `@State private var width: CGFloat = 0`.
 
-- Body: `let typed = query.trimmingCharacters(in: .whitespaces)`; `let found
-  = graph.search.search(query)`; a `ScrollView { LazyVStack(alignment:
-  .leading, spacing: 0) { … } .padding(.horizontal, 20) .padding(.top, 8)
-  .padding(.bottom, 40) .outlineType() }`. Inside: typed empty, the
-  nothing-typed line; no results, the no-results line (both
-  `Face.text(.body)`, `Ink.faint`); otherwise `ForEach(found.results, id:
-  \.id)`, each `if let node = graph.snapshot?.nodes[r.id]` drawing
-  `RowView(row: VisibleRow(id: "search:\(r.id)", node: r.id, depth: 0,
-  clone: false, cycle: false), node: node, isOpen: false, search:
-  RowSearch(query: query, near: r.near, path: graph.search.path(of: r.id)))
-  {}`; when `found.total > found.results.count`, the count line
-  (`Face.text(.footnote)`, `Ink.muted`, `.padding(.top, 16)`).
-- Modifiers: `.navigationTitle("Search")`,
-  `.navigationBarTitleDisplayMode(.inline)`, `.searchable(text: $query,
-  isPresented: $presented, prompt: "Search nodes…")`,
-  `.autocorrectionDisabled()`, `.textInputAutocapitalization(.never)`,
-  `.scrollDismissesKeyboard(.immediately)`, `.onAppear { if !started {
-  started = true; presented = true } }`; in DEBUG, `.task(id: query)` timing
-  one `graph.search.search(query)` with `ContinuousClock` and logging
-  `search "%@": %d of %d, %.2f ms`. No `withAnimation` on this page.
+- Body:
+  - `let typed = query.trimmingCharacters(in: .whitespaces)`; `let found = graph.search.search(query)`.
+  - A `ScrollView { LazyVStack(alignment: .leading, spacing: 0) { … } .padding(.horizontal, 20) .padding(.top, 8) .padding(.bottom, 40) .outlineType() }`.
+  - Inside: when `typed` is empty, the nothing-typed line; when there are no results, the no-results line (both in `Face.text(.body)` and `Ink.faint`).
+  - Otherwise, `ForEach(found.results, id: \.id)`, each `if let node = graph.snapshot?.nodes[r.id]`, drawing `RowView(row: VisibleRow(id: "search:\(r.id)", node: r.id, depth: 0, clone: false, cycle: false), node: node, isOpen: false, search: RowSearch(query: query, near: r.near, path: graph.search.path(of: r.id), width: max(0, width - 40))) {}`.
+  - When `found.total > found.results.count`, the count line (`Face.text(.footnote)`, `Ink.muted`, `.padding(.top, 16)`).
+- Modifiers:
+  - on the ScrollView, `.onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }`;
+  - `.navigationTitle("Search")`, `.navigationBarTitleDisplayMode(.inline)`;
+  - `.searchable(text: $query, isPresented: $presented, prompt: "Search nodes…")`, `.autocorrectionDisabled()`, `.textInputAutocapitalization(.never)`;
+  - `.scrollDismissesKeyboard(.immediately)`;
+  - `.onAppear { if !started { started = true; presented = true } }`;
+  - in DEBUG, `.task(id: query)` timing one `graph.search.search(query)` with `ContinuousClock` and logging `search "%@": %d of %d, %.2f ms`.
+
+  No `withAnimation` on this page.
 
 **States and motion** (`docs/design-system.md`, Motion):
 
 | State | What shows | Motion |
 |---|---|---|
-| Opening Search | The page pushes, the field focuses at the bottom, the keyboard rises | The system's push and keyboard (rule 2, an action); Reduce Motion, the system's fade |
+| Opening Search | The page pushes, the field focuses at the bottom, the keyboard rises | The system's push and keyboard (rule 2, an action); with Reduce Motion, the system's fade |
 | Nothing typed | The one faint line | None; it arrives with the page |
 | Typing | The results replace the last at each keystroke | None (rule 1, typing is still; rule 2, a list arriving puts rows in place) |
 | No results | The one faint line | None (rule 1) |
 | More than 50 | The count line after the 50th row | None (rule 1) |
+| A long result | Four lines of its text from "…" a few words before its match, the match marked, "…" at the end where it runs on; its note in two lines the same way | None (rule 1) |
+| A result's tags and path | One line under its text: the chips, then the path in faint ink | None |
+| A larger text size | Still four lines, holding fewer words, the start closer to the match | The system's |
 | A new snapshot while searching | The results recompute for the same words | None (rule 2) |
 | A result tapped | Its page pushes, a day through `DayPage` | The system's push |
 | Back from a result | The Search page with its words and scroll | The system's pop |
@@ -554,15 +734,8 @@ View`: `@Environment(Graph.self)`; `@State var query` (in DEBUG from
 
 ### Step 8. Docs
 
-- `docs/spec.md` §9.7: after the "Search starts as keyword search…"
-  bullet's first sentence: "Built on <date>: a Search button at the foot of
-  every screen opens a page whose field finds nodes by their text, other
-  names and note with the desktop's rule (S5), names first, each result a
-  row with what matched marked and its path under it; the index is built
-  from the snapshot at each read, and M6 builds it from the phone's store."
-- `docs/plans/m3-read.md`, the row checklist: `| Search result | Cmd+F: one
-  line, its match marked, tags and path under it | the row, whole, its text
-  and note marked, its path in ink-faint under its text |`.
+- `docs/spec.md` §9.7: after the first sentence of the bullet "Search starts as keyword search…", add: "Built on <date>: a Search button at the foot of every screen opens a page whose field finds nodes by their text, other names and note with the desktop's rule (S5), names first. Each result is a row with what matched marked: its text at most four lines from just before its match, its note at most two, and its tags and path under it. The index is built from the snapshot at each read, and M6 builds it from the phone's store."
+- `docs/plans/m3-read.md`, the row checklist: `| Search result | Cmd+F: one line, from a few words before its match when the match lies past the line, marked; tags and path under it | the row, its text four lines and its note two, each from "…" a few words before its match when it lies past them, marked; its tags and path on one line under its text |`.
 - `docs/roadmap.md`, phase 2's M5 entry: "The search over the snapshot
   shipped <date>: `SearchWords.swift` and the Search page stay; M6 replaces
   `SearchIndex.build`."
@@ -570,89 +743,61 @@ View`: `@Environment(Graph.self)`; `@State var query` (in DEBUG from
 
 ### Step 9. Check in the simulator
 
-- Copy the snapshot into `$S/ws/.aleph/snapshot.json` (from the workspace's
-  `.aleph/`; never write there). `xcrun simctl install <udid>
-  $S/dd/Build/Products/Debug-iphonesimulator/Aleph.app` (bundle
-  `com.aleph.mobile`).
-- Console: `xcrun simctl launch --console-pty --terminate-running-process
-  <udid> com.aleph.mobile -AlephFolder $S/ws -AlephSearch a >
-  $S/console.log 2>&1 &`, wait 8 s, `pkill -f "simctl launch
-  --console-pty"`, read the `[aleph] search index` and `[aleph] search "a"`
-  lines; again with `de` and `lusomar`.
-- Screenshots, light then dark (`xcrun simctl ui <udid> appearance
-  light|dark`): Home with the bottom bar (`-AlephRoute
-  00000000-0000-0000-0000-000000000008`); nothing typed (`-AlephSearch
-  ""`); results (`Lusomar`); no results (`zzqx`); the count line (`a`; if
-  out of view, confirm from the console's total); the typo (`lusomra`).
-- Expect: "Lusomar" lists a node named exactly "Lusomar" first if one
-  exists, then names starting with it; the "Loja online Lusomar" rows each
-  show a path ("Weekly Lusomar (2 Mar) › projecto"); every "Lusomar" in
-  visible text and notes on the accent wash, both themes.
-- Alignment: the only marks are the system's toolbar buttons and a text
-  background; check that the wash covers each matched word's letters and
-  nothing else.
+- Copy the snapshot into `$S/ws/.aleph/snapshot.json`, from the workspace's `.aleph/`; never write there. Then `xcrun simctl install <udid> $S/dd/Build/Products/Debug-iphonesimulator/Aleph.app` (bundle `com.aleph.mobile`).
+- Console: `xcrun simctl launch --console-pty --terminate-running-process <udid> com.aleph.mobile -AlephFolder $S/ws -AlephSearch a > $S/console.log 2>&1 &`. Wait 8 s, run `pkill -f "simctl launch --console-pty"`, and read the `[aleph] search index` and `[aleph] search "a"` lines. Do the same with `de` and `lusomar`.
+- Screenshots, light then dark (`xcrun simctl ui <udid> appearance light|dark`):
+  - Home with the bottom bar (`-AlephRoute 00000000-0000-0000-0000-000000000008`);
+  - nothing typed (`-AlephSearch ""`);
+  - results (`Lusomar`);
+  - no results (`zzqx`);
+  - the count line (`a`; if it is out of view, confirm the total from the console);
+  - the typo (`lusomra`);
+  - a long result (`lusomar so abre`, which should bring up "Segundo, o calendário dos clientes…").
+- The long result at two more text sizes, light and dark: `xcrun simctl ui <udid> content_size extra-extra-extra-large`, then `accessibility-extra-extra-extra-large`, relaunching with `-AlephSearch "lusomar so abre"` after each. Set it back with `content_size large` when done. Eighteen screenshots in all.
+- Expect:
+  - "Lusomar" lists a node named exactly "Lusomar" first if one exists, then names starting with it.
+  - The "Loja online Lusomar" rows each show a path ("Weekly Lusomar (2 Mar) › projecto").
+  - Every "Lusomar" in visible text and notes sits on the accent wash, in both themes.
+  - The long result shows at most four lines of text, starting with "…" a few words before "Lusomar", with "Lusomar" on the wash inside those lines, at all three sizes.
+  - A row shorter than four lines shows whole.
+  - No cut starts inside a link, and each site icon sits right before its link's text.
+  - Tags and path share the line under the text.
+- Alignment: the only marks are the system's toolbar buttons and a text background. Check that the wash covers each matched word's letters and nothing else.
 
 ## 4. Verification
 
 | Command | Expected |
 |---|---|
 | `cd packages/shared && node_modules/.bin/vitest run src/search-words.test.ts` | `Tests 21 passed`, about 1 s |
-| The phone's `xcodebuild … test` (docs/testing.md, The phone) | `** TEST SUCCEEDED **`, `✔ Test run with 44 tests`, 1 to 2 minutes |
+| `cd packages/desktop && pnpm test:guarded src/lib/match-line.test.ts` | `Tests  6 passed (6)` (4 before), a few seconds |
+| The phone's `xcodebuild … test` (docs/testing.md, The phone) | `** TEST SUCCEEDED **`, `✔ Test run with 56 tests`, 1 to 2 minutes |
 | Step 9's console | `search index` under 300 ms at about 8,200 nodes; `search "a"` under 2 ms; `search "lusomar"` under 0.5 ms with 30 or more found |
-| Step 9's twelve screenshots | Every state above, both themes |
-| `git status --short` | Only the files this plan names |
+| Step 9's eighteen screenshots | Every state above in both themes; the long result at three text sizes with its match in view |
+| `git status --short` | Only the files this plan names, `packages/shared/fixtures/match-line.json`, `packages/desktop/src/lib/match-line.test.ts`, `MatchLine.swift` and `MatchLineTests.swift` among them |
 
 ## 5. Risks and stop conditions
 
 Stop and report, changing nothing further, if:
 
-- a fixture case fails in TypeScript after step 1 (the values came from the
-  rule itself: the rule changed since 2026-11-20);
+- a fixture case fails in TypeScript after step 1 or step 1b (the values came from the rules themselves, so a rule changed since 2026-11-20);
 - a fixture case fails in Swift after two fixes;
-- the real build differs from the prototype: the field doesn't focus on
-  opening, shows at the top, or the Search and Capture buttons overlap;
+- the real build differs from the prototype: the field doesn't focus on opening, shows at the top, or the Search and Capture buttons overlap;
 - `search "a"` logs above 8 ms at about 8,200 nodes;
-- a step needs a change to the snapshot, to `packages/desktop`, or a string
-  beyond decision 18's;
-- marks land on the wrong letters in a row with links or web icons.
+- a step needs a change to the snapshot, to `packages/desktop` beyond `src/lib/match-line.test.ts`, or a string beyond decision 18's;
+- marks land on the wrong letters in a row with links or web icons, cut or whole;
+- a screenshot shows a result whose first match lies outside its four lines, at any of the three text sizes. That means decision 24's count runs over. Report it with the screenshot and leave the 0.6 as it is;
+- a cut row starts inside a link, shows a site's icon with no link text after it, or shows a link with no icon.
 
-Known risks, no stop: no simulator check can tap a result, so Back to the
-results and the field's close button are checked on the device; one letter
-at 100,000 nodes costs an estimated 10 to 15 ms, inside a frame, and M6
-replaces this index. Never write in the workspace folder; never install on
-your iPhone (the main session's); run no desktop unit suite.
+Known risks, no stop:
+- No simulator check can tap a result, so Back to the results and the field's close button are checked on the device.
+- One letter at 100,000 nodes costs an estimated 10 to 15 ms, inside a frame, and M6 replaces this index.
+- A row of about 130 to 150 characters whose match sits in its last words starts with "…", though it would fit whole: decision 24 counts low on purpose.
+- A link whose label alone runs past four lines, with the match deep inside it, shows from the label's start, and the match can fall past the fourth line. The fixture holds no such label; the screenshots would show one.
 
-## 6. Open questions
+Never write in the workspace folder. Never install on your iPhone (that is the main session's job). Run no desktop unit suite beyond the one file above.
 
-**1. Where search sits on the phone.**
+## 6. Your answers, 2026-11-20
 
-How you reach search, which you'll use many times a day. Today there is no
-search. You're on Today and want "Loja online Lusomar":
-
-| | A. Bottom-left button on every screen (recommended) | B. A field at the top of the side list | C. A magnifier at the top-right of every page |
-|---|---|---|---|
-| What you see | A round magnifier at the bottom-left, opposite Capture, as in Notes; one tap opens Search with the keyboard up | Back from Today to the list, then a field above Today and Home | A fifth icon in the day page's top bar, beside the arrows, Today and the calendar |
-| Taps from Today | 1 | 2 | 1 |
-| Cost to build | As planned | Less: no new route | As planned, and a crowded bar on every day |
-| Later | Carries into M6 | Carries | Carries |
-
-Recommendation: A. One tap from anywhere, where the thumb is; iOS's own apps
-put search there now, and the prototype showed it fits beside Capture in
-both themes. The plan is written for A; B or C changes step 7 only.
-
-**2. How long a result row is.**
-
-Whether a long result shows whole or cut to a few lines around the match.
-Search "lusomar": one of 32 results is the 479-character row "Segundo, o
-calendário dos clientes…", whose "Lusomar" sits at character 367.
-
-| | A. Whole (recommended for now) | B. Four lines, from just before the match |
-|---|---|---|
-| What you see | That row about 11 lines tall, "Lusomar" marked near its end, as on its page | Four lines from "…semana. A Lusomar só abre a loja…", the match always in view |
-| Lists | Short rows (half yours are under 51 characters) look the same either way; 18 % of your rows run past 300 characters and stand tall | Every result four lines at most |
-| Cost to build | As planned | About an hour more: the Mac's snippet rule ported, and a cut through links and site icons, with tests for the cut |
-| Risk | None new | A cut can split a link or drop a site's icon; the new tests catch it |
-
-Recommendation: A for now: it's how every list of rows on the phone shows a
-row, and no match is ever hidden. B is a contained follow-up if tall rows
-bother you after a week of use.
+1. **Where search sits:** A. A Search button at the bottom left of every screen, opposite Capture, as the plan has it.
+2. **How long a result row is:** B. Four lines starting just before the match, the match always in view. Searching "lusomar", the 479-character row "Segundo, o calendário dos clientes…" shows four lines from "…semana. A Lusomar só abre a loja…". Decisions 15 and 22 to 31 build it.
+3. **Where a result's tags go:** A. On one line under its text, the chips then the path, so a result cut to four lines keeps its tags in view, as Cmd+F on the Mac shows them. Left: after the text, as on a page, where a long result's tags are hidden with its cut text. Decision 29 builds it.
