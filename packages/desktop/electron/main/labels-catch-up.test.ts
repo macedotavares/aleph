@@ -20,6 +20,8 @@ import { loadFiles } from './org-sync/load-files.js'
 import { LOAD_STAMP } from './org-sync/load-version.js'
 import { openWorkspaceIndex } from './open-workspace.js'
 import { updateBlock } from './services/blocks.js'
+import { settleLabels } from './services/labels.js'
+import { trashBlock } from './services/trash.js'
 import { workspaceIndexDir, workspaceKey } from './workspace-index.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
 import { createGit } from './history/git.js'
@@ -224,6 +226,39 @@ describe("a rename's holders in a session (EA15b part 2c)", () => {
     } finally {
       kept.db.close()
       fresh.db.close()
+    }
+  })
+
+  // F5 (EA15b part 2d): a row in the trash is written in `.aleph/trash.org`
+  // with its fields, and no step writes it, since no org file holds it. The
+  // trash file kept the old name until the idle check found it lagging.
+  it('a row in the trash that names the node takes the new name with the first step', async () => {
+    const TRASHED = 'ca000000-0000-4000-a000-000000000005'
+    // Last on Home, after a row that holds no value: the trash file names
+    // the row it stood after, and would hear a holder there.
+    writeFolderText(
+      folder(),
+      source().replace('** Library\n', `*** A task for the trash\n${drawer(TRASHED, AT, `:fase: [[id:${NODE}][Phase 1]]\n`)}** Library\n`),
+    )
+    const s = start()
+    await settle(s)
+    trashBlock(s.getCtx()!, TRASHED)
+    await vi.advanceTimersByTimeAsync(1_500)
+    const trashFile = () => readFileSync(join(folder(), '.aleph', 'trash.org'), 'utf8')
+    expect(labelsIn(trashFile())).toEqual(['Phase 1'])
+    const errors = vi.spyOn(console, 'error')
+    try {
+      updateBlock(s.getCtx()!, NODE, 'Phase 1 — Local', null, { labels: 'later' })
+      await vi.advanceTimersByTimeAsync(1_000)
+      settleLabels(s.getCtx()!, NODE)
+      await vi.advanceTimersByTimeAsync(1_200)
+      expect(behind(s)).toBe(0)
+      expect(labelsIn(trashFile())).toEqual(['Phase 1 — Local'])
+      await vi.advanceTimersByTimeAsync(40_000)
+      expect(errors.mock.calls.map(call => call.map(String).join(' ')).filter(line => line.includes('lagged'))).toEqual([])
+      expect(divergence()).toBe(false)
+    } finally {
+      errors.mockRestore()
     }
   })
 

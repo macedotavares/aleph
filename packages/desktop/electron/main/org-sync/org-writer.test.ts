@@ -507,14 +507,24 @@ describe("a rename's holders written in steps (EA15b part 2c)", () => {
   const page = (m: number, n: number) => `cc000000-0000-4000-a${String(m).padStart(3, '0')}-${String(n).padStart(12, '0')}`
   const drawer = (id: string, created: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${created}\n${extra}:END:\n`
   const at = '[2026-01-05 Mon 09:00]'
-  /** Phase 1 on Home; six months of Library pages, three a month, each naming it in its field. */
-  function source(): string {
+  const BOARD = 'cc000000-0000-4000-a000-000000000003'
+  /**
+   * Phase 1 on Home; six months of Library pages, three a month, each naming
+   * it in its field. With `board`, a row on Home holding each page again, as
+   * a link line, and each page tagged: a tagged page keeps its heading in the
+   * Library wherever else it is placed.
+   */
+  function source(board = false): string {
     // Named by values, it is filed in the Library too: its heading is in its month's file, December's.
     let text = `* Root\n${drawer(ROOT_BLOCK_ID, at)}** Home\n${drawer(HOME_BLOCK_ID, at)}*** Phase 1\n${drawer(NODE, '[2025-12-01 Mon 09:00]')}`
+    if (board) {
+      text += `*** Board\n${drawer(BOARD, at)}`
+      for (let m = 1; m <= 6; m++) for (let n = 0; n < 3; n++) text += `**** [[id:${page(m, n)}][Page ${m}.${n}]]\n`
+    }
     text += `** Library\n${drawer('00000000-0000-0000-0000-000000000002', at)}`
     for (let m = 1; m <= 6; m++) {
       for (let n = 0; n < 3; n++) {
-        text += `*** Page ${m}.${n}\n${drawer(page(m, n), `[2026-0${m}-0${n + 1} Thu 10:00]`, `:fase: [[id:${NODE}][Phase 1]]\n`)}`
+        text += `*** Page ${m}.${n}${board ? '  :page:' : ''}\n${drawer(page(m, n), `[2026-0${m}-0${n + 1} Thu 10:00]`, `:fase: [[id:${NODE}][Phase 1]]\n`)}`
       }
     }
     return text + `** Properties\n${drawer('00000000-0000-0000-0000-000000000005', at)}*** fase\n${drawer(FIELD, at, ':TYPE: free\n')}`
@@ -584,6 +594,47 @@ describe("a rename's holders written in steps (EA15b part 2c)", () => {
       while (writer.stepLabels()) land(writer.render())
       expect(behind()).toBe(0)
       for (const [path, text] of renderFolder(db).files) same(`${path} once caught up again`, folder.get(path)!, text)
+      writer.uninstall()
+    } finally {
+      db.close()
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  // EA15b part 2d: a value's label is written in its holder's drawer, at its
+  // heading. A step marked its holders as changed blocks, and every file a
+  // holder is placed in rendered with it: 63 files for 3 written at 100k.
+  it("a step renders only its holders' heading files, never a file they are placed in", () => {
+    const dir = mkdtempSync(join(tmpdir(), 'aleph-org-writer-'))
+    const db = openDatabase(dir)
+    try {
+      loadWorkspace(db, source(true))
+      const ctx: Ctx = { db, requestOrgSync: () => {} }
+      const folder = new Map<string, string>(renderFolder(db).files)
+      // Each page's heading is in its month's file, and its place under Board in Home's.
+      expect(folder.get('library/2026-01.org')).toContain(`:ID: ${page(1, 0)}\n`)
+      expect(db.prepare('SELECT COUNT(*) FROM placements WHERE block_id = ? AND parent_id = ?').pluck().get(page(1, 0), BOARD)).toBe(1)
+      expect(folder.get('home.org')).toContain(`** [[id:${page(1, 0)}]`)
+      const writer = new OrgWriter(db, null, path => folder.get(path) ?? null)
+      writer.install()
+      const months = [1, 2, 3, 4, 5, 6].map(m => `library/2026-0${m}.org`)
+      const land = (out: RenderedOrg) => {
+        for (const [path, text] of out.files) if (text !== null) folder.set(path, text)
+        writer.landed(out.labels)
+        return [...out.files.keys()].sort()
+      }
+      updateBlock(ctx, NODE, 'Phase 1 — Local', null)
+      land(writer.render())
+      let steps = 0
+      while (writer.stepLabels()) {
+        const rendered = land(writer.render())
+        expect(rendered.filter(path => !months.includes(path)), `step ${steps}`).toEqual([])
+        expect(rendered.length, `step ${steps}`).toBeGreaterThan(0)
+        steps++
+      }
+      expect(steps).toBe(2)
+      expect(writer.labelsBehind()).toBe(false)
+      for (const [path, text] of renderFolder(db).files) same(`${path} once caught up`, folder.get(path)!, text)
       writer.uninstall()
     } finally {
       db.close()

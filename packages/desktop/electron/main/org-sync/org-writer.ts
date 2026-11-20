@@ -220,6 +220,17 @@ export class OrgWriter {
   private readonly catching = new Map<string, Catching>()
   /** The nodes the step asked for since the last render finishes. */
   private stepped: LabelsWritten = []
+  /**
+   * The holders the steps marked since the last render, by the file their
+   * heading is in: a value's label is written in its holder's drawer alone,
+   * so that file is all a step renders (EA15b part 2d).
+   */
+  private relabel = new Map<string, string[]>()
+  /**
+   * The nodes whose catch-up started since the last render: the trash file
+   * hears them, and writes the rows in it that name one (F5, EA15b part 2d).
+   */
+  private named = new Set<string>()
 
   /**
    * `whole` renders the folder whole at the first save: after a rebuild,
@@ -310,7 +321,7 @@ export class OrgWriter {
    * writer not recording says so, since it can't tell.
    */
   changed(): boolean {
-    return this.forced !== null || this.anyChange === null || this.anyChange.get() === 1
+    return this.forced !== null || this.relabel.size > 0 || this.anyChange === null || this.anyChange.get() === 1
   }
 
   /**
@@ -330,9 +341,10 @@ export class OrgWriter {
 
   /**
    * The next step of the catch-up: up to `STEP_HOLDERS` holders, of up to
-   * `STEP_FILES` files, marked changed for the next render, which writes
-   * them with the node's name. The nodes whose last holder it marks are
-   * that render's `labels`. False when no step is due.
+   * `STEP_FILES` files, marked for the next render, which writes their
+   * headings' files with the node's name, and no file they are only placed
+   * in (EA15b part 2d). The nodes whose last holder it marks are that
+   * render's `labels`. False when no step is due.
    */
   stepLabels(): boolean {
     const db = this.db
@@ -340,7 +352,7 @@ export class OrgWriter {
     if (due.length === 0) return false
     const where = new IndexFiles(db)
     const files = new Set<string>()
-    const picked: string[] = []
+    let picked = 0
     const finished: Array<{ id: string; name: string | null; entry: Catching }> = []
     let full = false
     for (const id of due) {
@@ -349,9 +361,10 @@ export class OrgWriter {
       if (entry === undefined || entry.name !== name) {
         entry = { name, holders: orderedHolders(db, id), at: 0 }
         this.catching.set(id, entry)
+        this.named.add(id)
       }
       while (entry.at < entry.holders.length) {
-        if (picked.length >= STEP_HOLDERS) {
+        if (picked >= STEP_HOLDERS) {
           full = true
           break
         }
@@ -365,14 +378,16 @@ export class OrgWriter {
           }
           files.add(file)
         }
-        if (file !== null) picked.push(holder)
+        if (file !== null) {
+          picked++
+          const marked = this.relabel.get(file)
+          if (marked === undefined) this.relabel.set(file, [holder])
+          else marked.push(holder)
+        }
         entry.at++
       }
       if (entry.at >= entry.holders.length) finished.push({ id, name, entry })
       if (full) break
-    }
-    if (picked.length > 0) {
-      statement(db, `INSERT INTO ${CHANGES} (id) SELECT value FROM json_each(?) WHERE value NOT IN (SELECT id FROM ${CHANGES})`).run(JSON.stringify(picked))
     }
     this.stepped = [...this.stepped, ...finished]
     return true
@@ -421,8 +436,20 @@ export class OrgWriter {
     for (const [id, entry] of this.catching) if (writtenName(db, id) !== entry.name) this.catching.delete(id)
     const stepped = this.stepped
     this.stepped = []
-    const touched: Touched = { blocks: recorded.changed, parents: recorded.parents, globals: recorded.globals || forced?.trash === true }
-    const counts = { read: recorded.changed.length, lists: recorded.parents.length }
+    // What the catch-up's steps marked: each holder's heading file renders,
+    // hearing its own holders alone. Their place didn't change, so they join
+    // what the writes touched and stay out of what the files are asked about.
+    const relabel = this.relabel
+    this.relabel = new Map()
+    const named = this.named
+    this.named = new Set()
+    const relabelled = [...relabel.values()].flat()
+    const touched: Touched = {
+      blocks: relabelled.length === 0 && named.size === 0 ? recorded.changed : [...recorded.changed, ...relabelled, ...named],
+      parents: recorded.parents,
+      globals: recorded.globals || forced?.trash === true,
+    }
+    const counts = { read: recorded.changed.length + relabelled.length, lists: recorded.parents.length }
     if (
       this.coldReason === null &&
       recorded.changed.length > FULL_RENDER_FLOOR &&
@@ -437,7 +464,12 @@ export class OrgWriter {
       // it read from the index may have changed all the same.
       for (const file of this.held.values()) file.heard(reached.changes)
       const paths = forced === null ? reached.paths : new Set([...reached.paths, ...forced.paths])
+      for (const path of relabel.keys()) paths.add(path)
       const rendering = [...paths].map(path => this.held.get(path) ?? this.start(path, reached.changes))
+      for (const file of rendering) {
+        const ids = relabel.get(file.path)
+        if (ids !== undefined) file.heard({ blocks: new Set(ids), unreached: new Set(), library: false, definitions: false })
+      }
       let files = renderHeld(rendering)
       // A month's file that went or came may take its year's with it.
       if (files !== null) {
