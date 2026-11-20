@@ -673,6 +673,527 @@ is the first suspect: `valueReadsOf`), are part 2's next work, before part 3.
   changed, an index that won't open). Both were open for the second before
   a save in 2a; 2c makes the window as long as the catch-up.
 
+### Part 2d: a word typed and the catch-up inside their budgets, and the two gaps closed (planned 2026-11-20)
+
+The two misses that "Part 2, probed" found, measured to their causes and planned to the budgets, with the sixth call of part 2c closed at your word of 2026-11-20: both cases. The rename is `terminado` at 100k: 13,967 holders, and its Library month `library/2026-10.org` is 21.6 MB. The budgets are 250 ms for a gesture and 50 ms for a catch-up step. For scale, a frame is 16 ms and a delay feels slow from about 100 ms.
+
+What changes for you: nothing in Aleph's window. The folder's hidden `.aleph/` holds one more small file, `labels-behind.json`, only while a rename's rows are catching up. The index takes one migration (v42), with no rebuild. `LOAD_VERSION` stays 26. Desktop only.
+
+Three bugs on main were found while checking this plan, each confirmed by a run, and are fixed here (F5, F6, F7 below). F7 loses a value's name today and goes first.
+
+#### Read and measured
+
+**What ran (the measurements of 2026-11-20, kept):**
+1. **Last night's 100k probe, read again by scope.** Build c12fd51f, 103,436 blocks. Its saved counters (`probe2c-results/100k.json`).
+2. **The same probe at 28k, with CPU profiles.** Build 810eb94b, 28,348 blocks grown from a copy of showoff, 3,746 holders.
+3. **A bench of the writer alone.** A vitest file in a scratch worktree, never committed: the grown folder loaded, a full render standing in as every file's marked copy, the rename, then each step timed (its marks, its render, its UTF-8 bytes). At 28k (29,819 index blocks) and 56k (58,363), on main's code and on prototypes of the fixes below.
+4. **A prototype app at 56k.** It carried an early form of decisions 1, 2, 3, 4 and 8. 56,144 blocks, 7,490 holders, profiled. 249 unit tests in 17 files passed on it.
+5. **Encoding and reading the 11.1 MB Library month** under Aleph's own binary as Node (V8 15.2-electron, Node 24.20), and under Node 26.
+
+**What ran while this plan was written (small unit checks in a scratch worktree at 305f8d44, removed after):**
+6. The document's translator under three rules, on a node 52 values name (table below), then `document.test.ts` and `devices.test.ts` whole under the rule this plan takes: 74 tests passed in 16 s.
+7. A reload by heading of three edits made outside Aleph (F6, F7, and case A).
+8. A session with a trashed holder through a typed rename (F5).
+
+**A word typed: the longest hold on the main process.**
+
+| | Holders | Held | Of it, the document's translator |
+|---|---|---|---|
+| showoff (14k) | 1,864 | 274 ms | 252 ms |
+| 28k | 3,746 | 548 ms | 510 ms of 779 ms busy (profile) |
+| 100k | 13,967 | 1,746 ms | 1,664 ms, in one task |
+| 56k, prototype | 7,490 | **72 ms** | 32 ms over the whole gesture |
+
+- **Cause 1: the document's translator reads every holder.** `document/translator.ts`, `Translator.translate`, runs `for (const id of [...blocks]) for (const h of reader.holdersOf(id)) blocks.add(h)` at every save of the node's text. At 100k that was 13,967 reads of `projected` (731 ms) and 52,666 reads of holder rows. The rule exists for a value block written as its holders' line (`ownLine`).
+- **The same line runs when a value is set.** The document's trigger on `block_property_values` names the value's node as a changed block, so picking `terminado` on one task reads every holder of `terminado` too. Check 6: 53 reads with 52 holders on main, 3 under the rule below.
+- **The kept searches are ruled out.** `ipc:execute_search_query` was 80 ms over 2 calls at 100k.
+- **What holds next at 100k once the translator is fixed**, all under 250 ms, all growing with the holders: the node page's References read every holder at each read (`holderRefs`, `services/placements.ts`: 8 calls, 1,271 ms, about 160 ms a call); the task boxes' check, 33 ms; `SearchKeeper.fieldsNaming`, 15 ms.
+
+**The translator's rule, checked (check 6).** A node 52 values name, one of them with a label of your own, "bold task":
+
+| Step | Main | The condition alone, with today's lookup by exact label | This plan's rule |
+|---|---|---|---|
+| A word typed | 52 reads | 1 read | 2 reads |
+| Typed to `*bold* task` (its written label is "bold task") | 52 reads | 1 read, and **the document and the index apart** | 2 reads, alike |
+| Typed down to an empty name, then on | 52 reads | **51 reads each** | 2 reads |
+| A value naming the node set on one row | 53 reads | | 3 reads |
+
+The condition alone has two holes. A label of your own that equals the node's name once its emphasis marks are dropped reads as following (`reader.value` compares flattened labels), and the lookup by exact label misses it. A typing that passes through an empty name looks up the label `''`, which is every following holder.
+
+**The edit's end.**
+- At 100k, `settle_labels` took 64 ms. The 1,638 ms the probe reported is the slowest catch-up step (1,630 ms), inside the probe's measuring window. At 28k, the 438 ms is the 434 ms step.
+- At 56k on the prototype, the 272 ms is the first step: the holders' ordering query (168 ms) plus that step's save (74 ms).
+- The session's step log starts its clock in `save()`, so it leaves out `stepLabels`.
+
+**The catch-up, per step.**
+
+| Run | Steps | Median | Slowest | Over 50 ms | Files rendered a step |
+|---|---|---|---|---|---|
+| 100k app, as built | 92 | 113 ms | 1,630 ms | 91 | up to 63, for at most 3 written |
+| 28k app, as built | 27 | 56 ms | 434 ms | most | up to 24 |
+| 28k bench, as built | 27 | 37.5 ms | 118 ms | 7 | up to 28 |
+| 28k bench, heading files only | 27 | 21.0 ms | 35.4 ms | 0 | at most 4 |
+| 28k bench, heading files and creation order | 16 | 22.0 ms | 44.6 ms | 0 | at most 4 |
+| 56k bench, as built | 48 | 51.4 ms | 213 ms | 25 | up to 47 |
+| 56k bench, heading files and creation order | 31 | 32.6 ms | 53.0 ms | 2 | at most 4 |
+| 56k app, prototype | 31 | 47 ms logged, plus about 7 ms of marks unlogged | 95 ms, and the first step's 168 ms ordering | about 14 | at most 4 |
+
+Other measurements:
+- **Steps on the 11.2 MB month at 56k (bench), by holders a step:** 100 holders take 20 to 25 ms, 250 take 31 to 36 ms, 1,000 take 89 to 106 ms.
+- **First-step costs at 56k (bench):** the ordering query 19 to 51 ms (168 ms in the app); the same rows read in chunks of 2,000 by value rowid, 2.7 to 3.8 ms a chunk, and a sort of 7,488 in JavaScript 1 ms; heading files of 250 holders 3.4 to 5.7 ms; cutting the 11.1 MB copy 7 to 29 ms.
+- **Under Electron's V8:** every UTF-8 encoder takes 17 to 19 ms for 11.1 MB, about 1.65 ms a MB (Node 26 takes 2 to 3 ms). Posting the string to a worker thread takes 1.4 ms. Reading the file as UTF-8 takes 9.5 to 14 ms. Part 1c's "7 to 9 ms" for the bytes at 21.6 MB was measured under plain Node.
+- **Bytes written by the catch-up at 56k (bench):** 236 MB with 250 holders a step, 482 MB with steps sized to their files. A step sized to a large file takes fewer holders, so the file is written more times.
+
+**Causes of the steps' misses:**
+- **C2: holders marked as changed blocks.** A step marks its holders in `temp.org_changes`, so `touchedFiles` renders every file a holder is placed in. A value's label is written only in its holder's drawer, at its heading.
+- **C3: files with no marked copy render whole.** The rebuild's open writes every copy unmarked (`writeWorkspaceFiles`, `copies.replaceAll`). The first step into each file renders it whole: 58,049 rows and 1,630 ms at 100k.
+- **C4: the order sends steps back to the same file.** Holders are ordered by their first place's parent, a day. A month's pages come back once per grown year, 13 times at 100k.
+- **C5: the ordering is one query in the first step.** 168 ms at 56k in the app.
+- **C6: the bytes are encoded on the main process.** `EncodedText` runs there for every save, about 1.65 ms a MB under Electron.
+- **C7: a step's cost grows with its file.** About 1.0 to 1.4 ms a MB of the file (bench) plus 0.07 to 0.08 ms a holder; in the app, add the bytes (C6) and the landing, 3 to 6 ms.
+- **C8: a file's first touch reads and cuts its copy.** About 1 ms a MB to read under Electron, and 0.7 to 1.8 ms a MB to cut.
+
+**Found on the way:**
+- **F1: a renamed option leaves tags.org stale.** A tag's task setting writes its field and options as links with their names (`serialize-data.ts`, `link()` reads the node's text). `touchedFiles` never reaches the tag, and the held file compares its globals only when `tags.org` renders. In showoff this is `#tarefa`'s `:TASK_DONE: [[id:…][terminado]]`. Seen on the 28k bench: `tags.org` differs from a full render after the catch-up.
+- **F2: History's version scans files on the main process**, 237 ms over the 56k catch-up in runs of at most 35 ms. Within budget; watched at 100k.
+- **F3: `settle_labels` reads every value naming the node with a label of its own.** 78 ms at 56k with a cold cache.
+- **F4: a worktree outside the repo packages no `node_modules`** unless `npm_config_user_agent` names pnpm.
+- **F5: the trash file lags a typed rename (check 8).** A row in the trash that names the node keeps the old name in `.aleph/trash.org` through the whole catch-up. The idle check, 30 s later, logs "the trash file lagged the index" and writes it. No save after the edit's end names the node, and a step skips a holder no file writes.
+- **F6: a rename made in Emacs is never listed (check 7).** The reload reads a changed heading anew by deleting its row and inserting it, so the trigger on an update never fires. The index then shows the new name on every value, the holders' files keep the old one for good, and a rebuild reads them as labels of your own. Part 2's design names "a file changed in Emacs" among the renames that are listed.
+- **F7: a value with no heading of its own loses its name (check 7).** A value typed in a field and picked on two or more rows has no heading in the files: each row's line names it, `[[id:…][alta]]`. Edit one of those rows outside Aleph, and the reload drops the value's node and makes it again from the first stored label, which has been empty since part 2a. The node is left with no name, and the save after the reload writes `[[id:…][]]` into the other rows. On main since 2026-11-19.
+- **Case A, as it stands (check 7).** With a node renamed and its holders behind, an edit outside Aleph to a holder's heading stores the old name as that holder's own label.
+- **F8, read from the code, no run:** the kept open's compaction (`compactUnwritten`) makes a node again the same way as F7, from the first stored label.
+- **F9, read from the code, no run:** on a computer that doesn't write the files, `labels_behind` never empties, because only a landing that writes the files takes a node off it. Its rebuild behind the window then waits for good.
+
+#### Goal and non-goals
+
+**Goal.** At 100k (showoff grown, the probe's rename of `terminado`, 13,967 holders):
+- the main process's longest hold while typing is 250 ms or less;
+- its longest hold from the edit's end to the catch-up's last landing is 250 ms or less;
+- every catch-up step is 50 ms or less, counted from the step's start to its landing;
+- before the catch-up, every file equals a full render but for its holders' labels; after it, every file equals a full render, `tags.org` and the trash file included.
+
+**And at every size:**
+- **Case A.** A heading read anew from a file, while a node its values name is still catching up, keeps following the node.
+- **Case B.** A rebuild from the files after a quit or a crash mid-catch-up reads every holder still behind as following the node.
+- The index is, at every moment, what a load of the folder's files with the note builds.
+- A rename made outside Aleph is listed, and its holders' files catch up (F6).
+- A value with no heading keeps its name through a reload of a row holding it (F7).
+- The session's quit, waits and relaunch hold as `labels-catch-up.test.ts` holds them today, and the kept index, the document and the devices as their tests hold them.
+
+**Non-goals:**
+- The References' read of every holder, the task boxes' check, `fieldsNaming` and `settle_labels`' read: filed as E39, under budget at 100k.
+- A file past about 27 MB: no step can fit 50 ms while a save writes the whole file. 500k and a million wait for E30's follow-up.
+- A file changed outside Aleph still renders whole once (E30's cold path).
+- How many times the catch-up writes a large file (the question at the end): this piece keeps one save a step.
+- F8 and F9: filed, with their evidence.
+- A reload the files refuse by heading, with holders behind, still merges with the index's render, and a heading changed outside there still gets its copy beside it, as today. The copy's labels follow.
+- Part 3 onwards. The phone.
+
+#### Decisions already made
+
+**The typing.**
+
+1. **The document's translator reads a value's holders only when the value's block is, or was, their line; and when a node's names move, it reads the holders with a label of their own.**
+   - The holders' loop skips a block when `reader.ownLine(id) === null && this.store.projection(id) !== undefined`.
+   - The lookup by label (`valuesNaming`, `v.value = ?`) becomes `ownLabelled`: `SELECT DISTINCT bp.block_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE v.ref_block_id = ? AND v.value != ''`, run once for a block whose value names changed.
+   - Reason: a holder's record reads the node two ways alone (`reader.value`). One is the node's own line, which the condition covers: a block with a line has no record, so no projection. The other is whether a stored label follows a name, which only a stored label can change. A label stored empty always follows.
+   - Where: `document/translator.ts`, `Translator.translate`; `document/reader.ts`, new `hasHolders`.
+
+**The catch-up's steps.**
+
+2. **A step marks its holders for their heading files alone.** It fills a writer-side map, file to holders, and leaves `temp.org_changes` untouched. Each rendered file hears only its own holders. The holders stay in `touched.blocks`, and out of `asked`, because their place didn't change.
+   - Reason: a label is written only in its holder's drawer. Nothing else reads the marks: the change sets and the document have triggers of their own, History and the idle check go by the files a save changed, and a computer that doesn't write the files takes no step.
+   - Where: `org-sync/org-writer.ts`: a `relabel` field, `stepLabels`, `render`, `changed`.
+3. **The first step for a node names the node to the trash file (F5).** The writer keeps the nodes whose catch-up it starts, and the next render adds them to `touched.blocks`. The trash file's render reads every node a trashed row's values name, so it renders again with the new name, and the landing writes it before the org files and before the node leaves the list.
+   - Where: `org-writer.ts`, a `named` set beside `relabel`.
+4. **`touchedFiles` reaches a tag whose task setting names a changed block (F1).** Its own commit.
+   - Reason: a heading's text reads another block's name, which CLAUDE.md says joins `touchedFiles`.
+5. **Holders are taken in order of making, `created_at` then id**, gathered by value rowid in chunks over steps, sorted in JavaScript, each kept once.
+   - Reason: a Library page's file is its month of making, so a big file is caught up in one run and stays held. The one-statement ordering took 168 ms at 56k.
+   - A value added between two chunks needs no place in the list: its own write marks its holder, and that save writes the current name.
+   - Where: `org-writer.ts`. `gatherHolders` replaces `orderedHolders`; `Catching` gains `holders: string[] | null`, `gathered` and `after`.
+6. **A step's size follows a cost model.** A large file the writer doesn't hold is read in one step and cut in the next, before any step renders it.
+   - The read-ahead text is dropped by every `render()`, `reset()` and `uninstall()`, so a save, a reload or a rebuild between the two steps makes the step read again. A file cut and held hears every later save's changes, as any held file does.
+   - The rule takes at least one holder in every marking step, and a file asked to prime is held by the second ask, so no step loops.
+   - Where: `org-writer.ts`: `StepCosts`, `STEP_COSTS`, a pure `planStep`, the read-ahead copy, and the constructor's fifth parameter `{ costs?, sizeOf? }`.
+7. **The constants are fixed here**, from the measured app costs with the bytes off the main process (decision 9):
+   ```ts
+   export const STEP_COSTS: StepCosts = {
+     targetMs: 40, fixedMs: 6, renderMsPerMb: 1.2, readMsPerMb: 1.2, cutMsPerMb: 1.8, holderMs: 0.11,
+     maxHolders: 250, maxFiles: 4, minHolders: 25, gatherChunk: 2000, gatherRows: 4000, gatherInline: 2000,
+   }
+   ```
+   A file's size is its `org_files.size` in bytes; with no record it is 0 MB. A file up to about 5 MB takes 250 holders a step, as today.
+8. **`stepLabels` returns `'gathered' | 'read' | 'primed' | 'marked' | null`.** The session saves only after `'marked'`, times each step from before `stepLabels`, and logs the steps that write nothing. At a quit, the catch-up goes on past its hold until one step has written.
+   - Where: `workspace-session.ts`: `armCatchUp`, `catchUpNow`, and `save` gains an optional start time.
+9. **A large save's bytes are made on a thread of their own**, the last code step, in a commit of its own. The thread encodes each text to UTF-8 with the git header, hashes its blob id, and hands the bytes back by transfer. `EncodedText` encodes on first use. A settle (`SaveFlight.finish`) encodes on the main process whatever the thread hasn't made, and so does a flight whose thread fails or can't start.
+   - Reason: under Electron the encoding is 1.65 ms a MB, 35 ms at 21.6 MB. With it on the main process, a step fits 50 ms only in files up to about 14 MB, so the 100k goal needs it.
+   - Where: new `electron/main/save-bytes-worker.ts` and `electron/main/save-bytes.ts`; `org-file-state.ts` (`EncodedText`); `save-flight.ts`; `electron.vite.config.ts`; `index.ts`; the session's new last parameter `startSaveBytes`.
+10. **The rebuild's write of the folder marks its copies as the writer's render**, on the rebuild path alone.
+    - Reason: those copies are a full render of the index the session opens (C3).
+    - Traced: after that write the open runs `settleCopies` and `takePlaces` (widths, settings, graph places: no file reads them); the session then runs `applyLibraryView` (the serializer leaves the Library's view out) before the writer's triggers go in; the document's `intoIndex` runs after them, so the writer hears it. In the jobs process's open, the document's join is followed by a second `writeWorkspaceFiles`, whose `copies.write` unmarks each file it changes; a file it leaves alone still equals its render. A computer that doesn't write the files goes through `holdWorkspaceFiles`, which marks nothing.
+    - Where: `open-workspace.ts`, `writeWorkspaceFiles(…, markCopies = false)`, `true` only at the call after `rebuildInto`; `workspace-folder.ts`, `LastWritten.markRendered`.
+
+**The two gaps.**
+
+11. **The rule.** While a node is listed as behind, a label read from a file for a value naming it follows the node when the label is one of the names its holders' files may still hold. The label is then stored empty, as a following label is.
+    - Reason: before the rename, every such label followed (a label equal to the node's name is stored empty), so the old name in a holder's line is Aleph's own writing.
+    - One function applies it to a load and a reload: `followBehind`, new `services/labels-behind.ts`. The comparison is `labelIsName` (`services/value-labels.ts`): equal, or equal once flattened as the files write a label, the test `labelFollows` already makes.
+12. **The index keeps the names: `labels_behind_names (id, name)`, migration v42.** Two writers fill it:
+    - the trigger, replaced in v42, records the name from before, once, when a node enters the list: the name every holder's file holds then;
+    - the writer records, at every render, the name a holder rendered now would take (`writtenName`) for each listed node.
+    Between them the table holds every name a holder's file can hold. The names a typing passes through are never recorded, since no holder is written with them, so a label of your own that equals one stays yours.
+    - A node's names go with its row in `landed`.
+    - An index already mid-catch-up when v42 runs has no names for the nodes it lists until that catch-up ends, seconds into its first launch.
+13. **Case A needs the index alone.** `reloadByHeading` applies the rule to the headings it read anew, from `labels_behind` and its names. That covers the live reload and an open by heading on the kept index.
+14. **A rename a reload makes is listed (F6).** After it writes a heading whose name changed, the reload lists the node with the name it had (`listBehind`), as the trigger does for an update. The session's catch-up then writes the holders, and the windows hear them through `tellLabels`.
+15. **Case B needs the note: `.aleph/labels-behind.json`.** It is what the index lists, written out: `{ "<node id>": { "name": "<the name its holders are to show>", "was": ["<a name a file may still hold>", …] } }`, sorted by id, one node a line, through a temporary file renamed over it (`writeCopyText`). With no node behind there is no file.
+    - **Who writes it:** the session of the computer that writes the files (`role.writing`), and nobody else. It is no part of the copies' records (`aleph_file_state`) or of `device.json`: the index decides it, and the writer writes it again from the index whenever the two differ.
+    - **When, against the rename's own heading:** inside the landing tick of every save, before that save's files are renamed into the folder. A node enters the list in the write that renames it, and the first save after it is the one that writes its own heading, so the note names the node before any file shows the new name.
+    - **When a node leaves it:** in the landing tick of the step that wrote its last holder, after the files, their record and `writer.landed`. The note is also written at the session's open once the role is known, and when the computer takes the role.
+    - **A crash between the note and the files** leaves a node noted whose holders all hold its current name: a load finds nothing to follow. **A crash after the files and before the note's second write** leaves a node noted that is caught up: the next open of the kept index writes the note again from its list.
+    - **A quit** writes steps as today, and the note stays with what is still behind. **A relaunch** on the kept index goes on from its list. A relaunch that must rebuild reads the note.
+    - `name` is used only for a node with no heading in the files, whose stub a load would name from whichever holder it read first.
+16. **Every load takes the note as an option, `behind`.** `loadIntoSqlite` applies the rule to every value once the tree is written, names a listed node's stub from the note, and lists each node it found a stale label for, with its names, so the rebuilt index knows its files are behind. The open's write then brings the folder up to date, and the session's catch-up clears the list in steps that find nothing to write.
+    - Read from the folder by `openWorkspaceIndex` on the rebuild path, in this process and in the jobs process (`open-job.ts`), and by a reload the files refuse by heading, which rebuilds through the same open.
+    - The rebuild behind the window still waits for the list to empty. Its job also takes the session's list, so a build never reads a stale label as yours.
+    - History's reads of a past version and the backlog's script pass none. The script must render the files as they are: with the note it would refuse the folder while a catch-up is pending.
+17. **History.** A version waits while `labels_behind` lists a node (`versionWaits`), and the note is that list written out, so the two agree: no version is cut while the note names a node. On the rebuild path, when the note names a node, the files as found are no version of their own (`recordAll` is skipped): the version after the catch-up takes every file, as after a quit mid-catch-up on the kept index.
+18. **Other computers.** The note and the names are this computer's index and this folder's, and no record of them crosses in the document. Another computer learns the rename from the document, lists the node through its own trigger, and never writes the note. Its loads read the note when one is there. A rebuild on it takes the document's values over the files' afterwards (`intoIndex`), which keeps a following value by id, so it is right even when the folder's sync brings the note and the files out of order.
+19. **`LOAD_VERSION` stays 26.** A load of given files with no note builds what it built, and no folder holds a note until this build writes one, so no kept index needs a rebuild. The guard's digest moves once, because the index has a new, empty table: it is recorded again under version 26, with its reason beside it, as migration v37's was.
+20. **A value's node with no heading keeps its name through a reload (F7).** The reload remembers the text of each such node it drops, and a stub made again from a label stored empty takes that text. The first step, in a commit of its own.
+
+**The rest.**
+
+21. **The focused probe is committed** as `audit/rename.spec.ts`. `audit/playwright.config.ts` takes `testMatch` from `AUDIT_SPEC`, defaulting to `gestures.spec.ts`. Plain `pnpm efficiency` is unchanged.
+22. **Five of part 2c's six calls stand**, at your answer of 2026-11-20. This piece closes the sixth. It changes part 1's call "a file without a marked copy renders whole … after an open that wrote the folder (a rebuild)" on the rebuild path alone.
+
+#### Ordered steps
+
+Work in a worktree of your own (docs/testing.md, Working in a worktree): `git worktree add .claude/worktrees/ea15b-2d main`, then `bash packages/desktop/scripts/worktree-deps.sh`. Stage only your own files. Paths below are under `packages/desktop/electron/main/` unless they say otherwise. Run every test from the worktree's `packages/desktop`.
+
+1. **A value with no heading keeps its name (F7).**
+   - **Code, `org-sync/reload.ts`, `compareAndWrite`:**
+     - Beside `namedBefore`, add `const nameBefore = new Map<string, string>()` and `const contentOf = db.prepare('SELECT content FROM blocks WHERE id = ?').pluck()`.
+     - In `dropOwn`, in the loop over `valuesOf.all(id)`, before `dropBlock.run(ref)`: read `contentOf.get(ref)` and, when it is a string and `nameBefore` has no entry for `ref`, set it.
+     - `Touched` gains `names: ReadonlyMap<string, string>`; the call to `settle` passes `names: nameBefore`; `settleNamed` takes it as a last parameter.
+     - In `settleNamed`, `valued.push({ id, label: value })` becomes `valued.push({ id, label: value !== '' ? value : (names.get(id) ?? value) })`.
+   - **Test, `org-sync/reload.test.ts`:** `it('a value with no heading keeps its name when a row holding it is read anew')`. Its text: Root; Home holding "Row A" and "Row B", each with `:prio: [[id:V][alta]]`; Properties holding `prio` (`:TYPE: free`). No heading carries V's id. Load it into a fresh index (`loadFiles`), take `before` as `joinFolder(renderFolder(db).files).text` with the trash `renderTrash` gives, and for each of the two rows in turn: `after` is `before` with that row's title changed; `reloadByHeading(db, before, after, { syncTagTemplate: loadBroadcast })` on an index loaded from `before`; expect V's `content` to be `alta`, both values naming V stored `''`, and `graphDiff(graphOf(kept), graphOf(fresh))` empty against a fresh load of `after` (`./test-support.js`).
+   - **Check.** The test fails before the change, with V's content `''` (measured in check 7), and passes after. `pnpm test:guarded electron/main/org-sync/reload.test.ts electron/main/live-reload.test.ts` passes.
+   - **Commit:** `fix(reload): a value with no heading keeps its name when a row holding it is edited outside Aleph`.
+
+2. **The document reads no holder of a named node.**
+   - **Code.**
+     - `document/reader.ts`: add `hasHolders(id): boolean`, reading `SELECT EXISTS (SELECT 1 FROM block_property_values WHERE ref_block_id = ?)` through `statement`.
+     - `document/translator.ts`: the statement `valuesNaming` becomes `ownLabelled`, with the SQL of decision 1. In `translate`, the line `for (const label of apart(valuesWere, valuesNow)) for (const h of this.valuesNaming.all(id, label) as string[]) blocks.add(h)` becomes `if (apart(valuesWere, valuesNow).length > 0) for (const h of this.ownLabelled.all(id) as string[]) blocks.add(h)`.
+     - The line `for (const id of [...blocks]) for (const h of reader.holdersOf(id)) blocks.add(h)` becomes a loop that skips the id when `reader.ownLine(id) === null && this.store.projection(id) !== undefined`. Keep its comment, adding that a node the document keeps a record of reaches its holders through its names alone (EA15b part 2d).
+     - In the link loop, `reader.holdersOf(target).length > 0` becomes `reader.hasHolders(target)`.
+   - **Tests, in `document/document.test.ts`** (add `vi` to the vitest import):
+     - `it('reads none of the holders of a node 2,000 values name when a word is typed in it (EA15b part 2d)')`. Source: Root; Home holding "Phase 1" and "Tasks"; 2,000 rows under Tasks each with `:iniciativa: [[id:PHASE][Phase 1]]`; one more row with no value; Properties with `iniciativa` (`:TYPE: free`), shaped as `value-labels.test.ts`'s `phaseSource`. `withDocument(fn, source)`, then `doc.store.takeOutbox()`. Spy on `DocumentReader.prototype.block`. Four steps, each followed by `doc.settle()`, each expecting under 20 calls to `block` and `differences(documentState(doc.store), indexState(ctx.db))` empty: `updateBlock(ctx, PHASE, 'Phase 1 — Local', null, { labels: 'later' })`; `updateBlock(ctx, PHASE, '', null, { labels: 'later' })`; `updateBlock(ctx, PHASE, 'Phase 2', null, { labels: 'later' })` then `settleLabels(ctx, PHASE)`; and `addPropertyValue(ctx, { id: fieldRowId(ROW, INICIATIVA), blockId: ROW, propertyId: INICIATIVA }, '', PHASE)` on the row with no value.
+     - `it('a label of your own that a name equals once flattened follows while it does')`. The same shape with 3 holders, one of them written `:iniciativa: [[id:PHASE][bold task]]`. `updateBlock(ctx, PHASE, '*bold* task', null, { labels: 'later' })`, `doc.settle()`, differences empty; then `'*bold* tasks'`, settle, differences empty. It passes on main and guards the lookup this step replaces.
+     - `it('a value written as its holder's line, taken by a second row, is kept by id on both')`. A row A with `:link: [[https://example.org][Example]]`; find that value's block (`SELECT ref_block_id FROM block_property_values`), add it to a row B with `addPropertyValue`, `doc.settle()`, differences empty.
+   - **What already holds each case:** a label that follows, kept by id: "writes one record for a rename, whatever rows show the name". A value written as its holders' line, and a node that gains or loses its record: the writer's cases the document is held to after each save (`SEED_STOPS`: "after values, and a value written as its own line", "the own-line value linked to"). A first translation with no projection: "seeded, holds what the index holds", and the third device's join in `devices.test.ts`. The walks of both files hold the rest.
+   - **Check.** The first new test fails before the change (2,000 or more reads) and passes after. `pnpm test:guarded electron/main/document/document.test.ts electron/main/document/devices.test.ts` passes whole: its 74 tests passed under this rule in check 6.
+   - **Commit:** `perf(document): a word typed in a node many values name reads none of its holders`.
+
+3. **A task tag's options reach tags.org (F1).**
+   - **Code, `org-sync/org-writer.ts`, `touchedFiles`:** right after `const blocks = new Set(recorded.changed)`, when `recorded.changed` is non-empty, add each `tag_id` from `SELECT tag_id FROM tag_tasks WHERE field_id IN (SELECT value FROM json_each(@ids)) OR done_id IN (SELECT value FROM json_each(@ids)) OR todo_id IN (SELECT value FROM json_each(@ids))`, with a comment naming `:TASK_FIELD:`, `:TASK_DONE:` and `:TASK_TODO:`. Add the case to the function's list of what it reaches.
+   - **Test, `org-sync/org-writer.test.ts`:** `it('a rename of the option a tag's task setting names writes the tag's heading')`. Its source holds a tag with `:TASK: on`, `:TASK_FIELD: [[id:F][estado]]`, `:TASK_DONE: [[id:D][terminado]]` and `:TASK_TODO: [[id:T][activo]]`, and the definition F in Properties with the options D and T as its children, shaped as the corpus's task tag (`org-sync/corpus/workspace/tags.org` and `properties.org`). A writer with the folder as its base. Render once and land. Rename D, render, land: every file equals `renderFolder(db)`. Rename F the same way.
+   - **Check.** It fails before, on `tags.org`, and passes after. `pnpm test:guarded electron/main/org-sync/org-writer.test.ts` passes.
+   - **Commit:** `fix(org-sync): a rename of a task tag's field or option writes the tag's heading`.
+
+4. **A step marks heading files alone, and names its node to the trash file.**
+   - **Code, `org-writer.ts`:**
+     - Add `private relabel = new Map<string, string[]>()` and `private named = new Set<string>()`.
+     - `changed()` returns true when `this.relabel.size > 0`.
+     - In `stepLabels`, where a new `Catching` entry is made, `this.named.add(id)`. Put each picked holder under its heading file in `relabel`, and delete the `INSERT INTO ${CHANGES}` statement.
+     - In `render()`, take and clear `relabel` and `named` at the start. Add the holders and the named nodes to `touched.blocks`, and the holders to `counts.read`. In the by-file branch, add `relabel`'s paths to `paths` after `forced`. After `rendering` is built, call `file.heard({ blocks: new Set(ids), unreached: new Set(), library: false, definitions: false })` on each file `relabel` names.
+   - **Tests.**
+     - `org-sync/org-writer.test.ts`, in the "rename's holders written in steps" describe: `it('a step renders only its holders' heading files, never a file they are placed in')`. Its source is that describe's `source()` plus a row "Board" on Home holding each page again as a bare link line (`**** [[id:<page>]]`). For each step, the rendered paths are a subset of `months` and never `home.org`; once caught up, every file `same()`s `renderFolder(db)`. It fails before the change, because `home.org` renders.
+     - `labels-catch-up.test.ts`: `it('a row in the trash that names the node takes the new name with the first step')`. Write the folder again before `start()` with one more row on Home holding the value. After `settle(s)`, `trashBlock(ctx, <that row>)` and advance 1,500 ms. Spy on `console.error`. `updateBlock(ctx, NODE, 'Phase 1 — Local', null, { labels: 'later' })`, advance 1,000 ms, `settleLabels(ctx, NODE)`, advance 1,200 ms. Expect `behind(s)` 0 and `.aleph/trash.org`'s `:fase:` line to name `Phase 1 — Local`. Advance 40,000 ms: no error holding "lagged". It fails before the change on both (check 8).
+   - **Check.** `pnpm test:guarded electron/main/org-sync/org-writer.test.ts electron/main/labels-catch-up.test.ts electron/main/services/value-labels.test.ts` passes: 38 tests passed on the prototype in about 80 s.
+   - **Commit:** `perf(org-sync): a rename's catch-up renders its holders' heading files alone`.
+
+5. **Gather in steps, order by making, and size each step.**
+   - **Types and the pure plan, in `org-writer.ts`:**
+     - Export `StepCosts`, `STEP_COSTS` (decision 7) and `type LabelStep = 'gathered' | 'read' | 'primed' | 'marked'`.
+     - Export `planStep(next, fileOf, costs)`. It takes `next: Iterable<{ holder: string; file: string | null }>` and `fileOf(path) → { mb: number; held: boolean }`, and returns `{ kind: 'prime'; path } | { kind: 'mark'; byFile: Map<string, string[]>; taken: number }`. Its rule, exactly:
+       ```ts
+       let ms = costs.fixedMs, marked = 0, taken = 0, over = false
+       const byFile = new Map<string, string[]>()
+       for (const { holder, file } of next) {
+         if (file === null) { taken++; continue }
+         if (!byFile.has(file)) {
+           const f = fileOf(file)
+           const cost = costs.renderMsPerMb * f.mb + (f.held ? 0 : (costs.readMsPerMb + costs.cutMsPerMb) * f.mb)
+           if (byFile.size === 0) {
+             if (!f.held && costs.fixedMs + cost + costs.minHolders * costs.holderMs > costs.targetMs) return { kind: 'prime', path: file }
+             over = costs.fixedMs + cost + costs.minHolders * costs.holderMs > costs.targetMs
+           } else if (byFile.size >= costs.maxFiles || ms + cost + costs.holderMs > costs.targetMs) break
+           byFile.set(file, []); ms += cost
+         }
+         if (marked >= costs.maxHolders) break
+         if (!over && marked >= costs.minHolders && ms + costs.holderMs > costs.targetMs) break
+         byFile.get(file)!.push(holder); marked++; ms += costs.holderMs; taken++
+       }
+       return { kind: 'mark', byFile, taken }
+       ```
+   - **The writer's state:**
+     - The constructor gains `private readonly steps: { costs?: StepCosts; sizeOf?: (path: string) => number } = {}`. The size defaults to `readOrgFileRecords(db).get(path)?.size ?? 0`, the records read once a step.
+     - `Catching` becomes `{ name; holders: string[] | null; gathered: Array<{ id: string; made: number }>; after: number; at: number }`.
+     - Add `private ahead: { path: string; text: string } | null = null`. `render()`, `reset()` and `uninstall()` set it to null.
+   - **The gather.** Replace `orderedHolders` with `gatherHolders(db, id, entry, costs): number`. It reads chunks of `gatherChunk` rows until it has read `gatherRows` or a chunk comes back short, through:
+     ```sql
+     SELECT v.rowid AS r, bp.block_id AS id, COALESCE(b.created_at, 0) AS made
+       FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id
+       LEFT JOIN blocks b ON b.id = bp.block_id
+      WHERE v.ref_block_id = ? AND v.value = '' AND v.rowid > ? ORDER BY v.rowid LIMIT ?
+     ```
+     When the gather ends, sort by `made`, then id, keep each holder once, set `entry.holders`, and clear `gathered`. Return the rows read.
+   - **`stepLabels(): LabelStep | null`.** It returns null when nothing is due. For each due node:
+     1. Make a new entry if the name moved, and add the node to `named`.
+     2. If its holders aren't gathered: when this step has marked anything or finished a node, end the step. Otherwise gather, and return `'gathered'` unless the gather ended having read `gatherInline` rows or fewer.
+     3. Plan over a generator of `{ holder, file: where.headingFile(holder) }` from `entry.at`.
+     4. On `'prime'`: if `this.ahead?.path` is that path, make `new HeldFile(this.db, path, this.ahead.text)`, call `this.keep([file])`, clear `ahead`, and return `'primed'`. Otherwise read `this.base(path)`. When it gives a text, set `ahead` and return `'read'`. When it gives null, plan again with that path's `held` set to true (a whole render).
+     5. Add `plan.taken` to `entry.at` and merge `plan.byFile` into `relabel`.
+     6. Push the node to `finished` when its holders are done.
+     7. Break after a node that marked holders: a step marks one node's holders.
+
+     Then set `this.stepped` and return `'marked'`.
+   - **Session, `workspace-session.ts`:**
+     - In `armCatchUp`'s timer: `const at = performance.now(); const step = writer.stepLabels()`. Null calls `caughtUp(false)`. `'marked'` calls `save('aleph', false, true, at)`. Any other kind logs and calls `armCatchUp()`.
+     - `catchUpNow`'s loop becomes:
+       ```ts
+       let wrote = false
+       for (let n = 0; n < steps; n++) {
+         if (n > 0 && performance.now() >= deadline && (wrote || !closing)) break
+         const at = performance.now()
+         const step = writer.stepLabels()
+         if (step === null) break
+         if (step !== 'marked') continue
+         save('aleph', true, true, at)
+         wrote = true
+         if (catchTimer !== null) clearTimeout(catchTimer)
+         catchTimer = null
+       }
+       ```
+     - `save` takes `start = performance.now()` as a fourth parameter, used for `timing.start`.
+     - Log lines: `[org] a step of a rename's catch-up read ${n} of its holders in ${ms} ms` for `'gathered'`, and `[org] a step of a rename's catch-up read ${path} (${mb} MB) in ${ms} ms` for `'read'` and `'primed'`, with `(cut)` after the path for `'primed'`.
+   - **Tests:**
+     - In `org-writer.test.ts`, the existing step test expects `toBe('marked')` where it expected `true`, and `toBeNull()` where it expected `false`.
+     - Add a `describe('a step's plan')` with pure cases: a held file of 21.6 MB takes 73 holders; one of 21.6 MB the writer doesn't hold gives `{ kind: 'prime' }`; a held file of 30 MB takes 250; a second file whose read, cut and render would pass the target ends the step before it; six files of 0 MB stop at four; holders with no file are counted in `taken`; a file of 1.4 MB the writer doesn't hold takes 250; an empty list gives a mark with nothing taken.
+     - Add a writer case with `{ costs: { ...STEP_COSTS, gatherChunk: 4, gatherRows: 8, gatherInline: 4 }, sizeOf: p => (p === 'library/2026-03.org' ? 30 * 1_048_576 : 0) }` on the 18-holder source, base from the folder map. The kinds come in this order: `gathered`, `gathered`, `marked` (January and February), `read`, `primed`, `marked` (March alone), `marked` (April to June), then null. Every file equals a full render, and `labels_behind` is empty.
+     - Add a writer case for the read-ahead: on the same costs, take steps until one returns `'read'`; change a row in March's file with `updateBlock`, `render()` and land; the next step returns `'read'` again; go on to the end, and every file equals a full render.
+     - In `labels-catch-up.test.ts`, the first and third cases ("writes the node at once…" and "a quit mid-catch-up…") now expect, after the first step: the months `i < 3` with the new name, the others with the old one, and `'home.org': ['Phase 1 — Local']`. Holders in order of making put the task on Home (made 2026-01-05) in the first step. Fix their comments to match.
+     - In `value-labels.test.ts`'s 10,000-holder catch-up, time every step, render and land only after `'marked'`, expect 40 marked steps, keep the median under 50 ms, and expect `out.rendered <= 4` at each marked step.
+     - In `statement-scans.test.ts`, add `it('a step of a rename's catch-up reads no table whole')`. Outside recording: rename `id(1)` (which the `partner` values name), install an `OrgWriter`. Record `writer.stepLabels()` until it returns `'marked'`, expect no whole scans, then rename `id(1)` back.
+   - **Check.** `pnpm test:guarded electron/main/org-sync/org-writer.test.ts electron/main/labels-catch-up.test.ts electron/main/services/value-labels.test.ts electron/main/services/statement-scans.test.ts` passes. `pnpm typecheck` passes.
+   - **Commit:** `perf(org-sync): a rename's catch-up gathers its holders in steps and sizes each step to its files`.
+
+6. **The rebuild marks its copies.**
+   - **Code.**
+     - `workspace-folder.ts`: add `LastWritten.markRendered(paths: Iterable<string>)`, which reads the marks, adds the paths and saves them once.
+     - `open-workspace.ts`: `writeWorkspaceFiles` gains a ninth parameter `markCopies = false`. After `copies.replaceAll(files)`, when `whole && markCopies`, call `copies.markRendered(files.keys())`. Pass `true` only at the call after `rebuildInto` (the line under "What the repair passes changed reaches the files").
+   - **Tests, in `open-workspace.test.ts`.**
+     - `it('a rebuild marks the copies it writes as the writer's render')`: after `open(dir, org, options())` (path `rebuilt`), `new LastWritten(lastWrittenDir(dir)).rendered(p)` equals the folder's file for every `p` in `readOrgFileRecords(db)`.
+     - In the case "writes an edit the file lacks when Aleph stopped…", the written file's copy stays unmarked (`rendered` gives null).
+   - **Check.** `pnpm test:guarded electron/main/open-workspace.test.ts electron/main/org-sync/kept-index.test.ts electron/main/open-offload.test.ts electron/main/labels-catch-up.test.ts` passes (76 tests passed on the prototype).
+   - **Commit:** `perf(open): a rebuild's copies are the writer's render, so a first save starts from them`.
+
+7. **The names in the index, the rule, and the reload (case A, F6).**
+   - **The migration, `db/migrations/v42.ts`,** imported and appended in `db/migrations/index.ts`. If v42 is taken when you start, take the next free number, and use it wherever this plan says v42.
+     ```sql
+     CREATE TABLE labels_behind_names (id TEXT NOT NULL, name TEXT NOT NULL, PRIMARY KEY (id, name)) WITHOUT ROWID;
+     DROP TRIGGER labels_behind_renamed;
+     CREATE TRIGGER labels_behind_renamed AFTER UPDATE OF content, kind ON blocks
+       WHEN aleph_value_label(OLD.content, OLD.kind) IS NOT aleph_value_label(NEW.content, NEW.kind)
+         AND EXISTS (SELECT 1 FROM block_property_values WHERE ref_block_id = NEW.id AND value = '')
+     BEGIN
+       INSERT INTO labels_behind_names (id, name)
+         SELECT NEW.id, aleph_value_label(OLD.content, OLD.kind)
+          WHERE NOT EXISTS (SELECT 1 FROM labels_behind WHERE id = NEW.id)
+            AND NOT EXISTS (SELECT 1 FROM labels_behind_names WHERE id = NEW.id AND name = aleph_value_label(OLD.content, OLD.kind));
+       DELETE FROM labels_behind WHERE id = NEW.id;
+       INSERT INTO labels_behind (id) VALUES (NEW.id);
+     END;
+     ```
+     The statements stand in this order, and none takes a conflict clause: an outer upsert's would override it (the writer's own triggers say why). Its header says what the table holds and who fills it (decision 12).
+   - **`services/value-labels.ts`:** add `labelIsName(label: string, name: string): boolean`, false when `name` holds `[[`, else `label === name || flattenOrgLabel(label) === flattenOrgLabel(name)`. `labelFollows` calls it with `nodeValueLabel(content, kind)`.
+   - **New `services/labels-behind.ts`:**
+     - `export interface BehindEntry { name: string; was: string[] }`.
+     - `writtenName(db, id): string | null`, moved from `org-writer.ts` with its comment; the writer imports it.
+     - `recordWrittenNames(db): void`: for each id of `SELECT id FROM labels_behind`, when `writtenName` gives a name, `INSERT OR IGNORE INTO labels_behind_names (id, name) VALUES (?, ?)`.
+     - `clearBehind(db, id): void`: deletes the id's rows from `labels_behind` and `labels_behind_names`.
+     - `listBehind(db, id, was: string | null): void`: nothing when no value names `id` (`SELECT EXISTS (SELECT 1 FROM block_property_values WHERE ref_block_id = ?)`). Otherwise: when `was` is a string and `labels_behind` holds no row for `id`, `INSERT OR IGNORE` the name; then delete the id's row from `labels_behind` and insert it again, as the trigger does.
+     - `behindNote(db): Map<string, BehindEntry>`: each id of `labels_behind` in rowid order whose `writtenName` is a string, with that name and its names sorted.
+     - `followBehind(db, note: ReadonlyMap<string, BehindEntry>, now: number, holders?: ReadonlySet<string>): string[]`: for each entry, read `SELECT v.id, v.value, bp.block_id AS holder FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE v.ref_block_id = ? AND v.value != '' AND NOT EXISTS (SELECT 1 FROM property_definitions pd WHERE pd.id = bp.property_id AND pd.type = 'date')`; for each row whose holder is in `holders` (every row with none given) and whose value `labelIsName` one of `entry.was`, `UPDATE block_property_values SET value = '', updated_at = ? WHERE id = ?`. It returns the ids it emptied a label for.
+     - `seedBehind(db, note, ids: Iterable<string>): void`: for each id that has a block, `INSERT OR IGNORE INTO labels_behind (id)` and each of its `was` into `labels_behind_names`.
+   - **The writer, `org-sync/org-writer.ts`:** in `render()`, right after `const recorded = this.drain()`, call `recordWrittenNames(db)`. In `landed`, the `DELETE FROM labels_behind` becomes `clearBehind(db, id)`.
+   - **`services/take-away.ts`:** `KEPT_FROM` gains `'labels_behind_names'`.
+   - **The load, `org-sync/load.ts`:**
+     - `LoadOptions` gains `behind?: ReadonlyMap<string, BehindEntry>`, documented: the note a rename's catch-up left in the folder (EA15b part 2d).
+     - In `loadIntoSqlite`, right after `writeTagFieldSettings(db, definitions)`: `const stale = opts.behind === undefined ? [] : followBehind(db, opts.behind, now)`. Right after `runRepairPasses(…)`: `if (opts.behind !== undefined) seedBehind(db, opts.behind, stale)`.
+     - `settleUnheadedBlocks` gains a fourth parameter `behind?: ReadonlyMap<string, BehindEntry>`. In its loop over `propLinked`, the stub's label is `behind?.get(uuid)?.name ?? label`. `runRepairPasses` passes `opts.behind`; `compact.ts` passes none.
+     - `org-sync/load-files.ts`: `loadFiles`' options gain `behind?`, passed through.
+   - **The reload, `org-sync/reload.ts`, `compareAndWrite`:**
+     - Add `const nameOf = db.prepare('SELECT content, kind FROM blocks WHERE id = ?')` and `const wasNamed = new Map<string, string>()`. In `dropOwn(id)`, before `dropBlock.run(id)`, when `a.byId.has(id)` and `nameOf.get(id)` gives a row, set `wasNamed` to its `nodeValueLabel`.
+     - Right after `writeTagFieldSettings(db, a.definitions, scope)`: for each `[id, was]` of `wasNamed`, when `nameOf.get(id)` gives a row whose `nodeValueLabel` differs from `was`, call `listBehind(db, id, was)`. Then call `followBehind(db, behindNote(db), now, own)`.
+   - **Tests.**
+     - `services/value-labels.test.ts`: `it('keeps the names a holder's file can hold, and none a typing passes through')`. On `phaseSource()` with a writer installed: three typing saves (`{ labels: 'later' }`) through "Phase", "Phase 1 —", "Phase 1 — Local", a render after each; `labels_behind_names` holds `Phase 1` alone. `settleLabels`, render: it holds `Phase 1` and `Phase 1 — Local`. A rename with no deferral to "Phase 2", render: three names. Run the catch-up to its end: the table is empty.
+     - `org-sync/reload.test.ts`:
+       - `compare()` loads `fresh` with `behind: behindNote(kept)`, read after the reload, and its header says so: a reload builds what a load of the new text with the note builds.
+       - `it('a rename made outside is listed, and its values follow')`: the text of step 1's shape with a headed node "Phase 1" and two rows naming it. `after` retitles the node. Expect `labels_behind` to hold the node, `labels_behind_names` to hold `Phase 1`, both values stored `''`, and the index equal to a fresh load of `after` with the note. Without the note, the fresh load's values read `Phase 1`: assert that too, so the test says what the note is for.
+       - `it('a holder read anew while its node is behind keeps following it (case A)')`: load, render `before`, rename the node in the index with `updateBlock` (the trigger lists it), then reload `before` to `after`, where `after` changes one holder's title and keeps its `[[id:…][Phase 1]]` line. Expect that holder's value stored `''`, and a label of your own on the other row, written `[[id:…][Fase um]]` in both texts, still `Fase um`.
+     - `org-sync/load-version.test.ts`: with the migration alone in place, run it once: it fails and prints a digest D. Record `{ version: 26, digest: 'D' }`, and add to the comment above it: "Its digest moved without a raise with migration v42 (EA15b part 2d): an empty table, `labels_behind_names`. A load of files with no note fills it with nothing, so a kept index holds what a load builds." With the rest of this step in place it must still pass on D.
+     - `services/take-away.test.ts` passes with the new table named.
+   - **Check.** The two reload cases fail before (measured in check 7: the node unlisted, the holder's value `Phase 1`). `pnpm test:guarded electron/main/org-sync/reload.test.ts electron/main/services/value-labels.test.ts electron/main/org-sync/load-version.test.ts electron/main/services/take-away.test.ts electron/main/org-sync/org-writer.test.ts electron/main/labels-catch-up.test.ts electron/main/live-reload.test.ts electron/main/org-sync/kept-index.test.ts electron/main/document/document.test.ts electron/main/document/devices.test.ts` passes. `pnpm typecheck` passes.
+   - **Commit:** `fix(reload): a row read anew while its node's rename catches up keeps following it; a rename made outside is listed`.
+
+8. **The note, and a rebuild that reads it (case B).**
+   - **New `electron/main/labels-note.ts`:**
+     - `LABELS_NOTE_FILE = 'labels-behind.json'`.
+     - `renderLabelsNote(note): string`: `''` for none, else `objectText` of `[id, JSON.stringify({ name, was })]` (`workspace-files.ts`).
+     - `parseLabelsNote(text): Map<string, BehindEntry>`: an object whose every value has a string `name` and an array of strings `was`; anything else throws.
+     - `readLabelsNoteText(folder): string` (`readText`; `''` when missing) and `readLabelsNote(folder): Map<string, BehindEntry>`: empty when missing, and empty with one logged line when it can't be read or parsed.
+     - `writeLabelsNote(folder, text): void`: `''` removes `.aleph/labels-behind.json` (`rmSync`, `force`), anything else goes through `writeCopyText`.
+   - **The session, `workspace-session.ts`:**
+     - Add `let noteText: string | null = null` and:
+       ```ts
+       const syncLabelsNote = () => {
+         if (stopped || !db.open || !role.writing) return
+         try {
+           const text = renderLabelsNote(behindNote(db))
+           noteText ??= readLabelsNoteText(folder)
+           if (text === noteText) return
+           writeLabelsNote(folder, text)
+           noteText = text
+         } catch (err) {
+           console.error('[org] the note of a rename's catch-up could not be written:', err)
+         }
+       }
+       ```
+     - Call it in `commit`, right before `last.unmark(changes.keys())`, and again right after `writer.landed(labels)`. In `landSave`'s branch for `changes.size === 0`, call it before `trashFile.write(trash)` and after `writer.landed(labels)`. Call it at the open's end, right after `roleDecided = true`, and in `roleHooks.took`, after `copies.taken()`.
+     - The `load` the session hands the open becomes `(db, content, trash, behind) => loadFiles(db, content, { zone, ...(trash === undefined ? {} : { trash }), ...(behind === undefined ? {} : { behind }) })`.
+     - `rebuildBehind`'s `startRebuild({ dir, name, ...files })` gains `behind: [...behindNote(db)]`.
+   - **The open, `open-workspace.ts`:**
+     - `OpenOptions.load` becomes `(db, content, trash, behind) => void`, the fourth parameter a `ReadonlyMap<string, BehindEntry>`.
+     - On the rebuild path, before `recordAll`: `const behind = readLabelsNote(folder)`. `recordAll` runs only when `behind.size === 0`, with a comment naming decision 17. `rebuildInto`'s load becomes `(d, c) => opts.load(d, c, trash, behind)`.
+   - **`open-job.ts`:** its `load` takes the fourth parameter and passes `behind` to `loadFiles`.
+   - **`rebuild-behind.ts`:** `RebuildJob` gains `behind?: Array<[string, BehindEntry]>`; `buildBehind` passes `behind: new Map(job.behind ?? [])` to `loadFiles`.
+   - **Tests.**
+     - New `labels-note.test.ts`: a note renders sorted by id, one node a line, and parses back; an empty one renders `''` and its write removes the file; a file that isn't the shape reads as none.
+     - `labels-catch-up.test.ts`:
+       - In the first case: after the rename's save, `readLabelsNote(folder())` holds NODE with `was` `['Phase 1']`; at the end the file is gone.
+       - `it('a rebuild from the files after a quit mid-catch-up reads every holder as following (case B)')`. As the third case up to `await s.quit(0)`. The note holds NODE. Remove the index with `removeIndex(workspaceIndexDir(app(), folder()))` and `start()` again. Expect at once: every value naming NODE stored `''`, and `behind(s)` 1. Advance 1,100 ms, then 40,000 ms: `behind(s)` 0, `filesSay()` all `Phase 1 — Local`, the note gone, `divergence()` false, and after `settled(s)`, `halfVersions()` empty. Before this step it fails on the values of the files still behind, and on `halfVersions()`.
+       - `it('an edit outside Aleph to a holder still behind keeps following (case A)')`. Rename with `{ labels: 'later' }` and advance 1,000 ms, so the files keep the old name while the typing defers it. Change "Page 6.0" to "Page 6.0, edited in Emacs" in `library/2026-06.org` with `writeFileSync`. Advance 6,000 ms, past the watch's poll. Expect every value naming NODE stored `''` and no block whose text holds "(conflict". Then `settleLabels`, advance 2,000 ms: `filesSay()` all the new name, `behind(s)` 0.
+     - `open-workspace.test.ts`: `it('a rebuild reads the note of a rename's catch-up')`: a folder whose node reads "New" while two rows' lines read `[[id:…][Old]]`, with `.aleph/labels-behind.json` naming the node, `was` `['Old']`. `open` with a `load` that passes `behind` on: both values stored `''`, `labels_behind` holds the node, and the open's write leaves both lines reading `New`. With the same folder and no note, the values read `Old`.
+     - `live-reload.test.ts`: beside "reloads nothing for the phone's snapshot", `it('reloads nothing for the note of a rename's catch-up')`: write `.aleph/labels-behind.json` by hand, wait as that test waits, expect no reload.
+   - **Check.** `pnpm test:guarded electron/main/labels-note.test.ts electron/main/labels-catch-up.test.ts electron/main/open-workspace.test.ts electron/main/open-offload.test.ts electron/main/rebuild-behind.test.ts electron/main/live-reload.test.ts electron/main/writer-role.test.ts electron/main/org-sync/kept-index.test.ts electron/main/history/session-history.test.ts electron/main/workspace-jobs.test.ts` passes. `kept-index.test.ts` is unchanged: it writes its files whole, so no holder is behind in it, and the kept index mid-catch-up is held to a rebuild by the new case B test.
+   - **Commit:** `fix(open): a rebuild from the files reads the rows a rename left behind as following it`.
+
+9. **The bytes off the main process.**
+   - **The worker, `electron/main/save-bytes-worker.ts`.** On `{ id, texts: Array<[path, string]> }`, for each text: `size = Buffer.byteLength(text)`, `head = \`blob ${size}\0\``, `buf = Buffer.allocUnsafeSlow(head.length + size)`, the header written as latin1 and the text as utf8, `blob = createHash('sha1').update(buf).digest('hex')`. It posts `{ id, made: Array<[path, blob, ArrayBuffer, size]> }` with each `buf.buffer` in the transfer list, or `{ id, error }`.
+   - **The main side, `electron/main/save-bytes.ts`.** `startSaveBytes(workerPath): { encode(texts): Promise<Map<string, { framed: Buffer; blob: string; size: number }>>; stop(): void }`, on the pattern of `map/tile-cuts.ts`: lazy, `unref`, pending answers rejected on an error or an exit.
+   - **Wiring.** `electron.vite.config.ts` gains the entry `'save-bytes-worker': 'electron/main/save-bytes-worker.ts'`. `index.ts` passes `() => startSaveBytes(path.join(__dirname, 'save-bytes-worker.js'))` as `createWorkspaceSession`'s new last parameter, `startSaveBytes?: () => SaveBytes`, documented "the save thread; without it the main process makes a save's bytes (tests)". The session starts the thread at its first save that flies and stops it at close.
+   - **`EncodedText` (`org-file-state.ts`).** Its bytes are made on first use of `bytes`, `blob()` or `blobNow()`. Add `took(framed: Buffer, blob: string, size: number)`, which keeps the first bytes it is given and sets `bytes` to `framed.subarray(framed.length - size)`, and `get made(): boolean`.
+   - **`save()`.** Sum `text.length` to compare with `poolBytes`, without touching the bytes.
+   - **`SaveFlight`.** `FlightSteps` gains an optional `encode`. When it is given, `run()` first sends the texts whose bytes aren't `made`, and `took()`s the answers; a rejection is logged ("the save thread failed; its bytes are made here") and the flight goes on, each text encoding on the main process as today. After the await, `if (this.over) return`. `finish()` is unchanged.
+   - **Tests.**
+     - New `electron/main/save-bytes.test.ts`. Start the thread through `test-support/tsx-worker.mjs` with `ALEPH_TSX_WORKER_ENTRY` pointing at `save-bytes-worker.ts`, as `services/search-runs.test.ts` does. Encode an ASCII text, an accented one, one with an emoji, and 3 MB of text: each answer's bytes equal `new EncodedText(t).bytes` and its blob equals `blobId(t)`. A flight with the thread lands the same changes and blobs as one without. A flight whose `encode` rejects lands them too. A flight finished while its `encode` is pending lands once.
+     - `save-pool.test.ts` gains a case with `startSaveBytes`: a 2 MiB file lands equal to its render, its record's blob is `blobId(text)`, and its `EncodedText` took the thread's bytes.
+   - **Check.** `pnpm test:guarded electron/main/save-bytes.test.ts electron/main/save-pool.test.ts electron/main/idle-check.test.ts electron/main/live-reload.test.ts electron/main/rebuild-behind.test.ts electron/main/workspace-files.test.ts electron/main/writer-role.test.ts electron/main/history/session-history.test.ts electron/main/nothing-for-nothing.test.ts electron/main/labels-catch-up.test.ts` passes.
+   - **Commit:** `perf(save): a large save's bytes are made on a thread of their own`.
+
+10. **The probe.**
+    - **The spec, `audit/rename.spec.ts`.** Start from the planning session's probe, `/private/tmp/claude-501/-Users-migueltavares-Documents-claude-aleph/ebff0164-b621-49a0-9448-c19e967c103a/scratchpad/ea15b-plan/probe/rename-profile.spec.ts`. If that file is gone, stop and ask the main session for it. Changes: imports from `./harness.js` and `./targets.js`; results under `audit/results/<label>-rename.json`; it parses three log shapes (the save line already in use, the gather line, the read or cut line); it records each step's main-process ms and kind, the files rendered and rows read, the bytes written, the count over 50 ms and the slowest step; it measures "the edit ended" with `{ max: 600_000, settle: true }`, so its `held` covers the edit's end and the whole catch-up; after it, it waits 35 s and fails when the run's log holds `differs from a full render` or `lagged the index`.
+    - **The config.** `audit/playwright.config.ts` gains `testMatch: process.env['AUDIT_SPEC'] ?? 'gestures.spec.ts'`.
+    - **Check.** `env -u ELECTRON_RUN_AS_NODE AUDIT_SPEC=rename.spec.ts AUDIT_APP=<scratch build> AUDIT_WORKSPACE=<scratch>/ws28k AUDIT_LABEL=rename-28k TMPDIR=<scratch> pnpm efficiency` prints the step lines and saves the results.
+    - **Commit:** `test(audit): a probe of a rename and its catch-up`.
+
+11. **Measure, then write it down.** Run Verification below. Then update:
+    - **`docs/plans/ea15-the-budgets.md`**: a "Part 2d, built" paragraph, with the numbers at 28k, 56k and 100k, the bugs found and fixed, and the calls below.
+    - **`docs/efficiency-audit.md`**: E22 measured again. New **E39**: "a save of a node's text still reads its holders: the References' list about 160 ms a read at 100k, the task boxes' check 33 ms, the kept searches' field lookup 15 ms, the edit's end's own-label read 78 ms at 56k". New **E40**: "a catch-up writes a large file once a step: about 2 GB for the 21.6 MB month at 100k". E30: "under Electron the bytes cost 1.65 ms a MB on the main process; part 1c measured them under Node; part 2d moves them to a thread". One line for what a save now costs the note: one read of `labels_behind` at its render and two at its landing.
+    - **`docs/testing.md`**, Working in a worktree: the build line prefixed with `npm_config_user_agent="pnpm/9.0.0 npm/? node/$(node -v) darwin arm64"`.
+    - **`CLAUDE.md` is the main session's to change**, with you. The text it needs is at the end of this plan, under "For CLAUDE.md".
+
+    Read `git diff` of each document before staging it. **Commit:** `docs(ea15): part 2d measured; E39 and E40 filed`. No version raise, no tag, and no backlog change: EA15 has not shipped.
+
+#### Verification
+
+| Run | Command (in `packages/desktop` of the worktree) | Expect | Takes | Memory |
+|---|---|---|---|---|
+| Unit, per step | the `pnpm test:guarded …` lines in each step | all pass; `workspace-trash.test.ts` ("lags the index") and `list-kept.test.ts`'s late-sort walk fail on main already and are outside these lists | seconds to about 1.5 min each | under the guard's 2.5 GB |
+| Types | `pnpm typecheck` | clean | about 1 min | about 1 GB |
+| Scratch build | `node_modules/.bin/electron-vite build && npm_config_user_agent="pnpm/9.0.0 npm/? node/$(node -v) darwin arm64" node_modules/.bin/electron-builder --mac --dir $(node scripts/aleph-version.mjs --builder) --config.directories.output=$SCRATCH/release` | `Resources/app.asar.unpacked` present, and `save-bytes-worker.js` beside the main bundle | about 2 min | about 1.5 GB |
+| E2E (the harness sends every save through the pool, and after step 9 through the save thread) | `env -u ELECTRON_RUN_AS_NODE E2E_APP=$SCRATCH/release/mac-arm64/Aleph.app/Contents/MacOS/Aleph node_modules/.bin/playwright test e2e/link-label.spec.ts e2e/other-names.spec.ts e2e/tag-names.spec.ts e2e/history.spec.ts e2e/live-reload.spec.ts e2e/property-value-pills.spec.ts e2e/undo-gestures.spec.ts --workers=1`, once after step 8 and once after step 9 | all pass; the harness checks every save against a full render and every reload against a fresh load | about 3 min each | about 1 GB |
+| Probe at 28k | grow first: `pnpm grow-workspace --from $SCRATCH/showoff-copy --blocks 25000 --out $SCRATCH/ws28k`, the copy made by `rsync` from the live folder without `.aleph/history`, `devices`, `document` and `snapshot.json`; then step 10's command | typing held under 100 ms; edit's end and catch-up held under 100 ms; every step under 50 ms (expect 15 to 35); no step "nothing to write"; no divergence; no trash lag | about 7 min | about 1 GB |
+| Probe at 56k | `--blocks 56000`, label `rename-56k` | typing under 120 ms (72 on the prototype); every step under 50 ms; the 11.2 MB month read in about 14 ms, cut in about 20, held steps about 187 holders and 30 to 45 ms | about 12 min | about 1.5 GB |
+| Probe at 100k | `--blocks 100000`, label `rename-100k`, only when `vm_stat` shows free plus inactive of 4 GB or more and no other heavy run | typing 250 ms or less (expect 150 to 200: the References' reads); edit's end and catch-up 250 ms or less; every step 50 ms or less (expect 35 to 45 on the 21.6 MB month, about 73 holders a step; its read about 26 ms, its cut about 39 ms) | about 25 min | about 2.5 GB |
+
+`pnpm efficiency` (the catalogue) doesn't run for this piece. At its next full run, at EA15b's end, "type a word in a node many values name" must hold 250 ms or less at 100k. The full unit suite waits for EA15's end, after asking.
+
+#### Risks and stop conditions
+
+This is the save path. A slip writes a file that differs from what you made, so stop and report on any of these:
+
+- **A divergence.** Any `org-write-divergence.log`, any `differs from a full render` or `lagged the index` line in a probe or e2e log, or `org-writer.test.ts`, `labels-catch-up.test.ts`, `kept-index.test.ts`, `reload.test.ts`, `document.test.ts` or `devices.test.ts` failing. Change no existing assertion beyond the ones steps 5 and 7 name.
+- **A test this plan says fails before its change passes before it.** The claim behind the step is wrong: steps 1, 4 and 7 rest on checks 7 and 8.
+- **`reload.test.ts`'s walks fail after step 7.** The reload and the load disagree on a case this plan didn't read. Report the seed and the edit.
+- **The load version's digest.** In step 7, the digest with the whole step in place differs from D, the one the migration alone gave. Something changed what a load builds: stop before recording it.
+- **The note written by a computer that doesn't write the files**, or a `writer-role.test.ts` failure after step 8.
+- **The thread's output differs.** `save-bytes.test.ts` finds the thread's bytes or blob apart from the main process's, or a save lands twice or lands while its flight is unsettled. `finish()` must stay the fallback for every text. If step 9 can't be made to pass, leave its commit out and report: steps 1 to 8 stand without it, and steps then fit 50 ms in files up to about 14 MB.
+- **A prime from a stale copy.** The read-ahead case of step 5 fails.
+- **A step still past its budget.** A step over 50 ms at 56k. Calibrate once: set `renderMsPerMb` to (the median ms of the held steps on the largest file − `fixedMs` − `holderMs` × their holders) ÷ its MB, and run again. Still over: stop.
+- **Typing past its budget at 100k.** The longest task is `ipc:read_entries_windows` (E39). Stop and report; that is a piece of its own.
+- **History's commit past its budget.** The edit's end and catch-up window at 100k passes 250 ms because of `history-commit` (F2). Stop and report.
+- **The rebuild's marks have something written after them.** Any write, between `writeWorkspaceFiles` and the session's writer, of something a file holds, beyond what decision 10 traces.
+- **Memory.** Under 4 GB free plus inactive: no 100k run. Report the 28k and 56k numbers, with 100k as the first check for the main session.
+- **The user's Aleph.** Never package into `release/`. Stop probe apps by pid. No real mouse or keys. A subagent never relaunches the user's Aleph.
+- **The working tree.** Remove the worktree and the scratch builds when done, and leave the main checkout's other changes alone.
+
+#### Claude's calls, to overturn
+
+- **A file past about 27 MB takes 250 rows a step and passes the 50 ms budget.** No step there can fit while a save writes the whole file.
+- **The catch-up keeps one save a step**, so a large file is written many times (the question below).
+- **A large save's bytes go to a thread of their own** (decision 9), and the main process makes them whenever the thread fails.
+- **A rebuild's copies count as Aleph's own render** (decision 10).
+- **While a rename's rows catch up, a label that equals a name the node had follows the node whenever its row is read anew from a file.** A label you type in Emacs during those seconds that equals the old name follows too. Any other label of yours stays yours, the names a typing passed through included.
+- **A rename made in Emacs now reaches the other files.** The rows naming the node take its new name in the files once the writes pause, as after a rename typed in Aleph.
+- **The note is written only by the computer that writes the files.** Your other computers take the rename, and the rows that follow it, from the document between your devices.
+- **When a rebuild meets a note that names a node, the files as it found them are no version of their own in History.** The version after the catch-up holds every file. This is the rule a quit mid-catch-up already follows.
+- **A quit goes on past its hold until one step has written**, where it wrote one step at least.
+- **An index that was mid-catch-up when this build first opens it** has no names for the nodes it lists until that catch-up ends, a few seconds later. Both gaps stay open for those seconds, once.
+- **The `backlog` script reads no note.** While a catch-up is pending it reads an old name as a label of its own in its throwaway index, and writes the files as they are.
+- **A reload the files refuse by heading, with rows behind, still merges with the index's render.** A heading changed outside there keeps Aleph's text with the file's beside it as a copy, as today.
+- **Filed, and left as they are:** E39 (reads that grow with the holders, under budget), E40 (the bytes a catch-up writes), F8 (the kept open's compaction may make a value's node again with no name), F9 (a computer that doesn't write the files never empties its list, and its rebuild behind the window waits).
+
+#### Questions for you
+
+**1. How many times a rename may rewrite a large file while its rows catch up.**
+
+- **What is decided, and why now.** This piece sizes each catch-up step to stay under 50 ms, and in a large file that means fewer rows a step and so more saves of the whole file; the other way to stay under 50 ms is a design that isn't measured yet, and you asked that a cost growing with the workspace be settled when it is found.
+- **What you see today, and what each option changes.** In Aleph's window the options look the same: the rename lands at once and the rows show the new name. The difference is on disk and in iCloud. Today a step takes 250 rows whatever the file's size, and at 100,000 blocks most steps overrun (a median of 113 ms, where 50 ms is the budget and 100 ms starts to feel slow).
+- **Your workspace.** Rename `terminado`, which about 800 of your tasks name, among about 8,400 nodes. Your files are small, so under either option each file holding those tasks is saved once or twice, a few megabytes in all, as today. A file must pass about 5 MB before the options differ. The grown copy's largest file is 11 MB at 56,000 blocks and 21.6 MB at 100,000.
+
+| | A. One save a step (this plan) | B. Steps render, and a save lands about once a second |
+|---|---|---|
+| At your size today | as today | as today |
+| At 100,000 blocks, the 21.6 MB month | written about 100 times in about 8 s: about 2 GB into the folder iCloud syncs, and as much again into Aleph's own copies | written about 10 times: about 0.2 GB |
+| Each step | 50 ms or less, with the save thread | 50 ms or less; whether it needs the save thread is unmeasured |
+| Work | in this plan | about half a day more, after a bench and a prototype of its own |
+| New ways to break, and what catches them | none beyond this plan's | a new state, rows rendered and not yet written, on the path where a slip loses work; the writer's walk and the catch-up's session tests would hold it, once they are extended |
+| Later | B can follow as a piece of its own | makes a million blocks cheaper to reach |
+
+- **Recommendation: A now, and B planned as the next piece (part 2e), measured first.** A's numbers are measured at 28,000 and 56,000 blocks and prototyped; B changes the moment a save lands, and nothing about it is measured. Nothing differs at your size for a long while, so the order costs you nothing today, and B lands before EA15's budgets are declared.
+
+#### For CLAUDE.md
+
+For the main session to apply with you, once the piece is built:
+- The catch-up sentence: "`stepLabels`: a few files a step, sized to its files; a step that reads the holders' list or a large file's copy writes nothing; each step that marks holders a save of its own".
+- After it: "While a node is listed, the names its holders' files may still hold are kept in `labels_behind_names` (migration v42: the name from before by the trigger, each name a render writes by the writer), and written out as `.aleph/labels-behind.json` by the computer that writes the files, before the files of each save and after the landing that clears a node. A label read from a file for a listed node follows it when it is one of those names (`followBehind`, `services/labels-behind.ts`): a load takes the note as `behind`, a reload reads the index's list and lists a rename it makes itself (`listBehind`). The index is what a load of the files with the note builds: `reload.test.ts` holds a reload to that, and `labels-catch-up.test.ts` a rebuild after a quit mid-catch-up."
+- In the writer's paragraph: "`touchedFiles` reaches a tag whose task setting names a changed block."
+
 ### Part 8, E28 and E29 with E21: the workspace's large jobs in a process of their own (planned 2026-11-15)
 
 **What stands in the way today.** Three jobs run on the main process from
