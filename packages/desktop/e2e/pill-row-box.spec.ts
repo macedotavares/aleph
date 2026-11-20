@@ -1,9 +1,10 @@
 // A row resting as a pill, its own text (design-system D133, your Inbox, your
-// answer and your notes of 2026-11-18). Selected, its cell draws one box the
-// row's width around its text and its tags, a 1px ring in its node's colour
-// framing its lines, so it is centred on its bullet and on its text, a field's
-// name in a properties table among them (your Inbox, 2026-11-18), inside the
-// row's cell, clear of the reference count after it. With the caret beside it, no ring: its
+// answer and your notes of 2026-11-18). Selected, its cell draws one box
+// around its text and its tags, a 1px ring in its node's colour framing its
+// lines, so it is centred on its bullet and on its text, a field's name in a
+// properties table among them (your Inbox, 2026-11-18), the column's width
+// for a wrapped row and hugging one shorter than its line (your note,
+// 2026-11-20), clear of the reference count after it. With the caret beside it, no ring: its
 // text breathes from its ink to that colour and back, and right of the pill
 // the caret stands after the tags. A press in the blank after its tags, or
 // on the row beside its cell, puts the caret at the nearer side; a
@@ -142,6 +143,26 @@ const wordAt = (el: Locator, word: string) =>
     }
     throw new Error(`no "${word}"`)
   }, word)
+
+/** Where a one-line row's text starts, and where it or its last tag ends: the glyphs' boxes and the chips', in client px. */
+const runOf = (cell: Locator) =>
+  cell.evaluate((el) => {
+    let left = Infinity
+    let right = -Infinity
+    const text = el.querySelector('.clone-pill')!
+    const walker = document.createTreeWalker(text, NodeFilter.SHOW_TEXT)
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      if ((n.textContent ?? '').replaceAll('\u200B', '').trim() === '') continue
+      const range = document.createRange()
+      range.selectNodeContents(n)
+      for (const r of range.getClientRects()) {
+        left = Math.min(left, r.left)
+        right = Math.max(right, r.right)
+      }
+    }
+    for (const chip of el.querySelectorAll('.block-tag')) right = Math.max(right, chip.getBoundingClientRect().right)
+    return { left, right }
+  })
 
 test('a selected pill row draws one box its width around its text and tags: its lines framed evenly, clear of its count, no fill', async () => {
   const ws = await launchWith(ORG)
@@ -287,6 +308,12 @@ test("a one-line pill row's box sits centred on its bullet and on its text: a fi
           const onText = middle - (ink.top + ink.bottom) / 2
           expect(Math.abs(onBullet), `${at}: ${onBullet.toFixed(2)}px below the bullet's middle`).toBeLessThanOrEqual(0.75)
           expect(Math.abs(onText), `${at}: ${onText.toFixed(2)}px below the text's middle`).toBeLessThanOrEqual(0.75)
+          // It hugs the row (your note of 2026-11-20): 4px of ground inside
+          // the ring after its last word or tag, as before its first (held
+          // on the wrapped row above, whose middle line no bullet stands on).
+          expect(ring.right, `${at}: the ring's right`).not.toBeNull()
+          const after = ring.right! - 1 - (await runOf(cell)).right
+          expect(Math.abs(after - 4), `${at}: ${after.toFixed(2)}px after the text`).toBeLessThanOrEqual(0.75)
         }
       }
     }

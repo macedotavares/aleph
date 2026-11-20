@@ -2276,9 +2276,12 @@ permanent mark. With the caret beside it, its text breathes from its ink to
 its node's tag colour (the bullet's blend for several, or the accent for an
 untagged node) and back, 1.2 s each way, held while the caret is; right of
 the pill, the caret stands after its tags. Selected, its row draws one box
-its full width around its text and its tags, a 1px ring in that colour just
-outside its lines, centred on its bullet and on its text, with 5 to 6px of
-ground on every side (since 2026-11-18). A press in the
+around its text and its tags, a 1px ring in that colour just outside its
+lines, centred on its bullet and on its text, with 5 to 6px of ground on
+every side (since 2026-11-18). A row shorter than its line is boxed to its
+last word or tag, a wrapped one to the column's width (since 2026-11-20); a
+row of one link still being typed in keeps the column's width until it's
+left. A press in the
 blank after its tags, or on the row's margin past them, puts the caret after
 them; one just left of its text, before it. A double-click opens the text
 with the caret under the pointer.
@@ -2854,7 +2857,7 @@ One row, in order:
 | Collapsed | a faint disc behind the bullet |
 | Hoisted | the block becomes the page's title, under its breadcrumbs |
 | Clone | a diamond bullet; the text is a pill (§7.4) |
-| Pill selected | a pill amid text fills with the accent toned down; a row resting as a pill draws a box its full width around its text and tags, in its node's colour |
+| Pill selected | a pill amid text fills with the accent toned down; a row resting as a pill draws a box around its text and tags, hugging a row shorter than its line, in its node's colour |
 | Editing through a clone | "editing in N places", for 2.5 s; N counts the fields that hold the node and leaves out the Library entry, so a node with one place besides it shows nothing |
 | Task done | struck through and muted |
 | Template copy | the second bullet tint |

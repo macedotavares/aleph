@@ -2909,6 +2909,21 @@ span.file-chip-thumb {
   position: relative;
   padding-right: var(--row-pill-room);
 }
+/* The box hugs a row shorter than its line (your note of 2026-11-20, with a
+   screenshot of "Partner (Design)" ringed to the window's edge): while the
+   ring shows, the cell is as wide as its text and its tags, so a one-line
+   row is framed 4px past its last word or tag, as it is before its first;
+   a wrapped row's lines fill the column, and the cell keeps its width.
+   Nothing else moves: the text stands at the cell's left and wraps at the
+   column's width, and the count keeps the row's right edge
+   (`margin-left: auto`). A press in the blank the cell leaves lands on the
+   row (`handleRowClick`), which puts the caret after the tags, as the
+   cell's own blank does. A row of one link still typed in keeps the
+   column's width: its blank is its editor's, which a press past a cell
+   that hugged it would miss. */
+.block-title-cell:has([data-row-pill]:focus[data-slot='selected'] > .clone-pill:not([data-chip])) {
+  max-width: fit-content;
+}
 .block-title-cell:has([data-row-pill]:focus[data-slot='selected'] > .clone-pill:not([data-chip]))::before,
 .outline-item-row.is-virtual-pill > .block-title-cell:has(> .block-editor-input:focus > .inline-link[data-selected='true'])::before {
   content: '';
