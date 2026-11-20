@@ -5,7 +5,7 @@
 // equals it. A rename writes one record. The device's log and the base hold
 // the document: a device reading them builds the same buckets.
 
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -16,10 +16,12 @@ import { loadWorkspace } from '../org-sync/load.js'
 import { renderWorkspace } from '../org-sync/sync.js'
 import { throughFolder } from '../org-sync/test-support.js'
 import { renderTrash } from '../org-sync/trash-render.js'
-import { renameTag, updateBlock } from '../services/blocks.js'
+import { addPropertyValue, renameTag, updateBlock } from '../services/blocks.js'
 import type { Ctx } from '../services/context.js'
 import { NOTE_TAG, PERSON, SCENARIOS, SOURCE, TASK, seeded, walkOps } from '../../../test-support/writer-workspace.js'
+import { settleLabels } from '../services/labels.js'
 import { setTagChildTag } from '../services/tag-children.js'
+import { fieldRowId } from '../services/tag-fields.js'
 import { trashBlock } from '../services/trash.js'
 import { WorkspaceDocument } from './document.js'
 import { DocumentFolder } from './folder.js'
@@ -103,6 +105,28 @@ const SEED_STOPS: ReadonlyArray<[caseStart: string, step: string]> = [
   // and the next open rebuilds (EA4).
   ['after a view set, its field renamed and made to collide', 'its group field trashed, a field shown'],
 ]
+
+// A node many values name, shaped as `value-labels.test.ts`'s `phaseSource`:
+// `holders` rows under Tasks, and one more, each with the drawer line
+// `line` gives it.
+const PHASE = 'd0c00000-0000-4000-a000-000000000100'
+const INICIATIVA = 'd0c00000-0000-4000-a000-000000000101'
+const holderId = (n: number) => `d0c10000-0000-4000-a000-${String(n).padStart(12, '0')}`
+
+function phaseSource(holders: number, line: (n: number) => string): string {
+  const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: [2026-01-05 Mon 10:00]\n${extra}:END:\n`
+  let rows = ''
+  for (let n = 0; n <= holders; n++) rows += `**** Task ${n}\n${drawer(holderId(n), line(n))}`
+  return (
+    `* Root\n${drawer('00000000-0000-0000-0000-000000000001')}` +
+    `** Home\n${drawer('00000000-0000-0000-0000-000000000008')}` +
+    `*** Phase 1\n${drawer(PHASE)}` +
+    `*** Tasks\n${drawer('d0c00000-0000-4000-a000-000000000102')}` +
+    rows +
+    `** Properties\n${drawer('00000000-0000-0000-0000-000000000005')}` +
+    `*** iniciativa\n${drawer(INICIATIVA, ':TYPE: free\n')}`
+  )
+}
 
 describe('the document (EA13a)', () => {
   it('seeded, holds what the index holds', async () => {
@@ -214,6 +238,76 @@ describe('the document (EA13a)', () => {
       expect(outboxBuckets(doc)).toEqual([bucketOf(PERSON)])
       expect(differences(documentState(doc.store), indexState(ctx.db))).toEqual([])
     })
+  })
+
+  // EA15b part 2d: a holder's record reads the node a value names two ways
+  // alone, its own line and whether a stored label follows a name. A node
+  // the document keeps a record of has no line, and a label stored empty
+  // always follows, so a word typed in it reads none of its holders.
+  it('reads none of the holders of a node 2,000 values name when a word is typed in it (EA15b part 2d)', async () => {
+    const ROW = holderId(2_000)
+    await withDocument(
+      ({ ctx, doc }) => {
+        doc.store.takeOutbox()
+        const read = vi.spyOn(DocumentReader.prototype, 'block')
+        try {
+          const step = (name: string, write: () => void) => {
+            read.mockClear()
+            write()
+            doc.settle()
+            expect(read.mock.calls.length, name).toBeLessThan(20)
+            expect(differences(documentState(doc.store), indexState(ctx.db)), name).toEqual([])
+          }
+          step('a word typed', () => updateBlock(ctx, PHASE, 'Phase 1 — Local', null, { labels: 'later' }))
+          step('typed down to an empty name', () => updateBlock(ctx, PHASE, '', null, { labels: 'later' }))
+          step('typed on, and the edit ended', () => {
+            updateBlock(ctx, PHASE, 'Phase 2', null, { labels: 'later' })
+            settleLabels(ctx, PHASE)
+          })
+          step('a value naming the node set on one row', () =>
+            addPropertyValue(ctx, { id: fieldRowId(ROW, INICIATIVA), blockId: ROW, propertyId: INICIATIVA }, '', PHASE),
+          )
+        } finally {
+          read.mockRestore()
+        }
+      },
+      phaseSource(2_000, n => (n < 2_000 ? `:iniciativa: [[id:${PHASE}][Phase 1]]\n` : '')),
+    )
+  }, 120_000)
+
+  // The lookup the part replaces: a label of your own reads as following
+  // while the node's name, flattened as the files write a label, equals it.
+  it('a label of your own that a name equals once flattened follows while it does', async () => {
+    await withDocument(
+      ({ ctx, doc }) => {
+        updateBlock(ctx, PHASE, '*bold* task', null, { labels: 'later' })
+        doc.settle()
+        expect(differences(documentState(doc.store), indexState(ctx.db))).toEqual([])
+        updateBlock(ctx, PHASE, '*bold* tasks', null, { labels: 'later' })
+        doc.settle()
+        expect(differences(documentState(doc.store), indexState(ctx.db))).toEqual([])
+      },
+      phaseSource(2, n => `:iniciativa: [[id:${PHASE}][${n === 1 ? 'bold task' : 'Phase 1'}]]\n`),
+    )
+  })
+
+  it("a value written as its holder's line, taken by a second row, is kept by id on both", async () => {
+    const A = holderId(0)
+    const B = holderId(1)
+    await withDocument(
+      ({ ctx, doc }) => {
+        const value = ctx.db
+          .prepare('SELECT v.ref_block_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE bp.block_id = ?')
+          .pluck()
+          .get(A) as string
+        expect(typeof value).toBe('string')
+        expect(differences(documentState(doc.store), indexState(ctx.db))).toEqual([])
+        addPropertyValue(ctx, { id: fieldRowId(B, INICIATIVA), blockId: B, propertyId: INICIATIVA }, '', value)
+        doc.settle()
+        expect(differences(documentState(doc.store), indexState(ctx.db))).toEqual([])
+      },
+      phaseSource(1, n => (n === 0 ? ':iniciativa: [[https://example.org][Example]]\n' : '')),
+    )
   })
 
   it("writes one record for a tag's rename, its carriers and binding kept by its id", async () => {

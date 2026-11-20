@@ -227,8 +227,8 @@ export class Translator {
   private readonly mentioning: Statement
   /** The trails with an end naming a block with a given label. */
   private readonly trailsNaming: Statement
-  /** The holders of the values naming a block with a given label. */
-  private readonly valuesNaming: Statement
+  /** The holders of the values naming a block with a label of their own: an empty one always follows. */
+  private readonly ownLabelled: Statement
   /** A block's parents. */
   private readonly parents: Statement
   /** What a row's text links to. */
@@ -266,8 +266,8 @@ export class Translator {
     this.linkingTag = db.prepare("SELECT 'tag_extends', tag_id FROM tag_extends WHERE parent_id = ? UNION SELECT 'tag_children', tag_id FROM tag_children WHERE child_id = ?").raw()
     this.linked = db.prepare("SELECT DISTINCT target FROM block_links WHERE source_kind = 'block' AND source_id = ?").pluck()
     this.trailsNaming = db.prepare('SELECT block_id FROM block_trails WHERE (from_id = ? AND from_label = ?) OR (to_id = ? AND to_label = ?)').pluck()
-    this.valuesNaming = db
-      .prepare('SELECT DISTINCT bp.block_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE v.ref_block_id = ? AND v.value = ?')
+    this.ownLabelled = db
+      .prepare("SELECT DISTINCT bp.block_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE v.ref_block_id = ? AND v.value != ''")
       .pluck()
   }
 
@@ -327,19 +327,28 @@ export class Translator {
         for (const row of this.mentioning.all(id, formatOrgLink(id, label)) as string[]) blocks.add(row)
         for (const trail of this.trailsNaming.all(id, label, id, label) as string[]) trails.add(trail)
       }
-      for (const label of apart(valuesWere, valuesNow)) for (const h of this.valuesNaming.all(id, label) as string[]) blocks.add(h)
+      // A value's label reads against a name flattened as the files write
+      // it, so the holders are found by having a label of their own, never
+      // by the label's text (EA15b part 2d).
+      if (apart(valuesWere, valuesNow).length > 0) for (const h of this.ownLabelled.all(id) as string[]) blocks.add(h)
     }
     // What a row links to, where a link decides whether it is written (a
     // day, a value's block): a row trashed, restored or turned into code
     // links no more, or again.
     for (const id of [...blocks]) {
       for (const target of this.linked.all(id) as string[]) {
-        if (reader.calendarDepth(target) !== null || reader.holdersOf(target).length > 0) blocks.add(target)
+        if (reader.calendarDepth(target) !== null || reader.hasHolders(target)) blocks.add(target)
       }
     }
     // A value's block written as the value's line is its holders' to keep:
-    // a change to it, or to what makes it one, is theirs too.
-    for (const id of [...blocks]) for (const h of reader.holdersOf(id)) blocks.add(h)
+    // a change to it, or to what makes it one, is theirs too. A node the
+    // document keeps a record of, that is no line now, was none before (a
+    // block with a line has no record), so it reaches its holders through
+    // its names alone, above (EA15b part 2d).
+    for (const id of [...blocks]) {
+      if (reader.ownLine(id) === null && this.store.projection(id) !== undefined) continue
+      for (const h of reader.holdersOf(id)) blocks.add(h)
+    }
     // A block placed in the calendar or taken out of it: the months and days
     // under it are the calendar's to leave out, or no more.
     for (const id of get('calendar')) {

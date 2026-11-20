@@ -349,6 +349,11 @@ export class DocumentReader {
     ).all(id) as string[]
   }
 
+  /** Whether any value names `id`. */
+  hasHolders(id: string): boolean {
+    return statement(this.db, 'SELECT EXISTS (SELECT 1 FROM block_property_values WHERE ref_block_id = ?)', { pluck: true }).get(id) === 1
+  }
+
   /**
    * A tag's id from its name: the live tag block's, else one in the trash,
    * else the name itself. Of two blocks of one name (two devices made the
