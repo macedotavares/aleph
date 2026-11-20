@@ -18,8 +18,8 @@
 // of the catch-up 50 ms or less. It fails when, by the idle check after the
 // catch-up, a save differed from a full render or the trash file lagged.
 
-import { mkdirSync, writeFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs'
+import { join, relative, resolve } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { openSession, type Measured, type Session } from './harness.js'
@@ -114,20 +114,57 @@ function stepsIn(s: Session, from: number): Step[] {
   return out
 }
 
-/** The bytes the main process wrote over `measures`, in all and by file. */
-function written(measures: readonly Measured[]): { bytes: number; writes: number; byFile: Array<{ path: string; bytes: number; writes: number }> } {
-  const by = new Map<string, { bytes: number; writes: number }>()
-  for (const m of measures) {
-    for (const f of m.main.files) {
-      if (f.op !== 'write' && f.op !== 'append') continue
-      const of = by.get(f.path) ?? { bytes: 0, writes: 0 }
-      of.bytes += f.bytes
-      of.writes += f.count
-      by.set(f.path, of)
+/** Every org file under `dir`, by its full path. */
+function orgFiles(dir: string): string[] {
+  const out: string[] = []
+  for (const e of readdirSync(dir, { withFileTypes: true })) {
+    if (e.name.startsWith('.')) continue
+    if (e.isDirectory()) out.push(...orgFiles(join(dir, e.name)))
+    else if (e.name.endsWith('.org')) out.push(join(dir, e.name))
+  }
+  return out
+}
+
+/**
+ * The writes of the folder's org files, watched from here: a save lands a
+ * file by a rename, which gives the path another inode, so a look every few
+ * milliseconds counts each landing and the size it left. The app's own
+ * counters miss them, since a save's bytes go through the thread pool.
+ * Aleph's copy of each file, in app data, is as many bytes again.
+ */
+function watchWrites(dir: string): { stop(): { bytes: number; writes: number; byFile: Array<{ path: string; bytes: number; writes: number; size: number }> } } {
+  const files = orgFiles(dir)
+  const look = (file: string): { key: string; size: number } | null => {
+    try {
+      const st = statSync(file)
+      return { key: `${st.ino}:${st.mtimeMs}:${st.size}`, size: st.size }
+    } catch {
+      return null
     }
   }
-  const byFile = [...by].map(([path, v]) => ({ path, ...v })).sort((a, b) => b.bytes - a.bytes)
-  return { bytes: byFile.reduce((n, f) => n + f.bytes, 0), writes: byFile.reduce((n, f) => n + f.writes, 0), byFile: byFile.slice(0, 12) }
+  const seen = new Map(files.map(file => [file, look(file)?.key ?? '']))
+  const wrote = new Map<string, { bytes: number; writes: number; size: number }>()
+  const pass = () => {
+    for (const file of files) {
+      const now = look(file)
+      if (now === null || now.key === seen.get(file)) continue
+      seen.set(file, now.key)
+      const of = wrote.get(file) ?? { bytes: 0, writes: 0, size: 0 }
+      of.bytes += now.size
+      of.writes++
+      of.size = now.size
+      wrote.set(file, of)
+    }
+  }
+  const timer = setInterval(pass, 8)
+  return {
+    stop: () => {
+      clearInterval(timer)
+      pass()
+      const byFile = [...wrote].map(([file, v]) => ({ path: relative(dir, file), ...v })).sort((a, b) => b.bytes - a.bytes)
+      return { bytes: byFile.reduce((n, f) => n + f.bytes, 0), writes: byFile.reduce((n, f) => n + f.writes, 0), byFile: byFile.slice(0, 12) }
+    },
+  }
 }
 
 const pause = (page: Page, ms: number) => page.waitForTimeout(ms)
@@ -157,8 +194,10 @@ test('a word typed in a node many values name, and the catch-up', async () => {
     await pause(s.page, 500)
 
     // A CPU profile of the main process, per phase, when asked for.
-    const profStart = async () => {
+    const profStart = async (name: string) => {
       if (!profiled) return
+      // Where the profile's own clock starts, on the log's.
+      out[`profiled-${name}`] = stampNow()
       await s.app.evaluate(
         () =>
           new Promise<void>((res, rej) => {
@@ -194,18 +233,19 @@ test('a word typed in a node many values name, and the catch-up', async () => {
     }
     mkdirSync(outDir, { recursive: true })
 
-    await profStart()
+    await profStart('typing')
     // The typing: each key's save, the window's answer, the main process's longest hold.
     const typed: Measured = await s.measure('type a word in a node many values name', () => s.page.keyboard.type(' audit', { delay: 60 }))
     await profStop('typing')
 
-    await profStart()
+    await profStart('edit-end-and-catch-up')
     // The edit's end: Escape, and the title left if it still has focus (its
     // blur settles the labels). Measured until the saves it sets off have
     // been quiet, so its hold covers the edit's end and the whole catch-up.
     const logFrom = s.run.log.length
     const resultsFrom = s.run.results.length
     const endedAt = stampNow()
+    const writes = watchWrites(s.dir)
     let how = 'Escape'
     const ended: Measured = await s.measure(
       'the edit ended',
@@ -223,6 +263,7 @@ test('a word typed in a node many values name, and the catch-up', async () => {
       },
       { max: 600_000, settle: true },
     )
+    const written = writes.stop()
     await profStop('edit-end-and-catch-up')
 
     // `measure` waited out the saves the end set off (`, after`); the steps are in the log.
@@ -247,7 +288,8 @@ test('a word typed in a node many values name, and the catch-up', async () => {
       filesWritten: marked.reduce((n, x) => n + x.files, 0),
       filesRendered: { most: most(marked.map(x => x.rendered ?? 0)), sum: marked.reduce((n, x) => n + (x.rendered ?? 0), 0) },
       rowsRead: { most: most(marked.map(x => x.rows ?? 0)), sum: marked.reduce((n, x) => n + (x.rows ?? 0), 0) },
-      written: written(measures),
+      /** The org files' landings in the folder, from the edit's end to the quiet after the catch-up. */
+      written,
       totalMs: first === undefined || last === undefined ? null : msOfDay(last.at) - (msOfDay(first.at) - first.took),
       fromEditEndMs: last === undefined ? null : msOfDay(last.at) - msOfDay(endedAt),
       list: steps,
@@ -272,7 +314,8 @@ test('a word typed in a node many values name, and the catch-up', async () => {
         `${catchUp.nothingToWrite} with nothing to write`,
     )
     console.log(
-      `[probe] catch-up: ${catchUp.filesWritten} files written, ${Math.round(catchUp.written.bytes / 1_048_576)} MB in ${catchUp.written.writes} writes; ` +
+      `[probe] catch-up: ${catchUp.filesWritten} files written by its steps; ${(written.bytes / 1_048_576).toFixed(1)} MB landed in the folder in ${written.writes} writes` +
+        (written.byFile[0] === undefined ? '; ' : `, ${written.byFile[0].path} (${(written.byFile[0].size / 1_048_576).toFixed(1)} MB) ${written.byFile[0].writes} times; `) +
         `at most ${catchUp.filesRendered.most} files rendered and ${catchUp.rowsRead.most} rows read a step; ` +
         `${catchUp.totalMs} ms from the first step to the last landing, ${catchUp.fromEditEndMs} ms from the edit's end`,
     )
