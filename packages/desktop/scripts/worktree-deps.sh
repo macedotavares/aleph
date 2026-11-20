@@ -37,10 +37,13 @@ for d in . packages/*; do
   done
 done
 # What a build makes that git ignores (the Map's world, `pnpm package`'s
-# map-world step): linked, so a scratch build from the worktree ships it too.
+# map-world step, and the embedding model): linked, so a scratch build from
+# the worktree ships them too.
 git -C "$M" ls-files --others --ignored --exclude-standard packages/desktop/build | while read -r f; do
   [ -e "$W/$f" ] && continue
   mkdir -p "$(dirname "$W/$f")"
-  ln -s "$M/$f" "$W/$f"
+  # A hard link: an ordinary file to the build and to codesign, which
+  # rejects a symbolic link inside the app; a copy across volumes.
+  ln "$M/$f" "$W/$f" 2>/dev/null || cp "$M/$f" "$W/$f"
 done
 echo "Linked the main checkout's dependencies into $W, @aleph/* to its own packages, and the build's made files."
