@@ -625,6 +625,29 @@ Found while building it:
   the query functions; the test registers them since d4d5b96a). `list-kept.test.ts`, the walk with each sort
   answered late, fails one run in three on main too (`moved` under 20).
 
+**Part 2, probed 2026-11-20** (the plan's last check, on a build of c12fd51f, a
+focused probe of the rename alone: `probe2c-` scripts in that night's scratchpad).
+At 100k blocks (103,436, grown from showoff's files), renaming `terminado`, the
+option 13,967 values name (the grower now copies the Library, so Phase 1 is
+copied with it and only 862 values name the original):
+
+| | Measured | Budget | Before part 2 |
+|---|---|---|---|
+| A word typed: the main process's longest hold | 1,746 ms (felt 2.6 s; first commit 2 ms) | 250 ms | 18.5 s (Phase 1, 12,906 holders) |
+| The edit's end | 1,638 ms | 250 ms | |
+| The catch-up | 92 steps, median 113 ms, slowest 1,630 ms, 91 over 50 ms; 17 s in all | 50 ms a step | one save of 843 files at 500k |
+| The heap after | main 38 MB, window 24 MB | | |
+
+At 14k (1,864 holders): typing 274 ms, the edit's end 213 ms, 15 steps of median
+42 ms and slowest 207 ms. Part 2 takes the rename's hold down tenfold and keeps
+every save small, and misses every budget still. **The step's bound bounds what
+it writes, not what it renders**: each step writes up to 3 files and renders 20
+to 63, reading up to 58,049 rows (250 holders named, 49 files rendered for 3
+written in the slowest). What a step renders beyond the files it writes, and
+what holds the main process 1.7 s while a word is typed in a node 13,967 values
+name (a kept search with a clause on the field, run whole when writing pauses,
+is the first suspect: `valueReadsOf`), are part 2's next work, before part 3.
+
 **Claude's calls, written here for you to overturn:**
 
 - **The catch-up's progress is kept in memory.** A quit or a crash starts
