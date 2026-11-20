@@ -3,7 +3,7 @@
 // the Library, the same node hoisted in Home under Home. Read as one view,
 // Home's row did nothing (TASKS.md, Sidebar, 2026-10-05).
 
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { dayHeading, monthHeading } from '@aleph/shared'
 import { gotoSection, launchWith } from './workspace.js'
 
@@ -31,26 +31,37 @@ const TWO_PLACES = SOURCE.replace(
   `*** Team\n${drawer('sr000000-0000-4000-a000-000000000004')}**** [[id:${JOSE}][José Silva]]\n** Calendar`,
 )
 
+// The page's own rows and titles. Recent lists José once his page has
+// opened, as a row like the page's own, so a row or a link is read in the
+// main view alone. Two titles stand for a moment while a page gives way to
+// another, so a title is read as the list of them (docs/testing.md).
+const MAIN = '.app-main:not(.app-main--side)'
+const titles = (page: Page) => page.locator('.hoist-title')
+const joseLink = (page: Page) => page.locator(`${MAIN} .inline-link`, { hasText: 'José Silva' }).first()
+
 test('Home returns to its own view of a node a link opened from the Library', async () => {
   const ws = await launchWith(TWO_PLACES)
   try {
     const { page } = ws
     await gotoSection(page, 'Home')
-    await page.locator(`.outline-item-row[data-row-block-id="${JOSE}"] .outline-item-bullet`).first().dblclick()
+    await page.locator(`${MAIN} .outline-item-row[data-row-block-id="${JOSE}"] .outline-item-bullet`).first().dblclick()
     const crumbs = page.locator('.breadcrumb-bar')
-    await expect(page.locator('.hoist-title')).toHaveText('José Silva')
+    await expect(titles(page)).toHaveText(['José Silva'])
     await expect(crumbs).toContainText('Home')
 
     // The link is a jump: with two places outside the Library, no path,
     // and no section lit for a node the Library files
     // (docs/plans/library-out-of-paths.md).
+    // José's page lists today's link to him among its references: the
+    // Calendar's link is clicked once his page has gone.
     await gotoSection(page, 'Calendar')
-    await page.locator('.inline-link', { hasText: 'José Silva' }).first().click()
-    await expect(page.locator('.hoist-title')).toHaveText('José Silva')
+    await expect(titles(page)).toHaveCount(0)
+    await joseLink(page).click()
+    await expect(titles(page)).toHaveText(['José Silva'])
     await expect(crumbs).toHaveCount(0)
     await expect(page.locator('.sidebar-item--active')).toHaveCount(0)
 
-    await page.locator('.sidebar-item', { hasText: 'Home' }).first().click()
+    await page.locator('.sidebar-item', { has: page.locator('.sidebar-item-label', { hasText: /^Home$/ }) }).click()
     await expect(page.locator('.sidebar-item--active .sidebar-item-label')).toHaveText('Home')
     await expect(crumbs).toContainText('Home')
     await expect(crumbs).not.toContainText('Library')
@@ -69,13 +80,13 @@ test('a link to a tagged node opens it with no path, and Back returns to today',
   try {
     const { page } = ws
     await gotoSection(page, 'Calendar')
-    await page.locator('.inline-link', { hasText: 'José Silva' }).first().click()
-    await expect(page.locator('.hoist-title')).toHaveText('José Silva')
+    await joseLink(page).click()
+    await expect(titles(page)).toHaveText(['José Silva'])
     await expect(page.locator('.breadcrumb-bar .crumb')).toHaveCount(0)
 
     await page.keyboard.press('Meta+BracketLeft')
-    await expect(page.locator('.hoist-title')).toHaveCount(0)
-    await expect(page.locator('.inline-link', { hasText: 'José Silva' }).first()).toBeVisible()
+    await expect(titles(page)).toHaveCount(0)
+    await expect(joseLink(page)).toBeVisible()
   } finally {
     await ws.close()
   }
