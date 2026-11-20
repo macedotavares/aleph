@@ -232,14 +232,24 @@ function hasReferencePlaceOutside(db: Database, blockId: string, live: Liveness)
   return parents.some(pid => pid !== LIBRARY_BLOCK_ID && pid !== FAVORITES_BLOCK_ID && live.has(pid))
 }
 
-/** The fields that hold it, a value each, on a live holder. */
-function fieldsHolding(db: Database, blockId: string, live: Liveness): number {
+/**
+ * The fields that hold it, a value each, on a live holder, counted up to
+ * `upTo`: the filing asks only whether its places reach two, and a node
+ * held by thousands of rows asked each holder's liveness, a read per
+ * holder, on every refile of it.
+ */
+function fieldsHolding(db: Database, blockId: string, live: Liveness, upTo: number): number {
+  let count = 0
+  if (upTo <= 0) return count
   const holders = statement(
     db,
     'SELECT bp.block_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE v.ref_block_id = ?',
     PLUCK,
-  ).all(blockId) as string[]
-  return holders.filter(id => live.has(id)).length
+  ).iterate(blockId) as Iterable<string>
+  for (const id of holders) {
+    if (live.has(id) && ++count >= upTo) break
+  }
+  return count
 }
 
 /** One of a field's options: a row of its Options list. */
@@ -573,7 +583,7 @@ function reconcileOne(db: Database, blockId: string, live: Liveness): void {
   // (your answer of 2026-11-19, docs/plans/exact-clones.md). An option's
   // home is its field's Options list.
   const outside = placesOutsideLibrary(db, blockId, live, null, true)
-  const fields = outside >= 1 && !isOption(db, blockId) ? fieldsHolding(db, blockId, live) : 0
+  const fields = outside >= 1 && !isOption(db, blockId) ? fieldsHolding(db, blockId, live, 2 - outside) : 0
   if (outside + fields >= 2) {
     if (!filed) addLibraryPlacement(db, blockId)
     return
