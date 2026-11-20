@@ -503,6 +503,28 @@ function outlineRow(row: BlockWithPlacement): boolean {
   return db.prepare('SELECT 1 FROM trash WHERE block_id = ?').get(parent) === undefined
 }
 
+/** A link to a node with its label, anywhere in a text. */
+const NODE_LINK = /\[\[id:[^\]]+\]\[[^\]]*\]\]/
+const NODE_LINK_ALL = /\[\[id:[^\]]+\]\[[^\]]*\]\]/g
+/** A text that is one link to a node, whole: a link alone on its row. */
+const SOLE_LINK = /^\[\[(?:id|ref):[^\]]+\](\[[^\]]*\])?\]$/
+
+/**
+ * Whether an edit makes or takes away a link alone on a row, or writes a
+ * row's text into one or out of one: a place its node gains or loses
+ * (docs/plans/exact-clones.md).
+ */
+function touchesLinkOnly(edit: OutlineEdit, before: Map<string, BlockWithPlacement[]>): boolean {
+  const sole = (text: string) => SOLE_LINK.test(text.trim())
+  const rows = [...before.values()].flat()
+  return edit.ops.some(
+    (op) =>
+      (op.kind === 'create' && sole(op.content)) ||
+      (op.kind === 'text' && op.content !== op.before && (sole(op.before) || sole(op.content))) ||
+      (op.kind === 'trash' && sole(rows.find((r) => r.placement.id === op.placementId)?.block.content ?? '')),
+  )
+}
+
 // The walk's gestures that fill a status from the row above, at the least
 // (two at its seed, 2026-11-19, afternoon). A field holding a node makes its
 // one row a clone (docs/plans/exact-clones.md, revised): a row the walk puts
@@ -513,15 +535,15 @@ const FILLED_AT_LEAST = 1
 describe('a gesture made at the key', () => {
   it('lands in the window as the main process holds it, over the random walk', async () => {
     const ctx = ctxOf()
-    // 0x9aa6 and 900 steps since 2026-11-19: a gesture that makes or takes
-    // away a link alone on a row goes to the read, and a calendar day keeps
-    // no kind, which moved 0x9a91's path off its fills; ten seeds at 600
-    // steps each fell short of one count, and this one at 900 clears them
-    // all. That afternoon a field became one of its node's places
-    // (docs/plans/exact-clones.md, revised): fewer rows were left to make
-    // clones of, and twelve seeds met no unwrap, which the walk now makes
-    // now and then (`towardUnwrap`).
-    const random = seeded(0x9aa6)
+    // 0x9ab3 since 2026-11-20: a gesture that makes or takes away a link
+    // alone on a row lands at the key, and a fifth of the steps lean toward
+    // rows holding a link (`towardLink`); 0x9aa6 to 0x9ab2 each fell short of
+    // the fills or the moves into a list a view orders, and this one clears
+    // every count. Before it, 0x9aa6 and 900 steps since 2026-11-19, when a
+    // calendar day kept no kind and a field became one of its node's places
+    // (docs/plans/exact-clones.md, revised); the walk makes an unwrap now and
+    // then (`towardUnwrap`).
+    const random = seeded(0x9ab3)
     // The per-tag field settings change nothing a gesture reads.
     const { ops, at, pick } = walkOps(ctx, random, { tagSettings: false })
     // A row a gesture puts under a new parent fills its status from the row
@@ -539,6 +561,7 @@ describe('a gesture made at the key', () => {
     // Its own picks, so the walk's others keep their path.
     const tagging = seeded(0x7a6)
     const unwrapping = seeded(0x3b7)
+    const linking = seeded(0x51d)
     let made = 0
     let reified = 0
     let created = 0
@@ -551,6 +574,8 @@ describe('a gesture made at the key', () => {
     // Lines pasted into an empty row, which the paste made its own (F6).
     let pastedInto = 0
     let duplicated = 0
+    // The gestures that made or took away a link alone on a row, by kind.
+    const linkOnly = { enter: 0, paste: 0, duplicate: 0, merge: 0, remove: 0 }
     const refusals: string[] = []
     for (let step = 0; step < 900; step++) {
       // better-sqlite3 frees a statement's memory only once the process
@@ -654,11 +679,25 @@ describe('a gesture made at the key', () => {
         return parent !== undefined && before.get(listKey(parent.block.id))?.length === 1 && /^\[\[id:[^\]]+\](\[[^\]]*\])?\]$/.test(parent.block.content.trim())
       })
       const towardUnwrap = !towardClone && soleUnderWrappers.length > 0 && unwrapping() < 0.25
+      // A fifth of the steps, a row whose text holds a link to a node, half
+      // the time one that is the link alone: Enter before the link, a paste,
+      // a merge, a Backspace or a Duplicate on it makes or takes away a link
+      // alone on a row, which lands at the key (backlog, Outliner, 2026-11-19).
+      const linkRows = rows.filter((r) => NODE_LINK.test(r.block.content))
+      const soleLinkRows = linkRows.filter((r) => SOLE_LINK.test(r.block.content.trim()) && (before.get(listKey(r.block.id))?.length ?? 0) === 0)
+      const towardLink = !towardClone && !towardUnwrap && linkRows.length > 0 && linking() < 0.2
+      let gestureKind = ''
       for (let tries = 0; tries < 20 && made_ === null && rows.length > 0; tries++) {
         overrides = new Map()
-        const row = towardClone ? pick(underClones) : towardUnwrap ? soleUnderWrappers[Math.floor(unwrapping() * soleUnderWrappers.length)]! : pick(rows)
+        const row = towardClone
+          ? pick(underClones)
+          : towardUnwrap
+            ? soleUnderWrappers[Math.floor(unwrapping() * soleUnderWrappers.length)]!
+            : towardLink
+              ? (soleLinkRows.length > 0 && linking() < 0.5 ? soleLinkRows[Math.floor(linking() * soleLinkRows.length)]! : linkRows[Math.floor(linking() * linkRows.length)]!)
+              : pick(rows)
         const list = before.get(listKey(row.placement.parentId))!
-        const gesture = towardClone ? 0.5 : towardUnwrap ? 0.99 : random()
+        const gesture = towardClone ? 0.5 : towardUnwrap ? 0.99 : towardLink ? (linking() < 0.4 ? 0.2 : 0.5) : random()
         if (gesture < 0.35) {
           // Enter: a split at a word's edge (the editor never splits a link),
           // an empty row above, or a first row under an open row with rows.
@@ -669,10 +708,14 @@ describe('a gesture made at the key', () => {
           // At the row's start, Enter makes the empty row above (`handleEnter`).
           const edges = [content.length, ...[...content.matchAll(/ /g)].map((m) => m.index!)].filter((i) => i > 0 && !insideLink(content, i))
           if (where === 'after' && edges.length === 0) continue
-          const cut = where === 'after' ? pick(edges) : 0
+          // Toward a link, the cut just before the row's last link: its tail is the link and what follows it.
+          const lastLink = [...content.matchAll(NODE_LINK_ALL)].at(-1)
+          const beforeLink = towardLink && lastLink !== undefined && edges.includes(lastLink.index! - 1) ? lastLink.index! - 1 : undefined
+          const cut = where === 'after' ? (beforeLink ?? pick(edges)) : 0
           const head = where === 'above' ? '' : content.slice(0, cut)
           const tail = where === 'above' ? content : content.slice(cut).replace(/^\s+/u, '')
           if (where === 'above' && content === '') continue
+          gestureKind = 'enter'
           made_ = splitEdit({
             row,
             list,
@@ -694,7 +737,9 @@ describe('a gesture made at the key', () => {
         } else if (gesture < 0.52) {
           // A paste of lines, a swap up or down, or Backspace on a row with
           // nothing under it (the editor takes it only when it is empty).
-          const kind = pick(['paste', 'up', 'down', 'remove', 'tick', 'tick', 'merge', 'merge', 'rows', 'duplicate'] as const)
+          const kind = towardLink
+            ? (['paste', 'remove', 'merge', 'merge', 'duplicate'] as const)[Math.floor(linking() * 5)]!
+            : pick(['paste', 'up', 'down', 'remove', 'tick', 'tick', 'merge', 'merge', 'rows', 'duplicate'] as const)
           if (kind === 'rows' || kind === 'duplicate') {
             // A paste of whole rows, before, after or onto an empty row, or a
             // Duplicate of a row whose rows the window holds.
@@ -717,6 +762,7 @@ describe('a gesture made at the key', () => {
                 : { parentId, lower: row.placement.position, upper: next, replace: where === 'replace' && empty ? row : null, ...(hidden !== undefined ? { hidden } : {}) }
             const nodes = kind === 'duplicate' ? copied(row, before) : pastedNodes(random, step)
             if (nodes === null) continue
+            gestureKind = kind
             made_ = rowsEdit(slot, kind === 'duplicate' ? [nodes as PastedNode] : (nodes as PastedNode[]), () => ({ blockId: randomUUID(), placementId: randomUUID() }), 1_800_000_000_000 + step)
             if (made_ !== null) (kind === 'duplicate' ? duplicated++ : pasted++)
           } else if (kind === 'merge') {
@@ -735,6 +781,7 @@ describe('a gesture made at the key', () => {
             const empties = awayList.length === 1 && away.placement.parentId !== into.block.id && /^\[\[id:[^\]]+\](\[[^\]]*\])?\]$/.test((awayParent?.block.content ?? '').trim()) && (awayParent?.placementCount ?? 0) <= 1
             if (empties) continue
             const awayNote = away.block.note ?? ''
+            gestureKind = 'merge'
             const merge = mergeEdit({
               into,
               away,
@@ -756,12 +803,14 @@ describe('a gesture made at the key', () => {
           } else if (kind === 'paste') {
             if (childTagsUnder(ctx, row.placement.parentId!).length > 0) continue
             const n = 1 + Math.floor(random() * 3)
+            gestureKind = 'paste'
             made_ = linesEdit({
               row,
               list,
               content: `${row.block.content} pasted ${step}`,
               before: row.block.content,
-              contents: Array.from({ length: n }, (_, i) => `line ${step}.${i}`),
+              // Toward a link, the first line pasted is a link the row holds, alone.
+              contents: Array.from({ length: n }, (_, i) => (i === 0 && towardLink ? (NODE_LINK.exec(row.block.content)?.[0] ?? `line ${step}.${i}`) : `line ${step}.${i}`)),
               made: Array.from({ length: n }, () => ({ blockId: randomUUID(), placementId: randomUUID() })),
               at: 1_800_000_000_000 + step,
               hidden: hiddenOf,
@@ -775,7 +824,11 @@ describe('a gesture made at the key', () => {
             const parentRow = [...before.values()].flat().find((r) => r.block.id === row.placement.parentId)
             const wrapperLeftEmpty = list.length === 1 && /^\[\[id:[^\]]+\](\[[^\]]*\])?\]$/.test((parentRow?.block.content ?? '').trim()) && (parentRow?.placementCount ?? 0) <= 1
             // Backspace takes a row once its text is gone.
-            if (row.block.content !== '' || (before.get(listKey(row.block.id))?.length ?? 0) > 0 || wrapperLeftEmpty) continue
+            // Backspace takes a link alone on its row too, its editor emptied
+            // before its text was saved: the list still holds the link.
+            const emptied = row.block.content === '' || (towardLink && SOLE_LINK.test(row.block.content.trim()))
+            if (!emptied || (before.get(listKey(row.block.id))?.length ?? 0) > 0 || wrapperLeftEmpty) continue
+            gestureKind = 'remove'
             made_ = removeEdit(row)
           } else {
             made_ = swapEdit(row, list, kind, hiddenOf)
@@ -878,6 +931,7 @@ describe('a gesture made at the key', () => {
         continue
       }
       made++
+      if (touchesLinkOnly(edit, before) && gestureKind in linkOnly) linkOnly[gestureKind as keyof typeof linkOnly]++
       if (edit.ops.some((op) => op.kind === 'reify')) reified++
       if (edit.ops.some((op) => op.kind === 'create')) created++
       if (edit.ops.some((op) => op.kind === 'task')) ticked++
@@ -915,6 +969,13 @@ describe('a gesture made at the key', () => {
     expect(pastedInto).toBeGreaterThan(0)
     expect(duplicated).toBeGreaterThan(10)
     expect(filled).toBeGreaterThan(FILLED_AT_LEAST)
+    // Each gesture that makes or takes away a link alone on a row, met often
+    // enough to hold it (6, 8, 5, 6 and 7 at the seed).
+    expect(linkOnly.enter).toBeGreaterThan(2)
+    expect(linkOnly.paste).toBeGreaterThan(2)
+    expect(linkOnly.duplicate).toBeGreaterThan(2)
+    expect(linkOnly.merge).toBeGreaterThan(2)
+    expect(linkOnly.remove).toBeGreaterThan(2)
   // About 60 s alone; beside the writer's walk in the full suite, three times that.
   }, 300_000)
 
@@ -984,6 +1045,83 @@ describe('a gesture made at the key', () => {
     expect(statusOf(task).values.map((v) => v.refBlockId)).toEqual([DONE])
     expect(order(ahead)).toEqual(order(getChildren(ctx, PROJECT)))
     expect(ahead.find((r) => r.block.id === task)?.facts?.fields).toBe('held')
+  })
+
+  // A gesture that makes or takes away a link alone on a row lands at the
+  // key (backlog, Outliner, 2026-11-19): the rows it makes, writes and takes
+  // away read back as the window made them. The node the link names gains or
+  // loses a place, and its own row takes its clone mark with the change set,
+  // as a wrapper's node's rows do (P4, What lands with the change set).
+  it('lands Enter, a paste, a Duplicate, a merge and a Backspace that make or take away a link alone on a row', () => {
+    const ctx = ctxOf()
+    const marta = createBlock(ctx, 'Marta', null, PROJECT, generateKeyBetween(getChildren(ctx, PROJECT).at(-1)?.placement.position ?? null, null)).block.id
+    const link = `[[id:${marta}][Marta]]`
+    const met = createBlock(ctx, `met ${link}`, null, HOME, generateKeyBetween(getChildren(ctx, HOME).at(-1)?.placement.position ?? null, null)).block.id
+    const martaIsClone = () => getChildren(ctx, PROJECT).find((r) => r.block.id === marta)!.isClone
+    expect(getPlaceCount(ctx, marta)).toBe(1)
+    let before = everyList(ctx)
+    let at = 1_800_000_000_000
+    const onHome = (id: string) => before.get(listKey(HOME))!.find((r) => r.block.id === id)!
+    const made = () => ({ blockId: randomUUID(), placementId: randomUUID(), at: ++at })
+    /** The edit, landed as the window lands it and applied: every list reads back as the window holds it. */
+    const lands = (edit: KeyEdit | 'refused' | null): KeyEdit => {
+      expect(edit).not.toBeNull()
+      expect(edit).not.toBe('refused')
+      const key = edit as KeyEdit
+      const window = landed(before, key)
+      applyOutlineEdit(ctx, key.edit)
+      const leave = elsewhere(key.edit, before, new Set())
+      expect(differences(window, everyList(ctx), leave, touchedBy(key.edit), readLater(key.edit, before, leave))).toEqual([])
+      before = everyList(ctx)
+      return key
+    }
+    const createdIn = (key: KeyEdit) => key.edit.ops.flatMap((op) => (op.kind === 'create' ? [op.blockId] : []))
+
+    // Enter before the link: the new row is the link alone, a place of Marta's.
+    const row = onHome(met)
+    const enter = lands(splitEdit({ row, list: before.get(listKey(HOME))!, children: null, head: 'met', tail: link, before: row.block.content, where: 'after', made: made(), task: null, hidden: hiddenOf }))
+    const alone = createdIn(enter)[0]!
+    expect(getPlaceCount(ctx, marta)).toBe(2)
+    expect(martaIsClone()).toBe(true)
+
+    // Duplicate it: a second link alone.
+    const copy = copied(onHome(alone), before)!
+    const homeList = before.get(listKey(HOME))!
+    const i = homeList.findIndex((r) => r.block.id === alone)
+    const dup = rowsEdit({ parentId: HOME, lower: homeList[i]!.placement.position, upper: homeList[i + 1]?.placement.position ?? null, replace: null }, [copy], () => ({ blockId: randomUUID(), placementId: randomUUID() }), ++at)
+    lands(dup)
+    const second = dup!.top[0]!.blockId
+    expect(getPlaceCount(ctx, marta)).toBe(3)
+
+    // A paste of lines into the first: its text is the link and a word now,
+    // a mention, and the line pasted is the link alone.
+    const first = onHome(alone)
+    lands(linesEdit({ row: first, list: before.get(listKey(HOME))!, content: `${first.block.content} pasted`, before: first.block.content, contents: [link], made: [{ blockId: randomUUID(), placementId: randomUUID() }], at: ++at, hidden: hiddenOf }))
+    expect(getPlaceCount(ctx, marta)).toBe(3)
+
+    // An empty row above the second, and Backspace at the second's start: the
+    // empty row takes the link, alone, and the second goes.
+    const above = lands(splitEdit({ row: onHome(second), list: before.get(listKey(HOME))!, children: null, head: '', tail: onHome(second).block.content, before: onHome(second).block.content, where: 'above', made: made(), task: null, hidden: hiddenOf }))
+    const empty = createdIn(above)[0]!
+    const into = onHome(empty)
+    const away = onHome(second)
+    lands(mergeEdit({ into, away, content: `${into.block.content}${away.block.content}`, before: into.block.content, note: null, awayRows: [], intoRows: [], at: ++at, hidden: hiddenOf }))
+    expect(getPlaceCount(ctx, marta)).toBe(3)
+
+    // Backspace on it, its editor emptied before its text was saved: the
+    // list still holds the link, and the row goes.
+    lands(removeEdit(onHome(empty)))
+    expect(getPlaceCount(ctx, marta)).toBe(2)
+
+    // The row the paste made merges into the first: Marta is back to her own
+    // row and the mention.
+    const list = before.get(listKey(HOME))!
+    const pastedRow = list[list.findIndex((r) => r.block.id === alone) + 1]!
+    expect(pastedRow.block.content).toBe(link)
+    const host = onHome(alone)
+    lands(mergeEdit({ into: host, away: pastedRow, content: `${host.block.content}${pastedRow.block.content}`, before: host.block.content, note: null, awayRows: [], intoRows: [], at: ++at, hidden: hiddenOf }))
+    expect(getPlaceCount(ctx, marta)).toBe(1)
+    expect(martaIsClone()).toBe(false)
   })
 
   it('refuses an edit whose row moved since it was made, writing nothing', () => {

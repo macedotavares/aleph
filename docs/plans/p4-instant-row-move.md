@@ -361,7 +361,9 @@ kept (`RowFacts.dated` tells a row with planning dates, which a copy
 keeps, apart).
 
 **What lands with the change set**, as the target says: a clone made a
-wrapper (its node's other rows' clone marks and counts); the mention counts
+wrapper (its node's other rows' clone marks and counts); a link alone on a
+row made or taken away (the same, for the node it names; since 2026-11-20,
+`docs/plans/exact-clones.md`); the mention counts
 and link tints of the nodes a written, made or trashed text links to;
 labels following a rename; the Library's filing (a stand-in filed under its
 new parent, the Library's own row); a write pointing a link at the node its

@@ -220,30 +220,66 @@ describe('Shift+Enter at the key', () => {
   })
 })
 
-// A link-only row is a place of its node (docs/plans/exact-clones.md): a
-// gesture that makes one, takes one away or turns one into a sentence
-// changes whether every row of the node draws as its clone, which the
-// window's rows can't say, so the read gives it.
-describe('a link-only row at the key', () => {
+// A link alone on a row is a place of its node (docs/plans/exact-clones.md).
+// A gesture that makes one, takes one away, or writes a row into one or out
+// of one lands at the key: the rows it makes, writes and takes away are as
+// the read gives them, and the node's other rows take their clone mark with
+// the change set, as a wrapper's node's do (P4, What lands with the change
+// set).
+describe('a link alone on a row, at the key', () => {
   const made = { blockId: 'n', placementId: 'p-n', at: 7 }
   const linkOnly = (r: BlockWithPlacement): BlockWithPlacement => ({ ...r, block: { ...r.block, content: '[[id:x][X]]' }, facts: { ...facts(0), links: { x: [] } } })
 
-  it('leaves Enter that makes one, or writes over one, to the read', () => {
+  it('makes one by Enter before a link, tinted from the row it came from', () => {
     const { b, lists } = outline()
-    expect(splitEdit({ row: b, list: lists.get('home')!, children: null, head: 'b ', tail: '[[id:x][X]]', before: 'b [[id:x][X]]', where: 'after', made, task: null })).toBeNull()
-    const held = linkOnly(b)
-    expect(splitEdit({ row: held, list: lists.get('home')!, children: null, head: '[[id:x][X', tail: ']]', before: '[[id:x][X]]', where: 'after', made, task: null })).toBeNull()
+    const linked = { ...b, block: { ...b.block, content: 'b [[id:x][X]]' }, facts: { ...facts(0), links: { x: ['idea'] } } }
+    const split = splitEdit({ row: linked, list: lists.get('home')!, children: null, head: 'b ', tail: '[[id:x][X]]', before: 'b [[id:x][X]]', where: 'after', made, task: null })!
+    expect(split.edit.ops.map((op) => op.kind)).toEqual(['text', 'create'])
+    const row = applyOutlineOps(lists, split.edit.ops, split.rows).get('home')!.find((r) => r.block.id === 'n')!
+    expect(row.block.content).toBe('[[id:x][X]]')
+    expect(row).toMatchObject({ isClone: false, placementCount: 1, facts: { places: 1, links: { x: ['idea'] } } })
   })
 
-  it('leaves its delete to the read', () => {
+  it('cuts a row to the link alone by Enter after it', () => {
+    const { b, lists } = outline()
+    const linked = { ...b, block: { ...b.block, content: '[[id:x][X]] more' }, facts: { ...facts(0), links: { x: [] } } }
+    const split = splitEdit({ row: linked, list: lists.get('home')!, children: null, head: '[[id:x][X]]', tail: 'more', before: '[[id:x][X]] more', where: 'after', made, task: null })!
+    expect(split.edit.ops).toMatchObject([{ kind: 'text', blockId: 'b', content: '[[id:x][X]]' }, { kind: 'create', content: 'more' }])
+  })
+
+  it('makes one by a paste of lines, the row pasted into no longer one', () => {
+    const { c, lists } = outline()
+    const paste = linesEdit({ row: linkOnly(c), list: lists.get('home')!, content: '[[id:x][X]] pasted', before: '[[id:x][X]]', contents: ['[[id:x][X]]'], made: [{ blockId: 'n', placementId: 'p-n' }], at: 7 })!
+    expect(paste.edit.ops.map((op) => op.kind)).toEqual(['text', 'create'])
+    expect(paste.rows!.get('p-n')!.facts?.links).toEqual({ x: [] })
+  })
+
+  it('makes one by a Duplicate', () => {
+    const copy = rowsEdit({ parentId: 'home', lower: 'a2', upper: null, replace: null }, [{ content: '[[id:x][X]]', note: '', task: null, closedAt: null, links: { x: [] }, children: [] }], () => ({ blockId: 'n', placementId: 'p-n' }), 7)!
+    expect(copy.edit.ops).toMatchObject([{ kind: 'create', parentId: 'home', content: '[[id:x][X]]' }])
+  })
+
+  it('takes one away by Backspace, its editor emptied before its text was saved', () => {
     const { c } = outline()
-    expect(removeEdit({ ...linkOnly(c), tags: [], propValueRefCount: 0 })).toBeNull()
+    const remove = removeEdit({ ...linkOnly(c), tags: [], propValueRefCount: 0 })!
+    expect(remove.edit.ops).toEqual([{ kind: 'trash', blockId: 'c', placementId: 'p-c', parentId: 'home' }])
   })
 
-  it('leaves a merge that takes one away to the read', () => {
+  it('takes one away by a merge, the row above taking its link and its tint', () => {
     const { b, c } = outline()
     const away = { ...linkOnly(c), tags: [], propValueRefCount: 0 }
-    expect(mergeEdit({ into: b, away, content: 'b[[id:x][X]]', before: 'b', note: null, intoRows: [], awayRows: [], at: 7 } as Merge)).toBeNull()
+    const merge = mergeEdit({ into: b, away, content: 'b[[id:x][X]]', before: 'b', note: null, intoRows: [], awayRows: [], at: 7 } as Merge)
+    if (merge === null || merge === 'refused') throw new Error('the merge went the main process’s way')
+    expect(merge.edit.ops).toMatchObject([{ kind: 'text', blockId: 'b', content: 'b[[id:x][X]]', links: { x: [] } }, { kind: 'trash', blockId: 'c' }])
+  })
+
+  it('writes an empty row into one by a merge', () => {
+    const { b, c } = outline()
+    const empty = { ...b, block: { ...b.block, content: '' } }
+    const away = { ...linkOnly(c), tags: [], propValueRefCount: 0 }
+    const merge = mergeEdit({ into: empty, away, content: '[[id:x][X]]', before: '', note: null, intoRows: [], awayRows: [], at: 7 } as Merge)
+    if (merge === null || merge === 'refused') throw new Error('the merge went the main process’s way')
+    expect(merge.edit.ops.map((op) => op.kind)).toEqual(['text', 'trash'])
   })
 })
 

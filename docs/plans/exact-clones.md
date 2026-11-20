@@ -243,6 +243,23 @@ Decision 9, the evening:
   whose fileable node is in no other place into a row holding the link;
   `withRows` takes the nodes with rows under them too.
 
+At the key, 2026-11-20 (backlog, Outliner, filed 2026-11-19):
+
+- `@aleph/shared`'s `outline-edits.ts`: Enter, a paste of lines, a
+  Duplicate, a merge and Backspace that make or take away a link alone on
+  a row, or write a row into one or out of one, land at the key again. The
+  guards the night's build put there went with `SOLE_NODE_LINK`: a link
+  alone on a row carries nothing its node's count decides since the
+  afternoon took `cloneOf` off it, so the rows such a gesture makes, writes
+  and takes away read back as the window makes them. The node's other rows
+  take their diamond with the change set, as a wrapper's node's do (P4,
+  What lands with the change set); the row made takes its pill once
+  `link_row_clone_of` answers, as a link typed into a row does.
+- `outline-edit.test.ts`: a case that makes and takes away links alone by
+  each gesture, and the walk leaning toward rows holding a link a fifth of
+  its steps (`towardLink`), seed `0x9ab3`; `outline-edits.test.ts` and
+  `e2e/at-key.spec.ts` (Enter before a link, a merge, Cmd+D) say the same.
+
 ## Tests
 
 `library-home.test.ts` (each answer: a link with rows under it is no place;

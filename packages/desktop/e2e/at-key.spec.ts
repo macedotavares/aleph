@@ -299,3 +299,99 @@ ${drawer('00000000-0000-0000-0000-000000000001')}** Home
     })
   })
 })
+
+// A link alone on a row (docs/plans/exact-clones.md, decision 9): Enter, a
+// merge and a Duplicate that make one or take one away paint at the key too
+// (backlog, Outliner, 2026-11-19). Each node here is in the Library and in
+// no other place, so a link alone to it stays a link, and nothing about the
+// row waits on a read.
+const ZEF = 'lk000000-0000-4000-a000-000000000001'
+const YOL = 'lk000000-0000-4000-a000-000000000002'
+const XAV = 'lk000000-0000-4000-a000-000000000003'
+const LINKS = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Met [[id:${ZEF}][Zeferino]]
+*** Alpha
+*** [[id:${YOL}][Yolanda]]
+${drawer('lk000000-0000-4000-a000-000000000012')}*** Bravo
+*** [[id:${XAV}][Xavier]]
+${drawer('lk000000-0000-4000-a000-000000000013')}*** Charlie
+** Library
+${drawer('00000000-0000-0000-0000-000000000002')}*** Zeferino
+${drawer(ZEF)}*** Yolanda
+${drawer(YOL)}*** Xavier
+${drawer(XAV)}`
+
+async function withLinks(fn: (page: Page) => Promise<void>) {
+  const ws = await launchWith(LINKS)
+  try {
+    await gotoSection(ws.page, 'Home')
+    await expect(editorOf(ws.page, 'Charlie')).toBeVisible()
+    await fn(ws.page)
+  } finally {
+    await ws.close()
+  }
+}
+
+/**
+ * The caret in the row reading `text`, its editor focused with no click (a
+ * click on a link opens its node): before character `at` of its first
+ * text node, at its start, or at its end.
+ */
+async function caretIn(page: Page, text: string, at: number | 'start' | 'end') {
+  await editorOf(page, text).focus()
+  await page.evaluate((at) => {
+    const el = document.activeElement as HTMLElement
+    const range = document.createRange()
+    if (at === 'end') range.selectNodeContents(el)
+    else if (at === 'start') range.setStart(el, 0)
+    else range.setStart(el.firstChild!, at)
+    range.collapse(at !== 'end')
+    window.getSelection()!.removeAllRanges()
+    window.getSelection()!.addRange(range)
+  }, at)
+  // The caret settles: what the row's next gesture needs is read ahead.
+  await page.waitForTimeout(250)
+}
+
+const trimmed = (lines: string[]) => lines.map((l) => l.trim())
+
+test.describe('a link alone on a row, at its key', () => {
+  test('Enter before a link makes the link alone on its row, in the first frame', async () => {
+    await withLinks(async (page) => {
+      await caretIn(page, 'Met Zeferino', 4)
+      const { first, after } = await firstFrameAndAfter(page, 'Enter')
+      const at = trimmed(first).indexOf('Met')
+      expect(trimmed(first).slice(at, at + 2)).toEqual(['Met', 'Zeferino'])
+      expect(trimmed(after)).toEqual(trimmed(first))
+      // A link, and stays one: Zeferino is in no other place.
+      const made = page.locator('.app-main .outline-item-row[data-placement-id]', { has: page.locator('.block-editor-input', { hasText: exactly('Zeferino') }) })
+      await expect(made).toHaveCount(1)
+      await expect(made.locator('.inline-link')).toHaveCount(1)
+      await expect(made).not.toHaveClass(/is-virtual-pill/)
+    })
+  })
+
+  test('Backspace at the start of a link alone merges it into the row above, in the first frame', async () => {
+    await withLinks(async (page) => {
+      await caretIn(page, 'Yolanda', 'start')
+      const { first, after } = await firstFrameAndAfter(page, 'Backspace')
+      expect(trimmed(first)).not.toContain('Yolanda')
+      expect(trimmed(first)).toContain('AlphaYolanda')
+      expect(trimmed(after)).toEqual(trimmed(first))
+    })
+  })
+
+  test('Cmd+D copies a link alone after it, in the first frame', async () => {
+    await withLinks(async (page) => {
+      await caretIn(page, 'Xavier', 'end')
+      const { first, after } = await firstFrameAndAfter(page, 'Meta+d')
+      const at = trimmed(first).indexOf('Bravo')
+      expect(trimmed(first).slice(at, at + 4)).toEqual(['Bravo', 'Xavier', 'Xavier', 'Charlie'])
+      expect(trimmed(after)).toEqual(trimmed(first))
+      // Two links alone to Xavier: each is a place of his, so both draw as
+      // his pills once their reads answer (decision 9).
+      await expect(page.locator('.app-main .outline-item-row.is-pill-mode')).toHaveCount(2)
+    })
+  })
+})
