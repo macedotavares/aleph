@@ -251,6 +251,23 @@ test.describe('a row’s tags follow its text', () => {
         const textEnd = (await textLines(row)).at(-1)?.right ?? null
         const caret = async () => (await page.locator('.drawn-caret').boundingBox())!
         await expect.poll(async () => textEnd === null || Math.abs((await caret()).x + 1.25 - textEnd) < 2).toBe(true)
+        // An empty row has no text to tell the caret's new place from its old
+        // one (a row just emptied still held the typed letter's place, 8.1px
+        // right, until the measure the text change schedules for the next
+        // frame, which runs before that frame paints): read it once two
+        // frames have passed and two reads a frame apart agree.
+        const frame = () => page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))))
+        await frame()
+        let before = (await caret()).x
+        await expect
+          .poll(async () => {
+            await frame()
+            const now = (await caret()).x
+            const still = now === before
+            before = now
+            return still
+          })
+          .toBe(true)
         const chip = (await chips(row).first().boundingBox())!
         const c = await caret()
         return chip.x - (c.x + c.width)
