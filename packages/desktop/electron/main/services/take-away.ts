@@ -189,12 +189,17 @@ function freshTag(db: Database, root: string, ids: readonly string[]): boolean {
   )
 }
 
-/** The subtree's own rows, read. */
+/**
+ * The subtree's own rows, read in the order they were made (by rowid), the
+ * order a redo inserts them in again. Unordered, a lookup by `@ids` reads
+ * them in id order, which holds random bits: the redo then made a row after
+ * its own child, and the same steps built another index at every run.
+ */
 function read(db: Database, root: string, ids: readonly string[]): TakenRows {
   const json = JSON.stringify(ids)
   return {
     root,
-    tables: OWNED.map(([table, where]) => [table, db.prepare(`SELECT * FROM "${table}" WHERE ${where}`).all({ ids: json }) as Row[]]),
+    tables: OWNED.map(([table, where]) => [table, db.prepare(`SELECT * FROM "${table}" WHERE ${where} ORDER BY rowid`).all({ ids: json }) as Row[]]),
   }
 }
 

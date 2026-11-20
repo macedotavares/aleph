@@ -189,6 +189,29 @@ describe('a made row an undo takes away', () => {
     })
   })
 
+  // The index's order is the order rows were made in, which a walk's seeded
+  // picks follow: a redo makes them again in it, whatever their ids, which
+  // hold random bits (the two-device walk parted at a redone paste whose
+  // row came back after its own child).
+  it('redone, a paste’s rows are made again in the order they were made, whatever their ids', () => {
+    withCtx((ctx) => {
+      // Ids that sort against the order the paste makes them: each row's below its parent's, and the later sibling's below the earlier's.
+      const ids = ['f0000000-0000-7000-8000-000000000001', 'c0000000-0000-7000-8000-000000000002', '80000000-0000-7000-8000-000000000003', '40000000-0000-7000-8000-000000000004']
+      const text =
+        `* Pasted\n${drawer(ids[0]!)}** First under it\n${drawer(ids[1]!)}*** Under that\n${drawer(ids[2]!)}** Second under it\n${drawer(ids[3]!)}`
+      const pasted = pasteRows(ctx, { target: { kind: 'end', parentId: HOME }, payload: null, text, asClones: false })
+      const order = () => ({
+        blocks: ctx.db.prepare('SELECT id FROM blocks WHERE id IN (SELECT value FROM json_each(?)) ORDER BY rowid').pluck().all(JSON.stringify(ids)),
+        placements: ctx.db.prepare('SELECT block_id FROM placements WHERE block_id IN (SELECT value FROM json_each(?)) ORDER BY rowid').pluck().all(JSON.stringify(ids)),
+      })
+      expect(order()).toEqual({ blocks: ids, placements: ids })
+      undoPasteRows(ctx, pasted.receipt)
+      expect(order()).toEqual({ blocks: [], placements: [] })
+      redoPasteRows(ctx, pasted.receipt)
+      expect(order()).toEqual({ blocks: ids, placements: ids })
+    })
+  })
+
   // A value whose text holds a link has a block of its own, which its
   // holder's value alone names (EA13d's probe, 2026-11-18: the Duplicate's
   // undo left the copy's one standing nowhere, which no file writes).
