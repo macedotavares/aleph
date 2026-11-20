@@ -126,6 +126,9 @@ worktree of its own, so its build never takes the other's unfinished code
   checkout's `node_modules` reads the main checkout's `@aleph` code.
 - Tests and builds as above, from the worktree; the scratch build goes to
   your scratchpad.
+- Run the worktree's own guard (`pnpm test:guarded` there): the script
+  runs the package it sits in, so calling the main checkout's by its path
+  from a worktree tests the main checkout (2026-11-20, a bisect read wrong).
 - **Carrying it over** (the main session): commit on the worktree's branch,
   `git cherry-pick` it onto main, then `git worktree remove --force <path>`
   (it deletes the links alone) and `git branch -D` its branch.
