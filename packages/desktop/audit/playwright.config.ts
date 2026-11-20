@@ -9,10 +9,14 @@ import { defineConfig } from '@playwright/test'
 //   pnpm package && AUDIT_LABEL=6k pnpm efficiency
 //   AUDIT_WORKSPACE=<folder> AUDIT_LABEL=25k pnpm efficiency
 //
+// `AUDIT_SPEC` names another probe kept in this folder, run alone:
+// `AUDIT_SPEC=rename.spec.ts` for a rename and its catch-up (EA15b part 2d).
+//
 // A run's limit is `AUDIT_HOURS`, 4 by default: a million blocks, with the
 // semantic index's first build, takes longer (EA15).
 export default defineConfig({
   testDir: '.',
+  testMatch: process.env['AUDIT_SPEC'] ?? 'gestures.spec.ts',
   workers: 1,
   fullyParallel: false,
   timeout: Number(process.env['AUDIT_HOURS'] ?? 4) * 60 * 60_000,

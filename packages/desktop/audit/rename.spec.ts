@@ -1,0 +1,303 @@
+// The probe of a rename and its catch-up (EA15b part 2d,
+// docs/plans/ea15-the-budgets.md, decision 21): a word typed at the end of
+// the title of a node many values name, the edit ended, and the files'
+// catch-up after it, step by step. The catalogue's own path (`harness.ts`,
+// `gestures.spec.ts`' "type a word in a node many values name"), with the
+// edit's end and the catch-up's steps added. Kept apart from the catalogue:
+//
+//   AUDIT_SPEC=rename.spec.ts AUDIT_APP=<a build kept apart> \
+//   AUDIT_WORKSPACE=<a grown folder> AUDIT_LABEL=rename-28k pnpm efficiency
+//
+// PROBE_NODE names the node; by default the catalogue's target, the node the
+// most values name. PROBE_PROFILE=1 takes a CPU profile of the main process
+// over each phase, which slows what it measures a little. The results go to
+// `audit/results/<label>-rename.json`.
+//
+// The budgets it reads against: the main process held 250 ms or less while
+// typing, and from the edit's end to the catch-up's last landing; every step
+// of the catch-up 50 ms or less. It fails when, by the idle check after the
+// catch-up, a save differed from a full render or the trash file lagged.
+
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { expect, test } from '@playwright/test'
+import type { Page } from 'playwright'
+import { openSession, type Measured, type Session } from './harness.js'
+import { findTargets } from './targets.js'
+
+const label = process.env['AUDIT_LABEL'] ?? 'rename'
+const outDir = resolve(import.meta.dirname, 'results')
+const profiled = process.env['PROBE_PROFILE'] === '1'
+/** A step's budget, ms. */
+const STEP_MS = 50
+
+/** `HH:MM:SS.mmm` (UTC, as the harness stamps its lines) to ms of the day. */
+const msOfDay = (hms: string): number => {
+  const [h, m, s] = hms.split(':')
+  return (Number(h) * 3600 + Number(m) * 60) * 1000 + Math.round(Number(s) * 1000)
+}
+const stampNow = () => new Date().toISOString().slice(11, 23)
+
+/** A save, or a step of the catch-up, as the session's log says it. */
+interface Step {
+  at: string
+  /**
+   * `marked`: a step that marked holders, and its save. `gathered`: one
+   * that read the holders' list. `read`, `cut`: one that read a large
+   * file's copy, or cut it. `save`: any other save.
+   */
+  kind: 'marked' | 'gathered' | 'read' | 'cut' | 'save'
+  /** The files it wrote. */
+  files: number
+  /** From its start to its landing, ms. */
+  took: number
+  /** Of it on the main process, ms. */
+  main: number
+  /** The files it rendered and the rows it read for them; null where the line doesn't say. */
+  rendered: number | null
+  rows: number | null
+  /** A gather's holders read; a read's or a cut's file and its size. */
+  holders?: number
+  path?: string
+  mb?: number
+  how: string
+}
+
+/**
+ * The session's lines from `from` on, in their three shapes:
+ *   [org] saved N files in X ms, Y ms of it on the main process (how)       (and "nothing to write")
+ *   [org] a step of a rename's catch-up read N of its holders in X ms
+ *   [org] a step of a rename's catch-up read <path>[ (cut)] (S MB) in X ms
+ */
+function stepsIn(s: Session, from: number): Step[] {
+  const out: Step[] = []
+  for (const line of s.run.log.slice(from)) {
+    const saved = /^(\S+) \[org\] (?:saved (\d+) files?|nothing to write) in (\d+) ms, (\d+) ms of it on the main process \((.*)\)$/.exec(line)
+    if (saved !== null) {
+      const how = saved[5]!
+      const read = /(\d+) files? rendered, (\d+) rows read/.exec(how)
+      out.push({
+        at: saved[1]!,
+        kind: how.startsWith("a step of a rename's catch-up") ? 'marked' : 'save',
+        files: Number(saved[2] ?? 0),
+        took: Number(saved[3]),
+        main: Number(saved[4]),
+        rendered: read === null ? null : Number(read[1]),
+        rows: read === null ? null : Number(read[2]),
+        how,
+      })
+      continue
+    }
+    const gathered = /^(\S+) \[org\] a step of a rename's catch-up read (\d+) of its holders in (\d+) ms$/.exec(line)
+    if (gathered !== null) {
+      const ms = Number(gathered[3])
+      out.push({ at: gathered[1]!, kind: 'gathered', files: 0, took: ms, main: ms, rendered: null, rows: null, holders: Number(gathered[2]), how: 'the holders read' })
+      continue
+    }
+    const file = /^(\S+) \[org\] a step of a rename's catch-up read (.+?)( \(cut\))? \(([\d.]+) MB\) in (\d+) ms$/.exec(line)
+    if (file !== null) {
+      const ms = Number(file[5])
+      out.push({
+        at: file[1]!,
+        kind: file[3] === undefined ? 'read' : 'cut',
+        files: 0,
+        took: ms,
+        main: ms,
+        rendered: null,
+        rows: null,
+        path: file[2]!,
+        mb: Number(file[4]),
+        how: file[3] === undefined ? 'a file read ahead' : 'a file cut',
+      })
+    }
+  }
+  return out
+}
+
+/** The bytes the main process wrote over `measures`, in all and by file. */
+function written(measures: readonly Measured[]): { bytes: number; writes: number; byFile: Array<{ path: string; bytes: number; writes: number }> } {
+  const by = new Map<string, { bytes: number; writes: number }>()
+  for (const m of measures) {
+    for (const f of m.main.files) {
+      if (f.op !== 'write' && f.op !== 'append') continue
+      const of = by.get(f.path) ?? { bytes: 0, writes: 0 }
+      of.bytes += f.bytes
+      of.writes += f.count
+      by.set(f.path, of)
+    }
+  }
+  const byFile = [...by].map(([path, v]) => ({ path, ...v })).sort((a, b) => b.bytes - a.bytes)
+  return { bytes: byFile.reduce((n, f) => n + f.bytes, 0), writes: byFile.reduce((n, f) => n + f.writes, 0), byFile: byFile.slice(0, 12) }
+}
+
+const pause = (page: Page, ms: number) => page.waitForTimeout(ms)
+const median = (xs: readonly number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] ?? null
+const most = (xs: readonly number[]) => (xs.length === 0 ? null : Math.max(...xs))
+
+test('a word typed in a node many values name, and the catch-up', async () => {
+  const s = await openSession(label)
+  // Every line the app prints from here on, the ones the harness leaves out too (the trash file's).
+  const lines: string[] = []
+  const keep = (chunk: Buffer) => void lines.push(...chunk.toString().split('\n'))
+  s.app.process().stdout?.on('data', keep)
+  s.app.process().stderr?.on('data', keep)
+  const t = findTargets(s.text())
+  const id = process.env['PROBE_NODE'] ?? t.named.id
+  const holders = (s.text().match(new RegExp(`^:[^:\\s]+: .*\\[\\[id:${id}\\]`, 'gm')) ?? []).length
+  console.log(`[probe] ${s.run.blocks} blocks; node ${id}${id === t.named.id ? ` "${t.named.title}"` : ''}, named by ${holders} values`)
+  const out: Record<string, unknown> = { label, blocks: s.run.blocks, node: id, holders }
+  let apart: string[] = []
+  try {
+    if (holders === 0) throw new Error('no value names that node')
+    // As the catalogue: the node's page, its title, the caret at its end.
+    await s.app.evaluate(({ app }, u) => app.emit('open-url', { preventDefault() {} }, u), `aleph://id/${id}`)
+    await pause(s.page, 1500)
+    await s.page.locator('.hoist-title').first().click()
+    await s.page.keyboard.press('End')
+    await pause(s.page, 500)
+
+    // A CPU profile of the main process, per phase, when asked for.
+    const profStart = async () => {
+      if (!profiled) return
+      await s.app.evaluate(
+        () =>
+          new Promise<void>((res, rej) => {
+            const insp = (process as unknown as { getBuiltinModule: (n: string) => any }).getBuiltinModule('node:inspector')
+            const g = globalThis as unknown as { __prof?: any }
+            const session = g.__prof ?? (g.__prof = new insp.Session())
+            try {
+              session.connect()
+            } catch {
+              // Connected already.
+            }
+            session.post('Profiler.enable', () =>
+              session.post('Profiler.setSamplingInterval', { interval: 200 }, () => session.post('Profiler.start', (err: unknown) => (err ? rej(err) : res()))),
+            )
+          }),
+      )
+    }
+    const profStop = async (name: string) => {
+      if (!profiled) return
+      await s.app.evaluate(
+        (_e, file) =>
+          new Promise<void>((res, rej) => {
+            const g = globalThis as unknown as { __prof: any }
+            const fs = (process as unknown as { getBuiltinModule: (n: string) => any }).getBuiltinModule('node:fs')
+            g.__prof.post('Profiler.stop', (err: unknown, got: { profile: unknown }) => {
+              if (err) return rej(err)
+              fs.writeFileSync(file, JSON.stringify(got.profile))
+              res()
+            })
+          }),
+        join(outDir, `${label}-rename-${name}.cpuprofile`),
+      )
+    }
+    mkdirSync(outDir, { recursive: true })
+
+    await profStart()
+    // The typing: each key's save, the window's answer, the main process's longest hold.
+    const typed: Measured = await s.measure('type a word in a node many values name', () => s.page.keyboard.type(' audit', { delay: 60 }))
+    await profStop('typing')
+
+    await profStart()
+    // The edit's end: Escape, and the title left if it still has focus (its
+    // blur settles the labels). Measured until the saves it sets off have
+    // been quiet, so its hold covers the edit's end and the whole catch-up.
+    const logFrom = s.run.log.length
+    const resultsFrom = s.run.results.length
+    const endedAt = stampNow()
+    let how = 'Escape'
+    const ended: Measured = await s.measure(
+      'the edit ended',
+      async () => {
+        await s.page.keyboard.press('Escape')
+        await pause(s.page, 100)
+        const still = await s.page.evaluate(() => {
+          const title = document.activeElement?.closest('.hoist-title')
+          return title !== null && title !== undefined
+        })
+        if (still) {
+          how = 'Escape, then the title blurred'
+          await s.page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+        }
+      },
+      { max: 600_000, settle: true },
+    )
+    await profStop('edit-end-and-catch-up')
+
+    // `measure` waited out the saves the end set off (`, after`); the steps are in the log.
+    const measures = s.run.results.slice(resultsFrom)
+    const after = measures.at(-1)!
+    const all = stepsIn(s, logFrom)
+    const steps = all.filter(x => x.kind !== 'save')
+    const marked = steps.filter(x => x.kind === 'marked')
+    const first = steps[0]
+    const last = steps.at(-1)
+    const held = most(measures.map(m => m.main.held ?? 0))
+    const catchUp = {
+      ended: how,
+      saves: all.length,
+      steps: steps.length,
+      kinds: Object.fromEntries((['gathered', 'read', 'cut', 'marked'] as const).map(kind => [kind, steps.filter(x => x.kind === kind).length])),
+      /** Each step's time on the main process, ms. */
+      main: { median: median(steps.map(x => x.main)), slowest: most(steps.map(x => x.main)), over: steps.filter(x => x.main > STEP_MS).length, sum: steps.reduce((n, x) => n + x.main, 0) },
+      /** Each step from its start to its landing, ms: a save's bytes and writes off the main process included. */
+      landed: { median: median(steps.map(x => x.took)), slowest: most(steps.map(x => x.took)), over: steps.filter(x => x.took > STEP_MS).length },
+      nothingToWrite: marked.filter(x => x.files === 0).length,
+      filesWritten: marked.reduce((n, x) => n + x.files, 0),
+      filesRendered: { most: most(marked.map(x => x.rendered ?? 0)), sum: marked.reduce((n, x) => n + (x.rendered ?? 0), 0) },
+      rowsRead: { most: most(marked.map(x => x.rows ?? 0)), sum: marked.reduce((n, x) => n + (x.rows ?? 0), 0) },
+      written: written(measures),
+      totalMs: first === undefined || last === undefined ? null : msOfDay(last.at) - (msOfDay(first.at) - first.took),
+      fromEditEndMs: last === undefined ? null : msOfDay(last.at) - msOfDay(endedAt),
+      list: steps,
+    }
+    const summary = {
+      typing: {
+        held: typed.main.held ?? null,
+        firstCommitAfterKey: typed.window.firstCommit === null || typed.window.input === null ? null : Math.round(typed.window.firstCommit - typed.window.input),
+        felt: Math.round(typed.window.felt),
+      },
+      editEnd: { held, itsOwn: ended.main.held ?? null, after: after === ended ? null : (after.main.held ?? null) },
+      catchUp,
+      heapAfter: after.memory?.heap ?? null,
+    }
+    Object.assign(out, summary)
+    console.log(`[probe] typing: main held ${summary.typing.held} ms, first commit ${summary.typing.firstCommitAfterKey} ms after its key`)
+    console.log(`[probe] edit ended (${how}) and the catch-up: main held ${held} ms at most (${summary.editEnd.itsOwn} ms until first quiet, ${summary.editEnd.after} ms after)`)
+    console.log(
+      `[probe] catch-up: ${catchUp.steps} steps (${Object.entries(catchUp.kinds).map(([k, n]) => `${n} ${k}`).join(', ')}) among ${catchUp.saves} saves; ` +
+        `main per step median ${catchUp.main.median} ms, slowest ${catchUp.main.slowest} ms, ${catchUp.main.over} over ${STEP_MS} ms; ` +
+        `to its landing median ${catchUp.landed.median} ms, slowest ${catchUp.landed.slowest} ms, ${catchUp.landed.over} over ${STEP_MS} ms; ` +
+        `${catchUp.nothingToWrite} with nothing to write`,
+    )
+    console.log(
+      `[probe] catch-up: ${catchUp.filesWritten} files written, ${Math.round(catchUp.written.bytes / 1_048_576)} MB in ${catchUp.written.writes} writes; ` +
+        `at most ${catchUp.filesRendered.most} files rendered and ${catchUp.rowsRead.most} rows read a step; ` +
+        `${catchUp.totalMs} ms from the first step to the last landing, ${catchUp.fromEditEndMs} ms from the edit's end`,
+    )
+    console.log(`[probe] heap after: main ${summary.heapAfter?.main} MB, window ${summary.heapAfter?.window} MB`)
+    for (const x of steps) {
+      const what =
+        x.kind === 'marked'
+          ? `${x.files} files written, ${x.rendered} rendered, ${x.rows} rows read`
+          : x.kind === 'gathered'
+            ? `${x.holders} holders read`
+            : `${x.path} (${x.mb} MB)`
+      console.log(`[probe]   ${x.at} ${x.kind}: ${what}; ${x.main} ms main, ${x.took} ms to its landing`)
+    }
+
+    // The idle check, 30 s after the last save: what it finds apart, it says.
+    await pause(s.page, 35_000)
+    apart = lines.filter(line => line.includes('differs from a full render') || line.includes('lagged the index') || line.includes('found the index and the files apart'))
+    out['apart'] = apart
+    for (const line of apart) console.log(`[probe] ${line}`)
+  } finally {
+    mkdirSync(outDir, { recursive: true })
+    const file = join(outDir, `${label}-rename.json`)
+    writeFileSync(file, JSON.stringify({ ...out, run: s.run }, null, 1))
+    console.log(`[probe] saved ${file}`)
+    await s.close()
+  }
+  expect(apart, 'a save that differs from a full render, or a trash file that lagged the index').toEqual([])
+})
