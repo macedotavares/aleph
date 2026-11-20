@@ -31,6 +31,20 @@ import { HISTORY_REPO } from './history/workspace-history.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
 
+// Each write of a copy into `.aleph/` is told to `copyWritten` first, so a
+// case can read the folder as it stands at that write.
+const copyWritten = vi.hoisted(() => ({ hook: null as ((name: string, text: string) => void) | null }))
+vi.mock('./workspace-files.js', async importOriginal => {
+  const real = await importOriginal<typeof import('./workspace-files.js')>()
+  return {
+    ...real,
+    writeCopyText: (folder: string, name: string, text: string) => {
+      copyWritten.hook?.(name, text)
+      real.writeCopyText(folder, name, text)
+    },
+  }
+})
+
 const GIT = fileURLToPath(new URL('../../node_modules/dugite/git/bin/git', import.meta.url))
 const NODE = 'ca000000-0000-4000-a000-000000000001'
 const FIELD = 'ca000000-0000-4000-a000-000000000002'
@@ -70,6 +84,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  copyWritten.hook = null
   session?.close()
   session = null
   vi.useRealTimers()
@@ -342,6 +357,35 @@ describe("a rename's holders in a session (EA15b part 2c)", () => {
     } finally {
       errors.mockRestore()
     }
+  })
+
+  // The note goes before the trash file in a save's landing (EA15b part 2d,
+  // decision 15): a stop between the two leaves a node noted whose files all
+  // hold its name, where the other order left the trash file showing a new
+  // name the note didn't name, which a rebuild reads as a label of your own.
+  it("the note names the node whenever the trash file holds its new name", async () => {
+    const TRASHED = 'ca000000-0000-4000-a000-000000000005'
+    writeFolderText(
+      folder(),
+      source().replace('** Library\n', `*** A task for the trash\n${drawer(TRASHED, AT, `:fase: [[id:${NODE}][Phase 1]]\n`)}** Library\n`),
+    )
+    const s = start()
+    await settle(s)
+    trashBlock(s.getCtx()!, TRASHED)
+    await vi.advanceTimersByTimeAsync(1_500)
+    // Each write of the trash file that holds the new name, and whether the note named the node then.
+    const writes: boolean[] = []
+    copyWritten.hook = (name, text) => {
+      if (name === 'trash.org' && labelsIn(text).includes('Phase 1 — Local')) writes.push(readLabelsNote(folder()).has(NODE))
+    }
+    updateBlock(s.getCtx()!, NODE, 'Phase 1 — Local', null)
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(writes).toEqual([true])
+    await vi.advanceTimersByTimeAsync(1_200)
+    expect(behind(s)).toBe(0)
+    expect(noted()).toBe(false)
+    expect(labelsIn(readFileSync(join(folder(), '.aleph', 'trash.org'), 'utf8'))).toEqual(['Phase 1 — Local'])
+    expect(writes).toEqual([true])
   })
 
   it('Rebuild Index writes the holders first: the rebuilt index reads every label as following its node', async () => {

@@ -981,9 +981,10 @@ export function createWorkspaceSession(
       labels: LabelsWritten,
     ) => {
       saveGen++
-      trashFile.write(trash)
-      // The note names a renamed node before any file shows its new name (EA15b part 2d).
+      // The note names a renamed node before any file shows its new name,
+      // the trash file among them (EA15b part 2d).
       syncLabelsNote()
+      trashFile.write(trash)
       // The copies of the files written are no render of what the folder
       // holds until they follow it: a stop between leaves them unmarked (EA15b).
       last.unmark(changes.keys())
