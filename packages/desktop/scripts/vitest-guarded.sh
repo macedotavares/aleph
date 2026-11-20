@@ -8,7 +8,8 @@
 #   pnpm test:guarded <test files…>   the files a change touches
 #   pnpm test:guarded --full          the whole suite, one worker: once a stage, after asking
 #
-# The whole log is kept; the run's failures and its summary are printed.
+# The run's failures and its summary are printed; the whole log is kept only
+# when the run fails.
 
 cd "$(dirname "$0")/.." || exit 2
 LIMIT_KB=2600000
@@ -64,5 +65,6 @@ CODE=$?
 
 grep -E "FAIL|✗|×|AssertionError|Error:|Test Files|Tests  |Duration" "$LOG" | grep -v -e "^ *✓" -e "Not implemented: HTMLCanvasElement" | tail -40
 [ -n "$STOPPED" ] && echo "$STOPPED" && CODE=137
-echo "log: $LOG"
+# A clean run leaves nothing behind; a failed one keeps its log to read.
+if [ "$CODE" -eq 0 ]; then rm -f "$LOG"; else echo "log: $LOG"; fi
 exit $CODE
