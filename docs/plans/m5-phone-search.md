@@ -88,14 +88,16 @@ Search page.
     `fields`, `options` and `template`; nodes held only as a value of a
     `date` or `number` field. The Mac's `namedFrom` leaves these out, and
     the sidebar and the day controls reach them.
-11. **The order follows Cmd+F with its meaning half removed**
-    (`global-search.ts`): named from what was typed, with Cmd+F's sort;
-    named exactly; holding the words in that order; matched by an other
-    name; carrying a tag whose name matches; holding every word; when fewer
-    than 12 are found, a typo's neighbours or a typed word found inside
-    another word. Within each tier after the first, the newest edit first
-    (the phone has no bm25; the Mac's walk for common words also reads
-    newest first).
+11. **The order follows Cmd+F with its meaning half removed** (`global-search.ts`, `namedFrom` then `textMatches`):
+    1. named from what was typed, with `namedFrom`'s sort;
+    2. named exactly;
+    3. holding the words in that order, the last as a prefix (for one word, holding a word that starts with it), in the text, another name or the note;
+    4. matched by another name;
+    5. carrying a tag whose name matches;
+    6. holding every word;
+    7. when fewer than 12 are found, a typo's neighbours or a typed word found inside another word.
+
+    Within each tier after the first, the newest edit comes first. The phone has no bm25, and the Mac's walk for common words also reads newest first. Cmd+F takes the every-word rows only while fewer than 12 are found above them. The phone always lists them after the better tiers, since it shows 50 results where Cmd+F shows 10.
 12. **A row whose whole text is one link counts as the node it links to,
     and each node is listed once** (the desktop's `canonicalizeSearchHits`,
     `resolveCanonicalTarget`).
@@ -111,11 +113,12 @@ Search page.
     - A result found by another name or a tag shows its text from the start, since the text holds no match.
 16. **The mark is a new token, `Ink.mark`:** the accent at 20 % in light and
     28 % in dark, the desktop's `--mark` (`tokens.css`).
-17. **The path follows the desktop's rule** (`pathCrumbs`,
-    `buildBreadcrumb`): each step prefers a place outside the Library; Root
-    is left out; a path that is the Library alone draws nothing; a value
-    with no place shows its holder's path, its holder and the field's name;
-    the line is cut to 60 characters the desktop's way.
+17. **The path follows the desktop's rule** (`pathCrumbs`, `buildBreadcrumb`):
+    - each step prefers a place outside the Library;
+    - Root is left out;
+    - a path that is the Library alone draws nothing;
+    - a value with no place shows its holder's path, its holder and the field's name;
+    - the line is cut at 60 UTF-16 units, the desktop's length, never inside a character.
 18. **Strings** (`docs/voice-and-words.md`): prompt `Search nodes…`; title
     `Search`; button `Search`; nothing typed `Nodes whose text, other names
     or note hold the words you type appear here.`; no results `No node holds
@@ -479,10 +482,12 @@ Every `cut` call passes `ranges: SearchWords.matchRanges(title, query, [])`, `li
   `s.days` values; date and number values are nodes with no parent (below)
   whose every holder's field has `s.fields[field].type` of `date` or
   `number`.
-- For each indexed node keep, in parallel arrays by entry index: its id;
-  `title` words, each alias's words, and `note` words (via
-  `SearchWords.searchWords`); `tagged` (`tags` non-empty); `tags`;
-  `updated`; `nameable` (kind is not `code`).
+- For each indexed node keep, in parallel arrays by entry index:
+  - its id;
+  - its `title` words, each alias's words, and its `note` words (via `SearchWords.searchWords`);
+  - `tagged` (`tags` non-empty) and `tags`;
+  - `updated`;
+  - `titleNames`: whether its own text can name it (kind is not `code`). A code block can still be named by its other names, as `namedFrom` allows.
 - `vocab`: the distinct words of all three fields, sorted with
   `a.utf8.lexicographicallyPrecedes(b.utf8)`. `postings[i]`: the ascending
   entry indices holding `vocab[i]` (its count is the word's document
@@ -506,18 +511,27 @@ Every `cut` call passes `ranges: SearchWords.matchRanges(title, query, [])`, `li
 3. `carriers`: `SearchWords.rankByWords(tagNames, query, {
    $0.replacingOccurrences(of: "_", with: " ") })`, keeping the names whose
    `match != nil`; the entries whose `tags` hold one of them.
-4. For each entry in `every ∪ carriers`, its tier is the first that holds:
-   **named** (`nameable`, and `startsWithWords(title)` or any alias
-   `startsWithWords`; keep the shortest matching name's words);
-   **exactly** (title words or some alias's words equal `typed.words`);
-   **inOrder** (one typed word: membership in `prefix_0`; more: `holdsRun`
-   on title, some alias, or note); **otherName** (`matchesWords(all alias
-   words flattened, typed)`); **tag** (in `carriers`); **everyWord**
-   (otherwise).
-5. Sort. `named` by: exact name first; tagged first; fewer name words;
-   fewer characters of the name joined by spaces; newer `updated`; id
-   ascending (`namedFrom`'s order). The other tiers by tier, then newer
-   `updated`, then id ascending.
+4. For each entry in `every ∪ carriers`, its tier is the first that holds, in Cmd+F's order (`namedFrom` and `textMatches` in `packages/desktop/electron/main/services/global-search.ts`):
+   - **named**: its title starts with the typed words, word by word, the last as a prefix (`startsWithWords(title words, typed.words)`), and `titleNames` is true. Or one of its other names starts with them, whatever its kind. Keep the matching name with the fewest words; on a tie, the title first, then the other names in their order.
+   - **exactly**: its title's words, or some alias's words, equal `typed.words`.
+   - **inOrder**: it holds the typed words in that order, the last as a prefix (`holdsRun`), in its title, in some alias, or in its note.
+     - For one typed word, this means holding any word that starts with it: membership in `prefix_0`.
+     - A word matched only through another form (a plural, a respelling) is never inOrder. Cmd+F's tier here is `runQuery`, which reads prefixes alone (`textMatches`, line 109; `search-match.ts`, `runQuery`).
+     - `wordMatchOf` in `search-words.ts`, which never calls one word InOrder, ranks lists held in memory (tag names, pickers). Cmd+F's search over nodes doesn't use it.
+   - **otherName**: `matchesWords(all alias words flattened, typed)`.
+   - **tag**: the entry is in `carriers`.
+   - **everyWord**: otherwise. Every typed word is held, by a prefix or another form, in any order and any of the three fields.
+5. Sort.
+   - `named` follows `namedFrom`'s sort (global-search.ts, lines 217–225):
+     1. an exact name first (the kept name's words joined by spaces equal the typed words joined);
+     2. tagged first;
+     3. fewer words in the kept name;
+     4. fewer UTF-16 units in the kept name joined by spaces;
+     5. newer `updated`;
+     6. id ascending.
+
+     Length comes before recency, so "Nota número 9" lists before "Nota número 59".
+   - The other tiers sort by tier, then newer `updated`, then id ascending. Cmd+F orders within a tier by bm25, which the phone doesn't have (decision 11).
 6. **The near tier,** when fewer than `room` entries were found. For each
    k, `held_k` is whether `prefix_k` or a variant exists in the vocab.
    - **Some word not held:** for each such word, the typo neighbours: if
@@ -550,9 +564,14 @@ a tag block (a `s.tags` value's id) its name with `_` as a space; a day
 `dayTitle(date)`, the date from the inverse of `s.days`; a month (title
 like `2026-01 January`) the text after the first space; anything else its
 `title`, or `…` when empty. Root is left out; a path that is `["Library"]`
-alone, or no crumbs, returns nil. **Join and cut** with ` › `: the whole
-line if 60 characters or less; else, with 3 or more crumbs, `first › … ›
-last` if 60 or less; else the first 60 characters plus `…`.
+alone, or no crumbs, returns nil.
+
+**Join and cut** with ` › `, measuring lengths in UTF-16 units, as the desktop's `.length`:
+- the whole line, if it is 60 or less;
+- else, with 3 or more crumbs, `first › … › last`, if that is 60 or less;
+- else the line's longest prefix of whole characters within 60 units, plus `…`.
+
+The desktop's `slice(0, 60)` can split an emoji in two. The phone stops before it.
 
 Also: in `packages/mobile/Aleph/NodePage.swift`, mark `func dayTitle`
 `nonisolated` (it uses only `Calendar` and `formatted`). Results, a path
@@ -565,14 +584,7 @@ Root, home, library, calendar and tags at the real anchor ids from the
 shared fixture's `roots`. The data mirrors
 `packages/desktop/electron/main/services/global-search.test.ts`:
 
-- **SHOP** "Loja online Lusomar"; **MEETING** "Reunião com a Lusomar",
-  note "Decidimos as acções da próxima semana"; **COD** "Receita de
-  bacalhau"; **OLD** "Lusomar, o projecto antigo"; **NAMED** "Lusomar";
-  **TWICE** "Notas da Lusomar: a Lusomar paga, a Lusomar decide", alias
-  "Pasabahçe"; **NOEMI_SAYS** "Noemi: anything else? No? Thanks
-  everyone."; **NOEMI** "Noemi Sandoval", tag `colega`; **NOEMI_BARE**
-  "Noémia"; **NOELIA** "Noelia Ruiz", tag `colega`; **NICKNAMED** "A
-  colleague from the Lisbon office", alias "Nuno P.".
+- **SHOP** "Loja online Lusomar"; **MEETING** "Reunião com a Lusomar", note "Decidimos as acções da próxima semana"; **COD** "Receita de bacalhau"; **OLD** "Lusomar, o projecto antigo"; **NAMED** "Lusomar"; **TWICE** "Notas da Lusomar: a Lusomar paga, a Lusomar decide", alias "Pasabahçe"; **NOEMI_SAYS** "Noemi: anything else? No? Thanks everyone."; **NOEMI** "Noemi Sandoval", tag `colega`; **NOEMI_BARE** "Noémia"; **NOELIA** "Noelia Ruiz", tag `colega`; **NICKNAMED** "A colleague from the Lisbon office", alias "Nuno P.".
 - All under Home, except NOELIA, under the Library only. A tag `colega`
   whose block sits under Tags.
 - A Calendar year `2026` › month `2026-11 November` › day `2026-11-19
@@ -583,6 +595,7 @@ shared fixture's `roots`. The data mirrors
   with no place, and a `prazo` field (`date`) whose value is **DATE**
   "Monday, 12 October", with no place.
 - **LINK**: a row under Home whose `runs` are one link to SHOP.
+- **SNIPPET**: a code block (`kind` `code`) under Home, title "SELECT * FROM encomendas", alias "Consulta das encomendas", `updated` newer than every other row's.
 - 60 fillers "Nota número N" under Home, `updated` = N. NOEMI and NOELIA
   equal in age.
 
@@ -597,15 +610,14 @@ Each case one `@Test`:
 5. "accoes": `[MEETING]`.
 6. "noe": the named tier in the order NOELIA, NOEMI, NOEMI_BARE,
    NOEMI_SAYS. "noemia": first NOEMI_BARE.
-7. "sandoval": NOEMI with `tier == .everyWord`.
-8. "nuno": `[NICKNAMED]`.
+7. "sandoval": NOEMI with `tier == .inOrder`. One typed word that starts a word of the text is Cmd+F's in-order tier. "reunioes": `[MEETING]` with `tier == .everyWord`, since "Reunião" matches only as another form of the typed word.
+8. "nuno": `[NICKNAMED]`. "consulta": `[SNIPPET]` with `tier == .named`, a code block named by its other name. "select": `[SNIPPET]` with `tier == .inOrder`, since a code block's own text names nothing.
 9. "colega": the tag's block first (`.named`), then NOEMI and NOELIA
    (`.tag`).
 10. Left out: "2026", "november", "thursday", "home", "calendar",
     "library", "tags" and "october" find no anchor, year, month, day or
     DATE.
-11. "nota": 50 results, `total == 60`, the first the filler with
-    `updated` 59.
+11. "nota": `total == 61` (the 60 fillers and TWICE, whose "Notas" starts with "nota"). `results` is 50, every one `.named`, in this order: filler 9, 8, …, 0, then filler 59, 58, …, 20. Shorter names come first, then newer ones; TWICE, with nine words, is 61st. This is `namedFrom`'s order on this data, computed with the Mac's code.
 12. Paths: each Home row `"Home"`; NOELIA nil; DAYROW `"Calendar › 2026 ›
     November › " + dayTitle("2026-11-19")!`; VALUE `"Home › Weekly Lusomar
     (2 Mar) › projecto"`.
@@ -787,6 +799,7 @@ Stop and report, changing nothing further, if:
 - marks land on the wrong letters in a row with links or web icons, cut or whole;
 - a screenshot shows a result whose first match lies outside its four lines, at any of the three text sizes. That means decision 24's count runs over. Report it with the screenshot and leave the 0.6 as it is;
 - a cut row starts inside a link, shows a site's icon with no link text after it, or shows a link with no icon.
+- A test case's expected value disagrees with the rule as the plan states it. Compute the value with the Mac's code (tsx over the same data, as the planner did), and report both, changing neither.
 
 Known risks, no stop:
 - No simulator check can tap a result, so Back to the results and the field's close button are checked on the device.
