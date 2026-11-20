@@ -240,6 +240,37 @@ function readLater(edit: OutlineEdit, before: Map<string, BlockWithPlacement[]>,
 }
 
 /**
+ * The lists a gesture changes that the window leaves to the read, with the
+ * change set, because a group's heading reads a node the gesture renamed: a
+ * view grouping by a field heads a row's group with its value's text, which
+ * may hold a mention of the node ("Directed by [[Ana]]", a value with no
+ * place of its own). The window keeps the old name in the heading until the
+ * change set lands, as it does for a mention in another row (your answer of
+ * 2026-11-20). Only a list grouped by a field, with a row whose value names
+ * a renamed node, is left.
+ */
+function headedByRenamed(edit: OutlineEdit, before: Map<string, BlockWithPlacement[]>): Set<string> {
+  const out = new Set<string>()
+  const renamed = edit.ops.flatMap((op) => (op.kind === 'text' ? [op.blockId] : []))
+  if (renamed.length === 0) return out
+  for (const [key, rows] of before) {
+    const group = key === 'null' ? undefined : getBlockView(db, key)?.groupPropertyId
+    if (group === undefined || group === null) continue
+    // What a value's heading reads: its own text and its node's, where it
+    // names one.
+    const named = db
+      .prepare(
+        `SELECT v.value || ' ' || COALESCE(n.content, '') || ' ' || COALESCE(v.ref_block_id, '')
+           FROM block_properties bp JOIN block_property_values v ON v.property_id = bp.id LEFT JOIN blocks n ON n.id = v.ref_block_id
+          WHERE bp.block_id = ? AND bp.property_id = ?`,
+      )
+      .pluck()
+    if (rows.some((r) => (named.all(r.block.id, group) as string[]).some((text) => renamed.some((id) => text.includes(id))))) out.add(key)
+  }
+  return out
+}
+
+/**
  * What each move's fill from the row above wrote (./field-from-parent.ts):
  * by block, the nodes its values name.
  */
@@ -1055,7 +1086,7 @@ describe('a gesture made at the key', () => {
       )
       const seededUnder = takes !== null && takes.facts.children > 0 ? madeTop.map(listKey) : []
       const leave = new Set([...elsewhere(edit, before, repointed), ...[...fills.values()].flat(), ...valuesNamed])
-      const later = new Set([...readLater(edit, before, leave), ...orderedByFill(before, fills, overrides), ...seededUnder])
+      const later = new Set([...readLater(edit, before, leave), ...orderedByFill(before, fills, overrides), ...seededUnder, ...headedByRenamed(edit, before)])
       const diff = differences(withFilled(window, fills), everyList(ctx), leave, touchedBy(edit), later)
       expect(diff, `step ${step}: ${JSON.stringify(edit)}`).toEqual([])
       // A row the edit placed takes a position no other row under its
@@ -1238,6 +1269,30 @@ describe('a gesture made at the key', () => {
     lands(mergeEdit({ into: host, away: pastedRow, content: `${host.block.content}${pastedRow.block.content}`, before: host.block.content, note: null, awayRows: [], intoRows: [], at: ++at, hidden: hiddenOf }))
     expect(getPlaceCount(ctx, marta)).toBe(1)
     expect(martaIsClone()).toBe(false)
+  })
+
+  // A group's heading that reads a renamed node (your answer of 2026-11-20):
+  // a value with no place of its own, "Directed by [[Ana]]", heads its group
+  // as text, which the window holds as it was until the change set lands.
+  it('a group heading reading a node a paste renamed follows once the change set has landed', () => {
+    const ctx = ctxOf()
+    const film = getChildren(ctx, HOME).find((r) => r.block.id === FILM)!.placement
+    movePlacement(ctx, film.id, PROJECT, generateKeyBetween(getChildren(ctx, PROJECT).at(-1)?.placement.position ?? null, null))
+    setBlockView(ctx, PROJECT, { sort: { by: 'field', propertyId: STATUS, desc: false }, groupPropertyId: DIRECTOR, hideDone: false, showFields: null, showPath: false })
+    const headOf = (rows: BlockWithPlacement[]) => rows.find((r) => r.block.id === FILM)?.view?.group?.label
+    const before = everyList(ctx)
+    expect(headOf(before.get(listKey(PROJECT))!)).toBe('Directed by Ana')
+    const list = before.get(listKey(HOME))!
+    const row = list.find((r) => r.block.id === PERSON)!
+    const made = linesEdit({ row, list, content: 'Ana pasted', before: 'Ana', contents: ['line'], made: [{ blockId: randomUUID(), placementId: randomUUID() }], at: 1_800_000_000_000, hidden: hiddenOf })!
+    const window = landed(before, made)
+    // At the key the window may still read the old name in the heading.
+    expect(headOf(window.get(listKey(PROJECT))!)).toBe('Directed by Ana')
+    applyOutlineEdit(ctx, made.edit)
+    // The change set landed: the read holds the new name.
+    expect(headOf(everyList(ctx).get(listKey(PROJECT))!)).toBe('Directed by Ana pasted')
+    // The walk's comparison counts the list among the ones the change set lands.
+    expect(headedByRenamed(made.edit, before)).toEqual(new Set([listKey(PROJECT)]))
   })
 
   it('refuses an edit whose row moved since it was made, writing nothing', () => {
