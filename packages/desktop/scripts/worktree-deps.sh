@@ -36,4 +36,11 @@ for d in . packages/*; do
     fi
   done
 done
-echo "Linked the main checkout's dependencies into $W, @aleph/* to its own packages."
+# What a build makes that git ignores (the Map's world, `pnpm package`'s
+# map-world step): linked, so a scratch build from the worktree ships it too.
+git -C "$M" ls-files --others --ignored --exclude-standard packages/desktop/build | while read -r f; do
+  [ -e "$W/$f" ] && continue
+  mkdir -p "$(dirname "$W/$f")"
+  ln -s "$M/$f" "$W/$f"
+done
+echo "Linked the main checkout's dependencies into $W, @aleph/* to its own packages, and the build's made files."
