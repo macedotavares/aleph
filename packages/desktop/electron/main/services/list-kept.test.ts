@@ -87,7 +87,7 @@ function session(late = false) {
 
 /** Every list a view orders, and the Library's orphans when its view orders it. */
 function orderedLists(): Array<[parentId: string, orphansOnly: boolean]> {
-  const ids = db.prepare('SELECT block_id FROM block_views WHERE sort_by IS NOT NULL OR group_property_id IS NOT NULL ORDER BY block_id').pluck().all() as string[]
+  const ids = db.prepare('SELECT block_id FROM block_views WHERE sort_by IS NOT NULL OR group_property_id IS NOT NULL ORDER BY rowid').pluck().all() as string[]
   return ids.flatMap((id): Array<[string, boolean]> => (id === LIBRARY_BLOCK_ID ? [[id, false], [id, true]] : [[id, false]]))
 }
 
@@ -289,7 +289,7 @@ describe("a long list's kept order", () => {
         // Every tenth step, the next view on a list of two rows or more.
         if (at.n % 10 === 7) {
           const ids = db
-            .prepare('SELECT parent_id FROM placements WHERE parent_id IS NOT NULL AND parent_id NOT LIKE ? GROUP BY parent_id HAVING COUNT(*) > 1 ORDER BY parent_id')
+            .prepare('SELECT parent_id FROM placements WHERE parent_id IS NOT NULL AND parent_id NOT LIKE ? GROUP BY parent_id HAVING COUNT(*) > 1 ORDER BY MIN(rowid)')
             .pluck()
             .all('00000000-0000-0000-0000-%') as string[]
           try {
