@@ -109,6 +109,14 @@ A stage of its own once the ten sections ship, planned with Miguel:
 
 ## Open
 
-- Whether "Proposed" lives in the audit as a column, or in a file per
-  section beside it, once a section's proposals make the table too wide to
-  read. Start with the column.
+- ~~Whether "Proposed" lives in the audit as a column, or in a file per
+  section.~~ Decided 2026-11-20 (Miguel): a CSV per section, which he edits
+  in Excel, Numbers or another app with a better round trip
+  (`docs/copy-review/<nn>-<section>.csv`). The file is UTF-8 with a
+  byte-order mark, every cell quoted, its columns: #, Where, Kind, Current,
+  Proposed, Why, Decision (ok, edit, ?), Your wording, Your note. Before a
+  section is applied, `node scripts/copy-review.cjs check <file>` reads it
+  back, comma or semicolon, with or without the mark, and stops if any
+  cell he didn't own differs from what was written (an app re-encoding the
+  text, a locale changing the separator), showing each difference. The
+  audit's rows get the Done column as before.
