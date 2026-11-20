@@ -188,11 +188,29 @@ export async function gotoSection(page: Page, label: string): Promise<void> {
   } else {
     await page.locator('.sidebar-item-label', { hasText: label }).first().click()
   }
-  await page.waitForTimeout(400)
+  await sectionShows(page, label)
   if ((label === 'Tags' || label === 'Properties') && (await page.locator('.hoist-title').count()) > 0) {
     await page.locator('.breadcrumb-bar .crumb').first().click()
-    await page.waitForTimeout(400)
+    await sectionShows(page, label)
+    await page.waitForFunction(() => document.querySelector('.hoist-title') === null)
   }
+}
+
+/**
+ * Waits for the section's own marks: its sidebar item lit, the cross-fade
+ * that carries the switch over (`html.view-fading`, set while it runs) done
+ * so the old page is no longer on screen, a single page title where a page
+ * hands over to another, and for the Graph and the Map the kept scene
+ * showing. A section switch lands the new view whole under the fade, so
+ * these hold together once it ends.
+ */
+async function sectionShows(page: Page, label: string): Promise<void> {
+  await page.locator('aside.sidebar .sidebar-item--active .sidebar-item-label', { hasText: label }).first().waitFor()
+  await page.waitForFunction(() => !document.documentElement.classList.contains('view-fading'))
+  // Attached, not visible: a kept scene's box may still be sizing.
+  if (label === 'Graph') await page.locator('.graph-keeper[data-showing="true"]').waitFor({ state: 'attached' })
+  if (label === 'Map') await page.locator('.map-keeper[data-showing="true"]').waitFor({ state: 'attached' })
+  await page.waitForFunction(() => document.querySelectorAll('.app-main:not(.app-main--side) .hoist-title').length <= 1)
 }
 
 /**
