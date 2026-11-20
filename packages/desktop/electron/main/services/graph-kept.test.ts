@@ -273,8 +273,8 @@ describe('the kept graph', () => {
     const values = () =>
       db
         .prepare(
-          `SELECT DISTINCT v.ref_block_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id
-            WHERE bp.property_id = ? AND v.ref_block_id NOT IN (SELECT block_id FROM trash) ORDER BY v.ref_block_id`,
+          `SELECT v.ref_block_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id
+            WHERE bp.property_id = ? AND v.ref_block_id NOT IN (SELECT block_id FROM trash) GROUP BY v.ref_block_id ORDER BY MIN(v.rowid)`,
         )
         .pluck()
         .all(AKA) as string[]

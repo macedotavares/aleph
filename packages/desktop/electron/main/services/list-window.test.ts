@@ -64,7 +64,7 @@ function wholeShown(ctx: Ctx, parentId: string | null, orphansOnly: boolean): Bl
 
 /** Every parent with a row, the roots among them. */
 function parents(): Array<string | null> {
-  const ids = db.prepare('SELECT DISTINCT parent_id FROM placements WHERE parent_id IS NOT NULL ORDER BY parent_id').pluck().all() as string[]
+  const ids = db.prepare('SELECT parent_id FROM placements WHERE parent_id IS NOT NULL GROUP BY parent_id ORDER BY MIN(rowid)').pluck().all() as string[]
   return [null, ...ids]
 }
 
@@ -236,7 +236,7 @@ describe('a list read by window', () => {
       if (at.n % 10 === 7) {
         const ids = db
           .prepare(
-            'SELECT parent_id FROM placements WHERE parent_id IS NOT NULL AND parent_id NOT LIKE ? GROUP BY parent_id HAVING COUNT(*) > 1 ORDER BY parent_id',
+            'SELECT parent_id FROM placements WHERE parent_id IS NOT NULL AND parent_id NOT LIKE ? GROUP BY parent_id HAVING COUNT(*) > 1 ORDER BY MIN(rowid)',
           )
           .pluck()
           .all('00000000-0000-0000-0000-%') as string[]

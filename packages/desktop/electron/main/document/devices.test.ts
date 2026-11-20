@@ -129,6 +129,10 @@ function exchange(both: readonly Device[]): void {
 const parentsOf = (d: Device, id: string): string[] =>
   d.ctx.db.prepare('SELECT parent_id FROM placements WHERE block_id = ? AND parent_id != ? ORDER BY parent_id').pluck().all(id, LIBRARY_BLOCK_ID) as string[]
 
+/** The same parents in the order they were placed: what a seeded pick chooses from, since ids order by random bits. */
+const parentsMade = (d: Device, id: string): string[] =>
+  d.ctx.db.prepare('SELECT parent_id FROM placements WHERE block_id = ? AND parent_id != ? ORDER BY rowid').pluck().all(id, LIBRARY_BLOCK_ID) as string[]
+
 /** The blocks that stand under themselves: none reaches a root, and the files would never end. */
 function cycles(db: Ctx['db']): string[] {
   return db
@@ -161,7 +165,7 @@ function crossing(a: Device, b: Device, live: () => string[], random: () => numb
   }
   const rows = live()
   const x = pick(rows)
-  const from = x === undefined ? undefined : pick(parentsOf(a, x))
+  const from = x === undefined ? undefined : pick(parentsMade(a, x))
   if (x === undefined || from === undefined) return
   const kind = random()
   if (kind < 0.3) {
@@ -178,7 +182,7 @@ function crossing(a: Device, b: Device, live: () => string[], random: () => numb
     }
   } else {
     const y = pick(rows)!
-    const yFrom = pick(parentsOf(a, y))
+    const yFrom = pick(parentsMade(a, y))
     if (y === x || yFrom === undefined) return
     tryMove(a, x, from, y)
     tryMove(b, y, yFrom, x)

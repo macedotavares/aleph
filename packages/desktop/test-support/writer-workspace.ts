@@ -532,7 +532,7 @@ export function walkOps(
         'SELECT b.id FROM blocks b JOIN placements p ON p.block_id = b.id ' +
           "WHERE b.id NOT IN (SELECT block_id FROM trash) AND b.kind IS NULL AND p.parent_id IN (SELECT id FROM blocks WHERE kind IS NULL) " +
           'AND b.id NOT IN (SELECT id FROM property_definitions) AND b.id NOT IN (SELECT block_id FROM placements WHERE parent_id = ?) ' +
-          `AND b.id NOT LIKE ?${calendar} ORDER BY b.rowid`,
+          `AND b.id NOT LIKE ?${calendar} ORDER BY b.rowid, p.rowid`,
       )
       .pluck()
       .all(TAGS, '00000000-0000-0000-0000-%') as string[]
