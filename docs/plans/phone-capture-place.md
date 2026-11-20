@@ -1,5 +1,7 @@
 # A phone capture records where it was made
 
+**Folded into [`locations-by-position.md`](./locations-by-position.md) on 2026-11-20, as its stage 4**, at your answers of that day: a capture's spot is stored as the phone sent it, with no lookup at filing. This plan's decisions 8 to 12 and its third question fall away; its decisions 1 to 7 and 13 to 22, and its steps 1, 4, 7, 8 and 9, stand as that plan's decision 31 and stage 4 say. Your answers to its first two questions: the iPhone asks for its location at the first Capture, and the phone follows the Mac's switch.
+
 The backlog's item (01a1e6c0-b590, #feature, App: Desktop and Phone): "A
 capture made on the phone records where it was made, as a row made on the
 Mac does, when Places is on." Planned 2026-11-20 by a planner on Opus at
