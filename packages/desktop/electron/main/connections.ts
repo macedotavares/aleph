@@ -24,8 +24,12 @@ import { TOOLS, runTool, type ToolAnswer } from './services/connection-tools.js'
 /** The socket the MCP's command speaks to, and the tools it lists while Aleph is closed. */
 export const SOCKET_FILE = 'connections.sock'
 export const TOOLS_FILE = 'connections-tools.json'
-/** The API's port on localhost. */
+/** The API's port on localhost. `ALEPH_API_PORT` stands in for it under test, as `ALEPH_PLACES_URL` does for the places' lookup. */
 export const API_PORT = 7316
+export function apiPort(): number {
+  const own = Number(process.env['ALEPH_API_PORT'])
+  return Number.isInteger(own) && own > 0 && own < 65536 ? own : API_PORT
+}
 
 /** A tool that writes: its step goes to the windows' undo. */
 const READS = new Set(['search', 'search_by_meaning', 'read_node', 'references', 'today', 'field_values', 'tagged'])
@@ -43,6 +47,8 @@ export interface ConnectionsDeps {
 export class Connections {
   private socket: Server | null = null
   private http: HttpServer | null = null
+  /** The API is on, and another app on this Mac holds its port. */
+  private apiBlocked = false
 
   constructor(private readonly deps: ConnectionsDeps) {}
 
@@ -67,16 +73,16 @@ export class Connections {
       null,
       2,
     )
-    return { mcp: prefs.mcp, api: prefs.api, token, apiUrl: `http://127.0.0.1:${API_PORT}`, mcpConfig }
+    return { mcp: prefs.mcp, api: prefs.api, apiBlocked: prefs.api && this.apiBlocked, token, apiUrl: `http://127.0.0.1:${apiPort()}`, mcpConfig }
   }
 
   /** Turns the connections on or off as asked, a token made at the first. */
-  set(patch: { mcp?: boolean; api?: boolean }): ConnectionsState {
+  async set(patch: { mcp?: boolean; api?: boolean }): Promise<ConnectionsState> {
     const prefs = this.deps.preferences.get().connections
     const next = { ...prefs, ...patch }
     if (next.token === null && (next.mcp || next.api)) next.token = randomBytes(24).toString('hex')
     this.deps.preferences.set({ connections: next })
-    this.apply()
+    await this.apply()
     return this.state()
   }
 
@@ -88,14 +94,15 @@ export class Connections {
   }
 
   /** Starts what is on and stops what is off. */
-  apply(): void {
+  async apply(): Promise<void> {
     const prefs = this.deps.preferences.get().connections
     if (prefs.mcp && this.socket === null) this.startSocket()
     if (!prefs.mcp && this.socket !== null) this.stopSocket()
-    if (prefs.api && this.http === null) this.startHttp()
-    if (!prefs.api && this.http !== null) {
-      this.http.close()
+    if (prefs.api && this.http === null) await this.startHttp()
+    if (!prefs.api) {
+      this.http?.close()
       this.http = null
+      this.apiBlocked = false
     }
   }
 
@@ -168,7 +175,8 @@ export class Connections {
     return answer
   }
 
-  private startHttp(): void {
+  /** Resolves once the listen has answered: a port another app holds is recorded, and Settings says so. */
+  private startHttp(): Promise<void> {
     const server = createHttpServer((req, res) => {
       const reply = (status: number, body: unknown) => {
         res.writeHead(status, { 'Content-Type': 'application/json' })
@@ -197,9 +205,20 @@ export class Connections {
         )
       })
     })
-    server.on('error', (err) => console.error('[connections] the local API:', err))
-    // Localhost alone: nothing off this Mac reaches it.
-    server.listen(API_PORT, '127.0.0.1')
-    this.http = server
+    return new Promise((resolve) => {
+      server.once('listening', () => {
+        this.http = server
+        this.apiBlocked = false
+        resolve()
+      })
+      server.on('error', (err: NodeJS.ErrnoException) => {
+        console.error('[connections] the local API:', err)
+        if (this.http === server) this.http = null
+        this.apiBlocked = err.code === 'EADDRINUSE'
+        resolve()
+      })
+      // Localhost alone: nothing off this Mac reaches it.
+      server.listen(apiPort(), '127.0.0.1')
+    })
   }
 }

@@ -349,7 +349,7 @@ function bootstrap(): void {
     exePath: app.getPath('exe'),
     scriptPath: app.isPackaged ? path.join(process.resourcesPath, 'aleph-mcp.cjs') : path.join(app.getAppPath(), 'resources', 'aleph-mcp.cjs'),
   })
-  connections.apply()
+  void connections.apply()
   // Where nodes are made, on this Mac (docs/plans/where-made.md).
   places = new Places(preferences)
   // The map's pieces (docs/plans/map-section.md): the built-in world ships in

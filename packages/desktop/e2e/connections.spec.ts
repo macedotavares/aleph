@@ -5,6 +5,7 @@
 // token, and refuses a call without it. Both are off until turned on.
 
 import { spawn } from 'node:child_process'
+import { createServer } from 'node:net'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { ConnectionsState } from '@aleph/shared'
@@ -19,6 +20,18 @@ ${drawer('cn000000-0000-4000-a000-000000000001')}`
 
 const HOME = '00000000-0000-0000-0000-000000000008'
 const SCRIPT = join(import.meta.dirname, '..', 'resources', 'aleph-mcp.cjs')
+
+/** A port nothing holds now; the test's app takes it as its API's, so the user's own Aleph on 7316 never meets it. */
+function freePort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const probe = createServer()
+    probe.on('error', reject)
+    probe.listen(0, '127.0.0.1', () => {
+      const { port } = probe.address() as { port: number }
+      probe.close(() => resolve(port))
+    })
+  })
+}
 
 /** Runs the MCP's command with `messages`, as an app would, and gives back its replies by id. */
 function mcp(env: Record<string, string>, messages: object[]): Promise<Map<number, { result?: { content: Array<{ text: string }>; isError?: boolean; tools?: unknown[] } }>> {
@@ -45,7 +58,7 @@ function mcp(env: Record<string, string>, messages: object[]): Promise<Map<numbe
 }
 
 test('an AI app adds rows through the MCP, as itself, and the window undoes them; the API takes the token', async () => {
-  const ws = await launchWith(SOURCE)
+  const ws = await launchWith(SOURCE, { env: { ALEPH_API_PORT: String(await freePort()) } })
   const { page } = ws
   try {
     await gotoSection(page, 'Home')
@@ -87,6 +100,44 @@ test('an AI app adds rows through the MCP, as itself, and the window undoes them
     expect(found.status).toBe(200)
     expect(found.body).toContain('A row of yours')
   } finally {
+    await ws.close()
+  }
+})
+
+test('the API on while another app holds its port says so in Settings, and serves once the port is free', async () => {
+  const port = await freePort()
+  const other = createServer()
+  await new Promise<void>((resolve) => other.listen(port, '127.0.0.1', resolve))
+  const ws = await launchWith(SOURCE, { env: { ALEPH_API_PORT: String(port) } })
+  const { page } = ws
+  const set = (patch: object) => page.evaluate((p) => (window as unknown as { aleph: { setConnections: (p: object) => Promise<ConnectionsState> } }).aleph.setConnections(p), patch) as Promise<ConnectionsState>
+  try {
+    await gotoSection(page, 'Home')
+    const blocked = await set({ api: true })
+    expect(blocked.api).toBe(true)
+    expect(blocked.apiBlocked).toBe(true)
+
+    await page.keyboard.press('Meta+,')
+    await expect(page.locator('.settings-pane')).toBeVisible()
+    await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Connections' }).click()
+    const line = `Another app on this Mac is using port ${port}. Quit it or turn its API off, then turn this on again.`
+    await expect(page.getByText(line)).toBeVisible()
+    await expect(page.getByRole('switch', { name: 'Let scripts connect' })).not.toBeChecked()
+    await expect(page.getByText('Address', { exact: true })).toHaveCount(0)
+    for (const scheme of ['light', 'dark'] as const) {
+      await page.evaluate((s) => document.documentElement.setAttribute('data-theme', s), scheme)
+      const shot = `connections-blocked-${scheme}.png`
+      await page.screenshot({ path: process.env['E2E_SHOTS'] ? join(process.env['E2E_SHOTS'], shot) : test.info().outputPath(shot) })
+    }
+
+    // The other app lets go; switching on again serves.
+    await new Promise<void>((resolve) => other.close(() => resolve()))
+    await page.getByRole('switch', { name: 'Let scripts connect' }).click()
+    await expect(page.getByRole('switch', { name: 'Let scripts connect' })).toBeChecked()
+    await expect(page.getByText('Address', { exact: true })).toBeVisible()
+    expect((await set({ api: true })).apiBlocked).toBe(false)
+  } finally {
+    other.close()
     await ws.close()
   }
 })

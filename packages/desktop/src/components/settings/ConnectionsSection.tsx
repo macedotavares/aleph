@@ -43,10 +43,13 @@ export function ConnectionsSection() {
         )}
       </SettingsGroup>
       <SettingsGroup title="Scripts (local API)" note="Only this Mac reaches it.">
-        <SettingsRow label="Let scripts connect" description="Over HTTP on localhost, with the token as a bearer.">
-          <Switch checked={state.api} onChange={(on) => void set({ api: on })} label="Let scripts connect" />
+        <SettingsRow
+          label="Let scripts connect"
+          description={state.apiBlocked ? `Another app on this Mac is using port ${new URL(state.apiUrl).port}. Quit it or turn its API off, then turn this on again.` : 'Over HTTP on localhost, with the token as a bearer.'}
+        >
+          <Switch checked={state.api && !state.apiBlocked} onChange={(on) => void set({ api: on })} label="Let scripts connect" />
         </SettingsRow>
-        {state.api && (
+        {state.api && !state.apiBlocked && (
           <SettingsRow label="Address" description={`GET ${state.apiUrl}/tools lists what it does; POST ${state.apiUrl}/tools/<name> does it.`}>
             <button type="button" className="btn" onClick={() => copy(state.apiUrl, 'The address')}>
               Copy

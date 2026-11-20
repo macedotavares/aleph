@@ -154,7 +154,9 @@ origin info recorded, but not displayed at all times").
   answers a call that Aleph must be open. The app's name comes from its
   `clientInfo` ("claude-ai" is Claude). Taken as: no MCP library, since the
   protocol's part used here is a few JSON-RPC methods.
-- **The API**: HTTP on 127.0.0.1:7316, `GET /tools`, `POST /tools/<name>`
+- **The API**: HTTP on 127.0.0.1:7316 (`ALEPH_API_PORT` names another, as
+  the e2e harness does for each test's app; since 2026-11-20 a port another
+  app holds shows in Settings › Connections, the switch off), `GET /tools`, `POST /tools/<name>`
   with the token as a bearer, `X-Aleph-App` naming the caller. Taken as: the
   `aleph://` URL scheme's actions stay out, since any web page could call
   them and a link can't carry the token safely.

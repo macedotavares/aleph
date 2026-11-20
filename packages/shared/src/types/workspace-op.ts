@@ -68,6 +68,8 @@ export interface ConnectionsState {
   mcp: boolean
   /** The local API: scripts and apps on this Mac, over HTTP on localhost. */
   api: boolean
+  /** The API is on and does not serve: another app on this Mac holds its port. */
+  apiBlocked: boolean
   /** What every caller shows to be let in. */
   token: string
   /** The API's address. */
