@@ -277,30 +277,37 @@ export function valueTargets(db: Database, holderIds: readonly string[]): string
   ).all(JSON.stringify(holderIds)) as string[]
 }
 
-/** The blocks whose text links to it, code left out (`block_links`, EA5). */
-function linkingTo(db: Database, blockId: string): string[] {
+/** The blocks whose text links to it, code left out (`block_links`, EA5), read as the caller reaches them. */
+function linkingTo(db: Database, blockId: string): Iterable<string> {
   return statement(
     db,
     "SELECT l.source_id FROM block_links l JOIN blocks b ON b.id = l.source_id WHERE l.target = ? AND l.kind = 'id' " +
       `AND l.source_kind = 'block' AND l.source_id != ? AND ${notCode('b')}`,
     PLUCK,
-  ).all(blockId, blockId) as string[]
+  ).iterate(blockId, blockId) as Iterable<string>
 }
 
 /** Some live block's content links to it. */
 function linkedFromContent(db: Database, blockId: string, live: Liveness): boolean {
-  return linkingTo(db, blockId).some(id => live.has(id))
+  for (const id of linkingTo(db, blockId)) {
+    if (live.has(id)) return true
+  }
+  return false
 }
 
 /**
  * Some live block's text links to it from outside its own subtree. A link
  * from inside goes wherever the subtree goes, so it keeps nothing alive.
+ * The first live one outside answers: a node thousands of rows link to
+ * asked each one's liveness, a walk each, on every delete of it.
  */
 function mentionedFromOutside(db: Database, blockId: string, live: Liveness): boolean {
-  const rows = linkingTo(db, blockId).filter(id => live.has(id))
-  if (rows.length === 0) return false
-  const below = subtreeOf(db, blockId)
-  return rows.some(id => !below.has(id))
+  let below: Set<string> | null = null
+  for (const id of linkingTo(db, blockId)) {
+    below ??= subtreeOf(db, blockId)
+    if (!below.has(id) && live.has(id)) return true
+  }
+  return false
 }
 
 /** Every row under it, at any depth, through any placement. */
@@ -323,14 +330,18 @@ function subtreeOf(db: Database, blockId: string): Set<string> {
  * link): a clipping names its PDF by `:NOTER_DOCUMENT:`, and the PDF's row
  * lists them as its Clippings, so they keep the row as a mention does
  * (TASKS.md, 2026-10-18). The row the clippings were made under carries the
- * key too, so only quote blocks count. None for any other node.
+ * key too, so only quote blocks count. None for any other node. Each is
+ * asked its liveness as the caller reaches it: both callers stop at the
+ * first that answers, and a PDF clipped thousands of times asked them all.
  */
-function clippingsOfFile(db: Database, blockId: string, live: Liveness): string[] {
+function* clippingsOfFile(db: Database, blockId: string, live: Liveness): Generator<string> {
   const content = statement(db, 'SELECT content FROM blocks WHERE id = ?', PLUCK).get(blockId) as string | undefined
   const path = content === undefined ? null : soleFilePath(content)
-  if (path === null) return []
-  const ids = statement(db, 'SELECT id FROM blocks WHERE clip_document = ? AND kind = ?', PLUCK).all(path, QUOTE_KIND) as string[]
-  return ids.filter(id => live.has(id))
+  if (path === null) return
+  const ids = statement(db, 'SELECT id FROM blocks WHERE clip_document = ? AND kind = ?', PLUCK).iterate(path, QUOTE_KIND) as Iterable<string>
+  for (const id of ids) {
+    if (live.has(id)) yield id
+  }
 }
 
 /**
@@ -339,12 +350,17 @@ function clippingsOfFile(db: Database, blockId: string, live: Liveness): string[
  * PDF's row is kept for it.
  */
 function clippedFromOutside(db: Database, blockId: string, live: Liveness): boolean {
-  const clippings = clippingsOfFile(db, blockId, live)
-  if (clippings.length === 0) return false
-  const inside = subtreeOf(db, blockId)
-  inside.add(blockId)
+  let inside: Set<string> | null = null
   const parentsOf = statement(db, 'SELECT parent_id FROM placements WHERE block_id = ? AND parent_id IS NOT NULL', PLUCK)
-  return clippings.some(id => (parentsOf.all(id) as string[]).some(pid => !inside.has(pid) && live.has(pid)))
+  for (const id of clippingsOfFile(db, blockId, live)) {
+    if (inside === null) {
+      inside = subtreeOf(db, blockId)
+      inside.add(blockId)
+    }
+    const within = inside
+    if ((parentsOf.all(id) as string[]).some(pid => !within.has(pid) && live.has(pid))) return true
+  }
+  return false
 }
 
 /**
@@ -372,7 +388,7 @@ function keptByItsAddress(db: Database, blockId: string): boolean {
 /** Content links, property values, saved searches, trails and clippings that name it; a kept page's own address. */
 function isReferenced(db: Database, blockId: string, live: Liveness): boolean {
   if (linkedFromContent(db, blockId, live)) return true
-  if (clippingsOfFile(db, blockId, live).length > 0) return true
+  for (const _ of clippingsOfFile(db, blockId, live)) return true
   const values = statement(db, 'SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = ?', PLUCK).get(
     blockId,
   ) as number

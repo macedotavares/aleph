@@ -50,14 +50,16 @@ const STATUS = id(900001)
 const PARTNER = id(900002)
 const TAG_TASK = id(900011)
 const SEARCH = id(900021)
+const PDF = id(900031)
 const ROWS = 400
 
 /**
  * A workspace a little like a used one: rows under Home that link to each
  * other, rows that are one link whole (stand-ins), tagged rows with a field's
- * values, a node held as a value, a file link and a search node.
+ * values, a node held as a value, a file link and a search node. With
+ * `clippings`, a PDF's row and a clipping of it every ten rows, on Home.
  */
-function source(count = ROWS): string {
+function source(count = ROWS, clippings = false): string {
   let rows = ''
   for (let n = 1; n <= count; n++) {
     const tags = n % 4 === 0 ? '  :task:' : ''
@@ -69,7 +71,12 @@ function source(count = ROWS): string {
       n % 7 === 0 ? `[[id:${id(n - 1)}][Row ${n - 1}]]` : n % 5 === 0 ? `Row ${n} with [[id:${id(1)}][Row 1]] and [[file:assets/r${n}.pdf][r${n}.pdf]]` : `Row ${n}`
     rows += `*** ${text}${tags}\n${drawer(id(n), values)}`
     if (n % 9 === 0) rows += `**** A row under ${n}\n${drawer(id(10_000 + n))}`
+    if (clippings && n % 10 === 0) {
+      const clip = ':KIND: quote\n:NOTER_PAGE: 3\n:NOTER_DOCUMENT: assets/paper.pdf\n'
+      rows += `*** \n${drawer(id(20_000 + n), clip)}#+begin_quote\nPassage ${n}\n#+end_quote\n`
+    }
   }
+  if (clippings) rows += `*** [[file:assets/paper.pdf][paper.pdf]]\n${drawer(PDF, ':NOTER_DOCUMENT: assets/paper.pdf\n')}`
   return (
     `* Root\n${drawer('00000000-0000-0000-0000-000000000001')}` +
     `** Home\n${drawer(HOME)}${rows}` +
@@ -434,6 +441,42 @@ describe("the statements a gesture's services run", () => {
         try {
           loadWorkspace(db, source(size))
           return reloads.map(([, change]) => reload(db, change))
+        } finally {
+          db.close()
+        }
+      } finally {
+        rmSync(at, { recursive: true, force: true })
+      }
+    })
+    expect(counts[1]).toEqual(counts[0])
+  })
+
+  // A delete asks whether anything outside the row keeps it: a live row
+  // linking to it, a live clipping of its PDF placed elsewhere. One live
+  // one answers, so the delete asks no more of them (fca61b9e's cap): row
+  // 1 is linked from every fifth row, the PDF clipped every tenth. Row 1
+  // keeps a place under row 3: a delete that leaves a node in the Library
+  // alone counts its every mention for the note it shows.
+  it('a delete of a row many rows link to, or a PDF clipped many times, runs as many statements at ten times the size', () => {
+    const counts = [ROWS, ROWS * 10].map((size) => {
+      const at = mkdtempSync(join(tmpdir(), 'aleph-scans-size-'))
+      try {
+        const db = openDatabase(at)
+        try {
+          loadWorkspace(db, source(size, true))
+          const sized: Ctx = { db, requestOrgSync: () => {} }
+          createPlacement(sized, id(1), id(3), 'a0')
+          return [id(1), PDF].map((blockId) => {
+            const placement = db.prepare('SELECT id FROM placements WHERE block_id = ? AND parent_id = ?').pluck().get(blockId, HOME) as string
+            runs = 0
+            recording = true
+            try {
+              deleteRendering(sized, placement)
+            } finally {
+              recording = false
+            }
+            return runs
+          })
         } finally {
           db.close()
         }
