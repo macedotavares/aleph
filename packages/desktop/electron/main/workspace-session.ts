@@ -25,7 +25,7 @@ import { buildAncestorPaths } from './services/placements.js'
 import { DB_FILENAME, openDatabase, removeIndex } from './db/index.js'
 import { loadBroadcast, loadFiles } from './org-sync/load-files.js'
 import { reloadByFiles, reloadByHeading, type Reloaded, type WorkspaceTexts } from './org-sync/reload.js'
-import { OrgWriter, labelsBehind, type LabelsWritten, type RenderedOrg } from './org-sync/org-writer.js'
+import { OrgWriter, labelsBehind, type LabelStep, type LabelsWritten, type RenderedOrg } from './org-sync/org-writer.js'
 import { SnapshotWriter } from './org-sync/snapshot.js'
 import { renderFolder, renderWorkspace } from './org-sync/sync.js'
 import { snapshotsHere, type SnapshotBuilds } from './org-sync/snapshot-builds.js'
@@ -1071,9 +1071,10 @@ export function createWorkspaceSession(
      * save landed on return (EA15b, part 1c), and the save lands once they're
      * done (`landSave`). A save still landing lands first.
      */
-    const save = (by: HistoryWriter = 'aleph', wait = true, step = false) => {
+    const save = (by: HistoryWriter = 'aleph', wait = true, step = false, begun?: number) => {
       settle()
-      const start = performance.now()
+      // A step of a rename's catch-up counts from before its marks (EA15b part 2d).
+      const start = begun ?? performance.now()
       let out: RenderedOrg
       try {
         out = writer.render()
@@ -1238,8 +1239,13 @@ export function createWorkspaceSession(
         if (stopped || !db.open || current?.ctx.db !== db || !role.writing) return
         if (dirty || timer !== null || flight !== null || saveOwed || taking) return
         try {
-          if (!writer.stepLabels()) return caughtUp(false)
-          save('aleph', false, true)
+          const at = performance.now()
+          const step = writer.stepLabels()
+          if (step === null) return caughtUp(false)
+          if (step === 'marked') return save('aleph', false, true, at)
+          // A step that read the holders' list or a large file's copy wrote nothing: the next follows.
+          logStep(step, at)
+          armCatchUp()
         } catch (err) {
           console.error('[org] a step of the catch-up after a rename failed:', err)
         }
@@ -1261,14 +1267,33 @@ export function createWorkspaceSession(
         timer = null
       }
       if (dirty || writer.changed()) save()
-      for (let n = 0; n < steps && (n === 0 || performance.now() < deadline); n++) {
-        if (!writer.stepLabels()) break
-        save('aleph', true, true)
+      // At a close the catch-up goes on past its hold until one step has
+      // written: a step that only read writes nothing (EA15b part 2d).
+      let wrote = false
+      for (let n = 0; n < steps; n++) {
+        if (n > 0 && performance.now() >= deadline && (wrote || !closing)) break
+        const at = performance.now()
+        const step = writer.stepLabels()
+        if (step === null) break
+        if (step !== 'marked') {
+          logStep(step, at)
+          continue
+        }
+        save('aleph', true, true, at)
+        wrote = true
         // Its landing armed the next step: this loop takes it.
         if (catchTimer !== null) clearTimeout(catchTimer)
         catchTimer = null
       }
       caughtUp(closing)
+    }
+
+    /** A step of the catch-up that wrote nothing, as the log says it. */
+    const logStep = (step: Exclude<LabelStep, 'marked'>, at: number) => {
+      const ms = Math.round(performance.now() - at)
+      const { rows, path, bytes } = writer.stepRead
+      if (step === 'gathered') console.log(`[org] a step of a rename's catch-up read ${rows} of its holders in ${ms} ms`)
+      else console.log(`[org] a step of a rename's catch-up read ${path}${step === 'primed' ? ' (cut)' : ''} (${(bytes / 1_048_576).toFixed(1)} MB) in ${ms} ms`)
     }
 
     /**

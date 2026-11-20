@@ -41,9 +41,11 @@ const MONTHS = [1, 2, 3, 4, 5, 6].map(m => `library/2026-0${m}.org`)
 
 /**
  * Phase 1, named by a task on Home and by six months of Library pages, three
- * a month: seven files of holders, which the catch-up writes four a step,
- * the months first. Named by values, Phase 1 is filed in the Library, in
- * December's file, with its line on Home.
+ * a month: seven files of holders, which the catch-up writes four a step, in
+ * the order its holders were made (EA15b part 2d): January's pages, the task
+ * on Home, made on 5 January, February's and March's; then the last three
+ * months. Named by values, Phase 1 is filed in the Library, in December's
+ * file, with its line on Home.
  */
 function source(): string {
   const value = `:fase: [[id:${NODE}][Phase 1]]\n`
@@ -134,13 +136,13 @@ describe("a rename's holders in a session (EA15b part 2c)", () => {
     updateBlock(s.getCtx()!, OTHER, 'Typed between', null)
     await vi.advanceTimersByTimeAsync(500)
     expect(filesSay()).toEqual(Object.fromEntries(holderFiles().map(path => [path, ['Phase 1']])))
-    // Its save lands, then the steps: four months, then two and Home.
+    // Its save lands, then the steps: three months and Home, then the last three.
     await vi.advanceTimersByTimeAsync(500)
     expect(read('home.org')).toContain('Typed between')
     await vi.advanceTimersByTimeAsync(25)
     expect(filesSay()).toEqual({
-      ...Object.fromEntries(MONTHS.map((path, i) => [path, [i < 4 ? 'Phase 1 — Local' : 'Phase 1']])),
-      'home.org': ['Phase 1'],
+      ...Object.fromEntries(MONTHS.map((path, i) => [path, [i < 3 ? 'Phase 1 — Local' : 'Phase 1']])),
+      'home.org': ['Phase 1 — Local'],
     })
     expect(behind(s)).toBe(1)
     await vi.advanceTimersByTimeAsync(25)
@@ -188,14 +190,14 @@ describe("a rename's holders in a session (EA15b part 2c)", () => {
     await settle(s)
     updateBlock(s.getCtx()!, NODE, 'Phase 1 — Local', null)
     await vi.advanceTimersByTimeAsync(1_000)
-    // A quit with no time to spare: one step, the first four months.
+    // A quit with no time to spare: one step, the first three months and Home.
     await s.quit(0)
     session = null
     expect(filesSay()).toEqual({
-      ...Object.fromEntries(MONTHS.map((path, i) => [path, [i < 4 ? 'Phase 1 — Local' : 'Phase 1']])),
-      'home.org': ['Phase 1'],
+      ...Object.fromEntries(MONTHS.map((path, i) => [path, [i < 3 ? 'Phase 1 — Local' : 'Phase 1']])),
+      'home.org': ['Phase 1 — Local'],
     })
-    // Its check left Home's file alone, the old name in its holder's line.
+    // Its check left the last three months' files alone, the old name in their holders' lines.
     expect(divergence()).toBe(false)
     expect(halfVersions()).toEqual([])
 
@@ -232,6 +234,8 @@ describe("a rename's holders in a session (EA15b part 2c)", () => {
   // F5 (EA15b part 2d): a row in the trash is written in `.aleph/trash.org`
   // with its fields, and no step writes it, since no org file holds it. The
   // trash file kept the old name until the idle check found it lagging.
+  // Before the change the name's assertion is the one that fails, and the
+  // test stops there; the "lagged" line after it was not seen failing alone.
   it('a row in the trash that names the node takes the new name with the first step', async () => {
     const TRASHED = 'ca000000-0000-4000-a000-000000000005'
     // Last on Home, after a row that holds no value: the trash file names

@@ -24,9 +24,11 @@
 // alone, and `labels_behind` lists the node (migration v40). Its holders'
 // headings keep the old name until the writes pause; then the session asks
 // for the catch-up a step at a time (`stepLabels`), each step marking a few
-// files' holders changed for the next render, and a node leaves the list
-// with the landing of the step that wrote its last holder (`landed`), so a
-// crash or a quit resumes at the next launch.
+// files' holders for the next render, and a node leaves the list with the
+// landing of the step that wrote its last holder (`landed`), so a crash or a
+// quit resumes at the next launch. A step is sized to its files (`planStep`,
+// EA15b part 2d): one that reads the holders' list, or a large file's copy,
+// marks nothing.
 
 import type { Database, Statement } from 'better-sqlite3'
 import { HOME_FILE, LIBRARY_BLOCK_ID, ROOT_BLOCK_ID, libraryFile, monthFile, yearFile, type HeadingCut } from '@aleph/org'
@@ -123,16 +125,121 @@ const FULL_RENDER_SHARE = 0.25
 /** Below this many blocks changed, the share isn't asked. */
 const FULL_RENDER_FLOOR = 5_000
 
-/** A step of a rename's catch-up marks this many holders at most (EA15b part 2c). */
-const STEP_HOLDERS = 250
-/** And the holders of this many files at most. */
-const STEP_FILES = 4
+/**
+ * What a step of a rename's catch-up costs the main process, and its bounds
+ * (EA15b part 2d, docs/plans/ea15-the-budgets.md, decisions 6 and 7).
+ */
+export interface StepCosts {
+  /** What a step may take, in ms: under the 50 ms budget, with room for its landing. */
+  targetMs: number
+  /** A step's cost whatever it marks. */
+  fixedMs: number
+  /** Rendering a file the writer holds, a MB of it. */
+  renderMsPerMb: number
+  /** Reading the copy of a file the writer doesn't hold, a MB. */
+  readMsPerMb: number
+  /** Cutting that copy by heading, a MB. */
+  cutMsPerMb: number
+  /** Each holder marked. */
+  holderMs: number
+  /** The holders a step marks at most. */
+  maxHolders: number
+  /** The files a step's holders are in at most. */
+  maxFiles: number
+  /** The holders a step takes of its first file before its cost is asked. */
+  minHolders: number
+  /** The rows a read of the holders' list takes. */
+  gatherChunk: number
+  /** The rows a step reads of the list at most. */
+  gatherRows: number
+  /** A list this short is read and marked in one step. */
+  gatherInline: number
+}
+
+/**
+ * Measured in the app at 28k and 56k blocks, with a large save's bytes made
+ * off the main process (decision 9). A file up to about 5 MB takes 250
+ * holders a step.
+ */
+export const STEP_COSTS: StepCosts = {
+  targetMs: 40,
+  fixedMs: 6,
+  renderMsPerMb: 1.2,
+  readMsPerMb: 1.2,
+  cutMsPerMb: 1.8,
+  holderMs: 0.11,
+  maxHolders: 250,
+  maxFiles: 4,
+  minHolders: 25,
+  gatherChunk: 2000,
+  gatherRows: 4000,
+  gatherInline: 2000,
+}
+
+/**
+ * What a step of the catch-up did: read a part of a node's holders, read
+ * the copy of a large file, cut it by heading, or marked holders for the
+ * next render. Only a step that marked has anything to save.
+ */
+export type LabelStep = 'gathered' | 'read' | 'primed' | 'marked'
+
+/** A step's plan: a large file to read and cut before any step renders it, or the holders to mark by their heading's file. */
+export type StepPlan = { kind: 'prime'; path: string } | { kind: 'mark'; byFile: Map<string, string[]>; taken: number }
+
+/**
+ * The next step over `next`, a node's holders still to write, each with the
+ * file its heading is in (null for one no file writes): as many as the cost
+ * model fits in `targetMs`, of `maxFiles` files at most. A first file the
+ * writer doesn't hold, too large to read, cut and render in one step, is
+ * primed first. A marking step takes one holder at least.
+ */
+export function planStep(
+  next: Iterable<{ holder: string; file: string | null }>,
+  fileOf: (path: string) => { mb: number; held: boolean },
+  costs: StepCosts,
+): StepPlan {
+  let ms = costs.fixedMs
+  let marked = 0
+  let taken = 0
+  let over = false
+  const byFile = new Map<string, string[]>()
+  for (const { holder, file } of next) {
+    // A holder no file writes (one in the trash) has nothing to catch up.
+    if (file === null) {
+      taken++
+      continue
+    }
+    if (!byFile.has(file)) {
+      const f = fileOf(file)
+      const cost = costs.renderMsPerMb * f.mb + (f.held ? 0 : (costs.readMsPerMb + costs.cutMsPerMb) * f.mb)
+      if (byFile.size === 0) {
+        if (!f.held && costs.fixedMs + cost + costs.minHolders * costs.holderMs > costs.targetMs) return { kind: 'prime', path: file }
+        // A file whose render alone passes the target: the step takes what it would of a small one.
+        over = costs.fixedMs + cost + costs.minHolders * costs.holderMs > costs.targetMs
+      } else if (byFile.size >= costs.maxFiles || ms + cost + costs.holderMs > costs.targetMs) break
+      byFile.set(file, [])
+      ms += cost
+    }
+    if (marked >= costs.maxHolders) break
+    if (!over && marked >= costs.minHolders && ms + costs.holderMs > costs.targetMs) break
+    byFile.get(file)!.push(holder)
+    marked++
+    ms += costs.holderMs
+    taken++
+  }
+  return { kind: 'mark', byFile, taken }
+}
 
 /** A node's catch-up: its holders in the order the steps take them, as far as the steps got, for one name. */
 export interface Catching {
   /** The name the files take for it. */
   name: string | null
-  holders: string[]
+  /** Its holders in order of making, each once; null while the steps still read them. */
+  holders: string[] | null
+  /** The rows read so far, each a value's holder and when it was made. */
+  gathered: Array<{ id: string; made: number }>
+  /** The last value row read. */
+  after: number
   /** The next holder a step marks. */
   at: number
 }
@@ -231,6 +338,14 @@ export class OrgWriter {
    * hears them, and writes the rows in it that name one (F5, EA15b part 2d).
    */
   private named = new Set<string>()
+  /**
+   * The copy of a large file a step read, for the next step to cut
+   * (EA15b part 2d). A render between the two drops it: its save may have
+   * moved the copy.
+   */
+  private ahead: { path: string; text: string } | null = null
+  /** What the last step that marked nothing read: the session's log line. */
+  private lastRead: { rows: number; path: string | null; bytes: number } = { rows: 0, path: null, bytes: 0 }
 
   /**
    * `whole` renders the folder whole at the first save: after a rebuild,
@@ -238,12 +353,15 @@ export class OrgWriter {
    * the last save wrote to a file the writer doesn't hold, when the caller
    * has it (`LastWritten.rendered`): its render takes every heading the
    * writes since didn't reach from there (EA15b). `held` caps the files kept.
+   * `steps` sets the catch-up's cost model and the size it reads for a
+   * file, in bytes: `STEP_COSTS` and the file's record (the tests).
    */
   constructor(
     private readonly db: Database,
     whole: string | null = null,
     private readonly base: (path: string) => string | null = () => null,
     private readonly heldFiles = HELD_FILES,
+    private readonly steps: { costs?: StepCosts; sizeOf?: (path: string) => number } = {},
   ) {
     this.coldReason = whole
   }
@@ -340,57 +458,93 @@ export class OrgWriter {
   }
 
   /**
-   * The next step of the catch-up: up to `STEP_HOLDERS` holders, of up to
-   * `STEP_FILES` files, marked for the next render, which writes their
-   * headings' files with the node's name, and no file they are only placed
-   * in (EA15b part 2d). The nodes whose last holder it marks are that
-   * render's `labels`. False when no step is due.
+   * The next step of the catch-up (EA15b part 2d): one node's holders, as
+   * many as the cost model fits (`planStep`), marked for the next render,
+   * which writes their headings' files with the node's name and no file
+   * they are only placed in. The nodes whose last holder it marks are that
+   * render's `labels`. A step that read a part of a node's holders
+   * (`'gathered'`), the copy of a large file (`'read'`) or cut it by heading
+   * (`'primed'`) marks nothing, and has nothing to save. Null when no step
+   * is due.
    */
-  stepLabels(): boolean {
+  stepLabels(): LabelStep | null {
     const db = this.db
     const due = labelsDue(db)
-    if (due.length === 0) return false
+    if (due.length === 0) return null
+    const costs = this.steps.costs ?? STEP_COSTS
     const where = new IndexFiles(db)
-    const files = new Set<string>()
-    let picked = 0
+    // A file's size is its record's, read once a step; with no record, nothing.
+    let records: ReturnType<typeof readOrgFileRecords> | null = null
+    const sizeOf = this.steps.sizeOf ?? ((path: string) => (records ??= readOrgFileRecords(db)).get(path)?.size ?? 0)
     const finished: Array<{ id: string; name: string | null; entry: Catching }> = []
-    let full = false
+    let marked = false
     for (const id of due) {
       const name = writtenName(db, id)
       let entry = this.catching.get(id)
       if (entry === undefined || entry.name !== name) {
-        entry = { name, holders: orderedHolders(db, id), at: 0 }
+        entry = { name, holders: null, gathered: [], after: 0, at: 0 }
         this.catching.set(id, entry)
         this.named.add(id)
       }
-      while (entry.at < entry.holders.length) {
-        if (picked >= STEP_HOLDERS) {
-          full = true
-          break
+      if (entry.holders === null) {
+        // A step that marked or finished a node ends before another's read.
+        if (marked || finished.length > 0) break
+        const rows = gatherHolders(db, id, entry, costs)
+        if (entry.holders === null || rows > costs.gatherInline) {
+          this.lastRead = { rows, path: null, bytes: 0 }
+          return 'gathered'
         }
-        const holder = entry.holders[entry.at]!
-        // A holder no file writes (one in the trash) has nothing to catch up.
-        const file = where.headingFile(holder)
-        if (file !== null && !files.has(file)) {
-          if (files.size >= STEP_FILES) {
-            full = true
-            break
-          }
-          files.add(file)
-        }
-        if (file !== null) {
-          picked++
-          const marked = this.relabel.get(file)
-          if (marked === undefined) this.relabel.set(file, [holder])
-          else marked.push(holder)
-        }
-        entry.at++
       }
-      if (entry.at >= entry.holders.length) finished.push({ id, name, entry })
-      if (full) break
+      const holders: string[] = entry.holders
+      const from = entry.at
+      const next = function* () {
+        for (let i = from; i < holders.length; i++) yield { holder: holders[i]!, file: where.headingFile(holders[i]!) }
+      }
+      // A file with no copy to start from renders whole, as if held.
+      const whole = new Set<string>()
+      const fileOf = (path: string) => ({ mb: sizeOf(path) / 1_048_576, held: this.held.has(path) || whole.has(path) })
+      let plan = planStep(next(), fileOf, costs)
+      while (plan.kind === 'prime') {
+        const path = plan.path
+        if (this.ahead?.path === path) {
+          const file = new HeldFile(db, path, this.ahead.text)
+          this.keep([file])
+          this.lastRead = { rows: 0, path, bytes: sizeOf(path) }
+          this.ahead = null
+          return 'primed'
+        }
+        const text = this.base(path)
+        if (text !== null) {
+          this.ahead = { path, text }
+          this.lastRead = { rows: 0, path, bytes: sizeOf(path) }
+          return 'read'
+        }
+        whole.add(path)
+        plan = planStep(next(), fileOf, costs)
+      }
+      entry.at += plan.taken
+      let holdersMarked = 0
+      for (const [file, ids] of plan.byFile) {
+        if (ids.length === 0) continue
+        holdersMarked += ids.length
+        const before = this.relabel.get(file)
+        if (before === undefined) this.relabel.set(file, ids)
+        else before.push(...ids)
+      }
+      if (entry.at >= holders.length) finished.push({ id, name, entry })
+      // A step marks one node's holders.
+      if (holdersMarked > 0) {
+        marked = true
+        break
+      }
     }
     this.stepped = [...this.stepped, ...finished]
-    return true
+    return 'marked'
+  }
+
+  /** What the last step that returned `'gathered'`, `'read'` or `'primed'` read: holders' rows, or a file and its bytes. */
+  get stepRead(): { rows: number; path: string | null; bytes: number } {
+    return this.lastRead
   }
 
   /**
@@ -423,6 +577,7 @@ export class OrgWriter {
    */
   reset(reason: string): void {
     this.coldReason = reason
+    this.ahead = null
   }
 
   /** The texts of the files the writes since the last render reached. */
@@ -431,6 +586,8 @@ export class OrgWriter {
     const recorded = this.drain()
     const forced = this.forced
     this.forced = null
+    // A copy read ahead is from before this save.
+    this.ahead = null
     // A catch-up whose node's name moved starts again: the holders written
     // so far took the name before (EA15b part 2c).
     for (const [id, entry] of this.catching) if (writtenName(db, id) !== entry.name) this.catching.delete(id)
@@ -605,19 +762,44 @@ function writtenName(db: Database, id: string): string | null {
 }
 
 /**
- * The blocks holding a value whose label follows `id`, in the order the
- * catch-up writes them: by the parent of each one's first place, then by
- * its making, so a step's holders share a few files (a Library page's month
- * follows its making, a day's rows their day).
+ * A part of the holders of the values whose label follows `id`, read into
+ * `entry` by value rowid: chunks of `gatherChunk` rows, `gatherRows` a call
+ * at most. Once a chunk comes back short the list is whole: `entry.holders`
+ * is set, in order of making, then by id, each holder once. A Library
+ * page's file is its month of making, so a large file is caught up in one
+ * run of steps and stays held. A value added between two calls needs no
+ * place in the list: its own write marks its holder, and that save writes
+ * the name. Returns the rows read.
  */
-function orderedHolders(db: Database, id: string): string[] {
-  return statement(
+function gatherHolders(db: Database, id: string, entry: Catching, costs: StepCosts): number {
+  const chunk = statement(
     db,
-    'SELECT h.id FROM (SELECT DISTINCT bp.block_id AS id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id ' +
-      "WHERE v.ref_block_id = ? AND v.value = '') h LEFT JOIN blocks b ON b.id = h.id " +
-      'ORDER BY (SELECT p.parent_id FROM placements p WHERE p.block_id = h.id ORDER BY p.rowid LIMIT 1), b.created_at, h.id',
-    { pluck: true },
-  ).all(id) as string[]
+    'SELECT v.rowid AS r, bp.block_id AS id, COALESCE(b.created_at, 0) AS made ' +
+      'FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id ' +
+      'LEFT JOIN blocks b ON b.id = bp.block_id ' +
+      "WHERE v.ref_block_id = ? AND v.value = '' AND v.rowid > ? ORDER BY v.rowid LIMIT ?",
+  )
+  let read = 0
+  let ended = false
+  while (read < costs.gatherRows && !ended) {
+    const rows = chunk.all(id, entry.after, costs.gatherChunk) as Array<{ r: number; id: string; made: number }>
+    for (const row of rows) entry.gathered.push({ id: row.id, made: row.made })
+    read += rows.length
+    if (rows.length > 0) entry.after = rows[rows.length - 1]!.r
+    ended = rows.length < costs.gatherChunk
+  }
+  if (!ended) return read
+  entry.gathered.sort((a, b) => a.made - b.made || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+  const seen = new Set<string>()
+  const holders: string[] = []
+  for (const row of entry.gathered) {
+    if (seen.has(row.id)) continue
+    seen.add(row.id)
+    holders.push(row.id)
+  }
+  entry.holders = holders
+  entry.gathered = []
+  return read
 }
 
 /** The files a save renders, the blocks it asks about, and the definitions' keys it compared. */

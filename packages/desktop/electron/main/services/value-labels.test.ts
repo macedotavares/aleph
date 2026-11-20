@@ -271,7 +271,7 @@ const FILLER = 40_000
 const filler = (n: number) => `vl200000-0000-4000-a000-${String(n).padStart(12, '0')}`
 
 describe("a rename's catch-up at 10,000 holders, in a file of 50,000 rows (EA15b part 2c)", () => {
-  it("writes the node's heading at once; then 250 holders a step, each step under 50 ms", async () => {
+  it("writes the node's heading at once; then 250 holders a step, each step under 50 ms, in its heading's file alone", async () => {
     const dir = mkdtempSync(join(tmpdir(), 'aleph-value-labels-'))
     const db = openDatabase(dir)
     try {
@@ -307,19 +307,29 @@ describe("a rename's catch-up at 10,000 holders, in a file of 50,000 rows (EA15b
       expect([...folder.values()].some(text => text.includes('* Phase 1 — Local\n:PROPERTIES:'))).toBe(true)
       expect(folder.get('home.org')).not.toContain(`:iniciativa: [[id:${PHASE}][Phase 1 — Local]]`)
 
-      // The catch-up, a step at a time.
+      // The catch-up, a step at a time: the steps that read the holders'
+      // list write nothing, and each one that marks is a save (EA15b part 2d).
       const steps: number[] = []
+      const reads: number[] = []
       for (;;) {
         // Yield between steps, as the session does: better-sqlite3 frees a statement's memory then.
         await new Promise(resolve => setImmediate(resolve))
         const start = performance.now()
-        if (!writer.stepLabels()) break
+        const step = writer.stepLabels()
+        if (step === null) break
         const marked = performance.now() - start
+        if (step !== 'marked') {
+          reads.push(marked)
+          continue
+        }
         const { out, ms } = save()
         expect(out.rows).toBeLessThan(300)
+        expect(out.rendered).toBeLessThanOrEqual(4)
         steps.push(marked + ms)
       }
       expect(steps).toHaveLength(HOLDERS / 250)
+      expect(reads.length).toBeGreaterThan(0)
+      for (const ms of reads) expect(ms).toBeLessThan(50)
       expect(db.prepare('SELECT COUNT(*) FROM labels_behind').pluck().get()).toBe(0)
       expect(folder.get('home.org')).toBe(renderFolder(db).files.get('home.org'))
       const sorted = [...steps].sort((a, b) => a - b)

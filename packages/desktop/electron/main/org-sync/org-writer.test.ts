@@ -35,12 +35,14 @@ import { openDatabase } from '../db/index.js'
 import { blobId, leftOut, readIndexZone, recordUnwritten, unwrittenBlocks } from '../org-file-state.js'
 import { addTag, addTagProperty, getOrCreateDate, removeTagProperty, updateBlock } from '../services/blocks.js'
 import { movePlacement } from '../services/placements.js'
+import { settleLabels } from '../services/labels.js'
+import { trashBlock } from '../services/trash.js'
 import type { Ctx } from '../services/context.js'
 import { FAVORITES_BLOCK_ID, HOME_BLOCK_ID, ROOT_BLOCK_ID, joinFolder, serialize, serializeSubtree } from '@aleph/org'
 import { hostTimeZone } from '@aleph/shared'
 import { TrashFile, unwrittenAfter, unwrittenBeside } from '../workspace-trash.js'
 import { loadWorkspace } from './load.js'
-import { OrgWriter, type RenderedOrg } from './org-writer.js'
+import { OrgWriter, STEP_COSTS, planStep, type LabelStep, type RenderedOrg } from './org-writer.js'
 import { SerializeModel, loadSerializeData } from './serialize-data.js'
 import { renderFolder } from './sync.js'
 import { IndexFiles, renderFiles } from './file-scope.js'
@@ -558,7 +560,7 @@ describe("a rename's holders written in steps (EA15b part 2c)", () => {
       expect(writer.labelsBehind()).toBe(true)
 
       // The first step: four months' pages, and the node stays listed.
-      expect(writer.stepLabels()).toBe(true)
+      expect(writer.stepLabels()).toBe('marked')
       expect(land(writer.render())).toEqual(months.slice(0, 4))
       for (const path of months.slice(0, 4)) expect(named(folder.get(path)!)).toEqual(['Phase 1 — Local', 'Phase 1 — Local', 'Phase 1 — Local'])
       expect(behind()).toBe(1)
@@ -566,25 +568,25 @@ describe("a rename's holders written in steps (EA15b part 2c)", () => {
       // Renamed again between steps: the catch-up starts over for the new name.
       updateBlock(ctx, NODE, 'Phase 1 — Local single player', null)
       expect(land(writer.render())).toEqual(own)
-      expect(writer.stepLabels()).toBe(true)
+      expect(writer.stepLabels()).toBe('marked')
       expect(land(writer.render())).toEqual(months.slice(0, 4))
       expect(behind()).toBe(1)
       // The last step writes the last two months, and the node leaves the list as it lands.
-      expect(writer.stepLabels()).toBe(true)
+      expect(writer.stepLabels()).toBe('marked')
       const last = writer.render()
       expect(behind()).toBe(1)
       expect(land(last)).toEqual(months.slice(4))
       expect(behind()).toBe(0)
-      expect(writer.stepLabels()).toBe(false)
+      expect(writer.stepLabels()).toBeNull()
       expect(writer.labelsBehind()).toBe(false)
       for (const [path, text] of renderFolder(db).files) same(`${path} once caught up`, folder.get(path)!, text)
 
       // A step that lands after another rename leaves the node listed: its files took the name before.
       updateBlock(ctx, NODE, 'Phase 1', null)
       land(writer.render())
-      expect(writer.stepLabels()).toBe(true)
+      expect(writer.stepLabels()).toBe('marked')
       const first = writer.render()
-      expect(writer.stepLabels()).toBe(true)
+      expect(writer.stepLabels()).toBe('marked')
       const second = writer.render()
       updateBlock(ctx, NODE, 'Phase One', null)
       land(first)
@@ -663,6 +665,202 @@ describe("a rename's holders written in steps (EA15b part 2c)", () => {
       db.close()
       rmSync(dir, { recursive: true, force: true })
     }
+  })
+
+  // EA15b part 2d: the holders are read in chunks over steps and taken in
+  // order of making; a large file the writer doesn't hold is read in one
+  // step and cut in the next, before any step renders it.
+  const SMALL = { ...STEP_COSTS, gatherChunk: 4, gatherRows: 8, gatherInline: 4 }
+  const MARCH = 'library/2026-03.org'
+  /** The 18-holder source with March's file counted as 30 MB; `step` takes a step and lands it when it marked. */
+  function sized<T>(
+    fn: (h: { db: Database; ctx: Ctx; folder: Map<string, string>; writer: OrgWriter; step: () => { kind: LabelStep | null; files: string[] }; land: (out: RenderedOrg) => string[] }) => T,
+    text = source(),
+  ): T {
+    const dir = mkdtempSync(join(tmpdir(), 'aleph-org-writer-'))
+    const db = openDatabase(dir)
+    try {
+      loadWorkspace(db, text)
+      const ctx: Ctx = { db, requestOrgSync: () => {} }
+      const folder = new Map<string, string>(renderFolder(db).files)
+      const writer = new OrgWriter(db, null, path => folder.get(path) ?? null, undefined, {
+        costs: SMALL,
+        sizeOf: path => (path === MARCH ? 30 * 1_048_576 : 0),
+      })
+      writer.install()
+      const land = (out: RenderedOrg) => {
+        for (const [path, text] of out.files) if (text !== null) folder.set(path, text)
+        writer.landed(out.labels)
+        return [...out.files.keys()].sort()
+      }
+      const step = () => {
+        const kind = writer.stepLabels()
+        return { kind, files: kind === 'marked' ? land(writer.render()) : [] }
+      }
+      try {
+        return fn({ db, ctx, folder, writer, step, land })
+      } finally {
+        writer.uninstall()
+      }
+    } finally {
+      db.close()
+      rmSync(dir, { recursive: true, force: true })
+    }
+  }
+
+  it("gathers the holders over steps, and reads and cuts a large file's copy before the step that renders it", () => {
+    sized(({ db, ctx, folder, writer, step, land }) => {
+      const months = [1, 2, 3, 4, 5, 6].map(m => `library/2026-0${m}.org`)
+      updateBlock(ctx, NODE, 'Phase 1 — Local', null)
+      land(writer.render())
+      const steps: Array<{ kind: LabelStep | null; files: string[] }> = []
+      for (let n = 0; n < 20; n++) {
+        const taken = step()
+        steps.push(taken)
+        if (taken.kind === null) break
+      }
+      expect(steps.map(s => s.kind)).toEqual(['gathered', 'gathered', 'marked', 'read', 'primed', 'marked', 'marked', null])
+      expect(steps.filter(s => s.kind === 'marked').map(s => s.files)).toEqual([months.slice(0, 2), [MARCH], months.slice(3)])
+      for (const [path, text] of renderFolder(db).files) same(`${path} once caught up`, folder.get(path)!, text)
+      expect(db.prepare('SELECT COUNT(*) FROM labels_behind').pluck().get()).toBe(0)
+    })
+  })
+
+  it('a save between the read of a large file and its cut makes the step read it again', () => {
+    sized(({ db, ctx, folder, writer, step, land }) => {
+      updateBlock(ctx, NODE, 'Phase 1 — Local', null)
+      land(writer.render())
+      let kind: LabelStep | null
+      let guard = 0
+      do kind = step().kind
+      while (kind !== 'read' && kind !== null && ++guard < 20)
+      expect(kind).toBe('read')
+      // A row of another file changed and saved: the copy read ahead is dropped with any save.
+      updateBlock(ctx, page(4, 1), 'Page 4.1, typed between', null)
+      expect(land(writer.render())).toEqual(['library/2026-04.org'])
+      expect(step().kind).toBe('read')
+      expect(step().kind).toBe('primed')
+      // A write between the cut and the step that renders it is heard by the file now held.
+      updateBlock(ctx, page(3, 2), 'Page 3.2, typed after the cut', null)
+      for (guard = 0; step().kind !== null && guard < 20; guard++);
+      expect(writer.labelsBehind()).toBe(false)
+      land(writer.render())
+      expect(folder.get(MARCH)).toContain('Page 3.2, typed after the cut')
+      for (const [path, text] of renderFolder(db).files) same(`${path} once caught up`, folder.get(path)!, text)
+    })
+  })
+
+  it('a save of the large file itself between its read and its cut leaves it held: the step marks it', () => {
+    sized(({ db, ctx, folder, writer, step, land }) => {
+      updateBlock(ctx, NODE, 'Phase 1 — Local', null)
+      land(writer.render())
+      let kind: LabelStep | null
+      let guard = 0
+      do kind = step().kind
+      while (kind !== 'read' && kind !== null && ++guard < 20)
+      expect(kind).toBe('read')
+      // A row of March's file changed and saved: the copy read ahead is from before it.
+      updateBlock(ctx, page(3, 1), 'Page 3.1, typed between', null)
+      expect(land(writer.render())).toContain(MARCH)
+      expect(folder.get(MARCH)).toContain('Page 3.1, typed between')
+      // That save rendered March from its copy and holds it: the step marks it with no read of its own.
+      expect(step()).toEqual({ kind: 'marked', files: [MARCH] })
+      // A write before the next step is heard by the file now held.
+      updateBlock(ctx, page(3, 2), 'Page 3.2, typed after the cut', null)
+      for (guard = 0; step().kind !== null && guard < 20; guard++);
+      expect(writer.labelsBehind()).toBe(false)
+      land(writer.render())
+      expect(folder.get(MARCH)).toContain('Page 3.2, typed after the cut')
+      for (const [path, text] of renderFolder(db).files) same(`${path} once caught up`, folder.get(path)!, text)
+    })
+  })
+
+  // A step that returns `'read'` or `'primed'` for one node drops a node it
+  // found finished before it, one whose holders no file writes: that node
+  // is found finished again at each step, and leaves the list with the
+  // first step that marks.
+  it('a node whose holders are all in the trash, listed before one with a large file, leaves the list with the first step that marks', () => {
+    const OTHER = 'cc000000-0000-4000-a000-000000000005'
+    const TRASHED = 'cc000000-0000-4000-a000-000000000006'
+    const text = source().replace(
+      '** Library\n',
+      `*** Other\n${drawer(OTHER, '[2025-12-02 Tue 09:00]')}*** A row for the trash\n${drawer(TRASHED, at, `:fase: [[id:${OTHER}][Other]]\n`)}** Library\n`,
+    )
+    sized(({ db, ctx, folder, writer, step, land }) => {
+      const listed = () => db.prepare('SELECT id FROM labels_behind ORDER BY rowid').pluck().all()
+      trashBlock(ctx, TRASHED)
+      land(writer.render())
+      // Other is listed first, its typing still going; then Phase 1, whose steps reach March's read.
+      updateBlock(ctx, OTHER, 'Other, renamed', null, { labels: 'later' })
+      updateBlock(ctx, NODE, 'Phase 1 — Local', null)
+      land(writer.render())
+      expect(listed()).toEqual([OTHER, NODE])
+      expect([step().kind, step().kind, step().kind]).toEqual(['gathered', 'gathered', 'marked'])
+      // Other's edit ends: it is due, before Phase 1, and none of its holders is in a file.
+      settleLabels(ctx, OTHER)
+      land(writer.render())
+      expect(listed()).toEqual([OTHER, NODE])
+      expect(step().kind).toBe('read')
+      expect(listed()).toEqual([OTHER, NODE])
+      expect(step().kind).toBe('primed')
+      expect(listed()).toEqual([OTHER, NODE])
+      expect(step()).toEqual({ kind: 'marked', files: [MARCH] })
+      expect(listed()).toEqual([NODE])
+      const kinds: Array<LabelStep | null> = []
+      for (let n = 0; n < 20 && kinds[kinds.length - 1] !== null; n++) kinds.push(step().kind)
+      expect(kinds).toEqual(['marked', null])
+      expect(listed()).toEqual([])
+      for (const [path, text] of renderFolder(db).files) same(`${path} once caught up`, folder.get(path)!, text)
+    }, text)
+  })
+})
+
+describe("a step's plan (EA15b part 2d)", () => {
+  const MB = (mb: number, held: boolean) => () => ({ mb, held })
+  const holders = (n: number, file: string | null = 'a.org') => Array.from({ length: n }, (_, i) => ({ holder: `h${i}`, file }))
+  const marked = (plan: ReturnType<typeof planStep>) => (plan.kind === 'mark' ? [...plan.byFile.values()].reduce((n, ids) => n + ids.length, 0) : -1)
+
+  it('a held file of 21.6 MB takes 73 holders', () => {
+    const plan = planStep(holders(1_000), MB(21.6, true), STEP_COSTS)
+    expect(plan.kind).toBe('mark')
+    expect(marked(plan)).toBe(73)
+    expect(plan.kind === 'mark' && plan.taken).toBe(73)
+  })
+
+  it("a file of 21.6 MB the writer doesn't hold is read and cut first", () => {
+    expect(planStep(holders(1_000), MB(21.6, false), STEP_COSTS)).toEqual({ kind: 'prime', path: 'a.org' })
+  })
+
+  it('a held file of 30 MB, whose render alone passes the target, takes 250', () => {
+    expect(marked(planStep(holders(1_000), MB(30, true), STEP_COSTS))).toBe(250)
+  })
+
+  it('a second file whose read, cut and render would pass the target ends the step before it', () => {
+    const next = [...holders(10, 'small.org'), ...holders(10, 'large.org')]
+    const plan = planStep(next, path => ({ mb: path === 'large.org' ? 10 : 0, held: false }), STEP_COSTS)
+    expect(plan).toEqual({ kind: 'mark', byFile: new Map([['small.org', next.slice(0, 10).map(h => h.holder)]]), taken: 10 })
+  })
+
+  it('six files of 0 MB stop at four', () => {
+    const next = Array.from({ length: 12 }, (_, i) => ({ holder: `h${i}`, file: `f${i >> 1}.org` }))
+    const plan = planStep(next, MB(0, false), STEP_COSTS)
+    expect(plan.kind === 'mark' && [...plan.byFile.keys()]).toEqual(['f0.org', 'f1.org', 'f2.org', 'f3.org'])
+    expect(plan.kind === 'mark' && plan.taken).toBe(8)
+  })
+
+  it('holders no file writes are counted as taken', () => {
+    const next = [...holders(3, null), ...holders(2), ...holders(4, null)]
+    const plan = planStep(next, MB(0, true), STEP_COSTS)
+    expect(marked(plan)).toBe(2)
+    expect(plan.kind === 'mark' && plan.taken).toBe(9)
+  })
+
+  it("a file of 1.4 MB the writer doesn't hold takes 250", () => {
+    expect(marked(planStep(holders(1_000), MB(1.4, false), STEP_COSTS))).toBe(250)
+  })
+
+  it('an empty list gives a mark with nothing taken', () => {
+    expect(planStep([], MB(0, true), STEP_COSTS)).toEqual({ kind: 'mark', byFile: new Map(), taken: 0 })
   })
 })
 

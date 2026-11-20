@@ -15,12 +15,13 @@ import { openDatabase } from './db/index.js'
 import { partialIndexes, planOf, wholeScans as wholeOf } from './db/whole-scans.js'
 import { loadWorkspace } from './org-sync/load.js'
 import { loadBroadcast } from './org-sync/load-files.js'
+import { OrgWriter } from './org-sync/org-writer.js'
 import { reloadByHeading } from './org-sync/reload.js'
 import { renderWorkspace } from './org-sync/sync.js'
 import { renderTrash } from './org-sync/trash-render.js'
 import { listFileNodes } from './services/asset-links.js'
 import { planning } from './services/candidates.js'
-import { addTag, getReferenceCount, readTaggedWindow, removeTag, searchBlocks } from './services/blocks.js'
+import { addTag, getReferenceCount, readTaggedWindow, removeTag, searchBlocks, updateBlock } from './services/blocks.js'
 import { listClippingIds } from './services/clippings.js'
 import type { Ctx } from './services/context.js'
 import { deleteRendering } from './services/delete-rendering.js'
@@ -286,6 +287,30 @@ describe("the statements a gesture's services run", () => {
       expect(scans).toEqual([])
     })
   }
+
+  // A rename's catch-up (EA15b part 2d): a step reads the node's holders by
+  // the values' index on the node they name, a chunk at a time, and each
+  // holder's file by its id.
+  it("a step of a rename's catch-up reads no table whole", () => {
+    // Row 1, which the partner values name.
+    updateBlock(ctx, id(1), 'Row 1, renamed', null)
+    const writer = new OrgWriter(ctx.db)
+    writer.install()
+    ran.clear()
+    recording = true
+    let step: ReturnType<OrgWriter['stepLabels']> = null
+    try {
+      for (let n = 0; n < 10 && step !== 'marked'; n++) step = writer.stepLabels()
+    } finally {
+      recording = false
+      writer.uninstall()
+      updateBlock(ctx, id(1), 'Row 1', null)
+    }
+    expect(step).toBe('marked')
+    expect(ran.size).toBeGreaterThan(0)
+    const scans = [...ran].flatMap(([sql, { db, args }]) => wholeScans(sql, db, args, partial).map((scan) => `${scan}\n    ${sql.replace(/\s+/g, ' ').slice(0, 220)}`))
+    expect(scans).toEqual([])
+  })
 
   // A row tagged files its page in the Library, beside the pages made at its
   // time: found by the time index, never by walking the Library's every page
