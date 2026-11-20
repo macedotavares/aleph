@@ -362,6 +362,12 @@ function graphText(db: Database, known: ReadonlySet<string>) {
   return named as typeof g
 }
 
+/** Done, in the corpus: four values name it, in Home's file and the Library's, and a tag's task setting. */
+const DONE = 'fc000000-0000-4000-a000-000000000003'
+const DONE_RENAMED = 'Done and dusted'
+/** The reloads made with Done renamed and its holders behind, and those whose load read a note naming a node. */
+const withNote = { runs: 0, noted: 0 }
+
 const load = (texts: WorkspaceTexts, dir: string, behind?: ReadonlyMap<string, BehindEntry>): Database => {
   const db = openDatabase(dir)
   loadFiles(db, texts.text, { zone: hostTimeZone(), trash: texts.trash, now: NOW, ...(behind === undefined ? {} : { behind }) })
@@ -378,22 +384,49 @@ const saved = (db: Database): WorkspaceTexts => {
  * make `change` to them, reload by heading and load afresh, with the note of
  * what the reloaded index lists as behind: what differs, or why the reload
  * refused.
+ *
+ * With `renamed`, Done, which four values name, is first renamed in Aleph
+ * with its catch-up held back (EA15b part 2d): the index lists it, and the
+ * text Aleph wrote holds its new name everywhere but on its holders' lines,
+ * as the files do between the rename's save and the catch-up's steps. The
+ * edits are then made to files that are behind, and the reload and the load
+ * both read them with a note that names a node.
  */
-function compare(change: (before: WorkspaceTexts) => WorkspaceTexts): string {
+function compare(change: (before: WorkspaceTexts) => WorkspaceTexts, renamed = false): string {
   const root = mkdtempSync(join(tmpdir(), 'aleph-reload-'))
   try {
     const first = load(corpus, join(root, 'first'))
-    const before = saved(first)
+    let before = saved(first)
     first.close()
     // The index holds what a load of the saved text builds (P1).
     const kept = load(before, join(root, 'kept'))
-    const after = change(before)
     try {
+      if (renamed) {
+        updateBlock({ db: kept, requestOrgSync: () => {} }, DONE, DONE_RENAMED, null, { at: NOW })
+        const now = saved(kept)
+        // The holders' lines as the files still hold them.
+        const text = now.text.replaceAll(`:status: [[id:${DONE}][${DONE_RENAMED}]]`, `:status: [[id:${DONE}][Done]]`)
+        if (text === now.text || !text.includes(`* ${DONE_RENAMED}\n`)) return 'the rename left no holder behind'
+        before = { text, trash: now.trash }
+        if (!behindNote(kept).has(DONE)) return 'the rename is not listed'
+        // The index mid-catch-up is what a load of those files with the note builds.
+        const loaded = load(before, join(root, 'behind'), behindNote(kept))
+        try {
+          const known = new Set([...before.text.matchAll(UUID), ...before.trash.matchAll(UUID)].map(m => m[0]))
+          const diff = graphDiff(graphText(kept, known), graphText(loaded, known))
+          if (diff !== '') return `before the reload, the index and a load of its files with the note:\n${diff}`
+        } finally {
+          loaded.close()
+        }
+      }
+      const after = change(before)
       const reloaded = reloadByHeading(kept, before, after, {
         syncTagTemplate: (dd, tag, at) => syncTagTemplate({ db: dd, requestOrgSync: () => {} }, tag, at),
         now: NOW,
       })
       if (!reloaded.ok) return `refused: ${reloaded.reason}`
+      if (renamed) withNote.runs++
+      if (renamed && behindNote(kept).size > 0) withNote.noted++
       const fresh = load(after, join(root, 'fresh'), behindNote(kept))
       try {
         const known = new Set([...after.text.matchAll(UUID), ...after.trash.matchAll(UUID)].map(m => m[0]))
@@ -705,6 +738,35 @@ describe('a reload by heading builds what a full load of the new text builds', (
       if (diff !== '') failures.push(`seed ${seed} (${done.join('; ')}):\n${diff}`)
     }
     expect(`${failures.length} of ${seeds - first + 1} differ\n${failures.slice(0, 3).join('\n\n')}`).toBe(`0 of ${seeds - first + 1} differ\n`)
+  }, 600_000)
+
+  // The same walk over files that are behind (EA15b part 2d): Done renamed
+  // in Aleph, its holders' lines still holding the old name, then the
+  // edits. A holder read anew keeps following, a rename of Done made outside
+  // on top is listed again, and each is held to a load of the files with
+  // the note. A reload the edits refuse proves nothing and is counted out.
+  it('after random edits to files a rename typed in Aleph left behind', async () => {
+    const seeds = Number(process.env['RELOAD_SEEDS'] ?? 60)
+    const most = Number(process.env['RELOAD_EDITS'] ?? 4)
+    const first = Number(process.env['RELOAD_FROM'] ?? 1)
+    const failures: string[] = []
+    withNote.runs = 0
+    withNote.noted = 0
+    expect(compare(before => before, true)).toBe('')
+    for (let seed = first; seed <= seeds; seed++) {
+      let done: string[] = []
+      const diff = compare(before => {
+        const edited = edit(before, seed, 1 + (seed % most))
+        done = edited.done
+        return edited.texts
+      }, true)
+      if (diff !== '') failures.push(`seed ${seed} (${done.join('; ')}):\n${diff}`)
+      // A turn for the runner, whose reports time out behind a minute of walks.
+      if (seed % 5 === 0) await new Promise(r => setImmediate(r))
+    }
+    expect(`${failures.length} of ${seeds - first + 1} differ\n${failures.slice(0, 3).join('\n\n')}`).toBe(`0 of ${seeds - first + 1} differ\n`)
+    // The walk met the note: most of its reloads read one that names a node.
+    expect(withNote.noted).toBeGreaterThan((seeds - first + 1) / 2)
   }, 600_000)
 })
 

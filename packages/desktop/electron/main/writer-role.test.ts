@@ -25,6 +25,8 @@ import { hashText } from './org-file-state.js'
 import { getBlockView } from './services/views.js'
 import { settingsFromIndex, writeSettingsToIndex } from './workspace-settings.js'
 import { LIBRARY_BLOCK_ID, placeGroup, type WorkspaceSettings } from '@aleph/shared'
+import { PROPERTIES_BLOCK_ID } from '@aleph/org'
+import { LABELS_NOTE_FILE } from './labels-note.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
@@ -316,6 +318,80 @@ describe('two computers cut off from each other', () => {
       expect(both(homeIn(0)) && both(homeIn(1))).toBe(true)
     }, 90_000)
   }
+})
+
+describe("the note of a rename's catch-up (EA15b part 2d)", () => {
+  let sync: Sync | null = null
+  afterEach(() => sync?.stop())
+
+  // Decision 15: the computer that writes the files writes the note, and
+  // nobody else. The two copies of the folder are cut off before the rename,
+  // so the writer never hears it, and whatever reaches the second copy's
+  // `.aleph/` is the second computer's own writing.
+  it("a computer that doesn't write the files writes no note", async () => {
+    const NODE = 'aa000000-0000-4000-a000-000000000003'
+    const FIELD = 'aa000000-0000-4000-a000-000000000004'
+    const HOLDER = 'aa000000-0000-4000-a000-000000000005'
+    const dirs = [join(root, 'copy-a'), join(root, 'copy-b')] as const
+    for (const d of dirs) mkdirSync(d, { recursive: true })
+    writeFolderText(
+      dirs[0],
+      ORG +
+        `*** Phase 1\n${drawer(NODE)}*** A task naming it\n${drawer(HOLDER).replace(':END:', `:fase: [[id:${NODE}][Phase 1]]\n:END:`)}` +
+        `** Properties\n${drawer(PROPERTIES_BLOCK_ID)}*** fase\n${drawer(FIELD).replace(':END:', ':TYPE: free\n:END:')}`,
+    )
+    sync = new Sync(dirs, 0)
+    sync.step()
+    const at = async (name: string, dir: string) => {
+      const s = createWorkspaceSession(join(root, `app-${name}`), 'build-1')
+      s.open({ path: join(dir, 'home.org'), dir, status: 'ready' })
+      open.push(s)
+      await sleep(250)
+      return s
+    }
+    const a = await at('a', dirs[0])
+    sync.step()
+    sync.start()
+    const b = await at('b', dirs[1])
+    typeOn(a, NOTE, 'Typed on the first')
+    await until(() => a.writesFiles() && !b.writesFiles())
+    await until(() => contentOf(b, NOTE) === 'Typed on the first')
+    const note = (i: 0 | 1) => existsSync(join(dirs[i], '.aleph', LABELS_NOTE_FILE))
+    const behind = (s: WorkspaceSession) => ctxOf(s).db.prepare('SELECT id FROM labels_behind').pluck().all() as string[]
+    expect(behind(b)).toEqual([])
+    expect(note(1)).toBe(false)
+
+    // Cut off, with the first still the writer in the second's eyes. The
+    // second renames the node with no gesture, so the role stays put.
+    sync.up = false
+    updateBlock(ctxOf(b), NODE, 'Phase 1 — Local', null)
+    expect(behind(b)).toEqual([NODE])
+    // Its save is held back for the writer, and through it and the seconds
+    // after, where the writer's catch-up would run, no note is written.
+    const end = Date.now() + 4000
+    while (Date.now() < end) {
+      expect(note(1)).toBe(false)
+      await sleep(25)
+    }
+    expect(b.writesFiles()).toBe(false)
+    expect(behind(b)).toEqual([NODE])
+    expect(readFileSync(join(dirs[1], 'home.org'), 'utf8')).toContain(`[[id:${NODE}][Phase 1]]`)
+    // Opened again on its kept index, which still lists the node: the open
+    // writes the note only on the computer that writes the files.
+    open.splice(open.indexOf(b), 1)
+    b.close()
+    const again = await at('b', dirs[1])
+    expect(behind(again)).toEqual([NODE])
+    const reopened = Date.now() + 2000
+    while (Date.now() < reopened) {
+      expect(note(1)).toBe(false)
+      await sleep(25)
+    }
+    expect(again.writesFiles()).toBe(false)
+    // The writer heard nothing, and wrote none either.
+    expect(note(0)).toBe(false)
+    expect(behind(a)).toEqual([])
+  }, 60_000)
 })
 
 describe("the folder's copies (EA13c)", () => {
