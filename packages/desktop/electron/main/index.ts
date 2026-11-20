@@ -36,6 +36,7 @@ import {
 import { APP_MODEL } from '@aleph/embeddings'
 import { startSemanticIndex } from './services/semantic-search.js'
 import { startSearchRuns } from './services/search-runs.js'
+import { startSaveBytes } from './save-bytes.js'
 import { startSnapshotThread } from './org-sync/snapshot-builds.js'
 import { placesThread } from './graph-places.js'
 import type { StartRebuild } from './rebuild-behind.js'
@@ -416,6 +417,8 @@ function bootstrap(): void {
         }
       }
     },
+    // The save thread: a large save's bytes, made off this process (EA15b part 2d).
+    () => startSaveBytes(path.join(__dirname, 'save-bytes-worker.js')),
   )
   session = current
 

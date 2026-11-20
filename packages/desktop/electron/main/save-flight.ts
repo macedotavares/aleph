@@ -5,8 +5,10 @@
 // file's size: its text's git blob id, which says whether the file changed
 // and names it in the index, History and the devices' files, and two
 // writes, the file's new text and Aleph's copy of it, each staged in app
-// data for a rename. A text is encoded once, on the main process; its id is
-// hashed and both its files written in the thread pool. The save then lands
+// data for a rename. A text is encoded once, on the save thread, which
+// hashes its id too (part 2d, `FlightSteps.encode`), or on the main process
+// with its id hashed in the thread pool; both its files are written in the
+// thread pool. The save then lands
 // in one tick (`FlightSteps.land`): the renames into the folder and their
 // record, as a save wrote them before, so nothing that reads the folder or
 // the record finds the one without the other.
@@ -39,6 +41,12 @@ export interface FlightSteps {
   land(landing: Landing): void
   /** It failed before it landed, or as it landed. */
   failed(err: unknown): void
+  /**
+   * The save thread (EA15b part 2d, decision 9): the texts' bytes and blob
+   * ids, made off the main process. Without it, or when it rejects, each
+   * text is encoded here.
+   */
+  encode?(texts: ReadonlyArray<readonly [path: string, text: string]>): Promise<ReadonlyMap<string, { framed: Buffer; blob: string; size: number }>>
 }
 
 export class SaveFlight {
@@ -82,6 +90,23 @@ export class SaveFlight {
   }
 
   private async run(): Promise<void> {
+    if (this.steps.encode !== undefined) {
+      // The bytes nothing has made yet go to the save thread. A thread that
+      // fails or can't start leaves them to the main process, as before it.
+      const unmade: Array<[string, string]> = []
+      for (const [path, text] of this.texts) if (text !== null && !text.made) unmade.push([path, text.text])
+      if (unmade.length > 0) {
+        let made: ReadonlyMap<string, { framed: Buffer; blob: string; size: number }> | null = null
+        try {
+          made = await this.steps.encode(unmade)
+        } catch (err) {
+          // Landed meanwhile (`finish`), from bytes made here: nothing waits on the thread.
+          if (!this.over) console.error('[org] the save thread failed; its bytes are made here:', err)
+        }
+        if (this.over) return
+        if (made !== null) for (const [path, bytes] of made) this.texts.get(path)?.took(bytes.framed, bytes.blob, bytes.size)
+      }
+    }
     const blobs = new Map<string, string>()
     await Promise.all(
       [...this.texts].map(async ([path, text]) => {

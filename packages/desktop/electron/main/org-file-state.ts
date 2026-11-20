@@ -59,35 +59,70 @@ export function blobId(text: string): string {
  * A text a save writes, encoded once (EA15b, part 1c,
  * docs/plans/ea15-the-budgets.md): its bytes, which both its writes take,
  * and its blob id, hashed in the thread pool (`blob`) or here (`blobNow`).
- * At 106 MB the encoding holds the main process 18 ms, the hash's start 15
- * to 21 (it copies the bytes), where `blobId` took 50 a call.
+ * At 106 MB the encoding holds the main process 18 ms under Node, the hash's
+ * start 15 to 21 (it copies the bytes), where `blobId` took 50 a call.
+ *
+ * The bytes are made at their first use (part 2d, decision 9): under
+ * Electron the encoding costs about 1.65 ms a MB, so a large save's are made
+ * on the save thread and handed over (`took`), and whatever asks first here
+ * (`bytes`, `blob`, `blobNow`) makes them on the main process when the
+ * thread hasn't.
  */
 export class EncodedText {
-  /** What git hashes: the header, then the file's bytes. */
-  private readonly framed: Buffer
-  /** The file's bytes. */
-  readonly bytes: Buffer
+  /** What git hashes: the header, then the file's bytes. Null until made or taken. */
+  private framed: Buffer | null = null
+  /** How many of `framed`'s bytes are the file's. */
+  private size = 0
   private id: string | null = null
 
-  constructor(readonly text: string) {
-    const size = Buffer.byteLength(text, 'utf8')
-    const header = `blob ${size}\0`
-    this.framed = Buffer.allocUnsafe(header.length + size)
-    this.framed.write(header, 0, 'latin1')
-    this.framed.write(text, header.length, 'utf8')
-    this.bytes = this.framed.subarray(header.length)
+  constructor(readonly text: string) {}
+
+  /** Whether its bytes exist yet, made here or taken from the save thread. */
+  get made(): boolean {
+    return this.framed !== null
+  }
+
+  /** The file's bytes. */
+  get bytes(): Buffer {
+    const framed = this.encoded()
+    return framed.subarray(framed.length - this.size)
+  }
+
+  /**
+   * The save thread's bytes for this text: `framed` holds the header then
+   * the file's `size` bytes, and `blob` is its id. The first bytes it has
+   * stay: ones made here meanwhile are the same, and may be in use.
+   */
+  took(framed: Buffer, blob: string, size: number): void {
+    if (this.framed !== null) return
+    this.framed = framed
+    this.size = size
+    this.id = blob
   }
 
   /** Its blob id, hashed in the thread pool. */
   async blob(): Promise<string> {
-    if (this.id === null) this.id = Buffer.from(await webcrypto.subtle.digest('SHA-1', this.framed)).toString('hex')
+    if (this.id === null) this.id = Buffer.from(await webcrypto.subtle.digest('SHA-1', this.encoded())).toString('hex')
     return this.id
   }
 
   /** Its blob id, hashed now when the pool hasn't. */
   blobNow(): string {
-    this.id ??= createHash('sha1').update(this.framed).digest('hex')
+    this.id ??= createHash('sha1').update(this.encoded()).digest('hex')
     return this.id
+  }
+
+  private encoded(): Buffer {
+    if (this.framed === null) {
+      const size = Buffer.byteLength(this.text, 'utf8')
+      const header = `blob ${size}\0`
+      const framed = Buffer.allocUnsafe(header.length + size)
+      framed.write(header, 0, 'latin1')
+      framed.write(this.text, header.length, 'utf8')
+      this.framed = framed
+      this.size = size
+    }
+    return this.framed
   }
 }
 

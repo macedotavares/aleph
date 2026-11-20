@@ -287,7 +287,7 @@ describe("a rename's catch-up at 10,000 holders, in a file of 50,000 rows (EA15b
       const save = () => {
         const start = performance.now()
         const out = writer.render()
-        for (const text of out.files.values()) if (text !== null) new EncodedText(text)
+        for (const text of out.files.values()) if (text !== null) void new EncodedText(text).bytes
         const ms = performance.now() - start
         for (const [path, text] of out.files) if (text !== null) folder.set(path, text)
         writer.landed(out.labels)

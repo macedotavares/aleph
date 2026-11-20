@@ -10,10 +10,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { writeFolderText } from './org-sync/test-support.js'
-import { blobId, readOrgFileRecords, readOrgFileState } from './org-file-state.js'
+import { EncodedText, blobId, readOrgFileRecords, readOrgFileState } from './org-file-state.js'
+import { startSaveBytes, type SaveBytes } from './save-bytes.js'
 import { updateBlock } from './services/blocks.js'
 import { LastWritten, lastWrittenDir, orgWriteStaging } from './workspace-folder.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
@@ -57,8 +58,24 @@ afterEach(() => {
 const folder = () => join(root, 'workspace')
 const home = () => readFileSync(join(folder(), 'home.org'), 'utf8')
 
-function start(): WorkspaceSession {
-  const s = createWorkspaceSession(join(root, 'app'), 'build-1', undefined, undefined, undefined, GIT)
+function start(saveBytes?: () => SaveBytes): WorkspaceSession {
+  const s = createWorkspaceSession(
+    join(root, 'app'),
+    'build-1',
+    undefined,
+    undefined,
+    undefined,
+    GIT,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    saveBytes,
+  )
   s.open({ path: join(folder(), 'home.org'), dir: folder(), status: 'ready' })
   session = s
   return s
@@ -156,6 +173,58 @@ describe("a save's bytes through the thread pool", () => {
     await ctx(s).history!.settled()
     expect(subjects()).toHaveLength(before + 2)
     expect(headText()).toContain('Fourth, then the row left')
+  })
+
+  // EA15b part 2d, decision 9: a save that flies has its bytes made on the
+  // save thread, started at the first such save and stopped with the session.
+  it('a large file’s bytes come from the save thread, and land as its render', async () => {
+    vi.useFakeTimers()
+    // The thread's TypeScript runs through tsx, by a shim that registers it.
+    process.env['ALEPH_TSX_WORKER_ENTRY'] = resolve(import.meta.dirname, 'save-bytes-worker.ts')
+    const asked: string[][] = []
+    let started = 0
+    let stopped = 0
+    const s = start(() => {
+      started++
+      const thread = startSaveBytes(resolve(import.meta.dirname, '../../test-support/tsx-worker.mjs'))
+      return {
+        encode: texts => {
+          asked.push(texts.map(([path]) => path))
+          return thread.encode(texts)
+        },
+        stop: () => {
+          stopped++
+          thread.stop()
+        },
+      }
+    })
+    expect(started).toBe(0)
+    // Each text that takes the thread's bytes, and whether it had made its own by then.
+    const taken: Array<{ text: string; made: boolean }> = []
+    const took = EncodedText.prototype.took
+    vi.spyOn(EncodedText.prototype, 'took').mockImplementation(function (this: EncodedText, framed, blob, size) {
+      taken.push({ text: this.text, made: this.made })
+      took.call(this, framed, blob, size)
+    })
+    const long = `A note of two mebibytes, à mão: ${'é'.repeat(1 << 20)}`
+    typeAndSave(s, long)
+    expect(home()).not.toContain('A note of two mebibytes')
+
+    await vi.waitFor(() => expect(home()).toContain('A note of two mebibytes'), { interval: 5, timeout: 10_000 })
+    const text = home()
+    expect(Buffer.byteLength(text)).toBeGreaterThan(2 << 20)
+    expect(text).toContain(long)
+    expect(readOrgFileRecords(ctx(s).db).get('home.org')?.blob).toBe(blobId(text))
+    expect(new LastWritten(lastWrittenDir(ctx(s).indexDir!)).rendered('home.org')).toBe(text)
+    expect(marked(s)).toBe(false)
+    expect(started).toBe(1)
+    expect(asked).toEqual([['home.org']])
+    expect(taken).toEqual([{ text, made: false }])
+    expect(staged(s)).toEqual([])
+
+    s.close()
+    session = null
+    expect(stopped).toBe(1)
   })
 
   it('a save whose files could not be staged leaves its edit to the next save', async () => {

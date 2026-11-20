@@ -43,6 +43,8 @@ export default defineConfig({
           'jobs-worker': 'electron/main/jobs-worker.ts',
           // The map's pieces cut past the built-in world (docs/plans/map-section.md, part 5).
           'map-cut-worker': 'electron/main/map/tile-cut-worker.ts',
+          // And the save thread (EA15b part 2d): a large save's bytes.
+          'save-bytes-worker': 'electron/main/save-bytes-worker.ts',
         },
       },
     },

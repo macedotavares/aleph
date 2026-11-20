@@ -92,6 +92,7 @@ import {
   type StagedTexts,
 } from './workspace-folder.js'
 import { SaveFlight, type Landing } from './save-flight.js'
+import type { SaveBytes } from './save-bytes.js'
 import { workspaceIndexDir, workspaceKey } from './workspace-index.js'
 import { WorkspaceCopies, recordFile } from './workspace-files.js'
 import { TRASH_FILE, TrashFile, readTrashFile, trashFileStands, trashRecord, trashToLoad, unwrittenAfter, unwrittenBeside } from './workspace-trash.js'
@@ -355,6 +356,8 @@ export function createWorkspaceSession(
   jobs?: WorkspaceJobs,
   /** Hears the status change: an opening workspace's progress, and its landing. The app tells the windows. */
   onStatus: (status: WorkspaceStatus) => void = () => {},
+  /** The save thread; without it the main process makes a save's bytes (tests). */
+  startSaveBytes?: () => SaveBytes,
 ): WorkspaceSession {
   let status: WorkspaceStatus = { path: null, dir: null, status: 'not_configured' }
   let current: OpenWorkspace | null = null
@@ -890,6 +893,8 @@ export function createWorkspaceSession(
      * copies or History's pending versions lands it first (`settle`).
      */
     let flight: SaveFlight | null = null
+    /** The save thread, started at the first save that flies (EA15b part 2d). */
+    let saveBytes: SaveBytes | null = null
     /** The debounced save came due while one flew: it follows the landing. */
     let saveOwed = false
     /**
@@ -1150,11 +1155,12 @@ export function createWorkspaceSession(
           ? `${out.read} blocks and ${out.lists} child lists named, ${out.rendered} ${out.rendered === 1 ? 'file' : 'files'} rendered, ${out.rows} rows read`
           : `everything rendered: ${out.full}`)
       const texts = new Map<string, EncodedText | null>()
+      // The texts' length stands in for their bytes: a save that flies has
+      // them made on the save thread (EA15b part 2d).
       let bytes = 0
       for (const [path, text] of out.files) {
-        const encoded = text === null ? null : new EncodedText(text)
-        texts.set(path, encoded)
-        bytes += encoded?.bytes.length ?? 0
+        texts.set(path, text === null ? null : new EncodedText(text))
+        bytes += text?.length ?? 0
       }
       const whole = out.whole
       // How long the main process held for it before the pool took it; null while it lands at once.
@@ -1170,6 +1176,7 @@ export function createWorkspaceSession(
           writer.reset('a write failed')
           afterFlight()
         },
+        ...(startSaveBytes === undefined ? {} : { encode: unmade => (saveBytes ??= startSaveBytes()).encode(unmade) }),
       })
       flight = next
       if (wait || bytes < poolBytes) {
@@ -2172,6 +2179,9 @@ export function createWorkspaceSession(
       // A build behind the window, made moot by a rebuild, a switch or a quit.
       behind?.stop()
       behind = null
+      // The save thread goes with them; a save that flies after starts it again.
+      saveBytes?.stop()
+      saveBytes = null
     }
 
     // The folder, and the layout's folders in it, since a sync service or an
