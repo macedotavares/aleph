@@ -317,7 +317,9 @@ export function finishOrgWrite(dir: string, staging: string): boolean {
  * docs/plans/ea15-the-budgets.md, part 1): the text a save by heading starts
  * from when the writer doesn't hold the file (`rendered`). Every other copy
  * (a file as found outside Aleph, one another computer wrote, one copied in
- * from the folder) is unmarked before it is written, and a save unmarks its
+ * from the folder) is unmarked before it is written, but a rebuild's own
+ * write of the folder, whose copies are that render (`markRendered`, EA15b
+ * part 2d), and a save unmarks its
  * files before it writes them, so a stop between the two leaves no mark on a
  * copy the folder has moved past. The marks are a list beside the copies.
  */
@@ -362,6 +364,17 @@ export class LastWritten {
       changed = true
     }
     if (changed) this.saveMarks(marks)
+  }
+
+  /**
+   * The copies of `paths` are the writer's render of the index as it
+   * stands: a rebuild's write of the folder, which renders every file from
+   * the index the session opens (EA15b part 2d).
+   */
+  markRendered(paths: Iterable<string>): void {
+    const marks = this.readMarks()
+    for (const path of paths) marks.add(path)
+    this.saveMarks(marks)
   }
 
   /** The copies of `paths` are no render: before a write moves the folder past them. */

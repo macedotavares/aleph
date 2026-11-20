@@ -22,7 +22,7 @@ import { WorkspaceCopies } from './workspace-files.js'
 import { PlacesCopy, placesFile, placesHere } from './graph-places.js'
 import { placeGroup } from '@aleph/shared'
 import { readFolderText, writeFolderText } from './org-sync/test-support.js'
-import type { FolderChanges, FolderTexts } from './workspace-folder.js'
+import { LastWritten, lastWrittenDir, type FolderChanges, type FolderTexts } from './workspace-folder.js'
 
 const NOTE = 'aa000000-0000-4000-a000-000000000001'
 const HOME = '00000000-0000-0000-0000-000000000008'
@@ -186,6 +186,21 @@ describe('opening a workspace', () => {
     })
   })
 
+  // EA15b part 2d: the rebuild's write renders every file from the index
+  // the session opens, so its copies are the writer's render, and a first
+  // save into a file starts from its copy where it rendered the file whole.
+  it("a rebuild marks the copies it writes as the writer's render", () => {
+    withDirs((dir, org) => {
+      const { db, path } = open(dir, org, options())
+      expect(path).toBe('rebuilt')
+      const copies = new LastWritten(lastWrittenDir(dir))
+      const paths = [...readOrgFileRecords(db).keys()]
+      expect(paths.length).toBeGreaterThan(0)
+      for (const p of paths) expect(copies.rendered(p), p).toBe(readFileSync(join(dirname(org), p), 'utf8'))
+      db.close()
+    })
+  })
+
   it('opens the index as it was when the file is as Aleph wrote it', () => {
     withDirs((dir, org) => {
       open(dir, org, options()).db.close()
@@ -259,6 +274,12 @@ describe('opening a workspace', () => {
       expect(opts.loads()).toBe(0)
       expect(text(org)).toContain('Typed a second before the crash')
       expect(readOrgFileState(db)?.dirty).toBe(false)
+      // The file written is no save's render: its copy stays unmarked, and the others keep the rebuild's mark.
+      const copies = new LastWritten(lastWrittenDir(dir))
+      const wrote = [...readOrgFileRecords(db).keys()].filter(p => readFileSync(join(dirname(org), p), 'utf8').includes('Typed a second before the crash'))
+      expect(wrote).toHaveLength(1)
+      expect(copies.rendered(wrote[0]!)).toBeNull()
+      expect(copies.read(wrote[0]!)).toContain('Typed a second before the crash')
       db.close()
     })
   })

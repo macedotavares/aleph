@@ -471,7 +471,7 @@ export function openWorkspaceIndex(dir: string, folder: string, opts: OpenOption
   // Another computer writing the files, nothing is written: held back.
   try {
     if (hold) holdWorkspaceFiles(db, folder, dir, opts.loadVersion, now(), found)
-    else writeWorkspaceFiles(db, folder, dir, opts.loadVersion, now(), found, true, trashFile)
+    else writeWorkspaceFiles(db, folder, dir, opts.loadVersion, now(), found, true, trashFile, true)
   } catch (err) {
     console.error('[org] the write after the load failed:', err)
   }
@@ -506,7 +506,10 @@ function ownTrash(db: Database): ReturnType<typeof renderTrash> {
  * that the index no longer writes is removed. `whole` keeps every file's
  * text as what Aleph last wrote (`LastWritten`); otherwise the files
  * written. `found` is the trash file the open read, which it may write
- * over: the open loaded it.
+ * over: the open loaded it. `markCopies`, with `whole`, marks every copy as
+ * the writer's render: the rebuild's write, whose copies are a full render
+ * of the index the session opens, so its first save into a file starts from
+ * them and renders no file whole (EA15b part 2d).
  */
 export function writeWorkspaceFiles(
   db: Database,
@@ -517,6 +520,7 @@ export function writeWorkspaceFiles(
   onDisk: ReadonlyMap<string, string | { blob: string }>,
   whole: boolean,
   found?: FoundText,
+  markCopies = false,
 ): void {
   const { files, written } = renderFolder(db)
   const trash = renderTrash(db, written)
@@ -536,8 +540,10 @@ export function writeWorkspaceFiles(
   const stale = [...readOrgFileRecords(db).keys()].filter(path => !files.has(path))
   recordOrgFiles(db, wrote, [...gone, ...stale], { all: unwrittenBeside(db, leftOut(db, written), trash) }, loadVersion, now)
   const copies = new LastWritten(lastWrittenDir(indexDir))
-  if (whole) copies.replaceAll(files)
-  else copies.write(changes)
+  if (whole) {
+    copies.replaceAll(files)
+    if (markCopies) copies.markRendered(files.keys())
+  } else copies.write(changes)
 }
 
 /**
