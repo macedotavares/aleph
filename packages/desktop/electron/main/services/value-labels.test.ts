@@ -346,3 +346,47 @@ describe("a rename's catch-up at 10,000 holders, in a file of 50,000 rows (EA15b
     }
   }, 120_000)
 })
+
+// The names kept while a node is behind (EA15b part 2d, migration v42,
+// `labels-behind.ts`): the name from before, by the trigger, and each name a
+// render would write into a holder's file, by the writer. A label read from a
+// file follows the node when it is one of them, so the names a typing passes
+// through, which no holder is written with, stay out: a label of your own
+// equal to one stays yours.
+describe('the names a renamed node’s holders may still show (EA15b part 2d)', () => {
+  it("keeps the names a holder's file can hold, and none a typing passes through", () => {
+    const dir = mkdtempSync(join(tmpdir(), 'aleph-value-labels-'))
+    const db = openDatabase(dir)
+    try {
+      loadWorkspace(db, phaseSource())
+      const ctx: Ctx = { db, requestOrgSync: () => {} }
+      const writer = new OrgWriter(db)
+      writer.install()
+      writer.render()
+      const names = () => db.prepare('SELECT name FROM labels_behind_names WHERE id = ? ORDER BY name').pluck().all(PHASE) as string[]
+      expect(names()).toEqual([])
+      // A typing: the name from before alone, whatever it passes through.
+      for (const text of ['Phase', 'Phase 1 —', 'Phase 1 — Local']) {
+        updateBlock(ctx, PHASE, text, null, { labels: 'later' })
+        writer.render()
+        expect(names()).toEqual(['Phase 1'])
+      }
+      // The edit ends: a holder rendered from here on takes the new name.
+      settleLabels(ctx, PHASE)
+      writer.render()
+      expect(names()).toEqual(['Phase 1', 'Phase 1 — Local'])
+      // A rename nothing defers, before the holders caught up.
+      updateBlock(ctx, PHASE, 'Phase 2', null)
+      writer.render()
+      expect(names()).toEqual(['Phase 1', 'Phase 1 — Local', 'Phase 2'])
+      // The catch-up to its end: the node leaves the list, its names with it.
+      caughtUp(writer)
+      expect(db.prepare('SELECT COUNT(*) FROM labels_behind').pluck().get()).toBe(0)
+      expect(db.prepare('SELECT COUNT(*) FROM labels_behind_names').pluck().get()).toBe(0)
+      writer.uninstall()
+    } finally {
+      db.close()
+      rmSync(dir, { recursive: true, force: true })
+    }
+  }, 60_000)
+})

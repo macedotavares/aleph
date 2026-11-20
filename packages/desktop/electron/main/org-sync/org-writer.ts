@@ -38,7 +38,7 @@ import { readIndexZone, readOrgFileRecords } from '../org-file-state.js'
 import { definitionKeys } from './serialize-data.js'
 import { renderFolder } from './sync.js'
 import { deferredLabelsFrom } from '../services/labels.js'
-import { nodeValueLabel } from '../services/value-labels.js'
+import { clearBehind, recordWrittenNames, writtenName } from '../services/labels-behind.js'
 import { statement } from '../db/statements.js'
 
 const CHANGES = 'temp.org_changes'
@@ -556,7 +556,8 @@ export class OrgWriter {
     for (const { id, name, entry } of labels) {
       if (entry !== null && this.catching.get(id) !== entry) continue
       if (deferredLabelsFrom(db, id) !== undefined || writtenName(db, id) !== name) continue
-      statement(db, 'DELETE FROM labels_behind WHERE id = ?').run(id)
+      // Its names go with it (EA15b part 2d).
+      clearBehind(db, id)
       this.catching.delete(id)
     }
   }
@@ -584,6 +585,9 @@ export class OrgWriter {
   render(): RenderedOrg {
     const db = this.db
     const recorded = this.drain()
+    // The name each listed node's holders take from this render on is one
+    // their files may hold (EA15b part 2d, `labels_behind_names`).
+    recordWrittenNames(db)
     const forced = this.forced
     this.forced = null
     // A copy read ahead is from before this save.
@@ -752,13 +756,6 @@ function labelsDue(db: Database): string[] {
 /** Whether the index lists a renamed node whose holders' files keep its old name (EA15b part 2c). */
 export function labelsBehind(db: Database): boolean {
   return statement(db, 'SELECT EXISTS (SELECT 1 FROM labels_behind)', { pluck: true }).get() === 1
-}
-
-/** The name a value that follows `id` writes: the one a typing still defers its labels from, else its own; null for a node gone. */
-function writtenName(db: Database, id: string): string | null {
-  const row = statement(db, 'SELECT content, kind FROM blocks WHERE id = ?').get(id) as { content: string; kind: string | null } | undefined
-  if (row === undefined) return null
-  return nodeValueLabel(deferredLabelsFrom(db, id) ?? row.content, row.kind)
 }
 
 /**

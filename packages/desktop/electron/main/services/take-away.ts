@@ -61,7 +61,7 @@ export const KEPT_FROM = new Set([
   'block_links', 'block_places', 'count_changes', 'tag_carriers', 'day_rows', 'day_rows_pending',
   'graph_chunks', 'graph_dates', 'graph_days', 'graph_edges', 'graph_folded', 'graph_free', 'graph_layout',
   'graph_nodes', 'graph_pending', 'graph_tags', 'search_words', 'search_dictionary', 'notes_fts',
-  'labels_behind', 'org_unwritten', 'place_notes', 'place_pins', 'pin_changes',
+  'labels_behind', 'labels_behind_names', 'org_unwritten', 'place_notes', 'place_pins', 'pin_changes',
 ])
 
 /** Tables no made row owns a row of: a tag's or a field's own (refused), the trash (refused), the workspace's. */

@@ -7,6 +7,12 @@
 // reloads one index by heading and loads a fresh one, and compares the two.
 // A heading the edit gave no id gets a fresh one in each, so the comparison
 // reads such an id by where it sits and what it says.
+//
+// The fresh load takes the note of what the reloaded index lists as behind
+// (EA15b part 2d, `behindNote`, read after the reload): a reload builds what
+// a load of the new text with the note builds. A node renamed outside Aleph
+// is listed by the reload, and its holders' lines, which still hold the old
+// name, read as following it in both.
 
 import { describe, expect, it } from 'vitest'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
@@ -21,7 +27,8 @@ import { joinFolder, splitText } from '@aleph/org'
 import { hostTimeZone } from '@aleph/shared'
 import { corpusText, graphDiff, graphOf } from './test-support.js'
 import { renderTrash } from './trash-render.js'
-import { addPropertyValue, createBlock, syncTagTemplate } from '../services/blocks.js'
+import { addPropertyValue, createBlock, syncTagTemplate, updateBlock } from '../services/blocks.js'
+import { behindNote, type BehindEntry } from '../services/labels-behind.js'
 import { loadWorkspace } from './load.js'
 import { throughFolder } from './test-support.js'
 import { DIRECTOR, FILM, SOURCE, WRITE, valueBlockOf } from '../../../test-support/writer-workspace.js'
@@ -355,9 +362,9 @@ function graphText(db: Database, known: ReadonlySet<string>) {
   return named as typeof g
 }
 
-const load = (texts: WorkspaceTexts, dir: string): Database => {
+const load = (texts: WorkspaceTexts, dir: string, behind?: ReadonlyMap<string, BehindEntry>): Database => {
   const db = openDatabase(dir)
-  loadFiles(db, texts.text, { zone: hostTimeZone(), trash: texts.trash, now: NOW })
+  loadFiles(db, texts.text, { zone: hostTimeZone(), trash: texts.trash, now: NOW, ...(behind === undefined ? {} : { behind }) })
   return db
 }
 
@@ -368,8 +375,9 @@ const saved = (db: Database): WorkspaceTexts => {
 
 /**
  * Load the corpus, take the files a save writes as the text the index holds,
- * make `change` to them, reload by heading and load afresh: what differs, or
- * why the reload refused.
+ * make `change` to them, reload by heading and load afresh, with the note of
+ * what the reloaded index lists as behind: what differs, or why the reload
+ * refused.
  */
 function compare(change: (before: WorkspaceTexts) => WorkspaceTexts): string {
   const root = mkdtempSync(join(tmpdir(), 'aleph-reload-'))
@@ -386,7 +394,7 @@ function compare(change: (before: WorkspaceTexts) => WorkspaceTexts): string {
         now: NOW,
       })
       if (!reloaded.ok) return `refused: ${reloaded.reason}`
-      const fresh = load(after, join(root, 'fresh'))
+      const fresh = load(after, join(root, 'fresh'), behindNote(kept))
       try {
         const known = new Set([...after.text.matchAll(UUID), ...after.trash.matchAll(UUID)].map(m => m[0]))
         const k = graphText(kept, known)
@@ -545,6 +553,116 @@ describe('a reload by heading builds what a full load of the new text builds', (
           kept.close()
           fresh.close()
         }
+      }
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  // A node two rows' values name, and the rows: `second` is the label the
+  // second row's line writes (EA15b part 2d).
+  const PHASE = '88888888-0000-4000-a000-000000000001'
+  const HOLDERS = ['88888888-0000-4000-a000-000000000002', '88888888-0000-4000-a000-000000000003']
+  const phaseSource = (second: string) => {
+    const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: [2026-01-05 Mon 10:00]\n${extra}:END:\n`
+    return (
+      `* Root\n${drawer('00000000-0000-0000-0000-000000000001')}` +
+      `** Home\n${drawer(HOME)}` +
+      `*** Phase 1\n${drawer(PHASE)}` +
+      `*** Row A\n${drawer(HOLDERS[0]!, `:fase: [[id:${PHASE}][Phase 1]]\n`)}` +
+      `*** Row B\n${drawer(HOLDERS[1]!, `:fase: [[id:${PHASE}][${second}]]\n`)}` +
+      `** Properties\n${drawer(PROPERTIES)}` +
+      `*** fase\n${drawer('88888888-0000-4000-a000-000000000004', ':TYPE: free\n')}`
+    )
+  }
+  /** The files a save of `source` writes, as the text an index holds. */
+  const savedFrom = (source: string, dir: string): WorkspaceTexts => {
+    const first = load({ text: source, trash: '' }, dir)
+    try {
+      const rendered = renderFolder(first)
+      return { text: joinFolder(rendered.files).text, trash: renderTrash(first, rendered.written).text }
+    } finally {
+      first.close()
+    }
+  }
+  const labelOf = (db: Database, holder: string) =>
+    db
+      .prepare('SELECT v.value FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE bp.block_id = ? AND v.ref_block_id = ?')
+      .pluck()
+      .get(holder, PHASE)
+
+  // F6 (EA15b part 2d): a heading read anew is deleted and inserted, so the
+  // trigger that lists a renamed node never fired for a rename made in
+  // Emacs. The index showed the new name on every value, the holders' files
+  // kept the old one for good, and a rebuild read them as labels of your own.
+  it('a rename made outside is listed, and its values follow', () => {
+    const root = mkdtempSync(join(tmpdir(), 'aleph-reload-'))
+    try {
+      const before = savedFrom(phaseSource('Phase 1'), join(root, 'first'))
+      const after: WorkspaceTexts = { text: before.text.replace('* Phase 1\n', '* Phase 1 — Local\n'), trash: before.trash }
+      expect(after.text).not.toBe(before.text)
+      expect(after.text).toContain(`:fase: [[id:${PHASE}][Phase 1]]`)
+      const kept = load(before, join(root, 'kept'))
+      try {
+        const reloaded = reloadByHeading(kept, before, after, { syncTagTemplate: loadBroadcast, now: NOW })
+        expect(reloaded.ok).toBe(true)
+        expect(kept.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(PHASE)).toBe('Phase 1 — Local')
+        expect(kept.prepare('SELECT id FROM labels_behind').pluck().all()).toEqual([PHASE])
+        expect(kept.prepare('SELECT name FROM labels_behind_names WHERE id = ?').pluck().all(PHASE)).toEqual(['Phase 1'])
+        expect(HOLDERS.map(h => labelOf(kept, h))).toEqual(['', ''])
+        // What a load of the new text with the note builds.
+        const fresh = load(after, join(root, 'fresh'), behindNote(kept))
+        try {
+          expect(graphDiff(graphOf(kept), graphOf(fresh))).toBe('')
+          expect(HOLDERS.map(h => labelOf(fresh, h))).toEqual(['', ''])
+          expect(fresh.prepare('SELECT id FROM labels_behind').pluck().all()).toEqual([PHASE])
+          expect(fresh.prepare('SELECT name FROM labels_behind_names WHERE id = ?').pluck().all(PHASE)).toEqual(['Phase 1'])
+        } finally {
+          fresh.close()
+        }
+        // What the note is for: without it, a load reads the name the
+        // holders' lines still hold as a label of your own.
+        const bare = load(after, join(root, 'bare'))
+        try {
+          expect(HOLDERS.map(h => labelOf(bare, h))).toEqual(['Phase 1', 'Phase 1'])
+          expect(bare.prepare('SELECT COUNT(*) FROM labels_behind').pluck().get()).toBe(0)
+        } finally {
+          bare.close()
+        }
+      } finally {
+        kept.close()
+      }
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  // Case A (EA15b part 2d): while a renamed node's holders catch up, their
+  // files hold its old name, which Aleph wrote. A holder edited outside
+  // Aleph then is read anew, and its line's old name was stored as a label
+  // of its own. It follows the node; a label of your own stays yours.
+  it('a holder read anew while its node is behind keeps following it (case A)', () => {
+    const root = mkdtempSync(join(tmpdir(), 'aleph-reload-'))
+    try {
+      const before = savedFrom(phaseSource('Fase um'), join(root, 'first'))
+      expect(before.text).toContain(`:fase: [[id:${PHASE}][Fase um]]`)
+      const after: WorkspaceTexts = { text: before.text.replace('* Row A\n', '* Row A, edited in Emacs\n'), trash: before.trash }
+      expect(after.text).not.toBe(before.text)
+      expect(after.text).toContain(`:fase: [[id:${PHASE}][Phase 1]]`)
+      const kept = load(before, join(root, 'kept'))
+      try {
+        // The rename, in Aleph: the trigger lists the node, with the name from before.
+        updateBlock({ db: kept, requestOrgSync: () => {} }, PHASE, 'Phase 1 — Local', null)
+        expect(kept.prepare('SELECT id FROM labels_behind').pluck().all()).toEqual([PHASE])
+        expect(kept.prepare('SELECT name FROM labels_behind_names WHERE id = ?').pluck().all(PHASE)).toEqual(['Phase 1'])
+        const reloaded = reloadByHeading(kept, before, after, { syncTagTemplate: loadBroadcast, now: NOW })
+        expect(reloaded.ok).toBe(true)
+        expect(kept.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(HOLDERS[0])).toBe('Row A, edited in Emacs')
+        expect(labelOf(kept, HOLDERS[0]!)).toBe('')
+        expect(labelOf(kept, HOLDERS[1]!)).toBe('Fase um')
+        expect(kept.prepare('SELECT id FROM labels_behind').pluck().all()).toEqual([PHASE])
+      } finally {
+        kept.close()
       }
     } finally {
       rmSync(root, { recursive: true, force: true })

@@ -5,6 +5,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { syncTagTemplate } from '../services/blocks.js'
+import type { BehindEntry } from '../services/labels-behind.js'
 import { loadWorkspace } from './load.js'
 
 /**
@@ -17,8 +18,13 @@ export const loadBroadcast = (db: Database, tag: string, now: number): void =>
 /**
  * Load `content` into `db`, its times read in the workspace's home zone,
  * `zone` (docs/plans/home-time-zone.md); a past version, read for History,
- * has no trash text.
+ * has no trash text. `behind` is the note a rename's catch-up left in the
+ * folder (EA15b part 2d): History's reads and the backlog's script pass none.
  */
-export function loadFiles(db: Database, content: string, opts: { zone: string; trash?: string; now?: number; graph?: boolean; days?: boolean }): void {
+export function loadFiles(
+  db: Database,
+  content: string,
+  opts: { zone: string; trash?: string; now?: number; graph?: boolean; days?: boolean; behind?: ReadonlyMap<string, BehindEntry> },
+): void {
   loadWorkspace(db, content, { syncTagTemplate: loadBroadcast, ...opts })
 }

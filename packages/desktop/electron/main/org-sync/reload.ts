@@ -57,6 +57,8 @@ import { dropSchemaBlocksFromLibrary } from '../services/schema-blocks.js'
 import { loadTagChildren, type PendingChildren } from '../services/tag-children.js'
 import { ensureTagColors } from '../services/tag-colors.js'
 import { settleStoredSources } from '../services/tag-fields.js'
+import { behindNote, followBehind, listBehind } from '../services/labels-behind.js'
+import { nodeValueLabel } from '../services/value-labels.js'
 import { blocksAtOrBelow, lineageOf, loadTagExtends, type PendingExtends } from '../services/tag-lineage.js'
 import { reconcileTaskFieldsAtLoad } from '../services/tag-tasks.js'
 import { settleTrashHeld } from '../services/trash-held.js'
@@ -454,6 +456,11 @@ function compareAndWrite(
       // the stub made again takes its name from here (F7, EA15b part 2d).
       const nameBefore = new Map<string, string>()
       const contentOf = db.prepare('SELECT content FROM blocks WHERE id = ?').pluck()
+      // The name each heading read anew had, as a value shows it: a heading
+      // is deleted and inserted, so the trigger that lists a renamed node
+      // never fires for it (F6, EA15b part 2d).
+      const nameOf = db.prepare('SELECT content, kind FROM blocks WHERE id = ?')
+      const wasNamed = new Map<string, string>()
       const carriedBefore = new Set<string>()
       const dropOwn = (id: string) => {
         if (dropped.has(id)) return
@@ -472,6 +479,10 @@ function compareAndWrite(
         dropValues.run(id)
         dropFields.run(id)
         for (const drop of drops) drop.run(id)
+        if (a.byId.has(id)) {
+          const had = nameOf.get(id) as { content: string; kind: string | null } | undefined
+          if (had !== undefined) wasNamed.set(id, nodeValueLabel(had.content, had.kind))
+        }
         dropBlock.run(id)
       }
       for (const id of went) dropOwn(id)
@@ -591,6 +602,17 @@ function compareAndWrite(
       const lookups: TreeLookups = { ...fields, pendingExtends: [] as PendingExtends[], pendingTagTasks: [], pendingChildren: [] as PendingChildren[] }
       writeTree(db, a.tree, now, lookups, scope)
       writeTagFieldSettings(db, a.definitions, scope)
+
+      // A node renamed outside Aleph is listed with the name it had, as the
+      // trigger lists one an update renames: its holders' files catch up
+      // once the writes pause (F6, EA15b part 2d).
+      for (const [id, was] of wasNamed) {
+        const has = nameOf.get(id) as { content: string; kind: string | null } | undefined
+        if (has !== undefined && nodeValueLabel(has.content, has.kind) !== was) listBehind(db, id, was)
+      }
+      // A label read anew for a value naming a listed node, one of the names
+      // its holders' files may still hold, follows the node (case A).
+      followBehind(db, behindNote(db), now, own)
 
       // The places of a block in several, in the file's order.
       if (reorder.size > 0) {

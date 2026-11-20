@@ -19,17 +19,24 @@ export function nodeValueLabel(content: string, kind: string | null): string {
 }
 
 /**
+ * Whether `label` is `name` as a file writes a value's label: equal, or
+ * equal once flattened. A name that still holds a link once its mentions are
+ * read as their labels (a file or a web link, written as the value's own
+ * line) is no label.
+ */
+export function labelIsName(label: string, name: string): boolean {
+  if (name.includes('[[')) return false
+  return label === name || flattenOrgLabel(label) === flattenOrgLabel(name)
+}
+
+/**
  * Whether a value's stored label follows its node, as the document reads it:
- * empty, or the node's name as the file writes it (flattened). A node whose
- * name still holds a link once its mentions are read as their labels (a file
- * or a web link, written as the value's own line) keeps its text.
+ * empty, or the node's name as the file writes it (`labelIsName`).
  */
 export function labelFollows(label: string, content: string | null, kind: string | null): boolean {
   if (label === '') return true
   if (content === null) return false
-  const name = nodeValueLabel(content, kind)
-  if (name.includes('[[')) return false
-  return label === name || flattenOrgLabel(label) === flattenOrgLabel(name)
+  return labelIsName(label, nodeValueLabel(content, kind))
 }
 
 /** The label a value shows: its own, or its node's name when it follows. */

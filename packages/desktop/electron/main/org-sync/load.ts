@@ -61,6 +61,7 @@ import { reconcileTaskFieldsAtLoad } from '../services/tag-tasks.js'
 import { fieldRowId, settleStoredSources } from '../services/tag-fields.js'
 import { positionAfterLast } from '../services/positions.js'
 import { setTrailQuestionFromOrg } from '../services/trail-question.js'
+import { followBehind, seedBehind, type BehindEntry } from '../services/labels-behind.js'
 
 export interface LoadOptions {
   /**
@@ -98,6 +99,15 @@ export interface LoadOptions {
    * whose calendar picker nobody opens.
    */
   days?: boolean
+  /**
+   * The note a rename's catch-up left in the folder (EA15b part 2d,
+   * docs/plans/ea15-the-budgets.md, decision 16): each node whose holders'
+   * files may still hold a name it had. A label read for a value naming one
+   * follows the node when it is one of those names (`followBehind`), a node
+   * with no heading takes its name from the note, and each node a stale
+   * label was found for is listed as behind in the index built.
+   */
+  behind?: ReadonlyMap<string, BehindEntry>
 }
 
 /**
@@ -257,6 +267,9 @@ export function loadIntoSqlite(db: Database, content: string, opts: LoadOptions 
       pendingChildren,
     })
     writeTagFieldSettings(db, definitions)
+    // A label a rename's catch-up left behind in a holder's file follows its
+    // node (EA15b part 2d), before the passes read the values.
+    const stale = opts.behind === undefined ? [] : followBehind(db, opts.behind, now)
     // The links, in one statement each, before the passes that read them
     // (the clone repairs, the Library's filing); their writes keep the table
     // through the triggers, back from here.
@@ -269,6 +282,8 @@ export function loadIntoSqlite(db: Database, content: string, opts: LoadOptions 
     // read as a session does (EA4).
     settleTrashHeld(db)
     runRepairPasses(db, now, trashedSet, held, opts, pendingExtends, pendingTagTasks, pendingChildren)
+    // The index knows which nodes' holders its files are behind on.
+    if (opts.behind !== undefined) seedBehind(db, opts.behind, stale)
     // The Library's view is no file's (EA12c): a load gives it the default,
     // and the open the one the folder's settings hold.
     applyLibraryView(db, DEFAULT_LIBRARY_SETTINGS, now)
@@ -1185,7 +1200,12 @@ export function makeStub(db: Database, uuid: string, label: string, withLibrary:
   return true
 }
 
-export function settleUnheadedBlocks(db: Database, now: number, trashedSet: ReadonlySet<string>): string[] {
+export function settleUnheadedBlocks(
+  db: Database,
+  now: number,
+  trashedSet: ReadonlySet<string>,
+  behind?: ReadonlyMap<string, BehindEntry>,
+): string[] {
   const filed: string[] = []
   // 5. Resurrect referenced-but-unheaded blocks. A pill or a property value
   //    can point at a uuid with no heading; without a backing row the pill
@@ -1223,7 +1243,10 @@ export function settleUnheadedBlocks(db: Database, now: number, trashedSet: Read
     }
     for (const [uuid, label] of propLinked) {
       if (contentLinked.has(uuid)) continue
-      createStub(uuid, label, false)
+      // A node a rename's catch-up left behind takes the name its note
+      // gives: its holders' labels read its old name here and its new one
+      // there, whichever a load reads first (EA15b part 2d).
+      createStub(uuid, behind?.get(uuid)?.name ?? label, false)
     }
   }
 
@@ -1361,7 +1384,7 @@ export function runRepairPasses(
     for (const tag of tags) opts.syncTagTemplate(db, tag, now)
   }
 
-  settleUnheadedBlocks(db, now, trashedSet)
+  settleUnheadedBlocks(db, now, trashedSet, opts.behind)
 
   // 8. Each field row's source: `tag` when a tag of its block binds it,
   //    directly or through a tag it extends, `adhoc` otherwise. The tree

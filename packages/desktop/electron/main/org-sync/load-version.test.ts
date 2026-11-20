@@ -66,7 +66,10 @@ import { listOrgFiles, readOrgTexts } from '../workspace-folder.js'
 // Version 26 leaves a row whose text is one link to a node in no other place
 // a link (exact-clones.md, decision 9, 2026-11-19): a load before it made the
 // row a place of the node. The corpus's "Named with @, in no other place".
-const RECORDED = { version: 26, digest: '29336020ad1a357e' }
+// Its digest moved without a raise with migration v42 (EA15b part 2d): an
+// empty table, `labels_behind_names`. A load of files with no note fills it
+// with nothing, so a kept index holds what a load builds.
+const RECORDED = { version: 26, digest: '1e9cf63f819cdec9' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 
