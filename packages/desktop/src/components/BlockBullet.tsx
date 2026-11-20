@@ -41,6 +41,10 @@ interface BlockBulletProps {
   // where the bullet's single-click toggle is suppressed and there's no
   // useful interaction to advertise.
   passive?: boolean | undefined
+  // The bullet only draws: no press, no hover step, no pointer. A value
+  // Aleph sets (a system field's) keeps its row and its bullet and takes no
+  // action on either.
+  inert?: boolean | undefined
 }
 
 /** How long a click on a bullet waits for a second press before it toggles the row (Miguel's answer of 2026-10-10: 100, from 150). */
@@ -61,6 +65,7 @@ export function BlockBullet({
   templated = false,
   tint,
   passive = false,
+  inert = false,
 }: BlockBulletProps) {
   // After a click the row waits `CLICK_WAIT` before it toggles, and the
   // double click's window stays open for `DOUBLE_CLICK` from the release.
@@ -158,6 +163,7 @@ export function BlockBullet({
   const bulletClasses = ['outline-item-bullet']
   if (isLineGlyph(glyph)) bulletClasses.push('is-line')
   if (passive) bulletClasses.push('is-passive')
+  if (inert) bulletClasses.push('is-inert')
   const style = tint !== undefined ? ({ '--tag-tint': tint } as CSSProperties) : undefined
   return (
     <span className={wrapperClasses.join(' ')} style={style} title={title}>
@@ -165,7 +171,7 @@ export function BlockBullet({
         className={bulletClasses.join(' ')}
         data-glyph={glyph}
         {...(halo ? { 'data-collapsed': '' } : {})}
-        onMouseDown={handleMouseDown}
+        onMouseDown={inert ? undefined : handleMouseDown}
       >
         <BulletShape glyph={glyph} halo={halo} />
       </span>

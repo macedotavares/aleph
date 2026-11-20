@@ -142,6 +142,16 @@
   cursor: default;
 }
 
+/* A bullet that only draws (a system field's value): no pointer, and the
+   pointer over it takes no step up the ladder. */
+.outline-item-bullet.is-inert {
+  cursor: default;
+}
+
+.outline-item-bullet.is-inert:hover {
+  color: var(--bullet-rest);
+}
+
 body.outliner-dnd-active .outline-item-bullet {
   cursor: grabbing;
 }

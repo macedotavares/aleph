@@ -7,6 +7,8 @@ import { useDataVersion } from '../contexts/DataVersion.js'
 import { focusRowEdge, rowFocusable, useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { PropertyValueOutlineItem } from './PropertyValueOutlineItem.js'
 import { AddBlockRow } from './AddBlockRow.js'
+import { BlockRowShell } from './BlockRowShell.js'
+import { BlockBullet } from './BlockBullet.js'
 import { typeHeldKeysInto } from '../lib/held-keys.js'
 import { contentToPlainText } from '../lib/render-links.js'
 import { fieldFocusKey } from '../lib/property-keys.js'
@@ -44,6 +46,8 @@ function firstLine(note: string | undefined): string | undefined {
  * variable's value for this block, read only, from its drawer's times. No
  * value is written.
  */
+const noop = () => {}
+
 function SystemFieldValue({ property }: { property: BlockProperty }) {
   const { block } = useBlock(property.blockId)
   const value =
@@ -59,7 +63,21 @@ function SystemFieldValue({ property }: { property: BlockProperty }) {
   const label = value === null ? '' : dateValueLabel(value)
   return (
     <div className="property-field-values property-field-system" data-field-property-id={property.propertyId ?? undefined}>
-      <span className="property-field-system-time">{label}</span>
+      {/* The row every value is, with a bullet that does nothing: the time
+          is Aleph's to set, so its row is drawn and not touched. */}
+      <BlockRowShell
+        bullet={
+          <BlockBullet
+            hasHiddenContent={false}
+            collapsed={false}
+            glyph="dot"
+            onToggleCollapse={noop}
+            onHoist={noop}
+            inert
+          />
+        }
+        content={<span className="property-field-system-time">{label}</span>}
+      />
     </div>
   )
 }

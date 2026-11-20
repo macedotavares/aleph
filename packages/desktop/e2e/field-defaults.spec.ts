@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
-import { textInk } from './ink.js'
+import { elementInk, textInk } from './ink.js'
 
 const STAMP = '[2026-10-09 Fri 09:00]'
 const h = (lvl: number, title: string, id: string, extra = '') =>
@@ -85,6 +85,83 @@ test("a tag typed on a row writes its fields' defaults, and a Created field show
     // Undo takes the tag and the values its defaults wrote.
     await page.keyboard.press('Meta+z')
     await expect.poll(() => drawerOf(ws, ROW)).not.toContain(':estado:')
+  } finally {
+    await ws.close()
+  }
+})
+
+// TASKS.md, Properties & tags (filed 2026-11-20): a field Aleph sets draws
+// its value with a bullet aligned with the other values', and keeps its
+// locked look.
+test("a system field's value has a bullet where the other values' bullets are, and it does nothing", async () => {
+  const TAGGED = id(40)
+  const doing = h(3, 'Already doing', OTHER, `:estado: [[id:${DOING}][doing]]\n`)
+  const source = SOURCE.replace(
+    doing,
+    doing + h(3, 'Tagged row  :tarefa:', TAGGED, ':nota: por ver\n'),
+  )
+  const ws = await launchWith(source)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    const row = page.locator(`.outline-item-row[data-row-block-id="${TAGGED}"]`).first()
+    await row.locator('.outline-item-bullet').first().click()
+    const made = page.locator(`.property-field-system[data-field-property-id="${MADE}"]`)
+    const sibling = page.locator(`.property-field-values[data-field-property-id="${NOTE}"]`)
+    await expect(made).toContainText('9 October')
+    await expect(sibling).toContainText('por ver')
+    await page.waitForTimeout(400)
+    const mark = made.locator('.outline-item-bullet')
+    await expect(mark).toHaveCount(1)
+    const other = sibling.locator('.outline-item-bullet').first()
+    // Where the text starts: its layout x, since a glyph's side bearing is
+    // not the row's.
+    const textX = (el: ReturnType<typeof page.locator>) =>
+      el.evaluate((root) => {
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+        for (let n = walker.nextNode(); n !== null; n = walker.nextNode()) {
+          if (n.textContent!.trim() === '') continue
+          const range = document.createRange()
+          range.selectNodeContents(n)
+          return range.getBoundingClientRect().left
+        }
+        throw new Error('no text')
+      })
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme)
+      await page.waitForTimeout(300)
+      const a = await elementInk(page, mark, 0)
+      const b = await elementInk(page, other, 0)
+      const dx = (a.left + a.right) / 2 - (b.left + b.right) / 2
+      const dt = (await textX(made.locator('.property-field-system-time'))) - (await textX(sibling.locator('.block-editor-input').first()))
+      // Vertically each bullet reads against its own line's text.
+      const bulletY = (await elementInk(page, mark, 0))
+      const timeInk = await textInk(page, made, '9')
+      const dy = (bulletY.top + bulletY.bottom) / 2 - (timeInk.top + timeInk.bottom) / 2
+      console.log(`system field, ${theme}: bullet dx ${dx.toFixed(2)} dy-to-text ${dy.toFixed(2)} text dx ${dt.toFixed(2)}`)
+      if (process.env['SHOT_DIR']) await page.screenshot({ path: `${process.env['SHOT_DIR']}/system-field-${theme}.png` })
+      expect(Math.abs(dx), `${theme}: bullet x off by ${dx}`).toBeLessThanOrEqual(0.75)
+      expect(Math.abs(dt), `${theme}: text x off by ${dt}`).toBeLessThanOrEqual(0.75)
+      expect(Math.abs(dy), `${theme}: bullet y off its text by ${dy}`).toBeLessThanOrEqual(0.75)
+    }
+    await page.evaluate(() => document.documentElement.removeAttribute('data-theme'))
+
+    // Locked: muted ink, no editing, and the bullet does nothing.
+    const time = made.locator('.property-field-system-time')
+    expect(await time.evaluate((el) => getComputedStyle(el).color)).not.toBe(
+      await sibling.locator('.block-editor-input').first().evaluate((el) => getComputedStyle(el).color),
+    )
+    await expect(made.locator('[contenteditable="true"]')).toHaveCount(0)
+    const before = await page.locator('.hoist-title').allTextContents()
+    const html = await made.innerHTML()
+    await mark.click()
+    await mark.dblclick()
+    await page.waitForTimeout(400)
+    expect(await page.locator('.hoist-title').allTextContents()).toEqual(before)
+    expect(await made.innerHTML()).toBe(html)
+    await expect(page.locator('.block-context-menu, .settings-popover')).toHaveCount(0)
+    expect(await mark.evaluate((el) => getComputedStyle(el).cursor)).toBe('default')
+    expect(workspaceText(ws.dir)).not.toContain(':criado:')
   } finally {
     await ws.close()
   }
