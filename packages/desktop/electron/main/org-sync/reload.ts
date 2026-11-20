@@ -449,6 +449,11 @@ function compareAndWrite(
       const linksOf = db.prepare("SELECT target FROM block_links WHERE source_kind = 'block' AND source_id = ?").pluck()
       const tagsOf = db.prepare('SELECT tag FROM block_tags WHERE block_id = ?').pluck()
       const namedBefore = new Set<string>()
+      // The text of each value's node dropped below, which has no heading to
+      // read it from again: its values' labels are stored empty since E22, so
+      // the stub made again takes its name from here (F7, EA15b part 2d).
+      const nameBefore = new Map<string, string>()
+      const contentOf = db.prepare('SELECT content FROM blocks WHERE id = ?').pluck()
       const carriedBefore = new Set<string>()
       const dropOwn = (id: string) => {
         if (dropped.has(id)) return
@@ -458,7 +463,11 @@ function compareAndWrite(
         // A whole-line value's block is the load's own, made again with the value.
         for (const ref of valuesOf.all(id) as Array<string | null>) {
           if (ref !== null) namedBefore.add(ref)
-          if (ref !== null && !isHeading(ref) && unplaced.get(ref) === 1) dropBlock.run(ref)
+          if (ref !== null && !isHeading(ref) && unplaced.get(ref) === 1) {
+            const content = contentOf.get(ref)
+            if (typeof content === 'string' && !nameBefore.has(ref)) nameBefore.set(ref, content)
+            dropBlock.run(ref)
+          }
         }
         dropValues.run(id)
         dropFields.run(id)
@@ -613,6 +622,7 @@ function compareAndWrite(
         placed,
         tags,
         named: namedBefore,
+        names: nameBefore,
         tagsBefore: carriedBefore,
         trashMoved: new Set([...a.trashed.keys(), ...b.trashed.keys()].filter(id => a.trashed.get(id) !== b.trashed.get(id))),
         lookups,
@@ -666,6 +676,8 @@ interface Touched {
   tags: ReadonlySet<string>
   /** What the headings read anew linked to or held as values before. */
   named: ReadonlySet<string>
+  /** The text of each value's node the reload dropped with a holder read anew, which no heading gives back (F7). */
+  names: ReadonlyMap<string, string>
   /** The tags they carried before. */
   tagsBefore: ReadonlySet<string>
   /** Trash entries that came, went or moved. */
@@ -773,7 +785,7 @@ function settle(db: Database, now: number, opts: Pick<LoadOptions, 'syncTagTempl
 
   // 5, 6: a block named with no heading gets a row, in the order a load
   // meets its first link; one nothing names any more goes.
-  const stubs = settleNamed(db, now, a, inOrder([...linksIn(db, written), ...t.went, ...t.named]), t.scope)
+  const stubs = settleNamed(db, now, a, inOrder([...linksIn(db, written), ...t.went, ...t.named]), t.scope, t.names)
 
   // 8, 8b: each field row's source, and a task its mapped field disagrees with.
   const sourced = inOrder([...t.own, ...[...changedTags].flatMap(name => blocksAtOrBelow(db, name))])
@@ -876,7 +888,14 @@ function linksIn(db: Database, ids: readonly string[]): string[] {
  * one only a value names gets a row alone (`settleUnheadedBlocks`). A row
  * the load made so, that nothing names any more, goes. Returns the rows made.
  */
-function settleNamed(db: Database, now: number, a: Read, candidates: readonly string[], scope: ReadScope | undefined): string[] {
+function settleNamed(
+  db: Database,
+  now: number,
+  a: Read,
+  candidates: readonly string[],
+  scope: ReadScope | undefined,
+  names: ReadonlyMap<string, string>,
+): string[] {
   const made: string[] = []
   const linkers = db.prepare(
     "SELECT l.source_id FROM block_links l WHERE l.target = ? AND l.kind = 'id' AND l.source_kind = 'block' AND l.source_id NOT IN (SELECT block_id FROM trash)",
@@ -909,7 +928,9 @@ function settleNamed(db: Database, now: number, a: Read, candidates: readonly st
     const link = firstLink(id)
     const value = valueLabel.get(id) as string | undefined
     if (link !== null) linked.push({ id, ...link })
-    else if (value !== undefined) valued.push({ id, label: value })
+    // A label stored empty follows its node (E22): the node dropped with its
+    // holder keeps the name it had (F7).
+    else if (value !== undefined) valued.push({ id, label: value !== '' ? value : (names.get(id) ?? value) })
     else if (exists.get(id) !== undefined && placedAt.get(id) === undefined && inTrash.get(id) === undefined) dropBlock.run(id)
   }
   // Linked first, by where a load meets the link, as the pass makes them.

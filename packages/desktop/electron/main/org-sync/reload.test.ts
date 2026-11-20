@@ -14,7 +14,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { openDatabase } from '../db/index.js'
-import { loadFiles } from './load-files.js'
+import { loadBroadcast, loadFiles } from './load-files.js'
 import { reloadByFiles, reloadByHeading, type WorkspaceTexts } from './reload.js'
 import { renderFolder, renderWorkspace } from './sync.js'
 import { joinFolder, splitText } from '@aleph/org'
@@ -501,6 +501,51 @@ describe('a reload by heading builds what a full load of the new text builds', (
       const retitled = placesOf(t => t.replace('*** A new row\n', '*** A new row, edited\n'), 'retitle')
       expect(retitled).toHaveLength(1)
       expect(retitled[0]!.endsWith(' 1')).toBe(true)
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  // F7 (EA15b part 2d): a value typed in a field and picked on two rows has
+  // no heading of its own, and since part 2a its label is stored empty on
+  // every row. A row holding it, edited outside Aleph, is read anew: the
+  // reload dropped the value's node and made it again from the first stored
+  // label, the empty one, and the next save wrote `[[id:…][]]` into the
+  // other row.
+  it('a value with no heading keeps its name when a row holding it is read anew', () => {
+    const V = '77777777-0000-4000-a000-000000000001'
+    const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: [2026-01-05 Mon 10:00]\n${extra}:END:\n`
+    const rowsOf = ['77777777-0000-4000-a000-000000000002', '77777777-0000-4000-a000-000000000003']
+    const source =
+      `* Root\n${drawer('00000000-0000-0000-0000-000000000001')}` +
+      `** Home\n${drawer(HOME)}` +
+      `*** Row A\n${drawer(rowsOf[0]!, `:prio: [[id:${V}][alta]]\n`)}` +
+      `*** Row B\n${drawer(rowsOf[1]!, `:prio: [[id:${V}][alta]]\n`)}` +
+      `** Properties\n${drawer(PROPERTIES)}` +
+      `*** prio\n${drawer('77777777-0000-4000-a000-000000000004', ':TYPE: free\n')}`
+    const root = mkdtempSync(join(tmpdir(), 'aleph-reload-'))
+    try {
+      const first = load({ text: source, trash: '' }, join(root, 'first'))
+      const rendered = renderFolder(first)
+      const before: WorkspaceTexts = { text: joinFolder(rendered.files).text, trash: renderTrash(first, rendered.written).text }
+      first.close()
+      expect(before.text).not.toContain(`:ID: ${V}`)
+      for (const [i, title] of ['Row A', 'Row B'].entries()) {
+        const after: WorkspaceTexts = { text: before.text.replace(`* ${title}\n`, `* ${title}, edited in Emacs\n`), trash: before.trash }
+        expect(after.text).not.toBe(before.text)
+        const kept = load(before, join(root, `kept-${i}`))
+        const fresh = load(after, join(root, `fresh-${i}`))
+        try {
+          const reloaded = reloadByHeading(kept, before, after, { syncTagTemplate: loadBroadcast, now: NOW })
+          expect(reloaded.ok).toBe(true)
+          expect(kept.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(V)).toBe('alta')
+          expect(kept.prepare('SELECT value FROM block_property_values WHERE ref_block_id = ?').pluck().all(V)).toEqual(['', ''])
+          expect(graphDiff(graphOf(kept), graphOf(fresh))).toBe('')
+        } finally {
+          kept.close()
+          fresh.close()
+        }
+      }
     } finally {
       rmSync(root, { recursive: true, force: true })
     }
