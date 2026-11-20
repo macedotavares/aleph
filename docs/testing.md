@@ -156,6 +156,10 @@ worktree of its own, so its build never takes the other's unfinished code
   (it holds port 7316): run it while their Aleph is quit.
 - A node in one place outside the Library is no clone: a fixture needing a
   pill or a diamond places it twice outside the Library.
+- `locator.click()` scrolls its element into view before the press. On a
+  sticky element (the trail's crumbs) that moves the page first, and the
+  press can land on what slid under it. Click such an element by
+  `page.mouse.click` at its `boundingBox()` centre, as a person does.
 - Marks beside text are held within 0.75 px from pixels
   (`packages/desktop/e2e/ink.ts`), in both themes.
 

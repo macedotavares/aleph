@@ -61,12 +61,21 @@ test('the trail holds at the top, and grows by the title and the rows scrolled i
     await scrollTo(page, 400)
     await expect(trail(page)).toHaveText(['Home', 'Projects', 'Aleph'])
 
-    // Aleph's crumb scrolls back to it, which leaves the trail.
-    await trail(page).last().click()
+    // Aleph's crumb scrolls back to it, which leaves the trail. The mouse
+    // clicks the crumb's centre: `locator.click()` first scrolls the crumb
+    // into view, and for a sticky element that moves the page to where the
+    // element sits in the flow. Under load the page moved before the press,
+    // the trail shrank to Home's crumb, and the press landed on it and left
+    // the page. A person's click scrolls nothing before it.
+    const crumb = await trail(page).last().boundingBox()
+    expect(crumb).not.toBeNull()
+    await page.mouse.click(crumb!.x + crumb!.width / 2, crumb!.y + crumb!.height / 2)
     await expect(trail(page)).toHaveText(['Home', 'Projects'])
-    const top = await row(page, ALEPH).evaluate((el) => el.getBoundingClientRect().top)
-    expect(top).toBeGreaterThanOrEqual(52 + 28)
-    expect(top).toBeLessThan(52 + 28 + 24)
+    // The smooth scroll may still be moving when the trail first reads so:
+    // wait for Aleph's row to settle just under it.
+    const rowTop = () => row(page, ALEPH).evaluate((el) => el.getBoundingClientRect().top)
+    await expect.poll(rowTop).toBeGreaterThanOrEqual(52 + 28)
+    await expect.poll(rowTop).toBeLessThan(52 + 28 + 24)
 
     // Back to the top: the path alone, in its place.
     await scrollTo(page, 0)
