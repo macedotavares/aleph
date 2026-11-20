@@ -29,7 +29,7 @@ import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, unescapeOrgLabel } from '@aleph/o
 import type { DissolvedLibraryNode, LibraryNodeUsage } from '@aleph/shared'
 import { AppError, nowMs, type Ctx } from './context.js'
 import { statement } from '../db/statements.js'
-import { livenessOf, reconcileLibraryFiling, standIns, type Liveness } from './library-filing.js'
+import { liveAmong, livenessOf, reconcileLibraryFiling, standIns, type Liveness } from './library-filing.js'
 import { stripOrgLinks } from './placements.js'
 import { restoreBlock, trashBlock } from './trash.js'
 import { notCode } from './code-blocks.js'
@@ -55,9 +55,13 @@ function outsidePlaces(db: Database, blockId: string, live: Liveness): Place[] {
   )
 }
 
-/** Live blocks, other than the node and its stand-ins, whose text links to it. */
-function mentioning(db: Database, blockId: string, live: Liveness, skip: Set<string>): string[] {
-  return (
+/**
+ * Live blocks, other than the node and its stand-ins, whose text links to
+ * it. Their liveness is asked in one read (`liveAmong`): the count is shown,
+ * so every one is asked, and a walk each cost a statement per mention.
+ */
+function mentioning(db: Database, blockId: string, skip: Set<string>): string[] {
+  const sources = (
     db
       .prepare(
         "SELECT l.source_id FROM block_links l JOIN blocks b ON b.id = l.source_id WHERE l.target = ? AND l.kind = 'id' " +
@@ -65,7 +69,9 @@ function mentioning(db: Database, blockId: string, live: Liveness, skip: Set<str
       )
       .pluck()
       .all(blockId, blockId) as string[]
-  ).filter(id => live.has(id) && !skip.has(id))
+  ).filter(id => !skip.has(id))
+  const live = liveAmong(db, sources)
+  return sources.filter(id => live.has(id))
 }
 
 /** `content` with every link to `blockId` replaced by its label. */
@@ -91,7 +97,7 @@ export function libraryNodeUsage(ctx: Ctx, blockId: string): LibraryNodeUsage {
   const stand = standIns(db, blockId)
   return {
     places: outsidePlaces(db, blockId, live).length + stand.length,
-    mentions: mentioning(db, blockId, live, new Set(stand)).length,
+    mentions: mentioning(db, blockId, new Set(stand)).length,
     values: db.prepare('SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = ?').pluck().get(blockId) as number,
   }
 }
@@ -171,7 +177,7 @@ export function dissolveLibraryNode(ctx: Ctx, blockId: string, everywhere = fals
       receipt.standIns.push({ blockId: id, before })
     }
 
-    for (const id of mentioning(db, blockId, live, new Set(stand))) {
+    for (const id of mentioning(db, blockId, new Set(stand))) {
       const before = statement(db, 'SELECT content FROM blocks WHERE id = ?', { pluck: true }).get(id) as string
       db.prepare('UPDATE blocks SET content = ?, updated_at = ? WHERE id = ?').run(unlink(before, blockId), now, id)
       receipt.mentions.push({ blockId: id, before })

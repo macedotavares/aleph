@@ -486,4 +486,39 @@ describe("the statements a gesture's services run", () => {
     })
     expect(counts[1]).toEqual(counts[0])
   })
+
+  // Row 1 without the second place: the delete leaves it in the Library
+  // alone, and the note it shows counts its live mentions, every fifth row.
+  // Their liveness is asked in one read, so the count costs as many
+  // statements at ten times the mentions.
+  it('a delete that leaves a row many rows link to in the Library alone runs as many statements at ten times the size', () => {
+    const counts = [ROWS, ROWS * 10].map((size) => {
+      const at = mkdtempSync(join(tmpdir(), 'aleph-scans-size-'))
+      try {
+        const db = openDatabase(at)
+        try {
+          loadWorkspace(db, source(size))
+          const sized: Ctx = { db, requestOrgSync: () => {} }
+          const placement = db.prepare('SELECT id FROM placements WHERE block_id = ? AND parent_id = ?').pluck().get(id(1), HOME) as string
+          runs = 0
+          recording = true
+          let mentions: number | undefined
+          try {
+            const deleted = deleteRendering(sized, placement)
+            if (deleted.kind === 'detached') mentions = deleted.staysNamed?.mentions
+          } finally {
+            recording = false
+          }
+          // Every fifth row, but those every seventh, which link to the row before.
+          expect(mentions).toBe(size / 5 - Math.floor(size / 35))
+          return runs
+        } finally {
+          db.close()
+        }
+      } finally {
+        rmSync(at, { recursive: true, force: true })
+      }
+    })
+    expect(counts[1]).toEqual(counts[0])
+  })
 })
