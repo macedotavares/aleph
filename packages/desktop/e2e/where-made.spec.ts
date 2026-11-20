@@ -93,6 +93,45 @@ test('a row made with Places on links to where it was made, shown on its page', 
   }
 })
 
+// The quick-capture window lands its row through file_capture: a row made on
+// the Mac like any other, stamped with where the Mac is (backlog, Map,
+// 2026-11-20: the channel was missing from MAKES_ROWS).
+test('a row landed from the quick-capture window with Places on links to where it was made', async () => {
+  const ws = await launchWith(SOURCE, { env: { ALEPH_PLACES_URL: base } })
+  const { page, app } = ws
+  try {
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send('Emulation.setGeolocationOverride', { latitude: 38.7486, longitude: -9.1452, accuracy: 15 })
+    await page.keyboard.press('Meta+,')
+    await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Places' }).click()
+    await page.getByLabel('Record where notes are made').click()
+    await expect(page.getByText(/Aleph knows where you are, to within about \d+ metres/)).toBeVisible()
+    await page.keyboard.press('Escape')
+    await gotoSection(page, 'Home')
+    // The window's reading reaches the main process before the row is made.
+    await page.waitForTimeout(800)
+
+    const opened = app.waitForEvent('window')
+    await page.keyboard.press('Meta+k')
+    const palette = page.getByRole('dialog', { name: 'Actions' })
+    await expect(palette).toBeVisible()
+    await page.keyboard.type('quick capture')
+    await expect(palette.locator('.global-search-item--selected')).toContainText('Quick capture')
+    await page.keyboard.press('Enter')
+    const capture = await opened
+    const row = capture.locator('.capture-window .block-editor-input')
+    await expect(row).toHaveCount(1)
+    await row.click()
+    await capture.keyboard.type('Captured in Alvalade')
+    await capture.keyboard.press('Enter')
+
+    await expect.poll(() => workspaceText(ws.dir)).toMatch(/Captured in Alvalade\n:PROPERTIES:\n(?:.*\n)*?:MADE_AT: \[\[id:[^\]]+\]\]/)
+    expect(workspaceText(ws.dir)).toContain('* Alvalade  :place:')
+  } finally {
+    await ws.close()
+  }
+})
+
 test('Settings says when the system can’t tell where you are, and where to allow it', async () => {
   const ws = await launchWith(SOURCE, { env: { ALEPH_PLACES_URL: base } })
   const { page } = ws

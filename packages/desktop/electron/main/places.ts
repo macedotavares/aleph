@@ -11,7 +11,7 @@ import type { PreferenceStore } from './preferences.js'
 import { placeFor, rowsMadeSince, stampMadeAt, type Grain, type LookedUp, type Precision, type Reading } from './services/places.js'
 
 /** The gestures that make rows: after each, its new rows are stamped. */
-export const MAKES_ROWS = new Set(['create_block', 'apply_outline_edit', 'paste_rows', 'duplicate_rows'])
+export const MAKES_ROWS = new Set(['create_block', 'apply_outline_edit', 'paste_rows', 'duplicate_rows', 'file_capture'])
 
 /** A reading this old is none. */
 const STALE_MS = 10 * 60_000
