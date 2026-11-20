@@ -61,6 +61,9 @@ Every string in Aleph that speaks to the person using it, gathered on 2026-11-18
 | 31 | Workspace switcher | RecentWorkspaceRow · a recent workspace whose folder is gone | status | · Not found | [RecentWorkspaceRow:69](../packages/desktop/src/components/RecentWorkspaceRow.tsx#L69) |  |
 | 32 | Workspace switcher | WorkspaceMenu · loading | status | Loading… | [WorkspaceMenu:125](../packages/desktop/src/components/WorkspaceMenu.tsx#L125) |  |
 | 33 | Workspace switcher | WorkspaceMenu · no workspace open | empty state | No workspace | [WorkspaceMenu:125](../packages/desktop/src/components/WorkspaceMenu.tsx#L125) |  |
+| 394 | Welcome screen | WorkspaceSetup · workspace unreadable | helper | Open the same folder again | [WorkspaceSetup:73](../packages/desktop/src/components/WorkspaceSetup.tsx#L73) | beside Try again; there at 8de49fb7, missed by the audit, added 2026-11-20 |
+| 395 | Welcome screen | WorkspaceSetup · first launch | helper | Select a workspace folder you already have | [WorkspaceSetup:99](../packages/desktop/src/components/WorkspaceSetup.tsx#L99) | under Open existing workspace; there at 8de49fb7, missed by the audit, added 2026-11-20 |
+| 396 | System dialog | workspace · New workspace | dialog | Create a new Aleph workspace | [workspace:218](../packages/desktop/electron/main/workspace.ts#L218) | window title; there at 8de49fb7, missed by the audit, added 2026-11-20 |
 
 ## First-run tips
 
