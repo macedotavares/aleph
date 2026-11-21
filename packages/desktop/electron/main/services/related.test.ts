@@ -10,12 +10,18 @@
 // those three by `LOOSE`, which takes the floor and the gate off. His answer
 // of 2026-11-16 set the floor at 0.88, and his Inbox of the same day leaves
 // out what Unlinked mentions lists, a rule every case runs with.
+//
+// Since his answers of 2026-11-19 (docs/plans/exact-clones.md, decision 7),
+// a field files a node that has a row elsewhere: the holder's field files
+// the page in the Library, where every node is its sibling (the plan's
+// Siblings answer), a tagged item among them. The cases about a tagged
+// item trash the holder first, which takes the page out of the Library.
 
 import { afterEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { RELATED_CONFIG, type RelatedTunables, type SemanticHit } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, RELATED_CONFIG, type RelatedTunables, type SemanticHit } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { updateBlock } from './blocks.js'
@@ -124,6 +130,14 @@ async function withCtx<T>(hits: SemanticHit[], fn: (ctx: Ctx, asked: Array<{ blo
 const ALL = [CHILD, SIBLING, EMBEDDED, PHOTO, TART, FAR, KITCHEN, LINKER, HOLDER, SHORT, MENTIONED, GRAND, SOUP]
 const hits = ALL.map((blockId, i) => ({ blockId, score: 1 - i * 0.05 }))
 const ids = (r: { entries: Array<{ block: { id: string } }> }) => r.entries.map((e) => e.block.id)
+const filed = (ctx: Ctx, blockId: string) =>
+  ctx.db.prepare('SELECT 1 FROM placements WHERE block_id = ? AND parent_id = ?').get(blockId, LIBRARY_BLOCK_ID) !== undefined
+
+/** The holder's field files the page in the Library; trashed, it takes the page out (see the header). */
+function unfilePage(ctx: Ctx): void {
+  trashBlock(ctx, HOLDER)
+  expect(filed(ctx, PAGE)).toBe(false)
+}
 
 describe('related blocks', () => {
   it('ranks a page by its rows, a level a list, an embed standing for its target', () =>
@@ -163,12 +177,19 @@ describe('related blocks, fewer and stronger', () => {
     withCtx([ITEM_STATUS, ITEM_ANSWER, FAR].map((blockId, i) => ({ blockId, score: 0.95 - i * 0.01 })), async (ctx) => {
       expect(nearestTagged(ctx, ITEM_STATUS)).toBe(ITEM)
       expect(nearestTagged(ctx, FAR)).toBe(null)
+      // Filed in the Library by the holder's field, the page has the item,
+      // filed there too, as a sibling.
+      expect(filed(ctx, PAGE)).toBe(true)
+      expect(filed(ctx, ITEM)).toBe(true)
+      expect(ids(await getRelated(ctx, PAGE, LOOSE))).toEqual([FAR])
+      unfilePage(ctx)
       // The item once, at its best row's place in the order, then the rest.
       expect(ids(await getRelated(ctx, PAGE, LOOSE))).toEqual([ITEM, FAR])
     }))
 
   it('keeps an item tied to the page out, whichever of its rows matched', () =>
     withCtx([ITEM_STATUS, FAR].map((blockId, i) => ({ blockId, score: 0.95 - i * 0.01 })), async (ctx) => {
+      unfilePage(ctx)
       // A row of the page now links to the item, so the item is a
       // connection it has. The Status line links to nothing itself: the
       // climb is what finds the tie.
@@ -191,6 +212,7 @@ describe('related blocks, fewer and stronger', () => {
 
   it('leaves out what Unlinked mentions lists, and an item whose row the page lists', () =>
     withCtx([NAMING, ITEM_STATUS, FAR].map((blockId, i) => ({ blockId, score: 0.95 - i * 0.01 })), async (ctx) => {
+      unfilePage(ctx)
       // The jar names the page, so the page lists it under Unlinked mentions.
       expect(ids(getUnlinkedMentions(ctx, PAGE, 50, 0))).toEqual([NAMING])
       expect(ids(await getRelated(ctx, PAGE, LOOSE))).toEqual([ITEM, FAR])
