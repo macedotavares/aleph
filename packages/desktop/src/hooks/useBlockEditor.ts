@@ -37,8 +37,6 @@ import {
   selectOffsets,
   selectWebLinkAround,
   unlinkSelection,
-  RELOADED_TEXT_EVENT,
-  type ReloadedText,
 } from '../lib/editor-dom.js'
 import { asWebAddress, contentToPlainText, hasWebLink, joinContent, textToContent } from '../lib/render-links.js'
 import { typedTaskPrefix } from '../lib/task.js'
@@ -58,6 +56,7 @@ import { caretAtTextEdge, caretLine, verticalGoalX } from '../lib/caret-lines.js
 import { indent, indentUnit, insertText, newline, outdent } from '../lib/code-edit.js'
 import { useKeyboardRowSelection } from './useKeyboardRowSelection.js'
 import { useTypingStepBreaks } from './useTypingStepBreaks.js'
+import { useOutsideText } from './useOutsideText.js'
 
 interface UseBlockEditorProps {
   blockId: string
@@ -142,6 +141,12 @@ interface UseBlockEditorProps {
   // that fills the empty row as pasted, a step of its own whose undo puts
   // the origin back.
   origin?: string | null | undefined
+  // How the editor draws a block's text, where it isn't the text itself (a
+  // tag's display name), for the text a write elsewhere gives it.
+  shownText?: ((content: string) => string) | undefined
+  // The editor took its block's text from a write elsewhere
+  // (`useOutsideText`), as the editor draws it.
+  onTextTaken?: ((text: string) => void) | undefined
 }
 
 /** The main process's refusal of a property name another one has. */
@@ -178,6 +183,8 @@ export function useBlockEditor({
   onCodePrefix,
   mentions = true,
   origin,
+  shownText,
+  onTextTaken,
 }: UseBlockEditorProps) {
   const originRef = useRef(origin)
   originRef.current = origin
@@ -226,13 +233,19 @@ export function useBlockEditor({
       if (named !== null) attachRelabel(blockId, named, receipt)
     }).catch(() => {})
   }, [blockId, divRef])
+  // Saves sent and not yet answered, and what each answered stored, for the
+  // text a write elsewhere gives the editor (`useOutsideText`).
+  const savesInFlight = useRef(0)
+  const outsideStored = useRef<(c: string) => void>(() => {})
   const saveContent = useCallback(
     async (content: string) => {
+      savesInFlight.current++
       try {
         // A typing save: a rename's labels wait for the edit to end
         // (`settleLabels`, docs/plans/other-names.md).
         labelsDeferred.current = true
-        await rawLocalDataService.updateBlock(blockId, content, null, { labelsLater: true })
+        const stored = await rawLocalDataService.updateBlock(blockId, content, null, { labelsLater: true })
+        outsideStored.current(stored.content)
       } catch (err) {
         if (NAME_TAKEN.test(String(err))) {
           nameTakenRef.current = true
@@ -242,6 +255,8 @@ export function useBlockEditor({
           return false
         }
         throw err
+      } finally {
+        savesInFlight.current--
       }
       nameTakenRef.current = false
       refusedContent.current = null
@@ -301,7 +316,13 @@ export function useBlockEditor({
       historyStore.rebaseText(blockId, content)
       const origin = { before: originRef.current ?? null, after: 'pasted' }
       void (async () => {
-        await rawLocalDataService.updateBlock(blockId, content, null, { labelsLater: true, origin })
+        savesInFlight.current++
+        try {
+          const stored = await rawLocalDataService.updateBlock(blockId, content, null, { labelsLater: true, origin })
+          outsideStored.current(stored.content)
+        } finally {
+          savesInFlight.current--
+        }
         historyStore.run({ kind: 'updateBlock', blockId, before: held, after: content, beforeKind: null, afterKind: null, origin }, blockId)
         bump(undefined, undefined, { travel: false })
       })()
@@ -815,32 +836,18 @@ export function useBlockEditor({
   )
   const unlinkSelectionMention = useCallback(() => editCapturedSelection(unlinkSelection), [editCapturedSelection])
 
-  // A reload from the file changed this block while it is being edited (LR1,
-  // docs/plans/live-reload.md), or another device's writes did (EA13b). With
-  // no save waiting, the editor takes the new text, the caret at the offset
-  // it stood at, and typing goes on from it as a new step. With one waiting
-  // (a key in the last 300 ms), the typing stands and its save writes it;
-  // the file's version is in History, and another device's text goes beside
-  // the row as a copy.
-  useEffect(() => {
-    const el = divRef.current
-    if (!el) return
-    const onReloaded = (e: Event) => {
-      const { text: content, device } = (e as CustomEvent<ReloadedText>).detail
-      if (serializeEditorDOM(el) === content) return
-      if (saveTimer.current !== null) {
-        if (device) void rawLocalDataService.keepDeviceText(blockId, content).catch(() => {})
-        return
-      }
-      const offset = getCursorOffset(el)
-      setEditorContent(el, content)
-      if (document.activeElement === el) setCursorAt(el, Math.min(offset, el.textContent?.length ?? 0))
-      focusSnapshot.current = content
-      beginTextEdit(blockId, content, null)
-    }
-    el.addEventListener(RELOADED_TEXT_EVENT, onReloaded)
-    return () => el.removeEventListener(RELOADED_TEXT_EVENT, onReloaded)
-  }, [blockId, divRef])
+  // A write elsewhere changed this block (this window's, another window's,
+  // the main process's own, a reload from the file, another device's): the
+  // editor takes the text once the writes pause, unless it holds text the
+  // index doesn't have yet (docs/plans/open-editors-take-their-text.md).
+  const outside = useOutsideText({
+    blockId, ref: divRef, shown: shownText,
+    busy: () => saveTimer.current !== null || savesInFlight.current > 0 || isMentionOpenRef.current || isTagOpenRef.current
+      || isSlashOpenRef.current || isSelectionMentionOpenRef.current || nameTakenRef.current
+      || (divRef.current !== null && isRowHeld(divRef.current)),
+    onTaken: (text) => { focusSnapshot.current = text; onTextTaken?.(text) },
+  })
+  outsideStored.current = outside.stored
 
   // Snapshot content when the block gains focus, for the history entry on blur.
   const handleFocus = useCallback(() => {

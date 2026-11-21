@@ -2153,6 +2153,10 @@ function OutlineItemRow({
     blockId: item.block.id,
     initialContent: isTagBlock ? displayTagName(item.block.content) : item.block.content,
     divRef,
+    // A tag row draws its display name; text a write elsewhere gives the
+    // editor is drawn the same way, and taken as the name the row had at focus.
+    shownText: isTagBlock ? displayTagName : undefined,
+    onTextTaken: (text) => { nameAtFocusRef.current = text },
     // Tab, Shift+Tab and the two merges are deliberately NOT overridable:
     // there is no sensible field-level reading of "join this value to the
     // one above", and the tree versions already no-op without a placement.

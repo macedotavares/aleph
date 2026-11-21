@@ -189,10 +189,13 @@ export async function gotoSection(page: Page, label: string): Promise<void> {
     await page.locator('.sidebar-item-label', { hasText: label }).first().click()
   }
   await sectionShows(page, label)
-  if ((label === 'Tags' || label === 'Properties') && (await page.locator('.hoist-title').count()) > 0) {
-    await page.locator('.breadcrumb-bar .crumb').first().click()
+  // The page's own title and crumbs: a side pane showing a page has its own,
+  // which this walk leaves where it is.
+  const main = '.app-main:not(.app-main--side)'
+  if ((label === 'Tags' || label === 'Properties') && (await page.locator(`${main} .hoist-title`).count()) > 0) {
+    await page.locator(`${main} .breadcrumb-bar .crumb`).first().click()
     await sectionShows(page, label)
-    await page.waitForFunction(() => document.querySelector('.hoist-title') === null)
+    await page.waitForFunction((sel) => document.querySelector(sel) === null, `${main} .hoist-title`)
   }
 }
 

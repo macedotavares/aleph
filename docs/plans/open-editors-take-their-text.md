@@ -420,4 +420,14 @@ None.
 
 ## As built
 
-Not built yet.
+Built 2026-11-21 on main's 409a710d, in the worktree `.claude/worktrees/open-editors` (branch `open-editors`; Step 0's worktree, named by the session), steps 1 to 9 as written:
+
+- `gotoSection` scopes its title and crumb to the main view; `tag-deletion.spec.ts`'s side-pane test walks to Tags through it, and passes.
+- `src/lib/outside-text.ts` holds the rule, `outsideTextAction`, and its table test (9 cases).
+- `src/hooks/useOutsideText.ts` is the hook both the row's editor (`useBlockEditor`, which loses its `onReloaded` effect) and the page's title (`HoistTitle`) call. Each counts its saves in flight and hands the hook what each stored.
+- `showTextInEditors` (`local-data-service.ts`) replaces `repaintEditorsFromIndex`: every editor of a block, titles included, hears each change set naming it, this window's too, 50 ms after the writes pause, or at once for a reload or another device. `RELOADED_TEXT_EVENT` is gone.
+- `e2e/open-editors.spec.ts`, five cases. Before the change (a build of 409a710d): A failed at "alpha!" (showed "alpha"), B at "Goals now" ("Goals"), C at "Notes two" ("Notes"); D and E passed. After: 5 passed.
+
+One departure in the spec's mechanics: in case C, End doesn't move a page title's caret, on the old build as on the new (a probe: offset 4 after the click, 4 after End), so `!` landed mid-word. The case puts the title's caret at its end by script, as `undo-gestures.spec.ts` does; its assertions are the plan's.
+
+CLAUDE.md's sentence (step 10) went to the session, which applies it while CLAUDE.md is being split.

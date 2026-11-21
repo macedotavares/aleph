@@ -12,6 +12,7 @@ import { morphOrigin, recordMorphOrigin, rekeyMorphOrigin } from '../lib/hoist-m
 import { listEnd, useChildren } from '../hooks/useChildren.js'
 import { ListFilterContext } from '../contexts/ListFilterContext.js'
 import { useBlock } from '../hooks/useBlock.js'
+import { useOutsideText } from '../hooks/useOutsideText.js'
 import { useBlockDecoration } from '../hooks/useBlockDecoration.js'
 import { usePrefetchPage } from '../hooks/usePrefetchPage.js'
 import { useSearchQuery } from '../hooks/useSearchQuery.js'
@@ -280,6 +281,10 @@ const HoistTitle = React.forwardRef(function HoistTitle({
   const settleLabelsRef = useRef(settleLabels)
   settleLabelsRef.current = settleLabels
 
+  // Saves sent and not yet answered, and what each answered stored, for the
+  // text a write elsewhere gives the title (`useOutsideText`).
+  const savesInFlight = useRef(0)
+  const outsideStored = useRef<(c: string) => void>(() => {})
   const saveContent = useCallback(
     async (content: string) => {
       // Use raw service so the typing autosave doesn't push a history entry
@@ -287,12 +292,28 @@ const HoistTitle = React.forwardRef(function HoistTitle({
       // when the typing run flushes (idle / blur / structural / pre-undo).
       // A rename's labels wait for the edit to end.
       labelsDeferred.current = true
-      await rawLocalDataService.updateBlock(blockId, content, null, { labelsLater: true })
+      savesInFlight.current++
+      try {
+        const stored = await rawLocalDataService.updateBlock(blockId, content, null, { labelsLater: true })
+        outsideStored.current(stored.content)
+      } finally {
+        savesInFlight.current--
+      }
       bump()
     },
     [blockId, bump],
   )
   saveContentRef.current = saveContent
+
+  // A write elsewhere changed the page's block (its row in the other pane,
+  // a reload, another device): the title takes the text once the writes
+  // pause, through the row editor's own hook (R12).
+  const outside = useOutsideText({
+    blockId, ref, shown: isTagTitle ? displayTagName : undefined,
+    busy: () => saveTimer.current !== null || savesInFlight.current > 0 || tagAnchorRef.current !== -1,
+    onTaken: (text) => { textAtFocus.current = text },
+  })
+  outsideStored.current = outside.stored
 
   const closeTag = useCallback(() => {
     setTagQuery(null)

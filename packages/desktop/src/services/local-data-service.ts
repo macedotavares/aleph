@@ -79,7 +79,8 @@ import type {
 } from '@aleph/shared'
 import * as ipc from '../lib/ipc.js'
 import type { UpdateBlockOpts } from '../lib/ipc.js'
-import { RELOADED_TEXT_EVENT, serializeEditorDOM, setEditorContent, type ReloadedText } from '../lib/editor-dom.js'
+import { serializeEditorDOM } from '../lib/editor-dom.js'
+import { OUTSIDE_TEXT_EVENT, type OutsideSource, type OutsideText } from '../lib/outside-text.js'
 import { GRAPH_CHANGED_TOPIC, GRAPH_SETTLED_TOPIC, bridgeHear, bridgeNotify } from './data-version-bridge.js'
 import { announceTagAdded } from './tag-added-signal.js'
 
@@ -788,40 +789,33 @@ setRawForRecord(rawLocalDataService)
  */
 const GRAPH_CHANGED_SETTLE_MS = 50
 
-/** How long another window's writes must pause before this one's editors take their text (W1). */
-const OTHER_WINDOW_SETTLE_MS = 50
+/** How long writes must pause before the editors showing a block they named take its text. */
+const EDITOR_TEXT_SETTLE_MS = 50
 
 /** How long writes must pause before the collapsed search nodes catch up. */
 export const GRAPH_SETTLED_MS = 1000
 
+/** Every editor of a block's text: a row's, a value's, a page's title. A clone at rest is a pill React draws. */
+const BLOCK_EDITORS = '.block-editor-input[data-block-id]:not([data-pill-widget]), .hoist-title[data-block-id]'
+
 /**
- * A row's editor owns its text once painted, so when its block changed
- * outside this window (another window's write, W1; a reload, LR1; another
- * device's, EA13b) the rows not being typed in take their block's text from
- * the index again: those of `blocks`, or every row for a reload. No input
- * event goes out, so nothing is written back.
+ * A row's editor owns its text once painted. When a write changes its block
+ * (this window's, another window's, the main process's own, a reload,
+ * another device's), each editor showing it hears the block's text from the
+ * index, with what it showed when the read went, and its hook decides
+ * (`useOutsideText`). No input event goes out, so nothing is written back.
  */
-async function repaintEditorsFromIndex(changed: ReadonlySet<string>, every = false, outside: 'file' | 'device' | null = every ? 'file' : null): Promise<void> {
-  const active = document.activeElement
-  const all = [...document.querySelectorAll<HTMLElement>('.block-editor-input[data-block-id]:not([data-pill-widget])')]
-  // The editor being typed in, its block changed outside this computer's windows
-  // (a reload, LR1; another device, EA13b): its hook takes the new text, or
-  // keeps typing not yet saved.
-  const focused = all.find(el => el === active || el.contains(active))
-  if (outside !== null && focused !== undefined && changed.has(focused.dataset['blockId']!)) {
-    const id = focused.dataset['blockId']!
-    void ipc.getBlock(id).then(b => {
-      const detail: ReloadedText = { text: b.content, device: outside === 'device' }
-      focused.dispatchEvent(new CustomEvent(RELOADED_TEXT_EVENT, { detail }))
-    }).catch(() => {})
-  }
-  const editors = all.filter(el => el !== focused && (every || changed.has(el.dataset['blockId']!)))
-  const ids = [...new Set(editors.map(el => el.dataset['blockId']!))]
-  const blocks = await Promise.all(ids.map(id => ipc.getBlock(id).catch(() => null)))
-  const content = new Map(blocks.flatMap(b => (b === null ? [] : [[b.id, b.content] as const])))
+async function showTextInEditors(changed: ReadonlySet<string>, every: boolean, source: OutsideSource): Promise<void> {
+  const editors = [...document.querySelectorAll<HTMLElement>(BLOCK_EDITORS)].filter((el) => every || changed.has(el.dataset['blockId']!))
+  if (editors.length === 0) return
+  const seen = new Map(editors.map((el) => [el, serializeEditorDOM(el)] as const))
+  const ids = [...new Set(editors.map((el) => el.dataset['blockId']!))]
+  const blocks = await Promise.all(ids.map((id) => ipc.getBlock(id).catch(() => null)))
+  const texts = new Map(blocks.flatMap((b) => (b === null ? [] : [[b.id, b.content] as const])))
   for (const el of editors) {
-    const next = content.get(el.dataset['blockId']!)
-    if (next !== undefined && el !== document.activeElement && serializeEditorDOM(el) !== next) setEditorContent(el, next)
+    const text = texts.get(el.dataset['blockId']!)
+    if (text === undefined || !el.isConnected) continue
+    el.dispatchEvent(new CustomEvent<OutsideText>(OUTSIDE_TEXT_EVENT, { detail: { text, source, seen: seen.get(el)! } }))
   }
 }
 
@@ -842,7 +836,7 @@ function listenForWorkspaceReloads(): void {
     const changed = new Set(reload.changed)
     endTextEditOn(changed)
     historyStore.forget(reload.changed)
-    void repaintEditorsFromIndex(changed, true)
+    void showTextInEditors(changed, true, 'file')
     for (const listener of reloadListeners) listener(reload)
   })
 }
@@ -923,15 +917,18 @@ export function listenForGraphChanges(): void {
   const changed = debounced(GRAPH_CHANGED_TOPIC, GRAPH_CHANGED_SETTLE_MS)
   const settled = debounced(GRAPH_SETTLED_TOPIC, GRAPH_SETTLED_MS)
   // A write another window made (W1, docs/plans/tabs-and-windows.md) lands
-  // once its writes pause, and the editors showing a block it named take
-  // the block's text. A write with no window named is this window's or the
-  // main process's own.
+  // once its writes pause. A write from any window, or the main process's
+  // own, lands in the editors once the writes pause: those showing a block
+  // it named take the block's text unless they are being typed in
+  // (`showTextInEditors`, docs/plans/open-editors-take-their-text.md). A
+  // write with no window named is this window's or the main process's own.
   let own: number | null = null
   void ipc.windowId().then(id => {
     own = id
   })
-  let elsewhere: ReturnType<typeof setTimeout> | null = null
+  let settle: ReturnType<typeof setTimeout> | null = null
   const repaint = new Set<string>()
+  let repaintAll = false
   ipc.onGraphChanged((changes) => {
     const others = own !== null && changes.from.some((id) => id !== own)
     bridgeHear(changes, !others)
@@ -956,17 +953,20 @@ export function listenForGraphChanges(): void {
       const blocks = new Set(changes.blocks)
       endTextEditOn(blocks)
       historyStore.forget(changes.blocks)
-      void repaintEditorsFromIndex(blocks, false, 'device')
+      void showTextInEditors(blocks, false, 'device')
       return
     }
-    if (!others) return
     for (const id of changes.blocks) repaint.add(id)
-    if (elsewhere !== null) clearTimeout(elsewhere)
-    elsewhere = setTimeout(() => {
-      elsewhere = null
+    if (changes.all === true) repaintAll = true
+    if (repaint.size === 0 && !repaintAll) return
+    if (settle !== null) clearTimeout(settle)
+    settle = setTimeout(() => {
+      settle = null
       const blocks = new Set(repaint)
+      const all = repaintAll
       repaint.clear()
-      void repaintEditorsFromIndex(blocks)
-    }, OTHER_WINDOW_SETTLE_MS)
+      repaintAll = false
+      void showTextInEditors(blocks, all, 'window')
+    }, EDITOR_TEXT_SETTLE_MS)
   })
 }

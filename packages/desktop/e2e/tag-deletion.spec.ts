@@ -200,12 +200,8 @@ ${drawer(DISCO, ':COLOR: blue\n')}`)
     await expect(editor.locator('.inline-link')).toHaveCount(1)
     await expect(editor).toContainText('album')
 
-    // The main view's Tags page replaces album with disco. Opened by the
-    // sidebar alone: gotoSection walks a hoisted page up by its crumb, and
-    // the side pane's Notes is one.
-    const tags = page.locator('.sidebar-folded .sidebar-item-label', { hasText: 'Tags' })
-    if ((await tags.count()) === 0) await page.locator('.sidebar-fold-toggle').click()
-    await tags.first().click()
+    // The main view's Tags page replaces album with disco.
+    await gotoSection(page, 'Tags')
     await main.locator('.outline-item-row', { has: page.locator('.block-editor-input, .clone-pill', { hasText: /^album$/ }) })
       .first().click({ button: 'right' })
     await page.waitForTimeout(400)

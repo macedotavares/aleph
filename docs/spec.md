@@ -4165,15 +4165,19 @@ remembers in each section (§11.12).
 - **A second window**: File › New Window (Cmd+Shift+N) opens one beside
   the focused one, with its own tabs; only the first keeps its size and
   place. A write in one window reaches the other: it reads its lists and
-  rows again once the writes pause, the rows not being typed in taking
-  their text from the index. The theme is the app's: set in either window,
+  rows again once the writes pause, the rows and titles not being typed in
+  taking their text from the index. The theme is the app's: set in either window,
   both take it at once, sidebar and page (2026-10-09).
 - Tabs last the session: each launch opens on Today, in one tab.
 
 **Split view** (W3, 2026-10-09). "Open to the side" on a row's menu, a
 Shift+click on a pill, or a Shift+double-click on a bullet, opens a side pane on the right of the window: a view
 of its own, with Back, Forward, its page's name and × on the titlebar's
-line, as a tab has its own Back and Forward. A bullet, a crumb, a pill or a
+line, as a tab has its own Back and Forward. A row shown in both panes, or
+a page shown in one as its title and in the other as a row, is one block:
+what is typed in one shows in the other once the typing pauses, and a write
+elsewhere (a Template's row, a delete or a replace rewriting a link) shows
+in every editor not being typed in (2026-11-21). A bullet, a crumb, a pill or a
 reference inside the pane walks the pane; opened again from the page, its
 Page tab walks to the new node. Inside the pane Shift means the other pane
 (2026-11-18): a Shift+click on a pill or a Shift+double-click on a bullet
