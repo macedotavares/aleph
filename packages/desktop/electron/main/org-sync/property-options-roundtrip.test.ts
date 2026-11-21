@@ -1,11 +1,13 @@
 // A property's options have to survive the org file.
 //
-// Stage 3 made a property definition's OPTIONS be its child blocks — there is
-// no `:OPTIONS:` drawer and no options column, `resolveOptions` reads the def's
-// child placements directly (`src/lib/property-options.ts`). But the
-// serializer synthesises the Properties anchor's children from
-// `property_definitions` and returns without ever walking those children, so
-// every option is erased on the next flush.
+// Stage 3 made a property definition's OPTIONS be blocks, with no `:OPTIONS:`
+// drawer and no options column. Since 2026-09-22 they are the children of the
+// definition's `Options` container (`:KIND: options`,
+// docs/plans/property-value-modes.md): a definition's direct children are
+// ordinary rows, and nothing is an option outside the container. The
+// serializer once synthesised the Properties anchor's children from
+// `property_definitions` and returned without walking what sat under them, so
+// every option was erased on the next flush.
 //
 // CLAUDE.md is explicit that SQLite is derived and disposable: "If it is
 // deleted or corrupt, it is rebuilt from the org file." An option that the
@@ -21,6 +23,7 @@ import { serializeWorkspace } from './sync.js'
 
 const STATUS = 'a1000000-0000-4000-a000-000000000011'
 const PRIORITY = 'a1000000-0000-4000-a000-000000000012'
+const OPTIONS = 'a1000000-0000-4000-a000-0000000000c1'
 const DOING = 'a1000000-0000-4000-a000-0000000000d1'
 const LIBRARY = '00000000-0000-0000-0000-000000000002'
 const HOME = '00000000-0000-0000-0000-000000000008'
@@ -31,9 +34,9 @@ const STAMP = '[2026-09-11 Fri 14:07]'
  * options and `priority` owns none.
  *
  * `Doing` carries an `:ID:` because the sole task block uses it as a ref
- * value — the lazy-ID rule's "referenced by a link" condition. `Backlog` and
- * `Todo` deliberately carry none, so the test also pins that an option with no
- * stable id survives on content and position alone.
+ * value. `Backlog` and `Todo` deliberately carry none, so the test also pins
+ * that an option with no id in the file survives on content and position
+ * alone.
  */
 const SOURCE = `* Root
 :PROPERTIES:
@@ -63,9 +66,15 @@ const SOURCE = `* Root
 :TYPE: free
 :MULTI: false
 :END:
-**** Backlog
-**** Todo
-**** Doing
+**** Options
+:PROPERTIES:
+:ID: ${OPTIONS}
+:CREATED: ${STAMP}
+:KIND: options
+:END:
+***** Backlog
+***** Todo
+***** Doing
 :PROPERTIES:
 :ID: ${DOING}
 :CREATED: ${STAMP}
@@ -93,15 +102,15 @@ function withDb<T>(fn: (db: ReturnType<typeof openDatabase>) => T): T {
   }
 }
 
-/** The def's child placements, which is what `resolveOptions` reads. */
-function optionsOf(db: ReturnType<typeof openDatabase>, defId: string): string[] {
+/** The Options container's child placements, which is what `resolveOptions` reads. */
+function optionsOf(db: ReturnType<typeof openDatabase>, containerId: string): string[] {
   return (
     db
       .prepare(
         'SELECT b.content AS content FROM placements p JOIN blocks b ON b.id = p.block_id ' +
           'WHERE p.parent_id = ? ORDER BY p.position ASC',
       )
-      .all(defId) as Array<{ content: string }>
+      .all(containerId) as Array<{ content: string }>
   ).map(r => r.content)
 }
 
@@ -142,14 +151,20 @@ const RICH_SOURCE = `* Root
 :TYPE: free
 :MULTI: true
 :END:
-**** All genres
+**** Options
+:PROPERTIES:
+:ID: ${OPTIONS}
+:CREATED: ${STAMP}
+:KIND: options
+:END:
+***** All genres
 :PROPERTIES:
 :ID: ${GENRES}
 :CREATED: ${STAMP}
 :KIND: search
 :QUERY: ${QUERY}
 :END:
-**** [[ref:${ROCK}][Rock]]
+***** [[ref:${ROCK}][Rock]]
 `
 
 describe('the other option sources survive the org file', () => {
@@ -165,7 +180,7 @@ describe('the other option sources survive the org file', () => {
         )
         .get(GENRES) as { kind: string | null; query: string | null; parent: string | null }
     })
-    expect(row.parent).toBe(STATUS)
+    expect(row.parent).toBe(OPTIONS)
     expect(row.kind).toBe('search')
     expect(row.query).toBe(QUERY)
   })
@@ -178,10 +193,10 @@ describe('the other option sources survive the org file', () => {
         .prepare('SELECT parent_id, is_reference FROM placements WHERE block_id = ? ORDER BY rowid')
         .all(ROCK) as Array<{ parent_id: string; is_reference: number }>
     })
-    // Still in Home, and still referenced by the definition — not moved. Two
-    // places, so the Library files it as well (O7).
-    expect(rows.map(r => r.parent_id).sort()).toEqual([HOME, LIBRARY, STATUS].sort())
-    expect(rows.find(r => r.parent_id === STATUS)?.is_reference).toBe(1)
+    // Still in Home, and still referenced by the Options container, where it
+    // stays a reference. Two places, so the Library files it as well (O7).
+    expect(rows.map(r => r.parent_id).sort()).toEqual([HOME, LIBRARY, OPTIONS].sort())
+    expect(rows.find(r => r.parent_id === OPTIONS)?.is_reference).toBe(1)
   })
 
   it('is byte-stable across a flush-reload-flush cycle', () => {
@@ -196,10 +211,10 @@ describe('the other option sources survive the org file', () => {
 })
 
 describe('property options survive the org file', () => {
-  it('loads a property definition’s children as its options', () => {
+  it('loads a property definition’s Options container as its options', () => {
     const options = withDb((db) => {
       loadWorkspace(db, SOURCE)
-      return optionsOf(db, STATUS)
+      return optionsOf(db, OPTIONS)
     })
     expect(options).toEqual(['Backlog', 'Todo', 'Doing'])
   })
@@ -209,11 +224,14 @@ describe('property options survive the org file', () => {
       loadWorkspace(db, SOURCE)
       return serializeWorkspace(db)
     })
-    // Level 4: Properties is level 2, so the def sits at level 3 and its
-    // options one below that.
-    expect(out).toContain('\n**** Backlog\n')
-    expect(out).toContain('\n**** Todo\n')
-    expect(out).toContain('\n**** Doing\n')
+    // Level 5: Properties is level 2, so the def sits at level 3, its Options
+    // container at 4 and the options one below that, each a heading of its
+    // own (`Doing` too, which the value names: an option keeps its home in its
+    // field's Options and files by no field, docs/plans/exact-clones.md).
+    expect(out).toContain('\n**** Options\n')
+    expect(out).toContain('\n***** Backlog\n')
+    expect(out).toContain('\n***** Todo\n')
+    expect(out).toContain('\n***** Doing\n')
   })
 
   it('still has the options after a second load of its own output', () => {
@@ -222,7 +240,7 @@ describe('property options survive the org file', () => {
     const options = withDb((db) => {
       loadWorkspace(db, SOURCE)
       loadWorkspace(db, serializeWorkspace(db))
-      return optionsOf(db, STATUS)
+      return optionsOf(db, OPTIONS)
     })
     expect(options).toEqual(['Backlog', 'Todo', 'Doing'])
   })
@@ -243,16 +261,17 @@ describe('property options survive the org file', () => {
       return row?.ref ?? null
     })
     expect(value).toBe(DOING)
-    const parent = withDb((db) => {
+    // Its one place is its row in the Options container: the value names it
+    // without filing it in the Library.
+    const parents = withDb((db) => {
       loadWorkspace(db, SOURCE)
       loadWorkspace(db, serializeWorkspace(db))
       return (
-        db.prepare('SELECT parent_id FROM placements WHERE block_id = ?').get(DOING) as
-          | { parent_id: string | null }
-          | undefined
-      )?.parent_id ?? null
+        db.prepare('SELECT parent_id FROM placements WHERE block_id = ?').all(DOING) as
+          Array<{ parent_id: string | null }>
+      ).map(r => r.parent_id)
     })
-    expect(parent).toBe(STATUS)
+    expect(parents).toEqual([OPTIONS])
   })
 
   it('is byte-stable across a flush-reload-flush cycle', () => {
