@@ -249,7 +249,7 @@ test('Settings › Workspace names the zone the files write their times in, and 
     await openWorkspacePage(page)
     await expect(zone).toHaveText(mac)
     await expect(page.locator('.settings-item', { has: zone })).toContainText(
-      'Every time in this workspace\'s files is written in this zone, wherever your Mac is.',
+      'Every time in this workspace’s files is written in this zone, wherever your Mac is.',
     )
     // Read only: no control in its row.
     await expect(page.locator('.settings-item', { has: zone }).locator('button, input, select')).toHaveCount(0)
