@@ -37,7 +37,7 @@ ${drawer(id(10), ':TYPE: search-result\n:INVERSE: Reuniões\n')}`
 
 function rowOf(page: Page, title: string) {
   return page
-    .locator('.outline-item-row', { has: page.locator('.block-editor-input', { hasText: new RegExp(`^${title}$`) }) })
+    .locator('.outline-item-row', { has: page.locator('.block-editor-input, .pill-widget', { hasText: new RegExp(`^${title}$`) }) })
     .first()
 }
 
