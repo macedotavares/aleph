@@ -106,6 +106,17 @@ The user runs the packaged app, `packages/desktop/release/mac-arm64/Aleph.app`.
   confirm the new process started after the build
   (`ps -p <pid> -o lstart=`). A build kept apart for e2e never reaches the
   user's window.
+- **Check the app icon before every package for the user** (his
+  instruction, 2026-11-20: he changes it often). The icon is his Icon
+  Composer file, `packages/desktop/build/icon.icon`, which he saves in
+  place. `git status packages/desktop/build/icon.icon` shows a change of
+  his: commit it alone, by path (`chore(icon): … as Icon Composer saved
+  it`), since `pnpm package` compiles whatever the folder holds. After the
+  package, check the bundle carries it
+  (`xcrun assetutil --info release/mac-arm64/Aleph.app/Contents/Resources/Assets.car`).
+  The Dock shows a new icon only after `killall Dock`, which restarts his
+  Dock: say so, and leave it to him. The phone's build compiles the same
+  file.
 - **To tell whether a failure is older than a change**, run the same tests
   on the last commit: `git worktree add $SCRATCH/wt HEAD`, each package's
   `node_modules` symlinked in; remove the worktree after.
