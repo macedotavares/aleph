@@ -20,7 +20,7 @@
 // two can't disagree on a byte.
 
 import { formatInverseFor, formatPartOfFor } from './tag-field-settings.js'
-import { CODE_KIND, QUOTE_KIND, codeTitle, dateOfId, formatOrgLink, readMonthHeading, readYearHeading, timeOfId, yearOfId, zonedInstant } from '@aleph/shared'
+import { CODE_KIND, QUOTE_KIND, codeTitle, formatOrgLink, readMonthHeading, readYearHeading, yearOfId } from '@aleph/shared'
 import { formatAliases } from './aliases.js'
 import { ANCHOR_FILE, HOME_FILE, isQuietNode, libraryFile, monthFile, ownLinesAsTop, quietTop, yearFile } from './folder.js'
 import { flattenOrgLabel } from './links.js'
@@ -103,21 +103,18 @@ function renderLinkLine(blockId: string, parentId: string, data: SerializeData):
 }
 
 /**
- * A drawer's times, as EA12c trims them (docs/plans/ea12-the-folder-of-org-files.md,
- * The drawer trimmed): `:CREATED:` only when the id holds no time, or holds
- * another minute (an import, a copy keeping its date), and `:UPDATED:` only
- * when its minute is not the creation's. A load reads what's left out back:
- * the creation from the id, the last edit as the creation. Minutes are
- * compared as moments, and only a line written is formatted, in `zone`.
+ * A drawer's times: `:CREATED:` always, and `:UPDATED:` only when its minute
+ * is not the creation's (EA12c, docs/plans/ea12-the-folder-of-org-files.md,
+ * The drawer trimmed). Since 2026-11-21 `:CREATED:` is written whatever the
+ * id holds, at the user's answer of 2026-11-20: a time held only in a
+ * UUIDv7 id is lost to plain Emacs and every other Org tool. A load reads
+ * a missing `:UPDATED:` as the creation. Minutes are compared as moments,
+ * and the lines are formatted in `zone`.
  */
-function timeLines(id: string, createdAt: number, updatedAt: number, zone: string): string {
+function timeLines(createdAt: number, updatedAt: number, zone: string): string {
   const minute = (ms: number) => Math.floor(ms / 60_000)
-  // A month's or a day's id holds its date, which a load reads as its
-  // midnight in the home zone (EA13).
-  const date = dateOfId(id)
-  const idTime = timeOfId(id) ?? (date === null ? null : zonedInstant(date.y, date.m, date.d ?? 1, 0, 0, zone))
-  const lines = idTime !== null && minute(idTime) === minute(createdAt) ? '' : `:CREATED: ${formatOrgTimestamp(createdAt, zone)}\n`
-  return minute(updatedAt) === minute(createdAt) ? lines : `${lines}:UPDATED: ${formatOrgTimestamp(updatedAt, zone)}\n`
+  const created = `:CREATED: ${formatOrgTimestamp(createdAt, zone)}\n`
+  return minute(updatedAt) === minute(createdAt) ? created : `${created}:UPDATED: ${formatOrgTimestamp(updatedAt, zone)}\n`
 }
 
 /**
@@ -183,16 +180,16 @@ function renderBlock(
     return out.join('')
   }
 
-  // Every block heading carries a drawer: its :ID:, and when it was made
-  // and last edited where the id doesn't say (docs/plans/row-ids-and-times.md,
-  // EA12c). The placement lines stay bare, because a bare heading that is
+  // Every block heading carries a drawer: its :ID:, when it was made, and
+  // when it was last edited where that's a later minute
+  // (docs/plans/row-ids-and-times.md, EA12c). The placement lines stay bare, because a bare heading that is
   // only a link is how the file marks a placement.
   // Fixed key order. Alphabetising is invisible to the parser but fails
   // byte comparison on every drawer in the file.
   out.push(':PROPERTIES:\n')
   out.push(`:ID: ${blockId}\n`)
   // The Calendar's, the Library's and a year's times say nothing (EA12c).
-  if (!isQuietNode(blockId)) out.push(timeLines(blockId, createdAt, updatedAt, data.zone))
+  if (!isQuietNode(blockId)) out.push(timeLines(createdAt, updatedAt, data.zone))
   // Its other names, after its times (docs/plans/other-names.md).
   const aliases = data.aliases.get(blockId)
   if (aliases !== undefined && aliases.length > 0) out.push(`:ALIASES: ${formatAliases(aliases)}\n`)
@@ -303,7 +300,7 @@ function renderDefinition(def: PropertyDef, data: SerializeData, marks: readonly
   out.push(` ${def.name}\n`)
   out.push(':PROPERTIES:\n')
   out.push(`:ID: ${def.id}\n`)
-  out.push(timeLines(def.id, def.createdAt, def.updatedAt ?? def.createdAt, data.zone))
+  out.push(timeLines(def.createdAt, def.updatedAt ?? def.createdAt, data.zone))
   out.push(`:TYPE: ${def.type}\n`)
   out.push(`:MULTI: ${def.multi ? 'true' : 'false'}\n`)
   // The system variable it shows live (docs/plans/system-variables.md).
@@ -344,7 +341,7 @@ function renderTag(tagBlockId: string, data: SerializeData, marks: readonly stri
   out.push(` ${tagName}\n`)
   out.push(':PROPERTIES:\n')
   out.push(`:ID: ${tagBlockId}\n`)
-  out.push(timeLines(tagBlockId, tagCreated, entry?.[2] ?? tagCreated, data.zone))
+  out.push(timeLines(tagCreated, entry?.[2] ?? tagCreated, data.zone))
   // The tag's colour, after its times (docs/plans/tag-colours.md). Only
   // a tag block carries one: a `:COLOR:` read on any other heading is
   // never written back.

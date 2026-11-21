@@ -245,7 +245,13 @@ the Library, and is filed in the backlog.
   phone makes (Swift's `UUID()`), so a capture writes its `:CREATED:`, as
   any id that holds no time does; the phone makes UUIDv7s when it makes
   rows itself (M7).
-- **The drawer trimmed** (267ff918). The writer writes `:CREATED:` only
+- **The drawer trimmed** (267ff918). *Reversed for `:CREATED:` on
+  2026-11-21, at the user's answer of 2026-11-20: every heading writes
+  `:CREATED:` again, whatever its id holds, since a time held only in an id
+  is lost to plain Emacs and any other Org tool. `:UPDATED:` keeps the
+  trim, the quiet nodes still write no times, and a load still reads a
+  missing `:CREATED:` from the id, so files written in between load as
+  before and no `LOAD_VERSION` rises.* The writer writes `:CREATED:` only
   when the id holds no time or another minute, and `:UPDATED:` only when
   its minute is not the creation's (`timeLines`, `serialize.ts`). A row
   made in the app and not edited in another minute is `:PROPERTIES:`,
@@ -856,6 +862,9 @@ backlog item. The save writes `library/2026-10.org`, 1.2 MB in showoff.
 each save.
 
 ### 4. EA12c — The drawer trimmed
+
+*Note, 2026-11-21: `:CREATED:` is written on every heading again, at the
+user's answer of 2026-11-20 (Built (EA12c), The drawer trimmed).*
 
 By question 7's answer (2026-10-22): a new block's id is a UUIDv7, made in
 one place in `@aleph/shared` for every caller, the window's instant edits

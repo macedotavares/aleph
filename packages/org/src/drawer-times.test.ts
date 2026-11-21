@@ -1,14 +1,17 @@
-// The drawer trimmed (EA12c, docs/plans/ea12-the-folder-of-org-files.md): a
-// block whose id holds its creation writes no `:CREATED:`, and `:UPDATED:` is
-// written only when its minute is not the creation's. A load reads both back.
+// A drawer's times (EA12c, docs/plans/ea12-the-folder-of-org-files.md): every
+// block heading writes `:CREATED:`, whatever its id holds (since 2026-11-21, at
+// the user's answer of 2026-11-20), and `:UPDATED:` only when its minute is not
+// the creation's. The Calendar, the Library and a year write no times. A load
+// reads both back, and a drawer an older build wrote with no `:CREATED:` reads
+// its creation from the id.
 
-import { hostTimeZone, newBlockId } from '@aleph/shared'
+import { dayBlockId, hostTimeZone, monthBlockId, newBlockId, yearBlockId } from '@aleph/shared'
 import { describe, expect, it } from 'vitest'
 import { splitText } from './folder.js'
 import { parse as parseIn } from './parse.js'
 import { serialize } from './serialize.js'
 import { emptySerializeData } from './serialize-types.js'
-import { ROOT_BLOCK_ID } from './types.js'
+import { DAYS_BLOCK_ID, ROOT_BLOCK_ID } from './types.js'
 
 /** The Mac's zone: the times these tests write and read are its. */
 const ZONE = hostTimeZone()
@@ -28,17 +31,59 @@ function drawerOf(id: string, createdAt: number, updatedAt: number): string {
   return text.slice(at + '** A row\n'.length, text.indexOf(':END:\n', at) + ':END:\n'.length)
 }
 
-describe('the drawer trimmed (EA12c)', () => {
-  it('writes the id alone for a row made at its id and not edited in another minute', () => {
+describe("a drawer's times (EA12c)", () => {
+  it('writes :CREATED: on a row made at its id, and no :UPDATED: while it is not edited in another minute', () => {
     const id = newBlockId(made)
-    expect(drawerOf(id, made, made + 20_000)).toBe(`:PROPERTIES:\n:ID: ${id}\n:END:\n`)
+    expect(drawerOf(id, made, made + 20_000)).toBe(`:PROPERTIES:\n:ID: ${id}\n:CREATED: [2026-11-04 Wed 10:14]\n:END:\n`)
   })
 
-  it('writes :UPDATED: once an edit lands in another minute', () => {
+  it('writes :UPDATED: after :CREATED: once an edit lands in another minute', () => {
     const id = newBlockId(made)
     expect(drawerOf(id, made, new Date(2026, 10, 5, 9, 0).getTime())).toBe(
-      `:PROPERTIES:\n:ID: ${id}\n:UPDATED: [2026-11-05 Thu 09:00]\n:END:\n`,
+      `:PROPERTIES:\n:ID: ${id}\n:CREATED: [2026-11-04 Wed 10:14]\n:UPDATED: [2026-11-05 Thu 09:00]\n:END:\n`,
     )
+  })
+
+  it('writes :CREATED: on a month and a day, whose ids hold their dates, and no times on the Calendar or a year', () => {
+    const year = yearBlockId(2026)
+    const month = monthBlockId(2026, 11)
+    const day = dayBlockId(2026, 11, 4)
+    const midnight = new Date(2026, 10, 4).getTime()
+    const data = emptySerializeData(ZONE)
+    data.blocks.set(ROOT_BLOCK_ID, ['Root', made])
+    data.blocks.set(DAYS_BLOCK_ID, ['Calendar', made])
+    data.blocks.set(year, ['2026', midnight])
+    data.blocks.set(month, ['November', new Date(2026, 10, 1).getTime()])
+    data.blocks.set(day, ['2026-11-04 Wednesday', midnight])
+    data.children.set(ROOT_BLOCK_ID, [DAYS_BLOCK_ID])
+    data.children.set(DAYS_BLOCK_ID, [year])
+    data.children.set(year, [month])
+    data.children.set(month, [day])
+    // A day holding no rows is left out of the file.
+    const row = newBlockId(made)
+    data.blocks.set(row, ['A row', made])
+    data.children.set(day, [row])
+    const text = serialize(data)
+    const drawerHolding = (id: string) => {
+      const at = text.indexOf(`:ID: ${id}\n`)
+      return text.slice(at, text.indexOf(':END:\n', at))
+    }
+    expect(drawerHolding(DAYS_BLOCK_ID)).toBe(`:ID: ${DAYS_BLOCK_ID}\n`)
+    expect(drawerHolding(year)).toBe(`:ID: ${year}\n`)
+    expect(drawerHolding(month)).toBe(`:ID: ${month}\n:CREATED: [2026-11-01 Sun 00:00]\n`)
+    expect(drawerHolding(day)).toBe(`:ID: ${day}\n:CREATED: [2026-11-04 Wed 00:00]\n`)
+  })
+
+  it('reads back the times it writes, as a drawer with no :CREATED: read them from the id', () => {
+    const id = newBlockId(made)
+    const data = emptySerializeData(ZONE)
+    data.blocks.set(ROOT_BLOCK_ID, ['Root', made])
+    data.blocks.set(id, ['A row', made, made + 20_000])
+    data.children.set(ROOT_BLOCK_ID, [id])
+    const written = parse(serialize(data)).find(b => b.id === id)
+    const trimmed = parse(`* A row\n:PROPERTIES:\n:ID: ${id}\n:END:\n`)[0]
+    expect(written).toMatchObject({ createdAt: trimmed?.createdAt })
+    expect(written?.createdAt).toBe(new Date(2026, 10, 4, 10, 14).getTime())
   })
 
   it('writes :CREATED: when the row keeps another date than its id, as an import or a copy does', () => {

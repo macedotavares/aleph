@@ -103,13 +103,13 @@ describe('a month and a day by their date (EA13)', () => {
     })
   })
 
-  it('write their id and no times, which their id holds', () => {
+  it('write their id and their midnight, which their id holds too', () => {
     withCtx(ctx => {
       const path = getOrCreateDate(ctx, 2027, 3, 14)
       createBlock(ctx, 'a row', null, path.dayId, 'a0')
       const month = renderFolder(ctx.db).files.get('calendar/2027-03.org')!
-      expect(month).toContain(`:PROPERTIES:\n:ID: ${path.monthId}\n:END:\n#+title: 2027-03 March\n`)
-      expect(month).toContain(`* 2027-03-14 Sunday\n:PROPERTIES:\n:ID: ${path.dayId}\n:END:\n`)
+      expect(month).toContain(`:PROPERTIES:\n:ID: ${path.monthId}\n:CREATED: [2027-03-01 Mon 00:00]\n:END:\n#+title: 2027-03 March\n`)
+      expect(month).toContain(`* 2027-03-14 Sunday\n:PROPERTIES:\n:ID: ${path.dayId}\n:CREATED: [2027-03-14 Sun 00:00]\n:END:\n`)
     })
   })
 

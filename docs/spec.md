@@ -959,10 +959,11 @@ The workspace is a tree, and a graph, of blocks. A block has:
   and shown in the Mac's (below, the drawer). An edit to its text, note,
   task state, tags or values moves the edited time; a move doesn't. Since
   EA12c (2026-11-04) a new row's ID is a UUIDv7 that holds the time it was
-  made, so its drawer writes `:CREATED:` only when the row keeps another
-  date (an import, a copy keeping its date), and `:UPDATED:` only once an
-  edit lands in another minute; a load reads them back from the ID. A row
-  made before keeps its `:CREATED:`. A row typed in Emacs with no
+  made. Its drawer writes `:CREATED:` all the same, so any Org tool shows
+  it (since 2026-11-21; from EA12c until then it was written only when the
+  row kept another date than its ID), and `:UPDATED:` only once an edit
+  lands in another minute. A drawer with no `:CREATED:`, which a build
+  between those dates wrote, reads it back from the ID. A row typed in Emacs with no
   `:CREATED:` takes the date of the calendar day above it, or the time Aleph
   first loads it.
 

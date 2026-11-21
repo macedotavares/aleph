@@ -470,8 +470,8 @@ They exist to keep the org files valid Org, readable, and stable across a
 load and a save. See `packages/org/src/serialize.ts` and `folder.ts` for the
 format contract.
 
-1. **Every block heading carries a property drawer**, with its `:ID:`, and
-   `:CREATED:` and `:UPDATED:` where the id doesn't say them, as Emacs
+1. **Every block heading carries a property drawer**, with its `:ID:`,
+   its `:CREATED:`, and `:UPDATED:` where it says something, as Emacs
    writes them, in the workspace's home zone wherever the Mac is (since
    2026-11-04, `docs/plans/home-time-zone.md`): `timeZone` in
    `.aleph/settings.json`, the Mac's zone at an open that finds none. The
@@ -484,15 +484,20 @@ format contract.
    definitions and anchors alike. Since EA12c (2026-11-04,
    `docs/plans/ea12-the-folder-of-org-files.md`) a new block's id is a
    UUIDv7 holding when it was made, from `@aleph/shared`'s `newBlockId`, the
-   one maker every caller uses: `:CREATED:` is written only when the id
-   holds no time or another minute (a block made before, an id Emacs made,
-   an import, a copy keeping its date), and `:UPDATED:` only when its minute
-   is not the creation's. A load reads a missing `:CREATED:` from the id, to
-   the minute, and a missing `:UPDATED:` as the creation. A year of the
+   one maker every caller uses. `:CREATED:` is written on every heading,
+   whatever the id holds, so plain Emacs and any other Org tool show when a
+   row was made: since 2026-11-21, at the user's answer of 2026-11-20, which
+   reversed EA12c's trim (written then only when the id held no time or
+   another minute). `:UPDATED:` is written only when its minute is not the
+   creation's. A load reads a missing `:CREATED:`, in a file an older build
+   wrote, from the id, to the minute, and a missing `:UPDATED:` as the
+   creation. A year of the
    Calendar takes its id from its date (`yearBlockId`), and since EA13 a
    month and a day theirs (`monthBlockId`, `dayBlockId`), so two devices
    that make a day apart make one; their id holds their date's midnight in
-   the home zone, as a UUIDv7 holds its time. The drawer then
+   the home zone, as a UUIDv7 holds its time. The Calendar, the Library and
+   a year write no times (`isQuietNode`), so their files stay unwritten
+   while they hold only their id and title. The drawer then
    carries whatever else the block has, in a
    fixed key order: `:ALIASES:` (its other names, in org-roam's quoting,
    `docs/plans/other-names.md`), `:ORIGIN:` and `:CHANGED_BY:` (where it

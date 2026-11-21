@@ -1,6 +1,7 @@
 // Every row keeps its :ID: and its times in the file
-// (docs/plans/row-ids-and-times.md), the times written where the id doesn't
-// hold them (EA12c, docs/plans/ea12-the-folder-of-org-files.md).
+// (docs/plans/row-ids-and-times.md): `:CREATED:` on every heading, whatever
+// its id holds (since 2026-11-21), and `:UPDATED:` where an edit landed in a
+// later minute (EA12c, docs/plans/ea12-the-folder-of-org-files.md).
 
 import { describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -13,7 +14,8 @@ import { createPlacement, getChildren, movePlacement } from '../services/placeme
 import { loadWorkspace } from './load.js'
 import { serializeWorkspace } from './sync.js'
 import { reserialize } from './test-support.js'
-import { createdOfId } from '@aleph/org'
+import { createdOfId, formatOrgTimestamp } from '@aleph/org'
+import { readIndexZone } from '../org-file-state.js'
 
 const STAMP = '[2026-09-20 Sun 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:UPDATED: ${STAMP}\n:END:\n`
@@ -68,12 +70,16 @@ const drawerUnder = (text: string, heading: string) =>
 
 describe('every row keeps its ID and its times', () => {
   it('gives a plain row a drawer, and keeps its ID and times through a reload', () => {
-    const first = withCtx(OLD, ctx => serializeWorkspace(ctx.db))
+    let zone = ''
+    const first = withCtx(OLD, ctx => {
+      zone = readIndexZone(ctx.db)
+      return serializeWorkspace(ctx.db)
+    })
     const alpha = drawerUnder(first, 'Alpha')
     expect(alpha).not.toBeNull()
-    // Its id holds its time: the drawer needs neither line.
+    // Its id holds its time, and the drawer writes it too, for any Org tool.
     expect(createdOfId(alpha![1]!)).not.toBeNull()
-    expect(alpha![2]).toBeUndefined()
+    expect(alpha![2]).toBe(formatOrgTimestamp(createdOfId(alpha![1]!)!, zone))
     expect(alpha![3]).toBeUndefined()
     withCtx(first, ctx => {
       expect(idOf(ctx, 'Alpha')).toBe(alpha![1])
@@ -110,13 +116,15 @@ describe('every row keeps its ID and its times', () => {
     })
   })
 
-  it('a row made in the app writes its id alone, and keeps its times through a reload', () => {
+  it('a row made in the app writes :CREATED: beside the id that holds it, and keeps its times through a reload', () => {
+    let zone = ''
     const first = withCtx(OLD, ctx => {
+      zone = readIndexZone(ctx.db)
       createBlock(ctx, 'Made today', null, HOME, 'z0')
       return serializeWorkspace(ctx.db)
     })
     const made = drawerUnder(first, 'Made today')!
-    expect(made[2]).toBeUndefined()
+    expect(made[2]).toBe(formatOrgTimestamp(createdOfId(made[1]!)!, zone))
     expect(made[3]).toBeUndefined()
     withCtx(first, ctx => {
       expect(times(ctx, made[1]!)).toEqual({ created: createdOfId(made[1]!), updated: createdOfId(made[1]!) })

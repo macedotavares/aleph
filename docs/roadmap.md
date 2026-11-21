@@ -418,7 +418,9 @@ pending EA7's measure, the org files its projection; the phone edits in
 phase 2 through its own log, as a full peer holding the document (M6, M7);
 semantic vectors as int8, a GPU path measured; Org kept; the drawer
 trimmed, `:UPDATED:` only when it differs and `:CREATED:` carried by the
-UUIDv7 ids of new rows; the Graph opens on a neighbourhood, which brings
+UUIDv7 ids of new rows (**reversed 2026-11-20**: `:CREATED:` on every
+heading again, for the rule that the file outlives the app; built
+2026-11-21); the Graph opens on a neighbourhood, which brings
 the local graph back (**revised 2026-11-08**: the whole graph at every
 size, never blocking, the local graph an option you choose). Put in their stages: the document's shape (EA7), when
 a new build rebuilds (EA11), what one file holds (EA12), and vectors shared
@@ -1625,7 +1627,8 @@ Settled questions, kept here so they aren't relitigated:
 - **A CRDT holds the truth between devices** (Loro, pending EA7), the org
   files its projection; the phone a full peer that edits in phase 2 (M6,
   M7), reversing phase 2's question 7; Org kept; the drawer trimmed, with
-  `:CREATED:` carried by the UUIDv7 ids of new rows; the Trash's rows in
+  `:CREATED:` carried by the UUIDv7 ids of new rows (reversed 2026-11-20:
+  every heading writes `:CREATED:` again, built 2026-11-21); the Trash's rows in
   `.aleph/trash.org`; semantic vectors as int8; the Graph on a
   neighbourhood. See [EA](#ea--a-million-blocks) and
   [`plans/efficiency-refactor.md`](./plans/efficiency-refactor.md).
