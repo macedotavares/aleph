@@ -383,6 +383,34 @@ test('every place is a pin with its notes, opened by a click beside the map and 
   }
 })
 
+// The question's card keeps clear of the side pane (01a1fbe6-f9ae): with a page
+// open beside the map it sits inside the map's free part, left of the pane,
+// and a click on it answers.
+test('the first-open question stays in reach with a page open to the side', async () => {
+  const ws = await launchWith(PLACES, { env: { ALEPH_MAP_URL: 'http://127.0.0.1:9' } })
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Home')
+    await page.locator('.app-main .block-editor-input', { hasText: /^Coffee at Casa$/ }).first().click({ button: 'right' })
+    await page.locator('.block-context-menu-item', { hasText: 'Open to the side' }).click()
+    await expect(page.locator('.side-pane .hoist-title').last()).toHaveText('Coffee at Casa')
+    await gotoSection(page, 'Map')
+    await settled(page)
+    const ask = page.locator('.map-ask')
+    await expect(ask).toBeVisible()
+    // The card's transition over, then its box against the pane's left edge.
+    await page.waitForFunction(() => document.querySelector('.map-ask')?.getAnimations().length === 0)
+    await page.waitForTimeout(600)
+    const card = (await ask.boundingBox())!
+    const pane = (await page.locator('.side-pane').boundingBox())!
+    expect(card.x + card.width).toBeLessThanOrEqual(pane.x + 0.5)
+    await ask.getByRole('button', { name: 'Keep it offline' }).click()
+    await expect(ask).toHaveCount(0)
+  } finally {
+    await ws.close()
+  }
+})
+
 // The side pane's tabs (side-pane-tabs, docs/plans/side-pane-tabs.md): a pin
 // with a page already open to the side takes the Map tab, in front; the next
 // pin replaces the location and leaves no way back to it; Connect… on it adds
@@ -394,16 +422,13 @@ test('a pin with a page open to the side takes a tab of its own; the next pin re
     const side = page.locator('.side-pane')
     const strip = side.locator('.titlebar-tab .titlebar-tab-title')
     const front = side.locator('.titlebar-tab.is-active .titlebar-tab-title')
-    // The question's card first: it sits at the map's right edge, which a pane open beside it would cover.
-    await gotoSection(page, 'Map')
-    await settled(page)
-    await page.locator('.map-ask').getByRole('button', { name: 'Keep it offline' }).click()
     await gotoSection(page, 'Home')
     await page.locator('.app-main .block-editor-input', { hasText: /^Coffee at Casa$/ }).first().click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'Open to the side' }).click()
     await expect(side.locator('.hoist-title').last()).toHaveText('Coffee at Casa')
     await gotoSection(page, 'Map')
     await settled(page)
+    await page.locator('.map-ask').getByRole('button', { name: 'Keep it offline' }).click()
 
     // The first fit was made with no pane: the map is moved to where the open pane leaves Portugal in view.
     await jumpTo(page, -8.13, 39.66, 6)
