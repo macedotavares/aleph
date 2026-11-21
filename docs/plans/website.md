@@ -577,6 +577,8 @@ Either way, the names are replaced with invented ones first, and the current Git
 
 **Recommendation: A.** Your brief wants the site to show this wasn't a one-shot app, and a history anyone can read shows it.
 
+**Your answer, 2026-11-21: A, clean the past and keep it.** The website's build starts after the items you answered the same day, and the plan is approved.
+
 ### 2. The email the public commits show
 
 **What's decided, and why now.** Every commit shows an email address, and the public history will show it to anyone who copies the code.
@@ -590,6 +592,8 @@ Either way, the names are replaced with invented ones first, and the current Git
 **A case.** Someone clones the code and runs one command that lists every author's address.
 
 **Recommendation: GitHub's private address.** It gives the same credit with nothing to collect.
+
+**Your answer, 2026-11-21: GitHub's private address.**
 
 ### 3. The site's address
 
@@ -641,6 +645,8 @@ Either way, the names are replaced with invented ones first, and the current Git
 ### 6. Your work account (a confirmation)
 
 1,937 commits carry your work email, and the repository lived on your work account until 20 November. Some employment contracts give the employer rights over work made with its accounts or in its hours. Only you can check yours. The code goes public once you confirm nothing stands in the way.
+
+**Your answer, 2026-11-21:** "maybe it does. in any case, i'd rather not have my work email associated with commits", nor anything of your employer. So: no commit keeps the work address (the mailmap maps it to GitHub's private address); your employer's name joins Part 7's names list, in today's files and in the history; and the public repository starts fresh on GitHub, so the old pull requests from the work account stay in the private archive. Taking the name and the address out changes what people see. Who owns the work is the contract's question, so the code goes public only after you have checked it (an intellectual-property or inventions clause), and Parts 1 to 7 go ahead in private meanwhile.
 
 ## For CLAUDE.md
 
