@@ -205,6 +205,15 @@ U2 ✅ → U3a ✅ → T7 ✅ → T9 ✅ → P1 ✅ → S1 ✅ → S2 ✅ → S3
 → (phase 3's N1 to N3, then phase 4's shared node) → (phase 2's M6, M7 and M8) → VZ3
 ```
 
+**EA15 never pauses** (the author's word, 2026-11-21: "at least one worker on
+it at all times, and anything that might interfere waits"). Its next part is
+planned while the current one builds. Work that changes what its parts change
+(the writer and saves, loads and reloads, the trash file's format, migrations
+and `LOAD_VERSION`, the document between devices) waits until EA15b's parts
+are done; other work runs beside it, in its own worktree. While an EA15 worker
+measures, it holds a lock file, and every other worker's builds and test runs
+wait for it to go.
+
 Rationale:
 - **U2 first** (✅ shipped 2026-09-29; its rationale is archived).
 - **U3a next** (✅ shipped 2026-09-29; its rationale is archived).
