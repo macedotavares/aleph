@@ -209,6 +209,10 @@ pnpm --filter @aleph/site test:e2e    # Playwright, Chromium and WebKit, one wor
   `packages/site/test-results/`, which the next run clears.
 - WebKit's e2e needs the build Playwright names:
   `pnpm --filter @aleph/site exec playwright install webkit` once.
+- `public/og.png`, the picture a shared link shows, is made by hand when
+  the mark or the home page's description changes:
+  `MAKE_OG=1 pnpm --filter @aleph/site test:e2e og.spec.ts --project=chromium`.
+  An ordinary run skips that spec.
 - Nothing here touches the user's Aleph.
 
 ## The phone

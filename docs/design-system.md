@@ -558,8 +558,24 @@ from the app's tokens and adds its own.
   The bar itself never moves.
 - **The page frame**: a page's title and its description line, then its
   sections, each an anchored `h2` with its line under it (`Section.astro`),
-  the text to the measure and drawings to the wide column. A line written
-  ahead of the real words starts with a quiet "Draft" (`Draft.astro`).
+  the text to the measure and drawings to the wide column. The home page
+  opens with its hero instead: the mark large and the page's description
+  as the display line, the site's one breathing caret at its end, and no
+  other text above the sections.
+- **Pages from the CMS** (2026-11-21, Part 5). A page's words come from
+  `content/cms.json`. A row is a paragraph with its
+  note a quieter line (`.note`) under it; the rows under a row are a list
+  (`Rows.astro`), each item the app's bullet centred on its first line, a
+  level indented by a bullet and its gap, and held within 0.75px of its
+  line's capitals by `e2e/site.spec.ts`. A table (`Table.astro`) is a
+  frame on `--surface` with a `--surface-sunken` header, its first column
+  naming each row and staying in view as it scrolls inside the frame, its
+  note the caption. An image goes through `astro:assets`. A drawing is an
+  insert, mapped by name in `src/inserts/index.ts`; until it is drawn it
+  is a `Placeholder` frame naming it. "Commits by month" is bars in
+  `--accent`, a bar as tall as its month's share of the busiest, with a
+  text table behind it for a screen reader. A page that states a number
+  ends with "Numbers as of <day>." in the quiet note style.
 - **`AppWindow`**, a first stub of the drawn window: the window's lights,
   a sidebar of `--sidebar-material`, a page title and outline rows
   (`OutlineRow`, the app's bullets, the halo on a closed row). Below the
