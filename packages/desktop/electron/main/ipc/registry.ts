@@ -313,7 +313,10 @@ export const HANDLERS: Record<string, Handler> = {
   trash_block: (c, x) => trash.trashBlock(c, a(x, 'blockId')),
   // From the trash, or made again from what an undo took away (take-away.ts).
   restore_block: (c, x) => takeAway.bringBack(c, a(x, 'blockId')),
-  take_away_made: (c, x) => takeAway.takeAwayMade(c, a(x, 'blockId')),
+  take_away_made: (c, x) => {
+    takeAway.beginTaking(c.db)
+    return takeAway.takeAwayMade(c, a(x, 'blockId'))
+  },
   restore_template_declines: (c, x) => templateDeclines.restoreTemplateDeclines(c, a(x, 'blockId'), a<string[]>(x, 'sources')),
   trash_blocks: (c, x) => trash.trashBlocks(c, a(x, 'blockIds')),
   restore_blocks: (c, x) => trash.restoreBlocks(c, a(x, 'blockIds')),

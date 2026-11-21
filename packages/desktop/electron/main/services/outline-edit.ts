@@ -15,13 +15,14 @@ import { AppError, type Ctx } from './context.js'
 import { statement } from '../db/statements.js'
 import { deleteRendering } from './delete-rendering.js'
 import { restoreTaskFields } from './tag-tasks.js'
-import { bringBack, takeAwayMade } from './take-away.js'
+import { beginTaking, bringBack, takeAwayMade } from './take-away.js'
 import { convertToClone, getChildrenOf, getChildUnder, keepingOwnWrappers, movePlacement, reifyPlacementToWrapper } from './placements.js'
 import { applyChildTags, childTagsUnder } from './tag-children.js'
 import { lineageOf } from './tag-lineage.js'
 import { fillOnMove, unfillOnMove } from './field-from-parent.js'
 
 export function applyOutlineEdit(ctx: Ctx, edit: OutlineEdit): OutlineEditAnswer {
+  beginTaking(ctx.db)
   refuseNameSplit(ctx, edit)
   return ctx.db.transaction(() => ({ receipts: edit.ops.map((op) => applyOp(ctx, op)) }))()
 }

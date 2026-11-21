@@ -20,7 +20,7 @@ import { ELSEWHERE, KEPT_FROM, OWNED, bringBack, isHeld, takeAwayMade } from './
 import { trashBlock } from './trash.js'
 import { undoPasteRows, redoPasteRows, duplicateRows, pasteRows } from './paste-rows.js'
 import { applyOutlineEdit } from './outline-edit.js'
-import { newBlockId } from '@aleph/shared'
+import { generateNKeysBetween, newBlockId, type OutlineOp } from '@aleph/shared'
 import { copyRows } from './rows-clipboard.js'
 
 const STAMP = '[2026-11-01 Sun 09:00]'
@@ -261,6 +261,50 @@ describe('a made row an undo takes away', () => {
       applyOutlineEdit(ctx, { ops: [{ kind: 'restore', blockId, placementId, parentId: HOME, position: 'a5' }] })
       expect(ctx.db.prepare('SELECT 1 FROM trash WHERE block_id = ?').get(blockId)).toBeUndefined()
       expect(ctx.db.prepare('SELECT parent_id FROM placements WHERE id = ?').pluck().get(placementId)).toBe(HOME)
+    })
+  })
+
+  /** `n` rows to make under Home at the key, after `after`. */
+  const rowsToMake = (n: number, after: string) => {
+    const at = Date.now()
+    return generateNKeysBetween(after, null, n).map((position, i) => ({ blockId: newBlockId(at + i), placementId: randomUUID(), position }))
+  }
+  type Made = ReturnType<typeof rowsToMake>
+  const making = (rows: Made): OutlineOp[] =>
+    rows.map((r, i) => ({ kind: 'create', ...r, parentId: HOME, content: `pasted row ${i + 1}`, at: Date.now(), task: null }))
+  /** The undo of their making, last row first, as the window sends it. */
+  const unmaking = (rows: Made): OutlineOp[] =>
+    [...rows].reverse().map((r) => ({ kind: 'trash', blockId: r.blockId, placementId: r.placementId, parentId: HOME, made: true }))
+
+  // F12 (EA15b part 3): the session held 500 rows, so an undo of more dropped
+  // its own first rows as it went, and its redo, finding one missing, was
+  // refused whole.
+  it('a step of 600 rows taken away comes back whole', () => {
+    withCtx((ctx) => {
+      const { db } = ctx
+      const count = () => db.prepare('SELECT COUNT(*) FROM placements WHERE parent_id = ?').pluck().get(HOME) as number
+      const rows = rowsToMake(600, 'a5')
+      applyOutlineEdit(ctx, { ops: making(rows) })
+      expect(count()).toBe(601)
+      applyOutlineEdit(ctx, { ops: unmaking(rows) })
+      expect(count()).toBe(1)
+      expect(db.prepare('SELECT COUNT(*) FROM trash').pluck().get()).toBe(0)
+      applyOutlineEdit(ctx, { ops: rows.map((r) => ({ kind: 'restore', blockId: r.blockId, placementId: r.placementId, parentId: HOME, position: r.position })) })
+      expect(count()).toBe(601)
+    })
+  })
+
+  it('past 500 rows held, the oldest step’s rows go and the newest stays whole', () => {
+    withCtx((ctx) => {
+      const first = rowsToMake(300, 'a5')
+      const second = rowsToMake(300, first[first.length - 1]!.position)
+      applyOutlineEdit(ctx, { ops: making(first) })
+      applyOutlineEdit(ctx, { ops: making(second) })
+      applyOutlineEdit(ctx, { ops: unmaking(second) })
+      applyOutlineEdit(ctx, { ops: unmaking(first) })
+      const heldOf = (rows: Made) => rows.filter((r) => isHeld(ctx.db, r.blockId)).length
+      expect(heldOf(first)).toBe(300)
+      expect(heldOf(second)).toBe(200)
     })
   })
 

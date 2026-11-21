@@ -75,10 +75,29 @@ export const ELSEWHERE = new Set([
   'org_preamble', 'search_fts_paused', 'workspace_settings',
 ])
 
-/** How many undos' rows the session holds: past it, the oldest go (their redo then finds nothing to bring back). */
+/**
+ * How many rows the session holds for a redo. Past it the oldest steps' rows
+ * go (their redo then finds nothing to bring back); the step being taken
+ * stays whole whatever its size, so a redo finds every row its own undo took
+ * (F12, docs/plans/ea15-the-budgets.md, part 3).
+ */
 const HELD_MAX = 500
 
 const held = new WeakMap<Database, Map<string, TakenRows>>()
+
+/** The step each held row was taken in, and the step being taken now. */
+const steps = new WeakMap<Database, { now: number; of: Map<string, number> }>()
+
+function stepsOf(db: Database): { now: number; of: Map<string, number> } {
+  let step = steps.get(db)
+  if (step === undefined) steps.set(db, (step = { now: 0, of: new Map() }))
+  return step
+}
+
+/** A call that may take rows away begins: what it takes is one step's. */
+export function beginTaking(db: Database): void {
+  stepsOf(db).now += 1
+}
 
 function heldOf(db: Database): Map<string, TakenRows> {
   let map = held.get(db)
@@ -272,7 +291,15 @@ export function takeAwayMade(ctx: Ctx, blockId: string): 'taken' | 'trashed' {
   })()
   const map = heldOf(db)
   map.set(blockId, taken)
-  while (map.size > HELD_MAX) map.delete(map.keys().next().value!)
+  const step = stepsOf(db)
+  step.of.set(blockId, step.now)
+  // Past the bound the oldest steps' rows go; the step being taken stays whole.
+  while (map.size > HELD_MAX) {
+    const oldest = map.keys().next().value!
+    if (step.of.get(oldest) === step.now) break
+    map.delete(oldest)
+    step.of.delete(oldest)
+  }
   ctx.requestOrgSync()
   return 'taken'
 }
@@ -291,6 +318,7 @@ export function bringBack(ctx: Ctx, blockId: string): RestoredBlock {
     }
   })()
   held.get(db)!.delete(blockId)
+  steps.get(db)?.of.delete(blockId)
   reconcileLibraryFilingOf(ctx, valueTargets(db, subtree(db, blockId)))
   // A copy of a Template row made again under its node: the node takes its
   // row again (docs/plans/template-rows-you-delete.md).

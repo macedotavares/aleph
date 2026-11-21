@@ -64,7 +64,7 @@ import { calendarDepth, duplicateText } from './rows-clipboard.js'
 import { routeUnderTag } from './tag-containers.js'
 import { fieldRowId } from './tag-fields.js'
 import { restoreBlock, trashBlock } from './trash.js'
-import { bringBack as bringBackTaken, isHeld, takeAwayMade } from './take-away.js'
+import { beginTaking, bringBack as bringBackTaken, isHeld, takeAwayMade } from './take-away.js'
 import { applyChildTags } from './tag-children.js'
 import { fillOnMove, unfillOnMove } from './field-from-parent.js'
 import { setTrailQuestionFromOrg } from './trail-question.js'
@@ -180,6 +180,7 @@ export function duplicateRows(ctx: Ctx, request: DuplicateRowsRequest): PastedRo
 
 /** Take a paste back: its rows to the trash, its placements gone, a cut's rows back where the cut left them. */
 export function undoPasteRows(ctx: Ctx, receipt: PasteReceipt): void {
+  beginTaking(ctx.db)
   const { db } = ctx
   db.transaction(() => {
     for (const row of [...receipt.restored].reverse()) {
