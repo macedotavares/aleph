@@ -211,7 +211,9 @@ gives it Created, newest first.
 
 Version history is git, kept out of sight: one repo per workspace in app data
 (`workspaces/<key>/history.git`), each version a tree of the folder's org files, a commit
-hashing the files that changed since HEAD alone, and every version carried in the folder
+hashing the files that changed since HEAD alone (a large version's changed files are
+scanned for its message in the jobs process, `history/version-scan.ts`, beside its
+queue), and every version carried in the folder
 in `.aleph/history/`, a git bundle a month holding what the months before it lack (EA12d),
 from which an open with no repo rebuilds it, reading them in order (V2).
 With other computers in the folder there is one History (EA13c): the computer that writes
@@ -240,7 +242,8 @@ The write path is (`docs/plans/org-sync-refactor.md`):
   and a large file is written in one request (`writeWhole`). `org-sync/org-writer.test.ts` holds every file of the folder, after each save,
   equal to a full render, and joined into the text the index renders whole: extend it,
   and the triggers and `touchedFiles` in `org-writer.ts`, when a heading's text reads a
-  new table or another block's fact. Each write records each file it wrote in the index
+  new table or another block's fact; `touchedFiles` reaches a tag whose task setting
+  names a changed block. Each write records each file it wrote in the index
   (`org_files`): its git blob id, size and time. The idle check renders the files the
   saves wrote since it last ran, each alone from the index (`org-sync/file-scope.ts`,
   `renderFiles`: a file's blocks found from its node down, with what their text reads
@@ -250,10 +253,26 @@ The write path is (`docs/plans/org-sync-refactor.md`):
   A value whose label follows its node writes the node's name, so a rename writes the
   node's row alone (EA15b part 2): the save writes the node's heading, `labels_behind`
   lists the node, and once the writes pause the session asks the writer for its
-  holders' headings a step at a time (`stepLabels`, a few files a step, each a save
-  of its own, a write in between going first). A node leaves the list with the
-  landing of the step that wrote its last holder (`landed`), so a quit, which writes
-  as far as half its hold allows, or a crash resumes at the next launch. What reads
+  holders' headings a step at a time (`stepLabels`, a few files a step, sized to its
+  files, a node's first steps smaller; a step renders its holders into the writer's
+  kept files and writes nothing, and one save lands what the steps rendered about once
+  a second, at eight files, or at their end (`landSteps`), after asking the folder as
+  any save does; a write in between going first, its save taking them too). A node
+  leaves the list with the landing of the save that wrote its last holder (`landed`);
+  the rows rendered and not yet written live in the writer alone (`unsaved`,
+  `ahead()`), so a crash loses no more than a second of rendering, and everything that
+  waits for the list waits for them too (`labelsBehind`). A quit, which writes as far
+  as half its hold allows, or a crash resumes at the next launch. While a node is
+  listed, the names its holders' files may still hold are kept in
+  `labels_behind_names` (migration v42: the name from before by the trigger, each name
+  a render writes by the writer), and written out as `.aleph/labels-behind.json` by
+  the computer that writes the files, before the files of each save and after the
+  landing that clears a node. A label read from a file for a listed node follows it
+  when it is one of those names (`followBehind`, `services/labels-behind.ts`): a load
+  takes the note as `behind`, a reload reads the index's list and lists a rename it
+  makes itself (`listBehind`). The index is what a load of the files with the note
+  builds: `reload.test.ts` holds a reload to that, and `labels-catch-up.test.ts` a
+  rebuild after a quit mid-catch-up. What reads
   the folder whole waits for the list to empty as it waits for a save in flight: the
   idle check and the check at quit, History's next version (`versionWaits`: no version
   holds a file half caught up, and the one after the catch-up takes every file the
@@ -261,7 +280,8 @@ The write path is (`docs/plans/org-sync-refactor.md`):
   the rebuild behind the window starts after). `org-writer.test.ts` holds the files
   before the catch-up to a full render but for those holders' labels, and after it to
   the render; `labels-catch-up.test.ts` holds the session's steps, quit, waits and
-  relaunch.
+  relaunch, and `labels-steps.test.ts` the landings, a write and an edit from outside
+  between steps, and the quit.
   Each call's writes reach every window as one change set, what they changed by kind
   (EA6, `docs/plans/ea6-every-write-says-what-it-changed.md`), recorded by temporary
   triggers beside the writer's (`change-sets.ts`): a table a window shows joins
