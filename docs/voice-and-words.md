@@ -134,6 +134,48 @@ These follow in the label pass:
   named) sit side by side in Settings. The rewrite keeps "where you are" for
   the first.
 
+## The website
+
+The project's site ([plans/website.md](./plans/website.md)) takes its words
+from the CMS node in the workspace. Claude drafts them to this section, and
+Miguel rewrites and approves them in Aleph. Everything above holds: the
+voice, the words, the mechanics. Miguel's brief for the site adds to it.
+
+- **Friendly, candid, no hype.** Write as a person who made something and
+  says what it is. No forced excitement, no jokes, no cute asides. Say plainly
+  what is missing.
+  - Do: "Aleph runs on the Mac. Windows and Linux builds exist, and nobody
+    has tested them yet."
+  - Don't: "Coming soon to every platform!"
+- **True today, or dated.** A claim about Aleph describes what the code
+  does now. Anything planned names its phase: "Publishing comes in phase 3."
+  A row in a comparison that Aleph lacks reads "Not yet", with the phase.
+- **Who speaks.** The maker's story ("How it's made", "Get involved") is
+  Miguel's, in the first person: "I". Every other page names Aleph and
+  speaks to the reader as "you". "We" is left out: one person makes Aleph.
+- **Front-load.** A page's description, a section's first row and a
+  paragraph's first sentence each carry the point. A reader who stops there
+  has the gist.
+- **One idea per sentence, two to four sentences per paragraph.** A row in
+  the CMS is a paragraph. A list is a row's children.
+- **Show with an example.** A concrete case carries a claim.
+  - Do: "Type #book on a line, and it gains Author and Year."
+  - Don't: "Flexible metadata for every note."
+- **Headings in sentence case**, short, and readable on their own: a reader
+  scanning the headings alone should follow the page.
+- **Numbers** are Org macros from the facts the export reads
+  (`{{{commits}}}`), never typed by hand, and a page that states one says
+  when it was counted.
+- **Links** are named by where they go ("the code on GitHub", "Try Aleph").
+  "Click here" and "this link" are left out. Another tool is named by its own
+  name, linked to its own site, the first time each page names it.
+- **Other tools.** The glossary's words hold, and "competitor" is left out.
+  A comparison says what each tool does, read from its own site on a stated
+  date, with the rows where others do more kept in.
+- **No private names.** No person, client or company from the workspace
+  appears on the site. Examples use invented names, or books and authors in
+  the public domain.
+
 ## Open
 
 - **clone:** a node shown in several places. The copy can avoid the word
