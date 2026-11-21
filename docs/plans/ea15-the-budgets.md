@@ -1198,6 +1198,26 @@ For the main session to apply with you, once the piece is built:
 - After it: "While a node is listed, the names its holders' files may still hold are kept in `labels_behind_names` (migration v42: the name from before by the trigger, each name a render writes by the writer), and written out as `.aleph/labels-behind.json` by the computer that writes the files, before the files of each save and after the landing that clears a node. A label read from a file for a listed node follows it when it is one of those names (`followBehind`, `services/labels-behind.ts`): a load takes the note as `behind`, a reload reads the index's list and lists a rename it makes itself (`listBehind`). The index is what a load of the files with the note builds: `reload.test.ts` holds a reload to that, and `labels-catch-up.test.ts` a rebuild after a quit mid-catch-up."
 - In the writer's paragraph: "`touchedFiles` reaches a tag whose task setting names a changed block."
 
+**Part 2d, built 2026-11-20 and 21** (three runs by an executor on Fable, each checked by the session before it came to main: 7f3b9984, 7ea2d220, 601b1c84, e35bf342, 4efaef4e, 2d4ed4ff, 3fcdaa29, f786fcb7, 760ae875, 5761659c, 36ccd269, 5922d07b, 93b79732). Steps 1 to 10 as planned, with two corrections from the build written into the steps (step 5's read-ahead case, step 8's note assertion) and one from the review of run 2: the note is written before the trash file in `commit` too. The probe (`audit/rename.spec.ts`, `AUDIT_SPEC=rename.spec.ts`), renaming `terminado` on showoff grown, no divergence, no trash lag, no failed save thread and no step with nothing to write in any run:
+
+| | 28k (3,758 holders) | 56k (7,514), two runs | 100k (14,087) | Budget | Before part 2d at 100k |
+|---|---|---|---|---|---|
+| A word typed: the main process's longest hold | 48 ms | 90 / 96 ms | 191 ms | 250 ms | 1,746 ms |
+| The edit's end and the catch-up: the longest hold | 184 ms | 242 / 260 ms | **460 ms** | 250 ms | 1,638 ms |
+| Steps | 18 | 40 | 120 | | 92 |
+| A step on the main process, median / slowest | 31 / 47 ms | 27 / **56** and 28 / **58** ms | 31 / **180** ms | 50 ms | 113 / 1,630 ms |
+| Steps over 50 ms | 0 | 1 / 1 | 2 | 0 | 91 |
+| A step from its start to its landing, median / slowest | 47 / 75 ms | 52 / 104 ms | 81 / 230 ms | | |
+| Bytes landed in the folder | not counted | 260 MB, the 10.7 MB month 20 times | 1,792 MB, the 20.1 MB month 81 times | | |
+
+The budget is read against the main process's time, as this plan's tables are; a step's start to landing now holds the save thread's and the staged writes' time, when the main process is free. Two of the plan's stop conditions were met, so it stops here for its last misses, written as the next work:
+
+- **The first marked step is 56 to 58 ms at 56k and 57 ms at 100k** (47 at 28k). Its profile puts it in cold reads: `planStep`'s `findHeading` and `readPlaces` 11 ms, `renderHeld`'s statements 25 ms where later steps take about 10; the steps after it run 22 to 38 ms. The plan's calibration was not applied: it would loosen the model (`renderMsPerMb` 0.08 for 1.2) and leave the first step as it is. One more step at 100k took 180 ms (89 holders on the 20.1 MB month, its neighbours 28 to 36 ms), with no profile to name it.
+- **History's version after the catch-up holds the main process** (F2): at 56k one run of 283 ms, `scanFile` and `scanSections` 182 ms, `parseBatch` 39 ms and the text's `Buffer.from` 33 ms; at 100k the 460 ms is the same by scale, not profiled there.
+- Filed in the ledger: E39, the reads a node's save still makes of its holders (typing at 100k is 191 ms, of it the References' `read_entries_windows`, 7 calls and 1,251 ms over the probe); E40, the bytes a catch-up lands (1.79 GB at 100k, and as much again in Aleph's copies), which part 2e takes (your answer, above).
+
+The plan's other expectations met otherwise: the edit's end at 28k is 184 ms where it expected under 100; the 20.1 MB month takes 89 holders a step at 28 to 36 ms where it expected 73 at 35 to 45. Next: part 2e (a step renders, a save lands about once a second), measured first, with the first step's cold reads and History's scan off the main process beside it; F8 and F9 stay filed apart.
+
 ### Part 8, E28 and E29 with E21: the workspace's large jobs in a process of their own (planned 2026-11-15)
 
 **What stands in the way today.** Three jobs run on the main process from

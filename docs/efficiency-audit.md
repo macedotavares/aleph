@@ -1124,6 +1124,15 @@ save of its own. At a node 10,000 values name, in a file of 50,000 rows
 process; the edit's end 0.3 ms (`value-labels.test.ts`). Still open: the
 probe at 100k and 500k.
 
+**Measured again 2026-11-21, after part 2d** (`audit/rename.spec.ts`, the
+plan's "Part 2d, built"): renaming `terminado`, 14,087 holders at 100k, a
+word typed holds the main process 191 ms (1,746 before 2d; the budget 250);
+the catch-up runs 120 steps of a median 31 ms on the main process, two over
+50 ms (the first, cold, 57 ms, and one of 180 ms); the edit's end and the
+catch-up hold it 460 ms at most, History's version after the catch-up
+(`scanFile`, `scanSections`) the part over budget. Left: those two, E39 and
+E40, for part 2e.
+
 ### E23 — A page that gives way to another lays the page out once a row *(high, every page change)*
 
 Found 2026-11-11 from your Inbox: on four of your pinned pages the title
@@ -1439,6 +1448,32 @@ since part 8, so the main process counts none; the first picker reads the
 counts. A past version History opens skips the count (`days: false`).
 `day-rows.test.ts` holds that a load leaves no whole count to the first
 read.
+
+### E39 — A node's save still reads its holders' rows for what a page shows *(medium, grows with values)*
+
+Found 2026-11-21 by EA15b part 2d's probe ([`plans/ea15-the-budgets.md`](./plans/ea15-the-budgets.md),
+"Part 2d, built"). With the document's translator no longer reading every
+holder, a word typed in a node 14,087 values name holds the main process
+191 ms at 100k: the node page's References read every holder at each read
+(`read_entries_windows`, 7 calls and 1,251 ms over the probe, about 160 ms
+a call; `holderRefs`, `services/placements.ts`), the task boxes' check
+33 ms, the kept searches' field lookup (`SearchKeeper.fieldsNaming`) 15 ms,
+and the edit's end's read of every value naming the node with a label of
+its own (`settle_labels`) 78 ms at 56k with a cold cache. Under budget at
+100k today; each grows with the holders. **Fix**, to plan: the References'
+count and window read by index over the holders, and the edit's end's read
+by the labels that differ alone. **Test**: a word typed in a node 100,000
+values name within 250 ms.
+
+### E40 — A catch-up writes its largest file once a step *(medium at scale, every rename)*
+
+Found 2026-11-21 by the same probe. Each catch-up step is a save of its
+own, so a large file holding many of a renamed node's holders is written
+once a step: at 100k, 1.79 GB landed in the folder (the 20.1 MB month 81
+times), and as much again in Aleph's copies, for one rename; at 56k
+260 MB. iCloud syncs each version. **Fix**, your answer of 2026-11-20:
+part 2e, steps that render with a save landing about once a second,
+measured first. **Test**: one rename at 100k lands each file a few times.
 
 ### E37 — A portal opened every row under its node *(critical)*
 
