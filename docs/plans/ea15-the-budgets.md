@@ -1873,8 +1873,29 @@ instant. So EA15d holds the waits whose work no fix shortens:
 - a view still past the view gate's 300 ms after EA15b, if the million finds
   one.
 
-Its states and motion are planned with you once EA15a's numbers say how long
-each wait is. Nothing is built before.
+Added 2026-11-21, from your question that day ("if at some point things
+inevitably start to feel slow, we gotta think of how the *UI* mitigates
+that"):
+
+- Rebuild Index, which waits with progress (your answer of 2026-11-15), as
+  another phase of the window's state at launch;
+- an import, once phase 3 brings one: thousands of pages arriving at once,
+  each month's file as large as what it brings;
+- work that runs behind a usable window and changes what it shows as it
+  lands: the semantic index's first build (Related and searches by meaning
+  fill in as it goes, hours at a million), another computer's large change
+  taken in steps, a rename's files catching up. None blocks you, so none
+  takes a loading state; whether Aleph says it's working, and where, is
+  the question to plan;
+- a quit that waits on such work longer than a moment.
+
+Part 8 built the plumbing: the session's `opening` status, progress from
+the jobs process, and a plain screen (`WorkspaceOpening.tsx`) standing in
+until this design. The words follow `docs/voice-and-words.md`.
+
+Its states and motion are planned with you once EA15a's numbers, and the
+million's after EA15b, say how long each wait is. Nothing more is built
+before.
 
 ## Decide first
 
