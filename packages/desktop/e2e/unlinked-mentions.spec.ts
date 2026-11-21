@@ -33,3 +33,38 @@ test('Link this turns a plain mention of the page into a link', async () => {
     await ws.close()
   }
 })
+
+// A name inside a web address is no mention (01a1fe44-a): "Link this" would
+// have broken the address.
+const PORTO = 'um000000-0000-4000-a000-000000000011'
+const ADDRESS_ROW = 'um000000-0000-4000-a000-000000000012'
+const ADDRESS_ONLY = 'um000000-0000-4000-a000-000000000013'
+
+const PORTO_ORG = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Porto
+${drawer(PORTO)}*** see https://porto.example/guide and Porto
+${drawer(ADDRESS_ROW)}*** only https://porto.example/guide
+${drawer(ADDRESS_ONLY)}`
+
+test('Link this skips a name inside a web address and leaves the address as written', async () => {
+  const ws = await launchWith(PORTO_ORG)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    await page.locator(`.outline-item-row[data-row-block-id="${PORTO}"] .outline-item-bullet`).first().dblclick()
+    await expect(page.locator('.hoist-title')).toHaveText(['Porto'])
+    const unlinked = page.locator('.references-subsection', { hasText: 'Unlinked mentions' })
+    await unlinked.locator('.disclosure-toggle, button').first().click()
+    await expect(unlinked.locator(`.outline-item-row[data-row-block-id="${ADDRESS_ONLY}"]`)).toHaveCount(0)
+    const buttons = unlinked.locator('.references-entry-link-button', { hasText: 'Link this' })
+    await expect(buttons).toHaveCount(1)
+    await buttons.click()
+    await expect
+      .poll(() => workspaceText(ws.dir))
+      .toContain(`see https://porto.example/guide and [[id:${PORTO}][Porto]]`)
+    expect(await workspaceText(ws.dir)).toContain('only https://porto.example/guide')
+  } finally {
+    await ws.close()
+  }
+})

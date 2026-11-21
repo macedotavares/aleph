@@ -6,7 +6,7 @@
 // above is routing only (rule §1/§2).
 
 import { randomUUID } from 'node:crypto'
-import { MADE_HERE, newBlockId } from '@aleph/shared'
+import { MADE_HERE, blankLinkSpans, newBlockId } from '@aleph/shared'
 import { holderSections } from './tag-field-settings.js'
 import { Buffer } from 'node:buffer'
 import {
@@ -2545,8 +2545,7 @@ export function unlinkedAmong(ctx: Ctx, blockId: string): ((ids: readonly string
     // The rule the list's query asks of the index, asked of each row's text.
     for (const [id, content] of rows) {
       if (content.includes(linkedMarker)) continue
-      const words = searchText(content, null).split(' ')
-      if (match.names.some((name) => holdsInOrder(words, name))) found.add(id)
+      if (namesOutsideLinks(content, match.names)) found.add(id)
     }
     return found
   }
@@ -2608,7 +2607,19 @@ function unlinkedPlaces(ctx: Ctx, blockId: string): string[] {
   ) as Array<[string, string]>
 
   // 3. Those with no formal link to the block yet.
-  return rows.filter(([, content]) => !content.includes(linkedMarker)).map(([place]) => place)
+  // And a name outside every link and address: inside one, "Link this" has
+  // nowhere to put the link.
+  return rows.filter(([, content]) => !content.includes(linkedMarker) && namesOutsideLinks(content, match.names)).map(([place]) => place)
+}
+
+/**
+ * Whether `content` says one of `names` (as words, whole and in order) at a
+ * place a link can go: outside every link and address (`linkSpans`), the
+ * spans `linkUnlinkedMention` skips too. A text with none reads as it is.
+ */
+function namesOutsideLinks(content: string, names: readonly string[][]): boolean {
+  const words = searchText(blankLinkSpans(content), null).split(' ')
+  return names.some((name) => holdsInOrder(words, name))
 }
 
 /**

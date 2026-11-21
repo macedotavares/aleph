@@ -60,7 +60,7 @@ import {
   indexToKey,
   normalizeNote,
 } from '@aleph/org'
-import { ANCHOR_BLOCK_IDS, newBlockId, yearBlockId, monthBlockId, dayBlockId, CODE_KIND, QUOTE_KIND, TRAIL_KIND, WordMatch, canonicalTagName, matchesWords, rankByWords, searchWords, startsWithWords, typedWords, wordMatchOf, type Typed, dayHeading, formatOrgLink, formatRepeater, liveVariablesFor, monthHeading, optionsApply, parseOrgDate, readDayHeading, readMonthHeading, readYearHeading, repeaterOf, type SystemVariableId, zonedInstant } from '@aleph/shared'
+import { ANCHOR_BLOCK_IDS, newBlockId, yearBlockId, monthBlockId, dayBlockId, CODE_KIND, QUOTE_KIND, TRAIL_KIND, WordMatch, linkSpans, canonicalTagName, matchesWords, rankByWords, searchWords, startsWithWords, typedWords, wordMatchOf, type Typed, dayHeading, formatOrgLink, formatRepeater, liveVariablesFor, monthHeading, optionsApply, parseOrgDate, readDayHeading, readMonthHeading, readYearHeading, repeaterOf, type SystemVariableId, zonedInstant } from '@aleph/shared'
 import { notCode } from './code-blocks.js'
 import { deferLabels, keepRelabelReceipt, relabelRename, takeDeferredLabels } from './labels.js'
 import { copyTrailQuestion } from './trail-question.js'
@@ -1991,9 +1991,9 @@ export function createLinkTarget(ctx: Ctx, content: string): BlockWithPlacement 
  * Link the first whole-word, case-insensitive occurrence of any of the
  * target's names in `sourceBlockId`'s content: its text, or one of its
  * other names (docs/plans/other-names.md), the longer where two start at one
- * place. The link is labelled with the words as written. Spans already
- * inside an `[[id:...]]` link are skipped, so the operation is idempotent
- * against repeat clicks. Returns the updated block.
+ * place. The link is labelled with the words as written. Spans inside a
+ * link or an address (`linkSpans`) are skipped, so the operation is
+ * idempotent against repeat clicks and never breaks an address. Returns the updated block.
  */
 export function linkUnlinkedMention(
   ctx: Ctx,
@@ -2092,7 +2092,7 @@ function isCharBoundary(s: string, idx: number): boolean {
 
 /**
  * Find the first whole-word, case-insensitive occurrence of `label` in
- * `content` that is not already inside an `[[id:...]]` link, and replace
+ * `content` that is not inside a link or an address, and replace
  * it with `[[id:<targetId>][<matched>]]`. The matched casing from the
  * source is preserved as the link label so the visible text doesn't
  * shift. Returns null if no unlinked occurrence exists.
@@ -2125,7 +2125,9 @@ function findFirstWholeWord(content: string, label: string): { start: number; en
   const n = labelLower.length
   const total = lower.length
 
-  let skipUntil: number | null = null
+  // A name inside an address or a link is no mention to link (`linkSpans`).
+  const spans = linkSpans(content)
+  let span = 0
 
   // Iterate at character boundaries only.
   for (let i = 0; i < content.length; ) {
@@ -2138,21 +2140,10 @@ function findFirstWholeWord(content: string, label: string): { start: number; en
     if (i + n > total) {
       break
     }
-    // If we're inside an existing org link span, skip past it.
-    if (skipUntil !== null) {
-      if (i < skipUntil) {
-        advance()
-        continue
-      }
-      skipUntil = null
-    }
-    if (content.startsWith('[[id:', i)) {
-      const close = content.indexOf(']]', i)
-      if (close !== -1) {
-        skipUntil = close + 2
-        advance()
-        continue
-      }
+    while (span < spans.length && spans[span]![1] <= i) span++
+    if (span < spans.length && spans[span]![0] <= i) {
+      i = spans[span]![1]
+      continue
     }
     // Whole-word boundary check + case-insensitive match.
     const end = i + n

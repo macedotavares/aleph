@@ -19,6 +19,7 @@ import { join } from 'node:path'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import type { Ctx } from './context.js'
+import { linkUnlinkedMention } from './blocks.js'
 import { getUnlinkedMentions, mentionsUnlinked } from './placements.js'
 
 const STAMP = '[2026-09-29 Tue 10:00]'
@@ -31,6 +32,8 @@ const TAG = 'aa000000-0000-4000-a000-000000000004'
 const PROJECT_NOTE = 'aa000000-0000-4000-a000-000000000005'
 const MEETING = 'aa000000-0000-4000-a000-000000000006'
 const FILED = 'aa000000-0000-4000-a000-000000000007'
+const PORTO = 'aa000000-0000-4000-a000-000000000008'
+const URL_ROW = 'aa000000-0000-4000-a000-000000000009'
 
 const SOURCE =
   `* Root\n${drawer('00000000-0000-0000-0000-000000000001')}` +
@@ -38,6 +41,8 @@ const SOURCE =
   `*** Pessoas\n${drawer(PESSOAS)}` +
   `*** Falar com as pessoas da equipa\n${drawer(NOTE)}` +
   `*** O projeto novo\n${drawer(PROJECT_NOTE)}` +
+  `*** Porto\n${drawer(PORTO)}` +
+  `*** Uma morada\n${drawer(URL_ROW)}` +
   `*** Rever as pessoas  :projeto:\n${drawer(FILED)}` +
   `** Reunião\n${drawer(MEETING)}` +
   `*** [[id:${FILED}][Rever as pessoas]]\n` +
@@ -107,6 +112,42 @@ describe('a pause reads unlinked mentions again', () => {
       // A block linking the page is no unlinked mention.
       ctx.db.prepare('UPDATE blocks SET content = ? WHERE id = ?').run(`Falar com as [[id:${PESSOAS}][pessoas]]`, NOTE)
       expect(mentionsUnlinked(ctx, PESSOAS, [NOTE])).toBe(false)
+    })
+  })
+})
+
+describe('a name inside an address is no unlinked mention (01a1fe44-a)', () => {
+  const ADDRESSES = [
+    'see https://porto.example/guide',
+    'see http://porto.example/guide.',
+    'see www.porto.example',
+    'see [[https://example.com/a][Porto guide]]',
+    'see [[https://porto.example/guide]]',
+    'see [[file:/docs/Porto.pdf][Porto]]',
+    'see [[id:aa000000-0000-4000-a000-000000000001][a Porto trip]]',
+  ]
+  const listed = (ctx: Ctx) => getUnlinkedMentions(ctx, PORTO, 50, 0).entries.map((e) => e.block.id)
+  const say = (ctx: Ctx, text: string) => ctx.db.prepare('UPDATE blocks SET content = ? WHERE id = ?').run(text, URL_ROW)
+
+  for (const text of ADDRESSES) {
+    it(`lists no row that reads "${text}", and the splice finds nothing to link`, () => {
+      withCtx((ctx) => {
+        say(ctx, text)
+        expect(listed(ctx)).not.toContain(URL_ROW)
+        expect(mentionsUnlinked(ctx, PORTO, [URL_ROW])).toBe(false)
+        expect(() => linkUnlinkedMention(ctx, URL_ROW, PORTO)).toThrow()
+      })
+    })
+  }
+
+  it('lists a row with an address and a plain mention, and links the plain one', () => {
+    withCtx((ctx) => {
+      const text = 'see https://porto.example/guide and [[https://x.org/Porto][a page]] and Porto'
+      say(ctx, text)
+      expect(listed(ctx)).toContain(URL_ROW)
+      expect(mentionsUnlinked(ctx, PORTO, [URL_ROW])).toBe(true)
+      const { content } = linkUnlinkedMention(ctx, URL_ROW, PORTO)
+      expect(content).toBe(`see https://porto.example/guide and [[https://x.org/Porto][a page]] and [[id:${PORTO}][Porto]]`)
     })
   })
 })
