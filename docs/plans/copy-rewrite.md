@@ -40,6 +40,13 @@ The audit's ten sections are the stages, one at a time.
    guide can't settle gets a question under the section, for Miguel.
 2. **Review.** Miguel reads the section in the audit and answers in it. Only
    approved strings reach the app.
+   *Amended 2026-11-21, at his word: "i won't do the copy review. i'll trust
+   you to improve it without my assistance, and if that goes wrong then the
+   next pass will have me review."* This pass applies each section's proposals
+   with no review. A string the guide can't settle is decided by the session,
+   named in the section's commit as "taken as" with its reason. He judges the
+   result in the app, and the next pass comes back to his review if it goes
+   wrong.
 3. **Apply.** One commit per section. Each string changes where it's written:
    the renderer, the main process (errors that reach the screen, the version
    summaries, the conflict lines written into the files), `@aleph/shared`,
