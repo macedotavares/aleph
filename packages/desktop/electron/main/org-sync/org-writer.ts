@@ -23,17 +23,19 @@
 // 2, E22, docs/plans/ea15-the-budgets.md). A rename writes the node's row
 // alone, and `labels_behind` lists the node (migration v40). Its holders'
 // headings keep the old name until the writes pause; then the session asks
-// for the catch-up a step at a time (`stepLabels`), each step marking a few
-// files' holders for the next render, and a node leaves the list with the
-// landing of the step that wrote its last holder (`landed`), so a crash or a
-// quit resumes at the next launch. A step is sized to its files (`planStep`,
+// for the catch-up a step at a time (`stepLabels`). A step renders a few
+// files' holders into the files the writer keeps and writes nothing (EA15b
+// part 2e): the next save, whichever asks for it, takes every file the
+// steps rendered (`unsaved`), and a node leaves the list with the landing of
+// the save that wrote its last holder (`landed`), so a crash or a quit
+// resumes at the next launch. A step is sized to its files (`planStep`,
 // EA15b part 2d): one that reads the holders' list, or a large file's copy,
-// marks nothing.
+// renders nothing.
 
 import type { Database, Statement } from 'better-sqlite3'
 import { HOME_FILE, LIBRARY_BLOCK_ID, ROOT_BLOCK_ID, libraryFile, monthFile, yearFile, type HeadingCut } from '@aleph/org'
 import { readMonthHeading, readYearHeading } from '@aleph/shared'
-import { FilesCarry, HeldFile, IndexFiles, renderHeld, type WalkChanges } from './file-scope.js'
+import { FilesCarry, HeldFile, IndexFiles, noChanges, renderHeld, type WalkChanges } from './file-scope.js'
 import { readIndexZone, readOrgFileRecords } from '../org-file-state.js'
 import { definitionKeys } from './serialize-data.js'
 import { renderFolder } from './sync.js'
@@ -178,10 +180,11 @@ export const STEP_COSTS: StepCosts = {
 
 /**
  * What a step of the catch-up did: read a part of a node's holders, read
- * the copy of a large file, cut it by heading, or marked holders for the
- * next render. Only a step that marked has anything to save.
+ * the copy of a large file, cut it by heading, or rendered holders into the
+ * files the writer keeps (EA15b part 2e): only a step that rendered leaves
+ * anything to save.
  */
-export type LabelStep = 'gathered' | 'read' | 'primed' | 'marked'
+export type LabelStep = 'gathered' | 'read' | 'primed' | 'rendered'
 
 /** A step's plan: a large file to read and cut before any step renders it, or the holders to mark by their heading's file. */
 export type StepPlan = { kind: 'prime'; path: string } | { kind: 'mark'; byFile: Map<string, string[]>; taken: number }
@@ -328,11 +331,17 @@ export class OrgWriter {
   /** The nodes the step asked for since the last render finishes. */
   private stepped: LabelsWritten = []
   /**
-   * The holders the steps marked since the last render, by the file their
+   * The holders the steps rendered since the last render, by the file their
    * heading is in: a value's label is written in its holder's drawer alone,
    * so that file is all a step renders (EA15b part 2d).
    */
   private relabel = new Map<string, string[]>()
+  /**
+   * The files a step rendered that no save has taken (EA15b part 2e), each
+   * with the kept file that holds its text: ahead of the folder by the
+   * holders `relabel` lists for it. Kept until a save takes them (`keep`).
+   */
+  private unsaved = new Map<string, HeldFile>()
   /**
    * The nodes whose catch-up started since the last render: the trash file
    * hears them, and writes the rows in it that name one (F5, EA15b part 2d).
@@ -343,8 +352,8 @@ export class OrgWriter {
    * (EA15b part 2d). A render between the two drops it: its save may have
    * moved the copy.
    */
-  private ahead: { path: string; text: string } | null = null
-  /** What the last step that marked nothing read: the session's log line. */
+  private readAhead: { path: string; text: string } | null = null
+  /** What the last step read or rendered: the session's log line. */
   private lastRead: { rows: number; path: string | null; bytes: number } = { rows: 0, path: null, bytes: 0 }
 
   /**
@@ -439,17 +448,34 @@ export class OrgWriter {
    * writer not recording says so, since it can't tell.
    */
   changed(): boolean {
-    return this.forced !== null || this.relabel.size > 0 || this.anyChange === null || this.anyChange.get() === 1
+    return this.forced !== null || this.anyChange === null || this.anyChange.get() === 1
+  }
+
+  /**
+   * Whether the catch-up's steps rendered holders, or finished a node, that
+   * no render has taken (EA15b part 2e): a save has something of theirs to
+   * land.
+   */
+  ahead(): boolean {
+    return this.relabel.size > 0 || this.stepped.length > 0
+  }
+
+  /** The files the steps rendered that no save has taken, and their texts' length. */
+  get aheadOf(): { files: number; chars: number } {
+    let chars = 0
+    for (const file of this.unsaved.values()) chars += file.text?.length ?? 0
+    return { files: this.unsaved.size, chars }
   }
 
   /**
    * Whether a renamed node's holders still write its old name somewhere
    * (EA15b part 2c): its typing goes on, or the catch-up hasn't written them
-   * all. What reads the folder as a whole waits for it (the idle check,
-   * History's next version, a rebuild from the files).
+   * all, the ones its steps rendered and no save has landed among them. What
+   * reads the folder as a whole waits for it (the idle check, History's next
+   * version, a rebuild from the files).
    */
   labelsBehind(): boolean {
-    return labelsBehind(this.db)
+    return labelsBehind(this.db) || this.ahead()
   }
 
   /** Whether the catch-up has a step to take: a node no typing defers. */
@@ -459,13 +485,15 @@ export class OrgWriter {
 
   /**
    * The next step of the catch-up (EA15b part 2d): one node's holders, as
-   * many as the cost model fits (`planStep`), marked for the next render,
-   * which writes their headings' files with the node's name and no file
-   * they are only placed in. The nodes whose last holder it marks are that
-   * render's `labels`. A step that read a part of a node's holders
-   * (`'gathered'`), the copy of a large file (`'read'`) or cut it by heading
-   * (`'primed'`) marks nothing, and has nothing to save. Null when no step
-   * is due.
+   * many as the cost model fits (`planStep`), rendered into their headings'
+   * files as the writer keeps them, with the node's name, and into no file
+   * they are only placed in. It writes nothing (EA15b part 2e): the next
+   * render takes every file the steps rendered, and the nodes whose last
+   * holder a step rendered are that render's `labels`; such a node waits for
+   * it, and later steps pass over it. A step that read a part of a node's
+   * holders (`'gathered'`), the copy of a large file (`'read'`) or cut it by
+   * heading (`'primed'`) renders nothing. Null when no holder is left to
+   * render.
    */
   stepLabels(): LabelStep | null {
     const db = this.db
@@ -478,13 +506,20 @@ export class OrgWriter {
     const sizeOf = this.steps.sizeOf ?? ((path: string) => (records ??= readOrgFileRecords(db)).get(path)?.size ?? 0)
     const finished: Array<{ id: string; name: string | null; entry: Catching }> = []
     let marked = false
+    let holdersRendered = 0
+    const waiting = new Map(this.stepped.map(s => [s.id, s.entry]))
     for (const id of due) {
       const name = writtenName(db, id)
       let entry = this.catching.get(id)
+      // Its last holder is rendered: it waits for the save that lands them.
+      if (entry !== undefined && entry.name === name && waiting.get(id) === entry) continue
       if (entry === undefined || entry.name !== name) {
         entry = { name, holders: null, gathered: [], after: 0, at: 0 }
         this.catching.set(id, entry)
         this.named.add(id)
+        // The name this catch-up renders is one a holder's file may hold,
+        // whatever render came before it (`labels_behind_names`).
+        if (name !== null) statement(db, 'INSERT OR IGNORE INTO labels_behind_names (id, name) VALUES (?, ?)').run(id, name)
       }
       if (entry.holders === null) {
         // A step that marked or finished a node ends before another's read.
@@ -506,16 +541,16 @@ export class OrgWriter {
       let plan = planStep(next(), fileOf, costs)
       while (plan.kind === 'prime') {
         const path = plan.path
-        if (this.ahead?.path === path) {
-          const file = new HeldFile(db, path, this.ahead.text)
+        if (this.readAhead?.path === path) {
+          const file = new HeldFile(db, path, this.readAhead.text)
           this.keep([file])
           this.lastRead = { rows: 0, path, bytes: sizeOf(path) }
-          this.ahead = null
+          this.readAhead = null
           return 'primed'
         }
         const text = this.base(path)
         if (text !== null) {
-          this.ahead = { path, text }
+          this.readAhead = { path, text }
           this.lastRead = { rows: 0, path, bytes: sizeOf(path) }
           return 'read'
         }
@@ -524,25 +559,42 @@ export class OrgWriter {
       }
       entry.at += plan.taken
       let holdersMarked = 0
-      for (const [file, ids] of plan.byFile) {
+      const rendering: HeldFile[] = []
+      for (const [path, ids] of plan.byFile) {
         if (ids.length === 0) continue
         holdersMarked += ids.length
-        const before = this.relabel.get(file)
-        if (before === undefined) this.relabel.set(file, ids)
+        // The file an earlier step rendered, the one the writer holds, or a
+        // start from the text its last save wrote.
+        const file = this.unsaved.get(path) ?? this.held.get(path) ?? this.start(path, noChanges())
+        file.heard({ blocks: new Set(ids), unreached: new Set(), library: false, definitions: false })
+        const before = this.relabel.get(path)
+        if (before === undefined) this.relabel.set(path, [...ids])
         else before.push(...ids)
+        rendering.push(file)
+      }
+      if (rendering.length > 0) {
+        // A file a render alone can't scope: the next render takes the folder whole.
+        if (renderHeld(rendering) === null) this.reset("a file a render alone can't scope")
+        else {
+          for (const file of rendering) this.unsaved.set(file.path, file)
+          this.keep(rendering)
+        }
       }
       if (entry.at >= holders.length) finished.push({ id, name, entry })
-      // A step marks one node's holders.
+      // A step renders one node's holders.
       if (holdersMarked > 0) {
         marked = true
+        holdersRendered = holdersMarked
         break
       }
     }
     this.stepped = [...this.stepped, ...finished]
-    return 'marked'
+    if (!marked && finished.length === 0) return null
+    this.lastRead = { rows: holdersRendered, path: null, bytes: 0 }
+    return 'rendered'
   }
 
-  /** What the last step that returned `'gathered'`, `'read'` or `'primed'` read: holders' rows, or a file and its bytes. */
+  /** What the last step read or rendered: holders' rows, or a file and its bytes. */
   get stepRead(): { rows: number; path: string | null; bytes: number } {
     return this.lastRead
   }
@@ -578,7 +630,9 @@ export class OrgWriter {
    */
   reset(reason: string): void {
     this.coldReason = reason
-    this.ahead = null
+    this.readAhead = null
+    // What the steps rendered is rendered again with everything else.
+    this.unsaved.clear()
   }
 
   /** The texts of the files the writes since the last render reached. */
@@ -591,19 +645,22 @@ export class OrgWriter {
     const forced = this.forced
     this.forced = null
     // A copy read ahead is from before this save.
-    this.ahead = null
+    this.readAhead = null
     // A catch-up whose node's name moved starts again: the holders written
     // so far took the name before (EA15b part 2c).
     for (const [id, entry] of this.catching) if (writtenName(db, id) !== entry.name) this.catching.delete(id)
     const stepped = this.stepped
     this.stepped = []
-    // What the catch-up's steps marked: each holder's heading file renders,
-    // hearing its own holders alone. Their place didn't change, so they join
-    // what the writes touched and stay out of what the files are asked about.
+    // What the catch-up's steps rendered: each holder's heading file is this
+    // save's, as the step left it, having heard its own holders alone. Their
+    // place didn't change, so they join what the writes touched and stay out
+    // of what the files are asked about.
     const relabel = this.relabel
     this.relabel = new Map()
     const named = this.named
     this.named = new Set()
+    const unsaved = this.unsaved
+    this.unsaved = new Map()
     const relabelled = [...relabel.values()].flat()
     const touched: Touched = {
       blocks: relabelled.length === 0 && named.size === 0 ? recorded.changed : [...recorded.changed, ...relabelled, ...named],
@@ -626,12 +683,19 @@ export class OrgWriter {
       for (const file of this.held.values()) file.heard(reached.changes)
       const paths = forced === null ? reached.paths : new Set([...reached.paths, ...forced.paths])
       for (const path of relabel.keys()) paths.add(path)
-      const rendering = [...paths].map(path => this.held.get(path) ?? this.start(path, reached.changes))
-      for (const file of rendering) {
-        const ids = relabel.get(file.path)
-        if (ids !== undefined) file.heard({ blocks: new Set(ids), unreached: new Set(), library: false, definitions: false })
-      }
-      let files = renderHeld(rendering)
+      // A file a step rendered is the one the writer holds (`keep`).
+      const rendering = [...paths].map(path => unsaved.get(path) ?? this.held.get(path) ?? this.start(path, reached.changes))
+      // Nothing was written since the steps rendered: their texts stand.
+      const pure =
+        forced === null &&
+        !recorded.globals &&
+        recorded.changed.length + recorded.parents.length + recorded.moved.length + recorded.trashed.length + recorded.linked.length + recorded.redated.length === 0
+      const stands = new Set<HeldFile>()
+      if (pure) for (const file of rendering) if (unsaved.get(file.path) === file) stands.add(file)
+      // Otherwise each is rendered again by heading with what it heard, as any kept file is.
+      const again = renderHeld(rendering.filter(file => !stands.has(file)))
+      let files: Map<string, string | null> | null =
+        again === null ? null : new Map(rendering.map(file => [file.path, stands.has(file) ? file.text : again.get(file.path)!]))
       // A month's file that went or came may take its year's with it.
       if (files !== null) {
         const records = readOrgFileRecords(db)
@@ -671,6 +735,7 @@ export class OrgWriter {
     const full = this.coldReason
     this.coldReason = null
     this.held.clear()
+    this.unsaved.clear()
     this.keys = definitionKeys(db)
     // Every holder is written: each node no typing defers is caught up.
     this.catching.clear()
@@ -722,6 +787,9 @@ export class OrgWriter {
     for (const [path, file] of this.held) {
       const last = this.held.size === 1
       const older = !now.has(path)
+      // A file a step rendered stays until a save takes it: one let go would
+      // start again from its copy, and lose the rows rendered into it.
+      if (this.unsaved.get(path) === file) continue
       if (!last && (this.held.size > this.heldFiles || file.owed > HELD_OWED || file.text === null || (older && before > HELD_TEXT))) {
         this.held.delete(path)
         if (older) before -= file.text?.length ?? 0

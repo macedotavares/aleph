@@ -112,6 +112,9 @@ function behindOnly(label: string, db: Database, folder: ReadonlyMap<string, str
 /** How often each file rendered alone (`renderFiles`, the idle check's) found a shape it can't scope. */
 const unscoped = { checks: 0, whole: 0 }
 
+/** How often a check left a catch-up's steps rendered and not written, and how many steps (EA15b part 2e). */
+const left = { checks: 0, steps: 0 }
+
 /** Whether a copied row's child goes in as a link: `livesElsewhere` in `rows-clipboard.ts`. */
 function copyAsLink(db: Database): (blockId: string, parentId: string) => boolean {
   const others = db
@@ -138,7 +141,8 @@ async function withWorkspace(fn: (ctx: Ctx, check: Check) => void | Promise<void
     const folder = new Map<string, string>(start.files)
     // A file the writer doesn't hold starts from its text there, as the
     // session's starts from the copy its last save wrote (EA15b).
-    const writer = new OrgWriter(db, null, path => folder.get(path) ?? null, held)
+    // A holder a step, so a rename a walk reaches takes several (EA15b part 2e).
+    const writer = new OrgWriter(db, null, path => folder.get(path) ?? null, held, { costs: { ...STEP_COSTS, maxHolders: 1 } })
     writer.install()
     // And each file recorded, as a save records it: what a month's file was
     // before a save is read from there.
@@ -157,6 +161,8 @@ async function withWorkspace(fn: (ctx: Ctx, check: Check) => void | Promise<void
     // Every file a render has written, so one the index no longer writes is asked for too.
     const seen = new Set<string>()
     let steps = 0
+    /** The checks that met a rename's catch-up due. */
+    let due = 0
     /** A render landed as the session lands a save: its files, their record, the trash file and what the files leave out. */
     const land = (saved: RenderedOrg) => {
       for (const [path, text] of saved.files) {
@@ -180,12 +186,22 @@ async function withWorkspace(fn: (ctx: Ctx, check: Check) => void | Promise<void
       const saved = writer.render()
       land(saved)
       // A rename's holders keep the old name until the catch-up writes
-      // them, a step at a time (EA15b part 2c).
+      // them (EA15b part 2c).
       behindOnly(label, db, folder)
-      for (let step = 0; writer.stepLabels(); step++) {
-        if (step > 1000) expect.fail(`${label}: the catch-up doesn't end`)
-        land(writer.render())
+      // Its steps render the holders into the writer's files, and a save
+      // lands them (EA15b part 2e). Every other check that meets a catch-up
+      // due leaves two steps rendered and not written, for the next write
+      // and its save to meet; the rest run the steps to their end and land
+      // them in one save.
+      if (writer.labelsDue() && due++ % 2 === 0) {
+        for (let n = 0; n < 2 && writer.stepLabels() !== null; n++) left.steps++
+        left.checks++
+        return
       }
+      for (let step = 0; writer.stepLabels() !== null; step++) {
+        if (step > 1000) expect.fail(`${label}: the catch-up doesn't end`)
+      }
+      if (writer.ahead()) land(writer.render())
       expect(db.prepare('SELECT COUNT(*) FROM labels_behind').pluck().get(), `${label}: renamed nodes left behind`).toBe(0)
       const full = renderFolder(db)
       const extra = [...folder.keys()].filter(path => !full.files.has(path))
@@ -560,7 +576,7 @@ describe("a rename's holders written in steps (EA15b part 2c)", () => {
       expect(writer.labelsBehind()).toBe(true)
 
       // The first step: four months' pages, and the node stays listed.
-      expect(writer.stepLabels()).toBe('marked')
+      expect(writer.stepLabels()).toBe('rendered')
       expect(land(writer.render())).toEqual(months.slice(0, 4))
       for (const path of months.slice(0, 4)) expect(named(folder.get(path)!)).toEqual(['Phase 1 — Local', 'Phase 1 — Local', 'Phase 1 — Local'])
       expect(behind()).toBe(1)
@@ -568,11 +584,11 @@ describe("a rename's holders written in steps (EA15b part 2c)", () => {
       // Renamed again between steps: the catch-up starts over for the new name.
       updateBlock(ctx, NODE, 'Phase 1 — Local single player', null)
       expect(land(writer.render())).toEqual(own)
-      expect(writer.stepLabels()).toBe('marked')
+      expect(writer.stepLabels()).toBe('rendered')
       expect(land(writer.render())).toEqual(months.slice(0, 4))
       expect(behind()).toBe(1)
       // The last step writes the last two months, and the node leaves the list as it lands.
-      expect(writer.stepLabels()).toBe('marked')
+      expect(writer.stepLabels()).toBe('rendered')
       const last = writer.render()
       expect(behind()).toBe(1)
       expect(land(last)).toEqual(months.slice(4))
@@ -584,9 +600,9 @@ describe("a rename's holders written in steps (EA15b part 2c)", () => {
       // A step that lands after another rename leaves the node listed: its files took the name before.
       updateBlock(ctx, NODE, 'Phase 1', null)
       land(writer.render())
-      expect(writer.stepLabels()).toBe('marked')
+      expect(writer.stepLabels()).toBe('rendered')
       const first = writer.render()
-      expect(writer.stepLabels()).toBe('marked')
+      expect(writer.stepLabels()).toBe('rendered')
       const second = writer.render()
       updateBlock(ctx, NODE, 'Phase One', null)
       land(first)
@@ -667,12 +683,152 @@ describe("a rename's holders written in steps (EA15b part 2c)", () => {
     }
   })
 
+  // EA15b part 2e: a step renders its holders into the writer's files and
+  // writes nothing; the next save takes every file the steps rendered, with
+  // whatever the writes since changed.
+  const MONTHS6 = [1, 2, 3, 4, 5, 6].map(m => `library/2026-0${m}.org`)
+  const behindCount = (db: Database) => db.prepare('SELECT COUNT(*) FROM labels_behind').pluck().get() as number
+  /** The 18-holder source, a month a step, each save landed by `land`; the writer keeps `held` files. */
+  function monthly<T>(
+    fn: (h: { db: Database; ctx: Ctx; folder: Map<string, string>; writer: OrgWriter; land: (out: RenderedOrg) => string[]; named: (path: string) => string[] }) => T,
+    held?: number,
+  ): T {
+    const dir = mkdtempSync(join(tmpdir(), 'aleph-org-writer-'))
+    const db = openDatabase(dir)
+    try {
+      loadWorkspace(db, source())
+      const ctx: Ctx = { db, requestOrgSync: () => {} }
+      const folder = new Map<string, string>(renderFolder(db).files)
+      const writer = new OrgWriter(db, null, path => folder.get(path) ?? null, held, { costs: { ...STEP_COSTS, maxHolders: 3, maxFiles: 1 } })
+      writer.install()
+      const land = (out: RenderedOrg) => {
+        for (const [path, text] of out.files) if (text !== null) folder.set(path, text)
+        writer.landed(out.labels)
+        return [...out.files.keys()].sort()
+      }
+      const named = (path: string) => (folder.get(path)!.match(new RegExp(`\\[\\[id:${NODE}\\]\\[([^\\]]*)\\]\\]`, 'gu')) ?? []).map(l => l.slice(l.indexOf('][') + 2, -2))
+      try {
+        return fn({ db, ctx, folder, writer, land, named })
+      } finally {
+        writer.uninstall()
+      }
+    } finally {
+      db.close()
+      rmSync(dir, { recursive: true, force: true })
+    }
+  }
+
+  it('steps render and write nothing; one save lands every file they rendered, and the list empties with the last', () => {
+    monthly(({ db, ctx, folder, writer, land, named }) => {
+      updateBlock(ctx, NODE, 'Phase 1 — Local', null)
+      land(writer.render())
+      expect(writer.ahead()).toBe(false)
+      for (let n = 0; n < 3; n++) expect(writer.stepLabels()).toBe('rendered')
+      // Three months rendered, none written: the files keep the old name.
+      for (const path of MONTHS6) expect(named(path)).toEqual(['Phase 1', 'Phase 1', 'Phase 1'])
+      expect(writer.ahead()).toBe(true)
+      expect(writer.aheadOf.files).toBe(3)
+      expect(writer.changed()).toBe(false)
+      expect(writer.labelsBehind()).toBe(true)
+      const first = writer.render()
+      expect(first.rendered).toBe(3)
+      expect(land(first)).toEqual(MONTHS6.slice(0, 3))
+      for (const path of MONTHS6.slice(0, 3)) expect(named(path)).toEqual(['Phase 1 — Local', 'Phase 1 — Local', 'Phase 1 — Local'])
+      for (const path of MONTHS6.slice(3)) expect(named(path)).toEqual(['Phase 1', 'Phase 1', 'Phase 1'])
+      expect(writer.ahead()).toBe(false)
+      expect(writer.aheadOf.files).toBe(0)
+      expect(behindCount(db)).toBe(1)
+      for (let n = 0; n < 3; n++) expect(writer.stepLabels()).toBe('rendered')
+      // Every holder is rendered: no step is left, and the node stays listed until the save lands.
+      expect(writer.stepLabels()).toBeNull()
+      expect(writer.ahead()).toBe(true)
+      expect(behindCount(db)).toBe(1)
+      expect(land(writer.render())).toEqual(MONTHS6.slice(3))
+      expect(behindCount(db)).toBe(0)
+      expect(writer.labelsBehind()).toBe(false)
+      expect(writer.stepLabels()).toBeNull()
+      for (const [path, text] of renderFolder(db).files) same(`${path} once caught up`, folder.get(path)!, text)
+    })
+  })
+
+  it('a write between steps is rendered with them', () => {
+    monthly(({ db, ctx, folder, writer, land, named }) => {
+      updateBlock(ctx, NODE, 'Phase 1 — Local', null)
+      land(writer.render())
+      for (let n = 0; n < 2; n++) expect(writer.stepLabels()).toBe('rendered')
+      // A holder a step rendered, typed in, and a row of a file no step reached.
+      updateBlock(ctx, page(1, 0), 'Page 1.0, typed', null)
+      updateBlock(ctx, page(5, 1), 'Page 5.1, typed', null)
+      expect(land(writer.render())).toEqual([MONTHS6[0], MONTHS6[1], MONTHS6[4]])
+      expect(folder.get(MONTHS6[0]!)).toContain('* Page 1.0, typed\n')
+      expect(named(MONTHS6[0]!)).toEqual(['Phase 1 — Local', 'Phase 1 — Local', 'Phase 1 — Local'])
+      expect(named(MONTHS6[1]!)).toEqual(['Phase 1 — Local', 'Phase 1 — Local', 'Phase 1 — Local'])
+      // May's holders are still behind. Its typed row is written with the
+      // name, as any row rendered now is, and the others keep the old one.
+      expect(folder.get(MONTHS6[4]!)).toContain('* Page 5.1, typed\n')
+      expect(named(MONTHS6[4]!)).toEqual(['Phase 1', 'Phase 1 — Local', 'Phase 1'])
+      behindOnly('after a write between steps', db, folder)
+      while (writer.stepLabels() !== null);
+      land(writer.render())
+      expect(behindCount(db)).toBe(0)
+      for (const [path, text] of renderFolder(db).files) same(`${path} once caught up`, folder.get(path)!, text)
+    })
+  })
+
+  it('keeps every file a step rendered until its save, whatever the bound', () => {
+    monthly(({ db, ctx, folder, writer, land, named }) => {
+      updateBlock(ctx, NODE, 'Phase 1 — Local', null)
+      land(writer.render())
+      while (writer.stepLabels() !== null);
+      expect(writer.aheadOf.files).toBe(6)
+      // One file held at most: the six wait for their save all the same.
+      expect(land(writer.render())).toEqual(MONTHS6)
+      for (const path of MONTHS6) expect(named(path)).toEqual(['Phase 1 — Local', 'Phase 1 — Local', 'Phase 1 — Local'])
+      expect(behindCount(db)).toBe(0)
+      for (const [path, text] of renderFolder(db).files) same(`${path} once caught up`, folder.get(path)!, text)
+    }, 1)
+  })
+
+  it('a rename between steps', () => {
+    monthly(({ db, ctx, folder, writer, land, named }) => {
+      const names = () => db.prepare('SELECT name FROM labels_behind_names WHERE id = ? ORDER BY name').pluck().all(NODE)
+      updateBlock(ctx, NODE, 'Phase 1 — Local', null)
+      land(writer.render())
+      for (let n = 0; n < 2; n++) expect(writer.stepLabels()).toBe('rendered')
+      updateBlock(ctx, NODE, 'Phase One', null)
+      land(writer.render())
+      // January took the name the steps rendered, March keeps the old one;
+      // the node stays listed, with every name a file may hold.
+      expect(named(MONTHS6[0]!)).toEqual(['Phase 1 — Local', 'Phase 1 — Local', 'Phase 1 — Local'])
+      expect(named(MONTHS6[2]!)).toEqual(['Phase 1', 'Phase 1', 'Phase 1'])
+      expect(behindCount(db)).toBe(1)
+      expect(names()).toEqual(['Phase 1', 'Phase 1 — Local', 'Phase One'])
+      behindOnly('after a rename between steps', db, folder)
+      // The steps start again for the new name: six more, and one save.
+      let steps = 0
+      while (writer.stepLabels() !== null) steps++
+      expect(steps).toBe(6)
+      land(writer.render())
+      expect(behindCount(db)).toBe(0)
+      for (const [path, text] of renderFolder(db).files) same(`${path} once caught up again`, folder.get(path)!, text)
+    })
+  })
+
+  it('a step records the name it renders, whatever save came before it', () => {
+    monthly(({ db, ctx, writer }) => {
+      updateBlock(ctx, NODE, 'Phase 1 — Local', null)
+      // No render between the rename and the step.
+      expect(writer.stepLabels()).toBe('rendered')
+      expect(db.prepare('SELECT name FROM labels_behind_names WHERE id = ? ORDER BY name').pluck().all(NODE)).toEqual(['Phase 1', 'Phase 1 — Local'])
+    })
+  })
+
   // EA15b part 2d: the holders are read in chunks over steps and taken in
   // order of making; a large file the writer doesn't hold is read in one
   // step and cut in the next, before any step renders it.
   const SMALL = { ...STEP_COSTS, gatherChunk: 4, gatherRows: 8, gatherInline: 4 }
   const MARCH = 'library/2026-03.org'
-  /** The 18-holder source with March's file counted as 30 MB; `step` takes a step and lands it when it marked. */
+  /** The 18-holder source with March's file counted as 30 MB; `step` takes a step and lands it when it rendered. */
   function sized<T>(
     fn: (h: { db: Database; ctx: Ctx; folder: Map<string, string>; writer: OrgWriter; step: () => { kind: LabelStep | null; files: string[] }; land: (out: RenderedOrg) => string[] }) => T,
     text = source(),
@@ -695,7 +851,7 @@ describe("a rename's holders written in steps (EA15b part 2c)", () => {
       }
       const step = () => {
         const kind = writer.stepLabels()
-        return { kind, files: kind === 'marked' ? land(writer.render()) : [] }
+        return { kind, files: kind === 'rendered' ? land(writer.render()) : [] }
       }
       try {
         return fn({ db, ctx, folder, writer, step, land })
@@ -719,8 +875,8 @@ describe("a rename's holders written in steps (EA15b part 2c)", () => {
         steps.push(taken)
         if (taken.kind === null) break
       }
-      expect(steps.map(s => s.kind)).toEqual(['gathered', 'gathered', 'marked', 'read', 'primed', 'marked', 'marked', null])
-      expect(steps.filter(s => s.kind === 'marked').map(s => s.files)).toEqual([months.slice(0, 2), [MARCH], months.slice(3)])
+      expect(steps.map(s => s.kind)).toEqual(['gathered', 'gathered', 'rendered', 'read', 'primed', 'rendered', 'rendered', null])
+      expect(steps.filter(s => s.kind === 'rendered').map(s => s.files)).toEqual([months.slice(0, 2), [MARCH], months.slice(3)])
       for (const [path, text] of renderFolder(db).files) same(`${path} once caught up`, folder.get(path)!, text)
       expect(db.prepare('SELECT COUNT(*) FROM labels_behind').pluck().get()).toBe(0)
     })
@@ -764,7 +920,7 @@ describe("a rename's holders written in steps (EA15b part 2c)", () => {
       expect(land(writer.render())).toContain(MARCH)
       expect(folder.get(MARCH)).toContain('Page 3.1, typed between')
       // That save rendered March from its copy and holds it: the step marks it with no read of its own.
-      expect(step()).toEqual({ kind: 'marked', files: [MARCH] })
+      expect(step()).toEqual({ kind: 'rendered', files: [MARCH] })
       // A write before the next step is heard by the file now held.
       updateBlock(ctx, page(3, 2), 'Page 3.2, typed after the cut', null)
       for (guard = 0; step().kind !== null && guard < 20; guard++);
@@ -795,7 +951,7 @@ describe("a rename's holders written in steps (EA15b part 2c)", () => {
       updateBlock(ctx, NODE, 'Phase 1 — Local', null)
       land(writer.render())
       expect(listed()).toEqual([OTHER, NODE])
-      expect([step().kind, step().kind, step().kind]).toEqual(['gathered', 'gathered', 'marked'])
+      expect([step().kind, step().kind, step().kind]).toEqual(['gathered', 'gathered', 'rendered'])
       // Other's edit ends: it is due, before Phase 1, and none of its holders is in a file.
       settleLabels(ctx, OTHER)
       land(writer.render())
@@ -804,11 +960,11 @@ describe("a rename's holders written in steps (EA15b part 2c)", () => {
       expect(listed()).toEqual([OTHER, NODE])
       expect(step().kind).toBe('primed')
       expect(listed()).toEqual([OTHER, NODE])
-      expect(step()).toEqual({ kind: 'marked', files: [MARCH] })
+      expect(step()).toEqual({ kind: 'rendered', files: [MARCH] })
       expect(listed()).toEqual([NODE])
       const kinds: Array<LabelStep | null> = []
       for (let n = 0; n < 20 && kinds[kinds.length - 1] !== null; n++) kinds.push(step().kind)
-      expect(kinds).toEqual(['marked', null])
+      expect(kinds).toEqual(['rendered', null])
       expect(listed()).toEqual([])
       for (const [path, text] of renderFolder(db).files) same(`${path} once caught up`, folder.get(path)!, text)
     }, text)
@@ -881,6 +1037,9 @@ describe('a random walk over the same operations', () => {
         check(`step ${at.n}`)
       }
       expect(clipboardSteps()).toBeGreaterThan(100)
+      // Some checks left a catch-up's steps rendered and not written, for
+      // the walk's next write and its save to meet (EA15b part 2e).
+      if (seed === 0) expect(left.checks).toBeGreaterThan(0)
       // The idle check rendered the files alone nearly always: on this seed's
       // walk; another may keep a shape no file alone holds (two years under
       // one heading) for hundreds of steps.

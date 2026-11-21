@@ -15,7 +15,8 @@
 //
 // The budgets it reads against: the main process held 250 ms or less while
 // typing, and from the edit's end to the catch-up's last landing; every step
-// of the catch-up 50 ms or less. It fails when, by the idle check after the
+// of the catch-up, and every landing of what its steps rendered (EA15b part
+// 2e), 50 ms or less on the main process. It fails when, by the idle check after the
 // catch-up, a save differed from a full render or the trash file lagged.
 
 import { mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs'
@@ -42,11 +43,13 @@ const stampNow = () => new Date().toISOString().slice(11, 23)
 interface Step {
   at: string
   /**
-   * `marked`: a step that marked holders, and its save. `gathered`: one
-   * that read the holders' list. `read`, `cut`: one that read a large
-   * file's copy, or cut it. `save`: any other save.
+   * `rendered`: a step that rendered holders into the writer's files, and
+   * wrote nothing. `landed`: the save that lands what the steps rendered
+   * (EA15b part 2e). `gathered`: a step that read the holders' list. `read`,
+   * `cut`: one that read a large file's copy, or cut it. `save`: any other
+   * save.
    */
-  kind: 'marked' | 'gathered' | 'read' | 'cut' | 'save'
+  kind: 'rendered' | 'landed' | 'gathered' | 'read' | 'cut' | 'save'
   /** The files it wrote. */
   files: number
   /** From its start to its landing, ms. */
@@ -56,16 +59,19 @@ interface Step {
   /** The files it rendered and the rows it read for them; null where the line doesn't say. */
   rendered: number | null
   rows: number | null
-  /** A gather's holders read; a read's or a cut's file and its size. */
+  /** A gather's holders read, or a step's rendered; a read's or a cut's file and its size. */
   holders?: number
+  /** After a step that rendered: the files the steps hold ahead of the folder. */
+  ahead?: number
   path?: string
   mb?: number
   how: string
 }
 
 /**
- * The session's lines from `from` on, in their three shapes:
+ * The session's lines from `from` on, in their four shapes:
  *   [org] saved N files in X ms, Y ms of it on the main process (how)       (and "nothing to write")
+ *   [org] a step of a rename's catch-up rendered N of its holders in X ms (F files ahead, C M characters)
  *   [org] a step of a rename's catch-up read N of its holders in X ms
  *   [org] a step of a rename's catch-up read <path>[ (cut)] (S MB) in X ms
  */
@@ -78,7 +84,7 @@ function stepsIn(s: Session, from: number): Step[] {
       const read = /(\d+) files? rendered, (\d+) rows read/.exec(how)
       out.push({
         at: saved[1]!,
-        kind: how.startsWith("a step of a rename's catch-up") ? 'marked' : 'save',
+        kind: how.startsWith("a rename's catch-up landing") ? 'landed' : 'save',
         files: Number(saved[2] ?? 0),
         took: Number(saved[3]),
         main: Number(saved[4]),
@@ -86,6 +92,12 @@ function stepsIn(s: Session, from: number): Step[] {
         rows: read === null ? null : Number(read[2]),
         how,
       })
+      continue
+    }
+    const rendered = /^(\S+) \[org\] a step of a rename's catch-up rendered (\d+) of its holders in (\d+) ms \((\d+) files? ahead, [\d.]+ M characters\)$/.exec(line)
+    if (rendered !== null) {
+      const ms = Number(rendered[3])
+      out.push({ at: rendered[1]!, kind: 'rendered', files: 0, took: ms, main: ms, rendered: null, rows: null, holders: Number(rendered[2]), ahead: Number(rendered[4]), how: 'holders rendered' })
       continue
     }
     const gathered = /^(\S+) \[org\] a step of a rename's catch-up read (\d+) of its holders in (\d+) ms$/.exec(line)
@@ -271,7 +283,7 @@ test('a word typed in a node many values name, and the catch-up', async () => {
     const after = measures.at(-1)!
     const all = stepsIn(s, logFrom)
     const steps = all.filter(x => x.kind !== 'save')
-    const marked = steps.filter(x => x.kind === 'marked')
+    const landings = steps.filter(x => x.kind === 'landed')
     const first = steps[0]
     const last = steps.at(-1)
     const held = most(measures.map(m => m.main.held ?? 0))
@@ -279,15 +291,17 @@ test('a word typed in a node many values name, and the catch-up', async () => {
       ended: how,
       saves: all.length,
       steps: steps.length,
-      kinds: Object.fromEntries((['gathered', 'read', 'cut', 'marked'] as const).map(kind => [kind, steps.filter(x => x.kind === kind).length])),
-      /** Each step's time on the main process, ms. */
+      kinds: Object.fromEntries((['gathered', 'read', 'cut', 'rendered', 'landed'] as const).map(kind => [kind, steps.filter(x => x.kind === kind).length])),
+      /** Each step's and each landing's time on the main process, ms. */
       main: { median: median(steps.map(x => x.main)), slowest: most(steps.map(x => x.main)), over: steps.filter(x => x.main > STEP_MS).length, sum: steps.reduce((n, x) => n + x.main, 0) },
       /** Each step from its start to its landing, ms: a save's bytes and writes off the main process included. */
       landed: { median: median(steps.map(x => x.took)), slowest: most(steps.map(x => x.took)), over: steps.filter(x => x.took > STEP_MS).length },
-      nothingToWrite: marked.filter(x => x.files === 0).length,
-      filesWritten: marked.reduce((n, x) => n + x.files, 0),
-      filesRendered: { most: most(marked.map(x => x.rendered ?? 0)), sum: marked.reduce((n, x) => n + (x.rendered ?? 0), 0) },
-      rowsRead: { most: most(marked.map(x => x.rows ?? 0)), sum: marked.reduce((n, x) => n + (x.rows ?? 0), 0) },
+      /** The saves that landed what the steps rendered, each one's time on the main process, ms. */
+      landings: { count: landings.length, main: landings.map(x => x.main), slowest: most(landings.map(x => x.main)), over: landings.filter(x => x.main > STEP_MS).length },
+      nothingToWrite: landings.filter(x => x.files === 0).length,
+      filesWritten: landings.reduce((n, x) => n + x.files, 0),
+      filesRendered: { most: most(landings.map(x => x.rendered ?? 0)), sum: landings.reduce((n, x) => n + (x.rendered ?? 0), 0) },
+      rowsRead: { most: most(landings.map(x => x.rows ?? 0)), sum: landings.reduce((n, x) => n + (x.rows ?? 0), 0) },
       /** The org files' landings in the folder, from the edit's end to the quiet after the catch-up. */
       written,
       totalMs: first === undefined || last === undefined ? null : msOfDay(last.at) - (msOfDay(first.at) - first.took),
@@ -314,19 +328,25 @@ test('a word typed in a node many values name, and the catch-up', async () => {
         `${catchUp.nothingToWrite} with nothing to write`,
     )
     console.log(
-      `[probe] catch-up: ${catchUp.filesWritten} files written by its steps; ${(written.bytes / 1_048_576).toFixed(1)} MB landed in the folder in ${written.writes} writes` +
+      `[probe] catch-up: ${catchUp.landings.count} landings of what its steps rendered, on the main process ${catchUp.landings.main.join(', ')} ms` +
+        ` (${catchUp.landings.over} over ${STEP_MS} ms)`,
+    )
+    console.log(
+      `[probe] catch-up: ${catchUp.filesWritten} files written by its landings; ${(written.bytes / 1_048_576).toFixed(1)} MB landed in the folder in ${written.writes} writes` +
         (written.byFile[0] === undefined ? '; ' : `, ${written.byFile[0].path} (${(written.byFile[0].size / 1_048_576).toFixed(1)} MB) ${written.byFile[0].writes} times; `) +
-        `at most ${catchUp.filesRendered.most} files rendered and ${catchUp.rowsRead.most} rows read a step; ` +
+        `at most ${catchUp.filesRendered.most} files rendered and ${catchUp.rowsRead.most} rows read a landing; ` +
         `${catchUp.totalMs} ms from the first step to the last landing, ${catchUp.fromEditEndMs} ms from the edit's end`,
     )
     console.log(`[probe] heap after: main ${summary.heapAfter?.main} MB, window ${summary.heapAfter?.window} MB`)
     for (const x of steps) {
       const what =
-        x.kind === 'marked'
-          ? `${x.files} files written, ${x.rendered} rendered, ${x.rows} rows read`
-          : x.kind === 'gathered'
-            ? `${x.holders} holders read`
-            : `${x.path} (${x.mb} MB)`
+        x.kind === 'rendered'
+          ? `${x.holders} holders rendered, ${x.ahead} files ahead`
+          : x.kind === 'landed'
+            ? `${x.files} files written, ${x.rendered} rendered, ${x.rows} rows read`
+            : x.kind === 'gathered'
+              ? `${x.holders} holders read`
+              : `${x.path} (${x.mb} MB)`
       console.log(`[probe]   ${x.at} ${x.kind}: ${what}; ${x.main} ms main, ${x.took} ms to its landing`)
     }
 

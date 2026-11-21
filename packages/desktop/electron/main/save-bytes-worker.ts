@@ -3,7 +3,7 @@
 // is encoded to UTF-8 behind git's blob header, as `EncodedText` frames it,
 // and hashed for its blob id; the bytes go back by transfer, with no copy.
 // Under Electron the encoding costs about 1.65 ms a MB, 35 ms for a 21.6 MB
-// file, which a step of a rename's catch-up has no room for.
+// file, which a rename's catch-up has no room for.
 
 import { createHash } from 'node:crypto'
 import { parentPort } from 'node:worker_threads'

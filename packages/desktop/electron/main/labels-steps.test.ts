@@ -1,4 +1,8 @@
-// A rename's catch-up, a holder a step, beside an edit made outside Aleph (EA15b part 2e, F10).
+// A rename's catch-up, a holder a step (EA15b part 2e,
+// docs/plans/ea15-the-budgets.md): its steps render and write nothing, and
+// one save lands what they rendered a second after the first of them, at
+// eight files ahead, at their end, or with any other save: a write's, a
+// reload's of a file edited outside Aleph (F10), the quit's.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -7,8 +11,10 @@ import { fileURLToPath } from 'node:url'
 import { HOME_BLOCK_ID, LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, ROOT_BLOCK_ID } from '@aleph/org'
 import { writeFolderText } from './org-sync/test-support.js'
 import { updateBlock } from './services/blocks.js'
-import { workspaceIndexDir } from './workspace-index.js'
+import { workspaceIndexDir, workspaceKey } from './workspace-index.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
+import { createGit } from './history/git.js'
+import { HISTORY_REPO } from './history/workspace-history.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
 // A holder a step, so a catch-up of a few dozen holders takes many steps.
@@ -33,7 +39,8 @@ const drawer = (id: string, created: string, extra = '') => `:PROPERTIES:\n:ID: 
 const AT = '[2026-01-05 Mon 09:00]'
 const MONTHS = 6
 const PER = 12
-const FILES = Array.from({ length: MONTHS }, (_, m) => `library/2026-0${m + 1}.org`)
+/** The Library's months a case may hold: six, or nine in the case of eight files ahead. */
+const FILES = Array.from({ length: 9 }, (_, m) => `library/2026-0${m + 1}.org`)
 
 /** The node on Home, a row beside it, and `months` months of Library pages, `per` a month, each naming the node. */
 function source(months = MONTHS, per = PER): string {
@@ -76,33 +83,140 @@ async function settle(s: WorkspaceSession): Promise<void> {
 const read = (path: string) => readFileSync(join(folder(), path), 'utf8')
 const labelsIn = (text: string) => [...text.matchAll(new RegExp(`^:fase: \\[\\[id:${NODE}\\]\\[([^\\]]*)\\]\\]$`, 'gmu'))].map(m => m[1]!)
 /** How many holders the folder's files show with the new name. */
-const written = () => FILES.reduce((n, path) => n + labelsIn(read(path)).filter(l => l === 'Phase 1 — Local').length, 0)
+const written = () =>
+  FILES.filter(path => existsSync(join(folder(), path))).reduce((n, path) => n + labelsIn(read(path)).filter(l => l === 'Phase 1 — Local').length, 0)
+const git = () => createGit(GIT, join(app(), 'workspaces', workspaceKey(folder()), HISTORY_REPO))
+const settled = (s: WorkspaceSession) => s.getCtx()!.history!.settled()
+const versions = () => git().runSync(['log', '--format=%H', 'main']).split('\n').filter(c => c !== '')
+/** Each version that holds a file half caught up: a holder's label that is not its node's name in that version (`labels-catch-up.test.ts`). */
+function halfVersions(): string[] {
+  const g = git()
+  const half: string[] = []
+  for (const commit of versions()) {
+    const paths = g.runSync(['ls-tree', '-r', '--name-only', commit]).split('\n').filter(p => p.endsWith('.org'))
+    const texts = paths.map(path => g.runSync(['cat-file', 'blob', `${commit}:${path}`]))
+    const name = texts.map(t => new RegExp(`^\\*+ (.*)\\n:PROPERTIES:\\n:ID: ${NODE}$`, 'mu').exec(t)?.[1]).find(n => n !== undefined)
+    if (name === undefined) continue
+    if (texts.some(t => labelsIn(t).some(label => label !== name))) half.push(commit)
+  }
+  return half
+}
 const behind = (s: WorkspaceSession) => s.getCtx()!.db.prepare('SELECT COUNT(*) FROM labels_behind').pluck().get() as number
 const divergence = () => existsSync(join(workspaceIndexDir(app(), folder()), 'org-write-divergence.log'))
 
-describe("a rename's catch-up and an edit made outside Aleph (EA15b part 2e, F10)", () => {
-  it("a step's save leaves an edit made outside Aleph moments before it in the file", async () => {
+describe("a rename's catch-up renders in steps, and one save lands them (EA15b part 2e)", () => {
+  it('writes nothing for a second of steps, then every holder they rendered at once; the rest when the steps end', { timeout: 30_000 }, async () => {
+    const s = start()
+    await settled(s)
+    await settle(s)
+    await vi.advanceTimersByTimeAsync(40_000)
+    await settled(s)
+    const before = versions().length
+    updateBlock(s.getCtx()!, NODE, 'Phase 1 — Local', null)
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(written()).toBe(0)
+    // Steps of one holder, 20 ms apart: none lands for a second.
+    await vi.advanceTimersByTimeAsync(900)
+    expect(written()).toBe(0)
+    expect(behind(s)).toBe(1)
+    await vi.advanceTimersByTimeAsync(200)
+    const first = written()
+    expect(first).toBeGreaterThan(40)
+    expect(first).toBeLessThan(72)
+    expect(behind(s)).toBe(1)
+    // A row left now, with the files half caught up: its version waits for the catch-up's end.
+    s.getCtx()!.cutVersion!()
+    await settled(s)
+    expect(versions()).toHaveLength(before)
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(written()).toBe(72)
+    expect(behind(s)).toBe(0)
+    await settled(s)
+    expect(versions()).toHaveLength(before + 1)
+    expect(halfVersions()).toEqual([])
+    await vi.advanceTimersByTimeAsync(40_000)
+    expect(divergence()).toBe(false)
+  })
+
+  it('lands before the second once eight files are ahead', async () => {
+    writeFolderText(folder(), source(9, 2))
     const s = start()
     await settle(s)
     updateBlock(s.getCtx()!, NODE, 'Phase 1 — Local', null)
     await vi.advanceTimersByTimeAsync(1_000)
-    // Three steps or so in: January is written a holder a step.
-    await vi.advanceTimersByTimeAsync(70)
-    expect(written()).toBeGreaterThan(0)
-    expect(written()).toBeLessThan(12)
-    const january = join(folder(), 'library/2026-01.org')
-    writeFileSync(january, readFileSync(january, 'utf8').replace('* Page 1.9\n', '* Page 1.9, edited in Emacs\n'))
-    // Under the watch's 300 ms: the next steps come first.
+    // Two holders a month, a holder a step: the eighth month's first holder is the fifteenth step, 300 ms in.
+    await vi.advanceTimersByTimeAsync(280)
+    expect(written()).toBe(0)
     await vi.advanceTimersByTimeAsync(60)
-    expect(read('library/2026-01.org')).toContain('* Page 1.9, edited in Emacs\n')
-    const db = s.getCtx()!.db
-    expect(db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(page(1, 9))).toBe('Page 1.9, edited in Emacs')
-    await vi.advanceTimersByTimeAsync(8_000)
+    expect(written()).toBe(15)
+    expect(behind(s)).toBe(1)
+    await vi.advanceTimersByTimeAsync(200)
+    expect(written()).toBe(18)
+    expect(behind(s)).toBe(0)
+    await vi.advanceTimersByTimeAsync(40_000)
+    expect(divergence()).toBe(false)
+  })
+
+  it('a write between steps takes what they rendered with its own save', async () => {
+    const s = start()
+    await settle(s)
+    updateBlock(s.getCtx()!, NODE, 'Phase 1 — Local', null)
+    await vi.advanceTimersByTimeAsync(1_000)
+    await vi.advanceTimersByTimeAsync(400)
+    expect(written()).toBe(0)
+    // A holder already rendered, typed in: its save writes it with the name, and every holder rendered so far.
+    updateBlock(s.getCtx()!, page(1, 0), 'Page 1.0, typed', null)
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(read('library/2026-01.org')).toContain('* Page 1.0, typed\n')
+    const after = written()
+    expect(after).toBeGreaterThan(10)
+    expect(after).toBeLessThan(40)
+    await vi.advanceTimersByTimeAsync(3_000)
     expect(written()).toBe(72)
     expect(behind(s)).toBe(0)
-    expect(read('library/2026-01.org')).toContain('* Page 1.9, edited in Emacs\n')
+    await vi.advanceTimersByTimeAsync(40_000)
+    expect(divergence()).toBe(false)
+  })
+
+  // F10: a catch-up's save asks the folder first, as every other save does.
+  it("a catch-up's save leaves an edit made outside Aleph moments before it in the file", async () => {
+    const s = start()
+    await settle(s)
+    updateBlock(s.getCtx()!, NODE, 'Phase 1 — Local', null)
+    await vi.advanceTimersByTimeAsync(1_000)
+    // Twenty steps or so in: January's holders are rendered, and none is written.
+    await vi.advanceTimersByTimeAsync(400)
+    expect(written()).toBe(0)
+    const january = join(folder(), 'library/2026-01.org')
+    writeFileSync(january, readFileSync(january, 'utf8').replace('* Page 1.3\n', '* Page 1.3, edited in Emacs\n'))
+    await vi.advanceTimersByTimeAsync(8_000)
+    expect(read('library/2026-01.org')).toContain('* Page 1.3, edited in Emacs\n')
+    const db = s.getCtx()!.db
+    expect(db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(page(1, 3))).toBe('Page 1.3, edited in Emacs')
+    expect(written()).toBe(72)
+    expect(behind(s)).toBe(0)
     expect(new Set(db.prepare('SELECT value FROM block_property_values WHERE ref_block_id = ?').pluck().all(NODE))).toEqual(new Set(['']))
     expect(db.prepare("SELECT COUNT(*) FROM blocks WHERE content LIKE '%(conflict%'").pluck().get()).toBe(0)
+    await vi.advanceTimersByTimeAsync(40_000)
+    expect(divergence()).toBe(false)
+  })
+
+  it('a quit with rows rendered and not written lands them, and the next launch writes the rest', { timeout: 30_000 }, async () => {
+    let s = start()
+    await settle(s)
+    updateBlock(s.getCtx()!, NODE, 'Phase 1 — Local', null)
+    await vi.advanceTimersByTimeAsync(1_000)
+    await vi.advanceTimersByTimeAsync(400)
+    expect(written()).toBe(0)
+    await s.quit(0)
+    session = null
+    expect(written()).toBeGreaterThan(10)
+    expect(divergence()).toBe(false)
+    s = start()
+    expect(behind(s)).toBe(1)
+    await vi.advanceTimersByTimeAsync(4_000)
+    expect(written()).toBe(72)
+    expect(behind(s)).toBe(0)
     await vi.advanceTimersByTimeAsync(40_000)
     expect(divergence()).toBe(false)
   })

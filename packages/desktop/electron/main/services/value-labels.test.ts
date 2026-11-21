@@ -318,7 +318,7 @@ describe("a rename's catch-up at 10,000 holders, in a file of 50,000 rows (EA15b
         const step = writer.stepLabels()
         if (step === null) break
         const marked = performance.now() - start
-        if (step !== 'marked') {
+        if (step !== 'rendered') {
           reads.push(marked)
           continue
         }

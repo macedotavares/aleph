@@ -300,13 +300,13 @@ describe("the statements a gesture's services run", () => {
     recording = true
     let step: ReturnType<OrgWriter['stepLabels']> = null
     try {
-      for (let n = 0; n < 10 && step !== 'marked'; n++) step = writer.stepLabels()
+      for (let n = 0; n < 10 && step !== 'rendered'; n++) step = writer.stepLabels()
     } finally {
       recording = false
       writer.uninstall()
       updateBlock(ctx, id(1), 'Row 1', null)
     }
-    expect(step).toBe('marked')
+    expect(step).toBe('rendered')
     expect(ran.size).toBeGreaterThan(0)
     const scans = [...ran].flatMap(([sql, { db, args }]) => wholeScans(sql, db, args, partial).map((scan) => `${scan}\n    ${sql.replace(/\s+/g, ' ').slice(0, 220)}`))
     expect(scans).toEqual([])

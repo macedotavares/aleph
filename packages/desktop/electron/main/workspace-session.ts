@@ -134,6 +134,19 @@ const IDLE_CHECK_MS = 30_000
  * docs/plans/ea15-the-budgets.md): a turn for the windows' calls between.
  */
 const CATCH_UP_GAP_MS = 20
+/**
+ * What a rename's catch-up rendered lands this long after the first step
+ * that rendered since the last save's render (EA15b part 2e, decision 9,
+ * the user's answer of 2026-11-20): a large file is written about once a
+ * second, where it was written once a step.
+ */
+const CATCH_UP_LAND_MS = 1000
+/**
+ * Or once the steps hold this many files ahead of the folder: the writer
+ * keeps each until its save, so the bound keeps its memory to two steps'
+ * worth of small files.
+ */
+const CATCH_UP_LAND_FILES = 8
 
 /**
  * Unbroken editing is committed this often (H1, docs/plans/history.md), so an
@@ -504,7 +517,7 @@ export function createWorkspaceSession(
         settle()
         if (timer !== null) clearTimeout(timer)
         timer = null
-        if (dirty || writer.changed()) save()
+        if (dirty || writer.changed() || writer.ahead()) save()
         // A rename's holders, written whole while this computer still writes
         // the files, so the versions handed over hold none half caught up
         // (EA15b part 2c). One a typing still defers waits for the next writer.
@@ -904,6 +917,8 @@ export function createWorkspaceSession(
     let catchTimer: NodeJS.Timeout | null = null
     /** A catch-up's save waited for a file still being written outside Aleph, this many times (EA15b part 2e, F10). */
     let landWaited = 0
+    /** When the first step rendered since the last save's render (EA15b part 2e); null with nothing rendered since. */
+    let aheadSince: number | null = null
     /** The idle check met a rename's holders still behind: it runs once they're written. */
     let checkOwed = false
     /** The rebuild behind the window waits for them too: it reads the files. */
@@ -1114,9 +1129,11 @@ export function createWorkspaceSession(
      */
     const save = (by: HistoryWriter = 'aleph', wait = true, step = false, begun?: number) => {
       settle()
-      // A step of a rename's catch-up counts from before its marks (EA15b part 2d).
+      // A landing of a rename's catch-up counts from the step that asked for it (EA15b part 2d).
       const start = begun ?? performance.now()
       let out: RenderedOrg
+      // The render takes whatever the catch-up's steps rendered (EA15b part 2e).
+      aheadSince = null
       try {
         out = writer.render()
       } catch (err) {
@@ -1152,7 +1169,7 @@ export function createWorkspaceSession(
       // again, and is the next save's.
       dirty = false
       const how =
-        (step ? "a step of a rename's catch-up: " : '') +
+        (step ? "a rename's catch-up landing: " : '') +
         (out.full === null
           ? `${out.read} blocks and ${out.lists} child lists named, ${out.rendered} ${out.rendered === 1 ? 'file' : 'files'} rendered, ${out.rows} rows read`
           : `everything rendered: ${out.full}`)
@@ -1273,13 +1290,15 @@ export function createWorkspaceSession(
     /**
      * A rename's catch-up (EA15b part 2c, docs/plans/ea15-the-budgets.md):
      * once the writes pause, the files its holders' headings are in, a few
-     * at a time (`OrgWriter.stepLabels`), each step a save of its own and
-     * the next after its landing. A write in between goes first, and the
-     * catch-up follows that save's landing.
+     * at a time (`OrgWriter.stepLabels`). A step renders and writes nothing
+     * (part 2e): what the steps rendered lands in one save about once a
+     * second, at eight files ahead, or at their end (`landDue`, `landSteps`).
+     * A write in between goes first, its save taking what they rendered too,
+     * and the catch-up follows that save's landing.
      */
     const armCatchUp = (ms = CATCH_UP_GAP_MS) => {
       if (catchTimer !== null || stopped || !db.open || !role.writing) return
-      if (!writer.labelsDue()) return caughtUp(false)
+      if (!writer.labelsDue() && !writer.ahead()) return caughtUp(false)
       catchTimer = setTimeout(() => auditScope('labels-catch-up', () => {
         catchTimer = null
         if (stopped || !db.open || current?.ctx.db !== db || !role.writing) return
@@ -1289,10 +1308,11 @@ export function createWorkspaceSession(
           // A save that waited for the folder goes before any more steps.
           if (landWaited > 0) return landSteps(at)
           const step = writer.stepLabels()
-          if (step === null) return caughtUp(false)
-          if (step === 'marked') return landSteps(at)
-          // A step that read the holders' list or a large file's copy wrote nothing: the next follows.
+          // No holder is left to render: what the steps rendered lands.
+          if (step === null) return writer.ahead() ? landSteps(at) : caughtUp(false)
           logStep(step, at)
+          if (step === 'rendered' && landDue(at)) return landSteps(performance.now())
+          // A step writes nothing: the next follows.
           armCatchUp()
         } catch (err) {
           console.error('[org] a step of the catch-up after a rename failed:', err)
@@ -1301,9 +1321,11 @@ export function createWorkspaceSession(
     }
 
     /**
-     * The catch-up's steps now, holding the process, each landed before the
-     * next: `steps` of them at most, until `deadline` or the end. What
-     * waits for the catch-up follows if it ended; at a close, only History.
+     * The catch-up's steps now, holding the process, landed as the timer's
+     * are (`landDue`), each landing done before the next step: `steps` of
+     * them at most, until `deadline` or the end. At a close, what they
+     * rendered lands before it returns. What waits for the catch-up follows
+     * if it ended; at a close, only History.
      */
     const catchUpNow = (deadline: number, steps = Infinity, closing = false): boolean => {
       if (stopped || !db.open || !role.writing) return false
@@ -1323,32 +1345,49 @@ export function createWorkspaceSession(
         if (found !== 'unchanged' && found !== 'reloaded') return false
       }
       if (dirty || writer.changed()) save()
-      // At a close the catch-up goes on past its hold until one step has
-      // written: a step that only read writes nothing (EA15b part 2d).
-      let wrote = false
-      for (let n = 0; n < steps; n++) {
-        if (n > 0 && performance.now() >= deadline && (wrote || !closing)) break
-        const at = performance.now()
-        const step = writer.stepLabels()
-        if (step === null) break
-        if (step !== 'marked') {
-          logStep(step, at)
-          continue
-        }
+      const land = (at: number) => {
         save('aleph', true, true, at)
-        wrote = true
         // Its landing armed the next step: this loop takes it.
         if (catchTimer !== null) clearTimeout(catchTimer)
         catchTimer = null
       }
+      // At a close the catch-up goes on past its hold until one step has
+      // rendered: a step that only read renders nothing (EA15b part 2d).
+      let rendered = false
+      for (let n = 0; n < steps; n++) {
+        if (n > 0 && performance.now() >= deadline && (rendered || !closing)) break
+        const at = performance.now()
+        const step = writer.stepLabels()
+        if (step === null) {
+          if (writer.ahead()) land(at)
+          break
+        }
+        logStep(step, at)
+        if (step !== 'rendered') continue
+        rendered = true
+        if (landDue(at)) land(performance.now())
+      }
+      // At a close, what the steps rendered lands before the process goes on.
+      if (closing && writer.ahead()) land(performance.now())
       caughtUp(closing)
       return true
     }
 
     /**
-     * What the catch-up's steps marked, saved (EA15b part 2e, F10): a file
-     * changed outside Aleph loads first, as before any other save (LR1), and
-     * its reload's save takes what the steps marked.
+     * Whether what the catch-up's steps rendered lands now (EA15b part 2e,
+     * decision 9): a second after the first step that rendered since the
+     * last save's render, `at` being the start of the one that just did, or
+     * with eight files ahead.
+     */
+    const landDue = (at: number): boolean => {
+      aheadSince ??= at
+      return performance.now() - aheadSince >= CATCH_UP_LAND_MS || writer.aheadOf.files >= CATCH_UP_LAND_FILES
+    }
+
+    /**
+     * What the catch-up's steps rendered, landed in one save (EA15b part
+     * 2e, F10): a file changed outside Aleph loads first, as before any
+     * other save (LR1), and its reload's save takes what the steps rendered.
      */
     const landSteps = (at: number) => {
       const found = reloadFromFile(landWaited >= WATCH_WAITS)
@@ -1360,17 +1399,22 @@ export function createWorkspaceSession(
       landWaited = 0
       // A load that failed left the index as it was: the watch's next reload goes on.
       if (found === 'failed') return
-      // The reload's own save took the marks; the next step follows.
+      // The reload's own save took what they rendered; the next step follows.
       if (found === 'reloaded') return armCatchUp()
-      if (writer.changed()) save('aleph', false, true, at)
+      if (writer.ahead()) save('aleph', false, true, at)
       else armCatchUp()
     }
 
-    /** A step of the catch-up that wrote nothing, as the log says it. */
-    const logStep = (step: Exclude<LabelStep, 'marked'>, at: number) => {
+    /** A step of the catch-up, as the log says it: none writes anything. */
+    const logStep = (step: LabelStep, at: number) => {
       const ms = Math.round(performance.now() - at)
       const { rows, path, bytes } = writer.stepRead
-      if (step === 'gathered') console.log(`[org] a step of a rename's catch-up read ${rows} of its holders in ${ms} ms`)
+      if (step === 'rendered') {
+        const { files, chars } = writer.aheadOf
+        console.log(
+          `[org] a step of a rename's catch-up rendered ${rows} of its holders in ${ms} ms (${files} ${files === 1 ? 'file' : 'files'} ahead, ${(chars / 1_048_576).toFixed(1)} M characters)`,
+        )
+      } else if (step === 'gathered') console.log(`[org] a step of a rename's catch-up read ${rows} of its holders in ${ms} ms`)
       else console.log(`[org] a step of a rename's catch-up read ${path}${step === 'primed' ? ' (cut)' : ''} (${(bytes / 1_048_576).toFixed(1)} MB) in ${ms} ms`)
     }
 
@@ -2386,7 +2430,7 @@ export function createWorkspaceSession(
       copies.flushPlacesNow()
       // Another computer writes the files (EA13b): this one's log takes what it holds.
       if (!role.writing) {
-        if (dirty || writer.changed()) save()
+        if (dirty || writer.changed() || writer.ahead()) save()
         return
       }
       const changed = dirty ? outside() : new Map<string, string | null>()
@@ -2424,6 +2468,9 @@ export function createWorkspaceSession(
       // A write path that forgot to signal still left its rows in the
       // writer's record: the save takes them, or finds nothing to write.
       if (dirty || writer.changed()) save()
+      // What a rename's catch-up rendered lands too (EA15b part 2e). With a
+      // file changed outside Aleph, the next launch's catch-up writes them.
+      else if (writer.ahead() && outside().size === 0) save()
       // And the files the saves wrote are checked, as the idle check does.
       // Left alone when they agree, so a quit does not touch the files, and
       // when a file changed outside Aleph with nothing pending: the next

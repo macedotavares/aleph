@@ -1,11 +1,12 @@
 // A rename's catch-up in a session (EA15b part 2c,
 // docs/plans/ea15-the-budgets.md, Part 2): the save writes the renamed
 // node's own heading at once, and its holders' headings once the writes
-// pause, a few files a step, a write in between going first. A quit writes
-// as far as its hold allows and the next launch the rest; History's versions,
-// the check at quit and a rebuild from the files wait for it, so none of
-// them reads a file half caught up, where the old name reads as a label of
-// your own.
+// pause: a few files a step, rendered and not written, and one save that
+// lands what the steps rendered (part 2e), a write in between going first.
+// A quit writes as far as its hold allows and the next launch the rest;
+// History's versions, the check at quit and a rebuild from the files wait
+// for it, so none of them reads a file half caught up, where the old name
+// reads as a label of your own.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -57,11 +58,12 @@ const MONTHS = [1, 2, 3, 4, 5, 6].map(m => `library/2026-0${m}.org`)
 
 /**
  * Phase 1, named by a task on Home and by six months of Library pages, three
- * a month: seven files of holders, which the catch-up writes four a step, in
+ * a month: seven files of holders, which the catch-up renders four a step, in
  * the order its holders were made (EA15b part 2d): January's pages, the task
  * on Home, made on 5 January, February's and March's; then the last three
- * months. Named by values, Phase 1 is filed in the Library, in December's
- * file, with its line on Home.
+ * months. One save lands them once the steps end (part 2e). Named by
+ * values, Phase 1 is filed in the Library, in December's file, with its
+ * line on Home.
  */
 function source(): string {
   const value = `:fase: [[id:${NODE}][Phase 1]]\n`
@@ -161,15 +163,17 @@ describe("a rename's holders in a session (EA15b part 2c)", () => {
     updateBlock(s.getCtx()!, OTHER, 'Typed between', null)
     await vi.advanceTimersByTimeAsync(500)
     expect(filesSay()).toEqual(Object.fromEntries(holderFiles().map(path => [path, ['Phase 1']])))
-    // Its save lands, then the steps: three months and Home, then the last three.
+    // Its save lands, then the steps, which render and write nothing (EA15b
+    // part 2e): three months and Home, then the last three.
     await vi.advanceTimersByTimeAsync(500)
     expect(read('home.org')).toContain('Typed between')
     await vi.advanceTimersByTimeAsync(25)
-    expect(filesSay()).toEqual({
-      ...Object.fromEntries(MONTHS.map((path, i) => [path, [i < 3 ? 'Phase 1 — Local' : 'Phase 1']])),
-      'home.org': ['Phase 1 — Local'],
-    })
+    expect(filesSay()).toEqual(Object.fromEntries(holderFiles().map(path => [path, ['Phase 1']])))
     expect(behind(s)).toBe(1)
+    await vi.advanceTimersByTimeAsync(25)
+    expect(filesSay()).toEqual(Object.fromEntries(holderFiles().map(path => [path, ['Phase 1']])))
+    expect(behind(s)).toBe(1)
+    // No holder is left to render: one save lands what the steps rendered.
     await vi.advanceTimersByTimeAsync(25)
     expect(filesSay()).toEqual(Object.fromEntries(holderFiles().map(path => [path, ['Phase 1 — Local']])))
     expect(behind(s)).toBe(0)
