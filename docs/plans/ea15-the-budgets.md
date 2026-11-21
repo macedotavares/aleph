@@ -1649,6 +1649,437 @@ Every goal of this piece is met at 100k, and no stop condition was met. Against 
 
 The calls above stand as written. Filed in the ledger: E40 fixed, E22 measured again, E41 new (the document database's commit at each landing and each log tick, inside its bound again with a landing a second). F11, and Part 2d's F8 and F9, stay filed apart. The results are in the run's scratchpad, `ea15b-2e-run2/results/`.
 
+### Part 3, E33 and E25: a large write of your own runs in slices inside one transaction, its save renders in the jobs process, and the document takes it in timed ticks (planned 2026-11-21)
+
+A large write of your own is one whose size a selection or a tag's use sets: a paste of a thousand rows, Select All's Delete, a tag deleted from the rows that carry it, and the undo and redo of each. Today each holds the main process for its whole length, then again for its save, then again for the document's log (E25). The budgets are 250 ms for a gesture or a hold and 50 ms for a background step. For scale, a frame is 16 ms and a delay feels slow from about 100 ms.
+
+What changes for you: Aleph stays awake while such a change is written. At your size (7,789 nodes) a paste of 1,000 lines is written in about 0.4 s and #bug comes off its 365 nodes in about 0.3 s, with the caret and the window alive throughout. Redo brings back a paste of more than 500 rows, which it loses today (F12). In the folder nothing changes: the same files are written, once, about a second after the change. No migration, `LOAD_VERSION` stays, no new file. Desktop only.
+
+One bug on main was found and confirmed by a test, and goes first (F12). One question is yours (what the window does while a long change lands); only step 8 waits for it.
+
+#### Read and measured
+
+**What ran (2026-11-21, in a scratch worktree at afce3ce1, removed after; results kept in `/private/tmp/claude-501/-Users-migueltavares-Documents-claude-aleph/26764846-6736-4760-a193-612aeca6848a/scratchpad/ea15b-3/results/`):**
+1. A new probe, `large-write.spec.ts` (in the results folder, modelled on `audit/rename.spec.ts`), on a scratch build of main at 28k (29,358 blocks), 56k (58,162) and 100k (101,368), showoff grown from the folder as it stood that day (7,789 blocks a copy). It drives seven gestures through the window and records, for each: every hold of the main process with its time, the peak of its memory, the counters' scopes and statements, and a CPU profile of the main process.
+2. A prototype (`prototype.patch`), probed in two builds: the first at 28k, 56k and 100k; the second, with the fixes the first run asked for, at 28k and 100k.
+3. Unit tests: F12's test fails on main's code and passes with its fix (`zz-f12.test.ts`); 15 test files of the touched areas ran on the prototype, 212 tests pass and one fails by a shortcut of the prototype that this plan replaces (decision 20).
+
+How the numbers were taken: the counters on (`ALEPH_AUDIT=1`), a profiler sampling every 500 µs, both of which slow what they time a little; search by meaning off (the scratch build's model set aside, since its first build takes 22 to 30 minutes and shares the CPU); no second computer on the folder. Each run ended with the idle check finding every file equal to its render.
+
+**Main today (afce3ce1). The main process's longest hold, ms.**
+
+| | 28k | 56k | 100k | Budget |
+|---|---|---|---|---|
+| Paste 1,000 rows (`apply_outline_edit`, made at the key) | 1,388 | 1,375 | 1,519 | 250 |
+| Its save, on the main process | 79 | 85 | 75 | 250 |
+| Select All's Delete, 1,014 rows (`delete_renderings`) | not run | 1,591 | 1,596 | 250 |
+| Its undo (`restore_blocks`) | not run | 1,334 | 1,372 | 250 |
+| Undo the paste (`apply_outline_edit`, 1,000 rows taken away) | 2,921 | 3,137 | 3,297 | 250 |
+| Redo the paste | refused: nothing comes back (F12) | refused | refused | |
+| Delete #bug: its rows | 1,460 | 2,920 | 5,110 | |
+| Delete #bug: the call | 1,176 | 2,488 | 5,501 | 250 |
+| Delete #bug: the save, on the main process | 308 | 624 | 1,121 | 250 |
+| Delete #bug: the document's ticks of 200 ids, each | 71 to 132 | 58 to 123 | 146 to 210 | 50 |
+| Delete #bug: the document's log step (E25) | 4 | 395 | 1,866 | 50 |
+| Undo the tag deleted: from the key to the window's first change | 7.6 s | 17.4 s | 39.6 s | |
+| Peak of the main process's heap (the tag delete) | 89 MB | 161 MB | 248 MB | |
+
+**Where the time goes (the profiles at 100k, unless said).**
+- **The paste.** Of the call's 1,376 ms, `createBlock` spends 640 preparing its three statements again for every row, and 415 running them. Preparing an insert compiles every trigger on its table, so one prepare costs about 0.2 ms.
+- **The paste's undo.** `takeAwayMade` prepares a statement for each table a row may own, at every row: 1,731 ms of 2,370 at 28k.
+- **Select All's Delete.** `trashBlock` is 1,361 of 1,411 ms at 56k, and `settleTrashHeld` 859 of that: it walks the whole Trash at each row trashed or restored, so the cost grows with the square of the rows (E42, filed).
+- **The tag delete.** The service takes 3,131 ms (the Library's filing 1,373, the boxes 1,260, of which 593 preparing `writeBox`'s statement at every row). Its change set then takes 2,059 ms in the same task (the kept searches' re-test 1,220, the kept graph 455, the kept counts 181). The save takes 1,121 ms (7 files, 12,260 rows read). The document's ticks load one bucket an id, 0.75 ms each. The log step is `WorkspaceDocument.saved()` calling `flush()`, which translates in one task whatever the ticks had not reached: 1,866 ms.
+- **The tag delete's undo.** The window replays one `add_tag` call for each row: 5,112 calls of 6 ms, each with its own change set, commit and document tick. The kept counts read the tags' lineage once a call (9.9 s in all), and the boxes come back in one call of 2.2 s.
+- **Memory.** These gestures touch 7 files at every size, so the many-files case of the 500k run (843 files in one save) is not reproduced here. What the writer holds in one save is read from the code: every reached file's last text, its new text and its cut, all at once, and History's pending version keeps every new text until it commits.
+
+**The prototype (second build, unless said). The main process's longest hold, ms.**
+
+| | 28k | 56k (first build) | 100k | Main at 100k |
+|---|---|---|---|---|
+| Paste 1,000 rows | 55 (17 slices over 500 ms) | 61 | 101 (22 slices over 723 ms) | 1,519 |
+| Its save, on the main process | 8 | 8 | 9 (190 ms in the job) | 75 |
+| Select All's Delete | 74 | 63 | 117 (76 slices over 1,918 ms) | 1,596 |
+| Its undo | 79 | 55 | 173 | 1,372 |
+| Undo the paste | 54 | 64 | 136 (44 slices over 1,310 ms) | 3,297 |
+| Redo the paste | 66, and the rows come back | refused (first build) | 63, and the rows come back | refused |
+| Delete #bug: the call | 111 (23 slices over 1,130 ms) | 835 (first build, see below) | 181 (88 slices over 4,786 ms) | 5,501 |
+| Delete #bug: the save, on the main process | 12 | 16 | 16 (2,427 ms in the job, its heap 232 MB) | 1,121 |
+| Delete #bug: the document's log step | not read | not read | 6 | 1,866 |
+| Peak of the main process's heap (the tag delete) | 42 MB | 65 MB | 91 MB | 248 MB |
+
+**What the numbers say.**
+- **Slices work.** One transaction held open across ticks, a slice of steps a tick, every other call waiting its turn, takes the paste's hold at 100k from 1,519 ms to 101. The write itself is shorter too (723 ms where the call took 1,376), by the statements prepared once.
+- **A slice's change set must go out with the slice.** The first build sent a change set only when a service asked for a save, and `deleteTag` asks once, at its end: one slice then carried the whole change set, 2,023 ms at 100k. The second build asks after every slice: the longest slice fell to 126 ms.
+- **A slice costs its steps and its change set.** At 100k a slice of 50 untagged rows took 20 to 30 ms of steps and 30 to 35 ms of change set. A slice sized by its steps alone runs 55 to 75 ms. The plan sizes it by both (decision 9).
+- **The commit is one task.** 83 ms after 1,000 rows taken away and 116 ms after the tag came off 5,110 rows, at 100k. With its last slice that is the 136 and 181 ms above. It grows with the write (E44, filed).
+- **A job's fork holds the main process.** 50 to 170 ms, outside JavaScript, at each large save's start; the 173 ms above is one. The idle check's fork does the same today, 30 s after every burst of saves (134 ms seen on main at 100k). E43, filed.
+- **The save in the jobs process costs the main process 5 to 24 ms** where it cost 75 to 1,121. The folder gets its files later: 190 ms where the save took 75 for the paste, 2.4 s where it took 1.1 for the tag.
+- **E25 goes when the save waits for the translator.** The log step read 6 ms at 100k. The ticks, 10 ids at a time for 25 ms, ran 32 ms on average; one part took 83 ms, reading a day's list of 1,014 rows (E46, filed).
+- **F12 is fixed by keeping an undo's rows by step.** The redo brought the 1,000 rows back at 28k and 100k.
+
+**Found on the way.**
+- **F12, on main, confirmed by a test and three probe runs.** `HELD_MAX = 500` in `services/take-away.ts` bounds the rows the session holds for a redo by row. An undo that takes away more than 500 rows drops its own first rows as it goes, the redo finds one missing (`NotFound`), and the edit is refused whole. The rows are gone for good: the undo left nothing in the Trash. In your workspace: paste 600 lines, press ⌘Z, press ⇧⌘Z.
+- **E42.** `settleTrashHeld` walks the whole Trash at each block trashed or restored: 0.85 ms a row at 1,014 rows, growing with the batch and with the Trash. Left as it is here: settling once a batch changes which rows a later row of the same batch finds live.
+- **E43.** A job's fork holds the main process 50 to 170 ms.
+- **E44.** The commit of a large write is one task that grows with it.
+- **E45.** History's version after a large save, as after a rename's catch-up today, reads every changed file's copy at once on the main process (`catchUp`, `last.readAll`).
+- **E46.** The translator reads a parent's whole list at each change under it: 45 to 83 ms for a day of 1,014 rows.
+- **E47.** A render of the whole folder still runs on the main process after a failed write or a shape a render alone can't scope.
+- **E48.** Large writes this part leaves in one call: a tag renamed or replaced, a tag's task setting, a Template row added to a tag many rows carry, a field renamed, retyped or deleted, Empty Trash, one row with thousands under it trashed, restored or duplicated.
+- **Another branch.** `every-paste-stage1` (worktree `paste-s1`) adds kinds of op to `apply_outline_edit`. The steps here take an op at a time whatever its kind. Start from main as it stands.
+
+#### Goal and non-goals
+
+**Goal.** At 100k (showoff grown, the probe's seven gestures and the tag delete's undo and redo as one call each):
+- the main process's longest hold is 250 ms or less in every gesture (181 on the prototype);
+- a slice, its steps and its change set together, is 50 ms or less at its median and 100 ms at its slowest, the slice that commits aside;
+- a save that names more than 500 blocks or reaches more than 8 files costs the main process 50 ms or less, its job's fork aside (5 to 24 ms on the prototype);
+- the document's log step is 50 ms or less after any write (6 ms), and its ticks 50 ms or less but for a list of a thousand rows;
+- a redo brings back every row its undo took away;
+- the undo and the redo of a tag's delete are one call each, in slices;
+- the main process holds no text of a save past those bounds.
+
+**At every size:**
+- a large write is written whole or not at all, at a refusal, a crash and a quit alike;
+- every file equals a full render after each save, the trash file included;
+- a call made while a large write runs is answered after it, in the order made;
+- the kept searches, lists, filters, counts and graph equal a whole run after it.
+
+**Non-goals.**
+- E42 to E48, filed.
+- The designed state of the window: EA15d's. Step 8 builds a plain one.
+- A render by heading inside the job: it renders each reached file whole.
+- A large write behind a window that keeps working (the question below, option B).
+- Another device's large change (E21, part 7). The phone. Search by meaning.
+- 500k and a million: the catalogue's, once this part lands.
+
+#### Decisions already made
+
+**The fixes that go first.**
+
+1. **The rows an undo takes away are kept by step.** `HELD_MAX` stays 500. Past it the oldest steps' rows go, and the step being taken stays whole whatever its size.
+   - Reason: a redo must find what its own undo took. The memory is what you pasted.
+   - Where: `services/take-away.ts` (`beginTaking`, the eviction loop), called at the start of `applyOutlineEdit`, of `undoPasteRows`, and in the `take_away_made` handler.
+2. **Statements a row's work runs are prepared once**, through `statement(db, sql)` (`db/statements.ts`), in the functions the profiles name (step 2 lists them).
+   - Reason: measured. 640 ms a thousand rows made, 1,731 ms a thousand taken away.
+
+**How a large write runs.**
+
+3. **In slices, inside one transaction held open across ticks, on the session's own connection.** `BEGIN IMMEDIATE`, a slice a tick (`setImmediate` between), `COMMIT` at the end, `ROLLBACK` when a step throws.
+   - Reason: every trigger that hears a write is the session connection's own (the writer's, the change sets', the document's, the trash's), so the write stays there. One transaction keeps "refused whole" and makes a crash leave nothing. The jobs process can't write the index for the same reason part 8c gave: one process writes each database.
+4. **Every other call waits its turn.** While a large write runs, each `aleph:invoke`, each call of an `aleph:invoke_many`, each tool call of a connection and each filing of a capture waits in a line and runs after it, in the order made (`WriteLine.turn`).
+   - Reason: the window's rule (`DataVersion`'s `reapply`) is that an answer holds every call made before it. A read answered between slices would hold half a write.
+5. **Large is 100 rows or more** (`LONG_ROWS`), counted from the call's arguments before it runs. Below it a call runs in one go, as today.
+   - Reason: a row costs 0.5 to 1.6 ms at 100k, so 100 rows hold 50 to 160 ms, inside the budget.
+6. **A service that can be large is written once, as steps.** A generator whose every `yield` is a place it may pause and gives how many of its `total` are done. The call in one go drives the same generator to its end inside `db.transaction`. No second implementation.
+7. **The channels in slices in this part:** `apply_outline_edit`, `paste_rows`, `undo_paste_rows`, `redo_paste_rows`, `duplicate_rows`, `delete_renderings`, `trash_blocks`, `restore_blocks`, `delete_tag`, `undo_tag_task`, and two new ones, `remove_tag_from_blocks` and `put_tag_back_on_blocks`.
+8. **A tag's delete is undone and redone in one call each.** The window's replay sends a run of `removeTag` commands for one tag as one call, as it already sends a run of `trashBlock`.
+   - Reason: 5,112 calls took 39.6 s at 100k.
+9. **A slice is 40 ms, its steps and its change set together** (`SLICE_MS`). Steps run until 40 ms less the last slice's change-set time have passed, 5 ms at least. Then the slice asks for its save and sends its change set (`ctx.requestOrgSync()`, `sendChangeSet()`), under the window that made the call. The first slice runs in the call's own task.
+10. **The kept searches, lists, filters, counts and graph take each slice's change set as they take any.** A run on the search thread that started before the write hears the slices through its `since` set, as it hears any write made while it runs.
+    - Reason: their re-tests read the session's connection, which sees the write so far. No window reads meanwhile (decision 4).
+    - Fallback, allowed without asking: if a walk test shows a kept view apart from a whole run after a large write, the write's end clears the three keepers and calls `sendEverything()`, as a take's landing does. Report it.
+11. **While a large write runs the session parks what would write the index or read it whole:** the debounced save, a rename's catch-up, the document's ticks and log, another device's take, the watch's reload, the role's step, the phone's captures, the folder's copies' flush, the idle check, the phone's snapshot and the swap of an index built behind the window. One flag, `writing`, beside `taking` at each of its checks.
+12. **A large write waits for a save in flight and for a take that is applying**, and the calls behind it wait with it. A take or a save that comes due meanwhile waits for it.
+    - Reason: a save's landing writes its record into the index. Inside an open transaction a rollback would take the record back with the files already written.
+13. **A quit, a switch or a close finishes the write first, holding the process**, then saves as today. A crash rolls it back: the files never held it.
+14. **A refusal rolls back and tells every window to read everything** (`sendEverything`), with the three keepers cleared.
+15. **Undo.** The window records the step from the call's answer, as today. A ⌘Z pressed meanwhile waits in the line.
+16. **Progress.** The runner reports `{ id, kind, done, total }` at most every 100 ms and once at its end. The session sends it to every window on `aleph:long-write`. Step 8 draws it.
+
+**The document (E25).**
+
+17. **A tick translates 10 ids at a time for 25 ms** (`TICK_PART`, `TICK_MS`), where it took 200 ids whatever they cost.
+18. **A save that comes due with more than 20 ids still to translate waits for the translator** (`DOCUMENT_BACKLOG`), which calls it back from the tick that empties its queue. `saved()` keeps its `flush()` for the few left.
+    - Reason: the role's rule. A writer names its files with how far its own log goes (`role.wrote`, `heardVersion`), and a computer taking the role trusts that the log holds what the files hold. So the log stays complete before a landing, and the wait moves to before the save. This reverses the ledger's direction for E25 ("the log takes what the ticks have read").
+19. **The document is parked for a large write's length** (`park`, `unpark`, as for a take), so it never reads a write that may roll back.
+20. **The wait is a callback, with no timer.** The prototype polled every 20 ms and failed `save-pool.test.ts` under fake timers.
+
+**The save and the writer's memory.**
+
+21. **A save renders in the jobs process when it names more than 500 blocks and lists** (`SAVE_JOB_BLOCKS`, counted from the writer's trigger tables before any render), **or reaches more than 8 files** (`SAVE_JOB_FILES`), **or more than one file whose recorded sizes pass 64 MiB together** (`SAVE_JOB_BYTES`). Only the debounced save goes there. A save that must land before it returns (a quit, `settle`, a catch-up's landing) renders here, as today.
+    - Reason for 500: at 100k a tag's row costs the save 0.22 ms, so 500 rows hold about 110 ms.
+    - Reason for 8 files and 64 MiB: the count the catch-up's landings already keep ahead (`CATCH_UP_LAND_FILES`), and the size `HELD_TEXT` already allows the writer between saves.
+22. **The job is a new kind, `save`, beside the queue** (as `scan`). The writer hands over what its triggers recorded. The job opens the index read-only, finds the files with the writer's own `touchedFiles`, renders each whole and alone with the idle check's `renderFiles`, stages the texts that changed, renders the trash file and what the files leave out, and answers with blob ids and staged names. The session lands it in one tick through `landSave` and `commit`, as any save.
+    - Reason: both functions are already held to a full render by `org-writer.test.ts`. No text crosses, and none stays on the main process.
+23. **The job renders 8 files at a time, or fewer where their texts pass 32 M characters**, stages each group and lets its texts go, keeping each file's ids for the trash file's render.
+24. **So the bound is:** on the main process one save renders at most 8 files and 500 named blocks, and between saves the writer keeps 4 files and 64 M characters of the older ones, as since part 2c. A larger save holds its texts in the job, a group at a time. A save of one large file (a Tab beside a 106 MB month) stays on the main process, as part 1 measured it.
+25. **While the job runs it is the save in flight** (`flight`). `settle()` stops it, gives the writer back what it recorded (`giveBack`), and renders here.
+26. **A write made while the job runs is the next save's.** The index keeps its mark, as with any flight.
+27. **The writer lets go of every file it kept when it hands a save over**, and of what a catch-up's steps rendered; the catch-up starts each listed node again after the landing.
+28. **History takes a large save's version from Aleph's copies**: `historyOwed`, then `history.catchUp(recordedBlobs(db), …)` once nothing else holds it back, the route a rename's catch-up uses. No text is handed to `history.saved`.
+29. **A whole render stays on the main process** (E47). A save past the bounds goes to the job before the writer's "N blocks changed" rule can ask for one.
+
+**The rest.**
+
+30. **The prototype patch is a reference. Where it and this plan differ, the plan rules.** The patch keeps the line and the runner in `ipc/index.ts` (the plan: `services/write-line.ts`, owned by the session), polls for the document (decision 20), resets the writer where the plan gives back (decision 25), holds every text in the job at once (decision 23), sizes a slice by its steps alone (decision 9), has no progress, no `finish`, no wait for a flight or a take, and steps only five channels.
+31. **The probe runs on a scratch build with its model set aside** (`Contents/Resources/models` moved out of the bundle, `AUDIT_INDEX_MINUTES=0`), so search by meaning is off and a run takes 8 to 10 minutes.
+
+#### Ordered steps
+
+Work in a worktree of your own (docs/testing.md, Working in a worktree): `git worktree add .claude/worktrees/ea15b-3 main`, then `bash packages/desktop/scripts/worktree-deps.sh`. Stage only your own files. Paths are under `packages/desktop/electron/main/` unless they say otherwise. Run every test from the worktree's `packages/desktop`. If the results folder is gone, build from this text.
+
+1. **A redo finds every row its undo took (F12).** Reference: the patch's hunks for `take-away.ts` and `outline-edit.ts`, and `zz-f12.test.ts`.
+   - **Code, `services/take-away.ts`:** beside `held`, a second `WeakMap<Database, { now: number; of: Map<string, number> }>` and `export function beginTaking(db)`, which adds one to `now`. In `takeAwayMade`, after `map.set(blockId, taken)`:
+     ```ts
+     const step = stepsOf(db)
+     step.of.set(blockId, step.now)
+     // Past the bound the oldest steps' rows go; the step being taken stays whole.
+     while (map.size > HELD_MAX) {
+       const oldest = map.keys().next().value!
+       if (step.of.get(oldest) === step.now) break
+       map.delete(oldest)
+       step.of.delete(oldest)
+     }
+     ```
+     `bringBack` deletes the block's entry from `of` where it deletes it from `held`. `HELD_MAX`'s comment says steps.
+   - **Callers:** `beginTaking(ctx.db)` is the first line of `applyOutlineEdit` (`services/outline-edit.ts`) and of `undoPasteRows` (`services/paste-rows.ts`); `ipc/registry.ts`'s `take_away_made` calls it before `takeAwayMade`.
+   - **Tests, `services/take-away.test.ts`:** `'a step of 600 rows taken away comes back whole'` (the reference file's body: 600 `create` ops in one `applyOutlineEdit`, one edit of 600 `trash` ops with `made: true` in reverse order, one edit of 600 `restore` ops; 601 rows under Home at the end, the Trash empty in between). `'past 500 rows held, the oldest step's rows go and the newest stays whole'`: 300 rows taken in one edit, 300 in a second; `isHeld` is true for all 300 of the second and for 200 of the first.
+   - **Check.** The first test fails before the change with `AppError: NotFound` (run on main's code). `pnpm test:guarded electron/main/services/take-away.test.ts electron/main/services/outline-edit.test.ts electron/main/services/paste-rows.test.ts` passes, about 30 s.
+   - **Commit:** `fix(undo): a redo brings back every row its undo took away, whatever their number`.
+
+2. **The statements a row's work runs are prepared once.**
+   - **Code.** In each function below, every `db.prepare(sql)` whose statement is run with `get`, `all` or `run` becomes `statement(db, sql)`, with `{ pluck: true }` where `.pluck()` followed. A statement that iterates keeps its own prepare. With the time each cost at 100k:
+     - `services/blocks.ts`: `createBlock` (640 ms a thousand rows), `addTag` (518 ms over 5,110).
+     - `services/take-away.ts`: `read`, `takeAwayMade`, `bringBack`, `subtree`, `seededCopies`, `ownedWhole` and its `one`, `freshTag` (1,731 ms a thousand rows at 28k). The local named `statement` near `ownedWhole` is renamed `asked`.
+     - `services/tag-tasks.ts`: `writeBox` (593 ms over 5,110), `fieldOptions`, `mappable`, `fieldType`, `valuesOf`, `fieldRowOf`, `canBeTask`.
+     - `services/trash.ts`: `trashBlock` (162 ms a thousand rows), `cascadeTrashTemplateCopies` (145), `restoreBlock` (103), `cascadedCopies`, `rebindKeysTo`, `joinRestoredTag`.
+     - `services/delete-rendering.ts`: `deleteRenderings`, `deleteDecision`. `services/tag-children.ts`: `childTagsUnder`. `services/tag-containers.ts`: `tagName`, `isTagContainerOnTag`. `org-file-state.ts`: `readIndexZone`.
+   - **Tests, `org-sync/statements-once.test.ts`,** five cases, each `prepares(20, op)` equal to `prepares(60, op)`: an outline edit making n rows; its undo (n `trash` ops, `made: true`); its redo; `deleteRenderings` of n rows then `restoreBlocks`; `deleteTag` on a tag whose task setting gives each of n rows a box.
+   - **Check.** Each case fails before its function changes. `pnpm test:guarded electron/main/org-sync/statements-once.test.ts electron/main/services/take-away.test.ts electron/main/services/tag-tasks.test.ts electron/main/services/trash.test.ts electron/main/services/tag-deletion.test.ts electron/main/services/blocks.test.ts` passes, about 1 min.
+   - **Commit:** `perf(services): a row's making, taking away, trashing and box prepare their statements once`.
+
+3. **The line and the runner.** Reference: the patch's `services/long-write.ts` and its hunks for `ipc/index.ts`, `ipc/graph-changed.ts`, `services/context.ts`, `workspace-session.ts`.
+   - **Types first, new `packages/shared/src/types/long-write.ts`** (exported from the package's index): `LongWriteKind = 'add' | 'delete' | 'restore' | 'move' | 'untag' | 'tag' | 'change'` and `LongWriteProgress { id: number; kind: LongWriteKind; done: number; total: number; ended: boolean }`.
+   - **New `services/write-line.ts`:**
+     - `WriteSteps<T> { kind: LongWriteKind; total: number; steps: Generator<number, T, void> }` and `runSteps(steps)`, which drives a generator to its end and returns its value.
+     - Constants `LONG_ROWS = 100`, `SLICE_MS = 40`, `PROGRESS_MS = 100`, each read from `ALEPH_LONG_ROWS`, `ALEPH_SLICE_MS` when set; `ALEPH_SLICE_PAUSE_MS` (0 by default) waits that long between slices, for the tests.
+     - `class WriteLine`, built with hooks `{ ready(): boolean; begin(): void; end(committed: boolean): void; changed(): void; progress(p: LongWriteProgress): void }`:
+       - `turn(go)`: runs `go()` at once when nothing runs, waits or is held; otherwise queues it and returns a promise of its answer. The queue drains in order, and stops while a large write runs.
+       - `long(db, steps, asCaller)`: when `db.inTransaction`, returns `Promise.resolve(runSteps(steps.steps))`. When `hooks.ready()` is false, waits for `resume()`. Then `hooks.begin()`, `db.exec('BEGIN IMMEDIATE')`, and slices:
+         ```ts
+         const tick = (): void => {
+           const start = performance.now()
+           const share = Math.max(5, SLICE_MS - lastChanged)
+           let r = asCaller(() => {
+             let r = steps.steps.next()
+             while (r.done !== true && performance.now() - start < share) r = steps.steps.next()
+             return r
+           })
+           const at = performance.now()
+           asCaller(() => hooks.changed())
+           lastChanged = performance.now() - at
+           …
+         }
+         ```
+         On `done`: `COMMIT`, `hooks.end(true)`, the last progress with `ended: true`, resolve, then the queue drains in a `setImmediate`. On a throw from a step, from `changed` or from the commit: `ROLLBACK` when `db.inTransaction`, `hooks.end(false)`, the last progress, reject, drain. Otherwise `setImmediate(tick)`, or `setTimeout(tick, pause)` with a pause set. It logs `[org] a large write (<kind>, <total>) ran in N slices over X ms, the longest Y ms, its commit Z ms`.
+       - `get busy()`, `resume()`, and `finish()`: with a write running, drives the rest of its steps in this task, commits, ends it, then drains the queue in the same task, each queued large write run to its end the same way.
+   - **`services/context.ts`:** `Ctx.line?: WriteLine`.
+   - **`ipc/graph-changed.ts`:** `export function currentWindow(): number | null`.
+   - **`ipc/index.ts`:** `aleph:invoke` wraps its body in `line.turn(…)`, and `aleph:invoke_many` each of its calls, where `line` is the live `Ctx`'s (a call with no workspace open runs at once). A map `LONG: Record<string, (ctx, args) => WriteSteps<unknown> | null>` gives a channel's steps when its size is `LONG_ROWS` or more. In `runChannel`, for the live workspace only (never a past version's `Ctx`), a channel with steps runs `ctx.line.long(ctx.db, steps, fn => asWindow(caller, fn))` where it called `handler`, `caller` read from `currentWindow()` before. This step registers one entry: `apply_outline_edit: (c, x) => (x.edit.ops.length >= LONG_ROWS ? outlineEditSteps(c, x.edit) : null)`.
+   - **`services/outline-edit.ts`:** `outlineEditSteps(ctx, edit): WriteSteps<OutlineEditAnswer>`: `beginTaking`, `refuseNameSplit`, then an op a step, yielding the ops done. Its `kind` is its first op's: `create` gives `'add'`, `trash` `'delete'`, `restore` `'restore'`, `move` `'move'`, any other `'change'`. `applyOutlineEdit` becomes `ctx.db.transaction(() => runSteps(outlineEditSteps(ctx, edit).steps))()`.
+   - **`connections.ts`:** each tool call runs inside `ctx.line.turn(…)`.
+   - **`workspace-session.ts`:**
+     - `let writing = false`, documented: a large write of your own runs in slices; what a take parks waits for it too.
+     - The session makes one `WriteLine` an open, sets it as `ctx.line`, with hooks: `ready: () => flight === null && !taking`; `begin`: `writing = true`, `document?.park()`; `end(committed)`: `writing = false`, `document?.unpark()`, and when not committed `changes.drain()`, `searches.clear()`, `lists.clear()`, `filters.clear()`, `snapshots.searchesChanged('all')`, `sendEverything()`, then `afterTaking()`; `changed`: `requestOrgSync()` then `sendChangeSet()`; `progress`: sends `aleph:long-write` to every window.
+     - `|| writing` joins `taking` at each of these checks: `snapshots`' `pending`; the catch-up timer's guard in `armCatchUp`; `scheduleIdleCheck`'s guard and the check job's answer; `fileFromPhone`; `takeFromDevices`; `afterTaking`; both `role.tick()` guards; `watchSoon`; the two `document?.saved()` guards in `requestOrgSync`; `armSave`'s timer.
+     - `swapBehind`: with `writing`, it tries again in 100 ms.
+     - `copiesRole` gains `paused: () => writing`, and `WorkspaceCopies`' layout timer (`workspace-files.ts`) arms again while it is true.
+     - `afterFlight()` and `afterTaking()` call `line.resume()`.
+     - `flush()`, `close()` and the switch call `line.finish()` before `settle()`.
+     - `fileFromPhone`'s write runs inside `line.turn`.
+   - **Tests.**
+     - New `services/write-line.test.ts`, on an index loaded from a small source: an edit of 300 creates through `long` lets a `setImmediate` counter run between slices and leaves the index a one-go `applyOutlineEdit` leaves on a twin (every table compared, as `take-away.test.ts`'s `index`); calls made through `turn` meanwhile run after it, in the order made, a second large one among them; a step that throws at op 200 leaves every table as before, rejects, and the queue runs on; `finish()` ends it in the same task and its promise resolves; inside a transaction `long` runs in one go; with `ready()` false nothing starts until `resume()`.
+     - New `long-write.test.ts`, on a session with `labels-catch-up.test.ts`'s harness (`start`, `read`, `divergence`), `ALEPH_SLICE_PAUSE_MS=5`: no file changes while an edit of 300 rows runs, and one save after it writes them all, with no divergence after 40,000 ms; `quit` mid-write leaves all 300 rows in the files; a refused edit (its 200th op naming a row that isn't there) leaves the files and the index as before; a save in flight lands before the write starts.
+     - `services/search-kept.test.ts`, `services/list-kept.test.ts`, `services/list-filter.test.ts`, `services/graph-kept.test.ts`, `services/kept-counts.test.ts`: in each walk, one write in every ten goes through a `WriteLine` with `LONG_ROWS` 1 and `SLICE_MS` 0 (a slice a step), the keepers taking each slice's change set; the existing comparison after the write is unchanged.
+   - **Check.** `pnpm test:guarded electron/main/services/write-line.test.ts electron/main/long-write.test.ts electron/main/services/outline-edit.test.ts electron/main/services/search-kept.test.ts electron/main/services/list-kept.test.ts electron/main/services/list-filter.test.ts electron/main/services/graph-kept.test.ts electron/main/services/kept-counts.test.ts electron/main/change-sets.test.ts electron/main/labels-catch-up.test.ts electron/main/labels-steps.test.ts electron/main/save-pool.test.ts electron/main/writer-role.test.ts` passes, about 5 min. `pnpm typecheck` passes.
+   - **Commit:** `perf(writes): a large outline edit runs in slices inside one transaction, and every other call waits its turn`.
+
+4. **The other services as steps.** Each generator is the implementation; the function in one go becomes `ctx.db.transaction(() => runSteps(…Steps(…).steps))()` followed by what it did after its transaction (`ctx.requestOrgSync()`), and its `LONG` entry joins `ipc/index.ts`. A step never yields with a statement's iterator open.
+   - `services/delete-rendering.ts`, `deleteRenderingsSteps` (`'delete'`, a row a step, each row in its own nested transaction as today). Size: `placementIds.length`.
+   - `services/trash.ts`, `trashBlocksSteps` (`'delete'`) and `restoreBlocksSteps` (`'restore'`), a block a step through `eachAlone`. Size: `blockIds.length`.
+   - `services/blocks.ts`, `deleteTagSteps` (`'untag'`, `total` its carriers), in chunks of 20, in today's order: the carriers, the bindings and the tag block read; each block's makes-task answer read, a chunk of `blocksAtOrBelow` a step; `tag_properties` deleted; then a chunk a step, `DELETE FROM block_tags WHERE tag = ? AND block_id IN (SELECT value FROM json_each(?))` and `reconcileLibraryFilingOf(ctx, chunk)`; the tag block to the trash and `settleTrashHeld`; `reconcileBoxes` on a chunk of the answers a step, its receipts joined; `UPDATE blocks SET updated_at` a chunk a step. Its `done` counts 60% of `total` across the tags, 30% across the boxes, 10% across the times. Size: `SELECT COUNT(*) FROM block_tags WHERE tag = ?`.
+   - `services/tag-tasks.ts`, `undoTagTaskSteps` (`'change'`): the setting first, then the boxes and the fields in chunks of 20. Size: `receipt.boxes.length + receipt.fields.length`.
+   - `services/paste-rows.ts`: `pasteRowsSteps` (`'add'`): `placeRoots` a root a step, each pass after its loop a step. Size: the payload's rows when it has one, else the count of `^\*+ ` lines in its Org, else the text's lines. `undoPasteRowsSteps` (`'delete'`) and `redoPasteRowsSteps` (`'add'`): a row a step across `restored`, `placed`, `created` and `tagBlocks`. Size: those four lengths added. `duplicateRowsSteps` (`'add'`): a run of siblings a step. Size: `request.rows.length`.
+   - **Tests.** `services/write-line.test.ts` gains a twin for each: the service in one go on one index, its steps through a `WriteLine` (`LONG_ROWS` 1, `SLICE_MS` 0) on another, every table equal, and each answer equal. The services' own files pass with no assertion changed.
+   - **Check.** `pnpm test:guarded electron/main/services/write-line.test.ts electron/main/services/tag-deletion.test.ts electron/main/services/trash.test.ts electron/main/services/tag-tasks.test.ts electron/main/services/paste-rows.test.ts electron/main/services/take-away.test.ts electron/main/org-sync/statements-once.test.ts electron/main/services/activity-channels.test.ts` passes, about 2 min. `pnpm typecheck` passes.
+   - **Commit:** `perf(writes): a selection's Delete, its undo, a paste of rows and a tag's delete run in slices`.
+
+5. **A tag's delete is undone and redone in one call each.**
+   - **Types, `packages/shared/src/types/block.ts`:** `TagBackItem { blockId: string; boxes?: TaskBoxChange[] }`.
+   - **Services, `services/blocks.ts`:** `removeTagFromBlocksSteps(ctx, tag, blockIds): WriteSteps<TaskBoxChange[][]>` (`'untag'`, a block a step, each `removeTag`'s answer kept in order). `putTagBackSteps(ctx, tag, items: TagBackItem[]): WriteSteps<void>` (`'tag'`, a block a step), each block as `history-store.ts`'s `removeTag` case undoes one today: `addTag`; `takeAwayMade` for each id it seeded, a failure skipped; `restoreTemplateDeclines(blockId, undeclined)` when it gave any; `removePropertyValue` for each value it defaulted, a failure skipped; `undoTagTask(null, { before: null, after: null, boxes, fields: [] })` when the item carries boxes. `beginTaking` first.
+   - **Channels:** `remove_tag_from_blocks` and `put_tag_back_on_blocks` in `ipc/registry.ts`, in `services/activity-channels.ts` (as `delete_tag`'s entry, naming the tag and the blocks), in `LONG` (size: the ids' count), and through `src/lib/ipc.ts`, `src/services/local-data-service.ts` and `src/services/history/recorded-data-service.ts` (raw, unrecorded).
+   - **The window, `src/services/history/history-store.ts`, `replay`:** before the per-command path, a run of two or more consecutive `removeTag` commands for one tag goes in one call, as the `trashBlock` run above it does. Undo: `svc.putTagBackOnBlocks(tag, run.map(c => ({ blockId: c.blockId, boxes: c.boxes })))`. Redo: the answer's boxes set on each command, in order.
+   - **Tests.** `services/tag-deletion.test.ts`: a tag with a Template, a field with a default and a task setting, on 30 rows: `deleteTag`, then `restoreBlock` of its block and `putTagBackSteps` over its carriers in reverse, then `undoTagTask` with the delete's receipt, leaves every table as before the delete; `removeTagFromBlocksSteps` leaves what 30 `removeTag` calls leave. `src/services/history/history-store.test.ts`: the undo of a recorded tag delete over 5 carriers makes one `putTagBackOnBlocks` call and no `addTag`; its redo one `removeTagFromBlocks`.
+   - **Check.** Those two files and `electron/main/services/activity-channels.test.ts` pass under `pnpm test:guarded`, about 40 s. `pnpm typecheck` passes.
+   - **Commit:** `perf(undo): a tag's delete is undone and redone in one call`.
+
+6. **The document takes a large write in timed ticks, and the save waits for it (E25).**
+   - **`document/triggers.ts`:** `count(): number`, the rows recorded since the last drain.
+   - **`document/document.ts`:** `TICK_PART = 10`, `TICK_MS = 25`. `DocumentOptions.clock?: () => number`, `performance.now` by default. In `tick()`, where it called `translateStep(TICK_IDS)`:
+     ```ts
+     const start = this.clock()
+     do this.translateStep(TICK_PART)
+     while ((this.queue.size > 0 || this.triggers.pending()) && this.clock() - start < TICK_MS)
+     ```
+     `backlog(): number`: 0 when closed, parked or seeding, else the queue's ids and `triggers.count()`. `whenCaughtUp(fn)`: `fn` is called once, from the tick that leaves the queue and the triggers empty, or at once when they are. `takeStep`'s default limit keeps `TICK_IDS`.
+   - **`workspace-session.ts`:** `DOCUMENT_BACKLOG = 20`. In `armSave`'s timer, after the `flight`, `taking`, `writing` guard: when `document !== null && document.backlog() > DOCUMENT_BACKLOG`, set `saveOwed = true`, ask `document.whenCaughtUp(afterTaking)` and return. `afterTaking`'s comment says the saves held back for a take, a large write or the document follow.
+   - **Tests.** `document/document.test.ts`: with a clock that moves 10 ms a read, a write naming 100 rows is translated in ticks of three parts, `backlog()` falls by 30 a tick, `whenCaughtUp` fires once, after the last, and the document equals the index. `long-write.test.ts`: after a tag comes off 300 rows, the save lands only once `document.backlog()` is 0, and this device's log then holds a record for each of the 300 (read back with the test's second document, as `devices.test.ts` joins one).
+   - **Check.** `pnpm test:guarded electron/main/document/document.test.ts electron/main/document/devices.test.ts electron/main/long-write.test.ts electron/main/save-pool.test.ts electron/main/writer-role.test.ts electron/main/labels-steps.test.ts` passes, about 4 min, `save-pool.test.ts` with no assertion changed.
+   - **Commit:** `perf(document): a tick translates for 25 ms, and a save waits for a large write's records`.
+
+7. **A large save renders in the jobs process.** Reference: the patch's `save-job.ts` and its hunks for `org-writer.ts`, `workspace-session.ts`, `workspace-jobs.ts`, `jobs-worker.ts`, `workspace-trash.ts`.
+   - **`org-sync/org-writer.ts`:** `Recorded` and `touchedFiles` exported. `yearsOf(files, records)`: the year files a month's coming or going may take with it, moved out of `render()`, which calls it. `waiting(): number`: the rows of `CHANGES`, `PARENTS`, `MOVED` and `TRASHED`. `away()`: null when `coldReason` is set; otherwise `drain()`, `recordWrittenNames`, the forced paths taken, `readAhead`, `unsaved`, `relabel`, `stepped`, `named`, `catching` and `held` cleared, and `{ recorded, keys, forced }` returned, `recorded.globals` true when the forced asked for the trash file. `tookAway(keys)` sets the definitions' keys. `giveBack(asked)`: each id back into its table with `INSERT OR IGNORE` (`REDATED` with its `was`, `'tag_properties'` into `GLOBALS` when `globals`), and the forced paths through `touch`.
+   - **`org-sync/file-scope.ts`:** `FilesCarry.ofIds(db, ids: Map<string, ReadonlySet<string> | null>)`: a carry whose rendered files answer from the ids given, a null for a file the render writes nothing to. `idsIn(text)`: the ids of its `^:ID: (\S+)$` lines, used by `inOwnFile` too.
+   - **New `save-job.ts`:** `SaveJob { kind: 'save'; dir; staging; label; recorded; keys; forced; writes }` and `SavedAway { files: Array<{ path; blob: string | null; changed: boolean }> | null; staged; trash: RenderedTrash | null; unwritten: Unwritten | null; keys; rendered; chars; ms; heapMB }`. `runSaveJob(job)`, as `runCheckJob` opens the index: `touchedFiles`; the paths and the forced; `renderFiles` over them 8 at a time, a group closed early once its texts pass 32 M characters; for each text its `blobId`, whether it differs from `readOrgFileRecords`, its ids, and, when `writes` and it changed, its bytes staged (`stageTextsSync`, the group's own label); `yearsOf` after the last group, rendered the same way; `renderTrash(db, FilesCarry.ofIds(…))`; `unwrittenAfter(db, { asked, moved, carries }, trash, null)`. `files: null` when `renderFiles` answers null.
+   - **`workspace-jobs.ts`, `jobs-worker.ts`:** the kind `save`, started beside the queue as `scan` is, `JobResult.saved`.
+   - **`workspace-trash.ts`:** `TrashFile.take(trash)`.
+   - **`workspace-session.ts`:**
+     - `SAVE_JOB_BLOCKS = 500`, `SAVE_JOB_FILES = 8`, `SAVE_JOB_BYTES = 64 * 1024 * 1024`; `ALEPH_SAVE_JOB_BLOCKS` overrides the first, a negative value never.
+     - `save(by, wait, step, begun)`: after `settle()`, when `!wait && !step && jobs !== undefined` and `writer.waiting()` is past the bound, `if (saveAway(by)) return`.
+     - The writer's `render()` takes `{ files: SAVE_JOB_FILES, bytes: SAVE_JOB_BYTES }` from that same save: when `touchedFiles` reaches more files, or more than one whose recorded sizes pass the bytes, it gives back what it drained (`giveBack`) and returns null, and `save` calls `saveAway`.
+     - `saveAway(by)`: `writer.away()` (false when null); `dirty = false`; `jobs.run({ kind: 'save', dir, staging, label: 'j' + ++flights, …ask, writes: role.writing })`; `flight` set to an object whose `finish()` stops the job, calls `writer.giveBack(ask)`, sets `dirty = true` and calls `save(by, true)`. When the job answers and it is still the flight: on a failure or `files: null`, `finish()` (after `writer.reset("a file a render alone can't scope")` for the null). Otherwise, inside `auditScope('org-save')`: `changes` from the files that changed (a null for one gone, a shared empty `EncodedText` for the others), `blobs`, the staged names, `writer.tookAway(keys)`, `trashFile.take(trash)`, `lastTrash = trash`, and `landSave(…, { …, away: true })`.
+     - `landSave` passes `away` to `commit`. With it, `commit` hands History no text: `history.dropPending()`, `historyOwed = true`, and after `scheduleIdleCheck()` a `setImmediate` that calls `caughtUp(false)`.
+     - The log line: `[org] saved N files in X ms, Y ms of it on the main process (in the jobs process: B blocks and lists named, F files rendered, C M characters; the job reached … ms, rendered … ms, staged … ms, trash … ms, heap … MB)`.
+     - With `ALEPH_VERIFY_ORG_WRITES=1`, a clean landing of a job's save is compared with `renderFolder(db)` as `save` compares.
+   - **Tests.**
+     - New `save-job.test.ts`, on `org-writer.test.ts`'s source and writer: after each of its writer's cases, `runSaveJob` on what `away()` returns gives, for every reached path, the blob of `renderFolder(db)`'s text, staged files holding those texts, and the trash text and `unwritten` that `save`'s own path gives on a twin; a file gone answers null; with nine months touched it renders in two groups (a counter on `renderFiles`); `writes: false` stages nothing.
+     - `org-sync/org-writer.test.ts`: the 2,000-step walk on seed 1 sends every save through `away()` and `runSaveJob` in the test's process, lands it with the test's `land`, and holds the folder to a full render at each check, as the walk on seed 0 does; `giveBack` after `away()` then `render()` gives the files `render()` alone gives.
+     - New `save-away.test.ts`, a session with a jobs host that runs `runSaveJob` in the test's process on a later tick, `ALEPH_SAVE_JOB_BLOCKS=20`: a tag off 60 rows lands through the job, with no divergence after 40,000 ms; a row typed while the job runs is in the folder after the next save, and the index keeps its mark in between; `quit` while the job runs writes everything; a job that fails leaves the save to this process, by heading; History has one version more, holding the files as they are; a second session without the role holds the files back (`org_files_ahead`); a rename's catch-up under way when the job starts ends with every holder written.
+     - `workspace-jobs.test.ts`: a save runs beside the job that is running.
+   - **Check.** `pnpm test:guarded electron/main/save-job.test.ts electron/main/save-away.test.ts electron/main/org-sync/org-writer.test.ts electron/main/workspace-jobs.test.ts electron/main/idle-check.test.ts electron/main/save-pool.test.ts electron/main/save-bytes.test.ts electron/main/labels-catch-up.test.ts electron/main/labels-steps.test.ts electron/main/writer-role.test.ts electron/main/org-sync/kept-index.test.ts electron/main/history/session-history.test.ts electron/main/live-reload.test.ts electron/main/nothing-for-nothing.test.ts` passes, about 6 min, with no existing assertion changed. `pnpm typecheck` passes.
+   - **Commit:** `perf(org-sync): a save that names many blocks or reaches many files renders in the jobs process`.
+
+8. **The window while a large write lands.** *Waits for your answer below. As written here it builds option A.*
+   - **Bridge:** `electron/preload/index.ts` `onLongWrite(callback)` on `aleph:long-write`, as `onWorkspaceStatusChanged`; `src/lib/ipc.ts` `onLongWrite`.
+   - **`src/hooks/useLongWrite.ts`:** the write in progress, or null. It shows one from the first progress heard 300 ms or more after its start whose rate leaves 300 ms or more to go (`elapsed × (total − done) / max(done, 1)`), and keeps it until `ended`.
+   - **`src/components/LongWriteGate.tsx`,** mounted in `App.tsx` beside `ToastLayer`. While a write shows, the app's root carries `inert` and the pointer shows progress, and the toast (D103, `lib/toast.ts`) holds one line, its text changed in place at each progress: a new `showStatus(text)` beside `showToast`, which holds until `clearStatus()`.
+   - **The words** (docs/voice-and-words.md: a status, with its count, ending in …), numbers with thousands separators:
+
+     | Kind | Line |
+     |---|---|
+     | `add` | Adding 412 of 1,000 nodes… |
+     | `delete` | Deleting 412 of 1,014 nodes… |
+     | `restore` | Bringing back 412 of 1,014 nodes… |
+     | `move` | Moving 412 of 1,000 nodes… |
+     | `untag` | Removing the tag from 3,200 of 5,110 nodes… |
+     | `tag` | Putting the tag back on 3,200 of 5,110 nodes… |
+     | `change` | Changing 412 of 1,000 nodes… |
+
+   - **States and motion.** Hidden: nothing, and the window takes every key and click. Shown: the toast rises 8 px and fades in over `base`, as D103; the window takes no key and no click. Counting: the line's text changes in place, with no motion. Ended: the toast fades out over `slow`, and the window takes input again in the same commit. A write that ends before it would show draws nothing. Reduced motion: it fades, with no rise.
+   - **Docs:** `docs/design-system.md`, D103 revised with the status line, its states and that the window is inert under it; `docs/copy-audit.md`, the seven lines.
+   - **Test, new `e2e/large-write.spec.ts`,** each launch with `env: { ALEPH_LONG_ROWS: '20', ALEPH_SAVE_JOB_BLOCKS: '20', ALEPH_VERIFY_CHANGES: '1', ALEPH_VERIFY_ORG_WRITES: '1' }`: a paste of 60 lines shows its rows at once, and the saved files hold them; its undo takes them away and its redo brings 60 back; Select All's Delete and its undo; a tag on 40 rows deleted, undone and redone, the rows' chips following; no change-set miss and no divergence in any. With `ALEPH_SLICE_PAUSE_MS: '40'` too: the status line shows within 700 ms of the paste and reads "Adding N of 60 nodes…" with N rising, a key pressed meanwhile types nothing, the line goes when the write ends, and a key then types.
+   - **Check.** The spec passes on a scratch build, with `e2e/rows-clipboard.spec.ts e2e/paste-lines.spec.ts e2e/selection.spec.ts e2e/tag-deletion.spec.ts e2e/undo-gestures.spec.ts e2e/undo-coverage.spec.ts e2e/live-reload.spec.ts e2e/history.spec.ts`, `--workers=1`, about 4 min.
+   - **Commit:** `feat(writes): a large write that takes a while shows its count, and the window waits for it`.
+
+9. **Measure, then write it down.** Run Verification. Then:
+   - `packages/desktop/audit/large-write.spec.ts`: the reference file, reading the runner's and the save job's log lines, with the tag delete's redo added after its undo.
+   - `docs/plans/ea15-the-budgets.md`: "Part 3, built", with the table at 28k, 56k and 100k and the calls below.
+   - `docs/efficiency-audit.md`: E33 and E25 fixed with their numbers; E42 to E48 new, each with what was measured here and its direction.
+   - `docs/engine.md`: the text under "For docs/engine.md" below.
+   - `docs/testing.md`: one row, the large-write probe at 8, 9 and 10 minutes, and that it runs with the model set aside.
+   - `CLAUDE.md` is the main session's, from "For CLAUDE.md" below.
+   - **Commit:** `docs(ea15): part 3 built and probed; E42 to E48 filed`. No version raise, no tag, no backlog change.
+
+#### Verification
+
+| Run | Command (in the worktree's `packages/desktop`) | Expect | Takes | Memory |
+|---|---|---|---|---|
+| Unit, per step | each step's `pnpm test:guarded …` | all pass | 30 s to 6 min | under the guard's 2.5 GB |
+| Types | `pnpm typecheck` | clean | about 1 min | about 1 GB |
+| Scratch build | `node_modules/.bin/electron-vite build && npm_config_user_agent="pnpm/9.0.0 npm/? node/$(node -v) darwin arm64" node_modules/.bin/electron-builder --mac --dir $(node scripts/aleph-version.mjs --builder) --config.directories.output=$SCRATCH/release` | `app.asar` about 116 MB, `app.asar.unpacked/node_modules/better-sqlite3` present | about 2 min | about 1.5 GB |
+| E2E | step 8's command, `env -u ELECTRON_RUN_AS_NODE E2E_APP=$SCRATCH/release/mac-arm64/Aleph.app/Contents/MacOS/Aleph` | all pass | about 4 min | about 1 GB |
+| Probe at 28k | the model set aside: `mv $SCRATCH/release/mac-arm64/Aleph.app/Contents/Resources/models $SCRATCH/models-aside`. Grow: `pnpm grow-workspace --from $SCRATCH/showoff-copy --blocks 25000 --out $SCRATCH/ws28k` (the copy by `rsync` without `.aleph/history`, `devices`, `document`, `snapshot.json`). Then `env -u ELECTRON_RUN_AS_NODE AUDIT_INDEX_MINUTES=0 AUDIT_SPEC=large-write.spec.ts AUDIT_APP=<build> AUDIT_WORKSPACE=$SCRATCH/ws28k AUDIT_LABEL=lw-28k TMPDIR=$SCRATCH/tmp pnpm efficiency` | every gesture's longest hold 150 ms or less (55 to 111 on the prototype); the paste written in about 0.5 s; each large save 20 ms or less on the main process; the redo brings the rows back; `apart: 0` | 8 min | about 1 GB |
+| Probe at 56k | `--blocks 56000` | longest hold 200 ms or less; the tag's delete (2,920 rows) in slices of 50 ms at their median; the log step 20 ms or less | 9 min | about 1.5 GB |
+| Probe at 100k | `--blocks 100000`, only with 4 GB free plus inactive and no other heavy run | longest hold 250 ms or less (181); the paste 22 slices or so over about 0.7 s; the tag's delete (5,110 rows) about 5 s, its slices 50 ms at their median and 100 at their slowest, its commit about 120 ms; its save 30 ms or less on the main process and about 2.5 s in the job; the log step 20 ms or less (6); the tag's undo one call, to report (8 to 15 s estimated); `apart: 0` | 10 min | about 2.5 GB |
+
+Before any probe, hold the measuring lock (`/private/tmp/claude-501/aleph-ea15-measuring.lock`, one line, removed by a trap). The full unit suite waits for EA15's end, after asking.
+
+#### Risks and stop conditions
+
+This is the save path and the write path. Stop and report on any of these:
+
+- **A divergence.** Any `org-write-divergence.log`, any `differs from a full render`, `lagged the index` or `found the index and the files apart` line in a probe or e2e log, or a failure in `org-writer.test.ts`, `save-job.test.ts`, `kept-index.test.ts`, `reload.test.ts`, `document.test.ts` or `devices.test.ts`. Change no existing assertion beyond the ones the steps name.
+- **Step 1's test passes before its change.** The claim behind F12 would be wrong on your base.
+- **A kept view apart after a large write** (step 3's walks). Apply decision 10's fallback, and report which keeper.
+- **A step's twin differs from the call in one go** (step 4). The chunked `deleteTag` is the one to watch: its filing and its boxes run a chunk at a time where they ran after every tag was gone.
+- **SQLite refusing a statement inside the open transaction** (`cannot start a transaction within a transaction`, `database is locked`, `This database connection is busy`): something writes or iterates between slices that decision 11 does not park. Name it; add no retry.
+- **A write lost at a rollback.** Anything the session wrote to the index between two slices that was not the large write's own.
+- **A slice past 100 ms at 100k, the committing one aside,** on three slices or more: report the profile of one (`prof.cjs` and `callers.cjs` in the results folder). One or two: report and go on. Change no constant.
+- **The commit past 250 ms at 100k** (116 ms on the prototype): E44 is biting. Report it; its fix is a piece of its own.
+- **The fork past 250 ms** (50 to 170 seen): report it with E43.
+- **A large save's landing past 50 ms on the main process** (5 to 24 ms for 1 to 6 files). The probe's writes reach 7 files; a landing of hundreds was not measured.
+- **The job's heap past 1 GB** at 100k (232 MB with every text held; less in groups).
+- **The role.** A `writer-role.test.ts` failure, a file written by a computer without the role, or a landing whose `heard` names a log that lacks one of its records (step 6's test).
+- **Record where notes are made, on.** `Places.after` stamps every row a write made, after it, in one write the probe never ran. If your Mac has it on and a paste of 1,000 rows shows a hold after its commit, report it; its stamp joins the steps in a piece of its own.
+- **Step 8 before the answer.** Build steps 1 to 7 and 9, and leave step 8 until the question is answered.
+- **Memory, the user's Aleph, the working tree**: no 100k run under 4 GB free plus inactive; never package into `release/`; stop probe apps by pid; no real mouse or keys; remove the worktree and the scratch builds when done.
+
+#### Claude's calls, to overturn
+
+- **A large write is written whole or not at all.** One transaction, however long. A crash in the middle of a paste of 100,000 rows loses the paste, as a crash in the middle of today's call does.
+- **Everything waits its turn behind a large write**, reads too. For its length a page you open shows nothing new, and another window lands the change at its end.
+- **Quitting during a large write waits for it**, as today's quit waits for the call.
+- **The folder gets a large change later.** After a tag comes off 5,110 nodes at 100k its files land about 6 s after the last slice (the document's records about 4 s, then the job about 2.4 s), where they landed about 1 s after. The index keeps every edit, marked, and a crash before the landing writes them at the next open.
+- **A save typed during a large save waits for it**, as it waits for any save in flight.
+- **A large save renders its files whole**, in the job, where a small one renders the changed headings. It is slower and off the main process.
+- **History's version after a large save is taken from Aleph's copies**, read all at once (E45).
+- **A redo's rows are kept by undo step**: the last undo's rows always stay, so memory follows your largest undo.
+- **A tag's delete counts its progress in nodes**, 60% for the tags, 30% for the boxes, 10% for the times.
+- **One row with thousands under it is one step** (a duplicate, a paste of one large page, a page trashed): its slice is as long as its work. E48.
+- **A copy made while a large write runs** (the copy event is synchronous) reads the rows as they stand.
+- **The probe runs with search by meaning off.** The executor's numbers and this plan's compare; the catalogue's runs keep it on.
+- **Filed and left as they are:** E42 (the Trash settled at every row), E43 (the fork), E44 (the commit), E45, E46 (a long list's record), E47 (the whole render), E48 (the other large writes).
+- **Cancel is not built.** One transaction makes a Cancel that takes the whole change back cheap to add later; EA15d can decide it.
+
+#### Questions for you
+
+**1. What the window does while a large change of yours is still being written.** This is decided now because this part makes Aleph stay awake during such a change, where today it freezes.
+
+What you see today: you paste a thousand lines, the rows appear, and Aleph is frozen for 1.5 s at 100,000 nodes (0.7 s at 6,000). Nothing draws and no key lands. Delete a tag that 5,110 nodes carry and it is frozen for 5.5 s, then twice more, 1.3 s and 1.9 s.
+
+With this part the work is cut into pieces of about 40 ms (a screen frame is 16 ms; a delay feels slow from about 100 ms), so the caret blinks and the window draws throughout. The work itself is as long: about 0.7 s for the paste and 5 s for the tag at 100,000 nodes. The question is what you can do in those seconds.
+
+Your case: showoff has 7,789 nodes and #bug is on 365 of them. A paste of 1,000 lines is written in about 0.4 s and #bug comes off in about 0.3 s. Both end before either option would show anything, so at your size the two look the same. They differ in a workspace ten times larger, or on a change ten times larger.
+
+| | A. Block, and show progress | B. Keep the window working |
+|---|---|---|
+| What you see | From 0.3 s in, when at least 0.3 s is left: a line at the bottom, "Removing the tag from 3,200 of 5,110 nodes…". Keys and clicks wait until it ends. | No line. You type and move rows as the change lands. |
+| What works meanwhile | Nothing, for 5 s in the tag's case. | Typing and row gestures. A page you open shows the workspace as it was before the change, until it lands. |
+| What it costs you | Seconds of waiting on rare, large changes, with a count. | A page that shows old content for those seconds, and edits made meanwhile applied after the change. |
+| Work | Small: one hook, the toast's status line, one spec. | Large: a second reader of the index for the window, the window replaying its own pending edit over every answer, and tests for both. |
+| New ways to break, and what catches them | A line that never clears: the spec, and the end message always sent. | A page showing rows the change has since removed; an edit of yours meeting the change half-way. The window's own check (`shown-check`) and new walk tests. |
+| Later | EA15d designs the line. A Cancel is cheap to add. | Each new large change needs both halves kept right. |
+
+Recommended: **A**. It is your rule's first form (no half-usable state: block and show progress), the wait is short and rare at your size, and B is a large piece that still shows stale pages for the same seconds.
+
+#### For docs/engine.md
+
+A new section after "Row gestures at the key":
+
+> ## A large write of your own
+>
+> A write whose size a selection or a tag's use sets (a paste of rows, a selection's Delete, a tag deleted from its rows, the undo and redo of each) runs in slices once it reaches 100 rows (EA15b part 3, `docs/plans/ea15-the-budgets.md`). Its service is written as steps (`WriteSteps`, a generator), and the write line (`services/write-line.ts`, one a session, `ctx.line`) runs them inside one transaction held open across ticks: 40 ms a slice, its steps and its change set together, the event loop turning between. Every other call waits its turn behind it, in the order made (`turn`: the window's calls, a connection's, a capture's filing), so no answer holds half a write. The session parks what would write the index or read it whole (`writing`, beside `taking`): the save, a rename's catch-up, the document, a take, the watch's reload, the role, the folder's copies, the idle check, the snapshot, a swap. It ends in one commit; a step that throws rolls everything back and every window reads everything again; a quit finishes it first (`finish`); a crash leaves nothing. A write waits for a save in flight and for a take applying. The rows an undo takes away are kept by step (`beginTaking`, `services/take-away.ts`), so a redo finds them all. The undo and the redo of a tag's delete are one call each (`put_tag_back_on_blocks`, `remove_tag_from_blocks`). The line reports each write's count to the windows (`aleph:long-write`), which show it once it has run 300 ms with as long to go, and take no input until it ends.
+
+In "The write path and saves", after the sentence on `writeWhole`:
+
+> A save that names more than 500 blocks and lists, or reaches more than 8 files, or several whose sizes pass 64 MiB, renders in the jobs process (`save-job.ts`, EA15b part 3): the writer hands over what its triggers recorded (`away`), the job finds the files with the writer's `touchedFiles`, renders each whole with `renderFiles`, 8 at a time, stages them, and the session lands them in one tick as any save. While it runs it is the save in flight; `settle` stops it, gives the writer its record back (`giveBack`) and renders here. Its version is History's to take from Aleph's copies (`historyOwed`).
+
+In "Devices in step", after "loads a bucket only where a record reads differently from its projection":
+
+> A tick translates 10 ids at a time for 25 ms, and a save that comes due with more than 20 ids still to translate waits for the translator (`whenCaughtUp`), so this device's log holds what its files hold when it names them (`role.wrote`).
+
+#### For CLAUDE.md
+
+For the main session to apply with you, once the part is built:
+- A write whose size a selection or a tag's use sets is written as steps and joins `LONG` in `ipc/index.ts`; `services/write-line.test.ts` holds each one's steps to its call in one go.
+- A step never yields with a statement's iterator open, and reads nothing through another connection (`services/write-line.test.ts`).
+- Anything in the session that writes the index on a timer or an event waits while `writing` (`long-write.test.ts`).
+- A fact a file's text reads joins `touchedFiles` and `renderFiles` as before; a large save reads both in the jobs process, and `save-job.test.ts` with `org-writer.test.ts`'s walk through the job hold it to a full render.
+
+
+**From the planning, for the runs** (2026-11-21). Executors by step: 1, 2, 4, 5, 8 and 9 fable/medium; 3 (the line, the session's parks), 6 (the document and the role's rule) and 7 (the save path) fable/high. About eleven hours in five runs: steps 1 and 2; steps 3 and 4; steps 5 and 6; step 7; steps 8 and 9 with the probes, step 8 once the question is answered. Step 1 (F12) is a bug of its own and may ship ahead of the rest. Not measured: 500k and a million; a save that reaches hundreds of files (the probe's writes reach 7), so the landing of that many and the job's memory in groups; the tag delete's undo and redo as one call (8 to 15 s at 100k estimated from the per-row statements); `paste_rows` and its undo and redo, since the probe's paste is made at the key; the window's state; a second computer on the folder; search by meaning on; Record where notes are made on; anything without the counters and the profiler; the prototype at 56k on its second build; the e2e suite on the prototype; main since afce3ce1, whose desktop code is unchanged at fb86cc5f.
+
 ### Part 8, E28 and E29 with E21: the workspace's large jobs in a process of their own (planned 2026-11-15)
 
 **What stands in the way today.** Three jobs run on the main process from
