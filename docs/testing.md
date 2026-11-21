@@ -136,7 +136,13 @@ worktree of its own, so its build never takes the other's unfinished code
   `@aleph/*` to the worktree's own packages. A plain link to the main
   checkout's `node_modules` reads the main checkout's `@aleph` code.
 - Tests and builds as above, from the worktree; the scratch build goes to
-  your scratchpad.
+  your scratchpad. Before `electron-builder` there, set
+  `npm_config_user_agent="pnpm/9.0.0 npm/? node/$(node -v) darwin arm64"`:
+  without it the builder doesn't see pnpm through the linked
+  `node_modules`, packs no dependencies (an `app.asar` of about 38 MB with
+  no `app.asar.unpacked/node_modules/better-sqlite3`, where a whole build
+  is about 116 MB), and the e2e app hangs at its first test (2026-11-21).
+  Check the `app.asar`'s size before trusting a run.
 - Run the worktree's own guard (`pnpm test:guarded` there): the script
   runs the package it sits in, so calling the main checkout's by its path
   from a worktree tests the main checkout (2026-11-20, a bisect read wrong).
