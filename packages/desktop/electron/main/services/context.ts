@@ -9,6 +9,7 @@ import type { SearchKeeper } from './search-kept.js'
 import type { ListKeeper } from './list-kept.js'
 import type { ListFilters } from './list-filter.js'
 import type { ActivityLog } from './activity-log.js'
+import type { WriteLine } from './write-line.js'
 import type { WorkspaceHistory } from '../history/workspace-history.js'
 import type { VersionIndexes } from '../history/version-indexes.js'
 import type { Database } from 'better-sqlite3'
@@ -27,6 +28,13 @@ import { readNames } from './names.js'
 export interface Ctx {
   db: Database
   requestOrgSync: () => void
+  /**
+   * The open workspace's write line (EA15b part 3, `write-line.ts`): a large
+   * write of your own runs through it in slices, and every other call waits
+   * its turn behind it. Absent in tests and in a past version, where every
+   * write runs in one go.
+   */
+  line?: WriteLine
   /** The open workspace's semantic index; absent in tests and without a model. */
   semantic?: SemanticIndex
   /**

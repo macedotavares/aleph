@@ -36,7 +36,8 @@ import { FilesCarry, renderFiles } from './org-sync/file-scope.js'
 import type { Ctx } from './services/context.js'
 import type { SemanticIndex } from './services/semantic-search.js'
 import { graphOwed, keepGraph, settleGraph, takeGraphDelta } from './services/graph-kept.js'
-import { asDevice, changeSeq, inWindow, notifyGraphChanged, sendEverything, sendLists, sendMeaning, sendSearchResults, setChangeSource } from './ipc/graph-changed.js'
+import { asDevice, changeSeq, inWindow, notifyGraphChanged, sendChangeSet, sendEverything, sendLists, sendLongWrite, sendMeaning, sendSearchResults, setChangeSource } from './ipc/graph-changed.js'
+import { WriteLine } from './services/write-line.js'
 import { ChangeSets } from './change-sets.js'
 import type { Applied } from './document/applier.js'
 import { WorkspaceDocument, joinWaiting } from './document/document.js'
@@ -134,6 +135,8 @@ const IDLE_CHECK_MS = 30_000
  * docs/plans/ea15-the-budgets.md): a turn for the windows' calls between.
  */
 const CATCH_UP_GAP_MS = 20
+/** How long the swap of an index built behind the window waits before it asks again whether a large write has ended (EA15b part 3). */
+const SWAP_RETRY_MS = 100
 /**
  * What a rename's catch-up rendered lands this long after the first step
  * that rendered since the last save's render (EA15b part 2e, decision 9,
@@ -875,6 +878,8 @@ export function createWorkspaceSession(
       named: (name: string, hash: string) => role.namedCopy(name, hash),
       wrote: (name: string, hash: string) => role.wroteCopy(name, hash),
       wroteAll: (copies: ReadonlyArray<readonly [string, string]>) => role.wroteCopies(copies),
+      // Writing a copy records it in the index: it waits for a large write's end (EA15b part 3).
+      paused: () => writing,
     }
     // And the Graph's places, in 64 files, their texts made on a thread (EA14d, part 5).
     const placesOf = (on: Database) => (heard: () => void) => new PlacesCopy(on, folder, placesTexts, heard, copiesRole)
@@ -892,7 +897,7 @@ export function createWorkspaceSession(
       // The computer that writes the files writes it (EA13b).
       ctx: () => (stopped || !db.open || !role.writing ? null : (current?.ctx ?? null)),
       builds: () => snapshotBuilds,
-      pending: () => dirty || timer !== null || flight !== null || saveOwed || taking,
+      pending: () => dirty || timer !== null || flight !== null || saveOwed || taking || writing,
       siteIcons: () => keptSiteIcons(appDataDir, workspaceSettings(folder).previews),
     })
     // Every save checks every one; the e2e harness sets it.
@@ -941,6 +946,55 @@ export function createWorkspaceSession(
      * for the landing; the index keeps every edit meanwhile.
      */
     let taking = false
+    /**
+     * A large write of your own runs in slices (EA15b part 3,
+     * `services/write-line.ts`): one transaction held open across ticks.
+     * What a take parks waits for it too, and whatever else would write the
+     * index on a timer or an event, or read it whole: a rollback would take
+     * such a write with it, and a reader would hold half a write.
+     */
+    let writing = false
+    /**
+     * The workspace's write line: every call waits its turn in it, and a
+     * large write runs through it. It starts one only with no save in flight
+     * and no take applying, since a save's landing writes its record into
+     * the index, which a rollback would take back with the files written.
+     */
+    const line = new WriteLine({
+      ready: () => flight === null && !taking,
+      begin: () => {
+        writing = true
+        document?.park()
+      },
+      end: committed => {
+        writing = false
+        document?.unpark()
+        if (!committed) {
+          // What its slices told the kept views and the windows never was: all read again.
+          changes.drain()
+          searches.clear()
+          lists.clear()
+          filters.clear()
+          snapshots.searchesChanged('all')
+          sendEverything()
+          // The index's mark went with the rollback when a slice's write was
+          // the first since the last save: an edit still to save keeps it.
+          if (dirty && db.open) {
+            try {
+              markIndexDirty(db)
+            } catch (err) {
+              console.error('[org] failed to mark the index changed:', err)
+            }
+          }
+        }
+        afterTaking()
+      },
+      changed: () => {
+        requestOrgSync()
+        sendChangeSet()
+      },
+      progress: sendLongWrite,
+    })
     /** The import running in the jobs process, stopped at a switch or quit. */
     let takeRun: RunningJob | null = null
     /** The idle check's render running in the jobs process (part 8d). */
@@ -1122,7 +1176,9 @@ export function createWorkspaceSession(
       }
       // A rename's holders reach the files first, a step a turn: no version
       // holds a file half caught up (EA15b part 2c).
-      while (!stopped && db.open && role.writing && writer.labelsDue()) {
+      // A large write of your own that started in one of those turns goes
+      // first (EA15b part 3): a step's save would land inside its transaction.
+      while (!stopped && db.open && role.writing && !writing && writer.labelsDue()) {
         if (!catchUpNow(-Infinity, 1)) break
         await new Promise(resolve => setImmediate(resolve))
       }
@@ -1293,6 +1349,8 @@ export function createWorkspaceSession(
     /** The debounced save that came due while one flew follows it now; with none, a rename's catch-up takes its next step. */
     const afterFlight = () => {
       if (stopped) return
+      // A large write that waited for the landing starts; the save owed follows its end.
+      line.resume()
       if (!saveOwed) return armCatchUp()
       saveOwed = false
       if (timer === null) armSave(0)
@@ -1313,7 +1371,7 @@ export function createWorkspaceSession(
       catchTimer = setTimeout(() => auditScope('labels-catch-up', () => {
         catchTimer = null
         if (stopped || !db.open || current?.ctx.db !== db || !role.writing) return
-        if (dirty || timer !== null || flight !== null || saveOwed || taking) return
+        if (dirty || timer !== null || flight !== null || saveOwed || taking || writing) return
         try {
           const at = performance.now()
           // A save that waited for the folder goes before any more steps.
@@ -1554,7 +1612,7 @@ export function createWorkspaceSession(
         // A save on its way, or an outside edit the watcher will reload:
         // the check waits for the next quiet stretch. Another computer
         // writing the files checks them (EA13b).
-        if (dirty || stopped || timer !== null || flight !== null || saveOwed || taking || !role.writing) return
+        if (dirty || stopped || timer !== null || flight !== null || saveOwed || taking || writing || !role.writing) return
         // A rename being typed, or its holders not all written: the files
         // keep the name from before it, which a render would find apart
         // (EA15b part 2). The check runs once the catch-up is done.
@@ -1593,7 +1651,7 @@ export function createWorkspaceSession(
             return
           }
           // A write landed while the job read: the next quiet stretch checks again.
-          if (gen !== saveGen || dirty || timer !== null || flight !== null || saveOwed || taking || !role.writing) return scheduleIdleCheck()
+          if (gen !== saveGen || dirty || timer !== null || flight !== null || saveOwed || taking || writing || !role.writing) return scheduleIdleCheck()
           if (!result.ok) {
             if (result.error !== 'stopped') console.error('[org] the idle check failed in the jobs process:', result.error)
             return
@@ -1894,6 +1952,8 @@ export function createWorkspaceSession(
      * done, `swapBehind` brings it up to the files and swaps it in.
      */
     let behind: RebuildBehind | null = null
+    /** The swap of the index built behind the window, tried again after a large write (EA15b part 3). */
+    let swapTimer: NodeJS.Timeout | null = null
     const rebuildBehind = () => {
       if (startRebuild === undefined || stopped) return
       // The files keep a renamed node's old name in its holders until the
@@ -1932,6 +1992,14 @@ export function createWorkspaceSession(
       if (taking) {
         console.log('[org] the index built behind the window met a take landing; it goes, and the next open tries again')
         return removeIndex(dir, name)
+      }
+      // A large write of your own in slices (EA15b part 3): the swap waits for its end.
+      if (writing) {
+        swapTimer = setTimeout(() => {
+          swapTimer = null
+          if (!stopped && db.open) auditScope('rebuild-behind', () => swapBehind(files, started))
+        }, SWAP_RETRY_MS)
+        return
       }
       // What the session holds reaches the files first.
       settle()
@@ -2078,20 +2146,25 @@ export function createWorkspaceSession(
       const ctx = current?.ctx
       if (stopped || ctx === undefined || ctx.db !== db || !db.open) return false
       // The computer that writes the files files them (EA13b); a take's
-      // landing goes first (part 8c).
-      if (!role.writing || taking) return false
-      settle()
-      if (outside().size > 0) return false
-      if (timer !== null) clearTimeout(timer)
-      timer = null
-      if (dirty) save()
-      if (!versionWaits()) history?.commitPending()
-      if (file(ctx) === 0) return true
-      // The filing asked for the debounced save: it is made now.
-      if (timer !== null) clearTimeout(timer)
-      timer = null
-      save('phone')
-      return true
+      // landing goes first (part 8c), and so does a large write of your own
+      // with every call that waits behind it (EA15b part 3): a later pass files them.
+      if (!role.writing || taking || writing || line.busy) return false
+      // In the line, as a window's call is: nothing waits, so it runs now.
+      const filed = line.turn(() => {
+        settle()
+        if (outside().size > 0) return false
+        if (timer !== null) clearTimeout(timer)
+        timer = null
+        if (dirty) save()
+        if (!versionWaits()) history?.commitPending()
+        if (file(ctx) === 0) return true
+        // The filing asked for the debounced save: it is made now.
+        if (timer !== null) clearTimeout(timer)
+        timer = null
+        save('phone')
+        return true
+      })
+      return filed === true
     }
 
     /**
@@ -2104,7 +2177,8 @@ export function createWorkspaceSession(
     const takeFromDevices = (): void => {
       const ctx = current?.ctx
       if (stopped || document === null || ctx === undefined || ctx.db !== db || !db.open) return
-      if (taking) return
+      // One take at a time, and none while a large write of your own runs (EA15b part 3): the next poll takes it.
+      if (taking || writing) return
       // A take the jobs process imported that nobody applied (a crash, a
       // quit mid-landing): applied now, in ticks.
       if (document.pendingTake()) return applyTake()
@@ -2226,9 +2300,11 @@ export function createWorkspaceSession(
       afterTaking()
     }
 
-    /** The saves held back for the take follow its end. */
+    /** The saves held back for a take or a large write follow its end, after a large write that waited for the take. */
     const afterTaking = (): void => {
-      if (stopped || taking) return
+      if (stopped || taking || writing) return
+      line.resume()
+      if (writing) return
       if (saveOwed && flight === null && timer === null) {
         saveOwed = false
         armSave(0)
@@ -2268,6 +2344,8 @@ export function createWorkspaceSession(
       // A build behind the window, made moot by a rebuild, a switch or a quit.
       behind?.stop()
       behind = null
+      if (swapTimer !== null) clearTimeout(swapTimer)
+      swapTimer = null
       // The save thread goes with them; a save that flies after starts it again.
       saveBytes?.stop()
       saveBytes = null
@@ -2303,8 +2381,8 @@ export function createWorkspaceSession(
         // and files, which may pass the role (EA13b).
         captures.poll()
         takeFromDevices()
-        // The role waits for a save in flight, or a take, to land: the next poll steps.
-        if (flight === null && !taking) role.tick()
+        // The role waits for a save in flight, a take or a large write to land: the next poll steps.
+        if (flight === null && !taking && !writing) role.tick()
         // The writer's versions, as its bundles land (EA13c).
         if (!role.writing) history?.takeBundles()
         if (watchTimer !== null || stopped || !db.open || flight !== null) return
@@ -2323,7 +2401,7 @@ export function createWorkspaceSession(
         devicesTimer = null
         if (stopped || current?.ctx.db !== db) return
         takeFromDevices()
-        if (flight === null && !taking) role.tick()
+        if (flight === null && !taking && !writing) role.tick()
       }), DEVICES_SETTLE_MS)
     }
     const watchSoon = (waited: number) => {
@@ -2331,8 +2409,8 @@ export function createWorkspaceSession(
       watchTimer = setTimeout(() => auditScope('watch-reload', () => {
         watchTimer = null
         if (current?.ctx.db !== db || stopped) return
-        // A save still landing, or a take (part 8c): the reload waits for it.
-        if (flight !== null || taking) return watchSoon(waited)
+        // A save still landing, a take (part 8c) or a large write of your own (EA15b part 3): the reload waits for it.
+        if (flight !== null || taking || writing) return watchSoon(waited)
         try {
           const listing = listOrgFiles(folder)
           noticeLeftOut(leftOutBut(listing))
@@ -2380,11 +2458,11 @@ export function createWorkspaceSession(
       // beside the files (a graph node placed, an image resized: EA13c)
       // reaches its log once the writes pause.
       if (!dirty && !writer.changed()) {
-        if (document?.pending() === true && !taking) {
+        if (document?.pending() === true && !taking && !writing) {
           if (logTimer !== null) clearTimeout(logTimer)
           logTimer = setTimeout(() => {
             logTimer = null
-            if (!stopped && !taking) document?.saved()
+            if (!stopped && !taking && !writing) document?.saved()
           }, ORG_FLUSH_DEBOUNCE_MS)
         }
         // One the kept graph took alone, a node's place, reaches the
@@ -2408,7 +2486,7 @@ export function createWorkspaceSession(
       timer = setTimeout(() => auditScope('org-save', () => {
         timer = null
         if (stopped) return
-        if (flight !== null || taking) {
+        if (flight !== null || taking || writing) {
           saveOwed = true
           return
         }
@@ -2426,6 +2504,9 @@ export function createWorkspaceSession(
      * the next open loads the result, which the index lacks.
      */
     const flush = () => {
+      // A large write of your own, and the calls that wait behind it, first,
+      // holding the process (EA15b part 3): the save below holds them all.
+      line.finish()
       try {
         settle()
       } catch (err) {
@@ -2506,6 +2587,7 @@ export function createWorkspaceSession(
       ctx: {
         db,
         requestOrgSync,
+        line,
         cutVersion,
         settleVersion,
         ...(semantic === null ? {} : { semantic }),
@@ -2576,6 +2658,9 @@ export function createWorkspaceSession(
   function finalSave(): void {
     if (current === null) return
     try {
+      // A large write of your own in slices ends first, holding the process
+      // (EA15b part 3): a quit, a switch and a close write it whole.
+      current.ctx.line?.finish()
       // A rename still being typed relabels before the final save
       // (docs/plans/other-names.md).
       settleAllLabels(current.ctx)

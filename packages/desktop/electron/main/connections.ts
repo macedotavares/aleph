@@ -165,12 +165,21 @@ export class Connections {
 
   /** A tool run for an app; a write's step goes to every window's undo, and to the activity log. */
   async call(app: string, tool: string, args: Record<string, unknown>): Promise<ToolAnswer> {
-    const ctx = this.deps.getCtx()
-    if (ctx === null) throw new Error('No workspace is open in Aleph.')
-    const writes = !READS.has(tool)
-    const logged = writes ? (ctx.activity?.beforeCall(ctx.db, 'apply_connection_ops', { app, tool, ...args }) ?? null) : null
-    const answer = await runTool(ctx, app, tool, args)
-    logged?.(answer.text)
+    const open = this.deps.getCtx()
+    if (open === null) throw new Error('No workspace is open in Aleph.')
+    const run = async (): Promise<ToolAnswer> => {
+      // The index as it is at the call's turn: a reload may have built another meanwhile.
+      const ctx = this.deps.getCtx()
+      if (ctx === null) throw new Error('No workspace is open in Aleph.')
+      const writes = !READS.has(tool)
+      const logged = writes ? (ctx.activity?.beforeCall(ctx.db, 'apply_connection_ops', { app, tool, ...args }) ?? null) : null
+      const answer = await runTool(ctx, app, tool, args)
+      logged?.(answer.text)
+      return answer
+    }
+    // Its turn in the workspace's line (EA15b part 3, `services/write-line.ts`):
+    // after a large write of yours that runs now, so it reads none half made.
+    const answer = await (open.line === undefined ? run() : open.line.turn(run))
     if (answer.step !== undefined) for (const win of this.deps.windows()) win.webContents.send('aleph:connection-step', answer.step)
     return answer
   }

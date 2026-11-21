@@ -1,0 +1,301 @@
+// A large write of your own, in slices (EA15b part 3,
+// docs/plans/ea15-the-budgets.md).
+//
+// A write whose size a selection or a tag's use sets (a paste of a thousand
+// rows, a selection's Delete, a tag deleted from the rows that carry it, the
+// undo and redo of each) is written once, as steps: a generator whose every
+// `yield` is a place it may pause. Below `LONG_ROWS` its call drives the
+// generator to its end inside `db.transaction`, as a call always ran. From
+// `LONG_ROWS` on, the session's write line runs it in slices: one
+// transaction held open across ticks, on the session's own connection, a
+// slice of steps a tick, the event loop turning between them, one commit at
+// the end, and a rollback of everything when a step throws.
+//
+// Every other call waits its turn behind it, in the order made (`turn`): a
+// window's calls, a connection's, a capture's filing. An answer therefore
+// holds every call made before it, which is the window's rule, and nothing
+// reads half a write.
+
+import type { Database } from 'better-sqlite3'
+import type { LongWriteKind, LongWriteProgress } from '@aleph/shared'
+
+/**
+ * A write as steps. Each `yield` is a place it may pause, and gives how
+ * many of `total` are done; the generator's return is the call's answer. A
+ * step never yields with a statement's iterator open, and reads nothing
+ * through another connection.
+ */
+export interface WriteSteps<T> {
+  kind: LongWriteKind
+  total: number
+  steps: Generator<number, T, void>
+}
+
+/** Drives a write's steps to their end, in this task: the call in one go. */
+export function runSteps<T>(steps: Generator<number, T, void>): T {
+  let r = steps.next()
+  while (r.done !== true) r = steps.next()
+  return r.value
+}
+
+const fromEnv = (name: string, otherwise: number): number => {
+  const given = process.env[name]
+  const n = given === undefined || given === '' ? NaN : Number(given)
+  return Number.isFinite(n) ? n : otherwise
+}
+
+/** The rows from which a write runs in slices. A row costs 0.5 to 1.6 ms at 100,000 blocks. */
+export const LONG_ROWS = fromEnv('ALEPH_LONG_ROWS', 100)
+/** What a slice takes on the main process, its steps and its change set together, ms. */
+export const SLICE_MS = fromEnv('ALEPH_SLICE_MS', 40)
+/** The least time between two reports of a write's progress, ms. */
+export const PROGRESS_MS = 100
+/** A wait between two slices, ms, which the tests set to see a write half made. */
+const SLICE_PAUSE_MS = fromEnv('ALEPH_SLICE_PAUSE_MS', 0)
+/** The least a slice's steps get, however long the last change set took, ms. */
+const STEPS_LEAST_MS = 5
+
+/** What the session does around a large write. */
+export interface WriteLineHooks {
+  /** Whether a large write may start now: no save in flight, no take applying. */
+  ready(): boolean
+  /** A large write starts: what would write the index, or read it whole, is parked. */
+  begin(): void
+  /** It ended, committed or rolled back. */
+  end(committed: boolean): void
+  /** A slice's steps ran: its save is asked for and its change set sent. */
+  changed(): void
+  progress(p: LongWriteProgress): void
+}
+
+/** The large write running now. */
+interface Running {
+  /** Its next slice; with `rest`, every step left, in this task. */
+  tick(rest: boolean): void
+  /** The slice the event loop holds, taken back when the rest runs at once. */
+  scheduled: { immediate: NodeJS.Immediate } | { timeout: NodeJS.Timeout } | null
+}
+
+/** One a session: the line every call waits in, and the runner of a large write. */
+export class WriteLine {
+  private running: Running | null = null
+  /** Large writes that wait for the session (`ready`), each started by `resume`. */
+  private readonly held: Array<() => void> = []
+  /** The calls made meanwhile, in the order made. */
+  private readonly waiting: Array<() => void> = []
+  /** `finish` is running everything to its end, in one task. */
+  private finishing = false
+  private writes = 0
+  private readonly sliceMs: number
+  private readonly pauseMs: number
+
+  constructor(
+    private readonly hooks: WriteLineHooks,
+    /** The tests' own slice and pause. */
+    opts: { sliceMs?: number; pauseMs?: number } = {},
+  ) {
+    this.sliceMs = opts.sliceMs ?? SLICE_MS
+    this.pauseMs = opts.pauseMs ?? SLICE_PAUSE_MS
+  }
+
+  /** A large write runs, or waits to start. */
+  private get writing(): boolean {
+    return this.running !== null || this.held.length > 0
+  }
+
+  /** Whether a call made now would wait: a large write runs or waits to start, or calls wait behind one. */
+  get busy(): boolean {
+    return this.writing || this.waiting.length > 0
+  }
+
+  /**
+   * A call's turn: `go` runs at once when nothing runs, waits or is held.
+   * Otherwise it joins the line and runs after everything before it, and
+   * the promise is its answer.
+   */
+  turn<T>(go: () => T): T | Promise<Awaited<T>> {
+    if (!this.busy) return go()
+    return new Promise<Awaited<T>>((resolve, reject) => {
+      this.waiting.push(() => {
+        try {
+          resolve(go() as Awaited<T>)
+        } catch (err) {
+          reject(err)
+        }
+      })
+    })
+  }
+
+  /**
+   * Runs `steps` in one transaction, a slice a tick; the promise is the
+   * call's answer. `asCaller` wraps each slice in the window whose call it
+   * is. Inside a transaction already open it runs in one go. It waits for
+   * the session to be ready, and for a large write running before it.
+   */
+  long<T>(db: Database, steps: WriteSteps<T>, asCaller: <R>(fn: () => R) => R): Promise<T> {
+    if (this.running === null && db.inTransaction) {
+      try {
+        return Promise.resolve(runSteps(steps.steps))
+      } catch (err) {
+        return Promise.reject(err)
+      }
+    }
+    return new Promise<T>((resolve, reject) => {
+      const start = () => this.start(db, steps, asCaller, resolve, reject)
+      /** Started now, or held for the session: a save in flight lands first, a take ends first. */
+      const begin = () => {
+        if (!this.finishing && !this.hooks.ready()) this.held.push(start)
+        else start()
+      }
+      // Reached past `turn`, with a large write before it: next in the line.
+      if (this.writing) this.waiting.unshift(begin)
+      else begin()
+    })
+  }
+
+  /** The session may be ready again (a save landed, a take ended): a write held for it starts. */
+  resume(): void {
+    if (this.running !== null || this.held.length === 0 || !this.hooks.ready()) return
+    this.held.shift()!()
+  }
+
+  /**
+   * At a quit, a switch or a close: the write running, one held and every
+   * call waiting run to their end in this task, each large write among them
+   * in one go, so the save that follows holds them all.
+   */
+  finish(): void {
+    if (this.finishing) return
+    this.finishing = true
+    try {
+      for (;;) {
+        if (this.running !== null) this.running.tick(true)
+        else if (this.held.length > 0) this.held.shift()!()
+        else if (this.waiting.length > 0) this.waiting.shift()!()
+        else break
+      }
+    } finally {
+      this.finishing = false
+    }
+  }
+
+  /** The calls that waited run, in order, until one of them is a large write. */
+  private drain(): void {
+    if (this.finishing) return
+    while (!this.writing && this.waiting.length > 0) this.waiting.shift()!()
+  }
+
+  private start<T>(
+    db: Database,
+    steps: WriteSteps<T>,
+    asCaller: <R>(fn: () => R) => R,
+    resolve: (value: T) => void,
+    reject: (err: unknown) => void,
+  ): void {
+    const { hooks } = this
+    const id = ++this.writes
+    const begun = performance.now()
+    let slices = 0
+    let longest = 0
+    let lastChanged = 0
+    let done = 0
+    let told = begun
+    const report = (ended: boolean): void => {
+      const now = performance.now()
+      if (!ended && now - told < PROGRESS_MS) return
+      told = now
+      try {
+        hooks.progress({ id, kind: steps.kind, done, total: steps.total, ended })
+      } catch (err) {
+        console.error('[org] a large write could not report its progress:', err)
+      }
+    }
+    const run: Running = { tick: () => {}, scheduled: null }
+    /** The write is over: its answer first, then the calls that waited. */
+    const leave = (): void => {
+      this.running = null
+      if (!this.finishing) setImmediate(() => this.drain())
+    }
+    const fail = (err: unknown): void => {
+      try {
+        if (db.inTransaction) db.exec('ROLLBACK')
+      } catch (rollback) {
+        console.error('[org] a large write could not be rolled back:', rollback)
+      }
+      try {
+        hooks.end(false)
+      } catch (ending) {
+        console.error('[org] a refused large write could not be ended:', ending)
+      }
+      report(true)
+      reject(err)
+      leave()
+    }
+    run.tick = (rest: boolean): void => {
+      if (run.scheduled !== null) {
+        if ('immediate' in run.scheduled) clearImmediate(run.scheduled.immediate)
+        else clearTimeout(run.scheduled.timeout)
+        run.scheduled = null
+      }
+      const start = performance.now()
+      // Steps for what the slice has left once its change set is paid for,
+      // and a little at least.
+      const share = rest ? Infinity : Math.max(Math.min(STEPS_LEAST_MS, this.sliceMs), this.sliceMs - lastChanged)
+      let r: IteratorResult<number, T>
+      try {
+        r = asCaller(() => {
+          let r = steps.steps.next()
+          while (r.done !== true && performance.now() - start < share) {
+            done = r.value
+            r = steps.steps.next()
+          }
+          return r
+        })
+        if (r.done !== true) done = r.value
+        // What the slice wrote is asked to be saved, and told to the windows, as a call's writes are.
+        const at = performance.now()
+        asCaller(() => hooks.changed())
+        lastChanged = performance.now() - at
+      } catch (err) {
+        return fail(err)
+      }
+      slices++
+      longest = Math.max(longest, performance.now() - start)
+      if (r.done !== true) {
+        report(false)
+        if (rest) return
+        run.scheduled = this.pauseMs > 0 ? { timeout: setTimeout(() => run.tick(false), this.pauseMs) } : { immediate: setImmediate(() => run.tick(false)) }
+        return
+      }
+      const committing = performance.now()
+      try {
+        db.exec('COMMIT')
+      } catch (err) {
+        return fail(err)
+      }
+      const now = performance.now()
+      console.log(
+        `[org] a large write (${steps.kind}, ${steps.total}) ran in ${slices} ${slices === 1 ? 'slice' : 'slices'} over ${Math.round(now - begun)} ms, ` +
+          `the longest ${Math.round(longest)} ms, its commit ${Math.round(now - committing)} ms`,
+      )
+      done = steps.total
+      try {
+        hooks.end(true)
+      } catch (err) {
+        console.error('[org] a large write could not be ended:', err)
+      }
+      report(true)
+      resolve(r.value)
+      leave()
+    }
+    this.running = run
+    try {
+      hooks.begin()
+      db.exec('BEGIN IMMEDIATE')
+    } catch (err) {
+      return fail(err)
+    }
+    // The first slice runs in the call's own task; with the rest asked for, all of it.
+    run.tick(this.finishing)
+  }
+}

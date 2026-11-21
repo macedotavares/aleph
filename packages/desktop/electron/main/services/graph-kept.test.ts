@@ -14,6 +14,7 @@ import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { GRAPH_EDGE_LINK, GRAPH_EDGE_SUPERTAG, GRAPH_EDGE_WORDS, GRAPH_NODE_BLOCK, GRAPH_NODE_DAY, GRAPH_NODE_OPTION, GRAPH_NODE_TAG, GRAPH_NODE_WORDS, newBlockId } from '@aleph/shared'
 import { DAY_ROW, DONE, HOME, OPTIONS, SCENARIOS, SOURCE, STEP, TODO, WRITE, seeded, walkOps } from '../../../test-support/writer-workspace.js'
+import { throughLine, throughLineAt } from '../../../test-support/through-line.js'
 import { ChangeSets } from '../change-sets.js'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
@@ -162,6 +163,17 @@ function session() {
   const reached = { day: false, folded: false, option: false, drawnAsRow: false, laidOut: false, leftLaidOut: false }
   // The nodes with a layout place at the last check: one let go keeps it as its own.
   let laid = new Map<string, string>()
+  // A slice of a large write (EA15b part 3): what a session does after it,
+  // as after a call, before the write commits.
+  const slice = () => {
+    changes.drain()
+    const delta = takeGraphDelta(db)
+    seq++
+    if (delta !== null && !window.apply(seq, delta)) {
+      reopened.n++
+      Object.assign(window, new HeldGraph(openGraph(ctx, seq)))
+    }
+  }
   // What a session does after a call: its change set drained, the graph's
   // part taken with it, the window applying it.
   const check = (label: string) => {
@@ -215,7 +227,7 @@ function session() {
     expect(sorted(copy.nodes), `${label}: the window's nodes`).toEqual(sorted(stored.nodes))
     expect(sorted(copy.edges), `${label}: the window's edges`).toEqual(sorted(stored.edges))
   }
-  return { ctx, check, reopened, reached }
+  return { ctx, check, slice, reopened, reached }
 }
 
 describe('the kept graph', () => {
@@ -259,7 +271,7 @@ describe('the kept graph', () => {
 
   const STEPS = Number(process.env['ALEPH_WALK_STEPS'] ?? 300)
   it(`follows a random walk of ${STEPS} steps`, async () => {
-    const { ctx, check, reopened, reached } = session()
+    const { ctx, check, slice, reopened, reached } = session()
     const random = seeded(Number(process.env['ALEPH_WALK_SEED'] ?? 0xea14))
     const { ops, at, pick, live } = walkOps(ctx, random)
     // A Date field on every task, its values on days the walk makes.
@@ -370,14 +382,22 @@ describe('the kept graph', () => {
     check('before the walk')
     for (at.n = 0; at.n < STEPS; at.n++) {
       if (at.n % 100 === 0) await new Promise(resolve => setImmediate(resolve))
-      const op = Math.floor(random() * ops.length)
-      try {
-        ops[op]!()
-      } catch (err) {
-        // A refused step writes nothing the graph keeps that it can't
-        // settle; the graph's log refusing a write is a bug.
-        if (String((err as { message?: unknown }).message ?? '').includes('graph_')) throw err
+      let op = -1
+      const write = () => {
+        op = Math.floor(random() * ops.length)
+        try {
+          ops[op]!()
+        } catch (err) {
+          // A refused step writes nothing the graph keeps that it can't
+          // settle; the graph's log refusing a write is a bug.
+          if (String((err as { message?: unknown }).message ?? '').includes('graph_')) throw err
+        }
       }
+      // One step in ten is a large write of three (EA15b part 3): in slices,
+      // inside one transaction, the graph settled and the window's copy
+      // taking its part with each slice's change set.
+      if (throughLineAt(at.n)) await throughLine(db, [write, write, write], slice)
+      else write()
       check(`step ${at.n} (op ${op})`)
     }
     expect(reopened.n).toBe(0)

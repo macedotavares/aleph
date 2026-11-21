@@ -13,7 +13,8 @@ import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { formatViewWhere, NO_VIEW, type FilterNode, type SearchQuery } from '@aleph/shared'
 import { DETAIL, HOME, PROJECT, SOURCE, STEP, seeded, walkOps } from '../../../test-support/writer-workspace.js'
-import { ChangeSets } from '../change-sets.js'
+import { throughLine, throughLineAt } from '../../../test-support/through-line.js'
+import { ChangeSets, type ChangeSetBody } from '../change-sets.js'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { OrgWriter } from '../org-sync/org-writer.js'
@@ -123,13 +124,33 @@ describe.each(FILTERS)('a filter on %s', (list, filter) => {
     const { ops, at, pick } = walkOps(ctx, random)
     for (at.n = 0; at.n < STEPS; at.n++) {
       const before = new Map(filters.get(list)?.shownIn ?? [])
-      try {
-        pick(ops)()
-      } catch {
-        // A refused operation changes nothing, or rolls back what it began.
+      const write = () => {
+        try {
+          pick(ops)()
+        } catch {
+          // A refused operation changes nothing, or rolls back what it began.
+        }
       }
+      // One step in ten is a large write of three (EA15b part 3): in slices,
+      // inside one transaction, the filter taking each slice's change set,
+      // whose named lists the check below reads with the last one's.
+      const sliced: ChangeSetBody[] = []
+      // A slice that lets the filter go (its view changed, or a definition)
+      // leaves the slices after it no filter to name lists for: no window
+      // reads until the write ends, and it reads the list whole then.
+      let letGo = false
+      const slice = () => {
+        const part = changes.drain()
+        if (part === null) return
+        filters.take(ctx, part)
+        sliced.push(part)
+        if (filters.get(list) === null) letGo = true
+      }
+      if (throughLineAt(at.n)) await throughLine(db, [write, write, write], slice)
+      else write()
       const body = changes.drain()
       if (body !== null) filters.take(ctx, body)
+      const bodies = [...sliced, ...(body === null ? [] : [body])]
       // Let go (its view changed, or a definition): built again, as a read would.
       const kept = filters.get(list) ?? (await filters.ready(ctx, list))
       if (formatViewWhere(where(filter)) === null || kept === null) continue
@@ -145,8 +166,8 @@ describe.each(FILTERS)('a filter on %s', (list, filter) => {
       expect([...kept.shown].sort(), `step ${at.n}`).toEqual([...expected].sort())
       expect(kept.matchedRows, `step ${at.n}`).toBe(fresh.matchedRows)
       // Every list whose shown rows changed was named, for a window to read it again.
-      if (body === null || filters.get(list) === null) continue
-      const named = new Set(body.lists)
+      if (bodies.length === 0 || letGo || filters.get(list) === null) continue
+      const named = new Set(bodies.flatMap(b => b.lists))
       for (const parent of new Set([...before.keys(), ...kept.shownIn.keys()])) {
         const was = [...(before.get(parent) ?? [])].sort().join()
         const now = [...(kept.shownIn.get(parent) ?? [])].sort().join()

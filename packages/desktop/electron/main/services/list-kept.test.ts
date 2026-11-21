@@ -13,6 +13,7 @@ import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { generateKeyBetween, LIBRARY_BLOCK_ID, OPTIONS_KIND, type BlockView, type ChildrenWindowRead, type ListAt } from '@aleph/shared'
 import { DIRECTOR, DONE, HOME, SOURCE, STATUS, TODO, seeded, walkOps } from '../../../test-support/writer-workspace.js'
+import { throughLine, throughLineAt } from '../../../test-support/through-line.js'
 import { ChangeSets } from '../change-sets.js'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
@@ -281,11 +282,18 @@ describe("a long list's kept order", () => {
         // A read sent before this step's write, answered after it.
         const lists0 = orderedLists()
         const reading = late && lists0.length > 0 ? readListWindows(ctx, [{ parentId: pick(lists0)[0], at: { index: 0 }, count: 5 }]) : null
-        try {
-          pick(ops)()
-        } catch {
-          // A refused operation changes nothing, or rolls back what it began.
+        const write = () => {
+          try {
+            pick(ops)()
+          } catch {
+            // A refused operation changes nothing, or rolls back what it began.
+          }
         }
+        // One step in ten is a large write of three (EA15b part 3): in
+        // slices, inside one transaction, the keeper taking each slice's
+        // change set, and a sort asked before it answering between two.
+        if (throughLineAt(at.n)) await throughLine(db, [write, write, write], step)
+        else write()
         // Every tenth step, the next view on a list of two rows or more.
         if (at.n % 10 === 7) {
           const ids = db

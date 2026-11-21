@@ -32,12 +32,15 @@ import {
   settingsEqual,
   splitKeymap,
   type CopyRowsRequest,
+  type OutlineEdit,
   type PreviewSettings,
   type RenamedAsset,
   type WorkspaceSettings,
 } from '@aleph/shared'
 import { forgetLinkPreview, linkPreview } from '../link-preview.js'
-import { asWindow, changeSeq, sendChangeSet } from './graph-changed.js'
+import { asWindow, changeSeq, currentWindow, sendChangeSet } from './graph-changed.js'
+import { LONG_ROWS, type WriteSteps } from '../services/write-line.js'
+import { outlineEditSteps } from '../services/outline-edit.js'
 import type { Ctx } from '../services/context.js'
 import { HANDLERS } from './registry.js'
 import { CHANNELS, READ, UPKEEP } from '../services/activity-channels.js'
@@ -143,14 +146,37 @@ export function registerIpc(deps: IpcDeps): void {
   // up to it (EA6, ./graph-changed.ts).
   const upTo = (before: number): number | null => (changeSeq() > before ? changeSeq() : null)
 
-  ipcMain.handle('aleph:invoke', (event, channel: string, given: Record<string, unknown>) => {
-    const before = changeSeq()
-    // Its writes name its window (W1): the others land them once they pause.
-    const out = asWindow(event.sender.id, () => invokeChannel(channel, given))
-    return out instanceof Promise
-      ? out.then((value: unknown) => ({ value, upTo: upTo(before) }))
-      : { value: out, upTo: upTo(before) }
-  })
+  // A call's turn (EA15b part 3, `../services/write-line.ts`): while a large
+  // write of your own runs in slices, every call waits in the open
+  // workspace's line and runs after it, in the order made, so no answer
+  // holds half a write. With no workspace open a call runs at once.
+  const inTurn = <T,>(go: () => T): T | Promise<Awaited<T>> => {
+    const line = deps.getCtx()?.line
+    return line === undefined ? go() : line.turn(go)
+  }
+
+  /**
+   * The channels whose size a selection or a tag's use sets: each one's
+   * steps when it is large, `LONG_ROWS` rows or more, counted from its
+   * arguments before it runs, and null when it runs in one go.
+   */
+  const LONG: Record<string, (ctx: Ctx, args: Record<string, unknown>) => WriteSteps<unknown> | null> = {
+    apply_outline_edit: (c, x) => {
+      const edit = x['edit'] as OutlineEdit
+      return edit.ops.length >= LONG_ROWS ? outlineEditSteps(c, edit) : null
+    },
+  }
+
+  ipcMain.handle('aleph:invoke', (event, channel: string, given: Record<string, unknown>) =>
+    inTurn(() => {
+      const before = changeSeq()
+      // Its writes name its window (W1): the others land them once they pause.
+      const out = asWindow(event.sender.id, () => invokeChannel(channel, given))
+      return out instanceof Promise
+        ? out.then((value: unknown) => ({ value, upTo: upTo(before) }))
+        : { value: out, upTo: upTo(before) }
+    }),
+  )
 
   // Several calls in one round trip (2026-10-16): what a page asks in one
   // tick, each row's reads as it mounts, crosses once. Each call runs as
@@ -160,7 +186,7 @@ export function registerIpc(deps: IpcDeps): void {
     const before = changeSeq()
     const started = calls.map(([channel, given]) => {
       try {
-        return Promise.resolve(asWindow(event.sender.id, () => invokeChannel(channel, given)))
+        return Promise.resolve(inTurn(() => asWindow(event.sender.id, () => invokeChannel(channel, given))))
       } catch (err) {
         return Promise.reject(err)
       }
@@ -204,7 +230,14 @@ export function registerIpc(deps: IpcDeps): void {
       // Rows a gesture makes are stamped with where they were made (docs/plans/where-made.md).
       const places = deps.places !== undefined && deps.places !== null && MAKES_ROWS.has(channel) ? deps.places : null
       const since = places?.before(ctx) ?? 0
-      const raw = handler(ctx, args ?? {})
+      // A large write of your own runs in slices, on the live workspace
+      // alone: a past version's index takes no write, and has no line.
+      const steps = ctx === live && ctx.line !== undefined ? (LONG[channel]?.(ctx, args ?? {}) ?? null) : null
+      const caller = currentWindow()
+      const raw =
+        steps === null
+          ? handler(ctx, args ?? {})
+          : ctx.line!.long(ctx.db, steps, fn => (caller === null ? fn() : asWindow(caller, fn)))
       const out = places === null ? raw : raw instanceof Promise ? raw.then((v: unknown) => (void places.after(ctx, since), v)) : (void places.after(ctx, since), raw)
       // An async handler fails later, past this try: its failure gets the
       // same wrapping and logging.

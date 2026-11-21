@@ -496,7 +496,13 @@ export class WorkspaceCopies {
     private readonly db: Database,
     private readonly folder: string,
     /** With other computers in the folder (EA13c): whether this one writes the files, what the writers named, and each write named. */
-    private readonly role?: { writes(): boolean; named(name: string, sha256: string): boolean; wrote(name: string, sha256: string): void },
+    private readonly role?: {
+      writes(): boolean
+      named(name: string, sha256: string): boolean
+      wrote(name: string, sha256: string): void
+      /** A large write of your own runs in slices (EA15b part 3): the files wait for its end, since writing one records it in the index. */
+      paused?(): boolean
+    },
     /** The Graph's places' files, told when a change is heard; none in tests that write no places. */
     places?: (heard: () => void) => PlacesFiles,
   ) {
@@ -580,8 +586,16 @@ export class WorkspaceCopies {
     queueMicrotask(() => {
       this.queued = false
       if (this.closed) return
-      if (this.timer !== null) clearTimeout(this.timer)
-      this.timer = setTimeout(() => auditScope('layout-copies', () => this.flushLayout()), LAYOUT_DEBOUNCE_MS)
+      this.armLayout()
     })
+  }
+
+  /** The layout's files, a wait from now; a wait that ends while the session holds them back starts again. */
+  private armLayout(): void {
+    if (this.timer !== null) clearTimeout(this.timer)
+    this.timer = setTimeout(() => auditScope('layout-copies', () => {
+      if (!this.closed && this.role?.paused?.() === true) return this.armLayout()
+      this.flushLayout()
+    }), LAYOUT_DEBOUNCE_MS)
   }
 }

@@ -8,11 +8,12 @@
 // row somewhere other than where the window put it: the window then reads
 // its lists again, and the row goes back.
 
-import { newBlockId, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, TEMPLATE_KIND, withFillTokens, type BlockWithPlacement, type CreateOp, type MadeUnder, type MoveOp, type NoteOp, type OutlineEdit, type OutlineEditAnswer, type OutlineOp, type ReifyOp, type RemovedRow, type RestoreOp, type TaskOp, type TaskStateChange, type TextOp, type TrashOp, type UnwrapOp } from '@aleph/shared'
+import { newBlockId, type LongWriteKind, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, TEMPLATE_KIND, withFillTokens, type BlockWithPlacement, type CreateOp, type MadeUnder, type MoveOp, type NoteOp, type OutlineEdit, type OutlineEditAnswer, type OutlineOp, type ReifyOp, type RemovedRow, type RestoreOp, type TaskOp, type TaskStateChange, type TextOp, type TrashOp, type UnwrapOp } from '@aleph/shared'
 import { randomUUID } from 'node:crypto'
 import { createBlock, findTagBlock, getTagContainer, setBlockNote, setTaskState, updateBlock } from './blocks.js'
 import { AppError, type Ctx } from './context.js'
 import { statement } from '../db/statements.js'
+import { runSteps, type WriteSteps } from './write-line.js'
 import { deleteRendering } from './delete-rendering.js'
 import { restoreTaskFields } from './tag-tasks.js'
 import { beginTaking, bringBack, takeAwayMade } from './take-away.js'
@@ -22,9 +23,30 @@ import { lineageOf } from './tag-lineage.js'
 import { fillOnMove, unfillOnMove } from './field-from-parent.js'
 
 export function applyOutlineEdit(ctx: Ctx, edit: OutlineEdit): OutlineEditAnswer {
+  return ctx.db.transaction(() => runSteps(outlineEditSteps(ctx, edit).steps))()
+}
+
+/** What an edit does to its rows, by its first op: the word a large one's progress takes. */
+const KIND_OF: Partial<Record<OutlineOp['kind'], LongWriteKind>> = { create: 'add', trash: 'delete', restore: 'restore', move: 'move' }
+
+/**
+ * The edit as steps, an op a step (EA15b part 3, `write-line.ts`): in one go
+ * for `applyOutlineEdit`, and in slices from `LONG_ROWS` ops on, the write
+ * line holding the transaction. A name's split is refused before any step.
+ */
+export function outlineEditSteps(ctx: Ctx, edit: OutlineEdit): WriteSteps<OutlineEditAnswer> {
   beginTaking(ctx.db)
   refuseNameSplit(ctx, edit)
-  return ctx.db.transaction(() => ({ receipts: edit.ops.map((op) => applyOp(ctx, op)) }))()
+  const first = edit.ops[0]
+  function* steps(): Generator<number, OutlineEditAnswer, void> {
+    const receipts: OutlineEditAnswer['receipts'] = []
+    for (const op of edit.ops) {
+      receipts.push(applyOp(ctx, op))
+      yield receipts.length
+    }
+    return { receipts }
+  }
+  return { kind: (first === undefined ? undefined : KIND_OF[first.kind]) ?? 'change', total: edit.ops.length, steps: steps() }
 }
 
 /**

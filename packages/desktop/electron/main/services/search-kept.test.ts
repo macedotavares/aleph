@@ -11,7 +11,7 @@ import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import type { FilterNode, SearchQuery, SemanticHit } from '@aleph/shared'
 import { DETAIL, DIRECTOR, DONE, HOME, MENTION, NOTE_TAG, PERSON, PROJECT, SCENARIOS, SOURCE, STATUS, STEP, TODO, seeded, walkOps } from '../../../test-support/writer-workspace.js'
-import { ChangeSets } from '../change-sets.js'
+import { ChangeSets, type ChangeSetBody } from '../change-sets.js'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { OrgWriter } from '../org-sync/org-writer.js'
@@ -27,6 +27,7 @@ import { fieldRowId } from './tag-fields.js'
 import { trashBlock } from './trash.js'
 import { TrashHeldWatch } from './trash-held.js'
 import { mergeChanges, relinkedBy } from '../../../src/lib/land-changes.js'
+import { throughLine, throughLineAt } from '../../../test-support/through-line.js'
 
 let dir: string
 let db: Database
@@ -139,6 +140,7 @@ function session(): {
   parts: string[]
   pass: () => void
   check: (label: string) => Promise<void>
+  slice: () => void
 } {
   const writer = new OrgWriter(db)
   writer.install()
@@ -182,13 +184,25 @@ function session(): {
   // block it shows or retags a node its rows link to, as a list of entries
   // registers them (`useShowBlocks`, `landingFor`).
   const reads = new Map<string, { json: string; blocks: string[]; links: string[] }>()
+  // A slice of a large write (EA15b part 3): its change set taken as the
+  // session takes it, before the write commits, and kept for the check
+  // after the write, which reads what every slice named.
+  const sliced: ChangeSetBody[] = []
+  const slice = () => {
+    const body = changes.drain()
+    if (body === null) return
+    const named = searches.take(ctx, body)
+    for (const id of [...named.now, ...named.later]) passed.add(id)
+    sliced.push(body)
+  }
   const check = async (label: string) => {
     const body = changes.drain()
     const named = body === null ? { now: [], later: [] } : searches.take(ctx, body)
     const told = new Set([...named.now, ...named.later, ...passed])
     passed.clear()
-    if (body !== null) {
-      const c = mergeChanges([{ ...body, seq: 0, from: [] }])
+    const bodies = [...sliced.splice(0), ...(body === null ? [] : [body])]
+    if (bodies.length > 0) {
+      const c = mergeChanges(bodies.map(b => ({ ...b, seq: 0, from: [] })))
       const rows = new Set([...c.blocks, ...c.tags, ...c.places, ...c.refs, ...c.fields, ...[...c.lists].filter(k => k !== 'null')])
       const relinked = relinkedBy(c)
       for (const [id, shown] of reads) {
@@ -208,7 +222,7 @@ function session(): {
     }
     expect(misses.join('\n'), label).toBe('')
   }
-  return { ctx, nodes, parts, pass, check }
+  return { ctx, nodes, parts, pass, check, slice }
 }
 
 describe('a search node\'s kept results', () => {
@@ -316,7 +330,7 @@ describe('a search node\'s kept results', () => {
 
   const STEPS = Number(process.env['ALEPH_WALK_STEPS'] ?? 300)
   it(`follow a random walk of ${STEPS} steps`, async () => {
-    const { ctx, nodes, parts, pass, check } = session()
+    const { ctx, nodes, parts, pass, check, slice } = session()
     await check('asked')
     const random = seeded(Number(process.env['ALEPH_WALK_SEED'] ?? 0x5ea8))
     const { ops, at, pick } = walkOps(ctx, random)
@@ -364,11 +378,17 @@ describe('a search node\'s kept results', () => {
     )
     for (at.n = 0; at.n < STEPS; at.n++) {
       if (at.n % 100 === 0) await new Promise(resolve => setImmediate(resolve))
-      try {
-        pick(ops)()
-      } catch {
-        // A refused operation changes nothing, or rolls back what it began.
+      const write = () => {
+        try {
+          pick(ops)()
+        } catch {
+          // A refused operation changes nothing, or rolls back what it began.
+        }
       }
+      // One step in ten is a large write of three (EA15b part 3): in slices,
+      // inside one transaction, the keeper taking each slice's change set.
+      if (throughLineAt(at.n)) await throughLine(db, [write, write, write], slice)
+      else write()
       await check(`step ${at.n}`)
     }
   }, 300_000)

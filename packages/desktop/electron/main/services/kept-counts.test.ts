@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { NOTE_TAG, PROJECT, SCENARIOS, SOURCE, STEP, TASK, seeded, walkOps } from '../../../test-support/writer-workspace.js'
+import { throughLine, throughLineAt } from '../../../test-support/through-line.js'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { OrgWriter } from '../org-sync/org-writer.js'
@@ -168,11 +169,17 @@ describe('the kept counts', () => {
     )
     for (at.n = 0; at.n < STEPS; at.n++) {
       if (at.n % 100 === 0) await new Promise(resolve => setImmediate(resolve))
-      try {
-        pick(ops)()
-      } catch {
-        // A refused operation changes nothing, or rolls back what it began.
+      const write = () => {
+        try {
+          pick(ops)()
+        } catch {
+          // A refused operation changes nothing, or rolls back what it began.
+        }
       }
+      // One step in ten is a large write of three (EA15b part 3): in slices,
+      // inside one transaction, the counts settled with each slice's change set.
+      if (throughLineAt(at.n)) await throughLine(db, [write, write, write], () => settleCounts(db))
+      else write()
       // Settled every few steps, as a change set settles a call's writes.
       if (at.n % 3 === 2) {
         const diff = differences(`step ${at.n}`)
