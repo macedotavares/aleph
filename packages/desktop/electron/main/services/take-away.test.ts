@@ -17,6 +17,7 @@ import type { Ctx } from './context.js'
 import { addPropertyValue, addTag, createBlock, removeTag, setBlockNote, updateBlock } from './blocks.js'
 import { settleDayRows } from './day-rows.js'
 import { ELSEWHERE, KEPT_FROM, OWNED, bringBack, isHeld, takeAwayMade } from './take-away.js'
+import { trashBlock } from './trash.js'
 import { undoPasteRows, redoPasteRows, duplicateRows, pasteRows } from './paste-rows.js'
 import { applyOutlineEdit } from './outline-edit.js'
 import { newBlockId } from '@aleph/shared'
@@ -274,5 +275,94 @@ describe('a made row an undo takes away', () => {
         .filter((name) => !owned.has(name) && !KEPT_FROM.has(name) && !ELSEWHERE.has(name))
       expect(unseen).toEqual([])
     })
+  })
+})
+
+// A row an undo takes away that a Template's copies name as their source
+// (backlog 01a1fb66-1a50): the paste work's walk took a pasted Template row
+// away for good and left the copies it had seeded naming nothing. A Delete
+// of a Template row takes the copies nobody edited with it, and leaves the
+// others naming it in the trash (`cascadeTrashTemplateCopies`, spec §8.1):
+// the undo takes those copies away with it for good, and with a copy edited
+// sends the row to the trash as a Delete does.
+describe('a Template row an undo takes away', () => {
+  const TAG = 'ta000000-0000-4000-a000-0000000000b1'
+  const TEMPLATE = 'ta000000-0000-4000-a000-0000000000b2'
+  const WEBSITE = 'ta000000-0000-4000-a000-0000000000b3'
+  const SHOP = 'ta000000-0000-4000-a000-0000000000b4'
+  const withTemplate =
+    `* Root\n${drawer('00000000-0000-0000-0000-000000000001')}` +
+    `** Home\n${drawer(HOME)}*** Website  :proj:\n${drawer(WEBSITE)}*** Shop  :proj:\n${drawer(SHOP)}` +
+    `** Tags\n${drawer('00000000-0000-0000-0000-000000000004')}*** proj\n${drawer(TAG)}` +
+    `**** Template\n${drawer(TEMPLATE, ':KIND: template\n')}`
+
+  /** Blocks whose Template mark names a block the index doesn't hold. */
+  const dangling = (db: Database) =>
+    db.prepare('SELECT id FROM blocks WHERE template_source_id IS NOT NULL AND template_source_id NOT IN (SELECT id FROM blocks)').pluck().all()
+  const copiesOf = (db: Database, source: string) =>
+    db.prepare('SELECT id FROM blocks WHERE template_source_id = ? ORDER BY rowid').pluck().all(source) as string[]
+  const copyUnder = (db: Database, parent: string, source: string) =>
+    db.prepare('SELECT b.id FROM blocks b JOIN placements p ON p.block_id = b.id WHERE p.parent_id = ? AND b.template_source_id = ?').pluck().get(parent, source) as string
+  const trashed = (db: Database, id: string) => db.prepare('SELECT 1 FROM trash WHERE block_id = ?').get(id) !== undefined
+  const paste = (ctx: Ctx) =>
+    pasteRows(ctx, { target: { kind: 'end', parentId: TEMPLATE }, payload: null, text: '* Checklist\n** A step\n', asClones: false })
+
+  it('undone with its paste: the copies it seeded go with it for good, and the redo brings them back as they were', () => {
+    withCtx((ctx) => {
+      const before = index(ctx.db)
+      const pasted = paste(ctx)
+      const row = pasted.rows[0]!.blockId
+      expect(copiesOf(ctx.db, row)).toHaveLength(2)
+      const after = index(ctx.db)
+      undoPasteRows(ctx, pasted.receipt)
+      expect(dangling(ctx.db)).toEqual([])
+      expect(ctx.db.prepare('SELECT COUNT(*) FROM trash').pluck().get()).toBe(0)
+      expect(index(ctx.db)).toEqual(before)
+      redoPasteRows(ctx, pasted.receipt)
+      expect(index(ctx.db)).toEqual(after)
+      // Undone again: the same.
+      undoPasteRows(ctx, pasted.receipt)
+      expect(index(ctx.db)).toEqual(before)
+    }, withTemplate)
+  })
+
+  it('a row typed into a Template, undone: its copies go with it, and come back with the redo', () => {
+    withCtx((ctx) => {
+      const before = index(ctx.db)
+      const row = createBlock(ctx, 'Checklist', null, TEMPLATE, 'a0').block.id
+      expect(copiesOf(ctx.db, row)).toHaveLength(2)
+      const after = index(ctx.db)
+      expect(takeAwayMade(ctx, row)).toBe('taken')
+      expect(index(ctx.db)).toEqual(before)
+      bringBack(ctx, row)
+      expect(index(ctx.db)).toEqual(after)
+    }, withTemplate)
+  })
+
+  it('with a copy someone built on: to the trash as a Delete takes it, the edited copy naming it there', () => {
+    withCtx((ctx) => {
+      const pasted = paste(ctx)
+      const row = pasted.rows[0]!.blockId
+      const edited = copyUnder(ctx.db, WEBSITE, row)
+      const untouched = copyUnder(ctx.db, SHOP, row)
+      createBlock(ctx, 'A row of mine', null, edited, 'z0')
+      undoPasteRows(ctx, pasted.receipt)
+      expect(trashed(ctx.db, row)).toBe(true)
+      expect(trashed(ctx.db, untouched)).toBe(true)
+      expect(trashed(ctx.db, edited)).toBe(false)
+      expect(ctx.db.prepare('SELECT template_source_id FROM blocks WHERE id = ?').pluck().get(edited)).toBe(row)
+      expect(dangling(ctx.db)).toEqual([])
+    }, withTemplate)
+  })
+
+  it('with a copy in the trash: to the trash as a Delete takes it, so the trashed copy names a row there', () => {
+    withCtx((ctx) => {
+      const pasted = paste(ctx)
+      const row = pasted.rows[0]!.blockId
+      trashBlock(ctx, copyUnder(ctx.db, SHOP, row))
+      undoPasteRows(ctx, pasted.receipt)
+      expect(trashed(ctx.db, row)).toBe(true)
+      expect(dangling(ctx.db)).toEqual([])
+    }, withTemplate)
   })
 })

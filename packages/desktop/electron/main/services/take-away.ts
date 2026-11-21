@@ -14,7 +14,11 @@
 // subtree something else holds (a place, a value or a mention outside it, a
 // row in the trash, a tag's or a field's block) goes to the Trash as a
 // Delete takes it, as before. A tag the undone step made new, which nothing
-// holds yet, goes for good too, its colour with it (`freshTag`).
+// holds yet, goes for good too, its colour with it (`freshTag`). A row of a
+// tag's Template takes the copies it seeded with it, as a Delete of the row
+// takes the copies nobody edited (`cascadeTrashTemplateCopies`): for good
+// while every copy is as the copying made it, and to the trash with them
+// otherwise, so no copy's mark names a row gone for good (`seededCopies`).
 
 import type { Database } from 'better-sqlite3'
 import { FAVORITES_BLOCK_ID, FIELDS_KIND, LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, TEMPLATE_KIND, type RestoredBlock } from '@aleph/shared'
@@ -107,18 +111,53 @@ function subtree(db: Database, root: string): string[] {
     .all(root) as string[]
 }
 
-/** Whether nothing outside the subtree holds a row of it: it can go for good. */
-function ownedWhole(db: Database, root: string, ids: readonly string[]): boolean {
+/**
+ * The copies of the subtree's Template rows outside it, each with the copies
+ * under it, when every one is as the copying made it, so they go with their
+ * source: in one place, no value naming it, none in the trash, and nothing
+ * under it but copies of those rows. Null when one is not, and the subtree
+ * then goes to the trash, as a Delete of the row takes the copies nobody
+ * edited and leaves the others naming it there.
+ */
+function seededCopies(db: Database, own: readonly string[]): string[] | null {
+  const json = JSON.stringify(own)
+  const copies = db
+    .prepare(
+      'SELECT id FROM blocks WHERE template_source_id IN (SELECT value FROM json_each(?)) AND id NOT IN (SELECT value FROM json_each(?)) ORDER BY rowid',
+    )
+    .pluck()
+    .all(json, json) as string[]
+  if (copies.length === 0) return []
+  const isCopy = new Set(copies)
+  for (const copy of copies) if (subtree(db, copy).some((id) => !isCopy.has(id))) return null
+  const edited = db
+    .prepare(
+      `SELECT 1 FROM blocks b WHERE b.id IN (SELECT value FROM json_each(?)) AND (
+         b.id IN (SELECT block_id FROM trash)
+         OR (SELECT COUNT(*) FROM placements WHERE block_id = b.id) > 1
+         OR EXISTS (SELECT 1 FROM block_property_values WHERE ref_block_id = b.id))`,
+    )
+    .get(JSON.stringify(copies))
+  return edited === undefined ? copies : null
+}
+
+/**
+ * Whether nothing outside the subtree holds a row of it: it can go for good.
+ * `copies`, the subtree's Template copies among `ids`, each in its one place
+ * under the node the copying put it in.
+ */
+function ownedWhole(db: Database, root: string, ids: readonly string[], copies: readonly string[] = []): boolean {
   const ids_ = JSON.stringify(ids)
   const [rootPlace] = db
     .prepare('SELECT parent_id FROM placements WHERE block_id = ? AND parent_id NOT IN (?, ?)')
     .pluck()
     .all(root, LIBRARY_BLOCK_ID, FAVORITES_BLOCK_ID) as Array<string | null>
-  const params = { ids: ids_, root: rootPlace ?? null }
   const one = (sql: string) => {
     const statement = db.prepare(sql)
-    const wants = statement.source.includes('@root')
-    return statement.get(wants ? params : { ids: ids_ }) !== undefined
+    const params: Record<string, string | null> = { ids: ids_ }
+    if (statement.source.includes('@root')) params['root'] = rootPlace ?? null
+    if (statement.source.includes('@copies')) params['copies'] = JSON.stringify(copies)
+    return statement.get(params) !== undefined
   }
   const IN = 'IN (SELECT value FROM json_each(@ids))'
   return (
@@ -127,10 +166,11 @@ function ownedWhole(db: Database, root: string, ids: readonly string[]): boolean
     !one(`SELECT 1 FROM trash WHERE block_id ${IN}`) &&
     !one(`SELECT 1 FROM property_definitions WHERE id ${IN}`) &&
     !one(`SELECT 1 FROM placements WHERE block_id ${IN} AND parent_id IN ('${TAGS_BLOCK_ID}', '${PROPERTIES_BLOCK_ID}')`) &&
-    // A place outside it, but the root's own, its Library filing and a pin.
+    // A place outside it, but the root's own, its Library filing, a pin and a copy's one place.
     !one(
       `SELECT 1 FROM placements p WHERE p.block_id ${IN} AND p.parent_id NOT ${IN}
-         AND p.parent_id IS NOT @root AND p.parent_id NOT IN ('${LIBRARY_BLOCK_ID}', '${FAVORITES_BLOCK_ID}')`,
+         AND p.parent_id IS NOT @root AND p.parent_id NOT IN ('${LIBRARY_BLOCK_ID}', '${FAVORITES_BLOCK_ID}')
+         AND p.block_id NOT IN (SELECT value FROM json_each(@copies))`,
     ) &&
     // Another node placed under it, which would be left with one place fewer.
     !one(`SELECT 1 FROM placements WHERE parent_id ${IN} AND block_id NOT ${IN}`) &&
@@ -210,12 +250,15 @@ function read(db: Database, root: string, ids: readonly string[]): TakenRows {
  */
 export function takeAwayMade(ctx: Ctx, blockId: string): 'taken' | 'trashed' {
   const { db } = ctx
-  const ids = subtree(db, blockId)
-  const tag = freshTag(db, blockId, ids)
-  if (!tag && !ownedWhole(db, blockId, ids)) {
+  const own = subtree(db, blockId)
+  const tag = freshTag(db, blockId, own)
+  // The copies its Template rows seeded go with it (backlog 01a1fb66-1a50).
+  const copies = tag ? [] : seededCopies(db, own)
+  if (!tag && (copies === null || !ownedWhole(db, blockId, [...own, ...copies], copies))) {
     trashBlock(ctx, blockId)
     return 'trashed'
   }
+  const ids = [...own, ...(copies ?? [])]
   const taken = read(db, blockId, ids)
   // A tag's colour is its own row; it goes and comes back with it, after its block.
   if (tag) taken.tables.push(['tag_colors', db.prepare('SELECT * FROM tag_colors WHERE tag_id = ?').all(blockId) as Row[]])

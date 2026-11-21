@@ -746,4 +746,22 @@ describe('an index opened without a load is the one a rebuild makes', () => {
     expect(kept.trashFile).toContain(':TYPE: free')
     expect(kept.trashFile).toContain(`:ID: ${TODO}`)
   })
+
+  // Backlog 01a1fb66-1a50: an undo of a paste into a Template took the pasted
+  // row away for good and left the copies it had seeded naming nothing.
+  it('after a paste into a Template is undone, its copies gone with it', () => {
+    const { path, kept, rebuilt } = session(ctx => {
+      const pasted = pasteRows(ctx, {
+        target: { kind: 'end', parentId: 'fe000000-0000-4000-a000-000000000003' },
+        payload: null,
+        text: '* Pasted step\n** Under it\n',
+        asClones: false,
+      })
+      undoPasteRows(ctx, pasted.receipt)
+    })
+    expect(path).toBe('kept')
+    expectSame(kept, rebuilt)
+    expect(kept.file).not.toContain('Pasted step')
+    expect(kept.trashFile).not.toContain('Pasted step')
+  })
 })

@@ -2400,7 +2400,11 @@ made, leaves nothing in the Trash, and Redo makes it again with its id, its
 place, its text, tags, fields and rows (`take-away.ts`; your answer of
 2026-11-13). One something else holds by then (a link, a value naming it,
 another place) goes to the trash as a delete takes it, and so does a tag or
-a field the step made. Rows you deleted under an emptied
+a field the step made. A row of a tag's Template takes the copies it made on
+the tag's nodes with it, for good while nobody built on any of them, and
+Redo makes them again; with one built on or in the trash, the row and its
+copies go to the trash as a delete takes them, so no copy names a row gone
+for good. Rows you deleted under an emptied
 wrapper don't hold it: they move out to where it stood, still in the
 trash, so the Trash lists them and never the wrapper, and Restore puts them
 beside the clone (your Inbox, 2026-11-15). A link to a trashed node is struck through in subdued
