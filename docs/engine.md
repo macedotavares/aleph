@@ -207,6 +207,19 @@ of the nodes their links point at), so a row reads nothing as it mounts: a new r
 that lists blocks gives its rows the same (`completeRows`), and `row-facts.test.ts`
 holds each fact to the read it replaces; a row with no list reads its own.
 
+An editor not being typed in takes its block's text from each change set that names
+it, once the writes pause (`docs/plans/open-editors-take-their-text.md`, 2026-11-21):
+`showTextInEditors` in `src/services/local-data-service.ts` reads the named blocks'
+text from the index 50 ms after the window's own change sets, a reload's or another
+device's, and hands it to every editor of the block, rows, value cells and a page's
+title, in the page and in the side pane (`BLOCK_EDITORS`). Each editor decides by one
+rule (`src/lib/outside-text.ts`, through `useOutsideText`): it agrees when it already
+shows the text; it skips while it is busy (a save waiting or under way, a
+composition, a menu open, a row held), keeping another device's text as a copy; it
+skips its own last save's stored form (a link's trailing space); otherwise it takes
+the text, a focused editor keeping its caret at its offset. The per-path mirrors
+(`mirrorBlockTexts`, `setBlockDomContent`) stay under it.
+
 ## Long lists
 
 A list past 500 rows is read by window (EA10, `docs/plans/ea10-long-lists-by-window.md`):

@@ -162,7 +162,10 @@ files would build. Anything the user makes must reach the files.
   subscribes to the topics `src/lib/land-changes.ts` notifies, says what it
   shows (`useShowBlocks`) and registers with `useShownCheck`. A row reads
   nothing as it mounts (`row-facts.test.ts`): a new read that lists blocks
-  gives its rows their `RowFacts` (`completeRows`).
+  gives its rows their `RowFacts` (`completeRows`). An editor not being typed
+  in takes its block's text from each change set that names it, once the
+  writes pause (`showTextInEditors`, `useOutsideText`; `e2e/open-editors.spec.ts`):
+  a write path that changes a row's text needs no mirror of its own.
 - **Long lists** (`list-window.test.ts`, `list-kept.test.ts`): a list past
   500 rows is read by window, and a new kind of list reads by window. A new
   sort key, or a write that changes one without naming its row, joins the
