@@ -431,7 +431,7 @@ Why: known files with set content, verified by reading them and by the scan.
    - It collects the names of nodes carrying the tags in its `--tags` list (default: the person, client, company, colleague, stakeholder, family and author tags of Read and measured), 4 characters or longer.
    - It lists each match in `git ls-files`' text files as `file:line`, the name and the line, on stdout, and exits 1 on any match. It writes nothing.
    - With `--history` it scans every version, as the measurement did, and prints counts by name.
-6. The names list for Miguel. Run `pnpm private-scan` and give him the matches in chat (never in a file in the repository): name, how many places, the files. He marks which may stay (public figures, the corpus's own names). Stop here until he has.
+6. The names list for Miguel. Run `pnpm private-scan` and give him the matches in chat (never in a file in the repository): name, how many places, the files. He marks which may stay (public figures, the corpus's own names). Stop here until he has. *His answer, 2026-11-21: no review; every match is replaced, and he looks at how it works out.*
 7. Redact the working tree: each name he marked to go is replaced everywhere in tracked files by an invented name from a list in the scratchpad (`real==>invented`, one a line, kept in the scratchpad for Part 8). Same length where a test reads lengths. Then:
    - `pnpm test:guarded` on every changed unit test file;
    - the changed e2e specs against a scratch build;
@@ -653,6 +653,12 @@ Either way, the names are replaced with invented ones first, and the current Git
 1,937 commits carry your work email, and the repository lived on your work account until 20 November. Some employment contracts give the employer rights over work made with its accounts or in its hours. Only you can check yours. The code goes public once you confirm nothing stands in the way.
 
 **Your answer, 2026-11-21:** "maybe it does. in any case, i'd rather not have my work email associated with commits", nor anything of your employer. So: no commit keeps the work address (the mailmap maps it to GitHub's private address); your employer's name joins Part 7's names list, in today's files and in the history; and the public repository starts fresh on GitHub, so the old pull requests from the work account stay in the private archive. Taking the name and the address out changes what people see. Who owns the work is the contract's question, so the code goes public only after you have checked it (an intellectual-property or inventions clause), and Parts 1 to 7 go ahead in private meanwhile.
+
+**Your answer, later on 2026-11-21:** your contract doesn't stop you working on personal projects on your Mac, and says nothing about what they can be. Your one concern is your work address associated with the project: none of it may stay. So nothing stands in the way of going public once Part 7 and Part 8 have run, and Part 8's checks hold the work address and your employer's name absent from every commit, file and message.
+
+### 7. The name (open, 2026-11-21)
+
+Every domain with "Aleph" in it is taken or crowded, and you are weighing "Alef", with alef.network free. Still to decide, before Part 1 (the package's name, the mark's wording, the repository's name) and before the code goes public, after which a rename breaks links and search.
 
 ## For CLAUDE.md
 
