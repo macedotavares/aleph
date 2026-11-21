@@ -174,13 +174,14 @@ export function dissolveLibraryNode(ctx: Ctx, blockId: string, everywhere = fals
     for (const id of everywhere ? [] : stand) {
       const before = statement(db, 'SELECT content FROM blocks WHERE id = ?', { pluck: true }).get(id) as string
       db.prepare('UPDATE blocks SET content = ?, updated_at = ? WHERE id = ?').run(text, now, id)
-      receipt.standIns.push({ blockId: id, before })
+      receipt.standIns.push({ blockId: id, before, after: text })
     }
 
     for (const id of mentioning(db, blockId, new Set(stand))) {
       const before = statement(db, 'SELECT content FROM blocks WHERE id = ?', { pluck: true }).get(id) as string
-      db.prepare('UPDATE blocks SET content = ?, updated_at = ? WHERE id = ?').run(unlink(before, blockId), now, id)
-      receipt.mentions.push({ blockId: id, before })
+      const after = unlink(before, blockId)
+      db.prepare('UPDATE blocks SET content = ?, updated_at = ? WHERE id = ?').run(after, now, id)
+      receipt.mentions.push({ blockId: id, before, after })
     }
 
     const values = db

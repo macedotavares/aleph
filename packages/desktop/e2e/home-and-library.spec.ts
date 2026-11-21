@@ -373,3 +373,72 @@ test('a tagged row a mention names stays in the Library, and the toast says why 
     await ws.close()
   }
 })
+
+// An undo or redo of a Library node's delete rewrites the rows that mention
+// it in the main process. A row open in its editor then shows the text the
+// step wrote, and leaving it writes nothing back over it (01a1fc2e-e39b).
+const ALPHA = 'ab000000-0000-4000-a000-000000000021'
+const SEEING = 'ab000000-0000-4000-a000-000000000022'
+// Alpha stands in two places in Home, so the Library files it and Keep
+// plain copies is offered.
+const MENTIONED = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** see [[id:${ALPHA}][Alpha]] here
+${drawer(SEEING)}*** Ideas
+**** [[id:${ALPHA}][Alpha]]
+*** Alpha
+${drawer(ALPHA)}** Library
+${drawer('00000000-0000-0000-0000-000000000002')}`
+
+for (const choice of ['Delete everywhere', 'Keep plain copies'] as const) {
+  test(`undo and redo of ${choice} show the rewritten mention in the open editor, and leaving it keeps it`, async () => {
+    const ws = await launchWith(MENTIONED)
+    const { page } = ws
+    try {
+      const linked = `see [[id:${ALPHA}][Alpha]] here`
+      await gotoSection(page, 'Library')
+      await rowOf(page, 'Alpha').click({ button: 'right' })
+      await menuItem(page, 'Delete block').click()
+      await page.locator('.confirm-dialog').getByRole('button', { name: choice }).click()
+      await expect.poll(() => org(ws.dir)).toContain('*** see Alpha here\n')
+
+      // The mention row, open in its editor with the caret at its end.
+      await gotoSection(page, 'Home')
+      const editor = page.locator(`.app-main .block-editor-input[data-block-id="${SEEING}"]`)
+      await expect(editor).toHaveText('see Alpha here')
+      await editor.click()
+      await page.keyboard.press('End')
+      await expect(editor).toBeFocused()
+      const pills = editor.locator('.inline-link')
+      await expect(pills).toHaveCount(0)
+
+      // Undo: the editor shows the link again, and so does the file.
+      await page.keyboard.press('Meta+z')
+      await expect.poll(() => org(ws.dir)).toContain(`*** ${linked}\n`)
+      await expect(pills).toHaveCount(1)
+      await expect(editor).toHaveText(/^see Alpha​? here$/)
+      // Leaving the editor writes nothing back over it.
+      await page.keyboard.press('Escape')
+      await page.locator('.sidebar-item-label', { hasText: 'Home' }).first().click()
+      await page.waitForTimeout(2500)
+      expect(org(ws.dir)).toContain(`*** ${linked}\n`)
+
+      // Redo, with the row open again: the plain text, in both.
+      await editor.click()
+      await page.keyboard.press('End')
+      await expect(editor).toBeFocused()
+      await expect(pills).toHaveCount(1)
+      await page.keyboard.press('Meta+Shift+z')
+      await expect.poll(() => org(ws.dir)).toContain('*** see Alpha here\n')
+      await expect(pills).toHaveCount(0)
+      await expect(editor).toHaveText('see Alpha here')
+      await page.keyboard.press('Escape')
+      await page.locator('.sidebar-item-label', { hasText: 'Home' }).first().click()
+      await page.waitForTimeout(2500)
+      expect(org(ws.dir)).toContain('*** see Alpha here\n')
+      expect(org(ws.dir)).not.toContain(linked)
+    } finally {
+      await ws.close()
+    }
+  })
+}

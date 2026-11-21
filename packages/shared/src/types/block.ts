@@ -856,10 +856,13 @@ export interface DissolvedLibraryNode {
    * keeps its placement row, pointed at the copy, so undo points it back.
    */
   copies: Array<{ copyId: string; placementId: string; isReference: boolean }>
-  /** Rows that stood for it, with the text they had. */
-  standIns: Array<{ blockId: string; before: string }>
-  /** Blocks whose text linked to it, with the text they had. */
-  mentions: Array<{ blockId: string; before: string }>
+  /**
+   * Rows that stood for it, with the text they had and the text the dissolve
+   * gave them: an undo or redo shows each in the rows open in an editor.
+   */
+  standIns: Array<{ blockId: string; before: string; after: string }>
+  /** Blocks whose text linked to it, with the text they had and the plain text they took. */
+  mentions: Array<{ blockId: string; before: string; after: string }>
   /** Values that named it, and the plain block each now names. */
   values: Array<{ valueId: string; plainId: string }>
   /**

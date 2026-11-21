@@ -487,6 +487,8 @@ describe('deleting a Library row', () => {
         expect(kids[1]!.block.id).toBe(shared)
       }
       expect(getBlock(ctx, mention).content).toBe('see Alpha here')
+      // The receipt holds both texts, which an undo and a redo show in an open editor.
+      expect(receipt.mentions).toEqual([{ blockId: mention, before: `see [[id:${alpha}][Alpha]] here`, after: 'see Alpha here' }])
       const valueRef = ctx.db
         .prepare('SELECT ref_block_id FROM block_property_values WHERE id = ?')
         .pluck()
