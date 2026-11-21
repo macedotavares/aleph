@@ -530,7 +530,9 @@ from the app's tokens and adds its own.
   - The **mark** (halo, bullet and caret, as in the icon) is the logo. Its
     geometry and colours are measured from the icon's reference image, on
     its 1024 grid. Where the caret crosses the halo it darkens in light and
-    lightens in dark, as the icon's layers blend.
+    lightens in dark, as the icon's layers blend: multiply in light, the
+    closest of CSS's blends to the icon's glass (Miguel's pick, 2026-11-21),
+    and screen, its mirror, in dark.
   - The accent stays rare: the mark's pinks and violets appear in the mark
     alone. Links take the app's lapis accent, and text is ink.
 - **Motion** follows the rules above: a link's colour tweens on hover over
