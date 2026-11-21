@@ -30,6 +30,7 @@ import {
 } from '@aleph/shared'
 import { AppError, nowMs, type Ctx } from './context.js'
 import { statement } from '../db/statements.js'
+import { runSteps, type WriteSteps } from './write-line.js'
 import { isCalendarBlock } from './calendar-blocks.js'
 import { isSchemaBlock } from './schema-blocks.js'
 import { blocksAtOrBelow, effectiveFieldIds, lineageOf, liveTagIdOf } from './tag-lineage.js'
@@ -551,9 +552,19 @@ export function restoreTaskFields(ctx: Ctx, snapshots: TaskFieldSnapshot[]): voi
  * the setting as it was, each box back in its state, each field as it was.
  */
 export function undoTagTask(ctx: Ctx, tagId: string | null, receipt: SetTagTaskResult): void {
+  ctx.db.transaction(() => runSteps(undoTagTaskSteps(ctx, tagId, receipt).steps))()
+  ctx.requestOrgSync()
+}
+
+/**
+ * `undoTagTask` as steps (EA15b part 3, `write-line.ts`): the setting first,
+ * then the boxes and the fields, `STEP_ROWS` a step. In one go, or in slices
+ * from `LONG_ROWS` boxes and fields on.
+ */
+export function undoTagTaskSteps(ctx: Ctx, tagId: string | null, receipt: SetTagTaskResult): WriteSteps<void> {
   const { db } = ctx
-  const now = nowMs()
-  db.transaction(() => {
+  function* steps(): Generator<number, void, void> {
+    const now = nowMs()
     if (tagId !== null) {
       if (receipt.before === null) db.prepare('DELETE FROM tag_tasks WHERE tag_id = ?').run(tagId)
       else {
@@ -563,8 +574,18 @@ export function undoTagTask(ctx: Ctx, tagId: string | null, receipt: SetTagTaskR
         ).run(tagId, b.mode, b.fieldId, b.doneId, b.todoId)
       }
     }
-    for (const box of receipt.boxes) writeBox(db, box.blockId, box.before, now)
-    for (const snap of receipt.fields) restoreFieldSnapshot(db, snap, now)
-  })()
-  ctx.requestOrgSync()
+    let done = 0
+    for (const box of receipt.boxes) {
+      writeBox(db, box.blockId, box.before, now)
+      if (++done % STEP_ROWS === 0) yield done
+    }
+    for (const snap of receipt.fields) {
+      restoreFieldSnapshot(db, snap, now)
+      if (++done % STEP_ROWS === 0) yield done
+    }
+  }
+  return { kind: 'change', total: receipt.boxes.length + receipt.fields.length, steps: steps() }
 }
+
+/** The rows one step of a large write takes where a row is a statement or two (EA15b part 3). */
+export const STEP_ROWS = 20

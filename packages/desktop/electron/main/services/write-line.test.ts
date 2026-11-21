@@ -5,6 +5,11 @@
 // one go leaves it. A write refused rolls back whole; a quit ends it in one
 // task; inside a transaction it runs in one go; and it waits for the session
 // to be ready.
+//
+// Each service written as steps has a twin: the call in one go on one index,
+// its steps through a line on a copy of it, a slice a step, with what a
+// session settles after each slice. Every table reads the same after both,
+// and so does each answer.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { randomUUID } from 'node:crypto'
@@ -12,13 +17,40 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import { generateNKeysBetween, newBlockId, type LongWriteProgress, type OutlineEdit, type OutlineOp } from '@aleph/shared'
+import { generateNKeysBetween, newBlockId, type LongWriteProgress, type OutlineEdit, type OutlineOp, type PasteRowsRequest } from '@aleph/shared'
 import { DB_FILENAME, openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
+import { deleteTag, deleteTagSteps } from './blocks.js'
 import type { Ctx } from './context.js'
 import { settleDayRows } from './day-rows.js'
+import { deleteRenderings, deleteRenderingsSteps } from './delete-rendering.js'
+import { settleCounts } from './kept-counts.js'
 import { applyOutlineEdit, outlineEditSteps } from './outline-edit.js'
+import {
+  duplicateRows,
+  duplicateRowsSteps,
+  pasteRows,
+  pasteRowsSteps,
+  pasteSize,
+  redoPasteRows,
+  redoPasteRowsSteps,
+  undoPasteRows,
+  undoPasteRowsSteps,
+} from './paste-rows.js'
+import { copyRows } from './rows-clipboard.js'
+import { setTagExtends } from './tag-extends.js'
+import { setTagTask, undoTagTask, undoTagTaskSteps } from './tag-tasks.js'
+import { TrashHeldWatch } from './trash-held.js'
+import { restoreBlocks, restoreBlocksSteps, trashBlocks, trashBlocksSteps } from './trash.js'
 import { WriteLine, runSteps, type WriteLineHooks, type WriteSteps } from './write-line.js'
+
+// The ids a write makes are drawn in the same order on a twin: one counter
+// behind both makers, set to the same number before each of the two runs.
+const drawn = vi.hoisted(() => ({ n: 0 }))
+vi.mock('node:crypto', async (original) => {
+  const real = await original<typeof import('node:crypto')>()
+  return { ...real, randomUUID: () => `d0000000-0000-4000-a000-${(++drawn.n).toString(16).padStart(12, '0')}` }
+})
 
 const STAMP = '[2026-11-01 Sun 09:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -34,6 +66,7 @@ const SOURCE =
 /** Every table of the index, each row as JSON, in a stable order: what a write leaves. */
 function tables(db: Database): Record<string, string[]> {
   settleDayRows(db)
+  settleCounts(db)
   const all = db.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all() as Array<{ name: string; sql: string }>
   const virtual = all.filter((t) => t.sql.startsWith('CREATE VIRTUAL')).map((t) => t.name)
   const out: Record<string, string[]> = {}
@@ -61,7 +94,14 @@ function index(source = SOURCE): Opened {
   const db = openDatabase(dir)
   open.push(db)
   loadWorkspace(db, source)
-  return { db, ctx: { db, requestOrgSync: () => {} } }
+  return { db, ctx: sessionCtx(db) }
+}
+
+/** The index as a session holds it: the trash's held rows settled at each write's signal. */
+function sessionCtx(db: Database): Ctx {
+  const trashHeld = new TrashHeldWatch(db)
+  trashHeld.install()
+  return { db, requestOrgSync: () => trashHeld.settle() }
 }
 
 /** A second index holding what `of` holds now, row for row: the twin a write in one go is made on. */
@@ -71,17 +111,28 @@ function twinOf(of: Opened): Opened {
   of.db.exec(`VACUUM INTO '${join(dir, DB_FILENAME)}'`)
   const db = openDatabase(dir)
   open.push(db)
-  return { db, ctx: { db, requestOrgSync: () => {} } }
+  return { db, ctx: sessionCtx(db) }
 }
 
 beforeEach(() => {
   // One clock for a write and its twin: a row's times are the call's.
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date(2026, 10, 21, 9, 0, 0))
+  // A block's id takes its last bytes from the same counter (`newBlockId`).
+  vi.spyOn(globalThis.crypto, 'getRandomValues').mockImplementation((bytes) => {
+    const view = bytes as unknown as Uint8Array
+    let n = ++drawn.n
+    for (let i = view.length - 1; i >= 0; i--) {
+      view[i] = n % 256
+      n = Math.floor(n / 256)
+    }
+    return bytes
+  })
 })
 
 afterEach(() => {
   vi.useRealTimers()
+  vi.restoreAllMocks()
   for (const db of open.splice(0)) if (db.open) db.close()
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
@@ -271,5 +322,284 @@ describe('a large write in slices', () => {
       })(),
     }
     expect(runSteps(steps.steps)).toBe('done')
+  })
+})
+
+// --- each service's steps against its call in one go ---------------------------
+
+const PROJECT = 'ee000000-0000-4000-a000-0000000000a1'
+const WORK = 'ee000000-0000-4000-a000-0000000000b1'
+const KID = 'ee000000-0000-4000-a000-0000000000b2'
+const OTHER_TAG = 'ee000000-0000-4000-a000-0000000000b3'
+const row = (i: number) => `ee000000-0000-4000-a001-${i.toString(16).padStart(12, '0')}`
+const child = (i: number) => `ee000000-0000-4000-a002-${i.toString(16).padStart(12, '0')}`
+const ROWS = 60
+
+/**
+ * A project of 60 rows that carry #work, every fifth #other too, every
+ * sixth with a row under it that carries #work, every seventh #kid, which
+ * extends #work, in place of it. Both #work and #other make their rows
+ * tasks, so a row with both keeps its box when #work goes.
+ */
+function project(): Opened {
+  let text =
+    `* Root\n${drawer('00000000-0000-0000-0000-000000000001')}` +
+    `** Home\n${drawer(HOME)}*** Another row\n${drawer(OTHER)}*** Project\n${drawer(PROJECT)}`
+  for (let i = 0; i < ROWS; i++) {
+    const tags = i % 7 === 3 ? ':kid:' : i % 5 === 0 ? ':work:other:' : ':work:'
+    text += `**** Row ${i}  ${tags}\n${drawer(row(i))}`
+    if (i % 6 === 0) text += `***** Under row ${i}  :work:\n${drawer(child(i))}`
+  }
+  text +=
+    `** Tags\n${drawer('00000000-0000-0000-0000-000000000004')}` +
+    `*** work\n${drawer(WORK)}*** kid\n${drawer(KID)}*** other\n${drawer(OTHER_TAG)}` +
+    `** Properties\n${drawer('00000000-0000-0000-0000-000000000005')}`
+  const made = index(text)
+  setTagExtends(made.ctx, KID, ['work'])
+  setTagTask(made.ctx, WORK, { mode: 'on', fieldId: null, doneId: null, todoId: null })
+  setTagTask(made.ctx, OTHER_TAG, { mode: 'on', fieldId: null, doneId: null, todoId: null })
+  return made
+}
+
+/**
+ * `whole` on one index and `steps` through a line on a copy of it, a slice a
+ * step, the session's settles after each: the two answers, and every table
+ * of the two, which the caller's test holds equal.
+ */
+async function twins<T>(
+  base: Opened,
+  whole: (ctx: Ctx) => T,
+  steps: (ctx: Ctx) => WriteSteps<T>,
+): Promise<{ one: Opened; sliced: Opened; answers: [T, T]; slices: number }> {
+  const sliced = twinOf(base)
+  const at = drawn.n
+  const first = whole(base.ctx)
+  let slices = 0
+  const line = new WriteLine(
+    {
+      ready: () => true,
+      begin: () => {},
+      end: () => {},
+      // What a session does with a slice: its save asked for, which settles the trash's held rows, and its change set, which settles the kept counts.
+      changed: () => {
+        slices++
+        sliced.ctx.requestOrgSync()
+        settleCounts(sliced.db)
+      },
+      progress: () => {},
+    },
+    { sliceMs: 0 },
+  )
+  drawn.n = at
+  const second = await line.long(sliced.db, steps(sliced.ctx), plain)
+  return { one: base, sliced, answers: [first, second], slices }
+}
+
+/** Holds a twin's two answers and its two indexes equal, and that the steps were many. */
+function expectSame<T>(t: { one: Opened; sliced: Opened; answers: [T, T]; slices: number }, least = 10): void {
+  expect(t.slices).toBeGreaterThanOrEqual(least)
+  expect(t.answers[1]).toEqual(t.answers[0])
+  expect(tables(t.sliced.db)).toEqual(tables(t.one.db))
+}
+
+const placementOf = (db: Database, blockId: string, parentId: string) =>
+  db.prepare('SELECT id FROM placements WHERE block_id = ? AND parent_id = ?').pluck().get(blockId, parentId) as string
+const trashCount = (db: Database) => db.prepare('SELECT COUNT(*) FROM trash WHERE root_id IS NULL').pluck().get() as number
+
+describe('a service as steps leaves what its call in one go leaves', () => {
+  it("a selection's Delete (deleteRenderings), rows under rows deleted before them among them", async () => {
+    const base = project()
+    // The rows in document order, each row's own before the row under it.
+    const ids = (db: Database) =>
+      Array.from({ length: 48 }, (_, i) => i).flatMap((i) => [placementOf(db, row(i), PROJECT), ...(i % 6 === 0 ? [placementOf(db, child(i), row(i))] : [])])
+    const t = await twins(
+      base,
+      (ctx) => deleteRenderings(ctx, ids(ctx.db)),
+      (ctx) => deleteRenderingsSteps(ctx, ids(ctx.db)),
+    )
+    expectSame(t, 48)
+    // An answer a row, the rows under rows that went before them among them.
+    expect(t.answers[0]).toHaveLength(56)
+    expect(trashCount(t.one.db)).toBeGreaterThan(40)
+  })
+
+  it("its redo and its undo (trashBlocks, restoreBlocks), one that can't go skipped", async () => {
+    const base = project()
+    const ids = [...Array.from({ length: 50 }, (_, i) => row(i)), 'ee000000-0000-4000-a009-000000000000']
+    const trashed = await twins(
+      base,
+      (ctx) => trashBlocks(ctx, ids),
+      (ctx) => trashBlocksSteps(ctx, ids),
+    )
+    expectSame(trashed, 50)
+    expect(trashCount(trashed.one.db)).toBe(50)
+    // Back again, on the two indexes the trashing left: one more twin, each side from its own.
+    const before = drawn.n
+    restoreBlocks(trashed.one.ctx, ids)
+    drawn.n = before
+    const line = new WriteLine(hooked().hooks, { sliceMs: 0 })
+    await line.long(trashed.sliced.db, restoreBlocksSteps(trashed.sliced.ctx, ids), plain)
+    expect(trashCount(trashed.sliced.db)).toBe(0)
+    expect(tables(trashed.sliced.db)).toEqual(tables(trashed.one.db))
+  })
+
+  it('a tag deleted from the rows that carry it (deleteTag), as the delete ran before it had steps', async () => {
+    const base = project()
+    // A third index: every pass whole, after the one before it.
+    const unchunked = twinOf(base)
+    const t = await twins(
+      base,
+      (ctx) => deleteTag(ctx, 'work'),
+      (ctx) => deleteTagSteps(ctx, 'work'),
+    )
+    expectSame(t)
+    const at = drawn.n
+    const whole = unchunked.db.transaction(() => runSteps(deleteTagSteps(unchunked.ctx, 'work', Infinity).steps))()
+    drawn.n = at
+    unchunked.ctx.requestOrgSync()
+    expect(whole).toEqual(t.answers[0])
+    expect(tables(unchunked.db)).toEqual(tables(t.one.db))
+    // What it took: the tag off the 51 rows and the 10 rows under rows that carried it, and
+    // the box of each row no other tag makes a task, the rows of the tag that extends it among them.
+    const [deleted] = t.answers
+    expect(deleted.carriers).toHaveLength(61)
+    expect(deleted.tasks.boxes.length).toBeGreaterThan(40)
+    expect(deleted.tasks.boxes.length).toBeLessThan(70)
+    expect(t.one.db.prepare("SELECT COUNT(*) FROM block_tags WHERE tag = 'work'").pluck().get()).toBe(0)
+  })
+
+  it('the boxes a tag gave, given back (undoTagTask)', async () => {
+    const base = project()
+    // Its tasks turned off: every box only it gave goes, and the undo gives each back.
+    const receipt = setTagTask(base.ctx, WORK, null)
+    expect(receipt.boxes.length).toBeGreaterThan(40)
+    const t = await twins(
+      base,
+      (ctx) => undoTagTask(ctx, WORK, receipt),
+      (ctx) => undoTagTaskSteps(ctx, WORK, receipt),
+    )
+    expect(t.slices).toBeGreaterThan(1)
+    expect(tables(t.sliced.db)).toEqual(tables(t.one.db))
+    expect(t.one.db.prepare('SELECT COUNT(*) FROM blocks WHERE task_state IS NOT NULL').pluck().get()).toBe(ROWS + 10)
+  })
+
+  /** Text from outside Aleph: 60 headings, each third with one under it, tagged with a tag the paste makes new. */
+  const pastedText = Array.from({ length: 60 }, (_, i) => `* Pasted ${i}  :fresh:\n${i % 3 === 0 ? `** Under pasted ${i}\n` : ''}`).join('')
+  const textPaste: PasteRowsRequest = { target: { kind: 'end', parentId: HOME }, payload: null, text: pastedText, asClones: false }
+  /** Aleph's own rows, copied or cut: the first 40 of the project. */
+  const copied = (ctx: Ctx, mode: 'copy' | 'cut'): PasteRowsRequest => ({
+    target: { kind: 'end', parentId: HOME },
+    payload: JSON.stringify(
+      copyRows(ctx, { rows: Array.from({ length: 40 }, (_, i) => ({ placementId: placementOf(ctx.db, row(i), PROJECT), blockId: row(i) })), mode }).payload,
+    ),
+    text: '',
+    asClones: false,
+  })
+
+  it('a paste of rows (pasteRows): text from outside, and rows of your own copied', async () => {
+    const text = await twins(
+      project(),
+      (ctx) => pasteRows(ctx, textPaste),
+      (ctx) => pasteRowsSteps(ctx, textPaste),
+    )
+    expectSame(text, 60)
+    expect(text.answers[0].rows).toHaveLength(60)
+    expect(text.answers[0].receipt.tagBlocks).toHaveLength(1)
+    expect(pasteSize(textPaste)).toBe(80)
+
+    const own = await twins(
+      project(),
+      (ctx) => pasteRows(ctx, copied(ctx, 'copy')),
+      (ctx) => pasteRowsSteps(ctx, copied(ctx, 'copy')),
+    )
+    expectSame(own, 40)
+    expect(own.answers[0].receipt.created).toHaveLength(40)
+    expect(pasteSize(copied(own.one.ctx, 'copy'))).toBe(40)
+  })
+
+  it("a paste's undo and its redo (undoPasteRows, redoPasteRows): rows made, and a cut's rows brought back", async () => {
+    // Two pastes on each side, made in one go: text, whose rows the paste made, and a cut, whose rows it moved back in.
+    const base = project()
+    const sliced = twinOf(base)
+    const at = drawn.n
+    const paste = (ctx: Ctx) => {
+      const made = pasteRows(ctx, textPaste).receipt
+      const cut = copied(ctx, 'cut')
+      trashBlocks(ctx, Array.from({ length: 40 }, (_, i) => row(i)))
+      return [made, pasteRows(ctx, cut).receipt] as const
+    }
+    const one = paste(base.ctx)
+    drawn.n = at
+    const two = paste(sliced.ctx)
+    expect(two).toEqual(one)
+    expect(one[1].restored).toHaveLength(40)
+    expect(tables(sliced.db)).toEqual(tables(base.db))
+
+    const line = new WriteLine(hooked().hooks, { sliceMs: 0 })
+    const sides = async <T,>(whole: (ctx: Ctx) => T, steps: (ctx: Ctx) => WriteSteps<T>): Promise<[T, T]> => {
+      const before = drawn.n
+      const first = whole(base.ctx)
+      drawn.n = before
+      const second = await line.long(sliced.db, steps(sliced.ctx), plain)
+      expect(second).toEqual(first)
+      expect(tables(sliced.db)).toEqual(tables(base.db))
+      return [first, second]
+    }
+    // Undone last paste first, as the window's undo goes; redone in the order made.
+    for (const receipt of [one[1], one[0]]) {
+      await sides(
+        (ctx) => undoPasteRows(ctx, receipt),
+        (ctx) => undoPasteRowsSteps(ctx, receipt),
+      )
+    }
+    const live = "SELECT COUNT(*) FROM blocks WHERE content LIKE 'Pasted %' AND id NOT IN (SELECT block_id FROM trash)"
+    expect(base.db.prepare(live).pluck().get()).toBe(0)
+    for (const receipt of [one[0], one[1]]) {
+      await sides(
+        (ctx) => redoPasteRows(ctx, receipt),
+        (ctx) => redoPasteRowsSteps(ctx, receipt),
+      )
+    }
+    expect(base.db.prepare(live).pluck().get()).toBe(60)
+  })
+
+  it('Duplicate (duplicateRows), a run of siblings a step', async () => {
+    const base = project()
+    // Rows of the project by twos, each pair a run of its own, and the rows under some.
+    const request = (db: Database) => ({
+      rows: [
+        ...Array.from({ length: 30 }, (_, i) => ({ placementId: placementOf(db, row(i), PROJECT), blockId: row(i) })).filter((_, i) => i % 3 !== 2),
+        ...[0, 6, 12, 18].map((i) => ({ placementId: placementOf(db, child(i), row(i)), blockId: child(i) })),
+      ],
+    })
+    const t = await twins(
+      base,
+      (ctx) => duplicateRows(ctx, request(ctx.db)),
+      (ctx) => duplicateRowsSteps(ctx, request(ctx.db)),
+    )
+    expectSame(t, 5)
+    expect(t.answers[0].rows).toHaveLength(24)
+  })
+
+  it('an outline edit of rows made, taken away and brought back (outlineEditSteps)', async () => {
+    const base = index()
+    const edit = making(120)
+    const made = await twins(
+      base,
+      (ctx) => applyOutlineEdit(ctx, edit),
+      (ctx) => outlineEditSteps(ctx, edit),
+    )
+    expectSame(made, 120)
+    const undo: OutlineEdit = { ops: [...edit.rows].reverse().map((r) => ({ kind: 'trash', blockId: r.blockId, placementId: r.placementId, parentId: HOME, made: true })) }
+    const redo: OutlineEdit = { ops: edit.rows.map((r) => ({ kind: 'restore', blockId: r.blockId, placementId: r.placementId, parentId: HOME, position: r.position })) }
+    const line = new WriteLine(hooked().hooks, { sliceMs: 0 })
+    for (const next of [undo, redo]) {
+      const before = drawn.n
+      const first = applyOutlineEdit(made.one.ctx, next)
+      drawn.n = before
+      expect(await line.long(made.sliced.db, outlineEditSteps(made.sliced.ctx, next), plain)).toEqual(first)
+      expect(tables(made.sliced.db)).toEqual(tables(made.one.db))
+    }
+    expect(underHome(made.one.db)).toBe(121)
   })
 })

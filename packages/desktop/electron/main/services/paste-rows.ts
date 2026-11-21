@@ -53,6 +53,7 @@ import {
 } from '@aleph/org'
 import type { Database } from 'better-sqlite3'
 import { statement } from '../db/statements.js'
+import { runSteps, type WriteSteps } from './write-line.js'
 import { addTag, resolveTagForTemplateBlock, syncTagTemplate } from './blocks.js'
 import { blockLabel } from './code-blocks.js'
 import { canonicalizeContentLinks } from './canonical.js'
@@ -120,9 +121,34 @@ interface Run {
 // --- public ------------------------------------------------------------------
 
 export function pasteRows(ctx: Ctx, request: PasteRowsRequest): PastedRows {
-  const out = ctx.db.transaction(() => pasteInTransaction(ctx, request))()
+  const out = ctx.db.transaction(() => runSteps(pasteRowsSteps(ctx, request).steps))()
   ctx.requestOrgSync()
   return out
+}
+
+/**
+ * How many rows a paste brings, counted from what the clipboard held before
+ * anything is written: Aleph's rows as copied, the headings of Org text, or
+ * the lines of any other. From `LONG_ROWS` on it runs in slices.
+ */
+export function pasteSize(request: PasteRowsRequest): number {
+  const payload = readPayload(request.payload)
+  if (payload !== null) return payload.rows.length
+  if (pasteIsOrg(request.text)) return request.text.match(/^\*+ /gmu)?.length ?? 0
+  return request.text.split('\n').filter((line) => line.trim() !== '').length
+}
+
+/**
+ * `pasteRows` as steps (EA15b part 3, `write-line.ts`): a row pasted at the
+ * top a step, with everything under it, then each pass over them a step.
+ */
+export function pasteRowsSteps(ctx: Ctx, request: PasteRowsRequest): WriteSteps<PastedRows> {
+  const { payload, roots } = pastedRoots(request)
+  return {
+    kind: 'add',
+    total: roots.length,
+    steps: placeRootsSteps(ctx, request.target, roots, payload, request.asClones === true, payload === null ? 'pasted' : null),
+  }
 }
 
 /**
@@ -131,6 +157,19 @@ export function pasteRows(ctx: Ctx, request: PasteRowsRequest): PastedRows {
  * rows as they stand.
  */
 export function duplicateRows(ctx: Ctx, request: DuplicateRowsRequest): PastedRows {
+  // The text is written before the transaction opens.
+  const { steps } = duplicateRowsSteps(ctx, request)
+  const merged = ctx.db.transaction(() => runSteps(steps))()
+  ctx.requestOrgSync()
+  return merged
+}
+
+/**
+ * `duplicateRows` as steps, a run of siblings a step (EA15b part 3,
+ * `write-line.ts`). The text is written here, before any step, from the
+ * rows as they stand.
+ */
+export function duplicateRowsSteps(ctx: Ctx, request: DuplicateRowsRequest): WriteSteps<PastedRows> {
   const { db } = ctx
   const parentOf = statement(db, 'SELECT parent_id FROM placements WHERE id = ?', { pluck: true })
   const runs: Array<{ last: string; rows: DuplicateRowsRequest['rows'] }> = []
@@ -148,8 +187,8 @@ export function duplicateRows(ctx: Ctx, request: DuplicateRowsRequest): PastedRo
       runParent = parent
     }
   }
-  const texts = runs.map(run => ({ last: run.last, payload: duplicateText(ctx, run.rows) }))
-  const merged = db.transaction(() => {
+  const texts = runs.map(run => ({ last: run.last, count: run.rows.length, payload: duplicateText(ctx, run.rows) }))
+  function* steps(): Generator<number, PastedRows, void> {
     const all: PastedRows = {
       rows: [],
       headingPlacements: [],
@@ -158,74 +197,115 @@ export function duplicateRows(ctx: Ctx, request: DuplicateRowsRequest): PastedRo
       refused: 0,
       receipt: emptyReceipt(),
     }
-    for (const { last, payload } of texts) {
+    let done = 0
+    for (const { last, count, payload } of texts) {
+      done += count
       if (payload.rows.length === 0) continue
-      const one = pasteInTransaction(ctx, {
-        target: { kind: 'after', placementId: last },
-        payload: JSON.stringify(payload),
-        text: '',
-      })
+      const one = runSteps(
+        pasteRowsSteps(ctx, {
+          target: { kind: 'after', placementId: last },
+          payload: JSON.stringify(payload),
+          text: '',
+        }).steps,
+      )
       all.rows.push(...one.rows)
       all.headingPlacements.push(...one.headingPlacements)
       all.sourcePlacements.push(...one.sourcePlacements)
       all.lastBlockId = one.lastBlockId ?? all.lastBlockId
       all.refused += one.refused
       mergeReceipt(all.receipt, one.receipt)
+      yield done
     }
     return all
-  })()
-  ctx.requestOrgSync()
-  return merged
+  }
+  return { kind: 'add', total: request.rows.length, steps: steps() }
 }
 
 /** Take a paste back: its rows to the trash, its placements gone, a cut's rows back where the cut left them. */
 export function undoPasteRows(ctx: Ctx, receipt: PasteReceipt): void {
+  ctx.db.transaction(() => runSteps(undoPasteRowsSteps(ctx, receipt).steps))()
+  ctx.requestOrgSync()
+}
+
+/** The rows a paste's receipt names, which its undo and its redo take one a step: their size, in slices from `LONG_ROWS` on. */
+export const receiptRows = (receipt: PasteReceipt): number =>
+  receipt.restored.length + receipt.placed.length + receipt.created.length + receipt.tagBlocks.length
+
+/** `undoPasteRows` as steps, a row of the receipt a step (EA15b part 3, `write-line.ts`). */
+export function undoPasteRowsSteps(ctx: Ctx, receipt: PasteReceipt): WriteSteps<void> {
   beginTaking(ctx.db)
   const { db } = ctx
-  db.transaction(() => {
+  function* steps(): Generator<number, void, void> {
+    let done = 0
     for (const row of [...receipt.restored].reverse()) {
       if (receipt.fill !== undefined) unfillOnMove(ctx, row.blockId, receipt.fill)
       if (placementExists(db, row.placementId)) {
         movePlacement(ctx, row.placementId, row.fromParentId, row.fromPosition)
       }
       if (!isTrashed(db, row.blockId)) trashBlock(ctx, row.blockId)
+      yield ++done
     }
     for (const row of receipt.placed) {
-      if (!placementExists(db, row.placementId)) continue
-      if (receipt.fill !== undefined) unfillOnMove(ctx, row.blockId, receipt.fill)
-      removePlacement(ctx, row.placementId)
-      // A node a cut kept, placed by the paste alone: filed, as a delete files
-      // one (EA13d; until then it stood nowhere, and a load dropped it).
-      fileIfUnplaced(db, row.blockId)
+      if (placementExists(db, row.placementId)) {
+        if (receipt.fill !== undefined) unfillOnMove(ctx, row.blockId, receipt.fill)
+        removePlacement(ctx, row.placementId)
+        // A node a cut kept, placed by the paste alone: filed, as a delete files
+        // one (EA13d; until then it stood nowhere, and a load dropped it).
+        fileIfUnplaced(db, row.blockId)
+      }
+      yield ++done
     }
     // The rows it made go for good, held for a redo (`take-away.ts`); one
     // something else holds by now goes to the trash, as a Delete takes it.
-    for (const row of receipt.created) if (!isTrashed(db, row.blockId) && !isHeld(db, row.blockId)) takeAwayMade(ctx, row.blockId)
+    for (const row of receipt.created) {
+      if (!isTrashed(db, row.blockId) && !isHeld(db, row.blockId)) takeAwayMade(ctx, row.blockId)
+      yield ++done
+    }
     // And the tags it made new: for good while nothing holds them, else to the trash.
-    for (const tagBlockId of receipt.tagBlocks) if (!isTrashed(db, tagBlockId) && !isHeld(db, tagBlockId)) takeAwayMade(ctx, tagBlockId)
+    for (const tagBlockId of receipt.tagBlocks) {
+      if (!isTrashed(db, tagBlockId) && !isHeld(db, tagBlockId)) takeAwayMade(ctx, tagBlockId)
+      yield ++done
+    }
     if (receipt.replaced !== null && isTrashed(db, receipt.replaced)) restoreBlock(ctx, receipt.replaced)
-  })()
-  ctx.requestOrgSync()
+  }
+  return { kind: 'delete', total: receiptRows(receipt), steps: steps() }
 }
 
 /** Put a paste back with the same IDs. A clone placed again gets a fresh placement, in the receipt returned. */
 export function redoPasteRows(ctx: Ctx, receipt: PasteReceipt): PasteReceipt {
+  const next = ctx.db.transaction(() => runSteps(redoPasteRowsSteps(ctx, receipt).steps))()
+  ctx.requestOrgSync()
+  return next
+}
+
+/** `redoPasteRows` as steps, a row of the receipt a step, then the fill (EA15b part 3, `write-line.ts`). */
+export function redoPasteRowsSteps(ctx: Ctx, receipt: PasteReceipt): WriteSteps<PasteReceipt> {
   const { db } = ctx
-  const next = db.transaction((): PasteReceipt => {
+  function* steps(): Generator<number, PasteReceipt, void> {
+    let done = 0
     if (receipt.replaced !== null && !isTrashed(db, receipt.replaced)) trashBlock(ctx, receipt.replaced)
-    for (const tagBlockId of receipt.tagBlocks) if (isTrashed(db, tagBlockId) || isHeld(db, tagBlockId)) bringBackTaken(ctx, tagBlockId)
-    for (const row of receipt.created) if (isTrashed(db, row.blockId) || isHeld(db, row.blockId)) bringBackTaken(ctx, row.blockId)
-    const placed = receipt.placed.map(row => {
+    for (const tagBlockId of receipt.tagBlocks) {
+      if (isTrashed(db, tagBlockId) || isHeld(db, tagBlockId)) bringBackTaken(ctx, tagBlockId)
+      yield ++done
+    }
+    for (const row of receipt.created) {
+      if (isTrashed(db, row.blockId) || isHeld(db, row.blockId)) bringBackTaken(ctx, row.blockId)
+      yield ++done
+    }
+    const placed: PasteReceipt['placed'] = []
+    for (const row of receipt.placed) {
       const placementId = randomUUID()
       statement(db,
         'INSERT INTO placements (id, block_id, parent_id, position, created_at, is_reference) VALUES (?, ?, ?, ?, ?, ?)',
       ).run(placementId, row.blockId, row.parentId, row.position, nowMs(), row.isReference ? 1 : 0)
       reconcileLibraryFiling(ctx, row.blockId)
-      return { ...row, placementId }
-    })
+      placed.push({ ...row, placementId })
+      yield ++done
+    }
     for (const row of receipt.restored) {
       if (isTrashed(db, row.blockId)) restoreBlock(ctx, row.blockId)
       if (placementExists(db, row.placementId)) movePlacement(ctx, row.placementId, row.toParentId, row.toPosition)
+      yield ++done
     }
     // The fill the paste made, written again with the same ids.
     if (receipt.fill !== undefined) {
@@ -233,18 +313,18 @@ export function redoPasteRows(ctx: Ctx, receipt: PasteReceipt): PasteReceipt {
       for (const row of placed) fillOnMove(ctx, row.blockId, row.parentId, receipt.fill)
     }
     return { ...receipt, placed }
-  })()
-  ctx.requestOrgSync()
-  return next
+  }
+  return { kind: 'add', total: receiptRows(receipt), steps: steps() }
 }
 
 // --- the paste -----------------------------------------------------------------
 
-function pasteInTransaction(ctx: Ctx, request: PasteRowsRequest): PastedRows {
+/** What a paste brings: Aleph's payload when the clipboard held it, and the headings it makes rows of. */
+function pastedRoots(request: PasteRowsRequest): { payload: RowsClipboardPayload | null; roots: FragmentNode[] } {
   const payload = readPayload(request.payload)
   // The clipboard's times are the Mac's (docs/plans/home-time-zone.md).
   const roots = payload !== null ? parseFragment(payload.org, hostTimeZone()).roots : textRoots(request.text)
-  return placeRoots(ctx, request.target, roots, payload, request.asClones === true, payload === null ? 'pasted' : null)
+  return { payload, roots }
 }
 
 /**
@@ -253,19 +333,24 @@ function pasteInTransaction(ctx: Ctx, request: PasteRowsRequest): PastedRows {
  * and redo take.
  */
 export function pasteHeadings(ctx: Ctx, target: PasteTarget, roots: FragmentNode[]): PastedRows {
-  const out = ctx.db.transaction(() => placeRoots(ctx, target, roots, null, false))()
+  const out = ctx.db.transaction(() => runSteps(placeRootsSteps(ctx, target, roots, null, false)))()
   ctx.requestOrgSync()
   return out
 }
 
-function placeRoots(
+/**
+ * The paste itself, as steps (EA15b part 3, `write-line.ts`): a root a step,
+ * with everything under it, then each pass over what they made a step. It
+ * yields the roots done.
+ */
+function* placeRootsSteps(
   ctx: Ctx,
   target: PasteTarget,
   roots: FragmentNode[],
   payload: RowsClipboardPayload | null,
   asClones: boolean,
   origin: string | null = null,
-): PastedRows {
+): Generator<number, PastedRows, void> {
   const { db } = ctx
   const slot = resolveSlot(ctx, target)
   const run: Run = { now: nowMs(), lookups: readLookups(db), tags: [], touched: [], refused: 0, headings: [], origin }
@@ -282,7 +367,8 @@ function placeRoots(
 
   const keys = generateNKeysBetween(slot.lower, slot.upper, roots.length)
   const made: Array<{ placementId: string; blockId: string }> = []
-  roots.forEach((node, i) => {
+  for (let i = 0; i < roots.length; i++) {
+    const node = roots[i]!
     const key = keys[i]!
     const source = payload?.rows[i]
     let row: { placementId: string; blockId: string } | null = null
@@ -314,7 +400,8 @@ function placeRoots(
       }
     }
     if (row !== null) made.push(row)
-  })
+    yield i + 1
+  }
 
   // Tags last: a tagged copy's template rows are already under it, so the
   // tag seeds nothing twice.
@@ -322,9 +409,11 @@ function placeRoots(
     const added = addTag(ctx, blockId, tag)
     if (added.tagBlockCreated !== null) receipt.tagBlocks.push(added.tagBlockCreated)
   }
+  yield roots.length
   // A row made under a block takes that block's child tags (tag-children.ts):
   // the rows pasted at the top, not a clone placed, nor what came under them.
   for (const row of receipt.created) applyChildTags(ctx, slot.parentId, row.blockId)
+  yield roots.length
   // A cut's row moved back in, or a node placed, fills its empty fields from
   // the row it went under, as a move does (./field-from-parent.ts); a copy's
   // tags filled its own as they came. One token for the paste: its undo
@@ -333,8 +422,10 @@ function placeRoots(
   for (const row of [...receipt.restored.map((r) => r.blockId), ...receipt.placed.map((r) => r.blockId)]) {
     if (fillOnMove(ctx, row, slot.parentId, token).length > 0) receipt.fill = token
   }
+  yield roots.length
   // And the nodes their fields hold, which a field files while they have a row (docs/plans/exact-clones.md).
   if (run.touched.length > 0) reconcileLibraryFilingOf(ctx, [...run.touched, ...valueTargets(ctx.db, run.touched)])
+  yield roots.length
   // Rows pasted into a tag's Template reach every block the tag is on.
   let tag: [string, string] | null = null
   try {

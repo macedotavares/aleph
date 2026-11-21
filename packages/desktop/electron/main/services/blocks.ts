@@ -13,6 +13,7 @@
 import { randomUUID } from 'node:crypto'
 import type { Database } from 'better-sqlite3'
 import { statement } from '../db/statements.js'
+import { runSteps, type WriteSteps } from './write-line.js'
 import { tagCarrierCounts } from './kept-counts.js'
 import type {
   AddedTag,
@@ -102,6 +103,7 @@ import { boundFieldTags, ensureFieldRow, fieldRowId, isBoundOn } from './tag-fie
 import { broadcastTemplate, promoteTemplateChildrenToTop } from './template-broadcast.js'
 import { declinesUnder, undeclineForTag } from './template-declines.js'
 import {
+  STEP_ROWS,
   applyBoxToFields,
   makesTaskNow,
   reconcileBoxes,
@@ -654,59 +656,107 @@ export function getTagUsage(ctx: Ctx, tag: string): TagUsage {
  * the inverse. Afterwards there is nothing left to ask.
  */
 export function deleteTag(ctx: Ctx, tag: string): DeletedTag {
-  const { db } = ctx
-  const now = nowMs()
-
-  const carriers = db
-    .prepare('SELECT block_id FROM block_tags WHERE tag = ?')
-    .pluck()
-    .all(tag) as string[]
-  const bindings = db
-    .prepare('SELECT property_id FROM tag_properties WHERE tag = ? ORDER BY position ASC')
-    .pluck()
-    .all(tag) as string[]
-  const tagBlockId =
-    scalar<string>(
-      db,
-      'SELECT b.id FROM blocks b ' +
-        'JOIN placements p ON p.block_id = b.id ' +
-        'WHERE p.parent_id = ? AND b.content = ? ' +
-        'AND b.id NOT IN (SELECT block_id FROM trash)',
-      [TAGS_BLOCK_ID, tag],
-    ) ?? null
-  // Read before the tag goes: its carriers, and the blocks of every tag that
-  // extends it (T7), whose boxes may come from it. The links stay in
-  // `tag_extends` while the tag is trashed, so an undo brings them back; the
-  // writer leaves a trashed parent out of the file.
-  const wasTask = makesTaskNow(db, blocksAtOrBelow(db, tag))
-
-  db.prepare('DELETE FROM tag_properties WHERE tag = ?').run(tag)
-  db.prepare('DELETE FROM block_tags WHERE tag = ?').run(tag)
-  // Every former carrier is filed on the rule's other terms now.
-  reconcileLibraryFilingOf(ctx, carriers)
-
-  // The tag block to the trash, and with it what hangs only under it, its
-  // `Fields` and `Template` (`settleTrashHeld`, EA4). A field its `Fields`
-  // binds lives under Properties and stays: until 2026-10-22 the delete
-  // walked every placement under the tag, a binding's among them, and took
-  // the fields it bound into the trash.
-  if (tagBlockId !== null) {
-    db.prepare('INSERT OR REPLACE INTO trash (block_id, trashed_at) VALUES (?, ?)').run(tagBlockId, now)
-    settleTrashHeld(db)
-  }
-
-  // The boxes the tag gave go, unless another tag makes the block a task (T9).
-  const tasks = { before: null, after: null, ...reconcileBoxes(db, wasTask, now) }
-
-  // Every former carrier is rewritten without its `:tag:` marker. The ids
-  // as one parameter: a tag can be on more rows than a statement takes
-  // parameters (E18, docs/efficiency-audit.md).
-  if (carriers.length > 0) {
-    db.prepare('UPDATE blocks SET updated_at = ? WHERE id IN (SELECT value FROM json_each(?))').run(now, JSON.stringify(carriers))
-  }
-
+  const out = ctx.db.transaction(() => runSteps(deleteTagSteps(ctx, tag).steps))()
   ctx.requestOrgSync()
-  return { carriers, bindings, tagBlockId, tasks }
+  return out
+}
+
+/** How many blocks carry `tag`: the size of its delete, which runs in slices from `LONG_ROWS` on. */
+export function tagCarrierCount(ctx: Ctx, tag: string): number {
+  return statement(ctx.db, 'SELECT COUNT(*) FROM block_tags WHERE tag = ?', { pluck: true }).get(tag) as number
+}
+
+/**
+ * `deleteTag` as steps (EA15b part 3, `write-line.ts`), `STEP_ROWS` blocks a
+ * step, in the order the delete always took: what it removes read, each
+ * block's makes-task answer read, the bindings gone, the tag off its
+ * carriers with their filing, the tag block to the trash, the boxes, the
+ * carriers' times. Its progress counts carriers: 60% of them across the
+ * tags, 30% across the boxes, 10% across the times.
+ */
+export function deleteTagSteps(ctx: Ctx, tag: string, rows: number = STEP_ROWS): WriteSteps<DeletedTag> {
+  const { db } = ctx
+  const total = tagCarrierCount(ctx, tag)
+  // `rows` past every carrier is the delete as it ran before it had steps:
+  // each pass whole, after the one before it. The tests hold the steps to it.
+  const size = Math.max(1, rows)
+  function* steps(): Generator<number, DeletedTag, void> {
+    const now = nowMs()
+
+    const carriers = db
+      .prepare('SELECT block_id FROM block_tags WHERE tag = ?')
+      .pluck()
+      .all(tag) as string[]
+    const bindings = db
+      .prepare('SELECT property_id FROM tag_properties WHERE tag = ? ORDER BY position ASC')
+      .pluck()
+      .all(tag) as string[]
+    const tagBlockId =
+      scalar<string>(
+        db,
+        'SELECT b.id FROM blocks b ' +
+          'JOIN placements p ON p.block_id = b.id ' +
+          'WHERE p.parent_id = ? AND b.content = ? ' +
+          'AND b.id NOT IN (SELECT block_id FROM trash)',
+        [TAGS_BLOCK_ID, tag],
+      ) ?? null
+    const part = (share: number, done: number, of: number): number => Math.round(carriers.length * share * (of === 0 ? 1 : done / of))
+    // Read before the tag goes: its carriers, and the blocks of every tag that
+    // extends it (T7), whose boxes may come from it. The links stay in
+    // `tag_extends` while the tag is trashed, so an undo brings them back; the
+    // writer leaves a trashed parent out of the file.
+    const below = [...new Set(blocksAtOrBelow(db, tag))]
+    const wasTask = new Map<string, boolean>()
+    for (let i = 0; i < below.length; i += size) {
+      for (const [id, was] of makesTaskNow(db, below.slice(i, i + size))) wasTask.set(id, was)
+      yield 0
+    }
+
+    db.prepare('DELETE FROM tag_properties WHERE tag = ?').run(tag)
+    // The ids as one parameter: a tag can be on more rows than a statement
+    // takes parameters (E18, docs/efficiency-audit.md).
+    const untag = statement(db, 'DELETE FROM block_tags WHERE tag = ? AND block_id IN (SELECT value FROM json_each(?))')
+    for (let i = 0; i < carriers.length; i += size) {
+      const chunk = carriers.slice(i, i + size)
+      untag.run(tag, JSON.stringify(chunk))
+      // Every former carrier is filed on the rule's other terms now.
+      reconcileLibraryFilingOf(ctx, chunk)
+      yield part(0.6, i + chunk.length, carriers.length)
+    }
+
+    // The tag block to the trash, and with it what hangs only under it, its
+    // `Fields` and `Template` (`settleTrashHeld`, EA4). A field its `Fields`
+    // binds lives under Properties and stays: until 2026-10-22 the delete
+    // walked every placement under the tag, a binding's among them, and took
+    // the fields it bound into the trash.
+    if (tagBlockId !== null) {
+      db.prepare('INSERT OR REPLACE INTO trash (block_id, trashed_at) VALUES (?, ?)').run(tagBlockId, now)
+      settleTrashHeld(db)
+    }
+    yield part(0.6, 1, 1)
+
+    // The boxes the tag gave go, unless another tag makes the block a task (T9).
+    const tasks: DeletedTag['tasks'] = { before: null, after: null, boxes: [], fields: [] }
+    const was = [...wasTask]
+    for (let i = 0; i < was.length; i += size) {
+      const chunk = was.slice(i, i + size)
+      const changed = reconcileBoxes(db, new Map(chunk), now)
+      tasks.boxes.push(...changed.boxes)
+      tasks.fields.push(...changed.fields)
+      yield part(0.6, 1, 1) + part(0.3, i + chunk.length, was.length)
+    }
+
+    // Every former carrier is rewritten without its `:tag:` marker.
+    const touch = statement(db, 'UPDATE blocks SET updated_at = ? WHERE id IN (SELECT value FROM json_each(?))')
+    for (let i = 0; i < carriers.length; i += size) {
+      const chunk = carriers.slice(i, i + size)
+      touch.run(now, JSON.stringify(chunk))
+      yield part(0.6, 1, 1) + part(0.3, 1, 1) + part(0.1, i + chunk.length, carriers.length)
+    }
+
+    return { carriers, bindings, tagBlockId, tasks }
+  }
+  return { kind: 'untag', total, steps: steps() }
 }
 
 /**

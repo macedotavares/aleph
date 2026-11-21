@@ -20,6 +20,7 @@ import { deleteDecision, fileIfUnplaced, placesOutsideLibrary } from './library-
 import { bareRow, removeForGood, removePlacement } from './placements.js'
 import { trashBlock } from './trash.js'
 import { statement } from '../db/statements.js'
+import { runSteps, type WriteSteps } from './write-line.js'
 import { libraryNodeUsage } from './library-dissolve.js'
 import { noteCopyTakenOut } from './template-declines.js'
 
@@ -86,10 +87,23 @@ function unpinIfPlaceless(ctx: Ctx, blockId: string): { placementId: string; pos
  * same selection) answers null.
  */
 export function deleteRenderings(ctx: Ctx, placementIds: readonly string[]): Array<DeletedRendering | null> {
-  return ctx.db.transaction(() =>
-    placementIds.map((id) => {
-      if (statement(ctx.db, 'SELECT 1 FROM placements WHERE id = ?').get(id) === undefined) return null
-      return ctx.db.transaction(() => deleteRendering(ctx, id))()
-    }),
-  )()
+  return ctx.db.transaction(() => runSteps(deleteRenderingsSteps(ctx, placementIds).steps))()
+}
+
+/**
+ * `deleteRenderings` as steps, a row a step, each row in a savepoint of its
+ * own (EA15b part 3, `write-line.ts`): in one go for a selection of a few
+ * rows, in slices from `LONG_ROWS` on.
+ */
+export function deleteRenderingsSteps(ctx: Ctx, placementIds: readonly string[]): WriteSteps<Array<DeletedRendering | null>> {
+  function* steps(): Generator<number, Array<DeletedRendering | null>, void> {
+    const there = statement(ctx.db, 'SELECT 1 FROM placements WHERE id = ?')
+    const out: Array<DeletedRendering | null> = []
+    for (const id of placementIds) {
+      out.push(there.get(id) === undefined ? null : ctx.db.transaction(() => deleteRendering(ctx, id))())
+      yield out.length
+    }
+    return out
+  }
+  return { kind: 'delete', total: placementIds.length, steps: steps() }
 }

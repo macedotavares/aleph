@@ -32,7 +32,11 @@ import {
   settingsEqual,
   splitKeymap,
   type CopyRowsRequest,
+  type DuplicateRowsRequest,
   type OutlineEdit,
+  type PasteReceipt,
+  type PasteRowsRequest,
+  type SetTagTaskResult,
   type PreviewSettings,
   type RenamedAsset,
   type WorkspaceSettings,
@@ -41,6 +45,11 @@ import { forgetLinkPreview, linkPreview } from '../link-preview.js'
 import { asWindow, changeSeq, currentWindow, sendChangeSet } from './graph-changed.js'
 import { LONG_ROWS, type WriteSteps } from '../services/write-line.js'
 import { outlineEditSteps } from '../services/outline-edit.js'
+import { deleteRenderingsSteps } from '../services/delete-rendering.js'
+import { restoreBlocksSteps, trashBlocksSteps } from '../services/trash.js'
+import { deleteTagSteps, tagCarrierCount } from '../services/blocks.js'
+import { undoTagTaskSteps } from '../services/tag-tasks.js'
+import { duplicateRowsSteps, pasteRowsSteps, pasteSize, receiptRows, redoPasteRowsSteps, undoPasteRowsSteps } from '../services/paste-rows.js'
 import type { Ctx } from '../services/context.js'
 import { HANDLERS } from './registry.js'
 import { CHANNELS, READ, UPKEEP } from '../services/activity-channels.js'
@@ -164,6 +173,45 @@ export function registerIpc(deps: IpcDeps): void {
     apply_outline_edit: (c, x) => {
       const edit = x['edit'] as OutlineEdit
       return edit.ops.length >= LONG_ROWS ? outlineEditSteps(c, edit) : null
+    },
+    // A selection's Delete, its redo and its undo.
+    delete_renderings: (c, x) => {
+      const ids = x['placementIds'] as string[]
+      return ids.length >= LONG_ROWS ? deleteRenderingsSteps(c, ids) : null
+    },
+    trash_blocks: (c, x) => {
+      const ids = x['blockIds'] as string[]
+      return ids.length >= LONG_ROWS ? trashBlocksSteps(c, ids) : null
+    },
+    restore_blocks: (c, x) => {
+      const ids = x['blockIds'] as string[]
+      return ids.length >= LONG_ROWS ? restoreBlocksSteps(c, ids) : null
+    },
+    // A tag deleted from the rows that carry it, and the boxes its undo gives back.
+    delete_tag: (c, x) => {
+      const tag = x['tag'] as string
+      return tagCarrierCount(c, tag) >= LONG_ROWS ? deleteTagSteps(c, tag) : null
+    },
+    undo_tag_task: (c, x) => {
+      const receipt = x['receipt'] as SetTagTaskResult
+      return receipt.boxes.length + receipt.fields.length >= LONG_ROWS ? undoTagTaskSteps(c, x['tagId'] as string | null, receipt) : null
+    },
+    // A paste of rows, its undo and its redo, and Duplicate.
+    paste_rows: (c, x) => {
+      const request = x['request'] as PasteRowsRequest
+      return pasteSize(request) >= LONG_ROWS ? pasteRowsSteps(c, request) : null
+    },
+    undo_paste_rows: (c, x) => {
+      const receipt = x['receipt'] as PasteReceipt
+      return receiptRows(receipt) >= LONG_ROWS ? undoPasteRowsSteps(c, receipt) : null
+    },
+    redo_paste_rows: (c, x) => {
+      const receipt = x['receipt'] as PasteReceipt
+      return receiptRows(receipt) >= LONG_ROWS ? redoPasteRowsSteps(c, receipt) : null
+    },
+    duplicate_rows: (c, x) => {
+      const request = x['request'] as DuplicateRowsRequest
+      return request.rows.length >= LONG_ROWS ? duplicateRowsSteps(c, request) : null
     },
   }
 

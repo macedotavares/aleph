@@ -18,6 +18,7 @@ import { joinTag } from './tag-join.js'
 import { blocksAtOrBelow } from './tag-lineage.js'
 import { settleTrashHeld } from './trash-held.js'
 import { statement } from '../db/statements.js'
+import { runSteps, type WriteSteps } from './write-line.js'
 import { rebindKeysTo } from './adhoc-properties.js'
 import { isCopyDeclined, noteCopyBroughtBack, noteCopyTakenOut } from './template-declines.js'
 
@@ -234,7 +235,13 @@ export function isBlockTrashed(ctx: Ctx, blockId: string): boolean {
  * leaves the others to go, as the replay of one command at a time skipped it.
  */
 export function trashBlocks(ctx: Ctx, blockIds: readonly string[]): void {
-  ctx.db.transaction(() => {
+  ctx.db.transaction(() => runSteps(trashBlocksSteps(ctx, blockIds).steps))()
+}
+
+/** `trashBlocks` as steps, a block a step (EA15b part 3, `write-line.ts`): in one go, or in slices from `LONG_ROWS` blocks on. */
+export function trashBlocksSteps(ctx: Ctx, blockIds: readonly string[]): WriteSteps<void> {
+  function* steps(): Generator<number, void, void> {
+    let done = 0
     for (const id of blockIds) {
       eachAlone(ctx, () => {
         // A selection's Delete redone: its Template copies stay out again
@@ -242,15 +249,27 @@ export function trashBlocks(ctx: Ctx, blockIds: readonly string[]): void {
         noteCopyTakenOut(ctx, id)
         trashBlock(ctx, id)
       })
+      yield ++done
     }
-  })()
+  }
+  return { kind: 'delete', total: blockIds.length, steps: steps() }
 }
 
 /** Several blocks back from the trash in one call and one transaction: a selection's Delete undone. */
 export function restoreBlocks(ctx: Ctx, blockIds: readonly string[]): void {
-  ctx.db.transaction(() => {
-    for (const id of blockIds) eachAlone(ctx, () => restoreBlock(ctx, id))
-  })()
+  ctx.db.transaction(() => runSteps(restoreBlocksSteps(ctx, blockIds).steps))()
+}
+
+/** `restoreBlocks` as steps, a block a step (EA15b part 3, `write-line.ts`). */
+export function restoreBlocksSteps(ctx: Ctx, blockIds: readonly string[]): WriteSteps<void> {
+  function* steps(): Generator<number, void, void> {
+    let done = 0
+    for (const id of blockIds) {
+      eachAlone(ctx, () => restoreBlock(ctx, id))
+      yield ++done
+    }
+  }
+  return { kind: 'restore', total: blockIds.length, steps: steps() }
 }
 
 /** One block's part of a batch, undone alone when it throws. */
