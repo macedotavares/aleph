@@ -3,12 +3,11 @@
 // search node's own editor. Kept in the file as `:FILTER_QUERY:` and after a
 // relaunch; its line says how many rows match; a row typed out of the
 // filter stays until it's left; Clear brings every row back. The panel
-// opens wide with the filter's editor, Sort, Group and Completed on one
-// line, inside the outline area, and fits a narrow window.
+// opens wide with the filter's editor, Sort and Group on one line, inside
+// the outline area, and fits a narrow window.
 
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
-import { centreBelow, textInk } from './ink.js'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
 
 const STAMP = '[2026-11-16 Mon 09:00]'
@@ -117,7 +116,7 @@ const boxes = (page: Page) =>
     }
   })
 
-test('the panel opens wide with its filter, Sort, Group and Completed on one line, inside the outline area', async () => {
+test('the panel opens wide with its filter, Sort and Group on one line, Completed after them, inside the outline area', async () => {
   const ws = await launchWith(SOURCE.replace(`:ID: ${LIST}\n`, `:ID: ${LIST}\n:SORT: created desc\n`))
   const { page } = ws
   try {
@@ -131,15 +130,13 @@ test('the panel opens wide with its filter, Sort, Group and Completed on one lin
     // One line, the sort's direction shown too.
     await expect(page.locator('.view-panel').getByRole('radiogroup', { name: 'Sort direction' })).toBeVisible()
     expect(Math.abs(b.sort!.mid - b.group!.mid)).toBeLessThanOrEqual(1)
-    expect(Math.abs(b.group!.mid - b.completed!.mid)).toBeLessThanOrEqual(1)
+    // Completed follows on the line, wrapping to the next where this one is full.
+    expect(b.completed!.right).toBeLessThanOrEqual(b.panel!.right)
     expect(b.panel!.left).toBeGreaterThanOrEqual(b.area.left)
     expect(b.panel!.right).toBeLessThanOrEqual(b.area.right)
     expect(b.scrolls).toBe(false)
-    // Filter's label on its editor's first line, from the pixels.
-    const panel = page.locator('.view-panel')
-    const label = await textInk(page, panel.locator('.view-panel-row--filter > .view-panel-label'), 'Filter')
-    const match = await textInk(page, panel.locator('.search-setup-combinator-row'), 'Match')
-    expect(Math.abs(centreBelow(label, match))).toBeLessThanOrEqual(0.75)
+    // Filter's label above its editor, which view-panel-layout.spec.ts measures.
+    await expect(page.locator('.view-panel .view-panel-row--filter > .view-panel-label')).toHaveText('Filter')
     await page.keyboard.press('Escape')
 
     // A narrow window, the sidebar showing: the panel keeps clear of it, inside

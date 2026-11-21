@@ -57,7 +57,7 @@ function useOrphanCount(): number | null {
 export function LibraryFilterRow({ filter }: { filter: LibraryFilterState }) {
   const orphanCount = useOrphanCount()
   return (
-    <div className="view-panel-row">
+    <div className="view-panel-field">
       <span className="view-panel-label">Show</span>
       <SegmentedControl
         segments={[

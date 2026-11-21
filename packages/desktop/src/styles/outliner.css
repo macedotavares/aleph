@@ -6813,11 +6813,14 @@ button.day-heading-label:hover {
   color: var(--ink-muted);
 }
 
-/* View…: wide, with its filter's editor open (your look of 2026-11-17).
-   Sort, Group and Completed share its first line, wrapping where it's
-   narrow; Filter and Show below, a label column and its control. Its
-   width is held to the outline area's room (the placement's boundary), and in a
-   narrow panel the label column folds over its controls. */
+/* View…, one pattern wherever it opens (your answer of 2026-11-20): the
+   settings (Sort, Group, Show, Completed, Paths; the Library's All and
+   Orphans first) on one line that wraps where the panel is narrow, each a
+   label and its control at one distance (--space-4), each field from the
+   next at another (--space-7); then Filter's label on a line of its own with
+   its editor under it from the panel's left edge, and Clear at the foot's
+   right. Its width is held to the outline area's room (the placement's
+   boundary). */
 .view-panel {
   z-index: 1000;
   width: 640px;
@@ -6829,49 +6832,58 @@ button.day-heading-label:hover {
 .view-panel-body {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-4);
 }
 
 .view-panel-line {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3) var(--space-6);
+  align-items: flex-start;
+  gap: var(--space-4) var(--space-7);
 }
 
+/* A label and its control. The label is as tall as a one-line control, so
+   it stays level with the control's first line when the control wraps (Show
+   with several fields). */
 .view-panel-field {
   display: flex;
-  align-items: center;
-  gap: var(--space-3);
+  align-items: flex-start;
+  gap: var(--space-4);
+  min-width: 0;
 }
 
-.view-panel-row {
-  display: grid;
-  grid-template-columns: 84px minmax(0, 1fr);
+.view-panel-field > .view-panel-label {
+  display: flex;
+  align-items: center;
+  flex: none;
+  min-height: var(--control-height);
+}
+
+/* Sort's select and its direction stay together as one control. */
+.view-panel-control {
+  display: flex;
   align-items: center;
   gap: var(--space-4);
 }
 
-/* Filter's label on its editor's first line, "Match": the editor's padding
-   (8px), then the combinator button's padding (2px) and border (1px) around
-   a line of the label's own size (measured 2026-11-17). The editor drops
-   the margins it keeps in an outline, where results follow it. */
+/* Filter: the label on its own line, the editor under it from the panel's
+   left edge. The editor drops the margins it keeps in an outline, where
+   results follow it. */
 .view-panel-row--filter {
-  align-items: start;
-}
-
-.view-panel-row--filter > .view-panel-label {
-  padding-top: calc(8px + 2px + 1px);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
 }
 
 .view-panel-filter > .search-setup-panel {
   margin: 0;
 }
 
+/* In a narrow panel Show, which can hold several chips, takes a line to
+   itself. */
 @container (max-width: 420px) {
-  .view-panel-row {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-2);
+  .view-panel-field--show {
+    flex-basis: 100%;
   }
 }
 
@@ -6886,11 +6898,13 @@ button.day-heading-label:hover {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
+  min-height: var(--control-height);
+  min-width: 0;
 }
 
-/* A switch keeps its own size in the grid's cell. */
-.view-panel-row > .switch {
-  justify-self: start;
+/* A switch keeps its own size on the line. */
+.view-panel-field > .switch {
+  align-self: center;
 }
 
 /* View…'s footer: Clear, at the right, while the list has a view. */

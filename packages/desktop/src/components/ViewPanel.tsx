@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { LIBRARY_BLOCK_ID, NO_VIEW, PROPERTIES_BLOCK_ID, isRestingView, restingView, shownFieldIds, type BlockView, type ViewSortKey } from '@aleph/shared'
 import { PortaledAutocomplete } from './AutocompletePopups.js'
 import { Icon } from './Icon.js'
@@ -36,12 +36,13 @@ import { SearchSetupPanel, type QuerySource } from './SearchSetupPanel.js'
 // filter, nor Completed but to turn off one its file holds (your answers
 // of 2026-11-14).
 //
-// Its layout (your look of 2026-11-17): wide, its filter's editor open at
-// once; Sort, Group and Completed on one line, which wraps where the panel
-// is narrow; kept to the outline area, clear of the sidebar, and no wider
-// than the room it has there, its label column folding over its controls
-// in a narrow one. It pops from its chip as every overlay does (motion
-// rule: the overlay's pop), and its rows change in place.
+// Its layout (your answer of 2026-11-20): one line of settings, Sort, Group,
+// Show, Completed and Paths, each a label and its control at one distance,
+// wrapping where the panel is narrow; Filter's label on a line of its own
+// with its editor open under it, from the panel's left edge; Clear at the
+// foot's right. Kept to the outline area, clear of the sidebar, and no wider
+// than the room it has there. It pops from its chip as every overlay does
+// (motion rule: the overlay's pop), and its rows change in place.
 
 const NONE = ''
 
@@ -75,6 +76,7 @@ export function ViewPanel({
   onClose: () => void
 }) {
   const surfaceRef = useRef<HTMLDivElement>(null)
+  const controlId = useId()
   useDismiss(surfaceRef, onClose, { trigger })
   const { bump } = useDataVersion()
   const [view, setView] = useState<BlockView | null>(null)
@@ -138,13 +140,14 @@ export function ViewPanel({
   return (
     <PortaledAutocomplete className="view-panel" anchorEl={anchorEl} surfaceRef={surfaceRef} boundary={inOutlineArea}>
       <div className="view-panel-body" role="group" aria-label="View">
-        {libraryFilter !== null && <LibraryFilterRow filter={libraryFilter} />}
         <div className="view-panel-line">
-          {/* The sort and its direction wrap together. */}
+          {libraryFilter !== null && <LibraryFilterRow filter={libraryFilter} />}
           <div className="view-panel-field">
-            <label className="view-panel-field">
-              <span className="view-panel-label">Sort</span>
-              <Select className="select" aria-label="Sort by" value={sortValue(view)} onChange={(e) => sortBy(e.target.value)}>
+            <label className="view-panel-label" htmlFor={`${controlId}-sort`}>
+              Sort
+            </label>
+            <div className="view-panel-control">
+              <Select id={`${controlId}-sort`} className="select" aria-label="Sort by" value={sortValue(view)} onChange={(e) => sortBy(e.target.value)}>
                 <option value={NONE}>Your order</option>
                 <option value="text">Text</option>
                 <option value="created">Date created</option>
@@ -155,19 +158,22 @@ export function ViewPanel({
                   </option>
                 ))}
               </Select>
-            </label>
-            {view.sort !== null && (
-              <SegmentedControl
-                segments={DIRECTIONS}
-                value={view.sort.desc ? 'desc' : 'asc'}
-                onChange={(d) => void save({ ...view, sort: { ...view.sort!, desc: d === 'desc' } })}
-                label="Sort direction"
-              />
-            )}
+              {view.sort !== null && (
+                <SegmentedControl
+                  segments={DIRECTIONS}
+                  value={view.sort.desc ? 'desc' : 'asc'}
+                  onChange={(d) => void save({ ...view, sort: { ...view.sort!, desc: d === 'desc' } })}
+                  label="Sort direction"
+                />
+              )}
+            </div>
           </div>
-          <label className="view-panel-field">
-            <span className="view-panel-label">Group</span>
+          <div className="view-panel-field">
+            <label className="view-panel-label" htmlFor={`${controlId}-group`}>
+              Group
+            </label>
             <Select
+              id={`${controlId}-group`}
               className="select"
               aria-label="Group by"
               value={view.groupPropertyId ?? NONE}
@@ -180,7 +186,37 @@ export function ViewPanel({
                 </option>
               ))}
             </Select>
-          </label>
+          </div>
+          {/* Nothing to show, and no field the rows have: no field. */}
+          {(shown.length > 0 || fields.length > 0) && (
+            <div className="view-panel-field view-panel-field--show">
+              <span className="view-panel-label">Show</span>
+              <div className="view-panel-show">
+                {shown.map((id) => (
+                  <ShownField key={id} id={id} onRemove={() => void save({ ...view, showFields: shown.filter((s) => s !== id) })} />
+                ))}
+                {fields.some((f) => !shown.includes(f.id)) && (
+                  <Select
+                    className="select"
+                    aria-label="Show a field"
+                    value={NONE}
+                    onChange={(e) => {
+                      if (e.target.value !== NONE) void save({ ...view, showFields: [...shown, e.target.value] })
+                    }}
+                  >
+                    <option value={NONE}>{shown.length === 0 ? 'Nothing' : 'Add a field'}</option>
+                    {fields
+                      .filter((f) => !shown.includes(f.id))
+                      .map((f) => (
+                        <option key={f.id} value={f.id}>
+                          {f.name}
+                        </option>
+                      ))}
+                  </Select>
+                )}
+              </div>
+            </div>
+          )}
           {(!isSearch || view.hideDone) && (
             <div className="view-panel-field">
               <span className="view-panel-label">Completed</span>
@@ -192,50 +228,20 @@ export function ViewPanel({
               />
             </div>
           )}
+          {isSearch && (
+            <label className="view-panel-field">
+              <span className="view-panel-label">Paths</span>
+              <Switch checked={view.showPath} onChange={(on) => void save({ ...view, showPath: on })} label="Show each result's path" />
+            </label>
+          )}
         </div>
         {!isSearch && blockId !== LIBRARY_BLOCK_ID && (
-          <div className="view-panel-row view-panel-row--filter">
+          <div className="view-panel-row--filter">
             <span className="view-panel-label">Filter</span>
             <div className="view-panel-filter">
               <SearchSetupPanel blockId={blockId} source={filterSource.current} bare />
             </div>
           </div>
-        )}
-        {/* Nothing to show, and no field the rows have: no row. */}
-        {(shown.length > 0 || fields.length > 0) && (
-          <div className="view-panel-row">
-            <span className="view-panel-label">Show</span>
-            <div className="view-panel-show">
-              {shown.map((id) => (
-                <ShownField key={id} id={id} onRemove={() => void save({ ...view, showFields: shown.filter((s) => s !== id) })} />
-              ))}
-              {fields.some((f) => !shown.includes(f.id)) && (
-                <Select
-                  className="select"
-                  aria-label="Show a field"
-                  value={NONE}
-                  onChange={(e) => {
-                    if (e.target.value !== NONE) void save({ ...view, showFields: [...shown, e.target.value] })
-                  }}
-                >
-                  <option value={NONE}>{shown.length === 0 ? 'Nothing' : 'Add a field'}</option>
-                  {fields
-                    .filter((f) => !shown.includes(f.id))
-                    .map((f) => (
-                      <option key={f.id} value={f.id}>
-                        {f.name}
-                      </option>
-                    ))}
-                </Select>
-              )}
-            </div>
-          </div>
-        )}
-        {isSearch && (
-          <label className="view-panel-row">
-            <span className="view-panel-label">Paths</span>
-            <Switch checked={view.showPath} onChange={(on) => void save({ ...view, showPath: on })} label="Show each result's path" />
-          </label>
         )}
         {(!isRestingView(blockId, view) || libraryFilter?.value === 'orphans') && (
           <div className="view-panel-footer">
