@@ -2456,7 +2456,10 @@ shows only once the list is known empty.
   undo step (your answer of 2026-11-07).
 - **Delete for good** drops the block and what only it held from the index
   and the trash list, after a confirm. Undo can't bring it back; the
-  history keeps every version of the file.
+  history keeps every version of the file. A Template row going for good
+  takes its tie off every copy still naming it, one you built on included:
+  the copy keeps its text and its rows, and no longer follows a Template
+  (your answer of 2026-11-21).
 - **Empty trash**, at the top, asks first, and takes everything.
 - **An empty node** (no text, links, values or children) is left out, and
   trashed blocks with the same text from the same place, with nothing under

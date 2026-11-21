@@ -19,6 +19,7 @@ import { statement } from '../db/statements.js'
 import { liveAmong } from './library-filing.js'
 import { buildAncestorPaths, completeRows } from './placements.js'
 import { settleTrashHeld } from './trash-held.js'
+import { clearTemplateMarks } from './tag-replace.js'
 
 /**
  * An entry's path is the place it was deleted from: a page before the
@@ -144,12 +145,23 @@ function ownedBy(db: Database, roots: readonly string[]): Set<string> {
  * Delete `ids` for good: their rows and everything only they held leave the
  * index, with their trash rows and their images' widths. History keeps every
  * version of the org file; the trash file's next save leaves them out.
+ *
+ * A copy of a Template row that stays (one you typed under, which the
+ * row's Delete left where it was) loses its tie to the row going for good:
+ * its `template_tag` and `template_source_id` are cleared, as a tag's
+ * replace clears them, and it keeps its text and its rows (backlog
+ * 01a1fc71-9433, the user's answer of 2026-11-21). Deleting for good has no
+ * undo, so neither has this.
  */
 export function deleteForGood(ctx: Ctx, ids: readonly string[]): void {
   const { db } = ctx
   const trashed = ids.filter(id => db.prepare('SELECT 1 FROM trash WHERE block_id = ?').pluck().get(id) !== undefined)
   if (trashed.length === 0) return
   const owned = [...ownedBy(db, trashed)]
+  const gone = new Set(owned)
+  const copiesOf = db.prepare('SELECT id FROM blocks WHERE template_source_id = ?').pluck()
+  const tied = owned.flatMap(id => (copiesOf.all(id) as string[]).filter(copy => !gone.has(copy)))
+  if (tied.length > 0) clearTemplateMarks(ctx, tied)
   compactUnwritten(db, owned)
   const widths = db.prepare('DELETE FROM asset_widths WHERE block_id = ?')
   db.transaction(() => {

@@ -361,3 +361,111 @@ describe('the Trash view', () => {
     expect(countBlockMentions(ctx, OTHER)).toBe(1)
   })
 })
+
+// Backlog 01a1fc71-9433 (Properties & tags, 2026-11-21): a Template row's
+// Delete leaves the copies you typed under where they are, and emptying the
+// Trash of the row left them naming a block gone for good, in the index and
+// in the file. The tie goes with the row; the copy keeps its text and rows.
+describe('a Template row deleted for good', () => {
+  const STAMP = '[2026-11-01 Sun 09:00]'
+  const node = (lvl: number, title: string, id: string, extra = '') =>
+    `${'*'.repeat(lvl)} ${title}\n:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
+  const TAG = 'tt000000-0000-4000-a000-0000000000c1'
+  const TEMPLATE = 'tt000000-0000-4000-a000-0000000000c2'
+  const WEBSITE = 'tt000000-0000-4000-a000-0000000000c3'
+  const SHOP = 'tt000000-0000-4000-a000-0000000000c4'
+  const TEXT =
+    node(1, 'Root', '00000000-0000-0000-0000-000000000001') +
+    node(2, 'Home', HOME) +
+    node(3, 'Website  :proj:', WEBSITE) +
+    node(3, 'Shop  :proj:', SHOP) +
+    node(3, 'A note worth keeping', NOTE) +
+    node(2, 'Tags', '00000000-0000-0000-0000-000000000004') +
+    node(3, 'proj', TAG) +
+    node(4, 'Template', TEMPLATE, ':KIND: template\n')
+
+  beforeEach(() => writeFolderText(join(root, 'workspace'), TEXT))
+
+  const copyUnder = (s: WorkspaceSession, parent: string, source: string) =>
+    s.getCtx()!.db
+      .prepare('SELECT b.id FROM blocks b JOIN placements p ON p.block_id = b.id WHERE p.parent_id = ? AND b.template_source_id = ?')
+      .pluck()
+      .get(parent, source) as string
+  const marks = (s: WorkspaceSession, id: string) =>
+    s.getCtx()!.db.prepare('SELECT template_tag AS tag, template_source_id AS source FROM blocks WHERE id = ?').get(id) as {
+      tag: string | null
+      source: string | null
+    }
+  const trashedIn = (s: WorkspaceSession, id: string) => s.getCtx()!.db.prepare('SELECT 1 FROM trash WHERE block_id = ?').get(id) !== undefined
+
+  /** A row with a row under it in the Template, and a second row that stays; the Shop's copy built on. */
+  function setUp(s: WorkspaceSession) {
+    const ctx = s.getCtx()!
+    const row = createBlock(ctx, 'Checklist', null, TEMPLATE, 'a0').block.id
+    const inner = createBlock(ctx, 'A step', null, row, 'a0').block.id
+    const stays = createBlock(ctx, 'Budget', null, TEMPLATE, 'b0').block.id
+    const websiteCopy = copyUnder(s, WEBSITE, row)
+    const shopCopy = copyUnder(s, SHOP, row)
+    const shopInner = copyUnder(s, shopCopy, inner)
+    const shopStays = copyUnder(s, SHOP, stays)
+    const mine = createBlock(ctx, 'A row of mine', null, shopCopy, 'z0').block.id
+    return { row, inner, stays, websiteCopy, shopCopy, shopInner, shopStays, mine }
+  }
+
+  for (const [how, forGood] of [
+    ['Delete for good', (s: WorkspaceSession, row: string) => deleteForGood(s.getCtx()!, [row])],
+    ['Empty Trash', (s: WorkspaceSession) => emptyTrash(s.getCtx()!)],
+  ] as const) {
+    it(`${how}: the copies still naming it lose the tie, keeping their text and rows`, () => {
+      const s = start()
+      const ctx = s.getCtx()!
+      const { row, inner, stays, websiteCopy, shopCopy, shopInner, shopStays, mine } = setUp(s)
+      expect(marks(s, shopCopy)).toEqual({ tag: 'proj', source: row })
+
+      trashBlock(ctx, row)
+      // The untouched copy went with the row; the one built on stays.
+      expect(trashedIn(s, websiteCopy)).toBe(true)
+      expect(trashedIn(s, shopCopy)).toBe(false)
+      // So did the untouched copy of the row under it, inside the Shop's copy.
+      expect(trashedIn(s, shopInner)).toBe(true)
+
+      forGood(s, row)
+      expect(held(s, row)).toBe(false)
+      // The untouched copy is a Trash entry of its own: Empty takes it, and
+      // a Delete for good of the row alone leaves it there, untied.
+      for (const copy of [websiteCopy, shopInner]) {
+        if (how === 'Empty Trash') expect(held(s, copy)).toBe(false)
+        else expect(marks(s, copy)).toEqual({ tag: null, source: null })
+      }
+      // The copy and its rows stand, untied.
+      expect(marks(s, shopCopy)).toEqual({ tag: null, source: null })
+      expect(getChildren(ctx, SHOP).map(c => c.block.content)).toContain('Checklist')
+      expect(getChildren(ctx, shopCopy).map(c => c.block.id)).toEqual([mine])
+      // A copy whose source lives keeps its tie.
+      expect(marks(s, shopStays)).toEqual({ tag: 'proj', source: stays })
+
+      s.flush()
+      const text = readFolderText(join(root, 'workspace'))
+      expect(text).toContain(`:ID: ${shopCopy}`)
+      expect(text).toContain(`:ID: ${mine}`)
+      expect(text).not.toContain(row)
+      expect(text).not.toContain(inner)
+      expect(text).toContain(`:TEMPLATE_SOURCE: ${stays}`)
+      // And a load keeps it so.
+      const r = relaunch()
+      expect(marks(r, shopCopy)).toEqual({ tag: null, source: null })
+      expect(marks(r, shopStays)).toEqual({ tag: 'proj', source: stays })
+    })
+  }
+
+  it('emptying other entries clears nothing', () => {
+    const s = start()
+    const ctx = s.getCtx()!
+    const { row, shopCopy, shopStays, stays } = setUp(s)
+    trashBlock(ctx, NOTE)
+    emptyTrash(ctx)
+    expect(held(s, NOTE)).toBe(false)
+    expect(marks(s, shopCopy)).toEqual({ tag: 'proj', source: row })
+    expect(marks(s, shopStays)).toEqual({ tag: 'proj', source: stays })
+  })
+})
