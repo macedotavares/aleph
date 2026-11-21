@@ -32,11 +32,19 @@
     {
       "layers" : [
         {
-          "blend-mode" : "multiply",
+          "blend-mode-specializations" : [
+            {
+              "value" : "lighten"
+            },
+            {
+              "appearance" : "light",
+              "value" : "darken"
+            }
+          ],
           "fill" : {
             "linear-gradient" : [
               "display-p3:1.00000,0.31640,0.46060,1.00000",
-              "srgb:0.87859,0.00000,0.48566,1.00000"
+              "extended-srgb:0.79608,0.18824,0.87843,1.00000"
             ],
             "orientation" : {
               "start" : {
@@ -49,25 +57,42 @@
               }
             }
           },
+          "glass" : true,
           "image-name" : "SVG Image 3.svg",
           "name" : "SVG Image 3",
           "opacity" : 1,
           "position" : {
-            "scale" : 1,
+            "scale" : 0.95,
             "translation-in-points" : [
-              252.27499999999998,
+              232,
               -2
             ]
           }
         },
         {
+          "fill" : {
+            "linear-gradient" : [
+              "extended-gray:1.00000,1.00000",
+              "extended-srgb:0.00000,0.75294,0.90980,1.00000"
+            ],
+            "orientation" : {
+              "start" : {
+                "x" : 0,
+                "y" : 0
+              },
+              "stop" : {
+                "x" : 1,
+                "y" : 1
+              }
+            }
+          },
           "image-name" : "SVG Image.svg",
           "name" : "SVG Image",
-          "opacity" : 0.67,
+          "opacity" : 1,
           "position" : {
-            "scale" : 1.06,
+            "scale" : 0.86,
             "translation-in-points" : [
-              -33.298,
+              -48.62799999999993,
               0.21200000000004593
             ]
           }
@@ -75,31 +100,38 @@
         {
           "fill" : {
             "linear-gradient" : [
-              "display-p3:0.70713,0.00000,1.00000,1.00000",
-              "extended-srgb:0.00000,0.53333,1.00000,1.00000"
+              "extended-srgb:0.00000,0.78431,0.70196,1.00000",
+              "extended-srgb:0.38039,0.33333,0.96078,1.00000"
             ],
             "orientation" : {
               "start" : {
-                "x" : 1,
-                "y" : 1
-              },
-              "stop" : {
                 "x" : 0,
                 "y" : 0
+              },
+              "stop" : {
+                "x" : 1,
+                "y" : 1
               }
             }
           },
           "image-name" : "SVG Image 2.svg",
           "name" : "SVG Image 2",
           "position" : {
-            "scale" : 1,
+            "scale" : 0.96,
             "translation-in-points" : [
-              -33.50999999999999,
+              -48.799999999999955,
               0
             ]
           }
         }
       ],
+      "position" : {
+        "scale" : 1.29,
+        "translation-in-points" : [
+          20,
+          0
+        ]
+      },
       "shadow" : {
         "kind" : "neutral",
         "opacity" : 0.5
