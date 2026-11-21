@@ -9,7 +9,7 @@
 // Tauri's `invoke(name, { ... })` convention, which is why the wrappers in
 // `src/lib/ipc.ts` kept their signatures byte for byte.
 
-import { TRAIL_CONFIG, type ActivityReport, type BlockKind, type BlockView, type CaptureDraft, type ClearedTemplateMark, type GraphPlaces, type HiddenBlockField, type KeepTrailRequest, type OwnTagRole, type RelabelReceipt, type ReplaceTrailPathRequest, type RestoreReceipt, type SearchQuery } from '@aleph/shared'
+import { TRAIL_CONFIG, type ActivityReport, type BlockKind, type BlockView, type CaptureDraft, type ClearedTemplateMark, type GraphPlaces, type HiddenBlockField, type KeepTrailRequest, type OwnTagRole, type RebindText, type RelabelReceipt, type ReplaceTrailPathRequest, type RestoreReceipt, type SearchQuery } from '@aleph/shared'
 import type { Ctx } from '../services/context.js'
 import * as blocks from '../services/blocks.js'
 import * as dayRows from '../services/day-rows.js'
@@ -188,7 +188,7 @@ export const HANDLERS: Record<string, Handler> = {
   // Whether a tick can happen on a block, so its Date values offer a repeat (DT4).
   can_tick: (c, x) => tagTasks.canTick(c.db, a(x, 'blockId')),
   rebind_property_value_ref: (c, x) =>
-    blocks.rebindPropertyValueRef(c, a(x, 'valueId'), a(x, 'newRefBlockId'), a(x, 'label'), a<boolean | undefined>(x, 'fromTrash') === true),
+    valueRemoval.rebindValue(c, a(x, 'valueId'), a(x, 'newRefBlockId'), a(x, 'label'), a<boolean | undefined>(x, 'fromTrash') === true, a<RebindText | undefined>(x, 'text') ?? {}),
   remove_property_value: (c, x) => valueRemoval.removeValue(c, a(x, 'valueId'), a<boolean | undefined>(x, 'trashNode') === true),
   restore_removed_value: (c, x) =>
     valueRemoval.restoreRemovedValue(c, a(x, 'field'), a(x, 'value'), a(x, 'refBlockId'), a(x, 'trashed')),

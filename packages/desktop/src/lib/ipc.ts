@@ -2,7 +2,7 @@ import { historyScope } from './history-scope.js'
 import { DEFAULT_WORKSPACE_SETTINGS, FEATURES_DEFAULT, MAP_SETTINGS_DEFAULT, type AddedPlace, type Features, type MapKept, type MapSettings, type WorkspaceSettings, type WorldPlace } from '@aleph/shared'
 import type { OriginChange } from '@aleph/shared'
 import type { ConnectionStep, ConnectionsState, KeepEstimate, KeepParts, KeepProgress, KeptPage, KeptPageRef, OwnTagRole, WorkspaceOp } from '@aleph/shared'
-import type { ChangeSet, ChildPlace, ChildrenWindowRead, MadeUnder, ConvertedToClone, EntriesWindowRead, ListWindow, ClearedTemplateMark, RemovedEmptyRow, RemovedValue, RemovedRow, ReboundValue, MoveFill, OutlineEdit, OutlineEditAnswer, Clipping, InverseRelation, MapPin, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, RestoredBlock, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload, DayRows } from '@aleph/shared'
+import type { ChangeSet, ChildPlace, ChildrenWindowRead, MadeUnder, ConvertedToClone, EntriesWindowRead, ListWindow, ClearedTemplateMark, RemovedEmptyRow, RemovedValue, RemovedRow, ReboundValue, RebindText, MoveFill, OutlineEdit, OutlineEditAnswer, Clipping, InverseRelation, MapPin, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, RestoredBlock, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload, DayRows } from '@aleph/shared'
 import type {
   BlockView,
   CaptureKeyStatus,
@@ -1597,8 +1597,9 @@ export async function rebindPropertyValueRef(
   newRefBlockId: string,
   label: string,
   fromTrash = false,
+  text: RebindText = {},
 ): Promise<ReboundValue> {
-  return invoke<ReboundValue>('rebind_property_value_ref', { valueId, newRefBlockId, label, fromTrash })
+  return invoke<ReboundValue>('rebind_property_value_ref', { valueId, newRefBlockId, label, fromTrash, text })
 }
 
 /**

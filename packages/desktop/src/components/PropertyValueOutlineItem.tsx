@@ -199,6 +199,10 @@ function PropertyValueRow({
   // Typed into since the cell took focus. A fixed property checks only an
   // edit, so a value saved before it was fixed stays until it is changed.
   const edited = useRef(false)
+  // What the cell held when it was entered, with the node it held: a pick
+  // that replaces that node lists it in the Trash with this text, the
+  // letters typed to find the pick left out (2026-11-20).
+  const entered = useRef<{ blockId: string; content: string } | null>(null)
 
   // ---- gestures the field owns ------------------------------------------
 
@@ -646,7 +650,10 @@ function PropertyValueRow({
       if (!optionsConstrained) flushTextEdit()
       replacing.delete(value.id)
       edited.current = false
-      await pickValue(value.id, prior, b)
+      // Only while the cell holds the node it was entered with: typing on a
+      // pick made a draft of its own, which goes with no entry.
+      const held = entered.current?.blockId === blockId ? entered.current.content : null
+      await pickValue(value.id, prior, b, held)
       onPicked?.()
       bump()
     } finally {
@@ -814,6 +821,7 @@ function PropertyValueRow({
     // value had when the row mounted.
     onEditorFocus: (content) => {
       focusedEditor.current = document.activeElement
+      entered.current = { blockId, content }
       openedOnPill.current = false
       setIsFocused(true)
       setCurrentText(content)

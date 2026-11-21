@@ -278,6 +278,10 @@ export type Command =
       trashedOld?: string | null
       /** The new node, when the undo put it in the Trash: the redo brings it back. */
       trashedNew?: string | null
+      /** What the cell held when it was entered: the redo lists the old node in the Trash with it again. */
+      entered?: string | null
+      /** The old node's text at the pick, when the pick listed it in the Trash: the undo puts it back. */
+      replacedOld?: string | null
     }
   // ConvertToClone: takes the container block away and adds a placement of
   // the referenced block. Inverse:

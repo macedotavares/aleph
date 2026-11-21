@@ -989,9 +989,27 @@ export interface RemovedValue {
  * What binding a field's value to another node did besides: the node the
  * value held before, put in the Trash when nothing else held it; null
  * otherwise. Its undo brings that node back before binding to it again.
+ *
+ * A pick that replaces a value typed in its cell lists that value in the
+ * Trash as a removed value is (your answer of 2026-11-20): `replaced` is the
+ * text the node held at the pick, before it went back to what the cell held
+ * when it was entered; the undo puts it back. Null when the pick listed nothing.
  */
 export interface ReboundValue {
   trashed: string | null
+  replaced?: string | null
+}
+
+/**
+ * The text a rebind trades with the Trash (2026-11-20). `entered`, on a pick:
+ * what the cell held when it was entered, which the value it replaces goes to
+ * the Trash's list with, when it is not empty and nothing else holds the
+ * value. `back`, on an undo or redo that brings a node out of the Trash: the
+ * text it held before a pick listed it (`ReboundValue.replaced`).
+ */
+export interface RebindText {
+  entered?: string | null
+  back?: string | null
 }
 
 export interface PropertyValue {

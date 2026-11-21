@@ -1462,6 +1462,10 @@ value doesn't add it to the options. A value is listed while a node outside
 the Trash holds it, and never when it reads what the cell reads; values
 reading alike are listed once, a node with a place before a value's own
 text. Picking one is one undo step: Cmd+Z puts back the value it replaced.
+A value typed in the cell that a pick replaces goes to the Trash as it
+stood when the cell was entered, with its rows and its picture, as a
+removed value does, and Restore brings it back to the Library; the
+letters typed to find the pick, and a cell entered empty, make no entry.
 
 **The `Options` container** (`:KIND: options`) appears with Fixed options,
 and stays, unenforced, when the setting changes back. Each of its children

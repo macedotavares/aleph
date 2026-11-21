@@ -22,11 +22,12 @@ const norm = (content: string) => contentToPlainText(content).trim().toLowerCase
  * Rebind a value onto `target`, as one undo step back to `prior`. With no
  * prior pick, undo lands on an empty value, which leaving the cell
  * removes: the draft still holds the typed text, and a fixed property
- * keeps none.
+ * keeps none. `entered`, what the cell held when it was entered: the value
+ * the pick replaces goes to the Trash's list with it (2026-11-20).
  */
-export async function pickValue(valueId: string, prior: ValueRef | undefined, target: Block): Promise<void> {
+export async function pickValue(valueId: string, prior: ValueRef | undefined, target: Block, entered: string | null = null): Promise<void> {
   const from = prior ?? (await emptyValue())
-  await recordRebindPropertyValueRef(valueId, from.id, from.label, target.id, target.content)
+  await recordRebindPropertyValueRef(valueId, from.id, from.label, target.id, target.content, entered)
 }
 
 async function emptyValue(): Promise<ValueRef> {

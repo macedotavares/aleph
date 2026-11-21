@@ -12,10 +12,10 @@
 // where nothing naming it marks it an orphan. The undo takes that entry away
 // again, so the node is the value's alone, as it was.
 
-import { LIBRARY_BLOCK_ID, type FieldAddress, type PropertyValue, type RemovedValue } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, type FieldAddress, type PropertyValue, type RebindText, type ReboundValue, type RemovedValue } from '@aleph/shared'
 import type { Ctx } from './context.js'
 import { statement } from '../db/statements.js'
-import { addPropertyValue, removePropertyValue } from './blocks.js'
+import { addPropertyValue, rebindPropertyValueRef, removePropertyValue, updateBlock } from './blocks.js'
 import { fileInLibrary } from './library-filing.js'
 import { restoreBlock, trashBlock } from './trash.js'
 
@@ -50,6 +50,65 @@ export function restoreRemovedValue(ctx: Ctx, field: FieldAddress, value: string
     if (!elsewhere) statement(db, 'DELETE FROM placements WHERE block_id = ? AND parent_id = ?').run(trashed, LIBRARY_BLOCK_ID)
   }
   return addPropertyValue(ctx, field, value, refBlockId)
+}
+
+/**
+ * Bind a value to another node, as a pick from its cell's list binds it
+ * (2026-11-20, your answer on a value a pick replaces). With `entered`, the
+ * text the cell held when it was entered, the value's own node goes to the
+ * Trash's list as a removed value does: back to that text, filed in the
+ * Library as it goes, with its rows and its picture, so the Trash shows it
+ * and Restore brings it back. The letters typed to find the pick go with no
+ * entry, and so does a cell entered empty: the rebind puts its node in the
+ * trash with no place, as before.
+ *
+ * With `back`, on the undo or redo of such a pick, the node comes out of the
+ * Trash with the text it held at the pick, its Library entry gone again
+ * (unless a Restore since brought it back, which keeps it).
+ */
+export function rebindValue(
+  ctx: Ctx,
+  valueId: string,
+  newRefBlockId: string,
+  label: string,
+  fromTrash: boolean,
+  { entered = null, back = null }: RebindText = {},
+): ReboundValue {
+  return ctx.db.transaction((): ReboundValue => {
+    const { db } = ctx
+    if (fromTrash && back !== null) {
+      const inTrash = statement(db, 'SELECT 1 FROM trash WHERE block_id = ? AND root_id IS NULL', PLUCK).get(newRefBlockId) !== undefined
+      if (inTrash) {
+        restoreBlock(ctx, newRefBlockId)
+        const elsewhere = statement(db, 'SELECT EXISTS (SELECT 1 FROM placements WHERE block_id = ? AND parent_id IS NOT ?)', PLUCK).get(newRefBlockId, LIBRARY_BLOCK_ID) === 1
+        if (!elsewhere) statement(db, 'DELETE FROM placements WHERE block_id = ? AND parent_id = ?').run(newRefBlockId, LIBRARY_BLOCK_ID)
+        setText(ctx, newRefBlockId, back)
+      }
+      return { ...rebindPropertyValueRef(ctx, valueId, newRefBlockId, label, false), replaced: null }
+    }
+
+    const old = statement(db, 'SELECT ref_block_id FROM block_property_values WHERE id = ?', PLUCK).get(valueId) as string | null | undefined
+    const rebound = rebindPropertyValueRef(ctx, valueId, newRefBlockId, label, fromTrash)
+    if (entered === null || entered.replace(/[\u200B\uFEFF]/gu, '').trim() === '' || old === null || old === undefined) {
+      return { ...rebound, replaced: null }
+    }
+    // The rebind put the node in the trash with no place when it held no
+    // rows; it goes to the Trash's list in its stead.
+    if (rebound.trashed === old) statement(db, 'DELETE FROM trash WHERE block_id = ? AND root_id IS NULL').run(old)
+    if (!livesNowhere(ctx, old)) return { ...rebound, replaced: null }
+    const replaced = statement(db, 'SELECT content FROM blocks WHERE id = ?', PLUCK).get(old) as string
+    setText(ctx, old, entered)
+    fileInLibrary(db, old)
+    trashBlock(ctx, old)
+    return { trashed: old, replaced }
+  })()
+}
+
+/** The node's text set, its kind kept. */
+function setText(ctx: Ctx, id: string, text: string): void {
+  const row = statement(ctx.db, 'SELECT content, kind FROM blocks WHERE id = ?').get(id) as { content: string; kind: string | null } | undefined
+  if (row === undefined || row.content === text) return
+  updateBlock(ctx, id, text, row.kind)
 }
 
 /** No place (the Library's included), no other value naming it, no live text linking to it, and not in the trash. */

@@ -9,11 +9,14 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import type { FieldAddress } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, type FieldAddress } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
+import { trashShown } from '../org-sync/trash-render.js'
 import type { Ctx } from './context.js'
-import { addPropertyValue, createBlock, getBlockProperties, rebindPropertyValueRef } from './blocks.js'
+import { addPropertyValue, createBlock, getBlockProperties, rebindPropertyValueRef, updateBlock } from './blocks.js'
+import { restoreBlock } from './trash.js'
+import { rebindValue } from './value-removal.js'
 
 const STAMP = '[2026-11-18 Wed 09:00]'
 const h = (lvl: number, title: string, id: string, extra = '') =>
@@ -89,6 +92,75 @@ describe('a value bound to another node', () => {
     const picked = typedIn(OTHER, 'https://morphineband.com/shop')
     rebindPropertyValueRef(ctx(), own.value, picked.node, 'https://morphineband.com/shop')
     expect(() => rebindPropertyValueRef(ctx(), own.value, own.node, 'https://morphineband.com')).toThrow()
+    expect(refOf(own.value)).toBe(picked.node)
+  })
+})
+
+// A value typed in its cell and replaced by a pick (your answer of
+// 2026-11-20): it goes to the Trash's list as it stood when you entered the
+// cell, as a removed value does, and Restore brings it back to the Library.
+// The letters typed to find the pick, and a cell entered empty, make no entry.
+describe('a typed value a pick replaces', () => {
+  const contentOf = (blockId: string) => db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(blockId)
+  const listed = () => trashShown(db).map((t) => t.id)
+  const places = (blockId: string) => db.prepare('SELECT parent_id FROM placements WHERE block_id = ?').pluck().all(blockId)
+
+  /** "Joaquim" in the cell, "arq" typed over it and saved, then the address picked. */
+  function pickOverTyped() {
+    const own = typedIn(PAGE, 'Joaquim')
+    const picked = typedIn(OTHER, 'https://arquivo.pt/morphineband')
+    updateBlock(ctx(), own.node, 'arq', null)
+    const rebound = rebindValue(ctx(), own.value, picked.node, 'https://arquivo.pt/morphineband', false, { entered: 'Joaquim' })
+    return { own, picked, rebound }
+  }
+
+  it('is listed in the Trash with the text the cell held when it was entered', () => {
+    const { own, picked, rebound } = pickOverTyped()
+    expect(rebound).toEqual({ trashed: own.node, replaced: 'arq' })
+    expect(refOf(own.value)).toBe(picked.node)
+    expect(listed()).toContain(own.node)
+    expect(contentOf(own.node)).toBe('Joaquim')
+  })
+
+  it('keeps the rows under it, in the Trash whole', () => {
+    const own = typedIn(PAGE, 'Joaquim')
+    const picked = typedIn(OTHER, 'https://arquivo.pt/morphineband')
+    const row = createBlock(ctx(), 'met at the festival', null, own.node, 'a0').block.id
+    rebindValue(ctx(), own.value, picked.node, 'https://arquivo.pt/morphineband', false, { entered: 'Joaquim' })
+    expect(listed()).toContain(own.node)
+    expect(places(row)).toEqual([own.node])
+  })
+
+  it('lists nothing for a cell entered empty', () => {
+    const own = typedIn(PAGE, '')
+    const picked = typedIn(OTHER, 'https://arquivo.pt/morphineband')
+    updateBlock(ctx(), own.node, 'arq', null)
+    expect(rebindValue(ctx(), own.value, picked.node, 'https://arquivo.pt/morphineband', false, { entered: '' })).toEqual({ trashed: own.node, replaced: null })
+    expect(listed()).not.toContain(own.node)
+    expect(places(own.node)).toEqual([])
+  })
+
+  it('and its undo brings the value back as it was at the pick, its Trash entry gone; the redo lists it again', () => {
+    const { own, picked, rebound } = pickOverTyped()
+    const back = rebindValue(ctx(), own.value, own.node, 'arq', true, { back: rebound.replaced ?? null })
+    expect(back.trashed).toBeNull()
+    expect(refOf(own.value)).toBe(own.node)
+    expect(inTrash(own.node)).toBe(false)
+    expect(listed()).not.toContain(own.node)
+    expect(places(own.node)).toEqual([])
+    expect(contentOf(own.node)).toBe('arq')
+    // The redo.
+    expect(rebindValue(ctx(), own.value, picked.node, 'https://arquivo.pt/morphineband', false, { entered: 'Joaquim' })).toEqual({ trashed: own.node, replaced: 'arq' })
+    expect(listed()).toContain(own.node)
+    expect(contentOf(own.node)).toBe('Joaquim')
+  })
+
+  it('and Restore from the Trash brings it back to the Library, as a removed value', () => {
+    const { own, picked } = pickOverTyped()
+    restoreBlock(ctx(), own.node)
+    expect(inTrash(own.node)).toBe(false)
+    expect(places(own.node)).toEqual([LIBRARY_BLOCK_ID])
+    expect(contentOf(own.node)).toBe('Joaquim')
     expect(refOf(own.value)).toBe(picked.node)
   })
 })

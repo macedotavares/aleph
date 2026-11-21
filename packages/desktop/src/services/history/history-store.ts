@@ -1217,12 +1217,14 @@ async function applyCommand(
       // before, when nothing else held it) comes back as the value takes it.
       if (dir === 'undo') {
         if (cmd.oldRefBlockId !== null) {
-          const back = await svc.rebindPropertyValueRef(cmd.valueId, cmd.oldRefBlockId, cmd.oldLabel, (cmd.trashedOld ?? null) !== null)
+          // A value the pick listed in the Trash comes back with the text it held at the pick.
+          const back = await svc.rebindPropertyValueRef(cmd.valueId, cmd.oldRefBlockId, cmd.oldLabel, (cmd.trashedOld ?? null) !== null, { back: cmd.replacedOld ?? null })
           cmd.trashedNew = back.trashed
         }
       } else {
-        const again = await svc.rebindPropertyValueRef(cmd.valueId, cmd.newRefBlockId, cmd.newLabel, (cmd.trashedNew ?? null) !== null)
+        const again = await svc.rebindPropertyValueRef(cmd.valueId, cmd.newRefBlockId, cmd.newLabel, (cmd.trashedNew ?? null) !== null, { entered: cmd.entered ?? null })
         cmd.trashedOld = again.trashed
+        cmd.replacedOld = again.replaced ?? null
       }
       return
     }

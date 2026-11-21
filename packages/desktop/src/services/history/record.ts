@@ -328,8 +328,10 @@ export async function recordRebindPropertyValueRef(
   oldLabel: string,
   newRefBlockId: string,
   newLabel: string,
+  /** What the cell held when it was entered: the value the pick replaces goes to the Trash's list with it. */
+  entered: string | null = null,
 ): Promise<void> {
-  const { trashed } = await svc().rebindPropertyValueRef(valueId, newRefBlockId, newLabel)
+  const { trashed, replaced } = await svc().rebindPropertyValueRef(valueId, newRefBlockId, newLabel, false, { entered })
   historyStore.run({
     kind: 'rebindPropertyValueRef',
     valueId,
@@ -338,6 +340,8 @@ export async function recordRebindPropertyValueRef(
     newRefBlockId,
     newLabel,
     trashedOld: trashed,
+    entered,
+    replacedOld: replaced ?? null,
   })
 }
 

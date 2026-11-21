@@ -1,4 +1,4 @@
-import type { ChildPlace, ChildrenWindowRead, MadeUnder, ClearedTemplateMark, ConvertedToClone, EntriesWindowRead, RemovedEmptyRow, RemovedValue, RemovedRow, ReboundValue, ListWindow, Clipping, MoveFill, OutlineEdit, OutlineEditAnswer, OwnTagRole, InverseRelation, MapPin, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, RestoredBlock, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload, DayRows, WorkspaceOp } from '@aleph/shared'
+import type { ChildPlace, ChildrenWindowRead, MadeUnder, ClearedTemplateMark, ConvertedToClone, EntriesWindowRead, RemovedEmptyRow, RemovedValue, RemovedRow, ReboundValue, RebindText, ListWindow, Clipping, MoveFill, OutlineEdit, OutlineEditAnswer, OwnTagRole, InverseRelation, MapPin, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, RestoredBlock, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload, DayRows, WorkspaceOp } from '@aleph/shared'
 import type {
   CaptureDraft,
   HiddenBlockField,
@@ -371,7 +371,7 @@ export interface LocalDataService {
   linkRowCloneOf(blockId: string, target: string): Promise<string | null>
   /** Add a value to a field; the first value of an empty tag field creates its row. */
   addPropertyValue(field: FieldAddress, value: string, refBlockId: string | null): Promise<PropertyValue>
-  rebindPropertyValueRef(valueId: string, newRefBlockId: string, label: string, fromTrash?: boolean): Promise<ReboundValue>
+  rebindPropertyValueRef(valueId: string, newRefBlockId: string, label: string, fromTrash?: boolean, text?: RebindText): Promise<ReboundValue>
   /** A Date value as its value string, `before` what it held, or '' for none. One undo step. */
   /**
    * `repeat`, when given, sets the value's repeater (`after`, '' to drop it;
@@ -672,8 +672,8 @@ class ElectronLocalDataService implements LocalDataService {
   addPropertyValue(field: FieldAddress, value: string, refBlockId: string | null) {
     return ipc.addPropertyValue(field, value, refBlockId)
   }
-  rebindPropertyValueRef(valueId: string, newRefBlockId: string, label: string, fromTrash?: boolean) {
-    return ipc.rebindPropertyValueRef(valueId, newRefBlockId, label, fromTrash)
+  rebindPropertyValueRef(valueId: string, newRefBlockId: string, label: string, fromTrash?: boolean, text?: RebindText) {
+    return ipc.rebindPropertyValueRef(valueId, newRefBlockId, label, fromTrash, text)
   }
   setDatePropertyValue(valueId: string, value: string, _before: string, repeat?: DateRepeatChange) {
     return ipc.setDatePropertyValue(valueId, value, repeat?.after)

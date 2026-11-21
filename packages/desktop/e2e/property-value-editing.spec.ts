@@ -289,6 +289,43 @@ test.describe('a saved value picked', () => {
       await ws.close()
     }
   })
+
+  // A value typed in the cell before (your answer of 2026-11-20): the pick
+  // lists it in the Trash as it stood when the cell was entered, and the
+  // letters typed to find the pick make no entry.
+  test('lists the value it replaced in the Trash, as it stood when the cell was entered', async () => {
+    const ws = await launchWith(WITH_ADDRESS)
+    const { page } = ws
+    try {
+      await openDraftRow(page)
+      await openFieldFromTray(page, 'Status')
+      await page.keyboard.type('Joaquim')
+      await page.locator('.hoist-title, .section-title').first().click()
+      await expect.poll(() => workspaceText(ws.dir)).toMatch(/:status: \[\[id:[^\]]+\]\[Joaquim\]\]/)
+      const cell = valuesOf(page, 'status').first().locator('.block-editor-input')
+      await cell.click()
+      await page.keyboard.press('End')
+      for (let i = 0; i < 'Joaquim'.length; i++) await page.keyboard.press('Backspace')
+      await page.keyboard.type('arquivo')
+      await expect(cell).toHaveText('arquivo')
+      // The typed letters saved to the value's node before the pick (the
+      // editor saves 300 ms after the last key; the field's label waits for
+      // the edit to end).
+      await page.waitForTimeout(1000)
+      const popup = page.locator('.mention-autocomplete').first()
+      await expect(popup).toContainText('morphineband')
+      await popup.locator('.mention-autocomplete-item', { hasText: 'morphineband' }).first().dispatchEvent('mousedown')
+      await expect(valuesOf(page, 'status').first().locator('.pill-widget')).toBeVisible()
+      await gotoSection(page, 'Trash')
+      await expect(page.locator('.trash-entry .block-editor-input', { hasText: /^Joaquim$/ })).toHaveCount(1)
+      await expect(page.locator('.trash-entry .block-editor-input', { hasText: /arquivo/ })).toHaveCount(0)
+      // Cmd+Z takes the entry away again.
+      await page.keyboard.press('Meta+z')
+      await expect(page.locator('.trash-entry .block-editor-input', { hasText: /^Joaquim$/ })).toHaveCount(0)
+    } finally {
+      await ws.close()
+    }
+  })
 })
 
 test.describe('mentions and pills', () => {

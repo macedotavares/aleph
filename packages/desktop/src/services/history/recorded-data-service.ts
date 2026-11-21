@@ -1,4 +1,4 @@
-import type { ChildrenWindowRead, ClearedTemplateMark, EntriesWindowRead, Clipping, KeepTrailRequest, MoveFill, OutlineEdit, OwnTagRole, RemovedRow, ReplaceTrailPathRequest, WorkspaceReload, WorkspaceOp } from '@aleph/shared'
+import type { ChildrenWindowRead, ClearedTemplateMark, EntriesWindowRead, Clipping, KeepTrailRequest, MoveFill, OutlineEdit, OwnTagRole, RebindText, RemovedRow, ReplaceTrailPathRequest, WorkspaceReload, WorkspaceOp } from '@aleph/shared'
 import type {
   HiddenBlockField,
   RestoreReceipt,
@@ -343,8 +343,8 @@ export class RecordedLocalDataService implements LocalDataService {
   reorderPropertyValues(propertyId: string, valueIds: string[]) {
     return this.raw.reorderPropertyValues(propertyId, valueIds)
   }
-  rebindPropertyValueRef(valueId: string, newRefBlockId: string, label: string, fromTrash?: boolean) {
-    return this.raw.rebindPropertyValueRef(valueId, newRefBlockId, label, fromTrash)
+  rebindPropertyValueRef(valueId: string, newRefBlockId: string, label: string, fromTrash?: boolean, text?: RebindText) {
+    return this.raw.rebindPropertyValueRef(valueId, newRefBlockId, label, fromTrash, text)
   }
   async setDatePropertyValue(valueId: string, value: string, before: string, repeat?: DateRepeatChange) {
     await this.raw.setDatePropertyValue(valueId, value, before, repeat)
