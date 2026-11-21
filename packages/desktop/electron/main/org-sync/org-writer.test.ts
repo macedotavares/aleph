@@ -142,7 +142,7 @@ async function withWorkspace(fn: (ctx: Ctx, check: Check) => void | Promise<void
     // A file the writer doesn't hold starts from its text there, as the
     // session's starts from the copy its last save wrote (EA15b).
     // A holder a step, so a rename a walk reaches takes several (EA15b part 2e).
-    const writer = new OrgWriter(db, null, path => folder.get(path) ?? null, held, { costs: { ...STEP_COSTS, maxHolders: 1 } })
+    const writer = new OrgWriter(db, null, path => folder.get(path) ?? null, held, { costs: { ...STEP_COSTS, maxHolders: 1, firstHolders: 1 } })
     writer.install()
     // And each file recorded, as a save records it: what a month's file was
     // before a save is read from there.
@@ -1002,6 +1002,17 @@ describe("a step's plan (EA15b part 2d)", () => {
     const plan = planStep(next, MB(0, false), STEP_COSTS)
     expect(plan.kind === 'mark' && [...plan.byFile.keys()]).toEqual(['f0.org', 'f1.org', 'f2.org', 'f3.org'])
     expect(plan.kind === 'mark' && plan.taken).toBe(8)
+  })
+
+  // EA15b part 2e: each file a step renders costs 5 ms, whatever its size.
+  it('four files of 0 MB, 100 holders each, end the step in the third', () => {
+    const next = Array.from({ length: 400 }, (_, i) => ({ holder: `h${i}`, file: `f${Math.floor(i / 100)}.org` }))
+    const plan = planStep(next, MB(0, true), STEP_COSTS)
+    expect(plan.kind === 'mark' && [...plan.byFile].map(([path, ids]) => [path, ids.length])).toEqual([
+      ['f0.org', 100],
+      ['f1.org', 100],
+      ['f2.org', 18],
+    ])
   })
 
   it('holders no file writes are counted as taken', () => {

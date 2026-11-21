@@ -136,6 +136,8 @@ export interface StepCosts {
   targetMs: number
   /** A step's cost whatever it marks. */
   fixedMs: number
+  /** Each file a step renders, whatever its size (EA15b part 2e). */
+  fileMs: number
   /** Rendering a file the writer holds, a MB of it. */
   renderMsPerMb: number
   /** Reading the copy of a file the writer doesn't hold, a MB. */
@@ -156,16 +158,26 @@ export interface StepCosts {
   gatherRows: number
   /** A list this short is read and marked in one step. */
   gatherInline: number
+  /**
+   * The holders a node's first rendering step takes at most, and its second
+   * twice as many: their reads are cold (EA15b part 2e).
+   */
+  firstHolders: number
 }
 
 /**
  * Measured in the app at 28k and 56k blocks, with a large save's bytes made
  * off the main process (decision 9). A file up to about 5 MB takes 250
- * holders a step.
+ * holders a step. Each file a step renders costs 5 ms of its own (part 2e,
+ * decision 14: a step in four files took 34 ms against 21 in one at 56k),
+ * so a step in one file plans as it did with 6 ms fixed; and a node's first
+ * two steps take 60 and 120 holders at most (decision 13), since every part
+ * of a first step runs at about twice its warm cost.
  */
 export const STEP_COSTS: StepCosts = {
   targetMs: 40,
-  fixedMs: 6,
+  fixedMs: 1,
+  fileMs: 5,
   renderMsPerMb: 1.2,
   readMsPerMb: 1.2,
   cutMsPerMb: 1.8,
@@ -176,6 +188,7 @@ export const STEP_COSTS: StepCosts = {
   gatherChunk: 2000,
   gatherRows: 4000,
   gatherInline: 2000,
+  firstHolders: 60,
 }
 
 /**
@@ -214,7 +227,7 @@ export function planStep(
     }
     if (!byFile.has(file)) {
       const f = fileOf(file)
-      const cost = costs.renderMsPerMb * f.mb + (f.held ? 0 : (costs.readMsPerMb + costs.cutMsPerMb) * f.mb)
+      const cost = costs.fileMs + costs.renderMsPerMb * f.mb + (f.held ? 0 : (costs.readMsPerMb + costs.cutMsPerMb) * f.mb)
       if (byFile.size === 0) {
         if (!f.held && costs.fixedMs + cost + costs.minHolders * costs.holderMs > costs.targetMs) return { kind: 'prime', path: file }
         // A file whose render alone passes the target: the step takes what it would of a small one.
@@ -245,6 +258,8 @@ export interface Catching {
   after: number
   /** The next holder a step marks. */
   at: number
+  /** The steps that rendered holders of it so far: the first two take fewer (`firstHolders`). */
+  steps: number
 }
 
 /**
@@ -514,7 +529,7 @@ export class OrgWriter {
       // Its last holder is rendered: it waits for the save that lands them.
       if (entry !== undefined && entry.name === name && waiting.get(id) === entry) continue
       if (entry === undefined || entry.name !== name) {
-        entry = { name, holders: null, gathered: [], after: 0, at: 0 }
+        entry = { name, holders: null, gathered: [], after: 0, at: 0, steps: 0 }
         this.catching.set(id, entry)
         this.named.add(id)
         // The name this catch-up renders is one a holder's file may hold,
@@ -538,7 +553,9 @@ export class OrgWriter {
       // A file with no copy to start from renders whole, as if held.
       const whole = new Set<string>()
       const fileOf = (path: string) => ({ mb: sizeOf(path) / 1_048_576, held: this.held.has(path) || whole.has(path) })
-      let plan = planStep(next(), fileOf, costs)
+      // A node's first rendering steps read cold: they take fewer holders (EA15b part 2e).
+      const now = entry.steps >= 2 ? costs : { ...costs, maxHolders: Math.min(costs.maxHolders, costs.firstHolders << entry.steps) }
+      let plan = planStep(next(), fileOf, now)
       while (plan.kind === 'prime') {
         const path = plan.path
         if (this.readAhead?.path === path) {
@@ -555,7 +572,7 @@ export class OrgWriter {
           return 'read'
         }
         whole.add(path)
-        plan = planStep(next(), fileOf, costs)
+        plan = planStep(next(), fileOf, now)
       }
       entry.at += plan.taken
       let holdersMarked = 0
@@ -585,6 +602,7 @@ export class OrgWriter {
       if (holdersMarked > 0) {
         marked = true
         holdersRendered = holdersMarked
+        entry.steps++
         break
       }
     }

@@ -24,7 +24,7 @@ vi.mock('./org-sync/org-writer.js', async importOriginal => {
     ...real,
     OrgWriter: class extends real.OrgWriter {
       constructor(db: ConstructorParameters<typeof real.OrgWriter>[0], whole?: string | null, base?: (path: string) => string | null, held?: number) {
-        super(db, whole, base, held, { costs: { ...real.STEP_COSTS, maxHolders: 1 } })
+        super(db, whole, base, held, { costs: { ...real.STEP_COSTS, maxHolders: 1, firstHolders: 1 } })
       }
     },
   }

@@ -308,9 +308,10 @@ describe("a rename's catch-up at 10,000 holders, in a file of 50,000 rows (EA15b
       expect(folder.get('home.org')).not.toContain(`:iniciativa: [[id:${PHASE}][Phase 1 — Local]]`)
 
       // The catch-up, a step at a time: the steps that read the holders'
-      // list write nothing, and each one that marks is a save (EA15b part 2d).
+      // list write nothing, and each one that renders is saved here (EA15b part 2d).
       const steps: number[] = []
       const reads: number[] = []
+      const sizes: number[] = []
       for (;;) {
         // Yield between steps, as the session does: better-sqlite3 frees a statement's memory then.
         await new Promise(resolve => setImmediate(resolve))
@@ -322,12 +323,15 @@ describe("a rename's catch-up at 10,000 holders, in a file of 50,000 rows (EA15b
           reads.push(marked)
           continue
         }
+        sizes.push(writer.stepRead.rows)
         const { out, ms } = save()
         expect(out.rows).toBeLessThan(300)
         expect(out.rendered).toBeLessThanOrEqual(4)
         steps.push(marked + ms)
       }
-      expect(steps).toHaveLength(HOLDERS / 250)
+      // A node's first two steps read cold, and take fewer holders (EA15b part 2e).
+      expect(sizes.slice(0, 3)).toEqual([60, 120, 250])
+      expect(steps).toHaveLength(2 + Math.ceil((HOLDERS - 180) / 250))
       expect(reads.length).toBeGreaterThan(0)
       for (const ms of reads) expect(ms).toBeLessThan(50)
       expect(db.prepare('SELECT COUNT(*) FROM labels_behind').pluck().get()).toBe(0)
