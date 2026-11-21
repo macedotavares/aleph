@@ -65,8 +65,9 @@
 /* The first open's question: centred in the main column, near its foot,
    clear of the credit. It follows the sidebar's edge as the page does, and
    the side pane's when one opens beside the map (as the map's padding does,
-   `lib/map/chrome-insets.ts`), so the card stays in reach. Motion: its edges
-   travel on the sidebar's spring (`travel`). */
+   `lib/map/chrome-insets.ts`), so the card stays in reach. Motion: its left
+   edge travels on the sidebar's spring (`travel`); its right edge moves at
+   once with the pane, which opens, closes and resizes at once (D75). */
 .map-ask {
   position: fixed;
   bottom: 40px;
@@ -76,9 +77,7 @@
   margin: 0 auto;
   padding: var(--space-5) var(--space-6) var(--space-6);
   z-index: 3;
-  transition:
-    left var(--motion-travel) var(--ease-spring),
-    right var(--motion-travel) var(--ease-spring);
+  transition: left var(--motion-travel) var(--ease-spring);
 }
 
 .app-layout--sidebar-hidden .map-ask {
