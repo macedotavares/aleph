@@ -7235,10 +7235,12 @@ button.day-heading-label:hover {
 }
 
 /* The split's side pane (W3, docs/plans/tabs-and-windows.md; design-system
-   D75): fixed on the right, with its own bar on the titlebar's line and its
-   own scroll. The page column, its titlebar, its band and the graph end
-   where it starts. Inside, the chrome's measures are the pane's: no band
-   over its scroll, so the trail sticks at its top on the page's ground. */
+   D75, revised by D135): fixed on the right, with its own bar on the
+   titlebar's line and its own scroll. The page column, its titlebar, its
+   band and the graph end where it starts. Inside, the chrome's measures are
+   the pane's: no band over its scroll, so the trail sticks at its top on the
+   page's ground. A tab to each feature (side-pane-tabs): the page, the map's
+   location and the tools, Connect… the first. */
 :root {
   --side-pane-width: clamp(320px, 42vw, 640px);
 }
@@ -7299,66 +7301,63 @@ button.day-heading-label:hover {
   -webkit-app-region: no-drag;
 }
 
-/* The helper pane (TQ5, D106): a tool on the window's right, in the side
-   pane's place and width and over it, so a page open there waits under it.
-   The page column gives it room as it gives the side pane room. */
-.app-layout:has(.helper-pane) .app-main:not(.app-main--side) {
-  margin-right: var(--side-pane-width);
+/* A bar button keeps its 32px beside a long name: a flex item with a width
+   and no `flex: none` shrank to its icon (01a1f010-9, D135). */
+.side-pane-bar .titlebar-btn {
+  flex: none;
 }
 
-.app-layout:has(.helper-pane) .main-titlebar {
-  right: calc(var(--side-pane-width) + 12px);
+/* A tool's lone bar (D135): its name and ×, the name where the helper pane's
+   bar had it, the × at the end. The row the tool acts on is no longer
+   repeated here; its question holds it. */
+.side-pane-bar--tool {
+  padding-left: var(--space-6);
 }
 
-.app-layout:has(.helper-pane) .main-titlebar::before,
-.app-layout:has(.helper-pane) .graph-view {
-  right: var(--side-pane-width);
+.side-pane-bar--tool .titlebar-btn {
+  margin-left: auto;
 }
 
-.helper-pane {
-  position: fixed;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: var(--side-pane-width);
+/* The tabs' bodies (D135): every one stays mounted, so a page keeps its
+   history, scroll and window, and Connect its answer. The ones behind keep
+   their layout under the one in front, moved a window's width to the right
+   and made invisible, so a box-based hit test (the drop line, a sweep's
+   rows) never reaches two outlines at once. */
+.side-pane-tabs-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.side-pane-tab {
+  position: absolute;
+  inset: 0;
   display: flex;
   flex-direction: column;
-  background: var(--color-bg);
-  border-left: 1px solid var(--color-border-soft);
-  z-index: 20;
   outline: none;
 }
 
-/* Its bar on the titlebar's line, as the side pane's: the tool's name, what
-   it acts on, and ×. */
-.helper-pane-bar {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  height: calc(var(--titlebar-top) + var(--titlebar-height));
-  padding: var(--titlebar-top) 12px 0 var(--space-6);
-  -webkit-app-region: drag;
+.side-pane-tab:not(.is-active) {
+  visibility: hidden;
+  transform: translateX(100vw);
+  pointer-events: none;
 }
 
-.helper-pane-bar .titlebar-btn {
-  -webkit-app-region: no-drag;
-  margin-left: auto;
+/* The helper pane (TQ5, D106, revised by D135): the frame of a tool's tab in
+   the side pane, the tool's body under the pane's bar. */
+.helper-pane {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  outline: none;
 }
 
 .helper-pane-title {
   font-size: var(--type-caption-size);
   font-weight: var(--weight-semibold);
   color: var(--ink-muted);
-}
-
-.helper-pane-subject {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--type-caption-size);
-  color: var(--ink-faint);
 }
 
 .helper-pane-body {

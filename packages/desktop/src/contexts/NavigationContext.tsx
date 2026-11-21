@@ -71,8 +71,12 @@ interface NavigationContextValue {
    * Opens a block from a gesture with no "from" in the outline: where it
    * lives, with no path. Back returns to the page you left.
    */
-  /** Opens a block as a jump; false when it has no page (gone, or trashed). */
-  jumpToBlock: (blockId: string, via: JumpVia) => Promise<boolean>
+  /**
+   * Opens a block as a jump; false when it has no page (gone, or trashed).
+   * `fresh` leaves no way back: Back and Forward are cleared, as the side
+   * pane's Map tab does when a pin replaces its location (side-pane-tabs).
+   */
+  jumpToBlock: (blockId: string, via: JumpVia, opts?: { fresh?: boolean }) => Promise<boolean>
   navigateBack: () => void
   navigateForward: () => void
   canGoBack: boolean
@@ -397,7 +401,7 @@ export function NavigationProvider({
   // Any forward navigation pushes current onto back and clears the forward
   // stack — matches browser/Finder semantics. No-op if the target is the
   // same view (prevents duplicate history entries from re-clicking).
-  const pushView = useCallback((next: AppView, via: ActivityVia, opts?: { fade?: boolean }) => {
+  const pushView = useCallback((next: AppView, via: ActivityVia, opts?: { fade?: boolean; fresh?: boolean }) => {
     if (isSameView(viewRef.current, next)) {
       window.dispatchEvent(new CustomEvent<AppView>(VIEW_AGAIN_EVENT, { detail: next }))
       return
@@ -406,7 +410,7 @@ export function NavigationProvider({
       const current = viewRef.current
       if (isSameView(current, next)) return
       viaRef.current = via
-      setBack(b => [...b, current])
+      setBack(b => (opts?.fresh === true ? [] : [...b, current]))
       setForward([])
       setLastMove('push')
       setView(next)
@@ -471,7 +475,7 @@ export function NavigationProvider({
     if (next !== null) pushView(next, via)
   }, [pushView])
 
-  const jumpToBlock = useCallback(async (blockId: string, via: JumpVia): Promise<boolean> => {
+  const jumpToBlock = useCallback(async (blockId: string, via: JumpVia, opts?: { fresh?: boolean }): Promise<boolean> => {
     let place: { stack: string[]; pathFrom: number }
     try {
       place = jumpPlace(await localDataService.getBlockBreadcrumbs(blockId))
@@ -482,10 +486,10 @@ export function NavigationProvider({
     // outline and Properties section land together, as on a hoist.
     await prefetchPage(blockId)
     // A section's own anchor opens the section.
-    if (place.stack.length === 0) navigateToBlock(blockId, [], 0, via)
-    else navigateToBlock(blockId, place.stack, place.pathFrom, via)
+    const next = blockView(blockId, place.stack, place.stack.length === 0 ? 0 : place.pathFrom)
+    if (next !== null) pushView(next, via, opts?.fresh === true ? { fresh: true } : undefined)
     return true
-  }, [navigateToBlock, prefetchPage])
+  }, [pushView, prefetchPage])
 
   // The stacks as of the last render, to choose whether a step fades.
   const backRef = useRef(back)

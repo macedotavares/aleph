@@ -60,6 +60,14 @@ export const ROW_LAYOUT_GROUP: ContextType<typeof LayoutGroupContext> = { group:
  */
 export const SIDE_ROW_LAYOUT_GROUP: ContextType<typeof LayoutGroupContext> = { group: rowLayoutGroup, id: 'side-pane' }
 
+/**
+ * The side pane's Map tab (side-pane-tabs): a group of its own beside the
+ * Page tab's. Every tab stays mounted, so a node open in both has the same
+ * row `layoutId`s, and motion shares an element between two mounted members
+ * of one id space, as it did between the panes on 2026-10-14.
+ */
+export const SIDE_MAP_ROW_LAYOUT_GROUP: ContextType<typeof LayoutGroupContext> = { group: rowLayoutGroup, id: 'side-map' }
+
 /** Which of the two a shell provides to its rows: the side pane sets it. */
 type RowLayout = ContextType<typeof LayoutGroupContext>
 

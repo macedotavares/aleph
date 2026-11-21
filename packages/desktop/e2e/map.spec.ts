@@ -383,6 +383,76 @@ test('every place is a pin with its notes, opened by a click beside the map and 
   }
 })
 
+// The side pane's tabs (side-pane-tabs, docs/plans/side-pane-tabs.md): a pin
+// with a page already open to the side takes the Map tab, in front; the next
+// pin replaces the location and leaves no way back to it; Connect… on it adds
+// a third, fading in; closing it shows the tab shown before it.
+test('a pin with a page open to the side takes a tab of its own; the next pin replaces it; a third tab fades in; closing returns to the tab shown before', async () => {
+  const ws = await launchWith(PLACES, { env: { ALEPH_MAP_URL: 'http://127.0.0.1:9' } })
+  try {
+    const { page } = ws
+    const side = page.locator('.side-pane')
+    const strip = side.locator('.titlebar-tab .titlebar-tab-title')
+    const front = side.locator('.titlebar-tab.is-active .titlebar-tab-title')
+    // The question's card first: it sits at the map's right edge, which a pane open beside it would cover.
+    await gotoSection(page, 'Map')
+    await settled(page)
+    await page.locator('.map-ask').getByRole('button', { name: 'Keep it offline' }).click()
+    await gotoSection(page, 'Home')
+    await page.locator('.app-main .block-editor-input', { hasText: /^Coffee at Casa$/ }).first().click({ button: 'right' })
+    await page.locator('.block-context-menu-item', { hasText: 'Open to the side' }).click()
+    await expect(side.locator('.hoist-title').last()).toHaveText('Coffee at Casa')
+    await gotoSection(page, 'Map')
+    await settled(page)
+
+    // The first fit was made with no pane: the map is moved to where the open pane leaves Portugal in view.
+    await jumpTo(page, -8.13, 39.66, 6)
+    await pin(page, PORTUGAL).click()
+    await expect(strip).toHaveText(['Coffee at Casa', 'Portugal'])
+    await expect(front).toHaveText('Portugal')
+
+    // The next pin replaces the location, with no Back to the one before.
+    await jumpTo(page, -8.61, 41.15, 12)
+    await pin(page, PORTO).click()
+    await expect(strip).toHaveText(['Coffee at Casa', 'Porto'])
+    await expect(front).toHaveText('Porto')
+    await expect(side.getByLabel('Back in the side pane')).toBeDisabled()
+
+    // Connect… on the location adds a third tab, which fades in over `base`.
+    const frames = (ms: number) => page.evaluate((ms) => new Promise<number[][]>((resolve) => {
+      const out: number[][] = []
+      const end = performance.now() + ms
+      const tick = () => {
+        out.push([...document.querySelectorAll<HTMLElement>('.side-pane .titlebar-tab')].map((e) => +getComputedStyle(e).opacity))
+        if (performance.now() < end) requestAnimationFrame(tick)
+        else resolve(out)
+      }
+      requestAnimationFrame(tick)
+    }), ms)
+    const sampled = frames(1800)
+    sampled.catch(() => undefined)
+    // Two titles stand for a moment while a page changes: the one left is Porto's.
+    await expect(side.locator('.side-pane-tab.is-active .hoist-title')).toHaveText(['Porto'])
+    await side.locator('.side-pane-tab.is-active .hoist-title').click({ button: 'right' })
+    await page.locator('.block-context-menu-item', { hasText: 'Connect…' }).click()
+    await expect(page.locator('.picker-popover')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(strip).toHaveText(['Coffee at Casa', 'Porto', 'Connect'])
+    expect((await sampled).some((f) => f.length === 3 && f[2]! > 0.05 && f[2]! < 0.95)).toBe(true)
+
+    // Closing Connect shows the tab shown before it, not its neighbour.
+    await side.locator('.titlebar-tab', { hasText: 'Coffee at Casa' }).locator('.titlebar-tab-title').click()
+    await side.locator('.titlebar-tab', { hasText: 'Connect' }).locator('.titlebar-tab-title').click()
+    await side.locator('.titlebar-tab', { hasText: 'Connect' }).hover()
+    await side.getByRole('button', { name: 'Close Connect' }).click()
+    // The leaving tab still stands for a frame or two, fading: the array waits for it to go.
+    await expect(front).toHaveText(['Coffee at Casa'])
+    await expect(strip).toHaveText(['Coffee at Casa', 'Porto'])
+  } finally {
+    await ws.close()
+  }
+})
+
 // Part 4, the search: your places first, at once; the world's only after
 // the yes, each request to a stand-in recorded; a place of the world added to
 // yours with the places above it, in one undo step.

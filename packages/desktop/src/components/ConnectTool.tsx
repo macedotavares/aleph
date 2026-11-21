@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react'
 import type { TrailPath, TrailRecord } from '@aleph/shared'
+import { TOOL_NAMES } from '../contexts/HelperPaneContext.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { useBlock } from '../hooks/useBlock.js'
 import { useTrailAnswer } from '../hooks/useTrailAnswer.js'
@@ -12,7 +13,7 @@ import { HelperPane } from './HelperPane.js'
 import { ConnectPicker } from './picker/ConnectPicker.js'
 import { TrailAnswerView, stopsKey, type ResultAction } from './TrailAnswerView.js'
 
-// Connect… (TQ1, docs/plans/trail-queries.md), the helper pane's tool (TQ5):
+// Connect… (TQ1, docs/plans/trail-queries.md), a tool of the side pane (TQ5):
 // its first line asks the question, "X → Connect to…", the picker under the
 // second end offering what X reaches (What Connect… offers). A pick puts Y
 // there and the answer under it, each path the rows Keep writes; a press on
@@ -82,7 +83,7 @@ export function ConnectTool({ from, onClose }: { from: string; onClose: () => vo
   }, [kept, keeping, keep, dismiss, jumpToBlock])
 
   return (
-    <HelperPane title="Connect" subject={fromTitle} onClose={onClose}>
+    <HelperPane title={TOOL_NAMES.connect} onClose={onClose}>
       <div className="connect-question">
         <span className="connect-question-from">{fromTitle}</span>
         <span className="connect-question-arrow" aria-hidden> → </span>

@@ -1,4 +1,4 @@
-import { forwardRef, useRef, type RefObject } from 'react'
+import { forwardRef, useRef, type ReactNode, type RefObject } from 'react'
 import { AnimatePresence, Reorder, motion } from 'motion/react'
 import { useNavigationContext, type TabSummary } from '../contexts/NavigationContext.js'
 import { useViewTitle } from '../hooks/useViewTitle.js'
@@ -9,7 +9,9 @@ import { MOTION, SPRING, tween } from '../lib/motion.js'
 // The tab bar (W1, docs/plans/tabs-and-windows.md): in the titlebar, after
 // Back and Forward, once a window has two tabs. A tab is named by its page;
 // a click shows it, its × closes it, + opens one on today's page. Cmd+T,
-// Cmd+W and Ctrl+Tab do the same from the keyboard.
+// Cmd+W and Ctrl+Tab do the same from the keyboard. The strip itself,
+// `TabStrip`, serves the window and the side pane's tabs alike (rule §10,
+// design system D135): one tab primitive, fed the tabs and how to name them.
 
 // The whole tab takes the press: its title is only as tall as its text, and a
 // press above it, below it or in the tab's padding did nothing (2026-10-18).
@@ -32,7 +34,9 @@ const MOVE = { layout: SPRING.row, opacity: tween() }
 const DRAGGING = { zIndex: 1 }
 
 interface TabProps {
-  tab: TabSummary
+  tab: { id: string }
+  /** Names the tab; a hook, the same function for every tab of a strip. */
+  useTitle: (tab: { id: string }) => string
   active: boolean
   bar: RefObject<HTMLDivElement>
   onSwitch: () => void
@@ -40,8 +44,8 @@ interface TabProps {
 }
 
 // Its ref is the element, so a leaving tab can be popped out of the row.
-const Tab = forwardRef<HTMLDivElement, TabProps>(function Tab({ tab, active, bar, onSwitch, onClose }, ref) {
-  const title = useViewTitle(tab.view)
+const Tab = forwardRef<HTMLDivElement, TabProps>(function Tab({ tab, useTitle, active, bar, onSwitch, onClose }, ref) {
+  const title = useTitle(tab)
   // Set by a drag, read by the click its release sends.
   const dragged = useRef(false)
   return (
@@ -86,13 +90,34 @@ const Tab = forwardRef<HTMLDivElement, TabProps>(function Tab({ tab, active, bar
   )
 })
 
-export function TabBar() {
-  const { tabs, shownTabId, switchTab, closeTab, reorderTabs } = useNavigationContext()
+/**
+ * The strip: the tabs in a row, one in front, from the second on. `children`
+ * follow the row (the window's +).
+ */
+export function TabStrip<T extends { id: string }>({
+  tabs,
+  activeId,
+  useTitle,
+  onSwitch,
+  onClose,
+  onReorder,
+  label,
+  children,
+}: {
+  tabs: readonly T[]
+  activeId: string | null
+  useTitle: (tab: T) => string
+  onSwitch: (id: string) => void
+  onClose: (id: string) => void
+  onReorder: (ids: string[]) => void
+  label: string
+  children?: ReactNode
+}) {
   const bar = useRef<HTMLDivElement>(null)
   if (tabs.length < 2) return null
   return (
-    <div ref={bar} className="titlebar-tabs" role="tablist" aria-label="Tabs">
-      <Reorder.Group as="div" axis="x" values={tabs.map((t) => t.id)} onReorder={reorderTabs} className="titlebar-tabs-list">
+    <div ref={bar} className="titlebar-tabs" role="tablist" aria-label={label}>
+      <Reorder.Group as="div" axis="x" values={tabs.map((t) => t.id)} onReorder={onReorder} className="titlebar-tabs-list">
         {/* The bar's first tabs are there at once; what comes later fades in.
             A tab leaving is popped out of the row, so the others move up at
             once, on the spring. */}
@@ -101,14 +126,37 @@ export function TabBar() {
             <Tab
               key={t.id}
               tab={t}
-              active={t.id === shownTabId}
+              useTitle={useTitle as (tab: { id: string }) => string}
+              active={t.id === activeId}
               bar={bar}
-              onSwitch={() => switchTab(t.id)}
-              onClose={() => closeTab(t.id)}
+              onSwitch={() => onSwitch(t.id)}
+              onClose={() => onClose(t.id)}
             />
           ))}
         </AnimatePresence>
       </Reorder.Group>
+      {children}
+    </div>
+  )
+}
+
+/** A window tab's name: its page's. */
+function useViewTabTitle(tab: TabSummary): string {
+  return useViewTitle(tab.view)
+}
+
+export function TabBar() {
+  const { tabs, shownTabId, switchTab, closeTab, reorderTabs } = useNavigationContext()
+  return (
+    <TabStrip
+      tabs={tabs}
+      activeId={shownTabId}
+      useTitle={useViewTabTitle}
+      onSwitch={switchTab}
+      onClose={(id) => closeTab(id)}
+      onReorder={reorderTabs}
+      label="Tabs"
+    >
       <motion.button
         layout="position"
         transition={MOVE}
@@ -120,6 +168,6 @@ export function TabBar() {
       >
         <Icon name="add" size={16} />
       </motion.button>
-    </div>
+    </TabStrip>
   )
 }

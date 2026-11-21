@@ -1,30 +1,60 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react'
 import { localDataService } from '../services/local-data-service.js'
+import { NO_TABS, dropTab, orderTabs, putTab, showTab, type SideTab, type SideTabId, type SideTabs, type SideViewId } from '../lib/side-tabs.js'
+import type { HelperTool } from './HelperPaneContext.js'
 import { blockView, jumpPlace, useNavigationContext, type AppView } from './NavigationContext.js'
 
-// The split's side pane (W3, docs/plans/tabs-and-windows.md): a second view
-// on the right of the window, with its own Back and Forward, as a tab has.
-// Opened from a row's menu ("Open to the side") or a Shift+click on a pill,
-// from either side; opened again, the pane walks to the new node. The keys
-// that walk a view, and Cmd+W, act on the pane while the caret is in it.
+// The split's side pane (W3, docs/plans/tabs-and-windows.md; a tab per
+// feature since side-pane-tabs, docs/plans/side-pane-tabs.md): a second view
+// on the right of the window. It holds a tab per feature, at most one of
+// each: the Page tab (Open to the side, Shift+click), the Map tab (a pin's
+// location) and a tab per tool, Connect… the first. A page and a location
+// have their own Back and Forward, as a tab has. The keys that walk a view,
+// and Cmd+W, act on the tab in front while the caret is in the pane. The
+// tab list's rules are `lib/side-tabs.ts`; this is the shell around them.
 
-/** What the open pane hands the window: its walks, for the keys. */
+/** What a view tab hands the window: its walks, for the keys and the bar. */
 export interface SidePaneHandle {
-  jumpToBlock: (blockId: string) => Promise<void>
+  jumpToBlock: (blockId: string, opts?: { fresh?: boolean }) => Promise<void>
   back: () => void
   forward: () => void
+}
+
+/** What the bar reads of a view tab: its name and its walks. */
+export interface SideTabInfo {
+  title: string
+  showsPage: boolean
+  canGoBack: boolean
+  canGoForward: boolean
 }
 
 interface SidePaneValue {
   /** False where there is no pane to open: quick capture's window. */
   available: boolean
-  /** The view the pane opened on, and a key that changes with each open. */
-  pane: { key: number; view: AppView } | null
+  /** The tabs, in the strip's order; none, no pane. */
+  tabs: readonly SideTab[]
+  /** The tab in front. */
+  activeId: SideTabId | null
+  /** A page to the side: the Page tab walks to it, or is made. */
   openToSide: (blockId: string) => Promise<void>
-  close: () => void
-  /** The open pane says how to walk it; null as it closes. */
-  register: (handle: SidePaneHandle | null) => void
-  /** The open pane's walks, when the caret is in it. */
+  /** A pin's location: the Map tab's page is replaced, or the tab made. */
+  openFromMap: (blockId: string) => Promise<void>
+  /** A tool in its tab: a second one replaces the first. */
+  showTool: (tool: HelperTool) => void
+  switchTab: (id: SideTabId) => void
+  /** Closes a tab; the one in front without an id. The pane goes with its last. */
+  closeTab: (id?: SideTabId) => void
+  reorderTabs: (ids: readonly SideTabId[]) => void
+  /** A view tab says how to walk it; null as it goes. */
+  register: (id: SideViewId, handle: SidePaneHandle | null) => void
+  /** A view tab says what the bar shows of it; null as it goes. */
+  report: (id: SideViewId, info: SideTabInfo | null) => void
+  /** The tab in front walks, when it is a page or a location. */
+  back: () => void
+  forward: () => void
+  /** Whether the tab in front closed with the focus in the pane, once: the next tab takes the focus. */
+  takeRefocus: () => boolean
+  /** The tab in front's walks, when the caret is in the pane and it is a page or a location. */
   focusedPane: () => SidePaneHandle | null
   /**
    * A new tab in the main view, the window's tabs: what Open in new tab
@@ -41,16 +71,36 @@ interface SidePaneValue {
 
 const NONE: SidePaneValue = {
   available: false,
-  pane: null,
+  tabs: NO_TABS.tabs,
+  activeId: null,
   openToSide: async () => {},
-  close: () => {},
+  openFromMap: async () => {},
+  showTool: () => {},
+  switchTab: () => {},
+  closeTab: () => {},
+  reorderTabs: () => {},
   register: () => {},
+  report: () => {},
+  back: () => {},
+  forward: () => {},
+  takeRefocus: () => false,
   focusedPane: () => null,
   openInMainTab: async () => {},
   openInMainView: async () => {},
 }
 
 const SidePaneContext = createContext<SidePaneValue>(NONE)
+
+type SideInfos = Partial<Record<SideViewId, SideTabInfo>>
+
+const NO_INFOS: SideInfos = {}
+
+/**
+ * What the view tabs report, read by the pane's bar alone: a second context,
+ * so the rows that call `useSidePane()` (through `useOpenElsewhere` and
+ * `BlockMenu`) don't render again on each walk in the pane.
+ */
+const SidePaneInfoContext = createContext<SideInfos>(NO_INFOS)
 
 /** True inside the side pane: its menus offer no Open to the side, and a new tab opens in the main view. */
 const InsideSidePane = createContext(false)
@@ -69,50 +119,127 @@ export function focusInSidePane(): boolean {
   return document.activeElement?.closest('.side-pane') != null
 }
 
+function sameInfo(a: SideTabInfo | undefined, b: SideTabInfo): boolean {
+  return a !== undefined && a.title === b.title && a.showsPage === b.showsPage && a.canGoBack === b.canGoBack && a.canGoForward === b.canGoForward
+}
+
 export function SidePaneProvider({ children }: { children: React.ReactNode }) {
   // Under the main view's navigation: its tabs are the window's.
   const { openInNewTab: openInMainTab, jumpToBlock } = useNavigationContext()
-  const [pane, setPane] = useState<{ key: number; view: AppView } | null>(null)
-  const handle = useRef<SidePaneHandle | null>(null)
+  const [state, setState] = useState<SideTabs>(NO_TABS)
+  // Every change goes through `commit`, so a call in the same tick as another reads the first's result.
+  const stateRef = useRef<SideTabs>(NO_TABS)
+  const commit = useCallback((next: SideTabs) => {
+    stateRef.current = next
+    setState(next)
+  }, [])
+  const handles = useRef(new Map<SideViewId, SidePaneHandle>())
   const opens = useRef(0)
+  const refocus = useRef(false)
+  const [infos, setInfos] = useState<SideInfos>(NO_INFOS)
 
-  const openToSide = useCallback(async (blockId: string) => {
-    if (handle.current !== null) {
-      await handle.current.jumpToBlock(blockId)
-      return
-    }
+  /** The view a page opens on, where it lives; null when it has none (gone, or trashed). */
+  const viewOf = useCallback(async (blockId: string): Promise<AppView | null> => {
     let place: { stack: string[]; pathFrom: number }
     try {
       place = jumpPlace(await localDataService.getBlockBreadcrumbs(blockId))
     } catch {
-      return // In the trash, or gone.
+      return null // In the trash, or gone.
     }
-    const view = blockView(blockId, place.stack, place.stack.length === 0 ? 0 : place.pathFrom)
-    if (view !== null) setPane({ key: ++opens.current, view })
+    return blockView(blockId, place.stack, place.stack.length === 0 ? 0 : place.pathFrom)
   }, [])
 
-  const close = useCallback(() => {
-    handle.current = null
-    setPane(null)
+  /** A view tab walks to the block, or is made on it. */
+  const openIn = useCallback(async (id: SideViewId, blockId: string, opts?: { fresh?: boolean }) => {
+    const handle = handles.current.get(id)
+    if (handle !== undefined && stateRef.current.tabs.some((t) => t.id === id)) {
+      commit(showTab(stateRef.current, id))
+      await handle.jumpToBlock(blockId, opts)
+      return
+    }
+    const view = await viewOf(blockId)
+    if (view !== null) commit(putTab(stateRef.current, { kind: 'view', id, key: ++opens.current, view }))
+  }, [commit, viewOf])
+
+  const openToSide = useCallback((blockId: string) => openIn('page', blockId), [openIn])
+  const openFromMap = useCallback((blockId: string) => openIn('map', blockId, { fresh: true }), [openIn])
+
+  const showTool = useCallback((tool: HelperTool) => {
+    commit(putTab(stateRef.current, { kind: 'tool', id: tool.kind, key: ++opens.current, tool }))
+  }, [commit])
+
+  const switchTab = useCallback((id: SideTabId) => commit(showTab(stateRef.current, id)), [commit])
+
+  const closeTab = useCallback((id?: SideTabId) => {
+    const s = stateRef.current
+    const target = id ?? s.activeId
+    if (target === null) return
+    const next = dropTab(s, target)
+    // The tab that comes forward takes the focus the front one held; with no tab left there is none to take it.
+    if (target === s.activeId) refocus.current = next.tabs.length > 0 && focusInSidePane()
+    commit(next)
+  }, [commit])
+
+  const reorderTabs = useCallback((ids: readonly SideTabId[]) => commit(orderTabs(stateRef.current, ids)), [commit])
+
+  const register = useCallback((id: SideViewId, h: SidePaneHandle | null) => {
+    if (h === null) handles.current.delete(id)
+    else handles.current.set(id, h)
   }, [])
 
-  const register = useCallback((h: SidePaneHandle | null) => {
-    handle.current = h
+  const report = useCallback((id: SideViewId, info: SideTabInfo | null) => {
+    setInfos((prev) => {
+      if (info === null) {
+        if (!(id in prev)) return prev
+        const { [id]: _gone, ...rest } = prev
+        return rest
+      }
+      if (sameInfo(prev[id], info)) return prev
+      return { ...prev, [id]: info }
+    })
   }, [])
 
-  const focusedPane = useCallback(() => (focusInSidePane() ? handle.current : null), [])
+  const frontHandle = useCallback((): SidePaneHandle | null => {
+    const active = stateRef.current.activeId
+    return active === 'page' || active === 'map' ? (handles.current.get(active) ?? null) : null
+  }, [])
+  const back = useCallback(() => frontHandle()?.back(), [frontHandle])
+  const forward = useCallback(() => frontHandle()?.forward(), [frontHandle])
+
+  const takeRefocus = useCallback(() => {
+    const was = refocus.current
+    refocus.current = false
+    return was
+  }, [])
+
+  const focusedPane = useCallback(() => (focusInSidePane() ? frontHandle() : null), [frontHandle])
 
   const openInMainView = useCallback(async (blockId: string) => {
     await jumpToBlock(blockId, 'link')
   }, [jumpToBlock])
 
   const value = useMemo<SidePaneValue>(
-    () => ({ available: true, pane, openToSide, close, register, focusedPane, openInMainTab, openInMainView }),
-    [pane, openToSide, close, register, focusedPane, openInMainTab, openInMainView],
+    () => ({
+      available: true,
+      tabs: state.tabs,
+      activeId: state.activeId,
+      openToSide, openFromMap, showTool, switchTab, closeTab, reorderTabs,
+      register, report, back, forward, takeRefocus, focusedPane, openInMainTab, openInMainView,
+    }),
+    [state, openToSide, openFromMap, showTool, switchTab, closeTab, reorderTabs, register, report, back, forward, takeRefocus, focusedPane, openInMainTab, openInMainView],
   )
-  return <SidePaneContext.Provider value={value}>{children}</SidePaneContext.Provider>
+  return (
+    <SidePaneContext.Provider value={value}>
+      <SidePaneInfoContext.Provider value={infos}>{children}</SidePaneInfoContext.Provider>
+    </SidePaneContext.Provider>
+  )
 }
 
 export function useSidePane(): SidePaneValue {
   return useContext(SidePaneContext)
+}
+
+/** What the view tabs report, for the pane's bar. */
+export function useSidePaneInfo(): SideInfos {
+  return useContext(SidePaneInfoContext)
 }

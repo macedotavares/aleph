@@ -13,7 +13,6 @@ import { useMoveTo } from '../hooks/useMoveTo.js'
 import { useFieldMentionEntries } from '../hooks/useFieldMention.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { useInSidePane, useSidePane } from '../contexts/SidePaneContext.js'
-import { useHelperPane } from '../contexts/HelperPaneContext.js'
 import { useFeatures } from '../lib/features.js'
 
 /** A multi-selection the menu was opened on: the top-most selected rows. */
@@ -171,7 +170,6 @@ export function BlockMenu({
   // Inside the side pane: a new tab opens in the window's tabs, and Open to
   // the side has nothing to add (your Inbox of 2026-11-17).
   const inSidePane = useInSidePane()
-  const helperPane = useHelperPane()
   const features = useFeatures()
 
   // What the menu offers: drawn by the menu, and read by the palette and `/`
@@ -201,10 +199,10 @@ export function BlockMenu({
     // None while the Graph is off on this computer (Settings › Features).
     onShowInGraph: features.graph ? showInGraph() : undefined,
     // An anchor joins nothing as an end (TQ1): offered on any other block, a
-    // title's included, in the helper pane (TQ5).
-    onConnect: batch || ANCHOR_BLOCK_IDS.has(blockId) || !helperPane.available
+    // title's included, in its tab of the side pane (TQ5).
+    onConnect: batch || ANCHOR_BLOCK_IDS.has(blockId) || !sidePane.available
       ? undefined
-      : () => helperPane.show({ kind: 'connect', from: blockId }),
+      : () => sidePane.showTool({ kind: 'connect', from: blockId }),
     extraItems,
     linkItems,
     onMoveTo: batch ? () => setBatchMove({ anchor: anchorRef.current, batch }) : openMoveTo,

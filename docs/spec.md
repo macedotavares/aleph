@@ -3613,8 +3613,8 @@ values from the other side. Under References sits Related (§11.17).
   a tag node, a container), never X, and never what X holds one place down,
   a path to which is the single step "holds" (2026-11-18); with nothing typed, those edited
   last, and when X reaches nothing it says "Nothing connects to it within 6
-  hops.". Connect… opens in the helper pane (TQ5, 2026-10-20; Split view,
-  below), on a line asking the question, "X → Y", its second end a field
+  hops.". Connect… opens in a tab of the side pane (TQ5, 2026-10-20; The side
+  pane's tabs, below), on a line asking the question, "X → Y", its second end a field
   that opens the picker again. Under it, up to five paths of at most six
   hops, cheapest first, each a group that folds ("3 stops"), each path the
   rows Keep writes: a row per stop reading the hop into it, an arrow and
@@ -4095,7 +4095,8 @@ under the sidebar's and the titlebar's frosted glass.
   notes change, so opening the Map reads the places alone, and a note
   written beside it moves its count. The first open fits every place on
   screen. A click selects a pin, in the accent, draws the place's reach
-  as a circle growing from it, and opens its page in the side pane; a
+  as a circle growing from it, and opens its page in the side pane's Map tab, whose page the next
+  pin replaces; a
   double click opens the page in the main view; a click on the map lets
   the selection go. With no places, a card says how Places records them.
   A name the map writes where a pin or a group stands hides while the
@@ -4166,27 +4167,32 @@ remembers in each section (§11.12).
 Shift+click on a pill, or a Shift+double-click on a bullet, opens a side pane on the right of the window: a view
 of its own, with Back, Forward, its page's name and × on the titlebar's
 line, as a tab has its own Back and Forward. A bullet, a crumb, a pill or a
-reference inside the pane walks the pane; opened again from the page, the
-pane walks to the new node. Inside the pane Shift means the other pane
+reference inside the pane walks the pane; opened again from the page, its
+Page tab walks to the new node. Inside the pane Shift means the other pane
 (2026-11-18): a Shift+click on a pill or a Shift+double-click on a bullet
 there opens the node in the main view, as "Open in main view" on the pane's
 row menu does, and Cmd opens it in a new tab of the window. The row menu
 shows the keys: ⌘ on "Open in new tab", ⇧ on "Open to the side" and on
 "Open in main view", as it shows ⌘D on Duplicate. The sidebar and
 the titlebar drive the page on the left. Cmd+[ and Cmd+] step back and
-forward in the pane while the caret is in it, and Cmd+W closes it. The pane
+forward in the pane while the caret is in it, and Cmd+W closes the tab in front. The pane
 takes 42% of the window, 320 to 640px; one per window, kept across tabs;
 the graph stays in the page, and its view switches don't cross-fade.
 
-**The helper pane** (TQ5, 2026-10-20). A tool opens in a pane on the
-window's right, in the side pane's place and width and over it: a page open
-in the side pane waits under it and shows again when the tool closes. Its
-bar holds the tool's name, what it acts on and ×, on the titlebar's line;
-no Back, Forward or tab, since what a tool shows is no place. Escape closes
-it when nothing in it takes the key, and Cmd+W with the focus in it. A link
-inside opens its node in the main view and the pane stays; a Shift+click
-does the same, the side pane being under the tool. Connect… is the first
-tool (§11.15).
+**The side pane's tabs** (2026-11-21, backlog 01a1f00e). The side pane
+holds a tab per feature: the Page tab (Open to the side), the Map tab (a
+pin's location) and a tab per tool, Connect… the first (§11.15). With
+one, its bar is as above: Connect's names the tool and has ×. From the
+second, Back and Forward, which walk the tab in front, then the tabs, as
+the window's look, each closing on its own ×. A page opened to the side
+walks the Page tab, and Back returns; a pin replaces the Map tab's
+location; Connect… again replaces the question. A new tab opens in front
+at the end; closing the one in front shows the one shown before it, and
+the pane closes with its last. A tab behind keeps its page, scroll and
+answer. Cmd+W with the focus in the pane closes the tab in front, and
+Escape closes Connect's. A link in Connect opens its node in the main
+view and Connect stays; a Shift+click does the same, Shift meaning the
+other pane.
 
 **Quick capture** (W2, 2026-10-09). A global key, Ctrl+Option+Space
 unless Settings › Shortcuts gives it others, opens a small panel over

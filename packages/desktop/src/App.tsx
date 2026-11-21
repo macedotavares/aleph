@@ -23,7 +23,7 @@ import { warmAccentStrip } from './components/settings/AppearanceSection.js'
 import type { SettingsSectionId } from './lib/settings-catalog.js'
 import { useSettingsActions } from './hooks/useSettingsActions.js'
 import { newWindow, onCloseTab, onNewTab, onOpenBlock, openCapture, onOpenSettings as onOpenSettingsFromMenu, onPasteAsClones, onSelectAll, takeOpenUrl, triggerPaste } from './lib/ipc.js'
-import { TabBar } from './components/TabBar.js'
+import { TabBar, TabStrip } from './components/TabBar.js'
 import { useViewTitle } from './hooks/useViewTitle.js'
 import { markPasteAsClones, runSelectAll } from './lib/edit-menu.js'
 import {
@@ -31,8 +31,9 @@ import {
   useNavigationContext,
   type AppView,
 } from './contexts/NavigationContext.js'
-import { focusInSidePane, InsideSidePaneProvider, SidePaneProvider, useSidePane } from './contexts/SidePaneContext.js'
-import { focusInHelperPane, HelperPaneProvider, useHelperPane } from './contexts/HelperPaneContext.js'
+import { focusInSidePane, InsideSidePaneProvider, SidePaneProvider, useSidePane, useSidePaneInfo } from './contexts/SidePaneContext.js'
+import { TOOL_NAMES } from './contexts/HelperPaneContext.js'
+import type { SideTab, SideTabId, SideViewId } from './lib/side-tabs.js'
 import { PropertyDefinitionsProvider } from './contexts/PropertyDefinitionsContext.js'
 import { TagColorsProvider } from './contexts/TagColorsContext.js'
 import { LinkTints } from './components/LinkTints.js'
@@ -79,7 +80,7 @@ import { useReadAhead } from './hooks/useReadAhead.js'
 import { effectiveKeys, eventMatches } from './lib/keymap.js'
 import { useCustomShortcuts, useOutlineActions } from './hooks/useCustomShortcuts.js'
 import { capturePaletteReturn, givePaletteReturn, type PaletteReturn } from './lib/palette-focus.js'
-import { RowLayoutScope, SIDE_ROW_LAYOUT_GROUP } from './lib/row-layout-group.js'
+import { RowLayoutScope, SIDE_MAP_ROW_LAYOUT_GROUP, SIDE_ROW_LAYOUT_GROUP } from './lib/row-layout-group.js'
 import './styles/outliner.css'
 import './styles/pdf-viewer.css'
 // Loaded last on purpose: the primitives layer overrides the per-call-site
@@ -109,7 +110,6 @@ function MainTitlebar({
   const { canGoBack, canGoForward, navigateBack, navigateForward, activeSection, closeTab, cycleTab } =
     useNavigationContext()
   const sidePane = useSidePane()
-  const helperPane = useHelperPane()
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
@@ -130,16 +130,17 @@ function MainTitlebar({
 
   // The File menu's New Tab and Close Tab (W1), whose keys the OS gives the
   // menu before the window sees them. Close Tab with the focus in the helper
-  // pane closes it (TQ5), and with the caret in the side pane, the side pane
-  // (W3).
+  // pane closed it (TQ5), and with the caret in the side pane, the pane (W3).
+  // Since side-pane-tabs both are the one rule: with the focus anywhere in the
+  // side pane, Close Tab closes the tab in front, a tool's included, and the
+  // focus moves to the tab that comes forward, so a second one closes the next.
   useEffect(() => onNewTab(requestNewTab), [])
   useEffect(
     () => onCloseTab(() => {
-      if (focusInHelperPane() && helperPane.open !== null) helperPane.close()
-      else if (focusInSidePane() && sidePane.pane !== null) sidePane.close()
+      if (focusInSidePane() && sidePane.activeId !== null) sidePane.closeTab()
       else closeTab()
     }),
-    [closeTab, sidePane, helperPane],
+    [closeTab, sidePane],
   )
   // And in the palette.
   useProvideActions('tabs', () => [
@@ -980,32 +981,13 @@ function ViewBody({ view, side = false }: { view: AppView; side?: boolean }) {
 }
 
 /**
- * The split's side pane (W3, docs/plans/tabs-and-windows.md): a view of its
- * own on the right, with Back, Forward, its page's name and ×. Inside it a
- * crumb, a bullet or a pill walks the pane, as in a tab.
+ * The split's side pane (W3, docs/plans/tabs-and-windows.md; a tab per feature,
+ * docs/plans/side-pane-tabs.md): there while it holds a tab, gone with its last.
  */
 function SidePaneSlot() {
-  const { pane, close } = useSidePane()
-  if (pane === null) return null
-  return (
-    <NavigationProvider key={pane.key} initialView={pane.view} initialVia="link" fade={false}>
-      <InsideSidePaneProvider>
-        <SidePane onClose={close} />
-      </InsideSidePaneProvider>
-    </NavigationProvider>
-  )
-}
-
-/**
- * The helper pane (TQ5, design system D106): the open tool, in the side
- * pane's place and over it, in the main view's navigation, so its links walk
- * the main view.
- */
-function HelperPaneSlot() {
-  const { open, close } = useHelperPane()
-  if (open === null) return null
-  if (open.tool.kind === 'connect') return <ConnectTool key={open.key} from={open.tool.from} onClose={close} />
-  return null
+  const { tabs } = useSidePane()
+  if (tabs.length === 0) return null
+  return <SidePane />
 }
 
 /** The side pane's width, this Mac's (your Inbox of 2026-11-17), as the sidebar's is kept. */
@@ -1020,7 +1002,7 @@ function setSidePaneWidth(px: number): void {
   document.documentElement.style.setProperty('--side-pane-width', `${px}px`)
 }
 
-function SidePane({ onClose }: { onClose: () => void }) {
+function SidePane() {
   const paneRef = useRef<HTMLElement | null>(null)
   // The width kept on this Mac, where one was set; else the stylesheet's.
   useLayoutEffect(() => {
@@ -1054,41 +1036,153 @@ function SidePane({ onClose }: { onClose: () => void }) {
     document.body.style.cursor = 'col-resize'
     document.body.style.userSelect = 'none'
   }, [])
+  const { tabs, activeId } = useSidePane()
+  return (
+    <aside className="side-pane" aria-label="Side pane" ref={paneRef}>
+      <div className="side-pane-resize-handle" onMouseDown={startResize} aria-hidden="true" />
+      <SidePaneBar />
+      {/* Every tab stays mounted, the ones behind out of the window (decision 8). */}
+      <div className="side-pane-tabs-body">
+        {tabs.map((tab) => (
+          <SideTabFrame key={tab.id} tab={tab} active={tab.id === activeId} />
+        ))}
+      </div>
+    </aside>
+  )
+}
+
+/** A tab's name in the strip: a view's from its report, a tool's from its kind. */
+function sideTabTitle(tab: { id: string; title: string }): string {
+  return tab.title
+}
+
+/**
+ * The pane's bar (D75, D106, D135): with one tab, as it was: a page's or a
+ * location's Back, Forward, section name and ×, or a tool's name and ×; from
+ * the second tab, Back and Forward, which walk the tab in front, then the
+ * window's strip of tabs, each closing on its own ×.
+ */
+function SidePaneBar() {
+  const { tabs, activeId, back, forward, closeTab, switchTab, reorderTabs } = useSidePane()
+  const infos = useSidePaneInfo()
+  const stripTabs = useMemo(
+    () => tabs.map((t) => ({ id: t.id, title: t.kind === 'tool' ? TOOL_NAMES[t.tool.kind] : (infos[t.id]?.title ?? '') })),
+    [tabs, infos],
+  )
+  const only = tabs.length === 1 ? tabs[0]! : null
+  if (only?.kind === 'tool') {
+    const name = TOOL_NAMES[only.tool.kind]
+    return (
+      <div className="side-pane-bar side-pane-bar--tool">
+        <span className="helper-pane-title">{name}</span>
+        <button className="titlebar-btn" onClick={() => closeTab(only.id)} aria-label={`Close ${name}`} data-tip="Close">
+          <Icon name="dismiss" size={16} />
+        </button>
+      </div>
+    )
+  }
+  const info = activeId === 'page' || activeId === 'map' ? infos[activeId] : undefined
+  const walks = (
+    <>
+      <button className="titlebar-btn" onClick={back} disabled={!info?.canGoBack} aria-label="Back in the side pane" data-tip="Back">
+        <Icon name="arrow_left" size={20} />
+      </button>
+      <button className="titlebar-btn" onClick={forward} disabled={!info?.canGoForward} aria-label="Forward in the side pane" data-tip="Forward">
+        <Icon name="arrow_right" size={20} />
+      </button>
+    </>
+  )
+  if (only === null) {
+    return (
+      <div className="side-pane-bar">
+        {walks}
+        <TabStrip
+          tabs={stripTabs}
+          activeId={activeId}
+          useTitle={sideTabTitle}
+          onSwitch={(id) => switchTab(id as SideTabId)}
+          onClose={(id) => closeTab(id as SideTabId)}
+          onReorder={(ids) => reorderTabs(ids as SideTabId[])}
+          label="Side pane tabs"
+        />
+      </div>
+    )
+  }
+  return (
+    <div className="side-pane-bar">
+      {walks}
+      {/* A page names itself under the bar, so the bar names a section alone (your answer of 2026-11-17). */}
+      {info?.showsPage !== false ? <span className="side-pane-title" aria-hidden="true" /> : <span className="side-pane-title">{info.title}</span>}
+      <button className="titlebar-btn" onClick={() => closeTab()} aria-label="Close the side pane" data-tip="Close">
+        <Icon name="dismiss" size={16} />
+      </button>
+    </div>
+  )
+}
+
+/**
+ * One tab's body. It stays mounted while another is in front (the page keeps
+ * its history, scroll and window; Connect its answer), so the ones behind are
+ * moved out of the window and hidden in CSS. After a close with the focus in
+ * the pane, the tab that comes forward takes it.
+ */
+function SideTabFrame({ tab, active }: { tab: SideTab; active: boolean }) {
+  const { takeRefocus, closeTab } = useSidePane()
+  const ref = useRef<HTMLDivElement | null>(null)
+  useLayoutEffect(() => {
+    if (active && takeRefocus()) (ref.current?.querySelector<HTMLElement>('.helper-pane') ?? ref.current)?.focus()
+  }, [active, takeRefocus])
+  return (
+    <div ref={ref} className={active ? 'side-pane-tab is-active' : 'side-pane-tab'} data-tab={tab.id} tabIndex={-1}>
+      {tab.kind === 'view' ? (
+        <NavigationProvider key={tab.key} initialView={tab.view} initialVia="link" fade={false}>
+          <InsideSidePaneProvider>
+            <SideView id={tab.id} />
+          </InsideSidePaneProvider>
+        </NavigationProvider>
+      ) : (
+        <SideTool key={tab.key} tool={tab.tool} onClose={() => closeTab(tab.id)} />
+      )}
+    </div>
+  )
+}
+
+/** A tool's body: in the main view's navigation, so its links walk the main view. */
+function SideTool({ tool, onClose }: { tool: Extract<SideTab, { kind: 'tool' }>['tool']; onClose: () => void }) {
+  if (tool.kind === 'connect') return <ConnectTool from={tool.from} onClose={onClose} />
+  return null
+}
+
+/**
+ * A page's or a location's body in its tab: its own navigation, which tells
+ * the pane how to walk it (`register`) and what its bar shows (`report`, in a
+ * layout effect, so no frame shows the bar without its name).
+ */
+function SideView({ id }: { id: SideViewId }) {
   const { view, canGoBack, canGoForward, navigateBack, navigateForward, jumpToBlock } = useNavigationContext()
-  const { register } = useSidePane()
+  const { register, report } = useSidePane()
   const scroller = useRef<HTMLElement | null>(null)
   useHistoryScroll(scroller)
   const title = useViewTitle(view)
   const scope = useHistory().state?.opened?.scope ?? 'today'
   useEffect(() => {
-    register({ jumpToBlock: async (id) => { await jumpToBlock(id, 'link') }, back: navigateBack, forward: navigateForward })
-  }, [register, jumpToBlock, navigateBack, navigateForward])
-  useEffect(() => () => register(null), [register])
+    register(id, { jumpToBlock: async (b, opts) => { await jumpToBlock(b, 'link', opts) }, back: navigateBack, forward: navigateForward })
+  }, [register, id, jumpToBlock, navigateBack, navigateForward])
+  useEffect(() => () => register(id, null), [register, id])
+  const showsPage = view.type === 'block'
+  useLayoutEffect(() => {
+    report(id, { title, showsPage, canGoBack, canGoForward })
+  }, [report, id, title, showsPage, canGoBack, canGoForward])
+  useLayoutEffect(() => () => report(id, null), [report, id])
   return (
-    <aside className="side-pane" aria-label="Side pane" ref={paneRef}>
-      <div className="side-pane-resize-handle" onMouseDown={startResize} aria-hidden="true" />
-      <div className="side-pane-bar">
-        <button className="titlebar-btn" onClick={navigateBack} disabled={!canGoBack} aria-label="Back in the side pane" data-tip="Back">
-          <Icon name="arrow_left" size={20} />
-        </button>
-        <button className="titlebar-btn" onClick={navigateForward} disabled={!canGoForward} aria-label="Forward in the side pane" data-tip="Forward">
-          <Icon name="arrow_right" size={20} />
-        </button>
-        {/* A page names itself under the bar, so the bar names a section alone (your answer of 2026-11-17). */}
-        {view.type === 'block' ? <span className="side-pane-title" aria-hidden="true" /> : <span className="side-pane-title">{title}</span>}
-        <button className="titlebar-btn" onClick={onClose} aria-label="Close the side pane" data-tip="Close">
-          <Icon name="dismiss" size={16} />
-        </button>
+    <main className="app-main app-main--side" ref={scroller}>
+      <div className="app-main-inner">
+        {/* Its rows morph within the pane alone, a group to each tab (lib/row-layout-group.ts). */}
+        <RowLayoutScope.Provider value={id === 'map' ? SIDE_MAP_ROW_LAYOUT_GROUP : SIDE_ROW_LAYOUT_GROUP}>
+          <ViewBody key={scope} view={view} side />
+        </RowLayoutScope.Provider>
       </div>
-      <main className="app-main app-main--side" ref={scroller}>
-        <div className="app-main-inner">
-          {/* Its rows morph within the pane alone (lib/row-layout-group.ts). */}
-          <RowLayoutScope.Provider value={SIDE_ROW_LAYOUT_GROUP}>
-            <ViewBody key={scope} view={view} side />
-          </RowLayoutScope.Provider>
-        </div>
-      </main>
-    </aside>
+    </main>
   )
 }
 
@@ -1329,7 +1423,6 @@ function AppShell({ workspacePath }: { workspacePath: string | null }) {
   return (
     <NavigationProvider>
       <SidePaneProvider>
-      <HelperPaneProvider>
       <HistoryProvider>
       <PropertyDefinitionsProvider>
       <TagColorsProvider>
@@ -1381,13 +1474,11 @@ function AppShell({ workspacePath }: { workspacePath: string | null }) {
           </div>
         </main>
         <SidePaneSlot />
-        <HelperPaneSlot />
       </div>
       </FileNodesProvider>
       </TagColorsProvider>
       </PropertyDefinitionsProvider>
       </HistoryProvider>
-      </HelperPaneProvider>
       </SidePaneProvider>
     </NavigationProvider>
   )

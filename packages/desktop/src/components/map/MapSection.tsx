@@ -30,7 +30,8 @@ import { WorldMark } from './WorldMark.js'
 // app, what this computer keeps, and the web's detail on a yes, asked once
 // by the card. Every place is a pin with its notes' count, a dot with none
 // (part 2). A click selects a pin, shows the place's reach and opens its page
-// in the side pane, the map staying where it is; a double click opens the
+// in the side pane's Map tab, whose page the next pin replaces (side-pane-tabs),
+// the map staying where it is; a double click opens the
 // page in the main view. The section fills the window as the Graph does,
 // under the sidebar's and the titlebar's glass, and App keeps it mounted
 // after its first visit, so returning shows it as it was left.
@@ -176,7 +177,7 @@ export default function MapSection({ shown }: { shown: boolean }) {
       off()
     }
   }, [])
-  const { openToSide, pane } = useSidePane()
+  const { openFromMap, tabs } = useSidePane()
   const { jumpToBlock } = useNavigationContext()
   // Whole while shown, and for RELEASE_MS after.
   const [alive, setAlive] = useState(shown)
@@ -267,7 +268,7 @@ export default function MapSection({ shown }: { shown: boolean }) {
 
   // The side pane opening or closing moves the chrome, which nothing the padding watches says.
   const chromeRef = useRef<ReturnType<typeof keepChromePadding> | null>(null)
-  const paneOpen = pane !== null
+  const paneOpen = tabs.length > 0
   useEffect(() => {
     chromeRef.current?.follow()
   }, [paneOpen])
@@ -321,9 +322,9 @@ export default function MapSection({ shown }: { shown: boolean }) {
   const select = useCallback(
     (id: string) => {
       setSelected(id)
-      void openToSide(id)
+      void openFromMap(id)
     },
-    [openToSide],
+    [openFromMap],
   )
   const open = useCallback((id: string) => void jumpToBlock(id, 'map-pin'), [jumpToBlock])
 

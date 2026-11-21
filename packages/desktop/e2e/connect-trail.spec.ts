@@ -4,8 +4,9 @@
 // it reaches nothing (What Connect… offers). Each path shows as the rows
 // Keep writes, "participantes → Duarte Vaz", the stop a link, the first
 // "from"; a link opens its node in the main view and the pane stays, and the
-// answer is no place in Back. Escape and × close the pane; a page open to
-// the side waits under it. Through the real model and worker (TQ2), two
+// answer is no place in Back. Escape and × close its tab; a page opened to
+// the side takes a tab of its own, in front, and Connect's waits behind it
+// with its answer. Through the real model and worker (TQ2), two
 // recipes a row joins show a path by meaning beside it; once the row is
 // gone, a kept trail's Answer again shows the one path by meaning under a
 // line saying that nothing you wrote joins them. The picker finds by
@@ -58,12 +59,6 @@ async function connect(page: Page, from: string, to: string) {
   await expect(pane(page).locator('.connect-question')).toHaveText(`${from} → ${to}`)
 }
 
-/** Whether the helper pane is what shows at the side pane's centre. */
-async function paneOnTop(page: Page): Promise<boolean> {
-  const box = (await page.locator('.side-pane').boundingBox())!
-  return page.evaluate(([x, y]) => document.elementFromPoint(x!, y!)?.closest('.helper-pane') != null, [box.x + box.width / 2, box.y + box.height / 2])
-}
-
 test('Connect… opens the helper pane on a row, and shows each path as the rows Keep writes', async () => {
   const ws = await launchWith(ORG)
   const { page } = ws
@@ -83,8 +78,8 @@ test('Connect… opens the helper pane on a row, and shows each path as the rows
     // Carolina reaches the meeting, and Duarte through it, and nothing else;
     // typing searches those alone. × closes the pane.
     await openConnect(page, 'Carolina Pires')
-    await expect(pane(page).locator('.helper-pane-title')).toHaveText('Connect')
-    await expect(pane(page).locator('.helper-pane-subject')).toHaveText('Carolina Pires')
+    await expect(page.locator('.side-pane-bar .helper-pane-title')).toHaveText('Connect')
+    await expect(page.locator('.side-pane-bar')).toHaveText('Connect')
     const titles = page.locator('.picker-item .suggestion-row-title')
     await expect(titles).toHaveCount(2)
     await expect(titles.filter({ hasText: /^Kickoff Aurora$/ })).toHaveCount(1)
@@ -92,7 +87,7 @@ test('Connect… opens the helper pane on a row, and shows each path as the rows
     await page.keyboard.type('lonely')
     await expect(page.locator('.picker-empty')).toHaveText('No connected blocks match.')
     await page.keyboard.press('Escape')
-    await pane(page).getByRole('button', { name: 'Close Connect' }).click()
+    await page.locator('.side-pane').getByRole('button', { name: 'Close Connect' }).click()
     await expect(pane(page)).toHaveCount(0)
 
     await connect(page, 'Carolina Pires', 'Duarte Vaz')
@@ -117,15 +112,22 @@ test('Connect… opens the helper pane on a row, and shows each path as the rows
     await expect(rowOf(page, 'a lonely row')).toBeVisible()
     await expect(pane(page).locator('.connect-result')).toHaveCount(1)
 
-    // A page open to the side waits under the tool, and shows when it closes.
+    // A page opened to the side takes a tab of its own, in front; Connect's
+    // waits behind it with its answer, and shows when its tab is chosen.
+    const side = page.locator('.side-pane')
     await rowOf(page, 'Duarte Vaz').click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'Open to the side' }).click()
-    await expect(page.locator('.side-pane .hoist-title').last()).toHaveText('Duarte Vaz')
-    expect(await paneOnTop(page)).toBe(true)
-    await pane(page).getByRole('button', { name: 'Close Connect' }).click()
+    await expect(side.locator('.titlebar-tab .titlebar-tab-title')).toHaveText(['Connect', 'Duarte Vaz'])
+    await expect(side.locator('.titlebar-tab.is-active .titlebar-tab-title')).toHaveText('Duarte Vaz')
+    await expect(side.locator('.hoist-title', { hasText: 'Duarte Vaz' }).last()).toBeVisible()
+    await expect(pane(page)).toBeHidden()
+    await side.locator('.titlebar-tab', { hasText: 'Connect' }).locator('.titlebar-tab-title').click()
+    await expect(pane(page).locator('.connect-result')).toHaveCount(1)
+    await side.locator('.titlebar-tab', { hasText: 'Connect' }).hover()
+    await side.getByRole('button', { name: 'Close Connect' }).click()
     await expect(pane(page)).toHaveCount(0)
-    expect(await paneOnTop(page)).toBe(false)
-    await expect(page.locator('.side-pane .hoist-title').last()).toHaveText('Duarte Vaz')
+    await expect(side.locator('.titlebar-tabs')).toHaveCount(0)
+    await expect(side.locator('.hoist-title').last()).toHaveText('Duarte Vaz')
   } finally {
     await ws.close()
   }

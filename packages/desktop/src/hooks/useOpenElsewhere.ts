@@ -21,8 +21,9 @@ export interface OpenKeys {
  * a pill, a value's pill and a bullet's double-click. Returns whether the
  * press asked for either, so the caller leaves its plain gesture alone. Alt
  * belongs to the in-place portal, and Shift asks for nothing where no side
- * pane opens (quick capture's window) or where the helper pane covers it
- * (TQ5): a press there opens in the main view.
+ * pane opens (quick capture's window) or in a tool's tab, where
+ * Shift opens the main view as it does in the side pane: a press there opens
+ * in the main view.
  */
 export function useOpenElsewhere(): (blockId: string, keys: OpenKeys, ancestorIds?: readonly string[]) => boolean {
   const { openInNewTab } = useNavigationContext()
