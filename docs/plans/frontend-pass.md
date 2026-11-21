@@ -1,6 +1,6 @@
 # Frontend pass: one component per building block, guarded
 
-Backlog: 01a1fe44-6250 (Styling, Ask first), with 01a1fbe6-4 (search inputs) and 01a1fbed-7 (squircle corners) folded in. Planned 2026-11-21. Nothing is built until Miguel approves this plan and answers its one question (Decide first).
+Backlog: 01a1fe44-6250 (Styling, Ask first), with 01a1fbe6-4 (search inputs) and 01a1fbed-7 (squircle corners) folded in. Planned 2026-11-21. **Approved by Miguel the same day, with Q1 answered A; part 1 starts once EA15b part 2e's run 2 has reported**, so its probes run on a quiet Mac (his answer).
 
 ## Goal and non-goals
 
@@ -38,6 +38,8 @@ Written to his rule for decisions. Lift it as it stands.
 
 **Recommendation: A.** The deciding reason: you asked for "one component in look" and "same background materials as much as possible", and inside a popover a well and a glass pane read as two components.
 
+**Your answer, 2026-11-21: A, one fill everywhere.**
+
 Measured for A from screenshots in the hidden app (OKLab distance; under about 0.07 doesn't read as a change; a screen pixel is the unit of an edge):
 
 | | Light | Dark |
@@ -56,7 +58,7 @@ If he picks B, the deltas are named in part 1, step 2.
 Each with its reason, so the executor reopens none.
 
 1. **The focus glow comes off every text field.** One focus look: a lighter fill and a 1 px `--accent` edge, with no ring and no glow. *Reason:* Miguel's answer of 2026-11-21. It revises D4 ("sunken at rest, raised on focus, with an accent ring", 2026-09-11).
-2. **The fill (Q1, option A pending).** `--field-fill` at rest; `--field-fill-focus` on focus. Values are in part 1, step 1. *Reason:* the measured table above clears every threshold in both themes.
+2. **The fill (Q1: A, your answer of 2026-11-21).** `--field-fill` at rest; `--field-fill-focus` on focus. Values are in part 1, step 1. *Reason:* the measured table above clears every threshold in both themes.
 3. **The focus edge alone carries visibility.** The fill change measures under 0.07 in both themes, so the 1 px accent edge must clear 0.07 against the ground, the rest edge and the focused fill. It does, by a wide margin. *Reason:* the light `--surface` is white, so nothing can be lighter.
 4. **Sizes and corners go by height.** 19–24 px: `--radius-xs`. 28 px (`--control-height`): `--radius-sm`. 32 px: `--radius-md`. Panels and the Cmd+F/Cmd+K box: `--radius-lg`. *Reason:* "the same corner radius across instances of the same size", and the code already puts 28 px controls at `-sm`. This also settles the ledger's table, which says inputs take `-md`.
 5. **Search field sizes.** Regular, 28 px, for every search field in a panel or popover: Graph, pickers, emoji, PDF find, the link menu. Large, 32 px, for the one that floats over content: the Map, beside the 32 px chrome buttons. The Cmd+F and Cmd+K box stays a 56 px bar, where the modal is the field. *Reason:* each size keeps its own corner.
@@ -175,7 +177,7 @@ Squircle support, measured in Electron 44.3 (Chromium 152.0.7977.78): `CSS.suppo
 
 ## Parts
 
-Each part is one commit (part 4: four commits), checked by the session before the next starts. Order: 1, 2, 3, 4. Part 1 waits for Q1.
+Each part is one commit (part 4: four commits), checked by the session before the next starts. Order: 1, 2, 3, 4. Part 1 starts once EA15b part 2e's run 2 has reported (your answer of 2026-11-21).
 
 ### Part 1: one text field, the focus look, the search fields (ticks 01a1fbe6-4). Sonnet, high effort.
 
@@ -533,7 +535,7 @@ This pass sets the static building blocks: shape, material, focus, corners, and 
 
 ## Open questions
 
-1. **Q1**, a field's fill at rest (Decide first above). Part 1 waits for it.
+None. Q1, a field's fill at rest, answered 2026-11-21: A.
 
 ---
 
