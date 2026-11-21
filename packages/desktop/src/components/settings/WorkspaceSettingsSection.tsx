@@ -11,6 +11,7 @@ import { EmojiPanel } from './EmojiPanel.js'
 import { RemoveButton } from '../buttons/RemoveButton.js'
 import { SettingsGroup, SettingsPage, SettingsRow } from './SettingsLayout.js'
 import { SETTINGS } from '../../lib/settings-catalog.js'
+import { TextInput } from '../buttons/TextInput.js'
 
 // Settings › Workspace (docs/plans/workspace-settings.md): the workspace's
 // own name and emoji, kept in `.aleph/settings.json` in its folder and
@@ -139,8 +140,8 @@ export function WorkspaceSettingsSection() {
               }}
             />
           )}
-          <input
-            className="input settings-workspace-name"
+          <TextInput
+            className="settings-workspace-name"
             aria-label="Workspace name"
             value={draft}
             placeholder={folder}

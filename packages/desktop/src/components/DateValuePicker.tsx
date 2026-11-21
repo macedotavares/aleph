@@ -18,6 +18,7 @@ import { CalendarDatePicker } from './CalendarDatePicker.js'
 import { Icon } from './Icon.js'
 import { Select } from './buttons/Select.js'
 import { parseNaturalDate, parseNaturalRepeat } from '../lib/natural-dates.js'
+import { TextInput } from './buttons/TextInput.js'
 
 // A Date value's picker (docs/plans/datetime.md, DT1): the month grid, and
 // under it the value's start and, for a range, its end, each a day and a
@@ -237,8 +238,7 @@ export function DateValuePicker({
   const guessRepeat = typedRead.repeat === null ? '' : ` · ${repeaterWords(typedRead.repeat).toLowerCase()}${repeatable ? '' : ' needs a task'}`
   const header = (
     <div className="date-value-picker-typed">
-      <input
-        className="input"
+      <TextInput
         autoFocus
         value={typed}
         placeholder="Type a date"
@@ -377,9 +377,9 @@ function EndRow({
         <span className="date-value-picker-day">{point ? shortDay(point) : 'Pick a day'}</span>
       </button>
       {point && withTime ? (
-        <input
+        <TextInput
           ref={timeRef}
-          className="input date-value-picker-time"
+          className="date-value-picker-time"
           value={text}
           placeholder="Time"
           aria-label={`${label} time`}
@@ -432,8 +432,8 @@ function RepeatRow({
         {settable(repeat) ? (
           <>
             <span>every</span>
-            <input
-              className="input date-value-picker-repeat-count"
+            <TextInput
+              className="date-value-picker-repeat-count"
               value={count}
               inputMode="numeric"
               aria-label="Repeat every"

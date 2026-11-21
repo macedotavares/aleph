@@ -4,6 +4,7 @@ import { Icon } from './Icon.js'
 import { useDismiss } from '../hooks/useDismiss.js'
 import { useFocusWhenPlaced } from '../hooks/useFocusWhenPlaced.js'
 import { useOtherNames } from '../hooks/useOtherNames.js'
+import { TextInput } from './buttons/TextInput.js'
 
 // The field "Edit label" opens under a link pill. Enter or a click
 // elsewhere saves; Escape leaves the label as it was. Empty means "use the
@@ -61,10 +62,9 @@ export function LinkLabelEditor({
     <PortaledAutocomplete className="link-label-editor" anchorEl={pill} surfaceRef={surfaceRef}>
       <div className="link-label-editor-body">
         <div className="link-label-field">
-          <input
+          <TextInput
             ref={inputRef}
             type="text"
-            className="input"
             aria-label="Link label"
             value={value}
             placeholder={placeholder}
@@ -96,9 +96,8 @@ export function LinkLabelEditor({
         </div>
         {href !== undefined && (
           <div className="link-label-field">
-            <input
+            <TextInput
               type="url"
-              className="input"
               aria-label="Link address"
               value={address}
               placeholder="https://…"

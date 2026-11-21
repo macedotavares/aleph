@@ -1431,44 +1431,20 @@ body.outliner-dnd-active * {
 .block-tag-input-hash {
   color: var(--ink);
 }
-.block-tag-input.block-tag-input--inline,
-.block-tag-input.block-tag-input--inline:hover,
-.block-tag-input.block-tag-input--inline:focus,
-.block-tag-input.block-tag-input--inline:focus-visible {
-  height: auto;
+.block-tag-input.block-tag-input--inline {
   width: auto;
   min-width: 2ch;
   field-sizing: content;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
   font: inherit;
   letter-spacing: var(--type-body-tracking);
   line-height: inherit;
   color: inherit;
 }
 
-/* Tag input — sized to match a tag pill exactly so it shares the pill's
-   vertical metrics (no padding, line-height 1.6, 1px border = 19.6px tall,
-   same as a pill's 1+17.6+1 = 19.6). */
+/* The boxed tag input: a TextInput field; this is its width. */
 .block-tag-input {
-  border: 1px solid var(--color-accent-border-focus);
-  border-radius: var(--radius-md);
-  padding: 0 6px;
-  font-size: var(--type-caption-size);
-  line-height: var(--type-body-leading);
-  outline: none;
-  background: var(--color-bg);
-  color: var(--ink);
   width: 100px;
   margin: 0;
-}
-
-.block-tag-input:focus {
-  border-color: var(--color-accent);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 15%, transparent);
 }
 
 /* "editing in N places" hint shown briefly when typing inside a clone */
@@ -5702,17 +5678,7 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
 }
 
 .search-clause-input {
-  background: transparent;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: 2px 6px;
-  font-size: var(--type-caption-size);
-  outline: none;
   min-width: 100px;
-}
-
-.search-clause-input:focus {
-  border-color: var(--color-accent-border-focus);
 }
 
 .search-clause-tag,

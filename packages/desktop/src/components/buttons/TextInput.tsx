@@ -9,8 +9,8 @@ import { Icon } from '../Icon.js'
 // docs/plans/frontend-pass.md).
 
 export interface TextInputProps extends Omit<ComponentPropsWithoutRef<'input'>, 'size'> {
-  /** field: the boxed field. bare: no box, its container is the field. word: a value typed in place (D13). */
-  look?: 'field' | 'bare' | 'word'
+  /** field: the boxed field. bare: no box, its container is the field. inline: typed inside a row's text, at its height (the tag query). word: a value typed in place (D13). */
+  look?: 'field' | 'bare' | 'inline' | 'word'
   /** regular 28 px (--control-height, --radius-sm); large 32 px (--radius-md). */
   size?: 'regular' | 'large'
   /** Caption-size text, for a field among selects (a search clause's row). */
@@ -30,6 +30,7 @@ export const TextInput = forwardRef<HTMLInputElement, TextInputProps>(function T
   ref,
 ) {
   if (look === 'bare') return <input ref={ref} type={type} className={join('input--bare', className)} {...rest} />
+  if (look === 'inline') return <input ref={ref} type={type} className={join('input--inline', className)} {...rest} />
   if (look === 'word') return <input ref={ref} type={type} className={join('input--word', className)} {...rest} />
   const modifiers = [size === 'large' && 'input--large', dense && 'input--dense', floating && 'input--floating'] as const
   if (!search) return <input ref={ref} type={type} className={join('input', ...modifiers, className)} {...rest} />

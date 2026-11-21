@@ -21,6 +21,7 @@ import { RemoveButton } from './buttons/RemoveButton.js'
 import type { ClauseDraft } from './SearchSetupPanel.js'
 import { Icon } from './Icon.js'
 import { Select } from './buttons/Select.js'
+import { TextInput } from './buttons/TextInput.js'
 
 // Op options per property type. Each option's label is self-contained
 // (it includes any negation directly: "is not", "is empty"), so the
@@ -539,7 +540,8 @@ function RelationClauseEditor({
         // the whole chain (Miguel's answer of 2026-10-18).
         <span className="search-clause-depth">
           <span className="search-clause-subject">within</span>
-          <input
+          <TextInput
+            dense
             type="number"
             min={1}
             className="search-clause-input search-clause-input-number"
@@ -580,7 +582,8 @@ function TextClauseEditor({
         <option value="not-words">does not contain</option>
         <option value="not-exact">does not contain exactly</option>
       </Select>
-      <input
+      <TextInput
+        dense
         type="text"
         className="search-clause-input"
         value={clause.text}
@@ -608,14 +611,16 @@ function MeaningClauseEditor({
     <div className="search-clause-body">
       <span className="search-clause-subject">Meaning</span>
       <span className="search-clause-subject">about</span>
-      <input
+      <TextInput
+        dense
         type="text"
         className="search-clause-input"
         value={clause.text}
         placeholder="what the blocks are about"
         onChange={(e) => onChange({ text: e.target.value })}
       />
-      <input
+      <TextInput
+        dense
         type="number"
         className="search-clause-input search-clause-input-number"
         value={clause.count}
@@ -872,7 +877,8 @@ function TimeClauseEditor({
       </Select>
       {clause.op === 'within' ? (
         <>
-          <input
+          <TextInput
+            dense
             type="number"
             min={1}
             className="search-clause-input search-clause-input-number"
@@ -1148,7 +1154,8 @@ function SingleValueEditor({
   }
   if (propType === 'number') {
     return (
-      <input
+      <TextInput
+        dense
         type="number"
         className="search-clause-input search-clause-input-number"
         value={value?.raw ?? ''}
@@ -1172,7 +1179,8 @@ function SingleValueEditor({
   }
   // text, url, image, location, file — plain text input.
   return (
-    <input
+    <TextInput
+      dense
       type="text"
       className="search-clause-input"
       value={value?.raw ?? ''}

@@ -4,6 +4,7 @@ import { RemoveButton } from './buttons/RemoveButton.js'
 import { useDismiss } from '../hooks/useDismiss.js'
 import { useFocusWhenPlaced } from '../hooks/useFocusWhenPlaced.js'
 import { useOtherNames, type NameRename } from '../hooks/useOtherNames.js'
+import { TextInput } from './buttons/TextInput.js'
 
 // "Other names…" (docs/plans/other-names.md): the node's main name, read
 // only, then a line per other name, edited in place, with Make main and ×,
@@ -90,9 +91,9 @@ export function OtherNamesEditor({
         </div>
         {drafts.map((draft, i) => (
           <div className="other-names-row" key={i}>
-            <input
+            <TextInput
               type="text"
-              className="input other-names-input"
+              className="other-names-input"
               aria-label="Other name"
               value={draft}
               onChange={(e) => setDrafts((d) => d.map((v, j) => (j === i ? e.target.value : v)))}
@@ -111,10 +112,10 @@ export function OtherNamesEditor({
           </div>
         ))}
         <div className="other-names-row">
-          <input
+          <TextInput
             ref={addRef}
             type="text"
-            className="input other-names-input"
+            className="other-names-input"
             aria-label="Add another name"
             placeholder="Add another name"
             value={adding}

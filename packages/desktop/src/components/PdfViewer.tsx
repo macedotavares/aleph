@@ -614,8 +614,8 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, onCl
             </button>
           </div>
           <div className="pdf-viewer-pages">
-            <input
-              className="input pdf-viewer-page-input"
+            <TextInput
+              className="pdf-viewer-page-input"
               type="text"
               inputMode="numeric"
               aria-label="Page"

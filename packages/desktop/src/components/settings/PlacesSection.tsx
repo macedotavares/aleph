@@ -12,6 +12,7 @@ import { Switch } from '../buttons/Switch.js'
 import { SettingsEmpty, SettingsGroup, SettingsPage, SettingsRow } from './SettingsLayout.js'
 import { CollapsibleBody } from '../CollapsibleBody.js'
 import { Icon } from '../Icon.js'
+import { TextInput } from '../buttons/TextInput.js'
 
 // Settings › Places (docs/plans/where-made.md): whether each node records
 // where it was made, off until you turn it on, this Mac's; how finely; and
@@ -116,7 +117,7 @@ export function PlacesSection() {
             </button>
           ) : (
             <>
-              <input className="input" autoFocus aria-label="The place's name" placeholder="Home" value={naming} onChange={(e) => setNaming(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void name()} />
+              <TextInput autoFocus aria-label="The place's name" placeholder="Home" value={naming} onChange={(e) => setNaming(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void name()} />
               <button type="button" className="btn" disabled={busy} onClick={() => void name()}>
                 {busy ? 'Reading where you are…' : 'Name it'}
               </button>

@@ -49,13 +49,19 @@ describe('TextInput', () => {
     expect(container.querySelector('input')!.className).toBe('input--bare global-search-input')
   })
 
+  it('an inline field is typed inside a row\'s text', () => {
+    const { container } = render(<TextInput look="inline" className="block-tag-input" />)
+    expect(container.children).toHaveLength(1)
+    expect(container.querySelector('input')!.className).toBe('input--inline block-tag-input')
+  })
+
   it('a word is the in-place value', () => {
     const { container } = render(<TextInput look="word" className="settings-row-input" />)
     expect(container.querySelector('input')!.className).toBe('input--word settings-row-input')
   })
 
   it('the ref is the input in every look', () => {
-    for (const props of [{}, { search: true }, { look: 'bare' as const }, { look: 'word' as const }]) {
+    for (const props of [{}, { search: true }, { look: 'bare' as const }, { look: 'inline' as const }, { look: 'word' as const }]) {
       const ref = createRef<HTMLInputElement>()
       const { container, unmount } = render(<TextInput ref={ref} {...props} />)
       expect(ref.current).toBe(container.querySelector('input'))

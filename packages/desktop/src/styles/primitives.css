@@ -159,10 +159,7 @@
 
 /* Text field (D4, revised 2026-11-21 as D136). TextInput draws every one. */
 .input,
-.input-box,
-.search-clause-input,
-.search-clause-input-number,
-.block-tag-input {
+.input-box {
   box-sizing: border-box;
   height: var(--control-height);
   padding: 0 var(--space-4);
@@ -180,9 +177,7 @@
 
 /* A search clause's fields sit in a row of selects, which are at
    --text-small; a field there matches them. */
-.input--dense,
-.search-clause-input,
-.search-clause-input-number {
+.input--dense {
   font-size: var(--type-caption-size);
 }
 
@@ -230,16 +225,12 @@
 }
 
 .input::placeholder,
-.input-box-control::placeholder,
-.search-clause-input::placeholder,
-.block-tag-input::placeholder {
+.input-box-control::placeholder {
   color: var(--ink-faint);
 }
 
 .input:hover:not(:focus):not(:disabled),
-.input-box:hover:not(:focus-within):not(:has(:disabled)),
-.search-clause-input:hover:not(:focus),
-.block-tag-input:hover:not(:focus) {
+.input-box:hover:not(:focus-within):not(:has(:disabled)) {
   border-color: var(--rule-strong);
 }
 
@@ -247,10 +238,7 @@
    glow (Miguel, 2026-11-21). The fill change reads under 0.07 OKLab, so the
    edge carries the visibility. */
 .input:focus,
-.input-box:focus-within,
-.search-clause-input:focus,
-.search-clause-input-number:focus,
-.block-tag-input:focus {
+.input-box:focus-within {
   outline: none;
   background-color: var(--field-fill-focus);
   border-color: var(--accent);
@@ -258,10 +246,7 @@
 
 /* No ring: the accent edge and the caret say where focus is. */
 .input:focus-visible,
-.input-box-control:focus-visible,
-.search-clause-input:focus-visible,
-.search-clause-input-number:focus-visible,
-.block-tag-input:focus-visible {
+.input-box-control:focus-visible {
   box-shadow: none;
 }
 
@@ -305,6 +290,33 @@
 }
 
 .input--bare:focus-visible {
+  box-shadow: none;
+}
+
+/* Typed inside a row's text (the tag query after a pill): no box, the row's
+   own type, and the input's own height. At no weight, as the bare look. */
+:where(.input--inline) {
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  outline: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+}
+
+/* Its corner at class weight: global.css's :where(:focus-visible) radius loads
+   after and would win at none. */
+.input--inline {
+  border-radius: 0;
+}
+
+.input--inline::placeholder {
+  color: var(--ink-faint);
+}
+
+.input--inline:focus-visible {
   box-shadow: none;
 }
 

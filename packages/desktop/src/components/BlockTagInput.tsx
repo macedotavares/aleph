@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { canonicalTagName } from '@aleph/shared'
 import { useSearchTags } from '../hooks/useSearchTags.js'
 import { TagAutocomplete } from './AutocompletePopups.js'
+import { TextInput } from './buttons/TextInput.js'
 
 interface BlockTagInputProps {
   /**
@@ -86,8 +87,9 @@ export function BlockTagInput({ inline = false, targetCount, onApply, onClose }:
       onPointerDown={() => { pressedInsideRef.current = true }}
     >
       {inline && <span className="block-tag-input-hash" aria-hidden>#</span>}
-      <input
+      <TextInput
         ref={inputRef}
+        look={inline ? 'inline' : 'field'}
         className={`block-tag-input${inline ? ' block-tag-input--inline' : ''}`}
         value={value}
         placeholder={inline ? '' : targetCount ? `tag ${targetCount} blocks…` : 'tag name…'}
