@@ -27,6 +27,7 @@ export function useResolvedOptions(propertyDefId: string | null, type: Primitive
     if (!propertyDefId) {
       setOptions([])
       setLoading(false)
+      setReadFor(null)
       return
     }
     let cancelled = false
@@ -67,5 +68,7 @@ export function useResolvedOptions(propertyDefId: string | null, type: Primitive
     options,
   )
 
-  return { options, loading }
+  // `answered`: the read for this field has landed. Until then `options` is
+  // empty because nothing has been read, which says nothing about the field.
+  return { options, loading, answered: propertyDefId !== null && readFor === propertyDefId && !loading }
 }

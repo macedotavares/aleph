@@ -13,7 +13,7 @@ import {
 import { useBlock } from '../hooks/useBlock.js'
 import { usePropertyValueSuggestions } from '../hooks/usePropertyValueSuggestions.js'
 import { useResolvedOptions } from '../hooks/useResolvedOptions.js'
-import { useSearchBlocks } from '../hooks/useSearchBlocks.js'
+import { useSearchBlocks, useSearchBlocksRead } from '../hooks/useSearchBlocks.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { bridgeBump } from '../services/data-version-bridge.js'
 import { focusRowEdge, rowFocusable, useOutlinerContext } from '../contexts/OutlinerContext.js'
@@ -495,7 +495,7 @@ function PropertyValueRow({
   }, [isFocused])
 
   const wantSuggestions = isFocused && parseSoleLink(currentText) === null
-  const { options: resolvedOptions } = useResolvedOptions(
+  const { options: resolvedOptions, answered: optionsAnswered } = useResolvedOptions(
     wantSuggestions && optionsConstrained && !anyNode ? propertyDefId : null,
     propertyType,
   )
@@ -506,7 +506,7 @@ function PropertyValueRow({
   // Any node: the search an @-mention runs, on what has been typed.
   // A field's suggestions take what the words find alone: Enter can pick the
   // first one unasked, so no row a typo found comes in (S5).
-  const anyNodeFound = useSearchBlocks(wantSuggestions && anyNode ? typedName : null)
+  const { results: anyNodeFound, answeredFor: anyNodeAnsweredFor } = useSearchBlocksRead(wantSuggestions && anyNode ? typedName : null)
   const anyNodeResults = useMemo(() => anyNodeFound.filter((r) => r.near === undefined), [anyNodeFound])
   const choices = useMemo(
     () => (anyNode ? anyNodeResults.map(r => r.block) : resolvedOptions.map(ro => ro.block.block)),
@@ -571,8 +571,14 @@ function PropertyValueRow({
   // no source (any node), and none for a source that asks for no tag, since
   // the node would never be among its results.
   const offersNew = !searchResult || anyNode || propertySourceTag !== null
+  // "New" is offered once the read of the choices has answered for this
+  // focus. Before it, the choices are empty because nothing was read, and a
+  // name that is already a node showed as new for a frame or two (01a1f9f8).
+  // An any-node field with nothing typed reads nothing, so it has no wait.
+  const choicesAnswered = anyNode ? typedName === '' || anyNodeAnsweredFor === typedName : optionsAnswered
   const newOptionName =
     optionsConstrained &&
+    choicesAnswered &&
     propertyDefId !== null &&
     offersNew &&
     typedName !== '' &&
