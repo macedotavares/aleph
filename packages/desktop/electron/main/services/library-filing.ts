@@ -671,7 +671,7 @@ function standInTarget(db: Database, blockId: string): string | null {
  */
 export function reconcileSubtree(ctx: Ctx, rootId: string): void {
   const { db } = ctx
-  const childrenOf = db.prepare('SELECT block_id FROM placements WHERE parent_id = ?').pluck()
+  const childrenOf = statement(db, 'SELECT block_id FROM placements WHERE parent_id = ?', { pluck: true })
   const below = new Set<string>()
   const frontier = [rootId]
   while (frontier.length > 0) {
@@ -818,7 +818,7 @@ export function deleteDecision(
   db: Database,
   placementId: string,
 ): { blockId: string; parentId: string | null; outcome: 'detach' | 'trash' } {
-  const p = db.prepare('SELECT block_id, parent_id FROM placements WHERE id = ?').get(placementId) as
+  const p = statement(db, 'SELECT block_id, parent_id FROM placements WHERE id = ?').get(placementId) as
     | { block_id: string; parent_id: string | null }
     | undefined
   if (p === undefined) throw AppError.notFound(placementId)
@@ -828,11 +828,9 @@ export function deleteDecision(
   if (p.parent_id === FAVORITES_BLOCK_ID) return { blockId: p.block_id, parentId: p.parent_id, outcome: 'detach' }
   const live = livenessOf(db)
   const remaining = placesOutsideLibrary(db, p.block_id, live, placementId)
-  const values = db
-    .prepare('SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = ?')
-    .pluck()
+  const values = statement(db, 'SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = ?', { pluck: true })
     .get(p.block_id) as number
-  const content = db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(p.block_id) as string
+  const content = statement(db, 'SELECT content FROM blocks WHERE id = ?', { pluck: true }).get(p.block_id) as string
   const mentioned = content.trim() !== '' && mentionedFromOutside(db, p.block_id, live)
   const keep =
     remaining > 0 || values > 0 || mentioned || clippedFromOutside(db, p.block_id, live) || keptByItsAddress(db, p.block_id) || madeThere(db, p.block_id, live)

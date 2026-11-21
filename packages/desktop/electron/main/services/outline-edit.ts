@@ -180,7 +180,7 @@ function applyUnwrap(ctx: Ctx, op: UnwrapOp): RemovedRow | null {
 function applyRestore(ctx: Ctx, op: RestoreOp): void {
   // From the trash, or made again from what an undo took away for good.
   bringBack(ctx, op.blockId)
-  const at = ctx.db.prepare('SELECT block_id, parent_id, position FROM placements WHERE id = ?').get(op.placementId) as
+  const at = statement(ctx.db, 'SELECT block_id, parent_id, position FROM placements WHERE id = ?').get(op.placementId) as
     | { block_id: string; parent_id: string | null; position: string }
     | undefined
   if (at === undefined || at.block_id !== op.blockId || at.parent_id !== op.parentId || at.position !== op.position) {
@@ -196,7 +196,7 @@ function applyNote(ctx: Ctx, op: NoteOp): void {
 }
 
 function applyTrash(ctx: Ctx, op: TrashOp): void {
-  const at = ctx.db.prepare('SELECT block_id, parent_id FROM placements WHERE id = ?').get(op.placementId) as
+  const at = statement(ctx.db, 'SELECT block_id, parent_id FROM placements WHERE id = ?').get(op.placementId) as
     | { block_id: string; parent_id: string | null }
     | undefined
   if (at === undefined || at.block_id !== op.blockId || at.parent_id !== op.parentId) {
@@ -216,7 +216,7 @@ function applyTrash(ctx: Ctx, op: TrashOp): void {
 }
 
 function applyCreate(ctx: Ctx, op: CreateOp): void {
-  const taken = ctx.db.prepare('SELECT 1 FROM blocks WHERE id = ? UNION ALL SELECT 1 FROM placements WHERE id = ?').get(op.blockId, op.placementId)
+  const taken = statement(ctx.db, 'SELECT 1 FROM blocks WHERE id = ? UNION ALL SELECT 1 FROM placements WHERE id = ?').get(op.blockId, op.placementId)
   if (taken !== undefined) throw AppError.invalidInput(`The row's ids are taken: ${op.blockId}`)
   const made = createBlock(ctx, op.content, null, op.parentId, op.position, {
     id: op.blockId,
@@ -234,7 +234,7 @@ function applyCreate(ctx: Ctx, op: CreateOp): void {
     setTaskState(ctx, op.blockId, op.task, op.at)
     // A pasted or duplicated done task keeps when it was done.
     if (op.task === 'done' && op.closedAt !== undefined) {
-      ctx.db.prepare('UPDATE blocks SET closed_at = ? WHERE id = ?').run(op.closedAt, op.blockId)
+      statement(ctx.db, 'UPDATE blocks SET closed_at = ? WHERE id = ?').run(op.closedAt, op.blockId)
     }
   }
   // The window normalized it as a note is kept, so it is written as it came.
@@ -243,7 +243,7 @@ function applyCreate(ctx: Ctx, op: CreateOp): void {
   }
   // Made at the key: the row keeps the window's time as edited too, the box
   // or the fields its child tags gave it included.
-  if (op.task !== null || op.note !== undefined || took.length > 0) ctx.db.prepare('UPDATE blocks SET updated_at = ? WHERE id = ?').run(op.at, op.blockId)
+  if (op.task !== null || op.note !== undefined || took.length > 0) statement(ctx.db, 'UPDATE blocks SET updated_at = ? WHERE id = ?').run(op.at, op.blockId)
 }
 
 function applyText(ctx: Ctx, op: TextOp): void {
@@ -263,7 +263,7 @@ function applyReify(ctx: Ctx, op: ReifyOp): void {
 }
 
 function applyMove(ctx: Ctx, op: MoveOp): void {
-  const at = ctx.db.prepare('SELECT block_id, parent_id, position FROM placements WHERE id = ?').get(op.placementId) as
+  const at = statement(ctx.db, 'SELECT block_id, parent_id, position FROM placements WHERE id = ?').get(op.placementId) as
     | { block_id: string; parent_id: string | null; position: string }
     | undefined
   if (at === undefined || at.block_id !== op.blockId || at.parent_id !== op.from.parentId || at.position !== op.from.position) {

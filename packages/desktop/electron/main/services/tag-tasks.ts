@@ -74,26 +74,25 @@ export function effectiveTagTask(
 // ---------------------------------------------------------------------------
 
 function fieldType(db: Database, defId: string): PrimitiveType | null {
-  return (db.prepare('SELECT type FROM property_definitions WHERE id = ?').pluck().get(defId) as PrimitiveType | undefined) ?? null
+  return (statement(db, 'SELECT type FROM property_definitions WHERE id = ?', { pluck: true }).get(defId) as PrimitiveType | undefined) ?? null
 }
 
 /** A field's options, in order: the children of its `Options` container. */
 function fieldOptions(db: Database, defId: string): Array<{ id: string; label: string }> {
-  return db
-    .prepare(
-      'SELECT b.id AS id, b.content AS label FROM placements p JOIN blocks b ON b.id = p.block_id ' +
-        'WHERE p.parent_id = (' +
-        '  SELECT c.id FROM placements cp JOIN blocks c ON c.id = cp.block_id ' +
-        '  WHERE cp.parent_id = ? AND c.kind = ? AND c.id NOT IN (SELECT block_id FROM trash) ' +
-        '  ORDER BY cp.position LIMIT 1) ' +
-        'AND b.id NOT IN (SELECT block_id FROM trash) ORDER BY p.position ASC',
-    )
-    .all(defId, OPTIONS_KIND) as Array<{ id: string; label: string }>
+  return statement(
+    db,
+    'SELECT b.id AS id, b.content AS label FROM placements p JOIN blocks b ON b.id = p.block_id ' +
+      'WHERE p.parent_id = (' +
+      '  SELECT c.id FROM placements cp JOIN blocks c ON c.id = cp.block_id ' +
+      '  WHERE cp.parent_id = ? AND c.kind = ? AND c.id NOT IN (SELECT block_id FROM trash) ' +
+      '  ORDER BY cp.position LIMIT 1) ' +
+      'AND b.id NOT IN (SELECT block_id FROM trash) ORDER BY p.position ASC',
+  ).all(defId, OPTIONS_KIND) as Array<{ id: string; label: string }>
 }
 
 /** A field the checkbox can set: Fixed options, or Boolean (Q6). */
 function mappable(db: Database, defId: string): boolean {
-  const def = db.prepare('SELECT type, values_mode FROM property_definitions WHERE id = ?').get(defId) as
+  const def = statement(db, 'SELECT type, values_mode FROM property_definitions WHERE id = ?').get(defId) as
     | { type: PrimitiveType; values_mode: string }
     | undefined
   if (def === undefined) return false
@@ -154,7 +153,7 @@ export function blockTaskRule(db: Database, blockId: string): BlockRule {
 
 function fieldRowOf(db: Database, blockId: string, defId: string): string | null {
   return (
-    (db.prepare('SELECT id FROM block_properties WHERE block_id = ? AND property_id = ?').pluck().get(blockId, defId) as
+    (statement(db, 'SELECT id FROM block_properties WHERE block_id = ? AND property_id = ?', { pluck: true }).get(blockId, defId) as
       | string
       | undefined) ?? null
   )
@@ -167,8 +166,7 @@ interface ValueRow {
 }
 
 function valuesOf(db: Database, rowId: string): ValueRow[] {
-  return db
-    .prepare('SELECT id, value, ref_block_id FROM block_property_values WHERE property_id = ? ORDER BY position')
+  return statement(db, 'SELECT id, value, ref_block_id FROM block_property_values WHERE property_id = ? ORDER BY position')
     .all(rowId) as ValueRow[]
 }
 
@@ -295,7 +293,7 @@ export function restoreFieldSnapshot(db: Database, snap: TaskFieldSnapshot, now:
 
 /** O8's rule for a checkbox: content with a place in the outline. */
 export function canBeTask(db: Database, id: string): boolean {
-  const kind = db.prepare('SELECT kind FROM blocks WHERE id = ?').pluck().get(id) as string | null | undefined
+  const kind = statement(db, 'SELECT kind FROM blocks WHERE id = ?', { pluck: true }).get(id) as string | null | undefined
   if (kind === undefined || (kind !== null && kind !== '')) return false
   if (ANCHOR_BLOCK_IDS.has(id) || isCalendarBlock(db, id) || isSchemaBlock(db, id)) return false
   return statement(db, 'SELECT 1 FROM placements WHERE block_id = ? AND parent_id IS NOT NULL LIMIT 1').get(id) !== undefined
@@ -320,7 +318,8 @@ export function taskStateOf(db: Database, id: string): TaskState | null {
  * stays done, cleared on anything else. Written as Org's `CLOSED:` line.
  */
 export function writeBox(db: Database, id: string, state: TaskState | null, now: number): void {
-  db.prepare(
+  statement(
+    db,
     'UPDATE blocks SET task_state = ?, ' +
       "closed_at = CASE WHEN ? = 'done' THEN (CASE WHEN task_state = 'done' THEN closed_at ELSE ? END) ELSE NULL END, " +
       'updated_at = ? WHERE id = ?',

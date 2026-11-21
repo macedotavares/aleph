@@ -17,6 +17,7 @@ import { TAGS_BLOCK_ID } from '@aleph/org'
 import type { NamedTag } from '@aleph/shared'
 import { addTag } from './blocks.js'
 import type { Ctx } from './context.js'
+import { statement } from '../db/statements.js'
 import { positionAfterLast } from './positions.js'
 import { assertTag } from './tag-marks.js'
 
@@ -87,19 +88,18 @@ export function setTagChildTag(ctx: Ctx, tagId: string, childId: string | null):
 
 /** The tags a row made under `parentId` takes: each of the parent's tags' child tag, once. */
 export function childTagsUnder(ctx: Ctx, parentId: string): string[] {
-  return ctx.db
-    .prepare(
-      'SELECT DISTINCT child.content FROM block_tags bt ' +
-        'JOIN placements tp ON tp.parent_id = ? ' +
-        'JOIN blocks tb ON tb.id = tp.block_id AND tb.content = bt.tag ' +
-        'JOIN tag_children c ON c.tag_id = tb.id ' +
-        'JOIN blocks child ON child.id = c.child_id ' +
-        "WHERE bt.block_id = ? AND child.content != '' " +
-        'AND tb.id NOT IN (SELECT block_id FROM trash) AND child.id NOT IN (SELECT block_id FROM trash) ' +
-        'ORDER BY bt.created_at, child.content',
-    )
-    .pluck()
-    .all(TAGS_BLOCK_ID, parentId) as string[]
+  return statement(
+    ctx.db,
+    'SELECT DISTINCT child.content FROM block_tags bt ' +
+      'JOIN placements tp ON tp.parent_id = ? ' +
+      'JOIN blocks tb ON tb.id = tp.block_id AND tb.content = bt.tag ' +
+      'JOIN tag_children c ON c.tag_id = tb.id ' +
+      'JOIN blocks child ON child.id = c.child_id ' +
+      "WHERE bt.block_id = ? AND child.content != '' " +
+      'AND tb.id NOT IN (SELECT block_id FROM trash) AND child.id NOT IN (SELECT block_id FROM trash) ' +
+      'ORDER BY bt.created_at, child.content',
+    { pluck: true },
+  ).all(TAGS_BLOCK_ID, parentId) as string[]
 }
 
 /** A row just made under `parentId` takes its child tags; returns the tags it took. */

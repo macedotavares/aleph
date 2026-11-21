@@ -25,6 +25,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { ANCHOR_IDS } from '@aleph/org'
 import { hostTimeZone } from '@aleph/shared'
+import { statement } from './db/statements.js'
 
 export interface OrgFileState {
   /** The hash of every file's blob (`folderHash`). */
@@ -147,7 +148,7 @@ export function readOrgFileState(db: Database): OrgFileState | null {
  * Mac's.
  */
 export function readIndexZone(db: Database): string {
-  return (db.prepare('SELECT zone FROM index_zone WHERE id = 1').pluck().get() as string | undefined) ?? hostTimeZone()
+  return (statement(db, 'SELECT zone FROM index_zone WHERE id = 1', { pluck: true }).get() as string | undefined) ?? hostTimeZone()
 }
 
 /** Record the zone a load read the files' times in. */

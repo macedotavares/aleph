@@ -67,19 +67,17 @@ function readGraph(db: Database): TagGraph {
  * links, so an undo brings them back, and counts for nothing meanwhile.
  */
 function buildGraph(db: Database): TagGraph {
-  const tags = db
-    .prepare(
-      'SELECT b.id AS id, b.content AS name FROM placements p JOIN blocks b ON b.id = p.block_id ' +
-        "WHERE p.parent_id = ? AND b.content != '' AND b.id NOT IN (SELECT block_id FROM trash) " +
-        'ORDER BY p.position ASC',
-    )
-    .all(TAGS_BLOCK_ID) as Array<{ id: string; name: string }>
+  const tags = statement(
+    db,
+    'SELECT b.id AS id, b.content AS name FROM placements p JOIN blocks b ON b.id = p.block_id ' +
+      "WHERE p.parent_id = ? AND b.content != '' AND b.id NOT IN (SELECT block_id FROM trash) " +
+      'ORDER BY p.position ASC',
+  ).all(TAGS_BLOCK_ID) as Array<{ id: string; name: string }>
   const nameOf = new Map(tags.map(t => [t.id, t.name]))
   const idOf = new Map(tags.map(t => [t.name, t.id]))
   const parents = new Map<string, string[]>()
   const children = new Map<string, string[]>()
-  const edges = db
-    .prepare('SELECT tag_id, parent_id FROM tag_extends ORDER BY tag_id, position ASC')
+  const edges = statement(db, 'SELECT tag_id, parent_id FROM tag_extends ORDER BY tag_id, position ASC')
     .all() as Array<{ tag_id: string; parent_id: string }>
   for (const e of edges) {
     if (!nameOf.has(e.tag_id) || !nameOf.has(e.parent_id)) continue

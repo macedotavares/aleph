@@ -15,6 +15,7 @@ import type { PromotedAdhocKey } from '@aleph/shared'
 import { PROPERTIES_BLOCK_ID, resolveDrawerKey, slugifyPropertyName } from '@aleph/org'
 import { findOrCreatePropertyDefinition } from './blocks.js'
 import { AppError, nowMs, type Ctx } from './context.js'
+import { statement } from '../db/statements.js'
 
 export function promoteAdhocKey(ctx: Ctx, rawKey: string): PromotedAdhocKey {
   const { db } = ctx
@@ -102,8 +103,7 @@ export function unpromoteAdhocKey(ctx: Ctx, receipt: PromotedAdhocKey): void {
  */
 export function rebindKeysTo(ctx: Ctx, definitionId: string): void {
   const { db } = ctx
-  const live = db
-    .prepare('SELECT pd.id, b.content FROM property_definitions pd CROSS JOIN blocks b ON b.id = pd.id WHERE pd.id NOT IN (SELECT block_id FROM trash)')
+  const live = statement(db, 'SELECT pd.id, b.content FROM property_definitions pd CROSS JOIN blocks b ON b.id = pd.id WHERE pd.id NOT IN (SELECT block_id FROM trash)')
     .all() as Array<{ id: string; content: string }>
   const name = live.find((d) => d.id === definitionId)?.content
   if (name === undefined) return
@@ -114,21 +114,23 @@ export function rebindKeysTo(ctx: Ctx, definitionId: string): void {
     if (slug !== null) slugToIds.set(slug, [...(slugToIds.get(slug) ?? []), d.id])
   }
   // A row keyed by the name already goes first: the rows after it join it.
-  const rows = (db.prepare('SELECT id, block_id, key FROM block_properties WHERE property_id IS NULL').all() as Array<{ id: string; block_id: string; key: string }>)
+  const rows = (statement(db, 'SELECT id, block_id, key FROM block_properties WHERE property_id IS NULL').all() as Array<{ id: string; block_id: string; key: string }>)
     .filter((r) => resolveDrawerKey(r.key, ids, slugToIds) === definitionId)
     .sort((a, b) => Number(b.key === name) - Number(a.key === name))
   if (rows.length === 0) return
   const now = nowMs()
-  const tagged = db.prepare(
+  const tagged = statement(
+    db,
     'SELECT EXISTS(SELECT 1 FROM block_tags bt JOIN tag_properties tp ON tp.tag = bt.tag WHERE bt.block_id = ? AND tp.property_id = ?)',
-  ).pluck()
-  const own = db.prepare('SELECT id FROM block_properties WHERE block_id = ? AND property_id = ?').pluck()
-  const relink = db.prepare('UPDATE block_properties SET key = ?, property_id = ?, source = ?, updated_at = ? WHERE id = ?')
-  const valuesOf = db.prepare('SELECT id FROM block_property_values WHERE property_id = ? ORDER BY position')
-  const lastPosition = db.prepare('SELECT COALESCE(MAX(position), -1) FROM block_property_values WHERE property_id = ?').pluck()
-  const moveValue = db.prepare('UPDATE block_property_values SET property_id = ?, position = ? WHERE id = ?')
-  const dropRow = db.prepare('DELETE FROM block_properties WHERE id = ?')
-  const unhide = db.prepare('DELETE FROM block_hidden_fields WHERE block_id = ? AND property_id = ?')
+    { pluck: true },
+  )
+  const own = statement(db, 'SELECT id FROM block_properties WHERE block_id = ? AND property_id = ?', { pluck: true })
+  const relink = statement(db, 'UPDATE block_properties SET key = ?, property_id = ?, source = ?, updated_at = ? WHERE id = ?')
+  const valuesOf = statement(db, 'SELECT id FROM block_property_values WHERE property_id = ? ORDER BY position')
+  const lastPosition = statement(db, 'SELECT COALESCE(MAX(position), -1) FROM block_property_values WHERE property_id = ?', { pluck: true })
+  const moveValue = statement(db, 'UPDATE block_property_values SET property_id = ?, position = ? WHERE id = ?')
+  const dropRow = statement(db, 'DELETE FROM block_properties WHERE id = ?')
+  const unhide = statement(db, 'DELETE FROM block_hidden_fields WHERE block_id = ? AND property_id = ?')
   for (const row of rows) {
     const existing = own.get(row.block_id, definitionId) as string | undefined
     if (existing === undefined) {

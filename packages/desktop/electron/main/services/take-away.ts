@@ -23,6 +23,7 @@
 import type { Database } from 'better-sqlite3'
 import { FAVORITES_BLOCK_ID, FIELDS_KIND, LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, TEMPLATE_KIND, type RestoredBlock } from '@aleph/shared'
 import type { Ctx } from './context.js'
+import { statement } from '../db/statements.js'
 import { restoreBlock, trashBlock } from './trash.js'
 import { noteCopyBroughtBack } from './template-declines.js'
 import { reconcileLibraryFilingOf, valueTargets } from './library-filing.js'
@@ -117,17 +118,16 @@ export function isHeld(db: Database, blockId: string): boolean {
  * value, and the reload drops it so too).
  */
 function subtree(db: Database, root: string): string[] {
-  return db
-    .prepare(
-      `WITH RECURSIVE sub(id) AS (
-         SELECT ?
-         UNION SELECT p.block_id FROM placements p JOIN sub ON p.parent_id = sub.id
-         UNION SELECT v.ref_block_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id JOIN sub ON bp.block_id = sub.id
-                WHERE v.ref_block_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM placements WHERE block_id = v.ref_block_id)
-       ) SELECT id FROM sub`,
-    )
-    .pluck()
-    .all(root) as string[]
+  return statement(
+    db,
+    `WITH RECURSIVE sub(id) AS (
+       SELECT ?
+       UNION SELECT p.block_id FROM placements p JOIN sub ON p.parent_id = sub.id
+       UNION SELECT v.ref_block_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id JOIN sub ON bp.block_id = sub.id
+              WHERE v.ref_block_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM placements WHERE block_id = v.ref_block_id)
+     ) SELECT id FROM sub`,
+    { pluck: true },
+  ).all(root) as string[]
 }
 
 /**
@@ -140,23 +140,21 @@ function subtree(db: Database, root: string): string[] {
  */
 function seededCopies(db: Database, own: readonly string[]): string[] | null {
   const json = JSON.stringify(own)
-  const copies = db
-    .prepare(
-      'SELECT id FROM blocks WHERE template_source_id IN (SELECT value FROM json_each(?)) AND id NOT IN (SELECT value FROM json_each(?)) ORDER BY rowid',
-    )
-    .pluck()
-    .all(json, json) as string[]
+  const copies = statement(
+    db,
+    'SELECT id FROM blocks WHERE template_source_id IN (SELECT value FROM json_each(?)) AND id NOT IN (SELECT value FROM json_each(?)) ORDER BY rowid',
+    { pluck: true },
+  ).all(json, json) as string[]
   if (copies.length === 0) return []
   const isCopy = new Set(copies)
   for (const copy of copies) if (subtree(db, copy).some((id) => !isCopy.has(id))) return null
-  const edited = db
-    .prepare(
-      `SELECT 1 FROM blocks b WHERE b.id IN (SELECT value FROM json_each(?)) AND (
-         b.id IN (SELECT block_id FROM trash)
-         OR (SELECT COUNT(*) FROM placements WHERE block_id = b.id) > 1
-         OR EXISTS (SELECT 1 FROM block_property_values WHERE ref_block_id = b.id))`,
-    )
-    .get(JSON.stringify(copies))
+  const edited = statement(
+    db,
+    `SELECT 1 FROM blocks b WHERE b.id IN (SELECT value FROM json_each(?)) AND (
+       b.id IN (SELECT block_id FROM trash)
+       OR (SELECT COUNT(*) FROM placements WHERE block_id = b.id) > 1
+       OR EXISTS (SELECT 1 FROM block_property_values WHERE ref_block_id = b.id))`,
+  ).get(JSON.stringify(copies))
   return edited === undefined ? copies : null
 }
 
@@ -167,20 +165,18 @@ function seededCopies(db: Database, own: readonly string[]): string[] | null {
  */
 function ownedWhole(db: Database, root: string, ids: readonly string[], copies: readonly string[] = []): boolean {
   const ids_ = JSON.stringify(ids)
-  const [rootPlace] = db
-    .prepare('SELECT parent_id FROM placements WHERE block_id = ? AND parent_id NOT IN (?, ?)')
-    .pluck()
+  const [rootPlace] = statement(db, 'SELECT parent_id FROM placements WHERE block_id = ? AND parent_id NOT IN (?, ?)', { pluck: true })
     .all(root, LIBRARY_BLOCK_ID, FAVORITES_BLOCK_ID) as Array<string | null>
   const one = (sql: string) => {
-    const statement = db.prepare(sql)
+    const asked = statement(db, sql)
     const params: Record<string, string | null> = { ids: ids_ }
-    if (statement.source.includes('@root')) params['root'] = rootPlace ?? null
-    if (statement.source.includes('@copies')) params['copies'] = JSON.stringify(copies)
-    return statement.get(params) !== undefined
+    if (asked.source.includes('@root')) params['root'] = rootPlace ?? null
+    if (asked.source.includes('@copies')) params['copies'] = JSON.stringify(copies)
+    return asked.get(params) !== undefined
   }
   const IN = 'IN (SELECT value FROM json_each(@ids))'
   return (
-    db.prepare('SELECT 1 FROM blocks WHERE id = ?').get(root) !== undefined &&
+    statement(db, 'SELECT 1 FROM blocks WHERE id = ?').get(root) !== undefined &&
     // A row in the trash under it, a field's or a tag's block: as before.
     !one(`SELECT 1 FROM trash WHERE block_id ${IN}`) &&
     !one(`SELECT 1 FROM property_definitions WHERE id ${IN}`) &&
@@ -217,12 +213,11 @@ function ownedWhole(db: Database, root: string, ids: readonly string[], copies: 
  * row, so it can go for good, as a made row does.
  */
 function freshTag(db: Database, root: string, ids: readonly string[]): boolean {
-  const row = db
-    .prepare(`SELECT b.content FROM blocks b JOIN placements p ON p.block_id = b.id AND p.parent_id = ? WHERE b.id = ?`)
+  const row = statement(db, `SELECT b.content FROM blocks b JOIN placements p ON p.block_id = b.id AND p.parent_id = ? WHERE b.id = ?`)
     .get(TAGS_BLOCK_ID, root) as { content: string } | undefined
   if (row === undefined) return false
   const name = row.content
-  const any = (sql: string, ...args: unknown[]) => db.prepare(sql).get(...args) !== undefined
+  const any = (sql: string, ...args: unknown[]) => statement(db, sql).get(...args) !== undefined
   if (any('SELECT 1 FROM trash WHERE block_id = ?', root)) return false
   if (any('SELECT 1 FROM block_tags WHERE tag = ?', name)) return false
   if (any('SELECT 1 FROM tag_extends WHERE tag_id = ? OR parent_id = ?', root, root)) return false
@@ -235,7 +230,7 @@ function freshTag(db: Database, root: string, ids: readonly string[]): boolean {
   const under = ids.filter((id) => id !== root)
   if (under.length > 2) return false
   for (const id of under) {
-    const kind = db.prepare('SELECT kind FROM blocks WHERE id = ?').pluck().get(id) as string | null
+    const kind = statement(db, 'SELECT kind FROM blocks WHERE id = ?', { pluck: true }).get(id) as string | null
     if (kind !== FIELDS_KIND && kind !== TEMPLATE_KIND) return false
     if (any('SELECT 1 FROM placements WHERE parent_id = ?', id)) return false
   }
@@ -258,7 +253,7 @@ function read(db: Database, root: string, ids: readonly string[]): TakenRows {
   const json = JSON.stringify(ids)
   return {
     root,
-    tables: OWNED.map(([table, where]) => [table, db.prepare(`SELECT * FROM "${table}" WHERE ${where} ORDER BY rowid`).all({ ids: json }) as Row[]]),
+    tables: OWNED.map(([table, where]) => [table, statement(db, `SELECT * FROM "${table}" WHERE ${where} ORDER BY rowid`).all({ ids: json }) as Row[]]),
   }
 }
 
@@ -280,13 +275,13 @@ export function takeAwayMade(ctx: Ctx, blockId: string): 'taken' | 'trashed' {
   const ids = [...own, ...(copies ?? [])]
   const taken = read(db, blockId, ids)
   // A tag's colour is its own row; it goes and comes back with it, after its block.
-  if (tag) taken.tables.push(['tag_colors', db.prepare('SELECT * FROM tag_colors WHERE tag_id = ?').all(blockId) as Row[]])
+  if (tag) taken.tables.push(['tag_colors', statement(db, 'SELECT * FROM tag_colors WHERE tag_id = ?').all(blockId) as Row[]])
   // The nodes its fields held, filed while a field held them beside a row
   // (docs/plans/exact-clones.md, revised 2026-11-19).
   const named = valueTargets(db, ids)
   db.transaction(() => {
-    if (tag) db.prepare('DELETE FROM tag_colors WHERE tag_id = ?').run(blockId)
-    for (const [table, where] of [...OWNED].reverse()) db.prepare(`DELETE FROM "${table}" WHERE ${where}`).run({ ids: JSON.stringify(ids) })
+    if (tag) statement(db, 'DELETE FROM tag_colors WHERE tag_id = ?').run(blockId)
+    for (const [table, where] of [...OWNED].reverse()) statement(db, `DELETE FROM "${table}" WHERE ${where}`).run({ ids: JSON.stringify(ids) })
     reconcileLibraryFilingOf(ctx, named.filter((id) => !ids.includes(id)))
   })()
   const map = heldOf(db)
@@ -313,7 +308,7 @@ export function bringBack(ctx: Ctx, blockId: string): RestoredBlock {
     for (const [table, rows] of taken.tables) {
       for (const row of rows) {
         const columns = Object.keys(row)
-        db.prepare(`INSERT INTO "${table}" (${columns.map((c) => `"${c}"`).join(', ')}) VALUES (${columns.map((c) => `@${c}`).join(', ')})`).run(row)
+        statement(db, `INSERT INTO "${table}" (${columns.map((c) => `"${c}"`).join(', ')}) VALUES (${columns.map((c) => `@${c}`).join(', ')})`).run(row)
       }
     }
   })()

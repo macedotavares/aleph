@@ -15,6 +15,7 @@ import type {
 import { TAGS_BLOCK_ID, TEMPLATE_KIND } from '@aleph/org'
 import { createBlock, ensureTagContainer, getTagContainer } from './blocks.js'
 import { AppError, nowMs, type Ctx } from './context.js'
+import { statement } from '../db/statements.js'
 import { positionAfterLast } from './positions.js'
 import { isPropertyDefinition } from './properties-anchor.js'
 
@@ -25,13 +26,12 @@ interface PlacementRow {
 }
 
 function tagName(ctx: Ctx, tagBlockId: string): string | null {
-  const row = ctx.db
-    .prepare(
-      'SELECT b.content FROM blocks b JOIN placements p ON p.block_id = b.id ' +
-        'WHERE b.id = ? AND p.parent_id = ? AND b.id NOT IN (SELECT block_id FROM trash)',
-    )
-    .pluck()
-    .get(tagBlockId, TAGS_BLOCK_ID) as string | undefined
+  const row = statement(
+    ctx.db,
+    'SELECT b.content FROM blocks b JOIN placements p ON p.block_id = b.id ' +
+      'WHERE b.id = ? AND p.parent_id = ? AND b.id NOT IN (SELECT block_id FROM trash)',
+    { pluck: true },
+  ).get(tagBlockId, TAGS_BLOCK_ID) as string | undefined
   return row === undefined || row === '' ? null : row
 }
 
@@ -43,13 +43,12 @@ function tagName(ctx: Ctx, tagBlockId: string): string | null {
  */
 export function isTagContainerOnTag(ctx: Ctx, blockId: string, kinds: readonly string[]): boolean {
   return (
-    ctx.db
-      .prepare(
-        'SELECT 1 FROM blocks c JOIN placements p ON p.block_id = c.id JOIN placements t ON t.block_id = p.parent_id ' +
-          `WHERE c.id = ? AND c.kind IN (${kinds.map(() => '?').join(', ')}) AND t.parent_id = ? ` +
-          'AND p.parent_id NOT IN (SELECT block_id FROM trash)',
-      )
-      .get(blockId, ...kinds, TAGS_BLOCK_ID) !== undefined
+    statement(
+      ctx.db,
+      'SELECT 1 FROM blocks c JOIN placements p ON p.block_id = c.id JOIN placements t ON t.block_id = p.parent_id ' +
+        `WHERE c.id = ? AND c.kind IN (${kinds.map(() => '?').join(', ')}) AND t.parent_id = ? ` +
+        'AND p.parent_id NOT IN (SELECT block_id FROM trash)',
+    ).get(blockId, ...kinds, TAGS_BLOCK_ID) !== undefined
   )
 }
 

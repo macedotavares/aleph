@@ -19,6 +19,7 @@ import type { Ctx } from './context.js'
 import { deleteDecision, fileIfUnplaced, placesOutsideLibrary } from './library-filing.js'
 import { bareRow, removeForGood, removePlacement } from './placements.js'
 import { trashBlock } from './trash.js'
+import { statement } from '../db/statements.js'
 import { libraryNodeUsage } from './library-dissolve.js'
 import { noteCopyTakenOut } from './template-declines.js'
 
@@ -87,7 +88,7 @@ function unpinIfPlaceless(ctx: Ctx, blockId: string): { placementId: string; pos
 export function deleteRenderings(ctx: Ctx, placementIds: readonly string[]): Array<DeletedRendering | null> {
   return ctx.db.transaction(() =>
     placementIds.map((id) => {
-      if (ctx.db.prepare('SELECT 1 FROM placements WHERE id = ?').get(id) === undefined) return null
+      if (statement(ctx.db, 'SELECT 1 FROM placements WHERE id = ?').get(id) === undefined) return null
       return ctx.db.transaction(() => deleteRendering(ctx, id))()
     }),
   )()

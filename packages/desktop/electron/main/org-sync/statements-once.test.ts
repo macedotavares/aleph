@@ -10,8 +10,10 @@ import { describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { randomUUID } from 'node:crypto'
 import type { Database } from 'better-sqlite3'
 import { TEMPLATE_KIND } from '@aleph/org'
+import { generateNKeysBetween, newBlockId, type OutlineOp } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import {
   addTag,
@@ -23,9 +25,12 @@ import {
   renameTag,
 } from '../services/blocks.js'
 import type { Ctx } from '../services/context.js'
+import { deleteRenderings } from '../services/delete-rendering.js'
 import { reconcileSubtree } from '../services/library-filing.js'
+import { applyOutlineEdit } from '../services/outline-edit.js'
+import { setTagTask } from '../services/tag-tasks.js'
 import { setTagExtends } from '../services/tag-extends.js'
-import { restoreBlock, trashBlock } from '../services/trash.js'
+import { restoreBlock, restoreBlocks, trashBlock } from '../services/trash.js'
 import { loadWorkspace } from './load.js'
 import { serializeWorkspace } from './sync.js'
 
@@ -46,7 +51,7 @@ function org(n: number): string {
 }
 
 /** Statements prepared by `op`, after the load when `op` is given; by the load otherwise. */
-function prepares(n: number, op?: (ctx: Ctx) => void): number {
+function prepares(n: number, op?: (ctx: Ctx, n: number) => void): number {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-statements-once-'))
   const db = openDatabase(dir)
   try {
@@ -62,7 +67,7 @@ function prepares(n: number, op?: (ctx: Ctx) => void): number {
     loadWorkspace(db, org(n))
     if (op !== undefined) {
       counting()
-      op({ db: db as Database, requestOrgSync: () => {} })
+      op({ db: db as Database, requestOrgSync: () => {} }, n)
     }
     return count
   } finally {
@@ -90,6 +95,58 @@ const OPERATIONS: Array<[string, (ctx: Ctx) => void]> = [
   ['a full render', ctx => void serializeWorkspace(ctx.db)],
 ]
 
+// A large write of your own (EA15b part 3, docs/plans/ea15-the-budgets.md):
+// a row's making prepared three statements a row (640 ms a thousand rows at
+// 100,000 blocks), its taking away one a table a row (1,731 ms), a box one a
+// row.
+const HOME = '00000000-0000-0000-0000-000000000008'
+
+/** `n` rows made under Home in one outline edit, as a paste at the key makes them. */
+function make(ctx: Ctx, n: number): Array<{ blockId: string; placementId: string; position: string }> {
+  const at = Date.now()
+  const rows = generateNKeysBetween('a5', null, n).map((position, i) => ({ blockId: newBlockId(at + i), placementId: randomUUID(), position }))
+  const ops: OutlineOp[] = rows.map((r, i) => ({ kind: 'create', ...r, parentId: HOME, content: `row ${i}`, at, task: null }))
+  applyOutlineEdit(ctx, { ops })
+  return rows
+}
+
+/** The undo of their making, last row first, as the window sends it. */
+function unmake(ctx: Ctx, rows: ReturnType<typeof make>): void {
+  applyOutlineEdit(ctx, { ops: [...rows].reverse().map((r) => ({ kind: 'trash', blockId: r.blockId, placementId: r.placementId, parentId: HOME, made: true })) })
+}
+
+const LARGE_WRITES: Array<[string, (ctx: Ctx, n: number) => void]> = [
+  ['an outline edit making n rows', (ctx, n) => void make(ctx, n)],
+  ['its undo', (ctx, n) => unmake(ctx, make(ctx, n))],
+  [
+    'its redo',
+    (ctx, n) => {
+      const rows = make(ctx, n)
+      unmake(ctx, rows)
+      applyOutlineEdit(ctx, { ops: rows.map((r) => ({ kind: 'restore', blockId: r.blockId, placementId: r.placementId, parentId: HOME, position: r.position })) })
+    },
+  ],
+  [
+    'a selection of n rows deleted, then restored',
+    (ctx, n) => {
+      const rows = make(ctx, n)
+      const answers = deleteRenderings(ctx, rows.map((r) => r.placementId))
+      expect(answers.every((a) => a?.kind === 'trashed')).toBe(true)
+      restoreBlocks(ctx, rows.map((r) => r.blockId))
+      expect(ctx.db.prepare('SELECT COUNT(*) FROM trash').pluck().get()).toBe(0)
+    },
+  ],
+  [
+    'deleting a tag whose task setting gives each of n rows a box',
+    (ctx, n) => {
+      setTagTask(ctx, WORK, { mode: 'on', fieldId: null, doneId: null, todoId: null })
+      expect(ctx.db.prepare('SELECT COUNT(*) FROM blocks WHERE task_state IS NOT NULL').pluck().get()).toBe(n)
+      deleteTag(ctx, 'work')
+      expect(ctx.db.prepare('SELECT COUNT(*) FROM blocks WHERE task_state IS NOT NULL').pluck().get()).toBe(0)
+    },
+  ],
+]
+
 describe('statements are prepared once, whatever the size', () => {
   it('a load', () => {
     expect(prepares(200)).toBe(prepares(100))
@@ -97,5 +154,9 @@ describe('statements are prepared once, whatever the size', () => {
 
   it.each(OPERATIONS)('%s', (_label, op) => {
     expect(prepares(200, op)).toBe(prepares(100, op))
+  })
+
+  it.each(LARGE_WRITES)('%s', (_label, op) => {
+    expect(prepares(60, op)).toBe(prepares(20, op))
   })
 })

@@ -431,12 +431,13 @@ export function addTag(ctx: Ctx, blockId: string, tag: string): AddedTag {
   const { db } = ctx
   const now = nowMs()
   const wasTask = makesTaskNow(db, [blockId])
-  const carried = db.prepare('SELECT tag FROM block_tags WHERE block_id = ?').pluck().all(blockId) as string[]
+  const carried = statement(db, 'SELECT tag FROM block_tags WHERE block_id = ?', { pluck: true }).all(blockId) as string[]
   // Put on afresh, the tag gives the block every row of its Templates: the
   // rows the block kept out come back, and the undo puts the record back
   // (docs/plans/template-rows-you-delete.md).
   const undeclined = carried.includes(tag) ? [] : undeclineForTag(ctx, blockId, tag, carried)
-  db.prepare(
+  statement(
+    db,
     'INSERT OR REPLACE INTO block_tags (block_id, tag, created_at) VALUES (?, ?, ?)',
   ).run(blockId, tag, now)
   // A tag that makes tasks gives the block its box (T9).
@@ -1664,13 +1665,14 @@ export function createBlock(
   const blockId = given.id ?? newBlockId(createdAt)
   const placementId = given.placementId ?? randomUUID()
 
-  db.prepare(
+  statement(
+    db,
     'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
   ).run(blockId, content, blockType, createdAt, now)
   // A row an app made through a connection you turned on says so
   // (docs/plans/mcp-and-api.md, F6).
-  if (ctx.actor !== undefined) db.prepare('UPDATE blocks SET origin = ? WHERE id = ?').run(`mcp ${ctx.actor}`, blockId)
-  else if (given.origin !== undefined) db.prepare('UPDATE blocks SET origin = ? WHERE id = ?').run(given.origin, blockId)
+  if (ctx.actor !== undefined) statement(db, 'UPDATE blocks SET origin = ? WHERE id = ?').run(`mcp ${ctx.actor}`, blockId)
+  else if (given.origin !== undefined) statement(db, 'UPDATE blocks SET origin = ? WHERE id = ?').run(given.origin, blockId)
   if (underProperties) ensureDefinitionRow(db, blockId, now)
 
   // `parentId = null` means "orphan block, not placed in the tree" —
@@ -1679,7 +1681,8 @@ export function createBlock(
   // that case; callers that want a tree node must pass a real parent.
   let placementCount = 0
   if (parentId !== null) {
-    db.prepare(
+    statement(
+      db,
       'INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)',
     ).run(placementId, blockId, parentId, position, now)
     placementCount = 1

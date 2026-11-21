@@ -17,13 +17,14 @@ import { isTagContainerOnTag } from './tag-containers.js'
 import { joinTag } from './tag-join.js'
 import { blocksAtOrBelow } from './tag-lineage.js'
 import { settleTrashHeld } from './trash-held.js'
+import { statement } from '../db/statements.js'
 import { rebindKeysTo } from './adhoc-properties.js'
 import { isCopyDeclined, noteCopyBroughtBack, noteCopyTakenOut } from './template-declines.js'
 
 export function trashBlock(ctx: Ctx, blockId: string): void {
   // A block gone for good has nothing to trash: a redo reaching a tag a
   // restore joined into another (`joinRestoredTag`).
-  if (ctx.db.prepare('SELECT 1 FROM blocks WHERE id = ?').get(blockId) === undefined) return
+  if (statement(ctx.db, 'SELECT 1 FROM blocks WHERE id = ?').get(blockId) === undefined) return
   // A tag holds its Fields from the start, and they go with it.
   if (isTagContainerOnTag(ctx, blockId, [FIELDS_KIND])) throw AppError.invalidInput('A tag’s Fields go with the tag.')
   const now = nowMs()
@@ -31,8 +32,7 @@ export function trashBlock(ctx: Ctx, blockId: string): void {
   // reachable; reconciled after, so they see the block as gone.
   const fieldsParents = fieldsParentsOfBlock(ctx, blockId)
 
-  ctx.db
-    .prepare('INSERT OR REPLACE INTO trash (block_id, trashed_at) VALUES (?, ?)')
+  statement(ctx.db, 'INSERT OR REPLACE INTO trash (block_id, trashed_at) VALUES (?, ?)')
     .run(blockId, now)
 
   cascadeTrashTemplateCopies(ctx, blockId, now)
@@ -73,22 +73,20 @@ export function cascadeTrashTemplateCopies(ctx: Ctx, sourceId: string, now: numb
   // ran out of memory.
   const seen = new Set<string>()
   // Prepared once: the walk asks them of every block in the subtree.
-  const childrenOf = db.prepare('SELECT block_id FROM placements WHERE parent_id = ?').pluck()
-  const copiesOf = db
-    .prepare('SELECT id FROM blocks WHERE template_source_id = ? AND id NOT IN (SELECT block_id FROM trash)')
-    .pluck()
-  const placementCountOf = db.prepare('SELECT COUNT(*) FROM placements WHERE block_id = ?').pluck()
-  const valueRefsOf = db.prepare('SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = ?').pluck()
-  const userChildrenOf = db
-    .prepare(
-      'SELECT COUNT(*) FROM placements p ' +
-        'JOIN blocks b ON b.id = p.block_id ' +
-        'WHERE p.parent_id = ? ' +
-        'AND b.template_source_id IS NULL ' +
-        'AND b.id NOT IN (SELECT block_id FROM trash)',
-    )
-    .pluck()
-  const trash = db.prepare('INSERT OR REPLACE INTO trash (block_id, trashed_at) VALUES (?, ?)')
+  const childrenOf = statement(db, 'SELECT block_id FROM placements WHERE parent_id = ?', { pluck: true })
+  const copiesOf = statement(db, 'SELECT id FROM blocks WHERE template_source_id = ? AND id NOT IN (SELECT block_id FROM trash)', { pluck: true })
+  const placementCountOf = statement(db, 'SELECT COUNT(*) FROM placements WHERE block_id = ?', { pluck: true })
+  const valueRefsOf = statement(db, 'SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = ?', { pluck: true })
+  const userChildrenOf = statement(
+    db,
+    'SELECT COUNT(*) FROM placements p ' +
+      'JOIN blocks b ON b.id = p.block_id ' +
+      'WHERE p.parent_id = ? ' +
+      'AND b.template_source_id IS NULL ' +
+      'AND b.id NOT IN (SELECT block_id FROM trash)',
+    { pluck: true },
+  )
+  const trash = statement(db, 'INSERT OR REPLACE INTO trash (block_id, trashed_at) VALUES (?, ?)')
   for (;;) {
     const src = frontier.pop()
     if (src === undefined) break
@@ -115,12 +113,10 @@ export function cascadeTrashTemplateCopies(ctx: Ctx, sourceId: string, now: numb
 }
 
 export function restoreBlock(ctx: Ctx, blockId: string): RestoredBlock {
-  const trashedAt = ctx.db
-    .prepare('SELECT trashed_at FROM trash WHERE block_id = ? AND root_id IS NULL')
-    .pluck()
+  const trashedAt = statement(ctx.db, 'SELECT trashed_at FROM trash WHERE block_id = ? AND root_id IS NULL', { pluck: true })
     .get(blockId) as number | undefined
   if (trashedAt === undefined) throw AppError.notFound(blockId)
-  ctx.db.prepare('DELETE FROM trash WHERE block_id = ? AND root_id IS NULL').run(blockId)
+  statement(ctx.db, 'DELETE FROM trash WHERE block_id = ? AND root_id IS NULL').run(blockId)
   // The rows it held come back with it, before anything below asks what is
   // live: a clone under one of them was filed as if it stood in one place
   // fewer (EA13d).
@@ -148,9 +144,7 @@ export function restoreBlock(ctx: Ctx, blockId: string): RestoredBlock {
   // A restored tag is live again. Its colour row survived the trash; one
   // whose row is gone takes a colour here (docs/plans/tag-colours.md).
   const isTag =
-    (ctx.db
-      .prepare('SELECT EXISTS(SELECT 1 FROM placements WHERE block_id = ? AND parent_id = ?)')
-      .pluck()
+    (statement(ctx.db, 'SELECT EXISTS(SELECT 1 FROM placements WHERE block_id = ? AND parent_id = ?)', { pluck: true })
       .get(blockId, TAGS_BLOCK_ID) as number | undefined) ?? 0
   if (isTag !== 0) {
     ensureTagColors(ctx.db)
@@ -175,15 +169,13 @@ export function restoreBlock(ctx: Ctx, blockId: string): RestoredBlock {
  */
 function cascadedCopies(ctx: Ctx, blockId: string, trashedAt: number): string[] {
   const { db } = ctx
-  const childrenOf = db
-    .prepare('SELECT block_id FROM placements WHERE parent_id = ? AND block_id NOT IN (SELECT block_id FROM trash)')
-    .pluck()
-  const copiesOf = db
-    .prepare(
-      'SELECT b.id FROM blocks b JOIN trash t ON t.block_id = b.id ' +
-        'WHERE b.template_source_id = ? AND t.root_id IS NULL AND t.trashed_at = ? ORDER BY b.rowid',
-    )
-    .pluck()
+  const childrenOf = statement(db, 'SELECT block_id FROM placements WHERE parent_id = ? AND block_id NOT IN (SELECT block_id FROM trash)', { pluck: true })
+  const copiesOf = statement(
+    db,
+    'SELECT b.id FROM blocks b JOIN trash t ON t.block_id = b.id ' +
+      'WHERE b.template_source_id = ? AND t.root_id IS NULL AND t.trashed_at = ? ORDER BY b.rowid',
+    { pluck: true },
+  )
   const out: string[] = []
   const seen = new Set<string>()
   const frontier = [blockId]
@@ -205,18 +197,15 @@ function cascadedCopies(ctx: Ctx, blockId: string, trashedAt: number): string[] 
  */
 function joinRestoredTag(ctx: Ctx, blockId: string): string | null {
   const { db } = ctx
-  const name = db
-    .prepare('SELECT b.content FROM blocks b JOIN placements p ON p.block_id = b.id WHERE b.id = ? AND p.parent_id = ?')
-    .pluck()
+  const name = statement(db, 'SELECT b.content FROM blocks b JOIN placements p ON p.block_id = b.id WHERE b.id = ? AND p.parent_id = ?', { pluck: true })
     .get(blockId, TAGS_BLOCK_ID) as string | undefined
   if (name === undefined || name === '') return null
-  const live = db
-    .prepare(
-      'SELECT b.id FROM blocks b JOIN placements p ON p.block_id = b.id ' +
-        'WHERE p.parent_id = ? AND b.content = ? AND b.id != ? AND b.id NOT IN (SELECT block_id FROM trash) ORDER BY p.position, p.rowid',
-    )
-    .pluck()
-    .get(TAGS_BLOCK_ID, name, blockId) as string | undefined
+  const live = statement(
+    db,
+    'SELECT b.id FROM blocks b JOIN placements p ON p.block_id = b.id ' +
+      'WHERE p.parent_id = ? AND b.content = ? AND b.id != ? AND b.id NOT IN (SELECT block_id FROM trash) ORDER BY p.position, p.rowid',
+    { pluck: true },
+  ).get(TAGS_BLOCK_ID, name, blockId) as string | undefined
   if (live === undefined) return null
   const now = nowMs()
   joinTag(ctx, now, live, blockId, name)
