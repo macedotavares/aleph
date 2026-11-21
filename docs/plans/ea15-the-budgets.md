@@ -1218,6 +1218,414 @@ The budget is read against the main process's time, as this plan's tables are; a
 
 The plan's other expectations met otherwise: the edit's end at 28k is 184 ms where it expected under 100; the 20.1 MB month takes 89 holders a step at 28 to 36 ms where it expected 73 at 35 to 45. Next: part 2e (a step renders, a save lands about once a second), measured first, with the first step's cold reads and History's scan off the main process beside it; F8 and F9 stay filed apart.
 
+### Part 2e: a catch-up's steps render and one save a second lands them; its first steps start small; History's scan leaves the main process (planned 2026-11-21)
+
+Your answer of 2026-11-20 chose B for the bytes a catch-up lands (E40). This piece builds it, with the two misses Part 2d's probe left and History's hold after the catch-up. The rename is `terminado` at 100k: 14,132 holders, the largest file `library/2026-10.org` at 20.2 MB. The budgets are 250 ms for a gesture or a hold and 50 ms for a catch-up step. For scale, a frame is 16 ms and a delay feels slow from about 100 ms.
+
+What changes for you: nothing in Aleph's window. In the folder, a rename writes each file holding its rows once or a few times, where the largest file was written once a step. At your size every such file is written once, as today. No migration, `LOAD_VERSION` stays, no new file. Desktop only.
+
+One bug on main was found and confirmed by a run, and goes first (F10): during a catch-up, a step's save writes over a file edited outside Aleph in the moments before it.
+
+#### Read and measured
+
+**What ran (2026-11-21, in a scratch worktree at d0ea8bc4, removed after; results kept in the scratchpad's `ea15b-2e/results/`):**
+1. Part 2d's probe results read again by statement and by scope (28k, 56k, 100k), and its two 56k CPU profiles.
+2. A prototype of this plan: `results/prototype.patch`.
+3. A bench of the writer alone on the prototype (`results/zz-2e-bench.test.ts`), at 28k and 56k: steps render, and a save lands every step (as built) or about once a second.
+4. The probe (`audit/rename.spec.ts`) on builds of the prototype: 28k once, 56k twice (profiled with History's scan on the main process; then with the scan in the jobs process), 100k once.
+5. The tests this plan names, written on the prototype and passing there, beside the existing files of the writer, the session, the role, the reload, the open and History.
+6. F10 on a scratch copy of main: its test fails before step 1's change and passes after, with `labels-catch-up`, `session-history` and `live-reload` (36 tests).
+
+**The writer alone (bench).** A step costs the same either way. The landing's render takes the texts as they stand: 0.3 to 0.6 ms.
+
+| | 28k, a save a step | 28k, a save a second | 56k, a save a step | 56k, a save a second |
+|---|---|---|---|---|
+| Rendered steps, median / slowest | 17, 19.8 / 30.7 ms | 17, 21.0 / 35.8 ms | 36, 24.0 / 35.1 ms | 36, 24.2 / 35.8 ms |
+| Landings | 17 | 2 | 36 | 3 |
+| Bytes landed | 61.4 MB | 10.0 MB | 272.3 MB | 30.7 MB |
+| The largest file | 5.4 MB, 9 times | once | 10.8 MB, 21 times | twice |
+| The catch-up, simulated | 1.19 s | 0.80 s | 3.08 s | 1.80 s |
+
+Every file equalled a full render at the end of each run, and `labels_behind` was empty.
+
+**The app (probe on the prototype).** No divergence, no trash lag and no failed save thread in any run.
+
+| | 28k (3,770 holders) | 56k (7,538), two runs | 100k (14,132) | Budget | Part 2d at 100k |
+|---|---|---|---|---|---|
+| A word typed: longest hold | 58 ms | 43 / 85 ms | 184 ms | 250 ms | 191 ms |
+| The edit's end and the catch-up: longest hold | 146 ms, scan on main | 357 ms profiled, scan on main / 54 ms, scan in the job | 72 ms | 250 ms | 460 ms |
+| Steps, median / slowest on the main process | 21 / 31 ms | 24 / 34 and 22 / 31 ms | 24 / **62** ms | 50 ms | 31 / 180 ms |
+| Steps past 50 ms | 0 | 0 / 0 | 1 of 130 | 0 | 2 of 120 |
+| The first rendered step | 24 ms | 17 ms | 14 ms | 50 ms | 57 ms |
+| Landings, each on the main process | 2: 12, 14 ms | 3: 13 to 24 ms | 7: 7 to 30 ms | 50 ms | 112, one a step |
+| Bytes landed in the folder | 11.1 MB | 30.8 MB | 126.0 MB | | 1,792 MB |
+| The largest file | 5.4 MB, once | 10.8 MB, twice | 20.2 MB, 5 times | | 20.1 MB, 81 times |
+| First step to last landing | 0.94 s | 2.1 s | 6.3 s | | 11.0 s |
+| Commits to the document's database | not read | 6 (72 before) | 14, 4 ms in all (224, 193 ms before) | | |
+
+**What the numbers say.**
+- **E40.** Rendering a step into the writer's kept file and landing later costs the main process nothing more a step. At 100k the folder took 126 MB where it took 1,792 MB, and the catch-up ended in 6.3 s where it took 11.0 s, since a step no longer waits for its own landing (about 50 ms of bytes and writes off the main process at 20 MB).
+- **The first step's cold reads.** A bench with the index reopened shows every part of the first step at about twice its warm cost: the statements 20.4 ms against 9.9, the walk 8.7 against 3.6, `loadFiles` 12.1 against 6.8, `planStep` 6.4 against 3.7. The cost follows the rows read, so a smaller first step fits: 60 holders, then 120. In the app the first rendered step took 17 ms at 56k and 14 ms at 100k.
+- **Steps across several small files.** Each file beyond the first costs about 5 ms, which the model did not count: at 56k a step in four files took 34 ms against 21 in one, at 100k three files 36 against 25. With 5 ms a file in the model, those steps took 16 to 36 ms at 100k.
+- **The 180 ms step, by Part 2d's counters.** Each landing's tick calls `document.rendered()`, and each save's log tick `document.saved()`: each writes one row of `meta` in `document.db`, a commit with a sync of its own. That statement took 0.18 ms a run at 28k (34 runs), 0.25 ms at 56k (72 runs) and 0.86 ms at 100k (224 runs, 193 ms). The excess at 100k, about 140 ms, is the slow step's own excess. No other statement shows one. The folder was taking 180 MB a second at the time, and as much again in Aleph's copies. With a landing a second the same statement ran 14 times in 4 ms. No profile of that run exists, so this is read from the counters.
+- **History's version after the catch-up.** The profile at 56k: the texts' bytes made in one tick, 35 ms; then one run of 303 ms holding `scanFile` 182 ms, `parseBatch` 39 ms (34 of it encoding git's answer again), the answer's decoding 11 ms and 31 ms of garbage collection. The scan reads each changed file's text before and after to name the blocks and pages in the commit's message. With the scan in the jobs process, the longest hold from the edit's end to the version's end was 54 ms at 56k and 72 ms at 100k. The job's answer matched the commit's own scan on a version of 4,002 changed blocks.
+- **One step of 130 took 62 ms at 100k**, the eighth of twelve steps of 224 holders on the 7.8 MB month. Six steps in a row ran slow there (50, 62, 39, 34, 34, 38 ms, where their neighbours took 27 to 29). No profile was taken. Another agent's test run began three minutes after it, and its build may have overlapped. See Risks.
+
+**Found on the way.**
+- **F10, on main, confirmed by a run.** A catch-up step saves with no look at the folder (`armCatchUp` calls `save` directly; every other save goes through `saveOrMerge`, which reloads a changed file first). The watch reloads a changed file 300 ms after its last event, and steps run 20 ms apart. An edit saved in Emacs to a file a later step writes is written over, and History holds no version of it. The test: steps of one holder, January written three holders in, a title changed outside, 60 ms on: the title is gone. In your workspace the window is the second or two after a rename of a node many rows name.
+- **F11, read from the code, no run.** The hand-over's flush (`roleHooks.flush`) saves an unsaved edit with no look at the folder either. Left as it is, filed.
+- **E41, for the ledger.** The document's database takes a commit with a sync of its own at each save's landing and at each save's log tick. Left as it is, filed.
+- **The read of a large file's copy** took 45 ms for 20.2 MB at 100k (25 ms in Part 2d's run), on the main process, once a file a catch-up.
+- **Main moved.** Since d0ea8bc4 every heading writes `:CREATED:` again (6a1e4e88), so files are larger. The executor's probe gives the numbers on main.
+
+#### Goal and non-goals
+
+**Goal.** At 100k (showoff grown, the probe's rename of `terminado`):
+- one rename lands the largest file 6 times or fewer and 150 MB or less in all (5 times and 126 MB on the prototype);
+- the main process's longest hold from the edit's end through History's version is 250 ms or less (72 ms on the prototype);
+- every catch-up step and every landing is 50 ms or less on the main process, the first rendered step included;
+- typing stays 250 ms or less (184 ms);
+- before the catch-up's end every file equals a full render but for its holders' labels, and after it every file equals a full render, the trash file included.
+
+**At every size:**
+- a file changed outside Aleph is read before a catch-up's save, and never written over by one (F10);
+- no version of History holds a file half caught up;
+- a quit, a crash, a relaunch and a rebuild from the files hold as `labels-catch-up.test.ts` holds them today.
+
+**Non-goals.**
+- E39, the reads a node's save still makes of its holders.
+- A file past about 27 MB: its render alone passes a step's time.
+- The document's database and its syncs (E41), and the hand-over's flush (F11): filed.
+- The cost model's other constants. `targetMs` stays 40.
+- F8 and F9 of Part 2d. Part 3 onwards. The phone.
+
+#### Decisions already made
+
+**The fix that goes first.**
+
+1. **A catch-up's save asks the folder first, as every other save does.** In the timer path it calls `reloadFromFile`; a file still being written outside makes it wait 300 ms, three times at most, and no step runs meanwhile. Where the process is held (`catchUpNow`), a close with a file changed outside leaves the catch-up to the next launch, and History's opening reloads the file first.
+   - Reason: LR1's rule, a file changed outside Aleph is never written over. Measured: one folder listing, about 1 ms at 56k and 100k.
+   - Where: `workspace-session.ts`: `landSteps`, `landWaited`, `armCatchUp`, `catchUpNow`, `settleVersion`.
+
+**What a step does (E40).**
+
+2. **A step renders its holders into the writer's kept files and writes nothing.** `stepLabels` returns `'rendered'` where it returned `'marked'`.
+   - Reason: the bench. The step's time is unchanged, and the bytes fall ninefold at 56k and fourteenfold at 100k.
+3. **Nothing new reaches the disk or the index.** The new state lives in the writer: `relabel` (file to holders, as today) and `unsaved` (file to the kept file whose text holds them). `labels_behind` lists a node until the landing of the save that wrote its last holder, as today.
+   - A crash loses up to a second of rendering and no data: the next launch starts each listed node's holders again, and a file already caught up renders to the text it holds.
+   - So the note, the copies, the records, History's versions and the trash file read the same states as in Part 2d.
+4. **The writer keeps every unsaved file until a save takes it** (`keep` passes over it), whatever the bound of four files. A step looks its file up among the unsaved first.
+   - Reason: a file let go would start again from its copy and lose the rows rendered into it.
+5. **Any save takes everything the steps rendered.** `render()` adds the unsaved files to its files. When its drain recorded no write and no file was forced, each unsaved file's text is taken as it stands. Otherwise each is rendered again by heading with what it heard, as any kept file is.
+   - Reason: with nothing written since the step, the index reads as it did then. Measured 0.3 to 0.6 ms where a render of the file costs its size.
+6. **`changed()` says writes alone again; `ahead()` says the steps rendered rows, or finished a node, that no render has taken.** `labelsBehind()` is true while `ahead()` is, so the idle check, History's next version, the rebuild behind the window, the reload and the quit's check wait as they wait today.
+   - Reason: a write that changes nothing the files hold must not start a save because steps are ahead.
+7. **A step records the name it renders** in `labels_behind_names` when it starts a node's catch-up.
+   - Reason: Part 2d's rule that every name a holder's file can hold is recorded, kept true for a render made outside `render()`.
+8. **`stepLabels` returns null when no holder is left to render.** A node whose last holder is rendered waits in `stepped` for the save, and later steps pass over it.
+
+**When the session lands.**
+
+9. **What the steps rendered lands: 1,000 ms after the first step that rendered since the last save's render; or once 8 files are ahead; or when a step returns null with rows ahead; and with any other save** (a write's, a reload's, the quit's, the hand-over's).
+   - Reason for the second: your answer. Reason for 8 files: the writer holds each until its save, so the bound keeps its memory to two steps' worth of small files.
+   - Where: `CATCH_UP_LAND_MS`, `CATCH_UP_LAND_FILES`, `aheadSince`, `landDue`.
+10. **Steps wait for a save in flight, and the gap between steps stays 20 ms**, as today.
+11. **A quit lands what is rendered in its final save, steps for half its hold with the same landings, and lands the last of them before the process goes on.** History's opening takes a step a turn with the same landings. The hand-over writes the catch-up whole.
+12. **The log says each rendered step and each landing**, and the probe reads both.
+
+**The first steps.**
+
+13. **A node's first rendering step takes 60 holders at most, its second 120** (`firstHolders: 60`, `Catching.steps`).
+14. **Each file a step renders costs 5 ms in the model** (`fileMs: 5`), and `fixedMs` goes from 6 to 1, so a step in one file plans as before.
+
+**History.**
+
+15. **A large version's scan runs in the jobs process.** New job kind `scan` (`history/version-scan.ts`): it reads both sides' blobs from the repo, 16 files a call of git, and answers each file's node, changed blocks and pages. "Large" is 1,048,576 characters of new text among the changed files (`SCAN_JOB_CHARS`).
+    - Reason: a utility process has a heap of its own (Part 8), and nothing large crosses.
+16. **The scan runs beside the jobs' queue.** The host forks it at once.
+    - Reason: History's opening waits for the version, and a rebuild behind the window holds the queue for 17 s at 100k.
+17. **A scan that fails, a host without jobs, and a commit that holds the process (quit, switch) scan as today.**
+18. **The commit writes its texts one a turn** (`drive`), so one tick encodes one file: 33 ms for 20 MB under Electron.
+
+**The rest.**
+
+19. **The prototype patch is a reference. Where it and this plan differ, the plan rules.** The patch carries three environment switches for measuring (`ALEPH_CATCH_UP_LAND_MS`, `ALEPH_FIRST_HOLDERS`, `ALEPH_NO_OUTSIDE_CHECK`), an earlier `landSteps`, the probe's old kind name `'marked'`, and scratch tests named `zz-`. None of those is built.
+
+#### Ordered steps
+
+Work in a worktree of your own (docs/testing.md, Working in a worktree): `git worktree add .claude/worktrees/ea15b-2e main`, then `bash packages/desktop/scripts/worktree-deps.sh`. Stage only your own files. Paths are under `packages/desktop/electron/main/` unless they say otherwise. Run every test from the worktree's `packages/desktop`. The reference files are in `/private/tmp/claude-501/-Users-migueltavares-Documents-claude-aleph/ebff0164-b621-49a0-9448-c19e967c103a/scratchpad/ea15b-2e/results/`. If that folder is gone, build from this text.
+
+1. **A catch-up's save asks the folder first (F10).** Reference: `step1-f10.patch` and `step1-labels-steps.test.ts`, both run on main.
+   - **Code, `workspace-session.ts`:**
+     - Beside `catchTimer`: `let landWaited = 0`, documented "a catch-up's save waited for a file still being written outside Aleph, this many times".
+     - After `catchUpNow`, add:
+       ```ts
+       const landSteps = (at: number) => {
+         const found = reloadFromFile(landWaited >= WATCH_WAITS)
+         // A write still in progress outside: the save waits for it, and no step runs before it.
+         if (found === 'wait') {
+           landWaited++
+           return armCatchUp(WATCH_SETTLE_MS)
+         }
+         landWaited = 0
+         // A load that failed left the index as it was: the watch's next reload goes on.
+         if (found === 'failed') return
+         // The reload's own save took the marks; the next step follows.
+         if (found === 'reloaded') return armCatchUp()
+         if (writer.changed()) save('aleph', false, true, at)
+         else armCatchUp()
+       }
+       ```
+     - In `armCatchUp`'s timer, the lines from `const at` to the `'marked'` line become:
+       ```ts
+       const at = performance.now()
+       // A save that waited for the folder goes before any more steps.
+       if (landWaited > 0) return landSteps(at)
+       const step = writer.stepLabels()
+       if (step === null) return caughtUp(false)
+       if (step === 'marked') return landSteps(at)
+       ```
+     - `catchUpNow` returns `boolean`: `false` at its first guard, `true` at its end. After its `timer` is cleared and before `if (dirty || writer.changed()) save()`:
+       ```ts
+       if (closing) {
+         if (outside().size > 0) return false
+       } else {
+         const found = reloadFromFile(false)
+         if (found !== 'unchanged' && found !== 'reloaded') return false
+       }
+       ```
+       with a comment naming LR1 and F10: at a close the next launch loads the file and writes the rest; otherwise it loads now.
+     - In `settleVersion`'s loop: `if (!catchUpNow(-Infinity, 1)) break`.
+   - **Test, new `labels-steps.test.ts`.** Its harness is `labels-catch-up.test.ts`'s (`start`, `settle`, `read`, `labelsIn`, `behind`, `divergence`), with:
+     - a mock of `./org-sync/org-writer.js` whose `OrgWriter` extends the real one and passes `{ costs: { ...real.STEP_COSTS, maxHolders: 1 } }` as the constructor's fifth argument, so a step takes one holder;
+     - `source(months = 6, per = 12)`: the node on Home, a row beside it, and `months` months of Library pages, `per` a month, each naming the node in `:fase:`;
+     - `written()`: how many holders the folder's files show with the new name.
+     - `it("a step's save leaves an edit made outside Aleph moments before it in the file")`: rename, advance 1,000 ms, then 70 ms; `written()` is between 1 and 11; change `* Page 1.9` to `* Page 1.9, edited in Emacs` in `library/2026-01.org` with `writeFileSync`; advance 60 ms; the file and the index hold the new title; advance 8,000 ms: `written()` 72, `behind` 0, the file still holds the title, every value naming the node stored `''`, no block holding "(conflict"; advance 40,000 ms: no divergence.
+   - **Check.** The test fails before the change, on the file's title (run on main). `pnpm test:guarded electron/main/labels-steps.test.ts electron/main/labels-catch-up.test.ts electron/main/history/session-history.test.ts electron/main/live-reload.test.ts` passes: 36 tests, about 20 s.
+   - **Commit:** `fix(org-sync): a rename's catch-up reads a file changed outside Aleph before it saves`.
+
+2. **Steps render, and one save lands them.** Reference: `prototype.patch`, `tests/labels-steps.test.ts`.
+   - **The writer, `org-sync/org-writer.ts`:**
+     - Import `noChanges` from `./file-scope.js`. `LabelStep` becomes `'gathered' | 'read' | 'primed' | 'rendered'`, its comment "only a step that rendered leaves anything to save".
+     - Rename the field `ahead` (the copy read for a large file) to `readAhead`, in its five uses.
+     - Add `private unsaved = new Map<string, HeldFile>()`, documented: the files a step rendered that no save has taken, each with the kept file that holds its text.
+     - `changed()` loses `this.relabel.size > 0`. Add:
+       ```ts
+       ahead(): boolean {
+         return this.relabel.size > 0 || this.stepped.length > 0
+       }
+       get aheadOf(): { files: number; chars: number } {
+         let chars = 0
+         for (const file of this.unsaved.values()) chars += file.text?.length ?? 0
+         return { files: this.unsaved.size, chars }
+       }
+       ```
+       `labelsBehind()` returns `labelsBehind(this.db) || this.ahead()`.
+     - In `stepLabels`, before the loop: `let holdersRendered = 0` and `const waiting = new Map(this.stepped.map(s => [s.id, s.entry]))`. In the loop, right after `entry` is read: `if (entry !== undefined && entry.name === name && waiting.get(id) === entry) continue`. Where a new entry is made, after `this.named.add(id)`: `if (name !== null) statement(db, 'INSERT OR IGNORE INTO labels_behind_names (id, name) VALUES (?, ?)').run(id, name)`.
+     - The loop's tail, from `entry.at += plan.taken`, becomes:
+       ```ts
+       entry.at += plan.taken
+       let holdersMarked = 0
+       const rendering: HeldFile[] = []
+       for (const [path, ids] of plan.byFile) {
+         if (ids.length === 0) continue
+         holdersMarked += ids.length
+         const file = this.unsaved.get(path) ?? this.held.get(path) ?? this.start(path, noChanges())
+         file.heard({ blocks: new Set(ids), unreached: new Set(), library: false, definitions: false })
+         const before = this.relabel.get(path)
+         if (before === undefined) this.relabel.set(path, [...ids])
+         else before.push(...ids)
+         rendering.push(file)
+       }
+       if (rendering.length > 0) {
+         if (renderHeld(rendering) === null) this.reset("a file a render alone can't scope")
+         else {
+           for (const file of rendering) this.unsaved.set(file.path, file)
+           this.keep(rendering)
+         }
+       }
+       if (entry.at >= holders.length) finished.push({ id, name, entry })
+       if (holdersMarked > 0) {
+         marked = true
+         holdersRendered = holdersMarked
+         break
+       }
+       ```
+       and the method ends:
+       ```ts
+       this.stepped = [...this.stepped, ...finished]
+       if (!marked && finished.length === 0) return null
+       this.lastRead = { rows: holdersRendered, path: null, bytes: 0 }
+       return 'rendered'
+       ```
+     - `reset()` also runs `this.unsaved.clear()`.
+     - `render()`: beside `named`, take the map: `const unsaved = this.unsaved; this.unsaved = new Map()`. In the by-file branch, the lines from `const rendering` to `let files = renderHeld(rendering)` become:
+       ```ts
+       const rendering = [...paths].map(path => unsaved.get(path) ?? this.held.get(path) ?? this.start(path, reached.changes))
+       // Nothing was written since the steps rendered: their texts stand.
+       const pure =
+         forced === null &&
+         !recorded.globals &&
+         recorded.changed.length + recorded.parents.length + recorded.moved.length + recorded.trashed.length + recorded.linked.length + recorded.redated.length === 0
+       const stands = new Set<HeldFile>()
+       if (pure) for (const file of rendering) if (unsaved.get(file.path) === file) stands.add(file)
+       const again = renderHeld(rendering.filter(file => !stands.has(file)))
+       let files: Map<string, string | null> | null =
+         again === null ? null : new Map(rendering.map(file => [file.path, stands.has(file) ? file.text : again.get(file.path)!]))
+       ```
+       In the full branch, beside `this.held.clear()`: `this.unsaved.clear()`.
+     - `keep()`: first line of its second loop's body, `if (this.unsaved.get(path) === file) continue`.
+     - The file's header comment and `stepLabels`' own say what a step does now.
+   - **The session, `workspace-session.ts`:**
+     - Constants beside `CATCH_UP_GAP_MS`: `CATCH_UP_LAND_MS = 1000` and `CATCH_UP_LAND_FILES = 8`, each with its reason from decision 9. Beside `landWaited`: `let aheadSince: number | null = null`.
+     - Add:
+       ```ts
+       const landDue = (at: number): boolean => {
+         aheadSince ??= at
+         return performance.now() - aheadSince >= CATCH_UP_LAND_MS || writer.aheadOf.files >= CATCH_UP_LAND_FILES
+       }
+       ```
+     - `save()`: set `aheadSince = null` right before `writer.render()`. Its log prefix for a step becomes `"a rename's catch-up landing: "`.
+     - `armCatchUp`: its second guard becomes `if (!writer.labelsDue() && !writer.ahead()) return caughtUp(false)`. The timer's body after the `landWaited` line:
+       ```ts
+       const step = writer.stepLabels()
+       if (step === null) return writer.ahead() ? landSteps(at) : caughtUp(false)
+       logStep(step, at)
+       if (step === 'rendered' && landDue(at)) return landSteps(performance.now())
+       armCatchUp()
+       ```
+     - `landSteps`: its last two lines test `writer.ahead()` where they tested `writer.changed()`.
+     - `catchUpNow`, after step 1's check and `if (dirty || writer.changed()) save()`:
+       ```ts
+       const land = (at: number) => {
+         save('aleph', true, true, at)
+         // Its landing armed the next step: this loop takes it.
+         if (catchTimer !== null) clearTimeout(catchTimer)
+         catchTimer = null
+       }
+       let rendered = false
+       for (let n = 0; n < steps; n++) {
+         if (n > 0 && performance.now() >= deadline && (rendered || !closing)) break
+         const at = performance.now()
+         const step = writer.stepLabels()
+         if (step === null) {
+           if (writer.ahead()) land(at)
+           break
+         }
+         logStep(step, at)
+         if (step !== 'rendered') continue
+         rendered = true
+         if (landDue(at)) land(performance.now())
+       }
+       // At a close, what the steps rendered lands before the process goes on.
+       if (closing && writer.ahead()) land(performance.now())
+       caughtUp(closing)
+       return true
+       ```
+     - `logStep` takes any `LabelStep`. For `'rendered'`: `` `[org] a step of a rename's catch-up rendered ${rows} of its holders in ${ms} ms (${files} ${files === 1 ? 'file' : 'files'} ahead, ${(chars / 1_048_576).toFixed(1)} M characters)` ``, from `writer.aheadOf`.
+     - `roleHooks.flush` and `flush`'s branch for a computer that doesn't write: `if (dirty || writer.changed() || writer.ahead()) save()`. In `flush`, after `if (dirty || writer.changed()) save()`: `else if (writer.ahead() && outside().size === 0) save()`, with a comment: with a file changed outside, the next launch's catch-up writes them.
+     - `save-bytes-worker.ts`: its header's "a step of a rename's catch-up" reads "a rename's catch-up".
+   - **The probe, `packages/desktop/audit/rename.spec.ts`:** `Step.kind` becomes `'rendered' | 'landed' | 'gathered' | 'read' | 'cut' | 'save'`. A save whose reason starts `a rename's catch-up landing` is `'landed'`. The line `a step of a rename's catch-up rendered N of its holders in X ms (F files ahead, C M characters)` is `'rendered'`, with `holders` N and a new `ahead` F. `kinds` counts the five kinds. `nothingToWrite` and `filesWritten` read the landings. The summary prints the landings' count and main times, and each file's landings as today. The header's list of line shapes gains the new one.
+   - **Tests.**
+     - `org-sync/org-writer.test.ts`:
+       - Every `'marked'` becomes `'rendered'`. The kinds' sequences stay.
+       - `withWorkspace`'s writer takes `{ costs: { ...STEP_COSTS, maxHolders: 1 } }` as its fifth argument. In `check`, the catch-up loop becomes: when `writer.labelsDue()` and a counter of such checks is even, take up to two steps, count them, and return; otherwise step until null, then `if (writer.ahead()) land(writer.render())`. The 2,000-step walk on seed 0 expects at least one check to have left steps unwritten (2 measured).
+       - In "a rename's holders written in steps", a helper `monthly(fn, held?)` on `source()` with `{ costs: { ...STEP_COSTS, maxHolders: 3, maxFiles: 1 } }`, a month a step, and five cases:
+         1. `'steps render and write nothing; one save lands every file they rendered, and the list empties with the last'`: after three steps the six months keep the old name, `ahead()` is true, `aheadOf.files` 3, `changed()` false, `labelsBehind()` true; the render gives three files with the new name; three more steps, then null with `ahead()` true and the node listed; the render lands the last three and the list empties; every file equals `renderFolder`.
+         2. `'a write between steps is rendered with them'`: two steps, then `updateBlock` on `page(1, 0)` and on `page(5, 1)`; the render lands January, February and May; January holds the typed title and the new name three times; May holds its typed title and reads `['Phase 1', 'Phase 1 — Local', 'Phase 1']` (a row rendered now takes the name); `behindOnly` passes; the rest caught up equals a full render.
+         3. `'keeps every file a step rendered until its save, whatever the bound'`: `held` 1; step until null; `aheadOf.files` 6; one render lands six files, each with the new name.
+         4. `'a rename between steps'`: two steps, rename again, render and land; January reads the name the steps rendered, March the old one, the node stays listed, `labels_behind_names` holds the three names; six steps more and one save end it equal to a full render.
+         5. `'a step records the name it renders, whatever save came before it'`: rename, no render, one step; the names hold the old and the new.
+     - `labels-catch-up.test.ts`, the first case: after the save of "Typed between", three advances of 25 ms. After the first and the second every holder's file reads `Phase 1` and `behind` is 1. After the third every file reads the new name and `behind` is 0. Its comments say the steps render and one save lands them.
+     - `labels-steps.test.ts`: the mock stays. Step 1's case moves its times: 400 ms of steps with `written()` 0, the edit to `* Page 1.3`, 8,000 ms, then the same expectations. It failed on the prototype with the folder's check switched off. Four more cases, each ending on no divergence after 40,000 ms:
+       - `'writes nothing for a second of steps, then every holder they rendered at once; the rest when the steps end'`: 900 ms after the rename's save `written()` is 0; 200 ms on it is between 41 and 71 and `behind` 1; `cutVersion()` then adds no version; 1,000 ms on `written()` is 72, `behind` 0, History has one version more, and no version holds a file half caught up (`halfVersions`, copied from `labels-catch-up.test.ts`).
+       - `'lands before the second once eight files are ahead'`: `source(9, 2)`; 280 ms in `written()` is 0; 60 ms on it is 15; 200 ms on it is 18 and `behind` 0.
+       - `'a write between steps takes what they rendered with its own save'`: 400 ms of steps, `updateBlock` on `page(1, 0)`, 1,000 ms: January holds the typed title and `written()` is between 11 and 39; 3,000 ms on, 72.
+       - `'a quit with rows rendered and not written lands them, and the next launch writes the rest'`: 400 ms of steps, `quit(0)`: `written()` past 10, no divergence; a new session lists the node and ends at 72 within 4,000 ms.
+     - `services/value-labels.test.ts` and `statement-scans.test.ts`: `'marked'` becomes `'rendered'`.
+   - **Check.** `pnpm test:guarded electron/main/org-sync/org-writer.test.ts electron/main/labels-steps.test.ts electron/main/labels-catch-up.test.ts electron/main/labels-note.test.ts electron/main/services/value-labels.test.ts electron/main/statement-scans.test.ts` passes, about 2 min. Then `electron/main/writer-role.test.ts electron/main/org-sync/kept-index.test.ts electron/main/live-reload.test.ts electron/main/idle-check.test.ts electron/main/save-pool.test.ts electron/main/save-bytes.test.ts electron/main/nothing-for-nothing.test.ts electron/main/rebuild-behind.test.ts electron/main/open-workspace.test.ts electron/main/history/session-history.test.ts` passes, about 70 s, with no assertion changed. `pnpm typecheck` passes.
+   - **Commit:** `perf(org-sync): a rename's catch-up renders in steps, and one save a second lands them`.
+
+3. **The first steps start small, and a file costs its 5 ms.**
+   - **Code, `org-writer.ts`:** `StepCosts` gains `fileMs` ("each file a step renders, whatever its size") and `firstHolders` ("the holders a node's first rendering step takes at most, and its second twice as many: their reads are cold"). `STEP_COSTS`: `fixedMs: 1`, `fileMs: 5`, `firstHolders: 60`. In `planStep`, `cost` starts with `costs.fileMs +`. `Catching` gains `steps: number`, 0 in a new entry, raised where `holdersMarked > 0`. In `stepLabels`, both calls of `planStep` take `now`: `entry.steps >= 2 ? costs : { ...costs, maxHolders: Math.min(costs.maxHolders, costs.firstHolders << entry.steps) }`.
+   - **Tests.** The mocks and `withWorkspace` add `firstHolders: 1`. In "a step's plan": `'four files of 0 MB, 100 holders each, end the step in the third'`, expecting `[['f0.org', 100], ['f1.org', 100], ['f2.org', 18]]`. In `value-labels.test.ts`'s 10,000-holder case: record `writer.stepRead.rows` at each rendered step, expect the first three to be `[60, 120, 250]` and `2 + Math.ceil((HOLDERS - 180) / 250)` rendered steps.
+   - **Check.** The files of step 2's first command pass.
+   - **Commit:** `perf(org-sync): a catch-up's first steps take fewer holders, and each file its cost`.
+
+4. **History's scan in the jobs process.** Reference: `version-scan.ts`, `tests/version-scan.test.ts`, the patch's hunks for `workspace-history.ts`, `workspace-jobs.ts`, `jobs-worker.ts`.
+   - **New `history/version-scan.ts`:** `ScanFile { path; before: string | null; after: string | null }`, `ScanJob { kind: 'scan'; gitPath; repo; files }`, `Scanned { path; node; blocks: string[]; pages: string[] }`; `parseBatch`, moved from `workspace-history.ts`; `scanChanged(files, textsByBlob)`, the scan the commit made inline; `runVersionScan(job)`, 16 files a `cat-file --batch`.
+   - **`history/workspace-history.ts`:** `HistoryOptions.scan?: (files: ScanFile[]) => Promise<Scanned[]>`. `PlanStep` gains `{ scan: ScanFile[] }`. `SCAN_JOB_CHARS = 1024 * 1024`. In `plan`, the loop over `changed` becomes: build `files`; sum the new texts' lengths; at or past the bound, `yield { scan: files }` and parse a non-empty answer as JSON; with no answer, read the old blobs as today, add each new text under its blob, and call `scanChanged`; then for each result add its blocks and pages, and, when it has any, its node and `above(path, …)`. `drive` awaits `opts.scan` for a scan step, answers `''` when there is none or it throws (logged: "the scan of a large version failed in the jobs process; the commit scans it"), and writes a texts step one file a turn. `driveSync` answers a scan step `''`.
+   - **`workspace-jobs.ts`:** `WorkspaceJob` gains `ScanJob`, `JobResult` gains `scanned?: Scanned[]`. `run` forks a `scan` job at once, beside the queue, tracked so `stop()` ends it. **`jobs-worker.ts`:** `case 'scan'`.
+   - **`workspace-session.ts`:** `WorkspaceHistory.open` takes `scan` when `jobs` is given: `jobs.run({ kind: 'scan', gitPath, repo: join(dir, HISTORY_REPO), files }).done`, throwing on a failure or a missing answer.
+   - **Tests.** New `history/version-scan.test.ts`: a version of two Library months, 4,000 pages each, half of them relabelled and one gone, scanned by the job (the test's `scan` calls `runVersionScan`) reads the same blocks (4,002) and pages as one the commit scans; a small version asks no job; a scan that throws leaves the commit to scan, and says so once; `recordSync` asks none. `workspace-jobs.test.ts`: `"a version's scan runs beside the job that is running, and the queue goes on as it was"`.
+   - **Check.** `pnpm test:guarded electron/main/history/version-scan.test.ts electron/main/history/workspace-history.test.ts electron/main/history/session-history.test.ts electron/main/workspace-jobs.test.ts electron/main/labels-catch-up.test.ts` passes, about 30 s. `pnpm typecheck` passes.
+   - **Commit:** `perf(history): a large version's scan runs in the jobs process`.
+
+5. **Measure, then write it down.** Run Verification. Then:
+   - `docs/plans/ea15-the-budgets.md`: "Part 2e, built", with the table at 28k, 56k and 100k and the calls below.
+   - `docs/efficiency-audit.md`: E40 fixed with its numbers; E22 measured again; new E41, the document database's commit at each landing and each log tick, with Part 2d's counters.
+   - `docs/testing.md`: one row in the table, the rename probe at 8, 12 and 35 minutes.
+   - `CLAUDE.md` is the main session's, from "For CLAUDE.md" below.
+   - **Commit:** `docs(ea15): part 2e built and probed; E41 filed`. No version raise, no tag, no backlog change.
+
+#### Verification
+
+| Run | Command (in the worktree's `packages/desktop`) | Expect | Takes | Memory |
+|---|---|---|---|---|
+| Unit, per step | each step's `pnpm test:guarded …` | all pass | 20 s to 2 min | under the guard's 2.5 GB |
+| Types | `pnpm typecheck` | clean | about 1 min | about 1 GB |
+| Scratch build | `node_modules/.bin/electron-vite build && npm_config_user_agent="pnpm/9.0.0 npm/? node/$(node -v) darwin arm64" node_modules/.bin/electron-builder --mac --dir $(node scripts/aleph-version.mjs --builder) --config.directories.output=$SCRATCH/release` | `app.asar.unpacked` present | about 2 min | about 1.5 GB |
+| E2E | `env -u ELECTRON_RUN_AS_NODE E2E_APP=$SCRATCH/release/mac-arm64/Aleph.app/Contents/MacOS/Aleph node_modules/.bin/playwright test e2e/link-label.spec.ts e2e/other-names.spec.ts e2e/tag-names.spec.ts e2e/history.spec.ts e2e/live-reload.spec.ts e2e/property-value-pills.spec.ts e2e/undo-gestures.spec.ts --workers=1`, after step 4 | all pass | about 3 min | about 1 GB |
+| Probe at 28k | grow: `pnpm grow-workspace --from $SCRATCH/showoff-copy --blocks 25000 --out $SCRATCH/ws28k` (the copy by `rsync` without `.aleph/history`, `devices`, `document`, `snapshot.json`); then `env -u ELECTRON_RUN_AS_NODE AUDIT_SPEC=rename.spec.ts AUDIT_APP=<build> AUDIT_WORKSPACE=$SCRATCH/ws28k AUDIT_LABEL=rename-28k TMPDIR=$SCRATCH/tmp pnpm efficiency` | typing 100 ms or less; longest hold from the edit's end 100 ms or less; every step 35 ms or less; two or three landings of 20 ms or less; every file landed once or twice, 15 MB or less in all | 8 min | about 1 GB |
+| Probe at 56k | `--blocks 56000` | typing 120 ms or less; hold 100 ms or less (54 on the prototype); steps median 22 to 24 ms, all 40 ms or less; first rendered step 25 ms or less; three or four landings of 30 ms or less; the largest file landed 3 times or fewer; about 31 MB in all on d0ea8bc4's files, more on main's | 12 min | about 1.5 GB |
+| Probe at 100k | `--blocks 100000`, only with 4 GB free plus inactive and no other heavy run; add `PROBE_PROFILE=1` | typing 250 ms or less; hold 250 ms or less (72); steps median about 25 ms; the largest file landed 6 times or fewer; 150 MB or less in all | 35 min | about 2.5 GB |
+
+The full unit suite waits for EA15's end, after asking.
+
+#### Risks and stop conditions
+
+This is the save path. Stop and report on any of these:
+
+- **A divergence.** Any `org-write-divergence.log`, any `differs from a full render`, `lagged the index` or `found the index and the files apart` line in a probe or e2e log, or a failure in `org-writer.test.ts`, `labels-catch-up.test.ts`, `labels-steps.test.ts`, `kept-index.test.ts`, `reload.test.ts`, `document.test.ts` or `devices.test.ts`. Change no existing assertion beyond the ones the steps name.
+- **Step 1's test passes before its change.** The claim behind F10 would be wrong on your base.
+- **Rows rendered and lost.** Any path that drops a kept file with rows in `unsaved`, or clears `relabel`, without a full render following.
+- **The landing and step 1's check together.** Each half was run apart (the check on main's code, the landing on the prototype). If `labels-steps.test.ts`'s outside-edit case fails after step 2, report the times it saw.
+- **A step past 50 ms at 100k.** One of 130 took 62 ms on the prototype, unprofiled. Take the 100k probe with `PROBE_PROFILE=1` and read the slow step with `ea15b-run3/step.cjs`. One or two steps between 50 and 70 ms: report them with what the profile names, and go on. Three or more, or any past 100 ms: stop. Change no constant of the model.
+- **A landing past 50 ms on the main process**, or the document database's `meta` statement averaging past 0.5 ms a run in the probe's counters: E41 is biting again. Stop and report.
+- **The read of a large file's copy past 50 ms** (45 ms at 20.2 MB on the prototype). Report it; the fix is a piece of its own.
+- **History.** A version whose message differs between the job's scan and the commit's, or `session-history.test.ts` failing. If step 4 can't pass, leave its commit out: steps 1 to 3 stand without it, and History's hold stays where Part 2d left it.
+- **The role.** A `writer-role.test.ts` failure, or a file written by a computer that doesn't hold the role.
+- **Memory, the user's Aleph, the working tree**: as in Part 2d. No 100k run under 4 GB free plus inactive; never package into `release/`; stop probe apps by pid; no real mouse or keys; remove the worktree and the scratch builds when done.
+
+#### Claude's calls, to overturn
+
+- **A rename's files change in bursts, about a second apart**, where they changed a few every 50 ms. In Emacs a file holding a renamed node's rows can show the old name up to a second longer. At your size each such file is written once, within the same second or two as today.
+- **Eight files ahead land at once**, whatever the clock says.
+- **An edit made outside Aleph during a catch-up is read before the next save of the catch-up.** While the file is still being written, the catch-up waits up to 0.9 s.
+- **A quit lands what the catch-up has rendered**, and may pass its hold by one landing, about 100 ms for a 20 MB file.
+- **History opened while a file is being written outside, mid-catch-up, opens with the version still waiting.**
+- **A crash can lose up to a second of rendering**, which the next launch does again. It loses nothing you made.
+- **A large version's scan runs in a process of its own, beside the jobs' queue**, and on the main process when that fails.
+- **The model's target stays 40 ms.** The one 62 ms step at 100k is left to the executor's profile.
+- **Filed and left as they are:** E41 (the document database's commits), F11 (the hand-over's flush saves with no look at the folder), and Part 2d's F8 and F9.
+- **No new test in `writer-role.test.ts`.** The hand-over runs the same `catchUpNow` the quit's test holds, and a save by a computer without the role holds its files back as any of its saves does.
+
+#### Questions for you
+
+None. Your answer of 2026-11-20 decided the one trade-off here, and F10's fix has no option that costs you anything.
+
+#### For CLAUDE.md
+
+For the main session to apply with you, once the piece is built:
+- The catch-up sentence: "(`stepLabels`, a few files a step, sized to its files, a node's first steps smaller; a step renders its holders into the writer's kept files and writes nothing, and one save lands what the steps rendered about once a second, at eight files, or at their end (`landSteps`), after asking the folder as any save does; a write in between going first, its save taking them too)".
+- After "A node leaves the list with the landing of the step that wrote its last holder (`landed`)": "the rows rendered and not yet written live in the writer alone (`unsaved`, `ahead()`), so a crash loses no more than a second of rendering, and everything that waits for the list waits for them too (`labelsBehind`)".
+- In the tests' sentence: "`labels-steps.test.ts` holds the landings, a write and an edit from outside between steps, and the quit".
+- In History's paragraph: "a large version's changed files are scanned in the jobs process (`history/version-scan.ts`), beside its queue".
+
+---
+
+**From the planning, for the runs** (2026-11-21). Executors by step: 1, 3, 4 and 5 fable/medium; 2 fable/high (the save path, and its session half joins two pieces that never ran together). About five hours in two runs: steps 1 to 3, ending on green tests; then steps 4 and 5 with the probes. Not measured: the cause of the 62 ms step at 100k (one sample, another agent's run beside it); the 180 ms step's cause beyond Part 2d's counters; the session's final code as one piece; the seven e2e specs on the prototype; a role lost (as opposed to handed over) with rows rendered and unwritten; anything on main since d0ea8bc4, whose files are larger with `:CREATED:` on every heading (6a1e4e88); 500k and a million. Step 1 (F10) is filed as a critical bug of its own and may ship ahead of the rest.
+
 ### Part 8, E28 and E29 with E21: the workspace's large jobs in a process of their own (planned 2026-11-15)
 
 **What stands in the way today.** Three jobs run on the main process from
