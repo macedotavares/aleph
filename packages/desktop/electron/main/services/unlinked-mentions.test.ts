@@ -124,6 +124,7 @@ describe('a name inside an address is no unlinked mention (01a1fe44-a)', () => {
     'see [[https://example.com/a][Porto guide]]',
     'see [[https://porto.example/guide]]',
     'see [[file:/docs/Porto.pdf][Porto]]',
+    'see [[file:assets/porto.png]]',
     'see [[id:aa000000-0000-4000-a000-000000000001][a Porto trip]]',
   ]
   const listed = (ctx: Ctx) => getUnlinkedMentions(ctx, PORTO, 50, 0).entries.map((e) => e.block.id)
@@ -139,6 +140,16 @@ describe('a name inside an address is no unlinked mention (01a1fe44-a)', () => {
       })
     })
   }
+
+  it('lists a row with a bare id link and a plain mention, and links the plain one', () => {
+    withCtx((ctx) => {
+      const text = 'see [[id:aa000000-0000-4000-a000-000000000001]] and Porto'
+      say(ctx, text)
+      expect(listed(ctx)).toContain(URL_ROW)
+      const { content } = linkUnlinkedMention(ctx, URL_ROW, PORTO)
+      expect(content).toBe(`see [[id:aa000000-0000-4000-a000-000000000001]] and [[id:${PORTO}][Porto]]`)
+    })
+  })
 
   it('lists a row with an address and a plain mention, and links the plain one', () => {
     withCtx((ctx) => {

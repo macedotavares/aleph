@@ -51,7 +51,9 @@ function org(content: string, i: number): number | null {
   const head = content.startsWith('[[id:', i) ? 5 : content.startsWith('[[file:', i) ? 7 : 0
   if (head === 0) return null
   const mid = content.indexOf(']', i + head)
-  if (mid < 0 || content[mid + 1] !== '[') return null
+  if (mid < 0) return null
+  if (content[mid + 1] === ']') return mid + 2 // a link with no label
+  if (content[mid + 1] !== '[') return null
   // The label may hold links of its own: the closing `]]` is the outer one's.
   let depth = 1
   let j = mid + 2

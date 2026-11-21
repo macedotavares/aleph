@@ -23,6 +23,9 @@ describe('link spans', () => {
       '[[file:/p/Porto.pdf][Porto]]',
     ])
   })
+  it('holds an id link and a file link with no label', () => {
+    expect(cut('a [[id:abc-2026]] b [[file:assets/porto.png]] c')).toEqual(['[[id:abc-2026]]', '[[file:assets/porto.png]]'])
+  })
   it('holds nothing in plain text, and no address that starts inside a word', () => {
     expect(cut('Porto and xhttps://nope, www is a word')).toEqual([])
   })
