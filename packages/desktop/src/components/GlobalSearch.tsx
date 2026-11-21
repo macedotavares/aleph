@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { BlockWithPlacement } from '@aleph/shared'
 import { TAGS_BLOCK_ID } from '@aleph/shared'
 import { useSearchAll } from '../hooks/useSearchAll.js'
+import { TextInput } from './buttons/TextInput.js'
 import { useSemanticStatus } from '../hooks/useSemanticSearch.js'
 import { useOverlayLeave } from '../hooks/useOverlayLeave.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
@@ -240,8 +241,9 @@ export function GlobalSearch({ onClose, insertTarget = null, initialQuery = '', 
       <div className="global-search-modal" role="dialog" aria-label="Search">
         <div className="global-search-input-row">
           <Icon name="search" size={20} className="global-search-icon" />
-          <input
+          <TextInput
             ref={inputRef}
+            look="bare"
             className="global-search-input"
             type="text"
             placeholder="Search blocks…"

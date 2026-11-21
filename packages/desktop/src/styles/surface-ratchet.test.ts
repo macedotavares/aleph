@@ -79,10 +79,11 @@ const ALLOWED = new Set([
   // keeper would leave the caret lost during the reload it announces. The
   // floor's material and edge, restated, as the clone warning restates them.
   '.toast',
-  // The Map's search field (2026-11-18): frosted glass anchored inside the
-  // map, as the graph's controls are inside the graph; it stands there
-  // whenever the Map is open, so the floor's pop would play at every open.
-  '.map-search-field',
+  // The floating text field (D136; the Map's search, 2026-11-18): frosted
+  // glass anchored inside the map, as the graph's controls are inside the
+  // graph; it stands there whenever the Map is open, so the floor's pop
+  // would play at every open.
+  '.input--floating',
   // The colour under the pointer in the tag colour picker (2026-11-17): a
   // preview that follows the pointer and owns no keys, as the toast owns
   // none; opaque, so the colour it shows reads true over the glass.

@@ -1666,7 +1666,7 @@ body.outliner-dnd-active * {
   z-index: 1;
 }
 
-.mention-autocomplete-header .mention-autocomplete-search {
+.mention-autocomplete-header .mention-autocomplete-search-box {
   margin-bottom: 6px;
 }
 
@@ -1723,23 +1723,10 @@ body.outliner-dnd-active * {
   border-bottom: none;
 }
 
-.mention-autocomplete-search {
-  display: block;
+/* The link menu's search field box (TextInput). */
+.mention-autocomplete-search-box {
   width: 100%;
-  background: var(--surface-hover);
-  border: 1px solid var(--color-border-soft);
-  border-radius: var(--radius-md);
-  padding: 6px 8px;
-  font-size: var(--type-body-size);
-  color: var(--color-text);
   margin-bottom: 6px;
-  outline: none;
-  box-sizing: border-box;
-}
-
-.mention-autocomplete-search:focus {
-  border-color: var(--rule-strong);
-  background: var(--color-bg);
 }
 
 /* Block-reference pills — styled to match auto-detected URL links so a
@@ -3454,25 +3441,10 @@ span.file-chip-thumb {
 .global-search-input {
   flex: 1;
   min-width: 0;
-  height: 100%;
-  padding: 0;
-  border: none;
-  outline: none;
-  background: transparent;
   font-family: inherit;
   font-size: var(--type-heading-size);
   letter-spacing: var(--type-body-tracking);
   color: var(--ink);
-}
-
-.global-search-input::placeholder {
-  color: var(--ink-faint);
-}
-
-/* No ring where there is a caret (global.css): the bar is the only field
-   on screen, and the blinking caret already says where focus is. */
-.global-search-input:focus-visible {
-  box-shadow: none;
 }
 
 /* The rule belongs to the results: with nothing typed the bar is one
@@ -5912,7 +5884,7 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   gap: 2px;
 }
 
-.picker-search {
+.picker-search-box {
   /* Stays put while the list scrolls under it. */
   position: sticky;
   top: 0;
@@ -5920,10 +5892,10 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   margin-bottom: 4px;
 }
 
-/* The drawn caret (D47) comes after the field in its parent, and the field
-   stacks at 1 to stay over the list, with its opaque fill: on no layer of
-   its own, the caret painted under the field and never showed. */
-.picker-search ~ .drawn-caret {
+/* The drawn caret (D47) comes after the field in its box, and the box
+   stacks at 1 to stay over the list: on no layer of its own, the caret
+   painted under the field and never showed. */
+.picker-search-box > .drawn-caret {
   z-index: 1;
 }
 
@@ -7632,7 +7604,7 @@ button.day-heading-label:hover {
   min-height: 0;
 }
 
-.emoji-panel-search {
+.emoji-panel-search-box {
   flex: none;
   margin: var(--space-4) var(--space-4) var(--space-2);
 }

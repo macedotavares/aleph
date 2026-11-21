@@ -5,6 +5,7 @@ import { EventBus, PDFFindController, PDFLinkService, PDFViewer as PdfJsViewer }
 import '../assets/pdfjs/pdf-viewer-vendor.css'
 import { formatNoterPage, passageText, type Clipping, type NoterPlace } from '@aleph/shared'
 import { effectiveKeys, eventMatches } from '../lib/keymap.js'
+import { TextInput } from './buttons/TextInput.js'
 import { drawPage, loadPdf } from '../lib/pdf.js'
 import { findPassage } from '../lib/pdf-passage.js'
 import { assetUrl } from '../lib/render-links.js'
@@ -566,10 +567,11 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, onCl
             <Icon name="document_multiple" size={16} />
           </button>
           <div className="pdf-viewer-find">
-            <Icon name="search" size={16} className="pdf-viewer-find-icon" />
-            <input
+            <TextInput
               ref={findInputRef}
-              className="input pdf-viewer-find-input"
+              search
+              boxClassName="pdf-viewer-find-box"
+              className="pdf-viewer-find-input"
               type="text"
               placeholder="Find in the PDF"
               aria-label="Find in the PDF"

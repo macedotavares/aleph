@@ -496,21 +496,9 @@
   cursor: default;
 }
 
-.graph-search-input {
+/* The search field's box (TextInput). */
+.graph-search-box {
   width: 100%;
-  box-sizing: border-box;
-  padding: 6px 8px;
-  font: inherit;
-  font-size: var(--type-caption-size);
-  color: var(--ink);
-  background: var(--color-surface-2, var(--surface));
-  border: 1px solid var(--rule-strong);
-  border-radius: var(--radius-md, 6px);
-  outline: none;
-}
-
-.graph-search-input:focus {
-  border-color: var(--color-accent);
 }
 
 /* Alt+hover preview (GraphNodePreview). An overlay surface holding a real

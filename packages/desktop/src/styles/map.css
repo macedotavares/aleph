@@ -297,55 +297,6 @@
   left: var(--space-5);
 }
 
-.map-search-field {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  height: 32px;
-  padding: 0 var(--space-4);
-  border: 1px solid var(--rule);
-  border-radius: var(--radius-sm);
-  background: var(--overlay-glass);
-  backdrop-filter: var(--overlay-blur);
-  -webkit-backdrop-filter: var(--overlay-blur);
-  box-shadow: var(--shadow-sm);
-  color: var(--ink-faint);
-  font-size: var(--icon-md, 16px);
-  transition: border-color var(--motion-quick) var(--ease-out);
-}
-
-.map-search-field:focus-within {
-  border-color: var(--color-accent-border-focus);
-}
-
-.map-search-input {
-  flex: 1;
-  min-width: 0;
-  height: 100%;
-  padding: 0;
-  border: 0;
-  outline: none;
-  background: none;
-  color: var(--ink);
-  font: inherit;
-  font-size: var(--type-body-size);
-  letter-spacing: var(--type-body-tracking);
-}
-
-/* The field's edge says where focus is; the input inside, with its caret,
-   takes no ring of its own (global.css's exceptions for a caret). */
-.map-search-input:focus-visible {
-  box-shadow: none;
-}
-
-.map-search-input::placeholder {
-  color: var(--ink-faint);
-}
-
-.map-search-input::-webkit-search-cancel-button {
-  display: none;
-}
-
 .map-search-results {
   position: absolute;
   top: calc(100% + var(--space-2));

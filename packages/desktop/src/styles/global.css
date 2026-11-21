@@ -66,7 +66,7 @@ input[type='number'],
 /* One focus treatment for the whole app. Always visible, never only a colour
    change, and suppressed for pointer interaction so a click does not leave a
    ring behind. */
-:focus-visible {
+:where(:focus-visible) {
   outline: none;
   box-shadow: var(--focus-ring);
   border-radius: var(--radius-sm);

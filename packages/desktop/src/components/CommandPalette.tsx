@@ -3,6 +3,7 @@ import { ACTION_GROUPS, formatKeys, matchActions, type PaletteAction } from '../
 import { NEAR_LABEL, firstActive } from '../lib/near-rows.js'
 import { useOverlayLeave } from '../hooks/useOverlayLeave.js'
 import { Icon } from './Icon.js'
+import { TextInput } from './buttons/TextInput.js'
 
 /**
  * Cmd+K (K1, docs/plans/command-palette.md): the actions on offer, by name,
@@ -64,8 +65,9 @@ export function CommandPalette({
       <div className="global-search-modal" role="dialog" aria-label="Actions">
         <div className="global-search-input-row">
           <Icon name="search" size={20} className="global-search-icon" />
-          <input
+          <TextInput
             ref={inputRef}
+            look="bare"
             className="global-search-input"
             type="text"
             placeholder="Type an action"

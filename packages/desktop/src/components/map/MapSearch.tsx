@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { rankByWords, type MapPin, type MapWorldSearch, type WorldPlace } from '@aleph/shared'
 import { searchWorld } from '../../lib/ipc.js'
-import { Icon } from '../Icon.js'
+import { TextInput } from '../buttons/TextInput.js'
 
 // The map's search (docs/plans/map-section.md, part 4): a field at the map's
 // top left. Your places come first, at once, matched by the rule every
@@ -117,26 +117,26 @@ export function MapSearch({
   const showWorld = world !== 'off' && q !== ''
   return (
     <div ref={box} className="map-search">
-      <div className="map-search-field">
-        <Icon name="search" size={16} />
-        <input
-          ref={input}
-          className="map-search-input"
-          type="search"
-          placeholder="Search places"
-          aria-label="Search places"
-          aria-expanded={open && q !== ''}
-          aria-controls="map-search-results"
-          value={query}
-          onChange={(e) => {
-            setQuery(e.target.value)
-            setActive(0)
-            setOpen(true)
-          }}
-          onFocus={() => setOpen(true)}
-          onKeyDown={onKeyDown}
-        />
-      </div>
+      <TextInput
+        ref={input}
+        search
+        size="large"
+        floating
+        boxClassName="map-search-field"
+        className="map-search-input"
+        placeholder="Search places"
+        aria-label="Search places"
+        aria-expanded={open && q !== ''}
+        aria-controls="map-search-results"
+        value={query}
+        onChange={(e) => {
+          setQuery(e.target.value)
+          setActive(0)
+          setOpen(true)
+        }}
+        onFocus={() => setOpen(true)}
+        onKeyDown={onKeyDown}
+      />
       {open && q !== '' && (
         <div id="map-search-results" className="map-search-results overlay-surface" role="listbox" aria-label="Places">
           {yours.length === 0 && <div className="map-search-none">None of your places</div>}

@@ -10,6 +10,7 @@ import { useCollapseContext } from '../contexts/CollapseContext.js'
 import { rowKeyFor } from '../lib/row-key.js'
 import { PickerPopover, type PickerItem } from './picker/PickerPopover.js'
 import { ConfirmDialog } from './ConfirmDialog.js'
+import { TextInput } from './buttons/TextInput.js'
 import { TagChip } from './TagChip.js'
 import { TagName } from './TagName.js'
 import { localDataService } from '../services/local-data-service.js'
@@ -278,7 +279,8 @@ function DefaultRow({
     if (next !== value) void onSet(next)
   }
   return row(
-    <input
+    <TextInput
+      look="word"
       className="settings-row-input"
       aria-label="Default"
       placeholder="None"
@@ -373,7 +375,8 @@ function InverseNameRow({
       <SettingsBullet />
       <span className="settings-row-label">Listed on the value as</span>
       <span className="settings-row-separator" aria-hidden="true">·</span>
-      <input
+      <TextInput
+        look="word"
         className="settings-row-input"
         aria-label="Listed on the value as"
         placeholder={partOf ? PART_OF_SECTION_NAME : 'None'}
@@ -435,7 +438,8 @@ function TagSettingRow({
       <SettingsBullet />
       <TagChip tag={setting.tag} readOnly />
       <span className="settings-row-separator" aria-hidden="true">·</span>
-      <input
+      <TextInput
+        look="word"
         className="settings-row-input"
         aria-label={label}
         placeholder={inverseSectionName(def) ?? 'None'}

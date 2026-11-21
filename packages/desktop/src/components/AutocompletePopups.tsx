@@ -1,5 +1,6 @@
 import { canonicalTagName, displayTagName } from '@aleph/shared'
 import { TagName } from './TagName.js'
+import { TextInput } from './buttons/TextInput.js'
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode, RefObject } from 'react'
 import { createPortal } from 'react-dom'
@@ -328,8 +329,10 @@ export function SelectionMentionAutocomplete({
       }}
     >
       <div className="mention-autocomplete-header">
-        <input
+        <TextInput
           ref={inputRef}
+          search
+          boxClassName="mention-autocomplete-search-box"
           className="mention-autocomplete-search"
           type="text"
           placeholder="Search, or paste a web address"

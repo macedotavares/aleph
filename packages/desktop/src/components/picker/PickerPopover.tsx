@@ -4,6 +4,7 @@ import { PortaledAutocomplete } from '../AutocompletePopups.js'
 import { useDismiss } from '../../hooks/useDismiss.js'
 import { useFocusWhenPlaced } from '../../hooks/useFocusWhenPlaced.js'
 import { Icon } from '../Icon.js'
+import { TextInput } from '../buttons/TextInput.js'
 import { NEAR_LABEL, firstActive } from '../../lib/near-rows.js'
 
 export interface PickerItem {
@@ -118,10 +119,12 @@ export function PickerPopover({
   return (
     <PortaledAutocomplete className="picker-popover" anchorEl={anchorEl} surfaceRef={surfaceRef}>
       <div ref={bodyRef} className="picker-body">
-        <input
+        <TextInput
           ref={inputRef}
+          search
           type="text"
-          className="search-clause-input picker-search"
+          boxClassName="picker-search-box"
+          className="picker-search"
           value={query}
           placeholder={placeholder}
           onChange={(e) => setQuery(e.target.value)}

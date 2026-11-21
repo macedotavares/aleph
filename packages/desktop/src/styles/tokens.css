@@ -366,6 +366,12 @@
      surfaces take it as their `--rule` (primitives.css). */
   --rule-glass: color-mix(in oklab, var(--ink) 10%, transparent);
 
+  /* A text field's fill (D136): ink laid thin over whatever the field sits on,
+     as macOS fills its fields, so a field on glass stays glass. Focus lifts it:
+     the surface in light, more ink in dark; the accent edge carries the focus. */
+  --field-fill: light-dark(color-mix(in srgb, var(--ink) 5%, transparent), color-mix(in srgb, var(--ink) 8%, transparent));
+  --field-fill-focus: light-dark(var(--surface), color-mix(in srgb, var(--ink) 12%, transparent));
+
   /* macOS's window controls, for the window the app draws itself (the
      settings window, design-system D98): the system's close red, its edge
      a step darker, the × on it, and the grey macOS gives a control that

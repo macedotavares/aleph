@@ -1,5 +1,6 @@
 import { displayTagName, GRAPH_EDGE_SUPERTAG, GRAPH_NODE_DAY, GRAPH_NODE_OPTION, GRAPH_NODE_TAG } from '@aleph/shared'
 import { pointerTooltipAt } from '../lib/pointer-tooltip.js'
+import { TextInput } from './buttons/TextInput.js'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { drag as d3Drag, type D3DragEvent } from 'd3-drag'
 import { select } from 'd3-selection'
@@ -3170,8 +3171,9 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
           <div className="graph-controls-body">
             <div className="graph-control-row graph-control-row--stacked">
               <span className="graph-control-label">Search</span>
-              <input
-                type="search"
+              <TextInput
+                search
+                boxClassName="graph-search-box"
                 className="graph-search-input"
                 placeholder="Find a node…"
                 value={searchQuery}

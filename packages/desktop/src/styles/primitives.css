@@ -157,55 +157,196 @@
    Text input and select
    ────────────────────────────────────────────────────────────────────────── */
 
+/* Text field (D4, revised 2026-11-21 as D136). TextInput draws every one. */
 .input,
+.input-box,
 .search-clause-input,
 .search-clause-input-number,
 .block-tag-input {
-  height: 28px;
+  box-sizing: border-box;
+  height: var(--control-height);
   padding: 0 var(--space-4);
   border: 1px solid var(--rule);
   border-radius: var(--radius-sm);
-  background: var(--surface-sunken);
+  background-color: var(--field-fill);
   color: var(--ink);
   font-family: inherit;
   font-size: var(--type-body-size);
   letter-spacing: var(--type-body-tracking);
   transition:
     border-color var(--motion-quick) var(--ease-out),
-    background var(--motion-quick) var(--ease-out),
-    box-shadow var(--motion-quick) var(--ease-out);
+    background-color var(--motion-quick) var(--ease-out);
 }
 
 /* A search clause's fields sit in a row of selects, which are at
    --text-small; a field there matches them. */
+.input--dense,
 .search-clause-input,
 .search-clause-input-number {
   font-size: var(--type-caption-size);
 }
 
+.input--large {
+  height: 32px;
+  border-radius: var(--radius-md);
+}
+
+/* A search field: the magnifier inside the box's start, the input filling
+   the rest. The box is the field; the input inside draws nothing of its own.
+   Its position is at no weight, so a caller's box class can make it sticky
+   (primitives.css loads after outliner.css and would win otherwise). */
+.input-box {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+:where(.input-box) {
+  position: relative;
+}
+
+.input-box-icon {
+  flex: none;
+  color: var(--ink-faint);
+  font-size: var(--icon-md);
+}
+
+.input-box-control {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  outline: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+}
+
+.input-box-control::-webkit-search-cancel-button {
+  display: none;
+}
+
 .input::placeholder,
+.input-box-control::placeholder,
 .search-clause-input::placeholder,
 .block-tag-input::placeholder {
   color: var(--ink-faint);
 }
 
-.input:hover:not(:focus),
+.input:hover:not(:focus):not(:disabled),
+.input-box:hover:not(:focus-within):not(:has(:disabled)),
 .search-clause-input:hover:not(:focus),
 .block-tag-input:hover:not(:focus) {
   border-color: var(--rule-strong);
 }
 
-/* Focus lifts the field to the raised surface as well as ringing it, so the
-   active field reads as the thing in front even in a dense panel. */
+/* Focus lifts the fill a step and draws a 1px accent edge: no ring and no
+   glow (Miguel, 2026-11-21). The fill change reads under 0.07 OKLab, so the
+   edge carries the visibility. */
 .input:focus,
+.input-box:focus-within,
 .search-clause-input:focus,
 .search-clause-input-number:focus,
 .block-tag-input:focus {
   outline: none;
-  background: var(--surface);
+  background-color: var(--field-fill-focus);
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent);
 }
+
+/* No ring: the accent edge and the caret say where focus is. */
+.input:focus-visible,
+.input-box-control:focus-visible,
+.search-clause-input:focus-visible,
+.search-clause-input-number:focus-visible,
+.block-tag-input:focus-visible {
+  box-shadow: none;
+}
+
+.input:disabled,
+.input-box:has(:disabled) {
+  color: var(--ink-ghost);
+  cursor: default;
+}
+
+/* A field over content with no surface under it (the Map): its own pane of
+   glass. Focus lays the focus fill over the glass. */
+.input--floating {
+  background: var(--overlay-glass);
+  backdrop-filter: var(--overlay-blur);
+  -webkit-backdrop-filter: var(--overlay-blur);
+  box-shadow: var(--shadow-sm);
+}
+
+.input--floating:focus,
+.input--floating:focus-within {
+  background-color: var(--overlay-glass);
+  background-image: linear-gradient(var(--field-fill-focus), var(--field-fill-focus));
+}
+
+/* No box: its container is the field (Cmd+F's bar, a tag typed in a row).
+   At no weight, so the container's own type size and layout win. */
+:where(.input--bare) {
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  outline: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+}
+
+.input--bare::placeholder {
+  color: var(--ink-faint);
+}
+
+.input--bare:focus-visible {
+  box-shadow: none;
+}
+
+/* A value typed in place (a text or number field's Default): the word
+   above, drawn as text in the row, its box as wide as what it holds. The
+   wash stays while it holds the caret, so the eye finds the field. */
+.input--word {
+  appearance: none;
+  border: 0;
+  outline: none;
+  background: transparent;
+  padding: 1px var(--space-2);
+  margin: 0 calc(var(--space-2) * -1);
+  border-radius: var(--radius-xs);
+  font: inherit;
+  color: var(--ink);
+  field-sizing: content;
+  min-width: 4ch;
+  max-width: 100%;
+  transition: background var(--motion-quick) var(--ease-out);
+}
+
+.input--word::placeholder {
+  color: var(--ink);
+  opacity: 1;
+}
+
+.input--word:hover,
+.input--word:focus {
+  background: var(--accent-wash);
+}
+
+/* The caret says where focus went, as in a row (global.css). */
+.input--word:focus-visible {
+  box-shadow: none;
+  border-radius: var(--radius-xs);
+}
+
+.input--word:focus::placeholder {
+  color: var(--ink-faint);
+}
+
 
 .select,
 .search-clause-op-select,
@@ -1198,45 +1339,6 @@
 
 .settings-row-value:active {
   transform: translateY(0.5px);
-}
-
-/* A value typed in place (a text or number field's Default): the word
-   above, drawn as text in the row, its box as wide as what it holds. The
-   wash stays while it holds the caret, so the eye finds the field. */
-.settings-row-input {
-  appearance: none;
-  border: 0;
-  outline: none;
-  background: transparent;
-  padding: 1px var(--space-2);
-  margin: 0 calc(var(--space-2) * -1);
-  border-radius: var(--radius-xs);
-  font: inherit;
-  color: var(--ink);
-  field-sizing: content;
-  min-width: 4ch;
-  max-width: 100%;
-  transition: background var(--motion-quick) var(--ease-out);
-}
-
-.settings-row-input::placeholder {
-  color: var(--ink);
-  opacity: 1;
-}
-
-.settings-row-input:hover,
-.settings-row-input:focus {
-  background: var(--accent-wash);
-}
-
-/* The caret says where focus went, as in a row (global.css). */
-.settings-row-input:focus-visible {
-  box-shadow: none;
-  border-radius: var(--radius-xs);
-}
-
-.settings-row-input:focus::placeholder {
-  color: var(--ink-faint);
 }
 
 /* Paint, stacking and the pop come from `.overlay-surface`. This says only

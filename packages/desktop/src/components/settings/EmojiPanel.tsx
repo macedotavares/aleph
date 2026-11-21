@@ -3,6 +3,7 @@ import { EmojiPicker, type EmojiPickerListCategoryHeaderProps, type EmojiPickerL
 import type { SkinTone } from '@aleph/shared'
 import { PortaledAutocomplete } from '../AutocompletePopups.js'
 import { Icon } from '../Icon.js'
+import { TextInput } from '../buttons/TextInput.js'
 import { useDismiss } from '../../hooks/useDismiss.js'
 import { useFocusWhenPlaced } from '../../hooks/useFocusWhenPlaced.js'
 import {
@@ -172,10 +173,12 @@ export function EmojiPanel({
         emojibaseUrl={`aleph-emoji:${query}`}
         onEmojiSelect={(e) => pick(e.emoji)}
       >
-        <input
+        <TextInput
           ref={inputRef}
+          search
           type="text"
-          className="input emoji-panel-search"
+          boxClassName="emoji-panel-search-box"
+          className="emoji-panel-search"
           placeholder="Search emoji"
           aria-label="Search emoji"
           value={query}

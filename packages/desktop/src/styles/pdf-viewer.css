@@ -66,15 +66,10 @@
   margin-left: var(--space-2);
 }
 
-.pdf-viewer-find-icon {
-  color: var(--ink-faint);
-  margin-right: var(--space-1);
-}
-
-.pdf-viewer-find-input {
+/* The search field's box (TextInput): it takes the room the toolbar leaves. */
+.pdf-viewer-find-box {
   flex: 1 1 auto;
   min-width: 0;
-  height: 28px;
 }
 
 .pdf-viewer-find-count {

@@ -124,27 +124,32 @@ export async function mainColour(page: Page, area: Clip): Promise<Rgb> {
   }, png.toString('base64'))
 }
 
+/** A colour in OKLab: lightness, then the two colour axes. */
+function oklab(rgb: Rgb): [number, number, number] {
+  const [r, g, b] = rgb.map((c) => {
+    const v = c / 255
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
+  }) as [number, number, number]
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b)
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b)
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
+  return [
+    0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+    1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+    0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+  ]
+}
+
+/** A colour's lightness in OKLab: 0 black, 1 white. */
+export const oklabLightness = (rgb: Rgb): number => oklab(rgb)[0]
+
 /**
  * How far apart two colours look: their distance in OKLab, 0 to about 1.
  * About 0.02 is as little as the eye tells apart side by side.
  */
 export function colourDistance(a: Rgb, b: Rgb): number {
-  const oklab = (rgb: Rgb) => {
-    const [r, g, b] = rgb.map((c) => {
-      const v = c / 255
-      return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
-    }) as [number, number, number]
-    const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b)
-    const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b)
-    const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
-    return [
-      0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
-      1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
-      0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
-    ]
-  }
   const [p, q] = [oklab(a), oklab(b)]
-  return Math.hypot(p[0]! - q[0]!, p[1]! - q[1]!, p[2]! - q[2]!)
+  return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2])
 }
 
 /** How far `a`'s middle stands below `b`'s, in CSS px. */
