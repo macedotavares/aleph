@@ -660,6 +660,8 @@ Either way, the names are replaced with invented ones first, and the current Git
 
 Every domain with "Aleph" in it is taken or crowded, and you are weighing "Alef", with alef.network free. Still to decide, before Part 1 (the package's name, the mark's wording, the repository's name) and before the code goes public, after which a rename breaks links and search.
 
+**Your answer, later on 2026-11-21:** the build starts now, before the name is settled, and adjusts later if needed. So the product's name lives in one place, `SITE_NAME` in `site.config.ts`, which the mark's label, the titles and the fixed strings read; the package keeps `@aleph/site` as a code name; and `SITE_URL` stays GitHub's address until a domain is bought.
+
 ## For CLAUDE.md
 
 Part 7 adds, after "Writing the workspace from outside":
