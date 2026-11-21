@@ -764,4 +764,27 @@ describe('an index opened without a load is the one a rebuild makes', () => {
     expect(kept.file).not.toContain('Pasted step')
     expect(kept.trashFile).not.toContain('Pasted step')
   })
+
+  // Backlog, Properties & tags (2026-11-21): a Template row's Restore brought
+  // back the row alone, its copies left in the trash.
+  it('after a Template row is deleted, and restored in a later session, its copy back on the project', () => {
+    const TEMPLATE = 'fe000000-0000-4000-a000-000000000003'
+    let copy = ''
+    const { path, kept, rebuilt } = session(
+      ctx => {
+        addTag(ctx, PROJECT, 'task')
+        copy = ctx.db
+          .prepare('SELECT b.id FROM blocks b JOIN placements p ON p.block_id = b.id WHERE p.parent_id = ? AND b.template_source_id = ?')
+          .pluck()
+          .get(PROJECT, TEMPLATE_ROW) as string
+        deleteRendering(ctx, placementOf(ctx, TEMPLATE_ROW, TEMPLATE))
+        expect(ctx.db.prepare('SELECT 1 FROM trash WHERE block_id = ? AND root_id IS NULL').get(copy)).toBeDefined()
+      },
+      ctx => restoreBlock(ctx, TEMPLATE_ROW),
+    )
+    expect(path).toBe('kept')
+    expectSame(kept, rebuilt)
+    expect(kept.trash).toEqual([])
+    expect(kept.children).toContain(`${PROJECT} > ${copy}`)
+  })
 })

@@ -1199,7 +1199,9 @@ identified by `:KIND:`:
   source and drawn with a tinted bullet. Templates are live: a row added to
   the Template reaches every block carrying the tag, an edit to a template
   row updates the copies whose text still matches, and deleting one removes
-  the copies nobody edited. Removing the tag from a block leaves its copies.
+  the copies nobody edited; its Restore, or its undo, brings them back where
+  they were, save one you deleted by hand (since 2026-11-21). Removing the
+  tag from a block leaves its copies.
   A copy you delete from a block, or move out of it, stays out: the block
   names the row in `:TEMPLATE_DELETED:`, and no load copies it again (since
   2026-11-19, `docs/plans/template-rows-you-delete.md`). Undo, Restore from
@@ -2486,7 +2488,8 @@ What Delete does depends on the row:
   matching until you edit them." when searches use it, and "Those tags lose
   the fields it gave them. Their template rows stay." when tags extend it.
 - **A property definition** is trashed and unbound from every tag.
-- **A tag's Template row** takes with it the copies nobody edited.
+- **A tag's Template row** takes with it the copies nobody edited, and
+  brings them back with it.
 
 A trashed block's children go with it, unless they are placed elsewhere
 too. Every one of these undoes in one step.

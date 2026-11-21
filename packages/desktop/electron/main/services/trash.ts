@@ -18,7 +18,7 @@ import { joinTag } from './tag-join.js'
 import { blocksAtOrBelow } from './tag-lineage.js'
 import { settleTrashHeld } from './trash-held.js'
 import { rebindKeysTo } from './adhoc-properties.js'
-import { noteCopyBroughtBack, noteCopyTakenOut } from './template-declines.js'
+import { isCopyDeclined, noteCopyBroughtBack, noteCopyTakenOut } from './template-declines.js'
 
 export function trashBlock(ctx: Ctx, blockId: string): void {
   // A block gone for good has nothing to trash: a redo reaching a tag a
@@ -115,11 +115,12 @@ export function cascadeTrashTemplateCopies(ctx: Ctx, sourceId: string, now: numb
 }
 
 export function restoreBlock(ctx: Ctx, blockId: string): RestoredBlock {
-  const info = ctx.db.prepare('DELETE FROM trash WHERE block_id = ? AND root_id IS NULL').run(blockId)
-
-  if (info.changes === 0) {
-    throw AppError.notFound(blockId)
-  }
+  const trashedAt = ctx.db
+    .prepare('SELECT trashed_at FROM trash WHERE block_id = ? AND root_id IS NULL')
+    .pluck()
+    .get(blockId) as number | undefined
+  if (trashedAt === undefined) throw AppError.notFound(blockId)
+  ctx.db.prepare('DELETE FROM trash WHERE block_id = ? AND root_id IS NULL').run(blockId)
   // The rows it held come back with it, before anything below asks what is
   // live: a clone under one of them was filed as if it stood in one place
   // fewer (EA13d).
@@ -142,6 +143,8 @@ export function restoreBlock(ctx: Ctx, blockId: string): RestoredBlock {
   // A copy of a Template row back under its node: the node takes its row
   // again (docs/plans/template-rows-you-delete.md).
   noteCopyBroughtBack(ctx, blockId)
+  // A Template row back: the copies its Delete took with it come back too.
+  for (const copy of cascadedCopies(ctx, blockId, trashedAt)) restoreBlock(ctx, copy)
   // A restored tag is live again. Its colour row survived the trash; one
   // whose row is gone takes a colour here (docs/plans/tag-colours.md).
   const isTag =
@@ -158,6 +161,41 @@ export function restoreBlock(ctx: Ctx, blockId: string): RestoredBlock {
 
   ctx.requestOrgSync()
   return { joinedInto: null }
+}
+
+/**
+ * The copies `cascadeTrashTemplateCopies` trashed with `blockId`: the
+ * entries of the trash copied from a row of its subtree that is live again,
+ * trashed at its time, which the cascade gives them, and none whose node
+ * keeps its row out. A copy you deleted by hand has that record on its node
+ * (`noteCopyTakenOut`), so it stays in the trash, even when it went in the
+ * same minute (the trash file keeps times to the minute). A row of the
+ * subtree still in the trash, deleted before it, keeps its copies there: its
+ * own Restore brings them back.
+ */
+function cascadedCopies(ctx: Ctx, blockId: string, trashedAt: number): string[] {
+  const { db } = ctx
+  const childrenOf = db
+    .prepare('SELECT block_id FROM placements WHERE parent_id = ? AND block_id NOT IN (SELECT block_id FROM trash)')
+    .pluck()
+  const copiesOf = db
+    .prepare(
+      'SELECT b.id FROM blocks b JOIN trash t ON t.block_id = b.id ' +
+        'WHERE b.template_source_id = ? AND t.root_id IS NULL AND t.trashed_at = ? ORDER BY b.rowid',
+    )
+    .pluck()
+  const out: string[] = []
+  const seen = new Set<string>()
+  const frontier = [blockId]
+  for (;;) {
+    const src = frontier.pop()
+    if (src === undefined) break
+    if (seen.has(src)) continue
+    seen.add(src)
+    frontier.push(...(childrenOf.all(src) as string[]))
+    for (const copy of copiesOf.all(src, trashedAt) as string[]) if (!isCopyDeclined(ctx, copy)) out.push(copy)
+  }
+  return out
 }
 
 /**

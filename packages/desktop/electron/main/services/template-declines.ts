@@ -73,6 +73,21 @@ export function noteCopyTakenOut(ctx: Ctx, blockId: string): void {
   }
 }
 
+/** Whether a node the copy stands under keeps its row out: a copy you took out of it. */
+export function isCopyDeclined(ctx: Ctx, blockId: string): boolean {
+  const copy = copyOf(ctx.db, blockId)
+  if (copy === null) return false
+  for (const parent of parentsOf(ctx.db, blockId)) {
+    const target = templateTargetOf(ctx.db, copy.tag, parent)
+    if (
+      target !== null &&
+      statement(ctx.db, 'SELECT 1 FROM block_template_declines WHERE block_id = ? AND source_id = ?').get(target, copy.source) !== undefined
+    )
+      return true
+  }
+  return false
+}
+
 /** A copy back where it stood, by an undo or a restore: the node takes its row again. */
 export function noteCopyBroughtBack(ctx: Ctx, blockId: string): void {
   const copy = copyOf(ctx.db, blockId)
