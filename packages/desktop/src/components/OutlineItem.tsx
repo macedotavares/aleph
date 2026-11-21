@@ -8,7 +8,7 @@ import { RANK } from '../lib/visible-rows.js'
 import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { CSSProperties, MouseEvent as ReactMouseEvent, ReactNode } from 'react'
 import type { BlockKind, Placement , BoundFieldRow } from '@aleph/shared'
-import { previewSiteOf, previewsAuto, hasFigure, isImageFileName, isRestingView, LIST_FIRST_WINDOW, isSchemaContainerKind, ANCHOR_BLOCK_IDS, LIBRARY_BLOCK_ID, FAVORITES_BLOCK_ID, DAYS_BLOCK_ID, ROOT_BLOCK_ID, TAGS_BLOCK_ID, PROPERTIES_BLOCK_ID, CODE_KIND, QUOTE_KIND, FIELDS_KIND, TEMPLATE_KIND, generateKeyBetween, newBlockId, canonicalTagName, displayTagName, noterPage, indentEdit, outdentEdit, splitEdit, childEdit, swapEdit, removeEdit, linesEdit, pastedOrigins, tickEdit, mergeEdit, listKey, configRowOf, configMoveRefused, configSplitEdit, slotEdit, type KeyEdit, type Split, type NoterPlace, type TaskState } from '@aleph/shared'
+import { previewSiteOf, previewsAuto, hasFigure, isImageFileName, isRestingView, LIST_FIRST_WINDOW, isSchemaContainerKind, ANCHOR_BLOCK_IDS, LIBRARY_BLOCK_ID, FAVORITES_BLOCK_ID, DAYS_BLOCK_ID, ROOT_BLOCK_ID, TAGS_BLOCK_ID, PROPERTIES_BLOCK_ID, CODE_KIND, QUOTE_KIND, FIELDS_KIND, TEMPLATE_KIND, generateKeyBetween, newBlockId, canonicalTagName, displayTagName, noterPage, indentEdit, outdentEdit, splitEdit, childEdit, swapEdit, removeEdit, linesEdit, pastedOrigins, tickEdit, mergeEdit, listKey, configRowOf, configMoveRefused, configSplitEdit, configSplitRefused, slotEdit, type KeyEdit, type Split, type NoterPlace, type TaskState } from '@aleph/shared'
 import { QuoteBlockTools } from './QuoteBlockTools.js'
 import { useRowsClipboard } from '../hooks/useRowsClipboard.js'
 import { CLONE_WARNING_HOLD_MS } from '../lib/motion.js'
@@ -989,6 +989,9 @@ function OutlineItemRow({
     const placement = item.placement
     if (placement === null) return
       if (atLibraryTop) { ringBell(); return }
+      // Enter inside a tag's or a field's name rings and changes nothing
+      // (`configSplitRefused`): a name is changed by typing in its row.
+      if (configRow !== null && configSplitRefused(configRow, head, tail)) { ringBell(); return }
       // A tag holds its configuration alone (docs/plans/tag-page-config-only.md):
       // Enter at the end of an open tag rings, as at its page's title; at its
       // start it still makes the tag above.

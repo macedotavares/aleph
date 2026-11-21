@@ -8,7 +8,7 @@
 // row somewhere other than where the window put it: the window then reads
 // its lists again, and the row goes back.
 
-import { newBlockId, TEMPLATE_KIND, withFillTokens, type BlockWithPlacement, type CreateOp, type MadeUnder, type MoveOp, type NoteOp, type OutlineEdit, type OutlineEditAnswer, type OutlineOp, type ReifyOp, type RemovedRow, type RestoreOp, type TaskOp, type TaskStateChange, type TextOp, type TrashOp, type UnwrapOp } from '@aleph/shared'
+import { newBlockId, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, TEMPLATE_KIND, withFillTokens, type BlockWithPlacement, type CreateOp, type MadeUnder, type MoveOp, type NoteOp, type OutlineEdit, type OutlineEditAnswer, type OutlineOp, type ReifyOp, type RemovedRow, type RestoreOp, type TaskOp, type TaskStateChange, type TextOp, type TrashOp, type UnwrapOp } from '@aleph/shared'
 import { randomUUID } from 'node:crypto'
 import { createBlock, findTagBlock, getTagContainer, setBlockNote, setTaskState, updateBlock } from './blocks.js'
 import { AppError, type Ctx } from './context.js'
@@ -21,7 +21,25 @@ import { lineageOf } from './tag-lineage.js'
 import { fillOnMove, unfillOnMove } from './field-from-parent.js'
 
 export function applyOutlineEdit(ctx: Ctx, edit: OutlineEdit): OutlineEditAnswer {
+  refuseNameSplit(ctx, edit)
   return ctx.db.transaction(() => ({ receipts: edit.ops.map((op) => applyOp(ctx, op)) }))()
+}
+
+/**
+ * An edit that writes a tag's name on the Tags page, or a field's name in
+ * Properties, and makes a row holding text: Enter inside the name, which the
+ * window refuses at the key (`configSplitRefused`). Refused here too, so no
+ * other caller splits a name: the row would take the head alone, its
+ * carriers keeping the old name, and the tail would be a second tag or field.
+ */
+function refuseNameSplit(ctx: Ctx, edit: OutlineEdit): void {
+  if (!edit.ops.some((op) => op.kind === 'create' && op.content !== '')) return
+  const named = ctx.db.prepare('SELECT 1 FROM placements WHERE block_id = ? AND parent_id IN (?, ?)')
+  for (const op of edit.ops) {
+    if (op.kind === 'text' && named.get(op.blockId, TAGS_BLOCK_ID, PROPERTIES_BLOCK_ID) !== undefined) {
+      throw AppError.invalidInput(`A tag's or a field's name is changed by typing in its row: ${op.blockId}`)
+    }
+  }
 }
 
 /**

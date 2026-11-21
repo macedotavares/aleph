@@ -5,6 +5,7 @@ import {
   configMoveRefused,
   configRowOf,
   configSplitEdit,
+  configSplitRefused,
   idLinks,
   indentEdit,
   linesEdit,
@@ -628,6 +629,24 @@ describe('a configuration row at the key', () => {
     expect(configSplitEdit('slot', { ...base, head: 'author', tail: '' })).toBeNull()
     const sorted = { ...tag('book', 'a0'), view: { rank: 0, group: null, sorted: true } }
     expect(configSplitEdit('tag', { ...base, row: sorted, list: [sorted], head: 'book', tail: '', before: 'book' })).toBeNull()
+  })
+
+  it("refuses Enter inside a tag's or a field's name, and keeps it at the name's start and end", () => {
+    // Inside the name: rings, for a tag on the Tags page and a field in Properties.
+    expect(configSplitRefused('tag', 'pes', 'soa')).toBe(true)
+    expect(configSplitRefused('definition', 'ida', 'de')).toBe(true)
+    // At the start, an empty row above; at the end, one after: no refusal.
+    for (const kind of ['tag', 'definition'] as const) {
+      expect(configSplitRefused(kind, '', 'pessoa')).toBe(false)
+      expect(configSplitRefused(kind, 'pessoa', '')).toBe(false)
+    }
+    // The rows in a tag's Fields or Template, and the containers, keep their rules.
+    for (const kind of ['in-fields', 'in-template', 'slot'] as const) expect(configSplitRefused(kind, 'au', 'thor')).toBe(false)
+    // The start and the end still make a tag's empty row at the key.
+    const tags = [tag('pessoa', 'a0'), tag('lugar', 'a1')]
+    const at = (head: string, tail: string, where: 'above' | 'after') => ({ row: tags[0]!, list: tags, children: null, head, tail, before: 'pessoa', where, made, task: null })
+    expect(configSplitEdit('tag', at('', 'pessoa', 'above'))!.edit.ops).toEqual([expect.objectContaining({ kind: 'create', content: '', parentId: TAGS_BLOCK_ID })])
+    expect(configSplitEdit('tag', at('pessoa', '', 'after'))!.edit.ops).toEqual([expect.objectContaining({ kind: 'create', content: '', parentId: TAGS_BLOCK_ID })])
   })
 
   it('makes an empty first row in Fields or Template, from its rows or from its count of none', () => {

@@ -58,6 +58,7 @@ import {
   rowsEdit,
   withFillTokens,
   configRowOf,
+  configSplitRefused,
   configMoveRefused,
   configSplitEdit,
   slotEdit,
@@ -1433,8 +1434,38 @@ describe('a configuration row at the key', () => {
         if (childTagsUnder(ctx, where === 'first' ? row.block.id : row.placement.parentId!).length > 0) continue
         const content = row.block.content
         if (where === 'above' && content === '') continue
-        // A third of the time the caret splits the name.
-        const cut = where === 'after' && content.length > 1 && random() < 0.33 ? 1 : content.length
+        // Half the time the caret splits the name.
+        const cut = where === 'after' && content.length > 1 && random() < 0.5 ? 1 : content.length
+        // Inside a tag's or a field's name, Enter rings at the key and sends
+        // nothing (your answer of 2026-11-20), and the main process refuses
+        // the split, made as a split anywhere else is, if it arrives.
+        if (cut !== content.length && (kind === 'tag' || kind === 'definition')) {
+          expect(configSplitRefused(kind, content.slice(0, cut), content.slice(cut)), `step ${step}: ${kind} split`).toBe(true)
+          const i = list.findIndex((r) => r.placement.id === row.placement.id)
+          let position: string
+          try {
+            position = generateKeyBetween(row.placement.position, list[i + 1]?.placement.position ?? null)
+          } catch {
+            // Two rows at one position: no key between them.
+            continue
+          }
+          const split: OutlineEdit = {
+            ops: [
+              { kind: 'text', blockId: row.block.id, content: content.slice(0, cut), before: content, at: ids.at },
+              { kind: 'create', blockId: ids.blockId, placementId: ids.placementId, parentId: row.placement.parentId, position, content: content.slice(cut), at: ids.at, task: null },
+            ],
+          }
+          try {
+            applyOutlineEdit(ctx, split)
+            failures.push(`step ${step}: ${kind} name split, where the window rang`)
+          } catch {
+            // Refused, as the window foresaw.
+          }
+          expect(differences(before, everyList(ctx)), `step ${step}: ${kind} split`).toEqual([])
+          refused[`${kind} split`] = (refused[`${kind} split`] ?? 0) + 1
+          continue
+        }
+        if (kind === 'tag' || kind === 'definition') expect(configSplitRefused(kind, where === 'above' ? '' : content, where === 'above' ? content : ''), `step ${step}: ${kind} ${where}`).toBe(false)
         key = configSplitEdit(kind, {
           row,
           list,
@@ -1478,7 +1509,7 @@ describe('a configuration row at the key', () => {
     console.log('configuration walk', JSON.stringify({ refused, made, leftBySort }))
     expect(failures).toEqual([])
     // Each refusal and each row made met often enough to hold its rule.
-    for (const k of ['definition indent', 'definition outdent', 'slot indent', 'slot outdent', 'in-fields outdent', 'in-template outdent']) expect(refused[k] ?? 0, k).toBeGreaterThan(2)
+    for (const k of ['definition indent', 'definition outdent', 'slot indent', 'slot outdent', 'in-fields outdent', 'in-template outdent', 'tag split', 'definition split']) expect(refused[k] ?? 0, k).toBeGreaterThan(2)
     for (const k of ['tag', 'in-fields', 'slot fields', 'slot template']) expect(made[k] ?? 0, k).toBeGreaterThan(2)
     expect(leftBySort).toBeGreaterThan(2)
   }, 120_000)

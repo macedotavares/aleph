@@ -237,6 +237,19 @@ export function configMoveRefused(kind: ConfigRow, gesture: 'indent' | 'outdent'
 }
 
 /**
+ * Enter with the caret inside a tag's name on the Tags page, or a field's
+ * name in Properties (backlog, Properties & tags, your answer of
+ * 2026-11-20): the window rings at the key and sends nothing, and the main
+ * process refuses the same edit (`applyOutlineEdit`). A split would rename
+ * the row alone, its carriers keeping the old name, and make a second tag
+ * or field of the tail. At the name's start or end Enter keeps making an
+ * empty row above or below; a name is changed by typing in its row.
+ */
+export function configSplitRefused(kind: ConfigRow, head: string, tail: string): boolean {
+  return (kind === 'tag' || kind === 'definition') && head !== '' && tail !== ''
+}
+
+/**
  * Enter on a configuration row, at the key: an empty row above it, or after
  * it with the caret at its end, on a tag's row in a Tags list in your order
  * and on a row of a tag's Fields. Null for the rest, which keeps the main

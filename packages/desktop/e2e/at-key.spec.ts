@@ -6,7 +6,7 @@
 
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
-import { gotoSection, launchWith, type Workspace } from './workspace.js'
+import { gotoSection, launchWith, workspaceFiles, type Workspace } from './workspace.js'
 
 const STAMP = '[2026-10-26 Mon 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -518,12 +518,17 @@ test.describe('a row made under a block whose tags give its rows a tag, at its k
 const BOOK = 'cf000000-0000-4000-a000-000000000001'
 const FILM = 'cf000000-0000-4000-a000-000000000002'
 const AUTHOR = 'cf000000-0000-4000-a000-000000000003'
+const PESSOA = 'cf000000-0000-4000-a000-000000000005'
+const ANA = 'cf000000-0000-4000-a000-000000000006'
+const RUI = 'cf000000-0000-4000-a000-000000000007'
 const TITLE = 'cf000000-0000-4000-a000-000000000004'
 const CONFIG = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** Alpha
 ** Library
-${drawer('00000000-0000-0000-0000-000000000002')}** Tags
+${drawer('00000000-0000-0000-0000-000000000002')}*** Ana Costa  :pessoa:
+${drawer(ANA)}*** Rui Mota  :pessoa:
+${drawer(RUI)}** Tags
 ${drawer('00000000-0000-0000-0000-000000000004')}*** book
 ${drawer(BOOK)}**** Fields
 :PROPERTIES:
@@ -534,7 +539,8 @@ ${drawer(BOOK)}**** Fields
 ***** [[ref:${AUTHOR}][author]]
 ***** [[ref:${TITLE}][title]]
 *** film
-${drawer(FILM)}** Properties
+${drawer(FILM)}*** pessoa
+${drawer(PESSOA)}** Properties
 ${drawer('00000000-0000-0000-0000-000000000005')}*** author
 :PROPERTIES:
 :ID: ${AUTHOR}
@@ -563,6 +569,23 @@ async function withConfig(section: 'Tags' | 'Properties', fn: (page: Page, ws: W
   } finally {
     await ws.close()
   }
+}
+
+/** The caret `offset` characters into the row reading `text`, its next gesture read ahead. */
+async function caretInside(page: Page, text: string, offset: number) {
+  await editorOf(page, text).click()
+  await page.evaluate((offset) => {
+    const el = document.activeElement as HTMLElement
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+    const node = walker.nextNode()!
+    const range = document.createRange()
+    range.setStart(node, offset)
+    range.collapse(true)
+    const sel = window.getSelection()!
+    sel.removeAllRanges()
+    sel.addRange(range)
+  }, offset)
+  await page.waitForTimeout(250)
 }
 
 /** A field's row under Fields: a binding, drawn as its definition's pill. */
@@ -600,7 +623,7 @@ async function bellAtKey(page: Page, ws: Workspace, key: string): Promise<{ bell
     const handlers = (ipcMain as unknown as { _invokeHandlers: Map<string, (...a: unknown[]) => unknown> })._invokeHandlers
     const g = globalThis as unknown as { moves: string[] }
     g.moves = []
-    const counted = new Set(['is_clone_placement', 'get_children', 'move_placement', 'apply_outline_edit'])
+    const counted = new Set(['is_clone_placement', 'get_children', 'move_placement', 'apply_outline_edit', 'update_block', 'create_block', 'rename_tag'])
     const inner = handlers.get('aleph:invoke')!
     handlers.set('aleph:invoke', (event: unknown, channel: string, args: unknown) => {
       if (counted.has(channel)) g.moves.push(channel)
@@ -659,6 +682,49 @@ test.describe('a configuration row at its key', () => {
       const { first, after } = await firstFrameAndAfter(page, 'Enter')
       const at = trimmed(first).indexOf('book')
       expect(trimmed(first).slice(at, at + 3)).toEqual(['book', '', 'film'])
+      expect(after).toEqual(first)
+    })
+  })
+
+  // Enter inside a tag's or a field's name (your answer of 2026-11-20): it
+  // used to rename the row alone, its carriers keeping the old name, and make
+  // a second tag of the tail with no Fields.
+  test("Enter inside a tag's name rings in the key frame: the name, the rows and the files unchanged", async () => {
+    await withConfig('Tags', async (page, ws) => {
+      await caretInside(page, 'pessoa', 3)
+      const before = await page.evaluate(readOutline)
+      const files = workspaceFiles(ws.dir)
+      const { bell, calls } = await bellAtKey(page, ws, 'Enter')
+      expect(bell).toBe(true)
+      expect(calls).toEqual([])
+      expect(await page.evaluate(readOutline)).toEqual(before)
+      await expect(editorOf(page, 'pessoa')).toBeFocused()
+      // Past the writer's second.
+      await page.waitForTimeout(1200)
+      expect(workspaceFiles(ws.dir)).toEqual(files)
+    })
+  })
+
+  test("Enter inside a field's name in Properties rings in the key frame, with no call made", async () => {
+    await withConfig('Properties', async (page, ws) => {
+      await caretInside(page, 'title', 2)
+      const before = await page.evaluate(readOutline)
+      const files = workspaceFiles(ws.dir)
+      const { bell, calls } = await bellAtKey(page, ws, 'Enter')
+      expect(bell).toBe(true)
+      expect(calls).toEqual([])
+      expect(await page.evaluate(readOutline)).toEqual(before)
+      await page.waitForTimeout(1200)
+      expect(workspaceFiles(ws.dir)).toEqual(files)
+    })
+  })
+
+  test("Enter at the start of a tag's name still makes an empty tag above it, in the first frame", async () => {
+    await withConfig('Tags', async (page) => {
+      await caretInside(page, 'pessoa', 0)
+      const { first, after } = await firstFrameAndAfter(page, 'Enter')
+      const at = trimmed(first).indexOf('film')
+      expect(trimmed(first).slice(at, at + 3)).toEqual(['film', '', 'pessoa'])
       expect(after).toEqual(first)
     })
   })

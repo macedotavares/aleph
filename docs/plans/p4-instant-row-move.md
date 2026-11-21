@@ -411,14 +411,27 @@ Shift+Tab out of Fields or Template. Enter makes an empty row
 its end, the tag in a Tags list in your order. Enter on Fields or Template
 makes its first row inside (`slotEdit`). The rest keeps the main process's
 way: a Tab the main process makes (a tag into the Template of the tag
-above, a field under the field above), Enter that splits a name (a rename
-every row carrying it reads, which another's name refuses), Enter on a
+above, a field under the field above), Enter that splits a name in a
+tag's Fields (a rename every row carrying it reads, which another's name
+refuses), Enter on a
 definition (the window draws one from its read of the definitions), on a
 row of a Template, or in a list a view orders, and every other gesture on
 these rows. A row made in a tag's subtree brings the tag's Template to each
 block carrying it: those copies land with the change set. Held by
 `outline-edits.test.ts`, a walk of its own in `outline-edit.test.ts` (seed
 0xc0f1, 600 steps), and five first-frame cases in `e2e/at-key.spec.ts`.
+
+**Enter inside a name, 2026-11-21** (backlog, Properties & tags, your
+answer of 2026-11-20). Enter with the caret inside a tag's name on the Tags
+page, or a field's name in Properties, rings in the key's frame and sends
+nothing (`configSplitRefused`); it used to rename the row alone, its
+carriers keeping the old name, and make a second tag of the tail with no
+Fields. At the name's start or end Enter keeps making an empty row above or
+after it, and a name is changed by typing in its row. `applyOutlineEdit`
+refuses an edit that writes such a name and makes a row holding text, so no
+other caller splits one. Held by `outline-edits.test.ts`, the walk above
+(every split inside a tag's or a definition's name refused, nothing
+written) and three more first-frame cases in `e2e/at-key.spec.ts`.
 
 **Found on the way.** A row moved by Tab or Shift+Tab remounts under its
 new parent, and its editor took the caret in a timeout: the second of
