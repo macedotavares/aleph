@@ -902,6 +902,8 @@ export function createWorkspaceSession(
      * headings the files take a few at a time once the writes pause.
      */
     let catchTimer: NodeJS.Timeout | null = null
+    /** A catch-up's save waited for a file still being written outside Aleph, this many times (EA15b part 2e, F10). */
+    let landWaited = 0
     /** The idle check met a rename's holders still behind: it runs once they're written. */
     let checkOwed = false
     /** The rebuild behind the window waits for them too: it reads the files. */
@@ -1095,7 +1097,7 @@ export function createWorkspaceSession(
       // A rename's holders reach the files first, a step a turn: no version
       // holds a file half caught up (EA15b part 2c).
       while (!stopped && db.open && role.writing && writer.labelsDue()) {
-        catchUpNow(-Infinity, 1)
+        if (!catchUpNow(-Infinity, 1)) break
         await new Promise(resolve => setImmediate(resolve))
       }
       if (stopped) return
@@ -1284,9 +1286,11 @@ export function createWorkspaceSession(
         if (dirty || timer !== null || flight !== null || saveOwed || taking) return
         try {
           const at = performance.now()
+          // A save that waited for the folder goes before any more steps.
+          if (landWaited > 0) return landSteps(at)
           const step = writer.stepLabels()
           if (step === null) return caughtUp(false)
-          if (step === 'marked') return save('aleph', false, true, at)
+          if (step === 'marked') return landSteps(at)
           // A step that read the holders' list or a large file's copy wrote nothing: the next follows.
           logStep(step, at)
           armCatchUp()
@@ -1301,14 +1305,22 @@ export function createWorkspaceSession(
      * next: `steps` of them at most, until `deadline` or the end. What
      * waits for the catch-up follows if it ended; at a close, only History.
      */
-    const catchUpNow = (deadline: number, steps = Infinity, closing = false) => {
-      if (stopped || !db.open || !role.writing) return
+    const catchUpNow = (deadline: number, steps = Infinity, closing = false): boolean => {
+      if (stopped || !db.open || !role.writing) return false
       if (catchTimer !== null) clearTimeout(catchTimer)
       catchTimer = null
       settle()
       if (timer !== null) {
         clearTimeout(timer)
         timer = null
+      }
+      // A file changed outside Aleph goes first (LR1, F10): at a close the
+      // next launch loads it and writes the rest; otherwise it loads now.
+      if (closing) {
+        if (outside().size > 0) return false
+      } else {
+        const found = reloadFromFile(false)
+        if (found !== 'unchanged' && found !== 'reloaded') return false
       }
       if (dirty || writer.changed()) save()
       // At a close the catch-up goes on past its hold until one step has
@@ -1330,6 +1342,28 @@ export function createWorkspaceSession(
         catchTimer = null
       }
       caughtUp(closing)
+      return true
+    }
+
+    /**
+     * What the catch-up's steps marked, saved (EA15b part 2e, F10): a file
+     * changed outside Aleph loads first, as before any other save (LR1), and
+     * its reload's save takes what the steps marked.
+     */
+    const landSteps = (at: number) => {
+      const found = reloadFromFile(landWaited >= WATCH_WAITS)
+      // A write still in progress outside: the save waits for it, and no step runs before it.
+      if (found === 'wait') {
+        landWaited++
+        return armCatchUp(WATCH_SETTLE_MS)
+      }
+      landWaited = 0
+      // A load that failed left the index as it was: the watch's next reload goes on.
+      if (found === 'failed') return
+      // The reload's own save took the marks; the next step follows.
+      if (found === 'reloaded') return armCatchUp()
+      if (writer.changed()) save('aleph', false, true, at)
+      else armCatchUp()
     }
 
     /** A step of the catch-up that wrote nothing, as the log says it. */
