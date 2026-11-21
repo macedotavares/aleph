@@ -227,3 +227,46 @@ test('the emoji panel opens whole at the first click, with Recent, its tabs and 
     await ws.close()
   }
 })
+
+test('Settings › Workspace names the zone the files write their times in, and follows the workspace', async () => {
+  const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
+  const { page } = ws
+  const zone = page.getByTestId('workspace-time-zone')
+  const switchTo = async (name: string) => {
+    await trigger(page).click()
+    await page
+      .locator('.recent-workspace')
+      .filter({ has: page.locator('.recent-workspace-name', { hasText: name }) })
+      .first()
+      .click()
+    await expect(trigger(page).locator('.sidebar-workspace-trigger-name')).toHaveText(name, { timeout: 30_000 })
+  }
+  try {
+    // A workspace with none named: the open writes the Mac's zone.
+    const file = join(ws.dir, '.aleph', 'settings.json')
+    const mac = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone)
+    await expect.poll(() => (JSON.parse(readFileSync(file, 'utf8')) as { timeZone: string }).timeZone).toBe(mac)
+    await openWorkspacePage(page)
+    await expect(zone).toHaveText(mac)
+    await expect(page.locator('.settings-item', { has: zone })).toContainText(
+      'Every time in this workspace\'s files is written in this zone, wherever your Mac is.',
+    )
+    // Read only: no control in its row.
+    await expect(page.locator('.settings-item', { has: zone }).locator('button, input, select')).toHaveCount(0)
+
+    // A second workspace whose settings name another zone.
+    const other = join(ws.dir, 'other')
+    mkdirSync(join(other, '.aleph'), { recursive: true })
+    writeWorkspaceText(other, '')
+    const zoneOther = mac === 'Pacific/Auckland' ? 'Europe/Lisbon' : 'Pacific/Auckland'
+    writeFileSync(join(other, '.aleph', 'settings.json'), JSON.stringify({ timeZone: zoneOther }), 'utf8')
+    const configPath = join(ws.dir, 'userdata', 'config.json')
+    const config = JSON.parse(readFileSync(configPath, 'utf8')) as { workspaceDir: string }
+    writeFileSync(configPath, JSON.stringify({ ...config, recentWorkspaces: [config.workspaceDir, other] }), 'utf8')
+    await switchTo('other')
+    await openWorkspacePage(page)
+    await expect(zone).toHaveText(zoneOther)
+  } finally {
+    await ws.close()
+  }
+})

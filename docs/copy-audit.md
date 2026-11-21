@@ -438,6 +438,7 @@ Every string in Aleph that speaks to the person using it, gathered on 2026-11-18
 | 370 | Settings › Workspace › Name and emoji | EmojiPanel · emoji panel footer, nothing hovered | helper | Pick an emoji | [EmojiPanel:226](../packages/desktop/src/components/settings/EmojiPanel.tsx#L226) |  |
 | 371 | Settings › Workspace › Name and emoji | EmojiPanel · emoji panel footer, searching | status | {data.emojis.length} found | [EmojiPanel:226](../packages/desktop/src/components/settings/EmojiPanel.tsx#L226) |  |
 | 372 | Settings › Workspace › Name and emoji | EmojiPanel · skin tone button | tooltip | {name}: click for the next | [EmojiPanel:244](../packages/desktop/src/components/settings/EmojiPanel.tsx#L244) | {name} is the tone's name, e.g. "Default skin tone" |
+| 394 | Settings › Workspace › Time zone | WorkspaceSettingsSection · Zone of the files row | helper | Every time in this workspace's files is written in this zone, wherever your Mac is. | [WorkspaceSettingsSection:167](../packages/desktop/src/components/settings/WorkspaceSettingsSection.tsx#L167) | the zone's own name (e.g. Europe/Lisbon) shows at the right; read only |
 
 ## AI apps and scripts
 

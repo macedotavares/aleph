@@ -159,6 +159,18 @@ export function WorkspaceSettingsSection() {
           />
         </SettingsRow>
       </SettingsGroup>
+      {/* The zone every time in the files is written in
+          (docs/plans/home-time-zone.md), read only: the open records it, and
+          changing it rewrites every file (a parked item of its own). */}
+      {settings.timeZone !== null && (
+        <SettingsGroup title="Time zone">
+          <SettingsRow label="Zone of the files" description="Every time in this workspace's files is written in this zone, wherever your Mac is.">
+            <span className="settings-item-value" data-testid="workspace-time-zone">
+              {settings.timeZone}
+            </span>
+          </SettingsRow>
+        </SettingsGroup>
+      )}
       <DevicesGroup />
       <SemanticIndexGroup />
     </SettingsPage>

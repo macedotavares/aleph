@@ -835,7 +835,8 @@ the workspace, which joins from it and the logs. The org files are the
 document's projection, written by one computer, the one in use: the others
 write their edits into their logs alone, and the role follows your hands.
 Settings › Workspace lists the computers, with the one that writes the
-files (the Devices group). A node's own graph position, image widths and
+files (the Devices group). It also names the zone every time in the files is written in
+(the Time zone group, read only: changing it is not built). A node's own graph position, image widths and
 the workspace's settings travel in the document too; their files in
 `.aleph/` are its copies. A run of the whole graph's layout travels in its
 64 files alone (EA14d part 5, §12.5).
