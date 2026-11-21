@@ -688,10 +688,11 @@ describe("a rename's holders written in steps (EA15b part 2c)", () => {
   // whatever the writes since changed.
   const MONTHS6 = [1, 2, 3, 4, 5, 6].map(m => `library/2026-0${m}.org`)
   const behindCount = (db: Database) => db.prepare('SELECT COUNT(*) FROM labels_behind').pluck().get() as number
-  /** The 18-holder source, a month a step, each save landed by `land`; the writer keeps `held` files. */
+  /** The 18-holder source, a month a step, each save landed by `land`; the writer keeps `held` files, and reads `large`'s file as 30 MB. */
   function monthly<T>(
     fn: (h: { db: Database; ctx: Ctx; folder: Map<string, string>; writer: OrgWriter; land: (out: RenderedOrg) => string[]; named: (path: string) => string[] }) => T,
     held?: number,
+    large?: string,
   ): T {
     const dir = mkdtempSync(join(tmpdir(), 'aleph-org-writer-'))
     const db = openDatabase(dir)
@@ -699,7 +700,10 @@ describe("a rename's holders written in steps (EA15b part 2c)", () => {
       loadWorkspace(db, source())
       const ctx: Ctx = { db, requestOrgSync: () => {} }
       const folder = new Map<string, string>(renderFolder(db).files)
-      const writer = new OrgWriter(db, null, path => folder.get(path) ?? null, held, { costs: { ...STEP_COSTS, maxHolders: 3, maxFiles: 1 } })
+      const writer = new OrgWriter(db, null, path => folder.get(path) ?? null, held, {
+        costs: { ...STEP_COSTS, maxHolders: 3, maxFiles: 1 },
+        ...(large === undefined ? {} : { sizeOf: (path: string) => (path === large ? 30 * 1_048_576 : 0) }),
+      })
       writer.install()
       const land = (out: RenderedOrg) => {
         for (const [path, text] of out.files) if (text !== null) folder.set(path, text)
@@ -821,6 +825,36 @@ describe("a rename's holders written in steps (EA15b part 2c)", () => {
       expect(writer.stepLabels()).toBe('rendered')
       expect(db.prepare('SELECT name FROM labels_behind_names WHERE id = ? ORDER BY name').pluck().all(NODE)).toEqual(['Phase 1', 'Phase 1 — Local'])
     })
+  })
+
+  // A large file is read and cut before any step renders it, and the cut
+  // file is kept for that step. The bound on the files the writer keeps
+  // counts the ones no step holds: counted with them, the files ahead
+  // filled it, the cut file was the one let go, and the steps read and cut
+  // it again without end (found in the build of part 2e, 2026-11-21).
+  it.each([
+    ['four files ahead, the writer keeping four, and the fifth large', undefined, 4],
+    ['two files ahead, the writer keeping two, and the third large', 2, 2],
+  ] as const)('a large file read and cut while files are ahead is rendered by the next step: %s', (_name, held, ahead) => {
+    monthly(
+      ({ db, ctx, folder, writer, land, named }) => {
+        updateBlock(ctx, NODE, 'Phase 1 — Local', null)
+        land(writer.render())
+        const kinds: Array<LabelStep | null> = []
+        for (let n = 0; n < 30 && kinds[kinds.length - 1] !== null; n++) kinds.push(writer.stepLabels())
+        const rendered = (n: number) => Array.from({ length: n }, () => 'rendered')
+        expect(kinds).toEqual([...rendered(ahead), 'read', 'primed', ...rendered(6 - ahead), null])
+        // Every holder is rendered, and none written.
+        expect(writer.aheadOf.files).toBe(6)
+        for (const path of MONTHS6) expect(named(path)).toEqual(['Phase 1', 'Phase 1', 'Phase 1'])
+        expect(land(writer.render())).toEqual(MONTHS6)
+        for (const path of MONTHS6) expect(named(path)).toEqual(['Phase 1 — Local', 'Phase 1 — Local', 'Phase 1 — Local'])
+        expect(behindCount(db)).toBe(0)
+        for (const [path, text] of renderFolder(db).files) same(`${path} once caught up`, folder.get(path)!, text)
+      },
+      held,
+      MONTHS6[ahead],
+    )
   })
 
   // EA15b part 2d: the holders are read in chunks over steps and taken in

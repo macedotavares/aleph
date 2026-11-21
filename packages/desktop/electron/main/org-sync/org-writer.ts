@@ -792,6 +792,13 @@ export class OrgWriter {
    * this save (EA15b part 2c). A file let go starts again from the text its
    * save wrote: what the writes since named, which it hadn't rendered, its
    * text didn't need.
+   *
+   * `heldFiles` counts the files no step holds (EA15b part 2e): every file a
+   * step rendered stays until a save takes it, whatever the bound. Counted
+   * with them, four files ahead filled it, and a large file a step had just
+   * cut (`'primed'`) was the one let go: the next step read and cut it
+   * again, without end. After a save no file is ahead, so its keep counts
+   * every file, as before.
    */
   private keep(rendered: readonly HeldFile[]): void {
     const now = new Set<string>()
@@ -801,15 +808,21 @@ export class OrgWriter {
       now.add(file.path)
     }
     let before = 0
-    for (const [path, file] of this.held) if (!now.has(path)) before += file.text?.length ?? 0
+    /** The files no step holds: the ones `heldFiles` bounds. */
+    let others = 0
+    for (const [path, file] of this.held) {
+      if (!now.has(path)) before += file.text?.length ?? 0
+      if (this.unsaved.get(path) !== file) others++
+    }
     for (const [path, file] of this.held) {
       const last = this.held.size === 1
       const older = !now.has(path)
       // A file a step rendered stays until a save takes it: one let go would
       // start again from its copy, and lose the rows rendered into it.
       if (this.unsaved.get(path) === file) continue
-      if (!last && (this.held.size > this.heldFiles || file.owed > HELD_OWED || file.text === null || (older && before > HELD_TEXT))) {
+      if (!last && (others > this.heldFiles || file.owed > HELD_OWED || file.text === null || (older && before > HELD_TEXT))) {
         this.held.delete(path)
+        others--
         if (older) before -= file.text?.length ?? 0
       }
     }
