@@ -287,7 +287,9 @@ ${drawer('cr000000-0000-4000-a000-000000000009', ':KIND: quote\n:NOTER_PAGE: 3\n
 // A clipping's row works as a clone pill's (TASKS.md, Outliner, your answers
 // of 2026-10-18): the caret beside it, Enter by its side, Shift+Enter a first
 // child, and typing beside it making the row a block that links the
-// clipping, which files in the Library with its PDF.
+// clipping, which files in the Library with its PDF. Taking the typing away
+// leaves the link alone on the row, a link to a node in no other place
+// (decision 9 of 2026-11-19, `docs/plans/exact-clones.md`).
 test('a clipping’s row takes the caret beside it, Enter by side, Shift+Enter a child, and typing makes a link to it', async () => {
   const PDF_ROW = 'cr000000-0000-4000-a000-000000000010'
   const CLIP = 'cr000000-0000-4000-a000-000000000011'
@@ -332,16 +334,27 @@ ${drawer(CLIP, ':KIND: quote\n:NOTER_PAGE: 2\n:NOTER_DOCUMENT: assets/paper.pdf\
     expect(library).toContain(':NOTER_DOCUMENT: assets/paper.pdf')
     expect(library).toContain('a thought under it')
 
-    // Brought back to the link alone, the row is the clipping's own place
-    // again, as before the typing: its heading back under Home, no
-    // `[[ref:…]]` line, and no diamond (TASKS.md, Outliner, 2026-10-18).
+    // Brought back to the link alone, the row is a link to a node in no other
+    // place, and stays one (docs/plans/exact-clones.md, decision 9, 2026-11-19;
+    // `library-home.test.ts`, "leaves an untagged node in the Library, the row
+    // a link to it"): a row of its own under Home whose text is the link, no
+    // `[[ref:…]]` line and no diamond. The clipping stays filed in the Library
+    // with its PDF and the rows under it.
     for (let i = 0; i < ' contradicts Smith'.length; i++) await page.keyboard.press('Backspace')
     await page.keyboard.press('Escape')
     await expect.poll(org).not.toContain('contradicts Smith')
-    await expect.poll(() => org().split('\n** Library')[0]).toContain(`:ID: ${CLIP}`)
+    await expect.poll(() => org().split('\n** Library')[0]).toContain(`*** [[id:${CLIP}][the passage that matters]]\n`)
+    expect(org().split('\n** Library')[0]).not.toContain(`:ID: ${CLIP}`)
     expect(org()).not.toContain(`[[ref:${CLIP}]`)
-    const back = page.locator(`.outline-item-row[data-row-block-id="${CLIP}"]`).first()
+    const kept = org().split('\n** Library')[1]!.split('\n** ')[0]!
+    expect(kept).toContain(`:ID: ${CLIP}`)
+    expect(kept).toContain(':NOTER_DOCUMENT: assets/paper.pdf')
+    expect(kept).toContain('a thought under it')
+    const back = page.locator('.outline-item-row[data-row-key]', { has: page.locator('.block-editor-input .inline-link') }).first()
+    await expect(back).toBeVisible()
+    await expect(back.locator('.inline-link')).toContainText('the passage that matters')
     await expect(back.locator('.outline-item-bullet')).not.toHaveAttribute('data-glyph', 'diamond')
+    await expect(back.locator('.clone-pill')).toHaveCount(0)
   } finally {
     await ws.close()
   }
