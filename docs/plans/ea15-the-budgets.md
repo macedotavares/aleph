@@ -1355,7 +1355,7 @@ Every file equalled a full render at the end of each run, and `labels_behind` wa
 
 Work in a worktree of your own (docs/testing.md, Working in a worktree): `git worktree add .claude/worktrees/ea15b-2e main`, then `bash packages/desktop/scripts/worktree-deps.sh`. Stage only your own files. Paths are under `packages/desktop/electron/main/` unless they say otherwise. Run every test from the worktree's `packages/desktop`. The reference files are in `/private/tmp/claude-501/-Users-migueltavares-Documents-claude-aleph/ebff0164-b621-49a0-9448-c19e967c103a/scratchpad/ea15b-2e/results/`. If that folder is gone, build from this text.
 
-1. **A catch-up's save asks the folder first (F10).** Reference: `step1-f10.patch` and `step1-labels-steps.test.ts`, both run on main.
+1. **A catch-up's save asks the folder first (F10).** *Built 2026-11-21 (3aa3fa3d), ahead of the rest, as the critical bug it fixes; the next run starts at step 2.* Reference: `step1-f10.patch` and `step1-labels-steps.test.ts`, both run on main.
    - **Code, `workspace-session.ts`:**
      - Beside `catchTimer`: `let landWaited = 0`, documented "a catch-up's save waited for a file still being written outside Aleph, this many times".
      - After `catchUpNow`, add:
