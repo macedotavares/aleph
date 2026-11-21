@@ -1,0 +1,403 @@
+# The engine
+
+How Aleph's engine works, area by area: the folder's files, the index, and what keeps
+them in step. Read an area's section before changing it; `CLAUDE.md` holds the rules
+each area keeps and the tests that hold them.
+
+## The folder and its files
+
+The workspace is a folder of `.org` files (EA12a, `docs/plans/ea12-the-folder-of-org-files.md`):
+`home.org`, `tags.org`, `properties.org` and `favorites.org` at its root, a file per
+month in `calendar/`, and the Library's pages in a file per month of their making in
+`library/`. The Calendar, the Library and a year have a file of their own
+(`calendar.org`, `library.org`, `calendar/2026.org`) only while it says something a load
+wouldn't make anyway (EA12c, `@aleph/org`'s `quietTop`). Together they are the canonical store for
+the private graph; a folder holding `home.org` is a workspace. A load reads them joined
+into one text (`@aleph/org`'s `joinFolder`), so the load and its passes read the folder as
+they read one file; the writer cuts the same walk into the files (`serializeFolder`).
+SQLite is a derived index, one per workspace, kept between launches: it must always be
+what a load of the org files would build. Anything the user makes must reach the files.
+
+The folder's layout (`@aleph/org`'s `folder.ts`, EA12a): each of Root's anchors, each
+year and each month starts a file named for it, which holds the node's own lines at
+its top (the drawer, Org's file-level one, then its heading as `#+title:`) and its
+children as level-1 headings; a heading's level is its depth under its file's node.
+The Calendar's, the Library's and a year's file is written only while it holds
+something beyond its id and title: their ids are fixed or their date's
+(`yearBlockId`), their times say nothing, and the join makes them where no file
+holds them (EA12c).
+The Library's pages are written in a file per month of their making, and the Library
+keeps them in the order they were made; rows go in a day, never straight under the
+Calendar, a year or a month. The folder is Root, which no file holds: a load makes it
+from Home's creation. Files the layout doesn't name are left out of the load.
+
+## Copies in `.aleph/`
+
+Graph positions and image widths, which a load can't rebuild, live in the index with a
+copy of each in the folder's hidden `.aleph/` (positions in 64 files by group,
+`graph-places.ts`, EA14d part 5), reconciled at every open, beside the
+workspace's settings (V2, `docs/plans/v2-self-contained-workspace.md`), which a session
+keeps in its index too, a row a setting (`workspace_settings`, `keepSettingsIn`, EA13c).
+The document between your devices keeps all three, but a run of the whole graph's
+layout, which only its files carry (`graph_layout`, by slot), and the computer that writes the
+files writes their copies, naming each version in its `device.json`: an open or a write
+takes a named version as read, and a change nobody named as an edit by hand
+(`workspace-files.ts`, `CopyRules`).
+
+## The trash
+
+The trash keeps its blocks' rows in the index across opens, and as Org in `.aleph/trash.org`, each entry
+written as the org file writes the block where it stood, with `:TRASHED:` and the places
+it held; a rebuild loads it with the org file, and a session writes it before the org
+file. A row that hangs only under a trashed block has a trash row of its own naming that
+block (`root_id`, settled by `settleTrashHeld`), so every statement that leaves the trash
+out leaves it out too (EA4, `docs/plans/ea4-trash-from-the-index.md`).
+
+## The phone's snapshot and captures
+
+The phone reads the graph from `.aleph/snapshot.json`, which the desktop builds on a
+thread of its own and writes once its saves settle (`org-sync/snapshot-builds.ts`, EA12b),
+and sends each capture as `captures/<id>.json`, which the desktop files
+under its day and deletes once the file holds it (M2, `docs/plans/m2-snapshot-and-captures.md`).
+
+## Views in the files
+
+A view the user configures (a search node's query, a sort, filter or group, a trail)
+is something they make: it is a block in the file. Transient view state (collapse,
+scroll, window) stays out of it. The Library's view is the exception (EA12c): the files
+hold its pages in the order they were made, whatever it shows, and its view lives in
+the settings (its `library` section, in the drawer's words), which every open and every
+take of another device's settings bring into its view row (`applyLibraryView`); a load
+gives it Created, newest first.
+
+## Times, ids and the drawer
+
+Each heading's times are written in the workspace's home zone (`CLAUDE.md`,
+Org File Serialization Rules, rule 1). The index records the zone it read the files in, every render writes them
+in it, and an open whose home zone is another reads the files again; a
+load dates a calendar day at its midnight there. A load reads a missing `:CREATED:`, in a file an older build
+wrote, from the id, to the minute, and a missing `:UPDATED:` as the
+creation.
+
+A year of the
+Calendar takes its id from its date (`yearBlockId`), and since EA13 a
+month and a day theirs (`monthBlockId`, `dayBlockId`), so two devices
+that make a day apart make one; their id holds their date's midnight in
+the home zone, as a UUIDv7 holds its time. The Calendar, the Library and
+a year write no times (`isQuietNode`), so their files stay unwritten
+while they hold only their id and title.
+
+After its times, the drawer carries whatever else the block has, in a
+fixed key order: `:ALIASES:` (its other names, in org-roam's quoting,
+`docs/plans/other-names.md`), `:ORIGIN:` and `:CHANGED_BY:` (where it
+came from when it wasn't typed in Aleph, and the app that changed it
+since your last edit, `docs/plans/mcp-and-api.md`), `:KIND:`, `:QUERY:`, `:FROM:` and `:TO:`
+(a trail's question, each a link, `docs/plans/trail-queries.md`),
+`:NOTER_PAGE:` (a
+clipping's place in its PDF, org-noter's location) and `:NOTER_DOCUMENT:`
+(the PDF a clipping came from, kept on the clipping and on the row it was
+made under, and on any heading that names one,
+`docs/plans/media-figures.md`), a list's view
+(`:SORT:`, `:GROUP:`, `:FILTER:`, `:SHOW:`, `docs/plans/views.md`), the template
+marks, `:REQUIRED:`,
+`:HIDDEN:` (the tag fields × took off this block, by their drawer keys,
+`docs/plans/p3-tag-changes-without-a-row-per-block.md`),
+`:TEMPLATE_DELETED:` (the rows of its tags' Templates whose copies you
+took out of it, as links, `docs/plans/template-rows-you-delete.md`), and
+one line per property value. A tag block's drawer carries its own
+keys after the times: `:COLOR:`, `:EXTENDS:` (the tags it extends, by
+name, `docs/plans/t7-tag-inheritance.md`), `:CHILDREN:` (the tag a row
+made under one of its blocks takes, by name), and its task setting,
+`:TASK:`, `:TASK_FIELD:`, `:TASK_DONE:`, `:TASK_TODO:`
+(`docs/plans/t9-tag-driven-tasks.md`), then `:CLIPPINGS: on` on the
+one tag every new clipping takes (Settings › PDFs), then `:ALEPH_ROLE:`
+on a tag Aleph relies on (rule 12); a field's drawer ends with its own.
+
+## History
+
+Version history is git, kept out of sight: one repo per workspace in app data
+(`workspaces/<key>/history.git`), each version a tree of the folder's org files, a commit
+hashing the files that changed since HEAD alone (a large version's changed files are
+scanned for its message in the jobs process, `history/version-scan.ts`, beside its
+queue), and every version carried in the folder
+in `.aleph/history/`, a git bundle a month holding what the months before it lack (EA12d),
+from which an open with no repo rebuilds it, reading them in order (V2).
+With other computers in the folder there is one History (EA13c): the computer that writes
+the files commits the versions and writes the bundles, naming the version its last bundle
+holds; the others commit none and read its bundles in, and a computer takes the role once
+it holds that version.
+What Aleph last wrote to each file has a copy beside the index (`workspaces/<key>/written/`,
+`LastWritten`), the base a file changed outside Aleph is read against.
+
+## The write path and saves
+
+The write path is (`docs/plans/org-sync-refactor.md`):
+User edits in the UI → local data service → a main-process service writes SQLite →
+a debounced writer saves the folder's files (1 s after the last write, and on quit). It
+keeps no model of the workspace (EA12b, `docs/plans/ea12-the-folder-of-org-files.md`,
+§3): temporary triggers record what the writes touched, `touchedFiles` finds the files
+that reaches, and each is rendered alone from the index, the last few files written
+kept with what they read (`HeldFile`, `org-sync/file-scope.ts`), so a save reads again
+only the blocks it named; it writes only the files whose text changed, each through
+app data and a rename, several behind a list an open finishes (`workspace-folder.ts`,
+EA12a). Its texts' blob ids are hashed and their files staged through the thread pool,
+and the save lands in one tick, the renames with their record (`save-flight.ts`,
+EA15b): anything that reads the folder, its record, Aleph's copies or History's
+pending versions lands a save in flight first (`settle` in `workspace-session.ts`),
+and a large file is written in one request (`writeWhole`). `org-sync/org-writer.test.ts` holds every file of the folder, after each save,
+equal to a full render, and joined into the text the index renders whole: extend it,
+and the triggers and `touchedFiles` in `org-writer.ts`, when a heading's text reads a
+new table or another block's fact; `touchedFiles` reaches a tag whose task setting
+names a changed block. Each write records each file it wrote in the index
+(`org_files`): its git blob id, size and time. The idle check renders the files the
+saves wrote since it last ran, each alone from the index (`org-sync/file-scope.ts`,
+`renderFiles`: a file's blocks found from its node down, with what their text reads
+from other files read exactly), and `org-writer.test.ts` holds every file rendered
+alone to the full render: a fact a heading's text reads from another block joins
+`SerializeModel.loadFiles`.
+
+## A rename's catch-up
+
+A value whose label follows its node writes the node's name, so a rename writes the
+node's row alone (EA15b part 2): the save writes the node's heading, `labels_behind`
+lists the node, and once the writes pause the session asks the writer for its
+holders' headings a step at a time (`stepLabels`, a few files a step, sized to its
+files, a node's first steps smaller; a step renders its holders into the writer's
+kept files and writes nothing, and one save lands what the steps rendered about once
+a second, at eight files, or at their end (`landSteps`), after asking the folder as
+any save does; a write in between going first, its save taking them too). A node
+leaves the list with the landing of the save that wrote its last holder (`landed`);
+the rows rendered and not yet written live in the writer alone (`unsaved`,
+`ahead()`), so a crash loses no more than a second of rendering, and everything that
+waits for the list waits for them too (`labelsBehind`). A quit, which writes as far
+as half its hold allows, or a crash resumes at the next launch. While a node is
+listed, the names its holders' files may still hold are kept in
+`labels_behind_names` (migration v42: the name from before by the trigger, each name
+a render writes by the writer), and written out as `.aleph/labels-behind.json` by
+the computer that writes the files, before the files of each save and after the
+landing that clears a node. A label read from a file for a listed node follows it
+when it is one of those names (`followBehind`, `services/labels-behind.ts`): a load
+takes the note as `behind`, a reload reads the index's list and lists a rename it
+makes itself (`listBehind`). The index is what a load of the files with the note
+builds: `reload.test.ts` holds a reload to that, and `labels-catch-up.test.ts` a
+rebuild after a quit mid-catch-up. What reads
+the folder whole waits for the list to empty as it waits for a save in flight: the
+idle check and the check at quit, History's next version (`versionWaits`: no version
+holds a file half caught up, and the one after the catch-up takes every file the
+index records), and a rebuild from the files (Rebuild Index writes the holders first,
+the rebuild behind the window starts after). `org-writer.test.ts` holds the files
+before the catch-up to a full render but for those holders' labels, and after it to
+the render; `labels-catch-up.test.ts` holds the session's steps, quit, waits and
+relaunch, and `labels-steps.test.ts` the landings, a write and an edit from outside
+between steps, and the quit.
+
+## Change sets and what windows show
+
+Each call's writes reach every window as one change set, what they changed by kind
+(EA6, `docs/plans/ea6-every-write-says-what-it-changed.md`), recorded by temporary
+triggers beside the writer's (`change-sets.ts`): a table a window shows joins
+`WATCHED` there and `TABLES` in `change-set-check.ts`, and `change-sets.test.ts`
+holds each change set to what a window shows. A window lands them through one map
+(`src/lib/land-changes.ts`, in `DataVersion`), with the edit that made them: a hook
+that shows something new subscribes to the topics the map notifies, says what a
+list of entries shows (`useShowBlocks`), and registers with the window's check
+(`useShownCheck`, `lib/shown-check.ts`), which the e2e harness runs. A list's
+rows bring what they draw (`RowFacts`: their counts, fields, own list and the tags
+of the nodes their links point at), so a row reads nothing as it mounts: a new read
+that lists blocks gives its rows the same (`completeRows`), and `row-facts.test.ts`
+holds each fact to the read it replaces; a row with no list reads its own.
+
+## Long lists
+
+A list past 500 rows is read by window (EA10, `docs/plans/ea10-long-lists-by-window.md`):
+`read_children_windows` (`services/list-window.ts`) and `read_entries_windows`
+answer its length and the rows of a window, and the window holds it as runs
+(`src/lib/held-list.ts`, `DataVersion`'s `shownRows`; `useListWindow` for a list of
+entries). A new kind of list reads by window, and `list-window.test.ts` holds each
+window to its slice of the whole read; an edit at the key lands in a run only where
+its rows place it (`fitEdit`). A long list a view sorts or groups keeps its order in
+the main process (`services/list-kept.ts`), each change set moving the rows it
+changed: a new sort key, or a write that changes one without naming its row, joins
+its re-test, which `list-kept.test.ts` holds to a sort of the whole list after each
+write of a walk.
+
+## Filters
+
+A list's filter (`:FILTER_QUERY:`, docs/plans/view-filter.md) is kept in the
+main process too (`services/list-filter.ts`): each change set re-tests the
+rows it names under a filtered list and names the lists whose shown rows
+changed in its `lists`; a window under it reads with `within`.
+`list-filter.test.ts` holds the kept rows to a fresh build after each
+write of a walk.
+
+## Kept searches
+
+A search node's results are kept in the main process (EA8,
+`docs/plans/ea8-search-kept-current.md`): `services/search-kept.ts` re-tests the
+blocks each change set names against the queries it could change and names the
+nodes whose results changed in the change set's `results`, and a query run whole
+goes to the search thread (`search-worker.ts`). A new clause kind joins
+`keptByRetest` in `@aleph/shared` and the queries of `search-kept.test.ts`, which
+holds every node to a run of its query, and the window to reading it again, after
+each write of a walk. A clause that reads the node a value names (its text, its
+links, its place) joins `valueReadsOf` there: a write to such a node runs those
+queries whole once writing pauses, and re-tests none of its holders (EA15b part 2). Its re-test reads the rows it tests and builds no list from
+the tables, which `statement-scans.test.ts` holds (P5,
+`docs/plans/p5-every-search-node-kept.md`); a count a query reads is kept in
+`services/kept-counts.ts`, held by `kept-counts.test.ts`.
+
+## The Graph
+
+The Graph is kept in the index (EA14b, `docs/plans/ea14-the-graph-at-a-million.md`):
+persistent triggers (migration v24) log each block whose edges a write can
+change into `graph_pending`, and `settleGraph` (`services/graph-kept.ts`)
+reads those blocks' edges again, by the rule `projectGraph` applies whole,
+before every read of the graph and every change set, which carries what it
+changed by slot (`ChangeSet.graph`); a window's copy
+(`src/lib/held-graph.ts`) opens from the kept chunks and takes them. The
+window holds the graph by slot, reading ids and labels by slot as it needs
+them (`src/lib/graph-names.ts`, EA14d part 3), and saves the places it
+finds by slot (`saveGraphPlaces`), naming the change set its copy held,
+so a slot another node took since keeps none: a new write by slot names
+it too. A value that lives only in its field draws no node: its links
+are drawn from the rows holding it (`drawnAs`, `graph_folded`,
+`docs/plans/graph-values.md`). A new
+kind of edge, or a write that changes what one reads, joins both rules and
+the triggers, and `graph-kept.test.ts`, which holds the kept graph to a
+whole projection, and a window's copy to it, after each write of a walk.
+
+## The semantic index
+
+The semantic index takes what each change set names (EA9,
+`docs/plans/ea9-semantic-index-by-change.md`): the session gathers it,
+and once the saves settle the worker builds by id the documents it
+reaches (`semantic/indexer.ts`, `reachOf`) and names the Related lists
+and meaning clauses its vectors changed. A document that reads something
+new joins `reachOf`, and `indexer.test.ts`'s walk and rule tests, which
+hold every pass to a whole one; what it writes joins `DOCUMENTS_VERSION`.
+
+## Search words
+
+Every place a search is typed matches by one rule, `@aleph/shared`'s
+`search-words.ts` (S5, `docs/plans/s5-one-search.md`), and reads one
+full-text index, `search_words`, which its triggers feed with each row's
+words as the rule cuts them (`db/search-words.ts`): a new search calls the
+rule and the queries of `services/search-match.ts`, and a list held in
+memory ranks by `rankByWords`. `db/search-words.test.ts` holds the index to
+the rule after each write of a walk; a change to how a row's text is cut
+goes through `db/search-words.ts`, and a short search reads the newest rows
+it lists (`services/newest-walk.ts`), never every match.
+
+## Row gestures at the key
+
+A row's gesture lands at its key first (P4, `docs/plans/p4-instant-row-move.md`):
+the window computes its edit from the lists it shows (the rules in
+`@aleph/shared`'s `outline-edits.ts`), lands it in the key's commit
+(`DataVersion.landEdit`), and sends it as one call, `apply_outline_edit`, which
+runs it through the same services in one transaction and refuses it whole when
+the window's rows were stale. A rule returns null for anything it can't make
+exactly, and the gesture goes the way above. `outline-edit.test.ts` holds each
+rule to the main process's read over a random walk: a gesture or a write path a
+rule reaches joins it.
+
+## Devices in step
+
+Each write reaches the document your devices keep in step (EA13a,
+`docs/plans/ea13-devices-in-sync.md`): Loro in 4,096 buckets, a block's
+bucket a hash of its id (`@aleph/shared`'s `document.ts`), kept in app data
+(`workspaces/<key>/document.db`) with this device's log and the base in the
+folder's `.aleph/devices/` and `.aleph/document/`. Temporary triggers of its
+own (`document/triggers.ts`) name what a write changed of what it keeps;
+once the call has answered, the translator (`document/translator.ts`) reads
+each again in the document's form (`document/reader.ts`: what the files
+hold, a name another block shows kept by id, a value written as its own line
+kept as that line, a year, month or day the files leave out left out, times
+to the minute) and loads a bucket only where a record reads differently from
+its projection. `document/document.test.ts` holds the document to the index
+after each write of a walk and to a seed of the saved files after each of
+the writer's cases: a table, column or rule the files gain that the document
+must keep joins the reader, and the write that changes it the triggers.
+Another device's writes come in by its log (EA13b): the session takes what
+each log gained at its poll and as `.aleph/devices/` changes, writes the
+index from the records (`document/applier.ts`), then the repairs a merge
+leaves (`document/repairs.ts`), and on the computer that writes the files
+the upkeep a merge needs (`document/merge-upkeep.ts`). One computer writes
+the files and does the chores, the one in use (`document/role.ts`, each
+computer's part in its `device.json`). Another saves into its log alone,
+holds back the files its render reads otherwise (`org_files_ahead`), and
+takes a file a writer named as written. Anything that writes the folder's
+shared files asks `role.writing` first: the base, History's versions and
+bundles, and the `.aleph/` copies too (EA13c). A computer new to a workspace
+another has seeded joins its document from the base and the logs, never
+seeding its own (`WorkspaceDocument.join`): into an index loaded from files
+a writer named with the base (`Tenure.held`) it reads what the logs changed
+past it, else every block. That holds while a load of the files a writer
+saved reads as its index in the document's form, which `document.test.ts`
+holds over random walks: a state the index keeps and the files can't
+joins the reader's projection, or `namesTrashed` (EA13d).
+A write the org files don't hold reaches the log once the writes pause.
+`devices.test.ts` holds two devices alike after each crossing of a walk,
+each device's document to its own index, and a third joining late, and
+`writer-role.test.ts` holds the role with two sessions, cut off from each
+other too. A take sets the projections of the records it changed to what
+the document holds (`Applier.project`), and a state a merge leaves that no
+gesture makes, which a load of the files would build otherwise, joins the
+merge's upkeep (`merge-upkeep.ts`): the Library's filing, a hidden field
+given a value.
+
+## Launch, reload and the kept index
+
+At launch (`docs/plans/p1-index-outlives-launch.md`), a folder whose every file has its
+recorded size and time opens the kept index with no load and no file read (a file whose
+size or time moved is read, and is no change while its blob is the recorded one); one
+another version of the load built
+(`org-sync/load-version.ts`, EA11, `docs/plans/ea11-a-reload-that-takes-what-changed.md`)
+serves while a worker builds a fresh one behind the window (`rebuild-behind.ts`), which
+takes what the session wrote meanwhile by heading and swaps in. A commit that changes
+what a load builds from a given file raises `LOAD_VERSION`, and `load-version.test.ts`
+fails until it does, for what its corpus (`org-sync/corpus/`, a workspace folder) holds:
+a heading shape a load gains joins the corpus. Files changed while Aleph was closed open
+by heading. A file changed outside Aleph is never written over (LR1,
+`docs/plans/live-reload.md`): a watch on the folder reloads it in place, by heading,
+from what Aleph last wrote to it (EA11, `org-sync/reload.ts`: the
+load's walks read both texts, and only what reads differently is written, through the
+session's triggers; `reload.test.ts` holds it to a full load over random edits, so a
+heading shape or pass the load gains joins its edits). It reads the changed files and
+the files of the nodes above them (`reloadByFiles`, EA12a); what the others hold is
+the index's (`IndexFiles`), and where the comparison needs another file it writes
+nothing and asks for it (`NeedFiles`): a new place the reload reads another file's
+blocks joins those asks, and `reload.test.ts`'s walk by file, held to a full load of
+the folder. It merges by heading with an edit Aleph holds
+unsaved, a heading changed on both sides keeping Aleph's text with the file's beside
+it as a copy; a launch loads it, and History keeps every version. A state the session keeps that a load would not rebuild (a trashed
+block's rows, a field's `trashed` source, a field row whose last value went) is settled at the next open, and
+`org-sync/kept-index.test.ts` holds the kept index equal to a rebuild: extend it when
+adding such a state. A year, month or day the file leaves out (one holding no rows) is the
+index's own: kept through every open, and made again with its id by a rebuild
+(`keepCalendarBlocks`), as a placement's id is, so a page, Recent or an undo step on it
+finds it after a reload.
+
+## Writing the workspace from outside
+
+Since 2026-10-19 (`docs/plans/backlog-in-aleph.md`), a script can change the workspace through
+Aleph's own services, beside a running Aleph or with none.
+`packages/desktop/scripts/backlog.ts` is the one that does: it loads the folder's
+files and the trash file into a throwaway index, makes its ops with the main-process
+services (`createBlock`, `movePlacement`, `updateBlock`, `setBlockNote`, `addTag`,
+`removeTag`, `addPropertyValue`, `setTaskState`, `deleteRendering`, and for a
+new field or search node `createPropertyDefinition`, `addTagProperty`,
+`setSearchQuery`, `setBlockView`, and a field's settings
+`updatePropertyDefinition`), renders
+them with the serializer, checks that a save of the result writes them back
+unchanged, and writes the trash file, then each org file it changed, by a rename,
+several behind a list. It refuses files
+that changed while it ran, or ones a full render would rewrite elsewhere. A running Aleph reloads the
+result (LR1), and History keeps the version before. Its ops take any block;
+only its named refs are the backlog's. It is the base of an API. Its limits:
+nothing in the app answers a caller, it runs from the repo, the app's undo
+never reaches its changes, and a heading the user holds unsaved keeps their
+text with the script's beside it as a copy. Its writes skip rule §11's approval
+only because a session the user directs is the user's hand. A feature that
+writes the workspace from outside (the API and MCP server Parked in the
+backlog, import) starts from this path and from rule §11, and moves the ops out
+of the backlog's script once a second caller needs them.
