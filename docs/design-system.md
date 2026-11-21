@@ -504,8 +504,9 @@ from the app's tokens and adds its own.
   part copies the app's declarations word for word: the appearance knobs,
   the surfaces, inks and rules, the accent and its washes, the selection,
   the faces, the radii, the shadows, the window's lights and the sidebar's
-  material, the motion tokens and the caret's, with their dark-scheme, 2×
-  and reduced-motion values. The site's `test/tokens.test.ts` holds each
+  material, the overlay glass and its hairline, the motion tokens and the
+  caret's, with their dark-scheme, Reduce Transparency, 2× and
+  reduced-motion values. The site's `test/tokens.test.ts` holds each
   equal to the app's `src/styles/tokens.css`: a change to one of them in
   the app fails the site's test until it is copied.
   Its second part is the site's own: a type ramp for a page read at arm's
@@ -539,6 +540,28 @@ from the app's tokens and adds its own.
   `quick`, focus and press show at once, the page's colours tween over
   `--motion-theme` when the system changes scheme, and a page loads with
   no transition.
+- **The header** (added 2026-11-21) is a bar floating over the page on the
+  app's overlay material (D38): `--overlay-glass` and `--overlay-blur`,
+  copied with their dark and Reduce Transparency values, the solid
+  `--rule` as its edge, `--shadow-md`, `--radius-lg`, inset
+  `--site-header-top` from the window's top and the gutter from its sides,
+  the page scrolling under it. It holds the mark and the product's name,
+  linked home, and the pages, each marked as above. Where the eight links
+  don't fit the bar in one row (below the breakpoint always, and above it
+  on a window narrower than about 1,100px, measured by a few lines of
+  inline script) they fold into a menu: a "Pages" button with a haloed
+  bullet opens them in an HTML popover on the same glass, its hairlines
+  `--rule-glass` (D96). The popover opens on the app's pop over `base`
+  and closes over `quick`; under reduced motion it fades over `quick`.
+  The bar itself never moves.
+- **The page frame**: a page's title and its description line, then its
+  sections, each an anchored `h2` with its line under it (`Section.astro`),
+  the text to the measure and drawings to the wide column. A line written
+  ahead of the real words starts with a quiet "Draft" (`Draft.astro`).
+- **`AppWindow`**, a first stub of the drawn window: the window's lights,
+  a sidebar of `--sidebar-material`, a page title and outline rows
+  (`OutlineRow`, the app's bullets, the halo on a closed row). Below the
+  breakpoint the sidebar folds to the strip that holds the lights.
 - **The specimen**, `/specimen` (kept out of search engines), shows the
   type, colours and marks in both schemes: the visual reference.
 
