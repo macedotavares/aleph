@@ -66,7 +66,12 @@ nine tests on timeouts alone. So:
 - better-sqlite3 frees a statement's memory only when the process yields:
   a synchronous test loop shows memory climbing that the app never sees.
   Yield (`await new Promise(r => setImmediate(r))`) every ~100 iterations
-  before calling it a leak.
+  before calling it a leak. A yield alone may not be enough: the statements'
+  handles are small, so V8 can put off the collection that frees their
+  native memory while the process grows by gigabytes. A long walk calls
+  `letGo()` (`test-support/let-go.ts`, a yield and a forced collection)
+  every 10 steps: it took `outline-edit.test.ts` from past the guard's
+  2.6 GB to under 1 GB (2026-11-21).
 - A 100,000-block load doesn't fit under the guard: measure at 25,000 and
   50,000 and extrapolate. Large measures go through `pnpm efficiency`
   (`docs/efficiency-audit.md`).
