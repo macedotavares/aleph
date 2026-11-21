@@ -24,6 +24,11 @@ const SEED =
   h(3, 'Kick-Off  :reuniao:', KICK, `:participantes: [[id:${ANA}][Ana Alves]]\n:participantes: [[id:${BRUNO}][Bruno Braga]]\n`) +
   h(4, 'agenda point', 'pk000000-0000-4000-a000-000000000020') +
   h(3, 'after the meeting', 'pk000000-0000-4000-a000-000000000021') +
+  // A value draws as a pill with the diamond only when its node has another
+  // place (docs/plans/exact-clones.md, 2026-11-19): a node whose one place is
+  // the field is the node, drawn as its text. Each node gets a second place,
+  // a link alone on a row.
+  `*** [[id:${ANA}][Ana Alves]]\n*** [[id:${BRUNO}][Bruno Braga]]\n*** [[id:${CARLA}][Carla Costa]]\n` +
   h(2, 'Library', '00000000-0000-0000-0000-000000000002') +
   h(3, 'Ana Alves  :colega:', ANA) +
   h(3, 'Bruno Braga  :colega:', BRUNO) +
