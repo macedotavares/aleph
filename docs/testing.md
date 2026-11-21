@@ -189,6 +189,28 @@ worktree of its own, so its build never takes the other's unfinished code
 - Marks beside text are held within 0.75 px from pixels
   (`packages/desktop/e2e/ink.ts`), in both themes.
 
+## The site
+
+The website, `packages/site` (`docs/plans/website.md`), has a small suite
+of its own: no database, seconds to run. It runs outside the guard, which
+exists for the desktop's memory-heavy suite and runs only there.
+
+```
+pnpm --filter @aleph/site test        # units, vitest, seconds
+pnpm --filter @aleph/site typecheck   # astro check, 0 errors
+pnpm --filter @aleph/site build       # static HTML in packages/site/dist
+pnpm --filter @aleph/site test:e2e    # Playwright, Chromium and WebKit, one worker
+```
+
+- The e2e builds the site and serves it with `astro preview` on port 4329.
+  `SITE_URL=<address>` runs the same specs against a site served
+  elsewhere, the live one included.
+- Its screenshots, the specimen's light and dark among them, land in
+  `packages/site/test-results/`, which the next run clears.
+- WebKit's e2e needs the build Playwright names:
+  `pnpm --filter @aleph/site exec playwright install webkit` once.
+- Nothing here touches the user's Aleph.
+
 ## The phone
 
 - Build and test in the simulator (`xcrun simctl list devices booted`

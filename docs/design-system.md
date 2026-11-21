@@ -495,6 +495,51 @@ and the titlebar, whose own blur frosts it, and kept after its first visit
 (`.map-keeper`), its first open fading in over `slow`. The sidebar's icon is
 Fluent's `map`, its bearing 1/16.
 
+## The website (added 2026-11-21)
+
+The project's website, `packages/site` (`docs/plans/website.md`), draws
+from the app's tokens and adds its own.
+
+- **One tokens file**, `packages/site/src/styles/tokens.css`. Its first
+  part copies the app's declarations word for word: the appearance knobs,
+  the surfaces, inks and rules, the accent and its washes, the selection,
+  the faces, the radii, the shadows, the window's lights and the sidebar's
+  material, the motion tokens and the caret's, with their dark-scheme, 2×
+  and reduced-motion values. The site's `test/tokens.test.ts` holds each
+  equal to the app's `src/styles/tokens.css`: a change to one of them in
+  the app fails the site's test until it is copied.
+  Its second part is the site's own: a type ramp for a page read at arm's
+  length (18px body, half steps of 1.25, a display size from 44px to 88px),
+  space from 4px to 112px, the measure, the wide column, one breakpoint
+  (720px), the mark's geometry and colours, and the list bullet.
+  `test/literals.test.ts` holds every other file to it: no colour, length
+  or duration written outside it.
+- **The app's parts, drawn as illustrations.** The site's `Bullet`,
+  `Caret` and `Mark` (and, later, `AppWindow`, `OutlineRow`, `Pill`,
+  `TagChip`, `SearchRow`, `PhoneFrame`) are Astro components with no data
+  and no behaviour. Their glyphs are `BulletShape.tsx`'s, held equal by
+  `test/glyphs.test.ts`. They are rule §10's one named exception: the
+  app's components need its data layer and its bridge.
+- **The marks keep their meaning from the app:**
+  - The **bullet** marks an item: every list on the site uses it.
+  - The **halo** behind a bullet says there is more inside: a link to a
+    page carries one, as a collapsed row does in the app.
+  - The **caret** says where you are: the current page in the navigation,
+    and one breathing caret at the end of the home page's first line, the
+    site's one loop.
+  - The **mark** (halo, bullet and caret, as in the icon) is the logo. Its
+    geometry and colours are measured from the icon's reference image, on
+    its 1024 grid. Where the caret crosses the halo it darkens in light and
+    lightens in dark, as the icon's layers blend.
+  - The accent stays rare: the mark's pinks and violets appear in the mark
+    alone. Links take the app's lapis accent, and text is ink.
+- **Motion** follows the rules above: a link's colour tweens on hover over
+  `quick`, focus and press show at once, the page's colours tween over
+  `--motion-theme` when the system changes scheme, and a page loads with
+  no transition.
+- **The specimen**, `/specimen` (kept out of search engines), shows the
+  type, colours and marks in both schemes: the visual reference.
+
 ## Primitives (catalogued; the ones marked ✅ are built)
 
 Each primitive consolidates 2–6 parallel CSS rule sets. Sketches what

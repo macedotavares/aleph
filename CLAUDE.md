@@ -106,6 +106,7 @@ aleph/
     org/        ← Org parser and serializer (pure TypeScript) — the format contract
     api/        ← Instance server for the published graph (Node.js, TypeScript) — the server
     shared/     ← Shared types, constants, utilities
+    site/       ← the project's website (Astro); its words from the workspace's CMS node
   docs/
     spec.md     ← Product specification (read this for context)
     roadmap.md  ← The phases, in order, and why
