@@ -244,7 +244,16 @@ function pushDeletedTag(tag: string, removed: DeletedTag): void {
  * new tag off the blocks that took it. One undo step; a redo replays them.
  */
 export async function recordReplaceTag(old: string, next: string): Promise<ReplacedTag> {
+  // The typing so far is a step of its own, before the replace's.
+  flushTextEdit()
   const r = await svc().replaceTag(old, next)
+  // The rows whose links it rewrote show the new tag's link, open in an
+  // editor too (a row in the side pane while the Tags page replaces the
+  // tag), so typing or leaving there writes no stale link back.
+  mirrorBlockTexts(
+    r.links.map((l) => ({ id: l.blockId, content: l.after })),
+    (id, content) => historyStore.rebaseText(id, content),
+  )
   await historyStore.batch(`replace-tag-${old}`, async () => {
     for (const { blockId, receipt } of r.added) historyStore.run({ kind: 'addTag', blockId, tag: next, receipt })
     for (const blockId of r.copiesTrashed) historyStore.run({ kind: 'trashBlock', blockId })

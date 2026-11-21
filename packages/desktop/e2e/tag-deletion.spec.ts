@@ -163,6 +163,78 @@ ${drawer('rt000000-0000-4000-a000-000000000012', ':COLOR: blue\n')}`)
   }
 })
 
+// Replace with another tag rewrites the rows whose text links to the old tag
+// in the main process. A row open in its editor in the side pane, while the
+// main view's Tags page replaces the tag, shows the new tag's link, and
+// typing there keeps it.
+test('Replace with… shows the new link in an editor open in the side pane, and typing there keeps it', async () => {
+  const STAMP = '[2026-10-19 Mon 09:00]'
+  const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
+  const ALBUM = 'rt000000-0000-4000-a000-000000000011'
+  const DISCO = 'rt000000-0000-4000-a000-000000000012'
+  const SEEING = 'rt000000-0000-4000-a000-000000000021'
+  const ws = await launchWith(`* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Notes
+${drawer('rt000000-0000-4000-a000-000000000020')}**** see [[id:${ALBUM}][album]] here
+${drawer(SEEING)}*** Album one  :album:
+${drawer('rt000000-0000-4000-a000-000000000001')}** Tags
+${drawer('00000000-0000-0000-0000-000000000004')}*** album
+${drawer(ALBUM, ':COLOR: red\n')}*** disco
+${drawer(DISCO, ':COLOR: blue\n')}`)
+  const org = () => workspaceText(ws.dir)
+  const page = ws.page
+  try {
+    const main = page.locator('.app-main:not(.app-main--side)')
+    const side = page.locator('.side-pane')
+
+    // Notes, open to the side, with the linking row's caret at its end.
+    await gotoSection(page, 'Home')
+    await main.locator('.block-editor-input', { hasText: /^Notes$/ }).first().click({ button: 'right' })
+    await page.locator('.block-context-menu-item', { hasText: 'Open to the side' }).click()
+    await expect(side.locator('.hoist-title').last()).toHaveText('Notes')
+    const editor = side.locator(`.block-editor-input[data-block-id="${SEEING}"]`)
+    await editor.click()
+    await page.keyboard.press('End')
+    await expect(editor).toBeFocused()
+    await expect(editor.locator('.inline-link')).toHaveCount(1)
+    await expect(editor).toContainText('album')
+
+    // The main view's Tags page replaces album with disco. Opened by the
+    // sidebar alone: gotoSection walks a hoisted page up by its crumb, and
+    // the side pane's Notes is one.
+    const tags = page.locator('.sidebar-folded .sidebar-item-label', { hasText: 'Tags' })
+    if ((await tags.count()) === 0) await page.locator('.sidebar-fold-toggle').click()
+    await tags.first().click()
+    await main.locator('.outline-item-row', { has: page.locator('.block-editor-input, .clone-pill', { hasText: /^album$/ }) })
+      .first().click({ button: 'right' })
+    await page.waitForTimeout(400)
+    await page.locator('.block-context-menu').getByText('Delete', { exact: false }).first().click()
+    const dialog = page.locator('.confirm-dialog')
+    await dialog.getByRole('button', { name: 'Replace with…' }).click()
+    await expect(page.locator('.picker-search')).toBeFocused()
+    await page.keyboard.type('disco')
+    await page.locator('.picker-item', { hasText: /^disco$/ }).first().click()
+    await dialog.getByRole('button', { name: 'Replace with disco' }).click()
+    await expect.poll(org).toContain(`see [[id:${DISCO}][disco]] here`)
+
+    // The open editor shows the new tag's link.
+    await expect(editor.locator('.inline-link')).toHaveCount(1)
+    await expect(editor).toContainText('disco')
+    await expect(editor).not.toContainText('album')
+
+    // Typing in it writes the new link on.
+    await editor.click()
+    await page.keyboard.press('End')
+    await page.keyboard.type('!')
+    await page.keyboard.press('Escape')
+    await expect.poll(org).toContain(`see [[id:${DISCO}][disco]] here!`)
+    expect(org()).not.toContain(`[[id:${ALBUM}]`)
+  } finally {
+    await ws.close()
+  }
+})
+
 // A field no tag gives any more keeps its value, the trash icon after its
 // name, centred on the row's line with the field's bullet, and its bullet and
 // name in the column of the other fields' (your note of 2026-10-28: the icon

@@ -1,7 +1,7 @@
-import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, type DissolvedLibraryNode, type OutlineOp, type PasteReceipt } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, type DissolvedLibraryNode, type OutlineOp, type PasteReceipt, type ReplacedTag } from '@aleph/shared'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { historyStore } from './history-store.js'
-import { recordDissolveLibraryNode, setRawForRecord } from './record.js'
+import { recordDissolveLibraryNode, recordReplaceTag, setRawForRecord } from './record.js'
 import type { LocalDataService } from '../local-data-service.js'
 import type { Command } from './types.js'
 
@@ -471,6 +471,33 @@ describe('historyStore', () => {
         expect(standIn.textContent).toBe('Alpha')
         expect(rebased).toHaveBeenCalledWith('m1', 'see Alpha here')
         expect(rebased).toHaveBeenCalledWith('s1', 'Alpha')
+      } finally {
+        rebased.mockRestore()
+        cleanupEditors()
+      }
+    })
+
+    // Replace with another tag rewrites the texts that link the old tag in
+    // the main process: a row open in its editor (the side pane's, while the
+    // Tags page replaces the tag) shows the new link, and the typing after it
+    // is measured from it.
+    it('shows a tag replace in the editors of the rows whose links it rewrote', async () => {
+      const receipt: ReplacedTag = {
+        old: 'album', next: 'disco', added: [], copiesTrashed: [], marksCleared: [], queries: [],
+        lineage: [], values: [], clippingsTag: null, ownRole: null, childTags: [],
+        links: [{ blockId: 'm1', before: 'see [[id:t1][album]] here', after: 'see [[id:t2][disco]] here', kind: null }],
+        deleted: { carriers: [], bindings: [], tagBlockId: 't1', tasks: { before: null, after: null, boxes: [], fields: [] } },
+      }
+      setRawForRecord(new Proxy({} as LocalDataService, {
+        get: (_, prop) => () => Promise.resolve(String(prop) === 'replaceTag' ? receipt : undefined),
+      }))
+      const rebased = vi.spyOn(historyStore, 'rebaseText')
+      const mention = mountEditor('m1', 'see [[id:t1][album]] here')
+      try {
+        await recordReplaceTag('album', 'disco')
+        expect(mention.querySelector('.inline-link')?.textContent).toContain('disco')
+        expect(mention.textContent).not.toContain('album')
+        expect(rebased).toHaveBeenCalledWith('m1', 'see [[id:t2][disco]] here')
       } finally {
         rebased.mockRestore()
         cleanupEditors()
