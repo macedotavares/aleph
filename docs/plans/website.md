@@ -610,6 +610,8 @@ Either way, the names are replaced with invented ones first, and the current Git
 
 **Recommendation: your own domain, bought before launch.** Cloudflare Registrar and Porkbun sell at cost. The name is yours to choose. Tell the session the name, and it checks availability before you buy.
 
+**Your answer, 2026-11-21: your own domain, bought before launch.** You name it; the session checks it's free before you buy.
+
 ### 4. The licence of the instance server
 
 **What's decided, and why now.** The licence of `packages/api`, the server that publishes and federates in phases 3 to 5. Today everything is GPL-3.0. Changing it later needs every contributor's agreement. Today you are the only author.
@@ -627,6 +629,8 @@ Either way, the names are replaced with invented ones first, and the current Git
 
 **Recommendation: AGPL-3.0 for `packages/api` only, now.** The Federation is a network of servers, the case the AGPL exists for, and today you can change it alone.
 
+**Your answer, 2026-11-21: AGPL-3.0 for `packages/api`, now.**
+
 ### 5. Where people talk
 
 **What's decided, and why now.** The "Get involved" page names one place, and your brief left it open. People will arrive from launch day.
@@ -641,6 +645,8 @@ Either way, the names are replaced with invented ones first, and the current Git
 **A case.** A tester asks how clones work. In Discussions the answer stays findable for the next person. In Discord it scrolls away within a day.
 
 **Recommendation: GitHub Discussions at launch.** Move to Discourse if it outgrows them. Discord can stay unofficial, with no promise of answers, as your brief says.
+
+**Your answer, 2026-11-21: GitHub Discussions at launch.**
 
 ### 6. Your work account (a confirmation)
 
