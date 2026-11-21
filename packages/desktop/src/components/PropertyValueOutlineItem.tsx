@@ -506,6 +506,7 @@ function PropertyValueRow({
   // Any node: the search an @-mention runs, on what has been typed.
   // A field's suggestions take what the words find alone: Enter can pick the
   // first one unasked, so no row a typo found comes in (S5).
+  const anyNodeAnswered = useRef(false)
   const { results: anyNodeFound, answeredFor: anyNodeAnsweredFor } = useSearchBlocksRead(wantSuggestions && anyNode ? typedName : null)
   const anyNodeResults = useMemo(() => anyNodeFound.filter((r) => r.near === undefined), [anyNodeFound])
   const choices = useMemo(
@@ -575,7 +576,12 @@ function PropertyValueRow({
   // focus. Before it, the choices are empty because nothing was read, and a
   // name that is already a node showed as new for a frame or two (01a1f9f8).
   // An any-node field with nothing typed reads nothing, so it has no wait.
-  const choicesAnswered = anyNode ? typedName === '' || anyNodeAnsweredFor === typedName : optionsAnswered
+  // The options and search-result paths read once per focus.
+  // Any-node: the first answer since this focus, for any query. After it,
+  // typing shows "New" at once, as before.
+  if (!isFocused) anyNodeAnswered.current = false
+  else if (anyNodeAnsweredFor !== null) anyNodeAnswered.current = true
+  const choicesAnswered = anyNode ? typedName === '' || anyNodeAnswered.current : optionsAnswered
   const newOptionName =
     optionsConstrained &&
     choicesAnswered &&

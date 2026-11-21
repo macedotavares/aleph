@@ -16,7 +16,7 @@ const IVO = 'sf000000-0000-4000-a000-000000000002'
 const AJUDA = 'sf000000-0000-4000-a000-000000000003'
 const PART = 'sf000000-0000-4000-a000-000000000010'
 
-const SEED =
+const seed = (anyNode: boolean) =>
   h(1, 'Root', '00000000-0000-0000-0000-000000000001') +
   h(2, 'Home', '00000000-0000-0000-0000-000000000008') +
   h(3, 'Kick-Off  :reuniao:', KICK, `:participantes: [[id:${IVO}][Ian Kowalk]]\n`) +
@@ -30,7 +30,11 @@ const SEED =
   h(3, 'colega', 'sf000000-0000-4000-a000-000000000032') +
   h(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
   h(3, 'participantes', PART, ':TYPE: search-result\n:MULTI: true\n') +
-  h(4, 'Nodes tagged colega', 'sf000000-0000-4000-a000-000000000011', ':KIND: search\n:QUERY: {"filter":{"kind":"all","children":[{"kind":"tag","op":"has-any","tags":["colega"]}]}}\n')
+  (anyNode
+    ? ''
+    : h(4, 'Nodes tagged colega', 'sf000000-0000-4000-a000-000000000011', ':KIND: search\n:QUERY: {"filter":{"kind":"all","children":[{"kind":"tag","op":"has-any","tags":["colega"]}]}}\n'))
+const SEED = seed(false)
+const ANY_NODE_SEED = seed(true)
 
 const valueRow = (page: Page) =>
   page.locator(`.property-field-values .outline-item-row[data-row-block-id="${IVO}"]`).first()
@@ -43,7 +47,7 @@ async function startRecorder(page: Page) {
     w.__stop = false
     const t0 = performance.now()
     const tick = () => {
-      const shown = document.querySelector('.mention-autocomplete .property-name-suggestion') !== null
+      const shown = document.querySelector('.mention-autocomplete .mention-autocomplete-create') !== null
       w.__frames.push({ t: performance.now() - t0, shown })
       if (!w.__stop) requestAnimationFrame(tick)
     }
@@ -108,7 +112,52 @@ test("a typed name that is no node yet still offers '+ New'", async () => {
     await expect(editor).toBeFocused()
     await page.keyboard.press('End')
     await page.keyboard.type(' Nova')
-    await expect(page.locator('.mention-autocomplete .property-name-suggestion')).toContainText('New "Ian Kowalk Nova"')
+    await expect(page.locator('.mention-autocomplete .mention-autocomplete-create')).toContainText('New "Ian Kowalk Nova"')
+  } finally {
+    await ws.close()
+  }
+})
+
+test("any-node field: the caret moving up to an existing value shows no '+ New' in any frame", async () => {
+  const ws = await launchWith(ANY_NODE_SEED)
+  const { page } = ws
+  try {
+    const child = await openValue(page)
+    await child.click()
+    await page.keyboard.press('Home')
+    await startRecorder(page)
+    await page.keyboard.press('ArrowUp')
+    await expect(valueRow(page).locator('.block-editor-input').first()).toBeFocused()
+    await page.waitForTimeout(500)
+    const frames = await stopRecorder(page)
+    console.log(`any-node: frames ${frames.length}, showing "+ New": ${frames.filter(f => f.shown).length}`)
+    expect(frames.filter(f => f.shown)).toHaveLength(0)
+  } finally {
+    await ws.close()
+  }
+})
+
+test("any-node field: once the first answer has landed, a typed new name shows '+ New' within the first frames", async () => {
+  const ws = await launchWith(ANY_NODE_SEED)
+  const { page } = ws
+  try {
+    const child = await openValue(page)
+    await child.click()
+    await page.keyboard.press('Home')
+    await page.keyboard.press('ArrowUp')
+    const editor = valueRow(page).locator('.block-editor-input').first()
+    await expect(editor).toBeFocused()
+    // The first answer of this focus has landed.
+    await page.waitForTimeout(600)
+    await page.keyboard.press('End')
+    await startRecorder(page)
+    await page.keyboard.type(' Nova')
+    await page.waitForTimeout(400)
+    const frames = await stopRecorder(page)
+    const first = frames.findIndex(f => f.shown)
+    console.log(`any-node typing: '+ New' first shown at frame ${first} of ${frames.length}`)
+    expect(first).toBeGreaterThanOrEqual(0)
+    expect(first).toBeLessThanOrEqual(3)
   } finally {
     await ws.close()
   }
