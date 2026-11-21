@@ -71,6 +71,14 @@ Decided with the plan (2026-09-29):
 - The first public release comes with publishing, in phase 3, so the first
   build other people see already has the network half. Signing,
   notarization, auto-update and onboarding move there.
+  Amended 2026-11-21, at the author's word: the project's website goes
+  public early, as a project page, and the code goes public on GitHub with
+  it, to read and to build. Its "how to try Aleph" points at the first
+  public release, which keeps the signed downloads, notarization and
+  TestFlight; testers come by invitation until then, as the friend's build
+  does. The site is planned in `plans/website.md` from the author's brief
+  (the Website initiative in the workspace, its text and images in its CMS
+  node). The code's history is scanned for secrets before it goes public.
 - "Apple Design Award grade" names the quality bar. There is no plan to
   enter, so distribution stays a direct download with Developer ID signing,
   outside the App Store's sandbox.
