@@ -66,6 +66,7 @@ import {
   TEMPLATE_KIND,
   type MadeUnder,
 } from '@aleph/shared'
+import { letGo } from '../../../test-support/let-go.js'
 import { DIRECTOR, DONE, FILM, HOME, PERSON, PROJECT, SOURCE, STATUS, STEP, TASK, TODO, seeded, walkOps } from '../../../test-support/writer-workspace.js'
 import { normalizeNote } from '@aleph/org'
 import { openDatabase } from '../db/index.js'
@@ -654,8 +655,10 @@ describe('a gesture made at the key', () => {
     const refusals: string[] = []
     for (let step = 0; step < 900; step++) {
       // better-sqlite3 frees a statement's memory only once the process
-      // yields: without it the walk held 3 GB by its end.
-      if (step % 50 === 49) await new Promise((r) => setImmediate(r))
+      // yields and its handles are collected (`letGo`): with a yield alone
+      // the walk reached 2.6 to 2.7 GB, past the guard's line, and with it
+      // 0.9 to 1.0 GB.
+      if (step % 10 === 9) await letGo()
       at.n = step
       // The walk's own step moves the workspace on.
       try {
@@ -1351,7 +1354,7 @@ describe('a configuration row at the key', () => {
     let leftBySort = 0
     const failures: string[] = []
     for (let step = 0; step < 600; step++) {
-      if (step % 50 === 49) await new Promise((r) => setImmediate(r))
+      if (step % 10 === 9) await letGo()
       at.n = step
       try {
         pick(ops)()
