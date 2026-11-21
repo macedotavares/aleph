@@ -46,6 +46,7 @@ of them. A rule here comes from a crash or a lost hour, named beside it.
 | ~10 specs (~55 tests) | ~3 min |
 | Full e2e suite (~700 tests) | ~40 min |
 | `pnpm package` | ~25 s |
+| The rename probe (`AUDIT_SPEC=rename.spec.ts pnpm efficiency`) at 28k, 56k, 100k | ~8, 12 and 35 min; up to 25 and 34 min at the first two while the semantic index's first build is slow (the probe waits 30 min for it at most) |
 | Phone app's unit tests (simulator) | ~1–2 min with the build |
 
 ## Memory

@@ -1627,6 +1627,28 @@ For the main session to apply with you, once the piece is built:
 
 **From the planning, for the runs** (2026-11-21). Executors by step: 1, 3, 4 and 5 fable/medium; 2 fable/high (the save path, and its session half joins two pieces that never ran together). About five hours in two runs: steps 1 to 3, ending on green tests; then steps 4 and 5 with the probes. Not measured: the cause of the 62 ms step at 100k (one sample, another agent's run beside it); the 180 ms step's cause beyond Part 2d's counters; the session's final code as one piece; the seven e2e specs on the prototype; a role lost (as opposed to handed over) with rows rendered and unwritten; anything on main since d0ea8bc4, whose files are larger with `:CREATED:` on every heading (6a1e4e88); 500k and a million. Step 1 (F10) is filed as a critical bug of its own and may ship ahead of the rest.
 
+**Part 2e, built 2026-11-21** (two runs by an executor on Fable: 3aa3fa3d, a1d693e8, 67c836a6, 40f91772, 289967a2). Steps 1 to 5 as planned, with one correction from the build written into step 2 (the writer's bound of four files counts only the files no step holds). The seven e2e specs pass on the build with step 4 (97 tests). The probe (`audit/rename.spec.ts`), renaming `terminado` on showoff grown from the folder as it stood that day (7,142 blocks a copy, so 100,542 blocks at 100k where the prototype's run had 105,987): no divergence, no trash lag, no failed save thread and no step with nothing to write in any run.
+
+| | 28k (3,854 holders) | 56k (7,706) | 100k (13,484), profiled | Budget | The prototype at 100k | Part 2d at 100k |
+|---|---|---|---|---|---|---|
+| A word typed: the main process's longest hold | 71 ms | 89 ms | 171 ms | 250 ms | 184 ms | 191 ms |
+| The edit's end and the catch-up, through History's version: the longest hold | 57 ms | 47 ms | 60 ms | 250 ms | 72 ms | 460 ms |
+| Rendered steps | 20 | 41 | 99 | | 115 | 120 steps, each a save |
+| A step on the main process, median / slowest | 22 / 39 ms | 21 / 35 ms | 23 / 39 ms | 50 ms | 24 / 62 ms | 31 / 180 ms |
+| Steps past 50 ms | 0 | 0 | 0 | 0 | 1 | 2 |
+| The first rendered step | 26 ms | 20 ms | 27 ms | 50 ms | 14 ms | 57 ms |
+| Landings, each on the main process | 2: 14, 25 ms | 3: 16, 16, 18 ms | 6: 15 to 34 ms | 50 ms | 7: 7 to 30 ms | 112, one a step |
+| A landing from its start to its end, slowest | 94 ms | 63 ms | 121 ms | | 113 ms | 230 ms |
+| Bytes landed in the folder | 11.4 MB | 31.5 MB | 101.2 MB | 150 MB at 100k | 126.0 MB | 1,792 MB |
+| The largest file | 5.4 MB, once | 10.8 MB, twice | 19.0 MB, 4 times | 6 times at 100k | 20.2 MB, 5 times | 20.1 MB, 81 times |
+| The read of the largest file's copy, and its cut | none | 15 and 10 ms | 39 and 17 ms | 50 ms | 45 ms | 25 ms |
+| First step to last landing | 1.0 s | 2.0 s | 5.2 s | | 6.3 s | 11.0 s |
+| The document database's `meta` statement, a run | 0.13 ms, 4 runs | 0.15 ms, 6 runs | 0.20 ms, 12 runs | 0.5 ms | 14 runs, 4 ms in all | 0.86 ms, 224 runs |
+
+Every goal of this piece is met at 100k, and no stop condition was met. Against the Verification table's expectations, two numbers at 28k sit just outside: one step took 39 ms where it expected 35 or less (218 holders across nine small files, the step before the first landing), and one landing took 25 ms where it expected 20 or less. Both are inside the 50 ms budget. At 56k and 100k every expectation holds. The 100k run was profiled, and no step came near 50 ms, so the prototype's one 62 ms step did not come back: its cause stays unread. The probes took 25, 34 and 34 minutes, most of it the wait for the semantic index's first build (22 minutes at 28k, and just under the 30-minute limit at the others), where the planning's runs took 8, 12 and 35.
+
+The calls above stand as written. Filed in the ledger: E40 fixed, E22 measured again, E41 new (the document database's commit at each landing and each log tick, inside its bound again with a landing a second). F11, and Part 2d's F8 and F9, stay filed apart. The results are in the run's scratchpad, `ea15b-2e-run2/results/`.
+
 ### Part 8, E28 and E29 with E21: the workspace's large jobs in a process of their own (planned 2026-11-15)
 
 **What stands in the way today.** Three jobs run on the main process from

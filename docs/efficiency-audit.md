@@ -1133,6 +1133,15 @@ catch-up hold it 460 ms at most, History's version after the catch-up
 (`scanFile`, `scanSections`) the part over budget. Left: those two, E39 and
 E40, for part 2e.
 
+**Measured again 2026-11-21, after part 2e** (the plan's "Part 2e, built"):
+the same rename, 13,484 holders at 100k. A word typed holds the main
+process 171 ms. The edit's end and the catch-up, through History's version,
+hold it 60 ms at most (460 before): the version's scan runs in the jobs
+process. The catch-up runs 99 rendered steps of a median 23 ms and 39 ms at
+most on the main process, none over 50 ms, the first 27 ms, and 6 landings
+of 15 to 34 ms. At 28k and 56k: typing 71 and 89 ms, the hold 57 and 47 ms,
+steps 39 and 35 ms at most. Left: E39.
+
 ### E23 — A page that gives way to another lays the page out once a row *(high, every page change)*
 
 Found 2026-11-11 from your Inbox: on four of your pinned pages the title
@@ -1474,6 +1483,30 @@ times), and as much again in Aleph's copies, for one rename; at 56k
 260 MB. iCloud syncs each version. **Fix**, your answer of 2026-11-20:
 part 2e, steps that render with a save landing about once a second,
 measured first. **Test**: one rename at 100k lands each file a few times.
+
+**Fixed 2026-11-21** (EA15b part 2e, a1d693e8, 67c836a6, 40f91772): a step
+renders its holders into the writer's kept files and writes nothing, and
+one save lands what the steps rendered about once a second, at eight files
+ahead, or at their end. One rename at 100k lands 101 MB in the folder
+(1,792 MB before), the 19.0 MB month 4 times (81 before), and ends 5.2 s
+after its first step (11.0 s before). At 56k 31.5 MB, the 10.8 MB month
+twice; at 28k 11.4 MB, every file once but one small one. `org-writer.test.ts`
+and `labels-steps.test.ts` hold the steps and their landings.
+
+### E41 — The document's database commits at each save's landing and at each log tick *(low, bites with many saves a second)*
+
+Found 2026-11-21 in the planning of EA15b part 2e ([`plans/ea15-the-budgets.md`](./plans/ea15-the-budgets.md),
+Part 2e). Each save's landing calls `document.rendered()`, and each save's
+log tick `document.saved()`: each writes one row of `meta` in `document.db`,
+a commit with a sync of its own. By Part 2d's counters, with a save at each
+catch-up step, that statement took 0.18 ms a run at 28k (34 runs), 0.25 ms
+at 56k (72 runs) and 0.86 ms at 100k (224 runs, 193 ms in all), where the
+folder was taking 180 MB a second; the excess at 100k matches the one
+180 ms step of that run. With a landing a second (part 2e) the same rename
+runs it 4, 6 and 12 times, at 0.13, 0.15 and 0.20 ms a run. Left as it is.
+**Fix**, to plan when it bites: the two marks written in one commit, or
+with the next write the document makes. **Test**: a save's landing makes no
+commit of its own in `document.db`.
 
 ### E37 — A portal opened every row under its node *(critical)*
 
