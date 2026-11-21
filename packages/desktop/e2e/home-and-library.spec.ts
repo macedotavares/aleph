@@ -442,3 +442,68 @@ for (const choice of ['Delete everywhere', 'Keep plain copies'] as const) {
     }
   })
 }
+
+// The delete itself rewrites the rows that mention the node in the main
+// process too. A mention row open in its editor in the side pane, while the
+// main view's Library deletes the node, shows the plain text the delete
+// wrote, and typing there writes no link back.
+const NOTES = 'ab000000-0000-4000-a000-000000000023'
+const MENTIONED_UNDER_NOTES = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Notes
+${drawer(NOTES)}**** see [[id:${ALPHA}][Alpha]] here
+${drawer(SEEING)}*** Ideas
+**** [[id:${ALPHA}][Alpha]]
+*** Alpha
+${drawer(ALPHA)}** Library
+${drawer('00000000-0000-0000-0000-000000000002')}`
+
+for (const choice of ['Delete everywhere', 'Keep plain copies'] as const) {
+  test(`${choice} shows the rewritten mention in an editor open in the side pane, and typing there keeps it`, async () => {
+    const ws = await launchWith(MENTIONED_UNDER_NOTES)
+    const { page } = ws
+    try {
+      const linked = `see [[id:${ALPHA}][Alpha]] here`
+      const main = page.locator('.app-main:not(.app-main--side)')
+      const side = page.locator('.side-pane')
+
+      // Notes, open to the side, with the mention row's caret at its end.
+      await gotoSection(page, 'Home')
+      await main.locator('.block-editor-input', { hasText: /^Notes$/ }).first().click({ button: 'right' })
+      await menuItem(page, 'Open to the side').click()
+      await expect(side.locator('.hoist-title').last()).toHaveText('Notes')
+      const editor = side.locator(`.block-editor-input[data-block-id="${SEEING}"]`)
+      await editor.click()
+      await page.keyboard.press('End')
+      await expect(editor).toBeFocused()
+      const pills = editor.locator('.inline-link')
+      await expect(pills).toHaveCount(1)
+
+      // The main view's Library deletes Alpha.
+      await gotoSection(page, 'Library')
+      await main
+        .locator('.outline-item-row[data-row-key]', {
+          has: page.locator('.block-editor-input, .pill-widget', { hasText: /^Alpha​?$/ }),
+        })
+        .first()
+        .click({ button: 'right' })
+      await menuItem(page, 'Delete block').click()
+      await page.locator('.confirm-dialog').getByRole('button', { name: choice }).click()
+      await expect.poll(() => org(ws.dir)).toContain('**** see Alpha here\n')
+
+      // The open editor shows the plain text the delete wrote.
+      await expect(pills).toHaveCount(0)
+      await expect(editor).toHaveText('see Alpha here')
+
+      // Typing in it writes the plain text on, with no link back.
+      await editor.click()
+      await page.keyboard.press('End')
+      await page.keyboard.type('!')
+      await page.keyboard.press('Escape')
+      await expect.poll(() => org(ws.dir)).toContain('**** see Alpha here!\n')
+      expect(org(ws.dir)).not.toContain(linked)
+    } finally {
+      await ws.close()
+    }
+  })
+}

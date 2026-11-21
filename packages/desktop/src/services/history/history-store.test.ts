@@ -1,6 +1,7 @@
 import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, type DissolvedLibraryNode, type OutlineOp, type PasteReceipt } from '@aleph/shared'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { historyStore } from './history-store.js'
+import { recordDissolveLibraryNode, setRawForRecord } from './record.js'
 import type { LocalDataService } from '../local-data-service.js'
 import type { Command } from './types.js'
 
@@ -445,6 +446,33 @@ describe('historyStore', () => {
         expect(editor.textContent?.replace(/​/g, '')).toBe('a X mid Y z')
         expect(editor.textContent).not.toContain('[[id:')
       } finally {
+        cleanupEditors()
+      }
+    })
+
+    // The delete itself rewrites them in the main process too: a row open in
+    // its editor (the side pane's, while the Library deletes the node) shows
+    // the text the delete wrote, and the typing after it is measured from it.
+    it('shows a dissolve in the editors of the rows it rewrote', async () => {
+      const receipt: DissolvedLibraryNode = {
+        ...EMPTY_RECEIPT,
+        standIns: [{ blockId: 's1', before: '[[id:n1][Alpha]]', after: 'Alpha' }],
+        mentions: [{ blockId: 'm1', before: 'see [[id:n1][Alpha]] here', after: 'see Alpha here' }],
+      }
+      setRawForRecord(new Proxy({} as LocalDataService, {
+        get: (_, prop) => () => Promise.resolve(String(prop) === 'dissolveLibraryNode' ? receipt : undefined),
+      }))
+      const rebased = vi.spyOn(historyStore, 'rebaseText')
+      const mention = mountEditor('m1', 'see [[id:n1][Alpha]] here')
+      const standIn = mountEditor('s1', '[[id:n1][Alpha]]')
+      try {
+        await recordDissolveLibraryNode('n1', false)
+        expect(mention.textContent).toBe('see Alpha here')
+        expect(standIn.textContent).toBe('Alpha')
+        expect(rebased).toHaveBeenCalledWith('m1', 'see Alpha here')
+        expect(rebased).toHaveBeenCalledWith('s1', 'Alpha')
+      } finally {
+        rebased.mockRestore()
         cleanupEditors()
       }
     })

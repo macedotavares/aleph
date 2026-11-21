@@ -1,7 +1,8 @@
 import type { BlockWithPlacement, DeletedRendering, DeletedTag, FieldAddress, PromotedAdhocKey, ReplacedTag, ReplaceTrailPathRequest, ReplacedTrailPath, TagTaskSetting, TaskState } from '@aleph/shared'
 import { FAVORITES_BLOCK_ID } from '@aleph/shared'
 import type { LocalDataService } from '../local-data-service.js'
-import { historyStore } from './history-store.js'
+import { historyStore, mirrorBlockTexts } from './history-store.js'
+import { flushTextEdit } from './text-edit-coalesce.js'
 import { bridgeBump } from '../data-version-bridge.js'
 import { markTouched } from '../../lib/undo-mark.js'
 import { announceStaysInLibrary } from '../../lib/stays-in-library.js'
@@ -175,7 +176,16 @@ export async function recordReplaceTrailPath(request: ReplaceTrailPathRequest): 
  * receipt makes the undo; redo dissolves again.
  */
 export async function recordDissolveLibraryNode(blockId: string, everywhere: boolean): Promise<void> {
+  // The typing so far is a step of its own, before the delete's.
+  flushTextEdit()
   const receipt = await svc().dissolveLibraryNode(blockId, everywhere)
+  // The rows it rewrote show the text they took, open in an editor too (a
+  // row in the side pane while the Library deletes its node), so typing or
+  // leaving there writes no link back.
+  mirrorBlockTexts(
+    [...receipt.standIns, ...receipt.mentions].map((r) => ({ id: r.blockId, content: r.after })),
+    (id, content) => historyStore.rebaseText(id, content),
+  )
   historyStore.run({ kind: 'dissolveLibraryNode', receipt }, blockId)
   // Copies, mentions and values anywhere in the workspace changed.
   bridgeBump()
