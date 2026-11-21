@@ -5,7 +5,10 @@
 // one V8 heap of about 4 GB (E28), and a utility process gets one of its
 // own, as the semantic index's already does (`services/semantic-search.ts`).
 //
-// One job at a time: the host queues what is asked while one runs. Each job
+// One job at a time: the host queues what is asked while one runs. A
+// version's scan (`history/version-scan.ts`, EA15b part 2e) is the
+// exception: it runs at once, beside the queue, since History's next
+// version must not wait behind a rebuild. Each job
 // runs in a process forked for it and let go after it, so a job that held a
 // workspace's load gives its memory back at once. The job is described in
 // one message; it reads what it needs from the disk itself, and nothing
@@ -20,17 +23,18 @@
 import { utilityProcess } from 'electron'
 import type { OpeningProgress } from '@aleph/shared'
 import type { CheckJob, Checked } from './check-job.js'
+import type { ScanJob, Scanned } from './history/version-scan.js'
 import type { TakeImportJob, TakeImported } from './document/take-import.js'
 import type { OpenJob, OpenedByJob } from './open-job.js'
 import type { RebuildJob } from './rebuild-behind.js'
 
 /** A job, named by its kind. */
-export type WorkspaceJob = ({ kind: 'rebuild' } & RebuildJob) | OpenJob | TakeImportJob | CheckJob
+export type WorkspaceJob = ({ kind: 'rebuild' } & RebuildJob) | OpenJob | TakeImportJob | CheckJob | ScanJob
 
 /** How far a job has got, for the window's opening state (EA15d's plumbing). */
 export type JobProgress = OpeningProgress
 
-export type JobResult = { ok: true; opened?: OpenedByJob; take?: TakeImported; check?: Checked } | { ok: false; error: string }
+export type JobResult = { ok: true; opened?: OpenedByJob; take?: TakeImported; check?: Checked; scanned?: Scanned[] } | { ok: false; error: string }
 
 /** What the host sends the process: the one job it runs. */
 export interface JobRequest {
@@ -85,6 +89,34 @@ export function startWorkspaceJobs(workerPath: string, fork: JobFork = () => ele
   const queue: Waiting[] = []
   let running: Waiting | null = null
   let stopped = false
+  /** The jobs running beside the queue: a version's scan reads no index, holds a few texts, and nothing waits behind a rebuild for it. */
+  const beside = new Set<Waiting>()
+
+  const start = (item: Waiting): void => {
+    let child: JobChild
+    try {
+      child = fork()
+    } catch (err) {
+      item.settle({ ok: false, error: err instanceof Error ? (err.stack ?? err.message) : String(err) })
+      return
+    }
+    item.child = child
+    beside.add(item)
+    let done = false
+    const settle = (result: JobResult) => {
+      if (done) return
+      done = true
+      beside.delete(item)
+      item.settle(result)
+    }
+    child.on('message', (reply: JobReply) => {
+      if (reply.type === 'progress') return
+      settle(reply.result)
+      child.kill()
+    })
+    child.once('exit', code => settle({ ok: false, error: `the job's process stopped (${code})` }))
+    child.postMessage({ job: item.job } satisfies JobRequest)
+  }
 
   const next = (): void => {
     if (running !== null || stopped) return
@@ -140,8 +172,11 @@ export function startWorkspaceJobs(workerPath: string, fork: JobFork = () => ele
         settle({ ok: false, error: 'stopped' })
         return { done, stop: () => {} }
       }
-      queue.push(item)
-      next()
+      if (job.kind === 'scan') start(item)
+      else {
+        queue.push(item)
+        next()
+      }
       return {
         done,
         stop: () => {
@@ -153,7 +188,7 @@ export function startWorkspaceJobs(workerPath: string, fork: JobFork = () => ele
     },
     stop() {
       stopped = true
-      for (const item of [running, ...queue]) {
+      for (const item of [running, ...queue, ...beside]) {
         if (item === null) continue
         item.stopped = true
         item.settle({ ok: false, error: 'stopped' })

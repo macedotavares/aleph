@@ -101,7 +101,7 @@ import { renderTrash, type Carried, type RenderedTrash } from './org-sync/trash-
 import { labelsDeferred, settleAllLabels } from './services/labels.js'
 import { openActivityLog, type ActivityLog } from './services/activity-log.js'
 import type { PreferenceStore } from './preferences.js'
-import { historyBundleDir, WorkspaceHistory, type HistoryWriter } from './history/workspace-history.js'
+import { HISTORY_REPO, historyBundleDir, WorkspaceHistory, type HistoryWriter } from './history/workspace-history.js'
 import { VersionIndexes } from './history/version-indexes.js'
 import { PhoneCaptures } from './phone-captures.js'
 
@@ -625,6 +625,17 @@ export function createWorkspaceSession(
         // are kept.
         writes: () => role.writing || (!roleDecided && !anotherWrites),
         bundled: head => role.wroteHistory(head),
+        // A large version's scan runs in the jobs process (EA15b part 2e).
+        ...(jobs === undefined
+          ? {}
+          : {
+              scan: files =>
+                jobs.run({ kind: 'scan', gitPath, repo: join(dir, HISTORY_REPO), files }).done.then(result => {
+                  if (!result.ok) throw new Error(result.error)
+                  if (result.scanned === undefined) throw new Error('the scan gave no answer')
+                  return result.scanned
+                }),
+            }),
       })
     }
     const opened = openWorkspaceIndex(dir, folder, {

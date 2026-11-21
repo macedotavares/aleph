@@ -80,6 +80,36 @@ describe('the workspace jobs host', () => {
     await expect(second.done).resolves.toEqual({ ok: true })
   })
 
+  // EA15b part 2e: a version's scan reads no index and holds a few texts,
+  // and History's next version must not wait behind a rebuild.
+  it("a version's scan runs beside the job that is running, and the queue goes on as it was", async () => {
+    const children = [fakeChild(), fakeChild(), fakeChild()]
+    let forks = 0
+    const jobs = startWorkspaceJobs('unused', () => children[forks++]!.child)
+    const SCAN: WorkspaceJob = { kind: 'scan', gitPath: '/git', repo: '/repo', files: [] }
+    const first = jobs.run(JOB)
+    const scan = jobs.run(SCAN)
+    const second = jobs.run(JOB)
+    // The scan forked at once; the second job waits for the first.
+    expect(forks).toBe(2)
+    expect(children[1]!.sent).toEqual([{ job: SCAN }])
+    children[1]!.answer({ type: 'done', result: { ok: true, scanned: [] } })
+    await expect(scan.done).resolves.toEqual({ ok: true, scanned: [] })
+    expect(children[1]!.wasKilled()).toBe(true)
+    expect(forks).toBe(2)
+    children[0]!.answer({ type: 'done', result: { ok: true } })
+    await first.done
+    expect(forks).toBe(3)
+    // The host's stop ends a scan still running, with the rest.
+    const late = fakeChild()
+    children.push(late)
+    const again = jobs.run(SCAN)
+    jobs.stop()
+    await expect(again.done).resolves.toEqual({ ok: false, error: 'stopped' })
+    await expect(second.done).resolves.toEqual({ ok: false, error: 'stopped' })
+    expect(late.wasKilled()).toBe(true)
+  })
+
   it('a stop kills the running process and skips a queued job', async () => {
     const fake = fakeChild()
     const jobs = startWorkspaceJobs('unused', () => fake.child)

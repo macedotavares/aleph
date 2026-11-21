@@ -14,7 +14,9 @@
 // make no commit. Each commit's message names its writer, the build, the
 // blocks whose own lines or child list changed (`Blocks:`) and every page
 // above them (`Pages:`), read from the changed files, so a node's versions
-// are one `git log --grep`.
+// are one `git log --grep`. A large version's files are scanned in the jobs
+// process (`./version-scan.ts`, EA15b part 2e), which reads both sides from
+// the repo; a small one's, and any the process waits for, where the commit runs.
 //
 // Commits during the session run in child processes, one at a time, in the
 // order they were asked for; at quit and at a switch every one still waiting
@@ -52,10 +54,8 @@ import { dirname, join } from 'node:path'
 import {
   CALENDAR_DIR,
   DAYS_BLOCK_ID,
-  LIBRARY_BLOCK_ID,
   LIBRARY_DIR,
   ROOT_BLOCK_ID,
-  changedSections,
   joinFolder,
   scanFile,
 } from '@aleph/org'
@@ -63,6 +63,7 @@ import { blobId } from '../org-file-state.js'
 import { SETTINGS_DIR } from '../workspace-settings.js'
 import { writeWhole, type FolderChanges, type FolderTexts } from '../workspace-folder.js'
 import { createGit, type Git } from './git.js'
+import { parseBatch, scanChanged, type ScanFile, type Scanned } from './version-scan.js'
 
 export const HISTORY_REPO = 'history.git'
 const BRANCH = 'refs/heads/main'
@@ -137,6 +138,12 @@ export interface HistoryOptions {
   writes?: () => boolean
   /** A bundle written or found current: the version it holds, which the writer names (EA13c). */
   bundled?: (head: string) => void
+  /**
+   * The scan of a large version's changed files, in the jobs process
+   * (EA15b part 2e, `./version-scan.ts`); without it, or when it fails, the
+   * commit scans them itself.
+   */
+  scan?: (files: ScanFile[]) => Promise<Scanned[]>
   now?: () => number
 }
 
@@ -173,7 +180,15 @@ interface TextsCall {
   texts: ReadonlyArray<readonly [file: string, text: string]>
 }
 
-type PlanStep = GitCall | TextsCall
+type PlanStep = GitCall | TextsCall | ScanCall
+
+/** The scan of a version's changed files, asked of the jobs process: answered as JSON, or '' for the commit to scan them. */
+interface ScanCall {
+  scan: ScanFile[]
+}
+
+/** A version whose changed files' new texts pass this many characters has them scanned in the jobs process. */
+const SCAN_JOB_CHARS = 1024 * 1024
 
 /** A version's files: each one's blob, by its path in the folder. */
 type Tree = Map<string, string>
@@ -740,20 +755,28 @@ export class WorkspaceHistory {
     const pages = new Set<string>()
     if (head !== '') {
       const changed = [...new Set([...before.keys(), ...after.keys()])].filter(path => before.get(path) !== after.get(path))
-      const old = changed.filter(path => before.has(path))
-      const was = old.length === 0 ? new Map<string, string>() : parseBatch(yield { args: ['cat-file', '--batch'], input: `${old.map(p => before.get(p)).join('\n')}\n` })
-      for (const path of changed) {
-        const parent = path.startsWith(`${LIBRARY_DIR}/`) ? LIBRARY_BLOCK_ID : ''
-        const a = scanFile(before.has(path) ? (was.get(before.get(path)!) ?? '') : '', parent)
-        const b = scanFile(texts.get(path) ?? '', parent)
-        const c = changedSections(a.sections, b.sections)
-        for (const id of c.blocks) blocks.add(id)
-        for (const id of c.pages) pages.add(id)
-        if (c.blocks.size === 0 && c.pages.size === 0) continue
+      const files: ScanFile[] = changed.map(path => ({ path, before: before.get(path) ?? null, after: after.get(path) ?? null }))
+      // A large version's scan is the jobs process's, which reads both texts from the repo.
+      let scanned: Scanned[] | null = null
+      let chars = 0
+      for (const path of changed) chars += texts.get(path)?.length ?? 0
+      if (chars >= SCAN_JOB_CHARS) {
+        const answer = yield { scan: files }
+        if (answer !== '') scanned = JSON.parse(answer) as Scanned[]
+      }
+      if (scanned === null) {
+        const old = changed.filter(path => before.has(path))
+        const was = old.length === 0 ? new Map<string, string>() : parseBatch(yield { args: ['cat-file', '--batch'], input: `${old.map(p => before.get(p)).join('\n')}\n` })
+        for (const [path, text] of texts) was.set(after.get(path)!, text)
+        scanned = scanChanged(files, was)
+      }
+      for (const s of scanned) {
+        for (const id of s.blocks) blocks.add(id)
+        for (const id of s.pages) pages.add(id)
+        if (s.blocks.length === 0 && s.pages.length === 0) continue
         // Above the file's node, the nodes of the files above it.
-        const node = b.node !== '' ? b.node : a.node
-        if (node !== '') pages.add(node)
-        for (const id of yield* this.above(path, after, texts)) pages.add(id)
+        if (s.node !== '') pages.add(s.node)
+        for (const id of yield* this.above(s.path, after, texts)) pages.add(id)
       }
       pages.delete('')
     }
@@ -929,8 +952,21 @@ export class WorkspaceHistory {
     while (!step.done) {
       if (this.closed) throw new Error('the history was closed')
       if ('texts' in step.value) {
-        await Promise.all(step.value.texts.map(([file, text]) => writeWhole(file, Buffer.from(text, 'utf8'))))
+        // A text a turn: its bytes are made here, 1.65 ms a MB under Electron (EA15b part 2e).
+        for (const [file, text] of step.value.texts) await writeWhole(file, Buffer.from(text, 'utf8'))
         step = plan.next('')
+        continue
+      }
+      if ('scan' in step.value) {
+        let out = ''
+        if (this.opts.scan !== undefined) {
+          try {
+            out = JSON.stringify(await this.opts.scan(step.value.scan))
+          } catch (err) {
+            if (!this.closed) console.error('[history] the scan of a large version failed in the jobs process; the commit scans it:', err)
+          }
+        }
+        step = plan.next(out)
         continue
       }
       const { args, input, date } = step.value
@@ -952,6 +988,11 @@ export class WorkspaceHistory {
     while (!step.done) {
       if ('texts' in step.value) {
         for (const [file, text] of step.value.texts) writeFileSync(file, text)
+        step = plan.next('')
+        continue
+      }
+      // Holding the process already: the commit scans its files itself.
+      if ('scan' in step.value) {
         step = plan.next('')
         continue
       }
@@ -1035,24 +1076,6 @@ function parseTree(out: string): Tree {
     if (m !== null) tree.set(m[2]!, m[1]!)
   }
   return tree
-}
-
-/** `cat-file --batch`'s answer as each blob's text, by its id: each header names its size in bytes. */
-function parseBatch(out: string): Map<string, string> {
-  const bytes = Buffer.from(out, 'utf8')
-  const texts = new Map<string, string>()
-  let at = 0
-  while (at < bytes.length) {
-    const eol = bytes.indexOf(10, at)
-    if (eol === -1) break
-    const [id, type, size] = bytes.toString('utf8', at, eol).split(' ')
-    at = eol + 1
-    if (type !== 'blob' || size === undefined) continue
-    const end = at + Number(size)
-    texts.set(id!, bytes.toString('utf8', at, end))
-    at = end + 1
-  }
-  return texts
 }
 
 function sameTree(a: Tree, b: Tree): boolean {

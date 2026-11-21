@@ -5,6 +5,7 @@
 
 import { runCheckJob } from './check-job.js'
 import { runTakeImport } from './document/take-import.js'
+import { runVersionScan } from './history/version-scan.js'
 import { runOpenJob } from './open-job.js'
 import { buildBehind } from './rebuild-behind.js'
 import type { JobReply, JobRequest, JobResult, WorkspaceJob } from './workspace-jobs.js'
@@ -23,6 +24,8 @@ function run(job: WorkspaceJob): JobResult {
       return { ok: true, take: runTakeImport(job, progress => reply({ type: 'progress', progress })) }
     case 'check':
       return { ok: true, check: runCheckJob(job) }
+    case 'scan':
+      return { ok: true, scanned: runVersionScan(job) }
   }
 }
 
