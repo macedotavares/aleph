@@ -12,6 +12,7 @@ import { newBlockId, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, TEMPLATE_KIND, withFill
 import { randomUUID } from 'node:crypto'
 import { createBlock, findTagBlock, getTagContainer, setBlockNote, setTaskState, updateBlock } from './blocks.js'
 import { AppError, type Ctx } from './context.js'
+import { statement } from '../db/statements.js'
 import { deleteRendering } from './delete-rendering.js'
 import { restoreTaskFields } from './tag-tasks.js'
 import { bringBack, takeAwayMade } from './take-away.js'
@@ -34,7 +35,7 @@ export function applyOutlineEdit(ctx: Ctx, edit: OutlineEdit): OutlineEditAnswer
  */
 function refuseNameSplit(ctx: Ctx, edit: OutlineEdit): void {
   if (!edit.ops.some((op) => op.kind === 'create' && op.content !== '')) return
-  const named = ctx.db.prepare('SELECT 1 FROM placements WHERE block_id = ? AND parent_id IN (?, ?)')
+  const named = statement(ctx.db, 'SELECT 1 FROM placements WHERE block_id = ? AND parent_id IN (?, ?)')
   for (const op of edit.ops) {
     if (op.kind === 'text' && named.get(op.blockId, TAGS_BLOCK_ID, PROPERTIES_BLOCK_ID) !== undefined) {
       throw AppError.invalidInput(`A tag's or a field's name is changed by typing in its row: ${op.blockId}`)
