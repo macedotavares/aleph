@@ -31,6 +31,11 @@
 // resumes at the next launch. A step is sized to its files (`planStep`,
 // EA15b part 2d): one that reads the holders' list, or a large file's copy,
 // renders nothing.
+//
+// A save that names many blocks, or reaches many files, renders in the jobs
+// process (EA15b part 3, `../save-job.ts`): `away` hands over what the
+// triggers recorded and lets go of every file the writer kept, and
+// `giveBack` takes it back when that save doesn't land.
 
 import type { Database, Statement } from 'better-sqlite3'
 import { HOME_FILE, LIBRARY_BLOCK_ID, ROOT_BLOCK_ID, libraryFile, monthFile, yearFile, type HeadingCut } from '@aleph/org'
@@ -279,7 +284,7 @@ export interface Touched {
 }
 
 /** What the triggers recorded since the last render. */
-interface Recorded {
+export interface Recorded {
   changed: string[]
   parents: string[]
   globals: boolean
@@ -287,6 +292,30 @@ interface Recorded {
   trashed: string[]
   linked: string[]
   redated: Array<{ id: string; was: number }>
+}
+
+/**
+ * A large save's ask (EA15b part 3, `away`): what the triggers recorded, the
+ * definitions' keys at the last render, and the files the save takes whatever
+ * the writes reached. The jobs process renders from it (`../save-job.ts`).
+ */
+export interface SaveAsk {
+  recorded: Recorded
+  /** Each live definition's drawer key at the writer's last render; null before any. */
+  keys: Array<[string, string]> | null
+  /** Files the save takes whatever the writes reached. */
+  forced: string[]
+}
+
+/**
+ * What one save may render on the main process (EA15b part 3, decision 21):
+ * a render that reaches more hands its record back and renders nothing.
+ */
+export interface SaveBounds {
+  /** The files a save renders here at most. */
+  files: number
+  /** The recorded sizes several files may come to together, in bytes. */
+  bytes: number
 }
 
 /** What a render produced, and how. */
@@ -653,8 +682,15 @@ export class OrgWriter {
     this.unsaved.clear()
   }
 
-  /** The texts of the files the writes since the last render reached. */
-  render(): RenderedOrg {
+  /**
+   * The texts of the files the writes since the last render reached. With
+   * `bounds` (EA15b part 3), a render that would reach more files than they
+   * allow renders nothing: the writer takes back what it drained
+   * (`giveBack`) and answers null, for the save to render in the jobs process.
+   */
+  render(bounds: SaveBounds): RenderedOrg | null
+  render(): RenderedOrg
+  render(bounds?: SaveBounds): RenderedOrg | null {
     const db = this.db
     const recorded = this.drain()
     // The name each listed node's holders take from this render on is one
@@ -695,12 +731,23 @@ export class OrgWriter {
     }
     if (this.coldReason === null) {
       const reached = touchedFiles(db, recorded, this.keys)
+      const paths = forced === null ? reached.paths : new Set([...reached.paths, ...forced.paths])
+      for (const path of relabel.keys()) paths.add(path)
+      // Past what one save renders here: everything this render took goes
+      // back as it was, for the save's ask (`away`).
+      if (bounds !== undefined && pastBounds(db, paths, bounds)) {
+        this.forced = forced
+        this.stepped = stepped
+        this.relabel = relabel
+        this.named = named
+        this.unsaved = unsaved
+        this.giveBack({ recorded, keys: null, forced: [] })
+        return null
+      }
       this.keys = reached.keys
       // Every kept file hears what the writes named, reached or not: what
       // it read from the index may have changed all the same.
       for (const file of this.held.values()) file.heard(reached.changes)
-      const paths = forced === null ? reached.paths : new Set([...reached.paths, ...forced.paths])
-      for (const path of relabel.keys()) paths.add(path)
       // A file a step rendered is the one the writer holds (`keep`).
       const rendering = [...paths].map(path => unsaved.get(path) ?? this.held.get(path) ?? this.start(path, reached.changes))
       // Nothing was written since the steps rendered: their texts stand.
@@ -716,13 +763,9 @@ export class OrgWriter {
         again === null ? null : new Map(rendering.map(file => [file.path, stands.has(file) ? file.text : again.get(file.path)!]))
       // A month's file that went or came may take its year's with it.
       if (files !== null) {
-        const records = readOrgFileRecords(db)
-        const years = new Set<string>()
-        for (const [path, text] of files) {
-          const month = MONTH_FILE.exec(path)
-          if (month !== null && (text === null) === records.has(path)) years.add(yearFile(Number(month[1])))
-        }
-        const more = [...years].filter(path => !files!.has(path)).map(path => this.held.get(path) ?? this.start(path, reached.changes))
+        const more = yearsOf(files, readOrgFileRecords(db))
+          .filter(path => !files!.has(path))
+          .map(path => this.held.get(path) ?? this.start(path, reached.changes))
         const yearsRendered = more.length === 0 ? new Map() : renderHeld(more)
         if (yearsRendered === null) files = null
         else {
@@ -828,6 +871,81 @@ export class OrgWriter {
     }
   }
 
+  /**
+   * How many blocks and lists the writes since the last render named (EA15b
+   * part 3): a save past a bound renders in the jobs process. Counted from
+   * the triggers' tables, before any render.
+   */
+  waiting(): number {
+    if (this.anyChange === null) return 0
+    return statement(
+      this.db,
+      `SELECT (SELECT COUNT(*) FROM ${CHANGES}) + (SELECT COUNT(*) FROM ${PARENTS}) + (SELECT COUNT(*) FROM ${MOVED}) + (SELECT COUNT(*) FROM ${TRASHED})`,
+      { pluck: true },
+    ).get() as number
+  }
+
+  /**
+   * A large save's ask (EA15b part 3, docs/plans/ea15-the-budgets.md,
+   * decisions 22 and 27): what the triggers recorded, for the jobs process
+   * to render. The writer lets go of every file it kept, whose texts that
+   * save replaces or whose reads it may change, and of what a catch-up's
+   * steps rendered: the catch-up starts each listed node again after the
+   * landing. Null when the next render takes the folder whole, which stays
+   * on the main process.
+   */
+  away(): SaveAsk | null {
+    if (this.coldReason !== null) return null
+    const recorded = this.drain()
+    // The names the job's render writes for the listed nodes, as a render here records them.
+    recordWrittenNames(this.db)
+    const forced = this.forced
+    this.forced = null
+    this.readAhead = null
+    this.unsaved.clear()
+    this.relabel = new Map()
+    this.stepped = []
+    this.named = new Set()
+    this.catching.clear()
+    this.held.clear()
+    return {
+      // The forced files come with the trash file whole, as the tables read whole do.
+      recorded: forced?.trash === true ? { ...recorded, globals: true } : recorded,
+      keys: this.keys === null ? null : [...this.keys],
+      forced: [...(forced?.paths ?? [])],
+    }
+  }
+
+  /** The jobs process rendered a large save, and it landed: the definitions' keys as it read them. */
+  tookAway(keys: ReadonlyArray<readonly [string, string]>): void {
+    this.keys = new Map(keys)
+  }
+
+  /**
+   * A large save's ask, back in the triggers' tables: its job was stopped,
+   * or failed, or the render that drained it found it past its bounds. The
+   * next render reads it with whatever the writes since recorded. A time a
+   * block had before the ask replaces a later one: the first is the file it
+   * was last written in.
+   */
+  giveBack(asked: SaveAsk): void {
+    const db = this.db
+    const { recorded } = asked
+    const back = (table: string, ids: readonly string[]) => {
+      const insert = statement(db, `INSERT OR IGNORE INTO ${table} (id) VALUES (?)`)
+      for (const id of ids) insert.run(id)
+    }
+    back(CHANGES, recorded.changed)
+    back(PARENTS, recorded.parents)
+    back(MOVED, recorded.moved)
+    back(TRASHED, recorded.trashed)
+    back(LINKED, recorded.linked)
+    const redated = statement(db, `INSERT OR REPLACE INTO ${REDATED} (id, was) VALUES (?, ?)`)
+    for (const { id, was } of recorded.redated) redated.run(id, was)
+    if (recorded.globals) statement(db, `INSERT OR IGNORE INTO ${GLOBALS} (name) VALUES ('tag_properties')`).run()
+    if (asked.forced.length > 0) this.touch(asked.forced)
+  }
+
   /** Read and clear what the triggers recorded. */
   private drain(): Recorded {
     const db = this.db
@@ -844,6 +962,30 @@ export class OrgWriter {
     for (const table of [CHANGES, PARENTS, GLOBALS, MOVED, TRASHED, LINKED, REDATED]) db.prepare(`DELETE FROM ${table}`).run()
     return recorded
   }
+}
+
+/**
+ * The year files a month's coming or going may take with it: of `files`, as
+ * a save rendered them (a null for one the render writes nothing to), each
+ * month's file that went or came, by `records`.
+ */
+export function yearsOf(files: ReadonlyMap<string, unknown>, records: ReadonlyMap<string, unknown>): string[] {
+  const years = new Set<string>()
+  for (const [path, text] of files) {
+    const month = MONTH_FILE.exec(path)
+    if (month !== null && (text === null) === records.has(path)) years.add(yearFile(Number(month[1])))
+  }
+  return [...years]
+}
+
+/** Whether a render of `paths` passes what one save renders on the main process: more files, or several whose recorded sizes pass the bytes. */
+function pastBounds(db: Database, paths: ReadonlySet<string>, bounds: SaveBounds): boolean {
+  if (paths.size > bounds.files) return true
+  if (paths.size < 2) return false
+  const records = readOrgFileRecords(db)
+  let bytes = 0
+  for (const path of paths) bytes += records.get(path)?.size ?? 0
+  return bytes > bounds.bytes
 }
 
 /** The nodes in `labels_behind` whose name the files can take now, in the order they were listed: no typing defers it. */
@@ -899,7 +1041,7 @@ function gatherHolders(db: Database, id: string, entry: Catching, costs: StepCos
 }
 
 /** The files a save renders, the blocks it asks about, and the definitions' keys it compared. */
-interface Reached {
+export interface Reached {
   paths: Set<string>
   /** Every block whose place in the files the writes may have changed. */
   asked: string[]
@@ -931,7 +1073,7 @@ interface Reached {
  * `org-writer.test.ts`'s walk holds every file, after each save, to a full
  * render: a fact a heading's text reads from another block joins here.
  */
-function touchedFiles(db: Database, recorded: Recorded, keysBefore: Map<string, string> | null): Reached {
+export function touchedFiles(db: Database, recorded: Recorded, keysBefore: Map<string, string> | null): Reached {
   const where = new IndexFiles(db)
   const json = (ids: Iterable<string>) => JSON.stringify([...ids])
   const paths = new Set<string>()

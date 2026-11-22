@@ -8,6 +8,7 @@ import { runTakeImport } from './document/take-import.js'
 import { runVersionScan } from './history/version-scan.js'
 import { runOpenJob } from './open-job.js'
 import { buildBehind } from './rebuild-behind.js'
+import { runSaveJob } from './save-job.js'
 import type { JobReply, JobRequest, JobResult, WorkspaceJob } from './workspace-jobs.js'
 
 const port = process.parentPort
@@ -26,6 +27,8 @@ function run(job: WorkspaceJob): JobResult {
       return { ok: true, check: runCheckJob(job) }
     case 'scan':
       return { ok: true, scanned: runVersionScan(job) }
+    case 'save':
+      return { ok: true, saved: runSaveJob(job) }
   }
 }
 

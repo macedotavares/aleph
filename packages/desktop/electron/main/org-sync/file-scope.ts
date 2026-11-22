@@ -456,7 +456,7 @@ export function renderHeld(files: readonly HeldFile[]): Map<string, string | nul
  */
 export class FilesCarry {
   private readonly where: IndexFiles
-  private readonly ids = new Map<string, Set<string>>()
+  private readonly ids = new Map<string, ReadonlySet<string>>()
   private left: Set<string> | null = null
 
   /** `cuts`, by path, answer for the files a save rendered by heading, with no scan of their text. */
@@ -466,6 +466,17 @@ export class FilesCarry {
     private readonly cuts: ReadonlyMap<string, HeadingCut> = new Map(),
   ) {
     this.where = new IndexFiles(db)
+  }
+
+  /**
+   * A carry whose rendered files answer from the ids given, a null for a
+   * file the render writes nothing to (EA15b part 3, `../save-job.ts`): a
+   * large save keeps each file's ids and lets its text go.
+   */
+  static ofIds(db: Database, ids: ReadonlyMap<string, ReadonlySet<string> | null>): FilesCarry {
+    const carry = new FilesCarry(db, new Map([...ids.keys()].map(path => [path, null])))
+    for (const [path, held] of ids) carry.ids.set(path, held ?? new Set())
+    return carry
   }
 
   has(id: string): boolean {
@@ -490,13 +501,16 @@ export class FilesCarry {
     const cut = this.cuts.get(path)
     if (cut !== undefined) return cut.carries(id)
     let ids = this.ids.get(path)
-    if (ids === undefined) {
-      ids = new Set()
-      for (const m of (this.rendered.get(path) ?? '').matchAll(/^:ID: (\S+)$/gmu)) ids.add(m[1]!)
-      this.ids.set(path, ids)
-    }
+    if (ids === undefined) this.ids.set(path, (ids = idsIn(this.rendered.get(path) ?? '')))
     return ids.has(id)
   }
+}
+
+/** The ids of the headings a file's text holds: its `:ID:` lines. */
+export function idsIn(text: string): Set<string> {
+  const ids = new Set<string>()
+  for (const m of text.matchAll(/^:ID: (\S+)$/gmu)) ids.add(m[1]!)
+  return ids
 }
 
 /**

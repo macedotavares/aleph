@@ -10,6 +10,10 @@
 // saves change, and holds every file of it to a full render; a seeded random
 // walk then mixes the same operations. The cases and the walk are shared
 // with the change sets' test (`test-support/writer-workspace.ts`).
+//
+// A large save renders in the jobs process (EA15b part 3, `../save-job.ts`):
+// one walk sends every save there, from what the writer hands over (`away`),
+// and holds the folder to a full render as the others do.
 
 import { linkRows } from '../../../test-support/link-rows.js'
 import {
@@ -19,6 +23,7 @@ import {
   MENTION,
   PERSON,
   PROJECT,
+  DAY_ROW,
   SCENARIOS,
   SOURCE,
   STEP,
@@ -26,19 +31,19 @@ import {
   walkOps,
   type Check,
 } from '../../../test-support/writer-workspace.js'
-import { describe, expect, it } from 'vitest'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { describe, expect, it, vi } from 'vitest'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { openDatabase } from '../db/index.js'
-import { blobId, leftOut, readIndexZone, recordUnwritten, unwrittenBlocks } from '../org-file-state.js'
+import { blobId, leftOut, readIndexZone, recordUnwritten, unwrittenBlocks, type Unwritten } from '../org-file-state.js'
 import { addTag, addTagProperty, getOrCreateDate, removeTagProperty, updateBlock } from '../services/blocks.js'
 import { movePlacement } from '../services/placements.js'
 import { settleLabels } from '../services/labels.js'
 import { trashBlock } from '../services/trash.js'
 import type { Ctx } from '../services/context.js'
-import { FAVORITES_BLOCK_ID, HOME_BLOCK_ID, ROOT_BLOCK_ID, joinFolder, serialize, serializeSubtree } from '@aleph/org'
+import { FAVORITES_BLOCK_ID, HOME_BLOCK_ID, ROOT_BLOCK_ID, joinFolder, libraryFile, serialize, serializeSubtree } from '@aleph/org'
 import { hostTimeZone } from '@aleph/shared'
 import { TrashFile, unwrittenAfter, unwrittenBeside } from '../workspace-trash.js'
 import { loadWorkspace } from './load.js'
@@ -47,6 +52,7 @@ import { SerializeModel, loadSerializeData } from './serialize-data.js'
 import { renderFolder } from './sync.js'
 import { IndexFiles, renderFiles } from './file-scope.js'
 import { throughFolder } from './test-support.js'
+import { runSaveJob } from '../save-job.js'
 import { renderTrash, type RenderedTrash } from './trash-render.js'
 
 /** `got` against `want`, line by line, failing where they part. */
@@ -115,6 +121,9 @@ const unscoped = { checks: 0, whole: 0 }
 /** How often a check left a catch-up's steps rendered and not written, and how many steps (EA15b part 2e). */
 const left = { checks: 0, steps: 0 }
 
+/** The saves of a walk through the jobs process's render that it answered, and those the writer rendered whole (EA15b part 3). */
+const away = { saves: 0, whole: 0 }
+
 /** Whether a copied row's child goes in as a link: `livesElsewhere` in `rows-clipboard.ts`. */
 function copyAsLink(db: Database): (blockId: string, parentId: string) => boolean {
   const others = db
@@ -128,9 +137,12 @@ function copyAsLink(db: Database): (blockId: string, parentId: string) => boolea
 /**
  * `fn` on SOURCE's workspace, its times read and written in `zone`, the
  * Mac's unless named. The writer keeps `held` files at most: each file it
- * lets go starts again from its text as the saves left it.
+ * lets go starts again from its text as the saves left it. With `job`, each
+ * check's save renders as a large save does (EA15b part 3): the writer hands
+ * over what it recorded, `runSaveJob` renders it over a connection of its
+ * own, and its answer lands as the session lands it.
  */
-async function withWorkspace(fn: (ctx: Ctx, check: Check) => void | Promise<void>, zone = hostTimeZone(), held?: number): Promise<void> {
+async function withWorkspace(fn: (ctx: Ctx, check: Check) => void | Promise<void>, zone = hostTimeZone(), held?: number, job = false): Promise<void> {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-org-writer-'))
   const db = openDatabase(dir)
   try {
@@ -163,8 +175,13 @@ async function withWorkspace(fn: (ctx: Ctx, check: Check) => void | Promise<void
     let steps = 0
     /** The checks that met a rename's catch-up due. */
     let due = 0
-    /** A render landed as the session lands a save: its files, their record, the trash file and what the files leave out. */
-    const land = (saved: RenderedOrg) => {
+    /**
+     * A render landed as the session lands a save: its files, their record,
+     * the trash file and what the files leave out. `from` is a large save's
+     * answer, whose trash file and record of what the files leave out the
+     * jobs process made.
+     */
+    const land = (saved: RenderedOrg, from?: { trash: RenderedTrash; unwritten: Unwritten }) => {
       for (const [path, text] of saved.files) {
         if (text === null) folder.delete(path)
         else folder.set(path, text)
@@ -177,14 +194,75 @@ async function withWorkspace(fn: (ctx: Ctx, check: Check) => void | Promise<void
           record(path, null)
         }
       }
-      const before = trash
-      trash = trashFile.render(saved.carries, saved.touched)
-      recordUnwritten(db, unwrittenAfter(db, saved, trash, before))
+      if (from !== undefined) {
+        trashFile.take(from.trash)
+        trash = from.trash
+        recordUnwritten(db, from.unwritten)
+      } else {
+        const before = trash
+        trash = trashFile.render(saved.carries, saved.touched)
+        recordUnwritten(db, unwrittenAfter(db, saved, trash, before))
+      }
       writer.landed(saved.labels)
     }
+    const staging = join(dir, 'org-write')
+    let jobs = 0
+    /**
+     * A save through the jobs process's render, landed: each file that
+     * changed from the text the job staged, each other as the folder holds
+     * it. One the writer renders whole, or whose files a render alone can't
+     * scope, is rendered here, as the session renders it.
+     */
+    const saveAway = (): RenderedOrg => {
+      const ask = writer.away()
+      if (ask === null) {
+        away.whole++
+        const saved = writer.render()
+        land(saved)
+        return saved
+      }
+      const answer = runSaveJob({ kind: 'save', dir, staging, label: `j${++jobs}`, ...ask, writes: true })
+      if (answer.files === null || answer.trash === null || answer.unwritten === null) {
+        away.whole++
+        writer.giveBack(ask)
+        writer.reset("a file a render alone can't scope")
+        const saved = writer.render()
+        land(saved)
+        return saved
+      }
+      away.saves++
+      const staged = new Map(answer.staged?.files ?? [])
+      const files = new Map<string, string | null>()
+      for (const file of answer.files) {
+        if (file.blob === null) files.set(file.path, null)
+        else files.set(file.path, file.changed ? readFileSync(staged.get(file.path)!, 'utf8') : folder.get(file.path)!)
+      }
+      rmSync(staging, { recursive: true, force: true })
+      const saved: RenderedOrg = {
+        files,
+        whole: false,
+        carries: { has: () => false },
+        asked: [],
+        moved: [],
+        full: null,
+        read: 0,
+        lists: 0,
+        rendered: answer.rendered,
+        rows: null,
+        touched: { blocks: [], parents: [], globals: false },
+        labels: [],
+      }
+      writer.tookAway(answer.keys)
+      land(saved, { trash: answer.trash, unwritten: answer.unwritten })
+      return saved
+    }
     const check = (label: string) => {
-      const saved = writer.render()
-      land(saved)
+      let saved: RenderedOrg
+      if (job) saved = saveAway()
+      else {
+        saved = writer.render()
+        land(saved)
+      }
       // A rename's holders keep the old name until the catch-up writes
       // them (EA15b part 2c).
       behindOnly(label, db, folder)
@@ -1094,4 +1172,155 @@ describe('a random walk over the same operations', () => {
       expect(links.table).toEqual(links.texts)
     })
   }, 300_000)
+})
+
+// EA15b part 3 (docs/plans/ea15-the-budgets.md, decisions 21 to 27): a save
+// that names many blocks or reaches many files renders in the jobs process,
+// from what the writer's triggers recorded.
+describe('a large save, handed over (EA15b part 3)', () => {
+  it('2,000 steps on seed 1, every save rendered as the jobs process renders it, each equal to a full render', async () => {
+    const before = { ...away }
+    await withWorkspace(
+      async (ctx, check) => {
+        const { ops, at, pick } = walkOps(ctx, seeded(0x5eed + 1))
+        for (at.n = 0; at.n < 2000; at.n++) {
+          if (at.n % 100 === 0) await new Promise(resolve => setImmediate(resolve))
+          try {
+            pick(ops)()
+          } catch {
+            // A refused operation changes nothing.
+          }
+          check(`step ${at.n}`)
+        }
+      },
+      hostTimeZone(),
+      undefined,
+      true,
+    )
+    // The job answered nearly every save: the rest took the folder whole on the main process.
+    const saves = away.saves - before.saves
+    const whole = away.whole - before.whole
+    expect(saves + whole).toBe(2000)
+    expect(whole).toBeLessThan(saves / 10)
+  }, 300_000)
+
+  /** SOURCE loaded, a writer recording, and `fn` after its first render. */
+  function withWriter(fn: (ctx: Ctx, writer: OrgWriter) => void): void {
+    const dir = mkdtempSync(join(tmpdir(), 'aleph-org-writer-'))
+    const db = openDatabase(dir)
+    try {
+      loadWorkspace(db, SOURCE)
+      const writer = new OrgWriter(db)
+      writer.install()
+      writer.render()
+      fn({ db, requestOrgSync: () => {} }, writer)
+      writer.uninstall()
+    } finally {
+      db.close()
+      rmSync(dir, { recursive: true, force: true })
+    }
+  }
+
+  it('given back after it was handed over, the next render gives the files a render alone gives', () => {
+    // The clock held: both indexes write the same times.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 9, 8, 9, 0, 5))
+    try {
+      const writes = (ctx: Ctx) => {
+        updateBlock(ctx, STEP, 'A first step', null)
+        movePlacement(ctx, ctx.db.prepare('SELECT id FROM placements WHERE block_id = ? AND parent_id = ?').pluck().get(STEP, PROJECT) as string, HOME_BLOCK_ID, 'a0')
+        trashBlock(ctx, MENTION)
+        updateBlock(ctx, DAY_ROW, 'Something else happened', null)
+      }
+      const rendered = (out: RenderedOrg) => ({ files: [...out.files].sort(([a], [b]) => (a < b ? -1 : 1)), asked: [...(out.asked ?? [])].sort(), moved: [...out.moved].sort(), touched: out.touched })
+      let alone: ReturnType<typeof rendered> | null = null
+      withWriter((ctx, writer) => {
+        writes(ctx)
+        const out = writer.render()
+        sameAsFull(ctx.db, out)
+        expect(out.files.has('home.org') && out.files.has('calendar/2026-09.org')).toBe(true)
+        alone = rendered(out)
+      })
+      withWriter((ctx, writer) => {
+        writes(ctx)
+        expect(writer.waiting()).toBeGreaterThan(0)
+        const ask = writer.away()!
+        // Handed over: the writer holds nothing of it.
+        expect(writer.waiting()).toBe(0)
+        expect(writer.changed()).toBe(false)
+        expect(ask.forced).toEqual([])
+        writer.giveBack(ask)
+        expect(writer.changed()).toBe(true)
+        const out = writer.render()
+        sameAsFull(ctx.db, out)
+        expect(rendered(out)).toEqual(alone)
+
+        // A file the save takes whatever the writes reached, and the trash
+        // file with it (`touch`): handed over as a table read whole is, and
+        // taken again after it comes back.
+        writer.touch(['tags.org'])
+        const forced = writer.away()!
+        expect(forced.forced).toEqual(['tags.org'])
+        expect(forced.recorded.globals).toBe(true)
+        expect(writer.changed()).toBe(false)
+        writer.giveBack(forced)
+        const again = writer.render()
+        expect(again.files.has('tags.org')).toBe(true)
+        expect(again.touched.globals).toBe(true)
+        sameAsFull(ctx.db, again)
+      })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('a render past its bounds renders nothing and keeps what it drained; the render after it gives the same files', () => {
+    withWriter((ctx, writer) => {
+      // Home's file and a month of the Calendar's.
+      updateBlock(ctx, STEP, 'A first step', null)
+      updateBlock(ctx, DAY_ROW, 'Something else happened', null)
+      const waiting = writer.waiting()
+      // More files than the bound allows.
+      expect(writer.render({ files: 1, bytes: Infinity })).toBeNull()
+      expect(writer.waiting()).toBe(waiting)
+      // Several files whose recorded sizes pass the bytes; one file alone never does.
+      expect(writer.render({ files: 100, bytes: -1 })).toBeNull()
+      expect(writer.waiting()).toBe(waiting)
+      const out = writer.render({ files: 100, bytes: Infinity })!
+      expect(out).not.toBeNull()
+      expect(out.files.size).toBeGreaterThan(1)
+      sameAsFull(ctx.db, out)
+      updateBlock(ctx, STEP, 'A step, typed again', null)
+      const one = writer.render({ files: 1, bytes: -1 })!
+      expect([...one.files.keys()]).toEqual(['home.org'])
+      sameAsFull(ctx.db, one)
+    })
+  })
+
+  it("a page's month from before the save handed over stays the one its file is asked about, whatever moved its time since", () => {
+    withWriter((ctx, writer) => {
+      const { db } = ctx
+      const zone = readIndexZone(db)
+      // A tagged row is the Library's, in the file of the month it was made.
+      addTag(ctx, PERSON, 'task')
+      writer.render()
+      const made = db.prepare('SELECT created_at FROM blocks WHERE id = ?').pluck().get(PERSON) as number
+      const month = 31 * 24 * 3_600_000
+      const was = libraryFile(made, zone)
+      expect(new IndexFiles(db).headingFile(PERSON)).toBe(was)
+      // Its time moved a month on: its file is the next month's, and the save is handed over.
+      db.prepare('UPDATE blocks SET created_at = ? WHERE id = ?').run(made + month, PERSON)
+      const ask = writer.away()!
+      expect(ask.recorded.redated).toEqual([{ id: PERSON, was: made }])
+      // Moved again before that save landed, and the save stopped: its record comes back.
+      db.prepare('UPDATE blocks SET created_at = ? WHERE id = ?').run(made + 2 * month, PERSON)
+      writer.giveBack(ask)
+      const out = writer.render()
+      // The file the folder holds it in is the first month's: it is rendered, without the page.
+      expect(out.files.has(was)).toBe(true)
+      expect(out.files.get(was) ?? '').not.toContain(PERSON)
+      expect(out.files.get(libraryFile(made + 2 * month, zone))).toContain(`:ID: ${PERSON}`)
+      sameAsFull(db, out)
+    })
+  })
 })

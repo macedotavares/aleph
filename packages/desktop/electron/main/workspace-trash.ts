@@ -182,6 +182,11 @@ export class TrashFile {
     return this.last
   }
 
+  /** A render made elsewhere, a large save's in the jobs process (EA15b part 3): the next save compares with it. */
+  take(trash: RenderedTrash): void {
+    this.last = trash
+  }
+
   /** The idle check's: rendered afresh, and written when the file lags it. */
   check(written: Carried): RenderedTrash {
     const fresh = renderTrash(this.db, written)

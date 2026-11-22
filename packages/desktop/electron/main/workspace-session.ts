@@ -16,7 +16,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { newBlockId } from '@aleph/shared'
-import { appendFileSync, mkdirSync, readFileSync, rmSync, watch, writeFileSync, type FSWatcher } from 'node:fs'
+import { appendFileSync, mkdirSync, readFileSync, readdirSync, rmSync, watch, writeFileSync, type FSWatcher } from 'node:fs'
 import { auditScope } from './audit.js'
 import { dirname, join } from 'node:path'
 import { changedSections, flattenOrgLabel, joinFolder, mergeOrg, namedByLayout, scanSections, splitText } from '@aleph/org'
@@ -88,6 +88,7 @@ import {
   recordOf,
   stamped,
   stageTextsSync,
+  unstage,
   withChanges,
   writeOrgFiles,
   type FolderChanges,
@@ -140,6 +141,25 @@ const SAVE_POOL_BYTES = 1 << 20
  * `ALEPH_TAKE_JOB_BYTES` sets another: 0 sends every take through the job.
  */
 const TAKE_JOB_BYTES = 512 * 1024
+
+/**
+ * From how many blocks and lists named a save renders in the jobs process
+ * (EA15b part 3, docs/plans/ea15-the-budgets.md, decision 21), counted from
+ * the writer's trigger tables before any render. At 100,000 blocks a tag's
+ * row costs the save 0.22 ms, so 500 rows hold the main process about
+ * 110 ms. Only the debounced save goes there: one that must land before it
+ * returns (a quit, `settle`, a catch-up's landing) renders here.
+ * `ALEPH_SAVE_JOB_BLOCKS` sets another; a negative one sends no save there.
+ */
+const SAVE_JOB_BLOCKS = 500
+/** Or from how many files reached: the count a catch-up's landings keep ahead (`CATCH_UP_LAND_FILES`). */
+const SAVE_JOB_FILES = 8
+/**
+ * Or several files whose recorded sizes pass this together: what the writer
+ * may hold between saves (`HELD_TEXT`). One large file alone renders here,
+ * by heading.
+ */
+const SAVE_JOB_BYTES = 64 * 1024 * 1024
 
 /** How long after a save, with no write since, the idle check renders the files it wrote (EA12a). */
 const IDLE_CHECK_MS = 30_000
@@ -919,6 +939,9 @@ export function createWorkspaceSession(
     const verifyEverySave = process.env['ALEPH_VERIFY_ORG_WRITES'] === '1'
     const poolBytes = Number(process.env['ALEPH_SAVE_POOL_BYTES'] ?? SAVE_POOL_BYTES)
     const takeJobBytes = Number(process.env['ALEPH_TAKE_JOB_BYTES'] ?? TAKE_JOB_BYTES)
+    const saveJobBlocks = Number(process.env['ALEPH_SAVE_JOB_BLOCKS'] ?? SAVE_JOB_BLOCKS)
+    /** Stands for a text the jobs process rendered and staged (EA15b part 3): this process never held it. */
+    const AWAY = new EncodedText('')
     // And every reload by heading against a fresh load (EA11).
     const verifyingReloads = process.env['ALEPH_VERIFY_RELOAD'] === '1'
     let dirty = false
@@ -935,8 +958,10 @@ export function createWorkspaceSession(
      * `SaveFlight`): until it lands, its render's edits are in neither the
      * folder nor `dirty`. Whatever reads the folder, its record, Aleph's
      * copies or History's pending versions lands it first (`settle`).
+     * A large save rendering in the jobs process is the save in flight too
+     * (EA15b part 3, `saveAway`): its `finish` stops the job and renders here.
      */
-    let flight: SaveFlight | null = null
+    let flight: { finish(): void } | null = null
     /** The save thread, started at the first save that flies (EA15b part 2d). */
     let saveBytes: SaveBytes | null = null
     /** The debounced save came due while one flew: it follows the landing. */
@@ -1096,6 +1121,8 @@ export function createWorkspaceSession(
       by: HistoryWriter,
       clean: boolean,
       labels: LabelsWritten,
+      /** A large save's, from the jobs process: its texts never reached this process. */
+      away = false,
     ) => {
       saveGen++
       // The note names a renamed node before any file shows its new name,
@@ -1124,10 +1151,17 @@ export function createWorkspaceSession(
       snapshots.saved()
       // And the document's log takes what the document took since (EA13a).
       document?.saved()
-      const texts = new Map([...changes].map(([path, text]) => [path, text?.text ?? null]))
+      // A large save hands History no text: its version takes every file
+      // the index records, from Aleph's copies, as the one after a rename's
+      // catch-up does (EA15b part 3, decision 28).
+      if (away && history !== null) {
+        history.dropPending()
+        historyOwed = true
+      }
       // While a rename's holders are behind, the version waits for them (EA15b part 2c).
       const waits = versionWaits()
-      if (history !== null) {
+      if (history !== null && !away) {
+        const texts = new Map([...changes].map(([path, text]) => [path, text?.text ?? null]))
         // A filing of the phone's captures is a version of its own (M2),
         // or joins the one after the catch-up.
         if (by === 'phone' && !waits) {
@@ -1142,6 +1176,13 @@ export function createWorkspaceSession(
       // Named in this computer's file, after its log took the save: a computer taking the role checks both (EA13b).
       role.wrote(new Map([...changes].map(([path, text]) => [path, text === null ? null : blobs.get(path)!])), trashRecord(db)?.sha256 ?? null)
       scheduleIdleCheck()
+      // The version a large save owes, once nothing else holds it back, in a task of its own.
+      if (away) {
+        const on = db
+        setImmediate(() => {
+          if (!stopped && on.open && db === on && current?.ctx.db === on) caughtUp(false)
+        })
+      }
     }
 
     /** `commit` from texts in hand, holding the process: the idle check's full render. */
@@ -1217,22 +1258,159 @@ export function createWorkspaceSession(
       await history.settled()
     }
 
+    /** What a large save's job staged and no landing took, removed: the files its label names. */
+    const dropStaged = (label: string) => {
+      try {
+        for (const name of readdirSync(staging)) if (name.startsWith(`${label}g`)) rmSync(join(staging, name), { force: true })
+      } catch {
+        // No staging folder yet: nothing was staged.
+      }
+    }
+
+    /**
+     * A large save, rendered in the jobs process (EA15b part 3,
+     * docs/plans/ea15-the-budgets.md, decisions 21 to 28, `save-job.ts`):
+     * the writer hands over what its triggers recorded (`away`), and the
+     * save lands here in one tick once the job answers, as any save
+     * (`landSave`). Until then it is the save in flight: whatever must have
+     * it landed (`settle`) stops the job, gives the writer its record back
+     * and renders here. A write made meanwhile is the next save's, and the
+     * index keeps its mark. False when the next render takes the folder
+     * whole, which stays here (E47).
+     */
+    const saveAway = (by: HistoryWriter): boolean => {
+      if (jobs === undefined) return false
+      const start = performance.now()
+      const from = writer
+      const on = db
+      const ask = from.away()
+      if (ask === null) return false
+      // The ask took every write so far: one after it marks the index
+      // again, and is the next save's.
+      dirty = false
+      aheadSince = null
+      const label = `j${++flights}`
+      const run = jobs.run({ kind: 'save', dir, staging, label, ...ask, writes: role.writing })
+      const named = ask.recorded.changed.length + ask.recorded.parents.length
+      const mine = {
+        finish: () => {
+          if (flight !== mine) return
+          flight = null
+          run.stop()
+          dropStaged(label)
+          // Its writes are the render's below, with whatever was written since.
+          from.giveBack(ask)
+          dirty = true
+          save(by, true)
+        },
+      }
+      flight = mine
+      /** The job failed, or can't be landed: the save renders here. */
+      const here = () => {
+        try {
+          mine.finish()
+        } catch (err) {
+          console.error('[org] a save failed:', err)
+        }
+      }
+      const timing = { start, held: performance.now() - start }
+      void run.done.then(result => {
+        if (flight !== mine) return
+        if (stopped || !on.open || db !== on || current?.ctx.db !== on) return
+        auditScope('org-save', () => {
+          const saved = result.ok ? result.saved : undefined
+          if (saved === undefined || saved.files === null || saved.trash === null || saved.unwritten === null) {
+            if (!result.ok) console.error('[org] a large save failed in the jobs process; it renders here:', result.error)
+            else if (saved !== undefined) from.reset("a file a render alone can't scope")
+            return here()
+          }
+          const { files, trash, unwritten } = saved
+          const staged: StagedTexts = { files: new Map(saved.staged?.files ?? []), copies: new Map(saved.staged?.copies ?? []) }
+          // Every file as the save leaves the folder, against a full render,
+          // as `save` compares: a landing no write has passed, with no
+          // rename's holders behind.
+          if (verifyEverySave && !dirty && !from.labelsBehind()) {
+            const full = renderFolder(on)
+            const records = readOrgFileRecords(on)
+            const rendered = new Map(files.map(file => [file.path, file.blob]))
+            const blob = (path: string) => (rendered.has(path) ? rendered.get(path)! : (records.get(path)?.blob ?? null))
+            const apart = [...new Set([...records.keys(), ...rendered.keys(), ...full.files.keys()])].filter(path => {
+              const text = full.files.get(path)
+              return blob(path) !== (text === undefined ? null : blobId(text))
+            })
+            if (apart.length > 0) {
+              const savedText = (path: string): string => {
+                const at = staged.files.get(path)
+                if (at === undefined) return rendered.get(path) === null ? '' : (last.read(path) ?? '')
+                try {
+                  return readFileSync(at, 'utf8')
+                } catch {
+                  return ''
+                }
+              }
+              // Written down, and the folder rendered whole here (`divergence` resets the writer).
+              for (const path of apart) divergence(path, savedText(path), full.files.get(path) ?? '')
+              unstage(staged)
+              return here()
+            }
+          }
+          const changes = new Map<string, EncodedText | null>()
+          const blobs = new Map<string, string>()
+          for (const file of files) {
+            if (file.blob !== null) blobs.set(file.path, file.blob)
+            if (file.changed) changes.set(file.path, file.blob === null ? null : AWAY)
+          }
+          from.tookAway(saved.keys)
+          trashFile.take(trash)
+          lastTrash = trash
+          const how =
+            `in the jobs process: ${named} blocks and lists named, ${saved.rendered} ${saved.rendered === 1 ? 'file' : 'files'} rendered, ` +
+            `${(saved.chars / 1_048_576).toFixed(1)} M characters; the job reached ${Math.round(saved.ms.reach)} ms, rendered ${Math.round(saved.ms.render)} ms, ` +
+            `staged ${Math.round(saved.ms.stage)} ms, trash ${Math.round(saved.ms.trash)} ms, heap ${saved.heapMB} MB`
+          try {
+            landSave({ changes, blobs, staged }, { trash, unwritten, by, how, timing, labels: [], away: true })
+          } catch (err) {
+            // As a save that fails as it lands (`SaveFlight`): its edits are
+            // the next save's, whole, which a write or a quit asks for.
+            unstage(staged)
+            dirty = true
+            from.reset('a write failed')
+            afterFlight()
+            console.error('[org] a save failed:', err)
+          }
+        })
+      })
+      return true
+    }
+
     /**
      * Render what changed and write it; `by` names its version's writer.
      * The render is made here; its texts' ids and writes go through the
      * thread pool when they pass `poolBytes` and `wait` doesn't ask for the
      * save landed on return (EA15b, part 1c), and the save lands once they're
-     * done (`landSave`). A save still landing lands first.
+     * done (`landSave`). A save still landing lands first. A large one
+     * renders in the jobs process (`saveAway`).
      */
     const save = (by: HistoryWriter = 'aleph', wait = true, step = false, begun?: number) => {
       settle()
+      // A large save renders in the jobs process (EA15b part 3): the
+      // debounced one alone, which nothing waits for.
+      const away = !wait && !step && jobs !== undefined && saveJobBlocks >= 0
+      if (away && writer.waiting() > saveJobBlocks && saveAway(by)) return
       // A landing of a rename's catch-up counts from the step that asked for it (EA15b part 2d).
       const start = begun ?? performance.now()
       let out: RenderedOrg
       // The render takes whatever the catch-up's steps rendered (EA15b part 2e).
       aheadSince = null
       try {
-        out = writer.render()
+        // One that reaches more files than a save renders here gives its
+        // record back and goes there too.
+        const bounded = away ? writer.render({ files: SAVE_JOB_FILES, bytes: SAVE_JOB_BYTES }) : writer.render()
+        if (bounded !== null) out = bounded
+        else {
+          if (saveAway(by)) return
+          out = writer.render()
+        }
       } catch (err) {
         writer.reset('a render failed')
         throw err
@@ -1317,6 +1495,8 @@ export function createWorkspaceSession(
         how: string
         timing: { start: number; held: number | null }
         labels: LabelsWritten
+        /** A large save's, from the jobs process: History takes its files from Aleph's copies. */
+        away?: boolean
       },
     ) => {
       flight = null
@@ -1364,7 +1544,7 @@ export function createWorkspaceSession(
           console.log(`[org] nothing to write ${took()} (${how})`)
           return
         }
-        commit(changes, blobs, staged!, trash, unwritten, by, clean, labels)
+        commit(changes, blobs, staged!, trash, unwritten, by, clean, labels, at.away === true)
         console.log(`[org] saved ${changes.size} ${changes.size === 1 ? 'file' : 'files'} ${took()} (${how})`)
       } finally {
         afterFlight()

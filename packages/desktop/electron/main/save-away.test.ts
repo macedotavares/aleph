@@ -1,0 +1,584 @@
+// A large save in a session (EA15b part 3, docs/plans/ea15-the-budgets.md,
+// decisions 21 to 28): a save that names many blocks renders in the jobs
+// process (`save-job.ts`) and lands here in one tick. While the job runs it
+// is the save in flight: a write made meanwhile is the next save's, with the
+// index's mark kept; a quit stops it and renders here; a job that fails
+// leaves the save to this process. History takes its version from Aleph's
+// copies, a computer that doesn't write the files holds them back, and a
+// rename's catch-up it met under way starts again and ends.
+//
+// The jobs host here runs each job in this process, a turn later, as the
+// real one runs it apart, its answer copied as a message between processes
+// is. A save's answer can be held (`hold`), to stand in the time it takes.
+// `ALEPH_SAVE_JOB_BLOCKS=20`: a save naming more than 20 blocks and lists.
+
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { randomUUID } from 'node:crypto'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { HOME_BLOCK_ID, LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, ROOT_BLOCK_ID } from '@aleph/org'
+import { generateNKeysBetween, newBlockId, type OutlineOp } from '@aleph/shared'
+import { runCheckJob } from './check-job.js'
+import { createGit } from './history/git.js'
+import { runVersionScan } from './history/version-scan.js'
+import { HISTORY_REPO } from './history/workspace-history.js'
+import { asWindow } from './ipc/graph-changed.js'
+import { runOpenJob } from './open-job.js'
+import { readOrgFileState } from './org-file-state.js'
+import { writeFolderText } from './org-sync/test-support.js'
+import { runSaveJob, type SaveJob } from './save-job.js'
+import { deleteTag, updateBlock } from './services/blocks.js'
+import { applyOutlineEdit } from './services/outline-edit.js'
+import { orgWriteStaging } from './workspace-folder.js'
+import { workspaceIndexDir, workspaceKey } from './workspace-index.js'
+import type { JobResult, WorkspaceJob, WorkspaceJobs } from './workspace-jobs.js'
+import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
+
+const env = vi.hoisted(() => {
+  const was = process.env['ALEPH_SAVE_JOB_BLOCKS']
+  process.env['ALEPH_SAVE_JOB_BLOCKS'] = '20'
+  return { was }
+})
+
+vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
+
+const GIT = fileURLToPath(new URL('../../node_modules/dugite/git/bin/git', import.meta.url))
+const NOTE = 'fd100000-0000-4000-a000-000000000001'
+const TAG = 'fd100000-0000-4000-a000-000000000002'
+const ROWS = 60
+const row = (i: number) => `fd100000-0000-4000-a001-${i.toString(16).padStart(12, '0')}`
+const stamp = '[2026-10-08 Thu 09:00]'
+const drawer = (id: string, extra = '', created = stamp) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${created}\n${extra}:END:\n`
+
+/** A note on Home and 60 rows tagged #proj: the tag's delete names each of them. */
+const TAGGED =
+  `* Root\n${drawer(ROOT_BLOCK_ID)}** Home\n${drawer(HOME_BLOCK_ID)}*** A note worth keeping\n${drawer(NOTE)}` +
+  Array.from({ length: ROWS }, (_, i) => `*** Row ${i}  :proj:\n${drawer(row(i))}`).join('') +
+  `** Tags\n${drawer('00000000-0000-0000-0000-000000000004')}*** proj\n${drawer(TAG)}`
+
+const NODE = 'fd200000-0000-4000-a000-000000000001'
+const FIELD = 'fd200000-0000-4000-a000-000000000002'
+const page = (m: number, n: number) => `fd200000-0000-4000-a${String(m).padStart(3, '0')}-${String(n).padStart(12, '0')}`
+const MONTHS = [1, 2, 3, 4, 5, 6].map(m => `library/2026-0${m}.org`)
+/** Phase 1, named by a task on Home and by `months` months of Library pages, three a month: with six, seven files of holders (`labels-catch-up.test.ts`). */
+function named(months = 6): string {
+  const at = '[2026-01-05 Mon 09:00]'
+  const value = `:fase: [[id:${NODE}][Phase 1]]\n`
+  let text = `* Root\n${drawer(ROOT_BLOCK_ID, '', at)}** Home\n${drawer(HOME_BLOCK_ID, '', at)}`
+  text += `*** Phase 1\n${drawer(NODE, '', '[2025-12-01 Mon 09:00]')}*** A task on Home\n${drawer(row(0), value, at)}*** A note worth keeping\n${drawer(NOTE, '', at)}`
+  text += `** Library\n${drawer(LIBRARY_BLOCK_ID, '', at)}`
+  for (let m = 1; m <= months; m++) for (let n = 0; n < 3; n++) text += `*** Page ${m}.${n}\n${drawer(page(m, n), value, `[2026-0${m}-0${n + 1} Thu 10:00]`)}`
+  return text + `** Properties\n${drawer(PROPERTIES_BLOCK_ID, '', at)}*** fase\n${drawer(FIELD, ':TYPE: free\n', at)}`
+}
+
+let root: string
+const open: WorkspaceSession[] = []
+
+beforeEach(() => {
+  root = mkdtempSync(join(tmpdir(), 'aleph-save-away-'))
+  mkdirSync(join(root, 'workspace'), { recursive: true })
+  writeFolderText(join(root, 'workspace'), TAGGED)
+  vi.useFakeTimers()
+  vi.setSystemTime(new Date(2026, 9, 8, 9, 0, 5))
+})
+
+afterEach(() => {
+  for (const s of open.splice(0)) s.close()
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+  rmSync(root, { recursive: true, force: true })
+})
+
+afterAll(() => {
+  if (env.was === undefined) delete process.env['ALEPH_SAVE_JOB_BLOCKS']
+  else process.env['ALEPH_SAVE_JOB_BLOCKS'] = env.was
+})
+
+const folder = () => join(root, 'workspace')
+const app = (name = 'app') => join(root, name)
+const ctx = (s: WorkspaceSession) => s.getCtx()!
+const marked = (s: WorkspaceSession) => readOrgFileState(ctx(s).db)!.dirty
+const divergence = (name = 'app') => existsSync(join(workspaceIndexDir(app(name), folder()), 'org-write-divergence.log'))
+const home = () => readFileSync(join(folder(), 'home.org'), 'utf8')
+/** What a save's job staged and nothing landed or removed. */
+const stagedLeft = (name = 'app') => {
+  const staging = orgWriteStaging(workspaceIndexDir(app(name), folder()))
+  return existsSync(staging) ? readdirSync(staging) : []
+}
+
+/** Every org file of the folder with its text. */
+function files(dir = folder(), under = ''): Record<string, string> {
+  const out: Record<string, string> = {}
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name.startsWith('.')) continue
+    const path = under === '' ? entry.name : `${under}/${entry.name}`
+    if (entry.isDirectory()) Object.assign(out, files(join(dir, entry.name), path))
+    else if (entry.name.endsWith('.org')) out[path] = readFileSync(join(dir, entry.name), 'utf8')
+  }
+  return out
+}
+/** The rows the files write with the tag, and the rows Home's file writes in full. */
+const tagLines = (of: Record<string, string> = files()) => [...Object.values(of).join('\n').matchAll(/^\*+ Row \d+ +:proj:$/gmu)].length
+const rowsOnHome = () => [...home().matchAll(/^\* Row \d+$/gmu)].length
+
+/**
+ * A host that runs each job in this process, a turn later. A save's answer
+ * waits while `hold()` is on, until `release()`; with `fail`, a save's job
+ * fails. The answer is a copy, as one sent between processes is.
+ */
+function hostHere(opts: { fail?: boolean } = {}) {
+  const ran: WorkspaceJob[] = []
+  const gate = { held: false, waiting: [] as Array<() => void> }
+  const host: WorkspaceJobs = {
+    run(job) {
+      ran.push(job)
+      let settle: (result: JobResult) => void = () => {}
+      const done = new Promise<JobResult>(resolve => {
+        settle = resolve
+      })
+      let over = false
+      const answer = (result: JobResult) => {
+        if (over) return
+        over = true
+        settle(result)
+      }
+      setImmediate(() => {
+        if (over) return
+        let result: JobResult
+        try {
+          if (job.kind === 'save') {
+            if (opts.fail === true) throw new Error('the job failed')
+            result = { ok: true, saved: structuredClone(runSaveJob(structuredClone(job))) }
+          } else if (job.kind === 'check') result = { ok: true, check: runCheckJob(job) }
+          else if (job.kind === 'open') result = { ok: true, opened: runOpenJob(job, () => {}) }
+          else if (job.kind === 'scan') result = { ok: true, scanned: runVersionScan(job) }
+          else throw new Error(`no ${job.kind} jobs in this test`)
+        } catch (err) {
+          result = { ok: false, error: err instanceof Error ? err.message : String(err) }
+        }
+        if (job.kind === 'save' && gate.held) gate.waiting.push(() => answer(result))
+        else answer(result)
+      })
+      return { done, stop: () => answer({ ok: false, error: 'stopped' }) }
+    },
+    stop() {},
+  }
+  return {
+    host,
+    ran,
+    saves: () => ran.filter((job): job is SaveJob => job.kind === 'save'),
+    hold: () => {
+      gate.held = true
+    },
+    release: () => {
+      gate.held = false
+      for (const go of gate.waiting.splice(0)) go()
+    },
+  }
+}
+
+/** A job's turn (faked with the timers here), its answer's microtasks, and what follows them, flushed. */
+const landed = async () => {
+  for (let i = 0; i < 4; i++) await vi.advanceTimersByTimeAsync(1)
+}
+
+/** The answer's microtasks alone: the save lands, and no timer it armed has fired. */
+const answered = async () => {
+  for (let i = 0; i < 20; i++) await Promise.resolve()
+}
+
+function startOn(host: WorkspaceJobs, git: string | null = null, name = 'app'): WorkspaceSession {
+  const s = createWorkspaceSession(app(name), 'build-1', undefined, undefined, undefined, git, undefined, undefined, undefined, undefined, undefined, undefined, host)
+  s.open({ path: join(folder(), 'home.org'), dir: folder(), status: 'ready' })
+  open.push(s)
+  return s
+}
+
+/** The launch's quiet stretch, then a save of Home's file, which the writer then holds. */
+async function settle(s: WorkspaceSession): Promise<void> {
+  await vi.advanceTimersByTimeAsync(70_000)
+  updateBlock(ctx(s), NOTE, 'A note, typed', null)
+  await vi.advanceTimersByTimeAsync(1_500)
+  await landed()
+}
+
+/** `n` rows made under Home in one edit, as a paste makes them: a save that names each. */
+function make(s: WorkspaceSession, n: number): void {
+  const at = Date.now()
+  const ops: OutlineOp[] = generateNKeysBetween('a5', null, n).map((position, i) => ({
+    kind: 'create',
+    blockId: newBlockId(at + i),
+    placementId: randomUUID(),
+    parentId: HOME_BLOCK_ID,
+    position,
+    content: `made row ${i + 1}`,
+    at,
+    task: null,
+  }))
+  applyOutlineEdit(ctx(s), { ops })
+  ctx(s).requestOrgSync()
+}
+
+const AWAY = /^\[org\] saved \d+ files? in \d+ ms, \d+ ms of it on the main process \(in the jobs process: \d+ blocks and lists named, \d+ files? rendered, /u
+const HERE = /^\[org\] saved \d+ files? in \d+ ms, \d+ ms of it on the main process \(\d+ blocks and \d+ child lists named, /u
+const logged = (spy: { mock: { calls: unknown[][] } }, line: RegExp) => spy.mock.calls.filter(call => line.test(String(call[0]))).length
+/** The lines a save that went wrong, or a check that found the files apart, would log. */
+const APART = /differs from a full render|lagged the index|found the index and the files apart/u
+
+describe('a large save renders in the jobs process', () => {
+  it('a tag off 60 rows lands through the job, in one tick, and the idle check finds every file as the index would write it', { timeout: 30_000 }, async () => {
+    const jobs = hostHere()
+    const s = startOn(jobs.host)
+    await landed()
+    await settle(s)
+    expect(jobs.saves()).toHaveLength(0)
+    expect(tagLines()).toBe(ROWS)
+    const log = vi.spyOn(console, 'log')
+    const error = vi.spyOn(console, 'error')
+    const before = files()
+
+    deleteTag(ctx(s), 'proj')
+    expect(marked(s)).toBe(true)
+    // Its save comes due a second later, and goes to the job: nothing is rendered or written here yet.
+    jobs.hold()
+    await vi.advanceTimersByTimeAsync(1_100)
+    await landed()
+    expect(jobs.saves()).toHaveLength(1)
+    expect(jobs.saves()[0]!.writes).toBe(true)
+    expect(jobs.saves()[0]!.recorded.changed.length).toBeGreaterThanOrEqual(ROWS)
+    expect(files()).toEqual(before)
+    expect(marked(s)).toBe(true)
+    // The job answers: the save lands, every file at once.
+    jobs.release()
+    await landed()
+    expect(tagLines()).toBe(0)
+    expect(rowsOnHome()).toBe(ROWS)
+    expect(marked(s)).toBe(false)
+    expect(logged(log, AWAY)).toBe(1)
+    expect(logged(log, HERE)).toBe(0)
+    expect(stagedLeft()).toEqual([])
+    // And the idle check, a job too, finds every file as the index would write it.
+    await vi.advanceTimersByTimeAsync(40_000)
+    await landed()
+    expect(jobs.ran.filter(job => job.kind === 'check').length).toBeGreaterThan(0)
+    expect(divergence()).toBe(false)
+    expect(error.mock.calls.filter(call => APART.test(String(call[0])))).toEqual([])
+    // A save below the bound is rendered here, by heading, as before.
+    updateBlock(ctx(s), NOTE, 'A note, typed again', null)
+    await vi.advanceTimersByTimeAsync(1_100)
+    expect(home()).toContain('A note, typed again')
+    expect(jobs.saves()).toHaveLength(1)
+    expect(logged(log, HERE)).toBe(1)
+  })
+
+  it('a row typed while the job runs is the next save’s, and the index keeps its mark in between', { timeout: 30_000 }, async () => {
+    const jobs = hostHere()
+    const s = startOn(jobs.host)
+    await landed()
+    await settle(s)
+    deleteTag(ctx(s), 'proj')
+    jobs.hold()
+    await vi.advanceTimersByTimeAsync(1_100)
+    await landed()
+    expect(jobs.saves()).toHaveLength(1)
+    // The job has read the index; its answer is on its way. A row is typed meanwhile.
+    updateBlock(ctx(s), NOTE, 'Typed while the job ran', null)
+    expect(marked(s)).toBe(true)
+    // Its own save comes due behind the one in flight, and waits for it.
+    await vi.advanceTimersByTimeAsync(1_100)
+    expect(tagLines()).toBe(ROWS)
+    expect(home()).not.toContain('Typed while the job ran')
+    jobs.release()
+    await answered()
+    // The large save landed, without the row: the index is still marked.
+    expect(tagLines()).toBe(0)
+    expect(rowsOnHome()).toBe(ROWS)
+    expect(home()).not.toContain('Typed while the job ran')
+    expect(marked(s)).toBe(true)
+    // The save that waited follows, here, by heading.
+    await vi.advanceTimersByTimeAsync(10)
+    await landed()
+    expect(home()).toContain('Typed while the job ran')
+    expect(marked(s)).toBe(false)
+    expect(jobs.saves()).toHaveLength(1)
+    await vi.advanceTimersByTimeAsync(40_000)
+    await landed()
+    expect(divergence()).toBe(false)
+  })
+
+  it('a quit while the job runs stops it and writes everything', { timeout: 30_000 }, async () => {
+    const jobs = hostHere()
+    const s = startOn(jobs.host)
+    await landed()
+    await settle(s)
+    deleteTag(ctx(s), 'proj')
+    jobs.hold()
+    await vi.advanceTimersByTimeAsync(1_100)
+    await landed()
+    expect(jobs.saves()).toHaveLength(1)
+    // The job staged its files, and its answer is on its way.
+    expect(stagedLeft().length).toBeGreaterThan(0)
+    updateBlock(ctx(s), NOTE, 'Typed before the quit', null)
+    expect(tagLines()).toBe(ROWS)
+    const error = vi.spyOn(console, 'error')
+    s.close()
+    open.splice(0)
+    expect(tagLines()).toBe(0)
+    expect(rowsOnHome()).toBe(ROWS)
+    expect(home()).toContain('Typed before the quit')
+    expect(stagedLeft()).toEqual([])
+    // The answer, arriving after, lands nothing.
+    jobs.release()
+    await landed()
+    // And the next launch finds the index and the files in step.
+    const again = startOn(hostHere().host)
+    await landed()
+    expect(marked(again)).toBe(false)
+    await vi.advanceTimersByTimeAsync(70_000)
+    await landed()
+    expect(divergence()).toBe(false)
+    expect(error.mock.calls.filter(call => APART.test(String(call[0])))).toEqual([])
+    expect(tagLines()).toBe(0)
+  })
+
+  it('a job that fails leaves the save to this process, by heading', { timeout: 30_000 }, async () => {
+    const jobs = hostHere({ fail: true })
+    const s = startOn(jobs.host)
+    await landed()
+    await settle(s)
+    const log = vi.spyOn(console, 'log')
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    deleteTag(ctx(s), 'proj')
+    await vi.advanceTimersByTimeAsync(1_100)
+    await landed()
+    expect(jobs.saves()).toHaveLength(1)
+    expect(error.mock.calls.filter(call => /a large save failed in the jobs process; it renders here/u.test(String(call[0])))).toHaveLength(1)
+    expect(tagLines()).toBe(0)
+    expect(rowsOnHome()).toBe(ROWS)
+    expect(marked(s)).toBe(false)
+    // Rendered here from what the writer took back, the headings the writes reached: no render of the folder whole.
+    expect(logged(log, HERE)).toBe(1)
+    expect(logged(log, AWAY)).toBe(0)
+    expect(log.mock.calls.filter(call => /everything rendered/u.test(String(call[0])))).toEqual([])
+    await vi.advanceTimersByTimeAsync(40_000)
+    await landed()
+    expect(divergence()).toBe(false)
+    expect(error.mock.calls.filter(call => APART.test(String(call[0])))).toEqual([])
+  })
+
+  it('History has one version more, holding the files as they are', { timeout: 60_000 }, async () => {
+    const git = () => createGit(GIT, join(app(), 'workspaces', workspaceKey(folder()), HISTORY_REPO))
+    const versions = () => git().runSync(['log', '--format=%H', 'main']).split('\n').filter(c => c !== '')
+    const jobs = hostHere()
+    const s = startOn(jobs.host, GIT)
+    await landed()
+    const settled = () => ctx(s).history!.settled()
+    await settled()
+    await settle(s)
+    // The quiet stretch commits what the small save wrote.
+    await vi.advanceTimersByTimeAsync(40_000)
+    await landed()
+    await settled()
+    const before = versions()
+
+    deleteTag(ctx(s), 'proj')
+    await vi.advanceTimersByTimeAsync(1_100)
+    await landed()
+    expect(jobs.saves()).toHaveLength(1)
+    expect(tagLines()).toBe(0)
+    await landed()
+    await settled()
+    const after = versions()
+    expect(after).toHaveLength(before.length + 1)
+    // That version holds every file as the folder holds it: History read them from Aleph's copies.
+    const g = git()
+    const held = g.runSync(['ls-tree', '-r', '--name-only', after[0]!]).split('\n').filter(p => p.endsWith('.org')).sort()
+    const now = files()
+    expect(held).toEqual(Object.keys(now).sort())
+    for (const path of held) expect(g.runSync(['cat-file', 'blob', `${after[0]}:${path}`]), path).toBe(now[path])
+    expect(tagLines(now)).toBe(0)
+    // The quiet stretch after it has nothing more to commit.
+    await vi.advanceTimersByTimeAsync(40_000)
+    await landed()
+    await settled()
+    expect(versions()).toHaveLength(before.length + 1)
+    expect(divergence()).toBe(false)
+  })
+
+  it("a rename's catch-up under way when the job starts ends with every holder written", { timeout: 30_000 }, async () => {
+    rmSync(folder(), { recursive: true, force: true })
+    mkdirSync(folder(), { recursive: true })
+    writeFolderText(folder(), named())
+    const read = (path: string) => readFileSync(join(folder(), path), 'utf8')
+    const labelsIn = (text: string) => [...text.matchAll(new RegExp(`^:fase: \\[\\[id:${NODE}\\]\\[([^\\]]*)\\]\\]$`, 'gmu'))].map(m => m[1]!)
+    const holderFiles = [...MONTHS, 'home.org']
+    const filesSay = () => Object.fromEntries(holderFiles.map(path => [path, [...new Set(labelsIn(read(path)))]]))
+    const everywhere = (name: string) => Object.fromEntries(holderFiles.map(path => [path, [name]]))
+    const behind = (s: WorkspaceSession) => ctx(s).db.prepare('SELECT COUNT(*) FROM labels_behind').pluck().get() as number
+    const jobs = hostHere()
+    const s = startOn(jobs.host)
+    await landed()
+    await settle(s)
+    const log = vi.spyOn(console, 'log')
+    updateBlock(ctx(s), NODE, 'Phase 1 — Local', null)
+    // The save: the node's own heading, and no holder's file.
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(filesSay()).toEqual(everywhere('Phase 1'))
+    expect(behind(s)).toBe(1)
+    // The catch-up's first step renders holders, and writes nothing.
+    await vi.advanceTimersByTimeAsync(25)
+    expect(logged(log, /a step of a rename's catch-up rendered \d+ of its holders/u)).toBeGreaterThan(0)
+    expect(filesSay()).toEqual(everywhere('Phase 1'))
+    expect(behind(s)).toBe(1)
+
+    // 30 rows made under Home: a save past the bound, with the catch-up under way.
+    make(s, 30)
+    jobs.hold()
+    await vi.advanceTimersByTimeAsync(1_100)
+    await landed()
+    expect(jobs.saves()).toHaveLength(1)
+    expect(behind(s)).toBe(1)
+    jobs.release()
+    await answered()
+    // The large save landed: Home's file whole, its holder with the new name; the months' files as they were.
+    expect([...home().matchAll(/^\* made row \d+$/gmu)]).toHaveLength(30)
+    expect(filesSay()).toEqual({ ...everywhere('Phase 1'), 'home.org': ['Phase 1 — Local'] })
+    expect(behind(s)).toBe(1)
+    // The catch-up starts again and ends: every holder's file shows the name.
+    await vi.advanceTimersByTimeAsync(2_000)
+    await landed()
+    expect(filesSay()).toEqual(everywhere('Phase 1 — Local'))
+    expect(behind(s)).toBe(0)
+    const error = vi.spyOn(console, 'error')
+    await vi.advanceTimersByTimeAsync(40_000)
+    await landed()
+    expect(divergence()).toBe(false)
+    expect(error.mock.calls.filter(call => APART.test(String(call[0])))).toEqual([])
+  })
+
+  it('a save that reaches more than 8 files goes to the job, whatever it names', { timeout: 30_000 }, async () => {
+    rmSync(folder(), { recursive: true, force: true })
+    mkdirSync(folder(), { recursive: true })
+    // Nine months of Library pages, a file a month.
+    writeFolderText(folder(), named(9))
+    const jobs = hostHere()
+    const s = startOn(jobs.host)
+    await landed()
+    await settle(s)
+    const log = vi.spyOn(console, 'log')
+    const error = vi.spyOn(console, 'error')
+    const month = (m: number) => readFileSync(join(folder(), `library/2026-0${m}.org`), 'utf8')
+    // A page in each of five months: five blocks named, five files reached, rendered here.
+    for (let m = 1; m <= 5; m++) updateBlock(ctx(s), page(m, 0), `Page ${m}.0, typed`, null)
+    await vi.advanceTimersByTimeAsync(1_100)
+    await landed()
+    expect(jobs.saves()).toHaveLength(0)
+    expect(logged(log, HERE)).toBe(1)
+    for (let m = 1; m <= 5; m++) expect(month(m)).toContain(`* Page ${m}.0, typed\n`)
+    // A page in each of the nine: nine blocks named, under the bound of 20, and nine files, past the bound of 8.
+    for (let m = 1; m <= 9; m++) updateBlock(ctx(s), page(m, 1), `Page ${m}.1, typed`, null)
+    await vi.advanceTimersByTimeAsync(1_100)
+    await landed()
+    expect(jobs.saves()).toHaveLength(1)
+    expect(jobs.saves()[0]!.recorded.changed).toHaveLength(9)
+    expect(logged(log, AWAY)).toBe(1)
+    expect(logged(log, HERE)).toBe(1)
+    for (let m = 1; m <= 9; m++) expect(month(m)).toContain(`* Page ${m}.1, typed\n`)
+    expect(marked(s)).toBe(false)
+    expect(stagedLeft()).toEqual([])
+    await vi.advanceTimersByTimeAsync(40_000)
+    await landed()
+    expect(divergence()).toBe(false)
+    expect(error.mock.calls.filter(call => APART.test(String(call[0])))).toEqual([])
+  })
+
+  it('with every save checked, a landing a full render finds apart is written down, and the folder is rendered whole here', { timeout: 30_000 }, async () => {
+    const was = process.env['ALEPH_VERIFY_ORG_WRITES']
+    process.env['ALEPH_VERIFY_ORG_WRITES'] = '1'
+    try {
+      const jobs = hostHere()
+      const s = startOn(jobs.host)
+      await landed()
+      await settle(s)
+      const log = vi.spyOn(console, 'log')
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+      // A large save's landing, compared with a full render: they agree, and it lands.
+      make(s, 30)
+      await vi.advanceTimersByTimeAsync(1_100)
+      await landed()
+      expect(logged(log, AWAY)).toBe(1)
+      expect([...home().matchAll(/^\* made row \d+$/gmu)]).toHaveLength(30)
+      expect(divergence()).toBe(false)
+      expect(error.mock.calls.filter(call => APART.test(String(call[0])))).toEqual([])
+
+      // A write that asks for no save, made while the next one's job runs: its
+      // answer is no render of the index as it stands, and nothing says a write passed.
+      deleteTag(ctx(s), 'proj')
+      jobs.hold()
+      await vi.advanceTimersByTimeAsync(1_100)
+      await landed()
+      expect(jobs.saves()).toHaveLength(2)
+      ctx(s).db.prepare('UPDATE blocks SET content = ? WHERE id = ?').run('Changed with no save asked', NOTE)
+      jobs.release()
+      await landed()
+      // Found apart, written down, and the full render written.
+      expect(divergence()).toBe(true)
+      expect(error.mock.calls.filter(call => /differs from a full render/u.test(String(call[0]))).length).toBeGreaterThan(0)
+      expect(logged(log, AWAY)).toBe(1)
+      expect(logged(log, /^\[org\] saved \d+ files? .*\(everything rendered: a check found the file and the index apart\)/u)).toBe(1)
+      expect(home()).toContain('Changed with no save asked')
+      expect(tagLines()).toBe(0)
+      expect(marked(s)).toBe(false)
+      expect(stagedLeft()).toEqual([])
+    } finally {
+      if (was === undefined) delete process.env['ALEPH_VERIFY_ORG_WRITES']
+      else process.env['ALEPH_VERIFY_ORG_WRITES'] = was
+    }
+  })
+
+  it('a computer that does not write the files holds them back, and its job stages nothing', { timeout: 60_000 }, async () => {
+    // Two computers over one folder, on the real clock, as `writer-role.test.ts` runs them.
+    vi.useRealTimers()
+    const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
+    const until = async (check: () => boolean, ms = 20_000) => {
+      const end = Date.now() + ms
+      while (!check()) {
+        if (Date.now() > end) throw new Error('timed out')
+        await sleep(50)
+      }
+    }
+    const log = vi.spyOn(console, 'log')
+    const a = createWorkspaceSession(app('app-a'), 'build-1')
+    a.open({ path: join(folder(), 'home.org'), dir: folder(), status: 'ready' })
+    open.push(a)
+    await sleep(250)
+    const jobs = hostHere()
+    const b = startOn(jobs.host, null, 'app-b')
+    await until(() => b.getCtx() !== null)
+    await sleep(250)
+    // The first is the one in use: it writes the files.
+    asWindow(1, () => updateBlock(ctx(a), NOTE, 'Typed on the first', null))
+    await until(() => a.writesFiles() && !b.writesFiles())
+    await until(() => home().includes('Typed on the first'))
+    await until(() => ctx(b).db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(NOTE) === 'Typed on the first')
+
+    // The tag deleted on the other, with no gesture: its save goes to the job, which stages nothing.
+    const ahead = () => ctx(b).db.prepare('SELECT path FROM org_files_ahead ORDER BY path').pluck().all() as string[]
+    expect(ahead()).toEqual([])
+    deleteTag(ctx(b), 'proj')
+    await until(() => ahead().length > 0)
+    expect(b.writesFiles()).toBe(false)
+    expect(jobs.saves()).toHaveLength(1)
+    expect(jobs.saves()[0]!.writes).toBe(false)
+    expect(stagedLeft('app-b')).toEqual([])
+    expect(ahead()).toContain('home.org')
+    expect(logged(log, /^\[org\] \d+ files? held back for the computer that writes them .*\(in the jobs process: /u)).toBe(1)
+    // Its edit reaches the files through its log, written by the first.
+    await until(() => tagLines() === 0 && rowsOnHome() === ROWS)
+    expect(a.writesFiles()).toBe(true)
+    expect(divergence('app-a')).toBe(false)
+    expect(divergence('app-b')).toBe(false)
+  })
+})

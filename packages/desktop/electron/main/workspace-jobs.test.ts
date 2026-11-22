@@ -110,6 +110,47 @@ describe('the workspace jobs host', () => {
     expect(late.wasKilled()).toBe(true)
   })
 
+  // EA15b part 3: a large save's render reads the index and stages its own
+  // files, and the folder must not wait for it behind a rebuild or a check.
+  it('a save runs beside the job that is running, and its stop kills its process alone', async () => {
+    const children = [fakeChild(), fakeChild(), fakeChild(), fakeChild()]
+    let forks = 0
+    const jobs = startWorkspaceJobs('unused', () => children[forks++]!.child)
+    const SAVE: WorkspaceJob = {
+      kind: 'save',
+      dir: '/tmp/x',
+      staging: '/tmp/x/org-write',
+      label: 'j1',
+      recorded: { changed: [], parents: [], globals: false, moved: [], trashed: [], linked: [], redated: [] },
+      keys: null,
+      forced: [],
+      writes: true,
+    }
+    const saved = { files: [], staged: null, trash: null, unwritten: null, keys: [], rendered: 0, chars: 0, ms: { reach: 0, render: 0, stage: 0, trash: 0 }, heapMB: 0 }
+    const first = jobs.run(JOB)
+    const save = jobs.run(SAVE)
+    const second = jobs.run(JOB)
+    // The save forked at once; the second job waits for the first.
+    expect(forks).toBe(2)
+    expect(children[1]!.sent).toEqual([{ job: SAVE }])
+    children[1]!.answer({ type: 'done', result: { ok: true, saved } })
+    await expect(save.done).resolves.toEqual({ ok: true, saved })
+    expect(children[1]!.wasKilled()).toBe(true)
+    expect(forks).toBe(2)
+    // One stopped while it runs (`settle`): its process goes, and the job running stays.
+    const stopped = jobs.run(SAVE)
+    expect(forks).toBe(3)
+    stopped.stop()
+    await expect(stopped.done).resolves.toEqual({ ok: false, error: 'stopped' })
+    expect(children[2]!.wasKilled()).toBe(true)
+    expect(children[0]!.wasKilled()).toBe(false)
+    children[0]!.answer({ type: 'done', result: { ok: true } })
+    await first.done
+    expect(forks).toBe(4)
+    children[3]!.answer({ type: 'done', result: { ok: true } })
+    await expect(second.done).resolves.toEqual({ ok: true })
+  })
+
   it('a stop kills the running process and skips a queued job', async () => {
     const fake = fakeChild()
     const jobs = startWorkspaceJobs('unused', () => fake.child)
