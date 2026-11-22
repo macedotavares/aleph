@@ -110,7 +110,7 @@ pnpm efficiency:report --gesture "the Trash" # one gesture: calls, statements, f
 | E31 | A live reload reads its whole file, twice (found 2026-11-14, EA15a; ✅ fixed 2026-11-22 for a change of few headings, EA15b part 4; a change of thousands is part 4b) | 0.12 s | 0.27 s; since, at 28k with a 5.5 MB file, 92 to 150 ms | not measured; since, at 56k with a 10.9 MB file, 118 to 169 ms | 0.71 s; with a 19 MB file 1.7 to 2.9 s, 91 to 145 ms since; at 500k 3.1 s and a 742 MB heap | every edit of a large file outside Aleph |
 | E32 | A relaunch on the kept index settles whole tables (found 2026-11-14, EA15a) | 0.22 s, 5 whole reads | 0.23 s, 3 | not measured | 0.55 s, 3, and 12,614 rows rewritten at a quiet launch | every launch |
 | E33 | A large write of your own holds the main process for its whole length (found 2026-11-14, EA15a; ✅ fixed 2026-11-22, EA15b part 3) | a paste of 1,000 rows 0.72 s; a tag deleted from 275 rows 0.28 s | 0.83 s; 1,375 rows 1.0 s; since, at 28k, the longest hold 91 ms for the paste and 121 ms for 1,480 rows | not measured; since, at 56k, 97 ms and 119 ms for 2,960 rows | 1.2 s, then 2.4 s for its later work; 4,675 rows 5.0 s; at 500k the paste 2.6 s then 16.8 s, and 22,825 rows past the probe's 30 s; since, at 100k, 98 ms for the paste and 190 ms for 5,180 rows, each save 6 to 27 ms on the main process; 500k not run since | every large paste, a tag deleted from many rows, an undo of either |
-| E34 | A long list counts its whole length at every open (found 2026-11-14, EA15a) | the Library 22 ms | 17 ms | not measured | 25 ms; at 500k 276 ms, its count 273 ms | every open of a list past 500 rows |
+| E34 | A long list counts its whole length at every open (found 2026-11-14, EA15a; ✅ fixed 2026-11-22, EA15b part 5b) | the Library 22 ms | 17 ms; since, at 28k, no count: the Library's first open 1,579 statements in 25 ms | not measured; since, at 56k, no count: 1,621 statements in 19 ms | 25 ms; at 500k 276 ms, its count 273 ms; 100k not run since | every open of a list past 500 rows |
 | E35 | The first calendar picker after a load counts every day (found 2026-11-13 with v27, measured 2026-11-14, EA15a) | 15 ms | 46 ms | not measured | 110 ms; at 500k 541 ms, 60,518 statements | once after each load or rebuild |
 
 Each finding below gives its numbers, its cause in the code, the
@@ -1508,7 +1508,7 @@ read of the copies (E45), the long list's record (E46), the whole render
 `long-write.test.ts`, `save-job.test.ts`, `save-away.test.ts` and
 `e2e/large-write.spec.ts` hold it.
 
-### E34 — A long list counts its whole length at every open *(medium at scale)*
+### E34 — A long list counts its whole length at every open *(medium at scale, ✅ fixed 2026-11-22)*
 
 Found 2026-11-14 by EA15a's measure. A list past 500 rows is read by window
 (EA10), and its length is a count of the whole list at each open: the
@@ -1518,6 +1518,33 @@ the main process held 276 ms (25 ms at 100k). **Fix** direction: keep each
 long list's length, changed by the change sets, as `list-kept.ts` keeps a
 sorted list's order. **Test**: `list-window.test.ts` holds the kept length
 to a count after each write of its walk.
+**Fixed** (a13d682d, 2abf0f44; EA15b part 5b,
+[`plans/ea15-the-budgets.md`](./plans/ea15-the-budgets.md)): `list_rows`
+holds each list's rows, tasks and done, kept by nine triggers on
+`placements`, `trash` and a block's `task_state`, and a list's length and a
+row's count of its own list read that row. The rows before a window's place
+are counted in from the list's nearer end. Measured 2026-11-22 at 28k and
+56k (36,033 and 71,505 blocks, the Library 7,113 and 14,221 rows): the
+Library's first open after a load runs 1,579 and 1,621 statements in 25 and
+19 ms, and after a relaunch 1,645 and 1,687 in 20 and 26 ms, with no count
+of the list among them, where the count alone took 23.7 and 24.3 ms at 56k.
+A row made at the end of a page of 5,000 and 10,000 rows runs 1,850 and
+1,866 statements where it ran 21,304 and 41,384, its `read_children_windows`
+4 to 5 ms where they took 124 and 250 ms. The probe at 100k did not run:
+an iOS simulator another session booted stayed up through the run. On
+SQLite alone the kept row reads in 0.06 ms for a list of 28,000, 280,000
+and 1,000,000 rows, where the count took 10, 111 and 288 ms. What the
+triggers add to a write, by the large-write probe at 28k on a build before
+and one after, two runs each: a paste of 1,000 rows 469 and 438 ms in its
+slices before, 472 and 459 ms after; a tag deleted from 1,480 rows 979 and
+924 ms before, 943 and 982 ms after. `list-rows.test.ts` holds the table to
+a count of the tables after each write of the writer's walk, at each slice
+of a large write and after a load, the reload's, the devices', the kept
+index's and the gestures' walks after theirs (`listRowsApart`), and
+`statement-scans.test.ts` holds that a window at a long list's start or end
+counts no whole list. The probe is `audit/long-lists.spec.ts`. Left: a
+count under a filter (E62, E36), a window at the middle of a long list
+(E64), and the document's tick under a long list (E46).
 
 ### E35 — The first calendar picker after a load counts every day *(medium, once a load)*
 
@@ -1655,6 +1682,10 @@ read. **Fix** direction: a list's record read by window, or kept by change.
 **Test**: a tick stays under 50 ms with a change under a list of 1,000 rows.
 Measured again 2026-11-22: after the tag's delete at 100k, 210 ticks of
 15 ms on average, one of 53 ms.
+Measured again the same day by part 5b's probe, a row made at the end of a
+page of rows in your order: `writeLists` took 48 ms at 5,000 rows and 172 ms
+at 10,000, so it grows with the square of the list and passes 250 ms near
+12,000 rows. It is the next miss of a long list.
 
 ### E47 — A render of the whole folder still runs on the main process *(high at scale, rare)*
 
@@ -1791,6 +1822,85 @@ of 17 files 2.8 s), with a heap of 830 MB. **Fix**, decided (Miguel's answer
 A of part 3 and his rule of no hampered usage), part 4b: that reload takes
 the sliced path too, the window showing its count. **Test**: a twin of
 `long-reload.test.ts`'s first case with a row typed before the file changes.
+
+### E60 — A page read ahead of its view reads its whole list *(high at scale, ✅ fixed 2026-11-22 for pages; the calendar's day preload left)*
+
+Found 2026-11-22 in the planning of EA15b part 5b ([`plans/ea15-the-budgets.md`](./plans/ea15-the-budgets.md),
+Part 5b). `usePrefetchPage` called `get_children` for the page it was about
+to show, at every jump, link, crumb, Back and hoist, a jump to the Library
+by Cmd+K included: 77 ms for a page of 10,000 rows, 7.7 µs a row, so 0.8 s
+at 100,000 rows. The page then held the list whole, which undid EA10 for
+every page opened that way. **Fixed** for pages (c7c045dd): the read ahead
+takes the list's first window through the context's own read (`readList`).
+Measured 2026-11-22: the page of 5,000 and 10,000 rows opens with
+359 and 357 statements in 11 and 10 ms at 28k and 56k, and no `get_children`
+of it. `e2e/long-lists.spec.ts` holds it: a page of 1,200 rows opened from a
+link calls `get_children` of it 0 times and its window brings 500 rows at
+most. **Left**: the continuous calendar's preload reads each day whole the
+same way (`useDayPreload`, `get_children_of`). **Fix** direction: the day's
+first window, as the page's. **Test**: a day of 1,200 rows preloaded reads
+500 at most.
+
+### E61 — A landing reads the own list of every row its lists hold outside the view *(medium at scale)*
+
+Found by the same planning. After a write lands, `fetchWithNewRows` reads
+the own list of each row the page holds outside the view, 4 statements
+each: 9,971 lists and 215 ms for a row made at the end of a page of 10,000
+rows held whole. Since part 5b such a page holds a window, so the same
+landing read 132 lists in the e2e case, and a row made at the end of the
+long page ran 1,850 and 1,866 statements at 28k and 56k where it ran 21,304
+and 41,384. A list that grows past 500 rows while its page is open is still
+held whole, and pays it in full. **Fix** direction: the lists of the rows
+the write named, and of the rows the view shows. **Test**: a landing in a
+page of 1,200 rows held whole names a bounded number of lists.
+
+### E62 — The Library's orphans are found on the main process at their first ask *(high at scale)*
+
+Found by the same planning. `libraryOrphans` walks up from each of the
+Library's rows at its first ask, when the Library's View panel opens: 12.7 µs
+a row. Measured 2026-11-22: 22,532 statements and a hold of 108 ms at 28k
+(7,113 rows), 45,463 and 185 ms at 56k (14,221 rows); about 3.6 s at
+280,000 rows, a million blocks' Library. The second ask reads what the
+first kept (3 statements). **Fix** direction: on the search thread, as a
+sort is. **Test**: the first ask at 100k holds the main process 50 ms or
+less.
+
+### E63 — A tag's page sorts every carrier at each window *(medium at scale)*
+
+Found by the same planning. `taggedRows` sorts every row that carries the
+tag at each window read, and a page's open reads three. Measured
+2026-11-22: 48 ms in three windows for 1,480 carriers at 28k, 94 ms for
+2,960 at 56k; about 0.5 s a window at a million blocks. **Fix**
+direction: the tag's rows kept in order, as a sorted list's are
+(`services/list-kept.ts`). **Test**: a window of a tag with 3,000 carriers
+reads a window's rows.
+
+### E64 — A window in the middle of a long list in your order walks half of it *(medium at scale, rare)*
+
+Found by the same planning, on SQLite alone: at the middle of a list of
+280,000 rows, 60 ms for the rows before a place and 203 ms for 100 rows by
+index; 153 and 630 ms in one list of a million. Since part 5b the list's
+two ends cost a window (0.3 ms), so only the middle costs this. **Fix**
+direction: a place's index kept every so many rows, or positions that
+count. **Test**: a window at the middle of 280,000 rows reads under 5,000.
+
+### E65 — Random node reads the whole Library *(medium at scale)*
+
+Found by the same planning, read from the code: `goRandom` in `App.tsx`
+calls `get_children` of the Library, 7.7 µs a row, so about 2.2 s at
+280,000 rows. Not measured in the app. **Fix** direction: a row by a random
+index, through a window of one. **Test**: Random node at 100k reads one row
+of the Library.
+
+### E66 — About 25 places in the window read a list whole for one gesture *(medium at scale)*
+
+Found by the same planning, read from the code: `localDataService.getChildren`
+in the drag, the drop, Delete, Move to…, the first child, the wrapper's
+collapse and others, each 7.7 µs a row of the list it reads. Not measured
+one by one. **Fix** direction: each asks for what it uses (a neighbour, a
+count, the first row), through the window's held runs or a read of its own.
+**Test**: a counting test for each gesture on a page of 1,200 rows: no
+`get_children` of the page.
 
 ### E37 — A portal opened every row under its node *(critical)*
 

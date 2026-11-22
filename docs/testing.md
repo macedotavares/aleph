@@ -49,6 +49,7 @@ of them. A rule here comes from a crash or a lost hour, named beside it.
 | The rename probe (`AUDIT_SPEC=rename.spec.ts pnpm efficiency`) at 28k, 56k, 100k | ~8, 12 and 35 min; up to 25 and 34 min at the first two while the semantic index's first build is slow (the probe waits 30 min for it at most) |
 | The large-write probe (`AUDIT_INDEX_MINUTES=0 AUDIT_SPEC=large-write.spec.ts pnpm efficiency`) at 28k, 56k, 100k | ~10 min each (9.5, 9.6 and 10.3 on 2026-11-22). It runs with the scratch build's model set aside (`Contents/Resources/models` moved out of the bundle), so search by meaning is off |
 | The outside-reload probe (`AUDIT_INDEX_MINUTES=0 AUDIT_SPEC=outside-reload.spec.ts pnpm efficiency`) at 28k, 56k, 100k | ~8 to 9 min each (8.1, 8.4 and 9.2 on 2026-11-22). It runs with the scratch build's model set aside, as the large-write probe does. `PROBE_PAGE=1` and `PROBE_PENDING=1` add their cases |
+| The long-lists probe (`AUDIT_INDEX_MINUTES=0 AUDIT_SPEC=long-lists.spec.ts pnpm efficiency`) at 28k, 56k, 100k | ~3 min each (2.9 and 3.0 at the first two on 2026-11-22; 100k not run yet). It runs with the scratch build's model set aside, as the large-write probe does, on a folder grown with `pnpm grow-workspace … --long-list <rows>`, which adds the page of rows in your order the probe opens |
 | Phone app's unit tests (simulator) | ~1–2 min with the build |
 
 ## Memory

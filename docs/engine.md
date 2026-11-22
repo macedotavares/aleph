@@ -228,7 +228,32 @@ answer its length and the rows of a window, and the window holds it as runs
 (`src/lib/held-list.ts`, `DataVersion`'s `shownRows`; `useListWindow` for a list of
 entries). A new kind of list reads by window, and `list-window.test.ts` holds each
 window to its slice of the whole read; an edit at the key lands in a run only where
-its rows place it (`fitEdit`). A long list a view sorts or groups keeps its order in
+its rows place it (`fitEdit`).
+
+A list's length is kept (EA15b part 5b, `docs/plans/ea15-the-budgets.md`): `list_rows`
+(migration v43) holds, for each node with rows under it, how many rows it has, how many
+of them are tasks and how many done, and the same three for its rows in the Trash, which
+a list leaves out and a trashed node's own list shows. Nine triggers on `placements`,
+`trash` and a block's `task_state` move the counts of the lists a write touches by what
+that one row is then, so every write path keeps them with no call of its own: a gesture,
+a slice of a large write, a reload, another device's take. A block's task state leaves
+the counts before its row goes (`BEFORE DELETE`), since its placements go after it by
+the foreign key. A load rests the triggers and counts every list once as it ends
+(`fillListRows`, `services/list-rows.ts`). A window's length (`countChildRows`) and a
+row's count of its own list (`batchChildFacts`) read their row; a count under a filter
+(the Library's orphans, a filtered list's shown rows) still counts. In a list in your
+order the rows before a window's anchor are counted from both ends a stretch at a time,
+the end its caller's index says is nearer first (`rowsBeforePlace`): the first count to
+stop inside its stretch is exact, since the two sides add up to the length. A jump by
+index walks in from the nearer end (`last`). So a window at a list's start or end costs
+a window, and one at its middle half the list (E64). `list-rows.test.ts` holds the table
+to a count of the tables after each write of the writer's walk, at each slice of a large
+write, and after a load; the reload's, the devices', the kept index's and the gestures'
+walks hold it after theirs (`listRowsApart`, `test-support/list-rows.ts`). A page read
+ahead of its view (`usePrefetchPage`) takes its list's first window, as a section's page
+does.
+
+A long list a view sorts or groups keeps its order in
 the main process (`services/list-kept.ts`), each change set moving the rows it
 changed: a new sort key, or a write that changes one without naming its row, joins
 its re-test, which `list-kept.test.ts` holds to a sort of the whole list after each

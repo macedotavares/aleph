@@ -3149,6 +3149,61 @@ For the main session to apply with you, once the part is built. In "The Org File
 
 **From the planning, for the runs** (2026-11-22). Executors by step: 1 fable/high (the write and load paths); 2, 3, 4 and 5 fable/medium (settled, prototyped, each held by a test that ran). About four hours in three runs: steps 1 and 2; steps 3 and 4; step 5 with the probes, the large-write probe's two runs among them. Every step is prototyped but step 5's script flag and docs. The probe at 100k has not run.
 
+**Part 5b, built 2026-11-22** (three runs by an executor on Fable: a13d682d, 2b82cb76, 2abf0f44, c7c045dd, and this write-up). Steps 1 to 5 as planned, with what the build changed or found:
+
+- **Step 1's delete case** deletes a done task from a list that keeps other rows, and fails with the trigger set `AFTER DELETE`. The plan's reference case passed with either trigger, its list emptying with the delete.
+- **Decision 17 took no code.** `navigateTo` already records no origin for a row past the window.
+- **F14 did not show** in four runs of the new e2e case on the build with step 4. It is still undiagnosed, and the main session's to file.
+- **Step 5's `--long-list`** stamps the page and its rows with the time of the grow in the Mac's zone (`formatOrgTimestamp`), and gives each row a `newBlockId()`, so the rows' ids hold their time, as a paste's do.
+
+The probe (`audit/long-lists.spec.ts`, search by meaning off, the counters and the profiler on, so a hold under 50 ms is the floor), on showoff grown from the folder as it stood on 2026-11-22 (8,178 blocks) with `--long-list 5000`, `10000` and `20000`:
+
+| | 28k (36,033 blocks) | 56k (71,505) | 100k (127,213) | Goal | Main before (01db9177), at 56k, from the planning |
+|---|---|---|---|---|---|
+| The Library's rows | 7,113 | 14,221 | not run | | 14,221 |
+| Its first open after a load: statements | 1,579 in 25 ms, no count | 1,621 in 19 ms, no count | not run | no count | 1,620 in 55 ms, the count 23.7 ms |
+| Its first open after a relaunch | 1,645 in 20 ms, no count | 1,687 in 26 ms, no count | not run | no count | 1,685 in 61 ms, the count 24.3 ms |
+| The long page's rows | 5,000 | 10,000 | 20,000 | | 10,000 |
+| Opened from a link: statements | 359 in 11 ms | 357 in 10 ms | not run | under 500 in under 40 ms | 385 in 101 ms |
+| … `get_children` of it | none | none | not run | none | 1 call, 76 ms |
+| … longest hold | 31 ms | 55 ms | not run | | 88 ms |
+| The same after a relaunch | 386 in 16 ms | 386 in 23 ms | not run | | 412 in 107 ms |
+| A row made at its end: statements | 1,850 in 35 ms | 1,866 in 31 ms | not run | under 2,500 | 41,384 in 234 ms |
+| … `read_children_windows` | 3 calls, 5 ms | 3 calls, 4 ms | not run | under 20 ms | 2 calls, 250 ms |
+| … longest hold | 72 ms | 190 ms | not run | | 199 ms |
+| … the document's tick (`writeLists`, E46) | 48 ms | 172 ms | not run | left | 175 ms |
+| A window at its end, by index or from a row | 1 ms | 1 ms | not run | | 3 to 6 ms |
+| The Library's orphans counted, first (E62) | 108 ms hold, 22,532 statements | 185 ms hold, 45,463 | not run | left | 182 ms hold |
+| The most used tag's page (E63) | 48 ms in 3 windows, 1,480 rows | 94 ms, 2,960 rows | not run | left | 109 ms |
+| The node the most values name | 63 ms hold | 151 ms hold | not run | left (the backlog's b831dd94) | 162 ms hold |
+
+**The probe at 100k did not run.** An iOS simulator another session booted on 2026-11-19 stayed up through the run, and the rule says wait for it. The run waited 70 minutes after its other probes (to 12:53) and gave up. Free plus inactive memory moved between 2.8 and 4.4 GB in that time, under the rule's 4 GB at most of the looks. The grown folder was 127,213 blocks with a long page of 20,000 rows. The stop condition on it (a whole count or a `get_children` of the long page at 100k) is unchecked in the app; the unit test of step 3 holds it on the statements (`statement-scans.test.ts`), and the e2e case of step 4 on the call.
+
+The probe keeps each gesture's ten slowest statements. "No count" is read from those and from the profiles: `countChildRows` takes 0 ms in the Library's first open, where it took 24 of `readListWindows`' 56 ms at 56k. The long page's opens and the row made at its end call no `get_children` of the page at any size run.
+
+The large-write probe (`audit/large-write.spec.ts`) at 28k, on a build of 4a66078f (before step 1) and one of c7c045dd (after step 4), two runs each in the order before, after, after, before. Each write's slices and their whole, ms:
+
+| | Before | After |
+|---|---|---|
+| A paste of 1,000 rows | 10 slices in 469; 10 in 438 | 10 in 472; 10 in 459 |
+| … its longest slice, its commit | 53 and 48; 52 and 38 | 52 and 52; 50 and 50 |
+| … felt; statements | 728 and 701; 60,822 in 531 and 60,801 in 509 | 706 and 693; 59,801 in 539 and 59,786 in 544 |
+| #bug deleted from 1,480 rows | 22 slices in 979; 21 in 924 | 22 in 943; 22 in 982 |
+| … its longest slice, its commit | 85 and 50; 72 and 54 | 69 and 49; 86 and 50 |
+| … felt; statements | 2,068 and 2,017; 141,082 in 1,347 and 141,624 in 1,069 | 2,032 and 2,086; 141,665 in 1,095 and 141,574 in 1,315 |
+| Select All's Delete (1,014 rows) | 28 in 1,127; 27 in 1,072 | 27 in 1,104; 27 in 1,096 |
+| Its undo | 29 in 1,181; 29 in 1,157 | 29 in 1,188; 29 in 1,181 |
+| The paste's undo | 12 in 495; 12 in 472 | 12 in 485; 12 in 503 |
+| The paste's redo | 13 in 578; 13 in 549 | 13 in 578; 14 in 596 |
+| The tag's undo (its tag write) | 38 in 1,577; 37 in 1,572 | 39 in 1,623; 38 in 1,580 |
+| The tag's redo | 27 in 1,146; 26 in 1,119 | 29 in 1,240; 28 in 1,206 |
+
+By the means of the two runs the paste's slices take 3% longer and the tag's delete 1% longer, and two runs of one build differ by 7% (469 and 438 ms). The largest difference is the tag's redo, 8%. All are inside the stop condition's 15%, so the triggers stay as built. The paste runs about 1,000 statements fewer than before. No run diverged (`apart: 0`).
+
+Against the goals: met at 28k and 56k, the two sizes run. The Library's two first opens run no count. The long page opens with 357 to 386 statements in 10 to 23 ms. A row made at its end runs 1,850 and 1,866 statements, `read_children_windows` taking 4 and 5 ms. The row made at the end of 10,000 rows holds the main process 190 ms, the document's tick (E46), as the plan said it would. The probes took 2.9 and 3.0 minutes, the large-write probe 9.2 minutes a run.
+
+The calls above stand as written. Filed in the ledger: E34 fixed; E60 fixed for pages, the calendar's day preload left; E61 to E66 new; E46 measured again. Not measured: 500k and a million in the app, a window at the middle of a long list in the app (E64), Random node and the gestures that read a list whole (E65, E66), and the probe at 100k. Not run in step 5: the unit files and the e2e specs, which steps 1 to 4 ran; this step added the probe, the script's flag and docs. The "For CLAUDE.md" line is the main session's to apply. The results are in the run's scratchpad, `ea15b-5b-run3/results/`.
+
 ### Part 8, E28 and E29 with E21: the workspace's large jobs in a process of their own (planned 2026-11-15)
 
 **What stands in the way today.** Three jobs run on the main process from

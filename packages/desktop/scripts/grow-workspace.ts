@@ -2,7 +2,7 @@
 // A workspace grown from another, for the efficiency audit's sizes
 // (docs/plans/efficiency-audit.md, EA1, section C).
 //
-//   pnpm grow-workspace --from ~/Documents/showoff --blocks 25000 --out <dir> [--history [N]]
+//   pnpm grow-workspace --from ~/Documents/showoff --blocks 25000 --out <dir> [--history [N]] [--long-list <rows>]
 //
 // The grown workspace is the source with its content repeated: the
 // Library's rows and the calendar's year are copied, each copy with ids of
@@ -30,15 +30,21 @@
 // copies'. They go into one bundle in the folder's `.aleph/history/`, named
 // for this month (EA12d), which the first open reads in, so History measures at the size with a past as long
 // as the source's. Without it the folder has no history.
+//
+// `--long-list <rows>` adds one page to the grown `home.org`, "A long list",
+// holding that many plain rows in your order (EA15b part 5b,
+// docs/plans/ea15-the-budgets.md): growing repeats the Library and the
+// calendar and makes no long list of its own. The page's id is fixed, so
+// `audit/long-lists.spec.ts` opens it by its link.
 // The source is only read.
 
 import { spawn, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { constants, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, constants, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
-import { HOME_FILE, joinFolder, namedByLayout, splitText } from '@aleph/org'
-import { hostTimeZone } from '@aleph/shared'
+import { formatOrgTimestamp, HOME_FILE, joinFolder, namedByLayout, splitText } from '@aleph/org'
+import { hostTimeZone, newBlockId } from '@aleph/shared'
 import { historyBundleDir, historyBundles, monthBundle } from '../electron/main/history/workspace-history.js'
 import { listOrgFiles, readOrgTexts } from '../electron/main/workspace-folder.js'
 
@@ -52,8 +58,12 @@ const target = Number(arg('blocks'))
 const out = arg('out')
 /** `--history`: every version; `--history N`: the last N. */
 const history = args.includes('--history') ? (Number.isInteger(Number(arg('history'))) ? Number(arg('history')) : Infinity) : null
-if (!Number.isFinite(target) || target <= 0 || out === undefined) {
-  console.error('usage: pnpm grow-workspace --from <workspace folder> --blocks <n> --out <folder> [--history [N]]')
+/** `--long-list N`: a page of N plain rows, in your order, added to the grown `home.org`. */
+const longList = arg('long-list') === undefined ? null : Number(arg('long-list'))
+/** The page `--long-list` adds: `audit/long-lists.spec.ts` opens it by this id. */
+const LONG_LIST = '5b5b5b5b-0000-4000-8000-000000000001'
+if (!Number.isFinite(target) || target <= 0 || out === undefined || (longList !== null && (!Number.isInteger(longList) || longList <= 0))) {
+  console.error('usage: pnpm grow-workspace --from <workspace folder> --blocks <n> --out <folder> [--history [N]] [--long-list <rows>]')
   process.exit(1)
 }
 const outDir = resolve(out)
@@ -175,6 +185,15 @@ for (const [path, text] of grownFiles) {
 if (existsSync(join(from, 'assets'))) {
   cpSync(join(from, 'assets'), join(outDir, 'assets'), { recursive: true, mode: constants.COPYFILE_FICLONE })
 }
+if (longList !== null) {
+  const home = join(outDir, HOME_FILE)
+  const stamp = formatOrgTimestamp(Date.now(), hostTimeZone())
+  const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${stamp}\n:END:\n`
+  let page = (grownFiles.get(HOME_FILE) ?? '').endsWith('\n') ? '' : '\n'
+  page += `* A long list\n${drawer(LONG_LIST)}`
+  for (let i = 1; i <= longList; i++) page += `** long row ${i}\n${drawer(newBlockId())}`
+  appendFileSync(home, page)
+}
 const kept = ['settings.json', 'trash.org', 'graph-places', 'image-widths.json']
 mkdirSync(join(outDir, '.aleph'), { recursive: true })
 for (const f of kept) {
@@ -183,7 +202,8 @@ for (const f of kept) {
 
 console.log(
   `${from}: ${grown.base} blocks, ${grown.libraryBlocks + grown.yearBlocks} a copy (the Library's ${grown.libraryBlocks}, ${grown.year}'s ${grown.yearBlocks}); ` +
-    `${grown.copies} copies, ${grown.year - grown.copies} to ${grown.year - 1}: ${blocks(grown.lines)} blocks in ${grownFiles.size} files in ${outDir}`,
+    `${grown.copies} copies, ${grown.year - grown.copies} to ${grown.year - 1}: ${blocks(grown.lines)} blocks in ${grownFiles.size} files in ${outDir}` +
+    (longList === null ? '' : `; and "A long list", a page of ${longList} rows in ${HOME_FILE}`),
 )
 
 // --- the History ----------------------------------------------------------------
