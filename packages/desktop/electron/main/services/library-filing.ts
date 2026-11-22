@@ -456,14 +456,25 @@ function createdAt(db: Database, blockId: string): number {
  * The key of a page made at `created` and standing at `at` (null: after the
  * pages made with it): `at` itself when it falls between its neighbours in
  * the Library's order, else one that does. `moving` is left out of the
- * neighbours: pages still to be placed, whose keys say nothing yet. `placed`
- * is the key the page before this one took in the same run. Each neighbour
- * is read by the time index: the pages made at its time, then the nearest
- * time before or after.
+ * neighbours: pages still to be placed, whose keys say nothing yet, given as
+ * a list, or `'table'` for the ones `temp.refile_moving` holds (a refile's
+ * many, E55). `placed` is the key the page before this one took in the same
+ * run. Each neighbour is read by the time index: the pages made at its time,
+ * then the nearest time before or after.
  */
-function creationKey(db: Database, created: number, at: string | null, moving: readonly string[], placed: string | null): string {
-  const near = { library: LIBRARY_BLOCK_ID, created, at, moving: JSON.stringify(moving) }
-  const notMoving = 'b.id NOT IN (SELECT value FROM json_each(@moving))'
+export function creationKey(
+  db: Database,
+  created: number,
+  at: string | null,
+  moving: readonly string[] | 'table',
+  placed: string | null,
+): string {
+  const near =
+    moving === 'table'
+      ? { library: LIBRARY_BLOCK_ID, created, at }
+      : { library: LIBRARY_BLOCK_ID, created, at, moving: JSON.stringify(moving) }
+  const notMoving =
+    moving === 'table' ? 'b.id NOT IN (SELECT id FROM temp.refile_moving)' : 'b.id NOT IN (SELECT value FROM json_each(@moving))'
   const keyAt = (sql: string, extra: string, time: number | undefined) =>
     time === undefined
       ? null
@@ -499,6 +510,10 @@ function creationKey(db: Database, created: number, at: string | null, moving: r
  * Pages a reload placed in the Library anew, each where the text put it when
  * that stands in the Library's order, else at its creation's place, the rest
  * of the list where it was: as a load's sort would place them.
+ *
+ * The moving pages are kept in one temp table for the run (E55): given as a
+ * list, each neighbour query built it again, 3 ms a call for 910 pages at
+ * 100,000 blocks, four calls a page.
  */
 export function refileInLibrary(db: Database, blockIds: readonly string[]): void {
   if (blockIds.length === 0) return
@@ -508,12 +523,21 @@ export function refileInLibrary(db: Database, blockIds: readonly string[]): void
         'WHERE p.parent_id = ? AND p.block_id IN (SELECT value FROM json_each(?)) ORDER BY b.created_at, p.position, p.rowid',
     )
     .all(LIBRARY_BLOCK_ID, JSON.stringify(blockIds)) as Array<{ placement: string; position: string; created: number; id: string }>
-  const moving = pages.map(p => p.id)
-  const setPosition = statement(db, 'UPDATE placements SET position = ? WHERE id = ?')
-  let placed: string | null = null
-  for (const page of pages) {
-    placed = creationKey(db, page.created, page.position, moving, placed)
-    if (placed !== page.position) setPosition.run(placed, page.placement)
+  db.exec('CREATE TEMP TABLE IF NOT EXISTS refile_moving (id TEXT PRIMARY KEY)')
+  const empty = statement(db, 'DELETE FROM temp.refile_moving')
+  empty.run()
+  try {
+    statement(db, 'INSERT OR IGNORE INTO temp.refile_moving (id) SELECT value FROM json_each(?)').run(
+      JSON.stringify(pages.map(p => p.id)),
+    )
+    const setPosition = statement(db, 'UPDATE placements SET position = ? WHERE id = ?')
+    let placed: string | null = null
+    for (const page of pages) {
+      placed = creationKey(db, page.created, page.position, 'table', placed)
+      if (placed !== page.position) setPosition.run(placed, page.placement)
+    }
+  } finally {
+    empty.run()
   }
 }
 

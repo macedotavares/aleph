@@ -13,10 +13,11 @@ import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { serializeWorkspace } from '../org-sync/sync.js'
 import { addTag, createBlock, createLinkTarget, getBlock, removeTag, updateBlock } from './blocks.js'
+import { generateKeyBetween } from '@aleph/shared'
 import type { Ctx } from './context.js'
 import { deleteRendering, deleteRenderings } from './delete-rendering.js'
 import { dissolveLibraryNode, libraryNodeUsage, undissolveLibraryNode } from './library-dissolve.js'
-import { libraryOrphans, libraryOrphansAmong, sortLibrary } from './library-filing.js'
+import { creationKey, libraryOrphans, libraryOrphansAmong, refileInLibrary, sortLibrary } from './library-filing.js'
 import { createPlacement, getChildren, movePlacement, pinBlock, removePlacement } from './placements.js'
 import { restoreBlock, restoreBlocks, trashBlock, trashBlocks } from './trash.js'
 import { withoutPropertyDrawers } from '../org-sync/test-support.js'
@@ -624,5 +625,108 @@ ${made('ef000000-0000-4000-a000-000000000004', '[2026-09-30 Wed 11:00]')}`
       sortLibrary(ctx.db)
       expect(library(ctx)).toEqual(before)
     }, MADE)
+  })
+})
+
+// A reload that places many pages in the Library anew refiles them in one
+// run (E55): the moving pages are kept in a temp table, where each neighbour
+// query took them as a list. Both forms give every page the same key.
+describe('a refile of many pages', () => {
+  const made = (id: string, stamp: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${stamp}\n:END:\n`
+  const pageId = (i: number) => `ef100000-0000-4000-a000-${String(i).padStart(12, '0')}`
+  const PAGES = 400
+  // Three pages a minute over a few hours, so a time is shared and a time is alone.
+  const stampOf = (i: number) => {
+    const minute = Math.floor(i / 3) + (i % 7 === 0 ? 1 : 0)
+    return `[2026-10-0${1 + (Math.floor(minute / 600) % 9)} Thu ${String(8 + (Math.floor(minute / 60) % 10)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}]`
+  }
+  const MANY =
+    `* Root\n${drawer(ROOT)}** Home\n${drawer(HOME)}** Library\n${drawer(LIBRARY)}` +
+    Array.from({ length: PAGES }, (_, i) => `*** Page ${i}\n${made(pageId(i), stampOf(i))}`).join('')
+
+  const positions = (ctx: Ctx) =>
+    new Map(
+      (
+        ctx.db
+          .prepare('SELECT block_id AS id, position FROM placements WHERE parent_id = ? ORDER BY block_id')
+          .all(LIBRARY) as Array<{ id: string; position: string }>
+      ).map(row => [row.id, row.position]),
+    )
+
+  /** 300 of the pages moved to keys elsewhere in the list, as a text placing them anew would: the same on every index. */
+  const scatter = (ctx: Ctx): string[] => {
+    let seed = 20261122
+    const next = () => {
+      seed = (seed + 0x6d2b79f5) | 0
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+    }
+    const keys = (
+      ctx.db.prepare('SELECT position FROM placements WHERE parent_id = ? ORDER BY position, rowid').pluck().all(LIBRARY) as string[]
+    ).filter((key, i, all) => i === 0 || key !== all[i - 1])
+    const setKey = ctx.db.prepare('UPDATE placements SET position = ? WHERE parent_id = ? AND block_id = ?')
+    const moved: string[] = []
+    for (let i = 0; i < PAGES; i++) {
+      if (i % 4 === 3) continue
+      moved.push(pageId(i))
+      // One in five keeps its key, which may still stand in the order.
+      if (next() < 0.2) continue
+      const at = Math.floor(next() * keys.length)
+      setKey.run(next() < 0.1 ? keys[at]! : generateKeyBetween(keys[at]!, keys[at + 1] ?? null), LIBRARY, pageId(i))
+    }
+    return moved
+  }
+
+  /** The refile with its moving pages given as a list, as it ran before E55. */
+  const refileByList = (ctx: Ctx, blockIds: readonly string[]) => {
+    const pages = ctx.db
+      .prepare(
+        'SELECT p.id AS placement, p.position AS position, b.created_at AS created, b.id AS id FROM placements p JOIN blocks b ON b.id = p.block_id ' +
+          'WHERE p.parent_id = ? AND p.block_id IN (SELECT value FROM json_each(?)) ORDER BY b.created_at, p.position, p.rowid',
+      )
+      .all(LIBRARY, JSON.stringify(blockIds)) as Array<{ placement: string; position: string; created: number; id: string }>
+    const moving = pages.map(p => p.id)
+    const setPosition = ctx.db.prepare('UPDATE placements SET position = ? WHERE id = ?')
+    let placed: string | null = null
+    for (const page of pages) {
+      placed = creationKey(ctx.db, page.created, page.position, moving, placed)
+      if (placed !== page.position) setPosition.run(placed, page.placement)
+    }
+  }
+
+  it('300 pages refiled take the positions the list form gives them on a twin index', () => {
+    const byList = withCtx(ctx => {
+      const moved = scatter(ctx)
+      expect(moved.length).toBe(300)
+      const scattered = positions(ctx)
+      refileByList(ctx, moved)
+      const after = positions(ctx)
+      // The scatter left work to do: most of the moved pages took another key.
+      expect([...after].filter(([id, key]) => scattered.get(id) !== key).length).toBeGreaterThan(100)
+      return after
+    }, MANY)
+    withCtx(ctx => {
+      const moved = scatter(ctx)
+      refileInLibrary(ctx.db, moved)
+      expect(positions(ctx)).toEqual(byList)
+      // The table is the run's own: empty after it, and a second run finds the list settled.
+      expect(ctx.db.prepare('SELECT COUNT(*) FROM temp.refile_moving').pluck().get()).toBe(0)
+      refileInLibrary(ctx.db, moved)
+      expect(positions(ctx)).toEqual(byList)
+    }, MANY)
+  })
+
+  it('a refile rolled back with its transaction leaves the next one a table to fill', () => {
+    withCtx(ctx => {
+      const moved = scatter(ctx)
+      const scattered = positions(ctx)
+      ctx.db.exec('BEGIN')
+      refileInLibrary(ctx.db, moved)
+      ctx.db.exec('ROLLBACK')
+      expect(positions(ctx)).toEqual(scattered)
+      refileInLibrary(ctx.db, moved)
+      expect([...positions(ctx)].filter(([id, key]) => scattered.get(id) !== key).length).toBeGreaterThan(100)
+    }, MANY)
   })
 })
