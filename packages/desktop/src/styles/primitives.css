@@ -1755,6 +1755,13 @@
   resize: both;
 }
 
+/* The window resizes by its corner, with no grip drawn there (Miguel's word,
+   2026-11-22): Chromium paints one for `resize`; this hides the paint and
+   keeps the drag. */
+.settings-pane::-webkit-resizer {
+  background: transparent;
+}
+
 /* The title bar's line, the main window's: the controls and the page's
    name sit on its centre line, 26px down from the window's outer edge,
    where macOS centres the main window's lights. The window's 1px edge is
