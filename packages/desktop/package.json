@@ -28,6 +28,7 @@
     "efficiency:report": "tsx audit/report.ts",
     "crdt-measure": "tsx audit/crdt/measure.ts",
     "backlog": "tsx scripts/backlog.ts",
+    "private-scan": "tsx scripts/private-scan.ts",
     "grow-workspace": "tsx scripts/grow-workspace.ts",
     "kernel": "tsx scripts/assemble-kernel.ts",
     "related-eval": "tsx scripts/related-eval.ts",
