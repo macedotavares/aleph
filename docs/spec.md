@@ -3783,8 +3783,10 @@ the mean of its rows' vectors a level at a time, three levels, each half
 the one above, computed per query with no model call. A row inside a
 tagged item (a Status line, an answer, a meeting's note) is listed as the
 item, once however many of its rows matched (RB1b, 2026-11-16). Left out:
-the page, its ancestors and descendants, every sibling (so the Library's
-nodes don't suggest each other, nor a day's rows), what it or a row under
+the page, its ancestors and descendants, every sibling in its own places
+in the outline (so a day's rows don't suggest each other, nor a list's;
+the Library's filing counts for none since 2026-11-21, so a page filed
+there can suggest a tagged item or a named page), what it or a row under
 it links to, what links to it, a field's value either way, the Trash, the
 anchors and the calendar's headings, a row that is only a file, and a row
 of fewer than 12 characters, and what Unlinked mentions lists; an item is

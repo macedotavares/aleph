@@ -13,15 +13,20 @@
 //
 // Since his answers of 2026-11-19 (docs/plans/exact-clones.md, decision 7),
 // a field files a node that has a row elsewhere: the holder's field files
-// the page in the Library, where every node is its sibling (the plan's
-// Siblings answer), a tagged item among them. The cases about a tagged
-// item trash the holder first, which takes the page out of the Library.
+// the page in the Library, beside every tagged item. The cases about a
+// tagged item trash the holder first, which takes the page out of the
+// Library: until his answer of 2026-11-21 every node there was the page's
+// sibling. Since then siblings are counted by the page's own places in the
+// outline, the Library's filing left out, so the first of those cases lists
+// the item filed or not, and three more hold the answer's cases: a page
+// filed in the Library, a page in the Library alone, and a meeting in a day
+// whose row beside it stays out.
 
 import { afterEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { LIBRARY_BLOCK_ID, RELATED_CONFIG, type RelatedTunables, type SemanticHit } from '@aleph/shared'
+import { DAYS_BLOCK_ID, LIBRARY_BLOCK_ID, RELATED_CONFIG, dayHeading, monthHeading, type RelatedTunables, type SemanticHit } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { updateBlock } from './blocks.js'
@@ -56,13 +61,18 @@ const ITEM_STATUS = id(18)
 const ITEM_ANSWER = id(19)
 const TOPIC = id(20)
 const NAMING = id(21)
+const RAFAELA = id(22)
+const MEETING = id(24)
+const DAY_ROW = id(25)
 
 // The page about tomato sauce holds a row and a grandchild, and an embed of
 // a block that lives elsewhere; beside it, a sibling, a far block, a block
 // linking to the page, one whose field names it, a row too short, Kitchen
 // notes with a tart under it, a tagged item whose own rows (a Status
 // line, an answer) mean something only under it, and a jar that names the
-// page with no link to it.
+// page with no link to it. In the Library alone, Rafaela's page, which a
+// row elsewhere names; in a day, a meeting on her subject that doesn't name
+// her, and a row beside it.
 const ORG = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** Tomato sauce, slow and sweet
@@ -86,7 +96,16 @@ ${drawer(NAMING)}*** Reduce the sauce by half before the basil  :tarefa:
 ${drawer(ITEM)}**** Status: done 2026-10-01: an hour on a low flame, lid off.
 ${drawer(ITEM_STATUS)}**** Your answer, 2026-10-02: the basil goes in whole at the end.
 ${drawer(ITEM_ANSWER)}*** [[file:assets/a-long-photo-name.jpeg][a-long-photo-name.jpeg]]
-${drawer(PHOTO)}** Properties
+${drawer(PHOTO)}*** a visit to [[id:${RAFAELA}][Rafaela]] in August
+${drawer(id(23))}** Library
+${drawer(LIBRARY_BLOCK_ID)}*** Rafaela, who grows San Marzano tomatoes at the farm
+${drawer(RAFAELA)}** Calendar
+${drawer(DAYS_BLOCK_ID)}*** 2026
+${drawer(id(26))}**** ${monthHeading(2026, 10)}
+${drawer(id(27))}***** ${dayHeading(2026, 10, 19)}
+${drawer(id(28))}****** Meeting on the autumn harvest and this year's yield  :tarefa:
+${drawer(MEETING)}****** bought jars and lids for the winter passata
+${drawer(DAY_ROW)}** Properties
 ${drawer('00000000-0000-0000-0000-000000000005')}*** topic
 ${drawer(TOPIC, ':TYPE: search-result\n:MULTI: false\n')}`
 
@@ -177,13 +196,13 @@ describe('related blocks, fewer and stronger', () => {
     withCtx([ITEM_STATUS, ITEM_ANSWER, FAR].map((blockId, i) => ({ blockId, score: 0.95 - i * 0.01 })), async (ctx) => {
       expect(nearestTagged(ctx, ITEM_STATUS)).toBe(ITEM)
       expect(nearestTagged(ctx, FAR)).toBe(null)
-      // Filed in the Library by the holder's field, the page has the item,
-      // filed there too, as a sibling.
+      // Filed in the Library by the holder's field, the page lists the item,
+      // filed there too: the Library's filing makes no sibling.
       expect(filed(ctx, PAGE)).toBe(true)
       expect(filed(ctx, ITEM)).toBe(true)
-      expect(ids(await getRelated(ctx, PAGE, LOOSE))).toEqual([FAR])
-      unfilePage(ctx)
       // The item once, at its best row's place in the order, then the rest.
+      expect(ids(await getRelated(ctx, PAGE, LOOSE))).toEqual([ITEM, FAR])
+      unfilePage(ctx)
       expect(ids(await getRelated(ctx, PAGE, LOOSE))).toEqual([ITEM, FAR])
     }))
 
@@ -237,6 +256,30 @@ describe('related blocks, fewer and stronger', () => {
       expect(await getRelated(ctx, SHORT, { ...LOOSE, minQueryChars: 48 })).toEqual({ entries: [], indexing: false })
       // The sauce page, its own text and one row past it.
       expect(ids(await getRelated(ctx, PAGE, { ...LOOSE, minQueryChars: 48 }))).toEqual([TART, FAR, SOUP])
+    }))
+
+  // His answer of 2026-11-21: siblings by the page's own places in the
+  // outline, the Library's filing left out.
+  it('suggests tagged items and named pages to a page filed in the Library', () =>
+    withCtx([ITEM_STATUS, RAFAELA, SIBLING, FAR].map((blockId, i) => ({ blockId, score: 0.95 - i * 0.01 })), async (ctx) => {
+      expect(filed(ctx, PAGE)).toBe(true)
+      expect(filed(ctx, ITEM)).toBe(true)
+      expect(filed(ctx, RAFAELA)).toBe(true)
+      // The item and Rafaela's page stand beside it in the Library alone;
+      // the row beside it under Home stays out.
+      expect(ids(await getRelated(ctx, PAGE, LOOSE))).toEqual([ITEM, RAFAELA, FAR])
+    }))
+
+  it('suggests to a page in the Library alone what else the Library holds', () =>
+    withCtx([MEETING, ITEM_STATUS, FAR].map((blockId, i) => ({ blockId, score: 0.95 - i * 0.01 })), async (ctx) => {
+      // Rafaela's page can suggest a meeting on her subject that doesn't name her.
+      expect(ids(await getRelated(ctx, RAFAELA, LOOSE))).toEqual([MEETING, ITEM, FAR])
+    }))
+
+  it('leaves out the rows beside a page in a day, and nothing it is filed beside', () =>
+    withCtx([DAY_ROW, RAFAELA, ITEM_STATUS, FAR].map((blockId, i) => ({ blockId, score: 0.95 - i * 0.01 })), async (ctx) => {
+      expect(filed(ctx, MEETING)).toBe(true)
+      expect(ids(await getRelated(ctx, MEETING, LOOSE))).toEqual([RAFAELA, ITEM, FAR])
     }))
 
   it('lists at most five', () =>

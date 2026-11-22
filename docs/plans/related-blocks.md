@@ -86,7 +86,8 @@ settle the brief where it left a choice, and override it where they differ.
 - **Dismissals** (§15.2): none in v1.
 - **Siblings** (§15.4): every sibling is left out, the brief's default,
   chosen knowing that the Library's nodes are all siblings of each other,
-  as are a day's rows, so none of them suggests another.
+  as are a day's rows, so none of them suggests another. *The Library's
+  part reversed on 2026-11-21, below.*
 - **Days** (§15.5): no Related on a day's heading. Rows inside a day get it.
 - **Tags in the text** (§15.3): already there, in S1's document (note 3).
 - **A parent's vector** (§6.3): its own stored vector plus a decayed mean
@@ -720,3 +721,56 @@ nothing, and the floor's rule at a given value, ready for the one you
 choose. The cases from RB1 run with the floor and the gate off (`LOOSE`),
 so each rule is held on its own. `e2e/related-blocks.spec.ts` passes as
 it stood: its page holds 72 characters.
+
+## Siblings by the page's own places (2026-11-21)
+
+Your answer of 2026-11-21: "Related counts a page's siblings by its own
+places in the outline, leaving the Library's filing out of it, so a page
+filed in the Library can suggest tagged items and named pages (Rafaela's
+page can suggest a meeting on her subject that doesn't name her); rows
+beside it in a day or a list stay left out."
+
+Why it came up: since 2026-11-19 a field files the node it names when the
+node has a row elsewhere (`docs/plans/exact-clones.md`, decision 7). A page
+a field names then sat in the Library beside every tagged item, and its
+Related left all of them out, with the rows inside them, which the climb
+to the nearest tagged item lists as the item. Every tagged item was in the
+same place already, filed beside every other.
+
+### What changed
+
+`tiedTo` (`services/related.ts`) reads a page's siblings from its places
+under any parent but the Library. A page in the Library alone has no
+siblings; a page under Home and filed in the Library has those under Home;
+a meeting in a day has the day's other rows. Nothing else in the rule
+moved: the Library is still an ancestor, and an anchor is never a
+suggestion.
+
+### The measurement (showoff, 7,369 blocks with vectors)
+
+`pnpm related-eval --summary --sample 150 --seed 11`, the 122 pages that
+ask (the rest under the 48-character gate), before and after:
+
+| | Before | After |
+|---|---|---|
+| Top score a page | min 0.835, p25 0.887, median 0.909, p75 0.925, max 0.971 | min 0.835, p25 0.889, median 0.911, p75 0.925, max 0.980 |
+| At the floor of 0.88 | 23 pages show nothing (19%) | 19 (16%) |
+| Of a page's top 8, over the floor | 4.89 | 5.27 |
+
+51 of the 150 lists changed, every one by blocks the Library had hidden
+coming in. "Ensaio sobre a Cegueira" now lists "Livro do Desassossego"
+(0.885), where it showed nothing; a backlog item, "(Outliner) Random
+node.", lists other items about nodes and the outline from other areas
+(0.921 to 0.893), where its best was 0.876.
+
+### Tests
+
+`related.test.ts`: a page filed in the Library lists the tagged item and
+Rafaela's page (in the Library alone) and leaves out its sibling under
+Home; Rafaela's page lists a meeting in a day; the meeting leaves out the
+row beside it in the day and lists what stands beside it only in the
+Library. The case at 57cac3fa, a row inside a tagged item listed as the
+item, now lists the item with the page filed or not.
+`e2e/related-blocks.spec.ts`: a page of fish recipes that a dinner's field
+names, filed in the Library, lists the fish dishes, tagged and filed there
+too, through the real model, and leaves out the row beside it under Home.

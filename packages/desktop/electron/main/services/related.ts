@@ -6,9 +6,10 @@
 // mean per level of its descendants' (`rankVector`, Miguel's answers of
 // 2026-10-16: computed per query, no table). This side says which blocks
 // make each level, and leaves out what the page already has: itself, its
-// ancestors and descendants, every sibling (the Library's nodes and a day's
-// rows included), what it or a row under it links to and what links to it,
-// by text or by a field's value, the Trash, the anchors and the calendar's
+// ancestors and descendants, every sibling in its own places in the outline
+// (a day's rows and a list's included, the Library's filing left out, his
+// answer of 2026-11-21), what it or a row under it links to and what links
+// to it, by text or by a field's value, the Trash, the anchors and the calendar's
 // own headings, a row that is only a file, and a block with too little text
 // of its own. A result inside another result gives way to the nearer of the
 // two. No Related on a day's heading.
@@ -26,7 +27,7 @@
 // Appears as or Unlinked mentions (his answer of the same day): Related
 // would list that item for its row, and the page shows it through the row.
 
-import { ANCHOR_BLOCK_IDS, RELATED_CONFIG, plainInline, type ReferenceEntry, type RelatedBlocks, type RelatedTunables } from '@aleph/shared'
+import { ANCHOR_BLOCK_IDS, LIBRARY_BLOCK_ID, RELATED_CONFIG, plainInline, type ReferenceEntry, type RelatedBlocks, type RelatedTunables } from '@aleph/shared'
 import type { Ctx } from './context.js'
 import { getBlockRows } from './blocks.js'
 import { isCalendarBlock } from './calendar-blocks.js'
@@ -103,10 +104,15 @@ export function tiedTo(ctx: Ctx, blockId: string): Set<string> {
     .pluck()
     .all(blockId) as string[]
   for (const id of below) tied.add(id)
+  // Siblings by the page's own places in the outline: the Library's filing
+  // is Aleph's, and every node there stands beside every other.
   const siblings = db
-    .prepare('SELECT block_id FROM placements WHERE parent_id IN (SELECT parent_id FROM placements WHERE block_id = ? AND parent_id IS NOT NULL)')
+    .prepare(
+      `SELECT block_id FROM placements WHERE parent_id IN
+         (SELECT parent_id FROM placements WHERE block_id = ? AND parent_id IS NOT NULL AND parent_id IS NOT ?)`,
+    )
     .pluck()
-    .all(blockId) as string[]
+    .all(blockId, LIBRARY_BLOCK_ID) as string[]
   for (const id of siblings) tied.add(id)
   // Its links, and its rows' (an embed among them): connections it has.
   const contentOf = db.prepare('SELECT content FROM blocks WHERE id = ?').pluck()
