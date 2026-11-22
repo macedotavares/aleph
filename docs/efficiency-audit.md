@@ -101,7 +101,7 @@ pnpm efficiency:report --gesture "the Trash" # one gesture: calls, statements, f
 | E22 | A rename of a node many values name rewrites each value's label, at every save of its text (found 2026-11-09, EA14b) | 0.21 s, a node 762 values name (EA15a) | 1.8 s | not measured | 1.4 s, a node 12,906 values name; 18.5 s with the kept searches' re-tests counted (EA15a); at 500k 529 s, the gesture 17.5 minutes whole | every save of such a node's text: a word typed in it |
 | E23 | A page that gives way to another lays the page out once for each row that leaves, and once for each note that comes; a search node's page reads its rows after it opens (✅ fixed 2026-11-11) | a pinned page of 30–50 rows whole 75–500 ms after the click, the window frozen 0.13–0.35 s; whole in 18–92 ms since, its longest frame 20–81 ms | the same: it grows with the page's rows alone | the same | the same | every page change, a list arriving, a long list's window scrolled |
 | E24 | A run of the whole graph's places saved one row at a time, into the shared document and its log (✅ fixed 2026-11-12, EA14d part 5) | not measured | not measured | not measured | 0.7 s in one task, then 1.7–6.9 s for the document and 5.3 MB of log; 0.09–0.10 s since, in pieces of 25 ms at most, nothing in the document | every whole layout: a first layout, Reset layout, a flipped switch, a force slider |
-| E25 | The document's log step reads in everything still waiting, in one task (found 2026-11-12, EA14d part 5's measure) | not measured | not measured | not measured | seconds, a second after any write of 100,000 rows | a second after every write of many rows: a large paste, a delete of a tag many rows carry |
+| E25 | The document's log step reads in everything still waiting, in one task (found 2026-11-12, EA14d part 5's measure; ✅ fixed 2026-11-22, EA15b part 3) | not measured | not measured; since, 2 ms at 28k after a tag comes off 1,480 rows | 395 ms at 56k after a tag came off 2,920 rows; 3 ms since | seconds, a second after any write of 100,000 rows; 1,866 ms after a tag came off 5,110 rows; 7 ms since | a second after every write of many rows: a large paste, a delete of a tag many rows carry |
 | E26 | Every connection keeps SQLite's default page cache, 2 MB (found 2026-11-12, EA14d part 5's measure) | not measured | not measured | not measured | 15.4 s for 500,000 rows written by id, 8.2 s with 64 MB | every write of many rows by a key in no order |
 | E27 | At a million nodes, each read-back of a run's places waits for the GPU's process, behind the frames the GPU hasn't drawn (found 2026-11-13, EA14d part 6) | none | none | none | none; at 340,000 nodes none, at a million 4 to 8 waits of 100 to 160 ms in a minute and a half's run | four times a second while a run of the whole graph moves past about 500,000 nodes |
 | E28 | A million blocks can't be opened: the main process and its worker threads share one heap of about 4 GB (found 2026-11-14, EA15a) | opens | opens | not measured | opens; at 500k a worker thread ran out a minute after a tag deleted from 22,825 rows, and Aleph quit; at a million the first open ran out after 5¾ minutes | the first open of a large workspace, and any large write after it |
@@ -109,7 +109,7 @@ pnpm efficiency:report --gesture "the Trash" # one gesture: calls, statements, f
 | E30 | A save renders its whole file (found 2026-11-14, EA15a) | a Tab 63 ms | 157 ms | not measured | 397 ms, its file 4.9 MB; at 500k 2.0 s, and 1.8 s again at the idle check, its file 24 MB | every save of a row in a large file: a pause in typing, Tab, a tick, a tag, an undo |
 | E31 | A live reload reads its whole file, twice (found 2026-11-14, EA15a) | 0.12 s | 0.27 s | not measured | 0.71 s; at 500k 3.1 s and a 742 MB heap | every edit of a large file outside Aleph |
 | E32 | A relaunch on the kept index settles whole tables (found 2026-11-14, EA15a) | 0.22 s, 5 whole reads | 0.23 s, 3 | not measured | 0.55 s, 3, and 12,614 rows rewritten at a quiet launch | every launch |
-| E33 | A large write of your own holds the main process for its whole length (found 2026-11-14, EA15a) | a paste of 1,000 rows 0.72 s; a tag deleted from 275 rows 0.28 s | 0.83 s; 1,375 rows 1.0 s | not measured | 1.2 s, then 2.4 s for its later work; 4,675 rows 5.0 s; at 500k the paste 2.6 s then 16.8 s, and 22,825 rows past the probe's 30 s | every large paste, a tag deleted from many rows, an undo of either |
+| E33 | A large write of your own holds the main process for its whole length (found 2026-11-14, EA15a; ✅ fixed 2026-11-22, EA15b part 3) | a paste of 1,000 rows 0.72 s; a tag deleted from 275 rows 0.28 s | 0.83 s; 1,375 rows 1.0 s; since, at 28k, the longest hold 91 ms for the paste and 121 ms for 1,480 rows | not measured; since, at 56k, 97 ms and 119 ms for 2,960 rows | 1.2 s, then 2.4 s for its later work; 4,675 rows 5.0 s; at 500k the paste 2.6 s then 16.8 s, and 22,825 rows past the probe's 30 s; since, at 100k, 98 ms for the paste and 190 ms for 5,180 rows, each save 6 to 27 ms on the main process; 500k not run since | every large paste, a tag deleted from many rows, an undo of either |
 | E34 | A long list counts its whole length at every open (found 2026-11-14, EA15a) | the Library 22 ms | 17 ms | not measured | 25 ms; at 500k 276 ms, its count 273 ms | every open of a list past 500 rows |
 | E35 | The first calendar picker after a load counts every day (found 2026-11-13 with v27, measured 2026-11-14, EA15a) | 15 ms | 46 ms | not measured | 110 ms; at 500k 541 ms, 60,518 statements | once after each load or rebuild |
 
@@ -1211,6 +1211,18 @@ seconds. Whole layouts no longer reach the document (E24), but any write of
 that many rows still does. Direction: the log takes what the ticks have
 read, and the rest waits for the next pause; the close alone reads all.
 
+**Fixed 2026-11-22** (EA15b part 3, [`plans/ea15-the-budgets.md`](./plans/ea15-the-budgets.md),
+4fe5469f), in the other direction: the role's rule is that a writer names
+its files with how far its own log goes, so the log must hold everything
+before a landing. A tick translates 10 ids at a time for 25 ms, and a save
+that comes due with more than 20 ids still to translate waits for the
+translator, which calls it back from the tick that empties its queue. The
+log step then has a few records left: measured on main before the fix, 4,
+395 and 1,866 ms at 28k, 56k and 100k after a tag came off 1,460, 2,920 and
+5,110 rows; since, 2, 3 and 7 ms (1,480, 2,960 and 5,180 rows). The ticks
+ran 20 to 27 ms each at 100k, one of 53 ms (E46). `document.test.ts` and
+`long-write.test.ts` hold the ticks, the wait and the log's records.
+
 ### E27 — At a million nodes, a run's read-back waits behind the GPU *(to check, at the bound)*
 
 Found by EA14d part 6's run at a million nodes (`docs/plans/ea14-the-graph-at-a-million.md`,
@@ -1427,6 +1439,39 @@ ticks, as E21's take: the window's rows first, then the writes a few hundred
 rows a tick, a gesture made meanwhile merged after it. **Test**: a paste of
 1,000 rows at 100k spends no tick past a frame.
 
+**Fixed 2026-11-22** (EA15b part 3, [`plans/ea15-the-budgets.md`](./plans/ea15-the-budgets.md),
+Part 3, built: c4ac7bc7 to e8804f96). A write of 100 rows or more runs in
+slices of 40 ms inside one transaction held open across ticks, every other
+call waiting its turn behind it; its statements are prepared once; its save
+renders in the jobs process past 500 named blocks or 8 files; the undo and
+the redo of a tag's delete are one call each; and the window shows its
+count and takes no input from 0.3 s in (your answer of 2026-11-22). The
+probe (`audit/large-write.spec.ts`, search by meaning off) on showoff grown
+to 30,940, 61,320 and 106,890 blocks, the main process's longest hold:
+
+| | 28k | 56k | 100k | Main before, at 100k |
+|---|---|---|---|---|
+| Paste 1,000 rows | 91 ms, written in 0.49 s | 97 ms, 0.47 s | 98 ms, 0.61 s | 1,519 ms |
+| Select All's Delete, 1,014 rows | 86 ms | 81 ms | 91 ms | 1,596 ms |
+| Its undo | 82 ms | 84 ms | 82 ms | 1,372 ms |
+| Undo the paste | 85 ms | 84 ms | 118 ms | 3,297 ms |
+| Redo the paste | 92 ms, the rows back | 91 ms | 87 ms | refused (F12) |
+| Delete #bug (1,480 / 2,960 / 5,180 rows) | 121 ms, written in 1.0 s | 119 ms, 2.3 s | 190 ms, 4.8 s | 5,501 ms |
+| Its save, on the main process | 9 ms | 14 ms | 27 ms | 1,121 ms |
+| Undo the tag deleted, one call | 178 ms, 2.0 s | 107 ms, 4.7 s | 194 ms, 12.0 s | 39.6 s to the window's first change |
+| Redo it, one call | 103 ms, 1.4 s | 133 ms, 2.6 s | 193 ms, 5.3 s | not measured |
+
+A slice ran 36 or 37 ms at its median at every size, in every write but
+the boxes' of the tag's undo (60 ms over 13 slices at 100k). One slice
+passed 100 ms at 100k, 142 ms in the tag's delete, 112 of them its change
+set (the kept counts filling a tag's carriers 61 ms, the kept graph 32 ms).
+The budget is 250 ms a hold. What remains is filed: the commit (E44, 179 ms
+at 100k), the fork (E43), the Trash settled at every row (E42), History's
+read of the copies (E45), the long list's record (E46), the whole render
+(E47) and the large writes still in one call (E48). `services/write-line.test.ts`,
+`long-write.test.ts`, `save-job.test.ts`, `save-away.test.ts` and
+`e2e/large-write.spec.ts` hold it.
+
 ### E34 — A long list counts its whole length at every open *(medium at scale)*
 
 Found 2026-11-14 by EA15a's measure. A list past 500 rows is read by window
@@ -1507,6 +1552,95 @@ runs it 4, 6 and 12 times, at 0.13, 0.15 and 0.20 ms a run. Left as it is.
 **Fix**, to plan when it bites: the two marks written in one commit, or
 with the next write the document makes. **Test**: a save's landing makes no
 commit of its own in `document.db`.
+
+### E42 — The Trash is settled whole at each block trashed or restored *(medium at scale, every large Delete)*
+
+Found 2026-11-21 in the planning of EA15b part 3 ([`plans/ea15-the-budgets.md`](./plans/ea15-the-budgets.md),
+Part 3). `settleTrashHeld` walks the whole Trash at each block trashed or
+restored: 0.85 ms a row at 1,014 rows, 859 of the 1,411 ms a selection's
+Delete took at 56k, and growing with the batch and with the Trash, so with
+the square of the rows. Left as it is by part 3: settling once a batch
+changes which rows a later row of the same batch finds live. In slices
+since, so it lengthens the write and holds nothing. **Fix** direction: the
+held rows kept by change, each trash or restore settling its own block and
+what it holds. **Test**: a Delete of 1,000 rows walks the Trash a bounded
+number of times.
+Measured again 2026-11-22 with part 3 built: Select All's Delete of 1,014
+rows is written in 1.2 s at every size (30, 27 and 29 slices at 28k, 56k and
+100k), and its undo in 1.2 to 1.3 s, where the paste of 1,000 rows takes
+0.5 to 0.6 s.
+
+### E43 — A job's fork holds the main process *(medium, every large save and every idle check)*
+
+Found by the same planning. Starting a job in the jobs process holds the
+main process 50 to 170 ms, outside JavaScript: at each large save's start,
+and at the idle check's, 30 s after every burst of saves (134 ms seen on
+main at 100k before part 3). **Fix** direction: one jobs process kept warm
+between jobs, or forked ahead while the save's second runs down. **Test**:
+a large save's start holds the main process a frame or two.
+Measured again 2026-11-22: 68 and 67 ms before two of the tag's three saves
+at 100k, 41 ms or less at every other large save's start.
+
+### E44 — The commit of a large write is one task that grows with it *(medium at scale)*
+
+Found by the same planning: 83 ms after 1,000 rows taken away and 116 ms
+after a tag came off 5,110 rows, at 100k. One transaction makes the write
+whole or nothing, and its commit writes every page it changed at once.
+**Fix** direction, a piece of its own: the commit's pages written ahead in
+the slices (a checkpoint by slice), or the write cut into a few
+transactions behind one undo step. **Test**: the commit after a tag comes
+off 5,000 rows at 100k is 50 ms or less.
+Measured again 2026-11-22, with its last slice the longest hold of each
+gesture: 52, 112 and 179 ms after the tag came off 1,480, 2,960 and 5,180
+rows; 165 and 159 ms after its undo and its redo at 100k; 114 ms after
+1,000 rows taken away at 100k; 2 to 6 ms after a Delete of 1,014 rows or
+its undo.
+
+### E45 — History's version after a large save reads every changed file's copy at once *(medium at scale)*
+
+Found by the same planning. After a large save, as after a rename's
+catch-up, History takes its version from Aleph's copies (`catchUp`,
+`last.readAll`): every changed file's copy read on the main process in one
+task, in the landing's tick or the one after. **Fix** direction: the copies
+read in the thread pool, or the version made in the jobs process from the
+blob ids the landing holds. **Test**: a version after a save of 100 MB of
+files holds the main process a frame or two.
+Measured 2026-11-22: about 60 ms after each of the tag's saves lands at
+100k (7 files, 32 M characters) one task holds the main process 62 to
+66 ms, and 34 to 38 ms at 56k; nothing past 20 ms at 28k. Its size follows
+the characters saved, which fits this read. No profile covers it: to
+confirm when it is planned.
+
+### E46 — The translator reads a parent's whole list at each change under it *(medium, a long day)*
+
+Found by the same planning: the document's tick took 45 to 83 ms where a
+changed row sat in a day of 1,014 rows, the tick's 25 ms bound passed by one
+read. **Fix** direction: a list's record read by window, or kept by change.
+**Test**: a tick stays under 50 ms with a change under a list of 1,000 rows.
+Measured again 2026-11-22: after the tag's delete at 100k, 210 ticks of
+15 ms on average, one of 53 ms.
+
+### E47 — A render of the whole folder still runs on the main process *(high at scale, rare)*
+
+Found by the same planning. After a failed write, a divergence a check
+found, or a shape a render alone can't scope, the next save renders every
+file here, as before part 3: the save job takes what the writer's triggers
+recorded, and a whole render has no record to hand over. **Fix** direction:
+a whole render as a job of its own, the session holding edits as it does
+for a take. **Test**: a save after a failed write holds the main process
+50 ms or less at 100k.
+
+### E48 — Large writes still in one call *(medium at scale, rare gestures)*
+
+Found by the same planning. Part 3 put in slices the writes a selection or
+a tag's use sizes through twelve channels. These still run in one call,
+each as long as its rows: a tag renamed or replaced, a tag's task setting,
+a Template row added to a tag many rows carry, a field renamed, retyped or
+deleted, Empty Trash, and one row with thousands under it trashed, restored
+or duplicated (one step of a sliced write, as long as its work). **Fix**
+direction: each written as steps and joined to `LONG` in `ipc/index.ts`,
+as the twelve were; a row's subtree walked a slice at a time. **Test**:
+each has a twin in `services/write-line.test.ts`.
 
 ### E37 — A portal opened every row under its node *(critical)*
 

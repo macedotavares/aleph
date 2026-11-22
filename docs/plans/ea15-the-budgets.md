@@ -2082,6 +2082,51 @@ For the main session to apply with you, once the part is built:
 
 **From the planning, for the runs** (2026-11-21). Executors by step: 1, 2, 4, 5, 8 and 9 fable/medium; 3 (the line, the session's parks), 6 (the document and the role's rule) and 7 (the save path) fable/high. About eleven hours in five runs: steps 1 and 2; steps 3 and 4; steps 5 and 6; step 7; steps 8 and 9 with the probes, step 8 once the question is answered. Step 1 (F12) is a bug of its own and may ship ahead of the rest. Not measured: 500k and a million; a save that reaches hundreds of files (the probe's writes reach 7), so the landing of that many and the job's memory in groups; the tag delete's undo and redo as one call (8 to 15 s at 100k estimated from the per-row statements); `paste_rows` and its undo and redo, since the probe's paste is made at the key; the window's state; a second computer on the folder; search by meaning on; Record where notes are made on; anything without the counters and the profiler; the prototype at 56k on its second build; the e2e suite on the prototype; main since afce3ce1, whose desktop code is unchanged at fb86cc5f.
 
+**Part 3, built 2026-11-21 and 22** (five runs by an executor on Fable: c4ac7bc7, a8e7f9ec, 40e0a18c, 20cc53e4, 4ceca9cc, da6f4090, 4fe5469f, 7dc536de, bc4640b3, e8804f96). Steps 1 to 9 as planned, with what the build changed or added:
+
+- **Step 7, from its run:** History's `catchUp` runs in the landing's tick in the common case (`afterFlight`, `armCatchUp`, `caughtUp`), ahead of the planned `setImmediate`, which then finds nothing owed. `giveBack` writes the redated table with `INSERT OR REPLACE`. A negative `ALEPH_SAVE_JOB_BLOCKS` turns off all three bounds.
+- **Step 7b, added 2026-11-22** (bc4640b3): a large save's job renders from the index and reads no file, so a file changed outside Aleph while it ran was written over at the landing, a window as long as the job (2.4 s at 100k). LR1's rule covers it and no decision was needed. The landing asks first, of the files it would write (`outsideAmong`): with one changed, nothing of the flight lands, the writer takes its record back (`giveBack`), and the file loads through the reload in place, merged with what Aleph holds. A file the job did not stage is the watch's to load after the landing. A flight that `settle` stops asks about the whole folder before it renders here, and leaves the edit to the merge its caller takes next (a reload, a quit) or to the save it arms. Four tests in `save-away.test.ts`, two of them failing before. The reload's own save renders on the main process, as every reload's does: in that rare case the hold is the one a save had before step 7.
+- **Step 3's kind, changed in step 8:** an outline edit's kind is what most of its ops do, the earlier kind at a tie, where it was its first op's. A paste where the caret is writes its first line into that row, so its first op is a text, and its line read "Changing 16 of 60 nodes…" where step 8 writes "Adding". A paste's redo brings its rows back from what the undo kept, so its line reads "Bringing back".
+- **Step 8's spec** sets `ALEPH_SLICE_MS: '0'` beside the pause: with the pause alone, 60 rows of a small workspace are written in their first slice and no line shows.
+- **Step 8, added:** the caret's row is held while the root is inert (`lib/row-hold.ts`). An inert root lets go of the focus, and a row's blur trashes it when it is empty, a new undo step that would empty the redo stack. The caret returns to the row when the write ends. The line says the whole count as it leaves (the end's progress is heard with it), and its digits are of one width (`tabular-nums`). The window takes a write's start from the first progress it hears, which the line sends 100 ms after it began (`LONG_WRITE_PROGRESS_MS`, in `@aleph/shared`).
+
+The e2e specs of step 8 pass on the build with step 8, with `expansion-guard.spec.ts` and `blur-cleanup.spec.ts` added for the toast and the row's blur: 106 tests, 105 passing in the run and one (`selection.spec.ts`, a text drag past its line's start) failing once and passing three times alone.
+
+The probe (`audit/large-write.spec.ts`, search by meaning off, the counters and the profiler on), on showoff grown from the folder as it stood on 2026-11-22 (8,155 blocks a copy), with no divergence in any run (`apart: 0`, no `differs from a full render`, `lagged the index` or `found the index and the files apart` line):
+
+| | 28k (30,940 blocks) | 56k (61,320) | 100k (106,890) | Budget | The prototype at 100k | Main at 100k |
+|---|---|---|---|---|---|---|
+| Paste 1,000 rows: the longest hold | 91 ms | 97 ms | 98 ms | 250 | 101 | 1,519 |
+| Its slices | 11 over 486 ms | 10 over 468 ms | 13 over 608 ms | | 22 over 723 ms | one call, 1,376 ms |
+| Its save, on the main process, and in all | 7 ms, 168 ms | 8 ms, 185 ms | 12 ms, 260 ms | 50 | 9 ms, 190 ms | 75 ms |
+| Select All's Delete, 1,014 rows | 86 ms, 30 slices over 1,203 ms | 81 ms, 27 over 1,105 ms | 91 ms, 29 over 1,175 ms | 250 | 117 ms, 76 over 1,918 ms | 1,596 |
+| Its save, on the main process, and in all | 7 ms, 449 ms | 8 ms, 688 ms | 11 ms, 1,125 ms | 50 | not read | not read |
+| Its undo | 82 ms, 32 slices over 1,313 ms | 84 ms, 29 over 1,175 ms | 82 ms, 30 over 1,263 ms | 250 | 173 ms | 1,372 |
+| Undo the paste | 85 ms, 13 slices over 521 ms | 84 ms, 16 over 723 ms | 118 ms, 20 over 952 ms | 250 | 136 ms, 44 over 1,310 ms | 3,297 |
+| Redo the paste | 92 ms, the rows back | 91 ms, the rows back | 87 ms, the rows back | 250 | 63 ms | refused (F12) |
+| Delete #bug: its rows | 1,480 | 2,960 | 5,180 | | 5,110 | 5,110 |
+| Delete #bug: the longest hold | 121 ms | 119 ms | 190 ms | 250 | 181 | 5,501 |
+| Its slices | 23 over 1,002 ms | 51 over 2,325 ms | 102 over 4,799 ms | | 88 over 4,786 ms | |
+| A slice, median and slowest, the committing one aside | 37 and 84 ms | 37 and 85 ms | 36 and 142 ms | 50 and 100 | 126 ms the slowest | |
+| Its commit | 52 ms | 112 ms | 179 ms | stop at 250 | 116 | |
+| Its save, on the main process | 9 ms | 14 ms | 27 ms | 50 | 16 | 1,121 |
+| Its save, in the job, and the job's heap | 734 ms, 72 MB | 1,332 ms, 138 MB | 2,480 ms, 233 MB | stop at 1 GB | 2,427 ms, 232 MB | |
+| The fork before it | nothing past 31 ms | 41 ms or less | 68 ms | stop at 250 | 50 to 170 | |
+| The landing's own task | under 20 ms | 21 to 23 ms | 23 to 39 ms | 50 | 5 to 24 | |
+| The document's log step | 2 ms | 3 ms | 7 ms | 50 | 6 | 1,866 |
+| Undo the tag deleted: one call for the tag, one for its boxes | 178 ms; 42 slices over 1,818 ms, then 3 over 147 ms | 107 ms; 107 over 4,443 ms, then 7 over 303 ms | 194 ms; 272 over 11,369 ms, then 13 over 665 ms | 250 | not built | 39.6 s to the window's first change |
+| Redo it: one call | 103 ms, 31 slices over 1,362 ms | 133 ms, 61 over 2,607 ms | 193 ms, 126 over 5,323 ms | 250 | not built | not measured |
+| Peak of the main process's heap, the tag's three gestures | 45 MB | 86 MB | 98 MB | | 91 MB | 248 MB |
+
+Every goal of this part is met at 100k but two, both inside the 250 ms a hold may take, and no stop condition was met:
+
+- **One slice past 100 ms.** In the tag's delete at 100k one slice took 142 ms, 112 of them its change set: the kept counts filling a tag's carriers (61 ms) and the kept graph (32 ms), by its profile. One slice, so reported and left, as the stop condition says. Every other slice of every write is 95 ms or less.
+- **The boxes' slices.** The second call of the tag's undo (`undo_tag_task`, the rows' boxes back) ran its 13 slices at a median of 60 ms at 100k (52 ms at 56k), where the goal is 50. Its slowest is 95 ms.
+
+Against the Verification table's expectations: at 28k the tag's undo held 178 ms at its key (the tag's block restored, a call of its own, and the write's first slice in one task), where it expected 150 or less for every gesture; the others are 121 ms or less. The commit at 100k is 179 ms where it expected about 120 (E44; 165 and 159 ms for the undo and the redo). The tag's undo takes 12.0 s at 100k in its two calls, inside the 8 to 15 s estimated, and its redo 5.3 s. After each of the tag's saves lands at 100k, one more task holds the main process 62 to 66 ms about 60 ms later (34 to 38 ms at 56k): no profile covers it, and its size follows the characters saved, which fits E45. One tick of the document took 53 ms at 100k (E46); the others 20 to 27 ms. The probes took 9.5, 9.6 and 10.3 minutes.
+
+The calls above stand as written. Filed in the ledger: E33 and E25 fixed, E42 to E48 new. Not measured: 500k and a million, a save that reaches hundreds of files, Record where notes are made on, a second computer on the folder, search by meaning on, and the status line at a real size (the spec slows a write of 60 rows to show it). The "For CLAUDE.md" lines are the main session's to apply. The results are in the run's scratchpad, `ea15b-3-run5/results/`.
+
 ### Part 4, E31: a file changed outside Aleph is read by the headings that differ, a large one in the jobs process, and a change of many headings lands in slices (planned 2026-11-22)
 
 A live reload is what Aleph does when a file of the workspace changes outside it: Emacs, `pnpm backlog apply`, iCloud bringing another version. Today it reads the whole file twice, hashes it three or four times, and then renders it whole again for the save that follows. The budgets are 250 ms for a hold of the main process and 50 ms for a background step. For scale, a frame is 16 ms and a delay feels slow from about 100 ms.

@@ -144,7 +144,7 @@ EA12a). Its texts' blob ids are hashed and their files staged through the thread
 and the save lands in one tick, the renames with their record (`save-flight.ts`,
 EA15b): anything that reads the folder, its record, Aleph's copies or History's
 pending versions lands a save in flight first (`settle` in `workspace-session.ts`),
-and a large file is written in one request (`writeWhole`). `org-sync/org-writer.test.ts` holds every file of the folder, after each save,
+and a large file is written in one request (`writeWhole`). A save that names more than 500 blocks and lists, or reaches more than 8 files, or several whose sizes pass 64 MiB, renders in the jobs process (`save-job.ts`, EA15b part 3): the writer hands over what its triggers recorded (`away`), the job finds the files with the writer's `touchedFiles`, renders each whole with `renderFiles`, 8 at a time, stages them, and the session lands them in one tick as any save. While it runs it is the save in flight; `settle` stops it, gives the writer its record back (`giveBack`) and renders here. Its version is History's to take from Aleph's copies (`historyOwed`). The job reads no file, so its landing asks first whether a file it would write changed outside Aleph meanwhile (`outsideAmong`): with one changed nothing of the flight lands, the writer takes its record back, and the file loads through the reload in place, whose save renders again; a flight `settle` stops asks about the whole folder before it renders, and leaves the edit to the merge its caller takes next (`save-away.test.ts`). `org-sync/org-writer.test.ts` holds every file of the folder, after each save,
 equal to a full render, and joined into the text the index renders whole: extend it,
 and the triggers and `touchedFiles` in `org-writer.ts`, when a heading's text reads a
 new table or another block's fact; `touchedFiles` reaches a tag whose task setting
@@ -313,6 +313,10 @@ exactly, and the gesture goes the way above. `outline-edit.test.ts` holds each
 rule to the main process's read over a random walk: a gesture or a write path a
 rule reaches joins it.
 
+## A large write of your own
+
+A write whose size a selection or a tag's use sets (a paste of rows, a selection's Delete, a tag deleted from its rows, the undo and redo of each) runs in slices once it reaches 100 rows (EA15b part 3, `docs/plans/ea15-the-budgets.md`). Its service is written as steps (`WriteSteps`, a generator), and the write line (`services/write-line.ts`, one a session, `ctx.line`) runs them inside one transaction held open across ticks: 40 ms a slice, its steps and its change set together, the event loop turning between. Every other call waits its turn behind it, in the order made (`turn`: the window's calls, a connection's, a capture's filing), so no answer holds half a write. The session parks what would write the index or read it whole (`writing`, beside `taking`): the save, a rename's catch-up, the document, a take, the watch's reload, the role, the folder's copies, the idle check, the snapshot, a swap. It ends in one commit; a step that throws rolls everything back and every window reads everything again; a quit finishes it first (`finish`); a crash leaves nothing. A write waits for a save in flight and for a take applying. The rows an undo takes away are kept by step (`beginTaking`, `services/take-away.ts`), so a redo finds them all. The undo and the redo of a tag's delete are one call each (`put_tag_back_on_blocks`, `remove_tag_from_blocks`). The line reports each write's count to the windows (`aleph:long-write`), which show it once it has run 300 ms with as long to go, and take no input until it ends (`useLongWrite`, `LongWriteGate`; `e2e/large-write.spec.ts`). `services/write-line.test.ts` holds each service's steps to its call in one go, and `long-write.test.ts` what the session parks.
+
 ## Devices in step
 
 Each write reaches the document your devices keep in step (EA13a,
@@ -326,7 +330,7 @@ each again in the document's form (`document/reader.ts`: what the files
 hold, a name another block shows kept by id, a value written as its own line
 kept as that line, a year, month or day the files leave out left out, times
 to the minute) and loads a bucket only where a record reads differently from
-its projection. `document/document.test.ts` holds the document to the index
+its projection. A tick translates 10 ids at a time for 25 ms, and a save that comes due with more than 20 ids still to translate waits for the translator (`whenCaughtUp`), so this device's log holds what its files hold when it names them (`role.wrote`). `document/document.test.ts` holds the document to the index
 after each write of a walk and to a seed of the saved files after each of
 the writer's cases: a table, column or rule the files gain that the document
 must keep joins the reader, and the write that changes it the triggers.
