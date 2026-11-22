@@ -850,9 +850,71 @@ function placeTrailRowFirst(before: WorkspaceTexts): WorkspaceTexts {
   return { text: lines.join('\n'), trash: before.trash }
 }
 
+// The corpus's A detail, a Library page placed under A first step, in its
+// month, and twice in home.org; and the day row that links Ana, whom
+// home.org holds.
+const DETAIL = 'fd000000-0000-4000-a000-000000000003'
+const FIRST_STEP = 'fd000000-0000-4000-a000-000000000002'
+const MET_ANA = /^(\*+ Met \[\[id:fd000000-0000-4000-a000-000000000004\]\[Ana\]\] again)$/mu
+
+/**
+ * A detail's heading removed from its Library month, and its link line under
+ * A first step put at the first place under that row (F13).
+ */
+function detailLeavesTheLibrary(before: WorkspaceTexts): WorkspaceTexts {
+  const lines = before.text.split('\n')
+  const page = headings(lines).find(h => h.id === DETAIL)
+  if (page === undefined) throw new Error('the corpus holds no A detail')
+  lines.splice(page.at, page.end - page.at)
+  const under = () => {
+    const step = headings(lines).find(h => h.id === FIRST_STEP)
+    if (step === undefined) throw new Error('the corpus holds no A first step')
+    return headings(lines).filter(h => h.at > step.at && h.at < step.end && h.level === step.level + 1)
+  }
+  const link = under().find(h => h.id === null && h.title.startsWith(`[[id:${DETAIL}]`))
+  if (link === undefined) throw new Error('A first step holds no A detail')
+  const moved = lines.splice(link.at, link.end - link.at)
+  const first = under()[0]
+  lines.splice(first === undefined ? link.at : first.at, 0, ...moved)
+  return { text: lines.join('\n'), trash: before.trash }
+}
+
 describe('a reload by file builds what a full load of the folder builds (EA12a)', () => {
   it('a trail’s row placed again under its own trail, first', () => {
     expect(compareByFiles(placeTrailRowFirst)).toBe('')
+  })
+
+  // F13 (EA15b part 4): the index says the Library holds the page, and the
+  // text found no more. Its other places, in home.org, say which one writes
+  // its heading now, so their file is asked for.
+  it('a page that left the Library outside, placed in a file read and in one left out', () => {
+    expect(compareByFiles(detailLeavesTheLibrary, { text: corpus.text, trash: '' })).toBe('')
+  })
+
+  // E51 (EA15b part 4): Ana has her row, in home.org, and other rows link
+  // her from other files. A word typed in the day's row reads its month,
+  // and asks for none of theirs.
+  it('a row linking a page in another file reads its own file', () => {
+    const read = reads.read
+    let month = ''
+    let folder: ReadonlySet<string> = new Set()
+    const diff = compareByFiles(
+      texts => {
+        if (!MET_ANA.test(texts.text)) throw new Error('the corpus holds no row linking Ana from a day')
+        const edited = texts.text.replace(MET_ANA, '$1 today')
+        const was = splitText(texts.text, hostTimeZone(), NOW)
+        folder = new Set(was.keys())
+        month = [...splitText(edited, hostTimeZone(), NOW)].find(([path, text]) => was.get(path) !== text)![0]
+        return { ...texts, text: edited }
+      },
+      { text: corpus.text, trash: '' },
+    )
+    expect(diff).toBe('')
+    expect(month).toMatch(/^calendar\/\d{4}-\d{2}\.org$/u)
+    // The month, and the files of the nodes above it that the folder holds: the Calendar's and the year's.
+    const above = ['calendar.org', month.replace(/-\d{2}\.org$/u, '.org')].filter(path => folder.has(path))
+    expect(reads.read - read).toBe(1 + above.length)
+    expect(folder.size).toBeGreaterThan(1 + above.length)
   })
 
   it('from the files Aleph wrote, unchanged', () => {

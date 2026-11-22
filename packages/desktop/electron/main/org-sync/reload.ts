@@ -576,7 +576,13 @@ function compareAndWrite(
       if (reads !== undefined) {
         const need = new Set<string>()
         for (const id of new Set([...reorder, ...placed])) {
-          if (reads.where.inLibrary(id) || a.placesOf.get(id)?.split('\n').includes(LIBRARY_BLOCK_ID)) continue
+          // The Library holds it still: the text found places it there, or
+          // the index does at a place the texts leave out. A place the text
+          // Aleph wrote shows and the text found doesn't is gone (F13).
+          const inLibraryNow =
+            a.placesOf.get(id)?.split('\n').includes(LIBRARY_BLOCK_ID) === true ||
+            (reads.where.inLibrary(id) && b.placesOf.get(id)?.split('\n').includes(LIBRARY_BLOCK_ID) !== true)
+          if (inLibraryNow) continue
           for (const file of beyond(reads, reads.where.placeFiles(id))) need.add(file)
         }
         if (need.size > 0) throw new NeedFiles([...need])
@@ -928,13 +934,18 @@ function settleNamed(
   const placedAt = db.prepare('SELECT 1 FROM placements WHERE block_id = ? LIMIT 1').pluck()
   const inTrash = db.prepare('SELECT 1 FROM trash WHERE block_id = ?').pluck()
   const dropBlock = db.prepare('DELETE FROM blocks WHERE id = ?')
+  /** The files of the texts linking a stub to make, which the read leaves out: asked for at once, so the read grows once (E51). */
+  const needed = new Set<string>()
   // The first live text linking each, in the order a load reads the texts:
   // a text in a file the read leaves out, that file read too.
   const firstLink = (id: string): { label: string; at: number } | null => {
     let best: { label: string; at: number } | null = null
     const sources = linkers.all(id) as string[]
     const need = beyond(scope, sources.filter(source => !a.order.has(source)).map(source => scope!.where.headingFile(source)))
-    if (need.length > 0) throw new NeedFiles(need)
+    if (need.length > 0) {
+      for (const file of need) needed.add(file)
+      return null
+    }
     for (const source of sources) {
       const at = a.order.get(source) ?? Number.MAX_SAFE_INTEGER
       if (best !== null && at >= best.at) continue
@@ -943,11 +954,18 @@ function settleNamed(
     }
     return best
   }
+  /** Whether a live text links `id` with a label. */
+  const labelled = (id: string): boolean =>
+    (linkers.all(id) as string[]).some(source => extractInlineLinks((content.get(source) as string | undefined) ?? '').some(([uuid]) => uuid === id))
   const linked: Array<{ id: string; label: string; at: number }> = []
   const valued: Array<{ id: string; label: string }> = []
   for (const id of new Set(candidates)) {
     if (a.byId.has(id) || a.defs.has(id)) continue
-    const link = firstLink(id)
+    // A block that has its row takes no label (`makeStub` leaves it): whether
+    // a live text links it is all the pass asks, which the index answers and
+    // no file's order does (E51).
+    const there = exists.get(id) !== undefined
+    const link = there ? (labelled(id) ? { label: '', at: 0 } : null) : firstLink(id)
     const value = valueLabel.get(id) as string | undefined
     if (link !== null) linked.push({ id, ...link })
     // A label stored empty follows its node (E22): the node dropped with its
@@ -955,6 +973,7 @@ function settleNamed(
     else if (value !== undefined) valued.push({ id, label: value !== '' ? value : (names.get(id) ?? value) })
     else if (exists.get(id) !== undefined && placedAt.get(id) === undefined && inTrash.get(id) === undefined) dropBlock.run(id)
   }
+  if (needed.size > 0) throw new NeedFiles([...needed])
   // Linked first, by where a load meets the link, as the pass makes them.
   linked.sort((x, y) => x.at - y.at)
   for (const { id, label } of linked) if (makeStub(db, id, label, !a.trashed.has(id), now)) made.push(id)
