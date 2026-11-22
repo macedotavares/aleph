@@ -160,7 +160,7 @@ commit.
 ### What a commit says
 
 ```text
-3 blocks changed
+3 nodes changed
 
 Writer: aleph
 Build: 3f9a0c21d4e8b7a6
@@ -182,7 +182,10 @@ Pages: 6f1c… 1b03… c4aa… 9e0f…
   name it in either list: one `git log -F --grep=<id>`.
 
 The first commit says `History starts` and lists nothing; it is every
-node's oldest version.
+node's oldest version. The first line is a sentence per case: "1 node
+changed", "3 nodes changed outside Aleph", "3 nodes changed on the
+phone", "The files changed" when no node did (the copy rewrite's section 3,
+2026-11-22; "blocks" before it).
 
 ### Which blocks changed
 

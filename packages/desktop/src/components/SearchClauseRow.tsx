@@ -366,7 +366,7 @@ function TagClauseEditor({
       {takesTags && (
         <ChipPicker
           noun="tag"
-          placeholder="search tags"
+          placeholder="Search tags…"
           emptyText="No tags."
           selected={clause.tags.map((t) => ({ id: t, label: displayTagName(t) }))}
           load={load}

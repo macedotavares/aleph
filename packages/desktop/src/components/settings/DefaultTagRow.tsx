@@ -94,7 +94,7 @@ export function DefaultTagRow({
           isSelected={(item) => tag != null && item.id === `tag:${tag.name}`}
           onPick={(item) => { void pick(item) }}
           onClose={() => setOpen(false)}
-          placeholder="search or create a tag"
+          placeholder="Search or create a tag…"
           emptyText="No tags yet. Type a name to create one."
         />
       )}

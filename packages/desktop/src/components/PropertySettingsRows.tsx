@@ -580,12 +580,20 @@ export function PropertySettingsRows({ propertyId }: { propertyId: string }) {
       )}
       {fillOffer && (
         <ConfirmDialog
-          title="Fill empty fields"
+          title={`Fill the empty ${contentToPlainText(def.name)} values?`}
           body={
-            <p>
-              Fill <strong>{fillOffer.count}</strong> empty {def.name}{' '}
-              {fillOffer.count === 1 ? 'field' : 'fields'} with <strong>{defaultLabel(def.type, fillOffer.value)}</strong>?
-            </p>
+            // A whole sentence per count (docs/plans/copy-rewrite.md).
+            fillOffer.count === 1 ? (
+              <p>
+                In <strong>1 node</strong>, {contentToPlainText(def.name)} is empty. It takes{' '}
+                <strong>{defaultLabel(def.type, fillOffer.value)}</strong>, the new default. Undo empties it again.
+              </p>
+            ) : (
+              <p>
+                In <strong>{fillOffer.count.toLocaleString('en')} nodes</strong>, {contentToPlainText(def.name)} is empty. Each takes{' '}
+                <strong>{defaultLabel(def.type, fillOffer.value)}</strong>, the new default. Undo empties them again.
+              </p>
+            )
           }
           confirmLabel="Fill"
           onConfirm={() => {

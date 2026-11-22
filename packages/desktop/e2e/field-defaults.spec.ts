@@ -291,7 +291,8 @@ test('a default set on a field in use offers to fill its empty fields, and one u
     await page.keyboard.type('13')
     await page.keyboard.press('Enter')
     const dialog = page.locator('.confirm-dialog')
-    await expect(dialog).toContainText('Fill 2 empty idade fields with 13?')
+    await expect(dialog.locator('.confirm-title')).toHaveText('Fill the empty idade values?')
+    await expect(dialog.locator('.confirm-body')).toHaveText('In 2 nodes, idade is empty. Each takes 13, the new default. Undo empties them again.')
     // Asked after the default is set: the file holds it either way.
     await expect.poll(() => drawerOf(ws, AGE)).toContain(':DEFAULT: 13')
     expect(drawerOf(ws, ROW)).not.toContain(':idade:')
@@ -309,7 +310,7 @@ test('a default set on a field in use offers to fill its empty fields, and one u
     await input.click()
     await page.keyboard.type('14')
     await page.keyboard.press('Enter')
-    await expect(dialog).toContainText('Fill 2 empty idade fields with 14?')
+    await expect(dialog.locator('.confirm-body')).toHaveText('In 2 nodes, idade is empty. Each takes 14, the new default. Undo empties them again.')
     await dialog.getByRole('button', { name: 'Cancel' }).click()
     await expect.poll(() => drawerOf(ws, AGE)).toContain(':DEFAULT: 14')
     expect(drawerOf(ws, ROW)).not.toContain(':idade:')

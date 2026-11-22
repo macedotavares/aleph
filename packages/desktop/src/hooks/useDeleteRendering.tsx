@@ -142,7 +142,7 @@ export function useDeleteRendering(onDeleted?: () => void): {
                   setReplaceWith(item.id.slice(item.id.indexOf(':') + 1))
                 }}
                 onClose={() => setPicking(false)}
-                placeholder="search or create a tag"
+                placeholder="Search or create a tag…"
                 emptyText="No other tags. Type a name to create one."
               />
             )}
@@ -165,115 +165,134 @@ export function useDeleteRendering(onDeleted?: () => void): {
   return { deleteRendering, confirmDialog: confirmDialog || libraryDialog }
 }
 
+const count = (n: number) => n.toLocaleString('en')
+
+/** Sentences joined into one paragraph, each a node of its own. */
+function Sentences({ said }: { said: ReactNode[] }) {
+  return (
+    <p>
+      {said.map((s, i) => (
+        <span key={i}>
+          {i > 0 && ' '}
+          {s}
+        </span>
+      ))}
+    </p>
+  )
+}
+
 /**
- * What replacing a tag does, in sentences: its blocks take the other, the
- * searches and the tags that named it name the other, and its template rows
- * nobody edited go with it.
+ * What replacing a tag does, a whole sentence per count (a zero leaves its
+ * sentence out): its nodes take the other, the searches and the tags that
+ * named it name the other, then it is deleted, every value its properties
+ * hold staying, and its template's copies nobody edited going.
  */
 function TagReplaceWarning({ tag, next, usage }: { tag: string; next: string; usage: TagUsage }) {
   const { blockCount, searchNodeCount, extendedByCount } = usage
+  const old = <TagName tag={tag} />
   const name = <TagName tag={next} />
-  const clauses: ReactNode[] = []
+  const counts: ReactNode[] = []
   if (blockCount > 0) {
-    clauses.push(
-      <span key="blocks">
-        Its <strong>{blockCount} {blockCount === 1 ? 'block takes' : 'blocks take'}</strong> {name}
-      </span>,
+    counts.push(
+      blockCount === 1
+        ? <>The node carrying {old} takes {name}.</>
+        : <>The <strong>{count(blockCount)} nodes</strong> carrying {old} take {name}.</>,
     )
   }
   if (searchNodeCount > 0) {
-    clauses.push(
-      <span key="searches">
-        <strong>{searchNodeCount} {searchNodeCount === 1 ? 'search node filters' : 'search nodes filter'}</strong> on {name} now
-      </span>,
+    counts.push(
+      searchNodeCount === 1
+        ? <>The search node that filters on {old} filters on {name}.</>
+        : <>The <strong>{count(searchNodeCount)} search nodes</strong> that filter on {old} filter on {name}.</>,
     )
   }
   if (extendedByCount > 0) {
-    clauses.push(
-      <span key="extends">
-        <strong>{extendedByCount} {extendedByCount === 1 ? 'tag extends' : 'tags extend'}</strong> {name} now
-      </span>,
+    counts.push(
+      extendedByCount === 1
+        ? <>The tag that extends {old} extends {name}.</>
+        : <>The <strong>{count(extendedByCount)} tags</strong> that extend {old} extend {name}.</>,
     )
   }
+  const after: ReactNode[] =
+    blockCount > 0
+      ? [
+          <>Then {old} is deleted, and every value in its properties stays on its node.</>,
+          'What its template added goes to the Trash, unless someone edited it.',
+          <>Each node that didn’t carry {name} gets its template.</>,
+        ]
+      : [<>Then {old} is deleted.</>]
   return (
     <>
-      {clauses.length > 0 && (
-        <p>
-          {clauses.map((c, i) => (
-            <span key={i}>
-              {i > 0 && '; '}
-              {c}
-            </span>
-          ))}
-          .
-        </p>
-      )}
-      <p>
-        <TagName tag={tag} /> is deleted. Its fields that {name} binds keep their values; the others stay as plain
-        fields. Its template rows go where nobody edited them.
-      </p>
+      {counts.length > 0 && <Sentences said={counts} />}
+      <Sentences said={[...after, 'Undo puts everything back.']} />
     </>
   )
 }
 
 /**
- * What deleting a tag costs, in sentences.
+ * What deleting a tag costs, a whole sentence per count.
  *
- * Both counts appear because they are affected differently: the blocks lose
- * the tag, the search nodes keep a filter naming a tag nothing carries and go
- * on returning nothing until someone edits them. A zero drops its clause
- * entirely — "It is on 0 blocks" is a sentence about nothing.
+ * The counts appear because each is affected differently: the nodes lose
+ * the tag, the search nodes keep a filter naming a tag nothing carries and
+ * find nothing by it until someone edits them, and the tags that extend it
+ * stop passing on its properties. A zero leaves its sentence out: "It is on
+ * 0 nodes" is a sentence about nothing. The first sentence names the tag;
+ * the ones after it say "it".
  */
 function TagDeleteWarning({ tag, usage }: { tag: string; usage: TagUsage }) {
   const { blockCount, searchNodeCount, extendedByCount } = usage
-  const clauses: ReactNode[] = []
+  const name = <TagName tag={tag} />
+  const counts: ReactNode[] = []
+  const it = () => (counts.length === 0 ? name : 'it')
   if (blockCount > 0) {
-    clauses.push(
-      <span key="blocks">
-        It is on <strong>{blockCount} {blockCount === 1 ? 'block' : 'blocks'}</strong>
-      </span>,
+    counts.push(
+      blockCount === 1
+        ? <><strong>1 node</strong> carries {it()}.</>
+        : <><strong>{count(blockCount)} nodes</strong> carry {it()}.</>,
     )
   }
   if (searchNodeCount > 0) {
-    clauses.push(
-      <span key="searches">
-        <strong>{searchNodeCount} {searchNodeCount === 1 ? 'search node' : 'search nodes'}</strong>
-        {' '}filter on it
-      </span>,
+    counts.push(
+      searchNodeCount === 1
+        ? <><strong>1 search node</strong> filters on {it()}.</>
+        : <><strong>{count(searchNodeCount)} search nodes</strong> filter on {it()}.</>,
     )
   }
   if (extendedByCount > 0) {
-    clauses.push(
-      <span key="extends">
-        <strong>{extendedByCount} {extendedByCount === 1 ? 'tag extends' : 'tags extend'}</strong> it
-      </span>,
+    counts.push(
+      extendedByCount === 1
+        ? <><strong>1 tag</strong> extends {it()}.</>
+        : <><strong>{count(extendedByCount)} tags</strong> extend {it()}.</>,
+    )
+  }
+  if (counts.length === 0) return <Sentences said={[<>Nothing uses {name}.</>, 'Undo brings it back.']} />
+  const after: ReactNode[] = []
+  if (blockCount > 0) {
+    after.push(
+      blockCount === 1
+        ? 'The node loses the tag. It keeps the values it holds in the tag’s properties, and what the tag’s template added.'
+        : 'Each node loses the tag. It keeps the values it holds in the tag’s properties, and what the tag’s template added.',
+    )
+  }
+  if (searchNodeCount > 0) {
+    after.push(
+      searchNodeCount === 1
+        ? 'That search node’s filter on the tag matches nothing until you change it.'
+        : 'Those search nodes’ filters on the tag match nothing until you change them.',
+    )
+  }
+  if (extendedByCount > 0) {
+    // T7: what they inherited from it goes with it.
+    after.push(
+      extendedByCount === 1
+        ? <>That tag loses the properties {name} gave it. Its nodes keep the values they hold in them, and what {name}’s template added.</>
+        : <>Those tags lose the properties {name} gave them. Their nodes keep the values they hold in them, and what {name}’s template added.</>,
     )
   }
   return (
     <>
-      {clauses.length > 0 && (
-        <p>
-          {clauses.map((c, i) => (
-            <span key={i}>
-              {i > 0 && ', and '}
-              {c}
-            </span>
-          ))}
-          .
-        </p>
-      )}
-      <p>
-        {clauses.length === 0
-          ? <>Nothing carries <TagName tag={tag} />.</>
-          : 'The tag is removed everywhere. Property values are kept.'}
-      </p>
-      {searchNodeCount > 0 && (
-        <p>Those searches will stop matching until you edit them.</p>
-      )}
-      {extendedByCount > 0 && (
-        // T7: what they inherited from it goes with it.
-        <p>{extendedByCount === 1 ? 'That tag loses' : 'Those tags lose'} the fields it gave them. Their template rows stay.</p>
-      )}
+      <Sentences said={counts} />
+      <Sentences said={[...after, 'Undo puts everything back.']} />
     </>
   )
 }

@@ -22,6 +22,7 @@ import { ExpansionDepthBoundary } from "../contexts/ExpansionDepthContext.js";
 import { useScrollingFlag } from "../hooks/useScrollingFlag.js";
 import { Button } from './buttons/Button.js'
 import { EmptyState } from './EmptyState.js'
+import { contentToPlainText } from '../lib/render-links.js'
 
 // The Trash (TV1, docs/plans/trash-view.md): every trashed block, newest
 // first, listed from the index, which keeps their rows (EA4,
@@ -66,9 +67,13 @@ export function TrashView() {
   // Marks the view while its scroller moves, so an entry's buttons wait for
   // the scroll under the pointer too (D123).
   const viewRef = useScrollingFlag<HTMLDivElement>();
-  const [asking, setAsking] = useState<{ ids: string[]; all: boolean } | null>(
+  // What a Delete for good or an Empty trash asks about: the entry's ids and
+  // its text, for the question's title, or everything.
+  const [asking, setAsking] = useState<{ ids: string[]; all: boolean; label: string } | null>(
     null,
   );
+  const askAbout = (t: TrashEntry) =>
+    setAsking({ ids: t.ids, all: false, label: contentToPlainText(t.entry.block.content) || "Untitled" });
   const { bump } = useDataVersion();
   // What goes in or out of the trash lands its list, and an entry's block
   // changed or moved its row (EA6), or a node its text links to changed
@@ -134,7 +139,7 @@ export function TrashView() {
         }}
       />
       {t.ids.length > 1 && (
-        <span className="trash-entry-when">{`${t.ids.length} copies`}</span>
+        <span className="trash-entry-when">{`${t.ids.length.toLocaleString("en")} copies`}</span>
       )}
       <Button
         variant="ghost"
@@ -152,7 +157,7 @@ export function TrashView() {
         className="trash-entry-action"
         aria-label="Delete for good"
         title="Delete for good…"
-        onClick={() => setAsking({ ids: t.ids, all: false })}
+        onClick={() => askAbout(t)}
       >
         <Icon name="delete" size={16} />
       </Button>
@@ -181,7 +186,7 @@ export function TrashView() {
           },
           {
             label: "Delete for good…",
-            onSelect: () => setAsking({ ids: t.ids, all: false }),
+            onSelect: () => askAbout(t),
           },
         ]}
       />
@@ -195,14 +200,14 @@ export function TrashView() {
         <div className="section-title">Trash</div>
         {held.length > 0 && (
           <Button
-            onClick={() => setAsking({ ids: [], all: true })}
+            onClick={() => setAsking({ ids: [], all: true, label: "" })}
           >
             Empty trash
           </Button>
         )}
       </div>
       {held.loaded && held.length === 0 && (
-        <EmptyState size="list" className="trash-empty">The trash is empty.</EmptyState>
+        <EmptyState size="list" className="trash-empty">The Trash is empty. Nodes you delete wait here.</EmptyState>
       )}
       {/* The rows need an outline's providers; children start folded. */}
       <OutlinerShell
@@ -229,12 +234,20 @@ export function TrashView() {
       </OutlinerShell>
       {asking !== null && (
         <ConfirmDialog
-          title={asking.all ? "Empty the trash?" : "Delete for good?"}
+          title={
+            asking.all
+              ? "Empty the Trash?"
+              : asking.ids.length === 1
+                ? `Delete “${asking.label}” for good?`
+                : `Delete ${asking.ids.length.toLocaleString("en")} copies of “${asking.label}” for good?`
+          }
           body={
             <p>
               {asking.all
-                ? "Everything in the trash goes, and undo can’t bring it back. The history keeps every version of the file."
-                : "It goes from the trash, and undo can’t bring it back. The history keeps every version of the file."}
+                ? "Everything in the Trash is deleted for good. Undo can’t bring it back. History keeps every earlier version of your notes."
+                : asking.ids.length === 1
+                  ? "It is deleted for good, with whatever only it holds. Undo can’t bring it back. History keeps every earlier version of your notes."
+                  : "They are deleted for good, with whatever only they hold. Undo can’t bring them back. History keeps every earlier version of your notes."}
             </p>
           }
           confirmLabel={asking.all ? "Empty trash" : "Delete for good"}

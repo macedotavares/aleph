@@ -131,7 +131,7 @@ describe('a session’s history', () => {
     expect(subjects()).toHaveLength(before)
     await vi.advanceTimersByTimeAsync(30_000)
     await settled(s)
-    expect(subjects()[0]).toBe('1 block changed')
+    expect(subjects()[0]).toBe('1 node changed')
     expect(headText()).toContain('Typed in Aleph')
   })
 
@@ -208,10 +208,10 @@ describe('a session’s history', () => {
     session = null
     writeFileSync(org, readFileSync(org, 'utf8').replace('Typed in Aleph', 'Edited in Emacs'))
     // Typed, then quit: its version was committed at close.
-    expect(subjects()[0]).toBe('1 block changed')
+    expect(subjects()[0]).toBe('1 node changed')
     const again = start()
     await settled(again)
-    expect(subjects().slice(0, 2)).toEqual(['An edit outside Aleph: 1 block', '1 block changed'])
+    expect(subjects().slice(0, 2)).toEqual(['1 node changed outside Aleph', '1 node changed'])
     expect(headText()).toContain('Edited in Emacs')
   })
 
@@ -226,8 +226,8 @@ describe('a session’s history', () => {
     s.close()
     session = null
     const [merge, outside] = subjects()
-    expect(outside).toBe('An edit outside Aleph: 1 block')
-    expect(merge).toMatch(/blocks? changed$/)
+    expect(outside).toBe('1 node changed outside Aleph')
+    expect(merge).toMatch(/^[\d,]+ nodes? changed$/)
     expect(headText()).toContain('Typed in Aleph')
     expect(headText()).toContain('Appended in Emacs')
   })
@@ -246,8 +246,8 @@ describe('a session’s history', () => {
     await settled(s)
     expect(subjects()).toHaveLength(before + 2)
     const [filed, typed] = subjects()
-    expect(filed).toMatch(/^Captured on the phone: \d+ blocks$/)
-    expect(typed).toBe('1 block changed')
+    expect(filed).toMatch(/^\d+ nodes changed on the phone$/)
+    expect(typed).toBe('1 node changed')
     expect(createGit(GIT, repo()).runSync(['log', '-1', '--format=%B', 'main'])).toContain('Writer: phone')
     // Filed under its day, in its month's file.
     expect(createGit(GIT, repo()).runSync(['cat-file', 'blob', 'main:calendar/2026-10.org'])).toContain(`:ID: ${CAPTURE}\n`)
@@ -331,7 +331,7 @@ describe('the folder’s copy of the history', () => {
     writeFileSync(org, readFileSync(org, 'utf8').replace('Typed in Aleph', 'Edited in Emacs'))
     const again = start()
     await settled(again)
-    expect(subjects()[0]).toBe('An edit outside Aleph: 1 block')
+    expect(subjects()[0]).toBe('1 node changed outside Aleph')
     expect(versions().endsWith(before)).toBe(true)
     expect(headText()).toContain('Edited in Emacs')
     // One history: its first version is the one it started with.

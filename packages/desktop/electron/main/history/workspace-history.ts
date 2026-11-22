@@ -233,18 +233,22 @@ interface Bundled {
   read: boolean
 }
 
+/**
+ * A version's first line, a whole sentence per case (docs/plans/copy-rewrite.md):
+ * how many nodes changed, and where the change came from when it wasn't Aleph.
+ * `History starts` also marks the first version for `parseEntry`.
+ */
+function summaryOf(writer: HistoryWriter, first: boolean, n: number): string {
+  if (first) return 'History starts'
+  const count = n.toLocaleString('en')
+  if (writer === 'outside') return n === 0 ? 'The files changed outside Aleph' : n === 1 ? '1 node changed outside Aleph' : `${count} nodes changed outside Aleph`
+  if (writer === 'phone') return n === 0 ? 'The files changed on the phone' : n === 1 ? '1 node changed on the phone' : `${count} nodes changed on the phone`
+  return n === 0 ? 'The files changed' : n === 1 ? '1 node changed' : `${count} nodes changed`
+}
+
 function message(writer: HistoryWriter, build: string, first: boolean, blocks: Set<string>, pages: Set<string>): string {
   const n = blocks.size
-  const summary = first
-    ? 'History starts'
-    : writer === 'outside'
-      ? `An edit outside Aleph: ${n} ${n === 1 ? 'block' : 'blocks'}`
-      : writer === 'phone'
-        ? `Captured on the phone: ${n} ${n === 1 ? 'block' : 'blocks'}`
-        : n === 0
-          ? 'The file changed'
-          : `${n} ${n === 1 ? 'block' : 'blocks'} changed`
-  const lines = [summary, '', `Writer: ${writer}`, `Build: ${build}`]
+  const lines = [summaryOf(writer, first, n), '', `Writer: ${writer}`, `Build: ${build}`]
   if (!first) {
     if (n > 0) lines.push(`Blocks: ${[...blocks].join(' ')}`)
     if (pages.size > 0) lines.push(`Pages: ${[...pages].join(' ')}`)

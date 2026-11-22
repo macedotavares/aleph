@@ -450,7 +450,7 @@ describe('files changed outside Aleph, read in the jobs process', () => {
     const after = versions()
     expect(after).toHaveLength(before + 2)
     const [back, outside] = after
-    expect(outside![1]).toBe('An edit outside Aleph: 1 block')
+    expect(outside![1]).toBe('1 node changed outside Aleph')
     expect(git().runSync(['cat-file', 'blob', `${outside![0]}:home.org`])).toBe(found)
     expect(git().runSync(['cat-file', 'blob', `${back![0]}:home.org`])).toBe(home())
     // Every blob each version's tree names is in the repository.
@@ -505,7 +505,7 @@ describe('files changed outside Aleph, read in the jobs process', () => {
     expect(contentOf(s, PAGE)).toBe('A page, edited in Emacs')
     expect(heard).toHaveLength(1)
     // The file as found, then what Aleph wrote: both are versions by the time History lists them.
-    expect(versions().slice(0, versions().length - before)).toEqual(['1 block changed', 'An edit outside Aleph: 1 block'])
+    expect(versions().slice(0, versions().length - before)).toEqual(['1 node changed', '1 node changed outside Aleph'])
     expect(stagedLeft()).toEqual([])
     jobs.release()
     await sleep(600)

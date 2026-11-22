@@ -57,7 +57,7 @@ describe('a workspace’s history', () => {
     await h.settled()
     const [second, first] = commits(root)
     expect(first).toMatch(/^History starts\|Writer: aleph\nBuild: b1$/)
-    expect(second).toContain('1 block changed|Writer: aleph')
+    expect(second).toContain('1 node changed|Writer: aleph')
     expect(second).toContain('Blocks: ana')
     expect(second).toMatch(new RegExp(`Pages: (${HOME} ${ROOT}|${ROOT} ${HOME})`))
   })
@@ -118,7 +118,7 @@ describe('a workspace’s history', () => {
     h.record(files(V1), 'aleph')
     await h.settled()
     const subjects = commits(root).map(c => c.split('|')[0])
-    expect(subjects).toEqual(['1 block changed', 'An edit outside Aleph: 1 block', 'History starts'])
+    expect(subjects).toEqual(['1 node changed', '1 node changed outside Aleph', 'History starts'])
   })
 
   // EA15b part 4: the jobs process that read a large file changed outside
@@ -160,7 +160,7 @@ describe('a workspace’s history', () => {
     const withBlob = await run(join(root, 'blob'), true)
     expect(tree(join(root, 'blob'))).toBe(tree(join(root, 'text')))
     expect(commits(join(root, 'blob'))).toEqual(commits(join(root, 'text')))
-    expect(commits(join(root, 'blob'))[0]).toContain('An edit outside Aleph: 1 block|Writer: outside')
+    expect(commits(join(root, 'blob'))[0]).toContain('1 node changed outside Aleph|Writer: outside')
     expect(commits(join(root, 'blob'))[0]).toContain('Blocks: ana')
     // The stored one writes no text; the other hashes its own.
     expect(withText).toContain('hash-object')
@@ -177,7 +177,7 @@ describe('a workspace’s history', () => {
     h.record(files(V1), 'aleph')
     h.record(files(`${V1}*** Captured on the way\n${drawer('capture')}`), 'phone')
     await h.settled()
-    expect(commits(root)[0]).toMatch(/^Captured on the phone: \d+ blocks\|Writer: phone\n[\s\S]*Blocks: .*\bcapture\b/)
+    expect(commits(root)[0]).toMatch(/^\d+ nodes changed on the phone\|Writer: phone\n[\s\S]*Blocks: .*\bcapture\b/)
     const [filed, first] = await h.versionsOf('capture')
     expect(filed!.writer).toBe('phone')
     expect(first!.writer).toBe('aleph')

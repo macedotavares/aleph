@@ -98,8 +98,12 @@ test('after a relaunch the trash lists it from the index, its rows with it; Dele
     await entry.locator('.outline-item-bullet').first().click()
     await expect(entry.locator('.outline-item-children .block-editor-input').first()).toHaveText('a row under it')
     await entry.getByRole('button', { name: 'Delete for good' }).click()
+    // The question names the entry, and what Undo can't bring back.
+    const dialog = page.locator('.confirm-dialog')
+    await expect(dialog.locator('.confirm-title')).toHaveText('Delete “A note to lose” for good?')
+    await expect(dialog.locator('.confirm-body')).toHaveText('It is deleted for good, with whatever only it holds. Undo can’t bring it back. History keeps every earlier version of your notes.')
     await page.getByRole('button', { name: 'Delete for good' }).last().click()
-    await expect(page.locator('.trash-empty')).toBeVisible()
+    await expect(page.locator('.trash-empty')).toHaveText('The Trash is empty. Nodes you delete wait here.')
   } finally {
     await ws.close()
   }

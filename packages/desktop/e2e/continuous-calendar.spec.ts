@@ -234,7 +234,7 @@ test('ahead, every day for a week, then the days that exist under how far ahead 
     expect(names[far + 1]).toBe(dayName(7))
     expect(names).not.toContain(dayName(8))
     await expect(page.locator('.day-stream-ahead')).toHaveText(['In 4 weeks'])
-    await expect(page.locator('.day-stream-later-btn')).toHaveText('Later days: pick a date')
+    await expect(page.locator('.day-stream-later-btn')).toHaveText('Pick a later day…')
   } finally {
     await ws.close()
   }

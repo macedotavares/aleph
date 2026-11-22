@@ -61,8 +61,8 @@ export function BindingRequiredWord({
       aria-pressed={required}
       title={
         required
-          ? `Required on #${displayTagName(tag)} — click to make it optional`
-          : `Optional on #${displayTagName(tag)} — click to make it required`
+          ? `Required on ${displayTagName(tag)}. Click to make it optional.`
+          : `Optional on ${displayTagName(tag)}. Click to make it required.`
       }
     >
       {required ? 'required' : 'optional'}

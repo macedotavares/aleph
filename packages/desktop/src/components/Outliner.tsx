@@ -1292,7 +1292,7 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, listsCalendar 
   return (
     <ListFilterContext.Provider value={filtered}>
       {orphansOnly && items.length === 0 && (
-        <EmptyState className="outliner-empty">No orphans.</EmptyState>
+        <EmptyState className="outliner-empty">No orphans. Every node in the Library appears outside it, or something links to it.</EmptyState>
       )}
       {filtered !== null && !storedLoading && items.length === 0 && (
         <EmptyState className="outliner-empty">No nodes match the filter. Clear it to see them all.</EmptyState>

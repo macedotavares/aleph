@@ -1373,8 +1373,8 @@ its settings, rows with a hollow `◦` bullet:
   Kept as `:DEFAULT:` on the definition (the variable's id, an option's
   link, or the text), written only when set. The value is an
   ordinary one from then on; undoing the tag takes it too. Setting a
-  default on a field in use asks "Fill 2 empty idade fields with 13?":
-  Fill writes it into the empty fields of the blocks already tagged (a tag
+  default on a field in use asks "Fill the empty idade values?" ("In 2
+  nodes, idade is empty. Each takes 13, the new default."): Fill writes it into the empty fields of the blocks already tagged (a tag
   extending the field's tag included, a field × took off left alone), one
   undo step. Today and Now ask nothing; Block created fills each block's
   own date.
@@ -1660,7 +1660,8 @@ clones, link targets with no place, and orphans. Its View… panel starts
 with a Show row, "All · Orphans (N)" (since 2026-10-14); while Orphans is on
 the View button carries its dot, the chip under the title reads "Orphans",
 and Clear lists all of it again. The choice lasts while you stay in the
-Library and is not written to the file. An empty list says "No orphans.".
+Library and is not written to the file. An empty list says "No orphans.
+Every node in the Library appears outside it, or something links to it."
 The Library rests on its own view, Created, newest first: there its View
 button shows no dot and no chip names it, and Clear brings it back from any
 other (since 2026-11-13).
@@ -1710,7 +1711,7 @@ tags, values, or a link to it.
   every date in one list, newest first, opening with today's heading under
   the trail, a week of days ahead above it. Past that week the list holds
   only the days that exist, each under a line saying how far ahead it is
-  ("In 4 weeks"), and its top offers "Later days: pick a date"; a date
+  ("In 4 weeks"), and its top offers "Pick a later day…"; a date
   picked past the week, there or from the trail's picker, has its day made
   and takes its place among them. Next day from the week's last day grows
   the list by that day. Every way to a day shows it in the list:
@@ -2446,7 +2447,7 @@ naming its entry, so References, reference counts, inverse relations and
 the Graph leave it out as the outline does, and Restore brings it back with
 the entry. Deleting a tag holds its Fields and Template, and leaves the
 fields they bind. A block stays until it is deleted for good or the trash
-is emptied. "The trash is empty"
+is emptied. "The Trash is empty. Nodes you delete wait here."
 shows only once the list is known empty.
 
 - **Restore** puts the block back under the parent it had, at its place, as
@@ -2485,12 +2486,16 @@ What Delete does depends on the row:
   placement then lives in the Library, note and children with it. Otherwise the node is trashed, and so is a node left
   with no text. Deleting a pin always just unpins.
 - **A top-level Library row** dissolves the node (§8.3).
-- **A row under Tags** deletes the tag. The dialog asks "Delete #tag?": "It
-  is on N blocks, M search nodes filter on it, and K tags extend it" (a
-  zero drops its clause). "The tag is removed
-  everywhere. Property values are kept." It adds "Those searches will stop
-  matching until you edit them." when searches use it, and "Those tags lose
-  the fields it gave them. Their template rows stay." when tags extend it.
+- **A row under Tags** deletes the tag. The dialog asks "Delete #tag?",
+  and says what it touches, a sentence per count (a zero leaves its
+  sentence out): "12 nodes carry #tag. 2 search nodes filter on it. 1 tag
+  extends it." Then what each loses: "Each node loses the tag. It keeps the
+  values it holds in the tag’s properties, and what the tag’s template
+  added."; "Those search nodes’ filters on the tag match nothing until you
+  change them."; "That tag loses the properties #tag gave it. Its nodes
+  keep the values they hold in them, and what #tag’s template added."; and
+  "Undo puts everything back." A tag nothing uses says "Nothing uses #tag.
+  Undo brings it back."
 - **A property definition** is trashed and unbound from every tag.
 - **A tag's Template row** takes with it the copies nobody edited, and
   brings them back with it.
@@ -2531,12 +2536,14 @@ References list them) and Delete everywhere (§8.3's wipe, one undo step).
 
 **Deleting a Library row** deletes the node itself, one of two ways
 (2026-11-14). When something uses it, a dialog comes first: "Delete
-"<text>"?" (or "Delete N nodes?"), "It appears in N places, is mentioned in
-N blocks, and is used by N property values. Delete everywhere takes it out
-of every place, its rows with it. Keep plain copies leaves each place a
-plain copy of its text and rows. Mentions keep their label as plain text.
-Property values keep its name as plain text. It can be brought back with
-Undo." **Delete everywhere** is its main button, the one Enter presses: the
+"<text>"?" (or "Delete N nodes?"), a sentence per count, a zero leaving
+it out ("It appears in 2 places outside the Library. 3 nodes mention it.
+It is the value of 1 property."), then "Delete everywhere moves it to the
+Trash, with whatever only it holds, and takes it out of every place. Keep
+plain copies moves it to the Trash too, and leaves a plain copy in each
+place: its text and the nodes under it, with no tags or properties. Each
+mention keeps its words, as plain text. Each of those properties keeps its
+value’s name, as plain text. Undo puts everything back." **Delete everywhere** is its main button, the one Enter presses: the
 node goes to the Trash with its rows (a row of it that lives elsewhere too
 stays there) and with every place it held, so its Trash entry shows the
 page it stood on and Restore puts it back on each (2026-11-15); each row
@@ -2587,7 +2594,9 @@ Designed, and in no phase yet.
   after a move, rebuilds it from the bundles, read in order (V2). **A node's
   history** (H2, 2026-10-08): "History" on a row's menu or the title's
   shows the node's page as it was at each version, read-only, under a bar
-  (Older, Newer, every version by day, Restore, Close); links in it stay in
+  (Older, Newer, every version by day, Restore, Close), each version named
+  by what it changed and where it came from ("This node and 3 under it,
+  outside Aleph"); links in it stay in
   the past. A version marks the rows it added or changed and shows the rows
   it removed, struck through. Restore stays inside the page: rows added
   since stay, rows removed since come back, and a node that also lives

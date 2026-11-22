@@ -221,7 +221,8 @@ function grownMessage(message: string, defined: Set<string>, copies: number): st
   }
   if (blocksNamed !== null) {
     const n = blocksNamed
-    lines[0] = lines[0]!.replace(/\d+ blocks?/, `${n} ${n === 1 ? 'block' : 'blocks'}`)
+    // The summary's count, in the words its version was written with: "blocks" before 2026-11-22, "nodes" since.
+    lines[0] = lines[0]!.replace(/[\d,]+ (block|node)s?\b/, (_all, word: string) => `${n.toLocaleString('en')} ${word}${n === 1 ? '' : 's'}`)
   }
   return lines.join('\n')
 }

@@ -16,10 +16,17 @@ export function TagJoinDialog() {
         </>
       }
       body={
+        // A whole sentence per count (docs/plans/copy-rewrite.md).
         <p>
-          <TagName tag={into} /> is already a tag, on {rows.toLocaleString()} {rows === 1 ? 'row' : 'rows'}. Joined, they’re
-          one tag named <TagName tag={into} />, with <TagName tag={from} />’s colour and fields, on the rows of both. Undo
-          splits them again.
+          {rows === 0 ? (
+            <><TagName tag={into} /> is already a tag.</>
+          ) : rows === 1 ? (
+            <><TagName tag={into} /> is already a tag, on 1 node.</>
+          ) : (
+            <><TagName tag={into} /> is already a tag, on {rows.toLocaleString('en')} nodes.</>
+          )}{' '}
+          Joined, they’re one tag named <TagName tag={into} />, with <TagName tag={from} />’s colour and properties, on the
+          nodes of both. Undo splits them again.
         </p>
       }
       confirmLabel="Join"

@@ -178,7 +178,7 @@ for (const where of ['row', 'title'] as const) {
       await page.waitForTimeout(800)
       await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
       const dialog = page.getByRole('alertdialog')
-      await expect(dialog).toContainText('is already a tag, on 1 row')
+      await expect(dialog).toContainText('is already a tag, on 1 node.')
       await dialog.getByRole('button', { name: 'Join' }).click()
       await expect(dialog).toHaveCount(0)
 

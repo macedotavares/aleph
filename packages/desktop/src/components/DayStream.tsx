@@ -598,7 +598,7 @@ function LaterDays({ after, onPick }: { after: string; onPick: (iso: string) => 
         }}
       >
         <Icon name="calendar_ltr" size={16} />
-        Later days: pick a date
+        Pick a later day…
       </Button>
       {anchor && (
         <CalendarDatePicker

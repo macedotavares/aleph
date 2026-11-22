@@ -3,6 +3,7 @@ import { DAY_NAMES, MONTH_NAMES, type NodeVersion } from '@aleph/shared'
 import { useHistory } from '../contexts/HistoryContext.js'
 import { ContextMenu } from './ContextMenu.js'
 import { Button } from './buttons/Button.js'
+import { versionLine } from '../lib/version-line.js'
 
 // A node's history (H2, docs/plans/history.md): the bar above a page shown as
 // it was, a decoration on the hoisted view (rule §10), as the trail bar is.
@@ -22,15 +23,6 @@ function dayOf(ms: number): string {
 }
 
 const timeOf = (ms: number) => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
-
-function whatChanged(v: NodeVersion): string {
-  if (v.first) return 'history starts'
-  const below = v.changed === 0 ? '' : `${v.changed} ${v.changed === 1 ? 'row' : 'rows'} below`
-  if (v.self) return below === '' ? 'this node' : `this node, ${below}`
-  return below === '' ? 'rows below' : below
-}
-
-const writerOf = (v: NodeVersion) => (v.writer === 'outside' ? 'outside Aleph' : v.writer === 'phone' ? 'the phone' : 'Aleph')
 
 export function HistoryBar() {
   const { state, show, restore, close } = useHistory()
@@ -76,9 +68,7 @@ export function HistoryBar() {
           <span className="history-bar-date">
             {dayOf(version.at)}, {timeOf(version.at)}
           </span>
-          <span className="history-bar-detail">
-            {writerOf(version)} · {whatChanged(version)}
-          </span>
+          <span className="history-bar-detail">{versionLine(version)}</span>
         </Button>
       )}
       <Button disabled={busy || index === 0} onClick={() => run(() => show(index - 1))}>
@@ -88,7 +78,7 @@ export function HistoryBar() {
       {opened !== null && !opened.exists && <span className="history-bar-note">Not in this version</span>}
       <Button
         disabled={busy || opened === null || !opened.exists}
-        title="Make the page as it was here. Rows added since stay."
+        title="Put the page back as it was in this version. Nodes added since stay."
         onClick={() => run(restore)}
       >
         Restore
@@ -114,9 +104,7 @@ export function HistoryBar() {
                     }}
                   >
                     <span className="history-menu-time">{timeOf(v.at)}</span>
-                    <span className="history-menu-detail">
-                      {writerOf(v)} · {whatChanged(v)}
-                    </span>
+                    <span className="history-menu-detail">{versionLine(v)}</span>
                   </button>
                 ))}
               </div>

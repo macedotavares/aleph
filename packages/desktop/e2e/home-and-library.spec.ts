@@ -245,7 +245,10 @@ test('deleting a Library node that is used warns with the count, and leaves plai
     await menuItem(page, 'Delete block').click()
     const dialog = page.locator('.confirm-dialog')
     await expect(dialog.locator('.confirm-title')).toHaveText('Delete “Dune”?')
-    await expect(dialog.locator('.confirm-body')).toContainText('appears in 2 places')
+    // The counts and what each button does, a whole sentence each.
+    await expect(dialog.locator('.confirm-body')).toContainText('It appears in 2 places outside the Library.')
+    await expect(dialog.locator('.confirm-body')).toContainText('Keep plain copies moves it to the Trash too, and leaves a plain copy in each place: its text and the nodes under it, with no tags or properties.')
+    await expect(dialog.locator('.confirm-body')).toContainText('Undo puts everything back.')
     // Delete everywhere is the main button, the one Enter presses; Keep
     // plain copies sits beside it (your answer, 2026-11-14).
     await expect(dialog.getByRole('button', { name: 'Delete everywhere' })).toBeFocused()

@@ -76,7 +76,9 @@ Highest stakes and first impressions first:
    2026-11-22, with no review: the commit the audit's table names, which
    the next section's catch-up starts from.
 3. Calendar, Library, Tags, Properties, Trash, History (the delete and empty
-   dialogs: where a wrong word costs notes).
+   dialogs: where a wrong word costs notes). Applied 2026-11-22, with no
+   review: the commit the audit's table names, which the next section's
+   catch-up starts from.
 4. Search and the command palette.
 5. Graph, Map, Trails, PDFs, web previews (the Map's strings take
    "location").
@@ -117,6 +119,14 @@ A stage of its own once the ten sections ship, planned with Miguel:
 - "Fields" in a tag's settings and "Add field" become "Properties" and "Add
   property".
 - The three open words in the guide: clone, orphan, trail.
+- “Delete for good” (a Trash entry's button, its menu and its dialog's
+  button) becomes the glossary's “Delete permanently”, and “Empty trash”
+  becomes “Empty Trash”; the dialog's title and body, which say “for good”
+  to match the buttons since section 3, follow them.
+- The Library's View… panel labels two rows “Show”: the All / Orphans
+  choice and the properties each row shows (backlog 01a1fba0). Proposed with
+  section 3: the Library's row reads “Nodes” (“Nodes · All, Orphans (3)”),
+  and “Show” stays the panel's in every list.
 
 ## Open
 

@@ -206,7 +206,7 @@ function ExtendsRow({ tagId, tag }: { tagId: string; tag: string }) {
         ...(blocked.has(t)
           ? {
               muted: true,
-              title: `${displayTagName(t)} extends ${displayTagName(tag)}`,
+              title: `${displayTagName(t)} extends ${displayTagName(tag)}, so ${displayTagName(tag)} can’t extend it.`,
               content: (
                 <span className="picker-item-row">
                   <span className="picker-item-label"><TagName tag={t} /></span>
@@ -247,7 +247,7 @@ function ExtendsRow({ tagId, tag }: { tagId: string; tag: string }) {
             )
           }}
           onClose={() => setOpen(false)}
-          placeholder="search tags"
+          placeholder="Search tags…"
           emptyText="No other tags."
         />
       )}
@@ -302,7 +302,7 @@ function ChildrenRow({ tagId }: { tagId: string }) {
         onMouseDown={(e) => e.stopPropagation()}
         aria-haspopup="listbox"
         aria-label={`Children: ${child === null ? 'None' : `#${displayTagName(child.name)}`}`}
-        title="The tag a row made under this tag's blocks takes"
+        title="A node made under one of this tag’s nodes takes the tag chosen here."
       >
         {child === null ? 'None' : <TagChip tag={child.name} readOnly />}
       </button>
@@ -314,7 +314,7 @@ function ChildrenRow({ tagId }: { tagId: string }) {
           isSelected={(item) => child !== null && item.id === `tag:${child.name}`}
           onPick={(item) => { void pick(item) }}
           onClose={() => setOpen(false)}
-          placeholder="search or create a tag"
+          placeholder="Search or create a tag…"
           emptyText="No tags yet. Type a name to create one."
         />
       )}

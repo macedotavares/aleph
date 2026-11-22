@@ -55,6 +55,8 @@ test('a page as it was, read-only, and Restore inside it', async () => {
     // The newest version: Budget changed, Kickoff removed and put back struck through.
     await expect(row(page, 'Budget for Q4')).toHaveClass(/is-history-changed/)
     await expect(row(page, 'Kickoff')).toHaveClass(/is-history-removed/)
+    // The bar says what the version changed, a whole phrase.
+    await expect(page.locator('.history-bar-detail')).toHaveText('This node and 1 under it')
 
     // Older: the page before the edits.
     await page.locator('.history-bar .btn', { hasText: 'Older' }).click()
