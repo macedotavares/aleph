@@ -60,37 +60,57 @@ function easeOf(raw: string): [number, number, number, number] {
 /**
  * Resolve every paint the graph draws with, against `host` (the
  * `.graph-view` container, whose `--graph-disc-mix` the disc mix reads).
- * `names` are the tag colours in use.
+ * `names` are the tag colours in use, a colour once however many tags
+ * wear it.
+ *
+ * Each paint has a probe of its own, and every probe is in place before the
+ * first is read, so one style pass answers them all. One probe written and
+ * read in turn cost a pass a paint, three for each tag colour, and each pass
+ * restyled the whole view: a drag on a Settings colour strip, the Graph
+ * kept behind the page, ran 177 of them a step (2026-11-22).
  */
 export function resolveGraphPaints(host: HTMLElement, names: Iterable<TagColorValue>): GraphPaints {
-  const probe = document.createElement('span')
-  probe.style.position = 'absolute'
-  probe.style.visibility = 'hidden'
-  probe.style.pointerEvents = 'none'
-  host.appendChild(probe)
-  const color = (expr: string): string => {
-    probe.style.color = expr
-    return getComputedStyle(probe).color
+  const probes: HTMLSpanElement[] = []
+  const probe = (expr: string): HTMLSpanElement => {
+    const span = document.createElement('span')
+    span.style.position = 'absolute'
+    span.style.visibility = 'hidden'
+    span.style.pointerEvents = 'none'
+    span.style.color = expr
+    probes.push(span)
+    return span
   }
+  const tintProbes = [...new Set(names)].map(name => {
+    const tint = tagTintVar(name)
+    return {
+      name,
+      tint: probe(tint),
+      disc: probe(`color-mix(in oklab, ${tint} var(--graph-disc-mix), var(--surface))`),
+      stop: probe(`color-mix(in oklab, ${tint} 26%, var(--surface))`),
+    }
+  })
+  const base = {
+    surface: probe('var(--surface)'),
+    inkMuted: probe('var(--ink-muted)'),
+    inkFaint: probe('var(--ink-faint)'),
+    inkGhost: probe('var(--ink-ghost)'),
+    ruleStrong: probe('var(--rule-strong)'),
+    accent: probe('var(--color-accent)'),
+  }
+  host.append(...probes)
+  const color = (el: HTMLElement): string => getComputedStyle(el).color
   try {
     const tints = new Map<TagColorValue, TintPaints>()
-    for (const name of names) {
-      const tint = tagTintVar(name)
-      tints.set(name, {
-        tint: color(tint),
-        disc: color(`color-mix(in oklab, ${tint} var(--graph-disc-mix), var(--surface))`),
-        stop: color(`color-mix(in oklab, ${tint} 26%, var(--surface))`),
-      })
-    }
+    for (const t of tintProbes) tints.set(t.name, { tint: color(t.tint), disc: color(t.disc), stop: color(t.stop) })
     const hostStyle = getComputedStyle(host)
     const rootStyle = getComputedStyle(document.documentElement)
     return {
-      surface: color('var(--surface)'),
-      inkMuted: color('var(--ink-muted)'),
-      inkFaint: color('var(--ink-faint)'),
-      inkGhost: color('var(--ink-ghost)'),
-      ruleStrong: color('var(--rule-strong)'),
-      accent: color('var(--color-accent)'),
+      surface: color(base.surface),
+      inkMuted: color(base.inkMuted),
+      inkFaint: color(base.inkFaint),
+      inkGhost: color(base.inkGhost),
+      ruleStrong: color(base.ruleStrong),
+      accent: color(base.accent),
       tints,
       family: hostStyle.fontFamily,
       semibold: rootStyle.getPropertyValue('--weight-semibold').trim() || '600',
@@ -100,7 +120,7 @@ export function resolveGraphPaints(host: HTMLElement, names: Iterable<TagColorVa
       ease: easeOf(rootStyle.getPropertyValue('--ease-out')),
     }
   } finally {
-    probe.remove()
+    for (const p of probes) p.remove()
   }
 }
 

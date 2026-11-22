@@ -51,3 +51,61 @@ test('leaving the Graph while its layout settles stops it, and coming back goes 
     await ws.close()
   }
 })
+
+// A drag on a Settings colour strip changes the root's colours every frame.
+// The kept Graph resolved its paints at each step, a style pass a paint, and
+// held the drag to a few frames a second (2026-11-22). Hidden, it reads no
+// style; shown again, it draws the colour the drag left. An untagged node
+// lifts to the accent; the tagged ones wear their tag's colour.
+const PLAIN = id(N + 1)
+const WITH_PLAIN = `${ORG}*** Plain [[id:${id(1)}][Node 1]]\n${drawer(PLAIN)}`
+test('a colour dragged in Settings while the Graph is hidden costs it nothing, and it shows the colour when it comes back', async () => {
+  const ws = await launchWith(WITH_PLAIN)
+  const { page } = ws
+  const plainLift = async () => (await graphScene(page)).nodes.find(node => node.id === PLAIN)!.fillHi
+  try {
+    await gotoSection(page, 'Graph')
+    await waitForGraph(page)
+    const before = await plainLift()
+
+    await gotoSection(page, 'Home')
+    // Every style the Graph reads from here on.
+    await page.evaluate(() => {
+      const w = window as unknown as { __graphReads: number }
+      w.__graphReads = 0
+      const read = window.getComputedStyle.bind(window)
+      window.getComputedStyle = (el: Element, pseudo?: string | null) => {
+        if (el.closest('.graph-view') !== null) w.__graphReads++
+        return read(el, pseudo)
+      }
+    })
+
+    await page.keyboard.press('Meta+,')
+    await expect(page.locator('.settings-pane')).toBeVisible()
+    const strip = page.getByRole('slider', { name: 'Accent hue' })
+    await strip.scrollIntoViewIfNeeded()
+    const box = (await strip.boundingBox())!
+    const y = box.y + box.height / 2
+    await page.mouse.move(box.x + box.width * 0.2, y)
+    await page.mouse.down()
+    for (let i = 1; i <= 10; i++) await page.mouse.move(box.x + box.width * (0.2 + 0.06 * i), y)
+    await page.mouse.up()
+    expect(await page.evaluate(() => (window as unknown as { __graphReads: number }).__graphReads)).toBe(0)
+
+    const accent = await page.evaluate(() => {
+      const probe = document.createElement('span')
+      probe.style.color = 'var(--color-accent)'
+      document.body.appendChild(probe)
+      const color = getComputedStyle(probe).color
+      probe.remove()
+      return color
+    })
+    await page.keyboard.press('Escape')
+    await gotoSection(page, 'Graph')
+    const after = await plainLift()
+    expect(after).not.toBe(before)
+    expect(after).toBe(accent)
+  } finally {
+    await ws.close()
+  }
+})

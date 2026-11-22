@@ -1902,6 +1902,28 @@ count, the first row), through the window's held runs or a read of its own.
 **Test**: a counting test for each gesture on a page of 1,200 rows: no
 `get_children` of the page.
 
+### E67 — The kept Graph resolved its colours at every step of a colour drag *(high, ✅ fixed 2026-11-22)*
+
+Found 2026-11-22 by Miguel: dragging the chrome and accent strips in
+Settings lagged, the thumbs far behind the pointer. Each step of a drag
+writes the colours on the root, and the Graph, kept mounted once visited,
+resolved its paints again at each one, shown or not. It read them through
+one probe, written and read a paint at a time, three for each tag a colour
+names: 177 style passes a step on a copy of showoff, each restyling the
+Graph's view (495 elements, 1.1 ms). Measured on that copy, a drag of 61
+steps at Miguel's window size: 13.2 s of work and frames 200 ms apart with
+the Graph kept behind the page; 4.9 s and frames up to 67 ms apart with it
+on screen. A build of 15 November had the same 177 passes at half the cost
+(305 elements, frames 117 ms apart), so the drag got worse as the view grew.
+**Fixed the same day**: hidden, the Graph only marks its paints stale and
+resolves them as it shows (`rest`); `resolveGraphPaints` puts a probe for
+each paint in place before reading any, and each tag colour once, so one
+pass answers them all. Since: 0.67 s for the same drag with the Graph kept,
+0.63 s with it on screen, three passes a step, frames 16.7 ms apart.
+`e2e/graph-rest.spec.ts` holds it: a drag of the accent strip with the
+Graph hidden reads no style inside it, and the Graph shows the new accent
+when it comes back.
+
 ### E37 — A portal opened every row under its node *(critical)*
 
 Found 2026-11-19 by Miguel: Alt+click on "Aleph" on 19 November held the

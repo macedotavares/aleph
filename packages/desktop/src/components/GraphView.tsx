@@ -1178,8 +1178,19 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       layer.paintsChanged()
       requestFrame()
     }
+    // Hidden, a change of colour only marks the paints stale, and the show
+    // resolves them (`rest`): a drag on a Settings colour strip changes the
+    // root's colours every frame, and the kept Graph behind the page
+    // resolving its paints at each step held the drag to a few frames a
+    // second (2026-11-22).
+    let paintsStale = false
     function repaint() {
       if (!alive) return
+      if (!shownRef.current) {
+        paintsStale = true
+        return
+      }
+      paintsStale = false
       paints = resolveGraphPaints(container, tagColorsRef.current.values())
       ease = cubicBezier(paints.ease)
       applyTints()
@@ -2884,6 +2895,8 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
         return
       }
       if (moving === 'whole' && dragging === -1) layout.release()
+      // A colour that changed while hidden: resolved before the first frame.
+      if (paintsStale) repaint()
       requestFrame()
     }
     restRef.current = rest
