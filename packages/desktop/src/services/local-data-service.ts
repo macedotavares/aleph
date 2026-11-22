@@ -61,6 +61,7 @@ import type {
   TagSchemaProperty,
   TagUsage,
   DeletedTag,
+  TagBackItem,
   BoundFieldRow,
   MissingRequiredProp,
   UnlinkedMentions,
@@ -242,6 +243,10 @@ export interface LocalDataService {
   setTagExtends(tagId: string, parents: string[]): Promise<SetTagExtendsResult>
   getInheritedTagFields(tag: string): Promise<InheritedTagField[]>
   deleteTag(tag: string): Promise<DeletedTag>
+  /** A tag off several blocks in one call, each block's answer `removeTag`'s, in order: a tag's delete redone. */
+  removeTagFromBlocks(tag: string, blockIds: string[]): Promise<TaskBoxChange[][]>
+  /** A tag back on several blocks in one call, as the undo of `removeTag` puts it back on one: a tag's delete undone. */
+  putTagBackOnBlocks(tag: string, items: TagBackItem[]): Promise<void>
   /** Replace a tag with another: the merge, one write; `recordReplaceTag` records it. */
   replaceTag(old: string, next: string): Promise<ReplacedTag>
   /** The named sections under a block's Properties: who points at it, by the field's name. */
@@ -586,6 +591,8 @@ class ElectronLocalDataService implements LocalDataService {
   setTagExtends(tagId: string, parents: string[]) { return ipc.setTagExtends(tagId, parents) }
   getInheritedTagFields(tag: string) { return ipc.getInheritedTagFields(tag) }
   deleteTag(tag: string) { return ipc.deleteTag(tag) }
+  removeTagFromBlocks(tag: string, blockIds: string[]) { return ipc.removeTagFromBlocks(tag, blockIds) }
+  putTagBackOnBlocks(tag: string, items: TagBackItem[]) { return ipc.putTagBackOnBlocks(tag, items) }
   replaceTag(old: string, next: string) { return ipc.replaceTag(old, next) }
   getInverseRelations(blockId: string, limit: number, withMade?: boolean) { return ipc.getInverseRelations(blockId, limit, withMade) }
   getMapPins(ids?: readonly string[]) { return ipc.getMapPins(ids) }

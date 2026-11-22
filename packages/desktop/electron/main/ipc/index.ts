@@ -37,6 +37,7 @@ import {
   type PasteReceipt,
   type PasteRowsRequest,
   type SetTagTaskResult,
+  type TagBackItem,
   type PreviewSettings,
   type RenamedAsset,
   type WorkspaceSettings,
@@ -47,7 +48,7 @@ import { LONG_ROWS, inLine, type WriteSteps } from '../services/write-line.js'
 import { outlineEditSteps } from '../services/outline-edit.js'
 import { deleteRenderingsSteps } from '../services/delete-rendering.js'
 import { restoreBlocksSteps, trashBlocksSteps } from '../services/trash.js'
-import { deleteTagSteps, tagCarrierCount } from '../services/blocks.js'
+import { deleteTagSteps, putTagBackSteps, removeTagFromBlocksSteps, tagCarrierCount } from '../services/blocks.js'
 import { undoTagTaskSteps } from '../services/tag-tasks.js'
 import { duplicateRowsSteps, pasteRowsSteps, pasteSize, receiptRows, redoPasteRowsSteps, undoPasteRowsSteps } from '../services/paste-rows.js'
 import type { Ctx } from '../services/context.js'
@@ -199,6 +200,15 @@ export function registerIpc(deps: IpcDeps): void {
     undo_tag_task: (c, x) => {
       const receipt = x['receipt'] as SetTagTaskResult
       return receipt.boxes.length + receipt.fields.length >= LONG_ROWS ? undoTagTaskSteps(c, x['tagId'] as string | null, receipt) : null
+    },
+    // A tag's delete redone and undone, a call each.
+    remove_tag_from_blocks: (c, x) => {
+      const ids = x['blockIds'] as string[]
+      return ids.length >= LONG_ROWS ? removeTagFromBlocksSteps(c, x['tag'] as string, ids) : null
+    },
+    put_tag_back_on_blocks: (c, x) => {
+      const items = x['items'] as TagBackItem[]
+      return items.length >= LONG_ROWS ? putTagBackSteps(c, x['tag'] as string, items) : null
     },
     // A paste of rows, its undo and its redo, and Duplicate.
     paste_rows: (c, x) => {

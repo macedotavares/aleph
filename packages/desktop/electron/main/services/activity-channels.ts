@@ -154,6 +154,8 @@ export const CHANNELS: Record<string, ChannelUse> = {
   remove_tag: on('blockId', x => ({ tag: x['tag'] })),
   rename_tag: about(x => ({ tag: x['oldName'], to: x['newName'] })),
   delete_tag: about(x => ({ tag: x['tag'] })),
+  remove_tag_from_blocks: about(x => ({ tag: x['tag'], blocks: x['blockIds'] })),
+  put_tag_back_on_blocks: about(x => ({ tag: x['tag'], blocks: Array.isArray(x['items']) ? x['items'].map(i => field(i, 'blockId')) : [] })),
   replace_tag: about(x => ({ tag: x['old'], to: x['next'] })),
   clear_template_marks: RECEIPT,
   restore_template_marks: RECEIPT,

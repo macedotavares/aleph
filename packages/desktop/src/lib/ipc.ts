@@ -56,6 +56,7 @@ import type {
   CalendarPath,
   BoundFieldRow,
   DeletedTag,
+  TagBackItem,
   TagUsage,
   GraphMembership,
   GraphFound,
@@ -1418,6 +1419,15 @@ export async function unbindTypedFieldRow(bound: BoundFieldRow): Promise<void> {
 
 export async function deleteTag(tag: string): Promise<DeletedTag> {
   return invoke<DeletedTag>('delete_tag', { tag })
+}
+
+/** A tag off several blocks, and back on them, in one call each: a tag's delete redone and undone. */
+export async function removeTagFromBlocks(tag: string, blockIds: string[]): Promise<TaskBoxChange[][]> {
+  return invoke<TaskBoxChange[][]>('remove_tag_from_blocks', { tag, blockIds })
+}
+
+export async function putTagBackOnBlocks(tag: string, items: TagBackItem[]): Promise<void> {
+  return invoke<void>('put_tag_back_on_blocks', { tag, items })
 }
 
 /** The named sections under a block's Properties (inverse relations). */

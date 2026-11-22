@@ -123,6 +123,9 @@ export const HANDLERS: Record<string, Handler> = {
   remove_tag: (c, x) => blocks.removeTag(c, a(x, 'blockId'), a(x, 'tag')),
   rename_tag: (c, x) => blocks.renameTag(c, a(x, 'oldName'), a(x, 'newName')),
   delete_tag: (c, x) => blocks.deleteTag(c, a(x, 'tag')),
+  // A tag's delete redone and undone, a call each (EA15b part 3).
+  remove_tag_from_blocks: (c, x) => blocks.removeTagFromBlocks(c, a(x, 'tag'), a(x, 'blockIds')),
+  put_tag_back_on_blocks: (c, x) => blocks.putTagBackOnBlocks(c, a(x, 'tag'), a(x, 'items')),
   // Replace a tag with another: the merge, one write (docs/plans/tag-deletion.md).
   replace_tag: (c, x) => tagReplace.replaceTag(c, a(x, 'old'), a(x, 'next')),
   clear_template_marks: (c, x) => tagReplace.clearTemplateMarks(c, a<string[]>(x, 'blockIds')),

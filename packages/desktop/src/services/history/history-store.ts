@@ -543,6 +543,34 @@ class HistoryStore {
           i = end
           continue
         }
+        // A tag taken off a run of rows (a tag's delete) goes back, or off
+        // again, in one call: 5,112 calls took 39.6 s at 100,000 nodes
+        // (EA15b part 3, docs/plans/ea15-the-budgets.md).
+        if (cmd.kind === 'removeTag') {
+          const sameTag = (c: Command | undefined): c is Extract<Command, { kind: 'removeTag' }> => c?.kind === 'removeTag' && c.tag === cmd.tag
+          let end = i
+          while (sameTag(ordered[end + 1])) end++
+          if (end > i) {
+            const run = ordered.slice(i, end + 1) as Array<Extract<Command, { kind: 'removeTag' }>>
+            try {
+              if (dir === 'undo') {
+                await svc.putTagBackOnBlocks(cmd.tag, run.map((c) => ({ blockId: c.blockId, ...(c.boxes === undefined ? {} : { boxes: c.boxes }) })))
+              } else {
+                // The box each took, for the next undo to give back as it was.
+                const boxes = await svc.removeTagFromBlocks(cmd.tag, run.map((c) => c.blockId))
+                run.forEach((c, k) => {
+                  const taken = boxes?.[k]
+                  if (taken !== undefined) c.boxes = taken
+                })
+              }
+            } catch (err) {
+              // eslint-disable-next-line no-console
+              console.warn('[history] skipped a run of rows untagged on replay', run.length, err)
+            }
+            i = end
+            continue
+          }
+        }
         try {
           await applyCommand(svc, cmd, dir)
           const text = replayedText(cmd, dir)

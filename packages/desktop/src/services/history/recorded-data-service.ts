@@ -7,6 +7,7 @@ import type {
   SetTagTaskResult,
   TagTaskSetting,
   TaskBoxChange,
+  TagBackItem,
   TaskFieldSnapshot,
   RepeatReceipt,
   AddedTag,
@@ -568,6 +569,9 @@ export class RecordedLocalDataService implements LocalDataService {
   // that information still exists. Auto-pushing a single command here would
   // record an operation the store cannot invert.
   deleteTag(tag: string) { return this.raw.deleteTag(tag) }
+  // The undo's own calls, unrecorded.
+  removeTagFromBlocks(tag: string, blockIds: string[]) { return this.raw.removeTagFromBlocks(tag, blockIds) }
+  putTagBackOnBlocks(tag: string, items: TagBackItem[]) { return this.raw.putTagBackOnBlocks(tag, items) }
   replaceTag(old: string, next: string) { return this.raw.replaceTag(old, next) }
   getInverseRelations(blockId: string, limit: number, withMade?: boolean) { return this.raw.getInverseRelations(blockId, limit, withMade) }
   getMapPins(ids?: readonly string[]) { return this.raw.getMapPins(ids) }

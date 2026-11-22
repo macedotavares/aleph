@@ -889,6 +889,16 @@ export interface DeletedTag {
 }
 
 /**
+ * A block a tag goes back on (`put_tag_back_on_blocks`): the undo of the
+ * tag taken off it, a tag's delete among them, many blocks in one call.
+ */
+export interface TagBackItem {
+  blockId: string
+  /** The box taking the tag off took, given back as it was (T9). */
+  boxes?: TaskBoxChange[]
+}
+
+/**
  * A section under a block's Properties: the blocks whose fields point at it,
  * under the name those fields' definitions give (`:INVERSE:`), every field
  * of that name together (inverse relations, docs/plans/part-of-and-inverse.md).

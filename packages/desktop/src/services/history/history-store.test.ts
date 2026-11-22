@@ -1,7 +1,7 @@
-import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, type DissolvedLibraryNode, type OutlineOp, type PasteReceipt, type ReplacedTag } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, type DeletedTag, type DissolvedLibraryNode, type OutlineOp, type PasteReceipt, type ReplacedTag } from '@aleph/shared'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { historyStore } from './history-store.js'
-import { recordDissolveLibraryNode, recordReplaceTag, setRawForRecord } from './record.js'
+import { recordDeleteTag, recordDissolveLibraryNode, recordReplaceTag, setRawForRecord } from './record.js'
 import type { LocalDataService } from '../local-data-service.js'
 import type { Command } from './types.js'
 
@@ -28,6 +28,8 @@ function recordingService(): Recorder {
         // process mints one.
         if (method === 'createPlacement') return Promise.resolve({ id: `pl-${calls.length}` })
         if (method === 'convertToClone') return Promise.resolve({ placement: { id: `pl-${calls.length}` } })
+        // A tag off a run of rows answers the box each lost, in order.
+        if (method === 'removeTagFromBlocks') return Promise.resolve((args[1] as string[]).map((blockId) => [{ blockId, before: 'todo' }]))
         return Promise.resolve(undefined)
       }
     },
@@ -590,6 +592,58 @@ describe('historyStore', () => {
       await historyStore.redo()
       expect(calls.filter((c) => c.method === 'updateBlock')).toHaveLength(2)
       warn.mockRestore()
+    })
+  })
+
+  // EA15b part 3: the replay sent a call a carrier, several for an undo,
+  // 5,112 of them for a tag on as many rows.
+  describe("a tag's delete, undone and redone", () => {
+    const carriers = ['b1', 'b2', 'b3', 'b4', 'b5']
+    const removed: DeletedTag = {
+      carriers,
+      bindings: ['prop-year'],
+      tagBlockId: 't1',
+      tasks: { before: null, after: null, boxes: [{ blockId: 'b1', before: 'done' }], fields: [] },
+    }
+    const called = (method: string) => recorder.calls.filter((c) => c.method === method)
+
+    beforeEach(async () => {
+      setRawForRecord(new Proxy({} as LocalDataService, {
+        get: (_, prop) => () => Promise.resolve(String(prop) === 'deleteTag' ? removed : undefined),
+      }))
+      await recordDeleteTag('album')
+    })
+
+    it('the undo puts the tag back on its carriers in one call, after its block and before its bindings and boxes', async () => {
+      await historyStore.undo()
+      expect(called('addTag')).toEqual([])
+      // In the undo's order: the last carrier first.
+      expect(called('putTagBackOnBlocks').map((c) => c.args)).toEqual([['album', [...carriers].reverse().map((blockId) => ({ blockId }))]])
+      const order = recorder.calls.map((c) => c.method).filter((m) => ['restoreBlock', 'putTagBackOnBlocks', 'addTagProperty', 'undoTagTask'].includes(m))
+      expect(order).toEqual(['restoreBlock', 'putTagBackOnBlocks', 'addTagProperty', 'undoTagTask'])
+    })
+
+    it('the redo takes it off them in one call, and the next undo gives each its box back', async () => {
+      await historyStore.undo()
+      recorder.calls.length = 0
+      await historyStore.redo()
+      expect(called('removeTag')).toEqual([])
+      expect(called('removeTagFromBlocks').map((c) => c.args)).toEqual([['album', carriers]])
+
+      recorder.calls.length = 0
+      await historyStore.undo()
+      expect(called('addTag')).toEqual([])
+      expect(called('putTagBackOnBlocks').map((c) => c.args)).toEqual([
+        ['album', [...carriers].reverse().map((blockId) => ({ blockId, boxes: [{ blockId, before: 'todo' }] }))],
+      ])
+    })
+
+    it('one row untagged alone still goes by its own call', async () => {
+      historyStore.run({ kind: 'removeTag', blockId: 'b9', tag: 'album' })
+      recorder.calls.length = 0
+      await historyStore.undo()
+      expect(called('putTagBackOnBlocks')).toEqual([])
+      expect(called('addTag').map((c) => c.args)).toEqual([['b9', 'album']])
     })
   })
 

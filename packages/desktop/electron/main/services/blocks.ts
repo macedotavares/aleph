@@ -40,6 +40,7 @@ import type {
   TagSchemaProperty,
   TagUsage,
   DeletedTag,
+  TagBackItem,
   BoundFieldRow,
   FieldAddress,
   FieldCandidates,
@@ -101,7 +102,8 @@ import { ensureTagColors } from './tag-colors.js'
 import { blocksAtOrBelow, extendedBy, inheritedTagFields, lineageOf, requiredFieldIds, tagsAtOrBelow } from './tag-lineage.js'
 import { boundFieldTags, ensureFieldRow, fieldRowId, isBoundOn } from './tag-fields.js'
 import { broadcastTemplate, promoteTemplateChildrenToTop } from './template-broadcast.js'
-import { declinesUnder, undeclineForTag } from './template-declines.js'
+import { declinesUnder, restoreTemplateDeclines, undeclineForTag } from './template-declines.js'
+import { beginTaking, takeAwayMade } from './take-away.js'
 import {
   STEP_ROWS,
   applyBoxToFields,
@@ -109,6 +111,7 @@ import {
   reconcileBoxes,
   syncBoxFromFieldRow,
   syncBoxesFromValueBlock,
+  undoTagTaskSteps,
   writeBox,
 } from './tag-tasks.js'
 import { sourceOf } from './search-result-sources.js'
@@ -492,6 +495,83 @@ export function removeTag(ctx: Ctx, blockId: string, tag: string): TaskBoxChange
   reconcileLibraryFiling(ctx, blockId)
   ctx.requestOrgSync()
   return boxes
+}
+
+/**
+ * `tag` off each of `blockIds` in one call (EA15b part 3,
+ * docs/plans/ea15-the-budgets.md): the redo of a tag's delete, which the
+ * window sent as a call a block. Each block as `removeTag` takes it off, and
+ * the answer is `removeTag`'s for each, in the order given.
+ */
+export function removeTagFromBlocks(ctx: Ctx, tag: string, blockIds: readonly string[]): TaskBoxChange[][] {
+  const out = ctx.db.transaction(() => runSteps(removeTagFromBlocksSteps(ctx, tag, blockIds).steps))()
+  ctx.requestOrgSync()
+  return out
+}
+
+/** `removeTagFromBlocks` as steps, a block a step (`write-line.ts`). */
+export function removeTagFromBlocksSteps(ctx: Ctx, tag: string, blockIds: readonly string[]): WriteSteps<TaskBoxChange[][]> {
+  function* steps(): Generator<number, TaskBoxChange[][], void> {
+    const out: TaskBoxChange[][] = []
+    for (const blockId of blockIds) {
+      out.push(removeTag(ctx, blockId, tag))
+      yield out.length
+    }
+    return out
+  }
+  return { kind: 'untag', total: blockIds.length, steps: steps() }
+}
+
+/**
+ * `tag` back on each of `items` in one call (EA15b part 3): the undo of a
+ * tag's delete, which the window sent as several calls a block, 5,112 of
+ * them for a tag on as many rows.
+ */
+export function putTagBackOnBlocks(ctx: Ctx, tag: string, items: readonly TagBackItem[]): void {
+  ctx.db.transaction(() => runSteps(putTagBackSteps(ctx, tag, items).steps))()
+  ctx.requestOrgSync()
+}
+
+/**
+ * `putTagBackOnBlocks` as steps, a block a step (`write-line.ts`). Each
+ * block as the undo of one `removeTag` puts the tag back (the window's
+ * `history-store.ts`): only the tag comes back. Taking it off kept the
+ * Template's rows, its fields' values and the rows the block kept out, so
+ * what `addTag` seeds, defaults and gives back again goes; and the box the
+ * tag took comes back as it was, where re-tagging gives an unticked one
+ * (T9). A block that can't take the tag, gone for good since, is skipped
+ * alone, as the window's replay skipped its command.
+ */
+export function putTagBackSteps(ctx: Ctx, tag: string, items: readonly TagBackItem[]): WriteSteps<void> {
+  const { db } = ctx
+  // The rows it takes away are one step's, for a redo to find (`take-away.ts`).
+  beginTaking(db)
+  /** One part of a block's undo, undone alone when it throws. */
+  const alone = (run: () => void): boolean => {
+    try {
+      db.transaction(run)()
+      return true
+    } catch {
+      return false
+    }
+  }
+  function* steps(): Generator<number, void, void> {
+    let done = 0
+    for (const { blockId, boxes } of items) {
+      alone(() => {
+        const added = addTag(ctx, blockId, tag)
+        // A row gone already doesn't keep the rest.
+        for (const id of added.seeded) alone(() => void takeAwayMade(ctx, id))
+        if ((added.undeclined?.length ?? 0) > 0) restoreTemplateDeclines(ctx, blockId, added.undeclined!)
+        for (const id of added.defaulted ?? []) alone(() => removePropertyValue(ctx, id))
+        if (boxes !== undefined && boxes.length > 0) {
+          runSteps(undoTagTaskSteps(ctx, null, { before: null, after: null, boxes, fields: [] }).steps)
+        }
+      })
+      yield ++done
+    }
+  }
+  return { kind: 'tag', total: items.length, steps: steps() }
 }
 
 /**
