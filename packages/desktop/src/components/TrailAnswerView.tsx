@@ -11,6 +11,7 @@ import { DisclosureToggle } from './DisclosureToggle.js'
 import { OutlineItem } from './OutlineItem.js'
 import { OutlinerShell } from './outliner/OutlinerShell.js'
 import { Button } from './buttons/Button.js'
+import { EmptyState } from './EmptyState.js'
 
 // The answer to "connect X to Y" (TQ1, docs/plans/trail-queries.md), as the
 // helper pane's Connect… and a trail's Answer again both draw it: the lines
@@ -67,19 +68,19 @@ export function TrailAnswerView({
   return (
     <>
       {answer === null && !failed && (
-        <div className="connect-note" aria-live="polite">Finding the paths…</div>
+        <EmptyState size="list" className="connect-note" aria-live="polite">Finding the paths…</EmptyState>
       )}
-      {failed && <div className="connect-note">The paths couldn’t be read.</div>}
+      {failed && <EmptyState size="list" className="connect-note">The paths couldn’t be read.</EmptyState>}
       {answer?.none === 'no-path' && (
-        <div className="connect-note">Nothing joins them within {TRAIL_CONFIG.maxHops} hops.</div>
+        <EmptyState size="list" className="connect-note">Nothing joins them within {TRAIL_CONFIG.maxHops} hops.</EmptyState>
       )}
       {answer?.none === 'no-other' && (
-        <div className="connect-note">No other path joins them within {TRAIL_CONFIG.maxHops} hops.</div>
+        <EmptyState size="list" className="connect-note">No other path joins them within {TRAIL_CONFIG.maxHops} hops.</EmptyState>
       )}
-      {answer?.none === 'same' && <div className="connect-note">They are the same node.</div>}
-      {answer?.noExplicit && <div className="connect-note">No explicit path joins them. The closest by meaning:</div>}
-      {answer?.indexing && <div className="connect-note">Still indexing: some meaning hops may be missing.</div>}
-      {answer !== null && note && <div className="connect-note">{note}</div>}
+      {answer?.none === 'same' && <EmptyState size="list" className="connect-note">They are the same node.</EmptyState>}
+      {answer?.noExplicit && <EmptyState size="list" className="connect-note">No explicit path joins them. The closest by meaning:</EmptyState>}
+      {answer?.indexing && <EmptyState size="list" className="connect-note">Still indexing: some meaning hops may be missing.</EmptyState>}
+      {answer !== null && note && <EmptyState size="list" className="connect-note">{note}</EmptyState>}
       {/* The rows are no places in the file: an outline of their own, read-only. */}
       <OutlinerShell collapseStorageKey={null} readOnly className="outliner connect-outline">
         <ExpansionDepthBoundary>

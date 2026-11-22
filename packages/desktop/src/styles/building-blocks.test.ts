@@ -32,6 +32,12 @@
 //   6. No stylesheet but primitives.css gives `.select`, or a class passed to
 //      `<Select>`, a box. A caller's class sets layout alone.
 //
+// `components/EmptyState.tsx` draws every empty state (D140):
+//
+//   7. No element wears a class ending `-empty` or `-none` unless it is an
+//      `<EmptyState>`. A state modifier (`is-empty`, `is-none`, `--empty`) is
+//      no empty state and stands aside.
+//
 // Every allow-list may SHRINK and never grow, and a dead entry fails.
 //
 // If you are here because the test failed: use `<TextInput>` (look, size,
@@ -105,6 +111,12 @@ const BUTTON_ROLES = new Set<string>([
 
 /** `file: selector` of a rule outside primitives.css that styles a select's box. Starts empty. */
 const ALLOWED_SELECT_CSS = new Set<string>([])
+
+/** Classes ending `-empty` or `-none` on an element that is no empty state: a placeholder inside a control, a panel's name. */
+const ALLOWED_EMPTY_CLASSES = new Set<string>([
+  'date-property-empty', // "Pick a date", a span inside the date trigger's button
+  'map-empty', // the Map's "No places yet" panel: a card with an action, named by its spec
+])
 
 /** The one `<textarea>`: a block's note, drawn as text in the row, with no box. */
 const RAW_TEXTAREAS = new Set(['components/BlockNote.tsx'])
@@ -379,5 +391,37 @@ describe('a dropdown is drawn by Select', () => {
     for (const prop of ['height', 'border', 'border-radius', 'background']) {
       expect(block, `the .select rule must declare ${prop}`).toMatch(new RegExp(`(^|;|\\s)${prop}\\s*:`))
     }
+  })
+})
+
+describe('an empty state is drawn by EmptyState', () => {
+  const isEmptyClass = (c: string) => /(-empty|-none)$/.test(c) && !/(^is-|--)(empty|none)$/.test(c)
+
+  function emptyClasses(): { file: string; tag: string; token: string }[] {
+    const out: { file: string; tag: string; token: string }[] = []
+    for (const { file, text } of sources) {
+      for (const m of text.matchAll(/<([A-Za-z][\w.]*)(?=[\s/])/g)) {
+        const tag = m[1]!
+        if (tag === 'EmptyState') continue
+        for (const token of classTokens(attributesAt(text, m.index! + m[0].length), ['className'])) {
+          if (isEmptyClass(token)) out.push({ file, tag, token })
+        }
+      }
+    }
+    return out
+  }
+
+  it('no element wears an -empty or -none class unless it is an EmptyState', () => {
+    const unexpected = emptyClasses().filter((e) => !ALLOWED_EMPTY_CLASSES.has(e.token)).map((e) => `${e.file}: <${e.tag} className="${e.token}">`)
+    expect(
+      unexpected,
+      'An empty state is drawn by hand. Use `<EmptyState>` (components/EmptyState.tsx): size "page" or "list". ' +
+        'Keep the old class on it for layout.',
+    ).toEqual([])
+  })
+
+  it('the empty-class allow-list has no dead entries', () => {
+    const present = new Set(emptyClasses().map((e) => e.token))
+    expect([...ALLOWED_EMPTY_CLASSES].filter((c) => !present.has(c)), 'ALLOWED_EMPTY_CLASSES names a class nothing wears: delete the entry').toEqual([])
   })
 })

@@ -17,6 +17,7 @@ import {
   type EmojiSet,
 } from '../../lib/emoji-panel.js'
 import { Button } from '../buttons/Button.js'
+import { EmptyState } from '../EmptyState.js'
 
 // The workspace's emoji panel (docs/plans/emoji-panel.md, design-system
 // D124): a search, the categories as tabs, the grid, and a footer naming
@@ -221,7 +222,7 @@ export function EmojiPanel({
           <EmojiPicker.Loading>
             <Drawing onDrawn={onDrawn} />
           </EmojiPicker.Loading>
-          {query.trim() !== '' && data.emojis.length === 0 && <div className="emoji-panel-empty">{`No emoji for “${query.trim()}”`}</div>}
+          {query.trim() !== '' && data.emojis.length === 0 && <EmptyState size="list" className="emoji-panel-empty">{`No emoji for “${query.trim()}”`}</EmptyState>}
           <EmojiPicker.List className="emoji-panel-list" components={{ CategoryHeader, Row, Emoji }} />
         </EmojiPicker.Viewport>
         <div className="emoji-panel-footer">

@@ -69,6 +69,7 @@ import { Switch } from './buttons/Switch.js'
 import { SegmentedControl } from './buttons/SegmentedControl.js'
 import { TagIcon } from './BulletShape.js'
 import { Button } from './buttons/Button.js'
+import { EmptyState } from './EmptyState.js'
 
 // The graph is drawn on two canvases (docs/plans/graph-canvas.md;
 // docs/plans/ea14-the-graph-at-a-million.md, EA14c). The build effect keeps
@@ -3119,7 +3120,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
   if (error) {
     return (
       <div className="graph-view graph-view--empty">
-        <div className="graph-empty-message">Couldn't load graph: {error}</div>
+        <EmptyState className="graph-empty-message">Couldn't load graph: {error}</EmptyState>
       </div>
     )
   }
@@ -3141,9 +3142,9 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
   if (data && data.slots.length === 0) {
     return (
       <div className="graph-view graph-view--empty">
-        <div className="graph-empty-message">
+        <EmptyState className="graph-empty-message">
           No connections yet — tag or link some blocks to see them here.
-        </div>
+        </EmptyState>
       </div>
     )
   }

@@ -91,6 +91,7 @@ import { Icon } from './components/Icon.js'
 import { NEW_TAB_EVENT, requestNewTab } from './lib/new-tab.js'
 import { OPEN_SETTINGS_EVENT, type OpenSettingsDetail } from './lib/open-settings.js'
 import { Button } from './components/buttons/Button.js'
+import { EmptyState } from './components/EmptyState.js'
 
 // The Map section, with MapLibre, loads at its first visit (docs/plans/map-section.md).
 const MapSection = lazy(() => import('./components/map/MapSection.js'))
@@ -990,10 +991,10 @@ function ViewBody({ view, side = false }: { view: AppView; side?: boolean }) {
   }
 
   if (side && view.type === 'section' && view.section === 'graph') {
-    body = <div className="side-pane-note">The graph shows in the page on the left.</div>
+    body = <EmptyState className="side-pane-note">The graph shows in the page on the left.</EmptyState>
   }
   if (side && view.type === 'section' && view.section === 'map') {
-    body = <div className="side-pane-note">The map shows in the page on the left.</div>
+    body = <EmptyState className="side-pane-note">The map shows in the page on the left.</EmptyState>
   }
   return body
 }

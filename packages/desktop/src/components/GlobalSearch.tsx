@@ -17,6 +17,7 @@ import { readRecentSearches, rememberSearch } from '../lib/recent-searches.js'
 import { workspaceService } from '../services/workspace-service.js'
 import { SuggestionRow } from './SuggestionRow.js'
 import { Icon } from './Icon.js'
+import { EmptyState } from './EmptyState.js'
 
 interface GlobalSearchProps {
   onClose: () => void
@@ -268,7 +269,7 @@ export function GlobalSearch({ onClose, insertTarget = null, initialQuery = '', 
                 Indexing: {status.indexed.toLocaleString()} of {status.total.toLocaleString()} blocks
               </div>
             )}
-            {nothing ? <div className="global-search-empty">No results</div> : results.map((r, i) => row(r, i))}
+            {nothing ? <EmptyState size="list" className="global-search-empty">No results</EmptyState> : results.map((r, i) => row(r, i))}
           </div>
         )}
         {typed !== '' && results.length > 0 && (

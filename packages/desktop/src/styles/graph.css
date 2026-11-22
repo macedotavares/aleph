@@ -245,12 +245,12 @@
   animation: aleph-fade-in var(--motion-slow) var(--ease-out) backwards;
 }
 
-.graph-empty-message {
+.empty-state.graph-empty-message {
   max-width: 400px;
+  align-items: center;
   text-align: center;
   padding: 24px;
 }
-
 /* Floating control panel — anchored top-right, sits below the floating
    titlebar so the glass chrome doesn't blur over it. */
 .graph-controls {

@@ -19,6 +19,7 @@ import { NEAR_LABEL } from '../lib/near-rows.js'
 import { PROPERTY_TYPE_LABELS } from '../lib/property-type-labels.js'
 import { entryKey, type FieldEntry } from '../hooks/useFieldNamePicker.js'
 import { Button } from './buttons/Button.js'
+import { EmptyState } from './EmptyState.js'
 
 // Anchor to the trigger character (the `@` or `#` that opened the popup)
 // rather than to the editor's left edge. floating-ui accepts a "virtual
@@ -371,7 +372,7 @@ export function SelectionMentionAutocomplete({
         </button>
       )}
       {address === null && results.length === 0 && (
-        <div className="mention-autocomplete-empty">No matching nodes</div>
+        <EmptyState size="list" className="mention-autocomplete-empty">No matching nodes</EmptyState>
       )}
       {address === null && results.map((r, i) => {
         const text = formatBlockLabel(r.block.content, r.ancestors)
@@ -441,7 +442,7 @@ export function MentionAutocomplete({
         + {createLabel}
       </button>
       {results.length === 0 && query !== '' && (
-        <div className="mention-autocomplete-empty">No results</div>
+        <EmptyState size="list" className="mention-autocomplete-empty">No results</EmptyState>
       )}
       {results.map((row, i) => {
         // The suggestion row and the inserted link carry the same label
@@ -531,7 +532,7 @@ export function TagAutocomplete({
         </button>
       )}
       {results.length === 0 && !showCreate && (
-        <div className="mention-autocomplete-empty">No tags yet</div>
+        <EmptyState size="list" className="mention-autocomplete-empty">No tags yet</EmptyState>
       )}
       {results.map((tag, i) => (
         <button

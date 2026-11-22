@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Icon } from '../Icon.js'
+import { EmptyState } from '../EmptyState.js'
 
 /*
  * The Settings pane's layout (design-system D92). Every section is built
@@ -105,5 +106,5 @@ export function SettingsRow({
 
 /** A list with nothing in it yet, in place of its rows. */
 export function SettingsEmpty({ children }: { children: ReactNode }) {
-  return <div className="settings-empty">{children}</div>
+  return <EmptyState className="settings-empty">{children}</EmptyState>
 }

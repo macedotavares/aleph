@@ -101,6 +101,7 @@ import '../styles/outliner.css'
 import { Icon } from './Icon.js'
 import { useSpellcheck } from '../lib/spellcheck.js'
 import { Button } from './buttons/Button.js'
+import { EmptyState } from './EmptyState.js'
 
 
 // A forwardRef, so `AnimatePresence mode="popLayout"` can reach the outgoing
@@ -1285,10 +1286,10 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, listsCalendar 
   return (
     <ListFilterContext.Provider value={filtered}>
       {orphansOnly && items.length === 0 && (
-        <div className="outliner-empty">No orphans.</div>
+        <EmptyState className="outliner-empty">No orphans.</EmptyState>
       )}
       {filtered !== null && !storedLoading && items.length === 0 && (
-        <div className="outliner-empty">No rows match the filter.</div>
+        <EmptyState className="outliner-empty">No rows match the filter.</EmptyState>
       )}
       {hoistedBlock?.kind === FIELDS_KIND && (
         // Hoisted into a tag's Fields: the fields it inherits come first

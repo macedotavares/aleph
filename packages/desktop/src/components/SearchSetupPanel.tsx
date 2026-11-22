@@ -15,6 +15,7 @@ import { CollapsibleBody } from './CollapsibleBody.js'
 import { SearchClauseRow } from './SearchClauseRow.js'
 import { DashedAddButton } from './buttons/DashedAddButton.js'
 import { formatPropertyName } from '../lib/property-display.js'
+import { EmptyState } from './EmptyState.js'
 
 // ---------------------------------------------------------------------------
 // Draft model (UI-flat) ↔ FilterNode (recursive AST)
@@ -747,9 +748,9 @@ export function SearchSetupPanel({ blockId, placementId, source, bare = false }:
               <div className="search-setup-error">{combinatorError}</div>
             )}
             {draft.clauses.length === 0 && (
-              <div className="search-setup-empty">
+              <EmptyState size="list" className="search-setup-empty">
                 No filters yet. Add one below.
-              </div>
+              </EmptyState>
             )}
             {draft.clauses.map((clause, index) => (
               <motion.div
@@ -884,8 +885,8 @@ function SemanticIndexNote() {
   const filling = status.total === 0 || status.indexed < status.total || status.indexing
   if (!filling) return null
   return (
-    <div className="search-setup-empty">
+    <EmptyState size="list" className="search-setup-empty">
       Indexing: {status.indexed.toLocaleString()} of {status.total.toLocaleString()} blocks
-    </div>
+    </EmptyState>
   )
 }

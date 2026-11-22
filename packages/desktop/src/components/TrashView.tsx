@@ -21,6 +21,7 @@ import { OutlinerShell } from "./outliner/OutlinerShell.js";
 import { ExpansionDepthBoundary } from "../contexts/ExpansionDepthContext.js";
 import { useScrollingFlag } from "../hooks/useScrollingFlag.js";
 import { Button } from './buttons/Button.js'
+import { EmptyState } from './EmptyState.js'
 
 // The Trash (TV1, docs/plans/trash-view.md): every trashed block, newest
 // first, listed from the index, which keeps their rows (EA4,
@@ -201,7 +202,7 @@ export function TrashView() {
         )}
       </div>
       {held.loaded && held.length === 0 && (
-        <div className="trash-empty">The trash is empty.</div>
+        <EmptyState size="list" className="trash-empty">The trash is empty.</EmptyState>
       )}
       {/* The rows need an outline's providers; children start folded. */}
       <OutlinerShell

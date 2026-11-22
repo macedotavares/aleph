@@ -3,6 +3,7 @@ import { rankByWords, type MapPin, type MapWorldSearch, type WorldPlace } from '
 import { searchWorld } from '../../lib/ipc.js'
 import { TextInput } from '../buttons/TextInput.js'
 import { Button } from '../buttons/Button.js'
+import { EmptyState } from '../EmptyState.js'
 
 // The map's search (docs/plans/map-section.md, part 4): a field at the map's
 // top left. Your places come first, at once, matched by the rule every
@@ -140,7 +141,7 @@ export function MapSearch({
       />
       {open && q !== '' && (
         <div id="map-search-results" className="map-search-results overlay-surface" role="listbox" aria-label="Places">
-          {yours.length === 0 && <div className="map-search-none">None of your places</div>}
+          {yours.length === 0 && <EmptyState size="list" className="map-search-none">None of your places</EmptyState>}
           {yours.map((pin, i) => (
             <button
               key={pin.id}
@@ -172,9 +173,9 @@ export function MapSearch({
                   </div>
                 </div>
               ) : worldPlaces === null ? (
-                <div className="map-search-none">Searching the world…</div>
+                <EmptyState size="list" className="map-search-none">Searching the world…</EmptyState>
               ) : worldPlaces.length === 0 ? (
-                <div className="map-search-none">Nothing in the world by that name</div>
+                <EmptyState size="list" className="map-search-none">Nothing in the world by that name</EmptyState>
               ) : (
                 worldPlaces.map((place, j) => {
                   const i = yours.length + j

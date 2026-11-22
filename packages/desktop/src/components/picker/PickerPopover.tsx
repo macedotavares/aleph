@@ -6,6 +6,7 @@ import { useFocusWhenPlaced } from '../../hooks/useFocusWhenPlaced.js'
 import { Icon } from '../Icon.js'
 import { TextInput } from '../buttons/TextInput.js'
 import { NEAR_LABEL, firstActive } from '../../lib/near-rows.js'
+import { EmptyState } from '../EmptyState.js'
 
 export interface PickerItem {
   id: string
@@ -131,7 +132,7 @@ export function PickerPopover({
           onKeyDown={onKeyDown}
         />
         {items !== null && list.length === 0 && (
-          <div className="picker-empty">{typeof emptyText === 'function' ? emptyText(answered) : emptyText}</div>
+          <EmptyState size="list" className="picker-empty">{typeof emptyText === 'function' ? emptyText(answered) : emptyText}</EmptyState>
         )}
         {list.map((item, index) => {
           const selected = isSelected?.(item) ?? false

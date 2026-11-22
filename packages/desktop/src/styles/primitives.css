@@ -550,8 +550,7 @@
    Empty state  (design-system D2)
    ────────────────────────────────────────────────────────────────────────── */
 
-.empty-state,
-.outliner-empty {
+.empty-state {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -562,6 +561,14 @@
   /* Never italic. It was used once for a placeholder here and reads as an
      apology rather than an invitation. */
   font-style: normal;
+}
+
+/* The list size (D140): inside a menu, a picker or a panel. A caller's class
+   says where it sits (centred, indented) and nothing of its look. */
+.empty-state--list {
+  display: block;
+  padding: var(--space-2) var(--space-4);
+  font-size: var(--type-caption-size);
 }
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -2032,10 +2039,8 @@
   font-variant-numeric: tabular-nums;
 }
 
-.settings-empty {
+.empty-state.settings-empty {
   padding-block: var(--space-4);
-  font-size: var(--type-body-size);
-  color: var(--ink-faint);
 }
 
 .settings-group-actions {

@@ -4,6 +4,7 @@ import { NEAR_LABEL, firstActive } from '../lib/near-rows.js'
 import { useOverlayLeave } from '../hooks/useOverlayLeave.js'
 import { Icon } from './Icon.js'
 import { TextInput } from './buttons/TextInput.js'
+import { EmptyState } from './EmptyState.js'
 
 /**
  * Cmd+K (K1, docs/plans/command-palette.md): the actions on offer, by name,
@@ -107,7 +108,7 @@ export function CommandPalette({
         </div>
         <div className="global-search-results">
           {shown.length === 0 ? (
-            <div className="global-search-empty">No actions</div>
+            <EmptyState size="list" className="global-search-empty">No actions</EmptyState>
           ) : grouped ? (
             ACTION_GROUPS.map((g) => {
               const inGroup = shown.filter((a) => a.group === g)
