@@ -156,6 +156,68 @@ test('a toast stays round', async () => {
   }
 })
 
+// A layer drawn by ::before or ::after is a squircle too (2026-11-22): a tag
+// chip's fill on hover is a `::before`, and it stayed round while the chip at
+// rest was a squircle, so its corners changed under the pointer.
+test('a ::before layer is a squircle: a tag chip keeps its corners on hover, and a segmented control is a squircle', async () => {
+  const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
+  const { page } = ws
+  try {
+    const layer = await page.evaluate(() => {
+      const style = document.createElement('style')
+      style.textContent = '#corners-probe-layer::before { content: ""; position: absolute; inset: 0; border-radius: 10px; }'
+      document.head.appendChild(style)
+      const el = document.createElement('div')
+      el.id = 'corners-probe-layer'
+      el.style.cssText = 'position:fixed;width:40px;height:40px'
+      document.body.appendChild(el)
+      const shape = getComputedStyle(el, '::before').getPropertyValue('corner-shape')
+      el.remove()
+      style.remove()
+      return shape
+    })
+    expect(layer, 'a ::before with a radius').toBe(SHAPE.squircle)
+
+    await gotoSection(page, 'Library')
+    const chip = page.locator('.block-tag:not(.block-tag--readonly)').first()
+    await expect(chip).toBeVisible()
+    for (const theme of THEMES) {
+      await setTheme(page, theme)
+      await page.mouse.move(1, 1)
+      await expectCorner(page, 'a tag chip at rest', chip, 'squircle', theme)
+      await chip.hover()
+      await page.waitForTimeout(300)
+      const fill = await chip.evaluate((node) => {
+        const s = getComputedStyle(node, '::before')
+        const b = node.getBoundingClientRect()
+        return { shape: s.getPropertyValue('corner-shape'), left: parseFloat(s.left), radius: Math.min(parseFloat(s.borderTopLeftRadius), b.height / 2) }
+      })
+      expect(fill.shape, `a tag chip's hover fill, ${theme}: its corner-shape`).toBe(SHAPE.squircle)
+      const box = (await chip.boundingBox())!
+      const cut = await cornerCut(page, { x: box.x + fill.left, y: box.y })
+      const expected = fill.radius * SQUIRCLE
+      console.log(`a tag chip's hover fill, ${theme}: squircle r ${fill.radius.toFixed(1)}, cut ${cut.toFixed(2)}, expected ${expected.toFixed(2)}`)
+      expect(Number.isNaN(cut), `a tag chip's hover fill, ${theme}: the corner has contrast with its ground`).toBe(false)
+      expect(Math.abs(cut - expected), `a tag chip's hover fill, ${theme}: the corner's cut ${cut.toFixed(2)}px against ${expected.toFixed(2)}px`).toBeLessThanOrEqual(0.75)
+    }
+    await page.mouse.move(1, 1)
+
+    // A segmented control: its track and its sliding mark. Read from the
+    // computed shape: the track's sunken fill sits too close to the pane's
+    // ground for a pixel reading to hold.
+    await page.keyboard.press('Meta+,')
+    await expect(page.locator('.settings-pane')).toBeVisible()
+    await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Sidebar' }).click()
+    const track = page.locator('.settings-pane .segmented-control').first()
+    await track.waitFor()
+    expect((await drawn(track)).shape, 'a segmented control\'s track').toBe(SHAPE.squircle)
+    expect((await drawn(track.locator('.segmented-mark'))).shape, 'a segmented control\'s mark').toBe(SHAPE.squircle)
+    await page.keyboard.press('Meta+,')
+  } finally {
+    await ws.close()
+  }
+})
+
 test('a box that is round on purpose says so, and the rest read squircle', async () => {
   const ws = await launchWith(`* Root\n${drawer('00000000-0000-0000-0000-000000000001')}** Home\n${drawer('00000000-0000-0000-0000-000000000008')}*** A row\n${drawer('co000000-0000-4000-a000-000000000001')}`)
   const { page } = ws

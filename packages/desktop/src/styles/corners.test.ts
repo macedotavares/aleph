@@ -105,9 +105,19 @@ describe('every corner follows the squircle', () => {
     expect(tokens).toMatch(/--radius-full:\s*999px;/)
   })
 
-  it('global.css sets the squircle once, on every box', () => {
+  it('global.css sets the squircle once, on every box and every ::before and ::after', () => {
     const global = stripComments(readFileSync(join(STYLES, 'global.css'), 'utf8'))
-    expect(global).toMatch(/:where\(\*,\s*\*::before,\s*\*::after\)\s*\{\s*corner-shape:\s*squircle;\s*\}/)
+    expect(global).toMatch(/:where\(\*\),\s*:where\(\*\)::before,\s*:where\(\*\)::after\s*\{\s*corner-shape:\s*squircle;\s*\}/)
+  })
+
+  // A pseudo-element can't sit inside `:where()` or `:is()`: the selector list
+  // forgives it by dropping it, so the rule silently skips every ::before and
+  // ::after (2026-11-22: a tag chip's hover fill, a `::before`, stayed round).
+  it('no ::before or ::after sits inside :where() or :is()', () => {
+    const inside = rules()
+      .filter(({ selector }) => /:(?:where|is)\([^)]*::/.test(selector))
+      .map(({ file, selector }) => `${file}: ${selector}`)
+    expect(inside, 'Write the pseudo-element after the parenthesis: `:where(*)::before`.').toEqual([])
   })
 
   it('what is round says so: a circle or a pill takes `corner-shape: round`', () => {

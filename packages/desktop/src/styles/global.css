@@ -1,6 +1,10 @@
 /* Every corner follows the squircle (D137); not inherited, so it is set on
-   every box at no weight, and a round thing says `round`. */
-:where(*, *::before, *::after) { corner-shape: squircle; }
+   every box and every ::before and ::after at no weight, and a round thing
+   says `round`. A pseudo-element can't sit inside `:where()`: the list drops
+   it, so each is written after the parenthesis. */
+:where(*),
+:where(*)::before,
+:where(*)::after { corner-shape: squircle; }
 
 html,
 body {
