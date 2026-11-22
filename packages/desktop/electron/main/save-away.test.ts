@@ -5,7 +5,9 @@
 // index's mark kept; a quit stops it and renders here; a job that fails
 // leaves the save to this process. History takes its version from Aleph's
 // copies, a computer that doesn't write the files holds them back, and a
-// rename's catch-up it met under way starts again and ends.
+// rename's catch-up it met under way starts again and ends. A file changed
+// outside Aleph while the job runs is never written over (LR1): the landing
+// finds it first, lands nothing, and the reload takes the edit in.
 //
 // The jobs host here runs each job in this process, a turn later, as the
 // real one runs it apart, its answer copied as a message between processes
@@ -14,7 +16,7 @@
 
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -27,12 +29,14 @@ import { HISTORY_REPO } from './history/workspace-history.js'
 import { asWindow } from './ipc/graph-changed.js'
 import { runOpenJob } from './open-job.js'
 import { readOrgFileState } from './org-file-state.js'
+import { renderFolder } from './org-sync/sync.js'
 import { writeFolderText } from './org-sync/test-support.js'
 import { runSaveJob, type SaveJob } from './save-job.js'
 import { deleteTag, updateBlock } from './services/blocks.js'
 import { applyOutlineEdit } from './services/outline-edit.js'
 import { orgWriteStaging } from './workspace-folder.js'
 import { workspaceIndexDir, workspaceKey } from './workspace-index.js'
+import { TRASH_FILE } from './workspace-trash.js'
 import type { JobResult, WorkspaceJob, WorkspaceJobs } from './workspace-jobs.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
 
@@ -57,6 +61,14 @@ const TAGGED =
   `* Root\n${drawer(ROOT_BLOCK_ID)}** Home\n${drawer(HOME_BLOCK_ID)}*** A note worth keeping\n${drawer(NOTE)}` +
   Array.from({ length: ROWS }, (_, i) => `*** Row ${i}  :proj:\n${drawer(row(i))}`).join('') +
   `** Tags\n${drawer('00000000-0000-0000-0000-000000000004')}*** proj\n${drawer(TAG)}`
+
+const PAGE = 'fd100000-0000-4000-a000-000000000003'
+const JANUARY = 'library/2026-01.org'
+/** `TAGGED` with a Library page made in January: a file the tag's delete leaves as it is. */
+const WITH_PAGE = TAGGED.replace(
+  '** Tags\n',
+  `** Library\n${drawer(LIBRARY_BLOCK_ID)}*** A page of January\n${drawer(PAGE, '', '[2026-01-05 Mon 09:00]')}** Tags\n`,
+)
 
 const NODE = 'fd200000-0000-4000-a000-000000000001'
 const FIELD = 'fd200000-0000-4000-a000-000000000002'
@@ -102,6 +114,11 @@ const ctx = (s: WorkspaceSession) => s.getCtx()!
 const marked = (s: WorkspaceSession) => readOrgFileState(ctx(s).db)!.dirty
 const divergence = (name = 'app') => existsSync(join(workspaceIndexDir(app(name), folder()), 'org-write-divergence.log'))
 const home = () => readFileSync(join(folder(), 'home.org'), 'utf8')
+const content = (s: WorkspaceSession, id: string) => ctx(s).db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(id) as string
+/** Every file as a render of the whole index writes it. */
+const fullRender = (s: WorkspaceSession) => Object.fromEntries(renderFolder(ctx(s).db).files)
+/** The folder's files the layout names: the trash file apart. */
+const written = () => Object.fromEntries(Object.entries(files()).filter(([path]) => path !== TRASH_FILE))
 /** What a save's job staged and nothing landed or removed. */
 const stagedLeft = (name = 'app') => {
   const staging = orgWriteStaging(workspaceIndexDir(app(name), folder()))
@@ -340,6 +357,161 @@ describe('a large save renders in the jobs process', () => {
     await landed()
     expect(divergence()).toBe(false)
     expect(error.mock.calls.filter(call => APART.test(String(call[0])))).toEqual([])
+    expect(tagLines()).toBe(0)
+  })
+
+  it('a file changed outside Aleph while the job runs keeps its edit: nothing of the flight lands, the reload takes it in, and its save writes the rest', { timeout: 30_000 }, async () => {
+    const jobs = hostHere()
+    const s = startOn(jobs.host)
+    await landed()
+    await settle(s)
+    const log = vi.spyOn(console, 'log')
+    const error = vi.spyOn(console, 'error')
+    deleteTag(ctx(s), 'proj')
+    jobs.hold()
+    await vi.advanceTimersByTimeAsync(1_100)
+    await landed()
+    expect(jobs.saves()).toHaveLength(1)
+    // The job staged Home's file, and its answer is on its way.
+    expect(stagedLeft().length).toBeGreaterThan(0)
+    expect(home()).toContain('* A note, typed\n')
+    // Home's file is edited in another app meanwhile.
+    writeFileSync(join(folder(), 'home.org'), home().replace('* A note, typed\n', '* A note, edited outside\n'))
+    jobs.release()
+    await answered()
+    // Nothing of the flight landed over it: the file loaded first, merged with
+    // what Aleph held, and the reload's save wrote the rest.
+    expect(home()).toContain('* A note, edited outside\n')
+    expect(content(s, NOTE)).toBe('A note, edited outside')
+    expect(tagLines()).toBe(0)
+    expect(rowsOnHome()).toBe(ROWS)
+    expect(logged(log, AWAY)).toBe(0)
+    expect(logged(log, /^\[org\] a large save found \d+ files? changed outside Aleph as it landed/u)).toBe(1)
+    expect(logged(log, /^\[org\] reloaded 1 file by heading .*merged with an unsaved edit, 0 conflicts/u)).toBe(1)
+    expect(marked(s)).toBe(false)
+    expect(stagedLeft()).toEqual([])
+    // Every file is what a render of the whole index writes.
+    expect(written()).toEqual(fullRender(s))
+    await vi.advanceTimersByTimeAsync(40_000)
+    await landed()
+    expect(divergence()).toBe(false)
+    expect(error.mock.calls.filter(call => APART.test(String(call[0])))).toEqual([])
+    expect(home()).toContain('* A note, edited outside\n')
+    expect(written()).toEqual(fullRender(s))
+  })
+
+  it('a file the job did not stage, changed outside while it runs, lets the save land, and loads after it', { timeout: 30_000 }, async () => {
+    rmSync(folder(), { recursive: true, force: true })
+    mkdirSync(folder(), { recursive: true })
+    writeFolderText(folder(), WITH_PAGE)
+    const january = () => readFileSync(join(folder(), JANUARY), 'utf8')
+    const jobs = hostHere()
+    const s = startOn(jobs.host)
+    await landed()
+    await settle(s)
+    const log = vi.spyOn(console, 'log')
+    const error = vi.spyOn(console, 'error')
+    expect(january()).toContain('* A page of January\n')
+    deleteTag(ctx(s), 'proj')
+    jobs.hold()
+    await vi.advanceTimersByTimeAsync(1_100)
+    await landed()
+    expect(jobs.saves()).toHaveLength(1)
+    // January's file, which the tag's delete never reaches, is edited in another app meanwhile.
+    writeFileSync(join(folder(), JANUARY), january().replace('* A page of January\n', '* A page, edited outside\n'))
+    jobs.release()
+    await answered()
+    // The save landed as any, and wrote nothing over the edit.
+    expect(logged(log, AWAY)).toBe(1)
+    expect(tagLines()).toBe(0)
+    expect(rowsOnHome()).toBe(ROWS)
+    expect(january()).toContain('* A page, edited outside\n')
+    expect(stagedLeft()).toEqual([])
+    // The watch's reload takes the edit in, with nothing of Aleph's pending.
+    await vi.advanceTimersByTimeAsync(6_000)
+    await landed()
+    expect(content(s, PAGE)).toBe('A page, edited outside')
+    expect(logged(log, /^\[org\] reloaded 1 file by heading /u)).toBe(1)
+    expect(logged(log, /merged with an unsaved edit/u)).toBe(0)
+    expect(january()).toContain('* A page, edited outside\n')
+    expect(marked(s)).toBe(false)
+    expect(written()).toEqual(fullRender(s))
+    await vi.advanceTimersByTimeAsync(40_000)
+    await landed()
+    expect(divergence()).toBe(false)
+    expect(error.mock.calls.filter(call => APART.test(String(call[0])))).toEqual([])
+  })
+
+  it('a file still being written outside as the job answers is waited for, then loaded, and nothing lands over it', { timeout: 30_000 }, async () => {
+    const jobs = hostHere()
+    const s = startOn(jobs.host)
+    await landed()
+    await settle(s)
+    const log = vi.spyOn(console, 'log')
+    const error = vi.spyOn(console, 'error')
+    deleteTag(ctx(s), 'proj')
+    jobs.hold()
+    await vi.advanceTimersByTimeAsync(1_100)
+    await landed()
+    expect(jobs.saves()).toHaveLength(1)
+    // Another app is half way through writing Home's file: its last line has no end yet.
+    const edited = home().replace('* A note, typed\n', '* A note, edited outside\n')
+    writeFileSync(join(folder(), 'home.org'), edited.slice(0, -1))
+    jobs.release()
+    await answered()
+    // Nothing landed, here or from the job: the files wait as they are, and the index keeps its mark.
+    expect(home()).toBe(edited.slice(0, -1))
+    expect(tagLines()).toBe(ROWS)
+    expect(marked(s)).toBe(true)
+    expect(stagedLeft()).toEqual([])
+    expect(logged(log, AWAY)).toBe(0)
+    // The write outside ends: the file loads, merged, and the save writes the rest.
+    writeFileSync(join(folder(), 'home.org'), edited)
+    await vi.advanceTimersByTimeAsync(1_100)
+    await landed()
+    expect(home()).toContain('* A note, edited outside\n')
+    expect(content(s, NOTE)).toBe('A note, edited outside')
+    expect(tagLines()).toBe(0)
+    expect(rowsOnHome()).toBe(ROWS)
+    expect(marked(s)).toBe(false)
+    expect(written()).toEqual(fullRender(s))
+    await vi.advanceTimersByTimeAsync(40_000)
+    await landed()
+    expect(divergence()).toBe(false)
+    expect(error.mock.calls.filter(call => APART.test(String(call[0])))).toEqual([])
+  })
+
+  it('a quit while the job runs, with a file changed outside meanwhile, merges the two as any quit does', { timeout: 30_000 }, async () => {
+    const jobs = hostHere()
+    const s = startOn(jobs.host)
+    await landed()
+    await settle(s)
+    deleteTag(ctx(s), 'proj')
+    jobs.hold()
+    await vi.advanceTimersByTimeAsync(1_100)
+    await landed()
+    expect(jobs.saves()).toHaveLength(1)
+    writeFileSync(join(folder(), 'home.org'), home().replace('* A note, typed\n', '* A note, edited outside\n'))
+    const error = vi.spyOn(console, 'error')
+    s.close()
+    open.splice(0)
+    // The quit stopped the job and rendered nothing over the edit: the merge holds both.
+    expect(home()).toContain('* A note, edited outside\n')
+    expect(tagLines()).toBe(0)
+    expect(rowsOnHome()).toBe(ROWS)
+    expect(stagedLeft()).toEqual([])
+    jobs.release()
+    await landed()
+    // And the next launch loads the merge, and finds the index and the files in step.
+    const again = startOn(hostHere().host)
+    await landed()
+    expect(content(again, NOTE)).toBe('A note, edited outside')
+    expect(marked(again)).toBe(false)
+    await vi.advanceTimersByTimeAsync(70_000)
+    await landed()
+    expect(divergence()).toBe(false)
+    expect(error.mock.calls.filter(call => APART.test(String(call[0])))).toEqual([])
+    expect(home()).toContain('* A note, edited outside\n')
     expect(tagLines()).toBe(0)
   })
 

@@ -88,6 +88,7 @@ import {
   recordOf,
   stamped,
   stageTextsSync,
+  stampsOf,
   unstage,
   withChanges,
   writeOrgFiles,
@@ -1277,6 +1278,17 @@ export function createWorkspaceSession(
      * and renders here. A write made meanwhile is the next save's, and the
      * index keeps its mark. False when the next render takes the folder
      * whole, which stays here (E47).
+     *
+     * A file changed outside Aleph while the job ran is never written over
+     * (LR1): the job renders from the index and reads no file, so the
+     * landing asks first, as a save here does before it renders. With one
+     * of the files it staged changed, nothing of the flight lands: the
+     * writer takes its record back, the file loads through the reload in
+     * place, merged with what Aleph holds, and the reload's save renders
+     * again. One the job did not stage is the watch's to load, after the
+     * landing. A flight stopped for a save here (`finish`) asks about the
+     * whole folder, and leaves the edit to the merge its caller, or the
+     * save it arms, takes next.
      */
     const saveAway = (by: HistoryWriter): boolean => {
       if (jobs === undefined) return false
@@ -1292,15 +1304,27 @@ export function createWorkspaceSession(
       const label = `j${++flights}`
       const run = jobs.run({ kind: 'save', dir, staging, label, ...ask, writes: role.writing })
       const named = ask.recorded.changed.length + ask.recorded.parents.length
+      /** Nothing of the flight lands: the job stopped, what it staged removed, and its record the writer's again, with whatever was written since. */
+      const takeBack = () => {
+        flight = null
+        run.stop()
+        dropStaged(label)
+        from.giveBack(ask)
+        dirty = true
+      }
       const mine = {
         finish: () => {
           if (flight !== mine) return
-          flight = null
-          run.stop()
-          dropStaged(label)
-          // Its writes are the render's below, with whatever was written since.
-          from.giveBack(ask)
-          dirty = true
+          takeBack()
+          // A file changed outside Aleph since the job started: nothing is
+          // rendered over it. Whoever asked for the landing reads the folder
+          // next and takes the merge (a reload, a quit); the save armed here
+          // takes it otherwise.
+          if (role.writing && outside().size > 0) {
+            saveOwed = true
+            afterFlight()
+            return
+          }
           save(by, true)
         },
       }
@@ -1325,6 +1349,22 @@ export function createWorkspaceSession(
             return here()
           }
           const { files, trash, unwritten } = saved
+          // A file the landing would write, changed outside Aleph while the
+          // job ran (LR1): it loads first, and its reload's save writes what
+          // the job rendered, and what the merge made of it.
+          const met = role.writing ? outsideAmong(files.filter(file => file.changed).map(file => file.path)) : 0
+          if (met > 0) {
+            console.log(`[org] a large save found ${met} ${met === 1 ? 'file' : 'files'} changed outside Aleph as it landed; nothing of it is written, and the reload goes first`)
+            takeBack()
+            try {
+              saveOrMerge(false)
+            } catch (err) {
+              console.error('[org] background sync failed:', err)
+            }
+            // A reload that waits for a write still in progress outside landed nothing.
+            if (flight === null) afterFlight()
+            return
+          }
           const staged: StagedTexts = { files: new Map(saved.staged?.files ?? []), copies: new Map(saved.staged?.copies ?? []) }
           // Every file as the save leaves the folder, against a full render,
           // as `save` compares: a landing no write has passed, with no
@@ -1773,6 +1813,23 @@ export function createWorkspaceSession(
      */
     const outside = (listing = listOrgFiles(folder), blobs?: Map<string, string>, found?: Map<string, Uint8Array>): Map<string, string | null> =>
       changedFiles(folder, readOrgFileRecords(db), namedByLayout, listing, (path, r) => recordFound(db, new Map([[path, r]]), []), blobs, found)
+
+    /**
+     * How many of `paths` changed outside Aleph since it last wrote them:
+     * those files alone, each read only where its size or time moved, as
+     * `outside` reads the folder. What a large save's landing asks of the
+     * files it would write (EA15b part 3).
+     */
+    const outsideAmong = (paths: readonly string[]): number => {
+      if (paths.length === 0) return 0
+      const all = readOrgFileRecords(db)
+      const records = new Map<string, OrgFileRecord>()
+      for (const path of paths) {
+        const record = all.get(path)
+        if (record !== undefined) records.set(path, record)
+      }
+      return changedFiles(folder, records, namedByLayout, stampsOf(folder, paths), (path, r) => recordFound(db, new Map([[path, r]]), [])).size
+    }
 
     /** A file of the folder's text, null when it holds none. */
     const readFolderFile = (path: string): string | null => {

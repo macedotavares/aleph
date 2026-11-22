@@ -71,6 +71,16 @@ export function listOrgFiles(dir: string): Map<string, OrgFileStamp> {
   return out
 }
 
+/** The size and time of each of `paths` the folder holds: a listing of those files alone. */
+export function stampsOf(dir: string, paths: Iterable<string>): Map<string, OrgFileStamp> {
+  const out = new Map<string, OrgFileStamp>()
+  for (const path of paths) {
+    const stat = statSync(join(dir, path), { throwIfNoEntry: false })
+    if (stat?.isFile() === true) out.set(path, { size: stat.size, mtimeMs: stat.mtimeMs })
+  }
+  return out
+}
+
 /** The texts of `paths`, read from the folder. */
 export function readOrgTexts(dir: string, paths: Iterable<string>): Map<string, string> {
   const out = new Map<string, string>()
