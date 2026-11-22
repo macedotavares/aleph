@@ -72,3 +72,21 @@ export function blendTagTints(tints: readonly string[]): string | null {
   }
   return mixed
 }
+
+/**
+ * The fill of a bullet's halo for a row with several tags (the backlog's
+ * 01a1fe5d-4, your spec): a conic gradient through the tags' colours, in the
+ * order they stand on the row, evenly spaced from 12 o'clock, the first
+ * colour repeated as the last stop so the circle closes with no seam, and
+ * blended in oklab, where far-apart hues keep an even brightness. Each stop
+ * is the tint at the halo's step (`--halo-l`, the bullet's ladder,
+ * `outliner.css`), as the glyph takes it, so one tag's halo and a mix's are
+ * the same weight. Null for fewer than two tints: one tag's halo is a solid
+ * disc in its colour, which the glyph's own colour already draws.
+ */
+export function haloGradient(tints: readonly string[]): string | null {
+  if (tints.length < 2) return null
+  const stop = (tint: string) => `oklch(from ${tint} var(--halo-l) c h)`
+  const stops = [...tints, tints[0]!].map(stop)
+  return `conic-gradient(in oklab from 0deg, ${stops.join(', ')})`
+}

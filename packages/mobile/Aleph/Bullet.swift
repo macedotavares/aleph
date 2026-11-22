@@ -19,6 +19,9 @@ struct Bullet: View {
     let glyph: Glyph
     /// A tagged row's tint, in place of the ghost ink.
     var tint: Color?
+    /// A row with several coloured tags: the ring its halo is drawn as, from
+    /// 12 o'clock (`TagColors.halo`), in place of the one mixed tint.
+    var haloStops: [Gradient.Stop]?
     var closedWithContent = false
 
     // The glyphs follow the text's size, as the desktop's em-sized bullet does.
@@ -29,9 +32,9 @@ struct Bullet: View {
     var body: some View {
         ZStack {
             Circle()
-                .fill(solid.opacity(0.3))
+                .fill(haloFill)
                 .frame(width: disc, height: disc)
-                .opacity(closedWithContent ? 1 : 0)
+                .opacity(closedWithContent ? 0.3 : 0)
             switch glyph {
             case .dot:
                 Circle().fill(solid).frame(width: dot, height: dot)
@@ -59,6 +62,13 @@ struct Bullet: View {
     }
 
     private var solid: Color { tint ?? Ink.ghost }
+
+    /// The halo's fill: the glyph's colour, or the ring through the row's tags'.
+    /// SwiftUI's angle 0 is 3 o'clock; -90 starts the ring at the top.
+    private var haloFill: AnyShapeStyle {
+        guard let haloStops else { return AnyShapeStyle(solid) }
+        return AnyShapeStyle(AngularGradient(stops: haloStops, center: .center, angle: .degrees(-90)))
+    }
 
     private func line(_ symbol: String) -> some View {
         Image(systemName: symbol)

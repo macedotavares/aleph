@@ -124,6 +124,44 @@ export async function mainColour(page: Page, area: Clip): Promise<Rgb> {
   }, png.toString('base64'))
 }
 
+/** Every pixel of `area` at the device's scale: `at(x, y)` takes the page's CSS px. */
+export interface Pixels {
+  /** The area's origin, whole CSS px: the clip actually read. */
+  x: number
+  y: number
+  /** Device pixels a CSS px holds. */
+  scale: number
+  at: (cssX: number, cssY: number) => Rgb
+}
+
+/** The pixels of `area`, for a test that samples a mark at points (a gradient's seam). */
+export async function pixelsIn(page: Page, area: Clip): Promise<Pixels> {
+  const x = Math.floor(area.x)
+  const y = Math.floor(area.y)
+  const clip = { x, y, width: Math.ceil(area.x + area.width) - x, height: Math.ceil(area.y + area.height) - y }
+  const png = await page.screenshot({ clip, scale: 'device', caret: 'initial', animations: 'disabled' })
+  const read = await page.evaluate(async (b64) => {
+    const bytes = Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0))
+    const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
+    const g = canvas.getContext('2d')!
+    g.drawImage(bitmap, 0, 0)
+    return { width: bitmap.width, data: Array.from(g.getImageData(0, 0, bitmap.width, bitmap.height).data) }
+  }, png.toString('base64'))
+  const scale = read.width / clip.width
+  return {
+    x,
+    y,
+    scale,
+    at: (cssX, cssY) => {
+      const px = Math.min(read.width - 1, Math.max(0, Math.floor((cssX - x) * scale)))
+      const py = Math.max(0, Math.floor((cssY - y) * scale))
+      const i = (py * read.width + px) * 4
+      return [read.data[i]!, read.data[i + 1]!, read.data[i + 2]!] as const
+    },
+  }
+}
+
 /** A colour in OKLab: lightness, then the two colour axes. */
 function oklab(rgb: Rgb): [number, number, number] {
   const [r, g, b] = rgb.map((c) => {

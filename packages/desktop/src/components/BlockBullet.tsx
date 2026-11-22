@@ -3,6 +3,7 @@ import { useCallback, useRef } from 'react'
 import type { CSSProperties } from 'react'
 import { isLineGlyph, type BulletGlyph } from '../lib/bullet-glyph.js'
 import { BulletShape } from './BulletShape.js'
+import { haloGradient } from '../lib/tag-tint.js'
 import type { OpenKeys } from '../hooks/useOpenElsewhere.js'
 
 interface BlockBulletProps {
@@ -37,6 +38,10 @@ interface BlockBulletProps {
   // wrapper: the tinted rules read it and fall back to the accent when it is
   // unset (docs/plans/tag-colours.md). Several tags arrive as one blend.
   tint?: string | undefined
+  // The row's tags' colours one by one, in the order they stand on the row
+  // (`tint` is their blend): with two or more, the halo's fill is a conic
+  // gradient through them (`haloGradient`). The glyph keeps `tint`.
+  tints?: readonly string[] | undefined
   // Drop the pointer cursor on hover. Used by the in-place portal panel,
   // where the bullet's single-click toggle is suppressed and there's no
   // useful interaction to advertise.
@@ -64,6 +69,7 @@ export function BlockBullet({
   tinted = false,
   templated = false,
   tint,
+  tints,
   passive = false,
   inert = false,
 }: BlockBulletProps) {
@@ -160,6 +166,7 @@ export function BlockBullet({
   // `data-collapsed` name the drawing for the drag layer and the specs, so
   // neither reads it off the SVG's geometry.
   const halo = (hasContent ?? hasHiddenContent) && collapsed
+  const haloFill = halo && tints !== undefined ? haloGradient(tints) : null
   const bulletClasses = ['outline-item-bullet']
   if (isLineGlyph(glyph)) bulletClasses.push('is-line')
   if (passive) bulletClasses.push('is-passive')
@@ -173,7 +180,7 @@ export function BlockBullet({
         {...(halo ? { 'data-collapsed': '' } : {})}
         onMouseDown={inert ? undefined : handleMouseDown}
       >
-        <BulletShape glyph={glyph} halo={halo} />
+        <BulletShape glyph={glyph} halo={halo} haloFill={haloFill} />
       </span>
     </span>
   )

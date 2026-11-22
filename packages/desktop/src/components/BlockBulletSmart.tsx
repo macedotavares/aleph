@@ -22,6 +22,8 @@ interface BlockBulletSmartProps {
   templated?: boolean
   // The tag's colour for the bullet. Forwarded to BlockBullet.
   tint?: string | undefined
+  // The tags' colours one by one, for the halo. Forwarded to BlockBullet.
+  tints?: readonly string[] | undefined
   // Override the key under which collapse state is stored. Defaults to the
   // bare blockId. Property-value renderings pass a `propvalue:<value-id>`
   // key so their collapse state is scoped to the value field rather than
@@ -46,6 +48,7 @@ export function BlockBulletSmart({
   tinted,
   templated,
   tint,
+  tints,
   collapseKey,
   passive,
 }: BlockBulletSmartProps) {
@@ -63,6 +66,7 @@ export function BlockBulletSmart({
       tinted={tinted}
       templated={templated}
       tint={tint}
+      tints={tints}
       passive={passive}
     />
   )

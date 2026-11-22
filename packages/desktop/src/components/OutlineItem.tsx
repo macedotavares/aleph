@@ -575,24 +575,28 @@ function OutlineItemRow({
   // a tag with none yet; a row with no tags that a template seeded takes the
   // template's tag colour. Undefined leaves the bullet on the accent.
   const tagColors = useTagColors()
-  const ownTint = useMemo((): string | undefined => {
+  // The tints themselves, one a tag, in the order the tags stand on the row:
+  // the halo draws them as a gradient (`haloGradient`), the glyph their blend.
+  const ownTints = useMemo((): readonly string[] => {
     const ownName = tagColors.byId.get(item.block.id)
     const ownColor = ownName === undefined ? undefined : tagColors.byName.get(ownName)
-    if (ownColor !== undefined) return tagTintVar(ownColor)
+    if (ownColor !== undefined) return [tagTintVar(ownColor)]
     if (tags.length > 0) {
       const tints: string[] = []
       for (const tag of tags) {
         const color = tagColors.byName.get(tag)
         if (color !== undefined) tints.push(tagTintVar(color))
       }
-      return blendTagTints(tints) ?? undefined
+      return tints
     }
     const templateColor = item.block.templateTag ? tagColors.byName.get(item.block.templateTag) : undefined
-    return templateColor === undefined ? undefined : tagTintVar(templateColor)
+    return templateColor === undefined ? [] : [tagTintVar(templateColor)]
   }, [tagColors, item.block.id, tags, item.block.templateTag])
+  const ownTint = useMemo((): string | undefined => blendTagTints(ownTints) ?? undefined, [ownTints])
   // Where the row shows can colour its bullet alone (a field's name in a
   // Properties table, its tag's colour); a pill keeps the row's own.
   const bulletTint = decoration.bulletTint ?? ownTint
+  const bulletTints = decoration.bulletTint === undefined ? ownTints : undefined
 
   const closeTagInput = useCallback(() => {
     setTagInputOpen(false)
@@ -3813,6 +3817,7 @@ function OutlineItemRow({
               tinted={tags.length > 0}
               templated={!!item.block.templateTag}
               tint={bulletTint}
+              tints={bulletTints}
               collapseKey={effectiveCollapseKey}
               passive={isInNonCollapsibleHost}
             />
@@ -3921,6 +3926,7 @@ function OutlineItemRow({
           tinted={tags.length > 0 || isLiveTag || decoration.bulletTint !== undefined}
           templated={!!item.block.templateTag}
           tint={bulletTint}
+          tints={bulletTints}
           collapseKey={effectiveCollapseKey}
           passive={isInNonCollapsibleHost}
         />

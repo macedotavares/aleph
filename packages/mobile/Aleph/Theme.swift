@@ -101,6 +101,52 @@ nonisolated enum TagColors {
         return Color(light: bulletOf(light, ghost: ghostLight).hex, dark: bulletOf(dark, ghost: ghostDark).hex)
     }
 
+    /// One stop of the halo's ring: where it stands round the circle, 0 at 12
+    /// o'clock to 1 back at it, and its colour in each theme, `0xrrggbb`.
+    struct HaloStop: Equatable {
+        let location: Double
+        let light: UInt32
+        let dark: UInt32
+    }
+
+    /// The stops drawn between two tags' colours, so the ring reads as smooth
+    /// as the desktop's: `AngularGradient` blends in sRGB, and the desktop
+    /// blends `in oklab`, so each stretch is cut into this many and every
+    /// cut is mixed in OKLab here.
+    private static let haloSteps = 12
+
+    /// A closed row's halo as the desktop draws it (`haloGradient`,
+    /// backlog 01a1fe5d-4): with two tags or more that have a colour, a ring
+    /// through their bullet colours, in the order the tags stand on the row,
+    /// evenly spaced from 12 o'clock, the first colour again at the end so it
+    /// closes with no seam, each stretch mixed in OKLab. Nil for fewer than
+    /// two: the halo is then the bullet's own colour.
+    static func haloRing(_ values: [String?]) -> [HaloStop]? {
+        let tints = values.compactMap { $0.flatMap(tint) }
+        guard tints.count > 1 else { return nil }
+        let light = tints.map { bulletOf($0.light, ghost: ghostLight) }
+        let dark = tints.map { bulletOf($0.dark, ghost: ghostDark) }
+        var stops: [HaloStop] = []
+        for i in 0..<tints.count {
+            let next = (i + 1) % tints.count
+            for j in 0..<haloSteps {
+                let t = Double(j) / Double(haloSteps)
+                stops.append(HaloStop(
+                    location: (Double(i) + t) / Double(tints.count),
+                    light: OKLCH.mixedInLab(light[i], t, light[next]).hex,
+                    dark: OKLCH.mixedInLab(dark[i], t, dark[next]).hex
+                ))
+            }
+        }
+        stops.append(HaloStop(location: 1, light: light[0].hex, dark: dark[0].hex))
+        return stops
+    }
+
+    /// The ring as SwiftUI takes it.
+    static func halo(_ values: [String?]) -> [Gradient.Stop]? {
+        haloRing(values)?.map { Gradient.Stop(color: Color(light: $0.light, dark: $0.dark), location: $0.location) }
+    }
+
     /// A tag's tint in each theme, the colour its chip's name takes: one of
     /// the twelve's, or one of your own's. Nil for no colour.
     static func tint(_ value: String) -> (light: OKLCH, dark: OKLCH)? {
@@ -179,6 +225,18 @@ nonisolated struct OKLCH: Sendable, Equatable {
         var h = a.h + d * (1 - share)
         if h < 0 { h += 360 } else if h >= 360 { h -= 360 }
         return OKLCH(l: a.l * share + b.l * (1 - share), c: a.c * share + b.c * (1 - share), h: h)
+    }
+
+    /// CSS's `color-mix(in oklab, a, b)` at `t` of the way from `a` to `b`:
+    /// lightness and both colour axes by share, with no turn of the hue, so
+    /// two far-apart hues pass through a muted colour as the gradient's do.
+    static func mixedInLab(_ a: OKLCH, _ t: Double, _ b: OKLCH) -> OKLCH {
+        let (ar, br) = (a.rad, b.rad)
+        let l = a.l + (b.l - a.l) * t
+        let x = a.c * cos(ar) + (b.c * cos(br) - a.c * cos(ar)) * t
+        let y = a.c * sin(ar) + (b.c * sin(br) - a.c * sin(ar)) * t
+        let h = atan2(y, x) * 180 / .pi
+        return OKLCH(l: l, c: (x * x + y * y).squareRoot(), h: h < 0 ? h + 360 : h)
     }
 
     /// CSS's `color-mix(in oklab, tint share, ground)`: a wash of the tint on the ground.

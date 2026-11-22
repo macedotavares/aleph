@@ -125,7 +125,7 @@ struct RowView: View {
 
     private var bullet: some View {
         let content = !row.cycle && (row.holds ?? Outline.hasContent(node))
-        return Bullet(glyph: glyph, tint: tint, closedWithContent: content && !isOpen)
+        return Bullet(glyph: glyph, tint: tint, haloStops: haloStops, closedWithContent: content && !isOpen)
             .frame(height: line)
             .frame(width: 24, alignment: .leading)
             .padding(.trailing, 4)
@@ -182,6 +182,15 @@ struct RowView: View {
         if let tag = graph.derived.tagOf[row.node] { return TagColors.paint(graph.snapshot?.tags[tag]?.color).bullet }
         guard let names = shown.tags, !names.isEmpty else { return nil }
         return TagColors.bullet(names.map { graph.snapshot?.tags[$0]?.color })
+    }
+
+    /// The halo of a row with several coloured tags: a ring through their
+    /// colours in the order they stand on the row (`TagColors.halo`), as the
+    /// desktop's. Nil for a tag's own row, one tag or none: the halo is then
+    /// the bullet's tint.
+    private var haloStops: [Gradient.Stop]? {
+        guard graph.derived.tagOf[row.node] == nil, let names = shown.tags else { return nil }
+        return TagColors.halo(names.map { graph.snapshot?.tags[$0]?.color })
     }
 }
 

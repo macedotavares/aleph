@@ -128,12 +128,35 @@
   align-items: center;
   justify-content: center;
   border-radius: var(--radius-md);
+  /* The halo sits in it (below), and the lightness its gradient's stops take. */
+  position: relative;
+  --halo-l: var(--ink-ghost-l);
+}
+.outline-item-bullet.is-line {
+  --halo-l: var(--ink-faint-l);
 }
 
 /* The disc behind the glyph of a collapsed row that hides content (D30):
-   the glyph's own colour, faint, so a tinted bullet tints its disc too. */
+   the glyph's own colour, faint, so a tinted bullet tints its disc too.
+   An element, not an SVG circle, which can't take a gradient: a row with
+   several tags sets its `background` inline to a conic gradient through
+   their colours (`haloGradient`, 01a1fe5d-4), its stops at `--halo-l`, the
+   step the glyph itself is at. 16px, centred on the glyph's box. */
 .outline-item-bullet-halo {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  corner-shape: round;
+  background: currentColor;
   opacity: 0.3;
+  pointer-events: none;
+}
+/* The glyph draws above it. */
+.outline-item-bullet > svg {
+  position: relative;
 }
 
 /* Non-interactive bullet — used as the headline of a non-collapsible host
@@ -314,6 +337,11 @@ body.outliner-dnd-active * {
 .outline-item-bullet:hover,
 .outline-item-row:focus-within > .outline-item-toggle > .outline-item-bullet[data-glyph] {
   color: var(--bullet-active);
+  --halo-l: var(--ink-faint-l);
+}
+.outline-item-bullet.is-line:hover,
+.outline-item-row:focus-within > .outline-item-toggle > .outline-item-bullet.is-line[data-glyph] {
+  --halo-l: var(--ink-muted-l);
 }
 
 /* Block context menu — portalled to <body>, opened on right-click of any

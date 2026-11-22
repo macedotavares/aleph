@@ -180,6 +180,40 @@ private func node(titled title: String) -> String {
     #expect(TagColors.tint("nonsense") == nil)
 }
 
+// A closed row with several coloured tags draws its halo as a ring through
+// their colours (backlog 01a1fe5d-4): from 12 o'clock, evenly spaced, the
+// first colour again at the end so it closes with no seam, each stretch mixed
+// in OKLab. One tag, or none with a colour, keeps the bullet's own tint.
+@Test func aHaloRingClosesOnItsFirstColourAndMixesInOKLab() {
+    #expect(TagColors.haloRing([]) == nil)
+    #expect(TagColors.haloRing(["red"]) == nil)
+    #expect(TagColors.haloRing(["red", nil, "nonsense"]) == nil)
+
+    let ring = TagColors.haloRing(["red", "green", "blue"])!
+    // One run of steps a tag, and the closing stop.
+    #expect(ring.count == 3 * 12 + 1)
+    #expect(ring.first!.location == 0 && ring.last!.location == 1)
+    // The seam: the ring ends on the colour it begins with, in both themes.
+    #expect(ring.last!.light == ring.first!.light && ring.last!.dark == ring.first!.dark)
+    // Evenly spaced, and in order.
+    #expect(zip(ring, ring.dropFirst()).allSatisfy { $0.location < $1.location })
+    #expect(abs(ring[12].location - 1.0 / 3) < 1e-9 && abs(ring[24].location - 2.0 / 3) < 1e-9)
+    // Each tag's colour stands at its place, near the ghost's lightness (a strong tint is clipped into sRGB).
+    let first = OKLCH(hex: ring[0].light), second = OKLCH(hex: ring[12].light), third = OKLCH(hex: ring[24].light)
+    #expect(abs(first.l - second.l) < 0.08 && abs(second.l - third.l) < 0.08)
+    #expect(abs(first.h - second.h) > 30 && abs(second.h - third.h) > 30)
+
+    // Between two colours the mix is OKLab's straight line, not oklch's
+    // turn of the hue: the middle of a red and a green is a muted colour.
+    let a = OKLCH(l: 0.78, c: 0.2, h: 22), b = OKLCH(l: 0.78, c: 0.14, h: 148)
+    let mid = OKLCH.mixedInLab(a, 0.5, b)
+    let expectedA = 0.2 * cos(22 * Double.pi / 180) * 0.5 + 0.14 * cos(148 * Double.pi / 180) * 0.5
+    let expectedB = 0.2 * sin(22 * Double.pi / 180) * 0.5 + 0.14 * sin(148 * Double.pi / 180) * 0.5
+    #expect(abs(mid.c - (expectedA * expectedA + expectedB * expectedB).squareRoot()) < 1e-9)
+    #expect(mid.c < OKLCH.mix(a, 0.5, b).c)
+    #expect(OKLCH.mixedInLab(a, 0, b).hex == a.hex && OKLCH.mixedInLab(a, 1, b).hex == b.hex)
+}
+
 // A place's page lists Made here, the notes made there, newest first, as the
 // Mac's does (backlog 01a1ec4c-d1e4): the fixture's step was made at Project,
 // which stands in for a place.
