@@ -2486,6 +2486,285 @@ What part 4's measure left, for the planner. Each names its finding in "Part 4, 
 7. **The 2,201 ms hold after a sliced reload's commit,** profiled first.
 8. **A try's reads and plan off the main process,** if the plan allows (1.5 s at 100k, the 834 MB heap), with E53 and E54 beside them (a page added, 2,050 ms).
 
+### Part 5b, E34: each list's rows are kept in the index, a window counts in from the list's nearer end, and a page read ahead takes its first window (planned 2026-11-22)
+
+A long list is one past 500 rows: the Library, a page someone pasted or imported thousands of rows into, a long day. Since EA10 its page reads it by window, a few hundred rows at a time, with the list's length beside them. Today that length is counted from every row of the list at each read, and so is the count a row shows of its own list. The budgets are 250 ms for a gesture or a hold of the main process and 50 ms for a background step. For scale, a frame is 16 ms and a delay feels slow from about 100 ms.
+
+What changes for you: nothing you see at your size. Your Library holds about 1,800 pages and its count takes a millisecond. At a million nodes the Library would hold about 280,000 pages: its first open after a launch freezes Aleph for 0.5 to 0.7 s today, and a page of 10,000 rows opened from a link is read whole before it shows (77 ms, and 0.8 s at 100,000 rows). After this part both read one kept row and a window of 500. One thing does change in the window: a page of more than 500 rows opened from a link, a crumb, Back or Cmd+K holds its first 500 rows and reads the rest as you scroll, as Home and the Library already do. One migration of the index (v43), filled by itself. `LOAD_VERSION` stays. Nothing changes in the folder's files. Desktop only.
+
+No question blocks the build. One bug was seen on main on the way and is not diagnosed (F14, below): it is the main session's to file.
+
+#### Read and measured
+
+**What ran (2026-11-22, in two scratch worktrees at 01db9177, removed after; results kept in `/private/tmp/claude-501/-Users-migueltavares-Documents-claude-aleph/1b98bc45-2aa6-4983-8177-91c9f7e5ba9a/scratchpad/ea15b-5b/results/`):**
+1. A new probe, `long-lists.spec.ts` (modelled on `audit/large-write.spec.ts`), on a scratch build of main and of the prototype, at 28k (36,005 blocks) and 56k (71,449), showoff grown from a copy of the folder as it stood (8,175 blocks). Each grown folder got one page more, "A long list", of 5,000 and 10,000 plain rows in your order (`add-long-list.mjs`), since growing repeats the Library and the calendar and makes no long list of its own. The probe opens the Library, the long page, the most used tag's page, the node the most values name and a search node; reads windows of the first two at their start and end through `read_children_windows`; makes a row at the long page's end; relaunches on the kept index and opens both again. For each it records every hold of the main process, each call's time, the statements by time, and a CPU profile.
+2. A bench on SQLite alone under Aleph's own binary as Node (`bench.cjs`): the three tables with their indexes, a list of 28,000, 140,000 and 280,000 rows in an index of 112,000, 560,000 and 1,120,000 blocks (the Library's share at 100k, 500k and a million), and one list of 1,000,000 rows. It times each read of today and of the prototype, on a connection just opened and five times after.
+3. Benches of what the triggers add to a write (`trigger-bench*.cjs`) and of a kept order's columns crossing from the search thread (`columns-bench.cjs`).
+4. A prototype (`prototype.patch`, 17 files; it still applied on main at fc491473), probed in two builds: the table and its nine triggers, the load's fill, the reads, the page read ahead by window, and in the second build the count from both ends by stretches. Unit tests on its last state: 18 files, 429 tests pass, the walks of step 2 among them; `load-version.test.ts` fails by its digest alone, which moves as planned (decision 8). E2E on its builds: 27 tests pass on the first (`e2e/long-lists.spec.ts`, `windowed-outline.spec.ts`, `hoist-return.spec.ts`, `crumb-fold.spec.ts` and the new case), 22 on the second (the first two and the new case).
+5. The new counting test and the new e2e case both fail on main and pass on the prototype. A check of SQLite's order at a block's delete (`order-check.cjs`, decision 6).
+
+How the numbers were taken: the counters on (`ALEPH_AUDIT=1`), a profiler sampling every 500 µs, search by meaning off (the model set aside), no second computer. The profiler's own start and stop hold the main process 30 to 45 ms in every measure, so a hold under 50 ms here is the floor.
+
+**Not run: the probe at 100k.** A simulator another session booted stayed up through the planning, with 3.5 to 4.1 GB free plus inactive, and the rule says wait. The numbers at 100k below are the bench's and EA15a's (the Library's count 9.8 ms, a hold of 25 ms). Step 5 runs it.
+
+**Main today (01db9177). In the app.**
+
+| | 28k | 56k | What it is |
+|---|---|---|---|
+| The Library's rows | 7,113 | 14,221 | sorted by its view, its order kept in memory |
+| Its first open after a load: the count | 3.3 ms | 23.7 ms | `ready` in `list-kept.ts` counts before it sorts |
+| Its first open after a relaunch: the count | 11.2 ms | 24.3 ms | 1.6 to 1.7 µs a row |
+| Its open again | no count | no count | the kept order holds the length |
+| Its orphans counted, first (the View panel) | 90 ms hold | 182 ms hold | `libraryOrphans`, 22,532 and 45,463 statements (E62) |
+| The long page's rows | 5,000 | 10,000 | in your order |
+| Opened from a link: longest hold | 52 ms | 88 ms | `get_children` reads it whole: 77 ms at 10,000 rows |
+| A row made at its end: longest hold | 76 ms | 199 ms | |
+| … its statements | 21,304 in 128 ms | 41,384 in 234 ms | |
+| … `read_children_windows` | 2 calls, 124 ms | 2 calls, 250 ms | the list whole again, then the own list of 9,971 rows |
+| … the row's facts of the list counted | 10 times, 16 ms | 10 times, 35 ms | `batchChildFacts` |
+| … the document's tick (`writeLists`) | 57 ms | 175 ms | E46, known |
+| A window at its end, by index or from a row | 2 to 3 ms | 3 to 6 ms | the count and the walk in |
+| The most used tag's page (1,480 and 2,960 rows) | 65 ms hold | 63 ms hold, 109 ms in 3 windows | `taggedRows` (E63) |
+| The node the most values name | 67 ms hold | 162 ms hold | Appears as a field, known (the backlog's b831dd94) |
+| A search node | 68 ms hold | 66 ms hold | at the floor |
+
+**Where the time goes (profiles at 56k).**
+- **The Library's first open.** Of `readListWindows`' 56 ms, `countChildRows` is 24. The count reads each row of the list from the table to ask whether its block is in the Trash: the index on (parent, position) doesn't hold the block.
+- **The long page opened from a link.** `usePrefetchPage` calls `get_children`: 76 ms for 10,000 rows, 7.7 µs a row. The page then holds the list whole, where a section's page holds a window.
+- **A row made at its end.** Three costs, each growing with the list. The landing reads the whole list again (23 ms) and then the own list of every row the page holds outside the view, 4 statements each (`fetchWithNewRows`: 9,971 lists, 215 ms). The row's facts are counted from every row ten times (`get_list_counts` three times, the rest with rows that show the page). The document's translator sets the whole list (E46): 57 ms at 5,000 rows and 175 ms at 10,000, so it grows with the square.
+- **The orphans.** `libraryOrphans` is 179 of 180 ms: a walk up from each of the Library's rows.
+
+**The same reads on SQLite alone (the bench; a connection just opened, everything in the system's file cache).**
+
+| A list of | 28,000 rows (100k) | 140,000 (500k) | 280,000 (a million) | 1,000,000 in one list |
+|---|---|---|---|---|
+| Its length counted | 10 ms | 53 ms | 111 ms | 288 ms |
+| Its length counted, done tasks hidden | 24 ms | 196 ms | 450 ms | 1,293 ms |
+| A row's facts of it counted | 26 ms | 202 ms | 472 ms | 1,388 ms |
+| The rows before a row at its end | 10 ms | 56 ms | 118 ms | 313 ms |
+| 100 rows at its end, by index | 19 ms | 166 ms | 382 ms | 1,249 ms |
+| The rows before its middle row | 5 ms | 28 ms | 60 ms | 153 ms |
+| 100 rows at its middle, by index | 11 ms | 85 ms | 203 ms | 630 ms |
+| **The kept row read** | 0.06 ms | 0.07 ms | 0.06 ms | 0.06 ms |
+| **The rows from a row at its end on** | 0.05 ms | 0.06 ms | 0.09 ms | 0.11 ms |
+| **100 rows at its end, walked in from the end** | 0.2 ms | 0.3 ms | 0.3 ms | 0.3 ms |
+| Every list counted (the load's fill) | 130 ms | 1,077 ms | 2,408 ms | 1,447 ms |
+| The count with an index that holds the block | 3.8 ms | 22 ms | 50 ms | 243 ms |
+| A kept order's columns taken from the search thread | 5 ms hold | 25 ms | 51 ms | 232 ms |
+
+In the app the count costs 1.6 to 2.5 µs a row where the bench costs 0.4: EA15a measured 273 and 357 ms at 500k for 140,000 rows.
+
+**At 500k and a million, from the shape.**
+- **The Library's first open after a launch or a load.** The count: 0.27 to 0.36 s at 500k (measured by EA15a), 0.5 to 0.7 s at a million. After this part: one row, and the sort stays on the search thread, its columns landing in 51 ms at 280,000 rows.
+- **A page of n rows in your order, opened from a link.** 7.7 µs a row: 0.8 s at 100,000 rows, 2.2 s at 280,000. After: a window of 500, whatever n.
+- **A row made at the end of such a page.** Today 25 µs a row for the lists of the rows held, and ten counts of the row's facts: 2.5 s and 0.9 s at 100,000 rows. After: the lists of the rows a window holds (132 in the e2e case), and ten kept rows.
+- **A row that shows a long list's count.** 0.47 s at 280,000 rows, at each read of the list it sits in. After: a kept row.
+
+**What the triggers add to a write (the bench).** 3.5 to 8 µs a row made, in transactions of 1 and of 100 rows. In one transaction of 10,000 rows with random ids, 40 to 75 µs a row, with a 64 MB page cache too. The likely cause: the page cache fills with pages not yet written (E26), and a trigger's own pages are read again at each row. 1,000 rows trashed: 8 ms where they took 2.4. 1,000 rows ticked: 5 ms where they took 1.2. A new block's id holds its time, so a paste writes its pages in order and should sit nearer the first number; the large-write probe checks it (Verification).
+
+**The prototype. In the app.**
+
+| | 28k | 56k | Main at 56k |
+|---|---|---|---|
+| The Library's first open after a load: statements | 1,579 in 21 ms, no count | 1,621 in 16 ms, no count | 1,620 in 55 ms |
+| Its first open after a relaunch | 1,645 in 19 ms | 1,687 in 33 ms | 1,685 in 61 ms |
+| The long page opened from a link | 359 statements in 9 ms, hold at the floor | 391 in 10 ms, hold at the floor | 385 in 101 ms, 88 ms hold |
+| The same after a relaunch | 386 in 16 ms | 418 in 31 ms | 412 in 107 ms, 89 ms hold |
+| A row made at its end: statements | 1,850 in 33 ms | 1,929 in 37 ms | 41,384 in 234 ms |
+| … `read_children_windows` | 3 calls, 6 ms | 3 calls, 5 ms | 2 calls, 250 ms |
+| … longest hold | 69 ms | 195 ms | 199 ms |
+| … the document's tick (`writeLists`) | 47 ms | 178 ms | 175 ms |
+| A window at its end | 1 ms | 1 ms | 3 to 6 ms |
+
+The second build ran the same statements at both sizes (1,579, 359 and 1,851 at 28k; 1,621, 391 and 1,931 at 56k). Its times were taken on a busier Mac and are left out.
+
+**What the numbers say.**
+- **A kept row answers the length and the row's facts at any size.** The table follows every write through nine triggers, and the unit runs held it to a count of the tables: the writer's cases and walk, each slice of a large write, a load, the reload's cases and walks by heading and by file, the devices' crossings, a second computer's join, the gestures' walk, a relaunch on the kept index.
+- **The list's ends cost a window.** The rows before a place and the rows from it on add up to the kept length, so the shorter side answers. A count stopped at a stretch of rows finds the shorter side without trusting the caller's index: a reveal passes none.
+- **The page read ahead was the largest cost of a long page, and no part of E34 as filed.** It also undid EA10 for every page opened from a link: the page held the list whole.
+- **A row made in a long list still holds the main process: the document's tick (E46).** 178 ms at 10,000 rows on the prototype, growing with the square of the list. It is the document's, and this part leaves it. It passes 250 ms near 12,000 rows.
+- **An index that holds the block halves the count and still walks the list.** Left out.
+
+**Found on the way.**
+- **F14, on main, undiagnosed.** A page of 1,200 rows opened from a link, the view scrolled to its end, Enter on the last row and a phrase typed at once: two rows were made, "made" and " at the end", the caret in the second. Twice in two runs on main, in none of three on the prototype, where the page holds a window. `long-page-by-link.spec.ts` in the results folder shows it in 16 s against a build of 01db9177. It may be the stray line break on Enter the backlog's notes describe. A list that grows past 500 rows while its page is open is still held whole, so the cause stays after this part.
+- **E60, fixed here for pages.** A page read ahead of its view reads its whole list (`usePrefetchPage`), at every jump, link, crumb, Back and hoist, a jump to the Library by Cmd+K included. The continuous calendar's preload reads each day whole the same way (`useDayPreload`, `get_children_of`): left.
+- **E61, left.** A landing reads the own list of every row its lists hold outside the view (`fetchWithNewRows`): 132 lists for a window, 9,971 for a list held whole.
+- **E62, left.** The Library's orphans are found on the main process at their first ask: 12.7 µs a row, 182 ms at 14,221 rows, about 3.6 s at 280,000. Asked when the Library's View panel opens. Direction: on the search thread, as a sort is.
+- **E63, left.** A tag's page sorts every carrier at each window (`taggedRows`): 35 ms a window at 2,960 carriers, three windows an open. About 0.5 s a window at a million blocks.
+- **E64, left.** A window in the middle of a long list in your order walks half of it: 60 ms for its place and 203 ms for its rows at 280,000 rows. After this part only the middle costs this.
+- **E65, left.** Random node reads the whole Library (`goRandom` in `App.tsx`): 2.2 s at 280,000 rows.
+- **E66, left.** About 25 places in the window read a list whole for one gesture (`localDataService.getChildren` in the drag, the drop, Delete, Move to…, the first child, the wrapper's collapse): 7.7 µs a row of the list each.
+- **E46, measured again.** 57 ms at 5,000 rows, 175 ms at 10,000.
+- **The probe's `held` misses holds.** `library-orphans` read 12 ms where the sampler saw 182. The plan's numbers are the sampler's.
+#### Goal and non-goals
+
+**Goal.**
+- A list's length and a row's count of its own list are one kept row, at any length: no statement counts a list's rows to answer either.
+- A window at a list's start or end reads a window's worth of rows and one or two stretches of 1,024 more, whatever index its caller held.
+- A page opened from a link, a crumb, Back, Cmd+K or a hoist reads its list's first window; `get_children` is not called for it.
+- In the probe at 28k, 56k and 100k: the Library's first open after a load and after a relaunch runs no count; the long page opens with under 500 statements in under 40 ms of them; a row made at its end runs under 2,500 statements and `read_children_windows` takes under 20 ms.
+
+**At every size:**
+- `list_rows` is what a count of the tables gives after every write, at each slice of a large write, after a load, a reload, another device's take and a relaunch on the kept index (`list-rows.test.ts` and the walks of step 2).
+- Every window is the same slice of the whole read (`list-window.test.ts`, unchanged in what it holds).
+- A list of 500 rows or fewer behaves as today: its first window is the whole list.
+
+**Non-goals.**
+- The document's tick under a long list (E46). A row made at the end of a list of 10,000 rows still holds the main process about 180 ms for it.
+- A window in the middle of a long list in your order (E64).
+- A count under a filter: the Library's orphans (E62), a filtered list's shown rows (E36).
+- A tag's page (E63), Random node (E65), the gestures that read a list whole (E66), the calendar's day preload (E60's second place), the lists a landing reads for the rows it holds (E61).
+- A list that grows past 500 rows while its page is open: it stays held whole, as EA10 left it.
+- 500k and a million in the app: the catalogue's. The phone.
+
+#### Decisions already made
+
+**Where the counts live.**
+
+1. **A table in the index, `list_rows`, a row for each node with rows under it.** Reason: a first open after a launch reads one row, and every connection reads it as it stands (the search thread, the jobs process) with nothing to settle first.
+2. **Six numbers a list:** `rows`, `tasks` and `done` for its rows out of the Trash; `held`, `held_tasks` and `held_done` for its rows in it. A list leaves the Trash's rows out, and a trashed node's own list shows them, so a read adds the two for a trashed parent. `tasks` and `done` serve a row's "2/5" and a view that hides done tasks.
+3. **The roots' list (no parent) is not kept.** It is counted, as today: a handful of rows.
+4. **A list's row goes when it holds nothing** (`rows = 0 AND held = 0`), so the table after any walk equals a fresh fill.
+
+**What keeps them exact.**
+
+5. **Nine triggers, each moving the counts by what one row is at that moment.** Three on `placements` (insert, delete, an update of `parent_id` or `block_id`), three on `trash` (insert, delete, an update of `block_id`), three on `blocks` (an update of `task_state`, an insert with a task state, a delete of a block with one). A row counts as: its placement, times whether its block is in the Trash, times its block's task state. Each trigger changes one of the three and reads the other two as they stand, so any order of writes ends at the count. Reason: every write path goes through SQL on this schema (a gesture, a slice of a large write, a reload, the applier, the repairs), so none needs to know of the table.
+6. **The delete of a block takes its task state out `BEFORE DELETE`.** SQLite deletes the block's row, then its placements by the foreign key, then runs the `AFTER DELETE` triggers: a placement's own trigger would read no state for a block already gone, and the `tasks` and `done` it added would stay. Checked on SQLite (`order-check.cjs`): with `AFTER DELETE`, a list left with one plain row kept `tasks` 2 and `done` 1.
+7. **No statement in a trigger takes a conflict clause.** The list's row is made by `INSERT … SELECT … WHERE NOT EXISTS`. An outer `INSERT OR REPLACE` or upsert would override a clause of the trigger's (`org-writer.ts` says the same of its own).
+8. **A load rests the triggers and counts every list once as it ends** (`fillListRows`), in the jobs process where a load runs. **Migration v43 counts them itself,** with its own copy of the statement, so a kept index holds what a load builds: `LOAD_VERSION` stays, and `load-version.test.ts` records the digest it prints with a line saying so (as for v37 and v42). The migration's count runs on the main process once, at the first launch of the build: 130 ms at 100k, about 2.4 s at a million.
+9. **The table joins neither `WATCHED` nor `TABLES`.** It is derived from `placements`, `trash` and `blocks.task_state`, which the change sets watch already; what a window shows of it changes with them.
+10. **`recursive_triggers` stays on** (`db/index.ts`): an `INSERT OR REPLACE` of a Trash entry fires the delete trigger before the insert's.
+
+**What reads them.**
+
+11. **`countChildRows` reads the kept row** when it is asked for a list's own length: no `blockId`, `only`, `shown`, `after` or `before`. With `hideDone` it answers `rows - done`. Any other ask counts, as today.
+12. **`batchChildFacts` reads the kept rows,** and one statement for which of the lists hide done tasks (`block_views.hide_done`, schema lists left out as today). A list whose count comes to 0 is absent from the answer, as today.
+13. **The rows before a place are counted from both ends, a stretch at a time** (`rowsBeforePlace`, `countChildRowsUpTo`). First from the end the caller's index says is nearer, for a stretch of twice that distance and 1,024 rows at least; then from the other end; then both, four times as far. The first count to stop inside its stretch is exact, since the two sides add up to the kept length. Reason: a reveal and a read ahead pass index 0 for a row they hold no index for, so the index alone would send them the long way.
+14. **A jump by index walks in from the nearer end** (`ChildRowsWindow.last`: the rows in descending order with an offset from the end, turned round).
+15. **`countStretch.rows` is exported for tests,** 1,024 in the app; `list-window.test.ts` sets it to 2 so its short lists meet every round.
+
+**The page read ahead.**
+
+16. **`usePrefetchPage` reads the page's list through `readList`** (the context's own first-window read) and primes what it returns. A list of 500 rows or fewer comes whole, as before. It answers the rows of that window.
+17. **A crumb back to a row past the first window fades its title in with no flight,** as a hoist from a link to a row off the window does today (`windowed-outline.spec.ts`). `navigateTo` finds the row among the window's rows and records no origin when it is not there.
+
+**The rest.**
+
+18. **The probe is committed** as `audit/long-lists.spec.ts`, and `pnpm grow-workspace` gains `--long-list <rows>`, which adds the page "A long list" to the grown `home.org`.
+19. **The prototype patch is a reference. Where it and this plan differ, the plan rules.** It holds every step but step 5's script flag and docs.
+20. **An index that holds the block with the position is not added.** It halves the count and still walks the list (50 ms at 280,000 rows).
+
+#### Ordered steps
+
+Work in a worktree of your own (docs/testing.md): `git worktree add .claude/worktrees/ea15b-5b main`, then `bash packages/desktop/scripts/worktree-deps.sh`. Stage only your own files. Paths are under `packages/desktop/electron/main/` unless they say otherwise. Run every test from the worktree's `packages/desktop`. The reference files are in the results folder named above: `prototype.patch` applies on 01db9177 with `git apply`. If the folder is gone, build from this text.
+
+1. **The kept counts: the table, its triggers, the load's fill.** *The write and load paths.* Reference: the patch's `db/migrations/v43.ts`, `db/migrations/index.ts`, `services/list-rows.ts`, `org-sync/load.ts`, `test-support/list-rows.ts`, `services/list-rows.test.ts`.
+   - **`db/migrations/v43.ts`, new** (if main holds a v43 by then, take the next number, in the file's name and in `index.ts`). `CREATE TABLE list_rows (parent_id TEXT PRIMARY KEY, rows INTEGER NOT NULL DEFAULT 0, tasks …, done …, held …, held_tasks …, held_done …) WITHOUT ROWID`. Three helpers build the triggers' SQL:
+     - `row(parent, block, sign)`: for `sign` 1, `INSERT INTO list_rows (parent_id) SELECT <parent> WHERE <parent> IS NOT NULL AND NOT EXISTS (SELECT 1 FROM list_rows WHERE parent_id = <parent>)`; then one `UPDATE list_rows SET rows = rows + sign * (NOT T), tasks = tasks + sign * (NOT T AND S IS NOT NULL), done = done + sign * (NOT T AND S IS 'done'), held = held + sign * T, held_tasks = held_tasks + sign * (T AND S IS NOT NULL), held_done = held_done + sign * (T AND S IS 'done') WHERE parent_id = <parent>`, where `T` is `EXISTS (SELECT 1 FROM trash WHERE block_id = <block>)` and `S` is `(SELECT task_state FROM blocks WHERE id = <block>)`; for `sign` -1, then `DELETE FROM list_rows WHERE parent_id = <parent> AND rows = 0 AND held = 0`. Every test of the state uses `IS`, so a block with no row reads as no state and no sum turns to NULL.
+     - `trashed(block, sign)`: one `UPDATE` moving 1, `S IS NOT NULL` and `S IS 'done'` from `rows`, `tasks`, `done` to `held`, `held_tasks`, `held_done` (or back, for -1) `WHERE parent_id IN (SELECT parent_id FROM placements WHERE block_id = <block>)`.
+     - `state(block, was, is)`: one `UPDATE` adding `(is IS NOT NULL) - (was IS NOT NULL)` to `tasks` and `(is IS 'done') - (was IS 'done')` to `done` where the block is out of the Trash, to `held_tasks` and `held_done` where it is in it, for the same lists.
+     - The nine triggers: `list_rows_place_insert` (`AFTER INSERT ON placements WHEN NEW.parent_id IS NOT NULL`: `row(NEW.parent_id, NEW.block_id, 1)`); `list_rows_place_delete` (`AFTER DELETE … WHEN OLD.parent_id IS NOT NULL`: `row(OLD…, -1)`); `list_rows_place_update` (`AFTER UPDATE OF parent_id, block_id … WHEN OLD.parent_id IS NOT NEW.parent_id OR OLD.block_id IS NOT NEW.block_id`: out of the old, into the new); `list_rows_trash_insert`, `list_rows_trash_delete`, `list_rows_trash_update` (`AFTER UPDATE OF block_id ON trash WHEN OLD.block_id IS NOT NEW.block_id`); `list_rows_state_update` (`AFTER UPDATE OF task_state ON blocks WHEN OLD.task_state IS NOT NEW.task_state`); `list_rows_state_insert` (`AFTER INSERT ON blocks WHEN NEW.task_state IS NOT NULL`: `state(NEW.id, 'NULL', 'NEW.task_state')`); `list_rows_state_delete` (`BEFORE DELETE ON blocks WHEN OLD.task_state IS NOT NULL`: `state(OLD.id, 'OLD.task_state', 'NULL')`).
+     - Then the fill, the migration's own copy: `INSERT INTO list_rows (…) SELECT p.parent_id, SUM(t.block_id IS NULL), SUM(t.block_id IS NULL AND b.task_state IS NOT NULL), SUM(t.block_id IS NULL AND b.task_state IS 'done'), SUM(t.block_id IS NOT NULL), SUM(t.block_id IS NOT NULL AND b.task_state IS NOT NULL), SUM(t.block_id IS NOT NULL AND b.task_state IS 'done') FROM placements p LEFT JOIN blocks b ON b.id = p.block_id LEFT JOIN trash t ON t.block_id = p.block_id WHERE p.parent_id IS NOT NULL GROUP BY p.parent_id`.
+   - **`db/migrations/index.ts`:** the import and `v43` at the list's end.
+   - **`services/list-rows.ts`, new:** `interface ListRows { rows; tasks; done }`; `listRows(db, parentIds): Map<string, ListRows>` (one statement by `parent_id = ?` for one id, by `json_each` for more, each row with `EXISTS (SELECT 1 FROM trash WHERE block_id = parent_id)`; a trashed parent answers the sums of both halves; a node with no row is absent); `fillListRows(db)` (`DELETE FROM list_rows`, then the fill, its own copy); `restListRowsTriggers(db)` (drops the triggers named `list_rows_*`, and returns a function that fills and puts them back).
+   - **`org-sync/load.ts`:** `const listRowsTable = tableExists(db, 'list_rows')` beside the others; `const listRowsBack = listRowsTable ? restListRowsTriggers(db) : null` after `dayRowsBack`'s; `listRowsBack?.()` after `dayRowsBack?.(…)`.
+   - **Tests.** `test-support/list-rows.ts`: `listRowsCounted(db)`, `listRowsKept(db)`, `listRowsApart(db, label)` (empty when they agree). `services/list-rows.test.ts`, the reference: a load fills; each of the writer's `SCENARIOS`; a task ticked, hidden by a view, trashed twice, its parent trashed, its state cleared in the Trash, restored; a block deleted with its rows by the foreign key and with the foreign keys off; a walk of 400 steps (the writer's ops, and a row trashed, restored, ticked, a view set), one step in ten through the write line with the counts held at each slice, then a load of its file. At every check it also holds `countChildRows` (plain and `hideDone`) and `batchChildFacts` to statements that count: until step 3 those pass because they still count.
+   - **`org-sync/load-version.test.ts`:** run it, take the digest it prints, and record `{ version: 26, digest: '<printed>' }` with this line above it: "Its digest moved without a raise with migration v43 (EA15b part 5b): `list_rows`, each list's counts, which the migration counts itself, so a kept index holds what a load builds." The prototype printed `5616f784c2f961f3`; yours may differ if the corpus moved.
+   - **Check.** `pnpm test:guarded electron/main/services/list-rows.test.ts electron/main/services/kept-counts.test.ts electron/main/services/day-rows.test.ts electron/main/org-sync/load-version.test.ts electron/main/org-sync/kept-index.test.ts electron/main/services/trash.test.ts` passes, about 1 min. `pnpm typecheck` passes.
+   - **Commit:** `perf(lists): each list's rows, tasks and done are kept in the index as writes change them`.
+
+2. **The walks hold the counts.** Reference: the patch's hunks for the five test files.
+   - `org-sync/reload.test.ts`: in `compare`, right after `if (!reloaded.ok) return …`: `const counts = listRowsApart(kept, 'the kept list counts after the reload'); if (counts !== '') return counts`. The same in `filesCase`'s `compare`, on `index`.
+   - `document/devices.test.ts`: in `same`, `for (const d of [a, b]) expect(listRowsApart(d.ctx.db, label)).toBe('')`.
+   - `org-sync/kept-index.test.ts`: in `sessionOf`, after `const kept = graphOf(again.db)`: `expect(listRowsApart(again.db, 'the kept index')).toBe('')`.
+   - `long-write.test.ts`: after `expect(differences(indexState(second), indexState(db))).toEqual([])`: `for (const index of [db, second]) expect(listRowsApart(index)).toBe('')`.
+   - `services/outline-edit.test.ts`: in the walk, after `expect(diff, …).toEqual([])`: `expect(listRowsApart(db, \`step ${step}\`)).toBe('')`.
+   - **Check.** `pnpm test:guarded electron/main/org-sync/reload.test.ts electron/main/document/devices.test.ts electron/main/document/document.test.ts electron/main/org-sync/kept-index.test.ts electron/main/long-write.test.ts electron/main/services/write-line.test.ts` passes, about 1.5 min; then `pnpm test:guarded electron/main/services/outline-edit.test.ts electron/main/change-sets.test.ts`, about 2 min.
+   - **Commit:** `test(lists): the reload's, the devices', the kept index's and the gestures' walks hold each list's kept counts`.
+
+3. **The reads.** Reference: the patch's hunks for `services/placements.ts`, `services/list-window.ts`, `services/row-facts.ts`, `services/list-window.test.ts`, `statement-scans.test.ts`.
+   - **`services/placements.ts`:** `countChildRows` starts with the kept read of decision 11 (`listRows(ctx.db, [parentId]).get(parentId)`, 0 when absent), its parameter type leaving `last` out too. New `countChildRowsUpTo(ctx, parentId, w, stretch)`: `SELECT COUNT(*) FROM (SELECT 1 FROM placements p<join> WHERE <childRowsFilter> LIMIT ?)`. `ChildRowsWindow` gains `last?: boolean`; in `childRowsIn`, `const backwards = w.before !== undefined || w.last === true` chooses the descending order and the turn round at the end.
+   - **`services/list-window.ts`:** `export const countStretch = { rows: 1024 }`; `rowsBeforePlace(ctx, parentId, base, before, length, index)` as decision 13 has it (`nearStart = index * 2 <= length`; `near = max(0, min(index, length - index))`; `for (stretch = max(countStretch.rows, 2 * near); ; stretch *= 4) for (fromStart of [nearStart, !nearStart])`: the count up to `stretch` of `{ ...base, before }` or of `{ ...base, after: [before[0], before[1] - 1] }`; under `stretch`, answer it, or `length` minus it). In `inYourOrder`, each of the four `countChildRows(…, { ...base, before: … })` becomes `rowsBefore(…)` with the same place (`[place[0], place[1] + 1]` for `after`). The jump: `const take = Math.min(count, length - start)`; no rows when `take <= 0`; from the start with `{ limit: take, offset: start }` when `start * 2 <= length`; else `{ last: true, limit: take, offset: length - start - take }`.
+   - **`services/row-facts.ts`:** `batchChildFacts` as decision 12: `listRows(ctx.db, blockIds)`; none kept, none answered; `SELECT v.block_id FROM block_views v WHERE v.block_id IN (…) AND v.hide_done = 1 AND NOT <schemaList('v.block_id')>`; for each list `hidden = hiding ? done : 0`, `children = rows - hidden`, skipped at 0, `tasks: { done: done - hidden, total: tasks - hidden }`.
+   - **Tests.** `services/list-window.test.ts`: `countStretch.rows = 2` in `beforeEach`, 1,024 again in `afterEach`; three windows more in `wrongWindows`, none drawing a random number: `from` a row held at index 0, `after` a row held at `n - i`, `around` a row's block held at index 0. `statement-scans.test.ts`: `'a window at a long list’s start, at its end, and around a row at its end counts no whole list'`, the reference: five windows of Home's list recorded; no statement starts with `SELECT COUNT(*) FROM placements p`; one at least starts with `SELECT COUNT(*) FROM (SELECT 1 FROM placements p`; one orders `p.position DESC, p.rowid DESC LIMIT 20 OFFSET 0`. It fails before this step (two whole counts) and passes after.
+   - **Check.** `pnpm test:guarded electron/main/services/list-window.test.ts electron/main/statement-scans.test.ts electron/main/services/list-rows.test.ts electron/main/services/row-facts.test.ts electron/main/services/list-kept.test.ts electron/main/services/list-filter.test.ts electron/main/services/trash-view.test.ts electron/main/change-sets.test.ts` passes, about 2 min. `pnpm typecheck` passes.
+   - **Commit:** `perf(lists): a list's length and a row's count of its list read the kept counts, and a window counts in from the list's nearer end`.
+
+4. **The page read ahead.** Reference: the patch's hunk for `packages/desktop/src/hooks/usePrefetchPage.ts`, and `long-page-by-link.spec.ts`.
+   - **Code, `src/hooks/usePrefetchPage.ts`:** take `readList` from the context beside `getVersion` and `primeChildren`; `readList(blockId)` in place of `localDataService.getChildren(blockId)`; `primeChildren(blockId, children.value, …)` takes the held list as it is; both returns answer `[...children.value.rows]`; `readList` joins the callback's dependencies.
+   - **States and motion.** None new. A page of more than 500 rows opened this way shows what a section's long page shows: its first rows at once, the rest read as the view moves (`RowWindow`). A crumb back to a row past the first window fades the title in, with no flight (decision 17).
+   - **Test, `e2e/long-lists.spec.ts`,** one case from the reference: Home holds a row linking a page of 1,200 rows; the main process's `aleph:invoke` and `aleph:invoke_many` handlers are wrapped to note `get_children` of that page and each `read_children_windows`; the link is clicked; the title and "Row 1" show; `get_children` of the page was called 0 times and the page's window brought 500 rows at most; the view scrolls to "Row 1200"; Enter on it and a phrase typed make one row holding the whole phrase; no `read_children_windows` call of that landing named more than 600 lists. On main it fails at the first count (1 whole read).
+   - **Check.** Scratch build, then `e2e/long-lists.spec.ts e2e/windowed-outline.spec.ts e2e/hoist-return.spec.ts e2e/crumb-fold.spec.ts` pass, 26 tests and the new one, about 2 min.
+   - **Commit:** `perf(outliner): a page read ahead of its view takes its list's first window`.
+
+5. **The probe, then write it down.** Run Verification. Then:
+   - `packages/desktop/audit/long-lists.spec.ts`: the reference file.
+   - `packages/desktop/scripts/grow-workspace.ts`: `--long-list <rows>`: after the folder's files are written, append to the grown `home.org` a level-1 heading "A long list" with `:ID: 5b5b5b5b-0000-4000-8000-000000000001` and `<rows>` level-2 headings "long row N", each with a drawer of `:ID:` (`newBlockId()`) and `:CREATED:` (`add-long-list.mjs` in the results folder is the same in 15 lines). The usage line names it.
+   - `docs/plans/ea15-the-budgets.md`: "Part 5b, built", with the table at the three sizes and the calls below.
+   - `docs/efficiency-audit.md`: E34 fixed with its numbers, in the table's row and its section; E60 fixed for pages, with its second place left; E61 to E66 new, each with what was measured here and its direction; E46's two numbers added to it.
+   - `docs/engine.md`: the text under "For docs/engine.md".
+   - `docs/testing.md`: one row, the long-lists probe (`AUDIT_INDEX_MINUTES=0 AUDIT_SPEC=long-lists.spec.ts pnpm efficiency`) at about 3 minutes a size, with the model set aside.
+   - `CLAUDE.md` is the main session's, from "For CLAUDE.md".
+   - **Commit:** `docs(ea15): part 5b built and probed; E60 to E66 filed`. No version raise, no tag, no backlog change.
+#### Verification
+
+| Run | Command (in the worktree's `packages/desktop`) | Expect | Takes | Memory |
+|---|---|---|---|---|
+| Unit, per step | each step's `pnpm test:guarded …` | all pass; step 3's counting test fails before its code | 10 s to 2 min | under the guard's 2.5 GB |
+| Types | `pnpm typecheck` | clean | about 1 min | about 1 GB |
+| Scratch build | `node_modules/.bin/electron-vite build && npm_config_user_agent="pnpm/9.0.0 npm/? node/$(node -v) darwin arm64" node_modules/.bin/electron-builder --mac --dir $(node scripts/aleph-version.mjs --builder) --config.directories.output=$SCRATCH/release` | `app.asar` about 111 MB, `app.asar.unpacked/node_modules/better-sqlite3` present | about 2 min | about 1.5 GB |
+| E2E | `env -u ELECTRON_RUN_AS_NODE E2E_APP=$SCRATCH/release/mac-arm64/Aleph.app/Contents/MacOS/Aleph node_modules/.bin/playwright test e2e/long-lists.spec.ts e2e/windowed-outline.spec.ts e2e/hoist-return.spec.ts e2e/crumb-fold.spec.ts --workers=1` | all pass | about 2 min | about 1 GB |
+| Probe at 28k | the model set aside (`mv …/Contents/Resources/models $SCRATCH/models-aside`, to a folder that holds none yet); grow with `pnpm grow-workspace --from $SCRATCH/showoff-copy --blocks 25000 --long-list 5000 --out $SCRATCH/ws28k` (the copy by `rsync` without `.aleph/history`, `devices`, `document`, `snapshot.json`); then `env -u ELECTRON_RUN_AS_NODE AUDIT_INDEX_MINUTES=0 AUDIT_SPEC=long-lists.spec.ts AUDIT_APP=<build> AUDIT_WORKSPACE=$SCRATCH/ws28k AUDIT_LABEL=ll-28k TMPDIR=$SCRATCH/tmp pnpm efficiency` | the Library's two first opens run no `SELECT COUNT(*) FROM placements p`; the long page opens with under 500 statements in under 40 ms and no `get_children`; a row made at its end: under 2,500 statements, `read_children_windows` under 20 ms | 3 min | about 1 GB |
+| Probe at 56k | `--blocks 56000 --long-list 10000` | the same; the row made at the end holds about 195 ms, the document's tick (E46) | 3 min | about 1 GB |
+| Probe at 100k | `--blocks 100000 --long-list 20000`, only with 4 GB free plus inactive and no other heavy run | the same counts; the row made at the end holds past 250 ms by E46 alone (about 0.7 s by the square): report its `writeLists` time | about 4 min | about 1.5 GB |
+| The large-write probe, before step 1 and after step 3 | `AUDIT_INDEX_MINUTES=0 AUDIT_SPEC=large-write.spec.ts … AUDIT_WORKSPACE=$SCRATCH/ws28k AUDIT_LABEL=lw-28k pnpm efficiency`, on a build of each | the paste of 1,000 rows and the tag's delete take within 15% of before, in their slices and in their whole | 10 min each | about 1 GB |
+
+Before any probe, hold the measuring lock (`/private/tmp/claude-501/aleph-ea15-measuring.lock`, one line, removed by a trap). Keep the build and each probe in commands of their own. The full unit suite waits for EA15's end, after asking.
+
+#### Risks and stop conditions
+
+This is the write path and the load path. Stop and report on any of these:
+
+- **The counts and a count apart.** Any failure of `list-rows.test.ts`, or of `listRowsApart` in a walk of step 2. Report the step and the list. Add no recount at a read to cover it, and change no existing assertion.
+- **A walk that passed before fails for another reason** (`reload.test.ts`, `devices.test.ts`, `document.test.ts`, `kept-index.test.ts`, `org-writer.test.ts`, `change-sets.test.ts`, `outline-edit.test.ts`): a trigger changed a write. Report the statement.
+- **A write path that drops triggers or writes `placements`, `trash` or `blocks.task_state` outside `openDatabase`'s connections.** The plan found none but the load. If you find one, it rests and fills as the load does: report it first.
+- **The large-write probe more than 15% slower** in the paste or the tag's delete. The bench saw 40 to 75 µs a row in one transaction of 10,000 rows. Report the two runs; change no trigger.
+- **`list-window.test.ts` fails with `countStretch.rows = 2` and passes at 1,024.** The count from both ends is wrong for a short stretch: report the window.
+- **`load-version.test.ts` fails after its digest is recorded,** or asks for a raise for another reason than the new table.
+- **An e2e spec of step 4 fails that passed on the build before it.** Report it with its trace. If a spec shows a page that needs its list whole to work, stop: that is a design question.
+- **The new e2e case makes two rows from one Enter** (F14) on the build with step 4. It did not in three runs of the prototype. Report it; do not fix it here.
+- **The probe at 100k shows a whole count or a `get_children` of the long page.**
+- **Main holds a v43 already,** and it touches `placements`, `trash` or `blocks`: report before renumbering.
+- **Memory, the user's Aleph, the working tree:** no 100k run under 4 GB free plus inactive, nor with a simulator booted that you didn't boot; never package into `release/`; stop probe apps by pid; no real mouse or keys; remove the worktree and the scratch builds when done.
+
+#### Claude's calls, to overturn
+
+- **A long page opened from a link holds its first 500 rows and reads on as you scroll.** Today it holds every row. Home and the Library already work this way; Select All, the arrows, Enter at the end, the drag and the reveal of a far row are held on such a page by `windowed-outline.spec.ts` and `long-lists.spec.ts`.
+- **A crumb back to a row past the first 500 fades the title in, with no flight.**
+- **The counts are kept for every list, your shortest included.** One table and one rule; a row made costs 4 to 8 µs more.
+- **The first launch of the build counts every list on the main process:** about 10 ms at your size, 0.13 s at 100k, 2.4 s at a million, once.
+- **A row made in a list of 10,000 rows still holds Aleph about 0.2 s** (the document's tick, E46), and longer by the square past that. This part leaves it. It is the next miss of a long list, ahead of E61 to E66.
+- **The middle of a long list in your order still walks half of it** (E64): 0.26 s for a window at the middle of 280,000 rows.
+- **Filed and left as they are:** E61, E62, E63, E65, E66, the calendar's day preload, and F14 for the main session.
+
+#### Questions for you
+
+None.
+
+#### For docs/engine.md
+
+In "Long lists", after "an edit at the key lands in a run only where its rows place it (`fitEdit`).":
+
+> A list's length is kept (EA15b part 5b, `docs/plans/ea15-the-budgets.md`): `list_rows` (migration v43) holds, for each node with rows under it, how many rows it has, how many of them are tasks and how many done, and the same three for its rows in the Trash, which a list leaves out and a trashed node's own list shows. Nine triggers on `placements`, `trash` and a block's `task_state` move the counts of the lists a write touches by what that one row is then, so every write path keeps them with no call of its own: a gesture, a slice of a large write, a reload, another device's take. A block's task state leaves the counts before its row goes (`BEFORE DELETE`), since its placements go after it by the foreign key. A load rests the triggers and counts every list once as it ends (`fillListRows`, `services/list-rows.ts`). A window's length (`countChildRows`) and a row's count of its own list (`batchChildFacts`) read their row; a count under a filter (the Library's orphans, a filtered list's shown rows) still counts. In a list in your order the rows before a window's anchor are counted from both ends a stretch at a time, the end its caller's index says is nearer first (`rowsBeforePlace`): the first count to stop inside its stretch is exact, since the two sides add up to the length. A jump by index walks in from the nearer end (`last`). So a window at a list's start or end costs a window, and one at its middle half the list (E64). `list-rows.test.ts` holds the table to a count of the tables after each write of the writer's walk, at each slice of a large write, and after a load; the reload's, the devices', the kept index's and the gestures' walks hold it after theirs (`listRowsApart`, `test-support/list-rows.ts`). A page read ahead of its view (`usePrefetchPage`) takes its list's first window, as a section's page does.
+
+#### For CLAUDE.md
+
+For the main session to apply with you, once the part is built. In "The Org Files Are the Source of Truth", the **Long lists** line gains:
+
+- A list's length and a row's count of its own list are read from `list_rows` (`list-rows.test.ts`), which triggers keep: a new read of how many rows a node has reads it; anything that rests triggers for a bulk write fills it after (`fillListRows`); a new walk of a write path holds it with `listRowsApart`.
+
+**From the planning, for the runs** (2026-11-22). Executors by step: 1 fable/high (the write and load paths); 2, 3, 4 and 5 fable/medium (settled, prototyped, each held by a test that ran). About four hours in three runs: steps 1 and 2; steps 3 and 4; step 5 with the probes, the large-write probe's two runs among them. Every step is prototyped but step 5's script flag and docs. The probe at 100k has not run.
+
 ### Part 8, E28 and E29 with E21: the workspace's large jobs in a process of their own (planned 2026-11-15)
 
 **What stands in the way today.** Three jobs run on the main process from
