@@ -2082,6 +2082,304 @@ For the main session to apply with you, once the part is built:
 
 **From the planning, for the runs** (2026-11-21). Executors by step: 1, 2, 4, 5, 8 and 9 fable/medium; 3 (the line, the session's parks), 6 (the document and the role's rule) and 7 (the save path) fable/high. About eleven hours in five runs: steps 1 and 2; steps 3 and 4; steps 5 and 6; step 7; steps 8 and 9 with the probes, step 8 once the question is answered. Step 1 (F12) is a bug of its own and may ship ahead of the rest. Not measured: 500k and a million; a save that reaches hundreds of files (the probe's writes reach 7), so the landing of that many and the job's memory in groups; the tag delete's undo and redo as one call (8 to 15 s at 100k estimated from the per-row statements); `paste_rows` and its undo and redo, since the probe's paste is made at the key; the window's state; a second computer on the folder; search by meaning on; Record where notes are made on; anything without the counters and the profiler; the prototype at 56k on its second build; the e2e suite on the prototype; main since afce3ce1, whose desktop code is unchanged at fb86cc5f.
 
+### Part 4, E31: a file changed outside Aleph is read by the headings that differ, a large one in the jobs process, and a change of many headings lands in slices (planned 2026-11-22)
+
+A live reload is what Aleph does when a file of the workspace changes outside it: Emacs, `pnpm backlog apply`, iCloud bringing another version. Today it reads the whole file twice, hashes it three or four times, and then renders it whole again for the save that follows. The budgets are 250 ms for a hold of the main process and 50 ms for a background step. For scale, a frame is 16 ms and a delay feels slow from about 100 ms.
+
+What changes for you: nothing you see at your size. The largest file of showoff is 1.4 MB, and a reload of it already takes under a tenth of a second. At 100,000 nodes, with a 19 MB Library month, a word changed in Emacs freezes Aleph for 2.9 s today and for about 0.2 s after this part. No migration, `LOAD_VERSION` stays, no new file in the folder. Desktop only.
+
+One latent bug was found while testing the prototype and goes first (F13). No question blocks the build. Step 7 waits for part 3's write line and takes the answer to part 3's question about the window.
+
+#### Read and measured
+
+**What ran (2026-11-21 and 22, on a scratch export of main at 498dfd62, removed after; results kept in `/private/tmp/claude-501/-Users-migueltavares-Documents-claude-aleph/26764846-6736-4760-a193-612aeca6848a/scratchpad/ea15b-4/results/`):**
+1. A new probe, `outside-reload.spec.ts` (modelled on `audit/rename.spec.ts` and part 3's `large-write.spec.ts`), on a scratch build of main, at 28k (30,810 blocks), 56k (61,062) and 100k (106,440), showoff grown from a copy of the folder as it stood. It changes the largest Library month from outside seven ways and records, for each: every hold of the main process, the peak of its memory, what it read and wrote, the counters' scopes and statements, the app's own lines, and a CPU profile. The file is `library/2026-10.org`: 5.4, 10.9 and 19.0 MB, with 14,508, 29,016 and 50,778 headings (8,960 of them pages at 100k).
+2. A prototype (`prototype.patch`, 13 files), probed at the three sizes.
+3. A micro-bench of the cut under Aleph's own binary as Node (`cut-bench.mjs`, `cut-bench.txt`).
+4. Unit tests on the prototype: `reload.test.ts` whole (64 tests, its walk by file reading every changed file in part), a deeper run of that walk (400 seeds, up to 6 edits), and the session's, the writer's and the open's files (172 tests in 6 files, and 186 in 10 on an earlier state). `e2e/live-reload.spec.ts` on the prototype build: 7 pass, each reload checked against a fresh load (`ALEPH_VERIFY_RELOAD`).
+
+How the numbers were taken: counters on (`ALEPH_AUDIT=1`), a profiler sampling every 500 µs, search by meaning off (the model set aside), no second computer. Every run ended with the idle check finding the files equal to their render (`apart: 0`).
+
+**Main today (498dfd62). The main process's longest hold, ms.**
+
+| | 28k | 56k | 100k | Budget |
+|---|---|---|---|---|
+| A word changed in a row | 1,227 | 1,786 | 2,890 | 250 |
+| A row added, with no drawer | 567 | 1,153 | 1,796 | 250 |
+| 20 rows moved to another page | 674 | 1,147 | 1,766 | 250 |
+| The file replaced by the one at launch (4 headings differ) | 593 | 1,054 | 1,747 | 250 |
+| The file replaced by an older one, a tenth of its pages gone (1,464 / 2,928 / 5,124 headings) | 6,786 | 14,386 | 26,290 | |
+| The newer version back | 5,721 | 15,091 | 26,340 | |
+| A word changed outside while Aleph holds an unsaved edit in another file | 1,887 | 3,574 | 6,392 | 250 |
+| A page added at the file's end, with its id (run at 100k alone) | | | 2,988 | 250 |
+| Peak of the main process's heap, the small cases | 149 to 156 MB | 179 to 374 MB | 509 to 616 MB | |
+
+**Where the time goes (profiles at 100k).**
+- **A word changed.** Of 2,734 ms in `reloadFromFile`: both texts read by the load's walks 704 (parse 406, `readTree` 163), `ownOf` turning every heading to JSON 356, the save's render of the whole file 1,146 (43,940 rows read), `blobId` 168 over three or four calls, the join 107.
+- **The save after a reload.** A reload puts the file as found in `written/`, unmarked, so the next save has no base and renders the file whole. Once the writer holds the file the same save takes 68 to 103 ms.
+- **An unsaved edit anywhere.** The reload then renders every file it reads from the index (1,397 ms at 56k) and merges three whole texts (429 ms), though the edit was in a day's file.
+- **A change of thousands of headings.** The reload ran 7 times at 100k, each try asking for a few more files, until it read all 196: 1,182,786 statements. One try writes about 1 ms a heading. In the try that lands, `refileInLibrary` takes 6.7 s for 910 pages: each of its neighbour queries builds the list of moving pages again (3 ms a call).
+
+**The cut, timed (Aleph's binary as Node, V8 15.2, the 19.0 MB file).**
+
+| | ms |
+|---|---|
+| The file read as bytes / as UTF-8 text | 1.6 / 18.3 |
+| Its blob id from the bytes / from the text | 5.9 / 37.1 |
+| Its headings scanned (`scanHeadings`) | 5.9 |
+| Both texts cut and compared, one word changed (`readInPart`): 1 of 50,778 headings kept | 16.3 |
+| The two parts parsed / the whole text parsed, one side | 0.1 / 150 |
+| Both texts cut, a tenth of the pages gone: 13,988 and 8,064 headings kept, parsed | 23.5, then 97 |
+
+**The prototype. Longest hold, ms, and the reload's own time at 100k.**
+
+| | 28k | 56k | 100k | The reload itself at 100k | Main at 100k |
+|---|---|---|---|---|---|
+| A word changed | 105 | 175 | 221 | 150 ms, 4 of 50,778 headings read | 2,890 |
+| A row added | 94 | 127 | 192 | 130 ms, 5 headings | 1,796 |
+| 20 rows moved | 152 | 265 | 237 | 160 ms, 48 headings | 1,766 |
+| The file at launch | 159 | 175 | 267 | 170 ms, 56 headings | 1,747 |
+| An older file, a tenth gone | 2,533 | 5,272 | 9,504 | 3 tries, 31 of 196 files | 26,290 |
+| The newer version back | 2,441 | 5,931 | 14,546 | 2 tries, 3 files | 26,340 |
+| An unsaved edit in another file | 91 | 135 | 213 | 153 ms, 2 headings | 6,392 |
+| A page added at the file's end | | | 1,697 | 2 tries, the file read whole | 2,988 |
+| Peak heap, the small cases | 38 to 63 MB | 73 to 102 MB | 123 to 156 MB | | 509 to 616 MB |
+
+**What the numbers say.**
+- **Reading by heading works.** The parser reads a heading from its own lines alone (a heading ends every block), so two texts cut down to the headings that differ load as the whole texts do. The walk by file held every reload in part to a full load: 60 seeds in the test as it stands, and 400 seeds of up to 6 edits with none differing.
+- **What is left grows with the file, at about 6 ms a MB on the main process:** the file read and hashed (38 ms at 19 MB), Aleph's copy read (35), the cut (26), the writer's own cut (14). At 19 MB that is 113 of the reload's 150 ms. The hold adds the window's reads after the change set, 40 to 100 ms.
+- **So a file past about 16 MiB goes to the jobs process.** A fork holds the main process 50 to 170 ms (E43), as a hold of its own. Inline, the reload fits 250 ms up to about 20 MB.
+- **A part that needs more reads its file whole.** In the deeper walk, on a corpus of small dense files, 108 of 400 reloads ended with every file read whole. In the probe's small cases none did. A page added did: with the file's top list changed, the Library is read with every entry of the Trash under it, and one of them names a row the part leaves out (traced at 28k: `the trash needs library/2026-11.org, library/2026-10.org, calendar/2026-11.org`). Filed as E54.
+- **A large change is 3 to 7 times cheaper and still seconds long.** Fewer tries (3 and 2 where it took 7 and 4) and fewer files. Its writes are what step 7 slices.
+
+**Found on the way.**
+- **F13, latent on main, seen on the prototype.** A Library page whose heading is removed outside while it stays placed elsewhere: the check that asks for its other places' files is skipped, since the index still says the Library holds it. Its places keep their old order, and the node is written in full at another place than a load writes it. The deeper walk's seed 185 hit it in part mode. On main it needs a place in a file the read leaves out, and my test of that on main passed only because the corpus's Trash asked for the file. So the test in step 1 may pass before its change: see Risks.
+- **E49.** A reload hashes each changed file three or four times on the main process, from its text: 168 ms at 100k. From the bytes, once: 6 ms.
+- **E50.** The save after a reload renders the file whole: 1,146 ms at 100k.
+- **E51.** A stub's label asks for the files of every text linking it, a few a try, and asks even when the node has its row: 7 tries and all 196 files at 100k.
+- **E52.** An unsaved edit in any file makes the reload render and merge every file it reads: 6.4 s at 100k.
+- **E53, left.** Under a heading whose children changed, every child is read by its own lines: a page added to a month of 8,960 pages reads 8,960 headings.
+- **E54, left.** A part that needs more reads its file whole. Direction: ask for the headings.
+- **E55.** `refileInLibrary` builds its list of moving pages again at each neighbour query: 6.7 s for 910 pages at 100k. Fixed in step 7.
+- **E56, left.** `convertDayClonesToLinks` runs one statement of 774 ms for about 5,000 touched blocks.
+- **E57, left, read from the code.** A reload the files refuse rebuilds the index on the main process, and the swap of an index built behind the window reads every copy and renders the folder there.
+- **Main moved.** Part 3's steps 1 and 2 are on main (c4ac7bc7, a8e7f9ec). `prototype.patch` still applies on 77a06378.
+
+#### Goal and non-goals
+
+**Goal.** At 100k (showoff grown, the probe's cases on the 19 MB month):
+- a word changed, a row added, 20 rows moved, the file at launch, and a word changed with an unsaved edit elsewhere: the main process's longest hold is 250 ms or less (192 to 267 on the prototype, read on the main process; step 6 moves the read out);
+- each of those reads 100 headings or fewer and one file, in one try;
+- the reload's peak heap stays under 200 MB (123 to 156);
+- a change of 100 headings or more lands in slices of 50 ms at their median, the window showing its count;
+- the save after a reload renders the headings the reload wrote.
+
+**At every size:**
+- the index after a reload is what a load of the folder builds (`reload.test.ts`, `ALEPH_VERIFY_RELOAD`);
+- a file changed outside is never written over, and History keeps the file as found and what Aleph wrote back;
+- a quit, a crash, a save in flight, a rename's catch-up, a large write of your own and another device's take hold as their tests hold them today.
+
+**Non-goals.**
+- E53 and E54: a page added to a large month, and a part that needs more. Both still read the file whole or by its pages (1.7 s at 100k for the page, 3.0 s on main).
+- The read of whole files where a large change asks for them, on the main process (1.3 s of the older file's 9.5 s at 100k).
+- An unsaved edit in the same file that changed outside: merged whole, as today.
+- E56 and E57. A file past about 130 MB, where the writer's own cut passes the budget (E30's follow-up).
+- 500k and a million: the catalogue's. The phone.
+
+#### Decisions already made
+
+**The fixes that go first.**
+
+1. **The Library's skip asks whether the Library holds the block still (F13).** In `reload.ts`'s check of a block placed again: the block is skipped when the text found places it under the Library, or when the index does and the text Aleph wrote doesn't show that place (so it is outside the texts, unchanged).
+2. **The stub pass asks about order only for a stub it makes, and asks once (E51).** In `settleNamed`: a candidate that has its row needs only whether a live text links it with a label, which the index answers. For one with no row, the files of the linking texts are gathered over every candidate and asked for in one throw.
+   - Reason: `makeStub` does nothing for a block that has its row.
+3. **A changed file is read as bytes and hashed once (E49).** `changedFiles` hashes the bytes; a file only touched makes no text. The blob goes to the record, the role's file and History. Bytes that are no UTF-8 take the blob of the text they read as.
+
+**Reading in part.**
+
+4. **Both texts are cut with the writer's scan** (`scanHeadings`, exported from `cut.ts`) **and walked together from the file's top** (`readInPart`, new `packages/org/src/part.ts`).
+5. **What a part keeps.** A heading both texts hold under the same parent, at the same level, with the same text below it, is left out with everything under it. Where a heading's children are the same blocks in the same order, only the children that differ stay. Where they differ, every child stays: one both hold in full, once each, by its own lines, walked when what is under it differs; any other whole. A heading with no `:ID:` first in its drawer, a placement line that differs, and a block written twice are kept whole.
+6. **A heading kept with children left out is `ajar`,** by block, with its file. The reload holds three things for each: it reads as one heading under one parent in both texts; no list of it is written; a Trash entry's place under it touches nothing the texts hold. Where one fails, the file is read whole.
+7. **What a part leaves out is asked for as its whole file**, by the `NeedFiles` the read by file already has: a heading gained that the index holds there, a place of a block placed again, a text linking a stub, a row a Trash entry names. A file asked for is read whole from then on (`asked`).
+   - Reason: one mechanism, held by the walk. Asking by heading is E54.
+8. **`tags.org` and `properties.org` are always read whole.** The definitions and the bindings are read from their whole lists.
+9. **Every changed file goes through `readInPart`, at every size.** One path, which `reload.test.ts`'s walk by file holds to a full load at each seed.
+10. **An unsaved edit counts only where it reaches (E52).** `OrgWriter.reaching()` reads what the triggers recorded, without taking it, and gives the files it reaches (`touchedFiles`). A read of other files takes Aleph's copies as the text the index holds. The Trash's texts keep today's rule.
+
+**The save after a reload.**
+
+11. **The writer holds each changed file from the text its last save wrote, before the copy moves** (`OrgWriter.prime`), from the text the reload read where it has it.
+12. **A file whose render is the text found has its copy marked the writer's again.** The session keeps the paths a reload found (`foundOutside`); the landing of the save that rendered one marks its copy when the folder's file needed no write.
+13. **The reload's save flies** (`wait: false`) on the watch's path. A caller that holds the process (a quit, History opening, a catch-up's landing) keeps `wait: true`, and so does `ALEPH_VERIFY_RELOAD`.
+
+**Large files.**
+
+14. **Changed files of 16 MiB or more together are read in the jobs process** (`FOUND_JOB_BYTES`, `ALEPH_FOUND_JOB_BYTES`), by a new job kind `found`, started beside the queue as `scan` is. It hashes each file, answers one only touched with its record, cuts a changed one against Aleph's copy, stages the bytes as the next copy, and stores them in History's repository. No text crosses.
+15. **While it reads, the session is `reading`:** the debounced save waits (`saveOwed`), a rename's catch-up, the idle check and a swap wait, and a second change sets `again`. The answer lands in its turn on the write line. An answer from before another save (`saveGen` moved) is dropped and the read starts again.
+16. **The process held, the read runs in it** (`here`), as a quit holds for a save today.
+17. **The main process still cuts Aleph's copy for the writer** (`prime`): 1.5 ms a MB.
+18. **History takes a version whose blob the repository holds already** (`stored`), and scans it in the jobs process.
+
+**Many headings.**
+
+19. **A reload that writes 100 headings or more runs through part 3's write line**, as kind `outside`: its writes as steps (`reloadSteps`), a slice a tick, one transaction, the window showing its count by part 3's gate. A reload under it runs in one go, as today.
+20. **A need found after the first slice rolls everything back, every window reads everything, and the reload starts again with the files asked for.** Decision 2 makes that one extra try in the measured cases.
+21. **The Library's refile keeps its moving pages in a temp table (E55).**
+22. **The words:** `Reading 412 of 1,465 nodes changed outside Aleph…` (docs/voice-and-words.md: a status, with its count).
+
+**The rest.**
+
+23. **The probe is committed** as `audit/outside-reload.spec.ts`, its page case on by `PROBE_PAGE=1`.
+24. **The prototype patch is a reference. Where it and this plan differ, the plan rules.** It carries `ALEPH_RELOAD_WHOLE`, `RELOAD_WHOLE`, `OLD_WHOLE` and `RELOAD_DEBUG` switches and their log lines, which are not built. It flies the reload's save on every path (decision 13 rules). `found-job.ts` is in it with its test and no wiring.
+
+#### Ordered steps
+
+Work in a worktree of your own (docs/testing.md): `git worktree add .claude/worktrees/ea15b-4 main`, then `bash packages/desktop/scripts/worktree-deps.sh`. Stage only your own files. Paths are under `packages/desktop/electron/main/` unless they say otherwise. Run every test from the worktree's `packages/desktop`. The reference files are in the results folder named above. If it is gone, build from this text.
+
+1. **The Library's skip and the stub pass (F13, E51).** Reference: the patch's hunks for `org-sync/reload.ts` (`inLibraryNow`, `settleNamed`).
+   - **Code, `org-sync/reload.ts`:**
+     - In the loop over `new Set([...reorder, ...placed])`, replace the `continue` condition with:
+       ```ts
+       const inLibraryNow =
+         a.placesOf.get(id)?.split('\n').includes(LIBRARY_BLOCK_ID) === true ||
+         (reads.where.inLibrary(id) && b.placesOf.get(id)?.split('\n').includes(LIBRARY_BLOCK_ID) !== true)
+       if (inLibraryNow) continue
+       ```
+     - In `settleNamed`: `labelled(id)`, true when a live text links `id` with a label; `const there = exists.get(id) !== undefined`; `const link = there ? (labelled(id) ? { label: '', at: 0 } : null) : firstLink(id)`. `firstLink` adds the files it needs to a `needed` set and returns null; after the loop over the candidates, `if (needed.size > 0) throw new NeedFiles([...needed])`.
+   - **Tests, `org-sync/reload.test.ts`,** in the by-file block, each through `compareByFiles` with an empty trash (`{ text: corpus.text, trash: '' }`):
+     - `'a page that left the Library outside, placed in a file read and in one left out'`: the heading of A detail (`fd000000-0000-4000-a000-000000000003`) removed from `library/2026-09.org`, and its link line under A first step moved to the first place under that row, so that list is written again; equal to a full load.
+     - `'a row linking a page in another file reads its own file'`: a word added to a row whose text links a page another file holds; `reloaded.read` is the changed file and the files of the nodes above it.
+   - **Check.** `pnpm test:guarded electron/main/org-sync/reload.test.ts` passes, about 80 s. Then once: `RELOAD_SEEDS=400 RELOAD_EDITS=6 NODE_OPTIONS=--max-old-space-size=2048 node_modules/.bin/vitest run --maxWorkers=1 electron/main/org-sync/reload.test.ts -t 'reading fewer files than the folder holds'` prints no `seed N (` line. Its count of files read fails at that depth on main too (1,986 of 3,200): ignore that one assertion there.
+   - **Commit:** `fix(reload): a page that left the Library asks for its other places, and a stub asks for its files once`.
+
+2. **A changed file read as bytes, hashed once (E49).** Reference: the patch's hunks for `workspace-folder.ts`, `org-file-state.ts`, and `foundBlobs`, `foundBytes`, `stamped` in `workspace-session.ts`.
+   - **Code.** `org-file-state.ts`: `blobOfBytes(bytes)`. `workspace-folder.ts`: `changedFiles(…, blobs?: Map<string, string>, found?: Map<string, Uint8Array>)` reads bytes, hashes them, compares with the record, and decodes only a file that changed; `stamped` exported; `LastWritten.write(changes, bytes?)` writes the bytes where given. `workspace-session.ts`, `reloadFromFile`: the record from `stamped(folder, path, blob)`, `role.wrote` and `history.record(changed, 'outside', foundBlobs)` from the same blob.
+   - **Tests, `workspace-files.test.ts` or the file that holds `changedFiles`' cases:** the blob it gives equals `blobId` of the text; a file only touched is reported through `same` and absent from the result; bytes that are no UTF-8 give the blob of their text.
+   - **Check.** That file, `live-reload.test.ts`, `open-workspace.test.ts`, `history/session-history.test.ts` and `writer-role.test.ts` pass under `pnpm test:guarded`, about 2 min.
+   - **Commit:** `perf(reload): a changed file is read as bytes and hashed once`.
+
+3. **The save after a reload (E50).** Reference: the patch's `prime`, `isRendered`, `foundOutside`, the `rendered` field of `landSave`.
+   - **Code.** `org-sync/org-writer.ts`: `prime(paths, baseOf = this.base)`, which holds each path it neither holds nor has ahead from `baseOf(path)` when that is a text, and does nothing while a whole render is owed. `workspace-folder.ts`: `LastWritten.isRendered(path)`. `workspace-session.ts`: `reloadFromFile(final, listing?, wait = true)`; before `last.write(changed, foundBytes)`, `writer.prime(paths, path => (last.isRendered(path) ? (baseRead.get(path) ?? last.read(path)) : null))` and the paths added to `foundOutside`; `save('aleph', wait || verifyingReloads)`; `watchSoon` passes `false`, every other caller the default; `landSave` marks, with `last.markRendered`, each path of `foundOutside` that the save rendered and the folder needed no write for, and takes every rendered path off the set.
+   - **Tests.** `org-sync/org-writer.test.ts`: after `prime` of a file from its copy, a write to one row and `render()`, the text equals a full render and `rows` is under 20. `live-reload.test.ts`: after an outside edit that Aleph writes nothing back for, the copy of the file is marked (`.rendered.json` names it) and a row typed in that file then saves with the log line's rows read under 20; a quit right after an outside edit leaves the folder holding the edit and Aleph's write-back.
+   - **Check.** Those two files, `save-pool.test.ts`, `labels-steps.test.ts`, `labels-catch-up.test.ts`, `idle-check.test.ts` and `org-sync/kept-index.test.ts` pass, about 3 min.
+   - **Commit:** `perf(reload): the save after a reload renders the headings it wrote`.
+
+4. **The part reader.** Reference: `part.ts` and `part.test.ts`, as they are.
+   - **Code.** `packages/org/src/cut.ts`: `scan` exported as `scanHeadings`, `Headings` exported. New `packages/org/src/part.ts`: `PartRead { before; after; ajar: string[]; top: string | null; topAjar: boolean; headings; kept }` and `readInPart(before, after)`. Both exported from the package's index.
+   - **Tests, `packages/org/src/part.test.ts`,** the reference's six cases, and a seventh: over the corpus's files with 40 random one-line edits each, every heading a part keeps parses as the whole text's heading of that id.
+   - **Check.** In `packages/org`: `node_modules/.bin/vitest run src/part.test.ts src/cut.test.ts` passes in seconds.
+   - **Commit:** `feat(org): two versions of a file cut down to the headings that differ`.
+
+5. **The reload reads in part (E31, E52).** Reference: the patch's hunks for `org-sync/reload.ts`, `org-sync/file-scope.ts`, `org-sync/reload.test.ts`, `reaching` and `peek` in `org-writer.ts`, and `texts` in `workspace-session.ts`.
+   - **Code, `org-sync/reload.ts`:** `ReadScope` gains `parts?: ReadonlySet<string>` and `ajar?: ReadonlyMap<string, string>`; `FilesTexts` the same two; `FilesReload.texts(paths, whole)`. `textsInPart(base, theirs, whole)` as the patch has it (`NEVER_IN_PART`, a Library month's top is the Library, a file whose top is left out and names no node is read whole). In `compareAndWrite`: the check of each ajar heading after the two reads; a gained heading the index holds in a part file; `isHeading` true for one there; a list of an ajar parent throws for its file; a place the index holds in a part file under a parent neither text shows it under. In `settleNamed`: a linking text in a part file asks for the file. In `trashRead`: `outside` answers a part file for an id the texts don't hold; a place under an ajar parent touches nothing; a relevant entry with a place under one asks for its file. In `reloadByFiles`: the `asked` set, `texts(read, whole ? read : asked)`, `whole` true once every file is read and every changed file asked, and the result's `whole` and `tries`.
+   - **`org-sync/file-scope.ts`:** `IndexFiles.placeParents(id)`.
+   - **`org-sync/org-writer.ts`:** `peek()` and `reaching()`.
+   - **`workspace-session.ts`:** in `reloadFromFile`, `reach` and `mine(paths)`; `texts` returns the parts when `!mine(paths)`; the log line `[org] read N changed files in part in X ms: K of H headings`, and `whole` and `tries` in the reload's line.
+   - **Tests.** `reload.test.ts`: `compareByFiles` builds its texts with `textsInPart`; new cases, each equal to a full load: a subtree copied in Emacs with its ids, the copy placed before the original; a row removed that a Trash entry names as the row before it; a heading demoted one level; a placement line added to a row of an unchanged page of the same file. A counting case: a month of 2,000 pages of 5 rows, one word changed, keeps 2 headings and `reloaded.whole` is 0. `live-reload.test.ts`: a row typed in one file and a heading changed outside in another in the same second both survive, with no render of the changed file from the index (the reload's line says no merge of that file).
+   - **Check.** `pnpm test:guarded electron/main/org-sync/reload.test.ts electron/main/live-reload.test.ts electron/main/org-sync/org-writer.test.ts electron/main/org-sync/kept-index.test.ts electron/main/labels-steps.test.ts electron/main/labels-catch-up.test.ts electron/main/open-workspace.test.ts` passes, about 4 min. The deeper walk of step 1 again: no seed differs. `pnpm typecheck` passes.
+   - **Commit:** `perf(reload): a changed file is read by the headings that differ`.
+
+6. **Large files in the jobs process.** Reference: `found-job.ts` and `found-job.test.ts`. The session's wiring has no prototype.
+   - **`found-job.ts`:** the reference, its test using the bundled git as `history/version-scan.test.ts` does.
+   - **`workspace-jobs.ts`, `jobs-worker.ts`:** the kind `found`, `JobResult.found?: FoundFile[]`, started beside the queue (`job.kind === 'scan' || job.kind === 'found'`).
+   - **`history/workspace-history.ts`:** `record(changes, writer, blobs?, stored?: ReadonlySet<string>)`. In `plan`: a stored path's text is not written (`!stored.has(path)` beside `before.get(path) !== blob`); each stored path counts `SCAN_JOB_CHARS` towards the scan's threshold; where the scan runs in this process, the stored blobs are read with the old ones by `cat-file --batch`.
+   - **`workspace-folder.ts`:** `LastWritten.placeFound(staged: ReadonlyMap<string, string>)`: unmark, then rename each staged copy into place.
+   - **`workspace-session.ts`:**
+     - `FOUND_JOB_BYTES = 16 * 1024 * 1024`, read from `ALEPH_FOUND_JOB_BYTES` when set. `let reading: { run: RunningJob; again: boolean; gen: number } | null = null`.
+     - `interface Found { record: OrgFileRecord; ended: boolean; part: PartRead | null; text(): string; bytes: Uint8Array | null; copy: string | null; stored: boolean }`. `changed` becomes `Map<string, Found | null>` through `reloadFromFile`. For a file read here, `text()` returns the text in hand. For one the job read, it reads the folder's file and throws `Stale` when its blob is another, which `reloadFromFile` answers with `'wait'`.
+     - `watchSoon`'s timer: with `reading !== null`, set `reading.again = true` and return. Otherwise list the folder, find the files whose stamp differs from their record, and when `jobs !== undefined && role.writing` and their sizes add up to `FOUND_JOB_BYTES` or more, call `readAway(listing, moved, waited)`.
+     - `readAway`: `settle()`, then `jobs.run({ kind: 'found', folder, copies: lastWrittenDir(dir), staging, label: 'f' + ++flights, files, history })`, `inPart` true for a recorded file outside `NEVER_IN_PART`, `history` null when this computer commits none. On its answer, inside `auditScope('watch-reload')`: `reading = null`; a failed job, or `saveGen !== gen`, removes the staged copies and calls `watchSoon(0)` with the next read made in this process; otherwise `line.turn(() => reloadFromFile(final, listing, false, found))` (the function itself where part 3's line is absent), then `afterReading(again)`.
+     - `reloadFromFile(final, listing?, wait = true, found?)`: with `found`, `'same'` goes to `recordFound`, `'gone'` is null, and an entry whose file's stamp moved since is dropped with its staged copy. `texts` takes the job's parts through a fourth argument of `textsInPart`, `made: ReadonlyMap<string, PartRead>`, and reads neither text for them; a path asked whole, or one `mine(paths)` holds, calls `text()`. The copy lands by `last.placeFound`. `history.record(texts, 'outside', blobs, stored)` passes `''` for a stored path.
+     - While `reading !== null`: `armSave`'s timer sets `saveOwed` and returns; `armCatchUp`, `scheduleIdleCheck`'s guard and `fileFromPhone` wait as they wait for `taking`; `swapBehind` tries again in 100 ms. `saveOrMerge(true)`, `flush`, `close` and the switch stop the job (`reading.run.stop()`, staged copies removed) and read in this process.
+     - `afterReading(again)`: a save owed follows (`armSave(0)`), else `armCatchUp()`; with `again`, `watchSoon(0)`.
+   - **Tests.** `found-job.test.ts`, the reference. `workspace-jobs.test.ts`: a found job runs beside the job that is running. `history/workspace-history.test.ts`: a version recorded with a stored blob has the tree and the message of the same version recorded with its text. New `found-reload.test.ts`, on `live-reload.test.ts`'s harness with a jobs host that runs `runFoundJob` in the test's process on a later tick and `ALEPH_FOUND_JOB_BYTES=0`: an outside edit reloads through the job and the windows hear it; a save due meanwhile lands after it, with both edits in the folder; a row typed in another file meanwhile survives with no merge; a row typed in the same file meanwhile is merged, a heading changed on both sides kept with its copy; a second outside change while it reads is reloaded by a second round; `quit` while it reads leaves the folder holding the outside edit and Aleph's; a job that fails leaves the reload to this process; History holds the file as found (`outside`) and Aleph's write-back; a session without the role records the file a writer named and reloads nothing; a rename's catch-up under way ends with every holder written.
+   - **Check.** Those files, with `live-reload.test.ts`, `save-pool.test.ts`, `labels-steps.test.ts`, `writer-role.test.ts`, `phone-captures.test.ts` and `history/session-history.test.ts`, pass under `pnpm test:guarded`, about 5 min. `pnpm typecheck` passes.
+   - **Commit:** `perf(reload): changed files past 16 MiB are read in the jobs process`.
+
+7. **A reload of many headings in slices.** *Starts once part 3's steps 3 and 8 are on main (`services/write-line.ts`, `LongWriteGate`). No prototype.*
+   - **`services/library-filing.ts` (E55), a commit of its own:** `refileInLibrary` fills `temp.refile_moving (id TEXT PRIMARY KEY)` once (created if absent, emptied first and after), and `creationKey` takes `moving: readonly string[] | 'table'`, its clause `b.id NOT IN (SELECT id FROM temp.refile_moving)` for `'table'`. Test, `services/library-filing.test.ts`: 300 pages refiled take the positions the list form gives them on a twin index. Commit: `perf(library): a refile keeps its moving pages in one table`.
+   - **Types, `packages/shared/src/types/long-write.ts`:** `LongWriteKind` gains `'outside'`.
+   - **`org-sync/load.ts`:** `writeTreeSteps(…)`, the body of `writeTree` as a generator that yields after each step that wrote; `writeTree` drives it to its end.
+   - **`org-sync/reload.ts`:** `planReload(db, before, after, opts): Reloaded | { size: number; steps: Generator<number, Reloaded, void> }`: the two reads and the comparison, then the writes as a generator with no transaction of its own, yielding the count of headings done after each `dropOwn`, each list placed, each step of `writeTreeSteps`, and between the passes of `settle`. `size` is `own.size + went.size`. `reloadByHeading` runs a plan to its end inside `db.transaction`, with the `foreign_keys` pragma around it, as today. `reloadByFiles(db, reload, { …opts, long?: number })` returns `{ ok: false, reason: 'long', long: size }` before any write when a plan's size reaches `long`. `reloadByFilesLong(db, reload, opts, run: (plan) => Promise<Reloaded>)` is the same loop, awaiting `run` for each try and reading a `NeedFiles` it rejects with as a need.
+   - **`workspace-session.ts`:** the tail of `reloadFromFile`'s success (records, copies, the role, the save, the toast) becomes `landReload(byHeading)`. On the watch's path, `reloadByFiles` runs with `long: LONG_ROWS`; on `'long'`, `db.pragma('foreign_keys = OFF')`, then `reloadByFilesLong(…, plan => line.long(db, { kind: 'outside', total: plan.size, steps: plan.steps }, fn => fn()))`, the pragma back on in a `finally`, then `landReload`. A caller that holds the process runs it in one go.
+   - **The window, `src/components/LongWriteGate.tsx`:** the line for `outside`, `Reading 412 of 1,465 nodes changed outside Aleph…`. `docs/copy-audit.md` gains it.
+   - **States and motion.** Part 3's, unchanged: hidden; shown with its count from 300 ms in when as long is left; counting in place; ended. While it shows, a list on screen can stand between its old rows and its new ones; the last slice leaves every row as the files hold it, and the reload's toast follows as today.
+   - **Tests.** `reload.test.ts`: each walk drives one reload in ten through `planReload`'s steps one at a time and holds the same comparison. New `long-reload.test.ts`, on `long-write.test.ts`'s harness with `ALEPH_LONG_ROWS=20` and `ALEPH_SLICE_PAUSE_MS=5`: 60 headings changed outside land with a `setImmediate` counter running between slices and the index equal to a load of the folder; a save typed meanwhile lands after; a need thrown after the first slice leaves the index as it was and the second try lands; `quit` mid-way leaves the folder and the index agreeing at the next open. `e2e/live-reload.spec.ts`: with `ALEPH_LONG_ROWS: '20'` and `ALEPH_SLICE_PAUSE_MS: '40'`, 60 rows appended outside show the line `Reading N of 60 nodes changed outside Aleph…`, a key pressed meanwhile types nothing, and the rows and the toast are there when it goes.
+   - **Check.** Those files with `services/write-line.test.ts`, `long-write.test.ts`, `live-reload.test.ts` and `found-reload.test.ts` pass, about 5 min; the e2e spec on a scratch build, about 1 min.
+   - **Commit:** `perf(reload): a change of many headings from outside lands in slices, the window showing its count`.
+
+8. **Measure, then write it down.** Run Verification. Then:
+   - `packages/desktop/audit/outside-reload.spec.ts`: the reference file, reading the new log lines.
+   - `docs/plans/ea15-the-budgets.md`: "Part 4, built", with the table at the three sizes and the calls below.
+   - `docs/efficiency-audit.md`: E31 fixed with its numbers; E49 to E52 and E55 fixed; E53, E54, E56 and E57 new, each with what was measured here and its direction.
+   - `docs/engine.md`: the text under "For docs/engine.md".
+   - `docs/testing.md`: one row, the outside-reload probe at 8, 9 and 14 minutes, with the model set aside.
+   - `CLAUDE.md` is the main session's, from "For CLAUDE.md".
+   - **Commit:** `docs(ea15): part 4 built and probed; E49 to E57 filed`. No version raise, no tag, no backlog change.
+
+#### Verification
+
+| Run | Command (in the worktree's `packages/desktop`) | Expect | Takes | Memory |
+|---|---|---|---|---|
+| Unit, per step | each step's `pnpm test:guarded …` | all pass | seconds to 5 min | under the guard's 2.5 GB |
+| The deeper walk | step 1's command, after steps 1 and 5 | no `seed N (` line | about 1.5 min | under 2 GB |
+| Types | `pnpm typecheck` | clean | about 1 min | about 1 GB |
+| Scratch build | `node_modules/.bin/electron-vite build && npm_config_user_agent="pnpm/9.0.0 npm/? node/$(node -v) darwin arm64" node_modules/.bin/electron-builder --mac --dir $(node scripts/aleph-version.mjs --builder) --config.directories.output=$SCRATCH/release` | `app.asar` about 116 MB, `app.asar.unpacked/node_modules/better-sqlite3` present | about 1 min | about 1.5 GB |
+| E2E | `env -u ELECTRON_RUN_AS_NODE E2E_APP=$SCRATCH/release/mac-arm64/Aleph.app/Contents/MacOS/Aleph node_modules/.bin/playwright test e2e/live-reload.spec.ts e2e/history.spec.ts --workers=1` | all pass | about 2 min | about 1 GB |
+| Probe at 28k | the model set aside (`mv …/Contents/Resources/models $SCRATCH/models-aside`); grow with `pnpm grow-workspace --from $SCRATCH/showoff-copy --blocks 25000 --out $SCRATCH/ws28k` (the copy by `rsync` without `.aleph/history`, `devices`, `document`, `snapshot.json`); then `env -u ELECTRON_RUN_AS_NODE AUDIT_INDEX_MINUTES=0 AUDIT_SPEC=outside-reload.spec.ts AUDIT_APP=<build> AUDIT_WORKSPACE=$SCRATCH/ws28k AUDIT_LABEL=or-28k TMPDIR=$SCRATCH/tmp pnpm efficiency` | the five small cases hold 160 ms or less (91 to 159); each reads one file in one try; `apart: 0` | 8 min | about 1 GB |
+| Probe at 56k | `--blocks 56000` | 270 ms or less (127 to 265), read on the main process (10.9 MB is under the bound) | 9 min | about 1.5 GB |
+| Probe at 100k | `--blocks 100000`, only with 4 GB free plus inactive and no other heavy run | the five small cases 250 ms or less, the 19 MB file read in the jobs process, the fork a hold of its own; the older file and the newer one in slices of 50 ms at their median; `apart: 0` | 14 min | about 2.5 GB |
+| The page case | the 100k probe with `PROBE_PAGE=1 PROBE_ONLY=page` | to report (1,697 ms on the prototype) | 3 min | |
+
+Before any probe, hold the measuring lock (`/private/tmp/claude-501/aleph-ea15-measuring.lock`, one line, removed by a trap). A command line that itself holds the words `playwright test` or `electron-builder` is seen by the lock's wait as another run: keep the build and the probe in commands of their own. The full unit suite waits for EA15's end, after asking.
+
+#### Risks and stop conditions
+
+This is the load path and the save path. Stop and report on any of these:
+
+- **A divergence.** Any `reload-divergence.log` or `org-write-divergence.log`, any `differs from a load of the files`, `differs from a full render`, `lagged the index` or `found the index and the files apart` line, or a failure in `reload.test.ts`, `kept-index.test.ts`, `org-writer.test.ts`, `document.test.ts` or `devices.test.ts`. Change no existing assertion.
+- **A seed of the deeper walk differs.** Report the seed and its edits. Add no ask for a file without naming the reading it protects.
+- **Step 1's first test passes before its change.** F13 was seen on the prototype only. Keep the change, keep the test, and report that main did not show it.
+- **The default walk's count of files read fails** (`reads.read` under half of `reads.all`): report both numbers. The prototype read 253 of 480 where main read 271.
+- **A small case at 100k holds past 250 ms after step 6.** Report its profile (`prof.cjs` in the results folder). If the fork alone passes 170 ms, report it with E43.
+- **The found job's answer is dropped three times in a row** for one change: something saves while it reads. Name it; add no retry bound.
+- **A slice past 100 ms at 100k on three slices or more** (step 7): report which pass. `convertDayClonesToLinks` is known at 774 ms (E56) and is left whole.
+- **A reload in slices tries more than twice.** Report the needs.
+- **History.** A version whose tree names a blob the repository lacks (`git cat-file -e` fails in the test of step 6).
+- **The role.** A `writer-role.test.ts` failure, or a file written by a computer without the role.
+- **Step 7 before part 3's line is on main, or before its question is answered:** build steps 1 to 6 and 8, and leave step 7.
+- **Memory, the user's Aleph, the working tree:** no 100k run under 4 GB free plus inactive; never package into `release/`; stop probe apps by pid; no real mouse or keys; remove the worktree and the scratch builds when done.
+
+#### Claude's calls, to overturn
+
+- **Every changed file is read in part, your size included.** One path, held by the walk at every seed.
+- **A part that needs more reads its file whole**, as today's read does for every file. A page added to a large month is such a case at 100k (E53, E54): 1.7 s where it took 3.0 s.
+- **The folder gets Aleph's write-back a moment later.** After a reload the save flies, about 0.1 s at 100k.
+- **While a large file is read in the jobs process, saves wait**, about a second at 100k. The index keeps every edit, marked.
+- **A change of 100 nodes or more from outside blocks the window with its count**, as a large change of your own does under part 3's answer. If that answer is B, this follows it.
+- **A long reload that then needs another file starts again**, and every window reads everything once.
+- **An unsaved edit in the same file that changed outside is merged whole**, as today: 6 s at 100k for a 19 MB file.
+- **The bound for the jobs process is 16 MiB**, from 6 ms a MB on the main process against a fork of 50 to 170 ms.
+- **Filed and left as they are:** E53, E54, E56, E57.
+
+#### Questions for you
+
+None that blocks the build. Step 7 shows a long change from outside the way part 3's question 1 is answered.
+
+#### For docs/engine.md
+
+In "Launch, reload and the kept index", after "held to a full load of the folder.":
+
+> A changed file is read in part (EA15b part 4, `docs/plans/ea15-the-budgets.md`): its text and the text Aleph last wrote to it are cut by heading and walked together (`@aleph/org`'s `readInPart`), and the reload reads the headings that differ and the ones above them; under a heading whose children changed, every child by its own lines. A heading kept with children left out is `ajar`: the reload holds it to be one heading under one parent in both texts and writes no list of it. Where the comparison needs what a part leaves out (a heading the index holds there, a place of a block placed again, a text linking a stub, a row a Trash entry names) it asks for the file whole, as it asks for a file the read leaves out. `tags.org` and `properties.org` are always read whole. `reload.test.ts`'s walk by file reads every changed file in part and holds the result to a full load. An unsaved edit that reaches none of the files read leaves them read in part (`OrgWriter.reaching`). Changed files of 16 MiB or more are read in the jobs process (`found-job.ts`): it hashes each, cuts it against Aleph's copy, stages the copy of the file as found and stores its text in History's repository, and the session lands the parts in its turn (`reading`), saves waiting meanwhile. Before the copy moves to the file as found, the writer holds the file from the text its last save wrote (`prime`), so the save after a reload renders the headings the reload wrote; a file whose render is the text found has its copy marked the writer's again. A reload that writes 100 headings or more runs through the write line in slices (`planReload`, kind `outside`).
+
+#### For CLAUDE.md
+
+For the main session to apply with you, once the part is built:
+- A place where the reload reads what a part of a file leaves out asks for the file (`NeedFiles`), as it asks for a file the read leaves out; `reload.test.ts`'s walk by file reads every changed file in part, and a heading shape or pass the load gains joins its edits.
+- Anything in the session that writes the folder or reads it whole waits while a changed file is being read (`reading`), as it waits for `taking` (`found-reload.test.ts`).
+
+**From the planning, for the runs** (2026-11-22). Executors by step: 2, 4 and 8 fable/medium; 1 and 5 (the load path), 3 (the save path), 6 (the session and History) and 7 (the load path in slices) fable/high. About thirteen hours in six runs: steps 1 and 2; steps 3 and 4; step 5; step 6; step 7, once part 3's line and gate are on main; step 8 with the probes. Steps 1 to 5 are prototyped and probed. Step 6's job function is prototyped with its test; its wiring is not. Step 7 has no prototype.
+
 ### Part 8, E28 and E29 with E21: the workspace's large jobs in a process of their own (planned 2026-11-15)
 
 **What stands in the way today.** Three jobs run on the main process from
