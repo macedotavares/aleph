@@ -68,6 +68,16 @@ const api = {
   },
 
   /**
+   * Hear how far a large write of your own has got, and its end (EA15b part
+   * 3, `main/services/write-line.ts`). Returns the unsubscribe.
+   */
+  onLongWrite(callback: (progress: unknown) => void): () => void {
+    const listener = (_e: unknown, progress: unknown) => callback(progress)
+    ipcRenderer.on('aleph:long-write', listener)
+    return () => ipcRenderer.removeListener('aleph:long-write', listener)
+  },
+
+  /**
    * Hear the files in the folder the load leaves out (EA12a,
    * `main/workspace-session.ts`). Returns the unsubscribe.
    */

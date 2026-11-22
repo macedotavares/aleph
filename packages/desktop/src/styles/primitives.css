@@ -629,6 +629,12 @@
   opacity: 0;
 }
 
+/* A status (a large write's count, `LongWriteGate`): its digits of one
+   width, so the line keeps its size while the count changes in place. */
+.toast.toast--status {
+  font-variant-numeric: tabular-nums;
+}
+
 /* A toast that asks (the expansion guard): its line, then its actions,
    ghost buttons with their keys, inside the pill. It takes the pointer for
    them, and a little more room, so the line isn't cut for the buttons. */
@@ -691,6 +697,13 @@
       opacity: 0;
     }
   }
+}
+
+/* While a large write of your own lands (`LongWriteGate`, D103), the window
+   takes no key and no click, and the pointer says so wherever it stands. */
+:root[data-long-write],
+:root[data-long-write] * {
+  cursor: progress !important;
 }
 
 /* A closing overlay leaves as an inert copy of itself (lib/overlay-motion.ts).

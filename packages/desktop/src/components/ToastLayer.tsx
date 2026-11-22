@@ -17,6 +17,10 @@ import { SuggestionRow } from './SuggestionRow.js'
 // action's button or keys runs it; any other key, or a press elsewhere,
 // sends the toast away and does what it always does. The buttons keep the
 // caret where it was, so the keys still reach the row it's in.
+//
+// A status (a large write of your own, `LongWriteGate`, 2026-11-22) holds
+// while its work goes on, its text changing in place with no motion, and
+// fades out over `slow` once the work ends.
 
 /** Past the fade out, in case its transition never ends (a hidden window). */
 const LEAVE_FALLBACK_MS = 600
@@ -32,14 +36,16 @@ export function ToastLayer() {
   const listAnchor = useRef<HTMLButtonElement | null>(null)
   const id = toast?.id ?? null
   const asks = toast !== null && toast.actions.length > 0
+  const status = toast?.status ?? null
 
   useEffect(() => {
-    setLeaving(false)
     setListOf(null)
-    if (id === null || asks) return
+    // A status whose work ended leaves now; one still holding stays.
+    setLeaving(status === 'ended')
+    if (id === null || asks || status !== null) return
     const hold = window.setTimeout(() => setLeaving(true), TOAST_HOLD_MS)
     return () => window.clearTimeout(hold)
-  }, [id, asks])
+  }, [id, asks, status])
 
   useEffect(() => {
     if (!leaving || id === null) return
@@ -81,7 +87,7 @@ export function ToastLayer() {
   if (toast === null) return null
   return createPortal(
     <div
-      className={`toast${asks ? ' toast--asks' : ''}${leaving ? ' is-leaving' : ''}`}
+      className={`toast${asks ? ' toast--asks' : ''}${status !== null ? ' toast--status' : ''}${leaving ? ' is-leaving' : ''}`}
       role="status"
       aria-live="polite"
       onTransitionEnd={(e) => {

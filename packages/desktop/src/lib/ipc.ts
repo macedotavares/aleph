@@ -1,6 +1,7 @@
 import { historyScope } from './history-scope.js'
 import { DEFAULT_WORKSPACE_SETTINGS, FEATURES_DEFAULT, MAP_SETTINGS_DEFAULT, type AddedPlace, type Features, type MapKept, type MapSettings, type WorkspaceSettings, type WorldPlace } from '@aleph/shared'
 import type { OriginChange } from '@aleph/shared'
+import type { LongWriteProgress } from '@aleph/shared'
 import type { ConnectionStep, ConnectionsState, KeepEstimate, KeepParts, KeepProgress, KeptPage, KeptPageRef, OwnTagRole, WorkspaceOp } from '@aleph/shared'
 import type { ChangeSet, ChildPlace, ChildrenWindowRead, MadeUnder, ConvertedToClone, EntriesWindowRead, ListWindow, ClearedTemplateMark, RemovedEmptyRow, RemovedValue, RemovedRow, ReboundValue, RebindText, MoveFill, OutlineEdit, OutlineEditAnswer, Clipping, InverseRelation, MapPin, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, RestoredBlock, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload, DayRows } from '@aleph/shared'
 import type {
@@ -108,6 +109,7 @@ declare global {
       onGraphChanged(callback: (change: ChangeSet) => void): () => void
       onWorkspaceReloaded?(callback: (reload: WorkspaceReload) => void): () => void
       onWorkspaceStatusChanged?(callback: (status: WorkspaceStatus) => void): () => void
+      onLongWrite?(callback: (progress: LongWriteProgress) => void): () => void
       onWorkspaceLeftOut?(callback: (files: string[]) => void): () => void
       takeLeftOutFiles?(): Promise<string[]>
       onNewTab(callback: () => void): () => void
@@ -367,6 +369,15 @@ export function onWorkspaceReloaded(callback: (reload: WorkspaceReload) => void)
  */
 export function onWorkspaceStatusChanged(callback: (status: WorkspaceStatus) => void): () => void {
   return window.aleph?.onWorkspaceStatusChanged?.(callback) ?? (() => {})
+}
+
+/**
+ * How far a large write of your own has got, and its end (EA15b part 3,
+ * docs/plans/ea15-the-budgets.md). Returns the unsubscribe; a no-op with no
+ * bridge.
+ */
+export function onLongWrite(callback: (progress: LongWriteProgress) => void): () => void {
+  return window.aleph?.onLongWrite?.(callback) ?? (() => {})
 }
 
 /**

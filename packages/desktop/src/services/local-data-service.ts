@@ -1,4 +1,4 @@
-import type { ChildPlace, ChildrenWindowRead, MadeUnder, ClearedTemplateMark, ConvertedToClone, EntriesWindowRead, RemovedEmptyRow, RemovedValue, RemovedRow, ReboundValue, RebindText, ListWindow, Clipping, MoveFill, OutlineEdit, OutlineEditAnswer, OwnTagRole, InverseRelation, MapPin, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, RestoredBlock, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload, DayRows, WorkspaceOp } from '@aleph/shared'
+import type { ChildPlace, ChildrenWindowRead, MadeUnder, ClearedTemplateMark, ConvertedToClone, EntriesWindowRead, RemovedEmptyRow, RemovedValue, RemovedRow, ReboundValue, RebindText, ListWindow, Clipping, MoveFill, OutlineEdit, OutlineEditAnswer, OwnTagRole, InverseRelation, MapPin, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, RestoredBlock, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload, LongWriteProgress, DayRows, WorkspaceOp } from '@aleph/shared'
 import type {
   CaptureDraft,
   HiddenBlockField,
@@ -333,6 +333,11 @@ export interface LocalDataService {
    * unsubscribe.
    */
   onWorkspaceLeftOut(callback: (files: string[]) => void): () => void
+  /**
+   * Hear how far a large write of your own has got, and its end (EA15b part
+   * 3): every window hears every write. Returns the unsubscribe.
+   */
+  onLongWrite(callback: (progress: LongWriteProgress) => void): () => void
   /** Restore from the Trash view: one undo step where history records. */
   restoreFromTrash(blockId: string): Promise<void>
   deleteForGood(ids: string[]): Promise<void>
@@ -642,6 +647,7 @@ class ElectronLocalDataService implements LocalDataService {
     return () => { reloadListeners.delete(callback) }
   }
   onWorkspaceLeftOut(callback: (files: string[]) => void) { return ipc.onWorkspaceLeftOut(callback) }
+  onLongWrite(callback: (progress: LongWriteProgress) => void) { return ipc.onLongWrite(callback) }
   async restoreFromTrash(blockId: string) { await this.restoreBlock(blockId) }
   deleteForGood(ids: string[]) { return ipc.deleteForGood(ids) }
   emptyTrash() { return ipc.emptyTrash() }

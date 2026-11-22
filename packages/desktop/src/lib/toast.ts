@@ -7,6 +7,10 @@
 // asks: it holds until the user answers. Each action runs on a press of its
 // button or of its keys; any other key or a press elsewhere dismisses it,
 // and that key or press then does what it always does.
+//
+// A status (a large write of your own, `components/LongWriteGate.tsx`) says
+// what Aleph is doing while it does it: it holds until `clearStatus`, its
+// text changed in place meanwhile, then leaves as any toast does.
 
 import type { AncestorEntry } from '@aleph/shared'
 
@@ -41,6 +45,8 @@ export interface ToastMessage {
   id: number
   text: string
   actions: readonly ToastAction[]
+  /** A status: `holding` while its work goes on, `ended` once it is done and the line leaves. */
+  status?: 'holding' | 'ended'
 }
 
 /** How long a toast holds before it leaves. */
@@ -59,6 +65,25 @@ export function showToast(text: string, actions: readonly ToastAction[] = []): n
   current = { id: nextId++, text, actions }
   tell()
   return current.id
+}
+
+/**
+ * Shows a status line, or changes the one showing in place: it holds until
+ * `clearStatus`. A toast that came meanwhile gives way to it.
+ */
+export function showStatus(text: string): void {
+  if (current?.status === 'holding') {
+    if (current.text === text) return
+    current = { ...current, text }
+  } else current = { id: nextId++, text, actions: [], status: 'holding' }
+  tell()
+}
+
+/** The status's work is done: its line leaves, saying `text` when given. A toast that replaced it stays. */
+export function clearStatus(text?: string | null): void {
+  if (current?.status !== 'holding') return
+  current = { ...current, text: text ?? current.text, status: 'ended' }
+  tell()
 }
 
 /** Gone, once it has left; a toast that replaced it stays. */

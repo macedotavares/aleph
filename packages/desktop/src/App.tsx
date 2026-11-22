@@ -60,6 +60,7 @@ import { useSelectionAtoms } from './hooks/useSelectionAtoms.js'
 import { useActivePath } from './hooks/useActivePath.js'
 import { useRowFocusLog } from './hooks/useRowFocusLog.js'
 import { TooltipLayer } from './components/TooltipLayer.js'
+import { LongWriteGate } from './components/LongWriteGate.js'
 import { ToastLayer } from './components/ToastLayer.js'
 import { useWorkspaceReloadToast } from './hooks/useWorkspaceReloadToast.js'
 import { useStaysInLibraryToast } from './hooks/useStaysInLibraryToast.js'
@@ -895,6 +896,7 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
       <SelectionToolbar />
       <TooltipLayer />
       <ToastLayer />
+      <LongWriteGate />
     </>
   )
 })

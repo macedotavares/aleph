@@ -1,4 +1,4 @@
-import type { ChildrenWindowRead, ClearedTemplateMark, EntriesWindowRead, Clipping, KeepTrailRequest, MoveFill, OutlineEdit, OwnTagRole, RebindText, RemovedRow, ReplaceTrailPathRequest, WorkspaceReload, WorkspaceOp } from '@aleph/shared'
+import type { ChildrenWindowRead, ClearedTemplateMark, EntriesWindowRead, Clipping, KeepTrailRequest, MoveFill, OutlineEdit, OwnTagRole, RebindText, RemovedRow, ReplaceTrailPathRequest, WorkspaceReload, LongWriteProgress, WorkspaceOp } from '@aleph/shared'
 import type {
   HiddenBlockField,
   RestoreReceipt,
@@ -136,6 +136,7 @@ export class RecordedLocalDataService implements LocalDataService {
   readTrashWindows(windows: ReadonlyArray<readonly [number, number]>) { return this.raw.readTrashWindows(windows) }
   onWorkspaceReloaded(callback: (reload: WorkspaceReload) => void) { return this.raw.onWorkspaceReloaded(callback) }
   onWorkspaceLeftOut(callback: (files: string[]) => void) { return this.raw.onWorkspaceLeftOut(callback) }
+  onLongWrite(callback: (progress: LongWriteProgress) => void) { return this.raw.onLongWrite(callback) }
   /** Restore from the Trash view (TV1): one undo step, none for a tag that joined a live tag of its name and is gone. */
   async restoreFromTrash(blockId: string) {
     const restored = await this.raw.restoreBlock(blockId)

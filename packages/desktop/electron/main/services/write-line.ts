@@ -17,7 +17,7 @@
 // reads half a write.
 
 import type { Database } from 'better-sqlite3'
-import type { LongWriteKind, LongWriteProgress } from '@aleph/shared'
+import { LONG_WRITE_PROGRESS_MS, type LongWriteKind, type LongWriteProgress } from '@aleph/shared'
 import type { Ctx } from './context.js'
 
 /**
@@ -59,8 +59,8 @@ const fromEnv = (name: string, otherwise: number): number => {
 export const LONG_ROWS = fromEnv('ALEPH_LONG_ROWS', 100)
 /** What a slice takes on the main process, its steps and its change set together, ms. */
 export const SLICE_MS = fromEnv('ALEPH_SLICE_MS', 40)
-/** The least time between two reports of a write's progress, ms. */
-export const PROGRESS_MS = 100
+/** The least time between two reports of a write's progress, ms: the window counts a write's length from it. */
+export const PROGRESS_MS = LONG_WRITE_PROGRESS_MS
 /** A wait between two slices, ms, which the tests set to see a write half made. */
 const SLICE_PAUSE_MS = fromEnv('ALEPH_SLICE_PAUSE_MS', 0)
 /** The least a slice's steps get, however long the last change set took, ms. */

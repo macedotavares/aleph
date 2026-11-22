@@ -14,3 +14,9 @@ export interface LongWriteProgress {
   total: number
   ended: boolean
 }
+
+/**
+ * The least time between two reports of a write's progress, ms. A window
+ * first hears of a write about this long after it started.
+ */
+export const LONG_WRITE_PROGRESS_MS = 100

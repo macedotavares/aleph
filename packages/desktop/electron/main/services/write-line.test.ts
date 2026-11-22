@@ -201,6 +201,21 @@ describe('a large write in slices', () => {
     expect(seen.progress.at(-1)).toEqual({ id: 1, kind: 'add', done: 300, total: 300, ended: true })
   })
 
+  it('takes its word from what most of its ops do: a paste where the caret is, a text and a row a line after it, adds', () => {
+    const { ctx } = index()
+    const at = Date.now()
+    const pasted = making(59)
+    const first: OutlineOp = { kind: 'text', blockId: OTHER, content: 'pasted row 0', before: 'Another row', at }
+    expect(outlineEditSteps(ctx, { ops: [first, ...pasted.ops] }).kind).toBe('add')
+    // Its undo takes the rows away, then writes the text back: a delete.
+    const taken: OutlineOp[] = pasted.rows.map((r) => ({ kind: 'trash', blockId: r.blockId, placementId: r.placementId, parentId: HOME, made: true }))
+    expect(outlineEditSteps(ctx, { ops: [...taken, { ...first, content: 'Another row', before: 'pasted row 0' }] }).kind).toBe('delete')
+    // The earlier kind at a tie, and a change for an edit of none of the four.
+    expect(outlineEditSteps(ctx, { ops: [first, pasted.ops[0]!] }).kind).toBe('change')
+    expect(outlineEditSteps(ctx, { ops: [first] }).kind).toBe('change')
+    expect(outlineEditSteps(ctx, { ops: [] }).kind).toBe('change')
+  })
+
   it('reports how far it has got while it runs, and its end once', async () => {
     const { db, ctx } = index()
     const { seen, hooks } = hooked()

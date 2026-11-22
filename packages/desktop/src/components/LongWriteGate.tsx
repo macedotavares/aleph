@@ -1,0 +1,100 @@
+import { useEffect, useLayoutEffect, useRef } from 'react'
+import { longWriteText, useLongWrite } from '../hooks/useLongWrite.js'
+import { holdRow, isRowHeld, releaseRow } from '../lib/row-hold.js'
+import { clearStatus, showStatus } from '../lib/toast.js'
+
+// The window while a large write of your own lands (EA15b part 3,
+// docs/plans/ea15-the-budgets.md, step 8; design-system D103). Your answer of
+// 2026-11-22: block, and show the count. Every call waits its turn behind
+// such a write, so a key or a click taken meanwhile would act on rows the
+// write has not finished with.
+//
+// States and motion. Hidden: nothing, and the window takes every key and
+// click. Shown, once the write has run 0.3 s with as long to go
+// (`useLongWrite`): the toast rises 8px and fades in over `base` (motion
+// rule 4) with the write's count, the app's root is inert, the pointer shows
+// progress, and no key or click lands. Counting: the line's text changes in
+// place, with no motion (rule 2: nothing the person did), its digits of one
+// width so the line keeps its size. Ended: the toast says the whole count
+// and fades out over `slow`, and the window takes input again in the same
+// commit, the caret back in the row it was in. Reduced motion: the toast
+// fades, with no rise.
+
+/** What a key or a pointer starts, stopped at the window before anything hears it. */
+const HELD_BACK = [
+  'keydown',
+  'keypress',
+  'keyup',
+  'beforeinput',
+  'paste',
+  'cut',
+  'drop',
+  'dragstart',
+  'pointerdown',
+  'mousedown',
+  'mouseup',
+  'click',
+  'dblclick',
+  'auxclick',
+  'contextmenu',
+] as const
+
+const holdBack = (e: Event): void => {
+  e.preventDefault()
+  e.stopImmediatePropagation()
+}
+
+/** Marks the document while the gate is shut: the pointer shows progress (primitives.css). */
+const GATE_ATTRIBUTE = 'data-long-write'
+
+export function LongWriteGate() {
+  const write = useLongWrite()
+  const shown = write !== null && !write.ended
+  const text = write === null ? null : longWriteText(write)
+  // The line's last words, for the commit that ends it: the write's whole count.
+  const last = useRef(text)
+  last.current = text
+
+  useEffect(() => {
+    if (shown && text !== null) showStatus(text)
+  }, [shown, text])
+
+  // Shut before the frame that shows the line is painted, and open again in
+  // the commit that ends it.
+  useLayoutEffect(() => {
+    if (!shown) return
+    const root = document.getElementById('root')
+    // The caret's row, and where the caret stands in it. An inert root lets
+    // go of the focus: the row is held meanwhile, so what leaving it does
+    // (an empty row trashed, a sole link made a clone) never runs, and the
+    // caret returns to it when the write ends.
+    const active = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null
+    const selection = window.getSelection()
+    const range = selection !== null && selection.rangeCount > 0 ? selection.getRangeAt(0).cloneRange() : null
+    // A row's own editor alone, and one nothing holds already (Cmd+F's box, the file picker).
+    const held = active !== null && active.classList.contains('block-editor-input') && !isRowHeld(active)
+    if (held) holdRow(active)
+    root?.setAttribute('inert', '')
+    document.documentElement.setAttribute(GATE_ATTRIBUTE, '')
+    for (const type of HELD_BACK) window.addEventListener(type, holdBack, true)
+    return () => {
+      for (const type of HELD_BACK) window.removeEventListener(type, holdBack, true)
+      document.documentElement.removeAttribute(GATE_ATTRIBUTE)
+      root?.removeAttribute('inert')
+      clearStatus(last.current)
+      if (active === null) return
+      if (active.isConnected) {
+        active.focus({ preventScroll: true })
+        if (range !== null && range.startContainer.isConnected && range.endContainer.isConnected) {
+          const now = window.getSelection()
+          now?.removeAllRanges()
+          now?.addRange(range)
+        }
+      }
+      // Let go with the caret back in it, or with the row gone: nothing is left to settle.
+      if (held) releaseRow(active, false)
+    }
+  }, [shown])
+
+  return null
+}

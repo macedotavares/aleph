@@ -26,8 +26,30 @@ export function applyOutlineEdit(ctx: Ctx, edit: OutlineEdit): OutlineEditAnswer
   return ctx.db.transaction(() => runSteps(outlineEditSteps(ctx, edit).steps))()
 }
 
-/** What an edit does to its rows, by its first op: the word a large one's progress takes. */
+/** What an op does to its row, in the words a large write's progress takes; any other op changes it. */
 const KIND_OF: Partial<Record<OutlineOp['kind'], LongWriteKind>> = { create: 'add', trash: 'delete', restore: 'restore', move: 'move' }
+
+/**
+ * What an edit does to its rows: what most of its ops do, the earlier kind
+ * at a tie. A paste where the caret is writes its first line into that row
+ * and makes a row of every other, so its first op alone would call it a
+ * change (step 8's line for a paste, docs/plans/ea15-the-budgets.md).
+ */
+function kindOf(ops: readonly OutlineOp[]): LongWriteKind {
+  const counts = new Map<LongWriteKind, number>()
+  for (const op of ops) {
+    const kind = KIND_OF[op.kind] ?? 'change'
+    counts.set(kind, (counts.get(kind) ?? 0) + 1)
+  }
+  let most: LongWriteKind = 'change'
+  let n = 0
+  for (const [kind, count] of counts) {
+    if (count <= n) continue
+    most = kind
+    n = count
+  }
+  return most
+}
 
 /**
  * The edit as steps, an op a step (EA15b part 3, `write-line.ts`): in one go
@@ -37,7 +59,6 @@ const KIND_OF: Partial<Record<OutlineOp['kind'], LongWriteKind>> = { create: 'ad
 export function outlineEditSteps(ctx: Ctx, edit: OutlineEdit): WriteSteps<OutlineEditAnswer> {
   beginTaking(ctx.db)
   refuseNameSplit(ctx, edit)
-  const first = edit.ops[0]
   function* steps(): Generator<number, OutlineEditAnswer, void> {
     const receipts: OutlineEditAnswer['receipts'] = []
     for (const op of edit.ops) {
@@ -46,7 +67,7 @@ export function outlineEditSteps(ctx: Ctx, edit: OutlineEdit): WriteSteps<Outlin
     }
     return { receipts }
   }
-  return { kind: (first === undefined ? undefined : KIND_OF[first.kind]) ?? 'change', total: edit.ops.length, steps: steps() }
+  return { kind: kindOf(edit.ops), total: edit.ops.length, steps: steps() }
 }
 
 /**
