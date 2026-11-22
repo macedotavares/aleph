@@ -206,10 +206,10 @@ export function useBlockEditor({
   //
   // A property definition or a tag row cannot take a name another one has:
   // the main process refuses the save. That refusal is the one failure the row can
-  // explain, so it is kept as state for the row to show; the text stays in
-  // the editor so the user can change it. Any other failure propagates as
-  // before.
-  const [nameTaken, setNameTaken] = useState(false)
+  // explain, so it is kept as state for the row to show, by whose name it
+  // is (a tag's or a property's); the text stays in the editor so the user
+  // can change it. Any other failure propagates as before.
+  const [nameTaken, setNameTaken] = useState<'tag' | 'property' | null>(null)
   // The same, for the edit's end, and the text the main process refused.
   const nameTakenRef = useRef(false)
   const refusedContent = useRef<string | null>(null)
@@ -251,7 +251,7 @@ export function useBlockEditor({
           nameTakenRef.current = true
           refusedContent.current = content
           refusedTag.current = String(err).includes('Tag "')
-          setNameTaken(true)
+          setNameTaken(refusedTag.current ? 'tag' : 'property')
           return false
         }
         throw err
@@ -260,7 +260,7 @@ export function useBlockEditor({
       }
       nameTakenRef.current = false
       refusedContent.current = null
-      setNameTaken(false)
+      setNameTaken(null)
       // Typing is still (motion rule 1): the list refresh moves no rows.
       bump(undefined, undefined, { travel: false })
       return true
@@ -887,7 +887,7 @@ export function useBlockEditor({
       if (inStep) updateTextEdit(blockId, was, null)
       nameTakenRef.current = false
       refusedContent.current = null
-      setNameTaken(false)
+      setNameTaken(null)
       void saveContent(was)
     }
     // A tag's: the row's own blur asks to join (`commitTagName`), and puts
@@ -895,7 +895,7 @@ export function useBlockEditor({
     const leaveToJoin = () => {
       nameTakenRef.current = false
       refusedContent.current = null
-      setNameTaken(false)
+      setNameTaken(null)
     }
     const backAfter = (ok: boolean | undefined) => {
       if (ok !== false || document.activeElement === el) return

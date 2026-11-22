@@ -315,7 +315,7 @@ export type LeftOutListener = (files: string[]) => boolean
 /** The first line of the copy a conflict keeps beside Aleph's block (LR1, question 3). */
 function conflictNote(now: Date): string {
   const time = now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
-  return `Changed outside Aleph at ${time}; Aleph’s edit kept above`
+  return `Changed outside Aleph at ${time}. The node above keeps the edit made in Aleph.`
 }
 
 export interface WorkspaceSession {

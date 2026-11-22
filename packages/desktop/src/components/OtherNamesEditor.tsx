@@ -118,7 +118,7 @@ export function OtherNamesEditor({
             type="text"
             className="other-names-input"
             aria-label="Add another name"
-            placeholder="Add another name"
+            placeholder="Add another name…"
             value={adding}
             onChange={(e) => setAdding(e.target.value)}
           />

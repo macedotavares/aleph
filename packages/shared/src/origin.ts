@@ -25,7 +25,7 @@ export function originWords(origin: string | undefined, changedBy: string | unde
   if (origin !== undefined && origin !== '') {
     const o = parseOrigin(origin)
     const where = o.from === 'pasted' ? 'Pasted' : o.from === 'phone' ? 'Captured on the phone' : o.from === 'app' ? `Written by ${o.app}` : `From ${origin}`
-    said.push(o.edited ? `${where}, edited by you` : where)
+    said.push(o.edited ? `${where}, then edited by you` : where)
   }
   if (changedBy !== undefined && changedBy !== '') said.push(`Changed by ${changedBy} since your last edit`)
   return said.length === 0 ? null : `${said.join('. ')}.`

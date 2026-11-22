@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { NO_VIEW, PROPERTIES_BLOCK_ID, isRestingView, restingView, type BlockView } from '@aleph/shared'
+import { NO_VIEW, PROPERTIES_BLOCK_ID, isRestingView, restingView, type BlockView, type ViewSortKey } from '@aleph/shared'
 import { useChildren, WHOLE_LIST } from '../hooks/useChildren.js'
 import { useFieldName } from '../hooks/useFieldName.js'
 import { contentToPlainText } from '../lib/render-links.js'
@@ -44,12 +44,12 @@ export function ViewChip({ blockId, view: own }: { blockId: string; view: BlockV
   const said: string[] = []
   if (orphansOnly) {
     parts.push('Orphans')
-    said.push('Only the nodes nothing links to, with no place outside the Library.')
+    said.push('Only the nodes that nothing links to and that appear nowhere outside the Library.')
   }
   if (view.sort !== null) {
     const by = view.sort.by === 'field' ? sortField : SORT_WORDS[view.sort.by]
     parts.push(`${by} ${view.sort.desc ? '↓' : '↑'}`)
-    said.push(`Sorted by ${by}, ${view.sort.desc ? 'high to low' : 'low to high'}.`)
+    said.push(sortSentence(view.sort.by, sortField, view.sort.desc))
   }
   if (view.groupPropertyId !== null) {
     parts.push(`By ${groupField}`)
@@ -57,11 +57,11 @@ export function ViewChip({ blockId, view: own }: { blockId: string; view: BlockV
   }
   if (view.hideDone) {
     parts.push('Done hidden')
-    said.push('Completed tasks hidden.')
+    said.push('Done tasks are hidden.')
   }
   if (view.where != null) {
     parts.push(counts === null ? 'Filtered' : `Filtered: ${counts.matched} of ${counts.total}`)
-    said.push(counts === null ? 'Only the rows the filter matches, under their parents.' : `${counts.matched} of the ${counts.total} rows under it match the filter, each shown under its parents.`)
+    said.push(filterSentence(counts))
   }
   if (view.showPath) {
     parts.push('Paths')
@@ -98,6 +98,35 @@ export function ViewChip({ blockId, view: own }: { blockId: string; view: BlockV
   )
 }
 
+// The tooltip's sentences, each whole for its case (docs/plans/copy-rewrite.md:
+// a translator needs whole sentences).
+
+/** What the list is sorted by, and which way, in a sentence. */
+function sortSentence(by: ViewSortKey, field: string, desc: boolean): string {
+  switch (by) {
+    case 'text':
+      return desc ? 'Sorted by text, Z to A.' : 'Sorted by text, A to Z.'
+    case 'created':
+      return desc ? 'Sorted by date created, newest first.' : 'Sorted by date created, oldest first.'
+    case 'edited':
+      return desc ? 'Sorted by date edited, newest first.' : 'Sorted by date edited, oldest first.'
+    case 'field':
+      return desc ? `Sorted by ${field}, high to low.` : `Sorted by ${field}, low to high.`
+  }
+}
+
+/** What the filter keeps, with its counts once they are read. */
+function filterSentence(counts: { matched: number; total: number } | null): string {
+  if (counts === null) return 'Only the nodes the filter matches, each shown under its parents.'
+  const { matched, total } = counts
+  if (total === 1) return matched === 1 ? 'The node under it matches the filter.' : 'The node under it doesn’t match the filter.'
+  const of = `of the ${total.toLocaleString('en')} nodes under it`
+  if (matched === 0) return `None ${of} match the filter.`
+  return matched === 1
+    ? `1 ${of} matches the filter, shown under its parents.`
+    : `${matched.toLocaleString('en')} ${of} match the filter, each shown under its parents.`
+}
+
 /** A filtered list's count of the rows its filter matches, read again as its rows change. */
 function useFilterCounts(blockId: string, filtered: boolean): { matched: number; total: number } | null {
   const [counts, setCounts] = useState<{ matched: number; total: number } | null>(null)
@@ -113,15 +142,16 @@ function useFilterCounts(blockId: string, filtered: boolean): { matched: number;
   return counts
 }
 
-/** The fields the view lists for its rows to show, by name, with their own tooltip. */
+/** The properties the view lists for its rows to show, by name, with their own tooltip. */
 function ShownNames({ ids, lead }: { ids: readonly string[]; lead: boolean }) {
   const { items: definitions } = useChildren(PROPERTIES_BLOCK_ID, true, WHOLE_LIST)
   const names = ids.map((id) => {
     const def = definitions.find((d) => d.block.id === id)
-    return (def === undefined ? '' : contentToPlainText(def.block.content).trim()) || 'a field'
+    return (def === undefined ? '' : contentToPlainText(def.block.content).trim()) || 'a property'
   })
+  const listed = names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
   return (
-    <span title={`Each row shows ${names.join(', ')} at its end.`}>
+    <span title={`Each node shows ${listed} at the end of its line.`}>
       {lead ? ' · ' : ''}Shows {names.join(', ')}
     </span>
   )

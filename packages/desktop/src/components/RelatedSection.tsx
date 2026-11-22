@@ -31,15 +31,15 @@ export function RelatedSection({
   const link = useMemo<EntryAction>(
     () => ({
       label: 'Copy Link',
-      title: 'Copy a link to this block, to paste where it belongs',
+      title: 'Copy a link to this node, to paste where it belongs',
       run: (id) => {
-        void navigator.clipboard.writeText(blockUrl(id)).then(() => showToast('Link copied: paste it where it belongs'))
+        void navigator.clipboard.writeText(blockUrl(id)).then(() => showToast('Link copied'))
       },
     }),
     [],
   )
   if (entries.length === 0) {
-    return indexing ? <div className="references-section related-section related-indexing">Indexing…</div> : null
+    return indexing ? <div className="references-section related-section related-indexing">Search by meaning is getting ready…</div> : null
   }
   return (
     <RememberUnder.Provider value="related">

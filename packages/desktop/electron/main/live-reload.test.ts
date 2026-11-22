@@ -161,7 +161,7 @@ describe('live reload', () => {
     expect(contentOf(s, NOTE)).toBe('Typed in Aleph')
     const contents = contentsOf(s)
     expect(contents).toContain('Edited in Emacs')
-    expect(contents.some(c => /^Changed outside Aleph at \d\d:\d\d; Aleph’s edit kept above$/.test(c))).toBe(true)
+    expect(contents.some(c => /^Changed outside Aleph at \d\d:\d\d\. The node above keeps the edit made in Aleph\.$/.test(c))).toBe(true)
   })
 
   it('waits for a file still being written, and loads it once whole', async () => {

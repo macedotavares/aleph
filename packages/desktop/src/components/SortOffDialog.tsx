@@ -11,8 +11,8 @@ export function SortOffDialog() {
       title="Turn the sort off?"
       body={
         <p>
-          This list is sorted by {question.by}, so a row moved by hand wouldn’t show where it went. Turned off, the
-          list shows your order, with the move in it.
+          This list is sorted by {question.by}, so a node you move by hand wouldn’t show where you put it. With the
+          sort off, the list shows your own order, with the move in it.
         </p>
       }
       confirmLabel="Turn sort off"

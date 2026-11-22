@@ -61,7 +61,7 @@ test.describe('the Fields picker', () => {
       await newRow(page)
       await expect(entries(page)).toHaveCount(2)
       await expect(entries(page).nth(0)).toContainText('notes')
-      await expect(entries(page).nth(1)).toContainText('already a field')
+      await expect(entries(page).nth(1)).toContainText('already given by task')
       await expect(entries(page).nth(1)).toBeDisabled()
       await expect(create(page)).toHaveCount(0)
     } finally {

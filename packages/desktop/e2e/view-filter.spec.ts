@@ -68,6 +68,7 @@ test('a filter keeps the matching rows under their parents, in the file and afte
     // Its line says so, with the count.
     const chip = page.locator('.view-chip').first()
     await expect(chip).toContainText('Filtered: 2 of 7')
+    await expect(chip).toHaveAttribute('title', '2 of the 7 nodes under it match the filter, each shown under its parents.')
 
     // A row typed out of the filter stays until it's left.
     await text(page, 'Talk about the budget').click()
@@ -78,6 +79,7 @@ test('a filter keeps the matching rows under their parents, in the file and afte
     await page.keyboard.press('Escape')
     await expect.poll(() => shownUnder(page)).toEqual(['Project', 'A step', "The budget's detail"])
     await expect(chip).toContainText('Filtered: 1 of 7')
+    await expect(chip).toHaveAttribute('title', '1 of the 7 nodes under it matches the filter, shown under its parents.')
 
     // After a relaunch, as it was.
     page = await ws.relaunch()

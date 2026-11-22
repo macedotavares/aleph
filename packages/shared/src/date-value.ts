@@ -368,14 +368,14 @@ const UNIT_WORDS: Record<Unit, [string, string]> = {
 
 /**
  * A repeater in words, as its tooltip says it: "Every week", "Every 2
- * weeks", "Every week, catching up" (`++`), "Every week from completion"
- * (`.+`).
+ * weeks", "Every week, skipping missed ones" (`++`: the date moves past
+ * today), "Every week from when it’s done" (`.+`).
  */
 export function repeaterWords(r: Repeater): string {
   const [one, many] = UNIT_WORDS[r.unit]
   const every = r.n === 1 ? `Every ${one}` : `Every ${r.n} ${many}`
-  if (r.kind === '++') return `${every}, catching up`
-  if (r.kind === '.+') return `${every} from completion`
+  if (r.kind === '++') return `${every}, skipping missed ones`
+  if (r.kind === '.+') return `${every} from when it’s done`
   return every
 }
 

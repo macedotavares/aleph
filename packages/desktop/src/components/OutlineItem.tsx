@@ -382,7 +382,7 @@ function OutlineItemRow({
           <span
             key="orphan"
             className="library-orphan-chip chip chip--muted row-inline-chip"
-            title="Nothing names this, and it has no place outside the Library."
+            title="Nothing links to this node, and it appears nowhere outside the Library."
           >
             Orphan
           </span>,
@@ -4096,7 +4096,7 @@ function OutlineItemRow({
               style={{ '--clone-warning-hold': `${CLONE_WARNING_HOLD_MS}ms` } as CSSProperties}
               aria-hidden
             >
-              editing in {livePlaceCount} places
+              Editing in {livePlaceCount.toLocaleString('en')} places
             </div>
           )}
           {/* The sidebar shows a row's name alone, its bullet in its
@@ -4168,10 +4168,12 @@ function OutlineItemRow({
             />
           )}
           {(shownTags.length === 0 || inlineTags) && detailsSlot}
-          {nameTaken && (
+          {nameTaken !== null && (
             // The name is kept in the editor, unsaved, so the user can
             // change it; this says why it did not stick.
-            <span className="chip chip--warning" role="status">name taken</span>
+            <span className="chip chip--warning" role="status">
+              {nameTaken === 'tag' ? 'Another tag has this name' : 'Another property has this name'}
+            </span>
           )}
           {parentKind === FIELDS_KIND && tagContext && role.role === 'property-definition' && (
             // A binding inside a tag's `Fields` container carries the one
@@ -4368,7 +4370,7 @@ function OutlineItemRow({
     {webLabelAnchor && (
       <LinkLabelEditor
         pill={webLabelAnchor}
-        placeholder="Label"
+        placeholder="Link text…"
         href={webLabelAnchor.dataset['href'] ?? normalizeAutoLinkUrl(webLabelAnchor.textContent ?? '')}
         onSave={(label, opts) => void editLinkLabel(webLabelAnchor, label, opts)}
         onClose={() => setWebLabelAnchor(null)}

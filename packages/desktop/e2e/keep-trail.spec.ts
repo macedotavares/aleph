@@ -80,7 +80,7 @@ test('Keep keeps a path as a trail on today\'s day, and Dismiss beside it asks a
     await expect(byMeeting.locator('.connect-result-action')).toHaveText(['Keep', 'Dismiss'])
     await expect(page.locator('.connect-result .references-entry .references-entry-link-button')).toHaveCount(0)
     await byMeeting.locator('.connect-result-action', { hasText: 'Keep' }).click()
-    await expect(page.locator('.toast')).toContainText('Kept on today’s day')
+    await expect(page.locator('.toast')).toContainText('Kept as a trail on today’s page')
     await expect(byMeeting.locator('.connect-result-action')).toHaveText(['Kept'])
     await expect(byLunch.locator('.connect-result-action')).toHaveText(['Keep', 'Dismiss'])
     // Keep wrote the rows the result shows: only the button changed.

@@ -289,7 +289,7 @@ function ValuesField({
             }
           />
           {showRequiredHint && (
-            <span className="property-field-required-hint" title="This property is required on one of the block's tags">
+            <span className="property-field-required-hint" title="One of this node’s tags requires this property.">
               Required
             </span>
           )}

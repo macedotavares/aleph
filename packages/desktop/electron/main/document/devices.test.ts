@@ -282,7 +282,7 @@ describe('the crossings (EA13b, §5)', () => {
             expect(contentOf(d, PERSON)).toBe(`Ana, edited on ${later}`)
             const copy = after(d, PERSON, HOME_BLOCK_ID)
             expect(copy.text).toBe(`Ana, edited on ${earlier}`)
-            expect(copy.note).toMatch(/^Changed on .+ at \d\d:\d\d; .+’s edit kept above$/u)
+            expect(copy.note).toMatch(/^Changed on .+ at \d\d:\d\d\. The node above keeps the edit from .+\.$/u)
           }
           same(a, b, 'after')
         })
@@ -306,7 +306,7 @@ describe('the crossings (EA13b, §5)', () => {
           expect(contentOf(d, PERSON)).toBe('Ana, typed here')
           const copy = after(d, PERSON, HOME_BLOCK_ID)
           expect(copy.text).toBe('Ana, from the other laptop')
-          expect(copy.note).toMatch(/^Changed on The other laptop at \d\d:\d\d; This laptop’s edit kept above$/u)
+          expect(copy.note).toMatch(/^Changed on The other laptop at \d\d:\d\d\. The node above keeps the edit from This laptop\.$/u)
         }
         same(a, b, 'after')
       })

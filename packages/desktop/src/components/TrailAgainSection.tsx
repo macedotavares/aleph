@@ -39,7 +39,7 @@ export function TrailAgainSection({ trailId }: { trailId: string }) {
       })
     } catch (err) {
       console.warn('[trails] replace refused:', err)
-      showToast('This path couldn’t be kept: a stop of it is gone.')
+      showToast('This path wasn’t kept: one of its nodes was deleted.')
     } finally {
       setReplacing(false)
     }

@@ -92,7 +92,7 @@ export function BlockTagInput({ inline = false, targetCount, onApply, onClose }:
         look={inline ? 'inline' : 'field'}
         className={`block-tag-input${inline ? ' block-tag-input--inline' : ''}`}
         value={value}
-        placeholder={inline ? '' : targetCount ? `tag ${targetCount} blocks…` : 'tag name…'}
+        placeholder={inline ? '' : targetCount !== undefined && targetCount > 1 ? `Tag ${targetCount.toLocaleString('en')} nodes…` : 'Add a tag…'}
         onChange={(e) => setValue(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === 'ArrowDown') {

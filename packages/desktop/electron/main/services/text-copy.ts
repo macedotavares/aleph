@@ -21,7 +21,7 @@ import { isTagBlock } from './tag-containers.js'
 /** The copy's first child: the device whose text it holds, when, and whose edit the row kept. */
 export function copyNote(device: string, at: number, kept: string): string {
   const time = new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
-  return `Changed on ${device} at ${time}; ${kept}’s edit kept above`
+  return `Changed on ${device} at ${time}. The node above keeps the edit from ${kept}.`
 }
 
 /** `text` kept just after `blockId` as a row of its own, `note` under it; the copy's id, or null for a block not copied. */

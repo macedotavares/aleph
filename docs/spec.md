@@ -365,7 +365,8 @@ yet (the second before a save), the two merge by heading first: base the
 text Aleph last wrote, ours the index, theirs the files. Each side's change
 to a heading's own lines or its child list lands; a heading changed on both
 sides keeps Aleph's text, and the file's goes beside it as a copy whose
-first row says "Changed outside Aleph at 14:03; Aleph's edit kept above". A
+first row says "Changed outside Aleph at 14:03. The node above keeps the edit
+made in Aleph." A
 save and quit that find a file changed take the same merge. History keeps
 the files' version and the one Aleph writes back. A toast at the bottom of
 the window says "Updated from the file: 3 headings", with "1 kept beside
@@ -1108,9 +1109,9 @@ shows them:
 | Type | Entry | Check | Fixed options and saved values |
 |---|---|---|---|
 | Free | the row editor: anything a row holds, words, @-mentions, links, files and pictures | none | yes |
-| Number | the row editor | "not a number"; search compares numerically | yes |
+| Number | the row editor | "Not a number"; search compares numerically | yes |
 | Date | a calendar picker ("Pick a date"): a day, a time of day beside it (digits, the colon placed as you type), and "+ End" a range; or a date in words typed above its month; the value is an Org timestamp, reached from its days by date | none | no |
-| Boolean | a checkbox, stored `true` or `false` | "not a boolean" | no |
+| Boolean | a checkbox, stored `true` or `false` | "Not true or false" | no |
 | Search result | a pick from what the definition's search finds, or from any node | none | no; the search is the value set |
 
 A type earns its place when it changes how a value is entered, compared,
@@ -1168,7 +1169,7 @@ tag block:
 
 **Renaming** a tag's row, or its page title, renames it on every block,
 template copy, binding and saved search that uses it. A name another tag
-has shows "name taken" on the row while you type; left on it, Aleph asks
+has shows "Another tag has this name" on the row while you type; left on it, Aleph asks
 whether to join the two (since 2026-11-18). Joined, the other tag's rows
 take this one, as the delete's Replace does, and this one takes the name,
 keeping its colour, fields and what Aleph uses it for; one undo splits them
@@ -1395,7 +1396,7 @@ Values and Suggest saved show for Text and Number only; Set by for a Date;
 Multi and Default not for a field set by a variable, and Default not for a
 Search result. A row
 under Properties is always a definition and can't be moved out; a duplicate
-name says "name taken", and the row left on it goes back to the name it
+name says "Another property has this name", and the row left on it goes back to the name it
 had (since 2026-11-13); a definition left empty is trashed. Its
 References show "Used by tags" and "Appears as <name>".
 
@@ -2234,7 +2235,7 @@ content, a property value, or a saved search's target. A Library node with
 no place outside the Library and nothing naming it is an **orphan**, tagged
 or not (2026-11-14): a field value or a mention is a place a node stands.
 Orphans are computed, never stored: the row carries an "Orphan" chip
-("Nothing names this, and it has no place outside the Library."), and the
+("Nothing links to this node, and it appears nowhere outside the Library."), and the
 Library's View… panel offers "All · Orphans (N)". A kept page is no
 orphan: it stands in the Library alone by design, named by the address it
 keeps, which any link to that address shows it through (since 2026-11-17,
@@ -2297,7 +2298,7 @@ with the caret under the pointer.
 **Editing through a clone:**
 
 - **A double-click** edits the node's own text, everywhere it appears. The
-  first keystroke shows "editing in N places" for 2.5 s. N counts the
+  first keystroke shows "Editing in N places" for 2.5 s. N counts the
   node's places, the fields that hold it included, without its Library
   entry, so a node with one place besides the Library shows nothing.
 - **Typing beside the pill** makes a new block that holds the link and the
@@ -2862,7 +2863,7 @@ One row, in order:
 - **Text**: the editor, with pills inline.
 - **After the text**: the task count ("2/5") and the tag chips, inline after
   its last word; then, at the row's right edge, trailing chips (a
-  definition's type and multi flag, "Orphan", "name taken"), a sorted list's
+  definition's type and multi flag, "Orphan", "Another tag has this name"), a sorted list's
   values and the reference count.
 - **The note**, on its own line under the text.
 - **Below the row**: a definition's settings rows, a search node's setup
@@ -2881,7 +2882,7 @@ One row, in order:
 | Hoisted | the block becomes the page's title, under its breadcrumbs |
 | Clone | a diamond bullet; the text is a pill (§7.4) |
 | Pill selected | a pill amid text fills with the accent toned down; a row resting as a pill draws a box around its text and tags, hugging a row shorter than its line, in its node's colour |
-| Editing through a clone | "editing in N places", for 2.5 s; N counts the fields that hold the node and leaves out the Library entry, so a node with one place besides it shows nothing |
+| Editing through a clone | "Editing in N places", for 2.5 s; N counts the fields that hold the node and leaves out the Library entry, so a node with one place besides it shows nothing |
 | Task done | struck through and muted |
 | Template copy | the second bullet tint |
 | Orphan | an "Orphan" chip (§7.3) |
@@ -3394,7 +3395,7 @@ the text after that `@`.
   its breadcrumb names the node and the field that hold it ("Ximena ›
   idade"), in the node picker and Cmd+F too (2026-10-15). An empty query shows none.
 - **The list** starts with "+ Create "<query>"" ("+ Create new block" when
-  nothing is typed, named "Untitled"), then the results, or "No results". A
+  nothing is typed, named "Untitled"), then the results, or "No nodes match.". A
   node an other name matched lists its own row, then a row per such name,
   the main name beside it in faint ink; that row's pick is labelled with the
   name. A node whose own name matches too lists its own row alone. With
@@ -3431,7 +3432,7 @@ Not built: weighting tagged nodes, and `@alice@` search across workspaces
   typed first, then alphabetical. No typo's neighbours: Enter applies the
   first. A bare `#` lists every tag.
 - **The list**: "+ Create #name" first when the name is new, then "#name"
-  items shown with spaces, or "No tags yet".
+  items shown with spaces, or "No tags yet. Type a name to create one.".
 - **Keys**: the first match is highlighted, or Create when there is none;
   Enter applies it; Escape closes. If the results are behind what was typed,
   Enter searches what was typed and takes its first match, or creates it,
@@ -3665,7 +3666,7 @@ values from the other side. Under References sits Related (§11.17).
   Carolina Pires", "Reuniões → Kickoff Aurora", a meaning hop with its
   score), the rows the answer showed, so only the button changes. The pane
   stays: the result's button reads Kept, which opens the trail in the main
-  view, and a toast says "Kept on today's day"; a result whose stops a kept
+  view, and a toast says "Kept as a trail on today’s page"; a result whose stops a kept
   trail holds reads Kept whenever it shows. **Dismiss**, beside
   Keep (2026-10-20: the two act on the whole path, so each result's line
   offers them together, once), asks again without that path and its
@@ -3687,7 +3688,7 @@ values from the other side. Under References sits Related (§11.17).
   it offers as Cmd+F searches the workspace (§13.5), the blocks named from
   what is typed first, then the text search and meaning as one list, so a
   phrase finds the block it means though no heading reads it; with none
-  among them, "No connected blocks match." Parked: the blocks between X and Y that
+  among them, "No connected nodes match." Parked: the blocks between X and Y that
   nothing links yet (`docs/plans/trail-queries.md`, TQ4).
 - **The activity log.** Aleph records where you go and what you do there,
   in `activity.db` beside the index: a file of its own, which no rebuild
@@ -3801,10 +3802,11 @@ with nothing close shows no Related (2026-11-16): chance alone reaches
 
 Each entry is a References entry: its path above, its row through the
 outline's row, and **Copy Link** after it, which copies the block's link
-(a paste makes it a link where it lands) and says so in a toast; Related
+(a paste makes it a link where it lands) and says so in a toast, "Link
+copied"; Related
 writes nothing. The group folds as a References group does, its state
 kept for the session whatever the page. Hidden with nothing to suggest; a
-muted "Indexing…" line while the index builds and nothing is listed yet.
+muted "Search by meaning is getting ready…" line while the index builds and nothing is listed yet.
 The tunables (`RELATED_CONFIG`) are judged with `pnpm related-eval`, a
 dev-only script that prints the dense ranking beside tf-idf cosine and
 weighted Jaccard; a lexical signal (RB2) waits on what it shows.

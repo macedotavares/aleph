@@ -120,7 +120,7 @@ export function LinkLabelEditor({
           <Button
             variant="text"
             className="link-label-editor-as-name"
-            title={`"${typed}" becomes another name for ${main}, and finds it in the @ menu`}
+            title={`Makes “${typed}” another name for ${main}, so typing @${typed} finds it`}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => finish(true, true)}
           >

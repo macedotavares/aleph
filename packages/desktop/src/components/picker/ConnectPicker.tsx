@@ -36,7 +36,7 @@ export function ConnectPicker({
       emptyText={(query) =>
         query.trim() === ''
           ? `Nothing connects to it within ${TRAIL_CONFIG.maxHops} hops.`
-          : 'No connected blocks match.'}
+          : 'No connected nodes match.'}
       onPick={(item) => {
         onClose()
         onPick(item.id)

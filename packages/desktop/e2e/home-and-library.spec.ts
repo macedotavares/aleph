@@ -177,7 +177,7 @@ test('an orphan shows its chip, and the filter lists only orphans', async () => 
     await gotoSection(page, 'Library')
     await expect(rowOf(page, 'Lonely').locator('.library-orphan-chip')).toHaveText('Orphan')
     await expect(rowOf(page, 'Ada').locator('.library-orphan-chip')).toHaveText('Orphan')
-    await expect(rowOf(page, 'Ada').locator('.library-orphan-chip')).toHaveAttribute('title', 'Nothing names this, and it has no place outside the Library.')
+    await expect(rowOf(page, 'Ada').locator('.library-orphan-chip')).toHaveAttribute('title', 'Nothing links to this node, and it appears nowhere outside the Library.')
     await expect(rowOf(page, 'Dune').locator('.library-orphan-chip')).toHaveCount(0)
 
     // The filter is a row of the Library's View… panel (2026-10-14).

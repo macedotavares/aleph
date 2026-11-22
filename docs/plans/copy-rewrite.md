@@ -72,7 +72,9 @@ Highest stakes and first impressions first:
    person's first minutes). Applied 2026-11-22, with no review: the commit
    the audit's two tables name, which the next section's catch-up starts
    from.
-2. Outline, rows and the editor (what a person reads most).
+2. Outline, rows and the editor (what a person reads most). Applied
+   2026-11-22, with no review: the commit the audit's table names, which
+   the next section's catch-up starts from.
 3. Calendar, Library, Tags, Properties, Trash, History (the delete and empty
    dialogs: where a wrong word costs notes).
 4. Search and the command palette.

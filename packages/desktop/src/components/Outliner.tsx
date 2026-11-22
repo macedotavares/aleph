@@ -1295,7 +1295,7 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, listsCalendar 
         <EmptyState className="outliner-empty">No orphans.</EmptyState>
       )}
       {filtered !== null && !storedLoading && items.length === 0 && (
-        <EmptyState className="outliner-empty">No rows match the filter.</EmptyState>
+        <EmptyState className="outliner-empty">No nodes match the filter. Clear it to see them all.</EmptyState>
       )}
       {hoistedBlock?.kind === FIELDS_KIND && (
         // Hoisted into a tag's Fields: the fields it inherits come first

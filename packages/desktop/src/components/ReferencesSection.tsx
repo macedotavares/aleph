@@ -91,7 +91,7 @@ export function ReferencesSection({ blockId, currentParentId, onHoist, onNavigat
     [blockId, bump],
   )
   const linkMention = useMemo<EntryAction>(
-    () => ({ label: 'Link this', title: 'Convert this text mention into a real link', run: (id) => void handleLinkMention(id) }),
+    () => ({ label: 'Link this', title: 'Turn this mention into a link', run: (id) => void handleLinkMention(id) }),
     [handleLinkMention],
   )
 

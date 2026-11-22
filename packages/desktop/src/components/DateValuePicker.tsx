@@ -236,13 +236,13 @@ export function DateValuePicker({
   liveTypedRef.current = liveTyped
   const typedRead = typed.trim() === '' || liveTyped !== null ? { date: null, repeat: null } : read(typed)
   const guess = typedRead.date
-  const guessRepeat = typedRead.repeat === null ? '' : ` · ${repeaterWords(typedRead.repeat).toLowerCase()}${repeatable ? '' : ' needs a task'}`
+  const guessRepeat = typedRead.repeat === null ? '' : ` · ${repeaterWords(typedRead.repeat).toLowerCase()}${repeatable ? '' : ': tasks only'}`
   const header = (
     <div className="date-value-picker-typed">
       <TextInput
         autoFocus
         value={typed}
-        placeholder="Type a date"
+        placeholder="Type a date…"
         aria-label="Type a date"
         onChange={(e) => {
           setTyped(e.target.value)
@@ -258,7 +258,7 @@ export function DateValuePicker({
       />
       {typed.trim() !== '' && (
         <div className={`date-value-picker-guess${guess === null && liveTyped === null ? ' is-none' : ''}`}>
-          {liveTyped !== null ? LIVE_GUESSES[liveTyped] : guess === null ? 'No date in that' : `${dateValueLabel(guess)}${guessRepeat}`}
+          {liveTyped !== null ? LIVE_GUESSES[liveTyped] : guess === null ? 'No date in that.' : `${dateValueLabel(guess)}${guessRepeat}`}
         </div>
       )}
     </div>
@@ -382,7 +382,7 @@ function EndRow({
           ref={timeRef}
           className="date-value-picker-time"
           value={text}
-          placeholder="Time"
+          placeholder="Time…"
           aria-label={`${label} time`}
           autoComplete="off"
           spellCheck={false}
@@ -464,7 +464,7 @@ function RepeatRow({
             </Select>
           </>
         ) : (
-          <span className="date-value-picker-day" title={`Set in Emacs: ${repeaterWords(repeat).toLowerCase()}`}>
+          <span className="date-value-picker-day" title={`Set in Emacs to repeat ${repeaterWords(repeat).toLowerCase()}.`}>
             {formatRepeater(repeat)}
           </span>
         )}

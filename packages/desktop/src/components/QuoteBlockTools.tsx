@@ -67,7 +67,7 @@ export function QuoteBlockTools({ blockId, clipPlace, clipDocument, ancestorIds,
   }
 
   const where = clipDocument !== undefined ? `Open ${basename(clipDocument)} at page ${place.page}` : `Open the PDF at page ${place.page}`
-  const label = missing ? 'No PDF above this row' : where
+  const label = missing ? 'No link to a PDF above this quote' : where
   return (
     <button
       type="button"

@@ -161,8 +161,8 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
                   key={f.id}
                   onClick={() => openFromTray(f)}
                   title={f.hidden === true
-                    ? `Add ${formatPropertyName(f.key)} back to this block`
-                    : `Give this block a ${formatPropertyName(f.key)}`}
+                    ? `Add ${formatPropertyName(f.key)} back to this node`
+                    : `Add ${formatPropertyName(f.key)} to this node`}
                 >
                   + {formatPropertyName(f.key)}
                 </DashedAddButton>
@@ -288,8 +288,8 @@ function TrashedFieldMark() {
     <span
       className="property-table-key-trashed"
       role="img"
-      aria-label="No tag gives this field any more"
-      title="No tag gives this field any more"
+      aria-label="None of this node’s tags gives it this property any more."
+      title="None of this node’s tags gives it this property any more."
     >
       <Icon name="delete" size={16} />
     </span>

@@ -42,7 +42,7 @@ export function PickerPopover({
   onPick,
   onClose,
   isSelected,
-  placeholder = 'search',
+  placeholder = 'Search…',
   emptyText = 'No matches.',
 }: {
   anchorEl: HTMLElement | null

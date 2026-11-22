@@ -36,6 +36,7 @@ test('the count goes from a field name in the properties table and in Fields, an
     const underProperties = statusRow(page, '')
     await expect(underProperties).toBeVisible()
     await expect(underProperties.locator('.block-reference-count')).toHaveText('1')
+    await expect(underProperties.locator('.block-reference-count')).toHaveAttribute('title', 'Appears in 1 other place')
 
     await gotoSection(page, 'Library')
     await expand(page, 'Write the thing')

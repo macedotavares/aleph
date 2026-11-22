@@ -53,7 +53,7 @@ export async function sortWords(view: BlockView): Promise<string> {
     case 'field': {
       const id = view.sort.propertyId
       const name = id === null ? '' : (await localDataService.getBlock(id).catch(() => null))?.content ?? ''
-      return name.trim() || 'a field'
+      return name.trim() || 'a property'
     }
     default:
       return ''

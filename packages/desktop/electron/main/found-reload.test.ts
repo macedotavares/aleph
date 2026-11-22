@@ -331,7 +331,7 @@ describe('files changed outside Aleph, read in the jobs process', () => {
     expect(contentOf(s, OTHER)).toBe('Another note, from Emacs')
     const contents = contentsOf(s)
     expect(contents).toContain('Edited in Emacs')
-    expect(contents.some(c => /^Changed outside Aleph at \d\d:\d\d; Aleph’s edit kept above$/u.test(c))).toBe(true)
+    expect(contents.some(c => /^Changed outside Aleph at \d\d:\d\d\. The node above keeps the edit made in Aleph\.$/u.test(c))).toBe(true)
     // The file was read whole here for the merge, after the job found it changed.
     expect(reloads(log)).toHaveLength(1)
     expect(reloads(log)[0]).toContain('merged with an unsaved edit, 1 conflicts')

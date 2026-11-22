@@ -76,7 +76,7 @@ test('a row from elsewhere shows no mark, and its bullet’s tooltip says where 
     await expect(row(page, APP)).toBeVisible()
     await expect(page.locator('.row-origin-mark')).toHaveCount(0)
     await expect(bullet(page, APP)).toHaveAttribute('title', /\nWritten by Claude\.$/)
-    await expect(bullet(page, PHONE)).toHaveAttribute('title', /\nCaptured on the phone, edited by you\.$/)
+    await expect(bullet(page, PHONE)).toHaveAttribute('title', /\nCaptured on the phone, then edited by you\.$/)
     await expect(bullet(page, TYPED)).not.toHaveAttribute('title', /Written|Captured|Pasted/)
   } finally {
     await ws.close()

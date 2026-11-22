@@ -21,7 +21,9 @@ export function BlockReferenceBadge({ placementId, referenceCount }: BlockRefere
   const otherCount = referenceCount - 1
   const label = open
     ? 'Hide references'
-    : `Referenced in ${otherCount} other ${otherCount === 1 ? 'place' : 'places'}`
+    : otherCount === 1
+      ? 'Appears in 1 other place'
+      : `Appears in ${otherCount.toLocaleString('en')} other places`
   return (
     <button
       type="button"

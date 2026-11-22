@@ -81,7 +81,7 @@ test.describe('a row added under Properties', () => {
       await page.keyboard.type('status')
       await page.waitForTimeout(800)
       const r = focusedRow(page)
-      await expect(r.locator('.chip--warning')).toHaveText('name taken')
+      await expect(r.locator('.chip--warning')).toHaveText('Another property has this name')
       await page.keyboard.type('2')
       await page.waitForTimeout(800)
       await expect(page.locator('.chip--warning')).toHaveCount(0)
@@ -112,7 +112,7 @@ test.describe('a row added under Properties', () => {
         await page.keyboard.press('Meta+a')
         await page.keyboard.type(taken)
         await page.waitForTimeout(800)
-        await expect(focusedRow(page).locator('.chip--warning')).toHaveText('name taken')
+        await expect(focusedRow(page).locator('.chip--warning')).toHaveText(section === 'Tags' ? 'Another tag has this name' : 'Another property has this name')
         await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
         if (section === 'Tags') {
           // A tag's taken name asks to join the two (2026-11-18); Cancel keeps them apart.

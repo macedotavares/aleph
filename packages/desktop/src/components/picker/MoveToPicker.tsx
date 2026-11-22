@@ -59,7 +59,7 @@ export function MoveToPicker({
       anchorEl={anchorEl}
       load={load}
       placeholder="Move to…"
-      emptyText="No blocks match."
+      emptyText="No nodes match."
       onPick={(item) => {
         onClose()
         if (item.id !== TODAY) {

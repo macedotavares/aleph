@@ -337,7 +337,7 @@ export function SelectionMentionAutocomplete({
           boxClassName="mention-autocomplete-search-box"
           className="mention-autocomplete-search"
           type="text"
-          placeholder="Search, or paste a web address"
+          placeholder="Search, or paste a web address…"
           value={searchQuery}
           autoCorrect="off"
           autoCapitalize="off"
@@ -372,7 +372,7 @@ export function SelectionMentionAutocomplete({
         </button>
       )}
       {address === null && results.length === 0 && (
-        <EmptyState size="list" className="mention-autocomplete-empty">No matching nodes</EmptyState>
+        <EmptyState size="list" className="mention-autocomplete-empty">No nodes match.</EmptyState>
       )}
       {address === null && results.map((r, i) => {
         const text = formatBlockLabel(r.block.content, r.ancestors)
@@ -442,7 +442,7 @@ export function MentionAutocomplete({
         + {createLabel}
       </button>
       {results.length === 0 && query !== '' && (
-        <EmptyState size="list" className="mention-autocomplete-empty">No results</EmptyState>
+        <EmptyState size="list" className="mention-autocomplete-empty">No nodes match.</EmptyState>
       )}
       {results.map((row, i) => {
         // The suggestion row and the inserted link carry the same label
@@ -532,7 +532,7 @@ export function TagAutocomplete({
         </button>
       )}
       {results.length === 0 && !showCreate && (
-        <EmptyState size="list" className="mention-autocomplete-empty">No tags yet</EmptyState>
+        <EmptyState size="list" className="mention-autocomplete-empty">No tags yet. Type a name to create one.</EmptyState>
       )}
       {results.map((tag, i) => (
         <button
@@ -647,7 +647,7 @@ export function PropertyValueSuggestAutocomplete({
             className={`mention-autocomplete-item${i === selectedIndex ? ' mention-autocomplete-item--selected' : ''}`}
             onMouseDown={(e) => { e.preventDefault(); onSelect(b) }}
           >
-            {text || <em>(empty)</em>}
+            {text || <em>Untitled</em>}
           </button>
         )
       })}
@@ -699,7 +699,7 @@ export function FieldCandidateAutocomplete({
   useEffect(() => {
     if (selected !== null) itemRefs.current.get(selected)?.scrollIntoView({ block: 'nearest' })
   }, [selected])
-  const usedOn = (n: number): ReactNode => (n > 0 ? <>on {n} <TagName tag={tag} /> block{n === 1 ? '' : 's'}</> : null)
+  const usedOn = (n: number): ReactNode => (n > 0 ? <>on {n.toLocaleString('en')} <TagName tag={tag} /> {n === 1 ? 'node' : 'nodes'}</> : null)
 
   return (
     <PortaledAutocomplete>
@@ -728,7 +728,7 @@ export function FieldCandidateAutocomplete({
             : [
                 entry.candidate.definition.name,
                 bound
-                  ? 'already a field'
+                  ? <>already given by <TagName tag={tag} /></>
                   : (() => {
                       const used = usedOn(entry.candidate.usageCount)
                       const type = PROPERTY_TYPE_LABELS[entry.candidate.definition.type]

@@ -83,6 +83,7 @@ test('a grouped, sorted list shows each group under its value, and says so on it
     await open(page, FRUIT)
     await expect.poll(() => shown(page, FRUIT)).toEqual(['[To do]', 'Date', 'Pear', '[Doing]', 'Apple', '[No status]', 'Fig'])
     await expect(chipOf(page, FRUIT).locator('.view-chip')).toHaveText('Text ↑ · By status')
+    await expect(chipOf(page, FRUIT).locator('.view-chip')).toHaveAttribute('title', 'Sorted by text, A to Z. Grouped by status.')
 
     // Tab indents under the row shown above, whatever your order says.
     await text(page, 'Pear').click()
@@ -329,6 +330,7 @@ test('a move by hand in a sorted list asks to turn the sort off, and then moves'
     await page.keyboard.press('Meta+Shift+ArrowUp')
     const dialog = page.getByRole('alertdialog')
     await expect(dialog).toContainText('Turn the sort off?')
+    await expect(dialog).toContainText('This list is sorted by text, so a node you move by hand wouldn’t show where you put it.')
     await dialog.getByRole('button', { name: 'Turn sort off' }).click()
     // Your order, with the move: Laundry up past Dishes.
     await expect.poll(() => shown(page, CHORES)).toEqual(['Shopping', 'Laundry', 'Dishes'])

@@ -167,6 +167,7 @@ test('the code is coloured; its language is detected, picked and written; the co
     await codeRows(page).first().hover()
     await page.locator('.code-block-copy').first().click()
     await expect.poll(() => ws.app.evaluate(({ clipboard }) => clipboard.readText())).toBe(GREET)
+    await expect(page.locator('.code-block-copy').first()).toHaveAttribute('title', 'Code copied')
   } finally {
     await ws.close()
   }

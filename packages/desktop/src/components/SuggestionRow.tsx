@@ -73,7 +73,7 @@ export function SuggestionRow({ title, aside, tags = [], ancestors = [], heldIn,
   return (
     <span className="suggestion-row">
       <span className="suggestion-row-title">
-        {title ? (highlight ? marked(title, highlight, near) : title) : <em>(empty)</em>}
+        {title ? (highlight ? marked(title, highlight, near) : title) : <em>Untitled</em>}
         {aside !== undefined && <span className="suggestion-row-aside">{aside}</span>}
       </span>
       {hasMeta && (

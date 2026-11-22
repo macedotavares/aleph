@@ -57,10 +57,10 @@ export function ChipPicker({
               className="search-clause-chip-label"
               onClick={() => setOpen((o) => !o)}
             >
-              {item.label || '(empty)'}
+              {item.label || 'Untitled'}
             </button>
           ) : (
-            item.label || '(empty)'
+            item.label || 'Untitled'
           )}
           <button
             type="button"

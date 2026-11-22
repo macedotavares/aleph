@@ -40,7 +40,7 @@ export function AdhocKeyCell({ keyName, tags }: { keyName: string; tags: string[
       <button
         type="button"
         className="binding-required-word"
-        title="No property defines this key. Click to turn it into one."
+        title="No property has this name yet. Click to turn it into one."
         onMouseDown={(e) => e.stopPropagation()}
         onClick={open}
       >

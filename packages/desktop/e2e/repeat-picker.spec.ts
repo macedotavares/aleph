@@ -98,7 +98,7 @@ test('words fill the Repeat row; a value that is no task offers none, and its wo
     ;({ picker } = await openPicker(page, 'Note'))
     await expect(picker.getByRole('button', { name: '+ Repeat' })).toHaveCount(0)
     await picker.getByLabel('Type a date').fill('tomorrow every 2 weeks')
-    await expect(picker.locator('.date-value-picker-guess')).toContainText('every 2 weeks needs a task')
+    await expect(picker.locator('.date-value-picker-guess')).toContainText('every 2 weeks: tasks only')
     await page.keyboard.press('Enter')
     await expect.poll(() => whenOf(ws, NOTE)).toMatch(/^<\d{4}-\d{2}-\d{2} \w{3}>$/)
 
@@ -119,7 +119,7 @@ test('a ++ repeat set in Emacs shows as it is and survives a new pick', async ()
     const { page } = ws
     await gotoSection(page, 'Home')
     const { value, picker } = await openPicker(page, 'Gym')
-    await expect(value.locator('.date-property-repeat')).toHaveAttribute('title', 'Every week, catching up (++1w)')
+    await expect(value.locator('.date-property-repeat')).toHaveAttribute('title', 'Every week, skipping missed ones (++1w)')
     await expect(picker.locator('.date-value-picker-repeat')).toContainText('++1w')
     await expect(picker.getByLabel('Repeat every')).toHaveCount(0)
     await picker.locator('.calendar-date-picker-cell', { hasText: /^27$/ }).first().click()

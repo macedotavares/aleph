@@ -902,7 +902,9 @@ function PropertyValueRow({
           <span
             key="mismatch"
             className="property-value-type-mismatch row-inline-chip"
-            title={`Value doesn't match property type "${propertyType}"`}
+            title={propertyType === 'number'
+              ? 'This property holds numbers, and this value isn’t one.'
+              : 'This property holds true or false, and this value is neither.'}
           >
             {mismatchLabel}
           </span>,
@@ -1020,9 +1022,9 @@ function typeMismatchLabel(propertyType: PrimitiveType | undefined, content: str
       // Number() coerces empty strings to 0 — guarded above. Locale
       // separators ("1,5") register as NaN, which matches the search
       // compiler's CAST(value AS REAL).
-      return Number.isFinite(Number(trimmed)) ? null : 'not a number'
+      return Number.isFinite(Number(trimmed)) ? null : 'Not a number'
     case 'boolean':
-      return trimmed === 'true' || trimmed === 'false' ? null : 'not a boolean'
+      return trimmed === 'true' || trimmed === 'false' ? null : 'Not true or false'
     case 'date':
     case 'free':
     case 'search-result':

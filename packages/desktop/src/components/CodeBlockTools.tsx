@@ -72,7 +72,7 @@ export function CodeBlockTools({ blockId, header, language, editorRef, pickerOpe
         size="small"
         iconOnly
         className="code-block-copy"
-        title={copied ? 'Copied' : 'Copy code'}
+        title={copied ? 'Code copied' : 'Copy code'}
         aria-label="Copy code"
         onMouseDown={(e) => e.preventDefault()}
         onClick={copy}

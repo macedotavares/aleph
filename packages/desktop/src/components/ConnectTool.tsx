@@ -58,10 +58,10 @@ export function ConnectTool({ from, onClose }: { from: string; onClose: () => vo
     try {
       await localDataService.keepTrail({ from, to, path: { stops: path.stops, hops: path.hops } })
       bridgeBump()
-      showToast('Kept on today’s day')
+      showToast('Kept as a trail on today’s page')
     } catch (err) {
       console.warn('[trails] keep refused:', err)
-      showToast('This path couldn’t be kept: a stop of it is gone.')
+      showToast('This path wasn’t kept: one of its nodes was deleted.')
     } finally {
       setKeeping(null)
     }
@@ -75,7 +75,7 @@ export function ConnectTool({ from, onClose }: { from: string; onClose: () => vo
     return [
       {
         label: 'Keep',
-        title: 'Keep this path as a trail on today’s day',
+        title: 'Keep this path as a trail on today’s page',
         // One Keep at a time: a second press while it runs does nothing.
         run: keeping === null ? () => void keep(path, key) : () => {},
       },
@@ -93,7 +93,7 @@ export function ConnectTool({ from, onClose }: { from: string; onClose: () => vo
           variant="text"
           className={to === null ? 'connect-question-to connect-question-to--empty' : 'connect-question-to'}
           onClick={() => setPicking(true)}
-          title={to === null ? 'Pick the other end' : 'Connect to another block'}
+          title={to === null ? 'Choose the node to connect to' : 'Connect to another node'}
         >
           {to === null ? 'Connect to…' : toTitle}
         </Button>

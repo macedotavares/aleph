@@ -85,7 +85,7 @@ test('Connect… opens the helper pane on a row, and shows each path as the rows
     await expect(titles.filter({ hasText: /^Kickoff Aurora$/ })).toHaveCount(1)
     await expect(titles.filter({ hasText: /^Duarte Vaz$/ })).toHaveCount(1)
     await page.keyboard.type('lonely')
-    await expect(page.locator('.picker-empty')).toHaveText('No connected blocks match.')
+    await expect(page.locator('.picker-empty')).toHaveText('No connected nodes match.')
     await page.keyboard.press('Escape')
     await page.locator('.side-pane').getByRole('button', { name: 'Close Connect' }).click()
     await expect(pane(page)).toHaveCount(0)

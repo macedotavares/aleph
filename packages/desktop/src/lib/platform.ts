@@ -21,4 +21,4 @@ export const SYSTEM_NAME = IS_MAC ? 'macOS' : 'The system'
 export const FILE_MANAGER = IS_MAC ? 'Finder' : 'your file manager'
 
 /** A URL link's tooltip: a plain click edits it, so it says how it opens. */
-export const AUTO_LINK_HINT = IS_MAC ? '⌘-click to open' : 'Ctrl-click to open'
+export const AUTO_LINK_HINT = IS_MAC ? '⌘-click to open' : 'Ctrl+click to open'

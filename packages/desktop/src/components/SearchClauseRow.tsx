@@ -526,7 +526,7 @@ function RelationClauseEditor({
             trigger={addRef.current}
             load={async (q) => [...thisNodeItems(q), ...(await searchBlockItems(q))]}
             placeholder="search nodes"
-            emptyText="No blocks match."
+            emptyText="No nodes match."
             onPick={(item) => {
               setPicking(false)
               onChange({ target: item.id })
