@@ -274,6 +274,57 @@
   user-select: none;
 }
 
+/* The panel's glass while the graph arrives or leaves (TASKS.md, Graph,
+   01a200e2). Its backdrop filter frosts nothing in two cases, measured:
+   inside a view fade's pictures (D45), which carry it into and out of the
+   graph, and under the first build's fade, whose opacity on `.graph-view`
+   makes that element the root of what the panel can see. Either way the
+   scene's dots showed sharp through the panel for the fade's 280 ms. For
+   those 280 ms the panel draws its frost itself: the surface under the
+   same filter (blurred flat, so a flat colour; it reaches well past the
+   panel's edge so the blur's own edge stays outside) with the glass over
+   it. The scene's dots, sparse under 24 px of blur, add next to nothing to
+   the live frost, so the hand-off at the fade's end doesn't show. The
+   panel still fades with the view, or with the first build, as before. */
+.graph-controls::before,
+.graph-controls::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.graph-controls::before {
+  inset: -80px;
+  background: var(--surface);
+  filter: var(--overlay-blur);
+}
+
+.graph-controls::after {
+  inset: 0;
+  background: var(--overlay-glass);
+}
+
+.view-fading .graph-controls::before,
+.view-fading .graph-controls::after {
+  visibility: visible;
+}
+
+/* The first build's fade: the panel mounts with the scene, as the rule
+   on `.graph-view` above starts, so the hold runs alongside it. */
+.graph-keeper .graph-view:not(.graph-view--loading) .graph-controls::before,
+.graph-keeper .graph-view:not(.graph-view--loading) .graph-controls::after {
+  animation: graph-glass-hold var(--motion-slow) linear;
+}
+
+@keyframes graph-glass-hold {
+  from,
+  to {
+    visibility: visible;
+  }
+}
+
 .graph-controls-header {
   display: flex;
   align-items: center;
