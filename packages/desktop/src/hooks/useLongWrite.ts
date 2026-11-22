@@ -9,11 +9,14 @@ import { localDataService } from '../services/local-data-service.js'
 // run 0.3 s with 0.3 s or more to go at the rate it has kept, and stays
 // until it ends: one that ends sooner draws nothing. Its end is heard with
 // its whole count, which the line says as it leaves.
+//
+// A change of many nodes made outside Aleph lands the same way, as its
+// reload reads it in (part 4, step 7), and its line says where it came from.
 
 /** A write shows once it has run this long, with as long to go, ms. */
 export const LONG_WRITE_SHOWS_MS = 300
 
-const DOING: Record<LongWriteKind, string> = {
+const DOING: Record<Exclude<LongWriteKind, 'outside'>, string> = {
   add: 'Adding',
   delete: 'Deleting',
   restore: 'Bringing back',
@@ -26,7 +29,10 @@ const DOING: Record<LongWriteKind, string> = {
 /** The status line's words (docs/voice-and-words.md: a status, with its count, ending in …). */
 export function longWriteText(write: Pick<LongWriteProgress, 'kind' | 'done' | 'total'>): string {
   const done = Math.min(write.done, write.total).toLocaleString('en')
-  return `${DOING[write.kind]} ${done} of ${write.total.toLocaleString('en')} ${write.total === 1 ? 'node' : 'nodes'}…`
+  const of = `${done} of ${write.total.toLocaleString('en')} ${write.total === 1 ? 'node' : 'nodes'}`
+  // A reload of files changed outside Aleph: the nodes are being read in, and nothing here asked for it.
+  if (write.kind === 'outside') return `Reading ${of} changed outside Aleph…`
+  return `${DOING[write.kind]} ${of}…`
 }
 
 /** How long a write has to go at the rate it has kept, ms. */

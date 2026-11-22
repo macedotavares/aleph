@@ -13,6 +13,12 @@
 // a load of the new text with the note builds. A node renamed outside Aleph
 // is listed by the reload, and its holders' lines, which still hold the old
 // name, read as following it in both.
+//
+// In steps (EA15b part 4, step 7, docs/plans/ea15-the-budgets.md): a reload
+// of many headings runs its writes a slice a tick (`planReload`,
+// `reloadByFilesLong`). Each walk drives one reload in ten through its
+// plan's steps one at a time, in a transaction held open across them, and
+// holds it to the same comparison.
 
 import { describe, expect, it } from 'vitest'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
@@ -21,7 +27,18 @@ import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { openDatabase } from '../db/index.js'
 import { loadBroadcast, loadFiles } from './load-files.js'
-import { reloadByFiles, reloadByHeading, textsInPart, type WorkspaceTexts } from './reload.js'
+import {
+  planReload,
+  reloadByFiles,
+  reloadByFilesLong,
+  reloadByHeading,
+  textsInPart,
+  type FilesReload,
+  type FilesReloaded,
+  type ReloadPlan,
+  type Reloaded,
+  type WorkspaceTexts,
+} from './reload.js'
 import { renderFolder, renderWorkspace } from './sync.js'
 import { joinFolder, splitText } from '@aleph/org'
 import { hostTimeZone } from '@aleph/shared'
@@ -392,7 +409,42 @@ const saved = (db: Database): WorkspaceTexts => {
  * edits are then made to files that are behind, and the reload and the load
  * both read them with a note that names a node.
  */
-function compare(change: (before: WorkspaceTexts) => WorkspaceTexts, renamed = false): string {
+/** What the reloads driven a step at a time ran: how many, and their steps. */
+const stepped = { reloads: 0, steps: 0 }
+
+/**
+ * A plan's steps one at a time, in one transaction held open across them
+ * with the foreign keys off, as the write line runs a reload of many
+ * headings (EA15b part 4, step 7). A step that throws rolls everything back.
+ * Each step's count stands between the one before it and the plan's size.
+ */
+function stepThrough(db: Database, plan: ReloadPlan): Reloaded {
+  db.pragma('foreign_keys = OFF')
+  try {
+    db.exec('BEGIN IMMEDIATE')
+    try {
+      let last = 0
+      let step = plan.steps.next()
+      while (step.done !== true) {
+        if (!db.inTransaction) throw new Error('a step ended the transaction')
+        if (step.value < last || step.value > plan.size) throw new Error(`a step counted ${step.value} after ${last}, of ${plan.size}`)
+        last = step.value
+        stepped.steps++
+        step = plan.steps.next()
+      }
+      db.exec('COMMIT')
+      stepped.reloads++
+      return step.value
+    } catch (err) {
+      if (db.inTransaction) db.exec('ROLLBACK')
+      throw err
+    }
+  } finally {
+    db.pragma('foreign_keys = ON')
+  }
+}
+
+function compare(change: (before: WorkspaceTexts) => WorkspaceTexts, renamed = false, inSteps = false): string {
   const root = mkdtempSync(join(tmpdir(), 'aleph-reload-'))
   try {
     const first = load(corpus, join(root, 'first'))
@@ -420,10 +472,15 @@ function compare(change: (before: WorkspaceTexts) => WorkspaceTexts, renamed = f
         }
       }
       const after = change(before)
-      const reloaded = reloadByHeading(kept, before, after, {
-        syncTagTemplate: (dd, tag, at) => syncTagTemplate({ db: dd, requestOrgSync: () => {} }, tag, at),
+      const opts = {
+        syncTagTemplate: (dd: Database, tag: string, at: number) => syncTagTemplate({ db: dd, requestOrgSync: () => {} }, tag, at),
         now: NOW,
-      })
+      }
+      let reloaded: Reloaded
+      if (inSteps) {
+        const plan = planReload(kept, before, after, opts)
+        reloaded = 'steps' in plan ? stepThrough(kept, plan) : plan
+      } else reloaded = reloadByHeading(kept, before, after, opts)
       if (!reloaded.ok) return `refused: ${reloaded.reason}`
       if (renamed) withNote.runs++
       if (renamed && behindNote(kept).size > 0) withNote.noted++
@@ -728,16 +785,27 @@ describe('a reload by heading builds what a full load of the new text builds', (
     const most = Number(process.env['RELOAD_EDITS'] ?? 4)
     const first = Number(process.env['RELOAD_FROM'] ?? 1)
     const failures: string[] = []
+    const ran = { ...stepped }
     for (let seed = first; seed <= seeds; seed++) {
       let done: string[] = []
-      const diff = compare(before => {
-        const edited = edit(before, seed, 1 + (seed % most))
-        done = edited.done
-        return edited.texts
-      })
+      // One in ten through its plan's steps, one at a time (EA15b part 4, step 7).
+      const diff = compare(
+        before => {
+          const edited = edit(before, seed, 1 + (seed % most))
+          done = edited.done
+          return edited.texts
+        },
+        false,
+        seed % 10 === 0,
+      )
       if (diff !== '') failures.push(`seed ${seed} (${done.join('; ')}):\n${diff}`)
     }
     expect(`${failures.length} of ${seeds - first + 1} differ\n${failures.slice(0, 3).join('\n\n')}`).toBe(`0 of ${seeds - first + 1} differ\n`)
+    // The walk met the steps: a reload in ten ran through them, a few steps each at least.
+    if (first === 1 && seeds >= 60) {
+      expect(stepped.reloads - ran.reloads).toBeGreaterThanOrEqual(4)
+      expect(stepped.steps - ran.steps).toBeGreaterThan(4 * (stepped.reloads - ran.reloads))
+    }
   }, 600_000)
 
   // The same walk over files that are behind (EA15b part 2d): Done renamed
@@ -755,11 +823,15 @@ describe('a reload by heading builds what a full load of the new text builds', (
     expect(compare(before => before, true)).toBe('')
     for (let seed = first; seed <= seeds; seed++) {
       let done: string[] = []
-      const diff = compare(before => {
-        const edited = edit(before, seed, 1 + (seed % most))
-        done = edited.done
-        return edited.texts
-      }, true)
+      const diff = compare(
+        before => {
+          const edited = edit(before, seed, 1 + (seed % most))
+          done = edited.done
+          return edited.texts
+        },
+        true,
+        seed % 10 === 0,
+      )
       if (diff !== '') failures.push(`seed ${seed} (${done.join('; ')}):\n${diff}`)
       // A turn for the runner, whose reports time out behind a minute of walks.
       if (seed % 5 === 0) await new Promise(r => setImmediate(r))
@@ -787,14 +859,44 @@ const reads = { read: 0, all: 0, reloads: 0, whole: 0, kept: 0 }
  * reload asks for it whole, load the folder afresh, and compare the two.
  */
 function compareByFiles(change: (before: WorkspaceTexts) => WorkspaceTexts, from: WorkspaceTexts = corpus): string {
+  const made = filesCase(change, from)
+  try {
+    return made.compare(reloadByFiles(made.kept, made.reload, made.opts))
+  } finally {
+    made.close()
+  }
+}
+
+/**
+ * `compareByFiles`, the reload in steps (EA15b part 4, step 7): each try's
+ * plan run a step at a time in a transaction of its own
+ * (`reloadByFilesLong`), a try that needs another file rolled back whole.
+ */
+async function compareByFilesInSteps(change: (before: WorkspaceTexts) => WorkspaceTexts, from: WorkspaceTexts = corpus): Promise<string> {
+  const made = filesCase(change, from)
+  try {
+    return made.compare(await reloadByFilesLong(made.kept, made.reload, made.opts, async plan => stepThrough(made.kept, plan)))
+  } finally {
+    made.close()
+  }
+}
+
+/** A reload by file's case: the index to reload, what it reloads from, and the comparison of its result with a fresh load. */
+function filesCase(change: (before: WorkspaceTexts) => WorkspaceTexts, from: WorkspaceTexts) {
   const root = mkdtempSync(join(tmpdir(), 'aleph-reload-files-'))
+  let kept: Database | null = null
+  const close = () => {
+    kept?.close()
+    rmSync(root, { recursive: true, force: true })
+  }
   try {
     const first = load(from, join(root, 'first'))
     const rendered = renderFolder(first)
     const files = rendered.files
     const before: WorkspaceTexts = { text: joinFolder(files).text, trash: renderTrash(first, rendered.written).text }
     first.close()
-    const kept = load(before, join(root, 'kept'))
+    const index = load(before, join(root, 'kept'))
+    kept = index
     const edited = change(before)
     const afterFiles = splitText(edited.text, hostTimeZone(), NOW)
     const changed = new Map<string, string | null>()
@@ -802,24 +904,21 @@ function compareByFiles(change: (before: WorkspaceTexts) => WorkspaceTexts, from
     for (const path of files.keys()) if (!afterFiles.has(path)) changed.set(path, null)
     const among = (texts: ReadonlyMap<string, string>, paths: ReadonlySet<string>) => new Map([...texts].filter(([path]) => paths.has(path)))
     const all = new Set([...files.keys(), ...afterFiles.keys()])
-    try {
-      const reloaded = reloadByFiles(
-        kept,
-        {
-          changed,
-          all,
-          texts: (paths, whole) => {
-            const part = textsInPart(among(files, paths), among(afterFiles, paths), whole)
-            reads.kept = part.kept
-            return { before: joinFolder(part.before).text, after: joinFolder(part.after).text, conflicts: 0, parts: part.parts, ajar: part.ajar }
-          },
-          trash: { before: before.trash, after: edited.trash },
-        },
-        {
-          syncTagTemplate: (dd, tag, at) => syncTagTemplate({ db: dd, requestOrgSync: () => {} }, tag, at),
-          now: NOW,
-        },
-      )
+    const reload: FilesReload = {
+      changed,
+      all,
+      texts: (paths, whole) => {
+        const part = textsInPart(among(files, paths), among(afterFiles, paths), whole)
+        reads.kept = part.kept
+        return { before: joinFolder(part.before).text, after: joinFolder(part.after).text, conflicts: 0, parts: part.parts, ajar: part.ajar }
+      },
+      trash: { before: before.trash, after: edited.trash },
+    }
+    const opts = {
+      syncTagTemplate: (dd: Database, tag: string, at: number) => syncTagTemplate({ db: dd, requestOrgSync: () => {} }, tag, at),
+      now: NOW,
+    }
+    const compare = (reloaded: FilesReloaded): string => {
       if (!reloaded.ok) return `refused: ${reloaded.reason}`
       reads.read += reloaded.read
       reads.all += all.size
@@ -828,7 +927,7 @@ function compareByFiles(change: (before: WorkspaceTexts) => WorkspaceTexts, from
       const fresh = load({ text: joinFolder(afterFiles).text, trash: edited.trash }, join(root, 'fresh'))
       try {
         const known = new Set([...joinFolder(afterFiles).text.matchAll(UUID), ...edited.trash.matchAll(UUID)].map(m => m[0]))
-        const k = graphText(kept, known)
+        const k = graphText(index, known)
         const f = graphText(fresh, known)
         const diff = graphDiff(k, f)
         if (!diff.includes('file: ')) return diff
@@ -839,11 +938,11 @@ function compareByFiles(change: (before: WorkspaceTexts) => WorkspaceTexts, from
       } finally {
         fresh.close()
       }
-    } finally {
-      kept.close()
     }
-  } finally {
-    rmSync(root, { recursive: true, force: true })
+    return { kept: index, reload, opts, compare, close }
+  } catch (err) {
+    close()
+    throw err
   }
 }
 
@@ -1033,21 +1132,26 @@ describe('a reload by file builds what a full load of the folder builds (EA12a)'
 
   // `RELOAD_SEEDS=400 RELOAD_EDITS=6` runs a longer walk by hand, and
   // `RELOAD_FROM=62 RELOAD_SEEDS=62` one seed of it.
-  it('after random edits, a few at a time, reading fewer files than the folder holds', () => {
+  it('after random edits, a few at a time, reading fewer files than the folder holds', async () => {
     const seeds = Number(process.env['RELOAD_SEEDS'] ?? 60)
     const most = Number(process.env['RELOAD_EDITS'] ?? 4)
     const first = Number(process.env['RELOAD_FROM'] ?? 1)
     const failures: string[] = []
+    const ran = { ...stepped }
     for (let seed = first; seed <= seeds; seed++) {
       let done: string[] = []
-      const diff = compareByFiles(before => {
-        const edited = edit(before, seed, 1 + (seed % most))
+      const change = (texts: WorkspaceTexts) => {
+        const edited = edit(texts, seed, 1 + (seed % most))
         done = edited.done
         return edited.texts
-      })
+      }
+      // One in ten in steps, each try's plan a step at a time (EA15b part 4, step 7).
+      const diff = seed % 10 === 0 ? await compareByFilesInSteps(change) : compareByFiles(change)
       if (diff !== '') failures.push(`seed ${seed} (${done.join('; ')}):\n${diff}`)
     }
     expect(`${failures.length} of ${seeds - first + 1} differ\n${failures.slice(0, 3).join('\n\n')}`).toBe(`0 of ${seeds - first + 1} differ\n`)
+    // The walk met the steps: a reload in ten ran through them.
+    if (first === 1 && seeds >= 60) expect(stepped.reloads - ran.reloads).toBeGreaterThanOrEqual(4)
     // The point of it: most reloads read a few of the files, which a walk
     // from a later seed, of a few, says nothing about.
     if (first === 1) expect(reads.read).toBeLessThan(reads.all / 2)

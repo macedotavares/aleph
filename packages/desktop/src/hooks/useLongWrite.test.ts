@@ -14,6 +14,7 @@ describe('the status line of a large write', () => {
     expect(line('untag', 3200, 5110)).toBe('Removing the tag from 3,200 of 5,110 nodes…')
     expect(line('tag', 3200, 5110)).toBe('Putting the tag back on 3,200 of 5,110 nodes…')
     expect(line('change', 412, 1000)).toBe('Changing 412 of 1,000 nodes…')
+    expect(line('outside', 412, 1465)).toBe('Reading 412 of 1,465 nodes changed outside Aleph…')
     expect(line('add', 0, 1)).toBe('Adding 0 of 1 node…')
   })
 })

@@ -846,6 +846,23 @@ export function writeTagFieldSettings(db: Database, definitions: readonly Defini
 }
 
 export function writeTree(db: Database, steps: readonly TreeStep[], now: number, lookups: TreeLookups, scope: TreeScope = EVERYTHING): void {
+  const writes = writeTreeSteps(db, steps, now, lookups, scope)
+  while (writes.next().done !== true);
+}
+
+/**
+ * `writeTree` as steps (EA15b part 4, docs/plans/ea15-the-budgets.md): it
+ * yields each step of the tree it wrote something for, after its rows are
+ * in, so a reload of many headings can pause between two. A step that wrote
+ * nothing yields nothing. `writeTree` drives it to its end.
+ */
+export function* writeTreeSteps(
+  db: Database,
+  steps: readonly TreeStep[],
+  now: number,
+  lookups: TreeLookups,
+  scope: TreeScope = EVERYTHING,
+): Generator<TreeStep, void, void> {
   const insertBlock = db.prepare(
     'INSERT INTO blocks (id, content, type, kind, template_tag, template_source_id, note, task_state, closed_at, planning, last_repeat, code_header, clip_place, clip_document, aliases, origin, changed_by, made_at, geo, radius, place_quiet, role, created_at, updated_at) ' +
       'VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ' +
@@ -901,6 +918,7 @@ export function writeTree(db: Database, steps: readonly TreeStep[], now: number,
       const position = scope.place(step.parentId, step.slot)
       if (position !== null) {
         insertClonePlacement.run(scope.placementId(step.target, step.parentId), step.target, step.parentId, position, now, step.reference ? 1 : 0)
+        yield step
       }
       continue
     }
@@ -963,7 +981,10 @@ export function writeTree(db: Database, steps: readonly TreeStep[], now: number,
 
     const position = step.slot !== null && parentId !== null ? scope.place(parentId, step.slot) : null
     if (position !== null) insertPlacement.run(scope.placementId(blockId, parentId!), blockId, parentId!, position, now)
-    if (!own) continue
+    if (!own) {
+      if (position !== null) yield step
+      continue
+    }
 
     if (step.slot !== null && parentId === TAGS_BLOCK_ID) {
       // A tag's colour (docs/plans/tag-colours.md): kept on a block directly
@@ -1068,6 +1089,7 @@ export function writeTree(db: Database, steps: readonly TreeStep[], now: number,
     // Not the Library's, which the folder's settings hold (EA12c).
     const view = readDrawerView(block, (key) => resolveDrawerKey(key, lookups.propDefIds, lookups.propSlugToIds))
     if (view !== null && blockId !== LIBRARY_BLOCK_ID) writeViewRow(db, blockId, view, now)
+    yield step
   }
   for (const [blockId, sourceId] of declined) insertDeclined.run(blockId, sourceId, now, sourceId)
 }

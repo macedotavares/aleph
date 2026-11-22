@@ -7,7 +7,11 @@ import { clearStatus, showStatus } from '../lib/toast.js'
 // docs/plans/ea15-the-budgets.md, step 8; design-system D103). Your answer of
 // 2026-11-22: block, and show the count. Every call waits its turn behind
 // such a write, so a key or a click taken meanwhile would act on rows the
-// write has not finished with.
+// write has not finished with. A change of many nodes made outside Aleph
+// lands the same way (part 4, step 7: `Reading 412 of 1,465 nodes changed
+// outside Aleph…`), and the window waits for it as it waits for your own:
+// a list on screen can stand between its old rows and its new ones until
+// the last slice, and the reload's toast takes the line's place as it lands.
 //
 // States and motion. Hidden: nothing, and the window takes every key and
 // click. Shown, once the write has run 0.3 s with as long to go

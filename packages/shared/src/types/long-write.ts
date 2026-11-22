@@ -1,9 +1,13 @@
 // A large write of your own (EA15b part 3, docs/plans/ea15-the-budgets.md):
 // a write whose size a selection or a tag's use sets runs in slices, and the
-// main process tells every window how far it has got.
+// main process tells every window how far it has got. So does a change of
+// many headings made outside Aleph, as its reload lands (part 4, step 7).
 
-/** What a large write does to its rows, which the window's status line words. */
-export type LongWriteKind = 'add' | 'delete' | 'restore' | 'move' | 'untag' | 'tag' | 'change'
+/**
+ * What a large write does to its rows, which the window's status line
+ * words. `outside`: the reload of a file changed outside Aleph.
+ */
+export type LongWriteKind = 'add' | 'delete' | 'restore' | 'move' | 'untag' | 'tag' | 'change' | 'outside'
 
 /** How far a large write has got: `done` of `total`, and whether it ended, committed or refused. */
 export interface LongWriteProgress {

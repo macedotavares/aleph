@@ -1,0 +1,318 @@
+// A change of many headings made outside Aleph, in a session (EA15b part 4,
+// step 7, docs/plans/ea15-the-budgets.md): its reload runs through the write
+// line in slices, as a large write of your own does, one transaction held
+// open across ticks. The event loop turns between two slices, and the index
+// ends as a load of the folder builds it; a row typed meanwhile waits its
+// turn, and its save lands after; a try that finds, past its first slice,
+// that it needs another file leaves the index as it was, and the second try
+// lands; a quit in the middle finishes it, lands it, and the next open
+// finds the folder and the index agreeing; and a file that changes again
+// while the slices run is never written over (LR1).
+//
+// On `long-write.test.ts`'s harness: the clock is the test's, a slice is one
+// step with 5 ms between two (`ALEPH_SLICE_MS=0`, `ALEPH_SLICE_PAUSE_MS=5`),
+// and a reload of 20 headings or more is long (`ALEPH_LONG_ROWS=20`). The
+// watch's poll finds the files changed, every 5 s of that clock.
+
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { Database } from 'better-sqlite3'
+import { HOME_BLOCK_ID, LIBRARY_BLOCK_ID, ROOT_BLOCK_ID } from '@aleph/org'
+import type { WorkspaceReload } from '@aleph/shared'
+import { serializeWorkspace } from './org-sync/sync.js'
+import { readFolderText, writeFolderText } from './org-sync/test-support.js'
+import { updateBlock } from './services/blocks.js'
+import { inLine } from './services/write-line.js'
+import { workspaceIndexDir } from './workspace-index.js'
+import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
+
+const env = vi.hoisted(() => {
+  const names = ['ALEPH_LONG_ROWS', 'ALEPH_SLICE_MS', 'ALEPH_SLICE_PAUSE_MS', 'ALEPH_VERIFY_RELOAD'] as const
+  const was = Object.fromEntries(names.map(name => [name, process.env[name]]))
+  process.env['ALEPH_LONG_ROWS'] = '20'
+  process.env['ALEPH_SLICE_MS'] = '0'
+  process.env['ALEPH_SLICE_PAUSE_MS'] = '5'
+  // Every reload by heading is held to a fresh load of the files (`reload-divergence.log`).
+  process.env['ALEPH_VERIFY_RELOAD'] = '1'
+  return { names, was }
+})
+
+/** Called each time the session asks for its windows: at every change set, and when every window is told to read everything. */
+const windows = vi.hoisted(() => ({ asked: null as (() => void) | null }))
+
+vi.mock('electron', () => ({
+  BrowserWindow: {
+    getAllWindows: () => {
+      windows.asked?.()
+      return []
+    },
+  },
+}))
+
+const NOTE = 'fe000000-0000-4000-a000-000000000001'
+const ZED = 'fe000000-0000-4000-a000-000000000002'
+const PAGE = 'fe000000-0000-4000-a000-000000000003'
+const SEE = 'fe000000-0000-4000-a000-000000000004'
+const stamp = '[2026-10-08 Thu 09:00]'
+const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${stamp}\n:END:\n`
+const outsideId = (n: number) => `fe100000-0000-4000-a000-${String(n).padStart(12, '0')}`
+/** Home with a note and Zed, and a Library page of October whose row links Zed: two files. */
+const ORG =
+  `* Root\n${drawer(ROOT_BLOCK_ID)}** Home\n${drawer(HOME_BLOCK_ID)}*** A note worth keeping\n${drawer(NOTE)}*** Zed\n${drawer(ZED)}` +
+  `** Library\n${drawer(LIBRARY_BLOCK_ID)}*** A page that names Zed\n${drawer(PAGE)}**** See [[id:${ZED}][Zed]]\n${drawer(SEE)}`
+
+let root: string
+let session: WorkspaceSession | null = null
+let heard: WorkspaceReload[] = []
+
+beforeEach(() => {
+  root = mkdtempSync(join(tmpdir(), 'aleph-long-reload-'))
+  mkdirSync(join(root, 'workspace'), { recursive: true })
+  writeFolderText(join(root, 'workspace'), ORG)
+  heard = []
+  windows.asked = null
+  vi.useFakeTimers()
+  vi.setSystemTime(new Date(2026, 9, 8, 9, 0, 5))
+})
+
+afterEach(() => {
+  session?.close()
+  session = null
+  windows.asked = null
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+  rmSync(root, { recursive: true, force: true })
+})
+
+afterAll(() => {
+  for (const name of env.names) {
+    if (env.was[name] === undefined) delete process.env[name]
+    else process.env[name] = env.was[name]
+  }
+})
+
+const folder = () => join(root, 'workspace')
+const app = () => join(root, 'app')
+const homePath = () => join(folder(), 'home.org')
+const home = () => readFileSync(homePath(), 'utf8')
+
+function start(): WorkspaceSession {
+  const s = createWorkspaceSession(app(), 'build-1', undefined, r => heard.push(r))
+  s.open({ path: homePath(), dir: folder(), status: 'ready' })
+  session = s
+  return s
+}
+
+const ctx = (s: WorkspaceSession) => s.getCtx()!
+const log = (name: string) => existsSync(join(workspaceIndexDir(app(), folder()), name))
+/** No reload differed from a load of the files, and no save from a full render. */
+const divergence = () => log('reload-divergence.log') || log('org-write-divergence.log')
+
+/** The launch's quiet stretch, then a save of Home's file, which the writer then holds. */
+async function settle(s: WorkspaceSession): Promise<void> {
+  await vi.advanceTimersByTimeAsync(70_000)
+  updateBlock(ctx(s), NOTE, 'A note, typed', null)
+  await vi.advanceTimersByTimeAsync(1_500)
+}
+
+/** `n` rows as an editor outside Aleph writes them under Home: with their ids and times, their ids alone, or bare. */
+function rows(n: number, drawers: 'whole' | 'id' | 'none', from = 1): string {
+  const stars = /^(\*+) A note, typed$/mu.exec(home())![1]!
+  let text = ''
+  for (let i = from; i < from + n; i++) {
+    text += `${stars} outside row ${i}\n`
+    if (drawers === 'whole') text += drawer(outsideId(i))
+    if (drawers === 'id') text += `:PROPERTIES:\n:ID: ${outsideId(i)}\n:END:\n`
+  }
+  return text
+}
+
+/** The rows of the tables a reload writes, in a stable order. */
+function tables(db: Database): Record<string, string[]> {
+  const out: Record<string, string[]> = {}
+  for (const table of ['blocks', 'placements', 'block_places', 'block_links', 'block_tags', 'trash']) {
+    out[table] = (db.prepare(`SELECT * FROM "${table}"`).all() as object[]).map(r => JSON.stringify(r)).sort()
+  }
+  return out
+}
+
+/** The clock moved until the watch has found the files changed and the reload's first slice has run. */
+async function untilSlicing(s: WorkspaceSession): Promise<void> {
+  for (let ms = 0; ms < 8_000 && !ctx(s).db.inTransaction; ms += 50) await vi.advanceTimersByTimeAsync(50)
+  expect(ctx(s).db.inTransaction).toBe(true)
+}
+
+/** The clock moved until the reload's last slice has committed. */
+async function untilLanded(s: WorkspaceSession): Promise<void> {
+  for (let ms = 0; ms < 20_000 && (ctx(s).db.inTransaction || heard.length === 0); ms += 50) await vi.advanceTimersByTimeAsync(50)
+  expect(ctx(s).db.inTransaction).toBe(false)
+}
+
+const outsideIn = (text: string) => [...text.matchAll(/^\*+ outside row \d+$/gmu)].length
+const outsideRows = (s: WorkspaceSession) => ctx(s).db.prepare("SELECT COUNT(*) FROM blocks WHERE content LIKE 'outside row %'").pluck().get() as number
+const logged = (spy: ReturnType<typeof vi.spyOn>, line: RegExp) => spy.mock.calls.filter(call => line.test(String(call[0]))).length
+const LARGE = /^\[org\] a large write \(outside, (\d+)\) ran in (\d+) slices over/u
+const RELOADED = /^\[org\] reloaded 1 file by heading .*, in slices\)$/u
+
+describe('a change of many headings made outside Aleph', () => {
+  it('lands in slices, the event loop turning between them, and the index is what a load of the folder builds', { timeout: 30_000 }, async () => {
+    const s = start()
+    await settle(s)
+    const { db } = ctx(s)
+    const spy = vi.spyOn(console, 'log')
+    writeFileSync(homePath(), home() + rows(60, 'whole'))
+    const found = home()
+    await untilSlicing(s)
+    // Its first slice ran in the watch's own task: the transaction is open, and a call made now waits.
+    expect(ctx(s).line!.busy).toBe(true)
+    expect(heard).toHaveLength(0)
+    // A timer of the test's own, every millisecond: it runs between two slices.
+    let between = 0
+    const counting = setInterval(() => {
+      if (db.inTransaction) between++
+    }, 1)
+    await untilLanded(s)
+    clearInterval(counting)
+    expect(between).toBeGreaterThan(100)
+    // One large write, of kind `outside`, its count the 60 headings, a step a slice.
+    const large = spy.mock.calls.map(call => LARGE.exec(String(call[0]))).filter(m => m !== null)
+    expect(large).toHaveLength(1)
+    expect(Number(large[0]![1])).toBe(60)
+    expect(Number(large[0]![2])).toBeGreaterThan(120)
+    expect(logged(spy, RELOADED)).toBe(1)
+    // The windows heard it once, at its end, with its count.
+    expect(heard).toHaveLength(1)
+    expect(heard[0]).toMatchObject({ headings: 61, conflicts: 0 })
+    expect(outsideRows(s)).toBe(60)
+    // The file as found is never written over, and the index renders what the folder holds.
+    expect(home()).toBe(found)
+    expect(serializeWorkspace(db)).toBe(readFolderText(folder()))
+    // Held to a fresh load of the files as it landed, and by the idle check after.
+    await vi.advanceTimersByTimeAsync(40_000)
+    expect(divergence()).toBe(false)
+    expect(home()).toBe(found)
+  })
+
+  it('a row typed meanwhile waits its turn, and its save lands after, both in the folder', { timeout: 30_000 }, async () => {
+    const s = start()
+    await settle(s)
+    writeFileSync(homePath(), home() + rows(60, 'whole'))
+    const found = home()
+    await untilSlicing(s)
+    await vi.advanceTimersByTimeAsync(100)
+    expect(ctx(s).db.inTransaction).toBe(true)
+    // As the window's call writes it: at its turn in the line.
+    let rowsThen = -1
+    const typed = inLine(ctx(s), () => {
+      rowsThen = outsideRows(s)
+      return updateBlock(ctx(s), NOTE, 'Typed meanwhile', null)
+    })
+    expect(typed).toBeInstanceOf(Promise)
+    // Nothing reaches the files while the slices run, past the save's own second of quiet.
+    for (let ms = 0; ms < 400; ms += 100) {
+      await vi.advanceTimersByTimeAsync(100)
+      if (ctx(s).db.inTransaction) expect(home()).toBe(found)
+    }
+    await untilLanded(s)
+    await typed
+    // It ran on the reload whole, and its save holds both.
+    expect(rowsThen).toBe(60)
+    await vi.advanceTimersByTimeAsync(1_500)
+    expect(home()).toContain('* Typed meanwhile\n')
+    expect(outsideIn(home())).toBe(60)
+    expect(serializeWorkspace(ctx(s).db)).toBe(readFolderText(folder()))
+    await vi.advanceTimersByTimeAsync(40_000)
+    expect(divergence()).toBe(false)
+  })
+
+  it('a try that needs another file past its first slice leaves the index as it was, and the second try lands', { timeout: 30_000 }, async () => {
+    const s = start()
+    await settle(s)
+    const { db } = ctx(s)
+    const before = tables(db)
+    const spy = vi.spyOn(console, 'log')
+    // Zed's heading goes, with 30 rows come: the page that links Zed is in a
+    // file the first try leaves out, and a stub's label is read from it.
+    const without = home().replace(/^\*+ Zed\n:PROPERTIES:\n(?::[^\n]*\n)*?:END:\n/mu, '')
+    expect(without).not.toBe(home())
+    writeFileSync(homePath(), without + rows(30, 'whole'))
+    // What the index held each time the windows were asked for outside a transaction, since the first slice.
+    const seen: Array<Record<string, string[]>> = []
+    await untilSlicing(s)
+    windows.asked = () => {
+      if (!db.inTransaction && seen.length === 0) seen.push(tables(db))
+    }
+    await untilLanded(s)
+    windows.asked = null
+    // The first try rolled back whole: every window was told to read an index as it was before it.
+    expect(seen).toHaveLength(1)
+    expect(seen[0]).toEqual(before)
+    // The second read the Library's month too, and landed: one large write committed.
+    expect(logged(spy, LARGE)).toBe(1)
+    expect(logged(spy, /^\[org\] reloaded 1 file by heading .* in 2 tries, .*, in slices\)$/u)).toBe(1)
+    expect(heard).toHaveLength(1)
+    expect(outsideRows(s)).toBe(30)
+    // Zed is a row the link makes again, in the Library, as a load makes it.
+    expect(db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(ZED)).toBe('Zed')
+    expect(db.prepare('SELECT COUNT(*) FROM placements WHERE block_id = ? AND parent_id = ?').pluck().get(ZED, LIBRARY_BLOCK_ID)).toBe(1)
+    await vi.advanceTimersByTimeAsync(40_000)
+    expect(divergence()).toBe(false)
+    expect(serializeWorkspace(db)).toBe(readFolderText(folder()))
+  })
+
+  it('a quit in the middle finishes it and lands it: the folder and the index agree at the next open', { timeout: 30_000 }, async () => {
+    const s = start()
+    await settle(s)
+    // Bare rows: the reload gives each its id, and the save after it writes them back.
+    writeFileSync(homePath(), home() + rows(60, 'none'))
+    await untilSlicing(s)
+    await vi.advanceTimersByTimeAsync(100)
+    expect(ctx(s).db.inTransaction).toBe(true)
+    expect(heard).toHaveLength(0)
+    await s.quit(0)
+    session = null
+    // Landed with the quit: heard once, each row once in the file, with the id the reload gave it.
+    expect(heard).toHaveLength(1)
+    expect(outsideIn(home())).toBe(60)
+    expect([...home().matchAll(/^\*+ outside row \d+\n:PROPERTIES:\n:ID: /gmu)]).toHaveLength(60)
+    expect(divergence()).toBe(false)
+    const spy = vi.spyOn(console, 'log')
+    const again = start()
+    // The index was kept as the quit left it, and renders what the folder holds.
+    expect(logged(spy, /rebuil|built again/iu)).toBe(0)
+    expect(outsideRows(again)).toBe(60)
+    expect(serializeWorkspace(ctx(again).db)).toBe(readFolderText(folder()))
+    await vi.advanceTimersByTimeAsync(110_000)
+    expect(outsideIn(home())).toBe(60)
+    expect(divergence()).toBe(false)
+  })
+
+  it('a file that changes again while the slices run is never written over', { timeout: 30_000 }, async () => {
+    const s = start()
+    await settle(s)
+    // Rows with their ids and no time of making: the save after the reload writes each its `:CREATED:` line.
+    writeFileSync(homePath(), home() + rows(60, 'id'))
+    await untilSlicing(s)
+    await vi.advanceTimersByTimeAsync(100)
+    expect(ctx(s).db.inTransaction).toBe(true)
+    // The editor outside saves again, one row more, while the first version is still landing.
+    writeFileSync(homePath(), home() + rows(1, 'id', 61))
+    const later = /^\*+ outside row 61$/mu
+    for (let ms = 0; ms < 20_000 && (ctx(s).db.inTransaction || outsideRows(s) < 61); ms += 50) {
+      await vi.advanceTimersByTimeAsync(50)
+      // Whatever Aleph writes meanwhile, the file keeps the later row.
+      expect(home()).toMatch(later)
+    }
+    expect(outsideRows(s)).toBe(61)
+    await vi.advanceTimersByTimeAsync(3_000)
+    expect(home()).toMatch(later)
+    expect(outsideIn(home())).toBe(61)
+    // Aleph's write-back followed the second version: every row has its time of making.
+    expect([...home().matchAll(/^\*+ outside row \d+\n:PROPERTIES:\n:ID: \S+\n:CREATED: /gmu)]).toHaveLength(61)
+    expect(serializeWorkspace(ctx(s).db)).toBe(readFolderText(folder()))
+    await vi.advanceTimersByTimeAsync(40_000)
+    expect(divergence()).toBe(false)
+  })
+})

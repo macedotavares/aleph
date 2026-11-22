@@ -198,6 +198,98 @@ test("today's page, a day with no rows, keeps its day through a reload", async (
   }
 })
 
+// A change of many nodes lands in slices (EA15b part 4, step 7,
+// docs/plans/ea15-the-budgets.md): the reload runs through the write line as
+// a large write of your own does, and the window shows its count and waits.
+// Here 20 headings are many, and a slice is one step with 40 ms before the
+// next: 60 rows written into the file take about five seconds to land.
+test('a change of many nodes made outside lands in slices: the line counts them, the window waits, and the rows and the toast follow', async () => {
+  const ws = await launchWith(ORG, { env: { ALEPH_LONG_ROWS: '20', ALEPH_SLICE_MS: '0', ALEPH_SLICE_PAUSE_MS: '40' } })
+  const { page } = ws
+  const org = join(ws.dir, 'home.org')
+  const id = (n: number) => `lr100000-0000-4000-a000-${String(n).padStart(12, '0')}`
+  const LINE = /^Reading (\d+) of 60 nodes changed outside Aleph…$/u
+  const toast = page.locator('.toast')
+  const outside = page.locator('.app-main .outline-item-row .block-editor-input', { hasText: /^Outside row \d+$/u })
+  const typed = page.locator('.app-main .block-editor-input', { hasText: /typed/u })
+  try {
+    await gotoSection(page, 'Home')
+    await expect(editorOf(page, SECOND)).toHaveText('Second row')
+    // The caret at the end of the first row, as someone reading their notes leaves it.
+    await editorOf(page, FIRST).click()
+    await page.keyboard.press('End')
+    await expect(page.locator('.block-editor-input:focus')).toHaveCount(1)
+    // The launch's own saves are done: one still due would load the file itself, in one go, before the watch does.
+    let stood = workspaceText(ws.dir)
+    for (let quiet = 0; quiet < 2000; ) {
+      await page.waitForTimeout(250)
+      const now = workspaceText(ws.dir)
+      quiet = now === stood ? quiet + 250 : 0
+      stood = now
+    }
+    // What the main process logs, a line at a time.
+    const logged: string[] = []
+    const keep = (chunk: Buffer) => void logged.push(...chunk.toString().split('\n'))
+    ws.app.process().stdout?.on('data', keep)
+    ws.app.process().stderr?.on('data', keep)
+    // Every toast the window draws from here on: its class and its text, at each change.
+    await page.evaluate(() => {
+      const seen: string[] = []
+      ;(window as unknown as { __toasts: string[] }).__toasts = seen
+      const note = () => {
+        const all = [...document.querySelectorAll('.toast')].map(el => `${el.className}|${el.querySelector('.toast-text')?.textContent ?? el.textContent ?? ''}`)
+        const now = all.length === 0 ? '(none)' : all.join(' + ')
+        if (seen.at(-1) !== now) seen.push(now)
+      }
+      new MutationObserver(note).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'], characterData: true })
+    })
+    // A script writes 60 rows at the end of Home, each with its id and its time.
+    writeFileSync(org, readFileSync(org, 'utf8') + Array.from({ length: 60 }, (_, i) => `* Outside row ${i + 1}\n${drawer(id(i + 1))}`).join(''))
+
+    // The line shows once the reload has run 0.3 s, with its count.
+    await expect(toast).toHaveText(LINE, { timeout: 6000 })
+    await expect(toast).toHaveAttribute('role', 'status')
+    const first = Number(LINE.exec((await toast.textContent())!)![1])
+    // The window takes no key and no click meanwhile: its root is inert.
+    await expect(page.locator('#root')).toHaveAttribute('inert', '')
+    await expect(page.locator('html')).toHaveAttribute('data-long-write', '')
+    await page.keyboard.type(' typed while it lands')
+    // The count rises in place: the same line, no second one.
+    await expect.poll(async () => Number(LINE.exec((await toast.textContent()) ?? '')?.[1] ?? first)).toBeGreaterThan(first)
+    await expect(toast).toHaveCount(1)
+    await expect(typed).toHaveCount(0)
+
+    // It goes when the last slice lands: the rows are there, and the reload's toast follows.
+    await expect(page.locator('.toast .toast-text')).toHaveText('Updated from the file: 61 headings', { timeout: 15_000 })
+    await expect(page.locator('#root')).not.toHaveAttribute('inert', '')
+    await expect(page.locator('html')).not.toHaveAttribute('data-long-write', '')
+    await expect(outside).toHaveCount(60)
+    await expect(typed).toHaveCount(0)
+    // One large write of kind `outside`, a step a slice, and the reload says it ran so.
+    expect(logged.filter(l => /\[org\] a large write \(outside, 60\) ran in \d+ slices over/u.test(l))).toHaveLength(1)
+    expect(logged.filter(l => /\[org\] reloaded 1 file by heading .*, in slices\)/u.test(l))).toHaveLength(1)
+    const seen = await page.evaluate(() => (window as unknown as { __toasts: string[] }).__toasts)
+    const counts = seen.filter(s => s.startsWith('toast toast--status|')).map(s => Number(LINE.exec(s.split('|')[1]!)?.[1]))
+    expect(counts.length).toBeGreaterThan(3)
+    expect(counts).toEqual([...counts].sort((a, b) => a - b))
+    // The reload's toast took the line's place as the last slice landed: the line, then the toast, and nothing else.
+    const shown = seen.filter(s => s !== '(none)')
+    const toastAt = shown.findIndex(s => /\|Updated from the file: 61 headings$/u.test(s))
+    expect(toastAt).toBeGreaterThan(3)
+    expect(shown.slice(0, toastAt).every(s => /^toast toast--status\|Reading \d+ of 60 nodes changed outside Aleph…$/u.test(s))).toBe(true)
+    expect(shown.slice(toastAt).every(s => !s.includes('toast--status') && /\|Updated from the file: 61 headings$/u.test(s))).toBe(true)
+    // The caret is back in the row it was in: a key types there.
+    await expect(page.locator('.block-editor-input:focus')).toHaveCount(1)
+    await page.keyboard.type(' typed after')
+    await expect(editorOf(page, FIRST)).toHaveText('First row typed after')
+    // The file keeps what the script wrote, and takes the row typed after.
+    await expect.poll(() => [...workspaceText(ws.dir).matchAll(/^\*+ Outside row \d+$/gmu)].length, { timeout: 15_000 }).toBe(60)
+    await expect.poll(() => workspaceText(ws.dir), { timeout: 15_000 }).toContain('First row typed after')
+  } finally {
+    await ws.close()
+  }
+})
+
 // A node an edit outside Aleph deleted: its page moves up its path to the
 // nearest place still there.
 test('a page whose node an edit outside deleted moves up its path', async () => {

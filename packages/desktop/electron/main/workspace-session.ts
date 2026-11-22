@@ -27,7 +27,19 @@ import { DB_FILENAME, openDatabase, removeIndex } from './db/index.js'
 import { loadBroadcast, loadFiles } from './org-sync/load-files.js'
 import { behindNote, type BehindEntry } from './services/labels-behind.js'
 import { readLabelsNoteText, renderLabelsNote, writeLabelsNote } from './labels-note.js'
-import { NEVER_IN_PART, partStands, reloadByFiles, reloadByHeading, textsInPart, type Reloaded, type WorkspaceTexts } from './org-sync/reload.js'
+import {
+  NEVER_IN_PART,
+  partStands,
+  reloadByFiles,
+  reloadByFilesLong,
+  reloadByHeading,
+  textsInPart,
+  type FilesPlan,
+  type FilesReload,
+  type FilesReloaded,
+  type Reloaded,
+  type WorkspaceTexts,
+} from './org-sync/reload.js'
 import { OrgWriter, labelsBehind, type LabelStep, type LabelsWritten, type RenderedOrg } from './org-sync/org-writer.js'
 import { SnapshotWriter } from './org-sync/snapshot.js'
 import { renderFolder, renderWorkspace } from './org-sync/sync.js'
@@ -38,7 +50,7 @@ import type { Ctx } from './services/context.js'
 import type { SemanticIndex } from './services/semantic-search.js'
 import { graphOwed, keepGraph, settleGraph, takeGraphDelta } from './services/graph-kept.js'
 import { asDevice, changeSeq, inWindow, notifyGraphChanged, sendChangeSet, sendEverything, sendLists, sendLongWrite, sendMeaning, sendSearchResults, setChangeSource } from './ipc/graph-changed.js'
-import { WriteLine } from './services/write-line.js'
+import { LONG_ROWS, WriteLine } from './services/write-line.js'
 import { forgetTagLineage } from './services/tag-lineage.js'
 import { keptTaking, markTaking, refusedTaking } from './services/take-away.js'
 import { ChangeSets } from './change-sets.js'
@@ -408,6 +420,12 @@ interface Found {
 
 /** A file the jobs process read is another by now: nothing of that read is taken, and the next one reads it. */
 class Stale extends Error {}
+
+/** A reload in slices was given up, at a quit, a switch or a rebuild: whoever holds the process reads the files. */
+class Abandoned extends Error {}
+
+/** What a reload from the files did: `wait` and `missing` are tried again, `failed` left the index as it was. */
+type ReloadResult = 'unchanged' | 'reloaded' | 'wait' | 'missing' | 'failed'
 
 /** Each file's blob as the index recorded it: what History compares its HEAD with (EA12a). */
 function recordedBlobs(db: Database): Map<string, string> {
@@ -1098,6 +1116,12 @@ export function createWorkspaceSession(
         // The runs that waited start now, on the write committed or rolled back.
         searches.unhold()
         lists.unhold()
+        // A reload of many headings lands with its commit, before a save or a call that waited (`slicing`).
+        try {
+          slicing?.ended(committed)
+        } catch (err) {
+          console.error('[org] the reload from the file failed:', err)
+        }
         afterTaking()
       },
       changed: () => {
@@ -1118,6 +1142,17 @@ export function createWorkspaceSession(
     let reading: { run: RunningJob; again: boolean; gen: number; label: string } | null = null
     /** The jobs process's read failed: the watch's next one is made here. */
     let readHere = false
+    /**
+     * A reload of many headings from outside runs in slices on the write
+     * line (EA15b part 4, step 7, `reloadFiles`). The line tells it each
+     * try's end, in the tick of its commit or its rollback: the foreign keys
+     * go back on, and a try that committed lands there (its records, its
+     * copies, its save), so a quit that finishes the write finds the files
+     * recorded as the index holds them. Null once it is over, or given up: a
+     * quit, a switch or a rebuild takes it (`cancel`), and a try rolled back
+     * then is followed by none.
+     */
+    let slicing: { ended(committed: boolean): void } | null = null
     /** The import running in the jobs process, stopped at a switch or quit. */
     let takeRun: RunningJob | null = null
     /** The idle check's render running in the jobs process (part 8d). */
@@ -2166,13 +2201,22 @@ export function createWorkspaceSession(
      * its answer too when such a file is another by then. Without `away`
      * the files are read here, and a read still running there stops: the
      * caller holds the process.
+     *
+     * On the watch's path a reload that writes `LONG_ROWS` headings or more
+     * runs in slices through the write line, as a large write of your own
+     * does (EA15b part 4, step 7): the answer is then a promise, of null
+     * when a quit, a switch or a rebuild took it over. Each try is one
+     * large write, of kind `outside`; a try that needs another file rolls
+     * back, every window reads everything, and the next try starts in the
+     * same task. It lands in the tick of its commit (`slicing`). A caller
+     * that holds the process runs it in one go.
      */
-    const reloadFromFile = (
+    const reloadFiles = (
       final: boolean,
-      listing?: ReturnType<typeof listOrgFiles>,
-      wait = true,
+      listing: ReturnType<typeof listOrgFiles> | undefined,
+      wait: boolean,
       away?: { files: readonly FoundFile[]; ms: number },
-    ): 'unchanged' | 'reloaded' | 'wait' | 'missing' | 'failed' => {
+    ): ReloadResult | Promise<ReloadResult | null> => {
       if (stopped || !db.open) return 'unchanged'
       if (away === undefined) stopReading()
       // A save still landing lands first: the files and their record hold it.
@@ -2263,57 +2307,56 @@ export function createWorkspaceSession(
       // each changed one cut down to the headings that differ (EA15b part
       // 4), or whole and merged by heading with an unsaved edit that
       // reaches one of the files read.
-      let byHeading: ReturnType<typeof reloadByFiles> | Extract<Reloaded, { ok: false }>
-      let conflicts = 0
-      try {
-        byHeading = reloadByFiles(
-          db,
-          {
-            changed,
-            all: new Set([...records.keys(), ...changed.keys()]),
-            texts: (paths, whole) => {
-              merged = mine(paths)
-              // The parts the jobs process cut stand for both texts of their
-              // files, which stay unread. One the read asks for whole is
-              // read, and so is every one when an unsaved edit reaches the
-              // files read.
-              const made = new Map<string, PartRead>()
-              if (!merged) {
-                for (const path of paths) {
-                  const part = changed.get(path)?.part ?? null
-                  if (part !== null && !whole.has(path)) made.set(path, part)
-                }
-              }
-              const base = last.readAll([...paths].filter(path => records.has(path) && !made.has(path)))
-              for (const [path, text] of base) if (changed.has(path)) baseRead.set(path, text)
-              const theirs = withChanges(base, textsOf(new Map([...changed].filter(([path]) => paths.has(path) && !made.has(path)))))
-              if (!merged) {
-                const at = performance.now()
-                const part = textsInPart(base, theirs, whole, made)
-                inPart.files = part.parts.size
-                inPart.headings = part.headings
-                inPart.kept = part.kept
-                inPart.ms += performance.now() - at
-                return { before: joinFolder(part.before).text, after: joinFolder(part.after).text, conflicts: 0, parts: part.parts, ajar: part.ajar }
-              }
-              const held = joinFolder(ours(paths)).text
-              const both = mergeOrg(joinFolder(base).text, held, joinFolder(theirs).text, {
-                newId: () => newBlockId(),
-                conflictNote: conflictNote(new Date()),
-              })
-              return { before: held, after: both.text, conflicts: both.conflicts.length }
-            },
-            trash: { before: pending ? renderTrash(db, carries).text : heldTrash(() => carries), after: trash },
-          },
-          { syncTagTemplate: loadBroadcast },
-        )
-        if (byHeading.ok) conflicts = byHeading.conflicts
-      } catch (err) {
-        // A file the jobs process read is another by now: no try wrote anything, and the next read takes it.
-        if (err instanceof Stale) return 'wait'
-        byHeading = { ok: false, reason: err instanceof Error ? (err.stack ?? err.message) : String(err) }
+      /** False once a reload in slices was given up: its next try reads nothing. */
+      let live = () => true
+      const reload: FilesReload = {
+        changed,
+        all: new Set([...records.keys(), ...changed.keys()]),
+        texts: (paths, whole) => {
+          if (!live()) throw new Abandoned()
+          merged = mine(paths)
+          // The parts the jobs process cut stand for both texts of their
+          // files, which stay unread. One the read asks for whole is
+          // read, and so is every one when an unsaved edit reaches the
+          // files read.
+          const made = new Map<string, PartRead>()
+          if (!merged) {
+            for (const path of paths) {
+              const part = changed.get(path)?.part ?? null
+              if (part !== null && !whole.has(path)) made.set(path, part)
+            }
+          }
+          const base = last.readAll([...paths].filter(path => records.has(path) && !made.has(path)))
+          for (const [path, text] of base) if (changed.has(path)) baseRead.set(path, text)
+          const theirs = withChanges(base, textsOf(new Map([...changed].filter(([path]) => paths.has(path) && !made.has(path)))))
+          if (!merged) {
+            const at = performance.now()
+            const part = textsInPart(base, theirs, whole, made)
+            inPart.files = part.parts.size
+            inPart.headings = part.headings
+            inPart.kept = part.kept
+            inPart.ms += performance.now() - at
+            return { before: joinFolder(part.before).text, after: joinFolder(part.after).text, conflicts: 0, parts: part.parts, ajar: part.ajar }
+          }
+          const held = joinFolder(ours(paths)).text
+          const both = mergeOrg(joinFolder(base).text, held, joinFolder(theirs).text, {
+            newId: () => newBlockId(),
+            conflictNote: conflictNote(new Date()),
+          })
+          return { before: held, after: both.text, conflicts: both.conflicts.length }
+        },
+        trash: { before: pending ? renderTrash(db, carries).text : heldTrash(() => carries), after: trash },
       }
-      if (byHeading.ok) {
+
+      /**
+       * The index took the files: their records, Aleph's copies, the role's
+       * file, the save that writes back what the passes changed, and the
+       * toast. `sliced`: the reload ran in slices, so the files were read a
+       * while ago, and one that changed again since is never written over
+       * (LR1): no save lands on it, and the debounced one, which reads the
+       * folder first, merges it with what the index holds.
+       */
+      const landReload = (byHeading: Extract<FilesReloaded, { ok: true }>, sliced: boolean): 'reloaded' => {
         // The files hold theirs: the save compares with them, and writes the
         // merge and what the passes changed, or nothing.
         if (timer !== null) clearTimeout(timer)
@@ -2332,14 +2375,22 @@ export function createWorkspaceSession(
         // The idle check renders them as the index now holds them.
         for (const path of changed.keys()) savedSince.add(path)
         trashHeld.settle()
-        save('aleph', wait || verifyingReloads)
+        const again = sliced && movedSince(changed)
+        if (again) {
+          markDirty()
+          armSave(0)
+        } else {
+          // A save that came due while the slices ran is this one, which takes every write so far.
+          if (sliced) saveOwed = false
+          save('aleph', wait || verifyingReloads)
+        }
         if (!versionWaits()) history?.commitPending()
         // The phone's snapshot and the semantic index follow the files, as
         // they follow a save (M2, EA9).
         snapshots.saved()
         semantic?.saved()
         scheduleIdleCheck()
-        if (verifyingReloads && !writer.labelsBehind()) verifyReload()
+        if (verifyingReloads && !again && !writer.labelsBehind()) verifyReload()
         if (inPart.files > 0) {
           console.log(
             `[org] read ${inPart.files} changed ${inPart.files === 1 ? 'file' : 'files'} in part in ${Math.round(inPart.ms)} ms: ${inPart.kept} of ${inPart.headings} headings`,
@@ -2348,13 +2399,14 @@ export function createWorkspaceSession(
         console.log(
           `[org] reloaded ${changed.size} ${changed.size === 1 ? 'file' : 'files'} by heading in ${Math.round(performance.now() - start)} ms` +
             ` (${byHeading.read} of ${records.size} files read, ${byHeading.whole} whole, in ${byHeading.tries} ${byHeading.tries === 1 ? 'try' : 'tries'}, ${byHeading.headings} headings and ${byHeading.lists} lists written, ${byHeading.outside} headings changed outside` +
-            `${merged ? `, merged with an unsaved edit, ${conflicts} conflicts` : ''}` +
-            `${away === undefined ? '' : `, read in the jobs process in ${Math.round(away.ms)} ms`})`,
+            `${merged ? `, merged with an unsaved edit, ${byHeading.conflicts} conflicts` : ''}` +
+            `${away === undefined ? '' : `, read in the jobs process in ${Math.round(away.ms)} ms`}` +
+            `${sliced ? ', in slices' : ''})`,
         )
         onReload({
           changed: byHeading.changed,
           headings: byHeading.outside,
-          conflicts,
+          conflicts: byHeading.conflicts,
           places: reloadPlaces(db, byHeading.places),
           at: Date.now(),
           versioned: history !== null,
@@ -2363,77 +2415,157 @@ export function createWorkspaceSession(
         notifyGraphChanged()
         return 'reloaded'
       }
-      console.error(`[org] the reload by heading refused the files (${byHeading.reason}); the index is built again`)
-      // Built again from every file: what Aleph last wrote and the files as
-      // found, whole, and the merge with an unsaved edit, whole.
-      const base = last.readAll(records.keys())
-      let whole: Map<string, string | null>
-      try {
-        whole = textsOf(changed)
-      } catch (err) {
-        if (err instanceof Stale) return 'wait'
-        throw err
-      }
-      const theirs = withChanges(base, whole)
-      const baseText = joinFolder(base).text
-      let content = joinFolder(theirs).text
-      // A rename's holders still behind take the index's name through the
-      // merge, as an unsaved edit does: the files keep the old one (EA15b part 2c).
-      if (pending || holdersBehind) {
-        const merged = mergeOrg(baseText, joinFolder(renderFolder(db).files).text, content, { newId: () => newBlockId(), conflictNote: conflictNote(new Date()) })
-        content = merged.text
-        conflicts = merged.conflicts.length
-      }
-      const sections = changedSections(scanSections(baseText), scanSections(joinFolder(theirs).text))
 
-      // The index is built again from the files, beside the old one, which
-      // must be closed first; files that won't load leave it as it was.
-      releaseIndex()
-      const opened = openWorkspaceIndex(dir, folder, { load, loadVersion: LOAD_STAMP, zone, rebuild: true, trash, ...(pending ? { content } : {}) })
-      if (!opened.ok) {
-        console.error('[org] the files changed outside Aleph and would not load; the index stays as it was:', opened.error)
+      /** The files refused by heading: the index is built again from every file. */
+      const rebuild = (reason: string): ReloadResult => {
+        let conflicts = 0
+        console.error(`[org] the reload by heading refused the files (${reason}); the index is built again`)
+        // Built again from every file: what Aleph last wrote and the files as
+        // found, whole, and the merge with an unsaved edit, whole.
+        const base = last.readAll(records.keys())
+        let whole: Map<string, string | null>
         try {
-          takeIndex(openDatabase(dir))
+          whole = textsOf(changed)
         } catch (err) {
-          console.error('[org] the index failed to reopen; nothing more is written this session:', err)
-          stopped = true
+          if (err instanceof Stale) return 'wait'
+          throw err
+        }
+        const theirs = withChanges(base, whole)
+        const baseText = joinFolder(base).text
+        let content = joinFolder(theirs).text
+        // A rename's holders still behind take the index's name through the
+        // merge, as an unsaved edit does: the files keep the old one (EA15b part 2c).
+        if (pending || holdersBehind) {
+          const merged = mergeOrg(baseText, joinFolder(renderFolder(db).files).text, content, { newId: () => newBlockId(), conflictNote: conflictNote(new Date()) })
+          content = merged.text
+          conflicts = merged.conflicts.length
+        }
+        const sections = changedSections(scanSections(baseText), scanSections(joinFolder(theirs).text))
+
+        // The index is built again from the files, beside the old one, which
+        // must be closed first; files that won't load leave it as it was.
+        releaseIndex()
+        const opened = openWorkspaceIndex(dir, folder, { load, loadVersion: LOAD_STAMP, zone, rebuild: true, trash, ...(pending ? { content } : {}) })
+        if (!opened.ok) {
+          console.error('[org] the files changed outside Aleph and would not load; the index stays as it was:', opened.error)
+          try {
+            takeIndex(openDatabase(dir))
+          } catch (err) {
+            console.error('[org] the index failed to reopen; nothing more is written this session:', err)
+            stopped = true
+            return 'failed'
+          }
+          startWatching()
+          armMidnight()
+          // The edit Aleph held is still in the index; a save waits for the
+          // next change to the files, and quit merges it then.
           return 'failed'
         }
+        takeIndex(opened.db)
+        applyLibraryView(opened.db, settingsFromIndex(opened.db).library, Date.now())
+        // What the load wrote back, as the files now hold it, named for the others (EA13b).
+        const rebuilt = readOrgFileRecords(db)
+        role.wrote(new Map([...changed.keys()].map(path => [path, rebuilt.get(path)?.blob ?? null])), trashRecord(db)?.sha256 ?? null)
+        // Built by this build's load: nothing is left to rebuild behind.
+        indexLoad = LOAD_STAMP
+        dirty = false
+        cutAtSave = false
+        // What the load wrote back: the merge, the ids it gave new headings.
+        history?.catchUp(recordedBlobs(db), paths => last.readAll(paths))
+        historyOwed = false
+        semantic?.reopened()
+        searchRuns?.reopened()
+        snapshotBuilds.reopened()
+        placesTexts.reopened()
         startWatching()
         armMidnight()
-        // The edit Aleph held is still in the index; a save waits for the
-        // next change to the files, and quit merges it then.
-        return 'failed'
+        scheduleIdleCheck()
+        console.log(
+          `[org] reloaded from the files in ${Math.round(performance.now() - start)} ms` +
+            ` (${sections.blocks.size} headings changed outside${pending ? `, merged with an unsaved edit, ${conflicts} conflicts` : ''})`,
+        )
+        onReload({ changed: [...sections.blocks], headings: sections.blocks.size, conflicts, places: [], at: Date.now(), versioned: history !== null })
+        // The index was built whole: its change set names everything.
+        sendEverything()
+        // The phone's snapshot follows the files, as it follows a save (M2).
+        snapshots.saved()
+        return 'reloaded'
       }
-      takeIndex(opened.db)
-      applyLibraryView(opened.db, settingsFromIndex(opened.db).library, Date.now())
-      // What the load wrote back, as the files now hold it, named for the others (EA13b).
-      const rebuilt = readOrgFileRecords(db)
-      role.wrote(new Map([...changed.keys()].map(path => [path, rebuilt.get(path)?.blob ?? null])), trashRecord(db)?.sha256 ?? null)
-      // Built by this build's load: nothing is left to rebuild behind.
-      indexLoad = LOAD_STAMP
-      dirty = false
-      cutAtSave = false
-      // What the load wrote back: the merge, the ids it gave new headings.
-      history?.catchUp(recordedBlobs(db), paths => last.readAll(paths))
-      historyOwed = false
-      semantic?.reopened()
-      searchRuns?.reopened()
-      snapshotBuilds.reopened()
-      placesTexts.reopened()
-      startWatching()
-      armMidnight()
-      scheduleIdleCheck()
-      console.log(
-        `[org] reloaded from the files in ${Math.round(performance.now() - start)} ms` +
-          ` (${sections.blocks.size} headings changed outside${pending ? `, merged with an unsaved edit, ${conflicts} conflicts` : ''})`,
+
+      const refused = (err: unknown) => (err instanceof Error ? (err.stack ?? err.message) : String(err))
+      let byHeading: FilesReloaded
+      try {
+        byHeading = reloadByFiles(db, reload, { syncTagTemplate: loadBroadcast, ...(wait ? {} : { long: LONG_ROWS }) })
+      } catch (err) {
+        // A file the jobs process read is another by now: no try wrote anything, and the next read takes it.
+        if (err instanceof Stale) return 'wait'
+        return rebuild(refused(err))
+      }
+      if (byHeading.ok) return landReload(byHeading, false)
+      if (byHeading.long === undefined) return rebuild(byHeading.reason)
+
+      // Many headings: each try is a large write on the line, of kind
+      // `outside`, the window showing its count.
+      const on = db
+      /** The try the line runs: its plan, and what its steps returned once they had. */
+      let attempt: { plan: FilesPlan; result: Reloaded | null } | null = null
+      let landed = false
+      const sliced = {
+        ended: (committed: boolean) => {
+          const tried = attempt
+          if (tried === null) return
+          attempt = null
+          // On again before anything else writes: a call that waited, a save, the next try.
+          on.pragma('foreign_keys = ON')
+          if (!committed || tried.result === null || !tried.result.ok) return
+          landed = true
+          const { plan } = tried
+          landReload({ ...tried.result, conflicts: plan.conflicts, read: plan.read, whole: plan.whole, tries: plan.tries }, true)
+        },
+      }
+      slicing = sliced
+      live = () => slicing === sliced && !stopped && db === on && on.open
+      /** Whether it was given up; otherwise it is over, and what follows is its caller's. */
+      const over = (): boolean => {
+        if (slicing !== sliced) return true
+        slicing = null
+        return stopped || db !== on || !on.open
+      }
+      return reloadByFilesLong(on, reload, { syncTagTemplate: loadBroadcast }, plan => {
+        if (!live()) return Promise.reject(new Abandoned())
+        const tried: { plan: FilesPlan; result: Reloaded | null } = { plan, result: null }
+        const steps = (function* (): Generator<number, Reloaded, void> {
+          tried.result = yield* plan.steps
+          return tried.result
+        })()
+        attempt = tried
+        // Off for the try's own transaction: a heading read anew is deleted and inserted (`reloadByHeading`).
+        on.pragma('foreign_keys = OFF')
+        return line.long(on, { kind: 'outside', total: plan.size, steps }, fn => fn())
+      }).then(
+        result => (over() ? null : result.ok ? (landed ? 'reloaded' : landReload(result, true)) : rebuild(result.reason)),
+        err => (over() || err instanceof Abandoned ? null : err instanceof Stale ? 'wait' : rebuild(refused(err))),
       )
-      onReload({ changed: [...sections.blocks], headings: sections.blocks.size, conflicts, places: [], at: Date.now(), versioned: history !== null })
-      // The index was built whole: its change set names everything.
-      sendEverything()
-      // The phone's snapshot follows the files, as it follows a save (M2).
-      snapshots.saved()
-      return 'reloaded'
+    }
+
+    /** A reload that holds the process: a save's, a catch-up's landing, History opening. It runs in one go. */
+    const reloadFromFile = (final: boolean, listing?: ReturnType<typeof listOrgFiles>): ReloadResult => {
+      const result = reloadFiles(final, listing, true)
+      if (result instanceof Promise) throw new Error('a reload that holds the process ran in slices')
+      return result
+    }
+
+    /**
+     * Whether a file of `files` is no longer as it was read: its size or
+     * time moved, it went, or one found gone is back.
+     */
+    const movedSince = (files: ReadonlyMap<string, Found | null>): boolean => {
+      const now = stampsOf(folder, [...files.keys()])
+      for (const [path, file] of files) {
+        const stamp = now.get(path)
+        if (file === null ? stamp !== undefined : stamp === undefined || stamp.size !== file.record.size || stamp.mtimeMs !== file.record.mtimeMs) return true
+      }
+      return false
     }
 
     /**
@@ -2880,6 +3012,8 @@ export function createWorkspaceSession(
       checkRun = null
       // The read of changed files there goes too: whoever holds the process reads them here (EA15b part 4).
       stopReading()
+      // And a reload in slices is followed by no further try: the line finished its write, or rolled it back.
+      slicing = null
       if (timer !== null) clearTimeout(timer)
       timer = null
       if (catchTimer !== null) clearTimeout(catchTimer)
@@ -2988,8 +3122,14 @@ export function createWorkspaceSession(
             const moved = movedIn(listing)
             if (moved.paths.length > 0 && moved.bytes >= foundJobBytes) return readAway(listing, moved.paths, waited)
           }
-          const result = reloadFromFile(waited >= WATCH_WAITS, listing, false)
-          if (result === 'wait' || (result === 'missing' && waited < WATCH_WAITS)) watchSoon(waited + 1)
+          const result = reloadFiles(waited >= WATCH_WAITS, listing, false)
+          // A write still in progress outside, or a file between a delete and its write: read again shortly.
+          const after = (did: ReloadResult | null) => {
+            if (did === 'wait' || (did === 'missing' && waited < WATCH_WAITS)) watchSoon(waited + 1)
+          }
+          // Many headings land in slices (EA15b part 4, step 7): what follows waits for the last.
+          if (result instanceof Promise) void result.then(after, err => console.error('[org] the reload from the file failed:', err))
+          else after(result)
         } catch (err) {
           console.error('[org] the reload from the file failed:', err)
         }
@@ -3110,16 +3250,28 @@ export function createWorkspaceSession(
             reading = null
             // A save that came due meanwhile is the reload's own, which takes every write so far (`afterReading`, with none).
             saveOwed = false
+            /** What follows the reload: at once, or after its last slice when it writes many headings (step 7). */
+            const after = (did: ReloadResult | null) => {
+              // A copy no reload placed (a file left to the next read, a reload that waits, failed or was given up).
+              dropFound(label)
+              // Given up at a quit, a switch or a rebuild: whoever took it over goes on from there.
+              if (did === null) return
+              if (did === 'wait' || (did === 'missing' && waited < WATCH_WAITS)) watchSoon(waited + 1)
+              afterReading(mine.again)
+            }
+            let result: ReloadResult | Promise<ReloadResult | null>
             try {
-              const result = reloadFromFile(waited >= WATCH_WAITS, listing, false, { files: found, ms })
-              if (result === 'wait' || (result === 'missing' && waited < WATCH_WAITS)) watchSoon(waited + 1)
+              result = reloadFiles(waited >= WATCH_WAITS, listing, false, { files: found, ms })
             } catch (err) {
               console.error('[org] the reload from the file failed:', err)
-            } finally {
-              // A copy no reload placed (a file left to the next read, a reload that waits or failed).
-              dropFound(label)
+              result = 'failed'
             }
-            afterReading(mine.again)
+            if (result instanceof Promise) {
+              void result.then(after, err => {
+                console.error('[org] the reload from the file failed:', err)
+                after('failed')
+              })
+            } else after(result)
           })
         void line.turn(land)
       })

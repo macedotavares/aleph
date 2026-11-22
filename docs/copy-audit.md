@@ -117,6 +117,7 @@ Every string in Aleph that speaks to the person using it, gathered on 2026-11-18
 | 402 | Toast | useLongWrite · a large write of your own that takes a while: a tag deleted, or its redo | status | Removing the tag from {done} of {total} nodes… | [useLongWrite:21](../packages/desktop/src/hooks/useLongWrite.ts#L21) | added 2026-11-22 (EA15b part 3); counts with thousands separators; the window takes no key or click while it shows |
 | 403 | Toast | useLongWrite · a large write of your own that takes a while: the undo of a tag’s delete | status | Putting the tag back on {done} of {total} nodes… | [useLongWrite:22](../packages/desktop/src/hooks/useLongWrite.ts#L22) | added 2026-11-22 (EA15b part 3); counts with thousands separators; the window takes no key or click while it shows |
 | 404 | Toast | useLongWrite · a large write of your own that takes a while: any other large write | status | Changing {done} of {total} nodes… | [useLongWrite:23](../packages/desktop/src/hooks/useLongWrite.ts#L23) | added 2026-11-22 (EA15b part 3); counts with thousands separators; the window takes no key or click while it shows |
+| 405 | Toast | useLongWrite · a change of many nodes made outside Aleph, as its reload lands | status | Reading {done} of {total} nodes changed outside Aleph… | [useLongWrite:34](../packages/desktop/src/hooks/useLongWrite.ts#L34) | added 2026-11-22 (EA15b part 4, step 7); counts with thousands separators; the window takes no key or click while it shows, and the reload’s toast (row 65) follows it |
 
 ## Outline, rows and the editor
 
