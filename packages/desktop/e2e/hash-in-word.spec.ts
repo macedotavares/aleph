@@ -93,3 +93,67 @@ test('with nothing typed after the #, Enter takes the highlighted tag at a word 
     await ws.close()
   }
 })
+
+// A row that is one web link takes a tag from a # typed beside its link
+// (your Inbox, 2026-11-22): after it, before it, and with the link selected,
+// Enter tags the row, the link stays, and no # is left in the text. Before
+// the Enter rule above, an empty # before the link split the row and one
+// after a selected link stayed as text.
+const STAMP = '[2026-10-14 Tue 09:00]'
+const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
+const LINK_ROWS = ONE_PROPERTY_ONE_TAG + `** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** alpha first text row
+${drawer('wl000000-0000-4000-a000-000000000010')}*** [[https://example.com/one][Link one]]
+${drawer('wl000000-0000-4000-a000-000000000011')}*** beta second text row
+${drawer('wl000000-0000-4000-a000-000000000012')}*** [[https://example.com/two][Link two]]
+${drawer('wl000000-0000-4000-a000-000000000013')}*** gamma third text row
+${drawer('wl000000-0000-4000-a000-000000000014')}*** [[https://example.com/three][Link three]]
+${drawer('wl000000-0000-4000-a000-000000000015')}`
+
+test('a row that is one web link takes a tag from #: after the link, before it, and with it selected', async () => {
+  const ws = await launchWith(LINK_ROWS)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Home')
+    const caretIn = (first: string, at: 'start' | 'end') => page.evaluate(({ first, at }) => {
+      const el = [...document.querySelectorAll<HTMLElement>('.block-editor-input')].find((e) => e.textContent!.startsWith(first))!
+      el.focus()
+      const t = el.firstChild as Text
+      getSelection()!.collapse(t, at === 'start' ? 0 : t.length)
+    }, { first, at })
+    const linkRow = (label: string) => page.locator('.outline-item-row', { has: page.locator('.web-link', { hasText: label }) }).first()
+    const tagged = async (label: string) => {
+      await expect(linkRow(label).locator('.block-tag', { hasText: 'task' })).toHaveCount(1)
+      await expect(linkRow(label).locator('.block-editor-input')).not.toContainText('#')
+      await expect(linkRow(label).locator('.web-link')).toHaveCount(1)
+    }
+
+    // After the link, nothing typed: Enter takes the highlighted tag.
+    await page.locator('.block-editor-input', { hasText: /^alpha/ }).click()
+    await caretIn('alpha', 'end')
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.type('#')
+    await expect(page.locator('.mention-autocomplete-item--selected')).toHaveCount(1)
+    await page.keyboard.press('Enter')
+    await tagged('Link one')
+
+    // Before the link, a name typed: Enter takes it, and the row stays one row.
+    await page.locator('.block-editor-input', { hasText: /^gamma/ }).click()
+    await caretIn('gamma', 'start')
+    await page.keyboard.press('ArrowUp')
+    await page.keyboard.type('#ta')
+    await expect(page.locator('.mention-autocomplete-item', { hasText: /^task$/ })).toHaveCount(1)
+    await page.keyboard.press('Enter')
+    await tagged('Link two')
+    await expect(page.locator('.outline-item-row', { hasText: 'Link two' })).toHaveCount(1)
+
+    // The link selected, nothing typed: Enter takes the highlighted tag.
+    await page.locator('.web-link', { hasText: 'Link three' }).click()
+    await page.keyboard.type('#')
+    await expect(page.locator('.mention-autocomplete-item--selected')).toHaveCount(1)
+    await page.keyboard.press('Enter')
+    await tagged('Link three')
+  } finally {
+    await ws.close()
+  }
+})
