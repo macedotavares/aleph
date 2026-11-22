@@ -3443,7 +3443,10 @@ Not built: weighting tagged nodes, and `@alice@` search across workspaces
 - **The list**: "+ Create #name" first when the name is new, then "#name"
   items shown with spaces, or "No tags yet. Type a name to create one.".
 - **Keys**: the first match is highlighted, or Create when there is none;
-  Enter applies it; Escape closes. If the results are behind what was typed,
+  Enter applies it; Escape closes. With nothing typed after a `#` inside a
+  word ("C#"), nothing is highlighted until ↓, and Enter is the row's; after
+  a `#` that starts a word, Enter applies the first tag (your answer,
+  2026-11-22). If the results are behind what was typed,
   Enter searches what was typed and takes its first match, or creates it,
   and keys typed right after wait for the tag.
 - **The effect**: the `#query` leaves the text and a chip appears; a new tag

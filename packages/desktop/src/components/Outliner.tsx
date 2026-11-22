@@ -48,7 +48,7 @@ import { TagChip } from './TagChip.js'
 import { useTaskActions } from '../hooks/useTaskActions.js'
 import { typedTaskPrefix } from '../lib/task.js'
 import { useListTasks } from '../hooks/useListTasks.js'
-import { findTriggerQuery } from '../lib/trigger-query.js'
+import { enterTakesTag, findTriggerQuery, firstTagIndex } from '../lib/trigger-query.js'
 import { pasteLines, startsRow } from '../lib/paste-lines.js'
 import { useNoteSlot } from '../hooks/useBlockNote.js'
 import { useAddFirstChild } from '../hooks/useAddFirstChild.js'
@@ -204,10 +204,13 @@ const HoistTitle = React.forwardRef(function HoistTitle({
 
   // # tag autocomplete state — non-null while the user is typing a query.
   const [tagQuery, setTagQuery] = useState<string | null>(null)
+  const [tagWordStart, setTagWordStart] = useState(true)
   const tagAnchorRef = useRef<number>(-1)
   const { tags: tagResults, enter: enterTag } = useSearchTags(tagQuery)
   const [selectedTagIndex, setSelectedTagIndex] = useState(-1)
-  useEffect(() => { setSelectedTagIndex(tagResults.length > 0 ? 0 : -1) }, [tagResults])
+  // As a row's menu (`firstTagIndex`): no pick after a `#` inside a word with nothing typed.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { setSelectedTagIndex(firstTagIndex(tagResults.length, tagQuery, tagWordStart)) }, [tagResults, tagWordStart])
 
   // A tag's page: its title is the tag's name, shown with spaces
   // (`displayTagName`) and stored in the Org form when the title is left
@@ -352,6 +355,7 @@ const HoistTitle = React.forwardRef(function HoistTitle({
     if (trigger && (charInInlineCode(el, trigger.index) || caretInInlineCode(el, cursor))) trigger = null
     if (trigger?.kind === 'tag') {
       setTagQuery(trigger.query)
+      setTagWordStart(trigger.wordStart)
       tagAnchorRef.current = trigger.index
     } else if (tagAnchorRef.current !== -1) {
       closeTag()
@@ -497,7 +501,8 @@ const HoistTitle = React.forwardRef(function HoistTitle({
         setSelectedTagIndex(i => Math.max(i - 1, -1))
         return
       }
-      if (e.key === 'Enter') {
+      // Nothing typed and nothing highlighted: the title's own Enter, as a row's (`enterTakesTag`).
+      if (e.key === 'Enter' && enterTakesTag(tagQuery, selectedTagIndex)) {
         e.preventDefault()
         enterTag(selectedTagIndex, applyTagAndAdd, createTagFromQuery)
         return

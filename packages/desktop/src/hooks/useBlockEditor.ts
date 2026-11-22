@@ -446,6 +446,8 @@ export function useBlockEditor({
 
   // Tag autocomplete state: non-null while the user is typing a #tag query.
   const [tagQuery, setTagQuery] = useState<string | null>(null)
+  /** Whether the open `#` starts a word (`TriggerQuery.wordStart`). */
+  const [tagWordStart, setTagWordStart] = useState(true)
   const tagAnchorRef = useRef<number>(-1)
   const isTagOpenRef = useRef(false)
   useEffect(() => { isTagOpenRef.current = tagQuery !== null }, [tagQuery])
@@ -1311,6 +1313,7 @@ export function useBlockEditor({
     if (trigger && isTriggerIgnored(blockId, trigger.kind, trigger.index)) trigger = null
     if (trigger?.kind === 'tag') {
       setTagQuery(trigger.query)
+      setTagWordStart(trigger.wordStart)
       tagAnchorRef.current = trigger.index
       setTagAnchor(trigger.index)
       if (isMentionOpenRef.current) closeMention()
@@ -1666,6 +1669,7 @@ export function useBlockEditor({
     closeMention,
     ignoreMention,
     tagQuery,
+    tagWordStart,
     tagAnchor,
     applyTag,
     closeTag,

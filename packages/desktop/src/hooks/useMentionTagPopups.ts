@@ -8,6 +8,7 @@ import { noteLinkTags } from '../lib/link-tags.js'
 import { matchActions, type PaletteAction } from '../lib/actions.js'
 import { readActions } from '../lib/action-registry.js'
 import { refreshGraphMembership, useGraphMembershipVersion } from './useGraphMembership.js'
+import { enterTakesTag, firstTagIndex } from '../lib/trigger-query.js'
 
 // The `@`-mention and `#`-tag popups: their results, their selection, and the
 // keys they capture.
@@ -62,6 +63,7 @@ export function useMentionTagPopups({
   blockId,
   mentionQuery,
   tagQuery,
+  tagWordStart = true,
   insertMention,
   applyTagAndAdd,
   createTagFromQuery,
@@ -73,6 +75,8 @@ export function useMentionTagPopups({
   blockId: string
   mentionQuery: string | null
   tagQuery: string | null
+  /** Whether the `#` starts a word (`TriggerQuery.wordStart`): its menu's first highlight hangs on it. */
+  tagWordStart?: boolean
   insertMention: (blockId: string, label: string) => void
   /** Apply an existing tag. Differs per surface — a value cell tags its own block. */
   applyTagAndAdd: (tag: string) => void | Promise<void>
@@ -137,8 +141,10 @@ export function useMentionTagPopups({
   const { tags: tagResults, enter: enterTag } = useSearchTags(tagQuery)
   const [selectedTagIndex, setSelectedTagIndex] = useState(-1)
   useEffect(() => {
-    setSelectedTagIndex(tagResults.length > 0 ? 0 : -1)
-  }, [tagResults])
+    setSelectedTagIndex(firstTagIndex(tagResults.length, tagQuery, tagWordStart))
+    // The query's own changes reach here as new results.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tagResults, tagWordStart])
 
   const handlePopupKeys = useCallback(
     (e: React.KeyboardEvent<HTMLDivElement>): boolean => {
@@ -154,10 +160,9 @@ export function useMentionTagPopups({
           return true
         }
         if (e.key === 'Enter') {
-          // Enter on an empty query never tags (your answer, 2026-10-08): a
-          // `#` inside a word opens the menu too now, so "C#" and Enter is
-          // the row's Enter, with the `#` as text.
-          if (tagQuery.trim() === '') return false
+          // Nothing typed and nothing highlighted (a `#` inside a word, "C#"):
+          // the row's Enter, the `#` as text (`enterTakesTag`).
+          if (!enterTakesTag(tagQuery, selectedTagIndex)) return false
           e.preventDefault()
           enterTag(selectedTagIndex, applyTagAndAdd, createTagFromQuery)
           return true

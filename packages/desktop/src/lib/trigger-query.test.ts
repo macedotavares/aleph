@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { findTriggerQuery } from './trigger-query.js'
+import { enterTakesTag, findTriggerQuery, firstTagIndex } from './trigger-query.js'
 
 describe('findTriggerQuery', () => {
   it('opens the tag menu on a # that starts a word', () => {
-    expect(findTriggerQuery('#pe', 3)).toEqual({ kind: 'tag', index: 0, query: 'pe' })
-    expect(findTriggerQuery('a note #pe', 10)).toEqual({ kind: 'tag', index: 7, query: 'pe' })
+    expect(findTriggerQuery('#pe', 3)).toEqual({ kind: 'tag', index: 0, query: 'pe', wordStart: true })
+    expect(findTriggerQuery('a note #pe', 10)).toEqual({ kind: 'tag', index: 7, query: 'pe', wordStart: true })
   })
 
   it('opens the mention menu on an @ that starts a word, with a query that may span words', () => {
-    expect(findTriggerQuery('see @Ana Mar', 12)).toEqual({ kind: 'mention', index: 4, query: 'Ana Mar' })
+    expect(findTriggerQuery('see @Ana Mar', 12)).toEqual({ kind: 'mention', index: 4, query: 'Ana Mar', wordStart: true })
   })
 
   it("ignores a # inside a URL's fragment and an @ inside an email address", () => {
@@ -24,25 +24,25 @@ describe('findTriggerQuery', () => {
   })
 
   it('takes the trigger nearest the caret, and only what is before the caret', () => {
-    expect(findTriggerQuery('@ana #pe', 8)).toEqual({ kind: 'tag', index: 5, query: 'pe' })
-    expect(findTriggerQuery('#pe @an', 7)).toEqual({ kind: 'mention', index: 4, query: 'an' })
-    expect(findTriggerQuery('#pe @an', 3)).toEqual({ kind: 'tag', index: 0, query: 'pe' })
+    expect(findTriggerQuery('@ana #pe', 8)).toEqual({ kind: 'tag', index: 5, query: 'pe', wordStart: true })
+    expect(findTriggerQuery('#pe @an', 7)).toEqual({ kind: 'mention', index: 4, query: 'an', wordStart: true })
+    expect(findTriggerQuery('#pe @an', 3)).toEqual({ kind: 'tag', index: 0, query: 'pe', wordStart: true })
   })
 
   it('takes the end of a pill as a word start', () => {
     // `[Zeferino]#pers`: the pill's label precedes the # in the text.
-    expect(findTriggerQuery('Zeferino#pers', 13, new Set([8]))).toEqual({ kind: 'tag', index: 8, query: 'pers' })
+    expect(findTriggerQuery('Zeferino#pers', 13, new Set([8]))).toEqual({ kind: 'tag', index: 8, query: 'pers', wordStart: true })
   })
 
   it('falls back to an earlier trigger when the nearest stays text', () => {
     expect(findTriggerQuery('#tag a@b', 8)).toBeNull()
-    expect(findTriggerQuery('@ana x/y#z', 10)).toEqual({ kind: 'mention', index: 0, query: 'ana x/y#z' })
+    expect(findTriggerQuery('@ana x/y#z', 10)).toEqual({ kind: 'mention', index: 0, query: 'ana x/y#z', wordStart: true })
   })
 
   it('opens the tag menu on a # inside a word too (your answer, 2026-10-08)', () => {
-    expect(findTriggerQuery('C#', 2)).toEqual({ kind: 'tag', index: 1, query: '' })
-    expect(findTriggerQuery('in C#lang', 9)).toEqual({ kind: 'tag', index: 4, query: 'lang' })
-    expect(findTriggerQuery('@ana x#y', 8)).toEqual({ kind: 'tag', index: 6, query: 'y' })
+    expect(findTriggerQuery('C#', 2)).toEqual({ kind: 'tag', index: 1, query: '', wordStart: false })
+    expect(findTriggerQuery('in C#lang', 9)).toEqual({ kind: 'tag', index: 4, query: 'lang', wordStart: false })
+    expect(findTriggerQuery('@ana x#y', 8)).toEqual({ kind: 'tag', index: 6, query: 'y', wordStart: false })
     // The space closes it, as at a word start.
     expect(findTriggerQuery('C# and', 6)).toBeNull()
   })
@@ -54,14 +54,14 @@ describe('findTriggerQuery', () => {
     expect(findTriggerQuery('see docs/plans/x.md#anchor', 26)).toBeNull()
     expect(findTriggerQuery('file:a#b', 8)).toBeNull()
     // A # at a word start keeps opening before a digit: a tag can be a year.
-    expect(findTriggerQuery('#2026', 5)).toEqual({ kind: 'tag', index: 0, query: '2026' })
+    expect(findTriggerQuery('#2026', 5)).toEqual({ kind: 'tag', index: 0, query: '2026', wordStart: true })
   })
 })
 
 describe('the / that opens the row’s actions (K1)', () => {
   it('opens where a word starts, with a query that may span words', () => {
-    expect(findTriggerQuery('/turn into', 10)).toEqual({ kind: 'slash', index: 0, query: 'turn into' })
-    expect(findTriggerQuery('note /bold', 10)).toEqual({ kind: 'slash', index: 5, query: 'bold' })
+    expect(findTriggerQuery('/turn into', 10)).toEqual({ kind: 'slash', index: 0, query: 'turn into', wordStart: true })
+    expect(findTriggerQuery('note /bold', 10)).toEqual({ kind: 'slash', index: 5, query: 'bold', wordStart: true })
   })
 
   it('stays text inside a word, a date, a URL or a path', () => {
@@ -73,5 +73,23 @@ describe('the / that opens the row’s actions (K1)', () => {
   it('gives way to an @ or a # typed after it', () => {
     expect(findTriggerQuery('/x @ana', 7)?.kind).toBe('mention')
     expect(findTriggerQuery('/x #tag', 7)?.kind).toBe('tag')
+  })
+})
+
+describe('the tag menu\'s Enter (your answer, 2026-11-22)', () => {
+  it('a # at a word start highlights the first tag, inside a word none while nothing is typed', () => {
+    expect(findTriggerQuery('a row #', 7)).toMatchObject({ kind: 'tag', query: '', wordStart: true })
+    expect(findTriggerQuery('a row#', 6)).toMatchObject({ kind: 'tag', query: '', wordStart: false })
+    expect(firstTagIndex(5, '', true)).toBe(0)
+    expect(firstTagIndex(5, '', false)).toBe(-1)
+    expect(firstTagIndex(5, 'pe', false)).toBe(0)
+    expect(firstTagIndex(0, '', true)).toBe(-1)
+  })
+
+  it('Enter takes a highlighted tag with nothing typed, and the typed name or pick otherwise', () => {
+    expect(enterTakesTag('', 0)).toBe(true)
+    expect(enterTakesTag('', -1)).toBe(false)
+    expect(enterTakesTag('pe', -1)).toBe(true)
+    expect(enterTakesTag('  ', -1)).toBe(false)
   })
 })

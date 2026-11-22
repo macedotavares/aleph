@@ -17,6 +17,8 @@ export interface TriggerQuery {
   index: number
   /** The text between the trigger and the caret. */
   query: string
+  /** Whether the trigger starts a word: `#` alone can sit inside one (`C#`). */
+  wordStart: boolean
 }
 
 function startsWord(text: string, index: number, boundaries: ReadonlySet<number>): boolean {
@@ -64,13 +66,34 @@ export function findTriggerQuery(
   if (slashIdx !== -1 && slashIdx > atIdx && slashIdx > hashIdx) {
     const query = before.slice(slashIdx + 1)
     if (query.includes('/') || /^\s/u.test(query)) return null
-    return { kind: 'slash', index: slashIdx, query }
+    return { kind: 'slash', index: slashIdx, query, wordStart: true }
   }
   if (hashIdx !== -1 && hashIdx > atIdx) {
     const query = before.slice(hashIdx + 1)
     if (/\s/u.test(query)) return null
-    return { kind: 'tag', index: hashIdx, query }
+    return { kind: 'tag', index: hashIdx, query, wordStart: startsWord(before, hashIdx, boundaries) }
   }
-  if (atIdx !== -1) return { kind: 'mention', index: atIdx, query: before.slice(atIdx + 1) }
+  if (atIdx !== -1) return { kind: 'mention', index: atIdx, query: before.slice(atIdx + 1), wordStart: true }
   return null
+}
+
+/**
+ * The tag menu's first highlight. Nothing typed after a `#` inside a word
+ * (`C#`, `row#`): none, so the menu shows no pick and Enter stays the row's;
+ * otherwise the first result (your answer, 2026-11-22).
+ */
+export function firstTagIndex(results: number, query: string | null, wordStart: boolean): number {
+  if (results === 0) return -1
+  return query !== null && query.trim() === '' && !wordStart ? -1 : 0
+}
+
+/**
+ * Whether Enter takes the tag menu's pick. Something typed: always (the
+ * highlighted tag, or the typed name made). Nothing typed: only a tag
+ * highlighted, as a `#` at a word start shows one and one inside a word
+ * shows none until ↓ (your answer, 2026-11-22; Enter on any empty query was
+ * the row's from 2026-10-08).
+ */
+export function enterTakesTag(query: string, selected: number): boolean {
+  return query.trim() !== '' || selected >= 0
 }
