@@ -5628,16 +5628,6 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   font-size: var(--type-caption-size);
 }
 
-.search-clause-property-select,
-.search-clause-op-select {
-  background: var(--surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: 2px 6px;
-  font-size: var(--type-caption-size);
-  cursor: pointer;
-}
-
 .search-clause-op-select {
   font-variant-numeric: tabular-nums;
 }

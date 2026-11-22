@@ -452,7 +452,6 @@ function RepeatRow({
               }}
             />
             <Select
-              className="select"
               aria-label="Repeat unit"
               value={repeat.unit}
               onChange={(e) => onChange({ ...repeat, unit: e.target.value as RepeatUnit })}

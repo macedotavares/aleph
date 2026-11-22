@@ -148,7 +148,7 @@ export function ViewPanel({
               Sort
             </label>
             <div className="view-panel-control">
-              <Select id={`${controlId}-sort`} className="select" aria-label="Sort by" value={sortValue(view)} onChange={(e) => sortBy(e.target.value)}>
+              <Select id={`${controlId}-sort`} aria-label="Sort by" value={sortValue(view)} onChange={(e) => sortBy(e.target.value)}>
                 <option value={NONE}>Your order</option>
                 <option value="text">Text</option>
                 <option value="created">Date created</option>
@@ -175,7 +175,6 @@ export function ViewPanel({
             </label>
             <Select
               id={`${controlId}-group`}
-              className="select"
               aria-label="Group by"
               value={view.groupPropertyId ?? NONE}
               onChange={(e) => void save({ ...view, groupPropertyId: e.target.value === NONE ? null : e.target.value })}
@@ -198,7 +197,6 @@ export function ViewPanel({
                 ))}
                 {fields.some((f) => !shown.includes(f.id)) && (
                   <Select
-                    className="select"
                     aria-label="Show a field"
                     value={NONE}
                     onChange={(e) => {

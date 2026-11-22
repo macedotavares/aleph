@@ -26,6 +26,12 @@
 //      look. What a caller still paints is named in ALLOWED_BUTTON_CSS, which
 //      the conversions of part 4b shrink.
 //
+// `components/buttons/Select.tsx` draws every dropdown (D139):
+//
+//   5. No `<select>` is written outside Select.
+//   6. No stylesheet but primitives.css gives `.select`, or a class passed to
+//      `<Select>`, a box. A caller's class sets layout alone.
+//
 // Every allow-list may SHRINK and never grow, and a dead entry fails.
 //
 // If you are here because the test failed: use `<TextInput>` (look, size,
@@ -96,6 +102,9 @@ const BUTTON_ROLES = new Set<string>([
   'search-setup-combinator', // a segmented toggle; onto SegmentedControl in a later pass
   'map-pin', 'map-dot', // map markers
 ])
+
+/** `file: selector` of a rule outside primitives.css that styles a select's box. Starts empty. */
+const ALLOWED_SELECT_CSS = new Set<string>([])
 
 /** The one `<textarea>`: a block's note, drawn as text in the row, with no box. */
 const RAW_TEXTAREAS = new Set(['components/BlockNote.tsx'])
@@ -340,5 +349,35 @@ describe('a command button is drawn by Button', () => {
       for (const name of ['button', 'motion.button']) for (const attrs of tagsOf(text, name)) for (const c of classTokens(attrs, ['className'])) present.add(c)
     }
     expect([...BUTTON_ROLES].filter((c) => !present.has(c)), 'a role names a class no <button> carries: delete the entry').toEqual([])
+  })
+})
+
+describe('a dropdown is drawn by Select', () => {
+  it('no <select> is written outside Select', () => {
+    const found = sources.filter((s) => s.file !== 'components/buttons/Select.tsx' && tagsOf(s.text, 'select').length > 0).map((s) => s.file)
+    expect(found, 'A dropdown is drawn by hand. Use `<Select>` (components/buttons/Select.tsx).').toEqual([])
+  })
+
+  it('no stylesheet styles a select\'s box outside primitives.css', () => {
+    const passed = classesGivenTo(['Select'], ['select'], ['className'])
+    const unexpected = boxRules((c) => passed.has(c)).filter((r) => !ALLOWED_SELECT_CSS.has(r))
+    expect(
+      unexpected,
+      'A select\'s look lives in primitives.css, once (`.select`). A caller\'s class may set layout (margin, width, flex) and nothing of its look.',
+    ).toEqual([])
+  })
+
+  it('the select allow-list has no dead entries', () => {
+    const passed = classesGivenTo(['Select'], ['select'], ['className'])
+    const found = new Set(boxRules((c) => passed.has(c)))
+    expect([...ALLOWED_SELECT_CSS].filter((r) => !found.has(r)), 'ALLOWED_SELECT_CSS names a rule that no longer styles a select: delete the entry').toEqual([])
+  })
+
+  it('primitives.css paints the select', () => {
+    const css = readFileSync(join(STYLES, 'primitives.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+    const block = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].find((m) => m[1]!.split(',').some((s) => s.trim() === '.select'))?.[2] ?? ''
+    for (const prop of ['height', 'border', 'border-radius', 'background']) {
+      expect(block, `the .select rule must declare ${prop}`).toMatch(new RegExp(`(^|;|\\s)${prop}\\s*:`))
+    }
   })
 })

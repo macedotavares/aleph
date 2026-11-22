@@ -388,10 +388,8 @@
 }
 
 
-.select,
-.search-clause-op-select,
-.search-clause-property-select,
-.tag-schema-type-select {
+/* Dropdown (D5, a component since D139): `Select` gives every one `.select`. */
+.select {
   height: 28px;
   padding: 0 var(--space-7) 0 var(--space-4);
   border: 1px solid var(--rule);
@@ -409,19 +407,16 @@
     background-color var(--motion-quick) var(--ease-out);
 }
 
-.select:hover,
-.search-clause-op-select:hover,
-.search-clause-property-select:hover {
+.select:hover {
   border-color: var(--rule-strong);
   background-color: var(--surface-hover);
 }
 
-.select:focus,
-.search-clause-op-select:focus,
-.search-clause-property-select:focus {
+/* The field's focus: an accent edge, no glow (D136). */
+.select:focus-visible,
+.select:focus {
   outline: none;
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent);
 }
 
 /* `Select`'s wrapper: the select, and its chevron over the right padding.
