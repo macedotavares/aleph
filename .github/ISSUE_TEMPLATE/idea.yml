@@ -1,0 +1,21 @@
+name: Idea
+description: Something Aleph could do.
+labels: [idea]
+body:
+  - type: textarea
+    id: want
+    attributes:
+      label: What you want to do
+      description: Describe the task you are trying to get done.
+    validations:
+      required: true
+  - type: textarea
+    id: today
+    attributes:
+      label: What you do today
+      description: How you get it done now, in Aleph or elsewhere.
+  - type: textarea
+    id: shape
+    attributes:
+      label: How you imagine it working
+      description: Optional. A sketch or an example is enough.

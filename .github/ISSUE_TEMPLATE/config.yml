@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Ask or talk it over
+    url: https://github.com/macedotavares/aleph/discussions
+    about: Questions, and ideas you want to discuss before filing them, go to GitHub Discussions.
