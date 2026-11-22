@@ -437,6 +437,34 @@ describe("the statements a gesture's services run", () => {
     })
   }
 
+  // A list's length is kept (EA15b part 5b, `services/list-rows.ts`): a window
+  // of a list in your order counts no whole list. The rows before its anchor
+  // are counted a stretch at a time from the list's nearer end, whatever
+  // index its caller held, and a jump to its end walks in from the end.
+  it('a window at a long list’s start, at its end, and around a row at its end counts no whole list', () => {
+    const n = readChildrenWindow(ctx, { parentId: HOME, at: { index: 0 }, count: 0 }).length
+    expect(n).toBeGreaterThan(200)
+    const end = readChildrenWindow(ctx, { parentId: HOME, at: { index: n - 20 }, count: 20 })
+    const anchor = end.rows[0]!
+    ran.clear()
+    recording = true
+    try {
+      readChildrenWindow(ctx, { parentId: HOME, at: { index: 0 }, count: 50 })
+      readChildrenWindow(ctx, { parentId: HOME, at: { index: n - 20 }, count: 20 })
+      readChildrenWindow(ctx, { parentId: HOME, at: { from: anchor.placement.id, index: end.start }, count: 20 })
+      readChildrenWindow(ctx, { parentId: HOME, at: { after: anchor.placement.id, index: end.start }, count: 20 })
+      // A reveal holds no index for its row.
+      readChildrenWindow(ctx, { parentId: HOME, at: { around: anchor.block.id, index: 0, block: true }, count: 20 })
+    } finally {
+      recording = false
+    }
+    const texts = [...ran.keys()].map((sql) => sql.replace(/\s+/g, ' '))
+    // Every count left is stopped at a stretch of rows.
+    expect(texts.filter((sql) => sql.startsWith('SELECT COUNT(*) FROM placements p'))).toEqual([])
+    expect(texts.filter((sql) => sql.startsWith('SELECT COUNT(*) FROM (SELECT 1 FROM placements p')).length).toBeGreaterThan(0)
+    expect(texts.some((sql) => sql.includes('ORDER BY p.position DESC, p.rowid DESC LIMIT 20 OFFSET 0'))).toBe(true)
+  })
+
   // A reload by heading (EA11, docs/plans/ea11-a-reload-that-takes-what-changed.md):
   // an edit made outside Aleph, taken by heading, reads no table whole, and
   // runs as many statements in a workspace ten times the size.

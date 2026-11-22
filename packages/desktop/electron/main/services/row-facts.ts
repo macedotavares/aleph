@@ -15,6 +15,7 @@ import type { Ctx } from './context.js'
 import { statement } from '../db/statements.js'
 import { effectiveFieldIds } from './tag-lineage.js'
 import { schemaList } from './views.js'
+import { listRows } from './list-rows.js'
 
 const IN = 'IN (SELECT value FROM json_each(?))'
 
@@ -77,21 +78,20 @@ export function batchFieldFacts(ctx: Ctx, blockIds: readonly string[]): Map<stri
 export function batchChildFacts(ctx: Ctx, blockIds: readonly string[]): Map<string, Pick<RowFacts, 'children' | 'tasks'>> {
   const out = new Map<string, Pick<RowFacts, 'children' | 'tasks'>>()
   if (blockIds.length === 0) return out
-  for (const [id, children, total, done] of statement(
-    ctx.db,
-    `SELECT p.parent_id, COUNT(*),
-            SUM(CASE WHEN b.task_state IS NOT NULL THEN 1 ELSE 0 END),
-            SUM(CASE WHEN b.task_state = 'done' THEN 1 ELSE 0 END)
-       FROM placements p
-       JOIN blocks b ON b.id = p.block_id
-       LEFT JOIN block_views v ON v.block_id = p.parent_id AND NOT ${schemaList('v.block_id')}
-      WHERE p.parent_id ${IN}
-        AND (b.id NOT IN (SELECT block_id FROM trash) OR p.parent_id IN (SELECT block_id FROM trash))
-        AND NOT (ifnull(v.hide_done, 0) = 1 AND b.task_state IS 'done')
-      GROUP BY p.parent_id`,
-    { raw: true },
-  ).all(JSON.stringify([...new Set(blockIds)])) as Array<[string, number, number, number]>) {
-    out.set(id, { children, tasks: { done, total } })
+  // Each list's counts are kept (EA15b part 5b, `list-rows.ts`): a row read
+  // for each, where a count walked every row of each list.
+  const kept = listRows(ctx.db, blockIds)
+  if (kept.size === 0) return out
+  const hiding = new Set(
+    statement(ctx.db, `SELECT v.block_id FROM block_views v WHERE v.block_id ${IN} AND v.hide_done = 1 AND NOT ${schemaList('v.block_id')}`, { pluck: true }).all(
+      JSON.stringify([...kept.keys()]),
+    ) as string[],
+  )
+  for (const [id, list] of kept) {
+    const hidden = hiding.has(id) ? list.done : 0
+    const children = list.rows - hidden
+    if (children === 0) continue
+    out.set(id, { children, tasks: { done: list.done - hidden, total: list.tasks - hidden } })
   }
   return out
 }

@@ -73,6 +73,7 @@ import { nodeNames } from './node-names.js'
 import { readNames } from './names.js'
 import { attachViews, getBlockView, placeInView } from './views.js'
 import { attachRowFacts } from './row-facts.js'
+import { listRows } from './list-rows.js'
 import { noteCopyMoved } from './template-declines.js'
 
 /**
@@ -648,6 +649,8 @@ export interface ChildRowsWindow {
   after?: readonly [string, number]
   /** The rows before it, nearest last. */
   before?: readonly [string, number]
+  /** Counted from the list's end: `limit` rows before the last `offset`, in the list's order. */
+  last?: boolean
   limit?: number
   offset?: number
 }
@@ -689,10 +692,27 @@ function childRowsFilter(parentId: string | null, w: ChildRowsWindow): { sql: st
 }
 
 /** How many rows `childRowsIn` would read for `w`, its limit and offset aside. */
-export function countChildRows(ctx: Ctx, parentId: string | null, w: Omit<ChildRowsWindow, 'limit' | 'offset' | 'placements'>): number {
+export function countChildRows(ctx: Ctx, parentId: string | null, w: Omit<ChildRowsWindow, 'limit' | 'offset' | 'placements' | 'last'>): number {
+  // A list's own length is kept (EA15b part 5b, `list-rows.ts`): a row read
+  // where a count walked every row of the list.
+  if (parentId !== null && w.blockId === undefined && w.only === undefined && w.shown === undefined && w.after === undefined && w.before === undefined) {
+    const kept = listRows(ctx.db, [parentId]).get(parentId)
+    return kept === undefined ? 0 : kept.rows - (w.hideDone === true ? kept.done : 0)
+  }
   const { sql, params } = childRowsFilter(parentId, w)
   const join = w.hideDone === true ? ' JOIN blocks b ON b.id = p.block_id' : ''
   return statement(ctx.db, `SELECT COUNT(*) FROM placements p${join} WHERE ${sql}`, { pluck: true }).get(...params) as number
+}
+
+/**
+ * `countChildRows`, stopped at `stretch` rows (EA15b part 5b): an answer
+ * under `stretch` is the count; one that reaches it says only that the rows
+ * are at least that many.
+ */
+export function countChildRowsUpTo(ctx: Ctx, parentId: string | null, w: Omit<ChildRowsWindow, 'limit' | 'offset' | 'placements' | 'last'>, stretch: number): number {
+  const { sql, params } = childRowsFilter(parentId, w)
+  const join = w.hideDone === true ? ' JOIN blocks b ON b.id = p.block_id' : ''
+  return statement(ctx.db, `SELECT COUNT(*) FROM (SELECT 1 FROM placements p${join} WHERE ${sql} LIMIT ?)`, { pluck: true }).get(...params, Math.max(1, Math.floor(stretch))) as number
 }
 
 /** A row as a kept order holds it (EA10, `list-kept.ts`): its placement, its place in your order, and what a view sorts by. */
@@ -745,7 +765,8 @@ export function childRowsIn(ctx: Ctx, parentId: string | null, w: ChildRowsWindo
   const named = w.placements === undefined ? [] : [JSON.stringify(w.placements)]
   // The index on (parent, position) holds each placement's rowid after its
   // position, so this order is the index's: a window past a row seeks to it.
-  const order = w.before !== undefined ? 'p.position DESC, p.rowid DESC' : 'p.position ASC, p.rowid ASC'
+  const backwards = w.before !== undefined || w.last === true
+  const order = backwards ? 'p.position DESC, p.rowid DESC' : 'p.position ASC, p.rowid ASC'
   const limit = w.limit === undefined ? '' : ` LIMIT ${Math.max(0, Math.floor(w.limit))}${w.offset === undefined ? '' : ` OFFSET ${Math.max(0, Math.floor(w.offset))}`}`
   const raw = rawAll(
     ctx,
@@ -773,7 +794,7 @@ export function childRowsIn(ctx: Ctx, parentId: string | null, w: ChildRowsWindo
     ...params,
   ) as Array<[...ChildRow, number]>
   // Read nearest first, before a place: the list's order is the other way.
-  const rows = w.before !== undefined ? raw.reverse() : raw
+  const rows = backwards ? raw.reverse() : raw
   return { rows: rows.map((row) => toChildRow(row.slice(0, 23) as ChildRow)), rowids: rows.map((row) => row[23]) }
 }
 

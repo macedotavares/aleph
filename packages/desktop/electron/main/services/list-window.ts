@@ -18,7 +18,7 @@ import type { Ctx } from './context.js'
 import { statement } from '../db/statements.js'
 import { libraryOrphans, libraryOrphansAmong } from './library-filing.js'
 import type { KeptOrder } from './list-kept.js'
-import { childRowsIn, countChildRows, finishRows, type ChildRowsWindow } from './placements.js'
+import { childRowsIn, countChildRows, countChildRowsUpTo, finishRows, type ChildRowsWindow } from './placements.js'
 import { attachRowFacts } from './row-facts.js'
 import { attachViews, getBlockView, placeInView, placeWindowInView, viewDetails } from './views.js'
 
@@ -118,31 +118,60 @@ function inYourOrder(ctx: Ctx, parentId: string | null, view: BlockView | null, 
   const place = placeOf(ctx, parentId, at)
   let start: number
   let rows: BlockWithPlacement[]
+  const rowsBefore = (before: readonly [string, number]): number => rowsBeforePlace(ctx, parentId, base, before, length, at.index)
   if (place !== null && 'after' in at) {
     // The rows before and at the anchor: where the window after it starts.
-    start = countChildRows(ctx, parentId, { ...base, before: [place[0], place[1] + 1] })
+    start = rowsBefore([place[0], place[1] + 1])
     rows = childRowsIn(ctx, parentId, { ...base, after: place, limit: count }).rows
   } else if (place !== null && 'from' in at) {
-    start = countChildRows(ctx, parentId, { ...base, before: place })
+    start = rowsBefore(place)
     rows = childRowsIn(ctx, parentId, { ...base, after: [place[0], place[1] - 1], limit: count }).rows
   } else if (place !== null && 'before' in at) {
     rows = childRowsIn(ctx, parentId, { ...base, before: place, limit: count }).rows
-    start = countChildRows(ctx, parentId, { ...base, before: place }) - rows.length
+    start = rowsBefore(place) - rows.length
   } else if (place !== null && 'around' in at) {
     // A reveal seeks both ways from its row, where a jump to its index
     // would walk every row before it.
     const ahead = count === 0 ? [] : childRowsIn(ctx, parentId, { ...base, before: place, limit: Math.floor(count / 2) }).rows
     const from = count === 0 ? [] : childRowsIn(ctx, parentId, { ...base, after: [place[0], place[1] - 1], limit: count - ahead.length }).rows
     rows = [...ahead, ...from]
-    start = countChildRows(ctx, parentId, { ...base, before: place }) - ahead.length
+    start = rowsBefore(place) - ahead.length
   } else {
-    // A jump, or an anchor no longer in the list: by index.
+    // A jump, or an anchor no longer in the list: by index, walked from
+    // the list's nearer end.
     start = Math.max(0, Math.min(at.index, length))
-    rows = count === 0 ? [] : childRowsIn(ctx, parentId, { ...base, limit: count, offset: start }).rows
+    const take = Math.min(count, length - start)
+    if (take <= 0) rows = []
+    else if (start * 2 <= length) rows = childRowsIn(ctx, parentId, { ...base, limit: take, offset: start }).rows
+    else rows = childRowsIn(ctx, parentId, { ...base, last: true, limit: take, offset: length - start - take }).rows
   }
   placeWindowInView(ctx.db, view, rows, start)
   if (view?.hideDone !== true && w.shown === undefined) return { length, start, rows }
   return { length, start, rows, ...hiddenIn(ctx, parentId, rows, start, length, { hideDone: view?.hideDone === true, shown: w.shown }) }
+}
+
+/** The rows a count walks from a list's end before it tries the other end (`rowsBeforePlace`); a test sets it low. */
+export const countStretch = { rows: 1024 }
+
+/**
+ * How many of the list's rows come before `before`, a place in its index
+ * (EA15b part 5b). The list's length is kept, so the rows before a place and
+ * the rows from it on add up to it, and either count answers. Each is
+ * stopped at a stretch of rows: from the end the caller's `index` says is
+ * nearer first, as far as that index says the place is, then from the
+ * other, then both again four times as far. The first count to end inside
+ * its stretch is exact, so a window at a long list's start or end walks a
+ * stretch of it, whatever index its caller held.
+ */
+function rowsBeforePlace(ctx: Ctx, parentId: string | null, base: ChildRowsWindow, before: readonly [string, number], length: number, index: number): number {
+  const nearStart = index * 2 <= length
+  const near = Math.max(0, Math.min(index, length - index))
+  for (let stretch = Math.max(countStretch.rows, 2 * near); ; stretch *= 4) {
+    for (const fromStart of [nearStart, !nearStart]) {
+      const n = countChildRowsUpTo(ctx, parentId, fromStart ? { ...base, before } : { ...base, after: [before[0], before[1] - 1] }, stretch)
+      if (n < stretch) return fromStart ? n : length - n
+    }
+  }
 }
 
 /**

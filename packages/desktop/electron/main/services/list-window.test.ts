@@ -21,7 +21,7 @@ import { planning } from './candidates.js'
 import type { Ctx } from './context.js'
 import { deleteRendering } from './delete-rendering.js'
 import { readEntriesWindows } from './entries-window.js'
-import { readChildrenWindow } from './list-window.js'
+import { countStretch, readChildrenWindow } from './list-window.js'
 import { getBlockReferences, getChildren, getInverseRelations, getUnlinkedMentions } from './placements.js'
 import { readTrashWindows } from './trash-view.js'
 import { setBlockView } from './views.js'
@@ -30,12 +30,15 @@ let dir: string
 let db: Database
 
 beforeEach(() => {
+  // A count's first stretch, two rows: the walk's short lists meet every round of it (EA15b part 5b).
+  countStretch.rows = 2
   dir = mkdtempSync(join(tmpdir(), 'aleph-list-window-'))
   db = openDatabase(dir)
   loadWorkspace(db, SOURCE)
 })
 
 afterEach(() => {
+  countStretch.rows = 1024
   db.close()
   rmSync(dir, { recursive: true, force: true })
 })
@@ -115,6 +118,10 @@ function wrongWindows(ctx: Ctx, parentId: string | null, orphansOnly: boolean, r
     const around = Math.max(0, i - Math.floor(count / 2))
     expectWindow(`around ${i}`, { around: row.placement.id, index: i }, count, around)
     expectWindow(`around block ${i}`, { around: row.block.id, index: i, block: true }, count, around)
+    // A caller that holds the row at another index, or at none: the rows before it are counted all the same.
+    expectWindow(`from ${i}, held at no index`, { from: row.placement.id, index: 0 }, count, i)
+    expectWindow(`after ${i}, held at another index`, { after: row.placement.id, index: n - i }, count, i + 1)
+    expectWindow(`around block ${i}, held at no index`, { around: row.block.id, index: 0, block: true }, count, around)
   }
   // A row no longer in the list: read at the index the caller had.
   expectWindow('after a row gone', { after: 'gone', index: Math.min(2, n) }, count, Math.min(2, n))
