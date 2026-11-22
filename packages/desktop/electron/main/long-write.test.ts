@@ -12,6 +12,7 @@
 // `ALEPH_SLICE_PAUSE_MS=5`): the clock is the test's, so a slice sized by
 // time would never end.
 
+import { listRowsApart } from '../../test-support/list-rows.js'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
@@ -458,6 +459,8 @@ describe('a large write of your own in a session', () => {
       expect(second.prepare("SELECT COUNT(*) FROM block_tags WHERE tag = 'proj'").pluck().get()).toBe(0)
       expect(differences(documentState(joined.store), documentState(doc.store))).toEqual([])
       expect(differences(indexState(second), indexState(db))).toEqual([])
+      // Each list's kept counts, after the large write here and the join there (EA15b part 5b).
+      for (const index of [db, second]) expect(listRowsApart(index)).toBe('')
     } finally {
       joined?.close()
       second.close()

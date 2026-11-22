@@ -8,6 +8,7 @@
 // no row under itself. Each device's document reads as its own index after
 // its writes, whatever its takes changed under its translator.
 
+import { listRowsApart } from '../../../test-support/list-rows.js'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -193,6 +194,7 @@ function crossing(a: Device, b: Device, live: () => string[], random: () => numb
 function same(a: Device, b: Device, label: string): void {
   expect(differences(documentState(b.doc.store), documentState(a.doc.store)), label).toEqual([])
   expect(differences(indexState(b.ctx.db), indexState(a.ctx.db)), label).toEqual([])
+  for (const d of [a, b]) expect(listRowsApart(d.ctx.db, label)).toBe('')
 }
 
 describe('the crossings (EA13b, §5)', () => {

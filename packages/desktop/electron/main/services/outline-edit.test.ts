@@ -12,6 +12,7 @@
 // whose rows have moved since, or that a write would put elsewhere, is
 // refused whole, with nothing written.
 
+import { listRowsApart } from '../../../test-support/list-rows.js'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { randomUUID } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -1093,6 +1094,8 @@ describe('a gesture made at the key', () => {
       const later = new Set([...readLater(edit, before, leave), ...orderedByFill(before, fills, overrides), ...seededUnder, ...headedByRenamed(edit, before)])
       const diff = differences(withFilled(window, fills), everyList(ctx), leave, touchedBy(edit), later)
       expect(diff, `step ${step}: ${JSON.stringify(edit)}`).toEqual([])
+      // Each list's kept counts follow every edit a rule makes (EA15b part 5b).
+      expect(listRowsApart(db, `step ${step}`)).toBe('')
       // A row the edit placed takes a position no other row under its
       // parent holds, a done task its view hides among them.
       expect(tiesMadeBy(edit), `step ${step}: ${JSON.stringify(edit)}`).toEqual([])

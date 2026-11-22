@@ -6,6 +6,7 @@
 // one finds positions and widths in its `.aleph/` (V2), and the trash in
 // its `trash.org` (EA4).
 
+import { listRowsApart } from '../../../test-support/list-rows.js'
 import { describe, expect, it } from 'vitest'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -143,6 +144,8 @@ function sessionOf(source: string, ...acts: Array<(ctx: Ctx) => void>): {
 
     const again = open(join(root, 'kept'))
     const kept = graphOf(again.db)
+    // Each list's kept counts are what a count of the kept index's tables gives (EA15b part 5b).
+    expect(listRowsApart(again.db, 'the kept index')).toBe('')
     again.db.close()
     const fresh = open(join(root, 'rebuilt')).db
     const rebuilt = graphOf(fresh)

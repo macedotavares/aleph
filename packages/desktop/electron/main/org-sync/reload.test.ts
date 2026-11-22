@@ -49,6 +49,7 @@ import { behindNote, type BehindEntry } from '../services/labels-behind.js'
 import { loadWorkspace } from './load.js'
 import { throughFolder } from './test-support.js'
 import { DIRECTOR, FILM, SOURCE, WRITE, valueBlockOf } from '../../../test-support/writer-workspace.js'
+import { listRowsApart } from '../../../test-support/list-rows.js'
 
 const NOW = Date.UTC(2026, 9, 28, 12)
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
@@ -482,6 +483,8 @@ function compare(change: (before: WorkspaceTexts) => WorkspaceTexts, renamed = f
         reloaded = 'steps' in plan ? stepThrough(kept, plan) : plan
       } else reloaded = reloadByHeading(kept, before, after, opts)
       if (!reloaded.ok) return `refused: ${reloaded.reason}`
+      const counts = listRowsApart(kept, 'the kept list counts after the reload')
+      if (counts !== '') return counts
       if (renamed) withNote.runs++
       if (renamed && behindNote(kept).size > 0) withNote.noted++
       const fresh = load(after, join(root, 'fresh'), behindNote(kept))
@@ -920,6 +923,8 @@ function filesCase(change: (before: WorkspaceTexts) => WorkspaceTexts, from: Wor
     }
     const compare = (reloaded: FilesReloaded): string => {
       if (!reloaded.ok) return `refused: ${reloaded.reason}`
+      const counts = listRowsApart(index, 'the kept list counts after the reload')
+      if (counts !== '') return counts
       reads.read += reloaded.read
       reads.all += all.size
       reads.reloads++
