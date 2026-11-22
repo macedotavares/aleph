@@ -1950,7 +1950,7 @@ Work in a worktree of your own (docs/testing.md, Working in a worktree): `git wo
    - **Check.** `pnpm test:guarded electron/main/save-job.test.ts electron/main/save-away.test.ts electron/main/org-sync/org-writer.test.ts electron/main/workspace-jobs.test.ts electron/main/idle-check.test.ts electron/main/save-pool.test.ts electron/main/save-bytes.test.ts electron/main/labels-catch-up.test.ts electron/main/labels-steps.test.ts electron/main/writer-role.test.ts electron/main/org-sync/kept-index.test.ts electron/main/history/session-history.test.ts electron/main/live-reload.test.ts electron/main/nothing-for-nothing.test.ts` passes, about 6 min, with no existing assertion changed. `pnpm typecheck` passes.
    - **Commit:** `perf(org-sync): a save that names many blocks or reaches many files renders in the jobs process`.
 
-8. **The window while a large write lands.** *Waits for your answer below. As written here it builds option A.*
+8. **The window while a large write lands.** *Your answer of 2026-11-22: A, as written here.*
    - **Bridge:** `electron/preload/index.ts` `onLongWrite(callback)` on `aleph:long-write`, as `onWorkspaceStatusChanged`; `src/lib/ipc.ts` `onLongWrite`.
    - **`src/hooks/useLongWrite.ts`:** the write in progress, or null. It shows one from the first progress heard 300 ms or more after its start whose rate leaves 300 ms or more to go (`elapsed × (total − done) / max(done, 1)`), and keeps it until `ended`.
    - **`src/components/LongWriteGate.tsx`,** mounted in `App.tsx` beside `ToastLayer`. While a write shows, the app's root carries `inert` and the pointer shows progress, and the toast (D103, `lib/toast.ts`) holds one line, its text changed in place at each progress: a new `showStatus(text)` beside `showToast`, which holds until `clearStatus()`.
@@ -2052,6 +2052,8 @@ Your case: showoff has 7,789 nodes and #bug is on 365 of them. A paste of 1,000 
 | Later | EA15d designs the line. A Cancel is cheap to add. | Each new large change needs both halves kept right. |
 
 Recommended: **A**. It is your rule's first form (no half-usable state: block and show progress), the wait is short and rare at your size, and B is a large piece that still shows stale pages for the same seconds.
+
+**Your answer, 2026-11-22: A, block and show the count.** Step 8 builds it as written.
 
 #### For docs/engine.md
 
