@@ -948,12 +948,21 @@ export class WorkspaceHistory {
    * the plan, which may expect it; after close, the plan stops.
    */
   private async drive<T>(plan: Generator<PlanStep, T, string>, git: Git = this.git): Promise<T> {
+    // After close the plan takes no further step: a step may make a folder of
+    // texts, or write into one. Its `finally` blocks run, so what it made goes.
+    const stop = (): never => {
+      plan.return(undefined as T)
+      throw new Error('the history was closed')
+    }
     let step = plan.next()
     while (!step.done) {
-      if (this.closed) throw new Error('the history was closed')
+      if (this.closed) stop()
       if ('texts' in step.value) {
         // A text a turn: its bytes are made here, 1.65 ms a MB under Electron (EA15b part 2e).
-        for (const [file, text] of step.value.texts) await writeWhole(file, Buffer.from(text, 'utf8'))
+        for (const [file, text] of step.value.texts) {
+          await writeWhole(file, Buffer.from(text, 'utf8'))
+          if (this.closed) stop()
+        }
         step = plan.next('')
         continue
       }
@@ -966,6 +975,7 @@ export class WorkspaceHistory {
             if (!this.closed) console.error('[history] the scan of a large version failed in the jobs process; the commit scans it:', err)
           }
         }
+        if (this.closed) stop()
         step = plan.next(out)
         continue
       }
@@ -974,9 +984,11 @@ export class WorkspaceHistory {
       try {
         out = await git.run(args, input, date)
       } catch (err) {
+        if (this.closed) stop()
         step = plan.throw(err)
         continue
       }
+      if (this.closed) stop()
       step = plan.next(out)
     }
     return step.value

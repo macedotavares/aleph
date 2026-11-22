@@ -61,6 +61,23 @@ describe('a workspace’s history', () => {
     expect(second).toMatch(new RegExp(`Pages: (${HOME} ${ROOT}|${ROOT} ${HOME})`))
   })
 
+  // A close while a background commit waits on git: the commit stops before
+  // its next step, and leaves no folder of texts behind (2026-11-22: each run
+  // of save-pool and session-history left `history-background` in $TMPDIR,
+  // made after the test had removed its folder).
+  it('a close mid-commit stops the commit and leaves no folder of texts', async () => {
+    const h = WorkspaceHistory.open(opts(root))!
+    h.record(files(V1), 'aleph')
+    // The background commit starts and waits on its first git call.
+    await new Promise(resolve => setImmediate(resolve))
+    h.close()
+    await h.settled()
+    await new Promise(resolve => setTimeout(resolve, 50))
+    expect(existsSync(join(root, 'history-background'))).toBe(false)
+    // The close committed what was asked, while the process waited.
+    expect(commits(root)).toHaveLength(1)
+  })
+
   it('makes no version for a text HEAD already holds', async () => {
     const h = WorkspaceHistory.open(opts(root))!
     h.record(files(V1), 'aleph')
