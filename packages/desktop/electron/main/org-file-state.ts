@@ -56,6 +56,11 @@ export function blobId(text: string): string {
   return createHash('sha1').update(`blob ${Buffer.byteLength(text, 'utf8')}\0`).update(text, 'utf8').digest('hex')
 }
 
+/** The blob id of a file's bytes as they lie: `blobId` of the text they hold, where they are UTF-8, with no text made (EA15b part 4, E49). */
+export function blobOfBytes(bytes: Uint8Array): string {
+  return createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex')
+}
+
 /**
  * A text a save writes, encoded once (EA15b, part 1c,
  * docs/plans/ea15-the-budgets.md): its bytes, which both its writes take,

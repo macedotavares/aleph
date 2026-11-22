@@ -1,12 +1,15 @@
 // What Aleph last wrote to each file (`LastWritten`), and which of those
 // copies are the writer's render (EA15b, docs/plans/ea15-the-budgets.md,
-// part 1): the text a save by heading starts a file from.
+// part 1): the text a save by heading starts a file from. And the files
+// found changed (`changedFiles`), each read as bytes and hashed once
+// (EA15b part 4, E49).
 
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { LastWritten, stageTextsSync } from './workspace-folder.js'
+import { blobId, type OrgFileRecord } from './org-file-state.js'
+import { LastWritten, changedFiles, recordOf, stageTextsSync, stamped } from './workspace-folder.js'
 
 let dir: string
 
@@ -65,5 +68,85 @@ describe("a copy marked as the writer's render", () => {
     next.replaceAll(new Map([['home.org', 'D']]))
     expect(next.rendered('home.org')).toBeNull()
     expect(new LastWritten(root).rendered('home.org')).toBeNull()
+  })
+})
+
+describe('the files found changed, read as bytes and hashed once (E49)', () => {
+  /** The folder's `home.org` written and recorded, as a save leaves it. */
+  function recorded(text: string): Map<string, OrgFileRecord> {
+    writeFileSync(join(dir, 'home.org'), text, 'utf8')
+    return new Map([['home.org', recordOf(dir, 'home.org', text)]])
+  }
+  const every = () => true
+
+  it('gives a changed file its text, its bytes and the blob of both', () => {
+    const records = recorded('* Home\n')
+    const text = '* Home\n* Café, typed in Emacs\n'
+    writeFileSync(join(dir, 'home.org'), text, 'utf8')
+    writeFileSync(join(dir, 'tags.org'), '* Tags\n', 'utf8')
+    const blobs = new Map<string, string>()
+    const found = new Map<string, Uint8Array>()
+    const same: string[] = []
+    const changed = changedFiles(dir, records, every, undefined, path => same.push(path), blobs, found)
+    // One changed, one new.
+    expect([...changed].sort()).toEqual([['home.org', text], ['tags.org', '* Tags\n']])
+    expect(same).toEqual([])
+    expect(blobs.get('home.org')).toBe(blobId(text))
+    expect(blobs.get('tags.org')).toBe(blobId('* Tags\n'))
+    expect(Buffer.from(found.get('home.org')!).equals(readFileSync(join(dir, 'home.org')))).toBe(true)
+    // The record made from it is the one a hash of the text makes.
+    expect(stamped(dir, 'home.org', blobs.get('home.org')!)).toEqual(recordOf(dir, 'home.org', text))
+  })
+
+  it('reports a file only touched through `same`, and leaves it out of the result', () => {
+    const records = recorded('* Home\n* A row\n')
+    const later = new Date(statSync(join(dir, 'home.org')).mtimeMs + 5000)
+    utimesSync(join(dir, 'home.org'), later, later)
+    const blobs = new Map<string, string>()
+    const found = new Map<string, Uint8Array>()
+    const same: Array<[string, OrgFileRecord]> = []
+    const changed = changedFiles(dir, records, every, undefined, (path, record) => same.push([path, record]), blobs, found)
+    expect(changed.size).toBe(0)
+    expect(blobs.size).toBe(0)
+    expect(found.size).toBe(0)
+    const stat = statSync(join(dir, 'home.org'))
+    expect(same).toEqual([['home.org', { blob: blobId('* Home\n* A row\n'), size: stat.size, mtimeMs: stat.mtimeMs }]])
+    // Recorded so, it is read no more.
+    expect(changedFiles(dir, new Map(same), every).size).toBe(0)
+  })
+
+  it('gives bytes that are no UTF-8 the blob of the text they read as', () => {
+    const records = recorded('* Home\n')
+    // A lone Latin-1 byte, a sequence cut short, and one cut at its last
+    // byte, which reads as one mark of its own length.
+    for (const bytes of [
+      Buffer.from([0x2a, 0x20, 0x43, 0x61, 0x66, 0xe9, 0x0a]),
+      Buffer.from([0x2a, 0x20, 0xe2, 0x82, 0x0a]),
+      Buffer.from([0x2a, 0x20, 0xf0, 0x9f, 0x98, 0x0a]),
+    ]) {
+      writeFileSync(join(dir, 'home.org'), bytes)
+      const text = readFileSync(join(dir, 'home.org'), 'utf8')
+      expect(Buffer.from(text, 'utf8').equals(bytes)).toBe(false)
+      const blobs = new Map<string, string>()
+      const found = new Map<string, Uint8Array>()
+      const changed = changedFiles(dir, records, every, undefined, undefined, blobs, found)
+      expect(changed.get('home.org')).toBe(text)
+      expect(blobs.get('home.org')).toBe(blobId(text))
+      // Its bytes are not the text's: a copy of it is written from the text.
+      expect(found.has('home.org')).toBe(false)
+      // Recorded by its text's blob, the file touched again is no change.
+      const same: string[] = []
+      expect(changedFiles(dir, new Map([['home.org', stamped(dir, 'home.org', blobs.get('home.org')!)]]), every, new Map([['home.org', { size: bytes.length, mtimeMs: 0 }]]), path => same.push(path)).size).toBe(0)
+      expect(same).toEqual(['home.org'])
+    }
+  })
+
+  it('keeps a copy from the bytes found, as the text writes it', () => {
+    const copies = new LastWritten(join(dir, 'written'))
+    const text = '* Home\n* Café\n'
+    copies.write(new Map([['home.org', text], ['tags.org', '* Tags\n']]), new Map([['home.org', Buffer.from(text, 'utf8')]]))
+    expect(copies.read('home.org')).toBe(text)
+    expect(copies.read('tags.org')).toBe('* Tags\n')
+    expect(copies.rendered('home.org')).toBeNull()
   })
 })

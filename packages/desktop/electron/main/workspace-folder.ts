@@ -20,10 +20,11 @@
 // index held of that file, so no open reads the folder to have it.
 
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { isUtf8 } from 'node:buffer'
 import { mkdir, open } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { CALENDAR_DIR, LIBRARY_DIR } from '@aleph/org'
-import { blobId, type OrgFileRecord } from './org-file-state.js'
+import { blobId, blobOfBytes, type OrgFileRecord } from './org-file-state.js'
 
 /** The folder's texts, by each file's path inside it. */
 export type FolderTexts = ReadonlyMap<string, string>
@@ -83,6 +84,11 @@ export function readOrgTexts(dir: string, paths: Iterable<string>): Map<string, 
  * time are as recorded is not read; one read whose blob is the recorded one
  * is no change, and `same` hears its new size and time, so a sync service
  * that only touched it is read once. `only` keeps the files a load reads.
+ *
+ * Each file is read as bytes and hashed once, from them (EA15b part 4, E49):
+ * one only touched makes no text. `blobs` takes each changed text's blob id,
+ * and `found` its bytes, where they are the text's own. Bytes that are no
+ * UTF-8 take the blob of the text they read as, and give no bytes.
  */
 export function changedFiles(
   dir: string,
@@ -90,23 +96,37 @@ export function changedFiles(
   only: (path: string) => boolean,
   listing: ReadonlyMap<string, OrgFileStamp> = listOrgFiles(dir),
   same?: (path: string, record: OrgFileRecord) => void,
+  blobs?: Map<string, string>,
+  found?: Map<string, Uint8Array>,
 ): Map<string, string | null> {
   const changed = new Map<string, string | null>()
   for (const [path, stamp] of listing) {
     if (!only(path)) continue
     const r = records.get(path)
     if (r !== undefined && r.size === stamp.size && r.mtimeMs === stamp.mtimeMs) continue
-    let text: string
+    let bytes: Buffer
     try {
-      text = readFileSync(join(dir, path), 'utf8')
+      bytes = readFileSync(join(dir, path))
     } catch {
       // Gone between the listing and the read.
       if (r !== undefined) changed.set(path, null)
       continue
     }
-    const blob = blobId(text)
-    if (r === undefined || blob !== r.blob) changed.set(path, text)
-    else same?.(path, { blob, size: stamp.size, mtimeMs: stamp.mtimeMs })
+    let blob = blobOfBytes(bytes)
+    if (r !== undefined && blob === r.blob) {
+      same?.(path, { blob, size: stamp.size, mtimeMs: stamp.mtimeMs })
+      continue
+    }
+    const text = bytes.toString('utf8')
+    const whole = isUtf8(bytes)
+    if (!whole) blob = blobId(text)
+    if (r !== undefined && blob === r.blob) {
+      same?.(path, { blob, size: stamp.size, mtimeMs: stamp.mtimeMs })
+      continue
+    }
+    changed.set(path, text)
+    blobs?.set(path, blob)
+    if (whole) found?.set(path, bytes)
   }
   for (const path of records.keys()) if (!listing.has(path)) changed.set(path, null)
   return changed
@@ -254,7 +274,7 @@ export function recordOf(dir: string, path: string, text: string): OrgFileRecord
 }
 
 /** The file at `path` as the index records it, its text's blob id `blob`. */
-function stamped(dir: string, path: string, blob: string): OrgFileRecord {
+export function stamped(dir: string, path: string, blob: string): OrgFileRecord {
   const stat = statSync(join(dir, path))
   return { blob, size: stat.size, mtimeMs: stat.mtimeMs }
 }
@@ -328,8 +348,12 @@ export class LastWritten {
 
   constructor(private readonly root: string) {}
 
-  /** Keep what a write put in the folder: a text for each file written, null for each removed. Unmarked. */
-  write(changes: FolderChanges): void {
+  /**
+   * Keep what a write put in the folder: a text for each file written, null
+   * for each removed. Unmarked. `bytes` holds a text's bytes where the caller
+   * has them, written as they are (EA15b part 4, E49).
+   */
+  write(changes: FolderChanges, bytes?: ReadonlyMap<string, Uint8Array>): void {
     this.unmark(changes.keys())
     for (const [path, text] of changes) {
       const at = join(this.root, path)
@@ -338,7 +362,9 @@ export class LastWritten {
         continue
       }
       mkdirSync(dirname(at), { recursive: true })
-      writeFileSync(at, text, 'utf8')
+      const made = bytes?.get(path)
+      if (made !== undefined) writeFileSync(at, made)
+      else writeFileSync(at, text, 'utf8')
     }
   }
 

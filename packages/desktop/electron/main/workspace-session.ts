@@ -86,6 +86,7 @@ import {
   orgWriteStaging,
   readOrgTexts,
   recordOf,
+  stamped,
   stageTextsSync,
   withChanges,
   writeOrgFiles,
@@ -1575,10 +1576,11 @@ export function createWorkspaceSession(
     /**
      * The files changed outside Aleph since it last wrote them, read: a text
      * for each one changed or new, null for each gone. A file only touched
-     * is recorded again, and read no more.
+     * is recorded again, and read no more. `blobs` and `found` take each
+     * changed text's blob id and bytes, hashed once as they were read (E49).
      */
-    const outside = (listing = listOrgFiles(folder)): Map<string, string | null> =>
-      changedFiles(folder, readOrgFileRecords(db), namedByLayout, listing, (path, r) => recordFound(db, new Map([[path, r]]), []))
+    const outside = (listing = listOrgFiles(folder), blobs?: Map<string, string>, found?: Map<string, Uint8Array>): Map<string, string | null> =>
+      changedFiles(folder, readOrgFileRecords(db), namedByLayout, listing, (path, r) => recordFound(db, new Map([[path, r]]), []), blobs, found)
 
     /** A file of the folder's text, null when it holds none. */
     const readFolderFile = (path: string): string | null => {
@@ -1713,7 +1715,11 @@ export function createWorkspaceSession(
       if (stopped || !db.open) return 'unchanged'
       // A save still landing lands first: the files and their record hold it.
       settle()
-      const changed = outside(listing)
+      // Each changed file's blob id and bytes, from its one read: its record,
+      // its copy, the role's file and History take them (EA15b part 4, E49).
+      const foundBlobs = new Map<string, string>()
+      const foundBytes = new Map<string, Uint8Array>()
+      const changed = outside(listing, foundBlobs, foundBytes)
       if (changed.size === 0) return 'unchanged'
       // The devices' files first: a writer that another computer's file
       // says has lost the role finds out before it reads a file (EA13b, §6).
@@ -1764,7 +1770,7 @@ export function createWorkspaceSession(
           history.dropPending()
           historyOwed = true
         } else history.commitPending()
-        history.record(changed, 'outside')
+        history.record(changed, 'outside', foundBlobs)
       }
 
       // By heading, in place, reading the changed files and what they ask
@@ -1802,12 +1808,12 @@ export function createWorkspaceSession(
         // merge and what the passes changed, or nothing.
         if (timer !== null) clearTimeout(timer)
         timer = null
-        const found = new Map<string, ReturnType<typeof recordOf>>()
-        for (const [path, text] of changed) if (text !== null) found.set(path, recordOf(folder, path, text))
+        const found = new Map<string, OrgFileRecord>()
+        for (const [path, text] of changed) if (text !== null) found.set(path, stamped(folder, path, foundBlobs.get(path)!))
         recordFound(db, found, [...changed].filter(([, text]) => text === null).map(([path]) => path))
-        last.write(changed)
+        last.write(changed, foundBytes)
         // Named as taken in, for the computers that don't write the files to record (EA13b).
-        role.wrote(new Map([...changed].map(([path, text]) => [path, text === null ? null : blobId(text)])))
+        role.wrote(new Map([...changed].map(([path, text]) => [path, text === null ? null : foundBlobs.get(path)!])))
         // The idle check renders them as the index now holds them.
         for (const path of changed.keys()) savedSince.add(path)
         trashHeld.settle()
