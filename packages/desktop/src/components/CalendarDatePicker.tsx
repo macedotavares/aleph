@@ -6,6 +6,7 @@ import { MONTH_NAMES } from '../lib/calendar.js'
 import { POPUP_GAP, float } from '../lib/floating.js'
 import { localDataService } from '../services/local-data-service.js'
 import { Icon } from './Icon.js'
+import { Button } from './buttons/Button.js'
 
 interface CalendarDatePickerProps {
   // Anchor rectangle in viewport coords; the popover opens under its left
@@ -165,25 +166,29 @@ export function CalendarDatePicker({
     >
       {header}
       <div className="calendar-date-picker-header">
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          size="small"
+          iconOnly
           className="calendar-date-picker-step"
           onClick={() => stepMonth(-1)}
           aria-label="Previous month"
         >
           <Icon name="chevron_left" size={16} />
-        </button>
+        </Button>
         <span className="calendar-date-picker-title">
           {MONTH_NAMES[viewMonth]} {viewYear}
         </span>
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          size="small"
+          iconOnly
           className="calendar-date-picker-step"
           onClick={() => stepMonth(1)}
           aria-label="Next month"
         >
           <Icon name="chevron_right" size={16} />
-        </button>
+        </Button>
       </div>
       <div className="calendar-date-picker-weekdays">
         {WEEKDAY_INITIALS.map((w, i) => (

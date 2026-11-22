@@ -1,6 +1,7 @@
 import type { RecentWorkspace } from '@aleph/shared'
 import { REVEAL_IN_FILES as REVEAL } from '../lib/platform.js'
 import { Icon } from './Icon.js'
+import { Button } from './buttons/Button.js'
 
 interface RecentWorkspaceRowProps {
   workspace: RecentWorkspace
@@ -75,8 +76,10 @@ export function RecentWorkspaceRow({
         )}
       </button>
       {exists && (
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          size="small"
+          iconOnly
           tabIndex={-1}
           className="recent-workspace-reveal"
           aria-label={`${REVEAL}: ${name}`}
@@ -84,11 +87,13 @@ export function RecentWorkspaceRow({
           onClick={() => onReveal(path)}
         >
           <Icon name="folder_open" size={16} />
-        </button>
+        </Button>
       )}
       {forgettable && (
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          size="small"
+          iconOnly
           tabIndex={-1}
           className="recent-workspace-forget"
           aria-label={`Remove ${name} from recent workspaces`}
@@ -96,7 +101,7 @@ export function RecentWorkspaceRow({
           onClick={() => onForget(path)}
         >
           <Icon name="dismiss" size={16} />
-        </button>
+        </Button>
       )}
     </div>
   )

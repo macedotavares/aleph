@@ -367,24 +367,14 @@
   border-top: 1px solid var(--rule);
 }
 
-.graph-controls-action {
-  display: flex;
-  align-items: center;
+/* A labelled ghost `<Button>`: its icon, then its words, from the left. */
+.btn.graph-controls-action {
+  justify-content: flex-start;
   gap: 8px;
   padding: 6px 8px;
-  background: transparent;
-  border: 0;
-  border-radius: var(--radius-md);
-  color: var(--ink-muted);
   font: inherit;
   font-size: var(--type-caption-size);
-  cursor: pointer;
   text-align: left;
-  transition: background var(--motion-quick) var(--ease-out), color var(--motion-quick) var(--ease-out);
-}
-
-.graph-controls-action:hover {
-  background: var(--surface-hover);
 }
 
 .graph-controls-action .icon {
@@ -481,7 +471,7 @@
   background: var(--color-accent);
 }
 
-.graph-controls-action--danger:hover {
+.btn.graph-controls-action--danger:hover:not(:disabled) {
   color: var(--color-error);
 }
 

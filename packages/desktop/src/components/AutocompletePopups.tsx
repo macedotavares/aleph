@@ -18,6 +18,7 @@ import type { MentionRow } from '../lib/mention-rows.js'
 import { NEAR_LABEL } from '../lib/near-rows.js'
 import { PROPERTY_TYPE_LABELS } from '../lib/property-type-labels.js'
 import { entryKey, type FieldEntry } from '../hooks/useFieldNamePicker.js'
+import { Button } from './buttons/Button.js'
 
 // Anchor to the trigger character (the `@` or `#` that opened the popup)
 // rather than to the editor's left edge. floating-ui accepts a "virtual
@@ -475,13 +476,14 @@ export function MentionAutocomplete({
       })}
       </div>
       {onIgnore && (
-        <button
+        <Button
+          variant="text"
           className="mention-autocomplete-ignore"
           onMouseDown={(e) => { e.preventDefault(); onIgnore() }}
         >
           <span>Ignore</span>
           <span className="mention-autocomplete-ignore-key">Esc</span>
-        </button>
+        </Button>
       )}
     </PortaledAutocomplete>
   )

@@ -1,5 +1,6 @@
 import { useRef } from 'react'
 import { useRowStop } from '../contexts/RowsModelContext.js'
+import { Button } from './buttons/Button.js'
 
 // A long list open inside a row shows its first rows, and this at its end
 // (EA10, docs/plans/ea10-long-lists-by-window.md, §5, your answer of
@@ -13,8 +14,8 @@ export function ShowMoreRows({ stopKey, count, onShow }: { stopKey: string; coun
   const ref = useRef<HTMLButtonElement>(null)
   useRowStop(stopKey, ref)
   return (
-    <button ref={ref} type="button" className="references-load-more outline-show-more" data-row-stop onClick={onShow}>
+    <Button variant="text" ref={ref} className="references-load-more outline-show-more" data-row-stop onClick={onShow}>
       Show {count.toLocaleString('en')} more
-    </button>
+    </Button>
   )
 }

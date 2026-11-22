@@ -7,6 +7,7 @@ import { useDataVersion, useTopicVersion } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
 import { ViewPanel } from './ViewPanel.js'
 import { useLibraryFilter } from './LibraryFilter.js'
+import { Button } from './buttons/Button.js'
 
 // A list's view, named under its row while the list is open and under its
 // page's title (V1, docs/plans/views.md), so a list out of your order says
@@ -81,15 +82,15 @@ export function ViewChip({ blockId, view: own }: { blockId: string; view: BlockV
         {parts.join(' · ')}
         {shown !== null && <ShownNames ids={shown} lead={parts.length > 0} />}
       </button>
-      <button
-        type="button"
+      <Button
+        variant="text"
         className="view-chip-clear"
         title="Take the view off"
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => void clear()}
       >
         Clear
-      </button>
+      </Button>
       {open && (
         <ViewPanel blockId={blockId} anchorEl={ref.current} trigger={ref.current} onClose={() => setOpen(false)} />
       )}

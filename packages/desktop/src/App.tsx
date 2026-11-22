@@ -251,15 +251,17 @@ function CalendarTodayButton() {
 
   if (isOnToday) return null
   return (
-    <button
-      type="button"
+    <Button
+      variant="ghost"
+      size="small"
+      iconOnly
       className="sidebar-item-action"
       onClick={onClick}
       title="Go to Today"
       aria-label="Go to Today"
     >
       <Icon name="calendar_today" size={16} />
-    </button>
+    </Button>
   )
 }
 

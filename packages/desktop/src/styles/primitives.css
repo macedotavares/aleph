@@ -175,7 +175,6 @@
 
 .btn--text:hover:not(:disabled) {
   background: var(--surface-hover);
-  border-color: transparent;
 }
 
 .btn--text:active:not(:disabled) {
@@ -1279,44 +1278,34 @@
   margin: 0;
 }
 
-.recent-workspace-forget,
-.recent-workspace-reveal {
+/* Small ghost `<Button>`s. Centred by `top`, not a transform: the button's
+   press moves its transform by half a pixel. */
+.btn.recent-workspace-forget,
+.btn.recent-workspace-reveal {
   position: absolute;
-  top: 50%;
-  right: var(--space-2);
-  transform: translateY(-50%);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
+  top: calc(50% - 10px);
+  /* The 22px box this was had its centre at the tick's: 1px in for 20px. */
+  right: calc(var(--space-2) + 1px);
   color: var(--ink-faint);
-  font-size: var(--icon-sm);
-  cursor: pointer;
   opacity: 0;
 }
 
 /* Show in Finder, just before the remove button's place. */
-.recent-workspace-reveal {
-  right: calc(var(--space-2) + 24px);
+.btn.recent-workspace-reveal {
+  right: calc(var(--space-2) + 25px);
 }
 
 /* Shown for the row under the pointer and for the row with keyboard focus,
    which is where Delete would act. */
-.recent-workspace:hover .recent-workspace-forget,
-.recent-workspace:focus-within .recent-workspace-forget,
-.recent-workspace:hover .recent-workspace-reveal,
-.recent-workspace:focus-within .recent-workspace-reveal {
+.recent-workspace:hover .btn.recent-workspace-forget,
+.recent-workspace:focus-within .btn.recent-workspace-forget,
+.recent-workspace:hover .btn.recent-workspace-reveal,
+.recent-workspace:focus-within .btn.recent-workspace-reveal {
   opacity: 1;
 }
 
-.recent-workspace-forget:hover,
-.recent-workspace-reveal:hover {
-  background: var(--surface-active);
+.btn.recent-workspace-forget:hover:not(:disabled),
+.btn.recent-workspace-reveal:hover:not(:disabled) {
   color: var(--ink);
 }
 
@@ -2290,21 +2279,8 @@
   font-size: var(--icon-md);
 }
 
-.zoom-controls-value {
+.btn.zoom-controls-value {
   min-width: 52px;
-  height: 28px;
   padding: 0 var(--space-1);
-  border: 0;
-  border-radius: var(--radius-xs);
-  background: transparent;
-  font: inherit;
-  font-size: var(--type-caption-size);
   font-variant-numeric: tabular-nums;
-  color: var(--ink-muted);
-  cursor: pointer;
-}
-
-.zoom-controls-value:hover {
-  color: var(--ink);
-  background: var(--surface-hover);
 }

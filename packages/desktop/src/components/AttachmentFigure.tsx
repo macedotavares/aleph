@@ -5,6 +5,7 @@ import { localDataService } from '../services/local-data-service.js'
 import { assetUrl } from '../lib/render-links.js'
 import { drawFirstPage, knownPageRatio } from '../lib/pdf.js'
 import { Icon } from './Icon.js'
+import { Button } from './buttons/Button.js'
 
 // An attachment's figure (A2, docs/plans/attachments.md; MD1,
 // docs/plans/media-figures.md): the one rendering of a file under its
@@ -150,25 +151,29 @@ export function AttachmentFigure({
         <img src={assetUrl(path)} alt={label} draggable={false} />
       )}
       <div className="attachment-image-menu">
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          size="small"
+          iconOnly
           className="attachment-image-btn"
           aria-label="Show in Finder"
           title="Show in Finder"
           onClick={() => void localDataService.revealAsset(path)}
         >
           <Icon name="folder_open" size={16} />
-        </button>
+        </Button>
         {onDelete !== undefined && (
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="small"
+            iconOnly
             className="attachment-image-btn"
             aria-label="Delete"
             title="Delete"
             onClick={onDelete}
           >
             <Icon name="delete" size={16} />
-          </button>
+          </Button>
         )}
       </div>
       <div className="attachment-image-thumb" onPointerDown={onThumbPointerDown} aria-label="Resize" />

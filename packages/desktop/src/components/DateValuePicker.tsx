@@ -294,19 +294,19 @@ export function DateValuePicker({
       )}
       <div className="date-value-picker-actions">
         {!draft?.end && !single && (
-          <button type="button" className="date-value-picker-add-end" onClick={addEnd}>
+          <Button variant="text" className="date-value-picker-add-end" onClick={addEnd}>
             + End
-          </button>
+          </Button>
         )}
         {repeatable && repeatDraft === null && !single && (
-          <button type="button" className="date-value-picker-add-end" onClick={addRepeat}>
+          <Button variant="text" className="date-value-picker-add-end" onClick={addRepeat}>
             + Repeat
-          </button>
+          </Button>
         )}
         {live.map((which) => (
-          <button key={which} type="button" className="date-value-picker-live" onClick={() => takeLive(which)}>
+          <Button variant="text" key={which} className="date-value-picker-live" onClick={() => takeLive(which)}>
             {LIVE_LABELS[which]}
-          </button>
+          </Button>
         ))}
         <Button variant="primary" className="date-value-picker-done" onClick={finish}>
           Done
@@ -400,9 +400,9 @@ function EndRow({
         <span />
       )}
       {onRemove ? (
-        <button type="button" className="date-value-picker-remove" onClick={onRemove} aria-label="Remove the end" title="Remove the end">
+        <Button variant="ghost" size="small" iconOnly round className="date-value-picker-remove" onClick={onRemove} aria-label="Remove the end" title="Remove the end">
           <Icon name="dismiss" size={12} />
-        </button>
+        </Button>
       ) : (
         <span />
       )}
@@ -470,9 +470,9 @@ function RepeatRow({
           </span>
         )}
       </span>
-      <button type="button" className="date-value-picker-remove" onClick={onRemove} aria-label="Remove the repeat" title="Remove the repeat">
+      <Button variant="ghost" size="small" iconOnly round className="date-value-picker-remove" onClick={onRemove} aria-label="Remove the repeat" title="Remove the repeat">
         <Icon name="dismiss" size={12} />
-      </button>
+      </Button>
     </div>
   )
 }

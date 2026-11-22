@@ -68,6 +68,7 @@ import { Icon } from './Icon.js'
 import { Switch } from './buttons/Switch.js'
 import { SegmentedControl } from './buttons/SegmentedControl.js'
 import { TagIcon } from './BulletShape.js'
+import { Button } from './buttons/Button.js'
 
 // The graph is drawn on two canvases (docs/plans/graph-canvas.md;
 // docs/plans/ea14-the-graph-at-a-million.md, EA14c). The build effect keeps
@@ -3276,24 +3277,24 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
               </div>
             </details>
             <div className="graph-controls-actions">
-              <button
-                type="button"
+              <Button
+                variant="ghost"
                 className="graph-controls-action"
                 onClick={handleZoomToFit}
               >
                 <Icon name="zoom_fit" size={16} />
                 Zoom to fit
-              </button>
+              </Button>
               {/* A local graph's places are kept for the session alone: nothing to reset. */}
               {local === null && (
-                <button
-                  type="button"
+                <Button
+                  variant="ghost"
                   className="graph-controls-action graph-controls-action--danger"
                   onClick={() => setAskingReset(true)}
                 >
                   <Icon name="arrow_counterclockwise" size={16} />
                   Reset layout
-                </button>
+                </Button>
               )}
             </div>
           </div>

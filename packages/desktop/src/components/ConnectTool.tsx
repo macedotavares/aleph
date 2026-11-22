@@ -12,6 +12,7 @@ import { localDataService } from '../services/local-data-service.js'
 import { HelperPane } from './HelperPane.js'
 import { ConnectPicker } from './picker/ConnectPicker.js'
 import { TrailAnswerView, stopsKey, type ResultAction } from './TrailAnswerView.js'
+import { Button } from './buttons/Button.js'
 
 // Connect… (TQ1, docs/plans/trail-queries.md), a tool of the side pane (TQ5):
 // its first line asks the question, "X → Connect to…", the picker under the
@@ -87,14 +88,15 @@ export function ConnectTool({ from, onClose }: { from: string; onClose: () => vo
       <div className="connect-question">
         <span className="connect-question-from">{fromTitle}</span>
         <span className="connect-question-arrow" aria-hidden> → </span>
-        <button
+        <Button
           ref={setField}
+          variant="text"
           className={to === null ? 'connect-question-to connect-question-to--empty' : 'connect-question-to'}
           onClick={() => setPicking(true)}
           title={to === null ? 'Pick the other end' : 'Connect to another block'}
         >
           {to === null ? 'Connect to…' : toTitle}
-        </button>
+        </Button>
       </div>
       {picking && field !== null && <ConnectPicker anchorEl={field} fromId={from} onPick={pick} onClose={closePicker} />}
       {to !== null && <TrailAnswerView key={to} answer={answer} failed={failed} actionsFor={actionsFor} />}

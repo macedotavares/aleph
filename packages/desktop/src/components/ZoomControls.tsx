@@ -20,9 +20,9 @@ export function ZoomControls({ scale, onZoomOut, onZoomIn, onFit, fitTitle }: Zo
       <Button variant="ghost" className="zoom-controls-btn" title="Zoom out" aria-label="Zoom out" onClick={onZoomOut}>
         <Icon name="zoom_out" size={16} />
       </Button>
-      <button type="button" className="zoom-controls-value" title={fitTitle} onClick={onFit}>
+      <Button variant="ghost" className="zoom-controls-value" title={fitTitle} onClick={onFit}>
         {scale === null ? '' : `${Math.round(scale * 100)}%`}
-      </button>
+      </Button>
       <Button variant="ghost" className="zoom-controls-btn" title="Zoom in" aria-label="Zoom in" onClick={onZoomIn}>
         <Icon name="zoom_in" size={16} />
       </Button>

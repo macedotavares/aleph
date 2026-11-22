@@ -51,7 +51,7 @@ const ALLOWED_FIELD_CSS = new Set<string>([])
  * `file: selector` of a rule outside primitives.css that styles a command
  * button's box. Found when the guard was written (2026-11-22): a pressed or
  * open state's tint, a button on glass (the lightbox's close), the PDF
- * toolbar's own button size, and two buttons sized by their row (Trash's
+ * toolbar's own button size, the image menu's glass buttons, and two buttons sized by their row (Trash's
  * action, the page title's View button). Each goes when its button's own
  * variant or size can say it.
  */
@@ -59,6 +59,8 @@ const ALLOWED_BUTTON_CSS = new Set<string>([
   'outliner.css: .trash-entry-line .trash-entry-action',
   "outliner.css: .floating-toolbar-btn[aria-pressed='true']",
   "outliner.css: .floating-toolbar-btn[aria-pressed='true']:hover:not(:disabled)",
+  'outliner.css: .btn.attachment-image-btn',
+  'outliner.css: .btn.attachment-image-btn:hover:not(:disabled)',
   'outliner.css: .attachment-lightbox--image .attachment-lightbox-close',
   'outliner.css: .attachment-lightbox--image .attachment-lightbox-close:hover:not(:disabled)',
   'outliner.css: .sidebar-folded-bar .sidebar-settings.is-open',
@@ -93,15 +95,6 @@ const BUTTON_ROLES = new Set<string>([
   'graph-controls-header', // a disclosure header (a shared one if a second appears)
   'search-setup-combinator', // a segmented toggle; onto SegmentedControl in a later pass
   'map-pin', 'map-dot', // map markers
-])
-
-/** Command buttons not yet on `<Button>`: part 4b converts them and empties this. */
-const PENDING_BUTTONS = new Set<string>([
-  'other-names-make-main', 'link-label-editor-as-name', 'date-value-picker-add-end', 'date-value-picker-live', 'history-bar-when',
-  'references-load-more', 'mention-autocomplete-ignore', 'view-chip-clear', 'day-stream-later-btn', 'web-embed-keep-open',
-  'connect-question-to', 'code-block-copy', 'recent-workspace-reveal', 'recent-workspace-forget', 'titlebar-tab-close',
-  'sidebar-item-action', 'attachment-image-btn', 'calendar-date-picker-step', 'graph-controls-action', 'zoom-controls-value',
-  'date-value-picker-remove', 'link-label-reset', 'search-clause-add-value',
 ])
 
 /** The one `<textarea>`: a block's note, drawn as text in the row, with no box. */
@@ -329,7 +322,7 @@ describe('a command button is drawn by Button', () => {
       for (const name of ['button', 'motion.button']) {
         for (const attrs of tagsOf(text, name)) {
           const tokens = classTokens(attrs, ['className'])
-          if (!tokens.some((c) => BUTTON_ROLES.has(c) || PENDING_BUTTONS.has(c))) unnamed.push(`${file}: <${name} className="${literal(attrs, 'className') ?? '{expression}'}">`)
+          if (!tokens.some((c) => BUTTON_ROLES.has(c))) unnamed.push(`${file}: <${name} className="${literal(attrs, 'className') ?? '{expression}'}">`)
         }
       }
     }
@@ -346,6 +339,6 @@ describe('a command button is drawn by Button', () => {
       if (file.startsWith('components/buttons/')) continue
       for (const name of ['button', 'motion.button']) for (const attrs of tagsOf(text, name)) for (const c of classTokens(attrs, ['className'])) present.add(c)
     }
-    expect([...BUTTON_ROLES, ...PENDING_BUTTONS].filter((c) => !present.has(c)), 'a role names a class no <button> carries: delete the entry').toEqual([])
+    expect([...BUTTON_ROLES].filter((c) => !present.has(c)), 'a role names a class no <button> carries: delete the entry').toEqual([])
   })
 })

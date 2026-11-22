@@ -1,5 +1,6 @@
 import type { MouseEvent } from 'react'
 import { Icon } from '../Icon.js'
+import { Button } from './Button.js'
 
 // Shared row-level remove button. One look, one behavior, used by
 // property rows, search clause rows, schema rows, portal panels — any
@@ -19,8 +20,11 @@ interface RemoveButtonProps {
 
 export function RemoveButton({ onClick, title = 'Remove', className }: RemoveButtonProps) {
   return (
-    <button
-      type="button"
+    <Button
+      variant="ghost"
+      size="small"
+      iconOnly
+      round
       className={`remove-button${className ? ' ' + className : ''}`}
       onClick={onClick}
       // Stop the mousedown so a parent's marquee / drag / focus-take
@@ -31,6 +35,6 @@ export function RemoveButton({ onClick, title = 'Remove', className }: RemoveBut
       aria-label={title}
     >
       <Icon name="dismiss" size={16} />
-    </button>
+    </Button>
   )
 }

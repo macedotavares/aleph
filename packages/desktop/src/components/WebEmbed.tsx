@@ -283,9 +283,9 @@ export function KeepPage({ url, title, onCancel, onKept }: { url: string; title:
                       // The archived address opens, as the card's page does (your Inbox of 2026-11-17).
                       <>
                         done ·{' '}
-                        <button type="button" className="web-embed-keep-open" onClick={() => void openUrl(detail)} title={detail}>
+                        <Button variant="text" className="web-embed-keep-open" onClick={() => void openUrl(detail)} title={detail}>
                           archived
-                        </button>
+                        </Button>
                       </>
                     ) : line.state === 'done' ? (
                       `done · ${detail ?? ''}`

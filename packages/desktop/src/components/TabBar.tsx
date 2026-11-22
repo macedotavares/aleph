@@ -78,8 +78,10 @@ const Tab = forwardRef<HTMLDivElement, TabProps>(function Tab({ tab, useTitle, a
       <button type="button" className="titlebar-tab-title" title={title}>
         {title}
       </button>
-      <button
-        type="button"
+      <Button
+        variant="ghost"
+        size="small"
+        iconOnly
         className="titlebar-tab-close"
         onClick={(e) => {
           e.stopPropagation()
@@ -89,7 +91,7 @@ const Tab = forwardRef<HTMLDivElement, TabProps>(function Tab({ tab, useTitle, a
         aria-label={`Close ${title}`}
       >
         <Icon name="dismiss" size={12} />
-      </button>
+      </Button>
     </Reorder.Item>
   )
 })

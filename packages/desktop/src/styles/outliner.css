@@ -949,23 +949,19 @@ body.outliner-dnd-active * {
   color: var(--ink-faint);
 }
 
-.history-bar-when {
-  display: inline-flex;
+.btn.history-bar-when {
   flex-direction: column;
   align-items: flex-start;
+  justify-content: flex-start;
   min-width: 0;
-  background: none;
-  border: none;
   padding: 2px 6px;
-  border-radius: var(--radius-sm);
   font: inherit;
   color: var(--ink-muted);
-  cursor: pointer;
+  white-space: normal;
   text-align: left;
 }
 
-.history-bar-when:hover {
-  background: var(--color-surface-2);
+.btn.history-bar-when:hover:not(:disabled) {
   color: var(--color-text);
 }
 
@@ -1674,24 +1670,19 @@ body.outliner-dnd-active * {
 /* The foot: the `@` stays text, and no key after it opens the menu again,
    as Escape does. A muted word at the create row's size, its key beside it,
    over a rule. */
-.mention-autocomplete-ignore {
+.btn.mention-autocomplete-ignore {
   flex: none;
   display: flex;
   justify-content: space-between;
-  align-items: center;
   width: 100%;
-  background: none;
-  border: none;
   border-top: 1px solid var(--rule);
   padding: 6px 12px;
   text-align: left;
-  font-size: var(--type-caption-size);
   color: var(--ink-muted);
-  cursor: pointer;
 }
 
-.mention-autocomplete-ignore:hover {
-  background: var(--menu-hover);
+.btn.mention-autocomplete-ignore:hover:not(:disabled) {
+  border-top-color: var(--rule);
   color: var(--ink);
 }
 
@@ -1885,22 +1876,14 @@ code.inline-code {
   color: var(--ink-faint);
 }
 
-/* The other end: a field with its picker, the entry button's edge at rest. */
-.connect-question-to {
+/* The other end: a text button that opens its picker. */
+.btn.connect-question-to {
   font: inherit;
   color: var(--ink);
-  background: none;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
   padding: 0 var(--space-3);
-  cursor: pointer;
 }
 
-.connect-question-to:hover {
-  background: var(--surface-hover);
-}
-
-.connect-question-to--empty {
+.btn.connect-question-to--empty {
   color: var(--ink-faint);
 }
 
@@ -2110,8 +2093,7 @@ code.inline-code {
   pointer-events: auto;
 }
 
-.code-block-language,
-.code-block-copy {
+.code-block-language {
   display: inline-flex;
   align-items: center;
   height: 22px;
@@ -2126,9 +2108,17 @@ code.inline-code {
 }
 
 .code-block-language:hover,
-.code-block-copy:hover,
 .code-block-language[aria-expanded='true'] {
   background: var(--surface-hover);
+  color: var(--ink-muted);
+}
+
+/* The copy button is a small ghost `<Button>`; it keeps the faint ink. */
+.btn.code-block-copy {
+  color: var(--ink-faint);
+}
+
+.btn.code-block-copy:hover:not(:disabled) {
   color: var(--ink-muted);
 }
 
@@ -2137,11 +2127,6 @@ code.inline-code {
   color: var(--ink-ghost);
 }
 
-.code-block-copy {
-  justify-content: center;
-  width: 22px;
-  padding: 0;
-}
 
 .code-block-copy .icon {
   font-size: var(--icon-sm);
@@ -2544,23 +2529,15 @@ span.file-chip-thumb {
   opacity: 1;
 }
 
-.attachment-image-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  border: none;
-  border-radius: var(--radius-xs);
+/* A small ghost `<Button>` on the image's glass: its own ground is the one look it paints. */
+.btn.attachment-image-btn {
   background: var(--overlay-glass);
   backdrop-filter: var(--overlay-blur);
   -webkit-backdrop-filter: var(--overlay-blur);
   color: var(--color-text);
-  cursor: pointer;
-  padding: 0;
 }
 
-.attachment-image-btn:hover {
+.btn.attachment-image-btn:hover:not(:disabled) {
   background: var(--color-accent-bg);
 }
 
@@ -4391,47 +4368,28 @@ span.file-chip-thumb {
 /* Right-aligned secondary button inside a sidebar row (e.g. Calendar's
    "go to Today" affordance). Hidden until row hover so the row stays
    visually quiet at rest. */
-.sidebar-item-action {
+/* A small ghost `<Button>`, shown with the row. The press' transform and the
+   hover wash are the button's; the row keeps its height by the negative
+   margin (the button is only rendered when it has something to do). */
+.btn.sidebar-item-action {
   margin-left: auto;
   flex-shrink: 0;
-  background: none;
-  border: none;
-  padding: 2px 4px;
-  /* Take the vertical padding back out of the row's layout. The button is
-     only rendered when it has something to do — "Go to Today" disappears once
-     you are on today — so without this the Calendar row stood 4px taller than
-     every other sidebar item exactly when the button was showing, and visibly
-     shrank to match them the moment it went away. The padding still draws the
-     hover chip; it just no longer decides how tall the row is. */
   margin-block: -2px;
-  /* A flex box, so the icon sits on no text line. Laid inline, its strut
-     made the button's content 19px around a 17px icon, and the row still
-     stood 1px taller with the button than without: Calendar's contents
-     moved half a pixel, and Graph and everything under it a pixel, at every
-     switch between sections (measured 2026-09-30). */
-  display: inline-flex;
-  align-items: center;
-  border-radius: var(--radius-full);
-  corner-shape: round;
   color: var(--ink-faint);
-  cursor: pointer;
-  font-size: var(--icon-md);
-  line-height: var(--leading-none);
   opacity: 0;
-  transition: opacity var(--motion-quick) var(--ease-out), background var(--motion-quick) var(--ease-out), color var(--motion-quick) var(--ease-out);
+  transition: opacity var(--motion-quick) var(--ease-out), background var(--motion-quick) var(--ease-out), color var(--motion-quick) var(--ease-out), transform var(--motion-quick) var(--ease-out);
 }
 
-.sidebar-item:hover .sidebar-item-action,
-.sidebar-item-action:focus-visible {
+.sidebar-item:hover .btn.sidebar-item-action,
+.btn.sidebar-item-action:focus-visible {
   opacity: 1;
 }
 
-.sidebar-item-action:hover {
-  background: var(--surface-active);
+.btn.sidebar-item-action:hover:not(:disabled) {
   color: var(--accent);
 }
 
-.sidebar-item--active .sidebar-item-action {
+.sidebar-item--active .btn.sidebar-item-action {
   color: var(--accent);
 }
 
@@ -4769,23 +4727,7 @@ span.file-chip-thumb {
   margin-bottom: 6px;
 }
 
-.calendar-date-picker-step {
-  background: none;
-  border: none;
-  padding: 2px;
-  border-radius: var(--radius-full);
-  corner-shape: round;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  color: var(--ink-muted);
-}
 
-.calendar-date-picker-step:hover {
-  background: var(--surface-hover);
-  color: var(--color-text);
-}
 
 .calendar-date-picker-step .icon {
   font-size: var(--icon-md);
@@ -4967,29 +4909,14 @@ span.file-chip-thumb {
   font-size: var(--type-caption-size);
 }
 
-.date-value-picker-remove,
-.date-value-picker-add-end,
-.date-value-picker-live {
-  background: none;
-  border: none;
-  border-radius: var(--radius-md);
-  cursor: pointer;
+.btn.date-value-picker-remove,
+.btn.date-value-picker-add-end,
+.btn.date-value-picker-live {
   color: var(--ink-faint);
 }
 
-.date-value-picker-remove {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  padding: 0;
-  border-radius: var(--radius-full);
-  corner-shape: round;
-}
-
-.date-value-picker-add-end,
-.date-value-picker-live {
+.btn.date-value-picker-add-end,
+.btn.date-value-picker-live {
   padding: var(--space-2) var(--space-3);
 }
 
@@ -5028,10 +4955,9 @@ span.file-chip-thumb {
   margin-left: auto;
 }
 
-.date-value-picker-remove:hover,
-.date-value-picker-add-end:hover,
-.date-value-picker-live:hover {
-  background: var(--surface-hover);
+.btn.date-value-picker-remove:hover:not(:disabled),
+.btn.date-value-picker-add-end:hover:not(:disabled),
+.btn.date-value-picker-live:hover:not(:disabled) {
   color: var(--color-text);
 }
 
@@ -5065,25 +4991,13 @@ span.file-chip-thumb {
    used everywhere a "× remove this row/panel" affordance appears
    outside of chip-internal contexts. External alignment (where the
    button sits in its parent) is the parent's responsibility. */
-.remove-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  padding: 0;
-  background: transparent;
-  border: none;
-  border-radius: var(--radius-full);
-  corner-shape: round;
+.btn.remove-button {
   color: var(--color-text-faint);
-  cursor: pointer;
   flex-shrink: 0;
 }
 
-.remove-button:hover {
+.btn.remove-button:hover:not(:disabled) {
   color: var(--color-error-text);
-  background: color-mix(in srgb, var(--danger) 8%, transparent);
 }
 
 .remove-button .icon {
@@ -5467,20 +5381,12 @@ span.file-chip-thumb {
   margin-bottom: calc(-1 * var(--space-2));
 }
 
-.references-load-more {
-  background: none;
-  border: none;
+.btn.references-load-more {
   padding: 4px 8px;
   margin-left: 20px;
-  cursor: pointer;
-  font-size: var(--type-caption-size);
   color: var(--color-accent);
-  border-radius: var(--radius-sm);
 }
 
-.references-load-more:hover {
-  background: var(--color-accent-bg-faint);
-}
 
 /* The same press at the end of a long list open inside a row (EA10,
    `ShowMoreRows`): a line of its own, under the last row shown. */
@@ -5576,11 +5482,16 @@ span.file-chip-thumb {
   align-items: flex-start;
 }
 
-/* Grip and remove button sit on the first line of controls (28px). */
-.search-clause-row > .search-clause-drag-handle,
-.search-clause-row > .remove-button {
+/* Grip and remove button sit on the first line of controls (28px); the
+   20px remove button is centred in it. */
+.search-clause-row > .search-clause-drag-handle {
   align-self: flex-start;
   height: 28px;
+}
+
+.search-clause-row > .remove-button {
+  align-self: flex-start;
+  margin-block: 4px;
 }
 
 /* Drag-reorder. The grip is a small icon on the row's left edge; only
@@ -5805,22 +5716,6 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   translate: 0 0.05em;
 }
 
-.search-clause-add-value {
-  background: transparent;
-  border: 1px dashed var(--color-border-strong);
-  color: var(--color-text-muted);
-  border-radius: var(--radius-full);
-  corner-shape: round;
-  padding: 1px 8px;
-  font-size: var(--type-caption-size);
-  cursor: pointer;
-}
-
-.search-clause-add-value:hover {
-  border-color: var(--color-accent-border-focus);
-  color: var(--color-accent);
-}
-
 /* The shared picker (`components/picker/PickerPopover.tsx`, O2): search
    clause values, search clause tags and `move to…`. */
 .picker-popover {
@@ -5961,28 +5856,17 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   padding-right: 32px;
 }
 
-.link-label-reset {
+.btn.link-label-reset {
   position: absolute;
   top: 0;
   right: var(--space-2);
   bottom: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
   margin: auto 0;
-  height: 24px;
-  padding: 0;
-  background: none;
-  border: none;
-  border-radius: var(--radius-sm);
   color: var(--ink-faint);
-  cursor: pointer;
 }
 
-.link-label-reset:hover {
+.btn.link-label-reset:hover:not(:disabled) {
   color: var(--ink);
-  background: var(--surface-hover);
 }
 
 .link-label-reset .icon {
@@ -5990,24 +5874,17 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
 }
 
 /* Under the label's field, when the label is none of the target's names. */
-.link-label-editor-as-name {
-  display: block;
+.btn.link-label-editor-as-name {
+  display: flex;
+  justify-content: flex-start;
   width: 100%;
-  /* Its text lines up with the field's. */
   padding: 4px calc(var(--space-4) + 1px);
-  background: none;
-  border: none;
-  border-radius: var(--radius-sm);
-  font-family: inherit;
-  font-size: var(--type-caption-size);
   color: var(--ink-muted);
   text-align: left;
-  cursor: pointer;
 }
 
-.link-label-editor-as-name:hover {
+.btn.link-label-editor-as-name:hover:not(:disabled) {
   color: var(--accent);
-  background: var(--accent-wash);
 }
 
 /* "Other names…" (docs/plans/other-names.md): the main name, then one field
@@ -6084,21 +5961,14 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   padding-right: 104px;
 }
 
-.other-names-make-main {
+.btn.other-names-make-main {
   flex-shrink: 0;
   padding: 2px 6px;
-  background: none;
-  border: none;
-  border-radius: var(--radius-sm);
-  font-family: inherit;
-  font-size: var(--type-caption-size);
   color: var(--ink-muted);
-  cursor: pointer;
 }
 
-.other-names-make-main:hover {
+.btn.other-names-make-main:hover:not(:disabled) {
   color: var(--accent);
-  background: var(--accent-wash);
 }
 
 .picker-empty {
@@ -6472,22 +6342,16 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
    It takes the chip's box (D1's 19px, and the inline chip's 4px above), so
    the two centre together on a row and under a title; its own line box
    (18px, no margin) sat 2px high (third look, 2026-10-09). */
-.view-chip-clear {
-  display: inline-flex;
-  align-items: center;
-  height: 19px;
+.btn.view-chip-clear {
   margin-top: 4px;
-  border: 0;
-  background: none;
-  padding: 0 var(--space-2);
+  /* 19px with the caption's 12px line: the chip's height. */
+  padding: 3.5px var(--space-2);
   color: var(--ink-faint);
   font: inherit;
   font-size: var(--type-caption-size);
-  line-height: var(--leading-none);
-  cursor: pointer;
 }
 
-.view-chip-clear:hover {
+.btn.view-chip-clear:hover:not(:disabled) {
   color: var(--ink);
 }
 
@@ -6660,20 +6524,13 @@ button.day-heading-label:hover {
   padding-top: var(--space-5);
 }
 
-.day-stream-later-btn {
-  display: inline-flex;
-  align-items: center;
+.btn.day-stream-later-btn {
   gap: var(--space-2);
-  background: none;
-  border: none;
   padding: 0;
-  font: inherit;
-  font-size: var(--type-caption-size);
   color: var(--ink-muted);
-  cursor: pointer;
 }
 
-.day-stream-later-btn:hover {
+.btn.day-stream-later-btn:hover:not(:disabled) {
   color: var(--color-text);
 }
 
@@ -7019,7 +6876,7 @@ button.day-heading-label:hover {
      so the row's controls line up top and bottom. */
   height: 32px;
   padding: 0 var(--space-1) 0 var(--space-3);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   color: var(--ink-muted);
   flex: 0 1 auto;
   /* Its fill and ink as it turns active or comes under the pointer (motion rule 6). */
@@ -7052,18 +6909,9 @@ button.day-heading-label:hover {
   cursor: default;
 }
 
-.titlebar-tab-close {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
+.btn.titlebar-tab-close {
   margin-left: var(--space-1);
-  border: none;
-  border-radius: var(--radius-xs);
-  background: none;
   color: var(--ink-faint);
-  font-size: var(--icon-xs);
   visibility: hidden;
   cursor: default;
 }
@@ -7075,8 +6923,7 @@ button.day-heading-label:hover {
   visibility: visible;
 }
 
-.titlebar-tab-close:hover {
-  background: var(--color-surface-2);
+.btn.titlebar-tab-close:hover:not(:disabled) {
   color: var(--ink);
 }
 
@@ -7482,15 +7329,14 @@ button.day-heading-label:hover {
 
 /* The archived address, as a link in the line's words: the link's ink,
    underlined, a press opening it in the browser. */
-.web-embed-keep-open {
+.btn.web-embed-keep-open {
+  display: inline-block;
   padding: 0;
-  border: 0;
-  background: none;
   font: inherit;
   color: var(--color-accent-strong);
   text-decoration: underline;
   text-underline-offset: 2px;
-  cursor: pointer;
+  white-space: normal;
 }
 
 .web-embed-keep-actions,

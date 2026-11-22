@@ -104,11 +104,11 @@ test('a field, a button, a chip, a menu and the Cmd+F modal are squircles; a swi
       await expectCorner(page, 'a 28px field', name, 'squircle', theme)
       await expectCorner(page, 'a button', page.locator('.settings-workspace-emoji'), 'squircle', theme)
     }
-    // A clear button (`RemoveButton`, class `remove-button`) on a plain ground, under the red wash its hover
-    // draws in the app's own colour: the wash's shape is the button's.
+    // A clear button (`RemoveButton`: a round, small ghost Button) on a plain ground, under a red wash:
+    // the wash's shape is the button's.
     await page.evaluate(() => {
       const el = document.createElement('button')
-      el.className = 'remove-button'
+      el.className = 'btn btn--ghost btn--small btn--icon btn--round remove-button'
       el.id = 'corners-probe-clear'
       el.style.cssText = 'position:fixed;left:900px;top:700px;z-index:9999;background:rgb(220,40,40)'
       document.body.appendChild(el)

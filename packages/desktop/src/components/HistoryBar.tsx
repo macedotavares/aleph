@@ -66,9 +66,9 @@ export function HistoryBar() {
       {version === undefined ? (
         <span className="history-bar-when">No versions yet</span>
       ) : (
-        <button
+        <Button
+          variant="text"
           ref={whenRef}
-          type="button"
           className="history-bar-when"
           title="Every version"
           onClick={() => setList(true)}
@@ -79,7 +79,7 @@ export function HistoryBar() {
           <span className="history-bar-detail">
             {writerOf(version)} · {whatChanged(version)}
           </span>
-        </button>
+        </Button>
       )}
       <Button disabled={busy || index === 0} onClick={() => run(() => show(index - 1))}>
         Newer

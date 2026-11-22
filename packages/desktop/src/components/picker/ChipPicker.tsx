@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { PickerPopover, type PickerItem } from './PickerPopover.js'
 import { Icon } from '../Icon.js'
+import { DashedAddButton } from '../buttons/DashedAddButton.js'
 
 // A set of chosen items as chips, plus a `+ <noun>` trigger opening the
 // shared `PickerPopover` in toggle mode: picking an entry adds it, picking a
@@ -72,14 +73,9 @@ export function ChipPicker({
         </span>
       ))}
       {showTrigger && (
-        <button
-          ref={triggerRef}
-          type="button"
-          className="search-clause-add-value"
-          onClick={() => setOpen((o) => !o)}
-        >
+        <DashedAddButton ref={triggerRef} className="search-clause-add-value" onClick={() => setOpen((o) => !o)}>
           + {noun}
-        </button>
+        </DashedAddButton>
       )}
       {open && (
         <PickerPopover

@@ -5,6 +5,7 @@ import { useDismiss } from '../hooks/useDismiss.js'
 import { useFocusWhenPlaced } from '../hooks/useFocusWhenPlaced.js'
 import { useOtherNames } from '../hooks/useOtherNames.js'
 import { TextInput } from './buttons/TextInput.js'
+import { Button } from './buttons/Button.js'
 
 // The field "Edit label" opens under a link pill. Enter or a click
 // elsewhere saves; Escape leaves the label as it was. Empty means "use the
@@ -79,8 +80,11 @@ export function LinkLabelEditor({
           {canReset && (
             // Back to the target's name, in the field: Enter or a click
             // elsewhere saves it, Escape keeps the label as it was.
-            <button
-              type="button"
+            <Button
+              variant="ghost"
+              size="small"
+              iconOnly
+              round
               className="link-label-reset"
               title={`Back to "${main}"`}
               aria-label="Back to the target's name"
@@ -91,7 +95,7 @@ export function LinkLabelEditor({
               }}
             >
               <Icon name="arrow_counterclockwise" size={16} />
-            </button>
+            </Button>
           )}
         </div>
         {href !== undefined && (
@@ -113,15 +117,15 @@ export function LinkLabelEditor({
           </div>
         )}
         {offerName && (
-          <button
-            type="button"
+          <Button
+            variant="text"
             className="link-label-editor-as-name"
             title={`"${typed}" becomes another name for ${main}, and finds it in the @ menu`}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => finish(true, true)}
           >
             Add as another name
-          </button>
+          </Button>
         )}
       </div>
     </PortaledAutocomplete>

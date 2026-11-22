@@ -35,6 +35,7 @@ import { TodayMarker } from './TodayMarker.js'
 import { OutlineItem } from './OutlineItem.js'
 import { ReferencesSection } from './ReferencesSection.js'
 import { RowWindow, type RowWindowHandle } from './outliner/RowWindow.js'
+import { Button } from './buttons/Button.js'
 
 // The continuous calendar (VZ2, docs/plans/virtualization.md): every date in
 // one list, newest first, today's heading under the trail when it opens.
@@ -587,9 +588,9 @@ function LaterDays({ after, onPick }: { after: string; onPick: (iso: string) => 
   const [y, m, d] = dateParts(addDays(after, 1))
   return (
     <div className="day-stream-later">
-      <button
+      <Button
+        variant="text"
         ref={buttonRef}
-        type="button"
         className="day-stream-later-btn"
         onClick={(e) => {
           const rect = e.currentTarget.getBoundingClientRect()
@@ -598,7 +599,7 @@ function LaterDays({ after, onPick }: { after: string; onPick: (iso: string) => 
       >
         <Icon name="calendar_ltr" size={16} />
         Later days: pick a date
-      </button>
+      </Button>
       {anchor && (
         <CalendarDatePicker
           anchorRect={anchor}

@@ -5,6 +5,7 @@ import { useDismiss } from '../hooks/useDismiss.js'
 import { useFocusWhenPlaced } from '../hooks/useFocusWhenPlaced.js'
 import { useOtherNames, type NameRename } from '../hooks/useOtherNames.js'
 import { TextInput } from './buttons/TextInput.js'
+import { Button } from './buttons/Button.js'
 
 // "Other names…" (docs/plans/other-names.md): the node's main name, read
 // only, then a line per other name, edited in place, with Make main and ×,
@@ -99,14 +100,14 @@ export function OtherNamesEditor({
               onChange={(e) => setDrafts((d) => d.map((v, j) => (j === i ? e.target.value : v)))}
             />
             <span className="other-names-actions">
-              <button
-                type="button"
+              <Button
+                variant="text"
                 className="other-names-make-main"
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => void makeMainAt(i)}
               >
                 Make main
-              </button>
+              </Button>
               <RemoveButton title="Remove this name" onClick={() => removeAt(i)} />
             </span>
           </div>

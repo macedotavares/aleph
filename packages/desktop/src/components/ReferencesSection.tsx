@@ -23,6 +23,7 @@ import { CollapsibleBody } from './CollapsibleBody.js'
 import { localDataService } from '../services/local-data-service.js'
 import { formatPropertyName } from '../lib/property-display.js'
 import { SPRING } from '../lib/motion.js'
+import { Button } from './buttons/Button.js'
 
 // ---------------------------------------------------------------------------
 // ReferencesSection — master container
@@ -382,9 +383,9 @@ export function ReferenceSubsection({
             />
           ))}
           {showLoadMore && (
-            <button className="references-load-more" onClick={onLoadMore}>
+            <Button variant="text" className="references-load-more" onClick={onLoadMore}>
               Show more…
-            </button>
+            </Button>
           )}
       </CollapsibleBody>
     </div>
@@ -523,9 +524,9 @@ function ClonedInSubsection({
             />
           ))}
           {showLoadMore && (
-            <button className="references-load-more" onClick={onLoadMore}>
+            <Button variant="text" className="references-load-more" onClick={onLoadMore}>
               Show more…
-            </button>
+            </Button>
           )}
       </CollapsibleBody>
     </div>

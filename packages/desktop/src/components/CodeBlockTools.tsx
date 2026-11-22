@@ -6,6 +6,7 @@ import { serializeEditorDOM } from '../lib/editor-dom.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import type { CodeBlockLanguage } from '../hooks/useCodeBlock.js'
 import { setCodeLanguage } from '../services/code-block.js'
+import { Button } from './buttons/Button.js'
 
 /** How long the copy button shows its tick. */
 const COPIED_MS = 1200
@@ -66,8 +67,10 @@ export function CodeBlockTools({ blockId, header, language, editorRef, pickerOpe
         {language.label ?? 'Plain text'}
         {language.detected && <span className="code-block-language-auto">auto</span>}
       </button>
-      <button
-        type="button"
+      <Button
+        variant="ghost"
+        size="small"
+        iconOnly
         className="code-block-copy"
         title={copied ? 'Copied' : 'Copy code'}
         aria-label="Copy code"
@@ -75,7 +78,7 @@ export function CodeBlockTools({ blockId, header, language, editorRef, pickerOpe
         onClick={copy}
       >
         <Icon name={copied ? 'checkmark' : 'copy'} size={16} />
-      </button>
+      </Button>
       {/* It opens under the language, wherever it was asked from. */}
       {pickerOpen && (
         <ContextMenu onClose={() => onPickerOpenChange(false)} anchorRef={languageRef} className="app-menu code-language-menu">

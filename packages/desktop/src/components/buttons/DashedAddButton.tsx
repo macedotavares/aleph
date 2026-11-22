@@ -1,4 +1,4 @@
-import type { MouseEvent, ReactNode } from 'react'
+import { forwardRef, type MouseEvent, type ReactNode } from 'react'
 
 // Shared dashed-outline "add this thing" pill button. One primitive
 // for every "+ Foo" affordance in the app: search panel clause adders,
@@ -17,15 +17,13 @@ interface DashedAddButtonProps {
   className?: string | undefined
 }
 
-export function DashedAddButton({
-  children,
-  onClick,
-  disabled,
-  title,
-  className,
-}: DashedAddButtonProps) {
+export const DashedAddButton = forwardRef<HTMLButtonElement, DashedAddButtonProps>(function DashedAddButton(
+  { children, onClick, disabled, title, className },
+  ref,
+) {
   return (
     <button
+      ref={ref}
       type="button"
       className={`dashed-add-button${className ? ' ' + className : ''}`}
       onClick={onClick}
@@ -35,4 +33,4 @@ export function DashedAddButton({
       {children}
     </button>
   )
-}
+})
