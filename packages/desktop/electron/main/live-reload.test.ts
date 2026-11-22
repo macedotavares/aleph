@@ -314,6 +314,35 @@ describe('live reload', () => {
     expect(readFileSync(org, 'utf8')).toBe(text)
   })
 
+  // EA15b part 4 (E52). An unsaved edit counts only where it reaches: a row
+  // typed in home.org, and a page's heading changed outside in its Library
+  // month. The month is read as Aleph last wrote it and as found, cut down
+  // to the heading that differs, with no render of it from the index and no
+  // merge; the save after writes the row.
+  it('a row typed in one file and a heading changed outside in another, in the same second, both survive with no merge', async () => {
+    const PAGE_ID = 'aa000000-0000-4000-a000-000000000003'
+    writeFolderText(folder, `${ORG}** Library\n${drawer('00000000-0000-0000-0000-000000000002')}*** A page of October\n${drawer(PAGE_ID)}`)
+    const month = join(folder, 'library', '2026-10.org')
+    const s = await started()
+    const log = vi.spyOn(console, 'log')
+    updateBlock(ctxOf(s), NOTE, 'Typed in Aleph', null)
+    writeFileSync(month, readFileSync(month, 'utf8').replace('A page of October', 'A page, edited in Emacs'))
+    await until(() => heard.length > 0)
+    expect(contentOf(s, NOTE)).toBe('Typed in Aleph')
+    expect(contentOf(s, PAGE_ID)).toBe('A page, edited in Emacs')
+    expect(heard[0]).toMatchObject({ changed: [PAGE_ID], headings: 1, conflicts: 0 })
+    const lines = log.mock.calls.map(call => String(call[0]))
+    expect(lines.filter(line => /^\[org\] read 1 changed file in part in \d+ ms: 1 of 1 headings$/.test(line))).toHaveLength(1)
+    const reloaded = lines.filter(line => line.startsWith('[org] reloaded 1 file by heading '))
+    expect(reloaded).toHaveLength(1)
+    expect(reloaded[0]).toMatch(/\(1 of \d+ files read, 0 whole, in 1 try, /)
+    expect(reloaded[0]).not.toContain('merged with an unsaved edit')
+    await until(() => readFileSync(org, 'utf8').includes('* Typed in Aleph\n'))
+    expect(readFileSync(month, 'utf8')).toContain('* A page, edited in Emacs\n')
+    expect(serializeWorkspace(ctxOf(s).db)).toBe(readFolderText(folder))
+    expect(readOrgFileState(ctxOf(s).db)?.dirty).toBe(false)
+  })
+
   it('leaves a file changed outside alone at a quit with nothing pending; the next open loads it', () => {
     const s = start()
     editOutside('A note worth keeping', 'Edited in Emacs')

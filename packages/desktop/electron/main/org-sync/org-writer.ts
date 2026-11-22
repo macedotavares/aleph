@@ -690,6 +690,21 @@ export class OrgWriter {
   }
 
   /**
+   * The files the writes since the last render reach (`touchedFiles`), read
+   * without taking them, with the files the next render is asked to take;
+   * null when that render takes the whole folder. A reload reads the other
+   * files as Aleph last wrote them: an unsaved edit counts only where it
+   * reaches (EA15b part 4, E52).
+   */
+  reaching(): Set<string> | null {
+    if (this.coldReason !== null) return null
+    const recorded = this.peek()
+    if (recorded.changed.length > FULL_RENDER_FLOOR) return null
+    const reached = touchedFiles(this.db, recorded, this.keys)
+    return new Set([...reached.paths, ...(this.forced?.paths ?? [])])
+  }
+
+  /**
    * The next render takes the whole folder: after a write that failed, or a
    * check that found the files and the index apart.
    */
@@ -964,11 +979,11 @@ export class OrgWriter {
     if (asked.forced.length > 0) this.touch(asked.forced)
   }
 
-  /** Read and clear what the triggers recorded. */
-  private drain(): Recorded {
+  /** Read what the triggers recorded, and leave it. */
+  private peek(): Recorded {
     const db = this.db
     const ids = (table: string) => db.prepare(`SELECT id FROM ${table}`).pluck().all() as string[]
-    const recorded: Recorded = {
+    return {
       changed: ids(CHANGES),
       parents: ids(PARENTS),
       globals: db.prepare(`SELECT EXISTS (SELECT 1 FROM ${GLOBALS})`).pluck().get() === 1,
@@ -977,6 +992,12 @@ export class OrgWriter {
       linked: ids(LINKED),
       redated: db.prepare(`SELECT id, was FROM ${REDATED}`).all() as Array<{ id: string; was: number }>,
     }
+  }
+
+  /** Read and clear what the triggers recorded. */
+  private drain(): Recorded {
+    const db = this.db
+    const recorded = this.peek()
     for (const table of [CHANGES, PARENTS, GLOBALS, MOVED, TRASHED, LINKED, REDATED]) db.prepare(`DELETE FROM ${table}`).run()
     return recorded
   }

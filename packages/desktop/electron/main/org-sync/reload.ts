@@ -22,6 +22,15 @@
 // (a heading copied in from one, a block placed there as well, a trash entry
 // with places there, a field renamed, which every file's drawers read), it
 // writes nothing and names the files, and the reload runs again with them.
+//
+// In part (EA15b part 4, docs/plans/ea15-the-budgets.md): each changed file
+// is cut down to the headings that differ and the ones above them
+// (`textsInPart`, `@aleph/org`'s `readInPart`). A heading kept with children
+// left out is `ajar`: the comparison holds it to be one heading under one
+// parent in both texts and writes no list of it. Where it would read what a
+// part leaves out (a heading the index holds there, a place of a block
+// placed again, a text linking a stub, a row a trash entry names), it asks
+// for the file, which is read whole from then on.
 
 import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
@@ -43,6 +52,7 @@ import {
   parse,
   parsePreamble,
   parseTrashPlace,
+  readInPart,
   resolveDrawerKey,
   yearFile,
   type OrgBlock,
@@ -128,6 +138,10 @@ export interface ReadScope {
   files: ReadonlySet<string>
   /** Where the index's blocks are written. */
   where: IndexFiles
+  /** The files of `files` read in part (EA15b part 4): the headings that differ, and the ones above them. */
+  parts?: ReadonlySet<string>
+  /** Each heading the texts hold with children left out, and its file. */
+  ajar?: ReadonlyMap<string, string>
 }
 
 /** The comparison needs files it doesn't hold: it writes nothing, and the reload runs again with them. */
@@ -333,6 +347,19 @@ function compareAndWrite(
   const b = read(before, now, zone)
   const a = read(after, now, zone)
 
+  // A heading read with children left out is one heading, under one parent,
+  // in both texts: otherwise its file is read whole (EA15b part 4).
+  if (reads?.ajar !== undefined) {
+    const need = new Set<string>()
+    for (const [id, file] of reads.ajar) {
+      const was = b.byId.get(id) ?? null
+      const is = a.byId.get(id) ?? null
+      if (b.defs.has(id) || a.defs.has(id)) need.add(file)
+      else if (was === null || is === null || was.minted || is.minted || was.parentId !== is.parentId) need.add(file)
+    }
+    if (need.size > 0) throw new NeedFiles([...need])
+  }
+
   // The index's ids are the ones `before` names: a heading there with none
   // would have one only the index knows.
   if (b.tree.some(s => s.kind === 'block' && s.minted) || b.definitions.some(d => d.heading.id === null)) {
@@ -370,7 +397,13 @@ function compareAndWrite(
   if (reads !== undefined) {
     const gained = [...own].filter(id => a.byId.get(id)?.minted !== true && !b.byId.has(id) && !b.defs.has(id))
     const need = beyond(reads, [...gained, ...went].map(id => reads.where.headingFile(id)))
-    if (need.length > 0) throw new NeedFiles(need)
+    // One gained that the index holds in the part of a file the texts leave
+    // out: a copy too, and that file is read whole (EA15b part 4).
+    for (const id of gained) {
+      const file = reads.where.headingFile(id)
+      if (file !== null && reads.parts?.has(file) === true) need.push(file)
+    }
+    if (need.length > 0) throw new NeedFiles([...new Set(need)])
   }
 
   const lists = new Set<string>()
@@ -445,7 +478,13 @@ function compareAndWrite(
       // A heading in a file the read leaves out is a heading too: a value's,
       // written under a holder there (FD5).
       const isHeading = (id: string) =>
-        a.byId.has(id) || a.defs.has(id) || b.byId.has(id) || b.defs.has(id) || beyond(reads, [reads?.where.headingFile(id) ?? null]).length > 0
+        a.byId.has(id) ||
+        a.defs.has(id) ||
+        b.byId.has(id) ||
+        b.defs.has(id) ||
+        beyond(reads, [reads?.where.headingFile(id) ?? null]).length > 0 ||
+        // One in the part of a file the texts leave out.
+        (reads?.parts !== undefined && reads.parts.has(reads.where.headingFile(id) ?? ''))
       const dropped = new Set<string>()
       // What a heading read anew named before: the passes look at those too.
       const linksOf = db.prepare("SELECT target FROM block_links WHERE source_kind = 'block' AND source_id = ?").pluck()
@@ -502,6 +541,8 @@ function compareAndWrite(
       const placesUnder = db.prepare('SELECT id, block_id FROM placements WHERE parent_id = ?')
       const dropPlace = db.prepare('DELETE FROM placements WHERE id = ?')
       for (const parent of lists) {
+        // A list the texts hold in part is never written: its file is read whole.
+        if (reads?.ajar?.has(parent) === true) throw new NeedFiles([reads.ajar.get(parent)!])
         const was = b.entries.get(parent) ?? []
         const is = a.entries.get(parent) ?? []
         let start = 0
@@ -584,6 +625,14 @@ function compareAndWrite(
             (reads.where.inLibrary(id) && b.placesOf.get(id)?.split('\n').includes(LIBRARY_BLOCK_ID) !== true)
           if (inLibraryNow) continue
           for (const file of beyond(reads, reads.where.placeFiles(id))) need.add(file)
+          // A place the index holds in the part of a file the texts leave
+          // out, under a parent neither text shows it under.
+          if (reads.parts !== undefined) {
+            const held = new Set([...(b.placesOf.get(id)?.split('\n') ?? []), ...(a.placesOf.get(id)?.split('\n') ?? [])])
+            for (const place of reads.where.placeParents(id)) {
+              if (place.file !== null && reads.parts.has(place.file) && !held.has(place.parent)) need.add(place.file)
+            }
+          }
         }
         if (need.size > 0) throw new NeedFiles([...need])
       }
@@ -937,11 +986,13 @@ function settleNamed(
   /** The files of the texts linking a stub to make, which the read leaves out: asked for at once, so the read grows once (E51). */
   const needed = new Set<string>()
   // The first live text linking each, in the order a load reads the texts:
-  // a text in a file the read leaves out, that file read too.
+  // a text in a file the read leaves out, or in the part of one the texts
+  // leave out, that file read too.
   const firstLink = (id: string): { label: string; at: number } | null => {
     let best: { label: string; at: number } | null = null
     const sources = linkers.all(id) as string[]
-    const need = beyond(scope, sources.filter(source => !a.order.has(source)).map(source => scope!.where.headingFile(source)))
+    const elsewhere = sources.filter(source => !a.order.has(source)).map(source => scope?.where.headingFile(source) ?? null)
+    const need = [...beyond(scope, elsewhere), ...elsewhere.filter((file): file is string => file !== null && scope?.parts?.has(file) === true)]
     if (need.length > 0) {
       for (const file of need) needed.add(file)
       return null
@@ -991,6 +1042,9 @@ export interface FilesTexts {
   after: string
   /** Headings changed on both sides, when `after` merges an edit Aleph holds unsaved. */
   conflicts: number
+  /** The files read in part, and each heading kept with children left out, with its file (EA15b part 4). */
+  parts?: ReadonlySet<string>
+  ajar?: ReadonlyMap<string, string>
 }
 
 /** What a reload by file reads from: the session's files, its copies and its trash. */
@@ -999,10 +1053,48 @@ export interface FilesReload {
   changed: ReadonlyMap<string, string | null>
   /** Every file of the folder, recorded or found: reading them all is EA11's whole reload. */
   all: ReadonlySet<string>
-  /** The files at `paths`, joined, as the index holds them and as they load. */
-  texts(paths: ReadonlySet<string>): FilesTexts
+  /** The files at `paths`, joined, as the index holds them and as they load: those of `whole` in full, the others in part where they can be. */
+  texts(paths: ReadonlySet<string>, whole: ReadonlySet<string>): FilesTexts
   /** The trash file's text as the index holds it, and as it loads. */
   trash: { before: string; after: string }
+}
+
+/** The files never read in part: the definitions and the tags' bindings are read from their whole lists. */
+const NEVER_IN_PART: ReadonlySet<string> = new Set(['tags.org', 'properties.org'])
+
+/**
+ * The files at `paths` as the index holds them (`base`) and as they load
+ * (`theirs`), each changed one outside `whole` cut down to what differs
+ * (`readInPart`, EA15b part 4), for `FilesReload.texts`. A Library month's
+ * top is the Library. A file whose top is left out and names no node is
+ * read whole.
+ */
+export function textsInPart(
+  base: ReadonlyMap<string, string>,
+  theirs: ReadonlyMap<string, string>,
+  whole: ReadonlySet<string>,
+): { before: Map<string, string>; after: Map<string, string>; parts: Set<string>; ajar: Map<string, string>; headings: number; kept: number } {
+  const before = new Map(base)
+  const after = new Map(theirs)
+  const parts = new Set<string>()
+  const ajar = new Map<string, string>()
+  let headings = 0
+  let kept = 0
+  for (const [path, was] of base) {
+    const is = theirs.get(path)
+    if (is === undefined || is === was || whole.has(path) || NEVER_IN_PART.has(path)) continue
+    const part = readInPart(was, is)
+    const node = part.top ?? (path.startsWith(`${LIBRARY_DIR}/`) ? LIBRARY_BLOCK_ID : null)
+    if (part.topAjar && node === null) continue
+    before.set(path, part.before)
+    after.set(path, part.after)
+    parts.add(path)
+    for (const id of part.ajar) ajar.set(id, path)
+    if (part.topAjar) ajar.set(node!, path)
+    headings += part.headings.after
+    kept += part.kept.after
+  }
+  return { before, after, parts, ajar, headings, kept }
 }
 
 /** How many times a reload reads more files before it reads them all. */
@@ -1010,38 +1102,49 @@ const MOST_READS = 6
 
 /**
  * Bring the index to the folder `reload` finds (EA12a): the changed files
- * are read, with the files of the nodes above them; the comparison asks for
- * any other it needs, and after a few asks every file is read.
+ * are read, in part (EA15b part 4), with the files of the nodes above them;
+ * the comparison asks for any other it needs, and for a file read in part
+ * that it needs whole, and after a few asks every file is read. `whole` is
+ * how many of the files read were read in full, `tries` how many reads it
+ * took.
  */
 export function reloadByFiles(
   db: Database,
   reload: FilesReload,
   opts: Omit<Parameters<typeof reloadByHeading>[3] & {}, 'scope'> = {},
-): Reloaded & { conflicts: number; read: number } {
+): Reloaded & { conflicts: number; read: number; whole: number; tries: number } {
   let read = withNodes(reload.changed.keys(), reload.all)
+  /** The files a read asked for: each is read whole from then on. */
+  const asked = new Set<string>()
+  const ask = (need: string[] | 'all') => {
+    for (const path of need === 'all' ? reload.changed.keys() : need) asked.add(path)
+    read = need === 'all' ? new Set(reload.all) : withNodes([...read, ...need], reload.all)
+  }
   for (let tries = 0; ; tries++) {
-    const whole = tries >= MOST_READS || [...reload.all].every(path => read.has(path))
+    // Everything, as one text with no scope: once every file is read and
+    // every changed one was asked for whole.
+    const whole = tries >= MOST_READS || ([...reload.all].every(path => read.has(path)) && [...reload.changed.keys()].every(path => asked.has(path)))
     if (whole) read = new Set([...reload.all, ...read])
-    const texts = reload.texts(read)
+    const texts = reload.texts(read, whole ? read : asked)
     if (whole) {
       const r = reloadByHeading(db, { text: texts.before, trash: reload.trash.before }, { text: texts.after, trash: reload.trash.after }, opts)
-      return { ...r, conflicts: texts.conflicts, read: read.size }
+      return { ...r, conflicts: texts.conflicts, read: read.size, whole: read.size, tries: tries + 1 }
     }
     const where = new IndexFiles(db)
     const trash = trashRead(read, texts, reload.trash, where)
     if (trash.need !== null) {
-      read = trash.need === 'all' ? new Set(reload.all) : withNodes([...read, ...trash.need], reload.all)
+      ask(trash.need)
       continue
     }
     const r = reloadByHeading(db, { text: texts.before, trash: trash.before }, { text: texts.after, trash: trash.after }, {
       ...opts,
-      scope: { files: read, where },
+      scope: { files: read, where, ...(texts.parts === undefined ? {} : { parts: texts.parts }), ...(texts.ajar === undefined ? {} : { ajar: texts.ajar }) },
     })
     if (!r.ok && r.need !== undefined) {
-      read = r.need === 'all' ? new Set(reload.all) : withNodes([...read, ...r.need], reload.all)
+      ask(r.need)
       continue
     }
-    return { ...r, conflicts: texts.conflicts, read: read.size }
+    return { ...r, conflicts: texts.conflicts, read: read.size, whole: read.size - (texts.parts?.size ?? 0), tries: tries + 1 }
   }
 }
 
@@ -1109,24 +1212,30 @@ function trashRead(
   const after = trashEntries(trash.after)
   const was = new Map(before.entries.map(e => [e.key, e.text]))
   const is = new Map(after.entries.map(e => [e.key, e.text]))
+  const parts = texts.parts ?? new Set<string>()
+  const ajar = texts.ajar ?? new Map<string, string>()
+  // The file of an id the texts don't hold: one the read leaves out, or one
+  // read in part, which leaves the id's heading out (EA15b part 4).
   const outside = (id: string): string | null => {
     if (held.has(id)) return null
     const file = where.headingFile(id)
-    return file !== null && !read.has(file) ? file : null
+    return file !== null && (!read.has(file) || parts.has(file)) ? file : null
   }
   const need = new Set<string>()
   const relevant = new Set<string>()
   for (const entry of [...before.entries, ...after.entries]) {
     // Each place's parent, and the row it goes after there, which the graft finds in the files.
-    const places = [...entry.text.matchAll(TRASHED_FROM)]
-      .map(m => parseTrashPlace(m[1]!))
-      .flatMap(p => (p === null ? [] : p.afterId === null ? [p.parentId] : [p.parentId, p.afterId]))
+    const from = [...entry.text.matchAll(TRASHED_FROM)].map(m => parseTrashPlace(m[1]!)).filter((p): p is NonNullable<typeof p> => p !== null)
+    const places = from.flatMap(p => (p.afterId === null ? [p.parentId] : [p.parentId, p.afterId]))
     const ids = idsIn(entry.text)
-    const touches = [...places, ...ids].some(id => held.has(id))
+    // A place under a heading the texts hold with children left out reads
+    // alike in both: it touches nothing they hold (EA15b part 4).
+    const touches = ids.some(id => held.has(id)) || from.some(p => !ajar.has(p.parentId) && (held.has(p.parentId) || (p.afterId !== null && held.has(p.afterId))))
     const changed = was.get(entry.key) !== is.get(entry.key)
     if (touches) relevant.add(entry.key)
     if (!touches && !changed) continue
-    const files = [...places, ...ids].map(outside).filter((f): f is string => f !== null)
+    // What it names is in the texts, each list in full, or its file is read whole.
+    const files = [...[...places, ...ids].map(outside), ...from.map(p => ajar.get(p.parentId) ?? null)].filter((f): f is string => f !== null)
     for (const file of files) need.add(file)
     if (!touches && files.length === 0) return { before: '', after: '', need: 'all' }
   }

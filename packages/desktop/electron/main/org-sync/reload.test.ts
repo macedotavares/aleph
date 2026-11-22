@@ -21,7 +21,7 @@ import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { openDatabase } from '../db/index.js'
 import { loadBroadcast, loadFiles } from './load-files.js'
-import { reloadByFiles, reloadByHeading, type WorkspaceTexts } from './reload.js'
+import { reloadByFiles, reloadByHeading, textsInPart, type WorkspaceTexts } from './reload.js'
 import { renderFolder, renderWorkspace } from './sync.js'
 import { joinFolder, splitText } from '@aleph/org'
 import { hostTimeZone } from '@aleph/shared'
@@ -774,13 +774,17 @@ describe('a reload by heading builds what a full load of the new text builds', (
 // By file (EA12a): the changed files alone, held to a full load of the folder
 // ---------------------------------------------------------------------------
 
-/** How much the reloads by file read, of every file the folder holds. */
-const reads = { read: 0, all: 0, reloads: 0 }
+/**
+ * How much the reloads by file read, of every file the folder holds; and of
+ * the last one, the files it read whole and the headings its parts kept.
+ */
+const reads = { read: 0, all: 0, reloads: 0, whole: 0, kept: 0 }
 
 /**
  * Load the corpus, take the files a save writes, make `change` to their
  * joined text and cut it into files again; reload by file from the files
- * that differ, load the folder afresh, and compare the two.
+ * that differ, each read in part (`textsInPart`, EA15b part 4) until the
+ * reload asks for it whole, load the folder afresh, and compare the two.
  */
 function compareByFiles(change: (before: WorkspaceTexts) => WorkspaceTexts, from: WorkspaceTexts = corpus): string {
   const root = mkdtempSync(join(tmpdir(), 'aleph-reload-files-'))
@@ -804,7 +808,11 @@ function compareByFiles(change: (before: WorkspaceTexts) => WorkspaceTexts, from
         {
           changed,
           all,
-          texts: paths => ({ before: joinFolder(among(files, paths)).text, after: joinFolder(among(afterFiles, paths)).text, conflicts: 0 }),
+          texts: (paths, whole) => {
+            const part = textsInPart(among(files, paths), among(afterFiles, paths), whole)
+            reads.kept = part.kept
+            return { before: joinFolder(part.before).text, after: joinFolder(part.after).text, conflicts: 0, parts: part.parts, ajar: part.ajar }
+          },
           trash: { before: before.trash, after: edited.trash },
         },
         {
@@ -816,6 +824,7 @@ function compareByFiles(change: (before: WorkspaceTexts) => WorkspaceTexts, from
       reads.read += reloaded.read
       reads.all += all.size
       reads.reloads++
+      reads.whole = reloaded.whole
       const fresh = load({ text: joinFolder(afterFiles).text, trash: edited.trash }, join(root, 'fresh'))
       try {
         const known = new Set([...joinFolder(afterFiles).text.matchAll(UUID), ...edited.trash.matchAll(UUID)].map(m => m[0]))
@@ -878,6 +887,47 @@ function detailLeavesTheLibrary(before: WorkspaceTexts): WorkspaceTexts {
   lines.splice(first === undefined ? link.at : first.at, 0, ...moved)
   return { text: lines.join('\n'), trash: before.trash }
 }
+
+// The corpus's October in the Library: Meeting, a page with no rows, and
+// Pasted task, a page holding its Checklist and a row under it.
+const MEETING = 'a117222f-87b5-41f6-8daa-9a2adccfee0d'
+const PASTED = '3d1caf21-20fc-4e93-b4d0-671bb0f8cd7c'
+const UNDER_IT = '60067f49-1941-45b6-aa13-dd8894186ea8'
+// In home.org: the file row, which holds rows, the row before a plain one,
+// that one, and the place of a Library page that a trash entry names as the
+// row it went after.
+const PAPER = '20224c57-9f74-46d3-8f1e-78b5ec99f298'
+const ENDS_IN_A_SPACE = 'fd000000-0000-4000-a000-000000000099'
+const NEW_ANA_AND_GHOST = 'e96a57e8-2ac0-4cbf-a27a-9c37456eb0a6'
+
+/** An edit to the text's lines, around the heading of `id`. */
+function atHeading(id: string, change: (lines: string[], h: Heading) => void): (before: WorkspaceTexts) => WorkspaceTexts {
+  return before => {
+    const lines = before.text.split('\n')
+    const h = headings(lines).find(h => h.id === id)
+    if (h === undefined) throw new Error(`the corpus holds no ${id}`)
+    change(lines, h)
+    return { text: lines.join('\n'), trash: before.trash }
+  }
+}
+
+/** A subtree copied as Emacs copies it, ids and all, the copy before the original. */
+const copiedBefore = (id: string) => atHeading(id, (lines, h) => void lines.splice(h.at, 0, ...lines.slice(h.at, h.end)))
+
+/** A heading gone, with what is under it. */
+const removed = (id: string) => atHeading(id, (lines, h) => void lines.splice(h.at, h.end - h.at))
+
+/** A heading one level deeper, with what is under it: a row of the row before it. */
+const demoted = (id: string) =>
+  atHeading(id, (lines, h) => {
+    for (let i = h.at; i < h.end; i++) if (/^\*+ /u.test(lines[i]!)) lines[i] = `*${lines[i]}`
+  })
+
+/** A trash entry for a row that went from under Pasted task, after the row under it. */
+const TRASHED_AFTER_UNDER_IT =
+  '* A row trashed from under the pasted task\n:PROPERTIES:\n:ID: 44444444-0000-4000-a000-000000000009\n' +
+  ':CREATED: [2026-10-28 Wed 09:52]\n:UPDATED: [2026-10-28 Wed 09:52]\n:TRASHED: [2026-10-29 Thu 10:00]\n' +
+  `:TRASHED_FROM: [[id:${PASTED}][Pasted task]] after [[id:${UNDER_IT}][under it]]\n:END:\n`
 
 describe('a reload by file builds what a full load of the folder builds (EA12a)', () => {
   it('a trail’s row placed again under its own trail, first', () => {
@@ -1013,4 +1063,76 @@ describe('a reload by file builds what a full load of the folder builds (EA12a)'
       expect(compareByFiles(before => edit(before, seed, 1 + (seed % 6)).texts)).toBe('')
     })
   }
+
+  // Read in part (EA15b part 4): each changed file cut down to the headings
+  // that differ. After the walk too, whose count of the files read they
+  // would move.
+
+  // A block written twice is kept whole, both times: which heading keeps
+  // the id, and what the other's copy holds, is read from the two.
+  it('a subtree copied in Emacs with its ids, the copy before the original', () => {
+    expect(compareByFiles(copiedBefore(PASTED))).toBe('')
+    expect(compareByFiles(copiedBefore(PAPER))).toBe('')
+  })
+
+  // The graft puts a trash entry after the row its place names: with that
+  // row gone, its parent's list is read in full, entry and all.
+  it('a row removed that a trash entry names as the row before it', () => {
+    const named = (id: string) => (before: WorkspaceTexts) => {
+      if (!before.trash.includes(`after [[id:${id}]`)) throw new Error(`no trash entry went after ${id}`)
+      return before
+    }
+    expect(compareByFiles(before => removed(UNDER_IT)(named(UNDER_IT)(before)), { text: corpus.text, trash: corpus.trash + TRASHED_AFTER_UNDER_IT })).toBe('')
+    // The place of a Library page under Home, a line with no drawer.
+    expect(
+      compareByFiles(before => {
+        const lines = named(NEW_ANA_AND_GHOST)(before).text.split('\n')
+        const at = lines.findIndex(line => /^\*+ \[\[id:e96a57e8-/u.test(line))
+        if (at === -1) throw new Error('Home holds no place of the page')
+        lines.splice(at, 1)
+        return { text: lines.join('\n'), trash: before.trash }
+      }),
+    ).toBe('')
+  })
+
+  // The row leaves one list and joins another, under the row before it:
+  // both lists are read in full, the row whole in each.
+  it('a heading demoted one level', () => {
+    expect(compareByFiles(demoted(UNDER_IT))).toBe('')
+    expect(compareByFiles(demoted(ENDS_IN_A_SPACE))).toBe('')
+  })
+
+  // The row under Pasted task, placed under Meeting as well, before its own
+  // heading in the file: Pasted task reads alike in both texts and is left
+  // out, with the place the index holds there, which the order of the two
+  // is read from. Its file is asked for whole.
+  it('a placement line added, to a row of an unchanged page of the same file', () => {
+    const diff = compareByFiles(atHeading(MEETING, (lines, h) => void lines.splice(h.end, 0, `${'*'.repeat(h.level + 1)} [[id:${UNDER_IT}][under it]]`)))
+    expect(diff).toBe('')
+    expect(reads.whole).toBeGreaterThan(0)
+  })
+
+  // What reading in part is for: a word changed in a large file reads its
+  // row and the page above it, and no file whole.
+  it('a word changed in a month of 2,000 pages of 5 rows reads two headings', () => {
+    const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: [2026-01-05 Mon 10:00]\n:END:\n`
+    const id = (page: number, row: number) => `99999999-0000-4000-a000-${String(page * 10 + row).padStart(12, '0')}`
+    const pages: string[] = []
+    for (let page = 1; page <= 2000; page++) {
+      pages.push(`*** Page ${page}\n${drawer(id(page, 0))}`)
+      for (let row = 1; row <= 5; row++) pages.push(`**** Row ${row} of page ${page}\n${drawer(id(page, row))}`)
+    }
+    const source = `* Root\n${drawer('00000000-0000-0000-0000-000000000001')}** Home\n${drawer(HOME)}** Library\n${drawer(LIBRARY)}${pages.join('')}`
+    const diff = compareByFiles(
+      texts => {
+        const text = texts.text.replace('* Row 3 of page 1200\n', '* Row 3 of page 1200, edited\n')
+        if (text === texts.text) throw new Error('the month holds no such row')
+        return { ...texts, text }
+      },
+      { text: source, trash: '' },
+    )
+    expect(diff).toBe('')
+    expect(reads.kept).toBe(2)
+    expect(reads.whole).toBe(0)
+  }, 120_000)
 })

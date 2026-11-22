@@ -243,6 +243,11 @@ export class IndexFiles extends IndexWalk {
     return [...files]
   }
 
+  /** Each of `id`'s places: the parent, and the file its line is written in. */
+  placeParents(id: string): Array<{ parent: string; file: string | null }> {
+    return this.places(id).map(p => ({ parent: p.parent, file: this.placeFile(id, p.parent) }))
+  }
+
   /** Whether one of `id`'s places is under the Library, whose place is its canonical one whatever their order. */
   inLibrary(id: string): boolean {
     return this.places(id).some(p => p.parent === LIBRARY_BLOCK_ID)

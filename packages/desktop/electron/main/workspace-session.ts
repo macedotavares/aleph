@@ -26,7 +26,7 @@ import { DB_FILENAME, openDatabase, removeIndex } from './db/index.js'
 import { loadBroadcast, loadFiles } from './org-sync/load-files.js'
 import { behindNote, type BehindEntry } from './services/labels-behind.js'
 import { readLabelsNoteText, renderLabelsNote, writeLabelsNote } from './labels-note.js'
-import { reloadByFiles, reloadByHeading, type Reloaded, type WorkspaceTexts } from './org-sync/reload.js'
+import { reloadByFiles, reloadByHeading, textsInPart, type Reloaded, type WorkspaceTexts } from './org-sync/reload.js'
 import { OrgWriter, labelsBehind, type LabelStep, type LabelsWritten, type RenderedOrg } from './org-sync/org-writer.js'
 import { SnapshotWriter } from './org-sync/snapshot.js'
 import { renderFolder, renderWorkspace } from './org-sync/sync.js'
@@ -2030,6 +2030,14 @@ export function createWorkspaceSession(
       if (!final && [...changed.values()].some(t => t !== null && t.length > 0 && !t.endsWith('\n'))) return 'wait'
       const start = performance.now()
       const pending = dirty || timer !== null
+      // The files the unsaved edit reaches: a read of others takes Aleph's
+      // copies as the text the index holds, with no render and no merge
+      // (EA15b part 4, E52). Null, a render of the whole folder is owed.
+      const reach = pending ? writer.reaching() : null
+      const mine = (paths: ReadonlySet<string>) => pending && (reach === null || [...paths].some(path => reach.has(path)))
+      /** What the last read cut down to the headings that differ, and whether one merged an unsaved edit. */
+      const inPart = { files: 0, headings: 0, kept: 0, ms: 0 }
+      let merged = false
       // A rename's holders not all written: the files keep its old name there (EA15b part 2c).
       const holdersBehind = writer.labelsBehind()
       const records = readOrgFileRecords(db)
@@ -2056,7 +2064,9 @@ export function createWorkspaceSession(
 
       // By heading, in place, reading the changed files and what they ask
       // for (EA12a): what Aleph last wrote to each, and the files as found,
-      // merged with an unsaved edit by heading.
+      // each changed one cut down to the headings that differ (EA15b part
+      // 4), or whole and merged by heading with an unsaved edit that
+      // reaches one of the files read.
       let byHeading: ReturnType<typeof reloadByFiles> | Extract<Reloaded, { ok: false }>
       let conflicts = 0
       try {
@@ -2065,17 +2075,26 @@ export function createWorkspaceSession(
           {
             changed,
             all: new Set([...records.keys(), ...changed.keys()]),
-            texts: paths => {
+            texts: (paths, whole) => {
               const base = last.readAll([...paths].filter(path => records.has(path)))
               for (const [path, text] of base) if (changed.has(path)) baseRead.set(path, text)
               const theirs = withChanges(base, new Map([...changed].filter(([path]) => paths.has(path))))
-              if (!pending) return { before: joinFolder(base).text, after: joinFolder(theirs).text, conflicts: 0 }
+              merged = mine(paths)
+              if (!merged) {
+                const at = performance.now()
+                const part = textsInPart(base, theirs, whole)
+                inPart.files = part.parts.size
+                inPart.headings = part.headings
+                inPart.kept = part.kept
+                inPart.ms += performance.now() - at
+                return { before: joinFolder(part.before).text, after: joinFolder(part.after).text, conflicts: 0, parts: part.parts, ajar: part.ajar }
+              }
               const held = joinFolder(ours(paths)).text
-              const merged = mergeOrg(joinFolder(base).text, held, joinFolder(theirs).text, {
+              const both = mergeOrg(joinFolder(base).text, held, joinFolder(theirs).text, {
                 newId: () => newBlockId(),
                 conflictNote: conflictNote(new Date()),
               })
-              return { before: held, after: merged.text, conflicts: merged.conflicts.length }
+              return { before: held, after: both.text, conflicts: both.conflicts.length }
             },
             trash: { before: pending ? renderTrash(db, carries).text : heldTrash(() => carries), after: trash },
           },
@@ -2111,10 +2130,15 @@ export function createWorkspaceSession(
         semantic?.saved()
         scheduleIdleCheck()
         if (verifyingReloads && !writer.labelsBehind()) verifyReload()
+        if (inPart.files > 0) {
+          console.log(
+            `[org] read ${inPart.files} changed ${inPart.files === 1 ? 'file' : 'files'} in part in ${Math.round(inPart.ms)} ms: ${inPart.kept} of ${inPart.headings} headings`,
+          )
+        }
         console.log(
           `[org] reloaded ${changed.size} ${changed.size === 1 ? 'file' : 'files'} by heading in ${Math.round(performance.now() - start)} ms` +
-            ` (${byHeading.read} of ${records.size} files read, ${byHeading.headings} headings and ${byHeading.lists} lists written, ${byHeading.outside} headings changed outside` +
-            `${pending ? `, merged with an unsaved edit, ${conflicts} conflicts` : ''})`,
+            ` (${byHeading.read} of ${records.size} files read, ${byHeading.whole} whole, in ${byHeading.tries} ${byHeading.tries === 1 ? 'try' : 'tries'}, ${byHeading.headings} headings and ${byHeading.lists} lists written, ${byHeading.outside} headings changed outside` +
+            `${merged ? `, merged with an unsaved edit, ${conflicts} conflicts` : ''})`,
         )
         onReload({
           changed: byHeading.changed,
