@@ -7,6 +7,7 @@
 
 import { app, net } from 'electron'
 import type { Ctx } from './services/context.js'
+import { inLine } from './services/write-line.js'
 import type { PreferenceStore } from './preferences.js'
 import { placeFor, rowsMadeSince, stampMadeAt, type Grain, type LookedUp, type Precision, type Reading } from './services/places.js'
 
@@ -78,7 +79,8 @@ export class Places {
     if (rows.length === 0) return
     try {
       const place = await placeFor(ctx, reading, settings.precision, lookupPlace, lookupCentre)
-      if (place !== null) stampMadeAt(ctx, rows, place)
+      // Stamped after the lookup answered: at its turn, behind a large write that started meanwhile (EA15b part 3).
+      if (place !== null) await inLine(ctx, () => stampMadeAt(ctx, rows, place))
     } catch (err) {
       console.error('[places] the place could not be named:', err)
     }

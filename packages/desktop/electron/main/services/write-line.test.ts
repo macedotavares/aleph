@@ -39,6 +39,8 @@ import {
 } from './paste-rows.js'
 import { copyRows } from './rows-clipboard.js'
 import { setTagExtends } from './tag-extends.js'
+import { forgetTagLineage, lineageOf } from './tag-lineage.js'
+import { isHeld, keptTaking, markTaking, refusedTaking } from './take-away.js'
 import { setTagTask, undoTagTask, undoTagTaskSteps } from './tag-tasks.js'
 import { TrashHeldWatch } from './trash-held.js'
 import { restoreBlocks, restoreBlocksSteps, trashBlocks, trashBlocksSteps } from './trash.js'
@@ -601,5 +603,83 @@ describe('a service as steps leaves what its call in one go leaves', () => {
       expect(tables(made.sliced.db)).toEqual(tables(made.one.db))
     }
     expect(underHome(made.one.db)).toBe(121)
+  })
+})
+
+// --- what a refused write leaves in memory ----------------------------------------
+
+/** `steps`, refused: at its step `at`, or once every step ran, `before` called first as the step that reads and then fails. */
+function refused<T>(steps: WriteSteps<T>, at: number, before: () => void = () => {}): WriteSteps<T> {
+  const inner = steps.steps
+  function* failing(): Generator<number, T, void> {
+    for (let done = 1; ; done++) {
+      const r = inner.next()
+      if (r.done === true || done === at) {
+        before()
+        throw new Error('refused')
+      }
+      yield r.value
+    }
+  }
+  return { ...steps, steps: failing() }
+}
+
+/** A line whose end does what the session's does with a write's memory. */
+function remembering(db: Database): WriteLine {
+  return new WriteLine(
+    {
+      ready: () => true,
+      begin: () => markTaking(db),
+      end: (committed) => {
+        if (committed) return keptTaking(db)
+        forgetTagLineage(db)
+        refusedTaking(db)
+      },
+      changed: () => {},
+      progress: () => {},
+    },
+    { sliceMs: 0 },
+  )
+}
+
+describe('a refused large write leaves no memory of what it wrote', () => {
+  it("a tag's delete refused after its last step: the tags' lineage reads as a fresh build", async () => {
+    const { db, ctx } = project()
+    const before = lineageOf(db, 'kid')
+    expect(before.map((l) => l.tag).sort()).toEqual(['kid', 'work'])
+    // Its last step read the lineage, with #work gone, and then the write was refused.
+    let inside: string[] = []
+    const answer = remembering(db).long(db, refused(deleteTagSteps(ctx, 'work'), Infinity, () => (inside = lineageOf(db, 'kid').map((l) => l.tag))), plain)
+    await expect(answer).rejects.toThrow('refused')
+    expect(inside).toEqual(['kid'])
+    expect(db.prepare("SELECT COUNT(*) FROM block_tags WHERE tag = 'work'").pluck().get()).toBe(61)
+    expect(lineageOf(db, 'kid')).toEqual(before)
+  })
+
+  /** Text from outside Aleph: 60 rows the paste makes. */
+  const pasted: PasteRowsRequest = { target: { kind: 'end', parentId: HOME }, payload: null, text: Array.from({ length: 60 }, (_, i) => `* Pasted ${i}\n`).join(''), asClones: false }
+  const live = (db: Database) =>
+    db.prepare("SELECT COUNT(*) FROM blocks WHERE content LIKE 'Pasted %' AND id NOT IN (SELECT block_id FROM trash)").pluck().get() as number
+
+  it("a paste's undo refused, then its redo refused: the rows held for a redo are as before each, and the undo and the redo still go whole", async () => {
+    const { db, ctx } = index()
+    const { receipt } = pasteRows(ctx, pasted)
+    const line = remembering(db)
+    // The undo, refused at its 40th row: the 39 rows it took away are in the index again, and none is held.
+    await expect(line.long(db, refused(undoPasteRowsSteps(ctx, receipt), 40), plain)).rejects.toThrow('refused')
+    expect(live(db)).toBe(60)
+    expect(receipt.created.filter((r) => isHeld(db, r.blockId))).toHaveLength(0)
+    // So the undo takes every row, and holds each for the redo.
+    undoPasteRows(ctx, receipt)
+    expect(live(db)).toBe(0)
+    expect(receipt.created.filter((r) => isHeld(db, r.blockId))).toHaveLength(60)
+    // The redo, refused at its 40th row: the 39 rows it brought back are gone again, and held again.
+    await expect(line.long(db, refused(redoPasteRowsSteps(ctx, receipt), 40), plain)).rejects.toThrow('refused')
+    expect(live(db)).toBe(0)
+    expect(receipt.created.filter((r) => isHeld(db, r.blockId))).toHaveLength(60)
+    // So the redo brings back every row.
+    redoPasteRows(ctx, receipt)
+    expect(live(db)).toBe(60)
+    expect(receipt.created.filter((r) => isHeld(db, r.blockId))).toHaveLength(0)
   })
 })

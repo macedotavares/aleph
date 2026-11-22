@@ -21,6 +21,10 @@ import { writeFolderText } from './org-sync/test-support.js'
 import { readOrgFileState } from './org-file-state.js'
 import { updateBlock } from './services/blocks.js'
 import { outlineEditSteps } from './services/outline-edit.js'
+import { pasteRows, redoPasteRows, redoPasteRowsSteps, undoPasteRows, undoPasteRowsSteps } from './services/paste-rows.js'
+import { isHeld } from './services/take-away.js'
+import { inLine, type WriteSteps } from './services/write-line.js'
+import { readSettingsJson, readWorkspaceSettings, settingsFromIndex, settingsPath, writeWorkspaceSettings } from './workspace-settings.js'
 import { workspaceIndexDir } from './workspace-index.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
 
@@ -135,6 +139,19 @@ function making(n: number): OutlineEdit {
 const write = (s: WorkspaceSession, edit: OutlineEdit): Promise<OutlineEditAnswer> =>
   ctx(s).line!.long(ctx(s).db, outlineEditSteps(ctx(s), edit), fn => fn())
 
+/** `steps`, refused at its step `at`. */
+function refusedAt<T>(steps: WriteSteps<T>, at: number): WriteSteps<T> {
+  const inner = steps.steps
+  function* failing(): Generator<number, T, void> {
+    for (let done = 1; ; done++) {
+      const r = inner.next()
+      if (r.done === true || done === at) throw new Error('refused')
+      yield r.value
+    }
+  }
+  return { ...steps, steps: failing() }
+}
+
 const underHome = (s: WorkspaceSession) => ctx(s).db.prepare('SELECT COUNT(*) FROM placements WHERE parent_id = ?').pluck().get(HOME) as number
 const pastedIn = (text: string) => [...text.matchAll(/^\*+ pasted row \d+$/gmu)].length
 
@@ -242,6 +259,84 @@ describe('a large write of your own in a session', () => {
     expect(await behind).toBe(121)
     await vi.advanceTimersByTimeAsync(1_500)
     await vi.waitFor(() => expect(pastedIn(home())).toBe(120), { interval: 5, timeout: 4_000 })
+    await vi.advanceTimersByTimeAsync(40_000)
+    expect(divergence()).toBe(false)
+  })
+  it('a settings write made while it runs lands after it, and stays when the write is refused', { timeout: 30_000 }, async () => {
+    const s = start()
+    await settle(s)
+    const { db } = ctx(s)
+    const was = readWorkspaceSettings(folder()).previews
+    // As the window's channel writes them (`aleph:set_previews_on`): at its turn in the line.
+    let rowsThen = -1
+    const set = (on: boolean) =>
+      inLine(ctx(s), () => {
+        rowsThen = underHome(s)
+        return writeWorkspaceSettings(folder(), { previews: { ...was, on } })
+      })
+    // A write that commits: the settings go in once its 120 rows are all there.
+    const answer = write(s, making(120))
+    await vi.advanceTimersByTimeAsync(200)
+    expect(db.inTransaction).toBe(true)
+    const first = set(!was.on)
+    expect(first).toBeInstanceOf(Promise)
+    expect(settingsFromIndex(db).previews.on).toBe(was.on)
+    await vi.advanceTimersByTimeAsync(600)
+    await answer
+    expect((await first).previews.on).toBe(!was.on)
+    expect(rowsThen).toBe(121)
+    expect(settingsFromIndex(db).previews.on).toBe(!was.on)
+
+    // A write that is refused: the settings written behind it stay.
+    const edit = making(300)
+    edit.ops[199] = { kind: 'trash', blockId: newBlockId(), placementId: randomUUID(), parentId: HOME }
+    const refused = expect(write(s, edit)).rejects.toThrow(/The row moved since the edit was made/u)
+    await vi.advanceTimersByTimeAsync(300)
+    expect(db.inTransaction).toBe(true)
+    const second = set(was.on)
+    expect(settingsFromIndex(db).previews.on).toBe(!was.on)
+    await vi.advanceTimersByTimeAsync(1_000)
+    await refused
+    expect((await second).previews.on).toBe(was.on)
+    // Written after the rollback, to the index as the write left it: 121 rows.
+    expect(rowsThen).toBe(121)
+    expect(settingsFromIndex(db).previews.on).toBe(was.on)
+    // And they reach the folder's file, as any change of the settings does.
+    await vi.advanceTimersByTimeAsync(3_000)
+    expect(readSettingsJson(JSON.parse(readFileSync(settingsPath(folder()), 'utf8'))).previews.on).toBe(was.on)
+    await vi.advanceTimersByTimeAsync(40_000)
+    expect(divergence()).toBe(false)
+  })
+
+  it("a refused undo and a refused redo leave the rows held for a redo as they were: the paste's undo and redo still go whole", { timeout: 30_000 }, async () => {
+    const s = start()
+    await settle(s)
+    const { db } = ctx(s)
+    const text = Array.from({ length: 150 }, (_, i) => `* pasted row ${i + 1}\n`).join('')
+    const { receipt } = pasteRows(ctx(s), { target: { kind: 'end', parentId: HOME }, payload: null, text, asClones: false })
+    await vi.advanceTimersByTimeAsync(1_500)
+    expect(pastedIn(home())).toBe(150)
+    const large = async <T,>(steps: WriteSteps<T>) => {
+      const refused = expect(ctx(s).line!.long(db, steps, fn => fn())).rejects.toThrow('refused')
+      await vi.advanceTimersByTimeAsync(1_000)
+      await refused
+    }
+    const held = () => receipt.created.filter(r => isHeld(db, r.blockId)).length
+    // The undo refused at its 100th row: every row is in the index again, and none is held.
+    await large(refusedAt(undoPasteRowsSteps(ctx(s), receipt), 100))
+    expect(underHome(s)).toBe(151)
+    expect(held()).toBe(0)
+    undoPasteRows(ctx(s), receipt)
+    expect(underHome(s)).toBe(1)
+    expect(held()).toBe(150)
+    // The redo refused at its 100th row: the rows it brought back are gone again, and held again.
+    await large(refusedAt(redoPasteRowsSteps(ctx(s), receipt), 100))
+    expect(underHome(s)).toBe(1)
+    expect(held()).toBe(150)
+    redoPasteRows(ctx(s), receipt)
+    expect(underHome(s)).toBe(151)
+    await vi.advanceTimersByTimeAsync(1_500)
+    expect(pastedIn(home())).toBe(150)
     await vi.advanceTimersByTimeAsync(40_000)
     expect(divergence()).toBe(false)
   })

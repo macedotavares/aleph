@@ -100,6 +100,38 @@ export function beginTaking(db: Database): void {
   stepsOf(db).now += 1
 }
 
+/** The rows held and their steps, as a large write found them. */
+const marks = new WeakMap<Database, { rows: Map<string, TakenRows>; of: Map<string, number> }>()
+
+/**
+ * A large write of your own begins (EA15b part 3, `write-line.ts`): the rows
+ * held for a redo are noted as they stand. The write may take rows away, or
+ * bring held ones back, and a rollback puts every one of them where it was
+ * in the index, so `refusedTaking` puts what is held back as it was too.
+ */
+export function markTaking(db: Database): void {
+  marks.set(db, { rows: new Map(heldOf(db)), of: new Map(stepsOf(db).of) })
+}
+
+/** The write committed: what it took and brought back stands. */
+export function keptTaking(db: Database): void {
+  marks.delete(db)
+}
+
+/**
+ * The write was refused and rolled back: the rows it began holding are let
+ * go, since the index holds them again, and the rows it brought back are
+ * held again, since the index lost them again. A redo then finds what it
+ * found before the write.
+ */
+export function refusedTaking(db: Database): void {
+  const mark = marks.get(db)
+  if (mark === undefined) return
+  marks.delete(db)
+  held.set(db, mark.rows)
+  stepsOf(db).of = mark.of
+}
+
 function heldOf(db: Database): Map<string, TakenRows> {
   let map = held.get(db)
   if (map === undefined) held.set(db, (map = new Map()))

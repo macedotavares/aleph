@@ -18,6 +18,7 @@
 
 import type { Database } from 'better-sqlite3'
 import type { LongWriteKind, LongWriteProgress } from '@aleph/shared'
+import type { Ctx } from './context.js'
 
 /**
  * A write as steps. Each `yield` is a place it may pause, and gives how
@@ -36,6 +37,16 @@ export function runSteps<T>(steps: Generator<number, T, void>): T {
   let r = steps.next()
   while (r.done !== true) r = steps.next()
   return r.value
+}
+
+/**
+ * `go` at its turn in the workspace's line, or at once where the index has
+ * none (a test, a past version). For a write made outside `aleph:invoke`,
+ * or after an `await`: without it the write could land inside a large
+ * write's transaction, and go with it at a refusal.
+ */
+export function inLine<T>(ctx: Ctx, go: () => T): T | Promise<Awaited<T>> {
+  return ctx.line === undefined ? go() : ctx.line.turn(go)
 }
 
 const fromEnv = (name: string, otherwise: number): number => {

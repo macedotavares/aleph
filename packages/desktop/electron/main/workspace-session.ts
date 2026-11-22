@@ -38,6 +38,8 @@ import type { SemanticIndex } from './services/semantic-search.js'
 import { graphOwed, keepGraph, settleGraph, takeGraphDelta } from './services/graph-kept.js'
 import { asDevice, changeSeq, inWindow, notifyGraphChanged, sendChangeSet, sendEverything, sendLists, sendLongWrite, sendMeaning, sendSearchResults, setChangeSource } from './ipc/graph-changed.js'
 import { WriteLine } from './services/write-line.js'
+import { forgetTagLineage } from './services/tag-lineage.js'
+import { keptTaking, markTaking, refusedTaking } from './services/take-away.js'
 import { ChangeSets } from './change-sets.js'
 import type { Applied } from './document/applier.js'
 import { WorkspaceDocument, joinWaiting } from './document/document.js'
@@ -965,11 +967,23 @@ export function createWorkspaceSession(
       begin: () => {
         writing = true
         document?.park()
+        // No whole run starts on the search thread until it ends: the thread
+        // reads committed rows alone, and would miss the slices made so far.
+        searches.hold()
+        lists.hold()
+        // The rows held for a redo, as they stand: a rollback puts them back so.
+        markTaking(db)
       },
       end: committed => {
         writing = false
         document?.unpark()
+        if (committed) keptTaking(db)
         if (!committed) {
+          // What a step kept in memory of the rows it wrote went with them:
+          // the tags' lineage, read inside the transaction, and the rows an
+          // undo began holding or a redo brought back.
+          forgetTagLineage(db)
+          refusedTaking(db)
           // What its slices told the kept views and the windows never was: all read again.
           changes.drain()
           searches.clear()
@@ -987,6 +1001,9 @@ export function createWorkspaceSession(
             }
           }
         }
+        // The runs that waited start now, on the write committed or rolled back.
+        searches.unhold()
+        lists.unhold()
         afterTaking()
       },
       changed: () => {
@@ -2580,7 +2597,10 @@ export function createWorkspaceSession(
       write: next => {
         if (writeSettingsToIndex(db, next, Date.now())) requestOrgSync()
       },
-      check: () => copies.checkSettings(),
+      // Checking writes the index: a large write of your own in slices goes first, and the next ask checks (EA15b part 3).
+      check: () => {
+        if (!writing) copies.checkSettings()
+      },
     })
 
     current = {

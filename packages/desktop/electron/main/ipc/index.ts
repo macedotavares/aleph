@@ -43,7 +43,7 @@ import {
 } from '@aleph/shared'
 import { forgetLinkPreview, linkPreview } from '../link-preview.js'
 import { asWindow, changeSeq, currentWindow, sendChangeSet } from './graph-changed.js'
-import { LONG_ROWS, type WriteSteps } from '../services/write-line.js'
+import { LONG_ROWS, inLine, type WriteSteps } from '../services/write-line.js'
 import { outlineEditSteps } from '../services/outline-edit.js'
 import { deleteRenderingsSteps } from '../services/delete-rendering.js'
 import { restoreBlocksSteps, trashBlocksSteps } from '../services/trash.js'
@@ -159,6 +159,10 @@ export function registerIpc(deps: IpcDeps): void {
   // write of your own runs in slices, every call waits in the open
   // workspace's line and runs after it, in the order made, so no answer
   // holds half a write. With no workspace open a call runs at once.
+  // The channels below that read or write the open workspace's index outside
+  // `aleph:invoke` (its settings, an attachment's links, a kept page, a place,
+  // the graph kept or let go) take the same turn; what one writes after an
+  // `await` takes a turn of its own then (`inLine`).
   const inTurn = <T,>(go: () => T): T | Promise<Awaited<T>> => {
     const line = deps.getCtx()?.line
     return line === undefined ? go() : line.turn(go)
@@ -385,16 +389,18 @@ export function registerIpc(deps: IpcDeps): void {
     if (!settingsEqual(before, now)) tellWindows(now)
     return now
   })
-  ipcMain.handle('aleph:set_workspace_settings', (_e, patch: Partial<WorkspaceSettings>) => {
-    const dir = openDir()
-    if (dir === null || patch === null || typeof patch !== 'object') return DEFAULT_WORKSPACE_SETTINGS
-    // The home zone is the open's (docs/plans/home-time-zone.md): a window
-    // never changes it, since the files' times would read in another zone.
-    const { timeZone: _zone, ...sections } = patch
-    const next = writeWorkspaceSettings(dir, sections)
-    tellWindows(next)
-    return next
-  })
+  ipcMain.handle('aleph:set_workspace_settings', (_e, patch: Partial<WorkspaceSettings>) =>
+    inTurn(() => {
+      const dir = openDir()
+      if (dir === null || patch === null || typeof patch !== 'object') return DEFAULT_WORKSPACE_SETTINGS
+      // The home zone is the open's (docs/plans/home-time-zone.md): a window
+      // never changes it, since the files' times would read in another zone.
+      const { timeZone: _zone, ...sections } = patch
+      const next = writeWorkspaceSettings(dir, sections)
+      tellWindows(next)
+      return next
+    }),
+  )
   ipcMain.handle('aleph:forget_recent_workspace', (_e, path: string) =>
     forgetRecentWorkspace(deps.appDataDir, path),
   )
@@ -427,27 +433,33 @@ export function registerIpc(deps: IpcDeps): void {
   })
   // The Storage section (A3): what assets/ holds, and the one deleter —
   // unused files recomputed at action time and moved to the OS trash.
-  ipcMain.handle('aleph:asset_storage_stats', () => {
-    const dir = deps.getWorkspaceDir()
-    const ctx = deps.getCtx()
-    if (dir === null || ctx === null) return { files: 0, bytes: 0, unused: [] }
-    return assetStorageStats(dir, ctx.db)
-  })
-  ipcMain.handle('aleph:trash_unused_assets', async () => {
-    const dir = deps.getWorkspaceDir()
-    const ctx = deps.getCtx()
-    if (dir === null || ctx === null) throw AppError.invalidInput('No workspace is open')
-    return trashUnusedAssets(dir, ctx.db, (file) => shell.trashItem(file))
-  })
-  ipcMain.handle('aleph:rename_asset', (_e, relPath: string, newName: string): RenamedAsset => {
-    const dir = deps.getWorkspaceDir()
-    if (dir === null) throw AppError.invalidInput('No workspace is open')
-    const renamed = renameAsset(dir, relPath, newName)
-    // Every link to the file follows it, and its widths (./services/asset-links.ts).
-    const ctx = deps.getCtx()
-    const touched = ctx !== null ? relinkAsset(ctx, relPath, renamed.relPath) : []
-    return { ...renamed, touched }
-  })
+  ipcMain.handle('aleph:asset_storage_stats', () =>
+    inTurn(() => {
+      const dir = deps.getWorkspaceDir()
+      const ctx = deps.getCtx()
+      if (dir === null || ctx === null) return { files: 0, bytes: 0, unused: [] }
+      return assetStorageStats(dir, ctx.db)
+    }),
+  )
+  ipcMain.handle('aleph:trash_unused_assets', () =>
+    inTurn(async () => {
+      const dir = deps.getWorkspaceDir()
+      const ctx = deps.getCtx()
+      if (dir === null || ctx === null) throw AppError.invalidInput('No workspace is open')
+      return trashUnusedAssets(dir, ctx.db, (file) => shell.trashItem(file))
+    }),
+  )
+  ipcMain.handle('aleph:rename_asset', (_e, relPath: string, newName: string) =>
+    inTurn((): RenamedAsset => {
+      const dir = deps.getWorkspaceDir()
+      if (dir === null) throw AppError.invalidInput('No workspace is open')
+      const renamed = renameAsset(dir, relPath, newName)
+      // Every link to the file follows it, and its widths (./services/asset-links.ts).
+      const ctx = deps.getCtx()
+      const touched = ctx !== null ? relinkAsset(ctx, relPath, renamed.relPath) : []
+      return { ...renamed, touched }
+    }),
+  )
   ipcMain.handle('aleph:open_asset', (_e, relPath: string) => {
     const file = requireAsset(deps, relPath)
     return shell.openPath(file)
@@ -533,10 +545,12 @@ export function registerIpc(deps: IpcDeps): void {
   // and the kept page made through the services in one transaction.
   ipcMain.handle('aleph:keep_page_estimate', (_e, url: string) => estimateKeep(url))
   // The kept pages of a link's address, the newest first: its toolbar's Open page.
-  ipcMain.handle('aleph:kept_pages_of', (_e, url: string): KeptPageRef[] => {
-    const ctx = deps.getCtx()
-    return ctx === null ? [] : keptPagesOf(ctx, url)
-  })
+  ipcMain.handle('aleph:kept_pages_of', (_e, url: string) =>
+    inTurn((): KeptPageRef[] => {
+      const ctx = deps.getCtx()
+      return ctx === null ? [] : keptPagesOf(ctx, url)
+    }),
+  )
   ipcMain.handle('aleph:keep_page', async (event, request: { url: string; title: string; parts: KeepParts }): Promise<KeptPage> => {
     const ctx = deps.getCtx()
     const dir = deps.getWorkspaceDir()
@@ -611,7 +625,8 @@ export function registerIpc(deps: IpcDeps): void {
     }
     await Promise.all(jobs)
     if (blocks === null && copy === null && picture === null && archived.length === 0) return { pageId: null, title, failed }
-    const made = makeKeptPage(ctx, { url, title, blocks, copy, picture, archived })
+    // Made once its parts answered: at its turn, behind a large write that started meanwhile (EA15b part 3).
+    const made = await inLine(ctx, () => makeKeptPage(ctx, { url, title, blocks, copy, picture, archived }))
     return { ...made, failed }
   })
   // Settings › Places (docs/plans/where-made.md): this Mac's, and the window's reading.
@@ -623,13 +638,15 @@ export function registerIpc(deps: IpcDeps): void {
     await shell.openExternal(LOCATION_SETTINGS_URL)
     return true
   })
-  ipcMain.handle('aleph:name_place_here', async (_e, name: string) => {
-    const ctx = deps.getCtx()
-    const reading = deps.places?.current() ?? null
-    if (ctx === null || reading === null) throw AppError.invalidInput('Aleph doesn’t know where this computer is yet.')
-    const around = await placeFor(ctx, reading, 'neighbourhood', lookupPlace, lookupCentre).catch(() => null)
-    return namePlaceHere(ctx, name, reading, 150, around)
-  })
+  ipcMain.handle('aleph:name_place_here', (_e, name: string) =>
+    inTurn(async () => {
+      const ctx = deps.getCtx()
+      const reading = deps.places?.current() ?? null
+      if (ctx === null || reading === null) throw AppError.invalidInput('Aleph doesn’t know where this computer is yet.')
+      const around = await placeFor(ctx, reading, 'neighbourhood', lookupPlace, lookupCentre).catch(() => null)
+      return inLine(ctx, () => namePlaceHere(ctx, name, reading, 150, around))
+    }),
+  )
   // The Map (docs/plans/map-section.md): whether it draws detail from the
   // web, this Mac's, and what it keeps of it. A change reaches every window,
   // whose map draws from the web or stops at once.
@@ -646,14 +663,16 @@ export function registerIpc(deps: IpcDeps): void {
   // it is built from the index before the answer, each node where it was. A
   // change reaches every window, which drops or brings back every way to it.
   ipcMain.handle('aleph:get_features', () => readFeatures(deps.preferences?.get().features))
-  ipcMain.handle('aleph:set_features', (_e, patch: unknown) => {
-    const next = readFeatures({ ...readFeatures(deps.preferences?.get().features), ...(patch !== null && typeof patch === 'object' ? patch : {}) })
-    deps.preferences?.set({ features: next })
-    const ctx = deps.getCtx()
-    if (ctx !== null) keepGraph(ctx.db, next.graph)
-    for (const win of BrowserWindow.getAllWindows()) win.webContents.send('aleph:features-changed', next)
-    return next
-  })
+  ipcMain.handle('aleph:set_features', (_e, patch: unknown) =>
+    inTurn(() => {
+      const next = readFeatures({ ...readFeatures(deps.preferences?.get().features), ...(patch !== null && typeof patch === 'object' ? patch : {}) })
+      deps.preferences?.set({ features: next })
+      const ctx = deps.getCtx()
+      if (ctx !== null) keepGraph(ctx.db, next.graph)
+      for (const win of BrowserWindow.getAllWindows()) win.webContents.send('aleph:features-changed', next)
+      return next
+    }),
+  )
   // The map's search of the world (part 4): Photon, after the yes; and a
   // place it found added to yours, named above by the lookup Places uses.
   const worldOn = () => readMapSettings(deps.preferences?.get().map).world === 'on'
@@ -667,14 +686,16 @@ export function registerIpc(deps: IpcDeps): void {
       return res.json()
     }, 'Aleph')
   })
-  ipcMain.handle('aleph:add_world_place', async (_e, pick: WorldPlace) => {
-    const ctx = deps.getCtx()
-    if (ctx === null) throw AppError.invalidInput('No workspace is open')
-    if (!worldOn()) throw AppError.invalidInput('Searching places in the world is off')
-    const valid = typeof pick?.name === 'string' && pick.name.trim() !== '' && Number.isFinite(pick.lat) && Number.isFinite(pick.lon)
-    if (!valid) throw AppError.invalidInput('Not a place')
-    return addWorldPlace(ctx, { ...pick, name: pick.name.trim() }, lookupPlace, lookupCentre)
-  })
+  ipcMain.handle('aleph:add_world_place', (_e, pick: WorldPlace) =>
+    inTurn(async () => {
+      const ctx = deps.getCtx()
+      if (ctx === null) throw AppError.invalidInput('No workspace is open')
+      if (!worldOn()) throw AppError.invalidInput('Searching places in the world is off')
+      const valid = typeof pick?.name === 'string' && pick.name.trim() !== '' && Number.isFinite(pick.lat) && Number.isFinite(pick.lon)
+      if (!valid) throw AppError.invalidInput('Not a place')
+      return addWorldPlace(ctx, { ...pick, name: pick.name.trim() }, lookupPlace, lookupCentre)
+    }),
+  )
   ipcMain.handle('aleph:map_offline', () => deps.mapPieces?.()?.isOffline() ?? false)
   ipcMain.handle('aleph:clear_map_kept', () => deps.mapPieces?.()?.clear() ?? { pieces: 0, bytes: 0 })
   // Settings › Connections (docs/plans/mcp-and-api.md).
@@ -697,28 +718,32 @@ export function registerIpc(deps: IpcDeps): void {
   // link's preview, read for a card a window shows. They are the workspace's
   // settings: a change made in one window, quick capture's included, shows
   // in all (2026-10-11).
-  ipcMain.handle('aleph:set_preview_site', (_e, site: string, answer: boolean | null) => {
-    const dir = openDir()
-    if (dir === null || typeof site !== 'string' || site === '') return null
-    const next = updateWorkspaceSettings(dir, ({ previews }) => {
-      const sites = { ...previews.sites }
-      if (answer === null) delete sites[site]
-      else sites[site] = answer === true
-      return { previews: { ...previews, sites } }
-    })
-    tellWindows(next)
-    return next
-  })
+  ipcMain.handle('aleph:set_preview_site', (_e, site: string, answer: boolean | null) =>
+    inTurn(() => {
+      const dir = openDir()
+      if (dir === null || typeof site !== 'string' || site === '') return null
+      const next = updateWorkspaceSettings(dir, ({ previews }) => {
+        const sites = { ...previews.sites }
+        if (answer === null) delete sites[site]
+        else sites[site] = answer === true
+        return { previews: { ...previews, sites } }
+      })
+      tellWindows(next)
+      return next
+    }),
+  )
   ipcMain.handle('aleph:link_preview', (_e, url: string) => linkPreview(String(url)))
   ipcMain.handle('aleph:forget_link_preview', (_e, url: string) => forgetLinkPreview(String(url)))
   // A site's icon, before each of its links' pills, where it shows (`siteIconShows`, docs/plans/web-link-pill.md).
   ipcMain.handle('aleph:site_icon', (_e, site: string) => siteIcon(deps.appDataDir, previews(), String(site)))
   // Settings › Previews' switch (docs/plans/web-link-pill.md): a link gets its preview automatically, from every site not switched off.
-  ipcMain.handle('aleph:set_previews_on', (_e, on: boolean) => {
-    const dir = openDir()
-    if (dir === null) return null
-    const next = updateWorkspaceSettings(dir, ({ previews }) => ({ previews: { ...previews, on: on === true } }))
-    tellWindows(next)
-    return next
-  })
+  ipcMain.handle('aleph:set_previews_on', (_e, on: boolean) =>
+    inTurn(() => {
+      const dir = openDir()
+      if (dir === null) return null
+      const next = updateWorkspaceSettings(dir, ({ previews }) => ({ previews: { ...previews, on: on === true } }))
+      tellWindows(next)
+      return next
+    }),
+  )
 }

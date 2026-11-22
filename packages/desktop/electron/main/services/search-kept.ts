@@ -179,6 +179,9 @@ export class SearchKeeper {
   private readonly margin: number
   private readonly movedRows: number
   private readonly runs: WholeRuns | null
+  /** Resolved once the large write that holds the thread's runs back has ended; null with none running. */
+  private held: Promise<void> | null = null
+  private unheld: (() => void) | null = null
 
   /**
    * `runs`: where a whole run goes, the search thread; without it, here.
@@ -190,6 +193,28 @@ export class SearchKeeper {
     this.runs = runs
     this.margin = margin
     this.movedRows = movedRows
+  }
+
+  /**
+   * A large write of your own runs in slices (EA15b part 3,
+   * `write-line.ts`): until it ends, no whole run starts on the search
+   * thread, a first one or one that runs again. The thread reads through a
+   * connection of its own, which sees committed rows alone, so a run begun
+   * in the middle of the write would read the index from before it and miss
+   * the slices already made, which its `since` no longer names. A run out
+   * when the write began stands: its `since` names every slice. `unhold`
+   * lets the runs that waited start, on the write committed or rolled back.
+   */
+  hold(): void {
+    if (this.held !== null) return
+    this.held = new Promise((resolve) => (this.unheld = resolve))
+  }
+
+  unhold(): void {
+    const go = this.unheld
+    this.held = null
+    this.unheld = null
+    go?.()
   }
 
   /**
@@ -459,6 +484,11 @@ export class SearchKeeper {
     running.done = (async (): Promise<Kept | 'nothing' | null> => {
       try {
         for (let tries = 0; tries < 3; tries++) {
+          // A run on the thread waits for a large write to end (`hold`): what
+          // it reads is then what the session's connection holds, and `since`
+          // starts from there.
+          while (this.runs !== null && this.held !== null) await this.held
+          if (generation !== this.generation) return null
           running.since.clear()
           running.again = false
           // A clause by meaning asks the worker for its pool, which it keeps.

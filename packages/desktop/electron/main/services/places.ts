@@ -10,6 +10,7 @@
 // one. Nothing here reaches the web: `lookup` does, and asks first.
 
 import type { Ctx } from './context.js'
+import { inLine } from './write-line.js'
 import { addPropertyValue, addTagProperty, createBlock, getPropertyDefinitions, getTagSchema, updatePropertyDefinition } from './blocks.js'
 import { addOwnTag, ownField, ownFieldId, ownTagName } from './own-roles.js'
 import { fieldRowId } from './tag-fields.js'
@@ -172,12 +173,15 @@ export async function placeFor(ctx: Ctx, reading: Reading, precision: Precision,
     name === undefined || name.trim() === '' ? [] : [[grain, name.trim()]],
   )
   const at = await centresFor(ctx, grains, reading, centre)
-  return ctx.db.transaction(() => {
-    const field = partOfField(ctx)
-    let parent: string | null = null
-    for (const [grain, name] of grains) parent = placeNamed(ctx, name, parent, at.get(grain) ?? reading, GRAIN_RADIUS[grain], field)
-    return parent
-  })()
+  // Made after the lookups answered: at its turn, behind a large write that started meanwhile (EA15b part 3).
+  return inLine(ctx, () =>
+    ctx.db.transaction(() => {
+      const field = partOfField(ctx)
+      let parent: string | null = null
+      for (const [grain, name] of grains) parent = placeNamed(ctx, name, parent, at.get(grain) ?? reading, GRAIN_RADIUS[grain], field)
+      return parent
+    })(),
+  )
 }
 
 /**
@@ -269,7 +273,8 @@ export async function addWorldPlace(ctx: Ctx, pick: WorldPlace, lookup: Lookup, 
     return name === undefined || name === '' || name === pick.name ? [] : [[grain, name]]
   })
   const at = await centresFor(ctx, chain, reading, centre)
-  return ctx.db.transaction(() => {
+  // Made after the lookups answered: at its turn, behind a large write that started meanwhile (EA15b part 3).
+  return inLine(ctx, () => ctx.db.transaction(() => {
     const field = partOfField(ctx)
     const made: string[] = []
     let parent: string | null = null
@@ -288,7 +293,7 @@ export async function addWorldPlace(ctx: Ctx, pick: WorldPlace, lookup: Lookup, 
     made.push(id)
     ctx.requestOrgSync()
     return { id, made }
-  })()
+  })())
 }
 
 /** A place you name where you stand (Home, Work): part of what the lookup names there, the given radius. */

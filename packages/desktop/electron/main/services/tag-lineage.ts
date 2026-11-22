@@ -57,6 +57,16 @@ function cached(db: Database): Cached {
   return fresh
 }
 
+/**
+ * A transaction rolled back: `total_changes()` keeps counting the rows it
+ * changed, so a graph read inside it would still pass for current. The
+ * session lets it go when a large write is refused (EA15b part 3,
+ * `write-line.ts`), and the next read builds it from the index.
+ */
+export function forgetTagLineage(db: Database): void {
+  cache.delete(db)
+}
+
 function readGraph(db: Database): TagGraph {
   return cached(db).graph
 }
