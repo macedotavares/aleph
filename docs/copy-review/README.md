@@ -7,7 +7,11 @@ its words today (Current), the words proposed for it (Proposed), and why.
 The proposals follow [voice-and-words.md](../voice-and-words.md).
 
 - [01-welcome-and-first-run.csv](01-welcome-and-first-run.csv): the Welcome
-  screen, opening and switching workspaces, and the first-run tips.
+  screen, opening and switching workspaces, and the first-run tips. Never
+  answered: at your word of 2026-11-21 this pass goes without review, and
+  section 1 was applied on 2026-11-22 from new proposals, kept in the
+  audit's Proposed column ([copy-audit.md](../copy-audit.md)). The file
+  stays as the first draft.
 
 ## What to fill in
 

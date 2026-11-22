@@ -434,7 +434,7 @@ export function registerIpc(deps: IpcDeps): void {
     if (dir === null) throw AppError.invalidInput('No workspace is open')
     // From quick capture's window, which would go at the dialog's focus.
     const result = await overCapture(e.sender, () => dialog.showOpenDialog({
-      title: 'Attach a file',
+      title: 'Attach files',
       buttonLabel: 'Attach',
       properties: ['openFile', 'multiSelections'],
     }))

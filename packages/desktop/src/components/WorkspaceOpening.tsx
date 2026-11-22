@@ -10,32 +10,39 @@ import { workspaceName } from '@aleph/shared'
 export function WorkspaceOpening({ status }: { status: WorkspaceStatus }) {
   const name = status.dir !== null ? workspaceName(status.dir) : 'your workspace'
   const progress = status.progress
-  const count = progress?.done !== undefined && progress.total !== undefined ? ` — ${progress.done} of ${progress.total}` : ''
+  // No step sends a count yet: EA15d gives one its unit when it does.
+  const count =
+    progress?.done !== undefined && progress.total !== undefined
+      ? `: ${progress.done.toLocaleString('en')} of ${progress.total.toLocaleString('en')}`
+      : ''
   return (
     <div className="workspace-setup">
       <div className="workspace-setup-card">
         <h1 className="workspace-setup-title">Opening {name}…</h1>
         <p className="workspace-setup-sub">
           {phaseCopy(progress?.phase)}
-          {count}
+          {count}…
         </p>
       </div>
     </div>
   )
 }
 
-/** The job's phase, in the window's words. */
+/**
+ * The job's phase, in the window's words (docs/voice-and-words.md): a status
+ * in progress, whose ellipsis the line adds after its count.
+ */
 function phaseCopy(phase: string | undefined): string {
   switch (phase) {
     case 'history':
-      return 'Reading its history.'
+      return 'Reading its earlier versions'
     case 'load':
-      return 'Reading your files and building the index.'
+      return 'Reading your notes'
     case 'join':
-      return 'Reading your other devices’ changes.'
+      return 'Reading your other devices’ changes'
     case 'write':
-      return 'Writing the files.'
+      return 'Writing your other devices’ changes into the files'
     default:
-      return 'Building the index.'
+      return 'Getting the workspace ready'
   }
 }

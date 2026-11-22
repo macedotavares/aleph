@@ -575,12 +575,12 @@ index, the vectors and the activity log stay in app data.
   link, a task, a search node), and today's day node pointing to them
   (`docs/plans/first-run-tips.md`). Any later workspace starts empty. A
   configured folder that has moved or gone, or holds no `home.org`, shows
-  "Workspace not found" with the same choices. A file in the folder the
+  "Can’t find the workspace" with the same choices. A file in the folder the
   layout doesn't name is left out, and named in a toast (§3.2).
 - **One copy per workspace.** A second launch of Aleph brings the open
   window forward. A second copy with its own data directory (a dev build
-  beside the packaged app) finds the workspace locked and shows "Workspace
-  already open", with "Try again". The lock is keyed by the workspace
+  beside the packaged app) finds the workspace locked and shows "Open in
+  another copy of Aleph", with "Try again". The lock is keyed by the workspace
   folder's real path and kept in the system's temp folder, never in the
   workspace folder;
   a lock left by a crash is taken over.
@@ -4234,9 +4234,9 @@ ones given. The palette offers "Quick capture" too.
 ### 13.2 Launch and the Default View
 
 At launch the app reads its config. With no workspace it shows "Welcome to
-Aleph", with a missing one "Workspace not found", with one open in another
-copy "Workspace already open", and with one it can't load "Couldn't read the
-workspace" (§4.2). Otherwise it opens the workspace's index, caught up with
+Aleph", with a missing one "Can’t find the workspace", with one open in
+another copy "Open in another copy of Aleph", and with one it can't load
+"Couldn’t read the workspace" (§4.2). Otherwise it opens the workspace's index, caught up with
 the file (§3.2), and opens on today's day node. The window opens where it
 was left, at the size it had, maximized if it was (kept in
 `window-state.json` beside `config.json`); the first time, or when the

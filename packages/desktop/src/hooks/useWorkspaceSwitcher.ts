@@ -1,9 +1,15 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { RecentWorkspace } from '@aleph/shared'
 import { workspaceService } from '../services/workspace-service.js'
+import { errorWords } from '../lib/error-words.js'
 
-function message(e: unknown): string {
-  return e instanceof Error ? e.message : String(e)
+// What each action says when the main process gives no words of its own. Its
+// own sentence reaches the screen without the bridge's prefix (`errorWords`).
+const FAILED = {
+  open: 'Aleph couldn’t open the workspace.',
+  create: 'Aleph couldn’t create the workspace.',
+  forget: 'Aleph couldn’t remove the workspace from the list.',
+  reveal: 'Aleph couldn’t show the workspace’s folder.',
 }
 
 /**
@@ -31,7 +37,7 @@ export function useWorkspaceSwitcher() {
 
   useEffect(reload, [reload])
 
-  const run = useCallback(async (pick: () => Promise<string | null>, act: (p: string) => Promise<void>) => {
+  const run = useCallback(async (pick: () => Promise<string | null>, act: (p: string) => Promise<void>, failed: string) => {
     setError(null)
     try {
       const path = await pick()
@@ -40,20 +46,20 @@ export function useWorkspaceSwitcher() {
       await act(path)
     } catch (e) {
       setBusy(false)
-      setError(message(e))
+      setError(errorWords(e, failed))
     }
   }, [])
 
   const switchTo = useCallback(
-    (dir: string) => run(() => Promise.resolve(dir), d => workspaceService.open(d)),
+    (dir: string) => run(() => Promise.resolve(dir), d => workspaceService.open(d), FAILED.open),
     [run],
   )
   const openExisting = useCallback(
-    () => run(() => workspaceService.pickExisting(), d => workspaceService.open(d)),
+    () => run(() => workspaceService.pickExisting(), d => workspaceService.open(d), FAILED.open),
     [run],
   )
   const createNew = useCallback(
-    () => run(() => workspaceService.pickNewFolder(), d => workspaceService.create(d)),
+    () => run(() => workspaceService.pickNewFolder(), d => workspaceService.create(d), FAILED.create),
     [run],
   )
   const forget = useCallback(async (path: string) => {
@@ -62,7 +68,7 @@ export function useWorkspaceSwitcher() {
       await workspaceService.forgetRecent(path)
       setRecents(list => list.filter(r => r.path !== path))
     } catch (e) {
-      setError(message(e))
+      setError(errorWords(e, FAILED.forget))
     }
   }, [])
 
@@ -71,7 +77,7 @@ export function useWorkspaceSwitcher() {
     try {
       await workspaceService.reveal(path)
     } catch (e) {
-      setError(message(e))
+      setError(errorWords(e, FAILED.reveal))
     }
   }, [])
 

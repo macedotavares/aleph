@@ -159,4 +159,21 @@ describe('WorkspaceMenu', () => {
     expect(menu()).not.toBeNull()
     expect(screen.getByRole('alert').textContent).toContain('holds no .org file')
   })
+
+  it('shows the main process’s sentence alone, with the bridge’s prefix taken off', async () => {
+    const said = 'This folder holds no home.org, so it isn’t an Aleph workspace. Choose a folder Aleph made, or create a new workspace.'
+    service.open.mockRejectedValue(
+      new Error(`Error invoking remote method 'aleph:open_workspace_dir': AppError: InvalidInput: ${said}`),
+    )
+    await openMenu()
+    await act(async () => press(row('notes')))
+    expect(screen.getByRole('alert').textContent).toBe(said)
+  })
+
+  it('says what failed when the main process gives no words', async () => {
+    service.open.mockRejectedValue(new Error(''))
+    await openMenu()
+    await act(async () => press(row('notes')))
+    expect(screen.getByRole('alert').textContent).toBe('Aleph couldn’t open the workspace.')
+  })
 })

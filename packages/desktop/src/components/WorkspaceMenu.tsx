@@ -122,7 +122,7 @@ export function WorkspaceMenu({ path }: { path: string | null }) {
           <span className="sidebar-workspace-trigger-emoji" aria-hidden="true">{settings.emoji}</span>
         )}
         <span className="sidebar-workspace-trigger-name">
-          {busy ? 'Loading…' : path ? workspaceDisplayName(path, settings) : 'No workspace'}
+          {busy ? 'Opening…' : path ? workspaceDisplayName(path, settings) : 'No workspace open'}
         </span>
         <Icon name="chevron_up_down" size={16} className="sidebar-workspace-trigger-icon" />
       </button>

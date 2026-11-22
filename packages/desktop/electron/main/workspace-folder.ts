@@ -164,7 +164,7 @@ type Step = { from: string; to: string } | { remove: string }
  */
 export function writeOrgFiles(dir: string, staging: string, changes: FolderChanges): { wrote: Map<string, OrgFileRecord>; gone: string[] } {
   if (changes.size === 0) return { wrote: new Map(), gone: [] }
-  if (!existsSync(dir)) throw new Error(`The workspace folder is gone: ${dir}`)
+  if (!existsSync(dir)) throw new Error(`Aleph can’t find the workspace folder at ${dir}.`)
   mkdirSync(staging, { recursive: true })
   const steps = new Map<string, string | null>()
   const blobs = new Map<string, string>()
@@ -264,7 +264,7 @@ export function landOrgFiles(
   const wrote = new Map<string, OrgFileRecord>()
   const gone: string[] = []
   if (changes.size === 0) return { wrote, gone }
-  if (!existsSync(dir)) throw new Error(`The workspace folder is gone: ${dir}`)
+  if (!existsSync(dir)) throw new Error(`Aleph can’t find the workspace folder at ${dir}.`)
   const steps: Step[] = [...changes].map(([path, from]) => (from === null ? { remove: path } : { from, to: path }))
   // Several land as one: the list first, which an open finishes.
   const several = steps.length > 1

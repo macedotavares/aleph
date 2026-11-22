@@ -24,9 +24,9 @@ export function WorkspaceSetup({ status }: WorkspaceSetupProps) {
       <div className="workspace-setup-card">
         <h1 className="workspace-setup-title">
           {isMissing
-            ? 'Workspace not found'
+            ? 'Can’t find the workspace'
             : isInUse
-              ? 'Workspace already open'
+              ? 'Open in another copy of Aleph'
               : isUnreadable
                 ? 'Couldn’t read the workspace'
                 : 'Welcome to Aleph'}
@@ -34,8 +34,8 @@ export function WorkspaceSetup({ status }: WorkspaceSetupProps) {
         <p className="workspace-setup-sub">
           {isMissing ? (
             <>
-              The workspace at <code>{place}</code> couldn't be found. Locate
-              it on disk, or create a new one.
+              Aleph can’t find the workspace at <code>{place}</code>. Find its
+              folder, or create a new workspace.
             </>
           ) : isInUse ? (
             <>
@@ -45,16 +45,16 @@ export function WorkspaceSetup({ status }: WorkspaceSetupProps) {
           ) : isUnreadable ? (
             <>
               Aleph couldn’t read the workspace at <code>{place}</code>, and
-              left its files exactly as they were. The details are in
-              startup-error.log, in Aleph’s data folder.
+              left its files as they were. Try again, or open another
+              workspace. What went wrong is in startup-error.log, in Aleph’s
+              data folder.
             </>
           ) : (
             <>
-              Your workspace is a folder Aleph manages: your notes in{' '}
-              <code>.org</code> files, Home’s and a file for each month of the
-              Calendar and the Library, with their attachments beside them. Put
-              it anywhere on your disk, including a synced folder like iCloud
-              or Dropbox.
+              Your workspace is a folder on your disk. Aleph keeps your notes
+              in it as plain-text <code>.org</code> files, with your
+              attachments beside them. Put it anywhere, including a synced
+              folder such as iCloud Drive or Dropbox.
             </>
           )}
         </p>
@@ -70,7 +70,7 @@ export function WorkspaceSetup({ status }: WorkspaceSetupProps) {
               <span>
                 <span className="workspace-setup-btn-title">Try again</span>
                 <span className="workspace-setup-btn-sub">
-                  {isInUse ? 'Once the other copy has closed it' : 'Open the same folder again'}
+                  {isInUse ? 'After you close it in the other copy' : 'Open the same folder again'}
                 </span>
               </span>
             </button>
@@ -88,7 +88,7 @@ export function WorkspaceSetup({ status }: WorkspaceSetupProps) {
                 <Icon name="folder_add" size={24} />
                 <span>
                   <span className="workspace-setup-btn-title">Create new workspace</span>
-                  <span className="workspace-setup-btn-sub">Choose a name and a place for its folder</span>
+                  <span className="workspace-setup-btn-sub">Choose its name and where its folder goes</span>
                 </span>
               </button>
 
@@ -96,7 +96,7 @@ export function WorkspaceSetup({ status }: WorkspaceSetupProps) {
                 <Icon name="folder_open" size={24} />
                 <span>
                   <span className="workspace-setup-btn-title">Open existing workspace</span>
-                  <span className="workspace-setup-btn-sub">Select a workspace folder you already have</span>
+                  <span className="workspace-setup-btn-sub">Choose a workspace folder you already have</span>
                 </span>
               </button>
           </>
@@ -119,7 +119,7 @@ export function WorkspaceSetup({ status }: WorkspaceSetupProps) {
         )}
 
         {error && <div className="workspace-setup-error">{error}</div>}
-        {busy && <div className="workspace-setup-busy">Loading workspace…</div>}
+        {busy && <div className="workspace-setup-busy">Opening the workspace…</div>}
       </div>
     </div>
   )

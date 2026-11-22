@@ -85,7 +85,7 @@ describe('firstRunOrg', () => {
         expect(tagged('idea')).toHaveLength(1)
         expect(tagged('book')).toHaveLength(1)
         const search = db.prepare("SELECT content FROM blocks WHERE kind = 'search'").all()
-        expect(search).toEqual([{ content: 'Lines tagged idea' }])
+        expect(search).toEqual([{ content: 'Nodes tagged idea' }])
 
         const year = child(db, DAYS_BLOCK_ID, '2026')
         const month = child(db, year, '2026-10 October')

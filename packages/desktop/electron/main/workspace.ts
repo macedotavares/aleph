@@ -89,7 +89,7 @@ export function forgetRecentWorkspace(appDataDir: string, dir: string): void {
   const cfg = loadConfig(appDataDir)
   if (cfg === null) return
   if (canonicalPath(dir) === canonicalPath(cfg.workspaceDir)) {
-    throw AppError.invalidInput('The open workspace cannot be removed from the recent list')
+    throw AppError.invalidInput('The open workspace stays on the list. To remove it, open another workspace first.')
   }
   const recents = forgetRecent(cfg.recentWorkspaces, dir)
   saveConfig(appDataDir, { ...cfg, recentWorkspaces: recents })
@@ -103,7 +103,7 @@ export function forgetRecentWorkspace(appDataDir: string, dir: string): void {
  */
 export function revealWorkspace(appDataDir: string, dir: string): void {
   const known = listRecentWorkspaces(appDataDir).some(w => canonicalPath(w.path) === canonicalPath(dir))
-  if (!known) throw AppError.invalidInput('Only a recent workspace can be shown in its folder')
+  if (!known) throw AppError.invalidInput('This workspace is no longer among your recent workspaces, so Aleph can’t show its folder.')
   shell.showItemInFolder(dir)
 }
 
@@ -134,11 +134,17 @@ export function openWorkspaceDir(
   switchTo: (dir: string) => void,
   from: string | null = null,
 ): void {
-  if (!existsSync(dir)) throw AppError.invalidInput(`Path does not exist: ${dir}`)
-  if (!statSync(dir).isDirectory()) throw AppError.invalidInput(`Not a folder: ${dir}`)
+  if (!existsSync(dir)) {
+    throw AppError.invalidInput(`Aleph can’t find the workspace at ${dir}. Find its folder, or create a new workspace.`)
+  }
+  if (!statSync(dir).isDirectory()) {
+    throw AppError.invalidInput(
+      `Aleph opens a workspace from its folder, and ${dir} is a file. Choose a workspace folder, or create a new workspace.`,
+    )
+  }
   if (!holdsHome(dir)) {
     throw AppError.invalidInput(
-      `This folder holds no ${HOME_FILE}. A workspace is a folder Aleph made — use "Create new workspace" to start one.`,
+      `This folder holds no ${HOME_FILE}, so it isn’t an Aleph workspace. Choose a folder Aleph made, or create a new workspace.`,
     )
   }
   startSettings(dir, from)
@@ -159,15 +165,20 @@ export function createWorkspace(
 ): void {
   const parent = dirname(target)
   if (!existsSync(parent) || !statSync(parent).isDirectory()) {
-    throw AppError.invalidInput(`Not a directory: ${parent}`)
+    throw AppError.invalidInput(`There’s no folder at ${parent} to create the workspace in. Choose another folder for it.`)
   }
   const name = basename(target)
-  if (name === '' || name.startsWith('.')) {
-    throw AppError.invalidInput(`Not a workspace name: ${name}`)
+  if (name === '') throw AppError.invalidInput('A workspace needs a name. Type one, then choose Create.')
+  if (name.startsWith('.')) {
+    throw AppError.invalidInput(`“${name}” starts with a dot, which hides the folder. Choose another name.`)
   }
   // The macOS Save dialog offers to replace what exists. Refusing here is
   // what keeps "Replace" from emptying someone's notes.
-  if (existsSync(target)) throw AppError.invalidInput(`Already exists: ${target}`)
+  if (existsSync(target)) {
+    throw AppError.invalidInput(
+      `Something already exists at ${target}, and Aleph leaves it as it is. Choose another name for the new workspace.`,
+    )
+  }
 
   // The first workspace on this Mac, the one the Welcome screen makes, starts
   // with tips (`first-run.ts`), cut into the folder's files. Any other starts
@@ -216,7 +227,7 @@ export async function pickExistingWorkspace(): Promise<string | null> {
 export async function pickNewWorkspaceFolder(): Promise<string | null> {
   const result = await dialog.showSaveDialog({
     title: 'Create a new Aleph workspace',
-    message: 'Aleph will create a folder with this name, holding your notes and their attachments.',
+    message: 'Aleph creates a folder with this name to hold your notes and their attachments.',
     defaultPath: 'Notes',
     buttonLabel: 'Create',
     properties: ['createDirectory'],

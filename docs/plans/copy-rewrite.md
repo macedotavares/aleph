@@ -69,7 +69,9 @@ The audit's ten sections are the stages, one at a time.
 Highest stakes and first impressions first:
 
 1. Workspace: welcome, opening, switching; and the first-run tips (a new
-   person's first minutes).
+   person's first minutes). Applied 2026-11-22, with no review: the commit
+   the audit's two tables name, which the next section's catch-up starts
+   from.
 2. Outline, rows and the editor (what a person reads most).
 3. Calendar, Library, Tags, Properties, Trash, History (the delete and empty
    dialogs: where a wrong word costs notes).
