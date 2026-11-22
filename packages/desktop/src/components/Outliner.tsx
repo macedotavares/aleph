@@ -23,6 +23,7 @@ import type { ActivityVia, CalendarDay, SearchQuery } from '@aleph/shared'
 import { useDataVersion, useTopicVersion } from '../contexts/DataVersion.js'
 import { getMadeIn } from '../lib/ipc.js'
 import { localDataService, rawLocalDataService } from '../services/local-data-service.js'
+import { useAutoLinkClick } from '../hooks/useAutoLinkClick.js'
 import { useLinkClickHoist } from '../hooks/useLinkClickHoist.js'
 import { useAutoRenamePills } from '../hooks/useAutoRenamePills.js'
 import { attachRelabel, beginTextEdit, flushTextEdit, recordConvertToClone, settleTextEdit, updateTextEdit } from '../services/history/index.js'
@@ -619,6 +620,9 @@ const HoistTitle = React.forwardRef(function HoistTitle({
   const handleMouseDown = useLinkClickHoist(
     useCallback((id: string) => onHoist(id, []), [onHoist]),
   )
+  // Cmd+click on a web link in the title opens it in the browser, as it does
+  // in a row (`useAutoLinkClick`).
+  const handleAutoLinkClick = useAutoLinkClick()
 
   // The right-click menu: the row's menu, through the same component. The
   // title stands for the block's row in the parent view — the placement
@@ -778,6 +782,8 @@ const HoistTitle = React.forwardRef(function HoistTitle({
               selectAllContents(e.currentTarget)
               return
             }
+            handleAutoLinkClick(e)
+            if (e.defaultPrevented) return
             handleMouseDown(e)
           }}
           onPaste={(e) => {
