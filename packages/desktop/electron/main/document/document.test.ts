@@ -438,6 +438,74 @@ ${drawer('edd05a71-2e21-4e1b-bea3-fac525627256', ':TYPE: free\n:MULTI: false\n')
     })
   })
 
+  // EA15b part 3 (docs/plans/ea15-the-budgets.md, E25): a tick took 200 ids
+  // whatever they cost, and a save's log step translated the rest in one task.
+  it('translates a large write in timed ticks, a few ids at a time, and tells whoever waits once it has read it all', () => {
+    const root = mkdtempSync(join(tmpdir(), 'aleph-document-'))
+    const zone = hostTimeZone()
+    const db = openDatabase(join(root, 'index'))
+    // The session's `later`, a tick at a time; and a clock that moves 10 ms a read.
+    const ticks: Array<() => void> = []
+    const clock = { ms: 0 }
+    const tick = () => ticks.shift()!()
+    let doc: WorkspaceDocument | null = null
+    try {
+      loadWorkspace(db, phaseSource(99, () => ''), { zone })
+      doc = new WorkspaceDocument(db, {
+        dir: join(root, 'index'),
+        folder: join(root, 'folder'),
+        zone,
+        later: fn => void ticks.push(fn),
+        now: () => Date.UTC(2026, 10, 5, 12),
+        clock: () => (clock.ms += 10),
+      })
+      doc.open()
+      doc.settle()
+      while (ticks.length > 0) tick()
+      const ctx: Ctx = { db, requestOrgSync: () => {} }
+      expect(doc.backlog()).toBe(0)
+      let told = 0
+      // Nothing to read: whoever asks hears at once.
+      doc.whenCaughtUp(() => void told++)
+      expect(told).toBe(1)
+
+      // A write naming 100 rows.
+      for (let n = 0; n < 100; n++) updateBlock(ctx, holderId(n), `Task ${n}, written again`, null)
+      expect(doc.backlog()).toBe(100)
+      doc.changed()
+      doc.whenCaughtUp(() => void told++)
+      expect(ticks).toHaveLength(1)
+      // A tick is three parts of 10 ids: the clock reads 10, 20 and 30 ms after its start, and 25 ends it.
+      const left: number[] = []
+      while (ticks.length > 0) {
+        expect(told).toBe(1)
+        tick()
+        left.push(doc.backlog())
+      }
+      expect(left).toEqual([70, 40, 10, 0])
+      // Told once, from the tick that read the last of them.
+      expect(told).toBe(2)
+      expect(differences(documentState(doc.store), indexState(db))).toEqual([])
+
+      // Parked, nothing here translates: no backlog to wait for, and the wait is answered once it goes on.
+      updateBlock(ctx, holderId(0), 'Task 0, once more', null)
+      doc.park()
+      expect(doc.backlog()).toBe(0)
+      doc.whenCaughtUp(() => void told++)
+      while (ticks.length > 0) tick()
+      expect(told).toBe(2)
+      doc.unpark()
+      expect(doc.backlog()).toBe(1)
+      while (ticks.length > 0) tick()
+      expect(told).toBe(3)
+      expect(differences(documentState(doc.store), indexState(db))).toEqual([])
+    } finally {
+      doc?.close()
+      db.close()
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
   it("names the device in the folder, with this Mac's name", async () => {
     await withDocument(({ doc, folder }) => {
       const files = new DocumentFolder(folder, doc.identity.id)

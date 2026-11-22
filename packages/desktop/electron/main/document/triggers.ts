@@ -193,6 +193,11 @@ export class DocumentTriggers {
     return this.db.open && statement(this.db, `SELECT 1 FROM ${TABLE} LIMIT 1`).get() !== undefined
   }
 
+  /** The rows recorded since the last drain: what the translator has still to read of them. */
+  count(): number {
+    return this.db.open ? (statement(this.db, `SELECT COUNT(*) FROM ${TABLE}`, { pluck: true }).get() as number) : 0
+  }
+
   /** What was recorded since the last drain, and forget it. */
   drain(): DocumentChanges {
     const out: DocumentChanges = new Map()

@@ -113,6 +113,18 @@ import { PhoneCaptures } from './phone-captures.js'
 const ORG_FLUSH_DEBOUNCE_MS = 1000
 
 /**
+ * A save that comes due with more ids than this still to translate into the
+ * document waits for the translator (EA15b part 3,
+ * docs/plans/ea15-the-budgets.md, E25). A landing ends with the document's
+ * log, which must hold what the files hold when the role names them
+ * (`role.wrote`, `heardVersion`), so the log step translated whatever the
+ * ticks had not reached, in one task: 1,866 ms after a tag came off 5,110
+ * rows at 100,000 blocks. The wait moves before the save, the ticks do the
+ * reading, and the landing's step translates the few left.
+ */
+const DOCUMENT_BACKLOG = 20
+
+/**
  * From how many bytes of rendered text a save's ids and writes go through
  * the thread pool (EA15b, part 1c, docs/plans/ea15-the-budgets.md). Below
  * it they cost a millisecond or two, and the save lands at once.
@@ -2323,7 +2335,11 @@ export function createWorkspaceSession(
       afterTaking()
     }
 
-    /** The saves held back for a take or a large write follow its end, after a large write that waited for the take. */
+    /**
+     * The saves held back for a take, a large write or the document follow:
+     * after a large write that waited for the take, and once the translator
+     * has read what a save waited for (`DOCUMENT_BACKLOG`).
+     */
     const afterTaking = (): void => {
       if (stopped || taking || writing) return
       line.resume()
@@ -2503,7 +2519,11 @@ export function createWorkspaceSession(
       notifyGraphChanged()
     }
 
-    /** The debounced save, `ms` from now; one that comes due while a save flies follows its landing. */
+    /**
+     * The debounced save, `ms` from now. One that comes due while a save
+     * flies follows its landing, and one that comes due behind the
+     * document's records follows its translator (`DOCUMENT_BACKLOG`).
+     */
     function armSave(ms: number): void {
       if (timer !== null) clearTimeout(timer)
       timer = setTimeout(() => auditScope('org-save', () => {
@@ -2511,6 +2531,13 @@ export function createWorkspaceSession(
         if (stopped) return
         if (flight !== null || taking || writing) {
           saveOwed = true
+          return
+        }
+        // The document's records first, read by its ticks: the tick that
+        // empties its queue calls the save back, with no timer (E25).
+        if (document !== null && document.backlog() > DOCUMENT_BACKLOG) {
+          saveOwed = true
+          document.whenCaughtUp(afterTaking)
           return
         }
         try {

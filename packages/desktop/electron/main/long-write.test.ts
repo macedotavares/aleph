@@ -4,7 +4,9 @@
 // index or read it whole until it ends. No file changes while it runs, and
 // one save after it writes it whole; a quit in the middle finishes it first;
 // a refused write leaves the files and the index as they were; and it waits
-// for a save in flight to land.
+// for a save in flight to land. The save that follows it waits for the
+// document: its translator reads the write's records in ticks, and the save
+// lands once it has read them all, with every record in this device's log.
 //
 // A slice here is one step, with 5 ms between two (`ALEPH_SLICE_MS=0`,
 // `ALEPH_SLICE_PAUSE_MS=5`): the clock is the test's, so a slice sized by
@@ -17,9 +19,14 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { generateNKeysBetween, newBlockId, type OutlineEdit, type OutlineEditAnswer, type OutlineOp } from '@aleph/shared'
+import { openDatabase } from './db/index.js'
+import { WorkspaceDocument } from './document/document.js'
+import { differences, documentState, indexState } from './document/test-support.js'
+import { loadWorkspace } from './org-sync/load.js'
+import { renderWorkspace } from './org-sync/sync.js'
 import { writeFolderText } from './org-sync/test-support.js'
-import { readOrgFileState } from './org-file-state.js'
-import { updateBlock } from './services/blocks.js'
+import { readIndexZone, readOrgFileState } from './org-file-state.js'
+import { removeTagFromBlocksSteps, updateBlock } from './services/blocks.js'
 import { outlineEditSteps } from './services/outline-edit.js'
 import { pasteRows, redoPasteRows, redoPasteRowsSteps, undoPasteRows, undoPasteRowsSteps } from './services/paste-rows.js'
 import { isHeld } from './services/take-away.js'
@@ -337,6 +344,125 @@ describe('a large write of your own in a session', () => {
     expect(underHome(s)).toBe(151)
     await vi.advanceTimersByTimeAsync(1_500)
     expect(pastedIn(home())).toBe(150)
+    await vi.advanceTimersByTimeAsync(40_000)
+    expect(divergence()).toBe(false)
+  })
+  // Step 6 (E25): a landing ends with the document's log, which holds what
+  // the files hold when the role names them. The log step translated
+  // whatever the ticks had not read, in one task; the wait is now before the
+  // save, and the ticks do the reading.
+  it("a save that comes due behind the document's records waits for its translator, and lands with every record in this device's log", { timeout: 60_000 }, async () => {
+    // The document's ticks on the real event loop, each timed by the real
+    // clock, and the session's timers the test's: a save can come due
+    // between two ticks, as it does once a write names thousands of rows.
+    vi.useRealTimers()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] })
+    vi.setSystemTime(new Date(2026, 9, 8, 9, 0, 5))
+    const turn = () => new Promise<void>(resolve => setImmediate(resolve))
+    const row = (i: number) => `fc000000-0000-4000-a001-${i.toString(16).padStart(12, '0')}`
+    const ids = Array.from({ length: 300 }, (_, i) => row(i))
+    writeFolderText(
+      folder(),
+      `${ORG}${ids.map((id, i) => `*** Row ${i}  :proj:\n${drawer(id)}`).join('')}` +
+        `** Tags\n${drawer('00000000-0000-0000-0000-000000000004')}*** proj\n${drawer('fc000000-0000-4000-a000-000000000002')}`,
+    )
+    // The session's document, from its first call; and what it had left to read at each landing's log step.
+    const opened = vi.spyOn(WorkspaceDocument.prototype, 'open')
+    const waits = vi.spyOn(WorkspaceDocument.prototype, 'whenCaughtUp')
+    const leftAtSaved: number[] = []
+    const saved = WorkspaceDocument.prototype.saved
+    vi.spyOn(WorkspaceDocument.prototype, 'saved').mockImplementation(function (this: WorkspaceDocument) {
+      leftAtSaved.push(this.backlog())
+      saved.call(this)
+    })
+    const s = start()
+    const doc = opened.mock.contexts[0] as WorkspaceDocument
+    const { db } = ctx(s)
+    // Its seed and its base, written in ticks of their own.
+    for (let i = 0; i < 20_000 && (doc.store.meta('seeded') !== '1' || doc.folder.latestBase() === null); i++) await turn()
+    expect(doc.folder.latestBase()).not.toBeNull()
+    await settle(s)
+    while (doc.backlog() > 0) await turn()
+    const carriers = () => db.prepare("SELECT COUNT(*) FROM block_tags WHERE tag = 'proj'").pluck().get() as number
+    expect(carriers()).toBe(300)
+    // What a second computer loads: the files as they stand, every row tagged.
+    const tagged = renderWorkspace(db).text
+    const before = files()
+    // A tagged row is the Library's, written there in full, with a link line under Home.
+    const tagLines = (of: Record<string, string>) => [...Object.values(of).join('\n').matchAll(/^\*+ Row \d+ +:proj:$/gmu)].length
+    expect(tagLines(before)).toBe(300)
+    waits.mockClear()
+    leftAtSaved.length = 0
+    // How far the logs go, as the role asks at a landing to name its files with it (`role.wrote`).
+    const named = vi.spyOn(WorkspaceDocument.prototype, 'heardVersion')
+
+    // The tag off the 300 rows, in slices. The document is parked for the
+    // write's length: the event loop turns in the middle of it, and it reads
+    // none of a write that may still roll back.
+    const answer = ctx(s).line!.long(db, removeTagFromBlocksSteps(ctx(s), 'proj', ids), fn => fn())
+    for (let i = 0; i < 100; i++) vi.advanceTimersByTime(5)
+    expect(db.inTransaction).toBe(true)
+    expect(carriers()).toBeLessThan(250)
+    for (let i = 0; i < 10; i++) await turn()
+    expect(doc.backlog()).toBe(0)
+    for (let i = 0; i < 400 && db.inTransaction; i++) vi.advanceTimersByTime(5)
+    expect(db.inTransaction).toBe(false)
+    expect(carriers()).toBe(0)
+    expect(doc.backlog()).toBeGreaterThanOrEqual(300)
+
+    // Its save comes due, a second after the last slice: it waits for the translator, and no timer brings it back.
+    vi.advanceTimersByTime(1_000)
+    expect(waits).toHaveBeenCalledTimes(1)
+    vi.advanceTimersByTime(10_000)
+    expect(files()).toEqual(before)
+    expect(leftAtSaved).toEqual([])
+
+    // The ticks read it, each for 25 ms at most; the one that reads the last record calls the save back.
+    expect(await answer).toHaveLength(300)
+    let ticks = 0
+    for (; ticks < 20_000 && doc.backlog() > 0; ticks++) {
+      expect(files()).toEqual(before)
+      await turn()
+    }
+    expect(doc.backlog()).toBe(0)
+    expect(ticks).toBeGreaterThan(0)
+    // Still only in the index, which keeps its mark until the files hold it.
+    expect(files()).toEqual(before)
+    expect(marked(s)).toBe(true)
+    vi.advanceTimersByTime(1)
+    expect(tagLines(files())).toBe(0)
+    expect([...home().matchAll(/^\* Row \d+$/gmu)]).toHaveLength(300)
+    expect(marked(s)).toBe(false)
+    // The landing's log step had nothing left to translate.
+    expect(leftAtSaved).toEqual([0])
+
+    // The role named its files with how far its own log goes: the whole of it.
+    // (Alone in the folder it keeps its file for later: what the landing named is read from the role's ask.)
+    const own = doc.folder.logs().at(-1)!
+    expect(named.mock.results).toHaveLength(1)
+    expect((named.mock.results[0]!.value as Record<string, [string, number]>)[doc.identity.id]).toEqual([own.day, own.size])
+    // And that log holds a record for each of the 300: a second computer, its
+    // index loaded from the files as they stood, every row tagged, joins from
+    // the base and the logs, and holds what this one does.
+    const zone = readIndexZone(db)
+    const dir = join(root, 'second')
+    const second = openDatabase(dir)
+    let joined: WorkspaceDocument | null = null
+    try {
+      loadWorkspace(second, tagged, { zone })
+      expect(second.prepare("SELECT COUNT(*) FROM block_tags WHERE tag = 'proj'").pluck().get()).toBe(300)
+      joined = new WorkspaceDocument(second, { dir, folder: folder(), zone, later: () => {}, writes: () => false })
+      joined.open()
+      joined.settle()
+      expect(joined.store.takeOutbox()).toEqual([])
+      expect(second.prepare("SELECT COUNT(*) FROM block_tags WHERE tag = 'proj'").pluck().get()).toBe(0)
+      expect(differences(documentState(joined.store), documentState(doc.store))).toEqual([])
+      expect(differences(indexState(second), indexState(db))).toEqual([])
+    } finally {
+      joined?.close()
+      second.close()
+    }
+
     await vi.advanceTimersByTimeAsync(40_000)
     expect(divergence()).toBe(false)
   })

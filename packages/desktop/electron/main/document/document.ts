@@ -47,10 +47,20 @@ import { DocumentTriggers, type DocumentChanges } from './triggers.js'
 import type { Held } from './role.js'
 
 /**
- * The ids a tick of the translator reads at most: a whole read is spread
- * over ticks of a frame or so each (a record reads in about 0.1 ms).
+ * The ids a step of a take's apply writes at most (`takeStep`): a frame or
+ * so each (a record reads in about 0.1 ms).
  */
 const TICK_IDS = 200
+
+/**
+ * A tick of the translator reads `TICK_PART` ids at a time for `TICK_MS`
+ * (EA15b part 3, docs/plans/ea15-the-budgets.md, E25). It took 200 ids
+ * whatever they cost: a tag off 5,110 rows loads a bucket an id, 0.75 ms
+ * each, and its ticks held the main process 146 to 210 ms at 100,000 blocks,
+ * where a background step has 50.
+ */
+const TICK_PART = 10
+const TICK_MS = 25
 
 /**
  * How long a tick of the seed works before it yields: half a frame. A bucket
@@ -100,6 +110,8 @@ export interface DocumentOptions {
   later?: Later
   /** The clock, for the tests. */
   now?: () => number
+  /** The clock a tick of the translator is timed by, ms; `performance.now` unless the tests give theirs. */
+  clock?: () => number
   /** Whether this computer writes the folder's files now (§6), which settles what a merge leaves; absent, it does. */
   writes?: () => boolean
 }
@@ -166,8 +178,11 @@ export class WorkspaceDocument {
   private waiting = new Set<string>()
   private readonly later: Later
   private readonly now: () => number
+  private readonly clock: () => number
   /** What the triggers named that the translator hasn't read yet. */
   private queue: DocumentChanges = new Map()
+  /** Who waits for the translator to have read everything named (`whenCaughtUp`). */
+  private readonly caughtUp = new Set<() => void>()
   private scheduled = false
   /** The seed's plan while it runs, and the next bucket it takes. */
   private seeding: { plan: SeedPlan; next: number; peer: bigint } | null = null
@@ -203,6 +218,7 @@ export class WorkspaceDocument {
   ) {
     this.later = opts.later ?? (fn => setImmediate(fn))
     this.now = opts.now ?? Date.now
+    this.clock = opts.clock ?? (() => performance.now())
     this.identity = deviceIdentity(opts.dir)
     this.store = new BucketStore(join(opts.dir, DOCUMENT_DB), newPeer())
     this.folder = new DocumentFolder(opts.folder, this.identity.id)
@@ -522,6 +538,45 @@ export class WorkspaceDocument {
     return !this.closed && (this.triggers.pending() || this.queue.size > 0 || this.store.owesLog())
   }
 
+  /**
+   * How many ids the translator has still to read: what the triggers named
+   * and what it queued. A save that comes due behind many of them waits for
+   * it (`whenCaughtUp`), so the log step of its landing translates a few
+   * (EA15b part 3, E25). 0 while nothing here translates: closed, parked or
+   * seeding.
+   */
+  backlog(): number {
+    if (this.closed || this.parked || this.seeding !== null || !this.db.open) return 0
+    let n = this.triggers.count()
+    for (const ids of this.queue.values()) n += ids.size
+    return n
+  }
+
+  /**
+   * `fn` called once, from the tick that leaves the queue and the triggers
+   * empty, or at once when they are. A callback and no timer: whoever waits
+   * is told by the tick itself.
+   */
+  whenCaughtUp(fn: () => void): void {
+    if (this.closed || !this.db.open || (this.seeding === null && this.queue.size === 0 && !this.triggers.pending())) return fn()
+    this.caughtUp.add(fn)
+    this.schedule()
+  }
+
+  /** The translator read everything named: whoever waited for it hears. */
+  private tellCaughtUp(): void {
+    if (this.caughtUp.size === 0 || this.seeding !== null || this.queue.size > 0 || this.triggers.pending()) return
+    const waiting = [...this.caughtUp]
+    this.caughtUp.clear()
+    for (const fn of waiting) {
+      try {
+        fn()
+      } catch (err) {
+        console.error('[document] a wait for the document could not be answered:', err)
+      }
+    }
+  }
+
   /** A call's writes were drained: the document follows once the window has its answer. */
   changed(): void {
     if (this.triggers.pending()) this.schedule()
@@ -547,7 +602,7 @@ export class WorkspaceDocument {
 
   unpark(): void {
     this.parked = false
-    if (this.seeding !== null || this.queue.size > 0 || this.triggers.pending() || this.basing !== null) this.schedule()
+    if (this.seeding !== null || this.queue.size > 0 || this.triggers.pending() || this.basing !== null || this.caughtUp.size > 0) this.schedule()
   }
 
   /** One tick of the document's work: the seed's next buckets, else the translator's next ids, else the base's next packs. */
@@ -557,7 +612,10 @@ export class WorkspaceDocument {
       if (this.seeding !== null) {
         this.seedStep()
       } else {
-        this.translateStep(TICK_IDS)
+        // A few ids at a time, for as long as a tick may take.
+        const start = this.clock()
+        do this.translateStep(TICK_PART)
+        while ((this.queue.size > 0 || this.triggers.pending()) && this.clock() - start < TICK_MS)
         if (this.queue.size === 0 && this.basing !== null) this.baseStep()
       }
     } catch (err) {
@@ -566,6 +624,7 @@ export class WorkspaceDocument {
       this.store.setMeta('files', null)
       this.queue = new Map()
     }
+    this.tellCaughtUp()
     if (this.seeding !== null || this.queue.size > 0 || this.triggers.pending() || this.basing !== null) this.schedule()
   }
 
