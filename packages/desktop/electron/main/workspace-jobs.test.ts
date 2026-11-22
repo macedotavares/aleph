@@ -151,6 +151,46 @@ describe('the workspace jobs host', () => {
     await expect(second.done).resolves.toEqual({ ok: true })
   })
 
+  // EA15b part 4: the read of large files changed outside Aleph holds the
+  // saves back, and must not wait behind a rebuild or a check.
+  it('a found job runs beside the job that is running, and its stop kills its process alone', async () => {
+    const children = [fakeChild(), fakeChild(), fakeChild(), fakeChild()]
+    let forks = 0
+    const jobs = startWorkspaceJobs('unused', () => children[forks++]!.child)
+    const FOUND: WorkspaceJob = {
+      kind: 'found',
+      folder: '/tmp/ws',
+      copies: '/tmp/x/written',
+      staging: '/tmp/x/org-write',
+      label: 'f1',
+      files: [{ path: 'library/2026-10.org', blob: 'b1', inPart: true }],
+      history: null,
+    }
+    const found = [{ path: 'library/2026-10.org', state: 'same' as const, record: { blob: 'b1', size: 1, mtimeMs: 2 } }]
+    const first = jobs.run(JOB)
+    const read = jobs.run(FOUND)
+    const second = jobs.run(JOB)
+    // The read forked at once; the second job waits for the first.
+    expect(forks).toBe(2)
+    expect(children[1]!.sent).toEqual([{ job: FOUND }])
+    children[1]!.answer({ type: 'done', result: { ok: true, found } })
+    await expect(read.done).resolves.toEqual({ ok: true, found })
+    expect(children[1]!.wasKilled()).toBe(true)
+    expect(forks).toBe(2)
+    // One stopped while it reads (a quit, a save that holds the process): its process goes, and the job running stays.
+    const stopped = jobs.run(FOUND)
+    expect(forks).toBe(3)
+    stopped.stop()
+    await expect(stopped.done).resolves.toEqual({ ok: false, error: 'stopped' })
+    expect(children[2]!.wasKilled()).toBe(true)
+    expect(children[0]!.wasKilled()).toBe(false)
+    children[0]!.answer({ type: 'done', result: { ok: true } })
+    await first.done
+    expect(forks).toBe(4)
+    children[3]!.answer({ type: 'done', result: { ok: true } })
+    await expect(second.done).resolves.toEqual({ ok: true })
+  })
+
   it('a stop kills the running process and skips a queued job', async () => {
     const fake = fakeChild()
     const jobs = startWorkspaceJobs('unused', () => fake.child)

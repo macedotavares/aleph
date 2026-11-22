@@ -5,6 +5,7 @@
 
 import { runCheckJob } from './check-job.js'
 import { runTakeImport } from './document/take-import.js'
+import { runFoundJob } from './found-job.js'
 import { runVersionScan } from './history/version-scan.js'
 import { runOpenJob } from './open-job.js'
 import { buildBehind } from './rebuild-behind.js'
@@ -29,6 +30,8 @@ function run(job: WorkspaceJob): JobResult {
       return { ok: true, scanned: runVersionScan(job) }
     case 'save':
       return { ok: true, saved: runSaveJob(job) }
+    case 'found':
+      return { ok: true, found: runFoundJob(job) }
   }
 }
 

@@ -20,6 +20,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createGit } from './git.js'
 import { HISTORY_REPO, historyBundleDir, WorkspaceHistory, type HistoryOptions } from './workspace-history.js'
+import { blobId } from '../org-file-state.js'
 import { pruneWorkspaceIndexes, workspaceKey } from '../workspace-index.js'
 import { HOME_BLOCK_ID as HOME, ROOT_BLOCK_ID as ROOT, splitText } from '@aleph/org'
 import { hostTimeZone } from '@aleph/shared'
@@ -118,6 +119,57 @@ describe('a workspace’s history', () => {
     await h.settled()
     const subjects = commits(root).map(c => c.split('|')[0])
     expect(subjects).toEqual(['1 block changed', 'An edit outside Aleph: 1 block', 'History starts'])
+  })
+
+  // EA15b part 4: the jobs process that read a large file changed outside
+  // Aleph wrote its blob into the repository (`found-job.ts`), and the
+  // session hands History the blob's id and no text.
+  it('a version recorded with a stored blob has the tree and the message of the same version recorded with its text', async () => {
+    const tree = (dir: string) => createGit(GIT, join(dir, HISTORY_REPO)).runSync(['rev-parse', 'main^{tree}']).trim()
+    const noted = (dir: string, git: string) => {
+      const asked = join(dir, 'git-commands.log')
+      const noting = join(dir, 'git')
+      const real = dirname(GIT)
+      writeFileSync(noting, `#!/bin/sh\necho "$1" >> "${asked}"\nGIT_EXEC_PATH="${real}" PATH="${real}:$PATH" exec "${git}" "$@"\n`, { mode: 0o755 })
+      return { noting, asked }
+    }
+    const run = async (dir: string, stored: boolean) => {
+      mkdirSync(dir, { recursive: true })
+      const { noting, asked } = noted(dir, GIT)
+      const h = WorkspaceHistory.open({ ...opts(dir), gitPath: noting })!
+      h.record(files(V1), 'aleph')
+      await h.settled()
+      writeFileSync(asked, '')
+      clock += 60_000
+      const found = files(V2)
+      const home = found.get('home.org')!
+      const blobs = new Map([['home.org', blobId(home)]])
+      if (stored) {
+        // As the job stores it: the file as found, hashed into the repository.
+        const at = join(dir, 'found.org')
+        writeFileSync(at, home)
+        expect(createGit(GIT, join(dir, HISTORY_REPO)).runSync(['hash-object', '-w', '--no-filters', '--', at]).trim()).toBe(blobs.get('home.org'))
+        h.record(new Map([['home.org', '']]), 'outside', blobs, new Set(['home.org']))
+      } else h.record(new Map([['home.org', home]]), 'outside', blobs)
+      await h.settled()
+      h.close()
+      return readFileSync(asked, 'utf8').split('\n')
+    }
+    const withText = await run(join(root, 'text'), false)
+    clock -= 60_000
+    const withBlob = await run(join(root, 'blob'), true)
+    expect(tree(join(root, 'blob'))).toBe(tree(join(root, 'text')))
+    expect(commits(join(root, 'blob'))).toEqual(commits(join(root, 'text')))
+    expect(commits(join(root, 'blob'))[0]).toContain('An edit outside Aleph: 1 block|Writer: outside')
+    expect(commits(join(root, 'blob'))[0]).toContain('Blocks: ana')
+    // The stored one writes no text; the other hashes its own.
+    expect(withText).toContain('hash-object')
+    expect(withBlob).not.toContain('hash-object')
+    // And every blob its tree names is in the repository.
+    const git = createGit(GIT, join(root, 'blob', HISTORY_REPO))
+    for (const line of git.runSync(['ls-tree', '-r', 'main']).split('\n').filter(l => l !== '')) {
+      expect(() => git.runSync(['cat-file', '-e', line.split(/\s+/u)[2]!])).not.toThrow()
+    }
   })
 
   it('names a filing of the phone’s captures, and reads its writer back (M2)', async () => {

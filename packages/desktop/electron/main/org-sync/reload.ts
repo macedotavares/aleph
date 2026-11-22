@@ -56,6 +56,7 @@ import {
   resolveDrawerKey,
   yearFile,
   type OrgBlock,
+  type PartRead,
 } from '@aleph/org'
 import { generateNKeysBetween } from '@aleph/shared'
 import { seedIfNeeded } from '../db/seed.js'
@@ -1049,8 +1050,8 @@ export interface FilesTexts {
 
 /** What a reload by file reads from: the session's files, its copies and its trash. */
 export interface FilesReload {
-  /** The files changed outside Aleph since it last wrote them: a text, or null for one gone. */
-  changed: ReadonlyMap<string, string | null>
+  /** The files changed outside Aleph since it last wrote them, by path: what was found of each, null for one gone. The paths alone are read here. */
+  changed: ReadonlyMap<string, unknown>
   /** Every file of the folder, recorded or found: reading them all is EA11's whole reload. */
   all: ReadonlySet<string>
   /** The files at `paths`, joined, as the index holds them and as they load: those of `whole` in full, the others in part where they can be. */
@@ -1060,19 +1061,33 @@ export interface FilesReload {
 }
 
 /** The files never read in part: the definitions and the tags' bindings are read from their whole lists. */
-const NEVER_IN_PART: ReadonlySet<string> = new Set(['tags.org', 'properties.org'])
+export const NEVER_IN_PART: ReadonlySet<string> = new Set(['tags.org', 'properties.org'])
+
+/** The node a part of the file at `path` is read under: the one its top names, or the Library for a month of its pages. */
+const partNode = (path: string, part: PartRead): string | null => part.top ?? (path.startsWith(`${LIBRARY_DIR}/`) ? LIBRARY_BLOCK_ID : null)
+
+/**
+ * Whether `part` stands for the two texts of the file at `path` in a read:
+ * one whose top is left out, in a file that names no node, is read whole.
+ */
+export function partStands(path: string, part: PartRead): boolean {
+  return !NEVER_IN_PART.has(path) && !(part.topAjar && partNode(path, part) === null)
+}
 
 /**
  * The files at `paths` as the index holds them (`base`) and as they load
  * (`theirs`), each changed one outside `whole` cut down to what differs
  * (`readInPart`, EA15b part 4), for `FilesReload.texts`. A Library month's
  * top is the Library. A file whose top is left out and names no node is
- * read whole.
+ * read whole. `made` holds the parts the jobs process cut already
+ * (`found-job.ts`): each stands for its file's two texts, which `base` and
+ * `theirs` then leave out, and is one `partStands` passed.
  */
 export function textsInPart(
   base: ReadonlyMap<string, string>,
   theirs: ReadonlyMap<string, string>,
   whole: ReadonlySet<string>,
+  made: ReadonlyMap<string, PartRead> = new Map(),
 ): { before: Map<string, string>; after: Map<string, string>; parts: Set<string>; ajar: Map<string, string>; headings: number; kept: number } {
   const before = new Map(base)
   const after = new Map(theirs)
@@ -1080,20 +1095,22 @@ export function textsInPart(
   const ajar = new Map<string, string>()
   let headings = 0
   let kept = 0
-  for (const [path, was] of base) {
-    const is = theirs.get(path)
-    if (is === undefined || is === was || whole.has(path) || NEVER_IN_PART.has(path)) continue
-    const part = readInPart(was, is)
-    const node = part.top ?? (path.startsWith(`${LIBRARY_DIR}/`) ? LIBRARY_BLOCK_ID : null)
-    if (part.topAjar && node === null) continue
+  const take = (path: string, part: PartRead) => {
     before.set(path, part.before)
     after.set(path, part.after)
     parts.add(path)
     for (const id of part.ajar) ajar.set(id, path)
-    if (part.topAjar) ajar.set(node!, path)
+    if (part.topAjar) ajar.set(partNode(path, part)!, path)
     headings += part.headings.after
     kept += part.kept.after
   }
+  for (const [path, was] of base) {
+    const is = theirs.get(path)
+    if (is === undefined || is === was || whole.has(path) || NEVER_IN_PART.has(path) || made.has(path)) continue
+    const part = readInPart(was, is)
+    if (partStands(path, part)) take(path, part)
+  }
+  for (const [path, part] of made) take(path, part)
   return { before, after, parts, ajar, headings, kept }
 }
 

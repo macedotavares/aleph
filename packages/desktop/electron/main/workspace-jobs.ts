@@ -10,7 +10,10 @@
 // exception: it runs at once, beside the queue, since History's next
 // version must not wait behind a rebuild. So is a large save's render
 // (`save-job.ts`, EA15b part 3): the folder waits for it, it reads the index
-// over a connection of its own and writes only the files it stages. Each
+// over a connection of its own and writes only the files it stages. And so
+// is the read of large files changed outside Aleph (`found-job.ts`, EA15b
+// part 4): the saves wait for it, it reads the folder and Aleph's copies,
+// and writes only the copies it stages and History's blobs. Each
 // job runs in a process forked for it and let go after it, so a job that
 // held a workspace's load gives its memory back at once. The job is described in
 // one message; it reads what it needs from the disk itself, and nothing
@@ -25,6 +28,7 @@
 import { utilityProcess } from 'electron'
 import type { OpeningProgress } from '@aleph/shared'
 import type { CheckJob, Checked } from './check-job.js'
+import type { FoundFile, FoundJob } from './found-job.js'
 import type { ScanJob, Scanned } from './history/version-scan.js'
 import type { TakeImportJob, TakeImported } from './document/take-import.js'
 import type { OpenJob, OpenedByJob } from './open-job.js'
@@ -32,13 +36,13 @@ import type { RebuildJob } from './rebuild-behind.js'
 import type { SaveJob, SavedAway } from './save-job.js'
 
 /** A job, named by its kind. */
-export type WorkspaceJob = ({ kind: 'rebuild' } & RebuildJob) | OpenJob | TakeImportJob | CheckJob | ScanJob | SaveJob
+export type WorkspaceJob = ({ kind: 'rebuild' } & RebuildJob) | OpenJob | TakeImportJob | CheckJob | ScanJob | SaveJob | FoundJob
 
 /** How far a job has got, for the window's opening state (EA15d's plumbing). */
 export type JobProgress = OpeningProgress
 
 export type JobResult =
-  | { ok: true; opened?: OpenedByJob; take?: TakeImported; check?: Checked; scanned?: Scanned[]; saved?: SavedAway }
+  | { ok: true; opened?: OpenedByJob; take?: TakeImported; check?: Checked; scanned?: Scanned[]; saved?: SavedAway; found?: FoundFile[] }
   | { ok: false; error: string }
 
 /** What the host sends the process: the one job it runs. */
@@ -97,7 +101,8 @@ export function startWorkspaceJobs(workerPath: string, fork: JobFork = () => ele
   /**
    * The jobs running beside the queue: a version's scan reads no index, holds
    * a few texts, and nothing waits behind a rebuild for it; a large save's
-   * render reads the index and writes only its own staged files.
+   * render reads the index and writes only its own staged files; the read
+   * of files changed outside Aleph writes only the copies it stages.
    */
   const beside = new Set<Waiting>()
 
@@ -181,7 +186,7 @@ export function startWorkspaceJobs(workerPath: string, fork: JobFork = () => ele
         settle({ ok: false, error: 'stopped' })
         return { done, stop: () => {} }
       }
-      if (job.kind === 'scan' || job.kind === 'save') start(item)
+      if (job.kind === 'scan' || job.kind === 'save' || job.kind === 'found') start(item)
       else {
         queue.push(item)
         next()

@@ -4,7 +4,7 @@
 // found changed (`changedFiles`), each read as bytes and hashed once
 // (EA15b part 4, E49).
 
-import { mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -51,6 +51,24 @@ describe("a copy marked as the writer's render", () => {
     placeRendered(copies, new Map([['library/2026-10.org', null]]))
     expect(copies.rendered('library/2026-10.org')).toBeNull()
     expect(copies.has('library/2026-10.org')).toBe(false)
+  })
+
+  // EA15b part 4: the jobs process staged the file as found (`found-job.ts`).
+  it('takes a file as found from the copy staged of it, unmarked, reading no text', () => {
+    const copies = new LastWritten(join(dir, 'written'))
+    placeRendered(copies, new Map([['library/2026-10.org', 'B']]))
+    const staged = join(dir, 'org-write', 'f1-0.copy.org')
+    writeFileSync(staged, 'as found')
+    copies.placeFound(new Map([['library/2026-10.org', staged]]))
+    expect(copies.read('library/2026-10.org')).toBe('as found')
+    expect(copies.rendered('library/2026-10.org')).toBeNull()
+    expect(existsSync(staged)).toBe(false)
+    // One in a folder the copies lack yet.
+    const other = join(dir, 'org-write', 'f1-1.copy.org')
+    writeFileSync(other, 'a new month')
+    copies.placeFound(new Map([['calendar/2026-11.org', other]]))
+    expect(copies.read('calendar/2026-11.org')).toBe('a new month')
+    expect(new LastWritten(join(dir, 'written')).isRendered('calendar/2026-11.org')).toBe(false)
   })
 
   it('stays marked for the next session, and no copy taken from the folder is', () => {

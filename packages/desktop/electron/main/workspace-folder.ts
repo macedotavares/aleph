@@ -405,6 +405,20 @@ export class LastWritten {
   }
 
   /**
+   * Keep files as found outside Aleph, from the copies the jobs process
+   * staged of them (`found-job.ts`, EA15b part 4): unmarked, then each
+   * renamed into place. No text of theirs is read here.
+   */
+  placeFound(staged: ReadonlyMap<string, string>): void {
+    this.unmark(staged.keys())
+    for (const [path, from] of staged) {
+      const at = join(this.root, path)
+      mkdirSync(dirname(at), { recursive: true })
+      renameSync(from, at)
+    }
+  }
+
+  /**
    * The copies of `paths` are the writer's render of the index as it
    * stands: a rebuild's write of the folder, which renders every file from
    * the index the session opens (EA15b part 2d).

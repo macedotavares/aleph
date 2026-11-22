@@ -201,9 +201,12 @@ interface Committed {
 /**
  * What a commit takes: the files that changed since HEAD (a text, or null
  * for one gone), with the blob ids a save hashed already (EA15b, part 1c),
- * or the whole folder (`all`), whatever HEAD holds.
+ * or the whole folder (`all`), whatever HEAD holds. `stored` names the
+ * files whose blob the repository holds already, written there by the jobs
+ * process that read them (EA15b part 4, `found-job.ts`): each comes with
+ * its blob id and no text.
  */
-type Asked = { changes: FolderChanges; blobs?: ReadonlyMap<string, string> } | { all: FolderTexts }
+type Asked = { changes: FolderChanges; blobs?: ReadonlyMap<string, string>; stored?: ReadonlySet<string> } | { all: FolderTexts }
 
 /** A commit asked for and not done yet. */
 interface Waiting {
@@ -355,9 +358,14 @@ export class WorkspaceHistory {
     this.takePending()
   }
 
-  /** Commit the files that changed, as `writer`, in the background, after what was asked before; `blobs`, the ids a save hashed. */
-  record(changes: FolderChanges, writer: HistoryWriter, blobs?: ReadonlyMap<string, string>): void {
-    this.ask(blobs === undefined ? { changes } : { changes, blobs }, writer)
+  /**
+   * Commit the files that changed, as `writer`, in the background, after
+   * what was asked before; `blobs`, the ids a save hashed. A path of
+   * `stored` has its blob in the repository already, named in `blobs`: its
+   * text here is unread, and the commit writes none (EA15b part 4).
+   */
+  record(changes: FolderChanges, writer: HistoryWriter, blobs?: ReadonlyMap<string, string>, stored?: ReadonlySet<string>): void {
+    this.ask(blobs === undefined ? { changes } : stored === undefined || stored.size === 0 ? { changes, blobs } : { changes, blobs, stored }, writer)
   }
 
   /** Commit the whole folder as `writer`, whatever HEAD holds: an open's, which read every file. */
@@ -707,15 +715,21 @@ export class WorkspaceHistory {
     if (head !== '') before = this.head?.commit === head ? this.head.tree : parseTree(yield { args: ['ls-tree', '-r', '-z', head] })
     // The texts this commit writes: each whose blob HEAD lacks.
     const texts = new Map<string, string>()
+    // And the files whose text the repository holds already, which it reads from there.
+    const stored = 'stored' in asked ? asked.stored : undefined
+    const held = new Set<string>()
     const after: Tree = new Map('all' in asked ? [] : before)
     for (const [path, text] of 'all' in asked ? asked.all : asked.changes) {
       if (text === null) {
         after.delete(path)
         continue
       }
-      const blob = ('blobs' in asked ? asked.blobs?.get(path) : undefined) ?? blobId(text)
+      const named = 'blobs' in asked ? asked.blobs?.get(path) : undefined
+      const blob = named ?? blobId(text)
       after.set(path, blob)
-      if (before.get(path) !== blob) texts.set(path, text)
+      // One the repository holds already, under the blob named for it, is not written again.
+      if (named !== undefined && stored?.has(path) === true) held.add(path)
+      else if (before.get(path) !== blob) texts.set(path, text)
     }
     if (sameTree(before, after)) {
       this.head = { commit: head, tree: before }
@@ -759,14 +773,16 @@ export class WorkspaceHistory {
       // A large version's scan is the jobs process's, which reads both texts from the repo.
       let scanned: Scanned[] | null = null
       let chars = 0
-      for (const path of changed) chars += texts.get(path)?.length ?? 0
+      // A file stored by the jobs process was large enough to be read there: its scan is too.
+      for (const path of changed) chars += held.has(path) ? SCAN_JOB_CHARS : (texts.get(path)?.length ?? 0)
       if (chars >= SCAN_JOB_CHARS) {
         const answer = yield { scan: files }
         if (answer !== '') scanned = JSON.parse(answer) as Scanned[]
       }
       if (scanned === null) {
-        const old = changed.filter(path => before.has(path))
-        const was = old.length === 0 ? new Map<string, string>() : parseBatch(yield { args: ['cat-file', '--batch'], input: `${old.map(p => before.get(p)).join('\n')}\n` })
+        // The texts before, and those the repository alone holds, read from it in one call.
+        const ids = [...changed.filter(path => before.has(path)).map(path => before.get(path)!), ...changed.filter(path => held.has(path)).map(path => after.get(path)!)]
+        const was = ids.length === 0 ? new Map<string, string>() : parseBatch(yield { args: ['cat-file', '--batch'], input: `${ids.join('\n')}\n` })
         for (const [path, text] of texts) was.set(after.get(path)!, text)
         scanned = scanChanged(files, was)
       }

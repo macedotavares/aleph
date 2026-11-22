@@ -1,0 +1,107 @@
+// The files changed outside Aleph as the jobs process reads them (EA15b part 4).
+
+// The git is the one the app ships, from dugite's download, as
+// `history/version-scan.test.ts` runs it.
+
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { readInPart } from '@aleph/org'
+import { runFoundJob, type FoundJob } from './found-job.js'
+import { createGit } from './history/git.js'
+import { blobId } from './org-file-state.js'
+
+const GIT = fileURLToPath(new URL('../../node_modules/dugite/git/bin/git', import.meta.url))
+
+const row = (stars: number, id: string, text: string) => `${'*'.repeat(stars)} ${text}\n:PROPERTIES:\n:ID: ${id}\n:END:\n`
+const month = (pages: number) => Array.from({ length: pages }, (_, i) => row(1, `p${i}`, `Page ${i}`) + row(2, `p${i}-a`, `a row of ${i}`)).join('')
+
+let root: string
+let job: FoundJob
+
+beforeEach(() => {
+  root = mkdtempSync(join(tmpdir(), 'aleph-found-'))
+  for (const dir of ['folder/library', 'copies/library']) mkdirSync(join(root, dir), { recursive: true })
+  job = { kind: 'found', folder: join(root, 'folder'), copies: join(root, 'copies'), staging: join(root, 'staging'), label: 'f1', files: [], history: null }
+})
+
+afterEach(() => {
+  rmSync(root, { recursive: true, force: true })
+})
+
+const put = (path: string, was: string | null, is: string | null) => {
+  if (was !== null) writeFileSync(join(root, 'copies', path), was)
+  if (is !== null) writeFileSync(join(root, 'folder', path), is)
+}
+
+describe('the files changed outside Aleph, read for a reload', () => {
+  it('answers a file only touched with its record, and one gone as gone', () => {
+    const text = month(3)
+    put('library/2026-10.org', text, text)
+    const found = runFoundJob({ ...job, files: [{ path: 'library/2026-10.org', blob: blobId(text), inPart: true }, { path: 'library/2026-09.org', blob: 'x', inPart: true }] })
+    expect(found.map(f => f.state)).toEqual(['same', 'gone'])
+    expect(found[0]).toMatchObject({ record: { blob: blobId(text), size: Buffer.byteLength(text) } })
+  })
+
+  it('cuts a changed file against Aleph’s copy, stages its bytes, and keeps no text', () => {
+    const was = month(40)
+    const is = was.replace('a row of 17', 'a row of 17 — edited')
+    put('library/2026-10.org', was, is)
+    const [found] = runFoundJob({ ...job, files: [{ path: 'library/2026-10.org', blob: blobId(was), inPart: true }] })
+    if (found?.state !== 'found') throw new Error('not found')
+    expect(found.record.blob).toBe(blobId(is))
+    expect(found.ended).toBe(true)
+    expect(found.part).toEqual(readInPart(was, is))
+    expect(found.part!.kept).toEqual({ before: 2, after: 2 })
+    expect(found.text).toBeNull()
+    expect(readFileSync(found.copy!, 'utf8')).toBe(is)
+    expect(found.stored).toBe(false)
+  })
+
+  it('reads whole a file with no copy, or one never read in part, and says when its last line is unfinished', () => {
+    const is = `${month(2)}* A line still being wri`
+    put('tags.org', month(2), is)
+    put('library/2026-11.org', null, is)
+    const found = runFoundJob({ ...job, files: [{ path: 'tags.org', blob: 'x', inPart: false }, { path: 'library/2026-11.org', blob: null, inPart: true }] })
+    expect(found.map(f => (f.state === 'found' ? [f.part, f.ended] : null))).toEqual([[null, false], [null, false]])
+  })
+
+  it('keeps the texts and stages nothing in the session’s own process', () => {
+    const was = month(4)
+    const is = was.replace('Page 2', 'Page two')
+    put('library/2026-10.org', was, is)
+    const [found] = runFoundJob({ ...job, here: true, files: [{ path: 'library/2026-10.org', blob: blobId(was), inPart: true }] })
+    expect(found).toMatchObject({ state: 'found', text: is, base: was, copy: null })
+  })
+
+  it('stores the text found in History’s repository, under its blob', () => {
+    const repo = join(root, 'history.git')
+    const git = createGit(GIT, repo)
+    git.runSync(['init', '--bare', '--quiet', '--template=', '--initial-branch=main'])
+    const was = month(4)
+    const is = was.replace('Page 2', 'Page two')
+    put('library/2026-10.org', was, is)
+    const [found] = runFoundJob({ ...job, history: { gitPath: GIT, repo }, files: [{ path: 'library/2026-10.org', blob: blobId(was), inPart: true }] })
+    if (found?.state !== 'found') throw new Error('not found')
+    expect(found.stored).toBe(true)
+    expect(git.runSync(['cat-file', 'blob', found.record.blob])).toBe(is)
+  })
+
+  it('gives bytes that are no UTF-8 the blob of the text they read as, and stages that text', () => {
+    const was = month(2)
+    // A byte no UTF-8 text holds, after the first page's name.
+    const bytes = Buffer.concat([Buffer.from('* Page 0', 'utf8'), Buffer.from([0xff]), Buffer.from(was.slice('* Page 0'.length), 'utf8')])
+    writeFileSync(join(root, 'copies', 'library/2026-10.org'), was)
+    writeFileSync(join(root, 'folder', 'library/2026-10.org'), bytes)
+    const [found] = runFoundJob({ ...job, files: [{ path: 'library/2026-10.org', blob: blobId(was), inPart: true }] })
+    if (found?.state !== 'found') throw new Error('not found')
+    const text = bytes.toString('utf8')
+    expect(found.record.blob).toBe(blobId(text))
+    expect(readFileSync(found.copy!, 'utf8')).toBe(text)
+    // Read again against that blob, it is no change.
+    const again = runFoundJob({ ...job, label: 'f2', files: [{ path: 'library/2026-10.org', blob: blobId(text), inPart: true }] })
+    expect(again.map(f => f.state)).toEqual(['same'])
+  })
+})

@@ -1,0 +1,126 @@
+// The files changed outside Aleph, read in the jobs process (EA15b part 4,
+// docs/plans/ea15-the-budgets.md): each file whose size or time moved is read
+// as bytes and hashed as it lies; one only touched answers with its record;
+// one changed is cut against the text Aleph last wrote to it (`readInPart`),
+// its bytes staged as Aleph's next copy of it, and stored in History's
+// repository, so the session reloads from the parts and holds neither text.
+// A reload's cost on the main process is then what changed, whatever the
+// file's size (E31, docs/efficiency-audit.md).
+//
+// The session sends the files here once their sizes pass `FOUND_JOB_BYTES`
+// together; under it the fork costs more than the read, and the session
+// reads them itself (`changedFiles`), as it does wherever the process is
+// held. With `here`, a caller in the session's own process keeps each
+// changed file's texts, and nothing is staged.
+
+import { isUtf8 } from 'node:buffer'
+import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { readInPart, type PartRead } from '@aleph/org'
+import { createGit } from './history/git.js'
+import { blobId, blobOfBytes, type OrgFileRecord } from './org-file-state.js'
+
+export interface FoundJob {
+  kind: 'found'
+  /** The workspace folder, Aleph's copies of what it last wrote to it, and where a save stages its texts. */
+  folder: string
+  copies: string
+  staging: string
+  /** A name no other write staging now takes. */
+  label: string
+  /** Each file whose size or time moved: its recorded blob, null for one the index doesn't record, and whether it is read in part. */
+  files: Array<{ path: string; blob: string | null; inPart: boolean }>
+  /** The bundled git and the workspace's repository, when this computer commits versions. */
+  history: { gitPath: string; repo: string } | null
+  /** Keep each changed file's text and stage nothing: the session's own process, which holds it anyway. */
+  here?: boolean
+}
+
+export type FoundFile =
+  | { path: string; state: 'gone' }
+  | { path: string; state: 'same'; record: OrgFileRecord }
+  | {
+      path: string
+      state: 'found'
+      record: OrgFileRecord
+      /** Its last line ends: a file still being written often doesn't. */
+      ended: boolean
+      /** The file and Aleph's copy of it, each cut down to what differs; null for a file read whole. */
+      part: PartRead | null
+      /** The text found and the copy's, kept only `here`. */
+      text: string | null
+      base: string | null
+      bytes: Uint8Array | null
+      /** Its bytes staged as Aleph's next copy, and whether History's repository holds them. */
+      copy: string | null
+      stored: boolean
+    }
+
+/** The name of the `n`th copy a job labelled `label` stages, and whether `name` is one of them: the session removes those no reload took. */
+const foundCopyName = (label: string, n: number): string => `${label}-${n}.copy.org`
+export const isFoundCopy = (label: string, name: string): boolean => name.startsWith(`${label}-`) && name.endsWith('.copy.org')
+
+export function runFoundJob(job: FoundJob): FoundFile[] {
+  const out: FoundFile[] = []
+  let n = 0
+  for (const file of job.files) {
+    const at = join(job.folder, file.path)
+    let bytes: Buffer
+    let stat: { size: number; mtimeMs: number }
+    try {
+      // The stamp first: a write that lands between the two leaves a stamp
+      // older than the text, and the next listing reads the file again.
+      stat = statSync(at)
+      bytes = readFileSync(at)
+    } catch {
+      if (file.blob !== null) out.push({ path: file.path, state: 'gone' })
+      continue
+    }
+    let blob = blobOfBytes(bytes)
+    if (blob === file.blob) {
+      out.push({ path: file.path, state: 'same', record: { blob, size: stat.size, mtimeMs: stat.mtimeMs } })
+      continue
+    }
+    const text = bytes.toString('utf8')
+    // Bytes that are no UTF-8 read as a text that encodes otherwise: its blob is the text's, as `changedFiles` has it.
+    const asLies = isUtf8(bytes)
+    if (!asLies) blob = blobId(text)
+    if (blob === file.blob) {
+      out.push({ path: file.path, state: 'same', record: { blob, size: stat.size, mtimeMs: stat.mtimeMs } })
+      continue
+    }
+    let base: string | null = null
+    if (file.inPart) {
+      try {
+        base = readFileSync(join(job.copies, file.path), 'utf8')
+      } catch {
+        base = null
+      }
+    }
+    const part = base === null ? null : readInPart(base, text)
+    let copy: string | null = null
+    let stored = false
+    if (job.here !== true) {
+      mkdirSync(job.staging, { recursive: true })
+      copy = join(job.staging, foundCopyName(job.label, n++))
+      writeFileSync(copy, asLies ? bytes : text)
+      if (job.history !== null) {
+        const git = createGit(job.history.gitPath, job.history.repo)
+        stored = git.runSync(['hash-object', '-w', '--no-filters', '--', copy]).trim() === blob
+      }
+    }
+    out.push({
+      path: file.path,
+      state: 'found',
+      record: { blob, size: stat.size, mtimeMs: stat.mtimeMs },
+      ended: text.length === 0 || text.endsWith('\n'),
+      part,
+      text: job.here === true ? text : null,
+      base: job.here === true ? base : null,
+      bytes: job.here === true && asLies ? bytes : null,
+      copy,
+      stored,
+    })
+  }
+  return out
+}

@@ -16,17 +16,18 @@
 
 import type { Database } from 'better-sqlite3'
 import { newBlockId } from '@aleph/shared'
+import { isUtf8 } from 'node:buffer'
 import { appendFileSync, mkdirSync, readFileSync, readdirSync, rmSync, watch, writeFileSync, type FSWatcher } from 'node:fs'
 import { auditScope } from './audit.js'
 import { dirname, join } from 'node:path'
-import { changedSections, flattenOrgLabel, joinFolder, mergeOrg, namedByLayout, scanSections, splitText } from '@aleph/org'
+import { changedSections, flattenOrgLabel, joinFolder, mergeOrg, namedByLayout, scanSections, splitText, type PartRead } from '@aleph/org'
 import type { OpeningProgress, ReloadPlace, WorkspaceReload, WorkspaceStatus } from '@aleph/shared'
 import { buildAncestorPaths } from './services/placements.js'
 import { DB_FILENAME, openDatabase, removeIndex } from './db/index.js'
 import { loadBroadcast, loadFiles } from './org-sync/load-files.js'
 import { behindNote, type BehindEntry } from './services/labels-behind.js'
 import { readLabelsNoteText, renderLabelsNote, writeLabelsNote } from './labels-note.js'
-import { reloadByFiles, reloadByHeading, textsInPart, type Reloaded, type WorkspaceTexts } from './org-sync/reload.js'
+import { NEVER_IN_PART, partStands, reloadByFiles, reloadByHeading, textsInPart, type Reloaded, type WorkspaceTexts } from './org-sync/reload.js'
 import { OrgWriter, labelsBehind, type LabelStep, type LabelsWritten, type RenderedOrg } from './org-sync/org-writer.js'
 import { SnapshotWriter } from './org-sync/snapshot.js'
 import { renderFolder, renderWorkspace } from './org-sync/sync.js'
@@ -58,10 +59,12 @@ import { carryLocalState, openWorkspaceIndex, rebuildNeeded, replaceIndex } from
 import type { OpenedByJob } from './open-job.js'
 import type { RebuildBehind, StartRebuild } from './rebuild-behind.js'
 import type { RunningJob, WorkspaceJobs } from './workspace-jobs.js'
+import { isFoundCopy, type FoundFile } from './found-job.js'
 import { LOAD_STAMP } from './org-sync/load-version.js'
 import {
   EncodedText,
   blobId,
+  blobOfBytes,
   forgetOrgFiles,
   holdsBack,
   leftOut,
@@ -161,6 +164,18 @@ const SAVE_JOB_FILES = 8
  * by heading.
  */
 const SAVE_JOB_BYTES = 64 * 1024 * 1024
+
+/**
+ * Files changed outside Aleph whose sizes pass this together are read in
+ * the jobs process (EA15b part 4, docs/plans/ea15-the-budgets.md, decision
+ * 14, `found-job.ts`). Reading, hashing and cutting a file hold the main
+ * process about 6 ms a MB, and a fork holds it 50 to 170 ms (E43): under
+ * the bound the watch's reload reads here. Only the watch's reload goes
+ * there: one whose caller holds the process (a quit, History opening, a
+ * catch-up's landing) reads here. `ALEPH_FOUND_JOB_BYTES` sets another: 0
+ * sends every file the watch finds changed through the job.
+ */
+const FOUND_JOB_BYTES = 16 * 1024 * 1024
 
 /** How long after a save, with no write since, the idle check renders the files it wrote (EA12a). */
 const IDLE_CHECK_MS = 30_000
@@ -367,6 +382,32 @@ interface OpenWorkspace {
   /** Where the windows' check writes what they showed wrongly; null with no check. */
   windowMisses: string | null
 }
+
+/**
+ * A file found changed outside Aleph, as a reload takes it (EA15b part 4):
+ * read in this process, its text in hand, or read in the jobs process
+ * (`found-job.ts`), which cut it against Aleph's copy (`part`), staged its
+ * bytes as the next copy (`copy`) and stored them in History's repository
+ * (`stored`). The reload then reads its text only where it needs the file
+ * whole.
+ */
+interface Found {
+  /** Its blob, and its size and time as it was read. */
+  record: OrgFileRecord
+  /** Its last line ends: a file still being written often doesn't. */
+  ended: boolean
+  /** The file and Aleph's copy of it, each cut down to what differs, where the jobs process made them and they stand for both texts. */
+  part: PartRead | null
+  /** Its text: the one in hand, or the folder's file read now, which throws `Stale` when it is no longer the file that was read. */
+  text(): string
+  /** Its bytes, where they are in hand and are the text's own. */
+  bytes: Uint8Array | null
+  copy: string | null
+  stored: boolean
+}
+
+/** A file the jobs process read is another by now: nothing of that read is taken, and the next one reads it. */
+class Stale extends Error {}
 
 /** Each file's blob as the index recorded it: what History compares its HEAD with (EA12a). */
 function recordedBlobs(db: Database): Map<string, string> {
@@ -588,7 +629,14 @@ export function createWorkspaceSession(
         if (from?.history !== undefined) history?.follow(from.history)
         // The merges this computer took while another wrote the files, settled now (EA13b, §5).
         if (document?.settleOwed() === true) requestOrgSync()
-        if (from !== null) takeNamed(new Map(Object.keys(from.files).map(path => [path, readFolderFile(path)])), (path, blob) => namedIn(from, path, blob), hash => hash === from.trash)
+        if (from !== null) {
+          const found = new Map<string, Found | null>()
+          for (const path of Object.keys(from.files)) {
+            const text = readFolderFile(path)
+            found.set(path, text === null ? null : inHand(text, recordOf(folder, path, text)))
+          }
+          takeNamed(found, (path, blob) => namedIn(from, path, blob), hash => hash === from.trash)
+        }
         // The folder's copies checked against the index (EA13c).
         copies.taken()
         // And the note of a rename's catch-up, which the last writer may
@@ -947,6 +995,7 @@ export function createWorkspaceSession(
     const poolBytes = Number(process.env['ALEPH_SAVE_POOL_BYTES'] ?? SAVE_POOL_BYTES)
     const takeJobBytes = Number(process.env['ALEPH_TAKE_JOB_BYTES'] ?? TAKE_JOB_BYTES)
     const saveJobBlocks = Number(process.env['ALEPH_SAVE_JOB_BLOCKS'] ?? SAVE_JOB_BLOCKS)
+    const foundJobBytes = Number(process.env['ALEPH_FOUND_JOB_BYTES'] ?? FOUND_JOB_BYTES)
     /** Stands for a text the jobs process rendered and staged (EA15b part 3): this process never held it. */
     const AWAY = new EncodedText('')
     // And every reload by heading against a fresh load (EA11).
@@ -1057,6 +1106,18 @@ export function createWorkspaceSession(
       },
       progress: sendLongWrite,
     })
+    /**
+     * Files changed outside Aleph are being read in the jobs process (EA15b
+     * part 4, `readAway`): the debounced save, a rename's catch-up, the idle
+     * check, a take, a filing of the phone's captures and a swap wait for
+     * its answer to land, the index keeping every edit meanwhile, and a
+     * second change found sets `again`. A caller that holds the process
+     * stops it and reads here (`stopReading`). `gen` is `saveGen` as it
+     * started: an answer from before another save is dropped.
+     */
+    let reading: { run: RunningJob; again: boolean; gen: number; label: string } | null = null
+    /** The jobs process's read failed: the watch's next one is made here. */
+    let readHere = false
     /** The import running in the jobs process, stopped at a switch or quit. */
     let takeRun: RunningJob | null = null
     /** The idle check's render running in the jobs process (part 8d). */
@@ -1247,6 +1308,9 @@ export function createWorkspaceSession(
     const settleVersion = async () => {
       if (history === null || stopped) return
       settle()
+      // A save that waits for changed files being read in the jobs process
+      // goes now too: the read stops, and the save's own reload reads them here (EA15b part 4).
+      if (saveOwed) stopReading()
       if (timer !== null) {
         clearTimeout(timer)
         timer = null
@@ -1641,7 +1705,8 @@ export function createWorkspaceSession(
       catchTimer = setTimeout(() => auditScope('labels-catch-up', () => {
         catchTimer = null
         if (stopped || !db.open || current?.ctx.db !== db || !role.writing) return
-        if (dirty || timer !== null || flight !== null || saveOwed || taking || writing) return
+        // A read of changed files in the jobs process (EA15b part 4): the next step follows its landing (`afterReading`).
+        if (dirty || timer !== null || flight !== null || saveOwed || taking || writing || reading !== null) return
         try {
           const at = performance.now()
           // A save that waited for the folder goes before any more steps.
@@ -1870,27 +1935,134 @@ export function createWorkspaceSession(
      * against. Their content arrives by that writer's log. The paths taken.
      */
     const takeNamed = (
-      changed: ReadonlyMap<string, string | null>,
+      changed: ReadonlyMap<string, Found | null>,
       named: (path: string, blob: string | null) => boolean,
       namedTrash: (hash: string) => boolean,
     ): string[] => {
       const found = new Map<string, OrgFileRecord>()
       const gone: string[] = []
-      const texts = new Map<string, string | null>()
-      for (const [path, text] of changed) {
-        if (!named(path, text === null ? null : blobId(text))) continue
-        if (text === null) gone.push(path)
-        else found.set(path, recordOf(folder, path, text))
-        texts.set(path, text)
+      const taken = new Map<string, Found | null>()
+      for (const [path, file] of changed) {
+        if (!named(path, file === null ? null : file.record.blob)) continue
+        if (file === null) gone.push(path)
+        else found.set(path, file.record)
+        taken.set(path, file)
       }
-      if (texts.size > 0) {
+      if (taken.size > 0) {
         recordFound(db, found, gone)
-        last.write(texts)
+        keepFound(taken)
       }
       const trash = readTrashFile(folder)
       if (trash.kind === 'text' && !trashFileStands(trashRecord(db), trash) && namedTrash(trash.sha256)) recordFile(db, TRASH_FILE, trash.sha256, Date.now())
-      return [...texts.keys()]
+      return [...taken.keys()]
     }
+
+    /** A file read in this process, as a reload takes it: its text in hand. */
+    const inHand = (text: string, record: OrgFileRecord, bytes: Uint8Array | null = null): Found => ({
+      record,
+      ended: text.length === 0 || text.endsWith('\n'),
+      part: null,
+      text: () => text,
+      bytes,
+      copy: null,
+      stored: false,
+    })
+
+    /**
+     * The files changed outside Aleph, read here (`outside`): each with its
+     * text in hand, its blob hashed once from its bytes, and its size and
+     * time as they stand after the read; null for one gone.
+     */
+    const foundHere = (listing?: ReturnType<typeof listOrgFiles>): Map<string, Found | null> => {
+      const blobs = new Map<string, string>()
+      const bytes = new Map<string, Uint8Array>()
+      const out = new Map<string, Found | null>()
+      for (const [path, text] of outside(listing, blobs, bytes)) {
+        out.set(path, text === null ? null : inHand(text, stamped(folder, path, blobs.get(path)!), bytes.get(path) ?? null))
+      }
+      return out
+    }
+
+    /**
+     * The files the jobs process read (`found-job.ts`), as a reload takes
+     * them. One only touched is recorded again. One whose size or time
+     * moved since the job read it, or that is back after it found it gone,
+     * is left to the next read, its staged copy removed. A changed one
+     * holds no text: `text()` reads the folder's file where the reload
+     * needs it whole, and throws `Stale` when it is no longer the file read.
+     */
+    const foundAway = (files: readonly FoundFile[]): Map<string, Found | null> => {
+      const out = new Map<string, Found | null>()
+      const records = readOrgFileRecords(db)
+      let moved = false
+      for (const file of files) {
+        if (file.state === 'same') {
+          recordFound(db, new Map([[file.path, file.record]]), [])
+          continue
+        }
+        const now = stampsOf(folder, [file.path]).get(file.path)
+        if (file.state === 'gone') {
+          if (now !== undefined) moved = true
+          else if (records.has(file.path)) out.set(file.path, null)
+          continue
+        }
+        if (now === undefined || now.size !== file.record.size || now.mtimeMs !== file.record.mtimeMs) {
+          if (file.copy !== null) rmSync(file.copy, { force: true })
+          moved = true
+          continue
+        }
+        const { path, record } = file
+        let text: string | null = null
+        out.set(path, {
+          record,
+          ended: file.ended,
+          part: file.part !== null && partStands(path, file.part) ? file.part : null,
+          text: () => {
+            if (text !== null) return text
+            let bytes: Buffer
+            try {
+              bytes = readFileSync(join(folder, path))
+            } catch {
+              throw new Stale(path)
+            }
+            const read = bytes.toString('utf8')
+            if ((isUtf8(bytes) ? blobOfBytes(bytes) : blobId(read)) !== record.blob) throw new Stale(path)
+            text = read
+            return read
+          },
+          bytes: null,
+          copy: file.copy,
+          stored: file.stored,
+        })
+      }
+      // What moved since is the watch's to read next.
+      if (moved) watchSoon(0)
+      return out
+    }
+
+    /**
+     * Aleph's copies take the files as found: a text in hand written, a
+     * copy the jobs process staged renamed into place, one gone removed.
+     */
+    const keepFound = (files: ReadonlyMap<string, Found | null>) => {
+      const texts = new Map<string, string | null>()
+      const bytes = new Map<string, Uint8Array>()
+      const staged = new Map<string, string>()
+      for (const [path, file] of files) {
+        if (file !== null && file.copy !== null) {
+          staged.set(path, file.copy)
+          continue
+        }
+        texts.set(path, file === null ? null : file.text())
+        if (file !== null && file.bytes !== null) bytes.set(path, file.bytes)
+      }
+      if (texts.size > 0) last.write(texts, bytes)
+      if (staged.size > 0) last.placeFound(staged)
+    }
+
+    /** The texts of the files found, each read where it isn't in hand: for a merge or a rebuild that takes them whole. */
+    const textsOf = (files: ReadonlyMap<string, Found | null>): Map<string, string | null> =>
+      new Map([...files].map(([path, file]) => [path, file === null ? null : file.text()]))
 
     const scheduleIdleCheck = () => {
       if (idleTimer !== null) clearTimeout(idleTimer)
@@ -1899,8 +2071,9 @@ export function createWorkspaceSession(
         if (!db.open) return
         // A save on its way, or an outside edit the watcher will reload:
         // the check waits for the next quiet stretch. Another computer
-        // writing the files checks them (EA13b).
-        if (dirty || stopped || timer !== null || flight !== null || saveOwed || taking || writing || !role.writing) return
+        // writing the files checks them (EA13b). Changed files being read
+        // in the jobs process: the check follows their landing (EA15b part 4).
+        if (dirty || stopped || timer !== null || flight !== null || saveOwed || taking || writing || reading !== null || !role.writing) return
         // A rename being typed, or its holders not all written: the files
         // keep the name from before it, which a render would find apart
         // (EA15b part 2). The check runs once the catch-up is done.
@@ -1939,7 +2112,7 @@ export function createWorkspaceSession(
             return
           }
           // A write landed while the job read: the next quiet stretch checks again.
-          if (gen !== saveGen || dirty || timer !== null || flight !== null || saveOwed || taking || writing || !role.writing) return scheduleIdleCheck()
+          if (gen !== saveGen || dirty || timer !== null || flight !== null || saveOwed || taking || writing || reading !== null || !role.writing) return scheduleIdleCheck()
           if (!result.ok) {
             if (result.error !== 'stopped') console.error('[org] the idle check failed in the jobs process:', result.error)
             return
@@ -1985,22 +2158,30 @@ export function createWorkspaceSession(
      * copy moves to the file as found: it renders the headings the reload
      * wrote. It is landed on return unless `wait` is false, the watch's,
      * whose bytes may go through the thread pool as a debounced save's do.
+     *
+     * `away` is what the jobs process read of the files the watch found
+     * changed (`readAway`, EA15b part 4): the reload takes its parts, and
+     * reads a text of those files only where it needs one whole (a file
+     * asked for, a merge with an unsaved edit that reaches it). `'wait'` is
+     * its answer too when such a file is another by then. Without `away`
+     * the files are read here, and a read still running there stops: the
+     * caller holds the process.
      */
     const reloadFromFile = (
       final: boolean,
       listing?: ReturnType<typeof listOrgFiles>,
       wait = true,
+      away?: { files: readonly FoundFile[]; ms: number },
     ): 'unchanged' | 'reloaded' | 'wait' | 'missing' | 'failed' => {
       if (stopped || !db.open) return 'unchanged'
+      if (away === undefined) stopReading()
       // A save still landing lands first: the files and their record hold it.
       settle()
-      // Each changed file's blob id and bytes, from its one read: its record,
-      // its copy, the role's file and History take them (EA15b part 4, E49).
-      const foundBlobs = new Map<string, string>()
-      const foundBytes = new Map<string, Uint8Array>()
       /** What Aleph last wrote to each changed file, as the reload read it: the writer starts from the ones its saves rendered. */
       const baseRead = new Map<string, string>()
-      const changed = outside(listing, foundBlobs, foundBytes)
+      // Each changed file's blob id and bytes come from its one read: its
+      // record, its copy, the role's file and History take them (EA15b part 4, E49).
+      const changed = away === undefined ? foundHere(listing) : foundAway(away.files)
       if (changed.size === 0) return 'unchanged'
       // The devices' files first: a writer that another computer's file
       // says has lost the role finds out before it reads a file (EA13b, §6).
@@ -2027,7 +2208,7 @@ export function createWorkspaceSession(
       }
       // Gone, or between a sync service's delete and its write.
       if (changed.has('home.org') && changed.get('home.org') === null) return 'missing'
-      if (!final && [...changed.values()].some(t => t !== null && t.length > 0 && !t.endsWith('\n'))) return 'wait'
+      if (!final && [...changed.values()].some(file => file !== null && !file.ended)) return 'wait'
       const start = performance.now()
       const pending = dirty || timer !== null
       // The files the unsaved edit reaches: a read of others takes Aleph's
@@ -2052,6 +2233,21 @@ export function createWorkspaceSession(
       }
       const trash = trashForReload(pending ? carries : null, () => carries)
       if (history !== null) {
+        // The files as found, for their version: a text for each. One whose
+        // blob the jobs process stored in the repository comes with its blob alone (EA15b part 4).
+        const texts = new Map<string, string | null>()
+        const blobs = new Map<string, string>()
+        const stored = new Set<string>()
+        try {
+          for (const [path, file] of changed) {
+            if (file !== null) blobs.set(path, file.record.blob)
+            if (file?.stored === true) stored.add(path)
+            texts.set(path, file === null ? null : file.stored ? '' : file.text())
+          }
+        } catch (err) {
+          if (err instanceof Stale) return 'wait'
+          throw err
+        }
         // Aleph's last save first, then the files as found. With a rename's
         // holders behind, Aleph's saves join the version after the catch-up,
         // which takes every file (EA15b part 2c).
@@ -2059,7 +2255,7 @@ export function createWorkspaceSession(
           history.dropPending()
           historyOwed = true
         } else history.commitPending()
-        history.record(changed, 'outside', foundBlobs)
+        history.record(texts, 'outside', blobs, stored)
       }
 
       // By heading, in place, reading the changed files and what they ask
@@ -2076,13 +2272,24 @@ export function createWorkspaceSession(
             changed,
             all: new Set([...records.keys(), ...changed.keys()]),
             texts: (paths, whole) => {
-              const base = last.readAll([...paths].filter(path => records.has(path)))
-              for (const [path, text] of base) if (changed.has(path)) baseRead.set(path, text)
-              const theirs = withChanges(base, new Map([...changed].filter(([path]) => paths.has(path))))
               merged = mine(paths)
+              // The parts the jobs process cut stand for both texts of their
+              // files, which stay unread. One the read asks for whole is
+              // read, and so is every one when an unsaved edit reaches the
+              // files read.
+              const made = new Map<string, PartRead>()
+              if (!merged) {
+                for (const path of paths) {
+                  const part = changed.get(path)?.part ?? null
+                  if (part !== null && !whole.has(path)) made.set(path, part)
+                }
+              }
+              const base = last.readAll([...paths].filter(path => records.has(path) && !made.has(path)))
+              for (const [path, text] of base) if (changed.has(path)) baseRead.set(path, text)
+              const theirs = withChanges(base, textsOf(new Map([...changed].filter(([path]) => paths.has(path) && !made.has(path)))))
               if (!merged) {
                 const at = performance.now()
-                const part = textsInPart(base, theirs, whole)
+                const part = textsInPart(base, theirs, whole, made)
                 inPart.files = part.parts.size
                 inPart.headings = part.headings
                 inPart.kept = part.kept
@@ -2102,6 +2309,8 @@ export function createWorkspaceSession(
         )
         if (byHeading.ok) conflicts = byHeading.conflicts
       } catch (err) {
+        // A file the jobs process read is another by now: no try wrote anything, and the next read takes it.
+        if (err instanceof Stale) return 'wait'
         byHeading = { ok: false, reason: err instanceof Error ? (err.stack ?? err.message) : String(err) }
       }
       if (byHeading.ok) {
@@ -2110,15 +2319,16 @@ export function createWorkspaceSession(
         if (timer !== null) clearTimeout(timer)
         timer = null
         const found = new Map<string, OrgFileRecord>()
-        for (const [path, text] of changed) if (text !== null) found.set(path, stamped(folder, path, foundBlobs.get(path)!))
-        recordFound(db, found, [...changed].filter(([, text]) => text === null).map(([path]) => path))
-        // The writer holds each from the text its last save wrote, before the copy moves (EA15b part 4, E50).
-        const kept = [...changed].filter(([, text]) => text !== null).map(([path]) => path)
+        for (const [path, file] of changed) if (file !== null) found.set(path, file.record)
+        recordFound(db, found, [...changed].filter(([, file]) => file === null).map(([path]) => path))
+        // The writer holds each from the text its last save wrote, before the copy moves (EA15b part 4, E50):
+        // read here where the reload did not, since the jobs process's part held it (decision 17).
+        const kept = [...changed].filter(([, file]) => file !== null).map(([path]) => path)
         writer.prime(kept, path => (last.isRendered(path) ? (baseRead.get(path) ?? last.read(path)) : null))
         for (const path of kept) foundOutside.add(path)
-        last.write(changed, foundBytes)
+        keepFound(changed)
         // Named as taken in, for the computers that don't write the files to record (EA13b).
-        role.wrote(new Map([...changed].map(([path, text]) => [path, text === null ? null : foundBlobs.get(path)!])))
+        role.wrote(new Map([...changed].map(([path, file]) => [path, file === null ? null : file.record.blob])))
         // The idle check renders them as the index now holds them.
         for (const path of changed.keys()) savedSince.add(path)
         trashHeld.settle()
@@ -2138,7 +2348,8 @@ export function createWorkspaceSession(
         console.log(
           `[org] reloaded ${changed.size} ${changed.size === 1 ? 'file' : 'files'} by heading in ${Math.round(performance.now() - start)} ms` +
             ` (${byHeading.read} of ${records.size} files read, ${byHeading.whole} whole, in ${byHeading.tries} ${byHeading.tries === 1 ? 'try' : 'tries'}, ${byHeading.headings} headings and ${byHeading.lists} lists written, ${byHeading.outside} headings changed outside` +
-            `${merged ? `, merged with an unsaved edit, ${conflicts} conflicts` : ''})`,
+            `${merged ? `, merged with an unsaved edit, ${conflicts} conflicts` : ''}` +
+            `${away === undefined ? '' : `, read in the jobs process in ${Math.round(away.ms)} ms`})`,
         )
         onReload({
           changed: byHeading.changed,
@@ -2156,7 +2367,14 @@ export function createWorkspaceSession(
       // Built again from every file: what Aleph last wrote and the files as
       // found, whole, and the merge with an unsaved edit, whole.
       const base = last.readAll(records.keys())
-      const theirs = withChanges(base, changed)
+      let whole: Map<string, string | null>
+      try {
+        whole = textsOf(changed)
+      } catch (err) {
+        if (err instanceof Stale) return 'wait'
+        throw err
+      }
+      const theirs = withChanges(base, whole)
       const baseText = joinFolder(base).text
       let content = joinFolder(theirs).text
       // A rename's holders still behind take the index's name through the
@@ -2326,8 +2544,9 @@ export function createWorkspaceSession(
         console.log('[org] the index built behind the window met a take landing; it goes, and the next open tries again')
         return removeIndex(dir, name)
       }
-      // A large write of your own in slices (EA15b part 3): the swap waits for its end.
-      if (writing) {
+      // A large write of your own in slices (EA15b part 3), or changed files
+      // being read in the jobs process (part 4): the swap waits for its end.
+      if (writing || reading !== null) {
         swapTimer = setTimeout(() => {
           swapTimer = null
           if (!stopped && db.open) auditScope('rebuild-behind', () => swapBehind(files, started))
@@ -2480,8 +2699,9 @@ export function createWorkspaceSession(
       if (stopped || ctx === undefined || ctx.db !== db || !db.open) return false
       // The computer that writes the files files them (EA13b); a take's
       // landing goes first (part 8c), and so does a large write of your own
-      // with every call that waits behind it (EA15b part 3): a later pass files them.
-      if (!role.writing || taking || writing || line.busy) return false
+      // with every call that waits behind it (EA15b part 3), and changed
+      // files being read in the jobs process (part 4): a later pass files them.
+      if (!role.writing || taking || writing || reading !== null || line.busy) return false
       // In the line, as a window's call is: nothing waits, so it runs now.
       const filed = line.turn(() => {
         settle()
@@ -2510,8 +2730,10 @@ export function createWorkspaceSession(
     const takeFromDevices = (): void => {
       const ctx = current?.ctx
       if (stopped || document === null || ctx === undefined || ctx.db !== db || !db.open) return
-      // One take at a time, and none while a large write of your own runs (EA15b part 3): the next poll takes it.
-      if (taking || writing) return
+      // One take at a time, and none while a large write of your own runs
+      // (EA15b part 3) or changed files are read in the jobs process (part
+      // 4), whose landing reloads the index: the next poll takes it.
+      if (taking || writing || reading !== null) return
       // A take the jobs process imported that nobody applied (a crash, a
       // quit mid-landing): applied now, in ticks.
       if (document.pendingTake()) return applyTake()
@@ -2656,6 +2878,8 @@ export function createWorkspaceSession(
       takeRun = null
       checkRun?.stop()
       checkRun = null
+      // The read of changed files there goes too: whoever holds the process reads them here (EA15b part 4).
+      stopReading()
       if (timer !== null) clearTimeout(timer)
       timer = null
       if (catchTimer !== null) clearTimeout(catchTimer)
@@ -2722,7 +2946,7 @@ export function createWorkspaceSession(
         if (flight === null && !taking && !writing) role.tick()
         // The writer's versions, as its bundles land (EA13c).
         if (!role.writing) history?.takeBundles()
-        if (watchTimer !== null || stopped || !db.open || flight !== null) return
+        if (watchTimer !== null || stopped || !db.open || flight !== null || reading !== null) return
         const records = readOrgFileRecords(db)
         const found = listOrgFiles(folder)
         noticeLeftOut(leftOutBut(found))
@@ -2746,17 +2970,178 @@ export function createWorkspaceSession(
       watchTimer = setTimeout(() => auditScope('watch-reload', () => {
         watchTimer = null
         if (current?.ctx.db !== db || stopped) return
+        // Changed files are being read in the jobs process (EA15b part 4): a change since follows their landing.
+        if (reading !== null) {
+          reading.again = true
+          return
+        }
         // A save still landing, a take (part 8c) or a large write of your own (EA15b part 3): the reload waits for it.
         if (flight !== null || taking || writing) return watchSoon(waited)
         try {
           const listing = listOrgFiles(folder)
           noticeLeftOut(leftOutBut(listing))
+          // Large files are read in the jobs process, by the computer that
+          // writes the files (EA15b part 4); one whose read failed there is read here.
+          const here = readHere
+          readHere = false
+          if (jobs !== undefined && role.writing && !here) {
+            const moved = movedIn(listing)
+            if (moved.paths.length > 0 && moved.bytes >= foundJobBytes) return readAway(listing, moved.paths, waited)
+          }
           const result = reloadFromFile(waited >= WATCH_WAITS, listing, false)
           if (result === 'wait' || (result === 'missing' && waited < WATCH_WAITS)) watchSoon(waited + 1)
         } catch (err) {
           console.error('[org] the reload from the file failed:', err)
         }
       }), WATCH_SETTLE_MS)
+    }
+
+    /**
+     * The files of `listing` whose size or time is not the one recorded,
+     * with the recorded ones it lacks, as `changedFiles` picks the files it
+     * reads, and their sizes together.
+     */
+    const movedIn = (listing: ReadonlyMap<string, OrgFileStamp>): { paths: string[]; bytes: number } => {
+      const records = readOrgFileRecords(db)
+      const paths: string[] = []
+      let bytes = 0
+      for (const [path, stamp] of listing) {
+        if (!namedByLayout(path)) continue
+        const r = records.get(path)
+        if (r !== undefined && r.size === stamp.size && r.mtimeMs === stamp.mtimeMs) continue
+        paths.push(path)
+        bytes += stamp.size
+      }
+      for (const path of records.keys()) if (!listing.has(path)) paths.push(path)
+      return { paths, bytes }
+    }
+
+    /** The copies a read in the jobs process staged that no reload took, removed: the files its label names. */
+    const dropFound = (label: string) => {
+      try {
+        for (const name of readdirSync(staging)) if (isFoundCopy(label, name)) rmSync(join(staging, name), { force: true })
+      } catch {
+        // No staging folder yet: nothing was staged.
+      }
+    }
+
+    /**
+     * The read of changed files in the jobs process, stopped: a caller that
+     * holds the process (a quit, a switch, History opening, a catch-up's
+     * landing) reads them itself (EA15b part 4, decision 16).
+     */
+    function stopReading(): void {
+      if (reading === null) return
+      const { run, label } = reading
+      reading = null
+      run.stop()
+      dropFound(label)
+      // A save that waited for it is due now, where its caller's own save doesn't take it first.
+      if (saveOwed && !stopped) {
+        saveOwed = false
+        if (timer === null) armSave(0)
+      }
+    }
+
+    /**
+     * Large files changed outside Aleph, read in the jobs process (EA15b
+     * part 4, docs/plans/ea15-the-budgets.md, decisions 14 to 18,
+     * `found-job.ts`): it hashes each of `moved`, answers one only touched
+     * with its record, cuts a changed one against Aleph's copy, stages its
+     * bytes as the next copy and stores them in History's repository. No
+     * text crosses, and the reload lands here from the parts, in its turn
+     * on the write line. Until then the session is `reading`. An answer
+     * from before another save is dropped with what it staged, and the
+     * watch reads again; a job that fails leaves the next read to this
+     * process.
+     */
+    const readAway = (listing: ReturnType<typeof listOrgFiles>, moved: readonly string[], waited: number): void => {
+      if (jobs === undefined) return
+      // A save still landing lands first: the files, their record and Aleph's copies hold it.
+      settle()
+      const start = performance.now()
+      const on = db
+      const records = readOrgFileRecords(db)
+      const label = `f${++flights}`
+      const files = moved.map(path => ({ path, blob: records.get(path)?.blob ?? null, inPart: records.has(path) && !NEVER_IN_PART.has(path) }))
+      const run = jobs.run({
+        kind: 'found',
+        folder,
+        copies: lastWrittenDir(dir),
+        staging,
+        label,
+        files,
+        // The computer that commits the versions has the file as found stored for the next one.
+        history: history === null || gitPath === null ? null : { gitPath, repo: join(dir, HISTORY_REPO) },
+      })
+      const mine = { run, again: false, gen: saveGen, label }
+      reading = mine
+      const many = `${files.length} changed ${files.length === 1 ? 'file' : 'files'}`
+      const gone = () => stopped || !on.open || db !== on || current?.ctx.db !== on
+      /** Nothing of the answer is taken: what it staged goes, and the watch reads again. */
+      const drop = (here: boolean) => {
+        reading = null
+        dropFound(label)
+        if (gone()) return
+        readHere = here
+        watchSoon(0)
+        afterReading(false)
+      }
+      void run.done.then(result => {
+        if (reading !== mine) return
+        if (gone()) return drop(false)
+        const found = result.ok ? result.found : undefined
+        if (found === undefined) {
+          console.error(`[org] the read of ${many} in the jobs process failed; they are read here:`, result.ok ? 'no answer' : result.error)
+          return drop(true)
+        }
+        const ms = performance.now() - start
+        /** The reload from what the job read, in its turn: behind a large write of your own, when one runs. */
+        const land = () =>
+          auditScope('watch-reload', () => {
+            // Stopped while it waited its turn: whoever stopped it read the files.
+            if (reading !== mine) return
+            if (gone()) return drop(false)
+            // A save landed since the job started: the records and the copies it read are older ones.
+            if (saveGen !== mine.gen) {
+              console.log(`[org] a save landed while the jobs process read ${many}; its answer is dropped, and they are read again`)
+              return drop(false)
+            }
+            reading = null
+            // A save that came due meanwhile is the reload's own, which takes every write so far (`afterReading`, with none).
+            saveOwed = false
+            try {
+              const result = reloadFromFile(waited >= WATCH_WAITS, listing, false, { files: found, ms })
+              if (result === 'wait' || (result === 'missing' && waited < WATCH_WAITS)) watchSoon(waited + 1)
+            } catch (err) {
+              console.error('[org] the reload from the file failed:', err)
+            } finally {
+              // A copy no reload placed (a file left to the next read, a reload that waits or failed).
+              dropFound(label)
+            }
+            afterReading(mine.again)
+          })
+        void line.turn(land)
+      })
+    }
+
+    /**
+     * What waited for a read in the jobs process follows it: a save owed,
+     * or with none a rename's catch-up, and the idle check; with `again`, a
+     * change the watch found meanwhile is read.
+     */
+    const afterReading = (again: boolean): void => {
+      if (stopped || reading !== null) return
+      // The reload's own save took every write so far, and its landing is
+      // followed as any (`afterFlight`). With none, or none flying, a write
+      // still to save is saved now.
+      if (flight === null && timer === null) {
+        saveOwed = false
+        if (dirty || writer.changed()) armSave(0)
+        else armCatchUp()
+      }
+      scheduleIdleCheck()
+      if (again) watchSoon(0)
     }
 
     // The first change after a write marks the index, so an open after a
@@ -2827,7 +3212,8 @@ export function createWorkspaceSession(
       timer = setTimeout(() => auditScope('org-save', () => {
         timer = null
         if (stopped) return
-        if (flight !== null || taking || writing) {
+        // Changed files being read in the jobs process (EA15b part 4): the save follows their landing.
+        if (flight !== null || taking || writing || reading !== null) {
           saveOwed = true
           return
         }
