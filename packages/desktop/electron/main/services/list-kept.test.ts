@@ -12,8 +12,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { generateKeyBetween, LIBRARY_BLOCK_ID, OPTIONS_KIND, type BlockView, type ChildrenWindowRead, type ListAt } from '@aleph/shared'
-import { DIRECTOR, DONE, HOME, SOURCE, STATUS, TODO, seeded, walkOps } from '../../../test-support/writer-workspace.js'
+import { DIRECTOR, DONE, HOME, PROJECT, SOURCE, STATUS, TODO, seeded, walkOps } from '../../../test-support/writer-workspace.js'
 import { throughLine, throughLineAt } from '../../../test-support/through-line.js'
+import { changedOutside, reloadInSlices, rowsToChange } from '../../../test-support/outside-reload.js'
 import { ChangeSets } from '../change-sets.js'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
@@ -232,6 +233,42 @@ describe("a long list's kept order", () => {
     expect(lists.kept(ctx, list, view, false)).toBeNull()
     expect(await readListWindows(ctx, [read])).toEqual(readChildrenWindows(whole, [read]))
   })
+
+  // A reload of many headings lands in slices (EA15b part 4, step 7): the
+  // keeper takes each slice's change set, on an index where a heading whose
+  // rows were dropped is not yet written again.
+  it('equals the list sorted whole after a change of many headings made outside Aleph, landed in slices', async () => {
+    const { ctx, whole, lists, step } = session()
+    const rows = rowsToChange(ctx)
+    // Home by its text, Project by its times, the Library by its text: each read once, so its order is kept.
+    setBlockView(ctx, HOME, VIEWS[0]!)
+    setBlockView(ctx, PROJECT, VIEWS[1]!)
+    setBlockView(ctx, LIBRARY_BLOCK_ID, VIEWS[0]!)
+    step()
+    const ordered = orderedLists()
+    expect(ordered).toHaveLength(4)
+    await readListWindows(ctx, ordered.map(([parentId, orphansOnly]) => ({ parentId, at: { index: 0 }, count: 5, ...(orphansOnly ? { orphansOnly } : {}) })))
+    expect(keptNow(ctx, lists).size).toBe(4)
+    const before = keptNow(ctx, lists)
+    const { size, slices } = await reloadInSlices(db, text => changedOutside(text, rows), step)
+    ctx.requestOrgSync()
+    step()
+    expect(size).toBeGreaterThanOrEqual(50)
+    expect(slices).toBeGreaterThan(50)
+    // Home's order was kept through it, and moved.
+    const after = keptNow(ctx, lists)
+    expect(after.get(HOME)?.rows).toBeDefined()
+    expect(after.get(HOME)!.rows).not.toBe(before.get(HOME)!.rows)
+    const random = seeded(0x51ce)
+    const wrong: string[] = []
+    for (let round = 0; round < 4; round++) {
+      for (const [parentId, orphansOnly] of ordered) wrong.push(...(await wrongWindows(ctx, whole, parentId, orphansOnly, random)))
+    }
+    const orphans = [...lists.orphans(ctx)].sort()
+    const fresh = [...libraryOrphans(db)].sort()
+    if (JSON.stringify(orphans) !== JSON.stringify(fresh)) wrong.push(`orphans: kept ${orphans.join(' ')}, now ${fresh.join(' ')}`)
+    expect(wrong.join('\n  ')).toBe('')
+  }, 60_000)
 
   const STEPS = Number(process.env['ALEPH_WALK_STEPS'] ?? 300)
   for (const late of [false, true]) {

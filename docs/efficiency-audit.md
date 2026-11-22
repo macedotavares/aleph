@@ -107,7 +107,7 @@ pnpm efficiency:report --gesture "the Trash" # one gesture: calls, statements, f
 | E28 | A million blocks can't be opened: the main process and its worker threads share one heap of about 4 GB (found 2026-11-14, EA15a) | opens | opens | not measured | opens; at 500k a worker thread ran out a minute after a tag deleted from 22,825 rows, and Aleph quit; at a million the first open ran out after 5¾ minutes | the first open of a large workspace, and any large write after it |
 | E29 | The first open and a second computer's join hold the main process from start to end (found 2026-11-14, EA15a) | the open 4.8 s, the join 4.4 s | 5.7 s, 9.6 s | not measured | 21 s, 36 s; at 500k 133 s and 257 s | every first open, every rebuild, every computer's first join |
 | E30 | A save renders its whole file (found 2026-11-14, EA15a) | a Tab 63 ms | 157 ms | not measured | 397 ms, its file 4.9 MB; at 500k 2.0 s, and 1.8 s again at the idle check, its file 24 MB | every save of a row in a large file: a pause in typing, Tab, a tick, a tag, an undo |
-| E31 | A live reload reads its whole file, twice (found 2026-11-14, EA15a) | 0.12 s | 0.27 s | not measured | 0.71 s; at 500k 3.1 s and a 742 MB heap | every edit of a large file outside Aleph |
+| E31 | A live reload reads its whole file, twice (found 2026-11-14, EA15a; ✅ fixed 2026-11-22 for a change of few headings, EA15b part 4; a change of thousands is part 4b) | 0.12 s | 0.27 s; since, at 28k with a 5.5 MB file, 92 to 150 ms | not measured; since, at 56k with a 10.9 MB file, 118 to 169 ms | 0.71 s; with a 19 MB file 1.7 to 2.9 s, 91 to 145 ms since; at 500k 3.1 s and a 742 MB heap | every edit of a large file outside Aleph |
 | E32 | A relaunch on the kept index settles whole tables (found 2026-11-14, EA15a) | 0.22 s, 5 whole reads | 0.23 s, 3 | not measured | 0.55 s, 3, and 12,614 rows rewritten at a quiet launch | every launch |
 | E33 | A large write of your own holds the main process for its whole length (found 2026-11-14, EA15a; ✅ fixed 2026-11-22, EA15b part 3) | a paste of 1,000 rows 0.72 s; a tag deleted from 275 rows 0.28 s | 0.83 s; 1,375 rows 1.0 s; since, at 28k, the longest hold 91 ms for the paste and 121 ms for 1,480 rows | not measured; since, at 56k, 97 ms and 119 ms for 2,960 rows | 1.2 s, then 2.4 s for its later work; 4,675 rows 5.0 s; at 500k the paste 2.6 s then 16.8 s, and 22,825 rows past the probe's 30 s; since, at 100k, 98 ms for the paste and 190 ms for 5,180 rows, each save 6 to 27 ms on the main process; 500k not run since | every large paste, a tag deleted from many rows, an undo of either |
 | E34 | A long list counts its whole length at every open (found 2026-11-14, EA15a) | the Library 22 ms | 17 ms | not measured | 25 ms; at 500k 276 ms, its count 273 ms | every open of a list past 500 rows |
@@ -1406,6 +1406,42 @@ direction: cut both texts at their headings first, by their `:ID:` lines,
 and read only the headings whose text differs. **Test**: `reload.test.ts`'s
 walk at a 20 MB file, one heading edited, reads one heading.
 
+**Fixed 2026-11-22 for a change of few headings** (EA15b part 4, [`plans/ea15-the-budgets.md`](./plans/ea15-the-budgets.md),
+Part 4, built: 2fc0cf6d to 01db9177). A changed file and the text Aleph last
+wrote to it are cut by heading and walked together (`readInPart`), and the
+reload reads the headings that differ; changed files of 16 MiB or more are
+read in the jobs process; the save after it renders the headings the reload
+wrote; a reload of 100 headings or more runs through the write line in
+slices. The probe (`audit/outside-reload.spec.ts`, search by meaning off) on
+showoff grown to 31,004, 61,448 and 107,114 blocks, its largest Library
+month 5.5, 10.9 and 19.1 MB, the main process's longest hold:
+
+| | 28k | 56k | 100k | Main before, at 100k |
+|---|---|---|---|---|
+| A word changed in a row | 118 ms | 164 ms | 132 ms | 2,890 ms |
+| A row added | 94 ms | 118 ms | 91 ms | 1,796 ms |
+| 20 rows moved to another page | 150 ms | 142 ms | 139 ms | 1,766 ms |
+| The file as it was at launch | 130 ms | 169 ms | 136 ms | 1,747 ms |
+| A word changed with an unsaved edit in another file | 92 ms | 144 ms | 145 ms | 6,392 ms |
+| Their peak heap | 36 to 59 MB | 80 to 99 MB | 114 to 140 MB | 509 to 616 MB |
+| An older file, a tenth of its pages gone (1,464 / 2,928 / 5,124 headings) | 556 ms, landed in 2.7 s | 988 ms, 6.6 s | 1,605 ms, 15.8 s | 26,290 ms |
+| The newer version back | 583 ms, 2.5 s | 1,385 ms, 6.5 s | 5,277 ms, 18.2 s | 26,340 ms |
+| A page added at the file's end | | | 2,050 ms | 2,988 ms |
+
+Each of the first five reads one file in one try and 2 to 66 headings of up
+to 51,002; at 100k the file is read in the jobs process in 249 to 419 ms.
+The budget is 250 ms a hold. A change of thousands of headings stays past
+it, in slices of 35 ms at their median with these holds among them: a try's
+reads and plan in one task (1.5 s at 100k), the Library's refile (E55), the
+day clones' pass (E56), change sets of 258 to 310 ms, the save's landing
+(E58), three tries with one rolled back mid-way (E54), and a heap of 834 MB.
+The reload a debounced save makes still runs in one go (E59). All of it is
+part 4b. What else remains is filed: a page added (E53, E54) and the
+rebuild after a refused reload (E57). `reload.test.ts`, `part.test.ts`,
+`found-reload.test.ts`, `long-reload.test.ts` and `e2e/live-reload.spec.ts`
+hold it, and the kept views are held through a reload in slices by
+`test-support/outside-reload.ts`'s cases in their five tests.
+
 ### E32 — A relaunch on the kept index settles whole tables *(high, every launch)*
 
 Found 2026-11-14 by EA15a's measure. A folder whose files are as recorded
@@ -1641,6 +1677,120 @@ or duplicated (one step of a sliced write, as long as its work). **Fix**
 direction: each written as steps and joined to `LONG` in `ipc/index.ts`,
 as the twelve were; a row's subtree walked a slice at a time. **Test**:
 each has a twin in `services/write-line.test.ts`.
+
+### E49 — A reload hashes each changed file three or four times, from its text *(medium at scale, ✅ fixed 2026-11-22)*
+
+Found 2026-11-22 in the planning of EA15b part 4 ([`plans/ea15-the-budgets.md`](./plans/ea15-the-budgets.md),
+Part 4): 168 ms at 100k for a 19 MB file, on the main process. **Fixed**
+(fd1066f1): a changed file is read as bytes and hashed once, 6 ms, and the
+record, Aleph's copy, the role's file and History take that blob.
+`workspace-files.test.ts` holds it.
+
+### E50 — The save after a reload renders its file whole *(high at scale, ✅ fixed 2026-11-22)*
+
+Found by the same planning: 1,146 ms at 100k, 43,940 rows read, since the
+reload left the writer no base for the file. **Fixed** (5a808b95): the
+writer holds each changed file from the text its last save wrote before the
+copy moves (`prime`), and a file whose render is the text found has its
+copy marked the writer's again. Measured 2026-11-22: 83 to 115 ms at 100k,
+35 to 53 ms of it on the main process, 12 to 84 rows read.
+`org-writer.test.ts` and `live-reload.test.ts` hold it.
+
+### E51 — A stub's label asks for the files of every text linking it, a few a try *(high at scale, ✅ fixed 2026-11-22)*
+
+Found by the same planning: 7 tries and all 196 files at 100k for an older
+version of one file. **Fixed** (2fc0cf6d): a candidate that has its row asks
+the index, and the others' files are asked for in one throw. Measured
+2026-11-22: 3 tries and 31 of 196 files for the same change.
+`reload.test.ts` holds it.
+
+### E52 — An unsaved edit in any file makes the reload render and merge every file it reads *(high at scale, ✅ fixed 2026-11-22)*
+
+Found by the same planning: 6.4 s at 100k for a word changed outside while a
+day's row waited for its save. **Fixed** (1d6bea80): an unsaved edit counts
+only where it reaches (`OrgWriter.reaching`). Measured 2026-11-22: 145 ms at
+100k. An unsaved edit in the same file that changed outside is still merged
+whole. `live-reload.test.ts` holds it.
+
+### E53 — Under a heading whose children changed, every child is read by its own lines *(medium at scale)*
+
+Found by the same planning: a page added to a month of 8,960 pages reads
+8,960 headings. Left by part 4. **Fix** direction: the children that both
+texts hold in the same run of the list left out, the list written from
+their ids. **Test**: a page added to a month of 10,000 pages reads a
+bounded number of headings.
+Measured 2026-11-22 with E54: a page added at the end of the 19 MB month
+holds the main process 2,050 ms at 100k (2,988 ms before part 4).
+
+### E54 — A part that needs more reads its file whole *(medium at scale)*
+
+Found by the same planning. Where the comparison needs what a part of a
+file leaves out, it asks for the whole file. A page added to a month does:
+with the file's top list changed, the Library is read with every entry of
+the Trash under it, and one of them names a row the part leaves out.
+**Fix** direction: ask for the headings. **Test**: a page added to a large
+month reads its month in part.
+Measured 2026-11-22: the page added takes 2 tries and reads 3 files whole,
+its heap 445 MB. An older version of the month, a tenth of its pages gone,
+takes 3 tries at every size: the trash asks first for `library/2026-11.org`,
+`library/2026-10.org` and `calendar/2026-11.org`, before any write; then a
+step asks, about 17 slices in at 28k, for `library/1970-01.org` and each
+year's October, and the try rolls back.
+
+### E55 — The Library's refile places each page by a query that grows with the change *(high at scale, in part ✅ fixed 2026-11-22)*
+
+Found by the same planning: `refileInLibrary` took 6.7 s for 910 pages at
+100k, each neighbour query building the list of moving pages again.
+**Fixed in part** (e4ec5440): the moving pages are kept in one temp table
+for the run. Measured 2026-11-22: the refile is still one step of 225 ms,
+1,385 ms and 5,277 ms at 28k, 56k and 100k for 368, 732 and 1,281 pages
+back in the Library, 5,067 ms of the last in `nearestTime`: the query walks
+the blocks by their time past every moving page's rows before it finds a
+page that stays. **Fix** direction, part 4b: the nearest time read from the
+Library's own pages (an index on the placements under the Library by their
+block's time, or the list read once and walked), and the refile cut into
+steps. **Test**: 1,000 pages refiled at 100k take no step past 50 ms.
+
+### E56 — `convertDayClonesToLinks` is one statement over every touched block *(medium at scale)*
+
+Found by the same planning: 774 ms for about 5,000 touched blocks. Left
+whole by part 4. Measured 2026-11-22: 743 and 749 ms at 100k for 5,124
+headings, 241 and 256 ms at 56k, 64 ms at 28k. **Fix** direction, part 4b:
+the pass by the blocks the reload touched, in steps. **Test**: a reload of
+5,000 headings at 100k spends no step past 50 ms in it.
+
+### E57 — A reload the files refuse rebuilds the index on the main process *(high at scale, rare)*
+
+Found by the same planning, read from the code: a reload the files refuse
+rebuilds the index on the main process, and the swap of an index built
+behind the window reads every copy and renders the folder there. Not
+measured. **Fix** direction: the rebuild in the jobs process, as the first
+open's (part 8), and the swap's reads with it. **Test**: a refused reload
+at 100k holds the main process 250 ms or less.
+
+### E58 — The save after a reload in slices lands with the document's step in its tick *(high at scale)*
+
+Found 2026-11-22 by part 4's measure. After a reload of thousands of
+headings the save renders in the jobs process, and its landing then holds
+the main process 148, 395 and 594 to 748 ms at 28k, 56k and 100k. By its
+profile: `translateStep` inside `landSave` (`settleSaved`, `flush`,
+`docFor`), the document taking the reload's rows at once. A large write of
+your own shows 7 ms there (E25). **Fix** direction, part 4b: the reload's
+rows handed to the document's timed ticks, as a large write's are. **Test**:
+the landing after a reload of 5,000 headings at 100k holds 50 ms or less.
+
+### E59 — The reload a debounced save makes runs in one go *(high at scale)*
+
+Found 2026-11-22 by part 4's measure. Part 4 slices the reload the watch
+starts. With an edit waiting, the save's timer (1 s) can reach the changed
+files before the watch's settle (300 ms), and its reload reads them on the
+main process and writes everything in one task. Measured at 100k: a word
+typed, then the 19 MB month replaced 800 ms later by a version with 5,126
+headings gone, held the main process 12,153 ms (the reload 11.4 s, its save
+of 17 files 2.8 s), with a heap of 830 MB. **Fix**, decided (Miguel's answer
+A of part 3 and his rule of no hampered usage), part 4b: that reload takes
+the sliced path too, the window showing its count. **Test**: a twin of
+`long-reload.test.ts`'s first case with a row typed before the file changes.
 
 ### E37 — A portal opened every row under its node *(critical)*
 

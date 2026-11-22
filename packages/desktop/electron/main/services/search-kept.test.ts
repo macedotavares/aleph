@@ -28,6 +28,7 @@ import { trashBlock } from './trash.js'
 import { TrashHeldWatch } from './trash-held.js'
 import { mergeChanges, relinkedBy } from '../../../src/lib/land-changes.js'
 import { throughLine, throughLineAt } from '../../../test-support/through-line.js'
+import { changedOutside, reloadInSlices, rowsToChange } from '../../../test-support/outside-reload.js'
 
 let dir: string
 let db: Database
@@ -327,6 +328,20 @@ describe('a search node\'s kept results', () => {
     expect(clock).toHaveLength(1)
     expect(ctx.searches!.midnight()).toEqual(clock)
   })
+
+  // A reload of many headings lands in slices (EA15b part 4, step 7): each
+  // slice's change set is taken on an index where a heading whose rows were
+  // dropped is not yet written again.
+  it('follow a change of many headings made outside Aleph, landed in slices', async () => {
+    const { ctx, check, slice } = session()
+    const rows = rowsToChange(ctx)
+    await check('rows made')
+    const { size, slices } = await reloadInSlices(db, text => changedOutside(text, rows), slice)
+    ctx.requestOrgSync()
+    expect(size).toBeGreaterThanOrEqual(50)
+    expect(slices).toBeGreaterThan(50)
+    await check('reloaded in slices')
+  }, 60_000)
 
   const STEPS = Number(process.env['ALEPH_WALK_STEPS'] ?? 300)
   it(`follow a random walk of ${STEPS} steps`, async () => {

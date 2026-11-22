@@ -12,6 +12,7 @@ import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { NOTE_TAG, PROJECT, SCENARIOS, SOURCE, STEP, TASK, seeded, walkOps } from '../../../test-support/writer-workspace.js'
 import { throughLine, throughLineAt } from '../../../test-support/through-line.js'
+import { changedOutside, reloadInSlices, rowsToChange } from '../../../test-support/outside-reload.js'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { OrgWriter } from '../org-sync/org-writer.js'
@@ -117,6 +118,20 @@ describe('the kept counts', () => {
       expect(differences('at the end')).toBe('')
     })
   }
+
+  // A reload of many headings lands in slices (EA15b part 4, step 7): the
+  // counts are settled with each slice's change set, on an index where a
+  // heading whose rows were dropped is not yet written again.
+  it('follow a change of many headings made outside Aleph, landed in slices', async () => {
+    const ctx = session()
+    const rows = rowsToChange(ctx)
+    expect(differences('rows made')).toBe('')
+    const { size, slices } = await reloadInSlices(db, text => changedOutside(text, rows), () => settleCounts(db))
+    ctx.requestOrgSync()
+    expect(size).toBeGreaterThanOrEqual(50)
+    expect(slices).toBeGreaterThan(50)
+    expect(differences('reloaded in slices')).toBe('')
+  }, 60_000)
 
   it('follow a tag that extends another, renamed, deleted, and its rows trashed and restored', () => {
     const ctx = session()

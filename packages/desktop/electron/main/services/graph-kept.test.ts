@@ -15,6 +15,7 @@ import type { Database } from 'better-sqlite3'
 import { GRAPH_EDGE_LINK, GRAPH_EDGE_SUPERTAG, GRAPH_EDGE_WORDS, GRAPH_NODE_BLOCK, GRAPH_NODE_DAY, GRAPH_NODE_OPTION, GRAPH_NODE_TAG, GRAPH_NODE_WORDS, newBlockId } from '@aleph/shared'
 import { DAY_ROW, DONE, HOME, OPTIONS, SCENARIOS, SOURCE, STEP, TAGS, TODO, WRITE, seeded, walkOps } from '../../../test-support/writer-workspace.js'
 import { throughLine, throughLineAt } from '../../../test-support/through-line.js'
+import { changedOutside, reloadInSlices, rowsToChange } from '../../../test-support/outside-reload.js'
 import { ChangeSets } from '../change-sets.js'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
@@ -285,6 +286,20 @@ describe('the kept graph', () => {
     const nodeOf = getGraphMembership(ctx, ids.filter(id => !id.startsWith('tag:'))).nodeOf
     for (const [id, node] of Object.entries(nodeOf)) expect(node).toBe(id)
   })
+
+  // A reload of many headings lands in slices (EA15b part 4, step 7): the
+  // graph's part is taken with each slice's change set, on an index where a
+  // heading whose rows were dropped is not yet written again.
+  it('follows a change of many headings made outside Aleph, landed in slices', async () => {
+    const { ctx, check, slice } = session()
+    const rows = rowsToChange(ctx)
+    check('rows made')
+    const { size, slices } = await reloadInSlices(db, text => changedOutside(text, rows), slice)
+    ctx.requestOrgSync()
+    expect(size).toBeGreaterThanOrEqual(50)
+    expect(slices).toBeGreaterThan(50)
+    check('reloaded in slices')
+  }, 60_000)
 
   const STEPS = Number(process.env['ALEPH_WALK_STEPS'] ?? 300)
   it(`follows a random walk of ${STEPS} steps`, async () => {

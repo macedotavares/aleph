@@ -2425,6 +2425,67 @@ For the main session to apply with you, once the part is built:
 
 **From the planning, for the runs** (2026-11-22). Executors by step: 2, 4 and 8 fable/medium; 1 and 5 (the load path), 3 (the save path), 6 (the session and History) and 7 (the load path in slices) fable/high. About thirteen hours in six runs: steps 1 and 2; steps 3 and 4; step 5; step 6; step 7, once part 3's line and gate are on main; step 8 with the probes. Steps 1 to 5 are prototyped and probed. Step 6's job function is prototyped with its test; its wiring is not. Step 7 has no prototype.
 
+**Part 4, built 2026-11-22** (six runs by an executor on Fable: 2fc0cf6d, fd1066f1, 5a808b95, 0b77ac2d, 1d6bea80, 28cb105e, e4ec5440, 01db9177, and this write-up). Steps 1 to 8 as planned. The small cases meet every goal at every size. A change of thousands of headings met two stop conditions at 100k, both in step 7, and holds past the budget in four more places: they are part 4b, below.
+
+The probe (`audit/outside-reload.spec.ts`, search by meaning off, the counters and the profiler on), on showoff grown from the folder as it stood on 2026-11-22 (8,175 blocks a copy), `library/2026-10.org` at 5.5, 10.9 and 19.1 MB with 14,572, 29,144 and 51,002 headings, with no divergence in any run (`apart: 0`). The main process's longest hold, ms:
+
+| | 28k (31,004 blocks) | 56k (61,448) | 100k (107,114) | Budget | Main before, at 100k |
+|---|---|---|---|---|---|
+| A word changed in a row | 118 | 164 | 132 | 250 | 2,890 |
+| A row added, with no drawer | 94 | 118 | 91 | 250 | 1,796 |
+| 20 rows moved to another page | 150 | 142 | 139 | 250 | 1,766 |
+| The file replaced by the one at launch | 130 | 169 | 136 | 250 | 1,747 |
+| A word changed with an unsaved edit in another file | 92 | 144 | 145 | 250 | 6,392 |
+| Those five: files read, tries, headings read | 1, 1, 2 to 65 | 1, 1, 2 to 66 | 1, 1, 2 to 63 | 1, 1, 100 | every heading, twice |
+| Those five: the reload itself | 71 to 93 ms | 94 to 123 ms | 68 to 127 ms | | 2,734 ms |
+| Those five: peak heap | 36 to 59 MB | 80 to 99 MB | 114 to 140 MB | 200 | 509 to 616 MB |
+| The read in the jobs process | on the main process | on the main process | 249 to 419 ms there, no fork past 20 ms | | |
+| The save after | 30 to 65 ms, 15 to 32 on the main process, 12 to 79 rows read | 58 to 96 ms, 22 to 44, 12 to 83 rows | 83 to 115 ms, 35 to 53, 12 to 84 rows | 50 | 1,146 ms, 43,940 rows |
+| An older file, a tenth of its pages gone (1,464 / 2,928 / 5,124 headings) | 556 | 988 | 1,605 | | 26,290 |
+| Its reload: time, tries, files read whole | 2.7 s, 3, 11 | 6.6 s, 3, 19 | 15.8 s, 3, 31 of 196 | 2 tries | 7 tries, 196 files |
+| Its slices: count, median, longest, commit | 22, 35 ms, 84, 79 | 50, 35 ms, 275, 127 | 127, 35 ms, 819, 219 | 50 median, 100 | |
+| The newer version back | 583 | 1,385 | 5,277 | | 26,340 |
+| Its reload: time, tries, files read whole | 2.5 s, 2, 3 | 6.5 s, 2, 3 | 18.2 s, 2, 3 | 2 tries | |
+| Its slices: count, median, longest, commit | 39, 35 ms, 238, 84 | 88, 34 ms, 1,390, 145 | 222, 35 ms, 5,282, 249 | 50 median, 100 | |
+| A page added at the file's end, with its id (`PROBE_PAGE=1`) | | | 2,050, in 2 tries, 3 files whole, heap 445 MB | to report | 2,988 |
+
+**Stop conditions met, both in a change of thousands of headings.**
+
+- **Slices past 100 ms at 100k, on more than three slices.** By the profiles of the newer version's reload and the older file's:
+  - `refileInLibrary` is one step of 5,277 ms at 100k (225 ms at 28k, 1,385 ms at 56k), 5,067 ms of it in `nearestTime`. Step 7's temp table took away the list built at each call (E55). The neighbour query still scans the blocks by their time past every moving page's rows, so it grows with the pages moved times the headings moved.
+  - `convertDayClonesToLinks`: 743 and 749 ms at 100k (241 and 256 ms at 56k). E56, known, left whole.
+  - Slices whose change set is the cost: 258 to 310 ms at 100k, `settleGraph` 133 ms of one.
+  - `reconcileFilingInOrder` with a commit in the same task: 274 ms.
+- **Three tries for the older file, at every size.** A scratch build with one log line more (never committed) gave the needs at 28k. The first try, before any write: the trash needs `library/2026-11.org`, `library/2026-10.org` and `calendar/2026-11.org` (E54's case). The second, about 17 slices in: a step needs `library/1970-01.org` and each year's October (`calendar/2026-10.org`, `2025-10`, `2024-10`, `2023-10`), so it rolls back and every window reads everything. The third lands. Two tries ran in slices, one of them rolled back. The newer version back takes two tries, the first stopped by the same need of the trash before any write.
+
+**Holds past the budget the plan did not foresee.**
+
+- **A try's reads and its plan are one task:** 1,459 to 1,605 ms at 100k (556 and 583 ms at 28k, 906 and 988 ms at 56k), and once more for each try after a rollback (1,463 ms). By its profile: the files asked for whole read and parsed (`read` 630 to 683 ms, `parse` 377 to 392 ms of it), `ownOf` 333 to 346 ms. The plan named the reads a non-goal; the plan's own comparison comes with them.
+- **The save after a sliced reload lands with 594 to 748 ms on the main process at 100k** (148 ms at 28k, 395 ms at 56k), where the same save's render is in the jobs process. By its profile: `translateStep` inside `landSave` (`settleSaved`, `flush`, `docFor`), the document taking the reload's rows in the landing's tick. Filed as E58.
+- **The heap reached 834 MB** in the older file's reload at 100k (255 MB at 28k, 399 MB at 56k), and 449 MB in the newer version's.
+- **One hold of 2,201 ms** about 2 s after the commit of the last sliced reload at 100k, in the run of the pending cases. No profile covers it.
+
+**Open point 1: the debounced save's own reload runs in one go.** The plan scoped the slices to the watch's path. With an edit pending, the save's timer (1 s) can reach the files before the watch's settle (300 ms). Measured at 100k with `PROBE_PENDING=1`: a word typed in a day's row, and the older file (5,126 headings gone) written 800 ms later. One hold of 12,153 ms: the reload in one go, read on the main process (11.4 s, 3 tries, 31 files), then its save of 17 files rendered there (2.8 s), with a heap of 830 MB. The session's call, from Miguel's answer A of part 3 and his rule of no hampered usage: the debounced save's reload takes the sliced path too, with its count in the window. It is built in part 4b. Filed as E59.
+
+**Open point 2: the kept views through a sliced reload hold.** Each slice sends a change set on an index where a heading whose rows were dropped is not yet written again. `test-support/outside-reload.ts` runs `planReload`'s steps through a write line, a slice a step, over 40 rows changed outside (retagged, linked, reworded, taken away, moved under Project) and 12 added, each slice's change set going to the test's keepers. One case in each of `search-kept.test.ts`, `list-kept.test.ts`, `graph-kept.test.ts` and `kept-counts.test.ts`, and two in `list-filter.test.ts`, hold what is kept to a fresh build at the end. All pass (100 tests in the five files). The helper leaves out the session's hold of the keepers' whole runs while a write is under way.
+
+Against the Verification table's expectations: the five small cases hold 150 ms or less at 28k (expected 160), 169 ms or less at 56k (270), 145 ms or less at 100k (250). The page case is 2,050 ms, where the prototype took 1,697 (E53, E54, left). The probes took 8.1, 8.4 and 9.2 minutes. Not run in step 8: the e2e specs and the deeper walk, which steps 5 to 7 ran; this step changed tests, the probe and docs.
+
+The calls above stand as written. Filed in the ledger: E31 fixed for a change of few headings, E49 to E52 fixed, E55 in part, E53, E54, E56 and E57 new, and E58 and E59 from this measure. Not measured: 500k and a million, a second computer on the folder, search by meaning on, the needs of the tries at 56k and 100k, and the window's line at a real size. The "For CLAUDE.md" lines are the main session's to apply. The results are in the run's scratchpad, `ea15b-4-run6/results/`.
+
+### Part 4b, next: a change of thousands of headings inside the budgets (to plan)
+
+What part 4's measure left, for the planner. Each names its finding in "Part 4, built" above; none is designed here.
+
+1. **The debounced save's reload takes the sliced path** (open point 1, E59): 12,153 ms in one hold at 100k. Decided: it runs in slices as the watch's does.
+2. **The refile's neighbour query at scale** (E55, the stop condition's first profile): `nearestTime`, 5,277 ms in one step at 100k.
+3. **The tries' needs read before slicing,** so a rollback never runs mid-way (the three tries, E54): the trash's files and the places of pages that went, asked for before the first slice.
+4. **Change-set slices and `settleGraph` under 100 ms** (258 to 310 ms at 100k).
+5. **`convertDayClonesToLinks` and `reconcileFilingInOrder` as steps** (E56, 749 ms; 274 ms).
+6. **The save's `translateStep` after a sliced reload** (E58): 594 to 748 ms in the landing's tick at 100k.
+7. **The 2,201 ms hold after a sliced reload's commit,** profiled first.
+8. **A try's reads and plan off the main process,** if the plan allows (1.5 s at 100k, the 834 MB heap), with E53 and E54 beside them (a page added, 2,050 ms).
+
 ### Part 8, E28 and E29 with E21: the workspace's large jobs in a process of their own (planned 2026-11-15)
 
 **What stands in the way today.** Three jobs run on the main process from

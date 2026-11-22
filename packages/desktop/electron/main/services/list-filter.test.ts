@@ -14,6 +14,7 @@ import type { Database } from 'better-sqlite3'
 import { formatViewWhere, NO_VIEW, type FilterNode, type SearchQuery } from '@aleph/shared'
 import { DETAIL, HOME, PROJECT, SOURCE, STEP, seeded, walkOps } from '../../../test-support/writer-workspace.js'
 import { throughLine, throughLineAt } from '../../../test-support/through-line.js'
+import { changedOutside, reloadInSlices, rowsToChange } from '../../../test-support/outside-reload.js'
 import { ChangeSets, type ChangeSetBody } from '../change-sets.js'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
@@ -101,6 +102,65 @@ const FILTERS: Array<[list: string, filter: FilterNode]> = [
   [PROJECT, { kind: 'text', text: 'step' }],
   [HOME, { kind: 'property', key: 'status', op: 'exists', values: [] }],
 ]
+
+// A reload of many headings lands in slices (EA15b part 4, step 7): the
+// filter takes each slice's change set, on an index where a heading whose
+// rows were dropped is not yet written again.
+describe.each([
+  ['a tag', { kind: 'tag', op: 'has-any', tags: ['task'] }],
+  ['words', { kind: 'text', text: 'outside' }],
+] as Array<[string, FilterNode]>)('a filter on Home by %s', (_name, filter) => {
+  it('follows a change of many headings made outside Aleph, landed in slices', async () => {
+    const writer = new OrgWriter(db)
+    writer.install()
+    writer.render()
+    const trashHeld = new TrashHeldWatch(db)
+    trashHeld.install()
+    const changes = new ChangeSets(db)
+    changes.install()
+    const filters = new ListFilters()
+    const ctx: Ctx = { db, requestOrgSync: () => trashHeld.settle(), filters }
+    filterOn(ctx, HOME, filter)
+    const rows = rowsToChange(ctx)
+    changes.drain()
+    await filters.ready(ctx, HOME)
+    const before = new Map(filters.get(HOME)!.shownIn)
+    const bodies: ChangeSetBody[] = []
+    const slice = () => {
+      const part = changes.drain()
+      if (part === null) return
+      filters.take(ctx, part)
+      bodies.push(part)
+    }
+    const { size, slices } = await reloadInSlices(db, text => changedOutside(text, rows), slice)
+    ctx.requestOrgSync()
+    slice()
+    expect(size).toBeGreaterThanOrEqual(50)
+    expect(slices).toBeGreaterThan(50)
+    // Kept through it: no slice let the filter go.
+    const kept = filters.get(HOME)!
+    expect(kept).not.toBeNull()
+    const fresh = (await new ListFilters().ready(ctx, HOME))!
+    // A row new to the list stays shown until the row held changes, with its parents.
+    const expected = new Set(fresh.shown)
+    const add = (id: string) => {
+      if (expected.has(id) || !fresh.rows.has(id)) return
+      expected.add(id)
+      for (const parent of fresh.rows.get(id)!.parents) if (parent !== null) add(parent)
+    }
+    for (const id of filters.heldIn(HOME)) add(id)
+    expect([...kept.shown].sort()).toEqual([...expected].sort())
+    expect(kept.matchedRows).toBe(fresh.matchedRows)
+    expect(fresh.matchedRows).toBeGreaterThan(5)
+    // Every list whose shown rows changed was named, for a window to read it again.
+    const named = new Set(bodies.flatMap(b => b.lists))
+    for (const parent of new Set([...before.keys(), ...kept.shownIn.keys()])) {
+      const was = [...(before.get(parent) ?? [])].sort().join()
+      const now = [...(kept.shownIn.get(parent) ?? [])].sort().join()
+      if (was !== now) expect(named.has(parent), `${parent} not named`).toBe(true)
+    }
+  }, 60_000)
+})
 
 const STEPS = Number(process.env['ALEPH_WALK_STEPS'] ?? 300)
 
