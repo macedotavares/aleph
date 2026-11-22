@@ -20,6 +20,13 @@ import { readOrgFileState } from './org-file-state.js'
 import { serializeWorkspace } from './org-sync/sync.js'
 import { readFolderText, writeFolderText } from './org-sync/test-support.js'
 import { updateBlock } from './services/blocks.js'
+import { restoreBlock, trashBlock } from './services/trash.js'
+import { openDatabase } from './db/index.js'
+import { loadFiles } from './org-sync/load-files.js'
+import { renderFolder } from './org-sync/sync.js'
+import { renderTrash } from './org-sync/trash-render.js'
+import { TRASH_FILE } from './workspace-trash.js'
+import { hostTimeZone } from '@aleph/shared'
 import { lastWrittenDir } from './workspace-folder.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
 
@@ -352,4 +359,43 @@ describe('live reload', () => {
     const again = start()
     expect(contentOf(again, NOTE)).toBe('Edited in Emacs')
   })
+  // 2026-11-22: `pnpm backlog` trashed a row while Aleph ran. The reload
+  // took the folder's trash file in, but its record still named Aleph's last
+  // write, so every trash write after it was refused as "changed outside
+  // Aleph" until the next open: rows trashed in Aleph reached the index alone,
+  // and the folder stopped being what a load builds.
+  it('a trash file an outside writer changed is taken in, and Aleph’s next trash is written', async () => {
+    const s = await started()
+    const trashPath = join(folder, '.aleph', TRASH_FILE)
+    // Aleph writes the trash file first, so its record names its own write.
+    trashBlock(ctxOf(s), NOTE)
+    await until(() => existsSync(trashPath) && readFileSync(trashPath, 'utf8').includes(NOTE))
+    await sleep(300)
+    const errors = vi.spyOn(console, 'error')
+    // An outside writer trashes OTHER as the backlog's tool does: a load of
+    // the folder, the trash, then the trash file first and the org file after.
+    const scratch = mkdtempSync(join(tmpdir(), 'aleph-live-reload-outside-'))
+    try {
+      const db = openDatabase(scratch)
+      loadFiles(db, readFolderText(folder), { zone: hostTimeZone(), trash: readFileSync(trashPath, 'utf8') })
+      trashBlock({ db, requestOrgSync: () => {} }, OTHER)
+      const { files, written } = renderFolder(db)
+      const trash = renderTrash(db, written).text
+      db.close()
+      writeFileSync(trashPath, trash)
+      for (const [path, text] of files) if (text !== null && text !== readFileSync(join(folder, path), 'utf8')) writeFileSync(join(folder, path), text)
+    } finally {
+      rmSync(scratch, { recursive: true, force: true })
+    }
+    await until(() => heard.length > 0)
+    const trashed = () => ctxOf(s).db.prepare('SELECT block_id FROM trash').pluck().all() as string[]
+    expect(trashed()).toContain(OTHER)
+    // Aleph's own change to the Trash next: the trash file follows it.
+    restoreBlock(ctxOf(s), NOTE)
+    // Its entry goes (OTHER's place still names it, as the row it stood after).
+    await until(() => !readFileSync(trashPath, 'utf8').includes(`:ID: ${NOTE}`))
+    expect(readFileSync(trashPath, 'utf8')).toContain(`:ID: ${OTHER}`)
+    expect(errors.mock.calls.map(c => String(c[0])).filter(m => m.includes('changed outside Aleph'))).toEqual([])
+  }, 15_000)
+
 })

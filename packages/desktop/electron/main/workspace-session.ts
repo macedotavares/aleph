@@ -2364,6 +2364,12 @@ export function createWorkspaceSession(
         const found = new Map<string, OrgFileRecord>()
         for (const [path, file] of changed) if (file !== null) found.set(path, file.record)
         recordFound(db, found, [...changed].filter(([, file]) => file === null).map(([path]) => path))
+        // The trash file the reload took in is the one this Mac knows now, so
+        // the next save writes the index's trash over it. Left on Aleph's last
+        // write, the record called every later write another writer's and
+        // refused it until the next open (2026-11-22, a trash by `pnpm backlog`).
+        if (trashTaken !== null && trashRecord(db)?.sha256 !== trashTaken) recordFile(db, TRASH_FILE, trashTaken, Date.now())
+        trashTaken = null
         // The writer holds each from the text its last save wrote, before the copy moves (EA15b part 4, E50):
         // read here where the reload did not, since the jobs process's part held it (decision 17).
         const kept = [...changed].filter(([, file]) => file !== null).map(([path]) => path)
@@ -2569,6 +2575,12 @@ export function createWorkspaceSession(
     }
 
     /**
+     * The hash of the trash file the last reload took in from the folder, for
+     * its landing to record (`landReload`): null when it loaded its own.
+     */
+    let trashTaken: string | null = null
+
+    /**
      * The trash file a reload loads (EA4): the session's own when a save is
      * on its way (`ours`, what its full render wrote), joined to another
      * writer's file; otherwise the folder's, joined so.
@@ -2577,7 +2589,13 @@ export function createWorkspaceSession(
       const found = readTrashFile(folder)
       const record = trashRecord(db)
       const own = () => renderTrash(db, ours ?? written())
-      if (ours !== null && trashFileStands(record, found)) return own().text
+      if (ours !== null && trashFileStands(record, found)) {
+        trashTaken = null
+        return own().text
+      }
+      // The folder's file, or this Mac's entries joined to it: the reload
+      // takes it in, and its landing records it (`trashTaken`).
+      trashTaken = found.kind === 'text' ? found.sha256 : null
       return trashToLoad(found, record, own)
     }
 
