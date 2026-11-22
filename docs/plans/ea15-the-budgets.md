@@ -2473,18 +2473,402 @@ Against the Verification table's expectations: the five small cases hold 150 ms 
 
 The calls above stand as written. Filed in the ledger: E31 fixed for a change of few headings, E49 to E52 fixed, E55 in part, E53, E54, E56 and E57 new, and E58 and E59 from this measure. Not measured: 500k and a million, a second computer on the folder, search by meaning on, the needs of the tries at 56k and 100k, and the window's line at a real size. The "For CLAUDE.md" lines are the main session's to apply. The results are in the run's scratchpad, `ea15b-4-run6/results/`.
 
-### Part 4b, next: a change of thousands of headings inside the budgets (to plan)
+### Part 4b, E55, E56, E58 and E59 with E44: a change of thousands of headings from outside lands in tasks under a quarter second (planned 2026-11-22)
 
-What part 4's measure left, for the planner. Each names its finding in "Part 4, built" above; none is designed here.
+Part 4 made a small change from outside cheap at every size. A large one (a file brought back from an older version, a sync service delivering a month of someone's edits, a script rewriting thousands of headings) still holds Aleph for seconds at a time at 100,000 nodes. The budgets are 250 ms for a gesture or a hold of the main process, 50 ms for a background step, and 100 ms at most for a slice of a long write (50 at its median). For scale, a frame is 16 ms and a delay feels slow from about 100 ms.
 
-1. **The debounced save's reload takes the sliced path** (open point 1, E59): 12,153 ms in one hold at 100k. Decided: it runs in slices as the watch's does.
-2. **The refile's neighbour query at scale** (E55, the stop condition's first profile): `nearestTime`, 5,277 ms in one step at 100k.
-3. **The tries' needs read before slicing,** so a rollback never runs mid-way (the three tries, E54): the trash's files and the places of pages that went, asked for before the first slice.
-4. **Change-set slices and `settleGraph` under 100 ms** (258 to 310 ms at 100k).
-5. **`convertDayClonesToLinks` and `reconcileFilingInOrder` as steps** (E56, 749 ms; 274 ms).
-6. **The save's `translateStep` after a sliced reload** (E58): 594 to 748 ms in the landing's tick at 100k.
-7. **The 2,201 ms hold after a sliced reload's commit,** profiled first.
-8. **A try's reads and plan off the main process,** if the plan allows (1.5 s at 100k, the 834 MB heap), with E53 and E54 beside them (a page added, 2,050 ms).
+What changes for you: nothing you see at your size. Your largest file is 1.4 MB, and the largest change from outside you make today is `pnpm backlog apply`, a few headings. At 100,000 nodes, a 19 MB Library month replaced by a version with a tenth of its pages gone freezes Aleph for 1.6 s, then again for 0.8 s and 1.5 s, and when the newer version comes back for 5.3 s in one piece. After this part the same changes land in pieces of about a tenth of a second, a quarter second at the most, the window showing its line throughout. One thing is new in the window: for the second or two before Aleph knows how many nodes changed, the line reads "Reading what changed outside Aleph…", and then counts as it does today. No migration, `LOAD_VERSION` stays, no new file in the folder. Desktop only.
+
+No question blocks the build. Steps 1 to 6 are prototyped and measured; step 7 has no prototype. One piece is left to a part of its own, 4c: reading a file the comparison asks for by its headings (E54, E53). Until then a file asked for whole is read whole, in pieces.
+
+#### Read and measured
+
+**What ran (2026-11-22, in a scratch worktree of main at 4a66078f, before part 5b's commits, removed after; results kept in the session's scratchpad, `ea15b-4b/results/`):**
+1. Part 4's own profiles and holds at 100k (`ea15b-4-run6/results/`), read hold by hold: each hold of 100 ms or more matched to the functions inside its window of the profile (`holds.cjs`, `win.cjs`, `busy.cjs` in the results folder).
+2. Benches on SQLite alone, on indexes a load builds from showoff grown to 31,028, 61,492 and 107,188 blocks (`zz-mkindex.ts`; the folder copied as it stood, 8,180 blocks): the Library's refile old and new (`bench-refile.txt`), the day clones' read (`bench-days-commit.txt`), a large transaction's commit with the WAL's checkpoint in it and apart (`bench-commit.txt`), and the parser on a whole text and in chunks (`bench-parse.txt`).
+3. A prototype (`prototype.patch`, 5 files): steps 1 to 6 below. Unit tests on it: `reload.test.ts` whole, `long-reload.test.ts`, `write-line.test.ts`, `library-filing.test.ts`, `long-write.test.ts`, `live-reload.test.ts`, `found-reload.test.ts` and `clone-repairs.test.ts`, 181 of 182 passing. The one that fails tests the rollback step 6 removes (below). The deeper walk of the reload by file (400 seeds, up to 6 edits): no seed differs.
+4. The probe (`audit/outside-reload.spec.ts`, its two large cases and the two of `PROBE_PENDING=1`) on a scratch build of the prototype, at 28k and 56k, twice at 28k: the first build kept a second check in the steps, which the log showed asking for a file nothing needed (decision 9).
+
+How the numbers were taken: the profiles are part 4's, with the counters on and a profiler sampling every 500 µs; the benches ran under Node on the repository's own SQLite, three runs each; the probe as part 4 ran it, search by meaning off.
+
+**Each hold of part 4's measure at 100k, by its cause.**
+
+| The hold | ms | What it is | Its fix |
+|---|---|---|---|
+| A try's reads and plan | 1,459 to 1,605, once a try | `planReload` 1,073 to 1,151 ms: both texts parsed (`read` 671 to 721 ms, the parser 392 to 422 of it, `readTree` 158 to 174), every heading turned to JSON twice to compare (`ownOf`, 333 to 346 ms). The files read and joined: 124 ms. Asked for by the Trash, the 19 MB month is read whole. | Steps 6 and 7; the read itself is part 4c |
+| The Library's refile | 5,277 | `nearestTime`, 5,098 ms: each of two neighbour queries a page walks the blocks by their time past every moving page's rows | Step 1 |
+| `convertDayClonesToLinks` | 743 to 814 | One read. SQLite starts from the Calendar's years, walks every day, and scans the list of touched blocks once for each day | Step 2 |
+| A slice of 310 ms | 310 | One step drops the 1,281 places that left the Library's list (178 ms), and its change set follows (130 ms, the kept counts' places 76 of it) | Step 2 |
+| A slice of 258 ms | 258 | The stubs' pass in one step (74 ms), and the kept graph settling everything that step and the broadcast before it touched (131 ms) | Step 2 |
+| A slice of 137 ms | 137 | `settleStoredSources` (55 ms) and `reconcileTaskFieldsAtLoad` (50 ms), each whole | Step 2 |
+| The filing, then the commit | 187, then 274 | `reconcileFilingInOrder` whole, 161 ms. The commit, 219 to 249 ms, runs in the last slice's task | Steps 2 and 3 |
+| The save's landing (E58) | 594 to 754 | `landReload` saves at once, so the save's landing finds the document with most of the reload's 6,400 records unread, and `saved()` reads them all in its task (`flush`) | Step 4 |
+| The hold of 2,201 ms | 2,201 | The same `flush`, from another caller: the timer that writes the document's log when a write changed nothing the files hold (`requestOrgSync`'s `logTimer`). It fired 1.3 s after the commit, while the save was in the jobs process. The profile covers it: `translateStep` 2,161 ms, 905 of it loading buckets (`docFor`) | Step 4 |
+| The save's own reload (E59) | 12,153 | `saveOrMerge(false)` calls `reloadFromFile`, which holds the process | Step 5 |
+
+**The prototype in the app** (steps 1 to 6; the probe's four large cases, `library/2026-10.org` at 5.5 and 10.9 MB; no divergence, `apart: 0`). Main's numbers are part 4's.
+
+| | 28k (31,024 blocks) | 56k (61,488) | Main at 28k, 56k |
+|---|---|---|---|
+| The older month (1,464 / 2,928 headings gone): tries, tries rolled back | 3, none | 3, none | 3, one |
+| Its reload, whole | 2.0 s | 4.5 s | 2.7 s, 6.6 s |
+| Its slices: count, longest | 23, 96 ms | 63, 88 ms | 22 and 50; 84 and 275 ms |
+| Its commit, then its checkpoint | 42, then 54 ms | 50, then 102 ms | 79, 127 ms in one task |
+| Its tries, one task | 1,088 ms | 1,846 ms | 556, 988 ms, and once more after the rollback |
+| The newer month back: its reload | 2.2 s, 2 tries | 4.9 s, 2 tries | 2.5 s, 6.5 s |
+| Its slices: count, longest | 37, 114 ms | 92, 118 ms | 39 and 88; 238 and 1,390 ms |
+| Its commit, then its checkpoint | 37, then 45 ms | 61, then 93 ms | 84, 145 ms |
+| Its tries, one task | 553 ms | 932 ms | 583, 906 ms |
+| The save after each, on the main process | 7 to 10 ms | 11 to 14 ms | 8 to 148, 395 ms |
+| The older month found by a save's own reload | in slices: 24, the longest 67 ms | in slices: 57, the longest 84 ms | one go (12.2 s at 100k) |
+| The newer one found the same way | in slices: 31, the longest 81 ms | in slices: 82, the longest 166 ms | one go |
+| Peak heap | 133 to 169 MB | 243 to 415 MB | 255, 399 MB |
+
+The slices past 100 ms that remain on the prototype: 114 to 166 ms at 56k, the stubs with the kept graph behind them, and the sources with the task fields, which the prototype leaves whole and step 2 cuts; and 101 to 114 ms at 28k, one statement of the tree's writes (below). After the older month's reload at 28k one tick of the document ran 99 ms, the Library's list read whole for its record (E46).
+
+**Not run: the prototype at 100k.** A simulator another session booted stayed up, with 3.1 to 4.2 GB free plus inactive, and the rule says wait: the probe waited 25 minutes for it and gave up. The numbers at 100k in this plan are part 4's profiles and the benches. Step 8 runs it.
+
+**Found on the way.**
+- **The 1970 file** (above): an ask made after the drops, for a file nothing needed. Gone with step 6.
+- **One statement of the tree's writes took 89 ms at 28k** (`writeTreeSteps`, one `run`), with nothing under it in the profile. Part 4's slices of 100 and 102 ms at 100k hold the same shape. Left, and named in the stop conditions.
+- **A unit run given a `TMPDIR` of its own doesn't wait for another session's** (the guard's lock is `${TMPDIR:-/tmp}/aleph-vitest.lock`). One of this planning's runs went beside part 5b's. For the main session: a line in `docs/testing.md`, or the lock at a fixed path.
+
+**The document after a reload.** Reading 5,126 headings and 1,290 lists into the document takes about 3.5 s of the main process at 100k, in ticks of 25 ms when it is left to them: 0.55 ms a record, two fifths of it loading a bucket for the record (`docFor`: 372 of 822 ms in the ticks, 905 of 2,161 ms in the flush). Filed as E67.
+
+**The benches.**
+
+| | 28k | 56k | 100k |
+|---|---|---|---|
+| The refile of the last tenth of the month's pages (256 / 512 / 896 pages), as it runs today | 43 ms | 280 ms | 962 ms |
+| The same, the pages that stay read once into a table (step 1) | 26 ms in 11 steps | 45 ms in 20 | 69 ms in 32, the longest 5.7 ms |
+| The positions the two give | the same | the same | the same |
+| The day clones' read over those pages' headings (1,361 / 2,249 / 4,043), today | 894 ms | 2,850 ms | 8,750 ms |
+| The same, read from the touched blocks up (step 2) | 2 ms | 3 ms | 7 ms |
+| The rows the two give, sorted by the Calendar's keys | the same | | the same |
+| A transaction of 6,000 blocks and their places: its `COMMIT` | 62 to 64 ms | | 118 to 126 ms |
+| The same with the WAL's checkpoint apart: `COMMIT`, then the checkpoint | 35, then 31 ms | | 42, then 77 to 83 ms |
+| The folder's join parsed whole (11.5 M and 40.0 M characters) | 149 ms | | 468 ms |
+| The same in chunks of 1 M characters, cut at heading starts: all, a chunk at its median, the slowest | 131, 10, 17 ms | | 376, 9, 15 ms |
+| The blocks the two give (36,763 and 126,863) | the same | | the same |
+| One page's place by the list form, over 400 pages sampled: median, slowest | 0.07, 1.5 ms | | 0.32, 4.5 ms |
+| A refile of 63 pages by the list form | 2.8 ms | | 8.4 ms |
+
+In the app the refile took 5,277 ms where the bench takes 962: the probe's reload places 1,281 pages and the bench 896, and the cost grows with the square.
+
+**What the numbers say.**
+- **The refile's cost is the query's shape.** A page's neighbour is "the nearest page made before it that stays". Read from the blocks by their time, the walk passes every row of every page still moving before it meets one. Read from a table of the pages that stay, keyed by time and place, it is two lookups. Filling the table costs a read of the Library, 2,000 pages a step: 5 ms a step at 100k, about 125 steps at a million.
+- **E56 is a join order.** Written `CROSS JOIN` from the touched blocks up to the Calendar, the read takes 7 ms where it took 0.75 s in the app. The rows are the same, in another order, so the new read sorts them by the Calendar's keys, the order the old walk gave.
+- **A slice is as long as its longest step.** The line sizes a slice by its steps and its change set (part 3, decision 9), and a step is whatever runs between two `yield`s. Every slice past 100 ms holds one step that is a whole pass or a whole list. Cut into steps of 50 to 100 rows, the passes fit the slices the line already makes.
+- **Two thirds of a large commit is the WAL's checkpoint.** SQLite checkpoints inside the commit that takes the WAL past 1,000 pages. With `wal_autocheckpoint = 0` for that commit and a checkpoint after, the two are tasks of 42 and 80 ms where one took 120. This is E44's cause, and it holds for part 3's writes too.
+- **E58 and the 2.2 s hold are one cause.** `WorkspaceDocument.saved()` reads every record still waiting, in its caller's task. Part 3 made the debounced save wait for the translator first (`DOCUMENT_BACKLOG`). Two callers skip that wait: the save `landReload` makes, and the log's timer.
+- **The needs a step finds can be found before any write.** The second try's rollback came from the check of blocks placed again, which runs after the headings gone are dropped. It reads the index's places, which nothing before it writes. Moved ahead of the first write, with the lists' own reads, the try that needs more files writes nothing.
+- **`library/1970-01.org` was never needed.** Asked after the drops, a place under a page just dropped reads as a place in the file of a page made at no time. Asked before them, the same check names the four Octobers alone.
+- **Once no try rolls back, the tries run back to back.** On the prototype the three tries are one task of 1,088 ms at 28k and 1,846 ms at 56k, where main's longest try is 556 and 988 ms. So the asks before the first write land with the turns (steps 6 and 7a).
+- **A try's plan can't leave the main process as it is.** The steps write from the two reads (`a.tree`, `a.byId`, `b.entries`, the order of each block's places), so a plan made in the jobs process would hand back both reads of every file, and taking them in costs what making them does. What can shrink them is the part reader: a file asked for read by the headings asked for. That is E54, and it needs a design of its own (below, "What 4c takes").
+- **So in this part a try's plan runs in pieces.** The parser reads a heading from its own lines, so a text parsed in chunks cut at heading starts gives the same blocks: held on the corpus with every heading a chunk of its own, and on the grown folders whole (`bench-parse.txt`). The comparison is loops over headings. Both yield between pieces, the line held meanwhile. The pieces left whole are a side's `readTree` (about 85 ms for the 19 MB month, from the profile) and a try's read and join of its files (124 ms for three files at 100k).
+
+#### Goal and non-goals
+
+**Goal.** At 100k (showoff grown, the probe's cases on the 19 to 20 MB month, `PROBE_PENDING=1` among them):
+- an older version of the month, a tenth of its pages gone, and the newer one back, each found by the watch and each found by the save of an unsaved edit: the main process's longest hold is 250 ms or less in every one;
+- a slice is 50 ms or less at its median and 100 ms at its slowest, the tasks of the commit and the checkpoint aside, each of which is 250 ms or less;
+- no try writes anything it rolls back, a field renamed with the change aside: a reload's log line says its tries, and `a large write (outside, …)` is logged once a reload;
+- the save after a reload in slices holds the main process 50 ms or less at its landing, and no task of the document's passes 100 ms but for a list of a thousand rows (E46);
+- the reload a debounced save makes runs in slices, read in the jobs process when its files pass 16 MiB;
+- the window shows its line from 0.3 s after the reload starts until it lands.
+
+**At every size:**
+- the index after a reload is what a load of the folder builds (`reload.test.ts`, `ALEPH_VERIFY_RELOAD`), in one go and in steps;
+- a file changed outside is never written over, a quit finishes a reload under way, and a crash leaves nothing of it;
+- the five small cases of part 4 hold what part 4 measured (150 ms or less at 28k, 169 at 56k, 145 at 100k).
+
+**Non-goals.**
+- Reading a file the comparison asks for by its headings (E54), and a page added to a large month (E53): part 4c. A file asked for whole is read and parsed whole here, in pieces: at 100k that is about 1.2 s of the main process for the 19 MB month, in tasks of 100 ms or less, the heap reaching about 0.8 GB.
+- The document's cost a record (E67), a long list's record (E46), the fork (E43).
+- The checkpoint as it grows: 54 and 102 ms for 1,464 and 2,928 headings on the prototype, about 35 ms a thousand, so past 250 ms from about 7,000 headings in one reload (E44's rest).
+- An unsaved edit in the same file that changed outside: merged whole, as today.
+- A reload the files refuse, which rebuilds on the main process (E57).
+- 500k and a million: the catalogue's. The phone.
+
+#### Decisions already made
+
+**The passes.**
+
+1. **The refile reads its neighbours from a table of the pages that stay** (E55). `temp.refile_staying (created, position, id)`, keyed in that order, filled from the Library's list 2,000 pages a step, with `temp.refile_moving` beside it. `creationKey`'s `'table'` form reads it: the pages made at a time by `created = ?`, the nearest time by `MAX(created) … < ?` and `MIN(created) … > ?`. Then 50 pages placed a step.
+   - Reason: measured. 69 ms where it took 962 on SQLite alone at 100k, the same positions, no step past 6 ms.
+   - Not chosen: an index of the Library's pages by their time kept in the schema. It needs a migration and triggers on `placements` and `blocks`, beside part 5b's nine, for a pass that runs on large reloads alone.
+2. **A refile of fewer than 64 pages keeps the list form** (`REFILE_BY_TABLE`), as before E55: its walk passes few moving rows, and of the Library it reads its neighbours alone. From 64 pages on it takes the table.
+   - Reason: a small reload that places one page would otherwise read the whole Library, 5 ms a 2,000 pages, inside its one task.
+3. **`libraryPosition`, the filing of one page, keeps the list form.** It is a gesture's. Measured over 402 of the Library's pages at 100k: 0.3 ms at its median, 4.5 ms at its slowest (`bench-one.txt`).
+4. **The day clones' read is written from the touched blocks up** (E56): `FROM json_each(?) j CROSS JOIN placements d … CROSS JOIN placements m … CROSS JOIN placements y …`, ordered by the year's, the month's and the day's keys.
+   - Reason: SQLite's own order walks the Calendar. `CROSS JOIN` fixes the order of the joins. The `ORDER BY` gives the rows in the order the old walk gave them, so the link rows are made in the same order.
+5. **A pass over the blocks a reload touched runs a chunk a step.** In `settleSteps`: `settleStoredSources` and `reconcileTaskFieldsAtLoad` 200 blocks a step (all of the first, then all of the second), the filing 100 (`reconcileFilingInOrderSteps`), the stubs 50 made a step, the places put in order again 50 blocks a step. In the writes: a list's places dropped 50 a step.
+   - Reason: each is a loop over blocks, one block's work reading nothing of the next's. `reload.test.ts` holds the walk in steps to a full load.
+6. **The other passes stay whole**: the Trash settled (E42), the tags' Extends, child tags and task settings, the template marks and ghosts, the containers and colours, the schema and calendar blocks, `convertSoleLinkWrappers`, the date values, and one tag's broadcast. None showed past 20 ms in the profiles.
+
+**The tries.**
+
+7. **A list read anew is planned before any write.** `planReload` reads, for each list that differs, the index's places for its neighbours and its middle, and makes the keys, before its steps start. The steps drop the middle and take the keys.
+   - Reason: nothing a step writes before the lists changes `placements` (the foreign keys are off, so a block dropped leaves its places). Held by `reload.test.ts` on the prototype.
+8. **The files a block placed again needs are asked for before the first write, and so are the files of the texts that link a heading gone.** The first is today's check, moved (`placedNeeds`). The second is new: for each heading gone, the live texts the index says link it, outside the texts read. The stub pass asks for those once the heading's row is dropped (`settleNamed`).
+9. **The check of blocks placed again runs once, in the plan.** Run after the headings gone are dropped, as today, it reads a page among them as made at no time (`IndexFiles.fileStartedUnder` finds no row and takes 0), and asks for `library/1970-01.org` for a place under it. That is the 1970 file of part 4's second try: nothing needed it.
+   - Seen on the prototype: with the check left in the steps as a second line, it threw for that file alone and rolled a try back.
+10. **The other checks a step makes stay where they are**, as a second line: the stubs' texts (`settleNamed`) and a field renamed (`sameFields`). A step that throws still rolls its try back, and every window reads everything, as part 4 built it.
+   - Reason: decision 8's second ask reads the links as they stand before the writes. A link a heading read anew gains is found only after.
+11. **A field renamed outside with a hundred headings changed is the case left to a step.** It reads every file after the definitions are written. Rare, and it ends the same way as today.
+
+**The line.**
+
+12. **The commit is a task of its own, and the WAL's checkpoint another** (E44). After the last slice the line commits in the next task, with `wal_autocheckpoint = 0`, ends the write (`hooks.end`), and in the task after it sets `wal_autocheckpoint = 1000`, runs `wal_checkpoint(PASSIVE)`, sends the end's progress and answers the call.
+    - Reason: measured, 42 and 80 ms where one task took 120. The window is still held by the line through the checkpoint, so no call's commit pays for it.
+13. **`finish()` runs all three in its own task**, as it runs the slices.
+
+**The saves.**
+
+14. **The save after a reload in slices is the debounced one** (E58). `landReload` marks the index and arms the save for now (`armSave(0)`), as it does today when a file changed again. That save waits for the document's translator (`DOCUMENT_BACKLOG`), reads the folder first (LR1), and renders in the jobs process.
+15. **The log's timer waits for the translator too.** `requestOrgSync`'s `logTimer` calls `document.whenCaughtUp` when the backlog is past `DOCUMENT_BACKLOG`.
+16. **`saved()` keeps its `flush()`**, for the few records left, and for a quit.
+17. **The debounced save's reload runs as the watch's does** (E59, the session's call from your answer A of part 3). `saveOrMerge(false)` calls `reloadFiles(false, listing, false)`: 100 headings or more go through the line. Before it, the save's timer lists the folder, and hands files of `FOUND_JOB_BYTES` or more to `readAway`, whose landing takes the edit the save was for.
+    - A caller that holds the process (a quit, `settle`, a catch-up's landing, History opening) keeps `reloadFromFile`, in one go.
+
+**In turns.**
+
+18. **A reload goes in turns when a try asks for more files, when a try's texts pass 1 M characters, or when its plan writes 100 headings or more.** Until then it runs in its caller's task, as every small reload does today.
+19. **In turns, the write line is held from the first turn to the landing** (`WriteLine.reserve`). Every other call waits, as behind a large write. The session parks what it parks while files are read in the jobs process (`slicing !== null` beside `reading !== null`).
+    - Reason: a try's plan stands only while the index is as it read it.
+20. **A try is a task, and a plan past 1 M characters is several.** `readTries` yields between tries. `planReload`'s comparison is a generator (`planReloadSteps`): the parser a chunk of 1 M characters a step (`parseInChunks`), then the graft, the definitions, the tree, the maps, the headings compared 2,000 a step, the lists planned 50 a step, the places asked 500 a step.
+21. **A plan of under 100 headings that came after a turn runs in one go**, in its own task.
+22. **The window shows the line from the first turn.** Until the count is known the progress carries `total: 0`, and the line reads `Reading what changed outside Aleph…` (docs/voice-and-words.md: a status, what Aleph is doing, a count when it has one). It shows from 0.3 s in, as any long write's. The count takes its place when the slices start, under the same id, so the line never leaves between the two.
+23. **The found job is not asked again.** A file the job cut that a later try needs whole is read on the main process, as today (`text()`).
+
+**The rest.**
+
+24. **The probe gains the reload's tries and the checkpoint** from the log, and its `PROBE_PENDING` cases join the default run.
+25. **The prototype patch is a reference. Where it and this plan differ, the plan rules.** It carries `DEBUG` log lines and a `why` on `NeedFiles`, which are not built. It has no step 7, sets `wal_autocheckpoint = 1000` by a number in the line (the plan: a constant in `db/index.ts`), and leaves `long-reload.test.ts`'s rollback case failing (step 6 rewrites it).
+
+#### Ordered steps
+
+Work in a worktree of your own (docs/testing.md): `git worktree add .claude/worktrees/ea15b-4b main`, then `bash packages/desktop/scripts/worktree-deps.sh`. Stage only your own files. Paths are under `packages/desktop/electron/main/` unless they say otherwise. Run every test from the worktree's `packages/desktop`, with no `TMPDIR` of your own on a unit run (the guard's lock lives there). The reference is `prototype.patch` in the results folder named above: it applies with `git apply` on 4a66078f, where it was made, and on 5b487b32, where main stood when this plan was handed over. If the folder is gone, build from this text. Part 5b's steps 1 to 4 landed on main while this was planned (a13d682d to c7c045dd): `list_rows` and its triggers, and the reload's walks now hold it (`listRowsApart`). It touches `org-sync/load.ts`, `services/placements.ts`, `services/list-window.ts` and `services/row-facts.ts`, none of which this part edits. The prototype's unit runs were on 4a66078f, before those walks: step 1's and step 2's checks run them. Merge main before each run.
+
+1. **The Library's refile (E55).** *The load path.* Reference: the patch's hunks for `services/library-filing.ts` (`creationKey`, `refileInLibrarySteps`).
+   - **Code, `services/library-filing.ts`:**
+     - `creationKey`: for `moving === 'table'` its two statements read `temp.refile_staying`: `SELECT MAX(p.position) FROM temp.refile_staying p WHERE p.created = @time` (and `MIN`, with ` AND p.position < @at` or ` > @at` as today), and `SELECT MAX(created) FROM temp.refile_staying WHERE created < @created` (`MIN(created) … > @created` for the other side). Its parameters are then `{ created, at }`. The list form is unchanged. A null from `MAX` or `MIN` reads as no time.
+     - `const REFILE_BY_TABLE = 64`, `REFILE_READ = 2000`, `REFILE_PLACE = 50`.
+     - `export function* refileInLibrarySteps(db, blockIds): Generator<void, void, void>`. It reads the moving pages as `refileInLibrary` does today. Under `REFILE_BY_TABLE` pages: each placed by `creationKey(db, page.created, page.position, ids, placed)`, `ids` the moving pages' ids, then one `yield`. From `REFILE_BY_TABLE` on:
+       - `CREATE TEMP TABLE IF NOT EXISTS refile_moving (id TEXT PRIMARY KEY) WITHOUT ROWID` and `CREATE TEMP TABLE IF NOT EXISTS refile_staying (created INTEGER NOT NULL, position TEXT NOT NULL, id TEXT NOT NULL, PRIMARY KEY (created, position, id)) WITHOUT ROWID`, both emptied first and in a `finally`;
+       - the moving ids inserted, `yield`;
+       - the Library's list read a stretch at a time: `SELECT p.position AS position, p.rowid AS row, b.created_at AS created, b.id AS id, EXISTS (SELECT 1 FROM temp.refile_moving m WHERE m.id = b.id) AS moving FROM placements p JOIN blocks b ON b.id = p.block_id WHERE p.parent_id = @library AND (p.position, p.rowid) > (@position, @row) ORDER BY p.position, p.rowid LIMIT @limit`, from `{ position: '', row: 0 }`, each row that is not moving inserted into `refile_staying` (`INSERT OR IGNORE`), `yield` after each stretch of `REFILE_READ`;
+       - each moving page placed by `creationKey(db, page.created, page.position, 'table', placed)`, `yield` every `REFILE_PLACE` pages.
+     - `refileInLibrary(db, blockIds)` drives the generator to its end.
+   - **Code, `org-sync/reload.ts`,** in `settleSteps`: `if (t.lists.has(LIBRARY_BLOCK_ID)) yield* refileInLibrarySteps(db, [...t.placed])`.
+   - **Tests, `services/library-filing.test.ts`:**
+     - the twin test (`300 pages refiled take the positions the list form gives them on a twin index`) passes with no assertion changed, and gains `temp.refile_staying` empty after the run beside `refile_moving`;
+     - `'a refile of many pages reads no neighbour from the blocks by their time'`: `ctx.db.prepare` wrapped to note each statement's text; after `refileInLibrary(ctx.db, moved)` of the 300 pages, no text matches `/FROM blocks b WHERE b\.created_at [<>] @created/u`, and `refileInLibrarySteps` yields 8 times or more. It fails before this step (the table form reads the blocks by their time);
+     - `'a refile of 20 pages takes the list form'`: the same wrap; 20 pages moved; no statement names `refile_staying`, and the positions are the ones `refileByList` gives on a twin.
+   - **Check.** `pnpm test:guarded electron/main/services/library-filing.test.ts electron/main/org-sync/reload.test.ts` passes, about 90 s.
+   - **Commit:** `perf(library): a refile of many pages reads its neighbours from a table of the pages that stay`.
+
+2. **The passes in steps (E56, and the slices past 100 ms).** *The load path.* Reference: the patch's hunks for `org-sync/clone-repairs.ts`, `reconcileFilingInOrderSteps` in `services/library-filing.ts`, and `LIST_STEP`, `PASS_STEP` in `org-sync/reload.ts`.
+   - **`org-sync/clone-repairs.ts`,** `convertDayClonesToLinks`, the read with `among`:
+     ```sql
+     SELECT d.block_id AS day, d.parent_id AS month, dd.content AS heading
+       FROM json_each(?) j
+       CROSS JOIN placements d ON d.block_id = j.value
+       CROSS JOIN placements m ON m.block_id = d.parent_id
+       CROSS JOIN placements y ON y.block_id = m.parent_id AND y.parent_id = ?
+       CROSS JOIN blocks dd ON dd.id = d.block_id
+      ORDER BY y.position, y.rowid, m.position, m.rowid, d.position, d.rowid
+     ```
+     The read without `among` (a load's) is unchanged.
+   - **`services/library-filing.ts`:** `export function* reconcileFilingInOrderSteps(db, blockIds, every): Generator<void, void, void>`: the `filedUnder` loop over every block first, a `yield` each `every * 4` blocks, then `reconcileOne` over every block, a `yield` each `every`. `reconcileFilingInOrder` drives it with `Number.MAX_SAFE_INTEGER`.
+   - **`org-sync/reload.ts`:**
+     - `const LIST_STEP = 50`, `PASS_STEP = 100`, `SOURCES_STEP = 200`, `STUBS_STEP = 50`, beside `PASSES`.
+     - In `planReload`'s steps, the loop over a list's middle (`dropPlace.run(r.id)`): a `yield done()` every `LIST_STEP` places. The loop over `reorder`: a `yield done()` every `LIST_STEP` blocks.
+     - In `settleSteps`: `settleStoredSources(db, chunk)` for each chunk of `SOURCES_STEP` of `sourced`, a `yield` after each; then `reconcileTaskFieldsAtLoad(db, now, chunk)` the same way. `yield* reconcileFilingInOrderSteps(db, filing.filter(…), PASS_STEP)`.
+     - `settleNamed` becomes `function* settleNamedSteps(…): Generator<void, string[], void>`, the same body, a `yield` every `STUBS_STEP` calls of `makeStub` across its two loops; `settleSteps` takes `const stubs = yield* settleNamedSteps(…)`.
+   - **Tests.**
+     - `org-sync/clone-repairs.test.ts`: `'the day clones among the blocks touched are read from those blocks up'`: `db.prepare` wrapped to keep the text of the statement `convertDayClonesToLinks(db, among)` prepares with `json_each`; its `EXPLAIN QUERY PLAN` (the first row's `detail`) starts with `SCAN j`, and no row reads `SEARCH y USING INDEX idx_placements_parent_position`. It fails before this step. A second case: on the corpus's index with three days placed outside their months, the link rows `convertDayClonesToLinks(db, among)` makes, `among` every block in a shuffled order, are the ones the call with no `among` makes on a twin, in the same order of `rowid`.
+     - `services/library-filing.test.ts`: `'the filing in steps leaves what the filing in one go leaves'`: on twins, `reconcileFilingInOrder(db, ids)` and `reconcileFilingInOrderSteps(db, ids, 2)` driven to its end give every table alike, and the second yields `Math.floor(n / 8) + Math.floor(n / 2)` times.
+     - `org-sync/reload.test.ts`, two counting cases on `planReload`, each driving `plan.steps` by hand inside `BEGIN` … `ROLLBACK` with the foreign keys off: a text that takes 120 of Home's rows away, the count of `placements` under Home read at each `yield`, falls by 50 at most between two; a text that adds 250 rows tagged `#project` under Home, the count of `placements` under the Library rises by 100 at most between two. Both fail before this step.
+   - **Check.** `pnpm test:guarded electron/main/org-sync/clone-repairs.test.ts electron/main/services/library-filing.test.ts electron/main/org-sync/reload.test.ts electron/main/long-reload.test.ts electron/main/services/tag-tasks.test.ts` passes, about 2 min. Then the deeper walk once: `RELOAD_SEEDS=400 RELOAD_EDITS=6 NODE_OPTIONS=--max-old-space-size=2048 node_modules/.bin/vitest run --maxWorkers=1 electron/main/org-sync/reload.test.ts -t 'reading fewer files than the folder holds'` prints no `seed N (` line (its count of files read fails at that depth on main too: ignore that one assertion).
+   - **Commit:** `perf(reload): the passes after a reload run a chunk a step, and the day clones are read from the blocks touched`.
+
+3. **The commit and the checkpoint, each a task (E44).** *The write path.* Reference: the patch's hunk for `services/write-line.ts`.
+   - **Code, `db/index.ts`:** `export const WAL_AUTOCHECKPOINT = 1000` (SQLite's own default, named so the line can put it back).
+   - **Code, `services/write-line.ts`, `start`:** `let ended: { value: T } | null = null` and `let committed = false`. `run.tick(rest)`:
+     - while `ended === null`: a slice as today; when the steps end, `ended = { value }`, and without `rest` the next tick is scheduled (`setImmediate`, or the pause) and the tick returns;
+     - then, while `!committed`: `db.pragma('wal_autocheckpoint = 0')`, `COMMIT`, the log line, `done = steps.total`, `hooks.end(true)`, `committed = true`, and without `rest` the next tick is scheduled and the tick returns. A throw from the pragma or the commit goes to `fail`, which puts `wal_autocheckpoint` back;
+     - then: `db.pragma(\`wal_autocheckpoint = ${WAL_AUTOCHECKPOINT}\`)`, `db.pragma('wal_checkpoint(PASSIVE)')` (an error logged and passed over), `report(true)`, `resolve(ended.value)`, `leave()`.
+     - The log line gains `, its checkpoint N ms` once the checkpoint ran: log it there, in one line, with the commit's time kept from the task before.
+   - **Tests, `services/write-line.test.ts`:**
+     - `'the commit and the checkpoint are tasks of their own'`: a `setImmediate` chain of the test's counts the turns while `db.inTransaction` is false and the call's promise is still pending: 1 or more; and the turns between the last slice's change set (`hooks.changed` counted) and `hooks.end`: 1 or more. It fails before this step.
+     - `'the checkpoint is put back after a large write'`: `db.pragma('wal_autocheckpoint', { simple: true })` is 1000 after a write that commits, after one that rolls back, and after `finish()`.
+     - The cases `finish() ends it in the same task` and `makes every call wait its turn` pass with no assertion changed.
+   - **Check.** `pnpm test:guarded electron/main/services/write-line.test.ts electron/main/long-write.test.ts electron/main/long-reload.test.ts electron/main/save-away.test.ts` passes, about 2 min.
+   - **Commit:** `perf(writes): a large write's commit is a task of its own, and the WAL's checkpoint another`.
+
+4. **The save after a reload in slices waits for the document (E58, and the 2.2 s hold).** *The save path.* Reference: the patch's hunks for `landReload` and `logTimer` in `workspace-session.ts`.
+   - **Code, `workspace-session.ts`:**
+     - `landReload`: `if (again || (sliced && !verifyingReloads)) { saveOwed = false; markDirty(); armSave(0) } else save('aleph', wait || verifyingReloads)`.
+     - `requestOrgSync`'s `logTimer`: its body becomes a function that returns when `stopped || taking || writing || document === null`, calls `document.whenCaughtUp(itself)` when `document.backlog() > DOCUMENT_BACKLOG`, and otherwise `document.saved()`.
+   - **Tests, new `long-reload-save.test.ts`,** on `long-reload.test.ts`'s harness with its three slice variables and no `ALEPH_VERIFY_RELOAD` (with it the landing saves at once, holding the process, as before), and with the session's document taken as `long-write.test.ts` takes it (`vi.spyOn(WorkspaceDocument.prototype, 'open')`, its first context; `saved` wrapped to note `this.backlog()` at each call, `leftAtSaved`; `whenCaughtUp` spied):
+     - `'the save after a reload in slices follows the document'`: after `settle` and the document's backlog at 0, 60 bare rows come outside (`rows(60, 'none')`). Turn the loop (`setImmediate`) and the clock 5 ms at a time until `home()` holds 60 `:ID:` lines under its outside rows. Then: `leftAtSaved` has an entry or more and each is 20 or less; `whenCaughtUp` was called once or more; the folder and the index agree (`serializeWorkspace(db)` is `readFolderText(folder())`). It fails before this step: the landing's save calls `saved()` with the reload's records unread.
+     - `'the log's timer follows the document too'`: after `settle`, `vi.spyOn(WorkspaceDocument.prototype, 'backlog').mockReturnValueOnce(100)`, then `setAssetWidth(ctx(s), NOTE, 'a.png', 320)` (`services/asset-widths.ts`, a write the document keeps beside the files) and 1,000 ms of the clock: `whenCaughtUp` was called once, and `saved()` once after it. It fails before this step: the timer calls `saved()` and never `whenCaughtUp`.
+   - **Check.** `pnpm test:guarded electron/main/long-reload-save.test.ts electron/main/long-reload.test.ts electron/main/live-reload.test.ts electron/main/found-reload.test.ts electron/main/save-pool.test.ts electron/main/save-away.test.ts electron/main/writer-role.test.ts electron/main/document/document.test.ts` passes, about 4 min, `save-pool.test.ts` with no assertion changed.
+   - **Commit:** `perf(reload): the save after a reload in slices follows the document's translator, and so does the log's timer`.
+
+5. **The debounced save's reload in slices (E59).** *The save path.* Reference: the patch's hunks for `saveOrMerge` and `armSave` in `workspace-session.ts`.
+   - **Code, `workspace-session.ts`:**
+     - `saveOrMerge(wait = true, listing?)`: `const result = wait ? reloadFromFile(false) : reloadFiles(false, listing, false)`. A promise is followed (`did === 'wait'` asks for the save again with `requestOrgSync()`; a rejection is logged) and the function returns. The rest as today.
+     - `armSave`'s timer, in its `try`: `const listing = listOrgFiles(folder)`; when `jobs !== undefined && role.writing && !readHere`, `const moved = movedIn(listing)`, and with `moved.paths.length > 0 && moved.bytes >= foundJobBytes`, `return readAway(listing, moved.paths, 0)`; otherwise `saveOrMerge(false, listing)`.
+     - The large save's landing that finds a file changed outside (`met > 0`) already calls `saveOrMerge(false)`: it follows the same path with no change.
+   - **Tests.**
+     - `long-reload.test.ts`, `'a row typed before a file changes: the save's own reload lands in slices, and both are in the folder'`. Under the test's clock the watch finds a change at its poll, every 5 s, so the save's timer reaches the folder first. After `settle`: `updateBlock(ctx(s), SEE, 'See [[id:' + ZED + '][Zed]] again', null)` (a row of the Library's month), 800 ms of the clock, `writeFileSync(homePath(), home() + rows(60, 'whole'))`, then the clock 50 ms at a time until `db.inTransaction` is true, within 400 ms: the save's second came due and its reload is in slices. `untilLanded(s)`; `LARGE` is logged once with 60; the reload's line ends `, in slices)` and holds no `merged with an unsaved edit`; after 3,000 ms more the month's file holds `again` and `home()` the 60 rows; no divergence after 40,000 ms. It fails before this step: the reload runs in one go, so `db.inTransaction` is never seen true and `LARGE` is not logged.
+     - `found-reload.test.ts`, `'a save that comes due on a large file changed outside hands it to the jobs process'`. That file runs on the real clock with a real watch, which would find the change first. So the file mocks `node:fs` with a switch: `const watching = vi.hoisted(() => ({ off: false }))`, and `vi.mock('node:fs', async original => { const fs = await original<typeof import('node:fs')>(); return { ...fs, watch: (...args: Parameters<typeof fs.watch>) => (watching.off ? ({ on() { return this }, close() {} } as unknown as ReturnType<typeof fs.watch>) : fs.watch(...args)) } })`, the switch off again in `afterEach`. The case sets it before `start()`: a row typed in the Library's month, Home's file changed outside at once. Within 3 s: the jobs host ran one `found` job, the reload's line says `read in the jobs process`, and both edits are in the folder. It fails before this step: the save reads the file in its own task and the host runs no `found` job.
+   - **Check.** `pnpm test:guarded electron/main/long-reload.test.ts electron/main/found-reload.test.ts electron/main/live-reload.test.ts electron/main/save-away.test.ts electron/main/labels-steps.test.ts electron/main/phone-captures.test.ts` passes, about 4 min. `pnpm typecheck` passes.
+   - **Commit:** `perf(reload): the reload a debounced save makes lands in slices, its large files read in the jobs process`.
+
+6. **The files a try needs, asked before its first write.** *The load path. In one run with step 7a, this commit first: between the two the tries run back to back in one task, 1,088 ms at 28k on the prototype where main's longest try is 556.* Reference: the patch's hunks for `planReload` in `org-sync/reload.ts` (`listWrites`, `placedNeeds`).
+   - **Code, `org-sync/reload.ts`, `planReload`:**
+     - Before `const size`, the loop over `lists` that today opens the steps' list writes, moved out of the generator as it is, with its two throws (`a list the texts hold in part`, `written whole` in a list that spans files). It writes nothing: where it dropped a place it now records. Its results are `const listWrites: Array<{ parent: string; middle: Array<{ id: string; block: string }>; at: Map<number, string> }>` and `const placed = new Set<string>()` (the middle's blocks and the blocks of the slots written). Its two statements go through `statement(db, …)`.
+     - After it, `const reorder` computed as today, and `const placedNeeds = (): Set<string>`, the body of today's check of `new Set([...reorder, ...placed])`, returning the files.
+     - Then the asks, before any step exists: `const need = placedNeeds()`; and, with a scope and `went.size > 0`, for each id of `went`, each `source_id` of `SELECT l.source_id FROM block_links l WHERE l.target = ? AND l.kind = 'id' AND l.source_kind = 'block' AND l.source_id NOT IN (SELECT block_id FROM trash)` that is neither in `a.order` nor in `went`: its `reads.where.headingFile(source)`, added when it is a file the read leaves out (`!reads.files.has(file)`) or one read in part (`reads.parts?.has(file)`). `if (need.size > 0) throw new NeedFiles([...need])`.
+     - In the steps: for each of `listWrites`, its middle's places dropped (`kept.set`, `dropPlace.run`, a `yield done()` every `LIST_STEP`), then `keys.set(list.parent, list.at)` and `yield done()`. The check of the blocks placed again leaves the steps: it runs once, in the plan (decision 9).
+   - **Tests.**
+     - `long-reload.test.ts`, the case `a try that needs another file past its first slice …` becomes `'a try that needs another file asks before its first write, and the second try lands'`: the same change (Zed's heading gone, 30 rows come). The index the windows first read outside a transaction, since the first slice, is the index as it landed: `seen[0]` equals `tables(db)` read after `untilLanded`, where it equalled `before`. The rest of the case stands: `LARGE` logged once, the reload's line `in 2 tries`, one entry in `heard`, Zed a row again in the Library, no divergence. It fails before this step at `seen[0]`.
+     - `long-reload.test.ts`, new, `'a need only a step can find rolls the try back, and the next one lands'`. The fixture gains a field, written as `found-reload.test.ts`'s fixture writes one under Properties, and a row of Home holding a value of it. Outside, in one go: the field's heading renamed in `properties.org`, and 30 rows come to Home. The index the windows first read outside a transaction equals `before` (the first try rolled back whole), the reload's line says `in 2 tries` or `in 3 tries`, `LARGE` is logged once, and the folder and the index agree after 40,000 ms. It passes before this step too: it holds the path that stays.
+     - `org-sync/reload.test.ts`, in the by-file block: `'a page gone that another file places is asked for before any write'`: through `compareByFilesInSteps`, with a counter of the steps run before a `NeedFiles` is thrown: 0.
+   - **Check.** `pnpm test:guarded electron/main/org-sync/reload.test.ts electron/main/long-reload.test.ts electron/main/live-reload.test.ts electron/main/found-reload.test.ts electron/main/org-sync/kept-index.test.ts` passes, about 3 min. The deeper walk of step 2 again: no seed differs. `pnpm typecheck` passes.
+   - **Commit:** `perf(reload): the files a reload needs are asked for before its first write`.
+
+7. **A reload in turns.** *The load path, the write line and the window. No prototype.* Two commits: the turns first, then the plan in pieces.
+   - **7a. Types first, `packages/shared/src/types/long-write.ts`:** the comment of `LongWriteProgress.total` gains: `0` while a reload from outside is still reading and comparing, its count not known yet.
+   - **7a. `services/write-line.ts`:**
+     - `WriteSteps<T>` gains `id?: number`: a write that goes on under a line already held takes its id.
+     - `reserve(kind: LongWriteKind): { id: number; pause(): Promise<void>; release(): void }`. It adds one to a private `reserved` count and takes the next write id. `pause()` reports `{ id, kind, done: 0, total: 0, ended: false }` through `hooks.progress`, at most once every `PROGRESS_MS`, and returns a promise the next `setImmediate` resolves (a `setTimeout` of `pauseMs` when the tests set one). `release()`, once: takes one off the count, reports `{ id, kind, done: 0, total: 0, ended: true }` when no write that took the id has reported its own end, and drains the line in a `setImmediate`.
+     - `busy` is also true while `reserved > 0`, and `drain` runs no call while it is. `long` starts a write at once under a reservation, as it does when nothing runs.
+     - `start` takes `steps.id ?? ++this.writes`.
+   - **7a. `org-sync/reload.ts`:**
+     - `export interface Turn { turn: 'try' | 'plan' | 'part' }`. `readTries` becomes `Generator<FilesPlan | Turn, FilesReloaded, Outcome | undefined>`: it yields `{ turn: 'try' }` after each `ask(…)` and before the `continue` that follows it, and `{ turn: 'plan' }` right after `reload.texts(…)` answers, when `texts.before.length + texts.after.length >= PLAN_TURN_CHARS` (`const PLAN_TURN_CHARS = 1 << 20`): the files' read is then a task, and the Trash's read with the comparison the next.
+     - `reloadByFiles`: a turn is passed over (`tries.next(undefined)`), except with `long` given and a turn of `'try'` or `'plan'`: then `paused.set(reload, { tries, at })`, `at` the iterator's result as it stands, and the answer is `{ ok: false, reason: 'long', long: 0, … }`.
+     - `reloadByFilesLong(db, reload, opts: … & { long: number }, run, pause: () => Promise<void>)`: it goes on from `paused`'s `at`. At a turn: `await pause()`, then `tries.next(undefined)`. At a plan of `opts.long` headings or more: `await run(plan)`, as today. At a shorter plan: `outcomeOf(() => runPlan(db, plan))`, in the task it is in.
+   - **7a. `workspace-session.ts`:**
+     - `const reloading = () => reading !== null || slicing !== null`, documented: a reload from outside is under way, its files read in the jobs process or its tries and slices running. It takes the place of `reading !== null` in the guards of `armCatchUp`'s timer, the idle check's two, the swap's, `fileFromPhone`, `takeFromDevices`, the watch's poll, `armSave`'s timer and `afterReading`. `watchSoon`'s timer: after its `reading` branch, `if (flight !== null || taking || writing || slicing !== null) return watchSoon(waited)`.
+     - `reloadFiles`, after `if (byHeading.long === undefined) return rebuild(byHeading.reason)`: `const held = line.reserve('outside')` before `slicing = sliced`; `reloadByFilesLong(on, reload, { syncTagTemplate: loadBroadcast, long: LONG_ROWS }, run, () => held.pause())`; `run` passes `id: held.id` to `line.long`; both arms of the final `.then` call `held.release()` first, and, when the reload was not given up, `afterReading(false)` last, so a save or a catch-up that waited follows whatever the reload's end was.
+     - `landReload(result, true)` for every reload that went in turns, its plan long or short.
+     - `cancel()` already drops `slicing`: a reload in turns ends at its next turn (`live()`), and `release()` runs in its `.then`.
+   - **7a. The window.** `src/hooks/useLongWrite.ts`: `longWriteText` answers `Reading what changed outside Aleph…` for `kind === 'outside'` with `total === 0`; `LongWriteWatch.hear` shows a write with `total === 0` once `elapsed >= LONG_WRITE_SHOWS_MS`, whatever is left. `docs/copy-audit.md` gains the line beside row 405. `docs/design-system.md`, D103: the line may show before its count.
+   - **7a. States and motion.** Part 3's gate, unchanged in its motion. Hidden: nothing. Shown before the count, from 0.3 s into a reload in turns: the toast rises and fades in as D103, reading `Reading what changed outside Aleph…`, the window inert. Counting: the same line takes its count in place when the slices start, with no motion and no gap. Ended: it fades out, the window takes input again in that commit, and the reload's toast follows. A reload that ends before 0.3 s draws nothing. Reduced motion: as D103.
+   - **7a. Tests.**
+     - `services/write-line.test.ts`: `'a line held for a reload's turns makes every call wait, and a write under it takes its id'`: `reserve('outside')`; a `turn` made meanwhile returns a promise and has not run after two `pause()`s; progress was reported with `total: 0`; `long(…, { id })` starts at once and reports with that id; after `release()` the call that waited runs; `finish()` during a reservation runs the calls that waited.
+     - `src/hooks/useLongWrite.test.ts` (the file that holds `LongWriteWatch`'s cases): a write heard with `total: 0` shows at 300 ms and reads `Reading what changed outside Aleph…`; the same id heard with a count keeps showing; its end with no count clears it.
+     - `long-reload.test.ts`: the case of step 6 (`a try that needs another file asks before its first write`) gains: a `setImmediate` counter of the test's runs once or more between the reload's first task and its first slice; a call made through `inLine` in that gap waits and runs after the landing. New, `'a short reload that needs a second try lands in its own task, and a save that waited follows'`: Zed's heading goes with 3 rows come (under `ALEPH_LONG_ROWS=20`); `LARGE` is never logged, the reload's line says `in 2 tries`, and a row typed during the turns is in the folder 3,000 ms later.
+     - `e2e/live-reload.spec.ts`, with `ALEPH_LONG_ROWS: '20'`, `ALEPH_SLICE_MS: '0'`, `ALEPH_SLICE_PAUSE_MS: '250'`: a workspace whose Library page links a row of Home; that row's heading removed outside with 60 rows appended. The status line reads `Reading what changed outside Aleph…` first, then `Reading N of 61 nodes changed outside Aleph…` with N rising, a key pressed meanwhile types nothing, and the rows and the toast are there when it goes.
+   - **7a. Check.** `pnpm test:guarded electron/main/services/write-line.test.ts electron/main/long-reload.test.ts electron/main/long-reload-save.test.ts electron/main/found-reload.test.ts electron/main/live-reload.test.ts electron/main/long-write.test.ts electron/main/org-sync/reload.test.ts electron/main/labels-steps.test.ts electron/main/phone-captures.test.ts electron/main/idle-check.test.ts src/hooks/useLongWrite.test.ts` passes, about 5 min. `pnpm typecheck` passes. The e2e spec on a scratch build, with `e2e/large-write.spec.ts`, about 2 min.
+   - **7a. Commit:** `perf(reload): a reload that needs more files goes in turns, the line held and the window saying so`.
+   - **7b. `packages/org/src/parse.ts`:** `export function* parseInChunks(content: string, zone: string, chars = 1 << 20): Generator<void, OrgBlock[], void>`: `scanHeadings(content).starts` gives the cuts, a chunk closed at the first heading start `chars` or more past its own start, the text before the first heading in the first chunk; each chunk parsed with `parse`, its blocks appended, a `yield` after each. Exported from the package's index.
+   - **7b. `org-sync/reload.ts`:** `read` becomes `function* readSteps(texts, now, zone): Generator<void, Read, void>`: `yield* parseInChunks` for the text; the trash's text parsed and grafted, `yield`; `readDefinitions` and `readBindings`, `yield`; `readTree`, `yield`; the loop that fills `byId`, `entries` and `order`, `yield`. `planReload`'s body before `const steps` becomes `export function* planReloadSteps(…): Generator<void, Reloaded | ReloadPlan, void>`: `const b = yield* readSteps(before, …)`, `const a = yield* readSteps(after, …)`, a `yield` every 2,000 headings in the loop that fills `own`, every 500 ids in the lookups of `gained` and `went`, every 50 lists in the lists' plan, every 500 blocks in `placedNeeds` (itself then a generator), every 500 in the links of the headings gone. `planReload` drives it to its end. `readTries` runs it as `yield* asTurns(planReloadSteps(…))`, each of its yields a `{ turn: 'part' }`, a `NeedFiles` it throws caught as today.
+   - **7b. Tests.** `packages/org/src/parse.test.ts`: over every file of the corpus and their join, `parseInChunks` with `chars` 2,000 driven to its end gives `parse`'s blocks (`toEqual`), in two chunks or more for the join. `org-sync/reload.test.ts`: the walk in steps (`compareByFilesInSteps`) drives each turn one at a time as it drives each step, and holds the same comparison; `'a plan of a text past a million characters yields between its pieces'`: a month of 6,000 pages of 2 rows read whole on both sides: `planReloadSteps` yields 6 times or more before it returns, and returns what `planReload` returns on a twin.
+   - **7b. Check.** In `packages/org`: `node_modules/.bin/vitest run src/parse.test.ts src/part.test.ts`. In `packages/desktop`: `pnpm test:guarded electron/main/org-sync/reload.test.ts electron/main/long-reload.test.ts electron/main/live-reload.test.ts electron/main/found-reload.test.ts electron/main/org-sync/kept-index.test.ts electron/main/open-workspace.test.ts`, about 4 min, and the deeper walk of step 2: no seed differs. `pnpm typecheck` passes.
+   - **7b. Commit:** `perf(reload): a try's read and its comparison run in pieces between its turns`.
+
+8. **Measure, then write it down.** Run Verification. Then:
+   - `packages/desktop/audit/outside-reload.spec.ts`: `RELOADED` reads the tries as today; `WRITTEN` also reads `, its checkpoint N ms`; the `PROBE_PENDING` cases run by default (the variable then turns them off with `0`); the header says so.
+   - `docs/plans/ea15-the-budgets.md`: "Part 4b, built", with the table at the three sizes and the calls below, and "Part 4c, next" from "What 4c takes".
+   - `docs/efficiency-audit.md`: E55, E56, E58 and E59 fixed with their numbers; E31's section says a change of thousands lands in tasks under a quarter second, with what a file asked for whole still costs; E44 with its cause and what this part took off it; E54 with the asks measured here; E67 new.
+   - `docs/engine.md`: the text under "For docs/engine.md".
+   - `docs/testing.md`: the outside-reload probe's row says its pending cases run by default and its new length.
+   - `CLAUDE.md` is the main session's, from "For CLAUDE.md".
+   - **Commit:** `docs(ea15): part 4b built and probed; E67 filed`. No version raise, no tag, no backlog change.
+
+#### Verification
+
+| Run | Command (in the worktree's `packages/desktop`) | Expect | Takes | Memory |
+|---|---|---|---|---|
+| Unit, per step | each step's `pnpm test:guarded …` | all pass; each new counting test fails before its code | 90 s to 5 min | under the guard's 2.5 GB |
+| The deeper walk | step 2's command, after steps 2, 6 and 7b | no `seed N (` line | about 1.5 min | under 2 GB |
+| Types | `pnpm typecheck` | clean | about 1 min | about 1 GB |
+| Scratch build | `node_modules/.bin/electron-vite build && npm_config_user_agent="pnpm/9.0.0 npm/? node/$(node -v) darwin arm64" node_modules/.bin/electron-builder --mac --dir $(node scripts/aleph-version.mjs --builder) --config.directories.output=$SCRATCH/release` | `app.asar` 110 to 116 MB, `app.asar.unpacked/node_modules/better-sqlite3` present | about 2 min | about 1.5 GB |
+| E2E | `env -u ELECTRON_RUN_AS_NODE E2E_APP=$SCRATCH/release/mac-arm64/Aleph.app/Contents/MacOS/Aleph node_modules/.bin/playwright test e2e/live-reload.spec.ts e2e/large-write.spec.ts e2e/history.spec.ts --workers=1` | all pass | about 3 min | about 1 GB |
+| Probe at 28k | the model set aside (`mv …/Contents/Resources/models $SCRATCH/models-aside`); grow with `pnpm grow-workspace --from $SCRATCH/showoff-copy --blocks 25000 --out $SCRATCH/ws28k` (the copy by `rsync` without `.aleph/history`, `devices`, `document`, `snapshot.json`); then `env -u ELECTRON_RUN_AS_NODE AUDIT_INDEX_MINUTES=0 AUDIT_SPEC=outside-reload.spec.ts AUDIT_APP=<build> AUDIT_WORKSPACE=$SCRATCH/ws28k AUDIT_LABEL=or-28k TMPDIR=$SCRATCH/tmp pnpm efficiency` | the five small cases as part 4 measured them (150 ms or less); the four large cases: no hold past 250 ms (the prototype, with no step 7, holds 1,088 ms in its tries and 114 ms or less everywhere else), each in 3 or 2 tries with none rolled back; one `a large write (outside, …)` a reload; `apart: 0` | about 11 min | about 1 GB |
+| Probe at 56k | `--blocks 56000` | the small cases 169 ms or less; the large ones no hold past 250 ms (the prototype: 1,846 ms in its tries, 166 ms or less elsewhere) | about 12 min | about 1.5 GB |
+| Probe at 100k | `--blocks 100000`, only with 4 GB free plus inactive, no other heavy run, and no simulator booted that you didn't boot | the small cases 145 ms or less; the large ones 250 ms or less in every task, their slices 50 ms at the median and 100 at the slowest, the commit and the checkpoint under 250 ms each, the save's landing 50 ms or less, the heap about 0.8 GB while a file is read whole; `apart: 0` | about 14 min | about 2.5 GB |
+| The page case | the 100k probe with `PROBE_PAGE=1 PROBE_ONLY=page` | to report (2,050 ms on main, one task; here its tries in tasks of 100 ms or less) | 3 min | |
+| The large-write probe, once, at 100k | `AUDIT_SPEC=large-write.spec.ts … AUDIT_LABEL=lw-100k pnpm efficiency` | each gesture's longest hold at or under part 3's (98 to 194 ms); the tag's delete: its commit and its checkpoint each alone in its task, each under 150 ms (179 ms together in part 3's measure) | 10 min | about 2.5 GB |
+
+Before any probe, hold the measuring lock (`/private/tmp/claude-501/aleph-ea15-measuring.lock`, one line, removed by a trap), taken with `set -o noclobber`. Keep the build and each probe in commands of their own. The full unit suite waits for EA15's end, after asking.
+
+#### Risks and stop conditions
+
+This is the load path, the save path and the write line. Stop and report on any of these:
+
+- **A divergence.** Any `reload-divergence.log` or `org-write-divergence.log`, any `differs from a load of the files`, `differs from a full render`, `lagged the index` or `found the index and the files apart` line, or a failure in `reload.test.ts`, `kept-index.test.ts`, `org-writer.test.ts`, `document.test.ts` or `devices.test.ts`. Change no existing assertion beyond the ones the steps name.
+- **A seed of the deeper walk differs.** Report the seed and its edits. Step 2's chunks and step 6's move are each a reorder of work the walk held before: the step that broke it is the one to name.
+- **The twin of step 1 differs,** or the walk fails with step 1 alone: the table and the walk by time disagree on some list. Report the pages. Add no fallback to the old query.
+- **The day clones' second case differs** (step 2): the rows' order is another than the walk down the Calendar gave. Report the two orders; do not drop the `ORDER BY`.
+- **Step 6's first case still shows a rollback,** or the new backstop case never rolls back: the asks are not where the plan says. Report which ask was thrown, from where.
+- **A try in turns that never ends** (step 7): a reload whose tries pass `MOST_READS`, or a line still held 30 s after the files settled. Report the turns. Add no timeout.
+- **A call lost or run inside a reload's turns.** Anything written to the index between two turns that the reload did not write (`long-reload.test.ts`'s waiting call, `services/write-line.test.ts`'s reservation case).
+- **SQLite refusing the checkpoint or the pragma** (`database is locked`, `database table is locked`) more than once in a run: report it; the line logs it and goes on.
+- **A commit or a checkpoint past 250 ms at 100k** in the probe: report both times and the WAL's size. E44's rest is a piece of its own.
+- **A task of a try past 250 ms at 100k after step 7b.** Report its profile (`win.cjs` in the results folder). The files' read and join for a try is one task: 124 ms for the month and two more at 100k.
+- **A slice past 100 ms at 100k on three slices or more,** the commit and the checkpoint aside: report which pass, from the profile. One tag's broadcast over thousands of carriers is the one known to be whole.
+- **The save after a reload never lands** (step 4): `saveOwed` left true with the document's backlog at 0. Report the state; add no timer.
+- **The role.** A `writer-role.test.ts` failure, or a landing whose `heard` names a log that lacks one of its records.
+- **The found job's answer dropped three times in a row** for one change, now that a save's timer starts it too.
+- **Part 5b's files.** If main moved `settleSteps`' callers or `write-line.ts` under you, merge and run the step's check again before going on. If `list-rows.test.ts` or `listRowsApart` fails in a walk after one of this part's steps, stop: a step that yields now leaves `list_rows` apart from a count.
+- **Memory, the user's Aleph, the working tree:** no 100k run under 4 GB free plus inactive, nor with a simulator booted that you didn't boot; never package into `release/`; stop probe apps by pid; no real mouse or keys; remove the worktree and the scratch builds when done.
+
+#### Claude's calls, to overturn
+
+- **Before the count is known the line reads "Reading what changed outside Aleph…".** For the second or two a large reload spends reading and comparing, the window takes no input, as it takes none while the count runs. Your answer A, applied to the seconds before there is a count.
+- **A reload that needs more files holds every other call from its first turn.** Small reloads never get there: they run in one task, as today.
+- **The save after a large reload lands later.** After 5,126 headings at 100k: about 3.5 s for the document to read them, then the save in the jobs process, about 3 s. The index keeps every edit, marked, and a crash before the landing writes them at the next open.
+- **A try that needs more files is still a try.** The older month takes three, each reading its files again. None writes and rolls back any more, and each is cut into tasks. Fewer, shorter tries are part 4c's.
+- **A file asked for whole is read whole on the main process**, in pieces: 0.8 GB of heap for the 19 MB month at 100k. At a million a month of 190 MB would not fit (E28). Part 4c.
+- **The refile reads the whole Library once for 64 pages or more**, 5 ms a 2,000 pages, in steps.
+- **The checkpoint after a large write runs on the main process, in a task of its own**, the window still held: 54 and 102 ms after 1,464 and 2,928 headings on the prototype. It grows with the write, and passes 250 ms from about 7,000 headings.
+- **The debounced save lists the folder before it saves**, where it listed it inside the reload: the same stats, once.
+- **Filed and left as they are:** E44's rest, E53, E54 (part 4c), E57, E67.
+
+#### Questions for you
+
+None.
+
+#### What 4c takes
+
+For its planner, from this part's measure.
+
+- **What the tries ask for** (the prototype's log, the older month at 28k; at 56k the same, with eight Octobers for 2,936 blocks). The first try: the Trash holds 28 entries, and 20 of them stand under the Library, whose list the change writes, so each is read with it. An entry names each place by its parent and the row it stood after. 34 of those ids are no heading the texts hold. Their headings are in `library/2026-11.org` (the Library's list runs across the months' files), in the part of `library/2026-10.org` the texts leave out, and in `calendar/2026-11.org`, and each of the three files is asked for whole. No entry had changed, and none sat under a heading held ajar. The second try: the 1,468 blocks placed again have places in four files the read leaves out, each year's October. Nothing else was asked.
+- **In the deeper walk** (400 seeds of up to 6 edits on the corpus, the prototype): 415 asks by the Trash, 14 of them for every file; 157 by the comparison, 113 of them for the places of blocks placed again and 8 for a list held in part; 64 by a step, each for every file, a field renamed. 1,873 of 3,200 files read.
+- **Off the main process doesn't hold up for the plan as it stands.** The steps write from both reads, so the reads must be in the main process when the steps run. What can leave is the cutting: `found-job.ts` already cuts a changed file there.
+- **What would shrink a try is a part that holds what is asked.** `readInPart(before, after)` is 198 lines, one walk. Two more inputs fit it: `keep`, ids whose heading and placement lines stay with the headings above them, and `open`, headings whose every child stays by its own lines. An unchanged file asked for is then cut the same way, its two texts one.
+- **Where it gets hard.** A heading kept with children left out is `ajar`, and three rules hang on that: no list of an ajar parent is written, a Trash entry under one touches nothing, and a file's top left out makes its node ajar (the Library, for a month's file). Holding one page of an unchanged month makes the Library ajar in that file, and the Library's list is what the measured cases change. So the asks by heading need the ajar rule told apart by file, or the lists that span files (Root's, the Library's, the Calendar's, a year's) exempted, since the passes sort those again. `reload.test.ts`'s walk by file is the oracle; the deeper walk reads every file whole in 108 of 400 seeds today.
+- **Its goal:** the older month in two tries of under 100 ms each, no file past a few hundred headings read on the main process, the heap under 200 MB. And E53: a page added to a large month.
+
+#### For docs/engine.md
+
+In "Launch, reload and the kept index", after "A reload that writes 100 headings or more runs through the write line in slices (`planReload`, kind `outside`).":
+
+> What a reload needs of the files it left out it asks before its first write (EA15b part 4b): the lists it writes are planned from the index's places, and the places of a block placed again and the texts linking a heading gone are asked for, before any step runs; a step asks only for what the writes alone can tell (a field renamed, a link a heading read anew gained), and then its try rolls back. A reload goes in turns once a try asks for more files, reads a text past a million characters, or writes 100 headings or more: the write line is held from the first turn to the landing (`WriteLine.reserve`, `slicing`), each try is a task of its own, and a large text is parsed and compared in pieces (`parseInChunks`, `planReloadSteps`). The window shows the line from the first turn, with no count until the comparison has one. The passes after the writes run a chunk a step: the Library's refile reads the pages that stay into a table once and finds each moving page's neighbours there (`refileInLibrarySteps`), the filing, the stubs, the sources and a list's places go 50 to 200 a step, and the day clones are read from the blocks touched. The save after a reload in turns is the debounced one: it follows the document's translator and reads the folder first. The reload a debounced save makes runs the same way, its large files read in the jobs process.
+
+In "A large write of your own", after "It ends in one commit;":
+
+> The commit is a task of its own after the last slice, and the WAL's checkpoint another after it (`wal_autocheckpoint` off for that commit), the line still held: together they cost what the commit did, in two tasks.
+
+In "Devices in step", after "(`whenCaughtUp`)":
+
+> The log's timer follows the translator the same way.
+
+#### For CLAUDE.md
+
+For the main session to apply with you, once the part is built. In "The Org Files Are the Source of Truth", the **Launch and reload** line gains:
+
+- A file the reload's comparison needs is asked for in `planReload`, before its first write; a step asks only for what its own writes reveal (`long-reload.test.ts`).
+- A pass of the reload over the blocks it touched yields between chunks (`settleSteps`): a new pass takes its ids a chunk a step, or says why it runs whole.
+- Anything in the session that waits while changed files are read waits while a reload runs in turns too (`reloading()`).
+
+**From the planning, for the runs** (2026-11-22). Executors by step: 1 and 8 fable/medium; 2 and 6 (the load path), 3 (the write line), 4 and 5 (the save path) and 7 (the load path, the line and the window) fable/high. About twelve hours in six runs: steps 1 and 2; steps 3 and 4; step 5; steps 6 and 7a together; step 7b; step 8 with the probes. Steps 1 to 6 are prototyped, their unit tests run. Step 7 has no prototype: its two halves are commits of their own so the first can land alone. Not measured: the prototype at 100k (a simulator stayed booted), so the slices, the commit, the checkpoint and the tries' pieces at that size are step 8's to confirm; step 7 in any form; 500k and a million; a second computer on the folder; search by meaning on; the e2e specs on the prototype; the page case; a reload whose file passes 16 MiB found by a save's timer (the prototype's files were under it at 28k and 56k).
 
 ### Part 5b, E34: each list's rows are kept in the index, a window counts in from the list's nearer end, and a page read ahead takes its first window (planned 2026-11-22)
 
