@@ -518,11 +518,23 @@ from the app's tokens and adds its own.
   `test/literals.test.ts` holds every other file to it: no colour, length
   or duration written outside it.
 - **The app's parts, drawn as illustrations.** The site's `Bullet`,
-  `Caret` and `Mark` (and, later, `AppWindow`, `OutlineRow`, `Pill`,
-  `TagChip`, `SearchRow`, `PhoneFrame`) are Astro components with no data
-  and no behaviour. Their glyphs are `BulletShape.tsx`'s, held equal by
-  `test/glyphs.test.ts`. They are rule §10's one named exception: the
-  app's components need its data layer and its bridge.
+  `Caret`, `Mark`, `AppWindow`, `WindowLights`, `OutlineRow`, `TagChip`,
+  `EditorFrame` and `PhoneFrame` are Astro components with no data and no
+  behaviour. Their glyphs are `BulletShape.tsx`'s, and their icons the
+  app's Fluent set, held equal by `test/glyphs.test.ts`. They are rule
+  §10's one named exception: the app's components need its data layer and
+  its bridge. Within the site the rule holds: a search node, a field, a
+  clone and the phone's rows are `OutlineRow` with their glyph, as the app
+  draws them; no row has a renderer of its own.
+- **The drawings** (`src/inserts/drawings/`, all on `/drawings`) stand in a
+  `Drawing` frame: one picture to a screen reader, labelled with its
+  insert's note, and under it a Play button for those with a demo (the
+  Outline window's Tab, Clones' typing). They hold still until it is
+  pressed; it stays pressed (`aria-pressed`) while the demo plays, and
+  pressing it then stops the demo and puts the drawing back. A row
+  travels on the row spring; typing is still, a character each 120ms;
+  under reduced motion a row that moves fades out and in at quick, with
+  no transform (`src/lib/demo.ts`, decision 27 of the plan).
 - **The marks keep their meaning from the app:**
   - The **bullet** marks an item: every list on the site uses it.
   - The **halo** behind a bullet says there is more inside: a link to a

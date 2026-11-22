@@ -206,7 +206,11 @@ pnpm --filter @aleph/site test:e2e    # Playwright, Chromium and WebKit, one wor
   `SITE_URL=<address>` runs the same specs against a site served
   elsewhere, the live one included.
 - Its screenshots, the specimen's light and dark among them, land in
-  `packages/site/test-results/`, which the next run clears.
+  `packages/site/test-results/`, which the next run clears. So do the
+  drawings' (`e2e/drawings.spec.ts`): each drawing in both schemes, the
+  frames sampled while each demo plays, and each demo's frames as
+  Chromium's screencast drew them, with a `frames.json` of their times to
+  join them into a video with ffmpeg.
 - WebKit's e2e needs the build Playwright names:
   `pnpm --filter @aleph/site exec playwright install webkit` once.
 - `public/og.png`, the picture a shared link shows, is made by hand when
