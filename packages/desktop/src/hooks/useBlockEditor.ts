@@ -8,7 +8,7 @@ import {
   applyCodeEdit,
   caretInInlineCode,
   charInInlineCode,
-  deleteTagQuery,
+  deleteTagQuery, holdCaretBesideIsland,
   deleteVisibleRange,
   insertFileChipAtCursor,
   ensureTrailingTextNode,
@@ -630,6 +630,7 @@ export function useBlockEditor({
     const anchor = slashAnchorRef.current
     if (anchor === -1) return
     setCursorAt(el, deleteTagQuery(el, anchor, getCursorOffset(el)))
+    holdCaretBesideIsland(el)
     closeSlash()
     if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = null }
     const content = serializeEditorDOM(el)
@@ -647,6 +648,7 @@ export function useBlockEditor({
       const anchor = tagAnchorRef.current
       if (anchor === -1) return
       setCursorAt(el, deleteTagQuery(el, anchor, getCursorOffset(el)))
+      holdCaretBesideIsland(el)
       closeTag()
       if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = null }
       // The query was never text: the typing run reads the row without it.

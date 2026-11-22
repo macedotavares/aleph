@@ -526,6 +526,24 @@ export function deleteVisibleRange(el: HTMLElement, from: number, to: number): v
  * Offsets are visible ones, as for `deleteVisibleRange`: a pill counts as its
  * label, which is what the editor's `textContent` reads.
  */
+/**
+ * A caret left in an empty text node right after an atomic piece (a pill, a
+ * web link) is drawn at the line's start: the node has no box. Give it the
+ * zero-width space a caret beside a pill lands in, and put the caret after
+ * it, so it shows right of the piece and ← and → step from there (your Inbox,
+ * 2026-11-22: a tag taken right of a web link left the caret at the row's start).
+ */
+export function holdCaretBesideIsland(el: HTMLElement): void {
+  const sel = window.getSelection()
+  if (!sel || sel.rangeCount === 0 || !sel.isCollapsed) return
+  const node = sel.focusNode
+  if (!(node instanceof Text) || node.parentNode !== el || node.data !== '') return
+  const before = node.previousSibling
+  if (!(before instanceof HTMLElement) || before.contentEditable !== 'false') return
+  node.data = ZWSP
+  sel.collapse(node, 1)
+}
+
 export function deleteTagQuery(el: HTMLElement, from: number, to: number): number {
   const text = el.textContent ?? ''
   const space = (c: string | undefined) => c !== undefined && /\s/.test(c)

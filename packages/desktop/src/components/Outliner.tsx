@@ -69,7 +69,7 @@ import { ReadOnlyRows, ROW_WANTED_EVENT, useOutlinerContext } from '../contexts/
 import { isDrawnTemplate, withTagSlots } from '../lib/tag-slots.js'
 import { OutlinerShell } from './outliner/OutlinerShell.js'
 import { RowWindow } from './outliner/RowWindow.js'
-import { anchorComposition, caretInInlineCode, clearFormatting, charInInlineCode, deleteTagQuery, deleteVisibleRange, elementEndOffsets, getCursorOffset, linkifyAfterInput, releaseCompositionAnchors, repairInlineCode, selectAllContents, serializeEditorDOM, setCursorAt, setCursorAtEnd, setEditorContent, stepOverCodeMark, syncAutoLinks, toggleEmphasis, toggleInlineCode } from '../lib/editor-dom.js'
+import { anchorComposition, caretInInlineCode, clearFormatting, charInInlineCode, deleteTagQuery, holdCaretBesideIsland, deleteVisibleRange, elementEndOffsets, getCursorOffset, linkifyAfterInput, releaseCompositionAnchors, repairInlineCode, selectAllContents, serializeEditorDOM, setCursorAt, setCursorAtEnd, setEditorContent, stepOverCodeMark, syncAutoLinks, toggleEmphasis, toggleInlineCode } from '../lib/editor-dom.js'
 import { typeHeldKeysInto } from '../lib/held-keys.js'
 import { holdEnterTyping } from '../lib/enter-hold.js'
 import { emphasisShortcut, isModKey } from '../lib/keys.js'
@@ -466,6 +466,7 @@ const HoistTitle = React.forwardRef(function HoistTitle({
     const anchor = tagAnchorRef.current
     if (anchor === -1) return
     setCursorAt(el, deleteTagQuery(el, anchor, getCursorOffset(el)))
+    holdCaretBesideIsland(el)
     closeTag()
     if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = null }
     const content = serializeEditorDOM(el)

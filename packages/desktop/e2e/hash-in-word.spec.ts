@@ -157,3 +157,52 @@ test('a row that is one web link takes a tag from #: after the link, before it, 
     await ws.close()
   }
 })
+
+// A tag taken from the right of a row's web link leaves the caret drawn there
+// (your Inbox, 2026-11-22: it showed at the row's start, and → seemed stuck,
+// since the caret was at the end already, in an empty text node the browser
+// draws at the line's start).
+test('a tag taken right of a web link leaves the caret drawn right of the link', async () => {
+  const ws = await launchWith(LINK_ROWS)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Home')
+    await page.locator('.block-editor-input', { hasText: /^alpha/ }).click()
+    await page.evaluate(() => {
+      const el = [...document.querySelectorAll<HTMLElement>('.block-editor-input')].find((e) => e.textContent!.startsWith('alpha'))!
+      el.focus()
+      const t = el.firstChild as Text
+      getSelection()!.collapse(t, t.length)
+    })
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.type('#ta')
+    await expect(page.locator('.mention-autocomplete-item', { hasText: /^task$/ })).toHaveCount(1)
+    await page.keyboard.press('Enter')
+    const row = page.locator('.outline-item-row', { has: page.locator('.web-link', { hasText: 'Link one' }) }).first()
+    await expect(row.locator('.block-tag', { hasText: 'task' })).toHaveCount(1)
+    // Where Aleph's drawn caret stands against the link: right of it, or left.
+    const side = () => page.evaluate(() => {
+      const caret = document.querySelector<HTMLElement>('.drawn-caret')!.getBoundingClientRect()
+      const link = (document.activeElement as HTMLElement).querySelector('.web-link')!.getBoundingClientRect()
+      if (caret.height === 0) return 'hidden'
+      const x = caret.x + caret.width / 2
+      return x >= link.right - 2 ? 'right' : x <= link.left + 2 ? 'left' : 'inside'
+    })
+    await expect.poll(side).toBe('right')
+    // The tag taken off by its cross: the caret stays right of the link.
+    const chip = row.locator('.block-tag', { hasText: 'task' })
+    await chip.hover()
+    await chip.locator('.block-tag-remove').click()
+    await expect(row.locator('.block-tag')).toHaveCount(0)
+    await expect.poll(side).toBe('right')
+    // ← selects the link, ← again stands left of it, → → right again.
+    await page.keyboard.press('ArrowLeft')
+    await page.keyboard.press('ArrowLeft')
+    await expect.poll(side).toBe('left')
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('ArrowRight')
+    await expect.poll(side).toBe('right')
+  } finally {
+    await ws.close()
+  }
+})
