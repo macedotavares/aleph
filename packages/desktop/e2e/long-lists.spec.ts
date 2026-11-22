@@ -231,3 +231,85 @@ test('Tab under a closed row with a long list lands the row last at the key, the
     await ws.close()
   }
 })
+
+// A page read ahead of its view takes its list's first window (EA15b part
+// 5b, `usePrefetchPage`): a long page opened from a link is read by window,
+// as a section's is, and a row made at its end reads the lists of a
+// window's rows.
+test('a long page opened from a link reads its first window, and a row made at its end reads no list of the rows it holds', async () => {
+  const N = 1_200
+  const LONG = 'ea15b5b0-0000-4000-a000-000000000001'
+  let org = ROOT + HOME + `*** See [[id:${LONG}][The long page]]\n${drawer(rowId(0))}` + `*** The long page\n${drawer(LONG)}`
+  for (let i = 1; i <= N; i++) org += `**** Row ${i}\n${drawer(rowId(i))}`
+  const ws = await launchWith(org)
+  try {
+    const { page, app } = ws
+    await gotoSection(page, 'Home')
+    await expect(page.locator('.inline-link', { hasText: 'The long page' })).toBeVisible()
+    await page.waitForTimeout(500)
+    await app.evaluate(({ ipcMain }, long) => {
+      const handlers = (ipcMain as unknown as { _invokeHandlers: Map<string, (...a: unknown[]) => unknown> })._invokeHandlers
+      const g = globalThis as unknown as { seen: { whole: number; rows: number; lists: number; most: number } }
+      g.seen = { whole: 0, rows: 0, lists: 0, most: 0 }
+      const note = (channel: string, args: { parentId?: string; reads?: Array<{ parentId: string | null; count: number }> }, value: unknown) => {
+        if (channel === 'get_children' && args.parentId === long) g.seen.whole++
+        if (channel === 'read_children_windows') {
+          const reads = args.reads ?? []
+          g.seen.lists += reads.length
+          g.seen.most = Math.max(g.seen.most, reads.length)
+          reads.forEach((r, i) => {
+            if (r.parentId === long) g.seen.rows = Math.max(g.seen.rows, (value as Array<{ rows: unknown[] }>)[i]?.rows.length ?? 0)
+          })
+        }
+      }
+      const inner = handlers.get('aleph:invoke')!
+      handlers.set('aleph:invoke', async (event: unknown, channel: string, args: never) => {
+        const out = (await inner(event, channel, args)) as { value: unknown }
+        note(channel, args, out?.value)
+        return out
+      })
+      const many = handlers.get('aleph:invoke_many')!
+      handlers.set('aleph:invoke_many', async (event: unknown, calls: Array<[string, never]>) => {
+        const out = (await many(event, calls)) as { answers: Array<{ value?: unknown }> }
+        calls.forEach(([channel, args], i) => note(channel, args, out.answers[i]?.value))
+        return out
+      })
+    }, LONG)
+
+    await page.locator('.inline-link', { hasText: 'The long page' }).click()
+    await expect(page.locator('.hoist-title')).toHaveText(['The long page'])
+    await expect(editor(page, 'Row 1')).toBeVisible()
+    await page.waitForTimeout(800)
+    const opened = await app.evaluate(() => (globalThis as unknown as { seen: { whole: number; rows: number } }).seen)
+    // The page's list came by window: no whole read, 500 rows at most.
+    expect(opened.whole).toBe(0)
+    expect(opened.rows).toBeLessThanOrEqual(500)
+
+    // The scroll reaches the list's end, read as the view moves.
+    await expect
+      .poll(async () => {
+        await main(page).evaluate((el) => el.scrollTo({ top: el.scrollHeight }))
+        return editor(page, `Row ${N}`).isVisible()
+      })
+      .toBe(true)
+    await page.waitForTimeout(500)
+    await app.evaluate(() => {
+      const g = globalThis as unknown as { seen: { whole: number; rows: number; lists: number; most: number } }
+      g.seen = { whole: 0, rows: 0, lists: 0, most: 0 }
+    })
+    const last = editor(page, `Row ${N}`)
+    const box = (await last.boundingBox())!
+    await last.click({ position: { x: box.width - 2, y: box.height / 2 } })
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('made at the end')
+    // One row holds the whole phrase.
+    await expect(editor(page, 'made at the end')).toBeVisible()
+    await page.waitForTimeout(1500)
+    const made = await app.evaluate(() => (globalThis as unknown as { seen: { whole: number; most: number } }).seen)
+    // Its landing read the lists of a window's rows at most.
+    expect(made.whole).toBe(0)
+    expect(made.most).toBeLessThanOrEqual(600)
+  } finally {
+    await ws.close()
+  }
+})

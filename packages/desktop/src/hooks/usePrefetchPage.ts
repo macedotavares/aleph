@@ -25,7 +25,7 @@ const RESULTS_WAIT_MS = 100
  */
 export function usePrefetchPage(): (blockId: string, options?: { arrive?: boolean }) => Promise<BlockWithPlacement[] | null> {
   // The context itself: reading versions and priming need no render at every bump.
-  const { getVersion, primeChildren } = useContext(DataVersionContext)
+  const { getVersion, primeChildren, readList } = useContext(DataVersionContext)
   return useCallback(async (blockId: string, options?: { arrive?: boolean }) => {
     const childrenAt = getVersion(childrenTopic(blockId))
     const propertiesAt = getVersion(`properties:${blockId}`)
@@ -33,7 +33,9 @@ export function usePrefetchPage(): (blockId: string, options?: { arrive?: boolea
     const searchAt = getVersion(`search:${blockId}`)
     const scopeAt = historyScope()
     const [children, properties, block, query] = await Promise.allSettled([
-      localDataService.getChildren(blockId),
+      // The list's first window, as its page reads it (EA10; EA15b part 5b): a
+      // long list read whole here held every row of it in the page.
+      readList(blockId),
       localDataService.getBlockProperties(blockId),
       localDataService.getBlock(blockId),
       localDataService.getSearchQuery(blockId),
@@ -50,7 +52,7 @@ export function usePrefetchPage(): (blockId: string, options?: { arrive?: boolea
         new Promise((resolve) => setTimeout(resolve, RESULTS_WAIT_MS)),
       ])
     }
-    if (historyScope() !== scopeAt) return children.status === 'fulfilled' ? children.value : null
+    if (historyScope() !== scopeAt) return children.status === 'fulfilled' ? [...children.value.rows] : null
     if (children.status === 'fulfilled') {
       primeChildren(blockId, children.value, { readAt: childrenAt, ...(options?.arrive === true ? { arrive: true } : {}) })
     }
@@ -59,6 +61,6 @@ export function usePrefetchPage(): (blockId: string, options?: { arrive?: boolea
     }
     if (block.status === 'fulfilled' && getVersion(`block:${blockId}`) === blockAt) primeBlock(block.value, blockAt)
     if (search !== null && getVersion(`search:${blockId}`) === searchAt) primeSearchQuery(blockId, search, searchAt)
-    return children.status === 'fulfilled' ? children.value : null
-  }, [getVersion, primeChildren])
+    return children.status === 'fulfilled' ? [...children.value.rows] : null
+  }, [getVersion, primeChildren, readList])
 }
