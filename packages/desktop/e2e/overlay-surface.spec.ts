@@ -104,9 +104,9 @@ test.describe('overlays are painted', () => {
       // The menu now takes background, border, shadow and stacking from the
       // floor — those four were declared here under alias token names and
       // were deleted. The RADIUS is its one real difference and must
-      // survive: 14px (--radius-lg) where the floor gives 10px.
+      // survive: 26px (--radius-lg) where the floor gives 18px.
       expect(style.zIndex).toBe('1100')
-      expect(style.radius).toBe('14px')
+      expect(style.radius).toBe('26px')
     } finally {
       await ws.close()
     }
@@ -159,7 +159,7 @@ test.describe('overlays are painted', () => {
       expect(style.shadow).not.toBe('none')
       // Its background, border and shadow now come from the floor; the
       // radius is the one thing it still declares, and it must survive.
-      expect(style.radius).toBe('14px')
+      expect(style.radius).toBe('26px')
     } finally {
       await ws.close()
     }

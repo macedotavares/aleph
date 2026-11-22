@@ -190,7 +190,8 @@
   backdrop-filter: saturate(180%) blur(8px);
   -webkit-backdrop-filter: saturate(180%) blur(8px);
   border: 1px solid var(--rule);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-full);
+  corner-shape: round;
   pointer-events: none;
   user-select: none;
 }
@@ -267,7 +268,7 @@
   backdrop-filter: var(--overlay-blur);
   -webkit-backdrop-filter: var(--overlay-blur);
   border: 1px solid var(--rule);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   box-shadow: var(--shadow-md);
   overflow: hidden;
   user-select: none;
@@ -476,6 +477,7 @@
   margin-top: -4px;
   border: none;
   border-radius: 50%;
+  corner-shape: round;
   background: var(--color-accent);
 }
 

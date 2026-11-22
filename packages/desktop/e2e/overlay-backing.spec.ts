@@ -37,9 +37,12 @@ test('the workspace picker backs the sidebar strip it covers, and the backing go
     near(b!.y, m!.y)
     near(b!.width, m!.width)
     near(b!.height, m!.height)
-    const style = await backing.evaluate((el) => ({ bg: getComputedStyle(el).backgroundColor, radius: getComputedStyle(el).borderRadius, clip: el.style.clipPath }))
+    const style = await backing.evaluate((el) => ({ bg: getComputedStyle(el).backgroundColor, radius: getComputedStyle(el).borderRadius, shape: getComputedStyle(el).getPropertyValue('corner-shape'), clip: el.style.clipPath }))
     expect(style.bg).not.toBe('rgba(0, 0, 0, 0)')
     expect(style.radius).toBe(await menu.evaluate((el) => getComputedStyle(el).borderRadius))
+    // Its corners are the menu's, shape and all (D137).
+    expect(style.shape).toBe(await menu.evaluate((el) => getComputedStyle(el).getPropertyValue('corner-shape')))
+    expect(style.shape).toBe('superellipse(2)')
     const overRight = Math.max(0, Math.round(m!.x + m!.width - (s!.x + s!.width)))
     expect(style.clip).toMatch(new RegExp(`^inset\\(0px ${overRight}(\\.\\d+)?px 0px 0px\\)$`))
 

@@ -177,3 +177,56 @@ export async function pixelsDiffer(page: Page, a: Buffer, b: Buffer): Promise<nu
     return max
   }, [a.toString('base64'), b.toString('base64')] as const)
 }
+
+/**
+ * Where an element's top-left corner cuts its diagonal, in CSS px along one
+ * axis from the box's corner point: from the pixels, to a fraction of one.
+ * The boundary is the steepest step in colour along the diagonal, read to a
+ * fraction of a pixel. A round corner of radius r cuts at
+ * r × (1 − 1/√2), a squircle's at r × (1 − 2^−¼): the same cut at 1.84 times
+ * the radius, which is how the app's corners keep their size (design-system
+ * D137). NaN where the element has no contrast with its ground.
+ */
+export async function cornerCut(page: Page, box: { x: number; y: number }): Promise<number> {
+  const pad = 3
+  const x0 = Math.floor(box.x) - pad
+  const y0 = Math.floor(box.y) - pad
+  const clip = { x: x0, y: y0, width: 20, height: 20 }
+  const png = await page.screenshot({ clip, scale: 'device', caret: 'initial', animations: 'disabled' })
+  const { scale, along } = await page.evaluate(async (b64) => {
+    const bytes = Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0))
+    const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
+    const g = canvas.getContext('2d')!
+    g.drawImage(bitmap, 0, 0)
+    const data = g.getImageData(0, 0, bitmap.width, bitmap.height).data
+    const scale = bitmap.width / 20
+    const at = (x: number, y: number) => {
+      const i = (y * bitmap.width + x) * 4
+      return [data[i]!, data[i + 1]!, data[i + 2]!] as const
+    }
+    const ground = at(0, 0)
+    const along: number[] = []
+    for (let k = 0; k < Math.round(17 * scale); k++) {
+      const p = at(k, k)
+      along.push(Math.abs(p[0] - ground[0]) + Math.abs(p[1] - ground[1]) + Math.abs(p[2] - ground[2]))
+    }
+    return { scale, along }
+  }, png.toString('base64'))
+  // The edge is the first sharp step along the diagonal: a drop shadow or a glass blur outside it changes
+  // smoothly (a few units a pixel), a faint fill still steps by more, and what lies inside it (an icon, a label)
+  // comes later. Sub-pixel: the three pixels round the step hold the part of the way from what is outside it to
+  // what is just inside, and that part says where in them the edge falls.
+  const win = along.slice(0, Math.round(15 * scale))
+  let star = win.findIndex((v, k) => k > 0 && v - win[k - 1]! >= 8 / Math.max(1, scale / 2))
+  if (star < 1) return NaN
+  const before = win[Math.max(0, star - 2)]!
+  const after = Math.max(win[star]!, win[star + 1]!, win[Math.min(win.length - 1, star + 2)]!)
+  const total = after - before
+  if (total < 8) return NaN
+  let covered = 0
+  for (let j = star - 1; j <= star + 1; j++) covered += Math.min(1, Math.max(0, (win[j]! - before) / total))
+  const at = star + 2 - covered
+  const offset = (box.x - Math.floor(box.x) + (box.y - Math.floor(box.y))) / 2
+  return at / scale - pad - offset
+}

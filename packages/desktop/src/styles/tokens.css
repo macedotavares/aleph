@@ -486,10 +486,10 @@
   /* ── Radii ─────────────────────────────────────────────────────────────
      Rationalised from five ad-hoc values. Bigger surfaces get bigger radii,
      so the curve reads as consistent rather than arbitrary. */
-  --radius-xs: 4px;   /* chips, inline pills */
-  --radius-sm: 6px;   /* buttons, inputs, rows */
-  --radius-md: 10px;  /* popovers, menus */
-  --radius-lg: 14px;  /* panels, sidebar */
+  --radius-xs: 7px;   /* chips, inline pills; squircle (D137): today's corner × 1.84, the same cut on the diagonal */
+  --radius-sm: 11px;  /* buttons, inputs, rows; squircle (D137): today's corner × 1.84, the same cut on the diagonal */
+  --radius-md: 18px;  /* popovers, menus; squircle (D137): today's corner × 1.84, the same cut on the diagonal */
+  --radius-lg: 26px;  /* panels, sidebar; squircle (D137): today's corner × 1.84, the same cut on the diagonal */
   --radius-full: 999px;
 
   /* ── Attachments (A1, docs/plans/attachments.md) ──────────────────────
@@ -622,10 +622,6 @@
      first crumb sets its own (`SECTION_ICON_BEARING`), Home's 2/16 here. */
   --icon-bearing: 0.125;
 
-  /* `--radius-pill` was 12px and is used on PANELS as well as chips, so it
-     maps to the panel radius. Mapping it to the full round turned the
-     sidebar into a stadium. */
-  --radius-pill: var(--radius-lg);
   --radius-round: var(--radius-full);
 
 

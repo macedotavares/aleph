@@ -196,6 +196,7 @@ body.outliner-dnd-active * {
   width: 8px;
   height: 8px;
   border-radius: 50%;
+  corner-shape: round;
   background: var(--color-accent);
   flex-shrink: 0;
 }
@@ -213,6 +214,7 @@ body.outliner-dnd-active * {
   font-weight: var(--weight-semibold);
   padding: 1px 6px;
   border-radius: var(--radius-round);
+  corner-shape: round;
 }
 
 /* Drop indicator — a horizontal accent line that snaps between rows and
@@ -239,6 +241,7 @@ body.outliner-dnd-active * {
   width: 8px;
   height: 8px;
   border-radius: 50%;
+  corner-shape: round;
   background: var(--color-accent);
 }
 
@@ -652,6 +655,7 @@ body.outliner-dnd-active * {
   border-left: 1px solid var(--accent);
   border-bottom: 1px solid var(--accent);
   border-bottom-left-radius: 8px;
+  corner-shape: round;
   pointer-events: none;
   transition: opacity var(--motion-quick) var(--ease-out);
 }
@@ -1460,6 +1464,7 @@ body.outliner-dnd-active * {
   -webkit-backdrop-filter: var(--overlay-blur);
   padding: 4px 8px;
   border-radius: var(--radius-round);
+  corner-shape: round;
   border: 1px solid var(--color-border);
   box-shadow: var(--shadow-sm);
   pointer-events: none;
@@ -1561,7 +1566,7 @@ body.outliner-dnd-active * {
   text-align: left;
   font-size: var(--type-body-size);
   color: var(--color-accent);
-  border-radius: var(--radius-md) 4px 0 0;
+  border-radius: var(--radius-md) var(--radius-xs) 0 0;
   cursor: pointer;
   white-space: nowrap;
   overflow: hidden;
@@ -2570,6 +2575,7 @@ span.file-chip-thumb {
   height: 36px;
   max-height: 60%;
   border-radius: var(--radius-full);
+  corner-shape: round;
   background: var(--overlay-glass);
   backdrop-filter: var(--overlay-blur);
   -webkit-backdrop-filter: var(--overlay-blur);
@@ -3170,7 +3176,7 @@ span.file-chip-thumb {
   max-width: 520px;
   background: var(--color-bg);
   border: 1px solid var(--rule);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-lg);
   box-shadow: var(--shadow-lg);
   padding: 32px;
 }
@@ -3213,7 +3219,7 @@ span.file-chip-thumb {
   padding: 14px 16px;
   background: var(--surface);
   border: 1px solid var(--rule);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   cursor: pointer;
   text-align: left;
   font: inherit;
@@ -3688,7 +3694,8 @@ span.file-chip-thumb {
   background: var(--color-accent-bg);
   color: var(--color-accent-deep);
   border: 1px solid transparent;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-full);
+  corner-shape: round;
   padding: 1px 8px;
   font-size: var(--type-caption-size);
   cursor: pointer;
@@ -4415,7 +4422,8 @@ span.file-chip-thumb {
      switch between sections (measured 2026-09-30). */
   display: inline-flex;
   align-items: center;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-full);
+  corner-shape: round;
   color: var(--ink-faint);
   cursor: pointer;
   font-size: var(--icon-md);
@@ -4748,9 +4756,9 @@ span.file-chip-thumb {
 .calendar-date-picker {
   /* Paint from `.overlay-surface` (the class is on the element in
      CalendarDatePicker.tsx). The three deleted declarations were the
-     floor's values under alias token names. Its 8px radius is narrower
-     than the floor's 10px and stays; so does its layer. */
-  border-radius: 8px;
+     floor's values under alias token names. Its radius is the floor's
+     (D137 took its 8px literal onto the token); its layer stays. */
+  border-radius: var(--radius-md);
   padding: 10px;
   z-index: 1000;
   font-size: var(--type-caption-size);
@@ -4776,7 +4784,8 @@ span.file-chip-thumb {
   background: none;
   border: none;
   padding: 2px;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-full);
+  corner-shape: round;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -4986,6 +4995,8 @@ span.file-chip-thumb {
   width: 20px;
   height: 20px;
   padding: 0;
+  border-radius: var(--radius-full);
+  corner-shape: round;
 }
 
 .date-value-picker-add-end,
@@ -5074,7 +5085,8 @@ span.file-chip-thumb {
   padding: 0;
   background: transparent;
   border: none;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-full);
+  corner-shape: round;
   color: var(--color-text-faint);
   cursor: pointer;
   flex-shrink: 0;
@@ -5107,7 +5119,8 @@ span.file-chip-thumb {
   background: transparent;
   border: 1px dashed var(--color-border-strong);
   color: var(--color-text-muted);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-full);
+  corner-shape: round;
   padding: 2px 10px;
   font-size: var(--type-caption-size);
   font-family: inherit;
@@ -5790,7 +5803,8 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   gap: 2px;
   background: var(--color-accent-bg);
   color: var(--color-accent-deep);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-full);
+  corner-shape: round;
   padding: 1px 8px;
   font-size: var(--type-caption-size);
 }
@@ -5818,7 +5832,8 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   background: transparent;
   border: 1px dashed var(--color-border-strong);
   color: var(--color-text-muted);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-full);
+  corner-shape: round;
   padding: 1px 8px;
   font-size: var(--type-caption-size);
   cursor: pointer;
@@ -6575,6 +6590,7 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   width: 6px;
   height: 6px;
   border-radius: 50%;
+  corner-shape: round;
   background: var(--accent);
 }
 

@@ -67,7 +67,7 @@ struct Bullet: View {
     }
 }
 
-/// A task's box: 14 pt at the default text size, radius 4; ticked, filled with the accent.
+/// A task's box: 14 pt at the default text size, radius 4, continuous; ticked, filled with the accent.
 struct TaskBox: View {
     let done: Bool
 
@@ -75,9 +75,9 @@ struct TaskBox: View {
 
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 4)
+            RoundedRectangle(cornerRadius: 4, style: .continuous)
                 .fill(done ? Ink.accent : .clear)
-            RoundedRectangle(cornerRadius: 4)
+            RoundedRectangle(cornerRadius: 4, style: .continuous)
                 .strokeBorder(done ? Ink.accent : Ink.faint, lineWidth: 1.5)
             if done {
                 Image(systemName: "checkmark")

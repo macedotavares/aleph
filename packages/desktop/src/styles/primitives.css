@@ -613,6 +613,7 @@
   max-width: min(480px, calc(100vw - 2 * var(--space-6)));
   padding: var(--space-2) var(--space-4);
   border-radius: var(--radius-round);
+  corner-shape: round;
   font-size: var(--type-caption-size);
   line-height: var(--type-caption-leading);
   color: var(--ink-muted);
@@ -650,6 +651,7 @@
   flex: none;
   height: 24px;
   border-radius: var(--radius-round);
+  corner-shape: round;
   color: var(--ink);
 }
 
@@ -1489,6 +1491,7 @@
   align-items: center;
   justify-content: center;
   border-radius: var(--radius-full);
+  corner-shape: round;
   background: var(--surface);
   box-shadow: 0 0 0 1px var(--rule-strong);
   color: var(--ink-muted);
@@ -1830,6 +1833,7 @@
   padding: 0;
   border: 0.5px solid transparent;
   border-radius: 50%;
+  corner-shape: round;
   background: var(--window-light-off);
 }
 
@@ -2061,6 +2065,7 @@
   cursor: pointer;
   touch-action: none;
   border-radius: var(--radius-round);
+  corner-shape: round;
 }
 
 .color-strip:focus-visible {
@@ -2075,6 +2080,7 @@
   height: 100%;
   display: block;
   border-radius: var(--radius-round);
+  corner-shape: round;
   /* The white end of a light strip needs an edge on the white pane. */
   box-shadow: inset 0 0 0 1px var(--rule);
 }
@@ -2085,6 +2091,7 @@
   width: 16px;
   height: 16px;
   border-radius: var(--radius-full);
+  corner-shape: round;
   border: 2px solid #ffffff;
   box-shadow: 0 0 0 1px rgb(21 22 30 / 0.35);
   transform: translate(-50%, -50%);
@@ -2179,6 +2186,7 @@
   padding: 0;
   border: none;
   border-radius: var(--radius-round);
+  corner-shape: round;
   background: var(--rule-strong);
   cursor: pointer;
   transition: background var(--motion-quick) var(--ease-out);
@@ -2205,6 +2213,7 @@
   width: 12px;
   height: 12px;
   border-radius: 50%;
+  corner-shape: round;
   background: var(--color-bg);
   box-shadow: var(--shadow-sm);
   transition: transform var(--motion-travel) var(--ease-spring);

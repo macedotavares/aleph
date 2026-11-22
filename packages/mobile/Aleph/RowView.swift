@@ -239,7 +239,7 @@ struct RowContent: View {
                 .padding(.vertical, 6)
                 .padding(.horizontal, 8)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Ink.codeGround, in: RoundedRectangle(cornerRadius: 6))
+                .background(Ink.codeGround, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
         case "quote":
             text
                 .padding(.leading, 6)

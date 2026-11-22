@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import type { Placement } from '@floating-ui/dom'
 import { useDismiss } from '../hooks/useDismiss.js'
@@ -47,7 +47,7 @@ export function ContextMenu({ x, y, onClose, children, className, anchorRef, pla
   // The backing paints the page's floor under that strip, below the
   // sidebar, so its veil has pixels to rest on and the menu has pixels to
   // blur; over Graph, whose canvas is opaque, it changes nothing.
-  const [backing, setBacking] = useState<{ left: number; top: number; width: number; height: number; radius: string; clip: string } | null>(null)
+  const [backing, setBacking] = useState<{ left: number; top: number; width: number; height: number; radius: string; shape: string; clip: string } | null>(null)
 
   useLayoutEffect(() => {
     const el = ref.current
@@ -91,6 +91,8 @@ export function ContextMenu({ x, y, onClose, children, className, anchorRef, pla
           width: backing.width,
           height: backing.height,
           borderRadius: backing.radius,
+          // React 18's types lack `corner-shape` (D137): the backing copies the menu's.
+          ...({ cornerShape: backing.shape } as CSSProperties),
           clipPath: backing.clip,
         }}
       />
@@ -120,9 +122,10 @@ export function ContextMenu({ x, y, onClose, children, className, anchorRef, pla
 }
 
 // The menu's layout box, in the menu's own shape, its corners rounded as
-// the menu's are, and cut where the sidebar ends: a strip of the menu's
-// rectangle showed its square corners past the menu's round ones (Miguel's
-// look, 2026-10-10). Null where the menu doesn't cover the sidebar.
+// the menu's are (the radius and the corner shape both, D81 and D137), and
+// cut where the sidebar ends: a strip of the menu's rectangle showed its
+// square corners past the menu's round ones (Miguel's look, 2026-10-10).
+// Null where the menu doesn't cover the sidebar.
 function backingFor(el: HTMLElement, { left, top, width: w, height: h }: PlacedBox) {
   const sidebar = document.querySelector('.sidebar:not(.sidebar--hidden)')?.getBoundingClientRect()
   if (sidebar === undefined) return null
@@ -136,6 +139,7 @@ function backingFor(el: HTMLElement, { left, top, width: w, height: h }: PlacedB
   return covers ? {
     left, top, width: w, height: h,
     radius: getComputedStyle(el).borderRadius,
+    shape: getComputedStyle(el).getPropertyValue('corner-shape'),
     clip: `inset(${over.top}px ${over.right}px ${over.bottom}px ${over.left}px)`,
   } : null
 }

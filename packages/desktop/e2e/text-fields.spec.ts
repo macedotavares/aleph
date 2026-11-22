@@ -183,7 +183,7 @@ async function look(page: Page, box: Locator): Promise<Look> {
 }
 
 /** The corner's diagonal edges read from pixels, by theme and size: equal within 0.75px across fields of one size. */
-const diagonals: { key: string; name: string; at: number }[] = []
+const diagonals: { key: string; name: string; at: number; radius: number }[] = []
 
 async function shot(page: Page, field: Field, theme: Theme, state: string): Promise<void> {
   if (SHOTS === undefined) return
@@ -232,7 +232,7 @@ async function checkField(page: Page, field: Field): Promise<void> {
     await page.waitForTimeout(300)
     const focus = await look(page, box)
     await shot(page, field, theme, 'focus')
-    diagonals.push({ key: `${theme}-${field.size}`, name: field.name, at: await diagonalEdge(page, (await box.boundingBox())!) })
+    diagonals.push({ key: `${theme}-${field.size}`, name: field.name, at: await diagonalEdge(page, (await box.boundingBox())!), radius: parseFloat(radius) })
     const edgeVsGround = d(focus.edge, rest.ground)
     const edgeVsRestEdge = d(focus.edge, rest.edge)
     const edgeVsFill = d(focus.edge, focus.fill)
@@ -526,7 +526,7 @@ test('the corner holds when the keyboard focuses a control: the Graph\'s field a
 
 test('fields of one size cut the same corner, read from the pixels', () => {
   // Filled by the field tests above, which run first in this file.
-  const groups = new Map<string, { name: string; at: number }[]>()
+  const groups = new Map<string, { name: string; at: number; radius: number }[]>()
   for (const g of diagonals) groups.set(g.key, [...(groups.get(g.key) ?? []), g])
   test.skip(groups.size === 0, 'run with the field tests')
   for (const [key, fields] of groups) {
@@ -534,5 +534,11 @@ test('fields of one size cut the same corner, read from the pixels', () => {
     const most = Math.max(...fields.map((f) => f.at))
     console.log(`${key}: ${fields.map((f) => `${f.name} ${f.at.toFixed(2)}`).join(', ')}`)
     expect(most - least, `${key}: ${fields.map((f) => `${f.name} ${f.at.toFixed(2)}`).join(', ')}`).toBeLessThanOrEqual(0.75)
+    // And at the squircle's cut: the edge's centre stands half the 1px edge's thickness (0.5 / √2 along an axis)
+    // inside the outer curve, which cuts the diagonal at r × (1 − 2^−¼) (design-system D137).
+    for (const f of fields) {
+      const expected = f.radius * (1 - 2 ** -0.25) + 0.5 / Math.SQRT2
+      expect(Math.abs(f.at - expected), `${key}: ${f.name} edge ${f.at.toFixed(2)}px against the squircle's ${expected.toFixed(2)}px`).toBeLessThanOrEqual(0.75)
+    }
   }
 })
