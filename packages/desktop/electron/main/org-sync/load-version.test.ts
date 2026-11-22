@@ -69,7 +69,10 @@ import { listOrgFiles, readOrgTexts } from '../workspace-folder.js'
 // Its digest moved without a raise with migration v42 (EA15b part 2d): an
 // empty table, `labels_behind_names`. A load of files with no note fills it
 // with nothing, so a kept index holds what a load builds.
-const RECORDED = { version: 26, digest: '1e9cf63f819cdec9' }
+// Its digest moved without a raise with migration v43 (EA15b part 5b):
+// `list_rows`, each list's counts, which the migration counts itself, so a
+// kept index holds what a load builds.
+const RECORDED = { version: 26, digest: '5616f784c2f961f3' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 

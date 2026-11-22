@@ -47,6 +47,7 @@ import { settleTrashHeld } from '../services/trash-held.js'
 import { fillLinks, restLinkTriggers } from '../db/links.js'
 import { fillSearchWords } from '../db/search-words.js'
 import { fillCounts, restCountTriggers } from '../services/kept-counts.js'
+import { restListRowsTriggers } from '../services/list-rows.js'
 import { fillPins, restPinTriggers } from '../services/place-pins.js'
 import { buildGraph, restGraphTriggers } from '../services/graph-kept.js'
 import { restDayRowsTriggers } from '../services/day-rows.js'
@@ -151,6 +152,7 @@ export function loadIntoSqlite(db: Database, content: string, opts: LoadOptions 
   const graphTable = tableExists(db, 'graph_pending')
   const pinsTable = tableExists(db, 'pin_changes')
   const dayRowsTable = tableExists(db, 'day_rows_pending')
+  const listRowsTable = tableExists(db, 'list_rows')
   const run = db.transaction(() => {
     // The full-text indexes are filled once, after the load (V31, S5): their
     // triggers rest until then. Inside the transaction, so a failed load
@@ -171,6 +173,9 @@ export function loadIntoSqlite(db: Database, content: string, opts: LoadOptions 
     // The days' counts are made at the first read after it, their log's
     // triggers gone till then (v27).
     const dayRowsBack = dayRowsTable ? restDayRowsTriggers(db) : null
+    // Each list's rows are counted once the passes are done, their triggers
+    // gone till then (EA15b part 5b).
+    const listRowsBack = listRowsTable ? restListRowsTriggers(db) : null
 
     // The trash is the trash file's, seeded first, so every pass below sees
     // its blocks trashed. Oldest first: two that went in the same minute,
@@ -301,6 +306,7 @@ export function loadIntoSqlite(db: Database, content: string, opts: LoadOptions 
       graphTriggersBack()
     }
     dayRowsBack?.(opts.days !== false)
+    listRowsBack?.()
     if (searchIndex) db.prepare('DELETE FROM search_fts_paused').run()
   })
 
