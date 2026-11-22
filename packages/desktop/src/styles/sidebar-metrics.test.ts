@@ -7,22 +7,35 @@
 // to match them the moment it went away. Read from the outside that looks
 // like the row shrinking when you select it.
 //
-// The button's vertical padding is now cancelled by an equal negative margin,
-// so it still draws its hover chip but no longer decides how tall the row is.
-// This holds those two numbers together: raise the padding without raising the
-// margin and the row starts moving again.
+// The button's box is taken out of the row by a negative margin, so it still
+// draws its hover chip but no longer decides how tall the row is. Since the
+// frontend pass's part 4 (2026-11-22) it is a small ghost `<Button>`, 20px
+// square from `.btn--small` in primitives.css: this holds that box, less its
+// two margins, inside the row's icon. Grow the button without its margin and
+// the row starts moving again.
 
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 const CSS = readFileSync(resolve(import.meta.dirname, 'outliner.css'), 'utf8')
+const PRIMITIVES = readFileSync(resolve(import.meta.dirname, 'primitives.css'), 'utf8')
+const TOKENS = readFileSync(resolve(import.meta.dirname, 'tokens.css'), 'utf8')
 
-/** The body of the first rule whose selector line starts with `selector`. */
-function rule(selector: string): string {
-  const start = CSS.indexOf(`\n${selector} {`)
-  expect(start, `outliner.css still declares ${selector}`).toBeGreaterThan(-1)
-  return CSS.slice(start, CSS.indexOf('\n}', start))
+/** The body of the first rule in `css` whose selector line starts with `selector`. */
+function ruleIn(css: string, file: string, selector: string): string {
+  const start = css.indexOf(`\n${selector} {`)
+  expect(start, `${file} still declares ${selector}`).toBeGreaterThan(-1)
+  return css.slice(start, css.indexOf('\n}', start))
+}
+
+const rule = (selector: string) => ruleIn(CSS, 'outliner.css', selector)
+
+/** The sidebar icon's size at the default type scale: `--icon-md: calc(17px * …)`. */
+function iconPx(): number {
+  const match = /--icon-md:\s*calc\((\d+(?:\.\d+)?)px/.exec(TOKENS)
+  expect(match, '--icon-md is a px size times the type scale').not.toBeNull()
+  return Number(match?.[1])
 }
 
 /** The first number in a declaration, e.g. `padding: 2px 4px` → 2. */
@@ -33,17 +46,20 @@ function firstLength(body: string, property: string): number {
 }
 
 describe('sidebar row metrics', () => {
-  const action = rule('.sidebar-item-action')
+  const action = rule('.btn.sidebar-item-action')
+  const small = ruleIn(PRIMITIVES, 'primitives.css', '.btn--small')
 
-  it('cancels the action button\'s vertical padding out of the row', () => {
-    const padding = firstLength(action, 'padding')
+  it('takes the action button\'s box out of the row\'s height', () => {
+    const height = firstLength(small, 'height')
     const margin = firstLength(action, 'margin-block')
-    expect(margin).toBe(-padding)
+    // 20px square, 2px taken back above and below: it stands 16px in the row, inside the icon.
+    expect(margin).toBeLessThan(0)
+    expect(height + 2 * margin).toBeLessThanOrEqual(iconPx())
   })
 
-  it('keeps the padding, so the hover chip still has a body', () => {
-    // Deleting the padding would also fix the height and lose the affordance.
-    expect(firstLength(action, 'padding')).toBeGreaterThan(0)
+  it('keeps the button\'s box, so the hover chip still has a body', () => {
+    // Shrinking the button to the icon would also fix the height and lose the affordance.
+    expect(firstLength(small, 'height')).toBeGreaterThan(iconPx())
   })
 
   it('gives every sidebar row the same padding, so only content can differ', () => {
