@@ -351,7 +351,9 @@ export function finishOrgWrite(dir: string, staging: string): boolean {
  * write of the folder, whose copies are that render (`markRendered`, EA15b
  * part 2d), and a save unmarks its
  * files before it writes them, so a stop between the two leaves no mark on a
- * copy the folder has moved past. The marks are a list beside the copies.
+ * copy the folder has moved past. A file as found outside Aleph whose render
+ * is the text found is marked again by the save that rendered it (EA15b
+ * part 4, E50). The marks are a list beside the copies.
  */
 export class LastWritten {
   private marks: Set<string> | null = null
@@ -419,6 +421,11 @@ export class LastWritten {
     let changed = false
     for (const path of paths) changed = marks.delete(path) || changed
     if (changed) this.saveMarks(marks)
+  }
+
+  /** Whether the copy of `path` is the writer's render. */
+  isRendered(path: string): boolean {
+    return this.readMarks().has(path)
   }
 
   /** What the writer last rendered and wrote to `path`, when its copy is that; null otherwise. */

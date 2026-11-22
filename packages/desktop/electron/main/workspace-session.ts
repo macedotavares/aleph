@@ -737,6 +737,12 @@ export function createWorkspaceSession(
     let indexLoad = opened.builtBy ?? LOAD_STAMP
     /** The files the saves and reloads wrote since the idle check last ran: the ones it renders (EA12a). */
     let savedSince = new Set<string>()
+    /**
+     * The files a reload found changed outside Aleph whose copies are the
+     * files as found, until a save renders them (EA15b part 4, E50): one
+     * whose render is the text found is the writer's render again (`landSave`).
+     */
+    const foundOutside = new Set<string>()
     /** The trash file as the last save rendered it: a new render asks again about every block it holds (EA12b). */
     let lastTrash: RenderedTrash | null = null
     // What the open wrote (a rebuild's rewrite, a recovery) is a version
@@ -1408,7 +1414,8 @@ export function createWorkspaceSession(
             `${(saved.chars / 1_048_576).toFixed(1)} M characters; the job reached ${Math.round(saved.ms.reach)} ms, rendered ${Math.round(saved.ms.render)} ms, ` +
             `staged ${Math.round(saved.ms.stage)} ms, trash ${Math.round(saved.ms.trash)} ms, heap ${saved.heapMB} MB`
           try {
-            landSave({ changes, blobs, staged }, { trash, unwritten, by, how, timing, labels: [], away: true })
+            const rendered = new Set(files.filter(file => file.blob !== null).map(file => file.path))
+            landSave({ changes, blobs, staged }, { trash, unwritten, by, how, timing, labels: [], rendered, away: true })
           } catch (err) {
             // As a save that fails as it lands (`SaveFlight`): its edits are
             // the next save's, whole, which a write or a quit asks for.
@@ -1497,12 +1504,14 @@ export function createWorkspaceSession(
         bytes += text?.length ?? 0
       }
       const whole = out.whole
+      // The files this save rendered a text for: one a reload found outside may be the writer's again (`foundOutside`).
+      const rendered = new Set([...out.files].filter(([, text]) => text !== null).map(([path]) => path))
       // How long the main process held for it before the pool took it; null while it lands at once.
       const timing = { start, held: null as number | null }
       const next = new SaveFlight(texts, staging, `s${++flights}`, {
         changes: blobs => changesFrom(texts, whole, path => blobs.get(path)!),
         writes: () => role.writing,
-        land: landing => landSave(landing, { trash, unwritten, by, how, timing, labels: out.labels }),
+        land: landing => landSave(landing, { trash, unwritten, by, how, timing, labels: out.labels, rendered }),
         failed: () => {
           if (flight === next) flight = null
           // Its edits are the next save's, which a write or a quit asks for.
@@ -1535,12 +1544,23 @@ export function createWorkspaceSession(
         how: string
         timing: { start: number; held: number | null }
         labels: LabelsWritten
+        /** The files the save rendered a text for, whether or not the folder needed it written. */
+        rendered: ReadonlySet<string>
         /** A large save's, from the jobs process: History takes its files from Aleph's copies. */
         away?: boolean
       },
     ) => {
       flight = null
       const landing = performance.now()
+      // A file a reload found outside whose render is the text found needs
+      // no write, and its copy, the file as found, is the writer's render
+      // again: the next save starts from it (EA15b part 4, E50). One the
+      // save writes has its copy placed and marked below, as any.
+      if (foundOutside.size > 0 && role.writing) {
+        const alike = [...at.rendered].filter(path => foundOutside.has(path) && !changes.has(path))
+        if (alike.length > 0) last.markRendered(alike)
+        for (const path of at.rendered) foundOutside.delete(path)
+      }
       // A write from the window since the render: the index keeps its mark,
       // and a version cut waits for that write's save.
       const clean = !dirty
@@ -1959,8 +1979,18 @@ export function createWorkspaceSession(
      *
      * `final` loads a file that doesn't end its last line, which otherwise
      * waits for the next quiet stretch as a write still in progress.
+     *
+     * The save after it starts each changed file from the text Aleph's last
+     * save wrote (`OrgWriter.prime`, EA15b part 4, E50), taken before the
+     * copy moves to the file as found: it renders the headings the reload
+     * wrote. It is landed on return unless `wait` is false, the watch's,
+     * whose bytes may go through the thread pool as a debounced save's do.
      */
-    const reloadFromFile = (final: boolean, listing?: ReturnType<typeof listOrgFiles>): 'unchanged' | 'reloaded' | 'wait' | 'missing' | 'failed' => {
+    const reloadFromFile = (
+      final: boolean,
+      listing?: ReturnType<typeof listOrgFiles>,
+      wait = true,
+    ): 'unchanged' | 'reloaded' | 'wait' | 'missing' | 'failed' => {
       if (stopped || !db.open) return 'unchanged'
       // A save still landing lands first: the files and their record hold it.
       settle()
@@ -1968,6 +1998,8 @@ export function createWorkspaceSession(
       // its copy, the role's file and History take them (EA15b part 4, E49).
       const foundBlobs = new Map<string, string>()
       const foundBytes = new Map<string, Uint8Array>()
+      /** What Aleph last wrote to each changed file, as the reload read it: the writer starts from the ones its saves rendered. */
+      const baseRead = new Map<string, string>()
       const changed = outside(listing, foundBlobs, foundBytes)
       if (changed.size === 0) return 'unchanged'
       // The devices' files first: a writer that another computer's file
@@ -2035,6 +2067,7 @@ export function createWorkspaceSession(
             all: new Set([...records.keys(), ...changed.keys()]),
             texts: paths => {
               const base = last.readAll([...paths].filter(path => records.has(path)))
+              for (const [path, text] of base) if (changed.has(path)) baseRead.set(path, text)
               const theirs = withChanges(base, new Map([...changed].filter(([path]) => paths.has(path))))
               if (!pending) return { before: joinFolder(base).text, after: joinFolder(theirs).text, conflicts: 0 }
               const held = joinFolder(ours(paths)).text
@@ -2060,13 +2093,17 @@ export function createWorkspaceSession(
         const found = new Map<string, OrgFileRecord>()
         for (const [path, text] of changed) if (text !== null) found.set(path, stamped(folder, path, foundBlobs.get(path)!))
         recordFound(db, found, [...changed].filter(([, text]) => text === null).map(([path]) => path))
+        // The writer holds each from the text its last save wrote, before the copy moves (EA15b part 4, E50).
+        const kept = [...changed].filter(([, text]) => text !== null).map(([path]) => path)
+        writer.prime(kept, path => (last.isRendered(path) ? (baseRead.get(path) ?? last.read(path)) : null))
+        for (const path of kept) foundOutside.add(path)
         last.write(changed, foundBytes)
         // Named as taken in, for the computers that don't write the files to record (EA13b).
         role.wrote(new Map([...changed].map(([path, text]) => [path, text === null ? null : foundBlobs.get(path)!])))
         // The idle check renders them as the index now holds them.
         for (const path of changed.keys()) savedSince.add(path)
         trashHeld.settle()
-        save()
+        save('aleph', wait || verifyingReloads)
         if (!versionWaits()) history?.commitPending()
         // The phone's snapshot and the semantic index follow the files, as
         // they follow a save (M2, EA9).
@@ -2690,7 +2727,7 @@ export function createWorkspaceSession(
         try {
           const listing = listOrgFiles(folder)
           noticeLeftOut(leftOutBut(listing))
-          const result = reloadFromFile(waited >= WATCH_WAITS, listing)
+          const result = reloadFromFile(waited >= WATCH_WAITS, listing, false)
           if (result === 'wait' || (result === 'missing' && waited < WATCH_WAITS)) watchSoon(waited + 1)
         } catch (err) {
           console.error('[org] the reload from the file failed:', err)

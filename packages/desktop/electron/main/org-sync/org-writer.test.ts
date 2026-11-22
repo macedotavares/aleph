@@ -595,6 +595,61 @@ describe('a save by heading (EA15b, docs/plans/ea15-the-budgets.md, part 1)', ()
       rmSync(dir, { recursive: true, force: true })
     }
   }, 120_000)
+
+  // EA15b part 4 (E50): a reload moves a file's copy to the file as found,
+  // which is no render, so the save after it had no text to start from and
+  // rendered the file whole. The writer takes the text first (`prime`).
+  it('a file primed from the text its last save wrote renders the row written since, and reads no other', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'aleph-org-writer-'))
+    const db = openDatabase(dir)
+    try {
+      const PAGE = 'bc000000-0000-4000-a000-000000000000'
+      const row = (n: number) => `bc000000-0000-4000-a000-${(n + 1).toString(16).padStart(12, '0')}`
+      const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: [2026-09-27 Sun 09:00]\n:END:\n`
+      let text = `* Root\n${drawer(ROOT_BLOCK_ID)}** Home\n${drawer(HOME_BLOCK_ID)}*** A page\n${drawer(PAGE)}`
+      for (let i = 0; i < 2_000; i++) text += `**** Row ${i}\n${drawer(row(i))}`
+      loadWorkspace(db, text)
+      const ctx: Ctx = { db, requestOrgSync: () => {} }
+      const folder = new Map<string, string>(renderFolder(db).files)
+      const save = (writer: OrgWriter): RenderedOrg => {
+        const saved = writer.render()
+        for (const [path, text] of saved.files) if (text !== null) folder.set(path, text)
+        sameAsFull(db, saved)
+        expect([...saved.files.keys()]).toEqual(['home.org'])
+        return saved
+      }
+      // No copy to start from, as after a reload: the file renders whole.
+      const cold = new OrgWriter(db)
+      cold.install()
+      updateBlock(ctx, row(7), 'A word changed', null)
+      expect(save(cold).rows).toBeGreaterThan(2_000)
+      cold.uninstall()
+      // Primed, it starts from the text given: the row and the headings above it.
+      const writer = new OrgWriter(db)
+      writer.install()
+      const before = folder.get('home.org')!
+      writer.prime(['home.org', 'tags.org'], path => (path === 'home.org' ? before : null))
+      updateBlock(ctx, row(9), 'Another word changed', null)
+      expect(save(writer).rows).toBeLessThan(20)
+      // A file the writer holds is the newer: a text from before its render replaces nothing.
+      writer.prime(['home.org'], () => before)
+      updateBlock(ctx, row(11), 'A third', null)
+      expect(save(writer).rows).toBeLessThan(20)
+      writer.uninstall()
+      // With a whole render owed, nothing is held: the render takes the folder.
+      const owed = new OrgWriter(db, 'the index was built again')
+      owed.install()
+      owed.prime(['home.org'], () => before)
+      updateBlock(ctx, row(13), 'A fourth', null)
+      const whole = owed.render()
+      expect(whole.whole).toBe(true)
+      sameAsFull(db, whole)
+      owed.uninstall()
+    } finally {
+      db.close()
+      rmSync(dir, { recursive: true, force: true })
+    }
+  }, 120_000)
 })
 
 describe("a rename's holders written in steps (EA15b part 2c)", () => {

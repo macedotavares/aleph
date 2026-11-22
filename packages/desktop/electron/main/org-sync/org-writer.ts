@@ -672,6 +672,24 @@ export class OrgWriter {
   }
 
   /**
+   * Hold each of `paths` from the text its last save wrote, before a reload
+   * moves its copy to the file as found (EA15b part 4, E50): the save after
+   * the reload renders the headings it wrote and takes the rest from that
+   * text, where a file with no copy to start from renders whole. `baseOf`
+   * gives the text, null for a file with none. A file the writer holds, or
+   * one a step rendered, is the newer; with a whole render owed, nothing is
+   * held.
+   */
+  prime(paths: Iterable<string>, baseOf: (path: string) => string | null = this.base): void {
+    if (this.coldReason !== null) return
+    for (const path of paths) {
+      if (this.held.has(path) || this.unsaved.has(path)) continue
+      const base = baseOf(path)
+      if (base !== null) this.held.set(path, new HeldFile(this.db, path, base))
+    }
+  }
+
+  /**
    * The next render takes the whole folder: after a write that failed, or a
    * check that found the files and the index apart.
    */

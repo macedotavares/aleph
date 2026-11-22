@@ -4,6 +4,12 @@
 // Aleph holding an unsaved edit: the two merge by heading. Aleph's own saves
 // and the phone's snapshot reload nothing, and a file still being written
 // waits. The launch cases are in open-workspace.test.ts.
+//
+// The save after a reload (EA15b part 4, E50,
+// docs/plans/ea15-the-budgets.md): it renders the headings the reload wrote,
+// from the text Aleph's last save wrote, and a file it needs no write for
+// has its copy marked the writer's render again. On the watch's path it may
+// fly; a quit lands it.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -14,6 +20,7 @@ import { readOrgFileState } from './org-file-state.js'
 import { serializeWorkspace } from './org-sync/sync.js'
 import { readFolderText, writeFolderText } from './org-sync/test-support.js'
 import { updateBlock } from './services/blocks.js'
+import { lastWrittenDir } from './workspace-folder.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
@@ -33,6 +40,9 @@ let folder: string
 let org: string
 let session: WorkspaceSession | null = null
 let heard: WorkspaceReload[] = []
+/** Called as a reload is heard, in the reload's own tick. */
+let onHeard: (() => void) | null = null
+let pool: string | undefined
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'aleph-live-reload-'))
@@ -41,16 +51,24 @@ beforeEach(() => {
   writeFolderText(folder, ORG)
   org = join(folder, 'home.org')
   heard = []
+  onHeard = null
+  pool = process.env['ALEPH_SAVE_POOL_BYTES']
 })
 
 afterEach(() => {
   session?.close()
   session = null
+  vi.restoreAllMocks()
+  if (pool === undefined) delete process.env['ALEPH_SAVE_POOL_BYTES']
+  else process.env['ALEPH_SAVE_POOL_BYTES'] = pool
   rmSync(root, { recursive: true, force: true })
 })
 
 function start(): WorkspaceSession {
-  const s = createWorkspaceSession(join(root, 'app'), 'build-1', undefined, r => heard.push(r))
+  const s = createWorkspaceSession(join(root, 'app'), 'build-1', undefined, r => {
+    heard.push(r)
+    onHeard?.()
+  })
   s.open({ path: org, dir: folder, status: 'ready' })
   session = s
   return s
@@ -178,6 +196,122 @@ describe('live reload', () => {
     const again = start()
     expect(contentOf(again, NOTE)).toBe('Typed a second before quitting')
     expect(contentOf(again, OTHER)).toBe('Another note, from Emacs')
+  })
+
+  // EA15b part 4 (E50). A page of 300 rows, so a render of the whole file
+  // reads them all and one by heading a handful.
+  const ROW = (n: number) => `ab000000-0000-4000-a000-${(n + 1).toString(16).padStart(12, '0')}`
+  const PAGE = ORG + Array.from({ length: 300 }, (_, i) => `**** Row ${i}\n${drawer(ROW(i))}`).join('')
+  /** The copies marked as the writer's render, as the list beside them names them. */
+  const marks = (s: WorkspaceSession): string[] => {
+    try {
+      return JSON.parse(readFileSync(join(lastWrittenDir(ctxOf(s).indexDir!), '.rendered.json'), 'utf8')) as string[]
+    } catch {
+      return []
+    }
+  }
+  /** The rows each save since `log` began read from the index, by its line. */
+  const rowsRead = (log: { mock: { calls: unknown[][] } }): number[] =>
+    log.mock.calls.flatMap(call => {
+      const read = /^\[org\] (?:saved \d+ files?|nothing to write) .* (\d+) rows read\)$/.exec(String(call[0]))
+      return read === null ? [] : [Number(read[1])]
+    })
+
+  it('the save after a reload reads the headings it wrote; a file it needs no write for is marked the writer’s again', async () => {
+    writeFolderText(folder, PAGE)
+    // A save of Aleph's own first: the copy of home.org is its render.
+    const first = await started()
+    updateBlock(ctxOf(first), ROW(3), 'Typed in Aleph', null)
+    await until(() => readFileSync(org, 'utf8').includes('Typed in Aleph'))
+    expect(marks(first)).toContain('home.org')
+    first.close()
+    session = null
+    // A new session holds no file: its saves start from the copies marked.
+    const s = await started()
+    const log = vi.spyOn(console, 'log')
+    editOutside('Row 7\n', 'Row 7, in Emacs\n')
+    const found = readFileSync(org, 'utf8')
+    await until(() => heard.length > 0)
+    expect(contentOf(s, ROW(7))).toBe('Row 7, in Emacs')
+    // Aleph writes nothing back: the file is its render already.
+    expect(readFileSync(org, 'utf8')).toBe(found)
+    // The reload's save rendered the row and the headings above it, from the copy taken before it moved.
+    expect(rowsRead(log)).toHaveLength(1)
+    expect(rowsRead(log)[0]).toBeLessThan(20)
+    // The copy is the file as found, and the writer's render: marked.
+    expect(readFileSync(join(lastWrittenDir(ctxOf(s).indexDir!), 'home.org'), 'utf8')).toBe(found)
+    expect(marks(s)).toContain('home.org')
+    // A row typed in that file saves by heading.
+    updateBlock(ctxOf(s), ROW(9), 'Typed after the reload', null)
+    await until(() => readFileSync(org, 'utf8').includes('Typed after the reload'))
+    expect(rowsRead(log)).toHaveLength(2)
+    expect(rowsRead(log)[1]).toBeLessThan(20)
+    expect(serializeWorkspace(ctxOf(s).db)).toBe(readFolderText(folder))
+  })
+
+  it('a session opened after such a reload starts its save from the copy marked', async () => {
+    writeFolderText(folder, PAGE)
+    const first = await started()
+    updateBlock(ctxOf(first), ROW(3), 'Typed in Aleph', null)
+    await until(() => readFileSync(org, 'utf8').includes('Typed in Aleph'))
+    first.close()
+    session = null
+    const second = await started()
+    editOutside('Row 7\n', 'Row 7, in Emacs\n')
+    await until(() => heard.length > 0)
+    expect(marks(second)).toContain('home.org')
+    second.close()
+    session = null
+    const s = await started()
+    const log = vi.spyOn(console, 'log')
+    updateBlock(ctxOf(s), ROW(9), 'Typed in the next session', null)
+    await until(() => readFileSync(org, 'utf8').includes('Typed in the next session'))
+    expect(rowsRead(log)).toHaveLength(1)
+    expect(rowsRead(log)[0]).toBeLessThan(20)
+    expect(readFileSync(org, 'utf8')).toContain('Row 7, in Emacs')
+    expect(serializeWorkspace(ctxOf(s).db)).toBe(readFolderText(folder))
+  })
+
+  it('a reload that Aleph writes back for leaves its copy to the save that writes it', async () => {
+    const s = await started()
+    appendFileSync(org, '* Appended by Claude\n')
+    await until(() => heard.length > 0)
+    await until(() => /^\* Appended by Claude\n:PROPERTIES:\n:ID: /m.test(readFileSync(org, 'utf8')))
+    // The copy is what the save wrote, marked as any save's.
+    expect(readFileSync(join(lastWrittenDir(ctxOf(s).indexDir!), 'home.org'), 'utf8')).toBe(readFileSync(org, 'utf8'))
+    expect(marks(s)).toContain('home.org')
+    expect(serializeWorkspace(ctxOf(s).db)).toBe(readFolderText(folder))
+  })
+
+  it('a quit right after an outside edit, its save still flying, leaves the folder holding the edit and Aleph’s write-back', async () => {
+    // Every save's bytes through the thread pool: the watch's reload flies its save.
+    process.env['ALEPH_SAVE_POOL_BYTES'] = '0'
+    const s = await started()
+    let atReload: string | null = null
+    let quit = false
+    onHeard = () => {
+      atReload = readFileSync(org, 'utf8')
+      // The quit, once the reload's own task ends and before the save lands.
+      process.nextTick(() => {
+        s.close()
+        session = null
+        quit = true
+      })
+    }
+    appendFileSync(org, '* Appended by Claude\n')
+    await until(() => quit)
+    // As the reload ended the folder held the edit alone: the save was on its way.
+    expect(atReload).toContain('* Appended by Claude\n')
+    expect(atReload).not.toMatch(/^\* Appended by Claude\n:PROPERTIES:/m)
+    const text = readFileSync(org, 'utf8')
+    expect(text).toMatch(/^\* Appended by Claude\n:PROPERTIES:\n:ID: /m)
+    // The next open finds the folder as its index holds it.
+    onHeard = null
+    const again = start()
+    expect(contentsOf(again)).toContain('Appended by Claude')
+    expect(readOrgFileState(ctxOf(again).db)?.dirty).toBe(false)
+    expect(serializeWorkspace(ctxOf(again).db)).toBe(readFolderText(folder))
+    expect(readFileSync(org, 'utf8')).toBe(text)
   })
 
   it('leaves a file changed outside alone at a quit with nothing pending; the next open loads it', () => {
