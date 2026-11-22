@@ -35,7 +35,7 @@ const COLON = 58
 const SPACE_BRACKET = ' [['
 
 /** A text's headings, in its order: where each starts, its level, its block, and whether it writes the block in full. */
-interface Headings {
+export interface Headings {
   starts: number[]
   levels: number[]
   ids: Array<string | null>
@@ -83,7 +83,7 @@ function endOfLine(text: string, at: number): number {
  * (after a planning line, when it has one), or a placement line's link,
  * whose label may hold a `]`.
  */
-function scan(text: string): Headings {
+export function scanHeadings(text: string): Headings {
   const out: Headings = { starts: [], levels: [], ids: [], full: [] }
   let at = starsAt(text, 0) > 0 ? 0 : nextHeading(text, 0)
   while (at !== -1) {
@@ -236,7 +236,7 @@ export class HeadingCut implements SubtreeCache {
   constructor(
     readonly text: string,
     node: string | null = null,
-    headings: Headings = scan(text),
+    headings: Headings = scanHeadings(text),
   ) {
     const { starts, levels, ids, full } = headings
     this.starts = starts
