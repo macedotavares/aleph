@@ -100,6 +100,7 @@ import { dayHeadingDate } from '../lib/calendar.js'
 import '../styles/outliner.css'
 import { Icon } from './Icon.js'
 import { useSpellcheck } from '../lib/spellcheck.js'
+import { Button } from './buttons/Button.js'
 
 
 // A forwardRef, so `AnimatePresence mode="popLayout"` can reach the outgoing
@@ -1571,31 +1572,31 @@ function CalendarTitle({ hoistedBlockId, hoistStack, rootId, onNavigateToDate }:
       {showNav && (
         <div className="calendar-nav">
           {isDay && (
-            <button
+            <Button
               className="calendar-nav-btn"
               disabled={inPast && pastPrev === undefined}
               onClick={() => (inPast ? goToPastDay(pastPrev) : void navigateByOffset(-1))}
             >
               Previous day
-            </button>
+            </Button>
           )}
-          <button
+          <Button
             className="calendar-nav-btn calendar-nav-today"
             onClick={() => (inPast ? goToPastDay(isoDate(new Date())) : void navigateToToday())}
             disabled={isViewingToday || (inPast && !pastToday)}
           >
             Today
-          </button>
+          </Button>
           {isDay && (
-            <button
+            <Button
               className="calendar-nav-btn"
               disabled={inPast && pastNext === undefined}
               onClick={() => (inPast ? goToPastDay(pastNext) : void navigateByOffset(1))}
             >
               Next day
-            </button>
+            </Button>
           )}
-          <button
+          <Button
             ref={pickerButtonRef}
             className="calendar-nav-btn calendar-nav-icon calendar-nav-pick"
             onClick={handleTogglePicker}
@@ -1603,7 +1604,7 @@ function CalendarTitle({ hoistedBlockId, hoistStack, rootId, onNavigateToDate }:
             title="Pick a date"
           >
             <Icon name="calendar_ltr" size={16} />
-          </button>
+          </Button>
         </div>
       )}
       {pickerAnchor && (

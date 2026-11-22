@@ -5,6 +5,7 @@ import { eventMatches } from '../lib/keymap.js'
 import { currentToast, dismissToast, subscribeToast, TOAST_HOLD_MS, type ToastAction } from '../lib/toast.js'
 import { ContextMenu } from './ContextMenu.js'
 import { SuggestionRow } from './SuggestionRow.js'
+import { Button } from './buttons/Button.js'
 
 // The toast (design-system D103): at the bottom centre of the window, in the
 // overlay floor's glass (D38). It rises 8px and fades in over `base`,
@@ -96,11 +97,11 @@ export function ToastLayer() {
     >
       {asks ? <span className="toast-text">{toast.text}</span> : toast.text}
       {toast.actions.map((action) => (
-        <button
+        <Button
+          variant="ghost"
           key={action.label}
           ref={action.menu !== undefined ? listAnchor : undefined}
-          type="button"
-          className="btn btn--ghost toast-action"
+          className="toast-action"
           tabIndex={-1}
           aria-haspopup={action.menu !== undefined ? 'menu' : undefined}
           aria-expanded={action.menu !== undefined ? listOf === action : undefined}
@@ -117,7 +118,7 @@ export function ToastLayer() {
         >
           {action.label}
           {action.keys !== undefined && <kbd className="toast-action-keys">{formatKeys(action.keys)}</kbd>}
-        </button>
+        </Button>
       ))}
       {listOf?.menu !== undefined && !leaving && (
         <ContextMenu onClose={() => setListOf(null)} anchorRef={listAnchor} placement="top" className="app-menu toast-menu">

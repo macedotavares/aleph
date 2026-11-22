@@ -3,6 +3,7 @@ import { Switch } from '../buttons/Switch.js'
 import { Icon } from '../Icon.js'
 import { SettingsEmpty, SettingsGroup, SettingsPage, SettingsRow } from './SettingsLayout.js'
 import { SETTINGS, previewSiteSetting } from '../../lib/settings-catalog.js'
+import { Button } from '../buttons/Button.js'
 
 // Settings › Previews (MD3, docs/plans/media-figures.md;
 // docs/plans/web-link-pill.md): one switch, whether a link gets its preview
@@ -38,15 +39,15 @@ export function PreviewsSection() {
                   onChange={(show) => void answerPreviewSite(site, show)}
                   label={previewSiteSetting(site).on}
                 />
-                <button
-                  type="button"
-                  className="btn btn--ghost btn--icon"
+                <Button
+                  variant="ghost"
+                  iconOnly
                   aria-label={`Forget ${site}`}
                   title={`Forget ${site}: it joins again, on, with its next preview`}
                   onClick={() => void answerPreviewSite(site, null)}
                 >
                   <Icon name="delete" size={16} />
-                </button>
+                </Button>
               </SettingsRow>
             ))
           )}

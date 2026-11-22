@@ -201,20 +201,19 @@ export function CalendarDatePicker({
             (!!selected && isSameDay(cellDate, selected)) || (!!rangeEnd && isSameDay(cellDate, rangeEnd))
           const inRange = !!selected && !!rangeEnd && cellDate > selected && cellDate < rangeEnd
           const open = isDayOpen?.(viewYear, viewMonth + 1, cell.day) ?? true
-          const cls = [
-            'calendar-date-picker-cell',
+          const states = [
             isToday ? 'is-today' : '',
             isSelected ? 'is-selected' : '',
             inRange ? 'is-in-range' : '',
             open ? '' : 'is-absent',
-          ].filter(Boolean).join(' ')
+          ].filter(Boolean).map((s) => ` ${s}`).join('')
           const count = dayRows.days.get(cell.day) ?? 0
           const bar = dayBarWidth(count, dayRows.busiest)
           return (
             <button
               key={i}
               type="button"
-              className={cls}
+              className={`calendar-date-picker-cell${states}`}
               disabled={!open}
               onClick={() => onPick(viewYear, viewMonth + 1, cell.day)}
             >

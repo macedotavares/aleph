@@ -7,6 +7,7 @@ import { TAG_SETTINGS_TOPIC } from '../../services/data-version-bridge.js'
 import { PickerPopover, type PickerItem } from '../picker/PickerPopover.js'
 import { TagChip } from '../TagChip.js'
 import { SettingsRow } from './SettingsLayout.js'
+import { Button } from '../buttons/Button.js'
 
 // A tag a kind of block takes as it's made, chosen in Settings: the
 // clippings' (Settings › PDFs). One tag or none; the picker lists the tags
@@ -73,10 +74,9 @@ export function DefaultTagRow({
   return (
     <>
       <SettingsRow label={label} description={description} setting={setting}>
-        <button
+        <Button
           ref={buttonRef}
-          type="button"
-          className="btn settings-default-tag"
+          className="settings-default-tag"
           aria-haspopup="listbox"
           aria-expanded={open}
           aria-label={`${label}: ${tag ? `#${displayTagName(tag.name)}` : 'None'}`}
@@ -84,7 +84,7 @@ export function DefaultTagRow({
           disabled={tag === undefined}
         >
           {tag ? <TagChip tag={tag.name} readOnly /> : 'None'}
-        </button>
+        </Button>
       </SettingsRow>
       {open && (
         <PickerPopover

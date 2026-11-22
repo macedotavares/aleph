@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useOverlayLeave } from '../hooks/useOverlayLeave.js'
+import { Button } from './buttons/Button.js'
 
 // The app's modal confirmation, for a delete that reaches what the user
 // cannot see from where they are standing.
@@ -85,14 +86,10 @@ export function ConfirmDialog({
           {/* The existing button primitive, both of them — this dialog has no
               opinion about what a button looks like. */}
           {other !== undefined && <span className="confirm-other">{other}</span>}
-          <button className="btn" onClick={onCancel}>Cancel</button>
-          <button
-            ref={confirmRef}
-            className={destructive ? 'btn btn--danger' : 'btn btn--primary'}
-            onClick={onConfirm}
-          >
+          <Button onClick={onCancel}>Cancel</Button>
+          <Button ref={confirmRef} variant={destructive ? 'danger' : 'primary'} onClick={onConfirm}>
             {confirmLabel}
-          </button>
+          </Button>
         </div>
       </div>
     </div>,

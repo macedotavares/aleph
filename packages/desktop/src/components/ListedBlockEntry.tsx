@@ -4,6 +4,7 @@ import { OutlineItem } from './OutlineItem.js'
 import { listingRow } from '../lib/decoration.js'
 import { EntryPath } from './Crumbs.js'
 import { samePlaces } from '../lib/keep-rows.js'
+import { Button } from './buttons/Button.js'
 
 /** A button an entry carries after its row, acting on the entry's block. */
 export interface EntryAction {
@@ -95,14 +96,14 @@ function ListedBlockEntryRow({
           // half-a-subtree the properties pane was showing.
           decorationOverrides={listingRow({ editors: true })}
           rowExtrasAppend={action ? (
-            <button
+            <Button
               className="references-entry-link-button"
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => action.run(entry.block.id)}
               title={action.title}
             >
               {action.label}
-            </button>
+            </Button>
           ) : undefined}
         />
       </div>

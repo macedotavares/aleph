@@ -16,12 +16,23 @@
 //      an edge, a corner, a fill or a shadow. A caller's class sets layout
 //      (position, margin, width, flex) and nothing of the look.
 //
-// Both allow-lists may SHRINK and never grow, and a dead entry fails.
+// `components/buttons/Button.tsx` draws every command button (D138), by the
+// same two rules:
+//
+//   3. No class token `btn` or `btn--…` is written outside Button: a button
+//      that wants the look takes it from the component.
+//   4. No stylesheet but primitives.css gives a `btn` class, or a class passed
+//      to `<Button>`, a box: a caller's class sets layout and nothing of the
+//      look. What a caller still paints is named in ALLOWED_BUTTON_CSS, which
+//      the conversions of part 4b shrink.
+//
+// Every allow-list may SHRINK and never grow, and a dead entry fails.
 //
 // If you are here because the test failed: use `<TextInput>` (look, size,
-// dense, search, floating) and move the look you wanted into a prop or into
-// primitives.css. Adding to an allow-list is the wrong fix unless TextInput
-// cannot draw the field, and then the component grows, not the list.
+// dense, search, floating) or `<Button>` (variant, size, iconOnly, round) and
+// move the look you wanted into a prop or into primitives.css. Adding to an
+// allow-list is the wrong fix unless the component cannot draw it, and then
+// the component grows, not the list.
 
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
@@ -35,6 +46,63 @@ const ALLOWED_RAW_INPUTS = new Set<string>([])
 
 /** `file: selector` of a rule outside primitives.css that styles a field's box. Starts empty. */
 const ALLOWED_FIELD_CSS = new Set<string>([])
+
+/**
+ * `file: selector` of a rule outside primitives.css that styles a command
+ * button's box. Found when the guard was written (2026-11-22): a pressed or
+ * open state's tint, a button on glass (the lightbox's close), the PDF
+ * toolbar's own button size, and two buttons sized by their row (Trash's
+ * action, the page title's View button). Each goes when its button's own
+ * variant or size can say it.
+ */
+const ALLOWED_BUTTON_CSS = new Set<string>([
+  'outliner.css: .trash-entry-line .trash-entry-action',
+  "outliner.css: .floating-toolbar-btn[aria-pressed='true']",
+  "outliner.css: .floating-toolbar-btn[aria-pressed='true']:hover:not(:disabled)",
+  'outliner.css: .attachment-lightbox--image .attachment-lightbox-close',
+  'outliner.css: .attachment-lightbox--image .attachment-lightbox-close:hover:not(:disabled)',
+  'outliner.css: .sidebar-folded-bar .sidebar-settings.is-open',
+  'outliner.css: .hoist-title-wrapper > .page-view-button, .section-title-wrapper > .page-view-button',
+  'pdf-viewer.css: .pdf-viewer-toolbar .pdf-viewer-btn',
+  'pdf-viewer.css: .pdf-viewer-toolbar .pdf-viewer-btn:disabled',
+  "pdf-viewer.css: .pdf-viewer-toolbar .pdf-viewer-btn[aria-pressed='true']",
+  "pdf-viewer.css: .pdf-viewer-toolbar .pdf-viewer-btn[aria-pressed='true']:hover",
+])
+
+/**
+ * Classes of a `<button>` that is not a command button: it is a row in a menu,
+ * a chip, a word you can press, or a control with its own look (docs/plans/
+ * frontend-pass.md, the Buttons table). A new class here is a new building
+ * block: it wants a component of its own (MenuItem, Chip), so the list may
+ * shrink and never grow.
+ */
+const BUTTON_ROLES = new Set<string>([
+  // Rows in a menu, a picker or a list.
+  'app-menu-item', 'block-context-menu-item', 'mention-autocomplete-item', 'mention-autocomplete-create', 'global-search-item',
+  'settings-popover-item', 'picker-item', 'map-search-row', 'map-places-here-row', 'emoji-panel-emoji', 'tag-swatches-item',
+  // Chips.
+  'view-chip', 'file-chip', 'date-property-trigger', 'quote-page-mark', 'block-reference-count', 'block-tag-name', 'block-tag-remove',
+  'search-clause-chip-label', 'search-clause-chip-remove',
+  // Words that can be pressed.
+  'settings-row-value', 'binding-required-word', 'inherited-field-source', 'hoist-title-also', 'page-made-in-place', 'view-group-head',
+  'day-heading-label', 'sidebar-row-name', 'titlebar-tab-title', 'crumb-more', 'crumb', 'map-credit-link', 'date-value-picker-end',
+  // Controls with a look of their own.
+  'task-checkbox', 'window-light', 'sidebar-item', 'sidebar-section-head', 'sidebar-workspace-trigger', 'disclosure-toggle',
+  'pdf-viewer-thumb', 'web-embed-card', 'overlay-surface', 'workspace-setup-btn', 'calendar-date-picker-cell',
+  'code-block-language', // the code block's language picker
+  'graph-controls-header', // a disclosure header (a shared one if a second appears)
+  'search-setup-combinator', // a segmented toggle; onto SegmentedControl in a later pass
+  'map-pin', 'map-dot', // map markers
+])
+
+/** Command buttons not yet on `<Button>`: part 4b converts them and empties this. */
+const PENDING_BUTTONS = new Set<string>([
+  'other-names-make-main', 'link-label-editor-as-name', 'date-value-picker-add-end', 'date-value-picker-live', 'history-bar-when',
+  'references-load-more', 'mention-autocomplete-ignore', 'view-chip-clear', 'day-stream-later-btn', 'web-embed-keep-open',
+  'connect-question-to', 'code-block-copy', 'recent-workspace-reveal', 'recent-workspace-forget', 'titlebar-tab-close',
+  'sidebar-item-action', 'attachment-image-btn', 'calendar-date-picker-step', 'graph-controls-action', 'zoom-controls-value',
+  'date-value-picker-remove', 'link-label-reset', 'search-clause-add-value',
+])
 
 /** The one `<textarea>`: a block's note, drawn as text in the row, with no box. */
 const RAW_TEXTAREAS = new Set(['components/BlockNote.tsx'])
@@ -100,21 +168,35 @@ function rawInputs(): { file: string; className: string; type: string | null }[]
   return out
 }
 
-/** The classes a TextInput is given, plus the field's own. */
-function fieldClasses(): Set<string> {
-  const out = new Set(FIELD_BASE)
+/** The class tokens of one tag: a literal's words, or the words an expression spells (a template's literal parts, quoted strings). */
+function classTokens(attrs: string, props: string[]): string[] {
+  const out: string[] = []
+  for (const prop of props) {
+    for (const token of (literal(attrs, prop) ?? '').split(/\s+/)) if (token) out.push(token)
+    const expr = new RegExp(`${prop}=\\{([^}]*(?:\\{[^}]*\\}[^}]*)*)\\}`).exec(attrs)?.[1]
+    if (expr) for (const m of expr.matchAll(/[\w-]+(?:[\w -]*)/g)) for (const token of m[0].split(/\s+/)) if (/^[a-z][\w-]*$/.test(token)) out.push(token)
+  }
+  return out
+}
+
+/** The classes a component's tags are given (a literal, or the words an expression spells), plus a base. */
+function classesGivenTo(components: string[], base: Iterable<string>, props = ['className', 'boxClassName']): Set<string> {
+  const out = new Set(base)
   for (const { text } of sources) {
-    for (const attrs of tagsOf(text, 'TextInput')) {
-      for (const prop of ['className', 'boxClassName']) {
-        for (const token of (literal(attrs, prop) ?? '').split(/\s+/)) if (token) out.add(token)
-        // A class built in an expression: its quoted words, the template's literal parts.
-        const expr = new RegExp(`${prop}=\\{([^}]*(?:\\{[^}]*\\}[^}]*)*)\\}`).exec(attrs)?.[1]
-        if (expr) for (const m of expr.matchAll(/[\w-]+(?:[\w -]*)/g)) for (const token of m[0].split(/\s+/)) if (/^[a-z][\w-]*$/.test(token)) out.add(token)
+    for (const name of components) {
+      for (const attrs of tagsOf(text, name)) {
+        for (const token of classTokens(attrs, props)) out.add(token)
       }
     }
   }
   return out
 }
+
+const fieldClasses = () => classesGivenTo(['TextInput'], FIELD_BASE)
+/** `btn`, `btn--…`, and what a caller passes a Button (a state's `is-…` and `has-…` are shared by other elements). */
+const BUTTON_PASSED = ['Button', 'MotionButton']
+const passedToButtons = () => new Set([...classesGivenTo(BUTTON_PASSED, [], ['className'])].filter((c) => !/^(is|has)-/.test(c)))
+const isButtonClass = (passed: Set<string>) => (c: string) => /^btn(--[\w-]+)?$/.test(c) || passed.has(c)
 
 /** Split at the top level only: commas and combinators inside `:not(…)` stay. */
 function splitTop(text: string, separators: RegExp): string[] {
@@ -133,7 +215,7 @@ function splitTop(text: string, separators: RegExp): string[] {
   return parts.filter((p) => p.trim() !== '')
 }
 
-function boxRules(classes: Set<string>): string[] {
+function boxRules(isFieldClass: (c: string) => boolean): string[] {
   const found: string[] = []
   for (const file of readdirSync(STYLES).filter((f) => f.endsWith('.css') && f !== 'primitives.css' && f !== 'tokens.css').sort()) {
     const css = readFileSync(join(STYLES, file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
@@ -145,7 +227,7 @@ function boxRules(classes: Set<string>): string[] {
       for (const part of splitTop(selector, /,/)) {
         const last = splitTop(part.trim(), /[\s>+~]/).pop() ?? ''
         const compound = last.replace(/::?[\w-]+(\([^)]*\))?/g, '')
-        const hit = [...compound.matchAll(/\.([\w-]+)/g)].some((c) => classes.has(c[1]!))
+        const hit = [...compound.matchAll(/\.([\w-]+)/g)].some((c) => isFieldClass(c[1]!))
         if (hit) found.push(`${file}: ${selector}`)
       }
     }
@@ -177,7 +259,7 @@ describe('a text field is drawn by TextInput', () => {
   })
 
   it('no stylesheet styles a text field\'s box outside primitives.css', () => {
-    const unexpected = boxRules(fieldClasses()).filter((r) => !ALLOWED_FIELD_CSS.has(r))
+    const unexpected = boxRules((c) => fieldClasses().has(c)).filter((r) => !ALLOWED_FIELD_CSS.has(r))
     expect(
       unexpected,
       'A field\'s look lives in primitives.css, once. Use a TextInput prop; a caller\'s class may set layout ' +
@@ -186,7 +268,7 @@ describe('a text field is drawn by TextInput', () => {
   })
 
   it('the stylesheet allow-list has no dead entries', () => {
-    const found = new Set(boxRules(fieldClasses()))
+    const found = new Set(boxRules((c) => fieldClasses().has(c)))
     expect([...ALLOWED_FIELD_CSS].filter((r) => !found.has(r)), 'ALLOWED_FIELD_CSS names a rule that no longer styles a field: delete the entry').toEqual([])
   })
 
@@ -196,5 +278,74 @@ describe('a text field is drawn by TextInput', () => {
     for (const prop of ['height', 'border', 'border-radius', 'background-color']) {
       expect(block, `the .input rule must declare ${prop}`).toMatch(new RegExp(`(^|;|\\s)${prop}\\s*:`))
     }
+  })
+})
+
+describe('a command button is drawn by Button', () => {
+  it('no class token `btn` is written outside Button', () => {
+    const found: string[] = []
+    for (const { file, text } of sources) {
+      if (file === 'components/buttons/Button.tsx') continue
+      for (const m of text.matchAll(/\bclassName=(?:"([^"]*)"|\{((?:[^{}]|\{[^{}]*\})*)\})/g)) {
+        const words = (m[1] ?? m[2] ?? '').split(/[^\w-]+/)
+        if (words.some((w) => /^btn(--[\w-]+)?$/.test(w))) found.push(`${file}: className=${m[0].slice(10, 70)}`)
+      }
+    }
+    expect(
+      found,
+      'A button takes its look from the `btn` classes by hand. Use `<Button>` (components/buttons/Button.tsx): variant, size, ' +
+        'iconOnly, round. A caller keeps its own class for layout.',
+    ).toEqual([])
+  })
+
+  it('no stylesheet styles a command button\'s box outside primitives.css', () => {
+    const passed = passedToButtons()
+    const unexpected = boxRules(isButtonClass(passed)).filter((r) => !ALLOWED_BUTTON_CSS.has(r))
+    expect(
+      unexpected,
+      'A button\'s look lives in primitives.css, once. Use a Button prop (variant, size, iconOnly, round); a caller\'s ' +
+        'class may set layout (position, margin, width, flex) and nothing of its look.',
+    ).toEqual([])
+  })
+
+  it('the button stylesheet allow-list has no dead entries', () => {
+    const passed = passedToButtons()
+    const found = new Set(boxRules(isButtonClass(passed)))
+    expect([...ALLOWED_BUTTON_CSS].filter((r) => !found.has(r)), 'ALLOWED_BUTTON_CSS names a rule that no longer styles a button: delete the entry').toEqual([])
+  })
+
+  it('primitives.css paints the button', () => {
+    const css = readFileSync(join(STYLES, 'primitives.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+    const block = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].find((m) => m[1]!.split(',').some((s) => s.trim() === '.btn'))?.[2] ?? ''
+    for (const prop of ['height', 'border', 'border-radius', 'background']) {
+      expect(block, `the .btn rule must declare ${prop}`).toMatch(new RegExp(`(^|;|\\s)${prop}\\s*:`))
+    }
+  })
+
+  it('every other <button> is a role', () => {
+    const unnamed: string[] = []
+    for (const { file, text } of sources) {
+      if (file.startsWith('components/buttons/')) continue
+      for (const name of ['button', 'motion.button']) {
+        for (const attrs of tagsOf(text, name)) {
+          const tokens = classTokens(attrs, ['className'])
+          if (!tokens.some((c) => BUTTON_ROLES.has(c) || PENDING_BUTTONS.has(c))) unnamed.push(`${file}: <${name} className="${literal(attrs, 'className') ?? '{expression}'}">`)
+        }
+      }
+    }
+    expect(
+      unnamed,
+      'A <button> that is no command button and no known role. A command button is `<Button>` (components/buttons/Button.tsx). ' +
+        'A row, a chip or a control with a look of its own is a new building block: report it before adding it to BUTTON_ROLES.',
+    ).toEqual([])
+  })
+
+  it('the role lists have no dead entries', () => {
+    const present = new Set<string>()
+    for (const { file, text } of sources) {
+      if (file.startsWith('components/buttons/')) continue
+      for (const name of ['button', 'motion.button']) for (const attrs of tagsOf(text, name)) for (const c of classTokens(attrs, ['className'])) present.add(c)
+    }
+    expect([...BUTTON_ROLES, ...PENDING_BUTTONS].filter((c) => !present.has(c)), 'a role names a class no <button> carries: delete the entry').toEqual([])
   })
 })

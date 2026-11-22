@@ -19,6 +19,7 @@ import { Icon } from './Icon.js'
 import { Select } from './buttons/Select.js'
 import { parseNaturalDate, parseNaturalRepeat } from '../lib/natural-dates.js'
 import { TextInput } from './buttons/TextInput.js'
+import { Button } from './buttons/Button.js'
 
 // A Date value's picker (docs/plans/datetime.md, DT1): the month grid, and
 // under it the value's start and, for a range, its end, each a day and a
@@ -307,9 +308,9 @@ export function DateValuePicker({
             {LIVE_LABELS[which]}
           </button>
         ))}
-        <button type="button" className="btn btn--primary date-value-picker-done" onClick={finish}>
+        <Button variant="primary" className="date-value-picker-done" onClick={finish}>
           Done
-        </button>
+        </Button>
       </div>
     </div>
   )

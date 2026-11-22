@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import type { LibraryNodeUsage } from '@aleph/shared'
 import { ConfirmDialog } from '../components/ConfirmDialog.js'
 import { localDataService } from '../services/local-data-service.js'
+import { Button } from '../components/buttons/Button.js'
 
 /** One Library row about to be deleted, with what it leaves behind. */
 interface Pending {
@@ -67,7 +68,7 @@ export function useLibraryDissolve(): {
       destructive
       other={
         pending.usage.places > 0 ? (
-          <button type="button" className="btn" onClick={() => go(false)}>Keep plain copies</button>
+          <Button onClick={() => go(false)}>Keep plain copies</Button>
         ) : undefined
       }
       onCancel={() => setPending(null)}

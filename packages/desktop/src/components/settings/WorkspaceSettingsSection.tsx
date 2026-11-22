@@ -8,6 +8,7 @@ import { getWorkspaceStatus } from '../../lib/ipc.js'
 import { heldEmojiSet, loadEmojiSet } from '../../lib/emoji-source.js'
 import { rememberEmoji, untoned, type EmojiSet } from '../../lib/emoji-panel.js'
 import { EmojiPanel } from './EmojiPanel.js'
+import { Button } from '../buttons/Button.js'
 import { RemoveButton } from '../buttons/RemoveButton.js'
 import { SettingsGroup, SettingsPage, SettingsRow } from './SettingsLayout.js'
 import { SETTINGS } from '../../lib/settings-catalog.js'
@@ -111,10 +112,9 @@ export function WorkspaceSettingsSection() {
           description="The emoji and the name show in the switcher and the recent workspaces, the name in the window's title. Its folder keeps its own."
         >
           <span className="settings-workspace-emoji-box">
-            <button
+            <Button
               ref={emojiButton}
-              type="button"
-              className={settings.emoji === null ? 'btn settings-workspace-emoji' : 'btn settings-workspace-emoji has-emoji'}
+              className={settings.emoji === null ? 'settings-workspace-emoji' : 'settings-workspace-emoji has-emoji'}
               title="Choose the workspace's emoji"
               aria-expanded={picking}
               // Opens once the panel's emoji are read: at once but for a
@@ -122,7 +122,7 @@ export function WorkspaceSettingsSection() {
               onClick={() => setPicking((p) => !p)}
             >
               {settings.emoji ?? 'Emoji…'}
-            </button>
+            </Button>
             {settings.emoji !== null && (
               <RemoveButton className="settings-workspace-emoji-remove" onClick={() => void update({ emoji: null })} title="Remove the emoji" />
             )}

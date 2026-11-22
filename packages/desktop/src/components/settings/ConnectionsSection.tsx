@@ -4,6 +4,7 @@ import { getConnections, newConnectionToken, setConnections } from '../../lib/ip
 import { showToast } from '../../lib/toast.js'
 import { Switch } from '../buttons/Switch.js'
 import { SettingsGroup, SettingsPage, SettingsRow } from './SettingsLayout.js'
+import { Button } from '../buttons/Button.js'
 
 // Settings › Connections (docs/plans/mcp-and-api.md): the MCP, through which
 // AI apps you set up reach the workspace, and the local API, through which
@@ -35,9 +36,9 @@ export function ConnectionsSection() {
           <SettingsRow label="Set up an app" description="Paste these lines into the app's MCP settings (in Claude: Settings › Developer › Edit Config), then restart it." stacked>
             <div className="settings-connection-config">
               <pre className="settings-code">{state.mcpConfig}</pre>
-              <button type="button" className="btn" onClick={() => copy(state.mcpConfig, 'The lines')}>
+              <Button onClick={() => copy(state.mcpConfig, 'The lines')}>
                 Copy
-              </button>
+              </Button>
             </div>
           </SettingsRow>
         )}
@@ -51,21 +52,21 @@ export function ConnectionsSection() {
         </SettingsRow>
         {state.api && !state.apiBlocked && (
           <SettingsRow label="Address" description={`GET ${state.apiUrl}/tools lists what it does; POST ${state.apiUrl}/tools/<name> does it.`}>
-            <button type="button" className="btn" onClick={() => copy(state.apiUrl, 'The address')}>
+            <Button onClick={() => copy(state.apiUrl, 'The address')}>
               Copy
-            </button>
+            </Button>
           </SettingsRow>
         )}
       </SettingsGroup>
       {(state.mcp || state.api) && (
         <SettingsGroup title="Token">
           <SettingsRow label="Token" description="Every app and script shows it to be let in. A new one shuts out every app set up with this one.">
-            <button type="button" className="btn" onClick={() => copy(state.token, 'The token')}>
+            <Button onClick={() => copy(state.token, 'The token')}>
               Copy
-            </button>
-            <button type="button" className="btn btn--ghost" onClick={() => void newConnectionToken().then(setState)}>
+            </Button>
+            <Button variant="ghost" onClick={() => void newConnectionToken().then(setState)}>
               New token
-            </button>
+            </Button>
           </SettingsRow>
         </SettingsGroup>
       )}

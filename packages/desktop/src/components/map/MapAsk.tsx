@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from 'react'
 import type { MapDetail } from '@aleph/shared'
 import { leaveAsCopy } from '../../lib/overlay-motion.js'
+import { Button } from '../buttons/Button.js'
 
 /**
  * The question the Map asks at its first open (docs/plans/map-section.md,
@@ -26,12 +27,12 @@ export function MapAsk({ onAnswer }: { onAnswer: (detail: MapDetail) => void }) 
         Each area you look at is asked of OpenFreeMap, which sees it and your internet address. Your notes and your places never go. Settings › Places changes it later.
       </p>
       <div className="map-ask-actions">
-        <button type="button" className="btn btn--ghost" onClick={() => onAnswer('offline')}>
+        <Button variant="ghost" onClick={() => onAnswer('offline')}>
           Keep it offline
-        </button>
-        <button type="button" className="btn btn--primary" onClick={() => onAnswer('web')}>
+        </Button>
+        <Button variant="primary" onClick={() => onAnswer('web')}>
           Draw from the web
-        </button>
+        </Button>
       </div>
     </div>
   )

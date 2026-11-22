@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { isRestingView, type BlockView } from '@aleph/shared'
 import { Icon } from './Icon.js'
+import { Button } from './buttons/Button.js'
 import { ViewPanel } from './ViewPanel.js'
 import { useOrphansOnly } from './LibraryFilter.js'
 
@@ -24,10 +25,10 @@ export function PageViewButton({
   const on = !isRestingView(blockId, view) || orphansOnly
   return (
     <>
-      <button
+      <Button
         ref={ref}
-        type="button"
-        className={on ? 'btn btn--ghost page-view-button is-on' : 'btn btn--ghost page-view-button'}
+        variant="ghost"
+        className={on ? 'page-view-button is-on' : 'page-view-button'}
         aria-label={on ? 'View, set' : 'View'}
         aria-expanded={open}
         title="View…"
@@ -36,7 +37,7 @@ export function PageViewButton({
       >
         <Icon name="options" size={20} />
         {on && <span className="page-view-button-dot" aria-hidden="true" />}
-      </button>
+      </Button>
       {open && (
         <ViewPanel blockId={blockId} anchorEl={ref.current} trigger={ref.current} onClose={() => setOpen(false)} />
       )}

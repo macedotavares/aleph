@@ -3,6 +3,7 @@ import { addDays, dateParts, isoOf } from '../lib/day-stream.js'
 import { CalendarDatePicker } from './CalendarDatePicker.js'
 import { Icon } from './Icon.js'
 import type { DayStreamHandle } from './DayStream.js'
+import { Button } from './buttons/Button.js'
 
 // The continuous calendar's day controls (VZ2, docs/plans/virtualization.md),
 // on the sticky trail's line: the day page's Previous day, Today, Next day
@@ -34,41 +35,37 @@ export function DayControls({ stream }: { stream: RefObject<DayStreamHandle | nu
     // scroller's top padding, and Chromium scrolled it out from under the
     // band, moving the day the press counts from.
     <div className="calendar-nav calendar-nav--trail" onMouseDown={(e) => e.preventDefault()}>
-      <button
-        type="button"
+      <Button
         className="calendar-nav-btn calendar-nav-icon"
         onClick={() => step(-1)}
         aria-label="Previous day"
         title="Previous day"
       >
         <Icon name="chevron_left" size={16} />
-      </button>
-      <button
-        type="button"
+      </Button>
+      <Button
         className="calendar-nav-btn calendar-nav-today"
         onClick={() => stream.current?.goTo(isoOf(new Date()))}
       >
         Today
-      </button>
-      <button
-        type="button"
+      </Button>
+      <Button
         className="calendar-nav-btn calendar-nav-icon"
         onClick={() => step(1)}
         aria-label="Next day"
         title="Next day"
       >
         <Icon name="chevron_right" size={16} />
-      </button>
-      <button
+      </Button>
+      <Button
         ref={pickerButtonRef}
-        type="button"
         className="calendar-nav-btn calendar-nav-icon calendar-nav-pick"
         onClick={togglePicker}
         aria-label="Pick a date"
         title="Pick a date"
       >
         <Icon name="calendar_ltr" size={16} />
-      </button>
+      </Button>
       {pickerAnchor && (
         <CalendarDatePicker
           anchorRect={pickerAnchor}

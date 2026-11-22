@@ -703,19 +703,18 @@ export function FieldCandidateAutocomplete({
       {entries.map((entry) => {
         const key = entryKey(entry)
         const bound = entry.kind === 'definition' && entry.candidate.bound
-        const cls = [
-          'mention-autocomplete-item',
+        const modifiers = [
           entry.kind === 'create' ? 'field-candidate-create' : 'field-candidate',
           bound ? 'is-bound' : '',
           selected === key ? 'mention-autocomplete-item--selected' : '',
-        ].filter(Boolean).join(' ')
+        ].filter(Boolean).map((s) => ` ${s}`).join('')
         const onMouseDown = (e: React.MouseEvent) => {
           e.preventDefault()
           if (!bound) onPick(entry)
         }
         if (entry.kind === 'create') {
           return (
-            <button key={key} ref={el => { itemRefs.current.set(key, el) }} className={cls} onMouseDown={onMouseDown}>
+            <button key={key} ref={el => { itemRefs.current.set(key, el) }} className={`mention-autocomplete-item${modifiers}`} onMouseDown={onMouseDown}>
               + Create property "{query.trim()}"
             </button>
           )
@@ -737,7 +736,7 @@ export function FieldCandidateAutocomplete({
           <button
             key={key}
             ref={el => { itemRefs.current.set(key, el) }}
-            className={cls}
+            className={`mention-autocomplete-item${modifiers}`}
             disabled={bound}
             aria-disabled={bound}
             onMouseDown={onMouseDown}

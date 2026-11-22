@@ -13,6 +13,7 @@ import { SettingsEmpty, SettingsGroup, SettingsPage, SettingsRow } from './Setti
 import { CollapsibleBody } from '../CollapsibleBody.js'
 import { Icon } from '../Icon.js'
 import { TextInput } from '../buttons/TextInput.js'
+import { Button } from '../buttons/Button.js'
 
 // Settings › Places (docs/plans/where-made.md): whether each node records
 // where it was made, off until you turn it on, this Mac's; how finely; and
@@ -96,9 +97,9 @@ export function PlacesSection() {
           {/* The system keeping your location from Aleph is a warning (your Inbox of 2026-11-17). */}
           <SettingsRow label="Where you are" description={locationWords(location)} warning={blocked}>
             {blocked && LOCATION_SETTINGS !== null && (
-              <button type="button" className="btn" onClick={() => void openLocationSettings()}>
+              <Button onClick={() => void openLocationSettings()}>
                 Open location settings
-              </button>
+              </Button>
             )}
           </SettingsRow>
           <SettingsRow label="How finely" description="Neighbourhood is about a kilometre; address about fifty metres; city about ten.">
@@ -112,18 +113,18 @@ export function PlacesSection() {
         note="A note made inside one of your places links to it ahead of the neighbourhood, or records nothing."
         actions={
           naming === null ? (
-            <button type="button" className="btn" disabled={!settings.on} onClick={() => setNaming('')}>
+            <Button disabled={!settings.on} onClick={() => setNaming('')}>
               Name where you are…
-            </button>
+            </Button>
           ) : (
             <>
               <TextInput autoFocus aria-label="The place's name" placeholder="Home" value={naming} onChange={(e) => setNaming(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void name()} />
-              <button type="button" className="btn" disabled={busy} onClick={() => void name()}>
+              <Button disabled={busy} onClick={() => void name()}>
                 {busy ? 'Reading where you are…' : 'Name it'}
-              </button>
-              <button type="button" className="btn btn--ghost" onClick={() => setNaming(null)}>
+              </Button>
+              <Button variant="ghost" onClick={() => setNaming(null)}>
                 Cancel
-              </button>
+              </Button>
             </>
           )
         }
@@ -171,9 +172,9 @@ function MapGroup() {
       </SettingsRow>
       <SettingsRow label="Kept on this computer" description={kept === null ? '…' : keptWords(kept)}>
         {kept !== null && kept.pieces > 0 && (
-          <button type="button" className="btn btn--ghost btn--icon" aria-label="Clear what the map keeps" title="Clear what the map keeps: it asks the web again as you look" onClick={() => void clearMapKept().then(setKept)}>
+          <Button variant="ghost" iconOnly aria-label="Clear what the map keeps" title="Clear what the map keeps: it asks the web again as you look" onClick={() => void clearMapKept().then(setKept)}>
             <Icon name="delete" size={16} />
-          </button>
+          </Button>
         )}
       </SettingsRow>
     </SettingsGroup>

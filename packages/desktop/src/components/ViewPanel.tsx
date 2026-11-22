@@ -15,6 +15,7 @@ import { outlineArea } from '../lib/chrome.js'
 import { contentToPlainText } from '../lib/render-links.js'
 import { LibraryFilterRow, useLibraryFilter } from './LibraryFilter.js'
 import { SearchSetupPanel, type QuerySource } from './SearchSetupPanel.js'
+import { Button } from './buttons/Button.js'
 
 // "View…" (V1, docs/plans/views.md): how the list under a block shows.
 // Sort by its text, its times or a field, either way; group by a field;
@@ -245,9 +246,8 @@ export function ViewPanel({
         )}
         {(!isRestingView(blockId, view) || libraryFilter?.value === 'orphans') && (
           <div className="view-panel-footer">
-            <button
-              type="button"
-              className="btn btn--ghost"
+            <Button
+              variant="ghost"
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => {
                 libraryFilter?.set('all')
@@ -255,7 +255,7 @@ export function ViewPanel({
               }}
             >
               Clear
-            </button>
+            </Button>
           </div>
         )}
       </div>

@@ -11,6 +11,7 @@ import { Icon } from '../Icon.js'
 import { ColorStrip, STRIP_VALUES } from './ColorStrip.js'
 import { SettingsGroup, SettingsPage, SettingsRow } from './SettingsLayout.js'
 import { SETTINGS } from '../../lib/settings-catalog.js'
+import { Button } from '../buttons/Button.js'
 
 // Settings › Appearance (docs/plans/appearance-settings.md, text-settings.md).
 // The theme, the text settings, spellcheck and the colours apply at once and
@@ -130,18 +131,16 @@ export function AppearanceSection({ draft }: { draft: ReturnType<typeof useAppea
         note="The tint and the accent apply as you pick them; Revert takes them back to how they were when Settings opened."
         actions={
           <>
-            <button
-              type="button"
-              className="btn"
+            <Button
               disabled={isDefault}
               onClick={() => setColours({ ...DEFAULT_APPEARANCE })}
             >
               Use defaults
-            </button>
+            </Button>
             <span className="settings-group-actions-gap" />
-            <button type="button" className="btn" disabled={!changed} onClick={revert}>
+            <Button disabled={!changed} onClick={revert}>
               Revert
-            </button>
+            </Button>
           </>
         }
       >

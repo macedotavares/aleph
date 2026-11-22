@@ -4226,17 +4226,6 @@ span.file-chip-thumb {
   height: 100%;
 }
 
-/* `.titlebar-btn` itself lives in primitives.css, which loads after this file
-   and therefore owns every property the two would share. It used to be
-   declared here as well — box, colour, radius and an icon size — and all of
-   it lost silently, which is why the titlebar's glyphs rendered at the text
-   size instead of the icon size. Only the two things primitives declares
-   nothing for are left here. */
-.titlebar-btn:disabled {
-  color: var(--rule-strong);
-  cursor: default;
-}
-
 /* The workspace and the sections stay put at the sidebar's top; the lists
    under them, Pinned and Recent, scroll (D110). */
 .sidebar-sections {
@@ -5504,22 +5493,10 @@ span.file-chip-thumb {
    after the reference badge and tags — keeping the badge-first ordering
    used everywhere else. */
 .references-entry-link-button {
-  background: none;
-  border: 1px solid var(--color-border);
-  padding: 2px 8px;
   margin-left: 6px;
-  cursor: pointer;
-  font-size: var(--type-caption-size);
-  color: var(--color-accent);
-  border-radius: var(--radius-sm);
   /* Match the row's other inline extras (reference badge, tag pills) so
      the button doesn't sit a few pixels above the baseline. */
   align-self: center;
-}
-
-.references-entry-link-button:hover {
-  background: var(--color-accent-bg-faint);
-  border-color: var(--color-accent-border-focus);
 }
 
 /* ---------------------------------------------------------------------------

@@ -20,6 +20,7 @@ import { ConfirmDialog } from "./ConfirmDialog.js";
 import { OutlinerShell } from "./outliner/OutlinerShell.js";
 import { ExpansionDepthBoundary } from "../contexts/ExpansionDepthContext.js";
 import { useScrollingFlag } from "../hooks/useScrollingFlag.js";
+import { Button } from './buttons/Button.js'
 
 // The Trash (TV1, docs/plans/trash-view.md): every trashed block, newest
 // first, listed from the index, which keeps their rows (EA4,
@@ -134,24 +135,26 @@ export function TrashView() {
       {t.ids.length > 1 && (
         <span className="trash-entry-when">{`${t.ids.length} copies`}</span>
       )}
-      <button
-        type="button"
-        className="btn btn--ghost btn--icon trash-entry-action"
+      <Button
+        variant="ghost"
+        iconOnly
+        className="trash-entry-action"
         aria-label="Restore"
         title="Restore"
         onClick={() => void restore(t.ids[0]!)}
       >
         <Icon name="arrow_undo" size={16} />
-      </button>
-      <button
-        type="button"
-        className="btn btn--ghost btn--icon trash-entry-action"
+      </Button>
+      <Button
+        variant="ghost"
+        iconOnly
+        className="trash-entry-action"
         aria-label="Delete for good"
         title="Delete for good…"
         onClick={() => setAsking({ ids: t.ids, all: false })}
       >
         <Icon name="delete" size={16} />
-      </button>
+      </Button>
     </div>
     <div className="references-entry-row">
       <OutlineItem
@@ -190,13 +193,11 @@ export function TrashView() {
       <div className="trash-header">
         <div className="section-title">Trash</div>
         {held.length > 0 && (
-          <button
-            type="button"
-            className="btn"
+          <Button
             onClick={() => setAsking({ ids: [], all: true })}
           >
             Empty trash
-          </button>
+          </Button>
         )}
       </div>
       {held.loaded && held.length === 0 && (

@@ -9,6 +9,7 @@ import { useDataVersion } from '../contexts/DataVersion.js'
 import { normalizeAutoLinkUrl, splitUrlSegments } from '../lib/render-links.js'
 import { notePreviewSite } from '../lib/preview-sites.js'
 import { useHoldReveal } from '../contexts/RevealGate.js'
+import { Button } from './buttons/Button.js'
 
 // A web embed (MD3, docs/plans/media-figures.md): a video site's player or a
 // page's preview card (`LinkCard`), among a row's figures
@@ -251,13 +252,13 @@ export function KeepPage({ url, title, onCancel, onKept }: { url: string; title:
           {askArchive ? (
             <div className="web-embed-keep-ask">
               <span>Send this address to the Wayback Machine?</span>
-              <button type="button" className="btn" onClick={() => { try { localStorage.setItem(ARCHIVE_YES, 'yes') } catch { /* asked again next time */ } void keep(true) }}>Send</button>
-              <button type="button" className="btn btn--ghost" onClick={() => setAskArchive(false)}>Don’t send</button>
+              <Button onClick={() => { try { localStorage.setItem(ARCHIVE_YES, 'yes') } catch { /* asked again next time */ } void keep(true) }}>Send</Button>
+              <Button variant="ghost" onClick={() => setAskArchive(false)}>Don’t send</Button>
             </div>
           ) : (
             <div className="web-embed-keep-actions">
-              <button type="button" className="btn" disabled={!parts.article && !parts.copy && !parts.picture && !parts.archive} onClick={() => void keep()}>Keep</button>
-              <button type="button" className="btn btn--ghost" onClick={onCancel}>Cancel</button>
+              <Button disabled={!parts.article && !parts.copy && !parts.picture && !parts.archive} onClick={() => void keep()}>Keep</Button>
+              <Button variant="ghost" onClick={onCancel}>Cancel</Button>
             </div>
           )}
         </>
@@ -308,8 +309,8 @@ export function KeepPage({ url, title, onCancel, onKept }: { url: string; title:
       )}
       {stage === 'kept' && kept?.pageId != null && (
         <div className="web-embed-keep-actions">
-          <button type="button" className="btn btn--ghost" onClick={() => void jumpToBlock(kept.pageId!, 'link')}>Open page</button>
-          <button type="button" className="btn btn--ghost" onClick={onCancel}>Done</button>
+          <Button variant="ghost" onClick={() => void jumpToBlock(kept.pageId!, 'link')}>Open page</Button>
+          <Button variant="ghost" onClick={onCancel}>Done</Button>
         </div>
       )}
     </div>

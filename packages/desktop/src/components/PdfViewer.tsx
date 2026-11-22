@@ -13,6 +13,7 @@ import { bridgeBump } from '../services/data-version-bridge.js'
 import { localDataService } from '../services/local-data-service.js'
 import { Icon } from './Icon.js'
 import { ZoomControls } from './ZoomControls.js'
+import { Button } from './buttons/Button.js'
 
 // Aleph's PDF viewer (MD2, MD2b, docs/plans/media-figures.md), in the
 // lightbox's place for a PDF: pdf.js's component viewer (the pages drawn as
@@ -553,9 +554,9 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, onCl
     >
       <div className="pdf-viewer">
         <div className="pdf-viewer-toolbar">
-          <button
-            type="button"
-            className="btn btn--ghost pdf-viewer-btn"
+          <Button
+            variant="ghost"
+            className="pdf-viewer-btn"
             aria-pressed={rail}
             title="Thumbnails"
             aria-label="Thumbnails"
@@ -565,7 +566,7 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, onCl
             }}
           >
             <Icon name="document_multiple" size={16} />
-          </button>
+          </Button>
           <div className="pdf-viewer-find">
             <TextInput
               ref={findInputRef}
@@ -592,26 +593,26 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, onCl
             <span className={countLabel === 'No matches' ? 'pdf-viewer-find-count is-none' : 'pdf-viewer-find-count'} aria-live="polite">
               {countLabel}
             </span>
-            <button
-              type="button"
-              className="btn btn--ghost pdf-viewer-btn"
+            <Button
+              variant="ghost"
+              className="pdf-viewer-btn"
               title="Previous match"
               aria-label="Previous match"
               disabled={query === ''}
               onClick={() => dispatchFind('again', true)}
             >
               <Icon name="chevron_up" size={16} />
-            </button>
-            <button
-              type="button"
-              className="btn btn--ghost pdf-viewer-btn"
+            </Button>
+            <Button
+              variant="ghost"
+              className="pdf-viewer-btn"
               title="Next match"
               aria-label="Next match"
               disabled={query === ''}
               onClick={() => dispatchFind('again')}
             >
               <Icon name="chevron_down" size={16} />
-            </button>
+            </Button>
           </div>
           <div className="pdf-viewer-pages">
             <TextInput
@@ -669,9 +670,9 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, onCl
           {clipped ? 'Clipped' : 'Clip'}
         </button>
       )}
-      <button type="button" className="attachment-lightbox-close titlebar-btn" aria-label="Close" title="Close" onClick={onClose}>
+      <Button variant="ghost" size="chrome" iconOnly className="attachment-lightbox-close titlebar-btn" aria-label="Close" title="Close" onClick={onClose}>
         <Icon name="dismiss" size={16} />
-      </button>
+      </Button>
     </div>,
     document.body,
   )

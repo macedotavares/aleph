@@ -16,6 +16,7 @@ import {
   saveSkinTone,
   type EmojiSet,
 } from '../../lib/emoji-panel.js'
+import { Button } from '../buttons/Button.js'
 
 // The workspace's emoji panel (docs/plans/emoji-panel.md, design-system
 // D124): a search, the categories as tabs, the grid, and a footer naming
@@ -199,12 +200,13 @@ export function EmojiPanel({
         />
         <div className="emoji-panel-tabs" role="tablist" aria-label="Categories">
           {tabs.map((t) => (
-            <button
+            <Button
               key={t.index}
-              type="button"
+              variant="ghost"
+              iconOnly
               role="tab"
               aria-selected={atCategory === t.index}
-              className={atCategory === t.index ? 'btn btn--ghost btn--icon emoji-panel-tab is-current' : 'btn btn--ghost btn--icon emoji-panel-tab'}
+              className={atCategory === t.index ? 'emoji-panel-tab is-current' : 'emoji-panel-tab'}
               title={t.label}
               aria-label={t.label}
               // The search keeps the focus.
@@ -212,7 +214,7 @@ export function EmojiPanel({
               onClick={() => goToCategory(t.index)}
             >
               <Icon name={TAB_ICONS[t.index]} size={16} filled={atCategory === t.index} />
-            </button>
+            </Button>
           ))}
         </div>
         <EmojiPicker.Viewport ref={viewportRef} className="emoji-panel-viewport overlay-scroll" onScroll={markCategory}>
@@ -241,9 +243,10 @@ export function EmojiPanel({
               const next = skinToneVariations[(at + 1) % skinToneVariations.length]!
               const name = skinTone === 'none' ? 'Default skin tone' : set.tones[skinTone]
               return (
-                <button
-                  type="button"
-                  className="btn btn--ghost btn--icon emoji-panel-tone"
+                <Button
+                  variant="ghost"
+                  iconOnly
+                  className="emoji-panel-tone"
                   title={`${name}: click for the next`}
                   aria-label={`Skin tone: ${name}`}
                   onMouseDown={(e) => e.preventDefault()}
@@ -254,7 +257,7 @@ export function EmojiPanel({
                   style={{ '--frimousse-emoji-font': 'inherit' } as CSSProperties}
                 >
                   {skinToneVariations[Math.max(0, at)]!.emoji}
-                </button>
+                </Button>
               )
             }}
           </EmojiPicker.SkinTone>

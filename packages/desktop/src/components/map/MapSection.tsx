@@ -24,6 +24,7 @@ import { MapPins } from './MapPins.js'
 import { PlacesHere } from './PlacesHere.js'
 import { MapSearch, type Picked } from './MapSearch.js'
 import { WorldMark } from './WorldMark.js'
+import { Button } from '../buttons/Button.js'
 
 // The Map section (docs/plans/map-section.md). MapLibre draws the world from
 // pieces the main process answers (`aleph-map:`): the world built into the
@@ -420,9 +421,9 @@ export default function MapSection({ shown }: { shown: boolean }) {
           <h2 className="map-ask-title">No places yet</h2>
           <p className="map-ask-text">Turn on Places to record where your notes are made. Each place they’re made in shows here, with its notes.</p>
           <div className="map-ask-actions">
-            <button type="button" className="btn" onClick={() => openSettingsAt('places', '')}>
+            <Button onClick={() => openSettingsAt('places', '')}>
               Open Settings › Places
-            </button>
+            </Button>
           </div>
         </div>
       )}

@@ -5,6 +5,7 @@ import { chromeInset } from '../lib/chrome.js'
 import { popFrom } from '../lib/overlay-motion.js'
 import type { FLUENT_ICONS } from '../assets/icons/fluent-icons.js'
 import { Icon, type IconName } from './Icon.js'
+import { Button } from './buttons/Button.js'
 
 /** An icon Fluent draws at 16, the size a toolbar's buttons take. */
 export type ToolbarIcon = { [K in IconName]: 16 extends keyof (typeof FLUENT_ICONS)[K] ? K : never }[IconName]
@@ -120,9 +121,9 @@ export function ToolbarButton({
   onRun: () => void
 }) {
   return (
-    <button
-      type="button"
-      className="btn btn--ghost floating-toolbar-btn"
+    <Button
+      variant="ghost"
+      className="floating-toolbar-btn"
       data-action={action}
       aria-label={name}
       aria-pressed={pressed}
@@ -132,7 +133,7 @@ export function ToolbarButton({
       onClick={onRun}
     >
       <Icon name={icon} size={16} />
-    </button>
+    </Button>
   )
 }
 

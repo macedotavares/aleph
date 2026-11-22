@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { DAY_NAMES, MONTH_NAMES, type NodeVersion } from '@aleph/shared'
 import { useHistory } from '../contexts/HistoryContext.js'
 import { ContextMenu } from './ContextMenu.js'
+import { Button } from './buttons/Button.js'
 
 // A node's history (H2, docs/plans/history.md): the bar above a page shown as
 // it was, a decoration on the hoisted view (rule §10), as the trail bar is.
@@ -56,14 +57,12 @@ export function HistoryBar() {
 
   return (
     <nav className="history-bar" aria-label="History">
-      <button
-        type="button"
-        className="btn"
+      <Button
         disabled={busy || index >= versions.length - 1}
         onClick={() => run(() => show(index + 1))}
       >
         Older
-      </button>
+      </Button>
       {version === undefined ? (
         <span className="history-bar-when">No versions yet</span>
       ) : (
@@ -82,23 +81,21 @@ export function HistoryBar() {
           </span>
         </button>
       )}
-      <button type="button" className="btn" disabled={busy || index === 0} onClick={() => run(() => show(index - 1))}>
+      <Button disabled={busy || index === 0} onClick={() => run(() => show(index - 1))}>
         Newer
-      </button>
+      </Button>
       <span className="history-bar-spacer" />
       {opened !== null && !opened.exists && <span className="history-bar-note">Not in this version</span>}
-      <button
-        type="button"
-        className="btn"
+      <Button
         disabled={busy || opened === null || !opened.exists}
         title="Make the page as it was here. Rows added since stay."
         onClick={() => run(restore)}
       >
         Restore
-      </button>
-      <button type="button" className="btn" disabled={busy} onClick={() => run(close)}>
+      </Button>
+      <Button disabled={busy} onClick={() => run(close)}>
         Close
-      </button>
+      </Button>
       {list && (
         <ContextMenu onClose={() => setList(false)} anchorRef={whenRef} className="app-menu history-menu">
           <div role="menu">

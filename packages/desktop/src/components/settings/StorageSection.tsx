@@ -9,6 +9,7 @@ import { SettingsGroup, SettingsPage, SettingsRow } from './SettingsLayout.js'
 import { SETTINGS } from '../../lib/settings-catalog.js'
 import { setRecordActivity, useRecordActivity } from '../../lib/record-activity.js'
 import { FILE_MANAGER, REVEAL_IN_FILES, SYSTEM_NAME } from '../../lib/platform.js'
+import { Button } from '../buttons/Button.js'
 
 // Settings › Storage (A3, docs/plans/attachments.md): what the workspace
 // folder's assets/ holds, and the one deleter — "Clean up unused
@@ -137,14 +138,14 @@ export function StorageSection() {
         </SettingsRow>
         <SettingsRow label="Unused" description={unused}>
           {refused.length > 0 && moving === null && (
-            <button type="button" className="btn" onClick={() => void localDataService.revealAssets(refused.map((f) => f.relPath))}>
+            <Button onClick={() => void localDataService.revealAssets(refused.map((f) => f.relPath))}>
               {REVEAL_IN_FILES}
-            </button>
+            </Button>
           )}
           {stats !== null && cleanable > 0 && (
-            <button type="button" className="btn" disabled={moving !== null} onClick={() => setConfirming(true)}>
+            <Button disabled={moving !== null} onClick={() => setConfirming(true)}>
               Clean up…
-            </button>
+            </Button>
           )}
         </SettingsRow>
       </SettingsGroup>

@@ -20,6 +20,7 @@ import { useCustomShortcuts } from './hooks/useCustomShortcuts.js'
 import { useQuickCapture } from './hooks/useQuickCapture.js'
 import { onPasteAsClones, onSelectAll, triggerPaste } from './lib/ipc.js'
 import type { RowGestures } from './lib/row-gestures.js'
+import { Button } from './components/buttons/Button.js'
 
 // Quick capture's window (W2, docs/plans/tabs-and-windows.md): one row, a
 // draft until Enter or the Add button lands it at the end of today's day node
@@ -112,9 +113,10 @@ function CaptureBox() {
                 <CaptureRowItem key={row.block.id} row={row} gestures={gestures} shown={shown} />
               </ExpansionDepthBoundary>
             </OutlinerShell>
-            <button
-              type="button"
-              className="btn btn--primary btn--icon capture-add"
+            <Button
+              variant="primary"
+              iconOnly
+              className="capture-add"
               aria-label="Add to today"
               title="Add to today (Enter)"
               // The row keeps the caret until the capture ends, which saves it.
@@ -122,7 +124,7 @@ function CaptureBox() {
               onClick={() => void land()}
             >
               <Icon name="arrow_enter_left" size={20} />
-            </button>
+            </Button>
           </div>
         )}
       </div>

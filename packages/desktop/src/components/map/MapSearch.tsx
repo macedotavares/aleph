@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { rankByWords, type MapPin, type MapWorldSearch, type WorldPlace } from '@aleph/shared'
 import { searchWorld } from '../../lib/ipc.js'
 import { TextInput } from '../buttons/TextInput.js'
+import { Button } from '../buttons/Button.js'
 
 // The map's search (docs/plans/map-section.md, part 4): a field at the map's
 // top left. Your places come first, at once, matched by the rule every
@@ -162,12 +163,12 @@ export function MapSearch({
                 <div className="map-search-ask">
                   <p>What you type goes to Photon (komoot), with the map’s area; a place you add asks OpenStreetMap for the places around it.</p>
                   <div className="map-search-ask-actions">
-                    <button type="button" className="btn btn--ghost" onClick={() => onAnswerWorld('off')}>
+                    <Button variant="ghost" onClick={() => onAnswerWorld('off')}>
                       Not now
-                    </button>
-                    <button type="button" className="btn btn--primary" onClick={() => onAnswerWorld('on')}>
+                    </Button>
+                    <Button variant="primary" onClick={() => onAnswerWorld('on')}>
                       Search the world
-                    </button>
+                    </Button>
                   </div>
                 </div>
               ) : worldPlaces === null ? (

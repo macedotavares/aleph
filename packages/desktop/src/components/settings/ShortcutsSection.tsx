@@ -15,6 +15,7 @@ import { captureKeyStatus } from '../../lib/ipc.js'
 import { useFeatures } from '../../lib/features.js'
 import { actionOff, goSection, sectionKeys } from '../../lib/sections.js'
 import { SettingsGroup, SettingsPage, SettingsRow } from './SettingsLayout.js'
+import { Button } from '../buttons/Button.js'
 
 // Settings › Shortcuts (K2, docs/plans/custom-shortcuts.md): every action
 // the palette offers, by group, with its keys. A press on the keys records
@@ -112,9 +113,9 @@ export function ShortcutsSection() {
           title={group}
           actions={
             changed && i === GROUPS.length - 1 ? (
-              <button type="button" className="btn" onClick={() => { resetKeymap(); setNotice(null) }}>
+              <Button onClick={() => { resetKeymap(); setNotice(null) }}>
                 Reset all
-              </button>
+              </Button>
             ) : undefined
           }
         >
@@ -139,13 +140,12 @@ export function ShortcutsSection() {
                 }
               >
                 {own && (
-                  <button type="button" className="btn btn--ghost" onClick={() => bindKeys(a.id, undefined)}>
+                  <Button variant="ghost" onClick={() => bindKeys(a.id, undefined)}>
                     Reset
-                  </button>
+                  </Button>
                 )}
-                <button
-                  type="button"
-                  className={`btn shortcut-keys${keys === undefined && !recording ? ' is-none' : ''}`}
+                <Button
+                  className={`shortcut-keys${keys === undefined && !recording ? ' is-none' : ''}`}
                   aria-pressed={recording}
                   aria-label={`${a.name} keys`}
                   disabled={a.fixed === true}
@@ -153,7 +153,7 @@ export function ShortcutsSection() {
                   onClick={() => setRecordingId(recording ? null : a.id)}
                 >
                   {recording ? 'Type the keys' : keys !== undefined ? formatKeys(keys) : 'None'}
-                </button>
+                </Button>
               </SettingsRow>
             )
           })}

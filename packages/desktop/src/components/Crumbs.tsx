@@ -132,17 +132,17 @@ export function CrumbItem({ label, onClick, section, absent = false, named = fal
       ? <><SectionIcon section={section} /><span className="crumb-name">{label}</span></>
       : <><SectionIcon section={section} /><span className="crumb-label-hidden">{label}</span></>
     : label.length > 30 ? label.slice(0, 30) + '…' : label
-  const className = section ? (named ? 'crumb crumb--icon crumb--named' : 'crumb crumb--icon') : 'crumb'
+  const modifiers = section ? (named ? ' crumb--icon crumb--named' : ' crumb--icon') : ''
   // Where the icon's outline starts in its box, for the path that lines it
   // up with its row's first letter (outliner.css).
   const style = section ? ({ '--icon-bearing': SECTION_ICON_BEARING[section] } as CSSProperties) : undefined
   return (
     <span className="crumb-segment">
       {onClick ? (
-        <button className={className} style={style} onClick={onClick} title={label}>{shown}</button>
+        <button className={`crumb${modifiers}`} style={style} onClick={onClick} title={label}>{shown}</button>
       ) : (
         <span
-          className={`${className} crumb--static${absent ? ' crumb--absent' : ''}`}
+          className={`crumb${modifiers} crumb--static${absent ? ' crumb--absent' : ''}`}
           style={style}
           title={absent ? `${label}: not in this version` : label}
         >

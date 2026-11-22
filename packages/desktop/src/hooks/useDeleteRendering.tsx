@@ -16,6 +16,7 @@ import {
 } from '../services/history/index.js'
 import { localDataService } from '../services/local-data-service.js'
 import { useLibraryDissolve } from './useLibraryDissolve.js'
+import { Button } from '../components/buttons/Button.js'
 
 /** One rendering of a block, as much as deleting it needs. */
 export interface RenderingToDelete {
@@ -123,15 +124,13 @@ export function useDeleteRendering(onDeleted?: () => void): {
       other={
         pendingTagDelete.usage.blockCount + pendingTagDelete.usage.searchNodeCount + pendingTagDelete.usage.extendedByCount > 0 ? (
           <>
-            <button
+            <Button
               ref={replaceRef}
-              type="button"
-              className="btn"
               aria-haspopup="listbox"
               onClick={() => setPicking((p) => !p)}
             >
               {replaceWith === null ? 'Replace with…' : 'Another tag…'}
-            </button>
+            </Button>
             {picking && (
               <PickerPopover
                 anchorEl={replaceRef.current}

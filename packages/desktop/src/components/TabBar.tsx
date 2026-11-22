@@ -3,6 +3,7 @@ import { AnimatePresence, Reorder, motion } from 'motion/react'
 import { useNavigationContext, type TabSummary } from '../contexts/NavigationContext.js'
 import { useViewTitle } from '../hooks/useViewTitle.js'
 import { Icon } from './Icon.js'
+import { Button } from './buttons/Button.js'
 import { requestNewTab } from '../lib/new-tab.js'
 import { MOTION, SPRING, tween } from '../lib/motion.js'
 
@@ -27,6 +28,9 @@ import { MOTION, SPRING, tween } from '../lib/motion.js'
 // which move aside on the row spring as it passes their middles; let go,
 // it settles into its place on the same spring. The press that drags is no
 // click: the tab shown stays shown.
+// The new-tab button is the chrome button, moved by the bar's layout.
+const MotionButton = motion.create(Button)
+
 const ARRIVE = { opacity: 1 }
 const AWAY = { opacity: 0 }
 const LEAVE = { opacity: 0, transition: tween(MOTION.quick) }
@@ -157,17 +161,19 @@ export function TabBar() {
       onReorder={reorderTabs}
       label="Tabs"
     >
-      <motion.button
+      <MotionButton
         layout="position"
         transition={MOVE}
-        type="button"
+        variant="ghost"
+        size="chrome"
+        iconOnly
         className="titlebar-btn titlebar-tab-new"
         onClick={requestNewTab}
         aria-label="New tab"
         title="New tab (⌘T)"
       >
         <Icon name="add" size={16} />
-      </motion.button>
+      </MotionButton>
     </TabStrip>
   )
 }

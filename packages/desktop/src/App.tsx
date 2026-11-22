@@ -90,6 +90,7 @@ import './styles/primitives.css'
 import { Icon } from './components/Icon.js'
 import { NEW_TAB_EVENT, requestNewTab } from './lib/new-tab.js'
 import { OPEN_SETTINGS_EVENT, type OpenSettingsDetail } from './lib/open-settings.js'
+import { Button } from './components/buttons/Button.js'
 
 // The Map section, with MapLibre, loads at its first visit (docs/plans/map-section.md).
 const MapSection = lazy(() => import('./components/map/MapSection.js'))
@@ -164,15 +165,21 @@ function MainTitlebar({
           so the button row slides smoothly instead of snapping. */}
       <div className="main-traffic-gap" />
       <div className="main-titlebar-left">
-        <button
+        <Button
+          variant="ghost"
+          size="chrome"
+          iconOnly
           className="titlebar-btn"
           onClick={onToggleSidebar}
           aria-label={sidebarOpen ? 'Hide sidebar' : 'Show sidebar'}
           title={sidebarOpen ? 'Hide sidebar' : 'Show sidebar'}
         >
           <Icon name={sidebarOpen ? 'panel_left_contract' : 'panel_left_expand'} size={20} />
-        </button>
-        <button
+        </Button>
+        <Button
+          variant="ghost"
+          size="chrome"
+          iconOnly
           className="titlebar-btn"
           onClick={navigateBack}
           disabled={!canGoBack}
@@ -180,8 +187,11 @@ function MainTitlebar({
           title="Back (⌘[)"
         >
           <Icon name="arrow_left" size={20} />
-        </button>
-        <button
+        </Button>
+        <Button
+          variant="ghost"
+          size="chrome"
+          iconOnly
           className="titlebar-btn"
           onClick={navigateForward}
           disabled={!canGoForward}
@@ -189,7 +199,7 @@ function MainTitlebar({
           title="Forward (⌘])"
         >
           <Icon name="arrow_right" size={20} />
-        </button>
+        </Button>
       </div>
       <TabBar />
       <div className="main-titlebar-drag" />
@@ -322,7 +332,7 @@ function Sidebar({
           return (
             <button
               key={s}
-              className={className}
+              className={`sidebar-item${activeSection === s ? ' sidebar-item--active' : ''}`}
               onClick={() => navigateToSection(s)}
               // A click switches sections without taking focus, so the
               // outline's focus keeper can resume on the next arrow key
@@ -423,8 +433,10 @@ function SidebarFolded({
         </div>
       </CollapsibleBody>
       <div className="sidebar-folded-bar">
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          size="chrome"
+          iconOnly
           className="titlebar-btn sidebar-fold-toggle"
           aria-expanded={shown}
           aria-label={shown ? 'Fold Library, Tags, Properties and Trash' : 'Library, Tags, Properties and Trash'}
@@ -433,9 +445,11 @@ function SidebarFolded({
           onMouseDown={(e) => e.preventDefault()}
         >
           <Icon name={shown ? 'chevron_down' : 'chevron_up'} size={16} />
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button
+          variant="ghost"
+          size="chrome"
+          iconOnly
           className={settingsOpen ? 'titlebar-btn sidebar-settings is-open' : 'titlebar-btn sidebar-settings'}
           aria-label="Settings"
           aria-pressed={settingsOpen}
@@ -444,7 +458,7 @@ function SidebarFolded({
           onMouseDown={(e) => e.preventDefault()}
         >
           <Icon name="settings" size={20} />
-        </button>
+        </Button>
       </div>
     </div>
   )
@@ -1077,21 +1091,21 @@ function SidePaneBar() {
     return (
       <div className="side-pane-bar side-pane-bar--tool">
         <span className="helper-pane-title">{name}</span>
-        <button className="titlebar-btn" onClick={() => closeTab(only.id)} aria-label={`Close ${name}`} data-tip="Close">
+        <Button variant="ghost" size="chrome" iconOnly className="titlebar-btn" onClick={() => closeTab(only.id)} aria-label={`Close ${name}`} data-tip="Close">
           <Icon name="dismiss" size={16} />
-        </button>
+        </Button>
       </div>
     )
   }
   const info = activeId === 'page' || activeId === 'map' ? infos[activeId] : undefined
   const walks = (
     <>
-      <button className="titlebar-btn" onClick={back} disabled={!info?.canGoBack} aria-label="Back in the side pane" data-tip="Back">
+      <Button variant="ghost" size="chrome" iconOnly className="titlebar-btn" onClick={back} disabled={!info?.canGoBack} aria-label="Back in the side pane" data-tip="Back">
         <Icon name="arrow_left" size={20} />
-      </button>
-      <button className="titlebar-btn" onClick={forward} disabled={!info?.canGoForward} aria-label="Forward in the side pane" data-tip="Forward">
+      </Button>
+      <Button variant="ghost" size="chrome" iconOnly className="titlebar-btn" onClick={forward} disabled={!info?.canGoForward} aria-label="Forward in the side pane" data-tip="Forward">
         <Icon name="arrow_right" size={20} />
-      </button>
+      </Button>
     </>
   )
   if (only === null) {
@@ -1115,9 +1129,9 @@ function SidePaneBar() {
       {walks}
       {/* A page names itself under the bar, so the bar names a section alone (your answer of 2026-11-17). */}
       {info?.showsPage !== false ? <span className="side-pane-title" aria-hidden="true" /> : <span className="side-pane-title">{info.title}</span>}
-      <button className="titlebar-btn" onClick={() => closeTab()} aria-label="Close the side pane" data-tip="Close">
+      <Button variant="ghost" size="chrome" iconOnly className="titlebar-btn" onClick={() => closeTab()} aria-label="Close the side pane" data-tip="Close">
         <Icon name="dismiss" size={16} />
-      </button>
+      </Button>
     </div>
   )
 }

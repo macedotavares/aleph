@@ -10,6 +10,7 @@ import { CollapsibleBody } from './CollapsibleBody.js'
 import { DisclosureToggle } from './DisclosureToggle.js'
 import { OutlineItem } from './OutlineItem.js'
 import { OutlinerShell } from './outliner/OutlinerShell.js'
+import { Button } from './buttons/Button.js'
 
 // The answer to "connect X to Y" (TQ1, docs/plans/trail-queries.md), as the
 // helper pane's Connect… and a trail's Answer again both draw it: the lines
@@ -158,7 +159,7 @@ const TrailResult = forwardRef<HTMLDivElement, TrailResultProps>(function TrailR
         {actions.length > 0 && (
           <span className="connect-result-actions">
             {actions.map((action) => (
-              <button
+              <Button
                 key={action.label}
                 className="references-entry-link-button connect-result-action"
                 onMouseDown={(e) => e.preventDefault()}
@@ -166,7 +167,7 @@ const TrailResult = forwardRef<HTMLDivElement, TrailResultProps>(function TrailR
                 title={action.title}
               >
                 {action.label}
-              </button>
+              </Button>
             ))}
           </span>
         )}

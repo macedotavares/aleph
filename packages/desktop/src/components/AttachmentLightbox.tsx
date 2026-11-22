@@ -6,6 +6,7 @@ import { assetUrl } from '../lib/render-links.js'
 import { Icon } from './Icon.js'
 import { PdfViewer } from './PdfViewer.js'
 import { ZoomControls } from './ZoomControls.js'
+import { Button } from './buttons/Button.js'
 
 // "Show full screen" (A2, docs/plans/attachments.md): the image over a
 // frosted backdrop (D38), whole in the window, closed by Esc, its × or a
@@ -96,9 +97,9 @@ function ImageViewer({ path, label, onClose }: { path: string; label: string; on
       <div className="overlay-surface attachment-lightbox-bar">
         <ZoomControls scale={view?.scale ?? null} onZoomOut={zoom.zoomOut} onZoomIn={zoom.zoomIn} onFit={zoom.fit} fitTitle="Fit the window" />
       </div>
-      <button type="button" className="attachment-lightbox-close titlebar-btn" aria-label="Close" title="Close" onClick={onClose}>
+      <Button variant="ghost" size="chrome" iconOnly className="attachment-lightbox-close titlebar-btn" aria-label="Close" title="Close" onClick={onClose}>
         <Icon name="dismiss" size={16} />
-      </button>
+      </Button>
     </div>,
     document.body,
   )

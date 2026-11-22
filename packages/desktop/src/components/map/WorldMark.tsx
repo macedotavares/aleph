@@ -2,6 +2,7 @@ import { Marker, type Map as MapLibreMap } from 'maplibre-gl'
 import { useEffect, useLayoutEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { WorldPlace } from '@aleph/shared'
+import { Button } from '../buttons/Button.js'
 
 /**
  * A place of the world the search picked (docs/plans/map-section.md, part
@@ -34,9 +35,9 @@ export function WorldMark({ map, place, adding, onAdd }: { map: MapLibreMap; pla
       <div className="map-world-card overlay-surface" role="group" aria-label={place.name} style={{ ['--pop-dy' as string]: '2px', transformOrigin: 'bottom center' }}>
         <div className="map-world-name">{place.name}</div>
         <div className="map-world-meta">{place.where === '' ? place.kind : `${place.kind} · ${place.where}`}</div>
-        <button type="button" className="btn btn--primary" disabled={adding} onClick={onAdd}>
+        <Button variant="primary" disabled={adding} onClick={onAdd}>
           {adding ? 'Adding…' : 'Add to my places'}
-        </button>
+        </Button>
       </div>
       <div className="map-world-point" aria-hidden="true" />
     </div>,
