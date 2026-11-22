@@ -719,6 +719,21 @@ class Keep {
     else if (!this.named(id)) statement(this.db, 'DELETE FROM graph_node_positions WHERE node_id = ?').run(id)
   }
 
+  /**
+   * Whether a logged block's write can end the last name of a tag the graph
+   * draws no node for. Such a tag's carriers are all anchors or in the
+   * trash (the projection draws a tag carried by any other row), so only a
+   * block gone, one in the trash, an anchor, or a tag block can: one under
+   * Tags, or one whose text still names a tag with a saved place (a tag
+   * block moved out from under Tags).
+   */
+  private mayEndTagName(id: string): boolean {
+    const f = this.factsOf(id)
+    if (f === null || f.trashed || isAnchor(id)) return true
+    if (statement(this.db, 'SELECT 1 FROM placements WHERE block_id = ? AND parent_id = ? LIMIT 1', { pluck: true }).get(id, TAGS_BLOCK_ID) !== undefined) return true
+    return statement(this.db, 'SELECT 1 FROM graph_node_positions WHERE node_id = ?', { pluck: true }).get(TAG_PREFIX + f.content) !== undefined
+  }
+
   /** Whether the index still holds what a node id names: a block, or a tag carried or named. */
   private named(id: string): boolean {
     return id.startsWith(TAG_PREFIX) ? nodeNamed(this.db, id) : this.factsOf(id) !== null
@@ -758,6 +773,22 @@ class Keep {
       this.out.born.add(slot)
       // A tag no block carries and no tag block names takes its place with it.
       if (id.startsWith(TAG_PREFIX) && !this.named(id)) statement(this.db, 'DELETE FROM graph_node_positions WHERE node_id = ?').run(id)
+    }
+    // A tag let go earlier keeps its place while a block carries it (one in
+    // the trash included) or a tag block names it. The last of those gone (a
+    // row gone for good, a tag taken off a row in the trash, a tag block
+    // renamed, replaced or deleted), its place goes, as the graph built again
+    // drops it. Only such a write is followed by the scan: a write to a live
+    // row that is no tag block can't end a name an undrawn tag still has.
+    if (logged.some(id => this.mayEndTagName(id))) {
+      const undrawn = statement(
+        this.db,
+        `SELECT p.node_id FROM graph_node_positions p
+          WHERE p.node_id >= '${TAG_PREFIX}' AND p.node_id < '${TAG_PREFIX.slice(0, -1)};'
+            AND NOT EXISTS (SELECT 1 FROM graph_nodes n WHERE n.id = p.node_id)`,
+        { pluck: true },
+      ).all() as string[]
+      for (const id of undrawn) if (!this.named(id)) statement(this.db, 'DELETE FROM graph_node_positions WHERE node_id = ?').run(id)
     }
     for (const id of logged) {
       const slot = this.slotOf(id)

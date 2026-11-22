@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { GRAPH_EDGE_LINK, GRAPH_EDGE_SUPERTAG, GRAPH_EDGE_WORDS, GRAPH_NODE_BLOCK, GRAPH_NODE_DAY, GRAPH_NODE_OPTION, GRAPH_NODE_TAG, GRAPH_NODE_WORDS, newBlockId } from '@aleph/shared'
-import { DAY_ROW, DONE, HOME, OPTIONS, SCENARIOS, SOURCE, STEP, TODO, WRITE, seeded, walkOps } from '../../../test-support/writer-workspace.js'
+import { DAY_ROW, DONE, HOME, OPTIONS, SCENARIOS, SOURCE, STEP, TAGS, TODO, WRITE, seeded, walkOps } from '../../../test-support/writer-workspace.js'
 import { throughLine, throughLineAt } from '../../../test-support/through-line.js'
 import { ChangeSets } from '../change-sets.js'
 import { openDatabase } from '../db/index.js'
@@ -26,6 +26,8 @@ import { dayLabel, projectGraph, writeGraphPositions, tagNodeId } from './graph.
 import { buildGraph, clearGraphPositions, getGraphMembership, graphNames, graphOwed, graphSlots, keepGraph, openGraph, saveGraphPlaces, settleGraph, takeGraphDelta } from './graph-kept.js'
 import { createPlacement } from './placements.js'
 import { deleteForGood } from './trash-view.js'
+import { replaceTag } from './tag-replace.js'
+import { trashBlock } from './trash.js'
 import { TrashHeldWatch } from './trash-held.js'
 
 let dir: string
@@ -136,6 +138,21 @@ function placesById(db: Database): string[] {
   )
     .map(([id, x, y]) => `${id} ${x} ${y}`)
     .sort()
+}
+
+/**
+ * Counts the runs of the kept graph's scan of undrawn tag nodes' places,
+ * from here until `stop`: every statement's `all` is watched for its text.
+ */
+function countTagScans(): { n: number; stop: () => void } {
+  const proto = Object.getPrototypeOf(db.prepare('SELECT 1')) as { all: (...args: unknown[]) => unknown }
+  const original = proto.all
+  const out = { n: 0, stop: () => void (proto.all = original) }
+  proto.all = function (this: { source: string }, ...args: unknown[]) {
+    if (/FROM graph_node_positions p\s+WHERE p\.node_id >= 'tag:'/.test(this.source)) out.n++
+    return original.apply(this, args)
+  }
+  return out
 }
 
 /** A run of the whole graph's places, as a window saves them (EA14d, part 5): each node slot listed, at `x`, `y`. */
@@ -420,6 +437,45 @@ describe('the kept graph', () => {
     updateBlock(ctx, id, 'Once', null)
     updateBlock(ctx, id, 'Twice', null)
     check('after two saves and two texts')
+  })
+
+  // Found by the walk under ALEPH_WALK_SEED=4 (2026-11-21): a tag carried by
+  // one row, placed; the row trashed lets the tag node go, and its place is
+  // kept, as the row in the trash still carries the tag. The tag replaced by
+  // another sends its tag block to the trash, where it still names the tag;
+  // that block gone for good leaves the tag carried by no block and named by
+  // no tag block, so its place goes, as the graph built again drops it.
+  it('lets an undrawn tag node’s place go once nothing names the tag', () => {
+    const { ctx, check } = session()
+    const made = createBlock(ctx, 'Lone', null, HOME, 'zz').block.id
+    addTag(ctx, made, 'lonely')
+    const tagBlock = db.prepare('SELECT b.id FROM placements p JOIN blocks b ON b.id = p.block_id WHERE p.parent_id = ? AND b.content = ?').pluck().get(TAGS, 'lonely') as string
+    check('tagged')
+    writeGraphPositions(ctx, [[tagNodeId('lonely'), 5, 6]])
+    check('placed')
+    trashBlock(ctx, made)
+    check('the row trashed')
+    replaceTag(ctx, 'lonely', 'task')
+    check('replaced')
+    expect(placesById(db)).toContain(`${tagNodeId('lonely')} 5 6`)
+    // The scan of undrawn tags' places follows only a write that can end a
+    // tag's last name: a link typed in a live row, which the graph reads
+    // again (a plain word only relabels it), runs none.
+    const scans = countTagScans()
+    try {
+      updateBlock(ctx, WRITE, `A word and [[id:${STEP}][a link]]`, null)
+      check('a link typed in a live row')
+      expect(scans.n, 'a typed link scans no tag places').toBe(0)
+      deleteForGood(ctx, [tagBlock])
+      check('its tag block gone for good')
+      expect(scans.n, 'a block gone for good scans them').toBeGreaterThan(0)
+    } finally {
+      scans.stop()
+    }
+    const places = placesById(db)
+    expect(places.some(p => p.startsWith(`${tagNodeId('lonely')} `))).toBe(false)
+    buildGraph(db)
+    expect(placesById(db)).toEqual(places)
   })
 
   // EA14d, part 3: a window holds the graph by slot, and finds places for
