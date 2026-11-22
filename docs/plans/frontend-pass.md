@@ -532,6 +532,9 @@ This pass sets the static building blocks: shape, material, focus, corners, and 
 - `<Chip>` as a component (D1 / audit R6).
 - Keep page's native checkbox (`WebEmbed.tsx:244`) on the task checkbox's look.
 - Import `tokens.css` and `global.css` before `App` in `main.tsx`, with a measured sweep of what that reorders.
+- `search-setup-combinator` (the search setup's all/any toggle) onto `SegmentedControl`: a visible change, for a later pass (added 2026-11-22).
+- `graph-controls-header` onto a shared disclosure header, if a second one appears (added 2026-11-22).
+- `date-property-empty` (a placeholder span inside the date trigger) and `map-empty` (the Map's card) stand outside `<EmptyState>` by name in `ALLOWED_EMPTY_CLASSES`; they are not empty lines (found 2026-11-22).
 
 ## Open questions
 
