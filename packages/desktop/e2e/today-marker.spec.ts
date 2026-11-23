@@ -12,14 +12,23 @@ import { expect, test, type Page } from '@playwright/test'
 import { launchWith } from './workspace.js'
 import { centreBelow, elementInk, textInk } from './ink.js'
 
-/** How far below its digits' middle `el`'s line reads as centred, from its face's heights. */
+/**
+ * How far below its digits' middle `el`'s line reads as centred, from its
+ * face's heights. They are read from the cut the line draws: a face with an
+ * optical-size axis picks its cut by the size it is set at, and the title
+ * pins its own (D141, Source Serif at opsz 18), so the canvas is set at that
+ * size. At 100px it read the display cut, a drop of 0.052em where the title
+ * draws 0.045em.
+ */
 function opticalDrop(page: Page, el: ReturnType<Page['locator']>): Promise<number> {
   return el.evaluate((node) => {
     const style = getComputedStyle(node)
+    const pinned = /"opsz" ([\d.]+)/.exec(style.fontVariationSettings)
+    const size = pinned ? parseFloat(pinned[1]) : parseFloat(style.fontSize)
     const c = document.createElement('canvas').getContext('2d')!
-    c.font = `${style.fontWeight} 100px ${style.fontFamily}`
-    const cap = c.measureText('H').actualBoundingBoxAscent / 100
-    const x = c.measureText('x').actualBoundingBoxAscent / 100
+    c.font = `${style.fontWeight} ${size}px ${style.fontFamily}`
+    const cap = c.measureText('H').actualBoundingBoxAscent / size
+    const x = c.measureText('x').actualBoundingBoxAscent / size
     return ((cap - x) / 4) * parseFloat(style.fontSize)
   })
 }

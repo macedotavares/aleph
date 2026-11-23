@@ -4,9 +4,13 @@ Titles in Source Serif 4 over an outline in Geist, on the Mac and the
 phone, and Settings › Appearance without its choice of face
 (design-system D141).
 
-**Status: built 2026-11-23, in a cloud session, on its branch.** The
-desktop's unit tests pass; the e2e specs below are written and wait for a
-run on the Mac, and the phone's change for a build in Xcode.
+**Status: built 2026-11-23 in a cloud session, merged into main the same
+day.** On the Mac the desktop's unit tests pass, and so do the e2e specs
+below with the specs beside a title (`today-marker`, `hoisted-web-link`,
+`calendar-title-menu`, `continuous-calendar`). Two specs were corrected
+there: `serif-titles` measures today's day heading, since the first one in
+the stream sits above the window, and `today-marker` reads its drop at the
+cut the title draws. The phone's change waits for a build in Xcode.
 
 ## Your answers
 
@@ -54,7 +58,10 @@ The face's own tokens, from its vertical metrics and checked in Chromium:
 a glyph box of 1.371em (1.38 in Chromium on Linux, where Geist reads 1.31
 against the 1.3 measured on the Mac), a descent of 0.335em (0.34), and an
 optical drop of 0.045em at opsz 18 (a quarter of its cap height, 664,
-less its x-height, 484). To check in the packaged app on the Mac.
+less its x-height, 484). Checked in Chromium on the Mac, 2026-11-23: a
+glyph box of 1.37em, a descent of 0.333em and a drop of 0.04496em at opsz
+18. The Today marker beside the date title sits 0.75px below the digits'
+middle, 0.56px above the drop, inside the 0.75px the alignment rule allows.
 
 ## The design
 

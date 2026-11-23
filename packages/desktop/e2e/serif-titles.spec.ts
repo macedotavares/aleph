@@ -119,7 +119,8 @@ test('titles and day headings are set in Source Serif at their pinned optical si
     await page.getByRole('switch', { name: 'Continuous scrolling' }).click()
     await page.keyboard.press('Escape')
     await gotoSection(page, 'Calendar')
-    const heading = page.locator('.day-stream .day-heading-label').first()
+    // Today's heading: the stream lists the days ahead above it, out of view.
+    const heading = page.locator('.day-stream .day-heading-line', { has: page.locator('.today-marker') }).locator('.day-heading-label')
     await expect(heading).toBeVisible()
     await page.waitForTimeout(400)
     const day = await style(heading)
