@@ -457,10 +457,12 @@ function createdAt(db: Database, blockId: string): number {
  * pages made with it): `at` itself when it falls between its neighbours in
  * the Library's order, else one that does. `moving` is left out of the
  * neighbours: pages still to be placed, whose keys say nothing yet, given as
- * a list, or `'table'` for the ones `temp.refile_moving` holds (a refile's
- * many, E55). `placed` is the key the page before this one took in the same
- * run. Each neighbour is read by the time index: the pages made at its time,
- * then the nearest time before or after.
+ * a list. `'table'` reads the neighbours from `temp.refile_staying`, the
+ * Library's pages that stay, by their time and key, which a refile of many
+ * fills first (E55, EA15b part 4b). `placed` is the key the page before this
+ * one took in the same run. Each neighbour is the pages made at its time,
+ * then the nearest time before or after: by the time index in the list
+ * form, by the table's key in the other.
  */
 export function creationKey(
   db: Database,
@@ -469,30 +471,30 @@ export function creationKey(
   moving: readonly string[] | 'table',
   placed: string | null,
 ): string {
-  const near =
-    moving === 'table'
-      ? { library: LIBRARY_BLOCK_ID, created, at }
-      : { library: LIBRARY_BLOCK_ID, created, at, moving: JSON.stringify(moving) }
-  const notMoving =
-    moving === 'table' ? 'b.id NOT IN (SELECT id FROM temp.refile_moving)' : 'b.id NOT IN (SELECT value FROM json_each(@moving))'
-  const keyAt = (sql: string, extra: string, time: number | undefined) =>
-    time === undefined
+  const near = moving === 'table' ? { created, at } : { library: LIBRARY_BLOCK_ID, created, at, moving: JSON.stringify(moving) }
+  // A time with no page reads as no time: `MAX` and `MIN` over nothing answer null.
+  const keyAt = (sql: string, extra: string, time: number | undefined | null) =>
+    time === undefined || time === null
       ? null
       : ((statement(
           db,
-          // The pages made at that time first, by the time index: the Library's every page otherwise (EA13d).
-          `SELECT ${sql}(p.position) FROM blocks b CROSS JOIN placements p ON p.block_id = b.id AND p.parent_id = @library ` +
-            `WHERE b.created_at = @time AND ${notMoving}${extra}`,
+          moving === 'table'
+            ? `SELECT ${sql}(p.position) FROM temp.refile_staying p WHERE p.created = @time${extra}`
+            : // The pages made at that time first, by the time index: the Library's every page otherwise (EA13d).
+              `SELECT ${sql}(p.position) FROM blocks b CROSS JOIN placements p ON p.block_id = b.id AND p.parent_id = @library ` +
+                `WHERE b.created_at = @time AND b.id NOT IN (SELECT value FROM json_each(@moving))${extra}`,
           PLUCK,
         ).get({ ...near, time }) as string | null) ?? null)
   const nearestTime = (side: '<' | '>') =>
     statement(
       db,
-      `SELECT b.created_at FROM blocks b WHERE b.created_at ${side} @created AND ${notMoving} ` +
-        `AND EXISTS (SELECT 1 FROM placements p WHERE p.block_id = b.id AND p.parent_id = @library) ` +
-        `ORDER BY b.created_at ${side === '<' ? 'DESC' : 'ASC'} LIMIT 1`,
+      moving === 'table'
+        ? `SELECT ${side === '<' ? 'MAX' : 'MIN'}(created) FROM temp.refile_staying WHERE created ${side} @created`
+        : `SELECT b.created_at FROM blocks b WHERE b.created_at ${side} @created AND b.id NOT IN (SELECT value FROM json_each(@moving)) ` +
+            `AND EXISTS (SELECT 1 FROM placements p WHERE p.block_id = b.id AND p.parent_id = @library) ` +
+            `ORDER BY b.created_at ${side === '<' ? 'DESC' : 'ASC'} LIMIT 1`,
       PLUCK,
-    ).get(near) as number | undefined
+    ).get(near) as number | undefined | null
   try {
     // Among the pages made at its time, by where they stand; else the nearest time's.
     let low = keyAt('MAX', at === null ? '' : ' AND p.position < @at', created) ?? keyAt('MAX', '', nearestTime('<'))
@@ -506,16 +508,27 @@ export function creationKey(
   }
 }
 
+/** From this many moving pages on, a refile reads its neighbours from a table of the pages that stay. */
+const REFILE_BY_TABLE = 64
+/** The pages a refile reads from the Library at a step, and the pages it places at one. */
+const REFILE_READ = 2000
+const REFILE_PLACE = 50
+
 /**
  * Pages a reload placed in the Library anew, each where the text put it when
  * that stands in the Library's order, else at its creation's place, the rest
  * of the list where it was: as a load's sort would place them.
  *
- * The moving pages are kept in one temp table for the run (E55): given as a
- * list, each neighbour query built it again, 3 ms a call for 910 pages at
- * 100,000 blocks, four calls a page.
+ * As steps (EA15b part 4b, E55). A few pages take the list form, which of
+ * the Library reads their neighbours alone. From `REFILE_BY_TABLE` pages on,
+ * the pages that stay are read once into `temp.refile_staying`, by their
+ * time and key, 2,000 a step, and each moving page then finds its
+ * neighbours there by the table's key, 50 pages a step. Read from the
+ * blocks by their time, a neighbour query passed every moving page's rows
+ * before it met a page that stays: 4 ms a page for 1,281 pages at 100,000
+ * blocks.
  */
-export function refileInLibrary(db: Database, blockIds: readonly string[]): void {
+export function* refileInLibrarySteps(db: Database, blockIds: readonly string[]): Generator<void, void, void> {
   if (blockIds.length === 0) return
   const pages = db
     .prepare(
@@ -523,21 +536,71 @@ export function refileInLibrary(db: Database, blockIds: readonly string[]): void
         'WHERE p.parent_id = ? AND p.block_id IN (SELECT value FROM json_each(?)) ORDER BY b.created_at, p.position, p.rowid',
     )
     .all(LIBRARY_BLOCK_ID, JSON.stringify(blockIds)) as Array<{ placement: string; position: string; created: number; id: string }>
-  db.exec('CREATE TEMP TABLE IF NOT EXISTS refile_moving (id TEXT PRIMARY KEY)')
-  const empty = statement(db, 'DELETE FROM temp.refile_moving')
-  empty.run()
-  try {
-    statement(db, 'INSERT OR IGNORE INTO temp.refile_moving (id) SELECT value FROM json_each(?)').run(
-      JSON.stringify(pages.map(p => p.id)),
-    )
-    const setPosition = statement(db, 'UPDATE placements SET position = ? WHERE id = ?')
+  const setPosition = statement(db, 'UPDATE placements SET position = ? WHERE id = ?')
+  if (pages.length < REFILE_BY_TABLE) {
+    const ids = pages.map(p => p.id)
     let placed: string | null = null
+    for (const page of pages) {
+      placed = creationKey(db, page.created, page.position, ids, placed)
+      if (placed !== page.position) setPosition.run(placed, page.placement)
+    }
+    yield
+    return
+  }
+  db.exec(
+    'CREATE TEMP TABLE IF NOT EXISTS refile_moving (id TEXT PRIMARY KEY) WITHOUT ROWID; ' +
+      'CREATE TEMP TABLE IF NOT EXISTS refile_staying (created INTEGER NOT NULL, position TEXT NOT NULL, id TEXT NOT NULL, ' +
+      'PRIMARY KEY (created, position, id)) WITHOUT ROWID',
+  )
+  const empty = () => {
+    statement(db, 'DELETE FROM temp.refile_moving').run()
+    statement(db, 'DELETE FROM temp.refile_staying').run()
+  }
+  empty()
+  try {
+    statement(db, 'INSERT OR IGNORE INTO temp.refile_moving (id) SELECT value FROM json_each(?)').run(JSON.stringify(pages.map(p => p.id)))
+    yield
+    // The Library's pages that stay, in the list's order, a stretch a step.
+    const stretch = statement(
+      db,
+      'SELECT p.position AS position, p.rowid AS row, b.created_at AS created, b.id AS id, ' +
+        'EXISTS (SELECT 1 FROM temp.refile_moving m WHERE m.id = b.id) AS moving ' +
+        'FROM placements p JOIN blocks b ON b.id = p.block_id ' +
+        'WHERE p.parent_id = @library AND (p.position, p.rowid) > (@position, @row) ORDER BY p.position, p.rowid LIMIT @limit',
+    )
+    const stay = statement(db, 'INSERT OR IGNORE INTO temp.refile_staying (created, position, id) VALUES (?, ?, ?)')
+    let at = { position: '', row: 0 }
+    for (;;) {
+      const rows = stretch.all({ library: LIBRARY_BLOCK_ID, ...at, limit: REFILE_READ }) as Array<{
+        position: string
+        row: number
+        created: number
+        id: string
+        moving: number
+      }>
+      for (const r of rows) if (r.moving === 0) stay.run(r.created, r.position, r.id)
+      if (rows.length < REFILE_READ) break
+      const last = rows[rows.length - 1]!
+      at = { position: last.position, row: last.row }
+      yield
+    }
+    yield
+    let placed: string | null = null
+    let n = 0
     for (const page of pages) {
       placed = creationKey(db, page.created, page.position, 'table', placed)
       if (placed !== page.position) setPosition.run(placed, page.placement)
+      if (++n % REFILE_PLACE === 0) yield
     }
   } finally {
-    empty.run()
+    empty()
+  }
+}
+
+/** `refileInLibrarySteps` in one go. */
+export function refileInLibrary(db: Database, blockIds: readonly string[]): void {
+  for (const _ of refileInLibrarySteps(db, blockIds)) {
+    // Each step in turn.
   }
 }
 

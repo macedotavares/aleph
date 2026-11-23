@@ -69,7 +69,7 @@ import { seedIfNeeded } from '../db/seed.js'
 import { statement } from '../db/statements.js'
 import { syncTagTemplate } from '../services/blocks.js'
 import { dropCalendarBlocksFromLibrary, sortCalendar } from '../services/calendar-blocks.js'
-import { reconcileFilingInOrder, refileInLibrary, valueTargets } from '../services/library-filing.js'
+import { reconcileFilingInOrder, refileInLibrarySteps, valueTargets } from '../services/library-filing.js'
 import { dropSchemaBlocksFromLibrary } from '../services/schema-blocks.js'
 import { loadTagChildren, type PendingChildren } from '../services/tag-children.js'
 import { ensureTagColors } from '../services/tag-colors.js'
@@ -991,7 +991,7 @@ function* settleSteps(db: Database, now: number, opts: Pick<LoadOptions, 'syncTa
   // rest stay where the list had them. First, so the filing finds every page
   // in that order: a page the text put among pages made later would leave it
   // no key between its time's neighbours.
-  if (t.lists.has(LIBRARY_BLOCK_ID)) refileInLibrary(db, [...t.placed])
+  if (t.lists.has(LIBRARY_BLOCK_ID)) yield* refileInLibrarySteps(db, [...t.placed])
   yield
   // 15b: the Library's filing.
   // Only blocks with a row: the load files what its rows hold, and a place

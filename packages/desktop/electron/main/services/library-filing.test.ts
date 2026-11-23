@@ -17,7 +17,7 @@ import { generateKeyBetween } from '@aleph/shared'
 import type { Ctx } from './context.js'
 import { deleteRendering, deleteRenderings } from './delete-rendering.js'
 import { dissolveLibraryNode, libraryNodeUsage, undissolveLibraryNode } from './library-dissolve.js'
-import { creationKey, libraryOrphans, libraryOrphansAmong, refileInLibrary, sortLibrary } from './library-filing.js'
+import { creationKey, libraryOrphans, libraryOrphansAmong, refileInLibrary, refileInLibrarySteps, sortLibrary } from './library-filing.js'
 import { createPlacement, getChildren, movePlacement, pinBlock, removePlacement } from './placements.js'
 import { restoreBlock, restoreBlocks, trashBlock, trashBlocks } from './trash.js'
 import { withoutPropertyDrawers } from '../org-sync/test-support.js'
@@ -629,8 +629,10 @@ ${made('ef000000-0000-4000-a000-000000000004', '[2026-09-30 Wed 11:00]')}`
 })
 
 // A reload that places many pages in the Library anew refiles them in one
-// run (E55): the moving pages are kept in a temp table, where each neighbour
-// query took them as a list. Both forms give every page the same key.
+// run (E55): the pages that stay are read once into a temp table, and each
+// moving page finds its neighbours there, where each neighbour query took
+// the moving pages as a list and read the blocks by their time. Both forms
+// give every page the same key. A refile of a few pages keeps the list form.
 describe('a refile of many pages', () => {
   const made = (id: string, stamp: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${stamp}\n:END:\n`
   const pageId = (i: number) => `ef100000-0000-4000-a000-${String(i).padStart(12, '0')}`
@@ -653,8 +655,8 @@ describe('a refile of many pages', () => {
       ).map(row => [row.id, row.position]),
     )
 
-  /** 300 of the pages moved to keys elsewhere in the list, as a text placing them anew would: the same on every index. */
-  const scatter = (ctx: Ctx): string[] => {
+  /** 300 of the pages (or the first `most` of them) moved to keys elsewhere in the list, as a text placing them anew would: the same on every index. */
+  const scatter = (ctx: Ctx, most = PAGES): string[] => {
     let seed = 20261122
     const next = () => {
       seed = (seed + 0x6d2b79f5) | 0
@@ -669,6 +671,7 @@ describe('a refile of many pages', () => {
     const moved: string[] = []
     for (let i = 0; i < PAGES; i++) {
       if (i % 4 === 3) continue
+      if (moved.length === most) break
       moved.push(pageId(i))
       // One in five keeps its key, which may still stand in the order.
       if (next() < 0.2) continue
@@ -695,6 +698,17 @@ describe('a refile of many pages', () => {
     }
   }
 
+  /** The text of every statement prepared on `ctx`'s index from here on. */
+  const prepared = (ctx: Ctx): string[] => {
+    const texts: string[] = []
+    const prepare = ctx.db.prepare.bind(ctx.db)
+    ctx.db.prepare = ((sql: string) => {
+      texts.push(sql)
+      return prepare(sql)
+    }) as typeof ctx.db.prepare
+    return texts
+  }
+
   it('300 pages refiled take the positions the list form gives them on a twin index', () => {
     const byList = withCtx(ctx => {
       const moved = scatter(ctx)
@@ -712,7 +726,48 @@ describe('a refile of many pages', () => {
       expect(positions(ctx)).toEqual(byList)
       // The table is the run's own: empty after it, and a second run finds the list settled.
       expect(ctx.db.prepare('SELECT COUNT(*) FROM temp.refile_moving').pluck().get()).toBe(0)
+      expect(ctx.db.prepare('SELECT COUNT(*) FROM temp.refile_staying').pluck().get()).toBe(0)
       refileInLibrary(ctx.db, moved)
+      expect(positions(ctx)).toEqual(byList)
+    }, MANY)
+  })
+
+  it('a refile of many pages reads no neighbour from the blocks by their time', () => {
+    const inOneGo = withCtx(ctx => {
+      const moved = scatter(ctx)
+      const texts = prepared(ctx)
+      refileInLibrary(ctx.db, moved)
+      expect(texts.length).toBeGreaterThan(0)
+      // Read so, a neighbour query walks past every moving page's rows before it meets a page that stays (E55).
+      expect(texts.filter(sql => /FROM blocks b WHERE b\.created_at [<>] @created/u.test(sql))).toEqual([])
+      return positions(ctx)
+    }, MANY)
+    // In steps: the moving pages, the Library's read, then 50 pages placed a step.
+    withCtx(ctx => {
+      const moved = scatter(ctx)
+      let yields = 0
+      for (const _ of refileInLibrarySteps(ctx.db, moved)) yields++
+      expect(yields).toBeGreaterThanOrEqual(8)
+      expect(positions(ctx)).toEqual(inOneGo)
+    }, MANY)
+  })
+
+  it('a refile of 20 pages takes the list form', () => {
+    const byList = withCtx(ctx => {
+      const moved = scatter(ctx, 20)
+      expect(moved.length).toBe(20)
+      const scattered = positions(ctx)
+      refileByList(ctx, moved)
+      const after = positions(ctx)
+      expect([...after].filter(([id, key]) => scattered.get(id) !== key).length).toBeGreaterThan(5)
+      return after
+    }, MANY)
+    withCtx(ctx => {
+      const moved = scatter(ctx, 20)
+      const texts = prepared(ctx)
+      refileInLibrary(ctx.db, moved)
+      // Of the Library it reads its neighbours alone: the table would read every page of it.
+      expect(texts.filter(sql => sql.includes('refile_staying'))).toEqual([])
       expect(positions(ctx)).toEqual(byList)
     }, MANY)
   })
