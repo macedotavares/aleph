@@ -18,7 +18,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { generateNKeysBetween, newBlockId, type LongWriteProgress, type OutlineEdit, type OutlineOp, type PasteRowsRequest } from '@aleph/shared'
-import { DB_FILENAME, openDatabase } from '../db/index.js'
+import { DB_FILENAME, WAL_AUTOCHECKPOINT, openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { deleteTag, deleteTagSteps } from './blocks.js'
 import type { Ctx } from './context.js'
@@ -288,6 +288,82 @@ describe('a large write in slices', () => {
     expect((await answer).receipts).toHaveLength(150)
     expect(await read).toBe(151)
     expect((await next).receipts).toHaveLength(150)
+  })
+
+  // The commit leaves the last slice's task, and the WAL's checkpoint the
+  // commit's (EA15b part 4b, E44): the event loop turns before each.
+  it('the commit and the checkpoint are tasks of their own', async () => {
+    const { db, ctx } = index()
+    const { seen, hooks } = hooked()
+    const line = new WriteLine(hooks, { sliceMs: 0 })
+    const rows = 8
+    // A chain of the test's own, a link each turn of the loop.
+    let pending = true
+    /** Turns between the last slice's change set and the write's end. */
+    let beforeEnd = 0
+    /** Turns with the transaction closed and the call still unanswered. */
+    let beforeAnswer = 0
+    const count = (): void => {
+      if (!pending) return
+      // A step a slice, and the slice that finds no step left: `rows + 1` change sets.
+      if (seen.changed === rows + 1 && seen.ended.length === 0) beforeEnd++
+      if (!db.inTransaction) beforeAnswer++
+      setImmediate(count)
+    }
+    setImmediate(count)
+    const answer = line.long(db, outlineEditSteps(ctx, making(rows)), plain).then((a) => {
+      pending = false
+      return a
+    })
+    expect(db.inTransaction).toBe(true)
+    expect((await answer).receipts).toHaveLength(rows)
+    expect(seen.changed).toBe(rows + 1)
+    expect(seen.ended).toEqual([true])
+    expect(beforeEnd).toBeGreaterThanOrEqual(1)
+    expect(beforeAnswer).toBeGreaterThanOrEqual(1)
+    // The line was held through the checkpoint: free once the call is answered.
+    expect(line.busy).toBe(false)
+    expect(underHome(db)).toBe(rows + 1)
+  })
+
+  it('the checkpoint is put back after a large write', async () => {
+    const { db, ctx } = index()
+    const { hooks } = hooked()
+    const line = new WriteLine(hooks, { sliceMs: 0 })
+    const auto = () => db.pragma('wal_autocheckpoint', { simple: true })
+    expect(auto()).toBe(WAL_AUTOCHECKPOINT)
+    expect(WAL_AUTOCHECKPOINT).toBe(1000)
+    // One that commits.
+    const first = making(30)
+    await line.long(db, outlineEditSteps(ctx, first), plain)
+    expect(underHome(db)).toBe(31)
+    expect(auto()).toBe(1000)
+    // One that rolls back at a step.
+    const refused = making(30, first.rows.at(-1)!.position)
+    refused.ops[19] = { kind: 'trash', blockId: newBlockId(), placementId: randomUUID(), parentId: HOME }
+    await expect(line.long(db, outlineEditSteps(ctx, refused), plain)).rejects.toThrow(/The row moved since the edit was made/)
+    expect(underHome(db)).toBe(31)
+    expect(auto()).toBe(1000)
+    // One whose commit is refused, after the checkpoint was turned off for it.
+    const exec = db.exec.bind(db)
+    const refusing = vi.spyOn(db, 'exec').mockImplementation((sql: string) => {
+      if (sql === 'COMMIT') throw new Error('the commit was refused')
+      return exec(sql)
+    })
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    await expect(line.long(db, outlineEditSteps(ctx, making(30, first.rows.at(-1)!.position)), plain)).rejects.toThrow('the commit was refused')
+    refusing.mockRestore()
+    expect(db.inTransaction).toBe(false)
+    expect(underHome(db)).toBe(31)
+    expect(auto()).toBe(1000)
+    // And one a quit finishes, every task of it in one.
+    const answer = line.long(db, outlineEditSteps(ctx, making(30, first.rows.at(-1)!.position)), plain)
+    expect(db.inTransaction).toBe(true)
+    line.finish()
+    expect(db.inTransaction).toBe(false)
+    expect(auto()).toBe(1000)
+    expect((await answer).receipts).toHaveLength(30)
+    expect(underHome(db)).toBe(61)
   })
 
   it('runs in one go inside a transaction already open', async () => {

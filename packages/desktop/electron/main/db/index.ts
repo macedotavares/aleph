@@ -12,6 +12,13 @@ import { seedIfNeeded } from './seed.js'
 
 export const DB_FILENAME = 'index.db'
 
+/**
+ * The pages of the WAL from which a commit checkpoints it: SQLite's own
+ * default, named so the write line can put it back after a large write,
+ * whose commit leaves the checkpoint to a task of its own (EA15b part 4b,
+ * E44, `services/write-line.ts`).
+ */
+export const WAL_AUTOCHECKPOINT = 1000
 
 /** Every file SQLite creates for an index named `name`. */
 export function indexFiles(name: string = DB_FILENAME): string[] {

@@ -9,7 +9,12 @@
 // `LONG_ROWS` on, the session's write line runs it in slices: one
 // transaction held open across ticks, on the session's own connection, a
 // slice of steps a tick, the event loop turning between them, one commit at
-// the end, and a rollback of everything when a step throws.
+// the end, and a rollback of everything when a step throws. The commit is a
+// task of its own after the last slice, and the WAL's checkpoint another
+// after it (EA15b part 4b, E44): SQLite checkpoints inside the commit that
+// takes the WAL past `WAL_AUTOCHECKPOINT` pages, which was two thirds of a
+// large commit, so the line turns that off for its commit and checkpoints
+// in the next task, still held.
 //
 // Every other call waits its turn behind it, in the order made (`turn`): a
 // window's calls, a connection's, a capture's filing. An answer therefore
@@ -18,6 +23,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { LONG_WRITE_PROGRESS_MS, type LongWriteKind, type LongWriteProgress } from '@aleph/shared'
+import { WAL_AUTOCHECKPOINT } from '../db/index.js'
 import type { Ctx } from './context.js'
 
 /**
@@ -81,7 +87,7 @@ export interface WriteLineHooks {
 
 /** The large write running now. */
 interface Running {
-  /** Its next slice; with `rest`, every step left, in this task. */
+  /** Its next slice, then its commit, then its checkpoint; with `rest`, everything left, in this task. */
   tick(rest: boolean): void
   /** The slice the event loop holds, taken back when the rest runs at once. */
   scheduled: { immediate: NodeJS.Immediate } | { timeout: NodeJS.Timeout } | null
@@ -227,11 +233,25 @@ export class WriteLine {
       this.running = null
       if (!this.finishing) setImmediate(() => this.drain())
     }
+    /** The commits checkpoint the WAL again, as they do outside a large write. */
+    const checkpointsBack = (): void => {
+      try {
+        db.pragma(`wal_autocheckpoint = ${WAL_AUTOCHECKPOINT}`)
+      } catch (err) {
+        console.error("[org] the index's log could not be set to checkpoint again after a large write:", err)
+      }
+    }
+    /** The commit turned the WAL's checkpoint off, and nothing has put it back yet. */
+    let unchecked = false
     const fail = (err: unknown): void => {
       try {
         if (db.inTransaction) db.exec('ROLLBACK')
       } catch (rollback) {
         console.error('[org] a large write could not be rolled back:', rollback)
+      }
+      if (unchecked) {
+        unchecked = false
+        checkpointsBack()
       }
       try {
         hooks.end(false)
@@ -242,61 +262,91 @@ export class WriteLine {
       reject(err)
       leave()
     }
+    /** The steps' answer, once they ended: the commit follows in a task of its own, then the WAL's checkpoint in another (E44). */
+    let ended: { value: T } | null = null
+    /** The commit's end and its length, kept for the write's one log line, written once the checkpoint ran. */
+    let committed: { at: number; ms: number } | null = null
     run.tick = (rest: boolean): void => {
       if (run.scheduled !== null) {
         if ('immediate' in run.scheduled) clearImmediate(run.scheduled.immediate)
         else clearTimeout(run.scheduled.timeout)
         run.scheduled = null
       }
-      const start = performance.now()
-      // Steps for what the slice has left once its change set is paid for,
-      // and a little at least.
-      const share = rest ? Infinity : Math.max(Math.min(STEPS_LEAST_MS, this.sliceMs), this.sliceMs - lastChanged)
-      let r: IteratorResult<number, T>
-      try {
-        r = asCaller(() => {
-          let r = steps.steps.next()
-          while (r.done !== true && performance.now() - start < share) {
-            done = r.value
-            r = steps.steps.next()
-          }
-          return r
-        })
-        if (r.done !== true) done = r.value
-        // What the slice wrote is asked to be saved, and told to the windows, as a call's writes are.
-        const at = performance.now()
-        asCaller(() => hooks.changed())
-        lastChanged = performance.now() - at
-      } catch (err) {
-        return fail(err)
-      }
-      slices++
-      longest = Math.max(longest, performance.now() - start)
-      if (r.done !== true) {
-        report(false)
-        if (rest) return
+      /** The next task of the write: a slice, the commit or the checkpoint. */
+      const next = (): void => {
         run.scheduled = this.pauseMs > 0 ? { timeout: setTimeout(() => run.tick(false), this.pauseMs) } : { immediate: setImmediate(() => run.tick(false)) }
-        return
       }
-      const committing = performance.now()
+      if (ended === null) {
+        const start = performance.now()
+        // Steps for what the slice has left once its change set is paid for,
+        // and a little at least.
+        const share = rest ? Infinity : Math.max(Math.min(STEPS_LEAST_MS, this.sliceMs), this.sliceMs - lastChanged)
+        let r: IteratorResult<number, T>
+        try {
+          r = asCaller(() => {
+            let r = steps.steps.next()
+            while (r.done !== true && performance.now() - start < share) {
+              done = r.value
+              r = steps.steps.next()
+            }
+            return r
+          })
+          if (r.done !== true) done = r.value
+          // What the slice wrote is asked to be saved, and told to the windows, as a call's writes are.
+          const at = performance.now()
+          asCaller(() => hooks.changed())
+          lastChanged = performance.now() - at
+        } catch (err) {
+          return fail(err)
+        }
+        slices++
+        longest = Math.max(longest, performance.now() - start)
+        if (r.done !== true) {
+          report(false)
+          if (rest) return
+          return next()
+        }
+        ended = { value: r.value }
+        // The commit is the next task: run with the last slice, it took that task past the budget.
+        if (!rest) return next()
+      }
+      if (committed === null) {
+        const committing = performance.now()
+        try {
+          // The WAL's checkpoint leaves the commit: it is the task after this one.
+          unchecked = true
+          db.pragma('wal_autocheckpoint = 0')
+          db.exec('COMMIT')
+        } catch (err) {
+          return fail(err)
+        }
+        const now = performance.now()
+        committed = { at: now, ms: now - committing }
+        done = steps.total
+        try {
+          hooks.end(true)
+        } catch (err) {
+          console.error('[org] a large write could not be ended:', err)
+        }
+        // The line stays held through the checkpoint, so no call's commit pays for it.
+        if (!rest) return next()
+      }
+      const checkpointing = performance.now()
+      unchecked = false
+      checkpointsBack()
+      let checkpoint = ''
       try {
-        db.exec('COMMIT')
+        db.pragma('wal_checkpoint(PASSIVE)')
+        checkpoint = `, its checkpoint ${Math.round(performance.now() - checkpointing)} ms`
       } catch (err) {
-        return fail(err)
+        console.error("[org] the index's log could not be checkpointed after a large write:", err)
       }
-      const now = performance.now()
       console.log(
-        `[org] a large write (${steps.kind}, ${steps.total}) ran in ${slices} ${slices === 1 ? 'slice' : 'slices'} over ${Math.round(now - begun)} ms, ` +
-          `the longest ${Math.round(longest)} ms, its commit ${Math.round(now - committing)} ms`,
+        `[org] a large write (${steps.kind}, ${steps.total}) ran in ${slices} ${slices === 1 ? 'slice' : 'slices'} over ${Math.round(committed.at - begun)} ms, ` +
+          `the longest ${Math.round(longest)} ms, its commit ${Math.round(committed.ms)} ms${checkpoint}`,
       )
-      done = steps.total
-      try {
-        hooks.end(true)
-      } catch (err) {
-        console.error('[org] a large write could not be ended:', err)
-      }
       report(true)
-      resolve(r.value)
+      resolve(ended.value)
       leave()
     }
     this.running = run
