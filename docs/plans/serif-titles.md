@@ -10,7 +10,10 @@ below with the specs beside a title (`today-marker`, `hoisted-web-link`,
 `calendar-title-menu`, `continuous-calendar`). Two specs were corrected
 there: `serif-titles` measures today's day heading, since the first one in
 the stream sits above the window, and `today-marker` reads its drop at the
-cut the title draws. The phone's change waits for a build in Xcode.
+cut the title draws. The phone's change was built the same day: its 57
+tests pass in the simulator, a page's and a day's title draw in Aleph Title
+in both themes, and a tag chip on a title's line sits 0.67pt above its
+capitals' middle, inside 0.75. Installed on the iPhone.
 
 ## Your answers
 
