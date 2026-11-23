@@ -152,7 +152,12 @@ files would build. Anything the user makes must reach the files.
   the triggers and `touchedFiles` in `org-writer.ts`; a fact a heading's text
   reads from another block joins `SerializeModel.loadFiles`. Anything that
   reads the folder, its record, Aleph's copies or History's pending versions
-  lands a save in flight first (`settle` in `workspace-session.ts`).
+  lands a save in flight first (`settle` in `workspace-session.ts`). A large
+  save reads `touchedFiles` and `renderFiles` in the jobs process, and
+  `save-job.test.ts`, with `org-writer.test.ts`'s walk through the job, holds
+  it to a full render. A save rendered away from the main process asks, at
+  its landing and when `settle` stops it, whether a file it would write
+  changed outside Aleph (`save-away.test.ts`).
 - **A rename's catch-up** (`labels-catch-up.test.ts`, `labels-steps.test.ts`,
   and `org-writer.test.ts` before and after it): what reads the folder whole
   waits for `labels_behind` to empty as it waits for a save in flight, and no
@@ -170,7 +175,11 @@ files would build. Anything the user makes must reach the files.
 - **Long lists** (`list-window.test.ts`, `list-kept.test.ts`): a list past
   500 rows is read by window, and a new kind of list reads by window. A new
   sort key, or a write that changes one without naming its row, joins the
-  re-test in `services/list-kept.ts`.
+  re-test in `services/list-kept.ts`. A list's length and a row's count of
+  its own list are read from `list_rows` (`list-rows.test.ts`), which
+  triggers keep: a new read of how many rows a node has reads it; anything
+  that rests triggers for a bulk write fills it after (`fillListRows`); a new
+  walk of a write path holds it with `listRowsApart`.
 - **Filters** (`list-filter.test.ts` holds the kept rows to a fresh build
   after each write of a walk): a filtered list is kept in
   `services/list-filter.ts`.
@@ -195,6 +204,14 @@ files would build. Anything the user makes must reach the files.
   through the rules in `@aleph/shared`'s `outline-edits.ts`. A rule returns
   null for anything it can't make exactly; a gesture or a write path a rule
   reaches joins the test.
+- **A large write** (`services/write-line.test.ts`, `long-write.test.ts`): a
+  write whose size a selection or a tag's use sets is written as steps and
+  joins `LONG` in `ipc/index.ts`, and `write-line.test.ts` holds each one's
+  steps to its call in one go. A step never yields with a statement's
+  iterator open, and reads nothing through another connection. Anything in
+  the session that writes the index on a timer or an event waits while
+  `writing`. Anything that makes the window inert holds the caret's row
+  first (`lib/row-hold.ts`), so the row's blur runs nothing.
 - **Devices in step** (`document/document.test.ts`, `devices.test.ts`,
   `writer-role.test.ts`): a table, column or rule the files gain that the
   document must keep joins the reader, and the write that changes it the
@@ -210,7 +227,12 @@ files would build. Anything the user makes must reach the files.
   heading shape a load gains joins the corpus (`org-sync/corpus/`) and the
   reload's edits. A file changed outside Aleph is never written over (LR1,
   `docs/plans/live-reload.md`): a watch reloads it in place. A new place the
-  reload reads another file's blocks joins its asks (`NeedFiles`).
+  reload reads another file's blocks, or what a part of a file leaves out,
+  asks for the file (`NeedFiles`); `reload.test.ts`'s walk by file reads every
+  changed file in part, and a heading shape or pass the load gains joins its
+  edits. Anything in the session that writes the folder or reads it whole
+  waits while a changed file is being read (`reading`), as it waits for
+  `taking` (`found-reload.test.ts`).
 - **Writing from outside** (`packages/desktop/scripts/backlog.ts`): its
   writes skip rule §11's approval only because a session the user directs is
   the user's hand. A feature that writes the workspace from outside (the API
