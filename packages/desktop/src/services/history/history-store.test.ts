@@ -1,4 +1,4 @@
-import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, type DeletedTag, type DissolvedLibraryNode, type OutlineOp, type PasteReceipt, type ReplacedTag } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, type BlockWithPlacement, type DeletedTag, type DissolvedLibraryNode, type OutlineOp, type PasteReceipt, type ReplacedTag } from '@aleph/shared'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { historyStore } from './history-store.js'
 import { recordDeleteTag, recordDissolveLibraryNode, recordReplaceTag, setRawForRecord } from './record.js'
@@ -284,6 +284,40 @@ describe('historyStore', () => {
         await historyStore.redo()
         expect(sent.at(-1)).toEqual([
           { kind: 'move', placementId: 'p1', blockId: 'r1', from: { parentId: 'parent-a', position: 'a0' }, to: { parentId: 'parent-b', position: 'b0' }, fill: 'tok-1' },
+        ])
+      } finally {
+        historyStore.setReplayAtKey(() => false)
+      }
+    })
+
+    it('replays a Duplicate copied at the key: its rows taken away first on undo, brought back after their row on redo', async () => {
+      const sent: OutlineOp[][] = []
+      historyStore.setReplayAtKey((ops) => {
+        sent.push(ops)
+        return true
+      })
+      const made = (id: string, parentId: string, position: string): BlockWithPlacement => ({
+        block: { id, content: id, type: null, kind: null, createdAt: 0, updatedAt: 0 },
+        placement: { id: `p-${id}`, blockId: id, parentId, position, createdAt: 0, isReference: false },
+        placementCount: 1,
+        referenceCount: 1,
+      })
+      try {
+        const step = historyStore.recordStep(
+          'duplicate-rows',
+          [{ kind: 'pasteRows', receipt: { created: [{ blockId: 'c', placementId: 'p-c' }, { blockId: 'k', placementId: 'p-k' }], placed: [], restored: [], replaced: null, tagBlocks: [] } }],
+          null,
+        )!
+        step.rows = new Map([['p-c', made('c', 'home', 'a1')], ['p-k', made('k', 'c', 'a0')]])
+        await historyStore.undo()
+        expect(sent.at(-1)).toEqual([
+          { kind: 'trash', blockId: 'k', placementId: 'p-k', parentId: 'c', made: true },
+          { kind: 'trash', blockId: 'c', placementId: 'p-c', parentId: 'home', made: true },
+        ])
+        await historyStore.redo()
+        expect(sent.at(-1)).toEqual([
+          { kind: 'restore', blockId: 'c', placementId: 'p-c', parentId: 'home', position: 'a1' },
+          { kind: 'restore', blockId: 'k', placementId: 'p-k', parentId: 'c', position: 'a0' },
         ])
       } finally {
         historyStore.setReplayAtKey(() => false)

@@ -153,6 +153,7 @@ export const HANDLERS: Record<string, Handler> = {
   set_tag_extends: (c, x) => tagExtends.setTagExtends(c, a(x, 'tagId'), a(x, 'parents')),
   get_inherited_tag_fields: (c, x) => tagExtends.getInheritedTagFields(c, a(x, 'tag')),
   get_tag_task: (c, x) => tagTasks.getTagTask(c, a(x, 'tagId')),
+  list_task_tags: c => tagTasks.listTaskTags(c),
   set_tag_task: (c, x) => tagTasks.setTagTask(c, a(x, 'tagId'), a(x, 'setting')),
   undo_tag_task: (c, x) => tagTasks.undoTagTask(c, a(x, 'tagId'), a(x, 'receipt')),
   restore_task_fields: (c, x) => tagTasks.restoreTaskFields(c, a(x, 'snapshots')),

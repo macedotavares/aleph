@@ -276,6 +276,15 @@ export interface RowFacts {
    */
   fields: 'none' | 'shown' | 'held'
   /**
+   * A field its tags bind holds no value, wasn't taken off it, and fills as
+   * a tag comes: from the row above, where the field is switched on to
+   * (docs/plans/field-from-parent.md), or from its default (FD4). Present
+   * only then. A Duplicate at the key leaves such a row to the main process,
+   * whose copy fills the field as its tags come, and may tick its box
+   * (docs/plans/every-paste-at-the-key.md).
+   */
+  fills?: true
+  /**
    * Each node its text links to, with the tags it carries, in its order:
    * what each link's tint is drawn from (EA6, Question 3). Null for a node
    * in the trash, or one no block is: its link takes no tint.

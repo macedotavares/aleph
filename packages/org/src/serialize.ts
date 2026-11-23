@@ -27,7 +27,7 @@ import { flattenOrgLabel } from './links.js'
 import { noteBodyLines } from './note.js'
 import { srcBlockLines } from './src-block.js'
 import { quoteBlockLines } from './quote-block.js'
-import { taskKeywordPrefix } from './task-keyword.js'
+import { headingLine } from './heading-line.js'
 import { formatOrgTimestamp } from './timestamp.js'
 import {
   ANCHOR_IDS,
@@ -139,13 +139,10 @@ function renderBlock(
   const updatedAt = entry?.[2] ?? createdAt
 
   const tags = data.tags.get(blockId)
-  // EXACTLY two spaces. The reader takes one too, as Org does, but consumes
-  // exactly two when it finds them, so content ending in a space comes back.
-  const tagSuffix = tags && tags.length > 0 ? `  :${tags.join(':')}:` : ''
-  // Note the unconditional single space: empty content emits a trailing
-  // space. Stripping it breaks byte identity on every empty block, and Aleph
-  // creates empty blocks routinely (a fresh bullet has empty content).
-  // A task's keyword goes between the stars and the text (O8).
+  // Stripping the space after the stars on an empty heading breaks byte
+  // identity on every empty block, and Aleph creates empty blocks routinely
+  // (a fresh bullet has empty content). A task's keyword goes between the
+  // stars and the text (O8), and the tags after two spaces (`headingLine`).
   const task = data.taskStates.get(blockId)
   // A code block's heading has no text (C3): its code is the source block
   // after the drawer. Any other heading is one line, whatever reached it: a
@@ -156,7 +153,7 @@ function renderBlock(
   // quote block after the drawer.
   const isQuote = kind === QUOTE_KIND
   const text = isCode || isQuote ? '' : content.replaceAll('\n', ' ')
-  out.push(` ${taskKeywordPrefix(task)}${text}${tagSuffix}\n`)
+  out.push(`${headingLine(text, task, tags)}\n`)
   // When it was done (O8b), and when it is scheduled or due: Org's planning
   // line, directly under the heading and before the drawer, as Emacs writes
   // it.

@@ -524,6 +524,22 @@ describe('a change set names what each write changed', () => {
     expect(body.fields).toEqual(expect.arrayContaining([WRITE, STEP]))
     expect(body.globals).toEqual(expect.arrayContaining(['tag-settings', 'definitions']))
   })
+
+  // Whether a carrier's empty field fills as a tag comes (`RowFacts.fills`)
+  // follows its definition's default and its switch to take the row above's:
+  // a change to either names the carriers. A rename names only the field's
+  // holders, whose rows carry its name: not a carrier holding no value.
+  it("names a field's carriers when its default or its switch to take the row above's changes", () => {
+    const { ctx, changes } = session()
+    addTag(ctx, STEP, 'note')
+    changes.drain()
+    updatePropertyDefinition(ctx, STATUS, { fromParent: true })
+    expect(changes.drain()!.fields).toEqual(expect.arrayContaining([WRITE, STEP]))
+    updatePropertyDefinition(ctx, STATUS, { defaultValue: `[[id:${TODO}][Todo]]` })
+    expect(changes.drain()!.fields).toEqual(expect.arrayContaining([WRITE, STEP]))
+    updatePropertyDefinition(ctx, STATUS, { name: 'state' })
+    expect(changes.drain()!.fields).not.toContain(STEP)
+  })
 })
 
 /**

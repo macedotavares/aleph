@@ -36,9 +36,7 @@
 
 import { parseInverseFor, parsePartOfFor, type TagInverse, type TagPartOf } from './tag-field-settings.js'
 import { parseAliases } from './aliases.js'
-import { parseHeadingTags } from './heading-tags.js'
-import { parseSolePlacementHeading } from './links.js'
-import { parseTaskKeyword } from './task-keyword.js'
+import { readHeadingLine } from './heading-line.js'
 import { normalizeNote, unescapeNoteLine } from './note.js'
 import { isSrcEnd, readSrcBegin, readSrcLine } from './src-block.js'
 import { isQuoteBegin, isQuoteEnd, joinQuoteLines } from './quote-block.js'
@@ -374,26 +372,10 @@ export function parse(content: string, zone: string): OrgBlock[] {
         // would shift every block's drawer by one.
         if (hasBlock) push()
 
-        // The tags come off before the space after the stars does: on a
-        // heading with no text (`***   :tag:`, a tagged code block's), that
-        // space is the first of the two before the tags. The line is read
-        // whole, so a heading's last spaces are its text's, as the writer
-        // wrote them (2026-11-14): a row saved ending in a space loads so.
-        const { content: tagless, tags } = parseHeadingTags(line.slice(stars))
-        const headingText = trimStart(tagless)
-        // The task keyword comes first on the heading, before its text (O8).
-        const { task, content: headingContent } = parseTaskKeyword(headingText)
+        const { content: headingContent, task, tags } = readHeadingLine(line.slice(stars))
         cur = emptyAccum()
         cur.level = stars
-        // A heading that is one link and spaces loads as the link alone, as
-        // a save stores it (`updateBlock`): text that differs from one link
-        // only by invisible spaces wore a clone's look while behaving as a
-        // wrapper (Xavier's trailing space, 2026-10-02). Any other heading
-        // keeps its last spaces.
-        cur.content =
-          headingContent !== headingContent.trim() && parseSolePlacementHeading(headingContent) !== null
-            ? headingContent.trim()
-            : headingContent
+        cur.content = headingContent
         cur.tags = tags
         cur.task = task
         inProps = false

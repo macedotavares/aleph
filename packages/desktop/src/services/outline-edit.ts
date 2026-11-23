@@ -4,7 +4,7 @@
 // applies it in one transaction. A refusal reads the lists again, so the
 // rows go back where the main process keeps them, and the step goes.
 
-import { contentKind, withFillTokens, type BlockWithPlacement, type OutlineEdit, type OutlineEditAnswer, type OutlineOp } from '@aleph/shared'
+import { contentKind, restoredOwnLists, withFillTokens, type BlockWithPlacement, type OutlineEdit, type OutlineEditAnswer, type OutlineOp } from '@aleph/shared'
 import type { EditLanding } from '../contexts/DataVersion.js'
 import { bridgeEditRows, bridgeLandEdit, bridgeSettleEdit } from './data-version-bridge.js'
 import { historyStore } from './history/history-store.js'
@@ -91,7 +91,9 @@ export function editAtKey(made: AtKey): boolean {
  * lists read again show where the rows are.
  */
 export function replayAtKey(ops: OutlineOp[], rows: ReadonlyMap<string, BlockWithPlacement>, primaryBlockId: string | null, refused: () => void): boolean {
-  const seq = bridgeLandEdit(ops, new Map(), { made: rows })
+  // A redo of rows made at the key (a Duplicate's copy and its rows): the
+  // undo unmounted the copy's own list, so its rows land in an empty one.
+  const seq = bridgeLandEdit(ops, restoredOwnLists(ops, rows), { made: rows })
   if (seq === null) return false
   send({ ops }, seq, primaryBlockId, () => {}, refused)
   return true
@@ -172,6 +174,13 @@ function commandOf(op: OutlineOp): Command {
     case 'restore':
       // An edit made at the key never restores; an undo replays it.
       return { kind: 'restoreFromTrash', blockId: op.blockId }
+    case 'copy':
+      // Undo takes every row the copy made away, its rows first; redo brings
+      // them back with the same ids (`replayOps`, or `undoPasteRows`).
+      return {
+        kind: 'pasteRows',
+        receipt: { created: op.made.map(({ blockId, placementId }) => ({ blockId, placementId })), placed: [], restored: [], replaced: null, tagBlocks: [] },
+      }
     case 'unwrap':
       return {
         kind: 'convertToClone',

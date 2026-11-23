@@ -203,7 +203,9 @@ that shows something new subscribes to the topics the map notifies, says what a
 list of entries shows (`useShowBlocks`), and registers with the window's check
 (`useShownCheck`, `lib/shown-check.ts`), which the e2e harness runs. A list's
 rows bring what they draw (`RowFacts`: their counts, fields, own list and the tags
-of the nodes their links point at), so a row reads nothing as it mounts: a new read
+of the nodes their links point at, and whether an empty field fills as a tag comes,
+which a field's fill settings name its carriers for, `fillSetting`), so a row reads
+nothing as it mounts: a new read
 that lists blocks gives its rows the same (`completeRows`), and `row-facts.test.ts`
 holds each fact to the read it replaces; a row with no list reads its own.
 
@@ -336,7 +338,10 @@ runs it through the same services in one transaction and refuses it whole when
 the window's rows were stale. A rule returns null for anything it can't make
 exactly, and the gesture goes the way above. `outline-edit.test.ts` holds each
 rule to the main process's read over a random walk: a gesture or a write path a
-rule reaches joins it.
+rule reaches joins it. A Duplicate of rows a plain copy leaves (tags, fields,
+dates, a view) goes as one copy op (`copyEdit`, `CopyOp`), which the main process
+runs through the paste's own code (`copyRowsAt` in `paste-rows.ts`) with the
+window's ids, positions and time (`docs/plans/every-paste-at-the-key.md`).
 
 ## A large write of your own
 

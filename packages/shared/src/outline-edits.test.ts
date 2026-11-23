@@ -6,6 +6,7 @@ import {
   configRowOf,
   configSplitEdit,
   configSplitRefused,
+  copyEdit,
   idLinks,
   indentEdit,
   linesEdit,
@@ -14,6 +15,7 @@ import {
   movesInsideItself,
   outdentEdit,
   removeEdit,
+  restoredOwnLists,
   rowsEdit,
   rowsMovedBy,
   slotEdit,
@@ -24,9 +26,12 @@ import {
 } from './outline-edits.js'
 import type { BlockWithPlacement, RowFacts } from './types/block.js'
 import type { TaskState } from './types/block.js'
-import type { MadeUnder } from './types/outline-edit.js'
+import type { MadeUnder, OutlineOp } from './types/outline-edit.js'
 import { FIELDS_KIND, TEMPLATE_KIND } from './types/block.js'
 import { PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID } from './constants/index.js'
+
+/** No tag makes tasks, as read. */
+const NO_TASK_TAGS: ReadonlySet<string> = new Set()
 
 const facts = (children: number, total = 0, done = 0): RowFacts => ({ places: 1, children, tasks: { done, total }, fields: 'none', links: {} })
 
@@ -660,5 +665,145 @@ describe('a configuration row at the key', () => {
     expect(slotEdit(fields, null, made)).toBeNull()
     expect(slotEdit(container('template', TEMPLATE_KIND, 0), null, made)!.edit.ops).toHaveLength(1)
     expect(slotEdit(row('plain', 'book', 'a0', { facts: facts(0) }), null, made)).toBeNull()
+  })
+})
+
+// A Duplicate of rows a plain copy leaves (docs/plans/every-paste-at-the-key.md):
+// copied whole, as the main process's copy reads back.
+describe('a Duplicate copied whole at the key', () => {
+  // A row's heading as a load reads it back: as written, here.
+  const asWritten = (content: string, task: TaskState | null, tags: readonly string[]) => ({ content, task, tags: [...tags] })
+  let n = 0
+  const ids = () => ({ blockId: `n${++n}`, placementId: `pn${n}` })
+  const tagged = (): BlockWithPlacement => ({
+    ...row('t', 'home', 'a0', { facts: { ...facts(1, 1, 1), fields: 'held', links: { person: ['pessoa'] }, dated: true, origin: 'phone', changedBy: 'mcp Claude', madeAt: 'day' } }),
+    block: { id: 't', content: 'Trip with [[id:person][Ana]]', type: null, kind: null, createdAt: 0, updatedAt: 5, aliases: ['Voyage'], task: 'done', closedAt: 1_790_000_123_456 },
+    tags: ['trip'],
+    placementCount: 3,
+    referenceCount: 4,
+    propValueRefCount: 1,
+    isClone: true,
+  })
+  const kid = row('k', 't', 'a0', { task: 'done', facts: facts(0) })
+  const slot = { parentId: 'home', lower: 'a0', upper: 'a1', replace: null }
+
+  it('copies a tagged row with its fields, dates and rows: one place of its own, its Library entry, nothing linking to it', () => {
+    const made = copyEdit(slot, [tagged()], (id) => (id === 't' ? [kid] : undefined), ids, 1_800_000_000_000, asWritten, NO_TASK_TAGS)!
+    expect(made.edit.ops).toHaveLength(1)
+    const op = made.edit.ops[0]!
+    expect(op.kind).toBe('copy')
+    const copy = made.rows!.get(made.top[0]!.placementId)!
+    expect(copy.block).toEqual({ id: made.top[0]!.blockId, content: 'Trip with [[id:person][Ana]]', type: 'link', kind: null, createdAt: 1_800_000_000_000, updatedAt: 1_800_000_000_000, task: 'done', closedAt: 1_790_000_100_000 })
+    expect([copy.placementCount, copy.referenceCount, copy.propValueRefCount, copy.isClone, copy.tags]).toEqual([2, 1, 0, false, ['trip']])
+    // Its rows are counted in as they're made; the app that changed it and the place it was made stay with the source.
+    expect(copy.facts).toEqual({ places: 1, children: 0, tasks: { done: 0, total: 0 }, fields: 'held', links: { person: ['pessoa'] }, dated: true, origin: 'phone' })
+    const lists = applyOutlineOps(new Map([['home', [tagged()]], ...made.lists]), made.edit.ops, made.rows)
+    expect(lists.get('home')!.map((r) => [r.block.id, r.facts?.children, r.facts?.tasks])).toEqual([['t', 1, { done: 1, total: 1 }], [made.top[0]!.blockId, 1, { done: 1, total: 1 }]])
+    expect(lists.get(made.top[0]!.blockId)!.map((r) => r.block.content)).toEqual(['k'])
+  })
+
+  it('takes the text as its heading loads it back, and leaves one that loads with another box or tags to the main process', () => {
+    const trimmed = (content: string, task: TaskState | null, tags: readonly string[]) => ({ content: content.trimStart(), task, tags: [...tags] })
+    const spaced = { ...row('s', 'home', 'a0', { facts: facts(0) }), block: { id: 's', content: ' lead', type: null, kind: null, createdAt: 0, updatedAt: 0 } }
+    const made = copyEdit(slot, [spaced], () => undefined, ids, 1, trimmed, NO_TASK_TAGS)!
+    expect(made.rows!.get(made.top[0]!.placementId)!.block.content).toBe('lead')
+    const keyword = (content: string, task: TaskState | null, tags: readonly string[]) => ({ content, task: 'todo' as const, tags: [...tags] })
+    expect(copyEdit(slot, [spaced], () => undefined, ids, 1, keyword, NO_TASK_TAGS)).toBeNull()
+  })
+
+  it('leaves to the main process a row whose tag fields are empty or one fills, a view over rows, a link to a node gone, unread rows, and a row under the top placed elsewhere', () => {
+    const one = (more: Partial<BlockWithPlacement>, f: Partial<RowFacts> = {}) => ({ ...row('x', 'home', 'a0', { facts: { ...facts(0), ...f } }), ...more })
+    expect(copyEdit(slot, [one({ tags: ['trip'] }, { fields: 'shown' })], () => undefined, ids, 1, asWritten, NO_TASK_TAGS)).toBeNull()
+    // A field that fills as the copy's tags come, beside one holding a value
+    // (the walk's finding of 2026-11-20); without it, the same row copies.
+    expect(copyEdit(slot, [one({ tags: ['trip'] }, { fields: 'held', fills: true })], () => undefined, ids, 1, asWritten, NO_TASK_TAGS)).toBeNull()
+    expect(copyEdit(slot, [one({ tags: ['trip'] }, { fields: 'held' })], () => undefined, ids, 1, asWritten, NO_TASK_TAGS)).not.toBeNull()
+    expect(copyEdit(slot, [one({ block: { id: 'x', content: 'x', type: null, kind: null, createdAt: 0, updatedAt: 0, view: { sort: { by: 'text', propertyId: null, desc: false }, groupPropertyId: null, hideDone: false, showFields: null, showPath: false } } }, { children: 1 })], () => [kid], ids, 1, asWritten, NO_TASK_TAGS)).toBeNull()
+    expect(copyEdit(slot, [one({}, { links: { gone: null } })], () => undefined, ids, 1, asWritten, NO_TASK_TAGS)).toBeNull()
+    expect(copyEdit(slot, [tagged()], () => undefined, ids, 1, asWritten, NO_TASK_TAGS)).toBeNull()
+    expect(copyEdit(slot, [tagged()], () => [{ ...kid, placementCount: 2 }], ids, 1, asWritten, NO_TASK_TAGS)).toBeNull()
+    // And a parent whose tags give a row made there a tag.
+    const under = { tags: ['item'], task: null, placementCount: 2, propValueRefCount: 0, referenceCount: 1, isClone: false, facts: { places: 1, fields: 'none' as const, children: 0, tasks: { done: 0, total: 0 } }, givesTags: false, reads: [] }
+    expect(copyEdit({ ...slot, under }, [one({ tags: ['trip'] }, { fields: 'held' })], () => undefined, ids, 1, asWritten, NO_TASK_TAGS)).toBeNull()
+  })
+
+  // facts.children counts the rows a view shows: one that hides them all reads 0,
+  // while the main process's copy copies every row it holds.
+  it('leaves to the main process a row whose view hides its done rows, even with none shown', () => {
+    const hiding = { ...row('h', 'home', 'a0', { facts: facts(0) }), block: { id: 'h', content: 'h', type: null, kind: null, createdAt: 0, updatedAt: 0, view: { sort: null, groupPropertyId: null, hideDone: true, showFields: null, showPath: false } } }
+    expect(copyEdit(slot, [hiding], () => [], ids, 1, asWritten, NO_TASK_TAGS)).toBeNull()
+  })
+
+  it('leaves to the main process a row whose filter may hide its rows, even with none shown', () => {
+    const where = { filter: null }
+    const filtered = { ...row('f', 'home', 'a0', { facts: facts(0) }), block: { id: 'f', content: 'f', type: null, kind: null, createdAt: 0, updatedAt: 0, view: { sort: null, groupPropertyId: null, hideDone: false, showFields: null, showPath: false, where } } }
+    expect(copyEdit(slot, [filtered], () => [], ids, 1, asWritten, NO_TASK_TAGS)).toBeNull()
+  })
+
+  // A row its tags make a task with its box taken off: the main process's
+  // copy gives it a box back as its tags come, so it stays the main process's.
+  it('leaves to the main process a row its tags make a task, with its box taken off', () => {
+    const boxless = { ...row('b', 'home', 'a0', { facts: { ...facts(0), fields: 'held' as const } }), tags: ['trip'] }
+    expect(copyEdit(slot, [boxless], () => [], ids, 1, asWritten, new Set(['trip']))).toBeNull()
+    // Before the tags that make tasks are read, any tagged row with no box.
+    expect(copyEdit(slot, [boxless], () => [], ids, 1, asWritten, null)).toBeNull()
+    // Below the top too.
+    const parent = { ...row('p', 'home', 'a0', { facts: facts(1) }), tags: ['plan'] , facts: { ...facts(1), fields: 'held' as const } }
+    const under = { ...row('u', 'p', 'a0', { facts: facts(0) }), tags: ['trip'] }
+    expect(copyEdit(slot, [parent], (id) => (id === 'p' ? [under] : undefined), ids, 1, asWritten, new Set(['trip']))).toBeNull()
+    // With its box, or with tags that make no task, it copies at the key.
+    expect(copyEdit(slot, [{ ...boxless, block: { ...boxless.block, task: 'todo' as const } }], () => [], ids, 1, asWritten, new Set(['trip']))).not.toBeNull()
+    expect(copyEdit(slot, [boxless], () => [], ids, 1, asWritten, new Set(['chore']))).not.toBeNull()
+  })
+
+  it('still copies a row whose view only shows fields, with no rows', () => {
+    const showing = { ...row('v', 'home', 'a0', { facts: facts(0) }), block: { id: 'v', content: 'v', type: null, kind: null, createdAt: 0, updatedAt: 0, view: { sort: null, groupPropertyId: null, hideDone: false, showFields: ['p'], showPath: false } } }
+    expect(copyEdit(slot, [showing], () => [], ids, 1, asWritten, NO_TASK_TAGS)).not.toBeNull()
+  })
+})
+
+// A redo of rows made at the key (history-store's replayOps): each row
+// brought back in the order made. After the undo nothing on screen holds
+// the copy's own list, so the rows under it land in the empty list
+// `restoredOwnLists` gives, in the redo's frame.
+describe('a redo of rows made at the key', () => {
+  let n = 0
+  const ids = () => ({ blockId: `r${++n}`, placementId: `pr${n}` })
+  const redoOf = (rows: ReadonlyMap<string, BlockWithPlacement>): OutlineOp[] =>
+    [...rows.values()].map((r) => ({ kind: 'restore' as const, blockId: r.block.id, placementId: r.placement.id, parentId: r.placement.parentId, position: r.placement.position }))
+  const source = row('s', 'home', 'a0', { facts: facts(1) })
+  const kid = row('k', 's', 'a0', { facts: facts(0) })
+  const slot = { parentId: 'home', lower: 'a0', upper: null, replace: null }
+  const asWritten = (content: string, task: TaskState | null, tags: readonly string[]) => ({ content, task, tags: [...tags] })
+
+  it("brings a Duplicate's copy back with its rows under it, counted", () => {
+    const made = copyEdit(slot, [{ ...source, tags: ['trip'], facts: { ...facts(1), fields: 'held' } }], (id) => (id === 's' ? [kid] : undefined), ids, 1, asWritten, NO_TASK_TAGS)!
+    const redo = redoOf(made.rows!)
+    const undone = new Map([['home', [source]]])
+    // Without them, the copy's rows land nowhere.
+    expect(applyOutlineOps(undone, redo, made.rows).has(made.top[0]!.blockId)).toBe(false)
+    const out = applyOutlineOps(new Map([...undone, ...restoredOwnLists(redo, made.rows!)]), redo, made.rows)
+    expect(out.get(made.top[0]!.blockId)!.map((r) => r.block.content)).toEqual(['k'])
+    expect(out.get('home')!.map((r) => [r.block.content, r.facts?.children])).toEqual([['s', 1], ['s', 1]])
+  })
+
+  it('brings a plain Duplicate of a row with rows back with its rows under it', () => {
+    const node = (content: string, children: import('./outline-edits.js').PastedNode[] = []) => ({ content, note: '', task: null, closedAt: null, links: {}, children })
+    const made = rowsEdit(slot, [node('s', [node('k', [node('kk')])])], ids, 1)!
+    const redo = redoOf(made.rows!)
+    const own = restoredOwnLists(redo, made.rows!)
+    expect([...own.keys()]).toEqual([made.top[0]!.blockId, redo[1]!.kind === 'restore' ? redo[1]!.blockId : ''])
+    const out = applyOutlineOps(new Map([['home', [source]], ...own]), redo, made.rows)
+    expect(out.get(made.top[0]!.blockId)!.map((r) => [r.block.content, r.facts?.children])).toEqual([['k', 1]])
+  })
+
+  it('gives no list for a row brought back that holds rows of its own', () => {
+    const trashed = row('t', 'home', 'a1', { facts: facts(2) })
+    const under = row('u', 't', 'a0', { facts: facts(0) })
+    const ops: OutlineOp[] = [
+      { kind: 'restore', blockId: 't', placementId: 'p-t', parentId: 'home', position: 'a1' },
+      { kind: 'restore', blockId: 'u', placementId: 'p-u', parentId: 't', position: 'a0' },
+    ]
+    expect(restoredOwnLists(ops, new Map([['p-t', trashed], ['p-u', under]])).size).toBe(0)
   })
 })

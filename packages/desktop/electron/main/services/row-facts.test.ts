@@ -12,11 +12,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { generateKeyBetween } from '@aleph/shared'
-import { HOME, PROJECT, SCENARIOS, SOURCE, STEP, seeded, walkOps, type Check } from '../../../test-support/writer-workspace.js'
+import { DIRECTOR, HOME, PROJECT, SCENARIOS, SOURCE, STATUS, STEP, WRITE, seeded, walkOps, type Check } from '../../../test-support/writer-workspace.js'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import type { BlockWithPlacement } from '@aleph/shared'
-import { createBlock, getBlock, getBlockProperties, getPlaceCount, getReferenceCount, getRenderingCount, readTaggedWindow } from './blocks.js'
+import { addTagProperty, createBlock, getBlock, getBlockProperties, getPlaceCount, getReferenceCount, getRenderingCount, hideBlockField, readTaggedWindow, removePropertyValue, updatePropertyDefinition } from './blocks.js'
 import type { Ctx } from './context.js'
 import { getBlockReferences, getChildren, getChildrenOf, getInverseRelations, getPinnedBlocks, getUnlinkedMentions, isListedClonePlacement } from './placements.js'
 import { stampMadeAt } from './places.js'
@@ -86,6 +86,7 @@ function factsRead(ctx: Ctx, id: string) {
   return {
     places: getPlaceCount(ctx, id),
     fields,
+    ...(props.some(p => p.source === 'tag' && p.hidden !== true && p.values.length === 0 && p.propertyId !== null && fillsAsTagged(p.propertyId)) ? { fills: true } : {}),
     children: own.length,
     tasks: countTasks(own),
     links: linksRead(id),
@@ -93,6 +94,16 @@ function factsRead(ctx: Ctx, id: string) {
     ...(datedRead(id) ? { dated: true } : {}),
     ...originRead(id),
   }
+}
+
+/**
+ * Whether a field fills as a tag comes, by its definition's own row: from
+ * the row above where switched on, or a default, neither when a variable
+ * sets it (`fillFromParent`, `applyFieldDefaults`).
+ */
+function fillsAsTagged(propertyId: string): boolean {
+  const def = db.prepare('SELECT from_parent, default_value, set_by FROM property_definitions WHERE id = ?').get(propertyId) as { from_parent: number; default_value: string | null; set_by: string | null } | undefined
+  return def !== undefined && def.set_by === null && (def.from_parent === 1 || (def.default_value !== null && def.default_value !== ''))
 }
 
 /** Where the block came from, who changed it (F6), and the place it was made in, by its own row. */
@@ -204,6 +215,36 @@ describe("a row's facts are the reads they replace", () => {
     }
     expect([...seen].sort()).toEqual(['held', 'none', 'shown'])
   }, 120_000)
+
+  // A field empty beside one holding a value, which fills as a tag comes
+  // (`RowFacts.fills`): a Duplicate at the key leaves the row to the main
+  // process, whose copy fills it (docs/plans/every-paste-at-the-key.md).
+  it('when a field that fills as a tag comes is empty beside one holding a value', () => {
+    const ctx = ctxOf()
+    const fills = () => getChildrenOf(ctx, [HOME])[0]!.find(r => r.block.id === WRITE)?.facts?.fills
+    const check = (label: string) => {
+      const wrong = [...wrongFacts(ctx), ...wrongEntries(ctx)]
+      if (wrong.length > 0) expect.fail(`${label}:\n  ${wrong.join('\n  ')}`)
+    }
+    // #task binds status, which the row holds, and director, empty.
+    addTagProperty(ctx, 'task', DIRECTOR)
+    expect(fills()).toBeUndefined()
+    check('director bound, empty, no default')
+    updatePropertyDefinition(ctx, DIRECTOR, { defaultValue: 'Wong' })
+    expect(fills()).toBe(true)
+    check('director with a default')
+    hideBlockField(ctx, WRITE, DIRECTOR)
+    expect(fills()).toBeUndefined()
+    check('director taken off the row')
+    // Status switched on to take the row above's, and emptied.
+    updatePropertyDefinition(ctx, STATUS, { fromParent: true })
+    expect(fills()).toBeUndefined()
+    check('status switched on, holding a value')
+    const status = getBlockProperties(ctx, WRITE).find(p => p.propertyId === STATUS)!
+    for (const v of status.values) removePropertyValue(ctx, v.id)
+    expect(fills()).toBe(true)
+    check('status switched on, empty')
+  })
 
   it('after a row is stamped with the place it was made in', () => {
     const ctx = ctxOf()

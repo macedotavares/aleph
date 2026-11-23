@@ -53,10 +53,12 @@ import {
   type MoveOp,
   type OutlineEdit,
   type PasteSlot,
+  type RowFacts,
   type PastedNode,
   type TaskState,
   isNoView,
   rowsEdit,
+  copyEdit,
   withFillTokens,
   configRowOf,
   configSplitRefused,
@@ -69,17 +71,19 @@ import {
 } from '@aleph/shared'
 import { letGo } from '../../../test-support/let-go.js'
 import { DIRECTOR, DONE, FILM, HOME, PERSON, PROJECT, SOURCE, STATUS, STEP, TASK, TODO, seeded, walkOps } from '../../../test-support/writer-workspace.js'
-import { normalizeNote } from '@aleph/org'
+import { headingAsLoaded, normalizeNote } from '@aleph/org'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import type { Ctx } from './context.js'
 import { applyOutlineEdit, madeUnder, previewOutlineEdit } from './outline-edit.js'
 import { childTagsUnder, setTagChildTag } from './tag-children.js'
-import { setTagTask } from './tag-tasks.js'
+import { listTaskTags, setTagTask } from './tag-tasks.js'
 import { wrapperFor } from '../../../src/lib/clone-wrapper.js'
-import { createPlacement, getChildren, movePlacement } from './placements.js'
+import { createPlacement, getChildren, getChildrenOf, movePlacement } from './placements.js'
+import { duplicateRows } from './paste-rows.js'
+import { batchFieldFacts } from './row-facts.js'
 import { isTagBlock } from './tag-containers.js'
-import { addPropertyValue, addTag, addTagProperty, createBlock, ensureTagContainer, findOrCreateTagBlock, getBlockProperties, getPlaceCount, removePropertyValue, updatePropertyDefinition } from './blocks.js'
+import { addPropertyValue, addTag, addTagProperty, createBlock, ensureTagContainer, findOrCreateTagBlock, getBlockProperties, getPlaceCount, removePropertyValue, setBlockNote, setTaskState, updatePropertyDefinition } from './blocks.js'
 import { fillValueId } from './field-from-parent.js'
 import { reconcileAllLibraryFiling } from './library-filing.js'
 import { settleTrashHeld } from './trash-held.js'
@@ -212,6 +216,10 @@ function touchedBy(edit: OutlineEdit): { placements: Set<string>; blocks: Set<st
   const blocks = new Set<string>()
   const moved = new Set<string>()
   for (const op of edit.ops) {
+    if (op.kind === 'copy') {
+      for (const m of op.made) placements.add(m.placementId)
+      continue
+    }
     if (op.kind === 'text' || op.kind === 'note' || op.kind === 'task') blocks.add(op.blockId)
     else placements.add(op.kind === 'unwrap' ? op.newPlacementId : op.placementId)
     if (op.kind === 'move') moved.add(op.placementId)
@@ -291,11 +299,20 @@ function fillsOf(edit: OutlineEdit): Map<string, string[]> {
   return out
 }
 
-/** The window's lists with the filled blocks' rows as their change set lands them: a field holds a value. */
+/**
+ * The window's lists with the filled blocks' rows as their change set lands
+ * them: a field holds a value, and a field left to fill (`RowFacts.fills`)
+ * is as the block's read has it.
+ */
 function withFilled(window: Map<string, BlockWithPlacement[]>, fills: ReadonlyMap<string, string[]>): Map<string, BlockWithPlacement[]> {
   if (fills.size === 0) return window
+  const still = batchFieldFacts(ctxOf(), [...fills.keys()]).fills
+  const landed = (facts: RowFacts, id: string): RowFacts => {
+    const { fills: _fills, ...rest } = facts
+    return { ...rest, fields: 'held', ...(still.has(id) ? { fills: true as const } : {}) }
+  }
   return new Map(
-    [...window].map(([key, rows]) => [key, rows.map((r) => (fills.has(r.block.id) && r.facts !== undefined ? { ...r, facts: { ...r.facts, fields: 'held' as const } } : r))]),
+    [...window].map(([key, rows]) => [key, rows.map((r) => (fills.has(r.block.id) && r.facts !== undefined ? { ...r, facts: landed(r.facts, r.block.id) } : r))]),
   )
 }
 
@@ -413,10 +430,17 @@ function hiddenOf(key: string): readonly string[] | undefined {
  */
 function tiesMadeBy(edit: OutlineEdit): string[] {
   const out: string[] = []
-  for (const op of edit.ops) {
-    if (op.kind !== 'create' && op.kind !== 'move') continue
-    const parentId = op.kind === 'create' ? op.parentId : op.to.parentId
-    const position = op.kind === 'create' ? op.position : op.to.position
+  const placed = edit.ops.flatMap((op) =>
+    op.kind === 'copy'
+      ? op.made
+      : op.kind === 'create'
+        ? [{ parentId: op.parentId, position: op.position, placementId: op.placementId }]
+        : op.kind === 'move'
+          ? [{ parentId: op.to.parentId, position: op.to.position, placementId: op.placementId }]
+          : [],
+  )
+  for (const op of placed) {
+    const { parentId, position } = op
     const tied = db
       .prepare(
         'SELECT p.block_id FROM placements p WHERE p.parent_id = ? AND p.position = ? AND p.id != ? AND p.block_id NOT IN (SELECT block_id FROM trash)',
@@ -587,6 +611,15 @@ function written(): unknown {
 // under PERSON, whom its fields hold, goes into a wrapper with no status to
 // lend, where it filled from PERSON's before.
 const FILLED_AT_LEAST = 1
+
+/** Tasks with dates on their planning line, one repeating, for the copies' walk. */
+const DATED = [
+  ['TODO Call the bank', 'SCHEDULED: <2026-11-23 Mon>', 'fd100000-0000-4000-a000-000000000001'],
+  ['TODO Water the plants', 'SCHEDULED: <2026-11-23 Mon +1w>', 'fd100000-0000-4000-a000-000000000002'],
+  ['Hand in the form', 'DEADLINE: <2026-11-27 Fri>', 'fd100000-0000-4000-a000-000000000003'],
+]
+  .map(([title, planning, id]) => `*** ${title}\n${planning}\n:PROPERTIES:\n:ID: ${id}\n:CREATED: [2026-09-30 Wed 12:00]\n:END:\n`)
+  .join('')
 
 describe('a gesture made at the key', () => {
   it('lands in the window as the main process holds it, over the random walk', async () => {
@@ -1132,6 +1165,200 @@ describe('a gesture made at the key', () => {
   // About 105 s alone since the rows made under tags giving tags joined it
   // (75 s before); beside the writer's walk in the full suite, three times that.
   }, 450_000)
+
+  // A Duplicate of rows a plain copy leaves (docs/plans/every-paste-at-the-key.md):
+  // copied whole (`copyEdit`), every row read back as the window made it,
+  // over a walk of its own on the writer's workspace with dated tasks added,
+  // rows tagged, given values and views as it goes, and a tag whose
+  // Template seeds rows. Its own walk, so the walk above keeps its path.
+  // Since the review of 2026-11-20 it meets every kind `copyEdit` takes or
+  // leaves: #task making tasks (its box taken off some rows), views hiding
+  // done rows or filtering them, #trip binding a field with a default beside
+  // one holding a value, and two sibling rows copied at once. A row the rules
+  // leave to the main process is checked to be one they name: since
+  // 2026-11-23 a row with a field that fills as its copy's tags come
+  // (`RowFacts.fills`) among them.
+  it('lands a Duplicate of rows a plain copy leaves, copied whole, as the main process holds it, over a walk of its own', async () => {
+    db.close()
+    db = openDatabase(join(dir, 'copies'))
+    loadWorkspace(db, SOURCE.replace('** Calendar\n', DATED + '** Calendar\n'))
+    const ctx = ctxOf()
+    const random = seeded(0xd0c5)
+    const { ops, at, pick } = walkOps(ctx, random, { tagSettings: false })
+    updatePropertyDefinition(ctx, STATUS, { fromParent: true })
+    for (const [row, option, name] of [[PROJECT, DONE, 'Done'], [STEP, TODO, 'Todo'], [PERSON, TODO, 'Todo'], [FILM, DONE, 'Done']] as const) {
+      addTag(ctx, row, 'task')
+      const field = getBlockProperties(ctx, row).find((p) => p.propertyId === STATUS)
+      if (field !== undefined && field.values.length === 0) addPropertyValue(ctx, field, name, option)
+    }
+    // A #trip seeds two rows from its Template: a tagged row's copies come with it.
+    const trip = findOrCreateTagBlock(ctx, 'trip', 1_790_000_000_000)
+    const template = ensureTagContainer(ctx, trip, TEMPLATE_KIND, 1_790_000_000_000)
+    createBlock(ctx, 'Pack', null, template, 'a0')
+    createBlock(ctx, 'Book', null, template, 'a1')
+    // #trip binds status and director, director with a default: a row
+    // holding a status and no director is 'held', and the copy's tag would
+    // give it the default (FD4), so it stays the main process's.
+    addTagProperty(ctx, 'trip', STATUS)
+    updatePropertyDefinition(ctx, DIRECTOR, { defaultValue: 'Wong' })
+    addTagProperty(ctx, 'trip', DIRECTOR)
+    // #task (and #note, extending it) makes tasks, its box onto status.
+    setTagTask(ctx, TASK, { mode: 'on', fieldId: STATUS, doneId: DONE, todoId: TODO })
+    // The review's kinds draw from a seed of their own, so the walk's own
+    // picks keep their path.
+    const more = seeded(0xd0c6)
+    const views: Array<BlockView | null> = [
+      { sort: null, groupPropertyId: null, hideDone: true, showFields: null, showPath: false },
+      { sort: null, groupPropertyId: null, hideDone: false, showFields: null, showPath: false, where: { filter: { kind: 'text', text: 'Note' } } },
+      null,
+    ]
+    const outline = () => [...everyList(ctx).values()].flat().filter((r) => outlineRow(r) && (r.block.kind ?? null) === null)
+    const counts = { copied: 0, tagged: 0, held: 0, dated: 0, view: 0, templated: 0, clone: 0, linked: 0, withRows: 0, done: 0, hiding: 0, boxOff: 0, fills: 0, pairs: 0 }
+    const refusals: string[] = []
+    for (let step = 0; step < 500; step++) {
+      if (step % 10 === 9) await letGo()
+      at.n = step
+      try {
+        pick(ops)()
+        const rows = outline()
+        const one = rows[Math.floor(random() * rows.length)]
+        if (one !== undefined && step % 3 === 0) addTag(ctx, one.block.id, pick(['task', 'trip', 'note']))
+        if (one !== undefined && step % 4 === 1) {
+          const field = getBlockProperties(ctx, one.block.id).find((p) => p.propertyId === STATUS && p.values.length === 0)
+          if (field !== undefined) addPropertyValue(ctx, field, pick(['Todo', 'Done']), pick([TODO, DONE]))
+        }
+        if (one !== undefined && step % 7 === 2) setBlockView(ctx, one.block.id, pick<BlockView | null>([null, { sort: { by: 'text', propertyId: null, desc: false }, groupPropertyId: null, hideDone: false, showFields: null, showPath: false }]))
+        if (one !== undefined && step % 5 === 4) setTaskState(ctx, one.block.id, pick(['todo', 'done', null] as const))
+        if (one !== undefined && step % 6 === 5) setBlockNote(ctx, one.block.id, `Note ${step}`)
+        // The review's kinds: a view that hides rows, a box taken off a row
+        // its tags make a task, a field with a default left empty.
+        const other = rows[Math.floor(more() * rows.length)]
+        if (other !== undefined && step % 7 === 5) setBlockView(ctx, other.block.id, views[Math.floor(more() * views.length)]!)
+        if (other !== undefined && step % 4 === 3 && (other.block.task ?? null) !== null && (other.tags ?? []).some((t) => t === 'task' || t === 'note')) setTaskState(ctx, other.block.id, null)
+        const trips = rows.filter((r) => (r.tags ?? []).includes('trip'))
+        const away = trips[Math.floor(more() * trips.length)]
+        if (away !== undefined && step % 3 === 1) {
+          const director = getBlockProperties(ctx, away.block.id).find((p) => p.propertyId === DIRECTOR)
+          for (const v of director?.values ?? []) removePropertyValue(ctx, v.id)
+        }
+      } catch {
+        // A step the services refuse writes nothing.
+      }
+      const before = everyList(ctx)
+      const candidates = outline().filter((r) => copied(r, before) === null)
+      if (candidates.length === 0) continue
+      const row = candidates[Math.floor(random() * candidates.length)]!
+      const parentId = row.placement.parentId!
+      const list = before.get(listKey(parentId))!
+      if (list.some((r) => r.view !== undefined)) continue
+      const i = list.findIndex((r) => r.placement.id === row.placement.id)
+      // Now and then the row and the one after it, copied at once.
+      const next = list[i + 1]
+      const pair = next !== undefined && outlineRow(next) && (next.block.kind ?? null) === null && more() < 0.3
+      const sources = pair ? [row, next] : [row]
+      const hidden = hiddenOf(listKey(parentId))
+      const slot: PasteSlot = { parentId, lower: sources[sources.length - 1]!.placement.position, upper: list[i + sources.length]?.placement.position ?? null, replace: null, ...(hidden !== undefined ? { hidden } : {}), under: madeUnder(ctx, parentId) }
+      const taskTags = new Set(listTaskTags(ctx))
+      const made_ = copyEdit(slot, sources, (id) => before.get(listKey(id)), () => ({ blockId: randomUUID(), placementId: randomUUID() }), 1_800_000_000_000 + step, headingAsLoaded, taskTags)
+      // A row the rules leave to the main process for the review's kinds: a
+      // view that can hide rows, a row its tags make a task with no box, or
+      // a field that fills as the copy's tags come.
+      const shown = (r: BlockWithPlacement): BlockWithPlacement[] => [r, ...(before.get(listKey(r.block.id)) ?? []).flatMap(shown)]
+      const met = sources.flatMap(shown)
+      const hiding = met.some((r) => r.block.view?.hideDone === true || r.block.view?.where != null)
+      const boxOff = met.some((r) => (r.block.task ?? null) === null && (r.tags ?? []).some((t) => taskTags.has(t)))
+      const fills = met.some((r) => r.facts?.fills === true)
+      if (hiding || boxOff || fills) {
+        expect(made_, `step ${step}: a row the rules leave to the main process`).toBeNull()
+        if (hiding) counts.hiding++
+        if (boxOff) counts.boxOff++
+        if (fills) counts.fills++
+        continue
+      }
+      if (made_ === null || movesDoneOutOfSight(before, made_.edit.ops, made_.rows!)) continue
+      const edit = made_.edit
+      const window = landed(before, made_)
+      try {
+        applyOutlineEdit(ctx, edit)
+      } catch (err) {
+        refusals.push(`step ${step}: ${String(err)}`)
+        expect(differences(before, everyList(ctx))).toEqual([])
+        continue
+      }
+      const copies = [...made_.rows!.values()]
+      counts.copied++
+      if ((row.tags?.length ?? 0) > 0) counts.tagged++
+      if (row.facts?.fields === 'held') counts.held++
+      if (copies.some((r) => r.facts?.dated === true)) counts.dated++
+      if (!isNoView(row.block.view)) counts.view++
+      if (copies.some((r) => (r.block.templateTag ?? null) !== null)) counts.templated++
+      if (row.isClone === true || row.placementCount > 1) counts.clone++
+      if (copies.some((r) => Object.keys(r.facts?.links ?? {}).length > 0)) counts.linked++
+      if (copies.length > 1) counts.withRows++
+      if (copies.some((r) => r.block.task === 'done')) counts.done++
+      if (pair) counts.pairs++
+      // The nodes the copies' texts link to count a mention more, and the
+      // nodes their fields hold a value more: elsewhere, with the change set.
+      const ids = copies.map((r) => r.block.id)
+      const linked = copies.flatMap((r) => [...r.block.content.matchAll(/\[\[id:([^\]]+)\]/g)].map((m) => m[1]!))
+      const held = ids.flatMap((id) =>
+        db.prepare('SELECT v.ref_block_id FROM block_properties bp JOIN block_property_values v ON v.property_id = bp.id WHERE bp.block_id = ? AND v.ref_block_id IS NOT NULL').pluck().all(id) as string[],
+      )
+      const leave = new Set([...elsewhere(edit, before, new Set()), ...linked, ...held])
+      const diff = differences(window, everyList(ctx), leave, touchedBy(edit), readLater(edit, before, leave))
+      expect(diff, `step ${step}: ${JSON.stringify(edit)}`).toEqual([])
+      expect(tiesMadeBy(edit), `step ${step}`).toEqual([])
+    }
+    expect(refusals).toEqual([])
+    // Each kind of row met often enough to hold its copy, about a third of
+    // what the seed meets (282 copies: 96 tagged, 60 holding a value, 20
+    // dated, 6 with a view, 228 with Template copies, 111 of a clone or a
+    // row with other places, 20 linking to a node, 34 with rows, 6 done).
+    const floors = { copied: 90, tagged: 30, held: 20, dated: 6, view: 2, templated: 70, clone: 35, linked: 6, withRows: 10, done: 2, hiding: 0, boxOff: 0, fills: 0, pairs: 0 }
+    for (const [kind, n] of Object.entries(counts)) expect(n, kind).toBeGreaterThan(floors[kind as keyof typeof floors])
+    // About 55 s alone.
+  }, 300_000)
+
+  // The walk's finding of 2026-11-20 (step 348): a row holding a value in
+  // one field, its box open and its status empty, status switched on to take
+  // the row above's. Its copy's tags fill the status from the parent, Done,
+  // and tick the box, where the window's copy stayed open. The row's facts
+  // say a field fills (`RowFacts.fills`), and the copy is the main process's.
+  it("leaves to the main process a Duplicate of a row whose empty field fills from the row above beside one holding a value", () => {
+    const ctx = ctxOf()
+    // #task's box on status, status taking the row above's, and #task
+    // binding director too.
+    setTagTask(ctx, TASK, { mode: 'on', fieldId: STATUS, doneId: DONE, todoId: TODO })
+    updatePropertyDefinition(ctx, STATUS, { fromParent: true })
+    addTagProperty(ctx, 'task', DIRECTOR)
+    const status = (id: string) => getBlockProperties(ctx, id).find((p) => p.propertyId === STATUS)!
+    addTag(ctx, PROJECT, 'task')
+    for (const v of status(PROJECT).values) removePropertyValue(ctx, v.id)
+    addPropertyValue(ctx, status(PROJECT), 'Done', DONE)
+    // A row of its own under the project: its box open, its status emptied,
+    // a director held.
+    const ROW = createBlock(ctx, 'Book the hotel', null, PROJECT, 'a5').block.id
+    addTag(ctx, ROW, 'task')
+    setTaskState(ctx, ROW, 'todo')
+    for (const v of status(ROW).values) removePropertyValue(ctx, v.id)
+    addPropertyValue(ctx, getBlockProperties(ctx, ROW).find((p) => p.propertyId === DIRECTOR)!, 'Ana', PERSON)
+    const list = getChildrenOf(ctx, [PROJECT])[0]!
+    const row = list.find((r) => r.block.id === ROW)!
+    // The row as the finding met it.
+    expect(row.block.task).toBe('todo')
+    expect(status(ROW).values).toEqual([])
+    expect(status(PROJECT).values.map((v) => v.refBlockId)).toEqual([DONE])
+    expect(row.facts?.fields).toBe('held')
+    expect(row.facts?.fills).toBe(true)
+    const i = list.indexOf(row)
+    const slot: PasteSlot = { parentId: PROJECT, lower: row.placement.position, upper: list[i + 1]?.placement.position ?? null, replace: null, under: madeUnder(ctx, PROJECT) }
+    const lists = new Map([[listKey(PROJECT), list], ...[...list].map((r) => [listKey(r.block.id), getChildrenOf(ctx, [r.block.id])[0]!] as const)])
+    expect(copyEdit(slot, [row], (id) => lists.get(listKey(id)), () => ({ blockId: randomUUID(), placementId: randomUUID() }), 1_800_000_000_000, headingAsLoaded, new Set(listTaskTags(ctx)))).toBeNull()
+    // Why: the main process's copy takes the parent's status, and its box ticks.
+    const copied = duplicateRows(ctx, { rows: [{ placementId: row.placement.id, blockId: ROW }] })
+    const copy = getChildrenOf(ctx, [PROJECT])[0]!.find((r) => r.block.id === copied.rows[0]!.blockId)!
+    expect(copy.block.task).toBe('done')
+  })
 
   // A row made between two rows of a list hiding its done tasks took the
   // very key a hidden task took, made between the same two before it was

@@ -30,6 +30,7 @@ import {
   pasteIsOrg,
   textToContent,
   unescapeOrgLabel,
+  type CopyOp,
   type DuplicateRowsRequest,
   type OutlineNode,
   type PasteReceipt,
@@ -69,6 +70,7 @@ import { beginTaking, bringBack as bringBackTaken, isHeld, takeAwayMade } from '
 import { applyChildTags } from './tag-children.js'
 import { fillOnMove, unfillOnMove } from './field-from-parent.js'
 import { setTrailQuestionFromOrg } from './trail-question.js'
+import { readDrawerView, writeViewRow } from './views.js'
 
 const ANCHORS = new Set<string>(ANCHOR_IDS)
 
@@ -116,6 +118,12 @@ interface Run {
    * for Aleph's own rows, which keep theirs.
    */
   origin: string | null
+  /**
+   * A copy made at the key (`copyRowsAt`): the ids, parent and position of
+   * each row the window made, in the order the rows are made, each heading
+   * taking the next. Absent for a paste the main process makes alone.
+   */
+  ids?: CopyOp['made']
 }
 
 // --- public ------------------------------------------------------------------
@@ -328,6 +336,46 @@ function pastedRoots(request: PasteRowsRequest): { payload: RowsClipboardPayload
 }
 
 /**
+ * A Duplicate made at the key (P4, docs/plans/every-paste-at-the-key.md):
+ * the rows `op.sources` name, written as `duplicateRows` writes them and
+ * made as its paste makes them, inside the edit's transaction, each row
+ * with the ids, parent and position the window gave it and the window's
+ * time. Throws, so the edit is refused whole, where the copy makes anything
+ * the window didn't: a source moved or gone, a node placed again, a tag
+ * made new, a row more or less.
+ */
+export function copyRowsAt(ctx: Ctx, op: CopyOp): void {
+  const { db } = ctx
+  const parentOf = statement(db, 'SELECT block_id, parent_id FROM placements WHERE id = ?')
+  for (const source of op.sources) {
+    const at = parentOf.get(source.placementId) as { block_id: string; parent_id: string | null } | undefined
+    if (at === undefined || at.block_id !== source.blockId || at.parent_id !== op.parentId) throw AppError.invalidInput(`The row moved since the copy was made: ${source.placementId}`)
+  }
+  assertCanHoldRows(ctx, op.parentId)
+  if ((routeUnderTag(ctx, op.parentId, { id: null, kind: null }) ?? op.parentId) !== op.parentId) throw AppError.invalidInput(`Rows copied under ${op.parentId} go into its Template`)
+  const payload = duplicateText(ctx, op.sources.map((s) => ({ placementId: s.placementId, blockId: s.blockId })))
+  if (payload.rows.length !== op.sources.length) throw AppError.invalidInput('A row the copy names copies as nothing')
+  const roots = parseFragment(payload.org, hostTimeZone()).roots
+  const run: Run = { now: op.at, lookups: readLookups(db), tags: [], touched: [], refused: 0, headings: [], origin: null, ids: [...op.made] }
+  const receipt = emptyReceipt()
+  for (const node of roots) {
+    const row = insertNode(ctx, node, op.parentId, '', run)
+    if (row === null) throw AppError.invalidInput('The copy places a node again')
+    if (!run.touched.includes(row.blockId)) run.touched.push(row.blockId)
+    receipt.created.push(row)
+  }
+  if (run.ids!.length > 0 || run.headings.length !== op.made.length || run.headings.some((p, i) => p !== op.made[i]!.placementId)) {
+    throw AppError.invalidInput('The copy makes other rows than the edit made')
+  }
+  runSteps(finishPasteSteps(ctx, op.parentId, run, receipt, 0))
+  if (receipt.tagBlocks.length > 0) throw AppError.invalidInput('The copy makes a tag new')
+  // Made at the key: every row keeps the window's time as edited, the box and
+  // fields its tags gave it included.
+  statement(db, 'UPDATE blocks SET updated_at = ? WHERE id IN (SELECT value FROM json_each(?))').run(op.at, JSON.stringify(op.made.map((m) => m.blockId)))
+  ctx.requestOrgSync()
+}
+
+/**
  * Rows from headings Aleph built itself, as a paste of them would make: a
  * kept trail (TQ3, `trail-keep.ts`). One transaction, and the receipt undo
  * and redo take.
@@ -403,38 +451,7 @@ function* placeRootsSteps(
     yield i + 1
   }
 
-  // Tags last: a tagged copy's template rows are already under it, so the
-  // tag seeds nothing twice.
-  for (const [blockId, tag] of run.tags) {
-    const added = addTag(ctx, blockId, tag)
-    if (added.tagBlockCreated !== null) receipt.tagBlocks.push(added.tagBlockCreated)
-  }
-  yield roots.length
-  // A row made under a block takes that block's child tags (tag-children.ts):
-  // the rows pasted at the top, not a clone placed, nor what came under them.
-  for (const row of receipt.created) applyChildTags(ctx, slot.parentId, row.blockId)
-  yield roots.length
-  // A cut's row moved back in, or a node placed, fills its empty fields from
-  // the row it went under, as a move does (./field-from-parent.ts); a copy's
-  // tags filled its own as they came. One token for the paste: its undo
-  // takes those values away, its redo writes them again.
-  const token = randomUUID()
-  for (const row of [...receipt.restored.map((r) => r.blockId), ...receipt.placed.map((r) => r.blockId)]) {
-    if (fillOnMove(ctx, row, slot.parentId, token).length > 0) receipt.fill = token
-  }
-  yield roots.length
-  // And the nodes their fields hold, which a field files while they have a row (docs/plans/exact-clones.md).
-  if (run.touched.length > 0) reconcileLibraryFilingOf(ctx, [...run.touched, ...valueTargets(ctx.db, run.touched)])
-  yield roots.length
-  // Rows pasted into a tag's Template reach every block the tag is on.
-  let tag: [string, string] | null = null
-  try {
-    tag = resolveTagForTemplateBlock(ctx, slot.parentId)
-  } catch {
-    tag = null // As createBlock reads it: an error walking the chain leaves templates alone.
-  }
-  if (tag !== null) syncTagTemplate(ctx, tag[1], run.now)
-
+  yield* finishPasteSteps(ctx, slot.parentId, run, receipt, roots.length)
   return {
     rows: made,
     headingPlacements: run.headings,
@@ -443,6 +460,47 @@ function* placeRootsSteps(
     refused: run.refused,
     receipt,
   }
+}
+
+/**
+ * What a paste does once its rows are in, under `parentId`: their tags, the
+ * child tags of the parent, the fields a cut's row or a placed node fills
+ * from it, the Library's filing and a Template's copies. Each pass a step
+ * (EA15b part 3), yielding `done`, the roots the paste made.
+ */
+function* finishPasteSteps(ctx: Ctx, parentId: string, run: Run, receipt: PasteReceipt, done: number): Generator<number, void, void> {
+  // Tags last: a tagged copy's template rows are already under it, so the
+  // tag seeds nothing twice, and the rows its row kept out stay out
+  // (docs/plans/template-rows-you-delete.md).
+  for (const [blockId, tag] of run.tags) {
+    const added = addTag(ctx, blockId, tag, { keepDeclines: true })
+    if (added.tagBlockCreated !== null) receipt.tagBlocks.push(added.tagBlockCreated)
+  }
+  yield done
+  // A row made under a block takes that block's child tags (tag-children.ts):
+  // the rows pasted at the top, not a clone placed, nor what came under them.
+  for (const row of receipt.created) applyChildTags(ctx, parentId, row.blockId)
+  yield done
+  // A cut's row moved back in, or a node placed, fills its empty fields from
+  // the row it went under, as a move does (./field-from-parent.ts); a copy's
+  // tags filled its own as they came. One token for the paste: its undo
+  // takes those values away, its redo writes them again.
+  const token = randomUUID()
+  for (const row of [...receipt.restored.map((r) => r.blockId), ...receipt.placed.map((r) => r.blockId)]) {
+    if (fillOnMove(ctx, row, parentId, token).length > 0) receipt.fill = token
+  }
+  yield done
+  // And the nodes their fields hold, which a field files while they have a row (docs/plans/exact-clones.md).
+  if (run.touched.length > 0) reconcileLibraryFilingOf(ctx, [...run.touched, ...valueTargets(ctx.db, run.touched)])
+  yield done
+  // Rows pasted into a tag's Template reach every block the tag is on.
+  let tag: [string, string] | null = null
+  try {
+    tag = resolveTagForTemplateBlock(ctx, parentId)
+  } catch {
+    tag = null // As createBlock reads it: an error walking the chain leaves templates alone.
+  }
+  if (tag !== null) syncTagTemplate(ctx, tag[1], run.now)
 }
 
 /**
@@ -522,6 +580,9 @@ function insertNode(
 ): { placementId: string; blockId: string } | null {
   const { db } = ctx
   const block = node.block
+  // At the key, the row the window made for this heading (`Run.ids`).
+  const given = run.ids === undefined ? undefined : run.ids.shift()
+  if (run.ids !== undefined && given?.parentId !== parentId) throw AppError.invalidInput(`The copy makes another row than the edit made under ${parentId}`)
 
   // A bare placement line places the node it names. A node this workspace
   // doesn't have becomes a row holding the link's label.
@@ -531,6 +592,7 @@ function insertNode(
       : null
   if (sole !== null) {
     if (isLive(db, sole.uuid) && !ANCHORS.has(sole.uuid)) {
+      if (given !== undefined) throw AppError.invalidInput(`The copy places ${sole.uuid} again`)
       const placementId = place(ctx, sole.uuid, parentId, key, sole.isReference, run)
       run.headings.push(placementId)
       if (placementId === null) return null
@@ -543,7 +605,8 @@ function insertNode(
   // Rule 3: an ID the index holds, live or trashed, is a copy's; one it
   // doesn't hold is kept, with its times and other names.
   const kept = block.id !== null && !blockExists(db, block.id) && !ANCHORS.has(block.id)
-  const blockId = kept ? block.id! : newBlockId(run.now)
+  if (kept && given !== undefined) throw AppError.invalidInput(`The copy keeps an ID the index lacks: ${block.id}`)
+  const blockId = given?.blockId ?? (kept ? block.id! : newBlockId(run.now))
   const createdAt = kept ? (block.createdAt ?? run.now) : run.now
   const updatedAt = kept ? (block.updatedAt ?? createdAt) : run.now
   const isCode = block.kind === 'code'
@@ -582,12 +645,16 @@ function insertNode(
     )
   }
   if (block.kind === TRAIL_KIND) setTrailQuestionFromOrg(db, blockId, block.trailFrom, block.trailTo, run.now)
-  const placementId = randomUUID()
+  // The list's view, as a load reads it (`load.ts`): a field its keys name
+  // that this workspace lacks is dropped, and the rest of the view stays.
+  const view = readDrawerView(block, (key) => resolveDrawerKey(key, run.lookups.propDefIds, run.lookups.propSlugToIds))
+  if (view !== null) writeViewRow(db, blockId, view, run.now)
+  const placementId = given?.placementId ?? randomUUID()
   statement(db, 'INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)').run(
     placementId,
     blockId,
     parentId,
-    key,
+    given?.position ?? key,
     run.now,
   )
   run.headings.push(placementId)

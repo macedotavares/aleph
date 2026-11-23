@@ -8,7 +8,7 @@
 import { generateKeyBetween, generateNKeysBetween } from 'fractional-indexing'
 import type { Block, BlockWithPlacement, Placement, TaskState } from './types/block.js'
 import { FIELDS_KIND, TEMPLATE_KIND } from './types/block.js'
-import type { CreateOp, MadeUnder, MoveOp, NoteOp, OutlineEdit, OutlineOp, ReifyOp, RestoreOp, TaskOp, TextOp, TrashOp, UnwrapOp } from './types/outline-edit.js'
+import type { CopyOp, CreateOp, MadeUnder, MoveOp, NoteOp, OutlineEdit, OutlineOp, ReifyOp, RestoreOp, TaskOp, TextOp, TrashOp, UnwrapOp } from './types/outline-edit.js'
 import { isNoView } from './types/view.js'
 import { contentKind } from './content-kind.js'
 import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID } from './constants/index.js'
@@ -96,6 +96,7 @@ export function madeRow(op: CreateOp, links: Record<string, string[] | null>, un
     facts: {
       places: under?.facts.places ?? 1,
       fields: under?.facts.fields ?? 'none',
+      ...(under?.facts.fills === true ? { fills: true as const } : {}),
       children: under?.facts.children ?? 0,
       tasks: under === null ? { done: 0, total: 0 } : { ...under.facts.tasks },
       links,
@@ -576,6 +577,126 @@ export function rowsEdit(
   return { edit: { ops }, lists, rows, top }
 }
 
+/**
+ * Whether a Duplicate at the key copies `row` whole (`copyEdit`), as the
+ * main process's copy reads back: a row of no kind and no clipping, whose
+ * fields can't fill as it's made, whose rows show in your order, and whose
+ * links all reach a live node. A row under the top lives nowhere else,
+ * since the copy places such a node again.
+ */
+function copiesWhole(row: BlockWithPlacement, top: boolean, taskTags: ReadonlySet<string> | null): boolean {
+  const b = row.block
+  const f = row.facts
+  if (f === undefined) return false
+  // A row its tags make a task, with its box taken off: the main process's
+  // copy gets a box back as its tags come (a question for you, 2026-11-20),
+  // so it stays the main process's. Before the tags are read, any tagged row
+  // with no box.
+  const tags = row.tags ?? []
+  if ((b.task ?? null) === null && tags.length > 0 && (taskTags === null || tags.some((t) => taskTags.has(t)))) return false
+  if ((b.kind ?? null) !== null || b.codeHeader !== undefined || b.clipPlace !== undefined || b.clipDocument !== undefined) return false
+  if (!top && (row.placementCount !== 1 || row.isClone === true)) return false
+  // A tag's field with no value may take the new parent's or its default as
+  // the copy's tags come: every field empty, or one that fills beside a
+  // field holding a value (a box it ticks included).
+  if (f.fields === 'shown' || f.fills === true) return false
+  // A view orders the copy's rows. One that can hide rows (done tasks, a
+  // filter) counts only the rows it shows, and the copy takes them all.
+  if (!isNoView(b.view) && (f.children > 0 || b.view?.hideDone === true || b.view?.where != null)) return false
+  // A link to a node gone becomes its label in the copy.
+  return Object.values(f.links).every((tags) => tags !== null)
+}
+
+/**
+ * A row as the main process reads back its copy: the row's own text, note,
+ * box, tags, fields, dates, view and counts of rows, with the ids, place
+ * and time of the copy, one place of its own (and its Library entry when
+ * tagged), no other names, nothing linking to it, and where it came from
+ * but not the app that changed it or the place it was made in. A done
+ * task's time goes to the minute, as the copy's text holds it.
+ */
+function copiedRow(row: BlockWithPlacement, content: string, made: { blockId: string; placementId: string }, parentId: string, position: string, at: number): BlockWithPlacement {
+  const { aliases: _aliases, closedAt, ...block } = row.block
+  const { changedBy: _changedBy, madeAt: _madeAt, ...facts } = row.facts!
+  const { orphan: _orphan, view: _view, matchedNames: _matched, near: _near, heldIn: _heldIn, ...rest } = row
+  return {
+    ...rest,
+    block: laidOut({ ...block, id: made.blockId, content, type: contentKind(content, null), createdAt: at, updatedAt: at, ...(closedAt !== undefined ? { closedAt: Math.floor(closedAt / 60_000) * 60_000 } : {}) }),
+    placement: { id: made.placementId, blockId: made.blockId, parentId, position, createdAt: at, isReference: false },
+    placementCount: (row.tags?.length ?? 0) > 0 ? 2 : 1,
+    propValueRefCount: 0,
+    referenceCount: 1,
+    ancestors: [],
+    isClone: false,
+    // Its rows are counted in as each copy is made (`applyCreate`).
+    facts: { ...facts, places: 1, children: 0, tasks: { done: 0, total: 0 } },
+  }
+}
+
+/**
+ * A row's text, box and tags as a load of the heading the writer writes for
+ * them reads them back (`@aleph/org`'s `headingAsLoaded`): the copy's text
+ * is the source's as its heading holds it.
+ */
+export type HeadingAsLoaded = (content: string, task: TaskState | null, tags: readonly string[]) => { content: string; task: TaskState | null; tags: string[] }
+
+/**
+ * A Duplicate at the key of rows a plain copy leaves (docs/plans/every-paste-at-the-key.md):
+ * each of `sources`, one run of siblings in your order, copied whole into
+ * `slot`, after them, with its rows, as the main process's Duplicate makes
+ * them (`CopyOp`). Every row made takes the ids `ids` hands out, in the
+ * order made (each row, then its rows), and its text as its heading holds
+ * it (`asLoaded`). `taskTags`: the tags whose blocks are tasks by them
+ * (`list_task_tags`), null before they're read. Null where a row isn't one `copiesWhole` takes, where
+ * its heading reads back with another box or other tags, where its rows aren't all `held`, where the slot
+ * replaces a row or its parent's tags give a row made there a tag, or where
+ * no key falls in the gap.
+ */
+export function copyEdit(
+  slot: PasteSlot,
+  sources: readonly BlockWithPlacement[],
+  held: (blockId: string) => readonly BlockWithPlacement[] | undefined,
+  ids: () => { blockId: string; placementId: string },
+  at: number,
+  asLoaded: HeadingAsLoaded,
+  taskTags: ReadonlySet<string> | null,
+): (KeyEdit & { top: Array<{ blockId: string; placementId: string }> }) | null {
+  if (sources.length === 0 || slot.replace !== null || (slot.under ?? null) !== null) return null
+  const keys = keysBetween(slot.lower, slot.upper, sources.length, slot.hidden)
+  if (keys === null) return null
+  const made: CopyOp['made'] = []
+  const lists = new Map<string, readonly BlockWithPlacement[]>()
+  const rows = new Map<string, BlockWithPlacement>()
+  const copy = (row: BlockWithPlacement, parentId: string, position: string, top: boolean): { blockId: string; placementId: string } | null => {
+    if (!copiesWhole(row, top, taskTags)) return null
+    // A text its heading can't hold as it is reads back otherwise; one that
+    // reads back as a box or a tag it doesn't carry is the main process's.
+    const tags = row.tags ?? []
+    const loaded = asLoaded(row.block.content, row.block.task ?? null, tags)
+    if (loaded.task !== (row.block.task ?? null) || [...loaded.tags].sort().join(':') !== [...tags].sort().join(':')) return null
+    const id = ids()
+    made.push({ ...id, parentId, position })
+    rows.set(id.placementId, copiedRow(row, loaded.content, id, parentId, position, at))
+    const count = row.facts!.children
+    if (count === 0) return id
+    const own = held(row.block.id)
+    if (own === undefined || own.length !== count) return null
+    lists.set(listKey(id.blockId), [])
+    const under = keysBetween(null, null, own.length)
+    if (under === null) return null
+    for (let i = 0; i < own.length; i++) if (copy(own[i]!, id.blockId, under[i]!, false) === null) return null
+    return id
+  }
+  const top: Array<{ blockId: string; placementId: string }> = []
+  for (let i = 0; i < sources.length; i++) {
+    const id = copy(sources[i]!, slot.parentId, keys[i]!, true)
+    if (id === null) return null
+    top.push(id)
+  }
+  const op: CopyOp = { kind: 'copy', sources: sources.map((r) => ({ blockId: r.block.id, placementId: r.placement.id })), parentId: slot.parentId, made, at }
+  return { edit: { ops: [op] }, lists, rows, top }
+}
+
 /** `n` positions between two, in order, or null when none fall between them; clear of `hidden` as `keyBetween`. */
 function keysBetween(a: string | null, b: string | null, n: number, hidden?: readonly string[]): string[] | null {
   const upper = clearOf(a, b, hidden)
@@ -1015,7 +1136,9 @@ export function applyOutlineOps(
     else if (op.kind === 'task') applyTask(op, read, out, lists)
     else if (op.kind === 'note') applyNote(op, read, out, lists)
     else if (op.kind === 'restore') applyRestore(op, read, out, lists, rows)
-    else applyUnwrap(op, read, out, lists, rows)
+    else if (op.kind === 'unwrap') applyUnwrap(op, read, out, lists, rows)
+    // A copy's rows, each made as a row is made, in the order made.
+    else for (const m of op.made) applyCreate(m, read, out, lists, rows)
   }
   return out
 }
@@ -1045,6 +1168,30 @@ function applyUnwrap(
       countRow(wrapper.placement.parentId, clone, 1, read, out, lists)
     }
   }
+}
+
+/**
+ * The own lists of the rows `ops` bring back that other rows they bring back
+ * go under, each empty, for `applyOutlineOps` to land them in: a redo of rows
+ * made at the key (a Duplicate's copy and its rows), whose own lists nothing
+ * on screen holds after the undo. Only a row kept with no rows of its own
+ * counted (as made: its rows are counted in as each comes back), so the
+ * list holds exactly the rows brought back under it.
+ */
+export function restoredOwnLists(
+  ops: readonly OutlineOp[],
+  rows: ReadonlyMap<string, BlockWithPlacement>,
+): Map<string, BlockWithPlacement[]> {
+  const restored = ops.filter((op): op is RestoreOp => op.kind === 'restore')
+  const ids = new Set(restored.map((op) => op.blockId))
+  const out = new Map<string, BlockWithPlacement[]>()
+  for (const op of restored) {
+    if (op.parentId === null || !ids.has(op.parentId)) continue
+    const parent = restored.find((p) => p.blockId === op.parentId)!
+    if (rows.get(parent.placementId)?.facts?.children !== 0) continue
+    out.set(listKey(op.parentId), [])
+  }
+  return out
 }
 
 /** A row back from the trash: the row kept for it, into its parent's list at its position, counted there. */
@@ -1199,7 +1346,7 @@ function applyTrash(
 
 /** A row made: into its parent's list at its position, and counted there. */
 function applyCreate(
-  op: CreateOp,
+  op: Pick<CreateOp, 'placementId' | 'parentId'>,
   read: (key: string) => readonly BlockWithPlacement[] | undefined,
   out: Map<string, BlockWithPlacement[]>,
   lists: ReadonlyMap<string, readonly BlockWithPlacement[]>,
@@ -1356,9 +1503,14 @@ export function movesDoneOutOfSight(
   ops: readonly OutlineOp[],
   rows: ReadonlyMap<string, BlockWithPlacement>,
 ): boolean {
-  for (const op of ops) {
-    const into = op.kind === 'move' ? op.to.parentId : op.kind === 'restore' || op.kind === 'create' ? op.parentId : null
-    if (into === null || !('placementId' in op) || rows.get(op.placementId)?.block.task !== 'done') continue
+  // Each row an op puts somewhere: a copy's, each row it makes.
+  const placed = ops.flatMap((op) =>
+    op.kind === 'copy'
+      ? op.made.map((m) => ({ into: m.parentId as string | null, placementId: m.placementId }))
+      : [{ into: op.kind === 'move' ? op.to.parentId : op.kind === 'restore' || op.kind === 'create' ? op.parentId : null, placementId: 'placementId' in op ? op.placementId : null }],
+  )
+  for (const { into, placementId } of placed) {
+    if (into === null || placementId === null || rows.get(placementId)?.block.task !== 'done') continue
     let shown = [...rows.values()].some((r) => r.block.id === into && isNoView(r.block.view))
     for (const list of lists.values()) {
       for (const r of list) {

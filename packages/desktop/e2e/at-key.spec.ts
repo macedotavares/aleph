@@ -510,6 +510,132 @@ test.describe('a row made under a block whose tags give its rows a tag, at its k
   })
 })
 
+// A Duplicate of rows a plain copy leaves (docs/plans/every-paste-at-the-key.md):
+// a tagged row with its rows, a dated task and a row whose field holds a value
+// are copied whole at the key, as the main process's copy reads back, with
+// one call made and no Duplicate the main process's way.
+const COPIES = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Plan the trip  :trip:
+${drawer('cp000000-0000-4000-a000-000000000001')}**** Pack
+${drawer('cp000000-0000-4000-a000-000000000002')}**** Book the flight
+${drawer('cp000000-0000-4000-a000-000000000003')}*** TODO Call the bank
+SCHEDULED: <2026-11-23 Mon>
+${drawer('cp000000-0000-4000-a000-000000000004')}*** Ana's visit  :visit:
+${tagged('cp000000-0000-4000-a000-000000000005', ':when: May\n')}*** Echo
+${drawer('cp000000-0000-4000-a000-000000000006')}*** Errands
+${drawer('cp000000-0000-4000-a000-000000000007')}**** Milk
+${drawer('cp000000-0000-4000-a000-000000000008')}**** Bread
+${drawer('cp000000-0000-4000-a000-000000000009')}** Tags
+${drawer('00000000-0000-0000-0000-000000000004')}*** trip
+${drawer('cp000000-0000-4000-a000-0000000000a1')}*** visit
+${drawer('cp000000-0000-4000-a000-0000000000a2')}**** Fields
+${tagged('cp000000-0000-4000-a000-0000000000a3', ':KIND: fields\n')}***** [[ref:cp000000-0000-4000-a000-0000000000b1][when]]
+** Properties
+${drawer('00000000-0000-0000-0000-000000000005')}*** when
+${tagged('cp000000-0000-4000-a000-0000000000b1', ':TYPE: free\n:MULTI: false\n')}`
+
+/** Count the calls `channels` the main process takes from now on; read them with `callsMade`. */
+async function countCalls(ws: Workspace, channels: string[]): Promise<void> {
+  await ws.app.evaluate(({ ipcMain }, channels) => {
+    const handlers = (ipcMain as unknown as { _invokeHandlers: Map<string, (...a: unknown[]) => unknown> })._invokeHandlers
+    const g = globalThis as unknown as { calls: string[] }
+    g.calls = []
+    const counted = new Set(channels)
+    const inner = handlers.get('aleph:invoke')!
+    handlers.set('aleph:invoke', (event: unknown, channel: string, args: unknown) => {
+      if (counted.has(channel)) g.calls.push(channel)
+      return inner(event, channel, args)
+    })
+    const many = handlers.get('aleph:invoke_many')!
+    handlers.set('aleph:invoke_many', (event: unknown, calls: Array<[string, unknown]>) => {
+      for (const [channel] of calls) if (counted.has(channel)) g.calls.push(channel)
+      return many(event, calls)
+    })
+  }, channels)
+}
+
+const callsMade = (ws: Workspace) => ws.app.evaluate(() => (globalThis as unknown as { calls: string[] }).calls)
+
+async function withCopies(fn: (page: Page, ws: Workspace) => Promise<void>) {
+  const ws = await launchWith(COPIES)
+  try {
+    await gotoSection(ws.page, 'Home')
+    await editorOf(ws.page, 'Plan the trip').click()
+    await ws.page.keyboard.press('Meta+ArrowDown')
+    await ws.page.waitForTimeout(300)
+    await fn(ws.page, ws)
+  } finally {
+    await ws.close()
+  }
+}
+
+test.describe('a Duplicate of rows a plain copy leaves, at its key', () => {
+  test('Cmd+D copies a tagged row with its rows after it, in the first frame, in one call', async () => {
+    await withCopies(async (page, ws) => {
+      await caretAtEnd(page, 'Plan the trip')
+      await countCalls(ws, ['apply_outline_edit', 'duplicate_rows'])
+      const { first, after } = await firstFrameAndAfter(page, 'Meta+d', readTagged)
+      const at = first.indexOf('Plan the trip #trip')
+      expect(first.slice(at, at + 6)).toEqual(['Plan the trip #trip', '  Pack', '  Book the flight', 'Plan the trip #trip', '  Pack', '  Book the flight'])
+      expect(after).toEqual(first)
+      expect(await callsMade(ws)).toEqual(['apply_outline_edit'])
+    })
+  })
+
+  test('Cmd+D copies a dated task, and a row whose field holds a value, in the first frame', async () => {
+    await withCopies(async (page) => {
+      await caretAtEnd(page, 'Call the bank')
+      const dated = await firstFrameAndAfter(page, 'Meta+d', readTagged)
+      const at = dated.first.indexOf('[todo] Call the bank')
+      expect(dated.first.slice(at, at + 2)).toEqual(['[todo] Call the bank', '[todo] Call the bank'])
+      expect(dated.after).toEqual(dated.first)
+      await caretAtEnd(page, "Ana's visit")
+      const held = await firstFrameAndAfter(page, 'Meta+d', readTagged)
+      const there = held.first.indexOf("Ana's visit #visit")
+      expect(held.first.slice(there, there + 2)).toEqual(["Ana's visit #visit", "Ana's visit #visit"])
+      expect(held.after).toEqual(held.first)
+    })
+  })
+
+  test('undo and redo of Cmd+D on a tagged row paint at their keys', async () => {
+    await withCopies(async (page) => {
+      await caretAtEnd(page, 'Plan the trip')
+      await page.keyboard.press('Meta+d')
+      await page.waitForTimeout(400)
+      await page.keyboard.press('Escape')
+      const undo = await firstFrameAndAfter(page, 'Meta+z', readTagged)
+      expect(undo.first.filter((line) => line === 'Plan the trip #trip')).toHaveLength(1)
+      expect(undo.after).toEqual(undo.first)
+      const redo = await firstFrameAndAfter(page, 'Meta+Shift+z', readTagged)
+      expect(redo.first.filter((line) => line === 'Plan the trip #trip')).toHaveLength(2)
+      expect(redo.after).toEqual(redo.first)
+    })
+  })
+
+  // A plain Duplicate (rowsEdit) replays the same way: the redo brings the
+  // copy back with its rows under it in the first frame.
+  test('undo and redo of Cmd+D on a plain row with rows paint at their keys', async () => {
+    await withCopies(async (page) => {
+      await caretAtEnd(page, 'Errands')
+      await page.keyboard.press('Meta+ArrowDown')
+      await page.waitForTimeout(300)
+      const made = await firstFrameAndAfter(page, 'Meta+d', readTagged)
+      const at = made.first.indexOf('Errands')
+      expect(made.first.slice(at, at + 6)).toEqual(['Errands', '  Milk', '  Bread', 'Errands', '  Milk', '  Bread'])
+      expect(made.after).toEqual(made.first)
+      await page.keyboard.press('Escape')
+      const undo = await firstFrameAndAfter(page, 'Meta+z', readTagged)
+      expect(undo.first.filter((line) => line === 'Errands')).toHaveLength(1)
+      expect(undo.after).toEqual(undo.first)
+      const redo = await firstFrameAndAfter(page, 'Meta+Shift+z', readTagged)
+      const back = redo.first.indexOf('Errands')
+      expect(redo.first.slice(back, back + 6)).toEqual(['Errands', '  Milk', '  Bread', 'Errands', '  Milk', '  Bread'])
+      expect(redo.after).toEqual(redo.first)
+    })
+  })
+})
+
 // The rows that configure tags and fields (backlog, Performance, filed
 // 2026-10-26): Enter makes an empty row at the key on a field, on Fields and
 // on a tag in a Tags list in your order, and the Tab and Shift+Tab the main

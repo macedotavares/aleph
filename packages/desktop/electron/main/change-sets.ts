@@ -90,6 +90,12 @@ export type RawKind =
   | 'query'
   /** A definition's settings. */
   | 'definition'
+  /**
+   * A definition whose default, switch to take the row above's, or variable
+   * changed: whether its carriers' empty fields fill as a tag comes
+   * (`RowFacts.fills`).
+   */
+  | 'fillSetting'
   /** `tag-settings`. */
   | 'global'
 
@@ -180,7 +186,17 @@ const WATCHED: readonly Watch[] = [
       { kind: 'refs', id: `${r}.source_id`, when: `${r}.kind = 'file' AND ${r}.source_kind = 'block'` },
     ],
   },
-  { table: 'property_definitions', names: r => [{ kind: 'definition', id: `${r}.id` }] },
+  {
+    table: 'property_definitions',
+    names: r => [{ kind: 'definition', id: `${r}.id` }],
+    update: [
+      {
+        kind: 'fillSetting',
+        id: 'new.id',
+        when: 'old.from_parent IS NOT new.from_parent OR old.default_value IS NOT new.default_value OR old.set_by IS NOT new.set_by',
+      },
+    ],
+  },
   // A binding: the tag's carriers' fields, and the tags its definition's References list.
   {
     table: 'tag_properties',
@@ -371,10 +387,15 @@ function nameWhatChanged(db: Database, raw: RawChanges): ChangeSetBody {
   const tagBlocks = new Set(get('tagBlock'))
   add(tagBlocks, lookup(db, `SELECT block_id FROM placements WHERE parent_id = '${TAGS_BLOCK_ID}' AND block_id ${IN}`, trashed))
   // A definition trashed or restored: its holders' fields, and the tags
-  // binding it, whose carriers' fields follow as for a change to them.
+  // binding it, whose carriers' fields follow as for a change to them. So
+  // do they for a definition whose fill settings changed: whether a
+  // carrier's empty field fills as a tag comes (`RowFacts.fills`).
   const trashedDefs = lookup(db, `SELECT id FROM property_definitions WHERE id ${IN}`, trashed)
   add(fields, lookup(db, `SELECT DISTINCT block_id FROM block_properties WHERE property_id ${IN}`, trashedDefs))
-  const schemas = new Set([...get('tagSchema'), ...lookup(db, `SELECT DISTINCT tag FROM tag_properties WHERE property_id ${IN}`, trashedDefs)])
+  const schemas = new Set([
+    ...get('tagSchema'),
+    ...lookup(db, `SELECT DISTINCT tag FROM tag_properties WHERE property_id ${IN}`, [...trashedDefs, ...get('fillSetting')]),
+  ])
   if (tagBlocks.size > 0 || schemas.size > 0) {
     globals.add('tag-settings')
     const named = lookup(

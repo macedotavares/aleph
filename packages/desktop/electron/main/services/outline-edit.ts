@@ -8,7 +8,7 @@
 // row somewhere other than where the window put it: the window then reads
 // its lists again, and the row goes back.
 
-import { newBlockId, type LongWriteKind, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, TEMPLATE_KIND, withFillTokens, type BlockWithPlacement, type CreateOp, type MadeUnder, type MoveOp, type NoteOp, type OutlineEdit, type OutlineEditAnswer, type OutlineOp, type ReifyOp, type RemovedRow, type RestoreOp, type TaskOp, type TaskStateChange, type TextOp, type TrashOp, type UnwrapOp } from '@aleph/shared'
+import { newBlockId, type LongWriteKind, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, TEMPLATE_KIND, withFillTokens, type BlockWithPlacement, type CopyOp, type CreateOp, type MadeUnder, type MoveOp, type NoteOp, type OutlineEdit, type OutlineEditAnswer, type OutlineOp, type ReifyOp, type RemovedRow, type RestoreOp, type TaskOp, type TaskStateChange, type TextOp, type TrashOp, type UnwrapOp } from '@aleph/shared'
 import { randomUUID } from 'node:crypto'
 import { createBlock, findTagBlock, getTagContainer, setBlockNote, setTaskState, updateBlock } from './blocks.js'
 import { AppError, type Ctx } from './context.js'
@@ -21,6 +21,7 @@ import { convertToClone, getChildrenOf, getChildUnder, keepingOwnWrappers, moveP
 import { applyChildTags, childTagsUnder } from './tag-children.js'
 import { lineageOf } from './tag-lineage.js'
 import { fillOnMove, unfillOnMove } from './field-from-parent.js'
+import { copyRowsAt } from './paste-rows.js'
 
 export function applyOutlineEdit(ctx: Ctx, edit: OutlineEdit): OutlineEditAnswer {
   return ctx.db.transaction(() => runSteps(outlineEditSteps(ctx, edit).steps))()
@@ -151,7 +152,7 @@ export function madeUnder(ctx: Ctx, parentId: string): MadeUnder | null {
       applyChildTags(quiet, parentId, id)
       const row = getChildUnder(quiet, parentId, id)
       if (row === null || row.facts === undefined) throw AppError.invalidInput(`No row made under ${parentId} reads back`)
-      const { places, fields, children, tasks } = row.facts
+      const { places, fields, fills, children, tasks } = row.facts
       return {
         tags: row.tags ?? [],
         task: row.block.task ?? null,
@@ -159,7 +160,7 @@ export function madeUnder(ctx: Ctx, parentId: string): MadeUnder | null {
         propValueRefCount: row.propValueRefCount ?? 0,
         referenceCount: row.referenceCount,
         isClone: row.isClone ?? false,
-        facts: { places, fields, children, tasks },
+        facts: { places, fields, ...(fills === true ? { fills } : {}), children, tasks },
         givesTags: childTagsUnder(quiet, id).length > 0,
         reads: [...reads],
       }
@@ -174,6 +175,11 @@ export function madeUnder(ctx: Ctx, parentId: string): MadeUnder | null {
 function applyOp(ctx: Ctx, op: OutlineOp): TaskStateChange | RemovedRow | null {
   if (op.kind === 'task') return applyTask(ctx, op)
   if (op.kind === 'unwrap') return applyUnwrap(ctx, op)
+  // A Duplicate's rows copied whole, as its paste makes them (./paste-rows.ts).
+  if (op.kind === 'copy') {
+    copyRowsAt(ctx, op)
+    return null
+  }
   applyWrite(ctx, op)
   return null
 }
@@ -189,7 +195,7 @@ function applyTask(ctx: Ctx, op: TaskOp): TaskStateChange {
   return change
 }
 
-function applyWrite(ctx: Ctx, op: Exclude<OutlineOp, TaskOp | UnwrapOp>): void {
+function applyWrite(ctx: Ctx, op: Exclude<OutlineOp, TaskOp | UnwrapOp | CopyOp>): void {
   switch (op.kind) {
     case 'move':
       return applyMove(ctx, op)

@@ -88,6 +88,25 @@ export interface CreateOp {
 }
 
 /**
+ * Rows a Duplicate copies whole, made at the key (P4,
+ * docs/plans/every-paste-at-the-key.md): the rows `sources` name, each
+ * written as a Duplicate writes it (`duplicateText`) and made as a paste of
+ * that text makes it (`paste-rows.ts`): its text, note, box, tags, fields,
+ * dates, view and rows. Each row made takes the ids, parent and position
+ * `made` gives it, in the order the rows are made (each row, then its
+ * rows), and the time `at`. The main process refuses it whole where the
+ * copy would make anything else: a node placed again, a tag made new.
+ */
+export interface CopyOp {
+  kind: 'copy'
+  sources: Array<{ blockId: string; placementId: string }>
+  /** The parent the copies go under: the sources' own. */
+  parentId: string
+  made: Array<{ blockId: string; placementId: string; parentId: string; position: string }>
+  at: number
+}
+
+/**
  * What a row made under a block takes from the child tags of the block's
  * tags (`:CHILDREN:`, `applyChildTags`), as the main process reads such a
  * row back: the tags, the box a tag gives, its fields, the rows its
@@ -106,7 +125,7 @@ export interface MadeUnder {
   propValueRefCount: number
   referenceCount: number
   isClone: boolean
-  facts: Pick<RowFacts, 'places' | 'fields' | 'children' | 'tasks'>
+  facts: Pick<RowFacts, 'places' | 'fields' | 'fills' | 'children' | 'tasks'>
   /** Whether such a row gives a row made under it a tag in turn. */
   givesTags: boolean
   /**
@@ -215,7 +234,7 @@ export interface UnwrapOp {
   at: number
 }
 
-export type OutlineOp = MoveOp | ReifyOp | CreateOp | TextOp | TrashOp | TaskOp | NoteOp | RestoreOp | UnwrapOp
+export type OutlineOp = MoveOp | ReifyOp | CreateOp | TextOp | TrashOp | TaskOp | NoteOp | RestoreOp | UnwrapOp | CopyOp
 
 /**
  * What the main process answers an edit with: for each op, in order, what

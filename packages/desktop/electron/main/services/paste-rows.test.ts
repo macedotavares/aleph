@@ -6,13 +6,15 @@ import { describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { CopyRowsRequest, PasteTarget, RowsClipboardPayload } from '@aleph/shared'
+import { TEMPLATE_KIND, type CopyRowsRequest, type PasteTarget, type RowsClipboardPayload } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import type { Ctx } from './context.js'
 import { deleteRendering } from './delete-rendering.js'
 import { duplicateRows, pasteRows, redoPasteRows, undoPasteRows } from './paste-rows.js'
 import { copyRows } from './rows-clipboard.js'
+import { addTag, createBlock, ensureTagContainer, findOrCreateTagBlock } from './blocks.js'
+import { getBlockView, setBlockView } from './views.js'
 
 const STAMP = '[2026-10-07 Wed 09:00]'
 const ROOT = '00000000-0000-0000-0000-000000000001'
@@ -336,6 +338,51 @@ describe('Duplicate', () => {
       expect(made.rows).toHaveLength(3)
       undoPasteRows(ctx, made.receipt)
       expect(contents(ctx, MEETING)).toEqual(['Agreed on budget', 'José', 'Bruno'])
+    })
+  })
+
+  // A copy reads its row's drawer as a load does (docs/plans/every-paste-at-the-key.md):
+  // the Template rows taken out of it stay out, and its view comes with it.
+  it('keeps the Template rows taken out of the row out of its copy', () => {
+    withCtx(ctx => {
+      const trip = findOrCreateTagBlock(ctx, 'trip', 1_790_000_000_000)
+      const template = ensureTagContainer(ctx, trip, TEMPLATE_KIND, 1_790_000_000_000)
+      createBlock(ctx, 'Pack', null, template, 'a0')
+      createBlock(ctx, 'Book', null, template, 'a1')
+      addTag(ctx, PLANS, 'trip')
+      const book = rowsUnder(ctx, PLANS).find(r => r[1] === 'Book')![0]
+      deleteRendering(ctx, placementUnder(ctx, book, PLANS)!)
+      expect(contents(ctx, PLANS)).toEqual(['Pack', 'first'])
+      const made = duplicateRows(ctx, { rows: [{ placementId: placementUnder(ctx, PLANS, HOME)!, blockId: PLANS }] })
+      expect(contents(ctx, made.rows[0]!.blockId)).toEqual(['Pack', 'first'])
+    })
+  })
+
+  // A Duplicate made at the key names every row it made, each row before its
+  // rows (`CopyOp`), and its undo goes this way when the window can't replay
+  // it: a row its row's take-away took with it is held already, and comes
+  // back with it.
+  it('takes back a receipt naming the copy\'s rows under it too, and puts each back', () => {
+    withCtx(ctx => {
+      const made = duplicateRows(ctx, { rows: [{ placementId: placementUnder(ctx, PLANS, HOME)!, blockId: PLANS }] })
+      const copy = made.rows[0]!
+      const under = rowsUnder(ctx, copy.blockId).map(([blockId]) => ({ blockId, placementId: placementUnder(ctx, blockId, copy.blockId)! }))
+      const receipt = { ...made.receipt, created: [copy, ...under] }
+      undoPasteRows(ctx, receipt)
+      expect(contents(ctx, HOME)).not.toContain(copy.blockId)
+      expect(rowsUnder(ctx, HOME).filter(r => r[1] === 'Plans')).toHaveLength(1)
+      redoPasteRows(ctx, receipt)
+      expect(rowsUnder(ctx, HOME).filter(r => r[1] === 'Plans')).toHaveLength(2)
+      expect(contents(ctx, copy.blockId)).toEqual(['first'])
+    })
+  })
+
+  it('gives the copy its row\'s view', () => {
+    withCtx(ctx => {
+      const view = { sort: { by: 'text' as const, propertyId: null, desc: true }, groupPropertyId: null, hideDone: true, showFields: null, showPath: false }
+      setBlockView(ctx, PLANS, view)
+      const made = duplicateRows(ctx, { rows: [{ placementId: placementUnder(ctx, PLANS, HOME)!, blockId: PLANS }] })
+      expect(getBlockView(ctx.db, made.rows[0]!.blockId)).toEqual(view)
     })
   })
 })

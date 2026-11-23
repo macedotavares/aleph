@@ -689,6 +689,19 @@ function replayOps(batch: Batch, dir: 'undo' | 'redo', at: number): OutlineOp[] 
         ops.push({ kind: 'note', blockId: c.blockId, note: to, before: from, at })
         break
       }
+      case 'pasteRows': {
+        // A Duplicate copied at the key: each row it made, as the step kept
+        // it, taken away (its rows first) or brought back (its rows after).
+        const r = c.receipt
+        if (r.placed.length > 0 || r.restored.length > 0 || r.replaced !== null || r.tagBlocks.length > 0) return null
+        const made = r.created.map((m) => rows.get(m.placementId))
+        if (made.some((row) => row === undefined)) return null
+        for (const row of undo ? [...made].reverse() : made) {
+          const slot = { blockId: row!.block.id, placementId: row!.placement.id, parentId: row!.placement.parentId }
+          ops.push(undo ? { kind: 'trash', ...slot, made: true } : { kind: 'restore', ...slot, position: row!.placement.position })
+        }
+        break
+      }
       case 'setTaskState': {
         if (c.repeat !== undefined && c.repeat !== null) return null
         const [from, to] = undo ? [c.after, c.before] : [c.before, c.after]

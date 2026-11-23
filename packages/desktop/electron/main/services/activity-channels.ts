@@ -180,6 +180,7 @@ export const CHANNELS: Record<string, ChannelUse> = {
   set_tag_extends: on('tagId'),
   get_inherited_tag_fields: READ,
   get_tag_task: READ,
+  list_task_tags: READ,
   set_tag_task: on('tagId'),
   undo_tag_task: on('tagId'),
   restore_task_fields: RECEIPT,

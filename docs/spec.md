@@ -1208,6 +1208,8 @@ identified by `:KIND:`:
   2026-11-19, `docs/plans/template-rows-you-delete.md`). Undo, Restore from
   the Trash and a move back give it back, and so does the tag taken off and
   put on again.
+  A copy of the block, by a paste or a Duplicate, keeps those rows out too
+  (since 2026-11-20, `docs/plans/every-paste-at-the-key.md`).
   A search node in the Template is copied as a search node with its query
   (an untitled one too), and a copy follows its source's kind and query
   while nobody edits it (FD2), so "this node" in it finds each block's
@@ -3781,8 +3783,11 @@ a view, set on a parent or a search node and kept in the file on it
   A click opens View…; "Clear" beside it, centred on the chip, takes the
   view off.
 
-Not built: copying a view with a Duplicate or a paste, a second sort key,
-grouping by tag. The sidebar's pins and a link's peek show the filter in
+A copy of a row, by a Duplicate or a paste, keeps the row's view (since
+2026-11-20, `docs/plans/every-paste-at-the-key.md`); a field its keys name
+that the workspace lacks drops out of it, as a load drops it.
+
+Not built: a second sort key, grouping by tag. The sidebar's pins and a link's peek show the filter in
 your order.
 
 ### 11.17 Related

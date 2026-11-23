@@ -7,9 +7,11 @@
 // From a row of the outline (`atKey`), plain rows paint at the key (P4,
 // docs/plans/p4-instant-row-move.md): the window builds them
 // (`lib/plain-paste.ts`), lands them in the lists it shows, and sends them
-// as one edit. Anything else goes the main process's way, as before.
+// as one edit. A Duplicate of rows with tags, fields, dates or a view copies
+// them whole at the key (`copyEdit`, docs/plans/every-paste-at-the-key.md).
+// Anything else goes the main process's way, as before.
 
-import { useCallback, useRef } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import {
   DAYS_BLOCK_ID,
   FAVORITES_BLOCK_ID,
@@ -18,11 +20,12 @@ import {
   ROOT_BLOCK_ID,
   TAGS_BLOCK_ID,
   rowsEdit,
+  copyEdit,
   listKey,
   type BlockWithPlacement,
   newBlockId,
   type ClipboardSourceRow,
-  type CreateOp,
+  type KeyEdit,
   type PasteRowsRequest,
   type PasteSlot,
   type PasteTarget,
@@ -37,7 +40,9 @@ import { localDataService } from '../services/local-data-service.js'
 import { historyStore } from '../services/history/history-store.js'
 import { editAtKey } from '../services/outline-edit.js'
 import { madeUnderKnown } from '../lib/child-tags.js'
+import { readTaskTags, taskTagsKnown } from '../lib/task-tags.js'
 import { copiedNode, pastedNodes } from '../lib/plain-paste.js'
+import { headingAsLoaded } from '@aleph/org'
 
 /** Parents whose rows are the app's: no paste writes under them (`paste-rows.ts`). */
 const CLOSED_PARENTS = new Set<string>([ROOT_BLOCK_ID, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, TAGS_BLOCK_ID, PROPERTIES_BLOCK_ID, FAVORITES_BLOCK_ID])
@@ -76,6 +81,8 @@ export function useRowsClipboard() {
   collapseRef.current = collapse
   const outlinerCtxRef = useRef(outlinerCtx)
   outlinerCtxRef.current = outlinerCtx
+  // The tags that make tasks, which a Duplicate at the key reads (`copyEdit`), read ahead.
+  useEffect(() => readTaskTags(), [])
 
   /** Each copied heading's open or closed state here, for the payload. */
   const collapsedOf = useCallback(
@@ -154,24 +161,18 @@ export function useRowsClipboard() {
   )
 
   /**
-   * Plain rows made at the key: landed with the open state each takes
-   * (`closed`, in the order made), and sent as one edit and one step. Null
-   * when the window can't land them.
+   * Rows made at the key (`rowsEdit`'s or `copyEdit`'s): landed with the
+   * open state each takes (`closed`, in the order made), and sent as one
+   * edit and one step. Null when the window can't land them.
    */
-  const makeAtKey = useCallback(
-    async (label: string, slot: PasteSlot, nodes: PastedNode[], closed: (i: number) => boolean, primaryBlockId: string): Promise<PastedRows | null> => {
-      const at = Date.now()
-      const hidden = hiddenIn(listKey(slot.parentId))
-      const made = rowsEdit(hidden === undefined ? slot : { ...slot, hidden }, nodes, () => ({ blockId: newBlockId(at), placementId: crypto.randomUUID() }), at)
-      if (made === null) return null
-      // A row a tag's Template gives rows to, open as it's made, shows them:
-      // the main process's way, which reads them.
-      if ((slot.under?.facts.children ?? 0) > 0 && made.top.some((_, i) => !closed(i))) return null
-      const created = made.edit.ops.filter((op): op is CreateOp => op.kind === 'create')
+  const landAtKey = useCallback(
+    async (label: string, slot: PasteSlot, made: KeyEdit & { top: Array<{ blockId: string; placementId: string }> }, closed: (i: number) => boolean, primaryBlockId: string): Promise<PastedRows | null> => {
+      // Every row it makes, in the order made: a copy's each row it copies.
+      const created = made.edit.ops.flatMap((op) => (op.kind === 'create' ? [op.placementId] : op.kind === 'copy' ? op.made.map((m) => m.placementId) : []))
       const last = made.top[made.top.length - 1]!
       let landed = false
       await outlinerCtxRef.current.runWithBlurSuppressed(async () => {
-        collapseRef.current.setManyCollapsed(created.map((op, i) => ({ key: op.placementId, collapsed: closed(i) })))
+        collapseRef.current.setManyCollapsed(created.map((key, i) => ({ key, collapsed: closed(i) })))
         // The row a paste replaces is empty in its editor, whatever its list still holds.
       const texts = slot.replace !== null ? new Map([[slot.replace.block.id, '']]) : undefined
       landed = editAtKey({ label, ...made, primaryBlockId, ...(texts !== undefined ? { texts } : {}) })
@@ -182,14 +183,40 @@ export function useRowsClipboard() {
       if (!landed) return null
       return {
         rows: made.top,
-        headingPlacements: created.map((op) => op.placementId),
+        headingPlacements: created,
         sourcePlacements: created.map(() => null),
         lastBlockId: last.blockId,
         refused: 0,
         receipt: { created: made.top, placed: [], restored: [], replaced: slot.replace?.block.id ?? null, tagBlocks: [] },
       }
     },
-    [hiddenIn],
+    [],
+  )
+
+  /** Plain rows made at the key (`rowsEdit`), from the clipboard or a Duplicate. */
+  const makeAtKey = useCallback(
+    async (label: string, slot: PasteSlot, nodes: PastedNode[], closed: (i: number) => boolean, primaryBlockId: string): Promise<PastedRows | null> => {
+      const at = Date.now()
+      const hidden = hiddenIn(listKey(slot.parentId))
+      const made = rowsEdit(hidden === undefined ? slot : { ...slot, hidden }, nodes, () => ({ blockId: newBlockId(at), placementId: crypto.randomUUID() }), at)
+      if (made === null) return null
+      // A row a tag's Template gives rows to, open as it's made, shows them:
+      // the main process's way, which reads them.
+      if ((slot.under?.facts.children ?? 0) > 0 && made.top.some((_, i) => !closed(i))) return null
+      return landAtKey(label, slot, made, closed, primaryBlockId)
+    },
+    [hiddenIn, landAtKey],
+  )
+
+  /** A Duplicate of rows a plain copy leaves, copied whole at the key (`copyEdit`). */
+  const copyAtKey = useCallback(
+    async (slot: PasteSlot, rows: BlockWithPlacement[], closed: (i: number) => boolean, primaryBlockId: string): Promise<PastedRows | null> => {
+      const at = Date.now()
+      const hidden = hiddenIn(listKey(slot.parentId))
+      const made = copyEdit(hidden === undefined ? slot : { ...slot, hidden }, rows, (id) => heldList(id), () => ({ blockId: newBlockId(at), placementId: crypto.randomUUID() }), at, headingAsLoaded, taskTagsKnown())
+      return made === null ? null : landAtKey('duplicate-rows', slot, made, closed, primaryBlockId)
+    },
+    [hiddenIn, heldList, landAtKey],
   )
 
   const paste = useCallback(
@@ -214,10 +241,10 @@ export function useRowsClipboard() {
       // the rows the window holds.
       const found = atKey ? rows.map((r) => (r.placementId === null || r.listed === true ? undefined : rowWhere(r.placementId))) : []
       const run = found.every((f) => f !== undefined && f.list === found[0]?.list) ? (found as Array<NonNullable<(typeof found)[number]>>) : []
-      const nodes = run.map((f) => copiedNode(f.row, (id) => heldList(id)))
       const last = run[run.length - 1]
-      const slot = last !== undefined && nodes.every((n) => n !== null) ? slotOf({ kind: 'after', placementId: last.row.placement.id }) : null
+      const slot = last !== undefined ? slotOf({ kind: 'after', placementId: last.row.placement.id }) : null
       if (slot !== null && last !== undefined) {
+        const nodes = run.map((f) => copiedNode(f.row, (id) => heldList(id)))
         // Each copy takes its source's open state, in the order the rows are made.
         const sources: string[] = []
         const walk = (row: BlockWithPlacement) => {
@@ -225,7 +252,11 @@ export function useRowsClipboard() {
           if ((row.facts?.children ?? 0) > 0) for (const r of heldList(row.block.id) ?? []) walk(r)
         }
         for (const f of run) walk(f.row)
-        const done = await makeAtKey('duplicate-rows', slot, nodes as PastedNode[], (i) => collapseRef.current.isCollapsed(sources[i] ?? ''), last.row.block.id)
+        const closed = (i: number) => collapseRef.current.isCollapsed(sources[i] ?? '')
+        // Plain rows as the window makes them; any other, copied whole.
+        const done = nodes.every((n) => n !== null)
+          ? await makeAtKey('duplicate-rows', slot, nodes as PastedNode[], closed, last.row.block.id)
+          : await copyAtKey(slot, run.map((f) => f.row), closed, last.row.block.id)
         if (done !== null) return { ...done, sourcePlacements: sources }
       }
       return land(
@@ -235,7 +266,7 @@ export function useRowsClipboard() {
         (result) => collapsedOf(result.sourcePlacements),
       )
     },
-    [land, collapsedOf, rowWhere, heldList, slotOf, makeAtKey],
+    [land, collapsedOf, rowWhere, heldList, slotOf, makeAtKey, copyAtKey],
   )
 
   return { paste, duplicate, collapsedOf }

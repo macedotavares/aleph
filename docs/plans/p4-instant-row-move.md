@@ -359,8 +359,9 @@ one no list on screen shows; a wrapper with other places; a merge of a
 file's row, or of a row whose view hides done tasks; a paste of a cut, of
 Paste as Clones, of another workspace's rows, of rows with tags, fields, a
 kind, a view, dates or links to nodes, of Org whose headings carry IDs, or
-onto an empty page; a Duplicate of rows like those, of a clone, or of rows
-whose rows the window hasn't read. A paste and a Duplicate at the key make
+onto an empty page; a Duplicate of rows the copy below refuses (Duplicates
+copied whole, below), or of rows whose rows the window hasn't read. A paste
+and a Duplicate at the key make
 every row with a fresh ID, a copy's text, note, box and `CLOSED:` time
 kept (`RowFacts.dated` tells a row with planning dates, which a copy
 keeps, apart).
@@ -420,6 +421,21 @@ these rows. A row made in a tag's subtree brings the tag's Template to each
 block carrying it: those copies land with the change set. Held by
 `outline-edits.test.ts`, a walk of its own in `outline-edit.test.ts` (seed
 0xc0f1, 600 steps), and five first-frame cases in `e2e/at-key.spec.ts`.
+
+**Duplicates copied whole, 2026-11-20** (backlog, Performance;
+`docs/plans/every-paste-at-the-key.md`, stage 1). A Duplicate of rows with
+tags, fields holding values, planning dates, a view, Template copies, a
+clone row or links to nodes paints at the key: the window builds each copy
+from its source row (`copyEdit`, `copiedRow`), its text as its heading reads
+back (`@aleph/org`'s `headingAsLoaded`), and sends one `CopyOp`, which the
+main process runs through the paste's own code (`copyRowsAt`) with the
+window's ids, positions and time. Plain rows keep `rowsEdit`. It stays the
+main process's way for a row with a kind, a clipping or a code block, a row
+below the top with other places, a row whose tag fields show empty, a view
+with rows, a link to a node gone, and under a block whose tags give its rows
+a tag. Held by `outline-edits.test.ts`, a walk of its own in
+`outline-edit.test.ts` (seed 0xd0c5, 500 steps, 282 copies), and a
+first-frame case in `e2e/at-key.spec.ts`.
 
 **Enter inside a name, 2026-11-21** (backlog, Properties & tags, your
 answer of 2026-11-20). Enter with the caret inside a tag's name on the Tags

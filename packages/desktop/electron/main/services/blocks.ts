@@ -432,15 +432,16 @@ function copiesUnder(db: Database, blockId: string): Map<string, string> {
  * tag as the block is read (./tag-fields.ts). The receipt names what else
  * the call made, so its undo can take that away too.
  */
-export function addTag(ctx: Ctx, blockId: string, tag: string): AddedTag {
+export function addTag(ctx: Ctx, blockId: string, tag: string, opts: { keepDeclines?: boolean } = {}): AddedTag {
   const { db } = ctx
   const now = nowMs()
   const wasTask = makesTaskNow(db, [blockId])
   const carried = statement(db, 'SELECT tag FROM block_tags WHERE block_id = ?', { pluck: true }).all(blockId) as string[]
   // Put on afresh, the tag gives the block every row of its Templates: the
   // rows the block kept out come back, and the undo puts the record back
-  // (docs/plans/template-rows-you-delete.md).
-  const undeclined = carried.includes(tag) ? [] : undeclineForTag(ctx, blockId, tag, carried)
+  // (docs/plans/template-rows-you-delete.md). A copy's tags keep out what
+  // its row kept out (`keepDeclines`, ./paste-rows.ts).
+  const undeclined = carried.includes(tag) || opts.keepDeclines === true ? [] : undeclineForTag(ctx, blockId, tag, carried)
   statement(
     db,
     'INSERT OR REPLACE INTO block_tags (block_id, tag, created_at) VALUES (?, ?, ?)',

@@ -11,6 +11,7 @@ import { answeredUpTo } from '../lib/ipc.js'
 import { landingFor, mergeChanges, relinkedBy, type OnScreen, type ShownEntries } from '../lib/land-changes.js'
 import { keepUnchangedRows } from '../lib/keep-rows.js'
 import { forgetMadeUnder } from '../lib/child-tags.js'
+import { forgetTaskTags } from '../lib/task-tags.js'
 import { parseSoleLink } from '../lib/render-links.js'
 import { viewEntries } from '../lib/view-rows.js'
 import { shownCheck } from '../lib/shown-check.js'
@@ -945,6 +946,8 @@ export function DataVersionProvider({
     // What a row made under a block takes goes with a tag's change, or one
     // to a block its read read (P4).
     forgetMadeUnder(changes)
+    // The tags that make tasks go with a tag's change (a Duplicate at the key).
+    forgetTaskTags(changes)
     // A move read ahead goes when a change set names the list it leaves or
     // the one it goes into, the row, or a row of that list or its own rows.
     for (const [key, moves] of viewMoves.current) {

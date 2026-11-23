@@ -1,8 +1,8 @@
 // What a row draws beside its text, read with its list (EA6,
 // docs/plans/ea6-every-write-says-what-it-changed.md §3): the places an edit
-// to it reaches, whether it has fields and whether one holds a value, its
-// own list's rows and tasks, and the tags of the nodes its text links to,
-// which tint those links.
+// to it reaches, whether it has fields, whether one holds a value and
+// whether one fills as a tag comes, its own list's rows and tasks, and the
+// tags of the nodes its text links to, which tint those links.
 // With the counts and the clone mark `finishRows` gives every row, a row
 // that carries them reads nothing for its badges and its bullet as it
 // mounts, where it asked for its counts, its places and its whole fields.
@@ -33,12 +33,15 @@ export const ROW_FACTS_CAP = 500
  * Each block's fields, as its bullet reads them from `getBlockProperties`:
  * `held` when a field of it holds a value, `shown` when a tag of it binds a
  * live field and none holds one, `none` else. Two statements and one per
- * tag the blocks carry (`effectiveFieldIds`, kept per index).
+ * tag the blocks carry (`effectiveFieldIds`, kept per index). And `fills`,
+ * the blocks with a field that fills as a tag comes (`RowFacts.fills`): two
+ * statements more, where a tag binds such a field.
  */
-export function batchFieldFacts(ctx: Ctx, blockIds: readonly string[]): Map<string, RowFacts['fields']> {
+export function batchFieldFacts(ctx: Ctx, blockIds: readonly string[]): { fields: Map<string, RowFacts['fields']>; fills: Set<string> } {
   const { db } = ctx
   const out = new Map<string, RowFacts['fields']>()
-  if (blockIds.length === 0) return out
+  const fills = new Set<string>()
+  if (blockIds.length === 0) return { fields: out, fills }
   const ids = JSON.stringify([...new Set(blockIds)])
   // A stored field holds a value: an ad-hoc one, or one whose definition lives.
   for (const id of statement(
@@ -53,11 +56,11 @@ export function batchFieldFacts(ctx: Ctx, blockIds: readonly string[]): Map<stri
   }
   // A tag binds a field whose definition lives: the field shows, empty or not.
   const tags = statement(db, `SELECT block_id, tag FROM block_tags WHERE block_id ${IN}`, { raw: true }).all(ids) as Array<[string, string]>
-  if (tags.length === 0) return out
+  if (tags.length === 0) return { fields: out, fills }
   const fieldsOf = new Map<string, string[]>()
   for (const [, tag] of tags) if (!fieldsOf.has(tag)) fieldsOf.set(tag, effectiveFieldIds(db, tag))
   const bound = [...new Set([...fieldsOf.values()].flat())]
-  if (bound.length === 0) return out
+  if (bound.length === 0) return { fields: out, fills }
   const live = new Set(
     statement(db, `SELECT id FROM property_definitions WHERE id ${IN} AND id NOT IN (SELECT block_id FROM trash)`, { pluck: true }).all(
       JSON.stringify(bound),
@@ -67,7 +70,34 @@ export function batchFieldFacts(ctx: Ctx, blockIds: readonly string[]): Map<stri
     if (out.has(blockId)) continue
     if (fieldsOf.get(tag)!.some(pid => live.has(pid))) out.set(blockId, 'shown')
   }
-  return out
+  // The fields a tag fills as it comes, as `addTag` fills them: from the row
+  // above where switched on (`fillFromParent`), then a default (FD4,
+  // `applyFieldDefaults`); a field a variable sets takes neither.
+  const filling = new Set(
+    statement(
+      db,
+      `SELECT id FROM property_definitions WHERE id ${IN} AND id NOT IN (SELECT block_id FROM trash) AND set_by IS NULL
+         AND (from_parent = 1 OR (default_value IS NOT NULL AND default_value <> ''))`,
+      { pluck: true },
+    ).all(JSON.stringify(bound)) as string[],
+  )
+  if (filling.size === 0) return { fields: out, fills }
+  const pairs: Array<[string, string]> = []
+  for (const [blockId, tag] of tags) for (const pid of fieldsOf.get(tag)!) if (filling.has(pid)) pairs.push([blockId, pid])
+  if (pairs.length === 0) return { fields: out, fills }
+  // Each such field the block holds no value in and didn't take off.
+  for (const id of statement(
+    db,
+    `SELECT DISTINCT json_extract(j.value, '$[0]') FROM json_each(?) j
+      WHERE NOT EXISTS (SELECT 1 FROM block_properties bp JOIN block_property_values v ON v.property_id = bp.id
+                         WHERE bp.block_id = json_extract(j.value, '$[0]') AND bp.property_id = json_extract(j.value, '$[1]'))
+        AND NOT EXISTS (SELECT 1 FROM block_hidden_fields h
+                         WHERE h.block_id = json_extract(j.value, '$[0]') AND h.property_id = json_extract(j.value, '$[1]'))`,
+    { pluck: true },
+  ).all(JSON.stringify(pairs)) as string[]) {
+    fills.add(id)
+  }
+  return { fields: out, fills }
 }
 
 /**
@@ -238,7 +268,7 @@ export function attachRowFacts(
   const rows = all.length > cap ? all.slice(0, cap) : all
   if (rows.length === 0) return
   const ids = rows.map(r => r.block.id)
-  const fields = batchFieldFacts(ctx, ids)
+  const { fields, fills } = batchFieldFacts(ctx, ids)
   const lists = batchChildFacts(ctx, ids)
   const links = batchLinkFacts(ctx, ids)
   const dates = batchDateFacts(ctx, ids)
@@ -248,6 +278,7 @@ export function attachRowFacts(
     row.facts = {
       places: places.get(id)?.places ?? 0,
       fields: fields.get(id) ?? 'none',
+      ...(fills.has(id) ? { fills: true as const } : {}),
       ...(lists.get(id) ?? { children: 0, tasks: { done: 0, total: 0 } }),
       links: links.get(id) ?? {},
       ...(dates.repeats.has(id) ? { repeats: true as const } : {}),
