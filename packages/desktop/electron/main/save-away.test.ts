@@ -380,12 +380,20 @@ describe('a large save renders in the jobs process', () => {
     jobs.release()
     await answered()
     // Nothing of the flight landed over it: the file loaded first, merged with
-    // what Aleph held, and the reload's save wrote the rest.
+    // what Aleph held, and the tag still stands in the files.
+    expect(home()).toContain('* A note, edited outside\n')
+    expect(content(s, NOTE)).toBe('A note, edited outside')
+    expect(tagLines()).toBe(ROWS)
+    expect(logged(log, AWAY)).toBe(0)
+    // The reload's save writes the rest, in the jobs process as a large save
+    // is (EA15b part 4b, step 5: the reload a save makes lands its own save
+    // as a save in flight; the session's call of 2026-11-23).
+    await landed()
     expect(home()).toContain('* A note, edited outside\n')
     expect(content(s, NOTE)).toBe('A note, edited outside')
     expect(tagLines()).toBe(0)
     expect(rowsOnHome()).toBe(ROWS)
-    expect(logged(log, AWAY)).toBe(0)
+    expect(logged(log, AWAY)).toBe(1)
     expect(logged(log, /^\[org\] a large save found \d+ files? changed outside Aleph as it landed/u)).toBe(1)
     expect(logged(log, /^\[org\] reloaded 1 file by heading .*merged with an unsaved edit, 0 conflicts/u)).toBe(1)
     expect(marked(s)).toBe(false)

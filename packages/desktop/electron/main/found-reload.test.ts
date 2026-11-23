@@ -7,9 +7,12 @@
 // comes due waits, a rename's catch-up waits, a second change is read by a
 // second round, and whoever holds the process (a quit, History opening)
 // stops the job and reads here. An answer from before another save is
-// dropped, and a job that fails leaves the read to this process.
+// dropped, and a job that fails leaves the read to this process. A save that
+// comes due before the watch has found the change hands the files over the
+// same way (EA15b part 4b, E59).
 //
-// On `live-reload.test.ts`'s harness, on the real clock and a real watch.
+// On `live-reload.test.ts`'s harness, on the real clock and a real watch,
+// which one case turns off (`watching`) so its save reaches the folder first.
 // The jobs host runs each job in this process, a turn later, its answer
 // copied as a message between processes is; a found job's answer can be
 // held (`hold`), to stand in the time it takes. `ALEPH_FOUND_JOB_BYTES=0`:
@@ -40,6 +43,24 @@ import type { JobResult, WorkspaceJob, WorkspaceJobs } from './workspace-jobs.js
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
+
+/** On, a session started gets a watch that hears nothing: only its poll, every 5 s, finds a change. */
+const watching = vi.hoisted(() => ({ off: false }))
+vi.mock('node:fs', async original => {
+  const fs = await original<typeof import('node:fs')>()
+  return {
+    ...fs,
+    watch: (...args: Parameters<typeof fs.watch>) =>
+      watching.off
+        ? ({
+            on() {
+              return this
+            },
+            close() {},
+          } as unknown as ReturnType<typeof fs.watch>)
+        : fs.watch(...args),
+  }
+})
 
 const GIT = fileURLToPath(new URL('../../node_modules/dugite/git/bin/git', import.meta.url))
 const NOTE = 'aa000000-0000-4000-a000-000000000001'
@@ -102,6 +123,7 @@ beforeEach(() => {
 
 afterEach(() => {
   for (const s of open.splice(0)) s.close()
+  watching.off = false
   vi.restoreAllMocks()
   rmSync(root, { recursive: true, force: true })
 })
@@ -285,6 +307,33 @@ describe('files changed outside Aleph, read in the jobs process', () => {
     await until(() => home().includes('* Typed in Aleph\n'))
     expect(contentOf(s, PAGE)).toBe('A page, edited in Emacs')
     expect(readFileSync(month, 'utf8')).toContain('* A page, edited in Emacs\n')
+    expect(serializeWorkspace(ctxOf(s).db)).toBe(readFolderText(folder))
+    await until(() => readOrgFileState(ctxOf(s).db)?.dirty === false)
+    expect(stagedLeft()).toEqual([])
+    expect(error.mock.calls.filter(call => APART.test(String(call[0])))).toEqual([])
+  })
+
+  it('a save that comes due on a large file changed outside hands it to the jobs process', async () => {
+    // No watch: the save's timer, a second after the row, is the first to read the folder.
+    watching.off = true
+    const jobs = hostHere()
+    const s = await started(jobs.host)
+    const log = vi.spyOn(console, 'log')
+    const error = vi.spyOn(console, 'error')
+    // A row typed in the Library's month, and Home's file changed outside at once.
+    updateBlock(ctxOf(s), PAGE, 'A page, typed in Aleph', null)
+    editHome('A note worth keeping', 'Edited in Emacs')
+    await until(() => heard.length > 0 && readFileSync(month, 'utf8').includes('* A page, typed in Aleph\n'), 3000)
+    // The save handed Home's file to the job, and the reload landed from its answer.
+    expect(jobs.founds()).toHaveLength(1)
+    expect(jobs.founds()[0]!.files.map(file => file.path)).toEqual(['home.org'])
+    expect(reloads(log)).toHaveLength(1)
+    expect(reloads(log)[0]).toMatch(AWAY)
+    expect(reloads(log)[0]).not.toContain('merged with an unsaved edit')
+    // Both edits are in the folder: the reload's landing took the edit the save was for.
+    expect(contentOf(s, NOTE)).toBe('Edited in Emacs')
+    expect(home()).toContain('* Edited in Emacs\n')
+    expect(readFileSync(month, 'utf8')).toContain('* A page, typed in Aleph\n')
     expect(serializeWorkspace(ctxOf(s).db)).toBe(readFolderText(folder))
     await until(() => readOrgFileState(ctxOf(s).db)?.dirty === false)
     expect(stagedLeft()).toEqual([])

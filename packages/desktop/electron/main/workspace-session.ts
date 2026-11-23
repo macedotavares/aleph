@@ -2202,7 +2202,8 @@ export function createWorkspaceSession(
      * the files are read here, and a read still running there stops: the
      * caller holds the process.
      *
-     * On the watch's path a reload that writes `LONG_ROWS` headings or more
+     * On the watch's path, and the debounced save's (part 4b, E59), a reload
+     * that writes `LONG_ROWS` headings or more
      * runs in slices through the write line, as a large write of your own
      * does (EA15b part 4, step 7): the answer is then a promise, of null
      * when a quit, a switch or a rebuild took it over. Each try is one
@@ -2561,7 +2562,7 @@ export function createWorkspaceSession(
       )
     }
 
-    /** A reload that holds the process: a save's, a catch-up's landing, History opening. It runs in one go. */
+    /** A reload that holds the process: a save that lands on return, a catch-up's landing, History opening. It runs in one go. */
     const reloadFromFile = (final: boolean, listing?: ReturnType<typeof listOrgFiles>): ReloadResult => {
       const result = reloadFiles(final, listing, true)
       if (result instanceof Promise) throw new Error('a reload that holds the process ran in slices')
@@ -2832,10 +2833,24 @@ export function createWorkspaceSession(
     /**
      * A save, or the reload that takes its edit when the file changed
      * outside Aleph; landed on return unless `wait` is false, the debounced
-     * save's, whose bytes may go through the thread pool.
+     * save's, whose bytes may go through the thread pool. The debounced
+     * save's reload runs as the watch's does (EA15b part 4b, E59): one that
+     * writes `LONG_ROWS` headings or more goes through the write line in
+     * slices, and its landing arms the save that takes the edit this one
+     * was for (`landReload`). `listing`: the folder as its caller listed it.
      */
-    const saveOrMerge = (wait = true) => {
-      const result = reloadFromFile(false)
+    const saveOrMerge = (wait = true, listing?: ReturnType<typeof listOrgFiles>) => {
+      const result = wait ? reloadFromFile(false) : reloadFiles(false, listing, false)
+      if (result instanceof Promise) {
+        void result.then(
+          did => {
+            // A file that changed again before a try read it: the save is asked for again.
+            if (did === 'wait') requestOrgSync()
+          },
+          err => console.error('[org] the reload from the file failed:', err),
+        )
+        return
+      }
       if (result === 'unchanged' || result === 'missing') {
         // A file that is gone gets Aleph's version: nothing outside to keep.
         if (dirty && !stopped) save('aleph', wait)
@@ -3390,7 +3405,10 @@ export function createWorkspaceSession(
     /**
      * The debounced save, `ms` from now. One that comes due while a save
      * flies follows its landing, and one that comes due behind the
-     * document's records follows its translator (`DOCUMENT_BACKLOG`).
+     * document's records follows its translator (`DOCUMENT_BACKLOG`). It
+     * lists the folder first, once, for the reload that goes before it
+     * (LR1): files of `FOUND_JOB_BYTES` or more changed outside Aleph go to
+     * the jobs process (`readAway`), and the rest are read here.
      */
     function armSave(ms: number): void {
       if (timer !== null) clearTimeout(timer)
@@ -3410,7 +3428,15 @@ export function createWorkspaceSession(
           return
         }
         try {
-          saveOrMerge(false)
+          // Large files changed outside Aleph are read in the jobs process,
+          // as the watch reads them (EA15b part 4b, E59): the reload that
+          // lands them takes the edit this save was for.
+          const listing = listOrgFiles(folder)
+          if (jobs !== undefined && role.writing && !readHere) {
+            const moved = movedIn(listing)
+            if (moved.paths.length > 0 && moved.bytes >= foundJobBytes) return readAway(listing, moved.paths, 0)
+          }
+          saveOrMerge(false, listing)
         } catch (err) {
           console.error('[org] background sync failed:', err)
         }

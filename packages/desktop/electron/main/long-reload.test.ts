@@ -3,7 +3,9 @@
 // line in slices, as a large write of your own does, one transaction held
 // open across ticks. The event loop turns between two slices, and the index
 // ends as a load of the folder builds it; a row typed meanwhile waits its
-// turn, and its save lands after; a try that finds, past its first slice,
+// turn, and its save lands after; a row typed before the file changed has
+// its save find the change first, and that save's own reload lands in slices
+// too (EA15b part 4b, E59); a try that finds, past its first slice,
 // that it needs another file leaves the index as it was, and the second try
 // lands; a quit in the middle finishes it, lands it, and the next open
 // finds the folder and the index agreeing; and a file that changes again
@@ -97,6 +99,8 @@ const folder = () => join(root, 'workspace')
 const app = () => join(root, 'app')
 const homePath = () => join(folder(), 'home.org')
 const home = () => readFileSync(homePath(), 'utf8')
+/** The Library's month the fixture's page is filed in. */
+const monthPath = () => join(folder(), 'library', '2026-10.org')
 
 function start(): WorkspaceSession {
   const s = createWorkspaceSession(app(), 'build-1', undefined, r => heard.push(r))
@@ -223,6 +227,44 @@ describe('a change of many headings made outside Aleph', () => {
     expect(home()).toContain('* Typed meanwhile\n')
     expect(outsideIn(home())).toBe(60)
     expect(serializeWorkspace(ctx(s).db)).toBe(readFolderText(folder()))
+    await vi.advanceTimersByTimeAsync(40_000)
+    expect(divergence()).toBe(false)
+  })
+
+  it("a row typed before a file changes: the save's own reload lands in slices, and both are in the folder", { timeout: 30_000 }, async () => {
+    const s = start()
+    await settle(s)
+    const { db } = ctx(s)
+    const spy = vi.spyOn(console, 'log')
+    // A row of the Library's month typed: its save is a second away.
+    updateBlock(ctx(s), SEE, `See [[id:${ZED}][Zed]] again`, null)
+    await vi.advanceTimersByTimeAsync(800)
+    // Home's file changes outside before it. The watch finds a change at its
+    // poll, every 5 s of this clock, so the save's timer reaches the folder first.
+    writeFileSync(homePath(), home() + rows(60, 'whole'))
+    const found = home()
+    for (let ms = 0; ms < 400 && !db.inTransaction; ms += 50) await vi.advanceTimersByTimeAsync(50)
+    // The save's second came due: its reload is in slices, the transaction open across tasks.
+    expect(db.inTransaction).toBe(true)
+    expect(ctx(s).line!.busy).toBe(true)
+    expect(heard).toHaveLength(0)
+    await untilLanded(s)
+    // One large write, of kind `outside`, its count the 60 headings.
+    const large = spy.mock.calls.map(call => LARGE.exec(String(call[0]))).filter(m => m !== null)
+    expect(large).toHaveLength(1)
+    expect(Number(large[0]![1])).toBe(60)
+    // The unsaved edit reaches the month's file alone: Home's is read with no merge.
+    const reloaded = spy.mock.calls.map(call => String(call[0])).filter(line => RELOADED.test(line))
+    expect(reloaded).toHaveLength(1)
+    expect(reloaded[0]).not.toContain('merged with an unsaved edit')
+    expect(heard).toHaveLength(1)
+    expect(outsideRows(s)).toBe(60)
+    // The save the reload stood in for follows its landing: both edits are in the folder.
+    await vi.advanceTimersByTimeAsync(3_000)
+    expect(readFileSync(monthPath(), 'utf8')).toContain(`* See [[id:${ZED}][Zed]] again\n`)
+    expect(home()).toBe(found)
+    expect(outsideIn(home())).toBe(60)
+    expect(serializeWorkspace(db)).toBe(readFolderText(folder()))
     await vi.advanceTimersByTimeAsync(40_000)
     expect(divergence()).toBe(false)
   })
