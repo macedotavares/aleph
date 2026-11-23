@@ -149,7 +149,8 @@ export function ViewPanel({
             </label>
             <div className="view-panel-control">
               <Select id={`${controlId}-sort`} aria-label="Sort by" value={sortValue(view)} onChange={(e) => sortBy(e.target.value)}>
-                <option value={NONE}>Your order</option>
+                {/* The Library keeps its own order and is always sorted (your note of 2026-11-23). */}
+                {blockId !== LIBRARY_BLOCK_ID && <option value={NONE}>Your order</option>}
                 <option value="text">Text</option>
                 <option value="created">Date created</option>
                 <option value="edited">Date edited</option>

@@ -7,6 +7,7 @@ import {
   configSplitEdit,
   configSplitRefused,
   copyEdit,
+  dropEdit,
   idLinks,
   indentEdit,
   linesEdit,
@@ -28,7 +29,7 @@ import type { BlockWithPlacement, RowFacts } from './types/block.js'
 import type { TaskState } from './types/block.js'
 import type { MadeUnder, OutlineOp } from './types/outline-edit.js'
 import { FIELDS_KIND, TEMPLATE_KIND } from './types/block.js'
-import { PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID } from './constants/index.js'
+import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID } from './constants/index.js'
 
 const facts = (children: number, total = 0, done = 0): RowFacts => ({ places: 1, children, tasks: { done, total }, fields: 'none', links: {} })
 
@@ -799,5 +800,19 @@ describe('a redo of rows made at the key', () => {
       { kind: 'restore', blockId: 'u', placementId: 'p-u', parentId: 't', position: 'a0' },
     ]
     expect(restoredOwnLists(ops, new Map([['p-t', trashed], ['p-u', under]])).size).toBe(0)
+  })
+})
+
+// The Library keeps its own order and files what leaves it (your note of
+// 2026-11-23): a drop into its top level, or of a row leaving it, is the main
+// process's to make. A drop elsewhere still goes at the key.
+describe('a drop at the key and the Library', () => {
+  it('leaves to the main process a drop into the Library and a row leaving it', () => {
+    const page = row('page', LIBRARY_BLOCK_ID, 'a0')
+    const note = row('note', 'home', 'a0')
+    const other = row('other', 'home', 'a1')
+    expect(dropEdit([note], LIBRARY_BLOCK_ID, null, [page], null)).toBeNull()
+    expect(dropEdit([page], 'home', null, [note, other], null)).toBeNull()
+    expect(dropEdit([other], 'home', null, [note, other], 'p-note')).not.toBeNull()
   })
 })

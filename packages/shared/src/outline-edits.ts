@@ -929,7 +929,9 @@ export function outdentRunsEdit(
  * `targetRows` is the parent's list (null when unread). Null when the drop
  * can't go at the key: a list a view orders, a parent of another kind, the
  * Library, which orders its own pages (EA12), rows unread, or a node placed
- * twice under one parent.
+ * twice under one parent. Nor when a row leaves the Library: whether the node
+ * keeps its entry there (a tag, other places) is the main process's to say
+ * as it files it, so the move goes its way, as Move to… does (2026-11-23).
  */
 export function dropEdit(
   rows: readonly BlockWithPlacement[],
@@ -940,7 +942,7 @@ export function dropEdit(
   wrapper?: WrapperMade | 'as-is',
   hidden?: HiddenOf,
 ): KeyEdit | null {
-  if (parentId === LIBRARY_BLOCK_ID) return null
+  if (parentId === LIBRARY_BLOCK_ID || rows.some((r) => r.placement.parentId === LIBRARY_BLOCK_ID)) return null
   if (rows.some((r) => r.view !== undefined) || (parentRow !== null && !editableList(parentRow))) return null
   const ops: OutlineOp[] = []
   let into = parentId

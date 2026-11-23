@@ -1683,10 +1683,14 @@ only when it is an orphan. Deleting a top-level row dissolves the node
 (§8.3).
 
 **Its order is the order its pages were made** (since EA12a,
-`docs/plans/ea12-the-folder-of-org-files.md`, question 1): with the sort
-off it lists them oldest first, and Cmd+Shift+↑/↓ does nothing at its top
-level. Pages made in one minute keep the order they were filed in, since
-the files hold a page's creation to the minute. Each page is written in the file
+`docs/plans/ea12-the-folder-of-org-files.md`, question 1), and it keeps it
+itself: it is always sorted, its View panel's Sort offers no "Your order",
+a drag shows no drop line at its top level and lands nothing there, and
+Cmd+Shift+↑/↓ does nothing at its top level (since 2026-11-23). A node
+dragged out of it lands in the outline it's dropped in, a page open to the
+side say, as Move to… takes it. Created, oldest first, lists
+the pages as they were made. Pages made in one minute keep the order they
+were filed in, since the files hold a page's creation to the minute. Each page is written in the file
 of the month it was made (`library/2026-10.org`, §18.1), which no tag or
 move changes.
 

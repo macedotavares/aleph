@@ -138,6 +138,84 @@ test('the Library takes no rows by hand: no +, and Enter does nothing', async ()
   }
 })
 
+// The Library keeps its own order (your notes of 2026-11-23, backlog
+// 01a2097d-4f22): a drag over its top level shows no line and lands
+// nothing, so no question about turning the sort off, and its View panel's
+// Sort offers no "Your order". A node dragged out of it lands in a page open
+// to the side, its Library entry kept while its tag files it. A row inside a
+// Library page drags as anywhere else.
+const SHELF_WITH_ROWS = SHELF.replace('*** Lonely\n', '*** Lonely\n**** First thought\n**** Second thought\n')
+
+async function pressAndMoveTo(page: Page, title: string, to: { x?: number; y: number }): Promise<void> {
+  const bullet = await rowOf(page, title).locator('.outline-item-bullet').first().boundingBox()
+  if (!bullet) throw new Error(`no bullet for ${title}`)
+  const x = bullet.x + bullet.width / 2
+  await page.mouse.move(x, bullet.y + bullet.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(to.x ?? x, to.y, { steps: 12 })
+  await page.waitForTimeout(150)
+}
+
+test("the Library's top level shows no drop line and takes no reorder; a node dragged out lands in a page to the side", async () => {
+  const ws = await launchWith(SHELF_WITH_ROWS)
+  const { page } = ws
+  try {
+    const main = page.locator('.app-main:not(.app-main--side)')
+    const side = page.locator('.side-pane')
+    // Ideas, open to the side.
+    await gotoSection(page, 'Home')
+    await main.locator('.block-editor-input', { hasText: /^Ideas$/ }).first().click({ button: 'right' })
+    await menuItem(page, 'Open to the side').click()
+    await expect(side.locator('.hoist-title').last()).toHaveText('Ideas')
+    await gotoSection(page, 'Library')
+    await expect(rowOf(page, 'Ada')).toBeVisible()
+    const before = await libraryRows(page)
+
+    // Ada moved up past Lonely, in the Library: a drag, and no line.
+    const lonely = (await rowOf(page, 'Lonely').boundingBox())!
+    await pressAndMoveTo(page, 'Ada', { y: lonely.y + 3 })
+    await expect(page.locator('body.outliner-dnd-active')).toHaveCount(1)
+    await expect(page.locator('.outliner-dnd-indicator, .outliner-dnd-drop-on')).toHaveCount(0)
+    await page.mouse.up()
+    await page.waitForTimeout(300)
+    await expect(page.getByText('Turn the sort off?')).toHaveCount(0)
+    expect(await libraryRows(page)).toEqual(before)
+
+    // Ada dragged into Ideas, to the side: a line there, and Ada lands.
+    const title = (await side.locator('.hoist-title').last().boundingBox())!
+    await pressAndMoveTo(page, 'Ada', { x: title.x + 40, y: title.y + title.height + 18 })
+    await expect(page.locator('.outliner-dnd-indicator:not(.is-invalid)')).toHaveCount(1)
+    await page.mouse.up()
+    await expect(side.locator('.block-editor-input', { hasText: /^Ada\u200B?$/ })).toBeVisible()
+    await expect.poll(() => libraryRows(page)).toContain('Ada')
+
+    // Sort lists the sorts the Library keeps, and no "Your order".
+    await page.locator('.section-title-wrapper .page-view-button').click()
+    const sort = page.locator('.view-panel select[aria-label="Sort by"]')
+    await expect(sort).toBeVisible()
+    const options = await sort.locator('option').allTextContents()
+    expect(options).not.toContain('Your order')
+    expect(options).toEqual(expect.arrayContaining(['Text', 'Date created', 'Date edited']))
+    await page.keyboard.press('Escape')
+
+    // Inside Lonely, its rows drag as anywhere else.
+    await main.locator('.block-editor-input', { hasText: /^Lonely\u200B?$/ }).first().click()
+    await page.keyboard.press('Meta+ArrowDown')
+    await expect(rowOf(page, 'Second thought')).toBeVisible()
+    const first = (await rowOf(page, 'First thought').boundingBox())!
+    await pressAndMoveTo(page, 'Second thought', { y: first.y + 3 })
+    await expect(page.locator('.outliner-dnd-indicator:not(.is-invalid)')).toHaveCount(1)
+    await page.mouse.up()
+    await expect.poll(() => page.evaluate(() =>
+      [...document.querySelectorAll('.app-main:not(.app-main--side) .outline-item-row[data-row-key]')]
+        .map((row) => (row.querySelector('.block-editor-input')?.textContent ?? '').replace(/\u200B/g, '').trim())
+        .filter((t) => t.endsWith('thought')),
+    )).toEqual(['Second thought', 'First thought'])
+  } finally {
+    await ws.close()
+  }
+})
+
 test('a node in two places is filed; deleting one takes it out, and undo files it again', async () => {
   const ws = await launchWith(SHELF)
   const { page } = ws

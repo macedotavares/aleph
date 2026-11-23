@@ -404,17 +404,17 @@ export function useOutlinerDnD({
       return parent !== undefined && parent.calendar && readDayHeading(parent.content) === null
     }
 
-    // The Library files itself (O7): a drag neither lands a row at its top
-    // level nor takes one out of it. Reordering inside it is fine.
+    // The Library files itself (O7) and keeps its own order (your note of
+    // 2026-11-23): nothing lands at its top level, and no line shows there,
+    // so a drag over it previews nothing. A node dragged out of it lands in
+    // the outline it's dropped in (a page open to the side, say), as Move to…
+    // takes it. Inside a Library node, rows drag as anywhere else.
     function computeDropTarget(clientX: number, clientY: number): DropTarget | null {
       const target = computeDropTargetAnywhere(clientX, clientY)
       const state = stateRef.current
       if (!target || !state || target.kind !== 'placement' || target.invalid) return target
       if (intoCalendarLevel(target)) return { ...target, invalid: true }
-      const intoTop = target.newParentId === LIBRARY_BLOCK_ID
-      const fromTop = state.startParentBlockIds.includes(LIBRARY_BLOCK_ID)
-      const allFromTop = state.startParentBlockIds.every((p) => p === LIBRARY_BLOCK_ID)
-      if ((intoTop && !allFromTop) || (fromTop && !intoTop)) return { ...target, invalid: true }
+      if (target.newParentId === LIBRARY_BLOCK_ID) return null
       return target
     }
 
