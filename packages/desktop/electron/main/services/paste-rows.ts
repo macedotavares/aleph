@@ -119,6 +119,13 @@ interface Run {
    */
   origin: string | null
   /**
+   * Whether each row keeps the box its heading has as its tags come: Aleph's
+   * own rows, copied (a paste of copied rows, a Duplicate, a copy at the
+   * key), where a row whose box was taken off copies with none (your answer
+   * of 2026-11-23). Text from outside takes the box its tags give.
+   */
+  keepBoxes: boolean
+  /**
    * A copy made at the key (`copyRowsAt`): the ids, parent and position of
    * each row the window made, in the order the rows are made, each heading
    * taking the next. Absent for a paste the main process makes alone.
@@ -356,7 +363,7 @@ export function copyRowsAt(ctx: Ctx, op: CopyOp): void {
   const payload = duplicateText(ctx, op.sources.map((s) => ({ placementId: s.placementId, blockId: s.blockId })))
   if (payload.rows.length !== op.sources.length) throw AppError.invalidInput('A row the copy names copies as nothing')
   const roots = parseFragment(payload.org, hostTimeZone()).roots
-  const run: Run = { now: op.at, lookups: readLookups(db), tags: [], touched: [], refused: 0, headings: [], origin: null, ids: [...op.made] }
+  const run: Run = { now: op.at, lookups: readLookups(db), tags: [], touched: [], refused: 0, headings: [], origin: null, keepBoxes: true, ids: [...op.made] }
   const receipt = emptyReceipt()
   for (const node of roots) {
     const row = insertNode(ctx, node, op.parentId, '', run)
@@ -401,7 +408,7 @@ function* placeRootsSteps(
 ): Generator<number, PastedRows, void> {
   const { db } = ctx
   const slot = resolveSlot(ctx, target)
-  const run: Run = { now: nowMs(), lookups: readLookups(db), tags: [], touched: [], refused: 0, headings: [], origin }
+  const run: Run = { now: nowMs(), lookups: readLookups(db), tags: [], touched: [], refused: 0, headings: [], origin, keepBoxes: payload !== null }
   const receipt = emptyReceipt()
 
   // A cut moves rows within the workspace it was cut in; anywhere else it is a copy.
@@ -473,7 +480,7 @@ function* finishPasteSteps(ctx: Ctx, parentId: string, run: Run, receipt: PasteR
   // tag seeds nothing twice, and the rows its row kept out stay out
   // (docs/plans/template-rows-you-delete.md).
   for (const [blockId, tag] of run.tags) {
-    const added = addTag(ctx, blockId, tag, { keepDeclines: true })
+    const added = addTag(ctx, blockId, tag, { keepDeclines: true, keepBox: run.keepBoxes })
     if (added.tagBlockCreated !== null) receipt.tagBlocks.push(added.tagBlockCreated)
   }
   yield done

@@ -13,7 +13,8 @@ import type { Ctx } from './context.js'
 import { deleteRendering } from './delete-rendering.js'
 import { duplicateRows, pasteRows, redoPasteRows, undoPasteRows } from './paste-rows.js'
 import { copyRows } from './rows-clipboard.js'
-import { addTag, createBlock, ensureTagContainer, findOrCreateTagBlock } from './blocks.js'
+import { addTag, createBlock, ensureTagContainer, findOrCreateTagBlock, setTaskState } from './blocks.js'
+import { setTagTask } from './tag-tasks.js'
 import { getBlockView, setBlockView } from './views.js'
 
 const STAMP = '[2026-10-07 Wed 09:00]'
@@ -324,6 +325,31 @@ describe('Paste as Clones', () => {
 })
 
 describe('Duplicate', () => {
+  // A row its tag makes a task, its box taken off (Remove checkbox): a copy
+  // of it has none either, made with Duplicate or copied and pasted (your
+  // answer of 2026-11-23, docs/plans/every-paste-at-the-key.md), as a load
+  // of its heading builds it. Text pasted from outside still takes the box
+  // its tag gives.
+  it("keeps a row's box off in its copy where its tag would give one", () => {
+    withCtx(ctx => {
+      setTagTask(ctx, findOrCreateTagBlock(ctx, 'task', 1_790_000_000_000), { mode: 'on', fieldId: null, doneId: null, todoId: null })
+      const box = (id: string) => ctx.db.prepare('SELECT task_state FROM blocks WHERE id = ?').pluck().get(id) as string | null
+      expect(box(CALL)).toBe('todo')
+      setTaskState(ctx, CALL, null)
+      expect(box(CALL)).toBeNull()
+      const duplicated = duplicateRows(ctx, { rows: [{ placementId: placementUnder(ctx, CALL, HOME)!, blockId: CALL }] })
+      expect(box(duplicated.rows[0]!.blockId)).toBeNull()
+      const payload = copy(ctx, { rows: [{ placementId: placementUnder(ctx, CALL, HOME)!, blockId: CALL }], mode: 'copy' })
+      expect(box(paste(ctx, payload, endOfPlans).rows[0]!.blockId)).toBeNull()
+      // A row with its box keeps it, ticked or not.
+      setTaskState(ctx, CALL, 'done')
+      const done = duplicateRows(ctx, { rows: [{ placementId: placementUnder(ctx, CALL, HOME)!, blockId: CALL }] })
+      expect(box(done.rows[0]!.blockId)).toBe('done')
+      // From outside, the tag gives its box.
+      expect(box(paste(ctx, null, endOfPlans, '* Water the plants  :task:\n').rows[0]!.blockId)).toBe('todo')
+    })
+  })
+
   it('puts copies right after each run of rows, a clone row as a copy', () => {
     withCtx(ctx => {
       const rows = [

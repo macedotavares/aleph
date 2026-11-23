@@ -77,7 +77,7 @@ import { loadWorkspace } from '../org-sync/load.js'
 import type { Ctx } from './context.js'
 import { applyOutlineEdit, madeUnder, previewOutlineEdit } from './outline-edit.js'
 import { childTagsUnder, setTagChildTag } from './tag-children.js'
-import { listTaskTags, setTagTask } from './tag-tasks.js'
+import { setTagTask } from './tag-tasks.js'
 import { wrapperFor } from '../../../src/lib/clone-wrapper.js'
 import { createPlacement, getChildren, getChildrenOf, movePlacement } from './placements.js'
 import { duplicateRows } from './paste-rows.js'
@@ -1172,8 +1172,9 @@ describe('a gesture made at the key', () => {
   // rows tagged, given values and views as it goes, and a tag whose
   // Template seeds rows. Its own walk, so the walk above keeps its path.
   // Since the review of 2026-11-20 it meets every kind `copyEdit` takes or
-  // leaves: #task making tasks (its box taken off some rows), views hiding
-  // done rows or filtering them, #trip binding a field with a default beside
+  // leaves: #task making tasks (its box taken off some rows, which copy at
+  // the key with none since 2026-11-23), views hiding done rows or
+  // filtering them, #trip binding a field with a default beside
   // one holding a value, and two sibling rows copied at once. A row the rules
   // leave to the main process is checked to be one they name: since
   // 2026-11-23 a row with a field that fills as its copy's tags come
@@ -1258,20 +1259,20 @@ describe('a gesture made at the key', () => {
       const sources = pair ? [row, next] : [row]
       const hidden = hiddenOf(listKey(parentId))
       const slot: PasteSlot = { parentId, lower: sources[sources.length - 1]!.placement.position, upper: list[i + sources.length]?.placement.position ?? null, replace: null, ...(hidden !== undefined ? { hidden } : {}), under: madeUnder(ctx, parentId) }
-      const taskTags = new Set(listTaskTags(ctx))
-      const made_ = copyEdit(slot, sources, (id) => before.get(listKey(id)), () => ({ blockId: randomUUID(), placementId: randomUUID() }), 1_800_000_000_000 + step, headingAsLoaded, taskTags)
+      const made_ = copyEdit(slot, sources, (id) => before.get(listKey(id)), () => ({ blockId: randomUUID(), placementId: randomUUID() }), 1_800_000_000_000 + step, headingAsLoaded)
       // A row the rules leave to the main process for the review's kinds: a
-      // view that can hide rows, a row its tags make a task with no box, or
-      // a field that fills as the copy's tags come.
+      // view that can hide rows, or a field that fills as the copy's tags
+      // come. A row its tags make a task with its box taken off copies at the
+      // key with none, as the main process's copy keeps it (your answer of
+      // 2026-11-23).
       const shown = (r: BlockWithPlacement): BlockWithPlacement[] => [r, ...(before.get(listKey(r.block.id)) ?? []).flatMap(shown)]
       const met = sources.flatMap(shown)
       const hiding = met.some((r) => r.block.view?.hideDone === true || r.block.view?.where != null)
-      const boxOff = met.some((r) => (r.block.task ?? null) === null && (r.tags ?? []).some((t) => taskTags.has(t)))
+      const boxOff = met.some((r) => (r.block.task ?? null) === null && (r.tags ?? []).some((t) => t === 'task' || t === 'note'))
       const fills = met.some((r) => r.facts?.fills === true)
-      if (hiding || boxOff || fills) {
+      if (hiding || fills) {
         expect(made_, `step ${step}: a row the rules leave to the main process`).toBeNull()
         if (hiding) counts.hiding++
-        if (boxOff) counts.boxOff++
         if (fills) counts.fills++
         continue
       }
@@ -1287,6 +1288,7 @@ describe('a gesture made at the key', () => {
       }
       const copies = [...made_.rows!.values()]
       counts.copied++
+      if (boxOff) counts.boxOff++
       if ((row.tags?.length ?? 0) > 0) counts.tagged++
       if (row.facts?.fields === 'held') counts.held++
       if (copies.some((r) => r.facts?.dated === true)) counts.dated++
@@ -1353,7 +1355,7 @@ describe('a gesture made at the key', () => {
     const i = list.indexOf(row)
     const slot: PasteSlot = { parentId: PROJECT, lower: row.placement.position, upper: list[i + 1]?.placement.position ?? null, replace: null, under: madeUnder(ctx, PROJECT) }
     const lists = new Map([[listKey(PROJECT), list], ...[...list].map((r) => [listKey(r.block.id), getChildrenOf(ctx, [r.block.id])[0]!] as const)])
-    expect(copyEdit(slot, [row], (id) => lists.get(listKey(id)), () => ({ blockId: randomUUID(), placementId: randomUUID() }), 1_800_000_000_000, headingAsLoaded, new Set(listTaskTags(ctx)))).toBeNull()
+    expect(copyEdit(slot, [row], (id) => lists.get(listKey(id)), () => ({ blockId: randomUUID(), placementId: randomUUID() }), 1_800_000_000_000, headingAsLoaded)).toBeNull()
     // Why: the main process's copy takes the parent's status, and its box ticks.
     const copied = duplicateRows(ctx, { rows: [{ placementId: row.placement.id, blockId: ROW }] })
     const copy = getChildrenOf(ctx, [PROJECT])[0]!.find((r) => r.block.id === copied.rows[0]!.blockId)!

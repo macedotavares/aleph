@@ -1582,9 +1582,11 @@ three links.
 - **The tag gives the box, the block keeps it.** A box comes when the tag
   reaches a block (applied, or turned on, or brought in by Extends), ticked
   when the field already holds Done. "Remove checkbox" takes it off that
-  block and leaves the tag; the file then holds the tag and no keyword. The
-  box goes when no tag of the block makes it a task any more; the field keeps
-  its value.
+  block and leaves the tag; the file then holds the tag and no keyword. A copy
+  of the block keeps its box as it has it, none where it was taken off: a
+  Duplicate, or rows copied and pasted in Aleph (2026-11-23,
+  `docs/plans/every-paste-at-the-key.md`). The box goes when no tag of the
+  block makes it a task any more; the field keeps its value.
 - **After an edit outside Aleph** that leaves the keyword and the field
   disagreeing, the keyword wins and the field follows at the next load. A
   load gives and takes no box: a keyword on a block none of whose tags makes

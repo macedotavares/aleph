@@ -523,12 +523,14 @@ ${drawer('cp000000-0000-4000-a000-000000000003')}*** TODO Call the bank
 SCHEDULED: <2026-11-23 Mon>
 ${drawer('cp000000-0000-4000-a000-000000000004')}*** Ana's visit  :visit:
 ${tagged('cp000000-0000-4000-a000-000000000005', ':when: May\n')}*** Echo
-${drawer('cp000000-0000-4000-a000-000000000006')}*** Errands
+${drawer('cp000000-0000-4000-a000-000000000006')}*** Water the plants  :chore:
+${drawer('cp000000-0000-4000-a000-00000000000a')}*** Errands
 ${drawer('cp000000-0000-4000-a000-000000000007')}**** Milk
 ${drawer('cp000000-0000-4000-a000-000000000008')}**** Bread
 ${drawer('cp000000-0000-4000-a000-000000000009')}** Tags
 ${drawer('00000000-0000-0000-0000-000000000004')}*** trip
-${drawer('cp000000-0000-4000-a000-0000000000a1')}*** visit
+${drawer('cp000000-0000-4000-a000-0000000000a1')}*** chore
+${tagged('cp000000-0000-4000-a000-0000000000a4', ':TASK: on\n')}*** visit
 ${drawer('cp000000-0000-4000-a000-0000000000a2')}**** Fields
 ${tagged('cp000000-0000-4000-a000-0000000000a3', ':KIND: fields\n')}***** [[ref:cp000000-0000-4000-a000-0000000000b1][when]]
 ** Properties
@@ -578,6 +580,21 @@ test.describe('a Duplicate of rows a plain copy leaves, at its key', () => {
       const { first, after } = await firstFrameAndAfter(page, 'Meta+d', readTagged)
       const at = first.indexOf('Plan the trip #trip')
       expect(first.slice(at, at + 6)).toEqual(['Plan the trip #trip', '  Pack', '  Book the flight', 'Plan the trip #trip', '  Pack', '  Book the flight'])
+      expect(after).toEqual(first)
+      expect(await callsMade(ws)).toEqual(['apply_outline_edit'])
+    })
+  })
+
+  // A row its tag makes a task, with its box taken off (a load gives none
+  // to a heading with no keyword), copies with none: your answer of
+  // 2026-11-23. In the first frame, and so it stays.
+  test('Cmd+D copies a row its tag makes a task, its box taken off, with none, in the first frame, in one call', async () => {
+    await withCopies(async (page, ws) => {
+      await caretAtEnd(page, 'Water the plants')
+      await countCalls(ws, ['apply_outline_edit', 'duplicate_rows'])
+      const { first, after } = await firstFrameAndAfter(page, 'Meta+d', readTagged)
+      const at = first.indexOf('Water the plants #chore')
+      expect(first.slice(at, at + 2)).toEqual(['Water the plants #chore', 'Water the plants #chore'])
       expect(after).toEqual(first)
       expect(await callsMade(ws)).toEqual(['apply_outline_edit'])
     })

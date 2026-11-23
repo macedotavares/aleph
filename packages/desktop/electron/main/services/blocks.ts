@@ -111,6 +111,7 @@ import {
   reconcileBoxes,
   syncBoxFromFieldRow,
   syncBoxesFromValueBlock,
+  taskStateOf,
   undoTagTaskSteps,
   writeBox,
 } from './tag-tasks.js'
@@ -432,7 +433,7 @@ function copiesUnder(db: Database, blockId: string): Map<string, string> {
  * tag as the block is read (./tag-fields.ts). The receipt names what else
  * the call made, so its undo can take that away too.
  */
-export function addTag(ctx: Ctx, blockId: string, tag: string, opts: { keepDeclines?: boolean } = {}): AddedTag {
+export function addTag(ctx: Ctx, blockId: string, tag: string, opts: { keepDeclines?: boolean; keepBox?: boolean } = {}): AddedTag {
   const { db } = ctx
   const now = nowMs()
   const wasTask = makesTaskNow(db, [blockId])
@@ -446,8 +447,11 @@ export function addTag(ctx: Ctx, blockId: string, tag: string, opts: { keepDecli
     db,
     'INSERT OR REPLACE INTO block_tags (block_id, tag, created_at) VALUES (?, ?, ?)',
   ).run(blockId, tag, now)
-  // A tag that makes tasks gives the block its box (T9).
-  reconcileBoxes(db, wasTask, now)
+  // A tag that makes tasks gives the block its box (T9). A copy of a row
+  // keeps the box its row had (`keepBox`, ./paste-rows.ts): one whose box
+  // was taken off gets none (your answer of 2026-11-23,
+  // docs/plans/every-paste-at-the-key.md), as a load of its heading builds it.
+  if (opts.keepBox !== true || taskStateOf(db, blockId) !== null) reconcileBoxes(db, wasTask, now)
   // Ensure the tag block exists under the Tags anchor (lazy registry —
   // first time this tag is used, the block springs into existence).
   const hadTagBlock = findTagBlock(ctx, tag) !== null

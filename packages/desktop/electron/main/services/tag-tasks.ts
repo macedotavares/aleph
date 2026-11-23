@@ -475,25 +475,6 @@ function liveTagName(db: Database, tagId: string): string {
   return name
 }
 
-/**
- * The live tags whose blocks are tasks by them (their own setting or the
- * nearest one up their lineage is on), by name, as `block_tags` names them:
- * what a Duplicate at the key needs to tell a row its tags make a task, with
- * its box taken off (`copyEdit`). Empty while no tag sets tasks.
- */
-export function listTaskTags(ctx: Ctx): string[] {
-  const { db } = ctx
-  if (!anyTagTask(db)) return []
-  const names = db
-    .prepare(
-      'SELECT b.content FROM placements p JOIN blocks b ON b.id = p.block_id ' +
-        "WHERE p.parent_id = ? AND b.content != '' AND b.id NOT IN (SELECT block_id FROM trash) ORDER BY p.position",
-    )
-    .pluck()
-    .all(TAGS_BLOCK_ID) as string[]
-  return names.filter(name => effectiveTagTask(db, name).setting?.mode === 'on')
-}
-
 /** Everything a tag's task rows show. */
 export function getTagTask(ctx: Ctx, tagId: string): TagTaskInfo {
   const { db } = ctx

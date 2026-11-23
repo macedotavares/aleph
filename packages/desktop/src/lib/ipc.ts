@@ -1295,11 +1295,6 @@ export async function restoreTaskFields(snapshots: TaskFieldSnapshot[]): Promise
   return invoke<void>('restore_task_fields', { snapshots })
 }
 
-/** The tags whose blocks are tasks by them, by name (T9): what a Duplicate at the key reads (`lib/task-tags.ts`). */
-export async function listTaskTags(): Promise<string[]> {
-  return invoke<string[]>('list_task_tags')
-}
-
 /** A tag's task rows (T9, docs/plans/t9-tag-driven-tasks.md). */
 export async function getTagTask(tagId: string): Promise<TagTaskInfo> {
   return invoke<TagTaskInfo>('get_tag_task', { tagId })

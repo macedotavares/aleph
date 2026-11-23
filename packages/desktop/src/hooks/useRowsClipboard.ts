@@ -11,7 +11,7 @@
 // them whole at the key (`copyEdit`, docs/plans/every-paste-at-the-key.md).
 // Anything else goes the main process's way, as before.
 
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useRef } from 'react'
 import {
   DAYS_BLOCK_ID,
   FAVORITES_BLOCK_ID,
@@ -40,7 +40,6 @@ import { localDataService } from '../services/local-data-service.js'
 import { historyStore } from '../services/history/history-store.js'
 import { editAtKey } from '../services/outline-edit.js'
 import { madeUnderKnown } from '../lib/child-tags.js'
-import { readTaskTags, taskTagsKnown } from '../lib/task-tags.js'
 import { copiedNode, pastedNodes } from '../lib/plain-paste.js'
 import { headingAsLoaded } from '@aleph/org'
 
@@ -81,8 +80,6 @@ export function useRowsClipboard() {
   collapseRef.current = collapse
   const outlinerCtxRef = useRef(outlinerCtx)
   outlinerCtxRef.current = outlinerCtx
-  // The tags that make tasks, which a Duplicate at the key reads (`copyEdit`), read ahead.
-  useEffect(() => readTaskTags(), [])
 
   /** Each copied heading's open or closed state here, for the payload. */
   const collapsedOf = useCallback(
@@ -213,7 +210,7 @@ export function useRowsClipboard() {
     async (slot: PasteSlot, rows: BlockWithPlacement[], closed: (i: number) => boolean, primaryBlockId: string): Promise<PastedRows | null> => {
       const at = Date.now()
       const hidden = hiddenIn(listKey(slot.parentId))
-      const made = copyEdit(hidden === undefined ? slot : { ...slot, hidden }, rows, (id) => heldList(id), () => ({ blockId: newBlockId(at), placementId: crypto.randomUUID() }), at, headingAsLoaded, taskTagsKnown())
+      const made = copyEdit(hidden === undefined ? slot : { ...slot, hidden }, rows, (id) => heldList(id), () => ({ blockId: newBlockId(at), placementId: crypto.randomUUID() }), at, headingAsLoaded)
       return made === null ? null : landAtKey('duplicate-rows', slot, made, closed, primaryBlockId)
     },
     [hiddenIn, heldList, landAtKey],

@@ -22,7 +22,7 @@ import {
   updateBlock,
 } from './blocks.js'
 import type { Ctx } from './context.js'
-import { getTagTask, listTaskTags, restoreTaskFields, setTagTask, undoTagTask } from './tag-tasks.js'
+import { getTagTask, restoreTaskFields, setTagTask, undoTagTask } from './tag-tasks.js'
 
 const STAMP = '[2026-09-30 Wed 12:00]'
 const TAGS = '00000000-0000-0000-0000-000000000004'
@@ -122,21 +122,6 @@ describe('the file', () => {
       expect(info.effective?.fieldId).toBe(STATUS)
       expect(info.fromTag).toBe('task')
       expect(info.fields.map(f => f.id)).toEqual([STATUS, FINISHED])
-    })
-  })
-})
-
-describe('the tags that make tasks', () => {
-  // What a Duplicate at the key reads to leave a row its tags make a task,
-  // with its box taken off, to the main process (copyEdit).
-  it('lists each live tag whose own or inherited setting is on, and follows a change', () => {
-    withCtx((ctx) => {
-      expect(listTaskTags(ctx)).toEqual(['task', 'bug', 'chore'])
-      setTagTask(ctx, BUG, { mode: 'off', fieldId: null, doneId: null, todoId: null })
-      expect(listTaskTags(ctx)).toEqual(['task', 'chore'])
-      setTagTask(ctx, TASK, null)
-      setTagTask(ctx, CHORE, null)
-      expect(listTaskTags(ctx)).toEqual([])
     })
   })
 })

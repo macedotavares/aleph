@@ -351,8 +351,6 @@ export interface LocalDataService {
   undoRepeat(receipt: RepeatReceipt): Promise<void>
   /** A tag's task rows (T9). */
   getTagTask(tagId: string): Promise<TagTaskInfo>
-  /** The tags whose blocks are tasks by them, by name (T9). */
-  listTaskTags(): Promise<string[]>
   setTagTask(tagId: string, setting: TagTaskSetting | null): Promise<SetTagTaskResult>
   undoTagTask(tagId: string | null, receipt: SetTagTaskResult): Promise<void>
   /** Windows of lists of entries (a tag's rows, a References section, a named section), each with its length (EA10). */
@@ -659,7 +657,6 @@ class ElectronLocalDataService implements LocalDataService {
   restoreTaskFields(snapshots: TaskFieldSnapshot[]) { return ipc.restoreTaskFields(snapshots) }
   undoRepeat(receipt: RepeatReceipt) { return ipc.undoRepeat(receipt) }
   getTagTask(tagId: string) { return ipc.getTagTask(tagId) }
-  listTaskTags() { return ipc.listTaskTags() }
   setTagTask(tagId: string, setting: TagTaskSetting | null) { return ipc.setTagTask(tagId, setting) }
   undoTagTask(tagId: string | null, receipt: SetTagTaskResult) { return ipc.undoTagTask(tagId, receipt) }
   readEntriesWindows(reads: EntriesWindowRead[]) { return ipc.readEntriesWindows(reads) }

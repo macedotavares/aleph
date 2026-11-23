@@ -36,11 +36,7 @@ so beside a field holding a value (`facts.fills`, since 2026-11-23: the
 copy's box can tick as the field fills); a row with a view and rows
 of its own (the view orders the copy's rows), and a row whose view can hide
 rows, done tasks or a filter, whatever it shows (`facts.children` counts only
-the rows shown, and the copy takes them all); a row its tags make a task,
-with its box taken off (the main process's copy gets a box back as its tags
-come: a question for you, 2026-11-20; the window reads the tags that make
-tasks, `list_task_tags`, in `lib/task-tags.ts`, and before that read leaves
-every tagged row with no box to the main process); a row whose text links to a node gone (the copy turns the link into its
+the rows shown, and the copy takes them all); a row whose text links to a node gone (the copy turns the link into its
 label); a row whose heading reads back with another box or other tags; a
 Duplicate under a block whose tags give its rows a tag (`slot.under`); a
 Duplicate of rows the window hasn't read.
@@ -135,7 +131,8 @@ write stage 1 read it, the file-format part first: 40,248 heading lines
 read and written alike before and after, so `LOAD_VERSION` stays. Its
 three faults are fixed (3efc0bf6, a row whose view can hide rows; 243edc07,
 a redo's copy with its rows in the first frame; 92b6ee2d, a row its tags
-make a task with its box taken off, by `list_task_tags`).
+make a task with its box taken off, left to the main process by a read of
+the tags that make tasks, `list_task_tags`, until your answer below).
 
 The walk, extended as the review asked, found two more copies the window
 would paint apart from the main process's:
@@ -158,3 +155,18 @@ would paint apart from the main process's:
 Brought up to date with main on 2026-11-23 (a55bf942): the paste's tail,
 `finishPaste`, became steps (`finishPasteSteps`) for main's paste in slices
 (EA15b part 3), which a copy runs whole.
+
+**A copy keeps its box as its row has it** (your answer of 2026-11-23: "if
+the user duplicates a row with no checkbox, then that's what he expects to
+see in the duplicate. keep the checkbox off"). A row its tag makes a task,
+with its box taken off, copies with none, where its copy's tags gave it one
+before. Aleph's own rows copied keep the box their headings have, as a
+load of them builds it: a Duplicate, a paste of rows copied in Aleph, a
+copy at the key (`keepBoxes` in `paste-rows.ts`, `addTag`'s `keepBox`).
+Text pasted from outside takes the box its tags give, as before. The
+window's copy and the main process's now agree on such a row, so it copies
+at the key: the read of the tags that make tasks (`list_task_tags`,
+`lib/task-tags.ts`) is gone. Held by `paste-rows.test.ts` (fails before:
+the copy came back with its box), `outline-edits.test.ts`, the copies walk
+(rows with the box off copied at the key and read back with none) and
+`e2e/at-key.spec.ts` (the first frame and after, one call).

@@ -153,7 +153,6 @@ export class RecordedLocalDataService implements LocalDataService {
   restoreTaskFields(snapshots: TaskFieldSnapshot[]) { return this.raw.restoreTaskFields(snapshots) }
   undoRepeat(receipt: RepeatReceipt) { return this.raw.undoRepeat(receipt) }
   getTagTask(tagId: string) { return this.raw.getTagTask(tagId) }
-  listTaskTags() { return this.raw.listTaskTags() }
   // Recorded by `recordSetTagTask`, which has the receipt.
   setTagTask(tagId: string, setting: TagTaskSetting | null) { return this.raw.setTagTask(tagId, setting) }
   undoTagTask(tagId: string | null, receipt: SetTagTaskResult) { return this.raw.undoTagTask(tagId, receipt) }

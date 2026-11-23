@@ -584,16 +584,10 @@ export function rowsEdit(
  * links all reach a live node. A row under the top lives nowhere else,
  * since the copy places such a node again.
  */
-function copiesWhole(row: BlockWithPlacement, top: boolean, taskTags: ReadonlySet<string> | null): boolean {
+function copiesWhole(row: BlockWithPlacement, top: boolean): boolean {
   const b = row.block
   const f = row.facts
   if (f === undefined) return false
-  // A row its tags make a task, with its box taken off: the main process's
-  // copy gets a box back as its tags come (a question for you, 2026-11-20),
-  // so it stays the main process's. Before the tags are read, any tagged row
-  // with no box.
-  const tags = row.tags ?? []
-  if ((b.task ?? null) === null && tags.length > 0 && (taskTags === null || tags.some((t) => taskTags.has(t)))) return false
   if ((b.kind ?? null) !== null || b.codeHeader !== undefined || b.clipPlace !== undefined || b.clipDocument !== undefined) return false
   if (!top && (row.placementCount !== 1 || row.isClone === true)) return false
   // A tag's field with no value may take the new parent's or its default as
@@ -646,8 +640,9 @@ export type HeadingAsLoaded = (content: string, task: TaskState | null, tags: re
  * `slot`, after them, with its rows, as the main process's Duplicate makes
  * them (`CopyOp`). Every row made takes the ids `ids` hands out, in the
  * order made (each row, then its rows), and its text as its heading holds
- * it (`asLoaded`). `taskTags`: the tags whose blocks are tasks by them
- * (`list_task_tags`), null before they're read. Null where a row isn't one `copiesWhole` takes, where
+ * it (`asLoaded`). A row keeps its box as it has it, none where its box was
+ * taken off, as the main process's copy keeps it (your answer of
+ * 2026-11-23). Null where a row isn't one `copiesWhole` takes, where
  * its heading reads back with another box or other tags, where its rows aren't all `held`, where the slot
  * replaces a row or its parent's tags give a row made there a tag, or where
  * no key falls in the gap.
@@ -659,7 +654,6 @@ export function copyEdit(
   ids: () => { blockId: string; placementId: string },
   at: number,
   asLoaded: HeadingAsLoaded,
-  taskTags: ReadonlySet<string> | null,
 ): (KeyEdit & { top: Array<{ blockId: string; placementId: string }> }) | null {
   if (sources.length === 0 || slot.replace !== null || (slot.under ?? null) !== null) return null
   const keys = keysBetween(slot.lower, slot.upper, sources.length, slot.hidden)
@@ -668,7 +662,7 @@ export function copyEdit(
   const lists = new Map<string, readonly BlockWithPlacement[]>()
   const rows = new Map<string, BlockWithPlacement>()
   const copy = (row: BlockWithPlacement, parentId: string, position: string, top: boolean): { blockId: string; placementId: string } | null => {
-    if (!copiesWhole(row, top, taskTags)) return null
+    if (!copiesWhole(row, top)) return null
     // A text its heading can't hold as it is reads back otherwise; one that
     // reads back as a box or a tag it doesn't carry is the main process's.
     const tags = row.tags ?? []
