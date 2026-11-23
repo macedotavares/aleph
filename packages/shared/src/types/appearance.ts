@@ -65,27 +65,26 @@ export function readAppearanceSettings(raw: unknown): AppearanceSettings {
 }
 
 /**
- * Text settings (E2, docs/plans/text-settings.md): the face of what you
- * write, the text size and the page's width, each a step, each a token.
- * The workspace's, kept in its settings (docs/plans/v2-self-contained-workspace.md).
+ * Text settings (E2, docs/plans/text-settings.md): the text size and the
+ * page's width, each a step, each a token. The workspace's, kept in its
+ * settings (docs/plans/v2-self-contained-workspace.md). The face of what
+ * you write was a third step until 2026-11-23 (design-system D141): a
+ * record that still holds one reads without it.
  */
-export type TextFace = 'default' | 'serif' | 'mono'
 export type TextSize = 'small' | 'default' | 'large'
 export type PageWidth = 'standard' | 'wide' | 'full'
 
 export interface TextSettings {
-  face: TextFace
   size: TextSize
   width: PageWidth
 }
 
-export const DEFAULT_TEXT_SETTINGS: TextSettings = { face: 'default', size: 'default', width: 'standard' }
+export const DEFAULT_TEXT_SETTINGS: TextSettings = { size: 'default', width: 'standard' }
 
 export function isTextSettings(v: unknown): v is TextSettings {
   if (v === null || typeof v !== 'object') return false
   const s = v as Record<string, unknown>
   return (
-    (s['face'] === 'default' || s['face'] === 'serif' || s['face'] === 'mono') &&
     (s['size'] === 'small' || s['size'] === 'default' || s['size'] === 'large') &&
     (s['width'] === 'standard' || s['width'] === 'wide' || s['width'] === 'full')
   )
@@ -95,5 +94,5 @@ export function isTextSettings(v: unknown): v is TextSettings {
 export function readTextSettings(raw: unknown): TextSettings {
   const merged: unknown = isRecord(raw) ? { ...DEFAULT_TEXT_SETTINGS, ...raw } : raw
   if (!isTextSettings(merged)) return { ...DEFAULT_TEXT_SETTINGS }
-  return { face: merged.face, size: merged.size, width: merged.width }
+  return { size: merged.size, width: merged.width }
 }

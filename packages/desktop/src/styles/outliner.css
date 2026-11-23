@@ -4685,10 +4685,10 @@ span.file-chip-thumb {
 }
 
 /* 19px: the chip's height (primitives.css). Centred on the title's line,
-   then lowered to where the line reads as centred (`--font-text-optical-drop`,
+   then lowered to where the line reads as centred (`--font-title-optical-drop`,
    about 1px at the title's size, your Inbox of 2026-11-14). */
 .section-title-wrapper.is-today > .today-marker {
-  margin-top: calc((var(--type-title-size) * var(--type-title-leading) - 19px) / 2 + var(--type-title-size) * var(--font-text-optical-drop));
+  margin-top: calc((var(--type-title-size) * var(--type-title-leading) - 19px) / 2 + var(--type-title-size) * var(--font-title-optical-drop));
 }
 
 /* The buttons are the shared button (`primitives.css`), its states with it. */
@@ -6472,7 +6472,7 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   padding: 0;
   margin: 0 0 var(--space-2);
   font: inherit;
-  font-size: var(--type-heading-size);
+  font-size: var(--type-day-heading-size);
   line-height: var(--type-heading-leading);
   letter-spacing: var(--type-heading-tracking);
   font-weight: var(--weight-semibold);
@@ -6820,16 +6820,23 @@ button.day-heading-label:hover {
   flex: none;
 }
 
-/* What you write takes the face chosen in Settings › Appearance (E2):
-   rows, titles and notes. A row resting as a pill (`PillWidget`: a clone,
-   a value's node, a date value) is a row too. */
-.block-editor-input,
-.pill-widget,
+/* A title is set in the titles' face (D141, docs/plans/serif-titles.md):
+   a page's, a hoisted row's, a day's page's and the continuous Calendar's
+   day headings, each at its pinned optical size. What runs inside one (a
+   pill, a chip, a link's mark, a highlight) reads its glyph box and descent
+   from here; code keeps its own face. */
 .hoist-title,
 .section-title,
-.block-note {
-  font-family: var(--font-text);
-  --font-descent: var(--font-text-descent);
+.day-heading-label {
+  font-family: var(--font-title);
+  font-optical-sizing: none;
+  font-variation-settings: 'opsz' var(--font-title-opsz);
+  --font-descent: var(--font-title-descent);
+  --font-text-box: var(--font-title-box);
+}
+
+.day-heading-label {
+  font-variation-settings: 'opsz' var(--font-heading-opsz);
 }
 
 /* The tab bar (W1, docs/plans/tabs-and-windows.md): in the titlebar's

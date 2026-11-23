@@ -110,17 +110,12 @@ test('a mouse selection brings the toolbar, its buttons style it, and highlight 
     await button(page, 'text.highlight').click()
     await expect(row.locator('.em-highlight .inline-link')).toHaveCount(1)
     await expect(button(page, 'text.highlight')).toHaveAttribute('aria-pressed', 'true')
-    // As tall as the line, the selection band's height, in every face.
-    for (const face of ['', 'serif', 'mono']) {
-      const { band, line } = await row.evaluate((el, f) => {
-        if (f) document.documentElement.setAttribute('data-text-face', f)
-        else document.documentElement.removeAttribute('data-text-face')
-        const hl = el.querySelector('.em-highlight') as HTMLElement
-        return { band: hl.getClientRects()[0]!.height, line: parseFloat(getComputedStyle(hl).lineHeight) }
-      }, face)
-      expect(Math.abs(band - line), face || 'default').toBeLessThanOrEqual(0.5)
-    }
-    await page.evaluate(() => document.documentElement.removeAttribute('data-text-face'))
+    // As tall as the line, the selection band's height.
+    const { band, line } = await row.evaluate((el) => {
+      const hl = el.querySelector('.em-highlight') as HTMLElement
+      return { band: hl.getClientRects()[0]!.height, line: parseFloat(getComputedStyle(hl).lineHeight) }
+    })
+    expect(Math.abs(band - line)).toBeLessThanOrEqual(0.5)
     await expect.poll(() => readOrg(ws)).toContain(`*** ==ask== ${PILL} ==about== the *review*\n`)
 
     // Typing takes the toolbar away.

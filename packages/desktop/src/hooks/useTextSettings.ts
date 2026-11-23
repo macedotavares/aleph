@@ -7,8 +7,9 @@ import {
   workspaceSettings,
 } from '../lib/workspace-settings.js'
 
-// Text settings (E2, docs/plans/text-settings.md): the face of what you
-// write, the text size and the page's width, from Settings › Appearance.
+// Text settings (E2, docs/plans/text-settings.md): the text size and the
+// page's width, from Settings › Appearance (the face went on 2026-11-23,
+// design-system D141).
 // Each is a step tokens.css reads from an attribute on the root; a choice
 // applies at once and is the workspace's, kept in its settings
 // (docs/plans/v2-self-contained-workspace.md).
@@ -20,7 +21,6 @@ function apply(s: TextSettings): void {
     if (value === fallback) root.removeAttribute(name)
     else root.setAttribute(name, value)
   }
-  set('data-text-face', s.face, DEFAULT_TEXT_SETTINGS.face)
   set('data-text-size', s.size, DEFAULT_TEXT_SETTINGS.size)
   set('data-page-width', s.width, DEFAULT_TEXT_SETTINGS.width)
 }

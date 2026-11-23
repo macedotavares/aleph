@@ -42,7 +42,6 @@ export function useSettingsActions(openAt: (section: SettingsSectionId, row: str
     ...switchActions(SETTINGS.graph, features.graph, (on) => void setFeature('graph', on)),
     ...switchActions(SETTINGS.map, features.map, (on) => void setFeature('map', on)),
     ...choiceActions(SETTINGS.theme, preference, setPreference),
-    ...choiceActions(SETTINGS.face, text.settings.face, (face) => text.change({ face })),
     ...choiceActions(SETTINGS.size, text.settings.size, (size) => text.change({ size })),
     ...choiceActions(SETTINGS.width, text.settings.width, (width) => text.change({ width })),
     ...switchActions(SETTINGS.spellcheck, spellcheck, setSpellcheck),

@@ -92,14 +92,6 @@ export function AppearanceSection({ draft }: { draft: ReturnType<typeof useAppea
 
       {/* Text settings (E2, docs/plans/text-settings.md): each applies at once. */}
       <SettingsGroup title="Text">
-        <SettingsRow label={SETTINGS.face.label} setting={SETTINGS.face.id} description="The face of what you write: rows, titles and notes.">
-          <SegmentedControl
-            segments={SETTINGS.face.steps}
-            value={text.settings.face}
-            onChange={(face) => text.change({ face })}
-            label={SETTINGS.face.label}
-          />
-        </SettingsRow>
         <SettingsRow label={SETTINGS.size.label} setting={SETTINGS.size.id}>
           <SegmentedControl
             segments={SETTINGS.size.steps}

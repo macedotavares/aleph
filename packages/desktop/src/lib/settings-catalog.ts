@@ -41,11 +41,6 @@ export interface ValueSetting extends Row {
   palette: string
 }
 
-export const FACE_STEPS = [
-  { id: 'default', label: 'Default' },
-  { id: 'serif', label: 'Serif' },
-  { id: 'mono', label: 'Mono' },
-] as const
 export const SIZE_STEPS = [
   { id: 'small', label: 'Small' },
   { id: 'default', label: 'Default' },
@@ -66,7 +61,6 @@ const value = (id: string, section: SettingsSectionId, label: string, palette = 
 
 export const SETTINGS = {
   theme: { id: 'theme', section: 'appearance', label: 'Theme', steps: THEME_STEPS } satisfies ChoiceSetting,
-  face: { id: 'font', section: 'appearance', label: 'Font', steps: FACE_STEPS } satisfies ChoiceSetting,
   size: { id: 'text-size', section: 'appearance', label: 'Text size', steps: SIZE_STEPS } satisfies ChoiceSetting,
   width: { id: 'page-width', section: 'appearance', label: 'Page width', steps: WIDTH_STEPS } satisfies ChoiceSetting,
   spellcheck: { id: 'spellcheck', section: 'appearance', label: 'Spellcheck', on: 'Turn spellcheck on', off: 'Turn spellcheck off' } satisfies SwitchSetting,

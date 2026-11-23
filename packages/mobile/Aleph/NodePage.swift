@@ -75,9 +75,9 @@ struct NodePage: View {
     private func header(_ node: SnapshotNode, in s: GraphSnapshot) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             if let title {
-                Text(title).font(Face.text(.title2, weight: .semibold)).foregroundStyle(Ink.ink)
+                Text(title).font(Face.title(.title2)).foregroundStyle(Ink.ink)
             } else {
-                RowContent(id: id, node: node, font: Face.text(.title2, weight: .semibold))
+                RowContent(id: id, node: node, font: Face.title(.title2))
             }
             if let note = node.note, !note.isEmpty {
                 Text(note).font(Face.text(.subheadline)).foregroundStyle(Ink.muted)

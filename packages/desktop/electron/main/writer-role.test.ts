@@ -453,9 +453,9 @@ describe("the folder's copies (EA13c)", () => {
     await until(() => settingsText().includes('"size": "large"'))
     // Changed apart on both, each a setting of its own: both stand.
     change(a, now => ({ ...now, spellcheck: false }))
-    change(b, now => ({ ...now, text: { ...now.text, face: 'serif' } }))
-    await until(() => settingsFromIndex(ctxOf(a).db).text.face === 'serif' && !settingsFromIndex(ctxOf(b).db).spellcheck)
-    await until(() => settingsText().includes('"face": "serif"'))
+    change(b, now => ({ ...now, text: { ...now.text, width: 'wide' } }))
+    await until(() => settingsFromIndex(ctxOf(a).db).text.width === 'wide' && !settingsFromIndex(ctxOf(b).db).spellcheck)
+    await until(() => settingsText().includes('"width": "wide"'))
     expect(settingsFromIndex(ctxOf(a).db)).toEqual(settingsFromIndex(ctxOf(b).db))
   }, 60_000)
 })

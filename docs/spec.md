@@ -4404,12 +4404,14 @@ settings (V2), the theme this Mac's; neither enters the org files
 
 **Text settings** (E2, 2026-10-09, `docs/plans/text-settings.md`), in the
 same section, each a step that applies at once, kept in the workspace's settings (V2):
-Font, the face of what you write (rows, titles and notes; the chrome keeps
-the UI's): Default (Geist, the window's face since 2026-11-14, SF Pro before), Serif (New York) or Mono (Geist Mono, IBM Plex Mono before);
 Text size, Small, Default or Large, the body at 14, 15 or 17px with every
 size and icon following; Page width, Standard (720px), Wide (960px) or
 Full. Each is a token tokens.css reads from an attribute on the root. The
-View menu's zoom still scales the whole window.
+View menu's zoom still scales the whole window. There is one typography
+(design-system D141, 2026-11-23): the window in Geist, code in Geist Mono,
+and titles (a page's, a hoisted row's, a day's, the Calendar's day
+headings) in Source Serif 4; the choice of face these settings offered,
+Default, Serif (New York) or Mono, is gone.
 
 Motion follows
 `prefers-reduced-motion`: travel and

@@ -282,7 +282,9 @@ nonisolated struct OKLCH: Sendable, Equatable {
 }
 
 /// The desktop's faces (2026-11-14): Geist for the text, Geist Mono for code,
-/// bundled with the app (`Fonts/`, OFL 1.1, `Geist-OFL.txt`) and registered at
+/// and since 2026-11-23 Source Serif 4 for a page's title (`title`, OFL 1.1,
+/// `SourceSerif4-OFL.txt`), bundled with the app (`Fonts/`, OFL 1.1,
+/// `Geist-OFL.txt`) and registered at
 /// launch. Each takes a text style, so Dynamic Type sizes them as the
 /// system's faces were; a weight picks Geist's named instance.
 nonisolated enum Face {
@@ -301,6 +303,15 @@ nonisolated enum Face {
 
     static func text(size: CGFloat, weight: Font.Weight = .regular) -> Font {
         .custom(name("Geist", weight), fixedSize: size)
+    }
+
+    /// The titles' face (design-system D141, 2026-11-23): Source Serif 4 at
+    /// 600 with its optical size pinned at 18, as the desktop's titles, cut
+    /// into `Fonts/AlephTitle-*.ttf` by `scripts/title-font.py`. A step
+    /// larger than the Geist it replaced (29/26, the desktop's
+    /// `--font-title-scale`), since the serif's lowercase is the smaller.
+    static func title(_ style: Font.TextStyle) -> Font {
+        .custom("AlephTitle-SemiBold", size: size(of: style) * 29 / 26, relativeTo: style)
     }
 
     static func code(_ style: Font.TextStyle, weight: Font.Weight = .regular) -> Font {
