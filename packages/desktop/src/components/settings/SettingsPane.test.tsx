@@ -133,7 +133,7 @@ describe('SettingsPane', () => {
     render(<SettingsPane onClose={() => {}} />)
     fireEvent.click(screen.getByRole('radio', { name: 'Large' }))
     expect(document.documentElement.getAttribute('data-text-size')).toBe('large')
-    expect(writes).toContainEqual({ text: { face: 'default', size: 'large', width: 'standard' } })
+    expect(writes).toContainEqual({ text: { size: 'large', width: 'standard' } })
     fireEvent.click(screen.getByRole('switch', { name: 'Spellcheck' }))
     expect(screen.getByRole('switch', { name: 'Spellcheck' })).toHaveAttribute('aria-checked', 'true')
     expect(writes).toContainEqual({ spellcheck: true })

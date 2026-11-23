@@ -21,6 +21,10 @@ import '@fontsource-variable/geist'
 import '@fontsource-variable/geist/wght-italic.css'
 import '@fontsource-variable/geist-mono'
 import '@fontsource-variable/geist-mono/wght-italic.css'
+// The titles' face (D141), with its italic, each with its optical-size axis,
+// which the titles pin.
+import '@fontsource-variable/source-serif-4/opsz.css'
+import '@fontsource-variable/source-serif-4/opsz-italic.css'
 import './styles/tokens.css'
 import './styles/global.css'
 

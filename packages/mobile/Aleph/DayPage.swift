@@ -73,7 +73,7 @@ private struct DayContent: View {
         } else {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(title).font(Face.text(.title2, weight: .semibold)).foregroundStyle(Ink.ink)
+                    Text(title).font(Face.title(.title2)).foregroundStyle(Ink.ink)
                         .padding(.bottom, 16)
                     if graph.pending(on: day).isEmpty {
                         Text(DayMath.emptyLine(day)).foregroundStyle(Ink.faint)

@@ -4,7 +4,7 @@ import { DEFAULT_WORKSPACE_SETTINGS, settingsEqual, settingsFromLeaves, settings
 const settings: WorkspaceSettings = {
   ...DEFAULT_WORKSPACE_SETTINGS,
   name: 'Showoff',
-  text: { face: 'serif', size: 'default', width: 'standard' },
+  text: { size: 'large', width: 'standard' },
   previews: { on: true, sites: { 'github.com': true, 'example.com': false } },
   shortcuts: { 'row.add-tag': 'Mod+T' },
   sidebar: { recentCount: 10, sections: [{ id: 'recent', shown: true }, { id: 'pinned', shown: false }] },
@@ -24,7 +24,7 @@ describe('settings as leaves (EA13c)', () => {
       'shortcuts.row.add-tag',
       'sidebar.recentCount',
       'sidebar.sections',
-      'text.face',
+      'text.size',
       'timeZone',
     ])
     expect(settingsEqual(settingsFromLeaves(leaves), settings)).toBe(true)

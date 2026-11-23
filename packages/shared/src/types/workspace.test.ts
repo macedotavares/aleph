@@ -40,8 +40,12 @@ describe('a section read safely', () => {
   })
 
   it('gives the text settings a step left out, and the defaults for one not understood', () => {
-    expect(readTextSettings({ face: 'serif' })).toEqual({ ...DEFAULT_TEXT_SETTINGS, face: 'serif' })
-    expect(readTextSettings({ face: 'comic' })).toEqual(DEFAULT_TEXT_SETTINGS)
+    expect(readTextSettings({ size: 'large' })).toEqual({ ...DEFAULT_TEXT_SETTINGS, size: 'large' })
+    expect(readTextSettings({ size: 'huge' })).toEqual(DEFAULT_TEXT_SETTINGS)
+  })
+
+  it('reads a record that still holds the face, gone since 2026-11-23, without it', () => {
+    expect(readTextSettings({ face: 'serif', size: 'large', width: 'wide' })).toEqual({ size: 'large', width: 'wide' })
   })
 
   it('reads Calendar’s switch, off unless it is a yes or no', () => {

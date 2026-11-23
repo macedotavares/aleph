@@ -393,46 +393,60 @@
      setting later. Nothing in the CSS writes a size, weight, line height or
      tracking of its own (`type-tokens.test.ts`).
 
-     Two faces, bundled with the app (`@fontsource-variable`, loaded in
-     main.tsx before the first render; no network), since 2026-11-14: Geist
-     for everything in the window (the outline, the sidebar, Settings;
-     macOS's own menus stay the system's), and Geist Mono for code, with the
-     Mac's four modifier keys from JetBrains Mono ('Aleph Keys', the
-     @font-face at the top of this file). They are the only places a face
-     is named; everything else inherits, portaled popovers included, since
-     they hang off <body>. A glyph Geist lacks falls to the system's face. */
+     Three faces, bundled with the app (`@fontsource-variable`, loaded in
+     main.tsx before the first render; no network): Geist for everything in
+     the window (the outline, the sidebar, Settings; macOS's own menus stay
+     the system's), since 2026-11-14; Geist Mono for code, with the Mac's
+     four modifier keys from JetBrains Mono ('Aleph Keys', the @font-face at
+     the top of this file); and Source Serif 4 for titles, since 2026-11-23
+     (design-system D141, docs/plans/serif-titles.md). They are the only
+     places a face is named; everything else inherits, portaled popovers
+     included, since they hang off <body>. A glyph a face lacks falls to the
+     system's. */
   --font-ui: 'Geist Variable', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-code: 'Geist Mono Variable', 'Aleph Keys', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace;
   /* An emoji drawn alone, as a picture: the system's colour face, whose own
      line metrics place it (the emoji panel, docs/plans/emoji-panel.md). */
   --font-emoji: 'Apple Color Emoji', 'Noto Color Emoji', 'Segoe UI Emoji', sans-serif;
-  /* The face of what you write (E2, docs/plans/text-settings.md): the UI's,
-     or Serif (New York) or Mono (Geist Mono), from Settings › Appearance.
-     Rows, titles and notes; the chrome keeps the UI's. */
-  --font-serif: ui-serif, 'New York', 'Iowan Old Style', Georgia, serif;
-  --font-text: var(--font-ui);
-  /* The face's glyph box, in ems: the height the browser gives a run of its
-     text, measured in the packaged app (Geist 1.3 and Geist Mono 1.3 on
-     2026-11-14; New York 1.358; SF was 1.178, IBM Plex Mono 1.17). A
-     highlight grows from it to its line, as the selection band and the
-     caret do (D47, D86). */
+  /* The titles' face (D141): a page's title, a hoisted row's, a day's page
+     and the continuous Calendar's day headings, over an outline in Geist.
+     Its optical size is pinned, not the browser's pick for the size: the
+     title draws opsz 18, the day heading opsz 16, the sturdier text cuts,
+     which put down Geist's ink at their size where the display cut drew
+     lighter (measured in Chromium, 2026-11-23: the title at 98% of Geist
+     600 at 26px, its x-height 14.0px against 13.9; the day heading at 99%
+     of Geist 600 at 19px, 10.3px against 10.1). Both are 600, and a step
+     larger than the Geist they replace (`--font-title-scale`, 29/26), since
+     the serif's lowercase is the smaller. */
+  --font-title: 'Source Serif 4 Variable', ui-serif, Georgia, serif;
+  --font-title-scale: calc(29 / 26);
+  --font-title-opsz: 18;
+  --font-heading-opsz: 16;
+  /* The glyph box, in ems: the height the browser gives a run of the face's
+     text (Geist 1.3, measured in the packaged app on 2026-11-14; SF was
+     1.178, IBM Plex Mono 1.17; Source Serif 1.371, from its vertical
+     metrics, 1.38 in Chromium on Linux, 2026-11-23). A highlight grows from
+     it to its line, as the selection band and the caret do (D47, D86). */
   --font-text-box: 1.3;
-  /* How far a face's glyph box reaches below its baseline, in ems, measured
-     in the packaged app at 14, 15, 17 and 100px (Geist 0.295 and Geist Mono
-     0.295 on 2026-11-14; New York 0.33; SF was 0.2, Plex Mono 0.27): the
-     text face's, and the face an element shows (`--font-descent`), the UI's
-     until what you write takes the text face (outliner.css). What sits on
-     the baseline, drawn from the box's bottom, reads it: a web link's mark
+  --font-title-box: 1.371;
+  /* How far a face's glyph box reaches below its baseline, in ems (Geist
+     0.295, measured in the packaged app at 14, 15, 17 and 100px on
+     2026-11-14; SF was 0.2, Plex Mono 0.27; Source Serif 0.335, from its
+     metrics, 0.34 in Chromium on Linux): the face an element shows
+     (`--font-descent`), a title's its own (outliner.css). What sits on the
+     baseline, drawn from the box's bottom, reads it: a web link's mark
      (D100). */
-  --font-text-descent: 0.295;
   --font-descent: 0.295;
+  --font-title-descent: 0.335;
   /* How far below its digits' middle a line reads as centred, in ems: a
      quarter of the face's cap height less its x-height, halfway from the
      digits' middle to the lowercase's, which the eye reads a line by
-     (measured in the packaged app on 2026-11-14: Geist and Geist Mono
-     0.044, New York 0.054; SF 0.047). A mark centred on a title (today's
-     marker) sits that far lower (your Inbox, 2026-11-14: "1px down"). */
+     (measured in the packaged app on 2026-11-14: Geist 0.044, SF 0.047;
+     Source Serif at opsz 18 0.045, from its outlines, 2026-11-23). A mark
+     centred on a title (today's marker) sits that far lower (your Inbox,
+     2026-11-14: "1px down"). */
   --font-text-optical-drop: 0.044;
+  --font-title-optical-drop: 0.045;
   /* The page's width (E2): Standard, Wide or Full. */
   --page-width: 720px;
 
@@ -461,9 +475,13 @@
   --type-heading-size: round(nearest, calc(var(--type-base) * var(--type-ratio)), 1px);
   --type-heading-leading: 1.3;
   --type-heading-tracking: -0.013em;
-  /* Title: the one page title. 15 × 1.25^2.5 = 26px. Its line is 36px,
-     which the hoist title and its task box are set to. */
-  --type-title-size: round(nearest, calc(var(--type-base) * pow(var(--type-ratio), 2.5)), 1px);
+  /* A day's heading in the continuous Calendar: the heading's size, a step
+     larger in the titles' face (D141). 19 × 29/26 = 21px. */
+  --type-day-heading-size: round(nearest, calc(var(--type-base) * var(--type-ratio) * var(--font-title-scale)), 1px);
+  /* Title: the one page title. 15 × 1.25^2.5 = 26px, a step larger in its
+     own face (`--font-title-scale`): 29px. Its line is 40px, which the
+     hoist title and its task box are set to. */
+  --type-title-size: round(nearest, calc(var(--type-base) * pow(var(--type-ratio), 2.5) * var(--font-title-scale)), 1px);
   --type-title-leading: 1.385;
   --type-title-tracking: -0.021em;
   /* Code: a little smaller than the line it sits in, since a monospace
@@ -734,18 +752,8 @@
 /* Text settings (E2, docs/plans/text-settings.md), from Settings ›
    Appearance: each a step, set on the root as an attribute. The text size
    moves `--type-scale`, which every size and icon follows: Small is the
-   body at 14px, Large at 17px. */
-:root[data-text-face='serif'] {
-  --font-text: var(--font-serif);
-  --font-text-box: 1.358;
-  --font-text-descent: 0.33;
-  --font-text-optical-drop: 0.054;
-}
-:root[data-text-face='mono'] {
-  --font-text: var(--font-code);
-  --font-text-box: 1.3;
-  --font-text-descent: 0.295;
-}
+   body at 14px, Large at 17px. The face of what you write was a third,
+   until 2026-11-23 (D141): there is one typography. */
 :root[data-text-size='small'] {
   --type-scale: calc(14 / 15);
 }

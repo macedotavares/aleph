@@ -1,6 +1,7 @@
 // Text settings (E2, docs/plans/text-settings.md): Settings › Appearance
-// sets the face of what you write, the text size and the page's width,
-// each a step, applied at once and kept on this machine.
+// sets the text size and the page's width, each a step, applied at once
+// and kept on this machine. The face went on 2026-11-23 (design-system
+// D141): rows are Geist, titles Source Serif (serif-titles.spec.ts).
 
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
@@ -26,7 +27,7 @@ async function choose(page: Page, label: string, option: string) {
     .click()
 }
 
-test('the face, the text size and the page width change at once, and stay', async () => {
+test('the text size and the page width change at once, and stay', async () => {
   const ws = await launchWith(SOURCE)
   try {
     let page = ws.page
@@ -36,23 +37,19 @@ test('the face, the text size and the page width change at once, and stay', asyn
     expect(await style(page, '.block-editor-input', 'font-size')).toBe('15px')
 
     await page.keyboard.press('Meta+,')
-    await choose(page, 'Font', 'Serif')
     await choose(page, 'Text size', 'Large')
     await choose(page, 'Page width', 'Wide')
     await page.keyboard.press('Escape')
 
-    expect(await style(page, '.block-editor-input', 'font-family')).toMatch(/ui-serif/)
-    // A row resting as a pill, here Lara placed twice, is a row too.
-    expect(await style(page, '.pill-widget .clone-pill', 'font-family')).toMatch(/ui-serif/)
     expect(await style(page, '.block-editor-input', 'font-size')).toBe('17px')
+    // A row resting as a pill, here Lara placed twice, is a row too.
+    expect(await style(page, '.pill-widget .clone-pill', 'font-size')).toBe('17px')
     expect(await style(page, '.app-main-inner', 'max-width')).toBe('960px')
-    // The chrome keeps the UI's face.
-    expect(await style(page, '.sidebar-item-label', 'font-family')).not.toMatch(/ui-serif/)
 
     page = await ws.relaunch()
     await gotoSection(page, 'Home')
     await expect(row(page)).toBeVisible()
-    expect(await style(page, '.block-editor-input', 'font-family')).toMatch(/ui-serif/)
+    expect(await style(page, '.block-editor-input', 'font-size')).toBe('17px')
     expect(await style(page, '.app-main-inner', 'max-width')).toBe('960px')
   } finally {
     await ws.close()

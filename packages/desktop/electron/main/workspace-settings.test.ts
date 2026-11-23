@@ -53,9 +53,9 @@ describe('workspace settings', () => {
         appearance: { ...DEFAULT_APPEARANCE },
         sidebar: { recentCount: 5, sections: [{ id: 'pinned', shown: true }, { id: 'recent', shown: true }] },
         previews: { on: false, sites: {} },
-        text: { face: 'serif', size: 'default', width: 'standard' },
+        text: { size: 'default', width: 'wide' },
       })
-      expect(fileOf(dir)).toEqual({ text: { face: 'serif', size: 'default', width: 'standard' } })
+      expect(fileOf(dir)).toEqual({ text: { size: 'default', width: 'wide' } })
     }))
 
   it('writes stable sorted text', () =>
@@ -96,6 +96,7 @@ describe('workspace settings', () => {
         settingsPath(dir),
         JSON.stringify({
           appearance: { ...TINT, accentHue: 400 },
+          // The face, gone since 2026-11-23 (D141), is read without.
           text: { face: 'mono', size: 'large', width: 'full' },
           calendar: { continuous: true },
           spellcheck: 'on',
@@ -109,7 +110,7 @@ describe('workspace settings', () => {
       )
       expect(readWorkspaceSettings(dir)).toEqual({
         ...DEFAULT_WORKSPACE_SETTINGS,
-        text: { face: 'mono', size: 'large', width: 'full' },
+        text: { size: 'large', width: 'full' },
         calendar: { continuous: true },
         previews: { on: true, sites: { 'youtube.com': true } },
         shortcuts: { 'row.add-tag': 'Mod+T' },

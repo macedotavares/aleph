@@ -387,7 +387,6 @@ Applied on 2026-11-22, with no review (the plan’s amendment of 2026-11-21), in
 | # | Where in the app | Component · state | Kind | String | Source | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | 292 | Settings › About | app-version · version line | status | Phase {m[1]} of 5, stage {m[2]}, before the first public release (1.0). | [app-version:26](../packages/desktop/src/lib/app-version.ts#L26) |  |
-| 293 | Settings › Appearance | AppearanceSection · Text group | helper | The face of what you write: rows, titles and notes. | [AppearanceSection:94](../packages/desktop/src/components/settings/AppearanceSection.tsx#L94) |  |
 | 294 | Settings › Appearance | AppearanceSection · Spell check row | helper | Marks misspelled words in what you write. The system's text replacements apply either way. | [AppearanceSection:122](../packages/desktop/src/components/settings/AppearanceSection.tsx#L122) |  |
 | 295 | Settings › Appearance | AppearanceSection · Colours group | helper | The tint and the accent apply as you pick them; Revert takes them back to how they were when Settings opened. | [AppearanceSection:130](../packages/desktop/src/components/settings/AppearanceSection.tsx#L130) |  |
 | 296 | Settings › Appearance | AppearanceSection · Chrome depth row | helper | How far the chrome steps from white, or how deep its greys go in the dark. | [AppearanceSection:168](../packages/desktop/src/components/settings/AppearanceSection.tsx#L168) |  |
