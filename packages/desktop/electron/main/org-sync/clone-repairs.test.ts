@@ -13,8 +13,10 @@ import { join } from 'node:path'
 import { openDatabase } from '../db/index.js'
 import type { Ctx } from '../services/context.js'
 import { getChildren } from '../services/placements.js'
+import { convertDayClonesToLinks } from './clone-repairs.js'
 import { loadWorkspace } from './load.js'
 import { serializeWorkspace } from './sync.js'
+import { corpusText } from './test-support.js'
 
 const STAMP = '[2026-10-06 Tue 09:00]'
 const HOME = '00000000-0000-0000-0000-000000000008'
@@ -115,5 +117,92 @@ ${drawer(WRAPPER)}`
     withCtx(text, ctx => {
       expect(exists(ctx, WRAPPER)).toBe(true)
     })
+  })
+})
+
+// A reload runs the day clones' repair over the blocks it touched (EA11). Its
+// read goes from those blocks up to the Calendar (E56, EA15b part 4b): left
+// to choose, SQLite walked the Calendar's every day and scanned the list of
+// touched blocks once for each, 0.75 s for 5,000 blocks at 100,000.
+describe('the day clones among the blocks a reload touched', () => {
+  const CALENDAR = '00000000-0000-0000-0000-000000000003'
+  // Three of the corpus's days, in the Calendar's order.
+  const DAYS = ['06509364-478c-4427-9795-da0c30ef6206', '29eadfa1-ec88-4610-9699-8c163b7b22ce', 'b32008f4-e65b-4c3b-94c6-8807014a0a6d']
+
+  const everyBlock = (ctx: Ctx) => ctx.db.prepare('SELECT id FROM blocks ORDER BY rowid').pluck().all() as string[]
+
+  /** `ids` in an order of its own, the same at every run. */
+  const shuffled = (ids: readonly string[]): string[] => {
+    let seed = 4
+    const next = () => {
+      seed = (seed + 0x6d2b79f5) | 0
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+    }
+    const out = [...ids]
+    for (let i = out.length - 1; i > 0; i--) {
+      const j = Math.floor(next() * (i + 1))
+      ;[out[i], out[j]] = [out[j]!, out[i]!]
+    }
+    return out
+  }
+
+  it('are read from those blocks up', () => {
+    withCtx(corpusText(), ctx => {
+      const texts: string[] = []
+      const prepare = ctx.db.prepare.bind(ctx.db)
+      ctx.db.prepare = ((sql: string) => {
+        texts.push(sql)
+        return prepare(sql)
+      }) as typeof ctx.db.prepare
+      const among = everyBlock(ctx)
+      convertDayClonesToLinks(ctx.db, among)
+      const read = texts.filter(sql => sql.includes('json_each'))
+      expect(read.length).toBe(1)
+      const plan = (prepare(`EXPLAIN QUERY PLAN ${read[0]!}`).all(JSON.stringify(among), CALENDAR) as Array<{ detail: string }>).map(row => row.detail)
+      expect(plan[0]).toMatch(/^SCAN j\b/u)
+      expect(plan.filter(detail => detail.includes('SEARCH y USING INDEX idx_placements_parent_position'))).toEqual([])
+    })
+  })
+
+  it('become link rows in the order the walk down the Calendar makes them', () => {
+    /** The three days placed under Home too, the last of the Calendar first; then the repair, and the rows it made, as made. */
+    const made = (repair: (ctx: Ctx) => void) =>
+      withCtx(corpusText(), ctx => {
+        const days = ctx.db
+          .prepare(
+            `SELECT d.block_id FROM placements y JOIN placements m ON m.parent_id = y.block_id JOIN placements d ON d.parent_id = m.block_id
+              WHERE y.parent_id = ? AND d.block_id IN (SELECT value FROM json_each(?)) ORDER BY y.position, m.position, d.position`,
+          )
+          .pluck()
+          .all(CALENDAR, JSON.stringify(DAYS)) as string[]
+        expect(days.length).toBe(3)
+        const place = ctx.db.prepare('INSERT INTO placements (id, block_id, parent_id, position, created_at, is_reference) VALUES (?, ?, ?, ?, ?, 1)')
+        ;[days[2]!, days[0]!, days[1]!].forEach((day, i) => place.run(`cr100000-0000-4000-a000-00000000000${i}`, day, HOME, `zz${i}`, 1_790_000_000_000 + i * 60_000))
+        const last = ctx.db.prepare('SELECT MAX(rowid) FROM blocks').pluck().get() as number
+        repair(ctx)
+        const rows = ctx.db
+          .prepare(
+            'SELECT b.content AS content, p.id AS place, p.parent_id AS parent, p.position AS position FROM blocks b JOIN placements p ON p.block_id = b.id WHERE b.rowid > ? ORDER BY b.rowid',
+          )
+          .all(last) as Array<{ content: string; place: string; parent: string; position: string }>
+        return { days, rows }
+      })
+    const whole = made(ctx => convertDayClonesToLinks(ctx.db))
+    let order: number[] = []
+    const among = made(ctx => {
+      const ids = shuffled(everyBlock(ctx))
+      const days = DAYS.filter(day => ids.includes(day))
+      order = days.map(day => ids.indexOf(day))
+      convertDayClonesToLinks(ctx.db, ids)
+    })
+    // The list names the days in another order than the Calendar holds them.
+    expect(order.length).toBe(3)
+    expect(order).not.toEqual([...order].sort((x, y) => x - y))
+    expect(whole.rows.length).toBe(3)
+    // Each row is a day's link, in the Calendar's order.
+    expect(whole.rows.map(row => /^\[\[id:([^\]]+)\]/u.exec(row.content)?.[1])).toEqual(whole.days)
+    expect(among.rows).toEqual(whole.rows)
   })
 })

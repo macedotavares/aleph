@@ -800,11 +800,30 @@ export function reconcileAllLibraryFiling(db: Database): void {
  * order a load of the file makes them.
  */
 export function reconcileFilingInOrder(db: Database, blockIds: readonly string[]): void {
+  for (const _ of reconcileFilingInOrderSteps(db, blockIds, Number.MAX_SAFE_INTEGER)) {
+    // Each step in turn.
+  }
+}
+
+/**
+ * `reconcileFilingInOrder` as steps, `every` blocks filed a step (EA15b
+ * part 4b): the same writes in the same order, a reload of many headings
+ * pausing between them.
+ */
+export function* reconcileFilingInOrderSteps(db: Database, blockIds: readonly string[], every: number): Generator<void, void, void> {
   const live = livenessOf(db)
   // Library placements are "filed under", never references.
   const filedUnder = statement(db, 'UPDATE placements SET is_reference = 0 WHERE parent_id = ? AND block_id = ? AND is_reference != 0')
-  for (const id of blockIds) filedUnder.run(LIBRARY_BLOCK_ID, id)
-  for (const id of blockIds) reconcileOne(db, id, live)
+  let n = 0
+  for (const id of blockIds) {
+    filedUnder.run(LIBRARY_BLOCK_ID, id)
+    if (++n % (every * 4) === 0) yield
+  }
+  n = 0
+  for (const id of blockIds) {
+    reconcileOne(db, id, live)
+    if (++n % every === 0) yield
+  }
 }
 
 /**

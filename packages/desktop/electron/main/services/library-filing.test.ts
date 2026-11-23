@@ -17,7 +17,16 @@ import { generateKeyBetween } from '@aleph/shared'
 import type { Ctx } from './context.js'
 import { deleteRendering, deleteRenderings } from './delete-rendering.js'
 import { dissolveLibraryNode, libraryNodeUsage, undissolveLibraryNode } from './library-dissolve.js'
-import { creationKey, libraryOrphans, libraryOrphansAmong, refileInLibrary, refileInLibrarySteps, sortLibrary } from './library-filing.js'
+import {
+  creationKey,
+  libraryOrphans,
+  libraryOrphansAmong,
+  reconcileFilingInOrder,
+  reconcileFilingInOrderSteps,
+  refileInLibrary,
+  refileInLibrarySteps,
+  sortLibrary,
+} from './library-filing.js'
 import { createPlacement, getChildren, movePlacement, pinBlock, removePlacement } from './placements.js'
 import { restoreBlock, restoreBlocks, trashBlock, trashBlocks } from './trash.js'
 import { withoutPropertyDrawers } from '../org-sync/test-support.js'
@@ -783,5 +792,63 @@ describe('a refile of many pages', () => {
       refileInLibrary(ctx.db, moved)
       expect([...positions(ctx)].filter(([id, key]) => scattered.get(id) !== key).length).toBeGreaterThan(100)
     }, MANY)
+  })
+})
+
+// A reload files the blocks it touched a chunk a step (EA15b part 4b): the
+// steps make the writes of the one go, in its order.
+describe('the filing of the blocks a reload touched', () => {
+  /** Every table's rows, a Library entry named by its block: its id and its time are the run's own. */
+  const everyTable = (ctx: Ctx): Record<string, string[]> => {
+    const names = ctx.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").pluck().all() as string[]
+    const entries = ctx.db.prepare('SELECT id, block_id AS block, created_at AS created FROM placements WHERE parent_id = ?').all(LIBRARY) as Array<{
+      id: string
+      block: string
+      created: number
+    }>
+    const out: Record<string, string[]> = {}
+    for (const name of names) {
+      out[name] = (ctx.db.prepare(`SELECT * FROM "${name}"`).all() as Array<Record<string, unknown>>).map(row => {
+        if (name === 'placements' && row['parent_id'] === LIBRARY) row = { ...row, created_at: 0 }
+        let text = JSON.stringify(row)
+        for (const entry of entries) text = text.replaceAll(entry.id, `the entry of ${entry.block}`)
+        return text
+      })
+    }
+    return out
+  }
+
+  /** The filing left to do: every Library entry gone, and Alpha, a plain row of Home, given one marked as a reference. */
+  const unsettle = (ctx: Ctx): string[] => {
+    ctx.db.prepare('DELETE FROM placements WHERE parent_id = ?').run(LIBRARY)
+    ctx.db
+      .prepare('INSERT INTO placements (id, block_id, parent_id, position, created_at, is_reference) VALUES (?, ?, ?, ?, ?, 1)')
+      .run('ef200000-0000-4000-a000-000000000001', idOf(ctx, 'Alpha'), LIBRARY, 'a0', 0)
+    return ctx.db.prepare('SELECT id FROM blocks ORDER BY rowid').pluck().all() as string[]
+  }
+
+  it('the filing in steps leaves what the filing in one go leaves', () => {
+    // One index for both, the one go rolled back: a second load would give the rows with no drawer other ids.
+    withCtx(ctx => {
+      const ids = unsettle(ctx)
+      const before = everyTable(ctx)
+      ctx.db.exec('BEGIN')
+      reconcileFilingInOrder(ctx.db, ids)
+      // There was filing to do: the tagged node and the link target are filed again, and Alpha's entry is gone.
+      expect(inLibrary(ctx, PERSON)).toBe(true)
+      expect(inLibrary(ctx, LINKED)).toBe(true)
+      expect(inLibrary(ctx, idOf(ctx, 'Alpha'))).toBe(false)
+      const inOneGo = everyTable(ctx)
+      expect(inOneGo).not.toEqual(before)
+      ctx.db.exec('ROLLBACK')
+      expect(everyTable(ctx)).toEqual(before)
+
+      const n = ids.length
+      expect(n).toBeGreaterThanOrEqual(8)
+      let yields = 0
+      for (const _ of reconcileFilingInOrderSteps(ctx.db, ids, 2)) yields++
+      expect(yields).toBe(Math.floor(n / 8) + Math.floor(n / 2))
+      expect(everyTable(ctx)).toEqual(inOneGo)
+    })
   })
 })

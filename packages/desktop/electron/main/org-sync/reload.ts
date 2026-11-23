@@ -69,7 +69,7 @@ import { seedIfNeeded } from '../db/seed.js'
 import { statement } from '../db/statements.js'
 import { syncTagTemplate } from '../services/blocks.js'
 import { dropCalendarBlocksFromLibrary, sortCalendar } from '../services/calendar-blocks.js'
-import { reconcileFilingInOrder, refileInLibrarySteps, valueTargets } from '../services/library-filing.js'
+import { reconcileFilingInOrderSteps, refileInLibrarySteps, valueTargets } from '../services/library-filing.js'
 import { dropSchemaBlocksFromLibrary } from '../services/schema-blocks.js'
 import { loadTagChildren, type PendingChildren } from '../services/tag-children.js'
 import { ensureTagColors } from '../services/tag-colors.js'
@@ -369,6 +369,17 @@ function runPlan(db: Database, plan: ReloadPlan): Reloaded {
 const WRITES_SHARE = 0.9
 /** About how many pauses the passes take: their share of the count is spread over them. */
 const PASSES = 16
+/**
+ * What a step holds of a long list or a long pass (EA15b part 4b): a slice
+ * is as long as its longest step. A list's places dropped, and the blocks
+ * whose places go in again in the file's order; the blocks the Library's
+ * filing looks at; the blocks whose fields' sources and task fields are
+ * settled; the stubs made.
+ */
+const LIST_STEP = 50
+const PASS_STEP = 100
+const SOURCES_STEP = 200
+const STUBS_STEP = 50
 
 /**
  * The two reads and the comparison of a reload by heading, and its writes
@@ -376,9 +387,10 @@ const PASSES = 16
  * nothing differs, or the texts are ones it can't take. It writes nothing.
  * The steps are run with the foreign keys off, inside a transaction their
  * caller holds, in one go (`reloadByHeading`) or a slice a tick; they yield
- * after each heading's rows are dropped, each list placed, each step of the
- * tree written, and between the passes. A file the comparison needs and the
- * texts leave out is thrown for, here or from a step.
+ * after each heading's rows are dropped, each list placed (a long one every
+ * `LIST_STEP` places), each step of the tree written, and between the passes
+ * and their chunks. A file the comparison needs and the texts leave out is
+ * thrown for, here or from a step.
  */
 export function planReload(db: Database, before: WorkspaceTexts, after: WorkspaceTexts, opts: ReloadOptions = {}): Reloaded | ReloadPlan {
   const now = opts.now ?? Date.now()
@@ -639,10 +651,12 @@ export function planReload(db: Database, before: WorkspaceTexts, after: Workspac
         end = 0
         middle = (placesUnder.all(parent) as Array<{ id: string; block_id: string }>).map(r => ({ id: r.id, block: r.block_id }))
       }
+      let left = 0
       for (const r of middle) {
         kept.set(`${r.block} ${parent}`, r.id)
         placed.add(r.block)
         dropPlace.run(r.id)
+        if (++left % LIST_STEP === 0) yield done()
       }
       const at = new Map<number, string>()
       for (let slot = start; slot < is.length - end; slot++) {
@@ -743,7 +757,10 @@ export function planReload(db: Database, before: WorkspaceTexts, after: Workspac
     if (reorder.size > 0) {
       const of = db.prepare('SELECT * FROM placements WHERE block_id = ? ORDER BY rowid')
       const drop = db.prepare('DELETE FROM placements WHERE id = ?')
+      let looked = 0
       for (const id of reorder) {
+        if (looked > 0 && looked % LIST_STEP === 0) yield done()
+        looked++
         const rows = of.all(id) as Array<Record<string, unknown> & { parent_id: string }>
         const order = a.placesOf.get(id)!.split('\n')
         const rank = (r: { parent_id: string }) => {
@@ -841,8 +858,11 @@ interface Touched {
  * touched, in the order a load makes its rows: the file's. Each pass's own
  * code runs, taking the ids it looks at (`among`). As steps (EA15b part 4,
  * step 7): it yields between two passes, and inside the broadcast between
- * two tags, so a reload of many headings can pause there. A pass itself
- * runs whole.
+ * two tags, so a reload of many headings can pause there. A pass that is a
+ * loop over the blocks touched, one block's work reading nothing of the
+ * next's, runs a chunk a step (EA15b part 4b): the stubs, the fields'
+ * sources and the task fields, the Library's refile and its filing. The
+ * others run whole.
  */
 function* settleSteps(db: Database, now: number, opts: Pick<LoadOptions, 'syncTagTemplate'>, t: Touched): Generator<void, void, void> {
   const { a, b } = t
@@ -944,13 +964,20 @@ function* settleSteps(db: Database, now: number, opts: Pick<LoadOptions, 'syncTa
 
   // 5, 6: a block named with no heading gets a row, in the order a load
   // meets its first link; one nothing names any more goes.
-  const stubs = settleNamed(db, now, a, inOrder([...linksIn(db, written), ...t.went, ...t.named]), t.scope, t.names)
+  const stubs = yield* settleNamedSteps(db, now, a, inOrder([...linksIn(db, written), ...t.went, ...t.named]), t.scope, t.names)
   yield
 
-  // 8, 8b: each field row's source, and a task its mapped field disagrees with.
+  // 8, 8b: each field row's source, and a task its mapped field disagrees
+  // with: every block's sources first, then every block's task fields.
   const sourced = inOrder([...t.own, ...[...changedTags].flatMap(name => blocksAtOrBelow(db, name))])
-  settleStoredSources(db, sourced)
-  reconcileTaskFieldsAtLoad(db, now, sourced)
+  for (let at = 0; at < sourced.length; at += SOURCES_STEP) {
+    settleStoredSources(db, sourced.slice(at, at + SOURCES_STEP))
+    yield
+  }
+  for (let at = 0; at < sourced.length; at += SOURCES_STEP) {
+    reconcileTaskFieldsAtLoad(db, now, sourced.slice(at, at + SOURCES_STEP))
+    yield
+  }
   yield
 
   // 10: a block twice under one parent.
@@ -972,7 +999,7 @@ function* settleSteps(db: Database, now: number, opts: Pick<LoadOptions, 'syncTa
   if (calendar.length > 0) sortCalendar(db, calendar)
   yield
 
-  // 13c: the clone repairs. The first runs whole, however many it reads (E56).
+  // 13c: the clone repairs. The first reads its days from the blocks touched up (E56).
   convertDayClonesToLinks(db, touched)
   yield
   // A row holding one link is refused while its parent holds the node, or
@@ -1000,7 +1027,7 @@ function* settleSteps(db: Database, now: number, opts: Pick<LoadOptions, 'syncTa
   // And the nodes its fields hold now: a field holding a node with a row
   // files it (docs/plans/exact-clones.md, revised 2026-11-19).
   const filing = inOrder([...written, ...t.named, ...linksIn(db, written), ...valueTargets(db, [...written]), ...stubs, ...madeTags, ...[...t.trashMoved].flatMap(id => subtree(db, id))])
-  reconcileFilingInOrder(db, filing.filter(id => hasRow.get(id) !== undefined))
+  yield* reconcileFilingInOrderSteps(db, filing.filter(id => hasRow.get(id) !== undefined), PASS_STEP)
   yield
 
   // 16: what the trash holds, after the places the passes changed.
@@ -1054,15 +1081,16 @@ function linksIn(db: Database, ids: readonly string[]): string[] {
  * heading, gets a row labelled as its first link reads and a Library entry;
  * one only a value names gets a row alone (`settleUnheadedBlocks`). A row
  * the load made so, that nothing names any more, goes. Returns the rows made.
+ * As steps: `STUBS_STEP` rows made a step (EA15b part 4b).
  */
-function settleNamed(
+function* settleNamedSteps(
   db: Database,
   now: number,
   a: Read,
   candidates: readonly string[],
   scope: ReadScope | undefined,
   names: ReadonlyMap<string, string>,
-): string[] {
+): Generator<void, string[], void> {
   const made: string[] = []
   const linkers = db.prepare(
     "SELECT l.source_id FROM block_links l WHERE l.target = ? AND l.kind = 'id' AND l.source_kind = 'block' AND l.source_id NOT IN (SELECT block_id FROM trash)",
@@ -1117,8 +1145,15 @@ function settleNamed(
   if (needed.size > 0) throw new NeedFiles([...needed])
   // Linked first, by where a load meets the link, as the pass makes them.
   linked.sort((x, y) => x.at - y.at)
-  for (const { id, label } of linked) if (makeStub(db, id, label, !a.trashed.has(id), now)) made.push(id)
-  for (const { id, label } of valued) makeStub(db, id, label, false, now)
+  let asked = 0
+  for (const { id, label } of linked) {
+    if (makeStub(db, id, label, !a.trashed.has(id), now)) made.push(id)
+    if (++asked % STUBS_STEP === 0) yield
+  }
+  for (const { id, label } of valued) {
+    makeStub(db, id, label, false, now)
+    if (++asked % STUBS_STEP === 0) yield
+  }
   return made
 }
 

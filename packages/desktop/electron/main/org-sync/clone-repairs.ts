@@ -41,15 +41,20 @@ export function convertDayClonesToLinks(db: Database, among?: readonly string[])
               WHERE y.parent_id = ?`,
           )
           .all(DAYS_BLOCK_ID)
-      : db
+      : // From the blocks touched up to the Calendar, in that order (`CROSS JOIN`):
+        // left to choose, SQLite walks every day of the Calendar and scans the
+        // list once for each (E56, 0.75 s for 5,000 blocks at 100,000). The
+        // rows come in the order the walk down the Calendar gives them, so
+        // the link rows are made in that order.
+        db
           .prepare(
             `SELECT d.block_id AS day, d.parent_id AS month, dd.content AS heading
                FROM json_each(?) j
-               JOIN placements d ON d.block_id = j.value
-               JOIN placements m ON m.block_id = d.parent_id
-               JOIN placements y ON y.block_id = m.parent_id
-               JOIN blocks dd ON dd.id = d.block_id
-              WHERE y.parent_id = ?`,
+               CROSS JOIN placements d ON d.block_id = j.value
+               CROSS JOIN placements m ON m.block_id = d.parent_id
+               CROSS JOIN placements y ON y.block_id = m.parent_id AND y.parent_id = ?
+               CROSS JOIN blocks dd ON dd.id = d.block_id
+              ORDER BY y.position, y.rowid, m.position, m.rowid, d.position, d.rowid`,
           )
           .all(JSON.stringify(among), DAYS_BLOCK_ID)
   ) as Array<{ day: string; month: string; heading: string }>

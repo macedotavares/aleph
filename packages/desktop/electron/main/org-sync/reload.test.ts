@@ -1245,3 +1245,86 @@ describe('a reload by file builds what a full load of the folder builds (EA12a)'
     expect(reads.whole).toBe(0)
   }, 120_000)
 })
+
+// ---------------------------------------------------------------------------
+// A chunk a step (EA15b part 4b): a slice is as long as its longest step
+// ---------------------------------------------------------------------------
+
+describe('a long list and a long pass of a reload run a chunk a step (EA15b part 4b)', () => {
+  const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: [2026-10-28 Wed 09:52]\n:END:`
+  const rowId = (n: number) => `99990000-0000-4000-a000-${String(n).padStart(12, '0')}`
+  const countUnder = (db: Database, parent: string) => db.prepare('SELECT COUNT(*) FROM placements WHERE parent_id = ?').pluck().get(parent) as number
+
+  /** `texts` with rows of `numbers` under Home, after its own, each with its drawer. */
+  const withRows = (texts: WorkspaceTexts, numbers: readonly number[], tag = ''): WorkspaceTexts => {
+    const lines = texts.text.split('\n')
+    const home = headings(lines).find(h => h.id === HOME)
+    if (home === undefined) throw new Error('the corpus holds no Home')
+    const stars = '*'.repeat(home.level + 1)
+    lines.splice(home.end, 0, ...numbers.flatMap(n => [`${stars} counted row ${n}${tag}`, ...drawer(rowId(n)).split('\n')]))
+    return { text: lines.join('\n'), trash: texts.trash }
+  }
+
+  /**
+   * The index of `before`, and the plan of its reload to `after` driven a
+   * step at a time, by hand, in a transaction rolled back at the end, with
+   * the foreign keys off: what `read` answers before the first step, at each
+   * yield and at the end.
+   */
+  const atEachStep = (texts: (saved: WorkspaceTexts) => { before: WorkspaceTexts; after: WorkspaceTexts }, read: (db: Database) => number): number[] => {
+    const root = mkdtempSync(join(tmpdir(), 'aleph-reload-steps-'))
+    try {
+      const first = load(corpus, join(root, 'first'))
+      const { before, after } = texts(saved(first))
+      first.close()
+      const kept = load(before, join(root, 'kept'))
+      try {
+        const plan = planReload(kept, before, after, {
+          syncTagTemplate: (dd: Database, tag: string, at: number) => syncTagTemplate({ db: dd, requestOrgSync: () => {} }, tag, at),
+          now: NOW,
+        })
+        if (!('steps' in plan)) throw new Error('the reload planned no steps')
+        const seen = [read(kept)]
+        kept.pragma('foreign_keys = OFF')
+        try {
+          kept.exec('BEGIN')
+          try {
+            for (let step = plan.steps.next(); step.done !== true; step = plan.steps.next()) seen.push(read(kept))
+            seen.push(read(kept))
+          } finally {
+            kept.exec('ROLLBACK')
+          }
+        } finally {
+          kept.pragma('foreign_keys = ON')
+        }
+        return seen
+      } finally {
+        kept.close()
+      }
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  }
+
+  const all = Array.from({ length: 130 }, (_, i) => i + 1)
+
+  it('120 rows gone from one list leave it 50 places a step at most', () => {
+    const seen = atEachStep(
+      texts => ({ before: withRows(texts, all), after: withRows(texts, [...all.slice(0, 5), ...all.slice(125)]) }),
+      db => countUnder(db, HOME),
+    )
+    expect(seen[0]! - seen[seen.length - 1]!).toBe(120)
+    const falls = seen.slice(1).map((count, i) => seen[i]! - count)
+    expect(Math.max(...falls)).toBeLessThanOrEqual(50)
+  }, 60_000)
+
+  it('250 tagged rows come to Home are filed in the Library 100 a step at most', () => {
+    const seen = atEachStep(
+      texts => ({ before: texts, after: withRows(texts, Array.from({ length: 250 }, (_, i) => i + 1), '  :project:') }),
+      db => countUnder(db, LIBRARY),
+    )
+    expect(seen[seen.length - 1]! - seen[0]!).toBeGreaterThanOrEqual(250)
+    const rises = seen.slice(1).map((count, i) => count - seen[i]!)
+    expect(Math.max(...rises)).toBeLessThanOrEqual(100)
+  }, 60_000)
+})
