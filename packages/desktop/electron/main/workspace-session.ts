@@ -2353,8 +2353,10 @@ export function createWorkspaceSession(
        * file, the save that writes back what the passes changed, and the
        * toast. `sliced`: the reload ran in slices, so the files were read a
        * while ago, and one that changed again since is never written over
-       * (LR1): no save lands on it, and the debounced one, which reads the
-       * folder first, merges it with what the index holds.
+       * (LR1): no save lands with the reload, and the debounced one follows,
+       * which reads the folder first and merges such a file with what the
+       * index holds. It follows the document's translator too, which has
+       * the reload's headings to read (EA15b part 4b, E58).
        */
       const landReload = (byHeading: Extract<FilesReloaded, { ok: true }>, sliced: boolean): 'reloaded' => {
         // The files hold theirs: the save compares with them, and writes the
@@ -2382,12 +2384,17 @@ export function createWorkspaceSession(
         for (const path of changed.keys()) savedSince.add(path)
         trashHeld.settle()
         const again = sliced && movedSince(changed)
-        if (again) {
+        if (again || (sliced && !verifyingReloads)) {
+          // After a reload in slices the debounced save writes back what the
+          // passes changed (EA15b part 4b, E58). It waits for the document's
+          // translator, which has every heading of the reload to read
+          // (`DOCUMENT_BACKLOG`), and it reads the folder first, so a file
+          // that changed again is merged (LR1). A save that came due while
+          // the slices ran is this one, which takes every write so far.
+          saveOwed = false
           markDirty()
           armSave(0)
         } else {
-          // A save that came due while the slices ran is this one, which takes every write so far.
-          if (sliced) saveOwed = false
           save('aleph', wait || verifyingReloads)
         }
         if (!versionWaits()) history?.commitPending()
@@ -3354,7 +3361,15 @@ export function createWorkspaceSession(
           if (logTimer !== null) clearTimeout(logTimer)
           logTimer = setTimeout(() => {
             logTimer = null
-            if (!stopped && !taking && !writing) document?.saved()
+            // Behind many records the log follows the translator's ticks, as
+            // a save does (EA15b part 4b, E58): `saved()` reads whatever is
+            // left in its caller's task.
+            const log = (): void => {
+              if (stopped || taking || writing || document === null) return
+              if (document.backlog() > DOCUMENT_BACKLOG) return document.whenCaughtUp(log)
+              document.saved()
+            }
+            log()
           }, ORG_FLUSH_DEBOUNCE_MS)
         }
         // One the kept graph took alone, a node's place, reaches the
