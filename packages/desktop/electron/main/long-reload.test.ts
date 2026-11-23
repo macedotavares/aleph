@@ -5,9 +5,10 @@
 // ends as a load of the folder builds it; a row typed meanwhile waits its
 // turn, and its save lands after; a row typed before the file changed has
 // its save find the change first, and that save's own reload lands in slices
-// too (EA15b part 4b, E59); a try that finds, past its first slice,
-// that it needs another file leaves the index as it was, and the second try
-// lands; a quit in the middle finishes it, lands it, and the next open
+// too (EA15b part 4b, E59); a try that needs another file asks before its
+// first write, and the second try lands; a need only a step can find (a
+// field renamed outside) rolls its try back whole, and the next one lands;
+// a quit in the middle finishes it, lands it, and the next open
 // finds the folder and the index agreeing; and a file that changes again
 // while the slices run is never written over (LR1).
 //
@@ -21,7 +22,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import { HOME_BLOCK_ID, LIBRARY_BLOCK_ID, ROOT_BLOCK_ID } from '@aleph/org'
+import { HOME_BLOCK_ID, LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, ROOT_BLOCK_ID } from '@aleph/org'
 import type { WorkspaceReload } from '@aleph/shared'
 import { serializeWorkspace } from './org-sync/sync.js'
 import { readFolderText, writeFolderText } from './org-sync/test-support.js'
@@ -57,13 +58,21 @@ const NOTE = 'fe000000-0000-4000-a000-000000000001'
 const ZED = 'fe000000-0000-4000-a000-000000000002'
 const PAGE = 'fe000000-0000-4000-a000-000000000003'
 const SEE = 'fe000000-0000-4000-a000-000000000004'
+const MOODY = 'fe000000-0000-4000-a000-000000000005'
+const MOOD = 'fe000000-0000-4000-a000-000000000006'
 const stamp = '[2026-10-08 Thu 09:00]'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${stamp}\n:END:\n`
+const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${stamp}\n${extra}:END:\n`
 const outsideId = (n: number) => `fe100000-0000-4000-a000-${String(n).padStart(12, '0')}`
-/** Home with a note and Zed, and a Library page of October whose row links Zed: two files. */
+/**
+ * Home with a note, Zed and a row holding a value of the field mood; a
+ * Library page of October whose row links Zed; and the field under
+ * Properties: three files.
+ */
 const ORG =
   `* Root\n${drawer(ROOT_BLOCK_ID)}** Home\n${drawer(HOME_BLOCK_ID)}*** A note worth keeping\n${drawer(NOTE)}*** Zed\n${drawer(ZED)}` +
-  `** Library\n${drawer(LIBRARY_BLOCK_ID)}*** A page that names Zed\n${drawer(PAGE)}**** See [[id:${ZED}][Zed]]\n${drawer(SEE)}`
+  `*** A row in a mood\n${drawer(MOODY, ':mood: calm\n')}` +
+  `** Library\n${drawer(LIBRARY_BLOCK_ID)}*** A page that names Zed\n${drawer(PAGE)}**** See [[id:${ZED}][Zed]]\n${drawer(SEE)}` +
+  `** Properties\n${drawer(PROPERTIES_BLOCK_ID)}*** mood\n${drawer(MOOD, ':TYPE: free\n')}`
 
 let root: string
 let session: WorkspaceSession | null = null
@@ -101,6 +110,7 @@ const homePath = () => join(folder(), 'home.org')
 const home = () => readFileSync(homePath(), 'utf8')
 /** The Library's month the fixture's page is filed in. */
 const monthPath = () => join(folder(), 'library', '2026-10.org')
+const fieldsPath = () => join(folder(), 'properties.org')
 
 function start(): WorkspaceSession {
   const s = createWorkspaceSession(app(), 'build-1', undefined, r => heard.push(r))
@@ -269,11 +279,10 @@ describe('a change of many headings made outside Aleph', () => {
     expect(divergence()).toBe(false)
   })
 
-  it('a try that needs another file past its first slice leaves the index as it was, and the second try lands', { timeout: 30_000 }, async () => {
+  it('a try that needs another file asks before its first write, and the second try lands', { timeout: 30_000 }, async () => {
     const s = start()
     await settle(s)
     const { db } = ctx(s)
-    const before = tables(db)
     const spy = vi.spyOn(console, 'log')
     // Zed's heading goes, with 30 rows come: the page that links Zed is in a
     // file the first try leaves out, and a stub's label is read from it.
@@ -288,9 +297,9 @@ describe('a change of many headings made outside Aleph', () => {
     }
     await untilLanded(s)
     windows.asked = null
-    // The first try rolled back whole: every window was told to read an index as it was before it.
+    // No try rolled back: the first index the windows read outside a transaction is the one that landed.
     expect(seen).toHaveLength(1)
-    expect(seen[0]).toEqual(before)
+    expect(seen[0]).toEqual(tables(db))
     // The second read the Library's month too, and landed: one large write committed.
     expect(logged(spy, LARGE)).toBe(1)
     expect(logged(spy, /^\[org\] reloaded 1 file by heading .* in 2 tries, .*, in slices\)$/u)).toBe(1)
@@ -299,6 +308,40 @@ describe('a change of many headings made outside Aleph', () => {
     // Zed is a row the link makes again, in the Library, as a load makes it.
     expect(db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(ZED)).toBe('Zed')
     expect(db.prepare('SELECT COUNT(*) FROM placements WHERE block_id = ? AND parent_id = ?').pluck().get(ZED, LIBRARY_BLOCK_ID)).toBe(1)
+    await vi.advanceTimersByTimeAsync(40_000)
+    expect(divergence()).toBe(false)
+    expect(serializeWorkspace(db)).toBe(readFolderText(folder()))
+  })
+
+  it('a need only a step can find rolls the try back, and the next one lands', { timeout: 30_000 }, async () => {
+    const s = start()
+    await settle(s)
+    const { db } = ctx(s)
+    const before = tables(db)
+    const spy = vi.spyOn(console, 'log')
+    // In one go: the field's heading renamed in its file, and 30 rows come to
+    // Home. What a drawer's key names is known once the definitions are
+    // written, so the step after them asks for every file.
+    const fields = readFileSync(fieldsPath(), 'utf8')
+    const renamed = fields.replace(/^(\*+) mood$/mu, '$1 temper')
+    expect(renamed).not.toBe(fields)
+    writeFileSync(fieldsPath(), renamed)
+    writeFileSync(homePath(), home() + rows(30, 'whole'))
+    // What the index held each time the windows were asked for outside a transaction, since the first slice.
+    const seen: Array<Record<string, string[]>> = []
+    await untilSlicing(s)
+    windows.asked = () => {
+      if (!db.inTransaction && seen.length === 0) seen.push(tables(db))
+    }
+    await untilLanded(s)
+    windows.asked = null
+    // The first try rolled back whole: every window was told to read an index as it was before it.
+    expect(seen).toHaveLength(1)
+    expect(seen[0]).toEqual(before)
+    expect(logged(spy, LARGE)).toBe(1)
+    expect(logged(spy, /^\[org\] reloaded 2 files by heading .* in [23] tries, .*, in slices\)$/u)).toBe(1)
+    expect(heard).toHaveLength(1)
+    expect(outsideRows(s)).toBe(30)
     await vi.advanceTimersByTimeAsync(40_000)
     expect(divergence()).toBe(false)
     expect(serializeWorkspace(db)).toBe(readFolderText(folder()))
