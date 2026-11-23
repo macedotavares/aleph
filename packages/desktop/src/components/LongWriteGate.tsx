@@ -12,6 +12,10 @@ import { clearStatus, showStatus } from '../lib/toast.js'
 // outside Aleph…`), and the window waits for it as it waits for your own:
 // a list on screen can stand between its old rows and its new ones until
 // the last slice, and the reload's toast takes the line's place as it lands.
+// A reload that goes in turns shows the line before it has a count (part 4b,
+// step 7: `Reading what changed outside Aleph…`), from 0.3 s in, the window
+// waiting the same way; the count takes its place in the same line when the
+// slices start, with no motion and no gap.
 //
 // States and motion. Hidden: nothing, and the window takes every key and
 // click. Shown, once the write has run 0.3 s with as long to go

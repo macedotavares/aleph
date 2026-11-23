@@ -1,7 +1,8 @@
 // A large write of your own (EA15b part 3, docs/plans/ea15-the-budgets.md):
 // a write whose size a selection or a tag's use sets runs in slices, and the
 // main process tells every window how far it has got. So does a change of
-// many headings made outside Aleph, as its reload lands (part 4, step 7).
+// many headings made outside Aleph, as its reload lands (part 4, step 7),
+// from its first turn when it goes in turns (part 4b, step 7).
 
 /**
  * What a large write does to its rows, which the window's status line
@@ -15,6 +16,7 @@ export interface LongWriteProgress {
   id: number
   kind: LongWriteKind
   done: number
+  /** `0` while a reload from outside is still reading and comparing, its count not known yet. */
   total: number
   ended: boolean
 }

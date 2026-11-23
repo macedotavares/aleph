@@ -878,12 +878,15 @@ function compareByFiles(change: (before: WorkspaceTexts) => WorkspaceTexts, from
 /**
  * `compareByFiles`, the reload in steps (EA15b part 4, step 7): each try's
  * plan run a step at a time in a transaction of its own
- * (`reloadByFilesLong`), a try that needs another file rolled back whole.
+ * (`reloadByFilesLong`), a try that needs another file rolled back whole,
+ * and each try a task of its own (part 4b, step 7).
  */
 async function compareByFilesInSteps(change: (before: WorkspaceTexts) => WorkspaceTexts, from: WorkspaceTexts = corpus): Promise<string> {
   const made = filesCase(change, from)
   try {
-    return made.compare(await reloadByFilesLong(made.kept, made.reload, made.opts, async plan => stepThrough(made.kept, plan)))
+    // Every plan through the steps, whatever its size, and a turn of the loop at each turn.
+    const turn = () => new Promise<void>(resolve => setImmediate(resolve))
+    return made.compare(await reloadByFilesLong(made.kept, made.reload, { ...made.opts, long: 0 }, async plan => stepThrough(made.kept, plan), turn))
   } finally {
     made.close()
   }

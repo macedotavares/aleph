@@ -6,8 +6,10 @@
 // turn, and its save lands after; a row typed before the file changed has
 // its save find the change first, and that save's own reload lands in slices
 // too (EA15b part 4b, E59); a try that needs another file asks before its
-// first write, and the second try lands; a need only a step can find (a
-// field renamed outside) rolls its try back whole, and the next one lands;
+// first write, and the second try lands in a task of its own, the line held
+// from the first try's end to the landing (a reload in turns), whether it
+// writes many headings or a few; a need only a step can find (a field
+// renamed outside) rolls its try back whole, and the next one lands;
 // a quit in the middle finishes it, lands it, and the next open
 // finds the folder and the index agreeing; and a file that changes again
 // while the slices run is never written over (LR1).
@@ -158,6 +160,18 @@ async function untilSlicing(s: WorkspaceSession): Promise<void> {
   expect(ctx(s).db.inTransaction).toBe(true)
 }
 
+/**
+ * The clock moved, a millisecond at a time, until a reload's first try has
+ * asked for another file: the line is held for its turns, and nothing is
+ * written yet.
+ */
+async function untilInTurns(s: WorkspaceSession): Promise<void> {
+  for (let ms = 0; ms < 8_000 && !ctx(s).line!.busy; ms++) await vi.advanceTimersByTimeAsync(1)
+  expect(ctx(s).line!.busy).toBe(true)
+  expect(ctx(s).db.inTransaction).toBe(false)
+  expect(heard).toHaveLength(0)
+}
+
 /** The clock moved until the reload's last slice has committed. */
 async function untilLanded(s: WorkspaceSession): Promise<void> {
   for (let ms = 0; ms < 20_000 && (ctx(s).db.inTransaction || heard.length === 0); ms += 50) await vi.advanceTimersByTimeAsync(50)
@@ -289,17 +303,39 @@ describe('a change of many headings made outside Aleph', () => {
     const without = home().replace(/^\*+ Zed\n:PROPERTIES:\n(?::[^\n]*\n)*?:END:\n/mu, '')
     expect(without).not.toBe(home())
     writeFileSync(homePath(), without + rows(30, 'whole'))
+    // The first try asked for the month's file, and ended its task there: the
+    // reload goes on in turns, the line held.
+    await untilInTurns(s)
+    // The event loop turns before the second try: a task of the test's own runs first.
+    let between = 0
+    setImmediate(() => {
+      if (!db.inTransaction && heard.length === 0) between++
+    })
+    // And a call made now, as a window's is, waits for the landing.
+    let rowsThen = -1
+    const called = inLine(ctx(s), () => {
+      rowsThen = outsideRows(s)
+    })
+    expect(called).toBeInstanceOf(Promise)
     // What the index held each time the windows were asked for outside a transaction, since the first slice.
     const seen: Array<Record<string, string[]>> = []
     await untilSlicing(s)
+    expect(between).toBe(1)
+    expect(rowsThen).toBe(-1)
     windows.asked = () => {
       if (!db.inTransaction && seen.length === 0) seen.push(tables(db))
     }
     await untilLanded(s)
+    // The write's last task, its checkpoint, tells the windows its end; the line is let go after it.
+    await vi.advanceTimersByTimeAsync(50)
     windows.asked = null
     // No try rolled back: the first index the windows read outside a transaction is the one that landed.
     expect(seen).toHaveLength(1)
     expect(seen[0]).toEqual(tables(db))
+    // The call that waited ran on the reload whole.
+    await called
+    expect(rowsThen).toBe(30)
+    expect(ctx(s).line!.busy).toBe(false)
     // The second read the Library's month too, and landed: one large write committed.
     expect(logged(spy, LARGE)).toBe(1)
     expect(logged(spy, /^\[org\] reloaded 1 file by heading .* in 2 tries, .*, in slices\)$/u)).toBe(1)
@@ -311,6 +347,80 @@ describe('a change of many headings made outside Aleph', () => {
     await vi.advanceTimersByTimeAsync(40_000)
     expect(divergence()).toBe(false)
     expect(serializeWorkspace(db)).toBe(readFolderText(folder()))
+  })
+
+  it('a try whose texts pass a million characters reads its files in one task and compares in the next', { timeout: 60_000 }, async () => {
+    // The Library's month holds 6,000 pages more: 0.7 M characters, read whole on both sides once it is asked for.
+    const filler = Array.from({ length: 6000 }, (_, i) => `*** Filler page ${i + 1}\n${drawer(`fe200000-0000-4000-a000-${String(i + 1).padStart(12, '0')}`)}`).join('')
+    writeFolderText(folder(), ORG.replace('** Properties\n', `${filler}** Properties\n`))
+    const s = start()
+    await settle(s)
+    const { db } = ctx(s)
+    const spy = vi.spyOn(console, 'log')
+    expect(readFileSync(monthPath(), 'utf8').length).toBeGreaterThan(1 << 19)
+    // Zed's heading goes, with 30 rows come: the second try reads the month.
+    const without = home().replace(/^\*+ Zed\n:PROPERTIES:\n(?::[^\n]*\n)*?:END:\n/mu, '')
+    expect(without).not.toBe(home())
+    writeFileSync(homePath(), without + rows(30, 'whole'))
+    await untilInTurns(s)
+    // Two turns before the first slice, 5 ms each on this clock: after the
+    // first try's ask, and between the second try's read and its comparison.
+    const held = Date.now()
+    for (let ms = 0; ms < 200 && !db.inTransaction; ms++) {
+      expect(ctx(s).line!.busy).toBe(true)
+      await vi.advanceTimersByTimeAsync(1)
+    }
+    expect(db.inTransaction).toBe(true)
+    expect(Date.now() - held).toBe(10)
+    await untilLanded(s)
+    expect(logged(spy, LARGE)).toBe(1)
+    expect(logged(spy, /^\[org\] reloaded 1 file by heading .* in 2 tries, .*, in slices\)$/u)).toBe(1)
+    expect(outsideRows(s)).toBe(30)
+    await vi.advanceTimersByTimeAsync(40_000)
+    expect(divergence()).toBe(false)
+    expect(serializeWorkspace(db)).toBe(readFolderText(folder()))
+  })
+
+  it('a short reload that needs a second try lands in its own task, and a save that waited follows', { timeout: 30_000 }, async () => {
+    const s = start()
+    await settle(s)
+    const { db } = ctx(s)
+    const spy = vi.spyOn(console, 'log')
+    // Zed's heading goes, with 3 rows come: under the 20 headings that make a reload long.
+    const without = home().replace(/^\*+ Zed\n:PROPERTIES:\n(?::[^\n]*\n)*?:END:\n/mu, '')
+    expect(without).not.toBe(home())
+    writeFileSync(homePath(), without + rows(3, 'whole'))
+    const found = home()
+    // The first try asked for the month's file: the second is a task of its own, the line held until it lands.
+    await untilInTurns(s)
+    expect(outsideRows(s)).toBe(0)
+    // A row typed during the turns, as a window's call writes it: it waits.
+    let rowsThen = -1
+    const typed = inLine(ctx(s), () => {
+      rowsThen = outsideRows(s)
+      return updateBlock(ctx(s), NOTE, 'Typed during the turns', null)
+    })
+    expect(typed).toBeInstanceOf(Promise)
+    for (let ms = 0; ms < 2_000 && heard.length === 0; ms++) await vi.advanceTimersByTimeAsync(1)
+    expect(heard).toHaveLength(1)
+    await vi.advanceTimersByTimeAsync(50)
+    await typed
+    // It ran on the reload landed, and the line is free again.
+    expect(rowsThen).toBe(3)
+    expect(ctx(s).line!.busy).toBe(false)
+    // No large write: the second try's few headings were written in one go, in its task.
+    expect(logged(spy, LARGE)).toBe(0)
+    expect(logged(spy, /^\[org\] reloaded 1 file by heading .* in 2 tries, /u)).toBe(1)
+    expect(outsideRows(s)).toBe(3)
+    expect(db.prepare('SELECT COUNT(*) FROM placements WHERE block_id = ? AND parent_id = ?').pluck().get(ZED, LIBRARY_BLOCK_ID)).toBe(1)
+    // The row's save follows: both are in the folder.
+    await vi.advanceTimersByTimeAsync(3_000)
+    expect(home()).toContain('* Typed during the turns\n')
+    expect(outsideIn(home())).toBe(3)
+    expect(home()).not.toBe(found)
+    expect(serializeWorkspace(db)).toBe(readFolderText(folder()))
+    await vi.advanceTimersByTimeAsync(40_000)
+    expect(divergence()).toBe(false)
   })
 
   it('a need only a step can find rolls the try back, and the next one lands', { timeout: 30_000 }, async () => {

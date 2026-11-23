@@ -12,6 +12,10 @@ import { localDataService } from '../services/local-data-service.js'
 //
 // A change of many nodes made outside Aleph lands the same way, as its
 // reload reads it in (part 4, step 7), and its line says where it came from.
+// A reload that goes in turns is heard from its first turn, before it knows
+// how many nodes changed (part 4b, step 7): its progress carries no count
+// (`total: 0`), the line says it is reading, and the count takes its place
+// under the same id once the slices start.
 
 /** A write shows once it has run this long, with as long to go, ms. */
 export const LONG_WRITE_SHOWS_MS = 300
@@ -28,6 +32,8 @@ const DOING: Record<Exclude<LongWriteKind, 'outside'>, string> = {
 
 /** The status line's words (docs/voice-and-words.md: a status, with its count, ending in …). */
 export function longWriteText(write: Pick<LongWriteProgress, 'kind' | 'done' | 'total'>): string {
+  // A reload still reading and comparing: it has no count yet.
+  if (write.kind === 'outside' && write.total === 0) return 'Reading what changed outside Aleph…'
   const done = Math.min(write.done, write.total).toLocaleString('en')
   const of = `${done} of ${write.total.toLocaleString('en')} ${write.total === 1 ? 'node' : 'nodes'}`
   // A reload of files changed outside Aleph: the nodes are being read in, and nothing here asked for it.
@@ -43,7 +49,9 @@ export function longWriteLeft(elapsed: number, done: number, total: number): num
 /**
  * Which write shows, heard a progress at a time. A write's start is taken
  * from the first progress heard of it, which the main process sends
- * `LONG_WRITE_PROGRESS_MS` after it began.
+ * `LONG_WRITE_PROGRESS_MS` after it began. One heard with no count
+ * (`total: 0`, a reload from outside still reading) shows once it has run
+ * `LONG_WRITE_SHOWS_MS`, whatever is left: nothing says how much is.
  */
 export class LongWriteWatch {
   private write: { id: number; began: number; shown: boolean } | null = null
@@ -62,7 +70,7 @@ export class LongWriteWatch {
     const write = this.write
     if (!write.shown) {
       const elapsed = now - write.began
-      write.shown = elapsed >= LONG_WRITE_SHOWS_MS && longWriteLeft(elapsed, progress.done, progress.total) >= LONG_WRITE_SHOWS_MS
+      write.shown = elapsed >= LONG_WRITE_SHOWS_MS && (progress.total === 0 || longWriteLeft(elapsed, progress.done, progress.total) >= LONG_WRITE_SHOWS_MS)
     }
     return write.shown ? progress : null
   }

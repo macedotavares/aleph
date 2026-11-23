@@ -142,12 +142,17 @@ describe('behind the records of a reload in slices', () => {
       if (ms % 5 === 0) await turn()
       vi.advanceTimersByTime(1)
       if (!landed && heard.length === 1) {
-        // The reload landed in that millisecond, and armed its save for now:
-        // it comes due before the loop turns again, with the reload's
-        // records unread. Sixty are one tick's work for the translator
-        // here; the thousands of a large reload are many ticks' work, and
-        // its save comes due between two of them.
+        // The reload landed in that millisecond, with its commit, and armed
+        // its save for now. The save follows the reload's end (part 4b,
+        // step 7): the write's checkpoint, a task after its commit, 5 ms
+        // here, then the line let go, right behind the write's answer. It
+        // comes due before the loop turns again, with the reload's records
+        // unread. Sixty are one tick's work for the translator here; the
+        // thousands of a large reload are many ticks' work, and its save
+        // comes due between two of them.
         landed = true
+        vi.advanceTimersByTime(5)
+        for (let i = 0; i < 20; i++) await Promise.resolve()
         vi.advanceTimersByTime(1)
       }
     }

@@ -290,6 +290,75 @@ describe('a large write in slices', () => {
     expect((await next).receipts).toHaveLength(150)
   })
 
+  // A reload from outside that goes in turns holds the line from its first
+  // turn to its landing (EA15b part 4b, step 7): nothing else writes the
+  // index between two of its tries, and the window hears of it before it
+  // has a count.
+  it("a line held for a reload's turns makes every call wait, and a write under it takes its id", async () => {
+    const { db, ctx } = index()
+    const { seen, hooks } = hooked()
+    const line = new WriteLine(hooks, { sliceMs: 0 })
+    const turned = () => new Promise<void>((resolve) => setImmediate(resolve))
+    const held = line.reserve('outside')
+    expect(line.busy).toBe(true)
+    const order: string[] = []
+    const waited = line.turn(() => void order.push(`a call: ${underHome(db)}`))
+    expect(waited).toBeInstanceOf(Promise)
+    await held.pause()
+    await held.pause()
+    await turned()
+    // The event loop turned, and the call has not run: nothing reads or writes between two turns.
+    expect(order).toEqual([])
+    expect(db.inTransaction).toBe(false)
+    // The window heard of it, with no count yet, once: a report every 100 ms at most.
+    expect(seen.progress).toEqual([{ id: held.id, kind: 'outside', done: 0, total: 0, ended: false }])
+    // A write under the reservation starts at once, in its caller's task, and reports under its id.
+    const answer = line.long(db, { ...outlineEditSteps(ctx, making(120)), id: held.id }, plain)
+    expect(db.inTransaction).toBe(true)
+    await answer
+    expect(seen.begun).toBe(1)
+    expect(seen.ended).toEqual([true])
+    expect(seen.progress.at(-1)).toEqual({ id: held.id, kind: 'add', done: 120, total: 120, ended: true })
+    // The line is held still: the call waits on, past the write's end.
+    await turned()
+    await turned()
+    expect(order).toEqual([])
+    expect(line.busy).toBe(true)
+    held.release()
+    await waited
+    // It ran after the release, on the write whole.
+    expect(order).toEqual(['a call: 121'])
+    expect(line.busy).toBe(false)
+    // The write told its own end: the release tells none, and a second release does nothing.
+    held.release()
+    expect(seen.progress.filter((p) => p.ended)).toHaveLength(1)
+
+    // A reservation no write ended tells its end itself, and the next write takes a number of its own.
+    const second = line.reserve('outside')
+    expect(second.id).toBeGreaterThan(held.id)
+    await second.pause()
+    second.release()
+    expect(seen.progress.at(-1)).toEqual({ id: second.id, kind: 'outside', done: 0, total: 0, ended: true })
+    await turned()
+    expect(line.busy).toBe(false)
+    expect(line.turn(() => 7)).toBe(7)
+
+    // finish() during a reservation runs the calls that waited, in its own task.
+    const third = line.reserve('outside')
+    let ran = false
+    const late = line.turn(() => {
+      ran = true
+      return underHome(db)
+    })
+    expect(ran).toBe(false)
+    line.finish()
+    expect(ran).toBe(true)
+    expect(await late).toBe(121)
+    third.release()
+    await turned()
+    expect(line.busy).toBe(false)
+  })
+
   // The commit leaves the last slice's task, and the WAL's checkpoint the
   // commit's (EA15b part 4b, E44): the event loop turns before each.
   it('the commit and the checkpoint are tasks of their own', async () => {

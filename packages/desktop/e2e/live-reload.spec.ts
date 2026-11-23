@@ -290,6 +290,130 @@ test('a change of many nodes made outside lands in slices: the line counts them,
   }
 })
 
+// A reload that needs more files than the changed ones goes in turns (EA15b
+// part 4b, step 7, docs/plans/ea15-the-budgets.md): each try is a task of
+// its own, the write line held from the first turn, and the window shows the
+// line before the reload knows how many nodes changed. Here a turn waits
+// 250 ms, as a slice does, and the reload takes two before it writes: the
+// row gone from Home is linked by a Library page, whose month the second try
+// reads, and that month is large (6,000 pages, 0.7 MB), so its read is a
+// task and its comparison the next.
+test('a change outside that needs more files shows its line before its count, then counts, the window waiting throughout', async () => {
+  test.setTimeout(240_000)
+  const LINKED = 'lr000000-0000-4000-a000-000000000003'
+  const filler = Array.from({ length: 6000 }, (_, i) => `*** Filler page ${i + 1}\n${drawer(`lr200000-0000-4000-a000-${String(i + 1).padStart(12, '0')}`)}`).join('')
+  const ws = await launchWith(
+    `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** First row
+${drawer(FIRST)}*** Linked row
+${drawer(LINKED)}** Library
+${drawer('00000000-0000-0000-0000-000000000002')}*** A page that names the linked row
+${drawer('lr000000-0000-4000-a000-000000000005')}**** See [[id:${LINKED}][Linked row]]
+${drawer('lr000000-0000-4000-a000-000000000006')}${filler}`,
+    { env: { ALEPH_LONG_ROWS: '20', ALEPH_SLICE_MS: '0', ALEPH_SLICE_PAUSE_MS: '250' } },
+  )
+  const { page } = ws
+  const org = join(ws.dir, 'home.org')
+  const id = (n: number) => `lr100000-0000-4000-a000-${String(n).padStart(12, '0')}`
+  const READING = 'Reading what changed outside Aleph…'
+  const LINE = /^Reading (\d+) of 61 nodes changed outside Aleph…$/u
+  const toast = page.locator('.toast')
+  const outside = page.locator('.app-main .outline-item-row .block-editor-input', { hasText: /^Outside row \d+$/u })
+  const typed = page.locator('.app-main .block-editor-input', { hasText: /typed/u })
+  try {
+    await gotoSection(page, 'Home')
+    await expect(editorOf(page, LINKED)).toHaveText('Linked row')
+    // The caret at the end of the first row.
+    await editorOf(page, FIRST).click()
+    await page.keyboard.press('End')
+    await expect(page.locator('.block-editor-input:focus')).toHaveCount(1)
+    // The launch's own saves are done: one still due would load the files itself before the watch does.
+    let stood = workspaceText(ws.dir)
+    for (let quiet = 0; quiet < 2000; ) {
+      await page.waitForTimeout(250)
+      const now = workspaceText(ws.dir)
+      quiet = now === stood ? quiet + 250 : 0
+      stood = now
+    }
+    const logged: string[] = []
+    const keep = (chunk: Buffer) => void logged.push(...chunk.toString().split('\n'))
+    ws.app.process().stdout?.on('data', keep)
+    ws.app.process().stderr?.on('data', keep)
+    // Every toast the window draws from here on: its class and its text, at each change.
+    await page.evaluate(() => {
+      const seen: string[] = []
+      ;(window as unknown as { __toasts: string[] }).__toasts = seen
+      const note = () => {
+        const all = [...document.querySelectorAll('.toast')].map(el => `${el.className}|${el.querySelector('.toast-text')?.textContent ?? el.textContent ?? ''}`)
+        const now = all.length === 0 ? '(none)' : all.join(' + ')
+        if (seen.at(-1) !== now) seen.push(now)
+      }
+      new MutationObserver(note).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'], characterData: true })
+    })
+    // A script, in one go: the linked row's heading taken out of Home, and 60 rows written at Home's end.
+    const home = readFileSync(org, 'utf8')
+    const without = home.replace(/^\*+ Linked row\n:PROPERTIES:\n(?::[^\n]*\n)*?:END:\n/mu, '')
+    expect(without).not.toBe(home)
+    writeFileSync(org, without + Array.from({ length: 60 }, (_, i) => `* Outside row ${i + 1}\n${drawer(id(i + 1))}`).join(''))
+
+    // The line shows before the reload has a count: it is reading.
+    await page.waitForFunction(reading => (window as unknown as { __toasts: string[] }).__toasts.some(s => s === `toast toast--status|${reading}`), READING, {
+      timeout: 15_000,
+      polling: 50,
+    })
+    // The window takes no key and no click from then on: its root is inert.
+    await expect(page.locator('#root')).toHaveAttribute('inert', '')
+    await expect(page.locator('html')).toHaveAttribute('data-long-write', '')
+    await page.keyboard.type(' typed while it reads')
+    // The count takes the line's place, and rises in it: the same line, no second one.
+    await expect(toast).toHaveText(LINE, { timeout: 10_000 })
+    await expect(toast).toHaveAttribute('role', 'status')
+    const first = Number(LINE.exec((await toast.textContent())!)![1])
+    await page.keyboard.type(' typed while it lands')
+    await expect.poll(async () => Number(LINE.exec((await toast.textContent()) ?? '')?.[1] ?? first), { timeout: 20_000 }).toBeGreaterThan(first)
+    await expect(toast).toHaveCount(1)
+    await expect(page.locator('#root')).toHaveAttribute('inert', '')
+    await expect(typed).toHaveCount(0)
+
+    // It goes when the last slice lands: the rows are there, and the reload's toast follows.
+    await expect(page.locator('.toast .toast-text')).toHaveText('Updated from the file: 62 headings', { timeout: 120_000 })
+    await expect(page.locator('#root')).not.toHaveAttribute('inert', '')
+    await expect(page.locator('html')).not.toHaveAttribute('data-long-write', '')
+    await expect(outside).toHaveCount(60)
+    await expect(typed).toHaveCount(0)
+    // Two tries, the first asking for the month and writing nothing; the second one large write.
+    expect(logged.filter(l => /\[org\] a large write \(outside, \d+\) ran in \d+ slices over/u.test(l))).toHaveLength(1)
+    expect(logged.filter(l => /\[org\] a large write \(outside, 61\) ran in \d+ slices over/u.test(l))).toHaveLength(1)
+    expect(logged.filter(l => /\[org\] reloaded 1 file by heading .* in 2 tries, .*, in slices\)/u.test(l))).toHaveLength(1)
+    const seen = await page.evaluate(() => (window as unknown as { __toasts: string[] }).__toasts)
+    // The line from its first word to the reload's toast: reading, then counting, and never gone between the two.
+    const from = seen.indexOf(`toast toast--status|${READING}`)
+    const toastAt = seen.findIndex(s => /\|Updated from the file: 62 headings$/u.test(s))
+    expect(from).toBeGreaterThanOrEqual(0)
+    expect(toastAt).toBeGreaterThan(from + 3)
+    const line = seen.slice(from, toastAt).map(s => s.split('|'))
+    expect(line.every(([cls]) => cls === 'toast toast--status')).toBe(true)
+    const counting = line.findIndex(([, text]) => LINE.test(text!))
+    expect(counting).toBeGreaterThan(0)
+    expect(line.slice(0, counting).every(([, text]) => text === READING)).toBe(true)
+    const counts = line.slice(counting).map(([, text]) => Number(LINE.exec(text!)?.[1]))
+    expect(counts.length).toBeGreaterThan(3)
+    expect(counts).toEqual([...counts].sort((a, b) => a - b))
+    // Nothing showed before the line: the reload drew nothing in its first 0.3 s.
+    expect(seen.slice(0, from).every(s => s === '(none)')).toBe(true)
+    // The caret is back in the row it was in: a key types there.
+    await expect(page.locator('.block-editor-input:focus')).toHaveCount(1)
+    await page.keyboard.type(' typed after')
+    await expect(editorOf(page, FIRST)).toHaveText('First row typed after')
+    // The files keep what the script wrote, and take the row typed after.
+    await expect.poll(() => [...workspaceText(ws.dir).matchAll(/^\*+ Outside row \d+$/gmu)].length, { timeout: 15_000 }).toBe(60)
+    await expect.poll(() => workspaceText(ws.dir), { timeout: 15_000 }).toContain('First row typed after')
+  } finally {
+    await ws.close()
+  }
+})
+
 // A node an edit outside Aleph deleted: its page moves up its path to the
 // nearest place still there.
 test('a page whose node an edit outside deleted moves up its path', async () => {

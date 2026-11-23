@@ -37,6 +37,13 @@
 // its own, which a reload in one go drives to its end inside one
 // (`reloadByHeading`), and the session's write line a slice a tick when
 // they are many (`reloadByFilesLong`, `services/write-line.ts`).
+//
+// In turns (EA15b part 4b, steps 6 and 7): what a try needs of the files it
+// left out it asks before its first write, so a try that needs more files
+// has written nothing. A reload by file whose try asks for more files,
+// reads texts past a million characters or plans many headings goes on in
+// turns (`readTries`' `Turn`, `reloadByFilesLong`): each try is a task of
+// its own, the session's write line held from the first turn to the landing.
 
 import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
@@ -136,7 +143,12 @@ export type Reloaded =
       reason: string
       /** The files a reload by file needs read as well, or every file: it ran with fewer and wrote nothing. */
       need?: string[] | 'all'
-      /** The headings a reload by file would write, at or past the `long` it was given: it wrote nothing, and `reloadByFilesLong` goes on from there. */
+      /**
+       * A reload by file given a `long` stopped where it would go in turns: the
+       * headings it would write, at or past that `long`, or 0 at a turn (a try
+       * asked for more files, or read long texts). It wrote nothing, and
+       * `reloadByFilesLong` goes on from there.
+       */
       long?: number
     }
 
@@ -1305,13 +1317,29 @@ export type FilesPlan = ReloadPlan & FilesRead
 type Outcome = Reloaded | NeedFiles
 
 /**
+ * A place a reload by file may end its task and go on in the next (EA15b
+ * part 4b, step 7): `try`, a try asked for more files, and the next one
+ * reads them; `plan`, a try read texts of `PLAN_TURN_CHARS` or more, and
+ * its comparison follows; `part`, a piece of a comparison ended (the plan
+ * in pieces, step 7b).
+ */
+export interface Turn {
+  turn: 'try' | 'plan' | 'part'
+}
+
+/** The characters of a try's two texts from which its read and its comparison are tasks apart. */
+const PLAN_TURN_CHARS = 1 << 20
+
+/**
  * The tries of a reload by file, one loop for a reload in one go and one in
- * slices: each try reads its files, compares, and yields its plan for the
+ * turns: each try reads its files, compares, and yields its plan for the
  * caller to run, which sends back what became of it. A try that needs more
  * files, before its plan or from it, is followed by one that reads them.
- * Returns the reload's result.
+ * Between the two, and between a long read and its comparison, it yields a
+ * `Turn`, which its caller passes over or ends its task at; a turn is
+ * answered with nothing. Returns the reload's result.
  */
-function* readTries(db: Database, reload: FilesReload, opts: Omit<ReloadOptions, 'scope'>): Generator<FilesPlan, FilesReloaded, Outcome> {
+function* readTries(db: Database, reload: FilesReload, opts: Omit<ReloadOptions, 'scope'>): Generator<FilesPlan | Turn, FilesReloaded, Outcome | undefined> {
   let read = withNodes(reload.changed.keys(), reload.all)
   /** The files a read asked for: each is read whole from then on. */
   const asked = new Set<string>()
@@ -1325,6 +1353,8 @@ function* readTries(db: Database, reload: FilesReload, opts: Omit<ReloadOptions,
     const whole = tries >= MOST_READS || ([...reload.all].every(path => read.has(path)) && [...reload.changed.keys()].every(path => asked.has(path)))
     if (whole) read = new Set([...reload.all, ...read])
     const texts = reload.texts(read, whole ? read : asked)
+    // Long texts: the files' read was a task, and the Trash's read with the comparison is the next.
+    if (texts.before.length + texts.after.length >= PLAN_TURN_CHARS) yield { turn: 'plan' }
     const took: FilesRead = {
       conflicts: texts.conflicts,
       read: read.size,
@@ -1338,6 +1368,7 @@ function* readTries(db: Database, reload: FilesReload, opts: Omit<ReloadOptions,
       const kept = trashRead(read, texts, reload.trash, where)
       if (kept.need !== null) {
         ask(kept.need)
+        yield { turn: 'try' }
         continue
       }
       trash = kept
@@ -1350,11 +1381,18 @@ function* readTries(db: Database, reload: FilesReload, opts: Omit<ReloadOptions,
       if (!(err instanceof NeedFiles)) throw err
       planned = err
     }
-    const outcome: Outcome = planned instanceof NeedFiles || !('steps' in planned) ? planned : yield { ...planned, ...took }
+    let outcome: Outcome
+    if (planned instanceof NeedFiles || !('steps' in planned)) outcome = planned
+    else {
+      const answer = yield { ...planned, ...took }
+      if (answer === undefined) throw new Error('a reload by file: a plan was passed over as a turn is')
+      outcome = answer
+    }
     if (outcome instanceof NeedFiles) {
       // With every file read there is no more to ask for: the caller rebuilds.
       if (whole) return { ok: false, reason: `the files read leave out ${outcome.message}`, need: outcome.need, ...took }
       ask(outcome.need)
+      yield { turn: 'try' }
       continue
     }
     return { ...outcome, ...took }
@@ -1372,11 +1410,11 @@ function outcomeOf(run: () => Reloaded): Outcome {
 }
 
 /**
- * The tries `reloadByFiles` stopped at a long plan, by the reload it was
- * given: `reloadByFilesLong` goes on from there, with the plan in hand,
- * where it would read and compare the same files again.
+ * The tries `reloadByFiles` stopped at, by the reload it was given, with
+ * the plan or the turn they stand at: `reloadByFilesLong` goes on from
+ * there, where it would read and compare the same files again.
  */
-const paused = new WeakMap<FilesReload, { tries: ReturnType<typeof readTries>; plan: FilesPlan }>()
+const paused = new WeakMap<FilesReload, { tries: ReturnType<typeof readTries>; at: IteratorResult<FilesPlan | Turn, FilesReloaded> }>()
 
 /**
  * Bring the index to the folder `reload` finds (EA12a): the changed files
@@ -1386,50 +1424,75 @@ const paused = new WeakMap<FilesReload, { tries: ReturnType<typeof readTries>; p
  * how many of the files read were read in full, `tries` how many reads it
  * took.
  *
- * With `long`, a try that would write that many headings or more writes
- * nothing: the answer is `{ ok: false, reason: 'long', long: its size }`,
- * and `reloadByFilesLong`, given the same `reload`, runs it in slices.
+ * With `long`, the reload writes nothing once it would go in turns (EA15b
+ * part 4b, decision 18): a try asked for more files, a try's texts pass
+ * `PLAN_TURN_CHARS`, or a try would write `long` headings or more. The
+ * answer is then `{ ok: false, reason: 'long', long }`, the plan's size or
+ * 0 at a turn, and `reloadByFilesLong`, given the same `reload`, goes on
+ * from there. Without `long` every turn is passed over: one go, one task.
  */
 export function reloadByFiles(db: Database, reload: FilesReload, opts: Omit<ReloadOptions, 'scope'> & { long?: number } = {}): FilesReloaded {
   const { long, ...rest } = opts
   const tries = readTries(db, reload, rest)
   let at = tries.next()
   while (at.done !== true) {
-    const plan = at.value
-    if (long !== undefined && plan.size >= long) {
-      paused.set(reload, { tries, plan })
-      return { ok: false, reason: 'long', long: plan.size, conflicts: plan.conflicts, read: plan.read, whole: plan.whole, tries: plan.tries }
+    const value = at.value
+    if ('turn' in value) {
+      if (long !== undefined && value.turn !== 'part') {
+        paused.set(reload, { tries, at })
+        return { ok: false, reason: 'long', long: 0, conflicts: 0, read: 0, whole: 0, tries: 0 }
+      }
+      at = tries.next(undefined)
+      continue
     }
-    at = tries.next(outcomeOf(() => runPlan(db, plan)))
+    if (long !== undefined && value.size >= long) {
+      paused.set(reload, { tries, at })
+      return { ok: false, reason: 'long', long: value.size, conflicts: value.conflicts, read: value.read, whole: value.whole, tries: value.tries }
+    }
+    at = tries.next(outcomeOf(() => runPlan(db, value)))
   }
   return at.value
 }
 
 /**
- * `reloadByFiles` for a reload of many headings (EA15b part 4, step 7): the
- * same loop, each try's plan handed to `run`, which runs its steps in a
- * transaction of its own, the foreign keys off, as slow as it likes (the
- * session's write line, a slice a tick), and answers with what the steps
- * returned. A `run` that rejects with a file a step needed has rolled back,
- * and the next try reads that file. It goes on from the try `reloadByFiles`
- * stopped at for the same `reload`, or starts from the first. Everything it
- * does itself (a try's reads and its comparison) runs in the caller's task
- * or right behind `run`'s answer, before any other task.
+ * `reloadByFiles` for a reload in turns (EA15b part 4b, step 7): the same
+ * loop, gone on with from where `reloadByFiles` stopped for the same
+ * `reload`, or started from the first try. At a turn it waits for `pause`,
+ * which ends the task, and goes on in the next: each try is a task of its
+ * own. A plan of `opts.long` headings or more is handed to `run`, which
+ * runs its steps in a transaction of its own, the foreign keys off, as slow
+ * as it likes (the session's write line, a slice a tick), and answers with
+ * what the steps returned; a `run` that rejects with a file a step needed
+ * has rolled back, and the next try reads that file. A shorter plan runs in
+ * one go, in the task it was made in. Nothing else may write the index
+ * between two turns: the caller holds the line (`WriteLine.reserve`).
  */
 export async function reloadByFilesLong(
   db: Database,
   reload: FilesReload,
-  opts: Omit<ReloadOptions, 'scope'>,
+  opts: Omit<ReloadOptions, 'scope'> & { long: number },
   run: (plan: FilesPlan) => Promise<Reloaded>,
+  pause: () => Promise<void>,
 ): Promise<FilesReloaded> {
+  const { long, ...rest } = opts
   const from = paused.get(reload)
   paused.delete(reload)
-  const tries = from?.tries ?? readTries(db, reload, opts)
-  let at: IteratorResult<FilesPlan, FilesReloaded> = from === undefined ? tries.next() : { done: false, value: from.plan }
+  const tries = from?.tries ?? readTries(db, reload, rest)
+  let at = from?.at ?? tries.next()
   while (at.done !== true) {
+    const value = at.value
+    if ('turn' in value) {
+      await pause()
+      at = tries.next(undefined)
+      continue
+    }
+    if (value.size < long) {
+      at = tries.next(outcomeOf(() => runPlan(db, value)))
+      continue
+    }
     let outcome: Outcome
     try {
-      outcome = await run(at.value)
+      outcome = await run(value)
     } catch (err) {
       if (!(err instanceof NeedFiles)) throw err
       outcome = err
