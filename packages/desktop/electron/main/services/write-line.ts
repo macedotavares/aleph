@@ -20,6 +20,13 @@
 // window's calls, a connection's, a capture's filing. An answer therefore
 // holds every call made before it, which is the window's rule, and nothing
 // reads half a write.
+//
+// A reload from outside that goes in turns holds the line without a write
+// (`reserve`, EA15b part 4b, step 7): each of its tries is a task of its
+// own, and what a try read of the index must still stand when its plan
+// runs. Every call waits as behind a large write, from the first turn to
+// the landing, and a try's large write runs under the reservation, with its
+// id, so the window's line stays one from the reading to the count.
 
 import type { Database } from 'better-sqlite3'
 import { LONG_WRITE_PROGRESS_MS, type LongWriteKind, type LongWriteProgress } from '@aleph/shared'
@@ -36,6 +43,18 @@ export interface WriteSteps<T> {
   kind: LongWriteKind
   total: number
   steps: Generator<number, T, void>
+  /** A write that goes on under a line already held (`WriteLine.reserve`) takes its id. */
+  id?: number
+}
+
+/** The line held for a reload's turns (`WriteLine.reserve`). */
+export interface HeldLine {
+  /** The number its reports carry, which a write under it takes (`WriteSteps.id`). */
+  id: number
+  /** A turn of the event loop: resolved in the next task. It tells the windows the reload is still reading, with no count. */
+  pause(): Promise<void>
+  /** The line is let go, once: the calls that waited run. */
+  release(): void
 }
 
 /** Drives a write's steps to their end, in this task: the call in one go. */
@@ -103,6 +122,10 @@ export class WriteLine {
   /** `finish` is running everything to its end, in one task. */
   private finishing = false
   private writes = 0
+  /** The reservations held (`reserve`): no call runs while there is one. */
+  private reserved = 0
+  /** Each reservation held, by its id: whether the last word the windows heard under it was a write's own end. */
+  private readonly reservations = new Map<number, { endTold: boolean }>()
   private readonly sliceMs: number
   private readonly pauseMs: number
 
@@ -120,9 +143,9 @@ export class WriteLine {
     return this.running !== null || this.held.length > 0
   }
 
-  /** Whether a call made now would wait: a large write runs or waits to start, or calls wait behind one. */
+  /** Whether a call made now would wait: a large write runs or waits to start, the line is held for a reload's turns, or calls wait behind one. */
   get busy(): boolean {
-    return this.writing || this.waiting.length > 0
+    return this.writing || this.reserved > 0 || this.waiting.length > 0
   }
 
   /**
@@ -144,10 +167,61 @@ export class WriteLine {
   }
 
   /**
+   * Holds the line for a reload from outside that goes in turns (EA15b part
+   * 4b, step 7): until `release()`, every call waits as behind a large
+   * write, and `drain` runs none. A large write started meanwhile (`long`,
+   * with the reservation's `id`) runs at once, as when nothing runs: it is
+   * the reload's own. `pause()` ends a turn: it tells the windows the
+   * reload is reading, with no count (`total: 0`), once every `PROGRESS_MS`
+   * at most, and resolves in the next task. `release()` tells them its end,
+   * unless a write under its id told its own last, and lets the calls that
+   * waited run.
+   */
+  reserve(kind: LongWriteKind): HeldLine {
+    const id = ++this.writes
+    const state = { endTold: false }
+    this.reserved++
+    this.reservations.set(id, state)
+    let told = -Infinity
+    let released = false
+    const report = (ended: boolean): void => {
+      try {
+        this.hooks.progress({ id, kind, done: 0, total: 0, ended })
+      } catch (err) {
+        console.error('[org] a reload in turns could not report its progress:', err)
+      }
+    }
+    return {
+      id,
+      pause: () => {
+        const now = performance.now()
+        if (!released && now - told >= PROGRESS_MS) {
+          told = now
+          state.endTold = false
+          report(false)
+        }
+        return new Promise<void>(resolve => {
+          if (this.pauseMs > 0) setTimeout(resolve, this.pauseMs)
+          else setImmediate(resolve)
+        })
+      },
+      release: () => {
+        if (released) return
+        released = true
+        this.reserved--
+        this.reservations.delete(id)
+        if (!state.endTold) report(true)
+        if (!this.finishing) setImmediate(() => this.drain())
+      },
+    }
+  }
+
+  /**
    * Runs `steps` in one transaction, a slice a tick; the promise is the
    * call's answer. `asCaller` wraps each slice in the window whose call it
    * is. Inside a transaction already open it runs in one go. It waits for
    * the session to be ready, and for a large write running before it.
+   * Under a reservation (`reserve`) it starts at once, as when nothing runs.
    */
   long<T>(db: Database, steps: WriteSteps<T>, asCaller: <R>(fn: () => R) => R): Promise<T> {
     if (this.running === null && db.inTransaction) {
@@ -196,10 +270,10 @@ export class WriteLine {
     }
   }
 
-  /** The calls that waited run, in order, until one of them is a large write. */
+  /** The calls that waited run, in order, until one of them is a large write: none while the line is held for a reload's turns. */
   private drain(): void {
     if (this.finishing) return
-    while (!this.writing && this.waiting.length > 0) this.waiting.shift()!()
+    while (!this.writing && this.reserved === 0 && this.waiting.length > 0) this.waiting.shift()!()
   }
 
   private start<T>(
@@ -210,7 +284,9 @@ export class WriteLine {
     reject: (err: unknown) => void,
   ): void {
     const { hooks } = this
-    const id = ++this.writes
+    const id = steps.id ?? ++this.writes
+    /** The reservation it runs under, when it took one's id. */
+    const under = steps.id === undefined ? undefined : this.reservations.get(steps.id)
     const begun = performance.now()
     let slices = 0
     let longest = 0
@@ -221,6 +297,8 @@ export class WriteLine {
       const now = performance.now()
       if (!ended && now - told < PROGRESS_MS) return
       told = now
+      // Its reservation tells no end after this write's own.
+      if (under !== undefined) under.endTold = ended
       try {
         hooks.progress({ id, kind: steps.kind, done, total: steps.total, ended })
       } catch (err) {

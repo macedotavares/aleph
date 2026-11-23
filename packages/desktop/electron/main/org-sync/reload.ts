@@ -37,6 +37,13 @@
 // its own, which a reload in one go drives to its end inside one
 // (`reloadByHeading`), and the session's write line a slice a tick when
 // they are many (`reloadByFilesLong`, `services/write-line.ts`).
+//
+// In turns (EA15b part 4b, steps 6 and 7): what a try needs of the files it
+// left out it asks before its first write, so a try that needs more files
+// has written nothing. A reload by file whose try asks for more files,
+// reads texts past a million characters or plans many headings goes on in
+// turns (`readTries`' `Turn`, `reloadByFilesLong`): each try is a task of
+// its own, the session's write line held from the first turn to the landing.
 
 import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
@@ -136,15 +143,22 @@ export type Reloaded =
       reason: string
       /** The files a reload by file needs read as well, or every file: it ran with fewer and wrote nothing. */
       need?: string[] | 'all'
-      /** The headings a reload by file would write, at or past the `long` it was given: it wrote nothing, and `reloadByFilesLong` goes on from there. */
+      /**
+       * A reload by file given a `long` stopped where it would go in turns: the
+       * headings it would write, at or past that `long`, or 0 at a turn (a try
+       * asked for more files, or read long texts). It wrote nothing, and
+       * `reloadByFilesLong` goes on from there.
+       */
       long?: number
     }
 
 /**
  * A reload's writes, still to make (`planReload`): `steps` makes them, with
  * no transaction of its own, each `yield` a place it may pause, giving how
- * many of `size` are done. It throws for a file the comparison needs and
- * the texts leave out, as `planReload` does, and its caller rolls back.
+ * many of `size` are done. It throws for a file only its own writes show
+ * the comparison needs (a field renamed, a link a heading read anew
+ * gained), and its caller rolls back; every other is `planReload`'s to ask
+ * for, before a step runs.
  */
 export interface ReloadPlan {
   /** The headings it writes anew or takes away. */
@@ -390,7 +404,11 @@ const STUBS_STEP = 50
  * after each heading's rows are dropped, each list placed (a long one every
  * `LIST_STEP` places), each step of the tree written, and between the passes
  * and their chunks. A file the comparison needs and the texts leave out is
- * thrown for, here or from a step.
+ * thrown for here, before any step exists (EA15b part 4b): the lists read
+ * anew are planned from the index's places, and the places of a block
+ * placed again and the texts linking a heading gone are asked for. A step
+ * throws only for what its own writes reveal: a field renamed, a link a
+ * heading read anew gained.
  */
 export function planReload(db: Database, before: WorkspaceTexts, after: WorkspaceTexts, opts: ReloadOptions = {}): Reloaded | ReloadPlan {
   const now = opts.now ?? Date.now()
@@ -504,6 +522,130 @@ export function planReload(db: Database, before: WorkspaceTexts, after: Workspac
     return { ok: true, headings: 0, lists: 0, changed: [], outside: 0, places: [] }
   }
 
+  // Each list read anew, planned from the index as it stands, before any
+  // write (EA15b part 4b): nothing a step writes before the lists changes
+  // `placements`. A list keeps its places at its start and its end that read
+  // alike, and writes the ones between, each keeping its id, at keys between
+  // its neighbours: a row added to a long list writes one place. A list the
+  // index holds otherwise than the text is written whole. A file a list
+  // needs is asked for here, so no write is rolled back for it.
+  const listWrites: Array<{ parent: string; middle: Array<{ id: string; block: string }>; at: Map<number, string> }> = []
+  /** Blocks placed again: a list's middle, before and after. */
+  const placed = new Set<string>()
+  {
+    const placeOf = statement(db, 'SELECT id, position FROM placements WHERE parent_id = ? AND block_id = ?')
+    const placesUnder = statement(db, 'SELECT id, block_id FROM placements WHERE parent_id = ?')
+    for (const parent of lists) {
+      // A list the texts hold in part is never written: its file is read whole.
+      if (reads?.ajar?.has(parent) === true) throw new NeedFiles([reads.ajar.get(parent)!])
+      const was = b.entries.get(parent) ?? []
+      const is = a.entries.get(parent) ?? []
+      let start = 0
+      let end = 0
+      while (start < was.length && start < is.length && was[start]!.key === is[start]!.key) start++
+      while (end < was.length - start && end < is.length - start && was[was.length - 1 - end]!.key === is[is.length - 1 - end]!.key) end++
+      // The rows the index holds for the text's neighbours and middle, each
+      // found by its block: a block is under a parent once. A text that
+      // names a block twice in the list is written whole too: a load keeps
+      // the block's last place there, each place written over the one
+      // before (`uq_placements_block_parent`), and a middle written alone
+      // kept the place it wrote (a8355de3, a trail's row placed again).
+      let between: string[] | null = null
+      let middle: Array<{ id: string; block: string }> = []
+      if (new Set(was.map(e => e.block)).size === was.length && new Set(is.map(e => e.block)).size === is.length) {
+        const row = (block: string) => placeOf.get(parent, block) as { id: string; position: string } | undefined
+        const lo = start > 0 ? row(was[start - 1]!.block) : null
+        const hi = end > 0 ? row(was[was.length - end]!.block) : null
+        const rows = was.slice(start, was.length - end).map(e => ({ block: e.block, row: row(e.block) }))
+        if (lo !== undefined && hi !== undefined && rows.every(r => r.row !== undefined)) {
+          try {
+            between = generateNKeysBetween(lo?.position ?? null, hi?.position ?? null, is.length - start - end)
+            middle = rows.map(r => ({ id: r.row!.id, block: r.block }))
+          } catch {
+            between = null
+          }
+        }
+      }
+      // Otherwise, written whole: the files a read leaves out place rows
+      // in Root's, the Library's, the Calendar's and a year's lists too.
+      if (between === null && reads !== undefined && spansFiles(parent, a, b)) throw new NeedFiles('all')
+      if (between === null) {
+        start = 0
+        end = 0
+        middle = (placesUnder.all(parent) as Array<{ id: string; block_id: string }>).map(r => ({ id: r.id, block: r.block_id }))
+      }
+      for (const r of middle) placed.add(r.block)
+      const at = new Map<number, string>()
+      for (let slot = start; slot < is.length - end; slot++) {
+        at.set(slot, between === null ? indexToKey(slot) : between[slot - start]!)
+        placed.add(is[slot]!.block)
+      }
+      listWrites.push({ parent, middle, at })
+    }
+  }
+
+  // A block in several places is written in full at the one inserted
+  // first, which after a load is the first in the file
+  // (`serialize-data.ts`, `setCanonical`): its places go in again in the
+  // file's order wherever that order changed, or one was placed again.
+  const reorder = new Set<string>()
+  for (const [id, parents] of a.placesOf) {
+    if (parents.includes('\n') && (b.placesOf.get(id) !== parents || placed.has(id))) reorder.add(id)
+  }
+  /**
+   * The files a block placed again needs read: its other places are in
+   * files the read leaves out, and its places' order says which one writes
+   * its heading, unless the Library holds it, whose place does whatever
+   * their order.
+   */
+  const placedNeeds = (): Set<string> => {
+    const need = new Set<string>()
+    if (reads === undefined) return need
+    for (const id of new Set([...reorder, ...placed])) {
+      // The Library holds it still: the text found places it there, or
+      // the index does at a place the texts leave out. A place the text
+      // Aleph wrote shows and the text found doesn't is gone (F13).
+      const inLibraryNow =
+        a.placesOf.get(id)?.split('\n').includes(LIBRARY_BLOCK_ID) === true ||
+        (reads.where.inLibrary(id) && b.placesOf.get(id)?.split('\n').includes(LIBRARY_BLOCK_ID) !== true)
+      if (inLibraryNow) continue
+      for (const file of beyond(reads, reads.where.placeFiles(id))) need.add(file)
+      // A place the index holds in the part of a file the texts leave
+      // out, under a parent neither text shows it under.
+      if (reads.parts !== undefined) {
+        const held = new Set([...(b.placesOf.get(id)?.split('\n') ?? []), ...(a.placesOf.get(id)?.split('\n') ?? [])])
+        for (const place of reads.where.placeParents(id)) {
+          if (place.file !== null && reads.parts.has(place.file) && !held.has(place.parent)) need.add(place.file)
+        }
+      }
+    }
+    return need
+  }
+  // Asked before any write, and once (EA15b part 4b): after the headings
+  // gone are dropped, a page among them reads as made at no time, and a
+  // place under it as one in a file of 1970, which nothing needs.
+  {
+    const need = placedNeeds()
+    // And the files of the texts that link a heading gone, which the stub
+    // pass reads once the heading's row went (`settleNamedSteps`): a text
+    // in a file the read leaves out, or in one read in part.
+    if (reads !== undefined && went.size > 0) {
+      const linkers = statement(
+        db,
+        "SELECT l.source_id FROM block_links l WHERE l.target = ? AND l.kind = 'id' AND l.source_kind = 'block' AND l.source_id NOT IN (SELECT block_id FROM trash)",
+        { pluck: true },
+      )
+      for (const id of went) {
+        for (const source of linkers.all(id) as string[]) {
+          if (a.order.has(source) || went.has(source)) continue
+          const file = reads.where.headingFile(source)
+          if (file !== null && (!reads.files.has(file) || reads.parts?.has(file) === true)) need.add(file)
+        }
+      }
+    }
+    if (need.size > 0) throw new NeedFiles([...need])
+  }
+
   const size = own.size + went.size
   // How far the writes have got, in headings of `size`: one gone counts
   // once its rows are dropped, one read anew half then and half once it is
@@ -601,69 +743,19 @@ export function planReload(db: Database, before: WorkspaceTexts, after: Workspac
     // A heading gone leaves its places to its parents' lists: one the text
     // still lists it in (a placement line) keeps it, as a load does.
 
-    // A list read anew keeps its places at its start and its end that read
-    // alike, and writes the ones between, each keeping its id, at keys
-    // between its neighbours: a row added to a long list writes one place.
-    // A list the index holds otherwise than the text is written whole.
+    // Each list read anew loses the places between its start and its end
+    // that read alike (`listWrites`, planned before any write), a few a step.
     const kept = new Map<string, string>()
     const keys = new Map<string, Map<number, string>>()
-    /** Blocks placed again: a list's middle, before and after. */
-    const placed = new Set<string>()
-    const placeOf = db.prepare('SELECT id, position FROM placements WHERE parent_id = ? AND block_id = ?')
-    const placesUnder = db.prepare('SELECT id, block_id FROM placements WHERE parent_id = ?')
     const dropPlace = db.prepare('DELETE FROM placements WHERE id = ?')
-    for (const parent of lists) {
-      // A list the texts hold in part is never written: its file is read whole.
-      if (reads?.ajar?.has(parent) === true) throw new NeedFiles([reads.ajar.get(parent)!])
-      const was = b.entries.get(parent) ?? []
-      const is = a.entries.get(parent) ?? []
-      let start = 0
-      let end = 0
-      while (start < was.length && start < is.length && was[start]!.key === is[start]!.key) start++
-      while (end < was.length - start && end < is.length - start && was[was.length - 1 - end]!.key === is[is.length - 1 - end]!.key) end++
-      // The rows the index holds for the text's neighbours and middle, each
-      // found by its block: a block is under a parent once. A text that
-      // names a block twice in the list is written whole too: a load keeps
-      // the block's last place there, each place written over the one
-      // before (`uq_placements_block_parent`), and a middle written alone
-      // kept the place it wrote (a8355de3, a trail's row placed again).
-      let between: string[] | null = null
-      let middle: Array<{ id: string; block: string }> = []
-      if (new Set(was.map(e => e.block)).size === was.length && new Set(is.map(e => e.block)).size === is.length) {
-        const row = (block: string) => placeOf.get(parent, block) as { id: string; position: string } | undefined
-        const lo = start > 0 ? row(was[start - 1]!.block) : null
-        const hi = end > 0 ? row(was[was.length - end]!.block) : null
-        const rows = was.slice(start, was.length - end).map(e => ({ block: e.block, row: row(e.block) }))
-        if (lo !== undefined && hi !== undefined && rows.every(r => r.row !== undefined)) {
-          try {
-            between = generateNKeysBetween(lo?.position ?? null, hi?.position ?? null, is.length - start - end)
-            middle = rows.map(r => ({ id: r.row!.id, block: r.block }))
-          } catch {
-            between = null
-          }
-        }
-      }
-      // Otherwise, written whole: the files a read leaves out place rows
-      // in Root's, the Library's, the Calendar's and a year's lists too.
-      if (between === null && reads !== undefined && spansFiles(parent, a, b)) throw new NeedFiles('all')
-      if (between === null) {
-        start = 0
-        end = 0
-        middle = (placesUnder.all(parent) as Array<{ id: string; block_id: string }>).map(r => ({ id: r.id, block: r.block_id }))
-      }
+    for (const list of listWrites) {
       let left = 0
-      for (const r of middle) {
-        kept.set(`${r.block} ${parent}`, r.id)
-        placed.add(r.block)
+      for (const r of list.middle) {
+        kept.set(`${r.block} ${list.parent}`, r.id)
         dropPlace.run(r.id)
         if (++left % LIST_STEP === 0) yield done()
       }
-      const at = new Map<number, string>()
-      for (let slot = start; slot < is.length - end; slot++) {
-        at.set(slot, between === null ? indexToKey(slot) : between[slot - start]!)
-        placed.add(is[slot]!.block)
-      }
-      keys.set(parent, at)
+      keys.set(list.parent, list.at)
       yield done()
     }
     const scope: TreeScope = {
@@ -676,40 +768,6 @@ export function planReload(db: Database, before: WorkspaceTexts, after: Workspac
         kept.delete(key)
         return id
       },
-    }
-
-    // A block in several places is written in full at the one inserted
-    // first, which after a load is the first in the file
-    // (`serialize-data.ts`, `setCanonical`): its places go in again in the
-    // file's order wherever that order changed, or one was placed again.
-    const reorder = new Set<string>()
-    for (const [id, parents] of a.placesOf) {
-      if (parents.includes('\n') && (b.placesOf.get(id) !== parents || placed.has(id))) reorder.add(id)
-    }
-    // A block placed again whose other places are in files the read leaves
-    // out: its places' order says which one writes its heading, unless the
-    // Library holds it, whose place does whatever their order.
-    if (reads !== undefined) {
-      const need = new Set<string>()
-      for (const id of new Set([...reorder, ...placed])) {
-        // The Library holds it still: the text found places it there, or
-        // the index does at a place the texts leave out. A place the text
-        // Aleph wrote shows and the text found doesn't is gone (F13).
-        const inLibraryNow =
-          a.placesOf.get(id)?.split('\n').includes(LIBRARY_BLOCK_ID) === true ||
-          (reads.where.inLibrary(id) && b.placesOf.get(id)?.split('\n').includes(LIBRARY_BLOCK_ID) !== true)
-        if (inLibraryNow) continue
-        for (const file of beyond(reads, reads.where.placeFiles(id))) need.add(file)
-        // A place the index holds in the part of a file the texts leave
-        // out, under a parent neither text shows it under.
-        if (reads.parts !== undefined) {
-          const held = new Set([...(b.placesOf.get(id)?.split('\n') ?? []), ...(a.placesOf.get(id)?.split('\n') ?? [])])
-          for (const place of reads.where.placeParents(id)) {
-            if (place.file !== null && reads.parts.has(place.file) && !held.has(place.parent)) need.add(place.file)
-          }
-        }
-      }
-      if (need.size > 0) throw new NeedFiles([...need])
     }
 
     writeDefinitions(db, a.definitions, now, scope)
@@ -1259,13 +1317,29 @@ export type FilesPlan = ReloadPlan & FilesRead
 type Outcome = Reloaded | NeedFiles
 
 /**
+ * A place a reload by file may end its task and go on in the next (EA15b
+ * part 4b, step 7): `try`, a try asked for more files, and the next one
+ * reads them; `plan`, a try read texts of `PLAN_TURN_CHARS` or more, and
+ * its comparison follows; `part`, a piece of a comparison ended (the plan
+ * in pieces, step 7b).
+ */
+export interface Turn {
+  turn: 'try' | 'plan' | 'part'
+}
+
+/** The characters of a try's two texts from which its read and its comparison are tasks apart. */
+const PLAN_TURN_CHARS = 1 << 20
+
+/**
  * The tries of a reload by file, one loop for a reload in one go and one in
- * slices: each try reads its files, compares, and yields its plan for the
+ * turns: each try reads its files, compares, and yields its plan for the
  * caller to run, which sends back what became of it. A try that needs more
  * files, before its plan or from it, is followed by one that reads them.
- * Returns the reload's result.
+ * Between the two, and between a long read and its comparison, it yields a
+ * `Turn`, which its caller passes over or ends its task at; a turn is
+ * answered with nothing. Returns the reload's result.
  */
-function* readTries(db: Database, reload: FilesReload, opts: Omit<ReloadOptions, 'scope'>): Generator<FilesPlan, FilesReloaded, Outcome> {
+function* readTries(db: Database, reload: FilesReload, opts: Omit<ReloadOptions, 'scope'>): Generator<FilesPlan | Turn, FilesReloaded, Outcome | undefined> {
   let read = withNodes(reload.changed.keys(), reload.all)
   /** The files a read asked for: each is read whole from then on. */
   const asked = new Set<string>()
@@ -1279,6 +1353,8 @@ function* readTries(db: Database, reload: FilesReload, opts: Omit<ReloadOptions,
     const whole = tries >= MOST_READS || ([...reload.all].every(path => read.has(path)) && [...reload.changed.keys()].every(path => asked.has(path)))
     if (whole) read = new Set([...reload.all, ...read])
     const texts = reload.texts(read, whole ? read : asked)
+    // Long texts: the files' read was a task, and the Trash's read with the comparison is the next.
+    if (texts.before.length + texts.after.length >= PLAN_TURN_CHARS) yield { turn: 'plan' }
     const took: FilesRead = {
       conflicts: texts.conflicts,
       read: read.size,
@@ -1292,6 +1368,7 @@ function* readTries(db: Database, reload: FilesReload, opts: Omit<ReloadOptions,
       const kept = trashRead(read, texts, reload.trash, where)
       if (kept.need !== null) {
         ask(kept.need)
+        yield { turn: 'try' }
         continue
       }
       trash = kept
@@ -1304,11 +1381,18 @@ function* readTries(db: Database, reload: FilesReload, opts: Omit<ReloadOptions,
       if (!(err instanceof NeedFiles)) throw err
       planned = err
     }
-    const outcome: Outcome = planned instanceof NeedFiles || !('steps' in planned) ? planned : yield { ...planned, ...took }
+    let outcome: Outcome
+    if (planned instanceof NeedFiles || !('steps' in planned)) outcome = planned
+    else {
+      const answer = yield { ...planned, ...took }
+      if (answer === undefined) throw new Error('a reload by file: a plan was passed over as a turn is')
+      outcome = answer
+    }
     if (outcome instanceof NeedFiles) {
       // With every file read there is no more to ask for: the caller rebuilds.
       if (whole) return { ok: false, reason: `the files read leave out ${outcome.message}`, need: outcome.need, ...took }
       ask(outcome.need)
+      yield { turn: 'try' }
       continue
     }
     return { ...outcome, ...took }
@@ -1326,11 +1410,11 @@ function outcomeOf(run: () => Reloaded): Outcome {
 }
 
 /**
- * The tries `reloadByFiles` stopped at a long plan, by the reload it was
- * given: `reloadByFilesLong` goes on from there, with the plan in hand,
- * where it would read and compare the same files again.
+ * The tries `reloadByFiles` stopped at, by the reload it was given, with
+ * the plan or the turn they stand at: `reloadByFilesLong` goes on from
+ * there, where it would read and compare the same files again.
  */
-const paused = new WeakMap<FilesReload, { tries: ReturnType<typeof readTries>; plan: FilesPlan }>()
+const paused = new WeakMap<FilesReload, { tries: ReturnType<typeof readTries>; at: IteratorResult<FilesPlan | Turn, FilesReloaded> }>()
 
 /**
  * Bring the index to the folder `reload` finds (EA12a): the changed files
@@ -1340,50 +1424,75 @@ const paused = new WeakMap<FilesReload, { tries: ReturnType<typeof readTries>; p
  * how many of the files read were read in full, `tries` how many reads it
  * took.
  *
- * With `long`, a try that would write that many headings or more writes
- * nothing: the answer is `{ ok: false, reason: 'long', long: its size }`,
- * and `reloadByFilesLong`, given the same `reload`, runs it in slices.
+ * With `long`, the reload writes nothing once it would go in turns (EA15b
+ * part 4b, decision 18): a try asked for more files, a try's texts pass
+ * `PLAN_TURN_CHARS`, or a try would write `long` headings or more. The
+ * answer is then `{ ok: false, reason: 'long', long }`, the plan's size or
+ * 0 at a turn, and `reloadByFilesLong`, given the same `reload`, goes on
+ * from there. Without `long` every turn is passed over: one go, one task.
  */
 export function reloadByFiles(db: Database, reload: FilesReload, opts: Omit<ReloadOptions, 'scope'> & { long?: number } = {}): FilesReloaded {
   const { long, ...rest } = opts
   const tries = readTries(db, reload, rest)
   let at = tries.next()
   while (at.done !== true) {
-    const plan = at.value
-    if (long !== undefined && plan.size >= long) {
-      paused.set(reload, { tries, plan })
-      return { ok: false, reason: 'long', long: plan.size, conflicts: plan.conflicts, read: plan.read, whole: plan.whole, tries: plan.tries }
+    const value = at.value
+    if ('turn' in value) {
+      if (long !== undefined && value.turn !== 'part') {
+        paused.set(reload, { tries, at })
+        return { ok: false, reason: 'long', long: 0, conflicts: 0, read: 0, whole: 0, tries: 0 }
+      }
+      at = tries.next(undefined)
+      continue
     }
-    at = tries.next(outcomeOf(() => runPlan(db, plan)))
+    if (long !== undefined && value.size >= long) {
+      paused.set(reload, { tries, at })
+      return { ok: false, reason: 'long', long: value.size, conflicts: value.conflicts, read: value.read, whole: value.whole, tries: value.tries }
+    }
+    at = tries.next(outcomeOf(() => runPlan(db, value)))
   }
   return at.value
 }
 
 /**
- * `reloadByFiles` for a reload of many headings (EA15b part 4, step 7): the
- * same loop, each try's plan handed to `run`, which runs its steps in a
- * transaction of its own, the foreign keys off, as slow as it likes (the
- * session's write line, a slice a tick), and answers with what the steps
- * returned. A `run` that rejects with a file a step needed has rolled back,
- * and the next try reads that file. It goes on from the try `reloadByFiles`
- * stopped at for the same `reload`, or starts from the first. Everything it
- * does itself (a try's reads and its comparison) runs in the caller's task
- * or right behind `run`'s answer, before any other task.
+ * `reloadByFiles` for a reload in turns (EA15b part 4b, step 7): the same
+ * loop, gone on with from where `reloadByFiles` stopped for the same
+ * `reload`, or started from the first try. At a turn it waits for `pause`,
+ * which ends the task, and goes on in the next: each try is a task of its
+ * own. A plan of `opts.long` headings or more is handed to `run`, which
+ * runs its steps in a transaction of its own, the foreign keys off, as slow
+ * as it likes (the session's write line, a slice a tick), and answers with
+ * what the steps returned; a `run` that rejects with a file a step needed
+ * has rolled back, and the next try reads that file. A shorter plan runs in
+ * one go, in the task it was made in. Nothing else may write the index
+ * between two turns: the caller holds the line (`WriteLine.reserve`).
  */
 export async function reloadByFilesLong(
   db: Database,
   reload: FilesReload,
-  opts: Omit<ReloadOptions, 'scope'>,
+  opts: Omit<ReloadOptions, 'scope'> & { long: number },
   run: (plan: FilesPlan) => Promise<Reloaded>,
+  pause: () => Promise<void>,
 ): Promise<FilesReloaded> {
+  const { long, ...rest } = opts
   const from = paused.get(reload)
   paused.delete(reload)
-  const tries = from?.tries ?? readTries(db, reload, opts)
-  let at: IteratorResult<FilesPlan, FilesReloaded> = from === undefined ? tries.next() : { done: false, value: from.plan }
+  const tries = from?.tries ?? readTries(db, reload, rest)
+  let at = from?.at ?? tries.next()
   while (at.done !== true) {
+    const value = at.value
+    if ('turn' in value) {
+      await pause()
+      at = tries.next(undefined)
+      continue
+    }
+    if (value.size < long) {
+      at = tries.next(outcomeOf(() => runPlan(db, value)))
+      continue
+    }
     let outcome: Outcome
     try {
-      outcome = await run(at.value)
+      outcome = await run(value)
     } catch (err) {
       if (!(err instanceof NeedFiles)) throw err
       outcome = err

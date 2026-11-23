@@ -410,8 +410,8 @@ const saved = (db: Database): WorkspaceTexts => {
  * edits are then made to files that are behind, and the reload and the load
  * both read them with a note that names a node.
  */
-/** What the reloads driven a step at a time ran: how many, and their steps. */
-const stepped = { reloads: 0, steps: 0 }
+/** What the reloads driven a step at a time ran: how many, their steps, and the steps of the tries that then threw for a file and rolled back. */
+const stepped = { reloads: 0, steps: 0, undone: 0 }
 
 /**
  * A plan's steps one at a time, in one transaction held open across them
@@ -423,6 +423,7 @@ function stepThrough(db: Database, plan: ReloadPlan): Reloaded {
   db.pragma('foreign_keys = OFF')
   try {
     db.exec('BEGIN IMMEDIATE')
+    let ran = 0
     try {
       let last = 0
       let step = plan.steps.next()
@@ -431,6 +432,7 @@ function stepThrough(db: Database, plan: ReloadPlan): Reloaded {
         if (step.value < last || step.value > plan.size) throw new Error(`a step counted ${step.value} after ${last}, of ${plan.size}`)
         last = step.value
         stepped.steps++
+        ran++
         step = plan.steps.next()
       }
       db.exec('COMMIT')
@@ -438,6 +440,8 @@ function stepThrough(db: Database, plan: ReloadPlan): Reloaded {
       return step.value
     } catch (err) {
       if (db.inTransaction) db.exec('ROLLBACK')
+      // A file the try needs (`NeedFiles`): the steps it ran before asking were written and undone.
+      if (err instanceof Error && 'need' in err) stepped.undone += ran
       throw err
     }
   } finally {
@@ -851,9 +855,10 @@ describe('a reload by heading builds what a full load of the new text builds', (
 
 /**
  * How much the reloads by file read, of every file the folder holds; and of
- * the last one, the files it read whole and the headings its parts kept.
+ * the last one, the files it read whole, the headings its parts kept and
+ * the tries it took.
  */
-const reads = { read: 0, all: 0, reloads: 0, whole: 0, kept: 0 }
+const reads = { read: 0, all: 0, reloads: 0, whole: 0, kept: 0, tries: 0 }
 
 /**
  * Load the corpus, take the files a save writes, make `change` to their
@@ -873,12 +878,15 @@ function compareByFiles(change: (before: WorkspaceTexts) => WorkspaceTexts, from
 /**
  * `compareByFiles`, the reload in steps (EA15b part 4, step 7): each try's
  * plan run a step at a time in a transaction of its own
- * (`reloadByFilesLong`), a try that needs another file rolled back whole.
+ * (`reloadByFilesLong`), a try that needs another file rolled back whole,
+ * and each try a task of its own (part 4b, step 7).
  */
 async function compareByFilesInSteps(change: (before: WorkspaceTexts) => WorkspaceTexts, from: WorkspaceTexts = corpus): Promise<string> {
   const made = filesCase(change, from)
   try {
-    return made.compare(await reloadByFilesLong(made.kept, made.reload, made.opts, async plan => stepThrough(made.kept, plan)))
+    // Every plan through the steps, whatever its size, and a turn of the loop at each turn.
+    const turn = () => new Promise<void>(resolve => setImmediate(resolve))
+    return made.compare(await reloadByFilesLong(made.kept, made.reload, { ...made.opts, long: 0 }, async plan => stepThrough(made.kept, plan), turn))
   } finally {
     made.close()
   }
@@ -929,6 +937,7 @@ function filesCase(change: (before: WorkspaceTexts) => WorkspaceTexts, from: Wor
       reads.all += all.size
       reads.reloads++
       reads.whole = reloaded.whole
+      reads.tries = reloaded.tries
       const fresh = load({ text: joinFolder(afterFiles).text, trash: edited.trash }, join(root, 'fresh'))
       try {
         const known = new Set([...joinFolder(afterFiles).text.matchAll(UUID), ...edited.trash.matchAll(UUID)].map(m => m[0]))
@@ -1069,6 +1078,18 @@ describe('a reload by file builds what a full load of the folder builds (EA12a)'
     const above = ['calendar.org', month.replace(/-\d{2}\.org$/u, '.org')].filter(path => folder.has(path))
     expect(reads.read - read).toBe(1 + above.length)
     expect(folder.size).toBeGreaterThan(1 + above.length)
+  })
+
+  // EA15b part 4b: A detail's heading goes from its Library month, and
+  // home.org, which the first try leaves out, places it twice. The
+  // comparison asks for that file before a step runs, so no try writes
+  // anything it then rolls back.
+  it('a page gone that another file places is asked for before any write', async () => {
+    const ran = { ...stepped }
+    expect(await compareByFilesInSteps(removed(DETAIL), { text: corpus.text, trash: '' })).toBe('')
+    expect(reads.tries).toBeGreaterThan(1)
+    expect(stepped.reloads - ran.reloads).toBe(1)
+    expect(stepped.undone - ran.undone).toBe(0)
   })
 
   it('from the files Aleph wrote, unchanged', () => {

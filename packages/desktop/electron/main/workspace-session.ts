@@ -1143,16 +1143,26 @@ export function createWorkspaceSession(
     /** The jobs process's read failed: the watch's next one is made here. */
     let readHere = false
     /**
-     * A reload of many headings from outside runs in slices on the write
-     * line (EA15b part 4, step 7, `reloadFiles`). The line tells it each
-     * try's end, in the tick of its commit or its rollback: the foreign keys
-     * go back on, and a try that committed lands there (its records, its
-     * copies, its save), so a quit that finishes the write finds the files
-     * recorded as the index holds them. Null once it is over, or given up: a
-     * quit, a switch or a rebuild takes it (`cancel`), and a try rolled back
-     * then is followed by none.
+     * A reload from outside runs in turns (EA15b part 4b, step 7,
+     * `reloadFiles`): its tries each a task, the write line held between
+     * them, and a try of many headings in slices on the line (part 4, step
+     * 7). The line tells it each such try's end, in the tick of its commit
+     * or its rollback: the foreign keys go back on, and a try that committed
+     * lands there (its records, its copies, its save), so a quit that
+     * finishes the write finds the files recorded as the index holds them.
+     * Null once it is over, or given up: a quit, a switch or a rebuild takes
+     * it (`cancel`), and it ends at its next turn, a try rolled back then
+     * followed by none.
      */
     let slicing: { ended(committed: boolean): void } | null = null
+    /**
+     * A reload from outside is under way: its files read in the jobs
+     * process (`reading`), or its tries and slices running (`slicing`).
+     * What would write the index or the files, or read them whole, waits
+     * for its landing: the debounced save, a rename's catch-up, the idle
+     * check, a take, a filing of the phone's captures, a swap, the watch.
+     */
+    const reloading = () => reading !== null || slicing !== null
     /** The import running in the jobs process, stopped at a switch or quit. */
     let takeRun: RunningJob | null = null
     /** The idle check's render running in the jobs process (part 8d). */
@@ -1740,8 +1750,8 @@ export function createWorkspaceSession(
       catchTimer = setTimeout(() => auditScope('labels-catch-up', () => {
         catchTimer = null
         if (stopped || !db.open || current?.ctx.db !== db || !role.writing) return
-        // A read of changed files in the jobs process (EA15b part 4): the next step follows its landing (`afterReading`).
-        if (dirty || timer !== null || flight !== null || saveOwed || taking || writing || reading !== null) return
+        // A read of changed files in the jobs process (EA15b part 4), or a reload in turns (part 4b): the next step follows its landing (`afterReading`).
+        if (dirty || timer !== null || flight !== null || saveOwed || taking || writing || reloading()) return
         try {
           const at = performance.now()
           // A save that waited for the folder goes before any more steps.
@@ -2107,8 +2117,9 @@ export function createWorkspaceSession(
         // A save on its way, or an outside edit the watcher will reload:
         // the check waits for the next quiet stretch. Another computer
         // writing the files checks them (EA13b). Changed files being read
-        // in the jobs process: the check follows their landing (EA15b part 4).
-        if (dirty || stopped || timer !== null || flight !== null || saveOwed || taking || writing || reading !== null || !role.writing) return
+        // in the jobs process, or a reload in turns: the check follows their
+        // landing (EA15b part 4, part 4b).
+        if (dirty || stopped || timer !== null || flight !== null || saveOwed || taking || writing || reloading() || !role.writing) return
         // A rename being typed, or its holders not all written: the files
         // keep the name from before it, which a render would find apart
         // (EA15b part 2). The check runs once the catch-up is done.
@@ -2147,7 +2158,7 @@ export function createWorkspaceSession(
             return
           }
           // A write landed while the job read: the next quiet stretch checks again.
-          if (gen !== saveGen || dirty || timer !== null || flight !== null || saveOwed || taking || writing || reading !== null || !role.writing) return scheduleIdleCheck()
+          if (gen !== saveGen || dirty || timer !== null || flight !== null || saveOwed || taking || writing || reloading() || !role.writing) return scheduleIdleCheck()
           if (!result.ok) {
             if (result.error !== 'stopped') console.error('[org] the idle check failed in the jobs process:', result.error)
             return
@@ -2203,14 +2214,20 @@ export function createWorkspaceSession(
      * caller holds the process.
      *
      * On the watch's path, and the debounced save's (part 4b, E59), a reload
-     * that writes `LONG_ROWS` headings or more
-     * runs in slices through the write line, as a large write of your own
-     * does (EA15b part 4, step 7): the answer is then a promise, of null
-     * when a quit, a switch or a rebuild took it over. Each try is one
-     * large write, of kind `outside`; a try that needs another file rolls
-     * back, every window reads everything, and the next try starts in the
-     * same task. It lands in the tick of its commit (`slicing`). A caller
-     * that holds the process runs it in one go.
+     * goes in turns once a try asks for more files, reads texts past a
+     * million characters, or writes `LONG_ROWS` headings or more (part 4b,
+     * step 7): the answer is then a promise, of null when a quit, a switch
+     * or a rebuild took it over. The write line is held from the first turn
+     * to the landing (`WriteLine.reserve`, `slicing`), each try a task of
+     * its own, and the window shows the line from the first turn. A try of
+     * `LONG_ROWS` headings or more is a large write on the line, of kind
+     * `outside`, in slices as a large write of your own (part 4, step 7),
+     * and lands in the tick of its commit; a shorter one is written in its
+     * try's task. A try asks for the files it needs before its first write;
+     * one that finds a need only its writes reveal (a field renamed) rolls
+     * back, every window reads everything, and the next try follows in the
+     * next task. What waited (a save, a catch-up) follows the reload's end
+     * (`afterReading`). A caller that holds the process runs it in one go.
      */
     const reloadFiles = (
       final: boolean,
@@ -2352,7 +2369,8 @@ export function createWorkspaceSession(
       /**
        * The index took the files: their records, Aleph's copies, the role's
        * file, the save that writes back what the passes changed, and the
-       * toast. `sliced`: the reload ran in slices, so the files were read a
+       * toast. `sliced`: the reload ran in turns or in slices (part 4b,
+       * step 7), so the files were read a
        * while ago, and one that changed again since is never written over
        * (LR1): no save lands with the reload, and the debounced one follows,
        * which reads the folder first and merges such a file with what the
@@ -2518,9 +2536,13 @@ export function createWorkspaceSession(
       if (byHeading.ok) return landReload(byHeading, false)
       if (byHeading.long === undefined) return rebuild(byHeading.reason)
 
-      // Many headings: each try is a large write on the line, of kind
-      // `outside`, the window showing its count.
+      // In turns (EA15b part 4b, step 7): the line is held from here to the
+      // landing, since a try's plan stands only while the index is as it
+      // read it. A try of many headings is a large write on the line, of
+      // kind `outside`, under the reservation's id: the window's line goes
+      // from reading to its count in place.
       const on = db
+      const held = line.reserve('outside')
       /** The try the line runs: its plan, and what its steps returned once they had. */
       let attempt: { plan: FilesPlan; result: Reloaded | null } | null = null
       let landed = false
@@ -2545,20 +2567,44 @@ export function createWorkspaceSession(
         slicing = null
         return stopped || db !== on || !on.open
       }
-      return reloadByFilesLong(on, reload, { syncTagTemplate: loadBroadcast }, plan => {
-        if (!live()) return Promise.reject(new Abandoned())
-        const tried: { plan: FilesPlan; result: Reloaded | null } = { plan, result: null }
-        const steps = (function* (): Generator<number, Reloaded, void> {
-          tried.result = yield* plan.steps
-          return tried.result
-        })()
-        attempt = tried
-        // Off for the try's own transaction: a heading read anew is deleted and inserted (`reloadByHeading`).
-        on.pragma('foreign_keys = OFF')
-        return line.long(on, { kind: 'outside', total: plan.size, steps }, fn => fn())
-      }).then(
-        result => (over() ? null : result.ok ? (landed ? 'reloaded' : landReload(result, true)) : rebuild(result.reason)),
-        err => (over() || err instanceof Abandoned ? null : err instanceof Stale ? 'wait' : rebuild(refused(err))),
+      return reloadByFilesLong(
+        on,
+        reload,
+        { syncTagTemplate: loadBroadcast, long: LONG_ROWS },
+        plan => {
+          if (!live()) return Promise.reject(new Abandoned())
+          const tried: { plan: FilesPlan; result: Reloaded | null } = { plan, result: null }
+          const steps = (function* (): Generator<number, Reloaded, void> {
+            tried.result = yield* plan.steps
+            return tried.result
+          })()
+          attempt = tried
+          // Off for the try's own transaction: a heading read anew is deleted and inserted (`reloadByHeading`).
+          on.pragma('foreign_keys = OFF')
+          return line.long(on, { kind: 'outside', total: plan.size, steps, id: held.id }, fn => fn())
+        },
+        // A turn: the task ends here. Given up meanwhile, the reload ends with it and reads nothing more.
+        () =>
+          held.pause().then(() => {
+            if (!live()) throw new Abandoned()
+          }),
+      ).then(
+        result => {
+          held.release()
+          if (over()) return null
+          // In turns, the files were read a while ago: it lands as a reload in slices does, its plan long or short.
+          const did = result.ok ? (landed ? 'reloaded' : landReload(result, true)) : rebuild(result.reason)
+          // A save or a catch-up that waited follows, whatever the reload's end was.
+          afterReading(false)
+          return did
+        },
+        err => {
+          held.release()
+          if (over() || err instanceof Abandoned) return null
+          const did = err instanceof Stale ? 'wait' : rebuild(refused(err))
+          afterReading(false)
+          return did
+        },
       )
     }
 
@@ -2702,9 +2748,10 @@ export function createWorkspaceSession(
         console.log('[org] the index built behind the window met a take landing; it goes, and the next open tries again')
         return removeIndex(dir, name)
       }
-      // A large write of your own in slices (EA15b part 3), or changed files
-      // being read in the jobs process (part 4): the swap waits for its end.
-      if (writing || reading !== null) {
+      // A large write of your own in slices (EA15b part 3), changed files
+      // being read in the jobs process (part 4) or a reload in turns (part
+      // 4b): the swap waits for its end.
+      if (writing || reloading()) {
         swapTimer = setTimeout(() => {
           swapTimer = null
           if (!stopped && db.open) auditScope('rebuild-behind', () => swapBehind(files, started))
@@ -2872,8 +2919,9 @@ export function createWorkspaceSession(
       // The computer that writes the files files them (EA13b); a take's
       // landing goes first (part 8c), and so does a large write of your own
       // with every call that waits behind it (EA15b part 3), and changed
-      // files being read in the jobs process (part 4): a later pass files them.
-      if (!role.writing || taking || writing || reading !== null || line.busy) return false
+      // files being read in the jobs process (part 4) or a reload in turns
+      // (part 4b): a later pass files them.
+      if (!role.writing || taking || writing || reloading() || line.busy) return false
       // In the line, as a window's call is: nothing waits, so it runs now.
       const filed = line.turn(() => {
         settle()
@@ -2903,9 +2951,10 @@ export function createWorkspaceSession(
       const ctx = current?.ctx
       if (stopped || document === null || ctx === undefined || ctx.db !== db || !db.open) return
       // One take at a time, and none while a large write of your own runs
-      // (EA15b part 3) or changed files are read in the jobs process (part
-      // 4), whose landing reloads the index: the next poll takes it.
-      if (taking || writing || reading !== null) return
+      // (EA15b part 3), changed files are read in the jobs process (part 4)
+      // or a reload runs in turns (part 4b), whose landing reloads the
+      // index: the next poll takes it.
+      if (taking || writing || reloading()) return
       // A take the jobs process imported that nobody applied (a crash, a
       // quit mid-landing): applied now, in ticks.
       if (document.pendingTake()) return applyTake()
@@ -3052,7 +3101,7 @@ export function createWorkspaceSession(
       checkRun = null
       // The read of changed files there goes too: whoever holds the process reads them here (EA15b part 4).
       stopReading()
-      // And a reload in slices is followed by no further try: the line finished its write, or rolled it back.
+      // And a reload in turns ends at its next turn, followed by no further try: the line finished its write, or rolled it back.
       slicing = null
       if (timer !== null) clearTimeout(timer)
       timer = null
@@ -3120,7 +3169,7 @@ export function createWorkspaceSession(
         if (flight === null && !taking && !writing) role.tick()
         // The writer's versions, as its bundles land (EA13c).
         if (!role.writing) history?.takeBundles()
-        if (watchTimer !== null || stopped || !db.open || flight !== null || reading !== null) return
+        if (watchTimer !== null || stopped || !db.open || flight !== null || reloading()) return
         const records = readOrgFileRecords(db)
         const found = listOrgFiles(folder)
         noticeLeftOut(leftOutBut(found))
@@ -3149,8 +3198,9 @@ export function createWorkspaceSession(
           reading.again = true
           return
         }
-        // A save still landing, a take (part 8c) or a large write of your own (EA15b part 3): the reload waits for it.
-        if (flight !== null || taking || writing) return watchSoon(waited)
+        // A save still landing, a take (part 8c), a large write of your own (EA15b part 3) or a reload in turns
+        // (part 4b), whose tries read the files as they were found: the reload waits for it.
+        if (flight !== null || taking || writing || slicing !== null) return watchSoon(waited)
         try {
           const listing = listOrgFiles(folder)
           noticeLeftOut(leftOutBut(listing))
@@ -3318,12 +3368,12 @@ export function createWorkspaceSession(
     }
 
     /**
-     * What waited for a read in the jobs process follows it: a save owed,
-     * or with none a rename's catch-up, and the idle check; with `again`, a
-     * change the watch found meanwhile is read.
+     * What waited for a read in the jobs process, or for a reload in turns,
+     * follows it: a save owed, or with none a rename's catch-up, and the
+     * idle check; with `again`, a change the watch found meanwhile is read.
      */
     const afterReading = (again: boolean): void => {
-      if (stopped || reading !== null) return
+      if (stopped || reloading()) return
       // The reload's own save took every write so far, and its landing is
       // followed as any (`afterFlight`). With none, or none flying, a write
       // still to save is saved now.
@@ -3415,8 +3465,8 @@ export function createWorkspaceSession(
       timer = setTimeout(() => auditScope('org-save', () => {
         timer = null
         if (stopped) return
-        // Changed files being read in the jobs process (EA15b part 4): the save follows their landing.
-        if (flight !== null || taking || writing || reading !== null) {
+        // Changed files being read in the jobs process (EA15b part 4), or a reload in turns (part 4b): the save follows their landing.
+        if (flight !== null || taking || writing || reloading()) {
           saveOwed = true
           return
         }
