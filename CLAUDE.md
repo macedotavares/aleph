@@ -477,6 +477,16 @@ user has open. Its hard rules:
 
 ---
 
+## Your Notes Stay Out of the Repo
+
+Never put names, places or text from the user's notes into the repo: docs,
+tests, fixtures, comments, commit messages. Invent examples (the user's
+rule, 2026-11-23). The repository goes public with the website
+(`docs/plans/website.md`); what is there already is swept by the backlog's
+item for it.
+
+---
+
 ## No Orphaned Code
 
 When removing or refactoring a feature, remove all associated code:
