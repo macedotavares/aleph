@@ -1385,8 +1385,9 @@ its settings, rows with a hollow `◦` bullet:
   undo step. Today and Now ask nothing; Block created fills each block's
   own date. A Default is left unapplied while Values is Nodes, and kept
   (2026-11-24).
-- **Fill from the row above** (`docs/plans/field-from-parent.md`, built
-  2026-11-14 and 2026-11-16): On or Off (default Off), a Switch. On, an
+- **Fill from the parent** (`docs/plans/field-from-parent.md`, built
+  2026-11-14 and 2026-11-16; named Fill from the row above until
+  2026-11-24, `docs/voice-and-words.md`'s word): On or Off (default Off), a Switch. On, an
   empty field takes the value of the row it stands under, or that row
   itself when it is a value the field takes (an option, or a node another
   block's value of the field names: a task on Command Center's page takes

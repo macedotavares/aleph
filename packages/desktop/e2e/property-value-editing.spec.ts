@@ -411,7 +411,7 @@ test.describe('a value cell is a row', () => {
       await page.waitForTimeout(600)
       // Their words: in a value's narrow cell the part-of line wraps.
       expect((await page.locator('.settings-row-label').allTextContents()).map((t) => t.replace(/\s+/g, ' ').trim()))
-        .toEqual(['Type', 'Multi', 'Listed on the value as', 'A task is part of its stage', 'Values', 'Suggest saved', 'Fill from the row above', 'Default'])
+        .toEqual(['Type', 'Multi', 'Listed on the value as', 'A task is part of its stage', 'Values', 'Suggest saved', 'Fill from the parent', 'Default'])
     })
   })
 })
