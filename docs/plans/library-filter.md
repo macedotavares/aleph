@@ -1,6 +1,6 @@
 # Plan: a Filter section in the Library's View panel
 
-Item: "The Library's View panel has the Filter section every other list has, combined with its All and Orphans choice, and stays within the quarter-second budget at the Library's largest sizes" (01a20992-cec5, Outliner), answered 2026-11-23 ("add it, with a plan first"). Planned 2026-11-24 on Opus. **Status:** section 6's questions go to the author before the build.
+Item: "The Library's View panel has the Filter section every other list has, combined with its All and Orphans choice, and stays within the quarter-second budget at the Library's largest sizes" (01a20992-cec5, Outliner), answered 2026-11-23 ("add it, with a plan first"). Planned 2026-11-24 on Opus. **Status:** answered by the author 2026-11-24 (end of section 6): build it as written.
 
 The plan below is complete and needs no answer before work starts. Two questions are for Miguel. Neither blocks the work, because the code this plan builds stays whichever way he answers.
 
@@ -508,3 +508,8 @@ Stop and report in each of these cases:
 - **Recommendation:** accept and file. The fix belongs with E62 among EA15's remaining parts, which come after the fields refactor.
 
 **Model note:** opus/medium for the executor, as the routing line says. The keeper's catch-up and the walks need care.
+
+### The author's answers, 2026-11-24
+
+- Q1: the Library's own nodes, as built (D1).
+- Q2: accepted for now; E68 is filed in `docs/efficiency-audit.md` (step 11) for EA15's remaining parts, with E62.
