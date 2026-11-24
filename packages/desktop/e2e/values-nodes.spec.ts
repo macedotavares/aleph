@@ -2,8 +2,8 @@
 // (docs/plans/one-field-type-for-writing.md): Values · Nodes on a Free field
 // writes an empty search under the definition with its panel open, where any
 // search is built; the cell lists what it finds; a new name becomes a node with the
-// search's tag, a plain node when there is no search, and nothing for a
-// search that asks for no tag.
+// search's tag, a node that lives in its field when there is no search, and
+// nothing for a search that asks for no tag.
 
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -34,7 +34,8 @@ const declaration: Record<Declared, string> = {
 const workspace = (declared: Declared) => `* Root
 ${d('00000000-0000-0000-0000-000000000001')}** Home
 ${d('00000000-0000-0000-0000-000000000008')}*** Launch  :task:
-${d('tv000000-0000-4000-a000-000000000010')}** Library
+${d('tv000000-0000-4000-a000-000000000010')}*** Liftoff  :task:
+${d('tv000000-0000-4000-a000-000000000011')}** Library
 ${d('00000000-0000-0000-0000-000000000002')}*** Apollo  :project:
 ${d('tv000000-0000-4000-a000-000000000020')}*** Gemini  :project:
 ${d('tv000000-0000-4000-a000-000000000021')}*** Rex  :client:
@@ -51,6 +52,14 @@ ${declaration[declared]}`
 
 const org = (ws: Workspace) => workspaceText(ws.dir)
 const launchDrawer = (ws: Workspace) => org(ws).split('*** Launch')[1]?.split(':END:')[0] ?? ''
+const liftoffDrawer = (ws: Workspace) => org(ws).split('*** Liftoff')[1]?.split(':END:')[0] ?? ''
+const trashText = (ws: Workspace) => {
+  try {
+    return readFileSync(join(ws.dir, '.aleph', 'trash.org'), 'utf8')
+  } catch {
+    return ''
+  }
+}
 /** The Library's rows, as headings. */
 const libraryOf = (ws: Workspace) => (org(ws).split('** Library')[1] ?? '').split(/^\*\* /m)[0] ?? ''
 /** A search one level under the definition, asking for #project. */
@@ -71,11 +80,12 @@ const typeRow = (page: Page) =>
 const valuesRow = (page: Page) =>
   page.locator('.settings-row').filter({ has: page.locator('.settings-row-label', { hasText: /^Values$/ }) }).first()
 
-const projectCell = (page: Page) =>
+/** The project field of the `n`th row open, in the page's order. */
+const projectCell = (page: Page, n = 0) =>
   page
     .locator('.property-table-row')
     .filter({ has: page.locator('.property-table-key .clone-pill', { hasText: /^project$/ }) })
-    .first()
+    .nth(n)
 
 async function openDefinition(page: Page) {
   await gotoSection(page, 'Properties')
@@ -83,12 +93,12 @@ async function openDefinition(page: Page) {
   await page.waitForTimeout(500)
 }
 
-async function startProjectValue(page: Page) {
-  await gotoSection(page, 'Home')
-  await row(page, 'Launch').locator('.outline-item-bullet').first().click()
+async function startProjectValue(page: Page, rowName = 'Launch', n = 0) {
+  if (n === 0) await gotoSection(page, 'Home')
+  await row(page, rowName).locator('.outline-item-bullet').first().click()
   await page.waitForTimeout(600)
   await openFieldFromTray(page, 'Project')
-  await projectCell(page).locator('.outline-item-add-row').first().click()
+  await projectCell(page, n).locator('.outline-item-add-row').first().click()
   await page.waitForTimeout(500)
 }
 
@@ -99,8 +109,23 @@ const popup = (page: Page) => page.locator('.mention-autocomplete').first()
  * in it, its own text, where one held elsewhere too is a pill
  * (docs/plans/exact-clones.md, your answer of 2026-11-19).
  */
-const valueText = (page: Page) =>
-  projectCell(page).locator('.property-field-values .outline-item-row[data-property-value-id] :is(.block-editor-input, .clone-pill)')
+const valueText = (page: Page, n = 0) =>
+  projectCell(page, n).locator('.property-field-values .outline-item-row[data-property-value-id] :is(.block-editor-input, .clone-pill)')
+const valueRow = (page: Page, n = 0) => projectCell(page, n).locator('.property-field-values .outline-item-row[data-property-value-id]').first()
+/** The id the drawer's project value names, with its label. */
+const named = (drawer: string) => /:project: \[\[id:([^\]]+)\]\[([^\]]+)\]\]/.exec(drawer)
+
+/** Launch's project made by `New "Mercury"` in a field with no search; its id. */
+async function newMercury(ws: Workspace): Promise<string> {
+  const { page } = ws
+  await startProjectValue(page)
+  await page.keyboard.type('Mercury')
+  await expect(popup(page).locator('.mention-autocomplete-create')).toHaveText('+ New "Mercury"')
+  await page.keyboard.press('Enter')
+  await expect(valueText(page)).toHaveText('Mercury')
+  await expect.poll(() => named(launchDrawer(ws))?.[2]).toBe('Mercury')
+  return named(launchDrawer(ws))![1]!
+}
 
 test('Values · Nodes writes its search to build, lists what it finds, and survives a restart', async () => {
   const ws = await launchWith(workspace('text'))
@@ -188,7 +213,7 @@ test('a new name becomes a node with the search\'s tag, and undo takes it back',
   }
 })
 
-test('with no search, any node is a value, and a new name is a plain node filed in the Library', async () => {
+test('with no search, any node is a value, and a new name is a node that lives in its field', async () => {
   const ws = await launchWith(workspace('any-node'))
   const { page } = ws
   try {
@@ -210,7 +235,64 @@ test('with no search, any node is a value, and a new name is a plain node filed 
     await expect(popup(page).locator('.mention-autocomplete-create')).toHaveText('+ New "Mercury"')
     await page.keyboard.press('Enter')
     await expect(valueText(page)).toHaveText('Mercury')
-    await expect.poll(() => libraryOf(ws)).toMatch(/^\*\*\* Mercury$/m)
+    await expect.poll(() => launchDrawer(ws)).toMatch(/:project: \[\[id:[^\]]+\]\[Mercury\]\]/)
+    // It lives in its field: the Library gains nothing, and its one place is no clone.
+    expect(libraryOf(ws)).not.toMatch(/^\*\*\* Mercury/m)
+    await expect(valueRow(page).locator('.outline-item-bullet[data-glyph="diamond"]')).toHaveCount(0)
+
+    await page.keyboard.press('Meta+z')
+    await expect.poll(() => launchDrawer(ws)).not.toContain(':project:')
+  } finally {
+    await ws.close()
+  }
+})
+
+// Step 10: a value that is its node's only place is the node, renamed in its cell.
+test('a node made in a cell is renamed in place and kept', async () => {
+  const ws = await launchWith(workspace('any-node'))
+  const { page } = ws
+  try {
+    const id = await newMercury(ws)
+    await valueText(page).first().click()
+    await page.keyboard.press('End')
+    await page.keyboard.type(' II')
+    await row(page, 'Launch').locator('.block-editor-input').first().click()
+    await expect(valueText(page)).toHaveText('Mercury II')
+    await expect.poll(() => named(launchDrawer(ws))).toEqual(expect.arrayContaining([id, 'Mercury II']))
+
+    await page.keyboard.press('Meta+z')
+    await expect.poll(() => named(launchDrawer(ws))).toEqual(expect.arrayContaining([id, 'Mercury']))
+  } finally {
+    await ws.close()
+  }
+})
+
+test('a second node picks the one made in the first, and its last value sends it to the Trash', async () => {
+  const ws = await launchWith(workspace('any-node'))
+  const { page } = ws
+  try {
+    const id = await newMercury(ws)
+    await page.keyboard.press('Escape')
+    await startProjectValue(page, 'Liftoff', 1)
+    await page.keyboard.type('Merc')
+    await page.keyboard.press('Enter')
+    await expect.poll(() => named(liftoffDrawer(ws))?.[1]).toBe(id)
+    // Two places: a clone in both.
+    await expect(valueRow(page, 0).locator('.outline-item-bullet[data-glyph="diamond"]')).toHaveCount(1)
+    await expect(valueRow(page, 1).locator('.outline-item-bullet[data-glyph="diamond"]')).toHaveCount(1)
+
+    // Backspace twice on the second value's pill removes it.
+    await valueRow(page, 1).locator('.clone-pill').first().click()
+    await page.keyboard.press('Backspace')
+    await page.keyboard.press('Backspace')
+    await expect.poll(() => liftoffDrawer(ws)).not.toContain(':project:')
+    expect(trashText(ws)).not.toContain(id)
+
+    // The first, now its one place again, goes too: the node goes to the Trash.
+    await valueText(page, 0).first().click()
+    await page.keyboard.press('Meta+Shift+Backspace')
+    await expect.poll(() => launchDrawer(ws)).not.toContain(':project:')
+    await expect.poll(() => trashText(ws)).toContain(`:ID: ${id}`)
   } finally {
     await ws.close()
   }

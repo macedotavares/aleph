@@ -204,6 +204,14 @@ function PropertyValueRow({
   // that replaces that node lists it in the Trash with this text, the
   // letters typed to find the pick left out (2026-11-20).
   const entered = useRef<{ blockId: string; content: string } | null>(null)
+  // A value that is its node's only place is the node (exact-clones.md,
+  // decision 8): the cell's editor was entered holding its name, and no draft
+  // stands over a pick. Typing renames it, and leaving keeps it, as in a
+  // Freeform cell (docs/plans/one-field-type-for-writing.md, step 10).
+  const renaming = useCallback(
+    () => nodes && entered.current !== null && entered.current.blockId === blockId && entered.current.content.trim() !== '' && !replacing.has(value.id),
+    [nodes, blockId, value.id],
+  )
 
   // ---- gestures the field owns ------------------------------------------
 
@@ -361,7 +369,7 @@ function PropertyValueRow({
     // name, or on a link to one, picks it; anything else is dropped, and the
     // value goes back to what it held before the edit.
     const from = replacing.get(value.id)
-    if (optionsConstrained && propertyDefId !== null && (edited.current || from)) {
+    if (optionsConstrained && !renaming() && propertyDefId !== null && (edited.current || from)) {
       edited.current = false
       replacing.delete(value.id)
       isProcessing.current = true
@@ -397,7 +405,7 @@ function PropertyValueRow({
         // Target may be missing or trashed — leave the value as-is.
       }
     }
-  }, [blockId, value.id, propertyId, propertyDefId, optionsConstrained, onRemoveValue, bump])
+  }, [blockId, value.id, propertyId, propertyDefId, optionsConstrained, renaming, onRemoveValue, bump])
 
   // Typing against a pill. The tree reifies by retargeting the placement onto
   // a new wrapper block; a field rebinds the VALUE at one. The wrapper is an
@@ -658,6 +666,7 @@ function PropertyValueRow({
   const applySuggestion = useCallback(async (b: Block) => {
     setIsFocused(false)
     isProcessing.current = true
+    const constrained = optionsConstrained && !renaming()
     try {
       // Undo goes back to the pick this replaced: the one typing replaced,
       // or the pill's own when its list was opened by a press. With none, a
@@ -666,10 +675,10 @@ function PropertyValueRow({
         replacing.get(value.id) ??
         (openedOnPill.current
           ? { id: blockId, label: contentToPlainText(block.content) }
-          : optionsConstrained ? undefined : { id: blockId, label: currentText })
+          : constrained ? undefined : { id: blockId, label: currentText })
       openedOnPill.current = false
       // A freeform draft's typing is a step of its own, before the pick.
-      if (!optionsConstrained) flushTextEdit()
+      if (!constrained) flushTextEdit()
       replacing.delete(value.id)
       edited.current = false
       // Only while the cell holds the node it was entered with: typing on a
@@ -681,7 +690,7 @@ function PropertyValueRow({
     } finally {
       requestAnimationFrame(() => { isProcessing.current = false })
     }
-  }, [value.id, blockId, block.content, currentText, optionsConstrained, bump, onPicked])
+  }, [value.id, blockId, block.content, currentText, optionsConstrained, renaming, bump, onPicked])
 
   const pickOutside = useCallback(async (b: Block) => {
     if (propertySourceTag === null) return
@@ -731,7 +740,7 @@ function PropertyValueRow({
 
   // A fixed property has nothing to keep but a pick, so once a name is typed
   // Enter picks the highlighted row, with no arrow key first.
-  const enterPicks = optionsConstrained && typedName !== ''
+  const enterPicks = optionsConstrained && typedName !== '' && !renaming()
 
   const handleEditorKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLDivElement>, row: RowContext): boolean => {
@@ -850,7 +859,7 @@ function PropertyValueRow({
       edited.current = false
       // What a fixed cell's editor holds is a draft, thrown away when the
       // edit ends; the pick that ends it is the undo step.
-      if (optionsConstrained) untrackTextEdits(blockId)
+      if (optionsConstrained && !renaming()) untrackTextEdits(blockId)
     },
     onEditorInput: (content) => {
       focusedEditor.current = document.activeElement

@@ -109,10 +109,9 @@ export async function restoreValue(valueId: string, from: ValueRef): Promise<voi
 
 /**
  * A new plain node named `text`, picked, as one undo step: a name typed into
- * a field whose values are nodes with no source, where any node is a value. It is filed in
- * the Library as a link target, as an @-mention's new node is, and becomes
- * an orphan if the value goes. A value alone would not file it: that is how
- * a freeform value lives, as the value and nowhere else.
+ * a field that takes any node. It lives in its field, as a value typed in a
+ * Freeform field does, and nothing is filed in the Library (your rule of
+ * 2026-11-14, docs/plans/one-field-type-for-writing.md).
  */
 export async function createNodeAndPick(
   valueId: string,
@@ -120,7 +119,7 @@ export async function createNodeAndPick(
   prior: ValueRef | undefined,
 ): Promise<void> {
   await historyStore.batch('new-node-value', async () => {
-    const node = await localDataService.createLinkTarget(text)
+    const node = await localDataService.createBlock(text, null, null, generateKeyBetween(null, null))
     await pickValue(valueId, prior, node.block)
   }, valueId)
 }

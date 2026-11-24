@@ -115,6 +115,18 @@ describe("a field's default", () => {
       expect(file).toMatch(/:idade: (13|\[\[id:[^\]]+\]\[13\]\])\n/)
     }))
 
+  // docs/plans/one-field-type-for-writing.md, step 12: a typed default
+  // would write text into a field that takes only nodes.
+  it('is left unapplied while Values is Nodes, and applies again once it is Freeform', () =>
+    withWorkspace((ctx) => {
+      updatePropertyDefinition(ctx, NOTE, { valuesMode: 'nodes' })
+      addTag(ctx, ROW, 'tarefa')
+      expect(valuesOf(ctx, ROW)['nota'] ?? []).toEqual([])
+      updatePropertyDefinition(ctx, NOTE, { valuesMode: 'freeform' })
+      addTag(ctx, OTHER, 'tarefa')
+      expect(valuesOf(ctx, OTHER)['nota']).toEqual(['por ver'])
+    }))
+
   it("leaves a field the block already holds", () =>
     withWorkspace((ctx) => {
       addTag(ctx, OTHER, 'tarefa')

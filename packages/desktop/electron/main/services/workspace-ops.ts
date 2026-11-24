@@ -10,7 +10,7 @@
 // `$name`, a row an earlier `add` in the same batch named.
 
 import { flattenOrgLabel } from '@aleph/org'
-import { generateKeyBetween, LIBRARY_BLOCK_ID, NO_VIEW, type At, type FieldValue, type WorkspaceOp } from '@aleph/shared'
+import { generateKeyBetween, LIBRARY_BLOCK_ID, NO_VIEW, picksNodes, type At, type FieldValue, type WorkspaceOp } from '@aleph/shared'
 import type { Ctx } from './context.js'
 import {
   addPropertyValue,
@@ -123,6 +123,10 @@ export function addFieldValue(ctx: Ctx, blockId: string, field: string, given: F
     ref = resolveRef(ctx.db, given.ref, named, aliases)
     const content = ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(ref) as string
     value = flattenOrgLabel(content)
+  } else if (picksNodes(def.type, def.valuesMode)) {
+    // A field whose values are nodes takes one by its ref: text written there
+    // made a new node of the name each time (docs/plans/one-field-type-for-writing.md).
+    throw new Error(`“${given}” is text, and ${field} takes a node: give it by "ref"`)
   } else if (def.valuesMode === 'fixed') {
     value = given
     const container = getOptionsContainer(ctx, def.id)

@@ -1383,7 +1383,8 @@ its settings, rows with a hollow `◦` bullet:
   nodes, idade is empty. Each takes 13, the new default."): Fill writes it into the empty fields of the blocks already tagged (a tag
   extending the field's tag included, a field × took off left alone), one
   undo step. Today and Now ask nothing; Block created fills each block's
-  own date.
+  own date. A Default is left unapplied while Values is Nodes, and kept
+  (2026-11-24).
 - **Fill from the row above** (`docs/plans/field-from-parent.md`, built
   2026-11-14 and 2026-11-16): On or Off (default Off), a Switch. On, an
   empty field takes the value of the row it stands under, or that row
@@ -1396,7 +1397,9 @@ its settings, rows with a hollow `◦` bullet:
   never written over, a field × took off takes nothing, and the gesture's
   undo takes the fill with it. The row moves in the first frame and its
   disc follows when the write answers. Kept as `:FROM_PARENT: t` on the
-  definition, written only when on.
+  definition, written only when on. In a field whose Values are Nodes the
+  row names the parent's node itself, a node made in the parent's cell
+  included (2026-11-24).
 
 Values shows for Free and Number, Suggest saved for both while Values isn't
 Nodes; Set by for a Date; Multi and Default not for a field set by a
@@ -1460,8 +1463,11 @@ field is not offered. A name that matches no node is offered first, as the
 starts on the field's own first match, or on it when there is none
 (since 2026-11-13; it came last):
 `New #project "Mercury"` when the search asks for a tag, which creates the
-node with it; `New "Mercury"` with no search, a plain node filed in the
-Library as a link target; nothing when the search asks for no tag.
+node with it; `New "Mercury"` with an empty search, a plain node that
+lives in its field: nothing is filed in the Library, a second pick makes it
+a clone, and removing its last value sends it to the Trash (2026-11-24);
+nothing when the search asks for no tag. A value that is its node's only
+place is edited as in a Freeform cell: typing renames the node.
 
 In a cell that keeps only a pick (Fixed options, Nodes) the field's
 list is the one picker: `@` opens no mention list, and a leading `@` is no

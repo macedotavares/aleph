@@ -414,5 +414,22 @@ Each is asked through the picker, from a brief with your own fields and counts, 
 
 ## As built
 
-Not built yet.
+Built 2026-11-24 on branch `claude/one-field-type`. Part 1 was begun on Fable
+(87fb391, stopped at the account's Fable limit) and finished on Opus in a
+cloud session; Part 2 was built on Opus there. The cloud session had no Mac,
+no copy of the workspace and Node 22.
+
+- Every step as written. Part 1's documents are its own commit after the
+  work in progress. LOAD_VERSION is 28, main having moved to 27 meanwhile.
+- Step 14's spec gained a second task row, Liftoff, for the second holder.
+  `startProjectValue`, `projectCell` and `valueText` take which row's field.
+- Checks run in the cloud: the three typechecks clean; the org package's
+  test; Verification item 3's files, 317 of 318 passing, the one failure a
+  50 ms budget in `value-labels.test.ts` that fails on main there too (61 ms);
+  item 4's held walks all passing, but `semantic/indexer.test.ts`, which
+  needs `Float16Array` (Node 22 has it behind a flag only); the new unit
+  tests of Steps 11 to 13, each failing before its fix.
+- Left for the Mac: item 4's `indexer.test.ts`; item 5, every e2e spec, the
+  three new tests of Step 14 among them; item 6, the phone's tests; Part 3,
+  the conversion's dry run on the workspace.
 
