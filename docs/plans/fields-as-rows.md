@@ -1,13 +1,15 @@
-# Fields written as rows in the file (backlog, Org file & data integrity)
+# Properties written as an outline in the file (backlog, Org file & data integrity)
 
 Planned 2026-11-24 on Opus in a cloud session (the brief named Fable at high
 effort; Fable needed usage credits that day, and Miguel chose Opus). It
 replaces the planner's brief of the same day and assumes
 [one-field-type-for-writing.md](./one-field-type-for-writing.md) has landed.
-**Four questions wait for Miguel (section 8); no code before his answers.**
-Examples are invented. Paths are relative to the repo root.
+Rewritten the same day after Miguel's correction of the shape (section 1).
+**Three questions wait for Miguel (section 8); no code before his answers.**
+Examples are invented. Paths are relative to the repo root. The voice guide's
+word is *property*; the code's is *field*; both name the same thing here.
 
-## 1. The decision, and what it gives
+## 1. The decision
 
 Miguel, 2026-11-24: "what if we stopped using org-mode drawers to store
 property tables, and instead reserved those for *system meta* information like
@@ -18,12 +20,31 @@ drawers wouldn't be needed anymore." Then: "let's do it now then." And: "don't
 push it back because it's a lot of work. ground your feedback on what's best
 for Aleph and its users."
 
-**Outcome.** A field's values are written in the file as headings under the
-node that holds them. The drawer keeps Aleph's own data (id, times, origin,
-where it was made, kind, a view, the template marks). A value then has what a
-row has in the file: its own drawer and times, a note, rows under it.
+The shape, in his words of the same evening, after a first draft of this plan
+proposed one heading per value written `due :: <date>`: "When i said that i
+wanted user-managed properties (i.e. not system ones) to be expressed as
+regular outlines in the file, i meant
 
-What the drawer costs today, from the brief, each answered by a step below:
+```
+* Properties [special node]
+   * Field 1
+      * Vale 1
+      * Value 2
+   * Field 2
+      * Value 3
+```
+
+[…] what's the downside to having just a special outline node that happens to
+be expressed as a table?" The downsides were measured (section 2) and given to
+him; he chose this shape.
+
+**Outcome.** A node's property values are written as an outline under it: a
+special node, Properties, first among its children; under it a heading per
+property; under each property a heading per value. The drawer keeps Aleph's
+own data (id, times, origin, where it was made, kind, a view, the template
+marks). The app shows the Properties node as the table it shows today.
+
+What the drawer costs today, each answered by a step below:
 
 | Today | After |
 |---|---|
@@ -31,52 +52,87 @@ What the drawer costs today, from the brief, each answered by a step below:
 | A value has no times. A stopgap dates it from its id (63e63717); an edit's time is lost at the next read. | Each value heading carries `:CREATED:` and `:UPDATED:`, kept across every read. |
 | A value with rows is written twice: on the drawer line and as a `:KIND: value` heading (FD5). | Written once, its rows under it. |
 | A drawer line is one line: no note, no second line. | A value is a heading: a note, rows under it. |
-| Keys are slugs, with `@` and an id's start on a clash (`status@01a20b1d`), and `:key+:` lines. | The field's name as written, accents and spaces kept. |
+| Keys are slugs, with `@` and an id's start on a clash (`status@01a20b1d`), and `:key+:` lines for more values. | The property's name as written, accents and spaces kept; one heading per value. |
+| A value is a special case for every list, picker and count. | In the file, a value is a row like any other (the index follows in a later stage, question 2). |
 
 ## 2. Read and measured
 
 All on 2026-11-24, in a Linux container, on the repo's load corpus
 (`packages/desktop/electron/main/org-sync/corpus/workspace`, 67 blocks) and on
 copies grown from it. **Every number here is to be measured again on Miguel's
-workspace, on his Mac** (section 6, item 7): the corpus holds about one value
-for every four blocks, and his proportions differ.
+workspace, on his Mac** (section 6, Verification 7): the corpus holds about one
+value for every four blocks, and his proportions differ.
 
 ### 2.1 The shapes in batch Emacs
 
 GNU Emacs 29.3, Org 9.6.15, `emacs --batch -Q`. One invented node, "A film",
-with three values: a node elsewhere (director), a Date (due) and a number
-(rating), and one child row. Four files: today's drawer, and the brief's three
-shapes:
+with three values (a node with its home elsewhere, a Date and a number) and
+one child row, in five files: today's drawer; the brief's (a), a property
+heading under the node with its values under it; (b), one heading per value,
+`** due :: <2026-11-26 Thu>`; (c), a list in the node's text; and Miguel's
+shape (P), below. The probe loaded each, ran property matches, and listed the
+agenda for the week of 2026-11-23 with breadcrumbs (`%b`):
 
-- **(a)** a field heading under the holder, each value a heading under it;
-- **(b)** one heading per value carrying its field's name, `** due :: <2026-11-26 Thu>`;
-- **(c)** a description list in the holder's body, `- due :: <2026-11-26 Thu>`.
+| | Today | (a) | (b) | (c) | (P) |
+|---|---|---|---|---|---|
+| Headings | 2 | 8 | 6 | 2 | 10 |
+| Headings with an `:ID:` | 2 | 7 | 5 | 2 | 5 |
+| The agenda's line for the Date | `A film` | `A film/due/` | `A film/due ::` | `A film` | `A film/Properties/due/` |
+| Match `rating>3` | A film | nothing | nothing | nothing | nothing |
+| A value is a heading (times, a note, rows) | no | yes | yes | no | yes |
+| A new form of row | no | no | yes, `name :: value` | no | no |
 
-The probe (`probe.el`, kept in the session's scratchpad) loaded each file, ran
-property matches, and listed the agenda for the week of 2026-11-23 with
-`org-agenda-prefix-format` showing the breadcrumbs (`%b`):
+(P) as tested:
 
-| | Today | (a) | (b) | (c) |
-|---|---|---|---|---|
-| Headings | 2 | 8 | 6 | 2 |
-| Headings with an `:ID:` | 2 | 7 | 5 | 2 |
-| The agenda's line for the Date | `A film` | `A film/due/` (the value's own title is the stamp, so it reads empty) | `A film/due ::` | `A film` |
-| Match `rating>3` | A film | nothing | nothing | nothing |
-| Match `director={Lena}` | A film | nothing | nothing | nothing |
-| A value is a heading (times, a note, rows) | no | yes | yes | no |
+```org
+* A film  :film:
+:PROPERTIES:
+:ID: 01a0…01
+:CREATED: [2026-11-20 Fri 10:00]
+:END:
+** Properties
+:PROPERTIES:
+:KIND: properties
+:END:
+*** director
+:PROPERTIES:
+:PROPERTY: 01a0…d1
+:END:
+**** [[id:01a0…09][Lena Varga]]
+*** due
+:PROPERTIES:
+:PROPERTY: 01a0…d2
+:END:
+**** <2026-11-26 Thu>
+:PROPERTIES:
+:ID: 01a0…e2
+:CREATED: [2026-11-20 Fri 10:01]
+:END:
+*** rating
+:PROPERTIES:
+:PROPERTY: 01a0…d3
+:END:
+**** 4
+:PROPERTIES:
+:ID: 01a0…e3
+:CREATED: [2026-11-20 Fri 10:02]
+:END:
+***** a row under the value
+** A row of notes
+```
 
-What it shows: (c) keeps the agenda line and loses everything a row is, which
-the decision asks for. (a) and (b) both make a value a heading; (b) uses one
-heading per value where (a) uses one more per field, and (b)'s agenda line
-names the field. In every shape Org's property tools stop seeing the fields,
-the loss the brief names first.
+In every shape that makes a value a heading, Org's property tools stop seeing
+the values, the loss the brief names first. (P) adds two levels between a node
+and its values, and its agenda line names Properties and the property, with the
+value's own title read as empty (Org strips the stamp from it).
 
 ### 2.2 A helper that brings back property matches and column view
 
-About 30 lines of elisp (the appendix): `aleph-fields-here` reads
-the `name :: value` child headings of the heading at point, a link read as its
-label, and advice on `org-entry-get` and `org-cached-entry-get` answers a
-field's name from them. On shape (b):
+About 40 lines of elisp (the appendix): `aleph-fields-here` reads the
+headings under the node's Properties child (found by `:KIND: properties`), a
+link read as its label and several values joined by a comma, and advice on
+`org-entry-get` and `org-cached-entry-get` answers a property's name from them.
+On (P):
 
 ```
 fields of the film: (("director" . "Lena Varga") ("due" . "<2026-11-26 Thu>") ("rating" . "4"))
@@ -88,179 +144,168 @@ match director={Lena}: ("A film")
 ```
 
 The last table is Org's own `columnview` dynamic block, unchanged. So the
-mitigation the brief proposes holds: the elisp companion that `ref:` links
-need gains this, and column view, property matches in the agenda and sparse
-trees come back for anyone who loads it. org-ql reads properties through the
-same functions and was not tested. org-roam was not installed (it needs MELPA,
-not tried): what it lists follows from org-id, five headings with an `:ID:`
-in (b) where today has two.
+brief's mitigation holds: the elisp companion that `ref:` links need gains
+this, and column view, property matches in the agenda and sparse trees come
+back for anyone who loads it. org-ql reads properties through the same
+functions and was not tested. org-roam was not installed (it needs MELPA, not
+tried): it lists headings with an `:ID:`, five in (P) where today has two.
 
 ### 2.3 Size and parse time
 
 Workspaces grown from the corpus with `pnpm grow-workspace` (its copy of
-`assets/` falls back to a plain copy on Linux), then converted to shape (b) by
-a throwaway script in the scratchpad: every drawer value line becomes a
-heading after the holder's drawer and note; a value that is one link to a node
-with a heading elsewhere becomes a bare line, and any other value a heading
-with `:ID:`, `:CREATED:` and `:FIELD:`. Parse is `@aleph/org`'s `parse` of the
-joined folder, the median of five runs. Load is `loadFiles` into a fresh
-index, one run, today's shape only (the new shape has no loader yet).
+`assets/` falls back to a plain copy on Linux), then converted by throwaway
+scripts in the scratchpad: each node holding values gains a Properties node,
+a heading per property, and a heading per value. A value that is one link to a
+node with a heading elsewhere is a bare link line; any other value a heading
+with `:ID:` and `:CREATED:`. Two variants of (P): **full**, the Properties node
+and each property heading with an `:ID:` and `:CREATED:` of their own beside
+their marker; **light**, with their marker alone (decision 3, question 1).
+Parse is `@aleph/org`'s `parse` of the joined folder, the median of five runs;
+load is `loadFiles` into a fresh index, one run, today's shape only (the new
+shape has no loader yet).
 
-| Grown to | Values | Bare lines | Value headings | Bytes today | Bytes in (b) | Headings today | Headings in (b) | Parse today | Parse in (b) | Load today |
-|---|---|---|---|---|---|---|---|---|---|---|
-| 25,003 blocks | 7,284 | 3,121 | 4,163 | 5.33 MB | 5.85 MB (+9.6%) | 30,227 | 37,511 (+24%) | 187 ms | 197 ms (+5%) | 10.7 s |
-| 50,011 blocks | 14,578 | 6,247 | 8,331 | 10.66 MB | 11.69 MB (+9.6%) | 60,445 | 75,023 (+24%) | 393 ms | 435 ms (+11%) | 35.0 s |
+| Grown to | Nodes holding values | Properties | Values (bare) | Bytes today | (b) | (P) light | (P) full |
+|---|---|---|---|---|---|---|---|
+| 25,003 blocks | 4,162 | 6,243 | 7,284 (3,121) | 5.33 MB | 5.85 MB (+9.6%) | 6.28 MB (+17.8%) | 7.06 MB (+32.4%) |
+| 50,011 blocks | 8,330 | 12,495 | 14,578 (6,247) | 10.66 MB | 11.69 MB (+9.6%) | 12.56 MB (+17.8%) | 14.12 MB (+32.5%) |
 
-The two loads ran beside a guarded test run of the same container, so they
-are slower than a quiet machine gives, and the 50k one more so; read them as
-an upper bound. The number of blocks is the same in both shapes: today every
-value is a block already, and (b) gives it a heading.
+| Grown to | Headings today | Headings (P) | Parse today | Parse (P) light | Load today |
+|---|---|---|---|---|---|
+| 25,003 blocks | 27,139 | 44,828 (+65%) | 187 ms | 218 ms (+17%) | 10.7 s |
+| 50,011 blocks | 57,357 | 92,760 (+62%) | 393 ms | 498 ms (+27%) | 35.0 s |
 
-Extrapolated linearly, at 100,000 blocks: about 21 MB today, 23 MB in (b);
-at 1,000,000: about 213 MB today, 234 MB in (b). The parse grows with the
-characters and the headings, about a tenth. The load's passes run per block,
-and the blocks are the same; the new reads are the value headings, which the
-load reads as it reads any heading. Section 6 measures the load in the new
-shape once it exists, and holds it to the budgets of
-[efficiency-audit.md](../efficiency-audit.md).
+The two loads ran beside a guarded test run in the same container; read them
+as an upper bound. The blocks in the index are the same in every shape: the
+light Properties node and property headings are no blocks (decision 3), and
+every value is a block today already.
+
+Extrapolated linearly from 50k: at 100,000 blocks, about 21 MB today and 25 MB
+in (P) light; at 1,000,000, about 213 MB and 251 MB. The parse grows by a
+fifth to a quarter; the load's passes run per block, and the blocks are the
+same, so its growth is the reading of about 60% more headings. Section 6
+measures the load in (P) once it exists, against the budgets of
+[efficiency-audit.md](../efficiency-audit.md) (every gesture a quarter second
+or less at a million blocks).
 
 ## 3. Goal and non-goals
 
-**Goal.** The org files write each field value as a heading under its holder,
-in shape (b) (question 1), and every read of the files (a load, a reload, a
-take from another device, the backlog's script) reads it back to the same
-index. The drawer keeps Aleph's own keys.
+**Goal.** The org files write a node's property values as the outline of
+section 2.1, (P), and every read of the files (a load, a reload, a take from
+another device, the backlog's script) reads it back to the same index. The
+drawer keeps Aleph's own keys.
 
 **Non-goals.**
 - The index keeps its tables in this stage: a value stays a
-  `block_property_values` row naming its node (question 3 asks whether a value
-  becomes a placement now or in a stage after).
-- Nothing changes on screen: a field's table, its cells and its pickers stay
-  as they are.
+  `block_property_values` row naming its node, and a property a
+  `block_properties` row (question 2 asks whether a value becomes a placement
+  now or in a stage after).
+- Nothing changes on screen: the Properties table, its cells and its pickers
+  stay as they are.
 - The phone: it reads the snapshot, which the desktop builds from the index,
   and the snapshot's format does not change.
-- A reader for a drawer value line goes on existing (section 4, decision 6).
-  It serves Org's own tools and History's older versions.
+- A reader for a drawer value line goes on existing (decision 10). It serves
+  Org's own way of adding a property and History's older versions.
 
 **States and motion** (CLAUDE.md, Before Writing Any Code, step 6). Nothing new
-is drawn. Two things the user can notice:
+is drawn. What the user can notice:
 
 | Where | Today | After | Motion |
 |---|---|---|---|
 | Recent and the lists of nodes edited last | A value's time is its id's, back after each read | A value's time is its last edit's | None |
-| The file in Emacs | Values on the drawer's lines | Values as headings first under their node | None |
+| The file in Emacs | Values on the drawer's lines | A Properties outline first under each node that holds values | None |
+| The agenda in Emacs | A Date value's line is its node | `node/Properties/property/` | None |
 
 ## 4. Decisions already made
 
-1. **A value is a heading under its holder**, in the shape question 1 settles.
-   The plan's text uses (b), its recommendation:
-   ```org
-   * A film  :film:
-   :PROPERTIES:
-   :ID: 01a0…01
-   :CREATED: [2026-11-20 Fri 10:00]
-   :END:
-   A note on the film.
-   ** director :: [[id:01a0…09][Lena Varga]]
-   ** due :: <2026-11-26 Thu>
-   :PROPERTIES:
-   :ID: 01a0…e2
-   :CREATED: [2026-11-20 Fri 10:01]
-   :FIELD: 01a0…d2
-   :END:
-   ** rating :: 4
-   :PROPERTIES:
-   :ID: 01a0…e3
-   :CREATED: [2026-11-20 Fri 10:02]
-   :FIELD: 01a0…d3
-   :END:
-   *** a row under the value
-   ** A row of notes
-   ```
-   Reason: one heading per value keeps the blocks as many as today; the
-   agenda's line names the field under its node; a value's rows hang under it.
-2. **A value whose node has a heading elsewhere is a bare line**,
-   `** director :: [[id:…][Lena Varga]]`, as a clone's placement line is (rule
-   2, extended to this form). A value that is its node's home (a typed value,
-   a node made in a Nodes cell, a Date) is a heading with its drawer, whose
-   `:ID:` is the node's. Reason: CLAUDE.md rule 3, one heading per `:ID:`
-   across the folder.
-3. **A value heading is told from a row by its form and its field.** The form
-   is `<stars> <name> :: <value>`. A heading with a drawer is a value when its
-   drawer holds `:FIELD:` (the definition's id). A bare line is a value when
-   `<name>` is a field's name or one of its other names. Anything else is an
-   ordinary row, `::` in its text included. Reason: robust to `::` typed in
-   text, and to a hand-typed line naming no field.
-4. **Fields first.** A holder writes its values after its drawer and note,
-   before its children, in the order of its Properties table. A file edited by
-   hand with value headings after children loads the same values; the next
-   save writes them first. Reason: the brief's mitigation, and a field is
-   found where it is expected.
-5. **Shared values**: written in full under the first holder in the file's
-   order (the writer's `setCanonical`), bare lines under the others, as FD5
-   writes a value heading today.
-6. **What the drawer keeps**: every key Aleph writes today but the value
-   lines (`docs/engine.md`, Times, ids and the drawer). A key Aleph doesn't own
-   (lower case, as `C-c C-x p` writes it, `:key+:` included) loads as a
-   field's value, as today, and is written back as a value heading at the next
-   save. Reason: the brief's rule; Org's own way of adding a property keeps
-   working.
-7. **The field's name on a value heading is a label**, kept by the rename's
-   catch-up as a link's label is (`labels.ts`, EA15b part 2): a rename writes
-   the definition at once and the holders' headings by steps. Until they
-   catch up, the old name resolves through the field's other names (rule 12,
-   `relabelRename` keeps the old name).
-8. **Date values**: the stamp is the heading's text, `** due :: <2026-11-26 Thu>`,
-   the timestamps chosen on 2026-10-08 kept. A range and a time of day are
-   written as today.
-9. **A value with words around a mention** (O5) is a value heading whose text
-   holds the mention, `** director :: Directed by [[id:…][Wong]]`, with its
-   drawer.
-10. **Pictures and files** in a value are links in its heading's text, as in a
-    row's; a second picture can go in the value's note or a row under it.
-11. **Fixed options**: an option has its home under the field's Options, so a
-    picked option is a bare line.
-12. **What goes from the code**: the writer's drawer value lines, `+` lines and
-    slug keys (`property-values.ts`, `slugify.ts`'s use for keys), FD5's
-    `:KIND: value` heading on write, `org-sync/unheaded-time.ts` and the
-    document reader's `headless` rule. The loader keeps reading drawer value
-    lines (decision 6) and `:KIND: value` headings (History's older versions,
-    section 5.4).
-13. **`:HIDDEN:` and a view's keys** name fields by their drawer keys today.
-    They stay as they are in this stage: Aleph's own drawer keys, resolved by
-    `resolveDrawerKey`.
-14. **`LOAD_VERSION` rises by one**, and the corpus gains each value shape:
-    a bare line, a value heading, a Date, a value with a row under it, a
-    shared value, a hand-typed drawer line, and a value heading after a child.
+1. **The shape is (P)** (Miguel, 2026-11-24). A node holding values has one
+   child heading titled `Properties`, `:KIND: properties` in its drawer; under
+   it a heading per property, titled with the property's name, `:PROPERTY:`
+   and the definition's id in its drawer; under each property a heading per
+   value.
+2. **A value is written as a row is.** A value that is its node's home (a typed
+   value, a node made in a Nodes cell, a Date) is a heading with the node's
+   `:ID:`, its times, its note and its rows. A value whose node has its home
+   elsewhere (a picked node, an option, a page) is a bare link line
+   `[[id:…][Lena Varga]]`, the placement line every clone writes (rule 2).
+   Reason: no new form of row; CLAUDE.md rule 3, one heading per `:ID:`.
+3. **The Properties node and a property heading are no blocks** (question 1
+   asks to confirm). Their drawer holds their marker alone: no `:ID:`, no
+   times. The index already names a node's property by the node and the
+   definition (`fieldRowId`), and the Properties node by its node. Reason: a
+   sixth of today's bytes less than with ids (section 2.3), and nothing in
+   Aleph links to either. Rule 1 ("every block heading carries a property
+   drawer with its `:ID:`") holds: they carry a drawer, and they are no
+   blocks.
+4. **Told apart by their markers.** A heading is the Properties node when its
+   drawer says `:KIND: properties`; a heading under it is a property, named by
+   `:PROPERTY:`, or by its title when the line has none (one typed by hand). A
+   heading under a property is a value. Reason: robust to any text in a title,
+   and to a hand-typed property.
+5. **First among the node's children**, after its drawer and note. A
+   Properties node found elsewhere among the children loads the same; the next
+   save writes it first. Two Properties nodes under one node load as one, in
+   file order. Reason: the brief's mitigation; the table is found where it is
+   expected.
+6. **Its title is Aleph's word**, `Properties`, written at every save. A title
+   changed by hand reads the same (the marker decides) and is written back.
+   Reason: the node is no block, so it keeps no title of its own. Rule 12
+   names tags, fields and values; this node is Aleph's frame for them.
+7. **The property heading's title is a label**, kept by the rename's catch-up
+   as a link's label is (`labels.ts`, EA15b part 2): a rename writes the
+   definition at once and the holders' property headings by steps. The
+   `:PROPERTY:` id resolves throughout, so no old name needs keeping.
+8. **Shared values**: written in full under the first holder in the file's
+   order (the writer's `setCanonical`), bare link lines under the others, as
+   FD5 writes a value heading today.
+9. **Date values**: the stamp is the value heading's title,
+   `**** <2026-11-26 Thu>`, the timestamps chosen on 2026-10-08 kept, the
+   agenda listing them. A range and a time of day are written as today. A value
+   with words around a mention (O5) is a value heading whose title holds the
+   mention, with its drawer. Pictures and files are links in a value's title,
+   as in a row's.
+10. **What the drawer keeps**: every key Aleph writes today but the value
+    lines (`docs/engine.md`, Times, ids and the drawer). A key Aleph doesn't own
+    (lower case, as `C-c C-x p` writes it, `:key+:` included) loads as a
+    property value, as today, and is written into the Properties outline at the
+    next save. The loader also keeps reading FD5's `:KIND: value` headings
+    (History's older versions, section 5.4).
+11. **What goes from the code**: the writer's drawer value lines, `+` lines and
+    slug keys for values, FD5's `:KIND: value` heading on write,
+    `org-sync/unheaded-time.ts` and the document reader's `headless` rule.
+12. **`:HIDDEN:` and a view's keys** name properties by their drawer keys
+    today. They stay as they are in this stage, resolved by `resolveDrawerKey`.
+13. **`LOAD_VERSION` rises by one**, and the corpus gains each shape: a
+    Properties node with a bare line, a value heading, a Date, a value with a
+    row under it, a shared value, a hand-typed drawer line, a hand-typed
+    property heading with no `:PROPERTY:`, and a Properties node after a child.
 
 ## 5. What each area does
 
 ### 5.1 The writer (`packages/org/src/serialize.ts`, `org-sync/org-writer.ts`)
 
-The holder's drawer loses its value lines. After its note, one heading per
-value, in the table's order: a bare line for a node with its home elsewhere,
-a heading with `:ID:`, `:CREATED:`, `:UPDATED:` when it differs, and `:FIELD:`
-for a value that is its node's home, the node's note and rows under it.
-`touchedFiles` gains: a value's edit touches its holder's file, as a drawer
-line's did, and a shared value's first holder's file.
-`org-writer.test.ts` holds every file to a full render after each save of its
-walks; its cases gain the shapes of decision 14.
+The holder's drawer loses its value lines. After its note, the Properties
+node; under it, in the table's order, each property with values, and under
+each its values in order (decision 2). A property with no value is not
+written, as today. `touchedFiles` gains: a value's edit touches its holder's
+file, and a shared value's first holder's. `org-writer.test.ts` holds every
+file to a full render after each save of its walks; its cases gain the shapes
+of decision 13.
 
 ### 5.2 The load (`packages/org/src/parse.ts`, `org-sync/load.ts`)
 
-The parser reads a heading's `name :: value` form into the block's fields
-(`OrgBlock` gains `fieldOf: { name, defId } | null`). The load's tree pass
-writes a value heading as the value of its parent's field: the node (the
-heading's id, its times, its note, its children) and the
-`block_property_values` row, at the table's position. A bare line resolves
-its field by name. A drawer value line loads as today. A heading that names
-no field is a row.
+The parser reads `:KIND: properties` and `:PROPERTY:` like any drawer key. The
+load's tree pass, at a Properties node, writes no block: each property heading
+becomes its node's property (resolved by `:PROPERTY:`, else by its title), and
+each value under it the property's value at its position, the value heading
+being the node (its id, times, note and children) and a bare line naming its
+node. A drawer value line loads as today.
 
 ### 5.3 The reload, the kept index and the document
 
-`reload.ts` compares headings; a value heading is one more heading whose
-`ownOf` includes its field. Its walk (`reload.test.ts`) gains edits that
-retype a value heading, move it after a child, and turn it into a drawer line.
+`reload.ts` compares headings; a Properties node and its property headings are
+read as part of their node's own rows (`ownOf`), and a value heading as any
+heading. The reload's walk (`reload.test.ts`) gains edits that retype a value,
+add one, move the Properties node after a child, and type a drawer line.
 `kept-index.test.ts` holds the kept index equal to a rebuild after a value's
 edit. `document/reader.ts` reads a value's times from the index (the
 `headless` rule goes); `document.test.ts` holds it.
@@ -268,14 +313,14 @@ edit. `document/reader.ts` reads a value's times from the index (the
 ### 5.4 History
 
 Versions from before the conversion hold drawer lines and FD5's value
-headings. Both still load (decision 12), so a version restored from before
+headings. Both still load (decision 10), so a version restored from before
 loads, and the save after it writes the new shape.
 
 ### 5.5 The index and what reads it
 
-No table changes in this stage (question 3). The lists of nodes edited last,
+No table changes in this stage (question 2). The lists of nodes edited last,
 References, Cloned in, the Library's filing, orphans, trails and the Graph's
-edges by field read values from `block_property_values` as today.
+edges by property read values from `block_property_values` as today.
 `unheaded-time.ts` goes: each value's times come from its heading.
 
 ### 5.6 The conversion
@@ -288,39 +333,39 @@ and compare. Dry run first on Miguel's Mac; the real run with him.
 
 ### 5.7 An old build on converted files
 
-An old build reads `** due :: <…>` as a row named "due :: <…>" under the film,
-and the values as gone from the drawer: it would save the film with no fields
-and keep the values as rows. Question 4 asks how to stop it.
+An old build reads the Properties node as a row named "Properties" under the
+film, its property and value headings as rows under it, and the drawer as
+holding no values: it would save the film with no properties and keep the
+outline as rows. Question 3 asks how to stop it.
 
 ## 6. Ordered steps
 
-Parts, each leaving the app whole. The step list is written at the level of
-files and checks; its executor reads sections 4 and 5 for the what.
+Parts, each leaving the app whole.
 
-**Part 0, the format gate** (if question 4 is A). `.aleph/settings.json` gains
+**Part 0, the format gate** (if question 3 is A). `.aleph/settings.json` gains
 `filesFormat: 2`, written by the build that writes the new shape. A build that
 reads a `filesFormat` above its own opens the workspace read-only, saying so.
 Ships in its own release before Part 1, so every computer holds a build that
 stops before the change. Check: a unit test opens a folder whose settings say
 `filesFormat: 3` and writes nothing; an e2e spec shows the read-only line.
 
-**Part 1, the reader.** Step 1, shared types (`OrgBlock.fieldOf`). Step 2, the
-parser reads the form. Step 3, the load writes value headings as values. Step
-4, the corpus gains decision 14's shapes, read by both shapes. Check:
-`load-version.test.ts`, `reload.test.ts`, `kept-index.test.ts`,
-`org-writer.test.ts` (no write change yet). A build of Part 1 reads both
-shapes and writes today's.
+**Part 1, the reader.** Step 1, shared types (`OrgBlock` gains the two
+markers). Step 2, the parser reads them. Step 3, the load writes a Properties
+outline as properties and values (section 5.2). Step 4, the corpus gains
+decision 13's shapes. Check: `load-version.test.ts`, `reload.test.ts`,
+`kept-index.test.ts`, `org-writer.test.ts` (no write change yet). A build of
+Part 1 reads both shapes and writes today's.
 
-**Part 2, the writer.** Step 5, the serializer writes value headings (section
+**Part 2, the writer.** Step 5, the serializer writes the outline (section
 5.1). Step 6, `touchedFiles` and the save job. Step 7, the rename's catch-up
-reaches value headings' names (decision 7; `labels-catch-up.test.ts`,
+reaches property headings' titles (decision 7; `labels-catch-up.test.ts`,
 `labels-steps.test.ts`). Step 8, `unheaded-time.ts` and the reader's
 `headless` rule go; FD5's write goes. Step 9, `LOAD_VERSION`. Step 10, the
 documents: `docs/engine.md` (The folder and its files; Times, ids and the
-drawer), CLAUDE.md's serialization rules 2 and 3, spec §5.5's "Values are
-nodes" and "A value keeps children", and the elisp companion gains
-`helper.el`'s functions. Check: the held walks of CLAUDE.md (writer, change
-sets, document, save job, reload, kept index, labels), three files a run.
+drawer), CLAUDE.md's serialization rules 1 to 3, spec §5.5's "Values are
+nodes" and "A value keeps children", and the elisp companion gains the
+appendix's functions. Check: CLAUDE.md's held walks (writer, change sets,
+document, save job, reload, kept index, labels), three files a run.
 
 **Part 3, the conversion, with Miguel** (section 5.6).
 
@@ -328,11 +373,10 @@ sets, document, save job, reload, kept index, labels), three files a run.
 1. Typechecks, the touched unit files, the held walks.
 2. E2E: a value typed, edited and reopened keeps its time across a relaunch;
    a value heading typed in the file by hand while Aleph runs is read as the
-   field's value (`live-reload.spec.ts`); a field renamed, its holders' files
-   catching up.
+   property's value (`live-reload.spec.ts`); a property renamed, its holders'
+   files catching up.
 3. Emacs: the files of a grown copy open in `emacs -Q`; the agenda lists a
-   Date value as `<node>/<field> ::`; with the companion loaded, column view
-   lists the fields.
+   Date value; with the companion loaded, column view lists the properties.
 4. `pnpm efficiency` at 28k, 56k and 100k: the load, a save of a value, the
    rename's catch-up, against the budgets.
 5. The conversion's dry run on Miguel's workspace, its counts read with him.
@@ -341,55 +385,42 @@ sets, document, save job, reload, kept index, labels), three files a run.
 
 ## 7. Risks and stop conditions
 
-- A load that reads a value heading as a row, or a row as a value: the
-  corpus's shapes and the reload's walk catch it. Stop and report the shape.
-- The rename's catch-up leaving a value heading's name behind with no other
-  name resolving it: `labels-catch-up.test.ts` with a value heading. Stop.
-- The load in the new shape past the budgets at 100k: report the profile.
-- An old build saving converted files (question 4).
+- A load that reads a value as a row, or a row as a value: the corpus's shapes
+  and the reload's walk catch it. Stop and report the shape.
+- The rename's catch-up leaving a property heading's title behind: the id
+  still resolves it; `labels-catch-up.test.ts` with a property heading holds
+  the title. Stop if it fails.
+- The load in (P) past the budgets at 100k: report the profile. The heading
+  count grows by about 60% at the corpus's density.
+- An old build saving converted files (question 3).
 
 ## 8. Questions for you
 
 Each goes to Miguel through the picker, with this brief. Answers recorded
 here after.
 
-### Q1. The shape of a value in the file
+### Q1. Do the Properties node and the property headings carry an id?
 
-**What and why now.** Every step after depends on it. **Today** a value is a
-line in its node's drawer. **Scenario**: a film with a director, a due date and
-a rating, read in Emacs and in the agenda.
+**What and why now.** It sets the file's size and rule 1's reading. **Today**
+neither exists. **Scenario**: the film of section 2.1, and its file at 25,000
+blocks.
 
-| | (a) a field heading, values under it | (b) one heading per value, `due :: <date>` | (c) a list in the node's text |
-|---|---|---|---|
-| A value is a row (times, a note, rows under it) | yes | yes | no |
-| Headings for the film's three values | 6 | 3 | 0 |
-| The agenda's line for the due date | `A film/due/` | `A film/due ::` | `A film` |
-| Work | most: a field row the index lacks | the plan as written | least, and misses the decision |
-
-**Recommendation: (b).** It keeps the blocks as many as today and makes each
-value a row, the decision's aim.
-
-### Q2. The field's name on a value heading
-
-**What and why now.** The parser's rule depends on it. **Today** the drawer's
-key is a slug. **Scenario**: a field "Due date" renamed "Deadline".
-
-| | A: the name as written, `due date :: …`, the field's id in the value's drawer | B: a link to the field, `[[ref:…][due date]] :: …` |
+| | A: their marker alone | B: an `:ID:` and `:CREATED:` too |
 |---|---|---|
-| Emacs and any editor | reads as text | Emacs shows the label; another editor shows the link |
-| A bare line's field | found by name | found by id |
-| A rename | the names catch up by steps, the old name resolving meanwhile | the labels catch up; the id resolves throughout |
-| Typing a value by hand in Emacs | `** due :: <…>` works | needs the link, or Aleph rewrites a plain name at its next save |
+| Bytes at 25k | 6.28 MB (+17.8%) | 7.06 MB (+32.4%) |
+| Linkable with org-id | no | yes, though nothing in Aleph links to them |
+| Their times | none; a value has its own | when the property was first given a value |
+| Work | the index derives them, as it does today | a new id kept per property row, and its times |
 
-**Recommendation: A.** The brief's aim is a field that reads as text; the
-catch-up already keeps labels, and the old name resolves while it runs.
+**Recommendation: A.** Nothing reads their ids, and they cost a sixth of today's
+bytes.
 
-### Q3. Does a value become a place in the index now?
+### Q2. Does a value become a place in the index now?
 
 **What and why now.** It sets this stage's size. **Today** a value is a
 `block_property_values` row; lists, pickers and counts each have a rule for it
 (79514871 was one). **Scenario**: the lists of nodes edited last, References'
-Cloned in, the Library's filing of a node held by a field.
+Cloned in, the Library's filing of a node a property holds.
 
 | | A: the file now, the index in a stage after | B: both in this stage |
 |---|---|---|
@@ -400,7 +431,7 @@ Cloned in, the Library's filing of a node held by a field.
 **Recommendation: A.** The file and the index change apart, each held by its
 own tests, and the second plan starts from a file already in its new shape.
 
-### Q4. An old build opening converted files
+### Q3. An old build opening converted files
 
 **What and why now.** Part 0 exists only if you choose A. **Today** no build
 checks the files' format. **Scenario**: a second Mac with last week's build
@@ -408,7 +439,7 @@ opens the workspace after the conversion.
 
 | | A: a format gate shipped first | B: the order alone, as one-field-type does |
 |---|---|---|
-| The second Mac | opens read-only, saying why | reads values as rows and saves the nodes without their fields |
+| The second Mac | opens read-only, saying why | reads the outline as rows and saves the nodes without their properties |
 | Work | a small part and a release before Part 1 | none |
 | What catches a mistake | the gate | History's versions and the conversion's backup |
 
@@ -417,46 +448,61 @@ files' format too.
 
 ## 9. Claude's calls, to overturn
 
-- A roadmap stage of phase 1, "FR, fields as rows", with Parts 0 to 3, raising
-  the version at its first part. The brief left stage or item open.
-- Fields first among a node's children (decision 4).
-- `:HIDDEN:` and views keep drawer keys (decision 13).
-- The loader keeps reading drawer value lines and FD5 headings (decision 12).
+- A roadmap stage of phase 1, "FR, properties as an outline", with Parts 0 to
+  3, raising the version at its first part. The brief left stage or item open.
+- The Properties node first among a node's children (decision 5), titled with
+  Aleph's word whatever a hand edit wrote (decision 6).
+- `:HIDDEN:` and views keep drawer keys (decision 12).
+- The loader keeps reading drawer value lines and FD5 headings (decision 10).
+- The drawer key is `:PROPERTY:`, the voice guide's word.
 
 ## 10. For docs/engine.md and CLAUDE.md
 
 At Part 2: engine.md's "Times, ids and the drawer" loses the paragraph on a
-value's times and gains one on value headings; "The folder and its files"
-names the form. CLAUDE.md's rule 2 names the bare value line; rule 3 the value
-heading under its first holder.
+value's times and gains one on the Properties outline; "The folder and its
+files" names the shape. CLAUDE.md's rule 1 names the two headings that are no
+blocks; rule 2 the bare value line; rule 3 the value heading under its first
+holder.
 
 ## Appendix: the helper of section 2.2, as run
 
 The last form is the probe that printed section 2.2's output, run as
-`emacs --batch -Q -l helper.el shape-b.org`.
+`emacs --batch -Q -l helper.el shape-p.org`.
 
 ```elisp
-;; aleph-fields: a field heading "** name :: value" under a holder answers
-;; org-entry-get for the holder, so property matches and column view read it.
+;;; -*- lexical-binding: t -*-
+;; aleph-fields: a node's Properties child (:KIND: properties) holds a heading
+;; per field, each value a heading under it; they answer org-entry-get for the
+;; node, so property matches and column view read them.
 (require 'org) (require 'org-colview)
-(defconst aleph-field-re "^\\(\\*+\\) \\(.+?\\) :: \\(.*?\\)\\(?:[ \t]+:[[:alnum:]_@#%:]+:\\)?[ \t]*$")
+(defun aleph--label (s) (if (string-match "\\`\\[\\[[^]]+\\]\\[\\(.*\\)\\]\\]\\'" s) (match-string 1 s) s))
 (defun aleph-fields-here ()
-  "The fields of the heading at point: (NAME . VALUE) from its child headings of the form name :: value."
+  "The fields of the heading at point, as (NAME . VALUES joined by a comma)."
   (save-excursion
-   (if (not (ignore-errors (org-back-to-heading t) t)) nil
-    (let ((level (org-current-level)) (end (save-excursion (org-end-of-subtree t t))) out)
-      (while (re-search-forward aleph-field-re end t)
-        (when (= (length (match-string 1)) (1+ level))
-          (let ((name (match-string-no-properties 2)) (value (match-string-no-properties 3)))
-            (when (string-match "\\`\\[\\[[^]]+\\]\\[\\(.*\\)\\]\\]\\'" value) (setq value (match-string 1 value)))
-            (push (cons name value) out))))
-      (nreverse out)))))
-(defun aleph--entry-get (orig pom property &rest args)
-  (or (apply orig pom property args)
-      (and (stringp property) (not (member property org-special-properties))
-           (org-with-point-at pom (cdr (assoc-string property (aleph-fields-here) t))))))
-(advice-add (quote org-entry-get) :around (function aleph--entry-get))
-(advice-add (quote org-cached-entry-get) :around (lambda (orig pom prop) (or (funcall orig pom prop) (and (not (member prop org-special-properties)) (org-with-point-at pom (cdr (assoc-string prop (aleph-fields-here) t)))))))
+    (when (ignore-errors (org-back-to-heading t) t)
+      (let ((level (org-current-level)) (end (save-excursion (org-end-of-subtree t t))) out)
+        (outline-next-heading)
+        (while (and (< (point) end) (> (org-current-level) level))
+          (if (and (= (org-current-level) (1+ level))
+                   (equal (org-entry-get nil "KIND") "properties"))
+              (let ((pend (save-excursion (org-end-of-subtree t t))))
+                (outline-next-heading)
+                (while (< (point) pend)
+                  (let ((name (org-get-heading t t t t)) (flevel (org-current-level)) (fend (save-excursion (org-end-of-subtree t t))) vals)
+                    (outline-next-heading)
+                    (while (< (point) fend)
+                      (when (= (org-current-level) (1+ flevel)) (push (aleph--label (org-get-heading t t t t)) vals))
+                      (outline-next-heading))
+                    (push (cons name (string-join (nreverse vals) ", ")) out)))
+                (goto-char end))
+            (outline-next-heading)))
+        (nreverse out)))))
+(defun aleph--get (orig pom prop &rest args)
+  (or (apply orig pom prop args)
+      (and (stringp prop) (not (member prop org-special-properties)) (not (equal prop "KIND"))
+           (org-with-point-at pom (cdr (assoc-string prop (aleph-fields-here) t))))))
+(advice-add 'org-entry-get :around #'aleph--get)
+(advice-add 'org-cached-entry-get :around (lambda (orig pom prop) (aleph--get (lambda (p q) (funcall orig p q)) pom prop)))
 (with-current-buffer (find-file-noselect (expand-file-name (car command-line-args-left)))
   (org-mode)
   (princ (format "fields of the film: %S\n" (progn (goto-char (point-min)) (aleph-fields-here))))
