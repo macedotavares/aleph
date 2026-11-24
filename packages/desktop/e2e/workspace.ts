@@ -40,9 +40,18 @@ export const APP = process.env['E2E_APP'] ?? resolve(
 // writes through the thread pool, as a large file's go (EA15b, part 1c,
 // docs/plans/ea15-the-budgets.md), where the suite's small files would land
 // at once.
+/**
+ * `ALEPH_BACKGROUND` for every spec's launch: the window kept hidden on the
+ * Mac, and shown on Linux. A Linux window never shown is never mapped, and
+ * Chromium paints it no frame, so a screenshot waits for one until it times
+ * out. Linux's e2e runs in the cloud on a virtual display no one sees
+ * (docs/testing.md, In the cloud), where showing it takes nothing from anyone.
+ */
+export const HIDDEN_WINDOW = process.platform === 'darwin' ? '1' : '0'
+
 const BACKGROUND_ENV = {
   ...process.env,
-  ALEPH_BACKGROUND: '1',
+  ALEPH_BACKGROUND: HIDDEN_WINDOW,
   ALEPH_VERIFY_ORG_WRITES: '1',
   ALEPH_VERIFY_CHANGES: '1',
   ALEPH_VERIFY_RELOAD: '1',
