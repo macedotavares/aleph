@@ -1,6 +1,6 @@
 # Plan: Aleph's MCP guide and search nodes (backlog items A and B, planned as one)
 
-Items: A, "A chat connected to Aleph through the MCP knows how your workspace is organised" (01a20487-ccc, App & settings); B, "A chat connected to Aleph through the MCP can create a search node and read its results" (01a20547, App & settings). Their answers of 2026-11-24 are under the items. **Status:** planned 2026-11-24; section 3's text and section 7's questions wait for the author's approval before any code (A was Ask first).
+Items: A, "A chat connected to Aleph through the MCP knows how your workspace is organised" (01a20487-ccc, App & settings); B, "A chat connected to Aleph through the MCP can create a search node and read its results" (01a20547, App & settings). Their answers of 2026-11-24 are under the items. **Status:** planned 2026-11-24, approved by the author the same evening (section 7's answers): build it.
 
 Planned 2026-11-24 by the planner (opus, high). I changed no file. Measurements and checks I ran:
 - `pnpm test:guarded electron/main/services/connection-tools.test.ts`: 6 of 6 pass.
@@ -673,3 +673,9 @@ A risk with no stop: the properties branch may merge first. `tags_and_properties
    - 13 short chats from prompts the script prints.
 
    Your Aleph and your workspace stay untouched. A test Aleph runs hidden on an invented workspace. Is that agreed? Running these chats headless in Claude Code needs Aleph on the managed settings' allowed servers. Nothing in this plan works around that setting.
+
+### The author's answers, 2026-11-24
+
+1. Section 3's text is approved as written.
+2. A: the search reference stays in `add_search_node`'s `query` description.
+3. Yes: the author runs the 13 chats in Claude Desktop after the build, at a time he picks (step 12).
