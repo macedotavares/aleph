@@ -214,6 +214,17 @@ are done; other work runs beside it, in its own worktree. While an EA15 worker
 measures, it holds a lock file, and every other worker's builds and test runs
 wait for it to go.
 
+**Paused after part 4b, for the properties refactor** (the author's word,
+2026-11-24, which sets the rule above aside for this stretch). EA15b part 4b's
+last two runs (steps 7b and 8) finish first, since its plan reads the reload
+the refactor rewrites. Then the refactor: one type for writing in a field
+(`plans/one-field-type-for-writing.md`), then fields written as rows in the
+file, the drawer kept for Aleph's own data (backlog, Org file & data
+integrity). Then EA15's remaining parts (4c, 6, 7) and EA15c's budgets,
+measured on the new format. Reason: EA15 speeds up how the files are read and
+written, and the refactor rewrites how every field value is; budgets measured
+before it would be measured again after.
+
 Rationale:
 - **U2 first** (✅ shipped 2026-09-29; its rationale is archived).
 - **U3a next** (✅ shipped 2026-09-29; its rationale is archived).

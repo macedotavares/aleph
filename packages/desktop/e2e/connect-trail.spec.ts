@@ -289,13 +289,17 @@ const WHEN_V = id(43)
 const VALUE_ORG = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** Kiln session
-${drawer(MEET_V, `:participantes: [[id:${CAROL_V}][Ines Rocha]]\n:facto: [[id:${FACT_V}][Raised the firing curve]]\n:quando: [[id:${WHEN_V}][2026-11-20]]\n`)}**** Raised the firing curve
+${drawer(MEET_V, `:attendees: [[id:${CAROL_V}][Ines Rocha]]\n:finding: [[id:${FACT_V}][Raised the firing curve]]\n:held: [[id:${WHEN_V}][2026-11-20]]\n`)}**** Raised the firing curve
 ${drawer(FACT_V, ':KIND: value\n')}**** 2026-11-20
 ${drawer(WHEN_V, ':KIND: value\n')}*** Ines Rocha
 ${drawer(CAROL_V)}** Properties
-${drawer('00000000-0000-0000-0000-000000000005')}*** participantes
-${drawer(id(50), ':TYPE: free\n:VALUES: nodes\n:INVERSE: Sessions\n')}*** facto
-${drawer(id(51), ':TYPE: free\n')}*** quando
+${drawer('00000000-0000-0000-0000-000000000005')}*** attendees
+${drawer(id(50), ':TYPE: free
+:VALUES: nodes
+:INVERSE: Sessions
+')}*** finding
+${drawer(id(51), ':TYPE: free
+')}*** held
 ${drawer(id(52), ':TYPE: date\n')}`
 
 test('Connect…, with nothing typed, lists a value typed in a field, a Date value too', async () => {
