@@ -46,7 +46,7 @@ nonisolated struct Tag: Decodable, Sendable {
 
 nonisolated struct Field: Decodable, Sendable {
     let name: String
-    /// `text`, `number`, `date`, `boolean` or `search-result`.
+    /// `free`, `number`, `date` or `boolean`.
     let type: String
     let multi: Bool
 }

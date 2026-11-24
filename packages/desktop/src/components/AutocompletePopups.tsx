@@ -597,7 +597,7 @@ export function PropertyValueSuggestAutocomplete({
   selectedIndex: number
   onSelect: (block: Block) => void
   /**
-   * Nodes outside a search result's source whose text starts with the typed
+   * Nodes outside the source of a field whose values are nodes, whose text starts with the typed
    * name, after the results: each says the tag a pick gives it.
    */
   outside?: { blocks: Block[]; tag: string; onPick: (block: Block) => void } | null

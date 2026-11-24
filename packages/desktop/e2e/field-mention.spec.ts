@@ -36,12 +36,12 @@ const SOURCE =
   `***** [[ref:${NOTE}][nota]]\n` +
   h(3, 'empresa', 'fm000000-0000-4000-a000-000000000022') +
   h(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
-  h(3, 'cliente', CLIENT, ':TYPE: search-result\n:MULTI: false\n') +
+  h(3, 'cliente', CLIENT, ':TYPE: free\n:MULTI: false\n:VALUES: nodes\n') +
   h(4, 'Empresas', SOURCE_SEARCH, ':KIND: search\n:QUERY: {"filter":{"kind":"tag","op":"has-any","tags":["empresa"]}}\n') +
   h(3, 'estado', STAGE, ':TYPE: free\n:MULTI: false\n:VALUES: fixed\n') +
   h(4, 'Options', OPTIONS, ':KIND: options\n') +
   h(5, 'activo', ACTIVE) +
-  h(3, 'contacto', ANYONE, ':TYPE: search-result\n:MULTI: true\n') +
+  h(3, 'contacto', ANYONE, ':TYPE: free\n:MULTI: true\n:VALUES: nodes\n') +
   h(3, 'nota', NOTE, ':TYPE: free\n')
 
 const drawerOf = (ws: Workspace, blockId: string) => {

@@ -50,11 +50,10 @@ struct Bullet: View {
                 line("clock")
             case .field(let type):
                 switch type {
-                case "free": line("square.on.circle")
                 case "number": Text("#").font(Face.text(size: mark + 1, weight: .medium)).foregroundStyle(Ink.faint)
                 case "date": line("calendar")
                 case "boolean": line("checkmark.circle")
-                default: line("line.3.horizontal.decrease")
+                default: line("square.on.circle")
                 }
             }
         }

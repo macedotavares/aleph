@@ -33,7 +33,7 @@ ${drawer(DUARTE)}*** a lonely row
 ${drawer(id(4))}*** another lonely row
 ${drawer(id(5))}** Properties
 ${drawer('00000000-0000-0000-0000-000000000005')}*** participantes
-${drawer(id(10), ':TYPE: search-result\n:INVERSE: Reuniões\n')}`
+${drawer(id(10), ':TYPE: free\n:VALUES: nodes\n:INVERSE: Reuniões\n')}`
 
 function rowOf(page: Page, title: string) {
   return page
@@ -257,7 +257,7 @@ ${drawer(DASH)}${WEEKLY.map((w, i) => `*** Weekly Norteline (${i + 1} Feb) on [[
 ${drawer('00000000-0000-0000-0000-000000000004')}*** reunião
 ** Properties
 ${drawer('00000000-0000-0000-0000-000000000005')}*** participantes
-${drawer(id(10), ':TYPE: search-result\n:INVERSE: Reuniões\n')}`
+${drawer(id(10), ':TYPE: free\n:VALUES: nodes\n:INVERSE: Reuniões\n')}`
 
 test('paths the same way fold under the cheapest, and "and 3 more like it" opens them', async () => {
   const ws = await launchWith(MEETINGS)
@@ -294,7 +294,7 @@ ${drawer(FACT_V, ':KIND: value\n')}**** 2026-11-20
 ${drawer(WHEN_V, ':KIND: value\n')}*** Ines Rocha
 ${drawer(CAROL_V)}** Properties
 ${drawer('00000000-0000-0000-0000-000000000005')}*** participantes
-${drawer(id(50), ':TYPE: search-result\n:INVERSE: Sessions\n')}*** facto
+${drawer(id(50), ':TYPE: free\n:VALUES: nodes\n:INVERSE: Sessions\n')}*** facto
 ${drawer(id(51), ':TYPE: free\n')}*** quando
 ${drawer(id(52), ':TYPE: date\n')}`
 

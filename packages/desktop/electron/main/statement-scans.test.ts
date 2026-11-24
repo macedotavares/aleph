@@ -250,7 +250,7 @@ describe("the statements a gesture's services run", () => {
     ['search: a field', search({ kind: 'property', key: 'status', op: 'eq', values: [{ type: 'free', raw: 'open' }] })],
     [
       'search: a field is a node, the field held by more rows than the cap',
-      searchCapped({ kind: 'property', key: 'partner', op: 'eq', values: [{ type: 'search-result', raw: 'Row 1', refBlockId: id(1) }] }),
+      searchCapped({ kind: 'property', key: 'partner', op: 'eq', values: [{ type: 'free', raw: 'Row 1', refBlockId: id(1) }] }),
     ],
     ['search: links to', search({ kind: 'relation', relation: 'links-to', target: id(1) })],
     ['search: linked from', search({ kind: 'relation', relation: 'linked-from', target: id(5) })],

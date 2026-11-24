@@ -62,7 +62,7 @@ import {
   indexToKey,
   normalizeNote,
 } from '@aleph/org'
-import { ANCHOR_BLOCK_IDS, newBlockId, yearBlockId, monthBlockId, dayBlockId, CODE_KIND, QUOTE_KIND, TRAIL_KIND, WordMatch, linkSpans, canonicalTagName, matchesWords, rankByWords, searchWords, startsWithWords, typedWords, wordMatchOf, type Typed, dayHeading, formatOrgLink, formatRepeater, liveVariablesFor, monthHeading, optionsApply, parseOrgDate, readDayHeading, readMonthHeading, readYearHeading, repeaterOf, type SystemVariableId, zonedInstant } from '@aleph/shared'
+import { ANCHOR_BLOCK_IDS, newBlockId, yearBlockId, monthBlockId, dayBlockId, CODE_KIND, QUOTE_KIND, TRAIL_KIND, WordMatch, linkSpans, canonicalTagName, matchesWords, rankByWords, searchWords, startsWithWords, typedWords, wordMatchOf, type Typed, dayHeading, formatOrgLink, formatRepeater, liveVariablesFor, monthHeading, optionsApply, parseOrgDate, readDayHeading, readMonthHeading, readValuesMode, readYearHeading, repeaterOf, type SystemVariableId, zonedInstant } from '@aleph/shared'
 import { notCode } from './code-blocks.js'
 import { deferLabels, keepRelabelReceipt, relabelRename, takeDeferredLabels } from './labels.js'
 import { copyTrailQuestion } from './trail-question.js'
@@ -115,7 +115,7 @@ import {
   undoTagTaskSteps,
   writeBox,
 } from './tag-tasks.js'
-import { sourceOf } from './search-result-sources.js'
+import { sourceOf } from './node-sources.js'
 import { readIndexZone } from '../org-file-state.js'
 import { asRelabel } from '../db/relabel.js'
 
@@ -2837,7 +2837,7 @@ export function getBlockProperties(ctx: Ctx, blockId: string): BlockProperty[] {
       propertyMulti: (row[8] as number) !== 0,
       propertyValuesMode: declaration.valuesMode,
       propertySuggestSaved: declaration.suggestSaved,
-      ...valueRowSource(ctx, propertyId, type),
+      ...valueRowSource(ctx, propertyId, type, declaration.valuesMode),
       isRequired: propertyId !== null && required.has(propertyId),
       source,
       fromTag: propertyId === null ? null : (fieldTags.get(propertyId) ?? null),
@@ -2859,7 +2859,7 @@ export function getBlockProperties(ctx: Ctx, blockId: string): BlockProperty[] {
       propertyMulti: (def[3] as number) !== 0,
       propertyValuesMode: declaration.valuesMode,
       propertySuggestSaved: declaration.suggestSaved,
-      ...valueRowSource(ctx, propertyId, type),
+      ...valueRowSource(ctx, propertyId, type, declaration.valuesMode),
       isRequired: required.has(propertyId),
       source: 'tag',
       fromTag: fieldTags.get(propertyId) ?? null,
@@ -3296,24 +3296,24 @@ function readDeclaration(
   row: unknown[],
   at: number,
 ): Pick<PropertyDefinition, 'valuesMode' | 'suggestSaved'> {
-  const mode = row[at] as string
   return {
-    valuesMode: mode === 'fixed' ? 'fixed' : 'freeform',
+    valuesMode: readValuesMode(row[at] as string),
     suggestSaved: (row[at + 1] as number) !== 0,
   }
 }
 
 /**
- * A value row's copy of its definition's source (`search-result` only) and
+ * A value row's copy of its definition's source (Values · nodes only) and
  * of the system variable it shows live.
  */
 function valueRowSource(
   ctx: Ctx,
   defId: string | null,
   type: PrimitiveType,
+  mode: ValuesMode,
 ): Pick<BlockProperty, 'propertySourceTag' | 'propertyHasSource' | 'propertySetBy'> {
   if (defId === null) return { propertySourceTag: null, propertyHasSource: false, propertySetBy: null }
-  const { hasSource, sourceTag } = sourceOf(ctx, defId, type)
+  const { hasSource, sourceTag } = sourceOf(ctx, defId, type, mode)
   const setBy = statement(ctx.db, 'SELECT set_by FROM property_definitions WHERE id = ?', { pluck: true }).get(defId)
   return { propertySourceTag: sourceTag, propertyHasSource: hasSource, propertySetBy: liveVariable(setBy, type) }
 }
@@ -3426,9 +3426,8 @@ export function updatePropertyDefinition(
   ).run(propType, multi ? 1 : 0, valuesMode, suggestSaved ? 1 : 0, defaultValue === '' ? null : defaultValue, setBy, inverseName, partOf ? 1 : 0, fromParent ? 1 : 0, now, id)
   // Declaring a property fixed is what brings its Options container into
   // being — but only on a type where a user-authored value list means
-  // anything. `boolean` already defines its two values, a `date` is picked
-  // from the calendar, and a search result's values are what its search
-  // finds.
+  // anything. `boolean` already defines its two values, and a `date` is
+  // picked from the calendar.
   //
   // Going back to freeform, or retyping to one of those, leaves the container
   // alone: it holds real user blocks, so it stays and simply stops being
@@ -3463,7 +3462,7 @@ export function updatePropertyDefinition(
     fromParent,
     onTags: before.onTags,
     tagSettings: before.tagSettings,
-    ...sourceOf(ctx, id, propType as PrimitiveType),
+    ...sourceOf(ctx, id, propType as PrimitiveType, valuesMode),
     createdAt: before.createdAt,
     updatedAt: now,
   }
@@ -3873,7 +3872,7 @@ export function getPropertyDefinitions(ctx: Ctx): PropertyDefinition[] {
       type: row[2] as PrimitiveType,
       multi: (row[3] as number) !== 0,
       ...declaration,
-      ...sourceOf(ctx, row[0] as string, row[2] as PrimitiveType),
+      ...sourceOf(ctx, row[0] as string, row[2] as PrimitiveType, declaration.valuesMode),
       defaultValue: (row[8] as string | null) ?? null,
       setBy: liveVariable(row[9], row[2] as PrimitiveType),
       inverseName: (row[10] as string | null) ?? null,
@@ -3908,7 +3907,7 @@ export function getPropertyDefinition(ctx: Ctx, id: string): PropertyDefinition 
     type: row[2] as PrimitiveType,
     multi: (row[3] as number) !== 0,
     ...declaration,
-    ...sourceOf(ctx, id, row[2] as PrimitiveType),
+    ...sourceOf(ctx, id, row[2] as PrimitiveType, declaration.valuesMode),
     defaultValue: (row[8] as string | null) ?? null,
     setBy: liveVariable(row[9], row[2] as PrimitiveType),
     inverseName: (row[10] as string | null) ?? null,

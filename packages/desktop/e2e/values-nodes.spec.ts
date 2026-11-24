@@ -1,7 +1,7 @@
-// A property whose values are the nodes a search finds
-// (docs/plans/property-types.md): Type · Search result writes an empty
-// search under the definition with its panel open, where any search is
-// built; the cell lists what it finds; a new name becomes a node with the
+// A field whose values are the nodes a search finds
+// (docs/plans/one-field-type-for-writing.md): Values · Nodes on a Free field
+// writes an empty search under the definition with its panel open, where any
+// search is built; the cell lists what it finds; a new name becomes a node with the
 // search's tag, a plain node when there is no search, and nothing for a
 // search that asks for no tag.
 
@@ -18,17 +18,17 @@ const TAG_PROJECT = '{"kind":"tag","op":"has-any","tags":["project"]}'
 const OPEN_TASKS = '{"kind":"task","state":"todo"}'
 
 /**
- * `project` on `#task`, declared four ways: plain text; a search result with
- * no search; a search result whose search asks for no tag; a search result
- * whose search asks for #project.
+ * `project` on `#task`, declared four ways: plain text; Values · Nodes with
+ * no search; with a search that asks for no tag; with a search that asks
+ * for #project.
  */
 type Declared = 'text' | 'any-node' | 'untagged-search' | 'tagged-search'
 const declaration: Record<Declared, string> = {
   text: d(PROJECT, ':TYPE: free\n:MULTI: false\n'),
-  'any-node': d(PROJECT, ':TYPE: search-result\n:MULTI: false\n'),
-  'untagged-search': d(PROJECT, ':TYPE: search-result\n:MULTI: false\n') +
+  'any-node': d(PROJECT, ':TYPE: free\n:MULTI: false\n:VALUES: nodes\n'),
+  'untagged-search': d(PROJECT, ':TYPE: free\n:MULTI: false\n:VALUES: nodes\n') +
     `**** Open tasks\n${d('tv000000-0000-4000-a000-000000000042', query(OPEN_TASKS))}`,
-  'tagged-search': d(PROJECT, ':TYPE: search-result\n:MULTI: false\n') +
+  'tagged-search': d(PROJECT, ':TYPE: free\n:MULTI: false\n:VALUES: nodes\n') +
     `**** Nodes tagged project\n${d('tv000000-0000-4000-a000-000000000043', query(TAG_PROJECT))}`,
 }
 const workspace = (declared: Declared) => `* Root
@@ -68,6 +68,9 @@ function row(page: Page, text: string) {
 const typeRow = (page: Page) =>
   page.locator('.settings-row').filter({ has: page.locator('.settings-row-label', { hasText: /^Type$/ }) }).first()
 
+const valuesRow = (page: Page) =>
+  page.locator('.settings-row').filter({ has: page.locator('.settings-row-label', { hasText: /^Values$/ }) }).first()
+
 const projectCell = (page: Page) =>
   page
     .locator('.property-table-row')
@@ -99,20 +102,40 @@ const popup = (page: Page) => page.locator('.mention-autocomplete').first()
 const valueText = (page: Page) =>
   projectCell(page).locator('.property-field-values .outline-item-row[data-property-value-id] :is(.block-editor-input, .clone-pill)')
 
-test('Type · Search result opens its search to build, lists what it finds, and survives a restart', async () => {
+test('Values · Nodes writes its search to build, lists what it finds, and survives a restart', async () => {
   const ws = await launchWith(workspace('text'))
   let page = ws.page
   try {
     await openDefinition(page)
+    // Writing in a field is one type: the Type row names no Search result.
     await typeRow(page).locator('.settings-row-value').first().click()
-    await page.locator('.settings-popover').getByText('Search result', { exact: true }).click()
+    await expect(page.locator('.settings-popover .settings-popover-item')).toHaveText(['Free', 'Number', 'Date', 'Boolean'])
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.settings-popover')).toHaveCount(0)
+    await expect(page.locator('.settings-row-label')).toHaveText(['Type', 'Multi', 'Listed on the value as', 'A task is part of its project', 'Values', 'Suggest saved', 'Fill from the row above', 'Default'])
+    await valuesRow(page).locator('.settings-row-value').first().click()
+    await expect(page.locator('.settings-popover .settings-popover-item')).toHaveText(['Freeform', 'Fixed options', 'Nodes'])
+    await page.locator('.settings-popover').getByText('Nodes', { exact: true }).click()
     // An empty search under the definition, its panel open: no tag asked
     // for, and until it has a clause any node is a value.
     await expect(page.locator('.search-setup-actions')).toBeVisible()
-    await expect(typeRow(page).locator('.settings-row-value')).toHaveText(['Search result'])
-    await expect(page.locator('.settings-row-label')).toHaveText(['Type', 'Multi', 'Listed on the value as', 'A task is part of its project', 'Fill from the row above'])
-    await expect.poll(() => projectDef(ws)).toMatch(/:TYPE: search-result\n/)
+    await expect(typeRow(page).locator('.settings-row-value')).toHaveText(['Free'])
+    await expect(valuesRow(page).locator('.settings-row-value')).toHaveText(['Nodes'])
+    // The search says what the cell offers: Suggest saved and Default go.
+    await expect(page.locator('.settings-row-label')).toHaveText(['Type', 'Multi', 'Listed on the value as', 'A task is part of its project', 'Values', 'Fill from the row above'])
+    await expect.poll(() => projectDef(ws)).toMatch(/:TYPE: free\n:MULTI: false\n:VALUES: nodes\n/)
     await expect.poll(() => projectDef(ws)).toMatch(/:KIND: search\n/)
+
+    // One step takes the choice and its search back, and one puts both again.
+    await page.keyboard.press('Meta+z')
+    await expect(valuesRow(page).locator('.settings-row-value')).toHaveText(['Freeform'])
+    await expect.poll(() => projectDef(ws)).not.toMatch(/:VALUES: nodes\n/)
+    await expect.poll(() => projectDef(ws)).not.toMatch(/:KIND: search\n/)
+    await page.keyboard.press('Meta+Shift+z')
+    await expect(valuesRow(page).locator('.settings-row-value')).toHaveText(['Nodes'])
+    await expect.poll(() => projectDef(ws)).toMatch(/:TYPE: free\n:MULTI: false\n:VALUES: nodes\n/)
+    await expect.poll(() => projectDef(ws)).toMatch(/:KIND: search\n/)
+    await expect(page.locator('.search-setup-actions')).toBeVisible()
 
     // A tag clause, built in the panel as in any search.
     await page.locator('.search-setup-actions button', { hasText: '+ Tag' }).click()
@@ -136,7 +159,8 @@ test('Type · Search result opens its search to build, lists what it finds, and 
 
     page = await ws.reopen()
     await openDefinition(page)
-    await expect(typeRow(page).locator('.settings-row-value')).toHaveText(['Search result'])
+    await expect(typeRow(page).locator('.settings-row-value')).toHaveText(['Free'])
+    await expect(valuesRow(page).locator('.settings-row-value')).toHaveText(['Nodes'])
     // The search came back with its clause, under the definition.
     await expect.poll(() => projectDef(ws)).toMatch(TAGGED_UNDER_DEF)
   } finally {

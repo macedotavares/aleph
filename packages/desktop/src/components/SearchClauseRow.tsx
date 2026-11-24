@@ -1,9 +1,9 @@
 import { HiddenRows, useRowList } from '../contexts/RowsModelContext.js'
 import { RANK } from '../lib/visible-rows.js'
-import { KIND_FILTERS, ORIGIN_FILTERS, THIS_NODE, THIS_NODE_LABELS, THIS_PARENT, dateValueLabel, canonicalTagName, foldValueText, displayTagName, formatDateValue, isNearMatch, isThisNode, parseDateValue, rankByWords } from '@aleph/shared'
+import { KIND_FILTERS, ORIGIN_FILTERS, THIS_NODE, THIS_NODE_LABELS, THIS_PARENT, dateValueLabel, canonicalTagName, foldValueText, displayTagName, formatDateValue, isNearMatch, isThisNode, nodesApply, parseDateValue, rankByWords } from '@aleph/shared'
 import { TagName } from './TagName.js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { BlockWithPlacement, PrimitiveType, PropertyDefinition, PropertyOp, SearchRelation, TagOp, ShapeFilter, KindFilter, OriginFilter, TaskFilterState, TimeField, TypedValue } from '@aleph/shared'
+import type { BlockWithPlacement, PrimitiveType, PropertyDefinition, PropertyOp, SearchRelation, TagOp, ShapeFilter, KindFilter, OriginFilter, TaskFilterState, TimeField, TypedValue, ValuesMode } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 import { DateValuePicker, type LiveDate } from './DateValuePicker.js'
 import { DatePickerTrigger } from './buttons/DatePickerTrigger.js'
@@ -86,8 +86,6 @@ function opOptionsForType(propType: PrimitiveType): OpOption[] {
     case 'boolean':
       return BOOLEAN_OPS
     case 'free':
-    // A search result that is a node compares by id (`comparisonSql`).
-    case 'search-result':
     default:
       return STRINGY_OPS
   }
@@ -1003,6 +1001,7 @@ function PropertyClauseEditor({
           <ValuePicker
             propertyId={clause.propertyId}
             propType={propType}
+            valuesMode={def?.valuesMode}
             mode={!isSingle ? 'multi' : RANGE_OPS.has(effectiveOp) ? 'free' : 'single'}
             values={clause.values}
             onChange={(values) => onChange({ values })}
@@ -1028,12 +1027,14 @@ const valueId = (text: string) => `v:${text}`
 function ValuePicker({
   propertyId,
   propType,
+  valuesMode,
   mode,
   values,
   onChange,
 }: {
   propertyId: string
   propType: PrimitiveType
+  valuesMode: ValuesMode | undefined
   mode: 'multi' | 'single' | 'free'
   values: TypedValue[]
   onChange: (values: TypedValue[]) => void
@@ -1043,18 +1044,18 @@ function ValuePicker({
   useEffect(() => {
     if (!propertyId) return
     let cancelled = false
-    void loadPropertyValueEntries(propertyId, propType).then((entries) => {
+    void loadPropertyValueEntries(propertyId, propType, valuesMode).then((entries) => {
       if (!cancelled) setKnown(new Set(entries.filter((e) => e.count > 0 || e.isOption).map((e) => foldValueText(e.text))))
     })
     return () => {
       cancelled = true
     }
-  }, [propertyId, propType, values])
+  }, [propertyId, propType, valuesMode, values])
 
   const load = async (query: string): Promise<PickerItem[]> => {
     if (!propertyId) return []
     const q = query.trim()
-    const entries = await loadPropertyValueEntries(propertyId, propType)
+    const entries = await loadPropertyValueEntries(propertyId, propType, valuesMode)
     // By the search rule (S5): a value whose words what was typed starts
     // first, then, with room, what a typo may have meant, under a label.
     const items: PickerItem[] = rankByWords(entries, q, (e) => contentToPlainText(e.text))
@@ -1076,8 +1077,8 @@ function ValuePicker({
     if (mode === 'free' && q !== '' && !items.some((i) => foldValueText(i.label) === foldValueText(q))) {
       items.unshift({ id: valueId(q), label: q, content: `Use “${q}”` })
     }
-    // A field whose values are nodes can be "this node" (FD2).
-    return propType === 'search-result' ? [...thisNodeItems(q), ...items] : items
+    // A field whose values can be nodes can be "this node" (FD2).
+    return nodesApply(propType) ? [...thisNodeItems(q), ...items] : items
   }
 
   // A value naming a block ("this node") is keyed by it; the rest by text.

@@ -30,7 +30,7 @@ import * as related from '../services/related.js'
 import * as trailAnswer from '../services/trail-answer.js'
 import * as trailCandidates from '../services/trail-candidates.js'
 import * as trailKeep from '../services/trail-keep.js'
-import * as searchResultSources from '../services/search-result-sources.js'
+import * as nodeSources from '../services/node-sources.js'
 import * as graph from '../services/graph.js'
 import * as graphFind from '../services/graph-find.js'
 import * as graphKept from '../services/graph-kept.js'
@@ -286,7 +286,7 @@ export const HANDLERS: Record<string, Handler> = {
   duplicate_rows: (c, x) => pasteRows.duplicateRows(c, a(x, 'request')),
   library_node_usage: (c, x) => libraryDissolve.libraryNodeUsage(c, a(x, 'blockId')),
   create_link_target: (c, x) => blocks.createLinkTarget(c, a(x, 'content')),
-  create_source_search: (c, x) => searchResultSources.createSourceSearch(c, a(x, 'defId')),
+  create_source_search: (c, x) => nodeSources.createSourceSearch(c, a(x, 'defId')),
   get_block_references: (c, x) =>
     placements.getBlockReferences(
       c,

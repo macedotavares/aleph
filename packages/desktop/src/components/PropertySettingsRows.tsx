@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { PROPERTY_TYPE_LABELS } from '../lib/property-type-labels.js'
+import { PROPERTY_TYPE_LABELS, VALUES_MODE_LABELS } from '../lib/property-type-labels.js'
 import type { PrimitiveType, PropertyDefinition, PropertyDefinitionPatch, TagFieldSetting, TagFieldSettingPatch, ValuesMode } from '@aleph/shared'
-import { PART_OF_SECTION_NAME, capabilitiesFor, inverseSectionName, defaultVariablesFor, isNearMatch, liveVariablesFor, rankByWords, type SystemVariableId } from '@aleph/shared'
+import { PART_OF_SECTION_NAME, capabilitiesFor, effectiveValuesMode, relationsApply, suggestionsApply, inverseSectionName, defaultVariablesFor, isNearMatch, liveVariablesFor, rankByWords, type SystemVariableId } from '@aleph/shared'
 import { useResolvedOptions } from '../hooks/useResolvedOptions.js'
 import { contentToPlainText } from '../lib/render-links.js'
 import { usePropertyDefinitions } from '../hooks/usePropertyDefinitions.js'
@@ -62,10 +62,10 @@ const MULTI_CHOICES: Choice<boolean>[] = [
   { value: true, label: 'Multiple' },
 ]
 
-const VALUES_CHOICES: Choice<ValuesMode>[] = [
-  { value: 'freeform', label: 'Freeform' },
-  { value: 'fixed', label: 'Fixed options' },
-]
+const VALUES_CHOICES: Choice<ValuesMode>[] = (['freeform', 'fixed', 'nodes'] as const).map((value) => ({
+  value,
+  label: VALUES_MODE_LABELS[value],
+}))
 
 const ON_OFF_CHOICES: Choice<boolean>[] = [
   { value: true, label: 'On' },
@@ -248,7 +248,7 @@ function DefaultRow({
   value: string | null
   onSet: (next: string | null) => Promise<void>
 }) {
-  const { options } = useResolvedOptions(fixed ? propertyId : null, type)
+  const { options } = useResolvedOptions(fixed ? propertyId : null, type, 'fixed')
   const [draft, setDraft] = useState(value ?? '')
   useEffect(() => setDraft(value ?? ''), [value])
   const row = (control: ReactNode) => (
@@ -462,7 +462,7 @@ function TagSettingRow({
 }
 
 export function PropertySettingsRows({ propertyId }: { propertyId: string }) {
-  const { definitions, update, setType, setTagSetting } = usePropertyDefinitions()
+  const { definitions, update, setValuesMode, setTagSetting } = usePropertyDefinitions()
   const { ensureExpanded } = useCollapseContext()
   const def = definitions.find(d => d.id === propertyId)
 
@@ -487,10 +487,13 @@ export function PropertySettingsRows({ propertyId }: { propertyId: string }) {
 
   if (!def) return null
   // `Values` and `Suggest saved` only where they bind. A boolean already
-  // defines its two values, a date comes from the calendar, and a search
-  // result's choices are its search's results — so those definitions show
-  // two rows, not four.
+  // defines its two values and a date comes from the calendar, so those
+  // definitions show neither. Nodes is a Values choice on a Free field
+  // alone; one stored on another type shows as Freeform
+  // (docs/plans/one-field-type-for-writing.md).
   const caps = capabilitiesFor(def.type)
+  const mode = effectiveValuesMode(def.type, def.valuesMode)
+  const valuesChoices = caps.nodes ? VALUES_CHOICES : VALUES_CHOICES.filter((c) => c.value !== 'nodes')
 
   return (
     <div className="settings-rows">
@@ -498,14 +501,7 @@ export function PropertySettingsRows({ propertyId }: { propertyId: string }) {
         label="Type"
         value={def.type}
         choices={TYPE_CHOICES}
-        // Search result writes its source search under the definition, the
-        // search's panel open to build it: tags or anything else
-        // (docs/plans/property-types.md).
-        onPick={async (type) => {
-          const made = await setType(propertyId, type)
-          // A new row starts folded; open it, and its panel shows.
-          if (made !== null) ensureExpanded(rowKeyFor({ placementId: made.placement.id })!)
-        }}
+        onPick={(type) => patch({ type })}
       />
       {liveVariablesFor(def.type).length > 0 && (
         <SettingRow
@@ -524,9 +520,9 @@ export function PropertySettingsRows({ propertyId }: { propertyId: string }) {
           onPick={(multi) => patch({ multi })}
         />
       )}
-      {(def.type === 'search-result' || (caps.options && def.valuesMode === 'fixed')) && (
-        // A field whose values are nodes: they can list who points at them,
-        // and its holder can be part of its value.
+      {relationsApply(def.type, def.valuesMode) && (
+        // A field whose values can be nodes: they can list who points at
+        // them, and its holder can be part of its value.
         <>
           <InverseNameRow value={def.inverseName} partOf={def.partOf} onSet={(inverseName) => patch({ inverseName })} />
           <SettingRow
@@ -546,12 +542,18 @@ export function PropertySettingsRows({ propertyId }: { propertyId: string }) {
       {caps.options && (
         <SettingRow
           label="Values"
-          value={def.valuesMode}
-          choices={VALUES_CHOICES}
-          onPick={(valuesMode) => patch({ valuesMode })}
+          value={mode}
+          choices={valuesChoices}
+          // Nodes writes its search under the definition, the search's panel
+          // open to build it: tags or anything else.
+          onPick={async (valuesMode) => {
+            const made = await setValuesMode(propertyId, valuesMode)
+            // A new row starts folded; open it, and its panel shows.
+            if (made !== null) ensureExpanded(rowKeyFor({ placementId: made.placement.id })!)
+          }}
         />
       )}
-      {caps.suggestions && (
+      {suggestionsApply(def.type, def.valuesMode) && (
         <SettingRow
           label="Suggest saved"
           value={def.suggestSaved}
@@ -569,11 +571,11 @@ export function PropertySettingsRows({ propertyId }: { propertyId: string }) {
           onPick={(fromParent) => patch({ fromParent })}
         />
       )}
-      {def.type !== 'search-result' && def.setBy === null && (
+      {mode !== 'nodes' && def.setBy === null && (
         <DefaultRow
           propertyId={propertyId}
           type={def.type}
-          fixed={caps.options && def.valuesMode === 'fixed'}
+          fixed={mode === 'fixed'}
           value={def.defaultValue}
           onSet={setDefault}
         />

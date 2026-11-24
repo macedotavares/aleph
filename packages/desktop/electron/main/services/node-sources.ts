@@ -1,23 +1,24 @@
-// The source of a `search-result` property (docs/plans/property-types.md).
+// The search of a field whose values are nodes (Values · nodes on a Free
+// field, docs/plans/one-field-type-for-writing.md; a type of its own,
+// Search result, until 2026-11-24, docs/plans/property-types.md).
 //
-// A search-result property's values are the nodes a search finds, and the
-// search is the definition's own: its search-node children, read only while
-// the type is `search-result`. Under any other type they are ordinary
-// content, so retyping away and back finds them intact. With none, any node
-// is a value.
+// Such a field's values are the nodes a search finds, and the search is the
+// definition's own: its search-node children, read only while Values is
+// nodes. Under another choice they are ordinary content, so changing the
+// choice and coming back finds them intact. With none, any node is a value.
 //
 // The tag a new value is given is the first source's first tag clause: one
 // source of truth, the query, visible and editable under the definition.
 //
-// Choosing the type writes an empty search under the definition and opens
+// Choosing Nodes writes an empty search under the definition and opens
 // its panel, where any search can be built, about tags or not (Miguel's
 // answer of 2026-10-13; it used to ask for a tag and write "Nodes tagged X").
 // A search with no clauses yet narrows nothing, so any node is a value, as
 // with no search at all.
 
 import type { Database } from 'better-sqlite3'
-import type { BlockWithPlacement, FilterNode, PrimitiveType, SearchQuery } from '@aleph/shared'
-import { tagFilterParts } from '@aleph/shared'
+import type { BlockWithPlacement, FilterNode, PrimitiveType, SearchQuery, ValuesMode } from '@aleph/shared'
+import { picksNodes, tagFilterParts } from '@aleph/shared'
 import { randomUUID } from 'node:crypto'
 import { newBlockId } from '@aleph/shared'
 import { nowMs, type Ctx } from './context.js'
@@ -70,11 +71,11 @@ function hasClauses(filter: FilterNode | null | undefined): boolean {
 }
 
 /**
- * What a definition reports about its source; nothing unless it is a search
- * result. A source is a search under it that asks for something.
+ * What a definition reports about its source; nothing unless its values are
+ * nodes. A source is a search under it that asks for something.
  */
-export function sourceOf(ctx: Ctx, defId: string, type: PrimitiveType): { hasSource: boolean; sourceTag: string | null } {
-  if (type !== 'search-result') return { hasSource: false, sourceTag: null }
+export function sourceOf(ctx: Ctx, defId: string, type: PrimitiveType, mode: ValuesMode): { hasSource: boolean; sourceTag: string | null } {
+  if (!picksNodes(type, mode)) return { hasSource: false, sourceTag: null }
   const hasSource = searchChildren(ctx.db, defId).some(id => hasClauses(getSearchQuery(ctx, id)?.filter))
   const source = hasSource ? taggedSource(ctx, defId) : null
   return { hasSource, sourceTag: source ? (tagFilterParts(source.clause).tags[0] ?? null) : null }
@@ -82,7 +83,7 @@ export function sourceOf(ctx: Ctx, defId: string, type: PrimitiveType): { hasSou
 
 /**
  * The search a definition's values come from, written empty under it for its
- * panel to fill. Null when it has a search already: the type was chosen
+ * panel to fill. Null when it has a search already: Nodes was chosen
  * before, and coming back finds its searches intact.
  */
 export function createSourceSearch(ctx: Ctx, defId: string): BlockWithPlacement | null {

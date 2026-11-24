@@ -16,8 +16,8 @@ import type { PrimitiveType, ValuesMode } from './block.js'
  *   chosen from a list the user maintains; date cells route to a calendar
  *   picker and their values are day-block clones, so the calendar is already
  *   the source of the candidates.
- * - **A search is the value set.** `search-result` values are the nodes the
- *   definition's source search finds; its candidates are those results.
+ * - **The cell takes only nodes.** Values · nodes on a Free field: its
+ *   candidates are its search's results.
  *
  * What remains — `free` and `number` — is where a list of user-authored
  * values is the right idea: a status, a rating out of five.
@@ -38,6 +38,8 @@ export interface PropertyTypeCapabilities {
   options: boolean
   /** May the value editor offer values already used for this property? */
   suggestions: boolean
+  /** May its cells take only nodes? */
+  nodes: boolean
 }
 
 /**
@@ -48,14 +50,12 @@ export interface PropertyTypeCapabilities {
 export const PROPERTY_TYPE_CAPABILITIES: Readonly<
   Record<PrimitiveType, PropertyTypeCapabilities>
 > = {
-  free: { options: true, suggestions: true },
-  number: { options: true, suggestions: true },
+  free: { options: true, suggestions: true, nodes: true },
+  number: { options: true, suggestions: true, nodes: false },
   // Its value set is part of the type, and it is two.
-  boolean: { options: false, suggestions: false },
+  boolean: { options: false, suggestions: false, nodes: false },
   // Picked from the calendar; values are day-block clones.
-  date: { options: false, suggestions: false },
-  // Its candidates are the source search's results.
-  'search-result': { options: false, suggestions: false },
+  date: { options: false, suggestions: false, nodes: false },
 }
 
 /** Unknown types degrade to Free's capabilities, which is the permissive read. */
@@ -68,15 +68,42 @@ export function optionsApply(type: PrimitiveType | undefined): boolean {
   return capabilitiesFor(type).options
 }
 
-/** Does a `suggest saved values` declaration bind on this type? */
-export function suggestionsApply(type: PrimitiveType | undefined): boolean {
-  return capabilitiesFor(type).suggestions
+/** Does a `suggest saved values` declaration bind on this type, under this Values choice? */
+export function suggestionsApply(type: PrimitiveType | undefined, mode?: ValuesMode): boolean {
+  return capabilitiesFor(type).suggestions && !picksNodes(type, mode)
+}
+
+/** May the field's cells take only nodes? */
+export function nodesApply(type: PrimitiveType | undefined): boolean {
+  return capabilitiesFor(type).nodes
+}
+
+/** `:VALUES:` as the file and the index hold it: a word this build doesn't know reads as freeform. */
+export function readValuesMode(raw: string | null | undefined): ValuesMode {
+  return raw === 'fixed' || raw === 'nodes' ? raw : 'freeform'
+}
+
+/** The Values choice that binds on this type: one stored that doesn't apply is kept, and reads as freeform. */
+export function effectiveValuesMode(type: PrimitiveType | undefined, mode: ValuesMode | undefined): ValuesMode {
+  if (mode === 'fixed' && optionsApply(type)) return 'fixed'
+  if (mode === 'nodes' && nodesApply(type)) return 'nodes'
+  return 'freeform'
+}
+
+/** A field whose cells take only nodes. */
+export function picksNodes(type: PrimitiveType | undefined, mode: ValuesMode | undefined): boolean {
+  return effectiveValuesMode(type, mode) === 'nodes'
+}
+
+/** A field whose values can be nodes that list what points at them: Free, where a value that is one mention names its node, and fixed options, which are nodes. */
+export function relationsApply(type: PrimitiveType | undefined, mode: ValuesMode | undefined): boolean {
+  return nodesApply(type) || effectiveValuesMode(type, mode) === 'fixed'
 }
 
 /**
- * A property whose cells keep only a pick: fixed options on a type they bind
- * to, or a search result, whose value is always a node.
+ * A property whose cells keep only a pick: fixed options or nodes, on a type
+ * they bind to.
  */
 export function keepsOnlyAPick(type: PrimitiveType | undefined, mode: ValuesMode | undefined): boolean {
-  return type === 'search-result' || (mode === 'fixed' && optionsApply(type))
+  return effectiveValuesMode(type, mode) !== 'freeform'
 }

@@ -25,8 +25,8 @@ ${drawer('ie000000-0000-4000-a000-000000000002', `:company: [[id:${LARDO}][Lardo
 ${drawer('ie000000-0000-4000-a000-000000000003', `:company: [[id:${LARDO}][Lardo]]\n`)}*** The office
 ${drawer('ie000000-0000-4000-a000-000000000004', `:site: [[id:${LARDO}][Lardo]]\n`)}** Properties
 ${drawer('00000000-0000-0000-0000-000000000005')}*** company
-${drawer(COMPANY, ':TYPE: search-result\n:MULTI: false\n:INVERSE: People\n')}*** site
-${drawer(SITE, ':TYPE: search-result\n:MULTI: false\n')}`
+${drawer(COMPANY, ':TYPE: free\n:MULTI: false\n:VALUES: nodes\n:INVERSE: People\n')}*** site
+${drawer(SITE, ':TYPE: free\n:MULTI: false\n:VALUES: nodes\n')}`
 
 test('a node lists who points at it under the field’s name, and the name is set on the field', async () => {
   const ws = await launchWith(ORG)
@@ -92,7 +92,7 @@ const ALF = 'ie000000-0000-4000-a000-000000000023'
 const RUA = 'ie000000-0000-4000-a000-000000000024'
 const PLACES = 'ie000000-0000-4000-a000-000000000025'
 const COUNTRY = 'ie000000-0000-4000-a000-000000000031'
-const field = (extra = '') => `:TYPE: search-result\n:MULTI: false\n${extra}`
+const field = (extra = '') => `:TYPE: free\n:MULTI: false\n:VALUES: nodes\n${extra}`
 const PARTS_QUERY = JSON.stringify({ filter: { kind: 'relation', relation: 'part-of', target: PT, depth: 1 } })
 
 // Lisbon is a #city whose country is Portugal, a field not yet part-of;
@@ -201,7 +201,7 @@ ${drawer('ie000000-0000-4000-a000-000000000122')}**** Fields
 ${drawer('ie000000-0000-4000-a000-000000000132', ':KIND: fields\n')}***** [[ref:${PROJECTO}][projecto]]
 ** Properties
 ${drawer('00000000-0000-0000-0000-000000000005')}*** projecto
-${drawer(PROJECTO, ':TYPE: search-result\n:MULTI: false\n:INVERSE: Iniciativas\n:PART_OF: t\n')}`
+${drawer(PROJECTO, ':TYPE: free\n:MULTI: false\n:VALUES: nodes\n:INVERSE: Iniciativas\n:PART_OF: t\n')}`
 
 test('a field on two tags sets each one’s heading and switch apart, and the value lists them apart', async () => {
   const ws = await launchWith(BY_TAG)
@@ -270,7 +270,7 @@ ${drawer('00000000-0000-0000-0000-000000000008')}*** Lardo
 ${drawer(LARDO)}**** a row of its own, so the row opens
 ${holders}** Properties
 ${drawer('00000000-0000-0000-0000-000000000005')}*** company
-${drawer(COMPANY, ':TYPE: search-result\n:MULTI: false\n:INVERSE: People\n')}`
+${drawer(COMPANY, ':TYPE: free\n:MULTI: false\n:VALUES: nodes\n:INVERSE: People\n')}`
   const ws = await launchWith(org)
   const { page } = ws
   try {
@@ -284,6 +284,48 @@ ${drawer(COMPANY, ':TYPE: search-result\n:MULTI: false\n:INVERSE: People\n')}`
     await people.locator('.references-load-more').click()
     await expect(entries).toHaveCount(25)
     await expect(people.locator('.references-load-more')).toHaveCount(0)
+  } finally {
+    await ws.close()
+  }
+})
+
+// Every Free field can name its other side (docs/plans/one-field-type-for-writing.md):
+// a value that is one mention names its node, as a pick does; a value with
+// words beside the mention only mentions it, and stays under References.
+test('a Freeform field names its other side', async () => {
+  const WONG = 'ie000000-0000-4000-a000-000000000041'
+  const DIRECTOR = 'ie000000-0000-4000-a000-000000000044'
+  const org = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Wong
+${drawer(WONG)}*** A film
+${drawer('ie000000-0000-4000-a000-000000000042', `:director: Directed by [[id:${WONG}][Wong]]\n`)}*** Another film
+${drawer('ie000000-0000-4000-a000-000000000043', `:director: [[id:${WONG}][Wong]]\n`)}** Properties
+${drawer('00000000-0000-0000-0000-000000000005')}*** director
+${drawer(DIRECTOR, ':TYPE: free\n:MULTI: false\n')}`
+  const ws = await launchWith(org)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Properties')
+    const director = page.locator('.outline-item-row').filter({ has: page.locator('.block-editor-input', { hasText: /^director$/ }) }).first()
+    await director.locator('.outline-item-bullet').first().click()
+    await expect(page.locator('.settings-row').filter({ has: page.locator('.settings-row-label', { hasText: /^Values$/ }) }).locator('.settings-row-value')).toHaveText(['Freeform'])
+    const input = page.locator('.settings-row-input[aria-label="Listed on the value as"]')
+    await expect(input).toBeVisible()
+    await input.fill('Films')
+    await page.keyboard.press('Enter')
+    await expect.poll(() => workspaceText(ws.dir)).toMatch(/\*\*\* director\n:PROPERTIES:\n(?::[A-Z_]+: .*\n)*:INVERSE: Films\n:END:\n/)
+
+    await gotoSection(page, 'Home')
+    await page.locator(`.outline-item-row[data-row-block-id="${WONG}"] .outline-item-bullet`).first().dblclick()
+    await expect(page.locator('.hoist-title')).toHaveText(['Wong'])
+    const films = page.locator('.inverse-relations-section .references-subsection', { hasText: 'Films' })
+    await expect(films.locator('.block-editor-input', { hasText: /^Another film$/ })).toBeVisible()
+    await expect(films.locator('.block-editor-input', { hasText: /^A film$/ })).toHaveCount(0)
+    const references = page.locator('.references-section').last()
+    await expect(references).toContainText(/Appears as director/i)
+    await expect(references.locator('.block-editor-input', { hasText: /^A film$/ })).toBeVisible()
+    await expect(references.locator('.block-editor-input', { hasText: /^Another film$/ })).toHaveCount(0)
   } finally {
     await ws.close()
   }

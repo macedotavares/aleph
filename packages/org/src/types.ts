@@ -84,7 +84,7 @@ export interface OrgBlock {
   propType: string | null
   /** `:MULTI:`. Strict equality with the literal "true". */
   propMulti: boolean | null
-  /** `:VALUES:`, property definitions only: `fixed` or `tagged`. Absent means `freeform`. */
+  /** `:VALUES:`, property definitions only: `fixed` or `nodes`. Absent means `freeform`. */
   propValuesMode: string | null
   /** `:SUGGEST:`. Strict inequality with the literal "false"; absent means true. */
   propSuggest: boolean | null

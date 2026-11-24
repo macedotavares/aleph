@@ -30,7 +30,9 @@ import {
   setBlockNote,
   setTaskState,
   updateBlock,
+  updatePropertyDefinition,
 } from '../services/blocks.js'
+import { createSourceSearch } from '../services/node-sources.js'
 import { removeValue, restoreRemovedValue } from '../services/value-removal.js'
 import type { Ctx } from '../services/context.js'
 import { setCodeHeader } from '../services/code-blocks.js'
@@ -247,6 +249,21 @@ describe('an index opened without a load is the one a rebuild makes', () => {
     })
     expect(path).toBe('kept')
     expectSame(kept, rebuilt)
+  })
+
+  it('after a field takes nodes and a node made in its cell is picked twice', () => {
+    const { path, kept, rebuilt } = session(ctx => {
+      const crew = createPropertyDefinition(ctx, 'crew', 'free', true)
+      updatePropertyDefinition(ctx, crew.id, { valuesMode: 'nodes' })
+      createSourceSearch(ctx, crew.id)
+      // A node with no row: its places are the two values.
+      const made = createBlock(ctx, 'Mercury', null, null, 'a0').block.id
+      addPropertyValue(ctx, { id: 'n1', blockId: STEP, propertyId: crew.id }, 'Mercury', made)
+      addPropertyValue(ctx, { id: 'n2', blockId: PROJECT, propertyId: crew.id }, 'Mercury', made)
+    })
+    expect(path).toBe('kept')
+    expectSame(kept, rebuilt)
+    expect(kept.file).toContain(':TYPE: free\n:MULTI: true\n:VALUES: nodes\n')
   })
 
   it('after a row saved with its text ending in a space, the caret still in it (2026-11-14)', () => {

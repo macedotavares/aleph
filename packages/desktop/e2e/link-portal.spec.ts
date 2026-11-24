@@ -147,8 +147,9 @@ ${drawer('00000000-0000-0000-0000-000000000005')}*** company
 :PROPERTIES:
 :ID: ${PEOPLE}
 :CREATED: ${STAMP}
-:TYPE: search-result
+:TYPE: free
 :MULTI: false
+:VALUES: nodes
 :INVERSE: People
 :END:
 `

@@ -43,9 +43,9 @@ const SOURCE =
   h(2, 'Tags', '00000000-0000-0000-0000-000000000004') +
   h(3, 'empresa', 'tn000000-0000-4000-a000-000000000020') +
   h(4, 'Template', 'tn000000-0000-4000-a000-000000000021', ':KIND: template\n') +
-  h(5, '', TEMPLATE_SEARCH, query({ kind: 'property', key: 'company', op: 'eq', values: [{ type: 'search-result', raw: 'This node', refBlockId: THIS_NODE }] })) +
+  h(5, '', TEMPLATE_SEARCH, query({ kind: 'property', key: 'company', op: 'eq', values: [{ type: 'free', raw: 'This node', refBlockId: THIS_NODE }] })) +
   h(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
-  h(3, 'company', COMPANY, ':TYPE: search-result\n:MULTI: false\n')
+  h(3, 'company', COMPANY, ':TYPE: free\n:MULTI: false\n:VALUES: nodes\n')
 
 async function withWorkspace(fn: (ctx: Ctx) => Promise<void>): Promise<void> {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-this-node-'))

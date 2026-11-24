@@ -1960,7 +1960,7 @@ function holderRefs(ctx: Ctx, blockId: string): HolderRef[] {
   return (
     rawAll(
       ctx,
-      `SELECT bp.key, bp.property_id, b.id, p.id
+      `SELECT bp.key, bp.property_id, b.id, p.id, bpv.ref_block_id = ?
          FROM (SELECT id FROM block_property_values WHERE ref_block_id = ?
                UNION SELECT id FROM block_property_values WHERE ref_block_id IN (${VALUE_BLOCKS_MENTIONING_SQL})
                ${days}) held
@@ -1978,10 +1978,11 @@ function holderRefs(ctx: Ctx, blockId: string): HolderRef[] {
       blockId,
       blockId,
       blockId,
+      blockId,
       ...(dayDate === null ? [] : [dayDate, dayDate, dayDate]),
       LIBRARY_BLOCK_ID,
-    ) as Array<[string, string, string, string]>
-  ).map(([key, propertyId, holder, placement]) => ({ key, propertyId, blockId: holder, placementId: placement }))
+    ) as Array<[string, string, string, string, number | null]>
+  ).map(([key, propertyId, holder, placement, direct]) => ({ key, propertyId, blockId: holder, placementId: placement, direct: direct === 1 }))
 }
 
 /** A holder of a field naming a block, as `holderRefs` lists it. */
@@ -1990,6 +1991,14 @@ interface HolderRef {
   propertyId: string
   blockId: string
   placementId: string
+  /** The value names the block itself; false for a value that mentions it beside other words, and for a Date value covering a day. */
+  direct: boolean
+}
+
+/** The section each holder is listed under: its field's, when its value names the block itself. A value that mentions the block beside other words stays in References (docs/plans/one-field-type-for-writing.md). */
+function sectionsOf(ctx: Ctx, refs: readonly HolderRef[]): Array<string | null> {
+  const names = holderSections(ctx.db, refs)
+  return refs.map((r, i) => (r.direct ? (names[i] ?? null) : null))
 }
 
 /**
@@ -2062,7 +2071,7 @@ function placesWindows(ctx: Ctx, places: readonly string[], windows: readonly Wi
 /** "Appears as" a field named `name`: its holders' places, one per holder and value, those its setting lists in no section. */
 function fieldPlaces(ctx: Ctx, blockId: string, name: string): string[] {
   const refs = holderRefs(ctx, blockId)
-  const sections = holderSections(ctx.db, refs)
+  const sections = sectionsOf(ctx, refs)
   return refs.filter((r, i) => r.key === name && sections[i] === null).map((r) => r.placementId)
 }
 
@@ -2075,7 +2084,7 @@ function fieldPlaces(ctx: Ctx, blockId: string, name: string): string[] {
  */
 function namedSections(ctx: Ctx, blockId: string): Array<{ name: string; propertyIds: string[]; places: string[] }> {
   const refs = holderRefs(ctx, blockId)
-  const names = holderSections(ctx.db, refs)
+  const names = sectionsOf(ctx, refs)
   const sections: Array<{ name: string; propertyIds: string[]; places: string[]; holders: Set<string> }> = []
   refs.forEach((r, i) => {
     const name = names[i]
@@ -2261,7 +2270,7 @@ export function getBlockReferences(
   // The holders of a field with an inverse name are listed in its section
   // under the block's Properties (`getInverseRelations`), not here.
   const refs = holderRefs(ctx, blockId)
-  const sections = holderSections(ctx.db, refs)
+  const sections = sectionsOf(ctx, refs)
   const allProps = refs.filter((_, i) => sections[i] === null)
 
   // Group by property name, each group's page built for it alone.

@@ -244,7 +244,7 @@ test('a Date set by a system variable shows it live and writes nothing; a Date d
     await expect(settingRow(page, 'Type').locator('.settings-row-value')).toHaveText('Date')
     await expect(settingRow(page, 'Set by').locator('.settings-row-value')).toHaveText('Block created')
     await settingRow(page, 'Type').locator('.settings-row-value').click()
-    await expect(page.locator('.settings-popover .settings-popover-item')).toHaveText(['Free', 'Number', 'Date', 'Boolean', 'Search result'])
+    await expect(page.locator('.settings-popover .settings-popover-item')).toHaveText(['Free', 'Number', 'Date', 'Boolean'])
     await page.keyboard.press('Escape')
 
     // A Date the user sets: Set by · You, with Multi and a Default that

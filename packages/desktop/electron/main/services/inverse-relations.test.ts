@@ -84,4 +84,29 @@ describe('inverse relations', () => {
       // And the file loads back to itself.
       withCtx((again) => expect(serializeWorkspace(again.db)).toBe(after), after)
     }))
+
+  // A Free field's value names its node when it is one mention; with words
+  // beside the mention it only mentions it (docs/plans/one-field-type-for-writing.md).
+  it('lists under the name a holder whose value is the node itself, and leaves one that mentions it beside words in References', () => {
+    const WONG = 'ir000000-0000-4000-a000-000000000021'
+    const A_FILM = 'ir000000-0000-4000-a000-000000000022'
+    const ANOTHER = 'ir000000-0000-4000-a000-000000000023'
+    const DIRECTOR = 'ir000000-0000-4000-a000-000000000024'
+    const films = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Wong
+${drawer(WONG)}*** A film
+${drawer(A_FILM, `:director: Directed by [[id:${WONG}][Wong]]\n`)}*** Another film
+${drawer(ANOTHER, `:director: [[id:${WONG}][Wong]]\n`)}** Properties
+${drawer('00000000-0000-0000-0000-000000000005')}*** director
+${drawer(DIRECTOR, ':TYPE: free\n:MULTI: false\n:INVERSE: Films\n')}`
+    withCtx((ctx) => {
+      const sections = getInverseRelations(ctx, WONG)
+      expect(sections.map((s) => s.name)).toEqual(['Films'])
+      expect(sections[0]!.entries.map((e) => e.block.id)).toEqual([ANOTHER])
+      const refs = getBlockReferences(ctx, WONG, 50, 0, 50, 0, 50, 0, null)
+      expect(refs.appearsAsProperty.map((g) => g.propertyId)).toEqual([DIRECTOR])
+      expect(refs.appearsAsProperty[0]!.entries.map((e) => e.block.id)).toEqual([A_FILM])
+    }, films)
+  })
 })

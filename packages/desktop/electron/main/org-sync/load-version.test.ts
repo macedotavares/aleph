@@ -76,7 +76,9 @@ import { listOrgFiles, readOrgTexts } from '../workspace-folder.js'
 // from its holders when its id holds no time, and a value written whole on its
 // line as its holder (org-sync/unheaded-time.ts): a load before it gave each
 // the load's own time. The corpus's Meeting gained a value of each kind.
-const RECORDED = { version: 27, digest: '46b7b4c795bcc2ca' }
+// Version 28 reads a field's `:VALUES: nodes`, which a load before it read as
+// freeform (docs/plans/one-field-type-for-writing.md); the corpus's `crew`.
+const RECORDED = { version: 28, digest: '8ef207f2dcaf652b' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 

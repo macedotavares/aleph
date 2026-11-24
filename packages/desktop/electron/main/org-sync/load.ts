@@ -10,7 +10,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
-import { DEFAULT_LIBRARY_SETTINGS, TRAIL_KIND, generateKeyBetween, hostTimeZone, newBlockId, yearBlockId, monthBlockId, dayBlockId, dateOfId, normalTagColor, readDayHeading, readMonthHeading, readYearHeading, zonedInstant } from '@aleph/shared'
+import { DEFAULT_LIBRARY_SETTINGS, TRAIL_KIND, generateKeyBetween, hostTimeZone, newBlockId, yearBlockId, monthBlockId, dayBlockId, dateOfId, normalTagColor, readDayHeading, readMonthHeading, readValuesMode, readYearHeading, zonedInstant } from '@aleph/shared'
 import { ANCHOR_LABELS, seedIfNeeded } from '../db/seed.js'
 import { statement } from '../db/statements.js'
 import { recordIndexZone } from '../org-file-state.js'
@@ -421,9 +421,9 @@ export function writeDefinitions(db: Database, definitions: readonly DefinitionH
     const multi = block.propMulti ?? true
     // Absent :VALUES: means freeform and absent :SUGGEST: means true — the
     // pair that reproduces what every property did before the flags existed.
-    // An unrecognised :VALUES: falls back to freeform: the safe direction is
-    // the one that accepts what the user types.
-    const valuesMode = block.propValuesMode === 'fixed' ? 'fixed' : 'freeform'
+    // An unknown :VALUES: reads as freeform: the safe direction is the one
+    // that accepts what the user types.
+    const valuesMode = readValuesMode(block.propValuesMode)
     const suggestSaved = block.propSuggest ?? true
     // Its default (FD4), as the drawer holds it.
     insertDef.run(defId, ptype, multi ? 1 : 0, valuesMode, suggestSaved ? 1 : 0, block.propDefault, setBy, block.propInverse, block.propPartOf ? 1 : 0, block.propFromParent ? 1 : 0, createdAt, updatedAt)

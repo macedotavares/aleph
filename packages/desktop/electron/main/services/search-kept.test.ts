@@ -44,7 +44,7 @@ afterEach(() => {
   rmSync(dir, { recursive: true, force: true })
 })
 
-const node = (id: string, raw = 'a node') => ({ type: 'search-result' as const, raw, refBlockId: id })
+const node = (id: string, raw = 'a node') => ({ type: 'free' as const, raw, refBlockId: id })
 
 /** A query of every kind of clause, and where its search node sits; a window of 2 runs most lists past it. */
 const QUERIES: Array<[name: string, filter: FilterNode, limit?: number | undefined, under?: string]> = [

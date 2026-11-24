@@ -16,8 +16,8 @@ import { join } from 'node:path'
 import { openDatabase } from '../db/index.js'
 import { getOptionsContainer, getPropertyDefinition, updatePropertyDefinition } from '../services/blocks.js'
 import { getSearchQuery, setSearchQuery } from '../services/search.js'
-import { createSourceSearch } from '../services/search-result-sources.js'
-import { PROPERTY_TYPE_CAPABILITIES, optionsApply, suggestionsApply } from '@aleph/shared'
+import { createSourceSearch } from '../services/node-sources.js'
+import { PROPERTY_TYPE_CAPABILITIES, effectiveValuesMode, nodesApply, optionsApply, readValuesMode, relationsApply, suggestionsApply } from '@aleph/shared'
 import type { Ctx } from '../services/context.js'
 import type { FilterNode } from '@aleph/shared'
 import { loadWorkspace } from './load.js'
@@ -301,7 +301,7 @@ describe('declaring a property fixed, and taking it back', () => {
 })
 
 
-describe('a search result (docs/plans/property-types.md)', () => {
+describe('a field whose values are nodes (docs/plans/one-field-type-for-writing.md)', () => {
   /** The search nodes directly under a definition, with their titles. */
   function sources(db: ReturnType<typeof openDatabase>, defId: string) {
     return db
@@ -312,9 +312,9 @@ describe('a search result (docs/plans/property-types.md)', () => {
       .all(defId) as Array<{ id: string; title: string }>
   }
 
-  /** The type, then its source search, as choosing Search result writes them. */
-  function chooseSearchResult(ctx: ReturnType<typeof ctxFor>, defId: string, filter: FilterNode | null = null) {
-    updatePropertyDefinition(ctx, defId, { type: 'search-result' })
+  /** The Values choice, then its source search, as choosing Nodes writes them. */
+  function chooseNodes(ctx: ReturnType<typeof ctxFor>, defId: string, filter: FilterNode | null = null) {
+    updatePropertyDefinition(ctx, defId, { valuesMode: 'nodes' })
     const made = createSourceSearch(ctx, defId)
     if (made && filter) setSearchQuery(ctx, made.block.id, { filter })
     return made
@@ -325,7 +325,7 @@ describe('a search result (docs/plans/property-types.md)', () => {
     const { made, found, def, container } = withDb((db) => {
       loadWorkspace(db, SOURCE)
       const ctx = ctxFor(db)
-      const made = chooseSearchResult(ctx, NOTES)
+      const made = chooseNodes(ctx, NOTES)
       return {
         made,
         found: sources(db, NOTES).map((s) => ({ ...s, query: getSearchQuery(ctx, s.id) })),
@@ -336,7 +336,7 @@ describe('a search result (docs/plans/property-types.md)', () => {
     expect(made).toMatchObject({ block: { kind: 'search', content: '' }, placement: { parentId: NOTES } })
     expect(found).toEqual([{ id: made!.block.id, title: '', query: { filter: null } }])
     // No clause yet: any node is a value.
-    expect(def).toMatchObject({ type: 'search-result', hasSource: false, sourceTag: null })
+    expect(def).toMatchObject({ type: 'free', valuesMode: 'nodes', hasSource: false, sourceTag: null })
     expect(container).toBeNull()
   })
 
@@ -344,7 +344,7 @@ describe('a search result (docs/plans/property-types.md)', () => {
     const { tagged, untagged } = withDb((db) => {
       loadWorkspace(db, SOURCE)
       const ctx = ctxFor(db)
-      const made = chooseSearchResult(ctx, NOTES, TAGGED_PROJECT)
+      const made = chooseNodes(ctx, NOTES, TAGGED_PROJECT)
       const tagged = getPropertyDefinition(ctx, NOTES)
       setSearchQuery(ctx, made!.block.id, { filter: { kind: 'all', children: [{ kind: 'task', state: 'todo' }] } })
       return { tagged, untagged: getPropertyDefinition(ctx, NOTES) }
@@ -357,7 +357,7 @@ describe('a search result (docs/plans/property-types.md)', () => {
     const { second, count } = withDb((db) => {
       loadWorkspace(db, SOURCE)
       const ctx = ctxFor(db)
-      chooseSearchResult(ctx, NOTES)
+      chooseNodes(ctx, NOTES)
       return { second: createSourceSearch(ctx, NOTES), count: sources(db, NOTES).length }
     })
     expect(second).toBeNull()
@@ -367,29 +367,47 @@ describe('a search result (docs/plans/property-types.md)', () => {
   it('survives the org file', () => {
     const { def, text } = withDb((db) => {
       loadWorkspace(db, SOURCE)
-      chooseSearchResult(ctxFor(db), NOTES, TAGGED_PROJECT)
+      chooseNodes(ctxFor(db), NOTES, TAGGED_PROJECT)
       const text = serializeWorkspace(db)
       loadWorkspace(db, text)
       return { def: getPropertyDefinition(ctxFor(db), NOTES), text }
     })
-    expect(text).toMatch(/:TYPE: search-result\n/)
+    expect(text).toMatch(/:TYPE: free\n:MULTI: false\n:VALUES: nodes\n/)
     expect(text).not.toMatch(/:VALUES: tagged/)
-    expect(def).toMatchObject({ type: 'search-result', sourceTag: 'project', hasSource: true })
+    expect(def).toMatchObject({ type: 'free', valuesMode: 'nodes', sourceTag: 'project', hasSource: true })
   })
 
-  it('reads the searches only while the type is search result, and keeps them across a retype', () => {
+  it('reads the searches only while Values is nodes, and keeps them across a change of choice', () => {
     const { asText, back, again, fixed } = withDb((db) => {
       loadWorkspace(db, SOURCE)
       const ctx = ctxFor(db)
-      chooseSearchResult(ctx, NOTES, TAGGED_PROJECT)
-      const asText = updatePropertyDefinition(ctx, NOTES, { type: 'free' })
-      const back = updatePropertyDefinition(ctx, NOTES, { type: 'search-result' })
+      chooseNodes(ctx, NOTES, TAGGED_PROJECT)
+      const asText = updatePropertyDefinition(ctx, NOTES, { valuesMode: 'freeform' })
+      const back = updatePropertyDefinition(ctx, NOTES, { valuesMode: 'nodes' })
       return { asText, back, again: createSourceSearch(ctx, NOTES), fixed: getPropertyDefinition(ctx, STATUS) }
     })
     expect(asText).toMatchObject({ hasSource: false, sourceTag: null })
     expect(back).toMatchObject({ hasSource: true, sourceTag: 'project' })
     expect(again).toBeNull()
     expect(fixed).toMatchObject({ hasSource: false, sourceTag: null })
+  })
+
+  it('keeps `:VALUES: nodes` and the search under a field retyped to Number and back', () => {
+    const { asNumber, numberText, back, searches } = withDb((db) => {
+      loadWorkspace(db, SOURCE)
+      const ctx = ctxFor(db)
+      chooseNodes(ctx, NOTES, TAGGED_PROJECT)
+      const asNumber = updatePropertyDefinition(ctx, NOTES, { type: 'number' })
+      const numberText = serializeWorkspace(db)
+      loadWorkspace(db, numberText)
+      const back = updatePropertyDefinition(ctxFor(db), NOTES, { type: 'free' })
+      return { asNumber, numberText, back, searches: sources(db, NOTES).length }
+    })
+    // Kept, and read as freeform while the type takes no nodes.
+    expect(asNumber).toMatchObject({ type: 'number', valuesMode: 'nodes', hasSource: false, sourceTag: null })
+    expect(numberText).toMatch(/:TYPE: number\n:MULTI: false\n:VALUES: nodes\n/)
+    expect(back).toMatchObject({ type: 'free', valuesMode: 'nodes', hasSource: true, sourceTag: 'project' })
+    expect(searches).toBe(1)
   })
 })
 
@@ -416,16 +434,26 @@ describe('which types the declarations bind on', () => {
     expect(suggestionsApply('date')).toBe(false)
   })
 
-  it('does not bind on a search result, whose search is its value set', () => {
-    expect(optionsApply('search-result')).toBe(false)
-    expect(suggestionsApply('search-result')).toBe(false)
+  it('takes nodes on Free alone, and a choice that doesn\'t apply reads as freeform', () => {
+    expect(nodesApply('free')).toBe(true)
+    expect(nodesApply('number')).toBe(false)
+    expect(effectiveValuesMode('number', 'nodes')).toBe('freeform')
+    expect(readValuesMode('tagged')).toBe('freeform')
+    // The search says what a Nodes cell offers.
+    expect(suggestionsApply('free', 'nodes')).toBe(false)
+  })
+
+  it('names the other side for every Free field, and for fixed options', () => {
+    expect(relationsApply('free', 'freeform')).toBe(true)
+    expect(relationsApply('number', 'freeform')).toBe(false)
+    expect(relationsApply('number', 'fixed')).toBe(true)
   })
 
   it('covers every primitive type', () => {
     // A new type added to PrimitiveType has to make this choice explicitly
     // rather than inheriting whatever the lookup happens to return.
     expect(Object.keys(PROPERTY_TYPE_CAPABILITIES).sort()).toEqual(
-      ['boolean', 'date', 'free', 'number', 'search-result'],
+      ['boolean', 'date', 'free', 'number'],
     )
   })
 

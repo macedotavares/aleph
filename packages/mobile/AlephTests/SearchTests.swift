@@ -95,7 +95,7 @@ private let graph: GraphSnapshot = {
         roots: Roots(home: HOME, library: LIBRARY, calendar: CALENDAR, tags: TAGS, pinned: []),
         days: ["2026-11-19": DAY], tags: ["colega": Tag(id: COLEGA, color: nil, extends: nil)],
         fields: [
-            PROJECTO: Field(name: "projecto", type: "search-result", multi: false),
+            PROJECTO: Field(name: "projecto", type: "free", multi: false),
             PRAZO: Field(name: "prazo", type: "date", multi: false),
         ],
         nodes: nodes
