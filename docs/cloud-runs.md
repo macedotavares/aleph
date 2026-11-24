@@ -37,6 +37,20 @@ the app. The machine: 4 cores of a 2.1 GHz Xeon, 16 GB, Linux, as root.
   `app.asar.unpacked/node_modules/onnxruntime-node/bin/napi-v6/` holding
   `darwin` alone, since the exclusions moved under `mac.files`.
 
+**Checked on the Mac, 2026-11-24 evening** (main at a901e60e, a scratch build):
+
+- The Mac's build packed the whole folder once the exclusions moved under
+  `mac.files` (src, electron, e2e, audit and scripts: 1,407 files, 12.6 MB
+  more in `app.asar`): a platform's list holding exclusions alone packs
+  everything. a089be9a repeats the top-level list in `mac.files`; the bundle
+  then holds main's files exactly, onnxruntime's `darwin` alone.
+- Fixed: `take-away.test.ts` (94350314) and `adhoc-properties.spec.ts`
+  (a901e60e). The site's halo test is open, with the site.
+- Pass on the Mac: `at-key`, `undo-gestures`, `selection`, `rows-clipboard`,
+  `mac-text-keys`, `custom-shortcuts`, `history`, `progressive-expand`
+  (126 tests), then `welcome`, `workspace-vault`, `adhoc-properties` and the
+  four below (36). The four are the cloud's.
+
 ### Unit tests and type checks
 
 | Run | Took | Result |
@@ -133,9 +147,9 @@ isn't is new, and is the run's to report.
 
 #### Any machine
 
-- adhoc-properties.spec.ts › is offered as Create property from …, and picking it binds
+- adhoc-properties.spec.ts › is offered as Create property from …, and picking it binds (fixed, a901e60e: a later run that shows it reports it)
 
-#### To check on the Mac
+#### The cloud's: checked on the Mac, where they pass
 
 - graph-drag.spec.ts › a tooltip over a node at the bottom-right corner stays inside the window
 - selection.spec.ts › a text drag past its line's start stays the text's, and one into the next row sweeps rows
