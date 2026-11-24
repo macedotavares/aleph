@@ -61,7 +61,10 @@ async function expand(page: Page, text: string) {
   await page.waitForTimeout(400)
 }
 
-const EXPECTED = ['Type', 'Multi', 'Values', 'Suggest saved', 'Fill from the parent', 'Default']
+// `status` is a Free field, so its other side's two rows show between Multi
+// and Values: every Free field can name its node in a value
+// (docs/plans/one-field-type-for-writing.md, section 1 and decision 9).
+const EXPECTED = ['Type', 'Multi', 'Listed on the value as', 'A task is part of its status', 'Values', 'Suggest saved', 'Fill from the parent', 'Default']
 
 test.describe('a property definition shows the same settings everywhere', () => {
   test('under the Properties anchor, hoisted, and inside a tag', async () => {
