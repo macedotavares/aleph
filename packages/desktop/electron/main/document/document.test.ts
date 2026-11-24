@@ -338,9 +338,10 @@ describe('the document (EA13a)', () => {
   })
 
   it('makes the same document from the same files, loaded a day apart', async () => {
-    // A field's value its holder names by link alone has no heading in the
-    // files, so no times: each load gives it the load's own (found in
-    // EA13d: a new computer's join rewrote 407 of showoff's blocks).
+    // A field's value an older file's holder names by link alone has no
+    // heading, so no times: a load that gave it the load's own made two
+    // documents of one file (found in EA13d: a new computer's join rewrote
+    // 407 blocks). The load dates it from its holder (`namedTime`).
     const VALUE = '69629186-a4b0-4fd0-812c-1c58dcbd852c'
     const drawer = (id: string, more = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: [2026-05-29 Fri 20:40]\n${more}:END:\n`
     const source = `* Root

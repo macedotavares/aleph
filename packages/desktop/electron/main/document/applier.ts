@@ -44,7 +44,6 @@ import { fieldRowId, settleStoredSources } from '../services/tag-fields.js'
 import { settleTrashHeld } from '../services/trash-held.js'
 import { applyLibraryView } from '../services/views.js'
 import { settingsFromIndex } from '../workspace-settings.js'
-import { unheadedTime } from '../org-sync/unheaded-time.js'
 import type { Loro } from './loro.js'
 import { NOT_KEPT, OWN, SETTINGS, SETTINGS_BY_TABLE, ownerOf, type BlockRecord, type DocumentReader, type OwnValue, type SettingsRow, type SettingsTable } from './reader.js'
 import type { BucketStore, Projection } from './store.js'
@@ -290,10 +289,7 @@ export class Applier {
       const rec = written.get(id)!
       relabelRename(db, id, was.content, fill(id), typeof rec.own['kind'] === 'string' ? rec.own['kind'] : null, now)
     }
-    // A block with no heading the row made took no time from the record:
-    // its holders' fields come after (`unheadedTime`).
-    const undated: string[] = []
-    for (const [id, rec] of written) if (this.writeRow(id, rec, fill(id), tagName)) undated.push(id)
+    for (const [id, rec] of written) this.writeRow(id, rec, fill(id), tagName)
     const fieldsWritten: string[] = []
     const tagged: string[] = []
     // The nodes the values written named, before and after: a field holding
@@ -305,10 +301,6 @@ export class Applier {
       this.writeHidden(id, (rec.own['hidden'] as string[] | undefined) ?? [], now)
       this.writeDeclined(id, (rec.own['templateDeleted'] as string[] | undefined) ?? [], now)
       if (this.writeFields(id, rec, tagName, contentOf, now, named)) fieldsWritten.push(id)
-    }
-    for (const id of undated) {
-      const made = unheadedTime(db, id)
-      if (made !== null) statement(db, 'UPDATE blocks SET created_at = ?, updated_at = ? WHERE id = ?').run(made, made, id)
     }
 
     // The trash, which says whether a day holds a row and which of two tags
@@ -439,13 +431,8 @@ export class Applier {
     })
   }
 
-  /**
-   * The block's own row, where any column reads differently. True when it
-   * made a row the record and the id give no time to: a value's block with
-   * no heading whose id holds none, which its holders date once their
-   * fields are written.
-   */
-  private writeRow(id: string, rec: BlockRecord, content: string, tagName: (id: string) => string): boolean {
+  /** The block's own row, where any column reads differently. */
+  private writeRow(id: string, rec: BlockRecord, content: string, tagName: (id: string) => string): void {
     const db = this.db
     const had = statement(db, 'SELECT * FROM blocks WHERE id = ?').get(id) as Record<string, string | number | null> | undefined
     const row: Record<string, string | number | null> = {
@@ -464,22 +451,21 @@ export class Applier {
       if (TIME_KEYS.has(key) && had !== undefined && typeof had[column] === 'number' && minute(had[column] as number) === v) row[column] = had[column]!
       else row[column] = v as string | number
     }
-    // A block with no heading, a field's value its holders' lines name, has
-    // no times in the document: it keeps the ones it has, and a new one takes
-    // what a load of the files gives it, its id's (../org-sync/unheaded-time.ts).
-    let undated = false
+    // Every block the files write has its times, a value's heading too
+    // (docs/plans/fields-as-rows.md). A record with none, which a build
+    // before it wrote for a value with no heading, keeps the times the block
+    // has, and a new one takes its id's, as a load of a heading with no
+    // `:CREATED:` does.
     if (row['created_at'] === null) {
       if (had !== undefined) {
         row['created_at'] = had['created_at']!
         row['updated_at'] ??= had['updated_at']!
       } else {
-        const made = createdOfId(id)
-        undated = made === null
-        row['created_at'] = made ?? Date.now()
+        row['created_at'] = createdOfId(id) ?? Date.now()
       }
     }
     row['updated_at'] ??= row['created_at']!
-    if (had !== undefined && Object.entries(row).every(([c, v]) => had[c] === v)) return false
+    if (had !== undefined && Object.entries(row).every(([c, v]) => had[c] === v)) return
     const cols = Object.keys(row)
     if (had === undefined) {
       db.prepare(`INSERT INTO blocks (id, ${cols.join(', ')}) VALUES (@id, ${cols.map(c => `@${c}`).join(', ')})`).run({ id, ...row })
@@ -487,7 +473,6 @@ export class Applier {
       const changed = cols.filter(c => had[c] !== row[c])
       db.prepare(`UPDATE blocks SET ${changed.map(c => `${c} = @${c}`).join(', ')} WHERE id = @id`).run({ id, ...Object.fromEntries(changed.map(c => [c, row[c]])) })
     }
-    return undated
   }
 
   /** A block's tags written again where they read differently; true when it gained one. */

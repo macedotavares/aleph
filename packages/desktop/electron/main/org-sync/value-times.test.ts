@@ -1,11 +1,14 @@
 // A field's value keeps its time across every read of its file (the backlog's
-// item of 2026-11-24, docs/engine.md, Times, ids and the drawer). A value
-// typed in a field is a line in its holder's drawer, with no drawer of its
-// own: a load reads its time from its id, a UUIDv7 holding the moment it was
-// made. A value whose id holds no time takes its earliest holder's
-// `:CREATED:`, which it can't be older than; a value written whole on its
-// line, whose block the load makes again, its holder's. A value whose
-// `:KIND: value` heading carries its times keeps them, as any heading does.
+// item of 2026-11-24, docs/engine.md, Times, ids and the drawer). Aleph
+// writes every value's heading, with its times, since
+// docs/plans/fields-as-rows.md; these files are older ones, a value typed in
+// a field a line in its holder's drawer, with no drawer of its own. A load
+// reads its time from its id, a UUIDv7 holding the moment it was made. A
+// value whose id holds no time takes its earliest holder's `:CREATED:`, which
+// it can't be older than (`namedTime` in load.ts); a value written whole on
+// its line, whose block the load makes again, its holder's. A value whose
+// heading carries its times keeps them, as any heading does, and the save
+// after a load writes each value's heading with the time the load gave it.
 // Before this, each read gave such a value the read's own time, so after any
 // sync, edit outside Aleph or rebuild it topped every list of nodes edited
 // last.
