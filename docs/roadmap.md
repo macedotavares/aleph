@@ -1602,7 +1602,7 @@ Settled questions, kept here so they aren't relitigated:
   remote embeds, in phase 3, and locally to a copy that remembers its
   source, as template copies do. See
   [Beyond the other tools](#beyond-the-other-tools-2026-10-05). *(2026-10-05)*
-- **Typed links are fields** → a relation is a field of type Search result,
+- **Typed links are fields** → a relation is a field whose values are nodes,
   and `[[id:…]]` gains no relation slot. *(2026-10-05)*
 - **History is git, in app data** → one repo per workspace at
   `workspaces/<key>/history.git`, the workspace folder its work tree, never

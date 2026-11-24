@@ -1108,11 +1108,10 @@ shows them:
 
 | Type | Entry | Check | Fixed options and saved values |
 |---|---|---|---|
-| Free | the row editor: anything a row holds, words, @-mentions, links, files and pictures | none | yes |
+| Free | the row editor: anything a row holds, words, @-mentions, links, files and pictures | none | yes; Values can also be Nodes (§5.5) |
 | Number | the row editor | "Not a number"; search compares numerically | yes |
 | Date | a calendar picker ("Pick a date"): a day, a time of day beside it (digits, the colon placed as you type), and "+ End" a range; or a date in words typed above its month; the value is an Org timestamp, reached from its days by date | none | no |
 | Boolean | a checkbox, stored `true` or `false` | "Not true or false" | no |
-| Search result | a pick from what the definition's search finds, or from any node (nothing typed lists the nodes edited last, 2026-11-24) | none | no; the search is the value set |
 
 A type earns its place when it changes how a value is entered, compared,
 sorted or added up; how a value looks is the renderer's
@@ -1120,7 +1119,9 @@ sorted or added up; how a value looks is the renderer's
 2026-11-17 (your word: a field called Text left you to guess it holds
 pictures too); its bullet is Fluent's shapes, a circle behind a square,
 where Text's was a T, and the file writes `:TYPE: free`. A type Aleph
-doesn't know is kept as written and treated as Free, its bullet Free's. A URL in any text is a link, and a
+doesn't know is kept as written and treated as Free, its bullet Free's.
+Search result was a type from 2026-09-29 to 2026-11-24, when it became
+Free's Values choice Nodes (`docs/plans/one-field-type-for-writing.md`). A URL in any text is a link, and a
 file attached to a block is content — an attachment (§4.2a). A setting that
 doesn't apply to a type is kept and not enforced. A Date has no setting of
 its own: every Date value's picker offers a time beside the day, and holds
@@ -1239,8 +1240,8 @@ The setting is the tag's own: a tag that extends it doesn't take it on.
 under its Colour row, and kept on the tag block as `:EXTENDS: task`, by name,
 several space-separated. A child tag has its parents' fields and templates,
 through any number of levels. Its blocks count as the parents' wherever a tag
-stands for a set of blocks: a search's tag clause (and so a Search result
-property scoped to the parent), "Tagged with this", the Tags outline's count
+stands for a set of blocks: a search's tag clause (and so a Nodes field
+scoped to the parent), "Tagged with this", the Tags outline's count
 and the field picker's "on N #tag blocks". A block's chips and bullet show
 only the tags it carries.
 
@@ -1321,11 +1322,14 @@ than the accent, so a page of tagged rows stays readable
 
 **Inverse relations** (since 2026-10-19,
 `docs/plans/part-of-and-inverse.md`): a field whose values are nodes
-(search result, or fixed options) can be "Listed on the value as" a name,
+(any Free field, or fixed options) can be "Listed on the value as" a name,
 set on its definition's rows and kept as `:INVERSE: People` last in its
 drawer. The node its values point at lists the holders under that name, in
 a section of its own, each a row, two fields of one name in one section;
-the holders leave References' "Appears as". On a page the sections sit
+the holders leave References' "Appears as". A holder is listed under the
+field's name when its value names the node itself: a pick, an option, or a
+value that is one mention. A value with words beside a mention stays under
+Appears as (2026-11-24). On a page the sections sit
 below the content, above References, under the heading Relations (since
 2026-11-17); under an open row, under its Properties.
 
@@ -1365,7 +1369,7 @@ its settings, rows with a hollow `◦` bullet:
 
 - **Type**: one of the types in §5.3 (default Free).
 - **Multi**: Single or Multiple (default Multiple).
-- **Values**: Freeform or Fixed options (default Freeform).
+- **Values**: Freeform, Fixed options or, on a Free field, Nodes (default Freeform).
 - **Suggest saved**: On or Off (default On).
 - **Default** (FD4): what a block takes when a tag binding the field is
   added and it has no value: None or a system variable for a Date (Block
@@ -1394,9 +1398,10 @@ its settings, rows with a hollow `◦` bullet:
   disc follows when the write answers. Kept as `:FROM_PARENT: t` on the
   definition, written only when on.
 
-Values and Suggest saved show for Text and Number only; Set by for a Date;
-Multi and Default not for a field set by a variable, and Default not for a
-Search result. A row
+Values shows for Free and Number, Suggest saved for both while Values isn't
+Nodes; Set by for a Date; Multi and Default not for a field set by a
+variable, and Default not while Values is Nodes. Listed on the value as and
+the part-of switch show for every Free field and for fixed options. A row
 under Properties is always a definition and can't be moved out; a duplicate
 name says "Another property has this name", and the row left on it goes back to the name it
 had (since 2026-11-13); a definition left empty is trashed. Its
@@ -1438,9 +1443,9 @@ the pick opens the list of the other options under it (since 2026-11-18):
 Escape or a second click closes it. The pill stays selected meanwhile, so
 typing and Backspace keep their meaning.
 
-**Search result** (`:TYPE: search-result`) makes each value a node that the
-definition's search finds: its search-node children, read only under this
-type. Choosing the type writes an empty search under the definition with
+**Nodes** (`:VALUES: nodes`, on a Free field) makes each value a node that
+the definition's search finds: its search-node children, read while Values
+is Nodes. Choosing Nodes writes an empty search under the definition with
 its panel open, where any search is built, about tags or anything else
 (2026-10-13; it used to ask for a tag and write "Nodes tagged <tag>"). A
 search with no clause, like no search at all, narrows nothing: any node is
@@ -1458,7 +1463,7 @@ starts on the field's own first match, or on it when there is none
 node with it; `New "Mercury"` with no search, a plain node filed in the
 Library as a link target; nothing when the search asks for no tag.
 
-In a cell that keeps only a pick (Fixed options, Search result) the field's
+In a cell that keeps only a pick (Fixed options, Nodes) the field's
 list is the one picker: `@` opens no mention list, and a leading `@` is no
 part of the typed name.
 
@@ -1477,8 +1482,8 @@ letters typed to find the pick, and a cell entered empty, make no entry.
 and stays, unenforced, when the setting changes back. Each of its children
 is a source: a leaf gives itself and a child with children gives its
 children. A search node there gives nothing, since its results would make
-the values nodes, which is Search result's job; a search result's own
-searches give up to 200 results each.
+the values nodes, which is Nodes' job; a Nodes field's own searches give
+up to 200 results each.
 
 **Required fields.** The flag belongs to the binding: the word "required" or
 "optional" on the field's row in a tag's `Fields`, where a click flips it.
@@ -1822,7 +1827,7 @@ reorder), "No filters yet. Add one below." when empty, and "+ Tag",
 
 - **Tag**: is one of, is all of, is none of, has a tag, has no tag. A tag
   matches the blocks of every tag that extends it (§5.4).
-- **Property**: by the field's type. Free and Search result take is, is
+- **Property**: by the field's type. Free takes is, is
   not, is one of, is all of, is set, is empty (a node compares by id); Number adds <, ≤,
   >, ≥; Date takes is, is not, <, ≤, >, ≥, is set, is empty, against a day,
   a moment (a day and a time), the live Today or the live Now: "is" matches
@@ -1854,7 +1859,7 @@ reorder), "No filters yet. Add one below." when empty, and "+ Tag",
   The picker offers "This node" and "This node's parent" first (FD2,
   2026-10-09, `docs/plans/fields.md`): the block the search node sits
   under (its first place's parent), and that block's parent, read where it
-  runs. A Search result field's value can be "this node" too ("company is
+  runs. A Free field's value can be "this node" too ("company is
   this node"). In the `:QUERY:` JSON they are `"this"` and
   `"this-parent"` where an id would be; with no such block the clause
   matches nothing.
@@ -2871,8 +2876,8 @@ One row, in order:
   handle.
 - **Bullet**: a glyph that says what the block is: a dot; a diamond for a
   clone, a row of a node with two or more places, its rows and the fields that hold it (§7.4); a magnifier for a search node; a tag outline for a
-  tag; for a field, its type's icon (Free, Number, Date, Boolean, and a
-  filter's narrowing lines for Search result). Tags, fields and search nodes show no clone form.
+  tag; for a field, its type's icon (Free, Number, Date, Boolean; a field whose
+  values are Nodes draws Free's, 2026-11-24). Tags, fields and search nodes show no clone form.
   A faint disc behind the glyph when collapsed with hidden content; a hollow
   `◦` for a definition's settings rows. It takes the accent tint on a tagged
   row, and a second tint on a row copied from a template.
@@ -3581,8 +3586,8 @@ never appears.
 
 On a pill, the menu opens with Edit label and, after it, "Set as <field>"
 for each of the row's fields that accept the pill's node (FD1, 2026-10-09,
-`docs/plans/fields.md`): a Search result whose source finds the node, or
-that has none; a field with fixed options, one of them the node. A field
+`docs/plans/fields.md`): a field whose values are Nodes, whose search
+finds the node or that has none; a field with fixed options, one of them the node. A field
 already holding the node isn't offered. Picking one sets the value (a
 single-valued field's value is replaced), one undo step; the pill stays in
 the text. Aleph guesses nothing: the menu only lists.
@@ -5043,7 +5048,7 @@ FTS5 table with its three triggers.
 | Licence | GPL-3.0-or-later |
 | History (versioning) | Git, one repo per workspace in app data, never shown to the user (2026-10-05) |
 | Embed modes and clones | A clone stays the node; pinned and watched apply to remote embeds and to copies that remember their source (2026-10-05) |
-| Typed links | Fields of type Search result (2026-10-05) |
+| Typed links | Fields of type Search result (2026-10-05); since 2026-11-24, Free fields whose Values are Nodes |
 
 **Open:**
 

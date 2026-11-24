@@ -22,6 +22,8 @@ Shift+Enter under a value that is its node's only place keeps today's behaviour:
 
 ## 2. Decisions already made
 
+*2026-11-24:* "Search result" in this plan reads Values · Nodes on a Free field ([one-field-type-for-writing.md](./one-field-type-for-writing.md)).
+
 1. **How the value is stored.** The value names a new block, W:
    - W has no place in the outline. Its text is `[[id:<node>][<node's name>]]`, and the new row hangs under it.
    - In the file, the holder's drawer line reads `:participantes: [[id:W][Marta]]`. Under the holder sits W's heading, `[[id:Marta][Marta]]` with `:KIND: value`, and its rows under that.

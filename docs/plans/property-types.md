@@ -184,3 +184,10 @@ name Free, everywhere in the project:
 - **History**: the decisions above keep their words, as `docs/archive/`
   does.
 
+## Search result folded into Values (2026-11-24)
+
+Your words, filing it: "what would one allow me to do that the other wouldn't? and what do i gain from the separation?"
+Writing in a field is one type, Free. Its Values choice is Freeform, Fixed options or Nodes.
+Nodes is written `:VALUES: nodes` under `:TYPE: free`, the search under the definition as before.
+The Search result type and its glyph went; such a field draws Free's bullet.
+The plan: [one-field-type-for-writing.md](./one-field-type-for-writing.md).
