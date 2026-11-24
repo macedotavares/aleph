@@ -80,14 +80,14 @@ test('Cmd+Backspace deletes to the start of the line; Cmd+Shift+Backspace delete
   try {
     await gotoSection(page, 'Home')
     await text(page, 'Bravo').click()
-    await page.keyboard.press('Meta+ArrowRight')
+    await page.keyboard.press('ControlOrMeta+ArrowRight')
     await page.keyboard.press('ArrowLeft')
     await page.keyboard.press('ArrowLeft')
-    await page.keyboard.press('Meta+Backspace')
+    await page.keyboard.press('ControlOrMeta+Backspace')
     await expect(text(page, 'vo$')).toBeVisible()
     await expect.poll(() => org(ws.dir)).toContain('*** vo\n')
 
-    await page.keyboard.press('Meta+Shift+Backspace')
+    await page.keyboard.press('ControlOrMeta+Shift+Backspace')
     await expect(text(page, 'vo$')).toHaveCount(0)
     await expect.poll(() => org(ws.dir)).not.toContain('*** vo\n')
     await expect(text(page, 'Alpha$')).toBeVisible()
@@ -113,18 +113,18 @@ ${drawer('00000000-0000-0000-0000-000000000008')}*** Above
   try {
     await gotoSection(page, 'Home')
     await text(page, 'Two lines').click()
-    await page.keyboard.press('Meta+ArrowLeft')
+    await page.keyboard.press('ControlOrMeta+ArrowLeft')
     expect((await caret(page)).lines).toBe(2)
     // Cmd+→: the caret at the end of the first line, where the second starts.
-    await page.keyboard.press('Meta+ArrowRight')
+    await page.keyboard.press('ControlOrMeta+ArrowRight')
     await page.keyboard.press('ArrowDown')
     await expect.poll(async () => (await caret(page)).text).toBe(TWO)
     expect((await caret(page)).line).toBe(1)
 
     // Back at the first line's end, ↑ leaves the row: it is the first line.
-    await page.keyboard.press('Meta+ArrowLeft')
+    await page.keyboard.press('ControlOrMeta+ArrowLeft')
     await page.keyboard.press('ArrowUp')
-    await page.keyboard.press('Meta+ArrowRight')
+    await page.keyboard.press('ControlOrMeta+ArrowRight')
     expect((await caret(page)).text).toBe(TWO)
     await page.keyboard.press('ArrowUp')
     await expect.poll(async () => (await caret(page)).text).toBe('Above')
@@ -139,8 +139,8 @@ test('Cmd+Backspace at the start of a row joins it to the row above', async () =
   try {
     await gotoSection(page, 'Home')
     await text(page, 'Bravo').click()
-    await page.keyboard.press('Meta+ArrowLeft')
-    await page.keyboard.press('Meta+Backspace')
+    await page.keyboard.press('ControlOrMeta+ArrowLeft')
+    await page.keyboard.press('ControlOrMeta+Backspace')
     await expect(text(page, 'AlphaBravo$')).toBeVisible()
   } finally {
     await ws.close()
@@ -153,7 +153,7 @@ test('↑/↓ go through a wrapped row a line at a time and keep the x', async (
   try {
     await gotoSection(page, 'Home')
     await text(page, 'Bravo').click()
-    await page.keyboard.press('Meta+ArrowLeft')
+    await page.keyboard.press('ControlOrMeta+ArrowLeft')
     // Keys pressed faster than a frame: each one moves on from where the
     // last left the caret, the landing on a new row included.
     await page.keyboard.press('ArrowDown')
@@ -172,7 +172,7 @@ test('↑/↓ go through a wrapped row a line at a time and keep the x', async (
     expect((await caret(page)).text).toBe('Delta')
 
     // From "D|elta", ↑ lands on the wrapped row's last line, above the caret.
-    await page.keyboard.press('Meta+ArrowLeft')
+    await page.keyboard.press('ControlOrMeta+ArrowLeft')
     await page.keyboard.press('ArrowRight')
     const from = await caret(page)
     await page.keyboard.press('ArrowUp')
@@ -192,7 +192,7 @@ test('Shift+↑/↓ select the text, then rows', async () => {
   try {
     await gotoSection(page, 'Home')
     await text(page, 'Alpha').click()
-    await page.keyboard.press('Meta+ArrowLeft')
+    await page.keyboard.press('ControlOrMeta+ArrowLeft')
     await page.keyboard.press('Shift+ArrowDown')
     expect((await caret(page)).selection).toBe('Alpha')
     expect(await selectedRows(page)).toEqual([])
@@ -221,7 +221,7 @@ test('the caret going back into a row ends the row selection', async () => {
   try {
     await gotoSection(page, 'Home')
     await text(page, 'Alpha').click()
-    await page.keyboard.press('Meta+ArrowLeft')
+    await page.keyboard.press('ControlOrMeta+ArrowLeft')
     for (let i = 0; i < 3; i++) await page.keyboard.press('Shift+ArrowDown')
     expect(await selectedRows(page)).toEqual(['Alpha', 'Bravo'])
     // The text the first press selected is gone with the hand-off.
@@ -247,7 +247,7 @@ test('Opt+↑/↓ go by paragraph, a row being one', async () => {
   try {
     await gotoSection(page, 'Home')
     await text(page, 'Alpha').click()
-    await page.keyboard.press('Meta+ArrowLeft')
+    await page.keyboard.press('ControlOrMeta+ArrowLeft')
     // A row reached is given its caret a frame after focus: poll.
     await page.keyboard.press('Alt+ArrowDown')
     await expect.poll(() => caret(page)).toMatchObject({ text: 'Alpha', offset: 5 })
@@ -268,7 +268,7 @@ test('Ctrl keeps the Mac text keys: Ctrl+F moves the caret, Ctrl+K and Ctrl+Y cu
   try {
     await gotoSection(page, 'Home')
     await text(page, 'Alpha').click()
-    await page.keyboard.press('Meta+ArrowLeft')
+    await page.keyboard.press('ControlOrMeta+ArrowLeft')
     await page.keyboard.press('Control+f')
     expect(await caret(page)).toMatchObject({ text: 'Alpha', offset: 1 })
     await expect(page.locator('.global-search-modal')).toHaveCount(0)

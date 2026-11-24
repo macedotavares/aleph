@@ -74,7 +74,7 @@ test('a row hoisted from inside a portal opens through its one place, and Back r
     await child.locator('.outline-item-bullet').first().dblclick()
     await expect(page.locator('.hoist-title')).toHaveText('alpha child')
     await expect(page.locator('.breadcrumb-bar .crumb')).toHaveText(['Home', 'Alpha'])
-    await page.keyboard.press('Meta+BracketLeft')
+    await page.keyboard.press('ControlOrMeta+BracketLeft')
     await expect(page.locator('.hoist-title')).toHaveCount(0)
     await expect(page.locator('.section-title', { hasText: 'Home' })).toBeVisible()
   } finally {

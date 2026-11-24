@@ -72,7 +72,7 @@ async function open() {
 
 async function paste(app: ElectronApplication, page: Page, text: string) {
   await app.evaluate(({ clipboard }, t) => clipboard.writeText(t), text)
-  await page.keyboard.press('Meta+v')
+  await page.keyboard.press('ControlOrMeta+v')
   await page.waitForTimeout(500)
 }
 
@@ -85,7 +85,7 @@ test.describe('undo shows what it changed', () => {
       await page.keyboard.press('Tab')
       await page.waitForTimeout(400)
       const marks = marked(page, 400)
-      await page.keyboard.press('Meta+z')
+      await page.keyboard.press('ControlOrMeta+z')
       expect(await marks).toEqual(['Charlie'])
       await page.waitForTimeout(100)
       expect(await caret(page)).toEqual({ text: 'Charlie', offset: 3 })
@@ -105,7 +105,7 @@ test.describe('undo shows what it changed', () => {
       await page.keyboard.press('Enter')
       await page.waitForTimeout(400)
       await expect(editor(page, 'ta four')).toHaveCount(1)
-      await page.keyboard.press('Meta+z')
+      await page.keyboard.press('ControlOrMeta+z')
       await page.waitForTimeout(400)
       expect(await caret(page)).toEqual({ text: 'Delta four', offset: 3 })
     } finally {
@@ -120,7 +120,7 @@ test.describe('undo shows what it changed', () => {
       await caretAt(page, 'Bravo one', 5)
       await paste(ws.app, page, 'x\ny')
       await expect(editor(page, 'Bravox')).toHaveCount(1)
-      await page.keyboard.press('Meta+z')
+      await page.keyboard.press('ControlOrMeta+z')
       await page.waitForTimeout(400)
       expect(await caret(page)).toEqual({ text: 'Bravo one', offset: 5 })
     } finally {
@@ -132,16 +132,16 @@ test.describe('undo shows what it changed', () => {
     const ws = await open()
     try {
       const { page } = ws
-      await editor(page, 'Charlie').click({ modifiers: ['Meta'] })
+      await editor(page, 'Charlie').click({ modifiers: ['ControlOrMeta'] })
       await page.waitForTimeout(150)
       await page.keyboard.press('Backspace')
       await page.waitForTimeout(400)
       const undoMarks = marked(page, 400)
-      await page.keyboard.press('Meta+z')
+      await page.keyboard.press('ControlOrMeta+z')
       expect(await undoMarks).toEqual(['Charlie'])
       await page.waitForTimeout(800)
       const redoMarks = marked(page, 400)
-      await page.keyboard.press('Meta+Shift+z')
+      await page.keyboard.press('ControlOrMeta+Shift+z')
       expect(await redoMarks).toEqual([])
     } finally {
       await ws.close()

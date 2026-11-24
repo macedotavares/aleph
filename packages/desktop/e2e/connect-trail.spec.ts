@@ -108,7 +108,7 @@ test('Connect… opens the helper pane on a row, and shows each path as the rows
     await first.locator(`.inline-link[data-link-id="${MEET}"]`).click()
     await expect(page.locator('.hoist-title')).toHaveText(['Kickoff Aurora'])
     await expect(pane(page).locator('.connect-result')).toHaveCount(1)
-    await page.keyboard.press('Meta+[')
+    await page.keyboard.press('ControlOrMeta+[')
     await expect(rowOf(page, 'a lonely row')).toBeVisible()
     await expect(pane(page).locator('.connect-result')).toHaveCount(1)
 

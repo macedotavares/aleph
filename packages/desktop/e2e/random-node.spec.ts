@@ -32,7 +32,7 @@ test('the palette and Cmd+Shift+L open a Library node by chance, never the one o
     }
 
     // From the palette.
-    await page.keyboard.press('Meta+k')
+    await page.keyboard.press('ControlOrMeta+k')
     const palette = page.getByRole('dialog', { name: 'Actions' })
     await expect(palette).toBeVisible()
     await page.keyboard.type('random')
@@ -45,7 +45,7 @@ test('the palette and Cmd+Shift+L open a Library node by chance, never the one o
     // page already open.
     let before = first
     for (let i = 0; i < 10; i++) {
-      await page.keyboard.press('Meta+Shift+l')
+      await page.keyboard.press('ControlOrMeta+Shift+l')
       await expect(title.first()).not.toHaveText(before)
       const now = await settled()
       expect(NAMES).toContain(now)

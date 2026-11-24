@@ -22,7 +22,7 @@ async function typeInNewHomeRow(page: Page, text: string) {
 
 for (const [how, leave] of [
   ['a sidebar click', (page: Page) => page.locator('.sidebar-item', { hasText: 'Calendar' }).click()],
-  ['Cmd+2', (page: Page) => page.keyboard.press('Meta+2')],
+  ['Cmd+2', (page: Page) => page.keyboard.press('ControlOrMeta+2')],
 ] as const) {
   test(`a row typed and left by ${how} keeps its text`, async () => {
     const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
@@ -53,9 +53,9 @@ test('a hoisted title typed and left by Cmd+1 keeps its text', async () => {
     const title = page.locator('.hoist-title')
     await expect(title).toHaveText('Write the thing')
     await title.click()
-    await page.keyboard.press('Meta+ArrowRight')
+    await page.keyboard.press('ControlOrMeta+ArrowRight')
     await page.keyboard.type(' now', { delay: 30 })
-    await page.keyboard.press('Meta+1')
+    await page.keyboard.press('ControlOrMeta+1')
     await expect(page.locator('.sidebar-item--active .sidebar-item-label')).toHaveText('Home')
     await expect.poll(() => org(ws)).toContain('Write the thing now')
   } finally {

@@ -150,7 +150,7 @@ async function withHome(fn: (page: Page, ws: Workspace) => Promise<void>, source
   try {
     await gotoSection(ws.page, 'Home')
     await editorOf(ws.page, open).click()
-    await ws.page.keyboard.press('Meta+ArrowDown')
+    await ws.page.keyboard.press('ControlOrMeta+ArrowDown')
     await ws.page.waitForTimeout(300)
     await blur(ws.page)
     await fn(ws.page, ws)
@@ -164,7 +164,7 @@ async function oneCommitEachWay(page: Page, gesture: () => Promise<void>, after:
   expectOneCommit(await statesDuring(page, gesture), before, after)
   await expectScreen(page, after)
   await page.waitForTimeout(300)
-  expectOneCommit(await statesDuring(page, () => page.keyboard.press('Meta+z')), after, before)
+  expectOneCommit(await statesDuring(page, () => page.keyboard.press('ControlOrMeta+z')), after, before)
   await expectScreen(page, before)
 }
 
@@ -271,7 +271,7 @@ test.describe('moves', () => {
       await page.keyboard.press('Shift+ArrowDown')
       await expect(page.locator('.outline-item-row.is-selected')).toHaveCount(2)
       const after = ['Alpha', 'Charlie', 'Delta four', 'Bravo one', '  b1', '  b2', 'Echo']
-      await oneCommitEachWay(page, () => page.keyboard.press('Meta+Shift+ArrowUp'), after)
+      await oneCommitEachWay(page, () => page.keyboard.press('ControlOrMeta+Shift+ArrowUp'), after)
     })
   })
 
@@ -354,7 +354,7 @@ test('a row dropped into a clone stays in that place', async () => {
     // back as it was, the node's own (`id:`). It came back as a reference
     // (`ref:`) until 2026-09-30 (TASKS.md, Outliner).
     await page.mouse.click(1200, 900)
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await page.waitForTimeout(1500)
     expect(org()).toMatch(/\*\*\* mais coisas\n\*\*\*\* \[\[id:[^\]]+\]\[António\]\]\n\*\*\* coisas\n/)
   }, CLONES, 'mais coisas')

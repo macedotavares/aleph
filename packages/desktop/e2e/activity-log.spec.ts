@@ -63,7 +63,7 @@ test('views, rows and writes are recorded with their page, and the switch stops 
     // page changes lands on the next one, and only the row's span keeps
     // where it was typed.
     await expect.poll(() => log(ws.dir).some(e => e.kind === 'action' && e.block === STEP)).toBe(true)
-    await page.keyboard.press('Meta+[')
+    await page.keyboard.press('ControlOrMeta+[')
     await expect.poll(() => views(ws.dir).slice(-3)).toEqual([
       ['section', HOME],
       ['hoist', PROJECT],
@@ -83,13 +83,13 @@ test('views, rows and writes are recorded with their page, and the switch stops 
     expect(rows[0]).toMatchObject({ page: PROJECT })
 
     // Off: nothing more is written.
-    await page.keyboard.press('Meta+,')
+    await page.keyboard.press('ControlOrMeta+,')
     await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Storage' }).click()
     await page.getByRole('switch', { name: 'Record activity' }).click()
     await expect.poll(() => log(ws.dir).at(-1)?.detail).toEqual({ what: 'recording-off' })
     const before = log(ws.dir).length
-    await page.keyboard.press('Meta+,')
-    await page.keyboard.press('Meta+]')
+    await page.keyboard.press('ControlOrMeta+,')
+    await page.keyboard.press('ControlOrMeta+]')
     await page.waitForTimeout(500)
     expect(log(ws.dir)).toHaveLength(before)
     const prefs = JSON.parse(readFileSync(join(ws.dir, 'userdata', 'app-preferences.json'), 'utf8')) as unknown
@@ -100,7 +100,7 @@ test('views, rows and writes are recorded with their page, and the switch stops 
     const again = await ws.relaunch()
     await again.waitForTimeout(500)
     expect(log(ws.dir)).toHaveLength(before)
-    await again.keyboard.press('Meta+,')
+    await again.keyboard.press('ControlOrMeta+,')
     await again.locator('.settings-pane-nav .sidebar-item', { hasText: 'Storage' }).click()
     await expect(again.getByRole('switch', { name: 'Record activity' })).toHaveAttribute('aria-checked', 'false')
     await again.getByRole('switch', { name: 'Record activity' }).click()

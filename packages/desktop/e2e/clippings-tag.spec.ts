@@ -40,7 +40,7 @@ test('a clipping made after the default tag is chosen takes it; one made before 
     await expect(page.locator('.pdf-viewer')).toHaveCount(0)
 
     // Settings › PDFs › Clippings: a new tag, typed.
-    await page.keyboard.press('Meta+,')
+    await page.keyboard.press('ControlOrMeta+,')
     await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'PDFs' }).click()
     await expect(page.locator('.settings-group-title')).toHaveText('Clippings')
     const button = page.locator('.settings-default-tag')

@@ -62,7 +62,7 @@ async function newHomeRow(page: Page): Promise<void> {
 async function pasteLines(app: ElectronApplication, page: Page, n: number): Promise<void> {
   const text = Array.from({ length: n }, (_, i) => `pasted row ${i + 1}`).join('\n')
   await app.evaluate(({ clipboard }, t) => clipboard.writeText(t), text)
-  await page.keyboard.press('Meta+v')
+  await page.keyboard.press('ControlOrMeta+v')
 }
 
 /** The Edit menu's Select All, as its key runs it. */
@@ -94,12 +94,12 @@ test('a paste of 60 lines shows its rows at once, its save renders in the jobs p
     expect(count(log, LARGE('add'))).toBe(1)
     expect(count(log, SAVED_AWAY)).toBe(1)
 
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect(pasted).toHaveCount(0)
     await expect.poll(() => inFiles(ws, /^\*+ pasted row \d+$/gmu), { timeout: 15_000 }).toBe(0)
     expect(count(log, LARGE('delete'))).toBe(1)
 
-    await page.keyboard.press('Meta+Shift+z')
+    await page.keyboard.press('ControlOrMeta+Shift+z')
     await expect(pasted).toHaveCount(60)
     await expect.poll(() => inFiles(ws, /^\*+ pasted row \d+$/gmu), { timeout: 15_000 }).toBe(60)
     // The redo brings back the rows its undo took: a restore.
@@ -133,7 +133,7 @@ test("Select All's Delete takes every row of the page, and its undo brings them 
     await expect.poll(() => inFiles(ws, /^\*+ Home row \d+$/gmu), { timeout: 15_000 }).toBe(0)
     expect(count(log, LARGE('delete'))).toBe(1)
 
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect(rows).toHaveCount(HOME_ROWS)
     await expect.poll(() => inFiles(ws, /^\*+ Home row \d+$/gmu), { timeout: 15_000 }).toBe(HOME_ROWS)
     expect(count(log, LARGE('restore'))).toBe(1)
@@ -165,13 +165,13 @@ test('a tag on 40 rows is deleted, put back and deleted again, a call each, and 
     await expect(chips).toHaveCount(0)
 
     // Undone in one call, and the chips are back on every row.
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect(chips).toHaveCount(TAGGED)
     await expect.poll(carriers, { timeout: 15_000 }).toBe(TAGGED)
     expect(count(log, LARGE('tag'))).toBe(1)
 
     // Redone in one call.
-    await page.keyboard.press('Meta+Shift+z')
+    await page.keyboard.press('ControlOrMeta+Shift+z')
     await expect(chips).toHaveCount(0)
     await expect.poll(carriers, { timeout: 15_000 }).toBe(0)
     expect(count(log, LARGE('untag'))).toBe(2)
@@ -212,7 +212,7 @@ test('a large write that takes a while shows its count at the bottom, takes no k
     await expect(page.locator('html')).toHaveAttribute('data-long-write', '')
     expect(await page.evaluate(() => getComputedStyle(document.body).cursor)).toBe('progress')
     await page.keyboard.type(' typed while it runs')
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     // The count rises in place: the same line, no second one.
     await expect.poll(async () => Number(LINE.exec((await toast.textContent()) ?? '')?.[1] ?? first)).toBeGreaterThan(first)
     await expect(toast).toHaveCount(1)

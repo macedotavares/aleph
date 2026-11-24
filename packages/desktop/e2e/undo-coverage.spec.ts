@@ -51,12 +51,12 @@ test.describe('undo reaches the settings rows', () => {
       await page.waitForTimeout(700)
       await expect(type).toHaveText('Number')
 
-      await page.keyboard.press('Meta+z')
+      await page.keyboard.press('ControlOrMeta+z')
       await page.waitForTimeout(900)
       await expect(type).toHaveText('Free')
 
       // And forward again, so the command is not one-directional.
-      await page.keyboard.press('Meta+Shift+z')
+      await page.keyboard.press('ControlOrMeta+Shift+z')
       await page.waitForTimeout(900)
       await expect(type).toHaveText('Number')
     } finally {
@@ -82,7 +82,7 @@ test.describe('undo reaches the settings rows', () => {
       await page.waitForTimeout(700)
       await expect(multi).toHaveText(other)
 
-      await page.keyboard.press('Meta+z')
+      await page.keyboard.press('ControlOrMeta+z')
       await page.waitForTimeout(900)
       await expect(multi).toHaveText(before)
     } finally {
@@ -112,7 +112,7 @@ test.describe('undo reaches a tag binding', () => {
       await page.waitForTimeout(700)
       await expect(word).not.toHaveText(before)
 
-      await page.keyboard.press('Meta+z')
+      await page.keyboard.press('ControlOrMeta+z')
       await page.waitForTimeout(900)
       await expect(word).toHaveText(before)
     } finally {

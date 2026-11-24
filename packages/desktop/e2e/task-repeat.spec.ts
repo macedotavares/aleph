@@ -32,7 +32,7 @@ test('a repeating task moves its date on and stays to do; undo puts it back', as
     expect(text).toMatch(/:LAST_REPEAT: \[\d{4}-\d{2}-\d{2} \w+ \d{2}:\d{2}\]/)
     await expect(row.locator('.task-checkbox')).not.toHaveClass(/is-done/)
 
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect.poll(() => readOrg(ws)).toContain('SCHEDULED: <2026-10-02 Fri +1w>')
     expect(readOrg(ws)).not.toContain(':LAST_REPEAT:')
   } finally {

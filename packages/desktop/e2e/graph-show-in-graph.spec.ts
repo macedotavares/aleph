@@ -77,7 +77,7 @@ ${drawer('00000000-0000-0000-0000-000000000004')}*** person
     // The palette, with the caret in the row, says the same.
     const paletteOf = async (text: RegExp) => {
       await page.locator('.block-editor-input', { hasText: text }).first().click()
-      await page.keyboard.press('Meta+k')
+      await page.keyboard.press('ControlOrMeta+k')
       await expect(page.locator('.palette-item-name').first()).toBeVisible()
       const names = await page.locator('.palette-item-name').allTextContents()
       await page.keyboard.press('Escape')

@@ -70,7 +70,7 @@ test("a pill's menu sets the row's field to its node, and undo takes it back", a
     await page.keyboard.press('Escape')
 
     await page.locator('.block-editor-input', { hasText: 'Rebrand' }).first().click()
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect.poll(() => drawerOf(ws, ROW)).not.toContain(':cliente:')
   } finally {
     await ws.close()

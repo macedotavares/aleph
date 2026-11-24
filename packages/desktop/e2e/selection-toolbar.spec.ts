@@ -98,7 +98,7 @@ test('a mouse selection brings the toolbar, its buttons style it, and highlight 
     await expect(row).toBeFocused()
 
     // A selection from the keyboard brings none.
-    await page.keyboard.press('Meta+ArrowRight')
+    await page.keyboard.press('ControlOrMeta+ArrowRight')
     await page.keyboard.press('Shift+Alt+ArrowLeft')
     expect(await selected(page)).toBe('review')
     await page.waitForTimeout(150)
@@ -132,9 +132,9 @@ test('a mouse selection brings the toolbar, its buttons style it, and highlight 
     await expect.poll(() => readOrg(ws)).toContain(`*** ask ${PILL} about a review\n`)
 
     // Cmd+Shift+H on a selection, from the keyboard.
-    await page.keyboard.press('Meta+ArrowRight')
+    await page.keyboard.press('ControlOrMeta+ArrowRight')
     for (let i = 0; i < 6; i++) await page.keyboard.press('Shift+ArrowLeft')
-    await page.keyboard.press('Meta+Shift+h')
+    await page.keyboard.press('ControlOrMeta+Shift+h')
     await expect(row.locator('.em-highlight')).toHaveText('review')
     await expect.poll(() => readOrg(ws)).toContain(`*** ask ${PILL} about a ==review==\n`)
   } finally {
@@ -181,7 +181,7 @@ test('a page’s title has the toolbar with no Link', async () => {
     await gotoSection(page, 'Home')
     const row = page.locator('.block-editor-input', { hasText: /^Notes/ }).first()
     await row.click()
-    await page.keyboard.press('Meta+.')
+    await page.keyboard.press('ControlOrMeta+.')
     const title = page.locator('.app-main [data-formats]', { hasText: /^Notes for the week$/ }).first()
     await expect(title).toBeVisible()
     await title.click()

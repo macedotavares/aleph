@@ -60,7 +60,7 @@ test("today's marker stands centred on its date's line, on the page and on the C
     await page.locator('.outline-item-add-row').first().click()
     await page.keyboard.type('a row on today')
     await page.keyboard.press('Escape')
-    await page.keyboard.press('Meta+,')
+    await page.keyboard.press('ControlOrMeta+,')
     await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Calendar' }).click()
     await page.getByRole('switch', { name: 'Continuous scrolling' }).click()
     await page.keyboard.press('Escape')

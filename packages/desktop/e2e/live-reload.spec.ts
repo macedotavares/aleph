@@ -165,7 +165,7 @@ test('an undo never reverts an edit made outside: the step is dropped, with the 
     await expect(page.locator('.toast .toast-text')).toHaveText('Updated from the file: 1 heading')
     await expect(editorOf(page, SECOND)).toHaveText('Rewritten by Claude')
     await editorOf(page, FIRST).click()
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await page.waitForTimeout(1500)
     await expect(editorOf(page, SECOND)).toHaveText('Rewritten by Claude')
     expect(readFileSync(org, 'utf8')).toContain('* Rewritten by Claude\n')

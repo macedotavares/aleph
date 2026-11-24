@@ -41,7 +41,7 @@ test('chrome takes no selection; rows, the title and fields do', async () => {
 
     const row = page.locator('.block-editor-input', { hasText: 'first child row' }).first()
     await row.click()
-    await page.keyboard.press('Meta+a')
+    await page.keyboard.press('ControlOrMeta+a')
     expect(await page.evaluate(() => window.getSelection()?.toString())).toBe('first child row')
   } finally {
     await ws.close()

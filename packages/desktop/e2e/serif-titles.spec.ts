@@ -110,7 +110,7 @@ test('titles and day headings are set in Source Serif at their pinned optical si
     // The continuous Calendar's day headings: a step larger, their own optical size.
     await page.locator('.outline-item-add-row').first().click()
     await page.keyboard.press('Escape')
-    await page.keyboard.press('Meta+,')
+    await page.keyboard.press('ControlOrMeta+,')
     // The face is gone from Appearance; the text size and the page width stay.
     await expect(page.getByRole('radiogroup', { name: 'Text size' })).toBeVisible()
     await expect(page.getByRole('radiogroup', { name: 'Page width' })).toBeVisible()

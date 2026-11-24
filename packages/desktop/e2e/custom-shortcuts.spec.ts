@@ -19,7 +19,7 @@ ${drawer('cs000000-0000-4000-a000-000000000001')}`
 const readOrg = (ws: Workspace) => workspaceText(ws.dir)
 
 async function openShortcuts(page: Page): Promise<void> {
-  await page.keyboard.press('Meta+,')
+  await page.keyboard.press('ControlOrMeta+,')
   await expect(page.locator('.settings-pane')).toBeVisible()
   await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Shortcuts' }).click()
 }
@@ -27,7 +27,7 @@ async function openShortcuts(page: Page): Promise<void> {
 /** Select the row's last word, `count` characters. */
 async function selectEnd(page: Page, count: number): Promise<void> {
   await page.locator('.block-editor-input', { hasText: /^one/ }).first().click()
-  await page.keyboard.press('Meta+ArrowRight')
+  await page.keyboard.press('ControlOrMeta+ArrowRight')
   for (let i = 0; i < count; i++) await page.keyboard.press('Shift+ArrowLeft')
 }
 
@@ -41,24 +41,24 @@ test('new keys for Bold run it, the old ones do nothing, and a relaunch keeps th
     await expect(bold).toHaveText('⌘B')
     await bold.click()
     await expect(bold).toHaveText('Type the keys')
-    await page.keyboard.press('Meta+Shift+B')
+    await page.keyboard.press('ControlOrMeta+Shift+B')
     await expect(bold).toHaveText('⇧⌘B')
     await page.keyboard.press('Escape')
     await expect(page.locator('.settings-pane')).toHaveCount(0)
 
     // The old keys do nothing now.
     await selectEnd(page, 5)
-    await page.keyboard.press('Meta+b')
+    await page.keyboard.press('ControlOrMeta+b')
     await page.waitForTimeout(300)
     await expect(page.locator('.em-bold')).toHaveCount(0)
     // The new ones make bold.
-    await page.keyboard.press('Meta+Shift+B')
+    await page.keyboard.press('ControlOrMeta+Shift+B')
     await expect(page.locator('.em-bold')).toHaveText('three')
     await expect.poll(() => readOrg(ws)).toContain('*** one two *three*\n')
 
     // The palette shows them.
     await selectEnd(page, 3)
-    await page.keyboard.press('Meta+k')
+    await page.keyboard.press('ControlOrMeta+k')
     await page.keyboard.type('bold')
     await expect(page.locator('.palette-item', { hasText: 'Bold' }).locator('.palette-item-keys')).toHaveText('⇧⌘B')
     await page.keyboard.press('Escape')
@@ -82,7 +82,7 @@ test('keys another action had move, and it says so', async () => {
     await gotoSection(page, 'Home')
     await openShortcuts(page)
     await page.getByLabel('Italic keys').click()
-    await page.keyboard.press('Meta+b')
+    await page.keyboard.press('ControlOrMeta+b')
     await expect(page.getByLabel('Italic keys')).toHaveText('⌘B')
     await expect(page.getByLabel('Bold keys')).toHaveText('None')
     await expect(page.locator('.shortcut-notice')).toContainText('Bold')

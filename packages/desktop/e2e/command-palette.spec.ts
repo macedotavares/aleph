@@ -29,7 +29,7 @@ test('Cmd+K lists the actions with their keys, and runs one', async () => {
   const { page } = ws
   try {
     await gotoSection(page, 'Home')
-    await page.keyboard.press('Meta+k')
+    await page.keyboard.press('ControlOrMeta+k')
     await expect(palette(ws)).toBeVisible()
     await expect(palette(ws).getByText('Go to', { exact: true })).toBeVisible()
     await expect(palette(ws).locator('.palette-item', { hasText: 'Back' }).locator('.palette-item-keys')).toHaveText('⌘[')
@@ -40,7 +40,7 @@ test('Cmd+K lists the actions with their keys, and runs one', async () => {
     await expect(page.locator('.sidebar-item--active')).toContainText('Calendar')
 
     // Escape closes it with nothing run.
-    await page.keyboard.press('Meta+k')
+    await page.keyboard.press('ControlOrMeta+k')
     await page.keyboard.press('Escape')
     await expect(palette(ws)).toHaveCount(0)
   } finally {
@@ -57,11 +57,11 @@ test('Cmd+K offers every theme but the one set in Settings', async () => {
   try {
     const { page } = ws
     await gotoSection(page, 'Home')
-    await page.keyboard.press('Meta+,')
+    await page.keyboard.press('ControlOrMeta+,')
     await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Appearance' }).click()
     await page.locator('.settings-pane').getByRole('radio', { name: 'Dark' }).click()
     await page.getByRole('button', { name: 'Close settings' }).click()
-    await page.keyboard.press('Meta+k')
+    await page.keyboard.press('ControlOrMeta+k')
     await page.keyboard.type('theme', { delay: 20 })
     const names = palette(ws).locator('.palette-item-name')
     await expect(names).toContainText(['Theme: Auto', 'Theme: Light'])
@@ -77,13 +77,13 @@ test('Enter runs the best match wherever the pointer rests', async () => {
   const twoFrames = () => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
   try {
     await gotoSection(page, 'Home')
-    await page.keyboard.press('Meta+k')
+    await page.keyboard.press('ControlOrMeta+k')
     const third = (await palette(ws).locator('.palette-item').nth(2).boundingBox())!
     await page.keyboard.press('Escape')
     await expect(palette(ws)).toHaveCount(0)
     // The pointer rests over the third row's place, and the palette opens.
     await page.mouse.move(third.x + third.width / 2, third.y + third.height / 2)
-    await page.keyboard.press('Meta+k')
+    await page.keyboard.press('ControlOrMeta+k')
     await expect(palette(ws).locator('.palette-item').first()).toBeVisible()
     // The hover a row under the pointer gets lands at a frame after it shows.
     await twoFrames()
@@ -109,7 +109,7 @@ ${drawer('kp000000-0000-4000-a000-000000000012')}`)
   const { page } = ws
   try {
     await gotoSection(page, 'Home')
-    await page.keyboard.press('Meta+k')
+    await page.keyboard.press('ControlOrMeta+k')
     for (const [name, keys] of [
       ['Expand a level', '⌥⌘→'], ['Collapse a level', '⌥⌘←'], ['Up a level', '⇧⌘.'],
       ['New window', '⇧⌘N'], ['Select all', '⌘A'], ['Paste as clones', '⇧⌘V'],
@@ -132,7 +132,7 @@ test('a row’s action runs on the row the palette opened over, and Bold on its 
     await gotoSection(page, 'Home')
     const row = page.locator('.block-editor-input', { hasText: /^npm install$/ })
     await row.click()
-    await page.keyboard.press('Meta+k')
+    await page.keyboard.press('ControlOrMeta+k')
     await expect(palette(ws).getByText('Row', { exact: true })).toBeVisible()
     await page.keyboard.type('code block')
     await page.keyboard.press('Enter')
@@ -142,9 +142,9 @@ test('a row’s action runs on the row the palette opened over, and Bold on its 
     // Text actions press their key on the row: Bold on the selected words.
     const words = page.locator('.block-editor-input', { hasText: /^and\/or/ })
     await words.click()
-    await page.keyboard.press('Meta+ArrowRight')
+    await page.keyboard.press('ControlOrMeta+ArrowRight')
     for (let i = 0; i < 4; i++) await page.keyboard.press('Shift+ArrowLeft')
-    await page.keyboard.press('Meta+k')
+    await page.keyboard.press('ControlOrMeta+k')
     await page.keyboard.type('bold')
     await page.keyboard.press('Enter')
     await expect(words.locator('.em-bold')).toHaveText('9/10')
@@ -161,7 +161,7 @@ test('/ where a word starts offers the row’s actions; inside a word it is text
     await gotoSection(page, 'Home')
     const row = page.locator('.block-editor-input', { hasText: /^Reading list/ }).first()
     await row.click()
-    await page.keyboard.press('Meta+ArrowRight')
+    await page.keyboard.press('ControlOrMeta+ArrowRight')
     await page.keyboard.type(' /code', { delay: 30 })
     const menu = page.locator('.action-autocomplete-item')
     await expect(menu.first()).toContainText('Turn into code block')
@@ -173,7 +173,7 @@ test('/ where a word starts offers the row’s actions; inside a word it is text
     // A / inside a word, or a path, opens nothing.
     const words = page.locator('.block-editor-input', { hasText: /^and\/or/ })
     await words.click()
-    await page.keyboard.press('Meta+ArrowRight')
+    await page.keyboard.press('ControlOrMeta+ArrowRight')
     await page.keyboard.type(' x/bold /etc/bold', { delay: 30 })
     await expect(menu).toHaveCount(0)
   } finally {
@@ -190,7 +190,7 @@ test('Cmd+K sets a switch or a choice at once, and opens Settings at a value’s
   const { page } = ws
   const names = () => palette(ws).locator('.palette-item-name').allInnerTexts()
   const run = async (typed: string, name: string) => {
-    await page.keyboard.press('Meta+k')
+    await page.keyboard.press('ControlOrMeta+k')
     await page.keyboard.type(typed)
     await expect(palette(ws).locator('.global-search-item--selected')).toHaveText(name)
     await page.keyboard.press('Enter')
@@ -198,7 +198,7 @@ test('Cmd+K sets a switch or a choice at once, and opens Settings at a value’s
   }
   try {
     await gotoSection(page, 'Home')
-    await page.keyboard.press('Meta+k')
+    await page.keyboard.press('ControlOrMeta+k')
     await expect(palette(ws).locator('.global-search-group-label', { hasText: /^Settings$/ })).toBeVisible()
     const offered = await names()
     expect(offered).toContain('Theme: Dark')
@@ -213,7 +213,7 @@ test('Cmd+K sets a switch or a choice at once, and opens Settings at a value’s
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
     await run('page width: wide', 'Page width: Wide')
     await expect(page.locator('html')).toHaveAttribute('data-page-width', 'wide')
-    await page.keyboard.press('Meta+k')
+    await page.keyboard.press('ControlOrMeta+k')
     expect(await names()).not.toContain('Page width: Wide')
     expect(await names()).toContain('Page width: Standard')
     await page.keyboard.press('Escape')

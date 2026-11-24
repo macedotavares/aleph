@@ -83,13 +83,13 @@ test('an image zooms and pans in the viewer, and closes from beside it', async (
     await expect(percent(page)).toHaveText(`${Math.round(fit * 100)}%`)
 
     // Cmd+= steps in by a quarter, round the window's centre.
-    await page.keyboard.press('Meta+Equal')
+    await page.keyboard.press('ControlOrMeta+Equal')
     await settled(page)
     b = await box(page)
     expect(b.width).toBeCloseTo(3000 * fit * 1.25, 0)
     expect(b.x + b.width / 2).toBeCloseTo(frame.width / 2, 0)
     // Cmd+0 fits again; the bar's Zoom in does what Cmd+= does.
-    await page.keyboard.press('Meta+Digit0')
+    await page.keyboard.press('ControlOrMeta+Digit0')
     await settled(page)
     expect((await box(page)).width).toBeCloseTo(3000 * fit, 0)
     await page.locator('.attachment-lightbox .zoom-controls-btn[aria-label="Zoom in"]').click()
@@ -140,7 +140,7 @@ test('an image zooms and pans in the viewer, and closes from beside it', async (
     near(b.y + b.height * pixel.y, pointer.y)
 
     // A click on the image keeps it open; one beside it closes.
-    await page.keyboard.press('Meta+Digit0')
+    await page.keyboard.press('ControlOrMeta+Digit0')
     await settled(page)
     b = await box(page)
     await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2)

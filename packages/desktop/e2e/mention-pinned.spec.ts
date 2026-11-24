@@ -24,7 +24,7 @@ test('the suggestion for a pinned search node reads Home, not Favorites', async 
     const { page } = ws
     await gotoSection(page, 'Home')
     await page.locator('.block-editor-input', { hasText: /^Notas$/ }).click()
-    await page.keyboard.press('Meta+ArrowRight')
+    await page.keyboard.press('ControlOrMeta+ArrowRight')
     await page.keyboard.type(' @Pesso', { delay: 40 })
     const item = page.locator('.mention-autocomplete-item', { hasText: 'Pessoas' }).first()
     await expect(item).toBeVisible()

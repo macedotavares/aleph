@@ -41,7 +41,7 @@ test('Enter at the end of the title adds a first row and takes the caret there',
 
     // Mid-title, nothing.
     await page.locator('.hoist-title').click()
-    await page.keyboard.press('Meta+ArrowLeft')
+    await page.keyboard.press('ControlOrMeta+ArrowLeft')
     await page.keyboard.press('ArrowRight')
     await page.keyboard.press('Enter')
     await page.waitForTimeout(400)
@@ -52,7 +52,7 @@ test('Enter at the end of the title adds a first row and takes the caret there',
     // Typed straight after the key, before the new row has the caret (it
     // takes it 8 to 26 ms later): the keys wait and go there, as a row's
     // Enter's do.
-    await page.keyboard.press('Meta+ArrowRight')
+    await page.keyboard.press('ControlOrMeta+ArrowRight')
     await page.keyboard.press('Enter')
     await page.keyboard.type('zero')
     await expect.poll(() => rows(page)).toEqual(['zero', 'first', 'second'])

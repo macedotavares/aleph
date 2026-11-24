@@ -58,7 +58,7 @@ test('@ offers a date in words first, and links its day', async () => {
   try {
     await gotoSection(page, 'Home')
     await page.locator('.block-editor-input', { hasText: /^Lunch$/ }).click()
-    await page.keyboard.press('Meta+ArrowRight')
+    await page.keyboard.press('ControlOrMeta+ArrowRight')
     await page.keyboard.type(' @next friday', { delay: 30 })
     // The coming Friday, a week on when today is one.
     const t = new Date()

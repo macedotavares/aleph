@@ -31,7 +31,7 @@ async function open(page: Page, name: string): Promise<void> {
   await gotoSection(page, 'Home')
   // Home opens on the page last walked to in it: up to its root first.
   while (await page.locator('.hoist-title').count() > 0) {
-    await page.keyboard.press('Meta+Shift+.')
+    await page.keyboard.press('ControlOrMeta+Shift+.')
     await page.waitForTimeout(150)
   }
   await page.locator('.outline-item-row', { has: page.locator('.block-editor-input', { hasText: new RegExp(`^${name}$`) }) }).first().locator('.outline-item-bullet').first().dblclick()
@@ -62,7 +62,7 @@ test('Pinned\'s and Recent\'s rows stand as far apart as the outline\'s', async 
     await expect.poll(() => recent(page)).toEqual(['Bravo', 'Alpha'])
     await gotoSection(page, 'Home')
     while (await page.locator('.hoist-title').count() > 0) {
-      await page.keyboard.press('Meta+Shift+.')
+      await page.keyboard.press('ControlOrMeta+Shift+.')
       await page.waitForTimeout(150)
     }
     // The distance from one row's top to the next's, for two one-line rows.
@@ -84,7 +84,7 @@ test('Settings › Sidebar sets how many Recent lists and hides a list', async (
     await expect.poll(() => recent(page)).toEqual(['Charlie', 'Bravo', 'Alpha'])
     await expect.poll(() => titles(page)).toEqual(['Pinned', 'Recent'])
 
-    await page.keyboard.press('Meta+,')
+    await page.keyboard.press('ControlOrMeta+,')
     await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Sidebar' }).click()
     // The count sits right under Recent's switch, only while it's on (your word of 2026-11-16).
     const rows = page.locator('.settings-pane .settings-item-label')

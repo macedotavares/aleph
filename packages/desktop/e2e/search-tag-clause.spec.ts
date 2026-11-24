@@ -131,7 +131,7 @@ test('an op changed and left at once is saved', async () => {
   try {
     await openShelf(page)
     await page.locator('.search-clause-tag .search-clause-op-select').selectOption('none-of')
-    await page.keyboard.press('Meta+2')
+    await page.keyboard.press('ControlOrMeta+2')
     await expect(page.locator('.sidebar-item--active .sidebar-item-label')).toHaveText('Calendar')
     await expect
       .poll(() => workspaceText(ws.dir))

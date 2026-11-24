@@ -67,7 +67,7 @@ async function clickMenu(app: ElectronApplication, label: string): Promise<void>
 }
 
 async function selectRow(page: Page, title: string): Promise<void> {
-  await text(page, title).click({ modifiers: ['Meta'] })
+  await text(page, title).click({ modifiers: ['ControlOrMeta'] })
   await expect(row(page, title)).toHaveClass(/is-selected/)
 }
 
@@ -77,7 +77,7 @@ test('copied rows paste as copies with their children, after the row the caret i
     const { page, app } = ws
     await gotoSection(page, 'Home')
     await selectRow(page, 'Meeting')
-    await page.keyboard.press('Meta+c')
+    await page.keyboard.press('ControlOrMeta+c')
     await expect
       .poll(() => app.evaluate(({ clipboard }) => clipboard.readText()))
       .toBe('* Meeting\n** Agreed on budget\n')
@@ -86,8 +86,8 @@ test('copied rows paste as copies with their children, after the row the caret i
 
     await page.keyboard.press('Escape')
     await text(page, 'Plans').click()
-    await page.keyboard.press('Meta+ArrowRight')
-    await page.keyboard.press('Meta+v')
+    await page.keyboard.press('ControlOrMeta+ArrowRight')
+    await page.keyboard.press('ControlOrMeta+v')
     // The copy comes in closed, as Meeting was.
     await expect.poll(() => rows(page)).toEqual(['Meeting', 'Bruno', 'Plans', 'Meeting', 'see Meeting'])
     await expect.poll(() => org(ws.dir)).toContain('*** Plans\n*** Meeting\n**** Agreed on budget\n')
@@ -96,7 +96,7 @@ test('copied rows paste as copies with their children, after the row the caret i
 
     // One undo takes the paste back.
     await page.keyboard.press('Escape')
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect.poll(() => rows(page)).toEqual(TOP)
   } finally {
     await ws.close()
@@ -109,12 +109,12 @@ test('a cut row pastes back with its ID, and a mention of it still resolves', as
     const { page } = ws
     await gotoSection(page, 'Home')
     await selectRow(page, 'Meeting')
-    await page.keyboard.press('Meta+x')
+    await page.keyboard.press('ControlOrMeta+x')
     await expect.poll(() => rows(page)).toEqual(['Bruno', 'Plans', 'see Meeting'])
 
     await text(page, 'Plans').click()
-    await page.keyboard.press('Meta+ArrowRight')
-    await page.keyboard.press('Meta+v')
+    await page.keyboard.press('ControlOrMeta+ArrowRight')
+    await page.keyboard.press('ControlOrMeta+v')
     await expect.poll(() => rows(page)).toEqual(['Bruno', 'Plans', 'Meeting', 'see Meeting'])
     await expect.poll(() => org(ws.dir)).toContain('*** Plans\n*** Meeting\n**** Agreed on budget\n')
     // The same block, so the mention still names it.
@@ -133,7 +133,7 @@ test('indented text pasted into an empty row lands as rows with depth, open, and
     await page.locator('.outline-item-add-row').last().click()
     await page.locator('.block-editor-input:focus').waitFor()
     await app.evaluate(({ clipboard }) => clipboard.writeText('Trip\n  - pack\n    - passport\n  - book'))
-    await page.keyboard.press('Meta+v')
+    await page.keyboard.press('ControlOrMeta+v')
     await expect.poll(() => rows(page)).toEqual([...TOP, 'Trip', 'pack', 'passport', 'book'])
     await expect.poll(() => org(ws.dir)).toContain('*** Trip\n**** pack\n***** passport\n**** book\n')
     await page.keyboard.press('Escape')
@@ -152,12 +152,12 @@ test('Cmd+D duplicates the row right after it, and one undo takes the copy back'
     const { page } = ws
     await gotoSection(page, 'Home')
     await text(page, 'Bruno').click()
-    await page.keyboard.press('Meta+d')
+    await page.keyboard.press('ControlOrMeta+d')
     await expect.poll(() => rows(page)).toEqual(['Meeting', 'Bruno', 'Bruno', 'Plans', 'see Meeting'])
     await expect(page.locator('.block-editor-input:focus')).toHaveText('Bruno')
     await expect.poll(() => org(ws.dir)).toContain('*** Bruno\n*** Bruno\n')
     await page.keyboard.press('Escape')
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect.poll(() => rows(page)).toEqual(TOP)
   } finally {
     await ws.close()
@@ -170,7 +170,7 @@ test('the row menu duplicates a selection', async () => {
     const { page } = ws
     await gotoSection(page, 'Home')
     await selectRow(page, 'Bruno')
-    await text(page, 'Plans').click({ modifiers: ['Meta'] })
+    await text(page, 'Plans').click({ modifiers: ['ControlOrMeta'] })
     await row(page, 'Bruno').click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'Duplicate 2 blocks' }).click()
     await expect.poll(() => rows(page)).toEqual(['Meeting', 'Bruno', 'Plans', 'Bruno', 'Plans', 'see Meeting'])
@@ -190,7 +190,7 @@ test('Select All takes the row\'s text first, then every row of the page, which 
     await clickMenu(app, 'Select All')
     await expect(page.locator('.outline-item-row.is-selected')).toHaveCount(TOP.length)
     // A closed row's rows come with it.
-    await page.keyboard.press('Meta+c')
+    await page.keyboard.press('ControlOrMeta+c')
     await expect
       .poll(() => app.evaluate(({ clipboard }) => clipboard.readText()))
       .toBe(`* Meeting\n** Agreed on budget\n* Bruno\n* Plans\n* see [[id:${MEETING}][Meeting]]\n`)
@@ -236,7 +236,7 @@ test('Paste as Clones places the copied row itself', async () => {
     const { page, app } = ws
     await gotoSection(page, 'Home')
     await selectRow(page, 'Bruno')
-    await page.keyboard.press('Meta+c')
+    await page.keyboard.press('ControlOrMeta+c')
     await page.keyboard.press('Escape')
     await row(page, 'Meeting').locator('.outline-item-bullet').first().click()
     await selectRow(page, 'Agreed on budget')

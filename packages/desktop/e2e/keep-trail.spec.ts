@@ -144,7 +144,7 @@ test('Answer again on a trail\'s page marks the kept path, and its Keep replaces
 
     // One Undo puts the meeting's path back.
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect.poll(() => file(ws), { timeout: 10_000 }).toContain(`* Reuniões → [[id:${MEET}][Kickoff Aurora]]\n`)
     expect(file(ws)).not.toContain(`mentioned in → [[id:${LUNCH}]`)
     await expect(kept.locator('.disclosure-toggle-label').first()).toHaveText('3 stops · kept')

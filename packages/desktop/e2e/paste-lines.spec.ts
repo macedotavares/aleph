@@ -17,7 +17,7 @@ async function pasteIntoNewHomeRow(app: ElectronApplication, page: Page, text: s
   await page.locator('.block-editor-input:focus').waitFor()
   await page.waitForTimeout(400)
   await app.evaluate(({ clipboard }, t) => clipboard.writeText(t), text)
-  await page.keyboard.press('Meta+v')
+  await page.keyboard.press('ControlOrMeta+v')
   await page.waitForTimeout(800)
 }
 

@@ -87,7 +87,7 @@ test('an AI app adds rows through the MCP, as itself, and the window undoes them
     // The window's undo takes it back.
     await page.locator('.block-editor-input', { hasText: 'A row of yours' }).click()
     await page.keyboard.press('Escape')
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect(row).toHaveCount(0)
 
     // The API: the same tools, with the token; none without it.
@@ -117,7 +117,7 @@ test('the API on while another app holds its port says so in Settings, and serve
     expect(blocked.api).toBe(true)
     expect(blocked.apiBlocked).toBe(true)
 
-    await page.keyboard.press('Meta+,')
+    await page.keyboard.press('ControlOrMeta+,')
     await expect(page.locator('.settings-pane')).toBeVisible()
     await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Connections' }).click()
     const line = `Another app on this Mac is using port ${port}. Quit it or turn its API off, then turn this on again.`

@@ -199,10 +199,10 @@ test.describe('typing in Fields (characterisation)', () => {
       await blur(page)
       await expect(row(page, 'publisher').locator('.binding-required-word')).toBeVisible()
       await page.mouse.click(1200, 900)
-      await page.keyboard.press('Meta+z')
+      await page.keyboard.press('ControlOrMeta+z')
       await page.waitForTimeout(900)
       await expect(row(page, 'publisher')).toHaveCount(0)
-      await page.keyboard.press('Meta+Shift+z')
+      await page.keyboard.press('ControlOrMeta+Shift+z')
       await page.waitForTimeout(900)
       await expect(row(page, 'publisher').locator('.binding-required-word')).toBeVisible()
     } finally {

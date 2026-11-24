@@ -140,7 +140,7 @@ test.describe('a click on a bullet', () => {
       await page.mouse.click(at.x, at.y)
       await expect(page.locator('.hoist-title')).toHaveText('Bravo one')
       await page.waitForTimeout(300)
-      await page.keyboard.press('Meta+[')
+      await page.keyboard.press('ControlOrMeta+[')
       await expect(page.locator('.hoist-title')).toHaveCount(0)
       await page.waitForTimeout(300)
       await expect(page.locator('.block-editor-input', { hasText: /^b1$/ })).toHaveCount(0)
@@ -202,7 +202,7 @@ test.describe('a click on a bullet', () => {
         await holdBack(ws.app, BRAVO, 60)
         const returning = recordChildren(page, 500)
         await page.waitForTimeout(30)
-        await page.keyboard.press('Meta+[')
+        await page.keyboard.press('ControlOrMeta+[')
         const frames = await returning
         await expect(page.locator('.hoist-title')).toHaveCount(0)
         // Bravo comes back as it was, with nothing animating: closed, its

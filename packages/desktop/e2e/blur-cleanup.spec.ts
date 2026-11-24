@@ -33,7 +33,7 @@ function editor(page: Page, title: string) {
 /** Empty the row reading `title`, then leave it. */
 async function emptyAndLeave(page: Page, title: string) {
   await editor(page, title).click()
-  await page.keyboard.press('Meta+a')
+  await page.keyboard.press('ControlOrMeta+a')
   await page.keyboard.press('Backspace')
   await page.waitForTimeout(300)
   await page.locator('.section-title').click()
@@ -83,10 +83,10 @@ test.describe('leaving a row', () => {
       await gotoSection(page, 'Home')
       const before = await rowCount(page)
       await editor(page, 'Alpha').click()
-      await page.keyboard.press('Meta+Shift+ArrowDown')
+      await page.keyboard.press('ControlOrMeta+Shift+ArrowDown')
       await expect(page.locator('.outline-item-row[data-row-key] .block-editor-input').first()).not.toHaveText('Alpha')
       await page.waitForTimeout(300)
-      await page.keyboard.press('Meta+a')
+      await page.keyboard.press('ControlOrMeta+a')
       await page.keyboard.press('Backspace')
       await page.waitForTimeout(300)
       await page.locator('.section-title').click()

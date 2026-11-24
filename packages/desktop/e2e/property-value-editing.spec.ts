@@ -136,11 +136,11 @@ test('a value deleted from its field goes to the Trash, and undo brings it back'
     await page.locator('.hoist-title, .section-title').first().click()
     await page.waitForTimeout(700)
     await valuesOf(page, 'status').first().locator('.block-editor-input').click()
-    await page.keyboard.press('Meta+Shift+Backspace')
+    await page.keyboard.press('ControlOrMeta+Shift+Backspace')
     await expect(valuesOf(page, 'status').filter({ hasText: 'Joaquim' })).toHaveCount(0)
     await gotoSection(page, 'Trash')
     await expect(page.locator('.trash-entry .block-editor-input', { hasText: /^Joaquim$/ })).toHaveCount(1)
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect(page.locator('.trash-entry .block-editor-input', { hasText: /^Joaquim$/ })).toHaveCount(0)
     // The value is back in Draft's field, in the file.
     await expect.poll(() => workspaceText(ws.dir)).toMatch(/:status: \[\[id:[^\]]+\]\[Joaquim\]\]/)
@@ -196,7 +196,7 @@ test('a field opened from its chip takes Cmd+V of a line of text at once, as its
     await openFieldFromTray(page, 'Status')
     await expect.poll(() => page.evaluate(() => document.activeElement?.classList.contains('outline-item-add-row'))).toBe(true)
     await app.evaluate(({ clipboard }) => clipboard.writeText('shipped'))
-    await page.keyboard.press('Meta+v')
+    await page.keyboard.press('ControlOrMeta+v')
     await expect(valuesOf(page, 'status').first().locator('.block-editor-input')).toHaveText('shipped')
   } finally {
     await ws.close()
@@ -282,7 +282,7 @@ test.describe('a saved value picked', () => {
     const { page } = ws
     try {
       await pickAddress(page)
-      await page.keyboard.press('Meta+z')
+      await page.keyboard.press('ControlOrMeta+z')
       await expect(valuesOf(page, 'status').first()).toHaveText('arquivo')
       await expect.poll(() => workspaceText(ws.dir)).toMatch(/\*\*\* Draft {2}:task:\n:PROPERTIES:\n(?:(?!:END:).*\n)*?:status: \[\[id:[^\]]+\]\[arquivo\]\]\n/)
     } finally {
@@ -320,7 +320,7 @@ test.describe('a saved value picked', () => {
       await expect(page.locator('.trash-entry .block-editor-input', { hasText: /^Joaquim$/ })).toHaveCount(1)
       await expect(page.locator('.trash-entry .block-editor-input', { hasText: /arquivo/ })).toHaveCount(0)
       // Cmd+Z takes the entry away again.
-      await page.keyboard.press('Meta+z')
+      await page.keyboard.press('ControlOrMeta+z')
       await expect(page.locator('.trash-entry .block-editor-input', { hasText: /^Joaquim$/ })).toHaveCount(0)
     } finally {
       await ws.close()
