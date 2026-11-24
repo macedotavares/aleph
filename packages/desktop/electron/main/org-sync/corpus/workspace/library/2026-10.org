@@ -5,6 +5,8 @@
 :UPDATED: [2026-10-28 Wed 09:52]
 :hora: <2026-09-24 Thu 14:00-15:30>
 :rating: 5
+:mood: [[id:01a1f600-0000-7a00-a000-000000000021][Calm, typed with its time in its id]]
+:mood+: [[id:11111111-0000-4000-a000-0000000000a1][Tense, typed before ids held a time]]
 :END:
 *   :snippet:
 :PROPERTIES:

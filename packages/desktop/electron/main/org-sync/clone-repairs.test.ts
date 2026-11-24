@@ -133,7 +133,7 @@ describe('the day clones among the blocks a reload touched', () => {
 
   /** `ids` in an order of its own, the same at every run. */
   const shuffled = (ids: readonly string[]): string[] => {
-    let seed = 4
+    let seed = 5
     const next = () => {
       seed = (seed + 0x6d2b79f5) | 0
       let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)

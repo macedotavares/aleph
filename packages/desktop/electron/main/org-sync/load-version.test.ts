@@ -72,7 +72,11 @@ import { listOrgFiles, readOrgTexts } from '../workspace-folder.js'
 // Its digest moved without a raise with migration v43 (EA15b part 5b):
 // `list_rows`, each list's counts, which the migration counts itself, so a
 // kept index holds what a load builds.
-const RECORDED = { version: 26, digest: '5616f784c2f961f3' }
+// Version 27 dates a field's value with no heading of its own from its id, or
+// from its holders when its id holds no time, and a value written whole on its
+// line as its holder (org-sync/unheaded-time.ts): a load before it gave each
+// the load's own time. The corpus's Meeting gained a value of each kind.
+const RECORDED = { version: 27, digest: '46b7b4c795bcc2ca' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 

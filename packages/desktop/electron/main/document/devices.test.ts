@@ -781,6 +781,36 @@ describe('another device (EA13b)', () => {
       }
     }, [true, false])
   }, 300_000)
+
+  // A field's value its holder's line names, with no heading, has no times in
+  // the document: the device that takes it dates it as a load of the files
+  // does, from its id, or from its holders when its id holds no time, and
+  // keeps that time through a later take (org-sync/unheaded-time.ts).
+  it("dates a field's value it takes from its id, or its holder, never by the take", async () => {
+    await withDevices(async (a, b) => {
+      const minute = (ms: number) => Math.floor(ms / 60_000) * 60_000
+      const made = Date.UTC(2026, 10, 3, 9, 17, 25)
+      const typed = createBlock(a.ctx, 'Shot on film', null, null, 'a0', { at: made }).block.id
+      const old = createBlock(a.ctx, 'Shot in one take', null, null, 'a0', { id: 'ab100000-0000-4000-a000-000000000001', at: made }).block.id
+      const field = () => getBlockProperties(a.ctx, WRITE).find(p => p.propertyId === DIRECTOR) ?? { id: 'w', blockId: WRITE, propertyId: DIRECTOR }
+      addPropertyValue(a.ctx, field(), 'Shot on film', typed)
+      addPropertyValue(a.ctx, field(), 'Shot in one take', old)
+      settled(a)
+      b.doc.take()
+      b.doc.settle()
+      const times = (id: string) => b.ctx.db.prepare('SELECT created_at, updated_at FROM blocks WHERE id = ?').get(id)
+      expect(times(typed)).toEqual({ created_at: minute(made), updated_at: minute(made) })
+      const holderMade = minute(b.ctx.db.prepare('SELECT created_at FROM blocks WHERE id = ?').pluck().get(WRITE) as number)
+      expect(times(old)).toEqual({ created_at: holderMade, updated_at: holderMade })
+      // Edited on a: b takes the text and keeps the time it gave the value.
+      updateBlock(a.ctx, typed, 'Shot on film, in March', null)
+      settled(a)
+      b.doc.take()
+      b.doc.settle()
+      expect(b.ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(typed)).toBe('Shot on film, in March')
+      expect(times(typed)).toEqual({ created_at: minute(made), updated_at: minute(made) })
+    })
+  })
 })
 
 describe("the folder's shared files (EA13c)", () => {

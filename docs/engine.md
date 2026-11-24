@@ -79,6 +79,23 @@ load dates a calendar day at its midnight there. A load reads a missing `:CREATE
 wrote, from the id, to the minute, and a missing `:UPDATED:` as the
 creation.
 
+A field's value typed in a holder's drawer, `[[id:…][label]]` with no
+heading of its own, has no times in the files. Every read of its file (a
+load, a reload, a take from another device) dates it the same way
+(`org-sync/unheaded-time.ts`): from its id, to the minute, as a heading
+with no `:CREATED:` is dated. An id that holds no time (a UUIDv4 from
+before EA12c) takes its earliest holder's creation, to the minute: a value
+is typed into a block that stands already. A value written whole on its
+line, whose block each load makes again with a fresh id, takes its
+holder's. A value with rows under it has its `:KIND: value` heading, and
+the times that heading carries. A node a text links with no heading of its
+own is dated by the same rule. An edit to a value's text moves its time in
+the session, and the next read of its file takes it back to this (the
+user's answer of 2026-11-24): an exact edit time would write a time per
+value into the file. The document keeps no times for such a block (the
+reader's `headless`): the applier gives a new one this rule's time and
+leaves an existing one's as it is.
+
 A year of the
 Calendar takes its id from its date (`yearBlockId`), and since EA13 a
 month and a day theirs (`monthBlockId`, `dayBlockId`), so two devices

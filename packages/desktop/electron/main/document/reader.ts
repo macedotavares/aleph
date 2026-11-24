@@ -186,8 +186,9 @@ export class DocumentReader {
       if (v !== null && v !== undefined && v !== '') own[key] = TIMES.has(column) ? minute(Number(v)) : v
     }
     // A field's value its holders' lines name by link alone, with no rows of
-    // its own, has no heading in the files, and so no times: each load gives
-    // it the load's own, which no other device shares.
+    // its own, has no heading in the files, and so no times: each read of the
+    // files dates it from its id, or its holders (`unheadedTime`), and an
+    // edit in the session moves its time on that device alone.
     if (this.headless(id)) {
       delete own['created']
       delete own['updated']

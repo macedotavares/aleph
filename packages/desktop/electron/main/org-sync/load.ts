@@ -63,6 +63,7 @@ import { fieldRowId, settleStoredSources } from '../services/tag-fields.js'
 import { positionAfterLast } from '../services/positions.js'
 import { setTrailQuestionFromOrg } from '../services/trail-question.js'
 import { followBehind, seedBehind, type BehindEntry } from '../services/labels-behind.js'
+import { unheadedTime } from './unheaded-time.js'
 
 export interface LoadOptions {
   /**
@@ -1068,7 +1069,9 @@ export function* writeTreeSteps(
           // get a Library placement here, which counts as a second rendering
           // and turned the cell into a pill that can't be typed into.
           actualRefId = randomUUID()
-          insertValueBlock.run(actualRefId, val, now, now)
+          // Its id is the load's, so its time is its holder's, which it
+          // can't be older than: the same at every read (./unheaded-time.ts).
+          insertValueBlock.run(actualRefId, val, blockCreatedAt, blockCreatedAt)
           label = stripOrgLinks(val)
         }
         insertValue.run(randomUUID(), actualPropId, label, actualRefId, pos, now, now)
@@ -1213,7 +1216,9 @@ export function ensureTagContainers(db: Database, now: number, among?: readonly 
 export function makeStub(db: Database, uuid: string, label: string, withLibrary: boolean, now: number): boolean {
   // Per block: prepared once (`db/statements.ts`).
   if (statement(db, 'SELECT 1 FROM blocks WHERE id = ?').get(uuid) !== undefined) return false
-  statement(db, 'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)').run(uuid, label, now, now)
+  // Its time from its id, or its holders: the same at every read (./unheaded-time.ts).
+  const made = unheadedTime(db, uuid) ?? now
+  statement(db, 'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)').run(uuid, label, made, made)
   if (withLibrary) {
     // After every Library entry, as a valid key: `z` plus four uuid
     // characters, which this used, is one fractional-indexing refuses.
